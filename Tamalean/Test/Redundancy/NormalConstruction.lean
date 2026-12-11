@@ -98,6 +98,7 @@ def vals {S : GProtocolSignature} (ts : List S.GTerm) : S.TermValuation :=
 /-- Construction steps at a symbol of the theory whose conclusion is a layer atom: what the
 criterion rules out, counted. -/
 private def collapsing {S : GProtocolSignature} (registry : GRuleRegistry S)
+    [RegistryCarrier registry]
     (inT : S.FunSym → Bool) (dt : GDetailedTrace S) : Nat :=
   (dt.filter fun st => match theoryConstruction? inT st with
     | some g => !onLayer inT (registry.theory.normTerm (.func g (constructionArgs st.valuation g)))

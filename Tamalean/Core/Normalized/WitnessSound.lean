@@ -35,10 +35,12 @@ variable {Sig : GProtocolSignature}
 /-! ## The trace of a witness -/
 
 /-- **The detailed trace of a witness**: its steps as rule instances of the registry. -/
-def traceOfD (registry : GRuleRegistry Sig) (w : List (StepD Sig)) : GDetailedTrace Sig :=
+def traceOfD (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (w : List (StepD Sig)) : GDetailedTrace Sig :=
   registry.traceOf (instances registry w)
 
-@[simp] theorem labelsOf_traceOfD (registry : GRuleRegistry Sig) (w : List (StepD Sig)) :
+@[simp] theorem labelsOf_traceOfD (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (w : List (StepD Sig)) :
     labelsOf (traceOfD registry w) = labelsD registry w := by
   simp [labelsOf, traceOfD, GRuleRegistry.traceOf, GRuleRegistry.stepOf, labelsD, List.map_map,
     Function.comp_def]
@@ -69,7 +71,7 @@ theorem subMultisetB_iff {α : Type} [DecidableEq α] (l m : List α) :
   simp [subMultisetB]
 
 /-- A step that fires on list states fires on the semantics' states, to the same state. -/
-theorem fireD_sound {registry : GRuleRegistry Sig} {s s' : StateD Sig}
+theorem fireD_sound {registry : GRuleRegistry Sig} [RegistryCarrier registry] {s s' : StateD Sig}
     {r : GLawfulProtocolRule Sig} {ρ : Sig.TermValuation} (hr : r ∈ registry.rules)
     (h : fireD registry.theory s r ρ = some s') :
     registry.fire s.toState (registry.stepOf r ρ) = some s'.toState := by
@@ -108,7 +110,7 @@ theorem fireD_sound {registry : GRuleRegistry Sig} {s s' : StateD Sig}
   · exact absurd hcond hc
 
 /-- **A replay over list states is a replay over the semantics' states.** -/
-theorem replayFromD_sound (registry : GRuleRegistry Sig) :
+theorem replayFromD_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     ∀ (w : List (StepD Sig)) (s s' : StateD Sig), replayFromD registry s w = some s' →
       registry.replayFrom s.toState (traceOfD registry w) = some s'.toState
   | [], s, s', h => by
@@ -131,7 +133,8 @@ theorem replayFromD_sound (registry : GRuleRegistry Sig) :
         · cases h
 
 /-- A witness that replays is a trace of the registry. -/
-theorem traces_of_replayD {registry : GRuleRegistry Sig} {w : List (StepD Sig)}
+theorem traces_of_replayD {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {w : List (StepD Sig)}
     (h : (replayD registry w).isSome = true) : registry.DetailedTraces (traceOfD registry w) := by
   obtain ⟨s, hs⟩ := Option.isSome_iff_exists.mp h
   have := replayFromD_sound registry w ⟨[], []⟩ s hs
@@ -189,21 +192,24 @@ theorem evalT_of_satisfiesB {T : GTheory Sig} {dt : GDetailedTrace Sig} {φ : Tr
   · cases h
 
 /-- A checked witness is a trace of the registry. -/
-theorem traces_of_check {registry : GRuleRegistry Sig} {φ : TraceFormula Sig}
+theorem traces_of_check {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {φ : TraceFormula Sig}
     {w : List (StepD Sig)} (h : check registry φ w = true) :
     registry.DetailedTraces (traceOfD registry w) := by
   simp only [check, Bool.and_eq_true] at h
   exact traces_of_replayD h.1.1
 
 /-- A checked witness generates every fresh name once. -/
-theorem freshUnique_of_check {registry : GRuleRegistry Sig} {φ : TraceFormula Sig}
+theorem freshUnique_of_check {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {φ : TraceFormula Sig}
     {w : List (StepD Sig)} (h : check registry φ w = true) :
     (traceOfD registry w).FreshUnique := by
   simp only [check, Bool.and_eq_true] at h
   exact freshUnique_of_freshUniqueB (by rw [labelsOf_traceOfD]; exact h.1.2)
 
 /-- A checked witness satisfies the formula. -/
-theorem evalT_of_check {registry : GRuleRegistry Sig} {φ : TraceFormula Sig}
+theorem evalT_of_check {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {φ : TraceFormula Sig}
     {w : List (StepD Sig)} (h : check registry φ w = true) :
     φ.evalT registry.theory (traceOfD registry w) (TraceFormula.dummyTV Sig)
       TraceFormula.dummyIV := by
@@ -211,12 +217,14 @@ theorem evalT_of_check {registry : GRuleRegistry Sig} {φ : TraceFormula Sig}
   exact evalT_of_satisfiesB (by rw [labelsOf_traceOfD]; exact h.2)
 
 /-- **A checked witness proves the formula satisfiable**, in the checker's semantics. -/
-theorem sat_of_check {registry : GRuleRegistry Sig} {φ : TraceFormula Sig}
+theorem sat_of_check {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {φ : TraceFormula Sig}
     {w : List (StepD Sig)} (h : check registry φ w = true) : φ.Sat registry :=
   ⟨traceOfD registry w, traces_of_check h, freshUnique_of_check h, evalT_of_check h⟩
 
 /-- **A checked witness against `φ` refutes it**, in the checker's semantics. -/
-theorem not_holds_of_check {registry : GRuleRegistry Sig} {φ : TraceFormula Sig}
+theorem not_holds_of_check {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {φ : TraceFormula Sig}
     {w : List (StepD Sig)} (h : check registry φ.neg w = true) : ¬ φ.Holds registry :=
   TraceFormula.not_Holds_of_Sat_neg (sat_of_check h)
 
@@ -226,7 +234,8 @@ namespace Tamalean.Core.ModuloTheory
 
 open Tamalean.Core Witness
 
-variable {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} [ModuloTheory registry]
+variable {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [ModuloTheory registry] [LawfulCarrier registry]
 
 /-- **An exists-trace lemma, modulo the equations, by a checked witness.** -/
 theorem sat_of_witness {φ : TraceFormula Sig} {w : List (StepD Sig)}

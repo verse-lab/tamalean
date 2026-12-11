@@ -25,7 +25,7 @@ namespace Tamalean.Core.Refutation.Checker
 open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## An observed action against a universal negative one -/
@@ -316,7 +316,7 @@ theorem checkCloserF_true (ctx : Ctx Sig) (c : Closer) :
 
 /-- **The syntactic closer is sound**: a context it judges closed has no realization, when each
 flag supplies its law. -/
-theorem checkCloserF_contra_sound' (registry : GRuleRegistry Sig)
+theorem checkCloserF_contra_sound' (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {dt : GDetailedTrace Sig} (ctx : Ctx Sig) (fs cs : Bool)
     (hfs : fs = true → registry.theory.FreshSafe)
     (hcs : cs = true → registry.theory.ConstructorStructural)
@@ -382,7 +382,7 @@ theorem checkCloserF_contra_sound' (registry : GRuleRegistry Sig)
     · simp at hc
 
 /-- **The gated closer is sound at the registry's own flags**, the instance the search runs. -/
-theorem checkCloserF_contra_sound (registry : GRuleRegistry Sig)
+theorem checkCloserF_contra_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {dt : GDetailedTrace Sig} (ctx : Ctx Sig)
     (hchk : checkCloserF registry.theory.freshSafe ctx .contra
       registry.theory.constructorStructural = true)
@@ -392,7 +392,7 @@ theorem checkCloserF_contra_sound (registry : GRuleRegistry Sig)
 
 /-- **…and on a context's source view**, its expansion followed by its nodes, which is what the
 search gives it (`leafCloses`): a realized context realizes its source view. -/
-theorem checkCloserF_sourceView_sound (registry : GRuleRegistry Sig)
+theorem checkCloserF_sourceView_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {dt : GDetailedTrace Sig} (ctx : Ctx Sig)
     (hchk : checkCloserF registry.theory.freshSafe ctx.sourceView .contra
       registry.theory.constructorStructural = true)
@@ -403,7 +403,7 @@ theorem checkCloserF_sourceView_sound (registry : GRuleRegistry Sig)
 
 /-- **The ungated closer is sound under a carrier with the freshness law.**  Without it, it is
 not: an application may normalize to a fresh name. -/
-theorem checkCloser_contra_sound (registry : GRuleRegistry Sig)
+theorem checkCloser_contra_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {dt : GDetailedTrace Sig} (ctx : Ctx Sig)
     (hfs : registry.theory.FreshSafe)
     (hchk : checkCloser ctx .contra = true)

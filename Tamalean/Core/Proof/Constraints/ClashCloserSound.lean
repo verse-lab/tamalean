@@ -23,7 +23,7 @@ variable {π : Nat → Nat → Option (Nat × Nat)}
 /-- A realized constraint cannot be a theory-clashing equation.  The two-valuation form
 of `GTheory.clashTerm_sound` is instantiated at the *same* valuation twice — the
 equation and the clash test speak about one branch. -/
-theorem clashEqConstraint_sound (registry : GRuleRegistry Sig)
+theorem clashEqConstraint_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (dt : GDetailedTrace Sig) (tv : Sig.TermValuation) (iv : TimeValuation)
     {c : Constraint Sig} (hc : c.holds registry dt tv iv π)
     (hchk : clashEqConstraint registry.theory c = true) : False := by
@@ -49,7 +49,8 @@ theorem clashEqConstraint_sound (registry : GRuleRegistry Sig)
           simp [clashEqConstraint] at hchk
 
 /-- **Soundness.**  A context carrying a theory-clashing equation has no realization. -/
-theorem clashEquation_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem clashEquation_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (hchk : clashEquation registry ctx = true)
     (hreal : CtxRealized registry dt ctx) : False := by
   obtain ⟨tv, iv, π, hπ, henv⟩ := hreal

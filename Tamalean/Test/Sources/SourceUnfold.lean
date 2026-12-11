@@ -66,6 +66,7 @@ tamarin_theory_file "../Spthy/spthy/self_feed.spthy"
 
 /-- Print a table in the comparison form. -/
 private meta def printTable {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry]
     (table : List (Unfolded Sig)) : IO Unit := do
   for u in table do
     for l in u.render registry do IO.println l

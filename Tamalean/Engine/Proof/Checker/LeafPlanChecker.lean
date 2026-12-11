@@ -79,6 +79,7 @@ for a fresh name taken twice (`freshTwiceClash`), which reads the nodes' `Fr`
 premises and the registry's evidence.  So the kernel's closer is, on every context, the test of
 the search that it names. -/
 def _root_.Tamalean.Core.Refutation.NamedCloser.check (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry]
     [RegistryEvidence registry] (D : CriteriaData Sig) (ctx : Ctx Sig) : NamedCloser → Bool
   | .syntactic =>
       checkCloserF registry.theory.freshSafe ctx.sourceView .contra
@@ -145,7 +146,8 @@ or `none` if it rejects the plan (a reduction does not apply, a reduction's case
 sub-plans differ in number, a named closer does not close the constraints its leaf names, or a
 reduction that marks a construction node has a sub-plan with a leaf hinted `lean`).
 `next` is the supply of `ctx`; each case of a reduction is checked from its own. -/
-def checkLeafPlanFrom (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def checkLeafPlanFrom (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : LeafPlan Sig → Option (List (Ctx Sig))
   | .leaf .lean => some [ctx]
   | .leaf (.closer c keep) =>
@@ -158,7 +160,8 @@ def checkLeafPlanFrom (registry : GRuleRegistry Sig) [RegistryEvidence registry]
           else checkLeafPlanListFrom registry D ctxs cases
 /-- Companion of `checkLeafPlanFrom`: each case, from its supply, with its sub-plan, the
 obligations appended. -/
-def checkLeafPlanListFrom (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def checkLeafPlanListFrom (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) :
     List (Supply × Ctx Sig) → List (LeafPlan Sig) → Option (List (Ctx Sig))
   | [], [] => some []
@@ -173,14 +176,16 @@ end
 
 /-- **The checker of a plan with explicit, hinted leaves**: `checkLeafPlanFrom`, from the
 ceilings of the root context (`Supply.ofCtx`), which are computed once. -/
-def checkLeafPlan (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def checkLeafPlan (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (plan : LeafPlan Sig) : Option (List (Ctx Sig)) :=
   checkLeafPlanFrom registry D (Supply.ofCtx ctx) ctx plan
 
 /-- **The plan checker returns a table entry's leaves** for its plan on its goal with its seeds
 in front (`SourceEntry.start`), with the criteria's data `D` (the data of no criteria:
 the entry over every trace).  What the kernel evaluates once per entry. -/
-def SourceEntry.checks (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def SourceEntry.checks (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (e : SourceEntry Sig) : Bool :=
   decide (checkLeafPlan registry D e.start e.plan = some e.leafCtxs)
 

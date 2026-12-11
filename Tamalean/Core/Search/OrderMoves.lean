@@ -40,7 +40,8 @@ open AttackerMoves FormulaMoves
 variable {Sig : GProtocolSignature}
 
 /-- The ordering moves are eager moves, where the criteria merge logged `KU`. -/
-theorem mem_eagerMoves_of_order {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem mem_eagerMoves_of_order {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {r : Reduction Sig} (hD : D.kuUnique = true)
     (h : r ∈ kdBeforeKuMoves registry D ctx (Resolved.of registry (readCtx ctx))) :
     r ∈ eagerMoves registry D ctx := by
@@ -64,7 +65,8 @@ more; with the `coerce` of a term of one.  It is the order where the context
 records a conclusion `KD` at `#i` after the definitions, unless the context has, as recorded,
 the `KU u` at `#j` and a node with the premise `KD u` at `#i` but not the conclusion `KD u`
 there: the checker reads the facts as recorded first. -/
-theorem checkKdBeforeKu_eq {registry : GRuleRegistry Sig} {heads : List (Sig.FunSym × Nat)}
+theorem checkKdBeforeKu_eq {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {heads : List (Sig.FunSym × Nat)}
     {next : Supply} {ctx : Ctx Sig} {u : Sig.GTermPattern} {i j : TimeMetaId}
     (hlog : logsKUAfter (resolveN (ctxDefs registry.theory ctx.expand)
       ((ctxDefs registry.theory ctx.expand).length + 1)) ctx.expand
@@ -158,7 +160,8 @@ theorem kdRecords_of_conclusion {v : Resolved Sig} {ctx : Ctx Sig} {u : Sig.GTer
 
 /-- The context has at `#i`, in a state, the `KD` of a pattern its definitions resolve as
 `a`, read in normal form: a node there has it as a premise. -/
-theorem holdsKDAfter_of_mem {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem holdsKDAfter_of_mem {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {a b : Sig.GTermPattern} {i : TimeMetaId}
     (h : ctx.hasPremise (.KD a) i = true)
     (hab : (Resolved.of registry (readCtx ctx)).norm ((Resolved.of registry (readCtx ctx)).res a) =
@@ -181,7 +184,7 @@ logged at `#j` and to that of a `KD` at `#i`, a conclusion of a node, or a premi
 `u` is a term of a `coerce`: the order of the two slots, or, where the context has, as recorded,
 the `KU u` at `#j` and a node with the premise `KD u` at `#i` but not the conclusion `KD u`
 there, nothing more; with the `coerce` of a term of one. -/
-theorem kdBeforeKu_case {registry : GRuleRegistry Sig}
+theorem kdBeforeKu_case {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {next : Supply} {t u t' : Sig.GTermPattern} {i j : TimeMetaId} (hen : D.kdBeforeKu = true)
     (hoj : Constraint.observed (.KU t) j ∈ readCtx ctx)
@@ -210,7 +213,7 @@ theorem kdBeforeKu_case {registry : GRuleRegistry Sig}
 
 /-- **An ordering whose case is the order is accepted, with progress**, where the leaf lacks
 the order: a conclusion of a node at `#i`, which the checker reads as the conclusion. -/
-theorem accept_kdBeforeKu_order {registry : GRuleRegistry Sig}
+theorem accept_kdBeforeKu_order {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {next : Supply} {t u t' : Sig.GTermPattern} {i j : TimeMetaId} (hen : D.kdBeforeKu = true)
     (hoj : Constraint.observed (.KU t) j ∈ readCtx ctx)
@@ -232,7 +235,7 @@ theorem accept_kdBeforeKu_order {registry : GRuleRegistry Sig}
 /-- **An ordering of a term of a `coerce` is accepted, with progress**, where the leaf lacks the
 `coerce` at `#j` of the move's pattern as the checker writes it, in normal form
 (`Constraint.toNormal`). -/
-theorem accept_kdBeforeKu_coerce {registry : GRuleRegistry Sig}
+theorem accept_kdBeforeKu_coerce {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {next : Supply} {t u t' : Sig.GTermPattern} {i j : TimeMetaId}
     (hen : D.kdBeforeKu = true)
@@ -270,7 +273,8 @@ theorem coerce_toNormal (T : GTheory Sig) (j : TimeMetaId) (u : Sig.GTermPattern
 /-- **The normal form of a pattern the definitions leave alone is left alone too**: it names no
 metavariable the pattern does not (`mem_metas_normNodeTerm`), and none of those has a
 definition. -/
-theorem res_normNodeTerm_of_res {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem res_normNodeTerm_of_res {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {p : Sig.GTermPattern} (h : (Resolved.of registry (readCtx ctx)).res p = p) :
     (Resolved.of registry (readCtx ctx)).res (normNodeTerm registry.theory p) =
       normNodeTerm registry.theory p := by
@@ -313,7 +317,7 @@ has that one, the generator finds what the move adds there too, on every carrier
 `#j` whose term reads as the move's.  The latter reads the pattern after the definitions, and
 the move's pattern is one they leave alone where the logged `KU` are (`hlog`): its normal form is
 then left alone too (`res_normNodeTerm_of_res`). -/
-theorem accept_of_kdBeforeKuMoves {registry : GRuleRegistry Sig}
+theorem accept_of_kdBeforeKuMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig} {next : Supply}
     (hlog : ∀ t j, Constraint.observed (.KU t) j ∈ readCtx ctx →
       (Resolved.of registry (readCtx ctx)).res t = t)
@@ -565,7 +569,8 @@ simplifier's ordering (N6) and `Cyclic` close as well. -/
 /-- **Where no ordering is pending, a conclusion of a node comes before every logging of the
 `KU` of its term at another slot**, for a term that is no non-transparent application: the
 context orders the two slots. -/
-theorem ltIdx_of_kdBeforeKuMoves_nil {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem ltIdx_of_kdBeforeKuMoves_nil {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} (hen : D.kdBeforeKu = true)
     (h : kdBeforeKuMoves registry D ctx (Resolved.of registry (readCtx ctx)) = [])
     {u a : Sig.GTermPattern} {i j : TimeMetaId}
@@ -603,7 +608,8 @@ theorem ltIdx_of_kdBeforeKuMoves_nil {registry : GRuleRegistry Sig} {D : Criteri
 forbidden chain, for a message variable): a node of the leaf concludes `KD u` at `#i`, and its
 expansion `rc` logs the `KU` of a pattern that resolves alike at a slot `#j` other than `#i`, and
 orders `#j` before `#i`, or with it (`OrderedBefore`). -/
-@[expose] def KUBeforeKD (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (t : Sig.GTermPattern) : Prop :=
+@[expose] def KUBeforeKD (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (t : Sig.GTermPattern) : Prop :=
   let rc := readCtx ctx
   ∃ u i a j, ctx.hasConclusion (.KD u) i = true ∧
     (Resolved.of registry rc).res u = (Resolved.of registry rc).res t ∧
@@ -614,7 +620,8 @@ orders `#j` before `#i`, or with it (`OrderedBefore`). -/
 pending and the term is no non-transparent application: the ordering of the conclusion before
 the logging of the `KU` (`ltIdx_of_kdBeforeKuMoves_nil`) closes a cycle with the orderings that
 lead from the `KU` back to the conclusion. -/
-theorem cyclicOrder_of_kuBeforeKD {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem cyclicOrder_of_kuBeforeKD {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {t : Sig.GTermPattern} (hen : D.kdBeforeKu = true)
     (hmoves : kdBeforeKuMoves registry D ctx (Resolved.of registry (readCtx ctx)) = [])
     (hnt : nonTransparentHead registry D.transparent

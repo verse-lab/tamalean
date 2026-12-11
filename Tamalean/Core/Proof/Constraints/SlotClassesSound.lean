@@ -76,7 +76,8 @@ theorem mergeClass_sound {iv : TimeValuation} {cls : List (Nat × Nat)}
       rw [hxr, hr', hrep]
     · exact hxr
 
-theorem slotClasses_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem slotClasses_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∀ p ∈ slotClasses ctx, iv ⟨p.1⟩ = iv ⟨p.2⟩ := by
@@ -101,7 +102,8 @@ theorem slotClasses_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Si
   exact hfold ctx [] henv (by simp)
 
 /-- **Two slots `sameSlot` relates are one time point.** -/
-theorem sameSlot_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem sameSlot_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {s t : TimeMetaId}
     (h : sameSlot ctx s t = true) : iv s = iv t := by
@@ -115,7 +117,8 @@ theorem sameSlot_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     exact hs.symm.trans ht
 
 /-- Every ordering between classes holds between their time points. -/
-theorem classOrderings_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem classOrderings_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∀ e ∈ classOrderings ctx, iv ⟨e.1⟩ < iv ⟨e.2⟩ := by
@@ -163,7 +166,8 @@ private theorem exists_least_source (f : Nat → Nat) :
         · exact hmin d hd
 
 /-- **Soundness of the cycle closer.**  A context it accepts has no realization. -/
-theorem cyclicOrder_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem cyclicOrder_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (hchk : cyclicOrder ctx = true)
     (hreal : CtxRealized registry dt ctx) : False := by
   obtain ⟨tv, iv, π, -, henv⟩ := hreal
@@ -184,7 +188,8 @@ theorem cyclicOrder_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Si
 /-! ## A negated equality inside one class -/
 
 /-- **Soundness of the slot-equality closer.**  A context it accepts has no realization. -/
-theorem slotEqClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem slotEqClash_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (hchk : slotEqClash ctx = true)
     (hreal : CtxRealized registry dt ctx) : False := by
   obtain ⟨tv, iv, π, -, henv⟩ := hreal

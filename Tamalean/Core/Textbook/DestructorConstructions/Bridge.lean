@@ -77,7 +77,7 @@ theorem TraceFormula.concretes_constructorOnly :
 
 namespace DestructorConstructions
 
-variable {registry : GRuleRegistry Sig} {φ : TraceFormula Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {φ : TraceFormula Sig}
 
 /-- **A valid trace of the registry with destructor constructions has a valid trace of the registry
 that no stuck-invariant formula tells apart from it**: the simulation, with the stuck terms swapped
@@ -101,7 +101,7 @@ end DestructorConstructions
 
 namespace TraceFormula
 
-variable {registry : GRuleRegistry Sig} {φ : TraceFormula Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {φ : TraceFormula Sig}
 
 /-- **A stuck-invariant lemma that holds against the registry's attacker holds against the split
 attacker with destructor constructions.** -/
@@ -140,7 +140,8 @@ end TraceFormula
 
 namespace ModuloTheory
 
-variable {registry : GRuleRegistry Sig} [ModuloTheory registry] {φ : TraceFormula Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [ModuloTheory registry]
+    [LawfulCarrier registry] {φ : TraceFormula Sig}
 
 /-- **The bridge for lemmas over every trace, modulo the registry's equations**: a stuck-invariant
 lemma holds against the split attacker with destructor constructions exactly when it holds against

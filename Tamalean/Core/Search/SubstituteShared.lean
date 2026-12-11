@@ -554,7 +554,8 @@ theorem dropDefinition_ne {x : TermMetaId} {t : Sig.GTermPattern} {C D : Ctx Sig
 /-- **The case the search takes is the checker's one case, where that case is not the context**:
 `substituteCase?` gives `c` exactly where `checkSubstituteReduction` gives the one case `c` and `c`
 differs from the context, as the search compared them. -/
-theorem substituteCase?_eq_some {registry : GRuleRegistry Sig} {next : Supply} {ctx : Ctx Sig}
+theorem substituteCase?_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {next : Supply} {ctx : Ctx Sig}
     {x : TermMetaId} {t : Sig.GTermPattern} {pos : Nat} {c : Supply × Ctx Sig} :
     substituteCase? registry next ctx x t pos = some c ↔
       checkSubstituteReduction registry next ctx x t pos = some [c] ∧ c.2 ≠ ctx := by

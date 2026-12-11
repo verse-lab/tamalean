@@ -53,7 +53,8 @@ variable {Sig : GProtocolSignature}
 /-- **The `nameTerm c` reduction**: the context has the sort condition `c`, on an application of
 a symbol of a group the carrier records.  One case: the context with the condition on `?k`, the
 next metavariable of the supply, instead, and the equation of the term with `?k`. -/
-def checkNameTermReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+def checkNameTermReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (next : Supply) (ctx : Ctx Sig)
     (c : GTermCondition Sig.toGTermSignature) : Option (List (Supply × Ctx Sig)) :=
   let t := condPattern c
   let k : TermMetaId := ⟨next.term⟩
@@ -65,7 +66,8 @@ def checkNameTermReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx :
 /-- **The `changeVar x f s` reduction**: `f` is the operation of a group the carrier records, and
 `?x` and `s` are not `?k`, the next metavariable of the supply.  One case: the context with the
 definition `?x = f(?k, s)`. -/
-def checkChangeVarReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+def checkChangeVarReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (next : Supply) (ctx : Ctx Sig)
     (x : TermMetaId) (f : Sig.FunSym) (s : Sig.GTermPattern) :
     Option (List (Supply × Ctx Sig)) :=
   let k : TermMetaId := ⟨next.term⟩
@@ -77,7 +79,8 @@ def checkChangeVarReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx 
 orientation), `g` is positive, and `l · r⁻¹` and `(a · b⁻¹)ᵍ` are equal modulo the theory in a
 torsion-free group the carrier records.  One case: the context with the equation replaced by
 `a = b`. -/
-def checkRootReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+def checkRootReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (next : Supply) (ctx : Ctx Sig)
     (l r a b : Sig.GTermPattern) (g : Nat) : Option (List (Supply × Ctx Sig)) :=
   let T := registry.theory
   if decide (0 < g) && ctx.any (isEquationOf l r) && T.groups.any (fun G =>

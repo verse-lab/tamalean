@@ -325,7 +325,8 @@ a reduction reads its goal; `Constraint.foundIn`), and that replacement means wh
 (`Constraint.renameSafe`, with the metavariables under the goal's normal-form conditions that the
 context has as written, `knownMetas`); or the constraint is a normal-form condition the context
 has after its definitions (`Constraint.foundAfterDefs`). -/
-def goalAt (registry : GRuleRegistry Sig) [RegistryEvidence registry] (e : SourceEntry Sig)
+def goalAt (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry] (e : SourceEntry Sig)
     (ctx : Ctx Sig) (u : EntryUse Sig) : Bool :=
   let known := e.knownMetas ctx u
   e.goal.all fun c =>
@@ -358,14 +359,16 @@ def casesSafe (T : GTheory Sig) (e : SourceEntry Sig) (next : Supply) (ctx : Ctx
 /-- **The entry applies at the use** in the context `ctx`, whose supply is `next`: the goal
 occurs there, the use is below the supply, the renaming is safe for every case, and the entry's
 guard holds. -/
-def appliesAt (registry : GRuleRegistry Sig) [RegistryEvidence registry] (e : SourceEntry Sig)
+def appliesAt (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry] (e : SourceEntry Sig)
     (next : Supply) (ctx : Ctx Sig) (u : EntryUse Sig) : Bool :=
   e.goalAt registry ctx u && e.useBelow next u && e.casesSafe registry.theory next ctx u &&
     e.guard u.termOf ctx
 
 /-- **The cases of the entry at a use**: each case at the use (`caseAt`), in the entry's order,
 where the entry applies (`appliesAt`); `none` where it does not, and the entry declines. -/
-def casesAt? (registry : GRuleRegistry Sig) [RegistryEvidence registry] (e : SourceEntry Sig)
+def casesAt? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry] (e : SourceEntry Sig)
     (next : Supply) (ctx : Ctx Sig) (u : EntryUse Sig) : Option (List (Supply × Ctx Sig)) :=
   if e.appliesAt registry next ctx u then
     some (e.cases.map (e.caseAt registry.theory next ctx u))
@@ -401,7 +404,8 @@ supply is `next`: those of the first entry that has a use there (`SourceEntry.us
 applies (`SourceEntry.casesAt?`); `none` where no entry does, and the goal is left to the
 rules.  The table's entries as graph sources give these cases at a slot without a node
 (`graphActionCases?_graphSources`). -/
-def tableCasesAt? (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def tableCasesAt? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (table : List (SourceEntry Sig)) (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId)
     (A : GActionPattern Sig) : Option (List (Supply × Ctx Sig)) :=
   table.findSome? fun e => (e.useAt? A s).bind (e.casesAt? registry next ctx)

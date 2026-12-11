@@ -305,7 +305,7 @@ def AttackerRules.kdTheory (Sig : GProtocolSignature) (g : Sig.FunSym) (i : Nat)
 
 namespace NormalConstruction
 
-variable (registry : GRuleRegistry Sig) (inT : Sig.FunSym → Bool)
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry] (inT : Sig.FunSym → Bool)
 
 /-- **What the criterion needs of one symbol**: a destructor is no theory symbol; a theory symbol
 is not argument-wise, and the registry has its deconstruction rule at every argument position.
@@ -332,7 +332,7 @@ not), the decidable part (`okB`), the carrier's layer-atom law for `inT`, and th
 other constructors' roots off the layer (`GTheory.OffLayerRoots`: argument-wise there, or a
 ground head).  A structure in `Type` (it holds the symbol predicate), so
 that the built-in criteria can take it as an option. -/
-structure Requirements (registry : GRuleRegistry Sig) : Type where
+structure Requirements (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Type where
   /-- The symbols of the theory whose constructions may cancel. -/
   inT : Sig.FunSym → Bool
   split : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys
@@ -342,7 +342,7 @@ structure Requirements (registry : GRuleRegistry Sig) : Type where
 
 namespace Requirements
 
-variable {registry : GRuleRegistry Sig} (hn : Requirements registry)
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] (hn : Requirements registry)
 include hn
 
 private theorem parts : AttackerRules.coerce Sig ∈ registry.rules ∧
@@ -392,7 +392,7 @@ end NormalConstruction
 
 section Route
 
-variable (registry : GRuleRegistry Sig) (inT : Sig.FunSym → Bool)
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry] (inT : Sig.FunSym → Bool)
 
 /-- Tamarin's deconstruction rule of `g` at position `i` with the valuation `σ` of a construction
 at `g`, as a step: from `KD` of the `i`-th argument and `KU` of the others, `KD` of what the
@@ -475,7 +475,7 @@ end Route
 
 section KdStep
 
-variable {registry : GRuleRegistry Sig} {g : Sig.FunSym} {i : Nat}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {g : Sig.FunSym} {i : Nat}
   {hg : Sig.isDestructor g = false} {σ : Sig.TermValuation}
 
 theorem kdTheoryStep_label : (kdTheoryStep registry g i hg σ).label = 0 := by
@@ -528,7 +528,8 @@ theorem coerce_not_construction {g : Sig.FunSym} :
 
 section RouteSpec
 
-variable {registry : GRuleRegistry Sig} (hn : NormalConstruction.Requirements registry)
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (hn : NormalConstruction.Requirements registry)
 
 /-- A persistent premise of a step is in the persistent part of the state it fires from. -/
 theorem GTransition.persistent_premise {s s' : GState Sig} {st : GStep Sig}
@@ -705,7 +706,7 @@ end RouteSpec
 
 section Eliminate
 
-variable (registry : GRuleRegistry Sig) (inT : Sig.FunSym → Bool)
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry] (inT : Sig.FunSym → Bool)
 
 /-- What the elimination puts in the place of a step.  A construction at a theory symbol `g` that
 concludes a layer atom `w` becomes the route from the `KD` of a coerced term to `KD w` through
@@ -982,7 +983,7 @@ theorem theoryConstructionRule_spec {r : GLawfulProtocolRule Sig}
 
 /-- A pattern `offLayerPattern` accepts is valued off the layer, under a test `sorted` of terms
 valued as fresh names or public constants. -/
-theorem offLayerPattern_sound {registry : GRuleRegistry Sig}
+theorem offLayerPattern_sound {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (hn : NormalConstruction.Requirements registry) {tv : Sig.TermValuation}
     {sorted : Sig.GTermPattern → Bool}
     (hsorted : ∀ p, sorted p = true → (registry.theory.normTerm (p.eval tv)).IsFresh ∨
@@ -1010,7 +1011,8 @@ of a symbol of the theory and logs at its slot the `KU` of a term off the theory
 (`offLayerPattern`), read after the context's definitions, or of a term that one of its
 equations equates with such a term.  A construction logs the `KU` of the term it concludes, which
 is on the layer on every trace the criterion keeps. -/
-def kuOffLayer {registry : GRuleRegistry Sig} (hn : NormalConstruction.Requirements registry)
+def kuOffLayer {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (hn : NormalConstruction.Requirements registry)
     (Pre : GDetailedTrace Sig → Prop) :
     ForbiddenPattern registry fun dt => Pre dt ∧ normalConstructionCriterion hn.inT dt :=
   ForbiddenPattern.ofLoggedResolved "kuOffLayer" (theoryConstructionRule hn.inT)
@@ -1029,7 +1031,8 @@ end Pattern
 /-- **The normal-construction criterion as a redundancy criterion**, for the theory symbols of a
 registry that passes its requirements, as the first criterion: its elimination has nothing
 earlier to keep.  Its forbidden pattern is `kuOffLayer`. -/
-def normalConstruction (registry : GRuleRegistry Sig) (hn : NormalConstruction.Requirements registry) :
+def normalConstruction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (hn : NormalConstruction.Requirements registry) :
     RedundancyStep registry (fun _ => True) where
   criterion := normalConstructionCriterion hn.inT
   eliminate := normalEliminate registry hn.inT
@@ -1043,7 +1046,7 @@ def normalConstruction (registry : GRuleRegistry Sig) (hn : NormalConstruction.R
 
 section Compose
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- **Pairing's elimination keeps the criterion**: it inserts `coerce`s, projections and
 constructions of transparent heads, and a transparent head is argument-wise, so its construction

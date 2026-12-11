@@ -760,7 +760,8 @@ theorem nodeBody_passes {n : Node Sig} (hn : n.passes P = true) (p : TimeMetaId)
   passes_cons.mpr ⟨hn, passes_append.mpr
     ⟨passes_map fun _ hc => Node.side_passes hn hc, passes_map fun _ hA => Node.action_passes hn hA⟩⟩
 
-theorem exploitPremises_passes (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem exploitPremises_passes (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {n : Node Sig} (hn : n.passes P = true) (s : TimeMetaId) (base : Nat) :
     Passes P (exploitPremises registry n s base) := by
   refine passes_flatMap fun ⟨F, l⟩ hF => ?_
@@ -789,7 +790,8 @@ theorem exploitPremises_passes (registry : GRuleRegistry Sig) [RegistryEvidence 
       · exact passes_nil
   | _ => simp [exploitAt]
 
-theorem withExploit_passes (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem withExploit_passes (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {body : Ctx Sig} (h : Passes P body) (base : Nat) :
     Passes P (withExploit registry body base) := by
   unfold withExploit
@@ -899,7 +901,8 @@ theorem logsKUAfter_passes (T : GTheory Sig) {X : Ctx Sig} (hX : Passes P X)
   · cases hct
 
 /-- **A term the context logs `KU` of passes the test**, as it is or after the definitions. -/
-theorem KULoggedAt.passes {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {w : Sig.GTermPattern}
+theorem KULoggedAt.passes {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {w : Sig.GTermPattern}
     {j : TimeMetaId} (h : KULoggedAt registry ctx w j) (hctx : Passes P ctx) :
     w.passes P = true := by
   rcases h with h | h
@@ -924,7 +927,8 @@ theorem unionPatternParts_passes (u : Sig.FunSym) :
 /-- **The ways one element comes out of a start that passes the test pass it**, where the union
 deconstruction's premise does: they bind `x₀` to a part of the start, and keep equations of
 applications of the union to metavariables with the start or a part of it. -/
-theorem takeOutUnifiers_passes {registry : GRuleRegistry Sig} {un : Sig.FunSym} {ctx : Ctx Sig}
+theorem takeOutUnifiers_passes {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {un : Sig.FunSym} {ctx : Ctx Sig}
     {bound : Nat} {w : Sig.GTermPattern} {f : Unified Sig}
     (hcar : (GTermPattern.func un [.metaVar ⟨0⟩, .metaVar ⟨1⟩]).passes P = true)
     (hw : w.passes P = true) (h : f ∈ takeOutUnifiers registry un ctx bound w) :
@@ -1049,7 +1053,7 @@ theorem NNFFormula.passes_substApart {σ : TermMetaId → Sig.GTermPattern}
 
 /-- **An instance of a formula that passes the test, at bindings that pass it, passes it**: the
 residual is a disjunction of instances of the formula's disjuncts. -/
-theorem instantiateE_passes {registry : GRuleRegistry Sig}
+theorem instantiateE_passes {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {ctx : Ctx Sig} {φ ψ : NNFFormula Sig}
     {σb : Bindings Sig} {ρb : List (TimeMetaId × TimeMetaId)}
     (h : instantiateE registry defs n ctx φ σb ρb = some ψ) (hφ : φ.passes P = true)
@@ -1105,7 +1109,8 @@ chains. -/
     | _ => cases h
 
 /-- **Every rule of the registry passes the test.** -/
-@[expose] def RulesPass (P : ShapeTest Sig) (registry : GRuleRegistry Sig) : Prop :=
+@[expose] def RulesPass (P : ShapeTest Sig) (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : Prop :=
   ∀ lr ∈ registry.rules, lr.rule.passes P = true
 
 /-- **The data a reduction supplies pass the test where they pass the tests of the scope**, as
@@ -1249,7 +1254,7 @@ theorem Node.actionN_passes (hdata : DataPass P) {T : GTheory Sig} {n : Node Sig
 
 section Pieces
 
-variable {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [RegistryEvidence registry]
   {sources : List (GraphSource Sig)} {next : Supply} {ctx C : Ctx Sig}
 
 /-- Both sides of the context's equation `l = r`, in either orientation, pass the test. -/
@@ -1675,7 +1680,8 @@ end Pieces
 
 /-- **Every piece keeps the invariant**, on a registry whose rules pass the test, with graph
 sources whose cases do, where the data the steps supply do. -/
-theorem shape_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem shape_keeps (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} (hrules : RulesPass P registry) (hdata : DataPass P)
     (htab : TablesPass P registry) (ht : (shapeInv P).OnSources sources) :
     ∀ p : Piece Sig, p.Keeps registry sources (shapeInv P) :=
@@ -1683,7 +1689,7 @@ theorem shape_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
 
 /-- **The rewrite of the whole context keeps the invariant**: a definition of the context passes
 the test. -/
-theorem shape_rewrites (registry : GRuleRegistry Sig) :
+theorem shape_rewrites (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     (shapeInv P).Rewrites registry where
   substitute {ctx x t X} hf h := by
     have ht : t.passes P = true := by
@@ -1902,7 +1908,7 @@ conditions apply no destructor (`GRuleRegistry.constructorOnlyB`,
 `GRuleRegistry.sidesConstructorOnlyB`); it is at its arities by its validity; no public name of
 its facts and actions has a prime (`GRuleRegistry.unprimedNamesB`), and its side conditions are
 sort conditions on variables (`GRuleRegistry.sidesOnVariablesB`). -/
-theorem rulesPass_scope {registry : GRuleRegistry Sig}
+theorem rulesPass_scope {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (hc : registry.constructorOnlyB = true ∧ registry.sidesConstructorOnlyB = true)
     (hn : registry.unprimedNamesB = true) (hs : registry.sidesOnVariablesB = true) :
     RulesPass ShapeTest.scope registry := by
@@ -1935,7 +1941,7 @@ end Scope
 
 /-- **Every replacement keeps the invariant**: what it puts in front passes the tests where the
 context does (`ReplaceFits.shape`). -/
-theorem shape_replaces (registry : GRuleRegistry Sig) :
+theorem shape_replaces (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     (shapeInv ShapeTest.scope).Replaces registry := ⟨fun hf h c hc => by
   rcases List.mem_append.mp hc with hc | hc
   · exact hf.shape h c hc
@@ -1943,7 +1949,7 @@ theorem shape_replaces (registry : GRuleRegistry Sig) :
 
 /-- **The marking of a construction node keeps the invariant**: its condition passes the tests
 where the context does (`constructionNormalAt?_passes`). -/
-theorem shape_marks (registry : GRuleRegistry Sig) :
+theorem shape_marks (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     (shapeInv ShapeTest.scope).Marks registry :=
   ⟨fun _ hd hI => constructionNormalAt?_passes (registry := registry) (fun c hc => hI c hc) hd⟩
 

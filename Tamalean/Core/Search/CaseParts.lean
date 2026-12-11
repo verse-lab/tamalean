@@ -64,7 +64,8 @@ inductive CasePart (Sig : GProtocolSignature) where
   | chain (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat)
 
 /-- **The constraints of a part.** -/
-def CasePart.denote (registry : GRuleRegistry Sig) [RegistryEvidence registry] :
+def CasePart.denote (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry] :
     CasePart Sig → Ctx Sig
   | .step R θ s base => withExploit registry (nodeBody (Node.ofSubst R θ) s) base
   | .before i j => [Constraint.ltIdx i j]
@@ -74,7 +75,8 @@ def CasePart.denote (registry : GRuleRegistry Sig) [RegistryEvidence registry] :
   | .chain s k t l => [.chain s k t l]
 
 /-- **The context of the parts**: their constraints, in order. -/
-def CasePart.ctx (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def CasePart.ctx (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (ps : List (CasePart Sig)) : Ctx Sig :=
   ps.flatMap (·.denote registry)
 
@@ -84,7 +86,8 @@ logs no action and reads or concludes a `KD` (`FollowedIn`); an equation and an 
 pass the shape tests; an edge joins identical facts, a conclusion and a premise of nodes of `C`; a
 chain starts at a node of `C` of a rule a chain starts at (`ChainStartRule`), which concludes a
 `KD` there, and ends at a node of `C` with a `KD` premise there. -/
-def CasePart.Fits (registry : GRuleRegistry Sig) (C : Ctx Sig) : CasePart Sig → Prop
+def CasePart.Fits (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (C : Ctx Sig) : CasePart Sig → Prop
   | .step R θ s _ => R ∈ registry.rules ∧ SubstPasses ShapeTest.scope θ ∧
       FollowedIn C s (Node.ofSubst R θ)
   | .before _ _ => True
@@ -96,19 +99,22 @@ def CasePart.Fits (registry : GRuleRegistry Sig) (C : Ctx Sig) : CasePart Sig �
       (∃ n, Constraint.node s n ∈ C ∧ ChainStartRule n.rule ∧ ConcludesKDAt n k) ∧
         ∃ n, Constraint.node t n ∈ C ∧ KDPremiseAt n l
 
-theorem CasePart.ctx_append (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem CasePart.ctx_append (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (ps qs : List (CasePart Sig)) :
     CasePart.ctx registry (ps ++ qs) = CasePart.ctx registry ps ++ CasePart.ctx registry qs :=
   List.flatMap_append
 
 /-- A constraint of a part is a constraint of the context of the parts. -/
-theorem CasePart.mem_ctx {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem CasePart.mem_ctx {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {ps : List (CasePart Sig)} {p : CasePart Sig} (hp : p ∈ ps) {c : Constraint Sig}
     (hc : c ∈ p.denote registry) : c ∈ CasePart.ctx registry ps :=
   List.mem_flatMap.mpr ⟨p, hp, hc⟩
 
 /-- The node of a step is among its constraints. -/
-theorem CasePart.node_mem_step {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem CasePart.node_mem_step {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (R : GLawfulProtocolRule Sig) (θ : TermMetaId → Sig.GTermPattern) (s : TimeMetaId)
     (base : Nat) :
     Constraint.node s (Node.ofSubst R θ) ∈ (CasePart.step R θ s base).denote registry :=
@@ -118,7 +124,7 @@ theorem CasePart.node_mem_step {registry : GRuleRegistry Sig} [RegistryEvidence 
 
 section Parts
 
-variable {registry : GRuleRegistry Sig} [E : RegistryEvidence registry]
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [E : RegistryEvidence registry]
 
 /-- A constraint of a node with its side conditions and actions is the node, a sort condition or
 an action. -/
@@ -251,7 +257,8 @@ end Parts
 shape tests of the scope, with the attacker's rules, whose side conditions are sort conditions on
 variables, and whose evidence says that every rule concluding a `KU` logs it: the hypotheses of
 `Reached.invariantOn` on the registry. -/
-theorem Invariant.ofParts (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+theorem Invariant.ofParts (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [E : RegistryEvidence registry]
     (hrules : RulesPass ShapeTest.scope registry) (ha : registry.attackerRulesB = true)
     (hsv : registry.sidesOnVariablesB = true) (hku : E.kuLogged = true)
     {ps : List (CasePart Sig)} (hfit : ∀ p ∈ ps, p.Fits registry (CasePart.ctx registry ps)) :
@@ -341,7 +348,7 @@ the hypotheses of `Invariant.ofParts`.  No part writes a normal-form condition
 (`CasePart.cat_of_mem`), so its cases bring none, whatever the carrier
 (`GraphSource.HeadsKept`). -/
 theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.KeepsInvariant.ofParts
-    {registry : GRuleRegistry Sig} [E : RegistryEvidence registry]
+    {registry : GRuleRegistry Sig} [RegistryCarrier registry] [E : RegistryEvidence registry]
     (hrules : RulesPass ShapeTest.scope registry) (ha : registry.attackerRulesB = true)
     (hsv : registry.sidesOnVariablesB = true) (hku : E.kuLogged = true) {g : GraphSource Sig}
     (hact : g.premise = none) (hgoal : g.goal.formulasSortsAndNormalB = true)
@@ -370,7 +377,7 @@ theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.KeepsInvariant.ofPar
 
 section Builders
 
-variable (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry] [RegistryEvidence registry]
 
 /-- **The parts of the step at the goal** (`goalStepCase`): the step of `R` at `#0`, and, where
 the action's pattern `p` is no metavariable, the equation of `q` with it. -/
@@ -399,7 +406,7 @@ end Builders
 
 section Fits
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- **The parts of the step at the goal fit in every context**, for a step that a source keeps
 there (`goalSteps`) and a goal's term that passes the shape tests, on a registry whose rules pass

@@ -258,7 +258,7 @@ theorem GStep.label_wellFormed {ra : GStep Sig}
 
 section Runs
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 theorem GTransition.premise_termsWellFormed {s s' : GState Sig} {ra : GStep Sig}
     (h : GTransition registry s ra s') (hs : s.TermsWellFormed) :

@@ -119,7 +119,8 @@ def timeGuards (ctx : Ctx Sig) : List (GActionPattern Sig × TimeMetaId) :=
 /-- **The time-guard leaf closer.**  An observed action meets a time-guarded universal
 negative of the same action (modulo the theory, after substituting the definitions) at a
 slot the context orders before the guard's bound. -/
-def timeGuardClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
+def timeGuardClash (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : Bool :=
   let guards := timeGuards ctx
   !guards.isEmpty &&
     let obs := obsActions ctx

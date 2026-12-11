@@ -54,25 +54,26 @@ open FormulaMoves (mem_of_mem_dedupFirstAux)
 open AttackerMoves (mem_of_mem_kuDiscipline mem_of_partition mem_of_mem_filterMap_searchAccept)
 
 /-- No equation is solved in a group over a carrier without one. -/
-theorem groupSolveMove?_eq_none {registry : GRuleRegistry Sig}
+theorem groupSolveMove?_eq_none {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (h : registry.theory.groups = []) {ctx : Ctx Sig} {next : Supply} :
     groupSolveMove? registry ctx next = none := by
   simp [groupSolveMove?, groupEquationMoves, h]
 
 /-- No linear move and no naming over a carrier without a group. -/
-theorem nameTermMove?_eq_none {registry : GRuleRegistry Sig}
+theorem nameTermMove?_eq_none {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (h : registry.theory.groups = []) {ctx : Ctx Sig} {next : Supply} :
     nameTermMove? registry ctx next = none := by
   simp [nameTermMove?, linearMoves, nameTermMoves, h]
 
 /-- No variants without a table of variants. -/
-theorem variantEquationMoves_eq_nil {registry : GRuleRegistry Sig}
+theorem variantEquationMoves_eq_nil {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (h : registry.theory.variants = []) {ctx : Ctx Sig} {memo : Memo Sig} :
     variantEquationMoves registry ctx memo = [] := by
   simp [variantEquationMoves, h]
 
 /-- No evaluation without a table of variants. -/
-theorem evaluationMove?_eq_none {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem evaluationMove?_eq_none {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (h : registry.theory.variants = []) {ctx : Ctx Sig} {next : Supply} :
     evaluationMove? registry ctx next = none := by
   simp [evaluationMove?, evaluationMoves, h]
@@ -718,6 +719,7 @@ move**: its opening, an existential of a time point over another body, or one of
 
 The scope gives the condition that the binders occur in the contexts the checker reaches. -/
 theorem acceptedMoves_ne_nil_of_not_openedIn_msg {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {φ : NNFFormula Sig}
     (hb : ∀ ctx, Reached registry D ctx₀ ctx → BindersIn ctx)
     (hsn : SearchNamesUnprimed registry D ctx₀)
@@ -826,7 +828,8 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_msg {registry : GRuleRegistry Sig}
 /-- **A formula not opened, whose opening may not progress, has a move**: the check reports it at
 a formula of the leaf that the leaf has not opened (`FormulaMoves.formulaFailure_unopened`),
 whose opening is a move (`acceptedMoves_ne_nil_of_not_openedIn_msg`). -/
-theorem acceptedMoves_ne_nil_of_unopened_msg {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem acceptedMoves_ne_nil_of_unopened_msg {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry] {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {φ : NNFFormula Sig}
     (hb : ∀ ctx, Reached registry D ctx₀ ctx → BindersIn ctx)
     (hsn : SearchNamesUnprimed registry D ctx₀)
@@ -844,6 +847,7 @@ opening progresses (`FormulaMoves.acceptedMoves_ne_nil_of_not_openedIn`), or of 
 existential, whose case records it as opened (`acceptedMoves_ne_nil_of_not_openedIn_msg`).  Every formula of the leaf
 counts, a seeded lemma too, whatever condition of the check the leaf fails first. -/
 theorem acceptedMoves_ne_nil_of_not_openedIn_any {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {φ : NNFFormula Sig}
     (hnf : Ctx.Normal registry.theory l.ctx)
     (hb : ∀ ctx, Reached registry D ctx₀ ctx → BindersIn ctx)

@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.SlotClasses
-public import Tamalean.Engine.Normalized.Registry
+public import Tamalean.Engine.Normalized.Carrier
 public import Tamalean.Engine.Normalized.NodeNormal
 
 /-!
@@ -355,7 +355,7 @@ def openCandidates (same : TimeMetaId → TimeMetaId → Bool)
 supply, substituted until nothing changes (at most one round more than there are definitions);
 two slots are one time point where they are one class of the context's time-point equalities
 (`sameSlot`). -/
-def openContra (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
+def openContra (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig) : Bool :=
   let obs := obsActions ctx
   let univ := univNegActions ctx
   let negs := negActions ctx

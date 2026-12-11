@@ -185,7 +185,8 @@ theorem patDegree_sound (T : GTheory Sig) {G : SymbolGroup Sig.toGTermSignature}
 /-- **What the tests take for an atom of a group is one** (`groupAtom`): a sorted metavariable's
 value normalizes to a name, a name to itself, an argument-wise application keeps its symbol, and
 so does an irreducible application after the context's definitions (`irreducibleApps_res`). -/
-theorem groupAtom_degreeAtom (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem groupAtom_degreeAtom (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     {π : Nat → Nat → Option (Nat × Nat)} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     (G : SymbolGroup Sig.toGTermSignature) :
@@ -244,7 +245,8 @@ theorem groundAtom_degreeAtom (T : GTheory Sig) (G : SymbolGroup Sig.toGTermSign
 /-- **What the counting closers take for an atom of a group is one** (`countAtom`): what
 `groupAtom` takes for one (`groupAtom_degreeAtom`), or a ground application in normal form
 (`groundAtom_degreeAtom`). -/
-theorem countAtom_degreeAtom (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem countAtom_degreeAtom (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     {π : Nat → Nat → Option (Nat × Nat)} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     (G : SymbolGroup Sig.toGTermSignature) :
@@ -265,7 +267,8 @@ does an irreducible application, `irreducibleApps_res`), so a side's degree is, 
 group's modulus, the number `patDegree` reads (`patDegree_sound`), by the carrier's degree law of
 the group.  The two sides of an equation have one normal form, so one degree; a term a sort
 condition is on normalizes to a name, of degree `1`, and `0` at every head. -/
-theorem groupConflict_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem groupConflict_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (h : groupConflict registry ctx = true)
     (hreal : CtxRealized registry dt ctx) : False := by
   obtain ⟨tv, iv, π, -, henv⟩ := hreal
@@ -794,7 +797,8 @@ theorem knownSort_sound {T : GTheory Sig} {tv : Sig.TermValuation}
 /-- **Two atoms the test tells apart have different normal forms**: by a negated equation (of
 `neqs`, which hold), the theory's clash test, the heads of their normal forms
 (`knownHead_sound`), or their sorts (`knownSort_sound`, where the conditions of `sorts` hold). -/
-theorem atomsApart_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem atomsApart_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     {π : Nat → Nat → Option (Nat × Nat)} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     {neqs : List (Sig.GTermPattern × Sig.GTermPattern)}
@@ -855,7 +859,8 @@ theorem atomsApart_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig
     · cases h
 
 /-- The context's sort conditions, read through its definitions, hold. -/
-theorem sortConds_resCond (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem sortConds_resCond (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     {π : Nat → Nat → Option (Nat × Nat)} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     {res : Sig.GTermPattern → Sig.GTermPattern}
@@ -932,7 +937,8 @@ counts `u`'s normal form `0` times: an atom whose normal form is not `u`'s (`ato
 or a metavariable strictly inside `u` (`insideAtom_coeff`, with the irreducible applications'
 normal forms, `headOverArgs_irreducibleApps`); so `atomConflict_core` applies, by the coefficient
 law, which the carrier's degree law of the group gives (`DegreeLaw.coeffLaw`). -/
-theorem atomConflict_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem atomConflict_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (h : atomConflict registry ctx = true)
     (hreal : CtxRealized registry dt ctx) : False := by
   obtain ⟨tv, iv, π, -, henv⟩ := hreal

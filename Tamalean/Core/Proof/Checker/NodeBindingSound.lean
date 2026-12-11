@@ -241,7 +241,8 @@ theorem Unified.subst_term (T : GTheory Sig) {ρ v : Sig.TermValuation} {u : Uni
   exact normTerm_eval_congr T p fun x _ => Unified.subst_eval T hu x
 
 /-- **The equations a unification leaves hold** under the extended valuation. -/
-theorem Unified.equations_holds (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem Unified.equations_holds (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {ρ v : Sig.TermValuation} {iv : TimeValuation} {u : Unified Sig} {off : Nat}
     (hu : u.Holds registry.theory ρ (freshVal off v ρ)) :
     ∀ c ∈ u.equations off, c.holds registry dt (freshVal off v ρ) iv π := by

@@ -414,7 +414,7 @@ def FreshOthersHidden (T : GTheory Sig) (opn : OpenTable Sig) (tgt : Target Sig)
 
 /-- **One backward step.**  A step of the registry concluding a followed fact that exposes a
 target's value is terminal, or had a followed premise that exposes it. -/
-theorem step_covers (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
+theorem step_covers (registry : GRuleRegistry Sig) [RegistryCarrier registry] (opn : OpenTable Sig)
     {argw : Sig.FunSym → Bool} {unions : List Sig.FunSym} {V : Sig.GTerm}
     (hlaw : Law registry.theory argw opn unions V) (hconst : ConstsFixed registry.theory)
     (P : List (Sig.FactSym × Nat)) {tgt : Target Sig} (hV : tgt.Valued V)
@@ -504,7 +504,8 @@ theorem step_covers (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
 /-- **The backward analysis**, by strong induction on the trace position: a reachable followed
 fact that exposes a target's value has a terminal step strictly before, and, unless that step
 concluded the fact itself, at least two positions before. -/
-theorem exposure_origin (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
+theorem exposure_origin (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (opn : OpenTable Sig)
     {argw : Sig.FunSym → Bool} {unions : List Sig.FunSym} {V : Sig.GTerm}
     (hlaw : Law registry.theory argw opn unions V) (hconst : ConstsFixed registry.theory)
     (P : List (Sig.FactSym × Nat)) {tgt : Target Sig} (hV : tgt.Valued V)
@@ -540,7 +541,7 @@ private theorem evalT_Fr (T : GTheory Sig) (k : Sig.GTermPattern) (tv : Sig.Term
   simp [GFactPattern.evalT, T.normFact_eq, GFact.mapTerms, GFactPattern.eval]
 
 /-- The value of a metavariable of an `Fr` premise of a step of a valid trace is a fresh name. -/
-theorem isFresh_of_Fr_premise (registry : GRuleRegistry Sig)
+theorem isFresh_of_Fr_premise (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (hpayload : registry.freshPayloadCheck = true) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {p : Nat} (hp : p < dt.length) {m : TermMetaId}
     (hm : GFactPattern.Fr (.metaVar m) ∈ (dt[p]'hp).lawfulRule.rule.premises) :
@@ -559,7 +560,8 @@ theorem isFresh_of_Fr_premise (registry : GRuleRegistry Sig)
 /-- **At a name an honest rule consumed, the other rules' fresh names expose nothing**: a step of
 another rule that took the name in an `Fr` premise would consume it twice
 (`fresh_consumed_unique`). -/
-theorem freshOthersHidden_name (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
+theorem freshOthersHidden_name (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (opn : OpenTable Sig)
     (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {Rs : GLawfulProtocolRule Sig} {j n : Nat} (hj : j < dt.length)
@@ -583,7 +585,8 @@ theorem freshOthersHidden_name (registry : GRuleRegistry Sig) (opn : OpenTable S
 
 /-- **At an application, no fresh name exposes anything**: a metavariable a rule sorts fresh, or
 takes in an `Fr` premise, has a fresh name as its value. -/
-theorem freshOthersHidden_head (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
+theorem freshOthersHidden_head (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (opn : OpenTable Sig)
     (hpayload : registry.freshPayloadCheck = true) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) (f : Sig.FunSym) (us : List Sig.GTerm) :
     FreshOthersHidden registry.theory opn (.head f) (.func f us) dt := by
@@ -670,7 +673,8 @@ attacker's rules; here it is read off a table entry with no sites. -/
 /-- **No terminal site, no exposure.**  If the cover check for the names `Rs` consumes passes and
 finds no terminal site, a name consumed by an `Rs` step is exposed in no followed fact of any
 reachable state. -/
-theorem exposure_secret (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
+theorem exposure_secret (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (opn : OpenTable Sig)
     {argw : Sig.FunSym → Bool} {unions : List Sig.FunSym} (hlaw : ExposureLaw registry.theory opn)
     (hargw : ArgwiseExposure registry.theory argw opn)
     (hunion : UnionExposure registry.theory opn unions) (hconst : ConstsFixed registry.theory)
@@ -693,7 +697,7 @@ theorem exposure_secret (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
 
 /-- **A table entry of a name with no sites is a secrecy invariant**: the attacker never knows,
 by construction or deconstruction, a term exposing a name that the entry's rule consumed. -/
-theorem entry_secret (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
+theorem entry_secret (registry : GRuleRegistry Sig) [RegistryCarrier registry] (opn : OpenTable Sig)
     {argw : Sig.FunSym → Bool} {unions : List Sig.FunSym} (hlaw : ExposureLaw registry.theory opn)
     (hargw : ArgwiseExposure registry.theory argw opn)
     (hunion : UnionExposure registry.theory opn unions) (hconst : ConstsFixed registry.theory)

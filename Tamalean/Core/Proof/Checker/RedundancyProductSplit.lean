@@ -56,7 +56,7 @@ namespace DeductionOrder
 
 section Append
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- **What a block concludes, the run it is appended to without what it derives twice
 concludes.** -/
@@ -133,14 +133,15 @@ end Append
 
 section Grow
 
-variable {registry : GRuleRegistry Sig} {D : TheoryDeduction Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D : TheoryDeduction Sig}
   {heads : List (TransparentHead registry)} {groups : List (SymbolGroup Sig.toGTermSignature)}
 
 /-- **What a block of the split does**, after the run `cur`, from `t` to `t'`: it extends the run
 as deconstruction before construction with fresh names asks (`Grows`), keeps the split, and adds
 `KU` only of terms the run then has as `KD`, or that have no fresh name.  What a theory's block
 proves (`SplitClosure.spec`, by `SplitGrows.spec`). -/
-structure SplitGrows (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig)
+structure SplitGrows (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : TheoryDeduction Sig)
     (heads : List (TransparentHead registry)) (groups : List (SymbolGroup Sig.toGTermSignature))
     (cur : GDetailedTrace Sig) (t : GState Sig) (blk : GDetailedTrace Sig) (t' : GState Sig) :
     Prop where
@@ -273,7 +274,7 @@ end Grow
 
 section Pass
 
-variable {registry : GRuleRegistry Sig} {D : TheoryDeduction Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D : TheoryDeduction Sig}
   {heads : List (TransparentHead registry)} (S : SplitClosure registry D heads)
 
 /-- **The step coerces a term headed by one of the split's groups.** -/
@@ -307,7 +308,8 @@ end Pass
 
 section Spec
 
-variable {registry : GRuleRegistry Sig} {heads : List (TransparentHead registry)}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {heads : List (TransparentHead registry)}
   (hr : NormalDeduction.Requirements registry) (S : SplitClosure registry hr.deduction heads)
   (hF : FreshFacts registry hr.deduction)
 
@@ -492,7 +494,8 @@ end Spec
 
 section Eliminate
 
-variable {registry : GRuleRegistry Sig} {heads : List (TransparentHead registry)}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {heads : List (TransparentHead registry)}
   (hr : NormalDeduction.Requirements registry) (S : SplitClosure registry hr.deduction heads)
   (hF : FreshFacts registry hr.deduction) {dt : GDetailedTrace Sig}
   (htr : registry.DetailedTraces dt) (hnd : normalDeduction hr.deduction dt)
@@ -646,7 +649,8 @@ end Eliminate
 /-- **The product split, as a redundancy criterion** on top of the built-in criteria with
 deconstruction before construction and fresh names (`Builtin.freshOrderCriteria`): its
 elimination's result meets them, and the split of the theory's groups (`Requirements.split`). -/
-@[expose] def splitStep {registry : GRuleRegistry Sig} {heads : List (TransparentHead registry)}
+@[expose] def splitStep {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {heads : List (TransparentHead registry)}
     (R : Requirements registry heads) (F : FreshRequirements registry R.deduction.deduction) :
     RedundancyStep registry (Builtin.freshOrderCriteria registry heads R F).NonRedundant where
   criterion := GroupSplit.criterion R.split.groups
@@ -691,7 +695,7 @@ of a commutative symbol), then deconstruction before construction with fresh nam
 passes their requirements (`DeductionOrder.Requirements` and `DeductionOrder.FreshRequirements`).
 The split reads the groups the theory supplies (`DeductionOrder.Requirements.split`), none
 without a group. -/
-@[expose] def Builtin.splitCriteria (registry : GRuleRegistry Sig)
+@[expose] def Builtin.splitCriteria (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (heads : List (TransparentHead registry)) (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) :
     RedundancyCriteria registry :=
@@ -701,7 +705,7 @@ without a group. -/
 deconstruction before construction and fresh names (`Builtin.nonRedundant_iff_freshOrder`) on
 which a product's or an inverse's `KU` comes after the `KU` of its atoms, in the theory's
 groups. -/
-theorem Builtin.nonRedundant_iff_split {registry : GRuleRegistry Sig}
+theorem Builtin.nonRedundant_iff_split {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
     {dt : GDetailedTrace Sig} :
@@ -725,7 +729,7 @@ theorem Builtin.nonRedundant_iff_split {registry : GRuleRegistry Sig}
 split's groups (`Reduction.kuImplicit`, `checkKuGroupReduction`).  Its certificate is
 `Builtin.splitEvidence_sound`. -/
 @[expose, instance_reducible]
-def Builtin.splitEvidence (registry : GRuleRegistry Sig)
+def Builtin.splitEvidence (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (heads : List (TransparentHead registry)) (_hm : MergeFacts registry)
     (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) :
@@ -743,18 +747,18 @@ def Builtin.splitEvidence (registry : GRuleRegistry Sig)
 /-- **The certificate of `Builtin.splitEvidence`**, as that of `Builtin.freshOrderEvidence`, the
 criteria with the split keeping fewer traces; and the split's groups split, with the coefficient
 law and the inverse the theory proves of each (`GroupSplit.Group`). -/
-theorem Builtin.splitEvidence_sound (registry : GRuleRegistry Sig)
+theorem Builtin.splitEvidence_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (heads : List (TransparentHead registry)) (hm : MergeFacts registry)
     (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) :
-    @Refutation.Checker.ReductionEvidenceSound Sig registry
+    @Refutation.Checker.ReductionEvidenceSound Sig registry _
       (Builtin.splitCriteria registry heads R F)
       (Builtin.splitEvidence registry heads hm R F) := by
   have hn : ∀ dt, (Builtin.splitCriteria registry heads R F).NonRedundant dt →
       (Builtin.freshOrderCriteria registry heads R F).NonRedundant dt :=
     fun _ h => h.1
   have h := Builtin.freshOrderEvidence_sound registry heads hm R F
-  exact @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _
+  exact @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _ _
     (Builtin.splitEvidence registry heads hm R F)
     (fun p hp => (h.transparent_sound p hp).weaken hn)
     (fun hk => (h.kuUnique_sound hk).weaken hn) (fun hk => (h.kdUnique_sound hk).weaken hn)

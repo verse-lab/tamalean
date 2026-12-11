@@ -90,7 +90,8 @@ theorem alignArgwise_sound (T : GTheory Sig) (tv : Sig.TermValuation) :
           · simp at hp
         · simp at hp
 
-theorem ctxEqPairs_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem ctxEqPairs_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∀ p ∈ ctxEqPairs registry.theory ctx,
@@ -190,7 +191,8 @@ theorem ctxDefs_sound_of (T : GTheory Sig) (tv : Sig.TermValuation) {ctx : Ctx S
     · exact alignArgwise_sound T tv alignDepth _ _ (h _ _ hc) p hp
     · cases hp) (by simp)
 
-theorem ctxDefs_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem ctxDefs_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∀ d ∈ ctxDefs registry.theory ctx,
@@ -305,7 +307,8 @@ way (the common case during search) therefore cost four linear scans, not a pair
 over the whole context. -/
 
 /-- **Soundness.**  A context the open-equality closer accepts has no realization. -/
-theorem openContra_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem openContra_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (hchk : openContra registry ctx = true)
     (hreal : CtxRealized registry dt ctx) : False := by
   obtain ⟨tv, iv, π, hπ, henv⟩ := hreal

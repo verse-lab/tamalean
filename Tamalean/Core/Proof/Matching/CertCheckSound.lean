@@ -220,6 +220,7 @@ theorem GFactPattern.sameHead_of_evalT_eq (T : GTheory Sig) {F G : GFactPattern 
 
 /-- What the registry side of the action gate says about one rule action. -/
 theorem GRuleRegistry.actionsArgwiseNormal_of_mem {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {argwise : Sig.FunSym → Bool} {Q : GActionPattern Sig}
     (h : registry.actionsArgwiseNormal argwise Q = true)
     {lr : GLawfulProtocolRule Sig} (hlr : lr ∈ registry.rules)
@@ -231,6 +232,7 @@ theorem GRuleRegistry.actionsArgwiseNormal_of_mem {registry : GRuleRegistry Sig}
 
 /-- What the registry side of the fact gate says about one rule conclusion. -/
 theorem GRuleRegistry.conclusionsArgwiseNormal_of_mem {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {argwise : Sig.FunSym → Bool} {F : GFactPattern Sig}
     (h : registry.conclusionsArgwiseNormal argwise F = true)
     {lr : GLawfulProtocolRule Sig} (hlr : lr ∈ registry.rules)

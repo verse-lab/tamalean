@@ -373,7 +373,8 @@ theorem evalT_closed_iff {ψ : TraceFormula Sig} (hM : freeMetas ψ = []) (hT : 
 last position is `n`, that meets the restrictions `Rs`, violates the conjunct `ψ` of `φ`, and
 whose prefix without the last position satisfies every conjunct of `φ` under the restrictions
 that are not safe. -/
-theorem realized_stepCase {registry : GRuleRegistry Sig} {Rs : List (TraceFormula Sig)}
+theorem realized_stepCase {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {Rs : List (TraceFormula Sig)}
     {φ : TraceFormula Sig} (hready : casesReady Rs φ = true) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {n : Nat} (hlen : n + 1 = dt.length)
     (hRs : ∀ r ∈ Rs, r.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV)
@@ -431,7 +432,8 @@ theorem realized_stepCase {registry : GRuleRegistry Sig} {Rs : List (TraceFormul
 
 /-- **The shortest violating prefix realizes a step case.**  On a valid trace that meets the
 restrictions `Rs` and violates `φ`, some prefix of it realizes a step case of `φ`. -/
-theorem exists_stepCase_realized {registry : GRuleRegistry Sig} {Rs : List (TraceFormula Sig)}
+theorem exists_stepCase_realized {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {Rs : List (TraceFormula Sig)}
     {φ : TraceFormula Sig} (hready : casesReady Rs φ = true) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt)
     (hRs : ∀ r ∈ Rs, r.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV)
@@ -478,7 +480,7 @@ theorem exists_stepCase_realized {registry : GRuleRegistry Sig} {Rs : List (Trac
 
 /-- **A refutation of every step case proves the lemma over the traces criteria keep that keep
 prefixes**, under the restrictions `Rs`: Tamarin's induction over its normal dependency graphs. -/
-theorem holdsNonRedundant_of_stepCases {registry : GRuleRegistry Sig}
+theorem holdsNonRedundant_of_stepCases {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {R : RedundancyCriteria registry} [hR : R.PrefixClosed] {Rs : List (TraceFormula Sig)}
     {φ : TraceFormula Sig} (hready : casesReady Rs φ = true)
     (h : ∀ ctx ∈ stepCases Rs φ, ∀ dt, registry.DetailedTraces dt → dt.FreshUnique →
@@ -495,7 +497,8 @@ theorem holdsNonRedundant_of_stepCases {registry : GRuleRegistry Sig}
 
 /-- **A refutation of every step case proves the lemma over every trace**, under the restrictions
 `Rs`. -/
-theorem holds_of_stepCases {registry : GRuleRegistry Sig} {Rs : List (TraceFormula Sig)}
+theorem holds_of_stepCases {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {Rs : List (TraceFormula Sig)}
     {φ : TraceFormula Sig} (hready : casesReady Rs φ = true)
     (h : ∀ ctx ∈ stepCases Rs φ, ∀ dt, registry.DetailedTraces dt → dt.FreshUnique →
       CtxRealized registry dt ctx → False) :

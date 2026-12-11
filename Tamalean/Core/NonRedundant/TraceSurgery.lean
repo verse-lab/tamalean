@@ -70,7 +70,7 @@ end GState
 
 section Runs
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- **Monotonicity**: a step that fires in `s` fires in every state offering more, and leads to a
 state offering more than the one it leads to from `s`. -/
@@ -223,7 +223,8 @@ end GDetailedTrace
 
 section Simulation
 
-variable {registry : GRuleRegistry Sig} {f : GDetailedTrace Sig → GStep Sig → GDetailedTrace Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {f : GDetailedTrace Sig → GStep Sig → GDetailedTrace Sig}
 
 /-- **The simulation lemma**: if the block of every step runs from any state related to the one
 the step starts from, to a state related to the one it leads to, the rewritten trace runs, to a
@@ -270,7 +271,7 @@ end Simulation
 
 section Removal
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- A step whose conclusions are all persistent facts the state already has leads to a state
 offering no more than the one it starts from: it may be dropped. -/
@@ -335,7 +336,7 @@ end Removal
 
 section Insertion
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- A step without linear premises only adds facts. -/
 theorem GTransition.le_self_of_noLinearPremise {t t' : GState Sig} {st : GStep Sig}
@@ -479,6 +480,7 @@ end GDetailedTrace
 /-- **Validity from the run alone**: a run of the registry with the `kuFreeLabels` of a valid
 trace is valid.  So an elimination's `valid` obligation is its run, once `labels` is proved. -/
 theorem GRuleRegistry.ValidTrace.of_kuFreeLabels {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {dt dt' : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (htr : registry.DetailedTraces dt')
     (h : dt'.kuFreeLabels = dt.kuFreeLabels) : registry.ValidTrace dt' :=
   ⟨htr, GDetailedTrace.freshUnique_of_kuFreeLabels h hv.2⟩

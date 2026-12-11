@@ -76,7 +76,8 @@ theorem irreducibleAC_subst_iff (T : GTheory Sig) {σ : TermMetaId → Sig.GTerm
 slots renamed by `ρ` holds under `tv`, `iv` exactly when the constraint holds under `σ`'s
 patterns' values and `iv` after `ρ`, where the renaming is safe, with the metavariables `known`
 whose substitutes have normal-form instances under `tv`. -/
-theorem Constraint.rename_holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+theorem Constraint.rename_holds (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig)
     {σ : TermMetaId → Sig.GTermPattern} {ρ : TimeMetaId → TimeMetaId} (tv : Sig.TermValuation)
     (iv : TimeValuation) {c : Constraint Sig} {known : List TermMetaId}
     (hknown : ∀ m ∈ known, Irreducible registry.theory (σ m) tv)
@@ -196,7 +197,8 @@ the using context, under valuations that agree with `tvU`, `ivU` below `cU`, `sU
 patterns and slots are below `cU` and `sU`, which are at least the using context's ceilings; the
 renaming is safe, with metavariables `known` of the goal whose patterns have normal-form
 instances under `tvU`. -/
-theorem leaf_rename_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem leaf_rename_holds {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {use leaf : Ctx Sig} {goal : List TermMetaId} {b cU sU : Nat}
     {θ : TermMetaId → Sig.GTermPattern}
     {ς : TimeMetaId → TimeMetaId} {tvU tv' : Sig.TermValuation} {ivU iv' : TimeValuation}
@@ -269,7 +271,8 @@ the using context's ceilings), holds together
 with the using context, under valuations that agree with `tvU`, `ivU` below `cU`, `sU`.  The plan
 checker in the extending form (`checkLeafPlan_extends`), then the renaming lemma
 (`leaf_rename_holds`). -/
-theorem checkLeafPlan_rename (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem checkLeafPlan_rename (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (R : RedundancyCriteria registry) [ReductionEvidence R] [ReductionEvidenceSound R]
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt)
     (hπ : Providers dt π) {plan : LeafPlan Sig} {goal : Ctx Sig} {leaves : List (Ctx Sig)}

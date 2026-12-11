@@ -1,7 +1,7 @@
 module
 
 import Tamalean.Engine.Proof.Constraints.Constraint
-public import Tamalean.Engine.Normalized.Registry
+public import Tamalean.Engine.Normalized.Carrier
 public import Tamalean.Engine.Normalized.ConstraintLanguage
 
 /-!
@@ -53,7 +53,8 @@ def clashEqConstraint (T : GTheory Sig) : Constraint Sig → Bool
 
 /-- **The theory-aware leaf closer**: some retained equation of the branch is
 contradictory modulo the registry's theory. -/
-def clashEquation (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
+def clashEquation (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : Bool :=
   ctx.any (clashEqConstraint registry.theory)
 
 end Tamalean.Core.Refutation.Checker

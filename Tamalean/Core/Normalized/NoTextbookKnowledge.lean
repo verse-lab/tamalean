@@ -58,7 +58,8 @@ theorem GStep.conclusion_noK {st : GStep Sig} (h : st.lawfulRule.rule.noKB = tru
 
 /-- **One step keeps the absence of `K` facts**, for a registry none of whose rules concludes
 `K`. -/
-theorem GTransition.noK {registry : GRuleRegistry Sig} (hK : registry.noKB = true)
+theorem GTransition.noK {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (hK : registry.noKB = true)
     {s s' : GState Sig} {ra : GStep Sig} (h : GTransition registry s ra s') (hs : s.NoK) :
     s'.NoK := by
   cases h with
@@ -74,7 +75,8 @@ theorem GTransition.noK {registry : GRuleRegistry Sig} (hK : registry.noKB = tru
         exact hc f hf.1
 
 /-- Runs keep the absence of `K` facts. -/
-theorem GSteps.noK {registry : GRuleRegistry Sig} (hK : registry.noKB = true)
+theorem GSteps.noK {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (hK : registry.noKB = true)
     {s₀ s : GState Sig} {dt : GDetailedTrace Sig} (h : GSteps registry s₀ dt s) (h₀ : s₀.NoK) :
     s.NoK := by
   induction h with
@@ -82,7 +84,7 @@ theorem GSteps.noK {registry : GRuleRegistry Sig} (hK : registry.noKB = true)
   | ext _ hlast ih => exact hlast.noK hK ih
 
 /-- **A registry none of whose rules concludes `K` reaches no state with a `K` fact.** -/
-theorem GRuleRegistry.noK_of_reachable {registry : GRuleRegistry Sig}
+theorem GRuleRegistry.noK_of_reachable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (hK : registry.noKB = true) {s : GState Sig} {dt : GDetailedTrace Sig}
     (h : GSteps registry initialState dt s) : s.NoK :=
   h.noK hK initialState_noK
@@ -143,7 +145,7 @@ theorem QSteps.noK {rules : List (GLawfulProtocolRule Sig)}
 
 /-- **A registry none of whose rules concludes `K` reaches no state with a `K` fact modulo the
 equations.** -/
-theorem GRuleRegistry.qNoK_of_reachable {registry : GRuleRegistry Sig}
+theorem GRuleRegistry.qNoK_of_reachable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {E : Equations Sig.toGTermSignature} (hK : registry.noKB = true) {s : QState E}
     {dt : QDetailedTrace Sig} (h : QSteps registry.rules E (qInitialState E) dt s) : s.NoK :=
   h.noK hK qInitialState_noK

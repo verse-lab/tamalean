@@ -234,7 +234,7 @@ def sortedClashWith (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPatte
       headClash T atoms a b || headClash T atoms b a)
 
 /-- **The sorted-clash leaf closer.** -/
-def sortedClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
+def sortedClash (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig) : Bool :=
   let defs := ctxDefs registry.theory ctx
   sortedClashWith registry.theory defs (defs.length + 1)
     (closeUnderDefs defs (defs.length + 1) (atomMetas ctx)) (sortConds ctx)
@@ -252,7 +252,7 @@ between the two, and an equation can define a fresh-sorted metavariable as a pub
 the base `'g'` that the variants of an exponentiation leave of `('g'^~a)^?y` when the exponents
 cancel.  It is the search's judgement that a leaf is closed, which no reflected closer reads:
 Lean's automation closes such a leaf. -/
-def sortConflict (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
+def sortConflict (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig) : Bool :=
   let defs := ctxDefs registry.theory ctx
   let n := defs.length + 1
   let fresh := ctx.filterMap fun c => match c with

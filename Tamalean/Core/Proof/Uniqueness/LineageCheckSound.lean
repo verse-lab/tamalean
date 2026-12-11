@@ -46,6 +46,7 @@ namespace Tamalean.Core
 variable {Sig : GProtocolSignature}
 
 theorem GRuleRegistry.grounded_of_groundedB {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     (h : registry.groundedB = true) : registry.Grounded := by
   rw [GRuleRegistry.groundedB, Bool.and_eq_true] at h
   exact ⟨fun lr hlr => (List.all_eq_true.mp h.1) lr hlr,
@@ -171,6 +172,7 @@ action to a premise or to a `~`/`$` side condition, and both are destructor-free
 step of a valid trace — after normalization, which is the only form that survives a
 carrier with collapse rules (`GStep.normValuation_destructorFree`). -/
 theorem GStep.outputMeta_normValuation_destructorFree {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     (hstr : registry.theory.ConstructorStructural) {ra : GStep Sig}
     (hgr : ra.lawfulRule.rule.grounded = true)
     (hco : ra.lawfulRule.rule.constructorOnly = true)
@@ -185,7 +187,7 @@ theorem GStep.outputMeta_normValuation_destructorFree {registry : GRuleRegistry 
     (GProtocolRule.grounded_apply hgr hm)
   rwa [htheory] at h
 
-theorem GStep.action_evalT_eq_eval_norm {registry : GRuleRegistry Sig}
+theorem GStep.action_evalT_eq_eval_norm {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (hstr : registry.theory.ConstructorStructural) {ra : GStep Sig}
     (hgr : ra.lawfulRule.rule.grounded = true)
     (hco : ra.lawfulRule.rule.constructorOnly = true)
@@ -205,6 +207,7 @@ theorem GStep.action_evalT_eq_eval_norm {registry : GRuleRegistry Sig}
   exact Or.inr ⟨ap, hap, hm⟩
 
 theorem GStep.conclusion_evalT_eq_eval_norm {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     (hstr : registry.theory.ConstructorStructural) {ra : GStep Sig}
     (hgr : ra.lawfulRule.rule.grounded = true)
     (hco : ra.lawfulRule.rule.constructorOnly = true)
@@ -231,7 +234,7 @@ second through `GFactPattern.evalT_eq_eval_norm_of_argwiseNormal`, whose carrier
 obligation is the theory's own `argwise_sound` (`GTheory.argwiseFuncs_self`), so the plain
 forms below grow no hypothesis. -/
 
-theorem factGate_cases {registry : GRuleRegistry Sig}
+theorem factGate_cases {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {F : GFactPattern Sig} {argwise : Sig.FunSym → Bool}
     (h : certFactGate registry F argwise = true) :
     (registry.theory.ConstructorStructural ∧ registry.Grounded ∧ F.constructorOnly = true) ∨
@@ -246,7 +249,8 @@ theorem factGate_cases {registry : GRuleRegistry Sig}
 
 /-- **Query side.**  Under the gate, a fact query available in a reachable state
 evaluates without normalization at the normalized valuation. -/
-theorem factGate_query_along {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
+theorem factGate_query_along {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {F : GFactPattern Sig}
     {argwise : Sig.FunSym → Bool} (hfun : registry.theory.ArgwiseFuncs argwise)
     (hgate : certFactGate registry F argwise = true)
     {s : GState Sig} {tr : GDetailedTrace Sig}
@@ -261,7 +265,8 @@ theorem factGate_query_along {registry : GRuleRegistry Sig} {F : GFactPattern Si
 
 /-- `factGate_query_along` at the carrier's own `argwise`, where the law is its
 `argwise_sound` field. -/
-theorem factGate_query {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
+theorem factGate_query {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {F : GFactPattern Sig}
     (hgate : certFactGate registry F = true)
     {s : GState Sig} {tr : GDetailedTrace Sig}
     (hsteps : GSteps registry initialState tr s)
@@ -274,7 +279,8 @@ theorem factGate_query {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
 query's head, as the producer of an observed instance always is
 (`GFactPattern.sameHead_of_evalT_eq`) — evaluates without normalization at the step's
 normalized valuation. -/
-theorem factGate_source_along {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
+theorem factGate_source_along {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {F : GFactPattern Sig}
     {argwise : Sig.FunSym → Bool} (hfun : registry.theory.ArgwiseFuncs argwise)
     (hgate : certFactGate registry F argwise = true) {ra : GStep Sig}
     (hmem : ra.lawfulRule ∈ registry.rules)
@@ -296,7 +302,8 @@ theorem factGate_source_along {registry : GRuleRegistry Sig} {F : GFactPattern S
       (GRuleRegistry.conclusionsArgwiseNormal_of_mem hreg hmem hfp hhead) _
 
 /-- `factGate_source_along` at the carrier's own `argwise`. -/
-theorem factGate_source {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
+theorem factGate_source {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {F : GFactPattern Sig}
     (hgate : certFactGate registry F = true) {ra : GStep Sig}
     (hmem : ra.lawfulRule ∈ registry.rules)
     (htheory : ra.theory = registry.theory)
@@ -317,7 +324,8 @@ sides without normalization, at the two normalized valuations.  This is the sing
 place the carrier gate is used: source side for `q` (a rule conclusion at a reachable
 step), query side for `L` (its instance is in the post-state), plus the WLOG lemma
 `evalT_normalize_valuation` on both. -/
-theorem factGate_conclusion_eval {registry : GRuleRegistry Sig} {L : GFactPattern Sig}
+theorem factGate_conclusion_eval {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {L : GFactPattern Sig}
     (hgate : certFactGate registry L = true) {ra : GStep Sig}
     {s₀ s₁ : GState Sig} {tr : GDetailedTrace Sig}
     (hpre : GSteps registry initialState tr s₀)
@@ -365,6 +373,7 @@ need at each link.  Everything is read **modulo the theory** (`evalT`): the gate
 second branch only pins the normalized instances, and the step's own premise and
 conclusion multisets are normalized anyway. -/
 theorem linProduces_le_linConsumes_of_lineageCover (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry]
     {Lm Lprev : GFactPattern Sig} (hlinPrev : Lprev.isLinear = true)
     (hchk : lineageCoverCheck registry Lm Lprev = true) (qv : Sig.TermValuation)
     {ra : GStep Sig} {s₀ s₁ : GState Sig} {tr : GDetailedTrace Sig}
@@ -455,6 +464,7 @@ theorem linProduces_le_linConsumes_of_lineageCover (registry : GRuleRegistry Sig
 /-- The per-step cover at an arbitrary step **of a valid trace** — the membership form
 `uniquelyProduced_link` consumes. -/
 theorem linProduces_le_linConsumes_of_lineageCover_mem (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry]
     {Lm Lprev : GFactPattern Sig} (hlinPrev : Lprev.isLinear = true)
     (hchk : lineageCoverCheck registry Lm Lprev = true) (qv : Sig.TermValuation)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
@@ -472,7 +482,7 @@ theorem linProduces_le_linConsumes_of_lineageCover_mem (registry : GRuleRegistry
 Chained from `produced_Fr_le_one`, a list of these checks establishes
 `uniquelyProduced L_k` for the fact an action consumes — the uniqueness
 `chainUniquelyProduced` folds along a chain, no hand-supplied covers. -/
-theorem uniquelyProduced_link_check (registry : GRuleRegistry Sig)
+theorem uniquelyProduced_link_check (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
     {Lm Lprev : GFactPattern Sig} (qv : Sig.TermValuation) (hlinPrev : Lprev.isLinear = true)
     (hchk : lineageCoverCheck registry Lm Lprev = true)

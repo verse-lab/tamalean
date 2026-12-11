@@ -246,7 +246,8 @@ variable {Sig : GProtocolSignature}
 
 section Subst
 
-variable {registry : GRuleRegistry Sig} {X : Ctx Sig} {tv : Sig.TermValuation}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig} {tv : Sig.TermValuation}
 
 /-- **The substitute of a variable of a pattern is part of the substituted pattern**, so the
 matcher may bind it where it may bind the substituted pattern. -/
@@ -492,7 +493,8 @@ the normal form of `pat` at patterns of the variables' values
 normalized, which is the normal form of `fixed` (`normPat_subst_instVars`,
 `openEq_of_evalT_openNames`): `matchModAC_complete`.  The definitions leave both sides alone: a
 binder is no variable of a definition, and a pattern the matcher may bind is resolved. -/
-private theorem mem_matchEqGuard_side {registry : GRuleRegistry Sig} {X : Ctx Sig}
+private theorem mem_matchEqGuard_side {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig}
     {tv : Sig.TermValuation} (hfaith : OpenNamesFaithful registry X)
     (hgen : Normalization.Generic registry.theory.normTerm)
     (hK : registry.theory.NamesKept) (hL : registry.theory.ConstructionLaws)
@@ -772,7 +774,8 @@ equation guard that holds, in lockstep with the scope's run**: from bindings tha
 binders it binds at argument-wise positions, one of the extensions binds exactly the binders and
 slot binders the run has bound after it (`mem_matchEqGuard_side`; at `#i = #j` as
 `mem_matchEqGuard_of_eval`). -/
-private theorem mem_matchEqGuardN {registry : GRuleRegistry Sig} {X : Ctx Sig}
+private theorem mem_matchEqGuardN {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig}
     {tv : Sig.TermValuation} (hfaith : OpenNamesFaithful registry X)
     (hgen : Normalization.Generic registry.theory.normTerm)
     (hK : registry.theory.NamesKept) (hL : registry.theory.ConstructionLaws)
@@ -899,7 +902,8 @@ the scope's pass** (`matchEqGuardsPass`, `eqsArgwisePass`): from bindings at the
 the normalizer that bind the binders and slot binders the scope's run has bound, the pass extends
 them to bindings at their values that bind those the scope's pass has bound after it, and leaves
 the guards the scope's pass leaves; every guard it reads lies within the bindings at its end. -/
-private theorem mem_matchEqGuardsPassN {registry : GRuleRegistry Sig} {X : Ctx Sig}
+private theorem mem_matchEqGuardsPassN {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig}
     {tv : Sig.TermValuation} (hfaith : OpenNamesFaithful registry X)
     (hgen : Normalization.Generic registry.theory.normTerm)
     (hK : registry.theory.NamesKept) (hL : registry.theory.ConstructionLaws)
@@ -1001,7 +1005,8 @@ bindings at their values modulo the normalizer to equation guards that hold and 
 binders from the bound ones (`EqsBind`), and they bind every binder and slot binder of the
 guards** (`mem_matchEqGuardsFrom_of_bind`, with the scope's passes asking that each guard read
 bind its binders at argument-wise positions). -/
-private theorem mem_matchEqGuardsFromN {registry : GRuleRegistry Sig} {X : Ctx Sig}
+private theorem mem_matchEqGuardsFromN {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig}
     {tv : Sig.TermValuation} (hfaith : OpenNamesFaithful registry X)
     (hgen : Normalization.Generic registry.theory.normTerm)
     (hK : registry.theory.NamesKept) (hL : registry.theory.ConstructionLaws)
@@ -1104,7 +1109,8 @@ a side that has a binder still unbound has those binders at argument-wise positi
 No binder is a variable of the leaf's definitions (`BindersApart`), and a pattern the matcher may
 bind is left alone by them, its variables having their names under the construction's valuation
 (`Bindable.valuation_eq`); so the matcher reads both sides as they stand. -/
-theorem mem_matchEqGuards_of_guardedOfN {registry : GRuleRegistry Sig} {X : Ctx Sig}
+theorem mem_matchEqGuards_of_guardedOfN {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig}
     {tv : Sig.TermValuation}
     (hgen : Normalization.Generic registry.theory.normTerm)
     (hK : registry.theory.NamesKept) (hL : registry.theory.ConstructionLaws)

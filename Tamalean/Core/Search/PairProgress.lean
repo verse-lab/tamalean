@@ -178,7 +178,7 @@ theorem alignArgwise_mono {argwise : Sig.FunSym → Bool} :
 nothing the expansion lacks**: the simplification tiers take the first move of `equationMoves`
 whose cases they keep are none or progress, alone, where every tier before it has no move
 (`simplificationMove?`). -/
-theorem equationTier_of_rankedMoves {registry : GRuleRegistry Sig}
+theorem equationTier_of_rankedMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (h : rankedMoves registry D ctx memo next = []) {r : Reduction Sig}
     (hr : r ∈ equationMoves registry ctx) {cs : List (Supply × Ctx Sig)}
@@ -223,7 +223,8 @@ normalizes argument-wise is a move on the equations**, where the expansion lacks
 two different arguments as it stands and the equation hides a definition the evaluation reads:
 past the first step, `argwiseEquationMoves` proposes it, and before it, `decomposeTermEqMoves`
 proposes every such decomposition. -/
-theorem decomposeTermEq_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem decomposeTermEq_mem_equationMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {f : Sig.FunSym} {as bs : List Sig.GTermPattern}
     (hp : Constraint.eqTerm (.func f as) (.func f bs) ∈ readCtx ctx)
     (hlen : as.length = bs.length) (hg : sharpTermGate registry (.func f as) = true)
@@ -262,7 +263,8 @@ theorem decomposeTermEq_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : 
 
 /-- **The checker decomposes an equation of the context between applications of one symbol at
 which the carrier normalizes argument-wise** into the equations of their arguments. -/
-theorem checkDecomposeTermEqReduction_func {registry : GRuleRegistry Sig} {next : Supply}
+theorem checkDecomposeTermEqReduction_func {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {next : Supply}
     {ctx : Ctx Sig} {f : Sig.FunSym} {as bs : List Sig.GTermPattern}
     (hp : Constraint.eqTerm (.func f as) (.func f bs) ∈ ctx)
     (hlen : as.length = bs.length) (hg : sharpTermGate registry (.func f as) = true) :
@@ -276,7 +278,7 @@ theorem checkDecomposeTermEqReduction_func {registry : GRuleRegistry Sig} {next 
 /-- **A leaf in normal form that lacks the equation of a part of one of its equations, along the
 alignment below argument-wise symbols, has a move**: the decomposition of the equation, or of
 one of its arguments' equations the leaf has, that adds the first such equation it lacks. -/
-theorem acceptedMoves_ne_nil_of_aligned {registry : GRuleRegistry Sig}
+theorem acceptedMoves_ne_nil_of_aligned {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (hN : Ctx.Normal registry.theory ctx) :
     ∀ (n : Nat) (L R : Sig.GTermPattern) {p q : Sig.GTermPattern}, n ≤ alignDepth →
@@ -400,7 +402,8 @@ decomposition adds `exp(?2, ?3) = ?0`, whose evaluation (`defVariants`) is then 
 `?2·?3` in place of `exp(?2, ?3)`, the decomposition adds `?2·?3 = ?0`, which the group solution
 then solves for `?3` (`acceptedMoves_ne_nil_of_groupSolution`), and whose solution, which the
 definitions skip, the search substitutes (`skippedSolutionMove?`). -/
-theorem acceptedMoves_ne_nil_of_unequated {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem acceptedMoves_ne_nil_of_unequated {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} (hN : Ctx.Normal registry.theory ctx)
     {x : TermMetaId} {h : Sig.FunSym} {bs : List Sig.GTermPattern}
     (hd : defsSubst (ctxDefs registry.theory ctx) x = .func h bs)

@@ -40,6 +40,7 @@ variable {Sig : GProtocolSignature}
 section Mono
 
 variable {registry registry' : GRuleRegistry Sig}
+    [RegistryCarrier registry] [RegistryCarrier registry']
 
 /-- A transition of a registry is a transition of every registry that has its rules and its
 theory. -/
@@ -122,7 +123,7 @@ end MonoE
 
 section Full
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- **Every trace of a registry is a trace of its registry with destructor constructions.** -/
 theorem GRuleRegistry.DetailedTraces.withDestructorConstructions {dt : GDetailedTrace Sig}
@@ -147,20 +148,23 @@ theorem TraceFormula.not_holds_withDestructorConstructions_of_not_holds {φ : Tr
 
 namespace ModuloTheory
 
-variable [ModuloTheory registry] {φ : TraceFormula Sig}
+variable [ModuloTheory registry] [LawfulCarrier registry] {φ : TraceFormula Sig}
 
+omit [RegistryCarrier registry] [LawfulCarrier registry] in
 /-- **A lemma that holds against the split attacker with destructor constructions holds against the
 registry's**, modulo the equations, for every formula. -/
 theorem holds_of_holds_withDestructorConstructions
     (h : Holds registry.withDestructorConstructions φ) : Holds registry φ :=
   TraceFormula.HoldsE.mono_rules (fun _ => registry.mem_withDestructorConstructions) h
 
+omit [RegistryCarrier registry] [LawfulCarrier registry] in
 /-- **A witness of the registry is a witness of the registry with destructor constructions**, modulo
 the equations, for every formula. -/
 theorem sat_withDestructorConstructions_of_sat (h : Sat registry φ) :
     Sat registry.withDestructorConstructions φ :=
   TraceFormula.SatE.mono_rules (fun _ => registry.mem_withDestructorConstructions) h
 
+omit [RegistryCarrier registry] [LawfulCarrier registry] in
 /-- **An attack on the registry is an attack on the registry with destructor constructions**, modulo
 the equations, for every formula. -/
 theorem not_holds_withDestructorConstructions_of_not_holds (h : ¬ Holds registry φ) :

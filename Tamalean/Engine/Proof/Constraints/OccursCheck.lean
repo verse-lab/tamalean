@@ -119,7 +119,7 @@ strictly inside, below symbols at which the carrier normalizes argument-wise and
 context says are irreducible, after the definitions (`irreducibleApps`).  Only an equation one
 side of which is a metavariable as it stands can be one, since substitution keeps an application
 an application. -/
-def occursClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
+def occursClash (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig) : Bool :=
   let pairs := (ctxEqPairs registry.theory ctx).filter fun p => match p with
     | (.metaVar _, _) | (_, .metaVar _) => true
     | _ => false

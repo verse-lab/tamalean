@@ -65,7 +65,8 @@ variable {Sig : GProtocolSignature}
 /-! ## Valid traces -/
 
 /-- The traces every statement quantifies over: valid, and fresh-unique. -/
-abbrev GRuleRegistry.ValidTrace (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig) :
+abbrev GRuleRegistry.ValidTrace (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig) :
     Prop :=
   registry.DetailedTraces dt ∧ dt.FreshUnique
 
@@ -83,7 +84,8 @@ asks for a valid trace, on which a realized context realizes its expansion (`Ctx
 which is what the patterns read, and for `NR dt`: a criterion that needs another fact of valid
 traces for its patterns states that fact as part of itself, where its elimination establishes
 it. -/
-structure ForbiddenPattern (registry : GRuleRegistry Sig) (NR : GDetailedTrace Sig → Prop) where
+structure ForbiddenPattern (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (NR : GDetailedTrace Sig → Prop) where
   /-- The name reports give the pattern. -/
   name : String
   /-- Whether a context has the pattern. -/
@@ -94,7 +96,8 @@ structure ForbiddenPattern (registry : GRuleRegistry Sig) (NR : GDetailedTrace S
 
 /-- A pattern forbidden on the traces meeting `NR` is forbidden on those meeting anything
 stronger. -/
-def ForbiddenPattern.weaken {registry : GRuleRegistry Sig} {NR NR' : GDetailedTrace Sig → Prop}
+def ForbiddenPattern.weaken {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {NR NR' : GDetailedTrace Sig → Prop}
     (p : ForbiddenPattern registry NR) (h : ∀ dt, NR' dt → NR dt) : ForbiddenPattern registry NR'
     where
   name := p.name
@@ -109,7 +112,8 @@ be run through it.  From a valid trace meeting `Pre` it yields a valid trace (`v
 the criterion (`establishes`) and still meets `Pre` (`preserves`: the composition obligation),
 with the same labels once `KU` actions and silent steps are dropped (`labels`).  It may also
 contribute forbidden patterns to the checker over non-redundant traces (`patterns`). -/
-structure RedundancyStep (registry : GRuleRegistry Sig) (Pre : GDetailedTrace Sig → Prop) where
+structure RedundancyStep (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (Pre : GDetailedTrace Sig → Prop) where
   /-- The traces the criterion keeps. -/
   criterion : GDetailedTrace Sig → Prop
   /-- The redundancy elimination. -/
@@ -128,7 +132,7 @@ patterns they contribute to the checker over non-redundant traces.  Built from
 `RedundancyCriteria.none` by `RedundancyCriteria.extend`.  The criteria know no checker: the
 evidence the checker's reductions that need non-redundant traces take from them is the checker's
 (`Refutation.Checker.ReductionEvidence`, a class indexed by the criteria). -/
-structure RedundancyCriteria (registry : GRuleRegistry Sig) where
+structure RedundancyCriteria (registry : GRuleRegistry Sig) [RegistryCarrier registry] where
   /-- The non-redundant traces. -/
   NonRedundant : GDetailedTrace Sig → Prop
   /-- The redundancy elimination. -/
@@ -143,7 +147,7 @@ structure RedundancyCriteria (registry : GRuleRegistry Sig) where
 
 namespace RedundancyCriteria
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- **No criterion**: every trace is non-redundant, elimination is the identity, and no pattern is
 forbidden.  Sound for every theory. -/
@@ -178,27 +182,28 @@ elements with pairing, the merges and fresh names, `Builtin.unionCriteria`,
 `RedundancyUnion.lean`), and none for a model
 that fails them; a hand-built registry declares its own.  There is no default instance: which criteria a statement refers to is always the
 model's explicit declaration. -/
-class HasRedundancyCriteria (registry : GRuleRegistry Sig) where
+class HasRedundancyCriteria (registry : GRuleRegistry Sig) [RegistryCarrier registry] where
   criteria : RedundancyCriteria registry
 
 /-! ## The statements -/
 
 /-- `all-traces φ` over the traces the criteria `R` keep. -/
-def TraceFormula.HoldsNonRedundant (registry : GRuleRegistry Sig)
+def TraceFormula.HoldsNonRedundant (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (R : RedundancyCriteria registry) (φ : TraceFormula Sig) : Prop :=
   ∀ dt, registry.ValidTrace dt → R.NonRedundant dt →
     φ.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV
 
 /-- `exists-trace φ` over the traces the criteria `R` keep: a witness that is also
 non-redundant. -/
-def TraceFormula.SatNonRedundant (registry : GRuleRegistry Sig)
+def TraceFormula.SatNonRedundant (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (R : RedundancyCriteria registry) (φ : TraceFormula Sig) : Prop :=
   ∃ dt, registry.ValidTrace dt ∧ R.NonRedundant dt ∧
     φ.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV
 
 section Statements
 
-variable {registry : GRuleRegistry Sig} {R : RedundancyCriteria registry} {φ : TraceFormula Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {R : RedundancyCriteria registry} {φ : TraceFormula Sig}
 
 /-- `HoldsNonRedundant`, with the valid trace's two hypotheses apart, as the tactics introduce
 them. -/
@@ -316,16 +321,19 @@ explicit statement over the criteria of the registry's `HasRedundancyCriteria` i
 quantifies over normalized traces, as Tamarin states its conditions on normalized instances;
 `[ModuloTheory registry]` fixes that the normalizer is the one faithful to the model's
 equations. -/
-abbrev HoldsNonRedundant (registry : GRuleRegistry Sig) [ModuloTheory registry]
+abbrev HoldsNonRedundant (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [ModuloTheory registry] [LawfulCarrier registry]
     [H : HasRedundancyCriteria registry] (φ : TraceFormula Sig) : Prop :=
   TraceFormula.HoldsNonRedundant registry H.criteria φ
 
 /-- **The exists-trace statement over the model's non-redundant traces.** -/
-abbrev SatNonRedundant (registry : GRuleRegistry Sig) [ModuloTheory registry]
+abbrev SatNonRedundant (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [ModuloTheory registry] [LawfulCarrier registry]
     [H : HasRedundancyCriteria registry] (φ : TraceFormula Sig) : Prop :=
   TraceFormula.SatNonRedundant registry H.criteria φ
 
-variable {registry : GRuleRegistry Sig} [ModuloTheory registry] [H : HasRedundancyCriteria registry]
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [ModuloTheory registry]
+    [LawfulCarrier registry] [H : HasRedundancyCriteria registry]
   {φ : TraceFormula Sig}
 
 /-- A property of every trace is a property of every non-redundant trace. -/

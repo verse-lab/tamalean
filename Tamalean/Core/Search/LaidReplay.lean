@@ -97,7 +97,8 @@ theorem laidOrder_nodup (X : Ctx Sig) : (laidOrder X).Nodup :=
 
 section Positions
 
-variable {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig} {cert : Certificate Sig}
 
 /-- The trace read off a leaf is the steps in front, then the classes' steps in their order. -/
 theorem laidTrace_eq :
@@ -206,7 +207,8 @@ end Distinct
 
 section Sides
 
-variable {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig} {cert : Certificate Sig}
 
 /-- A side condition under a substitution holds where the condition holds under the values the
 substitution gives its variables. -/
@@ -277,7 +279,8 @@ theorem SolvedPre.nodeStep_sides (h : SolvedPre registry X cert)
 
 /-- **The step `loggingStep` finds** is the step of no rule, the attacker's derivation of a `KU`
 of a term no step generates (`kuStep`), or one of the copies. -/
-theorem loggingStep_cases (registry : GRuleRegistry Sig) (copies : List (StepD Sig))
+theorem loggingStep_cases (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (copies : List (StepD Sig))
     (taken : List Sig.GTerm) (a : GAction Sig) :
     loggingStep registry copies taken a = noStep registry ∨
       (∃ t, a = .KU t ∧ taken.contains t = false ∧
@@ -389,11 +392,11 @@ end Sides
 
 section ReadProviders
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- The conclusions of a witness's steps, each with its step's position and its own, as
 `readProviders` reads them. -/
-def concsOf (registry : GRuleRegistry Sig) (w : List (StepD Sig)) :
+def concsOf (registry : GRuleRegistry Sig) [RegistryCarrier registry] (w : List (StepD Sig)) :
     List ((Nat × Nat) × GFact Sig) :=
   (instances registry w).zipIdx.flatMap fun ((r, ρ), i) =>
     (conclusionsOf registry.theory r ρ).zipIdx.map fun (f, k) => ((i, k), f)
@@ -418,7 +421,7 @@ theorem mem_concsOf {w : List (StepD Sig)} {i k : Nat} {f : GFact Sig} :
 
 /-- **The entry `readProviders` gives premise `l` of step `j`**, of the fact `f`: the first entry
 of `edges` into it, else the first earlier conclusion of `f`. -/
-def providerEntry (registry : GRuleRegistry Sig) (w : List (StepD Sig))
+def providerEntry (registry : GRuleRegistry Sig) [RegistryCarrier registry] (w : List (StepD Sig))
     (edges : List ((Nat × Nat) × (Nat × Nat))) (j l : Nat) (f : GFact Sig) :
     Option ((Nat × Nat) × (Nat × Nat)) :=
   match edges.find? (·.1 == (j, l)) with
@@ -555,11 +558,13 @@ end ReadProviders
 
 section Edges
 
-variable {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig} {cert : Certificate Sig}
 
 /-- **The entries the realization reads off the leaf's edges** (`laidRealization`): for each edge,
 its target's position and premise, with its source's position and conclusion. -/
-def laidEdges (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certificate Sig) :
+def laidEdges (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (X : Ctx Sig) (cert : Certificate Sig) :
     List ((Nat × Nat) × (Nat × Nat)) :=
   X.filterMap fun c => match c with
     | .edge src k tgt l =>
@@ -671,7 +676,8 @@ end Edges
 
 section Facts
 
-variable {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig} {cert : Certificate Sig}
 
 /-- **The premises of the trace at a position** are the premises of its step there. -/
 theorem SolvedLaid.premise?_eq (h : SolvedLaid registry X cert) {k : Nat}
@@ -726,7 +732,8 @@ theorem SolvedLaid.stepRuleAt?_of_conclusion? (h : SolvedLaid registry X cert) {
 /-- **A step that logs `KU x` concludes it**, on a registry whose rules that log a `KU` conclude
 it (`GRuleRegistry.kuConcluded`): the step's label is its rule's actions under its values, and the
 rule concludes the `KU` it logs. -/
-theorem kuConcluded_label {registry : GRuleRegistry Sig} (hkc : registry.kuConcluded)
+theorem kuConcluded_label {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (hkc : registry.kuConcluded)
     {R : GLawfulProtocolRule Sig} (hR : R ∈ registry.rules) {st : StepD Sig} {x : Sig.GTerm}
     (hx : GAction.KU x ∈ (stepView registry.theory R st).label) :
     GFact.KU x ∈ conclusionsOf registry.theory R st.valuation := by
@@ -777,7 +784,8 @@ end Facts
 
 section NodePremises
 
-variable {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig} {cert : Certificate Sig}
 
 /-- **The construction's valuation solves the leaf's equations**, at a leaf that passes the
 condition on equations (`unifies_resolve`). -/
@@ -873,7 +881,8 @@ end NodePremises
 
 section Assembly
 
-variable {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig} {cert : Certificate Sig}
 
 /-- **A fact is persistent where its pattern is not linear**: evaluation keeps a fact's kind. -/
 theorem isPersistent_evalT (T : GTheory Sig) (F : GFactPattern Sig) (ρ : Sig.TermValuation) :
@@ -938,7 +947,8 @@ theorem SolvedLaid.node_of_find? (h : SolvedLaid registry X cert) {r : Nat}
 
 /-- **What the replay reads of the classes without a node**: the premises of their steps have
 earlier conclusions of their facts, and a linear one is a premise at no other position. -/
-structure SteplessSupplied (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certificate Sig) :
+structure SteplessSupplied (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (X : Ctx Sig) (cert : Certificate Sig) :
     Prop where
   supplied : ∀ r ∈ laidOrder X, (leafView registry X cert).steps.find? (·.1 == r) = none →
     ∀ l f, (traceOfD registry (laidTrace registry X cert)).premise?
@@ -955,7 +965,8 @@ structure SteplessSupplied (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : 
 among the leaf's edges has an earlier conclusion of its fact.  The solved check gives it, by
 an edge or a chain into the premise, or by a step ordered before it that concludes it, as its
 reading of a `KD` premise is decided. -/
-def KDSupplied (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certificate Sig) : Prop :=
+def KDSupplied (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (X : Ctx Sig) (cert : Certificate Sig) : Prop :=
   ∀ s₀ (m : Checker.Node Sig), Constraint.node s₀ m ∈ X → ∀ l t, m.premise? l = some (.KD t) →
     (laidEdges registry X cert).find? (·.1 == ((laidRealization registry X cert).iv s₀, l)) =
       none →

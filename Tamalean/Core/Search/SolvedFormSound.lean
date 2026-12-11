@@ -83,7 +83,7 @@ def viewOf (st : GStep Sig) : StepView Sig :=
     st.lawfulRule.rule.actions.map (·.evalT st.theory st.valuation)⟩
 
 /-- The check reads the steps of the witness's trace. -/
-theorem views_eq (registry : GRuleRegistry Sig) (w : List (StepD Sig)) :
+theorem views_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry] (w : List (StepD Sig)) :
     views registry w = (traceOfD registry w).map viewOf := by
   simp [views, traceOfD, GRuleRegistry.traceOf, GRuleRegistry.stepOf, viewOf, conclusionsOf,
     List.map_map, Function.comp_def]
@@ -101,7 +101,8 @@ theorem isKUFact_eq (f : GFact Sig) : isKUFact f = f.isKU := by cases f <;> rfl
 theorem isKDFact_eq (f : GFact Sig) : isKDFact f = f.isKD := by cases f <;> rfl
 
 /-- The check's transparent terms are the heads' (`transparentTerm`). -/
-theorem transparentB_eq (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
+theorem transparentB_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (heads : List (TransparentHead registry))
     (t : Sig.GTerm) :
     transparentB (heads.map fun h => (h.f, h.arity)) t = transparentTerm registry heads t := by
   cases t with
@@ -121,7 +122,7 @@ theorem transparentB_eq (registry : GRuleRegistry Sig) (heads : List (Transparen
 
 /-! ## The criteria, step by step and pair by pair -/
 
-theorem noTransparentCoerce_of_B {registry : GRuleRegistry Sig}
+theorem noTransparentCoerce_of_B {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {heads : List (TransparentHead registry)} {st : GStep Sig}
     (h : noTransparentCoerceB (heads.map fun h => (h.f, h.arity)) (viewOf st) = true) :
     NoTransparentCoerce registry heads st := by
@@ -158,7 +159,7 @@ theorem nonArgwiseB_eq (argwise : Sig.FunSym → Bool) (t : Sig.GTerm) :
     nonArgwiseB argwise t = nonArgwiseHead argwise t := by
   cases t <;> rfl
 
-theorem deconstructionFirstPair_of_B {registry : GRuleRegistry Sig}
+theorem deconstructionFirstPair_of_B {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {heads : List (TransparentHead registry)} {argwise : Sig.FunSym → Bool} {a b : GStep Sig}
     (h : deconstructionFirstPairB (heads.map fun h => (h.f, h.arity)) argwise (viewOf a)
       (viewOf b) = true) :
@@ -201,6 +202,7 @@ data that name the transparent heads and have both merges, fresh names and the o
 theory's symbols and its declared symbols are stated as equations, which `rfl` proves where the
 requirements are those of the theory without symbols (`DeductionOrder.Requirements.ofEmpty`). -/
 theorem Builtin.nonRedundant_of_nonRedundantB {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
     {D : CriteriaData Sig} {w : List (StepD Sig)}
@@ -229,12 +231,13 @@ theorem Builtin.nonRedundant_of_nonRedundantB {registry : GRuleRegistry Sig}
 (`Builtin.evidence`), which is the data the search and `certify` run with, on a
 model without theory symbols. -/
 theorem Builtin.nonRedundant_of_checkerData {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {heads : List (TransparentHead registry)} (hm : MergeFacts registry)
     {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction} {w : List (StepD Sig)}
     (hTh : R.deduction.deduction.inT = fun _ => false) (hs : R.deduction.deduction.single = [])
     (h : nonRedundantB registry
-      (@RedundancyCriteria.checkerData Sig registry
+      (@RedundancyCriteria.checkerData Sig registry _
         (Builtin.criteria registry heads R F)
         (Builtin.evidence registry heads hm R F)) w = true) :
     (Builtin.criteria registry heads R F).NonRedundant (traceOfD registry w) :=
@@ -244,7 +247,8 @@ theorem Builtin.nonRedundant_of_checkerData {registry : GRuleRegistry Sig}
 
 section Statements
 
-variable {registry : GRuleRegistry Sig} {R : RedundancyCriteria registry} {φ : TraceFormula Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {R : RedundancyCriteria registry} {φ : TraceFormula Sig}
   {w : List (StepD Sig)}
 
 /-- **A checked witness whose trace the criteria keep proves the formula satisfiable over
@@ -294,7 +298,8 @@ end Statements
 
 section Realized
 
-variable {registry : GRuleRegistry Sig} {w : List (StepD Sig)} {tv : Sig.TermValuation}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {w : List (StepD Sig)} {tv : Sig.TermValuation}
   {iv : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)} {ctx : Ctx Sig}
 
 /-- **A witness that realizes a context, on a trace the criteria keep**: a witness that replays,
@@ -375,7 +380,8 @@ theorem resolveAct_eq_subst (defs : List (TermMetaId × Sig.GTermPattern)) (k : 
 
 /-- **Every positive equation of a leaf that passes the condition on equations has its sides
 equated after the definitions** (`Search.equated`), as the condition tests them. -/
-theorem equated_of_equationFailure {registry : GRuleRegistry Sig} {v : View Sig} {ctx : Ctx Sig}
+theorem equated_of_equationFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {v : View Sig} {ctx : Ctx Sig}
     (h : equationFailure registry v ctx = none) {a b : Sig.GTermPattern}
     (hab : Constraint.formula (.atom true (.mEq a b)) ∈ ctx) :
     equated registry v.defs (v.defs.length + 1) a b = true := by
@@ -393,7 +399,7 @@ itself, each with what reads it.  Over a structural carrier argument-wise at eve
 each holds (`TermFacts.of_structural`).  The realization of a solved leaf reads none of the first
 two: it reads that the carrier is generic, invents no name and has the construction laws, and the
 argument-wise gate at the heads the criteria split (`BuiltFromSolved.realized`). -/
-structure TermFacts (registry : GRuleRegistry Sig) : Prop where
+structure TermFacts (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop where
   /-- **Normalization commutes with every constructor**, so that a pattern without destructors
   under a valuation of normal forms is a normal form (`normTerm_eval_of_constructorOnly`): the
   values of the built trace are the construction's, and the check's comparisons drop the
@@ -438,7 +444,7 @@ structure TermFacts (registry : GRuleRegistry Sig) : Prop where
 moves read what they need of its terms**: normalization commutes with every constructor
 (`GTheory.constructorStructural_sound`), and so the carrier is generic
 (`GTheory.generic_of_normArgwise`). -/
-theorem TermFacts.of_structural {registry : GRuleRegistry Sig}
+theorem TermFacts.of_structural {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (hT : registry.theory.constructorStructural = true)
     (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true) :
     TermFacts registry where
@@ -447,12 +453,14 @@ theorem TermFacts.of_structural {registry : GRuleRegistry Sig}
   generic := GTheory.generic_of_normArgwise (registry.theory.constructorStructural_sound hT).2.2
 
 /-- The view of a context reads terms under the registry's carrier. -/
-@[simp] theorem View.of_theory (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+@[simp] theorem View.of_theory (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig)
     (cert : Certificate Sig) : (View.of registry ctx cert).theory = registry.theory := rfl
 
 /-- **A step of the view of a context concludes `F`** where one of its steps, one per class, has
 `F` among its conclusions in normal form. -/
-theorem View.of_concluded (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (cert : Certificate Sig)
+theorem View.of_concluded (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (cert : Certificate Sig)
     (F : GFactPattern Sig) : (View.of registry ctx cert).concluded F =
       (View.of registry ctx cert).distinctSteps.any fun x =>
         ((View.of registry ctx cert).conclusions x.2.1 x.2.2).contains
@@ -476,7 +484,8 @@ modulo the theory, for every carrier: under every valuation `θ`, resolving by t
 definitions first (`View.res`) gives the two sides of every positive equation of the leaf one
 normal form.  The condition equates them after the definitions, as one pattern or as open terms,
 which have one normal form under every valuation (`openEq_sound`). -/
-theorem unifies_resolve {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {cert : Certificate Sig}
+theorem unifies_resolve {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {cert : Certificate Sig}
     (h : equationFailure registry (View.of registry (readCtx ctx) cert) (readCtx ctx) = none)
     (θ : Sig.TermValuation) :
     Unifies registry.theory
@@ -501,7 +510,8 @@ form after the definitions**, under every valuation of what the definitions leav
 construction reads them (`View.resFact`): the resolution solves the leaf's equations
 (`unifies_resolve`), and every solution gives the two facts of an edge one normal form
 (`EdgesUnified`, a conjunct of the invariant of reached contexts). -/
-theorem edgesJoin_of_edgesUnified {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem edgesJoin_of_edgesUnified {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {cert : Certificate Sig}
     (h : equationFailure registry (View.of registry (readCtx ctx) cert) (readCtx ctx) = none)
     (hu : EdgesUnified registry.theory ctx) :
@@ -521,7 +531,8 @@ slot as an action of one normal form after the definitions**, under every valuat
 definitions leave open, as the construction reads them (`View.resAct`): the resolution solves the
 leaf's equations (`unifies_resolve`), and every solution gives a node's action the normal form of
 its observation (`ActionsUnified`, a conjunct of the invariant of reached contexts). -/
-theorem actionsObserved_of_actionsUnified {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem actionsObserved_of_actionsUnified {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {cert : Certificate Sig}
     (h : equationFailure registry (View.of registry (readCtx ctx) cert) (readCtx ctx) = none)
     (hu : ActionsUnified registry.theory ctx) :

@@ -88,7 +88,8 @@ step's facts (`stateConstraint`), when the closer `c` that judged the leaf close
 as a mask over the leaf; else (or for a leaf no closer judged closed) all of them.  The tactics
 fall back to these constraints when the ones the closer needs (`leafKeep`) are not enough for
 `omega` and `grind`. -/
-@[expose] def leafKeepWide (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+@[expose] def leafKeepWide (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (c : Option NamedCloser) (ctx : Ctx Sig) : List Bool :=
   let keep := ctx.map (!stateConstraint ·)
   match c with
@@ -132,7 +133,8 @@ the closer `c` that judged the leaf closed needs (`shrinkMask`), as a mask over 
 reflected closer reads them alone (`closerPositions`), and a proof in Lean's context reads them
 first.  On the Diffie–Hellman plans a leaf keeps two to eight of some seventy constraints.  A
 leaf no closer judged closed keeps all of them. -/
-@[expose] def leafKeep (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+@[expose] def leafKeep (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (c : Option NamedCloser) (ctx : Ctx Sig) : List Bool :=
   let wide := leafKeepWide registry D c ctx
   match c with
@@ -149,14 +151,16 @@ them are those the mask keeps (`atPositions_maskPositions`). -/
 of the constraints its test needs (`leafKeep`), on which the kernel evaluates the closer
 (`Ctx.atPositions`).  The closer holds of them where it holds of the leaf
 (`closerPositions_holds`). -/
-@[expose] def closerPositions (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (c : NamedCloser)
+@[expose] def closerPositions (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (c : NamedCloser)
     (ctx : Ctx Sig) : List Nat :=
   maskPositions (leafKeep registry D (some c) ctx)
 
 /-- **The oracle**: the hint of a leaf `ctx`, with the closer that judges it closed: the first
 reflected closer that closes it, in the oracle's order (`closerOrder`), on the constraints it
 needs (`closerPositions`).  `none`: the search does not judge the leaf closed. -/
-@[expose] def leafHint (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
+@[expose] def leafHint (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig) :
     Option (LeafHint × NamedCloser) :=
   match (closerOrder D).find? (·.check registry D ctx) with
   | some c => some (.closer c (closerPositions registry D c ctx), c)
@@ -165,7 +169,8 @@ needs (`closerPositions`).  `none`: the search does not judge the leaf closed. -
 /-- **The oracle on a leaf stated without the trace's hypotheses**: `leafHint` among the closers
 that are sound on every trace (`NamedCloser.anyTrace`), for `rclose` on such a leaf
 (`anyTraceClosingData`).  The search does not call it. -/
-@[expose] def anyTraceHint (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
+@[expose] def anyTraceHint (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig) :
     Option (NamedCloser × List Nat) :=
   match ((closerOrder D).filter NamedCloser.anyTrace).find? (·.check registry D ctx) with
   | some c => some (c, closerPositions registry D c ctx)
@@ -196,7 +201,7 @@ def substituteRun : Plan Sig → Nat
 /-- **The reduction takes a source case** at `ctx`, whose supply is `next`: a `solveAction` or a
 `solvePremise` whose cases are a graph source's (`graphActionCases?`, `graphPremiseCases?`), an
 entry of the model's source table among them, as the plan checker takes them. -/
-def usesSource (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def usesSource (registry : GRuleRegistry Sig) [RegistryCarrier registry] [RegistryEvidence registry]
     (D : CriteriaData Sig) (next : Supply)
     (ctx : Ctx Sig) : Reduction Sig → Bool
   | .solveAction s A => (graphActionCases? registry D.graphSources next ctx s A).isSome
@@ -206,7 +211,8 @@ def usesSource (registry : GRuleRegistry Sig) [RegistryEvidence registry]
 /-- **A `solveAction` that takes the cases of a fresh name's graph source**: the first graph
 source of the data that applies at the action, as the plan checker reads it
 (`graphActionCases?`), has a sort condition in its goal (the entry of a fresh name). -/
-def freshSourceAt? (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def freshSourceAt? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Reduction Sig → Bool
   | .solveAction s A =>
       (nodesAt ctx s).isEmpty &&
@@ -222,7 +228,7 @@ syntactic closer closes is a leaf of its own): the plan's nodes, those below the
 such a source (`inFresh`: below one already), and of those the nodes of its sub-plans that start
 with `freshUnique`, a case in which another step takes the name, which an entry per rule that
 takes `Fr` would close inside itself.  For the statistics only. -/
-partial def freshCensus (registry : GRuleRegistry Sig)
+partial def freshCensus (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (inFresh : Bool) (next : Supply) (ctx : Ctx Sig) :
     Plan Sig → Nat × Nat × Nat
   | .close _ => (1, 0, 0)
@@ -250,7 +256,8 @@ partial def freshCensus (registry : GRuleRegistry Sig)
 `$` public, nothing for a message.  A metavariable the context's definitions resolve to another
 has that one's sort, and one they resolve to a name has the name's; the sorts are those the
 smart ranking reads (`freshMetasR`, `publicVars`). -/
-def sortSigil (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : TermMetaId → String :=
+def sortSigil (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : TermMetaId → String :=
   let rc := readCtx ctx
   let defs := ctxDefs registry.theory rc
   let n := defs.length + 1
@@ -277,7 +284,8 @@ Tamarin's ranking sees (`moveGoalView`: a premise, an action, a `KU`, a `KD`, a 
 disjunction, an equation split), with the goal in Tamarin's syntax (`tamarinGoalText`), each
 metavariable marked with its sort at `ctx` (`sortSigil`), as Tamarin prints `~x` and `$A`; the
 move's kind in brackets for one Tamarin's simplifier makes (`simplifierMove`). -/
-def tamarinStepText (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (r : Reduction Sig) :
+def tamarinStepText (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (r : Reduction Sig) :
     String :=
   if simplifierMove ctx r then s!"[{reductionTag r}]"
   else
@@ -294,7 +302,8 @@ def caseRules (ctx c : Ctx Sig) : String :=
 /-- The cases of `r` at `ctx`, whose supply is `next`, each with its sub-plan of `cases`, as
 `leafPlanOf` pairs them: a case the syntactic closer closes (`prunedCase`) has none.  `none`
 where `r` does not apply. -/
-def casePlans (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (next : Supply)
+def casePlans (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (next : Supply)
     (ctx : Ctx Sig) (r : Reduction Sig) (cases : List (Plan Sig)) :
     Option (List ((Supply × Ctx Sig) × Option (Plan Sig))) :=
   (checkReductionFromG registry D next ctx r).map fun ctxs =>
@@ -326,7 +335,8 @@ disjunct that has no unifier with the substitution (`applyEqStore`,
 key `'g'^(~x*~y)` into the case of an exponent `one`, which the degrees of the group close, and its
 normal form: Tamarin's rule `Bob_recvAndSend` has three variants of `X^~y`, and two of them drop
 once `X` is `'g'^~x`.  For the measurements only. -/
-partial def tamarinTraceG (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (depth : Nat)
+partial def tamarinTraceG (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (depth : Nat)
     (next : Supply) (ctx : Ctx Sig) : Plan Sig → List String × Bool
   | .close _ => (["".pushn ' ' (2 * depth) ++ "by contradiction"], false)
   | .reduce r cases =>
@@ -357,7 +367,8 @@ partial def tamarinTraceG (registry : GRuleRegistry Sig) (D : CriteriaData Sig) 
             (head :: lines, if simp then goals.any id else true)
 
 /-- The lines of `tamarinTraceG`. -/
-def tamarinTrace (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (depth : Nat)
+def tamarinTrace (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (depth : Nat)
     (next : Supply) (ctx : Ctx Sig) (plan : Plan Sig) : List String :=
   (tamarinTraceG registry D depth next ctx plan).1
 
@@ -365,7 +376,8 @@ def tamarinTrace (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (depth : 
 more node of its kind, and, where it takes a source case (`usesSource`), the
 `substitute` steps at the head of its sub-plans (`substituteRun`), which apply the case's
 equations as a substitution would.  `usesSource` is computed only where there are some. -/
-@[expose] def LeafAcc.tally (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+@[expose] def LeafAcc.tally (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (acc : LeafAcc Sig)
     (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) (cases : List (Plan Sig)) :
     LeafAcc Sig :=
@@ -395,7 +407,7 @@ becoming a leaf of its own (the plan has no sub-plan for it, as the search build
 context with no test.  `none` if the plan does not fit (a reduction does not apply, the cases and
 the sub-plans do not match, a reduction that marks a construction node has a leaf in Lean's
 context below it, which the checker rejects).  A total function, by recursion on the plan. -/
-@[expose] def leafPlanOf (registry : GRuleRegistry Sig)
+@[expose] def leafPlanOf (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (openLeaves : Bool) (acc : LeafAcc Sig) (next : Supply)
     (ctx : Ctx Sig) : Plan Sig → Option (LeafPlan Sig × LeafAcc Sig)
   | .close _ =>
@@ -410,7 +422,7 @@ context below it, which the checker rejects).  A total function, by recursion on
 termination_by p => (sizeOf p, 0)
 /-- Companion of `leafPlanOf`: the cases of a reduction, with the sub-plans of those that are
 not closed at once. -/
-@[expose] def leafPlanOfList (registry : GRuleRegistry Sig)
+@[expose] def leafPlanOfList (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (openLeaves : Bool)
     (acc : LeafAcc Sig) : List (Supply × Ctx Sig) → List (Plan Sig) →
       Option (List (LeafPlan Sig) × LeafAcc Sig)
@@ -449,7 +461,7 @@ end
 supply `next` and the context `ctx`, each reduction on the way giving its cases as the checker does
 (`checkReductionFromG`); `none` where `path` is not a position of the plan.  What a piece of the
 plan the kernel checks on its own starts from. -/
-partial def reachAt (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+partial def reachAt (registry : GRuleRegistry Sig) [RegistryCarrier registry] (D : CriteriaData Sig)
     (next : Supply) (ctx : Ctx Sig) : LeafPlan Sig → List Nat → Option (Supply × Ctx Sig)
   | _, [] => some (next, ctx)
   | .leaf _, _ :: _ => none
@@ -498,7 +510,7 @@ structure LeafPlanData where
 
 /-- `leafPlanOf` from the empty record and the context's ceilings, the supply `checkLeafPlan`
 starts from, encoded; or why it cannot be. -/
-@[expose] def leafPlanData (registry : GRuleRegistry Sig)
+@[expose] def leafPlanData (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (plan : Plan Sig) (openLeaves : Bool := false) :
     Except String LeafPlanData :=
   match leafPlanOf registry D openLeaves {} (Supply.ofCtx ctx) ctx plan with
@@ -531,7 +543,7 @@ starts from, encoded; or why it cannot be. -/
 
 /-- The plan that closes the leaf `ctx` at once, if there is one (`closingPlan?`), with explicit
 leaves (`leafPlanData`): what `close_suffix` and `saturate` ask. -/
-@[expose] def closingPlanData (registry : GRuleRegistry Sig)
+@[expose] def closingPlanData (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) : Except String (Option LeafPlanData) :=
   match closingPlan? registry D (Supply.ofCtx ctx) ctx with
   | none => .ok none
@@ -544,7 +556,7 @@ leaves (`leafPlanData`): what `close_suffix` and `saturate` ask. -/
 one: a plan of one leaf, hinted to the closer `anyTraceHint` picks on the constraints it needs,
 as `leafPlanData` gives that plan.  `none`: no closer that is sound on every trace closes it.
 What `rclose` asks on such a leaf, in the type of `closingPlanData`'s answer. -/
-@[expose] def anyTraceClosingData (registry : GRuleRegistry Sig)
+@[expose] def anyTraceClosingData (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) : Except String (Option LeafPlanData) :=
   .ok ((anyTraceHint registry D ctx).map fun (c, keep) =>
     { plan := .leaf (.closer c keep), leaves := [], reasons := [], keep := [], closers := [c]
@@ -553,7 +565,7 @@ What `rclose` asks on such a leaf, in the type of `closingPlanData`'s answer. -/
 /-- Every leaf of `leafPlanOf`'s plan, in its order, with its hint and the closer that judged it
 closed: the part of it the closer reads (`leafKeep`), encoded; or why there are none.  For the
 tests of the oracle (`Test/Tactics/GrindLeaves.lean`). -/
-def leafPlanLeaves (registry : GRuleRegistry Sig)
+def leafPlanLeaves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) :
     Except String (List (List Checker.ConstraintD × LeafHint × NamedCloser)) :=
   match synthPlanE registry D fuel ctx with

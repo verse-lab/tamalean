@@ -38,23 +38,25 @@ def Implies (ψs : List (TraceFormula Sig)) (φ : TraceFormula Sig) : Prop :=
 theorem implies_conjuncts (φ : TraceFormula Sig) : Implies (conjuncts φ) φ :=
   fun T dt tv iv h => (conjuncts_evalT T dt φ tv iv).mpr h
 
-theorem holds_of_implies {registry : GRuleRegistry Sig} {ψs : List (TraceFormula Sig)}
+theorem holds_of_implies {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ψs : List (TraceFormula Sig)}
     {φ : TraceFormula Sig} (h : Implies ψs φ) (hs : ∀ ψ ∈ ψs, ψ.Holds registry) :
     φ.Holds registry :=
   fun dt htr hfu => h _ dt _ _ fun ψ hψ => hs ψ hψ dt htr hfu
 
-theorem holdsNonRedundant_of_implies {registry : GRuleRegistry Sig}
+theorem holdsNonRedundant_of_implies {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {R : RedundancyCriteria registry} {ψs : List (TraceFormula Sig)} {φ : TraceFormula Sig}
     (h : Implies ψs φ) (hs : ∀ ψ ∈ ψs, ψ.HoldsNonRedundant registry R) :
     φ.HoldsNonRedundant registry R :=
   fun dt hv hn => h _ dt _ _ fun ψ hψ => hs ψ hψ dt hv hn
 
-theorem holdsUnder_of_implies {registry : GRuleRegistry Sig} {Rs : List (TraceFormula Sig)}
+theorem holdsUnder_of_implies {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {Rs : List (TraceFormula Sig)}
     {ψs : List (TraceFormula Sig)} {φ : TraceFormula Sig} (h : Implies ψs φ)
     (hs : ∀ ψ ∈ ψs, ψ.HoldsUnder registry Rs) : φ.HoldsUnder registry Rs :=
   fun dt ha => h _ dt _ _ fun ψ hψ => hs ψ hψ dt ha
 
-theorem holdsNonRedundantUnder_of_implies {registry : GRuleRegistry Sig}
+theorem holdsNonRedundantUnder_of_implies {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {R : RedundancyCriteria registry} {Rs : List (TraceFormula Sig)}
     {ψs : List (TraceFormula Sig)} {φ : TraceFormula Sig} (h : Implies ψs φ)
     (hs : ∀ ψ ∈ ψs, ψ.HoldsNonRedundantUnder registry R Rs) :
@@ -62,7 +64,8 @@ theorem holdsNonRedundantUnder_of_implies {registry : GRuleRegistry Sig}
   fun dt ha hn => h _ dt _ _ fun ψ hψ => hs ψ hψ dt ha hn
 
 /-- Modulo the registry's equations, through the checker's statement (`ModuloTheory.holds_iff`). -/
-theorem moduloHolds_of_implies {registry : GRuleRegistry Sig} [ModuloTheory registry]
+theorem moduloHolds_of_implies {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [ModuloTheory registry] [LawfulCarrier registry]
     {ψs : List (TraceFormula Sig)} {φ : TraceFormula Sig} (h : Implies ψs φ)
     (hs : ∀ ψ ∈ ψs, ModuloTheory.Holds registry ψ) : ModuloTheory.Holds registry φ :=
   (ModuloTheory.holds_iff registry φ).mpr
@@ -70,7 +73,8 @@ theorem moduloHolds_of_implies {registry : GRuleRegistry Sig} [ModuloTheory regi
 
 /-- Under restrictions modulo the registry's equations, through the statement of one formula
 (`ModuloTheory.holdsUnder_iff`) and the checker's. -/
-theorem moduloHoldsUnder_of_implies {registry : GRuleRegistry Sig} [ModuloTheory registry]
+theorem moduloHoldsUnder_of_implies {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [ModuloTheory registry] [LawfulCarrier registry]
     {Rs : List (TraceFormula Sig)} {ψs : List (TraceFormula Sig)} {φ : TraceFormula Sig}
     (h : Implies ψs φ) (hs : ∀ ψ ∈ ψs, ModuloTheory.HoldsUnder registry Rs ψ) :
     ModuloTheory.HoldsUnder registry Rs φ := by

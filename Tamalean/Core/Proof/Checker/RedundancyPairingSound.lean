@@ -38,7 +38,7 @@ theorem argPats_eval (args : List Sig.GTerm) :
 
 namespace TransparentHead
 
-variable {registry : GRuleRegistry Sig} (h : TransparentHead registry)
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] (h : TransparentHead registry)
 
 theorem ok' : Sig.funArity h.f = h.arity ∧ registry.theory.argwise h.f = true ∧
     AttackerRules.coerce Sig ∈ registry.rules ∧ h.construct ∈ registry.rules ∧
@@ -78,7 +78,8 @@ end TransparentHead
 
 section Criterion
 
-variable (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (heads : List (TransparentHead registry))
 
 theorem headFor_isSome {h : TransparentHead registry} (hh : h ∈ heads) {args : List Sig.GTerm}
     (hlen : args.length = h.arity) : (headFor registry heads h.f args.length).isSome := by
@@ -145,7 +146,8 @@ end Coerce
 
 section Derive
 
-variable (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (heads : List (TransparentHead registry))
 
 /-- `coerce t`, as a step. -/
 def coerceStep (t : Sig.GTerm) : GStep Sig :=
@@ -496,7 +498,8 @@ end Derive
 
 section Eliminate
 
-variable (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (heads : List (TransparentHead registry))
 
 /-- The step is a `coerce` of a transparent application. -/
 def transparentCoerce (st : GStep Sig) : Bool :=
@@ -616,7 +619,8 @@ end Eliminate
 
 section Pattern
 
-variable (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (heads : List (TransparentHead registry))
 
 /-- An application of a transparent head evaluates to one. -/
 theorem transparentPattern_sound (tv : Sig.TermValuation) {p : Sig.GTermPattern}
@@ -688,7 +692,7 @@ end Pattern
 
 section Evidence
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- A step of a split registry that concludes `KU t` logs `KU t`. -/
 theorem ku_logged_of_concluded {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)}
@@ -810,7 +814,8 @@ end Evidence
 
 section Package
 
-variable (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (heads : List (TransparentHead registry))
 
 /-- **Pairing on top of earlier criteria `Pre`** that its elimination keeps (`hpre`): pairing's
 criterion, its elimination and the pattern `illegalCoerce`.  The built-in criteria put it after

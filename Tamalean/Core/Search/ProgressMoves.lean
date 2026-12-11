@@ -31,7 +31,8 @@ open AttackerMoves FormulaMoves
 variable {Sig : GProtocolSignature}
 
 /-- The leaf test reads `openContra` on the context's expansion. -/
-theorem leafCloses_of_openContra {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem leafCloses_of_openContra {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     (h : openContra registry (readCtx ctx) = true) : leafCloses registry ctx = true := by
   rw [leafCloses_eq]
   simp [h]
@@ -40,7 +41,7 @@ theorem leafCloses_of_openContra {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 
 /-- **Where the search ranks no move, it accepts no eager move**: every tier before the eager one
 offers its move alone where it has one, and the eager tier offers the first it accepts. -/
-theorem eager_eq_none {registry : GRuleRegistry Sig}
+theorem eager_eq_none {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
     (h : rankedMoves registry D ctx memo next = []) (hr : r ∈ eagerMoves registry D ctx) :
     searchAccept registry D next ctx r = none :=
@@ -48,7 +49,7 @@ theorem eager_eq_none {registry : GRuleRegistry Sig}
 
 /-- **An eager move the search accepts is a move**: where no earlier tier offers one, the eager
 tier offers the first it accepts. -/
-theorem acceptedMoves_ne_nil_of_eager {registry : GRuleRegistry Sig}
+theorem acceptedMoves_ne_nil_of_eager {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
     {m : Reduction Sig × List (Supply × Ctx Sig)} (hr : r ∈ eagerMoves registry D ctx)
     (ha : searchAccept registry D next ctx r = some m) :
@@ -393,7 +394,7 @@ theorem notBefore_mem_of_mem_readCtx {ctx : Ctx Sig} {i j : TimeMetaId}
 /-- **A negated ordering the leaf leaves undecided has a move**: its split, which the completion
 moves propose (`notBeforeMoves`) and whose cases each add an equality or an ordering the leaf
 lacks: the leaf's classes keep the two slots apart, and its orderings neither way. -/
-theorem acceptedMoves_ne_nil_of_notBefore {registry : GRuleRegistry Sig}
+theorem acceptedMoves_ne_nil_of_notBefore {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {i j : TimeMetaId}
     (hφ' : Constraint.formula (.atom false (.tLt i j)) ∈ readCtx ctx)
     (hcls : classRep (slotClasses (readCtx ctx)) i.val ≠ classRep (slotClasses (readCtx ctx)) j.val)
@@ -543,7 +544,7 @@ source of the data records a step at its goal's slot in each of its cases
 applies, each of its cases adds a node at the slot (`node_mem_caseAt`), and the context contains
 no node there.  Where none applies, the checker takes the cases of the rules, and each of them
 adds a node at the slot too (`actionOriginBranches_progress`). -/
-theorem accept_solveAction_table {registry : GRuleRegistry Sig}
+theorem accept_solveAction_table {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {A : GActionPattern Sig} {s : TimeMetaId}
     (hobs : Constraint.observed A s ∈ readCtx ctx) (hr : hasRuleAt ctx s = false)
@@ -595,6 +596,7 @@ of a graph source, where one applies (`accept_solveAction_table`).  For the
 `K t` of a sending, the case of the rules is the node of `isend` at the slot, with its `KU t`
 logged before it. -/
 theorem acceptedMoves_ne_nil_of_actionWithoutStep {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {A : GActionPattern Sig} {s : TimeMetaId}
     (hobs : Constraint.observed A s ∈ readCtx ctx) (hku : ∀ t, A ≠ .KU t)
@@ -629,7 +631,8 @@ open SolvedForm in
 whose certificate has no instances of its own, as a leaf's of the search
 (`certificate_nodes`): the first node of the leaf, in its order, at a slot of the class, with
 the instance its node gives. -/
-theorem stepAt_eq_classNode {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}
+theorem stepAt_eq_classNode {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig} {cert : Certificate Sig}
     (hcert : cert.nodes = []) (s : TimeMetaId) :
     (View.of registry (readCtx X) (cert.withNodes X)).stepAt s =
       (classNode? X s).map fun x =>
@@ -651,7 +654,8 @@ open SolvedForm in
 construction, the search does not read as waiting**: both read the `KD` conclusion of the step of
 the class of its start (`stepAt_eq_classNode`), under the step's instance, after the definitions,
 and the sorts of the leaf (`freshMetasR`, `publicVars`). -/
-theorem chainWaitsAt?_eq_none_of_chainSettled {registry : GRuleRegistry Sig} {X : Ctx Sig}
+theorem chainWaitsAt?_eq_none_of_chainSettled {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry] {X : Ctx Sig}
     {cert : Certificate Sig} (hcert : cert.nodes = []) {s : TimeMetaId} {k : Nat}
     {t : TimeMetaId} {l : Nat}
     (h : chainSettled true (View.of registry (readCtx X) (cert.withNodes X)) (readCtx X) s k t l =
@@ -704,7 +708,7 @@ open SolvedForm in
 /-- **An open chain the check reports, the search does not read as waiting**, where the criteria
 order deconstruction before construction (`chainWaitsAt?_eq_none_of_chainSettled`), on the
 certificate the leaf's path gives, which has no instance of its own (`certificate_nodes`). -/
-theorem chainWaitsAt?_eq_none {registry : GRuleRegistry Sig}
+theorem chainWaitsAt?_eq_none {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {s : TimeMetaId} {k : Nat}
     {t : TimeMetaId} {i : Nat} (hkd : D.kdBeforeKu = true)
@@ -729,7 +733,7 @@ open SolvedForm in
 /-- **The check's goal of an attacker fact that nothing explains is one the last tier reads**: the
 check reports the first goal of the reader (`explainedFailure`), and the last tier reads the
 reader with the same certificate (`explainMoves`). -/
-theorem unexplained_mem_attackerGoals {registry : GRuleRegistry Sig}
+theorem unexplained_mem_attackerGoals {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {F : GFactPattern Sig} {s : TimeMetaId}
     (hf : leafFailure registry D lemmas l =
@@ -759,6 +763,7 @@ search's last tier (`explainMoves`): the solution of the premise position of the
 rule, the origin of a logged `KU` or `K` (`solveAction`, by the rules or by a graph source:
 `accept_solveAction_table`). -/
 theorem acceptedMoves_ne_nil_of_unexplained {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {t : Sig.GTermPattern} {s : TimeMetaId}
     (hb : l.next.Bounds l.ctx) (hcl : leafCloses registry l.ctx = false)
@@ -806,6 +811,7 @@ premise at its slot, from a supply that bounds the leaf, where the leaf test lea
 move is in the search's last tier (`explainMoves`): the solution of the premise position of the node
 whose premise the `KD` is (`positionMoves`, `solvePremise`), by its chain. -/
 theorem acceptedMoves_ne_nil_of_unexplainedKD {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {t : Sig.GTermPattern} {s : TimeMetaId}
     (hb : l.next.Bounds l.ctx) (hcl : leafCloses registry l.ctx = false)

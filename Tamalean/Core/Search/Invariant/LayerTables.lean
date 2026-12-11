@@ -100,7 +100,7 @@ patterns of the ground equations are closed or mention no head of a ground right
   has symbols at which the carrier is argument-wise (`evalNormal_of_patConstructor`), and a closed
   one is its own normal form (`norm_c_constructor`).  The case of the application to
   metavariables has metavariables for arguments. -/
-theorem TablesArgsNormal.withDestructors {registry : GRuleRegistry Sig}
+theorem TablesArgsNormal.withDestructors {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (R : RTheory Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
     (hc : R.Composable) (hd : D.DisjointFrom R)
     (hv : registry.theory.variants =

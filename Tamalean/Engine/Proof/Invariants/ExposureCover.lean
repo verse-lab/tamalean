@@ -605,7 +605,8 @@ def Site.equations (tgt : Target Sig) : Site Sig → Ctx Sig
 
 /-- **The witness of a site**: the site's step at `#1`, before the goal, its premises exploited
 from `#2` (`witnessCase`), and the equation of the site. -/
-def siteWitness (registry : GRuleRegistry Sig) [RegistryEvidence registry] (tgt : Target Sig)
+def siteWitness (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry] (tgt : Target Sig)
     (site : GLawfulProtocolRule Sig × Site Sig) : Ctx Sig :=
   witnessCase registry site.1 (witnessSubst tgt (site.2.pin site.1)) ⟨1⟩ 2 ++
     site.2.equations tgt
@@ -613,7 +614,8 @@ def siteWitness (registry : GRuleRegistry Sig) [RegistryEvidence registry] (tgt 
 /-- **The graph case of a step at the goal and a site of an output**: the step at `#0` that logs
 the goal (`goalStepCase`), its parameters above the site's, its premises exploited above the
 site's; and the site's witness (`siteWitness`). -/
-def siteGraphCase (registry : GRuleRegistry Sig) [RegistryEvidence registry] (tgt : Target Sig)
+def siteGraphCase (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry] (tgt : Target Sig)
     (step : GLawfulProtocolRule Sig × Sig.GTermPattern)
     (site : GLawfulProtocolRule Sig × Site Sig) : Ctx Sig :=
   goalStepCase registry tgt.goalTerm step.2 step.1 (tgt.arity + Node.paramCeil site.1)
@@ -629,7 +631,7 @@ def ExposureEntry.constructs (e : ExposureEntry Sig) (R : GLawfulProtocolRule Si
 step with each site of an output; and, for each construction the entry lists, that construction
 before the goal, which concludes the goal's `KU` itself.  A name's entry lists no construction,
 so its cases are the steps with the sites. -/
-def entryCases (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def entryCases (registry : GRuleRegistry Sig) [RegistryCarrier registry] [RegistryEvidence registry]
     (collapse : Sig.FunSym → Bool) (e : ExposureEntry Sig) : List (Ctx Sig) :=
   ((goalSteps registry (targetStep collapse e.target)).flatMap fun st =>
     if e.constructs st.1 then
@@ -642,7 +644,8 @@ registry logs every `KU` it concludes (`RegistryEvidence.kuConcluded`) and the c
 a name that an honest rule `Rs` consumed (`AtomicSources.honestFreshSlot?`, read on the context's
 source view as the fact-state source reads it), the cases of `Rs`'s entry (`entryCases`); `none`
 where the context pins no such name or the table has no entry for `Rs`. -/
-def graphCases (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+def graphCases (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [E : RegistryEvidence registry]
     (collapse : Sig.FunSym → Bool) (table : List (ExposureEntry Sig)) (t : Sig.GTermPattern)
     (ctx : Ctx Sig) : Option (List (Ctx Sig)) :=
   if !E.kuConcluded then none else
@@ -660,7 +663,8 @@ def graphCases (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
 /-- **The exposure analysis as a graph source of names**, `KU(?0)`, from a precomputed table: the
 cases of `graphCases` at the use's term for `?0`.  Its certificate is `graphSource_extendsOn`
 (`ExposureGraphSound.lean`). -/
-def graphSource (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def graphSource (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (collapse : Sig.FunSym → Bool) (table : List (ExposureEntry Sig)) : GraphSource Sig where
   goal := kuGoal (.metaVar ⟨0⟩)
   cases := fun u ctx => graphCases registry collapse table (u.termOf ⟨0⟩) ctx
@@ -668,7 +672,8 @@ def graphSource (registry : GRuleRegistry Sig) [RegistryEvidence registry]
 /-- **The exposure analysis as a graph source of the terms headed by a symbol**,
 `KU(f(?0, …, ?k-1))`, from the symbol's entry: its cases (`entryCases`), wherever the registry
 logs every `KU` it concludes.  Its certificate is `headGraphSource_extendsOn`. -/
-def headGraphSource (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+def headGraphSource (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [E : RegistryEvidence registry]
     (collapse : Sig.FunSym → Bool) (e : ExposureEntry Sig) : GraphSource Sig where
   goal := kuGoal e.target.goalTerm
   cases := fun _ _ => if !E.kuConcluded then none else some (entryCases registry collapse e)

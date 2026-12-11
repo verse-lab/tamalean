@@ -78,7 +78,8 @@ theorem mem_nodePairs {ctx : Ctx Sig} {s t : TimeMetaId} {p : Node Sig × Node S
 
 /-- **Nodes of different rules are at different time points** (`nodesApart`): two nodes at one
 time point are one instance (`node_unique`), of one rule. -/
-theorem nodesApart_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem nodesApart_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {ctx : Ctx Sig} {s t : TimeMetaId} (h : nodesApart ctx s t = true)
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) : iv s ≠ iv t := by
@@ -103,7 +104,8 @@ theorem paramEquations_sound (T : GTheory Sig) {tv : Sig.TermValuation} {n₁ n�
 /-- **`nodeEq`, extending the valuation**: the two slots are one time point, so every pair of a
 node at one with a node at the other is one instance (`node_unique`): one rule, which leaves the
 case, and equal parameters, so the equations it adds hold under the context's valuations. -/
-theorem nodeEq_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem nodeEq_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} {s t : TimeMetaId} {cases : List (Supply × Ctx Sig)}
     (hnext : next.Bounds ctx)
     (hred : checkNodeEqReduction registry.theory next ctx s t = some cases)
@@ -143,7 +145,8 @@ theorem nodeEq_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
       GTheory.TermEq] using this
 
 /-- **`nodeEq` soundness**: a realized context has a realized case (`nodeEq_extends`). -/
-theorem nodeEq_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem nodeEq_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} (ctx : Ctx Sig) (s t : TimeMetaId) (cases : List (Supply × Ctx Sig))
     (hnext : next.Bounds ctx)
     (hred : checkNodeEqReduction registry.theory next ctx s t = some cases)

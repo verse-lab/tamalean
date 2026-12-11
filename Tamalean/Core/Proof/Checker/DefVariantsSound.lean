@@ -49,7 +49,7 @@ under the context's valuation, and resolve `t` to `f(args)`, which has the norma
 by the equation it drops.  The table's law gives a variant, not pruned, and values of its
 metavariables (`variant_extends`); the valuation extended by them realizes the variant's case,
 whose result has the normal form of `?x`, with the context it keeps. -/
-theorem defVariants_extends (registry : GRuleRegistry Sig)
+theorem defVariants_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {dt : GDetailedTrace Sig} {next : Supply} {ctx : Ctx Sig} {x : TermMetaId}
     {t : Sig.GTermPattern} {cases : List (Supply × Ctx Sig)}
     (hnext : next.Bounds ctx)
@@ -108,7 +108,7 @@ theorem defVariants_extends (registry : GRuleRegistry Sig)
 
 /-- **`defVariants` soundness**: a realized context has a realized case
 (`defVariants_extends`). -/
-theorem checkDefVariantsReduction_sound (registry : GRuleRegistry Sig)
+theorem checkDefVariantsReduction_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {dt : GDetailedTrace Sig} {next : Supply} (ctx : Ctx Sig) (x : TermMetaId)
     (t : Sig.GTermPattern) (cases : List (Supply × Ctx Sig))
     (hnext : next.Bounds ctx)
@@ -202,7 +202,7 @@ itself in front, which holds and defines nothing, `variants` has a case in the e
 the case of `sortVariants` for that variant.  The variant's result has the normal form of the
 term: by the equation `variants` adds, or, where the result is the application itself, by the
 context's definitions.  So it has the sort the context gives the term. -/
-theorem sortVariants_extends (registry : GRuleRegistry Sig)
+theorem sortVariants_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {dt : GDetailedTrace Sig} {next : Supply} {ctx : Ctx Sig}
     {c : GTermCondition Sig.toGTermSignature} {cases : List (Supply × Ctx Sig)}
     (hnext : next.Bounds ctx)
@@ -291,7 +291,7 @@ theorem sortVariants_extends (registry : GRuleRegistry Sig)
 
 /-- **`sortVariants` soundness**: a realized context has a realized case
 (`sortVariants_extends`). -/
-theorem checkSortVariantsReduction_sound (registry : GRuleRegistry Sig)
+theorem checkSortVariantsReduction_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {dt : GDetailedTrace Sig} {next : Supply} (ctx : Ctx Sig)
     (c : GTermCondition Sig.toGTermSignature) (cases : List (Supply × Ctx Sig))
     (hnext : next.Bounds ctx)

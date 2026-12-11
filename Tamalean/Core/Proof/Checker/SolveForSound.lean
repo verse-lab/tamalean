@@ -43,7 +43,8 @@ variable {π : Nat → Nat → Option (Nat × Nat)}
 /-- **What the reduction checks**: an equation the context has, a definition without `?x` on
 the right, and one normal form of `?x · t⁻¹` and `l · r⁻¹` under every valuation, in a group the
 carrier has the law for. -/
-theorem checkSolveForReduction_cases {registry : GRuleRegistry Sig} {next : Supply}
+theorem checkSolveForReduction_cases {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {next : Supply}
     {ctx : Ctx Sig} {l r : Sig.GTermPattern} {x : TermMetaId} {t : Sig.GTermPattern}
     {cases : List (Supply × Ctx Sig)}
     (hred : checkSolveForReduction registry next ctx l r x t = some cases) :
@@ -65,7 +66,8 @@ theorem checkSolveForReduction_cases {registry : GRuleRegistry Sig} {next : Supp
   rwa [SymbolGroup.divP_eval, SymbolGroup.divP_eval] at this
 
 /-- The equation `l = r`, in either orientation, holds when its sides have one normal form. -/
-theorem isEquationOf_holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+theorem isEquationOf_holds (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig)
     {tv : Sig.TermValuation} (iv : TimeValuation) {l r : Sig.GTermPattern} {c : Constraint Sig}
     (hc : isEquationOf l r c = true) :
     c.holds registry dt tv iv π ↔
@@ -79,7 +81,8 @@ theorem isEquationOf_holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace S
 /-- **The case of `solveFor l r x t` says what the context says**: a valuation realizes it
 exactly when it realizes the context, with the same provider assignment.  The definition implies
 the equation it replaces. -/
-theorem checkSolveForReduction_iff (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem checkSolveForReduction_iff (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} {l r : Sig.GTermPattern} {x : TermMetaId}
     {t : Sig.GTermPattern} {cases : List (Supply × Ctx Sig)}
     (hred : checkSolveForReduction registry next ctx l r x t = some cases)
@@ -115,7 +118,8 @@ theorem checkSolveForReduction_iff (registry : GRuleRegistry Sig) {dt : GDetaile
 definition, and bounds it: the rest of the case is constraints of the context.  The equation it
 drops, and a metavariable that occurs in no other constraint and not in the definition, stay
 below the supply. -/
-theorem solveFor_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem solveFor_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx) {l r : Sig.GTermPattern}
     {x : TermMetaId} {t : Sig.GTermPattern} {cases : List (Supply × Ctx Sig)}
     (hred : checkSolveForReduction registry next ctx l r x t = some cases)
@@ -137,7 +141,8 @@ theorem solveFor_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig
 
 /-- **`solveFor` soundness**: the valuations that realize the context realize its one case, with
 the same provider assignment (`solveFor_extends`). -/
-theorem checkSolveForReduction_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem checkSolveForReduction_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} (ctx : Ctx Sig) (hnext : next.Bounds ctx) (l r : Sig.GTermPattern)
     (x : TermMetaId) (t : Sig.GTermPattern) (cases : List (Supply × Ctx Sig))
     (hred : checkSolveForReduction registry next ctx l r x t = some cases)

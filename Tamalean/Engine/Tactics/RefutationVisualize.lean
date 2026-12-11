@@ -221,7 +221,7 @@ the automation tries them, from the memo the leaf carries (`Search.Memo.ofLeaf`)
 `chase` reads it: an existential the leaf records as opened is not offered again.  The head
 entry is what bare `chase` (and the synthesizer) would apply; unnamed head moves are labelled
 `chase` itself. -/
-def nextSteps (registry : GRuleRegistry Sig)
+def nextSteps (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) : List (String × String) :=
   match (Search.pickedMoves registry D ctx (Search.Memo.ofLeaf ctx) (Supply.ofCtx ctx)).map
       (renderStep ctx) with
@@ -246,7 +246,7 @@ private def renderStepsText (steps : List (String × String)) (deadEnd : Option 
 
 /-- The full Tamarin-style panel for a context: dependency graph plus the
 applicable-steps list, as `(plain text, SVG)`. -/
-def renderPanel (registry : GRuleRegistry Sig)
+def renderPanel (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) : String × String :=
   let g := buildGraph ctx
   let steps := nextSteps registry D ctx
@@ -256,7 +256,7 @@ def renderPanel (registry : GRuleRegistry Sig)
 /-- Everything the widget layer needs, in one compiled evaluation: the plain-text
 panel, the graph SVG *without* the steps block (the infoview renders those as
 clickable links instead), and the steps themselves. -/
-def renderForWidget (registry : GRuleRegistry Sig)
+def renderForWidget (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) : String × String × List (String × String) :=
   let g := buildGraph ctx
   let steps := nextSteps registry D ctx

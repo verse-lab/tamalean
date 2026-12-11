@@ -4,7 +4,7 @@ public import Tamalean.Theories.DHGroup.NormalizeSpec
 import Tamalean.Core.Normalized.ModuloTheorySound
 public import Tamalean.Core.Theory.RTheorySound
 public import Tamalean.Core.Theory.VariantsSound
-public import Tamalean.Engine.Normalized.ModuloTheory
+public import Tamalean.Engine.Normalized.LawfulCarrier
 import Tamalean.Theories.DHMonoid.NormalizeSpec
 public import Mathlib.Data.Finset.Basic
 
@@ -140,7 +140,7 @@ theorem theory_variants_sound (syms : Symbols Sig.toGTermSignature) :
   exact expVariants_sound syms
 
 /-- Tamarin's full DH theory, as a `ModuloTheory`. -/
-@[instance_reducible] def moduloTheory (registry : GRuleRegistry Sig)
+@[instance_reducible] def moduloTheory (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {syms : Symbols Sig.toGTermSignature} (hth : registry.theory = theory Sig syms) :
     ModuloTheory registry :=
   ModuloTheory.ofCarrier registry (eqs syms) _ hth (theory_isNormalizingFor syms)

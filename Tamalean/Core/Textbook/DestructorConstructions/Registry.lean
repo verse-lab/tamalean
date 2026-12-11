@@ -2,7 +2,7 @@ module
 
 import Tamalean.Core.Normalized.ModuloTheorySound
 public import Tamalean.Core.Normalized.RegistrySound
-public import Tamalean.Engine.Normalized.ModuloTheory
+public import Tamalean.Engine.Normalized.LawfulCarrier
 public import Mathlib.Data.Finset.Basic
 
 /-!

@@ -80,7 +80,8 @@ theorem msetCarrier {R : RTheory Sig.toGTermSignature} {u : Sig.FunSym} (h : R.U
 /-- **Multiset union's facts for the leaf tactics**, for a registry whose carrier has the union
 `u`: the carrier fact, `ACAt` at `u` and the AC instances of the union's normal form, with this
 lemma set and `tamalean_ac`.  The frontend emits it for every model over `multiset`. -/
-@[expose, instance_reducible] def leafTheory (registry : GRuleRegistry Sig) (u : Sig.FunSym)
+@[expose, instance_reducible] def leafTheory (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] (u : Sig.FunSym)
     (h : MsetCarrier registry.theory u) : LeafTheory registry where
   fact := MsetCarrier registry.theory u ∧ ACAt registry.theory u ∧
     Std.Associative (opN registry.theory u) ∧ Std.Commutative (opN registry.theory u)

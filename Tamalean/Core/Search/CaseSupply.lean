@@ -49,7 +49,8 @@ theorem CasesOf.append {T : GTheory Sig} {next : Supply} {ctx : Ctx Sig}
 
 /-- **A case with the normal-form condition of the node inserted at a slot is a case of the
 context**: the condition is one more constraint in front (`withConstructionNormal`). -/
-theorem CasesOf.map_withConstructionNormal {registry : GRuleRegistry Sig} {next : Supply}
+theorem CasesOf.map_withConstructionNormal {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {next : Supply}
     {ctx : Ctx Sig} {cases : List (Supply × Ctx Sig)} (h : CasesOf registry.theory next ctx cases)
     (syms : List Sig.FunSym) (s : TimeMetaId) :
     CasesOf registry.theory next ctx (cases.map (withConstructionNormal registry syms s)) := by
@@ -84,7 +85,7 @@ theorem CasesOf.bounded {T : GTheory Sig} {next : Supply} {ctx : Ctx Sig}
 
 section Checkers
 
-variable (registry : GRuleRegistry Sig) {next : Supply} {ctx : Ctx Sig}
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry] {next : Supply} {ctx : Ctx Sig}
   {cases : List (Supply × Ctx Sig)}
 
 theorem actionOriginBranches_cases [RegistryEvidence registry] (A : GActionPattern Sig)
@@ -130,6 +131,7 @@ theorem freshUnique_cases [RegistryEvidence registry] {n : Sig.GTermPattern}
 normal-form condition in front, strict or up to the arrangement of AC factors, over a carrier with
 a table of variants or a recorded group. -/
 theorem checkConstructionNormalReduction_eq_some {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {syms symsAC : List Sig.FunSym} {next : Supply} {ctx : Ctx Sig} {s : TimeMetaId}
     {cases : List (Supply × Ctx Sig)}
     (h : checkConstructionNormalReduction registry syms symsAC next ctx s = some cases) :
@@ -542,7 +544,8 @@ end Checkers
 
 /-- **Every case of a reduction is bounded by its supply**, where the context's supply bounds
 the context. -/
-theorem checkReductionFrom_bounds (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem checkReductionFrom_bounds (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} (hnext : next.Bounds ctx)
     (h : checkReductionFrom registry next ctx r = some cases) : CasesBounded cases := by
@@ -585,7 +588,8 @@ theorem checkReductionFrom_bounds (registry : GRuleRegistry Sig) [RegistryEviden
 
 /-- **Every case of a reduction over the traces the criteria keep is bounded by its supply**,
 where the context's supply bounds the context. -/
-theorem checkReductionFromR_bounds (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem checkReductionFromR_bounds (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) {next : Supply}
     {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hnext : next.Bounds ctx) (h : checkReductionFromR registry D next ctx r = some cases) :
@@ -624,7 +628,8 @@ theorem checkReductionFromR_bounds (registry : GRuleRegistry Sig) [RegistryEvide
       exact checkReductionFrom_bounds registry hnext h
 
 /-- The cases a list of graph sources gives at an action are cases of the context. -/
-theorem graphActionCases?_cases (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem graphActionCases?_cases (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {S : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {s : TimeMetaId}
     {A : GActionPattern Sig} {cases : List (Supply × Ctx Sig)}
     (h : graphActionCases? registry S next ctx s A = some cases) :
@@ -647,7 +652,8 @@ theorem graphActionCases?_cases (registry : GRuleRegistry Sig) [RegistryEvidence
   · cases h
 
 /-- The cases a list of graph sources gives at a premise are cases of the context. -/
-theorem graphPremiseCases?_cases (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem graphPremiseCases?_cases (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {S : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {t : TimeMetaId} {l : Nat}
     {cases : List (Supply × Ctx Sig)}
     (h : graphPremiseCases? registry S next ctx t l = some cases) :
@@ -672,7 +678,8 @@ theorem graphPremiseCases?_cases (registry : GRuleRegistry Sig) [RegistryEvidenc
 /-- **Every case of a plan's reduction is bounded by its supply** (`checkReductionFromG`, the
 data's graph sources first, as the search reads them too), where the context's supply bounds the
 context. -/
-theorem checkReductionFromG_bounds (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem checkReductionFromG_bounds (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) {next : Supply}
     {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hnext : next.Bounds ctx) (h : checkReductionFromG registry D next ctx r = some cases) :

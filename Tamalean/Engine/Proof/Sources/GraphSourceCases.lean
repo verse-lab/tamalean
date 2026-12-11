@@ -62,14 +62,15 @@ def goalStepEquations (q p : Sig.GTermPattern) (off : Nat) : Ctx Sig :=
 action `KU p` logs the goal, with the instance `goalStepSubst`, its side conditions and actions
 (`nodeBody`), its premises exploited at the slots from `base` on (`withExploit`), and the
 equation of the action's pattern with `q` (`goalStepEquations`). -/
-def goalStepCase (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def goalStepCase (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (q p : Sig.GTermPattern) (R : GLawfulProtocolRule Sig) (off base : Nat) : Ctx Sig :=
   withExploit registry (nodeBody (Node.ofSubst R (goalStepSubst q p off)) ⟨0⟩) base ++
     goalStepEquations q p off
 
 /-- **The steps a source keeps at the goal**: each rule of the registry with each of its actions
 `KU p` that `keep` keeps, in the registry's order. -/
-def goalSteps (registry : GRuleRegistry Sig)
+def goalSteps (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (keep : GLawfulProtocolRule Sig → Sig.GTermPattern → Bool) :
     List (GLawfulProtocolRule Sig × Sig.GTermPattern) :=
   registry.rules.flatMap fun R => R.rule.actions.filterMap fun A => match A with
@@ -79,7 +80,8 @@ def goalSteps (registry : GRuleRegistry Sig)
 /-- **The witness of a case**: the node of the rule `R` at `s` with the instance `θ`, its side
 conditions and actions (`nodeBody`), its premises exploited at the slots from `base` on
 (`withExploit`), and `s` before the goal's slot `#0`. -/
-def witnessCase (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def witnessCase (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (R : GLawfulProtocolRule Sig) (θ : TermMetaId → Sig.GTermPattern) (s : TimeMetaId)
     (base : Nat) : Ctx Sig :=
   withExploit registry (nodeBody (Node.ofSubst R θ) s) base ++ [Constraint.ltIdx s ⟨0⟩]

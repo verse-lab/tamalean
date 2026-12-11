@@ -6,7 +6,7 @@ public import Tamalean.Engine.Normalized.NodeNormal
 public import Tamalean.Engine.Proof.Sources.SourceCases
 public import Tamalean.Engine.Proof.Sources.GraphSources
 import Tamalean.Engine.NonRedundant.GuardedInvariance
-import Tamalean.Engine.Normalized.ModuloTheory
+import Tamalean.Engine.Normalized.LawfulCarrier
 public import Tamalean.Engine.Normalized.ConstraintLanguage
 public import Tamalean.Engine.Theory.ACNormalize
 import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
@@ -294,7 +294,7 @@ argument-wise, had each `KU aₖ` logged at a fresh slot before `#j`: one branch
 `[KU aₖ @ #(c+k), #(c+k) < #j]ₖ`.  The logging is of `f(a₁, …, aₙ)` as recorded, or of a pattern
 that is it after the context's definitions (`KU(?x)` with `?x = f(a₁, …, aₙ)` among the
 equations).  Tamarin's `insertAction` (`requiresKU`, `Theory/Constraint/Solver/Reduction.hs`). -/
-def checkKuImplicitReduction (registry : GRuleRegistry Sig)
+def checkKuImplicitReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (transparent : List (Sig.FunSym × Nat)) (next : Supply) (ctx : Ctx Sig)
     (t : Sig.GTermPattern) (j : TimeMetaId) : Option (List (Supply × Ctx Sig)) :=
   match t with
@@ -346,7 +346,8 @@ def unionPatternParts (u : Sig.FunSym) : Sig.GTermPattern → List Sig.GTermPatt
 its normal form is no application of `u`.  That holds of a term the context gives a sort (a
 fresh name or a public name), of a name, and of an application of another symbol at which the
 normalizer is argument-wise.  A metavariable without a sort may stand for a union. -/
-def elementPattern (registry : GRuleRegistry Sig) (u : Sig.FunSym) (ctx : Ctx Sig)
+def elementPattern (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (u : Sig.FunSym) (ctx : Ctx Sig)
     (p : Sig.GTermPattern) : Bool :=
   ctx.contains (.termCondition (.isFresh p)) || ctx.contains (.termCondition (.isConst p)) ||
     match p with
@@ -361,7 +362,8 @@ denotes an element logged at a fresh slot before `#j`: one branch, which adds
 is it after the context's definitions (`KU(?x)` with `?x = u(a, b)` among the equations, or
 `KU(u(?x, b))` with `?x = a`), as for a transparent application.  Tamarin's `insertAction` at a
 union. -/
-def checkKuUnionReduction (registry : GRuleRegistry Sig) (unions : List Sig.FunSym)
+def checkKuUnionReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (unions : List Sig.FunSym)
     (next : Supply) (ctx : Ctx Sig) (t : Sig.GTermPattern) (j : TimeMetaId) :
     Option (List (Supply × Ctx Sig)) :=
   match t with
@@ -431,7 +433,8 @@ each part `p` of `w` (`unionPatternParts`):
 The rest of the start is in the context's names (a binding is not renamed): `x₂` is the
 metavariable `bound + 2`, as the case's renaming of the rule's parameters above the supply names
 it (`Bindings.toSubstOffset`). -/
-def takeOutUnifiers (registry : GRuleRegistry Sig) (u : Sig.FunSym) (ctx : Ctx Sig) (bound : Nat)
+def takeOutUnifiers (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (u : Sig.FunSym) (ctx : Ctx Sig) (bound : Nat)
     (w : Sig.GTermPattern) : List (Unified Sig) :=
   let premise : Sig.GTermPattern := .func u [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
   let parts := unionPatternParts u w
@@ -449,7 +452,8 @@ def takeOutUnifiers (registry : GRuleRegistry Sig) (u : Sig.FunSym) (ctx : Ctx S
 deconstruction of a union symbol of `unions`, one case per way it takes an element out of `w`
 (`takeOutUnifiers`); at any other deconstruction rule, the cases of `chainStepAtBranches`, one per
 `KD` premise whose unification with `w` the theory does not rule out. -/
-def chainLinkCasesR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def chainLinkCasesR (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (unions : List Sig.FunSym) (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat)
     (t : TimeMetaId) (l : Nat) (w : Sig.GTermPattern) (lr : GLawfulProtocolRule Sig) :
     List (Supply × Ctx Sig) :=
@@ -474,7 +478,8 @@ def chainLinkCasesR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
 deconstruction of a union symbol of `unions`, whose cases take one element out of the start
 (`chainLinkCasesR`).  With no union symbol they are `chainStepAtBranches`' cases
 (`chainStepAtBranchesR_nil`). -/
-def chainStepAtBranchesR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def chainStepAtBranchesR (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (unions : List Sig.FunSym) (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat)
     (t : TimeMetaId) (l : Nat) (a b : Sig.GTermPattern) : List (Supply × Ctx Sig) :=
   let defs := ctxDefs registry.theory ctx
@@ -489,7 +494,8 @@ def chainStepAtBranchesR (registry : GRuleRegistry Sig) [RegistryEvidence regist
 /-- **The `chainStep s k t l` reduction over the traces the criteria keep**, for the union symbols
 `unions` of their evidence: `checkChainStepAtReduction` with the cases `chainStepAtBranchesR`, in
 which the step at a union takes one element out, as Tamarin's chain step at a union does. -/
-def checkChainStepR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def checkChainStepR (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (unions : List Sig.FunSym) (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat)
     (t : TimeMetaId) (l : Nat) : Option (List (Supply × Ctx Sig)) :=
   if ctx.contains (.chain s k t l) then
@@ -501,13 +507,15 @@ def checkChainStepR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
   else none
 
 /-- **With no union symbol the chain step is the plain one.** -/
-theorem chainStepAtBranchesR_nil (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem chainStepAtBranchesR_nil (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat)
     (a b : Sig.GTermPattern) :
     chainStepAtBranchesR registry [] next ctx s k t l a b =
       chainStepAtBranches registry next ctx s k t l a b := rfl
 
-theorem checkChainStepR_nil (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem checkChainStepR_nil (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat) :
     checkChainStepR registry [] next ctx s k t l =
       checkChainStepAtReduction registry next ctx s k t l := rfl
@@ -515,7 +523,8 @@ theorem checkChainStepR_nil (registry : GRuleRegistry Sig) [RegistryEvidence reg
 /-- **The ways one element comes out**: for a part `p` of the start, `x₀` bound to `p` and `x₁` to
 the other parts; or `x₁` bound to `x₂` and the other parts, with `p = x₀ ++ x₂`; or nothing but
 the premise's equation with the start, which every way keeps. -/
-theorem mem_takeOutUnifiers {registry : GRuleRegistry Sig} {u : Sig.FunSym} {ctx : Ctx Sig}
+theorem mem_takeOutUnifiers {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {u : Sig.FunSym} {ctx : Ctx Sig}
     {bound : Nat} {w : Sig.GTermPattern} {f : Unified Sig}
     (h : f ∈ takeOutUnifiers registry u ctx bound w) :
     ∃ p ∈ unionPatternParts u w,
@@ -540,7 +549,8 @@ theorem mem_takeOutUnifiers {registry : GRuleRegistry Sig} {u : Sig.FunSym} {ctx
       · exact .inr (.inr (List.mem_singleton.mp h))
 
 /-- Every way keeps the equation of the union deconstruction's premise with the start. -/
-theorem premise_mem_of_mem_takeOutUnifiers {registry : GRuleRegistry Sig} {u : Sig.FunSym}
+theorem premise_mem_of_mem_takeOutUnifiers {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {u : Sig.FunSym}
     {ctx : Ctx Sig} {bound : Nat} {w : Sig.GTermPattern} {f : Unified Sig}
     (h : f ∈ takeOutUnifiers registry u ctx bound w) :
     (.func u [.metaVar ⟨0⟩, .metaVar ⟨1⟩], w) ∈ f.2 := by
@@ -565,7 +575,8 @@ the registry at a `KD` premise of it (`chainLinkCase`), whose premise the theory
 from the chain's start after the context's definitions, and whose unification with it is the plain
 checker's (`unifyTerm`) or, at the union deconstruction of a union symbol of `unions`, one that
 takes an element out (`takeOutUnifiers`). -/
-theorem mem_chainStepAtBranchesR {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem mem_chainStepAtBranchesR {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {unions : List Sig.FunSym} {next : Supply} {ctx : Ctx Sig} {s : TimeMetaId} {k : Nat}
     {t : TimeMetaId} {l : Nat} {a b : Sig.GTermPattern} {c : Supply × Ctx Sig}
     (hc : c ∈ chainStepAtBranchesR registry unions next ctx s k t l a b) :
@@ -640,7 +651,7 @@ groups, had the `KU` of each atom of `t` that survives in every instance (`split
 logged at a fresh slot before `#j`: one branch, which adds `[KU uₖ @ #(c+k), #(c+k) < #j]ₖ`.  The
 logging is of `t` as recorded, or of a pattern that is it after the context's definitions.
 Tamarin's `insertAction` at a product and at an inverse. -/
-def checkKuGroupReduction (registry : GRuleRegistry Sig)
+def checkKuGroupReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (groups : List (SymbolGroup Sig.toGTermSignature)) (next : Supply) (ctx : Ctx Sig)
     (t : Sig.GTermPattern) (j : TimeMetaId) : Option (List (Supply × Ctx Sig)) :=
   if registry.theory.groups.isEmpty then none else
@@ -668,7 +679,8 @@ the ordering reasoning read (`before` follows it). -/
 `#j`, two distinct slots, was logged by one step: one branch, which adds `#i = #j`.  The two
 loggings are of `t` as recorded, or of patterns that are `t` after the context's definitions, read
 in normal form (`resolveNorm`). -/
-def checkKuUniqueReduction (registry : GRuleRegistry Sig) (enabled : Bool) (next : Supply)
+def checkKuUniqueReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (enabled : Bool) (next : Supply)
     (ctx : Ctx Sig) (t : Sig.GTermPattern) (i j : TimeMetaId) :
     Option (List (Supply × Ctx Sig)) :=
   if enabled && decide (i ≠ j) &&
@@ -684,7 +696,8 @@ def checkKuUniqueReduction (registry : GRuleRegistry Sig) (enabled : Bool) (next
 slots, both conclude `KD t`, so they are one step: one branch, which adds `#i = #j`.  The two
 conclusions are of `t` as recorded, or of patterns that are `t` after the context's
 definitions, read in normal form (`resolveNorm`). -/
-def checkKdUniqueReduction (registry : GRuleRegistry Sig) (enabled : Bool) (next : Supply)
+def checkKdUniqueReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (enabled : Bool) (next : Supply)
     (ctx : Ctx Sig) (t : Sig.GTermPattern) (i j : TimeMetaId) :
     Option (List (Supply × Ctx Sig)) :=
   if enabled && decide (i ≠ j) &&
@@ -710,14 +723,16 @@ that no step takes. -/
 
 /-- `t` is an application whose every instance is an application of the same symbol, with the
 same number of arguments, which is not one of the heads `heads`. -/
-def nonTransparentHead (registry : GRuleRegistry Sig) (heads : List (Sig.FunSym × Nat)) :
+def nonTransparentHead (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (heads : List (Sig.FunSym × Nat)) :
     Sig.GTermPattern → Bool
   | .func f ps => registry.theory.argwise f && !heads.contains (f, ps.length)
   | _ => false
 
 /-- The constraint that the step at `#j` is a `coerce` of `t`, as a node, when `t` is no
 transparent application. -/
-def coerceAtSlot (registry : GRuleRegistry Sig) (heads : List (Sig.FunSym × Nat))
+def coerceAtSlot (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (heads : List (Sig.FunSym × Nat))
     (t : Sig.GTermPattern) (j : TimeMetaId) : Ctx Sig :=
   if nonTransparentHead registry heads t then
     [.node j (Node.ofSubst (AttackerRules.coerce Sig) fun _ => t)]
@@ -728,7 +743,8 @@ concludes, under patterns that are `t` after its definitions, the `KD` read in n
 (`resolveNorm`), the `KU` as the definitions leave it, since the case adds the `coerce` of `t`.  A
 `KD` in a state gives the case only for a term of a `coerce` (`nonTransparentHead`): the `coerce`
 at `#j`. -/
-def kdBeforeKuAfter (registry : GRuleRegistry Sig) (heads : List (Sig.FunSym × Nat))
+def kdBeforeKuAfter (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (heads : List (Sig.FunSym × Nat))
     (next : Supply) (ctx : Ctx Sig) (t : Sig.GTermPattern) (i j : TimeMetaId) :
     Option (List (Supply × Ctx Sig)) :=
   let defs := ctxDefs registry.theory ctx.expand
@@ -748,7 +764,8 @@ is no transparent application; or, for a `KD t` in the state at `#i` and `t` an 
 non-transparent head (`nonTransparentHead`), the step at `#j` is a `coerce`, whose premise is
 `KD t` in the state at `#j`.  The `KU` and the `KD` are of `t` as recorded, or of patterns that are
 `t` after the context's definitions (`kdBeforeKuAfter`). -/
-def checkKdBeforeKuReduction (registry : GRuleRegistry Sig) (enabled : Bool)
+def checkKdBeforeKuReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (enabled : Bool)
     (heads : List (Sig.FunSym × Nat)) (next : Supply) (ctx : Ctx Sig) (t : Sig.GTermPattern)
     (i j : TimeMetaId) : Option (List (Supply × Ctx Sig)) :=
   if enabled then
@@ -799,7 +816,8 @@ records at `s` that is of the construction rule of a symbol `g` among `syms` or 
 argument patterns `args` whose instances are normal forms under normal values (`evalNormal`),
 the condition its conclusion gets (`constructionCondition`): `irreducible (g(args))` where `g` is
 among `syms`, and `irreducibleAC (g(args))` where it is among `symsAC` only. -/
-def constructionNormalAt? (registry : GRuleRegistry Sig) (syms symsAC : List Sig.FunSym)
+def constructionNormalAt? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (syms symsAC : List Sig.FunSym)
     (ctx : Ctx Sig) (s : TimeMetaId) : Option (Constraint Sig) :=
   ctx.findSome? fun c => match c with
     | .node t n =>
@@ -821,7 +839,7 @@ condition.  A carrier with neither has no normal-form condition in any context
 (`NormalConditions.noNormalForm`), and this keeps it so.  The gate is the scope's, not
 soundness's: the case holds on the traces the evidence's certificate covers, whatever the carrier
 (`constructionNormal_extends`). -/
-def checkConstructionNormalReduction (registry : GRuleRegistry Sig)
+def checkConstructionNormalReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (syms symsAC : List Sig.FunSym) (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId) :
     Option (List (Supply × Ctx Sig)) :=
   if registry.theory.variants.isEmpty && registry.theory.groups.isEmpty then none else
@@ -869,7 +887,8 @@ node the context records at `s` (`firstNodeAt?`) is of the construction rule of 
 (`GTheory.tableNormalHeadB`), with argument patterns whose instances are normal forms under normal
 values (`evalNormal`), `irreducible (g(args))`, the condition `constructionNormal` adds there; none
 where the context has it already. -/
-def insertedCondition? (registry : GRuleRegistry Sig) (syms : List Sig.FunSym) (ctx : Ctx Sig)
+def insertedCondition? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (syms : List Sig.FunSym) (ctx : Ctx Sig)
     (s : TimeMetaId) : Option (Constraint Sig) :=
   match firstNodeAt? ctx s with
   | some n =>
@@ -886,7 +905,8 @@ def insertedCondition? (registry : GRuleRegistry Sig) (syms : List Sig.FunSym) (
 /-- **A case with the normal-form condition of the node inserted at `s`**: the condition in front
 of the case's context, with the case's supply raised above it, as `constructionNormal` adds it
 there (`insertedCondition?`); the case as it is where there is none. -/
-def withConstructionNormal (registry : GRuleRegistry Sig) (syms : List Sig.FunSym)
+def withConstructionNormal (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (syms : List Sig.FunSym)
     (s : TimeMetaId) (c : Supply × Ctx Sig) : Supply × Ctx Sig :=
   match insertedCondition? registry syms c.2 s with
   | some d => c.1.case registry.theory [d] c.2
@@ -906,7 +926,8 @@ other reduction by `checkReductionFrom`, with the registry's evidence.
 before the fallback.  Its evidence is the criteria's `ReductionEvidence`, which the data carries:
 the arm accepts the reduction only for what the evidence covers, and its soundness arm in
 `checkReductionR_sound` uses the evidence's proof with `hn`. -/
-def checkReductionFromR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def checkReductionFromR (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (next : Supply)
     (ctx : Ctx Sig) : Reduction Sig → Option (List (Supply × Ctx Sig))
   | .kuImplicit t j =>
@@ -937,7 +958,8 @@ precomputed source before the rules; where none applies, and for every other red
 `checkReductionFromR`: the rules.  The plan checker takes it
 (`checkLeafPlanFrom`); with no graph source it is `checkReductionFromR`
 (`checkReductionFromG_of_nil`). -/
-def checkReductionFromG (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def checkReductionFromG (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (next : Supply)
     (ctx : Ctx Sig) : Reduction Sig → Option (List (Supply × Ctx Sig))
   | .solveAction s A => (graphActionCases? registry D.graphSources next ctx s A).orElse fun _ =>
@@ -947,7 +969,8 @@ def checkReductionFromG (registry : GRuleRegistry Sig) [RegistryEvidence registr
   | r => checkReductionFromR registry D next ctx r
 
 /-- **A reduction other than `solveAction` and `solvePremise` reads no graph source.** -/
-theorem checkReductionFromG_of_ne {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem checkReductionFromG_of_ne {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {r : Reduction Sig} (h₁ : ∀ s A, r ≠ .solveAction s A)
     (h₂ : ∀ t l, r ≠ .solvePremise t l) :
@@ -958,7 +981,8 @@ theorem checkReductionFromG_of_ne {registry : GRuleRegistry Sig} [RegistryEviden
 /-- **With no graph source, a plan's reduction is `checkReductionFromR`'s**: what the search
 judges its moves with, and what the contexts the checker reaches are stated with
 (`Search.Reached`). -/
-theorem checkReductionFromG_of_nil {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem checkReductionFromG_of_nil {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} (hS : D.graphSources = [])
     (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) :
     checkReductionFromG registry D next ctx r =
@@ -976,7 +1000,8 @@ theorem checkReductionFromG_of_nil {registry : GRuleRegistry Sig} [RegistryEvide
 `checkReductionFromR` from the context's ceilings (`Supply.ofCtx`), the cases without their
 supplies.  What a step tactic checks (`checkReductionR_step`); a plan carries the supply down
 from its root (`checkLeafPlanFrom`). -/
-def checkReductionR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def checkReductionR (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (r : Reduction Sig) : Option (List (Ctx Sig)) :=
   (checkReductionFromR registry D (Supply.ofCtx ctx) ctx r).map caseCtxs
 
@@ -984,14 +1009,16 @@ def checkReductionR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
 itself**: `checkReductionFromG` from the context's ceilings, the cases without their supplies.
 What a step tactic checks, with the registry's graph sources, as `certify` reads them
 (`checkReductionG_step`). -/
-def checkReductionG (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def checkReductionG (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (r : Reduction Sig) : Option (List (Ctx Sig)) :=
   (checkReductionFromG registry D (Supply.ofCtx ctx) ctx r).map caseCtxs
 
 /-- `checkReductionFromR` with the cases the syntactic closer closes removed, on their
 expansions and nodes (`Ctx.sourceView`), as `checkReductionPrunedFrom` removes them and the search prunes them
 (`Search.prunedCasesR`).  The kernel does not run it. -/
-def checkReductionPrunedFromR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def checkReductionPrunedFromR (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (next : Supply)
     (ctx : Ctx Sig) (r : Reduction Sig) : Option (List (Supply × Ctx Sig)) :=
   (checkReductionFromR registry D next ctx r).map
@@ -1001,7 +1028,8 @@ def checkReductionPrunedFromR (registry : GRuleRegistry Sig) [RegistryEvidence r
 
 /-- `checkReductionR` with the cases the syntactic closer closes removed, for a context by
 itself: the contexts of `checkReductionPrunedFromR`'s cases, from the context's ceilings. -/
-def checkReductionPrunedR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def checkReductionPrunedR (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (r : Reduction Sig) : Option (List (Ctx Sig)) :=
   (checkReductionR registry D ctx r).map
     (·.filter (fun br =>
@@ -1018,14 +1046,15 @@ non-redundant trace realizes a context it accepts (`ForbiddenPattern.sound`).  T
 leaves closed by it; the kernel runs a pattern only as the reflected closer a leaf's hint names
 (`NamedCloser.pattern`).  The leaf closer and a pattern are given the context itself, whose
 expansion or whose nodes they read. -/
-def checkCloserR (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+def checkCloserR (registry : GRuleRegistry Sig) [RegistryCarrier registry] (D : CriteriaData Sig)
     (ctx : Ctx Sig) : Bool :=
   checkCloserT registry ctx .contra || D.patterns.any fun p => p ctx
 
 mutual
 /-- A plan judgement over non-redundant traces: `checkPlanFrom`, with
 `checkReductionPrunedFromR` and `checkCloserR`, as the search's (`Search.planChecksR`). -/
-def checkPlanFromR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def checkPlanFromR (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Plan Sig → Bool
   | .close .contra => checkCloserR registry D ctx
   | .reduce r cases =>
@@ -1034,7 +1063,8 @@ def checkPlanFromR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
       | some ctxs =>
           ctxs.length == cases.length && checkPlanListFromR registry D ctxs cases
 /-- Companion of `checkPlanFromR`, as `checkPlanListFrom` is of `checkPlanFrom`. -/
-def checkPlanListFromR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def checkPlanListFromR (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) :
     List (Supply × Ctx Sig) → List (Plan Sig) → Bool
   | _, [] => true
@@ -1045,7 +1075,7 @@ end
 
 /-- The plan judgement over non-redundant traces on a context by itself: `checkPlanFromR`, from
 the context's ceilings. -/
-def checkPlanR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def checkPlanR (registry : GRuleRegistry Sig) [RegistryCarrier registry] [RegistryEvidence registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (plan : Plan Sig) : Bool :=
   checkPlanFromR registry D (Supply.ofCtx ctx) ctx plan
 

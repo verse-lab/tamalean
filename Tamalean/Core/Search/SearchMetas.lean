@@ -854,7 +854,8 @@ its definitions too, and, over a carrier matched modulo the theory, against thei
 values under the definitions (`findGuardMatch_inv`); the equation guards are matched against the
 value of their other side (`matchEqGuards_metas`).  The free variables of the guards are the
 universal's (`toMatch_metas_free`), which the context has free. -/
-theorem dataMetas_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem dataMetas_of_saturationMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {memo : Memo Sig} {chainBound : Bool} {next : Supply} {capped : Bool} {r : Reduction Sig}
     (hK : registry.theory.NamesKept) (hlaw : registry.theory.ShapeLaw)
     (hd : Passes ShapeTest.scope ctx)
@@ -955,7 +956,8 @@ theorem dme_of_mem_filterMap {α : Type} {f : α → Option (Reduction Sig)} {l 
   exact hf a r ha
 
 /-- The substitution supplies no data of its own. -/
-theorem dme_of_substitutionMove? {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem dme_of_substitutionMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : substitutionMove? registry D ctx next = some m) : m.1.dataMetas S Sv = true := by
   unfold substitutionMove? at h
@@ -978,7 +980,8 @@ theorem dme_of_substitutionMove? {registry : GRuleRegistry Sig} {D : CriteriaDat
 
 
 /-- The collisions supply no data of their own. -/
-theorem dme_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem dme_of_mem_collisionMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {next : Supply} {b : Bool} {r : Reduction Sig} (h : r ∈ collisionMoves registry ctx next b) :
     r.dataMetas S Sv = true := by
   unfold collisionMoves at h
@@ -1025,7 +1028,8 @@ theorem dme_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   · obtain ⟨_, _, rfl⟩ := mem_lastEqualityMoves h; rfl
 
 /-- The merges, the orderings and the eager splits supply no data of their own. -/
-theorem dme_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem dme_of_mem_eagerMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {r : Reduction Sig} (h : r ∈ eagerMoves registry D ctx) :
     r.dataMetas S Sv = true := by
   unfold eagerMoves at h
@@ -1065,7 +1069,8 @@ theorem dme_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData S
         rfl) h
 
 /-- The moves on the goal's equations supply no data of their own. -/
-theorem dme_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem dme_of_mem_equationMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {r : Reduction Sig} (h : r ∈ equationMoves registry ctx) : r.dataMetas S Sv = true := by
   unfold equationMoves at h
   dsimp only at h
@@ -1090,7 +1095,7 @@ theorem dme_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
       rfl) h
 
 
-theorem dme_of_evaluationMove? {registry : GRuleRegistry Sig}
+theorem dme_of_evaluationMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : evaluationMove? registry ctx next = some m) : m.1.dataMetas S Sv = true := by
   unfold evaluationMove? at h
@@ -1133,7 +1138,8 @@ theorem dme_of_evaluationMove? {registry : GRuleRegistry Sig}
     · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hr; rfl
 
 
-theorem dme_of_mem_splitAtomsMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem dme_of_mem_splitAtomsMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {r : Reduction Sig} (h : r ∈ splitAtomsMoves registry ctx) :
     r.dataMetas S Sv = true := by
   unfold splitAtomsMoves at h
@@ -1142,7 +1148,8 @@ theorem dme_of_mem_splitAtomsMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig
   · cases h
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl
 
-theorem dme_of_mem_splitEqMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem dme_of_mem_splitEqMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {r : Reduction Sig} (h : r ∈ splitEqMoves registry ctx) : r.dataMetas S Sv = true := by
   unfold splitEqMoves at h
   dsimp only at h
@@ -1157,7 +1164,8 @@ theorem dme_of_mem_falsumMoves {ctx : Ctx Sig} {r : Reduction Sig}
   · rw [List.mem_singleton.mp h]; rfl
   · cases h
 
-theorem dme_of_mem_chainMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {backstops : Bool}
+theorem dme_of_mem_chainMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {backstops : Bool}
     {r : Reduction Sig} (h : r ∈ chainMoves registry ctx backstops) :
     r.dataMetas S Sv = true := by
   unfold chainMoves at h
@@ -1197,7 +1205,8 @@ theorem dme_premiseMove {ctx : Ctx Sig} {F : GFactPattern Sig} {s : TimeMetaId}
   obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.mp h
   rfl
 
-theorem dme_of_mem_producerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem dme_of_mem_producerMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {bounded backstops : Bool} {r : Reduction Sig}
     (h : r ∈ producerMoves registry D ctx memo bounded backstops) :
     r.dataMetas S Sv = true := by
@@ -1205,7 +1214,8 @@ theorem dme_of_mem_producerMoves {registry : GRuleRegistry Sig} {D : CriteriaDat
   dsimp only at h
   exact dme_of_mem_filterMap (fun _ _ h => dme_premiseMove h) h
 
-theorem dme_of_mem_chaseMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
+theorem dme_of_mem_chaseMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
     (h : r ∈ chaseMoves registry D ctx memo next) : r.dataMetas S Sv = true := by
   unfold chaseMoves at h
@@ -1256,7 +1266,8 @@ variable {Sd Sv : TermMetaId → Bool}
 
 /-- **The saturation step binds patterns with metavariables the context has free**: an instance
 does (`dataMetas_of_saturationMove?`), and a simplification in place binds none. -/
-theorem dataMetas_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem dataMetas_of_saturationStep? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {chainBound : Bool} {r : Reduction Sig}
     (hK : registry.theory.NamesKept) (hlaw : registry.theory.ShapeLaw)
     (hd : Passes ShapeTest.scope ctx)
@@ -1278,7 +1289,8 @@ carrier whose normal forms invent no name and that has the shape law, on a conte
 the scope's tests: it is the normal form of a quotient of the equation's sides and of one of their
 metavariables by the group's operations, which are no destructors (`GTheory.ShapeLaw.groups`), so
 its metavariables are the sides' (`MetasIn.normPat`). -/
-theorem dataMetas_of_mem_groupEquationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem dataMetas_of_mem_groupEquationMoves {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry] {ctx : Ctx Sig}
     {r : Reduction Sig} (hK : registry.theory.NamesKept) (hlaw : registry.theory.ShapeLaw)
     (hd : Passes ShapeTest.scope ctx) (h : r ∈ groupEquationMoves registry ctx) :
     r.dataMetas (freeIn ctx) Sv = true := by
@@ -1351,7 +1363,8 @@ theorem dataMetas_of_mem_groupEquationMoves {registry : GRuleRegistry Sig} {ctx 
 
 /-- A solution of an equation in a group the search takes has metavariables the context has free
 (`dataMetas_of_mem_groupEquationMoves`). -/
-theorem dataMetas_of_groupSolveMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem dataMetas_of_groupSolveMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (hK : registry.theory.NamesKept) (hlaw : registry.theory.ShapeLaw)
     (hd : Passes ShapeTest.scope ctx) (h : groupSolveMove? registry ctx next = some m) :
@@ -1444,7 +1457,8 @@ carrier whose normal forms invent no name and that has the shape law, on a conte
 scope's tests: the naming supplies no data of its own, and a linear move the powers of atoms of the
 normal form of a quotient of the sides of an equation of the context, or the normal form of a
 metavariable of the equation divided by itself (`linearMove_dataMetas`, `MetasIn.normPat`). -/
-theorem dataMetas_of_nameTermMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {next : Supply}
+theorem dataMetas_of_nameTermMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {next : Supply}
     {m : Reduction Sig × List (Supply × Ctx Sig)} (hK : registry.theory.NamesKept)
     (hlaw : registry.theory.ShapeLaw) (hd : Passes ShapeTest.scope ctx)
     (h : nameTermMove? registry ctx next = some m) : m.1.dataMetas (freeIn ctx) Sv = true := by
@@ -1485,7 +1499,8 @@ theorem dataMetas_of_nameTermMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig
 free**: they are atoms of the sides of an equation of the context after the context's definitions
 (`MetasIn.atomsP`, `MetasIn.resolveN`).  The kinds of pairs the search splits, two applications
 of one symbol that the context marks irreducible among them, only choose among these atoms. -/
-theorem dataMetas_of_mem_groupAtomMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem dataMetas_of_mem_groupAtomMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {memo : Memo Sig} {r : Reduction Sig} (h : r ∈ groupAtomMoves registry ctx memo) :
     r.dataMetas (freeIn ctx) Sv = true := by
   unfold groupAtomMoves at h
@@ -1522,7 +1537,8 @@ theorem dataMetas_of_mem_groupAtomMoves {registry : GRuleRegistry Sig} {ctx : Ct
 /-- **Every move that completes a trace supplies data with metavariables the context has free**:
 the splits of two atoms of an equation in a group (`dataMetas_of_mem_groupAtomMoves`); the other
 moves supply none. -/
-theorem dataMetas_of_mem_completionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem dataMetas_of_mem_completionMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {memo : Memo Sig} {r : Reduction Sig} (h : r ∈ completionMoves registry ctx memo) :
     r.dataMetas (freeIn ctx) Sv = true := by
   unfold completionMoves at h
@@ -1572,7 +1588,8 @@ theorem metas_of_mem_occursTargetsOf {argwise : Sig.FunSym → Bool}
 
 /-- **A split of an equation by variants has sides with metavariables the context has free**:
 they are the sides of a pair of the context's equations (`freeMetas_of_mem_ctxEqPairs`). -/
-theorem dataMetas_of_mem_variantEquationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem dataMetas_of_mem_variantEquationMoves {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry] {ctx : Ctx Sig}
     {memo : Memo Sig} {r : Reduction Sig} (h : r ∈ variantEquationMoves registry ctx memo) :
     r.dataMetas Sd (freeIn ctx) = true := by
   unfold variantEquationMoves at h
@@ -1627,7 +1644,8 @@ theorem dataMetas_of_mem_variantEquationMoves {registry : GRuleRegistry Sig} {ct
 
 /-- **The split of a `KU` by variants before its chase has sides with metavariables in `Sv`**
 where its term does: both sides are the term. -/
-theorem dataMetas_of_kuSplit? {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem dataMetas_of_kuSplit? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {t : Sig.GTermPattern} {r : Reduction Sig}
     (ht : t.metas.all Sv = true) (h : kuSplit? registry D ctx memo t = some r) :
     r.dataMetas Sd Sv = true := by
@@ -1644,7 +1662,8 @@ theorem dataMetas_of_kuSplit? {registry : GRuleRegistry Sig} {D : CriteriaData S
 
 /-- **The premises the search chases have metavariables the context has free**: they are premises
 of the context's nodes, whose metavariables the node mentions (`Node.mem_params_of_premise`). -/
-theorem freeIn_of_mem_openPremises {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem freeIn_of_mem_openPremises {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {F : GFactPattern Sig} {s : TimeMetaId} (h : (F, s) ∈ openPremises registry ctx) :
     ∀ m ∈ F.metas, CtxFree ctx m := by
   have hocc : ∀ x ∈ stateFactList ctx, ∀ m ∈ x.1.metas, CtxFree ctx m := by
@@ -1687,7 +1706,8 @@ theorem freeIn_of_mem_loggedKUGoals {ctx : Ctx Sig} {t : Sig.GTermPattern} {s : 
         TraceFormula.termMetas, GActionPattern.metas, hm]
   · cases h
 
-theorem dataMetas_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem dataMetas_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {bounded backstops : Bool}
     {r : Reduction Sig} (h : r ∈ rawAttackerMoves registry D ctx memo next bounded backstops) :
     r.dataMetas Sd (freeIn ctx) = true := by
@@ -1738,7 +1758,8 @@ theorem dataMetas_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig} {D : Cr
 
 /-- **Every move of the later tiers supplies data with metavariables the context has free**
 (`laterTierMoves`). -/
-theorem dataMetas_of_mem_laterTierMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem dataMetas_of_mem_laterTierMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
     (h : r ∈ laterTierMoves registry D ctx memo next) :
     r.dataMetas (freeIn ctx) (freeIn ctx) = true :=
@@ -1752,7 +1773,8 @@ theorem dataMetas_of_mem_laterTierMoves {registry : GRuleRegistry Sig} {D : Crit
     (fun _ hr => by obtain ⟨_, _, _, -, rfl⟩ := mem_provenanceMoves hr; rfl) h
 
 /-- **A substitution of a round supplies no data of its own** (`RoundMove`). -/
-theorem dataMetas_of_roundMove {registry : GRuleRegistry Sig} {next : Supply} {ctx : Ctx Sig}
+theorem dataMetas_of_roundMove {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {next : Supply} {ctx : Ctx Sig}
     {m : Reduction Sig × List (Supply × Ctx Sig)} (h : RoundMove registry next ctx m) :
     m.1.dataMetas Sd Sv = true := by
   obtain ⟨x, t, hx⟩ := h
@@ -1767,7 +1789,8 @@ theorem dataMetas_of_roundMove {registry : GRuleRegistry Sig} {next : Supply} {c
 /-- **Every move `rankedMoves` offers supplies data with metavariables the context has free**, on
 a context that passes the scope's tests, over a carrier whose normal forms invent no name and that
 has the shape law. -/
-theorem dataMetas_of_mem_rankedMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem dataMetas_of_mem_rankedMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (hK : registry.theory.NamesKept) (hlaw : registry.theory.ShapeLaw)
@@ -1802,7 +1825,8 @@ theorem dataMetas_of_mem_rankedMoves {registry : GRuleRegistry Sig} {D : Criteri
 context that passes the scope's tests, over a carrier whose normal forms invent no name and that
 has the shape law: `acceptedMoves` keeps moves of `rankedMoves` (`dataMetas_of_mem_rankedMoves`).
 -/
-theorem dataMetas_of_mem_acceptedMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem dataMetas_of_mem_acceptedMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (hK : registry.theory.NamesKept) (hlaw : registry.theory.ShapeLaw)
@@ -1817,7 +1841,8 @@ substitution of a round (`dataMetas_of_roundMove`).  The data are the bindings o
 term an equation of a group is solved for, the two atoms of a split of an equation in a group,
 the term of a change of variables, the two sides of a root, and the two sides of a split by
 variants (`Reduction.dataMetas`). -/
-theorem SearchMove.dataMetas {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem SearchMove.dataMetas {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {l : OpenLeaf Sig} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (hK : registry.theory.NamesKept) (hlaw : registry.theory.ShapeLaw)
     (hd : Passes ShapeTest.scope l.ctx) (h : SearchMove registry D l m) :

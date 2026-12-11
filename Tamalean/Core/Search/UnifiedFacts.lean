@@ -41,7 +41,8 @@ theorem _root_.Tamalean.Core.GFactPattern.constructorOnly_of_scope {F : GFactPat
 
 /-- **A fact that passes the scope's tests, after the definitions of a context that passes them,
 applies no destructor.** -/
-theorem resFact_constructorOnly {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem resFact_constructorOnly {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {cert : Certificate Sig} (hsh : Passes ShapeTest.scope ctx) {F : GFactPattern Sig}
     (hF : F.passes ShapeTest.scope = true) :
     ((View.of registry (readCtx ctx) cert).resFact F).constructorOnly = true :=
@@ -53,7 +54,8 @@ leaf's equations gives one normal form are one after the leaf's definitions**, o
 commutes with every constructor, where both pass the scope's tests: they have one normal form
 under every valuation (`unifies_resolve`), and two such facts are one
 (`GFactPattern.eq_of_evalT_eq`). -/
-theorem resFact_eq_of_factsUnified {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem resFact_eq_of_factsUnified {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {cert : Certificate Sig} (hfacts : TermFacts registry)
     (hsh : Passes ShapeTest.scope ctx)
     (heq : equationFailure registry (View.of registry (readCtx ctx) cert) (readCtx ctx) = none)

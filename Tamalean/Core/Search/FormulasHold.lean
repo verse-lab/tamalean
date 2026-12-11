@@ -123,7 +123,7 @@ theorem meta_mem_of_formula_mem_readCtx {X : Ctx Sig} {ψ : NNFFormula Sig}
 /-- **A formula of the leaf that is not a seeded lemma is opened**, where the check's condition
 on formulas holds: a conjunction has both parts in the leaf, a disjunction one, an existential an
 instance (`openedIn`); `⊥` is not opened. -/
-theorem openedIn_of_formulaFailure {registry : GRuleRegistry Sig}
+theorem openedIn_of_formulaFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {next : Supply}
     (h : formulaFailure registry lemmas ctx next = none) {φ : NNFFormula Sig}
     (hφ : Constraint.formula φ ∈ ctx) (hl : lemmas.contains φ = false) :
@@ -167,7 +167,7 @@ theorem layout_of_layoutFailure {v : View Sig} {ctx : Ctx Sig} (h : layoutFailur
 /-- **What a leaf that passes the solved check gives of its formulas**: its formulas other than
 the seeded lemmas are opened (`openedIn_of_formulaFailure`), and the slots of each of its
 negated orderings are one class or ordered (`layout_of_layoutFailure`), on its expansion. -/
-theorem formulas_of_leafFailure {registry : GRuleRegistry Sig}
+theorem formulas_of_leafFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
     (h : leafFailure registry D lemmas l = .ok none) :
     formulaFailure registry lemmas (readCtx l.ctx) l.next = none ∧
@@ -189,7 +189,7 @@ theorem formulas_of_leafFailure {registry : GRuleRegistry Sig}
 
 section Atoms
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 variable {X : Ctx Sig} {cert : Certificate Sig}
 
 /-- The slots of an atom of a formula of a context's expansion are slots of the context. -/
@@ -553,12 +553,14 @@ end Within
 
 /-- The base of the fresh names `openNames` gives: above every fresh name of the leaf's patterns
 and the rules'. -/
-@[expose] def openBase (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Nat :=
+@[expose] def openBase (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : Nat :=
   (ctx.flatMap constraintArgs ++ registry.rules.flatMap ruleArgs).foldl
     (fun b p => max b p.freshCeil) 0
 
 /-- The public names the leaf's patterns and the rules' mention. -/
-@[expose] def usedNames (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List String :=
+@[expose] def usedNames (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : List String :=
   (ctx.flatMap constraintArgs ++ registry.rules.flatMap ruleArgs).flatMap patConsts
 
 /-- **The construction's names for the variables a leaf leaves open are faithful**: two variables
@@ -568,7 +570,8 @@ not sort public, and to the `i`-th one it sorts public the `i`-th primed name `A
 (`publicName`).  So two variables always get two names (`openNames_injective`), and the names are
 faithful wherever no name the leaf or the rules mention has a prime
 (`openNamesFaithful_of_unprimed`). -/
-@[expose] def OpenNamesFaithful (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop :=
+@[expose] def OpenNamesFaithful (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : Prop :=
   (∀ m m' : TermMetaId, openNames registry ctx m = openNames registry ctx m' → m = m') ∧
     ∀ m c, openNames registry ctx m = .const c → c ∉ usedNames registry ctx
 
@@ -618,7 +621,8 @@ theorem unprimed_publicName (i : Nat) : unprimedName (publicName i) = false := b
 
 /-- **Two variables get two names** from `openNames`: two variables the leaf sorts public get the
 primed names of two indices, two others two fresh names, and a public name is no fresh one. -/
-theorem openNames_injective (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+theorem openNames_injective (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) :
     ∀ m m' : TermMetaId, openNames registry ctx m = openNames registry ctx m' → m = m' := by
   intro m m' h
   unfold openNames at h
@@ -637,7 +641,8 @@ theorem openNames_injective (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
     cases m; cases m'; simp only at hv; rw [hv]
 
 /-- A public name `openNames` gives is a primed name. -/
-theorem openNames_const {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {m : TermMetaId}
+theorem openNames_const {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {m : TermMetaId}
     {c : String} (h : openNames registry ctx m = .const c) : ∃ i, c = publicName i := by
   unfold openNames at h
   split at h
@@ -648,7 +653,8 @@ theorem openNames_const {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {m : Term
 /-- **The construction's names are faithful where no name the leaf or the rules mention has a
 prime**: two variables get two names (`openNames_injective`), and every public name it gives has
 a prime (`unprimed_publicName`), so it is none of those names. -/
-theorem openNamesFaithful_of_unprimed {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem openNamesFaithful_of_unprimed {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     (h : (usedNames registry ctx).all unprimedName = true) : OpenNamesFaithful registry ctx := by
   refine ⟨openNames_injective registry ctx, fun m c hc hmem => ?_⟩
   obtain ⟨i, rfl⟩ := openNames_const hc
@@ -671,7 +677,8 @@ theorem patUnprimed_eq (p : Sig.GTermPattern) :
 /-- **The construction's names are faithful where no name of the leaf and no name of the rules
 has a prime** (`Ctx.unprimedNamesB`, `GRuleRegistry.unprimedNamesB`), the two checks the scope of
 the completeness statements asks of a seed and of a model (`openNamesFaithful_of_unprimed`). -/
-theorem openNamesFaithful_of_unprimedNamesB {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem openNamesFaithful_of_unprimedNamesB {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry] {ctx : Ctx Sig}
     (hr : registry.unprimedNamesB = true) (hc : ctx.unprimedNamesB = true) :
     OpenNamesFaithful registry ctx := by
   refine openNamesFaithful_of_unprimed ?_
@@ -683,7 +690,8 @@ theorem openNamesFaithful_of_unprimedNamesB {registry : GRuleRegistry Sig} {ctx 
   exact Bool.and_eq_true_iff.mpr ⟨hc, hr⟩
 
 /-- The name `openNames` gives a variable is a public name, or the fresh name `openBase` up. -/
-theorem openNames_cases (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (m : TermMetaId) :
+theorem openNames_cases (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (m : TermMetaId) :
     (∃ c, openNames registry ctx m = .const c) ∨
       openNames registry ctx m = .fresh (openBase registry ctx + m.val) := by
   unfold openNames
@@ -708,7 +716,8 @@ theorem le_foldl_max {α : Type} (g : α → Nat) :
 
 /-- **A pattern of a constraint of the leaf is within the construction's base and the names
 used.** -/
-theorem patWithin_of_constraintArgs (registry : GRuleRegistry Sig) {ctx : Ctx Sig}
+theorem patWithin_of_constraintArgs (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {c : Constraint Sig} (hc : c ∈ ctx) {p : Sig.GTermPattern} (hp : p ∈ constraintArgs c) :
     PatWithin (openBase registry ctx) (usedNames registry ctx) p := by
   have hmem : p ∈ ctx.flatMap constraintArgs ++ registry.rules.flatMap ruleArgs :=
@@ -718,7 +727,8 @@ theorem patWithin_of_constraintArgs (registry : GRuleRegistry Sig) {ctx : Ctx Si
 
 /-- **A pattern of a rule of the registry is within the construction's base and the names
 used.** -/
-theorem patWithin_of_ruleArgs (registry : GRuleRegistry Sig) {ctx : Ctx Sig}
+theorem patWithin_of_ruleArgs (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {lr : GLawfulProtocolRule Sig} (hr : lr ∈ registry.rules) {p : Sig.GTermPattern}
     (hp : p ∈ ruleArgs lr) : PatWithin (openBase registry ctx) (usedNames registry ctx) p := by
   have hmem : p ∈ ctx.flatMap constraintArgs ++ registry.rules.flatMap ruleArgs :=
@@ -741,7 +751,8 @@ theorem patWithin_subst_of {B : Nat} {U : List String} {σ : TermMetaId → Sig.
 
 /-- **A pattern of the expansion of a leaf is within the leaf's names**: a constraint of the
 expansion is one of the leaf, or an ordering, which has no pattern. -/
-theorem patWithin_of_mem_readCtx (registry : GRuleRegistry Sig) {X : Ctx Sig}
+theorem patWithin_of_mem_readCtx (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {X : Ctx Sig}
     {c : Constraint Sig} (hc : c ∈ readCtx X) {p : Sig.GTermPattern} (hp : p ∈ constraintArgs c) :
     PatWithin (openBase registry X) (usedNames registry X) p := by
   rcases Ctx.mem_expand hc with hc | ⟨s, k, t, l, -, rfl⟩
@@ -754,7 +765,8 @@ terms where the construction's names give them one normal form**, those names be
 encodings with the names put back in for the encodings' atoms, a renaming into names the patterns
 do not mention, which reflects equality of normal forms.  Over free constructors two such
 patterns are one (`eq_of_eval_openNames`). -/
-theorem openEq_of_evalT_openNames {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem openEq_of_evalT_openNames {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     (hgen : Normalization.Generic registry.theory.normTerm)
     (hfaith : OpenNamesFaithful registry ctx) {a b : Sig.GTermPattern}
     (ha : a.constructorOnly = true) (hb : b.constructorOnly = true)
@@ -815,7 +827,8 @@ resolved patterns of one normal form there are equal as open terms
 (`openEq_of_evalT_openNames`), which the check would equate (`Search.equated`).  On the roadmap's
 example, `¬(?x = ?y ⊕ ~a)` under xor: the check finds the two sides different as open terms, so
 the trace gives them two values, whether `?x` and `?y` get fresh names or primed public ones. -/
-theorem evalT_ne_of_not_equated {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem evalT_ne_of_not_equated {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     (hgen : Normalization.Generic registry.theory.normTerm)
     (hsh : Passes ShapeTest.scope ctx)
     (hfaith : OpenNamesFaithful registry ctx)
@@ -842,7 +855,7 @@ theorem evalT_ne_of_not_equated {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 
 section Disequations
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 variable {X : Ctx Sig} {cert : Certificate Sig}
 
 /-- **The construction's valuation gives a variable a term without destructors**: what the
@@ -867,7 +880,8 @@ theorem valuation_constructorOnly_leaf (hsh : Passes ShapeTest.scope (readCtx X)
 value modulo the theory are equal as open terms after the definitions**, where its names are
 faithful and the carrier is generic: the valuation is the resolution under the construction's
 names (`eval_valuation`, `openEq_of_evalT_openNames`). -/
-theorem openEq_of_valuation_eq {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem openEq_of_valuation_eq {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     (hgen : Normalization.Generic registry.theory.normTerm)
     (hsh : Passes ShapeTest.scope ctx) (hfaith : OpenNamesFaithful registry ctx)
     (hdefs : ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ ctx →
@@ -891,7 +905,8 @@ theorem openEq_of_valuation_eq {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 /-- **Two actions of a leaf without destructors of one value under the construction's valuation
 are equal as open actions after the definitions** (`actOpenEq`), where the carrier is generic and
 the construction's names are faithful: argument by argument (`openEq_of_valuation_eq`). -/
-theorem actOpenEq_of_evalT_eq {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem actOpenEq_of_evalT_eq {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     (hgen : Normalization.Generic registry.theory.normTerm)
     (hsh : Passes ShapeTest.scope ctx) (hfaith : OpenNamesFaithful registry ctx)
     (hdefs : ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ ctx →
@@ -1153,7 +1168,7 @@ theorem SolvedBuilt.evalT_notAction (h : SolvedBuilt registry X cert)
 
 /-- **A step that logs a `KU` or a `K` logs that action alone**, where every rule of the registry
 that logs one logs nothing else (`GRuleRegistry.attackerActionsAloneB`). -/
-theorem label_eq_of_attackerActionsAlone {registry : GRuleRegistry Sig}
+theorem label_eq_of_attackerActionsAlone {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (halone : registry.attackerActionsAloneB = true) {w : List (StepD Sig)} {k : Nat}
     {l : List (GAction Sig)} (hl : (labelsD registry w)[k]? = some l) {a : GAction Sig}
     (ha : a ∈ l) (hka : (∃ t, a = .KU t) ∨ (∃ t, a = .K t)) : l = [a] := by
@@ -1347,7 +1362,7 @@ end Disequations
 
 section Formulas
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 variable {X : Ctx Sig} {cert : Certificate Sig}
 
 /-- **The value of an opened metavariable has its sort**, where the leaf has the sort conditions

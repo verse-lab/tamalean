@@ -279,7 +279,8 @@ theorem not_mem_label {st : GStep Sig} (h : FiresIEquality st) (a : GAction Sig)
 
 /-- **The criterion "no equality checks"**, on top of earlier criteria `Pre` that survive dropping
 steps. -/
-def noIEquality (registry : GRuleRegistry Sig) (Pre : GDetailedTrace Sig → Prop)
+def noIEquality (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (Pre : GDetailedTrace Sig → Prop)
     (hPre : ∀ dt dt', List.Sublist dt' dt → Pre dt → Pre dt') : RedundancyStep registry Pre where
   criterion := StepLocal fun st => ¬ FiresIEquality st
   eliminate := List.filter fun st => st.lawfulRule != AttackerRules.iequality Sig

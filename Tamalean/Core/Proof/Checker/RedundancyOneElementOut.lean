@@ -76,7 +76,7 @@ union deconstruction and its construction rule, `coerce`, no transparent head at
 carrier's law for `u` (`GTheory.UnionCarrier`), and the check that only `coerce`, `iequality`
 and the union deconstruction read `KD` of a union (`unionReaderOkB`).  The frontend declares it
 for a model over multiset union. -/
-structure UnionElements.Requirements (registry : GRuleRegistry Sig)
+structure UnionElements.Requirements (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (heads : List (TransparentHead registry)) (u : Sig.FunSym) : Prop where
   facts : SplitFacts registry
   isConstructor : Sig.isDestructor u = false
@@ -91,7 +91,7 @@ structure UnionElements.Requirements (registry : GRuleRegistry Sig)
 /-- **What the criteria of a union sit on**: pairing for the transparent heads `heads`, then the
 merges of `KU` facts and of `KD` facts.  A model over multiset union has one element out,
 union elements and fresh names on top of them (`Builtin.unionCriteria`). -/
-@[expose] def UnionElements.below (registry : GRuleRegistry Sig)
+@[expose] def UnionElements.below (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (heads : List (TransparentHead registry)) : RedundancyCriteria registry :=
   ((RedundancyCriteria.none.extend (pairingStep registry heads _ fun _ _ _ => trivial)).extend
       (kuMerges registry fun hs h => ⟨trivial, StepLocal.sublist h.2 hs⟩)).extend
@@ -99,7 +99,7 @@ union elements and fresh names on top of them (`Builtin.unionCriteria`). -/
 
 /-- The traces pairing and the merges keep: no `coerce` of a transparent application, and the
 merges. -/
-theorem UnionElements.below_iff {registry : GRuleRegistry Sig}
+theorem UnionElements.below_iff {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {heads : List (TransparentHead registry)} {dt : GDetailedTrace Sig} :
     (UnionElements.below registry heads).NonRedundant dt ↔
       pairingCriterion registry heads dt ∧ MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt :=
@@ -181,7 +181,8 @@ theorem kuApplyRule_ne_kdUnion (f u : Sig.FunSym) :
 
 section TakeOut
 
-variable (registry : GRuleRegistry Sig) (u : Sig.FunSym) (hu : Sig.isDestructor u = false)
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (u : Sig.FunSym) (hu : Sig.isDestructor u = false)
   (har : Sig.funArity u = 2)
 
 /-- **The union deconstruction at `u` that takes the element `e` out of the union `w`**, as a
@@ -193,7 +194,8 @@ end TakeOut
 
 section TakeOutSpec
 
-variable {registry : GRuleRegistry Sig} {u : Sig.FunSym} {hu : Sig.isDestructor u = false}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {u : Sig.FunSym} {hu : Sig.isDestructor u = false}
   {har : Sig.funArity u = 2}
 
 /-- The step is one of the union deconstruction. -/
@@ -242,7 +244,8 @@ end TakeOutSpec
 
 /-- **The steps that take the elements `es` of the union `w` out of it run** from every state with
 `KD w`, and end with `KD` of each of them. -/
-theorem takeOuts_runs {registry : GRuleRegistry Sig} {heads : List (TransparentHead registry)}
+theorem takeOuts_runs {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {heads : List (TransparentHead registry)}
     {u : Sig.FunSym} (req : UnionElements.Requirements registry heads u) {w : Sig.GTerm}
     (hw : registry.theory.normTerm w = w) (happ : Spine.IsApp u w) :
     ∀ (es : List Sig.GTerm), (∀ e ∈ es, e ∈ AC.bag u w) → ∀ t : GState Sig,
@@ -276,7 +279,8 @@ theorem takeOuts_runs {registry : GRuleRegistry Sig} {heads : List (TransparentH
 
 section Readers
 
-variable {registry : GRuleRegistry Sig} {heads : List (TransparentHead registry)} {u : Sig.FunSym}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {heads : List (TransparentHead registry)} {u : Sig.FunSym}
   (req : UnionElements.Requirements registry heads u)
 include req
 
@@ -327,7 +331,8 @@ end Readers
 
 section Build
 
-variable (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry)) (u : Sig.FunSym)
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (heads : List (TransparentHead registry)) (u : Sig.FunSym)
   (hu : Sig.isDestructor u = false)
 
 /-- **The construction of `KU t` for a union `t` in normal form from the `KD` of its elements**:
@@ -349,7 +354,8 @@ end Build
 
 section BuildSpec
 
-variable {registry : GRuleRegistry Sig} {heads : List (TransparentHead registry)} {u : Sig.FunSym}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {heads : List (TransparentHead registry)} {u : Sig.FunSym}
   (req : UnionElements.Requirements registry heads u)
 
 /-- At a union: its first part, then its second, then the construction. -/
@@ -531,7 +537,8 @@ theorem keptKD_append (u : Sig.FunSym) (pre : GDetailedTrace Sig) (st : GStep Si
 
 section Insert
 
-variable (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry)) (u : Sig.FunSym)
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (heads : List (TransparentHead registry)) (u : Sig.FunSym)
   (hu : Sig.isDestructor u = false) (har : Sig.funArity u = 2)
 
 /-- **What the pass puts in the place of a step**, after the steps `pre`:
@@ -591,7 +598,7 @@ end IEquality
 
 section Runs
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- **The simulation lemma, with the steps passed**: as `GSteps.rewrite`, for a relation that also
 reads the steps of the original trace before the states. -/
@@ -932,7 +939,8 @@ theorem kuFreeLabels_of_isKU {dt : GDetailedTrace Sig}
 
 section Keeps
 
-variable {registry : GRuleRegistry Sig} {heads : List (TransparentHead registry)} {u : Sig.FunSym}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {heads : List (TransparentHead registry)} {u : Sig.FunSym}
   (req : UnionElements.Requirements registry heads u)
 include req
 
@@ -1041,7 +1049,8 @@ end Keeps
 
 section Package
 
-variable (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry)) (u : Sig.FunSym)
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (heads : List (TransparentHead registry)) (u : Sig.FunSym)
   (req : UnionElements.Requirements registry heads u)
 
 /-- **One element out as a redundancy criterion**, on top of pairing and the merges: Tamarin's

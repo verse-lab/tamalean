@@ -59,7 +59,8 @@ variable {Sig : GProtocolSignature}
 * the theory symbols are `⊕` and `zero`, with their arities (`symbols`, decided by the kernel);
 * every rule that reads `KD` is `coerce`, the equality check, a deconstruction rule of a theory
   symbol, or a destruction whose walk is closed (`readers`, decided by the kernel). -/
-structure DeductionRequirements (registry : GRuleRegistry Sig) (xr zr : Sig.FunSym) : Type where
+structure DeductionRequirements (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (xr zr : Sig.FunSym) : Type where
   normal : NormalConstruction.Requirements registry
   carrier : DeductionCarrier registry.theory xr zr
   symbols : symbolsOkB xr zr normal.inT = true
@@ -217,7 +218,8 @@ def leaves (T : GTheory Sig) (xr zr : Sig.FunSym) (dt : GDetailedTrace Sig) (u :
 
 /-- **A leaf of a run**: a known normal form that the run has as `KD` concluded by no xor
 deconstruction of the run (an **extracted** term), or that has at most one summand. -/
-def Leaf (registry : GRuleRegistry Sig) (xr zr : Sig.FunSym) (dt : GDetailedTrace Sig)
+def Leaf (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (xr zr : Sig.FunSym) (dt : GDetailedTrace Sig)
     (t : GState Sig) (ℓ : Sig.GTerm) : Prop :=
   registry.theory.normTerm ℓ = ℓ ∧ Known t ℓ ∧
     ((GFact.KD ℓ ∈ t.persistent ∧ ∀ a ∈ dt,
@@ -228,7 +230,8 @@ def Leaf (registry : GRuleRegistry Sig) (xr zr : Sig.FunSym) (dt : GDetailedTrac
 
 section Blocks
 
-variable (registry : GRuleRegistry Sig) {xr zr : Sig.FunSym} (K : Constructors xr zr)
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {xr zr : Sig.FunSym} (K : Constructors xr zr)
 
 /-- `ku_xor(a, b)`. -/
 def kuXor (a b : Sig.GTerm) : GStep Sig := kuStep registry xr K.xor [a, b]
@@ -287,7 +290,7 @@ end Blocks
 
 section Runs
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- A run of `pre ++ a :: rest` runs `pre`, then `a`. -/
 theorem runSplit {pre rest : GDetailedTrace Sig} {a : GStep Sig} {t : GState Sig}
@@ -338,7 +341,7 @@ end Derives
 
 namespace DeductionRequirements
 
-variable {registry : GRuleRegistry Sig} {xr zr : Sig.FunSym}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {xr zr : Sig.FunSym}
   (C : DeductionRequirements registry xr zr)
 
 /-- The theory's tests, for the registry's theory symbols. -/

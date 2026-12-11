@@ -3,7 +3,7 @@ module
 public import Tamalean.Theories.DHMonoid.NormalizeSpec
 import Tamalean.Core.Normalized.ModuloTheorySound
 public import Tamalean.Core.Theory.RTheorySound
-public import Tamalean.Engine.Normalized.ModuloTheory
+public import Tamalean.Engine.Normalized.LawfulCarrier
 public import Mathlib.Data.Finset.Basic
 
 public section
@@ -66,7 +66,7 @@ theorem theory_not_freshSafe (syms : Symbols Sig.toGTermSignature) :
 
 
 /-- The DH monoid, as a `ModuloTheory`. -/
-@[instance_reducible] def moduloTheory (registry : GRuleRegistry Sig)
+@[instance_reducible] def moduloTheory (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {syms : Symbols Sig.toGTermSignature} (hth : registry.theory = theory Sig syms) :
     ModuloTheory registry :=
   ModuloTheory.ofCarrier registry (eqs syms) _ hth (theory_isNormalizingFor syms)

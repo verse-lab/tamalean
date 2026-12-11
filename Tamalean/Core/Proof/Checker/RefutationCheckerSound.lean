@@ -84,7 +84,7 @@ variable {Sig : GProtocolSignature}
 it; these equalities pin each restatement to its original. -/
 
 /-- The inlined origination check of `CertCheck` is `GRuleRegistry.groundedB`. -/
-theorem GRuleRegistry.groundedCert_eq (registry : GRuleRegistry Sig) :
+theorem GRuleRegistry.groundedCert_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     registry.groundedCert = registry.groundedB := rfl
 
 /-! ## The action gate
@@ -107,7 +107,8 @@ The fact gate has the same two lemmas next to its client (`factGate_query`, `fac
 rule's pattern with the goal up to the normalizer (`NodeBindingSound.lean`), which needs no
 syntactic match. -/
 
-theorem actionGate_cases {registry : GRuleRegistry Sig} {A : GActionPattern Sig}
+theorem actionGate_cases {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {A : GActionPattern Sig}
     {argwise : Sig.FunSym → Bool} (h : certActionGate registry A argwise = true) :
       (registry.theory.ConstructorStructural ∧ registry.Grounded ∧ A.constructorOnly = true) ∨
       (A.argwiseNormal registry.theory.normTerm argwise = true
@@ -123,7 +124,8 @@ theorem actionGate_cases {registry : GRuleRegistry Sig} {A : GActionPattern Sig}
 evaluates without normalization at the normalized valuation.  It takes the carrier law at an
 arbitrary `argwise`; at the carrier's own, the law is its `argwise_sound` field
 (`GTheory.argwiseFuncs_self`). -/
-theorem actionGate_query_along {registry : GRuleRegistry Sig} {A : GActionPattern Sig}
+theorem actionGate_query_along {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {A : GActionPattern Sig}
     {argwise : Sig.FunSym → Bool} (hfun : registry.theory.ArgwiseFuncs argwise)
     (hgate : certActionGate registry A argwise = true)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
@@ -142,7 +144,8 @@ theorem actionGate_query_along {registry : GRuleRegistry Sig} {A : GActionPatter
 query's head, as the emitter of an observed instance always is
 (`GActionPattern.sameHead_of_evalT_eq`) — evaluates without normalization at the step's
 normalized valuation. -/
-theorem actionGate_source_along {registry : GRuleRegistry Sig} {A : GActionPattern Sig}
+theorem actionGate_source_along {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {A : GActionPattern Sig}
     {argwise : Sig.FunSym → Bool} (hfun : registry.theory.ArgwiseFuncs argwise)
     (hgate : certActionGate registry A argwise = true) {ra : GStep Sig}
     (hmem : ra.lawfulRule ∈ registry.rules)
@@ -184,7 +187,7 @@ reads it, `A.evalT` — means step `i` consumes `L`, evaluated under the extende
 *normalized* valuation, landing in the (full) premise multiset.  `eval` is replaced by
 `evalT` at normalized valuations; on a carrier whose normalizer is the identity the two
 coincide. -/
-theorem actionConsumes_premiseCS_along (registry : GRuleRegistry Sig)
+theorem actionConsumes_premiseCS_along (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {argwise : Sig.FunSym → Bool} (hfun : registry.theory.ArgwiseFuncs argwise)
     {A : GActionPattern Sig}
     {L : GFactPattern Sig} {off : Nat} (hoff : metaCeil A.metas ≤ off)
@@ -252,7 +255,7 @@ theorem actionConsumes_premiseCS_along (registry : GRuleRegistry Sig)
 
 /-- Bridge into the **linear** premise, modulo the theory: `actionConsumes_premiseCS_along`
 plus `L`'s linearity — the theory-aware counterpart of `actionConsumesFactU_sound`. -/
-theorem actionConsumesFactCS_sound_along (registry : GRuleRegistry Sig)
+theorem actionConsumesFactCS_sound_along (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {argwise : Sig.FunSym → Bool} (hfun : registry.theory.ArgwiseFuncs argwise)
     {A : GActionPattern Sig}
     {L : GFactPattern Sig} {off : Nat} (hoff : metaCeil A.metas ≤ off)
@@ -269,7 +272,8 @@ theorem actionConsumesFactCS_sound_along (registry : GRuleRegistry Sig)
      GFactPattern.isPersistent_evalT_eq_false registry.theory hlin _⟩
 
 /-- `actionConsumesFactCS_sound_along` at the default `argwise`. -/
-theorem actionConsumesFactCS_sound (registry : GRuleRegistry Sig) {A : GActionPattern Sig}
+theorem actionConsumesFactCS_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {A : GActionPattern Sig}
     {L : GFactPattern Sig} {off : Nat} (hoff : metaCeil A.metas ≤ off)
     (hlin : L.isLinear = true)
     (hchk : actionConsumesFactCheckCS registry A L off = true)
@@ -286,7 +290,8 @@ theorem actionConsumesFactCS_sound (registry : GRuleRegistry Sig) {A : GActionPa
 `chainCollision_sound`: two actions consuming the top of a well-formed chain coincide,
 with the observations read as the checker reads them (`evalT`) and the whole chain
 argument run on the normalized valuations. -/
-theorem chainCollisionCS_sound_along (registry : GRuleRegistry Sig) (hwf : registry.frFromFresh)
+theorem chainCollisionCS_sound_along (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (hwf : registry.frFromFresh)
     {argwise : Sig.FunSym → Bool} (hfun : registry.theory.ArgwiseFuncs argwise)
     {A B : GActionPattern Sig} {nPat : Sig.GTermPattern} {off : Nat}
     {chain : List (GFactPattern Sig)}
@@ -313,7 +318,8 @@ theorem chainCollisionCS_sound_along (registry : GRuleRegistry Sig) (hwf : regis
       hcb htr qv hob)
 
 /-- `chainCollisionCS_sound_along` at the default `argwise`. -/
-theorem chainCollisionCS_sound (registry : GRuleRegistry Sig) (hwf : registry.frFromFresh)
+theorem chainCollisionCS_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (hwf : registry.frFromFresh)
     {A B : GActionPattern Sig} {nPat : Sig.GTermPattern} {off : Nat}
     {chain : List (GFactPattern Sig)}
     (hoffA : metaCeil A.metas ≤ off) (hoffB : metaCeil B.metas ≤ off)
@@ -338,7 +344,7 @@ open Tamalean.Core
 variable {Sig : GProtocolSignature}
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
-theorem sharpTermGate_argwise_along {registry : GRuleRegistry Sig}
+theorem sharpTermGate_argwise_along {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {argwise : Sig.FunSym → Bool} (hfun : registry.theory.ArgwiseFuncs argwise)
     {f : Sig.FunSym} {as : List Sig.GTermPattern}
     (hgate : sharpTermGate registry (.func f as) argwise = true) (args : List Sig.GTerm) :
@@ -355,7 +361,7 @@ theorem sharpTermGate_argwise_along {registry : GRuleRegistry Sig}
 
 /-- **Decomposition.**  Under the gate, an equality of two same-headed instances modulo
 the theory is an argument-wise equality modulo the theory. -/
-theorem sharpTermGate_decompose_along {registry : GRuleRegistry Sig}
+theorem sharpTermGate_decompose_along {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {argwise : Sig.FunSym → Bool} (hfun : registry.theory.ArgwiseFuncs argwise)
     {f : Sig.FunSym} {as bs : List Sig.GTermPattern}
     (hgate : sharpTermGate registry (.func f as) argwise = true) (tv : Sig.TermValuation)
@@ -369,7 +375,7 @@ theorem sharpTermGate_decompose_along {registry : GRuleRegistry Sig}
   injection heq with _hf heq'
   simpa [List.map_map, Function.comp_def] using heq'
 
-theorem sharpTermGate_decompose {registry : GRuleRegistry Sig}
+theorem sharpTermGate_decompose {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {f : Sig.FunSym} {as bs : List Sig.GTermPattern}
     (hgate : sharpTermGate registry (.func f as) = true) (tv : Sig.TermValuation)
     (heq : registry.theory.TermEq ((GTermPattern.func f as).eval tv)
@@ -413,7 +419,8 @@ theorem slotPairs_mem {l : List TimeMetaId} {p : TimeMetaId × TimeMetaId}
       · obtain ⟨h1, h2⟩ := ih h
         exact ⟨List.mem_cons_of_mem _ h1, List.mem_cons_of_mem _ h2⟩
 
-theorem sameNonce_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem sameNonce_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {nPat n' : Sig.GTermPattern}
     (h : sameNonce registry ctx nPat n' = true) :
@@ -497,7 +504,8 @@ private theorem actionArgEquations_complete_of_evalT_eq (T : GTheory Sig)
 ceilings**, the cases without their supplies.  So a theorem about `checkReduction` is the theorem
 about `checkReductionFrom` at the supply `Supply.ofCtx ctx`, which bounds the context
 (`Supply.ofCtx_bounds`). -/
-theorem checkReduction_eq_some {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem checkReduction_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {ctx : Ctx Sig} {r : Reduction Sig}
     {ctxs : List (Ctx Sig)} (h : checkReduction registry ctx r = some ctxs) :
     ∃ cases, checkReductionFrom registry (Supply.ofCtx ctx) ctx r = some cases ∧
@@ -506,7 +514,8 @@ theorem checkReduction_eq_some {registry : GRuleRegistry Sig} [RegistryEvidence 
 
 /-- **`instantiate`, extending the valuation**: the residual of the instantiated universal holds
 under the context's valuations (`instantiateE_sound`). -/
-theorem instantiate_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem instantiate_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (hπ : Providers dt π)
     {next : Supply} {ctx : Ctx Sig} {φ : NNFFormula Sig} {σ : Bindings Sig}
     {ρ : List (TimeMetaId × TimeMetaId)}
@@ -539,7 +548,7 @@ or renamed above `off`, has under `tv` the value it has at the step, up to the n
 constraint the body records holds: the step's node (its rule, and its value at each parameter),
 its side conditions and its actions (`observed`).  Shared by the premise and action-origin
 soundness proofs — only the slot's index witness differs. -/
-private theorem matchedRuleBody_holds (registry : GRuleRegistry Sig)
+private theorem matchedRuleBody_holds (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {dt : GDetailedTrace Sig} (σ : Bindings Sig) (off : Nat) (slot : TimeMetaId)
     (tv : Sig.TermValuation) (iv : TimeValuation)
     {i : Nat} (hi : i < dt.length) (hslot : iv slot = i)
@@ -609,7 +618,7 @@ valuation `tv'` that extends the context's by the step's values at the renamed p
 (`unifyFact_sound`, `unifyAction_sound`); then the node's instance, its side conditions and its
 actions hold under `tv'` by the binding lemma (`Unified.subst_term`), and the equations the
 unification kept hold (`Unified.equations_holds`).  No condition on the carrier. -/
-private theorem unifiedRuleBody_holds (registry : GRuleRegistry Sig)
+private theorem unifiedRuleBody_holds (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {dt : GDetailedTrace Sig} {u : Unified Sig} {off : Nat} (slot : TimeMetaId)
     (tv : Sig.TermValuation) (iv : TimeValuation)
     {i : Nat} (hi : i < dt.length) (hslot : iv slot = i)
@@ -633,7 +642,8 @@ unification kept, holds (`unifiedRuleBody_holds`).  It agrees with the context's
 ceiling because the offset is fresh for the whole context; the time valuation is extended at
 the slots from the ceiling, where the emitter's premises are exploited
 (`withExploit_extends`). -/
-theorem actionOriginBranches_extends (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem actionOriginBranches_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hπ : Providers dt π)
     {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx) {A : GActionPattern Sig}
     {slot : TimeMetaId} (hobsmem : Constraint.observed A slot ∈ ctx.expand)
@@ -702,7 +712,8 @@ there fires the node's rule and logs the observed action, so one action `ap` of 
 to it under the step's valuation; the node's `ap`, substituted by its instance, evaluates to the
 same under the context's (`node_action`), does not clash with the observed action, and their
 argument equations hold under the context's valuations (`actionArgEquations_soundT`). -/
-theorem solveAction_extends (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem solveAction_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hπ : Providers dt π)
     {next : Supply} {ctx : Ctx Sig} {s : TimeMetaId} {A : GActionPattern Sig}
     {cases : List (Supply × Ctx Sig)}
@@ -754,7 +765,8 @@ theorem solveAction_extends (registry : GRuleRegistry Sig) [RegistryEvidence reg
     exact actionOriginBranches_extends registry htr hπ hnext hobsmem henv hview
 
 /-- **`splitEq`, extending the valuation**: excluded middle on `?a = ?b` modulo the theory. -/
-theorem splitEq_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem splitEq_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} {a b : TermMetaId} {cases : List (Supply × Ctx Sig)}
     (hnext : next.Bounds ctx)
     (hred : checkSplitEqReduction registry.theory next ctx a b = some cases)
@@ -775,7 +787,8 @@ theorem splitEq_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
 /-- **`splitAtoms`, extending the valuation**: the valuation identifies the nonces of `l = r` in
 one of the fitting ways (`fittingAssignments_sound`); that case's equations and distinctness
 atoms hold under it. -/
-theorem splitAtoms_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem splitAtoms_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} {l r : Sig.GTermPattern} {cases : List (Supply × Ctx Sig)}
     (hnext : next.Bounds ctx)
     (hred : checkSplitAtomsReduction registry next ctx l r = some cases)
@@ -820,7 +833,8 @@ theorem splitAtoms_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace S
 other are one, or in the other order; not one where the context records nodes of different rules
 at them (`nodesApart_sound`), and not in the other order where the ordering with the last position
 puts the first at or before the second (`atOrBeforeLast_sound`). -/
-theorem splitNotBefore_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem splitNotBefore_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} {i j : TimeMetaId} {cases : List (Supply × Ctx Sig)}
     (hnext : next.Bounds ctx)
     (hred : checkSplitNotBeforeReduction registry.theory next ctx i j = some cases)
@@ -863,7 +877,8 @@ theorem splitNotBefore_extends (registry : GRuleRegistry Sig) {dt : GDetailedTra
 
 /-- **`splitNotBefore` soundness**: a realized context has a realized case
 (`splitNotBefore_extends`). -/
-theorem splitNotBefore_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem splitNotBefore_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (i j : TimeMetaId) (ctxs : List (Ctx Sig))
     (hred : checkReduction registry ctx (.splitNotBefore i j) = some ctxs)
@@ -877,7 +892,8 @@ theorem splitNotBefore_sound (registry : GRuleRegistry Sig) [RegistryEvidence re
 
 /-- A slot `collideSlots` returns carries a consumed instance of the chain top, read at a
 valuation that agrees with `tv` below `off`: a premise its node takes from the state. -/
-private theorem collideSlots_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+private theorem collideSlots_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
     {ctx : Ctx Sig} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {top : GFactPattern Sig}
     {off : Nat} (hlin : top.isLinear = true) {s : TimeMetaId} (hs : s ∈ collideSlots top off ctx) :
@@ -918,7 +934,8 @@ private theorem collideSlots_sound (registry : GRuleRegistry Sig) {dt : GDetaile
 
 /-- **`consumerCollide`, extending the valuation**: two steps consuming instances of a certified
 chain top that agree below `off` coincide (`chainConsumersCollide`). -/
-theorem consumerCollide_extends (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem consumerCollide_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {next : Supply} {ctx : Ctx Sig} {nPat : Sig.GTermPattern} {chain : List (GFactPattern Sig)}
     {off : Nat}
@@ -966,7 +983,8 @@ does not clash with `F` and unifies with it, and the step's node, with the equat
 unification kept (`unifiedRuleBody`), and its premises exploited, holds with the context under an
 extension of the valuations that places `p` at `j` and agrees with the context's below its
 supply.  The cases of `solvePremise` are these, with an edge in front. -/
-private theorem producerCase_extends (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+private theorem producerCase_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hπ : Providers dt π)
     {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx) (F : GFactPattern Sig)
     (tv : Sig.TermValuation) (iv : TimeValuation)
@@ -1044,7 +1062,8 @@ conclusion `k` of an earlier step `j`, whose rule is among the registry's.  Its 
 premise `l` of `#t`.  A `KD` premise, when the registry's evidence records that only `irecv` and
 deconstruction rules conclude `KD`, has the one case of a chain from a received output
 (`kdPremiseBranch_extends`), which keeps the context. -/
-theorem solvePremise_extends (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem solvePremise_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) (hπ : Providers dt π) {next : Supply} {ctx : Ctx Sig}
     {t : TimeMetaId}
@@ -1119,7 +1138,8 @@ theorem solvePremise_extends (registry : GRuleRegistry Sig) [RegistryEvidence re
 
 /-- **`solvePremise` soundness**: a realized context has a realized case
 (`solvePremise_extends`). -/
-theorem solvePremise_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem solvePremise_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {next : Supply} (ctx : Ctx Sig) (t : TimeMetaId) (l : Nat)
     (cases : List (Supply × Ctx Sig)) (hnext : next.Bounds ctx)
@@ -1130,7 +1150,8 @@ theorem solvePremise_sound (registry : GRuleRegistry Sig) [RegistryEvidence regi
   realized_of_caseExtends hπ (solvePremise_extends registry htr hπ hnext hred henv)
 
 /-- A positive equation of the context, in either orientation, holds modulo the theory. -/
-theorem eqTerm_mem_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem eqTerm_mem_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {lhs rhs : Sig.GTermPattern}
     (h : (ctx.contains (Constraint.eqTerm lhs rhs)
@@ -1150,7 +1171,8 @@ keeps both sides of its equation as they are modulo the theory (`resolveN_sound`
 applications of one symbol under the gate have equal arguments (`sharpTermGate_decompose`), and
 the equation of the substituted sides holds as the equation does, under the context's
 valuations. -/
-theorem decomposeResolved_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem decomposeResolved_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} {lhs rhs : Sig.GTermPattern} {cases : List (Supply × Ctx Sig)}
     (hnext : next.Bounds ctx)
     (hred : decomposeResolved registry next ctx lhs rhs = some cases)
@@ -1224,7 +1246,8 @@ theorem decomposeResolved_extends (registry : GRuleRegistry Sig) {dt : GDetailed
 applications of one symbol under the gate has equal arguments modulo the theory
 (`sharpTermGate_decompose`); any other is read after the context's definitions are substituted
 (`decomposeResolved_extends`). -/
-theorem decomposeTermEq_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem decomposeTermEq_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} {lhs rhs : Sig.GTermPattern} {cases : List (Supply × Ctx Sig)}
     (hnext : next.Bounds ctx)
     (hred : checkDecomposeTermEqReduction registry next ctx lhs rhs = some cases)
@@ -1249,7 +1272,8 @@ theorem decomposeTermEq_extends (registry : GRuleRegistry Sig) {dt : GDetailedTr
 
 /-- **`decomposeTermEq` soundness**: a realized context has a realized case
 (`decomposeTermEq_extends`). -/
-theorem decomposeTermEq_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem decomposeTermEq_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (lhs rhs : Sig.GTermPattern) (ctxs : List (Ctx Sig))
     (hred : checkReduction registry ctx (.decomposeTermEq lhs rhs) = some ctxs)
@@ -1349,7 +1373,8 @@ private theorem conjSignedAtoms_timeMetas {body : NNFFormula Sig}
 
 /-- **`decomposeFormula`, extending the valuation**: a conjunction holds with both its parts, a
 disjunction with one of them. -/
-theorem decomposeFormula_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem decomposeFormula_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} {phi : NNFFormula Sig} {cases : List (Supply × Ctx Sig)}
     (hnext : next.Bounds ctx)
     (hred : checkDecomposeFormula registry.theory next ctx phi = some cases)
@@ -1381,7 +1406,8 @@ theorem decomposeFormula_extends (registry : GRuleRegistry Sig) {dt : GDetailedT
 
 /-- **`openExistsAction`, extending the valuation**: the witness of `∃ #i. A @ #i` at the new
 slot. -/
-theorem openExistsAction_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem openExistsAction_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} {phi : NNFFormula Sig} {cases : List (Supply × Ctx Sig)}
     (hnext : next.Bounds ctx)
     (hred : checkOpenExistsAction registry.theory next ctx phi = some cases)
@@ -1419,7 +1445,8 @@ theorem openExistsAction_extends (registry : GRuleRegistry Sig) {dt : GDetailedT
 
 /-- **`openExistsFormula`, extending the valuation**: the witness of `∃ #i. ψ` at the new slot;
 the atoms of a conjunction one by one, any other body whole. -/
-theorem openExistsFormula_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem openExistsFormula_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} {phi : NNFFormula Sig} {cases : List (Supply × Ctx Sig)}
     (hnext : next.Bounds ctx)
     (hred : checkOpenExistsFormula registry.theory next ctx phi = some cases)
@@ -1475,7 +1502,8 @@ theorem openExistsFormula_extends (registry : GRuleRegistry Sig) {dt : GDetailed
 
 /-- **`openExistsMsg`, extending the valuation**: the witness of `∃ x. ψ` at the new
 metavariable. -/
-theorem openExistsMsg_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem openExistsMsg_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} {φ : NNFFormula Sig} {cases : List (Supply × Ctx Sig)}
     (hnext : next.Bounds ctx)
     (hred : checkOpenExistsMsg registry.theory next ctx φ = some cases)
@@ -1541,7 +1569,8 @@ theorem openExistsMsg_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrac
 
 /-- **`rewriteObserved`, extending the valuation**: an observed action with `src` replaced by
 `dst`, for a context equation between them, is the same action. -/
-theorem rewriteObserved_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem rewriteObserved_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} {A : GActionPattern Sig} {src dst : Sig.GTermPattern}
     {cases : List (Supply × Ctx Sig)}
     (hnext : next.Bounds ctx)
@@ -1573,7 +1602,8 @@ theorem rewriteObserved_extends (registry : GRuleRegistry Sig) {dt : GDetailedTr
 
 /-- **A slot of `takingSlots` is that of a step that consumes the name**: its node has the name's
 `Fr` premise, whose pattern names the same nonce (`sameNonce_sound`). -/
-theorem takingSlots_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem takingSlots_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
     {ctx : Ctx Sig} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {nPat : Sig.GTermPattern}
     {u : TimeMetaId} (hu : u ∈ takingSlots registry ctx nPat) :
@@ -1604,7 +1634,8 @@ theorem takingSlots_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Si
 /-- **A node logs the built-in `Fresh` of every name it generates**: the step at its slot fires
 its rule, whose action `Fresh(p)` the step logs under its own valuation, which agrees with the
 node's instance (`node_action`). -/
-theorem node_freshGenerated_label (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem node_freshGenerated_label (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
     {slot : TimeMetaId} {n : Node Sig} (hn : (Constraint.node slot n).holds registry dt tv iv π)
     {t : Sig.GTermPattern} (ht : t ∈ n.freshGenerated) :
@@ -1643,7 +1674,8 @@ theorem mem_freshGenerations {ctx : Ctx Sig} {t : Sig.GTermPattern} {s : TimeMet
 
 /-- **A slot of `generatingSlots` is that of a node that generates the name**, after the
 context's definitions. -/
-theorem mem_generatingSlots {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem mem_generatingSlots {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {nPat : Sig.GTermPattern} {u : TimeMetaId} (hu : u ∈ generatingSlots registry ctx nPat) :
     ∃ n t, Constraint.node u n ∈ ctx ∧ t ∈ n.freshGenerated ∧
       resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) t =
@@ -1665,7 +1697,8 @@ theorem mem_generatingSlots {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 name**: its node's step logs `Fresh(n')` (`node_freshGenerated_label`), and `n'` is the name after
 the context's definitions, which every realization of the context satisfies
 (`resolveN_sound`). -/
-theorem generatingSlots_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem generatingSlots_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
     {ctx : Ctx Sig} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {nPat : Sig.GTermPattern}
     {u : TimeMetaId} (hu : u ∈ generatingSlots registry ctx nPat) :
@@ -1683,7 +1716,8 @@ theorem generatingSlots_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrac
 one fresh name are one (`fresh_consumed_unique`, under the registry's evidence that only `fr`
 concludes `Fr`), and two steps that log one built-in `Fresh` are one (`GDetailedTrace.FreshUnique`,
 trace validity). -/
-theorem freshPairs_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem freshPairs_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {nPat : Sig.GTermPattern}
@@ -1707,7 +1741,8 @@ theorem freshPairs_sound (registry : GRuleRegistry Sig) [RegistryEvidence regist
 /-- **`freshUnique`, extending the valuation**: two steps that consume one fresh name are one
 (`fresh_consumed_unique`), and so are two steps that generate it (`GDetailedTrace.FreshUnique`):
 its one case adds equations of time points that hold (`freshPairs_sound`). -/
-theorem freshUnique_extends (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem freshUnique_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {next : Supply} {ctx : Ctx Sig} {nPat : Sig.GTermPattern} {cases : List (Supply × Ctx Sig)}
     (hnext : next.Bounds ctx)
@@ -1760,7 +1795,8 @@ private theorem observed_scan_mem {ctx : Ctx Sig} {A : GActionPattern Sig} {u : 
 
 /-- **`chainUnique`, extending the valuation**: two observations of `A` consuming the top of a
 certified linear lineage from one fresh name are one step (`chainCollisionCS_sound`). -/
-theorem chainUnique_extends (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem chainUnique_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {next : Supply} {ctx : Ctx Sig} {A : GActionPattern Sig} {nPat : Sig.GTermPattern}
     {chain : List (GFactPattern Sig)} {off : Nat} {cases : List (Supply × Ctx Sig)}
@@ -1814,7 +1850,8 @@ accepts a reduction in a context that its supply bounds, and that holds under `t
 provider assignment of the trace, one of its cases is in the extending form (`CaseExtends`): its
 supply is at least the context's and bounds it, and it holds under valuations that agree with
 `tv`, `iv` below the context's supply.  For every reduction. -/
-theorem checkReductionFrom_caseExtends (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem checkReductionFrom_caseExtends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     (hπ : Providers dt π) {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} (hnext : next.Bounds ctx)
@@ -1865,7 +1902,7 @@ theorem checkReductionFrom_caseExtends (registry : GRuleRegistry Sig) [RegistryE
 /-- **Reduction soundness in the extending form, for every reduction**, on a valid trace `NR`
 keeps: `checkReductionFrom_caseExtends`.  No reduction reads the sources' certificates, nor the
 traces `NR` keeps. -/
-theorem checkReductionFrom_caseExtendsOn (registry : GRuleRegistry Sig)
+theorem checkReductionFrom_caseExtendsOn (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry]
     {NR : GDetailedTrace Sig → Prop}
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
@@ -1881,7 +1918,8 @@ theorem checkReductionFrom_caseExtendsOn (registry : GRuleRegistry Sig)
 its supply bounds has a realized case that its supply bounds, from its case in the extending form
 (`checkReductionFrom_caseExtends`).  No reduction reads the sources' certificates, nor the traces
 `NR` keeps. -/
-theorem checkReductionFrom_soundOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem checkReductionFrom_soundOn (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {NR : GDetailedTrace Sig → Prop}
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     (_hn : NR dt) {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}

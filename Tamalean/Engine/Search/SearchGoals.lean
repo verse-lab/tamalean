@@ -191,7 +191,7 @@ def firstBest (rank : α → Nat) : List α → Option α
 /-- The status of a goal the move `r` works on, at `ctx` whose supply is `next`: `open` when the
 checker accepts it with progress (as `acceptedMoves` does), `solved` when it accepts it and it
 adds nothing the context does not hold, `blocked` when it refuses it. -/
-def moveStatus (registry : GRuleRegistry Sig)
+def moveStatus (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) : GoalStatus Sig :=
   match prunedCases registry next ctx r with
   | none => .blocked (.notAccepted r)
@@ -201,7 +201,7 @@ def moveStatus (registry : GRuleRegistry Sig)
 /-- The goal table of `ctx`, whose path's bookkeeping is `memo` and whose supply is `next`: its
 formulas, its observed actions, its reachable facts, the pending instance of a guarded universal,
 and the equations a move solves, each with its status as the move generators' gates decide it. -/
-def openGoals (registry : GRuleRegistry Sig)
+def openGoals (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
     List (GoalKey Sig × GoalStatus Sig) :=
   -- the checker's cases are those of the context as it is; the goals are read off its expansion
@@ -356,7 +356,7 @@ def answers (ctx : Ctx Sig) : SolvedForm.Failure Sig → List (Reduction Sig)
 
 /-- The checker over the traces the criteria keep accepts the move `r` at `ctx`, whose supply is
 `next`, with progress: it closes every case, or adds a constraint the context does not hold. -/
-def acceptsMove (registry : GRuleRegistry Sig)
+def acceptsMove (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) : Bool :=
   match prunedCasesR registry D next ctx r with
   | some [] => true
@@ -399,7 +399,7 @@ not propose; and stuck when there is none.
 `recorded` says that the leaf's path is recorded, as it is for a leaf of `certify`'s search.  A
 step tactic's leaf has none, and with it no certificate for its steps: when the check fails
 there, the dead end is the goal table's, as before the check (`blockedGoal`, else `unchecked`). -/
-def leafVerdict (registry : GRuleRegistry Sig)
+def leafVerdict (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (recorded : Bool) (l : OpenLeaf Sig)
     (failure : Except String (Option (SolvedForm.Failure Sig))) : Verdict Sig :=
   match failure with
@@ -432,7 +432,7 @@ def leafVerdict (registry : GRuleRegistry Sig)
 
 /-- **The dead end of an open leaf**: its verdict (`leafVerdict`) on the solved check, with the
 certificate its path gives and the seeded lemmas `lemmas` (`SolvedForm.leafFailure`). -/
-def leafDeadEnd (registry : GRuleRegistry Sig)
+def leafDeadEnd (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (recorded : Bool)
     (l : OpenLeaf Sig) : Verdict Sig :=
   leafVerdict registry D recorded l (SolvedForm.leafFailure registry D lemmas l)
@@ -485,7 +485,8 @@ end Sorted
 /-- The printers of a report on the leaf `ctx`: every pattern resolved through the leaf's
 definitions, and every pattern as it stands (for the steps that solve equations, which the
 resolution would print as trivial), both with the metavariables marked with their sorts. -/
-def leafPrinters (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Printer Sig × Printer Sig :=
+def leafPrinters (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : Printer Sig × Printer Sig :=
   let ctx := readCtx ctx
   let defs := ctxDefs registry.theory ctx
   let n := defs.length + 1
@@ -513,7 +514,8 @@ carried through the later substitutions of the path as the checker carries a con
 (`Constraint.substituteNormal`), where the leaf reads `?x` nowhere (`Constraint.reads`), which is
 where the checker dropped it (`dropDefinition`).  A report resolves the path's terms through them
 too, as it did when the leaf kept them; nothing of the search records them. -/
-def droppedDefinitions (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (path : List (PathStep Sig)) :
+def droppedDefinitions (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (path : List (PathStep Sig)) :
     Ctx Sig :=
   let carried := path.foldl (fun acc st => match st.move with
     | .substitute x t _ =>
@@ -526,13 +528,15 @@ def droppedDefinitions (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (path : Li
 
 /-- The printers of a report on the leaf `ctx` reached along `path` (`leafPrinters`), resolving
 also through the definitions the path's substitutions dropped (`droppedDefinitions`). -/
-def leafPrintersAlong (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (path : List (PathStep Sig)) :
+def leafPrintersAlong (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (path : List (PathStep Sig)) :
     Printer Sig × Printer Sig :=
   leafPrinters registry (ctx ++ droppedDefinitions registry ctx path)
 
 /-- The printer of a report on the leaf `ctx`: every pattern resolved through the leaf's
 definitions, its metavariables marked with their sorts. -/
-def leafPrinter (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Printer Sig :=
+def leafPrinter (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : Printer Sig :=
   (leafPrinters registry ctx).1
 
 /-- A move, as the tactic that selects it and what it does, printed with `pr`, or with `raw` when
@@ -548,7 +552,8 @@ def moveText (pr raw : Printer Sig) (ctx : Ctx Sig) (r : Reduction Sig) : String
 /-- The leaf as a report draws it: its expansion followed by its nodes (`Ctx.sourceView`), without
 the equations that define a metavariable (the printer substitutes them) and without the sort
 conditions on metavariables (it marks them). -/
-def displayCtx (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Ctx Sig :=
+def displayCtx (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : Ctx Sig :=
   let ctx := ctx.sourceView
   let defs := ctxDefs registry.theory ctx
   let n := defs.length + 1
@@ -619,7 +624,8 @@ def consumerText (pr : Printer Sig) (ctx : Ctx Sig) (F : GFactPattern Sig) (s : 
 identify (`pendingFresh`, the collisions the search takes before any other move), with the slots
 of the steps.  At a leaf where no move is accepted these are the collisions the checker does not
 accept there. -/
-def pendingCollisions (registry : GRuleRegistry Sig) (pr : Printer Sig) (ctx : Ctx Sig) :
+def pendingCollisions (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (pr : Printer Sig) (ctx : Ctx Sig) :
     List String :=
   (pendingFresh registry ctx).map fun (r, members) =>
     let slots := sortLE (members.map (·.2.val)).eraseDups
@@ -738,7 +744,8 @@ a condition the scope asks of the model or of the seed that the leaf shows to fa
 scope a solved leaf is meant to have a non-redundant trace, and a leaf that is neither solved nor
 closed a move; outside it the check runs as it is, and a condition it does not test, which the
 scope ensures, may be what the leaf fails. -/
-def scopeNotes (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
+def scopeNotes (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig) :
     List String :=
   let T := registry.theory
   let builtin := if T.constructorStructural && T.variants.isEmpty && T.groups.isEmpty then []
@@ -775,7 +782,8 @@ def scopeNotes (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx 
     attacker ++ names ++ kuLogged ++ kuConcluded ++ fresh ++ alone ++ criteria
 
 /-- The line of a report on the scope, when the leaf is outside it. -/
-def scopeLine (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
+def scopeLine (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig) :
     List String :=
   match scopeNotes registry D ctx with
   | [] => []
@@ -787,7 +795,8 @@ leaf fails and its goal table `goals`; `fuel` is the search's fuel bound and how
 when a whole search ran.  The
 line that names the failing condition is the first detail, or, for a leaf the search is stuck
 at, part of the headline. -/
-def DeadEnd.lines (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (pr raw : Printer Sig)
+def DeadEnd.lines (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (pr raw : Printer Sig)
     (ctx : Ctx Sig) (unsolved : Option (SolvedForm.Failure Sig))
     (goals : List (GoalKey Sig × GoalStatus Sig)) (fuel : Option (Nat × String))
     (d : DeadEnd Sig) : String × List String :=
@@ -874,7 +883,8 @@ only{move}", ["continue by hand"] ++ notSolved)
 
 /-- The headline of the dead end of the leaf `ctx`, with the condition it fails and its goal
 table `goals`. -/
-def DeadEnd.headline (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+def DeadEnd.headline (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (unsolved : Option (SolvedForm.Failure Sig)) (goals : List (GoalKey Sig × GoalStatus Sig))
     (d : DeadEnd Sig) : String :=
   let (pr, raw) := leafPrinters registry ctx
@@ -886,21 +896,21 @@ def maxOtherLeaves : Nat := 12
 /-- **The verdicts of a report on the open leaves `leaves`**, in their order: the solved check's
 on each (`leafDeadEnd`).  A report names the first leaf of the highest rank, and a solved leaf
 ranks highest (`pickFailure`). -/
-@[no_expose] def reportVerdicts (registry : GRuleRegistry Sig)
+@[no_expose] def reportVerdicts (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (leaves : List (OpenLeaf Sig)) :
     List (Verdict Sig) :=
   leaves.map (leafDeadEnd registry D lemmas true)
 
 /-- The open leaves of a search, each with its verdict in the report (`reportVerdicts`) and its
 place, with the lemmas `lemmas` seeded into it. -/
-def judgeLeaves (registry : GRuleRegistry Sig)
+def judgeLeaves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (leaves : List (OpenLeaf Sig)) :
     List (OpenLeaf Sig × Verdict Sig × Nat) :=
   (leaves.zip (reportVerdicts registry D lemmas leaves)).zipIdx.map fun ((l, v), i) => (l, v, i)
 
 /-- The failure reported at the judged leaf `x` among the judged leaves `judged`: its dead end,
 with the headlines of the others (`DeadEnd.headline`). -/
-def judgedFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+def judgedFailure (registry : GRuleRegistry Sig) [RegistryCarrier registry] (D : CriteriaData Sig)
     (judged : List (OpenLeaf Sig × Verdict Sig × Nat)) (x : OpenLeaf Sig × Verdict Sig × Nat) :
     Failure Sig :=
   let (l, v, i) := x
@@ -911,7 +921,7 @@ def judgedFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
 
 /-- The failure to report among the open leaves of a search, with the lemmas `lemmas` seeded
 into it: the first leaf whose dead end ranks highest, with the headlines of the others. -/
-def pickFailure (registry : GRuleRegistry Sig)
+def pickFailure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (leaves : List (OpenLeaf Sig)) :
     Option (Failure Sig) :=
   let judged := judgeLeaves registry D lemmas leaves
@@ -920,7 +930,7 @@ def pickFailure (registry : GRuleRegistry Sig)
 /-- The failure reported at the first open leaf the search stopped at for want of a move, not of
 fuel, where the trace of no such leaf is accepted (`certifyData`), with the headlines of the
 others. -/
-def stuckFailure (registry : GRuleRegistry Sig)
+def stuckFailure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (leaves : List (OpenLeaf Sig)) :
     Option (Failure Sig) :=
   let judged := judgeLeaves registry D lemmas leaves
@@ -956,7 +966,8 @@ goals, and the other leaves that fail.  `fuel` is the search's fuel bound and ho
 when a whole search ran; `notes` are printed after the dead end's details (why the leaf gives
 no trace, that the search stopped there, `stoppedNote`, and the note of `certify_all_traces`,
 `noTraceNote`). -/
-def Failure.render (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (f : Failure Sig)
+def Failure.render (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (f : Failure Sig)
     (fuel : Option (Nat × String) := none) (notes : List String := []) : String :=
   let (pr, raw) := leafPrintersAlong registry f.leaf f.path
   let (headline, details) :=
@@ -998,7 +1009,7 @@ def Memo.ofLeaf (ctx : Ctx Sig) : Memo Sig :=
 /-- The dead end of the leaf `ctx`, as the step tactics see it (no recorded path, the memo the
 leaf carries, `Memo.ofLeaf`, the context's ceilings for its supply, no seeded lemma named), when
 no move is accepted there. -/
-def nodeFailure (registry : GRuleRegistry Sig)
+def nodeFailure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) : Failure Sig :=
   let v := leafDeadEnd registry D [] false
     { next := Supply.ofCtx ctx, ctx, memo := Memo.ofLeaf ctx, fuelOut := false }
@@ -1043,7 +1054,7 @@ inductive NodeStep where
 /-- What bare `chase` does at `ctx`: what the greedy search does at its root, from the context's
 ceilings and the memo the leaf carries (`Memo.ofLeaf`) — close the leaf if it closes at once, else
 take the first accepted move. -/
-def nodeStep (registry : GRuleRegistry Sig)
+def nodeStep (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) :
     Except String NodeStep :=
   let next := Supply.ofCtx ctx
@@ -1062,7 +1073,7 @@ def nodeStep (registry : GRuleRegistry Sig)
 
 /-- Where the search stands at `ctx`, which the closing suffix does not close: the move it would
 take next, or, when there is none, the dead end. -/
-def nodeReport (registry : GRuleRegistry Sig)
+def nodeReport (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) :
     String :=
   match pickedMove? registry D ctx (Memo.ofLeaf ctx) (Supply.ofCtx ctx) with
@@ -1073,7 +1084,7 @@ def nodeReport (registry : GRuleRegistry Sig)
 
 /-- The headline of the dead end at `ctx` when no move is accepted there, for the listings of
 `steps?` and `visualize`. -/
-@[no_expose] def nodeDeadEnd? (registry : GRuleRegistry Sig)
+@[no_expose] def nodeDeadEnd? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) :
     Option String :=
   match pickedMove? registry D ctx (Memo.ofLeaf ctx) (Supply.ofCtx ctx) with
@@ -1091,7 +1102,7 @@ inductive OutlineD where
   deriving Inhabited
 
 mutual
-def encodeOutline (registry : GRuleRegistry Sig)
+def encodeOutline (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) : Outline Sig → Option OutlineD
   | .closed ctx p => (leafPlanData registry D ctx p).toOption.map .closed
   | .stuck l =>
@@ -1101,7 +1112,7 @@ def encodeOutline (registry : GRuleRegistry Sig)
       let rd ← Checker.encRed registry r
       let cs ← encodeOutlineList registry D cases
       some (.step rd cs)
-def encodeOutlineList (registry : GRuleRegistry Sig)
+def encodeOutlineList (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) : List (Outline Sig) → Option (List OutlineD)
   | [] => some []
   | o :: os => do
@@ -1111,7 +1122,7 @@ def encodeOutlineList (registry : GRuleRegistry Sig)
 end
 
 /-- `outline` from the memo the leaf carries (`Memo.ofLeaf`), encoded: what `refute` replays. -/
-def outlineData (registry : GRuleRegistry Sig)
+def outlineData (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) : Option OutlineD :=
   encodeOutline registry D (outline registry D fuel ctx (Memo.ofLeaf ctx))
 
@@ -1164,7 +1175,8 @@ def encodeRealization (r : Realization Sig) : Option RealizationD :=
 
 /-- **A trace, one step a line**: each step's position, its rule, and its instance as Tamarin
 writes a rule instance, `[premises] --[actions]-> [conclusions]`. -/
-def renderTrace (registry : GRuleRegistry Sig) (w : List (StepD Sig)) : List String :=
+def renderTrace (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (w : List (StepD Sig)) : List String :=
   let T := registry.theory
   w.zipIdx.map fun (st, k) =>
     let num := if k < 10 && w.length > 10 then s!" {k}" else toString k
@@ -1197,7 +1209,8 @@ structure Wanted (Sig : GProtocolSignature) where
 criteria keep, `Witness.nonRedundantB` with the criteria's data `D`, which decides them, the
 conjunction `certifyCurrentLeafCore` hands the kernel, as this expression; `Witness.check` alone
 otherwise, over every trace or over criteria `Witness.nonRedundantB` does not decide. -/
-def Wanted.accepts (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (want : Wanted Sig)
+def Wanted.accepts (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (want : Wanted Sig)
     (w : List (StepD Sig)) : Bool :=
   if want.builtinCriteria then check registry want.formula w && nonRedundantB registry D w
   else check registry want.formula w
@@ -1209,7 +1222,7 @@ gives none: the
 first constraint the construction cannot meet, or, where that Boolean is false, the step of the
 trace that cannot fire, the part of the formula that fails, or the redundant step
 (`diagnose`, `redundancy?`, which only word the message). -/
-def leafTrace (registry : GRuleRegistry Sig)
+def leafTrace (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (want : Wanted Sig) (l : OpenLeaf Sig) :
     Except String (List (StepD Sig)) :=
   match SolvedForm.build registry l with
@@ -1236,7 +1249,8 @@ leaf is accepted, so this goal lies outside them"
 /-- **What `certify`'s search takes at a leaf with no move**, where the goal says what a trace
 must be: the leaf's trace, where the Boolean the kernel evaluates accepts it (`leafTrace`); else
 nothing, and the search goes on. -/
-def leafTake (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (want : Option (Wanted Sig))
+def leafTake (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (want : Option (Wanted Sig))
     (l : OpenLeaf Sig) : Option (List (StepD Sig)) :=
   want.bind fun want => (leafTrace registry D want l).toOption
 
@@ -1244,7 +1258,8 @@ def leafTake (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (want : Optio
 the search's fuel bound and how to raise it (`raise`), and after its dead end's details the notes
 `notes`, then `probablyFalse` where its leaf is solved, so that the lemma is probably false, or
 one the search is stuck at. -/
-def failureReport (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat)
+def failureReport (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (fuel : Nat)
     (raise : String) (probablyFalse notes : List String) : Option (Failure Sig) → String
   | some f =>
       let solved := match f.deadEnd with
@@ -1278,7 +1293,7 @@ says how to run the search again with more fuel.  `lemmas` are the lemmas the ta
 `ctx`, which the solved check exempts (`ReusableLemma.seededFormulas`).  `probablyFalse` is what a
 report adds when the leaf it reports is solved, so that the lemma is probably false, or one the
 search is stuck at (`failureReport`): why no trace was asked for, where none was. -/
-def certifyData (registry : GRuleRegistry Sig)
+def certifyData (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (lemmas : List (ReusableLemma registry)) (fuel : Nat) (ctx : Ctx Sig)
     (raise : String) (want : Option (Wanted Sig)) (probablyFalse : List String) : CertifyD :=
   match synthPlanUntil registry D (leafTake registry D want) fuel ctx with
@@ -1316,7 +1331,7 @@ whatever its dead end, which says that the search stopped there (`stoppedNote`) 
 `probablyFalse` where that leaf is solved, or one the search is stuck at (`noTraceNote`); or,
 where every leaf it failed with ran out of fuel, the report at the first of them
 (`pickFailure`). -/
-def allTracesData (registry : GRuleRegistry Sig)
+def allTracesData (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (lemmas : List (ReusableLemma registry)) (fuel : Nat) (ctx : Ctx Sig)
     (raise : String) (probablyFalse : List String) : CertifyD :=
   match synthPlanUntil registry D firstLeafStop fuel ctx with

@@ -298,7 +298,8 @@ using context's free metavariables**: where the goal occurs at the use (`goalAt`
 of the goal that is no normal-form condition is found, renamed by the use, among the context's
 nodes or in its expansion, and the renaming is safe for it; so what the use puts for a
 metavariable it has free is free there, and in the context. -/
-theorem useFree_of_goalAt {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem useFree_of_goalAt {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {g : GraphSource Sig} {ctx : Ctx Sig} {u : EntryUse Sig}
     (hgoal : g.goalAt registry ctx u = true)
     {c : Constraint Sig} (hc : c ∈ g.goal) (hirr : ∀ q, c ≠ .irreducible q) {m y : TermMetaId}
@@ -381,7 +382,8 @@ metavariables**: where the goal occurs at the use (`goalAt`) and has every metav
 free outside its normal-form conditions, every metavariable a constraint of the case at the use
 has free, below the supply, a constraint of the using context has free
 (`caseAt_freeMetas`, `useFree_of_goalAt`). -/
-theorem caseAt_freeMetas_of_goalAt {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem caseAt_freeMetas_of_goalAt {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {g : GraphSource Sig} {next : Supply} {ctx : Ctx Sig} {u : EntryUse Sig} {leaf : Ctx Sig}
     (hgoal : g.goalAt registry ctx u = true) (hnames : g.NamesOutsideNormal) :
     ∀ d ∈ (g.caseAt registry.theory next ctx u leaf).2, ∀ y ∈ d.freeMetas, y.val < next.term →

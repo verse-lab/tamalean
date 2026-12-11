@@ -173,7 +173,8 @@ the DH group: the carrier fact, `ACAt` at `mult` and the AC instances of `mult`'
 with this lemma set and `tamalean_ac`, and the degrees (`tamalean_dh_degree`) for a leaf the
 search judged closed by them.  The frontend emits it for every model over
 `diffie-hellman`. -/
-@[instance_reducible] def leafTheory (registry : GRuleRegistry Sig) (e m i o n : Sig.FunSym)
+@[instance_reducible] def leafTheory (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (e m i o n : Sig.FunSym)
     (h : DHCarrier registry.theory e m i o n) : LeafTheory registry where
   fact := DHCarrier registry.theory e m i o n ∧ ACAt registry.theory m ∧
     Std.Associative (opN registry.theory m) ∧ Std.Commutative (opN registry.theory m)
