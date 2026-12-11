@@ -1,15 +1,15 @@
 module
 
-public import Tamalean.Engine.Theory.Theory
 public import Tamalean.Engine.Syntax.Rule
 
 /-!
 # The registry
 
-A protocol is its `GRuleRegistry`: the list of its rules (`GLawfulProtocolRule`,
-`Rule.lean`) and the equational theory its forward semantics normalizes with (`GTheory`,
-`Theory.lean`).  The theory-aware reading of a rule's side conditions,
-`GTermCondition.evalT`, needs the theory, so it lives here as well.
+A protocol is its `GRuleRegistry`: the list of its rules (`GLawfulProtocolRule`, `Rule.lean`),
+with a flag that says every rule is constructor-only.  The registry holds no normalizer.  The
+prover's normalizer for a registry is an instance of `RegistryCarrier registry` (`Carrier.lean`),
+and the equations a registry's statements are about are an instance of `ModuloTheory registry`
+(`ModuloTheory.lean`).
 
 The proofs about these definitions are in `RegistrySound.lean`.
 -/
@@ -28,10 +28,6 @@ of rules that constitute the protocol, typically the framework's
 semantics and the backward-search lookups are both derived from it. -/
 structure GRuleRegistry (Sig : GProtocolSignature) where
   rules : List (GLawfulProtocolRule Sig)
-  /-- The equational theory used by the forward semantics.  The identity
-  carrier is a default, so existing free-algebra registries remain
-  definitionally unchanged. -/
-  theory : GTheory Sig := GTheory.free Sig
   /-- **Every rule is constructor-only**, as the flag the checker's gates read (`groundedB`): no
   rule applies a destructor symbol (`GProtocolRule.constructorOnly`), which rule validity asks of
   protocol rules alone.  It defaults to the check itself (`constructorOnlyB`), which a gate then

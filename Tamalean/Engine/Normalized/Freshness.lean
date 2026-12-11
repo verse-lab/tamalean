@@ -2,7 +2,7 @@ module
 
 import Tamalean.Engine.Syntax.Attacker
 import Tamalean.Engine.Normalized.Linearity
-public import Tamalean.Engine.Normalized.Registry
+public import Tamalean.Engine.Normalized.Carrier
 
 /-!
 # Freshness: the registry checks
@@ -42,7 +42,7 @@ well-formedness check 3 in `lib/theory/src/Theory/Tools/Wellformedness.hs`) nor 
 action (`actionsProtocolOnly`).  Attacker-role rules skip both checks, so on them this is a real
 condition: `fr` passes it, and every registry built the standard way does
 (`GRuleRegistry.frFromFresh_of_default`). -/
-def GRuleRegistry.frFromFresh (registry : GRuleRegistry Sig) : Prop :=
+def GRuleRegistry.frFromFresh (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop :=
   ∀ lr ∈ registry.rules, ∀ p : Sig.GTermPattern,
     GFactPattern.Fr p ∈ lr.rule.conclusions ∨ GActionPattern.Fresh p ∈ lr.rule.actions →
       lr.rule.premises = [] ∧ lr.rule.actions = [GActionPattern.Fresh p] ∧
@@ -57,7 +57,7 @@ def GProtocolRule.isFrShapeB (rule : GProtocolRule Sig) (p : Sig.GTermPattern) :
 
 /-- Decidable form of `frFromFresh`, checkable by `decide` on a concrete
 registry (vacuous on protocol rules, holds for the attacker rules). -/
-def GRuleRegistry.frFromFreshB (registry : GRuleRegistry Sig) : Bool :=
+def GRuleRegistry.frFromFreshB (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Bool :=
   registry.rules.all fun lr =>
     (lr.rule.conclusions.all fun fp =>
       match fp with
@@ -69,7 +69,7 @@ def GRuleRegistry.frFromFreshB (registry : GRuleRegistry Sig) : Bool :=
       | _ => true)
 
 /-- The check decides the discipline. -/
-theorem GRuleRegistry.frFromFresh_of_B {registry : GRuleRegistry Sig}
+theorem GRuleRegistry.frFromFresh_of_B {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (h : registry.frFromFreshB = true) : registry.frFromFresh := by
   intro lr hlr p hp
   have h1 := (List.all_eq_true.mp h) lr hlr
@@ -88,7 +88,8 @@ theorem GRuleRegistry.frFromFresh_of_B {registry : GRuleRegistry Sig}
 `isFresh(p)`.  This is what turns a reachable freshness resource into a
 structurally fresh ground term; it is intentionally separate from
 `frFromFreshB`, which (with `FreshUnique`) supplies uniqueness of the resource. -/
-def GRuleRegistry.freshPayloadCheck (registry : GRuleRegistry Sig) : Bool :=
+def GRuleRegistry.freshPayloadCheck (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : Bool :=
   registry.rules.all fun lr =>
     lr.rule.conclusions.all fun fp =>
       match fp with

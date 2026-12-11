@@ -1503,19 +1503,22 @@ is clearly complete.
 
 ## 7. Term theory and rewrite semantics
 
-Trace terms are taken modulo the registry's theory, a term normalizer (`GTheory`,
-`Tamalean/Engine/Theory/Theory.lean`), which need not be certified (`GTheory.ofNormalizer`). A
-`tamarinProperty` is a statement modulo `E` only through the registry's `ModuloTheory` instance,
-which names `E` and proves the normalizer faithful to it (`ModuloTheory.lean`), usually from a
-`NormalizerCert` (`NormalizationSpec.lean`). Every step's premises, actions and conclusions are the
-normalized instances of its patterns, and `tamarinProperty` states a property over `E`-classes
-(`ModuloTheory.Holds`).
+The prover takes trace terms modulo the registry's normalizer (`GTheory`,
+`Tamalean/Engine/Theory/Theory.lean`), which need not be certified (`GTheory.ofNormalizer`). The
+registry is its rules only; the normalizer is an instance of `RegistryCarrier registry`
+(`Carrier.lean`). A `tamarinProperty` is a statement modulo `E` only through the registry's
+`ModuloTheory` instance, which names `E` (`ModuloTheory.lean`). A separate instance,
+`CarrierFaithful registry`, proves the normalizer faithful to `E` (`CarrierFaithful.lean`), usually
+from a `NormalizerCert` (`NormalizationSpec.lean`). No statement reads the normalizer. Every step's
+premises, actions and conclusions are the normalized instances of its patterns, and
+`tamarinProperty` states a property over `E`-classes (`ModuloTheory.Holds`).
 
 **Supported equational theories.** The frontend builds a model's theory and registers its
-`ModuloTheory` instance. The theory is the certified theory of the model's equational builtin, if
-any (Diffie-Hellman, xor, multiset union or the module of group elements over the ring of
-exponents, `Tamalean.Theories`; at most one per model), with the
-model's own equations in one layer on top (`RTheory.withDestructors`, `DestructorRules.addGround`).
+`ModuloTheory`, `RegistryCarrier` and `CarrierFaithful` instances. The theory is the certified
+theory of the model's equational builtin, if any (Diffie-Hellman, xor, multiset union or the
+module of group elements over the ring of exponents, `Tamalean.Theories`; at most one per
+model), with the model's own equations in one layer on top (`RTheory.withDestructors`,
+`DestructorRules.addGround`).
 Each such equation is a *destructor axiom*, whose right-hand side is a variable that occurs in an
 argument of the left-hand side (`GRewriteRule.valid`), or a *ground equation*, whose right-hand side
 is a declared nullary function symbol that is no builtin constant, written `c` or `c()`

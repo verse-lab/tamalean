@@ -82,12 +82,14 @@ tamarin_theory_file "dh.spthy"
 
 It defines the model in a namespace named after the theory (`Dh` for `theory Dh`): the signature,
 the rules, the registry `registry`, which holds the attacker's rules and the protocol's, the model's
-redundancy criteria and source tables, and one proposition per lemma, `Dh.Lemmas.<name>`. An
-all-traces lemma becomes `ModuloTheory.Holds registry.textbook φ`: the formula holds on every trace
-of the protocol against the textbook attacker, modulo the model's equations. The textbook attacker
-is the attacker of the message deduction rules of Tamarin's publications: one knowledge fact `K`,
-and rules that receive and send messages, know public names and the fresh names drawn, apply any
-function symbol, destructors included, and take a union apart. An exists-trace lemma becomes
+equations (`ModuloTheory registry`), the normalizer the prover computes with
+(`RegistryCarrier registry`, which no statement reads), the model's redundancy criteria and source
+tables, and one proposition per lemma, `Dh.Lemmas.<name>`. An all-traces lemma becomes
+`ModuloTheory.Holds registry.textbook φ`: the formula holds on every trace of the protocol against
+the textbook attacker, modulo the model's equations. The textbook attacker is the attacker of the
+message deduction rules of Tamarin's publications: one knowledge fact `K`, and rules that receive
+and send messages, know public names and the fresh names drawn, apply any function symbol,
+destructors included, and take a union apart. An exists-trace lemma becomes
 `ModuloTheory.Sat …`. In a theory with restrictions, the lemmas are stated over the traces the
 restrictions admit (`ModuloTheory.HoldsUnder`, `ModuloTheory.SatUnder`), and each restriction is
 `Dh.Restrictions.<name>`.
