@@ -416,9 +416,11 @@ example : FullAttackerRequirements Tamalean.Test.Textbook.DestructorConstruction
 report them for a model it generated (`DestructorConstructions.checks`). -/
 def noPubRegistry : GRuleRegistry Tamalean.Examples.Minimal.MinimalPSK.protocolSig where
   rules := Tamalean.Examples.Minimal.MinimalPSK.registry.rules.filter (·.name != "pub")
-  theory := Tamalean.Examples.Minimal.MinimalPSK.registry.theory
   constructorOnly := false
   constructorOnly_sound := fun h => absurd h Bool.false_ne_true
+
+/-- Its normalizer is the model's. -/
+instance : RegistryCarrier noPubRegistry := ⟨Tamalean.Examples.Minimal.MinimalPSK.registry.theory⟩
 
 /--
 info: ["`pub` is a rule", "the rules are constructor-only (the registry's flag)"]
@@ -653,6 +655,9 @@ example : ModuloTheory.Holds registry.withDestructorConstructions
 
 /-- A registry without requirements: a definition the instances do not see through. -/
 def handRegistry : GRuleRegistry protocolSig := registry
+
+/-- Its normalizer is the model's. -/
+instance : RegistryCarrier handRegistry := inferInstanceAs (RegistryCarrier registry)
 
 /--
 error: certify: this lemma is stated against the full attacker, which also applies destructors (`registry.withDestructorConstructions`), and the bridge to the registry's attacker, where `certify` works, does not apply to it: the model has no requirements for it (its registry has no `FullAttackerRequirements` instance, which the frontend declares for every model whose `DestructorConstructions.Requirements` the kernel decides).

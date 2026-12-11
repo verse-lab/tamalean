@@ -40,9 +40,13 @@ private def withRule {S : GProtocolSignature} (registry : GRuleRegistry S)
     [RegistryCarrier registry]
     (r : GLawfulProtocolRule S) : GRuleRegistry S where
   rules := registry.rules ++ [r]
-  theory := registry.theory
   constructorOnly := false
   constructorOnly_sound := fun h => absurd h Bool.false_ne_true
+
+/-- Its normalizer is the registry's. -/
+private instance {S : GProtocolSignature} (registry : GRuleRegistry S) [RegistryCarrier registry]
+    (r : GLawfulProtocolRule S) : RegistryCarrier (withRule registry r) :=
+  ⟨registry.theory⟩
 
 tamarin_theory DhChains
 builtins: diffie-hellman

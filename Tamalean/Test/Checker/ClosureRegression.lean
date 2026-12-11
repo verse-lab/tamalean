@@ -190,7 +190,9 @@ def weakTheory : GTheory sig :=
   GTheory.ofNormalizerWeak nrm nrm_idempotent nrm_weak nrm_congr nrm_freshSubstStable
     ⟨fun _ => rfl, fun _ => rfl⟩ nrm_subtermNormal
 
-def weakReg : GRuleRegistry sig := { rules := [], theory := weakTheory }
+def weakReg : GRuleRegistry sig := { rules := [] }
+
+instance : RegistryCarrier weakReg := ⟨weakTheory⟩
 
 example : weakReg.theory.freshSafe = false := rfl
 

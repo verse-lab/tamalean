@@ -114,7 +114,7 @@ meta def frontendRecords : MetaM (List (Name × Bool)) := do
   for (c, ci) in (← getEnv).constants.toList do
     unless ci.type.isAppOf ``RegistryEvidence do continue
     let args := ci.type.getAppArgs
-    let all := mkApp3 (mkConst ``allFacts) args[0]! args[1]!
+    let all := mkApp4 (mkConst ``allFacts) args[0]! args[1]! args[2]!
       (mkConst c (ci.levelParams.map mkLevelParam))
     out := (c, (← whnfD all).isConstOf ``Bool.true) :: out
   return out
@@ -136,7 +136,7 @@ run_meta do
   for (c, ci) in (← getEnv).constants.toList do
     unless ci.type.isAppOf ``RegistryEvidence do continue
     let args := ci.type.getAppArgs
-    let names := mkApp2 (mkConst ``GRuleRegistry.nameRulesB) args[0]! args[1]!
+    let names := mkApp3 (mkConst ``GRuleRegistry.nameRulesB) args[0]! args[1]! args[2]!
     unless ← unsafe evalExpr Bool (mkConst ``Bool) names do
       failed := failed.push c
   unless failed.isEmpty do
@@ -202,6 +202,8 @@ open Tamalean.Examples.Minimal.MinimalPSK
 private def handRegistry : GRuleRegistry S :=
   { rules := [AttackerRules.isend S, AttackerRules.irecv S] }
 
+private instance : RegistryCarrier handRegistry := .free handRegistry
+
 /-- Its record is the checks themselves, evaluated where they are read. -/
 example : (inferInstance : RegistryEvidence handRegistry) =
     RegistryEvidence.ofChecks handRegistry := rfl
@@ -215,11 +217,14 @@ private def forward : GLawfulProtocolRule S :=
 
 /-- MinimalPSK's registry with it. -/
 private def withForward : GRuleRegistry S :=
-  { rules := forward :: registry.rules, theory := registry.theory }
+  { rules := forward :: registry.rules }
+
+private instance : RegistryCarrier withForward := ⟨registry.theory⟩
 
 /-- It fails `inOnlyFromSendB`, and passes the other checks; its record says so. -/
 example : withForward.inOnlyFromSendB = false := by decide +kernel
-example : RegistryEvidence.inOnlyFromSend (registry := withForward) = false := by decide +kernel
+example : @RegistryEvidence.inOnlyFromSend _ withForward inferInstance _ = false := by
+  decide +kernel
 example : (withForward.kdFromOutputsB && withForward.kuLoggedB && withForward.kuConcludedB &&
     withForward.frFromFreshB) = true := by decide +kernel
 
