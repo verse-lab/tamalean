@@ -16,16 +16,16 @@ import Tamalean.Theories
 meta import Tamalean.Theories
 
 /-!
-# The bridge to the full attacker over Diffie-Hellman
+# The bridge to the split attacker with destructor constructions over Diffie-Hellman
 
-The group cancels (`(g^a)^(a⁻¹) = g`).  A model over Diffie-Hellman meets the bridge's
-requirements (`DestructorConstructions.Requirements`), with or without ground equations: its
-carrier reads the destructor equations and has the group's equations and the ground ones at
-constructors, whose normalization commutes with the swap
-(`Tamalean.Theories.DHGroup.Swap.destructorNormal`, `…_addGround`), and the attacker's knowledge
-comes from the normal-construction evidence the frontend emits
-(`DestructorConstructions.KUOrigin.of_normalConstruction`).  The Diffie-Hellman case study meets
-them, and `dh.spthy`'s `ni_agreement_init` holds against the full attacker.
+The group cancels (`(g^a)^(a⁻¹) = g`).  A model over Diffie-Hellman meets the bridge's requirements
+(`DestructorConstructions.Requirements`), with or without ground equations: its carrier reads the
+destructor equations and has the group's equations and the ground ones at constructors, whose
+normalization commutes with the swap (`Tamalean.Theories.DHGroup.Swap.destructorNormal`,
+`…_addGround`), and the attacker's knowledge comes from the normal-construction evidence the
+frontend emits (`DestructorConstructions.KUOrigin.of_normalConstruction`).  The Diffie-Hellman case
+study meets them, and `dh.spthy`'s `ni_agreement_init` holds against the split attacker with
+destructor constructions.
 -/
 
 public section
@@ -78,9 +78,10 @@ def dhRequirements : DestructorConstructions.Requirements registry where
     (by decide)
   origin _ := DestructorConstructions.KUOrigin.of_normalConstruction registryNormalConstruction
 
-/-- **`dh.spthy`'s `ni_agreement_init` holds against the full attacker**, from the lemma against
-the registry's (which the case study's lemma, stated against the textbook attacker, gives by the
-bridge from it one way), through the bridge, with the requirements built by hand. -/
+/-- **`dh.spthy`'s `ni_agreement_init` holds against the split attacker with destructor
+constructions**, from the lemma against the registry's (which the case study's lemma, stated against
+the textbook attacker, gives by the bridge from it one way), through the bridge, with the
+requirements built by hand. -/
 theorem dh_ni_agreement_init_full :
     ModuloTheory.Holds Tamalean.Examples.DH.Dh.registry.withDestructorConstructions
       (formula_of% Tamalean.Examples.DH.Dh.Lemmas.ni_agreement_init) :=

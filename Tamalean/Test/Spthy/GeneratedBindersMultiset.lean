@@ -26,7 +26,8 @@ namespace Tamalean.Test.Spthy.GeneratedBindersMultiset
 example : Tamalean.Core.FreshNames.Requirements registry := registryFreshNames
 example : Tamalean.Core.Refutation.Search.SearchFacts registry := registry_searchFacts
 example : registry.theory.FreshSafeOnConstructors := registry_freshSafeOnConstructors
-example : Tamalean.Core.DestructorConstructions.Requirements registry := registryFullAttacker
+example : Tamalean.Core.DestructorConstructions.Requirements registry :=
+  registryDestructorConstructions
 example : Tamalean.Core.TextbookRequirements registry := registryTextbook
 
 end Tamalean.Test.Spthy.GeneratedBindersMultiset

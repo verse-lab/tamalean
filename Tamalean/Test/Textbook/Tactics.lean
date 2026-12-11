@@ -22,6 +22,13 @@ meta import Tamalean.Test.Frontend.Builtins
 meta import Tamalean.Test.Frontend.GroundEquations
 import Tamalean.Theories
 meta import Tamalean.Theories
+-- the bodies of the requirements the frontend proved, which a check below reads
+import all Tamalean.Examples.Minimal.MinimalPSK
+import all Tamalean.Examples.DH.Model
+import all Tamalean.Examples.Xor.Model
+import all Tamalean.Test.Sources.MultisetSources
+import all Tamalean.Test.Frontend.Builtins
+import all Tamalean.Test.Frontend.GroundEquations
 
 /-!
 # The tactics on lemmas stated against the textbook attacker
@@ -38,7 +45,9 @@ formula that is bridgeable (`TraceFormula.bridgeableB`): their trace of the spli
 taken to the textbook attacker by the simulation.  What is checked here:
 
 * the instances the frontend declares: those of MinimalPSK, of `minimal.spthy`, of models with a
-  ground equation, of models over every equational builtin, and of the case studies;
+  ground equation, of models over every equational builtin, and of the case studies; the
+  requirements of the swap of stuck terms in them, read off the registry's shape; the parts of
+  that check a registry without `pub` fails, as the frontend would report them;
 * MinimalPSK's lemmas against the textbook attacker, by bare `certify`: nonce secrecy, injective
   agreement, `executable` by a trace, over normalized traces too, one by `certify_all_traces`,
   one by the step tactics; what the proofs go through;
@@ -90,6 +99,8 @@ example : TextbookRequirements Tamalean.Examples.Minimal.MinimalPSK.registry := 
 example : TextbookRequirements Tamalean.Test.Spthy.MinimalExample.registry := inferInstance
 example : TextbookRequirements Tamalean.Test.Frontend.GroundEquations.GrPair.registry :=
   inferInstance
+example : TextbookRequirements Tamalean.Test.Frontend.GroundEquations.GrDestr.registry :=
+  inferInstance
 example : TextbookRequirements Tamalean.Test.Frontend.GroundEquations.GrDH.registry :=
   inferInstance
 example : TextbookRequirements Tamalean.Test.Frontend.Builtins.FbXor.registry := inferInstance
@@ -100,6 +111,41 @@ example : TextbookRequirements Tamalean.Examples.Xor.LAK06.registry := inferInst
 example : TextbookRequirements Tamalean.Examples.DH.Dh.registry := inferInstance
 example : TextbookRequirements
     Tamalean.Test.Textbook.DestructorConstructions.Xor.XorSig.registry := inferInstance
+
+/-- The requirements of the swap of stuck terms, the bridge's internal step, are MinimalPSK's,
+with its destructor equations. -/
+example : (TextbookRequirements.requirements
+      (registry := Tamalean.Examples.Minimal.MinimalPSK.registry)).destructors =
+    Tamalean.Examples.Minimal.MinimalPSK.destructors := rfl
+
+-- Their check is read off the registry's shape (`okB_of_default`), the kernel deciding only what
+-- reads the protocol rules and the destructor equations, for every kind of model, with ground
+-- equations or without.
+open Lean Meta in
+run_meta do
+  for r in [``Tamalean.Examples.Minimal.MinimalPSK.registryDestructorConstructions,
+      ``Tamalean.Test.Sources.MultisetSecrecy.registryDestructorConstructions,
+      ``Tamalean.Test.Frontend.Builtins.FbXor.registryDestructorConstructions,
+      ``Tamalean.Examples.Xor.LAK06.registryDestructorConstructions,
+      ``Tamalean.Examples.DH.Dh.registryDestructorConstructions,
+      ``Tamalean.Test.Frontend.GroundEquations.GrPair.registryDestructorConstructions] do
+    unless (← proofConstants r).contains ``DestructorConstructions.okB_of_default do
+      throwError "{r} does not read the check off the registry's shape"
+
+/-- A registry without `pub`, built by hand: the parts of the check it fails, as the frontend would
+report them in a model's `TextbookDiagnostic` (`DestructorConstructions.checks`). -/
+def noPubRegistry : GRuleRegistry Tamalean.Examples.Minimal.MinimalPSK.protocolSig where
+  rules := Tamalean.Examples.Minimal.MinimalPSK.registry.rules.filter (·.name != "pub")
+  theory := Tamalean.Examples.Minimal.MinimalPSK.registry.theory
+  constructorOnly := false
+  constructorOnly_sound := fun h => absurd h Bool.false_ne_true
+
+/--
+info: ["`pub` is a rule", "the rules are constructor-only (the registry's flag)"]
+-/
+#guard_msgs in
+#eval ((DestructorConstructions.checks noPubRegistry
+    Tamalean.Examples.Minimal.MinimalPSK.destructors).filter (!·.2)).map (·.1)
 
 end Instances
 

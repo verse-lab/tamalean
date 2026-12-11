@@ -58,20 +58,20 @@ for it (`ModuloTheory.unions`), as its equations say what an application means; 
 a union names none, and the rule does not occur.
 
 **The layers.**  Lemmas mean what they mean against this attacker, over traces modulo the model's
-equations (`ModuloTheory.Holds registry.textbook φ`).  Below it are the split attacker's traces
-over normal forms (`KU` and `KD`, the registry's own attacker, the one the prover searches), and
-below those the non-redundant traces.  The bridge from this layer to the middle one
-(`ModuloTheory.holds_textbook_iff_registry`, `Bridge.lean`) passes through the split attacker
-with a construction rule for every destructor (`GRuleRegistry.withDestructorConstructions`, the
-full registry in the names of the code) modulo the equations, as an internal step.
+equations (`ModuloTheory.Holds registry.textbook φ`).  Below it are the split attacker's traces over
+normal forms (`KU` and `KD`, the registry's own attacker, the one the prover searches), and below
+those the non-redundant traces.  The bridge from this layer to the middle one
+(`ModuloTheory.holds_textbook_iff_registry`, `Bridge.lean`) passes through the split attacker with a
+construction rule for every destructor (`GRuleRegistry.withDestructorConstructions`, the registry
+with destructor constructions in the names of the code) modulo the equations, as an internal step.
 
-**The textbook registry** of a registry, `registry.textbook`, has the registry's protocol rules
-(the rules of role `protocol`) after these rules, over the registry's theory; its statements are
-about the registry's equations, and its union symbols are theirs (the `ModuloTheory` instance
-below).  It reads nothing else of the registry: not its attacker's rules.  It is a registry like any
-other: its traces are taken by the same semantics, so an application concludes the normal form of
-the application.  That it has the same lemmas as the full registry for every closed formula
-without `KU` actions whose time quantifiers are guarded is `Bridge.lean`.
+**The textbook registry** of a registry, `registry.textbook`, has the registry's protocol rules (the
+rules of role `protocol`) after these rules, over the registry's theory; its statements are about
+the registry's equations, and its union symbols are theirs (the `ModuloTheory` instance below).  It
+reads nothing else of the registry: not its attacker's rules.  It is a registry like any other: its
+traces are taken by the same semantics, so an application concludes the normal form of the
+application.  That it has the same lemmas as the registry with destructor constructions for every
+closed formula without `KU` actions whose time quantifiers are guarded is `Bridge.lean`.
 
 **The knowledge fact** is `GFact.K`, which no rule of the lower layers produces.  Every rule and
 every proof about this attacker reads it through the section below (`know`, `knowFact`, and the

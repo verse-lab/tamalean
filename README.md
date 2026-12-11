@@ -431,7 +431,9 @@ The tests under `Tamalean/Test` hold many more small models, most of them `.spth
 | Folder | Contents |
 |---|---|
 | `Tamalean/Engine/` | everything the search, the checker and the tactics run, compiled to native code: the syntax, the normalizers, the plan checker, the search, the tactics and the front ends |
-| `Tamalean/Core/` | what a theorem means and why the engine is right: the trace semantics modulo an equational theory, the bridges between the textbook attacker, the full attacker, every trace and the non-redundant traces, the soundness of the checker and of the sources, and the completeness statements |
+| `Tamalean/Core/` | what a theorem means and why the engine is right: the trace semantics modulo an
+equational theory, the bridges between the textbook attacker, every trace and the non-redundant
+traces, the soundness of the checker and of the sources, and the completeness statements |
 | `Tamalean/Theories/` | the certified equational theories: those of the builtins, Diffie–Hellman (`DHGroup`, on top of `DHMonoid`), xor (`Xor`) and multiset union (`Multiset`), the commutative ring of exponents (`ExpRing`: `+`, `neg`, `zero`, `*`, `one`), exponentiation over that ring (`DHRing`: `exp` and `DH_neutral` with the ring's exponents), and the module over it (`DHModule`: a product of group elements `gmult`, with `g^(x+y) = g^x · g^y`), with the ring's reading in every commutative ring (sound, and against `ZMod q` faithful for all primes, or for one prime under a coefficient and degree bound) and the module's in every module over one (sound, and against the cyclic group `ZMod q` faithful in the same two forms); the module is the builtin `diffie-hellman-additive`, and no builtin uses the ring or exponentiation over it alone |
 | `Tamalean/Examples/` | the examples above; `Native/` holds every proof whose plan or trace compiled code checks (`tamalean.check "native"`): three on MinimalPSK, and the WireGuard example |
 | `Tamalean/Test/` | the tests, one folder per area (`Frontend`, `Spthy`, `Checker`, `Search`, `Tactics`, …) |
@@ -450,7 +452,12 @@ engine, and its other theorems are in a module of the same folder of the core,
 | `Theory/` | normalizers and their certificates, tables of variants, and groups |
 | `Normalized/` | traces over normal forms, registries, the constraint language, and witness traces |
 | `NonRedundant/` | redundancy criteria, the non-redundant traces, restrictions, and the bridge to them |
-| `Textbook/` | the textbook attacker, the message deduction rules of Tamarin's publications (one knowledge fact, `K`, a rule that applies any function symbol, and one that takes unions apart), which Tamarin's implementation does not use (it splits knowledge into `KU` and `KD`), and its bridge to the split attacker's traces; in `Textbook/DestructorConstructions/` (core only), the attacker with a construction rule for every destructor, and the bridge to it |
+| `Textbook/` | the textbook attacker, the message deduction rules of Tamarin's publications (one
+knowledge fact, `K`, a rule that applies any function symbol, and one that takes unions apart),
+which Tamarin's implementation does not use (it splits knowledge into `KU` and `KD`), and its bridge
+to the split attacker's traces; in `Textbook/DestructorConstructions/` (core only), the bridge's
+internal step: the split attacker with a construction rule for every destructor, and the way back
+from it |
 | `Proof/` | plans, the plan checker and its reductions, closers and sources |
 | `Search/` | the untrusted search, the solved check, attack extraction, and the completeness statements |
 | `Tactics/` | `certify`, the step tactics, the plan-taking tactics and the source-table command |

@@ -5,14 +5,15 @@ public import Tamalean.Engine.NonRedundant.GuardedInvariance
 /-!
 # Formulas that cannot tell a stuck term from its stand-in
 
-The full attacker, which also applies destructors (Tamarin's `c_sdec`, `c_fst`, …), can build
-*stuck* terms: applications of a destructor symbol that its equation does not reduce, such as
-`sdec(m, k)` for an `m` that is no encryption under `k`.  The default attacker cannot.  To carry a
-lemma from the default attacker over to the full one, a counterexample against the full attacker
-is turned into one against the default attacker: every stuck term of its trace is swapped with a
-*stand-in*, a public constant that occurs nowhere else, everywhere in the trace (a renaming of
-normal forms, `NormalRenaming` in `RenamingInvarianceSound.lean`).  A formula has the same value on
-the two traces when it is *stuck-invariant* (`TraceFormula.stuckInvariantB`):
+The split attacker with destructor constructions, which applies destructors too (Tamarin's
+`c_sdec`, `c_fst`, …), can build *stuck* terms: applications of a destructor symbol that its
+equation does not reduce, such as `sdec(m, k)` for an `m` that is no encryption under `k`.  The
+default attacker cannot.  To carry a lemma from the default attacker over to that one, a
+counterexample against the split attacker with destructor constructions is turned into one against
+the default attacker: every stuck term of its trace is swapped with a *stand-in*, a public constant
+that occurs nowhere else, everywhere in the trace (a renaming of normal forms, `NormalRenaming` in
+`RenamingInvarianceSound.lean`).  A formula has the same value on the two traces when it is
+*stuck-invariant* (`TraceFormula.stuckInvariantB`):
 
 * it is bridgeable (`TraceFormula.bridgeableB`): no `KU` action, every time quantifier guarded by
   an action or by an equality with a guarded time point, closed.  The simulation adds and drops
@@ -53,10 +54,10 @@ def TraceFormula.quantifiesPub : TraceFormula Sig → Bool
   | .neg φ | .allT _ φ | .exT _ φ => φ.quantifiesPub
   | .and φ ψ | .or φ ψ | .imp φ ψ => φ.quantifiesPub || ψ.quantifiesPub
 
-/-- **The side condition of the bridge to the full attacker**: the formula is bridgeable (no `KU`
-action, time quantifiers guarded, closed), its term patterns are constructor-only, and
-no message quantifier ranges over public names.  Such a formula has the same value on two traces
-whose labels without `KU` actions correspond under a renaming of normal forms
+/-- **The side condition of the bridge to the split attacker with destructor constructions**: the
+formula is bridgeable (no `KU` action, time quantifiers guarded, closed), its term patterns are
+constructor-only, and no message quantifier ranges over public names.  Such a formula has the same
+value on two traces whose labels without `KU` actions correspond under a renaming of normal forms
 (`TraceFormula.evalT_congr_renaming`), such as the swap of a trace's stuck terms with their
 stand-ins. -/
 def TraceFormula.stuckInvariantB (φ : TraceFormula Sig) : Bool :=

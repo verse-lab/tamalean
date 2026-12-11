@@ -44,8 +44,8 @@ cannot load it.
 * the sources over every trace: the exposure analysis with a fresh name as its target
   (`registry_exposureGraphSource`), and with each protocol symbol, `sign`, `pk` and `format`
   (`registry_headSources`), certified from the module's layer-atom law;
-* no redundancy criteria, which the frontend says in an info, and no bridge to the full attacker
-  (the model's `FullAttackerDiagnostic`).
+* no redundancy criteria, which the frontend says in an info, and no bridge from the textbook
+  attacker (the model's `TextbookDiagnostic`: the swap of stuck terms has no law for the module).
 
 **The statements** (`Dh.Lemmas`) are the file's lemmas against the registry's attacker, over every
 trace, modulo every equation of the model (`ModuloTheory.Holds registry φ`,

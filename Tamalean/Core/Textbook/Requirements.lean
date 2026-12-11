@@ -7,30 +7,29 @@ public import Tamalean.Core.Theory.UnionNormalForm
 /-!
 # What the bridge to the textbook attacker needs of a model
 
-The bridge between the textbook attacker (`Registry.lean`) and the full attacker
-(`GRuleRegistry.withDestructorConstructions`) replaces, in one direction, every step of the split
-attacker by steps of the textbook attacker.  Receiving, sending, public and own fresh names, and
-the construction rules (the split attacker's applications of a symbol) have a counterpart
-rule.  Every other rule of the split attacker must be *derivable*:
-it reads and concludes only knowledge (`KU`, `KD`), logs only `KU`, has no side condition, and each
-term it concludes is built from the terms it reads by applications, or is the right-hand side of
-an equation of the model whose left-hand side is so built (`TextbookAttacker.derivable`).  The
-model's deconstruction rules are: an equation's rule `[KD(c), KU(k⃗)] --> [KD(y)]` concludes the
-right-hand side `y` of `d(…) = y`, whose left-hand side the attacker builds from `c` and `k⃗`; a
-theory deconstruction `[KD(xᵢ), KU(xⱼ)] --> [KD(f(x⃗))]` (`d_exp`, `d_xor`) concludes an
-application of its premises; `coerce` and `iequality` conclude what they read, or nothing.  The
-union deconstruction `[KD(x ++ y)] --> [KD(x)]` (`d_mun`) is not derivable, since no application
-yields a part of a union: its counterpart is the rule that takes the union apart
-(`TextbookAttacker.takeApart`).
+The bridge between the textbook attacker (`Registry.lean`) and the split attacker with destructor
+constructions (`GRuleRegistry.withDestructorConstructions`) replaces, in one direction, every step
+of the split attacker by steps of the textbook attacker.  Receiving, sending, public and own fresh
+names, and the construction rules (the split attacker's applications of a symbol) have a counterpart
+rule.  Every other rule of the split attacker must be *derivable*: it reads and concludes only
+knowledge (`KU`, `KD`), logs only `KU`, has no side condition, and each term it concludes is built
+from the terms it reads by applications, or is the right-hand side of an equation of the model whose
+left-hand side is so built (`TextbookAttacker.derivable`).  The model's deconstruction rules are: an
+equation's rule `[KD(c), KU(k⃗)] --> [KD(y)]` concludes the right-hand side `y` of `d(…) = y`, whose
+left-hand side the attacker builds from `c` and `k⃗`; a theory deconstruction `[KD(xᵢ), KU(xⱼ)] -->
+[KD(f(x⃗))]` (`d_exp`, `d_xor`) concludes an application of its premises; `coerce` and `iequality`
+conclude what they read, or nothing.  The union deconstruction `[KD(x ++ y)] --> [KD(x)]` (`d_mun`)
+is not derivable, since no application yields a part of a union: its counterpart is the rule that
+takes the union apart (`TextbookAttacker.takeApart`).
 
 The check (`TextbookAttacker.okB`) is decided once per model by the kernel, over the model's rules
 and its equations; with a faithful normalizer (`ModuloTheory`) it gives the simulation its blocks
 (`TextbookAttacker.derivable_reaches`): from a state where the attacker knows the terms a rule
-reads, silent steps of the textbook attacker that apply function symbols lead to one where he
-knows what it concludes.  The other direction needs the split attacker's rules for receiving, sending, public
-and own fresh names, `coerce`, and a construction rule for every symbol that is not a destructor
-(the full registry adds the destructors'); over a union it needs the union laws too
-(`TextbookAttacker.UnionLaws`, below).
+reads, silent steps of the textbook attacker that apply function symbols lead to one where he knows
+what it concludes.  The other direction needs the split attacker's rules for receiving, sending,
+public and own fresh names, `coerce`, and a construction rule for every symbol that is not a
+destructor (the registry with destructor constructions adds the destructors'); over a union it needs
+the union laws too (`TextbookAttacker.UnionLaws`, below).
 -/
 
 @[expose] public section
@@ -205,17 +204,19 @@ theorem knowledgeTerm_eq_some {F : GFactPattern Sig} {p : Sig.GTermPattern}
 
 /-! ## Unions
 
-The simulation of the textbook attacker by the full attacker over a union (`Unions.lean`) keeps,
-for every term the textbook attacker knows, where the full attacker has it from: its `KD`, or its
-parts.  So an application of a destructor that reduces by an equation has to yield a term whose
-origin the full attacker has: a public name or a nullary application, or a direct argument of an
-argument-wise symbol in the one argument of the equation that contains it, whose deconstruction
-rule (`AttackerRules.kdApplyRule`) the registry has (`shallowB`).  Pairs and symmetric and
-asymmetric encryption are so; an equation whose right-hand side sits deeper is outside. -/
+The simulation of the textbook attacker by the split attacker with destructor constructions over a
+union (`Unions.lean`) keeps, for every term the textbook attacker knows, where the split attacker
+with destructor constructions has it from: its `KD`, or its parts.  So an application of a
+destructor that reduces by an equation has to yield a term whose origin the split attacker with
+destructor constructions has: a public name or a nullary application, or a direct argument of an
+argument-wise symbol in the one argument of the equation that contains it, whose deconstruction rule
+(`AttackerRules.kdApplyRule`) the registry has (`shallowB`).  Pairs and symmetric and asymmetric
+encryption are so; an equation whose right-hand side sits deeper is outside. -/
 
-/-- **An equation whose result the full attacker has from its parts**: its right-hand side is a
-public name, a nullary application, or a direct argument of an argument-wise symbol in exactly one
-argument of the left-hand side, whose deconstruction rule the registry has. -/
+/-- **An equation whose result the split attacker with destructor constructions has from its
+parts**: its right-hand side is a public name, a nullary application, or a direct argument of an
+argument-wise symbol in exactly one argument of the left-hand side, whose deconstruction rule the
+registry has. -/
 def shallowB (registry : GRuleRegistry Sig) (r : GRewriteRule Sig.toGTermSignature) : Bool :=
   (match r.rhs with
     | .const _ => true

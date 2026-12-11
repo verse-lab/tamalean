@@ -18,7 +18,7 @@ import Tamalean.Theories
 meta import Tamalean.Theories
 
 /-!
-# The bridge to the full attacker over xor
+# The bridge to the split attacker with destructor constructions over xor
 
 xor cancels (`x ⊕ x = 0`), so the attacker can know a term without knowing its arguments or having
 received it.  A model over xor meets the bridge's requirements (`DestructorConstructions.Requirements`):
@@ -29,7 +29,7 @@ normal-construction evidence the frontend emits
 (`DestructorConstructions.KUOrigin.of_normalConstruction`).  The frontend's xor model, Tamarin's
 model of the xor deconstruction gap, the LAK06 case study and a model with
 `builtins: xor, signing` meet them, and LAK06's `noninjectiveagreementTAG` and a lemma of the
-signing model hold against the full attacker.
+signing model hold against the split attacker with destructor constructions.
 -/
 
 @[expose] public section
@@ -78,19 +78,20 @@ def lakRequirements : DestructorConstructions.Requirements registry where
   normal := Tamalean.Theories.Xor.Swap.destructorNormal _ _ _ _ rfl rfl (by decide)
   origin _ := DestructorConstructions.KUOrigin.of_normalConstruction registryNormalConstruction
 
-/-- **LAK06's `noninjectiveagreementTAG` holds against the full attacker**, from its proof against
-the registry's (`noninjectiveagreementTAG_checker`, an invariant over the registry's traces),
-through the bridge, with the requirements built by hand: the tag's commitment is matched by the
-reader's run also when the attacker applies `fst` and `snd` to terms that are no pairs.  The
-case study's own statement is this one (`Properties.noninjectiveagreementTAG`). -/
+/-- **LAK06's `noninjectiveagreementTAG` holds against the split attacker with destructor
+constructions**, from its proof against the registry's (`noninjectiveagreementTAG_checker`, an
+invariant over the registry's traces), through the bridge, with the requirements built by hand: the
+tag's commitment is matched by the reader's run also when the attacker applies `fst` and `snd` to
+terms that are no pairs.  The case study's own statement is this one
+(`Properties.noninjectiveagreementTAG`). -/
 theorem lak_noninjectiveagreementTAG_full :
     ModuloTheory.Holds Tamalean.Examples.Xor.LAK06.registry.withDestructorConstructions
       Tamalean.Examples.Xor.Properties.noninjectiveagreementTAGFormula :=
   ModuloTheory.holds_withDestructorConstructions_of_holds lakRequirements (by decide)
     (ModuloTheory.holds_of_checker _ Tamalean.Examples.Xor.LAK06.noninjectiveagreementTAG_checker)
 
-/-- Both directions: the lemma holds against the full attacker exactly when it holds against the
-registry's. -/
+/-- Both directions: the lemma holds against the split attacker with destructor constructions
+exactly when it holds against the registry's. -/
 example : ModuloTheory.Holds Tamalean.Examples.Xor.LAK06.registry.withDestructorConstructions
       Tamalean.Examples.Xor.Properties.noninjectiveagreementTAGFormula ↔
     ModuloTheory.Holds Tamalean.Examples.Xor.LAK06.registry
@@ -101,16 +102,16 @@ end Xor
 
 /-! ## A model over xor with a ground equation
 
-`builtins: xor, signing`: the carrier is the layer of its destructor and ground equations over xor, and
-xor's law holds there too, since it is stated for every normalizer that is xor's at `⊕` and `0`
+`builtins: xor, signing`: the carrier is the layer of its destructor and ground equations over xor,
+and xor's law holds there too, since it is stated for every normalizer that is xor's at `⊕` and `0`
 (`Tamalean.Theories.Xor.Swap.destructorNormal_addGround`).  The model signs a sum, and accepts a
-message with the outcome of its signature check.  Normal deduction's carrier laws hold for xor
-with any layer of equations, the ground one among them (`Xor.deductionCarrier_withDestructors`,
+message with the outcome of its signature check.  Normal deduction's carrier laws hold for xor with
+any layer of equations, the ground one among them (`Xor.deductionCarrier_withDestructors`,
 `Xor.constructionLaws_withDestructors`), so the model has the built-in criteria, its source table
-and xor's lemma set for Lean's context.  One lemma is proved over every trace
-(`certify_all_traces`) and lifted to the full attacker by hand; one by `certify` over the model's
-non-redundant traces, with its criteria (`xs_accepted_signed`); `Tactics.lean` proves a third by
-`certify` against the full attacker. -/
+and xor's lemma set for Lean's context.  One lemma is proved over every trace (`certify_all_traces`)
+and lifted to the split attacker with destructor constructions by hand; one by `certify` over the
+model's non-redundant traces, with its criteria (`xs_accepted_signed`); `Tactics.lean` proves a
+third by `certify` against the split attacker with destructor constructions. -/
 
 tamarin_theory XorSig
 builtins: xor, signing
@@ -141,7 +142,7 @@ theorem xs_key_unique :
       (tamarinFormula All k #i #j. Key(k) @ #i & Key(k) @ #j ==> #i = #j) := by
   certify_all_traces
 
-/-- **Against the full attacker**, through the bridge. -/
+/-- **Against the split attacker with destructor constructions**, through the bridge. -/
 theorem xs_key_unique_full :
     ModuloTheory.Holds registry.withDestructorConstructions (formula_of% xs_key_unique) :=
   ModuloTheory.holds_withDestructorConstructions_of_holds xorSigRequirements (by decide)

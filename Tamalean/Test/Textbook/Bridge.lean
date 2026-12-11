@@ -52,8 +52,8 @@ theorem ok : TextbookAttacker.okB registry (ModuloTheory.equations registry) = t
 /-- MinimalPSK has no union. -/
 theorem noUnions : TextbookAttacker.UnionLaws registry := Or.inl (by decide +kernel)
 
-/-- **Nonce secrecy holds against the textbook attacker**, from the lemma against the full
-attacker. -/
+/-- **Nonce secrecy holds against the textbook attacker**, from the lemma against the split attacker
+with destructor constructions. -/
 theorem nonce_secrecy_textbook :
     ModuloTheory.Holds registry.textbook (formula_of% CertifiedProofs.nonce_secrecy) :=
   (ModuloTheory.holds_textbook_iff ok noUnions (by decide)).mpr nonce_secrecy_full
@@ -64,7 +64,7 @@ theorem injective_agreement_A_textbook :
   (ModuloTheory.holds_textbook_iff ok noUnions (by decide)).mpr injective_agreement_A_full
 
 /-- **Straight from the registry's attacker**, the one the prover searches: the textbook bridge
-followed by the full attacker's. -/
+followed by the way back from the registry with destructor constructions. -/
 example : ModuloTheory.Holds registry.textbook (formula_of% CertifiedProofs.nonce_secrecy) ↔
     ModuloTheory.Holds registry (formula_of% CertifiedProofs.nonce_secrecy) :=
   ModuloTheory.holds_textbook_iff_registry ok noUnions requirements (by decide)
@@ -75,9 +75,9 @@ example (h : ModuloTheory.Sat registry (.exT ⟨0⟩ (.action (.ProtoAction .Fin
     ModuloTheory.Sat registry.textbook (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) :=
   (ModuloTheory.sat_textbook_iff_registry ok noUnions requirements (by decide)).mpr h
 
-/-- **A formula with a `KU` action is outside the bridge, and has to be**: `Ex #i. KU('a') @ #i`
-has a witness against the full attacker (its `pub` step) and none against the textbook
-attacker. -/
+/-- **A formula with a `KU` action is outside the bridge, and has to be**: `Ex #i. KU('a') @ #i` has
+a witness against the split attacker with destructor constructions (its `pub` step) and none against
+the textbook attacker. -/
 example : (TextbookAttacker.kuFormula (Sig := protocolSig) "a").bridgeableB = false := by
   decide +kernel
 
@@ -85,8 +85,9 @@ example : ¬ (ModuloTheory.Sat registry.textbook (TextbookAttacker.kuFormula "a"
     ModuloTheory.Sat registry.withDestructorConstructions (TextbookAttacker.kuFormula "a")) :=
   ModuloTheory.sat_kuFormula_textbook_ne (TextbookAttacker.ok_of_okB ok) "a"
 
-/-- **No rule below the textbook attacker concludes `K`**: MinimalPSK's registry, from the split
-the frontend proves of every model, the kernel's check agreeing, and its full registry. -/
+/-- **No rule below the textbook attacker concludes `K`**: MinimalPSK's registry, from the split the
+frontend proves of every model, the kernel's check agreeing, and its registry with destructor
+constructions. -/
 theorem noKB : registry.noKB = true := registry_split.noKB
 
 example : registry.noKB = true := by decide +kernel
@@ -200,10 +201,10 @@ end Xor
 
 The split attacker's `d_mun` takes a part out of a union whose `KD` it has; the textbook attacker
 takes a part out of a union he knows, `[K(x ++ y)] --> [K(x)]` (`TextbookAttacker.takeApart`,
-`d_union` over `K`).  The simulation of the textbook attacker by the full attacker
-needs the union laws (`TextbookAttacker.UnionRequirements`): the decided part, the normalizer read
-through the destructor equations, the union a union of the carrier, and a theory that does not
-cancel. -/
+`d_union` over `K`).  The simulation of the textbook attacker by the split attacker with destructor
+constructions needs the union laws (`TextbookAttacker.UnionRequirements`): the decided part, the
+normalizer read through the destructor equations, the union a union of the carrier, and a theory
+that does not cancel. -/
 
 section Multiset
 
@@ -237,8 +238,8 @@ theorem msUnion : TextbookAttacker.UnionRequirements registry destructors where
     (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
     (RTheory.ofAC_unionAt_of_not_opaque _)
 
-/-- **The key is secret against the textbook attacker**, from the lemma against the full
-attacker. -/
+/-- **The key is secret against the textbook attacker**, from the lemma against the split attacker
+with destructor constructions. -/
 theorem ms_key_secret_textbook :
     ModuloTheory.Holds registry.textbook (formula_of% key_secret) :=
   (ModuloTheory.holds_textbook_iff msOk (Or.inr ⟨_, msUnion⟩) (by decide)).mpr ms_key_secret_full

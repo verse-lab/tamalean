@@ -24,7 +24,7 @@ encryption on top, written in the `tamarin_theory` language:
   `('g'^y)^x`, but not with `'g'^x · 'g'^y`.
 * **What the model gets**: the theory-deconstruction rules for the eight symbols, the sources of
   the exposure analysis over every trace, no redundancy criteria (the frontend says so in an info)
-  and no bridge to the full attacker (a diagnostic).  An exists-trace lemma, that the attacker
+  and no bridge from the textbook attacker (a diagnostic).  An exists-trace lemma, that the attacker
   learns a message encrypted under `'g'^add(~x, ~y)` from the two shares, is proved by `witness`:
   the attacker multiplies the shares and decrypts.
 * **The rejections**: the module's operators without the builtin, `+` under the module (it is
@@ -96,16 +96,10 @@ symbols. -/
 example : Refutation.Checker.DefaultGraphSources.sources (registry := registry) =
     [registry_exposureGraphSource] ++ registry_headSources := rfl
 
-/-! The model has no bridge to the full attacker, and says why; nor from the textbook attacker. -/
+/-! The model has no bridge from the textbook attacker, and says why. -/
 
 /--
-info: "the model is over `diffie-hellman-additive`, for which the bridge to the full attacker has no law: the swap of stuck terms (`GTheory.SwapLaw`) is not proved for the module, and where the attacker's knowledge comes from would be the model's normal-construction evidence, which is a redundancy criterion and the module has none.  State its lemmas against the registry's attacker, over every trace: `ModuloTheory.Holds registry (tamarinFormula …)`"
--/
-#guard_msgs in
-#eval FullAttackerDiagnostic.why (registry := registry)
-
-/--
-info: "the bridge's swap of stuck terms has no requirements: the model is over `diffie-hellman-additive`, for which the bridge to the full attacker has no law: the swap of stuck terms (`GTheory.SwapLaw`) is not proved for the module, and where the attacker's knowledge comes from would be the model's normal-construction evidence, which is a redundancy criterion and the module has none.  State its lemmas against the registry's attacker, over every trace: `ModuloTheory.Holds registry (tamarinFormula …)`"
+info: "the bridge's swap of stuck terms has no requirements: the model is over `diffie-hellman-additive`, for which the swap of stuck terms has no law: it (`GTheory.SwapLaw`) is not proved for the module, and where the attacker's knowledge comes from would be the model's normal-construction evidence, which is a redundancy criterion and the module has none.  State its lemmas against the registry's attacker, over every trace: `ModuloTheory.Holds registry (tamarinFormula …)`"
 -/
 #guard_msgs in
 #eval TextbookDiagnostic.why (registry := registry)

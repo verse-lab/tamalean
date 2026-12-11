@@ -47,12 +47,11 @@ public import Tamalean.Test.Frontend.SpecialFacts
 public import Tamalean.Test.Frontend.SymbolEquality
 public import Tamalean.Test.Frontend.UnboundVariables
 public import Tamalean.Test.Frontend.XorModel
-public import Tamalean.Test.Textbook.DestructorConstructions.FullRegistry
+public import Tamalean.Test.Textbook.DestructorConstructions.Registry
 public import Tamalean.Test.Textbook.DestructorConstructions.Bridge
 public import Tamalean.Test.Textbook.DestructorConstructions.Multiset
 public import Tamalean.Test.Textbook.DestructorConstructions.Xor
 public import Tamalean.Test.Textbook.DestructorConstructions.DH
-public import Tamalean.Test.Textbook.DestructorConstructions.Tactics
 public import Tamalean.Test.Textbook.Frontend
 public import Tamalean.Test.Textbook.Bridge
 public import Tamalean.Test.Textbook.Tactics

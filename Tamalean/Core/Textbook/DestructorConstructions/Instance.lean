@@ -6,23 +6,21 @@ public import Tamalean.Core.Textbook.DestructorConstructions.Requirements
 public import Tamalean.Core.Textbook.DestructorConstructions.Inclusion
 
 /-!
-# The bridge's requirements, where the tactics find them
+# The requirements of the swap of stuck terms, on a registry built the standard way
 
-`certify`, `certify_all_traces` and the step tactics take a lemma stated against the full attacker
-(`GRuleRegistry.withDestructorConstructions`) to the registry's attacker through the bridge
-(`Bridge.lean`), which needs the model's `DestructorConstructions.Requirements`.  They find them
-as an instance of `FullAttackerRequirements`.
+The bridge from the textbook attacker (`Tamalean/Core/Textbook/Layers.lean`) passes through the
+split attacker with a construction rule for every destructor
+(`GRuleRegistry.withDestructorConstructions`), which needs the model's
+`DestructorConstructions.Requirements` (`Bridge.lean`).  The frontend proves them for every model
+it generates that meets them, without an equational builtin or over multiset union, xor or
+Diffie-Hellman, with ground equations or without, as a field of the model's
+`TextbookRequirements`.  Most of the check (`DestructorConstructions.okB`) holds of every registry
+built the standard way (`okB_of_default`), and the kernel decides the rest (`okRestB`).  For a
+model that fails it, the frontend records the requirements that fail
+(`DestructorConstructions.checks`, the parts of `okB`) in the model's `TextbookDiagnostic`.
 
-The frontend declares one for every model it generates that meets them, without an equational
-builtin or over multiset union, xor or Diffie-Hellman, with ground equations or without.
-Most of the check (`DestructorConstructions.okB`) holds of every registry built the standard way
-(`okB_of_default`), and the kernel decides the rest (`okRestB`).  For a model it declares none
-for, it records why as a `FullAttackerDiagnostic`: the requirements that fail
-(`DestructorConstructions.checks`, the parts of `okB`).  The tactics' refusal of a lemma over that
-model's full registry repeats it.
-
-A lemma proved against the full attacker is reused, in a proof the tactics make against the
-registry's attacker, as the lemma it implies there (`ReusableLemma.ofFullAttacker`).
+The destructors a formula applies (`TraceFormula.destructorNames`) are what the tactics name when
+they refuse a lemma whose formula is not constructor-only.
 -/
 
 public section
@@ -30,17 +28,6 @@ public section
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}
-
-/-- **A model's requirements for the bridge to its full attacker**, for the tactics to find by
-instance search: a lemma stated against `registry.withDestructorConstructions` is taken to
-`registry` through `ModuloTheory.holds_withDestructorConstructions_iff` with them. -/
-class FullAttackerRequirements (registry : GRuleRegistry Sig) where
-  requirements : DestructorConstructions.Requirements registry
-
-/-- **Why a model has no `FullAttackerRequirements`**, as the frontend recorded it: the tactics
-add it to their refusal of a lemma stated against the model's full attacker. -/
-class FullAttackerDiagnostic (registry : GRuleRegistry Sig) where
-  why : String
 
 namespace DestructorConstructions
 
@@ -273,31 +260,5 @@ def TraceFormula.destructorSymbols : TraceFormula Sig → List Sig.FunSym
 /-- Their names, each once, in order of first occurrence. -/
 def TraceFormula.destructorNames (φ : TraceFormula Sig) : List String :=
   φ.destructorSymbols.eraseDups.map Sig.funName
-
-/-! ## Reusing a lemma proved against the full attacker
-
-The tactics seed reusable lemmas into a refutation over the registry's traces
-(`ReusableLemma registry`).  A lemma proved against the full attacker holds against the registry's,
-for every formula (the inclusion), so it is reused there as it is stated. -/
-
-namespace ReusableLemma
-
-variable {registry : GRuleRegistry Sig}
-
-/-- **The lemma of a proved closed formula stated against the full attacker**, which is what
-`tamarinProperty` and the `.spthy` reader state: it holds against the registry's attacker
-(`ModuloTheory.holds_of_holds_withDestructorConstructions`), where the tactics reuse it. -/
-@[expose] def ofFullAttacker [ModuloTheory registry] {ψ : TraceFormula Sig}
-    (h : ModuloTheory.Holds registry.withDestructorConstructions ψ)
-    (hc : (ψ.toNNF true).closed = true := by decide) : ReusableLemma registry :=
-  ofModuloHolds (ModuloTheory.holds_of_holds_withDestructorConstructions h) hc
-
-/-- The lemma of a proof against the full attacker holds. -/
-theorem ofFullAttacker_holds [ModuloTheory registry] {ψ : TraceFormula Sig}
-    (h : ModuloTheory.Holds registry.withDestructorConstructions ψ)
-    (hc : (ψ.toNNF true).closed = true) : (ofFullAttacker h hc).Holds :=
-  ofModuloHolds_holds _ hc
-
-end ReusableLemma
 
 end Tamalean.Core

@@ -25,7 +25,8 @@ namespace Tamalean.Test.Spthy.GeneratedBinders
 
 /-! The declarations whose proofs and computations bind such variables are there. -/
 
-example : Tamalean.Core.DestructorConstructions.Requirements registry := registryFullAttacker
+example : Tamalean.Core.DestructorConstructions.Requirements registry :=
+  registryDestructorConstructions
 example : Tamalean.Core.Refutation.Search.SearchFacts registry := registry_searchFacts
 example : List (Tamalean.Core.Exposure.ExposureEntry protocolSig) := registry_headTable
 

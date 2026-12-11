@@ -6,9 +6,9 @@ public import Tamalean.Core.NonRedundant.Restrictions
 import Tamalean.Core.NonRedundant.TraceSurgery
 
 /-!
-# The bridge between the textbook attacker and the full attacker
+# The bridge between the textbook attacker and the split attacker with destructor constructions
 
-The textbook registry (`GRuleRegistry.textbook`) and the full registry
+The textbook registry (`GRuleRegistry.textbook`) and the registry with destructor constructions
 (`GRuleRegistry.withDestructorConstructions`) have the same lemmas, for every formula that
 mentions no `KU` action, guards its time quantifiers and is closed (`TraceFormula.bridgeableB`):
 
@@ -18,9 +18,9 @@ mentions no `KU` action, guards its time quantifiers and is closed (`TraceFormul
   other** (`TraceFormula.sat_textbook_iff`, `ModuloTheory.sat_textbook_iff`);
 
 and the same under restrictions (`ModuloTheory.holdsUnder_textbook_iff`,
-`ModuloTheory.satUnder_textbook_iff`).  For the formulas the full attacker's own bridge covers
-(`TraceFormula.stuckInvariantB`), the chain goes on to the registry's attacker, the one the
-prover searches (`ModuloTheory.holds_textbook_iff_registry`,
+`ModuloTheory.satUnder_textbook_iff`).  For the formulas the bridge of the split attacker with
+destructor constructions covers (`TraceFormula.stuckInvariantB`), the chain goes on to the
+registry's attacker, the one the prover searches (`ModuloTheory.holds_textbook_iff_registry`,
 `ModuloTheory.sat_textbook_iff_registry`).
 
 The proof puts the two simulations together (`Simulation.lean`, and `Unions.lean` for a model over
@@ -30,11 +30,11 @@ matched by traces of the other with the same labels once `KU` actions and silent
 those labels (`TraceFormula.evalT_congr_kuFreeLabels`,
 `GDetailedTrace.freshUnique_iff_kuFreeLabels`).
 
-The class keeps each of its clauses for a reason.  A formula with a `KU` action tells the two
-apart: `Ex #i. KU('a') @ #i` holds on a trace of the full registry (`pub` logs `KU('a')`) and on
-none of the textbook registry, which logs no `KU`.  An unguarded time quantifier can count the
-steps a simulation adds or drops.  A model has to meet `TextbookAttacker.okB`, decided once per
-model (`Requirements.lean`).
+The class keeps each of its clauses for a reason.  A formula with a `KU` action tells the two apart:
+`Ex #i. KU('a') @ #i` holds on a trace of the registry with destructor constructions (`pub` logs
+`KU('a')`) and on none of the textbook registry, which logs no `KU`.  An unguarded time quantifier
+can count the steps a simulation adds or drops.  A model has to meet `TextbookAttacker.okB`, decided
+once per model (`Requirements.lean`).
 -/
 
 public section
@@ -58,8 +58,8 @@ private theorem freshUnique_congr {dt dt' : GDetailedTrace Sig}
     (h : dt.kuFreeLabels = dt'.kuFreeLabels) : dt.FreshUnique ↔ dt'.FreshUnique := by
   rw [GDetailedTrace.freshUnique_iff_kuFreeLabels, GDetailedTrace.freshUnique_iff_kuFreeLabels, h]
 
-/-- **A bridgeable lemma that holds against the textbook attacker holds against the full
-attacker**, for every model that meets the requirement, over a union too. -/
+/-- **A bridgeable lemma that holds against the textbook attacker holds against the split attacker
+with destructor constructions**, for every model that meets the requirement, over a union too. -/
 theorem holds_of_holds_textbook (hok : TextbookAttacker.Ok registry E)
     (hE : IsNormalizingFor E registry.theory.normTerm) (hb : φ.bridgeableB = true)
     (h : φ.Holds registry.textbook) : φ.Holds registry.withDestructorConstructions := by
@@ -69,7 +69,7 @@ theorem holds_of_holds_textbook (hok : TextbookAttacker.Ok registry E)
     (h dt' htr' ((freshUnique_congr hlab).mpr hfu))
 
 /-- **The bridge for lemmas over every trace**: a bridgeable lemma holds against the textbook
-attacker exactly when it holds against the full attacker. -/
+attacker exactly when it holds against the split attacker with destructor constructions. -/
 theorem holds_textbook_iff (hok : TextbookAttacker.Ok registry E)
     (hu : TextbookAttacker.UnionLaws registry)
     (hE : IsNormalizingFor E registry.theory.normTerm) (hb : φ.bridgeableB = true) :
@@ -81,8 +81,8 @@ theorem holds_textbook_iff (hok : TextbookAttacker.Ok registry E)
     exact (evalT_congr_kuFreeLabels hb hlab _ _ _).mp
       (h dt' htr' ((freshUnique_congr hlab).mpr hfu))
 
-/-- **The bridge for exists-trace lemmas**: a bridgeable formula has a witness against the
-textbook attacker exactly when it has one against the full attacker. -/
+/-- **The bridge for exists-trace lemmas**: a bridgeable formula has a witness against the textbook
+attacker exactly when it has one against the split attacker with destructor constructions. -/
 theorem sat_textbook_iff (hok : TextbookAttacker.Ok registry E)
     (hu : TextbookAttacker.UnionLaws registry)
     (hE : IsNormalizingFor E registry.theory.normTerm) (hb : φ.bridgeableB = true) :
@@ -105,8 +105,8 @@ namespace ModuloTheory
 
 variable {registry : GRuleRegistry Sig} [M : ModuloTheory registry] {φ : TraceFormula Sig}
 
-/-- **A bridgeable lemma that holds against the textbook attacker holds against the full
-attacker, modulo the registry's equations**, over a union too. -/
+/-- **A bridgeable lemma that holds against the textbook attacker holds against the split attacker
+with destructor constructions, modulo the registry's equations**, over a union too. -/
 theorem holds_of_holds_textbook (hok : TextbookAttacker.okB registry (equations registry) = true)
     (hb : φ.bridgeableB = true) (h : Holds registry.textbook φ) :
     Holds registry.withDestructorConstructions φ :=
@@ -152,9 +152,11 @@ theorem _root_.Tamalean.Core.TraceFormula.bridgeableB_of_stuckInvariantB
   simp only [TraceFormula.stuckInvariantB, Bool.and_eq_true] at hφ
   exact hφ.1.1
 
-/-- **A stuck-invariant lemma holds against the textbook attacker exactly when it holds against
-the registry's attacker**, the one the prover searches: the textbook bridge followed by the full
-attacker's (`ModuloTheory.holds_withDestructorConstructions_iff`). -/
+/-- **A stuck-invariant lemma holds against the textbook attacker exactly when it holds against the
+registry's attacker**, the one the prover searches: the textbook bridge followed by the way back
+from the registry with destructor constructions
+(`ModuloTheory.holds_withDestructorConstructions_iff`).
+-/
 theorem holds_textbook_iff_registry
     (hok : TextbookAttacker.okB registry (equations registry) = true)
     (hu : TextbookAttacker.UnionLaws registry)
@@ -178,10 +180,10 @@ end ModuloTheory
 
 /-! ## Why the class has no `KU` action
 
-The textbook attacker logs no `KU` action, and the full attacker's `pub` does: the formula
-`Ex #i. KU(c) @ #i` has a witness against the full attacker and none against the textbook
-attacker (`ModuloTheory.sat_kuFormula_textbook_ne`), for every model that meets the
-requirement. -/
+The textbook attacker logs no `KU` action, and the `pub` of the split attacker with destructor
+constructions does: the formula `Ex #i. KU(c) @ #i` has a witness against the split attacker with
+destructor constructions and none against the textbook attacker
+(`ModuloTheory.sat_kuFormula_textbook_ne`), for every model that meets the requirement. -/
 
 namespace TextbookAttacker
 
@@ -235,7 +237,8 @@ theorem not_sat_kuFormula_textbook (c : String) :
   exact not_KU_of_steps hs _ (List.getElem_mem hlt) _ (by rwa [evalT_actKU'] at ha)
 
 omit [ModuloTheory registry] in
-/-- **The formula has a witness against the full attacker**: its `pub` step. -/
+/-- **The formula has a witness against the split attacker with destructor constructions**: its
+`pub` step. -/
 theorem sat_kuFormula_withDestructorConstructions (hpub : AttackerRules.pub Sig ∈ registry.rules)
     {c : String} (hc : registry.theory.normTerm (.const c) = .const c) :
     (kuFormula (Sig := Sig) c).Sat registry.withDestructorConstructions := by
@@ -260,9 +263,9 @@ theorem sat_kuFormula_withDestructorConstructions (hpub : AttackerRules.pub Sig 
 
 end TextbookAttacker
 
-/-- **The bridge fails for a formula with a `KU` action**: `Ex #i. KU(c) @ #i` has a witness
-against the full attacker and none against the textbook attacker, for every model that meets
-the requirement. -/
+/-- **The bridge fails for a formula with a `KU` action**: `Ex #i. KU(c) @ #i` has a witness against
+the split attacker with destructor constructions and none against the textbook attacker, for every
+model that meets the requirement. -/
 theorem ModuloTheory.sat_kuFormula_textbook_ne {registry : GRuleRegistry Sig}
     [M : ModuloTheory registry] {E : Equations Sig.toGTermSignature}
     (hok : TextbookAttacker.Ok registry E) (c : String) :
