@@ -41,18 +41,18 @@ variable {Sig : GProtocolSignature}
 rule of the registry with a `KD` conclusion is `irecv`, or has the destruction shape
 (`GProtocolRule.isDeconstruction`).  Then a `KD` premise ends a chain of deconstruction steps
 from a received output (`deconPath_of_premise`). -/
-def GRuleRegistry.kdFromOutputs (registry : GRuleRegistry Sig) : Prop :=
+def GRuleRegistry.kdFromOutputs (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop :=
   ∀ lr ∈ registry.rules, DeconstructionFirst.concludesKD lr.rule = true →
     lr = AttackerRules.irecv Sig ∨ lr.rule.isDeconstruction = true
 
 /-- Decidable form of `kdFromOutputs`.  A protocol rule concludes no `KD`, so it is a fact about
 the attacker's rules. -/
-def GRuleRegistry.kdFromOutputsB (registry : GRuleRegistry Sig) : Bool :=
+def GRuleRegistry.kdFromOutputsB (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Bool :=
   registry.rules.all fun lr =>
     !DeconstructionFirst.concludesKD lr.rule || decide (lr = AttackerRules.irecv Sig) ||
       lr.rule.isDeconstruction
 
-theorem GRuleRegistry.kdFromOutputs_of_B {registry : GRuleRegistry Sig}
+theorem GRuleRegistry.kdFromOutputs_of_B {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (h : registry.kdFromOutputsB = true) : registry.kdFromOutputs := by
   intro lr hlr hkd
   have hall := List.all_eq_true.mp h _ hlr
@@ -62,36 +62,36 @@ theorem GRuleRegistry.kdFromOutputs_of_B {registry : GRuleRegistry Sig}
 /-- **Every rule that concludes `KU p` logs the action `KU p`**: the attacker's `coerce`, `pub`,
 `gen_fresh` and construction rules do; protocol rules conclude no `KU`.  Then a `KU` in a state
 was logged before. -/
-def GRuleRegistry.kuLogged (registry : GRuleRegistry Sig) : Prop :=
+def GRuleRegistry.kuLogged (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop :=
   ∀ lr ∈ registry.rules, ∀ p : Sig.GTermPattern,
     GFactPattern.KU p ∈ lr.rule.conclusions → GActionPattern.KU p ∈ lr.rule.actions
 
 /-- Decidable form of `kuLogged`. -/
-def GRuleRegistry.kuLoggedB (registry : GRuleRegistry Sig) : Bool :=
+def GRuleRegistry.kuLoggedB (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Bool :=
   registry.rules.all fun lr => lr.rule.conclusions.all fun fp =>
     match fp with
     | .KU p => decide (GActionPattern.KU p ∈ lr.rule.actions)
     | _ => true
 
-theorem GRuleRegistry.kuLogged_of_B {registry : GRuleRegistry Sig}
+theorem GRuleRegistry.kuLogged_of_B {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (h : registry.kuLoggedB = true) : registry.kuLogged := by
   intro lr hlr p hp
   simpa using (List.all_eq_true.mp ((List.all_eq_true.mp h) lr hlr)) _ hp
 
 /-- **Every rule that logs the action `KU p` concludes `KU p`**.  Then a logged `KU` is in the
 state right after its step. -/
-def GRuleRegistry.kuConcluded (registry : GRuleRegistry Sig) : Prop :=
+def GRuleRegistry.kuConcluded (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop :=
   ∀ lr ∈ registry.rules, ∀ p : Sig.GTermPattern,
     GActionPattern.KU p ∈ lr.rule.actions → GFactPattern.KU p ∈ lr.rule.conclusions
 
 /-- Decidable form of `kuConcluded`. -/
-def GRuleRegistry.kuConcludedB (registry : GRuleRegistry Sig) : Bool :=
+def GRuleRegistry.kuConcludedB (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Bool :=
   registry.rules.all fun lr => lr.rule.actions.all fun ap =>
     match ap with
     | .KU p => decide (GFactPattern.KU p ∈ lr.rule.conclusions)
     | _ => true
 
-theorem GRuleRegistry.kuConcluded_of_B {registry : GRuleRegistry Sig}
+theorem GRuleRegistry.kuConcluded_of_B {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (h : registry.kuConcludedB = true) : registry.kuConcluded := by
   intro lr hlr p hp
   simpa using (List.all_eq_true.mp ((List.all_eq_true.mp h) lr hlr)) _ hp
@@ -99,18 +99,19 @@ theorem GRuleRegistry.kuConcluded_of_B {registry : GRuleRegistry Sig}
 /-- **Every rule that concludes an `In` is the attacker's `isend`**, `[KU x] --[K x]-> [In x]`.
 Protocol rules conclude no `In` (`conclusionsProtocolOnly`), so it is a fact about the attacker's
 rules.  Then a received message was sent by a step of `isend`, whose parameter is the message. -/
-def GRuleRegistry.inOnlyFromSend (registry : GRuleRegistry Sig) : Prop :=
+def GRuleRegistry.inOnlyFromSend (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop :=
   ∀ lr ∈ registry.rules, ∀ p : Sig.GTermPattern,
     GFactPattern.In p ∈ lr.rule.conclusions → lr = AttackerRules.isend Sig
 
 /-- Decidable form of `inOnlyFromSend`. -/
-def GRuleRegistry.inOnlyFromSendB (registry : GRuleRegistry Sig) : Bool :=
+def GRuleRegistry.inOnlyFromSendB (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : Bool :=
   registry.rules.all fun lr => lr.rule.conclusions.all fun fp =>
     match fp with
     | .In _ => decide (lr = AttackerRules.isend Sig)
     | _ => true
 
-theorem GRuleRegistry.inOnlyFromSend_of_B {registry : GRuleRegistry Sig}
+theorem GRuleRegistry.inOnlyFromSend_of_B {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (h : registry.inOnlyFromSendB = true) : registry.inOnlyFromSend := by
   intro lr hlr p hp
   simpa using (List.all_eq_true.mp ((List.all_eq_true.mp h) lr hlr)) _ hp
@@ -118,18 +119,18 @@ theorem GRuleRegistry.inOnlyFromSend_of_B {registry : GRuleRegistry Sig}
 /-- **Every rule that concludes an `Fr` is the attacker's `fr`**, `[] --[Fresh x]-> [Fr x]`.  Then
 a fresh name a step takes was generated by a step of `fr`, whose parameter is the name.  (Stronger
 than `frFromFresh`, which allows copies of `fr` under other names.) -/
-def GRuleRegistry.frOnlyFromFr (registry : GRuleRegistry Sig) : Prop :=
+def GRuleRegistry.frOnlyFromFr (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop :=
   ∀ lr ∈ registry.rules, ∀ p : Sig.GTermPattern,
     GFactPattern.Fr p ∈ lr.rule.conclusions → lr = AttackerRules.fr Sig
 
 /-- Decidable form of `frOnlyFromFr`. -/
-def GRuleRegistry.frOnlyFromFrB (registry : GRuleRegistry Sig) : Bool :=
+def GRuleRegistry.frOnlyFromFrB (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Bool :=
   registry.rules.all fun lr => lr.rule.conclusions.all fun fp =>
     match fp with
     | .Fr _ => decide (lr = AttackerRules.fr Sig)
     | _ => true
 
-theorem GRuleRegistry.frOnlyFromFr_of_B {registry : GRuleRegistry Sig}
+theorem GRuleRegistry.frOnlyFromFr_of_B {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (h : registry.frOnlyFromFrB = true) : registry.frOnlyFromFr := by
   intro lr hlr p hp
   simpa using (List.all_eq_true.mp ((List.all_eq_true.mp h) lr hlr)) _ hp
@@ -156,7 +157,7 @@ soundness: when the Boolean is `true`, the fact holds.
 
 A model registers an instance whose Booleans are literals (`RegistryEvidence.ofSplit`, which the
 frontend emits); every other registry has `RegistryEvidence.ofChecks`. -/
-class RegistryEvidence (registry : GRuleRegistry Sig) : Type where
+class RegistryEvidence (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Type where
   /-- Only `irecv` and the deconstruction rules conclude `KD`. -/
   kdFromOutputs : Bool
   /-- Every rule concluding `KU p` logs `KU p`. -/
@@ -179,7 +180,8 @@ class RegistryEvidence (registry : GRuleRegistry Sig) : Type where
 /-- **The checks, evaluated where they are read**: the record every registry has, at low
 priority.  A model's own instance, whose Booleans are literals, takes precedence; this one is for
 registries built by hand. -/
-instance (priority := low) RegistryEvidence.ofChecks (registry : GRuleRegistry Sig) :
+instance (priority := low) RegistryEvidence.ofChecks (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] :
     RegistryEvidence registry where
   kdFromOutputs := registry.kdFromOutputsB
   kuLogged := registry.kuLoggedB
