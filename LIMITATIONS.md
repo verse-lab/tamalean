@@ -795,7 +795,8 @@ module docs of `TamarinFrontend.lean` and `TamarinFile.lean` list every check.
   consequent is unguarded. A formula built with the constructors, or a hand-written list for
   `ModuloTheory.HoldsUnder`, is not checked; an unguarded one is read with time over `Nat`.
 - Error in both: an action or function applied to another number of arguments than `actionArity` or
-  `funArity` gives (it would match nothing and make the lemma vacuously true); a sort marker on a
+  `funArity` gives (it would match nothing and make the lemma vacuously true), but a function of
+  arity one applied to several (below); a sort marker on a
   variable of an equation (`f(g($x, y)) = y`), since Tamalean's equations carry no sorts; a
   builtin's function name (`inv`, `exp`, `one`, …) or infix operator in an equation, as in Tamarin;
   `Ku`, `KD` and `Ded` in a rule, and `Out`, `In` and `Fr` as a rule's action, as Tamarin's
@@ -803,6 +804,8 @@ module docs of `TamarinFrontend.lean` and `TamarinFile.lean` list every check.
 - Read as Tamarin reads them, in both: a special fact name in any capitalization (`OUT(t)` is the
   network fact `Out(t)`); a rule's `let` block, as one substitution in which a binding sees only
   the bindings before it (in `let a = h(b) b = 'c'`, `b` in `a`'s term is a variable of the rule);
+  a function of arity one applied to several arguments, which is applied to their tuple
+  (`h(a, b)` is `h(<a, b>)`; `tamarinProperty` keeps the error and asks for the tuple);
   a public name `' a'`, which is `'a'` (the blanks after the opening quote are skipped, those
   before the closing one kept), and `''`, which is an error.
 - Warning in both, as in Tamarin's wellformedness check: a rule variable that no premise binds

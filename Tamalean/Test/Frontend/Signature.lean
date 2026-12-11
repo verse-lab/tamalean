@@ -176,6 +176,21 @@ end
 example : FsRestated.axioms.map (·.rule.toString) =
     ["sdec(senc(?0, ?1), ?1) → ?0", "fst(pair(?0, ?1)) → ?0", "snd(pair(?0, ?1)) → ?1"] := rfl
 
+/-! A symbol of arity one applied to several arguments is applied to their tuple, as Tamarin
+reads it: `h(~m, ~k)` is `h(<~m, ~k>)`, in a rule and in an equation. -/
+
+tamarin_theory FsUnaryTuple
+builtins: hashing
+functions: second/1
+equations: second(h(x, y)) = y
+rule R: [ Fr(~k), Fr(~m) ] --> [ Out(h(~m, ~k)) ]
+end
+
+example : FsUnaryTuple.RRule.conclusions =
+    [.Out (.func .h [.func .pair [.metaVar ⟨1⟩, .metaVar ⟨0⟩]])] := rfl
+example : FsUnaryTuple.axioms.map (·.rule.toString) =
+    ["second(h(pair(?0, ?1))) → ?1", "fst(pair(?0, ?1)) → ?0", "snd(pair(?0, ?1)) → ?1"] := rfl
+
 /-! ## Rejections -/
 
 /--
@@ -197,12 +212,12 @@ rule R: [ Fr(~k), Fr(~m) ] --> [ Out(enc(~m, ~k)) ]
 end
 
 /--
-error: tamarin_theory: `h` is declared with arity 1 but applied to 2 argument(s)
+error: tamarin_theory: `senc` is declared with arity 2 but applied to 1 argument(s)
 -/
 #guard_msgs in
 tamarin_theory FsErrArity
-builtins: hashing
-rule R: [ Fr(~k), Fr(~m) ] --> [ Out(h(~m, ~k)) ]
+builtins: symmetric-encryption
+rule R: [ Fr(~k), Fr(~m) ] --> [ Out(senc(~m)) ]
 end
 
 /--

@@ -14,10 +14,12 @@ statements below, over `minimal.spthy`, where `Secret` is ternary and `senc` bin
 reads "a secret is never sent", which is false for `minimal.spthy` (after `Reveal_psk` the attacker
 sends its own nonce under the key).
 
-Tamarin's parser rejects a function symbol applied to another number of arguments (`lookupArity`
-and `naryOpApp`, `lib/theory/src/Theory/Text/Parser/Term.hs:61–99`), and its wellformedness check
-reports an action of a lemma used with another arity than in the rules (`factUsage`,
-`lib/theory/src/Theory/Tools/Wellformedness.hs:712–763`).
+Tamarin's parser rejects a function symbol of arity other than one applied to another number of
+arguments (`lookupArity` and `naryOpApp`, `lib/theory/src/Theory/Text/Parser/Term.hs:61–108`), and
+its wellformedness check reports an action of a lemma used with another arity than in the rules
+(`factUsage`, `lib/theory/src/Theory/Tools/Wellformedness.hs:712–763`).  It reads a symbol of
+arity one applied to several arguments as applied to their tuple (`h(a, b)` is `h(<a, b>)`); here
+that is an error which says to write the tuple.
 -/
 
 @[expose] public section
@@ -50,7 +52,7 @@ example : TraceFormula protocolSig :=
   tamarinFormula All a b #i. Running(a, b) @ #i ==> Ex #j. Reveal(a) @ #j
 
 /--
-error: `h` is a function symbol of arity 1, applied here to 2 argument(s) (Tamarin's parser rejects this)
+error: `h` is a function symbol of arity 1, applied here to 2 argument(s): Tamarin reads this as applied to the tuple of the arguments, which is written `⟨a, b⟩` here
 -/
 #guard_msgs in
 example : Prop := ModuloTheory.Holds registry

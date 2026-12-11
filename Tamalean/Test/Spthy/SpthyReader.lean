@@ -392,7 +392,7 @@ error: spthy/err_special.spthy:4:14: tamarin_theory: `Out` in a rule's premise; 
 tamarin_theory_file "spthy/err_special.spthy"
 
 /--
-error: spthy/err_brace_arity.spthy:5:38: tamarin_theory: `h` is declared with arity 1 but applied to 2 argument(s)
+error: spthy/err_brace_arity.spthy:5:38: tamarin_theory: `h` has arity 1, and only a symbol of arity 2 has the brace form `h{t}u` (Tamarin's parser rejects this)
 -/
 #guard_msgs in
 tamarin_theory_file "spthy/err_brace_arity.spthy"

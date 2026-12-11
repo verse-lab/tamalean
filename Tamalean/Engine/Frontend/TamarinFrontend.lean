@@ -58,7 +58,9 @@ Surface conventions:
 * `~x` fresh variable, `$x` public variable, `x` message variable.  Tamarin's indexed variables
   (`x.1`, the variable `x` with index `1`; `x.0` is `x`) are an error here, since Lean reads `x.1`
   as `x` followed by `.1`; the `.spthy` reader (`tamarin_theory_file`) reads them as Tamarin does;
-* `<a, b, c>` tuple (right-nested `pair`), `f(a, b)` application, `a ^ b` exponentiation,
+* `<a, b, c>` tuple (right-nested `pair`), `f(a, b)` application (a symbol of arity one applied
+  to several arguments is applied to their tuple, as Tamarin reads it: `h(a, b)` is
+  `h(<a, b>)`), `a ^ b` exponentiation,
   `let x = t in u` (inlined), and a rule's `let` block, applied as Tamarin applies it (`LetMap`:
   a binding sees only the bindings before it);
 * facts `Fr(t)`, `In(t)`, `Out(t)`, in any capitalization as in Tamarin (`OUT(t)` is `Out(t)`),
@@ -669,6 +671,26 @@ def rejectBuiltinInEquation (stx : Syntax) : GenM Unit := do
       throwErrorAt n[1] "tamarin_theory: `{op}` in an equation: `{sym}` is a builtin's symbol, \
         which Tamarin does not read in an equation"
 
+/-- **The arguments of an application `f(t⃗)` as Tamarin reads them**, for `f` of arity `n`
+(`stx` the `appT` node).  Tamarin parses the argument of a symbol of arity one as a tuple
+(`naryOpApp`, `lib/theory/src/Theory/Text/Parser/Term.hs:94–95`), so `h(a, b)` is `h(<a, b>)`.
+Any other number of arguments than `n` is an error, as in Tamarin.  So is the brace form `f{t⃗}u`
+of a symbol of arity other than two (`binaryAlgApp`, the same file, 117–120), which the `.spthy`
+reader marks by its `{`. -/
+def appArgs (stx : Syntax) (n : Nat) : GenM (Array Syntax) := do
+  let f := stx[0].getId.toString
+  let args := stx[2].getSepArgs
+  if stx[1].getAtomVal == "{" && n != 2 then
+    throwErrorAt stx[0] "tamarin_theory: `{f}` has arity {n}, and only a symbol of arity 2 has \
+      the brace form `{f}\{t}u` (Tamarin's parser rejects this)"
+  let args := if n == 1 && args.size > 1 then
+      #[(mkNode ``tupleT #[mkAtom "<", Syntax.mkSep args (mkAtom ","), mkAtom ">"]).raw]
+    else args
+  unless n == args.size do
+    throwErrorAt stx[0] "tamarin_theory: `{f}` is declared with arity {n} but applied to \
+      {args.size} argument(s)"
+  return args
+
 partial def genTerm (letMap : LetMap) (vars : Std.HashMap String Nat)
     (stx : Syntax) : GenM String := do
   match stx.getKind with
@@ -710,20 +732,14 @@ partial def genTerm (letMap : LetMap) (vars : Std.HashMap String Nat)
       return s!".const {s.quote}"
   | ``appT =>
       let f := stx[0].getId.toString
-      let args := stx[2].getSepArgs
       if let some op := infixOnly (← get).theory f then
         throwErrorAt stx[0] "tamarin_theory: `{f}(…)` is not Tamarin syntax under this builtin; \
           write it infix with `{op}`"
-      match (← get).funArity.get? f with
-      | none =>
-          throwErrorAt stx[0] "tamarin_theory: undeclared function symbol `{f}`; declare it \
-            with `functions: {f}/{args.size}` or with the builtin that provides it (Tamarin \
-            rejects undeclared symbols)"
-      | some n =>
-          unless n == args.size do
-            throwErrorAt stx[0] "tamarin_theory: `{f}` is declared with arity {n} but applied \
-              to {args.size} argument(s)"
-      let argStrs ← args.mapM (genTerm letMap vars ·)
+      let some n := (← get).funArity.get? f
+        | throwErrorAt stx[0] "tamarin_theory: undeclared function symbol `{f}`; declare it \
+            with `functions: {f}/{stx[2].getSepArgs.size}` or with the builtin that provides it \
+            (Tamarin rejects undeclared symbols)"
+      let argStrs ← (← appArgs stx n).mapM (genTerm letMap vars ·)
       return s!".func .{ctorId f} [{String.intercalate ", " argStrs.toList}]"
   | ``tupleT =>
       let elems := stx[1].getSepArgs
@@ -949,15 +965,11 @@ def genEq (lhs rhs : Syntax) : GenM (EqKind × String × String) := do
   unless lhs.getKind == ``appT do
     throwError "tamarin_theory: equation left-hand side must be a function application `f(…)`{indentD lhs}"
   let f := lhs[0].getId.toString
-  let args := lhs[2].getSepArgs
-  match (← get).funArity.get? f with
-  | none =>
-      throwErrorAt lhs[0] "tamarin_theory: undeclared function symbol `{f}` in an equation; \
-        declare it with `functions: {f}/{args.size}` (Tamarin rejects undeclared symbols)"
-  | some n =>
-      unless n == args.size do
-        throwErrorAt lhs[0] "tamarin_theory: `{f}` is declared with arity {n} but applied to \
-          {args.size} argument(s)"
+  let some n := (← get).funArity.get? f
+    | throwErrorAt lhs[0] "tamarin_theory: undeclared function symbol `{f}` in an equation; \
+        declare it with `functions: {f}/{lhs[2].getSepArgs.size}` (Tamarin rejects undeclared \
+        symbols)"
+  let args ← appArgs lhs n
   let bc := (← get).constIdents
   let argVars := (args.foldl (fun a s => foldVarsTerm bc {} s a) #[]).map (·.1)
   if let some c ← groundRhs? argVars rhs then

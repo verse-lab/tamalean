@@ -1,0 +1,23 @@
+theory UnaryTuple
+begin
+
+builtins: hashing
+functions: second/1
+
+/* Tamarin reads a function symbol of arity one applied to several arguments as applied to
+   their tuple: `h(a, b)` is `h(<a, b>)`, in rules, equations and lemmas alike. */
+
+equations: second(h(x, y)) = y
+
+rule Send:
+  [ Fr(~a), Fr(~b) ] --[ Sent(~a, ~b), Hashed(h(~a, ~b, 'tag')) ]-> [ Out(h(~a, ~b)) ]
+
+// the rule writes `h(~a, ~b, 'tag')`, the lemma `h(<a, <b, 'tag'>>)`
+lemma hashed_tuple:
+  "All a b #i. Sent(a, b) @ i ==> Ex #j. Hashed(h(<a, <b, 'tag'>>)) @ j"
+
+// the attacker opens `h(~a, ~b)` with the equation, which reads `second(h(<x, y>)) = y`
+lemma second_known:
+  exists-trace "Ex a b #i #j. Sent(a, b) @ i & K(b) @ j"
+
+end

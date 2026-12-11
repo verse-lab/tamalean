@@ -499,11 +499,15 @@ An action or a function symbol applied to another number of arguments than its a
 since `GActionPattern` and `GTermPattern` do not enforce arities.  Such an atom matches no action
 of a trace, so the lemma would hold vacuously.  So the two elaborators check every application
 against the signature's `actionArity` and `funArity`, as Tamarin does: its parser rejects a
-function symbol applied to another number of arguments (`lookupArity` and `naryOpApp`,
-`lib/theory/src/Theory/Text/Parser/Term.hs:61–99`), and its wellformedness check reports an action
-of a lemma used with another arity than in the rules (`factUsage`,
+function symbol of arity other than one applied to another number of arguments (`lookupArity` and
+`naryOpApp`, `lib/theory/src/Theory/Text/Parser/Term.hs:61–108`), and its wellformedness check
+reports an action of a lemma used with another arity than in the rules (`factUsage`,
 `lib/theory/src/Theory/Tools/Wellformedness.hs:712–763`, whose facts include the lemmas', line
-678).  The `.spthy` reader checks the same against its own tables (`genTerm`, `genFml`). -/
+678).  The `.spthy` reader checks the same against its own tables (`genTerm`, `genFml`).
+Tamarin's parser reads a symbol of arity one applied to several arguments as applied to their
+tuple: `h(a, b)` is `h(<a, b>)` (`naryOpApp`, lines 94–95).  The `.spthy` reader and
+`tamarin_theory` read it so too (`appArgs`).  Here it stays an error, which says to write the
+tuple: the elaboration writes the application before it knows the arity. -/
 
 /-- An application in a surface formula: the syntax to report at, the symbol as the elaboration
 names it, whether it is an action (else a function symbol), and its number of arguments. -/
@@ -560,7 +564,10 @@ def checkArities (sig : Expr) (apps : Array TamApp) : TermElabM Unit := do
       throwErrorAt app.ref "`{app.sym}` is {what} of arity {n}, applied here to {app.args} \
         argument(s){if app.action then ": an action atom with another number of arguments \
         matches no action of a trace, so the lemma would hold vacuously (Tamarin's \
-        wellformedness check reports it)" else " (Tamarin's parser rejects this)"}"
+        wellformedness check reports it)"
+        else if n == 1 && app.args > 1 then ": Tamarin reads this as applied to the tuple of \
+          the arguments, which is written `⟨a, b⟩` here"
+        else " (Tamarin's parser rejects this)"}"
 
 open Lean.Elab Lean.Elab.Term Lean.Meta in
 /-- The `GProtocolSignature` of a `TraceFormula` type, if it is known. -/

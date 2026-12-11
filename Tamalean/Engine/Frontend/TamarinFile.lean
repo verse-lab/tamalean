@@ -78,7 +78,9 @@ are skipped, as Tamarin's quote is a lexeme, so `' a'` is `'a'`; `''` is an erro
 `$x` public
 variables, indexed variables `x.1` (Tamarin's `indexedIdentifier`: the variable `x` with index
 `1`, another variable than `x`; the index is `0` by default, so `x.0` is `x`, and white space may
-stand around the `.`), `<a, b, c>` tuples, the brace form `f{t⃗}u` of a binary
+stand around the `.`), `<a, b, c>` tuples, a symbol of arity one applied to several arguments
+(as Tamarin parses it, applied to their tuple: `h(a, b)` is `h(<a, b>)`, in rules, equations and
+lemmas alike), the brace form `f{t⃗}u` of a binary
 symbol (`f(<t⃗>, u)`, or `f(t, u)` for one element, with `u` a term without infix operators:
 `senc{m}k ^ x` is `senc(m, k) ^ x`), the rule arrows `-->` and `--[ … ]->`, `let … in`
 blocks (applied as Tamarin applies them: a binding sees only the bindings before it,
@@ -113,7 +115,8 @@ it), and an error if no rule has it.  The built-in action `GAction.Fresh` that t
 
 Several of the lemma checks of Tamarin's wellformedness check are errors here: a variable no
 quantifier binds, a quantifier over fresh (`~x`) or public (`$x`) names, an action no rule has,
-an action or a function symbol applied to another number of arguments than its arity, a
+an action or a function symbol applied to another number of arguments than its arity (but a
+function symbol of arity one applied to several, which is applied to their tuple, as above), a
 reducible function symbol in a term (the head of an equation: a destructor such as `sdec` or
 `fst`, or a ground equation's head such as `verify`), and a formula that is not guarded
 (`formulaToGuarded`: every variable a quantifier binds, in the consequent and in nested
@@ -481,14 +484,14 @@ partial def pPrim : P Syntax := do
         return mkNode ``appT #[identOf t, atomOf o, commaSep args, atomOf c]
       if isSym o "{" then
         -- Tamarin's `f{t⃗}u` is `f(<t⃗>, u)` (`f(t, u)` for one element), with `u` a term
-        -- without infix operators: the same node as the application
+        -- without infix operators: the node of the application, whose `{` marks the brace
+        -- form, which only a binary symbol has (`appArgs`)
         discard advance
         let es ← sepBy1 pTerm
         let c ← expectSym "}"
         let arg := if h : es.size = 1 then es[0] else
           mkNode ``tupleT #[atomOf o "<", commaSep es, atomOf c ">"]
-        return mkNode ``appT #[identOf t, atomOf o "(", commaSep #[arg, ← pPrim],
-          atomOf c ")"]
+        return mkNode ``appT #[identOf t, atomOf o, commaSep #[arg, ← pPrim], atomOf c]
       return mkNode ``varT #[identOf (varTok t)]
   | .sym =>
       if t.val == "(" then
