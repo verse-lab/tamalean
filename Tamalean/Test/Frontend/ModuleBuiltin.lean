@@ -15,22 +15,22 @@ meta import Tamalean.Theories
 A small model over the module of group elements over the ring of exponents, with symmetric
 encryption on top, written in the `tamarin_theory` language:
 
-* **The symbols.**  `+`, `-`, `zero`, `*`, `one` (or `1`) for the ring of exponents, `^` for
+* **The symbols.**  `add(…)`, `-`, `zero`, `*`, `one` (or `1`) for the ring of exponents, `^` for
   exponentiation, `·` for the product of group elements and `DH_neutral` for its unit; `neg(…)`
-  and `gmult(…)` are the application spellings of `-` and `·`.  The examples check how they parse
-  and what they normalize to.
+  and `gmult(…)` are the application spellings of `-` and `·`.  The addition has no infix
+  operator: `+` is multiset union.  The examples check how they parse and what they normalize to.
 * **The carrier** is the module with the destructor equations on top (`RTheory.withDestructors`):
-  a ciphertext under `'g'^(x + y)` decrypts with `'g'^x · 'g'^y`, and under `('g'^x)^y` with
+  a ciphertext under `'g'^add(x, y)` decrypts with `'g'^x · 'g'^y`, and under `('g'^x)^y` with
   `('g'^y)^x`, but not with `'g'^x · 'g'^y`.
 * **What the model gets**: the theory-deconstruction rules for the eight symbols, the sources of
   the exposure analysis over every trace, no redundancy criteria (the frontend says so in an info)
   and no bridge to the full attacker (a diagnostic).  An exists-trace lemma, that the attacker
-  learns a message encrypted under `'g'^(~x + ~y)` from the two shares, is proved by `witness`:
+  learns a message encrypted under `'g'^add(~x, ~y)` from the two shares, is proved by `witness`:
   the attacker multiplies the shares and decrypts.
-* **The rejections**: the module's operators without the builtin, `exp(…)` written as an
-  application, a symbol of the module in an equation, and the module with another equational
-  builtin.
-* **The `.spthy` reader** reads the builtin too, with `+`, `neg(…)` and `gmult(…)`.
+* **The rejections**: the module's operators without the builtin, `+` under the module (it is
+  multiset union), `exp(…)` written as an application, a symbol of the module in an equation,
+  and the module with another equational builtin, `multiset` among them.
+* **The `.spthy` reader** reads the builtin too, with `add(…)`, `neg(…)` and `gmult(…)`.
 -/
 
 @[expose] public section
@@ -54,13 +54,13 @@ info: tamarin_theory: `registry` is over `diffie-hellman-module`, for which no r
 tamarin_theory FbMod
 builtins: diffie-hellman-module, symmetric-encryption
 rule Shares: [Fr(~x), Fr(~y), Fr(~m)] --[Secret(~m)]->
-  [Out(senc(~m, 'g'^(~x + ~y))), Out('g'^~x), Out('g'^~y)]
-rule Sum: [Fr(~x), Fr(~y)] --> [Out('g'^~x · 'g'^~y), Out('g'^(~y + ~x)), Out(gmult('g'^~y, 'g'^~x))]
+  [Out(senc(~m, 'g'^add(~x, ~y))), Out('g'^~x), Out('g'^~y)]
+rule Sum: [Fr(~x), Fr(~y)] --> [Out('g'^~x · 'g'^~y), Out('g'^add(~y, ~x)), Out(gmult('g'^~y, 'g'^~x))]
 rule Key: [Fr(~x), Fr(~y)] --> [Out(('g'^~x)^~y), Out(('g'^~y)^~x), Out('g'^(~x * ~y))]
-rule Neg: [Fr(~x)] --> [Out(~x + -~x), Out(~x + neg(~x)), Out(zero), Out(-(-~x)), Out(~x)]
+rule Neg: [Fr(~x)] --> [Out(add(~x, -~x)), Out(add(~x, neg(~x))), Out(zero), Out(-(-~x)), Out(~x)]
 rule Unit: [Fr(~x)] --> [Out('g'^(~x * 1)), Out('g'^(~x * one)), Out('g'^~x), Out('g'^zero), Out(DH_neutral)]
 rule Dist: [Fr(~x)] --> [Out(('g' · 'h')^~x), Out('g'^~x · 'h'^~x)]
-rule Prec: [Fr(~x), Fr(~y)] --> [Out(-~x * ~y), Out('g'^~x · 'h'^~y + ~x)]
+rule Prec: [Fr(~x), Fr(~y)] --> [Out(-~x * ~y), Out('g'^~x · 'h'^~y * ~x)]
 end
 
 namespace FbMod
@@ -126,13 +126,13 @@ example : registry.theory.variants = [] := by decide +kernel
 
 /-! ## What the terms parse to and normalize to -/
 
-/-- `-x * y` is `(-x) * y`, and `·` binds tighter than `+`. -/
+/-- `-x * y` is `(-x) * y`, and `·` and `*` bind at one level, left-associative. -/
 example : PrecRule.conclusions =
     [.Out (.func .mult [.func .neg [.metaVar ⟨0⟩], .metaVar ⟨1⟩]),
-     .Out (.func .add [.func .gmult [.func .exp [.const "g", .metaVar ⟨0⟩],
+     .Out (.func .mult [.func .gmult [.func .exp [.const "g", .metaVar ⟨0⟩],
         .func .exp [.const "h", .metaVar ⟨1⟩]], .metaVar ⟨0⟩])] := by decide
 
-/-- The product of two shares is the power of the sum: `'g'^x · 'g'^y`, `'g'^(y + x)` and
+/-- The product of two shares is the power of the sum: `'g'^x · 'g'^y`, `'g'^add(y, x)` and
 `gmult('g'^y, 'g'^x)` are one term. -/
 example : (nfOuts registry.theory SumRule).eraseDups.length = 1 := by decide +kernel
 
@@ -142,7 +142,7 @@ example : (nfOuts registry.theory KeyRule).eraseDups.length = 1 := by decide +ke
 /-- …which is not the product of the shares. -/
 example : nfOuts registry.theory KeyRule ≠ nfOuts registry.theory SumRule := by decide +kernel
 
-/-- `x + -x`, `x + neg(x)` and `zero` are one term, and so are `-(-x)` and `x`. -/
+/-- `add(x, -x)`, `add(x, neg(x))` and `zero` are one term, and so are `-(-x)` and `x`. -/
 example : nfOuts registry.theory NegRule =
     [.func .zero [], .func .zero [], .func .zero [], .fresh 0, .fresh 0] := by decide +kernel
 
@@ -162,7 +162,7 @@ def cipher : protocolSig.GTerm := (nfOuts registry.theory SharesRule).headD (.co
 def shareProduct : protocolSig.GTerm := (nfOuts registry.theory SumRule).headD (.const "")
 def dhKey : protocolSig.GTerm := (nfOuts registry.theory KeyRule).headD (.const "")
 
-/-- **A ciphertext under `'g'^(x + y)` decrypts with `'g'^x · 'g'^y`.** -/
+/-- **A ciphertext under `'g'^add(x, y)` decrypts with `'g'^x · 'g'^y`.** -/
 example : registry.theory.normTerm (.func .sdec [cipher, shareProduct]) = .fresh 2 := by
   decide +kernel
 
@@ -180,7 +180,7 @@ def key : protocolSig.GTerm := .func .exp [.const "g", .func .add [x, y]]
 def c : protocolSig.GTerm := .func .senc [m, key]
 
 /-- The attacker receives the ciphertext and the shares, multiplies the shares (`ku_gmult`), which
-gives the key `'g'^(~x + ~y)` modulo the module, decrypts (`kd_sdec`) and sends the message. -/
+gives the key `'g'^add(~x, ~y)` modulo the module, decrypts (`kd_sdec`) and sends the message. -/
 def attack : List (Witness.StepD protocolSig) := Witness.ofNamed registry
   [("fr", [x]), ("fr", [y]), ("fr", [m]), ("Shares", [x, y, m]),
    ("irecv", [gx]), ("coerce", [gx]), ("irecv", [gy]), ("coerce", [gy]),
@@ -238,12 +238,23 @@ rule A: [Fr(~x)] --> [Out('g'^(-~x))]
 end
 
 /--
-error: tamarin_theory: infix `+` needs `builtins: multiset or diffie-hellman-module`
+error: tamarin_theory: infix `+` needs `builtins: multiset`
 -/
 #guard_msgs in
 tamarin_theory FbErrPlus
 builtins: diffie-hellman
 rule A: [Fr(~x), Fr(~y)] --> [Out(~x + ~y)]
+end
+
+/-! `+` is multiset union, also under the module, whose addition is `add(a, b)`. -/
+
+/--
+error: tamarin_theory: infix `+` is multiset union and needs `builtins: multiset`; under `builtins: diffie-hellman-module` the addition of exponents is written `add(a, b)`
+-/
+#guard_msgs in
+tamarin_theory FbErrPlusModule
+builtins: diffie-hellman-module
+rule A: [Fr(~x), Fr(~y)] --> [Out('g'^(~x + ~y))]
 end
 
 /--
@@ -275,10 +286,19 @@ builtins: diffie-hellman, diffie-hellman-module
 rule A: [Fr(~x)] --> [Out(~x)]
 end
 
+/--
+error: tamarin_theory: builtin `diffie-hellman-module` cannot be combined with `multiset`: at most one equational builtin per theory (combining their certificates is future work)
+-/
+#guard_msgs in
+tamarin_theory FbErrMset
+builtins: multiset, diffie-hellman-module
+rule A: [Fr(~x)] --> [Out(~x)]
+end
+
 /-! ## The `.spthy` reader
 
-`spthy/module_builtin.spthy` writes the builtin as a `.spthy` file does: `+` for `add`, and
-`neg(…)` and `gmult(…)` as applications.  Tamarin does not load it, since the builtin is not
+`spthy/module_builtin.spthy` writes the builtin as a `.spthy` file does: `add(…)`, `neg(…)`
+and `gmult(…)` as applications.  Tamarin does not load it, since the builtin is not
 Tamarin's. -/
 
 /--

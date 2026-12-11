@@ -114,9 +114,9 @@ end P
 
 **The module of group elements.** Besides Tamarin's builtins, both front ends know
 `builtins: diffie-hellman-module`: exponentiation over the commutative ring of exponents, with a
-product of group elements, so that `'g'^(x + y) = 'g'^x · 'g'^y`. Exponents are written with `+`,
-`-` (or `neg(…)`), `zero`, `*` and `one`, and the product of group elements with `·` (or
-`gmult(…)`). Tamarin has no such builtin, so a `.spthy` file with it does not load in Tamarin. No
+product of group elements, so that `'g'^add(x, y) = 'g'^x · 'g'^y`. Exponents are written with
+`add(…)`, `-` (or `neg(…)`), `zero`, `*` and `one`, and the product of group elements with `·` (or
+`gmult(…)`). `+` stays multiset union. Tamarin has no such builtin, so a `.spthy` file with it does not load in Tamarin. No
 redundancy criteria are proved for it: a model over it is declared without them, which the
 frontend says in an info, and its lemmas are stated against the registry's attacker and proved
 over every trace by `certify_all_traces`

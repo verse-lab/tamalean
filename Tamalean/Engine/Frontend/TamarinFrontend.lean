@@ -86,10 +86,11 @@ Surface conventions:
   - `multiset` — `Tamalean.Theories.Multiset.theory` (`a + b`, or the printed form `a ++ b`);
   - `diffie-hellman-module` — the module of group elements over the ring of exponents,
     `Tamalean.Theories.DHModule.theory`, which is no Tamarin builtin (symbols `add/2`, `neg/1`,
-    `zero/0`, `mult/2`, `one/0`, `exp/2`, `DH_neutral/0`, `gmult/2`; surface `a + b`, `-a` or
-    `neg(a)`, `zero`, `a * b`, `one` or `1`, `a ^ b`, `DH_neutral`, and `a · b` or `gmult(a, b)`
-    for the product of group elements).  `+` follows the model's one equational builtin: it is
-    the module's `add` here and multiset union under `multiset`.  `·` is no Tamarin token, so the
+    `zero/0`, `mult/2`, `one/0`, `exp/2`, `DH_neutral/0`, `gmult/2`; surface `add(a, b)`, `-a`
+    or `neg(a)`, `zero`, `a * b`, `one` or `1`, `a ^ b`, `DH_neutral`, and `a · b` or
+    `gmult(a, b)` for the product of group elements).  The addition of exponents has no infix
+    operator: `+` is multiset union only, and an error without `builtins: multiset`, which cannot
+    be combined with this builtin.  `·` is no Tamarin token, so the
     product of group elements cannot be read as anything Tamarin writes.  `-` is prefix only, and
     binds tighter than `*` and looser than `^`; Lean reads `--` as a comment, so a double negation
     is written `-(-a)`.  The name of the builtin is `moduleBuiltin`, its one spelling.
@@ -325,7 +326,7 @@ syntax:max (name := parenT) "(" tamarinTermParser ")" : tamt -- grouping
 syntax:60 (name := expT) tamt:60 " ^ " tamarinTerm61 : tamt   -- exponentiation
 syntax:50 (name := multT) tamt:50 " * " tamarinTerm51 : tamt  -- DH exponent product
 syntax:40 (name := xorT) tamt:40 " ⊕ " tamarinTerm41 : tamt   -- xor (Tamarin also `XOR`)
-syntax:30 (name := munT) tamt:30 " + " tamarinTerm31 : tamt   -- multiset union, or the module's `add`
+syntax:30 (name := munT) tamt:30 " + " tamarinTerm31 : tamt   -- multiset union
 syntax:30 (name := munT') tamt:30 " ++ " tamarinTerm31 : tamt -- multiset union (printed form)
 syntax:max (name := numT) num : tamt                          -- `1`, the DH unit
 -- The module's own operators (`builtins: diffie-hellman-module`): the product of group elements
@@ -649,23 +650,21 @@ def moduleSymbols : List (String × Nat) :=
   [("add", 2), ("neg", 1), ("zero", 0), ("mult", 2), ("one", 0), ("exp", 2), ("DH_neutral", 0),
     ("gmult", 2)]
 
-/-- An infix node's symbol, its surface operator, and the builtins that enable it, under the
-model's equational builtin `theory`.  `+` follows the builtin, since a model has at most one: it
-is multiset union under `multiset` and the module's `add` under `diffie-hellman-module`.  `^` and
-`*` are exponentiation and the product of exponents under both Diffie–Hellman builtins. -/
-def infixInfo (theory : Option String) (k : SyntaxNodeKind) : String × String × List String :=
+/-- An infix node's symbol, its surface operator, and the builtins that enable it.  `^` and `*`
+are exponentiation and the product of exponents under both Diffie–Hellman builtins.  `+` is
+multiset union only: the module's addition has no infix operator, and is written `add(a, b)`. -/
+def infixInfo (k : SyntaxNodeKind) : String × String × List String :=
   if k == ``expT then ("exp", "^", ["diffie-hellman", moduleBuiltin])
   else if k == ``multT then ("mult", "*", ["diffie-hellman", moduleBuiltin])
   else if k == ``xorT then ("xor", "⊕", ["xor"])
   else if k == ``gmultT then ("gmult", "·", [moduleBuiltin])
-  else if k == ``munT' then ("mun", "++", ["multiset"])
-  else if theory == some moduleBuiltin then ("add", "+", ["multiset", moduleBuiltin])
-  else ("mun", "+", ["multiset", moduleBuiltin])
+  else ("mun", "+", ["multiset"])
 
 /-- Under an equational builtin, its binary symbols that Tamarin writes infix are written infix
 only (Tamarin rejects `exp(a, b)`, `mult(a, b)`): the operator to suggest instead, if `f` is one.
-The module's own symbols, `add`, `neg` and `gmult`, have no Tamarin spelling to follow, and may
-also be written as applications (`gmult(a, b)`), which is how a `.spthy` file writes them. -/
+The module's own symbols have no Tamarin spelling to follow: `add` is written as an application
+only (`add(a, b)`, since `+` is multiset union), and `neg` and `gmult` may also be written as
+applications (`neg(a)`, `gmult(a, b)`), which is how a `.spthy` file writes them. -/
 def infixOnly (theory : Option String) (f : String) : Option String :=
   match theory, f with
   | some "diffie-hellman", "exp" => some "^"
@@ -729,7 +728,7 @@ def rejectBuiltinInEquation (stx : Syntax) : GenM Unit := do
         outside it"
   for k in [``expT, ``multT, ``xorT, ``munT, ``munT', ``gmultT] do
     if let some n := (collectKind k stx)[0]? then
-      let (sym, op, _) := infixInfo theory k
+      let (sym, op, _) := infixInfo k
       throwErrorAt n[1] "tamarin_theory: `{op}` in an equation: `{sym}` is a builtin's symbol, \
         which Tamarin does not read in an equation"
   if let some n := (collectKind ``negT stx)[0]? then
@@ -799,8 +798,12 @@ partial def genTerm (letMap : LetMap) (vars : Std.HashMap String Nat)
         else return s!".func .pair [{← genTerm letMap vars elems[i]!}, {← nest (i + 1)}]"
       nest 0
   | ``expT | ``multT | ``xorT | ``munT | ``munT' | ``gmultT =>
-      let (sym, op, need) := infixInfo (← get).theory stx.getKind
+      let (sym, op, need) := infixInfo stx.getKind
       unless need.contains ((← get).theory.getD "") do
+        if sym == "mun" && (← get).theory == some moduleBuiltin then
+          throwErrorAt stx[1] "tamarin_theory: infix `{op}` is multiset union and needs \
+            `builtins: multiset`; under `builtins: {moduleBuiltin}` the addition of exponents is \
+            written `add(a, b)`"
         throwErrorAt stx[1] "tamarin_theory: infix `{op}` needs `builtins: {" or ".intercalate need}`"
       return s!".func .{sym} [{← genTerm letMap vars stx[0]}, {← genTerm letMap vars stx[2]}]"
   | ``negT =>

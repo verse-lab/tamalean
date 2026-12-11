@@ -1605,11 +1605,12 @@ identities specific to one `q` would change a protocol's verdict is not proved.
 `builtins: diffie-hellman-module` selects the module of group elements over the ring of exponents
 (`Tamalean.Theories.DHModule`, §7.2) in both front ends. It is not a Tamarin builtin: a `.spthy`
 file with it does not load in Tamarin. Its symbols are `add`, `neg`, `zero`, `mult`, `one`, `exp`,
-`DH_neutral` and `gmult`, written `+`, `-` (or `neg(…)`), `zero`, `*`, `one` (or `1`), `^`,
-`DH_neutral` and `·` (or `gmult(…)`). `+` is the module's `add`, since a model has one equational
-builtin, and multiset union under `multiset`. Inside Lean, `--` starts a comment, so a double
-negation is written `-(-x)`. The `.spthy` reader has no `-` and no `·`, and writes `neg(…)` and
-`gmult(…)`.
+`DH_neutral` and `gmult`, written `add(…)`, `-` (or `neg(…)`), `zero`, `*`, `one` (or `1`), `^`,
+`DH_neutral` and `·` (or `gmult(…)`). The addition has no infix operator: `+` is multiset union
+only, as in Tamarin, and is an error under this builtin, which cannot be combined with
+`multiset` (a model has at most one equational builtin). Inside Lean, `--` starts a comment, so a
+double negation is written `-(-x)`. The `.spthy` reader has no `-` and no `·`, and writes
+`neg(…)` and `gmult(…)`.
 
 A model over the module gets what a model over Diffie–Hellman gets, where it applies:
 

@@ -13,11 +13,11 @@ meta import Tamalean.Theories
 The protocol of `Examples/DH/dh.spthy` (signed Diffie–Hellman, from the artifact of Arquint et
 al., IEEE S&P 2023), over a richer equational theory: the module of group elements over the ring
 of exponents, the builtin `diffie-hellman-module` (`Tamalean.Theories.DHModule`).  Exponents form
-a commutative ring (`+`, `-`, `zero`, `*`, `one`, integer coefficients), group elements multiply
+a commutative ring (`add`, `-`, `zero`, `*`, `one`, integer coefficients), group elements multiply
 (`·`, with unit `DH_neutral`), and exponentiation is the scalar action:
 
     (x^y)^z = x^(y * z)          x^one = x
-    (x · y)^z = x^z · y^z        x^y · x^z = x^(y + z)
+    (x · y)^z = x^z · y^z        x^y · x^z = x^add(y, z)
     x^zero = DH_neutral          DH_neutral^x = DH_neutral
 
 Terms are untyped, there is no inverse of exponents, and no generator is singled out.
