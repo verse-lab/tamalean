@@ -1137,9 +1137,11 @@ checker accepts the plan with no obligation left in Lean's context (`leafPlanOf_
   by_induction`.
 
 **Instances.** MinimalPSK's nonce secrecy (`Tamalean/Test/Search/Completeness.lean`); the
-manual's `AlwaysStarts` (with and without `startsOnce`) and `BothStart`; WireGuard's `sources`,
-`loop_induction_resp`, `loop_induction_init` (step cases) and the negation of
-`first_message_exec` (`Tamalean/Examples/Native/WireGuard/Completeness.lean`); the seven lemmas of
+manual's `AlwaysStarts` (with and without `startsOnce`) and `BothStart`; WireGuard's seven lemmas
+(`Tamalean/Examples/Native/WireGuard/Completeness.lean`): `sources`, `loop_induction_resp` and
+`loop_induction_init` (step cases), the negation of `first_message_exec`, and `auth_resp`,
+`auth_init` and `forward_secrecy` with the two loop lemmas seeded, whose certificates are their
+theorems; the seven lemmas of
 `dh.spthy` (`Tamalean/Examples/DH/Completeness.lean`). A lemma with `KU` actions (WireGuard's
 `sources`, DH's `types`) is stated over the traces the criteria keep, not against the textbook
 attacker (§8). The WireGuard and DH instances hold modulo the gaps of their carriers.
