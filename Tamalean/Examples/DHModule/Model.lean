@@ -14,13 +14,13 @@ The protocol of `Examples/DH/dh.spthy` (signed Diffie–Hellman, from the artifa
 al., IEEE S&P 2023), over a richer equational theory, the builtin `diffie-hellman-additive`
 (`Tamalean.Theories.DHModule`): Diffie–Hellman with addition in the exponent (no Tamarin builtin)
 and a product of group elements, the module of group elements over the ring of exponents, without
-inverses of exponents.  Exponents form a commutative ring (`add`, `-`, `zero`, `*`, `one`,
+inverses of exponents.  Exponents form a commutative ring (`add`, `-`, `DH_zero`, `*`, `one`,
 integer coefficients), group elements multiply (`·`, with unit `DH_neutral`), and exponentiation
 is the scalar action:
 
     (x^y)^z = x^(y * z)          x^one = x
     (x · y)^z = x^z · y^z        x^y · x^z = x^add(y, z)
-    x^zero = DH_neutral          DH_neutral^x = DH_neutral
+    x^DH_zero = DH_neutral       DH_neutral^x = DH_neutral
 
 Terms are untyped, there is no inverse of exponents, and no generator is singled out.
 

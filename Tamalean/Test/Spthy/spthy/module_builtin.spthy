@@ -9,6 +9,6 @@ begin
 builtins: diffie-hellman-additive, symmetric-encryption
 
 rule Sum:
-  [ Fr(~x), Fr(~y) ] --> [ Out(gmult('g'^~x, 'g'^~y)), Out('g'^add(add(~y, ~x), neg(zero))) ]
+  [ Fr(~x), Fr(~y) ] --> [ Out(gmult('g'^~x, 'g'^~y)), Out('g'^add(add(~y, ~x), neg(DH_zero))) ]
 
 end

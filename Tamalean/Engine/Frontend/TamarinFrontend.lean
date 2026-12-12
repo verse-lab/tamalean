@@ -86,8 +86,8 @@ Surface conventions:
   - `diffie-hellman-additive` — Diffie–Hellman with addition in the exponent (no Tamarin builtin)
     and a product of group elements: the module of group elements over the ring of exponents,
     without inverses of exponents, `Tamalean.Theories.DHModule.theory` (symbols `add/2`, `neg/1`,
-    `zero/0`, `mult/2`, `one/0`, `exp/2`, `DH_neutral/0`, `gmult/2`; surface `add(a, b)`, `-a` or
-    `neg(a)`, `zero`, `a * b`, `one` or `1`, `a ^ b`, `DH_neutral`,
+    `DH_zero/0`, `mult/2`, `one/0`, `exp/2`, `DH_neutral/0`, `gmult/2`; surface `add(a, b)`, `-a` or
+    `neg(a)`, `DH_zero`, `a * b`, `one` or `1`, `a ^ b`, `DH_neutral`,
     and `a · b` or `gmult(a, b)` for the product of group elements).  The addition of exponents
     has no infix operator: `+` is multiset union only, and an error without `builtins: multiset`,
     which cannot be combined with this builtin.  `·` is no Tamarin token, so the product of group
@@ -98,7 +98,7 @@ Surface conventions:
   left-associative (`'g'^x^y` is `('g'^x)^y`).  An infix operator without its builtin, the
   function-call spelling of a builtin's infix symbol (`exp(a, b)`), more than one
   equational builtin (combining certificates is future work), and any other builtin name
-  are errors.  While a builtin is active its 0-ary symbols (`one`, `DH_neutral`, `zero`)
+  are errors.  While a builtin is active its 0-ary symbols (`one`, `DH_neutral`, `zero`, `DH_zero`)
   are constants, never rule variables;
 * **a model over `diffie-hellman-additive`** gets what a model over `diffie-hellman` gets, as far as
   it applies: the module's symbols, its carrier with the model's destructor and ground equations
@@ -467,8 +467,8 @@ structure Tables where
   /-- the (at most one) EQUATIONAL builtin: `diffie-hellman`, `xor`, `multiset` or
   `diffie-hellman-additive` (`additiveBuiltin`) -/
   theory : Option String := none
-  /-- identifiers that are 0-ary builtin symbols (`one`, `DH_neutral`, `zero`) while their
-  builtin is active — applications, never rule variables -/
+  /-- identifiers that are 0-ary builtin symbols (`one`, `DH_neutral`, `zero`, `DH_zero`) while
+  their builtin is active — applications, never rule variables -/
   builtinConsts : Std.HashSet String := {}
   /-- the equations the subterm-convergent builtins contribute, in order (`eqStx` nodes) -/
   builtinEqs : Array Syntax := #[]
@@ -652,10 +652,10 @@ Tamalean, and a `.spthy` file with it does not load in Tamarin. -/
 def additiveBuiltin : String := "diffie-hellman-additive"
 
 /-- The module's eight symbols, in the order of its `Symbols` (`Tamalean.Theories.DHModule`), each
-with its arity: the ring of exponents (`add`, `neg`, `zero`, `mult`, `one`), exponentiation
+with its arity: the ring of exponents (`add`, `neg`, `DH_zero`, `mult`, `one`), exponentiation
 (`exp`), the unit of group elements (`DH_neutral`) and their product (`gmult`). -/
 def moduleSymbols : List (String × Nat) :=
-  [("add", 2), ("neg", 1), ("zero", 0), ("mult", 2), ("one", 0), ("exp", 2), ("DH_neutral", 0),
+  [("add", 2), ("neg", 1), ("DH_zero", 0), ("mult", 2), ("one", 0), ("exp", 2), ("DH_neutral", 0),
     ("gmult", 2)]
 
 /-- An infix node's symbol, its surface operator, and the builtins that enable it.  `^` and `*`
@@ -1158,7 +1158,7 @@ def equationalBuiltin : String → Option (List (String × Nat) × List String)
             ["one", "DH_neutral"])
   | "xor" => some ([("xor", 2), ("zero", 0)], ["zero"])
   | "multiset" => some ([("mun", 2)], [])
-  | name => if name == additiveBuiltin then some (moduleSymbols, ["zero", "one", "DH_neutral"])
+  | name => if name == additiveBuiltin then some (moduleSymbols, ["DH_zero", "one", "DH_neutral"])
       else none
 
 /-- The *union* symbols of an equational builtin: associative and commutative, with no further
