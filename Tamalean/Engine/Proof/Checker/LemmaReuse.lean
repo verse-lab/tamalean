@@ -28,9 +28,8 @@ and `reuse` at any point of an interactive refutation.  A lemma that holds only 
 criteria keep (`ReusableLemma.HoldsOn`, a lemma about `KU` proved over them, say) is seeded apart,
 into refutations over those traces only: `certify … with_nonredundant [L]`, `certify_leaf …
 with_nonredundant [L]`, `reuse_nonredundant [L]` (`ReusableLemma.seedOn`); never by
-`certify_all_traces`.  A model registers the lemmas they seed
-by default with a `DefaultLemmas` instance (none by default); `… with lemmas` passes them
-explicitly instead.  A lemma the context already holds (a `reuse` before `certify_leaf`, say) is
+`certify_all_traces`.  A proof seeds exactly the lemmas its clauses list, and none without
+one.  A lemma the context already holds (a `reuse` before `certify_leaf`, say) is
 not seeded again (`seededIn`).  The step-by-step tactics seed nothing.
 
 A lemma proved under restrictions holds only on the traces they admit: it is not seeded, but
@@ -102,13 +101,5 @@ def seededFormulas (lemmas : List (ReusableLemma registry)) (ctx : Ctx Sig) :
     | _ => none
 
 end ReusableLemma
-
-/-- The lemmas `certify` and `certify_leaf` seed for a registry when no `with` clause gives them
-(none unless a model registers some).  Each needs a certificate (`CertifiedLemma`) when it is
-seeded. -/
-class DefaultLemmas (registry : GRuleRegistry Sig) where
-  lemmas : List (ReusableLemma registry)
-
-instance (priority := low) (registry : GRuleRegistry Sig) : DefaultLemmas registry := ⟨[]⟩
 
 end Tamalean.Core

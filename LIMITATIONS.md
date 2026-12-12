@@ -858,9 +858,15 @@ formula where it is in scope; none names restrictions.
 **`[reuse]` and `[sources]`.** A lemma proved under restrictions `Rs` is reused only where the
 statement's restrictions contain `Rs` as written (`ModuloTheory.HoldsUnder.reuse`), by `certify` and
 `certify_all_traces` before they enter it; `reuse`, `reuse_nonredundant` and `certify_leaf` refuse
-it. A file's `[reuse]` lemmas are reused automatically only in a theory with restrictions, without a
-`with` clause, and where a theorem of the same file proves them; otherwise list them with `with`.
-`[sources]` lemmas are not reused: source tables play their part (§2).
+it. A proof reuses exactly the lemmas of its `with` clause: unlike Tamarin, nothing is reused
+without one. For each lemma `l` of a file the reader emits `NAME.Lemmas.l.reused`, the all-traces
+`[reuse]` lemmas before `l` that Tamarin reuses in its proof (`[]` where there are none), and
+`certify with NAME.Lemmas.l.reused` is Tamarin's choice: each statement is taken with the theorem
+that proves it, and one no theorem proves yet is an error. Under restrictions such a lemma is
+added to the statement's restrictions; without, it is seeded as `with [ReusableLemma.ofTextbook …]`
+seeds it. A lemma's `hide_lemma=l` leaves `l` out of its list (`hide_lemma=ALL` every lemma), and
+the list of a `[sources]` lemma has only `[sources]` lemmas, as in Tamarin. A `[sources]` lemma
+without `reuse` is not reused: source tables play its part (§2).
 
 ## 6. Refutation plans and automation
 
@@ -962,7 +968,7 @@ Differences from Tamarin's `smartRanking` (`Tamalean/Engine/Search/TamarinRankin
 instantiated where an action matches their guard, as Tamarin reuses `[reuse]` lemmas.
 `with_nonredundant [L]` seeds lemmas that hold only on the traces the criteria keep
 (`ReusableLemma.HoldsOn`, such as a `KU` lemma proved by `certify`); `with` refuses those, and
-`certify_all_traces` and a goal entered over every trace take none (§8). A `DefaultLemmas` instance lists a model's default lemmas.
+`certify_all_traces` and a goal entered over every trace take none (§8). A proof seeds exactly the lemmas its clauses list, and none without one.
 
 **The solved check.** A leaf is *solved* when it passes `SolvedForm.solvedB`
 (`Tamalean/Engine/Search/SolvedCheck.lean`), a structural test, modeled on Tamarin's solved
