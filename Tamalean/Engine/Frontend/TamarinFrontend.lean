@@ -1252,8 +1252,8 @@ def builtinRTheory : Option String → String × String
       -- `_root_`: a model block whose namespace shadows `Tamalean.Theories.Xor` (a workaround
       -- once needed when this name was emitted without its two explicit arguments) must not
       -- capture it.
-      ("_root_.Tamalean.Theories.Xor.xorTheory .xor .zero",
-       "_root_.Tamalean.Theories.Xor.xorTheory_composable _ _")
+      ("_root_.Tamalean.Theories.Xor.rtheory .xor .zero",
+       "_root_.Tamalean.Theories.Xor.rtheory_composable _ _")
   | some "multiset" =>
       ("RTheory.ofAC (AC.acSpec₁ .mun)", "AC.ofAC_composable _")
   | some b =>
@@ -1279,8 +1279,8 @@ def normalTheory : Option String → Option (String × String)
       some ("Tamalean.Theories.DHGroup.rtheory theorySymbols",
         "Tamalean.Theories.DHGroup.rtheory_layerAtomsClosed theorySymbols")
   | some "xor" =>
-      some ("_root_.Tamalean.Theories.Xor.xorTheory (TSig := protocolSig.toGTermSignature) .xor .zero",
-        "_root_.Tamalean.Theories.Xor.xorTheory_layerAtomsClosed (Sig := protocolSig) .xor .zero")
+      some ("_root_.Tamalean.Theories.Xor.rtheory (TSig := protocolSig.toGTermSignature) .xor .zero",
+        "_root_.Tamalean.Theories.Xor.rtheory_layerAtomsClosed (Sig := protocolSig) .xor .zero")
   | _ => none
 
 /-- The rules of the model's layer of equations: its destructor equations (`destructors`), and with

@@ -16,7 +16,7 @@ open Tamalean.Core
 
 `xorTop_cert : NormalizerCert (xorEqs xr zr) (xorTop xr zr)` — and with it the three extra
 obligations of an `RTheory`: the weak freshness law (`xorTop_fresh_occurs`), AC-normal
-output (`xorTop_acNormal`), and sound clash gates (`xorGatedShape`).  `xorTheory xr zr`
+output (`xorTop_acNormal`), and sound clash gates (`xorGatedShape`).  `rtheory xr zr`
 packages them, with the group of xor (`xorGroup`: `⊕`, every element its own inverse, `zero`)
 and its law (`xorGroup_law`), by which the plan checker solves an equation between sums for a
 metavariable (`Reduction.solveFor`).
@@ -701,7 +701,7 @@ theorem xorGroup_degreeLaw : (xorGroup xr zr).DegreeLaw (norm (xorTop xr zr)) :=
 variable (xr zr) in
 /-- **xor as a rewrite theory modulo AC.**  It records the group of xor (`RTheory.groups`,
 `xorGroup`), with its law. -/
-def xorTheory : RTheory TSig where
+def rtheory : RTheory TSig where
   ac := AC.acSpec₁ xr
   rules := xorRules xr zr
   top := xorTop xr zr
@@ -719,6 +719,6 @@ def xorTheory : RTheory TSig where
     subst h
     exact ⟨xorGroup_law, xorGroup_degreeLaw, by simp [SymbolGroup.inTheory, xorGroup]⟩
 
-theorem xorTheory_rNorm (xr zr : TSig.FunSym) : (xorTheory xr zr).rNorm = xorNorm (TSig := TSig) xr zr := rfl
+theorem rtheory_rNorm (xr zr : TSig.FunSym) : (rtheory xr zr).rNorm = xorNorm (TSig := TSig) xr zr := rfl
 
 end Tamalean.Theories.Xor

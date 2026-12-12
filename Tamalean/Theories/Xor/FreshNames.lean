@@ -195,16 +195,16 @@ omit hS in
 at the head.** -/
 theorem destrTop_of_constructor (D : DestructorRules Sig.toGTermSignature) (f : Sig.FunSym)
     (args : List Sig.GTerm) :
-    destrTop (xorTheory xr zr) D f args = xorTop xr zr f args ∨
-      ∃ r ∈ D.rules, r.head = f ∧ ∃ τ, destrTop (xorTheory xr zr) D f args = r.rhs.eval τ := by
+    destrTop (rtheory xr zr) D f args = xorTop xr zr f args ∨
+      ∃ r ∈ D.rules, r.head = f ∧ ∃ τ, destrTop (rtheory xr zr) D f args = r.rhs.eval τ := by
   cases hr : D.ruleFor f with
-  | none => exact .inl (destrTop_of_none (xorTheory xr zr) D hr args)
+  | none => exact .inl (destrTop_of_none (rtheory xr zr) D hr args)
   | some r =>
       cases hm : dmatchList r.args args [] with
-      | none => exact .inl (destrTop_of_nomatch (xorTheory xr zr) D hr hm)
+      | none => exact .inl (destrTop_of_nomatch (rtheory xr zr) D hr hm)
       | some σ =>
           obtain ⟨hrm, hh⟩ := D.ruleFor_some hr
-          exact .inr ⟨r, hrm, hh, _, destrTop_of_match (xorTheory xr zr) D hr hm⟩
+          exact .inr ⟨r, hrm, hh, _, destrTop_of_match (rtheory xr zr) D hr hm⟩
 
 /-- **The carrier of a model over xor has the construction laws** (`GTheory.ConstructionLaws`):
 xor with the model's equations layered on it, its ground ones among them, whose right-hand sides
@@ -214,14 +214,14 @@ constructors at their arities (`hS`).  A destructor-free term normalizes, one ap
 time, by xor's normalizing constructor, which keeps terms constructible and without fresh names,
 or to a ground right-hand side. -/
 theorem constructionLaws_withDestructors (D : DestructorRules Sig.toGTermSignature)
-    (hc : (xorTheory xr zr).Composable) (hd : D.DisjointFrom (xorTheory xr zr))
+    (hc : (rtheory xr zr).Composable) (hd : D.DisjointFrom (rtheory xr zr))
     (hrhs : D.rhsConstructorB = true) :
     (GTheory.ofRTheory (Sig := Sig)
-      (RTheory.withDestructors (xorTheory xr zr) D hc hd)).ConstructionLaws := by
+      (RTheory.withDestructors (rtheory xr zr) D hc hd)).ConstructionLaws := by
   refine ⟨fun t => ?_, fun t => ?_⟩
   · change t.constructorOnly = true → t.wellFormed = true →
-      (norm (destrTop (xorTheory xr zr) D) t).constructorOnly = true ∧
-        (norm (destrTop (xorTheory xr zr) D) t).wellFormed = true
+      (norm (destrTop (rtheory xr zr) D) t).constructorOnly = true ∧
+        (norm (destrTop (rtheory xr zr) D) t).wellFormed = true
     induction t using GTerm.inductionOn with
     | fresh _ | const _ => intro hco hwf; exact ⟨hco, hwf⟩
     | func f args ih =>
@@ -240,7 +240,7 @@ theorem constructionLaws_withDestructors (D : DestructorRules Sig.toGTermSignatu
           obtain ⟨h1, h2, -⟩ := DestructorRules.rhsConstructorB_spec hrhs hr hf τ
           exact ⟨h1, h2⟩
   · change t.constructorOnly = true → t.freshFree = true →
-      (norm (destrTop (xorTheory xr zr) D) t).freshFree = true
+      (norm (destrTop (rtheory xr zr) D) t).freshFree = true
     induction t using GTerm.inductionOn with
     | fresh _ | const _ => intro _ hff; exact hff
     | func f args ih =>

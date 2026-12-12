@@ -203,46 +203,46 @@ omit hN hT
 
 /-! ## The destructor layer over xor -/
 
-variable (D : DestructorRules TSig) (hd : D.DisjointFrom (xorTheory xr zr))
+variable (D : DestructorRules TSig) (hd : D.DisjointFrom (rtheory xr zr))
 include hd
 
 /-- At a symbol of xor the destructor layer is xor's normalizer on the normalized arguments. -/
 theorem Nm_theory {f : TSig.FunSym} (hf : f = xr ∨ f = zr) (args : List (GTerm TSig)) :
     Bag.Nm xr zr D (.func f args) = xorTop xr zr f (args.map (Bag.Nm xr zr D)) := by
-  show norm (destrTop (xorTheory xr zr) D) (.func f args) = _
-  rw [norm_func, destrTop_of_none (xorTheory xr zr) D
-    (ruleFor_of_inTheory (xorTheory xr zr) D hd (by rcases hf with rfl | rfl <;> simp [xorTheory]))]
+  show norm (destrTop (rtheory xr zr) D) (.func f args) = _
+  rw [norm_func, destrTop_of_none (rtheory xr zr) D
+    (ruleFor_of_inTheory (rtheory xr zr) D hd (by rcases hf with rfl | rfl <;> simp [rtheory]))]
   rfl
 
 theorem Nm_idem (t : GTerm TSig) : Bag.Nm xr zr D (Bag.Nm xr zr D t) = Bag.Nm xr zr D t :=
-  norm_idempotent_of_topCanon (destrTop_topCanon _ D (xorTheory_composable xr zr) hd) t
+  norm_idempotent_of_topCanon (destrTop_topCanon _ D (rtheory_composable xr zr) hd) t
 
 end Swap
 
 /-! ## The carrier's law -/
 
 variable {Sig : GProtocolSignature} (xr zr : Sig.FunSym) (D : DestructorRules Sig.toGTermSignature)
-  (hd : D.DisjointFrom (xorTheory xr zr))
+  (hd : D.DisjointFrom (rtheory xr zr))
 
 /-- **The frontend's carrier for a model over xor meets the swap's law**, with xor's two symbols
 as its theory and no ground equation. -/
 theorem Swap.swapLaw (hxd : Sig.isDestructor xr = false) (hzd : Sig.isDestructor zr = false)
     (hDd : (D.rules.all fun r => Sig.isDestructor r.head) = true) :
-    (GTheory.ofRTheory (RTheory.withDestructors (xorTheory xr zr) D
-      (xorTheory_composable xr zr) hd)).SwapLaw (fun f => !(xorTheory xr zr).isOpaque f) [] where
+    (GTheory.ofRTheory (RTheory.withDestructors (rtheory xr zr) D
+      (rtheory_composable xr zr) hd)).SwapLaw (fun f => !(rtheory xr zr).isOpaque f) [] where
   fresh _ := rfl
   const _ := rfl
-  sub _ _ h _ ha := isNormalized_of_subterm (destrTop_topCanon _ D (xorTheory_composable xr zr) hd)
+  sub _ _ h _ ha := isNormalized_of_subterm (destrTop_topCanon _ D (rtheory_composable xr zr) hd)
     (.func ha (.refl _)) h
   shape := by simp
   theory_ctor f hf := by
-    have : f = xr ∨ f = zr := by simpa [xorTheory] using hf
+    have : f = xr ∨ f = zr := by simpa [rtheory] using hf
     rcases this with rfl | rfl
     · exact hxd
     · exact hzd
   ctor f hf hth args hargs := by
     left
-    have hop : (xorTheory xr zr).isOpaque f = true := by simpa using hth
+    have hop : (rtheory xr zr).isOpaque f = true := by simpa using hth
     have hDc : D.ruleFor f = none := by
       cases h : D.ruleFor f with
       | none => rfl
@@ -250,34 +250,34 @@ theorem Swap.swapLaw (hxd : Sig.isDestructor xr = false) (hzd : Sig.isDestructor
           obtain ⟨hr, rfl⟩ := D.ruleFor_some h
           rw [(List.all_eq_true.mp hDd) r hr] at hf
           cases hf
-    have hmap : args.map (norm (destrTop (xorTheory xr zr) D)) = args := by
+    have hmap : args.map (norm (destrTop (rtheory xr zr) D)) = args := by
       conv_rhs => rw [← List.map_id args]
       exact List.map_congr_left hargs
-    show norm (destrTop (xorTheory xr zr) D) (.func f args) = _
-    rw [norm_func, hmap, destrTop_of_none (xorTheory xr zr) D hDc]
-    exact top_opaque_id (xorTheory xr zr) hop fun a ha =>
-      canon_c_to_r (xorTheory xr zr) D hd ((hargs a ha : norm (destrTop (xorTheory xr zr) D) a = a) ▸
-        Normalization.canon_norm (destrTop_topCanon _ D (xorTheory_composable xr zr) hd) a)
+    show norm (destrTop (rtheory xr zr) D) (.func f args) = _
+    rw [norm_func, hmap, destrTop_of_none (rtheory xr zr) D hDc]
+    exact top_opaque_id (rtheory xr zr) hop fun a ha =>
+      canon_c_to_r (rtheory xr zr) D hd ((hargs a ha : norm (destrTop (rtheory xr zr) D) a = a) ▸
+        Normalization.canon_norm (destrTop_topCanon _ D (rtheory_composable xr zr) hd) a)
   complete := by simp
   theory f hf β hβ args hargs := by
-    have hTh : ∀ g, (g = xr ∨ g = zr) → (!(xorTheory xr zr).isOpaque g) = true := by
-      rintro g (rfl | rfl) <;> simp [xorTheory]
+    have hTh : ∀ g, (g = xr ∨ g = zr) → (!(rtheory xr zr).isOpaque g) = true := by
+      rintro g (rfl | rfl) <;> simp [rtheory]
     exact Swap.swap_theory xr zr (Bag.canon_Nm xr zr D hd)
       (fun _ hg => Swap.Nm_theory xr zr D hd hg) (Swap.Nm_idem xr zr D hd)
       (fun g hg => hβ g (hTh g hg)) f
-      (by simpa [xorTheory] using hf) args hargs
+      (by simpa [rtheory] using hf) args hargs
 
 omit hd in
 /-- A destructor is opaque to xor: xor's two symbols are constructors. -/
 theorem Swap.opaque_of_destructor (hxd : Sig.isDestructor xr = false)
     (hzd : Sig.isDestructor zr = false) {f : Sig.FunSym} (hf : Sig.isDestructor f = true) :
-    (xorTheory xr zr).isOpaque f = true := by
-  cases h : (xorTheory xr zr).isOpaque f with
+    (rtheory xr zr).isOpaque f = true := by
+  cases h : (rtheory xr zr).isOpaque f with
   | true => rfl
   | false =>
       have : f = xr ∨ f = zr := by
-        have h' : (!(xorTheory xr zr).isOpaque f) = true := by rw [h]; rfl
-        simpa [xorTheory] using h'
+        have h' : (!(rtheory xr zr).isOpaque f) = true := by rw [h]; rfl
+        simpa [rtheory] using h'
       rcases this with rfl | rfl
       · rw [hxd] at hf; cases hf
       · rw [hzd] at hf; cases hf
@@ -289,8 +289,8 @@ swap's law (`Swap.swapLaw`). -/
 theorem Swap.destructorNormal (hxd : Sig.isDestructor xr = false)
     (hzd : Sig.isDestructor zr = false)
     (hDd : (D.rules.all fun r => Sig.isDestructor r.head) = true) :
-    (GTheory.ofRTheory (RTheory.withDestructors (xorTheory xr zr) D
-      (xorTheory_composable xr zr) hd)).DestructorNormal D :=
+    (GTheory.ofRTheory (RTheory.withDestructors (rtheory xr zr) D
+      (rtheory_composable xr zr) hd)).DestructorNormal D :=
   GTheory.destructorNormal_withDestructors _ D _ hd
     (fun _ hf => Swap.opaque_of_destructor xr zr hxd hzd hf)
     ⟨_, _, Swap.swapLaw xr zr D hd hxd hzd hDd⟩
@@ -304,15 +304,15 @@ theorem Swap.destructorNormal_addGround (hxd : Sig.isDestructor xr = false)
     (hDd : (D.rules.all fun r => Sig.isDestructor r.head) = true)
     (G : GroundRules Sig.toGTermSignature)
     (hnd : (D.rules ++ G.rules).Pairwise (fun a b => a.head ≠ b.head))
-    (hdE : (D.addGround G hnd).DisjointFrom (xorTheory xr zr))
+    (hdE : (D.addGround G hnd).DisjointFrom (rtheory xr zr))
     (hshape : G.rules.all GRewriteRule.groundShapeB = true) :
-    (GTheory.ofRTheory (RTheory.withDestructors (xorTheory xr zr) (D.addGround G hnd)
-      (xorTheory_composable xr zr) hdE)).DestructorNormal D :=
-  have hTh : ∀ g, (!(xorTheory xr zr).isOpaque g) = true → (g = xr ∨ g = zr) := fun g hg => by
-    simpa [xorTheory] using hg
-  have hTh' : ∀ g, (g = xr ∨ g = zr) → (!(xorTheory xr zr).isOpaque g) = true := by
-    rintro g (rfl | rfl) <;> simp [xorTheory]
-  have h := GTheory.swapLaw_addGround (xorTheory xr zr) D G hnd (xorTheory_composable xr zr) hdE
+    (GTheory.ofRTheory (RTheory.withDestructors (rtheory xr zr) (D.addGround G hnd)
+      (rtheory_composable xr zr) hdE)).DestructorNormal D :=
+  have hTh : ∀ g, (!(rtheory xr zr).isOpaque g) = true → (g = xr ∨ g = zr) := fun g hg => by
+    simpa [rtheory] using hg
+  have hTh' : ∀ g, (g = xr ∨ g = zr) → (!(rtheory xr zr).isOpaque g) = true := by
+    rintro g (rfl | rfl) <;> simp [rtheory]
+  have h := GTheory.swapLaw_addGround (rtheory xr zr) D G hnd (rtheory_composable xr zr) hdE
     hDd hshape (fun _ hf => Swap.opaque_of_destructor xr zr hxd hzd hf)
     (fun f hf β hβ args hargs =>
       Swap.swap_theory xr zr (Bag.canon_Nm xr zr _ hdE) (fun _ hg => Swap.Nm_theory xr zr _ hdE hg)

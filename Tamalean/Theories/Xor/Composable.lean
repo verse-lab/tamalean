@@ -10,7 +10,7 @@ public import Mathlib.Data.Finset.Basic
 /-!
 # xor is composable
 
-`xorTheory xr zr` satisfies the destructor layer's `Composable` obligations, so
+`rtheory xr zr` satisfies the destructor layer's `Composable` obligations, so
 `builtins: xor` combines with a model's own destructor equations.
 -/
 
@@ -67,16 +67,16 @@ theorem subterm_encode (l : List (GTerm TSig)) (u : GTerm TSig) (h : u.IsSubterm
       · exact Or.inr (Or.inr ⟨c, by simp, h'⟩)
       · exact Or.inr (Or.inr ⟨e, by simp [he], hue⟩)
 
-theorem xorTheory_alien_subterm :
-    ∀ f, (xorTheory xr zr).isOpaque f = false → ∀ (args : List (GTerm TSig)) (u : GTerm TSig),
-      u.IsSubterm ((xorTheory xr zr).top f args) →
-      (∀ g bs, u = .func g bs → (xorTheory xr zr).isOpaque g = true) →
+theorem rtheory_alien_subterm :
+    ∀ f, (rtheory xr zr).isOpaque f = false → ∀ (args : List (GTerm TSig)) (u : GTerm TSig),
+      u.IsSubterm ((rtheory xr zr).top f args) →
+      (∀ g bs, u = .func g bs → (rtheory xr zr).isOpaque g = true) →
       ∃ a ∈ args, u.IsSubterm a := by
   intro f hf args u hu halien
   have hf' : f = xr ∨ f = zr := by
     by_cases h : f = xr
     · exact Or.inl h
-    · right; simpa [xorTheory, h] using hf
+    · right; simpa [rtheory, h] using hf
   by_cases hfx : f = xr ∧ args.length = 2
   · obtain ⟨hfx1, hl⟩ := hfx
     subst f
@@ -85,8 +85,8 @@ theorem xorTheory_alien_subterm :
         change u.IsSubterm (xorTop xr zr xr [a, b]) at hu
         rw [xorTop_xr] at hu
         rcases subterm_encode xr zr _ u hu with ⟨bs, rfl⟩ | rfl | ⟨e, he, hue⟩
-        · have := halien xr bs rfl; simp [xorTheory] at this
-        · have := halien zr [] rfl; simp [xorTheory] at this
+        · have := halien xr bs rfl; simp [rtheory] at this
+        · have := halien zr [] rfl; simp [rtheory] at this
         · have hmem := mem_of_mem_parity he
           rcases List.mem_append.mp hmem with h' | h'
           · exact ⟨a, by simp, hue.trans (isSubterm_of_mem_xflat h')⟩
@@ -99,14 +99,14 @@ theorem xorTheory_alien_subterm :
         rw [hf] at this; cases this
     | func ha hsub => exact ⟨_, ha, hsub⟩
 
-theorem xorTheory_equations_inTheory :
-    ∀ e ∈ (xorTheory xr zr).equations,
-      patInTheory (xorTheory xr zr).isOpaque e.1 = true ∧
-        patInTheory (xorTheory xr zr).isOpaque e.2 = true := by
+theorem rtheory_equations_inTheory :
+    ∀ e ∈ (rtheory xr zr).equations,
+      patInTheory (rtheory xr zr).isOpaque e.1 = true ∧
+        patInTheory (rtheory xr zr).isOpaque e.2 = true := by
   intro e he
-  have hin : ∀ g, (g = xr ∨ g = zr) → (xorTheory xr zr).isOpaque g = false := by
-    rintro g (rfl | rfl) <;> simp [xorTheory]
-  simp only [RTheory.equations, xorTheory, List.mem_append] at he
+  have hin : ∀ g, (g = xr ∨ g = zr) → (rtheory xr zr).isOpaque g = false := by
+    rintro g (rfl | rfl) <;> simp [rtheory]
+  simp only [RTheory.equations, rtheory, List.mem_append] at he
   rcases he with he | he
   · simp only [AC.ACSpec.equations, AC.acSpec₁, List.flatMap_cons, List.flatMap_nil,
       List.append_nil, AC.SpineDecl.equations, Spine.swapEq, List.mem_append,
@@ -118,9 +118,9 @@ theorem xorTheory_equations_inTheory :
       simp [patInTheory, patInTheoryList, hin xr (Or.inl rfl), hin zr (Or.inr rfl)]
 
 /-- **xor is composable.** -/
-theorem xorTheory_composable : (xorTheory xr zr).Composable where
+theorem rtheory_composable : (rtheory xr zr).Composable where
   topCanon := xorTop_topCanon xr zr
-  alien_subterm := xorTheory_alien_subterm xr zr
-  equations_inTheory := xorTheory_equations_inTheory xr zr
+  alien_subterm := rtheory_alien_subterm xr zr
+  equations_inTheory := rtheory_equations_inTheory xr zr
 
 end Tamalean.Theories.Xor

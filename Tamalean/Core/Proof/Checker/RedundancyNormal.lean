@@ -55,7 +55,7 @@ normalized to a term that is no longer an application of a symbol of the theory 
   whose symbols are constructors that are not argument-wise and have the theory's deconstruction
   rule at every argument position (all decided by the kernel, `okB`), the carrier's layer-atom law
   (`GTheory.LayerAtomsLaw`), proved once per theory (`Tamalean.Theories.DHGroup.rtheory_layerAtomsClosed`,
-  `Tamalean.Theories.Xor.xorTheory_layerAtomsClosed`) and lifted through the model's destructors
+  `Tamalean.Theories.Xor.rtheory_layerAtomsClosed`) and lifted through the model's destructors
   and ground equations (`RTheory.withDestructors_layerAtomsLaw`), and that the carrier keeps every
   other constructor's root off the layer (`GTheory.OffLayerRoots`: argument-wise there,
   `offLayerRoots_of_argwise`, or a ground head, which normalizes to itself or to a constant,

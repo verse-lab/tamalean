@@ -34,28 +34,28 @@ variable {TSig : GTermSignature} (xr zr : TSig.FunSym)
 
 namespace Bag
 
-variable (D : DestructorRules TSig) (hd : D.DisjointFrom (xorTheory xr zr))
+variable (D : DestructorRules TSig) (hd : D.DisjointFrom (rtheory xr zr))
 
 /-- The combined normalizer (what `GTheory.ofRTheory rtheory` normalizes with). -/
-abbrev Nm : GTerm TSig → GTerm TSig := norm (destrTop (xorTheory xr zr) D)
+abbrev Nm : GTerm TSig → GTerm TSig := norm (destrTop (rtheory xr zr) D)
 
-theorem xr_not_opaque : (xorTheory xr zr).isOpaque xr = false := by
-  simp [xorTheory]
+theorem xr_not_opaque : (rtheory xr zr).isOpaque xr = false := by
+  simp [rtheory]
 
 include hd in
 /-- Every combined normal form is xor-canonical. -/
 theorem canon_Nm (t : GTerm TSig) : Canon xr zr (Nm xr zr D t) := by
-  have h := Normalization.canon_norm (destrTop_topCanon (xorTheory xr zr) D (xorTheory_composable xr zr) hd) t
+  have h := Normalization.canon_norm (destrTop_topCanon (rtheory xr zr) D (rtheory_composable xr zr) hd) t
   exact (canon_iff xr zr _).mpr
-    (canon_c_to_r (xorTheory xr zr) D hd h)
+    (canon_c_to_r (rtheory xr zr) D hd h)
 
 include hd in
 /-- At `xr` the combined normalizer is `xorTop` on the normalized arguments. -/
 theorem Nm_xor (a b : GTerm TSig) :
     Nm xr zr D (.func xr [a, b]) = xorTop xr zr xr [Nm xr zr D a, Nm xr zr D b] := by
-  show norm (destrTop (xorTheory xr zr) D) (.func xr [a, b]) = _
-  rw [norm_func, destrTop_of_none (xorTheory xr zr) D
-    (ruleFor_of_inTheory (xorTheory xr zr) D hd
+  show norm (destrTop (rtheory xr zr) D) (.func xr [a, b]) = _
+  rw [norm_func, destrTop_of_none (rtheory xr zr) D
+    (ruleFor_of_inTheory (rtheory xr zr) D hd
       (xr_not_opaque xr zr))]
   rfl
 
