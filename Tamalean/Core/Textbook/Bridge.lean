@@ -49,8 +49,8 @@ variable {Sig : GProtocolSignature}
 
 namespace TraceFormula
 
-variable {registry : GRuleRegistry Sig} {E : Equations Sig.toGTermSignature}
-  {φ : TraceFormula Sig}
+variable {registry : GRuleRegistry Sig} [ModuloTheory registry]
+  {E : Equations Sig.toGTermSignature} {φ : TraceFormula Sig}
 
 /-- Two traces with the same labels once `KU` actions and silent steps are dropped are both
 fresh-unique or neither is. -/
@@ -187,7 +187,7 @@ namespace TextbookAttacker
 
 open DeconstructionFirst
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [ModuloTheory registry]
 
 /-- An action pattern other than a `KU` pattern evaluates to no `KU` action. -/
 theorem evalT_ne_KU {A : GActionPattern Sig} (hA : ∀ p, A ≠ .KU p) {T : GTheory Sig}
@@ -199,11 +199,10 @@ theorem evalT_ne_KU {A : GActionPattern Sig} (hA : ∀ p, A ≠ .KU p) {T : GThe
 none, and a protocol rule logs only protocol actions. -/
 theorem actions_not_KU {lr : GLawfulProtocolRule Sig} (hmem : lr ∈ registry.textbook.rules) :
     ∀ A ∈ lr.rule.actions, ∀ p, A ≠ .KU p := by
-  rcases registry.mem_textbook.mp hmem with h | h | ⟨-, hr⟩
-  · rcases (mem_rules Sig).mp h with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩ <;>
+  rcases registry.mem_textbook.mp hmem with h | ⟨S, -, rfl⟩ | ⟨-, hr⟩
+  · rcases (mem_rules_nil Sig).mp h with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩ <;>
       simp [AttackerRules.fr, recv, send, pub, fresh, apply, applyRule]
-  · obtain ⟨u, -, har, rfl⟩ := GRuleRegistry.mem_takeApartRules.mp h
-    simp [takeApart, takeApartRule]
+  · simp [takeApart]
   · intro A hA p hAp
     have h := GProtocolRule.actionsProtocolOnly_of_valid (hr ▸ lr.valid)
     simp only [GProtocolRule.actionsProtocolOnly, List.all_eq_true] at h
@@ -235,6 +234,7 @@ theorem not_sat_kuFormula_textbook (c : String) :
   simp only [TimeValuation.set, ↓reduceIte] at hlt ha
   exact not_KU_of_steps hs _ (List.getElem_mem hlt) _ (by rwa [evalT_actKU'] at ha)
 
+omit [ModuloTheory registry] in
 /-- **The formula has a witness against the full attacker**: its `pub` step. -/
 theorem sat_kuFormula_withDestructorConstructions (hpub : AttackerRules.pub Sig ∈ registry.rules)
     {c : String} (hc : registry.theory.normTerm (.const c) = .const c) :

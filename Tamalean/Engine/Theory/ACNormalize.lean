@@ -123,6 +123,29 @@ def acSpec₁ (f : TSig.FunSym) : ACSpec TSig where
 
 end Tamalean.Core.AC
 
+namespace Tamalean.Theories.Multiset
+
+open Tamalean.Core
+
+/-- **The symbol of the multiset theory**: the union `mun`, binary (`by rfl` at a concrete
+signature), associative and commutative with no further equation (`AC.acSpec₁ mun`).  The theory
+names it, as the Diffie–Hellman theory names its symbols (`DHGroup.Symbols`), and the equations a
+registry's statements are about list it among their union symbols (`ModuloTheory.unions`). -/
+structure Symbols (TSig : GTermSignature) where
+  /-- the union -/
+  mun : TSig.FunSym
+  /-- it is binary -/
+  arity : TSig.funArity mun = 2
+
+/-- Two records are equal when their symbols are. -/
+instance {TSig : GTermSignature} : DecidableEq (Symbols TSig) := fun a b =>
+  if h : a.mun = b.mun then
+    isTrue (by cases a; cases b; cases h; rfl)
+  else
+    isFalse fun e => h (e ▸ rfl)
+
+end Tamalean.Theories.Multiset
+
 namespace Tamalean.Core.AC
 
 open Tamalean.Core Tamalean.Core.TermOrder Tamalean.Core.Sorted Tamalean.Core.Normalization

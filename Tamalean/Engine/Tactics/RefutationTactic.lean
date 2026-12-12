@@ -1096,12 +1096,13 @@ def enterFullAttacker (tactic : String) (overEveryTrace : Bool) (g : MVarId) : M
 
 /-! ### The textbook attacker -/
 
-/-- The registry whose textbook registry `registry` is (`GRuleRegistry.textbook base`), looking
-through reducible definitions, or `none`. -/
+/-- The registry whose textbook registry `registry` is (`GRuleRegistry.textbook base`, whose last
+argument is the `ModuloTheory` instance of `base`), looking through reducible definitions, or
+`none`. -/
 def textbookRegistryBase? (registry : Expr) : MetaM (Option Expr) := do
   let r ← whnfR (← instantiateMVars registry)
-  if r.isAppOfArity `Tamalean.Core.GRuleRegistry.textbook 2 then
-    return some r.appArg!
+  if r.isAppOfArity `Tamalean.Core.GRuleRegistry.textbook 3 then
+    return some r.appFn!.appArg!
   return none
 
 /-- Why the bridge from the textbook attacker to the split attacker's traces does not take a
