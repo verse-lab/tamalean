@@ -476,4 +476,5 @@ exceptions are in [LICENSES/](LICENSES/).
 | `Tamalean/Test/Spthy/spthy/nslpk3.spthy` | `manual/code/NSLPK3.spthy` of the Tamarin prover, with its sources lemma part of the model | GPL-3.0-only |
 | `Tamalean/Test/Spthy/spthy/induction_example.spthy` | `manual/code/InductionExample.spthy` of the Tamarin prover, with one rule renamed | GPL-3.0-only |
 | `Tamalean/Test/Spthy/spthy/minimal_hashchain.spthy` | `examples/loops/Minimal_HashChain.spthy` of the Tamarin prover | GPL-3.0-only |
+| `Tamalean/Test/Spthy/spthy/arpki_reg_ver_a2.spthy` | the rule `Reg_Ver_A2` of `examples/ccs14/arpki-NoThreeUntrusted.spthy` of the Tamarin prover | GPL-3.0-only |
 | `scripts/guards/check-orphan-modules` | `Tools/check-orphan-modules` of [VeIR](https://github.com/opencompl/veir), extended | Apache-2.0 WITH LLVM-exception |

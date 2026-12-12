@@ -991,9 +991,15 @@ def genRule (stx : Syntax) : GenM (String × String × String) := do
     s!"  sideConditions := [{String.intercalate ", " sideConds.toList}]"
   -- anonymous constructor, NOT `where rule := …`: the DSL registers `rule` as a
   -- keyword, which would shadow the `GLawfulProtocolRule.rule` field identifier.
+  -- The rule's validity (`rule.valid .protocol = true`) is decided by the kernel
+  -- (`decide +kernel`), not by the structure's default `by rfl`: `rfl` evaluates `valid` with
+  -- the elaborator's definitional equality, whose recursion grows with the rule's terms, and a
+  -- rule with deeply nested messages took it past Lean's `maxRecDepth` (ARPKI's `Reg_Ver_A2`,
+  -- `Tamalean/Test/Spthy/DeepRule.lean`).  The kernel evaluates the same closed Boolean without
+  -- that limit; the statement and its axioms are the same.
   let lawfulDef :=
     s!"def {ctorId name} : GLawfulProtocolRule protocolSig := \
-      ⟨{ctorId (name ++ "Rule")}, .protocol, by rfl⟩"
+      ⟨{ctorId (name ++ "Rule")}, .protocol, by decide +kernel⟩"
   return (ctorId name, ruleDef, lawfulDef)
 
 /-- The two representable kinds of equation. -/
