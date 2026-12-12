@@ -88,6 +88,12 @@ the ordering of a `KD` before a `KU` of one term puts a `coerce` at the `KU`, th
 `coerce`'s premise is ranked as the `KU` goal Tamarin keeps open, currently deducible; and a sent
 message is compared with a goal's term in normal form.  None of the eight plans changes.
 
+**A premise Tamarin's source would already have solved** (a section below): with a model's
+oracle, the premise of a step brought in to supply a fact, no loop breaker, comes with the moves
+that are no goal in Tamarin, before every goal the oracle ranks, as Tamarin's saturated sources
+have solved it; the premise of a step inserted for an action goal does not.  No oracle ranks the
+eight proofs, so none of their plans changes.
+
 **An equation Tamarin unifies as it inserts it** (the last section): the identification of the
 nonces of an equation, and the other steps of its unification, come before every goal, as
 Tamarin unifies an equation inside the step that inserts it.  None of the eight plans above has
@@ -976,6 +982,81 @@ private def originKey (ctx : Ctx S) : List Int :=
   some 0
 
 end Variants
+
+/-! ## A premise Tamarin's source would already have solved, with a model's oracle
+
+Tamarin solves a premise goal by a precomputed source whose cases it has saturated: every premise
+of the steps a case brings in that is no loop breaker is solved there
+(`saturateSources`, `solveAllSafeGoals`, `Sources.hs`).  Only the premises of a step inserted
+for an action goal are goals.  The model's tables unfold a premise a few edges only, so the
+search has the others as goals too; with a model's oracle the ranking puts them with the moves
+that are no goal in Tamarin, before every goal the oracle ranks
+(`TamarinRanking.premiseSourced`).  On a chain of three rules: a step of `Step` at `#0`,
+inserted for its action `Done(?0)`; a step of `Start` at `#1` that supplies the premise of a step
+of `Step` at `#2`, as a case of a source brings them in; a step of `Start` at `#3`, inserted for
+its action `Started(?3)`.  The oracle ranks the premises `St_1(…)` and nothing else. -/
+
+namespace Sourced
+
+tamarin_theory Chained
+rule Setup:
+  [ Fr(~k) ] --> [ !Key(~k) ]
+rule Start:
+  [ !Key(k) ] --[ Started(k) ]-> [ St_1(k) ]
+rule Step:
+  [ St_1(k) ] --[ Done(k) ]-> [ St_2(k) ]
+end
+
+open Chained
+
+private abbrev S := protocolSig
+private def mv (k : Nat) : S.GTermPattern := .metaVar ⟨k⟩
+
+/-- The registry's rule named `n` (`coerce` where it has none). -/
+private def ruleNamed (n : String) : GLawfulProtocolRule S :=
+  match registry.rules.find? (·.name == n) with
+  | some r => r
+  | none => AttackerRules.coerce S
+
+/-- The three steps' context. -/
+private def ctx : Ctx S :=
+  [ .edge ⟨1⟩ 0 ⟨2⟩ 0,
+    .node ⟨3⟩ ⟨ruleNamed "Start", [mv 3]⟩, .observed (.ProtoAction .Started [mv 3]) ⟨3⟩,
+    .node ⟨2⟩ ⟨ruleNamed "Step", [mv 1]⟩,
+    .node ⟨1⟩ ⟨ruleNamed "Start", [mv 1]⟩,
+    .node ⟨0⟩ ⟨ruleNamed "Step", [mv 0]⟩, .observed (.ProtoAction .Done [mv 0]) ⟨0⟩ ]
+
+/-- An oracle that ranks the premises `St_1(…)`. -/
+private def oracle : TamarinRanking.GoalOracle S := fun _ g => match g.candidate.view with
+  | .premise "St_1" .. => some 1
+  | _ => none
+
+/-- The criteria's data with Tamarin's ranking, with the oracle `o`. -/
+private def data (o : Option (TamarinRanking.GoalOracle S)) : CriteriaData S :=
+  { heuristic := Heuristic.tamarinSmart registry (oracle := o) }
+
+/-- The premises the search chases at `ctx` (step and position), in the order of Tamarin's ranking
+with the oracle `o`. -/
+private def chases (o : Option (TamarinRanking.GoalOracle S)) : List (Nat × Nat) :=
+  (Search.pickedMoves registry (data o) ctx {}).filterMap fun m => match m.1 with
+    | .solvePremise t l => some (t.val, l)
+    | _ => none
+
+-- the model has no loop breaker; of the three open premises only that of `#1` is one a source
+-- would have solved: its step supplies the premise of `#2`
+#guard TamarinRanking.loopBreakers registry == []
+#guard
+  let rc := Search.readCtx ctx
+  [0, 1, 3].map (fun t =>
+      TamarinRanking.premiseSourced [] ctx rc (slotClasses rc) (.solvePremise ⟨t⟩ 0)) ==
+    [false, true, false]
+-- with the oracle: `!Key` of `#1` first, before `St_1` of `#0`, which the oracle ranks; `!Key` of
+-- `#3`, a premise of a step inserted for its action, which the oracle does not rank, last
+#guard chases (some oracle) == [(1, 0), (0, 0), (3, 0)]
+-- with no oracle, the smart order, unchanged: the three premises have one class, oldest first
+#guard chases none == [(0, 0), (1, 0), (3, 0)]
+
+end Sourced
 
 namespace GroundVariants
 
