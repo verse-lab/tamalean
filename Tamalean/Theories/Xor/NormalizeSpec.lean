@@ -713,6 +713,9 @@ def xorTheory : RTheory TSig where
   isOpaque := opaqueGate xr zr
   shapeSafe := shapeGate xr
   gated := xorGatedShape
+  acInTheory d hd := by
+    obtain rfl : d = ⟨xr⟩ := List.mem_singleton.mp hd
+    simp [opaqueGate]
   groups := [xorGroup xr zr]
   groups_sound _ h := by
     rw [List.mem_singleton] at h

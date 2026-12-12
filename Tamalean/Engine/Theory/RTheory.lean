@@ -76,6 +76,9 @@ structure RTheory (TSig : GTermSignature) where
   shapeSafe : TSig.FunSym → Bool
   /-- the gates are sound for `norm top` -/
   gated : GTermPattern.GatedShape (norm top) isOpaque shapeSafe
+  /-- the AC heads are symbols of the theory: so two theories with no symbol in common have
+  distinct AC heads, and their union is a theory (`RTheory.join`) -/
+  acInTheory : ∀ d ∈ ac.decls, isOpaque d.head = false
   /-- symbols of the theory whose towers over an atom normalize into the tower over that atom
   (Diffie–Hellman's `exp`), which the clash test separates from other heads
   (`GTermPattern.towerApart`) -/
