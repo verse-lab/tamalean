@@ -106,9 +106,6 @@ end
 -- Meta variables of a pattern
 -- ----------------------------------------------------------------------------
 
-@[simp] theorem metas_metaVar (id : TermMetaId) :
-    (metaVar (TSig := TSig) id).metas = [id] := rfl
-
 @[simp] theorem metas_fresh (n : Nat) : (fresh (TSig := TSig) n).metas = [] := rfl
 
 @[simp] theorem metas_const (s : String) : (const (TSig := TSig) s).metas = [] := rfl
@@ -246,9 +243,6 @@ theorem replaceP_eval {tv : TermValuation TSig} {src dst : GTermPattern TSig}
 -- ----------------------------------------------------------------------------
 -- Well-formedness and printing
 -- ----------------------------------------------------------------------------
-
-@[simp] theorem wellFormed_metaVar (id : TermMetaId) :
-    (metaVar (TSig := TSig) id).wellFormed = true := rfl
 
 @[simp] theorem wellFormed_fresh (n : Nat) : (fresh (TSig := TSig) n).wellFormed = true := rfl
 
@@ -448,7 +442,6 @@ def isK : GFactPattern Sig → Bool
 @[simp] theorem metas_Fr (t : Sig.GTermPattern) : (Fr t).metas = t.metas := rfl
 @[simp] theorem metas_KD (t : Sig.GTermPattern) : (KD t).metas = t.metas := rfl
 @[simp] theorem metas_KU (t : Sig.GTermPattern) : (KU t).metas = t.metas := rfl
-@[simp] theorem metas_K (t : Sig.GTermPattern) : (K t).metas = t.metas := rfl
 @[simp] theorem metas_ProtoFact (s : Sig.FactSym) (args : List Sig.GTermPattern) :
     (ProtoFact s args).metas = args.flatMap GTermPattern.metas := rfl
 
@@ -486,7 +479,6 @@ theorem eval_subst (σ : TermMetaId → Sig.GTermPattern) (fp : GFactPattern Sig
 @[simp] theorem wellFormed_Fr (t : Sig.GTermPattern) : (Fr t).wellFormed = t.wellFormed := rfl
 @[simp] theorem wellFormed_KD (t : Sig.GTermPattern) : (KD t).wellFormed = t.wellFormed := rfl
 @[simp] theorem wellFormed_KU (t : Sig.GTermPattern) : (KU t).wellFormed = t.wellFormed := rfl
-@[simp] theorem wellFormed_K (t : Sig.GTermPattern) : (K t).wellFormed = t.wellFormed := rfl
 @[simp] theorem wellFormed_ProtoFact (s : Sig.FactSym) (args : List Sig.GTermPattern) :
     (ProtoFact s args).wellFormed
       = (args.length == Sig.factArity s && args.all GTermPattern.wellFormed) := rfl
