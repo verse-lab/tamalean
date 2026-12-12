@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Spec.Syntax
+public import Tamalean.Spec.Traces
 
 /-!
 # The trusted specification
