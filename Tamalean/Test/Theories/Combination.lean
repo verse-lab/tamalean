@@ -29,20 +29,22 @@ namespace Tamalean.Test.Theories.Combination
 
 open Tamalean.Core Tamalean.Core.Normalization
 
-/-- xor, multiset union, the five Diffie–Hellman symbols, a hash and a pair. -/
+/-- xor, multiset union, the five Diffie–Hellman symbols, a hash, a pair and symmetric
+encryption. -/
 inductive CFun where
-  | xor | zero | mun | exp | mult | inv | one | neutral | h | pair
+  | xor | zero | mun | exp | mult | inv | one | neutral | h | pair | senc | sdec
   deriving DecidableEq
 
 def sig : GTermSignature where
   FunSym := CFun
   funArity := fun
     | .xor => 2 | .zero => 0 | .mun => 2 | .exp => 2 | .mult => 2 | .inv => 1 | .one => 0
-    | .neutral => 0 | .h => 1 | .pair => 2
+    | .neutral => 0 | .h => 1 | .pair => 2 | .senc => 2 | .sdec => 2
   funName := fun
     | .xor => "xor" | .zero => "zero" | .mun => "mun" | .exp => "exp" | .mult => "mult"
     | .inv => "inv" | .one => "one" | .neutral => "DH_neutral" | .h => "h" | .pair => "pair"
-  funSymbols := [.xor, .zero, .mun, .exp, .mult, .inv, .one, .neutral, .h, .pair]
+    | .senc => "senc" | .sdec => "sdec"
+  funSymbols := [.xor, .zero, .mun, .exp, .mult, .inv, .one, .neutral, .h, .pair, .senc, .sdec]
 
 def dh : Tamalean.Theories.DHGroup.Symbols sig :=
   ⟨CFun.exp, CFun.mult, CFun.inv, CFun.one, CFun.neutral, by decide⟩
@@ -158,5 +160,79 @@ theorem xor_of_collapsed :
 theorem not_mun_xor :
     ¬ EquationalEq (X.equations ++ M.equations) (xor (mun a b) (mun a c)) zero :=
   fun hE => absurd ((XM_normalizing _ _).mp hE) (by decide +kernel)
+
+/-! ## Three builtins and a destructor equation
+
+The union is itself a composable rewrite theory (`Join.join_composable`), so it iterates, and the
+model's destructor layer goes on top of it as on a single builtin. -/
+
+theorem X_ac : Join.ACInTheory X := by unfold Join.ACInTheory; decide
+theorem M_ac : Join.ACInTheory M := by unfold Join.ACInTheory; decide
+theorem D_ac : Join.ACInTheory D := by unfold Join.ACInTheory; decide
+
+abbrev XM : RTheory sig := RTheory.join X M XM_disjoint X_composable M_composable X_ac M_ac
+
+theorem D_XM_disjoint : D.Disjoint XM := by intro f; cases f <;> decide
+
+/-- Diffie–Hellman, xor and multiset union. -/
+abbrev DXM : RTheory sig :=
+  RTheory.join D XM D_XM_disjoint D_composable
+    (Join.join_composable XM_disjoint X_composable M_composable X_ac M_ac) D_ac
+    (Join.join_acInTheory XM_disjoint X_composable M_composable X_ac M_ac)
+
+def sdecRule : GRewriteRule sig :=
+  { head := .sdec, args := [.func .senc [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨1⟩],
+    rhs := .metaVar ⟨0⟩ }
+
+def Dsenc : DestructorRules sig where
+  rules := [sdecRule]
+  rhs_admitted := by decide
+  heads_nodup := by decide
+  args_freshFree := by decide
+
+theorem Dsenc_disjoint : Dsenc.DisjointFrom DXM := ⟨by decide, by decide, by decide⟩
+
+/-- **The model's theory** for `builtins: diffie-hellman, xor, multiset, symmetric-encryption`. -/
+abbrev R3 : RTheory sig :=
+  RTheory.withDestructors DXM Dsenc
+    (Join.join_composable D_XM_disjoint D_composable
+      (Join.join_composable XM_disjoint X_composable M_composable X_ac M_ac) D_ac
+      (Join.join_acInTheory XM_disjoint X_composable M_composable X_ac M_ac))
+    Dsenc_disjoint
+
+/-- **Its certificate**: the generic one of a rewrite theory, nothing per combination. -/
+theorem R3_normalizing : IsNormalizingFor R3.equations R3.rNorm := R3.rNorm_isNormalizingFor
+
+/-- The model's equations are the three builtins' and the destructor equation. -/
+example : ∀ e, e ∈ R3.equations ↔
+    e ∈ D.equations ∨ e ∈ X.equations ∨ e ∈ M.equations ∨ e ∈ Dsenc.equations := by
+  intro e
+  simp only [RTheory.equations, R3, DXM, XM, RTheory.withDestructors, RTheory.join,
+    Join.acJoin, AC.ACSpec.equations, List.flatMap_append, List.mem_append]
+  tauto
+
+def senc (s t : T) : T := .func CFun.senc [s, t]
+def sdec (s t : T) : T := .func CFun.sdec [s, t]
+def m : T := .fresh 9
+
+/-- `red mun(mun(f(1), xor(f(2), zero)), exp(mun(f(1), f(2)), one))` gives
+`mun(f(1), f(1), f(2), f(2))`: all three theories in one term. -/
+example : R3.rNorm (mun (mun a (xor b zero)) (exp (mun a b) one)) =
+    R3.rNorm (mun (mun a a) (mun b b)) := by decide +kernel
+
+/-- `red mun(xor(f(1), f(1)), exp(h(f(3)), mult(f(4), inv(f(4)))))` gives `mun(zero, h(f(3)))`. -/
+example : R3.rNorm (mun (xor a a) (exp (h c) (mult d (inv d)))) = R3.rNorm (mun zero (h c)) := by
+  decide +kernel
+
+/-- `red exp(xor(mun(f(1),f(2)), mun(f(2),f(1))), f(5))` gives `exp(zero, f(5))`. -/
+example : R3.rNorm (exp (xor (mun a b) (mun b a)) e) = exp zero e := by decide +kernel
+
+/-- A key built across the three theories decrypts. -/
+example : R3.rNorm (sdec (senc m (xor (exp (h c) one) (mun a b))) (xor (mun b a) (h c))) = m := by
+  decide +kernel
+
+/-- A wrong key does not. -/
+example : R3.rNorm (sdec (senc m (xor (h c) (mun a b))) (xor (mun a c) (h c))) ≠ m := by
+  decide +kernel
 
 end Tamalean.Test.Theories.Combination
