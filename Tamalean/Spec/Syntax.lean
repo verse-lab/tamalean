@@ -15,6 +15,7 @@ public import Tamalean.Spec.Syntax.Theories.DHGroup
 public import Tamalean.Spec.Syntax.Theories.ExpRing
 public import Tamalean.Spec.Syntax.Theories.DHRing
 public import Tamalean.Spec.Syntax.Theories.DHModule
+public import Tamalean.Spec.Syntax.Textbook
 
 /-!
 # The trusted specification: what the semantics is about
