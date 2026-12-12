@@ -372,11 +372,16 @@ is marked in its documentation (`T.entry<k>`) and still used by the search.
 
 Limits of the tables:
 
-- **Bounded unfolding.** A premise with one producer is solved through at most 4 edges
-  (`tamalean.sourceTableDepth`), not through a producer already on the path (a loop breaker, as in
-  Tamarin); the search that drops a branch has fuel 0 (`tamalean.sourceTableFuel`, or `fuel`). A
-  premise with several producers stays open, where Tamarin splits every premise that is no loop
-  breaker. A partial deconstruction stays a case unless a seed closes it: `source_table with
+- **Bounded unfolding.** By default a premise with one producer is solved through at most 4
+  edges (`tamalean.sourceTableDepth`), not through a producer already on the path (a loop breaker,
+  as in Tamarin); the search that drops a branch has fuel 0 (`tamalean.sourceTableFuel`, or
+  `fuel`). A premise with several producers stays open, where Tamarin splits every premise that is
+  no loop breaker. With `set_option tamalean.sourceTableDepth 0` the unfolding does as Tamarin:
+  every protocol-fact premise of every protocol step of a case that is no loop breaker
+  (Tamarin's, `Engine/Search/LoopBreakers.lean`), through any number of edges, one case per
+  producer (`Search.PremiseBound`). Its cases carry whole sessions, so tables and leaves grow, and
+  more premise entries plan substitutions into their goal's node, which leaves them outside the
+  completeness statements' scope (§1.4). A partial deconstruction stays a case unless a seed closes it: `source_table with
   [thm]` (under the criteria) and `source_table_all_traces with [thm]` (over every trace, from
   theorems that hold on every trace) refine the whole table by proved lemmas, as Tamarin refines
   its sources with its sources lemmas.
