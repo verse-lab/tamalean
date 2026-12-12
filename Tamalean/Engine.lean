@@ -126,6 +126,7 @@ public import Tamalean.Engine.Theory.DestructorMatch
 public import Tamalean.Engine.Theory.ExpRingNormalize
 public import Tamalean.Engine.Theory.FreshSubst
 public import Tamalean.Engine.Theory.FreshSubterm
+public import Tamalean.Engine.Theory.Join
 public import Tamalean.Engine.Theory.LayerAtoms
 public import Tamalean.Engine.Theory.NormalizationSpec
 public import Tamalean.Engine.Theory.RTheory

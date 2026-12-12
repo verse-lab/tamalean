@@ -152,6 +152,7 @@ public import Tamalean.Test.Tactics.Priority.AesopFirst
 public import Tamalean.Test.Tactics.Priority.Check
 public import Tamalean.Test.Tactics.Priority.EngineFirst
 public import Tamalean.Test.Theories.AlienHeadSanity
+public import Tamalean.Test.Theories.Combination
 public import Tamalean.Test.Theories.DHChains
 public import Tamalean.Test.Theories.DHFactorInvariant
 public import Tamalean.Test.Theories.DHGroundLayer

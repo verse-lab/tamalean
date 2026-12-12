@@ -72,6 +72,7 @@ def ofAC (A : AC.ACSpec TSig) : RTheory TSig where
   isOpaque := A.undeclared
   shapeSafe := constTrue
   gated := AC.acGatedShape A
+  acInTheory d hd := by simp [AC.declFor_of_mem A hd]
 
 theorem ofAC_rNorm (A : AC.ACSpec TSig) : (ofAC A).rNorm = AC.acNorm A := rfl
 

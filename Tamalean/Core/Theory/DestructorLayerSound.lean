@@ -976,6 +976,7 @@ def _root_.Tamalean.Core.RTheory.withDestructors : RTheory TSig where
   isOpaque := destrOpaque R D
   shapeSafe := destrShapeSafe R D
   gated := destrTop_gated R D hc hd
+  acInTheory d hd' := by simp [destrOpaque, R.acInTheory d hd']
   towerHead := R.towerHead
   towerHead_sound := destrTop_towerHead R D hd
   -- the law holds of every layer (`destrTop_opaque_occurs`); the carrier records it for a layer

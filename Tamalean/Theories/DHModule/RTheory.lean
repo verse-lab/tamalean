@@ -475,6 +475,9 @@ def rtheory (S : Symbols TSig) : RTheory TSig where
   isOpaque := opaqueGate S
   shapeSafe := shapeGate S
   gated := gatedShape S
+  acInTheory d hd := by
+    simp only [acSpec, List.mem_cons, List.not_mem_nil, or_false] at hd
+    rcases hd with rfl | rfl | rfl <;> simp [opaqueGate]
   alienHead := true
   alienHead_sound _ := top_opaque_occurs S
   groups := [addGroup S]
