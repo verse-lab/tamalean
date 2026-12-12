@@ -2082,7 +2082,8 @@ entries' certificates (`SourceEntry.graphSourcesExtendOn`,
 `SourceEntry.graphSourcesWithPremisesExtendOn`, and their counterparts over every trace).  Every
 tactic reads them, before the rules: `certify`, the step tactics, the plans by hand and the search
 for a trace the first pair, `certify_all_traces` the second.  The unfolding computes all four
-alike, with the premise depth of `tamalean.sourceTableDepth` (default 4).
+alike, with the premise depth of `tamalean.sourceTableDepth` (default 4; `0`: until
+Tamarin's loop breakers).
 
 **The tables of premise goals** are Tamarin's sources of protocol facts, which Tamarin computes for
 every theory (`protoGoals`, `Theory/Constraint/Solver/Sources.hs:404-407`) and applies at a premise

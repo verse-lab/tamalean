@@ -34,7 +34,7 @@ On `minimal.spthy`, the running example:
   the name would be a public constant, are closed leaves (`sortConflict`, a term sorted
   fresh that the context's definitions make a constant), where with the criteria the
   fresh-names pattern closes the step that concludes `KD('1')` before the chain ends;
-* **without the premises solved** (`depth := 0`) `Reveal_psk`'s output `psk` has no sort, and its
+* **without the premises solved** (`PremiseBound.edges 0`) `Reveal_psk`'s output `psk` has no sort, and its
   case is a partial deconstruction in every entry: the chain waits at the variable.  With them,
   `Register_psk` makes it a fresh name, and the chain ends;
 * **the fuel of the bounded search** changes no entry here: no branch of this model closes
@@ -186,7 +186,7 @@ KU(~?0): 3 cases, 14 closed at once, 0 dropped by the search, plan of 26 nodes
   KU(~?0) by gen_fresh | open KU: —
 -/
 #guard_msgs in
-#eval printTable registry (unfoldTable registry D 0 0)
+#eval printTable registry (unfoldTableWith registry D 0 (.edges 0))
 
 end MinimalExample
 
@@ -263,7 +263,7 @@ KU(~?0): 2 cases, 3 closed at once, 0 dropped by the search, plan of 8 nodes
 #guard_msgs in
 #eval printTable registry (unfoldTable registry D)
 
--- the cases do not depend on the depth bound
+-- the cases do not depend on the depth bound, nor on the unfolding until the loop breakers
 #guard [0, 8].all fun depth =>
   (unfoldTable registry D (depth := depth)).flatMap (·.render registry) ==
     (unfoldTable registry D).flatMap (·.render registry)

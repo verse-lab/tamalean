@@ -1,0 +1,25 @@
+/*
+  A premise with two producers.  A test model for the source tables unfolded until the loop
+  breakers (Tamalean/Test/Sources/UntilLoopBreaker.lean): the premise `St(k, x)` of the sending
+  step `Send` is concluded by `A` and by `B`.  With the premise depth 4 it stays a goal of the case;
+  with `0` the case splits in two, one per producer, as Tamarin's source does.
+*/
+theory TwoProducers
+begin
+
+rule A:
+  [ Fr(~k) ] --> [ St(~k, 'a') ]
+
+rule B:
+  [ Fr(~k), Fr(~n) ] --> [ St(~k, ~n) ]
+
+rule Send:
+  [ St(k, x) ] --[ Sent(k) ]-> [ Out(k) ]
+
+rule Sec:
+  [ Fr(~s) ] --[ Secret(~s) ]-> [ ]
+
+lemma secret:
+  "All s #i. Secret(s) @ i ==> not (Ex #j. K(s) @ j)"
+
+end

@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Engine.Search.SearchGoals
+public import Tamalean.Engine.Search.LoopBreakers
 public import Tamalean.Engine.Proof.Sources.SourceCases
 
 /-!
@@ -41,7 +42,10 @@ closed.
   solved: it is exploited when its node is inserted (`exploitPremises`).  Tamarin solves every
   protocol-fact premise of a source's case (`solveAllSafeGoals`), with a case split where
   several rules conclude the fact; the purpose here is the one a single producer already serves,
-  a variable that gets its sort from the rule that produces it;
+  a variable that gets its sort from the rule that produces it.  **With the premise depth `0`**
+  (`PremiseBound.breakers`) the unfolding does as Tamarin: every protocol-fact premise of every
+  protocol step of the case, through any number of edges, one case per producer, but a loop
+  breaker of the registry (`TamarinRanking.loopBreakers`, Tamarin's `useAutoLoopBreakersAC`);
 * `chainStep` on the chain, until it ends or the search would not extend it (`chainMoves`): at a
   message variable the context sorts neither fresh nor public (`chainWaitsAt?`), where the leaf
   is a case with its chain, a partial deconstruction; or at the search's bound on a chain's
@@ -306,7 +310,29 @@ def unfedSteps (ctx : Ctx Sig) : List TimeMetaId :=
         else none
     | _ => none).eraseDups
 
-/-- **The steps whose premises the unfolding solves**, through at most `depth` edges: those that
+/-- **How far the unfolding follows protocol-fact premises** (`singleProducerMove?`), read off
+the premise depth of the table (`ofDepth`, `tamalean.sourceTableDepth`):
+
+* `edges n`: a premise with at most one producer, through at most `n` edges from the receiving
+  step, the step of a premise goal or a step that feeds none (`premiseSteps`); with `0`, none;
+* `breakers bs`: as Tamarin precomputes its sources, every protocol-fact premise of every
+  protocol step of the case that is no loop breaker, the premise at position `l` of a rule named
+  `r` being one where `(r, l) ∈ bs`, with one case per rule that produces it (`safeGoal` in
+  `solveAllSafeGoals`, `Theory/Constraint/Solver/Sources.hs:156-162`). -/
+inductive PremiseBound where
+  | edges (n : Nat)
+  | breakers (bs : List (String × Nat))
+  deriving Inhabited
+
+/-- **The premise bound of the premise depth `depth`**: `0` until Tamarin's loop breakers of the
+registry (`TamarinRanking.loopBreakers`), else through at most `depth` edges.  Every cycle of
+the premise solving relation has a loop breaker on it (`Engine/Search/LoopBreakers.lean`), so
+the unfolding until them ends. -/
+def PremiseBound.ofDepth (registry : GRuleRegistry Sig) (depth : Nat) : PremiseBound :=
+  if depth == 0 then .breakers (TamarinRanking.loopBreakers registry) else .edges depth
+
+/-- **The steps whose premises the unfolding solves**, through at most `depth` edges (with the
+bound `breakers`, through any number of them): those that
 feed a receiving step or the step of a premise goal (`feedingSteps`, the sending steps first, one
 edge away), and the steps that feed no step (`unfedSteps`, one edge away too, as a sending step)
 with the steps that feed them.  Within `depth`, these are all the protocol steps of a case but
@@ -315,7 +341,12 @@ the entry is used at.  Tamarin solves the premises of every step of a source's c
 steps a sources lemma brings in included, when it saturates the source after the refinement
 (`safeGoal` in `solveAllSafeGoals`, called by `saturateSources` from `refineWithSourceAsms`,
 `Theory/Constraint/Solver/Sources.hs`). -/
-def premiseSteps (ctx : Ctx Sig) (depth : Nat) : List TimeMetaId :=
+def premiseSteps (ctx : Ctx Sig) (bound : PremiseBound) : List TimeMetaId :=
+  -- until the loop breakers, through any number of edges: a path of edges has fewer than the
+  -- context has constraints
+  let depth := match bound with
+    | .edges n => n
+    | .breakers _ => ctx.length
   let unfed := if depth == 0 then [] else unfedSteps ctx
   feedingSteps ctx depth (receivingSteps ctx ++ premiseGoalSlot ctx) ++ unfed ++
     feedingSteps ctx (depth - 1) unfed
@@ -328,23 +359,38 @@ that one is no rule already on the path from the premise's step to the receiving
 step of the premise goal or to the step that feeds none (`pathRules`).  The first such premise of
 the context.  A premise a rule on the path produces is a loop breaker: Tamarin does not solve it
 when it precomputes its sources (`safeGoal`, `Theory/Constraint/Solver/Sources.hs`), and it stays
-a goal of the case, as it would stay with `depth` reached, but at the first turn of the loop. -/
-def singleProducerMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (depth : Nat)
-    (next : Supply) (ctx : Ctx Sig) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
-  let steps := premiseSteps ctx depth
+a goal of the case, as it would stay with `depth` reached, but at the first turn of the loop.
+
+**With the bound `breakers`** (`PremiseBound`, the premise depth `0`): a premise of every protocol
+step of the case, through any number of edges, that is no loop breaker of the registry, whatever
+the number of its producers, one case each, as Tamarin solves every premise goal that is no loop
+breaker when it precomputes a source (`safeGoal`, `Theory/Constraint/Solver/Sources.hs:156-162`).
+The test of a rule on the path stays: where the loop breakers cut every cycle it never holds, and
+it bounds the producers on a path by the rules all the same. -/
+def singleProducerMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (bound : PremiseBound) (next : Supply) (ctx : Ctx Sig) :
+    Option (Reduction Sig × List (Supply × Ctx Sig)) :=
+  let steps := premiseSteps ctx bound
   if steps.isEmpty then none else
   let cls := slotClasses ctx
   let solved := edgeTargets ctx cls
   (nodePremisePositions ctx).findSome? fun (t, l, P) => match P with
     | .ProtoFact _ _ =>
         if !steps.contains t || solved.contains (classRep cls t.val, l) then none else
+        let breaker := match bound with
+          | .edges _ => false
+          | .breakers bs => (nodesAt ctx t).any fun n => bs.contains (n.rule.name, l)
+        if breaker then none else
         let r : Reduction Sig := .solvePremise t l
         (checkReductionFromR registry D next ctx r).bind fun cases =>
           let open_ := cases.filter fun c => (leafHint registry D c.2).isNone
           -- the producing step is the case's node at the supply's next slot
           let loop := open_.any fun c =>
             ((nodesAt c.2 ⟨next.slot⟩).head?.map (·.rule)).any (pathRules ctx t).contains
-          if open_.length ≤ 1 && !loop then some (r, cases) else none
+          let few := match bound with
+            | .edges _ => open_.length ≤ 1
+            | .breakers _ => true
+          if few && !loop then some (r, cases) else none
     | _ => none
 
 /-- **The simplification** at `ctx`, whose supply is `next`: the first of the moves the criteria's
@@ -366,7 +412,7 @@ simplification (`simplifyMove?`); else the goal's action (`goalMove?`); else an 
 (`kdPremiseMove?`); else the `Out` premise of a receiving step a chain starts at (`chainMoves`);
 else a protocol-fact premise with at most one producer (`singleProducerMove?`); else the first
 link of a chain the search extends (`chainMoves`).  `none` where the unfolding ends. -/
-def unfoldMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (depth : Nat)
+def unfoldMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (bound : PremiseBound)
     (next : Supply) (ctx : Ctx Sig) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   let cases := fun (r : Reduction Sig) =>
     (checkReductionFromR registry D next ctx r).map fun cs => (r, cs)
@@ -383,7 +429,7 @@ def unfoldMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (depth : N
   match chains.find? fun r => r matches .solvePremise _ _ with
   | some r => cases r
   | none =>
-  match singleProducerMove? registry D depth next ctx with
+  match singleProducerMove? registry D bound next ctx with
   | some m => some m
   | none => chains.head?.bind cases
 
@@ -503,24 +549,26 @@ the case's normal form (`normalFormMove?`), with the path's bookkeeping after it
 dropped, where the bounded search finds a plan (`dropPlan?`); else the refinement
 (`refineMove?`), with the path's bookkeeping after it, as the search keeps it (`Memo.update`);
 else the branch is a case.  The cases of a move are each unfolded from their own supply.  It
-ends: every move solves a goal of the context, the premises it follows are bounded by `depth`,
+ends: every move solves a goal of the context, the premises it follows are bounded by `bound`
+(through so many edges, or until a loop breaker, which every cycle of the premise solving
+relation has on it; and never through a rule already on the path),
 the chains by the search's bound, the normal form splits a side of an equation once on a path
 (`Memo.variantSplit`) and decomposes an equation into ones between arguments, and the refinement
 takes each instance and opens each formula
 once on a path, and an instance matched at what earlier instances added only up to the search's
 bound (`reuseChainBound`). -/
-partial def unfoldFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel depth : Nat)
-    (acc : UnfoldAcc Sig) (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig := {}) :
+partial def unfoldFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat)
+    (bound : PremiseBound) (acc : UnfoldAcc Sig) (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig := {}) :
     LeafPlan Sig × UnfoldAcc Sig :=
   let go := fun (r : Reduction Sig) (cases : List (Supply × Ctx Sig)) (memo : Memo Sig) =>
     let (subs, acc) := cases.foldl (fun (subs, acc) c =>
-      let (p, acc) := unfoldFrom registry D fuel depth acc c.1 c.2 memo
+      let (p, acc) := unfoldFrom registry D fuel bound acc c.1 c.2 memo
       (subs.push p, acc)) ((#[] : Array (LeafPlan Sig)), acc)
     (.reduce r subs.toList, acc)
   match leafHint registry D ctx with
   | some (h, c) => (.leaf h, { acc.close h c ctx with closed := acc.closed + 1 })
   | none =>
-      match unfoldMove? registry D depth next ctx with
+      match unfoldMove? registry D bound next ctx with
       | some (r, cases) => go r cases memo
       | none =>
       match normalFormMove? registry D memo next ctx with
@@ -549,22 +597,36 @@ the entry over every trace): the unfolding from the goal with the seeds `seeds` 
 from.  The seeds are closed formulas, proved lemmas seeded above the goal's names
 (`ReusableLemma.seeded`, `goalSeeds`), whose instances refine a partial deconstruction
 (`refineMove?`) and which the bounded search may instantiate where it drops a branch.
-`fuel` is the bounded search's on each branch where the unfolding ends, and `depth` bounds the
-edges through which protocol-fact premises are followed.  The entry of a fresh name has the guard
+`fuel` is the bounded search's on each branch where the unfolding ends, and `bound` says how far
+protocol-fact premises are followed (`PremiseBound`).  The entry of a fresh name has the guard
 of the atomic source (`goalGuard`). -/
-@[expose] def unfoldEntry (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (goal : Ctx Sig)
-    (fuel : Nat := 0) (depth : Nat := 4) (seeds : List (NNFFormula Sig) := []) : Unfolded Sig :=
+@[expose] def unfoldEntryWith (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (goal : Ctx Sig) (fuel : Nat) (bound : PremiseBound) (seeds : List (NNFFormula Sig) := []) :
+    Unfolded Sig :=
   let start := ({ goal, plan := .leaf .lean, leaves := [], seeds } : SourceEntry Sig).start
-  let (plan, acc) := unfoldFrom registry D fuel depth {} (Supply.ofCtx start) start
+  let (plan, acc) := unfoldFrom registry D fuel bound {} (Supply.ofCtx start) start
   let leaves := acc.leaves.toList
   { entry := { goal, plan, leaves := leaves.map fun l => (l.1, l.2.isSome),
                guard := goalGuard goal, seeds }
     reasons := leaves.map (·.2), closed := acc.closed, dropped := acc.dropped }
 
-/-- **A model's table**: the entry of each of its goals (`tableGoals`). -/
+/-- **The entry of the bare goal `goal`** with the premise depth `depth` (`PremiseBound.ofDepth`:
+`0` until the loop breakers), as `unfoldEntryWith`. -/
+@[expose] def unfoldEntry (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (goal : Ctx Sig)
+    (fuel : Nat := 0) (depth : Nat := 4) (seeds : List (NNFFormula Sig) := []) : Unfolded Sig :=
+  unfoldEntryWith registry D goal fuel (PremiseBound.ofDepth registry depth) seeds
+
+/-- **A model's table** with the premise bound `bound`: the entry of each of its goals
+(`tableGoals`). -/
+@[expose] def unfoldTableWith (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat)
+    (bound : PremiseBound) : List (Unfolded Sig) :=
+  (tableGoals registry.theory D).map fun goal => unfoldEntryWith registry D goal fuel bound
+
+/-- **A model's table** with the premise depth `depth` (`PremiseBound.ofDepth`: `0` until the
+loop breakers, computed once for the table). -/
 @[expose] def unfoldTable (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat := 0)
     (depth : Nat := 4) : List (Unfolded Sig) :=
-  (tableGoals registry.theory D).map fun goal => unfoldEntry registry D goal fuel depth
+  unfoldTableWith registry D fuel (PremiseBound.ofDepth registry depth)
 
 /-! ## Premise goals
 
@@ -608,14 +670,14 @@ solves that premise first (`solvePremise` at the entry's slot), one case per rul
 that unifies with it, Tamarin's `initialSource`, and each case is unfolded as an entry's
 (`unfoldFrom`), the goal's step a root of the premise following (`premiseGoalSlot`).  No seeds,
 and no guard. -/
-@[expose] def unfoldPremiseEntry (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
-    (goal : Ctx Sig) (l : Nat) (fuel : Nat := 0) (depth : Nat := 4) : Unfolded Sig :=
+@[expose] def unfoldPremiseEntryWith (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (goal : Ctx Sig) (l : Nat) (fuel : Nat) (bound : PremiseBound) : Unfolded Sig :=
   let r : Reduction Sig := .solvePremise entrySlot l
   let (plan, acc) : LeafPlan Sig × UnfoldAcc Sig :=
     match checkReductionFromR registry D (Supply.ofCtx goal) goal r with
     | some cases =>
         let (subs, acc) := cases.foldl (fun (subs, acc) c =>
-          let (p, acc) := unfoldFrom registry D fuel depth acc c.1 c.2
+          let (p, acc) := unfoldFrom registry D fuel bound acc c.1 c.2
           (subs.push p, acc)) ((#[] : Array (LeafPlan Sig)), ({} : UnfoldAcc Sig))
         (.reduce r subs.toList, acc)
     | none => (.leaf .lean, ({} : UnfoldAcc Sig).keep goal)
@@ -623,11 +685,19 @@ and no guard. -/
   { entry := { goal, plan, leaves := leaves.map fun l => (l.1, l.2.isSome) }
     reasons := leaves.map (·.2), closed := acc.closed, dropped := acc.dropped }
 
+/-- **The entry of the premise `l` of the goal's step** with the premise depth `depth`
+(`PremiseBound.ofDepth`), as `unfoldPremiseEntryWith`. -/
+@[expose] def unfoldPremiseEntry (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (goal : Ctx Sig) (l : Nat) (fuel : Nat := 0) (depth : Nat := 4) : Unfolded Sig :=
+  unfoldPremiseEntryWith registry D goal l fuel (PremiseBound.ofDepth registry depth)
+
 /-- **A model's table of premise goals**: the entry of each of its premise goals
-(`premiseGoals`). -/
+(`premiseGoals`), with the premise depth `depth` (`PremiseBound.ofDepth`, computed once for the
+table). -/
 @[expose] def unfoldPremiseTable (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
     (fuel : Nat := 0) (depth : Nat := 4) : List (Unfolded Sig) :=
-  (premiseGoals registry).map fun (goal, l) => unfoldPremiseEntry registry D goal l fuel depth
+  let bound := PremiseBound.ofDepth registry depth
+  (premiseGoals registry).map fun (goal, l) => unfoldPremiseEntryWith registry D goal l fuel bound
 
 /-- **The lemmas seeded in front of a goal**, as `certify` seeds them (`Seed.seedLemmas`): each in
 its turn above the names of the context so far, the last in front.  Each seed with the position
@@ -865,9 +935,10 @@ each seed; or why there is none. -/
 @[expose] def unfoldSeededData (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
     (goals : List (Ctx Sig)) (lemmas : List (ReusableLemma registry)) (fuel : Nat := 0)
     (depth : Nat := 4) : Except String (List EntryData) :=
+  let bound := PremiseBound.ofDepth registry depth
   let entry := fun (goal : Ctx Sig) => do
     let seeds := goalSeeds lemmas goal
-    let d ← (unfoldEntry registry D goal fuel depth (seeds.map (·.1))).data? registry D
+    let d ← (unfoldEntryWith registry D goal fuel bound (seeds.map (·.1))).data? registry D
     some { d with seedLemmas := seeds.map (·.2) }
   match goals.mapM entry with
   | some t => .ok t

@@ -1,0 +1,42 @@
+/*
+  A chain of six states before the step that sends, ending at a loop.  A test model for the source
+  tables unfolded until the loop breakers (Tamalean/Test/Sources/UntilLoopBreaker.lean): the
+  premise of the sending step `Send` is produced by `S5`, whose premise by `S4`, and so on down to
+  `Keep`, whose premise `L(k)` has two producers, `Setup` and `Keep` itself, and is Tamarin's loop
+  breaker.  With the premise depth 4 the unfolding stops four edges from the receiving step; with
+  `0` it goes down to `Keep`.
+*/
+theory LongChain
+begin
+
+rule Setup:
+  [ Fr(~k) ] --> [ L(~k) ]
+
+rule Keep:
+  [ L(k) ] --> [ L(k), St0(k) ]
+
+rule S1:
+  [ St0(k) ] --> [ St1(k) ]
+
+rule S2:
+  [ St1(k) ] --> [ St2(k) ]
+
+rule S3:
+  [ St2(k) ] --> [ St3(k) ]
+
+rule S4:
+  [ St3(k) ] --> [ St4(k) ]
+
+rule S5:
+  [ St4(k) ] --> [ St5(k) ]
+
+rule Send:
+  [ St5(k) ] --[ Sent(k) ]-> [ Out(k) ]
+
+rule Sec:
+  [ Fr(~s) ] --[ Secret(~s) ]-> [ ]
+
+lemma secret:
+  "All s #i. Secret(s) @ i ==> not (Ex #j. K(s) @ j)"
+
+end

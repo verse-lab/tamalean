@@ -86,6 +86,7 @@ public import Tamalean.Engine.Search.Guarded
 public import Tamalean.Engine.Search.InductionStep
 public import Tamalean.Engine.Search.SolvedCheck
 public import Tamalean.Engine.Search.SolvedForm
+public import Tamalean.Engine.Search.LoopBreakers
 public import Tamalean.Engine.Search.SourceUnfold
 public import Tamalean.Engine.Search.TamarinRanking
 public import Tamalean.Engine.Search.WitnessDiagnosis

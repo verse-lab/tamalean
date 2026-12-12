@@ -151,11 +151,16 @@ register_option tamalean.sourceTableFuel : Nat := {
 /-- **The premise depth** when a table is computed: the protocol-fact premises with at most one
 producer are solved through at most this many edges from the receiving step, a step that solves
 an action a seed brings counting as a sending step, one edge away (`Search.premiseSteps`,
-`Search.singleProducerMove?`).  Default `4`. -/
+`Search.singleProducerMove?`).  Default `4`.  With `0` the unfolding does as Tamarin's
+precomputation of its sources (`solveAllSafeGoals`, `Theory/Constraint/Solver/Sources.hs`): it
+solves every protocol-fact premise of every protocol step of a case that is no loop breaker,
+through any number of edges, with one case per rule that produces it
+(`Search.PremiseBound.breakers`). -/
 register_option tamalean.sourceTableDepth : Nat := {
   defValue := 4
   descr := "how many edges from the receiving step the protocol-fact premises with at most one \
-    producer are solved through, when a source table is computed (default 4)"
+    producer are solved through, when a source table is computed (default 4); 0: every premise \
+    that is no loop breaker, one case per producer, as Tamarin's sources"
 }
 
 namespace Tamalean.Core.Refutation.Interactive

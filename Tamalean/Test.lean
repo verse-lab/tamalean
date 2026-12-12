@@ -128,6 +128,7 @@ public import Tamalean.Test.Sources.SourceCases
 public import Tamalean.Test.Sources.SourceTables
 public import Tamalean.Test.Sources.SourceUnfold
 public import Tamalean.Test.Sources.SourcesUnderCriteria
+public import Tamalean.Test.Sources.UntilLoopBreaker
 public import Tamalean.Test.Spthy.DHExponent
 public import Tamalean.Test.Spthy.DHExponentProduct
 public import Tamalean.Test.Spthy.DeepDestructors
