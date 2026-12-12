@@ -433,6 +433,7 @@ The tests under `Tamalean/Test` hold many more small models, most of them `.spth
 
 | Folder | Contents |
 |---|---|
+| `Tamalean/Spec/` | the trusted specification, below the engine: the definitions a reader checks by hand to trust a theorem. It is filling up: the definitions move here from the engine and the core, unchanged and under the same names (until then, [What a proved theorem means](#what-a-proved-theorem-means) lists them) |
 | `Tamalean/Engine/` | everything the search, the checker and the tactics run, compiled to native code: the syntax, the normalizers, the plan checker, the search, the tactics and the front ends |
 | `Tamalean/Core/` | what a theorem means and why the engine is right: the trace semantics modulo an
 equational theory, the bridges between the textbook attacker, every trace and the non-redundant
@@ -440,7 +441,7 @@ traces, the soundness of the checker and of the sources, and the completeness st
 | `Tamalean/Theories/` | the certified equational theories: those of the builtins, Diffie–Hellman (`DHGroup`, on top of `DHMonoid`), xor (`Xor`) and multiset union (`Multiset`), the commutative ring of exponents (`ExpRing`: `+`, `neg`, `zero`, `*`, `one`), exponentiation over that ring (`DHRing`: `exp` and `DH_neutral` with the ring's exponents), and the module over it (`DHModule`: a product of group elements `gmult`, with `g^(x+y) = g^x · g^y`), with the ring's reading in every commutative ring (sound, and against `ZMod q` faithful for all primes, or for one prime under a coefficient and degree bound) and the module's in every module over one (sound, and against the cyclic group `ZMod q` faithful in the same two forms); the module is the builtin `diffie-hellman-additive`, and no builtin uses the ring or exponentiation over it alone |
 | `Tamalean/Examples/` | the examples above; `Native/` holds every proof whose plan or trace compiled code checks (`tamalean.check "native"`): three on MinimalPSK, and the WireGuard example |
 | `Tamalean/Test/` | the tests, one folder per area (`Frontend`, `Spthy`, `Checker`, `Search`, `Tactics`, …) |
-| `scripts/` | the checks CI runs besides the build: every Lean file is built, the axiom check, and the comparison of the search's ranking with Tamarin's saved proofs |
+| `scripts/` | the checks CI runs besides the build: every Lean file is built, the axiom check, that the trusted specification imports only Lean, Mathlib and itself and declares the model's names (`SpecBoundary.lean`), what it reaches (`SpecClosure.lean`), and the comparison of the search's ranking with Tamarin's saved proofs; and the checks of a PR that moves declarations (`DeclHash.lean`, `check-move`) |
 
 `Tamalean/Engine/` and `Tamalean/Core/` use the same folders; `Syntax/`, `Tactics/` and
 `Frontend/` are in the engine only. A module whose code the search or the checker runs is in the

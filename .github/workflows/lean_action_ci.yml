@@ -15,17 +15,39 @@ jobs:
       - uses: actions/checkout@v7
       - name: Every Lean file is part of the build
         run: python3 scripts/guards/check-orphan-modules
-      # The engine is compiled to native code; a Mathlib import would compile Mathlib.
-      - name: Tamalean.Engine imports nothing outside Lean, ProofWidgets and itself
+      # The engine and Tamalean.Spec.Syntax are compiled to native code, so a Mathlib import
+      # would compile Mathlib.
+      - name: Tamalean.Engine imports nothing outside Lean, ProofWidgets, Tamalean.Spec.Syntax and itself
         run: |
           bad=$(grep -hE '^[[:space:]]*(public[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]' Tamalean/Engine.lean $(find Tamalean/Engine -name '*.lean') \
             | sed -E 's/^[[:space:]]*(public[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+(all[[:space:]]+)?//' | tr -s '[:space:]' '\n' \
-            | { grep -vE '^(Init|Lean|Std|Lake|ProofWidgets|Tamalean\.Engine)(\.|$)' || true; } | sort -u)
+            | { grep -vE '^(Init|Lean|Std|Lake|ProofWidgets|Tamalean\.Spec\.Syntax|Tamalean\.Engine)(\.|$)' || true; } | sort -u)
           if [ -n "$bad" ]; then
-            echo "Tamalean.Engine may import only Lean, ProofWidgets and its own modules, not:"
+            echo "Tamalean.Engine may import only Lean, ProofWidgets, Tamalean.Spec.Syntax and its own modules, not:"
             echo "$bad"
             exit 1
           fi
+      # The trusted specification is the bottom layer: Tamalean.Spec.Syntax imports only Lean,
+      # the rest of Tamalean.Spec only Lean and Mathlib.
+      - name: Tamalean.Spec imports nothing outside Lean, Mathlib and itself
+        run: |
+          imports() {
+            { grep -hE '^[[:space:]]*(public[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]' "$@" || true; } \
+              | sed -E 's/^[[:space:]]*(public[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+(all[[:space:]]+)?//' | tr -s '[:space:]' '\n'
+          }
+          syntax=$(imports Tamalean/Spec/Syntax.lean $(find Tamalean/Spec/Syntax -name '*.lean' 2>/dev/null) \
+            | { grep -vE '^(Init|Lean|Std|Tamalean\.Spec\.Syntax)(\.|$)' || true; } | sort -u)
+          spec=$(imports Tamalean/Spec.lean $(find Tamalean/Spec -name '*.lean') \
+            | { grep -vE '^(Init|Lean|Std|Mathlib|Tamalean\.Spec)(\.|$)' || true; } | sort -u)
+          if [ -n "$syntax" ]; then
+            echo "Tamalean.Spec.Syntax may import only Lean and its own modules, not:"
+            echo "$syntax"
+          fi
+          if [ -n "$spec" ]; then
+            echo "Tamalean.Spec may import only Lean, Mathlib and its own modules, not:"
+            echo "$spec"
+          fi
+          if [ -n "$syntax$spec" ]; then exit 1; fi
       # "native" makes a proof rest on the Lean compiler: only the folder Tamalean/Examples/Native/
       # uses it, and the axiom gate lets only that folder's declarations depend on its axioms.
       # "none" proves nothing: only the option's test uses it, in examples.
@@ -80,6 +102,15 @@ jobs:
       # Every declaration uses at most propext, Classical.choice and Quot.sound.
       - name: Axioms
         run: lake env lean --run scripts/guards/AxiomGate.lean
+      # The same through every chain of imports (read from the .olean files, so unused imports
+      # count), and every name under Tamalean.Core.Model is declared in the specification.
+      - name: The trusted specification's imports and names
+        run: lake env lean --run scripts/guards/SpecBoundary.lean
+      # Lists what lemma statements depend on outside Tamalean/Spec/: a report until the
+      # definitions have moved there, then --strict.  Fails if the specification declares
+      # GRuleRegistry, GRuleRegistry.textbook or ModuloTheory, which stay in the engine.
+      - name: What statements depend on outside the trusted specification (report)
+        run: lake env lean --run scripts/guards/SpecClosure.lean
       - name: Disk usage
         if: always()
         run: |
