@@ -377,7 +377,8 @@ Limits of the tables:
   (`tamalean.sourceTableDepth`), not through a producer already on the path (a loop breaker, as in
   Tamarin); the search that drops a branch has fuel 0 (`tamalean.sourceTableFuel`, or `fuel`). A
   premise with several producers stays open, where Tamarin splits every premise that is no loop
-  breaker. A partial deconstruction stays a case unless a seed closes it: `source_table with
+  breaker. With a model's oracle the ranking puts such a premise first (§6, "Ranking"). A partial
+  deconstruction stays a case unless a seed closes it: `source_table with
   [thm]` (under the criteria) and `source_table_all_traces with [thm]` (over every trace, from
   theorems that hold on every trace) refine the whole table by proved lemmas, as Tamarin refines
   its sources with its sources lemmas.
@@ -957,7 +958,13 @@ Differences from Tamarin's `smartRanking` (`Tamalean/Engine/Search/TamarinRankin
   split it (the head of a ground equation), it waits after every open goal;
 - a model's oracle (`oracle := some o`, Tamarin's `O`, as in
   `Tamalean/Examples/Native/WireGuard/Oracle.lean`) rates one goal at a time, so an oracle that orders a
-  goal by the others cannot be ported.
+  goal by the others cannot be ported;
+- with a model's oracle, a protocol premise that Tamarin's precomputed source would already have
+  solved (no loop breaker, of a step brought in to supply a fact, not of one inserted for an action
+  goal; `premiseSourced`) is ranked with the moves that are no goal in Tamarin, before every goal
+  the oracle ranks: the source tables stop after a few edges (§2, "Bounded unfolding"), so the
+  search has these premises as goals, which Tamarin's oracle was never shown. Without an oracle
+  they keep the class of a premise, where Tamarin's smart ranking would put them.
 
 **Lemma reuse.** `with [L]` seeds lemmas that hold on every trace (`ReusableLemma.Holds`),
 instantiated where an action matches their guard, as Tamarin reuses `[reuse]` lemmas.

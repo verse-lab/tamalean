@@ -10,7 +10,9 @@ Each theorem below is a lemma of the file, as the reader states it (`WireGuard.L
 the textbook attacker and modulo every equation of the file.  `certify` proves it over the model's
 table refined by `sources` (`Sources.lean`), ranked by the model's oracle (`Oracle.lean`), as
 Tamarin runs the model: the oracle ranks none of these lemmas' goals, so the order is Tamarin's
-smart ranking.  In the search's own order `first_message_exec` gives no verdict within 30
+smart ranking, but that the premises Tamarin's precomputed sources would already have solved come
+first, as in every ranking with an oracle (`TamarinRanking.premiseSourced`); the plans are the
+smart ranking's.  In the search's own order `first_message_exec` gives no verdict within 30
 minutes.
 
 The security lemmas `auth_resp`, `auth_init` and `forward_secrecy` take the two loop lemmas

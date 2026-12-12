@@ -122,7 +122,8 @@ usefulness of a goal and which goals are open, each read as Tamarin reads it:
   no private function.
 * **The constraint systems differ**, so the two tools do not always have the same goals: where
   Tamarin's source of a fact already holds the premises one rule supplies, the search solves them
-  as moves of their own, and the search's splits of equations and its chains are its own.  The
+  as moves of their own (ranked as premises; with a model's oracle, as no goal, `premiseSourced`),
+  and the search's splits of equations and its chains are its own.  The
   comparison with Tamarin's proofs, step by step, is in `Test/Search/TamarinRanking.lean` and
   `scripts/tamarin-ranking/`.
 * **The unification of an equation** is a step of its own here, ranked first, by age among the
@@ -145,7 +146,14 @@ Tamarin solves the goals its oracle returns first (`oracleRanking`,
 `Theory/Constraint/Solver/ProofMethod.hs:601-631`).  The moves that are no goal in Tamarin stay
 before them, as Tamarin's simplifier and its unification take them before it consults its
 oracle: the moves of the unification of a source case with its use among them (class `0`,
-`Candidate.sourceCase`), which Tamarin makes inside the step that applied the source.  A goal
+`Candidate.sourceCase`), which Tamarin makes inside the step that applied the source.  So do,
+after those, the premises Tamarin's precomputed source would already have solved
+(`premiseSourced`): a protocol premise, no loop breaker, of a step brought in to supply a fact
+(by a table's or a source's case, or by the search's chase of a premise or a message), not of a
+step the search inserted for an action goal.  Tamarin's sources solve every such premise back to
+the loop breakers (`saturateSources`, `Sources.hs`), and the model's tables only a few edges
+deep (`tamalean.sourceTableDepth`), so the search has them as goals where Tamarin has none, and a
+model's oracle, written for Tamarin's goals, has no line for them.  A goal
 Tamarin does not count as open stays after every open one, as Tamarin never hands it to the
 oracle.  The oracle reads each goal as the ranking does (`SmartGoal`) and the
 lemma's name (`LeafInfo.lemma`), which Tamarin passes to its oracle; the port of a model's oracle
@@ -528,6 +536,41 @@ def premiseSolved (ctx rc : Ctx Sig) (cls : List (Nat × Nat))
         | _ => false
   | _ => false
 
+/-- **The move chases a premise that Tamarin's precomputed source would already have solved**: it
+solves premise `l` of the step at `#t`, a protocol fact (no `KU`, `KD`, `In`, `Out` or `Fr`) of a
+protocol rule's that is no loop breaker (`breakers`), and the step was brought in to supply a fact:
+an edge or a chain of the context starts at a slot of the class of `#t` in `cls`.  `rc` is the
+expansion of `ctx`, which holds the edges and the chains, and `ctx` holds the nodes.
+
+Tamarin solves a premise goal, and the `KU` goal of a symbol it has a source for, by a precomputed
+source (`solveWithSource`, `Theory/Constraint/Solver/ProofMethod.hs:315-320`), whose cases it
+saturated beforehand: `saturateSources` solves in each case every goal that is safe
+(`solveAllSafeGoals`, `Theory/Constraint/Solver/Sources.hs:145-217`), and a premise goal is
+safe where it is no loop breaker, no `KU` and no `KD` of xor (`safeGoal`, line 155).  So the
+premises of every protocol step a source brought in are solved as the source is applied, back to
+the loop breakers, and the steps they bring in have theirs solved too.  A protocol step enters
+Tamarin's constraint system otherwise only for an action goal (`solveAction`, `Goals.hs:219`), whose
+premises are goals.  Here a step comes in to supply a fact (a case of a model's table, a graph
+source, or the search's own chase of a premise or of a message), and so has an edge or a chain
+out of its slot, or it comes in for an action goal, and has none until a merge makes it one with
+a step of the first kind, as Tamarin's merge does.  The model's tables unfold a premise a few
+edges only (`tamalean.sourceTableDepth`), so the premises past their depth are open here and
+solved in Tamarin.  A model's oracle is written for Tamarin's goals: the oracle mode of
+`Heuristic.tamarinSmart` ranks these premises with the moves that are no goal in Tamarin. -/
+def premiseSourced (breakers : List (String × Nat)) (ctx rc : Ctx Sig) (cls : List (Nat × Nat)) :
+    Reduction Sig → Bool
+  | .solvePremise t l =>
+      let cl := fun (s : TimeMetaId) => classRep cls s.val
+      let supplies := rc.any fun c => match c with
+        | .edge s _ _ _ | .chain s _ _ _ => cl s == cl t
+        | _ => false
+      supplies && (nodesAt ctx t).any fun (n : Checker.Node Sig) =>
+        n.rule.role == .protocol && !breakers.contains (n.rule.name, l) &&
+          match n.premise? l with
+          | some (.ProtoFact ..) => true
+          | _ => false
+  | _ => false
+
 /-- **The move is a step of Tamarin's unification of an equation**, which Tamarin makes where it
 inserts the equation, with a case for each unifier (`solveTermEqs SplitNow`, `Reduction.hs`),
 and which is no goal of its: the identification of the nonces of an equation (`splitAtoms`, and
@@ -697,7 +740,9 @@ open TamarinRanking in
 goal is open to Tamarin, and by the usefulness, the last-ness, the class and the age of the goal
 it answers, across the search's tiers.  With an `oracle`, Tamarin's `O`: the open goals the oracle ranks come first, by its priority, after the
 moves that are no goal in Tamarin, which its simplifier and its unification take before it ranks
-any goal (class `0`); by default there is none, and the keys are the smart ones. -/
+any goal (class `0`), and after them the premises Tamarin's precomputed source would already have
+solved (`premiseSourced`); by default there is none, and the keys are the smart ones, where such a
+premise keeps the class of a premise. -/
 def Heuristic.tamarinSmart (registry : GRuleRegistry Sig)
     (oracle : Option (GoalOracle Sig) := none) : Heuristic Sig :=
   let breakers := loopBreakers registry
@@ -812,8 +857,13 @@ def Heuristic.tamarinSmart (registry : GRuleRegistry Sig)
         | some o =>
             -- a move that is no goal in Tamarin, which the smart order puts before every goal,
             -- stays there; after it the open goals the oracle ranks, by its priority.  Where it
-            -- ranks none, the order is the smart one: such a move's other keys are all `0`.
-            let noGoal : Nat := if useful == 0 && late == 0 && cl == 0 then 1 else 0
+            -- ranks none, the order is the smart one: such a move's other keys are all `0`.  A
+            -- premise Tamarin's precomputed source would already have solved is no goal in
+            -- Tamarin either (`premiseSourced`): it joins them, after them by its class.
+            let noGoal : Nat :=
+              if (useful == 0 && late == 0 && cl == 0)
+                  || premiseSourced breakers info.ctx rc cls c.move then 1
+              else 0
             let ranked : Nat :=
               if opened == 0 && noGoal == 0 then ((o info g).map (· + 1)).getD 0 else 0
             [-(opened : Int), (noGoal : Int), (ranked : Int)] ++ smart }
