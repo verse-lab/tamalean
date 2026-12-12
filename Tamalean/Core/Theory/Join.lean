@@ -3,6 +3,7 @@ module
 public import Tamalean.Core.Theory.DestructorLayerSound
 import Tamalean.Core.ModuloE.EquationsSound
 public import Tamalean.Core.Theory.ACComposable
+public import Tamalean.Core.Theory.UnionNormalForm
 
 /-!
 # PROTOTYPE: the union of two disjoint rewrite theories
@@ -614,5 +615,153 @@ theorem join_acInTheory (hd : R₁.Disjoint R₂) (hc₁ : R₁.Composable) (hc�
   · simp [joinOpaque, ha₂ d h]
 
 end Join
+
+/-! ## The swap's theory law, per symbol, in a form that survives unions and layers
+
+The bridge to the full attacker asks, at each symbol of the model's theory, that normalizing
+commute, up to normalization, with every map that commutes with the theory's symbols
+(`GTheory.SwapLaw.theory`).  xor and Diffie–Hellman prove it for every normalizer that is
+canonical for them and is their constructor at their symbols (`Xor.Swap.swap_theory`,
+`DHGroup.Swap.swap_theory`); `RTheory.LocalSwapAt` names that form.  It passes to a union and
+through a destructor layer, so it is proved once per theory.  Multiset union proves it for every
+rewrite theory at which its symbol is a union (`RTheory.UnionAt`), which passes to a union too. -/
+
+/-- **The swap's theory law at `f`, for every normalizer that agrees with `R` at its symbols.** -/
+def RTheory.LocalSwapAt (R : RTheory TSig) (f : TSig.FunSym) : Prop :=
+  ∀ N : GTerm TSig → GTerm TSig, (∀ t, Canon R.top (N t)) →
+    (∀ g, R.isOpaque g = false → ∀ args, N (.func g args) = R.top g (args.map N)) →
+    (∀ t, N (N t) = N t) →
+    ∀ β : GTerm TSig → GTerm TSig,
+      (∀ g, R.isOpaque g = false → ∀ args, β (.func g args) = .func g (args.map β)) →
+      ∀ args : List (GTerm TSig), (∀ a ∈ args, N a = a) →
+        N (β (N (.func f args))) = N (.func f (args.map β))
+
+namespace Join
+
+variable {R₁ R₂ : RTheory TSig}
+
+theorem localSwapAt_left (hd : R₁.Disjoint R₂) (hc₁ : R₁.Composable) (hc₂ : R₂.Composable)
+    (ha₁ : ACInTheory R₁) (ha₂ : ACInTheory R₂) {f : TSig.FunSym} (h : R₁.LocalSwapAt f) :
+    (RTheory.join R₁ R₂ hd hc₁ hc₂ ha₁ ha₂).LocalSwapAt f := by
+  intro N hN hT hI β hβ args hargs
+  change ∀ t, Canon (joinTop R₁ R₂) (N t) at hN
+  change ∀ g, joinOpaque R₁ R₂ g = false → ∀ args, N (.func g args) = joinTop R₁ R₂ g (args.map N)
+    at hT
+  change ∀ g, joinOpaque R₁ R₂ g = false → ∀ args, β (.func g args) = .func g (args.map β) at hβ
+  refine h N (fun t => canon_join_left hd (hN t)) (fun g hg args => ?_) hI β
+    (fun g hg => hβ g (by simp [joinOpaque, hg])) args hargs
+  rw [hT g (by simp [joinOpaque, hg]), top_of_left R₁ R₂ hg]
+
+theorem localSwapAt_right (hd : R₁.Disjoint R₂) (hc₁ : R₁.Composable) (hc₂ : R₂.Composable)
+    (ha₁ : ACInTheory R₁) (ha₂ : ACInTheory R₂) {f : TSig.FunSym} (h : R₂.LocalSwapAt f) :
+    (RTheory.join R₁ R₂ hd hc₁ hc₂ ha₁ ha₂).LocalSwapAt f := by
+  intro N hN hT hI β hβ args hargs
+  change ∀ t, Canon (joinTop R₁ R₂) (N t) at hN
+  change ∀ g, joinOpaque R₁ R₂ g = false → ∀ args, N (.func g args) = joinTop R₁ R₂ g (args.map N)
+    at hT
+  change ∀ g, joinOpaque R₁ R₂ g = false → ∀ args, β (.func g args) = .func g (args.map β) at hβ
+  rw [top_comm R₁ R₂ hd] at hN hT
+  rw [opaque_comm R₁ R₂] at hT hβ
+  refine h N (fun t => canon_join_left (disjoint_comm R₁ R₂ hd) (hN t)) (fun g hg args => ?_) hI β
+    (fun g hg => hβ g (by simp [joinOpaque, hg])) args hargs
+  rw [hT g (by simp [joinOpaque, hg]), top_of_left R₂ R₁ hg]
+
+/-- **A union symbol of a component is a union symbol of the union.** -/
+theorem unionAt_left (hd : R₁.Disjoint R₂) (hc₁ : R₁.Composable) (hc₂ : R₂.Composable)
+    (ha₁ : ACInTheory R₁) (ha₂ : ACInTheory R₂) {u : TSig.FunSym} (h : R₁.UnionAt u) :
+    (RTheory.join R₁ R₂ hd hc₁ hc₂ ha₁ ha₂).UnionAt u where
+  decl := by
+    obtain ⟨d, hdecl⟩ := h.decl
+    show ∃ d, (acJoin R₁.ac R₂.ac (acHeads_ne hd ha₁ ha₂)).declFor u = some d
+    simp only [AC.ACSpec.declFor, acJoin, List.find?_append]
+    simp only [AC.ACSpec.declFor] at hdecl
+    rw [hdecl]
+    exact ⟨d, rfl⟩
+  inTheory := by show joinOpaque R₁ R₂ u = false; simp [joinOpaque, h.inTheory]
+  top args := by
+    show joinTop R₁ R₂ u args = AC.acTop (acJoin R₁.ac R₂.ac (acHeads_ne hd ha₁ ha₂)) u args
+    rw [top_of_left R₁ R₂ h.inTheory, h.top]
+    refine acTop_congr ?_ args
+    rw [acJoin_declFor_isSome]
+    obtain ⟨d, hdecl⟩ := h.decl
+    simp [hdecl]
+  topCanon := by show TopCanon (joinTop R₁ R₂); exact topCanon hd hc₁ hc₂
+
+theorem unionAt_right (hd : R₁.Disjoint R₂) (hc₁ : R₁.Composable) (hc₂ : R₂.Composable)
+    (ha₁ : ACInTheory R₁) (ha₂ : ACInTheory R₂) {u : TSig.FunSym} (h : R₂.UnionAt u) :
+    (RTheory.join R₁ R₂ hd hc₁ hc₂ ha₁ ha₂).UnionAt u where
+  decl := by
+    obtain ⟨d, hdecl⟩ := h.decl
+    show ∃ d, (acJoin R₁.ac R₂.ac (acHeads_ne hd ha₁ ha₂)).declFor u = some d
+    have hnone : R₁.ac.declFor u = none := by
+      cases h₁ : R₁.ac.declFor u with
+      | none => rfl
+      | some d₁ =>
+          exfalso
+          have hm := List.mem_of_find?_eq_some h₁
+          have hh : d₁.head = u := by
+            have := List.find?_some h₁
+            simpa using this
+          have := ha₁ d₁ hm
+          rw [hh] at this
+          rcases hd u with h' | h'
+          · rw [this] at h'; cases h'
+          · rw [h.inTheory] at h'; cases h'
+    simp only [AC.ACSpec.declFor, acJoin, List.find?_append]
+    simp only [AC.ACSpec.declFor] at hdecl hnone
+    rw [hnone, hdecl]
+    exact ⟨d, rfl⟩
+  inTheory := by show joinOpaque R₁ R₂ u = false; simp [joinOpaque, h.inTheory]
+  top args := by
+    show joinTop R₁ R₂ u args = AC.acTop (acJoin R₁.ac R₂.ac (acHeads_ne hd ha₁ ha₂)) u args
+    have h₁ : R₁.isOpaque u = true := by
+      rcases hd u with h' | h'
+      · exact h'
+      · rw [h.inTheory] at h'; cases h'
+    rw [top_of_right R₁ R₂ h₁ h.inTheory, h.top]
+    refine acTop_congr ?_ args
+    rw [acJoin_declFor_isSome]
+    obtain ⟨d, hdecl⟩ := h.decl
+    simp [hdecl]
+  topCanon := by show TopCanon (joinTop R₁ R₂); exact topCanon hd hc₁ hc₂
+
+end Join
+
+/-- **The local swap law survives a destructor layer.** -/
+theorem RTheory.withDestructors_localSwapAt (R : RTheory TSig) (D : DestructorRules TSig)
+    (hc : R.Composable) (hd : D.DisjointFrom R) {f : TSig.FunSym} (h : R.LocalSwapAt f) :
+    (RTheory.withDestructors R D hc hd).LocalSwapAt f := by
+  intro N hN hT hI β hβ args hargs
+  change ∀ t, Canon (destrTop R D) (N t) at hN
+  change ∀ g, destrOpaque R D g = false → ∀ args, N (.func g args) = destrTop R D g (args.map N)
+    at hT
+  change ∀ g, destrOpaque R D g = false → ∀ args, β (.func g args) = .func g (args.map β) at hβ
+  refine h N (fun t => canon_c_to_r R D hd (hN t)) (fun g hg args => ?_) hI β
+    (fun g hg => hβ g (by simp [destrOpaque, hg])) args hargs
+  rw [hT g (by simp [destrOpaque, hg]), destrTop_of_none R D (ruleFor_of_inTheory R D hd hg)]
+
+/-- **The swap's theory law of a carrier**, at a symbol with the local law: the form
+`GTheory.SwapLaw.theory` asks for, with the carrier's own normalizer. -/
+theorem RTheory.swap_of_localSwapAt (R : RTheory TSig) (htop : TopCanon R.top) {f : TSig.FunSym}
+    (h : R.LocalSwapAt f) (β : GTerm TSig → GTerm TSig)
+    (hβ : ∀ g, R.isOpaque g = false → ∀ args, β (.func g args) = .func g (args.map β))
+    (args : List (GTerm TSig)) (hargs : ∀ a ∈ args, norm R.top a = a) :
+    norm R.top (β (norm R.top (.func f args))) = norm R.top (.func f (args.map β)) :=
+  h (norm R.top) (canon_norm htop) (fun g _ args => norm_func R.top g args)
+    (norm_idempotent_of_topCanon htop) β hβ args hargs
+
+/-- **The swap's theory law at the carrier of a destructor layer**, from the base's local law:
+maps need commute only with the base's symbols, as `GTheory.SwapLaw.theory` asks. -/
+theorem RTheory.withDestructors_swap (R : RTheory TSig) (D : DestructorRules TSig)
+    (hc : R.Composable) (hd : D.DisjointFrom R) {f : TSig.FunSym} (h : R.LocalSwapAt f)
+    (β : GTerm TSig → GTerm TSig)
+    (hβ : ∀ g, R.isOpaque g = false → ∀ args, β (.func g args) = .func g (args.map β))
+    (args : List (GTerm TSig)) (hargs : ∀ a ∈ args, norm (destrTop R D) a = a) :
+    norm (destrTop R D) (β (norm (destrTop R D) (.func f args))) =
+      norm (destrTop R D) (.func f (args.map β)) :=
+  h (norm (destrTop R D))
+    (fun t => canon_c_to_r R D hd (canon_norm (destrTop_topCanon R D hc hd) t))
+    (fun g hg args => by rw [norm_func, destrTop_of_none R D (ruleFor_of_inTheory R D hd hg)])
+    (norm_idempotent_of_topCanon (destrTop_topCanon R D hc hd)) β hβ args hargs
 
 end Tamalean.Core

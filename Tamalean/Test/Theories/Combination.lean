@@ -4,6 +4,9 @@ public import Tamalean.Core.Theory.Join
 public import Tamalean.Core.Theory.ACComposable
 public import Tamalean.Theories.Xor.Composable
 public import Tamalean.Theories.DHGroup.Composable
+public import Tamalean.Theories.Xor.Swap
+public import Tamalean.Theories.DHGroup.Swap
+public import Tamalean.Core.Textbook.DestructorConstructions.Union
 
 /-!
 # PROTOTYPE: unions of two builtin theories, checked against Tamarin
@@ -234,5 +237,70 @@ example : R3.rNorm (sdec (senc m (xor (exp (h c) one) (mun a b))) (xor (mun b a)
 /-- A wrong key does not. -/
 example : R3.rNorm (sdec (senc m (xor (h c) (mun a b))) (xor (mun a c) (h c))) ≠ m := by
   decide +kernel
+
+/-! ## The swap's theory law of the three-builtin model, from each theory's law
+
+Each theory proves its law once, in the local form (`RTheory.LocalSwapAt`, or `RTheory.UnionAt`
+for multiset union); the union and the destructor layer carry it (`Join.localSwapAt_left`/`_right`,
+`Join.unionAt_left`/`_right`, `RTheory.withDestructors_localSwapAt`,
+`RTheory.withDestructors_unionAt`).  The per-theory parts below would live with the theories. -/
+
+theorem X_localSwap {f : CFun} (hf : X.isOpaque f = false) : X.LocalSwapAt f := by
+  have hx : ∀ g : CFun, X.isOpaque g = false ↔ (g = CFun.xor ∨ g = CFun.zero) := by
+    intro g; cases g <;> decide
+  intro N hN hT hI β hβ args hargs
+  exact Tamalean.Theories.Xor.Swap.swap_theory (TSig := sig) CFun.xor CFun.zero
+    (fun t => (Tamalean.Theories.Xor.canon_iff (TSig := sig) CFun.xor CFun.zero _).mpr (hN t))
+    (fun g hg args => hT g ((hx g).mpr hg) args) hI (fun g hg => hβ g ((hx g).mpr hg)) f
+    ((hx f).mp hf) args hargs
+
+theorem D_localSwap {f : CFun} (hf : D.isOpaque f = false) : D.LocalSwapAt f := by
+  intro N hN hT _ β hβ args hargs
+  exact Tamalean.Theories.DHGroup.Swap.swap_theory
+    (fun t => (Tamalean.Theories.DHGroup.canon_iff dh _).mpr (hN t)) hT hβ hf args hargs
+
+theorem M_unionAt : M.UnionAt CFun.mun :=
+  RTheory.ofAC_unionAt (AC.acSpec₁ (TSig := sig) CFun.mun) (d := ⟨CFun.mun⟩) rfl
+
+theorem R3_topCanon : TopCanon R3.top :=
+  destrTop_topCanon DXM Dsenc
+    (Join.join_composable D_XM_disjoint D_composable
+      (Join.join_composable XM_disjoint X_composable M_composable X_ac M_ac) D_ac
+      (Join.join_acInTheory XM_disjoint X_composable M_composable X_ac M_ac)) Dsenc_disjoint
+
+theorem XM_c : XM.Composable := Join.join_composable XM_disjoint X_composable M_composable X_ac M_ac
+theorem XM_a : Join.ACInTheory XM := Join.join_acInTheory XM_disjoint X_composable M_composable X_ac M_ac
+theorem DXM_c : DXM.Composable := Join.join_composable D_XM_disjoint D_composable XM_c D_ac XM_a
+
+theorem DXM_localSwap_X {f : CFun} (hf : X.isOpaque f = false) : DXM.LocalSwapAt f :=
+  Join.localSwapAt_right D_XM_disjoint D_composable XM_c D_ac XM_a
+    (Join.localSwapAt_left XM_disjoint X_composable M_composable X_ac M_ac (X_localSwap hf))
+
+theorem DXM_localSwap_D {f : CFun} (hf : D.isOpaque f = false) : DXM.LocalSwapAt f :=
+  Join.localSwapAt_left D_XM_disjoint D_composable XM_c D_ac XM_a (D_localSwap hf)
+
+/-- **The swap's theory law at every symbol of the three builtins**, for the model's normalizer
+(the field `GTheory.SwapLaw.theory` at the carrier of `R3`, whose theory is `DXM`'s symbols). -/
+theorem R3_swap_theory (f : CFun) (hf : DXM.isOpaque f = false) (β : T → T)
+    (hβ : ∀ g, DXM.isOpaque g = false → ∀ args, β (.func g args) = .func g (args.map β))
+    (args : List T) (hargs : ∀ a ∈ args, R3.rNorm a = a) :
+    R3.rNorm (β (R3.rNorm (.func f args))) = R3.rNorm (.func f (args.map β)) := by
+  have sw := fun {f : CFun} (h : DXM.LocalSwapAt f) =>
+    RTheory.withDestructors_swap DXM Dsenc DXM_c Dsenc_disjoint h β hβ args hargs
+  cases f
+  case mun =>
+    have hU : R3.UnionAt CFun.mun :=
+      RTheory.withDestructors_unionAt _ _ DXM_c Dsenc_disjoint
+        (Join.unionAt_right D_XM_disjoint D_composable XM_c D_ac XM_a
+          (Join.unionAt_right XM_disjoint X_composable M_composable X_ac M_ac M_unionAt))
+    exact hU.swap_theory (hβ CFun.mun hf) args hargs
+  case xor => exact sw (DXM_localSwap_X (f := CFun.xor) (by decide))
+  case zero => exact sw (DXM_localSwap_X (f := CFun.zero) (by decide))
+  case exp => exact sw (DXM_localSwap_D (f := CFun.exp) (by decide))
+  case mult => exact sw (DXM_localSwap_D (f := CFun.mult) (by decide))
+  case inv => exact sw (DXM_localSwap_D (f := CFun.inv) (by decide))
+  case one => exact sw (DXM_localSwap_D (f := CFun.one) (by decide))
+  case neutral => exact sw (DXM_localSwap_D (f := CFun.neutral) (by decide))
+  all_goals exact absurd hf (by decide)
 
 end Tamalean.Test.Theories.Combination
