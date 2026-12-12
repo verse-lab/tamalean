@@ -15,7 +15,7 @@ meta import Tamalean.Theories
 A small model over the module of group elements over the ring of exponents, with symmetric
 encryption on top, written in the `tamarin_theory` language:
 
-* **The symbols.**  `add(…)`, `-`, `zero`, `*`, `one` (or `1`) for the ring of exponents, `^` for
+* **The symbols.**  `add(…)`, `-`, `DH_zero`, `*`, `one` (or `1`) for the ring of exponents, `^` for
   exponentiation, `·` for the product of group elements and `DH_neutral` for its unit; `neg(…)`
   and `gmult(…)` are the application spellings of `-` and `·`.  The addition has no infix
   operator: `+` is multiset union.  The examples check how they parse and what they normalize to.
@@ -59,8 +59,8 @@ rule Shares: [Fr(~x), Fr(~y), Fr(~m)] --[Secret(~m)]->
   [Out(senc(~m, 'g'^add(~x, ~y))), Out('g'^~x), Out('g'^~y)]
 rule Sum: [Fr(~x), Fr(~y)] --> [Out('g'^~x · 'g'^~y), Out('g'^add(~y, ~x)), Out(gmult('g'^~y, 'g'^~x))]
 rule Key: [Fr(~x), Fr(~y)] --> [Out(('g'^~x)^~y), Out(('g'^~y)^~x), Out('g'^(~x * ~y))]
-rule Neg: [Fr(~x)] --> [Out(add(~x, -~x)), Out(add(~x, neg(~x))), Out(zero), Out(-(-~x)), Out(~x)]
-rule Unit: [Fr(~x)] --> [Out('g'^(~x * 1)), Out('g'^(~x * one)), Out('g'^~x), Out('g'^zero), Out(DH_neutral)]
+rule Neg: [Fr(~x)] --> [Out(add(~x, -~x)), Out(add(~x, neg(~x))), Out(DH_zero), Out(-(-~x)), Out(~x)]
+rule Unit: [Fr(~x)] --> [Out('g'^(~x * 1)), Out('g'^(~x * one)), Out('g'^~x), Out('g'^DH_zero), Out(DH_neutral)]
 rule Dist: [Fr(~x)] --> [Out(('g' · 'h')^~x), Out('g'^~x · 'h'^~x)]
 rule Prec: [Fr(~x), Fr(~y)] --> [Out(-~x * ~y), Out('g'^~x · 'h'^~y * ~x)]
 end
@@ -71,10 +71,15 @@ namespace FbMod
 
 /-- The module's eight symbols come first, in the order of its `Symbols`. -/
 example : protocolSig.funSymbols.take 8 =
-    [.add, .neg, .zero, .mult, .one, .exp, .DH_neutral, .gmult] := rfl
+    [.add, .neg, .DH_zero, .mult, .one, .exp, .DH_neutral, .gmult] := rfl
 
-example : theorySymbols = ⟨.add, .neg, .zero, .mult, .one, .exp, .DH_neutral, .gmult, by decide⟩ :=
-  rfl
+example : theorySymbols =
+    ⟨.add, .neg, .DH_zero, .mult, .one, .exp, .DH_neutral, .gmult, by decide⟩ := rfl
+
+/-- The module's additive zero is written `DH_zero`, which names its symbol too, and `zero` names
+none of the model's symbols: the module's zero does not clash with xor's `zero`. -/
+example : protocolSig.funName .DH_zero = "DH_zero" ∧
+    (protocolSig.funSymbols.map protocolSig.funName).contains "zero" = false := by decide
 
 /-- The carrier: the module with the destructor equations on top. -/
 example : registry.theory = GTheory.ofRTheory rtheory := rfl
@@ -140,11 +145,12 @@ example : (nfOuts registry.theory KeyRule).eraseDups.length = 1 := by decide +ke
 /-- …which is not the product of the shares. -/
 example : nfOuts registry.theory KeyRule ≠ nfOuts registry.theory SumRule := by decide +kernel
 
-/-- `add(x, -x)`, `add(x, neg(x))` and `zero` are one term, and so are `-(-x)` and `x`. -/
+/-- `add(x, -x)`, `add(x, neg(x))` and `DH_zero` are one term, and so are `-(-x)` and `x`. -/
 example : nfOuts registry.theory NegRule =
-    [.func .zero [], .func .zero [], .func .zero [], .fresh 0, .fresh 0] := by decide +kernel
+    [.func .DH_zero [], .func .DH_zero [], .func .DH_zero [], .fresh 0, .fresh 0] := by
+  decide +kernel
 
-/-- `1` and `one` are the unit of `*`, and `'g'^zero` is `DH_neutral`. -/
+/-- `1` and `one` are the unit of `*`, and `'g'^DH_zero` is `DH_neutral`. -/
 example : nfOuts registry.theory UnitRule =
     [.func .exp [.const "g", .fresh 0], .func .exp [.const "g", .fresh 0],
       .func .exp [.const "g", .fresh 0], .func .DH_neutral [], .func .DH_neutral []] := by
