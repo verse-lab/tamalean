@@ -29,8 +29,11 @@ public meta import Tamalean.Engine.Tactics.RegistryRecord
 
 A command that accepts near-verbatim Tamarin rule syntax and *generates* the Lean
 protocol definition this framework expects: the `Fun`/`Fact`/`Action` symbol enums,
-the `GProtocolSignature`, one `GProtocolRule`/`GLawfulProtocolRule` per rule, and the
-`GRuleRegistry` (`defaultAttackerRules … ++ protocolRules`), with its equations (`ModuloTheory`),
+the `GProtocolSignature`, one `GProtocolRule`/`GLawfulProtocolRule` per rule, the model
+(`def model : DYModel protocolSig`: its builtins, its equations as written, its rules and its
+restrictions), its split attacker (`def split := toSplitAttacker model`), and the registry the
+checker and the search run on, `abbrev registry := split.registry` (`defaultAttackerRules … ++
+protocolRules`), with its equations (`ModuloTheory`, the model's),
 its normalizer (`RegistryCarrier`) and the proof that it is faithful to them (`LawfulCarrier`),
 the facts about its rules that the proofs read, proved once from its shape
 (`emitRegistryFacts`), the laws of its carrier that the completeness proofs read and that hold whatever its builtin
@@ -1033,8 +1036,8 @@ def groundRhs? (argVars : Array String) (rhs : Syntax) : GenM (Option String) :=
 destructor axiom when `rhs` is a variable occurring in an argument (`f` a destructor), or a
 plain `GRewriteRule` ground equation when `rhs` is a declared nullary function (see the
 module doc).  Any other equation is a hard ERROR — it must be handled explicitly rather than
-silently dropped. -/
-def genEq (lhs rhs : Syntax) : GenM (EqKind × String × String) := do
+silently dropped.  Last, the equation as the model lists it, the pair `(f(args), rhs)`. -/
+def genEq (lhs rhs : Syntax) : GenM (EqKind × String × String × String) := do
   for side in [lhs, rhs] do
     if let some n := (collectKind ``indexedT side)[0]? then rejectIndexed n
     rejectSortedEquationVars side
@@ -1060,7 +1063,9 @@ def genEq (lhs rhs : Syntax) : GenM (EqKind × String × String) := do
     let axDef := s!"def {axName} : GRewriteRule protocolSig.toGTermSignature := " ++
       "{ head := ." ++ ctorId f ++ ", args := [" ++ String.intercalate ", " argStrs.toList ++
       "], rhs := .func ." ++ ctorId c ++ " [] }"
-    return (.ground, axName, axDef)
+    let pair := "(.func ." ++ ctorId f ++ " [" ++ String.intercalate ", " argStrs.toList ++
+      "], .func ." ++ ctorId c ++ " [])"
+    return (.ground, axName, axDef, pair)
   unless rhs.getKind == ``varT && argVars.contains (idName rhs[0]) do
     throwError "tamarin_theory: equation `{f}(…) = …` is not representable — the framework \
       represents destructor equations whose right-hand side is a variable occurring in an \
@@ -1075,7 +1080,9 @@ def genEq (lhs rhs : Syntax) : GenM (EqKind × String × String) := do
   let axDef := s!"def {axName} : GLawfulRewriteRule protocolSig.toGTermSignature := " ++
     "⟨{ head := ." ++ ctorId f ++ ", args := [" ++ String.intercalate ", " argStrs.toList ++
     "], rhs := " ++ rhsStr ++ " }, by rfl⟩"
-  return (.destructor, axName, axDef)
+  let pair := "(.func ." ++ ctorId f ++ " [" ++ String.intercalate ", " argStrs.toList ++ "], " ++
+    rhsStr ++ ")"
+  return (.destructor, axName, axDef, pair)
 
 /-! ## Signature / registry generation -/
 
@@ -1175,26 +1182,24 @@ that has one (`multiset`), the empty list otherwise. -/
 def unionSymbolsName (tables : Tables) : String :=
   if ((tables.theory.map unionBuiltin).getD []).isEmpty then "[]" else "unionSymbols"
 
-/-- The union symbols the model's equations name (`ModuloTheory.unions`), as a field of its
-instance: under `multiset` the symbol of the multiset theory, `theorySymbols`
-(`Tamalean.Theories.Multiset.Symbols`), from which the textbook attacker takes the rule that takes
-a union apart; nothing otherwise, which leaves the default, no union. -/
-def moduloUnions (theory : Option String) : String :=
-  if theory == some "multiset" then "\n  unions := [theorySymbols]" else ""
-
 /-- **The model's equations and its normalizer**, after the registry: the instance of
-`ModuloTheory registry` (the equations `rtheory.equations`, the builtin's and the model's own, and
-the union symbols among them), the instance of `RegistryCarrier registry` (the normalizer
-`carrier` the prover computes with), and the instance of `LawfulCarrier registry` (the proof that
-the normalizer decides exactly the equations, transported along `registry.theory = carrier` by
-`rfl`).  The statements read the first only. -/
-def emitModelTheory (carrier : String) (theory : Option String) : CommandElabM Unit := do
-  emitCmd ("instance : Tamalean.Core.ModuloTheory registry where\n" ++
-    "  equations := rtheory.equations" ++ moduloUnions theory)
+`ModuloTheory registry`, the split model's (the model's equations, its builtins' then its own as
+written, and its builtins' union symbols), the instance of `RegistryCarrier registry` (the
+normalizer `carrier` the prover computes with), and the instance of `LawfulCarrier registry` (the
+proof that the normalizer decides exactly the equations, transported along
+`registry.theory = carrier` by `rfl`).  The certificate is over the normalizer's rewrite theory
+`rtheory`, whose list is the split model's destructor equations then its ground ones; given the
+kind check `split_wellKinded`, that list and the model's have the same members, and a normalizer
+for one is one for the other (`SplitAttackerModel.isNormalizingFor_allEquations`), whatever the
+order the model lists its equations in.  The statements read the first only. -/
+def emitModelTheory (carrier : String) : CommandElabM Unit := do
+  emitCmd ("instance : Tamalean.Core.ModuloTheory registry :=\n" ++
+    "  inferInstanceAs (Tamalean.Core.ModuloTheory split.registry)")
   emitCmd s!"instance : Tamalean.Core.RegistryCarrier registry :=\n  ⟨{carrier}⟩"
   emitCmd ("instance : Tamalean.Core.LawfulCarrier registry := \
     Tamalean.Core.LawfulCarrier.ofCarrier registry _ rfl \
-    (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) \
+    (Tamalean.Core.SplitAttackerModel.isNormalizingFor_allEquations split split_wellKinded \
+      (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm)) \
     (fun _ => rfl) (fun _ => rfl)")
 
 /-- The symbols of an equational builtin that get the theory-deconstruction rules
@@ -1718,7 +1723,7 @@ def emitRegistryFacts (registry ps thys unions : String) : CommandElabM Unit := 
   let split := s!"{registry}_split"
   emitCmd (s!"theorem {split} :\n" ++
     s!"    Tamalean.Core.KnowledgeInvariant.ProtocolSplit {registry} axioms [{ps}] {thys}\n" ++
-    s!"      {unions} :=\n  ⟨rfl, by decide +kernel⟩")
+    s!"      {unions} :=\n  split.protocolSplit")
   emitCmd (s!"theorem {registry}_facts : Tamalean.Core.RegistryFacts {registry} :=\n" ++
     s!"  .ofSplit {split}")
   let kd? ← liftTermElabM do kernelBool? (← elabGenerated s!"{registry}.kdFromOutputsB")
@@ -2672,7 +2677,7 @@ def emitTextbook (registry : String) (theory : Option String) (ground : Bool) :
     | _, _, _ => pure "Or.inl (by decide +kernel)"
   let ok ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
     s!"instance {registry}Textbook : Tamalean.Core.TextbookRequirements {registry} where\n" ++
-    "  ok := by decide +kernel\n" ++
+    "  ok := split.okB_registry\n" ++
     s!"  unions := {unions}\n" ++
     s!"  requirements := {registry}DestructorConstructions")
   unless ok do
@@ -2680,14 +2685,33 @@ def emitTextbook (registry : String) (theory : Option String) (ground : Bool) :
       from the textbook attacker: the check of its rules (`TextbookAttacker.okB`) or its union \
       laws (`TextbookAttacker.UnionLaws`)"
 
-/-- The registry's flag that every rule is constructor-only (`GRuleRegistry.constructorOnly`), set
-to `true` and proved once, here: the default attacker is constructor-only and the model's rules are
-protocol rules (`GRuleRegistry.rules_constructorOnly_of_default_protocol`).  The checker's gates
-then read a constant instead of checking every rule's patterns in every proof. -/
-def constructorOnlyFields : String :=
-  "  constructorOnly := true\n" ++
-  "  constructorOnly_sound := fun _ =>\n" ++
-  "    Tamalean.Core.GRuleRegistry.rules_constructorOnly_of_default_protocol (by decide)\n"
+/-- **The model and its split attacker.**  `model` is what the theory states: its equational
+builtin, its equations (its signature builtins', its `equations:`, implicit pairing's, each once),
+its protocol rules and its restrictions, against the Dolev–Yao attacker (`DYModel`).  The
+equations are listed as the normalizer's rewrite theory lists them: the destructor equations, then
+the ground ones, each in the order the theory writes them.  The registry's equations are then the
+rewrite theory's list itself, which the carrier's laws and the hand-written proofs over a model's
+equations read.  `split` is its split attacker, and `split_wellKinded` the kernel's
+check that every equation is a destructor equation or a ground one.  The registry is
+`split.registry`: the default attacker's rules for the model's destructor equations, theory symbols
+and union symbols, then the protocol rules, with its flag that every rule is constructor-only
+proved once (`SplitAttackerModel.registry`). -/
+def emitModel (theory : Option String) (equations : Array String) (ruleNames : String)
+    (restricted : Bool) : CommandElabM Unit := do
+  let builtins := match theory with
+    | some "diffie-hellman" => "[.diffieHellman theorySymbols]"
+    | some "xor" => "[.xor .xor .zero]"
+    | some "multiset" => "[.multiset theorySymbols]"
+    | some b => if b == additiveBuiltin then "[.diffieHellmanAdditive theorySymbols]" else "[]"
+    | none => "[]"
+  emitCmd ("def model : Tamalean.Core.DYModel protocolSig where\n" ++
+    (if builtins == "[]" then "" else s!"  builtins := {builtins}\n") ++
+    "  equations := [" ++ ", ".intercalate equations.toList ++ "]\n" ++
+    s!"  rules := [{ruleNames}]" ++
+    (if restricted then "\n  restrictions := restrictions" else ""))
+  emitCmd ("def split : Tamalean.Core.SplitAttackerModel protocolSig :=\n" ++
+    "  Tamalean.Core.toSplitAttacker model")
+  emitCmd "theorem split_wellKinded : split.wellKinded = true := by decide +kernel"
 
 /-- The proof of the construction laws (`GTheory.ConstructionLaws`) that fresh names'
 requirements take, for the carrier of a model with ground equations: the layer of all its
@@ -2710,7 +2734,7 @@ The ground equations are neither destructors nor `axioms` (so they give no destr
 their symbols keep their construction rules, as in Tamarin.  Every side condition of the layer is
 re-checked by `decide`. -/
 def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
-    (attackerRules ruleNames : String) : CommandElabM Unit := do
+    (ruleNames : String) : CommandElabM Unit := do
   for (_, axDef) in groundDefs do emitCmd axDef
   emitCmd ("def groundRules : GroundRules protocolSig.toGTermSignature where\n" ++
     "  rules := [" ++ String.intercalate ", " (groundDefs.toList.map (·.1)) ++ "]\n" ++
@@ -2728,9 +2752,8 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
   emitCmd ("def rtheory : RTheory protocolSig.toGTermSignature :=\n" ++
     s!"  RTheory.withDestructors ({base}) equationRules ({composable}) \
       ⟨by decide, by decide, by decide⟩")
-  emitCmd (s!"def registry : GRuleRegistry protocolSig where\n" ++
-    s!"  rules := {attackerRules} ++ [{ruleNames}]\n" ++ constructorOnlyFields)
-  emitModelTheory "GTheory.ofRTheory rtheory" tables.theory
+  emitCmd "abbrev registry : GRuleRegistry protocolSig := split.registry"
+  emitModelTheory "GTheory.ofRTheory rtheory"
   let thys := theorySymbolsName tables
   let unions := unionSymbolsName tables
   -- the facts about the registry's rules, proved once from its shape
@@ -2779,18 +2802,21 @@ def theoryEquations (items : Array Syntax) : GenM (Array Syntax) := do
   return eqs
 
 /-- Read a theory's items (`tamitem` nodes) and emit the model in `namespace nm`: the symbol
-enums, the signature, one `GLawfulProtocolRule` per rule, the equations, the registry, its
-`ModuloTheory`, `RegistryCarrier` and `LawfulCarrier` instances and its redundancy criteria
-(`HasRedundancyCriteria`).  Returns the symbol
+enums, the signature, one `GLawfulProtocolRule` per rule, the equations, the model and its split
+attacker (`emitModel`), the registry, its `ModuloTheory`, `RegistryCarrier` and `LawfulCarrier`
+instances and its redundancy criteria (`HasRedundancyCriteria`).  Returns the symbol
 tables, from which the `.spthy` reader states the model's lemmas.  `relocate` turns an error raised
 while reading the items into the one that is reported, and `warnAt` logs a warning about them; the
-`tamarin_theory` command reports both where they arose. -/
+`tamarin_theory` command reports both where they arose.  `restrictions` emits the theory's
+restrictions, after the signature and before the model, and says whether it emitted
+`restrictions`, the list the model holds; the `.spthy` reader reads them. -/
 def elabTheory (nm : Name) (items : Array Syntax)
     (relocate : Exception → CommandElabM Exception := pure)
-    (warnAt : Syntax → MessageData → CommandElabM Unit := fun stx msg => logWarningAt stx msg) :
+    (warnAt : Syntax → MessageData → CommandElabM Unit := fun stx msg => logWarningAt stx msg)
+    (restrictions : Tables → CommandElabM Bool := fun _ => pure false) :
     CommandElabM Tables := do
   let gen : GenM (Array (String × String × String) × Array (String × String) ×
-      Array (String × String)) := do
+      Array (String × String) × Array String) := do
     -- Builtins and functions first, then implicit pairing, then rules, then the equations.
     for it in items do
       if it.getKind == ``itemBuiltin then
@@ -2832,10 +2858,14 @@ def elabTheory (nm : Name) (items : Array Syntax)
       if it.getKind == ``itemRule then ruleDefs := ruleDefs.push (← genRule it[0])
     let mut axiomDefs : Array (String × String) := #[]
     let mut groundDefs : Array (String × String) := #[]
+    -- the equations as the model lists them, each once: the destructor equations, then the
+    -- ground ones, each in the order the theory writes them (`emitModel`)
+    let mut destructorEqs : Array String := #[]
+    let mut groundEqs : Array String := #[]
     -- per head: the kind and the text of its equation, to recognize restatements
     let mut seen : Std.HashMap String (EqKind × String) := {}
     for eq in ← theoryEquations items do
-      let (kind, axName, axDef) ← genEq eq[0] eq[2]
+      let (kind, axName, axDef, pair) ← genEq eq[0] eq[2]
       let f := idName eq[0][0]
       if let some (k, d) := seen.get? f then
         -- the same equation again (up to renaming its variables): Tamarin accepts it
@@ -2851,6 +2881,8 @@ def elabTheory (nm : Name) (items : Array Syntax)
         throwErrorAt eq "tamarin_theory: a second, different equation for the destructor \
           `{f}` — the destructor layer takes one equation per destructor"
       seen := seen.insert f (kind, axDef)
+      if kind == .ground then groundEqs := groundEqs.push pair
+      else destructorEqs := destructorEqs.push pair
       if kind == .ground then
         groundDefs := groundDefs.push (axName, axDef)
         modify fun t => { t with groundHeads := t.groundHeads.insert f }
@@ -2866,8 +2898,8 @@ def elabTheory (nm : Name) (items : Array Syntax)
             throwErrorAt app[0] "tamarin_theory: rule `{it[0][1].getId}` applies the \
               destructor `{f}`; Tamalean's protocol rules are constructor-only (match the \
               message's structure in a premise instead)"
-    return (ruleDefs, axiomDefs, groundDefs)
-  let ((ruleDefs, axiomDefs, groundDefs), tables) ←
+    return (ruleDefs, axiomDefs, groundDefs, destructorEqs ++ groundEqs)
+  let ((ruleDefs, axiomDefs, groundDefs, written), tables) ←
     try gen.run { warnAt } catch ex => throw (← relocate ex)
   emitCmd s!"namespace {nm}"
   emitCmd "open Tamalean.Core"
@@ -2887,7 +2919,9 @@ def elabTheory (nm : Name) (items : Array Syntax)
   -- `multiset` the registry passes the union symbol as a union symbol alone, for the union
   -- deconstruction `[KD (x ++ y)] --> [KD x]` (`AttackerRules.kdUnionRule`: Tamarin's
   -- `d_union`), and gets no theory-deconstruction rule, as in Tamarin.  A model without an
-  -- equational builtin passes nothing, and gets neither.
+  -- equational builtin passes nothing, and gets neither.  The registry computes them from the
+  -- model's builtin (`SplitAttackerModel.theorySymbols`, `unionSymbols`); these lists name them
+  -- for the registry's facts (`emitRegistryFacts`).
   let builtinSyms : List String := (tables.theory.map theoryDeconstructed).getD []
   let unionSyms : List String := (tables.theory.map unionBuiltin).getD []
   unless builtinSyms.isEmpty do
@@ -2896,11 +2930,6 @@ def elabTheory (nm : Name) (items : Array Syntax)
   unless unionSyms.isEmpty do
     emitCmd ("def unionSymbols : List Fun := [" ++
       String.intercalate ", " (unionSyms.map (fun c => s!".{ctorId c}")) ++ "]")
-  let attackerRules :=
-    if unionSyms.isEmpty then
-      if builtinSyms.isEmpty then "defaultAttackerRules protocolSig axioms"
-      else "defaultAttackerRules protocolSig axioms builtinSymbols"
-    else s!"defaultAttackerRules protocolSig axioms {theorySymbolsName tables} unionSymbols"
   if tables.theory == some "diffie-hellman" then
     emitCmd "def theorySymbols : Tamalean.Theories.DHGroup.Symbols \
       protocolSig.toGTermSignature := ⟨.exp, .mult, .inv, .one, .DH_neutral, by decide⟩"
@@ -2917,9 +2946,12 @@ def elabTheory (nm : Name) (items : Array Syntax)
   -- pairing's, the builtins' and the model's own) layered on top (`RTheory.withDestructors`):
   -- `E` is the union, and one certificate covers it.  Implicit pairing guarantees that there
   -- are destructor equations.
+  -- The theory's restrictions, then the model and its split attacker.
+  let restricted ← restrictions tables
+  emitModel tables.theory written ruleNames restricted
   -- A model with ground equations takes its own path (`emitGroundModel`).
   unless groundDefs.isEmpty do
-    emitGroundModel tables groundDefs attackerRules ruleNames
+    emitGroundModel tables groundDefs ruleNames
     emitCmd s!"end {nm}"
     return tables
   let (base, composable) := builtinRTheory tables.theory
@@ -2939,13 +2971,12 @@ def elabTheory (nm : Name) (items : Array Syntax)
   let carrier :=
     if tables.theory.isNone then s!"GTheory.ofRTheoryCS rtheory\n    {opacityProof}"
     else "GTheory.ofRTheory rtheory"
-  emitCmd (s!"def registry : GRuleRegistry protocolSig where\n" ++
-    s!"  rules := {attackerRules} ++ [{ruleNames}]\n" ++ constructorOnlyFields)
+  emitCmd "abbrev registry : GRuleRegistry protocolSig := split.registry"
   -- What this model's theorems are about: the equations.  `tamarinProperty` states
   -- `ModuloTheory.Holds registry.textbook φ`, whose instance is this one's (the textbook registry
   -- has the registry's equations), so without it there is no statement.
   -- Beside them, the normalizer the prover uses, and the proof that it decides the equations.
-  emitModelTheory carrier tables.theory
+  emitModelTheory carrier
   -- The facts about its rules that the proofs read, proved once from its shape.
   emitRegistryFacts "registry" ruleNames (theorySymbolsName tables) (unionSymbolsName tables)
   -- The theory's facts for the leaf tactics.

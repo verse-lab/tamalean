@@ -351,14 +351,14 @@ def received : List (GLawfulProtocolRule S × S.TermValuation) :=
 
 /-- …and `Split` reads it as the product of `~a*inv(~b)` and `~b`, for a name `~b` that no step
 generates: `(~a*inv(~b))*~b` is `~a` modulo the theory. -/
-private def split : GLawfulProtocolRule S × S.TermValuation :=
+private def splitStep : GLawfulProtocolRule S × S.TermValuation :=
   (Split, vals [aib, b])
 
 /-- The run is a run of the model… -/
-example : (registry.replay (received ++ [split])).isSome = true := by decide +kernel
+example : (registry.replay (received ++ [splitStep])).isSome = true := by decide +kernel
 
 /-- …whose last step sends the product `~a*inv(~b)`… -/
-example : ((registry.traceOf (received ++ [split])).getLast?.map (·.conclusion)) =
+example : ((registry.traceOf (received ++ [splitStep])).getLast?.map (·.conclusion)) =
     some {GFact.Out aib} := by decide +kernel
 
 /-- …and neither `~b` nor its inverse is known before it, though `~a` is: the invariant fails

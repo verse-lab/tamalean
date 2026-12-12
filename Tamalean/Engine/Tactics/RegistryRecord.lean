@@ -99,10 +99,18 @@ initialize registryRecordExt :
       mods.foldl (fun m rs => rs.foldl (fun m r => m.insert r.registry r) m) {}
   }
 
-/-- The record of `registry`, if `registry` is a constant that has one. -/
+/-- The record of `registry`, if `registry` is a constant that has one, or the registry of a split
+model, `SplitAttackerModel.registry split`, that a recorded constant abbreviates: a generated
+model's `registry` is `abbrev registry := split.registry`, which the tactics may unfold. -/
 def registryRecord? (registry : Expr) : CoreM (Option RegistryRecord) := do
-  let .const n _ := registry | return none
-  return (registryRecordExt.getState (← getEnv)).find? n
+  let records := registryRecordExt.getState (← getEnv)
+  match registry with
+  | .const n _ => return records.find? n
+  | _ =>
+    unless registry.isAppOfArity `Tamalean.Core.SplitAttackerModel.registry 2 do return none
+    let env ← getEnv
+    return records.foldl (init := none) fun found n r =>
+      found <|> (if (env.find? n).bind (·.value?) == some registry then some r else none)
 
 /-- **What the facts of a leaf over `registry` and the criteria `R` are computed from**: `R`, and
 the instances `Leaf.registryFacts` and `Leaf.theoryFacts` read (`RegistryEvidence`,

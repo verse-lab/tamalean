@@ -42,7 +42,9 @@ example : registry.Fires
     ↑([] : List (GFact protocolSig))
     ↑([GAction.Fresh (.fresh 0)] : List (GAction protocolSig))
     ↑([GFact.Fr (.fresh 0)] : List (GFact protocolSig)) :=
-  ⟨AttackerRules.fr protocolSig, by simp [registry, defaultAttackerRules],
+  ⟨AttackerRules.fr protocolSig,
+   by simp [registry, SplitAttackerModel.registry, SplitAttackerModel.attackerRules,
+     defaultAttackerRules],
    fun _ => .fresh 0, rfl, rfl, rfl, by decide⟩
 
 /-- `fr` makes a step from the initial state. -/
@@ -52,7 +54,8 @@ theorem frTransition : GTransition registry
     ⟨initialState.linear + filterLinear frStep.conclusion,
      initialState.persistent ∪ filterPersistent frStep.conclusion⟩ :=
   GTransition.mk frStep initialState
-    (by simp [frStep, registry, defaultAttackerRules])
+    (by simp [frStep, registry, SplitAttackerModel.registry, SplitAttackerModel.attackerRules,
+      defaultAttackerRules])
     rfl
     (by decide)
     (by decide)

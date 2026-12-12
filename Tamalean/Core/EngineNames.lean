@@ -30,6 +30,7 @@ public import Tamalean.Core.Proof.Leaves.Lemmas
 public import Tamalean.Core.Textbook.DestructorConstructions.Instance
 public import Tamalean.Core.Textbook.Layers
 public import Tamalean.Core.NonRedundant.RestrictedReuse
+public import Tamalean.Core.SplitAttacker.Model
 import all Tamalean.Engine.Frontend.DSL
 import all Tamalean.Engine.Frontend.TamarinFile
 import all Tamalean.Engine.Frontend.TamarinFrontend

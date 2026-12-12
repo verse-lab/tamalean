@@ -1827,8 +1827,6 @@ syntax (name := theoryFileStx) "tamarin_theory_file " str
         logWarningAt cmd <| match stx.getPos? with
           | some p => m!"{rel}:{showPos cs p.byteIdx}: " ++ msg
           | none => m!"{rel}: " ++ msg
-      let tables ← withRef .missing <|
-        elabTheory (.mkSimple thy.name) thy.items (relocate rel cs cmd) warnAt
       -- each restriction: the formula Tamarin's guardedness check reads, the actions it names that
       -- no rule has, and the formula it is read as
       let restrs : GenM (Array (RestrictionDecl × String × List (String × Nat) × Fml × String)) :=
@@ -1840,6 +1838,43 @@ syntax (name := theoryFileStx) "tamarin_theory_file " str
           let φ := if unknown.isEmpty then r.formula
             else r.formula.dropActions (unknown.map (·.1))
           return (r, check, unknown, φ, ← genFml { what := "restriction" } {} 0 0 φ)
+      -- the restrictions, emitted by `elabTheory` after the signature and before the model, which
+      -- holds them: each must be guarded, as Tamarin requires
+      let emitRestrictions (tables : Tables) : CommandElabM Bool := withRef cmd do
+        if thy.restrictions.isEmpty then return false
+        let (rdefs, _) ← withRef .missing do
+          try restrs.run tables catch ex => throw (← relocate rel cs cmd ex)
+        for (r, check, _) in rdefs do
+          unless ← guardedFormula check do
+            emitCmd s!"end {ctorId thy.name}"
+            throwError "{at_ r.pos}: the restriction `{r.name}` is not guarded, as Tamarin \
+              requires (`formulaToGuarded`)"
+        let mut kept : Array String := #[]
+        emitCmd "namespace Restrictions"
+        for (r, _, unknown, φ, φStr) in rdefs do
+          for (n, p) in unknown do
+            logInfo m!"{at_ p}: the restriction `{r.name}` names the action `{n}`, which no rule \
+              of the theory has, so that no trace has it: it is read with `F` in place of its \
+              atoms{if φ matches .tt then ", holds on every trace, and is left out of \
+              `restrictions`" else ""} (Tamarin accepts such a restriction, with at most a \
+              warning)"
+          let what := match r.ofRule with
+            | some rule => s!"`{noCommentDelims rel}`, restriction `{r.name}`, embedded in rule \
+                `{rule}` as `_restrict(φ)` and desugared as Tamarin does (`{r.name}(…)` appended \
+                to the rule's actions), with `φ`"
+            | none => s!"`{noCommentDelims rel}`, restriction `{r.name}`"
+          emitCmd (s!"/-- {what}:\n\n{docText r.source}\n-/\n" ++
+            s!"def {ctorId r.name} : TraceFormula protocolSig :=\n  {φStr}")
+          unless φ matches .tt do kept := kept.push s!"Restrictions.{ctorId r.name}"
+        emitCmd "end Restrictions"
+        emitCmd (s!"/-- The restrictions of `{noCommentDelims rel}`: the theory's traces are \
+            those of the model on which they all hold (`ModuloTheory.AdmittedTraces`), and its \
+            lemmas are stated over them. -/\n" ++
+          s!"def restrictions : List (TraceFormula protocolSig) :=\n  \
+            [{", ".intercalate kept.toList}]")
+        return true
+      let tables ← withRef .missing <|
+        elabTheory (.mkSimple thy.name) thy.items (relocate rel cs cmd) warnAt emitRestrictions
       let restricted := !thy.restrictions.isEmpty
       let names := ", ".intercalate (thy.restrictions.toList.map (s!"`{·.name}`"))
       -- each lemma: the formula Tamarin's guardedness check reads, the statement's formula,
@@ -1904,18 +1939,12 @@ syntax (name := theoryFileStx) "tamarin_theory_file " str
               [{", ".intercalate (shown.map (ctorId ·.name)).toList}]")
           if l.reuse && !l.existsTrace then before := before.push l
         return out
-      let ((rdefs, defs), _) ← withRef .missing do
-        try (do return (← restrs, ← stmts)).run tables
+      let (defs, _) ← withRef .missing do
+        try stmts.run tables
         catch ex => throw (← relocate rel cs cmd ex)
-      unless defs.isEmpty && rdefs.isEmpty do
+      unless defs.isEmpty do
         emitCmd s!"namespace {ctorId thy.name}"
         emitCmd "open Tamalean.Core"
-      -- a restriction must be guarded, as Tamarin requires
-      for (r, check, _) in rdefs do
-        unless ← guardedFormula check do
-          emitCmd s!"end {ctorId thy.name}"
-          throwError "{at_ r.pos}: the restriction `{r.name}` is not guarded, as Tamarin \
-            requires (`formulaToGuarded`)"
       -- Tamarin's wellformedness check reports an unguarded lemma (`checkGuarded`,
       -- `lib/theory/src/Theory/Tools/Wellformedness.hs:1064–1069`, for every lemma and
       -- restriction, line 1085), and its proof search requires a guarded formula
@@ -1941,30 +1970,6 @@ syntax (name := theoryFileStx) "tamarin_theory_file " str
             throwError "{at_ l.pos}: the exists-trace lemma `{l.name}` is read under the \
               restriction `{r.name}`, which mentions `KU`: {why}.  State the restriction without \
               `KU`, or the lemma for all traces"
-      unless rdefs.isEmpty do
-        let mut kept : Array String := #[]
-        emitCmd "namespace Restrictions"
-        for (r, _, unknown, φ, φStr) in rdefs do
-          for (n, p) in unknown do
-            logInfo m!"{at_ p}: the restriction `{r.name}` names the action `{n}`, which no rule \
-              of the theory has, so that no trace has it: it is read with `F` in place of its \
-              atoms{if φ matches .tt then ", holds on every trace, and is left out of \
-              `restrictions`" else ""} (Tamarin accepts such a restriction, with at most a \
-              warning)"
-          let what := match r.ofRule with
-            | some rule => s!"`{noCommentDelims rel}`, restriction `{r.name}`, embedded in rule \
-                `{rule}` as `_restrict(φ)` and desugared as Tamarin does (`{r.name}(…)` appended \
-                to the rule's actions), with `φ`"
-            | none => s!"`{noCommentDelims rel}`, restriction `{r.name}`"
-          emitCmd (s!"/-- {what}:\n\n{docText r.source}\n-/\n" ++
-            s!"def {ctorId r.name} : TraceFormula protocolSig :=\n  {φStr}")
-          unless φ matches .tt do kept := kept.push s!"Restrictions.{ctorId r.name}"
-        emitCmd "end Restrictions"
-        emitCmd (s!"/-- The restrictions of `{noCommentDelims rel}`: the theory's traces are \
-            those of the model on which they all hold (`ModuloTheory.AdmittedTraces`), and its \
-            lemmas are stated over them. -/\n" ++
-          s!"def restrictions : List (TraceFormula protocolSig) :=\n  \
-            [{", ".intercalate kept.toList}]")
       for (l, _, _, kd, _) in defs do
         if kd then
           logInfo m!"{at_ l.pos}: the lemma `{l.name}` names `KD`, which no rule logs as an \
@@ -1975,7 +1980,7 @@ syntax (name := theoryFileStx) "tamarin_theory_file " str
         for (_, _, _, _, d) in defs do emitCmd d
         for d in reused do emitCmd d
         emitCmd "end Lemmas"
-      unless defs.isEmpty && rdefs.isEmpty do
+      unless defs.isEmpty do
         emitCmd s!"end {ctorId thy.name}"
 
 end Tamalean.Core.Frontend.Spthy
