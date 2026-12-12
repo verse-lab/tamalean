@@ -7,6 +7,9 @@ public import Tamalean.Theories.DHGroup.Composable
 public import Tamalean.Theories.Xor.Swap
 public import Tamalean.Theories.DHGroup.Swap
 public import Tamalean.Core.Textbook.DestructorConstructions.Union
+public import Tamalean.Theories.Xor.Atoms
+public import Tamalean.Theories.DHGroup.Atoms
+public import Tamalean.Core.Proof.Invariants.ACLayerAtoms
 
 /-!
 # PROTOTYPE: unions of two builtin theories, checked against Tamarin
@@ -302,5 +305,27 @@ theorem R3_swap_theory (f : CFun) (hf : DXM.isOpaque f = false) (β : T → T)
   case one => exact sw (DXM_localSwap_D (f := CFun.one) (by decide))
   case neutral => exact sw (DXM_localSwap_D (f := CFun.neutral) (by decide))
   all_goals exact absurd hf (by decide)
+
+/-! ## The layer-atom law of the three-builtin model, from each theory's
+
+Normal construction and the origin of the attacker's knowledge read it for the model's theory
+symbols (`GTheory.LayerAtomsLaw`). -/
+
+theorem X_layer : LayerAtomsClosed (fun f => !X.isOpaque f) X.top := by
+  have h := Tamalean.Theories.Xor.xorTop_layerAtomsClosed (TSig := sig) (xr := CFun.xor)
+    (zr := CFun.zero)
+  have he : Tamalean.Theories.Xor.xorLayer (TSig := sig) CFun.xor CFun.zero =
+      fun f => !X.isOpaque f := by
+    funext f; cases f <;> decide
+  rw [he] at h
+  exact h
+theorem D_layer : LayerAtomsClosed (fun f => !D.isOpaque f) D.top :=
+  Tamalean.Theories.DHGroup.rtheory_layerAtomsClosed dh
+theorem M_layer : LayerAtomsClosed (fun f => !M.isOpaque f) M.top := AC.ofAC_layerAtomsClosed _
+
+theorem R3_layer : LayerAtomsClosed (fun f => !DXM.isOpaque f) R3.top :=
+  destrTop_layerAtomsClosed DXM Dsenc Dsenc_disjoint
+    (Join.layerAtomsClosed D_XM_disjoint D_layer
+      (Join.layerAtomsClosed XM_disjoint X_layer M_layer))
 
 end Tamalean.Test.Theories.Combination

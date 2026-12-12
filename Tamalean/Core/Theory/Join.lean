@@ -4,6 +4,7 @@ public import Tamalean.Core.Theory.DestructorLayerSound
 import Tamalean.Core.ModuloE.EquationsSound
 public import Tamalean.Core.Theory.ACComposable
 public import Tamalean.Core.Theory.UnionNormalForm
+public import Tamalean.Core.Theory.LayerAtomsSound
 
 /-!
 # PROTOTYPE: the union of two disjoint rewrite theories
@@ -763,5 +764,66 @@ theorem RTheory.withDestructors_swap (R : RTheory TSig) (D : DestructorRules TSi
     (fun t => canon_c_to_r R D hd (canon_norm (destrTop_topCanon R D hc hd) t))
     (fun g hg args => by rw [norm_func, destrTop_of_none R D (ruleFor_of_inTheory R D hd hg)])
     (norm_idempotent_of_topCanon (destrTop_topCanon R D hc hd)) β hβ args hargs
+
+/-! ## The layer-atom law of a union
+
+Normal construction reads it (`GTheory.LayerAtomsLaw`, through `RTheory.withDestructors_layerAtomsLaw`)
+for the model's theory symbols.  For a union, those are both components' symbols: a layer atom of
+the union is reached through either theory's symbols, so it is a layer atom, for the union, of a
+layer atom for one component. -/
+
+/-- Layer atoms over a larger layer are the larger layer's atoms of the smaller layer's atoms. -/
+theorem mem_layerAtoms_split {in₁ inT : TSig.FunSym → Bool}
+    (hle : ∀ f, in₁ f = true → inT f = true) :
+    ∀ (t : GTerm TSig) {u : GTerm TSig},
+      u ∈ layerAtoms inT t ↔ ∃ v ∈ layerAtoms in₁ t, u ∈ layerAtoms inT v
+  | .fresh _, _ => by simp
+  | .const _, _ => by simp
+  | .func f args, u => by
+      cases h₁ : in₁ f with
+      | false => rw [layerAtoms_func_out h₁]; simp
+      | true =>
+          rw [mem_layerAtoms_func_in (hle f h₁)]
+          constructor
+          · rintro ⟨a, ha, hu⟩
+            obtain ⟨v, hv, hvu⟩ := (mem_layerAtoms_split hle a).mp hu
+            exact ⟨v, (mem_layerAtoms_func_in h₁).mpr ⟨a, ha, hv⟩, hvu⟩
+          · rintro ⟨v, hv, hvu⟩
+            obtain ⟨a, ha, hva⟩ := (mem_layerAtoms_func_in h₁).mp hv
+            exact ⟨a, ha, (mem_layerAtoms_split hle a).mpr ⟨v, hva, hvu⟩⟩
+
+namespace Join
+
+variable {R₁ R₂ : RTheory TSig}
+
+theorem layerAtomsClosed_left (h₁ : LayerAtomsClosed (fun f => !R₁.isOpaque f) R₁.top)
+    {f : TSig.FunSym} (hf : R₁.isOpaque f = false) (args : List (GTerm TSig)) (u : GTerm TSig)
+    (hu : u ∈ layerAtoms (fun f => !joinOpaque R₁ R₂ f) (joinTop R₁ R₂ f args)) :
+    ∃ a ∈ args, u ∈ layerAtoms (fun f => !joinOpaque R₁ R₂ f) a := by
+  have hle : ∀ g, (!R₁.isOpaque g) = true → (!joinOpaque R₁ R₂ g) = true := fun g hg => by
+    simp only [Bool.not_eq_eq_eq_not, Bool.not_true] at hg
+    simp [joinOpaque, hg]
+  rw [top_of_left R₁ R₂ hf, mem_layerAtoms_split hle] at hu
+  obtain ⟨v, hv, hvu⟩ := hu
+  obtain ⟨a, ha, hva⟩ := h₁ f (by simp [hf]) args v hv
+  exact ⟨a, ha, (mem_layerAtoms_split hle a).mpr ⟨v, hva, hvu⟩⟩
+
+/-- **The union has the layer-atom law for its symbols**, from each component's. -/
+theorem layerAtomsClosed (hd : R₁.Disjoint R₂)
+    (h₁ : LayerAtomsClosed (fun f => !R₁.isOpaque f) R₁.top)
+    (h₂ : LayerAtomsClosed (fun f => !R₂.isOpaque f) R₂.top) :
+    LayerAtomsClosed (fun f => !joinOpaque R₁ R₂ f) (joinTop R₁ R₂) := by
+  intro f hf args u hu
+  cases hf₁ : R₁.isOpaque f with
+  | false => exact layerAtomsClosed_left h₁ hf₁ args u hu
+  | true =>
+      have hf₂ : R₂.isOpaque f = false := by
+        simp only [joinOpaque, hf₁, Bool.true_and, Bool.not_eq_eq_eq_not, Bool.not_true] at hf
+        exact hf
+      rw [top_comm R₁ R₂ hd] at hu
+      rw [opaque_comm R₁ R₂] at hu ⊢
+      exact layerAtomsClosed_left h₂ hf₂ args u hu
+
+end Join
 
 end Tamalean.Core
