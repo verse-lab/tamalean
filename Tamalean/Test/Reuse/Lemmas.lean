@@ -38,8 +38,8 @@ the attacker knows the key, has no such restatement.
   action.  The step that logs it is at the action's time, so a consequent ordered against that
   time is in reach too (`secrecy_KU_ordered`).
 * `certify_leaf` takes a `with` clause as `certify` does.
-* A model can register lemmas that every bare `certify` or `certify_leaf` seeds
-  (`DefaultLemmas`).
+* A proof seeds exactly the lemmas of its `with` clause; `certify_leaf` skips one the leaf
+  already holds (after `reuse`).
 * Lemmas whose antecedents hold equalities, which are guards as in Tamarin, are reused in
   `Tamalean/Test/DSL/Equalities.lean`.
 * `first_message_KU` is a lemma on the knowledge action of a first-message ciphertext: it was
@@ -291,24 +291,13 @@ example :
   refute_enter
   certify_leaf with [secrecy]
 
-section DefaultSeeding
-
-local instance : DefaultLemmas registry := ⟨[secrecyKU]⟩
-
-/-- In a model that registers `secrecyKU` as a default lemma, a bare `certify` seeds it. -/
-theorem nonce_secrecy_by_default : nonceSecrecyProperty := by
-  unfold nonceSecrecyProperty
-  certify
-
-/-- And `certify_leaf` on a leaf, except a lemma the leaf already holds: after `reuse` it seeds
+/-- `certify_leaf with [secrecyKU]` on a leaf that already holds the lemma, after `reuse`, seeds
 nothing more. -/
 example : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
   refute_enter
   reuse [secrecyKU]
-  certify_leaf
-
-end DefaultSeeding
+  certify_leaf with [secrecyKU]
 
 /-! ## An ordered consequent over any honest agent
 
@@ -392,7 +381,6 @@ example :
 #print axioms nonce_secrecy_by_reuse
 #print axioms leak_needs_reveal_both_clauses
 #print axioms running_implies_fresh_reuse
-#print axioms nonce_secrecy_by_default
 #print axioms secrecy_KU_ordered
 #print axioms secrecy_KU_ordered_honest
 #print axioms first_message_KU

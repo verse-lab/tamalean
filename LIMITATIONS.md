@@ -969,7 +969,7 @@ Differences from Tamarin's `smartRanking` (`Tamalean/Engine/Search/TamarinRankin
 instantiated where an action matches their guard, as Tamarin reuses `[reuse]` lemmas.
 `with_nonredundant [L]` seeds lemmas that hold only on the traces the criteria keep
 (`ReusableLemma.HoldsOn`, such as a `KU` lemma proved by `certify`); `with` refuses those, and
-`certify_all_traces` and a goal entered over every trace take none (§8). A `DefaultLemmas` instance lists a model's default lemmas.
+`certify_all_traces` and a goal entered over every trace take none (§8). A proof seeds exactly the lemmas its clauses list, and none without one.
 
 **The solved check.** A leaf is *solved* when it passes `SolvedForm.solvedB`
 (`Tamalean/Engine/Search/SolvedCheck.lean`), a structural test, modeled on Tamarin's solved
