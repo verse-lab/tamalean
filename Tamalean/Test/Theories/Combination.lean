@@ -6,7 +6,7 @@ public import Tamalean.Theories.Xor.Composable
 public import Tamalean.Theories.DHGroup.Composable
 public import Tamalean.Theories.Xor.Swap
 public import Tamalean.Theories.DHGroup.Swap
-public import Tamalean.Core.Textbook.DestructorConstructions.Union
+public import Tamalean.Core.Textbook.DestructorConstructions.JoinSwap
 public import Tamalean.Theories.Xor.Atoms
 public import Tamalean.Theories.DHGroup.Atoms
 public import Tamalean.Core.Proof.Invariants.ACLayerAtoms
@@ -327,5 +327,62 @@ theorem R3_layer : LayerAtomsClosed (fun f => !DXM.isOpaque f) R3.top :=
   destrTop_layerAtomsClosed DXM Dsenc Dsenc_disjoint
     (Join.layerAtomsClosed D_XM_disjoint D_layer
       (Join.layerAtomsClosed XM_disjoint X_layer M_layer))
+
+/-! ## The swap's law of a union's carrier, for any protocol signature
+
+Each theory states its laws once (`RTheory.SwapAtEach`); a union gets them (`Join.swapAtEach`); the
+carrier of any layered theory with them meets the swap's law and `DestructorNormal`
+(`GTheory.swapLaw_withDestructors`, `GTheory.destructorNormal_of_swapAtEach`).  Nothing below is
+about a pair of theories except the last example, which only instantiates. -/
+
+section Generic
+
+variable {Sig : GProtocolSignature}
+
+theorem xor_swapAtEach (xr zr : Sig.FunSym) :
+    (Tamalean.Theories.Xor.xorTheory xr zr).SwapAtEach := by
+  intro f hf
+  left
+  have hx : ∀ g, (Tamalean.Theories.Xor.xorTheory xr zr).isOpaque g = false ↔
+      (g = xr ∨ g = zr) := by
+    intro g; simp [Tamalean.Theories.Xor.xorTheory]; tauto
+  intro N hN hT hI β hβ args hargs
+  exact Tamalean.Theories.Xor.Swap.swap_theory xr zr
+    (fun t => (Tamalean.Theories.Xor.canon_iff xr zr _).mpr (hN t))
+    (fun g hg args => hT g ((hx g).mpr hg) args) hI (fun g hg => hβ g ((hx g).mpr hg)) f
+    ((hx f).mp hf) args hargs
+
+theorem dh_swapAtEach (S : Tamalean.Theories.DHGroup.Symbols Sig.toGTermSignature) :
+    (Tamalean.Theories.DHGroup.rtheory S).SwapAtEach := by
+  intro f hf
+  left
+  intro N hN hT _ β hβ args hargs
+  exact Tamalean.Theories.DHGroup.Swap.swap_theory
+    (fun t => (Tamalean.Theories.DHGroup.canon_iff S _).mpr (hN t)) hT hβ hf args hargs
+
+theorem ac_swapAtEach (A : AC.ACSpec Sig.toGTermSignature) : (RTheory.ofAC A).SwapAtEach :=
+  fun f hf => .inr (RTheory.ofAC_unionAt_of_not_opaque A f hf)
+
+/-- **xor with multiset union, under any destructor layer, at any protocol signature where their
+symbols are disjoint constructors**: the carrier reads its destructor equations and meets the swap's
+law.  The proof only instantiates the generic theorems. -/
+example (xr zr mun : Sig.FunSym)
+    (hd : (Tamalean.Theories.Xor.xorTheory xr zr).Disjoint (RTheory.ofAC (AC.acSpec₁ mun)))
+    (ha₁ : Join.ACInTheory (Tamalean.Theories.Xor.xorTheory xr zr))
+    (ha₂ : Join.ACInTheory (RTheory.ofAC (AC.acSpec₁ mun)))
+    (D : DestructorRules Sig.toGTermSignature)
+    (hD : D.DisjointFrom (RTheory.join _ _ hd (Tamalean.Theories.Xor.xorTheory_composable xr zr)
+      (AC.ofAC_composable _) ha₁ ha₂))
+    (hRd : ∀ f, Sig.isDestructor f = true → (RTheory.join _ _ hd
+      (Tamalean.Theories.Xor.xorTheory_composable xr zr) (AC.ofAC_composable _) ha₁ ha₂).isOpaque f
+        = true)
+    (hDd : (D.rules.all fun r => Sig.isDestructor r.head) = true) :
+    (GTheory.ofRTheory (RTheory.withDestructors _ D
+      (Join.join_composable hd (Tamalean.Theories.Xor.xorTheory_composable xr zr)
+        (AC.ofAC_composable _) ha₁ ha₂) hD)).DestructorNormal D :=
+  GTheory.destructorNormal_of_swapAtEach _ D _ hD hRd hDd
+    (Join.swapAtEach hd _ _ ha₁ ha₂ (xor_swapAtEach xr zr) (ac_swapAtEach _))
+
+end Generic
 
 end Tamalean.Test.Theories.Combination
