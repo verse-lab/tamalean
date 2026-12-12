@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Engine.Theory.XorNormalize
+public import Tamalean.Spec.Syntax.Theories.DHMonoid
 
 @[expose] public section
 
@@ -53,20 +54,6 @@ open Tamalean.Theories.Xor (xflat encode)
 
 variable {TSig : GTermSignature}
 
-/-- The four symbols of the DH monoid, and their distinctness (`by decide` at a concrete
-signature). -/
-structure Symbols (TSig : GTermSignature) where
-  /-- exponentiation, binary -/
-  exp : TSig.FunSym
-  /-- exponent multiplication, binary, associative-commutative -/
-  mult : TSig.FunSym
-  /-- the unit of `mult`, 0-ary -/
-  one : TSig.FunSym
-  /-- `DH-neutral`, the absorbing base, 0-ary -/
-  neutral : TSig.FunSym
-  /-- the four symbols are pairwise distinct -/
-  distinct : [exp, mult, one, neutral].Nodup
-
 /-- **The exponent product**: the sorted multiset union of the two arguments' atoms,
 `one` dropped, rebuilt as a left comb (`one` when empty). -/
 def mulN (mult one : TSig.FunSym) (a b : GTerm TSig) : GTerm TSig :=
@@ -102,27 +89,6 @@ everything else is `GTerm.func`. -/
 
 /-- **The normalizer.** -/
 def dhmNorm (S : Symbols TSig) : GTerm TSig → GTerm TSig := norm (top S)
-
-/-- The four inverse-free rules of Tamarin's DH theory, read as equations. -/
-def rules (S : Symbols TSig) : Equations TSig :=
-  [ -- exp(x, one) = x
-    ((.func S.exp [.metaVar ⟨0⟩, .func S.one []] : GTermPattern TSig),
-      (.metaVar ⟨0⟩ : GTermPattern TSig)),
-    -- exp(DH-neutral, x) = DH-neutral
-    ((.func S.exp [.func S.neutral [], .metaVar ⟨0⟩] : GTermPattern TSig),
-      (.func S.neutral [] : GTermPattern TSig)),
-    -- exp(exp(x, y), z) = exp(x, mult(y, z))
-    ((.func S.exp [.func S.exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨2⟩] :
-        GTermPattern TSig),
-      (.func S.exp [.metaVar ⟨0⟩, .func S.mult [.metaVar ⟨1⟩, .metaVar ⟨2⟩]] :
-        GTermPattern TSig)),
-    -- mult(x, one) = x
-    ((.func S.mult [.metaVar ⟨0⟩, .func S.one []] : GTermPattern TSig),
-      (.metaVar ⟨0⟩ : GTermPattern TSig)) ]
-
-/-- **The DH monoid theory**: AC for `mult`, then the four rules. -/
-def eqs (S : Symbols TSig) : Equations TSig :=
-  (AC.acSpec₁ S.mult).equations ++ rules S
 
 /-- Argument-wise heads: everything but the four DH symbols. -/
 @[noinline] def opaqueGate (S : Symbols TSig) (f : TSig.FunSym) : Bool :=

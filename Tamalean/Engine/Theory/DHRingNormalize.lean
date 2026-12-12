@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Engine.Theory.ExpRingNormalize
+public import Tamalean.Spec.Syntax.Theories.DHRing
 
 @[expose] public section
 
@@ -58,35 +59,6 @@ open Tamalean.Core Tamalean.Core.Normalization
 
 variable {TSig : GTermSignature}
 
-/-- The seven symbols: the exponent ring's five, exponentiation and `DH-neutral`, and their
-distinctness (`by decide` at a concrete signature). -/
-structure Symbols (TSig : GTermSignature) where
-  /-- exponent addition, binary, associative-commutative -/
-  add : TSig.FunSym
-  /-- the additive inverse, unary -/
-  neg : TSig.FunSym
-  /-- the unit of `add`, 0-ary -/
-  zero : TSig.FunSym
-  /-- exponent multiplication, binary, associative-commutative -/
-  mult : TSig.FunSym
-  /-- the unit of `mult`, 0-ary -/
-  one : TSig.FunSym
-  /-- exponentiation, binary -/
-  exp : TSig.FunSym
-  /-- `DH-neutral`, the group's unit, 0-ary -/
-  neutral : TSig.FunSym
-  /-- the seven symbols are pairwise distinct -/
-  distinct : [add, neg, zero, mult, one, exp, neutral].Nodup
-
-/-- The exponent ring's five symbols. -/
-def Symbols.toRing (S : Symbols TSig) : ExpRing.Symbols TSig where
-  add := S.add
-  neg := S.neg
-  zero := S.zero
-  mult := S.mult
-  one := S.one
-  distinct := S.distinct.sublist (List.sublist_append_left _ [S.exp, S.neutral])
-
 /-- **The exponentiation layer.**  `exp(b, zero) ↦ DH-neutral`; otherwise the DH monoid's layer
 over the ring's product. -/
 def expTop (S : Symbols TSig) (b e : GTerm TSig) : GTerm TSig :=
@@ -102,37 +74,6 @@ exponent ring's constructor. -/
 
 /-- **The normalizer.** -/
 def dhrNorm (S : Symbols TSig) : GTerm TSig → GTerm TSig := norm (top S)
-
-/-- AC for `add` and for `mult`: one specification, two declarations. -/
-def acSpec (S : Symbols TSig) : AC.ACSpec TSig where
-  decls := [⟨S.add⟩, ⟨S.mult⟩]
-  decls_nodup := List.pairwise_pair.mpr
-    ((List.pairwise_cons.mp S.distinct).1 S.mult (by simp))
-
-/-- The four rules of exponentiation. -/
-def expRules (S : Symbols TSig) : Equations TSig :=
-  [ -- exp(x, one) = x
-    ((.func S.exp [.metaVar ⟨0⟩, .func S.one []] : GTermPattern TSig),
-      (.metaVar ⟨0⟩ : GTermPattern TSig)),
-    -- exp(DH-neutral, x) = DH-neutral
-    ((.func S.exp [.func S.neutral [], .metaVar ⟨0⟩] : GTermPattern TSig),
-      (.func S.neutral [] : GTermPattern TSig)),
-    -- exp(exp(x, y), z) = exp(x, y * z)
-    ((.func S.exp [.func S.exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨2⟩] :
-        GTermPattern TSig),
-      (.func S.exp [.metaVar ⟨0⟩, .func S.mult [.metaVar ⟨1⟩, .metaVar ⟨2⟩]] :
-        GTermPattern TSig)),
-    -- exp(x, zero) = DH-neutral
-    ((.func S.exp [.metaVar ⟨0⟩, .func S.zero []] : GTermPattern TSig),
-      (.func S.neutral [] : GTermPattern TSig)) ]
-
-/-- The rules besides AC: the ring's four, then exponentiation's four. -/
-def rules (S : Symbols TSig) : Equations TSig :=
-  ExpRing.rules S.toRing ++ expRules S
-
-/-- **The theory**: AC for `add` and `mult`, then the eight rules. -/
-def eqs (S : Symbols TSig) : Equations TSig :=
-  (acSpec S).equations ++ rules S
 
 /-- Argument-wise heads: everything but the seven symbols. -/
 @[noinline] def opaqueGate (S : Symbols TSig) (f : TSig.FunSym) : Bool :=

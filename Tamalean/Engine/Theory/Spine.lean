@@ -3,6 +3,7 @@ module
 import Tamalean.Engine.Theory.SortedInsert
 import Tamalean.Engine.Theory.NormalizationSpec
 public import Tamalean.Engine.ModuloE.Equations
+public import Tamalean.Spec.Syntax.Theories.Spine
 
 /-!
 # Spines: flattened left-nested applications of one binary symbol
@@ -49,22 +50,5 @@ def topShape (t : GTerm TSig) : Option (TSig.FunSym × Nat) :=
   match t with
   | .func f args => some (f, args.length)
   | _ => none
-
-end Tamalean.Core.Spine
-
-namespace Tamalean.Core.Spine
-
-open Tamalean.Core Tamalean.Core.TermOrder Tamalean.Core.Sorted Tamalean.Core.Normalization
-
-variable {TSig : GTermSignature}
-
-/-! ## The reordering equation -/
-
-/-- The spine-reordering equation of `exp`: `exp(exp(b,x),y) = exp(exp(b,y),x)`, which swaps
-the last two elements of a spine.  Together with commutativity it generates associativity and
-commutativity (`AC.SpineDecl.equations`). -/
-def swapEq (exp : TSig.FunSym) : Equations TSig :=
-  [(.func exp [.func exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨2⟩],
-    .func exp [.func exp [.metaVar ⟨0⟩, .metaVar ⟨2⟩], .metaVar ⟨1⟩])]
 
 end Tamalean.Core.Spine

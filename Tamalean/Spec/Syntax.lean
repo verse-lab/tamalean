@@ -6,6 +6,15 @@ public import Tamalean.Spec.Syntax.Pattern
 public import Tamalean.Spec.Syntax.Rule
 public import Tamalean.Spec.Syntax.Formula
 public import Tamalean.Spec.Syntax.Attacker
+public import Tamalean.Spec.Syntax.Equations
+public import Tamalean.Spec.Syntax.Theories.Spine
+public import Tamalean.Spec.Syntax.Theories.AC
+public import Tamalean.Spec.Syntax.Theories.Xor
+public import Tamalean.Spec.Syntax.Theories.DHMonoid
+public import Tamalean.Spec.Syntax.Theories.DHGroup
+public import Tamalean.Spec.Syntax.Theories.ExpRing
+public import Tamalean.Spec.Syntax.Theories.DHRing
+public import Tamalean.Spec.Syntax.Theories.DHModule
 
 /-!
 # The trusted specification: what the semantics is about
