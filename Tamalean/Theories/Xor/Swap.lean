@@ -6,12 +6,13 @@ public import Tamalean.Theories.Xor.Composable
 import Tamalean.Core.Theory.BagCountSound
 
 /-!
-# xor's law for the swap of the bridge to the full attacker
+# xor's law for the swap of the bridge to the split attacker with destructor constructions
 
-The bridge to the full attacker renames normal forms by swapping a trace's stuck terms with
-stand-ins and normalizing (`GTheory.SwapLaw.renaming`).  That is a renaming of normal forms when
-normalizing at each symbol of the model's builtin theory commutes, up to normalization, with every
-map of terms that commutes with the theory's symbols (`GTheory.SwapLaw.theory`).  For xor:
+The bridge to the split attacker with destructor constructions renames normal forms by swapping a
+trace's stuck terms with stand-ins and normalizing (`GTheory.SwapLaw.renaming`).  That is a renaming
+of normal forms when normalizing at each symbol of the model's builtin theory commutes, up to
+normalization, with every map of terms that commutes with the theory's symbols
+(`GTheory.SwapLaw.theory`).  For xor:
 
 * **The xor law** (`Xor.Swap.swap_theory`).  The normal form of `a ⊕ b` is determined by the
   parities of its summands' counts (`Bag.Nm_eq_of_count_eq`).  A map that commutes with `⊕` and

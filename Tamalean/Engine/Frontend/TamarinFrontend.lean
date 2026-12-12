@@ -42,15 +42,14 @@ sources of the exposure analysis, of fresh names and of protocol symbols, for ev
 theory with a layer-atom law (`emitTheoryExposureSource`), and for a model over multiset union,
 that source with its union (`emitExposureSources`).  Every model that
 meets them also
-gets the requirements of the bridge to its full attacker, which also applies destructors, decided
-by the kernel, as the instance the tactics find (`emitFullAttacker`); any other gets the reason as
-a `FullAttackerDiagnostic` instance.  Likewise for the bridge from its textbook attacker
-(`emitTextbook`: a `TextbookRequirements` instance, else a `TextbookDiagnostic`).  Last, it records the symbol tables of the registry and the
-facts every leaf over its criteria gets (`record_registry`), so that the tactics evaluate them
-once per model and not once per goal.  The model's lemmas are stated against that attacker, by
-`tamarinProperty` and by the `.spthy` reader (`ModuloTheory.Holds
-registry.withDestructorConstructions φ`), and the tactics take them to the registry's attacker
-through the bridge, with these requirements.
+gets the requirements of the bridge from its textbook attacker, decided by the kernel, as the
+instance the tactics find (`emitTextbook`: a `TextbookRequirements` instance); any other gets the
+reason as a `TextbookDiagnostic` instance.  Last, it records the symbol tables of the registry and
+the facts every leaf over its criteria gets (`record_registry`), so that the tactics evaluate them
+once per model and not once per goal.  The model's lemmas are stated against the textbook
+attacker, by `tamarinProperty` and by the `.spthy` reader (`ModuloTheory.Holds registry.textbook
+φ`), and the tactics take them to the registry's attacker through the bridge, with these
+requirements.
 
 Surface conventions:
 * public constants use Tamarin single quotes — `'g'`, `'alice'` — or Lean double quotes; as in
@@ -110,9 +109,9 @@ Surface conventions:
   trace by `certify_all_traces`; no source table (the chains of the theory's deconstructions do not
   end over every trace); no tables of variants at the module's symbols (the carrier records none,
   so the search compares normal forms once they are closed); no facts for the leaf tactics; and
-  no bridge to the full attacker or from the textbook attacker (`moduleNoFullAttacker`, registered
-  as the model's `FullAttackerDiagnostic` and `TextbookDiagnostic`), so its lemmas are stated
-  against the registry's attacker, `ModuloTheory.Holds registry (tamarinFormula …)`;
+  no bridge from the textbook attacker (`moduleNoSwap`, registered as the model's
+  `TextbookDiagnostic`), so its lemmas are stated against the registry's attacker,
+  `ModuloTheory.Holds registry (tamarinFormula …)`;
 * `functions: f/1, g/2` declares symbols (and fixes their order); `equations: d(c(x)) = x`
   declares destructor axioms — the framework represents exactly the subterm-convergent
   ones, and a non-representable equation is a hard error rather than a silent drop.
@@ -1289,7 +1288,7 @@ def layerRules (ground : Bool) : String := if ground then "equationRules" else "
 
 /-- What the requirements of normal construction are built from, for a model over
 Diffie-Hellman or xor: the theory symbols, the carrier's layer-atom law and the proof that it
-keeps the other constructors' roots off the layer.  `ground` is the full registry of a model with
+keeps the other constructors' roots off the layer.  `ground` is the registry of a model with
 ground equations, whose carrier is the layer of all its equations (`equationRules`), where a ground
 rule's head is not argument-wise (`RTheory.withDestructors_offLayerRoots`). -/
 def normalProofs (theory : Option String) (ground : Bool := false) :
@@ -1306,7 +1305,7 @@ def normalProofs (theory : Option String) (ground : Bool := false) :
 symbol, and the proof that it is a union of the registry's carrier (`GTheory.UnionCarrier`),
 whose rewrite theory `rtheory` is the multiset theory with the model's destructor equations
 layered on it (`RTheory.withDestructors_unionAt`) and normalizes no other constructor's
-application to a union (`RTheory.unionRoots`).  `ground` is the full registry of a model with
+application to a union (`RTheory.unionRoots`).  `ground` is the registry of a model with
 ground equations, whose carrier is the layer of all its equations, where a ground rule's head
 normalizes to itself or to a constant (`RTheory.withDestructors_unionRoots`). -/
 def unionProofs (theory : Option String) (rtheory : String) (ground : Bool := false) :
@@ -1332,12 +1331,12 @@ not structural, the proof does not elaborate, and the model has no fresh names f
 over multiset union has them from `unionLaws`. -/
 def structuralLaws : String := "Tamalean.Core.GTheory.ConstructionLaws.of_structural _ rfl"
 
-/-- The proof of the construction laws (`GTheory.ConstructionLaws`) that fresh names'
-requirements take, for the carrier of a model over multiset union, from the union's law `gate`
-(`GTheory.UnionGate`): the multiset theory with the model's destructor equations, argument-wise
-at every constructor but the union (`GTheory.ConstructionLaws.of_union_argwise`), or, for the full
-registry of a model with ground equations (`ground`), the layer of all its equations, whose ground
-right-hand sides are public constants or nullary constructors
+/-- The proof of the construction laws (`GTheory.ConstructionLaws`) that fresh names' requirements
+take, for the carrier of a model over multiset union, from the union's law `gate`
+(`GTheory.UnionGate`): the multiset theory with the model's destructor equations, argument-wise at
+every constructor but the union (`GTheory.ConstructionLaws.of_union_argwise`), or, for the registry
+with destructor constructions of a model with ground equations (`ground`), the layer of all its
+equations, whose ground right-hand sides are public constants or nullary constructors
 (`RTheory.withDestructors_constructionLaws_union`). -/
 def unionLaws (ground : Bool) (gate : String) : String :=
   let opacity := "(by intro _gen.f hf hfu; cases _gen.f <;> first | rfl | exact absurd hf \
@@ -1698,7 +1697,7 @@ def emitRegistryFacts (registry ps thys unions : String) : CommandElabM Unit := 
 
 /-- The proof that the carrier of a model over Diffie-Hellman has the accessible-factor law
 (`DHGroup.FactorCarrier`), which the requirements of normal deduction take: for the builtin's
-rewrite theory with the model's equations, its ground ones among them for the full registry of a
+rewrite theory with the model's equations, its ground ones among them for the registry of a
 model that has some.  No other builtin has normal deduction. -/
 def deductionCarrier (theory : Option String) : Option String :=
   match theory with
@@ -1715,7 +1714,7 @@ def deductionHeadsLaw (_ground : Bool) : String :=
 /-- The proof of the construction laws (`GTheory.ConstructionLaws`) of the carrier of a model over
 Diffie-Hellman, which fresh names under deconstruction before construction take: the group with
 the model's equations (`DHGroup.constructionLaws_withDestructors`), its ground ones among them for
-the full registry of a model that has some.  The kernel checks the five symbols of the group and
+the registry of a model that has some.  The kernel checks the five symbols of the group and
 that the right-hand sides at constructors are ground (`DestructorRules.rhsConstructorB`). -/
 def deductionFreshLaws : String :=
   "Tamalean.Theories.DHGroup.constructionLaws_withDestructors _ (by decide) _ _ (by decide)"
@@ -1761,7 +1760,7 @@ model over Diffie-Hellman.  It returns the model's criteria, the built-in ones
 merges, the commutative criterion, deconstruction before construction with fresh names), the
 checker's evidence for them and its certificate, as terms; or the requirement that fails, and the
 rules that fail it.  The carrier's laws are proved for xor with any layer of equations, so for the
-layer of the model's destructor equations, and with `ground`, for the full registry of a model
+layer of the model's destructor equations, and with `ground`, for the registry of a model
 with ground equations (`builtins: xor, signing`), for the layer of all its equations
 (`layerRules`); the construction laws ask that a ground equation's right-hand side be a public
 constant or a nullary constructor (`DestructorRules.rhsConstructorB`), which the kernel checks. -/
@@ -2469,35 +2468,36 @@ def emitTheoryExposureSource (registry base law layer : String) :
         parts := parts ++ [(sources, s!"{sources}_extendsOn")]
   return parts
 
-/-! ## The requirements of the bridge to the full attacker -/
+/-! ## The requirements of the bridge from the textbook attacker -/
 
-/-- **No requirements of the bridge to the full attacker for `registry`**, since `why`: register the
-reason as the registry's `FullAttackerDiagnostic`, which the tactics' refusal of a lemma stated
-against its full attacker repeats. -/
-def noFullAttacker (registry why : String) : CommandElabM Unit :=
-  emitCmd s!"instance : Tamalean.Core.FullAttackerDiagnostic {registry} := ⟨{why.quote}⟩"
+/-- **No requirements of the bridge from the textbook attacker for `registry`**, since `why`:
+register the reason as the registry's `TextbookDiagnostic`, which the tactics' refusal of a lemma
+stated against its textbook attacker repeats. -/
+def noTextbook (registry why : String) : CommandElabM Unit :=
+  emitCmd s!"instance : Tamalean.Core.TextbookDiagnostic {registry} := ⟨{why.quote}⟩"
 
 /-- The opacity proof the frontend's carriers take (every destructor symbol is opaque to the
 base theory, or every symbol of the theory is no destructor), by cases on the symbols. -/
 def opacityProof : String :=
   "(by intro _gen.f hf; cases _gen.f <;> first | rfl | exact absurd hf (by decide))"
 
-/-- **Why a model over the module has no bridge to the full attacker.**  The bridge reads two laws
-of the carrier: that it reads the destructor equations, from the swap of stuck terms
-(`GTheory.SwapLaw`), which is proved for Diffie–Hellman and xor but not for the module; and where
-the attacker's knowledge comes from, which over a theory that cancels is the model's
-normal-construction evidence, a part of the redundancy criteria the module does not have. -/
-def moduleNoFullAttacker : String :=
-  s!"the model is over `{additiveBuiltin}`, for which the bridge to the full attacker has no law: \
-    the swap of stuck terms (`GTheory.SwapLaw`) is not proved for the module, and where the \
-    attacker's knowledge comes from would be the model's normal-construction evidence, which is a \
-    redundancy criterion and the module has none.  State its lemmas against the registry's \
-    attacker, over every trace: `ModuloTheory.Holds registry (tamarinFormula …)`"
+/-- **Why a model over the module has no requirements for the swap of stuck terms**, the internal
+step of the bridge from the textbook attacker.  The step reads two laws of the carrier: that it
+reads the destructor equations, from the swap of stuck terms (`GTheory.SwapLaw`), which is proved
+for Diffie–Hellman and xor but not for the module; and where the attacker's knowledge comes from,
+which over a theory that cancels is the model's normal-construction evidence, a part of the
+redundancy criteria the module does not have. -/
+def moduleNoSwap : String :=
+  s!"the model is over `{additiveBuiltin}`, for which the swap of stuck terms has no law: it \
+    (`GTheory.SwapLaw`) is not proved for the module, and where the attacker's knowledge comes \
+    from would be the model's normal-construction evidence, which is a redundancy criterion and \
+    the module has none.  State its lemmas against the registry's attacker, over every trace: \
+    `ModuloTheory.Holds registry (tamarinFormula …)`"
 
-/-- **The proofs of the bridge's two laws for the carrier the frontend builds**: that it reads the
-destructor equations (`GTheory.DestructorNormal`) and where the attacker's knowledge comes from
-(`DestructorConstructions.KUOrigin`), for a model over the equational builtin `theory` (`none`:
-without one) and, with `ground`, with ground equations in the layer too.
+/-- **The proofs of the two laws of the swap of stuck terms for the carrier the frontend builds**:
+that it reads the destructor equations (`GTheory.DestructorNormal`) and where the attacker's
+knowledge comes from (`DestructorConstructions.KUOrigin`), for a model over the equational builtin
+`theory` (`none`: without one) and, with `ground`, with ground equations in the layer too.
 
 * Without a builtin and over multiset union, the theory does not cancel, and the origin is the
   roots' (`KUOrigin.of_roots`), from the carrier's no-cancellation law, whose lemma takes the
@@ -2509,7 +2509,7 @@ without one) and, with `ground`, with ground equations in the layer too.
   (`Tamalean.Theories.Xor.Swap.destructorNormal`, `Tamalean.Theories.DHGroup.Swap.destructorNormal`,
   and their `…_addGround` for a layer with ground equations too).
 * An equational builtin the bridge has no law for: the reason, as an error. -/
-def fullAttackerProofs (theory : Option String) (ground : Bool) (registry : String) :
+def destructorLawProofs (theory : Option String) (ground : Bool) (registry : String) :
     Except String (String × String) :=
   let roots (normal noCancel args : String) : Except String (String × String) :=
     .ok (s!"Tamalean.Core.GTheory.{normal} {args}",
@@ -2542,37 +2542,33 @@ def fullAttackerProofs (theory : Option String) (ground : Bool) (registry : Stri
       cancel ("_root_.Tamalean.Theories.Xor.Swap.destructorNormal_addGround _ _ _ rfl rfl " ++
         "(by decide)\n    _ _ _ (by decide)")
   | some other, _ =>
-      if other == additiveBuiltin then .error moduleNoFullAttacker
-      else .error s!"the bridge to the full attacker has no law for the equational builtin `{other}`"
+      if other == additiveBuiltin then .error moduleNoSwap
+      else .error s!"the swap of stuck terms has no law for the equational builtin `{other}`"
 
-/-- **The requirements of the bridge to the full attacker**
-(`DestructorConstructions.Requirements`), as the instance `FullAttackerRequirements` the tactics
-find: `{registry}FullAttacker`, with the carrier's laws from `fullAttackerProofs` (`theory`,
-`ground`).  Its check (`DestructorConstructions.okB`) is read off the registry's shape, the default
-attacker's rules and then protocol rules (`okB_of_default`), and the kernel decides what is left,
-which reads the protocol rules and the destructor equations only (`okRestB`).  A carrier over a
-cancelling theory takes
-the model's normal-construction evidence, which must have been declared.
-Elaborated synchronously, so that a failure is caught here; the model then gets the reason as its
-`FullAttackerDiagnostic` instead, with the requirements that fail
-(`DestructorConstructions.checks`), evaluated by the compiled code.  Returns `none` where it
-declared the instance, else the reason it did not. -/
-def emitFullAttacker (registry : String) (theory : Option String) (ground : Bool := false) :
+/-- **The requirements of the swap of stuck terms** (`DestructorConstructions.Requirements`), the
+bridge's internal step from the split attacker with a construction rule for every destructor to
+the registry's: `{registry}DestructorConstructions`, with the carrier's laws from
+`destructorLawProofs` (`theory`, `ground`).  Its check (`DestructorConstructions.okB`) is read off
+the registry's shape, the default attacker's rules and then protocol rules (`okB_of_default`),
+and the kernel decides what is left, which reads the protocol rules and the destructor equations
+only (`okRestB`).  A carrier over a cancelling theory takes the model's normal-construction
+evidence, which must have been declared.  Elaborated synchronously, so that a failure is caught
+here; then the requirements that fail (`DestructorConstructions.checks`), evaluated by the
+compiled code, are the reason.  Returns `none` where it declared the requirements, else the
+reason it did not. -/
+def emitDestructorConstructions (registry : String) (theory : Option String) (ground : Bool) :
     CommandElabM (Option String) := do
-  if let .error why := fullAttackerProofs theory ground registry then
-    noFullAttacker registry why
-    return some why
-  let .ok (normal, origin) := fullAttackerProofs theory ground registry
-    | return some "no proofs"
+  let .ok (normal, origin) := destructorLawProofs theory ground registry
+    | return (match destructorLawProofs theory ground registry with
+        | .error why => some why
+        | .ok _ => some "no proofs")
   let cancels := theory == some "xor" || theory == some "diffie-hellman"
   let evidence := s!"{registry}NormalConstruction"
   if cancels && !(← getEnv).contains ((← getCurrNamespace) ++ evidence.toName) then
-    let why := s!"the model has the equational builtin `{theory.getD ""}`, whose \
+    return some s!"the model has the equational builtin `{theory.getD ""}`, whose \
       constructions cancel, and the frontend has no normal-construction evidence for it \
       (`{evidence}`), which says where the attacker's knowledge comes from"
-    noFullAttacker registry why
-    return some why
-  let name := s!"{registry}FullAttacker"
+  let name := s!"{registry}DestructorConstructions"
   -- the check: read off the registry's shape with what is left of it decided by the kernel, or,
   -- should that not elaborate, the whole of it decided by the kernel
   let okProofs := ["Tamalean.Core.DestructorConstructions.okB_of_default rfl rfl (by decide +kernel)",
@@ -2586,32 +2582,20 @@ def emitFullAttacker (registry : String) (theory : Option String) (ground : Bool
         s!"  ok := {okProof}\n" ++
         s!"  normal := {normal}\n" ++
         s!"  origin := {origin}")
-  if ok then
-    emitCmd s!"instance : Tamalean.Core.FullAttackerRequirements {registry} := ⟨{name}⟩"
-    return none
+  if ok then return none
   let failed : List String ← do
     try
       liftTermElabM do
         evalStrings (← elabGenerated s!"((Tamalean.Core.DestructorConstructions.checks \
           {registry} destructors).filter (!·.2)).map (·.1)")
     catch _ => pure []
-  let why := if failed.isEmpty then
-      "the frontend could not prove the model's requirements for the bridge to the full attacker"
-    else "the model fails these of its requirements for the bridge to the full attacker: " ++
-      "; ".intercalate failed
-  noFullAttacker registry why
-  return some why
-
-/-! ## The requirements of the bridge from the textbook attacker -/
-
-/-- **No requirements of the bridge from the textbook attacker for `registry`**, since `why`:
-register the reason as the registry's `TextbookDiagnostic`, which the tactics' refusal of a lemma
-stated against its textbook attacker repeats. -/
-def noTextbook (registry why : String) : CommandElabM Unit :=
-  emitCmd s!"instance : Tamalean.Core.TextbookDiagnostic {registry} := ⟨{why.quote}⟩"
+  return some (if failed.isEmpty then
+      "the frontend could not prove the requirements of the swap of stuck terms"
+    else "the model fails these of the requirements of the swap of stuck terms: " ++
+      "; ".intercalate failed)
 
 /-- The proof that the carrier of a model over multiset union does not cancel
-(`GTheory.NoCancel`), with ground equations in the layer too (`ground`), as `fullAttackerProofs`
+(`GTheory.NoCancel`), with ground equations in the layer too (`ground`), as `destructorLawProofs`
 gives it to the origin of the attacker's knowledge; `none` for another theory. -/
 def unionNoCancelProof (theory : Option String) (ground : Bool) : Option String :=
   let groundArgs := "_ _ _ _ _ _ (by decide) (by decide)"
@@ -2625,13 +2609,13 @@ def unionNoCancelProof (theory : Option String) (ground : Bool) : Option String 
 /-- **The requirements of the bridge from the textbook attacker** (`TextbookRequirements`), as the
 instance the tactics find: `{registry}Textbook`, with the kernel's check of the model's rules
 (`TextbookAttacker.okB`), the union laws (`TextbookAttacker.UnionLaws`: no union, decided by the
-kernel, or over multiset union the laws, from the carrier's lemmas the bridge to the full attacker
-reads too), and the requirements of the swap of stuck terms, `{registry}FullAttacker`, which must
-have been declared (`swapWhy`: the reason it was not).  Elaborated synchronously, so that a
-failure is caught here; the model then gets the reason as its `TextbookDiagnostic` instead. -/
-def emitTextbook (registry : String) (theory : Option String) (ground : Bool)
-    (swapWhy : Option String) : CommandElabM Unit := do
-  if let some why := swapWhy then
+kernel, or over multiset union the laws, from the carrier's lemmas the swap of stuck terms reads
+too), and the requirements of the swap of stuck terms (`emitDestructorConstructions`).  Elaborated
+synchronously, so that a failure is caught here; the model then gets the reason as its
+`TextbookDiagnostic` instead. -/
+def emitTextbook (registry : String) (theory : Option String) (ground : Bool) :
+    CommandElabM Unit := do
+  if let some why ← emitDestructorConstructions registry theory ground then
     noTextbook registry s!"the bridge's swap of stuck terms has no requirements: {why}"
     return
   let unions ← match theory, unionProofs theory "rtheory" ground,
@@ -2639,7 +2623,8 @@ def emitTextbook (registry : String) (theory : Option String) (ground : Bool)
     | some "multiset", some (head, carrier), some noCancel =>
         -- the carrier's proof on one line, in a tactic block written on one line
         let carrier := " ".intercalate ((carrier.splitOn "\n").map (·.trimAscii.toString))
-        pure (s!"Or.inr ⟨destructors, by decide +kernel, {registry}FullAttacker.normal,\n" ++
+        pure (s!"Or.inr ⟨destructors, by decide +kernel,\n" ++
+          s!"    {registry}DestructorConstructions.normal,\n" ++
           s!"    fun _ hu => by rw [show Tamalean.Core.ModuloTheory.unionSymbols {registry} = \
             [{head}] by decide +kernel, List.mem_singleton] at hu; subst hu; exact {carrier},\n" ++
           s!"    {noCancel}⟩")
@@ -2651,7 +2636,7 @@ def emitTextbook (registry : String) (theory : Option String) (ground : Bool)
     s!"instance {registry}Textbook : Tamalean.Core.TextbookRequirements {registry} where\n" ++
     "  ok := by decide +kernel\n" ++
     s!"  unions := {unions}\n" ++
-    s!"  requirements := {registry}FullAttacker")
+    s!"  requirements := {registry}DestructorConstructions")
   unless ok do
     noTextbook registry "the frontend could not prove the model's requirements for the bridge \
       from the textbook attacker: the check of its rules (`TextbookAttacker.okB`) or its union \
@@ -2744,10 +2729,9 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
       (exposureProofs tables.theory (layerRules true),
         unionProofs tables.theory "rtheory" (ground := true)) then
     emitExposureSources "registry" unions proofs carrier (layer := layerRules true)
-  -- The requirements of the bridge to the full attacker, over the carrier with the ground
-  -- equations, and of the bridge from the textbook attacker.
-  let swapWhy ← emitFullAttacker "registry" tables.theory (ground := true)
-  emitTextbook "registry" tables.theory (ground := true) swapWhy
+  -- The requirements of the bridge from the textbook attacker, over the carrier with the ground
+  -- equations.
+  emitTextbook "registry" tables.theory (ground := true)
   -- The symbol tables and the leaf facts, evaluated once for the tactics.
   emitCmd "record_registry registry"
 
@@ -2926,8 +2910,8 @@ def elabTheory (nm : Name) (items : Array Syntax)
     s!"  rules := {attackerRules} ++ [{ruleNames}]\n" ++ theoryField ++ constructorOnlyFields)
   -- What this model's theorems are about: the equations, with the proof that the
   -- registry's normalizer decides exactly them.  `tamarinProperty` states
-  -- `ModuloTheory.Holds registry.withDestructorConstructions φ`, whose instance is this one's
-  -- (the full registry has the registry's theory), so without it there is no statement.
+  -- `ModuloTheory.Holds registry.textbook φ`, whose instance is this one's (the textbook registry
+  -- has the registry's theory), so without it there is no statement.
   emitCmd ("instance : Tamalean.Core.ModuloTheory registry := \
     Tamalean.Core.ModuloTheory.ofCarrier registry rtheory.equations _ rfl \
     (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) \
@@ -2955,10 +2939,8 @@ def elabTheory (nm : Name) (items : Array Syntax)
   if let (some proofs, some (_, carrier)) :=
       (exposureProofs tables.theory (layerRules false), unionProofs tables.theory "rtheory") then
     emitExposureSources "registry" (unionSymbolsName tables) proofs carrier
-  -- The requirements of the bridge to its full attacker and of the bridge from its textbook
-  -- attacker, for the tactics.
-  let swapWhy ← emitFullAttacker "registry" tables.theory
-  emitTextbook "registry" tables.theory (ground := false) swapWhy
+  -- The requirements of the bridge from its textbook attacker, for the tactics.
+  emitTextbook "registry" tables.theory (ground := false)
   -- The registry's symbol tables and leaf facts, evaluated once for the tactics.
   emitCmd "record_registry registry"
   emitCmd s!"end {nm}"

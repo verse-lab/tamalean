@@ -3,46 +3,49 @@ module
 public import Tamalean.Core
 public import Tamalean.Examples.Minimal.CertifiedProofs
 public import Tamalean.Test.Semantics.RenamingInvariance
-public import Tamalean.Test.Textbook.DestructorConstructions.FullRegistry
+public import Tamalean.Test.Textbook.DestructorConstructions.Registry
 public import Tamalean.Test.Frontend.Builtins
 public import Tamalean.Test.Frontend.GroundEquations
 meta import Tamalean.Core
 meta import Tamalean.Examples.Minimal.CertifiedProofs
 meta import Tamalean.Test.Semantics.RenamingInvariance
-meta import Tamalean.Test.Textbook.DestructorConstructions.FullRegistry
+meta import Tamalean.Test.Textbook.DestructorConstructions.Registry
 meta import Tamalean.Test.Frontend.Builtins
 meta import Tamalean.Test.Frontend.GroundEquations
 import Tamalean.Theories
 meta import Tamalean.Theories
 
 /-!
-# The bridge to the full attacker, on MinimalPSK, `minimal.spthy` and models with ground equations
+# The bridge to the split attacker with destructor constructions, on MinimalPSK, `minimal.spthy` and
+models with ground equations
 
-The bridge (`Tamalean/Core/Textbook/DestructorConstructions/Bridge.lean`): a lemma whose formula is stuck-invariant
-holds against the full attacker, which also applies destructors, exactly when it holds against the
-registry's attacker, for a model meeting `DestructorConstructions.Requirements`.  What is checked
-here:
+The bridge (`Tamalean/Core/Textbook/DestructorConstructions/Bridge.lean`): a lemma whose formula is
+stuck-invariant holds against the split attacker with destructor constructions, which also applies
+destructors, exactly when it holds against the registry's attacker, for a model meeting
+`DestructorConstructions.Requirements`.  What is checked here:
 
 * **MinimalPSK and the model the `.spthy` reader builds from `minimal.spthy` meet the
   requirements**: the check (`DestructorConstructions.okB`) is decided by the kernel, the
   normalizer reads the destructor equations because the frontend builds it from them
   (`GTheory.destructorNormal_ofRTheoryCS`), and the attacker's knowledge comes from his
   constructions (`DestructorConstructions.KUOrigin.of_roots`);
-* **their lemmas hold against the full attacker**: nonce secrecy, injective agreement and the
-  others, each from the lemma against the registry's attacker, through the bridge, applied by
-  hand to these requirements; an exists-trace lemma's witness against the full attacker gives one
-  against the registry's.  The lemmas are stated against the textbook attacker in the first place
-  (`tamarinProperty`, the `.spthy` reader), and `certify` crosses the bridge from it itself, with
-  the requirements the frontend declared: here the lemma against the registry's attacker is the
-  one the stated lemma gives by that bridge one way, taken through this one;
+* **their lemmas hold against the split attacker with destructor constructions**: nonce secrecy,
+  injective agreement and the others, each from the lemma against the registry's attacker, through
+  the bridge, applied by hand to these requirements; an exists-trace lemma's witness against the
+  split attacker with destructor constructions gives one against the registry's.  The lemmas are
+  stated against the textbook attacker in the first place (`tamarinProperty`, the `.spthy` reader),
+  and `certify` crosses the bridge from it itself, with the requirements the frontend declared: here
+  the lemma against the registry's attacker is the one the stated lemma gives by that bridge one
+  way, taken through this one;
 * **so does a model with a ground equation** (`builtins: signing`, whose normalizer collapses
   `verify(sign(m, k), m, pk(k))` to `true`): it meets the requirements
   (`GTheory.destructorNormal_addGround`), and two of its lemmas, proved by `certify`, hold
-  against the full attacker;
+  against the split attacker with destructor constructions;
 * **models over xor and Diffie-Hellman pass the check**: it reads only the rules that conclude
   `KU`, so the theories' deconstruction rules do not fail it;
-* **what the bridge does not cover**: the formula "some message received is `sdec('a', 'b')`",
-  which the full attacker satisfies and the registry's cannot, fails the side condition.
+* **what the bridge does not cover**: the formula "some message received is `sdec('a', 'b')`", which
+  the split attacker with destructor constructions satisfies and the registry's cannot, fails the
+  side condition.
 -/
 
 @[expose] public section
@@ -68,9 +71,9 @@ def requirements : DestructorConstructions.Requirements registry where
     (GTheory.noCancel_ofRTheoryCS _ _ _
       (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)))
 
-/-- **Nonce secrecy holds against the full attacker**, from the lemma against the registry's
-attacker, which the lemma as `CertifiedProofs` states it, against the textbook attacker, gives by
-the bridge from it one way (`TextbookAttacker.holds_of_holds`). -/
+/-- **Nonce secrecy holds against the split attacker with destructor constructions**, from the lemma
+against the registry's attacker, which the lemma as `CertifiedProofs` states it, against the
+textbook attacker, gives by the bridge from it one way (`TextbookAttacker.holds_of_holds`). -/
 theorem nonce_secrecy_full :
     ModuloTheory.Holds registry.withDestructorConstructions
       (formula_of% CertifiedProofs.nonce_secrecy) :=
@@ -78,7 +81,8 @@ theorem nonce_secrecy_full :
     ((ModuloTheory.holds_iff _ _).mpr
       (TextbookAttacker.holds_of_holds (by decide) CertifiedProofs.nonce_secrecy))
 
-/-- Injective agreement for the initiator, against the full attacker. -/
+/-- Injective agreement for the initiator, against the split attacker with destructor constructions.
+-/
 theorem injective_agreement_A_full :
     ModuloTheory.Holds registry.withDestructorConstructions
       (formula_of% CertifiedProofs.injective_agreement_A) :=
@@ -86,7 +90,8 @@ theorem injective_agreement_A_full :
     ((ModuloTheory.holds_iff _ _).mpr
       (TextbookAttacker.holds_of_holds (by decide) CertifiedProofs.injective_agreement_A))
 
-/-- Non-injective agreement for the responder, against the full attacker. -/
+/-- Non-injective agreement for the responder, against the split attacker with destructor
+constructions. -/
 theorem noninjective_agreement_B_full :
     ModuloTheory.Holds registry.withDestructorConstructions
       (formula_of% CertifiedProofs.noninjective_agreement_B) :=
@@ -94,7 +99,8 @@ theorem noninjective_agreement_B_full :
     ((ModuloTheory.holds_iff _ _).mpr
       (TextbookAttacker.holds_of_holds (by decide) CertifiedProofs.noninjective_agreement_B))
 
-/-- A `Running` claim implies the protocol's `Fresh` action, against the full attacker. -/
+/-- A `Running` claim implies the protocol's `Fresh` action, against the split attacker with
+destructor constructions. -/
 theorem running_implies_fresh_full :
     ModuloTheory.Holds registry.withDestructorConstructions
       (formula_of% CertifiedProofs.running_implies_fresh) :=
@@ -102,15 +108,15 @@ theorem running_implies_fresh_full :
     ((ModuloTheory.holds_iff _ _).mpr
       (TextbookAttacker.holds_of_holds (by decide) CertifiedProofs.running_implies_fresh))
 
-/-- Both directions at once: nonce secrecy holds against the full attacker exactly when it holds
-against the registry's. -/
+/-- Both directions at once: nonce secrecy holds against the split attacker with destructor
+constructions exactly when it holds against the registry's. -/
 example : ModuloTheory.Holds registry.withDestructorConstructions
       (formula_of% CertifiedProofs.nonce_secrecy) ↔
     ModuloTheory.Holds registry (formula_of% CertifiedProofs.nonce_secrecy) :=
   ModuloTheory.holds_withDestructorConstructions_iff requirements (by decide)
 
-/-- **An exists-trace lemma**: a witness of `executable` against the full attacker gives one
-against the registry's (the converse is the inclusion). -/
+/-- **An exists-trace lemma**: a witness of `executable` against the split attacker with destructor
+constructions gives one against the registry's (the converse is the inclusion). -/
 example (h : ModuloTheory.Sat registry.withDestructorConstructions
     (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩))) :
     ModuloTheory.Sat registry (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) :=
@@ -134,7 +140,7 @@ def spthyRequirements : DestructorConstructions.Requirements registry where
     (GTheory.noCancel_ofRTheoryCS _ _ _
       (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)))
 
-/-- `minimal.spthy`'s `nonce_secrecy`, against the full attacker. -/
+/-- `minimal.spthy`'s `nonce_secrecy`, against the split attacker with destructor constructions. -/
 theorem spthy_nonce_secrecy_full :
     ModuloTheory.Holds registry.withDestructorConstructions (formula_of% Lemmas.nonce_secrecy) :=
   ModuloTheory.holds_withDestructorConstructions_of_holds spthyRequirements (by decide)
@@ -142,7 +148,8 @@ theorem spthy_nonce_secrecy_full :
       (TextbookAttacker.holds_of_holds (by decide)
         Tamalean.Test.Spthy.MinimalExample.nonce_secrecy))
 
-/-- `minimal.spthy`'s `injective_agreement_A`, against the full attacker. -/
+/-- `minimal.spthy`'s `injective_agreement_A`, against the split attacker with destructor
+constructions. -/
 theorem spthy_injective_agreement_A_full :
     ModuloTheory.Holds registry.withDestructorConstructions
       (formula_of% Lemmas.injective_agreement_A) :=
@@ -200,7 +207,7 @@ theorem signed_after_key :
       (tamarinFormula All m k #i. Signed(m, k) @ #i ==> Ex #j. Key(k) @ #j & #j < #i) := by
   certify
 
-/-- **Against the full attacker**, through the bridge. -/
+/-- **Against the split attacker with destructor constructions**, through the bridge. -/
 theorem key_unique_full :
     ModuloTheory.Holds registry.withDestructorConstructions (formula_of% key_unique) :=
   ModuloTheory.holds_withDestructorConstructions_of_holds sigRequirements (by decide) key_unique
@@ -251,9 +258,9 @@ example : DestructorConstructions.KUOrigin Tamalean.Test.Frontend.Builtins.FbXor
 example : DestructorConstructions.okB StuckTerm.registry StuckTerm.destructors = true := by
   decide +kernel
 
-/-- …but "some message received is `sdec('a', 'b')`", which the full attacker satisfies
-(`StuckTerm.receivesStuck_full`) and the registry's cannot, names a destructor: it is not
-stuck-invariant, and the bridge does not apply to it. -/
+/-- …but "some message received is `sdec('a', 'b')`", which the split attacker with destructor
+constructions satisfies (`StuckTerm.receivesStuck_full`) and the registry's cannot, names a
+destructor: it is not stuck-invariant, and the bridge does not apply to it. -/
 example : StuckTerm.receivesStuck.stuckInvariantB = false := by decide
 
 /-! ## Axioms -/

@@ -10,16 +10,16 @@ import Tamalean.Theories
 meta import Tamalean.Theories
 
 /-!
-# The bridge to the full attacker over multiset union
+# The bridge to the split attacker with destructor constructions over multiset union
 
-A model over multiset union meets the bridge's requirements (`DestructorConstructions.Requirements`):
-the frontend's carrier reads the destructor equations and has the union's equations at
-constructors, whose normalization commutes with the swap (`RTheory.UnionAt.swap_theory`,
-`GTheory.destructorNormal_withDestructors_theory`); the union does not cancel, so the attacker's
-knowledge comes from his constructions (`DestructorConstructions.KUOrigin.of_roots` with
-`GTheory.noCancel_withDestructors_theory`).  The model's two lemmas, which `certify` proves, hold
-against the full attacker; a model with a ground equation over the union meets the requirements
-too.
+A model over multiset union meets the bridge's requirements
+(`DestructorConstructions.Requirements`): the frontend's carrier reads the destructor equations and
+has the union's equations at constructors, whose normalization commutes with the swap
+(`RTheory.UnionAt.swap_theory`, `GTheory.destructorNormal_withDestructors_theory`); the union does
+not cancel, so the attacker's knowledge comes from his constructions
+(`DestructorConstructions.KUOrigin.of_roots` with `GTheory.noCancel_withDestructors_theory`).  The
+model's two lemmas, which `certify` proves, hold against the split attacker with destructor
+constructions; a model with a ground equation over the union meets the requirements too.
 -/
 
 public section
@@ -53,16 +53,18 @@ def msRequirements : DestructorConstructions.Requirements registry where
       (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
       (RTheory.ofAC_unionAt_of_not_opaque _))
 
-/-- The key is secret against the full attacker, through the bridge, applied by hand to these
-requirements and to the lemma against the registry's attacker (which the reader's lemma, stated
-against the textbook attacker and proved by `certify`, gives by the bridge from it one way). -/
+/-- The key is secret against the split attacker with destructor constructions, through the bridge,
+applied by hand to these requirements and to the lemma against the registry's attacker (which the
+reader's lemma, stated against the textbook attacker and proved by `certify`, gives by the bridge
+from it one way). -/
 theorem ms_key_secret_full :
     ModuloTheory.Holds registry.withDestructorConstructions (formula_of% key_secret) :=
   ModuloTheory.holds_withDestructorConstructions_of_holds msRequirements (by decide)
     ((ModuloTheory.holds_iff _ _).mpr
       (TextbookAttacker.holds_of_holds (by decide) key_secret))
 
-/-- A name sent only inside a hashed multiset is secret against the full attacker. -/
+/-- A name sent only inside a hashed multiset is secret against the split attacker with destructor
+constructions. -/
 theorem ms_hashed_secret_full :
     ModuloTheory.Holds registry.withDestructorConstructions (formula_of% hashed_secret) :=
   ModuloTheory.holds_withDestructorConstructions_of_holds msRequirements (by decide)

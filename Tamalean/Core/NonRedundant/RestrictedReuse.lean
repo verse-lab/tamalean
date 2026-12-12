@@ -31,8 +31,7 @@ exists-trace lemma, the negation of a lemma), more restrictions only ask more of
 (`ModuloTheory.satUnder_of_append`, `ModuloTheory.not_holdsUnder_of_append`): the kernel checks
 that the trace satisfies `ψ` too, so the helper's proof is not even needed there.
 
-`ReusableLemma.ofHoldsUnder`, `ReusableLemma.ofFullAttackerUnder` and
-`ReusableLemma.ofTextbookUnder` make such a lemma an element
+`ReusableLemma.ofHoldsUnder` and `ReusableLemma.ofTextbookUnder` make such a lemma an element
 of a `with` clause, next to the lemmas that hold on every trace; the tactics read the proof out
 of the constructor and add its formula to the goal's restrictions.  The value they build holds the
 formula only: it has no certificate `ReusableLemma.Holds`, so no tactic seeds it into a
@@ -68,17 +67,6 @@ restrictions that contain `Rs` (`ModuloTheory.HoldsUnder.reuse`); it has no cert
 every trace. -/
 def ofHoldsUnder [ModuloTheory registry] {Rs : List (TraceFormula Sig)} {ψ : TraceFormula Sig}
     (_h : ModuloTheory.HoldsUnder registry Rs ψ)
-    (hc : (ψ.toNNF true).closed = true := by decide) : ReusableLemma registry where
-  formula := ψ.toNNF true
-  closed := hc
-
-/-- **The lemma of a proof under the restrictions `Rs` against the full attacker**, as an element
-of a `with` clause over the registry's lemmas (as `ofFullAttacker` is for a lemma without
-restrictions).  The tactics add `ψ` to the restrictions of a goal against the full attacker, as
-`ofHoldsUnder`. -/
-def ofFullAttackerUnder [ModuloTheory registry] {Rs : List (TraceFormula Sig)}
-    {ψ : TraceFormula Sig}
-    (_h : ModuloTheory.HoldsUnder registry.withDestructorConstructions Rs ψ)
     (hc : (ψ.toNNF true).closed = true := by decide) : ReusableLemma registry where
   formula := ψ.toNNF true
   closed := hc

@@ -8,11 +8,11 @@ public import Tamalean.Core.Normalized.ConstructorLaws
 import Tamalean.Core.Theory.DestructorMatchSound
 
 /-!
-# What the bridge to the full attacker needs of a model
+# What the bridge to the split attacker with destructor constructions needs of a model
 
-The bridge turns a trace of the full registry, whose attacker also applies destructors, into one
-of the registry.  It replaces each destructor construction by steps of the registry's attacker, and
-for that it needs to know three things of the model, collected in
+The bridge turns a trace of the registry with destructor constructions, whose attacker also applies
+destructors, into one of the registry.  It replaces each destructor construction by steps of the
+registry's attacker, and for that it needs to know three things of the model, collected in
 `DestructorConstructions.Requirements` and decided once per model:
 
 * **what the normalizer does** (`GTheory.DestructorNormal`): at a destructor applied to normal
@@ -427,11 +427,11 @@ carrier's gate `GTheory.argwise`): the walk descends through them. -/
 def argsArgwiseB (registry : GRuleRegistry Sig) (r : GRewriteRule Sig.toGTermSignature) : Bool :=
   r.args.all (·.avoidsHeads fun f => !registry.theory.argwise f)
 
-/-- **What the bridge to the full attacker needs of a registry's rules**, for its destructor
-equations `D`: fresh names from `fr` only (`freshPayloadCheck`); `coerce` and `pub`; only the
-attacker's knowledge rules conclude `KU` (`kuRuleOkB`); every rule constructor-only (the
-registry's flag), and so the side conditions' patterns; a closed walk from the top of every
-equation (`topWalkB`), through argument-wise symbols (`argsArgwiseB`). -/
+/-- **What the bridge to the split attacker with destructor constructions needs of a registry's
+rules**, for its destructor equations `D`: fresh names from `fr` only (`freshPayloadCheck`);
+`coerce` and `pub`; only the attacker's knowledge rules conclude `KU` (`kuRuleOkB`); every rule
+constructor-only (the registry's flag), and so the side conditions' patterns; a closed walk from the
+top of every equation (`topWalkB`), through argument-wise symbols (`argsArgwiseB`). -/
 def okB (registry : GRuleRegistry Sig) (D : DestructorRules Sig.toGTermSignature) : Bool :=
   registry.freshPayloadCheck && decide (AttackerRules.coerce Sig ∈ registry.rules) &&
     decide (AttackerRules.pub Sig ∈ registry.rules) && registry.rules.all kuRuleOkB &&
@@ -455,13 +455,13 @@ def KUOrigin (registry : GRuleRegistry Sig) : Prop :=
           s.persistent ⊆ s'.persistent ∧ GFact.KD (.func f bs) ∈ s'.persistent ∧
           ∀ st ∈ blk, ∀ a ∈ st.label, a.isKU = true
 
-/-- **A registry's evidence that the bridge to its full attacker applies**: its destructor
-equations, the decided check (`okB`), what its normalizer does (`GTheory.DestructorNormal`), and
-where the attacker's knowledge comes from (`KUOrigin`, under the check).  For a generated model:
-`GTheory.destructorNormal_ofRTheoryCS` and `KUOrigin.of_roots` with
-`GTheory.noCancel_ofRTheoryCS` without an equational builtin, the `…_addGround` lemmas with
-ground equations; over a builtin, the builtin's carrier lemmas, with `KUOrigin.of_roots` for a
-theory that does not cancel and `KUOrigin.of_normalConstruction` for one that does. -/
+/-- **A registry's evidence that the bridge to its split attacker with destructor constructions
+applies**: its destructor equations, the decided check (`okB`), what its normalizer does
+(`GTheory.DestructorNormal`), and where the attacker's knowledge comes from (`KUOrigin`, under the
+check).  For a generated model: `GTheory.destructorNormal_ofRTheoryCS` and `KUOrigin.of_roots` with
+`GTheory.noCancel_ofRTheoryCS` without an equational builtin, the `…_addGround` lemmas with ground
+equations; over a builtin, the builtin's carrier lemmas, with `KUOrigin.of_roots` for a theory that
+does not cancel and `KUOrigin.of_normalConstruction` for one that does. -/
 structure Requirements (registry : GRuleRegistry Sig) : Type where
   destructors : DestructorRules Sig.toGTermSignature
   ok : okB registry destructors = true

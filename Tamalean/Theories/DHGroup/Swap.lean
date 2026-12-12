@@ -5,14 +5,15 @@ public import Tamalean.Core.Textbook.DestructorConstructions.Requirements
 import Tamalean.Theories.DHMonoid.NormalizeSpec
 
 /-!
-# The Diffie-Hellman group's law for the swap of the bridge to the full attacker
+# The Diffie-Hellman group's law for the swap of the bridge to the split attacker with destructor
+constructions
 
-The bridge to the full attacker renames normal forms by swapping a trace's stuck terms with
-stand-ins and normalizing (`GTheory.SwapLaw.renaming`).  That is a renaming of normal forms when
-normalizing at each symbol of the model's builtin theory commutes, up to normalization, with every
-map of terms that commutes with the theory's symbols (`GTheory.SwapLaw.theory`).  For the
-Diffie-Hellman group (`exp`, `mult`, `inv`, `one`, `DH-neutral`), write `Φ t` for the normal form
-of the image of `t` under such a map:
+The bridge to the split attacker with destructor constructions renames normal forms by swapping a
+trace's stuck terms with stand-ins and normalizing (`GTheory.SwapLaw.renaming`).  That is a renaming
+of normal forms when normalizing at each symbol of the model's builtin theory commutes, up to
+normalization, with every map of terms that commutes with the theory's symbols
+(`GTheory.SwapLaw.theory`).  For the Diffie-Hellman group (`exp`, `mult`, `inv`, `one`,
+`DH-neutral`), write `Φ t` for the normal form of the image of `t` under such a map:
 
 * **The group layer** (`Swap.coef_map`).  A canonical group expression is determined by the
   integer coefficients of its atoms (`canon_ext_coef`).  The coefficient of `x` in `Φ t` is the

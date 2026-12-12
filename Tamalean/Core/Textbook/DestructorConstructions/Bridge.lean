@@ -6,15 +6,16 @@ public import Tamalean.Core.Textbook.DestructorConstructions.Requirements
 public import Tamalean.Core.Textbook.DestructorConstructions.Registry
 
 /-!
-# The bridge to the full attacker
+# The bridge to the split attacker with destructor constructions
 
-Tamarin's attacker applies every function symbol, destructors included (`c_sdec`, `c_fst`, …), so
-it can build stuck terms such as `sdec('a', 'b')`.  The registry's attacker cannot; the full
-registry (`GRuleRegistry.withDestructorConstructions`) can.  Every trace of the registry is one of
-the full registry (`Inclusion.lean`); the converse fails, but not for the lemmas Tamarin accepts:
+Tamarin's attacker applies every function symbol, destructors included (`c_sdec`, `c_fst`, …), so it
+can build stuck terms such as `sdec('a', 'b')`.  The registry's attacker cannot; the registry with
+destructor constructions (`GRuleRegistry.withDestructorConstructions`) can.  Every trace of the
+registry is one of the registry with destructor constructions (`Inclusion.lean`); the converse
+fails, but not for the lemmas Tamarin accepts:
 
-* **a stuck-invariant lemma holds against the full attacker exactly when it holds against the
-  registry's** (`TraceFormula.holds_withDestructorConstructions_iff`), and
+* **a stuck-invariant lemma holds against the split attacker with destructor constructions exactly
+  when it holds against the registry's** (`TraceFormula.holds_withDestructorConstructions_iff`), and
 * **a stuck-invariant exists-trace lemma has a witness against the one exactly when it has one
   against the other** (`TraceFormula.sat_withDestructorConstructions_iff`);
 
@@ -25,9 +26,9 @@ quantifiers guarded, closed, every term pattern constructor-only, no message qua
 over public names.  Tamarin's wellformedness check asks the last two of every lemma.
 
 The proof puts the two sides together (`DestructorConstructions.exists_simulating_trace`): a valid
-trace of the full registry is simulated by a valid trace of the registry, its stuck terms swapped
-with stand-ins (`DestructorConstructions.simulate`, `Simulation.lean`), and a stuck-invariant
-formula has the same value on both (`TraceFormula.evalT_congr_renaming`,
+trace of the registry with destructor constructions is simulated by a valid trace of the registry,
+its stuck terms swapped with stand-ins (`DestructorConstructions.simulate`, `Simulation.lean`), and
+a stuck-invariant formula has the same value on both (`TraceFormula.evalT_congr_renaming`,
 `RenamingInvarianceSound.lean`), since the swap is a renaming of normal forms
 (`GTheory.SwapLaw.renaming`) whose stand-ins avoid the formula's constants.
 
@@ -78,9 +79,9 @@ namespace DestructorConstructions
 
 variable {registry : GRuleRegistry Sig} {φ : TraceFormula Sig}
 
-/-- **A valid trace of the full registry has a valid trace of the registry that no stuck-invariant
-formula tells apart from it**: the simulation, with the stuck terms swapped for stand-ins that
-avoid the formula's constants. -/
+/-- **A valid trace of the registry with destructor constructions has a valid trace of the registry
+that no stuck-invariant formula tells apart from it**: the simulation, with the stuck terms swapped
+for stand-ins that avoid the formula's constants. -/
 theorem exists_simulating_trace (hr : Requirements registry) (hφ : φ.stuckInvariantB = true)
     {dt₀ : GDetailedTrace Sig} (htr : registry.withDestructorConstructions.DetailedTraces dt₀)
     (hfu : dt₀.FreshUnique) :
@@ -102,8 +103,8 @@ namespace TraceFormula
 
 variable {registry : GRuleRegistry Sig} {φ : TraceFormula Sig}
 
-/-- **A stuck-invariant lemma that holds against the registry's attacker holds against the full
-attacker.** -/
+/-- **A stuck-invariant lemma that holds against the registry's attacker holds against the split
+attacker with destructor constructions.** -/
 theorem holds_withDestructorConstructions_of_holds
     (hr : DestructorConstructions.Requirements registry) (hφ : φ.stuckInvariantB = true)
     (h : φ.Holds registry) : φ.Holds registry.withDestructorConstructions := by
@@ -111,8 +112,8 @@ theorem holds_withDestructorConstructions_of_holds
   obtain ⟨dt₁, htr₁, hfu₁, he⟩ := DestructorConstructions.exists_simulating_trace hr hφ htr hfu
   exact (he _ _ _ _).mpr (h dt₁ htr₁ hfu₁)
 
-/-- **A witness of a stuck-invariant formula against the full attacker gives one against the
-registry's.** -/
+/-- **A witness of a stuck-invariant formula against the split attacker with destructor
+constructions gives one against the registry's.** -/
 theorem sat_of_sat_withDestructorConstructions
     (hr : DestructorConstructions.Requirements registry) (hφ : φ.stuckInvariantB = true)
     (h : φ.Sat registry.withDestructorConstructions) : φ.Sat registry := by
@@ -120,8 +121,8 @@ theorem sat_of_sat_withDestructorConstructions
   obtain ⟨dt₁, htr₁, hfu₁, he⟩ := DestructorConstructions.exists_simulating_trace hr hφ htr hfu
   exact ⟨dt₁, htr₁, hfu₁, (he _ _ _ _).mp hev⟩
 
-/-- **The bridge for lemmas over every trace**: a stuck-invariant lemma holds against the full
-attacker exactly when it holds against the registry's. -/
+/-- **The bridge for lemmas over every trace**: a stuck-invariant lemma holds against the split
+attacker with destructor constructions exactly when it holds against the registry's. -/
 theorem holds_withDestructorConstructions_iff
     (hr : DestructorConstructions.Requirements registry) (hφ : φ.stuckInvariantB = true) :
     φ.Holds registry.withDestructorConstructions ↔ φ.Holds registry :=
@@ -142,7 +143,8 @@ namespace ModuloTheory
 variable {registry : GRuleRegistry Sig} [ModuloTheory registry] {φ : TraceFormula Sig}
 
 /-- **The bridge for lemmas over every trace, modulo the registry's equations**: a stuck-invariant
-lemma holds against the full attacker exactly when it holds against the registry's. -/
+lemma holds against the split attacker with destructor constructions exactly when it holds against
+the registry's. -/
 theorem holds_withDestructorConstructions_iff
     (hr : DestructorConstructions.Requirements registry) (hφ : φ.stuckInvariantB = true) :
     Holds registry.withDestructorConstructions φ ↔ Holds registry φ :=
@@ -156,22 +158,22 @@ theorem sat_withDestructorConstructions_iff
   (sat_iff registry.withDestructorConstructions φ).trans
     ((TraceFormula.sat_withDestructorConstructions_iff hr hφ).trans (sat_iff registry φ).symm)
 
-/-- A stuck-invariant lemma proved against the registry's attacker holds against the full
-attacker, modulo the equations. -/
+/-- A stuck-invariant lemma proved against the registry's attacker holds against the split attacker
+with destructor constructions, modulo the equations. -/
 theorem holds_withDestructorConstructions_of_holds
     (hr : DestructorConstructions.Requirements registry) (hφ : φ.stuckInvariantB = true)
     (h : Holds registry φ) : Holds registry.withDestructorConstructions φ :=
   (holds_withDestructorConstructions_iff hr hφ).mpr h
 
-/-- A witness against the full attacker gives one against the registry's, modulo the
-equations. -/
+/-- A witness against the split attacker with destructor constructions gives one against the
+registry's, modulo the equations. -/
 theorem sat_of_sat_withDestructorConstructions
     (hr : DestructorConstructions.Requirements registry) (hφ : φ.stuckInvariantB = true)
     (h : Sat registry.withDestructorConstructions φ) : Sat registry φ :=
   (sat_withDestructorConstructions_iff hr hφ).mp h
 
-/-- An attack on a stuck-invariant lemma against the full attacker is an attack against the
-registry's. -/
+/-- An attack on a stuck-invariant lemma against the split attacker with destructor constructions is
+an attack against the registry's. -/
 theorem not_holds_of_not_holds_withDestructorConstructions
     (hr : DestructorConstructions.Requirements registry) (hφ : φ.stuckInvariantB = true)
     (h : ¬ Holds registry.withDestructorConstructions φ) : ¬ Holds registry φ :=

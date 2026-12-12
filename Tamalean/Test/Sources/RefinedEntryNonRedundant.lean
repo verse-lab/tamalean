@@ -353,7 +353,7 @@ source_table with [typesNR]
 /--
 error: source_table: `typesLemma` states
   ReusableLemma registry
-which refines no table: a table is refined by a lemma over every trace (`ModuloTheory.Holds`, against the registry's attacker, its textbook attacker, as a lemma `Lemmas.l` of a `.spthy` file, or its full attacker, or `TraceFormula.Holds`) or over the traces the criteria keep (`ModuloTheory.HoldsNonRedundant`, `TraceFormula.HoldsNonRedundant`)
+which refines no table: a table is refined by a lemma over every trace (`ModuloTheory.Holds`, against the registry's attacker, its textbook attacker, as a lemma `Lemmas.l` of a `.spthy` file, or `TraceFormula.Holds`) or over the traces the criteria keep (`ModuloTheory.HoldsNonRedundant`, `TraceFormula.HoldsNonRedundant`)
 -/
 #guard_msgs in
 source_table wrapped with [typesLemma]
