@@ -21,6 +21,7 @@ public import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
 public import Tamalean.Core.Normalized.DeconChain
 public import Tamalean.Core.Proof.Sources.Deduction
 public import Tamalean.Core.Theory.DestructorLayerSound
+public import Tamalean.Core.Theory.Join
 public import Tamalean.Core.Theory.TableArgs
 public import Tamalean.Core.Normalized.DestructorFreeSound
 public import Tamalean.Core.Textbook.DestructorConstructions.Registry
