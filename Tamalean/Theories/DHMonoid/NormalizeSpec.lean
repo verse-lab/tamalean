@@ -816,6 +816,9 @@ theorem gatedShape : GTermPattern.GatedShape (norm (top S)) (opaqueGate S) (shap
   isOpaque := opaqueGate S
   shapeSafe := shapeGate S
   gated := gatedShape S
+  acInTheory d hd := by
+    obtain rfl : d = ⟨S.mult⟩ := List.mem_singleton.mp hd
+    simp [opaqueGate]
 
 theorem rtheory_rNorm : (rtheory S).rNorm = dhmNorm S := rfl
 

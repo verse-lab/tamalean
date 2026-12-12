@@ -1161,6 +1161,9 @@ def rtheory (S : Symbols TSig) : RTheory TSig where
   isOpaque := opaqueGate S
   shapeSafe := shapeGate S
   gated := gatedShape S
+  acInTheory d hd := by
+    obtain rfl : d = ⟨S.mult⟩ := List.mem_singleton.mp hd
+    simp [opaqueGate]
   towerHead := towerGate S
   towerHead_sound f h := by
     obtain rfl : f = S.exp := by simpa [towerGate] using h
