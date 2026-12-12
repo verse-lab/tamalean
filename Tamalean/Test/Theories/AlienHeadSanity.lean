@@ -38,13 +38,13 @@ example {TSig : GTermSignature} (A : AC.ACSpec TSig) (D : DestructorRules TSig)
 
 /-- xor plus the model's destructors. -/
 example {TSig : GTermSignature} (xr zr : TSig.FunSym) (D : DestructorRules TSig)
-    (hd : D.DisjointFrom (Tamalean.Theories.Xor.xorTheory xr zr)) :
+    (hd : D.DisjointFrom (Tamalean.Theories.Xor.rtheory xr zr)) :
     NormOpaqueOccurs
-        (RTheory.withDestructors (Tamalean.Theories.Xor.xorTheory xr zr) D
-          (Tamalean.Theories.Xor.xorTheory_composable xr zr) hd).rNorm
+        (RTheory.withDestructors (Tamalean.Theories.Xor.rtheory xr zr) D
+          (Tamalean.Theories.Xor.rtheory_composable xr zr) hd).rNorm
         (fun f =>
-          !(RTheory.withDestructors (Tamalean.Theories.Xor.xorTheory xr zr) D
-            (Tamalean.Theories.Xor.xorTheory_composable xr zr) hd).isOpaque f) :=
+          !(RTheory.withDestructors (Tamalean.Theories.Xor.rtheory xr zr) D
+            (Tamalean.Theories.Xor.rtheory_composable xr zr) hd).isOpaque f) :=
   withDestructors_opaque_occurs _ _ _ _
 
 /-- Tamarin's full DH theory plus the model's destructors. -/

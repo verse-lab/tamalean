@@ -126,7 +126,7 @@ end
 
 example : FbXor.registry.theory = GTheory.ofRTheory FbXor.rtheory := rfl
 example : FbXor.rtheory.equations =
-    (Tamalean.Theories.Xor.xorTheory FbXor.Fun.xor FbXor.Fun.zero).equations
+    (Tamalean.Theories.Xor.rtheory FbXor.Fun.xor FbXor.Fun.zero).equations
       ++ FbXor.destructors.equations := rfl
 
 /-- The carrier has the shape law (`RTheory.withDestructors_shapeLaw`): the builtin's own symbols

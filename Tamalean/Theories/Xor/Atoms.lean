@@ -14,7 +14,7 @@ machinery of `Tamalean.Engine.Theory.LayerAtoms` (`layerAtoms`, `LayerAtomsClose
 `destrTop_layerAtomsClosed`, all generic in the layer).  Generic over the xor symbols `xr zr`
 and any destructor set `D` disjoint from xor: nothing here mentions a protocol.
 
-The **xor layer** is `{xr, zr}`, exactly the heads at which `xorTheory` is not argument-wise.
+The **xor layer** is `{xr, zr}`, exactly the heads at which `rtheory` is not argument-wise.
 The layer atoms of a term are the maximal subterms reachable through `xr`/`zr` whose head is
 not `xr`/`zr`.
 
@@ -43,11 +43,11 @@ variable {TSig : GTermSignature} (xr zr : TSig.FunSym)
 
 /-! ## §1  Layer atoms -/
 
-/-- **The xor layer**: `xr` and `zr`, the heads at which `xorTheory` is not argument-wise. -/
-abbrev xorLayer : TSig.FunSym → Bool := fun f => !(xorTheory xr zr).isOpaque f
+/-- **The xor layer**: `xr` and `zr`, the heads at which `rtheory` is not argument-wise. -/
+abbrev xorLayer : TSig.FunSym → Bool := fun f => !(rtheory xr zr).isOpaque f
 
 theorem xorLayer_iff {f : TSig.FunSym} : xorLayer xr zr f = true ↔ f = xr ∨ f = zr := by
-  by_cases h1 : f = xr <;> by_cases h2 : f = zr <;> simp [xorLayer, xorTheory, h1, h2]
+  by_cases h1 : f = xr <;> by_cases h2 : f = zr <;> simp [xorLayer, rtheory, h1, h2]
 
 theorem xorLayer_xr : xorLayer xr zr xr = true := (xorLayer_iff xr zr).mpr (.inl rfl)
 theorem xorLayer_zr : xorLayer xr zr zr = true := (xorLayer_iff xr zr).mpr (.inr rfl)
@@ -128,22 +128,22 @@ variable (xr zr)
 
 /-- …and for xor together with any disjoint destructor set. -/
 theorem withDestructors_xorAtomsClosed (D : DestructorRules TSig)
-    (hd : D.DisjointFrom (xorTheory xr zr)) :
-    LayerAtomsClosed (xorLayer xr zr) (destrTop (xorTheory xr zr) D) :=
-  destrTop_layerAtomsClosed (xorTheory xr zr) D hd
+    (hd : D.DisjointFrom (rtheory xr zr)) :
+    LayerAtomsClosed (xorLayer xr zr) (destrTop (rtheory xr zr) D) :=
+  destrTop_layerAtomsClosed (rtheory xr zr) D hd
     xorTop_layerAtomsClosed
 
 /-- **The collapse case, once and for all**: for a predicate transparent through the xor
 layer, `P` of the combined normal form of an xor-headed application is `P` of the normal form
 of an argument.  This is the only xor-specific step of a knowledge invariant's construction
 case at `xor`/`zero`, and of its case for the attacker's KD-side xor rules (`d_xor`). -/
-theorem theory_head_closure (D : DestructorRules TSig) (hd : D.DisjointFrom (xorTheory xr zr))
+theorem theory_head_closure (D : DestructorRules TSig) (hd : D.DisjointFrom (rtheory xr zr))
     {P : GTerm TSig → Prop}
     (hdown : ∀ T, P T → ∃ w ∈ xorAtoms xr zr T, P w)
     (hup : ∀ T w, w ∈ xorAtoms xr zr T → P w → P T)
-    {f : TSig.FunSym} (hf : (xorTheory xr zr).isOpaque f = false) (args : List (GTerm TSig))
-    (h : P (norm (destrTop (xorTheory xr zr) D) (.func f args))) :
-    ∃ a ∈ args, P (norm (destrTop (xorTheory xr zr) D) a) := by
+    {f : TSig.FunSym} (hf : (rtheory xr zr).isOpaque f = false) (args : List (GTerm TSig))
+    (h : P (norm (destrTop (rtheory xr zr) D) (.func f args))) :
+    ∃ a ∈ args, P (norm (destrTop (rtheory xr zr) D) a) := by
   obtain ⟨w, hw, hPw⟩ := hdown _ h
   obtain ⟨a, ha, hwa⟩ :=
     (withDestructors_xorAtomsClosed xr zr D hd).norm_func (by simp [hf]) args hw
@@ -151,11 +151,11 @@ theorem theory_head_closure (D : DestructorRules TSig) (hd : D.DisjointFrom (xor
 
 /-- The subterm instance: an off-layer subterm of the normal form at an xor symbol lies in the
 normal form of an argument. -/
-theorem subterm_theory_head (D : DestructorRules TSig) (hd : D.DisjointFrom (xorTheory xr zr))
+theorem subterm_theory_head (D : DestructorRules TSig) (hd : D.DisjointFrom (rtheory xr zr))
     {H : GTerm TSig} (hH : OffLayer (xorLayer xr zr) H)
-    {f : TSig.FunSym} (hf : (xorTheory xr zr).isOpaque f = false) (args : List (GTerm TSig))
-    (h : H.IsSubterm (norm (destrTop (xorTheory xr zr) D) (.func f args))) :
-    ∃ a ∈ args, H.IsSubterm (norm (destrTop (xorTheory xr zr) D) a) :=
+    {f : TSig.FunSym} (hf : (rtheory xr zr).isOpaque f = false) (args : List (GTerm TSig))
+    (h : H.IsSubterm (norm (destrTop (rtheory xr zr) D) (.func f args))) :
+    ∃ a ∈ args, H.IsSubterm (norm (destrTop (rtheory xr zr) D) a) :=
   theory_head_closure xr zr D hd (P := fun T => H.IsSubterm T)
     (fun _ hT => exists_layerAtom_of_subterm hH hT)
     (fun _ _ hw hHw => hHw.trans (subterm_of_mem_layerAtoms hw)) hf args h

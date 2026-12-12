@@ -63,10 +63,10 @@ structure XorCarrier (T : GTheory Sig) (xr zr : Sig.FunSym) : Prop where
 /-- **The carrier of an xor model** (xor with the model's equations layered on, its ground ones
 among them for `builtins: xor, signing`). -/
 theorem xorCarrier_withDestructors (xr zr : Sig.FunSym) (D : DestructorRules Sig.toGTermSignature)
-    (hc : (xorTheory xr zr).Composable) (hd : D.DisjointFrom (xorTheory xr zr)) :
-    XorCarrier (GTheory.ofRTheory (Sig := Sig) (RTheory.withDestructors (xorTheory xr zr) D hc hd))
+    (hc : (rtheory xr zr).Composable) (hd : D.DisjointFrom (rtheory xr zr)) :
+    XorCarrier (GTheory.ofRTheory (Sig := Sig) (RTheory.withDestructors (rtheory xr zr) D hc hd))
       xr zr where
-  ac := ACAt.of_sound (E := (RTheory.withDestructors (xorTheory xr zr) D hc hd).equations)
+  ac := ACAt.of_sound (E := (RTheory.withDestructors (rtheory xr zr) D hc hd).equations)
     (by
       rw [withDestructors_equations]
       exact fun _ he => List.mem_append_left _ (List.mem_append_left _ he))
@@ -75,9 +75,9 @@ theorem xorCarrier_withDestructors (xr zr : Sig.FunSym) (D : DestructorRules Sig
   le_one t u := Bag.count_xflat_Nm_le_one xr zr D hd t u
   ext _ _ h := Bag.Nm_eq_of_count_eq xr zr D hd h
   zero := by
-    show norm (destrTop (xorTheory xr zr) D) (.func zr []) = _
-    rw [norm_func, destrTop_of_none _ _ (ruleFor_of_inTheory _ _ hd (by simp [xorTheory]))]
-    simp [xorTheory, xorTop]
+    show norm (destrTop (rtheory xr zr) D) (.func zr []) = _
+    rw [norm_func, destrTop_of_none _ _ (ruleFor_of_inTheory _ _ hd (by simp [rtheory]))]
+    simp [rtheory, xorTop]
   fresh _ := rfl
   const _ := rfl
 

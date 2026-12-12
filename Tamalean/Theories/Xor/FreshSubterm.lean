@@ -14,7 +14,7 @@ honest-fresh `KU` source cannot exist over xor.  What holds instead, and what fr
 an xor application occurred in a normalized argument.
 
 As for the DH group, there is no new per-theory argument: the parity list is a sublist of the
-arguments' flattened atoms — `xorTheory_alien_subterm` in `Composable.lean` — and the generic
+arguments' flattened atoms — `rtheory_alien_subterm` in `Composable.lean` — and the generic
 `RTheory.Composable.normFreshSubterm` reads the law off it.
 -/
 
@@ -28,12 +28,12 @@ variable {TSig : GTermSignature} (xr zr : TSig.FunSym)
 
 /-- **`xorTop` never invents a fresh atom as a subterm.** -/
 theorem xorTop_normFreshSubterm : NormFreshSubterm (norm (xorTop xr zr)) :=
-  (xorTheory_composable xr zr).normFreshSubterm
+  (rtheory_composable xr zr).normFreshSubterm
 
 theorem xorNorm_normFreshSubterm : NormFreshSubterm (xorNorm (TSig := TSig) xr zr) :=
   xorTop_normFreshSubterm xr zr
 
-theorem xorTheory_normFreshSubterm : NormFreshSubterm (xorTheory xr zr).rNorm :=
+theorem rtheory_normFreshSubterm : NormFreshSubterm (rtheory xr zr).rNorm :=
   xorTop_normFreshSubterm xr zr
 
 /-- A fresh atom in an xor normal form was in the term: the closed form. -/
@@ -43,9 +43,9 @@ theorem fresh_subterm_of_xorNorm {n : Nat} (t : GTerm TSig)
 
 /-- xor plus the model's own destructor equations. -/
 theorem withDestructors_normFreshSubterm (D : DestructorRules TSig)
-    (hd : D.DisjointFrom (xorTheory xr zr)) :
+    (hd : D.DisjointFrom (rtheory xr zr)) :
     NormFreshSubterm
-      (RTheory.withDestructors (xorTheory xr zr) D (xorTheory_composable xr zr) hd).rNorm :=
+      (RTheory.withDestructors (rtheory xr zr) D (rtheory_composable xr zr) hd).rNorm :=
   Tamalean.Core.withDestructors_normFreshSubterm _ _ _ _
 
 /-! ## At the protocol carrier -/

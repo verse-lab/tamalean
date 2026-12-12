@@ -129,10 +129,10 @@ structure DeductionCarrier (T : GTheory Sig) (xr zr : Sig.FunSym) : Prop where
 /-- **The carrier of an xor model** (xor with the model's equations layered on, its ground ones
 among them for `builtins: xor, signing`) is one. -/
 theorem deductionCarrier_withDestructors (xr zr : Sig.FunSym)
-    (D : DestructorRules Sig.toGTermSignature) (hc : (xorTheory xr zr).Composable)
-    (hd : D.DisjointFrom (xorTheory xr zr)) :
+    (D : DestructorRules Sig.toGTermSignature) (hc : (rtheory xr zr).Composable)
+    (hd : D.DisjointFrom (rtheory xr zr)) :
     DeductionCarrier (GTheory.ofRTheory (Sig := Sig)
-      (RTheory.withDestructors (xorTheory xr zr) D hc hd)) xr zr where
+      (RTheory.withDestructors (rtheory xr zr) D hc hd)) xr zr where
   xor := xorCarrier_withDestructors xr zr D hc hd
   canon t := Bag.canon_Nm xr zr D hd t
   acCanon _ := rfl

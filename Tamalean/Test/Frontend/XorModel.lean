@@ -30,7 +30,7 @@ example : (AttackerRules.kdTheoryRules protocolSig builtinSymbols).map (·.rule.
 example : registry.theory = GTheory.ofRTheory rtheory := rfl
 
 example : rtheory.equations
-    = (Tamalean.Theories.Xor.xorTheory Fun.xor Fun.zero).equations
+    = (Tamalean.Theories.Xor.rtheory Fun.xor Fun.zero).equations
         ++ destructors.equations := rfl
 
 /-- The statements' equations: xor (AC, unit, nilpotence) and the two projections. -/

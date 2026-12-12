@@ -230,7 +230,7 @@ open Tamalean.Core Tamalean.Core.Exposure
 
 /-- The open positions of the model's carrier: both arguments of xor among them. -/
 def xorOpen : OpenTable protocolSig :=
-  theoryOpen (Tamalean.Theories.Xor.xorTheory (TSig := protocolSig.toGTermSignature) Fun.xor
+  theoryOpen (Tamalean.Theories.Xor.rtheory (TSig := protocolSig.toGTermSignature) Fun.xor
     Fun.zero) destructors
 
 example : xorOpen Fun.xor 0 2 = true ∧ xorOpen Fun.xor 1 2 = true := by decide

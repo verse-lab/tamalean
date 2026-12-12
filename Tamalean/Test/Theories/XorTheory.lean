@@ -17,9 +17,9 @@ namespace Tamalean.Test.Theories.XorTheory
 open Tamalean.Core Tamalean.Theories.Xor
 
 /-- Not vacuous: xor's unit and nilpotence rules are rejected by the freshness test
-`Equations.noFreshCollapse` (`Tamalean/Engine/Theory/RTheoryFresh.lean`), so `xorTheory` keeps the weak
+`Equations.noFreshCollapse` (`Tamalean/Engine/Theory/RTheoryFresh.lean`), so `rtheory` keeps the weak
 freshness law and `GTheory.ofRTheory`. -/
 example {TSig : GTermSignature} (xr zr : TSig.FunSym) :
-    (xorTheory xr zr).rules.noFreshCollapse = false := rfl
+    (rtheory xr zr).rules.noFreshCollapse = false := rfl
 
 end Tamalean.Test.Theories.XorTheory
