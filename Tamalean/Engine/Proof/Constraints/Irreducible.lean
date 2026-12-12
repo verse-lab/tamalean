@@ -185,7 +185,8 @@ application
 
 It decides by heads and sorts, and normalizes constants only: the part of the search's test
 `irreducibleClash` that compares heads, which the kernel evaluates (`irreducibleHead_sound`). -/
-def irreducibleHead (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
+def irreducibleHead (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : Bool :=
   if (headedPatterns ctx).isEmpty then false else
   let T := registry.theory
   let defs := ctxDefs T ctx
@@ -206,7 +207,8 @@ def irreducibleHead (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
 argument-wise heads, `ctxEqPairs`), whose sides denote the same terms as the irreducible
 applications `p` and `q` of one symbol, with as many arguments (`sameValue`, after
 substituting the definitions): one case, with the equations of their arguments. -/
-def checkIrreducibleEqReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+def checkIrreducibleEqReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (next : Supply) (ctx : Ctx Sig)
     (l r p q : Sig.GTermPattern) : Option (List (Supply × Ctx Sig)) :=
   if (ctxEqPairs registry.theory ctx).any (fun e => decide (e = (l, r)))
       && ctx.contains (.irreducible p) && ctx.contains (.irreducible q) then
@@ -336,7 +338,8 @@ With the context's definitions substituted (`ctxDefs`), and patterns compared as
 The kernel evaluates it as the reflected closer `NamedCloser.irreducible`, on a leaf no earlier
 closer closes, the closer by heads among them (`Search.leafHint`); it is sound by the laws of the
 carrier's tables (`irreducibleClash_sound`). -/
-def irreducibleClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
+def irreducibleClash (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : Bool :=
   (!(acIrreducibles ctx).isEmpty && irreducibleHead registry ctx) ||
   let irrs := irreducibleApps ctx
   !irrs.isEmpty &&
@@ -388,7 +391,8 @@ split where it stands; whose side `l` resolves to an application `f(args)` of a 
 table of variants in the carrier (`GTheory.variants`): one case per variant that is not pruned
 (`variantBranch`, `variantPruned`).  The new metavariables are from the context's supply, and
 above the resolved side's. -/
-def checkVariantsReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+def checkVariantsReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (next : Supply) (ctx : Ctx Sig)
     (l r : Sig.GTermPattern) : Option (List (Supply × Ctx Sig)) :=
   if decide (l = r) || (ctxEqPairs registry.theory ctx).any
       (fun e => decide (e = (l, r)) || decide (e = (r, l))) then
@@ -425,7 +429,8 @@ def checkVariantsReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx :
 
 It normalizes closed patterns only, so the kernel evaluates it cheaply
 (`variantSortClash_sound`). -/
-def variantSortClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
+def variantSortClash (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : Bool :=
   let T := registry.theory
   let defs := ctxDefs T ctx
   let atoms := closeUnderDefs defs (defs.length + 1) (atomMetas ctx)

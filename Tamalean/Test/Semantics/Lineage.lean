@@ -21,7 +21,7 @@ variable {Sig : GProtocolSignature}
 
 /-- **Validation (depth 2).**  The induction composes end-to-end from the real
 `Fr` base: `Fr n → L₁ → L₂` with per-link covers yields `produced L₂ ≤ 1`. -/
-example {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+example {registry : GRuleRegistry Sig} [RegistryCarrier registry] {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) (hwf : registry.frFromFresh) (hfu : dt.FreshUnique)
     (n : Sig.GTerm) {L1 L2 : GFact Sig}
     (h01 : ∀ ra ∈ dt, ra.linProduces L1 ≤ ra.linConsumes (GFact.Fr n))

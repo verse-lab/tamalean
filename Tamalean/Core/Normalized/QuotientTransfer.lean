@@ -16,8 +16,8 @@ that the two agree, whenever `T`'s term normalizer is **faithful** to `E`:
 and `T` fixes atoms (`T.normTerm (.fresh n) = .fresh n`, `T.normTerm (.const c) = .const c`,
 both `rfl` for every `norm`-based theory).  Then
 
-    TraceFormula.Holds {rules, theory := T} φ ↔ TraceFormula.HoldsE rules E φ
-    TraceFormula.Sat   {rules, theory := T} φ ↔ TraceFormula.SatE   rules E φ
+    TraceFormula.Holds {rules} φ ↔ TraceFormula.HoldsE rules E φ    -- with the carrier ⟨T⟩
+    TraceFormula.Sat   {rules} φ ↔ TraceFormula.SatE   rules E φ
 
 (`TraceFormula.holds_iff_holdsE`, `TraceFormula.sat_iff_satE`).  Read right to left, this
 is the point: the checker proves `Holds`/`Sat`, and the transfer turns that into a statement
@@ -361,7 +361,7 @@ theorem image_filterPersistent (C : Multiset (GFact Sig)) :
   · rintro ⟨⟨f, hf, rfl⟩, hp⟩
     exact ⟨f, ⟨hf, hp⟩, rfl⟩
 
-variable {R : GRuleRegistry Sig}
+variable {R : GRuleRegistry Sig} [RegistryCarrier R]
 
 /-- A normalized transition is a transition modulo `E` between the classes. -/
 theorem GTransition.toQ (hT : IsNormalizingFor E R.theory.normTerm) {s s' : GState Sig}
@@ -613,7 +613,7 @@ section Main
 
 /-- **All-traces transfer**, registry form: the checker's `Holds` is `HoldsE` modulo `E`,
 for a registry whose theory is faithful to `E` and fixes atoms. -/
-theorem TraceFormula.holds_iff_holdsE_of_registry (R : GRuleRegistry Sig)
+theorem TraceFormula.holds_iff_holdsE_of_registry (R : GRuleRegistry Sig) [RegistryCarrier R]
     (hT : IsNormalizingFor E R.theory.normTerm)
     (hfresh : ∀ n, R.theory.normTerm (.fresh n) = .fresh n)
     (hconst : ∀ c, R.theory.normTerm (.const c) = .const c) (φ : TraceFormula Sig) :
@@ -638,7 +638,7 @@ theorem TraceFormula.holds_iff_holdsE_of_registry (R : GRuleRegistry Sig)
       (GDetailedTrace.freshUniqueE_map_toQ hT hth hfu)
 
 /-- **Exists-trace transfer**, registry form. -/
-theorem TraceFormula.sat_iff_satE_of_registry (R : GRuleRegistry Sig)
+theorem TraceFormula.sat_iff_satE_of_registry (R : GRuleRegistry Sig) [RegistryCarrier R]
     (hT : IsNormalizingFor E R.theory.normTerm)
     (hfresh : ∀ n, R.theory.normTerm (.fresh n) = .fresh n)
     (hconst : ∀ c, R.theory.normTerm (.const c) = .const c) (φ : TraceFormula Sig) :
@@ -668,16 +668,16 @@ theorem TraceFormula.holds_iff_holdsE (rules : List (GLawfulProtocolRule Sig))
     (T : GTheory Sig) (hT : IsNormalizingFor E T.normTerm)
     (hfresh : ∀ n, T.normTerm (.fresh n) = .fresh n)
     (hconst : ∀ c, T.normTerm (.const c) = .const c) (φ : TraceFormula Sig) :
-    TraceFormula.Holds { rules := rules, theory := T } φ ↔ TraceFormula.HoldsE rules E φ :=
-  TraceFormula.holds_iff_holdsE_of_registry { rules := rules, theory := T } hT hfresh hconst φ
+    @TraceFormula.Holds Sig { rules := rules } ⟨T⟩ φ ↔ TraceFormula.HoldsE rules E φ :=
+  @TraceFormula.holds_iff_holdsE_of_registry Sig E _ ⟨T⟩ hT hfresh hconst φ
 
 /-- **The transfer theorem, exists-trace.** -/
 theorem TraceFormula.sat_iff_satE (rules : List (GLawfulProtocolRule Sig))
     (T : GTheory Sig) (hT : IsNormalizingFor E T.normTerm)
     (hfresh : ∀ n, T.normTerm (.fresh n) = .fresh n)
     (hconst : ∀ c, T.normTerm (.const c) = .const c) (φ : TraceFormula Sig) :
-    TraceFormula.Sat { rules := rules, theory := T } φ ↔ TraceFormula.SatE rules E φ :=
-  TraceFormula.sat_iff_satE_of_registry { rules := rules, theory := T } hT hfresh hconst φ
+    @TraceFormula.Sat Sig { rules := rules } ⟨T⟩ φ ↔ TraceFormula.SatE rules E φ :=
+  @TraceFormula.sat_iff_satE_of_registry Sig E _ ⟨T⟩ hT hfresh hconst φ
 
 end Main
 
@@ -695,14 +695,14 @@ theorem GTheory.free_isNormalizingFor :
 
 theorem TraceFormula.holds_free_iff_holdsE_nil (rules : List (GLawfulProtocolRule Sig))
     (φ : TraceFormula Sig) :
-    TraceFormula.Holds { rules := rules, theory := GTheory.free Sig } φ ↔
+    @TraceFormula.Holds Sig { rules := rules } ⟨GTheory.free Sig⟩ φ ↔
       TraceFormula.HoldsE rules [] φ :=
   TraceFormula.holds_iff_holdsE rules (GTheory.free Sig) GTheory.free_isNormalizingFor
     (fun _ => rfl) (fun _ => rfl) φ
 
 theorem TraceFormula.sat_free_iff_satE_nil (rules : List (GLawfulProtocolRule Sig))
     (φ : TraceFormula Sig) :
-    TraceFormula.Sat { rules := rules, theory := GTheory.free Sig } φ ↔
+    @TraceFormula.Sat Sig { rules := rules } ⟨GTheory.free Sig⟩ φ ↔
       TraceFormula.SatE rules [] φ :=
   TraceFormula.sat_iff_satE rules (GTheory.free Sig) GTheory.free_isNormalizingFor
     (fun _ => rfl) (fun _ => rfl) φ
@@ -712,11 +712,12 @@ plain `TraceFormula.eval` (`TraceFormula.evalT_free`), and that all-traces seman
 exactly the semantics modulo the empty theory. -/
 theorem TraceFormula.free_eval_iff_holdsE_nil (rules : List (GLawfulProtocolRule Sig))
     (φ : TraceFormula Sig) :
-    (∀ dt, GRuleRegistry.DetailedTraces { rules := rules, theory := GTheory.free Sig } dt →
+    (∀ dt, @GRuleRegistry.DetailedTraces Sig { rules := rules } ⟨GTheory.free Sig⟩ dt →
       dt.FreshUnique → φ.eval dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV) ↔
       TraceFormula.HoldsE rules [] φ := by
   rw [← TraceFormula.holds_free_iff_holdsE_nil]
-  simp only [TraceFormula.Holds, TraceFormula.evalT_free]
+  exact forall_congr' fun dt => imp_congr_right fun _ => imp_congr_right fun _ =>
+    (TraceFormula.evalT_free φ dt _ _).symm
 
 /-! ## Normalized valuations
 

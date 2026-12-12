@@ -1328,14 +1328,16 @@ theorem plainIn_unifiedRuleBody (lr : GLawfulProtocolRule Sig) (u : Unified Sig)
   plainIn_append.mpr ⟨plainIn_matchedRuleBody _ _ _ _,
     plainIn_unifiedEquations _ _⟩
 
-theorem plainIn_exploitPremises (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem plainIn_exploitPremises (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (n : Node Sig) (s : TimeMetaId) (base : Nat) :
     PlainIn (exploitPremises registry n s base) := by
   refine plainIn_flatMap fun ⟨P, l⟩ _ => ?_
   cases P <;> simp only [exploitAt] <;>
     first | (refine plainIn_ite ?_ ?_ <;> simp [nodeBody]) | simp
 
-theorem plainIn_withExploit (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem plainIn_withExploit (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {body : Ctx Sig} (h : PlainIn body) (base : Nat) :
     PlainIn (withExploit registry body base) := by
   unfold withExploit
@@ -1355,7 +1357,7 @@ theorem plainIn_kuImplicitAdded (c : Nat) (j : TimeMetaId) :
         Constraint.plain_ltIdx, true_and]
       exact plainIn_kuImplicitAdded c j (k + 1) as
 
-theorem plainIn_coerceAtSlot (registry : GRuleRegistry Sig)
+theorem plainIn_coerceAtSlot (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (heads : List (Sig.FunSym × Nat)) (t : Sig.GTermPattern) (j : TimeMetaId) :
     PlainIn (coerceAtSlot registry heads t j) := by
   unfold coerceAtSlot
@@ -1438,7 +1440,7 @@ theorem AddsPlain.cases {T : GTheory Sig} {ctx : Ctx Sig} {cases : List (Supply 
 
 section Checkers
 
-variable (registry : GRuleRegistry Sig) {next : Supply} {ctx : Ctx Sig}
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry] {next : Supply} {ctx : Ctx Sig}
   {cases : List (Supply × Ctx Sig)}
 
 theorem actionOriginBranches_plain [RegistryEvidence registry] (A : GActionPattern Sig)
@@ -1813,7 +1815,7 @@ theorem hasAction_peelAllAux : ∀ (φ : NNFFormula Sig) (xs : List TermMetaId)
 
 /-- **The residual of an instance**: it has an action only where the universal has, and each of
 its free slots is a free slot of the universal or the slot a binder of its prefix is bound to. -/
-theorem instantiateE_free {registry : GRuleRegistry Sig}
+theorem instantiateE_free {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {c : Ctx Sig}
     {φ ψ : NNFFormula Sig} {σb : Bindings Sig} {ρb : List (TimeMetaId × TimeMetaId)}
     (h : instantiateE registry defs n c φ σb ρb = some ψ) :
@@ -1875,7 +1877,7 @@ theorem atom_part_of_conjSignedAtoms : ∀ {body : NNFFormula Sig}
 
 section Checkers
 
-variable (registry : GRuleRegistry Sig) {next : Supply} {ctx : Ctx Sig}
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry] {next : Supply} {ctx : Ctx Sig}
   {cases : List (Supply × Ctx Sig)}
 
 theorem decomposeFormula_covered (hs : registry.theory.constructorStructural = true)
@@ -2212,7 +2214,8 @@ theorem SlotsCovered.dropDefinition {C : Ctx Sig} (h : SlotsCovered C) (x : Term
 
 theorem substitute_covered {x : TermMetaId} {t : Sig.GTermPattern} {pos : Nat} {next : Supply}
     {ctx : Ctx Sig} {cases : List (Supply × Ctx Sig)} (hctx : SlotsCovered ctx)
-    (registry : GRuleRegistry Sig) (hs : registry.theory.constructorStructural = true)
+    (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (hs : registry.theory.constructorStructural = true)
     (h : checkSubstituteReduction registry next ctx x t pos = some cases) : CasesCovered cases := by
   have hsf : ∀ ψ, substFormula x t ψ = ψ ∨
       (substFormula x t ψ = ψ.subst (substAt x t) id ∧ ψ.captureFree (substAt x t) id = true) := by
@@ -2349,7 +2352,8 @@ theorem substituteSlot_covered {s t : TimeMetaId} {next : Supply} {ctx : Ctx Sig
 /-- **Every case of a reduction keeps the invariant**, over a carrier without a group or a table
 of variants, from a context whose formulas the witness evaluator decides, where an instance binds
 what the search's do (`InstanceOK`). -/
-theorem checkReductionFromR_covered (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem checkReductionFromR_covered (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (hs : registry.theory.constructorStructural = true)
     (hg : registry.theory.groups = []) (hv : registry.theory.variants = [])
     (D : CriteriaData Sig)
@@ -2458,7 +2462,7 @@ instances bind slots of observations or free slots of the universal
 (`SearchInstances.instanceOK_of_mem_rankedMoves`), and every case of every reduction keeps the invariant
 (`checkReductionFromR_covered`), the search's reduction being `checkReductionFromR`'s where there
 is no graph source (`checkReductionFromG_of_nil`). -/
-theorem SearchReachable.slotsCovered {registry : GRuleRegistry Sig}
+theorem SearchReachable.slotsCovered {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig} (hs : registry.theory.constructorStructural = true)
     (hg : registry.theory.groups = []) (hv : registry.theory.variants = [])
     (hS : D.graphSources = [])

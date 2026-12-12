@@ -64,7 +64,8 @@ variable {Sig : GProtocolSignature}
 /-- **Whether a witness realizes a leaf**, in a word: `yes` when every constraint of the context
 holds on it under the realization the construction recorded (`Witness.realizesB`); else `no`,
 with the first constraint that does not, and the time points of its slots. -/
-def realizes (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (w : List (StepD Sig))
+def realizes (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (w : List (StepD Sig))
     (r : Realization Sig) : String :=
   if !providersB (traceOfD registry w) r.π then
     "no (the providers the construction recorded are no provider assignment of the trace)" else
@@ -114,7 +115,7 @@ structure Row where
 /-- **The rows of a search**: the search of `certify` from `ctx` with `fuel`, and each of its
 open leaves confronted; `none` when the search finds a plan.  `lemmas` are the lemmas seeded
 into `ctx`, and `ψ` the formula a trace must satisfy: the lemma's negation. -/
-def leafRows (registry : GRuleRegistry Sig)
+def leafRows (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (lemmas : List (ReusableLemma registry)) (fuel : Nat) (ctx : Ctx Sig)
     (ψ : TraceFormula Sig) : Option (List Row) :=
   match synthPlanE registry D fuel ctx with
@@ -146,7 +147,8 @@ meta def renameSeed (slot : Bool) (a b : Nat) (ctx : Ctx Sig) : Ctx Sig :=
 
 /-- Whether the search of `certify` from `ctx` with `fuel` finds a plan that the checker accepts
 (`checkPlanR`). -/
-meta def planChecks (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+meta def planChecks (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) : Bool :=
   match synthPlanE registry D fuel ctx with
   | .ok plan => checkPlanR registry D ctx plan
@@ -180,11 +182,12 @@ meta def kernelRealizes (tacticName : String) (i : Nat) (sig registry : Expr) (r
   let rE ← realizationLiteral tacticName sig registry r
   let ctxE ← ctxLiteral tacticName sig registry ctx
   let π := mkApp2 (mkConst ``Witness.Realization.π) sig rE
-  let dt := mkAppN (mkConst ``Witness.traceOfD) #[sig, registry, wE]
+  let C ← carrierE registry
+  let dt := mkAppN (mkConst ``Witness.traceOfD) #[sig, registry, C, wE]
   let (ok, ms) ← kernelAccepts <| mkApp2 (mkConst ``and)
     (mkAppN (mkConst ``providersB) #[sig, dt, π])
     (mkAppN (mkConst ``Witness.realizesB)
-      #[sig, registry, wE, mkApp2 (mkConst ``Witness.Realization.tv) sig rE,
+      #[sig, registry, C, wE, mkApp2 (mkConst ``Witness.Realization.tv) sig rE,
         mkApp2 (mkConst ``Witness.Realization.iv) sig rE, π, ctxE])
   unless ok == (row.realizes == "yes") do
     throwError "{tacticName}: {i}: the kernel and the compiled evaluator disagree on whether \
@@ -196,7 +199,8 @@ meta def kernelRealizes (tacticName : String) (i : Nat) (sig registry : Expr) (r
 agree with the compiled verdict of the row. -/
 meta def kernelNonRedundant (tacticName : String) (i : Nat) (sig registry D wE : Expr)
     (row : Row) : MetaM Bool := do
-  let (ok, _) ← kernelAccepts (mkAppN (mkConst ``Witness.nonRedundantB) #[sig, registry, D, wE])
+  let (ok, _) ← kernelAccepts
+    (mkAppN (mkConst ``Witness.nonRedundantB) #[sig, registry, ← carrierE registry, D, wE])
   unless ok == row.nonRedundant do
     throwError "{tacticName}: {i}: the kernel and the compiled check of the criteria disagree"
   return ok
@@ -265,7 +269,7 @@ elab_rules : tactic
           | some w =>
               let wE ← witnessLiteral "solved_table" sig registry w
               let (ok, msCheck) ← kernelAccepts
-                (mkAppN (mkConst ``Witness.check) #[sig, registry, ψ, wE])
+                (mkAppN (mkConst ``Witness.check) #[sig, registry, ← carrierE registry, ψ, wE])
               unless ok == row.checks do
                 throwError "solved_table: leaf {i}: the kernel and the compiled witness check \
                   disagree"
@@ -390,9 +394,10 @@ elab_rules : tactic
           let (kernel, nonRedundant) ← match row.witness with
             | some w =>
                 let wE ← witnessLiteral "solved_sweep" sig registry w
+                let C ← carrierE registry
                 let kernel ← if row.checks then
                     pure (← kernelAccepts
-                      (mkAppN (mkConst ``Witness.check) #[sig, registry, ψ, wE])).1
+                      (mkAppN (mkConst ``Witness.check) #[sig, registry, C, ψ, wE])).1
                   else pure false
                 let nonRedundant ← if row.nonRedundant then
                     kernelNonRedundant "solved_sweep" fuel sig registry D wE row

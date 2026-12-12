@@ -352,7 +352,8 @@ end Sound
 
 /-! ## The closer -/
 
-theorem atomMetas_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem atomMetas_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∀ m ∈ atomMetas ctx, IsAtomNorm registry.theory (tv m) := by
@@ -403,7 +404,8 @@ theorem headClash_sound (T : GTheory Sig) {atoms : List TermMetaId} {tv : Sig.Te
   · simp at h
 
 /-- **Soundness.**  A context the sorted-clash closer accepts has no realization. -/
-theorem sortedClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem sortedClash_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (hchk : sortedClash registry ctx = true)
     (hreal : CtxRealized registry dt ctx) : False := by
   obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
@@ -450,7 +452,8 @@ theorem sortedClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Si
 
 /-- **Soundness of `sortConflict`.**  No term is both a fresh and a public name, and a closed
 term has one value, whose normal form is the name it is. -/
-theorem sortConflict_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem sortConflict_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (hchk : sortConflict registry ctx = true)
     (hreal : CtxRealized registry dt ctx) : False := by
   obtain ⟨tv, iv, π, -, henv⟩ := hreal

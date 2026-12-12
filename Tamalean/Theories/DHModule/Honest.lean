@@ -703,7 +703,8 @@ end Soundness
 
 /-- **Every term the attacker knows is good** for the names the rules `names` draw, in every
 model over a carrier of the module whose table passes the cover check. -/
-theorem good_of_inState (registry : GRuleRegistry Sig) {S : Symbols Sig.toGTermSignature}
+theorem good_of_inState (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {S : Symbols Sig.toGTermSignature}
     {fl aw : Sig.FunSym → Bool} (hcar : Carrier registry.theory S fl)
     (haw : aw = registry.theory.argwise) {names : List String} {P : PosTable Sig Cls}
     (hcheck : coverCheck (domain S fl aw) names P registry.rules = true)
@@ -730,7 +731,8 @@ theorem ephUse_of_step {dt : GDetailedTrace Sig} {names : List String}
 /-- **The key of two honest names is never known**: in every model over a carrier of the module
 whose table passes the cover check, no state holds `KU` of a constant to the power of the product
 of two fresh names that steps of the rules `names` consumed. -/
-theorem key_unknown (registry : GRuleRegistry Sig) {S : Symbols Sig.toGTermSignature}
+theorem key_unknown (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {S : Symbols Sig.toGTermSignature}
     {fl aw : Sig.FunSym → Bool} (hcar : Carrier registry.theory S fl)
     (haw : aw = registry.theory.argwise) {names : List String} {P : PosTable Sig Cls}
     (hcheck : coverCheck (domain S fl aw) names P registry.rules = true)

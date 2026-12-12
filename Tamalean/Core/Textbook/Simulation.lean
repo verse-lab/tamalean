@@ -79,7 +79,8 @@ theorem mem_filterPersistent_map {g : GFact Sig → GFact Sig} (hg : FactMap g)
 
 /-- **A step fires at the mapped facts**: when `st'` reads and concludes the facts of `st` under a
 map of facts, it fires in a run related to the run of `st`, and the runs stay related. -/
-theorem fire_mapped {R R' : GRuleRegistry Sig} {g : GFact Sig → GFact Sig} (hg : FactMap g)
+theorem fire_mapped {R R' : GRuleRegistry Sig} [RegistryCarrier R] [RegistryCarrier R']
+    {g : GFact Sig → GFact Sig} (hg : FactMap g)
     {sA sA' sB : GState Sig} {st st' : GStep Sig} (ht : GTransition R sA st sA')
     (hmem : st'.lawfulRule ∈ R'.rules) (hth : st'.theory = R'.theory)
     (hside : st'.sideConditionsHold) (hP : st'.premise = st.premise.map g)
@@ -187,7 +188,8 @@ theorem kuFreeLabels_of_silent {st : GStep Sig} (h : st.lawfulRule.rule.actions 
   kuFreeLabels_of_logsKU (by simp [h])
 
 /-- Silent steps add nothing to `kuFreeLabels`. -/
-theorem kuFreeLabels_of_reaches {registry : GRuleRegistry Sig} [ModuloTheory registry]
+theorem kuFreeLabels_of_reaches {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [ModuloTheory registry] [LawfulCarrier registry]
     {s s' : GState Sig} {blk : GDetailedTrace Sig} (h : Reaches registry s blk s') :
     blk.kuFreeLabels = [] :=
   kuFreeLabels_eq_nil_of_ku fun st hst a ha => by
@@ -198,7 +200,8 @@ theorem kuFreeLabels_of_reaches {registry : GRuleRegistry Sig} [ModuloTheory reg
 
 section ToFull
 
-variable {registry : GRuleRegistry Sig} [ModuloTheory registry]
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [ModuloTheory registry]
+    [LawfulCarrier registry]
   {E : Equations Sig.toGTermSignature}
 
 /-- `recv` becomes `irecv` followed by `coerce`, and the split attacker with destructor
@@ -407,7 +410,8 @@ end ToFull
 
 section ToTextbook
 
-variable {registry : GRuleRegistry Sig} [ModuloTheory registry]
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [ModuloTheory registry]
+    [LawfulCarrier registry]
   {E : Equations Sig.toGTermSignature}
 
 /-- **A step of a derived rule is simulated by a silent block of applications**

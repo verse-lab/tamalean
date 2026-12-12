@@ -53,7 +53,8 @@ def CertifyStaged.finish : CertifyStaged → CertifyD
 
 /-- **The plan the search found at `ctx`, settled** as `synthPlanUntil` settles it at the root
 (`settleChain`), with its number of nodes, and encoded as `certifyData` encodes a plan. -/
-def settledPlan (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+def settledPlan (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (p : Thunk (FoundPlan Sig)) : SettledPlan :=
   let plan := settleChain registry D (Supply.ofCtx ctx) ctx p.get
   { nodes := planSize plan
@@ -65,7 +66,7 @@ def settledPlan (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx
 /-- **`certifyData`, in stages**: the one search (`goUntil`, as `synthPlanUntil` runs it), with
 `leafTake`; a trace or a failure as `certifyData` answers them, and else the plan the search
 found, settled and encoded when it is asked for (`settledPlan`). -/
-def certifyStaged (registry : GRuleRegistry Sig)
+def certifyStaged (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (lemmas : List (ReusableLemma registry)) (fuel : Nat) (ctx : Ctx Sig)
     (raise : String) (want : Option (Wanted Sig)) (probablyFalse : List String) :
     CertifyStaged :=
@@ -91,7 +92,7 @@ def certifyStaged (registry : GRuleRegistry Sig)
 /-- **`allTracesData`, in stages**: the one search (`goUntil`, as `synthPlanUntil` runs it), with
 `firstLeafStop`; a failure as `allTracesData` answers it, and else the plan the search found,
 settled and encoded when it is asked for (`settledPlan`). -/
-def allTracesStaged (registry : GRuleRegistry Sig)
+def allTracesStaged (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (lemmas : List (ReusableLemma registry)) (fuel : Nat) (ctx : Ctx Sig)
     (raise : String) (probablyFalse : List String) : CertifyStaged :=
   let X := StateSpec.none registry D
@@ -106,25 +107,25 @@ def allTracesStaged (registry : GRuleRegistry Sig)
         (pickFailure registry D (ReusableLemma.seededFormulas lemmas ctx) leaves)))
 
 /-- **The stages of `certifyData`, run through, give its answer.** -/
-theorem certifyStaged_finish (registry : GRuleRegistry Sig)
+theorem certifyStaged_finish (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (lemmas : List (ReusableLemma registry)) (fuel : Nat) (ctx : Ctx Sig)
     (raise : String) (want : Option (Wanted Sig)) (probablyFalse : List String) :
     (certifyStaged registry D lemmas fuel ctx raise want probablyFalse).finish =
       certifyData registry D lemmas fuel ctx raise want probablyFalse := by
   unfold certifyStaged certifyData synthPlanUntil
   dsimp only
-  generalize goUntil _ _ _ _ _ _ = g
+  generalize goUntil (registry := registry) _ _ _ _ _ _ = g
   rcases g with ⟨_, w⟩ | ⟨_ | p, _⟩ <;> rfl
 
 /-- **The stages of `allTracesData`, run through, give its answer.** -/
-theorem allTracesStaged_finish (registry : GRuleRegistry Sig)
+theorem allTracesStaged_finish (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (lemmas : List (ReusableLemma registry)) (fuel : Nat) (ctx : Ctx Sig)
     (raise : String) (probablyFalse : List String) :
     (allTracesStaged registry D lemmas fuel ctx raise probablyFalse).finish =
       allTracesData registry D lemmas fuel ctx raise probablyFalse := by
   unfold allTracesStaged allTracesData synthPlanUntil
   dsimp only
-  generalize goUntil _ _ _ _ _ _ = g
+  generalize goUntil (registry := registry) _ _ _ _ _ _ = g
   rcases g with ⟨_, ⟨⟩⟩ | ⟨_ | p, _⟩ <;> rfl
 
 end Tamalean.Core.Refutation.Search

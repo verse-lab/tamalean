@@ -3,7 +3,7 @@ module
 public import Tamalean.Core.Theory.TheorySound
 import Tamalean.Core.Normalized.ModuloTheorySound
 import Tamalean.Core.Theory.ACNormalizeSpec
-public import Tamalean.Engine.Normalized.ModuloTheory
+public import Tamalean.Engine.Normalized.LawfulCarrier
 public import Mathlib.Data.Finset.Basic
 
 public section
@@ -32,9 +32,16 @@ variable {Sig : GProtocolSignature}
 /-- **The multiset theory, as a `ModuloTheory`**: the equations of the union, whose one union
 symbol is `S.mun`. -/
 @[expose, instance_reducible] def moduloTheory (registry : GRuleRegistry Sig)
-    {S : Symbols Sig.toGTermSignature} (hth : registry.theory = theory Sig S) :
-    ModuloTheory registry :=
-  ModuloTheory.ofCarrier registry (AC.acSpec₁ S.mun).equations _ hth
-    (AC.acNorm_isNormalizingFor _) (fun _ => rfl) (fun _ => rfl) [S]
+    (S : Symbols Sig.toGTermSignature) : ModuloTheory registry where
+  equations := (AC.acSpec₁ S.mun).equations
+  unions := [S]
+
+/-- The multiset normalizer decides the equations of the union. -/
+theorem lawfulCarrier (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [ModuloTheory registry] {S : Symbols Sig.toGTermSignature}
+    (heq : ModuloTheory.equations registry = (AC.acSpec₁ S.mun).equations)
+    (hth : registry.theory = theory Sig S) : LawfulCarrier registry :=
+  .ofCarrier registry _ hth (by rw [heq]; exact AC.acNorm_isNormalizingFor _) (fun _ => rfl)
+    (fun _ => rfl)
 
 end Tamalean.Theories.Multiset

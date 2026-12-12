@@ -72,7 +72,8 @@ theorem variant_map_eq_of_zip {α β γ : Type} {f : α → γ} {g : β → γ} 
 valuation that gives the arguments the normal forms of the variant's argument patterns and
 satisfies its side equations, where the table says what the application is (`TableLaws.sound`)
 and the variant has the symbol's number of arguments (`TableLaws.shaped`). -/
-theorem variant_result {registry : GRuleRegistry Sig} (hT : TableLaws registry)
+theorem variant_result {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (hT : TableLaws registry)
     {f : Sig.FunSym} {args : List Sig.GTermPattern} {V : SymbolVariants Sig.toGTermSignature}
     (hV : variantsOf registry.theory f args.length = some V)
     {c : Variant Sig.toGTermSignature} (hc : c ∈ V.cases) {k : Nat} {θ : Sig.TermValuation}
@@ -137,7 +138,8 @@ theorem variantFront_passes {T : GTheory Sig} {k : Nat} {args : List Sig.GTermPa
 
 /-- **Under a valuation that gives the two sides of every equation of a variant's case one normal
 form, the application has the normal form of the variant's result** (`variant_result`). -/
-theorem variant_result_of_eqs {registry : GRuleRegistry Sig} (hT : TableLaws registry)
+theorem variant_result_of_eqs {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (hT : TableLaws registry)
     {f : Sig.FunSym} {args : List Sig.GTermPattern} {V : SymbolVariants Sig.toGTermSignature}
     (hV : variantsOf registry.theory f args.length = some V)
     {c : Variant Sig.toGTermSignature} (hc : c ∈ V.cases) {k : Nat} {θ : Sig.TermValuation}
@@ -295,7 +297,8 @@ theorem sortOn_toNormal (T : GTheory Sig) (d : GTermCondition Sig.toGTermSignatu
       fun θ => normTerm_eval_normNodeTerm T q θ⟩
 
 /-- **A replacement that fits with what it adds as given fits with it in normal form.** -/
-theorem ReplaceFits.map_toNormal {registry : GRuleRegistry Sig} {ctx X : Ctx Sig}
+theorem ReplaceFits.map_toNormal {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx X : Ctx Sig}
     {keep : Constraint Sig → Bool} (h : ReplaceFits registry ctx X keep) :
     ReplaceFits registry ctx (X.map (Constraint.toNormal registry.theory)) keep := by
   -- a solution of the equations in normal form solves them as given
@@ -349,7 +352,8 @@ theorem ReplaceFits.map_toNormal {registry : GRuleRegistry Sig} {ctx X : Ctx Sig
 
 /-- The equations of a context that a realization of it, its last positions aside, realizes hold
 modulo the theory. -/
-theorem eqs_of_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem eqs_of_holds {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
     {C : Ctx Sig} (h : ∀ d ∈ C, d.isLast = false → d.holds registry dt tv iv π) :
     ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ C →
@@ -376,7 +380,8 @@ theorem eq_of_isEquationOf {T : GTheory Sig} {θ : Sig.TermValuation} {l r a b :
 /-- **`solveFor` replaces an equation of a group by the definition it solves for**: the
 definition implies the equation back by the group's law (`SymbolGroup.Law`), and its term passes
 the shape tests of the scope where the reduction's data do (`Reduction.dataPasses`). -/
-theorem solveFor_replaced (registry : GRuleRegistry Sig) {next : Supply} {ctx : Ctx Sig}
+theorem solveFor_replaced (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {next : Supply} {ctx : Ctx Sig}
     {l r : Sig.GTermPattern} {x : TermMetaId} {t : Sig.GTermPattern}
     {cases : List (Supply × Ctx Sig)}
     (hd : (Reduction.solveFor l r x t).dataPasses ShapeTest.scope = true)
@@ -423,7 +428,8 @@ theorem solveFor_replaced (registry : GRuleRegistry Sig) {next : Supply} {ctx : 
 /-- **`root` replaces an equation of a torsion-free group by its root**: the root implies the
 equation back by the group's law (`SymbolGroup.Law.pow_unit`), and its sides pass the shape tests
 of the scope where the reduction's data do (`Reduction.dataPasses`). -/
-theorem root_replaced (registry : GRuleRegistry Sig) {next : Supply} {ctx : Ctx Sig}
+theorem root_replaced (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {next : Supply} {ctx : Ctx Sig}
     {l r a b : Sig.GTermPattern} {g : Nat} {cases : List (Supply × Ctx Sig)}
     (hd : (Reduction.root l r a b g).dataPasses ShapeTest.scope = true)
     (h : checkRootReduction registry next ctx l r a b g = some cases) :
@@ -477,7 +483,8 @@ arguments and its side equations give the application its definition resolves to
 of the variant's result (`variant_result_of_eqs`), which the case equates with the metavariable;
 the definitions of the context the case keeps resolve the definition's term to the application
 (`checkDefVariantsReduction`), and hold where the case's equations do. -/
-theorem defVariants_replaced (registry : GRuleRegistry Sig) (hT : TableLaws registry)
+theorem defVariants_replaced (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (hT : TableLaws registry)
     {next : Supply} {ctx : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern}
     {cases : List (Supply × Ctx Sig)}
     (h : checkDefVariantsReduction registry next ctx x t = some cases) :
@@ -594,7 +601,8 @@ theorem defVariants_replaced (registry : GRuleRegistry Sig) (hT : TableLaws regi
 give the application the condition's term resolves to the normal form of the variant's result
 (`variant_result_of_eqs`), on which the case puts the condition; the case keeps every equation of
 the context, so its definitions resolve the term as they did. -/
-theorem sortVariants_replaced (registry : GRuleRegistry Sig) (hT : TableLaws registry)
+theorem sortVariants_replaced (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (hT : TableLaws registry)
     {next : Supply} {ctx : Ctx Sig} {cond : GTermCondition Sig.toGTermSignature}
     {cases : List (Supply × Ctx Sig)}
     (h : checkSortVariantsReduction registry next ctx cond = some cases) :
@@ -715,7 +723,8 @@ metavariable the normal form of the term, so the condition on it says what the d
 (`sortOn_evalT`).  The case keeps every other constraint of the context, and what it adds passes
 the shape tests where the context does: the term is the dropped condition's, and the other side a
 metavariable. -/
-theorem nameTerm_replaced (registry : GRuleRegistry Sig) {next : Supply} {ctx : Ctx Sig}
+theorem nameTerm_replaced (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {next : Supply} {ctx : Ctx Sig}
     {cond : GTermCondition Sig.toGTermSignature} {cases : List (Supply × Ctx Sig)}
     (h : checkNameTermReduction registry next ctx cond = some cases) :
     ∀ c ∈ cases, Replaced registry ctx c.2 := by
@@ -786,7 +795,8 @@ replacement of some of its constraints**, as the checker writes it, where the ta
 have their laws (`TableLaws`), over every carrier.  The moves of a group are among them: the split
 of two atoms of a group equation is pieces, the naming of a sorted group term and the solution of
 a group equation are replacements. -/
-theorem checkReductionFrom_decomposition (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem checkReductionFrom_decomposition (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (ht : TableLaws registry)
     {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} (hr : r.dataPasses ShapeTest.scope = true) (h : checkReductionFrom registry next ctx r = some cases) :
@@ -851,7 +861,8 @@ theorem checkReductionFrom_decomposition (registry : GRuleRegistry Sig) [Registr
 table's head in front or not**: a case of the framework (`ReductionCase`), or one with the
 condition that `solveAction` and `solvePremise` add where they insert such a node
 (`MarkedAtTable`, `withConstructionNormal`). -/
-@[expose] def TableCase (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+@[expose] def TableCase (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (sources : List (GraphSource Sig)) (next : Supply) (ctx : Ctx Sig) (c : Supply × Ctx Sig) :
     Prop :=
   ReductionCase registry sources next ctx c ∨
@@ -860,7 +871,8 @@ condition that `solveAction` and `solvePremise` add where they insert such a nod
 /-- **A case of a reduction**, of the reduction `r`: a case of the framework, with the normal-form
 condition of a construction node at a table's head in front or not (`TableCase`), or, where `r`
 marks a construction node irreducible, the marking (`Marked`). -/
-@[expose] def CaseOf (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+@[expose] def CaseOf (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (sources : List (GraphSource Sig)) (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig)
     (c : Supply × Ctx Sig) : Prop :=
   TableCase registry sources next ctx c ∨
@@ -869,7 +881,8 @@ marks a construction node irreducible, the marking (`Marked`). -/
 /-- **A case of the framework, with the condition at a table's head in front or not, keeps an
 invariant that its pieces, the substitution, the replacements and the condition keep, and that is
 kept respelled.** -/
-theorem TableCase.holds {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem TableCase.holds {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} {I : LocalInv Sig}
     (hk : ∀ p : Piece Sig, p.Keeps registry sources I) (hr : I.Rewrites registry)
     (hp : I.Replaces registry) (hm : I.MarksAtTables registry.theory)
@@ -882,7 +895,8 @@ theorem TableCase.holds {registry : GRuleRegistry Sig} [RegistryEvidence registr
 
 /-- **A case of a reduction keeps an invariant that its pieces, the substitution, the replacements
 and the marking keep, and that is kept respelled.** -/
-theorem CaseOf.holds {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem CaseOf.holds {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} {I : LocalInv Sig}
     (hk : ∀ p : Piece Sig, p.Keeps registry sources I) (hr : I.Rewrites registry)
     (hp : I.Replaces registry) (hm : I.Marks registry) (hn : I.Respells registry.theory)
@@ -895,7 +909,8 @@ theorem CaseOf.holds {registry : GRuleRegistry Sig} [RegistryEvidence registry]
 
 /-- **A case of a reduction that marks no construction node is a case of the framework, with the
 normal-form condition of a construction node at a table's head in front or not.** -/
-theorem CaseOf.of_unmarked {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem CaseOf.of_unmarked {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {c : Supply × Ctx Sig} (h : CaseOf registry sources next ctx r c)
     (hu : r.marksConstruction = false) : TableCase registry sources next ctx c := by
@@ -906,7 +921,8 @@ theorem CaseOf.of_unmarked {registry : GRuleRegistry Sig} [RegistryEvidence regi
 /-- **A case of the framework with the normal-form condition of the node inserted at `s`** is a
 case of a reduction (`withConstructionNormal`): the case as it is, or the condition at a table's
 head in front of it (`insertedCondition?_spec`). -/
-theorem CaseOf.withConstructionNormal {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem CaseOf.withConstructionNormal {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {c : Supply × Ctx Sig} (h : ReductionCase registry sources next ctx c)
     (syms : List Sig.FunSym) (s : TimeMetaId) :
@@ -921,7 +937,7 @@ theorem CaseOf.withConstructionNormal {registry : GRuleRegistry Sig} [RegistryEv
 /-- **Every case of a reduction over the traces the criteria keep is pieces in front of the
 context, a rewrite of it, a replacement, or the marking of a construction node**, with the
 conditions of `checkReductionFrom_decomposition`. -/
-theorem checkReductionFromR_decomposition (registry : GRuleRegistry Sig)
+theorem checkReductionFromR_decomposition (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry] (ht : TableLaws registry)
     {D : CriteriaData Sig} {sources : List (GraphSource Sig)}
     {next : Supply} {ctx : Ctx Sig}
@@ -973,7 +989,7 @@ theorem checkReductionFromR_decomposition (registry : GRuleRegistry Sig)
 replacement, or the marking of a construction node**, where the data's graph sources are action
 sources: a case of a graph source is a piece (`graphActionCases?_decomposition`), and every other
 case is the checker's (`checkReductionFromG_cases_of_actions`). -/
-theorem checkReductionFromG_decomposition (registry : GRuleRegistry Sig)
+theorem checkReductionFromG_decomposition (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry] (ht : TableLaws registry)
     {D : CriteriaData Sig} (hD : ∀ g ∈ D.graphSources, g.premise = none) {next : Supply}
     {ctx : Ctx Sig} {r : Reduction Sig}
@@ -986,7 +1002,8 @@ theorem checkReductionFromG_decomposition (registry : GRuleRegistry Sig)
 /-- **Every case of a reduction of a plan keeps an invariant that every piece, the substitution,
 the replacements and the marking keep, and that is kept respelled**, with the conditions of
 `checkReductionFromG_decomposition`. -/
-theorem checkReductionFromG_holds (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem checkReductionFromG_holds (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (ht : TableLaws registry)
     {D : CriteriaData Sig} (hD : ∀ g ∈ D.graphSources, g.premise = none)
     {I : LocalInv Sig} (hk : ∀ p : Piece Sig, p.Keeps registry D.graphSources I)
@@ -1003,7 +1020,8 @@ theorem checkReductionFromG_holds (registry : GRuleRegistry Sig) [RegistryEviden
 /-- **Only a case of an action source reads the graph sources**, at a use at an action
 (`GraphSource.useAtAction?`), which only an action source has: a piece that fits with the graph
 sources fits with their action sources. -/
-theorem Piece.fits_actionSources {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem Piece.fits_actionSources {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} {next : Supply} {ctx C : Ctx Sig} {p : Piece Sig}
     (h : p.Fits registry sources next ctx C) :
     p.Fits registry (sources.filter (·.premise.isNone)) next ctx C := by
@@ -1017,7 +1035,8 @@ theorem Piece.fits_actionSources {registry : GRuleRegistry Sig} [RegistryEvidenc
 
 /-- **A piece that keeps an invariant with the action sources keeps it with every graph source**
 (`Piece.fits_actionSources`). -/
-theorem Piece.Keeps.ofActionSources {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem Piece.Keeps.ofActionSources {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} {I : LocalInv Sig} {p : Piece Sig}
     (h : p.Keeps registry (sources.filter (·.premise.isNone)) I) : p.Keeps registry sources I :=
   fun hf => h (Piece.fits_actionSources hf)
@@ -1027,7 +1046,7 @@ replacement, the marking of a construction node, or a case of a premise source**
 (`PremiseImported`), whatever the data's graph sources: a case of an action source is a piece (`graphActionCases?_decomposition`), one of a
 premise source is a case of it at its use (`graphPremiseCases?_imported`), and every other case is
 the checker's (`checkReductionFromG_cases`). -/
-theorem checkReductionFromG_decompositionP (registry : GRuleRegistry Sig)
+theorem checkReductionFromG_decompositionP (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry] (ht : TableLaws registry)
     {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} (hr : r.dataPasses ShapeTest.scope = true)
@@ -1047,7 +1066,8 @@ renames a leaf into the using context at a node of it, whose step the source's g
 holds of that node the using context says.  Where every graph source is an action source, there
 is none, only a premise source having a use at a premise
 (`GraphSource.premise_ne_none_of_useAtPremise?`), and this is `Reached.holds`. -/
-theorem Reached.holdsP {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem Reached.holdsP {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     (ht : TableLaws registry) {I : LocalInv Sig}
     (hk : ∀ p : Piece Sig, p.Keeps registry D.graphSources I) (hr : I.Rewrites registry)
@@ -1067,7 +1087,8 @@ that is kept respelled, holds of every context the checker reaches from a seed i
 the tables of variants have their laws (`TableLaws`) and the data's graph sources are action
 sources, over every carrier: the checker writes what it adds in normal form, which respells the
 case as its pieces and the substitution give it (`LocalInv.Respells`). -/
-theorem Reached.holds {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem Reached.holds {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} (ht : TableLaws registry)
     (hD : ∀ g ∈ D.graphSources, g.premise = none) {I : LocalInv Sig}
     (hk : ∀ p : Piece Sig, p.Keeps registry D.graphSources I) (hr : I.Rewrites registry)

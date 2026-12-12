@@ -45,7 +45,8 @@ the *direct* case `k = 0`). -/
 /-- The chain is well-formed: each `L_m` is linear and links to the next fact
 down (`L_{m-1}`, or `Fr nPat` at the bottom) by `lineageCoverCheck`.  Decidable;
 `chainLinks _ _ [] = true` is the direct case. -/
-@[expose] def chainLinks (registry : GRuleRegistry Sig) (nPat : Sig.GTermPattern) :
+@[expose] def chainLinks (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (nPat : Sig.GTermPattern) :
     List (GFactPattern Sig) → Bool
   | [] => true
   | L :: rest =>
@@ -59,7 +60,8 @@ down (`L_{m-1}`, or `Fr nPat` at the bottom) by `lineageCoverCheck`.  Decidable;
 /-- One chase step from an **action** `A`: rule `ri`'s premise `pi`, with `A`'s
 match substituted and undetermined params renamed fresh at `off`.  The action is
 auto-matched (first action of the rule matching `A`). -/
-@[expose] def chaseLevelA (registry : GRuleRegistry Sig) (A : GActionPattern Sig)
+@[expose] def chaseLevelA (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (A : GActionPattern Sig)
     (ri pi off : Nat) : GFactPattern Sig :=
   match registry.rules[ri]? with
   | none => .Fr (.metaVar ⟨0⟩)
@@ -70,7 +72,7 @@ auto-matched (first action of the rule matching `A`). -/
 
 /-- One chase step from a **fact** `L`: rule `ri`'s premise `pi`, matching `L`
 against the rule's (first matching) conclusion. -/
-def chaseLevelF (registry : GRuleRegistry Sig) (L : GFactPattern Sig)
+def chaseLevelF (registry : GRuleRegistry Sig) [RegistryCarrier registry] (L : GFactPattern Sig)
     (ri pi off : Nat) : GFactPattern Sig :=
   match registry.rules[ri]? with
   | none => .Fr (.metaVar ⟨0⟩)
@@ -82,14 +84,15 @@ def chaseLevelF (registry : GRuleRegistry Sig) (L : GFactPattern Sig)
 /-- Reconstruct the lineage chain `[L_k, …, L_1]` from the per-level chase indices
 (top first), starting from action `A`.  Identical to what the search uses, so the
 `chain` fed to `chainCollisionCS_sound` is well-defined; `decide` re-checks it. -/
-@[expose] def buildChainF (registry : GRuleRegistry Sig) (off : Nat) :
+@[expose] def buildChainF (registry : GRuleRegistry Sig) [RegistryCarrier registry] (off : Nat) :
     GFactPattern Sig → List (Nat × Nat) → List (GFactPattern Sig)
   | _, [] => []
   | L, (ri, pi) :: rest =>
     let L' := chaseLevelF registry L ri pi off
     L' :: buildChainF registry off L' rest
 
-@[expose] def buildChain (registry : GRuleRegistry Sig) (A : GActionPattern Sig) (off : Nat) :
+@[expose] def buildChain (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (A : GActionPattern Sig) (off : Nat) :
     List (Nat × Nat) → List (GFactPattern Sig)
   | [] => []
   | (ri, pi) :: rest =>
@@ -103,7 +106,8 @@ no link from `Lm` passes (its carrier gate fails, a rule has two conclusions tha
 instantiated.  A link from `Lm` down to `Lprev` passes exactly where `Lprev` is among the facts of
 every such conclusion (`targetsAdmit`; `lineageCoverCheck_eq_targets`), so a search that tests
 many links from one fact scans the rules once for it, not once for each link. -/
-@[expose] def coverTargets (registry : GRuleRegistry Sig) (Lm : GFactPattern Sig) :
+@[expose] def coverTargets (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (Lm : GFactPattern Sig) :
     Option (List (List (GFactPattern Sig))) :=
   if certFactGate registry Lm &&
       registry.rules.all (fun lr =>
@@ -120,7 +124,8 @@ that can emit `A` does not match it (no fact passes `actionConsumesScan`); other
 rule action that can emit `A`, its rule's premises instantiated by the match (undetermined
 parameters at `off` and above).  `L` passes the scan exactly where it is among the premises of
 every such action (`actionConsumesScan_eq_targets`). -/
-@[expose] def consumeTargets (registry : GRuleRegistry Sig) (A : GActionPattern Sig) (off : Nat) :
+@[expose] def consumeTargets (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (A : GActionPattern Sig) (off : Nat) :
     Option (List (List (GFactPattern Sig))) :=
   if registry.rules.all (fun lr =>
       lr.rule.actions.all fun ap => ap.clash A || (matchActionPat ap A []).isSome) then
@@ -139,7 +144,8 @@ where `ts` is `none`. -/
 /-- DFS from a fact `L` down to a `Fr`: either `L` links to `Fr (metaVar m)` for
 some determined meta `m` (base), or chase `L` one level and recurse.  Returns the
 nonce meta value and the lower-level chase indices. -/
-@[expose] def factChainToFr (registry : GRuleRegistry Sig) (L : GFactPattern Sig)
+@[expose] def factChainToFr (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (L : GFactPattern Sig)
     (off fuel : Nat) : Option (Nat × List (Nat × Nat)) :=
   match L.metas.findSome? fun m =>
       if lineageCoverCheck registry L (.Fr (.metaVar m)) && decide (m.val < off) then
@@ -163,7 +169,8 @@ nonce meta value and the lower-level chase indices. -/
 search, where each link from `L` is a test of the next fact against the facts the rules allow below
 `L`, and a fact no link leaves (`coverTargets` is `none`) ends the search at once.  The same answer
 (`factChainToFrFast_eq`). -/
-@[expose] def factChainToFrFast (registry : GRuleRegistry Sig) (L : GFactPattern Sig)
+@[expose] def factChainToFrFast (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (L : GFactPattern Sig)
     (off fuel : Nat) : Option (Nat × List (Nat × Nat)) :=
   let ts := coverTargets registry L
   if ts.isNone then none else
@@ -204,7 +211,8 @@ carries no soundness obligation — every proposal is re-checked by `decide` dow
 (`actionConsumesScan`); the gate reads the action alone, so the search tests it once for each of
 the two actions, and scans for each candidate fact: the same answer, without the gate's walk over
 the registry's rules at every candidate. -/
-@[expose] def findChainCollision (registry : GRuleRegistry Sig) (A B : GActionPattern Sig)
+@[expose] def findChainCollision (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (A B : GActionPattern Sig)
     (off fuel : Nat) : Option (Nat × List (Nat × Nat)) :=
   -- `actionConsumesFactCheckCS registry A L off`, for both actions, the gates tested once
   if !(certActionGate registry A && certActionGate registry B) then none else
@@ -231,7 +239,8 @@ the registry's rules at every candidate. -/
 /-- **`findChainCollision`, the rules read once per action** (`consumeTargets`): each candidate
 fact is tested against the facts the rules consume where they emit `A` and `B`, and the chain
 below it is `factChainToFrFast`'s.  The same answer (`findChainCollisionFast_eq`). -/
-@[expose] def findChainCollisionFast (registry : GRuleRegistry Sig) (A B : GActionPattern Sig)
+@[expose] def findChainCollisionFast (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (A B : GActionPattern Sig)
     (off fuel : Nat) : Option (Nat × List (Nat × Nat)) :=
   if !(certActionGate registry A && certActionGate registry B) then none else
   let ta := consumeTargets registry A off

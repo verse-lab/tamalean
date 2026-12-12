@@ -57,7 +57,7 @@ variable {Sig : GProtocolSignature}
 pattern of the criteria (`patternCloses`), or by the closing suffix (`closingSuffix`), the
 three tests the search's step makes (`searchStep`), in this order, before it asks for a move.
 `next` is the supply of `ctx`. -/
-def searchCloses (registry : GRuleRegistry Sig)
+def searchCloses (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Bool :=
   leafCloses registry ctx || patternCloses D ctx ||
     (closingSuffix registry D next ctx).isSome
@@ -80,7 +80,7 @@ substitution tier takes it, is a step here too, whatever the tiers before it off
 (`substitute`).  The fuel is not counted: a leaf is reached when some fuel reaches it.  An open
 leaf's `fuelOut` and `unexplored` say why the driver stopped there, and nothing below reads
 them. -/
-inductive SearchReachable (registry : GRuleRegistry Sig)
+inductive SearchReachable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx₀ : Ctx Sig) : OpenLeaf Sig → Prop where
   /-- The root: the context, its ceilings for its supply, the empty bookkeeping, no path. -/
   | root : SearchReachable registry D ctx₀
@@ -126,7 +126,8 @@ that has no graph source (`checkLeafPlanFrom_reached`), and a step tactic's case
 (`checkReductionR`) are such contexts: the search and the plan checker carry a bounding supply
 down from the root's ceilings.  A plan whose data fail one of these tests is checked, and sound,
 all the same: the completeness statements are not about its leaves. -/
-inductive Reached (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+inductive Reached (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (ctx₀ : Ctx Sig) :
     Ctx Sig → Prop where
   /-- The seed. -/
@@ -523,7 +524,8 @@ def _root_.Tamalean.Core.Refutation.Checker.Ctx.seedScopeB (T : GTheory Sig)
 actions and conclusions (`SolvedForm.ruleArgs`, `ShapeTest.concrete` for `GTerm.unprimed`), as no
 quoted name of Tamarin has: so the names the construction gives the public variables a leaf
 leaves open (`SolvedForm.publicName`) are none the rules mention. -/
-def _root_.Tamalean.Core.GRuleRegistry.unprimedNamesB (registry : GRuleRegistry Sig) : Bool :=
+def _root_.Tamalean.Core.GRuleRegistry.unprimedNamesB (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : Bool :=
   (registry.rules.flatMap SolvedForm.ruleArgs).all (GTermPattern.passes (.concrete GTerm.unprimed))
 
 /-- **Every rule of the registry that logs a `KU` or a `K` logs no other action**, as Tamarin's
@@ -531,7 +533,8 @@ reserved names make it: no protocol rule may log `K` or `KU`
 (`GProtocolRule.actionsProtocolOnly`), and each of the attacker's rules logs one action.  So a
 step at a class of a solved leaf without a node, whose action the leaf observes as a `KU` or a
 `K`, logs that action alone. -/
-def _root_.Tamalean.Core.GRuleRegistry.attackerActionsAloneB (registry : GRuleRegistry Sig) :
+def _root_.Tamalean.Core.GRuleRegistry.attackerActionsAloneB (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] :
     Bool :=
   registry.rules.all fun lr => lr.rule.actions.all fun ap => match ap with
     | .KU _ | .K _ => lr.rule.actions.length == 1
@@ -542,7 +545,8 @@ def _root_.Tamalean.Core.GRuleRegistry.attackerActionsAloneB (registry : GRuleRe
 substitution into a node's instance then rewrites its side conditions as the sort conditions the
 context records of them.  Every protocol rule has it by its validity
 (`GProtocolRule.sidesOnVariables`), so an attacker rule is the only one that can fail it. -/
-def _root_.Tamalean.Core.GRuleRegistry.sidesOnVariablesB (registry : GRuleRegistry Sig) : Bool :=
+def _root_.Tamalean.Core.GRuleRegistry.sidesOnVariablesB (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : Bool :=
   registry.rules.all fun lr => lr.rule.sideConditions.all GTermCondition.onVariable
 
 /-- **The registry has the attacker's rules the checker and the source cases build nodes of**:
@@ -550,7 +554,8 @@ def _root_.Tamalean.Core.GRuleRegistry.sidesOnVariablesB (registry : GRuleRegist
 a chain, `stepRecord`) and `coerce` (`coerceAtSlot`); and also the construction rule `ku_f` of
 every constructor `f` (`AttackerRules.kuApplyRules`), whose node a graph source's case may
 record.  Every registry the frontend builds has them. -/
-def _root_.Tamalean.Core.GRuleRegistry.attackerRulesB (registry : GRuleRegistry Sig) : Bool :=
+def _root_.Tamalean.Core.GRuleRegistry.attackerRulesB (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : Bool :=
   decide (AttackerRules.fr Sig ∈ registry.rules)
     && decide (AttackerRules.isend Sig ∈ registry.rules)
     && decide (AttackerRules.irecv Sig ∈ registry.rules)
@@ -559,7 +564,8 @@ def _root_.Tamalean.Core.GRuleRegistry.attackerRulesB (registry : GRuleRegistry 
 
 /-- **The registry has the attacker's rules that derive a name**: `pub`, for a public name, and
 `gen_fresh`, for a fresh one. -/
-def _root_.Tamalean.Core.GRuleRegistry.nameRulesB (registry : GRuleRegistry Sig) : Bool :=
+def _root_.Tamalean.Core.GRuleRegistry.nameRulesB (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : Bool :=
   decide (AttackerRules.pub Sig ∈ registry.rules) &&
     decide (AttackerRules.genFresh Sig ∈ registry.rules)
 

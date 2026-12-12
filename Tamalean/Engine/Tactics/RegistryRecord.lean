@@ -56,16 +56,17 @@ read back (the names of rules, of a criteria's forbidden patterns). -/
 @[implemented_by evalStringsImpl]
 opaque evalStrings (e : Expr) : MetaM (List String)
 
-/-- The term of the symbol table `tag` of `registry` over the signature `sig`: `0` the function
-symbols of the signature, `1` the fact symbols (`factSyms`), `2` the action symbols
-(`actionSyms`), `3` the rules.  `symAt` names the tables by these tags. -/
-def symbolTableE (sig registry : Expr) (tag : Nat) : Expr :=
+/-- The term of the symbol table `tag` of `registry` over the signature `sig`, with `carrier` the
+registry's normalizer (`carrierE`): `0` the function symbols of the signature, `1` the fact
+symbols (`factSyms`), `2` the action symbols (`actionSyms`), `3` the rules.  `symAt` names the
+tables by these tags. -/
+def symbolTableE (sig registry carrier : Expr) (tag : Nat) : Expr :=
   let tsig := mkApp (mkConst ``GActionSignature.toGTermSignature)
     (mkApp (mkConst ``GProtocolSignature.toGActionSignature) sig)
   match tag with
   | 0 => mkApp (mkConst ``GTermSignature.funSymbols) tsig
-  | 1 => mkAppN (mkConst ``Checker.factSyms) #[sig, registry]
-  | 2 => mkAppN (mkConst ``Checker.actionSyms) #[sig, registry]
+  | 1 => mkAppN (mkConst ``Checker.factSyms) #[sig, registry, carrier]
+  | 2 => mkAppN (mkConst ``Checker.actionSyms) #[sig, registry, carrier]
   | _ => mkApp2 (mkConst ``GRuleRegistry.rules) sig registry
 
 /-- What the tactics need to know about one registry, evaluated once (`recordRegistry`). -/
@@ -111,14 +112,15 @@ def factsKey (registry R : Expr) : MetaM (Array (Option Expr)) := do
   let sig := (← whnfR (← inferType registry)).appArg!
   let inst? := fun (cls : Expr) => do
     try synthInstance? cls catch _ => pure none
-  let E ← inst? (← mkAppM ``RegistryEvidence #[registry])
+  let E ← inst? (← mkAppMI ``RegistryEvidence #[registry])
   let ev ← inst? (← mkAppM `Tamalean.Core.Refutation.Checker.ReductionEvidence #[R])
   let evs ← match ev with
     | some ev => inst? (← mkAppOptM `Tamalean.Core.Refutation.Checker.ReductionEvidenceSound
-        #[none, none, some R, some ev])
+        #[none, none, none, some R, some ev])
     | none => pure none
   let leafTheory := `Tamalean.Core.Refutation.Leaf.LeafTheory
-  let lt ← if (← getEnv).contains leafTheory then inst? (mkApp2 (mkConst leafTheory) sig registry)
+  let lt ← if (← getEnv).contains leafTheory then
+      inst? (mkApp3 (mkConst leafTheory) sig registry (← carrierE registry))
     else pure none
   return #[some (← instantiateMVars R), E, ev, evs, lt]
 
@@ -139,7 +141,9 @@ def recordRegistry (registry : Name) : MetaM RegistryRecord := do
   unless ty.isAppOfArity ``GRuleRegistry 1 do
     throwError "record_registry: `{registry}` is no `GRuleRegistry`, it has type{indentExpr ty}"
   let sig := ty.appArg!
-  let tables ← (List.range 4).toArray.mapM fun tag => tableEntries? (symbolTableE sig regE tag)
+  let carrier ← carrierE regE
+  let tables ← (List.range 4).toArray.mapM fun tag =>
+    tableEntries? (symbolTableE sig regE carrier tag)
   -- the facts, for the model's criteria; a registry whose facts cannot be computed gets a record
   -- without them, and its leaves compute them as before
   let facts? ← try

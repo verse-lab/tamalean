@@ -290,7 +290,8 @@ formed, as the saturation tests them, is not useful (`usefulInstance`), from an 
 universal the saturation does not exempt.  Each step of the run is one `findGuardMatch` tries: a
 syntactic match, which it tries first, or, where the syntactic match of the resolved observation
 fails, a match modulo the theory against its normal form (`SatRun.modRun`). -/
-theorem usefulInstance_eq_false {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {next : Supply}
+theorem usefulInstance_eq_false {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {next : Supply}
     {capped : Bool} {exempt : List (NNFFormula Sig)}
     (h : saturationMove? registry ctx {} false next capped exempt = none)
     {φ : NNFFormula Sig} {g ga : Guarded Sig} (hφ : φ ∈ formulaList (readCtx ctx))
@@ -394,7 +395,7 @@ theorem orElse_eq_none {α : Type} {a : Option α} {f : Unit → Option α} :
 /-- **The check's saturation of a solved leaf proposes nothing**: the condition on formulas holds,
 so the saturation of the leaf, from an empty path, the seeded lemmas `lemmas` not instantiated
 (`exempt`, `formulaGoals`), has no move. -/
-theorem saturationMove?_of_formulaFailure {registry : GRuleRegistry Sig}
+theorem saturationMove?_of_formulaFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {next : Supply}
     (h : formulaFailure registry lemmas ctx next = none) :
     saturationMove? registry ctx {} false next true lemmas = none := by
@@ -674,7 +675,8 @@ theorem lt_of_before {iv : TimeValuation} {ctx : Ctx Sig}
 
 /-- **A disjunct the context makes true holds** (`validIn`), where the definitions `defs` hold,
 and the context's orderings, time equalities, adjacencies and atoms. -/
-theorem validIn_evalT {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem validIn_evalT {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {defs : List (TermMetaId × Sig.GTermPattern)}
     {n : Nat} {ctx : Ctx Sig}
     (hdefs : ∀ d ∈ defs,
@@ -749,7 +751,8 @@ theorem ctxEqPairs_filter (T : GTheory Sig) (p : Constraint Sig → Bool)
         · rfl
 
 /-- **The definitions of a context hold where its equations do.** -/
-theorem ctxDefs_sound_of_eqs {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem ctxDefs_sound_of_eqs {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
     (h : ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ ctx →
       (NNFFormula.atom true (.mEq a b)).evalT registry.theory dt tv iv) :
@@ -831,7 +834,8 @@ destructor and are well formed, as the saturation tests them; the checker accept
 with no action guard left in the residual as written and each equation guard refuted
 (`refutedIn`), as the saturation's test of a useful instance reads them (`usefulInstance`); and the
 bindings have the values `v` at the message binders and `w` at the time binders. -/
-def MatchReadVia (registry : GRuleRegistry Sig) (own : Ctx Sig) (φ : NNFFormula Sig)
+def MatchReadVia (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (own : Ctx Sig) (φ : NNFFormula Sig)
     (g ga : Guarded Sig) (back : Bindings Sig → Bindings Sig) (tv : Sig.TermValuation)
     (iv : TimeValuation) (v : TermMetaId → Sig.GTerm) (w : TimeMetaId → Nat) : Prop :=
   ∃ (σ₁ σ : Bindings Sig) (ρ₁ ρ : List (TimeMetaId × TimeMetaId)) (ψ ψN : NNFFormula Sig),
@@ -860,7 +864,8 @@ def MatchReadVia (registry : GRuleRegistry Sig) (own : Ctx Sig) (φ : NNFFormula
 `φ`** (`MatchReadVia`), its guards `g` matched as the saturation matches them: over a carrier
 matched modulo the theory with the binders renamed apart from `k` up (`Guarded.toMatch`), and the
 bindings renamed back (`bindingsBack`). -/
-def MatchRead (registry : GRuleRegistry Sig) (own : Ctx Sig) (φ : NNFFormula Sig)
+def MatchRead (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (own : Ctx Sig) (φ : NNFFormula Sig)
     (g : Guarded Sig) (k : Nat) (tv : Sig.TermValuation) (iv : TimeValuation)
     (v : TermMetaId → Sig.GTerm) (w : TimeMetaId → Nat) : Prop :=
   MatchReadVia registry own φ g (g.toMatch (!registry.theory.constructorStructural) k)
@@ -869,7 +874,8 @@ def MatchRead (registry : GRuleRegistry Sig) (own : Ctx Sig) (φ : NNFFormula Si
 
 /-- **The instance the checker accepts with a residual other than `⊥`** is its one case, which
 adds the residual. -/
-theorem checkInstantiateReduction_eq {registry : GRuleRegistry Sig} {next : Supply}
+theorem checkInstantiateReduction_eq {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {next : Supply}
     {ctx : Ctx Sig} {φ ψ : NNFFormula Sig} {σ : Bindings Sig}
     {ρ : List (TimeMetaId × TimeMetaId)} (hc : Constraint.formula φ ∈ ctx)
     (hexp : ctx.expand = ctx)
@@ -887,7 +893,8 @@ theorem checkInstantiateReduction_eq {registry : GRuleRegistry Sig} {next : Supp
 `⊥`**: the leaf lacks the residual as the checker writes it (`Constraint.toNormal`, `ψN`) and
 makes none of its disjuncts true, no action guard is left in it, each equation guard is
 refuted, and no formula of the leaf says what the instance says (`coveredIn`). -/
-theorem usefulInstance_of_check {registry : GRuleRegistry Sig} {next : Supply} {ctx : Ctx Sig}
+theorem usefulInstance_of_check {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {next : Supply} {ctx : Ctx Sig}
     {φ ψ : NNFFormula Sig} {g : Guarded Sig} {σ : Bindings Sig}
     {ρ : List (TimeMetaId × TimeMetaId)}
     (h : checkInstantiateReduction registry next ctx φ σ ρ =
@@ -911,7 +918,7 @@ theorem usefulInstance_of_check {registry : GRuleRegistry Sig} {next : Supply} {
 
 /-- **A disjunction of a leaf holds where its parts do**: the check finds one of them in the
 leaf (`openedIn`), and so on down; a seeded lemma holds. -/
-theorem exists_of_orList_mem {registry : GRuleRegistry Sig} {X : Ctx Sig}
+theorem exists_of_orList_mem {registry : GRuleRegistry Sig} [RegistryCarrier registry] {X : Ctx Sig}
     {lemmas : List (NNFFormula Sig)} {next : Supply} {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (hform : formulaFailure registry lemmas (readCtx X) next = none)
@@ -956,7 +963,8 @@ theorem NNFFormula.exists_mem_disjuncts_of_evalT {T : GTheory Sig} {dt : GDetail
 /-- **A formula of a leaf holds at one of its disjuncts**, where the leaf's less nested formulas
 hold: the check finds a part of each disjunction in the leaf (`openedIn`), and so on down to a
 disjunct; a seeded lemma holds. -/
-theorem exists_of_disjuncts_mem {registry : GRuleRegistry Sig} {X : Ctx Sig}
+theorem exists_of_disjuncts_mem {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig}
     {lemmas : List (NNFFormula Sig)} {next : Supply} {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (hform : formulaFailure registry lemmas (readCtx X) next = none)
@@ -993,7 +1001,8 @@ theorem NNFFormula.disjuncts_ne_nil : ∀ φ : NNFFormula Sig, φ.disjuncts ≠ 
 /-- **The disjuncts of an instance before the context refutes any** (`instanceDisjuncts`) are the
 body's disjuncts at the bindings, each as it is or each in normal form, the choice being one for
 the whole list. -/
-theorem instanceDisjuncts_eq (registry : GRuleRegistry Sig) (φ : NNFFormula Sig)
+theorem instanceDisjuncts_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (φ : NNFFormula Sig)
     (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId)) :
     ∃ f : NNFFormula Sig → NNFFormula Sig, (∀ d, f d = d ∨ f d = d.toNormal registry.theory []) ∧
       instanceDisjuncts registry φ σ ρ = (φ.peelAll.2.2.disjuncts.map
@@ -1043,7 +1052,7 @@ leaf has the residual only as a seeded lemma), or one of them holds in the leaf
 disjuncts of the body at the instance (`instanceDisjuncts_eq`), one of which holds
 (`exists_of_disjuncts_mem`).  That disjunct of the body holds at the match's values
 (`NNFFormula.evalT_subst`), which are the binders'. -/
-theorem evalT_guarded {registry : GRuleRegistry Sig} {X : Ctx Sig}
+theorem evalT_guarded {registry : GRuleRegistry Sig} [RegistryCarrier registry] {X : Ctx Sig}
     {lemmas : List (NNFFormula Sig)} {next : Supply} {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (hform : formulaFailure registry lemmas (readCtx X) next = none)
@@ -1306,7 +1315,7 @@ theorem guardedOf_of_guardedUniversals {X : Ctx Sig} (hg : GuardedUniversals X)
 
 section Leaf
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 variable {X : Ctx Sig} {cert : Certificate Sig}
 
 /-- **A universal of a solved leaf holds on the built trace** under the realization, where the

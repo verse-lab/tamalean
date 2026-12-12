@@ -427,7 +427,9 @@ private def leak : GLawfulProtocolRule S :=
 
 /-- The registry with it. -/
 private abbrev withLeak : GRuleRegistry S :=
-  { rules := leak :: registry.rules, theory := registry.theory }
+  { rules := leak :: registry.rules }
+
+private instance : RegistryCarrier withLeak := ⟨registry.theory⟩
 
 /-- A registry with it fails: there a `KD` need not come from an output. -/
 example : withLeak.kdFromOutputsB = false := by decide +kernel
@@ -479,7 +481,7 @@ example : (checkReductionR registry D coerceCtx (.solvePremise ⟨0⟩ 0)).map
 /-- **Without the registry fact**, the premise has the cases of every rule that concludes a `KD`:
 `irecv` and the three deconstruction rules, each a node with the edge from its conclusion, as any
 premise has (the regress Tamarin avoids with the chain). -/
-example : (@checkReductionR S registry noFact D coerceCtx (.solvePremise ⟨0⟩ 0)).map
+example : (@checkReductionR S registry _ noFact D coerceCtx (.solvePremise ⟨0⟩ 0)).map
     (·.length) = some 4 := by
   decide +kernel
 
@@ -562,7 +564,7 @@ example : checkReductionR registry D (.chain ⟨1⟩ 0 ⟨0⟩ 0 :: chainCtx)
 fact about the registry. -/
 example : checkReduction registry chainCtx (.chainStep ⟨0⟩ 0 ⟨1⟩ 0) =
     checkReductionR registry D chainCtx (.chainStep ⟨0⟩ 0 ⟨1⟩ 0) := by decide +kernel
-example : @checkReduction S registry noFact chainCtx (.chainStep ⟨0⟩ 0 ⟨1⟩ 0) =
+example : @checkReduction S registry _ noFact chainCtx (.chainStep ⟨0⟩ 0 ⟨1⟩ 0) =
     checkReduction registry chainCtx (.chainStep ⟨0⟩ 0 ⟨1⟩ 0) := by decide +kernel
 
 /-! ## The equation of two patterns -/
@@ -1211,7 +1213,7 @@ elab "close_over_every_trace " p:term : tactic => do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
     let plan ← elabTerm p none
-    let D ← criteriaData (← mkAppOptM ``RedundancyCriteria.none #[none, some registry])
+    let D ← criteriaData (← mkAppOptM ``RedundancyCriteria.none #[none, some registry, none])
     match ← evalLeafPlan (← mkAppM ``Search.leafPlanData #[registry, D, ctx, plan,
         toExpr true]) with
     | .ok d => discard <| closeWithLeafPlan "got_origin" g sig registry dt ctx htr hfu d true
@@ -1306,7 +1308,8 @@ however deeply a message nests its parts.  The report of a search whose chains g
 tamarin_theory_file "../Spthy/spthy/chain_nested.spthy"
 
 /-- The deconstruction rules of a registry, each with whether it is a destructor rule. -/
-private def ruleKinds {Sig : GProtocolSignature} (registry : GRuleRegistry Sig) :
+private def ruleKinds {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] :
     List (String × Bool) :=
   (registry.rules.filter (·.rule.isDeconstruction)).map fun lr =>
     (lr.rule.name, Search.destructorRule registry.theory lr.rule)
@@ -1339,6 +1342,7 @@ private def ruleKinds {Sig : GProtocolSignature} (registry : GRuleRegistry Sig) 
 `chainStep` leave them: the one from a receiving step at `#0`, and one from a step of each of the
 registry's rules named in `names`, at `#2`, `#3`, …. -/
 private def chainsThrough {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry]
     (names : List String) : Ctx Sig :=
   [.chain ⟨0⟩ 0 ⟨1⟩ 0, .node ⟨0⟩ ⟨AttackerRules.irecv Sig, []⟩,
     .node ⟨1⟩ ⟨AttackerRules.coerce Sig, []⟩] ++
@@ -1412,7 +1416,8 @@ end ChainNested
 /-! ## In Lean's context -/
 
 /-- **A chain orders its two ends**, as a realized leaf states it. -/
-example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {nv : Sig.TermValuation} {iv : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
     {s t : TimeMetaId} {k l : Nat} (h : Leaf.realC registry dt nv iv π (.chain s k t l)) :
     iv s < iv t := by

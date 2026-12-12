@@ -52,7 +52,7 @@ namespace Tamalean.Core
 open Refutation.Checker
 open Tamalean.Core.KnowledgeInvariant
 
-variable {Sig : GProtocolSignature} {registry : GRuleRegistry Sig}
+variable {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-! ## The later eliminations keep the criterion -/
 
@@ -329,7 +329,7 @@ merges remove steps.  Fresh names need every deconstruction to conclude a subter
 premise, which a theory with normal deduction has not (`d_exp`); deconstruction before
 construction comes on top of these criteria, with another elimination
 (`Builtin.deductionOrderCriteria`, `RedundancyDeductionOrder.lean`). -/
-def Builtin.deductionCriteria (registry : GRuleRegistry Sig)
+def Builtin.deductionCriteria (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (heads : List (TransparentHead registry)) (hr : NormalDeduction.Requirements registry)
     (hc : CommutativeDeconstruction.Requirements registry) : RedundancyCriteria registry :=
   (((((RedundancyCriteria.none.extend (normalConstruction registry hr.normal)).extend
@@ -428,7 +428,7 @@ nodes of the symbols the theory names (`Reduction.constructionNormal`,
 (`NormalDeduction.Requirements.irreducibleACAt`).  It is data; its certificate is
 `Builtin.deductionEvidence_sound`. -/
 @[instance_reducible]
-def Builtin.deductionEvidence (registry : GRuleRegistry Sig)
+def Builtin.deductionEvidence (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (heads : List (TransparentHead registry)) (_hm : MergeFacts registry)
     (hr : NormalDeduction.Requirements registry)
     (hc : CommutativeDeconstruction.Requirements registry) :
@@ -445,14 +445,14 @@ construction at a symbol of the theory concludes no pair, so eager splitting is 
 own normal form (`NormalDeduction.Requirements.constructionIrreducible`), and one at a symbol of
 `irreducibleACAt` is so up to the arrangement of AC factors
 (`NormalDeduction.Requirements.constructionIrreducibleAC`). -/
-theorem Builtin.deductionEvidence_sound (registry : GRuleRegistry Sig)
+theorem Builtin.deductionEvidence_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (heads : List (TransparentHead registry)) (hm : MergeFacts registry)
     (hr : NormalDeduction.Requirements registry)
     (hc : CommutativeDeconstruction.Requirements registry) :
-    @Refutation.Checker.ReductionEvidenceSound Sig registry
+    @Refutation.Checker.ReductionEvidenceSound Sig registry _
       (Builtin.deductionCriteria registry heads hr hc)
       (Builtin.deductionEvidence registry heads hm hr hc) := by
-  refine @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _
+  refine @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _ _
     (Builtin.deductionEvidence registry heads hm hr hc) (fun p hp => ?_)
     (fun _ _ hv hn _ _ hi hj _ hli hlj => kuLogged_unique hm.ku hv.1 hn.1.1.2 hi hj hli hlj)
     (fun _ _ hv hn _ _ hi hj _ hci hcj => kdConcluded_unique hm.kd hv.1 hn.1.2 hi hj hci hcj)

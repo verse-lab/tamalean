@@ -324,7 +324,8 @@ substitute, encodes an open normal form**: the argument is an argument-wise skel
 (`evalNormal`) over metavariables that are undefined, or defined by an application whose own
 metavariables are undefined, so each resolves to itself or to its definition, which is in normal
 form (`normNodeTerm_of_mem_ctxDefs`, `normNodeTerm_eq_normPat`). -/
-theorem normTerm_encode_resolvedIn {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem normTerm_encode_resolvedIn {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     (hK : registry.theory.NamesKept) (hL : registry.theory.ConstructionLaws)
     (hN : Ctx.Normal registry.theory ctx) (hsh : Passes ShapeTest.scope ctx)
     {a : Sig.GTermPattern} (ha : evalNormal registry.theory a = true)

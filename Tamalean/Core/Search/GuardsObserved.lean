@@ -73,7 +73,8 @@ theorem guards_of_guardedUniversals {X : Ctx Sig} (hg : GuardedUniversals X)
 
 section Observed
 
-variable {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig} {cert : Certificate Sig}
 
 /-- An action an `fr` step logs is a `Fresh`. -/
 theorem fresh_of_fr_label {st : StepD Sig} {a : GAction Sig}

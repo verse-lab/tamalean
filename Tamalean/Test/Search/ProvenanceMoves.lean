@@ -211,7 +211,7 @@ namespace Proofs
 
 /-- How many leaves of the search with `fuel` from `ctx` fail the check with a `KD` of a message
 variable and have no move. -/
-def stuckKD {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
+def stuckKD {Sig : GProtocolSignature} (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) : Nat :=
   match synthPlanE registry D fuel ctx with
   | .ok _ => 0

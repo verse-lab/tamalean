@@ -436,7 +436,8 @@ end Laws
 
 namespace DeductionRequirements
 
-variable {registry : GRuleRegistry Sig} {S : Symbols Sig.toGTermSignature}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {S : Symbols Sig.toGTermSignature}
   (C : DeductionRequirements registry S)
 
 /-- **An application of a symbol of the group that is its own normal form is a normal

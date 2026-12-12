@@ -46,7 +46,8 @@ variable {Sig : GProtocolSignature}
 
 section Blocks
 
-variable (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (heads : List (TransparentHead registry))
   {xr zr : Sig.FunSym} (K : Constructors xr zr)
 
 /-- **`KU` of a known term, after the run `cur`**: nothing where the run has it; its derivation
@@ -110,7 +111,7 @@ end Blocks
 
 namespace DeductionRequirements
 
-variable {registry : GRuleRegistry Sig} {xr zr : Sig.FunSym}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {xr zr : Sig.FunSym}
   (C : DeductionRequirements registry xr zr) (heads : List (TransparentHead registry))
 
 /-! ## The steps, and what each keeps -/

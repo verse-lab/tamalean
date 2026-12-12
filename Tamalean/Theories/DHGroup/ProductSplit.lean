@@ -47,12 +47,14 @@ variable {Sig : GProtocolSignature}
 
 /-- **The groups of the split**: those the carrier records at the DH group's `mult`, `inv` and
 `one`. -/
-def splitGroups (registry : GRuleRegistry Sig) (S : Symbols Sig.toGTermSignature) :
+def splitGroups (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (S : Symbols Sig.toGTermSignature) :
     List (SymbolGroup Sig.toGTermSignature) :=
   registry.theory.groups.filter fun G =>
     decide (G.op = S.mult) && decide (G.inv = some S.inv) && decide (G.unit = S.one)
 
-theorem mem_splitGroups {registry : GRuleRegistry Sig} {S : Symbols Sig.toGTermSignature}
+theorem mem_splitGroups {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {S : Symbols Sig.toGTermSignature}
     {G : SymbolGroup Sig.toGTermSignature} (h : G ∈ splitGroups registry S) :
     G ∈ registry.theory.groups ∧ G = ⟨S.mult, some S.inv, S.one⟩ := by
   simp only [splitGroups, List.mem_filter, Bool.and_eq_true, decide_eq_true_eq] at h
@@ -232,7 +234,8 @@ theorem termSize_lt_of_leaf {S : Symbols Sig.toGTermSignature} {u t : Sig.GTerm}
 
 section Blocks
 
-variable (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (heads : List (TransparentHead registry))
   {S : Symbols Sig.toGTermSignature} (K : Constructors S)
 
 /-- For the `i`-th component `a` of `f(whole)`, after the run `cur`: nothing where the run has its
@@ -300,7 +303,8 @@ end Blocks
 
 namespace DeductionRequirements
 
-variable {registry : GRuleRegistry Sig} {S : Symbols Sig.toGTermSignature}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {S : Symbols Sig.toGTermSignature}
   (C : DeductionRequirements registry S)
 
 /-! ## The group of exponents meets what the split needs -/

@@ -80,7 +80,7 @@ variable {Sig : GProtocolSignature}
 /-! ## The leaf -/
 
 /-- The view through which the check reads a leaf, with its nodes' instances. -/
-abbrev view (registry : GRuleRegistry Sig) (X : Ctx Sig) : View Sig :=
+abbrev view (registry : GRuleRegistry Sig) [RegistryCarrier registry] (X : Ctx Sig) : View Sig :=
   View.of registry (readCtx X) (({} : Certificate Sig).withNodes X)
 
 /-- The class of a slot of the leaf. -/
@@ -227,7 +227,8 @@ heads at which normalization is argument-wise, and order of deconstruction befor
 without unions, the invariant of reached contexts, the conditions of the check that come before
 deconstruction before construction, no pending ordering move, the moves that record where a
 variable comes from done, and no cycle of orderings. -/
-structure Leaf (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (X : Ctx Sig) : Prop where
+structure Leaf (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (X : Ctx Sig) : Prop where
   names : registry.theory.NamesKept
   laws : registry.theory.ConstructionLaws
   kept : ∃ union : Option Sig.FunSym, (∀ u ∈ union, registry.theory.UnionGate u) ∧
@@ -253,7 +254,8 @@ structure Leaf (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (X : Ctx Si
 
 /-- **A pattern after the definitions, under a valuation, is the pattern under the valuation the
 definitions give.** -/
-theorem evalT_res (registry : GRuleRegistry Sig) (X : Ctx Sig) (θ : Sig.TermValuation)
+theorem evalT_res (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (X : Ctx Sig) (θ : Sig.TermValuation)
     (p : Sig.GTermPattern) :
     p.evalT registry.theory (fun m => ((view registry X).res (.metaVar m)).eval θ) =
       ((view registry X).res p).evalT registry.theory θ := by
@@ -274,7 +276,8 @@ theorem termArgs_resFact (v : View Sig) (F : GFactPattern Sig) :
 
 namespace Leaf
 
-variable {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {X : Ctx Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {X : Ctx Sig}
   (L : Leaf registry D X)
 include L
 
@@ -467,7 +470,8 @@ end Leaf
 
 /-- **The variables of the check's goals of a `KD` of a message variable**, as the moves that
 record where they come from read them (`provenanceMoves`). -/
-def goalVars (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (X : Ctx Sig) :
+def goalVars (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (X : Ctx Sig) :
     List TermMetaId :=
   (SolvedForm.orderGoals registry D (view registry X) X
     (Resolved.of registry (readCtx X))).filterMap fun g => match g with
@@ -479,7 +483,8 @@ def goalVars (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (X : Ctx Sig)
 
 section Goals
 
-variable {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {X : Ctx Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {X : Ctx Sig}
 
 /-- **A variable of these goals is one the leaf sorts neither fresh nor public.** -/
 theorem unconstrained_of_mem_goalVars {m : TermMetaId} (h : m ∈ goalVars registry D X) :
@@ -552,7 +557,8 @@ end Goals
 
 namespace Leaf
 
-variable {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {X : Ctx Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {X : Ctx Sig}
   (L : Leaf registry D X)
 include L
 
@@ -730,18 +736,20 @@ end Leaf
 
 /-- **The leaf logs the `KU` of `m` at a class it orders before the class `a`**, after the
 definitions. -/
-def KUBefore (registry : GRuleRegistry Sig) (X : Ctx Sig) (m : TermMetaId) (a : Nat) : Prop :=
+def KUBefore (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (X : Ctx Sig) (m : TermMetaId) (a : Nat) : Prop :=
   ∃ b j, Constraint.observed (.KU b) j ∈ readCtx X ∧ (view registry X).res b = .metaVar m ∧
     Relation.TransGen (Ord X) (rep X j) a
 
 /-- **The leaf logs the `KU` of `m` at the class `a`, or at a class it orders before it.** -/
-def KUAtOrBefore (registry : GRuleRegistry Sig) (X : Ctx Sig) (m : TermMetaId) (a : Nat) : Prop :=
+def KUAtOrBefore (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (X : Ctx Sig) (m : TermMetaId) (a : Nat) : Prop :=
   ∃ b j, Constraint.observed (.KU b) j ∈ readCtx X ∧ (view registry X).res b = .metaVar m ∧
     Relation.ReflTransGen (Ord X) (rep X j) a
 
 section Before
 
-variable {registry : GRuleRegistry Sig} {X : Ctx Sig} {m : TermMetaId}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {X : Ctx Sig} {m : TermMetaId}
 
 theorem KUBefore.trans {a b : Nat} (h : KUBefore registry X m a)
     (hab : Relation.TransGen (Ord X) a b) : KUBefore registry X m b := by
@@ -768,21 +776,24 @@ end Before
 /-- **What the walk shows of the premises of the nodes at `#p`**, for the variable `m`: a premise
 that carries `m` after the definitions, modulo the theory (`CarriesF`), has the `KU` of `m` logged
 before the class of `#p`. -/
-def PremisesWalk (registry : GRuleRegistry Sig) (X : Ctx Sig) (m : TermMetaId) (p : TimeMetaId) :
+def PremisesWalk (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (X : Ctx Sig) (m : TermMetaId) (p : TimeMetaId) :
     Prop :=
   ∀ N l F, Constraint.node p N ∈ X → N.premise? l = some F →
     CarriesF registry.theory m ((view registry X).resFact F) → KUBefore registry X m (rep X p)
 
 /-- **What the walk shows of the conclusions of the nodes at `#p`**: one that carries `m` has the
 `KU` of `m` logged before the class of `#p`. -/
-def OutputsWalk (registry : GRuleRegistry Sig) (X : Ctx Sig) (m : TermMetaId) (p : TimeMetaId) :
+def OutputsWalk (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (X : Ctx Sig) (m : TermMetaId) (p : TimeMetaId) :
     Prop :=
   ∀ N k F, Constraint.node p N ∈ X → N.conclusion? k = some F →
     CarriesF registry.theory m ((view registry X).resFact F) → KUBefore registry X m (rep X p)
 
 /-- **What the walk shows of the `KU` logged at `#p`**: one whose term carries `m` has the `KU` of
 `m` logged at the class of `#p` or before it. -/
-def LoggedWalk (registry : GRuleRegistry Sig) (X : Ctx Sig) (m : TermMetaId) (p : TimeMetaId) :
+def LoggedWalk (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (X : Ctx Sig) (m : TermMetaId) (p : TimeMetaId) :
     Prop :=
   ∀ b, Constraint.observed (.KU b) p ∈ readCtx X →
     Carries registry.theory m ((view registry X).res b) → KUAtOrBefore registry X m (rep X p)
@@ -886,7 +897,8 @@ theorem mem_metas_resAct_subst_of {v : View Sig} {σ : TermMetaId → Sig.GTermP
       exact ⟨_, ⟨a, ha, rfl⟩, key a hya⟩
 
 /-- A logged `KU` the merges read is in their records, in normal form. -/
-theorem mem_loggedN_of {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {a : Sig.GTermPattern}
+theorem mem_loggedN_of {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {a : Sig.GTermPattern}
     {s : TimeMetaId} (h : Constraint.observed (.KU a) s ∈ readCtx ctx) :
     ((Resolved.of registry (readCtx ctx)).norm ((Resolved.of registry (readCtx ctx)).res a), a,
       s) ∈ (Resolved.of registry (readCtx ctx)).loggedN :=
@@ -897,7 +909,8 @@ the definitions**, where no ordering move is pending and the logged term is no n
 application (`ltIdx_of_kdBeforeKuMoves_nil`, comparing in normal form as the moves do), or a node
 at `#i` reads the `KD` of the logged term after the definitions: the move then orders only a
 conclusion that is that term as written. -/
-theorem ltIdx_of_kdBeforeKuMoves_nil_norm {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem ltIdx_of_kdBeforeKuMoves_nil_norm {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} (hen : D.kdBeforeKu = true)
     (h : kdBeforeKuMoves registry D ctx (Resolved.of registry (readCtx ctx)) = [])
     {u a : Sig.GTermPattern} {i j : TimeMetaId}
@@ -937,7 +950,8 @@ theorem ltIdx_of_kdBeforeKuMoves_nil_norm {registry : GRuleRegistry Sig} {D : Cr
 
 namespace Leaf
 
-variable {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {X : Ctx Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {X : Ctx Sig}
   (L : Leaf registry D X)
 include L
 
@@ -1262,7 +1276,8 @@ def splitPat (t r : Sig.GTermPattern) : Sig.GTermPattern :=
 
 namespace Leaf
 
-variable {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {X : Ctx Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {X : Ctx Sig}
   (L : Leaf registry D X)
 include L
 
@@ -1681,7 +1696,8 @@ theorem destruction?_spec {r : GProtocolRule Sig} {c ρ : Sig.GTermPattern}
 
 namespace Leaf
 
-variable {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {X : Ctx Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {X : Ctx Sig}
   (L : Leaf registry D X)
 include L
 
@@ -1793,7 +1809,8 @@ end Leaf
 
 /-- **The conditions of the check before a `KD` of a message variable pass**, where the check
 fails a leaf on one, with a certificate without instances of its own. -/
-theorem passes_of_kdOfVariable {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem passes_of_kdOfVariable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {X : Ctx Sig} {next : Supply} {t : Sig.GTermPattern}
     {s : TimeMetaId}
     (h : firstFailure registry D lemmas X {} next = some (.normalForm (.kdOfVariable t s))) :
@@ -1854,7 +1871,8 @@ construction and have no unions, at a leaf that keeps the invariant of reached c
 certificate without instances of its own.  It reads nothing of the rules that read `KD`, so the
 criteria with normal deduction (`Builtin.criteria`) meet its hypotheses on the criteria as the
 built-in ones do. -/
-theorem cyclicOrder_of_kdOfVariable {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem cyclicOrder_of_kdOfVariable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {X : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {t : Sig.GTermPattern} {s : TimeMetaId}
     (hnames : registry.theory.NamesKept) (hlaws : registry.theory.ConstructionLaws)

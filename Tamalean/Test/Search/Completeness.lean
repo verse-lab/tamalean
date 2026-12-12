@@ -1789,7 +1789,7 @@ elab "seed_in_scope" : tactic => do
     let formulas ← kernelWhnf (← mkAppM ``Ctx.formulasOnlyB #[ctx])
     let noDestructor ← kernelWhnf (← mkAppM ``Ctx.constructorOnlyB #[ctx])
     let guarded ← kernelWhnf (← mkAppM ``Ctx.guardedUniversalsB #[ctx])
-    let theory ← mkAppM ``GRuleRegistry.theory #[registry]
+    let theory ← Tamalean.Core.Refutation.Checker.mkAppMI ``GRuleRegistry.theory #[registry]
     let existentials ← kernelWhnf (← mkAppM ``Ctx.guardedExistentialsB #[theory, ctx])
     let universals ← kernelWhnf (← mkAppM ``Ctx.decidedUniversalsB #[theory, ctx])
     let binders ← kernelWhnf (← mkAppM ``Ctx.bindersOccurB #[ctx])
@@ -2049,18 +2049,21 @@ example : ModuloTheory.HoldsNonRedundant FstLemma.registry
 
 /-- `FstLemma`'s registry over its carrier with a clash test that tells nothing apart, which is
 sound: a carrier of the scope may have it. -/
-private def blindRegistry : GRuleRegistry FstLemma.protocolSig :=
-  { FstLemma.registry with
-    theory := { FstLemma.registry.theory with
-      clashTerm := constFalse₂
-      clashTerm_sound := fun h => by simp at h } }
+private def blindRegistry : GRuleRegistry FstLemma.protocolSig := FstLemma.registry
 
-/-- Its normalizer is `FstLemma`'s, faithful to the same equations. -/
+private instance : RegistryCarrier blindRegistry :=
+  ⟨{ FstLemma.registry.theory with
+      clashTerm := constFalse₂
+      clashTerm_sound := fun h => by simp at h }⟩
+
+/-- Its equations are `FstLemma`'s, and its normalizer is faithful to them. -/
 private instance : ModuloTheory blindRegistry where
   equations := (inferInstance : ModuloTheory FstLemma.registry).equations
-  faithful := (inferInstance : ModuloTheory FstLemma.registry).faithful
-  fresh_fixed := (inferInstance : ModuloTheory FstLemma.registry).fresh_fixed
-  const_fixed := (inferInstance : ModuloTheory FstLemma.registry).const_fixed
+
+private instance : LawfulCarrier blindRegistry where
+  normalizing := (inferInstance : LawfulCarrier FstLemma.registry).normalizing
+  fresh_fixed := (inferInstance : LawfulCarrier FstLemma.registry).fresh_fixed
+  const_fixed := (inferInstance : LawfulCarrier FstLemma.registry).const_fixed
 
 /-! Its clash test does not tell `~5` from `~3`; `FstLemma`'s does. -/
 
@@ -2445,7 +2448,7 @@ info: [`Tamalean.Core.Refutation.Search.CarrierGaps.equation, `Tamalean.Core.Ref
 open Tamalean.Core.Witness Tamalean.Core.Refutation.Checker in
 /-- **The gap `realized` as main stated it gives the narrowed one**: the narrowing adds only the
 premise `RealizedResidual`, and `BuiltFromSolved` reads neither `SolvedPre` nor `TermFacts`. -/
-example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig}
+example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {l : OpenLeaf Sig} {w : List (StepD Sig)} {rz : Realization Sig},
       AnyCriteriaScope registry D ctx₀ → LemmasHold registry lemmas →
@@ -2461,7 +2464,7 @@ example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig}
 open Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.SolvedForm in
 /-- **The gap `equation` as main stated it gives the narrowed one**: the narrowing adds only the
 premise `EquationResidual`. -/
-example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig}
+example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (old : MovesAt registry fun f => ∃ a b, f = .equations (.equation a b)) :
     ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
@@ -2484,7 +2487,8 @@ them before the search decomposed an equation between pairs that hides a group d
 before the linear moves in a torsion-free group: with `unequated`, a definition read off an equation
 between argument-wise applications, and with `coefficients` read without the premise that the
 search has no linear move on the equation. -/
-inductive MainGroupUnsolved (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (x : TermMetaId)
+inductive MainGroupUnsolved (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (x : TermMetaId)
     (t : Sig.GTermPattern) : Prop where
   | unequated : (¬ ∃ d ∈ ctx, isEquationOf t (.metaVar x) d = true) →
       MainGroupUnsolved registry ctx x t
@@ -2498,7 +2502,8 @@ inductive MainGroupUnsolved (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (x : 
       MainGroupUnsolved registry ctx x t
 
 /-- The residual cases of a sort condition, as main states them, with main's `GroupUnsolved`. -/
-inductive MainSortResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+inductive MainSortResidual (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) :
     GTermCondition Sig.toGTermSignature → Prop where
   | groupDefined (c : GTermCondition Sig.toGTermSignature) (x : TermMetaId) (h : Sig.FunSym)
       (bs : List Sig.GTermPattern) : condPattern c = .metaVar x →
@@ -2520,7 +2525,8 @@ inductive MainSortResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
 /-- Each narrowed case of an unsolved group definition is one of main's: the narrowing drops
 `unequated`, and adds to `coefficients` only the premise that the search has no linear move on the
 equation in a torsion-free group (`linearMove`). -/
-theorem MainGroupUnsolved.of_narrowed {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem MainGroupUnsolved.of_narrowed {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {x : TermMetaId} {t : Sig.GTermPattern} (h : GroupUnsolved registry ctx x t) :
     MainGroupUnsolved registry ctx x t := by
   cases h with
@@ -2528,7 +2534,8 @@ theorem MainGroupUnsolved.of_narrowed {registry : GRuleRegistry Sig} {ctx : Ctx 
   | coefficients h₁ _ => exact .coefficients h₁
 
 /-- Each narrowed residual case of a sort condition is one of main's. -/
-theorem MainSortResidual.of_narrowed {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem MainSortResidual.of_narrowed {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {c : GTermCondition Sig.toGTermSignature} (h : SortResidual registry ctx c) :
     MainSortResidual registry ctx c := by
   cases h with
@@ -2539,7 +2546,7 @@ theorem MainSortResidual.of_narrowed {registry : GRuleRegistry Sig} {ctx : Ctx S
 `unequated` of an unsolved group definition, a definition read off an equation between
 argument-wise applications, which the search now decomposes, and adds to the case `coefficients`
 the premise that the search has no linear move on the equation in a torsion-free group. -/
-example {registry : GRuleRegistry Sig}
+example {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
       {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
@@ -2570,7 +2577,8 @@ narrowing of `occurs`, which read the occurs check below argument-wise heads onl
 definitions is no open normal form, nor that the normal-form conditions leave a residual case, and
 before the split of an application where the occurs check stops (`occursSplitTargets`) was a
 move. -/
-inductive MainGroundResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
+inductive MainGroundResidual (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (memo : Memo Sig) :
     Prop where
   | split (l r : Sig.GTermPattern) :
       ((l, r) ∈ ctxEqPairs registry.theory ctx ∨ (r, l) ∈ ctxEqPairs registry.theory ctx) →
@@ -2595,7 +2603,8 @@ inductive MainGroundResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (mem
 narrowing that leaves out a side the leaf marks irreducible that the closers or the decomposition
 read against the other (`MarkedSide`), and a metavariable below argument-wise heads and marked
 applications only, which the occurs check closes. -/
-inductive MainBaseEquation (registry : GRuleRegistry Sig) (B : Sig.FunSym → Bool)
+inductive MainBaseEquation (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (B : Sig.FunSym → Bool)
     (l : OpenLeaf Sig) : Prop where
   | step (p q : Sig.GTermPattern) : Constraint.eqTerm p q ∈ readCtx l.ctx →
       equated registry (ctxDefs registry.theory (readCtx l.ctx))
@@ -2616,7 +2625,8 @@ inductive MainBaseEquation (registry : GRuleRegistry Sig) (B : Sig.FunSym → Bo
 /-- An equation an open leaf fails at one of a base's heads, as the narrowing that leaves out a
 side the leaf marks irreducible (`MarkedSide`) states it, before the narrowing that leaves out the
 equations the search's moves in a group answer (`GroupLeft`). -/
-inductive MarkedBaseEquation (registry : GRuleRegistry Sig) (B : Sig.FunSym → Bool)
+inductive MarkedBaseEquation (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (B : Sig.FunSym → Bool)
     (l : OpenLeaf Sig) : Prop where
   | step (p q : Sig.GTermPattern) : Constraint.eqTerm p q ∈ readCtx l.ctx →
       equated registry (ctxDefs registry.theory (readCtx l.ctx))
@@ -2642,7 +2652,8 @@ inductive MarkedBaseEquation (registry : GRuleRegistry Sig) (B : Sig.FunSym → 
 /-- **An equation the search's moves and closers in a group leave, before the root on a side that
 is an unsorted metavariable was read** (`GroupLeft`): the linear move was read only where neither
 side is an unsorted metavariable, so `?0 = inv(?0)`, whose root is `?0 = one`, was left. -/
-def GroupLeftSides (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
+def GroupLeftSides (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (memo : Memo Sig)
     (l r : Sig.GTermPattern) : Prop :=
   ¬ CountedApart registry (readCtx ctx) l r ∧
   AtomsSettled registry ctx memo l r ∧
@@ -2659,7 +2670,8 @@ def GroupLeftSides (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo S
 
 /-- Each equation the narrowed `GroupLeft` leaves is one the one before leaves: it drops the
 premise that no side is an unsorted metavariable from the linear move. -/
-theorem GroupLeftSides.of_narrowed {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem GroupLeftSides.of_narrowed {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {memo : Memo Sig} {l r : Sig.GTermPattern} (h : GroupLeft registry ctx memo l r) :
     GroupLeftSides registry ctx memo l r :=
   ⟨h.1, h.2.1, h.2.2.1, fun G hG hhd hop hinv =>
@@ -2668,7 +2680,8 @@ theorem GroupLeftSides.of_narrowed {registry : GRuleRegistry Sig} {ctx : Ctx Sig
 /-- **An equation the search's moves and closers in a group leave, as the narrowing at a group's
 heads stated it** (`GroupLeft`), before the split of two applications was read: no pairs of
 applications (`AppsSettled`). -/
-def GroupLeftBefore (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
+def GroupLeftBefore (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (memo : Memo Sig)
     (l r : Sig.GTermPattern) : Prop :=
   ¬ CountedApart registry (readCtx ctx) l r ∧
   AtomsSettled registry ctx memo l r ∧
@@ -2684,7 +2697,8 @@ def GroupLeftBefore (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
 
 /-- Each equation the narrowed `GroupLeft` leaves is one the one before leaves: it adds the pairs
 of applications (`AppsSettled`), unless the leaf fails a smaller equation. -/
-theorem GroupLeftBefore.of_narrowed {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem GroupLeftBefore.of_narrowed {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {memo : Memo Sig} {l r : Sig.GTermPattern} (h : GroupLeftSides registry ctx memo l r) :
     GroupLeftBefore registry ctx memo l r :=
   ⟨h.1, h.2.1, h.2.2.2⟩
@@ -2692,7 +2706,8 @@ theorem GroupLeftBefore.of_narrowed {registry : GRuleRegistry Sig} {ctx : Ctx Si
 /-- An equation an open leaf fails at one of a base's heads, as the narrowing at a group's heads
 states it (`GroupLeftBefore`), before the split of two applications was read and before `step`
 asked for a smallest equation that fails. -/
-inductive GroupBaseEquation (registry : GRuleRegistry Sig) (B : Sig.FunSym → Bool)
+inductive GroupBaseEquation (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (B : Sig.FunSym → Bool)
     (l : OpenLeaf Sig) : Prop where
   | step (p q : Sig.GTermPattern) : Constraint.eqTerm p q ∈ readCtx l.ctx →
       equated registry (ctxDefs registry.theory (readCtx l.ctx))
@@ -2724,7 +2739,8 @@ inductive GroupBaseEquation (registry : GRuleRegistry Sig) (B : Sig.FunSym → B
 was read: `step` and `occurs` add to `GroupLeft` the pairs of applications, unless the leaf fails
 a smaller equation (`GroupLeftBefore.of_narrowed`), and `step` adds the premise that no smaller
 equation fails, so that its pairs of applications are settled. -/
-theorem GroupBaseEquation.of_narrowed {registry : GRuleRegistry Sig} {B : Sig.FunSym → Bool}
+theorem GroupBaseEquation.of_narrowed {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {B : Sig.FunSym → Bool}
     {l : OpenLeaf Sig} (h : BaseEquation registry B l) : GroupBaseEquation registry B l := by
   cases h with
   | step p q h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ h₁₀ _ =>
@@ -2737,7 +2753,7 @@ theorem GroupBaseEquation.of_narrowed {registry : GRuleRegistry Sig} {B : Sig.Fu
 equation fails, so `GroupLeft`'s pairs of applications are equal open terms, apart in the leaf, or
 split on the path (`AppsSettled`); `pk(?0)·?2·?2 = pk(?1)` with nothing said of `pk(?0)` and
 `pk(?1)` is no longer a case. -/
-example {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {memo : Memo Sig}
+example {registry : GRuleRegistry Sig} [RegistryCarrier registry] {ctx : Ctx Sig} {memo : Memo Sig}
     {p q : Sig.GTermPattern} (h : GroupLeft registry ctx memo p q)
     (hs : ¬ SmallerFails registry ctx p q) : AppsSettled registry ctx memo p q :=
   h.2.2.1.resolve_right hs
@@ -2745,7 +2761,8 @@ example {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {memo : Memo Sig}
 /-- Each equation at a base's heads, as the narrowing at a group's heads states it, is one of
 those before that narrowing: `step` and `occurs` add the premises that the search's moves in a
 group leave the equation (`GroupLeftBefore`). -/
-theorem MarkedBaseEquation.of_group {registry : GRuleRegistry Sig} {B : Sig.FunSym → Bool}
+theorem MarkedBaseEquation.of_group {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {B : Sig.FunSym → Bool}
     {l : OpenLeaf Sig} (h : GroupBaseEquation registry B l) : MarkedBaseEquation registry B l := by
   cases h with
   | step p q h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ _ => exact .step p q h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉
@@ -2753,7 +2770,8 @@ theorem MarkedBaseEquation.of_group {registry : GRuleRegistry Sig} {B : Sig.FunS
 
 /-- Each narrowed equation at a base's heads is one of those before the narrowing at a group's
 heads (`GroupBaseEquation.of_narrowed`, `MarkedBaseEquation.of_group`). -/
-theorem MarkedBaseEquation.of_narrowed {registry : GRuleRegistry Sig} {B : Sig.FunSym → Bool}
+theorem MarkedBaseEquation.of_narrowed {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {B : Sig.FunSym → Bool}
     {l : OpenLeaf Sig} (h : BaseEquation registry B l) : MarkedBaseEquation registry B l :=
   .of_group (.of_narrowed h)
 
@@ -2761,7 +2779,8 @@ theorem MarkedBaseEquation.of_narrowed {registry : GRuleRegistry Sig} {B : Sig.F
 main's: `step` adds two premises, and `occurs` reads the occurs check below argument-wise heads
 and marked applications (`occursPairIn`), which fires wherever the one below argument-wise heads
 only does (`occursPairIn_of_occursPair`). -/
-theorem MainBaseEquation.of_marked {registry : GRuleRegistry Sig} {B : Sig.FunSym → Bool}
+theorem MainBaseEquation.of_marked {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {B : Sig.FunSym → Bool}
     {l : OpenLeaf Sig} (h : MarkedBaseEquation registry B l) : MainBaseEquation registry B l := by
   cases h with
   | step p q h₁ h₂ h₃ h₄ h₅ h₆ h₇ _ _ => exact .step p q h₁ h₂ h₃ h₄ h₅ h₆ h₇
@@ -2774,13 +2793,15 @@ theorem MainBaseEquation.of_marked {registry : GRuleRegistry Sig} {B : Sig.FunSy
 
 /-- Each narrowed equation at a base's heads is one of main's (`MarkedBaseEquation.of_narrowed`,
 `MainBaseEquation.of_marked`). -/
-theorem MainBaseEquation.of_narrowed {registry : GRuleRegistry Sig} {B : Sig.FunSym → Bool}
+theorem MainBaseEquation.of_narrowed {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {B : Sig.FunSym → Bool}
     {l : OpenLeaf Sig} (h : BaseEquation registry B l) : MainBaseEquation registry B l :=
   .of_marked (.of_narrowed h)
 
 /-- The residual cases of an equation an open leaf fails, as the narrowing at marked applications
 states them: the narrowed ones, with its equations at a base's heads (`MarkedBaseEquation`). -/
-inductive MarkedEquationResidual (registry : GRuleRegistry Sig) (l : OpenLeaf Sig) : Prop where
+inductive MarkedEquationResidual (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (l : OpenLeaf Sig) : Prop where
   | sorted (p q : Sig.GTermPattern) (x : TermMetaId) (c : GTermCondition Sig.toGTermSignature) :
       Constraint.eqTerm p q ∈ readCtx l.ctx →
       equated registry (ctxDefs registry.theory (readCtx l.ctx))
@@ -2799,7 +2820,8 @@ inductive MarkedEquationResidual (registry : GRuleRegistry Sig) (l : OpenLeaf Si
 /-- Each narrowed residual case of an equation is one of those the narrowing at marked
 applications states: `base` reads its equations at a base's heads
 (`MarkedBaseEquation.of_narrowed`). -/
-theorem MarkedEquationResidual.of_narrowed {registry : GRuleRegistry Sig} {l : OpenLeaf Sig}
+theorem MarkedEquationResidual.of_narrowed {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {l : OpenLeaf Sig}
     (h : EquationResidual registry l) : MarkedEquationResidual registry l := by
   cases h with
   | sorted p q x c h₁ h₂ h₃ h₄ h₅ h₆ h₇ => exact .sorted p q x c h₁ h₂ h₃ h₄ h₅ h₆ h₇
@@ -2814,7 +2836,7 @@ not refute it, every pair of a sorted metavariable and an atom of its sort is ap
 split on the path, so is every pair of applications the split reads unless the leaf fails a
 smaller equation, no unsorted metavariable has coefficient `1` or `-1`, and in a torsion-free
 group the search has no linear move; and to `step` the premise that no smaller equation fails. -/
-example {registry : GRuleRegistry Sig}
+example {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
       {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
@@ -2834,7 +2856,8 @@ example {registry : GRuleRegistry Sig}
 
 /-- The residual cases of an equation an open leaf fails, as the narrowing at a group's heads
 states them: the narrowed ones, with its equations at a base's heads (`GroupBaseEquation`). -/
-inductive GroupEquationResidual (registry : GRuleRegistry Sig) (l : OpenLeaf Sig) : Prop where
+inductive GroupEquationResidual (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (l : OpenLeaf Sig) : Prop where
   | sorted (p q : Sig.GTermPattern) (x : TermMetaId) (c : GTermCondition Sig.toGTermSignature) :
       Constraint.eqTerm p q ∈ readCtx l.ctx →
       equated registry (ctxDefs registry.theory (readCtx l.ctx))
@@ -2852,7 +2875,8 @@ inductive GroupEquationResidual (registry : GRuleRegistry Sig) (l : OpenLeaf Sig
 
 /-- Each narrowed residual case of an equation is one of those the narrowing at a group's heads
 states: `base` reads its equations at a base's heads (`GroupBaseEquation.of_narrowed`). -/
-theorem GroupEquationResidual.of_narrowed {registry : GRuleRegistry Sig} {l : OpenLeaf Sig}
+theorem GroupEquationResidual.of_narrowed {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {l : OpenLeaf Sig}
     (h : EquationResidual registry l) : GroupEquationResidual registry l := by
   cases h with
   | sorted p q x c h₁ h₂ h₃ h₄ h₅ h₆ h₇ => exact .sorted p q x c h₁ h₂ h₃ h₄ h₅ h₆ h₇
@@ -2865,7 +2889,7 @@ the narrowing adds to the cases `step` and `occurs` at a base's heads the premis
 of two atoms that are applications (`appPair`: `pk(?0)` and `pk(?1)`) leaves the equation, unless
 the leaf fails a smaller equation (`AppsSettled`, `SmallerFails`), and to `step` the premise that
 no smaller equation fails. -/
-example {registry : GRuleRegistry Sig}
+example {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
       {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
@@ -2885,7 +2909,8 @@ example {registry : GRuleRegistry Sig}
 
 /-- The residual cases of an equation an open leaf fails, as main states them, with main's
 `base`, main's `ground` and main's residual cases of a sort condition (`MainSortResidual`). -/
-inductive MainEquationResidual (registry : GRuleRegistry Sig) (l : OpenLeaf Sig) : Prop where
+inductive MainEquationResidual (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (l : OpenLeaf Sig) : Prop where
   | sorted (p q : Sig.GTermPattern) (x : TermMetaId) (c : GTermCondition Sig.toGTermSignature) :
       Constraint.eqTerm p q ∈ readCtx l.ctx →
       equated registry (ctxDefs registry.theory (readCtx l.ctx))
@@ -2902,7 +2927,8 @@ inductive MainEquationResidual (registry : GRuleRegistry Sig) (l : OpenLeaf Sig)
 check below argument-wise heads and applications the leaf marks irreducible (`occursPairIn`),
 which fires wherever the one below argument-wise heads only does (`occursPairIn_of_occursPair`),
 and adds the premise that no split where the check stops is a move. -/
-theorem MainGroundResidual.of_narrowed {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem MainGroundResidual.of_narrowed {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {memo : Memo Sig} (h : GroundResidual registry ctx memo) :
     MainGroundResidual registry ctx memo := by
   cases h with
@@ -2917,7 +2943,8 @@ theorem MainGroundResidual.of_narrowed {registry : GRuleRegistry Sig} {ctx : Ctx
 /-- Each narrowed residual case of an equation is one of main's: `coveredModulo` is main's case of
 that name at the ground heads, with premises added, and `base` reads main's equations at a base's
 heads (`MainBaseEquation.of_narrowed`). -/
-theorem MainEquationResidual.of_narrowed {registry : GRuleRegistry Sig} {l : OpenLeaf Sig}
+theorem MainEquationResidual.of_narrowed {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {l : OpenLeaf Sig}
     (h : EquationResidual registry l) : MainEquationResidual registry l := by
   cases h with
   | sorted p q x c h₁ h₂ h₃ h₄ h₅ h₆ h₇ =>
@@ -2940,7 +2967,7 @@ has a table, and that the normal-form conditions leave a residual case (`Substit
 drops from the case `sorted` the unsolved group definition read off an equation between
 argument-wise applications, and the one on whose equation the search has a linear move in a
 torsion-free group. -/
-example {registry : GRuleRegistry Sig}
+example {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
       {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
@@ -3033,7 +3060,8 @@ private theorem names_of_collapse {argwise : Sig.FunSym → Bool} {vs : List (St
 
 /-- The residual case of a leaf that fails only the trace check, as main states it before the
 split by criteria: a carrier without the construction's facts, at a trace that fails one of them. -/
-inductive MainTraceResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+inductive MainTraceResidual (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (l : OpenLeaf Sig) : Prop where
   | facts (cert : Certificate Sig) : certificate registry l = .ok cert →
       (replayD registry (laidTrace registry l.ctx cert)).isSome = true →
@@ -3045,7 +3073,8 @@ inductive MainTraceResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig
 
 /-- Each narrowed residual case is main's: each names a criterion the trace fails, so the trace
 fails the criteria. -/
-theorem MainTraceResidual.of_narrowed {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem MainTraceResidual.of_narrowed {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {l : OpenLeaf Sig} (h : TraceResidual registry D l) : MainTraceResidual registry D l := by
   cases h with
   | deconstructionFirst cert hc hrep hfr hku hD hf hT =>
@@ -3056,7 +3085,7 @@ theorem MainTraceResidual.of_narrowed {registry : GRuleRegistry Sig} {D : Criter
 /-- **The gap `trace` as main stated it gives the narrowed one**: the narrowings split main's
 residual case `facts` by the criterion the trace fails, and keep only deconstruction before
 construction's. -/
-example {registry : GRuleRegistry Sig}
+example {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
       {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
@@ -3075,7 +3104,8 @@ example {registry : GRuleRegistry Sig}
 /-- The residual cases of a leaf that fails only the trace check, as main states them before
 pairing was dropped: one per criterion the trace fails, pairing's at a collapsed premise
 (`CoerceCollapsed`). -/
-inductive MainCriterionTraceResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+inductive MainCriterionTraceResidual (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (l : OpenLeaf Sig) : Prop where
   | pairing (cert : Certificate Sig) : certificate registry l = .ok cert →
       (replayD registry (laidTrace registry l.ctx cert)).isSome = true →
@@ -3117,6 +3147,7 @@ inductive MainCriterionTraceResidual (registry : GRuleRegistry Sig) (D : Criteri
 `freshNames`, and keep the leaves of `deconstructionFirst` whose trace fails the criterion at a
 fresh name, which fail main's criterion too. -/
 theorem MainCriterionTraceResidual.of_narrowed {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig} {l : OpenLeaf Sig} (h : TraceResidual registry D l) :
     MainCriterionTraceResidual registry D l := by
   cases h with
@@ -3129,7 +3160,7 @@ cases `pairing`, which no leaf the statements read is (`not_coerceCollapsed`), `
 (`OpenReachable.kdMerged_of_trace`) and `freshNames` (`OpenReachable.kdFreshNamed_of_trace`), and
 keep of `deconstructionFirst` the leaves whose trace fails the criterion at a fresh name, which
 fail main's criterion too. -/
-example {registry : GRuleRegistry Sig}
+example {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
       {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
@@ -3148,7 +3179,8 @@ example {registry : GRuleRegistry Sig}
 /-- The residual cases of a leaf that fails only the trace check, as main states them before the
 `KD` merge was dropped: one per criterion the trace fails, fresh names, the `KD` merge and
 deconstruction before construction. -/
-inductive MainMergeTraceResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+inductive MainMergeTraceResidual (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (l : OpenLeaf Sig) : Prop where
   | freshNames (cert : Certificate Sig) : certificate registry l = .ok cert →
       (replayD registry (laidTrace registry l.ctx cert)).isSome = true →
@@ -3180,7 +3212,7 @@ inductive MainMergeTraceResidual (registry : GRuleRegistry Sig) (D : CriteriaDat
 /-- Each narrowed residual case is main's: the narrowings drop `kdMerge` and `freshNames`, and keep
 the leaves of `deconstructionFirst` whose trace fails the criterion at a fresh name, which fail
 main's criterion too. -/
-theorem MainMergeTraceResidual.of_narrowed {registry : GRuleRegistry Sig}
+theorem MainMergeTraceResidual.of_narrowed {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {l : OpenLeaf Sig} (h : TraceResidual registry D l) :
     MainMergeTraceResidual registry D l := by
   cases h with
@@ -3192,7 +3224,7 @@ theorem MainMergeTraceResidual.of_narrowed {registry : GRuleRegistry Sig}
 cases `kdMerge`, which no leaf the statements read is (`OpenReachable.kdMerged_of_trace`), and
 `freshNames` (`OpenReachable.kdFreshNamed_of_trace`), and keep of `deconstructionFirst` the leaves
 whose trace fails the criterion at a fresh name, which fail main's criterion too. -/
-example {registry : GRuleRegistry Sig}
+example {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
       {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
@@ -3211,7 +3243,8 @@ example {registry : GRuleRegistry Sig}
 /-- The residual cases of a leaf that fails only the trace check, as main states them before
 fresh names were dropped: one per criterion the trace fails, fresh names and deconstruction before
 construction. -/
-inductive MainFreshTraceResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+inductive MainFreshTraceResidual (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (l : OpenLeaf Sig) : Prop where
   | freshNames (cert : Certificate Sig) : certificate registry l = .ok cert →
       (replayD registry (laidTrace registry l.ctx cert)).isSome = true →
@@ -3234,7 +3267,7 @@ inductive MainFreshTraceResidual (registry : GRuleRegistry Sig) (D : CriteriaDat
 /-- Each narrowed residual case is main's: the narrowings drop `freshNames`, and keep the leaves of
 `deconstructionFirst` whose trace fails the criterion at a fresh name, which fail main's criterion
 too. -/
-theorem MainFreshTraceResidual.of_narrowed {registry : GRuleRegistry Sig}
+theorem MainFreshTraceResidual.of_narrowed {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {l : OpenLeaf Sig} (h : TraceResidual registry D l) :
     MainFreshTraceResidual registry D l := by
   cases h with
@@ -3246,7 +3279,7 @@ theorem MainFreshTraceResidual.of_narrowed {registry : GRuleRegistry Sig}
 case `freshNames`, which no leaf the statements read is (`OpenReachable.kdFreshNamed_of_trace`),
 and keep of `deconstructionFirst` the leaves whose trace fails the criterion at a fresh name,
 which fail main's criterion too. -/
-example {registry : GRuleRegistry Sig}
+example {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
       {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
@@ -3265,7 +3298,8 @@ example {registry : GRuleRegistry Sig}
 /-- The residual case of a leaf that fails only the trace check, as main states it before
 deconstruction before construction was narrowed to fresh names: the criterion fails at the
 carrier's gate. -/
-inductive MainDeconstructionTraceResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+inductive MainDeconstructionTraceResidual (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (l : OpenLeaf Sig) : Prop where
   | deconstructionFirst (cert : Certificate Sig) : certificate registry l = .ok cert →
       (replayD registry (laidTrace registry l.ctx cert)).isSome = true →
@@ -3280,6 +3314,7 @@ inductive MainDeconstructionTraceResidual (registry : GRuleRegistry Sig) (D : Cr
 /-- The narrowed residual case is main's: the narrowing keeps the leaves of `deconstructionFirst`
 whose trace fails the criterion at a fresh name, which fail it at the carrier's gate too. -/
 theorem MainDeconstructionTraceResidual.of_narrowed {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig} {l : OpenLeaf Sig} (h : TraceResidual registry D l) :
     MainDeconstructionTraceResidual registry D l := by
   cases h with
@@ -3290,7 +3325,7 @@ theorem MainDeconstructionTraceResidual.of_narrowed {registry : GRuleRegistry Si
 /-- **The gap `trace` as main stated it gives the narrowed one**: the narrowing keeps of
 `deconstructionFirst` the leaves whose trace fails the criterion at a fresh name
 (`SolvedForm.SolvedLaid.deconstructionFirst_of_names`), which fail it at the carrier's gate too. -/
-example {registry : GRuleRegistry Sig}
+example {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
       {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
@@ -3309,7 +3344,8 @@ example {registry : GRuleRegistry Sig}
 /-- The residual case of a leaf that fails only the trace check, as main states it before the
 `KU` of a fresh name after its `KD` was narrowed to a construction that may collapse to the name:
 a step that is no `coerce`. -/
-inductive MainNamesTraceResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+inductive MainNamesTraceResidual (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (l : OpenLeaf Sig) : Prop where
   | deconstructionFirst (cert : Certificate Sig) : certificate registry l = .ok cert →
       (replayD registry (laidTrace registry l.ctx cert)).isSome = true →
@@ -3323,7 +3359,7 @@ inductive MainNamesTraceResidual (registry : GRuleRegistry Sig) (D : CriteriaDat
 
 /-- The narrowed residual case is main's: a construction that may collapse to a fresh name is no
 `coerce`. -/
-theorem MainNamesTraceResidual.of_narrowed {registry : GRuleRegistry Sig}
+theorem MainNamesTraceResidual.of_narrowed {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {l : OpenLeaf Sig} (h : TraceResidual registry D l) :
     MainNamesTraceResidual registry D l := by
   cases h with
@@ -3334,7 +3370,7 @@ theorem MainNamesTraceResidual.of_narrowed {registry : GRuleRegistry Sig}
 `deconstructionFirst` the leaves whose trace has the `KU` of a fresh name after its `KD` from a
 construction that may collapse to the name (`Witness.nameCoercedPairB_of_collapse`), which is no
 `coerce`. -/
-example {registry : GRuleRegistry Sig}
+example {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
       {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
@@ -3359,7 +3395,7 @@ here as they were, were `facts`, a carrier without the construction's facts, and
 that fails deconstruction before construction's check of one rule
 (`DeconstructionFirst.ruleOkB`); the narrowing kept `facts` as it was, and dropped `rules`, and
 `facts` has since been split by criterion (`MainTraceResidual.of_narrowed`). -/
-example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig}
+example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
       {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
@@ -3393,7 +3429,8 @@ variable {Sig : GProtocolSignature}
 /-- The residual cases eager substitution leaves, as main states them before the narrowing of
 `unnormal` to tables with an argument pattern not at heads that renaming keeps (`headsKept`), with
 main's residual cases of a sort condition (`MainSortResidual`). -/
-inductive MainSubstitutedResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
+inductive MainSubstitutedResidual (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : Prop where
   | sorted (f : Sig.FunSym) (ps : List Sig.GTermPattern) (x : TermMetaId)
       (c : GTermCondition Sig.toGTermSignature) :
       Constraint.irreducible (.func f ps) ∈ ctx →
@@ -3415,7 +3452,8 @@ inductive MainSubstitutedResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
       ¬ ResolvedCase registry ctx f ps → MainSubstitutedResidual registry ctx
 
 /-- The residual cases of a reducible normal-form condition, as main states them. -/
-inductive MainReducibleResidual (registry : GRuleRegistry Sig) (sources : List (GraphSource Sig))
+inductive MainReducibleResidual (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (sources : List (GraphSource Sig))
     (ctx : Ctx Sig) : Prop where
   | ac (f : Sig.FunSym) (ps : List Sig.GTermPattern) :
       Constraint.irreducibleAC (.func f ps) ∈ ctx →
@@ -3431,7 +3469,7 @@ inductive MainReducibleResidual (registry : GRuleRegistry Sig) (sources : List (
 /-- Each narrowed residual case is one of main's: `unnormal` only adds the premise that a case of
 the table has an argument pattern not at heads that renaming keeps (`headsKept`), and `sorted`
 reads the narrowed residual cases of a sort condition. -/
-theorem MainReducibleResidual.of_narrowed {registry : GRuleRegistry Sig}
+theorem MainReducibleResidual.of_narrowed {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {sources : List (GraphSource Sig)} {ctx : Ctx Sig}
     (h : ReducibleResidual registry sources ctx) : MainReducibleResidual registry sources ctx := by
   cases h with
@@ -3449,7 +3487,7 @@ premise to the residual case `unnormal`, that a case of the table has an argumen
 heads that renaming keeps, and drops from the case `sorted` the unsolved group definition read
 off an equation between argument-wise applications, and the one on whose equation the search has a
 linear move in a torsion-free group. -/
-example {registry : GRuleRegistry Sig}
+example {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
       {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},

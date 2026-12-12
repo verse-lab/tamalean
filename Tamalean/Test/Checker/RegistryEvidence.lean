@@ -54,7 +54,7 @@ open Lean Meta
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
 /-- Every fact of a record holds. -/
-def allFacts {Sig : GProtocolSignature} {registry : GRuleRegistry Sig}
+def allFacts {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (E : RegistryEvidence registry) : Bool :=
   E.kdFromOutputs && E.kuLogged && E.kuConcluded && E.inOnlyFromSend && E.frFromFresh &&
     E.frOnlyFromFr
@@ -114,7 +114,7 @@ meta def frontendRecords : MetaM (List (Name × Bool)) := do
   for (c, ci) in (← getEnv).constants.toList do
     unless ci.type.isAppOf ``RegistryEvidence do continue
     let args := ci.type.getAppArgs
-    let all := mkApp3 (mkConst ``allFacts) args[0]! args[1]!
+    let all := mkApp4 (mkConst ``allFacts) args[0]! args[1]! args[2]!
       (mkConst c (ci.levelParams.map mkLevelParam))
     out := (c, (← whnfD all).isConstOf ``Bool.true) :: out
   return out
@@ -136,7 +136,7 @@ run_meta do
   for (c, ci) in (← getEnv).constants.toList do
     unless ci.type.isAppOf ``RegistryEvidence do continue
     let args := ci.type.getAppArgs
-    let names := mkApp2 (mkConst ``GRuleRegistry.nameRulesB) args[0]! args[1]!
+    let names := mkApp3 (mkConst ``GRuleRegistry.nameRulesB) args[0]! args[1]! args[2]!
     unless ← unsafe evalExpr Bool (mkConst ``Bool) names do
       failed := failed.push c
   unless failed.isEmpty do
@@ -175,8 +175,8 @@ example : (exploitAt registry ⟨0⟩ 1 (.In (mv 0)) 0).isEmpty = false := by de
 
 /-- …and with a record that leaves the fact out, on the same registry, neither premise gets
 anything: the reductions read the record, and evaluate no check. -/
-example : @exploitAt S registry noKuLogged ⟨0⟩ 1 (.KU (mv 0)) 0 = [] := by decide +kernel
-example : @exploitAt S registry noInOnlyFromSend ⟨0⟩ 1 (.In (mv 0)) 0 = [] := by decide +kernel
+example : @exploitAt S registry _ noKuLogged ⟨0⟩ 1 (.KU (mv 0)) 0 = [] := by decide +kernel
+example : @exploitAt S registry _ noInOnlyFromSend ⟨0⟩ 1 (.In (mv 0)) 0 = [] := by decide +kernel
 
 /-- A rule that takes a fresh name: `[Fr x] --> []`. -/
 private def takeFr : GLawfulProtocolRule S :=
@@ -188,7 +188,7 @@ private def frCtx : Ctx S :=
   [.node ⟨0⟩ (Node.ofSubst takeFr fun _ => mv 0), .node ⟨1⟩ (Node.ofSubst takeFr fun _ => mv 0)]
 example : checkReduction registry frCtx (.freshUnique (mv 0)) =
     some [[Constraint.eqIdx ⟨0⟩ ⟨1⟩] ++ frCtx] := by decide +kernel
-example : @checkReduction S registry noFrFromFresh frCtx (.freshUnique (mv 0)) = none := by
+example : @checkReduction S registry _ noFrFromFresh frCtx (.freshUnique (mv 0)) = none := by
   decide +kernel
 
 end Reads
@@ -201,6 +201,8 @@ open Tamalean.Examples.Minimal.MinimalPSK
 /-- A registry built by hand, without the frontend: the attacker's send and receive. -/
 private def handRegistry : GRuleRegistry S :=
   { rules := [AttackerRules.isend S, AttackerRules.irecv S] }
+
+private instance : RegistryCarrier handRegistry := .free handRegistry
 
 /-- Its record is the checks themselves, evaluated where they are read. -/
 example : (inferInstance : RegistryEvidence handRegistry) =
@@ -215,11 +217,14 @@ private def forward : GLawfulProtocolRule S :=
 
 /-- MinimalPSK's registry with it. -/
 private def withForward : GRuleRegistry S :=
-  { rules := forward :: registry.rules, theory := registry.theory }
+  { rules := forward :: registry.rules }
+
+private instance : RegistryCarrier withForward := ⟨registry.theory⟩
 
 /-- It fails `inOnlyFromSendB`, and passes the other checks; its record says so. -/
 example : withForward.inOnlyFromSendB = false := by decide +kernel
-example : RegistryEvidence.inOnlyFromSend (registry := withForward) = false := by decide +kernel
+example : @RegistryEvidence.inOnlyFromSend _ withForward inferInstance _ = false := by
+  decide +kernel
 example : (withForward.kdFromOutputsB && withForward.kuLoggedB && withForward.kuConcludedB &&
     withForward.frFromFreshB) = true := by decide +kernel
 

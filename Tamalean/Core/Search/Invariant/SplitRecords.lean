@@ -90,7 +90,8 @@ def splitsAfter (T : GTheory Sig) : Reduction Sig →
   | .substitute x t _, ps => ps.map (splitPairSubst T x t)
   | _, ps => ps
 
-theorem Memo.opening_variantSplit (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+theorem Memo.opening_variantSplit (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (next : Supply) (ctx : Ctx Sig)
     (memo : Memo Sig) (φ : NNFFormula Sig) (r : Reduction Sig) (b : Bool) :
     (memo.opening registry next ctx φ r b).variantSplit = memo.variantSplit := by
   unfold Memo.opening
@@ -98,7 +99,8 @@ theorem Memo.opening_variantSplit (registry : GRuleRegistry Sig) (next : Supply)
   split_ifs <;> rfl
 
 /-- **What a move's own record does to the splits** (`Memo.updateBase`). -/
-theorem Memo.updateBase_variantSplit (registry : GRuleRegistry Sig) (next : Supply)
+theorem Memo.updateBase_variantSplit (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (next : Supply)
     (ctx : Ctx Sig) (memo : Memo Sig) (r : Reduction Sig) :
     (memo.updateBase registry next ctx r).variantSplit =
       splitsAfter registry.theory r memo.variantSplit := by
@@ -109,7 +111,8 @@ theorem Memo.updateBase_variantSplit (registry : GRuleRegistry Sig) (next : Supp
 
 /-- **The rest of a move's record leaves the splits as its own record writes them**
 (`Memo.update`). -/
-theorem Memo.update_variantSplit (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+theorem Memo.update_variantSplit (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (ctx : Ctx Sig) (memo : Memo Sig) (r : Reduction Sig) (next : Supply) :
     (Memo.update registry D ctx memo r next).variantSplit =
       splitsAfter registry.theory r memo.variantSplit := by
@@ -123,7 +126,8 @@ theorem Memo.update_variantSplit (registry : GRuleRegistry Sig) (D : CriteriaDat
 
 /-- **The splits a case of a step records** (`Memo.step`, `Memo.atCase`): the case's own
 equations among the source cases' change nothing of them. -/
-theorem Memo.atCase_step_variantSplit (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+theorem Memo.atCase_step_variantSplit (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig) (r : Reduction Sig)
     (c : Supply × Ctx Sig) :
     (Memo.atCase registry D next ctx (Memo.step registry D ctx memo r next) r c).variantSplit =
@@ -352,7 +356,8 @@ theorem evalT_resolveN {T : GTheory Sig} {θ : Sig.TermValuation}
 
 /-- **The split by variants records its own case** (`checkVariantsReduction`): each case is a
 variant's, with the definitions the split read and the case's equations for `G`. -/
-theorem splitHeld_of_variants {registry : GRuleRegistry Sig} {next : Supply} {ctx : Ctx Sig}
+theorem splitHeld_of_variants {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {next : Supply} {ctx : Ctx Sig}
     {l r : Sig.GTermPattern} {cases : List (Supply × Ctx Sig)}
     (h : checkVariantsReduction registry next ctx l r = some cases) {c : Supply × Ctx Sig}
     (hc : c ∈ cases) : SplitHeld registry.theory c.2 l r := by
@@ -460,7 +465,7 @@ context, a replacement by a reduction that replaces, the marking of a constructi
 case of a premise source, or pieces in front of the context with the normal-form condition of a
 construction node at a table's head in front (`MarkedAtTable`), as `solveAction` and
 `solvePremise` add it where they insert the node. -/
-def KeptCase (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def KeptCase (registry : GRuleRegistry Sig) [RegistryCarrier registry] [RegistryEvidence registry]
     (sources : List (GraphSource Sig)) (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig)
     (c : Supply × Ctx Sig) : Prop :=
   Decomposed registry sources next ctx c ∨ (r.isReplacement = true ∧ Replaced registry ctx c.2) ∨
@@ -471,7 +476,8 @@ def KeptCase (registry : GRuleRegistry Sig) [RegistryEvidence registry]
 /-- **Pieces in front of the context, with the normal-form condition of the node inserted at `s`,
 keep the recorded splits as they are** (`withConstructionNormal`): the case as it is, or the
 condition at a table's head in front of it (`insertedCondition?_spec`). -/
-theorem KeptCase.withConstructionNormal {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem KeptCase.withConstructionNormal {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {c : Supply × Ctx Sig} (h : Decomposed registry sources next ctx c)
     (syms : List Sig.FunSym) (s : TimeMetaId) :
@@ -486,7 +492,8 @@ theorem KeptCase.withConstructionNormal {registry : GRuleRegistry Sig} [Registry
 /-- **Every case of a reduction but a substitution of a term or of a slot keeps the recorded
 splits as they are** (`KeptCase`), by the decomposition of each reduction
 (`checkReductionFromG_decompositionP`, which reads the same lemmas). -/
-theorem checkReductionFromG_kept (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem checkReductionFromG_kept (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (ht : TableLaws registry) {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig}
     {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hr : r.dataPasses ShapeTest.scope = true)
@@ -617,7 +624,8 @@ theorem SplitsHeld.of_case {T : GTheory Sig} {next : Supply} {X ctx : Ctx Sig}
 /-- **A move the search may take at the leaf `l`**: one `acceptedMoves` offers, whether or not
 the search would close the leaf at once, or a substitution of a round (`RoundMove`), as
 `SearchReachable` steps take them. -/
-def SearchMove (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (l : OpenLeaf Sig)
+def SearchMove (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (l : OpenLeaf Sig)
     (m : Reduction Sig × List (Supply × Ctx Sig)) : Prop :=
   m ∈ acceptedMoves registry D l.ctx l.memo l.next ∨ RoundMove registry l.next l.ctx m
 
@@ -628,7 +636,8 @@ have free, as the search takes the names of a case from its context and from its
 rewrites it (`splitPairSubst`), and a case of a replacement (`Replaced`), keep the recorded
 splits; each at a leaf the search reaches from `ctx₀` whose recorded splits hold.  The other moves
 keep them by the proofs here (`SearchReachable.splitsHeld`). -/
-structure SplitMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx₀ : Ctx Sig) :
+structure SplitMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx₀ : Ctx Sig) :
     Prop where
   /-- A case of a move brings in no metavariable of a recorded split its context does not have
   free. -/
@@ -654,7 +663,8 @@ move (`splitsAfter`): the split records its own case (`splitHeld_of_variants`) a
 front of the context; a substitution and a replacement keep them by `SplitMoves`; the renaming of
 a slot by `splitsHeld_substituteSlot`; every other case puts constraints in front of the context
 (`checkReductionFromG_kept`). -/
-theorem splitsHeld_case {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
+theorem splitsHeld_case {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
     (ht : TableLaws registry) (H : SplitMoves registry D ctx₀) {l : OpenLeaf Sig}
     (hl : SearchReachable registry D ctx₀ l)
     (ih : SplitsHeld registry.theory l.ctx l.memo.variantSplit) {r : Reduction Sig}
@@ -711,7 +721,8 @@ theorem splitsHeld_case {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {c
 tables of variants have their laws, the search's moves supply no name with a prime, and the moves
 take what `SplitMoves` says: the root records none, and each case of a move keeps them, the record
 updated by the move (`splitsHeld_case`, `Memo.atCase_step_variantSplit`). -/
-theorem SearchReachable.splitsHeld {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem SearchReachable.splitsHeld {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx₀ : Ctx Sig} (ht : TableLaws registry) (hs : SearchNamesUnprimed registry D ctx₀)
     (H : SplitMoves registry D ctx₀) {l : OpenLeaf Sig}
     (hl : SearchReachable registry D ctx₀ l) :

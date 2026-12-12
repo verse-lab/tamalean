@@ -74,7 +74,7 @@ variable {Sig : GProtocolSignature}
 
 section Names
 
-variable {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {ctx : Ctx Sig}
 
 /-- **The construction's name of a variable is no name a pattern within its base and the names
 used writes**: it is a primed public name, which no pattern of the leaf or of the rules writes, or a
@@ -234,12 +234,14 @@ end Normal
 
 section Bindable
 
-variable {registry : GRuleRegistry Sig} {own : Ctx Sig} {tv : Sig.TermValuation}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {own : Ctx Sig} {tv : Sig.TermValuation}
 
 /-- **A pattern the matcher may bind at the leaf `own`**, under the realization's valuation `tv`:
 it is within the construction's base and the names used, it applies no destructor, it is well
 formed, and `tv` gives each of its variables the construction's name. -/
-structure Bindable (registry : GRuleRegistry Sig) (own : Ctx Sig) (tv : Sig.TermValuation)
+structure Bindable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (own : Ctx Sig) (tv : Sig.TermValuation)
     (r : Sig.GTermPattern) : Prop where
   within : PatWithin (openBase registry own) (usedNames registry own) r
   ctor : r.constructorOnly = true
@@ -303,7 +305,8 @@ theorem Bindable.subst {θ : TermMetaId → Sig.GTermPattern} :
 
 /-- **The bindings bind each variable to a pattern the matcher may bind, with the variable's value
 under `θ`**: the value the construction's names give the pattern. -/
-def BindsAt (registry : GRuleRegistry Sig) (own : Ctx Sig) (tv : Sig.TermValuation)
+def BindsAt (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (own : Ctx Sig) (tv : Sig.TermValuation)
     (θ : Sig.TermValuation) (σ : Bindings Sig) : Prop :=
   ∀ b ∈ σ, Bindable registry own tv b.2 ∧ b.2.eval (openNames registry own) = θ b.1
 
@@ -359,7 +362,8 @@ end Bindable
 
 section Match
 
-variable {registry : GRuleRegistry Sig} {own : Ctx Sig} {tv : Sig.TermValuation}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {own : Ctx Sig} {tv : Sig.TermValuation}
 
 /-- **The matcher matches a pattern against a pattern of its value**: a pattern `G` within the
 construction's base and names, whose value under `θ` is the value the
@@ -660,7 +664,8 @@ theorem EqsBind.mono {xs : List TermMetaId} {is : List TimeMetaId} {B B' : TermM
 
 section Eqs
 
-variable {registry : GRuleRegistry Sig} {own : Ctx Sig} {tv : Sig.TermValuation}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {own : Ctx Sig} {tv : Sig.TermValuation}
 
 /-- **The slot the bindings give a fixed slot has the slot's time point**: a binder the bindings
 bind is at a slot of the binder's value, and a slot no binder names is itself. -/
@@ -1370,7 +1375,8 @@ end Binders
 
 section GuardedEqs
 
-variable {registry : GRuleRegistry Sig} {own : Ctx Sig} {tv : Sig.TermValuation}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {own : Ctx Sig} {tv : Sig.TermValuation}
 
 /-- **The matcher extends a match of the action guards of a universal that `guardedOf` reads as
 guarded to its equation guards, whatever their order, binding every binder and slot binder at its
@@ -1741,7 +1747,8 @@ theorem lookup_guardFree {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat
 
 section Instance
 
-variable {registry : GRuleRegistry Sig} {X : Ctx Sig} {tv : Sig.TermValuation}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig} {tv : Sig.TermValuation}
 
 /-- **The construction's valuation gives a variable of a pattern the matcher may bind its name**:
 a variable the leaf's definitions leave alone resolves to itself, and one they define is a
@@ -1966,7 +1973,7 @@ theorem subst_eq_of_canonTEqAll_substApart {d : NNFFormula Sig}
 /-- **The residual of an instance keeps no negated action the checker refutes**: the checker
 drops every disjunct of the body whose instance it refutes (`instantiateE`), and a disjunct whose
 instance is a negated action is that instance (`subst_eq_of_canonTEqAll_substApart`). -/
-theorem disjuncts_contains_eq_false {registry : GRuleRegistry Sig}
+theorem disjuncts_contains_eq_false {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {own : Ctx Sig}
     {φ ψ : NNFFormula Sig} {σb : Bindings Sig} {ρb : List (TimeMetaId × TimeMetaId)}
     (hinst : instantiateE registry defs n own φ σb ρb = some ψ) {G : GActionPattern Sig}
@@ -2036,7 +2043,7 @@ theorem actionArgs_subst (θ : TermMetaId → Sig.GTermPattern) :
 
 section Read
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- **The leaf observes the action of each action guard of `g` at the values `v`, `w` of its
 binders**: at the slot `slot` gives the guard's binder, of the binder's time point, the leaf
@@ -2052,7 +2059,8 @@ observes an action whose value under `tv` is the guard's action under the guards
 guards' free variables bound to their values (`guardFree`), extended to the equation guards
 (`matchEqGuards`), at bindings that apply no destructor, are well formed and have the values `v`
 at the message binders and `w` at the time binders.  The part of `MatchRead` that does not read the checker. -/
-def MatchAt (registry : GRuleRegistry Sig) (own : Ctx Sig) (g : Guarded Sig)
+def MatchAt (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (own : Ctx Sig) (g : Guarded Sig)
     (tv : Sig.TermValuation) (iv : TimeValuation) (v : TermMetaId → Sig.GTerm)
     (w : TimeMetaId → Nat) (σ₁ σ : Bindings Sig) (ρ₁ ρ : List (TimeMetaId × TimeMetaId)) : Prop :=
   RealRun (ObsReal own (ctxDefs registry.theory own) ((ctxDefs registry.theory own).length + 1))
@@ -2080,7 +2088,8 @@ equation guard between two time points it refutes where the two slots are one cl
 (`sameSlot`), which the time points of the built trace say (`matchRead_of_guardsObserved`).  The part of
 `MatchRead` that reads the checker.  The checker gives every instance a residual, with its binders
 renamed apart where one would capture a variable (`instantiateE_isSome`). -/
-def InstanceRead (registry : GRuleRegistry Sig) (own : Ctx Sig) (φ : NNFFormula Sig)
+def InstanceRead (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (own : Ctx Sig) (φ : NNFFormula Sig)
     (g : Guarded Sig) (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId)) : Prop :=
   ∀ ψ, instantiateE registry (ctxDefs registry.theory own)
       ((ctxDefs registry.theory own).length + 1) own φ (σ.filter fun b => g.xs.contains b.1) ρ =

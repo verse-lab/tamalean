@@ -40,13 +40,15 @@ def knownIn (pre : GDetailedTrace Sig) (u : Sig.GTerm) : Bool :=
 
 /-- On a run from the initial state, a term is known in the state reached exactly when a step
 of the run concludes `KU` or `KD` of it. -/
-theorem known_iff {registry : GRuleRegistry Sig} {pre : GDetailedTrace Sig} {s : GState Sig}
+theorem known_iff {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {pre : GDetailedTrace Sig} {s : GState Sig}
     (hpre : GSteps registry initialState pre s) {u : Sig.GTerm} :
     Known s u ↔ knownIn pre u = true := by
   rw [Known, knownIn, Bool.or_eq_true, ku_mem_iff hpre, kd_mem_iff hpre]
 
 /-- A term known in a state of a run is a normal form. -/
-theorem Known.normal {registry : GRuleRegistry Sig} {pre : GDetailedTrace Sig} {s : GState Sig}
+theorem Known.normal {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {pre : GDetailedTrace Sig} {s : GState Sig}
     (hpre : GSteps registry initialState pre s) {u : Sig.GTerm} (hu : Known s u) :
     registry.theory.normTerm u = u := by
   have hn := (hpre.state_normalized (initialState_normalized registry.theory)).2

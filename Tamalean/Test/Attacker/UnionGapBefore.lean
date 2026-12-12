@@ -39,13 +39,18 @@ open Tamalean.Core Tamalean.Core.KnowledgeInvariant
 same theory. -/
 @[expose] def registry₀ : GRuleRegistry protocolSig where
   rules := defaultAttackerRules protocolSig axioms ++ [R]
-  theory := registry.theory
+
+/-- Its normalizer is the model's. -/
+instance : RegistryCarrier registry₀ := ⟨registry.theory⟩
 
 example : registry₀.rules = registry.rules.filter (·.name != "d_mun") := by decide
 
 /-- Its statements are modulo the same equations. -/
-instance : ModuloTheory registry₀ :=
-  ModuloTheory.ofCarrier registry₀ rtheory.equations _ rfl
+instance : ModuloTheory registry₀ where
+  equations := rtheory.equations
+
+instance : LawfulCarrier registry₀ :=
+  LawfulCarrier.ofCarrier registry₀ _ rfl
     (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) (fun _ => rfl) (fun _ => rfl)
 
 theorem standard₀ : registry₀.Standard :=

@@ -122,7 +122,8 @@ end GProtocolRule
 symbols, or below the carrier's union, has every property of a premise's term that is closed under
 subterms and under the union (`GTermPattern.argwiseSubterms_transfer`), and that of a public
 variable is a public name. -/
-theorem GTransition.boundKept_cases {registry : GRuleRegistry Sig} {union : Option Sig.FunSym}
+theorem GTransition.boundKept_cases {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {union : Option Sig.FunSym}
     (hgate : ∀ u ∈ union, registry.theory.UnionGate u) {s s' : GState Sig}
     {st : GStep Sig} (h : GTransition registry s st s') {q : Sig.GTermPattern}
     (hq : st.lawfulRule.rule.boundKept (registry.theory.keptAt union) q = true) :
@@ -167,7 +168,7 @@ private theorem fresh_subterm_pair {u : Sig.FunSym} {a b : Sig.GTerm} {n : Nat}
 keep, where normalization puts the fresh names of an application at which the walk descends into
 its arguments (`hfun`), at the patterns of a class `Q` closed under arguments that has the terms
 of the rule's conclusions. -/
-theorem GTransition.fresh_of_conclusion {registry : GRuleRegistry Sig}
+theorem GTransition.fresh_of_conclusion {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {union : Option Sig.FunSym} (hgate : ∀ u ∈ union, registry.theory.UnionGate u)
     (hb : registry.argwiseBoundB union = true) {s s' : GState Sig} {st : GStep Sig}
     (h : GTransition registry s st s') {n : Nat} {Q : Sig.GTermPattern → Prop}
@@ -230,7 +231,7 @@ theorem GTransition.fresh_of_conclusion {registry : GRuleRegistry Sig}
 
 /-- **Every fresh name of a fact a step concludes, but of its own `Fr`, is one of a fact the step
 consumes or reads**, at every step a reachable state makes. -/
-def NamesFromPremises (registry : GRuleRegistry Sig) (n : Nat) : Prop :=
+def NamesFromPremises (registry : GRuleRegistry Sig) [RegistryCarrier registry] (n : Nat) : Prop :=
   ∀ ⦃pre : GDetailedTrace Sig⦄ ⦃s s' : GState Sig⦄ ⦃st : GStep Sig⦄,
     GSteps registry initialState pre s → GTransition registry s st s' →
     ∀ f ∈ st.conclusion, f ≠ .Fr (.fresh n) → ∀ t ∈ f.terms, (GTerm.fresh n).IsSubterm t →
@@ -240,6 +241,7 @@ def NamesFromPremises (registry : GRuleRegistry Sig) (n : Nat) : Prop :=
 normal form of an application has the fresh names of its arguments' normal forms only, and
 through its union `union` if it has one. -/
 theorem NamesFromPremises.of_normFreshSubterm {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {union : Option Sig.FunSym} (hgate : ∀ u ∈ union, registry.theory.UnionGate u)
     (hb : registry.argwiseBoundB union = true) (hnfs : NormFreshSubterm registry.theory.normTerm)
     (n : Nat) : NamesFromPremises registry n := by
@@ -256,7 +258,7 @@ without destructors whose reachable states are constructible (`reachable_constru
 step's instances apply no destructor to normal forms the construction laws keep constructible,
 and the carrier puts their fresh names into the arguments; through its union `union` if it has
 one, where a part's normal form is the comb of elements of the union's. -/
-theorem NamesFromPremises.of_namesKept {registry : GRuleRegistry Sig}
+theorem NamesFromPremises.of_namesKept {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {union : Option Sig.FunSym} (hgate : ∀ u ∈ union, registry.theory.UnionGate u)
     (hb : registry.argwiseBoundB union = true) (hK : registry.theory.NamesKept)
     (hlaws : registry.theory.ConstructionLaws) (hco : registry.ConstructorOnly)
@@ -320,7 +322,8 @@ theorem NamesFromPremises.of_namesKept {registry : GRuleRegistry Sig}
 before consumed its `Fr`.  By strong induction along the trace: the fact was concluded by an
 earlier step (`fact_origin`), whose premise with the name is its `Fr`, consumed there, or a fact
 reachable before the step. -/
-theorem fresh_drawn {registry : GRuleRegistry Sig} {n : Nat} (hnp : NamesFromPremises registry n)
+theorem fresh_drawn {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {n : Nat} (hnp : NamesFromPremises registry n)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) :
     ∀ i s, GSteps registry initialState (dt.take i) s → ∀ f ∈ s, f ≠ .Fr (.fresh n) →
       ∀ t ∈ f.terms, (GTerm.fresh n).IsSubterm t →
@@ -341,7 +344,7 @@ theorem fresh_drawn {registry : GRuleRegistry Sig} {n : Nat} (hnp : NamesFromPre
 
 /-- **Every fresh name of a fact a step concludes, but of its own `Fr`, was drawn by the step or
 before it** (`fresh_drawn`). -/
-theorem fresh_drawn_conclusion {registry : GRuleRegistry Sig} {n : Nat}
+theorem fresh_drawn_conclusion {registry : GRuleRegistry Sig} [RegistryCarrier registry] {n : Nat}
     (hnp : NamesFromPremises registry n) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {i : Nat} (hi : i < dt.length) {f : GFact Sig}
     (hf : f ∈ (dt[i]'hi).conclusion) (hne : f ≠ .Fr (.fresh n)) {t : Sig.GTerm}

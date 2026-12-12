@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Search.SolvedForm
-public import Tamalean.Engine.Normalized.ModuloTheory
+public import Tamalean.Engine.Normalized.LawfulCarrier
 public import Tamalean.Core.Normalized.DestructorFreeSound
 import Tamalean.Core.Theory.FreshSubstSound
 
@@ -318,11 +318,13 @@ end Normalization
 
 /-- **The equations a registry's statements are about make its carrier generic** where they
 mention no name (`Normalization.Equations.nameFree`), as those of Diffie–Hellman, xor, multiset
-union and the destructors do: the carrier decides them exactly (`ModuloTheory.faithful`). -/
+union and the destructors do: the carrier decides them exactly (`LawfulCarrier.normalizing`). -/
 theorem ModuloTheory.generic {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
-    [M : ModuloTheory registry] (h : (ModuloTheory.equations registry).nameFree = true) :
+    [RegistryCarrier registry]
+    [M : ModuloTheory registry] [LawfulCarrier registry]
+    (h : (ModuloTheory.equations registry).nameFree = true) :
     Normalization.Generic registry.theory.normTerm :=
-  M.faithful.generic h
+  (LawfulCarrier.normalizing (registry := registry)).generic h
 
 /-- **A carrier argument-wise at every constructor is generic**: it is the identity on terms
 without destructors, and an injective renaming into atoms that the terms do not mention keeps two

@@ -2,7 +2,7 @@ module
 
 public import Tamalean.Engine.Theory.DHGroupNormalize
 public import Tamalean.Engine.Normalized.DestructorFree
-public import Tamalean.Engine.Normalized.Registry
+public import Tamalean.Engine.Normalized.Carrier
 
 /-!
 # The multiplication restriction, as a check on a registry's rules
@@ -292,7 +292,8 @@ def knownTerms (sent : Bool) (prems : List (GFactPattern Sig)) : List Sig.GTermP
 `KU`, `KD` or `In` premise, as `isend` has, or as a term the attacker can make from such terms by
 multiplying.  Then the signed atoms of the term of an `In` fact of a state are known in it, up to
 inverse. -/
-def sendsKnown (S : Symbols Sig.toGTermSignature) (registry : GRuleRegistry Sig) : Bool :=
+def sendsKnown (S : Symbols Sig.toGTermSignature) (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : Bool :=
   registry.rules.all fun lr => lr.rule.conclusions.all fun F =>
     match F with
     | .In p => multipliable S (knownTerms true lr.rule.premises) p
@@ -309,16 +310,19 @@ def multRestricted (S : Symbols Sig.toGTermSignature) (argwise : Sig.FunSym → 
 
 /-- The check on one rule of a registry. -/
 def ruleRestricted (S : Symbols Sig.toGTermSignature) (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry]
     (r : GProtocolRule Sig) : Bool :=
   multRestricted S registry.theory.argwise (sendsKnown S registry) r
 
 /-- **The multiplication restriction of a registry**: every rule, the attacker's included, is
 multiplication restricted. -/
-def multRestrictedB (S : Symbols Sig.toGTermSignature) (registry : GRuleRegistry Sig) : Bool :=
+def multRestrictedB (S : Symbols Sig.toGTermSignature) (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : Bool :=
   registry.rules.all fun lr => ruleRestricted S registry lr.rule
 
 /-- The rules that fail the check, by name: empty exactly when the registry passes. -/
-def unrestrictedRules (S : Symbols Sig.toGTermSignature) (registry : GRuleRegistry Sig) :
+def unrestrictedRules (S : Symbols Sig.toGTermSignature) (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] :
     List String :=
   (registry.rules.filter fun lr => !ruleRestricted S registry lr.rule).map (·.name)
 

@@ -168,7 +168,8 @@ among its nodes, any other in its expansion), and that replacement means what it
 (`Constraint.renameSafe`, with the metavariables under the goal's normal-form conditions that the
 context has as written, `knownMetas`); or the constraint is a normal-form condition the context
 has after its definitions (`Constraint.foundAfterDefs`). -/
-def goalAt (registry : GRuleRegistry Sig) [RegistryEvidence registry] (g : GraphSource Sig)
+def goalAt (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry] (g : GraphSource Sig)
     (ctx : Ctx Sig) (u : EntryUse Sig) : Bool :=
   let known := g.knownMetas ctx u
   g.goal.all fun c =>
@@ -198,14 +199,16 @@ def casesSafe (T : GTheory Sig) (g : GraphSource Sig) (next : Supply) (ctx : Ctx
 cases `cs` it gives there: the goal occurs, the use is below the supply, and the renaming is safe
 for every case.  An entry's check (`SourceEntry.appliesAt`), but for its guard, which is in the
 source's cases. -/
-def appliesAt (registry : GRuleRegistry Sig) [RegistryEvidence registry] (g : GraphSource Sig)
+def appliesAt (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry] (g : GraphSource Sig)
     (next : Supply) (ctx : Ctx Sig) (u : EntryUse Sig) (cs : List (Ctx Sig)) : Bool :=
   g.goalAt registry ctx u && g.useBelow next u && g.casesSafe registry.theory next ctx u cs
 
 /-- **The cases of the source at a use**: each case the source gives at the use (`cases`), at the
 use (`caseAt`), in the source's order, where the check at the use holds (`appliesAt`); `none`
 where the source declines or the check fails. -/
-def casesAt? (registry : GRuleRegistry Sig) [RegistryEvidence registry] (g : GraphSource Sig)
+def casesAt? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry] (g : GraphSource Sig)
     (next : Supply) (ctx : Ctx Sig) (u : EntryUse Sig) : Option (List (Supply × Ctx Sig)) :=
   match g.cases u ctx with
   | some cs =>
@@ -223,7 +226,8 @@ whose supply is `next`: at a slot where the context records no node, those of th
 with a use there that applies (`GraphSource.useAtAction?`, `GraphSource.casesAt?`); `none` at a
 slot with a node, where no source applies, and for the empty list, which reads nothing of the
 context. -/
-def graphActionCases? (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def graphActionCases? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (sources : List (GraphSource Sig)) (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId)
     (A : GActionPattern Sig) : Option (List (Supply × Ctx Sig)) :=
   match sources with
@@ -238,7 +242,8 @@ context records there (as `solvePremise` reads it), in the context `ctx` whose s
 those of the first source with a use there that applies (`GraphSource.useAtPremise?`,
 `GraphSource.casesAt?`); `none` where the context has no node at `t`, where no source applies, and
 for the empty list. -/
-def graphPremiseCases? (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def graphPremiseCases? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (sources : List (GraphSource Sig)) (next : Supply) (ctx : Ctx Sig) (t : TimeMetaId) (l : Nat) :
     Option (List (Supply × Ctx Sig)) :=
   match sources with
@@ -324,7 +329,7 @@ theorem SourceEntry.graphSourcesWith_eq {table : List (SourceEntry Sig)}
 which `certify_all_traces` hands to the search and to the plan checker with the criteria's data
 (`CriteriaData.withGraphSources`), and `certify` where the registry has no
 `DefaultGraphSourcesUnderCriteria`.  No instance unless a model registers one. -/
-class DefaultGraphSources (registry : GRuleRegistry Sig) where
+class DefaultGraphSources (registry : GRuleRegistry Sig) [RegistryCarrier registry] where
   sources : List (GraphSource Sig)
 
 /-- **The graph sources of a registry under its redundancy criteria**, certified over the traces
@@ -332,7 +337,8 @@ they keep (`CertifiedGraphSourcesOn`), which `certify`, the step tactics and the
 trace read before the registry's `DefaultGraphSources`: the entries of a source table computed
 under the criteria (`source_table`, which the frontend registers), or entries refined by a lemma
 proved over those traces, and any other source certified over them. -/
-class DefaultGraphSourcesUnderCriteria (registry : GRuleRegistry Sig) where
+class DefaultGraphSourcesUnderCriteria (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    where
   sources : List (GraphSource Sig)
 
 end Tamalean.Core.Refutation.Checker

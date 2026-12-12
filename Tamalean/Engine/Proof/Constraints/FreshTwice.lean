@@ -46,7 +46,8 @@ variable {Sig : GProtocolSignature}
 whose `Fr` premises have one term after the context's definitions, on a registry whose evidence
 records that only `fr` concludes `Fr`.  The nodes with two `Fr` premises are found first, and the
 definitions computed only when there is one. -/
-def freshTakenTwiceByStep (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+def freshTakenTwiceByStep (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [E : RegistryEvidence registry]
     (ctx : Ctx Sig) : Bool :=
   let taken := ctx.filterMap fun c => match c with
     | .node _ n => if 2 ≤ n.freshTaken.length then some n.freshTaken else none
@@ -60,7 +61,8 @@ def freshTakenTwiceByStep (registry : GRuleRegistry Sig) [E : RegistryEvidence r
 rules differ and whose `Fr` premises have a term in common after the context's definitions, on a
 registry whose evidence records that only `fr` concludes `Fr`.  The definitions are computed only
 when two nodes take fresh names. -/
-def freshTakenByTwoRules (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+def freshTakenByTwoRules (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [E : RegistryEvidence registry]
     (ctx : Ctx Sig) : Bool :=
   let taken := ctx.filterMap fun c => match c with
     | .node _ n => if n.freshTaken.isEmpty then none else some n
@@ -74,7 +76,8 @@ def freshTakenByTwoRules (registry : GRuleRegistry Sig) [E : RegistryEvidence re
 
 /-- **A fresh name taken twice**: by one step at two of its premises (`freshTakenTwiceByStep`),
 or by two steps of different rules (`freshTakenByTwoRules`). -/
-def freshTwiceClash (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def freshTwiceClash (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (ctx : Ctx Sig) : Bool :=
   freshTakenTwiceByStep registry ctx || freshTakenByTwoRules registry ctx
 

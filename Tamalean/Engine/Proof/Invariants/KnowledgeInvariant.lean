@@ -8,7 +8,7 @@ import Tamalean.Engine.Proof.Sources.ConsumeBridge
 import Tamalean.Engine.Normalized.Freshness
 public import Tamalean.Engine.Syntax.Attacker
 import Tamalean.Engine.Theory.DestructorLayer
-public import Tamalean.Engine.Normalized.Registry
+public import Tamalean.Engine.Normalized.Carrier
 
 /-!
 # Strong induction over attacker knowledge: the registry's shape
@@ -35,7 +35,7 @@ actions).  `thys` is the symbols of an equational builtin with cancellation, Dif
 xor's (the frontend's `builtinSymbols`), and `[]` — the default — otherwise; `unions` is `[]` —
 the default — unless the builtin is multiset union (the frontend's `unionSymbols`).  Decidable
 for a concrete registry: `⟨rfl, by decide⟩`. -/
-structure ProtocolSplit (registry : GRuleRegistry Sig)
+structure ProtocolSplit (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
     (ps : List (GLawfulProtocolRule Sig)) (thys : List Sig.FunSym := [])
     (unions : List Sig.FunSym := []) : Prop where

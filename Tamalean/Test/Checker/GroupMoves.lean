@@ -195,13 +195,14 @@ example : checkReduction Pads.registry
 section Search
 
 /-- The tags of the moves the search accepts. -/
-private def tags {Sig : GProtocolSignature} (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+private def tags {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] [RegistryEvidence registry]
     (ctx : Ctx Sig) : List String :=
   (Search.acceptedMoves registry {} ctx {}).map (Search.reductionTag ·.1)
 
 /-- What the search does from a context with fuel `10`: closed, or the open leaves, each with the
 moves on its path (the last one first) and its constraints. -/
-private def run {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
+private def run {Sig : GProtocolSignature} (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry] (ctx : Ctx Sig) : String :=
   match Search.synthPlanE registry {} 10 ctx with
   | .ok p => s!"closed: {Search.planRender p}"

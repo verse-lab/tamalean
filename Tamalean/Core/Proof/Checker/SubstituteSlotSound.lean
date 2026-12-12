@@ -60,7 +60,8 @@ theorem renameSlotFormula_evalT (T : GTheory Sig) (dt : GDetailedTrace Sig) {s t
 
 /-- **A constraint and its renaming mean the same** where `s` and `t` are one time point: the
 renaming of a slot reads `iv ∘ slotTo s t`, which is `iv`. -/
-theorem Constraint.holds_renameSlot (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+theorem Constraint.holds_renameSlot (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig)
     {s t : TimeMetaId} {tv : Sig.TermValuation} {iv : TimeValuation} (h : iv s = iv t)
     (c : Constraint Sig) :
     (c.renameSlot s t).holds registry dt tv iv π ↔ c.holds registry dt tv iv π := by
@@ -102,7 +103,8 @@ theorem renameSlotTagged_of_not_mentions {s t : TimeMetaId} {c : Constraint Sig}
 
 /-- **The constraint as the case writes it means what the constraint means** where `s` and `t`
 are one time point. -/
-theorem holds_renameSlotTagged (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+theorem holds_renameSlotTagged (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig)
     {s t : TimeMetaId} {tv : Sig.TermValuation} {iv : TimeValuation} (h : iv s = iv t)
     (c : Constraint Sig) :
     (renameSlotTagged s t c).1.holds registry dt tv iv π ↔ c.holds registry dt tv iv π := by
@@ -459,7 +461,8 @@ theorem substituteSlotCtx_subset {s t : TimeMetaId} {ctx : Ctx Sig} :
 /-! ## The step -/
 
 /-- **An equation of `s` and `t` that holds makes them one time point.** -/
-theorem iv_eq_of_isSlotEquation (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+theorem iv_eq_of_isSlotEquation (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig)
     {s t : TimeMetaId} {tv : Sig.TermValuation} {iv : TimeValuation} {c : Constraint Sig}
     (h : isSlotEquation s t c = true) (hc : c.holds registry dt tv iv π) : iv s = iv t := by
   simp only [isSlotEquation, Bool.or_eq_true, decide_eq_true_eq] at h
@@ -471,7 +474,8 @@ theorem iv_eq_of_isSlotEquation (registry : GRuleRegistry Sig) (dt : GDetailedTr
 assignment: each holds where `s` and `t` are one time point, which the equation both have says,
 and there each of the case's constraints means what one of the context's does, and the case drops
 only copies. -/
-theorem substituteSlotCtx_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+theorem substituteSlotCtx_iff (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig)
     {s t : TimeMetaId} {ctx : Ctx Sig} (heq : ctx.any (isSlotEquation s t) = true)
     (tv : Sig.TermValuation) (iv : TimeValuation) :
     (∀ x ∈ substituteSlotCtx s t ctx, x.holds registry dt tv iv π) ↔
@@ -575,7 +579,8 @@ theorem checkSubstituteSlotReduction_cases {next : Supply} {ctx : Ctx Sig} {s t 
 /-- **`substituteSlot`, extending the valuation**: the valuations under which the context holds
 are those under which its one case does (`substituteSlotCtx_iff`), and the case's supply is the
 context's, which bounds it (`substituteSlotCtx_bounds`). -/
-theorem substituteSlot_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem substituteSlot_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx) {s t : TimeMetaId}
     {cases : List (Supply × Ctx Sig)}
     (hred : checkSubstituteSlotReduction next ctx s t = some cases)
@@ -589,7 +594,7 @@ theorem substituteSlot_extends (registry : GRuleRegistry Sig) {dt : GDetailedTra
 
 /-- **`substituteSlot` soundness**: a realized context has a realized case
 (`substituteSlot_extends`). -/
-theorem checkSubstituteSlotReduction_sound (registry : GRuleRegistry Sig)
+theorem checkSubstituteSlotReduction_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {dt : GDetailedTrace Sig} {next : Supply} (ctx : Ctx Sig) (hnext : next.Bounds ctx)
     (s t : TimeMetaId) (cases : List (Supply × Ctx Sig))
     (hred : checkSubstituteSlotReduction next ctx s t = some cases)

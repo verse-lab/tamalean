@@ -1,7 +1,7 @@
 module
 
 import Tamalean.Engine.Proof.Checker.RefutationChecker
-public import Tamalean.Engine.Normalized.Registry
+public import Tamalean.Engine.Normalized.Carrier
 public import Tamalean.Engine.Normalized.ConstraintLanguage
 public import Tamalean.Engine.Proof.Checker.Refutation
 
@@ -60,13 +60,15 @@ variable {Sig : GProtocolSignature}
   | _ => none
 
 /-- Every fact symbol the protocol can mention, in registry order. -/
-@[expose] def factSyms (registry : GRuleRegistry Sig) : List Sig.FactSym :=
+@[expose] def factSyms (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : List Sig.FactSym :=
   haveI := Sig.deqFact
   (registry.rules.flatMap fun lr =>
     (lr.rule.premises ++ lr.rule.conclusions).filterMap factSymOf).eraseDups
 
 /-- Every action symbol the protocol can mention, in registry order. -/
-@[expose] def actionSyms (registry : GRuleRegistry Sig) : List Sig.ActionSym :=
+@[expose] def actionSyms (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : List Sig.ActionSym :=
   haveI := Sig.deqAction
   (registry.rules.flatMap fun lr => lr.rule.actions.filterMap actionSymOf).eraseDups
 
@@ -156,10 +158,12 @@ inductive RedD where
 def idxFun (sig : GProtocolSignature) (f : sig.FunSym) : Option Nat :=
   sig.funSymbols.findIdx? fun g => @decide (g = f) (sig.deqFun g f)
 
-@[expose] def idxFact (registry : GRuleRegistry Sig) (s : Sig.FactSym) : Option Nat :=
+@[expose] def idxFact (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (s : Sig.FactSym) : Option Nat :=
   (factSyms registry).findIdx? fun t => @decide (t = s) (Sig.deqFact t s)
 
-@[expose] def idxAction (registry : GRuleRegistry Sig) (a : Sig.ActionSym) : Option Nat :=
+@[expose] def idxAction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (a : Sig.ActionSym) : Option Nat :=
   (actionSyms registry).findIdx? fun b => @decide (b = a) (Sig.deqAction b a)
 
 mutual
@@ -219,7 +223,8 @@ mutual
   | t :: ts => do let d ← encPat sig t; let ds ← encPatList sig ts; some (d :: ds)
 end
 
-@[expose] def encFact (registry : GRuleRegistry Sig) : GFactPattern Sig → Option FactD
+@[expose] def encFact (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : GFactPattern Sig → Option FactD
   | .In t => (encPat Sig t).map .In
   | .Out t => (encPat Sig t).map .Out
   | .Fr t => (encPat Sig t).map .Fr
@@ -231,13 +236,14 @@ end
       let as ← encPatList Sig args
       some (.proto i as)
 
-@[expose] def encFactList (registry : GRuleRegistry Sig) :
+@[expose] def encFactList (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     List (GFactPattern Sig) → Option (List FactD)
   | [] => some []
   | F :: Fs => do
       let d ← encFact registry F; let ds ← encFactList registry Fs; some (d :: ds)
 
-@[expose] def encAction (registry : GRuleRegistry Sig) : GActionPattern Sig → Option ActD
+@[expose] def encAction (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : GActionPattern Sig → Option ActD
   | .Fresh t => (encPat Sig t).map .fresh
   | .K t => (encPat Sig t).map .k
   | .KU t => (encPat Sig t).map .ku
@@ -249,13 +255,15 @@ end
 def encSort : VarSort → Nat
   | .msg => 0 | .fresh => 1 | .pub => 2
 
-def encAtom (registry : GRuleRegistry Sig) : FormulaAtom Sig → Option AtomD
+def encAtom (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : FormulaAtom Sig → Option AtomD
   | .action A i => (encAction registry A).map (.action · i.val)
   | .tLt i j => some (.tLt i.val j.val)
   | .tEq i j => some (.tEq i.val j.val)
   | .mEq a b => do let x ← encPat Sig a; let y ← encPat Sig b; some (.mEq x y)
 
-@[expose] def encFml (registry : GRuleRegistry Sig) : NNFFormula Sig → Option FmlD
+@[expose] def encFml (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : NNFFormula Sig → Option FmlD
   | .tt => some .tt
   | .ff => some .ff
   | .atom pos a => (encAtom registry a).map (.atom pos)
@@ -266,7 +274,8 @@ def encAtom (registry : GRuleRegistry Sig) : FormulaAtom Sig → Option AtomD
   | .allT i f => (encFml registry f).map (.allT i.val)
   | .exT i f => (encFml registry f).map (.exT i.val)
 
-@[expose] def encRed (registry : GRuleRegistry Sig) : Reduction Sig → Option RedD
+@[expose] def encRed (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : Reduction Sig → Option RedD
   | .splitEq a b => some (.splitEq a.val b.val)
   | .consumerCollide n chain off => do
       let x ← encPat Sig n; let cs ← chain.mapM (encFact registry)
@@ -347,7 +356,8 @@ inductive ConstraintD where
   | solved (φ : FmlD)
   deriving Inhabited, Repr
 
-@[expose] def encConstraint (registry : GRuleRegistry Sig) : Constraint Sig → Option ConstraintD
+@[expose] def encConstraint (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : Constraint Sig → Option ConstraintD
   | .formula φ => (encFml registry φ).map .formula
   | .termCondition (.isFresh t) => (encPat Sig t).map .isFresh
   | .termCondition (.isConst t) => (encPat Sig t).map .isConst
@@ -363,7 +373,8 @@ inductive ConstraintD where
   | .solved φ => (encFml registry φ).map .solved
 
 /-- Encode a context. -/
-@[expose] def encodeCtx (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Option (List ConstraintD) :=
+@[expose] def encodeCtx (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : Option (List ConstraintD) :=
   ctx.mapM (encConstraint registry)
 
 /-! ## Plans with explicit leaves
@@ -383,13 +394,14 @@ inductive LeafPlanD where
   deriving Inhabited, Repr
 
 mutual
-@[expose] def encodeLeafPlan (registry : GRuleRegistry Sig) : LeafPlan Sig → Option LeafPlanD
+@[expose] def encodeLeafPlan (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : LeafPlan Sig → Option LeafPlanD
   | .leaf h => some (.leaf h)
   | .reduce r cases => do
       let rd ← encRed registry r
       let cs ← encodeLeafPlanList registry cases
       some (.reduce rd cs)
-@[expose] def encodeLeafPlanList (registry : GRuleRegistry Sig) :
+@[expose] def encodeLeafPlanList (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     List (LeafPlan Sig) → Option (List LeafPlanD)
   | [] => some []
   | p :: ps => do
@@ -406,12 +418,13 @@ rule of its node is one of the registry's (`Constraint.RuleIn`). -/
 /-- **The registry's tables have every symbol**: every fact symbol and every action symbol of the
 signature occurs in one of its rules (`factSyms`, `actionSyms`).  The frontend's models have it:
 their symbol enums are their rules' symbols.  Decided once per model. -/
-@[expose] def TablesComplete (registry : GRuleRegistry Sig) : Prop :=
+@[expose] def TablesComplete (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop :=
   (∀ s : Sig.FactSym, s ∈ factSyms registry) ∧ (∀ a : Sig.ActionSym, a ∈ actionSyms registry)
 
 /-- The constraint is no node, or its rule is one of the registry's: the rule of a step a
 constraint names is transported as its index there. -/
-@[expose] def Constraint.RuleIn (registry : GRuleRegistry Sig) : Constraint Sig → Prop
+@[expose] def Constraint.RuleIn (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : Constraint Sig → Prop
   | .node _ n => n.rule ∈ registry.rules
   | _ => True
 
@@ -472,7 +485,7 @@ private theorem mapM_eq_some {α β : Type} {f : α → Option β} {g : α → �
 
 section Tables
 
-variable {registry : GRuleRegistry Sig} (ht : TablesComplete registry)
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] (ht : TablesComplete registry)
 include ht
 
 /-- **A fact encodes**, where the tables have every symbol. -/
@@ -578,7 +591,8 @@ end Tables
 
 mutual
 /-- **A plan with explicit leaves encodes**, where the tables have every symbol. -/
-theorem encodeLeafPlan_isSome {registry : GRuleRegistry Sig} (ht : TablesComplete registry) :
+theorem encodeLeafPlan_isSome {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (ht : TablesComplete registry) :
     (lp : LeafPlan Sig) → (encodeLeafPlan registry lp).isSome = true
   | .leaf _ => rfl
   | .reduce r cases => by
@@ -586,7 +600,8 @@ theorem encodeLeafPlan_isSome {registry : GRuleRegistry Sig} (ht : TablesComplet
         eq_some_getD (encodeLeafPlanList_isSome ht cases)]
       rfl
 /-- Companion of `encodeLeafPlan_isSome`. -/
-theorem encodeLeafPlanList_isSome {registry : GRuleRegistry Sig} (ht : TablesComplete registry) :
+theorem encodeLeafPlanList_isSome {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (ht : TablesComplete registry) :
     (lps : List (LeafPlan Sig)) → (encodeLeafPlanList registry lps).isSome = true
   | [] => rfl
   | lp :: lps => by

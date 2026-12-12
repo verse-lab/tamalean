@@ -63,7 +63,7 @@ theorem GStep.mem_conclusion {step : GStep Sig} {f : GFact Sig} :
 
 /-- A step's conclusions are available in its post-state: linear conclusions join the linear
 multiset, persistent ones the persistent set. -/
-theorem GTransition.conclusion_mem {registry : GRuleRegistry Sig}
+theorem GTransition.conclusion_mem {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {s s' : GState Sig} {ra : GStep Sig} (h : GTransition registry s ra s')
     {f : GFact Sig} (hf : f ∈ ra.conclusion) : f ∈ s' := by
   cases h with
@@ -80,19 +80,22 @@ theorem GTransition.conclusion_mem {registry : GRuleRegistry Sig}
 -- Transition inversion
 -- ============================================================================
 
-theorem GTransition.rule_mem {registry : GRuleRegistry Sig} {s s' : GState Sig}
+theorem GTransition.rule_mem {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {s s' : GState Sig}
     {ra : GStep Sig} (h : GTransition registry s ra s') :
     ra.lawfulRule ∈ registry.rules := by
   cases h; assumption
 
-theorem GTransition.side {registry : GRuleRegistry Sig} {s s' : GState Sig}
+theorem GTransition.side {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {s s' : GState Sig}
     {ra : GStep Sig} (h : GTransition registry s ra s') :
     ra.sideConditionsHold := by
   cases h; assumption
 
 /-- All premises of a step are available in its pre-state: linear premises are
 part of the linear state, persistent premises are in the persistent set. -/
-theorem GTransition.premise_avail {registry : GRuleRegistry Sig} {s s' : GState Sig}
+theorem GTransition.premise_avail {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {s s' : GState Sig}
     {ra : GStep Sig} (h : GTransition registry s ra s') :
     ∀ f ∈ ra.premise, f ∈ s := by
   cases h with
@@ -111,7 +114,8 @@ theorem GTransition.premise_avail {registry : GRuleRegistry Sig} {s s' : GState 
 -- Trace decomposition and fact origination
 -- ============================================================================
 
-private theorem GSteps.nil_inv_aux {registry : GRuleRegistry Sig} {s₀ s : GState Sig}
+private theorem GSteps.nil_inv_aux {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {s₀ s : GState Sig}
     {dt : GDetailedTrace Sig} (h : GSteps registry s₀ dt s) :
     dt = [] → s = s₀ := by
   cases h with
@@ -119,11 +123,12 @@ private theorem GSteps.nil_inv_aux {registry : GRuleRegistry Sig} {s₀ s : GSta
   | ext h1 h2 => intro heq; exact absurd heq (by simp)
 
 /-- Inversion: a run of the empty trace stays put. -/
-theorem GSteps.nil_inv {registry : GRuleRegistry Sig} {s₀ s : GState Sig}
+theorem GSteps.nil_inv {registry : GRuleRegistry Sig} [RegistryCarrier registry] {s₀ s : GState Sig}
     (h : GSteps registry s₀ [] s) : s = s₀ :=
   h.nil_inv_aux rfl
 
-private theorem GSteps.snoc_inv_aux {registry : GRuleRegistry Sig} {s₀ s : GState Sig}
+private theorem GSteps.snoc_inv_aux {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {s₀ s : GState Sig}
     {dt : GDetailedTrace Sig} (h : GSteps registry s₀ dt s) :
     ∀ {tr : GDetailedTrace Sig} {ra : GStep Sig}, dt = tr ++ [ra] →
     ∃ s', GSteps registry s₀ tr s' ∧ GTransition registry s' ra s := by
@@ -137,7 +142,8 @@ private theorem GSteps.snoc_inv_aux {registry : GRuleRegistry Sig} {s₀ s : GSt
 
 /-- Inversion: a run of `tr ++ [ra]` is a run of `tr` followed by one
 transition for `ra`. -/
-theorem GSteps.snoc_inv {registry : GRuleRegistry Sig} {s₀ s : GState Sig}
+theorem GSteps.snoc_inv {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {s₀ s : GState Sig}
     {tr : GDetailedTrace Sig} {ra : GStep Sig}
     (h : GSteps registry s₀ (tr ++ [ra]) s) :
     ∃ s', GSteps registry s₀ tr s' ∧ GTransition registry s' ra s :=
@@ -145,7 +151,7 @@ theorem GSteps.snoc_inv {registry : GRuleRegistry Sig} {s₀ s : GState Sig}
 
 /-- Decompose a run at index `i`: the prefix of length `i` reaches some state
 from which the `i`-th step makes a transition. -/
-theorem GSteps.decompose {registry : GRuleRegistry Sig} {s₀ : GState Sig}
+theorem GSteps.decompose {registry : GRuleRegistry Sig} [RegistryCarrier registry] {s₀ : GState Sig}
     {dt : GDetailedTrace Sig} : ∀ {s : GState Sig}, GSteps registry s₀ dt s →
     ∀ {i : Nat}, (hi : i < dt.length) →
     ∃ s₁ s₂, GSteps registry s₀ (dt.take i) s₁ ∧ GTransition registry s₁ dt[i] s₂ := by
@@ -170,7 +176,8 @@ theorem GSteps.decompose {registry : GRuleRegistry Sig} {s₀ : GState Sig}
 
 /-- A fact in the reached state is either initial or was concluded by some
 step of the run. -/
-theorem GSteps.mem_origin {registry : GRuleRegistry Sig} {s₀ : GState Sig}
+theorem GSteps.mem_origin {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {s₀ : GState Sig}
     {dt : GDetailedTrace Sig} : ∀ {s : GState Sig}, GSteps registry s₀ dt s →
     ∀ {f : GFact Sig}, f ∈ s →
     f ∈ s₀ ∨ ∃ j, ∃ hj : j < dt.length, f ∈ dt[j].conclusion := by
@@ -213,7 +220,8 @@ theorem GSteps.mem_origin {registry : GRuleRegistry Sig} {s₀ : GState Sig}
 /-- **Fact origination**: a fact available after the first `i` steps was
 concluded by an earlier step `j < i` whose rule is registered and whose side
 conditions hold. -/
-theorem fact_origin {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem fact_origin {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {i : Nat} {s₁ : GState Sig}
     (hpre : GSteps registry initialState (dt.take i) s₁)
     {f : GFact Sig} (hf : f ∈ s₁) :
@@ -233,7 +241,8 @@ theorem fact_origin {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
 /-- **Action origination**: an action observed at index `i` was emitted by the
 step at `i`; that step's rule is registered, its side conditions hold, and its
 premises were available in the state reached by the first `i` steps. -/
-theorem actionAtIdx_origin {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem actionAtIdx_origin {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {a : GAction Sig} {i : Nat}
     (h : dt.actionAtIdx a i) :
     ∃ hi : i < dt.length, a ∈ dt[i].label ∧
@@ -246,7 +255,7 @@ theorem actionAtIdx_origin {registry : GRuleRegistry Sig} {dt : GDetailedTrace S
   exact ⟨hi, hmem, ht.rule_mem, ht.side, s₁, hpre, ht.premise_avail⟩
 
 /-- Every step (by index) of a valid trace fired a registered rule. -/
-theorem GRuleRegistry.rule_mem_of_traces {registry : GRuleRegistry Sig}
+theorem GRuleRegistry.rule_mem_of_traces {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {dt : GDetailedTrace Sig} (h : registry.DetailedTraces dt) {k : Nat} (hk : k < dt.length) :
     dt[k].lawfulRule ∈ registry.rules := by
   obtain ⟨sf, hsteps⟩ := h
@@ -254,14 +263,16 @@ theorem GRuleRegistry.rule_mem_of_traces {registry : GRuleRegistry Sig}
   exact ht.rule_mem
 
 /-- Every step occurring in a valid trace fired a registered rule. -/
-theorem GRuleRegistry.rule_mem_of_mem {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem GRuleRegistry.rule_mem_of_mem {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {ra : GStep Sig} (hra : ra ∈ dt) :
     ra.lawfulRule ∈ registry.rules := by
   obtain ⟨k, hk, hke⟩ := List.mem_iff_getElem.mp hra
   exact hke ▸ registry.rule_mem_of_traces htr hk
 
 /-- A fact the step at `j` concluded is available after the first `j + 1` steps. -/
-theorem avail_after {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem avail_after {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {j : Nat} (hj : j < dt.length) {f : GFact Sig}
     (hf : f ∈ (dt[j]'hj).conclusion) :
     ∃ s, GSteps registry initialState (dt.take (j + 1)) s ∧ f ∈ s := by

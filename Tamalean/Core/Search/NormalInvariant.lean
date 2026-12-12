@@ -188,7 +188,8 @@ the checker writes it: pieces in front of the context, written in normal form (`
 substitution, with the definition in front in normal form and each constraint it changes written
 in normal form (`Constraint.substituteNormal`), less the definition where it goes; a replacement, which adds what it adds in normal
 form and keeps some constraints of the context. -/
-theorem ReductionCase.normal {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem ReductionCase.normal {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {c : Supply × Ctx Sig}
     (h : ReductionCase registry sources next ctx c) (hctx : Ctx.Normal registry.theory ctx) :
     Ctx.Normal registry.theory c.2 := by
@@ -210,7 +211,8 @@ theorem ReductionCase.normal {registry : GRuleRegistry Sig} [RegistryEvidence re
 /-- **Every case of a reduction in the scope, of a context in normal form, is in normal form**: a
 case of the framework (`ReductionCase.normal`), or a marking, which writes its condition in normal
 form in front of the context. -/
-theorem CaseOf.normal {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem CaseOf.normal {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {c : Supply × Ctx Sig} (h : CaseOf registry sources next ctx r c)
     (hctx : Ctx.Normal registry.theory ctx) : Ctx.Normal registry.theory c.2 := by
@@ -221,7 +223,8 @@ theorem CaseOf.normal {registry : GRuleRegistry Sig} [RegistryEvidence registry]
 
 /-- **A case of a premise source of a context in normal form is in normal form**: it puts the
 source's case in front of the context, written in normal form (`GraphSource.caseAt`). -/
-theorem PremiseImported.normal {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem PremiseImported.normal {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {c : Supply × Ctx Sig}
     (h : PremiseImported registry sources next ctx c) (hctx : Ctx.Normal registry.theory ctx) :
     Ctx.Normal registry.theory c.2 := by
@@ -233,7 +236,8 @@ contexts of a plan and of the search (`Reached`), where the tables of variants h
 (`TableLaws`), over every carrier: every case of a reduction in the scope is one of the
 framework's or a case of a premise source (`checkReductionFromG_decompositionP`), each of which
 keeps normal form (`ReductionCase.normal`, `PremiseImported.normal`). -/
-theorem Reached.normal {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem Reached.normal {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} (ht : TableLaws registry)
     (h₀ : Ctx.Normal registry.theory ctx₀)
     (h : Reached registry D ctx₀ ctx) : Ctx.Normal registry.theory ctx := by

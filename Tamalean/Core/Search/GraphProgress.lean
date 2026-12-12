@@ -48,7 +48,8 @@ variable {Sig : GProtocolSignature}
 
 /-- **`equated` is equality of normal values**: two patterns are `equated` exactly when, after the
 definitions, they have one normal form at every valuation. -/
-theorem equated_iff_eval (registry : GRuleRegistry Sig) (defs : List (TermMetaId × Sig.GTermPattern))
+theorem equated_iff_eval (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (defs : List (TermMetaId × Sig.GTermPattern))
     (k : Nat) (a b : Sig.GTermPattern) :
     equated registry defs k a b = true ↔ ∀ tv : Sig.TermValuation,
       registry.theory.normTerm ((resolveN defs k a).eval tv) =
@@ -67,7 +68,7 @@ theorem equated_iff_eval (registry : GRuleRegistry Sig) (defs : List (TermMetaId
 
 /-- **`equated` reads a term of a node's fact as the engine reads it like the term itself**: the
 two have one normal value at every valuation (`normTerm_eval_normNodeTerm`). -/
-theorem equated_normNodeTerm (registry : GRuleRegistry Sig)
+theorem equated_normNodeTerm (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (defs : List (TermMetaId × Sig.GTermPattern)) (k : Nat) (a b : Sig.GTermPattern) :
     equated registry defs k (normNodeTerm registry.theory a) b = equated registry defs k a b := by
   apply Bool.eq_iff_iff.mpr
@@ -81,7 +82,7 @@ theorem equated_normNodeTerm (registry : GRuleRegistry Sig)
   simp only [key]
 
 /-- `equated_normNodeTerm`, at the right side. -/
-theorem equated_normNodeTerm_right (registry : GRuleRegistry Sig)
+theorem equated_normNodeTerm_right (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (defs : List (TermMetaId × Sig.GTermPattern)) (k : Nat) (a b : Sig.GTermPattern) :
     equated registry defs k a (normNodeTerm registry.theory b) = equated registry defs k a b := by
   apply Bool.eq_iff_iff.mpr
@@ -97,7 +98,7 @@ theorem equated_normNodeTerm_right (registry : GRuleRegistry Sig)
 /-- **An equation as the checker writes it is equated exactly where the equation is**: it is the
 equation, or the equation of the engine's readings of its sides (`Constraint.toNormal_eqTerm`),
 which evaluate as the sides do. -/
-theorem equated_of_toNormal_eqTerm (registry : GRuleRegistry Sig)
+theorem equated_of_toNormal_eqTerm (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (defs : List (TermMetaId × Sig.GTermPattern)) (k : Nat) {a b a' b' : Sig.GTermPattern}
     (h : (Constraint.eqTerm a b).toNormal registry.theory = Constraint.eqTerm a' b') :
     equated registry defs k a' b' = equated registry defs k a b := by
@@ -138,13 +139,15 @@ theorem orElse_eq_some_cases {α : Type} {o : Option α} {g : Unit → Option α
   | none => exact .inr ⟨rfl, h⟩
   | some b => exact .inl h
 
-theorem equationFailure_eq_some {registry : GRuleRegistry Sig} {v : View Sig} {ctx : Ctx Sig}
+theorem equationFailure_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {v : View Sig} {ctx : Ctx Sig}
     {f : Failure Sig} (h : equationFailure registry v ctx = some f) : ∃ g, f = .equations g := by
   unfold equationFailure at h
   obtain ⟨g, -, rfl⟩ := Option.map_eq_some_iff.mp h
   exact ⟨g, rfl⟩
 
-theorem classFailure_eq_some {registry : GRuleRegistry Sig} {v : View Sig} {f : Failure Sig}
+theorem classFailure_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {v : View Sig} {f : Failure Sig}
     (h : classFailure registry v = some f) :
     (∃ R R' s t, f = .graph (.twoRules R R' s t)) ∨ ∃ R s t, f = .graph (.twoInstances R s t) := by
   rw [classFailure_eq] at h
@@ -190,27 +193,31 @@ theorem supplyFailure_eq_some {v : View Sig} {raw : Ctx Sig}
   obtain ⟨g, -, rfl⟩ := Option.map_eq_some_iff.mp h
   exact ⟨g, rfl⟩
 
-theorem actionFailure_eq_some {registry : GRuleRegistry Sig} {v : View Sig} {ctx : Ctx Sig}
+theorem actionFailure_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {v : View Sig} {ctx : Ctx Sig}
     {f : Failure Sig} (h : actionFailure registry v ctx = some f) : ∃ g, f = .goal (.action g) := by
   rw [actionFailure_eq] at h
   obtain ⟨g, -, rfl⟩ := Option.map_eq_some_iff.mp h
   exact ⟨g, rfl⟩
 
-theorem explainedFailure_eq_some {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem explainedFailure_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {v : View Sig} {ctx : Ctx Sig} {cert : Certificate Sig} {f : Failure Sig}
     (h : explainedFailure registry D v ctx cert = some f) : ∃ g, f = .goal (.attacker g) := by
   rw [explainedFailure_eq] at h
   obtain ⟨g, -, rfl⟩ := Option.map_eq_some_iff.mp h
   exact ⟨g, rfl⟩
 
-theorem formulaFailure_eq_some {registry : GRuleRegistry Sig} {lemmas : List (NNFFormula Sig)}
+theorem formulaFailure_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {lemmas : List (NNFFormula Sig)}
     {ctx : Ctx Sig} {next : Supply} {f : Failure Sig}
     (h : formulaFailure registry lemmas ctx next = some f) : ∃ g, f = .goal (.formula g) := by
   rw [formulaFailure_eq] at h
   obtain ⟨g, -, rfl⟩ := Option.map_eq_some_iff.mp h
   exact ⟨g, rfl⟩
 
-theorem pairingFailure_eq_some {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem pairingFailure_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {r : Resolved Sig} {f : Failure Sig}
     (h : pairingFailure registry D ctx r = some f) : ∃ g, f = .normalForm g := by
   rw [pairingFailure_eq] at h
@@ -219,14 +226,16 @@ theorem pairingFailure_eq_some {registry : GRuleRegistry Sig} {D : CriteriaData 
   · obtain ⟨g, -, rfl⟩ := Option.map_eq_some_iff.mp h
     exact ⟨_, rfl⟩
 
-theorem mergeFailure_eq_some {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem mergeFailure_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {v : View Sig} {ctx : Ctx Sig} {r : Resolved Sig} {f : Failure Sig}
     (h : mergeFailure registry D v ctx r = some f) : ∃ g, f = .normalForm g := by
   rw [mergeFailure_eq] at h
   obtain ⟨g, -, rfl⟩ := Option.map_eq_some_iff.mp h
   exact ⟨_, rfl⟩
 
-theorem orderFailure_eq_some {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem orderFailure_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {v : View Sig} {ctx : Ctx Sig} {r : Resolved Sig} {f : Failure Sig}
     (h : orderFailure registry D v ctx r = some f) : ∃ g, f = .normalForm g := by
   rw [orderFailure_eq] at h
@@ -238,7 +247,8 @@ theorem orderFailure_eq_some {registry : GRuleRegistry Sig} {D : CriteriaData Si
 /-- **The condition of the solved check a failure comes from**, read on the context as the check
 reads it: the first six conditions in their order, each earlier one passed, and of the others the
 kind of failure they report. -/
-theorem firstFailure_eq_some {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem firstFailure_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {f : Failure Sig} (h : firstFailure registry D lemmas ctx cert next = some f) :
     equationFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx))
@@ -294,7 +304,7 @@ theorem firstFailure_eq_some {registry : GRuleRegistry Sig} {D : CriteriaData Si
 
 /-- **The failure of an open leaf is its first condition's**, with the certificate its path
 gives. -/
-theorem firstFailure_of_leafFailure {registry : GRuleRegistry Sig}
+theorem firstFailure_of_leafFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {f : Failure Sig}
     (h : leafFailure registry D lemmas l = .ok (some f)) :
     ∃ cert, certificate registry l = .ok cert ∧
@@ -341,7 +351,8 @@ theorem TimeMetaId.eq_of_val_eq : ∀ {a b : TimeMetaId}, a.val = b.val → a = 
   | ⟨_⟩, ⟨_⟩, rfl => rfl
 
 /-- **No two rules at one slot of an open leaf**: the syntactic closer reads its nodes. -/
-theorem rule_eq_of_leafCloses {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem rule_eq_of_leafCloses {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     (hopen : leafCloses registry ctx = false) {n n' : Checker.Node Sig} {s : TimeMetaId}
     (h : Constraint.node s n ∈ ctx) (h' : Constraint.node s n' ∈ ctx) :
     n.rule = n'.rule := by
@@ -473,7 +484,8 @@ theorem exists_split_of_ne {α : Type} {x y : α} :
 
 /-- **`nodeEqMove?` proposes `nodeEq`** on two slots where a pair of nodes has patterns at a
 parameter that the definitions do not equate. -/
-theorem nodeEqMove?_eq_some {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem nodeEqMove?_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {defs : List (TermMetaId × Sig.GTermPattern)} {s t : TimeMetaId} {a b : Checker.Node Sig}
     {x : TermMetaId} (hab : (a, b) ∈ nodePairs ctx s t) (hx : x ∈ a.rule.rule.params)
     (hne : equated registry defs (defs.length + 1) (a.σ x) (b.σ x) = false) :
@@ -496,7 +508,8 @@ theorem nodeEqMove?_eq_some {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 
 /-- `nodeEq` on a pair of instances of one step that `nodeEqMove?` proposes is an instance
 move. -/
-theorem nodeEq_mem_nodeEqMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {s t : TimeMetaId}
+theorem nodeEq_mem_nodeEqMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {s t : TimeMetaId}
     (hpair : (s, t) ∈ identifiedInstances ctx)
     (hm : nodeEqMove? registry ctx (ctxDefs registry.theory (readCtx ctx)) s t =
       some (.nodeEq s t)) :
@@ -513,7 +526,8 @@ theorem nodeEq_mem_nodeEqMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {s
 /-- **The checker's `nodeEq` on a pair of instances of one step**, with nodes of one rule at each
 pair: one case, which adds the equations of their parameters; where one of them is not in the
 expansion yet, the collision tier takes it, with progress, or its case closes. -/
-theorem collisionCases_nodeEq {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem collisionCases_nodeEq {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {next : Supply} {ctx : Ctx Sig} {s t : TimeMetaId} {a b : Checker.Node Sig} {x : TermMetaId}
     (hcls : s = t ∨ classRep (slotClasses ctx) s.val = classRep (slotClasses ctx) t.val)
     (hab : (a, b) ∈ nodePairs ctx s t) (hrule : ∀ p ∈ nodePairs ctx s t, p.1.rule = p.2.rule)
@@ -551,7 +565,7 @@ theorem collisionCases_nodeEq {registry : GRuleRegistry Sig} {D : CriteriaData S
   · simp [hp]
 
 /-- A move a substitution proposes supplies no data. -/
-theorem dataChecked_of_substitutionMove? {registry : GRuleRegistry Sig}
+theorem dataChecked_of_substitutionMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig} {next : Supply}
     {m : Reduction Sig × List (Supply × Ctx Sig)} (h : substitutionMove? registry D ctx next = some m) :
     m.1.dataChecked = true := by
@@ -576,7 +590,8 @@ theorem dataChecked_of_substitutionMove? {registry : GRuleRegistry Sig}
 
 /-- The solution of an equation in a group the search proposes has data that apply no destructor
 and are well formed. -/
-theorem dataChecked_of_groupSolveMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem dataChecked_of_groupSolveMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : groupSolveMove? registry ctx next = some m) : m.1.dataChecked = true := by
   unfold groupSolveMove? at h
@@ -613,7 +628,8 @@ theorem mem_of_mem_dedupFirstAux {α β : Type} [BEq α] {x : α × β} :
         · exact List.mem_cons_of_mem _ (mem_of_mem_dedupFirstAux h)
 
 /-- **The collision moves supply no data**: none is an instance. -/
-theorem dataChecked_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem dataChecked_of_mem_collisionMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {next : Supply} {b : Bool} {r : Reduction Sig} (h : r ∈ collisionMoves registry ctx next b) :
     r.dataChecked = true := by
   simp only [collisionMoves, List.mem_append] at h
@@ -675,7 +691,7 @@ theorem dataChecked_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : 
 
 /-- **A collision move the search takes is a move**: `acceptedMoves` takes the first collision
 move it accepts, alone, where no substitution comes first, and none of these supplies data. -/
-theorem acceptedMoves_ne_nil_of_collision {registry : GRuleRegistry Sig}
+theorem acceptedMoves_ne_nil_of_collision {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hr : r ∈ collisionMoves registry ctx next D.eagerSubstitution)
@@ -722,7 +738,8 @@ the leaf's definitions do not equate, give a move**: `nodeEq` on their slots, wh
 collision tier proposes (the nodes at the two slots have one rule: two rules at one slot are
 closed); its case adds the equation of the two patterns, which the leaf does not have, since it
 passed the condition on equations. -/
-theorem acceptedMoves_ne_nil_of_nodes {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem acceptedMoves_ne_nil_of_nodes {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {l : OpenLeaf Sig}
     {cert : Certificate Sig} {u w : TimeMetaId} {a b : Checker.Node Sig} {x : TermMetaId}
     (hopen : leafCloses registry l.ctx = false)
@@ -763,14 +780,16 @@ theorem acceptedMoves_ne_nil_of_nodes {registry : GRuleRegistry Sig} {D : Criter
     cases this
   have hmove := nodeEqMove?_eq_some hab hx hne
   have hmem := nodeEq_mem_nodeEqMoves hpair hmove
-  obtain ⟨cases, hc⟩ := collisionCases_nodeEq (D := D) (next := l.next) hcls hab
+  obtain ⟨cases, hc⟩ := collisionCases_nodeEq (registry := registry)
+    (D := D) (next := l.next) hcls hab
     hrule hx hdiff hnew
   exact acceptedMoves_ne_nil_of_collision
     (by simp only [collisionMoves, List.mem_append, hmem, true_or, or_true]) hc
 
 /-- **Two instances the check reads at one class, of one rule**, as it reports them: two steps of
 the view in one class, of one rule, at which `sameInstance` fails. -/
-theorem classFailure_twoInstances {registry : GRuleRegistry Sig} {v : View Sig}
+theorem classFailure_twoInstances {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {v : View Sig}
     {R : GLawfulProtocolRule Sig} {s t : TimeMetaId}
     (h : classFailure registry v = some (.graph (.twoInstances R s t))) :
     ∃ e₁ e₂, (e₁, e₂) ∈ unorderedPairs v.steps ∧ e₁.1 = e₂.1 ∧ e₁.2.1 = e₂.2.1 ∧
@@ -795,7 +814,8 @@ theorem classFailure_twoInstances {registry : GRuleRegistry Sig} {v : View Sig}
 
 /-- Two instances of one rule are reported by the condition on classes and instances, after the
 condition on equations. -/
-theorem classFailure_of_twoInstances {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem classFailure_of_twoInstances {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {R : GLawfulProtocolRule Sig} {s t : TimeMetaId}
     (h : firstFailure registry D lemmas ctx cert next = some (.graph (.twoInstances R s t))) :
@@ -819,6 +839,7 @@ patterns differ, and the two nodes are a pair of instances of one step: at one s
 twice, or at two of one class, in the order of their numbers.  So `nodeEq` on them is a move
 (`acceptedMoves_ne_nil_of_nodes`). -/
 theorem acceptedMoves_ne_nil_of_twoInstances {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {R : GLawfulProtocolRule Sig}
     {s t : TimeMetaId} (hopen : leafCloses registry l.ctx = false)
@@ -897,7 +918,8 @@ theorem acceptedMoves_ne_nil_of_twoInstances {registry : GRuleRegistry Sig}
 /-! ## A negated equation whose sides are equated -/
 
 /-- A negated equation is reported by the condition on equations only. -/
-theorem equationFailure_of_disequation {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem equationFailure_of_disequation {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {a b : Sig.GTermPattern}
     (h : firstFailure registry D lemmas ctx cert next = some (.equations (.disequation a b))) :
@@ -913,7 +935,7 @@ theorem equationFailure_of_disequation {registry : GRuleRegistry Sig} {D : Crite
   · rcases h with ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, h⟩ | ⟨_, h⟩ <;> cases h
 
 /-- The sides of an equation `equated` reads as one are equal open terms after the definitions. -/
-theorem openEq_of_equated {registry : GRuleRegistry Sig}
+theorem openEq_of_equated {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {defs : List (TermMetaId × Sig.GTermPattern)} {k : Nat} {a b : Sig.GTermPattern}
     (h : equated registry defs k a b = true) :
     openEq registry.theory (resolveN defs k a) (resolveN defs k b) = true := by
@@ -926,7 +948,8 @@ theorem openEq_of_equated {registry : GRuleRegistry Sig}
 
 /-- **A negated equation whose sides the check finds `equated` is closed by `openContra`**, which
 compares them after the same definitions. -/
-theorem openContra_of_disequation {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem openContra_of_disequation {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {cert : Certificate Sig} {a b : Sig.GTermPattern}
     (h : equationFailure registry (View.of registry ctx cert) ctx =
       some (.equations (.disequation a b))) : openContra registry ctx = true := by
@@ -958,7 +981,7 @@ theorem openContra_of_disequation {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 
 /-- **No open leaf has a negated equation whose sides the check finds `equated`**: `openContra`,
 which the leaf test runs on the expansion, closes it (`openContra_of_disequation`). -/
-theorem leafFailure_ne_disequation {registry : GRuleRegistry Sig}
+theorem leafFailure_ne_disequation {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} (hopen : leafCloses registry l.ctx = false)
     (a b : Sig.GTermPattern) :
@@ -975,7 +998,8 @@ theorem leafFailure_ne_disequation {registry : GRuleRegistry Sig}
 /-! ## The instance of a node, as the check reads it -/
 
 /-- **A slot with a node has a step** in the view the check reads. -/
-theorem stepAt_isSome_of_node {registry : GRuleRegistry Sig} {X : Ctx Sig}
+theorem stepAt_isSome_of_node {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig}
     {cert : Certificate Sig} {u : TimeMetaId} {N : Checker.Node Sig}
     (hN : Constraint.node u N ∈ X) :
     ((View.of registry (readCtx X) (cert.withNodes X)).stepAt u).isSome = true := by
@@ -988,7 +1012,8 @@ theorem stepAt_isSome_of_node {registry : GRuleRegistry Sig} {X : Ctx Sig}
 
 /-- A negated action logged by its slot's step is reported by the condition on observed actions,
 after those on equations and on classes. -/
-theorem actionFailure_of_negatedLogged {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem actionFailure_of_negatedLogged {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {A : GActionPattern Sig} {s : TimeMetaId}
     (h : firstFailure registry D lemmas ctx cert next = some (.goal (.action (.negatedLogged A s)))) :
@@ -1009,7 +1034,8 @@ theorem actionFailure_of_negatedLogged {registry : GRuleRegistry Sig} {D : Crite
 /-- **What the condition on observed actions reports of a negated action**: it is a constraint of
 the leaf as the check reads it, and its slot's step logs it; or the slot's class has no step, and
 the leaf observes in the class an action that is the negated action after the definitions. -/
-theorem actionFailure_negatedLogged {registry : GRuleRegistry Sig} {v : View Sig} {ctx : Ctx Sig}
+theorem actionFailure_negatedLogged {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {v : View Sig} {ctx : Ctx Sig}
     {A : GActionPattern Sig} {s : TimeMetaId}
     (h : actionFailure registry v ctx = some (.goal (.action (.negatedLogged A s)))) :
     Constraint.formula (.atom false (.action A s)) ∈ ctx ∧
@@ -1123,7 +1149,7 @@ leaf observes in it an action that is the negated one after the definitions (who
 action is observed at its slot as an action of one normal form with it after the definitions
 (`actionsObserved_of_actionsUnified`); `openContra` compares the observation with the negated
 action modulo the theory after the same definitions. -/
-theorem openContra_of_negatedLogged {registry : GRuleRegistry Sig}
+theorem openContra_of_negatedLogged {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {A : GActionPattern Sig} {s : TimeMetaId}
     (hau : ActionsUnified registry.theory l.ctx)

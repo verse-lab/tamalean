@@ -6,7 +6,7 @@ import Tamalean.Engine.Proof.Matching.MatchSound
 import Tamalean.Engine.Proof.Sources.ConsumeBridge
 import Tamalean.Engine.Normalized.Freshness
 import Tamalean.Engine.Syntax.Attacker
-import Tamalean.Engine.Normalized.Registry
+import Tamalean.Engine.Normalized.Carrier
 public import Tamalean.Engine.Syntax.Formula
 public import Tamalean.Engine.Syntax.Rule
 

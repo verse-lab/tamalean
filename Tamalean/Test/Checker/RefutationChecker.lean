@@ -24,6 +24,7 @@ example :
     let A : GActionPattern Sig := .KU t
     let ctx : Ctx Sig := [.observed A ⟨0⟩]
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.pub Sig] }
+    letI : RegistryCarrier registry := .free registry
     caseCtxs (actionOriginBranches registry (Supply.ofCtx ctx) ctx A ⟨0⟩) =
       [[.node ⟨0⟩ ⟨AttackerRules.pub Sig, [t]⟩,
         .termCondition (.isConst t), .observed A ⟨0⟩, .observed A ⟨0⟩]] := by
@@ -45,8 +46,8 @@ example (f : Sig.FunSym) :
         constructorStructural_sound := by simp
         argwise := fun _ => false
         argwise_sound := by simp }
-    let registry : GRuleRegistry Sig :=
-      { rules := [AttackerRules.isend Sig], theory := theory }
+    let registry : GRuleRegistry Sig := { rules := [AttackerRules.isend Sig] }
+    letI : RegistryCarrier registry := ⟨theory⟩
     caseCtxs (actionOriginBranches registry (Supply.ofCtx ctx) ctx A ⟨0⟩) =
       [([.node ⟨0⟩ ⟨AttackerRules.isend Sig, [t]⟩, .observed A ⟨0⟩,
           .observed (.KU t) ⟨1⟩, .ltIdx ⟨1⟩ ⟨0⟩] : Ctx Sig).map (Constraint.toNormal theory)
@@ -63,6 +64,7 @@ example (f : Sig.FunSym) :
     let A : GActionPattern Sig := .KU t
     let ctx : Ctx Sig := [.observed A ⟨0⟩]
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.pub Sig] }
+    letI : RegistryCarrier registry := .free registry
     caseCtxs (actionOriginBranches registry (Supply.ofCtx ctx) ctx A ⟨0⟩) =
       [[.node ⟨0⟩ ⟨AttackerRules.pub Sig, [x]⟩,
         .termCondition (.isConst x), .observed (.KU x) ⟨0⟩,
@@ -81,8 +83,8 @@ example :
         constructorStructural_sound := by simp
         argwise := fun _ => false
         argwise_sound := by simp }
-    let registry : GRuleRegistry Sig :=
-      { rules := [AttackerRules.pub Sig], theory := theory }
+    let registry : GRuleRegistry Sig := { rules := [AttackerRules.pub Sig] }
+    letI : RegistryCarrier registry := ⟨theory⟩
     caseCtxs (actionOriginBranches registry (Supply.ofCtx ctx) ctx A ⟨0⟩) =
       [[.node ⟨0⟩ ⟨AttackerRules.pub Sig, [t]⟩,
         .termCondition (.isConst t), .observed A ⟨0⟩, .observed A ⟨0⟩]] := by
@@ -93,7 +95,8 @@ argument-wise at every symbol: the reductions that add a node decompose the equa
 node's pattern with its goal at every symbol (`GTheory.splitsAt`), and `decomposeTermEq` applies
 to every application (`sharpTermGate`).  So the models without an equational builtin keep the
 branch bodies they had. -/
-example (registry : GRuleRegistry Sig) (f : Sig.FunSym) (as : List Sig.GTermPattern)
+example (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (f : Sig.FunSym) (as : List Sig.GTermPattern)
     (h : registry.theory = GTheory.free Sig) :
     registry.theory.splitsAt f = true ∧ sharpTermGate registry (.func f as) = true := by
   refine ⟨by rw [h]; rfl, ?_⟩
@@ -112,6 +115,7 @@ example :
     let A : GActionPattern Sig := .K t
     let ctx : Ctx Sig := [.observed A ⟨0⟩]
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.isend Sig] }
+    letI : RegistryCarrier registry := .free registry
     caseCtxs (actionOriginBranches registry (Supply.ofCtx ctx) ctx A ⟨0⟩) =
       [[.node ⟨0⟩ ⟨AttackerRules.isend Sig, [t]⟩, .observed (.K t) ⟨0⟩,
         .observed (.KU t) ⟨1⟩, .ltIdx ⟨1⟩ ⟨0⟩, .observed A ⟨0⟩]] := by
@@ -122,6 +126,7 @@ example :
     let A : GActionPattern Sig := .K t
     let ctx : Ctx Sig := [.observed A ⟨0⟩]
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.isend Sig] }
+    letI : RegistryCarrier registry := .free registry
     (caseCtxs (actionOriginBranches registry (Supply.ofCtx ctx) ctx A ⟨0⟩)).map Ctx.expand =
       [[.observed (.K t) ⟨0⟩, .observed (.KU t) ⟨1⟩, .ltIdx ⟨1⟩ ⟨0⟩,
         .observed A ⟨0⟩]] := by
@@ -132,6 +137,7 @@ example :
     let A : GActionPattern Sig := .KU t
     let ctx : Ctx Sig := [.observed A ⟨0⟩]
     let registry : GRuleRegistry Sig := { rules := [AttackerRules.genFresh Sig] }
+    letI : RegistryCarrier registry := .free registry
     (caseCtxs (actionOriginBranches registry (Supply.ofCtx ctx) ctx A ⟨0⟩)).map Ctx.expand =
       [[.observed (.KU t) ⟨0⟩,
         .termCondition (.isFresh t),
@@ -141,7 +147,7 @@ example :
 
 /-! Focused computation checks for the two logical forms above. -/
 
-example (registry : GRuleRegistry Sig) (A : GActionPattern Sig) :
+example (registry : GRuleRegistry Sig) [RegistryCarrier registry] (A : GActionPattern Sig) :
     let phi : NNFFormula Sig :=
       .exT ⟨0⟩ (.atom true (.action A ⟨0⟩))
     checkReduction registry [.formula phi] (.openExistsAction phi) =
@@ -194,19 +200,24 @@ branch's expansion and nodes, and stored plans cannot move.  The plan checker's 
 disjuncts of `checkCloserT`, the ones on time points and the one on irreducible applications.
 If any of these stops being `rfl`, stop. -/
 
+/-- The registry of the rules `rs`, over the free normalizer. -/
+private def ofRules (rs : List (GLawfulProtocolRule Sig)) : GRuleRegistry Sig := { rules := rs }
+
+private instance (rs : List (GLawfulProtocolRule Sig)) : RegistryCarrier (ofRules rs) := .free _
+
 example (rs : List (GLawfulProtocolRule Sig))
     (ctx : Ctx Sig) (r : Reduction Sig) :
-    checkReductionPruned ({ rules := rs } : GRuleRegistry Sig) ctx r
-      = (checkReduction { rules := rs } ctx r).map
+    checkReductionPruned (ofRules rs) ctx r
+      = (checkReduction (ofRules rs) ctx r).map
           (·.filter (fun br => !checkCloser br.sourceView .contra)) := rfl
 
 example (rs : List (GLawfulProtocolRule Sig)) (ctx : Ctx Sig) :
     let ex := ctx.expand
-    checkCloserT ({ rules := rs } : GRuleRegistry Sig) ctx .contra
-      = (checkCloser ctx.sourceView .contra || clashEquation { rules := rs } ex
-          || openContra { rules := rs } ex || sortedClash { rules := rs } ex
-          || atomDistinctClash { rules := rs } ex || timeGuardClash { rules := rs } ex
+    checkCloserT (ofRules rs) ctx .contra
+      = (checkCloser ctx.sourceView .contra || clashEquation (ofRules rs) ex
+          || openContra (ofRules rs) ex || sortedClash (ofRules rs) ex
+          || atomDistinctClash (ofRules rs) ex || timeGuardClash (ofRules rs) ex
           || orderClash ex || cyclicOrder ex || slotEqClash ex || adjacentClash ex
-          || occursClash { rules := rs } ex || irreducibleClash { rules := rs } ex) := rfl
+          || occursClash (ofRules rs) ex || irreducibleClash (ofRules rs) ex) := rfl
 
 end Tamalean.Test.Checker.RefutationChecker

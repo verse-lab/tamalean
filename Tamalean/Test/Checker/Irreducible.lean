@@ -607,8 +607,10 @@ def fstTheory : GTheory protocolSig :=
       · exact ⟨fstVariants_cover, fstVariants_rewrites⟩
       · exact registry.theory.variants_sound V h }
 
-/-- The model's registry over that carrier. -/
-def fstRegistry : GRuleRegistry protocolSig := { registry with theory := fstTheory }
+/-- The model's registry over that carrier: its rules, and an instance of its own. -/
+def fstRegistry : GRuleRegistry protocolSig := registry
+
+instance : RegistryCarrier fstRegistry := ⟨fstTheory⟩
 
 /-- `fst(?0) = ?1`. -/
 def fstCtx : Ctx protocolSig := [eq (fstP (mv 0)) (mv 1)]

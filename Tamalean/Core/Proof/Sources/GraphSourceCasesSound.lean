@@ -54,7 +54,8 @@ where it gives the cases `cs` at the use `u` in a context that holds under `tv`,
 provider assignment of the trace, and the goal holds under the use's values for its names (the
 use's pattern for each metavariable, under `tv`, and the use's slot for each slot, under `iv`),
 one of the cases holds under valuations that agree with those on the goal's names. -/
-def GraphSource.GoalCoversOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def GraphSource.GoalCoversOn (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (NR : GDetailedTrace Sig → Prop) (g : GraphSource Sig) : Prop :=
   ∀ {dt : GDetailedTrace Sig}, registry.ValidTrace dt → NR dt →
     ∀ {π : Nat → Nat → Option (Nat × Nat)}, Providers dt π →
@@ -75,6 +76,7 @@ the goal's names; and the renaming lemma puts it on the using context, under val
 agree with the context's below its supply (`leaf_rename_holds`), as for a table entry
 (`SourceEntry.covers_of_goal`). -/
 theorem GraphSource.extendsOn_of_goalCoversOn {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     [E : RegistryEvidence registry] {NR : GDetailedTrace Sig → Prop} {g : GraphSource Sig}
     (h : g.GoalCoversOn registry NR) : g.ExtendsOn registry NR := by
   intro dt hv hn π hπ next ctx hnext u cs hcs happ tv iv henv
@@ -171,7 +173,8 @@ theorem nodeBody_slot {n : Node Sig} {p : TimeMetaId} {c : Constraint Sig}
 
 /-- The slots the exploitation of the premise at position `l` mentions: the node's, and the two
 fresh slots of the position. -/
-theorem exploitAt_slot (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem exploitAt_slot (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {s : TimeMetaId} {base : Nat} {P : GFactPattern Sig} {l : Nat} {c : Constraint Sig}
     (hc : c ∈ exploitAt registry s base P l) {x : TimeMetaId} (hx : x ∈ c.timeMetas) :
     x = s ∨ (base + 2 * l ≤ x.val ∧ x.val ≤ base + 2 * l + 1) := by
@@ -221,7 +224,8 @@ theorem exploitAt_slot (registry : GRuleRegistry Sig) [RegistryEvidence registry
 
 /-- **The slots of a node's body with its premises exploited**: the node's, and those from the
 base of the exploitation up to two per premise. -/
-theorem withExploit_nodeBody_slot (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem withExploit_nodeBody_slot (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {n : Node Sig} {s : TimeMetaId} {base : Nat} {c : Constraint Sig}
     (hc : c ∈ withExploit registry (nodeBody n s) base) {x : TimeMetaId}
     (hx : x ∈ c.timeMetas) :
@@ -245,7 +249,8 @@ theorem withExploit_nodeBody_slot (registry : GRuleRegistry Sig) [RegistryEviden
 
 /-- **The step that logs `KU v`**, on a valid trace: a step of a rule of the registry, under the
 registry's theory, whose side conditions hold, with an action `KU p` whose instance is `v`. -/
-theorem kuStep_origin {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem kuStep_origin {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {v : Sig.GTerm} {i : Nat}
     (h : dt.actionAtIdx (GAction.KU v) i) :
     ∃ hi : i < dt.length, (dt[i]'hi).lawfulRule ∈ registry.rules ∧
@@ -267,7 +272,8 @@ theorem kuStep_origin {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
 
 /-- **A logged `KU` is attacker knowledge right after its step**, on a valid trace of a registry
 that concludes every `KU` it logs (`RegistryEvidence.kuConcluded`). -/
-theorem kuLogged_known {registry : GRuleRegistry Sig} [E : RegistryEvidence registry]
+theorem kuLogged_known {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [E : RegistryEvidence registry]
     (hkc : E.kuConcluded = true) {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
     {v : Sig.GTerm} {i : Nat} (h : dt.actionAtIdx (GAction.KU v) i) :
     ∃ s, GSteps registry initialState (dt.take (i + 1)) s ∧ GFact.KU v ∈ s := by
@@ -302,7 +308,8 @@ theorem goalStepSubst_agree (T : GTheory Sig) {q p : Sig.GTermPattern}
 /-- **The equation of a step at the goal holds**: where every metavariable of the pattern `p` is a
 parameter of the rule `R`, `p` has, under the step's valuation `ρ`, the normal form of `q` under
 `tv`, and `tv` gives `ρ`'s value to each local metavariable `?(off + x)` of a parameter `x`. -/
-theorem goalStepEquations_holds (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem goalStepEquations_holds (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {dt : GDetailedTrace Sig} {q p : Sig.GTermPattern} {R : GLawfulProtocolRule Sig} {off : Nat}
     {tv ρ : Sig.TermValuation} (iv : TimeValuation)
     (hmetas : ∀ x ∈ p.metas, x ∈ R.rule.params)
@@ -327,7 +334,8 @@ theorem goalStepEquations_holds (registry : GRuleRegistry Sig) [RegistryEvidence
 metavariable `?(off + x)` of a parameter `x`, the step's node, its side conditions and actions
 hold, its premises' exploitation holds under an extension of `iv` at the slots from `base` on, and
 so does the equation of `q` with the action's pattern. -/
-theorem goalStepCase_holds (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem goalStepCase_holds (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hπ : Providers dt π)
     {q p : Sig.GTermPattern} {R : GLawfulProtocolRule Sig} {off base : Nat} (hbase : 0 < base)
     {tv : Sig.TermValuation} {iv : TimeValuation} {i : Nat} (hi : i < dt.length)
@@ -365,7 +373,8 @@ theorem goalStepCase_holds (registry : GRuleRegistry Sig) [RegistryEvidence regi
 with values that agree with the instance `θ` under `tv`, up to the normalizer, the node of `R` at
 `s`, its side conditions and actions, and the ordering before `#0` hold, and its premises'
 exploitation holds under an extension of `iv` at the slots from `base` on. -/
-theorem witnessCase_holds (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem witnessCase_holds (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hπ : Providers dt π)
     {R : GLawfulProtocolRule Sig} {θ : TermMetaId → Sig.GTermPattern} {s : TimeMetaId}
     {base : Nat} (hs : s.val < base) (h0 : 0 < base) {tv : Sig.TermValuation}
@@ -397,7 +406,8 @@ theorem witnessCase_holds (registry : GRuleRegistry Sig) [RegistryEvidence regis
 
 /-- The slots of a witness: its node's, those of its exploitation from `base` up to two per
 premise of its rule, and the goal's `#0`. -/
-theorem witnessCase_slot (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem witnessCase_slot (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {R : GLawfulProtocolRule Sig} {θ : TermMetaId → Sig.GTermPattern} {s : TimeMetaId}
     {base : Nat} {c : Constraint Sig} (hc : c ∈ witnessCase registry R θ s base)
     {x : TimeMetaId} (hx : x ∈ c.timeMetas) :

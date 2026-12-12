@@ -343,25 +343,29 @@ Rule validity gives the second for protocol rules only (`GProtocolRule.valid`), 
 this check: a registry whose attacker applies a destructor symbol is no grounded registry, and
 its traces need not be destructor-free.  Decidable; `groundedB` is the check the checker's gates
 evaluate. -/
-@[expose] def GRuleRegistry.Grounded (registry : GRuleRegistry Sig) : Prop :=
+@[expose] def GRuleRegistry.Grounded (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : Prop :=
   (∀ lawfulRule ∈ registry.rules, lawfulRule.rule.grounded = true) ∧ registry.ConstructorOnly
 
-instance (registry : GRuleRegistry Sig) : Decidable registry.Grounded :=
+instance (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Decidable registry.Grounded :=
   inferInstanceAs (Decidable ((∀ lr ∈ registry.rules, lr.rule.grounded = true) ∧
     registry.ConstructorOnly))
 
 /-- A rule of a grounded registry is variable-originating. -/
-theorem GRuleRegistry.Grounded.rule {registry : GRuleRegistry Sig} (h : registry.Grounded)
+theorem GRuleRegistry.Grounded.rule {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (h : registry.Grounded)
     {lr : GLawfulProtocolRule Sig} (hlr : lr ∈ registry.rules) : lr.rule.grounded = true :=
   h.1 lr hlr
 
 /-- A grounded registry is constructor-only. -/
 theorem GRuleRegistry.Grounded.constructorOnly {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     (h : registry.Grounded) : registry.ConstructorOnly :=
   h.2
 
 /-- A rule of a grounded registry is constructor-only. -/
 theorem GRuleRegistry.Grounded.ruleConstructorOnly {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     (h : registry.Grounded) {lr : GLawfulProtocolRule Sig} (hlr : lr ∈ registry.rules) :
     lr.rule.constructorOnly = true :=
   h.2 lr hlr
@@ -478,7 +482,7 @@ theorem GStep.label_destructorFree {ra : GStep Sig}
 -- §8  The invariant along a transition and along a run
 -- ============================================================================
 
-theorem GTransition.premise_mem {registry : GRuleRegistry Sig}
+theorem GTransition.premise_mem {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {s s' : GState Sig} {ra : GStep Sig} (h : GTransition registry s ra s')
     {f : GFact Sig} (hf : f ∈ ra.premise) : f ∈ s := by
   cases h with
@@ -491,12 +495,13 @@ theorem GTransition.premise_mem {registry : GRuleRegistry Sig}
       rw [filterLinear, Multiset.mem_filter]
       exact ⟨hf, by simpa using hp⟩
 
-theorem GTransition.premise_destructorFree {registry : GRuleRegistry Sig}
+theorem GTransition.premise_destructorFree {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {s s' : GState Sig} {ra : GStep Sig} (h : GTransition registry s ra s')
     (hs : s.DestructorFree) : ∀ f ∈ ra.premise, f.DestructorFree :=
   fun f hf => hs f (h.premise_mem hf)
 
 theorem GTransition.conclusion_destructorFree {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     (hpres : registry.theory.PreservesDestructorFree)
     (hrefl : registry.theory.ReflectsDestructorFreeAtMetas)
     (hgr : registry.Grounded)
@@ -509,7 +514,7 @@ theorem GTransition.conclusion_destructorFree {registry : GRuleRegistry Sig}
     (hgr.ruleConstructorOnly hmem) (hgr.rule hmem) hside
     (h.premise_destructorFree hs)
 
-theorem GTransition.label_destructorFree {registry : GRuleRegistry Sig}
+theorem GTransition.label_destructorFree {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (hpres : registry.theory.PreservesDestructorFree)
     (hrefl : registry.theory.ReflectsDestructorFreeAtMetas)
     (hgr : registry.Grounded)
@@ -523,7 +528,7 @@ theorem GTransition.label_destructorFree {registry : GRuleRegistry Sig}
     (h.premise_destructorFree hs)
 
 /-- **The invariant is preserved by every transition.** -/
-theorem GTransition.destructorFree {registry : GRuleRegistry Sig}
+theorem GTransition.destructorFree {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (hpres : registry.theory.PreservesDestructorFree)
     (hrefl : registry.theory.ReflectsDestructorFreeAtMetas)
     (hgr : registry.Grounded)
@@ -543,7 +548,7 @@ theorem GTransition.destructorFree {registry : GRuleRegistry Sig}
         exact hconcl f h2.1
 
 /-- **The invariant is preserved by every run**, together with the trace labels. -/
-theorem GSteps.destructorFree {registry : GRuleRegistry Sig}
+theorem GSteps.destructorFree {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (hpres : registry.theory.PreservesDestructorFree)
     (hrefl : registry.theory.ReflectsDestructorFreeAtMetas)
     (hgr : registry.Grounded)
@@ -577,7 +582,7 @@ The third hypothesis is the reflection law weakened so that a carrier may fold i
 destructor equations; it is implied by argument-wise normalization at
 constructor symbols (`GTheory.reflectsAtMetas_of_argwise`), which a structural carrier has
 (`GTheory.ConstructorStructural.reflectsAtMetas`). -/
-theorem reachable_destructorFree {registry : GRuleRegistry Sig}
+theorem reachable_destructorFree {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (hpres : registry.theory.PreservesDestructorFree)
     (hrefl : registry.theory.ReflectsDestructorFreeAtMetas)
     (hgr : registry.Grounded)
@@ -587,7 +592,7 @@ theorem reachable_destructorFree {registry : GRuleRegistry Sig}
   (hpre.destructorFree hpres hrefl hgr initialState_destructorFree).1
 
 /-- The same for the observable trace labels. -/
-theorem trace_destructorFree {registry : GRuleRegistry Sig}
+theorem trace_destructorFree {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (hpres : registry.theory.PreservesDestructorFree)
     (hrefl : registry.theory.ReflectsDestructorFreeAtMetas)
     (hgr : registry.Grounded)
@@ -602,13 +607,14 @@ symbols — which is
 exactly what a carrier built from a certified `RTheory` hands over (§11).  Nothing is
 assumed about what the normalizer does at destructor symbols. -/
 theorem reachable_destructorFree_of_structural {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     (hstr : registry.theory.ConstructorStructural) (hgr : registry.Grounded)
     {tr : GDetailedTrace Sig} {state : GState Sig}
     (hpre : GSteps registry initialState tr state) :
     ∀ F ∈ state, ∀ t ∈ F.terms, t.DestructorFree :=
   reachable_destructorFree hstr.preservesDestructorFree hstr.reflectsAtMetas hgr hpre
 
-theorem trace_destructorFree_of_structural {registry : GRuleRegistry Sig}
+theorem trace_destructorFree_of_structural {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (hstr : registry.theory.ConstructorStructural) (hgr : registry.Grounded)
     {tr : GDetailedTrace Sig} {state : GState Sig}
     (hpre : GSteps registry initialState tr state) :
@@ -617,6 +623,7 @@ theorem trace_destructorFree_of_structural {registry : GRuleRegistry Sig}
 
 /-- Trace-level form. -/
 theorem GRuleRegistry.detailedTrace_destructorFree {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     (hpres : registry.theory.PreservesDestructorFree)
     (hrefl : registry.theory.ReflectsDestructorFreeAtMetas)
     (hgr : registry.Grounded)
@@ -808,7 +815,7 @@ end AttackerRules
 
 /-- A registry built the standard way is grounded as soon as the protocol's own rules are
 variable-originating and constructor-only (a `decide` per protocol). -/
-theorem GRuleRegistry.grounded_of_default {registry : GRuleRegistry Sig}
+theorem GRuleRegistry.grounded_of_default {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {thys unions : List Sig.FunSym}
     {protoRules : List (GLawfulProtocolRule Sig)}
     (hrules : registry.rules = defaultAttackerRules Sig axioms thys unions ++ protoRules)

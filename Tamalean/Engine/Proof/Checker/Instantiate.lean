@@ -113,7 +113,7 @@ def atomEquiv (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPattern)) (
 
 /-- The checker's closers that decide an equation false modulo the theory: a clash of heads
 or sorts, a contradiction after substituting the definitions, distinct fresh names. -/
-def theoryClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
+def theoryClash (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig) : Bool :=
   clashEquation registry ctx || openContra registry ctx || sortedClash registry ctx
     || atomDistinctClash registry ctx
 
@@ -124,7 +124,8 @@ context's time equalities (`sameSlot`), which Tamarin substitutes into one; an o
 context's `before` relation decides, or, where the context has a last position
 (`Constraint.last`), the ordering with it (`lastBefore`, `lastNotBefore`: Tamarin's evaluation
 of `last` atoms); or an atom whose complement the context holds. -/
-def refutedIn (registry : GRuleRegistry Sig) (defs : List (TermMetaId × Sig.GTermPattern))
+def refutedIn (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (defs : List (TermMetaId × Sig.GTermPattern))
     (n : Nat) (ctx : Ctx Sig) : NNFFormula Sig → Bool
   | .ff => true
   | .atom b a =>
@@ -178,7 +179,8 @@ def canonTEqAll : NNFFormula Sig → NNFFormula Sig
 /-- **The residual** of instantiating the context formula `φ` at `σb`/`ρb`: the body's
 disjuncts the context does not refute, instantiated, with their binders renamed apart where one
 would capture a variable (`NNFFormula.substApart`). -/
-def instantiateE (registry : GRuleRegistry Sig) (defs : List (TermMetaId × Sig.GTermPattern))
+def instantiateE (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (defs : List (TermMetaId × Sig.GTermPattern))
     (n : Nat) (ctx : Ctx Sig) (φ : NNFFormula Sig) (σb : Bindings Sig)
     (ρb : List (TimeMetaId × TimeMetaId)) : Option (NNFFormula Sig) :=
   let p := φ.peelAll

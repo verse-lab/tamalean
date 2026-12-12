@@ -283,7 +283,7 @@ they log or conclude alone (the merges' requirements); `coerce`; every rule `rul
 constructor-only (the registry's flag, `GRuleRegistry.constructorOnly`), so that the `KD` premise
 of a destruction is a constructor pattern; and every destruction's walk through symbols of the
 carrier's gate only (`walkArgwiseB`, at `GTheory.argwiseAt`). -/
-def okB (registry : GRuleRegistry Sig) : Bool :=
+def okB (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Bool :=
   registry.freshPayloadCheck &&
     registry.kuLogDerivesB && registry.kuDerivesB && registry.kdDerivesB &&
     decide (AttackerRules.coerce Sig ∈ registry.rules) && registry.rules.all (ruleOkB registry.rules)
@@ -295,13 +295,13 @@ another argument-wise symbol (`GTheory.KeepsArgwiseRoots`), which a structural n
 so has one with ground equations.  The frontend declares it for every model that passes, and the
 completeness statements build the built-in criteria's requirements from it
 (`DeductionOrder.Requirements.ofChecks`, `CriteriaScope.of_checks`). -/
-structure Requirements (registry : GRuleRegistry Sig) : Type where
+structure Requirements (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Type where
   ok : okB registry = true
   roots : registry.theory.KeepsArgwiseRoots
 
 namespace Requirements
 
-variable {registry : GRuleRegistry Sig} (hr : Requirements registry)
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] (hr : Requirements registry)
 include hr
 
 private theorem parts : registry.freshPayloadCheck = true ∧ registry.kuLogDerivesB = true ∧
@@ -410,7 +410,7 @@ theorem coverRule?_spec {rules : List (GLawfulProtocolRule Sig)} {q ρ : Sig.GTe
 
 section Prefix
 
-variable (registry : GRuleRegistry Sig)
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 
 /-- A step of `pre` concludes `KU u`. -/
 def kuConcludedIn (pre : GDetailedTrace Sig) (u : Sig.GTerm) : Bool :=
@@ -525,7 +525,7 @@ theorem kdConcludedIn_iff {pre : GDetailedTrace Sig} {u : Sig.GTerm} :
     kdConcludedIn pre u = true ↔ ∃ a ∈ pre, GFact.KD u ∈ a.conclusion := by
   simp [kdConcludedIn]
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- A fact in a state reached from the initial one was concluded by a step of the run. -/
 theorem concluded_of_mem {pre : GDetailedTrace Sig} {s : GState Sig}
@@ -557,7 +557,7 @@ end Knowledge
 
 section Walk
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- **One level of a closed walk**: the `KD` premise is an application, the first argument on the
 path to `ρ` is `ρ` or `ρ` is a known premise one level down, or a rule covers the destruction one
@@ -635,11 +635,11 @@ theorem kuConclusion?_spec {st : GStep Sig} {t : Sig.GTerm} (h : kuConclusion? s
 
 /-- **Every rule of the registry that concludes `KU` concludes it alone, and logs it**: what the
 second pass needs of a registry. -/
-def KUShape (registry : GRuleRegistry Sig) : Prop :=
+def KUShape (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop :=
   ∀ lr ∈ registry.rules, concludesKU lr.rule = true →
     ∃ p, lr.rule.conclusions = [.KU p] ∧ lr.rule.actions = [.KU p]
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- **The second pass keeps a step's conclusion and label.** -/
 theorem coerceKnownStep_spec (hshape : KUShape registry) {transparent : Sig.GTerm → Bool}
@@ -786,7 +786,7 @@ theorem PairwiseOrdered.of_map_conclusion {R : Conclusion Sig → Conclusion Sig
 `KU` they log (`kuLogDerivesB`) and log nothing where they conclude `KD`: on a trace that meets
 the criterion, a step concluding `KD u` comes before a step logging `KU u`, which is a `coerce`
 unless `u` is transparent or an application of a symbol outside the gate. -/
-theorem kdBeforeKu_of_criterion {registry : GRuleRegistry Sig}
+theorem kdBeforeKu_of_criterion {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (hlog : registry.kuLogDerivesB = true)
     (hsilent : ∀ lr ∈ registry.rules, concludesKD lr.rule = true → lr.rule.actions = [])
     {transparent : Sig.GTerm → Bool} {argwise : Sig.FunSym → Bool} {dt : GDetailedTrace Sig}

@@ -58,6 +58,7 @@ abbrev S := protocolSig
 /-- Print an emitted table: per entry its goal and one line per case in the comparison form
 (`Search.caseView`), with the name Tamarin gives the case (`CaseView.tamarinName`). -/
 private meta def printTable {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry]
     (table : List (SourceEntry Sig)) : IO Unit := do
   for e in table do
     IO.println s!"{entryText registry e}: {plural e.cases.length "case" "cases"}"

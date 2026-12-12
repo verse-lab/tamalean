@@ -88,7 +88,7 @@ theorem of_mem_edgeUniqueMoves {ctx : Ctx Sig} {s t s' t' : TimeMetaId} {k l k' 
 
 /-- **The checker's `edgeUnique` on a pair `edgeUniqueMoves` proposes is a collision move the
 search takes**: its case, where there is one, adds the equality of two slots of two classes. -/
-theorem collisionCases_edgeUnique {registry : GRuleRegistry Sig}
+theorem collisionCases_edgeUnique {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig} {next : Supply} {e₁ e₂ : EdgePos}
     (h : Reduction.edgeUnique e₁ e₂ ∈ edgeUniqueMoves ctx) :
     ∃ cases, collisionCases registry D next ctx (.edgeUnique e₁ e₂) (readCtx ctx) =
@@ -151,7 +151,7 @@ theorem collisionCases_edgeUnique {registry : GRuleRegistry Sig}
 open SolvedForm in
 /-- **A pair of edges the check reports is one `edgeUniqueMoves` proposes**: the condition on
 supplies reports the pairs of that generator, on the leaf with its nodes. -/
-theorem mem_edgeUniqueMoves_of_leafFailure {registry : GRuleRegistry Sig}
+theorem mem_edgeUniqueMoves_of_leafFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
     {e₁ e₂ : EdgePos}
     (hf : leafFailure registry D lemmas l = .ok (some (.goal (.premise (.sharedEdge e₁ e₂))))) :
@@ -175,7 +175,7 @@ theorem mem_edgeUniqueMoves_of_leafFailure {registry : GRuleRegistry Sig}
 /-- **Two edges that edge uniqueness makes one, and the leaf does not, have a move**: `edgeUnique`
 on them, which the eager collision tier proposes (`edgeUniqueMoves`) and the search accepts
 (`collisionCases_edgeUnique`). -/
-theorem acceptedMoves_ne_nil_of_sharedEdge {registry : GRuleRegistry Sig}
+theorem acceptedMoves_ne_nil_of_sharedEdge {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
     {e₁ e₂ : EdgePos}
     (hf : SolvedForm.leafFailure registry D lemmas l =

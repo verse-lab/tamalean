@@ -92,7 +92,8 @@ theorem ExploitNode.actions_ne_nil {X : Ctx Sig} {s : TimeMetaId} {n : Node Sig}
 it, a recorded step with the chain from its conclusion; the exploitations and a `coerce` log an
 action; a case of a graph source renames a leaf that keeps it with its goal behind it; every other
 piece adds no node. -/
-theorem followed_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem followed_keeps (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} (ht : followedInv.OnSources sources) :
     ∀ p : Piece Sig, p.Keeps registry sources followedInv := by
   intro p
@@ -146,7 +147,7 @@ theorem followedInv_keptBySlots : (followedInv (Sig := Sig)).KeptBySlots := by
   · exact ⟨k, slotTo s t v, l, .inr (List.mem_map.mpr ⟨_, he, slotMap_chain s t u' k v l⟩)⟩
 
 /-- **Every replacement keeps the invariant**: it adds no node and keeps every edge and chain. -/
-theorem followed_replaces (registry : GRuleRegistry Sig) :
+theorem followed_replaces (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     (followedInv (Sig := Sig)).Replaces registry :=
   LocalInv.replaces_of_frame registry ⟨rfl, rfl, rfl⟩ fun h hk s n hc ha hkd => by
     obtain ⟨k, t, l, he | he⟩ := h s n hc ha hkd

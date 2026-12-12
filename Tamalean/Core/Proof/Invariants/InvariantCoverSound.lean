@@ -188,7 +188,7 @@ theorem step_sound [DecidableEq A] (hγ : Sound D T γ) (step : GStep Sig) (hthy
 /-- **The invariant**: with the cover check passing, every fact of every reachable state
 satisfies the table's invariant.  The two freshness classes are discharged here, once, by the
 registry's fresh-payload discipline and fresh-name uniqueness. -/
-theorem invariant [DecidableEq A] (registry : GRuleRegistry Sig)
+theorem invariant [DecidableEq A] (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (hcheck : coverCheck D names P registry.rules = true)
     (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
@@ -245,7 +245,8 @@ section Context
 
 open Tamalean.Core.Refutation.Checker
 
-theorem ephSlotN_sound {registry : GRuleRegistry Sig} (hpayload : registry.freshPayloadCheck = true)
+theorem ephSlotN_sound {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (hpayload : registry.freshPayloadCheck = true)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
     {names : List String} {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {m : TermMetaId}

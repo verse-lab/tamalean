@@ -26,7 +26,7 @@ induction over the traces they keep reads.
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature} {registry : GRuleRegistry Sig}
+variable {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- **Union elements refer only to earlier steps**: a prefix keeps them. -/
 theorem elementsFirst_take {u : Sig.FunSym} {dt : GDetailedTrace Sig}

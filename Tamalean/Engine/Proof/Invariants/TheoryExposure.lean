@@ -78,7 +78,8 @@ theory's and the heads of the model's destructor equations: the carrier may coll
 applications to names (Diffie–Hellman's `inv(inv(~n)) = ~n`), and no other.  Its certificate over
 every trace is `graphSource_extendsOn_theoryOpen` (`ExposureGraphSound.lean`), from the theory's
 layer-atom law. -/
-def theoryGraphSource (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def theoryGraphSource (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (R : RTheory Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
     (table : List (ExposureEntry Sig)) : Refutation.Checker.GraphSource Sig :=
   graphSource registry (fun f => !groundArgwise R D registry.theory.argwise f) table
@@ -88,7 +89,8 @@ certified theory `R` with a layer of equations `D`**: one per entry of a table o
 (`headGraphSource`), at `KU(f(?0, …, ?k-1))`, with the same steps at the goal as the source of
 names.  Their certificate over every trace is `headGraphSources_extendsOn_theoryNorm`
 (`ExposureGraphSound.lean`), from the theory's layer-atom law. -/
-def theoryHeadSources (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def theoryHeadSources (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (R : RTheory Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
     (table : List (ExposureEntry Sig)) : List (Refutation.Checker.GraphSource Sig) :=
   table.map (headGraphSource registry fun f => !groundArgwise R D registry.theory.argwise f)

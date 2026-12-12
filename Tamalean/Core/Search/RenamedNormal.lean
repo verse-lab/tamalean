@@ -90,13 +90,15 @@ theorem foldl_max_le {b : Nat} : ∀ (l : List Nat) (a : Nat), a ≤ b → (∀ 
 /-- **The renaming of the check's atoms into the construction's names**: an atom from `off` on is
 the encoding of a variable, which gets its open name; an atom below is a name of the leaf, which
 stays. -/
-@[expose] def openRenaming (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (off : Nat) :
+@[expose] def openRenaming (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (off : Nat) :
     Nat → Sig.GTerm :=
   fun n => if off ≤ n then openNames registry ctx ⟨n - off⟩ else .fresh n
 
 /-- **The renaming is injective** where the offset is below the construction's base and its names
 are faithful. -/
-theorem openRenaming_injective {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {off : Nat}
+theorem openRenaming_injective {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {off : Nat}
     (hfaith : OpenNamesFaithful registry ctx) (hoff : off ≤ openBase registry ctx) :
     ∀ k k', openRenaming registry ctx off k = openRenaming registry ctx off k' → k = k' := by
   intro k k' hk
@@ -114,7 +116,8 @@ theorem openRenaming_injective {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {o
   · cases hk; rfl
 
 /-- The renaming gives atoms. -/
-theorem openRenaming_atoms (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (off : Nat) (k : Nat) :
+theorem openRenaming_atoms (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (off : Nat) (k : Nat) :
     (∃ n, openRenaming registry ctx off k = .fresh n) ∨
       ∃ c, openRenaming registry ctx off k = .const c := by
   simp only [openRenaming]
@@ -125,7 +128,8 @@ theorem openRenaming_atoms (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (off :
   · exact .inl ⟨k, rfl⟩
 
 /-- The public names the renaming gives are none the leaf or the rules mention. -/
-theorem openRenaming_const {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {off : Nat}
+theorem openRenaming_const {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {off : Nat}
     (hfaith : OpenNamesFaithful registry ctx) {k : Nat} {c : String}
     (hk : openRenaming registry ctx off k = .const c) : c ∉ usedNames registry ctx := by
   simp only [openRenaming] at hk
@@ -139,20 +143,23 @@ condition of `ctx`** (`Normalization.RenamingKeeps`): with the identity at a con
 the realization of a solved leaf reads of the carrier for its normal-form conditions
 (`SolvedPre.holdsB_irreducible`, `SolvedPre.holdsB_irreducibleAC`).  A context without a
 normal-form condition has it (`NormalHeadsKept.of_noNormalForm`). -/
-@[expose] def NormalHeadsKept (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop :=
+@[expose] def NormalHeadsKept (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : Prop :=
   (∀ f ps, Constraint.irreducible (.func f ps) ∈ ctx →
     Normalization.RenamingKeeps registry.theory.normTerm id f) ∧
   ∀ f ps, Constraint.irreducibleAC (.func f ps) ∈ ctx →
     Normalization.RenamingKeeps registry.theory.normTerm registry.theory.acCanon f
 
 /-- A context without a normal-form condition has the law at the head of each, vacuously. -/
-theorem NormalHeadsKept.of_noNormalForm {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem NormalHeadsKept.of_noNormalForm {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     (h : NoNormalFormCondition ctx) : NormalHeadsKept registry ctx :=
   ⟨fun _ _ hc => absurd hc (h _).1, fun _ _ hc => absurd hc (h _).2⟩
 
 section Realization
 
-variable {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig} {cert : Certificate Sig}
 
 /-- **A normal-form condition of a leaf the check accepts, on the trace built from it**, up to `C`:
 over every carrier, where the construction's names are faithful (`OpenNamesFaithful`), the

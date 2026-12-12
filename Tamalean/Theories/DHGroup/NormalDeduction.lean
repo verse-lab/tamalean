@@ -59,14 +59,16 @@ variable {Sig : GProtocolSignature}
 /-- **The elimination of normal deduction under Diffie–Hellman, as a function**: for the theory
 symbols `inT`, the generic simulation with the DH group's closure.  Defined for every registry
 over the five symbols. -/
-def eliminateDH (registry : GRuleRegistry Sig) {S : Symbols Sig.toGTermSignature}
+def eliminateDH (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {S : Symbols Sig.toGTermSignature}
     (K : Constructors S) (inT : Sig.FunSym → Bool) (dt : GDetailedTrace Sig) :
     GDetailedTrace Sig :=
   NormalDeduction.eliminateWith registry inT (closureBlock registry K) dt
 
 namespace DeductionRequirements
 
-variable {registry : GRuleRegistry Sig} {S : Symbols Sig.toGTermSignature}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {S : Symbols Sig.toGTermSignature}
   (C : DeductionRequirements registry S)
 
 /-- **The requirements of the criterion's elimination**, from those of a registry over the DH

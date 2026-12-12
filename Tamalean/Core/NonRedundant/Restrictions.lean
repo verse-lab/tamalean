@@ -127,7 +127,8 @@ theorem TraceFormula.evalT_admitted (T : GTheory Sig) (dt : GDetailedTrace Sig)
 
 /-- **The normalized traces the registry admits under the restrictions `Rs`**: the valid traces
 on which every restriction holds. -/
-def GRuleRegistry.AdmittedTraces (registry : GRuleRegistry Sig) (Rs : List (TraceFormula Sig))
+def GRuleRegistry.AdmittedTraces (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (Rs : List (TraceFormula Sig))
     (dt : GDetailedTrace Sig) : Prop :=
   registry.ValidTrace dt ∧
     ∀ r ∈ Rs, r.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV
@@ -179,26 +180,28 @@ end ModuloTheory
 /-! ## Over normalized and non-redundant traces -/
 
 /-- `all-traces φ` over the normalized traces the restrictions `Rs` admit. -/
-def TraceFormula.HoldsUnder (registry : GRuleRegistry Sig) (Rs : List (TraceFormula Sig))
+def TraceFormula.HoldsUnder (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (Rs : List (TraceFormula Sig))
     (φ : TraceFormula Sig) : Prop :=
   ∀ dt, registry.AdmittedTraces Rs dt →
     φ.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV
 
 /-- `exists-trace ψ` over the normalized traces the restrictions `Rs` admit. -/
-def TraceFormula.SatUnder (registry : GRuleRegistry Sig) (Rs : List (TraceFormula Sig))
+def TraceFormula.SatUnder (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (Rs : List (TraceFormula Sig))
     (ψ : TraceFormula Sig) : Prop :=
   ∃ dt, registry.AdmittedTraces Rs dt ∧
     ψ.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV
 
 /-- `all-traces φ` over the admitted traces the criteria `R` keep. -/
-def TraceFormula.HoldsNonRedundantUnder (registry : GRuleRegistry Sig)
+def TraceFormula.HoldsNonRedundantUnder (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (R : RedundancyCriteria registry) (Rs : List (TraceFormula Sig)) (φ : TraceFormula Sig) :
     Prop :=
   ∀ dt, registry.AdmittedTraces Rs dt → R.NonRedundant dt →
     φ.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV
 
 /-- `exists-trace ψ` over the admitted traces the criteria `R` keep. -/
-def TraceFormula.SatNonRedundantUnder (registry : GRuleRegistry Sig)
+def TraceFormula.SatNonRedundantUnder (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (R : RedundancyCriteria registry) (Rs : List (TraceFormula Sig)) (ψ : TraceFormula Sig) :
     Prop :=
   ∃ dt, registry.AdmittedTraces Rs dt ∧ R.NonRedundant dt ∧
@@ -206,7 +209,7 @@ def TraceFormula.SatNonRedundantUnder (registry : GRuleRegistry Sig)
 
 section Normalized
 
-variable {registry : GRuleRegistry Sig} {R : RedundancyCriteria registry}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {R : RedundancyCriteria registry}
   (Rs : List (TraceFormula Sig)) (φ : TraceFormula Sig)
 
 theorem TraceFormula.holdsUnder_iff :
@@ -240,13 +243,15 @@ namespace ModuloTheory
 /-- **The all-traces statement under restrictions over the model's non-redundant traces**, over
 the criteria of the registry's `HasRedundancyCriteria` instance, as `ModuloTheory.HoldsNonRedundant`
 is without restrictions. -/
-abbrev HoldsNonRedundantUnder (registry : GRuleRegistry Sig) [ModuloTheory registry]
+abbrev HoldsNonRedundantUnder (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [ModuloTheory registry] [LawfulCarrier registry]
     [H : HasRedundancyCriteria registry] (Rs : List (TraceFormula Sig)) (φ : TraceFormula Sig) :
     Prop :=
   TraceFormula.HoldsNonRedundantUnder registry H.criteria Rs φ
 
 /-- **The exists-trace statement under restrictions over the model's non-redundant traces.** -/
-abbrev SatNonRedundantUnder (registry : GRuleRegistry Sig) [ModuloTheory registry]
+abbrev SatNonRedundantUnder (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [ModuloTheory registry] [LawfulCarrier registry]
     [H : HasRedundancyCriteria registry] (Rs : List (TraceFormula Sig)) (ψ : TraceFormula Sig) :
     Prop :=
   TraceFormula.SatNonRedundantUnder registry H.criteria Rs ψ

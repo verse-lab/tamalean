@@ -318,7 +318,8 @@ theorem Node.toNormal_σ_eval (T : GTheory Sig) (tv : Sig.TermValuation) (n : No
 
 /-- **A constraint in normal form holds exactly when it does**, with the same valuations and
 provider assignment. -/
-theorem Constraint.holds_toNormal (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+theorem Constraint.holds_toNormal (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig)
     (tv : Sig.TermValuation) (iv : TimeValuation) (c : Constraint Sig) :
     (c.toNormal registry.theory).holds registry dt tv iv π ↔ c.holds registry dt tv iv π := by
   unfold Constraint.toNormal
@@ -341,7 +342,8 @@ theorem Constraint.holds_toNormal (registry : GRuleRegistry Sig) (dt : GDetailed
     | last s => exact Iff.rfl
 
 /-- **A context is realized exactly when its normal form is.** -/
-theorem CtxRealized.toNormal_iff {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem CtxRealized.toNormal_iff {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {ctx : Ctx Sig} :
     CtxRealized registry dt (ctx.map (Constraint.toNormal registry.theory)) ↔
       CtxRealized registry dt ctx := by
@@ -352,7 +354,8 @@ theorem CtxRealized.toNormal_iff {registry : GRuleRegistry Sig} {dt : GDetailedT
   exact forall₂_congr fun c _ => Constraint.holds_toNormal registry dt tv iv c
 
 /-- **A realized context realizes its normal form**, from which the search starts. -/
-theorem CtxRealized.toNormal {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem CtxRealized.toNormal {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {ctx : Ctx Sig} (h : CtxRealized registry dt ctx) :
     CtxRealized registry dt (ctx.map (Constraint.toNormal registry.theory)) :=
   CtxRealized.toNormal_iff.mpr h

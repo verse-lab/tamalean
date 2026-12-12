@@ -98,7 +98,7 @@ variable {Sig : GProtocolSignature}
 
 /-- The proposition denoted by a constraint under one shared term/time valuation and the trace's
 provider assignment `π`. -/
-def holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+def holds (registry : GRuleRegistry Sig) [RegistryCarrier registry] (dt : GDetailedTrace Sig)
     (tv : Sig.TermValuation) (iv : TimeValuation) (π : Nat → Nat → Option (Nat × Nat)) :
     Constraint Sig → Prop
   | .formula phi => phi.evalT registry.theory dt tv iv
@@ -117,7 +117,8 @@ def holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | .last slot => iv slot + 1 = dt.length
   | .solved phi => phi.evalT registry.theory dt tv iv
 
-theorem holds_congr_iv (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+theorem holds_congr_iv (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig)
     (tv : Sig.TermValuation) {iv₁ iv₂ : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
     (c : Constraint Sig) (h : ∀ s ∈ c.timeMetas, iv₁ s = iv₂ s) :
     c.holds registry dt tv iv₁ π ↔ c.holds registry dt tv iv₂ π := by
@@ -135,7 +136,8 @@ theorem holds_congr_iv (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | last s => simp only [holds]; rw [h s (by simp [timeMetas])]
   | solved phi => exact phi.evalT_congr_iv registry.theory dt tv h
 
-theorem holds_congr (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+theorem holds_congr (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig)
     (iv : TimeValuation) {tv₁ tv₂ : Sig.TermValuation} {π : Nat → Nat → Option (Nat × Nat)}
     (c : Constraint Sig) (h : ∀ id ∈ c.termMetas, tv₁ id = tv₂ id) :
     c.holds registry dt tv₁ iv π ↔ c.holds registry dt tv₂ iv π := by
@@ -161,7 +163,7 @@ end Constraint
 
 /-- One valuation pair, with a provider assignment of the trace, realises every hypothesis in a
 branch context. -/
-def CtxRealized (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+def CtxRealized (registry : GRuleRegistry Sig) [RegistryCarrier registry] (dt : GDetailedTrace Sig)
     (ctx : Ctx Sig) : Prop :=
   ∃ (tv : Sig.TermValuation) (iv : TimeValuation) (π : Nat → Nat → Option (Nat × Nat)),
     Providers dt π ∧ ∀ c ∈ ctx, c.holds registry dt tv iv π
@@ -170,7 +172,8 @@ def CtxRealized (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
 context holds, whatever the provider assignment, realize it with a provider assignment of the
 trace (`providers_exist`).  This is how a goal's seed, whose constraints read no provider, is
 realized. -/
-theorem CtxRealized.of_trace {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem CtxRealized.of_trace {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {ctx : Ctx Sig} (htr : registry.DetailedTraces dt) (tv : Sig.TermValuation)
     (iv : TimeValuation) (h : ∀ π, ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     CtxRealized registry dt ctx :=

@@ -119,7 +119,7 @@ theorem kuRuleOkB_of_protocol {lr : GLawfulProtocolRule Sig} (h : lr.role = .pro
 /-- **Fresh names come from `fr` alone** on a registry built the standard way: `fr` concludes `Fr`
 under the side condition that the name is fresh, and no other default attacker rule nor any
 protocol rule concludes `Fr`. -/
-theorem freshPayloadCheck_of_default {registry : GRuleRegistry Sig}
+theorem freshPayloadCheck_of_default {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {thys unions : List Sig.FunSym}
     {protoRules : List (GLawfulProtocolRule Sig)}
     (hrules : registry.rules = defaultAttackerRules Sig axioms thys unions ++ protoRules)
@@ -156,7 +156,8 @@ theorem freshPayloadCheck_of_default {registry : GRuleRegistry Sig}
 `protoRules` and destructor equations `D`: the protocol rules are of protocol role with
 constructor-only side conditions, and the walks from the top of the equations are closed through
 argument-wise symbols. -/
-@[expose] def okRestB (registry : GRuleRegistry Sig) (protoRules : List (GLawfulProtocolRule Sig))
+@[expose] def okRestB (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (protoRules : List (GLawfulProtocolRule Sig))
     (D : DestructorRules Sig.toGTermSignature) : Bool :=
   protoRules.all (fun lr => decide (lr.role = .protocol) && sideConditionsConstructorOnly lr) &&
     D.rules.all (topWalkB registry.rules) && D.rules.all (argsArgwiseB registry)
@@ -164,7 +165,8 @@ argument-wise symbols. -/
 /-- **The check on a registry built the standard way** is its constructor-only flag and what is
 left (`okRestB`), which reads the protocol rules and the destructor equations only: the frontend
 decides that part, by the kernel, for the model it generates. -/
-theorem okB_of_default {registry : GRuleRegistry Sig} {D : DestructorRules Sig.toGTermSignature}
+theorem okB_of_default {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : DestructorRules Sig.toGTermSignature}
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {thys unions : List Sig.FunSym}
     {protoRules : List (GLawfulProtocolRule Sig)}
     (hrules : registry.rules = defaultAttackerRules Sig axioms thys unions ++ protoRules)
@@ -198,7 +200,8 @@ end Default
 /-- **The parts of `okB`, each with its outcome**, for the frontend's diagnostic of a model that
 fails it, the parts about the destructor equations one equation at a time.  Untrusted: no proof
 reads it. -/
-def checks (registry : GRuleRegistry Sig) (D : DestructorRules Sig.toGTermSignature) :
+def checks (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : DestructorRules Sig.toGTermSignature) :
     List (String × Bool) :=
   [("fresh names come from `fr` alone (`freshPayloadCheck`)", registry.freshPayloadCheck),
     ("`coerce` is a rule", decide (AttackerRules.coerce Sig ∈ registry.rules)),
@@ -216,7 +219,8 @@ def checks (registry : GRuleRegistry Sig) (D : DestructorRules Sig.toGTermSignat
       symbols only (`argsArgwiseB`)", argsArgwiseB registry r)
 
 /-- `checks` are the parts of `okB`. -/
-theorem okB_iff_checks (registry : GRuleRegistry Sig) (D : DestructorRules Sig.toGTermSignature) :
+theorem okB_iff_checks (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : DestructorRules Sig.toGTermSignature) :
     okB registry D = (checks registry D).all (·.2) := by
   simp only [okB, checks, List.all_append, List.all_cons, List.all_nil, List.all_map,
     Function.comp_def, Bool.and_true, Bool.and_assoc]

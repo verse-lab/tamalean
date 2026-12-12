@@ -45,7 +45,8 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.rename_eq_chain
 has no constraint but formulas, sort conditions and normal-form conditions, so it has no node, and
 the case leaves out no
 node. -/
-theorem node_mem_import (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem node_mem_import (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {g : GraphSource Sig} (hgoal : g.goal.formulasSortsAndNormalB = true) (next : Supply)
     (u : EntryUse Sig) {leaf : Ctx Sig} {s : TimeMetaId} {n : Node Sig}
     (hn : Constraint.node s n ∈ leaf ++ g.goal) :
@@ -101,7 +102,8 @@ theorem holds_chainStartsInv {ctx : Ctx Sig} :
 /-- **Every piece keeps the invariant**: a chain is added with the node of the step it starts
 at; a case of a graph source renames a leaf that keeps it with its goal behind it; every other
 piece adds no chain. -/
-theorem chainStarts_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem chainStarts_keeps (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} (ht : chainStartsInv.OnSources sources) :
     ∀ p : Piece Sig, p.Keeps registry sources chainStartsInv := by
   intro p
@@ -142,7 +144,7 @@ theorem chainStartsInv_keptBySlots : (chainStartsInv (Sig := Sig)).KeptBySlots :
   exact ⟨n, List.mem_map.mpr ⟨_, hn, slotMap_node s t u' n⟩, hr⟩
 
 /-- **Every replacement keeps the invariant**: it adds no chain and keeps every node. -/
-theorem chainStarts_replaces (registry : GRuleRegistry Sig) :
+theorem chainStarts_replaces (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     (chainStartsInv (Sig := Sig)).Replaces registry :=
   LocalInv.replaces_of_frame registry ⟨rfl, rfl, rfl⟩ fun h hk s k t l hc => by
     obtain ⟨n, hn, hr⟩ := h s k t l hc

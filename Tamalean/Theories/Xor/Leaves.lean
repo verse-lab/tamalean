@@ -85,7 +85,8 @@ theorem xorCarrier_withDestructors (xr zr : Sig.FunSym) (D : DestructorRules Sig
 carrier fact, `ACAt` at `xr` and the AC instances of `⊕`'s normal form, with this lemma set and
 `tamalean_ac`, and the degrees (`tamalean_xor_degree`) for a leaf the search judged closed by
 them.  The frontend emits it for every model over `xor`. -/
-@[expose, instance_reducible] def leafTheory (registry : GRuleRegistry Sig) (xr zr : Sig.FunSym)
+@[expose, instance_reducible] def leafTheory (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] (xr zr : Sig.FunSym)
     (h : XorCarrier registry.theory xr zr) : LeafTheory registry where
   fact := XorCarrier registry.theory xr zr ∧ ACAt registry.theory xr ∧
     Std.Associative (opN registry.theory xr) ∧ Std.Commutative (opN registry.theory xr)

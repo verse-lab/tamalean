@@ -49,19 +49,21 @@ variable {Sig : GProtocolSignature}
 /-- **A model's requirements for the bridges from the textbook attacker**, for the tactics to
 find by instance search: the kernel's check of its rules, the union laws, and the requirements of
 the swap of stuck terms. -/
-class TextbookRequirements (registry : GRuleRegistry Sig) [ModuloTheory registry] where
+class TextbookRequirements (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [ModuloTheory registry] [LawfulCarrier registry] where
   ok : TextbookAttacker.okB registry (ModuloTheory.equations registry) = true
   unions : TextbookAttacker.UnionLaws registry
   requirements : DestructorConstructions.Requirements registry
 
 /-- **Why a model has no `TextbookRequirements`**, as the frontend recorded it: the tactics add
 it to their refusal of a lemma stated against the model's textbook attacker. -/
-class TextbookDiagnostic (registry : GRuleRegistry Sig) where
+class TextbookDiagnostic (registry : GRuleRegistry Sig) [RegistryCarrier registry] where
   why : String
 
 namespace TextbookAttacker
 
-variable {registry : GRuleRegistry Sig} [M : ModuloTheory registry] {φ : TraceFormula Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [M : ModuloTheory registry]
+    [LawfulCarrier registry] {φ : TraceFormula Sig}
 
 /-! ## The bridges, both ways -/
 
@@ -108,14 +110,16 @@ theorem holds_iff_nonRedundant (R : RedundancyCriteria registry)
 /-- **The bridge from the textbook attacker's normalized traces to the middle layer.** -/
 theorem holdsNormalized_iff (hφ : φ.stuckInvariantB = true) :
     φ.Holds registry.textbook ↔ φ.Holds registry :=
-  (TraceFormula.holds_textbook_iff (ok_of_okB T.ok) T.unions M.faithful
+  (TraceFormula.holds_textbook_iff (ok_of_okB T.ok) T.unions
+    (LawfulCarrier.normalizing (registry := registry))
     (TraceFormula.bridgeableB_of_stuckInvariantB hφ)).trans
     (TraceFormula.holds_withDestructorConstructions_iff T.requirements hφ)
 
 /-- **The same for exists-trace lemmas.** -/
 theorem satNormalized_iff (hφ : φ.stuckInvariantB = true) :
     φ.Sat registry.textbook ↔ φ.Sat registry :=
-  (TraceFormula.sat_textbook_iff (ok_of_okB T.ok) T.unions M.faithful
+  (TraceFormula.sat_textbook_iff (ok_of_okB T.ok) T.unions
+    (LawfulCarrier.normalizing (registry := registry))
     (TraceFormula.bridgeableB_of_stuckInvariantB hφ)).trans
     (TraceFormula.sat_withDestructorConstructions_iff T.requirements hφ)
 
@@ -129,7 +133,8 @@ private theorem sat_textbook_of_sat_withDestructorConstructions
     (hok : okB registry (ModuloTheory.equations registry) = true) (hb : φ.bridgeableB = true)
     (h : φ.Sat registry.withDestructorConstructions) : φ.Sat registry.textbook := by
   obtain ⟨dt, htr, hfu, hev⟩ := h
-  obtain ⟨dt', htr', hlab⟩ := simulate_full (ok_of_okB hok) M.faithful htr
+  obtain ⟨dt', htr', hlab⟩ :=
+    simulate_full (ok_of_okB hok) (LawfulCarrier.normalizing (registry := registry)) htr
   have hfu' : dt'.FreshUnique ↔ dt.FreshUnique := by
     rw [GDetailedTrace.freshUnique_iff_kuFreeLabels, GDetailedTrace.freshUnique_iff_kuFreeLabels,
       hlab]
@@ -144,7 +149,8 @@ formula. -/
 theorem holds_of_holds (hb : φ.bridgeableB = true)
     (h : ModuloTheory.Holds registry.textbook φ) : φ.Holds registry :=
   TraceFormula.holds_of_holds_withDestructorConstructions
-    (TraceFormula.holds_of_holds_textbook (ok_of_okB T.ok) M.faithful hb
+    (TraceFormula.holds_of_holds_textbook (ok_of_okB T.ok)
+      (LawfulCarrier.normalizing (registry := registry)) hb
       ((ModuloTheory.holds_iff registry.textbook φ).mp h))
 
 /-- **A witness on the middle layer is a witness against the textbook attacker**, for a
@@ -191,7 +197,7 @@ end TextbookAttacker
 
 namespace ReusableLemma
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- A bridgeable formula is closed. -/
 theorem closed_of_bridgeableB {ψ : TraceFormula Sig} (hb : ψ.bridgeableB = true) :
@@ -201,13 +207,15 @@ theorem closed_of_bridgeableB {ψ : TraceFormula Sig} (hb : ψ.bridgeableB = tru
 
 /-- **The lemma of a proof against the textbook attacker**: it holds on the middle layer
 (`TextbookAttacker.holds_of_holds`), where the tactics reuse it. -/
-def ofTextbook [ModuloTheory registry] [TextbookRequirements registry] {ψ : TraceFormula Sig}
+def ofTextbook [ModuloTheory registry] [LawfulCarrier registry]
+    [TextbookRequirements registry] {ψ : TraceFormula Sig}
     (h : ModuloTheory.Holds registry.textbook ψ)
     (hb : ψ.bridgeableB = true := by decide) : ReusableLemma registry :=
   ofHolds (TextbookAttacker.holds_of_holds hb h) (closed_of_bridgeableB hb)
 
 /-- The lemma of a proof against the textbook attacker holds. -/
-theorem ofTextbook_holds [ModuloTheory registry] [TextbookRequirements registry]
+theorem ofTextbook_holds [ModuloTheory registry] [LawfulCarrier registry]
+    [TextbookRequirements registry]
     {ψ : TraceFormula Sig} (h : ModuloTheory.Holds registry.textbook ψ)
     (hb : ψ.bridgeableB = true) : (ofTextbook h hb).Holds :=
   ofHolds_holds _ _

@@ -58,19 +58,22 @@ variable {Sig : GProtocolSignature}
 a transparent head, or a union.  The criteria's own data have it: a transparent head is one at
 which normalization is argument-wise (`TransparentHead.okB`).  A carrier argument-wise at every
 constructor has it for every criteria (`SplitArgwise.of_argwise`). -/
-@[expose] def SplitArgwise (registry : GRuleRegistry Sig) (D : CriteriaData Sig) : Prop :=
+@[expose] def SplitArgwise (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) : Prop :=
   ∀ f n, (D.transparent.contains (f, n) || D.unions.contains f) = true →
     Sig.isDestructor f = false → registry.theory.argwise f = true
 
 /-- A carrier argument-wise at every constructor is so at those the criteria split. -/
-theorem SplitArgwise.of_argwise {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem SplitArgwise.of_argwise {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     (h : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true) :
     SplitArgwise registry D :=
   fun f _ _ hf => h f hf
 
 /-- Criteria whose transparent heads are argument-wise, and that have no union, split only
 heads at which the carrier is argument-wise. -/
-theorem SplitArgwise.of_transparent {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem SplitArgwise.of_transparent {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     (htr : ∀ p ∈ D.transparent, registry.theory.argwise p.1 = true) (hunions : D.unions = []) :
     SplitArgwise registry D := by
   intro f n hs _
@@ -79,7 +82,7 @@ theorem SplitArgwise.of_transparent {registry : GRuleRegistry Sig} {D : Criteria
 
 section Trace
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- **The rule instances of a witness whose steps are all of rules of the registry are its
 steps**, position by position. -/
@@ -131,7 +134,7 @@ theorem eval_resolveN (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
 
 section Valuation
 
-variable (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig)
 
 /-- **A pattern under the valuation of a leaf** is what the leaf's definitions resolve it to,
 under the names of the variables they leave open. -/
@@ -215,7 +218,8 @@ end Valuation
 
 /-- **Two patterns the solved check finds equal after the definitions have one value** under the
 construction's valuation, the valuation of the context the check reads. -/
-theorem eval_eq_of_res {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}
+theorem eval_eq_of_res {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig} {cert : Certificate Sig}
     {p q : Sig.GTermPattern} (h : (View.of registry (readCtx X) cert).res p =
       (View.of registry (readCtx X) cert).res q) :
     p.eval (valuation registry X) = q.eval (valuation registry X) := by
@@ -227,7 +231,8 @@ definitions, or equal as open terms) have one normal form under the construction
 every carrier: the valuation is that of what the definitions resolve each metavariable to
 (`eval_valuation`), and two patterns equal as open terms have one normal form under every
 valuation (`openEq_sound`). -/
-theorem normTerm_eval_eq_of_equated {registry : GRuleRegistry Sig} {X : Ctx Sig}
+theorem normTerm_eval_eq_of_equated {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig}
     {a b : Sig.GTermPattern}
     (h : equated registry (ctxDefs registry.theory (readCtx X))
       ((ctxDefs registry.theory (readCtx X)).length + 1) a b = true) :
@@ -240,7 +245,8 @@ theorem normTerm_eval_eq_of_equated {registry : GRuleRegistry Sig} {X : Ctx Sig}
   · exact openEq_sound _ h _
 
 /-- `Search.equated` is symmetric. -/
-theorem equated_comm {registry : GRuleRegistry Sig} {defs : List (TermMetaId × Sig.GTermPattern)}
+theorem equated_comm {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {defs : List (TermMetaId × Sig.GTermPattern)}
     {k : Nat} {a b : Sig.GTermPattern} (h : equated registry defs k a b = true) :
     equated registry defs k b a = true := by
   simp only [equated, openEq, Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq] at h ⊢
@@ -251,7 +257,8 @@ theorem equated_comm {registry : GRuleRegistry Sig} {defs : List (TermMetaId × 
 /-- **A sort condition the solved check finds met holds** under the construction's valuation, on
 every carrier, whose normalization fixes names (`GTheory.atomsFixed`): what its term resolves to
 is a name of its sort, or a variable the valuation gives a name of that sort. -/
-theorem condB_of_sortMet {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}
+theorem condB_of_sortMet {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig} {cert : Certificate Sig}
     {c : GTermCondition Sig.toGTermSignature}
     (h : sortMet (View.of registry (readCtx X) cert) c = true) :
     condB registry.theory (valuation registry X) c = true := by
@@ -342,7 +349,7 @@ theorem evalT_eq_of_actionArgEquations {T : GTheory Sig} {A B : GActionPattern S
 
 section View
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- **Every node of the certificate is a step the check reads**, with the class of its slot. -/
 theorem View.mem_steps_of_mem_nodes {ctx : Ctx Sig} {cert : Certificate Sig} {n : Node Sig}
@@ -460,7 +467,7 @@ section Instances
 
 /-- **A leaf's certificate has no instance of its own**: the instances are the leaf's nodes'
 (`Certificate.withNodes`). -/
-theorem certificate_nodes {registry : GRuleRegistry Sig}
+theorem certificate_nodes {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {l : OpenLeaf Sig} {cert : Certificate Sig}
     (h : certificate registry l = .ok cert) : cert.nodes = [] := by
   simp only [certificate, Except.ok.injEq] at h
@@ -621,7 +628,8 @@ theorem rep_mem_laidOrder {X : Ctx Sig} {t : TimeMetaId}
   rw [mem_sortLE, List.mem_eraseDups]
   exact List.mem_map.mpr ⟨t, ht, rfl⟩
 
-variable {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig} {cert : Certificate Sig}
 
 /-- **The step at the position of a class is the class's step.** -/
 theorem laidTrace_getElem? {r : Nat} (hr : r ∈ laidOrder X) :
@@ -720,7 +728,7 @@ end Positions
 
 section Steps
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- **A rule index the registry has is one of a rule `p` accepts** (`ruleIndex`): where `p`
 accepts none, the index is past the registry's rules. -/
@@ -821,7 +829,7 @@ end Steps
 
 section Realization
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- **A leaf the solved check accepts, with the trace read off its graph**, before the rules of its
 steps: the certificate has no instance of its own (`certificate_nodes`), the carrier is generic
@@ -833,7 +841,8 @@ node read (`SolvedPre.stepless_action`, `SolvedPre.not_concluded`), from which t
 the steps follow where the trace fails (`SolvedPre.rules_of`).  It holds of the carrier nothing
 else: a lemma that reads more of the carrier's terms takes it on its own (`TermFacts`, in the
 lemmas of the criteria the built trace meets and of the rules of its steps). -/
-structure SolvedPre (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certificate Sig) :
+structure SolvedPre (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (X : Ctx Sig) (cert : Certificate Sig) :
     Prop where
   nodes : cert.nodes = []
   /-- **The carrier is generic** (`Normalization.Generic`): two patterns of the leaf the check
@@ -852,14 +861,16 @@ structure SolvedPre (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certifi
 of the registry** (`SolvedPre`, and every step of the trace is of a rule of the registry).  What
 the realization of its steps reads (`SolvedLaid.stepOf`, `SolvedLaid.action`, …), which does not
 need the trace to replay. -/
-structure SolvedLaid (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certificate Sig) :
+structure SolvedLaid (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (X : Ctx Sig) (cert : Certificate Sig) :
     Prop extends SolvedPre registry X cert where
   rules : ∀ st ∈ laidTrace registry X cert, (registry.rules[st.rule]?).isSome = true
 
 /-- **A leaf the solved check accepts, with the trace read off its graph** (`SolvedLaid`), whose
 trace replays (the check's last condition), and keeps its statements that no step lies between
 two slots (a leaf of the scope has none, `Search.Invariant.noAdjacency`). -/
-structure SolvedBuilt (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certificate Sig) :
+structure SolvedBuilt (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (X : Ctx Sig) (cert : Certificate Sig) :
     Prop extends SolvedLaid registry X cert where
   replays : (replayD registry (laidTrace registry X cert)).isSome = true
   adjacent : ∀ e ∈ adjEdges (readCtx X),

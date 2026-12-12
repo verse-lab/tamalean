@@ -73,7 +73,8 @@ namespace Tamalean.Test.Search.ReadOffGaps
 /-- The search from `seed` with `fuel`, and each of its open leaves: whether its path ran out of
 fuel, the condition of the solved check it fails first, the rules of the trace read off it, and
 whether that trace replays. -/
-def leaves {Sig : GProtocolSignature} (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+def leaves {Sig : GProtocolSignature} (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (fuel : Nat) (seed : Ctx Sig) : List (Bool × Option String × List String × Bool) :=
   match synthPlanE registry D fuel seed with
   | .ok _ => []
@@ -84,7 +85,8 @@ def leaves {Sig : GProtocolSignature} (registry : GRuleRegistry Sig) (D : Criter
         (replayD registry w).isSome)
 
 /-- Whether the search has a move at its open leaves. -/
-def moves {Sig : GProtocolSignature} (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+def moves {Sig : GProtocolSignature} (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (fuel : Nat) (seed : Ctx Sig) : List Bool :=
   match synthPlanE registry D fuel seed with
   | .ok _ => []
@@ -102,7 +104,9 @@ def badku : GLawfulProtocolRule S :=
       conclusions := [.KU (.const "z")] }, .attacker, by decide⟩
 
 /-- The model's registry with `badku`. -/
-def reg : GRuleRegistry S := { rules := registry.rules ++ [badku], theory := registry.theory }
+def reg : GRuleRegistry S := { rules := registry.rules ++ [badku] }
+
+instance : RegistryCarrier reg := ⟨registry.theory⟩
 
 def D : CriteriaData S := (HasRedundancyCriteria.criteria (registry := registry)).checkerData
 def seed : Ctx S := [.observed (.ProtoAction .A [.const "c"]) ⟨0⟩]
@@ -142,7 +146,9 @@ abbrev S := protocolSig
 
 /-- The model's registry without `pub`. -/
 def reg : GRuleRegistry S :=
-  { rules := registry.rules.filter (·.name != "pub"), theory := registry.theory }
+  { rules := registry.rules.filter (·.name != "pub") }
+
+instance : RegistryCarrier reg := ⟨registry.theory⟩
 
 -- the registry is outside the scope: it fails `nameRulesB`, and only that among the checks of the
 -- model's part of the scope that are Booleans

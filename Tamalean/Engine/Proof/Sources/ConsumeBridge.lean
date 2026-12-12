@@ -37,7 +37,8 @@ threaded by `freshVal` in the soundness statement.
 The scan is purely syntactic (`GActionPattern.clash`, `matchActionPat`), so on its own
 it is sound only where syntactic and normalized evaluation agree; that is exactly what
 the two gates below decide. -/
-def actionConsumesScan (registry : GRuleRegistry Sig) (A : GActionPattern Sig)
+def actionConsumesScan (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (A : GActionPattern Sig)
     (L : GFactPattern Sig) (off : Nat) : Bool :=
   (List.range registry.rules.length).all fun k =>
     match registry.rules[k]? with
@@ -62,7 +63,8 @@ query.
 Its soundness (`actionConsumes_premiseCS_along`, in `RefutationChecker`) concludes about the
 **normalized** valuations, which is all a collapsing carrier pins — see
 `GStep.normValuation_destructorFree` and `CollapseCounterexample`. -/
-def actionConsumesFactCheckCS (registry : GRuleRegistry Sig) (A : GActionPattern Sig)
+def actionConsumesFactCheckCS (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (A : GActionPattern Sig)
     (L : GFactPattern Sig) (off : Nat) (argwise : Sig.FunSym → Bool := registry.theory.argwise) : Bool :=
   certActionGate registry A argwise && actionConsumesScan registry A L off
 

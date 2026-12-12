@@ -32,14 +32,14 @@ variable {Sig : GProtocolSignature}
 
 /-- The registry has the attacker's rules the checker builds nodes of, and the construction rule
 of every constructor (`GRuleRegistry.attackerRulesB`). -/
-structure AttackerRulesIn (registry : GRuleRegistry Sig) : Prop where
+structure AttackerRulesIn (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop where
   fr : AttackerRules.fr Sig ∈ registry.rules
   isend : AttackerRules.isend Sig ∈ registry.rules
   irecv : AttackerRules.irecv Sig ∈ registry.rules
   coerce : AttackerRules.coerce Sig ∈ registry.rules
   kuApply : ∀ f, Sig.isDestructor f = false → AttackerRules.kuApplyLawful Sig f ∈ registry.rules
 
-theorem AttackerRulesIn.of_attackerRulesB {registry : GRuleRegistry Sig}
+theorem AttackerRulesIn.of_attackerRulesB {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (h : registry.attackerRulesB = true) : AttackerRulesIn registry := by
   simp only [GRuleRegistry.attackerRulesB, Bool.and_eq_true, decide_eq_true_eq,
     List.all_eq_true] at h
@@ -51,28 +51,32 @@ theorem AttackerRulesIn.of_attackerRulesB {registry : GRuleRegistry Sig}
 /-! ## Contexts whose nodes are of rules of the registry -/
 
 /-- **Every node is of a rule of the registry.** -/
-def NodesOfRegistry (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop :=
+def NodesOfRegistry (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : Prop :=
   ∀ s n, Constraint.node s n ∈ ctx → n.rule ∈ registry.rules
 
 /-- A context without constraints but formulas, sort conditions and last positions
 (`Ctx.formulasSortsAndLastB`)
 has no node. -/
-theorem nodesOfRegistry_of_withoutGraphB {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem nodesOfRegistry_of_withoutGraphB {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     (h : ctx.withoutGraphB = true) : NodesOfRegistry registry ctx := fun _ _ hn => by
   simpa [Constraint.withoutGraph] using
     List.all_eq_true.mp h _ hn
 
 /-- **The invariant**: a node is good where it is of a rule of the registry.  It constrains
 nodes. -/
-def nodesOfRegistryInv (registry : GRuleRegistry Sig) : LocalInv Sig :=
+def nodesOfRegistryInv (registry : GRuleRegistry Sig) [RegistryCarrier registry] : LocalInv Sig :=
   .ofNodes (fun _ _ n => n.rule ∈ registry.rules) fun h _ => h
 
-theorem holds_nodesOfRegistryInv {registry : GRuleRegistry Sig} {ctx : Ctx Sig} :
+theorem holds_nodesOfRegistryInv {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} :
     (nodesOfRegistryInv registry).Holds ctx ↔ NodesOfRegistry registry ctx :=
   ⟨fun h s n hn => h _ hn s n rfl, fun h _ hc s n he => h s n (he ▸ hc)⟩
 
 /-- The node of a premise's exploitation is of a rule of a registry with the attacker's rules. -/
-theorem ExploitNode.rule_mem {registry : GRuleRegistry Sig} (ha : AttackerRulesIn registry)
+theorem ExploitNode.rule_mem {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (ha : AttackerRulesIn registry)
     {X : Ctx Sig} {s : TimeMetaId} {n : Node Sig} (h : ExploitNode X s n) :
     n.rule ∈ registry.rules := by
   obtain ⟨t, rfl | rfl, -⟩ := h
@@ -83,7 +87,8 @@ theorem ExploitNode.rule_mem {registry : GRuleRegistry Sig} (ha : AttackerRulesI
 `irecv` for a chain, and the nodes of `isend` and `fr` that exploit its premises; a `coerce` is
 the attacker's; a case of a graph source renames a leaf whose nodes are, and keeps their rules;
 every other piece adds no node. -/
-theorem nodesOfRegistry_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem nodesOfRegistry_keeps (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} (ha : AttackerRulesIn registry)
     (ht : (nodesOfRegistryInv registry).OnSources sources) :
     ∀ p : Piece Sig, p.Keeps registry sources (nodesOfRegistryInv registry) := by
@@ -114,7 +119,7 @@ theorem nodesOfRegistry_keeps (registry : GRuleRegistry Sig) [RegistryEvidence r
   all_goals exact Piece.keeps_of_framed registry sources rfl
 
 /-- **The invariant reads only the graph**: a map that keeps a node's slot and rule keeps it. -/
-theorem nodesOfRegistryInv_keptByShape (registry : GRuleRegistry Sig) :
+theorem nodesOfRegistryInv_keptByShape (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     (nodesOfRegistryInv registry).KeptByShape := by
   intro f hf C c h s n hc
   obtain ⟨n₀, rfl, hr⟩ := hf.node_of c s n hc
@@ -122,14 +127,14 @@ theorem nodesOfRegistryInv_keptByShape (registry : GRuleRegistry Sig) :
   exact h s n₀ rfl
 
 /-- **The invariant reads a node's rule only**: the renaming of a slot keeps it. -/
-theorem nodesOfRegistryInv_keptBySlots (registry : GRuleRegistry Sig) :
+theorem nodesOfRegistryInv_keptBySlots (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     (nodesOfRegistryInv registry).KeptBySlots := by
   intro s t C c h u n hc
   obtain ⟨u', rfl, -⟩ := slotMap_eq_node hc
   exact h u' n rfl
 
 /-- **Every replacement keeps the invariant**: it adds and drops no node. -/
-theorem nodesOfRegistry_replaces (registry : GRuleRegistry Sig) :
+theorem nodesOfRegistry_replaces (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     (nodesOfRegistryInv registry).Replaces registry :=
   LocalInv.replaces_of_frame registry ⟨rfl, rfl, rfl⟩ fun h _ => h
 

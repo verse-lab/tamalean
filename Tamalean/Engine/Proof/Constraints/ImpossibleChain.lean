@@ -56,7 +56,8 @@ premise**, or the premise itself, reached through argument-wise symbols and open
 table (`openSubB`).  The destructions a model's subterm-convergent equations give pass, and so do
 the projections of pairs; a deconstruction rule of a theory symbol, whose `KD` premise is a
 variable, does not.  Decided by the kernel. -/
-def chainSubtermsB (registry : GRuleRegistry Sig) (H : HeadTable Sig.toGTermSignature) : Bool :=
+def chainSubtermsB (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (H : HeadTable Sig.toGTermSignature) : Bool :=
   registry.rules.all fun lr => match DeconstructionFirst.destruction? lr.rule with
     | some (c, _, ρ) => decide (c = ρ) || openSubB H registry.theory.argwise ρ c
     | none => true
@@ -98,7 +99,8 @@ def chainEndUnreachable (T : GTheory Sig) (H : HeadTable Sig.toGTermSignature)
 its start cannot reach (`chainEndUnreachable`), read after the context's definitions, with the
 metavariables it sorts as names (`atomMetas`, closed under the definitions).  The definitions are
 computed only when a chain has nodes at both ends. -/
-def impossibleChain (registry : GRuleRegistry Sig) (H : HeadTable Sig.toGTermSignature)
+def impossibleChain (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (H : HeadTable Sig.toGTermSignature)
     (ctx : Ctx Sig) : Bool :=
   let ends := chainEnds ctx
   !ends.isEmpty &&

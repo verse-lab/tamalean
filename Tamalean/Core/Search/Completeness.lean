@@ -435,14 +435,15 @@ variable {Sig : GProtocolSignature}
 /-- **The construction runs on every leaf**: the trace read off its graph, and the same trace with
 its realization (`build`, `buildRealized`).  The construction is total; whether the trace is one
 is the check's last condition, and the witness check's. -/
-theorem built_of_leaf {registry : GRuleRegistry Sig} (l : OpenLeaf Sig) :
+theorem built_of_leaf {registry : GRuleRegistry Sig} [RegistryCarrier registry] (l : OpenLeaf Sig) :
     build registry l = .ok (laidTrace registry l.ctx {}) ∧
       buildRealized registry l = .ok (laidTrace registry l.ctx {},
         laidRealization registry l.ctx {}) :=
   ⟨rfl, rfl⟩
 
 /-- **A solved context passes the check's last condition**: the trace read off its graph. -/
-theorem traceFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem traceFailure_of_firstFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     (h : firstFailure registry D lemmas ctx cert next = none) :
     traceFailure registry D ctx cert = none := by
@@ -452,7 +453,8 @@ theorem traceFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : Criteri
 /-- **What the check's last condition decides of the trace read off a leaf's graph**: it
 replays, generates each fresh name once, meets the criteria `D` names, and keeps the leaf's
 statements that no step lies between two slots, at the time points the realization gives them. -/
-theorem trace_of_traceFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem trace_of_traceFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {cert : Certificate Sig} (h : traceFailure registry D ctx cert = none) :
     (replayD registry (laidTrace registry ctx cert)).isSome = true ∧
       freshUniqueB (labelsD registry (laidTrace registry ctx cert)) = true ∧
@@ -477,7 +479,7 @@ theorem trace_of_traceFailure {registry : GRuleRegistry Sig} {D : CriteriaData S
 
 /-- **A context fails the solved check at its last condition only where the trace read off its
 graph fails it** (`traceFailure`): every earlier condition reports a failure of another kind. -/
-theorem traceFailure_of_firstFailure_trace {registry : GRuleRegistry Sig}
+theorem traceFailure_of_firstFailure_trace {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig}
     {cert : Certificate Sig} {next : Supply} {why : String}
     (h : firstFailure registry D lemmas ctx cert next = some (.trace why)) :
@@ -530,7 +532,7 @@ private theorem eq_nil_of_head?_map_eq_none' {α β : Type} {g : α → β} {l :
 /-- **A context that fails the solved check at its last condition only passes every other
 one**: each earlier condition reports a failure of another kind (`traceFailure_of_firstFailure_trace`),
 so none reports one, and the context has no open goal (as `openGoals_eq_nil` reads a solved one). -/
-theorem conditions_of_firstFailure_trace {registry : GRuleRegistry Sig}
+theorem conditions_of_firstFailure_trace {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig}
     {cert : Certificate Sig} {next : Supply} {why : String}
     (h : firstFailure registry D lemmas ctx cert next = some (.trace why)) :
@@ -610,7 +612,8 @@ substitutes definitions as soon as it has them (`eagerSubstitution`), as `certif
 default: a condition on the tool's configuration, not on a model.  Its forbidden patterns
 include those of pairing and of fresh names (`illegalCoerce`, `kdFresh`), with which the search
 closes a leaf, so that the solved check does not test them. -/
-structure CriteriaScope (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+structure CriteriaScope (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (heads : List (TransparentHead registry)) (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) : Prop where
   /-- The data's transparent heads are those of the criteria's pairing. -/
@@ -645,7 +648,8 @@ structure CriteriaScope (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
 
 /-- **The criteria's part of the scope reads no graph source**: it holds of the data with the
 model's tables as graph sources, as `certify` runs, where it holds of the criteria's own data. -/
-theorem CriteriaScope.withSources {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem CriteriaScope.withSources {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
     (h : CriteriaScope registry D heads R F) (S : List (GraphSource Sig)) :
@@ -667,7 +671,8 @@ pattern; and deconstruction before construction.  A model can add criteria on to
 construction, say), but none of union elements (`unions`).  What the statements over any
 criteria take of the criteria the search runs with (`AnyCriteriaScope.builtin`); the scope's own
 criteria have it (`CriteriaScope.builtinIncluded`). -/
-structure BuiltinIncluded (registry : GRuleRegistry Sig) (D : CriteriaData Sig) : Prop where
+structure BuiltinIncluded (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) : Prop where
   /-- Pairing splits some transparent heads, and its forbidden pattern, a `coerce` of a
   transparent application, is among the data's. -/
   pairing : ∃ heads : List (TransparentHead registry), heads ≠ [] ∧
@@ -687,7 +692,8 @@ structure BuiltinIncluded (registry : GRuleRegistry Sig) (D : CriteriaData Sig) 
   unions : D.unions = []
 
 /-- **The scope's criteria include the built-in ones, and no union elements.** -/
-theorem CriteriaScope.builtinIncluded {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem CriteriaScope.builtinIncluded {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
     (h : CriteriaScope registry D heads R F) : BuiltinIncluded registry D where
@@ -700,7 +706,8 @@ theorem CriteriaScope.builtinIncluded {registry : GRuleRegistry Sig} {D : Criter
   unions := h.unions
 
 /-- A check of a forbidden pattern of criteria is one of the criteria extended. -/
-theorem mem_patterns_extend_left {registry : GRuleRegistry Sig} {R : RedundancyCriteria registry}
+theorem mem_patterns_extend_left {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {R : RedundancyCriteria registry}
     {S : RedundancyStep registry R.NonRedundant} {c : Ctx Sig → Bool}
     (h : c ∈ R.patterns.map fun p => p.check) :
     c ∈ (R.extend S).patterns.map fun p => p.check := by
@@ -708,7 +715,7 @@ theorem mem_patterns_extend_left {registry : GRuleRegistry Sig} {R : RedundancyC
   exact List.mem_map.mpr ⟨_, List.mem_append_left _ (List.mem_map.mpr ⟨p, hp, rfl⟩), rfl⟩
 
 /-- A check of a forbidden pattern of a step is one of the criteria the step extends. -/
-theorem mem_patterns_extend_right {registry : GRuleRegistry Sig}
+theorem mem_patterns_extend_right {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {R : RedundancyCriteria registry} {S : RedundancyStep registry R.NonRedundant}
     {c : Ctx Sig → Bool} (h : c ∈ S.patterns.map fun p => p.check) :
     c ∈ (R.extend S).patterns.map fun p => p.check := by
@@ -725,12 +732,12 @@ deduction's requirements (`R.deduction`: the registry is split, and a rule that 
 `coerce`, the equality check, a destruction or a deconstruction rule of the theory's symbols), not
 deconstruction before construction's check of one rule (`DeconstructionFirst.ruleOkB`), which
 Diffie–Hellman's own rules fail (`d_exp_0` reads `KD` of a variable and concludes another `KD`). -/
-theorem CriteriaScope.of_builtin {registry : GRuleRegistry Sig}
+theorem CriteriaScope.of_builtin {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {heads : List (TransparentHead registry)} (hm : MergeFacts registry)
     (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) (hh : heads ≠ []) :
     CriteriaScope registry
-      (@RedundancyCriteria.checkerData Sig registry
+      (@RedundancyCriteria.checkerData Sig registry _
         (Builtin.criteria registry heads R F)
         (Builtin.evidence registry heads hm R F))
       heads R F where
@@ -806,13 +813,15 @@ part of the entry's certificate (`SourceEntry.CheckedOn.seedsHold`), which `sour
 by the theorem of each seeded lemma (`ReusableLemma.seeded_holds`, `ReusableLemma.seeded_holdsOn`).
 An entry without seeds has it at once. -/
 @[expose] def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.SeedsHoldOn
-    (registry : GRuleRegistry Sig) (NR : GDetailedTrace Sig → Prop) (e : SourceEntry Sig) : Prop :=
+    (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (NR : GDetailedTrace Sig → Prop) (e : SourceEntry Sig) : Prop :=
   ∀ φ ∈ e.seeds, ∀ {dt : GDetailedTrace Sig}, registry.ValidTrace dt → NR dt →
     ∀ (tv : Sig.TermValuation) (iv : TimeValuation), φ.evalT registry.theory dt tv iv
 
 /-- The seeds of a certified entry hold on the traces its certificate is over. -/
 theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.CheckedOn.seedsHoldOn
-    {registry : GRuleRegistry Sig} [RegistryEvidence registry] {D : CriteriaData Sig}
+    {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry] {D : CriteriaData Sig}
     {NR : GDetailedTrace Sig → Prop} {e : SourceEntry Sig} (h : e.CheckedOn registry D NR) :
     e.SeedsHoldOn registry NR :=
   h.seedsHold
@@ -822,19 +831,22 @@ theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.CheckedOn.seedsHoldO
 checks, over the traces the criteria keep (`SourcesCertified.ofTable`).  The table's certificate
 gives it (`SeedsCertified.ofChecked`, from `source_table`'s `T.checked`), and a table without
 seeds has it at once (`SeedsCertified.unseeded`). -/
-def SeedsCertified (registry : GRuleRegistry Sig) (NR : GDetailedTrace Sig → Prop)
+def SeedsCertified (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (NR : GDetailedTrace Sig → Prop)
     (table : List (SourceEntry Sig)) : Prop :=
   ∀ e ∈ table, e.SeedsHoldOn registry NR
 
 /-- **The seeds of a table of certified entries hold** on the traces their certificates are
 over. -/
-theorem SeedsCertified.ofChecked {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem SeedsCertified.ofChecked {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} {NR : GDetailedTrace Sig → Prop} {table : List (SourceEntry Sig)}
     (h : ∀ e ∈ table, e.CheckedOn registry D NR) : SeedsCertified registry NR table :=
   fun e he => (h e he).seedsHoldOn
 
 /-- **A table without seeds needs no proof of them**, over any traces. -/
-theorem SeedsCertified.unseeded {registry : GRuleRegistry Sig} {NR : GDetailedTrace Sig → Prop}
+theorem SeedsCertified.unseeded {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {NR : GDetailedTrace Sig → Prop}
     {table : List (SourceEntry Sig)} (h : table.all (·.seeds.isEmpty) = true) :
     SeedsCertified registry NR table :=
   fun e he φ hφ => by
@@ -877,7 +889,8 @@ existentials and the conjunctions the leaf has not opened, which pass the shape 
 leaf's formulas do and are of categories no other field constrains (`leafAtoms_passes`,
 `Invariant.append_atoms`). -/
 theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.invariant_unseed
-    {registry : GRuleRegistry Sig} {e : SourceEntry Sig} (hs : e.seedsNoAtomB = true)
+    {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {e : SourceEntry Sig} (hs : e.seedsNoAtomB = true)
     {leaf : Ctx Sig} (h : Invariant registry leaf) : Invariant registry (e.unseed leaf) := by
   unfold SourceEntry.unseed
   split
@@ -909,7 +922,8 @@ name's entry, `KU(?0)` with `isFresh ?0`, is in the scope, and so is that of an 
 `KU(exp(?0, ?1))` with `irreducible (exp(?0, ?1))`.  That the seeds hold is asked where the
 table's entries are certified, over the traces the criteria keep (`SourcesCertified`), which this
 part does not know.  The empty table is in it. -/
-structure TableScope (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+structure TableScope (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (table : List (SourceEntry Sig)) : Prop where
   /-- Each entry's leaves are the plan checker's on its plan from its start, with the criteria data
   `D`, without graph sources, and with the checks as the registry's evidence, where
@@ -942,20 +956,21 @@ structure TableScope (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
 /-- **Where the tables of variants have their laws, a realization of a context the checker
 reaches realizes the seed**, last positions aside (`Reached.holds_seed_withoutLast`), over every
 carrier, whatever the data's graph sources. -/
-theorem TableLaws.seedRealizedOnReached {registry : GRuleRegistry Sig}
+theorem TableLaws.seedRealizedOnReached {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (ht : TableLaws registry) : SeedRealizedOnReached registry :=
-  fun E _ _ _ h _ _ _ _ hall => @Reached.holds_seed_withoutLast Sig registry E _ _ _
+  fun E _ _ _ h _ _ _ _ hall => @Reached.holds_seed_withoutLast Sig registry _ E _ _ _
     ht h _ _ _ _ hall
 
 /-- **Where the tables of variants have their laws, every context the checker reaches from a seed
 without records keeps the invariant of the records** (`Reached.holds_solvedInv`), over every carrier. -/
-theorem TableLaws.solvedOnReached {registry : GRuleRegistry Sig}
+theorem TableLaws.solvedOnReached {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (ht : TableLaws registry) : SolvedOnReached registry :=
-  fun E _ _ _ hseed h => @Reached.holds_solvedInv Sig registry E _ _ _ ht hseed h
+  fun E _ _ _ hseed h => @Reached.holds_solvedInv Sig registry _ E _ _ _ ht hseed h
 
 section TableScope
 
-variable {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
 
 /-- No seed of an entry of a table of the scope is an atom. -/
 theorem TableScope.seedsNoAtomB (ht : TableScope registry D table) {e : SourceEntry Sig}
@@ -1017,7 +1032,7 @@ whose data pass the shape tests of the scope (`checkLeafPlan_reached`). -/
 theorem TableScope.reached (ht : TableScope registry D table)
     {e : SourceEntry Sig} (he : e ∈ table) {leaf : Ctx Sig} (hl : leaf ∈ e.leafCtxs) :
     ∃ (E : RegistryEvidence registry) (D : CriteriaData Sig),
-      E.kuLogged = true ∧ D.graphSources = [] ∧ @Reached Sig registry E D e.start leaf := by
+      E.kuLogged = true ∧ D.graphSources = [] ∧ @Reached Sig registry _ E D e.start leaf := by
   obtain ⟨hku, hS, hchk⟩ := ht.checked e he
   have hin := ht.entries e he
   simp only [SourceEntry.inScopeB, Bool.and_eq_true] at hin
@@ -1153,7 +1168,7 @@ frontend builds is: `RegistryEvidence.ofSplit_eq_ofChecks`) and every rule concl
 it (`RegistryFacts.kuLogged`); and no entry has a leaf closed in Lean's context. -/
 theorem TableScope.of_scopeB {E : RegistryEvidence registry}
     (hE : E = RegistryEvidence.ofChecks registry) (hS : D.graphSources = [])
-    (hc : ∀ e ∈ table, @checkLeafPlan Sig registry E D e.start e.plan = some e.leafCtxs)
+    (hc : ∀ e ∈ table, @checkLeafPlan Sig registry _ E D e.start e.plan = some e.leafCtxs)
     (hku : registry.kuLoggedB = true) (hs : table.all (·.scopeB registry.theory) = true)
     (hcl : table.all (·.closed.isEmpty) = true) :
     TableScope registry D table where
@@ -1214,14 +1229,16 @@ sound, its certificate, is asked by the statement about a `.spthy` lemma, which 
 (`GraphScope.ofTable`), and so are data whose graph sources are those and the entries of a table
 of premise goals of the scope (`GraphScope.ofTables`), as the frontend registers a model's tables,
 and data without graph sources. -/
-structure GraphScope (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+structure GraphScope (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (table : List (SourceEntry Sig)) : Prop where
   /-- Every graph source is an entry of the table, or a source the scope admits. -/
   sources : ∀ g ∈ D.graphSources, (∃ e ∈ table, g = e.toGraphSource) ∨ g.InScope registry
 
 /-- **Data whose graph sources are a table's entries are in the scope with the table**, as the
 frontend registers a model's tables (`SourceEntry.graphSources`). -/
-theorem GraphScope.ofTable {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem GraphScope.ofTable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {table : List (SourceEntry Sig)} (h : D.graphSources = SourceEntry.graphSources table) :
     GraphScope registry D table where
   sources g hg := by
@@ -1235,7 +1252,8 @@ of the scope are in the scope with the table**, as the frontend registers a mode
 on a registry with the hypotheses of `Reached.invariantOn`, where every context the checker
 reaches keeps the invariant (`InvariantOnReached`, the carrier's certificate): each premise entry
 keeps it (`PremiseTableScope.premiseKeepsInvariant`). -/
-theorem GraphScope.ofTables {registry : GRuleRegistry Sig} {D D' : CriteriaData Sig}
+theorem GraphScope.ofTables {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D D' : CriteriaData Sig}
     {table premises : List (SourceEntry Sig)}
     (h : D.graphSources =
       SourceEntry.graphSources table ++ SourceEntry.graphSourcesWithPremises premises)
@@ -1260,7 +1278,8 @@ scope (`TableScope.checkedOn`), or is certified over those traces itself
 proofs of the entries' seeds (`SourcesCertified.ofTable`, `SeedsCertified`): the table's
 certificate has them (`source_table`'s `T.checked`, `SeedsCertified.ofChecked`), and a table
 without seeds needs none (`SeedsCertified.unseeded`). -/
-structure SourcesCertified (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+structure SourcesCertified (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (table : List (SourceEntry Sig)) (NR : GDetailedTrace Sig → Prop) : Prop where
   /-- Every graph source is an entry of the table whose seeds hold on the traces `NR` keeps, or
   certified over those traces itself. -/
@@ -1274,12 +1293,14 @@ theorem _root_.Tamalean.Core.Refutation.Checker.CriteriaData.withGraphSources_tw
 
 /-- The criteria's own data have no graph source. -/
 theorem _root_.Tamalean.Core.RedundancyCriteria.checkerData_withGraphSources_nil
-    {registry : GRuleRegistry Sig} (R : RedundancyCriteria registry) [ReductionEvidence R] :
+    {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (R : RedundancyCriteria registry) [ReductionEvidence R] :
     R.checkerData.withGraphSources [] = R.checkerData := rfl
 
 /-- **Data whose graph sources are a table's entries are certified beside the table**, where the
 entries' seeds hold on the traces `NR` keeps. -/
-theorem SourcesCertified.ofTable {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem SourcesCertified.ofTable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {table : List (SourceEntry Sig)} {NR : GDetailedTrace Sig → Prop}
     (h : D.graphSources = SourceEntry.graphSources table)
     (hs : SeedsCertified registry NR table) : SourcesCertified registry D table NR where
@@ -1293,7 +1314,8 @@ are certified beside the table**, as the frontend registers a model's tables
 (`SourceEntry.graphSources`, `SourceEntry.graphSourcesWithPremises`), where the entries' seeds hold
 on the traces `NR` keeps and the premise entries are certified over them
 (`SourceEntry.graphSourcesWithPremisesExtendOn`). -/
-theorem SourcesCertified.ofTables {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem SourcesCertified.ofTables {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {table premises : List (SourceEntry Sig)} {NR : GDetailedTrace Sig → Prop}
     (h : D.graphSources =
       SourceEntry.graphSources table ++ SourceEntry.graphSourcesWithPremises premises)
@@ -1318,7 +1340,8 @@ whose constructors have equations (`GFactPattern.frTakesAtom`).  Tamarin's wellf
 asks a fresh or a message variable (`freshFactArguments`, `Theory/Tools/Wellformedness.hs`); the
 proofs need less, a term every carrier reads as it stands, and over a carrier whose constructors
 have no equations nothing. -/
-@[expose] def _root_.Tamalean.Core.GRuleRegistry.frTakesAtomB (registry : GRuleRegistry Sig) :
+@[expose] def _root_.Tamalean.Core.GRuleRegistry.frTakesAtomB (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] :
     Bool :=
   registry.theory.constructorStructural ||
     registry.rules.all fun lr => lr.rule.premises.all GFactPattern.frTakesAtom
@@ -1344,7 +1367,7 @@ It asks nothing of the carrier: what the proofs read of it is the carrier's cert
 a table of variants or a group, argument-wise at every constructor, has it from the proofs
 (`CarrierCertificate.of_structural`); every other carrier, Diffie–Hellman's with a model's
 equations on top among them, has it modulo the fields marked as gaps (`CarrierGaps`). -/
-structure ModelScope (registry : GRuleRegistry Sig)
+structure ModelScope (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) : Prop where
   /-- No rule applies a destructor, in its facts and actions (`GRuleRegistry.constructorOnlyB`)
   and in its side conditions (`GRuleRegistry.sidesConstructorOnlyB`), which a node records as
@@ -1439,20 +1462,20 @@ structure ModelScope (registry : GRuleRegistry Sig)
 
 /-- The source table among whose entries are the model's graph sources
 (`ModelScope.graphSources`). -/
-noncomputable def ModelScope.table {registry : GRuleRegistry Sig}
+noncomputable def ModelScope.table {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} (M : ModelScope registry D) :
     List (SourceEntry Sig) :=
   Classical.choose M.graphSources
 
 /-- The model's table is in the scope. -/
-theorem ModelScope.tableScope {registry : GRuleRegistry Sig}
+theorem ModelScope.tableScope {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} (M : ModelScope registry D) :
     TableScope registry (D.withGraphSources []) M.table :=
   (Classical.choose_spec M.graphSources).1
 
 /-- The model's graph sources are its table's entries and sources whose cases keep the
 invariant. -/
-theorem ModelScope.graphScope {registry : GRuleRegistry Sig}
+theorem ModelScope.graphScope {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} (M : ModelScope registry D) :
     GraphScope registry D M.table :=
   (Classical.choose_spec M.graphSources).2
@@ -1479,7 +1502,8 @@ with the lemmas seeded into it, in normal form, as the tactic builds it (`Seed.c
 reads.  Each field but the last is decided on the seed (`Ctx.seedScopeB`); the last holds of
 every context the tactics start a search from, which they write in normal form
 (`SeedScope.of_seedScopeB`). -/
-structure SeedScope (registry : GRuleRegistry Sig) (ctx₀ : Ctx Sig) : Prop where
+structure SeedScope (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx₀ : Ctx Sig) : Prop where
   /-- It has no constraint but formulas, as `enterSeed` builds it, and last positions, as the step
   case of an induction has one (`Ctx.formulasAndLastB`): no node and no normal-form condition. -/
   formulas : ctx₀.formulasAndLastB = true
@@ -1551,7 +1575,7 @@ others on top of them.  The invariant holds on it (`Reached.invariant`), and so 
 leaf yields a trace that refutes the lemma over every trace, and over the traces any criteria
 keep where the bridge applies (`SearchReachable.attack_of_solved_anyCriteria`,
 `SearchReachable.not_holds_of_solved_anyCriteria`). -/
-structure AnyCriteriaScope (registry : GRuleRegistry Sig)
+structure AnyCriteriaScope (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx₀ : Ctx Sig) : Prop where
   model : ModelScope registry D
   seed : SeedScope registry ctx₀
@@ -1570,7 +1594,7 @@ structure AnyCriteriaScope (registry : GRuleRegistry Sig)
 /-- **The scope of the completeness statements**: a model (`ModelScope`) and a seed
 (`SeedScope`), the scope over any criteria (`AnyCriteriaScope`), and the built-in criteria, with their
 forbidden patterns, as the criteria the search runs with (`CriteriaScope`). -/
-structure Scope (registry : GRuleRegistry Sig)
+structure Scope (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx₀ : Ctx Sig) (heads : List (TransparentHead registry))
     (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) : Prop
@@ -1581,7 +1605,8 @@ structure Scope (registry : GRuleRegistry Sig)
 /-- **Every rule of a model of the scope passes the shape tests of the scope**
 (`rulesPass_scope`): its patterns apply no destructor, its names have no prime and its side
 conditions are on variables, and it is at its arities by its validity. -/
-theorem ModelScope.rulesPass {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem ModelScope.rulesPass {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     (M : ModelScope registry D) : RulesPass ShapeTest.scope registry :=
   rulesPass_scope M.rules M.names M.sides
 
@@ -1594,7 +1619,7 @@ has them (`CarrierFacts.of_structural`), and the proofs of its certificate read 
 and through that it has no table of variants or group (`CarrierCertificate.of_structural`).  Over
 Diffie–Hellman, `TermFacts.constructorsNormal` and `TermFacts.argwise`
 are false (the certificate's gaps, `CarrierGaps`, name the counterexamples). -/
-structure CarrierFacts (registry : GRuleRegistry Sig) : Prop where
+structure CarrierFacts (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop where
   /-- What the invariant reads: the tables of variants say what an application is.  Read by
   `Reached.invariantOn`, `Reached.noLast` and `Reached.holds_seed_withoutLast`. -/
   tables : TableLaws registry
@@ -1611,7 +1636,7 @@ structure CarrierFacts (registry : GRuleRegistry Sig) : Prop where
 
 /-- **A structural carrier without a table of variants or a group, argument-wise at every
 constructor, has what the proofs of its certificate read.** -/
-theorem CarrierFacts.of_structural {registry : GRuleRegistry Sig}
+theorem CarrierFacts.of_structural {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (hT : registry.theory.constructorStructural = true ∧ registry.theory.variants = [] ∧
       registry.theory.groups = [])
     (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true) :
@@ -1623,6 +1648,7 @@ theorem CarrierFacts.of_structural {registry : GRuleRegistry Sig}
 /-- **A carrier argument-wise at every constructor is argument-wise wherever its gate says so**:
 at a constructor by hypothesis, and at a destructor the gate is the carrier's own. -/
 theorem argwise_of_argwiseAt_of_constructors {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true) :
     ∀ f, registry.theory.argwiseAt f = true → registry.theory.argwise f = true := by
   intro f hf
@@ -1644,7 +1670,7 @@ asks that the carrier record no commutative symbol (`hcomm`), which the requirem
 deconstruction before construction read off the checks; every model the frontend builds over a
 structural carrier meets it, since a structural carrier records no constructor as commutative and
 no carrier the frontend builds records a destructor as commutative. -/
-theorem CriteriaScope.of_checks {registry : GRuleRegistry Sig}
+theorem CriteriaScope.of_checks {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {heads : List (TransparentHead registry)}
     (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
     (hm : MergeFacts registry)
@@ -1653,7 +1679,7 @@ theorem CriteriaScope.of_checks {registry : GRuleRegistry Sig}
     (c : FreshNames.Construction registry) (hh : heads ≠ [])
     (hcomm : registry.theory.commutative = []) :
     CriteriaScope registry
-      (@RedundancyCriteria.checkerData Sig registry
+      (@RedundancyCriteria.checkerData Sig registry _
         (Builtin.criteria registry heads
           (.ofChecks heads split ho hroots (argwise_of_argwiseAt_of_constructors hargwise) hcomm)
           (.ofConstruction c))
@@ -1670,7 +1696,8 @@ theorem CriteriaScope.of_checks {registry : GRuleRegistry Sig}
 contexts the checker reaches from their goals (`TableScope.keepsInvariant`), or a source the scope
 admits (`GraphScope`): an action source whose cases keep the invariant, or a premise source whose
 cases keep it with its goal's body behind them. -/
-theorem ModelScope.inScope {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem ModelScope.inScope {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     (hinv : InvariantOnReached registry) (M : ModelScope registry D) :
     ∀ g ∈ D.graphSources, g.InScope registry := fun g hg =>
   match M.graphScope.sources g hg with
@@ -1680,7 +1707,8 @@ theorem ModelScope.inScope {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
 /-- **Every action source of a model of the scope records a step at its goal's slot in each of
 its cases** (`GraphSource.RecordsGoalStep`), as the progress lemmas read it: an entry of its source
 table (`SourceEntry.recordsGoalStep`), or an action source the scope admits. -/
-theorem ModelScope.recordsGoalStep {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem ModelScope.recordsGoalStep {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     (M : ModelScope registry D) : ∀ g ∈ D.graphSources, g.premise = none → g.RecordsGoalStep :=
   fun g hg hp => match M.graphScope.sources g hg with
   | .inl ⟨_, he, h⟩ => h ▸ SourceEntry.recordsGoalStep
@@ -1690,7 +1718,8 @@ theorem ModelScope.recordsGoalStep {registry : GRuleRegistry Sig} {D : CriteriaD
 
 /-- **Every case of a premise source of a model of the scope has a step at a slot of its own**
 (`GraphSource.PremiseCasesFresh`), as the progress lemmas read it. -/
-theorem ModelScope.premiseCasesFresh {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem ModelScope.premiseCasesFresh {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     (M : ModelScope registry D) : ∀ g ∈ D.graphSources, g.PremiseCasesFresh := fun g hg =>
   match M.graphScope.sources g hg with
   | .inl ⟨_, he, h⟩ => fun hp => absurd (h ▸ SourceEntry.recordsGoalStep
@@ -1707,7 +1736,8 @@ carrier's certificate says so of contexts reached from a seed that keeps it
 (`ModelScope.inScope`): the cases of its action sources keep it, those of its source table because
 they are contexts the checker reaches from their goals (`TableScope.invariant`), and a case of a
 premise source keeps it in front of the using context (`PremiseImported.invariant`). -/
-theorem Reached.invariant {registry : GRuleRegistry Sig} [E : RegistryEvidence registry]
+theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [E : RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} (hinv : InvariantOnReached registry)
     (S : AnyCriteriaScope registry D ctx₀)
     (hku : E.kuLogged = true) (h : Reached registry D ctx₀ ctx) :
@@ -1729,7 +1759,7 @@ passes the shape tests of the scope (`Invariant.shape`, through the certificate'
 `InvariantOnReached`), and the search's moves there pass the test of names over a carrier with
 the shape law (`SearchFacts.dataPass`).  So the leaves the search reaches are contexts the
 checker reaches (`SearchReachable.reached`). -/
-theorem SearchNamesUnprimed.of_scope {registry : GRuleRegistry Sig}
+theorem SearchNamesUnprimed.of_scope {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig} (hinv : InvariantOnReached registry)
     (hsearch : SearchFacts registry)
     (S : AnyCriteriaScope registry D ctx₀) : SearchNamesUnprimed registry D ctx₀ :=
@@ -1743,7 +1773,7 @@ search does not close it at once (`searchCloses`), so it asks `acceptedMoves` fo
 or, when there is none, reports the leaf; and the invariant holds at it, as at every context the
 checker reaches.  Every leaf `certify`'s search fails with is one, with its fuel left or not, on
 a model and a seed of the scope. -/
-structure OpenReachable (registry : GRuleRegistry Sig)
+structure OpenReachable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx₀ : Ctx Sig) (l : OpenLeaf Sig) : Prop where
   reachable : SearchReachable registry D ctx₀ l
   isOpen : searchCloses registry D l.next l.ctx = false
@@ -1753,7 +1783,8 @@ structure OpenReachable (registry : GRuleRegistry Sig)
 
 /-- **A seed of the scope records no opened existential**: it has no constraint but formulas and
 last positions (`SeedScope.formulas`). -/
-theorem SeedScope.noSolved {registry : GRuleRegistry Sig} {ctx₀ : Ctx Sig}
+theorem SeedScope.noSolved {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx₀ : Ctx Sig}
     (S : SeedScope registry ctx₀) : ∀ c ∈ ctx₀, c.isSolved = false := fun c hc => by
   have := List.all_eq_true.mp S.formulas c hc
   cases c <;> simp_all [Constraint.isFormula, Constraint.isLast, Constraint.isSolved]
@@ -1762,7 +1793,7 @@ theorem SeedScope.noSolved {registry : GRuleRegistry Sig} {ctx₀ : Ctx Sig}
 holds at it, from the scope, whatever the criteria, where the carrier's certificate says so of
 reached contexts (`Reached.invariant`), since the search's leaves are contexts the checker reaches
 (`SearchReachable.reached`). -/
-theorem OpenReachable.of_search {registry : GRuleRegistry Sig}
+theorem OpenReachable.of_search {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig} (hinv : InvariantOnReached registry)
     (hsol : SolvedOnReached registry)
     (hsearch : SearchFacts registry) (S : AnyCriteriaScope registry D ctx₀)
@@ -1778,7 +1809,7 @@ theorem OpenReachable.of_search {registry : GRuleRegistry Sig}
 /-- **The trace built from a solved leaf**: `l` is a leaf the search reaches from `ctx₀` and
 leaves open, it passes the solved check with the seeded lemmas `lemmas`, and the construction
 builds the witness `w` from it, with the realization `rz` (`SolvedForm.buildRealized`). -/
-def BuiltFromSolved (registry : GRuleRegistry Sig)
+def BuiltFromSolved (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig) (l : OpenLeaf Sig)
     (w : List (StepD Sig)) (rz : Realization Sig) : Prop :=
   OpenReachable registry D ctx₀ l ∧ leafFailure registry D lemmas l = .ok none ∧
@@ -1805,16 +1836,18 @@ laws of the tables for every carrier (`CarrierCertificate.invariant`,
 take for the lemmas `certify` seeds into the context it searches from, which the solved check
 exempts (`SolvedForm.firstFailure`).  It holds where no lemma is reused (`LemmasHold.nil`), and for
 the lemmas seeded from reused lemmas with their certificates (`LemmasHold.of_reused`). -/
-def LemmasHold (registry : GRuleRegistry Sig) (lemmas : List (NNFFormula Sig)) : Prop :=
+def LemmasHold (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (lemmas : List (NNFFormula Sig)) : Prop :=
   ∀ ψ ∈ lemmas, ∀ dt, registry.ValidTrace dt → ∀ tv iv, ψ.evalT registry.theory dt tv iv
 
 /-- No lemma is reused. -/
-theorem LemmasHold.nil (registry : GRuleRegistry Sig) : LemmasHold registry [] :=
+theorem LemmasHold.nil (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : LemmasHold registry [] :=
   fun _ h => nomatch h
 
 /-- **The search has a move at the leaf**: `acceptedMoves` offers one, and the search takes its
 first. -/
-def HasMove (registry : GRuleRegistry Sig)
+def HasMove (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (l : OpenLeaf Sig) : Prop :=
   acceptedMoves registry D l.ctx l.memo l.next ≠ []
 
@@ -1823,7 +1856,8 @@ scope (`Scope`), at every leaf the search reaches from the seed and leaves open,
 invariant holds (`OpenReachable`), whose solved check fails with a failure `f` that `P` admits,
 `acceptedMoves` offers a move.  The progress statement asks it of each kind of failure
 (`SearchReachable.move_of_unsolved`). -/
-@[expose] def MovesAt (registry : GRuleRegistry Sig) (P : SolvedForm.Failure Sig → Prop) : Prop :=
+@[expose] def MovesAt (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (P : SolvedForm.Failure Sig → Prop) : Prop :=
   ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
@@ -1833,7 +1867,8 @@ invariant holds (`OpenReachable`), whose solved check fails with a failure `f` t
 
 /-- **The offset of the check's values for a normal-form condition on `p`** (`normalValues`):
 above every fresh name of `p` and of the resolutions of its metavariables. -/
-@[expose] def normalOffset (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (p : Sig.GTermPattern) :
+@[expose] def normalOffset (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (p : Sig.GTermPattern) :
     Nat :=
   (p.metas.map fun m => (resolvedIn registry ctx (.metaVar m)).freshCeil).foldl max p.freshCeil
 
@@ -1841,7 +1876,8 @@ above every fresh name of `p` and of the resolutions of its metavariables. -/
 an application, an equation of the context as it stands, and it resolves to an application of a
 symbol with a table the search splits on that no normal-form condition marks
 (`acceptedMoves_ne_nil_of_unevaluated`). -/
-@[expose] def Evaluable (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (m : TermMetaId) : Prop :=
+@[expose] def Evaluable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (m : TermMetaId) : Prop :=
   ∃ h as g bs, defsSubst (ctxDefs registry.theory ctx) m = .func h as ∧
     (∃ c ∈ ctx, isEquationOf (.func h as) (.metaVar m) c = true) ∧
     resolvedIn registry ctx (.metaVar m) = .func g bs ∧
@@ -1881,7 +1917,8 @@ Tamarin applies a unifier to the whole system.  The cases left:
   of two atoms and the counting closers answer many leaves (`splitGroupAtoms`, `groupConflict`,
   `atomConflict`); and every group that is not torsion-free, as xor's is not, though there every
   coefficient is `0` or `1`. -/
-inductive GroupUnsolved (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (x : TermMetaId)
+inductive GroupUnsolved (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (x : TermMetaId)
     (t : Sig.GTermPattern) : Prop where
   | arity (G : SymbolGroup Sig.toGTermSignature) : G ∈ registry.theory.groups →
       G.headed t = true → (Sig.funArity G.op ≠ 2 ∨ ∃ i, G.inv = some i ∧ Sig.funArity i ≠ 1) →
@@ -1930,7 +1967,7 @@ condition on an application of a group's symbol is named (`acceptedMoves_ne_nil_
   (`Examples/Native/WireGuard/Completeness.lean`, by the kernel): `exp` has a table the search splits
   on, `mult` and `inv` are the group's, `verify` has a head in every case of its table, and `one`,
   `DH-neutral` and `true` are constants. -/
-inductive SortResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+inductive SortResidual (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig) :
     GTermCondition Sig.toGTermSignature → Prop where
   | groupDefined (c : GTermCondition Sig.toGTermSignature) (x : TermMetaId) (h : Sig.FunSym)
       (bs : List Sig.GTermPattern) : condPattern c = .metaVar x →
@@ -1960,7 +1997,8 @@ resolution, read with the check's names, is a normal form, the covering law's ca
 (`matchTermPatList_of_encode`).  Where one is not, the case may be one all the same: the case of a
 tower of exponentiations, with the argument patterns `exp(?0, ?1)` and `?2`, matches
 `exp('g', ?0)` and `?3·~4`, which the check's names read as `~4·?3`. -/
-@[expose] def ResolvedCase (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (f : Sig.FunSym)
+@[expose] def ResolvedCase (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (f : Sig.FunSym)
     (ps : List Sig.GTermPattern) : Prop :=
   ∃ V, variantsOf registry.theory f ps.length = some V ∧ ∃ c ∈ V.cases, ∃ σ : Sig.TermValuation,
     (∀ m ∈ c.metas, registry.theory.normTerm (σ m) = σ m) ∧
@@ -2012,7 +2050,8 @@ the search splits on, as an equation of the leaf as it stands, its evaluation is
   factors the check's names reorder.  Every argument pattern of WireGuard's tables is at heads
   that renaming keeps, so there the case does not occur
   (`SubstitutedResidual.sortResidual_of_headsKept`, `Examples/Native/WireGuard/Completeness.lean`). -/
-inductive SubstitutedResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
+inductive SubstitutedResidual (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : Prop where
   | sorted (f : Sig.FunSym) (ps : List Sig.GTermPattern) (x : TermMetaId)
       (c : GTermCondition Sig.toGTermSignature) :
       Constraint.irreducible (.func f ps) ∈ ctx →
@@ -2055,7 +2094,8 @@ written by hand does.
   whose case brings `irreducible (inv(?0))`, at a leaf where `?0` is defined as `inv(?1)`.
 * **`substituted`**: a condition at a symbol with a table, which eager substitution leaves to the
   definitions (`SubstitutedResidual`). -/
-inductive ReducibleResidual (registry : GRuleRegistry Sig) (sources : List (GraphSource Sig))
+inductive ReducibleResidual (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (sources : List (GraphSource Sig))
     (ctx : Ctx Sig) : Prop where
   | ac (f : Sig.FunSym) (ps : List Sig.GTermPattern) :
       Constraint.irreducibleAC (.func f ps) ∈ ctx →
@@ -2096,7 +2136,8 @@ matches a universal with its binders renamed apart from every variable of the le
 (`Search.Guarded.apart`), so no binder it matches is a variable of a positive atom of the leaf
 (`SolvedForm.bindersApart_apart`).  Over the scope with the built-in criteria, neither case occurs
 (`CriteriaScope.not_realizedResidual`). -/
-inductive RealizedResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig) : Prop where
+inductive RealizedResidual (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) : Prop where
   | laws : ¬ registry.theory.ConstructionLaws → RealizedResidual registry D
   | split {f : Sig.FunSym} {n : Nat} :
       (D.transparent.contains (f, n) || D.unions.contains f) = true →
@@ -2106,7 +2147,8 @@ inductive RealizedResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
 /-- **A solved leaf is a residual case of its realization, or the realization's proof applies**:
 the carrier has the construction laws and the criteria split only heads at which it is
 argument-wise. -/
-theorem RealizedResidual.or_apart (registry : GRuleRegistry Sig) (D : CriteriaData Sig) :
+theorem RealizedResidual.or_apart (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) :
     RealizedResidual registry D ∨
       (registry.theory.ConstructionLaws ∧ SolvedForm.SplitArgwise registry D) := by
   by_cases hL : registry.theory.ConstructionLaws
@@ -2121,7 +2163,8 @@ theorem RealizedResidual.or_apart (registry : GRuleRegistry Sig) (D : CriteriaDa
 /-- **The scope's criteria split only heads at which the carrier is argument-wise**: their
 transparent heads are those of pairing, at each of which normalization is argument-wise
 (`TransparentHead.okB`), and they have no union. -/
-theorem CriteriaScope.splitArgwise {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem CriteriaScope.splitArgwise {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
     (h : CriteriaScope registry D heads R F) : SolvedForm.SplitArgwise registry D :=
@@ -2132,7 +2175,8 @@ theorem CriteriaScope.splitArgwise {registry : GRuleRegistry Sig} {D : CriteriaD
 
 /-- **The carrier of the scope with the built-in criteria has the construction laws**, which the
 requirements of fresh names carry (`FreshNames.Construction.laws`). -/
-theorem CriteriaScope.constructionLaws {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem CriteriaScope.constructionLaws {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
     (_ : CriteriaScope registry D heads R F) : registry.theory.ConstructionLaws :=
@@ -2141,7 +2185,7 @@ theorem CriteriaScope.constructionLaws {registry : GRuleRegistry Sig} {D : Crite
 /-- **Over the scope with the built-in criteria, no leaf is a residual case of the
 realization**: the carrier has the construction laws (`CriteriaScope.constructionLaws`), and the
 criteria split only heads at which it is argument-wise (`CriteriaScope.splitArgwise`). -/
-theorem CriteriaScope.not_realizedResidual {registry : GRuleRegistry Sig}
+theorem CriteriaScope.not_realizedResidual {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {heads : List (TransparentHead registry)}
     {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
@@ -2166,7 +2210,8 @@ every node, so its head is the value's too (`SolvedForm.SolvedLaid.not_collapsed
 definition in normal form, `?2 = one`, and the search substitutes it, after which the node reads
 `<?0, ?1>`.  Over a carrier argument-wise at every constructor there is none
 (`SolvedForm.SolvedLaid.noTransparentCoerce`). -/
-@[expose] def CoerceCollapsed (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (X : Ctx Sig) :
+@[expose] def CoerceCollapsed (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (X : Ctx Sig) :
     Prop :=
   ∃ s n w f ps, Constraint.node s n ∈ X ∧ n.rule = AttackerRules.coerce Sig ∧
     n.premise? 0 = some (.KD w) ∧
@@ -2219,7 +2264,8 @@ node of a leaf the search leaves open has a conclusion that collapses, Tamarin's
 condition on every node (`hasNonNormalTerms`, `Theory/Constraint/Solver/Contradictions.hs`); the
 search marks construction nodes irreducible only in a plan that closes the leaf
 (`SearchUnmarked`), so no open leaf carries that condition. -/
-inductive TraceResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (l : OpenLeaf Sig) :
+inductive TraceResidual (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (l : OpenLeaf Sig) :
     Prop where
   | deconstructionFirst (cert : Certificate Sig) : certificate registry l = .ok cert →
       (replayD registry (laidTrace registry l.ctx cert)).isSome = true →
@@ -2266,7 +2312,8 @@ moves in a group answer (`GroupLeft`, `groupLeft_of_step`, `groupLeft_of_occurs`
   `?0 = ?0·?0`, which it solves for `?0`, nor `?0 = inv(?0)` with `?0` unsorted, whose root
   `?0 = one` is a move, nor two applications as above where the leaf fails no smaller
   equation. -/
-inductive BaseEquation (registry : GRuleRegistry Sig) (B : Sig.FunSym → Bool) (l : OpenLeaf Sig) :
+inductive BaseEquation (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (B : Sig.FunSym → Bool) (l : OpenLeaf Sig) :
     Prop where
   | step (p q : Sig.GTermPattern) : Constraint.eqTerm p q ∈ readCtx l.ctx →
       equated registry (ctxDefs registry.theory (readCtx l.ctx))
@@ -2359,7 +2406,8 @@ left.  Each case is one of these failing:
   `?3` is unsorted, the search substitutes its definition into `?2`'s equation, which the checker
   writes in normal form, `?2 = ?5`, so the leaf has a move.  On WireGuard the case is one of the
   sort conditions (`Examples/Native/WireGuard/Completeness.lean`). -/
-inductive EquationResidual (registry : GRuleRegistry Sig) (l : OpenLeaf Sig) : Prop where
+inductive EquationResidual (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (l : OpenLeaf Sig) : Prop where
   | sorted (p q : Sig.GTermPattern) (x : TermMetaId) (c : GTermCondition Sig.toGTermSignature) :
       Constraint.eqTerm p q ∈ readCtx l.ctx →
       equated registry (ctxDefs registry.theory (readCtx l.ctx))
@@ -2385,7 +2433,7 @@ construction do there.  `certify` proves `sources` and three other lemmas of Wir
 leaf it is stuck at, which supports them; a field that is false would be a completeness gap of the
 search over Diffie–Hellman.  The counterexamples the docstrings name are checked by the kernel in
 `Tamalean/Examples/Native/WireGuard/Completeness.lean`. -/
-structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
+structure CarrierGaps (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop where
   /-- TODO (completeness gap): **the trace read off a solved leaf realizes the leaf at a residual
   case**, its last position aside, its normal-form conditions included, on a model and a seed of
   the scope over any criteria, where the seeded lemmas hold on every valid trace.  That it is a
@@ -2614,7 +2662,8 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
 the frontend proves for every model it builds (`{registry}_tableLaws`, `{registry}_searchFacts`,
 `{registry}_generic`, `{registry}_namesKept`), WireGuard's included, and the gaps (`CarrierGaps`).  A structural carrier
 has it from the proofs (`CarrierCertificate.of_structural`). -/
-structure CarrierCertificate (registry : GRuleRegistry Sig) : Prop extends CarrierGaps registry where
+structure CarrierCertificate (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : Prop extends CarrierGaps registry where
   /-- The tables of variants say what an application is, with patterns that pass the shape tests
   (`TableLaws`).  The proofs on the contexts the checker reaches read it
   (`CarrierCertificate.invariant`), and it holds over every carrier the frontend builds
@@ -2659,31 +2708,31 @@ structure CarrierCertificate (registry : GRuleRegistry Sig) : Prop extends Carri
 
 /-- **Every context the checker reaches keeps the invariant**, from a seed that keeps it, over the
 certificate's carrier (`TableLaws.invariantOnReached`): no gap. -/
-theorem CarrierCertificate.invariant {registry : GRuleRegistry Sig}
+theorem CarrierCertificate.invariant {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (C : CarrierCertificate registry) : InvariantOnReached registry :=
   C.tables.invariantOnReached
 
 /-- **No context the checker reaches from a seed without a last position has one**, over the
 certificate's carrier (`TableLaws.noLastOnReached`): no gap. -/
-theorem CarrierCertificate.noLast {registry : GRuleRegistry Sig}
+theorem CarrierCertificate.noLast {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (C : CarrierCertificate registry) : NoLastOnReached registry :=
   C.tables.noLastOnReached
 
 /-- **Every context the checker reaches from a seed without records keeps the invariant of the
 records**, over the certificate's carrier (`TableLaws.solvedOnReached`): no gap. -/
-theorem CarrierCertificate.solvedOnReached {registry : GRuleRegistry Sig}
+theorem CarrierCertificate.solvedOnReached {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (C : CarrierCertificate registry) : SolvedOnReached registry :=
   C.tables.solvedOnReached
 
 /-- **A realization of a context the checker reaches realizes the seed**, last positions aside,
 over the certificate's carrier (`TableLaws.seedRealizedOnReached`): no gap. -/
-theorem CarrierCertificate.seedRealized {registry : GRuleRegistry Sig}
+theorem CarrierCertificate.seedRealized {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (C : CarrierCertificate registry) : SeedRealizedOnReached registry :=
   C.tables.seedRealizedOnReached
 
 /-- **A leaf the search leaves open has no cycle of orderings**: the closer `cyclicOrder`, which
 the search's leaf test runs (`leafCloses`), does not close it. -/
-theorem OpenReachable.cyclicOrder_eq_false {registry : GRuleRegistry Sig}
+theorem OpenReachable.cyclicOrder_eq_false {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
     {l : OpenLeaf Sig} (ho : OpenReachable registry D ctx₀ l) :
     cyclicOrder (readCtx l.ctx) = false := by
@@ -2694,7 +2743,7 @@ theorem OpenReachable.cyclicOrder_eq_false {registry : GRuleRegistry Sig}
 
 /-- **A leaf the search leaves open has no negated time equality inside one class**: the closer
 `slotEqClash`, which the search's leaf test runs (`leafCloses`), does not close it. -/
-theorem OpenReachable.slotEqClash_eq_false {registry : GRuleRegistry Sig}
+theorem OpenReachable.slotEqClash_eq_false {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
     {l : OpenLeaf Sig} (ho : OpenReachable registry D ctx₀ l) :
     slotEqClash (readCtx l.ctx) = false := by
@@ -2705,7 +2754,7 @@ theorem OpenReachable.slotEqClash_eq_false {registry : GRuleRegistry Sig}
 
 /-- **The trace and the realization built from a leaf** are the layout's, with the leaf's
 certificate, which has no instance of its own. -/
-theorem BuiltFromSolved.laid {registry : GRuleRegistry Sig}
+theorem BuiltFromSolved.laid {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
@@ -2723,7 +2772,7 @@ theorem BuiltFromSolved.laid {registry : GRuleRegistry Sig}
 (`SolvedForm.certificate`), under which the leaf passes every condition of the check, and with
 which the leaf and the trace read off its graph pass the conditions the realization reads
 (`SolvedForm.SolvedBuilt`). -/
-theorem BuiltFromSolved.checked {registry : GRuleRegistry Sig}
+theorem BuiltFromSolved.checked {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hgen : Normalization.Generic registry.theory.normTerm)
@@ -2762,7 +2811,7 @@ theorem BuiltFromSolved.checked {registry : GRuleRegistry Sig}
 /-- **What the check's last condition decides of the trace built from a solved leaf**, on every
 carrier: it replays, generates each fresh name once and meets the criteria `D` names
 (`SolvedForm.trace_of_traceFailure`). -/
-theorem BuiltFromSolved.traced {registry : GRuleRegistry Sig}
+theorem BuiltFromSolved.traced {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
@@ -2780,7 +2829,7 @@ theorem BuiltFromSolved.traced {registry : GRuleRegistry Sig}
 conditions of the solved check that the realization reads (`SolvedForm.SolvedBuilt`), with the
 trace read off its graph and its realization, and the check's last condition gives that the
 trace generates each fresh name once and meets the criteria `D` names. -/
-theorem BuiltFromSolved.solvedBuilt {registry : GRuleRegistry Sig}
+theorem BuiltFromSolved.solvedBuilt {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hgen : Normalization.Generic registry.theory.normTerm)
@@ -2794,7 +2843,7 @@ theorem BuiltFromSolved.solvedBuilt {registry : GRuleRegistry Sig}
 
 /-- **Every slot of a solved leaf's constraints has a time point** in the realization of the
 built trace: the position of its class (`SolvedForm.laidRealization_iv`). -/
-theorem BuiltFromSolved.timed {registry : GRuleRegistry Sig}
+theorem BuiltFromSolved.timed {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
@@ -2813,7 +2862,7 @@ def placesAtSlots : Constraint Sig → Bool
 the realization the construction records: a node, a premise or a conclusion at a slot, an
 observed action, a fact in a state, and a sort condition (`SolvedForm.SolvedBuilt`,
 `RealizationSound.lean`), whatever the providers. -/
-theorem BuiltFromSolved.holdsB {registry : GRuleRegistry Sig}
+theorem BuiltFromSolved.holdsB {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hgen : Normalization.Generic registry.theory.normTerm)
@@ -2845,7 +2894,7 @@ theorem BuiltFromSolved.holdsB {registry : GRuleRegistry Sig}
 of the step at its source's time point is premise `l` of the step at its target's
 (`SolvedForm.SolvedLaid.edge_facts`, from the invariant of reached contexts,
 `Invariant.edgesUnified`). -/
-theorem BuiltFromSolved.edge_facts {registry : GRuleRegistry Sig}
+theorem BuiltFromSolved.edge_facts {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hgen : Normalization.Generic registry.theory.normTerm)
@@ -2861,7 +2910,7 @@ theorem BuiltFromSolved.edge_facts {registry : GRuleRegistry Sig}
   exact h.edge_facts hu he
 
 /-- **The slots of an edge of a solved leaf have time points** (`BuiltFromSolved.timed`). -/
-theorem BuiltFromSolved.edge_placed {registry : GRuleRegistry Sig}
+theorem BuiltFromSolved.edge_placed {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz)
@@ -2883,7 +2932,7 @@ theorem ltIdx_mem_expand_of_edge {ctx : Ctx Sig} {s t : TimeMetaId} {k i : Nat}
 /-- **An edge of a solved leaf goes forward on the built trace**: the time point of its source is
 before its target's.  The leaf's expansion orders the two slots (`ltIdx_mem_expand_of_edge`), and
 the layout follows the orderings of the expansion (`SolvedForm.SolvedBuilt.lt_of_tLt`). -/
-theorem BuiltFromSolved.edge_lt {registry : GRuleRegistry Sig}
+theorem BuiltFromSolved.edge_lt {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hgen : Normalization.Generic registry.theory.normTerm)
@@ -2899,7 +2948,7 @@ trace**: the evaluators decide every formula of a leaf the search reaches, on a 
 of the scope (`Invariant.decidedFormulas`), the witness evaluator a formula whose quantifiers have its
 guards (`TraceEval.evalG_of_evalT`), and the constraint evaluator a statement that no step lies
 between two slots by its shape (`Witness.formulaB_of_evalT`); whatever the providers. -/
-theorem BuiltFromSolved.formulas {registry : GRuleRegistry Sig}
+theorem BuiltFromSolved.formulas {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig}
@@ -2918,7 +2967,7 @@ theorem BuiltFromSolved.formulas {registry : GRuleRegistry Sig}
 check finds its sides equal after the definitions, or as open terms (the condition on equations
 and sorts), and the construction's valuation, which the realization records, gives them one
 normal form (`SolvedForm.normTerm_eval_eq_of_equated`). -/
-theorem BuiltFromSolved.holdsB_equation {registry : GRuleRegistry Sig}
+theorem BuiltFromSolved.holdsB_equation {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hgen : Normalization.Generic registry.theory.normTerm)
@@ -2952,7 +3001,7 @@ theorem BuiltFromSolved.holdsB_equation {registry : GRuleRegistry Sig}
 
 /-- **A leaf the search leaves open has no negated ordering its orderings refute**: the closer
 `orderClash`, which the search's leaf test runs (`leafCloses`), does not close it. -/
-theorem OpenReachable.orderClash_eq_false {registry : GRuleRegistry Sig}
+theorem OpenReachable.orderClash_eq_false {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
     {l : OpenLeaf Sig} (ho : OpenReachable registry D ctx₀ l) :
     orderClash (readCtx l.ctx) = false := by
@@ -2964,7 +3013,7 @@ theorem OpenReachable.orderClash_eq_false {registry : GRuleRegistry Sig}
 /-- **A leaf the search leaves open has no action and negated action of one value**, as the
 closer `openContra`, which the search's leaf test runs (`leafCloses`), compares them: it does not
 close the leaf. -/
-theorem OpenReachable.openContra_eq_false {registry : GRuleRegistry Sig}
+theorem OpenReachable.openContra_eq_false {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
     {l : OpenLeaf Sig} (ho : OpenReachable registry D ctx₀ l) :
     openContra registry (readCtx l.ctx) = false := by
@@ -2986,7 +3035,7 @@ nodes' actions are observed at their slots (the invariant, `Invariant.actionsUni
 the rules has a prime (`ModelScope.names`), nor one of the leaf (the invariant,
 `Invariant.shape`), and every rule that logs a `KU` or a `K` logs nothing else
 (`ModelScope.actionsAlone`). -/
-theorem BuiltFromSolved.evalT_formulas {registry : GRuleRegistry Sig}
+theorem BuiltFromSolved.evalT_formulas {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hgen : Normalization.Generic registry.theory.normTerm)
@@ -3015,7 +3064,7 @@ theorem BuiltFromSolved.evalT_formulas {registry : GRuleRegistry Sig}
 replays and generates each fresh name once, which the check's last condition decides
 (`SolvedForm.traceFailure`, `BuiltFromSolved.traced`).  So a lemma that holds on every valid trace
 holds on it (`LemmasHold`). -/
-theorem BuiltFromSolved.validTrace {registry : GRuleRegistry Sig}
+theorem BuiltFromSolved.validTrace {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
@@ -3029,7 +3078,7 @@ the lemma's negation, for the search from `ctx₀`, the seed of the negation of 
 seeded lemmas `lemmas`.  The statements from a seed take it as a hypothesis, since they do not
 relate the seed to the lemma; for the seed of a lemma it is proved (`EvaluatorGap.of_certifySeed`),
 and the statement about the lemma does not take it (`certify_never_stuck`). -/
-structure EvaluatorGap (registry : GRuleRegistry Sig)
+structure EvaluatorGap (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig)
     (φ : TraceFormula Sig) : Prop where
   /-- **A trace that realizes the seed, its last positions aside, satisfies the lemma's negation,
@@ -3058,7 +3107,7 @@ def EdgesProvided (ctx : Ctx Sig) (rz : Realization Sig) (π : Nat → Nat → O
 /-- **An edge of a solved leaf holds on the built trace** under the realization, with a provider
 assignment that names the providers of the leaf's edges (`EdgesProvided`): it goes forward
 (`BuiltFromSolved.edge_lt`), and its two facts are one (`BuiltFromSolved.edge_facts`). -/
-theorem BuiltFromSolved.holdsB_edge {registry : GRuleRegistry Sig}
+theorem BuiltFromSolved.holdsB_edge {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hgen : Normalization.Generic registry.theory.normTerm)
@@ -3075,6 +3124,7 @@ theorem BuiltFromSolved.holdsB_edge {registry : GRuleRegistry Sig}
 from its start to its end, which holds (`BuiltFromSolved.holdsB_edge`), and a chain holds where
 the end's provider is its start (`pathB`). -/
 theorem BuiltFromSolved.holdsB_chain_of_edge {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hgen : Normalization.Generic registry.theory.normTerm)
@@ -3091,7 +3141,7 @@ theorem BuiltFromSolved.holdsB_chain_of_edge {registry : GRuleRegistry Sig}
 
 section Paths
 
-variable {registry : GRuleRegistry Sig} {w : List (StepD Sig)}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {w : List (StepD Sig)}
   {π : Nat → Nat → Option (Nat × Nat)} {i k : Nat}
 
 /-- A chain found walking back `n` links is found walking back `n + 1`. -/
@@ -3272,7 +3322,8 @@ theorem ChainStartRule.kdPremise {lr : GLawfulProtocolRule Sig} (h : ChainStartR
 of the step at `i` is premise `l` of the step at `d` and both steps are of rules a chain starts
 at: the conclusion is a `KD` fact, so the premise is a `KD` pattern of the rule at `d`, which is
 then a deconstruction rule (`ChainStartRule.kdPremise`). -/
-theorem deconKdAt?_of_link {registry : GRuleRegistry Sig} {w : List (StepD Sig)} {i k d l : Nat}
+theorem deconKdAt?_of_link {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {w : List (StepD Sig)} {i k d l : Nat}
     (hi : ∀ p, (instances registry w)[i]? = some p → ChainStartRule p.1)
     (hd : ∀ p, (instances registry w)[d]? = some p → ChainStartRule p.1)
     (he : (stepB registry w i fun r ρ => stepB registry w d fun r' ρ' =>
@@ -3306,7 +3357,8 @@ theorem deconKdAt?_of_link {registry : GRuleRegistry Sig} {w : List (StepD Sig)}
           · cases he
 
 /-- The step a test at position `k` reads is of the rule it tests for. -/
-theorem stepB_rule {registry : GRuleRegistry Sig} {w : List (StepD Sig)} {k : Nat}
+theorem stepB_rule {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {w : List (StepD Sig)} {k : Nat}
     {R : GLawfulProtocolRule Sig} {b : GLawfulProtocolRule Sig → Sig.TermValuation → Bool}
     (h : stepB registry w k (fun r ρ => decide (r = R) && b r ρ) = true) :
     ∀ p, (instances registry w)[k]? = some p → p.1 = R := by
@@ -3317,7 +3369,8 @@ theorem stepB_rule {registry : GRuleRegistry Sig} {w : List (StepD Sig)} {k : Na
   exact h.1
 
 /-- A test at position `k` that holds reads a step of the witness. -/
-theorem lt_of_stepB {registry : GRuleRegistry Sig} {w : List (StepD Sig)} {k : Nat}
+theorem lt_of_stepB {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {w : List (StepD Sig)} {k : Nat}
     {test : GLawfulProtocolRule Sig → Sig.TermValuation → Bool}
     (h : stepB registry w k test = true) : k < (instances registry w).length := by
   unfold stepB at h
@@ -3328,7 +3381,7 @@ theorem lt_of_stepB {registry : GRuleRegistry Sig} {w : List (StepD Sig)} {k : N
 
 /-- **The step a chain of a solved leaf starts at is of a rule a chain starts at**, on the built
 trace: the leaf records it as a node there (`ChainStarts`), and the node holds. -/
-theorem BuiltFromSolved.chainStartRule {registry : GRuleRegistry Sig}
+theorem BuiltFromSolved.chainStartRule {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hgen : Normalization.Generic registry.theory.normTerm)
@@ -3349,6 +3402,7 @@ deconstruction rule, and so does the chain from the unfolding's step (`ChainStar
 edge joins a conclusion of the first to a premise of the second
 (`BuiltFromSolved.edge_facts`). -/
 theorem BuiltFromSolved.deconKdAt?_of_unfolding {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hgen : Normalization.Generic registry.theory.normTerm)
@@ -3385,7 +3439,8 @@ open (`chainSettled`), but, where the criteria order deconstruction before const
 starts at a message variable (`chainWaits`), whose start the condition on deconstruction before
 construction reads as a `KD` of a message variable (`orderGoals`).  So a solved leaf has no chain
 that waits at a variable, as Tamarin's solved systems have none (`hasForbiddenChain`). -/
-theorem chainUnfolded_of_solved {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem chainUnfolded_of_solved {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
     (hsolved : leafFailure registry D lemmas l = .ok none)
     {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {i : Nat}
@@ -3428,7 +3483,8 @@ theorem chainUnfolded_of_solved {registry : GRuleRegistry Sig} {D : CriteriaData
 /-- **Every chain of a context without an open goal has ended or was unfolded**, as of a solved
 leaf (`chainUnfolded_of_solved`), for a context that fails only the check's last condition too
 (`conditions_of_firstFailure_trace`). -/
-theorem chainUnfolded_of_openGoals {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem chainUnfolded_of_openGoals {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     (hg : SolvedForm.openGoals registry D lemmas ctx cert next = [])
     {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {i : Nat}
@@ -3463,7 +3519,7 @@ from its start goes forward into the `KD` premise of a deconstruction step
 (`BuiltFromSolved.deconKdAt?_of_unfolding`), and the chain from that step's conclusion holds, by
 induction along the unfoldings, each of which starts at a later step; a chain that has ended
 holds with its edge (`BuiltFromSolved.holdsB_chain_of_edge`). -/
-theorem BuiltFromSolved.holdsB_chain {registry : GRuleRegistry Sig}
+theorem BuiltFromSolved.holdsB_chain {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hgen : Normalization.Generic registry.theory.normTerm)
@@ -3520,7 +3576,7 @@ every variable of the leaf, which the leaf's supply bounds (`SearchReachable.bou
 it matches is a variable of the leaf.  It reads neither that normalization commutes with every
 constructor nor that the carrier is argument-wise at every constructor, and the leaf's
 construction (`solvedBuilt`) reads of the carrier only that it is generic. -/
-theorem BuiltFromSolved.matchRead {registry : GRuleRegistry Sig}
+theorem BuiltFromSolved.matchRead {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hgen : Normalization.Generic registry.theory.normTerm)
@@ -3567,7 +3623,8 @@ theorem eq_edgeUnique_of_mem_edgeUniqueMoves {ctx : Ctx Sig} {r : Reduction Sig}
 
 /-- **What the check's condition on supplies gives**: every premise position has an edge, edge
 uniqueness has nothing left, and no fresh name is generated twice. -/
-theorem supplies_of_supplyFailure {registry : GRuleRegistry Sig} {X : Ctx Sig}
+theorem supplies_of_supplyFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig}
     {cert : Certificate Sig} (hsup : supplyFailure (leafView registry X cert) X = none) :
     unsuppliedOccurrences X = [] ∧ edgeUniqueMoves X = [] ∧
       freshGoals (leafView registry X cert) = [] := by
@@ -3588,7 +3645,8 @@ theorem supplies_of_supplyFailure {registry : GRuleRegistry Sig} {X : Ctx Sig}
         simpa using hs _ hr
 
 /-- **The merge moves are done where the check's condition on them holds.** -/
-theorem mergeMoves_nil_of_mergeFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem mergeMoves_nil_of_mergeFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {X : Ctx Sig} {v : View Sig}
     (hmerge : mergeFailure registry D v X (Resolved.of registry (readCtx X)) = none) :
     mergeMoves registry D X (Resolved.of registry (readCtx X)) = [] := by
@@ -3601,7 +3659,8 @@ theorem mergeMoves_nil_of_mergeFailure {registry : GRuleRegistry Sig} {D : Crite
 /-- **The merges are done where the check's condition on them holds** and the criteria merge two
 loggings of one `KU`: on every carrier, the merges compare the logged terms after the definitions
 in normal form (`Resolved.loggedN`). -/
-theorem mergePairs_nil_of_mergeFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem mergePairs_nil_of_mergeFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {X : Ctx Sig} {cert : Certificate Sig} (hku : D.kuUnique = true)
     (hmerge : mergeFailure registry D (leafView registry X cert) X
       (Resolved.of registry (readCtx X)) = none) :
@@ -3614,6 +3673,7 @@ theorem mergePairs_nil_of_mergeFailure {registry : GRuleRegistry Sig} {D : Crite
 /-- **The orderings of deconstruction before construction are done where the check's condition
 on them holds**, for criteria that order deconstruction first. -/
 theorem kdBeforeKuMoves_nil_of_orderFailure {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig} {v : View Sig} {ctx : Ctx Sig} {r : Resolved Sig}
     (hen : D.kdBeforeKu = true) (h : orderFailure registry D v ctx r = none) :
     kdBeforeKuMoves registry D ctx r = [] := by
@@ -3624,6 +3684,7 @@ theorem kdBeforeKuMoves_nil_of_orderFailure {registry : GRuleRegistry Sig}
 
 /-- **The eager splits are done where the check's condition on them holds.** -/
 theorem eagerSplitMoves_nil_of_pairingFailure {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig} {X : Ctx Sig}
     (hpair : pairingFailure registry D (readCtx X) (Resolved.of registry (readCtx X)) = none) :
     eagerSplitMoves registry D (readCtx X) (Resolved.of registry (readCtx X)) = [] := by
@@ -3647,7 +3708,7 @@ union elements (`AnyCriteriaScope.builtin`).  The supply compares terms in norma
 merges do: it reads of the carrier that it invents no name (`hK`), normalizes a term without
 destructors into one at its arities (`hL`), and is argument-wise at the heads the criteria split
 (`hsplitA`); the leaf's construction (`checked`) reads only that it is generic (`hgen`). -/
-theorem BuiltFromSolved.edgeProviders {registry : GRuleRegistry Sig}
+theorem BuiltFromSolved.edgeProviders {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hgen : Normalization.Generic registry.theory.normTerm)
@@ -3697,7 +3758,7 @@ include the built-in ones, and a carrier that is generic (`hgen`), invents no na
 normalizes a term without destructors into one at its arities (`hL`) and is argument-wise at the
 heads the criteria split (`hsplitA`).  It reads neither that normalization commutes with every
 constructor nor that the carrier is argument-wise at every constructor. -/
-theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
+theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hgen : Normalization.Generic registry.theory.normTerm)
@@ -3747,7 +3808,7 @@ position** (`BuiltFromSolved.realizesB`, `BuiltFromSolved.validTrace`), over a c
 generic, invents no name, has the construction laws and is argument-wise at the heads the criteria
 split.
 Only the step case of an induction has a last position, and the trace need not end there. -/
-theorem BuiltFromSolved.realized {registry : GRuleRegistry Sig}
+theorem BuiltFromSolved.realized {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hgen : Normalization.Generic registry.theory.normTerm)
@@ -3798,7 +3859,8 @@ tables' normal-form patterns, and the search marks a construction node only in a
 the leaf (`SearchReachable.normalHeadsKept`).  So the trace read off a solved leaf meets its
 normal-form conditions (`BuiltFromSolved.realizesB`) without a fact of the carrier but its
 certificate, and without a hypothesis on the graph sources beyond the scope. -/
-theorem OpenReachable.normalHeadsKept {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem OpenReachable.normalHeadsKept {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} (ht : TableLaws registry) (hs : SearchFacts registry)
     (hT : registry.theory.TableHeadsKept) (S : AnyCriteriaScope registry D ctx₀)
     (hl : OpenReachable registry D ctx₀ l) : NormalHeadsKept registry l.ctx :=
@@ -3818,7 +3880,8 @@ by variants writes, or at one a graph source of the data brings of its own**
 (`SearchReachable.normalOrigins`), from every seed of the scope, over a carrier with the
 certificate's laws: every graph source the scope admits brings its conditions at heads where the
 law holds or at its goal's (`GraphSource.InScope.headsKept`). -/
-theorem OpenReachable.normalOrigins {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem OpenReachable.normalOrigins {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} (ht : TableLaws registry) (hs : SearchFacts registry)
     (hT : registry.theory.TableHeadsKept) (S : AnyCriteriaScope registry D ctx₀)
     (hl : OpenReachable registry D ctx₀ l) :
@@ -3839,7 +3902,8 @@ seed of the scope over any criteria, over the certificate's carrier: by the proo
 certificate's laws (`BuiltFromSolved.realized`, with `OpenReachable.normalHeadsKept` for the
 normal-form conditions), or, at a residual case (`RealizedResidual`), by the certificate's gap
 `CarrierGaps.realized`. -/
-theorem CarrierCertificate.builtRealized {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem CarrierCertificate.builtRealized {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (C : CarrierCertificate registry) (S : AnyCriteriaScope registry D ctx₀)
     (hlem : LemmasHold registry lemmas) (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
@@ -3856,7 +3920,7 @@ certificate's laws, and `CarrierGaps.realized` at a residual case), so it realiz
 last position
 (`CarrierCertificate.seedRealized`, `Reached.holds_seed_withoutLast`), and it is a
 valid trace (`BuiltFromSolved.validTrace`). -/
-theorem BuiltFromSolved.violates {registry : GRuleRegistry Sig}
+theorem BuiltFromSolved.violates {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig} {l : OpenLeaf Sig}
     {w : List (StepD Sig)} {rz : Realization Sig} (C : CarrierCertificate registry)
@@ -3890,6 +3954,7 @@ their carriers are in the scope.  Where the criteria are the built-in ones (`Sco
 form, `SearchReachable.attack_of_solved`, also gives that they keep the trace.  Proved from the
 scope over any criteria and the gap of the evaluator (`EvaluatorGap`), as the strong form. -/
 theorem SearchReachable.attack_of_solved_anyCriteria {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
     (C : CarrierCertificate registry) (S : AnyCriteriaScope registry D ctx₀)
     (hlem : LemmasHold registry lemmas)
@@ -3914,7 +3979,7 @@ none whose deconstruction does not follow itself, as on a model without theory s
 form; over Diffie-Hellman and xor, in the general form.  Every model of the earlier scope has
 it, by `rfl` (`CriteriaScope.of_checks`); the statements ask it only because their
 parameters now admit built-in criteria with theory symbols. -/
-@[expose] def NoTheorySymbols {registry : GRuleRegistry Sig}
+@[expose] def NoTheorySymbols {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {heads : List (TransparentHead registry)} (R : DeductionOrder.Requirements registry heads) :
     Prop :=
   R.deduction.deduction.inT = (fun _ => false) ∧ R.deduction.deduction.single = []
@@ -3938,7 +4003,7 @@ Proved from the scope (`Scope`), from which the invariant holds at the leaf
 (`Reached.invariant`), and the gap of the evaluator (`EvaluatorGap`); that the construction runs on every leaf is proved
 (`SolvedForm.built_of_leaf`), and the check's last condition decides that its trace replays,
 generates each fresh name once and meets the built-in criteria (`SolvedForm.traceFailure`). -/
-theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig}
+theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
@@ -3975,6 +4040,7 @@ whether they keep the built trace or not.  The general form, for criteria
 `Witness.nonRedundantB` does not decide; for the built-in criteria without theory symbols the strong form,
 `SearchReachable.not_holds_of_solved`, needs no bridge. -/
 theorem SearchReachable.not_holds_of_solved_anyCriteria {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
     (C : CarrierCertificate registry) (S : AnyCriteriaScope registry D ctx₀)
     (hlem : LemmasHold registry lemmas)
@@ -3992,6 +4058,7 @@ whatever its formula, where the theory has no symbols: the strong form
 (`Witness.not_holdsNonRedundant_of_check`).  Over Diffie-Hellman and xor, the general form,
 `SearchReachable.not_holds_of_solved_anyCriteria`, takes the bridge. -/
 theorem SearchReachable.not_holds_of_solved {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
@@ -4012,7 +4079,7 @@ theorem SearchReachable.not_holds_of_solved {registry : GRuleRegistry Sig}
 /-! ## Progress: every other open leaf has a move -/
 
 /-- A leaf the search does not close at once is not closed by its leaf test. -/
-theorem leafCloses_eq_false {registry : GRuleRegistry Sig}
+theorem leafCloses_eq_false {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} (h : searchCloses registry D next ctx = false) :
     leafCloses registry ctx = false := by
@@ -4043,7 +4110,8 @@ theorem firstOf_eq_some {α : Type} :
 the value its definition resolves to, normalized, with a name of its own, a fresh name above every
 fresh name of `p` and of the resolutions, for each variable the definitions leave open
 (`equationFailure`). -/
-@[expose] def normalValues (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (p : Sig.GTermPattern) :
+@[expose] def normalValues (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (p : Sig.GTermPattern) :
     Sig.TermValuation :=
   let res := resolveN (ctxDefs registry.theory (readCtx ctx))
     ((ctxDefs registry.theory (readCtx ctx)).length + 1)
@@ -4055,7 +4123,8 @@ condition `irreducible p` whose instance at the check's values is no normal form
 (`normalValues`), or one up to the arrangement of AC factors.  No condition but the equations' reads
 one, and those of the equations, other than at a normal-form condition, are equations, negated
 equations and sort conditions. -/
-theorem reducible_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem reducible_of_firstFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {p : Sig.GTermPattern}
     (hf : firstFailure registry D lemmas ctx cert next = some (.equations (.reducible p))) :
@@ -4132,7 +4201,8 @@ theorem reducible_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaDa
 
 /-- **The check reports a reducible instance only at a normal-form condition** of the leaf
 (`reducible_of_firstFailure`). -/
-theorem firstFailure_ne_reducible {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem firstFailure_ne_reducible {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {p : Sig.GTermPattern} (h : NoNormalFormCondition ctx) :
     firstFailure registry D lemmas ctx cert next ≠ some (.equations (.reducible p)) := fun hf =>
@@ -4141,7 +4211,7 @@ theorem firstFailure_ne_reducible {registry : GRuleRegistry Sig} {D : CriteriaDa
 /-- **No open leaf of the search has a reducible instance of a normal-form condition**, over a
 carrier without a table of variants and without a group: the leaf has no normal-form condition
 (`NormalConditions.noNormalForm`), and the check reports the failure only at one. -/
-theorem leafFailure_ne_reducible {registry : GRuleRegistry Sig}
+theorem leafFailure_ne_reducible {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig}
     (hvg : registry.theory.variants = [] ∧ registry.theory.groups = [])
     (ho : OpenReachable registry D ctx₀ l) (p : Sig.GTermPattern) :
@@ -4165,7 +4235,7 @@ only the application of `f` to them is not.  The closer of irreducible applicati
 a condition through the carrier's covering law, outside a few residual cases
 (`reducible_residual`), at which the certificate's gap `CarrierGaps.reducible` states that the
 leaf has a move. -/
-theorem OpenReachable.reducible_atRoot {registry : GRuleRegistry Sig}
+theorem OpenReachable.reducible_atRoot {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig}
     (ho : OpenReachable registry D ctx₀ l) {p : Sig.GTermPattern}
     (hf : leafFailure registry D lemmas l = .ok (some (.equations (.reducible p)))) :
@@ -4196,14 +4266,16 @@ theorem OpenReachable.reducible_atRoot {registry : GRuleRegistry Sig}
 
 /-- The check's value of a metavariable: its resolution, read with fresh names from the offset
 `normalOffset` on, normalized. -/
-theorem normalValues_apply (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (p : Sig.GTermPattern)
+theorem normalValues_apply (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (p : Sig.GTermPattern)
     (m : TermMetaId) :
     normalValues registry ctx p m = registry.theory.normTerm
       ((resolvedIn registry ctx (.metaVar m)).encodeMetas (normalOffset registry ctx p)) := rfl
 
 /-- **The check's instance of an argument is the normal form of its resolution's encoding**, for
 an argument of metavariables, names and argument-wise applications (`evalNormal`). -/
-theorem eval_normalValues_of_evalNormal {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem eval_normalValues_of_evalNormal {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {p q : Sig.GTermPattern} (hq : evalNormal registry.theory q = true) :
     q.eval (normalValues registry ctx p) = registry.theory.normTerm
       ((resolvedIn registry ctx q).encodeMetas (normalOffset registry ctx p)) := by
@@ -4219,7 +4291,8 @@ theorem eval_normalValues_of_evalNormal {registry : GRuleRegistry Sig} {ctx : Ct
   exact encodeMetas_eq_eval _ _
 
 /-- **The resolution of an argument has its fresh names below the check's offset.** -/
-theorem freshCeil_resolvedIn_le {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem freshCeil_resolvedIn_le {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {f : Sig.FunSym} {ps : List Sig.GTermPattern} {a : Sig.GTermPattern} (ha : a ∈ ps) :
     (resolvedIn registry ctx a).freshCeil ≤ normalOffset registry ctx (.func f ps) := by
   have hm : ∀ m ∈ a.metas, m ∈ (GTermPattern.func f ps).metas := fun m hm => by
@@ -4246,7 +4319,8 @@ theorem map_eq_map_zip {α β γ : Type} {F : α → γ} {G : β → γ} :
 
 /-- **The condition a failure of the check comes from**, on the leaf as the check reads it: its
 expansion, with the instances its nodes give, and the resolution of its `KU` and `KD`. -/
-theorem firstFailure_cases {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem firstFailure_cases {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {f : SolvedForm.Failure Sig} (h : firstFailure registry D lemmas ctx cert next = some f) :
     equationFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx)) (readCtx ctx) =
@@ -4289,7 +4363,8 @@ theorem firstFailure_cases {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨_, rfl⟩))))))))))
 
 /-- Pairing fails with a pending split. -/
-theorem pairingFailure_group {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem pairingFailure_group {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {r : Resolved Sig} {f : SolvedForm.Failure Sig}
     (h : pairingFailure registry D ctx r = some f) : ∃ m, f = .normalForm (.unsplit m) := by
   rw [pairingFailure_eq] at h
@@ -4299,7 +4374,8 @@ theorem pairingFailure_group {registry : GRuleRegistry Sig} {D : CriteriaData Si
     exact ⟨m, rfl⟩
 
 /-- The merges fail with a pending merge. -/
-theorem mergeFailure_group {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem mergeFailure_group {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {v : View Sig} {ctx : Ctx Sig} {r : Resolved Sig} {f : SolvedForm.Failure Sig}
     (h : mergeFailure registry D v ctx r = some f) : ∃ m, f = .normalForm (.unmerged m) := by
   rw [mergeFailure_eq] at h
@@ -4308,7 +4384,8 @@ theorem mergeFailure_group {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
 
 /-- Deconstruction before construction fails with a pending ordering, or a `KD` of a free
 variable. -/
-theorem orderFailure_group {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem orderFailure_group {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {v : View Sig} {ctx : Ctx Sig} {r : Resolved Sig} {f : SolvedForm.Failure Sig}
     (h : orderFailure registry D v ctx r = some f) :
     ∃ g, f = .normalForm g ∧ (∀ m, g ≠ .unsplit m) ∧ ∀ m, g ≠ .unmerged m := by
@@ -4360,7 +4437,8 @@ the leaf's expansion as the search does (`eagerMoves`), and the search accepts e
 propose (`EagerMoves.lean`): a pending split or merge is a move. -/
 
 /-- **A pending split is pairing's failure**, on the leaf's expansion. -/
-theorem pairingFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem pairingFailure_of_firstFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {m : Reduction Sig}
     (h : firstFailure registry D lemmas ctx cert next = some (.normalForm (.unsplit m))) :
@@ -4370,7 +4448,8 @@ theorem pairingFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : Crite
   all_goals first | exact h | failure_of_other_condition h
 
 /-- **A pending merge is the merges' failure**, on the leaf's expansion. -/
-theorem mergeFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem mergeFailure_of_firstFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {m : Reduction Sig}
     (h : firstFailure registry D lemmas ctx cert next = some (.normalForm (.unmerged m))) :
@@ -4381,7 +4460,8 @@ theorem mergeFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : Criteri
 
 /-- **A pending eager split has a move**: the check proposes the first of the eager splits the
 search proposes, on the leaf's expansion, and the search accepts every one of them. -/
-theorem hasMove_of_unsplit {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem hasMove_of_unsplit {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {l : OpenLeaf Sig} (hb : l.next.Bounds l.ctx) {m : Reduction Sig} (hun : D.unions = [])
     (hD : D.kuUnique = true)
     (h : pairingFailure registry D (readCtx l.ctx) (Resolved.of registry (readCtx l.ctx)) =
@@ -4400,7 +4480,7 @@ theorem hasMove_of_unsplit {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
 /-- **A pending merge has a move**: the check proposes the first of the merges that the search
 proposes, on the leaf's expansion, and the search accepts every one of them; or it finds two loggings of one `KU` at two classes of slots without a step, which the
 search merges too (`exists_mergeMove_of_twoLoggings`). -/
-theorem hasMove_of_unmerged {registry : GRuleRegistry Sig}
+theorem hasMove_of_unmerged {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {l : OpenLeaf Sig}
     {v : View Sig} {m : Reduction Sig} (hD : D.kuUnique = true)
     (hv : v.cls = slotClasses (readCtx l.ctx))
@@ -4430,7 +4510,8 @@ theorem hasMove_of_unmerged {registry : GRuleRegistry Sig}
 
 /-- **A pending ordering is the failure of deconstruction before construction**, on the leaf's
 expansion. -/
-theorem orderFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem orderFailure_of_firstFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {m : Reduction Sig}
     (h : firstFailure registry D lemmas ctx cert next = some (.normalForm (.unordered m))) :
@@ -4442,7 +4523,7 @@ theorem orderFailure_of_firstFailure {registry : GRuleRegistry Sig} {D : Criteri
 /-- **A pending ordering has a move**: the check proposes the first of the orderings that the
 search proposes, on the leaf's expansion, and the search accepts every one of them where the
 definitions leave the logged `KU` alone (`accept_of_kdBeforeKuMoves`). -/
-theorem hasMove_of_unordered {registry : GRuleRegistry Sig}
+theorem hasMove_of_unordered {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {l : OpenLeaf Sig}
     (hlog : ∀ t j, Constraint.observed (.KU t) j ∈ readCtx l.ctx →
       (Resolved.of registry (readCtx l.ctx)).res t = t) {v : View Sig} {m : Reduction Sig}
@@ -4471,7 +4552,8 @@ theorem hasMove_of_unordered {registry : GRuleRegistry Sig}
 
 /-- **A `KD` of a message variable is the last failure of deconstruction before construction**:
 the criteria order deconstruction first, no ordering is pending, on the leaf's expansion, and the `KD`'s pattern resolves to a message variable. -/
-theorem kdOfVariable_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem kdOfVariable_of_firstFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {t : Sig.GTermPattern} {s : TimeMetaId}
     (h : firstFailure registry D lemmas ctx cert next =
@@ -4520,7 +4602,7 @@ forbidden chain): where the check fails the leaf with a `KD` of a message variab
 move is pending, so a node's conclusion of the variable's `KD` comes before every logging of its
 `KU` at another slot; a logged `KU` that the leaf orders before the conclusion, or with it
 (`KUBeforeKD`), closes a cycle of orderings (`cyclicOrder_of_kuBeforeKD`). -/
-theorem leafCloses_of_kuBeforeKD {registry : GRuleRegistry Sig}
+theorem leafCloses_of_kuBeforeKD {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {t : Sig.GTermPattern} {s : TimeMetaId}
     (hf : leafFailure registry D lemmas l = .ok (some (.normalForm (.kdOfVariable t s))))
@@ -4561,7 +4643,8 @@ def otherSortName (T : GTheory Sig) (c : GTermCondition Sig.toGTermSignature) (t
 /-- **A sort condition whose term the search's closers do not judge**: after the leaf's
 definitions, an application of a head the carrier does not normalize argument-wise, a
 destructor's say. -/
-@[expose] def SortUndecided (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+@[expose] def SortUndecided (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig)
     (c : GTermCondition Sig.toGTermSignature) : Prop :=
   match resolveN (ctxDefs registry.theory (readCtx ctx))
       ((ctxDefs registry.theory (readCtx ctx)).length + 1) (condPattern c) with
@@ -4569,24 +4652,28 @@ destructor's say. -/
   | .metaVar _ | .fresh _ | .const _ => False
 
 /-- The definitions the check reads are its context's. -/
-theorem View.of_defs (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (cert : Certificate Sig) :
+theorem View.of_defs (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (cert : Certificate Sig) :
     (View.of registry ctx cert).defs = ctxDefs registry.theory ctx := rfl
 
 /-- The leaf test closes a leaf `sortConflict` closes. -/
-theorem leafCloses_of_sortConflict {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem leafCloses_of_sortConflict {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     (h : sortConflict registry (readCtx ctx) = true) : leafCloses registry ctx = true := by
   rw [leafCloses_eq]
   simp [h]
 
 /-- The leaf test closes a leaf `sortedClash` closes. -/
-theorem leafCloses_of_sortedClash {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem leafCloses_of_sortedClash {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     (h : sortedClash registry (readCtx ctx) = true) : leafCloses registry ctx = true := by
   rw [leafCloses_eq]
   simp [h]
 
 /-- `sortedClash` closes a context with a sort condition whose term, after its definitions, is
 never an atom (`neverAtom`). -/
-theorem sortedClash_of_neverAtom {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem sortedClash_of_neverAtom {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {c : GTermCondition Sig.toGTermSignature} (hc : Constraint.termCondition c ∈ ctx)
     (h : neverAtom registry.theory (resolveN (ctxDefs registry.theory ctx)
       ((ctxDefs registry.theory ctx).length + 1) (condPattern c)) = true) :
@@ -4597,7 +4684,8 @@ theorem sortedClash_of_neverAtom {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 
 /-- `sortConflict` closes a context that sorts one term both fresh and public, after its
 definitions. -/
-theorem sortConflict_of_both {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem sortConflict_of_both {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {p q : Sig.GTermPattern} (hp : Constraint.termCondition (.isFresh p) ∈ ctx)
     (hq : Constraint.termCondition (.isConst q) ∈ ctx)
     (hpq : resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) p =
@@ -4619,7 +4707,8 @@ theorem sortConflict_of_both {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 
 /-- `sortConflict` closes a context with a sort condition whose term, after its definitions, is
 closed, and whose normal form is a name of the other sort. -/
-theorem sortConflict_of_closed {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem sortConflict_of_closed {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {c : GTermCondition Sig.toGTermSignature} {t : Sig.GTerm}
     (hc : Constraint.termCondition c ∈ ctx)
     (ht : resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
@@ -4640,7 +4729,7 @@ theorem sortConflict_of_closed {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 is closed**, unless neither closer judges it (`SortUndecided`): a variable sorted both fresh and
 public, or a name of the other sort, by `sortConflict`; an application of an argument-wise
 head by `sortedClash`. -/
-theorem leafCloses_of_sort {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem leafCloses_of_sort {registry : GRuleRegistry Sig} [RegistryCarrier registry] {ctx : Ctx Sig}
     {cert : Certificate Sig} {c : GTermCondition Sig.toGTermSignature}
     (hc : Constraint.termCondition c ∈ readCtx ctx)
     (hm : sortMet (View.of registry (readCtx ctx) cert) c = false)
@@ -4729,7 +4818,7 @@ theorem leafCloses_of_sort {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 /-- **No sort condition of a leaf without destructors is undecided**, over a carrier argument-wise
 at every constructor: its term, after the definitions, applies no destructor, so an application's
 head is no destructor's, at which the carrier is argument-wise. -/
-theorem not_sortUndecided {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem not_sortUndecided {registry : GRuleRegistry Sig} [RegistryCarrier registry] {ctx : Ctx Sig}
     {c : GTermCondition Sig.toGTermSignature}
     (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
     (hsh : Passes ShapeTest.scope ctx) (hc : Constraint.termCondition c ∈ readCtx ctx) :
@@ -4757,20 +4846,23 @@ closed by another closer**: over a carrier argument-wise at every constructor th
 (`sortsClosed_of_argwise`); over a carrier with ground equations, the closers at the ground heads
 close it (`leafCloses_of_groundSortUndecided`, in `GroundProgress.lean`), and the base's at its
 own heads (`sortsClosed_of_ground`). -/
-@[expose] def SortsClosed (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop :=
+@[expose] def SortsClosed (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : Prop :=
   ∀ c, Constraint.termCondition c ∈ readCtx ctx → SortUndecided registry ctx c →
     leafCloses registry ctx = true
 
 /-- Over a carrier argument-wise at every constructor, a leaf without destructors has no sort
 condition the closers by argument-wise heads leave undecided (`not_sortUndecided`). -/
-theorem sortsClosed_of_argwise {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem sortsClosed_of_argwise {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
     (hsh : Passes ShapeTest.scope ctx) : SortsClosed registry ctx :=
   fun _ hc hu => absurd hu (not_sortUndecided hargwise hsh hc)
 
 /-- **A sort condition the leaf records and does not meet is closed**, where every sort condition
 the closers by argument-wise heads leave undecided is closed (`SortsClosed`). -/
-theorem leafCloses_of_sort' {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem leafCloses_of_sort' {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {cert : Certificate Sig} {c : GTermCondition Sig.toGTermSignature}
     (hc : Constraint.termCondition c ∈ readCtx ctx)
     (hm : sortMet (View.of registry (readCtx ctx) cert) c = false)
@@ -4786,7 +4878,8 @@ patterns that are theirs after the definitions where the leaf passes the conditi
 `SelfSided.sidesRecorded`; over every carrier at a leaf where the search has no move,
 `sidesRecorded_of_eager`): a side condition of a step's instance is then, after the definitions, a
 condition of the leaf, which the condition on equations, tested first, has met. -/
-theorem sort_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem sort_of_firstFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {c : GTermCondition Sig.toGTermSignature} (hcert : cert.nodes = [])
     (hrec : equationFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx))
@@ -4873,7 +4966,8 @@ theorem sort_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Si
 
 /-- **The steps the check keeps, one for each class of slots** (`View.distinctSteps`), are of
 classes each once. -/
-theorem View.distinctSteps_classes {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem View.distinctSteps_classes {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {cert : Certificate Sig} :
     ((View.of registry ctx cert).distinctSteps.map
       fun e => classRep (slotClasses ctx) e.1.val).Nodup := by
@@ -4935,7 +5029,8 @@ theorem View.distinctSteps_classes {registry : GRuleRegistry Sig} {ctx : Ctx Sig
 /-- **Two steps of the check that take one fresh name, or generate it, are of two classes**: the
 check keeps one step for each class (`View.distinctSteps_classes`), and compares the names of
 two of them. -/
-theorem freshTwice_classes {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem freshTwice_classes {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {n : Sig.GTermPattern} {s t : TimeMetaId}
     (h : firstFailure registry D lemmas ctx cert next =
@@ -5009,7 +5104,8 @@ check reads a node's term (`normNodeTerm`).  The check reads the names in normal
 search compares them after the definitions only (`TakesAt`, `sameNonce`); where they agree, the
 two compare the same names.  A leaf without a move has it where its nodes take names in normal
 form (`freshTakenRead_of_unrestated`). -/
-def FreshTakenRead (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop :=
+def FreshTakenRead (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : Prop :=
   ∀ u nn p, Constraint.node u nn ∈ ctx → GFactPattern.Fr p ∈ nn.rule.rule.premises →
     normNodeTerm registry.theory (resolveN (ctxDefs registry.theory (readCtx ctx))
         ((ctxDefs registry.theory (readCtx ctx)).length + 1) (p.subst nn.σ)) =
@@ -5019,7 +5115,8 @@ def FreshTakenRead (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop :=
 /-- **The fresh names the nodes of a leaf take are in normal form**, as the check reads a node's
 term (`normNodeTerm`), before the leaf's definitions.  Every carrier structural at constructors
 has it, which reads a term as it stands. -/
-def FreshTakenNormal (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop :=
+def FreshTakenNormal (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : Prop :=
   ∀ p u, (p, u) ∈ freshTakenList ctx → normNodeTerm registry.theory p = p
 
 /-- **The nodes of a context in normal form take fresh names in normal form**, where every node is
@@ -5028,7 +5125,8 @@ of a rule of the registry and every `Fr` premise of a rule takes a name or a var
 node's instance, which is in normal form (`normNodeTerm_inst_of_normal`), or itself, beyond the
 instance.  Over a carrier whose constructors have no equations, every term is read as it
 stands. -/
-theorem freshTakenNormal_of_normal {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem freshTakenNormal_of_normal {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     (hfr : registry.frTakesAtomB = true) (hnodes : NodesOfRegistry registry ctx)
     (hn : Ctx.Normal registry.theory ctx) : FreshTakenNormal registry ctx := by
   intro p u hp
@@ -5068,7 +5166,8 @@ supply data that pass the shape tests (`SearchFacts`), over every carrier: the l
 the checker reaches (`SearchReachable.reached`), from a seed in normal form (`SeedScope.normal`),
 so it is in normal form (`Reached.normal`).  Over a carrier whose constructors have no equations,
 every context is (`Ctx.normal_of_structural`). -/
-theorem OpenReachable.normal {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem OpenReachable.normal {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} (ht : TableLaws registry) (hsearch : SearchFacts registry)
     (S : AnyCriteriaScope registry D ctx₀) (ho : OpenReachable registry D ctx₀ l) :
     Ctx.Normal registry.theory l.ctx :=
@@ -5078,7 +5177,8 @@ theorem OpenReachable.normal {registry : GRuleRegistry Sig} {D : CriteriaData Si
 /-- **A leaf whose nodes take fresh names in normal form, none under a pattern the definitions
 change, reads them as they stand after its definitions**: the definitions leave such a name alone,
 or a node would take its resolution under another pattern (`UnrestatedFresh`). -/
-theorem freshTakenRead_of_unrestated {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem freshTakenRead_of_unrestated {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     (hun : ∀ n, ¬UnrestatedFresh registry ctx n) (hnormal : FreshTakenNormal registry ctx) :
     FreshTakenRead registry ctx := by
   intro u nn p hnn hP
@@ -5095,6 +5195,7 @@ theorem freshTakenRead_of_unrestated {registry : GRuleRegistry Sig} {ctx : Ctx S
 at a fresh name two classes take: the condition on instances is tested before the supplies
 (`firstFailure`). -/
 theorem instanceFailure_eq_none_of_freshTwice {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig}
     {cert : Certificate Sig} {next : Supply} {n : Sig.GTermPattern} {s t : TimeMetaId}
     (h : firstFailure registry D lemmas ctx cert next =
@@ -5121,7 +5222,8 @@ a step of `fr` concludes, after the leaf's definitions, which are its expansion'
 rule's side condition, which the check tests before the supplies
 (`instanceFailure_eq_none_of_freshTwice`), and every carrier reads an atom as it stands
 (`normNodeTerm_metaVar`, `normNodeTerm_fresh`). -/
-theorem freshTwice_takesOrGenerates {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem freshTwice_takesOrGenerates {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {n : Sig.GTermPattern} {s t : TimeMetaId} (hread : FreshTakenRead registry ctx)
     (hcert : cert.nodes = [])
@@ -5266,7 +5368,7 @@ as it stands, and the search takes `freshUnique` on it (`collisionCases_freshUni
 other carrier it compares them after the leaf's definitions (`sameNonce`): the search takes
 `freshUnique` on the name as the first node of the pending collision takes it, which names the
 same nonce as the patterns the two nodes take (`collisionCases_freshUnique_of_same`). -/
-theorem hasMove_of_freshTwice {registry : GRuleRegistry Sig}
+theorem hasMove_of_freshTwice {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {l : OpenLeaf Sig} {n : Sig.GTermPattern} {s t : TimeMetaId}
     (hfr : registry.frFromFreshB = true)
     (hcls : classRep (slotClasses (readCtx l.ctx)) s.val ≠
@@ -5304,7 +5406,8 @@ theorem hasMove_of_freshTwice {registry : GRuleRegistry Sig}
       obtain ⟨members, hp⟩ := mem_pendingFresh (registry := registry) hs' ht' rfl hst
         (fun h => hcls (hapart _ _ h)) (fun h => hcls (hapart _ _ h).symm)
       rw [hres] at hp
-      obtain ⟨cs, hc⟩ := collisionCases_freshUnique (D := D) (next := l.next) hfr
+      obtain ⟨cs, hc⟩ := collisionCases_freshUnique (registry := registry)
+        (D := D) (next := l.next) hfr
         hs' ht' hst hcls
       exact SolvedForm.acceptedMoves_ne_nil_of_collision
         (mem_collisionMoves_of_pendingFresh (next := l.next) (sub := D.eagerSubstitution) hcs hp)
@@ -5330,7 +5433,8 @@ theorem hasMove_of_freshTwice {registry : GRuleRegistry Sig}
           decide_eq_true_eq]
         right
         rw [← hdefs, hpn, hp₀, hpsn]
-      obtain ⟨cs, hc⟩ := collisionCases_freshUnique_of_same (D := D) (next := l.next) hfr
+      obtain ⟨cs, hc⟩ := collisionCases_freshUnique_of_same (registry := registry)
+        (D := D) (next := l.next) hfr
         hps hpt (hsame _ hpsn) (hsame _ hptn) hst hcls
       exact SolvedForm.acceptedMoves_ne_nil_of_collision
         (mem_collisionMoves_of_pendingFresh_modulo (next := l.next) (sub := D.eagerSubstitution)
@@ -5340,7 +5444,7 @@ theorem hasMove_of_freshTwice {registry : GRuleRegistry Sig}
 the name, which equates the slots of the steps that generate it, as it equates those of the
 steps that take it (`acceptedMoves_ne_nil_of_generated`).  It needs nothing of the carrier: the
 checker compares the names the nodes generate after the leaf's definitions, as the check does. -/
-theorem hasMove_of_freshGenerated {registry : GRuleRegistry Sig}
+theorem hasMove_of_freshGenerated {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {l : OpenLeaf Sig} {n : Sig.GTermPattern} {s t : TimeMetaId}
     (hcls : classRep (slotClasses (readCtx l.ctx)) s.val ≠
       classRep (slotClasses (readCtx l.ctx)) t.val)
@@ -5352,7 +5456,8 @@ theorem hasMove_of_freshGenerated {registry : GRuleRegistry Sig}
 
 /-- **An equation the check finds unsatisfied is one of the leaf's expansion**, whose sides
 differ after the definitions as the search reads them (`equated`). -/
-theorem equation_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem equation_of_firstFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {a b : Sig.GTermPattern}
     (h : firstFailure registry D lemmas ctx cert next = some (.equations (.equation a b))) :
@@ -5407,7 +5512,8 @@ action differs from it, and each case of its origin adds a step at the slot, whe
 none. -/
 
 /-- A pattern is equated with itself. -/
-theorem equated_self {registry : GRuleRegistry Sig} {defs : List (TermMetaId × Sig.GTermPattern)}
+theorem equated_self {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {defs : List (TermMetaId × Sig.GTermPattern)}
     {k : Nat} (a : Sig.GTermPattern) : equated registry defs k a a = true := by
   simp [equated]
 
@@ -5417,7 +5523,8 @@ theorem mem_nodesAt_of_mem {ctx : Ctx Sig} {s : TimeMetaId} {n : Checker.Node Si
   List.mem_filterMap.mpr ⟨_, h, by simp⟩
 
 /-- **A node of the leaf is an instance the check reads in the class of its slot.** -/
-theorem View.mem_stepsAt_of_node {registry : GRuleRegistry Sig} {X : Ctx Sig}
+theorem View.mem_stepsAt_of_node {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig}
     {cert : Certificate Sig} {t s : TimeMetaId} {n : Checker.Node Sig}
     (hn : Constraint.node t n ∈ X)
     (hcls : classRep (slotClasses (readCtx X)) t.val = classRep (slotClasses (readCtx X)) s.val) :
@@ -5430,7 +5537,8 @@ theorem View.mem_stepsAt_of_node {registry : GRuleRegistry Sig} {X : Ctx Sig}
 
 /-- **A node's instance logs an action whose arguments are `equated` with those of one of the
 node's actions**, as the check reads it (`logsAction`). -/
-theorem logsAction_of_node {registry : GRuleRegistry Sig} {v : View Sig} {t : TimeMetaId}
+theorem logsAction_of_node {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {v : View Sig} {t : TimeMetaId}
     {n : Checker.Node Sig} {A B : GActionPattern Sig} (hB : B ∈ n.actions)
     {eqs : List (Sig.GTermPattern × Sig.GTermPattern)} (he : actionArgEquations B A = some eqs)
     (heq : ∀ e ∈ eqs, equated registry v.defs (v.defs.length + 1) e.1 e.2 = true) :
@@ -5442,7 +5550,8 @@ theorem logsAction_of_node {registry : GRuleRegistry Sig} {v : View Sig} {t : Ti
   exact List.all_eq_true.mpr heq
 
 /-- **The condition on equations passes where the first failure is of another group.** -/
-theorem equationFailure_eq_none {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem equationFailure_eq_none {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {f : SolvedForm.Failure Sig} (h : firstFailure registry D lemmas ctx cert next = some f)
     (hf : ∀ e, f ≠ .equations e) :
@@ -5474,6 +5583,7 @@ tier proposes it, where the criteria merge two loggings of one `KU` and the read
 action foreign there (`actionMoves`, `knowledgeOrigin`): every case of the origin adds a step at
 the slot (`accept_solveAction_table`). -/
 theorem acceptedMoves_ne_nil_of_knowledgeOrigin {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig}
     {next : Supply} {A : GActionPattern Sig} {s : TimeMetaId}
     (hobs : Constraint.observed A s ∈ readCtx ctx)
@@ -5481,7 +5591,8 @@ theorem acceptedMoves_ne_nil_of_knowledgeOrigin {registry : GRuleRegistry Sig}
     (hD : ∀ g ∈ D.graphSources, g.premise = none → g.RecordsGoalStep)
     (hmem : Reduction.solveAction s A ∈ actionMoves registry D ctx) :
     acceptedMoves registry D ctx memo next ≠ [] := by
-  obtain ⟨m, hm⟩ := accept_solveAction_table (D := D) (next := next) hobs (hasRuleAt_eq_false hnr)
+  obtain ⟨m, hm⟩ := accept_solveAction_table (registry := registry)
+    (D := D) (next := next) hobs (hasRuleAt_eq_false hnr)
     hD
   exact AttackerMoves.acceptedMoves_ne_nil_of_actionMoves hmem hm
 
@@ -5509,7 +5620,8 @@ equation that the leaf lacks.  At a slot without a rule, each case of the origin
 the slot, by the rules or by a graph source; the origin of an action other than a `KU` is
 a chase, too.  The reader reports a `KU` at a class without a step where another observed
 action differs from it: its slot has no rule either. -/
-theorem hasMove_of_foreignAction {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem hasMove_of_foreignAction {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {cert : Certificate Sig}
     {A : GActionPattern Sig} {s : TimeMetaId}
     (hD : ∀ g ∈ D.graphSources, g.premise = none → g.RecordsGoalStep) (hcert : cert.nodes = [])
@@ -5672,7 +5784,8 @@ it (`nodeEqMoves`, `nodeEqMove?`), so the search has a move (`hasMove_of_twoRule
 /-- **Two rules at one class, as the check reads them**: a leaf that fails the solved check with
 two rules `R ≠ R'` at `#s` and `#t`, where the certificate has no instance of its own, has nodes
 of them there, at two slots of one class. -/
-theorem twoRules_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem twoRules_of_firstFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {R R' : GLawfulProtocolRule Sig} {s t : TimeMetaId} (hcert : cert.nodes = [])
     (h : firstFailure registry D lemmas ctx cert next = some (.graph (.twoRules R R' s t))) :
@@ -5749,7 +5862,8 @@ theorem checkNodeEqReduction_of_twoRules {T : GTheory Sig} {next : Supply} {ctx 
 
 /-- **The collision moves propose `nodeEq`** on two nodes of different rules at a pair of
 instances of one step. -/
-theorem nodeEq_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem nodeEq_mem_collisionMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {next : Supply} {b : Bool} {s t : TimeMetaId} {n n' : Checker.Node Sig}
     (hpair : (s, t) ∈ identifiedInstances ctx) (hst : s ≠ t)
     (hn : Constraint.node s n ∈ ctx) (hn' : Constraint.node t n' ∈ ctx)
@@ -5772,7 +5886,7 @@ theorem nodeEq_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 /-- **Two nodes of one class of slots, with two rules, give a move**: `nodeEq` on them, in the
 order of their slots' numbers, which the eager collision tier proposes and the checker accepts
 with no case. -/
-theorem hasMove_of_twoRuleNodes {registry : GRuleRegistry Sig}
+theorem hasMove_of_twoRuleNodes {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {l : OpenLeaf Sig}
     {s t : TimeMetaId} {n n' : Checker.Node Sig} (hlt : s.val < t.val)
     (hcls : classRep (slotClasses (readCtx l.ctx)) s.val =
@@ -5790,7 +5904,7 @@ theorem hasMove_of_twoRuleNodes {registry : GRuleRegistry Sig}
 /-- **Two rules at one class of slots have a move**, the leaf's steps all nodes.  At one slot
 the closer closes the leaf (`SolvedForm.rule_eq_of_leafCloses`), so it is not open; at two, `nodeEq`
 on the two nodes (`hasMove_of_twoRuleNodes`). -/
-theorem hasMove_of_twoRules {registry : GRuleRegistry Sig}
+theorem hasMove_of_twoRules {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {cert : Certificate Sig}
     {R R' : GLawfulProtocolRule Sig} {s t : TimeMetaId} (hopen : leafCloses registry l.ctx = false)
@@ -5810,7 +5924,8 @@ theorem hasMove_of_twoRules {registry : GRuleRegistry Sig}
 
 /-- **A negated ordering the check finds undecided**: the leaf's expansion has it, keeps its two
 slots in two classes, and orders them neither way.  Only the layout's condition reports it. -/
-theorem notBefore_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem notBefore_of_firstFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {i j : TimeMetaId}
     (h : firstFailure registry D lemmas ctx cert next = some (.graph (.notBefore i j))) :
@@ -5867,7 +5982,8 @@ theorem notBefore_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaDa
 /-- **An action the check finds at a slot without a step**: the leaf's expansion observes it,
 it is no `KU`, and the class of its slot has no step.  Only the condition on observed actions
 reports it. -/
-theorem actionWithoutStep_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem actionWithoutStep_of_firstFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {A : GActionPattern Sig} {s : TimeMetaId}
     (h : firstFailure registry D lemmas ctx cert next =
@@ -5928,7 +6044,8 @@ theorem actionWithoutStep_of_firstFailure {registry : GRuleRegistry Sig} {D : Cr
 
 /-- **A slot whose class has no step in the check's view has no node**: the view reads the
 instance of every node, in its slot's class. -/
-theorem node_not_mem_of_stepAt {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem node_not_mem_of_stepAt {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {cert : Certificate Sig} {s : TimeMetaId}
     (h : (View.of registry (readCtx ctx) (cert.withNodes ctx)).stepAt s = none) :
     ∀ n, Constraint.node s n ∉ ctx := by
@@ -5949,7 +6066,8 @@ at a leaf whose chains run between positions of its nodes that carry `KD` (`Chai
 the leaf test leaves open.  The nodes at one slot are then of one rule
 (`AttackerMoves.rule_unique_of_leafCloses`), and whether a node carries `KD` at a position
 depends on its rule alone. -/
-theorem chainAtKD_of_leafCloses {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {s : TimeMetaId}
+theorem chainAtKD_of_leafCloses {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {s : TimeMetaId}
     {k : Nat} {t : TimeMetaId} {l : Nat} (hcl : leafCloses registry ctx = false)
     (hk : ChainsAtKD ctx) (hc : Constraint.chain s k t l ∈ ctx) :
     AttackerMoves.ChainAtKD ctx s k t l := by
@@ -5978,7 +6096,7 @@ check reads the constraints of the leaf first: a `KU` or an `In` premise of a no
 It then reads the premises of the steps.  The certificate has no instance of its own
 (`certificate_nodes`), so a step is a node of the leaf (`withNodes_node`), whose premises are its
 step's. -/
-theorem kuPlaced_of_leafFailure {registry : GRuleRegistry Sig}
+theorem kuPlaced_of_leafFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {t : Sig.GTermPattern} {s : TimeMetaId}
     (h : leafFailure registry D lemmas l =
@@ -6064,7 +6182,7 @@ theorem kuPlaced_of_leafFailure {registry : GRuleRegistry Sig}
 The check reads the premises of the leaf's nodes first, and then the premises of the steps.  The
 certificate has no instance of its own (`certificate_nodes`), so a step is a node of the leaf
 (`withNodes_node`), whose premises are its step's. -/
-theorem kdPlaced_of_leafFailure {registry : GRuleRegistry Sig}
+theorem kdPlaced_of_leafFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {t : Sig.GTermPattern} {s : TimeMetaId}
     (h : leafFailure registry D lemmas l =
@@ -6376,7 +6494,8 @@ definitions, `(x, t)` is a definition it substitutes (`substitutable`), and a co
 context other than that definition's equation mentions `?x` and changes when `?x` is replaced, as
 the checker writes it (`Constraint.substituteNormal`), the substitution move offers something
 (`substitutionMove?`). -/
-theorem substitutionMove?_isSome {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem substitutionMove?_isSome {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {next : Supply} (he : D.eagerSubstitution = true) {x : TermMetaId}
     {t : Sig.GTermPattern} (hs : (x, t) ∈ substitutable registry ctx)
     (hd : (x, t) ∈ ctxDefs registry.theory ctx) (hxt : x ∉ t.metas)
@@ -6447,6 +6566,7 @@ theorem substitutionMove?_isSome {registry : GRuleRegistry Sig} {D : CriteriaDat
 /-- **Where the substitution move offers something, the search has a move**: it takes it
 first and alone, and its data apply no destructor. -/
 theorem acceptedMoves_ne_nil_of_substitutionMove? {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} (h : (substitutionMove? registry D ctx next).isSome = true) :
     acceptedMoves registry D ctx memo next ≠ [] := by
@@ -6516,7 +6636,8 @@ theorem exists_constraint_of_freshTaken {ctx : Ctx Sig} {p : Sig.GTermPattern} {
 the leaf does not meet**, under every certificate: the condition is on the metavariable, which
 resolves to an application, and no application meets a sort condition (`sortMet`).  The search's
 substitution leaves such a definition alone (`substitutable`). -/
-theorem unmetSort_of_sortedApplication {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem unmetSort_of_sortedApplication {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {x : TermMetaId} {t : Sig.GTermPattern}
     (ht : defsSubst (ctxDefs registry.theory (readCtx ctx)) x = t)
     (hsort : (appliesSymbol t && (atomMetas ctx).contains x) = true) :
@@ -6558,7 +6679,8 @@ where the search substitutes definitions: the substitution, where the search tak
 (`substitutable`, `substitutionMove?_isSome`); else the metavariable is sorted and the definition
 an application, and a sort condition on the metavariable is not met
 (`unmetSort_of_sortedApplication`). -/
-theorem move_or_unmetSort_of_def {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem move_or_unmetSort_of_def {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} (he : D.eagerSubstitution = true)
     {x : TermMetaId} (hdef : hasDef (ctxDefs registry.theory (readCtx ctx)) x = true)
     {t : Sig.GTermPattern} (ht : defsSubst (ctxDefs registry.theory (readCtx ctx)) x = t)
@@ -6593,7 +6715,8 @@ theorem move_or_unmetSort_of_def {registry : GRuleRegistry Sig} {D : CriteriaDat
 application**, at a leaf where the search substitutes definitions and has no move: a definition
 by a metavariable or a name the search substitutes (`substitutable`), and the sort condition on
 `?x` mentions `?x` and changes when it is substituted (`substitutionMove?_isSome`). -/
-theorem appliesSymbol_of_sortedDef {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem appliesSymbol_of_sortedDef {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} (he : D.eagerSubstitution = true)
     (hm : acceptedMoves registry D ctx memo next = [])
     {c : GTermCondition Sig.toGTermSignature} (hc : Constraint.termCondition c ∈ ctx)
@@ -6655,7 +6778,8 @@ theorem exists_sortCond_of_atomMetas {ctx : Ctx Sig} {x : TermMetaId} (h : x ∈
 /-- **No sort condition on a metavariable defined by an application is met**, under every
 certificate: the metavariable resolves to an application, and no application meets a sort
 condition (`sortMet`). -/
-theorem sortMet_eq_false_of_appliesSymbol {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem sortMet_eq_false_of_appliesSymbol {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {x : TermMetaId} {c : GTermCondition Sig.toGTermSignature} (hp : condPattern c = .metaVar x)
     (happ : appliesSymbol (defsSubst (ctxDefs registry.theory (readCtx ctx)) x) = true)
     (cert : Certificate Sig) : sortMet (View.of registry (readCtx ctx) cert) c = false := by
@@ -6673,7 +6797,8 @@ theorem sortMet_eq_false_of_appliesSymbol {registry : GRuleRegistry Sig} {ctx : 
 
 /-- **A definition the search substitutes**: one of the context's, but that of a sorted
 metavariable by an application (`substitutable`). -/
-theorem mem_substitutable_of_hasDef {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem mem_substitutable_of_hasDef {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {x : TermMetaId} (hdef : hasDef (ctxDefs registry.theory ctx) x = true)
     (hns : ¬ (x ∈ atomMetas ctx ∧
       appliesSymbol (defsSubst (ctxDefs registry.theory ctx) x) = true)) :
@@ -6694,7 +6819,8 @@ theorem mem_substitutable_of_hasDef {registry : GRuleRegistry Sig} {ctx : Ctx Si
 definitions: a constraint other than the defining equation of a definition the search substitutes,
 that mentions its metavariable and changes when it is substituted, makes the substitution a move
 (`substitutionMove?_isSome`). -/
-theorem noMove_not_pending {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
+theorem noMove_not_pending {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} (he : D.eagerSubstitution = true)
     (hm : acceptedMoves registry D ctx memo next = []) {x : TermMetaId}
     (hdef : hasDef (ctxDefs registry.theory ctx) x = true)
@@ -6853,7 +6979,8 @@ theorem pending_of_unequated {T : GTheory Sig} {ctx : Ctx Sig} {m : TermMetaId}
 
 /-- **Every sort condition of a leaf that passes the condition on equations is met**, after the
 definitions: the condition tests them (`equationFailure`). -/
-theorem sortMet_of_equationFailure {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem sortMet_of_equationFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {cert : Certificate Sig}
     (h : equationFailure registry (View.of registry (readCtx ctx) cert) (readCtx ctx) = none)
     {c : GTermCondition Sig.toGTermSignature} (hc : Constraint.termCondition c ∈ readCtx ctx) :
@@ -6872,7 +6999,8 @@ logged pattern the definitions change mentions a defined metavariable
 (`exists_hasDef_of_resolveN_ne`), whose definition does not mention it, and the observation is no
 defining equation, so its substitution is a move or the metavariable has a sort condition the leaf
 does not meet (`move_or_unmetSort_of_def`). -/
-theorem logged_resolved_of_eager {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem logged_resolved_of_eager {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} (he : D.eagerSubstitution = true)
     {cert : Certificate Sig}
     (hsorts : ∀ c, Constraint.termCondition c ∈ readCtx ctx →
@@ -6897,7 +7025,8 @@ theorem logged_resolved_of_eager {registry : GRuleRegistry Sig} {D : CriteriaDat
         NNFFormula.captureFree, NNFFormula.subst, FormulaAtom.subst, GActionPattern.subst,
         Constraint.termMetas, NNFFormula.termMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
         TraceFormula.termMetas] using not_mem_metas_subst_substAt hx t
-  rcases move_or_unmetSort_of_def (memo := memo) (next := next) (D := D) he hdef rfl
+  rcases move_or_unmetSort_of_def (registry := registry)
+      (memo := memo) (next := next) (D := D) he hdef rfl
       (observed_of_mem_expand hoj) rfl hxc hch with h | ⟨-, c, hc, -, hnm⟩
   · exact h hm
   · have := hsorts c hc
@@ -6913,7 +7042,8 @@ metavariable `?x` (`exists_hasDef_of_resolveN_ne`), whose definition does not me
 node mentions `?x` and changes when it is substituted (`exists_constraint_of_freshTaken`): the
 substitution is a move, or `?x` has a sort condition the leaf does not meet
 (`move_or_unmetSort_of_def`). -/
-theorem not_unrestatedFresh_of_eager {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem not_unrestatedFresh_of_eager {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {l : OpenLeaf Sig}
     {n : Sig.GTermPattern} (he : D.eagerSubstitution = true) {cert : Certificate Sig}
     (hsorts : ∀ c, Constraint.termCondition c ∈ readCtx l.ctx →
@@ -6932,7 +7062,8 @@ theorem not_unrestatedFresh_of_eager {registry : GRuleRegistry Sig} {D : Criteri
     cases c with
     | formula φ => exact absurd rfl (hcf φ)
     | _ => rfl
-  rcases move_or_unmetSort_of_def (memo := l.memo) (next := l.next) (D := D) he hdef rfl hc
+  rcases move_or_unmetSort_of_def (registry := registry)
+      (memo := l.memo) (next := l.next) (D := D) he hdef rfl hc
       hdefines hxc hch with h | ⟨-, c, hc, -, hnm⟩
   · exact h hm
   · have := hsorts c hc
@@ -6945,7 +7076,8 @@ a certificate, where the node's instance covers the parameter: a pattern the def
 mentions a defined metavariable `?x` (`exists_hasDef_of_resolveN_ne`), whose definition does not
 mention it, and the node mentions `?x` and changes when it is substituted, so the substitution is
 a move, or `?x` has a sort condition the leaf does not meet (`move_or_unmetSort_of_def`). -/
-theorem param_resolved_of_eager {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem param_resolved_of_eager {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} (he : D.eagerSubstitution = true)
     {cert : Certificate Sig}
     (hsorts : ∀ c, Constraint.termCondition c ∈ readCtx ctx →
@@ -6978,7 +7110,8 @@ theorem param_resolved_of_eager {registry : GRuleRegistry Sig} {D : CriteriaData
         List.getElem?_map, List.getElem?_eq_getElem hly, Option.map_some,
         Option.getD_some] at hxy
       exact not_mem_metas_subst_substAt hxt _ hxy
-  rcases move_or_unmetSort_of_def (memo := memo) (next := next) (D := D) he hdef rfl hn rfl hxc
+  rcases move_or_unmetSort_of_def (registry := registry)
+      (memo := memo) (next := next) (D := D) he hdef rfl hn rfl hxc
       hch with h | ⟨-, c, hc, -, hnm⟩
   · exact h hm
   · have := hsorts c hc
@@ -6987,7 +7120,8 @@ theorem param_resolved_of_eager {registry : GRuleRegistry Sig} {D : CriteriaData
 
 /-- **A sort condition the check meets is on a name or a metavariable**, after the definitions: no
 application meets one (`sortMet`). -/
-theorem res_not_func_of_sortMet {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem res_not_func_of_sortMet {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {cert : Certificate Sig} {c : GTermCondition Sig.toGTermSignature}
     (h : sortMet (View.of registry ctx cert) c = true) :
     ∀ f ps, (View.of registry ctx cert).res (condPattern c) ≠ .func f ps := by
@@ -7010,7 +7144,8 @@ after the definitions has that open normal form too (`openEq_of_evalT_eq`,
 (`normNodeTerm_inst_of_normal`, `normNodeTerm_eq_normPat`): the two patterns are one.  So a side
 condition is read as a recorded one without the carrier commuting with its constructors, which
 `SelfSided.sidesRecorded` reads at any leaf. -/
-theorem sidesRecorded_of_eager {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem sidesRecorded_of_eager {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} (he : D.eagerSubstitution = true)
     (hK : registry.theory.NamesKept) (hL : registry.theory.ConstructionLaws)
     (hs : SelfSided registry.theory ctx) (hcov : TakersCover ctx)
@@ -7082,7 +7217,8 @@ it.  The equation is not `?x`'s defining one: its two sides would resolve alike.
 search substitutes the definition (`substitutable`), the substitution changes the equation and is
 a move (`substitutionMove?_isSome`); else `?x` is sorted and `t` is an application, and a sort
 condition on `?x` is one no application meets (`move_or_unmetSort_of_def`). -/
-theorem resolved_or_sortedUnmet {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem resolved_or_sortedUnmet {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} (he : D.eagerSubstitution = true)
     (hm : acceptedMoves registry D ctx memo next = [])
     {p q : Sig.GTermPattern} (hpq : Constraint.eqTerm p q ∈ readCtx ctx)
@@ -7153,7 +7289,8 @@ between sides the definitions leave alone**, at a leaf the leaf test leaves open
 closers judge every sort condition (`SortsClosed`): elsewhere a sorted metavariable defined by an
 application has a sort condition the leaf does not meet (`resolved_or_sortedUnmet`), which the
 closers close (`leafCloses_of_sort'`). -/
-theorem resolved_of_eager {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
+theorem resolved_of_eager {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} (he : D.eagerSubstitution = true)
     (hsorts : SortsClosed registry ctx) (hopen : leafCloses registry ctx = false)
     (hm : acceptedMoves registry D ctx memo next = [])
@@ -7171,7 +7308,7 @@ over any criteria: it passes the conditions the realization lemmas read
 of rules of the registry (`SolvedForm.SolvedPre.rules_of`).  Over a generic carrier that invents no
 name, has the construction laws and is argument-wise at the heads the criteria split, at a leaf
 whose nodes' side conditions are recorded (`SidesRecorded`). -/
-theorem OpenReachable.solvedLaid_of_trace {registry : GRuleRegistry Sig}
+theorem OpenReachable.solvedLaid_of_trace {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     (hgen : Normalization.Generic registry.theory.normTerm) (hK : registry.theory.NamesKept)
     (hL : registry.theory.ConstructionLaws) (hsplit : SolvedForm.SplitArgwise registry D)
@@ -7219,6 +7356,7 @@ construction laws and is argument-wise at the heads the criteria split, at a lea
 side conditions are recorded (`SidesRecorded`): it reads neither that normalization commutes with
 every constructor nor that the carrier is argument-wise at every constructor. -/
 theorem OpenReachable.nonRedundantB_eq_false {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     (hgen : Normalization.Generic registry.theory.normTerm) (hK : registry.theory.NamesKept)
     (hL : registry.theory.ConstructionLaws) (hsplit : SolvedForm.SplitArgwise registry D)
@@ -7280,6 +7418,7 @@ neither that normalization commutes with every constructor nor that the carrier 
 at every constructor: over WireGuard's carrier, the premise `KD(?2)` with `?2` resolving to
 `exp(exp('g', ?4), inv(?4))` is read as `'g'` (`Examples/Native/WireGuard/Completeness.lean`). -/
 theorem OpenReachable.kdFreshNamed_of_trace {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     (hgen : Normalization.Generic registry.theory.normTerm) (hK : registry.theory.NamesKept)
     (hL : registry.theory.ConstructionLaws) (hsplit : SolvedForm.SplitArgwise registry D)
@@ -7313,7 +7452,7 @@ definitions in normal form (`concludedKD`), which two of one value share
 every constructor nor that the carrier is argument-wise at every constructor: over WireGuard's
 carrier, the conclusions `KD(?2)` and `KD(?0)` of two `irecv` nodes, with `?2` resolving to
 `exp(exp(?0, inv(?4)), ?4)`, are both `?0` for the merges (`Examples/Native/WireGuard/Completeness.lean`). -/
-theorem OpenReachable.kdMerged_of_trace {registry : GRuleRegistry Sig}
+theorem OpenReachable.kdMerged_of_trace {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     (hgen : Normalization.Generic registry.theory.normTerm) (hK : registry.theory.NamesKept)
     (hL : registry.theory.ConstructionLaws) (hsplit : SolvedForm.SplitArgwise registry D)
@@ -7342,6 +7481,7 @@ on a structural carrier.  Of the model's rules it reads what normal deduction's 
 (`R.deduction`, `SolvedForm.kd_alone_of_requirements`, `SolvedForm.kd_reader_of_termFacts`), which
 every model of the scope has. -/
 theorem OpenReachable.nonRedundantB_of_trace {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
@@ -7384,7 +7524,7 @@ at every constructor: the decomposition of the smallest that fails (`not_equatio
 every equation that fails being between sides the definitions leave alone where the search
 substitutes them, as the scope asks (`resolved_of_eager`), and two applications of one head having
 one arity in a well-formed leaf (`Invariant.shape`). -/
-theorem movesAt_equation_of_argwise {registry : GRuleRegistry Sig}
+theorem movesAt_equation_of_argwise {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true) :
     MovesAt registry fun f => ∃ a b, f = .equations (.equation a b) := by
   intro D lemmas ctx₀ heads R F S l ho f hP hf
@@ -7408,7 +7548,7 @@ supplies data that pass the shape tests (`SearchFacts`) and whose normal forms i
 (`sort_of_firstFailure`), since the leaf, in normal form (`OpenReachable.normal`), reads its nodes'
 side conditions as recorded ones (`sidesRecorded_of_eager`); and the search's closers judge its
 term after the same definitions (`not_sortUndecided`). -/
-theorem movesAt_sort_of_argwise {registry : GRuleRegistry Sig}
+theorem movesAt_sort_of_argwise {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
     (ht : TableLaws registry) (hsearch : SearchFacts registry) (hK : registry.theory.NamesKept) :
     MovesAt registry fun f => ∃ c, f = .equations (.sort c) := by
@@ -7438,7 +7578,8 @@ for `?y` (`acceptedMoves_ne_nil_of_groupSolution`); where the group is torsion-f
 has a linear move on the equation, a change of variables or a root, that is a move
 (`acceptedMoves_ne_nil_of_linearMove`), since neither side of the equation is an unsorted
 metavariable. -/
-theorem groupUnsolved_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem groupUnsolved_of_noMove {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (hsearch : SearchFacts registry) (hL : registry.theory.ConstructionLaws)
     (hK : registry.theory.NamesKept) (hb : next.Bounds ctx) (hsh : Passes ShapeTest.scope ctx)
@@ -7542,7 +7683,8 @@ a move** (`SortResidual`), whichever condition the check reports first, over eve
 normal forms invent no name (`GTheory.NamesKept`), where the search substitutes definitions: the
 part of `sort_residual` after the condition is found among the leaf's.  `reducible_residual`
 reads it at a sorted metavariable a normal-form condition mentions. -/
-theorem sort_residual_of_unmet {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem sort_residual_of_unmet {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx₀ : Ctx Sig} (hK : registry.theory.NamesKept) (he : D.eagerSubstitution = true)
     (hsearch : SearchFacts registry) (hL : registry.theory.ConstructionLaws)
     {l : OpenLeaf Sig} (ho : OpenReachable registry D ctx₀ l)
@@ -7732,7 +7874,8 @@ pattern:
   (`acceptedMoves_ne_nil_of_sortedDef`); else it is a residual case (`groupDefined`, where the
   group solution is a move outside `GroupUnsolved`, or `otherHead`);
 * a name is no application. -/
-theorem sort_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem sort_residual {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
@@ -7757,7 +7900,8 @@ theorem sort_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
 (`EqSidesNormal`): an equation in normal form has both sides in normal form as the check reads a
 node's term (`normNodeTerm_of_toNormal_eqTerm`), which, for a pattern without destructors at its
 arity, is its open normal form (`normNodeTerm_eq_normPat`). -/
-theorem eqSidesNormal_of_normal {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem eqSidesNormal_of_normal {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     (hK : registry.theory.NamesKept) (hL : registry.theory.ConstructionLaws)
     (hN : Ctx.Normal registry.theory ctx) (hsh : Passes ShapeTest.scope ctx) :
     EqSidesNormal registry ctx := by
@@ -7780,7 +7924,8 @@ argument pattern, at heads where the carrier keeps a normal application under re
 (`headsKept`), is the argument read with the check's names at values that do not depend on the
 argument (`map_eval_atomsToOffset_of_headsKept`), so the case matches the resolved arguments
 (`matchTermPatList_of_encode`). -/
-theorem ResolvedCase.of_headsKept {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem ResolvedCase.of_headsKept {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     (ht : TableLaws registry) (hS : registry.theory.ShapeLaw) (hK : registry.theory.NamesKept)
     (hL : registry.theory.ConstructionLaws) (hT : registry.theory.TableHeadsKept)
     (hN : Ctx.Normal registry.theory ctx) (hsh : Passes ShapeTest.scope ctx)
@@ -7869,6 +8014,7 @@ case `unnormal` asks for a case with an argument pattern that is not (`ResolvedC
 so only `sorted` is left, which is a sort condition's residual case.  WireGuard's carrier is such
 (`Examples/Native/WireGuard/Completeness.lean`). -/
 theorem SubstitutedResidual.sortResidual_of_headsKept {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {ctx : Ctx Sig}
     (hk : ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases, ∀ q ∈ c.args,
       headsKept registry.theory q = true)
@@ -7902,7 +8048,8 @@ name (`GTheory.NamesKept`), with the construction laws.
 The analysis of a reducible condition reads both parts (`substitutedResidual_of_reducible`), and
 so does that of a side an irreducible pattern denotes only modulo the theory
 (`CoveredModulo.substitutedResidual`). -/
-theorem sortedResidual_or_substituted {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem sortedResidual_or_substituted {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx₀ : Ctx Sig} (hK : registry.theory.NamesKept) (he : D.eagerSubstitution = true)
     (hsearch : SearchFacts registry) (hL : registry.theory.ConstructionLaws)
     {l : OpenLeaf Sig} (ho : OpenReachable registry D ctx₀ l)
@@ -7987,7 +8134,8 @@ the resolved arguments (`matchTermPatList_of_encode`): it is such a case.
 `reducible_residual` reads it at the condition the check reports; a side an irreducible pattern
 denotes only modulo the theory reads it at that pattern's condition, which the leaf fails too
 (`CoveredModulo.substitutedResidual`). -/
-theorem substitutedResidual_of_reducible {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem substitutedResidual_of_reducible {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx₀ : Ctx Sig} (ht : TableLaws registry) (hsearch : SearchFacts registry)
     (hK : registry.theory.NamesKept) (hT : registry.theory.TableHeadsKept)
     (he : D.eagerSubstitution = true) (hL : registry.theory.ConstructionLaws)
@@ -8254,7 +8402,8 @@ whose kind and head come from a split by variants or from a graph source that br
 (`ac`); a condition at a symbol without a table from a table's normal-form pattern or a source
 (`untabled`).  At a symbol `f` with a table, where the search has no move, it is a residual case
 eager substitution leaves (`substitutedResidual_of_reducible`). -/
-theorem reducible_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem reducible_residual {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
@@ -8324,7 +8473,8 @@ leaf the search reaches has, `OpenReachable.normalHeadsKept`).  The head `f` has
   a normal form, since the carrier keeps a normal application under renaming at `f`.  So the
   pattern after the definitions is an open normal form, which a side it denotes only modulo the
   theory excludes (`CoveredModulo.unnormal`). -/
-theorem CoveredModulo.substitutedResidual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem CoveredModulo.substitutedResidual {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx₀ : Ctx Sig} (ht : TableLaws registry) (hsearch : SearchFacts registry)
     (hK : registry.theory.NamesKept) (hT : registry.theory.TableHeadsKept)
     (he : D.eagerSubstitution = true) (hL : registry.theory.ConstructionLaws)
@@ -8434,7 +8584,8 @@ supplies data that pass the shape tests (`SearchFacts`) and whose normal forms i
 
 The leaf is well formed (`Invariant.shape`), and the search's supply bounds it
 (`SearchReachable.bounds`). -/
-theorem equation_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem equation_residual {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
@@ -8523,6 +8674,7 @@ leaves** (`SubstitutedResidual`): no entry brings a normal-form condition of its
 occurs.  The frontend registers a model's tables so (`SourceEntry.graphSources`,
 `SourceEntry.graphSourcesWithPremises`). -/
 theorem ReducibleResidual.substituted_of_tables {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D D₁ D₂ : CriteriaData Sig} {table premises : List (SourceEntry Sig)}
     (ht : TableLaws registry) (hts : TableScope registry D₁ table)
     (hp : PremiseTableScope registry D₂ premises)
@@ -8549,7 +8701,7 @@ theorem ReducibleResidual.substituted_of_tables {registry : GRuleRegistry Sig}
 
 /-- **No open leaf has a reducible instance of a normal-form condition**, over a carrier without
 a table of variants and without a group (`leafFailure_ne_reducible`). -/
-theorem movesAt_reducible_of_nil {registry : GRuleRegistry Sig}
+theorem movesAt_reducible_of_nil {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (hvg : registry.theory.variants = [] ∧ registry.theory.groups = []) :
     MovesAt registry fun f => ∃ p, f = .equations (.reducible p) := by
   intro D lemmas ctx₀ heads R F S l ho f hP hf
@@ -8567,7 +8719,8 @@ with the invariant's `Invariant.takersCover`), so the leaf reads the names its n
 stand (`freshTakenRead_of_unrestated`), and the check's two nodes take the name, or generate it
 (`freshTwice_takesOrGenerates`): then `freshUnique` is a move (`hasMove_of_freshTwice`,
 `hasMove_of_freshGenerated`). -/
-theorem movesAt_freshTwice {registry : GRuleRegistry Sig} (ht : TableLaws registry)
+theorem movesAt_freshTwice {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (ht : TableLaws registry)
     (hsearch : SearchFacts registry) :
     MovesAt registry fun f => ∃ n s t, f = .goal (.premise (.freshTwice n s t)) := by
   intro D lemmas ctx₀ heads R F S l ho f hP hf
@@ -8594,7 +8747,8 @@ conjunction, a disjunction or an existential of a time point over an atom at it 
 (`FormulaMoves.acceptedMoves_ne_nil_of_unopened`); and the opening of another existential records
 it as opened (`Constraint.solved`), which the leaf does not, and so progresses
 (`acceptedMoves_ne_nil_of_unopened_msg`). -/
-theorem movesAt_unopened {registry : GRuleRegistry Sig} (ht : TableLaws registry)
+theorem movesAt_unopened {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (ht : TableLaws registry)
     (hsearch : SearchFacts registry) :
     MovesAt registry fun f => ∃ φ, f = .goal (.formula (.unopened φ)) := by
   intro D lemmas ctx₀ heads R F S l ho f hP hf
@@ -8617,7 +8771,7 @@ pattern the checker reads as it means it (`hasMove_of_unordered`).  Where the se
 eager substitution would have left every logged `KU` as the definitions resolve it
 (`logged_resolved_of_eager`), since the leaf meets every sort condition (the condition on
 equations and sorts, tested first), and then the search accepts the ordering. -/
-theorem movesAt_unordered {registry : GRuleRegistry Sig} :
+theorem movesAt_unordered {registry : GRuleRegistry Sig} [RegistryCarrier registry] :
     MovesAt registry fun f => ∃ r, f = .normalForm (.unordered r) := by
   intro D lemmas ctx₀ heads R F S l ho f hP hf
   obtain ⟨r, rfl⟩ := hP
@@ -8639,7 +8793,8 @@ conclusions in subterms their premises keep (`FreshNames.Construction`, `argwise
 log every `KU` they conclude and conclude every `KU` they log, and transparent heads at which
 normalization is argument-wise (`TransparentHead.okB`).  It reads nothing of the rules that read
 `KD`, so Diffie–Hellman's deconstructions, which read the `KD` of a variable, are in. -/
-theorem movesAt_kdOfVariable {registry : GRuleRegistry Sig} (hnames : registry.theory.NamesKept) :
+theorem movesAt_kdOfVariable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (hnames : registry.theory.NamesKept) :
     MovesAt registry fun f => ∃ t s, f = .normalForm (.kdOfVariable t s) := by
   intro D lemmas ctx₀ heads R F S l ho f hP hf
   obtain ⟨t, s, rfl⟩ := hP
@@ -8669,7 +8824,8 @@ theorem movesAt_kdOfVariable {registry : GRuleRegistry Sig} (hnames : registry.t
 /-- **No open leaf fails only the trace check**, with the construction's facts: there the trace
 read off the leaf fails only in the criteria (`OpenReachable.nonRedundantB_eq_false`), and it meets
 them (`OpenReachable.nonRedundantB_of_trace`). -/
-theorem movesAt_trace_of_termFacts {registry : GRuleRegistry Sig} (T : TermFacts registry) :
+theorem movesAt_trace_of_termFacts {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (T : TermFacts registry) :
     MovesAt registry fun f => ∃ why, f = .trace why := by
   intro D lemmas ctx₀ heads R F S l ho f hP hf
   obtain ⟨why, rfl⟩ := hP
@@ -8694,7 +8850,8 @@ pattern of pairing then reads each `coerce` premise with its value's head
 (`SolvedForm.SolvedLaid.not_collapsed`), and it does not close the leaf.  This is the leaf-local
 proof that a premise is in normal form: the search reads no premise in normal form that the
 checker does not already write so. -/
-theorem not_coerceCollapsed {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem not_coerceCollapsed {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
@@ -8755,7 +8912,8 @@ Pairing does not fail: over the carrier's own laws it fails only at a collapsed 
 (`SolvedForm.SolvedLaid.noTransparentCoerce_or_collapsed`), which no such leaf has
 (`not_coerceCollapsed`).  Nor do the `KD` merge and fresh names, over the carrier's own laws
 (`OpenReachable.kdMerged_of_trace`, `OpenReachable.kdFreshNamed_of_trace`). -/
-theorem trace_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem trace_residual {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
@@ -8901,7 +9059,7 @@ instance past `reuseChainBound`,
 No leaf fails only the trace check: there the trace read off the leaf fails only in the criteria
 (`OpenReachable.nonRedundantB_eq_false`), and it meets them (`OpenReachable.nonRedundantB_of_trace`).
 The scope (`S`) is read for the invariant and by the proofs of the cases. -/
-theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
+theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
@@ -9031,7 +9189,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
 and the checks of the criteria's data, the conjunction the kernel evaluates before `certify`
 reports an attack, and it is a valid trace that realizes the leaf, which the built-in criteria keep where
 its theory has no symbols (`NoTheorySymbols`). -/
-def AttackAt (registry : GRuleRegistry Sig)
+def AttackAt (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (φ : TraceFormula Sig) (heads : List (TransparentHead registry))
     (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) (l : OpenLeaf Sig) :
@@ -9047,7 +9205,7 @@ def AttackAt (registry : GRuleRegistry Sig)
 the leaf without its last position (`Ctx.withoutLast`), which only the step case of an induction
 has, and which the trace read off the leaf need not end at.  On a leaf without one it is
 `AttackAt` (`AttackAtButLast.attackAt`). -/
-def AttackAtButLast (registry : GRuleRegistry Sig)
+def AttackAtButLast (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (φ : TraceFormula Sig) (heads : List (TransparentHead registry))
     (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) (l : OpenLeaf Sig) :
@@ -9068,7 +9226,8 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Ctx.withoutLast_eq_self {ctx : C
     | _ => rfl
 
 /-- **On a leaf without a last position, an attack its last position aside is an attack.** -/
-theorem AttackAtButLast.attackAt {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem AttackAtButLast.attackAt {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {φ : TraceFormula Sig} {heads : List (TransparentHead registry)}
     {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction} {l : OpenLeaf Sig}
@@ -9089,7 +9248,7 @@ move, where `fuelOut` is false, or a move that costs fuel, where it is true
 (`SearchReachable.move_of_unsolved`), and a solved leaf yields an attack
 (`SearchReachable.attack_of_solved`).  No bound of the search withholds a move: past each bound,
 the search defers the move to a later tier. -/
-theorem synthPlanE_stuck_attack {registry : GRuleRegistry Sig}
+theorem synthPlanE_stuck_attack {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
@@ -9120,7 +9279,7 @@ position aside
 (`synthPlanE_stuck_attack`) is one (`AttackAtButLast.attackAt`).  The seed `certify` searches
 from for a lemma has none (`Seed.isLast_of_mem_seedOf`); only the step case of an induction has
 one. -/
-theorem synthPlanE_stuck_attackAt {registry : GRuleRegistry Sig}
+theorem synthPlanE_stuck_attackAt {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
@@ -9145,7 +9304,7 @@ Never at a leaf with no move that gives none.
 Proved from the leaves the search fails with, which are leaves of its model at which it has no
 move or a move that costs fuel (`synthPlanE_leaves`), and a leaf without a move gives an attack
 (`synthPlanE_stuck_attack`). -/
-theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
+theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
@@ -9174,7 +9333,7 @@ theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
 /-- **The leaves the plan hands to Lean's context name the registry's rules**, on a model and a
 seed of the scope: they are contexts the checker reaches (`synthPlanE_leaves_reached`), whose
 nodes are of the registry's rules (`Invariant.nodesOfRegistry`). -/
-theorem synthPlanE_leaves_ruleIn {registry : GRuleRegistry Sig}
+theorem synthPlanE_leaves_ruleIn {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {fuel : Nat} {ctx₀ : Ctx Sig} {heads : List (TransparentHead registry)}
     {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
@@ -9194,7 +9353,7 @@ theorem synthPlanE_leaves_ruleIn {registry : GRuleRegistry Sig}
 `leafPlanOf` converts it (`synthPlanE_leafPlanOf`), and it and its leaves in Lean's context encode
 (`leafPlanData_ok_of_tables`): the registry's tables have every symbol (`ModelScope.tables`), and
 the leaves name the registry's rules (`synthPlanE_leaves_ruleIn`). -/
-theorem synthPlanE_leafPlanData {registry : GRuleRegistry Sig}
+theorem synthPlanE_leafPlanData {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {fuel : Nat} {ctx₀ : Ctx Sig} {heads : List (TransparentHead registry)}
     {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
@@ -9217,7 +9376,7 @@ it does not explore the branches after it.
 
 Proved from the attack such a leaf gives (`synthPlanE_stuck_attack`) and from what `certifyData`
 takes of that leaf (`certifyData_trace`). -/
-theorem certifyData_first_stuck {registry : GRuleRegistry Sig}
+theorem certifyData_first_stuck {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
@@ -9275,7 +9434,7 @@ leaf in Lean's context, since every test of the search is a reflected closer
 statement are the tactic's rebuilding of the data as the terms the kernel checks, and the
 resources the search and the kernel take (`LIMITATIONS.md` §6.1): a wrong term is one the kernel
 refuses, never a theorem. -/
-theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
+theorem certifyData_never_stuck {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
@@ -9350,7 +9509,8 @@ case of `certify by_induction`. -/
 
 section WithSearch
 
-variable {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {h : Heuristic Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {h : Heuristic Sig}
   {H : List (NNFFormula Sig)}
 
 /-- Data with their own induction hypotheses are the data. -/
@@ -9428,7 +9588,7 @@ asks (`GraphSource.ExtendsOn`): no valid trace that `R` keeps realizes the seed.
 plan checker accepts the converted plan with no obligation (`certifyData_never_stuck`), so its
 soundness theorem (`checkLeafPlan_sound_graph`) gives this with nothing to prove in Lean's
 context. -/
-theorem certifyData_plan_refutes {registry : GRuleRegistry Sig}
+theorem certifyData_plan_refutes {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
@@ -9455,7 +9615,7 @@ theorem certifyData_plan_refutes {registry : GRuleRegistry Sig}
 `certifyData_plan_refutes` says of the plans `certifyData` returns: there the search stops at the
 first leaf with no move (`allTracesData`), and a plan it returns is the plan search's
 (`allTracesData_plan`). -/
-theorem allTracesData_plan_refutes {registry : GRuleRegistry Sig}
+theorem allTracesData_plan_refutes {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
@@ -9489,7 +9649,8 @@ seed's part of the scope a check on the lemma (`LemmaScope`). -/
 /-- **A seed whose normal form passes the checks gives a seed of the scope**: its normal form
 (`Ctx.toNormal`), which the tactics search from and which is in normal form
 (`Ctx.normal_toNormal`). -/
-theorem SeedScope.of_seedScopeB {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem SeedScope.of_seedScopeB {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     (h : (ctx.toNormal registry.theory).seedScopeB registry.theory = true) :
     SeedScope registry (ctx.toNormal registry.theory) := by
   simp only [Ctx.seedScopeB, Bool.and_eq_true] at h
@@ -9499,7 +9660,7 @@ theorem SeedScope.of_seedScopeB {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 /-- **The seeded lemmas of the context `certify` searches from**, for the lemma `φ` with the reused
 lemmas `lemmas`, in normal form: its formulas that are one of `lemmas`, seeded, which the solved
 check exempts (`ReusableLemma.seededFormulas`). -/
-def certifyLemmas {registry : GRuleRegistry Sig} (φ : TraceFormula Sig)
+def certifyLemmas {registry : GRuleRegistry Sig} [RegistryCarrier registry] (φ : TraceFormula Sig)
     (lemmas : List (ReusableLemma registry)) : List (NNFFormula Sig) :=
   ReusableLemma.seededFormulas lemmas ((Seed.certifySeed φ lemmas).toNormal registry.theory)
 
@@ -9507,7 +9668,8 @@ def certifyLemmas {registry : GRuleRegistry Sig} (φ : TraceFormula Sig)
 (`ReusableLemma.Holds`, the certificate `certify` takes for each lemma it seeds): each is a reused
 lemma with its variables moved up, which a closed lemma does not notice
 (`NNFFormula.evalT_shift_closed`). -/
-theorem LemmasHold.of_reused {registry : GRuleRegistry Sig} {lemmas : List (ReusableLemma registry)}
+theorem LemmasHold.of_reused {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {lemmas : List (ReusableLemma registry)}
     (hL : ∀ L ∈ lemmas, L.Holds) (ctx : Ctx Sig) :
     LemmasHold registry (ReusableLemma.seededFormulas lemmas ctx) := by
   intro ψ hψ dt hv tv iv
@@ -9531,7 +9693,8 @@ theorem LemmasHold.of_reused {registry : GRuleRegistry Sig} {lemmas : List (Reus
   | _ => cases hc
 
 /-- The context `certify` searches from has the seed's constraints. -/
-theorem mem_seedLemmas {registry : GRuleRegistry Sig} {c : Constraint Sig} :
+theorem mem_seedLemmas {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {c : Constraint Sig} :
     ∀ {lemmas : List (ReusableLemma registry)} {ctx : Ctx Sig}, c ∈ ctx →
       c ∈ Seed.seedLemmas lemmas ctx
   | [], _, h => h
@@ -9561,7 +9724,7 @@ seeded into it in normal form, realizes the seed of the lemma (`Constraint.holds
 violates the lemma, where the lemma is closed (`Seed.violates_of_seedOf`); and the witness
 evaluator finds the lemma's negation true there, where it decides it
 (`TraceEval.evalG_of_evalT`). -/
-theorem EvaluatorGap.of_certifySeed {registry : GRuleRegistry Sig}
+theorem EvaluatorGap.of_certifySeed {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {lemmasF : List (NNFFormula Sig)} {φ : TraceFormula Sig}
     {lemmas : List (ReusableLemma registry)} (hc : (φ.toNNF true).closed = true)
     (hd : TraceEval.decidesB registry.theory (φ.toNNF false) = true) :
@@ -9606,7 +9769,7 @@ only, as in `All x #i. A(h(x))@#i ==> B(x)@#i`, which is guarded; and the seed's
 excludes a guard of the built-in `Fresh`, which Tamarin does not have.  That every binder of the
 seed's formulas occurs in its body (`Ctx.bindersOccurB`) follows from guardedness, through the
 seed's construction, which is not proved: the condition stays. -/
-structure LemmaScope (registry : GRuleRegistry Sig)
+structure LemmaScope (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (φ : TraceFormula Sig) (lemmas : List (ReusableLemma registry))
     (heads : List (TransparentHead registry))
     (R : DeductionOrder.Requirements registry heads)
@@ -9638,7 +9801,7 @@ structure LemmaScope (registry : GRuleRegistry Sig)
       (Builtin.criteria registry heads R F).NonRedundant
 
 /-- A lemma of the scope gives a seed of the scope. -/
-theorem LemmaScope.scope {registry : GRuleRegistry Sig}
+theorem LemmaScope.scope {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {φ : TraceFormula Sig} {lemmas : List (ReusableLemma registry)}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
@@ -9648,7 +9811,7 @@ theorem LemmaScope.scope {registry : GRuleRegistry Sig}
 
 /-- **A lemma of the scope stays in it with the search's heuristic and induction hypotheses**,
 which no condition of the scope reads (`ModelScope.withSearch`, `CriteriaScope.withSearch`). -/
-theorem LemmaScope.withSearch {registry : GRuleRegistry Sig}
+theorem LemmaScope.withSearch {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {φ : TraceFormula Sig} {lemmas : List (ReusableLemma registry)}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
@@ -9685,7 +9848,7 @@ from the seed of `φ` with the lemmas seeded into it (`Seed.certifySeed`), in no
 The gap between the seed and the lemma is closed (`EvaluatorGap.of_certifySeed`), and the seeded
 lemmas hold on every valid trace (`LemmasHold.of_reused`), and no other hypothesis is left
 (`certifyData_never_stuck`, from which this one follows). -/
-theorem certify_never_stuck {registry : GRuleRegistry Sig}
+theorem certify_never_stuck {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {φ : TraceFormula Sig} {lemmas : List (ReusableLemma registry)}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
@@ -9728,7 +9891,8 @@ where the reused lemmas hold on every valid trace: the lemmas seeded in front of
 reused lemmas with their variables moved up (`Seed.seedLemmas_eq`), which a closed lemma does not
 notice (`NNFFormula.evalT_shift_closed`), and a realized context realizes its normal form
 (`CtxRealized.toNormal`). -/
-theorem realized_certifySeed {registry : GRuleRegistry Sig} {φ : TraceFormula Sig}
+theorem realized_certifySeed {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {φ : TraceFormula Sig}
     {lemmas : List (ReusableLemma registry)} (hL : ∀ L ∈ lemmas, L.Holds)
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
     (h : CtxRealized registry dt (Seed.seedOf φ)) :
@@ -9769,7 +9933,7 @@ resources the search and the kernel take (`LIMITATIONS.md` §6.1).  The certific
 the registry's evidence as the checks themselves, as the statements above read it, which a
 model's record is (`RegistryEvidence.ofSplit_eq_ofChecks`, which the frontend emits for every
 model as `<registry>Evidence_eq`). -/
-theorem certify_proves {registry : GRuleRegistry Sig}
+theorem certify_proves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {φ : TraceFormula Sig} {lemmas : List (ReusableLemma registry)}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
@@ -9819,11 +9983,12 @@ place of the model's own, followed by the table of premise goals: that is `table
 table.  Every model of the frontend that passes the built-in criteria's checks
 declares them; a model over multiset union declares union elements instead, until deconstruction
 before construction is proved under a union, and is outside the scope by its carrier. -/
-abbrev builtinData (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
+abbrev builtinData (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (heads : List (TransparentHead registry))
     (hm : MergeFacts registry) (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction)
     (table premiseTable : List (SourceEntry Sig)) : CriteriaData Sig :=
-  (@RedundancyCriteria.checkerData Sig registry
+  (@RedundancyCriteria.checkerData Sig registry _
     (Builtin.criteria registry heads R F)
     (Builtin.evidence registry heads hm R F)).withGraphSources
     (SourceEntry.graphSources table ++ SourceEntry.graphSourcesWithPremises premiseTable)
@@ -9852,7 +10017,8 @@ about its rules (`Builtin.evidence_sound`: `MergeFacts`).  The lemma's formula o
 criteria keep is the lemma against the textbook attacker (`TextbookAttacker.holds_iff_nonRedundant`,
 with the model's `TextbookRequirements`).  The registry's evidence is the checks' own record, which
 a model's is (`RegistryEvidence.ofSplit_eq_ofChecks`, emitted as `<registry>Evidence_eq`). -/
-theorem certify_proves_lemma {registry : GRuleRegistry Sig} [ModuloTheory registry]
+theorem certify_proves_lemma {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [ModuloTheory registry] [LawfulCarrier registry]
     [TextbookRequirements registry]
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
@@ -9927,7 +10093,7 @@ failure (`movesAt_equation_of_argwise`, …, `movesAt_trace_of_termFacts`).  So 
 the certificate holds over such a carrier without a hypothesis more, as it did before the
 certificate: none is weaker.  It asks nothing of the model's rules: what the proof of the trace
 check reads of them, normal deduction's requirements, the scope's criteria carry. -/
-theorem CarrierCertificate.of_structural {registry : GRuleRegistry Sig}
+theorem CarrierCertificate.of_structural {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (hT : registry.theory.constructorStructural = true ∧ registry.theory.variants = [] ∧
       registry.theory.groups = [])
     (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true) :

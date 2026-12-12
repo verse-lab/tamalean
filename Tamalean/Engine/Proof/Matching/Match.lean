@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Engine.Normalized.Registry
+public import Tamalean.Engine.Normalized.Carrier
 
 /-!
 # Pattern matching and registry source enumeration

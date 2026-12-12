@@ -167,7 +167,7 @@ def casesReady (Rs : List (TraceFormula Sig)) (φ : TraceFormula Sig) : Bool :=
 `certify by_induction` seeds them before its search (`seedWithClause`), and as `certify` seeds
 them into the seed of a lemma (`Seed.certifySeed`); `certify by_induction` searches from its normal
 form under the registry's theory (`Ctx.toNormal`). -/
-def certifyCase {registry : GRuleRegistry Sig} (ctx : Ctx Sig)
+def certifyCase {registry : GRuleRegistry Sig} [RegistryCarrier registry] (ctx : Ctx Sig)
     (lemmas : List (ReusableLemma registry)) : Ctx Sig :=
   seedLemmas lemmas ctx
 

@@ -29,7 +29,8 @@ namespace Tamalean.Test.Search.Heuristics
 /-- **The weak form of the model's step**: any member of `acceptedMoves` is a step, whatever the
 heuristic puts first, and whether or not the search closes the leaf at once.  A proof that needs
 the first move would undo this. -/
-example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx₀ : Ctx Sig} {l : Search.OpenLeaf Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} {k : Nat} {c : Supply × Ctx Sig}
     (hl : Search.SearchReachable registry D ctx₀ l)
@@ -45,7 +46,8 @@ example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} {D : CriteriaD
 /-! ## The order -/
 
 /-- The search's own order leaves the goal moves as they are. -/
-example {Sig : GProtocolSignature} (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+example {Sig : GProtocolSignature} (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig)
     (memo : Search.Memo Sig) (next : Supply) (gs : List (Search.GoalMove Sig)) :
     Search.orderGoalMoves registry ({} : CriteriaData Sig) ctx memo next gs = gs := rfl
 
@@ -195,8 +197,9 @@ example : ModuloTheory.Holds registry
 end Instance
 
 -- by default a step case ranks by the model's heuristic, Tamarin's smart ranking, as any goal
-#guard (DefaultHeuristic.heuristic (registry := Wrap.registry)).name == "Tamarin's smart ranking"
-#guard (DefaultHeuristic.heuristic (registry := Wrap.registry)).forInduction.name ==
+#guard ((inferInstance : DefaultHeuristic Wrap.registry).heuristic).name ==
+  "Tamarin's smart ranking"
+#guard ((inferInstance : DefaultHeuristic Wrap.registry).heuristic).forInduction.name ==
   "Tamarin's smart ranking"
 
 end Tamalean.Test.Search.Heuristics

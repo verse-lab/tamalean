@@ -105,7 +105,7 @@ theorem orElse_orElse {α : Type} (a b c : Option α) :
 
 /-- The condition on classes and instances is the search for the first pair of steps of one class
 that are not one rule instance. -/
-theorem classFailure_eq (registry : GRuleRegistry Sig) (v : View Sig) :
+theorem classFailure_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry] (v : View Sig) :
     classFailure registry v =
       ((unorderedPairs v.steps).findSome? fun ((r₁, R₁, s₁, n₁), (r₂, R₂, s₂, n₂)) =>
         if r₁ != r₂ then none
@@ -172,7 +172,8 @@ theorem supplyFailure_eq (v : View Sig) (raw : Ctx Sig) :
 
 /-- The condition on observed actions is the search for the first action that the steps do not
 account for. -/
-theorem actionFailure_eq (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig) :
+theorem actionFailure_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (v : View Sig) (ctx : Ctx Sig) :
     actionFailure registry v ctx =
       (ctx.findSome? fun c => match c with
         | .formula (.atom true (.action A s)) =>
@@ -205,8 +206,7 @@ theorem actionFailure_eq (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ct
   all_goals
     rename_i A s
     dsimp only
-    cases v.stepAt s
-  all_goals try (rename_i x; obtain ⟨R, n⟩ := x)
+    rcases v.stepAt s with _ | ⟨R, n⟩
   all_goals cases A
   all_goals
     simp only [apply_ite (Option.map Goal.failure),
@@ -227,7 +227,8 @@ theorem standingGoal_failure (F : GFactPattern Sig) (s : TimeMetaId) (need : Nee
 the first open chain, in the context (a premise of a node is in the state before its step), else
 among the premises of the steps: a `KD` premise without an edge or a chain into it is
 unexplained. -/
-theorem explainedFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
+theorem explainedFailure_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (v : View Sig)
     (whole : Ctx Sig) (cert : Certificate Sig) :
     explainedFailure registry D v whole cert =
       let ctx := readCtx whole
@@ -315,7 +316,8 @@ theorem explainedFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig
 
 /-- The condition on formulas is the search for the first formula left to open, else for the
 first universal guarded by the built-in `Fresh`, else the next instance. -/
-theorem formulaFailure_eq (registry : GRuleRegistry Sig) (lemmas : List (NNFFormula Sig))
+theorem formulaFailure_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (lemmas : List (NNFFormula Sig))
     (ctx : Ctx Sig) (next : Supply) :
     formulaFailure registry lemmas ctx next =
       let slots := (ctx.flatMap Constraint.timeMetas).eraseDups
@@ -360,10 +362,11 @@ theorem formulaFailure_eq (registry : GRuleRegistry Sig) (lemmas : List (NNFForm
       cases guardedOf φ <;> simp only [apply_ite (Option.map Goal.failure),
         apply_ite (Option.map fun f : FormulaFailure Sig => Failure.goal (.formula f))] <;> rfl
     · funext _
-      cases saturationMove? _ _ _ _ _ _ _ <;> rfl
+      cases saturationMove? registry _ _ _ _ _ _ <;> rfl
 
 /-- The condition on pairing is the first pending eager split. -/
-theorem pairingFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+theorem pairingFailure_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (r : Resolved Sig) :
     pairingFailure registry D ctx r =
       if D.transparent.isEmpty && D.unions.isEmpty then none else
@@ -374,7 +377,8 @@ theorem pairingFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) 
   · rfl
 
 /-- The condition on merges is the first pending merge. -/
-theorem mergeFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
+theorem mergeFailure_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (r : Resolved Sig) :
     mergeFailure registry D v ctx r =
       ((mergeMoves registry D ctx r).head?.orElse fun _ =>
@@ -512,7 +516,8 @@ theorem kdOfVariableGoals_failure (v : View Sig) (ctx : Ctx Sig) :
 /-- The condition on deconstruction before construction is the first pending ordering, else the
 search for the first `KD` of a variable that nothing sorts, in a state or as a conclusion of a
 node (`kdVarFailureIn`), else for the first chain that starts at one. -/
-theorem orderFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
+theorem orderFailure_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (r : Resolved Sig) :
     orderFailure registry D v ctx r =
       if !D.kdBeforeKu then none else
@@ -571,7 +576,8 @@ private theorem eq_nil_of_head?_map_eq_none {α β : Type} {g : α → β} {l : 
 
 /-- **A leaf that passes the solved check has no open goal**: each condition that reads the goals
 reports none, so each reader lists none. -/
-theorem openGoals_eq_nil {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem openGoals_eq_nil {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     (h : firstFailure registry D lemmas ctx cert next = none) :
     openGoals registry D lemmas ctx cert next = [] := by
@@ -597,7 +603,8 @@ theorem openGoals_eq_nil {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     eq_nil_of_head?_map_eq_none ho, List.append_nil]
 
 /-- **The check's last condition reports a failure of the trace.** -/
-theorem traceFailure_eq_some {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem traceFailure_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {cert : Certificate Sig} {f : Failure Sig}
     (h : traceFailure registry D ctx cert = some f) : ∃ w, f = .trace w := by
   unfold traceFailure at h

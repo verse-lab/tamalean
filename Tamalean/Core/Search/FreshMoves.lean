@@ -78,7 +78,7 @@ theorem mem_slotPairs_of_ne {x y : TimeMetaId} :
 
 /-- **Two slots of two classes that `freshUnique` equates give a move**: its one case adds the
 equality of the two, which the leaf lacks. -/
-theorem collisionCases_freshUnique_of_pair {registry : GRuleRegistry Sig}
+theorem collisionCases_freshUnique_of_pair {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig} {next : Supply} {r : Sig.GTermPattern} {x y : TimeMetaId}
     (hmem : (x, y) ∈ freshPairs registry ctx r)
     (hcls : classRep (slotClasses (readCtx ctx)) x.val ≠
@@ -120,7 +120,7 @@ theorem collisionCases_freshUnique_of_pair {registry : GRuleRegistry Sig}
 move**: the checker's `freshUnique r` adds the equality of every two of the slots whose nodes take
 a pattern that names the same nonce as `r` (`sameNonce`: as it stands, or, under a carrier that
 is not structural, after the definitions), which the leaf lacks for these two. -/
-theorem collisionCases_freshUnique_of_same {registry : GRuleRegistry Sig}
+theorem collisionCases_freshUnique_of_same {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig} {next : Supply} {r p₁ p₂ : Sig.GTermPattern}
     {s t : TimeMetaId} (hfr : registry.frFromFreshB = true)
     (h₁ : (p₁, s) ∈ freshTakenList ctx) (h₂ : (p₂, t) ∈ freshTakenList ctx)
@@ -155,7 +155,7 @@ theorem collisionCases_freshUnique_of_same {registry : GRuleRegistry Sig}
 
 /-- **Two slots of two classes whose nodes take one fresh name, as recorded, give a move**
 (`collisionCases_freshUnique_of_same`, the name naming itself). -/
-theorem collisionCases_freshUnique {registry : GRuleRegistry Sig}
+theorem collisionCases_freshUnique {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig} {next : Supply} {r : Sig.GTermPattern} {s t : TimeMetaId}
     (hfr : registry.frFromFreshB = true)
     (h₁ : (r, s) ∈ freshTakenList ctx) (h₂ : (r, t) ∈ freshTakenList ctx)
@@ -171,6 +171,7 @@ theorem collisionCases_freshUnique {registry : GRuleRegistry Sig}
 move**: the checker's `freshUnique` on the name adds the equality of every two of the slots that
 generate it, which the leaf lacks for these two. -/
 theorem collisionCases_freshUnique_generated {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig} {next : Supply} {r : Sig.GTermPattern} {s t : TimeMetaId}
     (h₁ : s ∈ generatingSlots registry ctx r) (h₂ : t ∈ generatingSlots registry ctx r)
     (hcls : classRep (slotClasses (readCtx ctx)) s.val ≠
@@ -187,7 +188,8 @@ theorem collisionCases_freshUnique_generated {registry : GRuleRegistry Sig}
 
 /-- **The group of a fresh name the search finds pending**: two nodes that take one name, after
 the definitions, at two slots the leaf does not equate as recorded. -/
-theorem mem_pendingFresh {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {p₁ p₂ : Sig.GTermPattern}
+theorem mem_pendingFresh {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {p₁ p₂ : Sig.GTermPattern}
     {s t : TimeMetaId} (h₁ : (p₁, s) ∈ freshTakenList ctx) (h₂ : (p₂, t) ∈ freshTakenList ctx)
     (hr : resolveN (ctxDefs registry.theory (readCtx ctx))
         ((ctxDefs registry.theory (readCtx ctx)).length + 1) p₁ =
@@ -235,7 +237,8 @@ theorem mem_pendingFresh {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {p₁ p�
 
 /-- **The collision move of a pending fresh name**, under a structural carrier: its
 `freshUnique`. -/
-theorem mem_collisionMoves_of_pendingFresh {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem mem_collisionMoves_of_pendingFresh {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {next : Supply} {sub : Bool} (hs : registry.theory.constructorStructural = true)
     {r : Sig.GTermPattern} {members : List (Sig.GTermPattern × TimeMetaId)}
     (hp : (r, members) ∈ pendingFresh registry ctx) :
@@ -247,7 +250,8 @@ theorem mem_collisionMoves_of_pendingFresh {registry : GRuleRegistry Sig} {ctx :
 
 /-- **The members of a pending fresh name**: fresh names the context's nodes take, each
 resolving to the name, and at least one. -/
-theorem members_of_pendingFresh {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem members_of_pendingFresh {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {r : Sig.GTermPattern} {members : List (Sig.GTermPattern × TimeMetaId)}
     (hp : (r, members) ∈ pendingFresh registry ctx) :
     members ≠ [] ∧ ∀ m ∈ members, m ∈ freshTakenList ctx ∧
@@ -277,6 +281,7 @@ theorem members_of_pendingFresh {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 `freshUnique` on the name as its first member takes it, which the checker reads after the
 definitions. -/
 theorem mem_collisionMoves_of_pendingFresh_modulo {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {ctx : Ctx Sig} {next : Supply} {sub : Bool}
     (hs : registry.theory.constructorStructural = false)
     {r p : Sig.GTermPattern} {u : TimeMetaId} {rest : List (Sig.GTermPattern × TimeMetaId)}
@@ -291,14 +296,16 @@ theorem mem_collisionMoves_of_pendingFresh_modulo {registry : GRuleRegistry Sig}
 leaf takes (`freshTakenList`), `p` resolving to `n`, where `p` is not `n`.  The checker's
 `freshUnique` compares the patterns as they stand under a structural carrier, so it does not see
 such a node take `n`. -/
-def UnrestatedFresh (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (n : Sig.GTermPattern) :
+def UnrestatedFresh (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (n : Sig.GTermPattern) :
     Prop :=
   ∃ p u, (p, u) ∈ freshTakenList ctx ∧
     resolveN (ctxDefs registry.theory (readCtx ctx))
       ((ctxDefs registry.theory (readCtx ctx)).length + 1) p = n ∧ p ≠ n
 
 /-- **A node that takes the fresh name `n` at `#s`**, after the leaf's definitions. -/
-def TakesAt (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (n : Sig.GTermPattern)
+def TakesAt (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (n : Sig.GTermPattern)
     (s : TimeMetaId) : Prop :=
   ∃ ns, Constraint.node s ns ∈ ctx ∧
     n ∈ ns.freshTaken.map (resolveN (ctxDefs registry.theory (readCtx ctx))
@@ -309,7 +316,8 @@ def TakesAt (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (n : Sig.GTermPattern
 /-- **A node that generates the fresh name `n` at `#s`**, after the leaf's definitions: it logs
 the built-in `Fresh` of a pattern that resolves to `n` (`Checker.Node.freshGenerated`), as a
 step of `fr` does.  Read on the context itself, as the checker reads its nodes. -/
-def GeneratesAt (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (n : Sig.GTermPattern)
+def GeneratesAt (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (n : Sig.GTermPattern)
     (s : TimeMetaId) : Prop :=
   ∃ ns, Constraint.node s ns ∈ ctx ∧
     n ∈ ns.freshGenerated.map (resolveN (ctxDefs registry.theory ctx)
@@ -323,7 +331,8 @@ theorem mem_freshGenerations_of_node {ctx : Ctx Sig} {s : TimeMetaId} {ns : Chec
 
 /-- **The name two nodes of two classes generate is pending**: `pendingGenerated` lists it, as
 it resolves. -/
-theorem mem_pendingGenerated {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem mem_pendingGenerated {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {n : Sig.GTermPattern} {s t : TimeMetaId}
     (hs : GeneratesAt registry ctx n s) (ht : GeneratesAt registry ctx n t)
     (hcls : classRep (slotClasses (readCtx ctx)) s.val ≠
@@ -353,7 +362,8 @@ theorem mem_pendingGenerated {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 
 /-- **The collision move of a name two steps generate**: `freshUnique` on it, among the eager
 collision moves. -/
-theorem mem_collisionMoves_of_pendingGenerated {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem mem_collisionMoves_of_pendingGenerated {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry] {ctx : Ctx Sig}
     {next : Supply} {sub : Bool} {r : Sig.GTermPattern} (hp : r ∈ pendingGenerated registry ctx) :
     Reduction.freshUnique r ∈ collisionMoves registry ctx next sub := by
   unfold collisionMoves
@@ -363,7 +373,8 @@ theorem mem_collisionMoves_of_pendingGenerated {registry : GRuleRegistry Sig} {c
 /-- **A node that generates a name, as it resolves, is at a slot of `generatingSlots`** of that
 name: the checker compares the names after the same definitions, which leave a resolved name as
 it is (`resolveN_ctxDefs_resolveN`). -/
-theorem mem_generatingSlots_of_generatesAt {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem mem_generatingSlots_of_generatesAt {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {n : Sig.GTermPattern} {s : TimeMetaId} (hs : GeneratesAt registry ctx n s)
     (hlen : ¬(freshGenerations ctx).length < 2) :
     s ∈ generatingSlots registry ctx n := by
@@ -377,7 +388,7 @@ theorem mem_generatingSlots_of_generatesAt {registry : GRuleRegistry Sig} {ctx :
 /-- **Two nodes of two classes that generate one fresh name give a move**: the search's eager
 collision tier proposes `freshUnique` on the name (`pendingGenerated`), whose case adds the
 equality of the two slots, which the leaf lacks. -/
-theorem acceptedMoves_ne_nil_of_generated {registry : GRuleRegistry Sig}
+theorem acceptedMoves_ne_nil_of_generated {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {n : Sig.GTermPattern} {s t : TimeMetaId}
     (hs : GeneratesAt registry ctx n s) (ht : GeneratesAt registry ctx n t)
@@ -392,7 +403,8 @@ theorem acceptedMoves_ne_nil_of_generated {registry : GRuleRegistry Sig}
       simp [hl]
     rw [this] at hp
     cases hp
-  obtain ⟨cs, hc⟩ := collisionCases_freshUnique_generated (D := D) (next := next)
+  obtain ⟨cs, hc⟩ := collisionCases_freshUnique_generated (registry := registry)
+    (D := D) (next := next)
     (mem_generatingSlots_of_generatesAt hs hlen) (mem_generatingSlots_of_generatesAt ht hlen) hcls
   exact SolvedForm.acceptedMoves_ne_nil_of_collision
     (mem_collisionMoves_of_pendingGenerated (next := next) (sub := D.eagerSubstitution) hp) hc

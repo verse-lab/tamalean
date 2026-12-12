@@ -57,7 +57,8 @@ variable {Sig : GProtocolSignature}
 
 /-- The states of the replay of a witness from `s`, as far as its steps fire: the state before
 each step, and the state after the last. -/
-def statesFromD (registry : GRuleRegistry Sig) : StateD Sig → List (StepD Sig) → List (StateD Sig)
+def statesFromD (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : StateD Sig → List (StepD Sig) → List (StateD Sig)
   | s, [] => [s]
   | s, st :: sts =>
       s :: match registry.rules[st.rule]? with
@@ -69,13 +70,14 @@ def statesFromD (registry : GRuleRegistry Sig) : StateD Sig → List (StepD Sig)
 
 /-- **The state at the time point `k`** of a witness: the state after its first `k` steps, if
 they fire; after all of them, for a `k` beyond the witness. -/
-def stateAtD (registry : GRuleRegistry Sig) (w : List (StepD Sig)) (k : Nat) :
+def stateAtD (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (w : List (StepD Sig)) (k : Nat) :
     Option (StateD Sig) :=
   (statesFromD registry ⟨[], []⟩ w)[min k w.length]?
 
 /-- A test of the step at the time point `k` of a witness's trace, on its rule and its
 valuation; false beyond the trace. -/
-def stepB (registry : GRuleRegistry Sig) (w : List (StepD Sig)) (k : Nat)
+def stepB (registry : GRuleRegistry Sig) [RegistryCarrier registry] (w : List (StepD Sig)) (k : Nat)
     (test : GLawfulProtocolRule Sig → Sig.TermValuation → Bool) : Bool :=
   match (instances registry w)[k]? with
   | some p => test p.1 p.2
@@ -107,7 +109,7 @@ def formulaB (T : GTheory Sig) (L : Labels Sig) (tv : Sig.TermValuation) (iv : T
 /-- **An edge, decided on a witness** under the provider assignment `π`: the time point `i` is
 before `j`, `π` names conclusion `k` of the step at `i` as the provider of premise `l` of the step
 at `j`, and the two facts are one. -/
-def edgeB (registry : GRuleRegistry Sig) (w : List (StepD Sig))
+def edgeB (registry : GRuleRegistry Sig) [RegistryCarrier registry] (w : List (StepD Sig))
     (π : Nat → Nat → Option (Nat × Nat)) (i k j l : Nat) : Bool :=
   decide (i < j) && decide (π j l = some (i, k)) &&
     stepB registry w i fun r ρ => stepB registry w j fun r' ρ' =>
@@ -117,7 +119,8 @@ def edgeB (registry : GRuleRegistry Sig) (w : List (StepD Sig))
 
 /-- The position of the `KD` premise of the step at `d` of a witness, when that step is one of a
 deconstruction rule. -/
-def deconKdAt? (registry : GRuleRegistry Sig) (w : List (StepD Sig)) (d : Nat) : Option Nat :=
+def deconKdAt? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (w : List (StepD Sig)) (d : Nat) : Option Nat :=
   ((instances registry w)[d]?).bind fun p =>
     if p.1.rule.isDeconstruction then
       p.1.rule.premises.findIdx? fun P => (DeconstructionFirst.kdArg? P).isSome
@@ -128,7 +131,7 @@ back from its end along `π`, for at most `n` links: conclusion `k` of the step 
 premise `l` of the step at `j` (`edgeB`); or the provider of that premise is the conclusion of a
 step `d` of a deconstruction rule, and the chain reaches that step's `KD` premise.  Each link
 goes to an earlier step, so `j + 1` links are enough. -/
-def pathB (registry : GRuleRegistry Sig) (w : List (StepD Sig))
+def pathB (registry : GRuleRegistry Sig) [RegistryCarrier registry] (w : List (StepD Sig))
     (π : Nat → Nat → Option (Nat × Nat)) (i k : Nat) : Nat → Nat → Nat → Bool
   | 0, _, _ => false
   | n + 1, j, l =>
@@ -151,7 +154,8 @@ variable {Sig : GProtocolSignature}
 
 /-- **A constraint, decided on a witness** under the valuations `tv` and `iv` and the provider
 assignment `π`, as `Constraint.holds` reads it on the witness's trace. -/
-def Constraint.holdsB (registry : GRuleRegistry Sig) (w : List (StepD Sig))
+def Constraint.holdsB (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (w : List (StepD Sig))
     (tv : Sig.TermValuation) (iv : TimeValuation) (π : Nat → Nat → Option (Nat × Nat)) :
     Constraint Sig → Bool
   | .formula φ | .solved φ => formulaB registry.theory (labelsD registry w) tv iv φ
@@ -181,7 +185,8 @@ variable {Sig : GProtocolSignature}
 
 /-- **The witness realizes the context** under the valuations `tv` and `iv` and the provider
 assignment `π`: every constraint of the context holds on it (`Constraint.holdsB`). -/
-def realizesB (registry : GRuleRegistry Sig) (w : List (StepD Sig)) (tv : Sig.TermValuation)
+def realizesB (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (w : List (StepD Sig)) (tv : Sig.TermValuation)
     (iv : TimeValuation) (π : Nat → Nat → Option (Nat × Nat)) (ctx : Ctx Sig) : Bool :=
   ctx.all (Constraint.holdsB registry w tv iv π)
 

@@ -134,6 +134,7 @@ namespace Tamalean.Test.Search.LeafMoves
 leaves it leaves open, how many of them out of fuel, and how often each reduction is taken on
 the paths to them. -/
 def searchOutcome {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry]
     (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) : String :=
   match synthPlanE registry D fuel ctx with
   | .ok _ => "the search finds a plan"
