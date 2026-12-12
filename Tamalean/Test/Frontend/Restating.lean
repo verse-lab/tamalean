@@ -221,9 +221,11 @@ run_meta do
   for n in [``Lemmas.learnt, ``Lemmas.no_kd] do
     logInfo m!"{(← findDocString? (← getEnv) n).getD "none"}"
 
-/-- The lemmas against the textbook attacker keep their statement; `sec_again` reuses the `[reuse]`
-lemma before it, and the restated lemmas are in no `.reused` list and have none. -/
+/-- The lemmas against the textbook attacker keep their statement; the list of `sec_again` has the
+`[reuse]` lemma before it, that of `sec_logged` is empty, and the restated lemmas are in no
+`.reused` list and have none. -/
 example : Lemmas.sec_again.reused = [Lemmas.sec_logged] := rfl
+example : Lemmas.sec_logged.reused = [] := rfl
 example : ∃ φ, Lemmas.sec_again =
     ModuloTheory.HoldsUnder registry.textbook restrictions φ := ⟨_, rfl⟩
 

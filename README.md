@@ -189,9 +189,10 @@ theorem leak_needs_reveal :
 ```
 
 `with_nonredundant [L]` seeds lemmas that hold only on the traces the criteria keep, such as a
-lemma about `KU`. In a `.spthy` theory with restrictions, `certify` without a `with` clause reuses
-the all-traces `[reuse]` lemmas that the file lists before the goal's lemma, where a theorem of
-the same file proves them.
+lemma about `KU`. A proof reuses exactly the lemmas of its `with` clause. For a `.spthy` lemma `l`,
+`certify with NAME.Lemmas.l.reused` is Tamarin's choice: the reader lists there the all-traces
+`[reuse]` lemmas before `l` (minus those `l` hides), and the clause takes each with the theorem
+that proves it.
 
 **Ranking.** The search takes its moves in the order of a heuristic. The default is Tamarin's
 smart ranking; a model can declare its own (a `DefaultHeuristic` instance; WireGuard ports its

@@ -36,16 +36,19 @@ In a theory with restrictions, the lemmas are stated over the traces they admit,
 restriction applies to every lemma, wherever it is in the file.  The tactics prove such a lemma as
 the lemma of one formula, the restrictions' conjunction implying `φ'` (or conjoined with it).
 
-**Reused lemmas under restrictions.**  In a theory with restrictions, an all-traces lemma with the
-attribute `reuse` is reused, as in Tamarin, in the proofs of the lemmas after it: for each lemma
-`l` after one, the reader emits `NAME.Lemmas.l.reused`, the list of the statements of the
-all-traces `[reuse]` lemmas before `l`, and `certify`, `certify_all_traces` and their
-`by_induction` forms on `NAME.Lemmas.l` (or its negation) without a `with` clause reuse each that a
-theorem of the same file proves: its formula is added to the goal's restrictions, which contain
-its own (`ReusableLemma.ofTextbookUnder`, `Tamalean/Core/NonRedundant/RestrictedReuse.lean`).
-A `with` clause lists the lemmas instead, as it does for the registry's `DefaultLemmas`.  In a
-theory without restrictions, `reuse` is skipped, and a lemma is reused through `with`
-(`ReusableLemma.ofTextbook`).
+**Reused lemmas.**  Tamarin reuses an all-traces lemma with the attribute `reuse` in the proofs
+of the lemmas after it (`gatherReusableLemmas`, `lib/theory/src/CloseRule.hs:213-222`).  For
+each lemma `l` the reader emits `NAME.Lemmas.l.reused`, the list of the statements Tamarin reuses
+in the proof of `l`: those of the all-traces `[reuse]` lemmas before `l`, `[]` where there are
+none.  As in Tamarin, `hide_lemma=l` on a lemma leaves `l` out of its list (`hide_lemma=ALL`
+every lemma), and the list of a `[sources]` lemma has only the `[sources]` lemmas among them
+(`lemmaSourceKind lem <= kind`).  A proof reuses exactly the lemmas of its `with` clause, and
+`certify with NAME.Lemmas.l.reused` (or `certify_all_traces`, and their `by_induction` forms) is
+Tamarin's choice for `l`: each statement is taken with the theorem that proves it, and one no
+theorem proves yet is an error.  Without a `with` clause no `[reuse]` lemma is reused.  A lemma
+proved against the textbook attacker is seeded (`ReusableLemma.ofTextbook`); in a theory with
+restrictions, one proved under them is added to the goal's restrictions, which contain its own
+(`ReusableLemma.ofTextbookUnder`, `Tamalean/Core/NonRedundant/RestrictedReuse.lean`).
 
 Both are **against the textbook attacker**, the attacker of the message deduction rules of
 Tamarin's publications, which applies every function symbol, destructors included
@@ -86,8 +89,8 @@ neither `KU` nor `KD`, or that the clauses name twice, is an error, so that the 
 stale.  The documentation of a restated statement says its layer and why it is restated.
 
 In a restated lemma, `KD(t) @ #i` is read as `F`, with an info message: no rule logs the action
-`KD`, as in Tamarin.  A restated lemma is reused through `with` only: it is stated over
-another registry than the lemmas against the textbook attacker, so it is in no
+`KD`, as in Tamarin.  A restated lemma is reused through a `with` clause of reusable lemmas only:
+it is stated over another registry than the lemmas against the textbook attacker, so it is in no
 `NAME.Lemmas.l.reused` list and has none.  An exists-trace one may be read under a restriction on
 `KU`, since its layer is explicit.  A restriction is read as written, one on `KU` included; one
 on `KD` is read with `F` in place of its atoms, as for any action no rule has (below).
@@ -131,9 +134,9 @@ script: `#ifdef` (with `not`, `&`, `|` and parentheses over flags), `#else`, `#e
 What has no meaning for the model is accepted and skipped: the proof script after a lemma (in
 the files `tamarin-prover` saves), fact annotations (`[+]`, `[-]`, `[no_precomp]`; the first two
 order Tamarin's proof search and are skipped with a warning, since no ranking here reads them), the rule
-attributes `color`/`colour` and `no_derivcheck`, and the lemma attributes `sources`,
-`use_induction`, `hide_lemma=…` and `heuristic=…`; `reuse` too in a theory without restrictions
-(see "Reused lemmas under restrictions" below).
+attributes `color`/`colour` and `no_derivcheck`, and the lemma attributes
+`use_induction` and `heuristic=…`; `reuse`, `sources` and `hide_lemma=…` decide which lemmas a
+proof reuses (see "Reused lemmas" below).
 
 Lemma formulas follow Tamarin's formula parser: `All`/`∀`, `Ex`/`∃` (a block of binders `x`
 and `#i` ending in `.`, extending as far right as possible), `not`/`¬` on an atom, a
@@ -1060,7 +1063,18 @@ structure LemmaDecl where
   source : String
   /-- the lemma has the attribute `reuse` -/
   reuse : Bool := false
+  /-- the lemma has the attribute `sources` -/
+  sources : Bool := false
+  /-- the lemmas its attributes `hide_lemma=…` name (`ALL`: every lemma), which its proof does not
+  reuse, as in Tamarin -/
+  hidden : Array String := #[]
   deriving Inhabited
+
+/-- The attributes of a lemma the reader reads (`pLemmaAttrs`); the others are skipped. -/
+structure LemmaAttrs where
+  reuse : Bool := false
+  sources : Bool := false
+  hidden : Array String := #[]
 
 /-- A read theory: its name, its items as `tamitem` syntax nodes, its lemmas, its restrictions
 (named and embedded, in the order of the file), and the notes for the user (Tamarin's warnings
@@ -1238,23 +1252,28 @@ def atItemStart : P Bool := do
   | "export" | "let" => return t1.kind == .ident
   | _ => return false
 
-/-- `[sources, reuse, …]` after a lemma name: proof-search hints, accepted; whether `reuse` is
-among them. -/
-def pLemmaAttrs : P Bool := do
+/-- `[sources, reuse, …]` after a lemma name: proof-search hints, accepted; whether `reuse` and
+`sources` are among them, and the lemmas `hide_lemma=…` names. -/
+def pLemmaAttrs : P LemmaAttrs := do
   discard (expectSym "[")
-  let mut reuse := false
+  let mut attrs : LemmaAttrs := {}
   repeat
     let a ← expectIdent "a lemma attribute"
     match a.val with
-    | "reuse" => reuse := true
-    | "sources" | "use_induction" => pure ()
-    | "hide_lemma" | "heuristic" =>
+    | "reuse" => attrs := { attrs with reuse := true }
+    | "sources" => attrs := { attrs with sources := true }
+    | "use_induction" => pure ()
+    | "hide_lemma" =>
+        discard (expectSym "=")
+        let h ← expectIdent "a value for `hide_lemma`"
+        attrs := { attrs with hidden := attrs.hidden.push h.val }
+    | "heuristic" =>
         discard (expectSym "=")
         discard (expectIdent s!"a value for `{a.val}`")
     | _ => failAt a s!"unsupported lemma attribute `{a.val}`"
     if isSym (← peek) "," then discard advance else break
   discard (expectSym "]")
-  return reuse
+  return attrs
 
 /-- A formula `"φ"`, of a `what`: the formula and its string token. -/
 def pFormulaString (cs : Array Char) (what : String) : P (Fml × Token) := do
@@ -1285,7 +1304,7 @@ def pRestriction (cs : Array Char) : P RestrictionDecl := do
 /-- `lemma NAME[attrs]: [all-traces | exists-trace] "φ"`, after `lemma`. -/
 def pLemma (cs : Array Char) : P LemmaDecl := do
   let name ← expectIdent "a lemma name"
-  let reuse ← if isSym (← peek) "[" then pLemmaAttrs else pure false
+  let attrs ← if isSym (← peek) "[" then pLemmaAttrs else pure {}
   discard (expectSym ":")
   let mut existsTrace := false
   let q ← peek
@@ -1301,7 +1320,8 @@ def pLemma (cs : Array Char) : P LemmaDecl := do
   -- A proof script (`simplify`, `solve( … )`, `case …`, `qed`, `by sorry`, as in the files
   -- `tamarin-prover` saves) is Tamarin's proof, not part of the model: skip it.
   while !(← atItemStart) do discard advance
-  return { name := name.val, pos := name.pos, existsTrace, formula, source := s.val, reuse }
+  return { name := name.val, pos := name.pos, existsTrace, formula, source := s.val,
+           reuse := attrs.reuse, sources := attrs.sources, hidden := attrs.hidden }
 
 /-- The constants of the items read so far: the nullary function symbols the builtins and
 `functions:` declare, and the equational builtins' constants. -/
@@ -1860,20 +1880,29 @@ syntax (name := theoryFileStx) "tamarin_theory_file " str
               {what}{under}:\n\n" ++
             s!"{docText l.source}\n-/\n" ++
             s!"abbrev {ctorId l.name} : Prop :=\n  {stmt}\n    {reg}\n    {rs}{φ}")
-      -- in a theory with restrictions, the `[reuse]` all-traces lemmas before each lemma, which
-      -- `certify` reuses in its proof (`ReusableLemma.ofTextbookUnder`); a restated lemma,
-      -- stated over another registry, has no such list and is in none
-      let reused : Array String := if !restricted then #[] else Id.run do
+      -- for each lemma, the `[reuse]` all-traces lemmas before it that Tamarin reuses in its
+      -- proof (`gatherReusableLemmas`, `lib/theory/src/CloseRule.hs:213-222`): the proof of a
+      -- `[sources]` lemma reuses only the `[reuse]` lemmas that are `[sources]` lemmas too
+      -- (`lemmaSourceKind lem <= kind`), and a lemma's `hide_lemma=l` leaves `l` out,
+      -- `hide_lemma=ALL` every lemma.  A proof reuses them through `with NAME.Lemmas.l.reused`
+      -- only.  Every lemma has the list, `[]` where it has none; a restated lemma, stated over
+      -- another registry, has no list and is in none.
+      let reused : Array String := Id.run do
         let mut out := #[]
-        let mut before : Array String := #[]
+        let mut before : Array LemmaDecl := #[]
         for l in thy.lemmas do
           if layers.contains l.name then continue
-          unless before.isEmpty do
-            out := out.push (s!"/-- The `[reuse]` lemmas of `{noCommentDelims rel}` before \
-                `{l.name}`, which `certify` reuses in its proof where a theorem of this file \
-                proves them: each is added to the lemma's restrictions. -/\n" ++
-              s!"def {ctorId l.name}.reused : List Prop :=\n  [{", ".intercalate before.toList}]")
-          if l.reuse && !l.existsTrace then before := before.push (ctorId l.name)
+          let shown := before.filter fun b =>
+            (!l.sources || b.sources) && !l.hidden.contains b.name && !l.hidden.contains "ALL"
+          let how := if restricted then "each is added to the lemma's restrictions"
+            else "each is seeded"
+          out := out.push (s!"/-- The `[reuse]` lemmas of `{noCommentDelims rel}` before \
+              `{l.name}` that Tamarin reuses in its proof: `certify with \
+              Lemmas.{ctorId l.name}.reused` reuses them, each with the theorem that proves it \
+              ({how}). -/\n" ++
+            s!"def {ctorId l.name}.reused : List Prop :=\n  \
+              [{", ".intercalate (shown.map (ctorId ·.name)).toList}]")
+          if l.reuse && !l.existsTrace then before := before.push l
         return out
       let ((rdefs, defs), _) ← withRef .missing do
         try (do return (← restrs, ← stmts)).run tables

@@ -354,12 +354,76 @@ def splitRestricted (lemmas : Expr) : MetaM (Expr × Array Expr) := do
   let elemTy := (← whnfR (← inferType lemmas)).appArg!
   return (← mkListLit elemTy plain.toList, hs)
 
+/-- Unfold the head of `e` until it is one of `heads` (or nothing unfolds). -/
+private partial def exposeHead (heads : List Name) (e : Expr) : MetaM Expr := do
+  let e ← instantiateMVars e
+  if heads.any (e.isAppOf ·) then return e
+  match ← unfoldDefinition? e with
+  | some e' => exposeHead heads e'.headBeta
+  | none => return e
+
+/-- **The theorem that proves the statement `p`**, exactly as stated: one of this file, else
+one of the modules it imports (which a module sees without its proof, `wasOriginallyTheorem`);
+`none` where no theorem proves it. -/
+def theoremProving? (p : Expr) : MetaM (Option Name) := do
+  let p ← instantiateMVars p
+  let env ← getEnv
+  let pick (acc : Option Name) (n : Name) : ConstantInfo → Option Name
+    | .thmInfo i => if acc.isNone && i.type == p then some n else acc
+    | .axiomInfo i =>
+        if acc.isNone && i.type == p && wasOriginallyTheorem env n then some n else acc
+    | _ => acc
+  match env.constants.foldStage2 pick none with
+  | some n => return some n
+  | none => return env.constants.fold pick none
+
+/-- **The reusable lemmas of a list of statements**, such as the list `NAME.Lemmas.l.reused` the
+`.spthy` reader emits: `none` where `stx` is no list of statements (`List Prop`), else, for each
+statement, the theorem that proves it (`theoremProving?`), as the term of a reusable lemma: an
+all-traces lemma against the textbook attacker by `ReusableLemma.ofTextbook`, which the tactics
+seed, and one under restrictions by `ReusableLemma.ofTextbookUnder`, which `certify` adds to the
+goal's restrictions; the list of those terms.  A statement no theorem proves is an error that
+names it, and so is one of another form. -/
+def statementsClause? (stx : Syntax) (clause : String) : TacticM (Option Syntax) := do
+  let listProp := mkApp (mkConst ``List [.zero]) (mkSort .zero)
+  let some ps ← (try some <$> withoutRecover (elabTermEnsuringType stx listProp)
+      catch _ => pure none) | return none
+  let holds := `Tamalean.Core.ModuloTheory.Holds
+  let holdsUnder := `Tamalean.Core.ModuloTheory.HoldsUnder
+  let elems ← (← peelList ps).mapM fun p => do
+    let p ← instantiateMVars p
+    let some n ← theoremProving? p
+      | throwError "{clause}: no theorem proves the statement{indentExpr p}\nwhich the clause \
+          lists: prove it above this proof."
+    let s ← exposeHead [holds, holdsUnder] p
+    let textbook ← if s.getAppNumArgs < 2 then pure false
+      else pure (← textbookRegistryBase? (s.getArg! 1)).isSome
+    -- the proof library's names, which this module does not import, as global identifiers
+    if textbook && s.isAppOfArity holdsUnder 5 then
+      `($(mkCIdent `Tamalean.Core.ReusableLemma.ofTextbookUnder) $(mkCIdent n))
+    else if textbook && s.isAppOfArity holds 4 then
+      `($(mkCIdent `Tamalean.Core.ReusableLemma.ofTextbook)
+          (show $(mkCIdent holds) ($(mkCIdent `Tamalean.Core.GRuleRegistry.textbook) _) _
+            from $(mkCIdent n)))
+    else throwError "{clause}: the statement{indentExpr p}\nproved by `{n}`, is neither an \
+      all-traces lemma against the textbook attacker (`ModuloTheory.Holds registry.textbook φ`) \
+      nor one under restrictions (`ModuloTheory.HoldsUnder registry.textbook Rs φ`), the two \
+      forms a list of statements takes: list a reusable lemma of `{n}` instead (`ReusableLemma`)."
+  return some (← `([$elems,*]))
+
 /-- Elaborate the lemmas of the clause `clause` (`with lemmas`, say) at the reusable-lemma list
 type for `registry`, or take the registry's `DefaultLemmas` (none unless the model registered
-some), with the lemmas proved under restrictions among them (`elabLemmas` leaves those out). -/
-def elabLemmasAll (registry : Expr) (lemmasStx? : Option Syntax) (clause := "with") :
+some), with the lemmas proved under restrictions among them (`elabLemmas` leaves those out).
+The clause is a list of reusable lemmas, or a list of statements, each taken with the theorem
+that proves it (`statementsClause?`), such as `NAME.Lemmas.l.reused`, or the two joined by `++`
+(`NAME.Lemmas.l.reused ++ [L]`). -/
+partial def elabLemmasAll (registry : Expr) (lemmasStx? : Option Syntax) (clause := "with") :
     TacticM Expr := do
   let some stx := lemmasStx? | mkAppOptM ``DefaultLemmas.lemmas #[none, some registry, none]
+  if let `($a ++ $b) := (⟨stx⟩ : Term) then
+    return ← mkAppM ``List.append
+      #[← elabLemmasAll registry (some a) clause, ← elabLemmasAll registry (some b) clause]
+  let stx := (← statementsClause? stx clause).getD stx
   let over (r : Expr) := do mkAppM ``List #[← mkAppM ``ReusableLemma #[r]]
   try withoutRecover <| elabTermEnsuringType stx (← over registry)
   catch ex =>
@@ -3651,11 +3715,11 @@ A lemma proved under the restrictions `Rs` is reused on a statement under restri
 contain `Rs` by adding its formula `ψ` to them (`ModuloTheory.HoldsUnder.reuse` and its
 counterparts, `RestrictedReuse.lean`): the statement under `Rs' ++ [ψ]` is the same statement.
 `certify` and `certify_all_traces` do it on the statement as it is written, before they enter it,
-for the lemmas of the `with` clause made by `ReusableLemma.ofHoldsUnder` or `ofTextbookUnder`
-(else of the registry's `DefaultLemmas`, and of the `[reuse]` lemmas a `.spthy` theory with
-restrictions lists before the lemma, `NAME.Lemmas.l.reused`).  The kernel decides the
-containment (`TraceFormula.restrictionsIn`); where it fails, the error names the helper's
-restriction that is not among the goal's. -/
+for the lemmas of the `with` clause made by `ReusableLemma.ofHoldsUnder` or `ofTextbookUnder`, and
+for the statements under restrictions of a list of statements, such as `NAME.Lemmas.l.reused`
+(else for the registry's `DefaultLemmas`).  The kernel decides the containment
+(`TraceFormula.restrictionsIn`); where it fails, the error names the helper's restriction that is
+not among the goal's. -/
 
 /-- The statements under restrictions a lemma proved under restrictions is reused on, each with
 its number of arguments (its restrictions are the one before the formula), the theorem that
@@ -3676,14 +3740,6 @@ private def reuseNoRestrictions : List (Name × Name × Name) :=
       `Tamalean.Core.ModuloTheory.holds_of_holdsUnder_nil),
    (`Tamalean.Core.ModuloTheory.Sat, `Tamalean.Core.ModuloTheory.SatUnder,
       `Tamalean.Core.ModuloTheory.sat_of_satUnder_nil)]
-
-/-- Unfold the head of `e` until it is one of `heads` (or nothing unfolds). -/
-private partial def exposeHead (heads : List Name) (e : Expr) : MetaM Expr := do
-  let e ← instantiateMVars e
-  if heads.any (e.isAppOf ·) then return e
-  match ← unfoldDefinition? e with
-  | some e' => exposeHead heads e'.headBeta
-  | none => return e
 
 /-- **Reuse the lemma proved by `h` under restrictions on the goal `g`**: the goal, a statement
 under restrictions (or without them, which is the statement under none) or the negation of an
@@ -3768,40 +3824,13 @@ partial def enterReusedUnder (tactic : String) (g : MVarId) (h : Expr) : MetaM M
   g.assign pf
   return g'.mvarId!
 
-/-- **The `[reuse]` lemmas a `.spthy` theory with restrictions lists before the goal's lemma**
-(`NAME.Lemmas.l.reused`, for a goal `NAME.Lemmas.l` or its negation, as written), each proved by a
-theorem of this file: those proofs.  A `[reuse]` lemma no theorem of the file proves is not
-reused, with a note. -/
-def autoReused (tactic : String) (t : Expr) : MetaM (Array Expr) := do
-  let t ← instantiateMVars t
-  let t := if t.isAppOfArity ``Not 1 then t.appArg! else t
-  let some c := t.getAppFn.constName? | return #[]
-  let env ← getEnv
-  let some info := env.find? (c ++ `reused) | return #[]
-  let some v := info.value? | return #[]
-  let props ← try peelList v catch _ => return #[]
-  let mut out := #[]
-  for p in props do
-    let some pc := p.constName? | continue
-    let proof? := env.constants.foldStage2 (fun acc n ci =>
-      if acc.isSome then acc
-      else match ci with
-        | .thmInfo i => if i.type == mkConst pc then some n else none
-        | _ => none) (none : Option Name)
-    match proof? with
-    | some n => out := out.push (mkConst n)
-    | none => logInfo m!"{tactic}: the `[reuse]` lemma `{pc}` is not reused: no theorem of this \
-        file proves it"
-  return out
-
 /-- **Reuse the lemmas proved under restrictions on the statement**, before `tactic` enters it:
-those of the `with` clause, else of the registry's `DefaultLemmas` and of the `[reuse]` lemmas the
-`.spthy` theory lists before the goal's lemma (`autoReused`), each added to the goal's restrictions
-in turn (`enterReusedUnder`).  A goal with none is left as it is. -/
+those of the `with` clause (a statement of a list of statements proved under restrictions among
+them), else of the registry's `DefaultLemmas`, each added to the goal's restrictions in turn
+(`enterReusedUnder`).  A goal with none is left as it is. -/
 def enterReusedLemmas (tactic : String) (lemmasStx? : Option Syntax) : TacticM Unit := do
   let g ← getMainGoal
   let t ← instantiateMVars (← g.getType)
-  let auto ← if lemmasStx?.isSome then pure #[] else autoReused tactic t
   -- the registry the lemmas of the clause are stated over: the base of a statement against the
   -- textbook attacker
   let s ← exposeHead (reuseUnderStatements.map (·.1) ++ reuseNoRestrictions.map (·.1))
@@ -3816,7 +3845,7 @@ def enterReusedLemmas (tactic : String) (lemmasStx? : Option Syntax) : TacticM U
       | some all => pure (← splitRestricted all).2
       | none => pure #[]
   let mut g := g
-  for h in hs ++ auto do
+  for h in hs do
     g ← enterReusedUnder tactic g h
   replaceMainGoal [g]
 
@@ -4170,11 +4199,15 @@ goal the induction does not take (an exists-trace lemma, the negation of a lemma
 not seen to hold on the empty trace, a hypothesis with an existential time point no action at it
 guards, criteria not known to keep prefixes) is refused with the reason (`LIMITATIONS.md` §9).
 
-A lemma proved under restrictions (`ReusableLemma.ofTextbookUnder h`, or `ofHoldsUnder h`)
-in the `with` clause is added to the goal's restrictions, which must contain its own (the kernel
-decides it, and the error names a restriction that is missing); without a `with` clause, so are
-the `[reuse]` lemmas a `.spthy` theory with restrictions lists before the goal's lemma, where a
-theorem of the file proves them, as Tamarin reuses them. -/
+A proof reuses exactly the lemmas of its `with` clause (without one, the registry's
+`DefaultLemmas`).  The clause is a list of reusable lemmas, or a list of statements, each taken
+with the theorem that proves it: `with NAME.Lemmas.l.reused`, the list of the `[reuse]` lemmas a
+`.spthy` file has before its lemma `l`, reuses what Tamarin reuses in the proof of `l`.  A
+statement no theorem proves yet is an error that names it.  The two kinds of list join by `++`
+(`with NAME.Lemmas.l.reused ++ [L]`).  A lemma proved under restrictions
+(`ReusableLemma.ofTextbookUnder h`, `ofHoldsUnder h`, or a statement under restrictions) is added
+to the goal's restrictions, which must contain its own (the kernel decides it, and the error names
+a restriction that is missing). -/
 syntax (name := certifyStx)
   "certify" (&" by_induction")? (ppSpace num)? (" using " term)? (" with " term)?
     (" with_nonredundant " term)? (" ranked_by " term)? : tactic
@@ -4195,7 +4228,8 @@ builds no trace, and a failure whose leaf is solved, or one the search is stuck 
 handwritten graph sources of a `using` clause in front of them, which need a certificate over
 every trace (`CertifiedGraphSources`): sources certified only under the model's criteria are
 refused.  A lemma that is a conjunction at the top is proved conjunct by conjunct; with
-`by_induction`, by its step cases, as `certify` does, their searches at once. -/
+`by_induction`, by its step cases, as `certify` does, their searches at once.  The `with` clause is
+`certify`'s: the proof reuses exactly the lemmas it lists, `NAME.Lemmas.l.reused` among them. -/
 syntax (name := certifyAllTracesStx)
   "certify_all_traces" (&" by_induction")? (ppSpace num)? (" using " term)? (" with " term)? :
     tactic

@@ -14,9 +14,11 @@ smart ranking.  In the search's own order `first_message_exec` gives no verdict 
 minutes.
 
 The security lemmas `auth_resp`, `auth_init` and `forward_secrecy` take the two loop lemmas
-seeded, as Tamarin reuses its `[reuse]` lemmas: `certify 36 with [loopResp, loopInit] ranked_by
-oracle` (`with` comes before `ranked_by`), and the fuel 46 for `forward_secrecy`, the least at
-which its search finds a plan.  `auth_resp` needs the product split, the table's `exp` entry at a
+seeded, as Tamarin reuses its `[reuse]` lemmas: `certify 36 with Lemmas.auth_resp.reused
+ranked_by oracle` (`with` comes before `ranked_by`), the list the reader emits of the `[reuse]`
+lemmas before the lemma, `loop_induction_resp` and `loop_induction_init`, each taken with the
+theorem that proves it; and the fuel 46 for `forward_secrecy`, the least at which its search finds
+a plan.  `auth_resp` needs the product split, the table's `exp` entry at a
 named product (`Constraint.foundAfterDefs`) and the forbidden exponentiation.  `auth_init` needs
 the refined table's cases to keep the atoms of the sources lemma and none of its formulas
 (`SourceEntry.unseed`), as Tamarin's refined sources do: a case that kept the sources lemma's
@@ -77,27 +79,34 @@ def loopResp : ReusableLemma registry := ReusableLemma.ofTextbook
 def loopInit : ReusableLemma registry := ReusableLemma.ofTextbook
   (show ModuloTheory.Holds registry.textbook _ from loop_induction_init)
 
+/-- The lemmas the three security lemmas reuse, as the reader lists them: the two loop lemmas, in
+the order of the file. -/
+example : Lemmas.auth_resp.reused = [Lemmas.loop_induction_resp, Lemmas.loop_induction_init] ∧
+    Lemmas.auth_init.reused = [Lemmas.loop_induction_resp, Lemmas.loop_induction_init] ∧
+    Lemmas.forward_secrecy.reused = [Lemmas.loop_induction_resp, Lemmas.loop_induction_init] :=
+  ⟨rfl, rfl, rfl⟩
+
 /-- **`lemma auth_resp`**: a responder that receives the first transport message of a session,
 and commits to its keys, agrees with an initiator that sent that message before, on both
 parties and both keys, unless one of the two parties is corrupted.  `certify` proves it at the
-fuel 36, with the two loop lemmas seeded (`loopResp`, `loopInit`), as Tamarin reuses them, and
+fuel 36, with the two loop lemmas seeded (`Lemmas.auth_resp.reused`), as Tamarin reuses them, and
 ranked by the model's oracle. -/
 theorem auth_resp : Lemmas.auth_resp := by
-  certify 36 with [loopResp, loopInit] ranked_by oracle
+  certify 36 with Lemmas.auth_resp.reused ranked_by oracle
 
 /-- **`lemma auth_init`**: an initiator that receives the responder's handshake message, and
 commits to its keys, agrees with a responder that sent that message before, on both parties and
 both keys, unless one of the two parties is corrupted.  `certify` proves it at the fuel 36, with
-the two loop lemmas seeded (`loopResp`, `loopInit`), as Tamarin reuses them, and ranked by the
+the two loop lemmas seeded (`Lemmas.auth_init.reused`), as Tamarin reuses them, and ranked by the
 model's oracle. -/
 theorem auth_init : Lemmas.auth_init := by
-  certify 36 with [loopResp, loopInit] ranked_by oracle
+  certify 36 with Lemmas.auth_init.reused ranked_by oracle
 
 /-- **`lemma forward_secrecy`**: a message `m` that a party marks as secret between `a` and `b`
 is never known to the attacker, unless `a` or `b` was corrupted before the mark.  `certify`
-proves it at the fuel 46, the least that works, with the two loop lemmas seeded (`loopResp`,
-`loopInit`), as Tamarin reuses them, and ranked by the model's oracle. -/
+proves it at the fuel 46, the least that works, with the two loop lemmas seeded
+(`Lemmas.forward_secrecy.reused`), as Tamarin reuses them, and ranked by the model's oracle. -/
 theorem forward_secrecy : Lemmas.forward_secrecy := by
-  certify 46 with [loopResp, loopInit] ranked_by oracle
+  certify 46 with Lemmas.forward_secrecy.reused ranked_by oracle
 
 end Tamalean.Examples.Native.WireGuard.Proofs

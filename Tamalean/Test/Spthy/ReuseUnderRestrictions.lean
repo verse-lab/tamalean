@@ -18,11 +18,11 @@ search chases `Loop` back through `Step` until it runs out of fuel.  In Tamarin 
 Before, a lemma proved under restrictions (`ModuloTheory.HoldsUnder`) had no `ReusableLemma`
 constructor, so `done_authorised` was out of reach.  Here:
 
-* `certify` reuses the `[reuse]` lemmas a theory with restrictions lists before a lemma
-  (`Lemmas.done_authorised.reused`) where a theorem of the file proves them, as Tamarin does: the
-  helper's formula is added to the lemma's restrictions, which the kernel checks contain the
-  helper's (`ModuloTheory.HoldsUnder.reuse`).  Before the helper is proved, it is not reused,
-  with a note, and the search runs out of fuel;
+* `certify with Lemmas.done_authorised.reused` reuses the `[reuse]` lemmas Tamarin reuses in the
+  proof of `done_authorised`, each taken with the theorem that proves it: the helper's formula is
+  added to the lemma's restrictions, which the kernel checks contain the helper's
+  (`ModuloTheory.HoldsUnder.reuse`).  Before the helper is proved, the clause is an error that
+  names it.  Without a `with` clause nothing is reused, and the search runs out of fuel;
 * `certify with [ReusableLemma.ofTextbookUnder h]` reuses it explicitly, next to a lemma
   proved without restrictions (`ReusableLemma.ofTextbook`), which stays reusable;
 * an exists-trace lemma and the negation of a lemma, proved by a trace, take it too: the kernel
@@ -43,22 +43,31 @@ open Tamalean.Core Tamalean.Core.Refutation.Interactive
 
 example : restrictions = [Restrictions.Equality, Restrictions.OnlyOnce] := rfl
 
-/-- The `[reuse]` lemmas before each later lemma, as the reader lists them. -/
+/-- The `[reuse]` lemmas before each lemma, as the reader lists them. -/
+example : Lemmas.loop_authorised.reused = [] := rfl
 example : Lemmas.done_authorised.reused = [Lemmas.loop_authorised] := rfl
+example : Lemmas.done_reached.reused = [Lemmas.loop_authorised] := rfl
 example : Lemmas.no_done.reused = [Lemmas.loop_authorised] := rfl
 
--- **The helper is needed**: before it is proved, `certify` does not reuse it, and runs out of
--- fuel chasing `Loop` back through `Step`.
+-- **Before the helper is proved**, the list is an error that names it.
 /--
-info: certify: the `[reuse]` lemma `Tamalean.Test.Spthy.ReuseRestricted.Lemmas.loop_authorised` is not reused: no theorem of this file proves it
----
+error: with: no theorem proves the statement
+  Lemmas.loop_authorised
+which the clause lists: prove it above this proof.
+-/
+#guard_msgs in
+example : Lemmas.done_authorised := by certify with Lemmas.done_authorised.reused
+
+/-- The helper, by induction, under `Equality`. -/
+theorem loop_authorised : Lemmas.loop_authorised := by certify by_induction
+
+-- **The helper is needed, and only a `with` clause reuses it**: without one, `certify` runs out
+-- of fuel chasing `Loop` back through `Step`.
+/--
 error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase Loop 1`
 -/
 #guard_msgs (substring := true) in
 example : Lemmas.done_authorised := by certify
-
-/-- The helper, by induction, under `Equality`. -/
-theorem loop_authorised : Lemmas.loop_authorised := by certify by_induction
 
 /-- It is false without the restriction: the checker starts on any key the attacker sends. -/
 theorem loop_authorised_unrestricted :
@@ -67,7 +76,8 @@ theorem loop_authorised_unrestricted :
   certify
 
 /-- **Reused as Tamarin reuses it**: the helper is added to the lemma's restrictions. -/
-theorem done_authorised : Lemmas.done_authorised := by certify
+theorem done_authorised : Lemmas.done_authorised := by
+  certify with Lemmas.done_authorised.reused
 
 -- An empty `with` clause reuses nothing, and the search runs out of fuel again.
 /--
@@ -89,13 +99,14 @@ theorem done_authorised_with : Lemmas.done_authorised := by
       from start_authorised)]
 
 /-- Over every trace too. -/
-theorem done_authorised_every_trace : Lemmas.done_authorised := by certify_all_traces
+theorem done_authorised_every_trace : Lemmas.done_authorised := by
+  certify_all_traces with Lemmas.done_authorised.reused
 
 /-- **An exists-trace lemma**, by a trace that satisfies the helper too. -/
-theorem done_reached : Lemmas.done_reached := by certify
+theorem done_reached : Lemmas.done_reached := by certify with Lemmas.done_reached.reused
 
 /-- **The negation of a lemma**, by such a trace. -/
-theorem no_done : ¬ Lemmas.no_done := by certify
+theorem no_done : ¬ Lemmas.no_done := by certify with Lemmas.no_done.reused
 
 -- **The helper's restrictions must be among the goal's**: under `OnlyOnce` alone, `Equality` is
 -- missing.
