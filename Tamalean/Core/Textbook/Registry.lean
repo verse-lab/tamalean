@@ -45,6 +45,18 @@ symbol and its intruder rules, among them `d_union`, `[!KD(x ++ y)] --> [!KD(x)]
 over `KD`.  Its premise is matched modulo the equations, so `x` is any non-empty proper
 sub-multiset of a union he knows; the union is commutative, so one rule takes out `y` too.
 
+**Why the attacker is told its union symbols.**  No equation could give him this rule: with a
+destructor `elem` and `elem(x ++ y) = x`, commutativity would give
+`elem(x ++ y) = elem(y ++ x) = y`, so `x = y` for all terms.  So the rule is one of the
+attacker's own, and it has to name the union.  In Tamarin that needs nothing: the union is a
+fixed operator of its term language (`AC Union`, `ACSym` in
+`lib/term/src/Term/Term/FunctionSymbols.hs`:138), which `d_union` names directly.  In Tamalean
+every function symbol belongs to the model's signature (under `builtins: multiset` the frontend
+generates `mun`), and a signature does not say which of its symbols is a union.  So there is one
+textbook attacker, defined for every signature, and the model's theory names its union symbols
+for it (`ModuloTheory.unions`), as its equations say what an application means; a model without
+a union names none, and the rule does not occur.
+
 **The layers.**  Lemmas mean what they mean against this attacker, over traces modulo the model's
 equations (`ModuloTheory.Holds registry.textbook φ`).  Below it are the split attacker's traces
 over normal forms (`KU` and `KD`, the registry's own attacker, the one the prover searches), and
