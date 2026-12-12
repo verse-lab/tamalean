@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Core.Textbook.DestructorConstructions.Requirements
 public import Tamalean.Core.Theory.UnionNormalForm
+public import Tamalean.Core.Theory.LocalSwap
 
 /-!
 # Multiset union's law for the swap, and the carriers over it
@@ -136,6 +137,12 @@ theorem RTheory.ofAC_unionAt_of_not_opaque {TSig : GTermSignature} (A : AC.ACSpe
   cases h : A.declFor f with
   | none => simp [RTheory.ofAC, h] at hf
   | some d => exact RTheory.ofAC_unionAt A h
+
+/-- **The AC engine's swap laws**: every symbol of its theory is a union (`RTheory.SwapAtEach`).
+A union of builtins reads it (`Join.swapAtEach`). -/
+theorem RTheory.ofAC_swapAtEach {TSig : GTermSignature} (A : AC.ACSpec TSig) :
+    (RTheory.ofAC A).SwapAtEach :=
+  fun f hf => .inr (RTheory.ofAC_unionAt_of_not_opaque A f hf)
 
 /-! ## The carriers over multiset union -/
 

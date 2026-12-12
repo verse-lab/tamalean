@@ -4,6 +4,15 @@ public import Tamalean.Core.Theory.JoinSound
 public import Tamalean.Core.Theory.ACComposable
 public import Tamalean.Theories.Xor.Composable
 public import Tamalean.Theories.DHGroup.Composable
+public import Tamalean.Theories.Xor.Swap
+public import Tamalean.Theories.DHGroup.Swap
+public import Tamalean.Core.Textbook.DestructorConstructions.SwapAtEach
+public import Tamalean.Core.Theory.JoinLaws
+public import Tamalean.Core.Theory.FreshSubstSound
+public import Tamalean.Theories.DHModule.Swap
+public import Tamalean.Theories.Xor.Atoms
+public import Tamalean.Theories.DHGroup.Atoms
+public import Tamalean.Core.Proof.Invariants.ACLayerAtoms
 
 /-!
 # Unions of builtin theories, checked against Tamarin
@@ -233,5 +242,116 @@ example : R3.rNorm (sdec (senc m (xor (h c) (mun a b))) (xor (mun a c) (h c))) �
 theorem sdec_across : EquationalEq R3.equations
     (sdec (senc m (xor (exp (h c) one) (mun a b))) (xor (mun b a) (h c))) m :=
   (R3_normalizing _ _).mpr (by decide +kernel)
+
+/-! ## The swap's theory law of the three-builtin model, from each theory's law
+
+Each theory states its law once, in local form, next to the theory (`xorTheory_swapAtEach`,
+`DHGroup.rtheory_swapAtEach`, `RTheory.ofAC_swapAtEach`).  The union carries it
+(`Join.swapAtEach`), and so does the destructor layer (`RTheory.withDestructors_swap`,
+`RTheory.withDestructors_unionAt`).  Nothing below is proved per symbol. -/
+
+theorem DXM_composable : DXM.Composable :=
+  Join.join_composable D_XM_disjoint D_composable XM_composable
+
+theorem DXM_swapAtEach : DXM.SwapAtEach :=
+  Join.swapAtEach D_XM_disjoint D_composable XM_composable
+    (Tamalean.Theories.DHGroup.rtheory_swapAtEach dh)
+    (Join.swapAtEach XM_disjoint X_composable M_composable
+      (Tamalean.Theories.Xor.xorTheory_swapAtEach _ _) (RTheory.ofAC_swapAtEach _))
+
+/-- **The swap's theory law at every symbol of the three builtins**, for the model's normalizer
+(the field `GTheory.SwapLaw.theory` at the carrier of `R3`, whose theory is `DXM`'s symbols). -/
+theorem R3_swap_theory (f : CFun) (hf : DXM.isOpaque f = false) (β : T → T)
+    (hβ : ∀ g, DXM.isOpaque g = false → ∀ args, β (.func g args) = .func g (args.map β))
+    (args : List T) (hargs : ∀ a ∈ args, R3.rNorm a = a) :
+    R3.rNorm (β (R3.rNorm (.func f args))) = R3.rNorm (.func f (args.map β)) := by
+  rcases DXM_swapAtEach f hf with h | h
+  · exact RTheory.withDestructors_swap DXM Dsenc DXM_composable Dsenc_disjoint h β hβ args
+      hargs
+  · exact (RTheory.withDestructors_unionAt _ _ DXM_composable Dsenc_disjoint h).swap_theory
+      (hβ f hf) args hargs
+
+/-! An instance: `β₀` puts `b ⊕ c` for the name `a`.  A renaming of names commutes with every
+symbol, so the law applies, and normalizing the arguments first or not gives the same term. -/
+
+/-- Put `b ⊕ c` for `a`. -/
+def β₀ : T → T := GTerm.substFresh fun n => if n = 1 then xor b c else .fresh n
+
+theorem β₀_func (g : CFun) (args : List T) : β₀ (.func g args) = .func g (args.map β₀) := by
+  unfold β₀; exact GTerm.substFresh_func _ g args
+
+theorem swap_instance :
+    R3.rNorm (β₀ (R3.rNorm (xor a (mun b (xor a c))))) =
+      R3.rNorm (xor (β₀ a) (β₀ (mun b (xor a c)))) :=
+  R3_swap_theory .xor (by decide) β₀ (fun g _ args => β₀_func g args) [a, mun b (xor a c)]
+    (by decide +kernel)
+
+/-- Both sides, computed: `(b ⊕ c) ⊕ (b ∪ ((b ⊕ c) ⊕ c))` is `b ⊕ c ⊕ (b ∪ b)`. -/
+example : R3.rNorm (β₀ (R3.rNorm (xor a (mun b (xor a c))))) =
+    R3.rNorm (xor b (xor c (mun b b))) := by
+  decide +kernel
+
+/-! ## The layer-atom law of the three-builtin model, from each theory's
+
+Normal construction and the origin of the attacker's knowledge read it for the model's theory
+symbols (`GTheory.LayerAtomsLaw`). -/
+
+theorem X_layer : LayerAtomsClosed (fun f => !X.isOpaque f) X.top := by
+  have h := Tamalean.Theories.Xor.xorTop_layerAtomsClosed (TSig := sig) (xr := CFun.xor)
+    (zr := CFun.zero)
+  have he : Tamalean.Theories.Xor.xorLayer (TSig := sig) CFun.xor CFun.zero =
+      fun f => !X.isOpaque f := by
+    funext f; cases f <;> decide
+  rw [he] at h
+  exact h
+theorem D_layer : LayerAtomsClosed (fun f => !D.isOpaque f) D.top :=
+  Tamalean.Theories.DHGroup.rtheory_layerAtomsClosed dh
+theorem M_layer : LayerAtomsClosed (fun f => !M.isOpaque f) M.top := AC.ofAC_layerAtomsClosed _
+
+theorem R3_layer : LayerAtomsClosed (fun f => !DXM.isOpaque f) R3.top :=
+  destrTop_layerAtomsClosed DXM Dsenc Dsenc_disjoint
+    (Join.layerAtomsClosed D_XM_disjoint D_layer
+      (Join.layerAtomsClosed XM_disjoint X_layer M_layer))
+
+/-! ## The swap's law of a union's carrier, for any protocol signature
+
+The carrier of any layered theory whose symbols all have the law in local form meets the swap's law
+and `DestructorNormal` (`GTheory.swapLaw_withDestructors`,
+`GTheory.destructorNormal_of_swapAtEach`).  The examples below only instantiate the generic
+theorems. -/
+
+section Generic
+
+variable {Sig : GProtocolSignature}
+
+/-- xor with multiset union, under any destructor layer, at any protocol signature where their
+symbols are disjoint constructors: the carrier reads its destructor equations. -/
+example (xr zr mun : Sig.FunSym)
+    (hd : (Tamalean.Theories.Xor.xorTheory xr zr).Disjoint (RTheory.ofAC (AC.acSpec₁ mun)))
+    (D : DestructorRules Sig.toGTermSignature)
+    (hD : D.DisjointFrom (RTheory.join _ _ hd (Tamalean.Theories.Xor.xorTheory_composable xr zr)
+      (AC.ofAC_composable _)))
+    (hRd : ∀ f, Sig.isDestructor f = true → (RTheory.join _ _ hd
+      (Tamalean.Theories.Xor.xorTheory_composable xr zr) (AC.ofAC_composable _)).isOpaque f
+        = true)
+    (hDd : (D.rules.all fun r => Sig.isDestructor r.head) = true) :
+    (GTheory.ofRTheory (RTheory.withDestructors _ D
+      (Join.join_composable hd (Tamalean.Theories.Xor.xorTheory_composable xr zr)
+        (AC.ofAC_composable _)) hD)).DestructorNormal D :=
+  GTheory.destructorNormal_of_swapAtEach _ D _ hD hRd hDd
+    (Join.swapAtEach hd _ _ (Tamalean.Theories.Xor.xorTheory_swapAtEach xr zr)
+      (RTheory.ofAC_swapAtEach _))
+
+/-- The module of group elements with xor: the module's law in local form composes like the
+others. -/
+example (S : Tamalean.Theories.DHModule.Symbols Sig.toGTermSignature) (xr zr : Sig.FunSym)
+    (hd : (Tamalean.Theories.DHModule.rtheory S).Disjoint
+      (Tamalean.Theories.Xor.xorTheory xr zr)) :
+    (RTheory.join _ _ hd (Tamalean.Theories.DHModule.rtheory_composable S)
+      (Tamalean.Theories.Xor.xorTheory_composable xr zr)).SwapAtEach :=
+  Join.swapAtEach hd _ _ (Tamalean.Theories.DHModule.rtheory_swapAtEach S)
+    (Tamalean.Theories.Xor.xorTheory_swapAtEach xr zr)
+
+end Generic
 
 end Tamalean.Test.Theories.Combination

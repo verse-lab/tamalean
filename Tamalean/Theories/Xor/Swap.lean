@@ -4,6 +4,7 @@ public import Tamalean.Theories.Xor.Bag
 public import Tamalean.Core.Textbook.DestructorConstructions.Requirements
 public import Tamalean.Theories.Xor.Composable
 import Tamalean.Core.Theory.BagCountSound
+public import Tamalean.Core.Theory.LocalSwap
 
 /-!
 # xor's law for the swap of the bridge to the split attacker with destructor constructions
@@ -218,6 +219,21 @@ theorem Nm_idem (t : GTerm TSig) : Bag.Nm xr zr D (Bag.Nm xr zr D t) = Bag.Nm xr
   norm_idempotent_of_topCanon (destrTop_topCanon _ D (xorTheory_composable xr zr) hd) t
 
 end Swap
+
+/-! ## The law in local form -/
+
+/-- **xor's swap law in local form** at each of its symbols: for every normalizer that agrees with
+xor there, not only xor's own.  A union of builtins reads it (`Join.swapAtEach`). -/
+theorem xorTheory_swapAtEach {TSig : GTermSignature} (xr zr : TSig.FunSym) :
+    (xorTheory xr zr).SwapAtEach := by
+  intro f hf
+  left
+  have hx : ∀ g, (xorTheory xr zr).isOpaque g = false ↔ (g = xr ∨ g = zr) := by
+    intro g; simp [xorTheory]; tauto
+  intro N hN hT hI β hβ args hargs
+  exact Swap.swap_theory xr zr (fun t => (canon_iff xr zr _).mpr (hN t))
+    (fun g hg args => hT g ((hx g).mpr hg) args) hI (fun g hg => hβ g ((hx g).mpr hg)) f
+    ((hx f).mp hf) args hargs
 
 /-! ## The carrier's law -/
 

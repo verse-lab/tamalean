@@ -22,6 +22,9 @@ public import Tamalean.Core.Normalized.DeconChain
 public import Tamalean.Core.Proof.Sources.Deduction
 public import Tamalean.Core.Theory.DestructorLayerSound
 public import Tamalean.Core.Theory.JoinSound
+public import Tamalean.Core.Theory.JoinLaws
+public import Tamalean.Core.Theory.LocalSwap
+public import Tamalean.Core.Textbook.DestructorConstructions.SwapAtEach
 public import Tamalean.Core.Theory.TableArgs
 public import Tamalean.Core.Normalized.DestructorFreeSound
 public import Tamalean.Core.Textbook.DestructorConstructions.Registry
