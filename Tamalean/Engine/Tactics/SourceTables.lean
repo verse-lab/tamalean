@@ -174,6 +174,18 @@ the table's entries (`evalTable`) and the cases of a table with seeds (`emitTabl
 private def evalData (α : Type) [Inhabited α] (_ty _e : Expr) : MetaM α :=
   return default
 
+/-- **Add and compile a definition of the table**, its value with every subterm nested 64
+applications deep made a definition of its own (`cutDeep`), exported with it.  Lean's compiler
+walks a value recursively, and a table's literals nest as deep as their longest list: a leaf of
+some 500 constraints is a `List.cons` chain 545 applications deep, past the compiler's recursion
+depth (SecureDrop's entry of `KU(~?0)`, refined by its three sources lemmas, stopped `source_table`
+at the maximum recursion depth).  The value is the same; the kernel unfolds the definitions where
+it reads it. -/
+private def addAndCompileCut (name : Name) (type value : Expr) : MetaM Unit := do
+  let (value, _) ← withExporting <| withDeclNameForAuxNaming name <| cutDeep value 64
+  withExporting <| addAndCompile (.defnDecl {
+    name, levelParams := [], type, value, hints := .abbrev, safety := .safe })
+
 private def evalTable (e : Expr) : MetaM (Except String (List Search.EntryData)) := do
   evalData (Except String (List Search.EntryData))
     (← mkAppM ``Except #[mkConst ``String, ← mkAppM ``List #[mkConst ``Search.EntryData]]) e
@@ -302,10 +314,8 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
     | some q => pure (mkApp2 (mkConst ``honestFreshGuard) sig (← patE sc q))
     | none => pure (mkApp (mkConst ``SourceEntry.alwaysGuard) sig)
   let entryTy := mkApp (mkConst ``SourceEntry) sig
-  withExporting <| addAndCompile (.defnDecl {
-    name, levelParams := [], type := entryTy
-    value := mkAppN (mkConst ``SourceEntry.mk) #[sig, goalE, planE, leavesE, guardE, seedsE]
-    hints := .abbrev, safety := .safe })
+  addAndCompileCut name entryTy
+    (mkAppN (mkConst ``SourceEntry.mk) #[sig, goalE, planE, leavesE, guardE, seedsE])
   let entry := mkConst name
   -- the plan checker's verdict, on the literal start, plan and leaves: the kernel evaluates it
   let lhs := mkAppN (mkConst ``checkLeafPlan) #[sig, T.registry, T.A.E, T.A.D, startE, planE]
@@ -504,10 +514,7 @@ private def emitTableCases (registry T : Name) : CommandElabM (Option (Name × N
         cs := cs.push (listE cTy (← c.mapM fun x => constraintE sc regE x))
       entries := entries.push (listE ctxTy cs.toList)
     let tc := T.appendAfter "_cases"
-    withExporting <| addAndCompile (.defnDecl {
-      name := tc, levelParams := [], type := casesTy
-      value := listE (← mkAppM ``List #[ctxTy]) entries.toList
-      hints := .abbrev, safety := .safe })
+    addAndCompileCut tc casesTy (listE (← mkAppM ``List #[ctxTy]) entries.toList)
     let tcEq := T.appendAfter "_cases_eq"
     let lhs ← mkAppM ``List.map #[mkApp (mkConst ``SourceEntry.cases) sig, tE]
     withOptions (fun o => Elab.async.set o false) <|
