@@ -1,5 +1,12 @@
 module
 
+public import Tamalean.Spec.Syntax.Term
+public import Tamalean.Spec.Syntax.Signature
+public import Tamalean.Spec.Syntax.Pattern
+public import Tamalean.Spec.Syntax.Rule
+public import Tamalean.Spec.Syntax.Formula
+public import Tamalean.Spec.Syntax.Attacker
+
 /-!
 # The trusted specification: what the semantics is about
 

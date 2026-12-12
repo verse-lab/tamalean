@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Engine.Syntax.Signature
+public import Tamalean.Spec.Syntax.Pattern
 
 /-!
 # Patterns: terms, facts, and actions with meta variables
@@ -35,86 +36,17 @@ namespace Tamalean.Core
 -- Meta variable IDs and valuations
 -- ============================================================================
 
-/-- Opaque ID for term meta variables.  A distinct type (not `Nat`) to prevent
-mix-ups with trace-step indices and their meta variables. -/
-structure TermMetaId where
-  val : Nat
-  deriving DecidableEq, Repr, Hashable, Ord
-
 instance : LT TermMetaId := ⟨fun a b => a.val < b.val⟩
 instance : DecidableRel (α := TermMetaId) (· < ·) :=
   fun a b => inferInstanceAs (Decidable (a.val < b.val))
-
--- `==` on TermMetaId goes through `DecidableEq`, which is lawful.
-instance : LawfulBEq TermMetaId where
-  eq_of_beq h := of_decide_eq_true h
-  rfl := by simp
-
-/-- Assignment of term meta variables to ground terms. -/
-abbrev TermValuation (TSig : GTermSignature) := TermMetaId → GTerm TSig
 
 -- ============================================================================
 -- Term patterns
 -- ============================================================================
 
-/-- A term with meta variables at the leaves: mirrors `GTerm` plus `metaVar`.  Its other leaves
-are the names: a fresh name (`fresh n`, `~n`) and a public name (`const s`, `'s'`). -/
-inductive GTermPattern (TSig : GTermSignature) where
-  | metaVar : TermMetaId → GTermPattern TSig
-  | fresh : Nat → GTermPattern TSig
-  | const : String → GTermPattern TSig
-  | func : (f : TSig.FunSym) → (args : List (GTermPattern TSig)) → GTermPattern TSig
-
 namespace GTermPattern
 
 variable {TSig : GTermSignature}
-
--- `deriving DecidableEq` does not support nested inductives; write it manually
--- as mutual recursion with list equality (kernel-reduces, so `decide` works).
-mutual
-
-def decEq : (a b : GTermPattern TSig) → Decidable (a = b)
-  | .metaVar i, .metaVar j =>
-    if h : i = j then isTrue (h ▸ rfl)
-    else isFalse (fun heq => by injection heq; contradiction)
-  | .fresh n, .fresh m =>
-    if h : n = m then isTrue (h ▸ rfl)
-    else isFalse (fun heq => by injection heq; contradiction)
-  | .const s, .const s' =>
-    if h : s = s' then isTrue (h ▸ rfl)
-    else isFalse (fun heq => by injection heq; contradiction)
-  | .func f args, .func g bs =>
-    if hf : f = g then
-      match decEqList args bs with
-      | isTrue hl => isTrue (by rw [hf, hl])
-      | isFalse hl => isFalse (fun heq => by injection heq; contradiction)
-    else isFalse (fun heq => by injection heq; contradiction)
-  | .metaVar _, .fresh _ => isFalse (fun h => nomatch h)
-  | .metaVar _, .const _ => isFalse (fun h => nomatch h)
-  | .metaVar _, .func _ _ => isFalse (fun h => nomatch h)
-  | .fresh _, .metaVar _ => isFalse (fun h => nomatch h)
-  | .fresh _, .const _ => isFalse (fun h => nomatch h)
-  | .fresh _, .func _ _ => isFalse (fun h => nomatch h)
-  | .const _, .metaVar _ => isFalse (fun h => nomatch h)
-  | .const _, .fresh _ => isFalse (fun h => nomatch h)
-  | .const _, .func _ _ => isFalse (fun h => nomatch h)
-  | .func _ _, .metaVar _ => isFalse (fun h => nomatch h)
-  | .func _ _, .fresh _ => isFalse (fun h => nomatch h)
-  | .func _ _, .const _ => isFalse (fun h => nomatch h)
-
-def decEqList : (as bs : List (GTermPattern TSig)) → Decidable (as = bs)
-  | [], [] => isTrue rfl
-  | a :: as, b :: bs =>
-    match decEq a b, decEqList as bs with
-    | isTrue h1, isTrue h2 => isTrue (by rw [h1, h2])
-    | isFalse h1, _ => isFalse (fun heq => by injection heq; contradiction)
-    | _, isFalse h2 => isFalse (fun heq => by injection heq; contradiction)
-  | [], _ :: _ => isFalse (fun h => nomatch h)
-  | _ :: _, [] => isFalse (fun h => nomatch h)
-
-end
-
-instance : DecidableEq (GTermPattern TSig) := decEq
 
 -- Custom induction principle for the nested inductive: the `func` case gets
 -- the inductive hypothesis for every argument.
@@ -150,20 +82,6 @@ end
 -- Evaluation
 -- ----------------------------------------------------------------------------
 
-mutual
-
-def eval : GTermPattern TSig → TermValuation TSig → GTerm TSig
-  | .metaVar id, tv => tv id
-  | .fresh n, _ => .fresh n
-  | .const s, _ => .const s
-  | .func f args, tv => .func f (evalList args tv)
-
-def evalList : List (GTermPattern TSig) → TermValuation TSig → List (GTerm TSig)
-  | [], _ => []
-  | p :: ps, tv => eval p tv :: evalList ps tv
-
-end
-
 @[simp] theorem evalList_eq (ps : List (GTermPattern TSig)) (tv : TermValuation TSig) :
     evalList ps tv = ps.map (eval · tv) := by
   induction ps with
@@ -188,35 +106,12 @@ end
 -- Meta variables of a pattern
 -- ----------------------------------------------------------------------------
 
-mutual
-
-def metas : GTermPattern TSig → List TermMetaId
-  | .metaVar id => [id]
-  | .fresh _ | .const _ => []
-  | .func _ args => metasList args
-
-def metasList : List (GTermPattern TSig) → List TermMetaId
-  | [] => []
-  | p :: ps => metas p ++ metasList ps
-
-end
-
-@[simp] theorem metasList_eq (ps : List (GTermPattern TSig)) :
-    metasList ps = ps.flatMap metas := by
-  induction ps with
-  | nil => rfl
-  | cons p ps ih => simp [metasList, ih]
-
 @[simp] theorem metas_metaVar (id : TermMetaId) :
     (metaVar (TSig := TSig) id).metas = [id] := rfl
 
 @[simp] theorem metas_fresh (n : Nat) : (fresh (TSig := TSig) n).metas = [] := rfl
 
 @[simp] theorem metas_const (s : String) : (const (TSig := TSig) s).metas = [] := rfl
-
-@[simp] theorem metas_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
-    (func f args).metas = args.flatMap metas := by
-  rw [show (func f args).metas = metasList args from rfl, metasList_eq]
 
 /-- Evaluation only depends on the valuation's values at the pattern's metas. -/
 theorem eval_congr {tv₁ tv₂ : TermValuation TSig} :
@@ -255,22 +150,6 @@ instance (p : GTermPattern TSig) (bound : TermMetaId) : Decidable (p.metaLt boun
 -- ----------------------------------------------------------------------------
 -- Substitution
 -- ----------------------------------------------------------------------------
-
-mutual
-
-/-- Substitute meta variables by patterns. -/
-def subst (σ : TermMetaId → GTermPattern TSig) : GTermPattern TSig → GTermPattern TSig
-  | .metaVar id => σ id
-  | .fresh n => .fresh n
-  | .const s => .const s
-  | .func f args => .func f (substList σ args)
-
-def substList (σ : TermMetaId → GTermPattern TSig) :
-    List (GTermPattern TSig) → List (GTermPattern TSig)
-  | [] => []
-  | p :: ps => subst σ p :: substList σ ps
-
-end
 
 @[simp] theorem substList_eq (σ : TermMetaId → GTermPattern TSig)
     (ps : List (GTermPattern TSig)) : substList σ ps = ps.map (subst σ) := by
@@ -368,52 +247,12 @@ theorem replaceP_eval {tv : TermValuation TSig} {src dst : GTermPattern TSig}
 -- Well-formedness and printing
 -- ----------------------------------------------------------------------------
 
-mutual
-
-/-- Every function symbol is applied to the declared number of arguments. -/
-def wellFormed : GTermPattern TSig → Bool
-  | .metaVar _ | .fresh _ | .const _ => true
-  | .func f args => args.length == TSig.funArity f && wellFormedList args
-
-def wellFormedList : List (GTermPattern TSig) → Bool
-  | [] => true
-  | p :: ps => wellFormed p && wellFormedList ps
-
-end
-
-@[simp] theorem wellFormedList_eq (ps : List (GTermPattern TSig)) :
-    wellFormedList ps = ps.all wellFormed := by
-  induction ps with
-  | nil => rfl
-  | cons p ps ih => simp [wellFormedList, ih]
-
 @[simp] theorem wellFormed_metaVar (id : TermMetaId) :
     (metaVar (TSig := TSig) id).wellFormed = true := rfl
 
 @[simp] theorem wellFormed_fresh (n : Nat) : (fresh (TSig := TSig) n).wellFormed = true := rfl
 
 @[simp] theorem wellFormed_const (s : String) : (const (TSig := TSig) s).wellFormed = true := rfl
-
-@[simp] theorem wellFormed_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
-    (func f args).wellFormed = (args.length == TSig.funArity f && args.all wellFormed) := by
-  rw [show (func f args).wellFormed
-        = (args.length == TSig.funArity f && wellFormedList args) from rfl,
-      wellFormedList_eq]
-
-mutual
-
-/-- No destructor symbol occurs anywhere in the pattern (it cannot match or
-produce a "stuck" destructor application).  See `GTermSignature.isDestructor`
-for the stage-1 no-stuck-terms limitation this enforces. -/
-def constructorOnly : GTermPattern TSig → Bool
-  | .metaVar _ | .fresh _ | .const _ => true
-  | .func f args => !TSig.isDestructor f && constructorOnlyList args
-
-def constructorOnlyList : List (GTermPattern TSig) → Bool
-  | [] => true
-  | p :: ps => constructorOnly p && constructorOnlyList ps
-
-end
 
 @[simp] theorem constructorOnlyList_eq (ps : List (GTermPattern TSig)) :
     constructorOnlyList ps = ps.all constructorOnly := by
@@ -572,51 +411,13 @@ end
 
 end GTerm
 
-/-- The action signature's term-pattern type. -/
-abbrev GActionSignature.GTermPattern (Sig : GActionSignature) : Type :=
-  Tamalean.Core.GTermPattern Sig.toGTermSignature
-
-/-- The action signature's term-valuation type. -/
-abbrev GActionSignature.TermValuation (Sig : GActionSignature) : Type :=
-  Tamalean.Core.TermValuation Sig.toGTermSignature
-
-/-- The protocol's term-pattern type. -/
-abbrev GProtocolSignature.GTermPattern (Sig : GProtocolSignature) : Type :=
-  Sig.toGActionSignature.GTermPattern
-
-/-- The protocol's term-valuation type. -/
-abbrev GProtocolSignature.TermValuation (Sig : GProtocolSignature) : Type :=
-  Sig.toGActionSignature.TermValuation
-
 -- ============================================================================
 -- Fact patterns
 -- ============================================================================
 
-/-- A fact with pattern arguments: mirrors `GFact`. -/
-inductive GFactPattern (Sig : GProtocolSignature) where
-  | In : Sig.GTermPattern → GFactPattern Sig
-  | Out : Sig.GTermPattern → GFactPattern Sig
-  | Fr : Sig.GTermPattern → GFactPattern Sig
-  | KD : Sig.GTermPattern → GFactPattern Sig
-  | KU : Sig.GTermPattern → GFactPattern Sig
-  /-- The textbook attacker's knowledge (`GFact.K`). -/
-  | K : Sig.GTermPattern → GFactPattern Sig
-  | ProtoFact : (s : Sig.FactSym) → (args : List Sig.GTermPattern) → GFactPattern Sig
-  deriving DecidableEq
-
 namespace GFactPattern
 
 variable {Sig : GProtocolSignature}
-
-def eval (fp : GFactPattern Sig) (tv : Sig.TermValuation) : GFact Sig :=
-  match fp with
-  | .In t => .In (t.eval tv)
-  | .Out t => .Out (t.eval tv)
-  | .Fr t => .Fr (t.eval tv)
-  | .KD t => .KD (t.eval tv)
-  | .KU t => .KU (t.eval tv)
-  | .K t => .K (t.eval tv)
-  | .ProtoFact s args => .ProtoFact s (args.map (·.eval tv))
 
 /-- Embed a ground fact as a pattern (`GTerm.toPattern`). -/
 @[no_expose] def ofFact : GFact Sig → GFactPattern Sig
@@ -642,10 +443,6 @@ def isK : GFactPattern Sig → Bool
     (fp.eval tv).isK = fp.isK := by
   cases fp <;> rfl
 
-def metas : GFactPattern Sig → List TermMetaId
-  | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => t.metas
-  | .ProtoFact _ args => args.flatMap GTermPattern.metas
-
 @[simp] theorem metas_In (t : Sig.GTermPattern) : (In t).metas = t.metas := rfl
 @[simp] theorem metas_Out (t : Sig.GTermPattern) : (Out t).metas = t.metas := rfl
 @[simp] theorem metas_Fr (t : Sig.GTermPattern) : (Fr t).metas = t.metas := rfl
@@ -668,15 +465,6 @@ theorem eval_congr {tv₁ tv₂ : Sig.TermValuation} (fp : GFactPattern Sig)
   | ProtoFact s args =>
     exact congrArg (GFact.ProtoFact s) (GTermPattern.map_eval_congr args h)
 
-def subst (σ : TermMetaId → Sig.GTermPattern) : GFactPattern Sig → GFactPattern Sig
-  | .In t => .In (t.subst σ)
-  | .Out t => .Out (t.subst σ)
-  | .Fr t => .Fr (t.subst σ)
-  | .KD t => .KD (t.subst σ)
-  | .KU t => .KU (t.subst σ)
-  | .K t => .K (t.subst σ)
-  | .ProtoFact s args => .ProtoFact s (args.map (·.subst σ))
-
 /-- Replace every occurrence of one term subpattern in a fact pattern. -/
 def replaceP (fp : GFactPattern Sig) (src dst : Sig.GTermPattern) : GFactPattern Sig :=
   match fp with
@@ -693,13 +481,6 @@ theorem eval_subst (σ : TermMetaId → Sig.GTermPattern) (fp : GFactPattern Sig
     (fp.subst σ).eval tv = fp.eval (fun id => (σ id).eval tv) := by
   cases fp <;> simp [subst, eval, List.map_map, GTermPattern.eval_subst]
 
-/-- Fact symbols applied to the declared number of arguments, with all argument
-patterns themselves well-formed. -/
-def wellFormed : GFactPattern Sig → Bool
-  | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => t.wellFormed
-  | .ProtoFact s args =>
-    args.length == Sig.factArity s && args.all GTermPattern.wellFormed
-
 @[simp] theorem wellFormed_In (t : Sig.GTermPattern) : (In t).wellFormed = t.wellFormed := rfl
 @[simp] theorem wellFormed_Out (t : Sig.GTermPattern) : (Out t).wellFormed = t.wellFormed := rfl
 @[simp] theorem wellFormed_Fr (t : Sig.GTermPattern) : (Fr t).wellFormed = t.wellFormed := rfl
@@ -709,11 +490,6 @@ def wellFormed : GFactPattern Sig → Bool
 @[simp] theorem wellFormed_ProtoFact (s : Sig.FactSym) (args : List Sig.GTermPattern) :
     (ProtoFact s args).wellFormed
       = (args.length == Sig.factArity s && args.all GTermPattern.wellFormed) := rfl
-
-/-- No destructor symbol occurs in any argument (no "stuck" terms). -/
-def constructorOnly : GFactPattern Sig → Bool
-  | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => t.constructorOnly
-  | .ProtoFact _ args => args.all GTermPattern.constructorOnly
 
 @[simp] theorem constructorOnly_In (t : Sig.GTermPattern) :
     (In t).constructorOnly = t.constructorOnly := rfl
@@ -748,25 +524,9 @@ end GFactPattern
 -- Action patterns
 -- ============================================================================
 
-/-- An action fact with pattern arguments: mirrors `GAction`. -/
-inductive GActionPattern (Sig : GActionSignature) where
-  /-- The built-in freshness action (`GAction.Fresh`), logged by the attacker's `fr` rule. -/
-  | Fresh : Sig.GTermPattern → GActionPattern Sig
-  | K : Sig.GTermPattern → GActionPattern Sig
-  | KU : Sig.GTermPattern → GActionPattern Sig
-  | ProtoAction : (a : Sig.ActionSym) → (args : List Sig.GTermPattern) → GActionPattern Sig
-  deriving DecidableEq
-
 namespace GActionPattern
 
 variable {Sig : GActionSignature}
-
-def eval (ap : GActionPattern Sig) (tv : Sig.TermValuation) : GAction Sig :=
-  match ap with
-  | .Fresh t => .Fresh (t.eval tv)
-  | .K t => .K (t.eval tv)
-  | .KU t => .KU (t.eval tv)
-  | .ProtoAction a args => .ProtoAction a (args.map (·.eval tv))
 
 /-- Embed a ground action as a pattern (`GTerm.toPattern`). -/
 @[no_expose] def ofAction : GAction Sig → GActionPattern Sig
@@ -778,10 +538,6 @@ def eval (ap : GActionPattern Sig) (tv : Sig.TermValuation) : GAction Sig :=
 @[simp] theorem eval_ofAction (a : GAction Sig) (tv : Sig.TermValuation) :
     (ofAction a).eval tv = a := by
   cases a <;> simp [ofAction, eval, List.map_map, Function.comp_def]
-
-def metas : GActionPattern Sig → List TermMetaId
-  | .Fresh t | .K t | .KU t => t.metas
-  | .ProtoAction _ args => args.flatMap GTermPattern.metas
 
 @[simp] theorem metas_Fresh (t : Sig.GTermPattern) : (Fresh t).metas = t.metas := rfl
 @[simp] theorem metas_K (t : Sig.GTermPattern) : (K t).metas = t.metas := rfl
@@ -798,12 +554,6 @@ theorem eval_congr {tv₁ tv₂ : Sig.TermValuation} (ap : GActionPattern Sig)
   | KU t => exact congrArg GAction.KU (GTermPattern.eval_congr t h)
   | ProtoAction a args =>
     exact congrArg (GAction.ProtoAction a) (GTermPattern.map_eval_congr args h)
-
-def subst (σ : TermMetaId → Sig.GTermPattern) : GActionPattern Sig → GActionPattern Sig
-  | .Fresh t => .Fresh (t.subst σ)
-  | .K t => .K (t.subst σ)
-  | .KU t => .KU (t.subst σ)
-  | .ProtoAction a args => .ProtoAction a (args.map (·.subst σ))
 
 theorem eval_subst (σ : TermMetaId → Sig.GTermPattern) (ap : GActionPattern Sig)
     (tv : Sig.TermValuation) :
@@ -824,18 +574,6 @@ theorem replaceP_eval {tv : Sig.TermValuation} {src dst : Sig.GTermPattern}
     (ap.replaceP src dst).eval tv = ap.eval tv := by
   cases ap <;> simp [replaceP, eval, List.map_map, Function.comp_def,
     GTermPattern.replaceP_eval h]
-
-/-- Action symbols applied to the declared number of arguments, with all
-argument patterns themselves well-formed. -/
-def wellFormed : GActionPattern Sig → Bool
-  | .Fresh t | .K t | .KU t => t.wellFormed
-  | .ProtoAction a args =>
-    args.length == Sig.actionArity a && args.all GTermPattern.wellFormed
-
-/-- No destructor symbol occurs in any argument (no "stuck" terms). -/
-def constructorOnly : GActionPattern Sig → Bool
-  | .Fresh t | .K t | .KU t => t.constructorOnly
-  | .ProtoAction _ args => args.all GTermPattern.constructorOnly
 
 @[simp] theorem constructorOnly_Fresh (t : Sig.GTermPattern) :
     (Fresh t).constructorOnly = t.constructorOnly := rfl
