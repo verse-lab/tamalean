@@ -51,9 +51,9 @@ structure GTermSignature where
       every rule is constructor-only (`GRuleRegistry.constructorOnlyB`) no term
       of a trace over normal forms contains a destructor, though over
       Diffie–Hellman or xor a constructor term need not be a normal form.  The
-      full attacker (`GRuleRegistry.withDestructorConstructions`, in the proof
-      library) also applies destructors, as Tamarin's attacker does, and can
-      build stuck terms. -/
+      textbook attacker, against which lemmas are stated
+      (`GRuleRegistry.textbook`, in the proof library), applies every function
+      symbol, destructors included, and can build stuck terms. -/
   isDestructor : FunSym → Bool := fun _ => false
 
 -- specifies that a DecidableEq instance is available for a GTermSignature by using

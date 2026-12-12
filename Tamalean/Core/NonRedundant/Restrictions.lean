@@ -145,7 +145,7 @@ def AdmittedTraces (Rs : List (TraceFormula Sig)) (dt : QDetailedTrace Sig) : Pr
 
 /-- **The all-traces statement under restrictions, modulo the registry's equations**: every
 trace the restrictions `Rs` admit satisfies `φ`.  A `.spthy` lemma of a theory with restrictions
-states this of the model's full registry. -/
+states this of the model's textbook registry. -/
 def HoldsUnder (Rs : List (TraceFormula Sig)) (φ : TraceFormula Sig) : Prop :=
   ∀ dt, AdmittedTraces registry Rs dt →
     φ.evalE (equations registry) dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV

@@ -25,16 +25,16 @@ it keeps the licence of its source, the Mozilla Public License 2.0.  The model's
 `098bf1ff09f9ca399f3ff512d11ef8f038fc6598cfcf32933efec64ddf023540`), is not copied: `Oracle.lean`
 ports it.
 
-The command emits the model in the namespace `WireGuard`, after the file's `theory WireGuard`:
-the signature (`builtins: diffie-hellman`, the hashes and key derivations, the AEAD with its
-three equations, the three message formats with their projections, implicit pairing), the rules
-in file order, and one statement per lemma (`WireGuard.Lemmas`), modulo every equation of the
-file, the ground one `verify(k, n, a, aead(k, n, p, a)) = true` included.  Each is against the
-full attacker but the sources lemma `sources`: it mentions `KU`, so the command names the layer it
-is stated on, the model's non-redundant traces, Tamarin's reading of `KU`
-(`restating_non_redundant [sources]`).  It registers the model's source table (the `KU` goals of
-its constructors) and the table of its premise goals (the state and set-up facts of every
-protocol rule) as the graph sources the tactics read.  Nothing is registered by hand.
+The command emits the model in the namespace `WireGuard`, after the file's `theory WireGuard`: the
+signature (`builtins: diffie-hellman`, the hashes and key derivations, the AEAD with its three
+equations, the three message formats with their projections, implicit pairing), the rules in file
+order, and one statement per lemma (`WireGuard.Lemmas`), modulo every equation of the file, the
+ground one `verify(k, n, a, aead(k, n, p, a)) = true` included.  Each is against the textbook
+attacker but the sources lemma `sources`: it mentions `KU`, so the command names the layer it is
+stated on, the model's non-redundant traces, Tamarin's reading of `KU` (`restating_non_redundant
+[sources]`).  It registers the model's source table (the `KU` goals of its constructors) and the
+table of its premise goals (the state and set-up facts of every protocol rule) as the graph sources
+the tactics read.  Nothing is registered by hand.
 
 `Sources.lean` proves the file's sources lemma as the command states it, and refines the model's
 table by it, as Tamarin refines its precomputed sources;

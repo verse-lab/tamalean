@@ -21,8 +21,8 @@ realization of a solved leaf is no assumption (`not_realizedResidual`), and appl
 the lemmas `certify` proves with no lemma seeded: `certify_proves_lemma` to `first_message_exec`,
 `certify_never_stuck_cases` to the step cases of `sources`, `loop_induction_resp` and
 `loop_induction_init`, and `certify_proves_lemma_cases` to the two loop lemmas (`sources`, a lemma
-about `KU`, is not stated against the full attacker), each with every other hypothesis decided by
-the kernel or one of the model's declarations.  `auth_resp`, `auth_init` and `forward_secrecy`,
+about `KU`, is not stated against the textbook attacker), each with every other hypothesis decided
+by the kernel or one of the model's declarations.  `auth_resp`, `auth_init` and `forward_secrecy`,
 which `certify` proves with the two loop lemmas seeded, are not stated here yet.
 
 **The data.**  The statements are about the search with the built-in criteria and the entries of
@@ -1050,16 +1050,16 @@ theorem not_realizedResidual : ¬ RealizedResidual registry D :=
 
 /-! ## `first_message_exec`, by `certify_proves_lemma` -/
 
-/-- **The formula of an exists-trace lemma of the file** (`ModuloTheory.Sat` over the full
+/-- **The formula of an exists-trace lemma of the file** (`ModuloTheory.Sat` over the textbook
 attacker), read off its statement by unification. -/
 abbrev satFormula (φ : TraceFormula protocolSig) {P : Prop}
-    (_ : P = ModuloTheory.Sat registry.withDestructorConstructions φ) : TraceFormula protocolSig :=
+    (_ : P = ModuloTheory.Sat registry.textbook φ) : TraceFormula protocolSig :=
   φ
 
-/-- **The formula of an all-traces lemma of the file** (`ModuloTheory.Holds` over the full
+/-- **The formula of an all-traces lemma of the file** (`ModuloTheory.Holds` over the textbook
 attacker), read off its statement by unification. -/
 abbrev holdsFormula (φ : TraceFormula protocolSig) {P : Prop}
-    (_ : P = ModuloTheory.Holds registry.withDestructorConstructions φ) : TraceFormula protocolSig :=
+    (_ : P = ModuloTheory.Holds registry.textbook φ) : TraceFormula protocolSig :=
   φ
 
 /-- The formula of `lemma first_message_exec: exists-trace`. -/
@@ -1083,7 +1083,7 @@ theorem firstMessageExecScope (gaps : CarrierGaps registry) :
     ⟨scopeTable, tableScope, .ofTables rfl (.unseeded (by decide +kernel)) premiseSources⟩
 
 /-- **`certify`, ranked by WireGuard's oracle, proves the negation of `first_message_exec` against
-the full attacker, reports a trace that violates it, or runs out of fuel**, whatever the fuel,
+the textbook attacker, reports a trace that violates it, or runs out of fuel**, whatever the fuel,
 modulo the carrier's gaps (`certify_proves_lemma`): no other hypothesis is left but the kernel's
 decisions and the model's declarations. -/
 example (gaps : CarrierGaps registry) (fuel : Nat) :=
@@ -1183,7 +1183,7 @@ example (gaps : CarrierGaps registry) (H : Ctx protocolSig → List (NNFFormula 
 /-! ## The loop lemmas as the `.spthy` file states them, by `certify_proves_lemma_cases` -/
 
 /-- **Plans for every step case of `loop_induction_resp`, ranked by WireGuard's oracle, prove the
-lemma as the `.spthy` file states it, against the full attacker over every trace; and each step
+lemma as the `.spthy` file states it, against the textbook attacker over every trace; and each step
 case has such a plan, a trace that violates it, or runs out of fuel**, modulo the carrier's gaps
 (`certify_proves_lemma_cases`), with the data `certify` builds from the entries of the table in the
 scope (`D`, which is `Dc`). -/
@@ -1204,11 +1204,11 @@ example (gaps : CarrierGaps registry) (H : Ctx protocolSig → List (NNFFormula 
     (by decide +kernel) (by simp)
     (heuristic := oracle) (hypotheses := H) fuel "" true "attack" []
 
-/-- **`sources` is not stated against the full attacker**: it has `KU` actions, so it is not
-bridgeable (`TraceFormula.bridgeableB`), and `certify_proves_lemma_cases`, whose bridge to the full
-attacker reads no `KU`, does not apply; `sources` is stated over the model's non-redundant traces,
-Tamarin's reading of a lemma about `KU` (`WireGuard.sources`), which `certify_never_stuck_cases`
-covers above.  Its other conditions of the bridge hold. -/
+/-- **`sources` is not stated against the textbook attacker**: it has `KU` actions, so it is not
+bridgeable (`TraceFormula.bridgeableB`), and `certify_proves_lemma_cases`, whose bridge from the
+textbook attacker reads no `KU`, does not apply; `sources` is stated over the model's non-redundant
+traces, Tamarin's reading of a lemma about `KU` (`WireGuard.sources`), which
+`certify_never_stuck_cases` covers above.  Its other conditions of the bridge hold. -/
 example : (sourcesFormula.restricted []).bridgeableB = false ∧
     (sourcesFormula.restricted []).constructorOnly = true ∧
     (sourcesFormula.restricted []).quantifiesPub = false := by
@@ -1306,7 +1306,7 @@ theorem firstMessageExecRefinedScope (gaps : CarrierGaps registry) :
   sourcesCertified := refinedSourcesCertified
 
 /-- **`certify`, ranked by WireGuard's oracle, with the entries of the refined table in the scope,
-proves the negation of `first_message_exec` against the full attacker, reports a trace that
+proves the negation of `first_message_exec` against the textbook attacker, reports a trace that
 violates it, or runs out of fuel**, whatever the fuel, modulo the carrier's gaps
 (`certify_proves_lemma`). -/
 example (gaps : CarrierGaps registry) (fuel : Nat) :=
@@ -1332,8 +1332,8 @@ theorem refinedCasesScope (gaps : CarrierGaps registry) (φ : TraceFormula proto
 
 /-- **Plans for every step case of `loop_induction_resp`, ranked by WireGuard's oracle, with the
 entries of the refined table in the scope, prove the lemma as the `.spthy` file states it, against
-the full attacker over every trace; and each step case has such a plan, a trace that violates it,
-or runs out of fuel**, modulo the carrier's gaps (`certify_proves_lemma_cases`). -/
+the textbook attacker over every trace; and each step case has such a plan, a trace that violates
+it, or runs out of fuel**, modulo the carrier's gaps (`certify_proves_lemma_cases`). -/
 example (gaps : CarrierGaps registry) (H : Ctx protocolSig → List (NNFFormula protocolSig))
     (fuel : Nat) :=
   certify_proves_lemma_cases registry_mergeFacts

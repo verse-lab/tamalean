@@ -9,9 +9,9 @@ meta import Tamalean.Examples.Minimal.CertifiedProofs
 Every lemma of `minimal.spthy` that holds, proved by `certify`, with the model's derived sources
 (`CertifiedProofs.lean`).  The all-traces lemmas are proved by a plan the search finds and the
 kernel checks; `executable`, an exists-trace lemma, by a trace `certify` builds from a leaf of
-its search, which the kernel checks too.  Every statement is against the full attacker, which
-also applies destructors, and modulo the model's equations: `tamarinProperty` is
-`ModuloTheory.Holds registry.withDestructorConstructions`, and `executable` is a
+its search, which the kernel checks too.  Every statement is against the textbook attacker, which
+applies destructors too, and modulo the model's equations: `tamarinProperty` is
+`ModuloTheory.Holds registry.textbook`, and `executable` is a
 `ModuloTheory.Sat` over the same registry.
 
 * **`executable`** (`exists-trace "Ex #i. Finish() @ i"`) — by the 17-step happy path.
@@ -37,7 +37,7 @@ open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty)
 
 /-- `minimal.spthy`'s `executable`. -/
 theorem executable :
-    ModuloTheory.Sat MinimalPSK.registry.withDestructorConstructions
+    ModuloTheory.Sat MinimalPSK.registry.textbook
       (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) :=
   CertifiedProofs.executable
 

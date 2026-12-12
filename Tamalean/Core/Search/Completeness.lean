@@ -20,6 +20,7 @@ import Tamalean.Core.Search.UnifiedFacts
 import Tamalean.Core.Search.EdgeMoves
 import Tamalean.Core.Search.CoveredSlots
 public import Tamalean.Core.Textbook.DestructorConstructions.Instance
+public import Tamalean.Core.Textbook.Layers
 public import Tamalean.Core.Search.SearchConcrete
 public import Tamalean.Core.Search.Invariants
 public import Tamalean.Core.Search.PremiseSources
@@ -131,21 +132,21 @@ from them, and a fourth, of what `certify` gets, from the third:
   `TraceFormula.guardedB`) whose reused lemmas hold on every valid trace.  So `certify` proves
   the lemma, over the traces the criteria keep, reports an attack, or runs out of fuel
   (`certify_proves`), with nothing assumed of `omega` or `grind`.
-* **`certify` proves a `.spthy` lemma** (`certify_proves_lemma`).  On the data `certify` builds
-  for a model without theory symbols (`builtinData`: the built-in criteria's own data, with the
-  graph sources the frontend registers: the model's source table, or the table refined by its
-  sources lemmas, followed by its table of premise goals where it has one), the plan checker's soundness premises are the scope's: the scope asks that each
-  entry of the table be checked with the criteria's own data and have no leaf closed in Lean's
-  context, which with the proofs of its seeds over the traces the criteria keep is the entry's
-  certificate (`TableScope.checkedOn`, `SeedsCertified`), and that every other graph source be
-  certified over those traces (`LemmaScope.sourcesCertified`).  For a
-  lemma whose bridges
-  the kernel decides (`TraceFormula.stuckInvariantB`), the lemma then holds as the `.spthy` file
-  states it, over every trace against the full attacker.  What is left are the kernel's decisions
-  and the model's declarations: its facts about its rules (`MergeFacts`), the requirements of the
-  built-in criteria (`DeductionOrder.Requirements`, `DeductionOrder.FreshRequirements`), of fresh names and
-  of deconstruction before construction, and those of the bridge to the full attacker
-  (`FullAttackerRequirements`), which the frontend declares.
+* **`certify` proves a `.spthy` lemma** (`certify_proves_lemma`).  On the data `certify` builds for
+  a model without theory symbols (`builtinData`: the built-in criteria's own data, with the graph
+  sources the frontend registers: the model's source table, or the table refined by its sources
+  lemmas, followed by its table of premise goals where it has one), the plan checker's soundness
+  premises are the scope's: the scope asks that each entry of the table be checked with the
+  criteria's own data and have no leaf closed in Lean's context, which with the proofs of its seeds
+  over the traces the criteria keep is the entry's certificate (`TableScope.checkedOn`,
+  `SeedsCertified`), and that every other graph source be certified over those traces
+  (`LemmaScope.sourcesCertified`).  For a lemma whose bridges the kernel decides
+  (`TraceFormula.stuckInvariantB`), the lemma then holds as the `.spthy` file states it, over every
+  trace against the textbook attacker.  What is left are the kernel's decisions and the model's
+  declarations: its facts about its rules (`MergeFacts`), the requirements of the built-in criteria
+  (`DeductionOrder.Requirements`, `DeductionOrder.FreshRequirements`), of fresh names and of
+  deconstruction before construction, and those of the bridge from the textbook attacker
+  (`TextbookRequirements`), which the frontend declares.
 
 All three are stated over total functions only: the search's steps (`searchStep`,
 `acceptedMoves`, `Memo.step`, the closing tests), the solved check (`SolvedForm.leafFailure`,
@@ -9836,26 +9837,23 @@ model's `DefaultHeuristic`, which the plan checker and the scope do not read,
 (`TraceFormula.stuckInvariantB`), with reused lemmas that hold, and with any fuel, what the
 search from the seed of `φ` in normal form answers `certify` is
 
-* a plan, which hands no leaf to Lean's context, and then `φ` holds against the full attacker,
-  as a `.spthy` lemma states it (`ModuloTheory.Holds` over
-  `GRuleRegistry.withDestructorConstructions`);
+* a plan, which hands no leaf to Lean's context, and then `φ` holds against the textbook
+  attacker, as a `.spthy` lemma states it (`ModuloTheory.Holds` over `GRuleRegistry.textbook`);
 * or a trace on which the Boolean the kernel evaluates before the tactic reports an attack is true
   (`Wanted.accepts`), so that `φ` is false;
 * or a failure, and then only where the search ran out of fuel at every leaf it failed with.
 
-The plan checker's soundness premises are the scope's (`certify_proves`): each graph source is
-an entry of a table of the scope, certified by its plan check with the criteria's own data and
-the proofs of its seeds (`TableScope.checkedOn`, `SourceEntry.graphExtendsOn`), or a source that the scope asks to be
-certified over the traces the built-in criteria keep (`LemmaScope.sourcesCertified`).  The built-in criteria's
-evidence is sound by the model's facts about its rules
-(`Builtin.evidence_sound`: `MergeFacts`).  The lemma's formula over the
-traces the criteria keep is the lemma over every trace (`RedundancyCriteria.holds_iff`) and
-against the full attacker
-(`ModuloTheory.holds_withDestructorConstructions_iff`, with the model's
-`FullAttackerRequirements`).  The registry's evidence is the checks' own record, which a model's
-is (`RegistryEvidence.ofSplit_eq_ofChecks`, emitted as `<registry>Evidence_eq`). -/
+The plan checker's soundness premises are the scope's (`certify_proves`): each graph source is an
+entry of a table of the scope, certified by its plan check with the criteria's own data and the
+proofs of its seeds (`TableScope.checkedOn`, `SourceEntry.graphExtendsOn`), or a source that the
+scope asks to be certified over the traces the built-in criteria keep
+(`LemmaScope.sourcesCertified`).  The built-in criteria's evidence is sound by the model's facts
+about its rules (`Builtin.evidence_sound`: `MergeFacts`).  The lemma's formula over the traces the
+criteria keep is the lemma against the textbook attacker (`TextbookAttacker.holds_iff_nonRedundant`,
+with the model's `TextbookRequirements`).  The registry's evidence is the checks' own record, which
+a model's is (`RegistryEvidence.ofSplit_eq_ofChecks`, emitted as `<registry>Evidence_eq`). -/
 theorem certify_proves_lemma {registry : GRuleRegistry Sig} [ModuloTheory registry]
-    [FullAttackerRequirements registry]
+    [TextbookRequirements registry]
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
     (hm : MergeFacts registry) {table premiseTable : List (SourceEntry Sig)}
@@ -9869,7 +9867,7 @@ theorem certify_proves_lemma {registry : GRuleRegistry Sig} [ModuloTheory regist
         ((builtinData registry heads hm R F table premiseTable).withHeuristic heuristic) lemmas
         fuel ((Seed.certifySeed φ lemmas).toNormal registry.theory) raise
         (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse = .plan d ∧ d.leaves = [] ∧
-        ModuloTheory.Holds registry.withDestructorConstructions φ) ∨
+        ModuloTheory.Holds registry.textbook φ) ∨
       (∃ w d text, encodeWitness w = some d ∧
         Wanted.accepts registry
           ((builtinData registry heads hm R F table premiseTable).withHeuristic heuristic)
@@ -9915,14 +9913,8 @@ theorem certify_proves_lemma {registry : GRuleRegistry Sig} [ModuloTheory regist
       (G := SourceEntry.graphSources table ++ SourceEntry.graphSourcesWithPremises premiseTable)
       hsrc (CriteriaData.withHypotheses_self _).symm
       fuel raise builtinCriteria noun probablyFalse with ⟨d, hc, hl, hh⟩ | ht | hfu
-  · refine .inl ⟨d, hc, hl, ?_⟩
-    have hb : φ.bridgeableB = true := by
-      simp only [TraceFormula.stuckInvariantB, Bool.and_eq_true] at hφ
-      exact hφ.1.1
-    exact (ModuloTheory.holds_withDestructorConstructions_iff
-      (FullAttackerRequirements.requirements (registry := registry)) hφ).mpr
-      ((ModuloTheory.holds_iff registry φ).mpr
-        (((Builtin.criteria registry heads R F).holds_iff hb).mpr hh))
+  · exact .inl ⟨d, hc, hl,
+      (TextbookAttacker.holds_iff_nonRedundant (Builtin.criteria registry heads R F) hφ).mpr hh⟩
   · exact .inr (.inl ht)
   · exact .inr (.inr hfu)
 

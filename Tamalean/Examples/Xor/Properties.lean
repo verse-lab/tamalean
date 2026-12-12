@@ -27,9 +27,9 @@ as written.  `Lemmas.lean` proves the first three, and the **negation** of the f
 Tamarin falsifies.
 
 The trace lemmas are `tamarinProperty`s, i.e.
-`ModuloTheory.Holds registry.withDestructorConstructions φ`: statements against the full
+`ModuloTheory.Holds registry.textbook φ`: statements against the textbook
 attacker, which applies every function symbol, destructors included (here the two pair
-projections), as Tamarin's does, and over equivalence classes modulo the model's equations (xor
+projections), and over equivalence classes modulo the model's equations (xor
 and the two pair projections), in which no normalizer appears.  `executable` is an exists-trace
 lemma with a message universal nested under `&`, which the property DSL cannot express.  So it
 is built as a `TraceFormula` by hand and stated with `ModuloTheory.Sat`, the exists-trace
@@ -107,7 +107,7 @@ theorem attack_needs_xor :
   & (All x #i1 #i2. OnlyOnce(x)@i1 & OnlyOnce(x)@i2 ==> #i1 = #i2)"`,
 modulo the model's equations. -/
 @[expose] def executable : Prop :=
-  ModuloTheory.Sat registry.withDestructorConstructions executableFormula
+  ModuloTheory.Sat registry.textbook executableFormula
 
 /-- `lemma helpingSecrecy[reuse]: "All k #i. Create(k)@i ==> not(Ex #j. K(k)@j)"`. -/
 @[expose] def helpingSecrecy : Prop :=
@@ -125,7 +125,7 @@ abbrev noninjectiveagreementTAGFormula : TraceFormula protocolSig :=
 /-- `lemma noninjectiveagreementTAG[use_induction]:
   "All t #i. Commit(<'T','R',t>) @i ==> (Ex #j. Running(<'T','R',t>) @j)"`. -/
 @[expose] def noninjectiveagreementTAG : Prop :=
-  ModuloTheory.Holds registry.withDestructorConstructions noninjectiveagreementTAGFormula
+  ModuloTheory.Holds registry.textbook noninjectiveagreementTAGFormula
 
 /-- `lemma noninjectiveagreementREADER[use_induction]:
   "All t #i. Commit(<'R','T',t>) @i ==> (Ex #j. Running(<'R','T',t>) @j)"`, the property as

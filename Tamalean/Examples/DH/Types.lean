@@ -16,7 +16,7 @@ lemmas.  It is about `KU`, so the model's command names the layer it is stated o
 reading of a lemma about `KU`, which it proves over its normal dependency graphs (`LIMITATIONS.md`
 §8).  Stated over `K` instead it would be another lemma, and false: Alice receives the share `y`
 inside a signed message, so the attacker who forges that message sends it, and never `y` alone
-(`types_over_K_false`, `Tamalean/Test/Textbook/DestructorConstructions/Frontend.lean`).
+(`types_over_K_false`, `Tamalean/Test/Textbook/Frontend.lean`).
 
 It is proved as Tamarin proves it: by induction (`certify by_induction`, Tamarin's
 `inductionHint`, `lib/theory/src/ClosedTheory.hs:119-121`), with the model's raw table and the

@@ -83,15 +83,17 @@ relative to the Lean file (`Tamalean/Examples/DH/Model.lean`):
 tamarin_theory_file "dh.spthy"
 ```
 
-It defines the model in a namespace named after the theory (`Dh` for `theory Dh`): the
-signature, the rules, the registry `registry`, which holds the attacker's rules and the
-protocol's, the model's redundancy criteria and source tables, and one proposition per lemma,
-`Dh.Lemmas.<name>`. An all-traces lemma becomes
-`ModuloTheory.Holds registry.withDestructorConstructions φ`: the formula holds on every trace of
-the protocol against the full attacker, modulo the model's equations. An exists-trace lemma
-becomes `ModuloTheory.Sat …`. In a theory with restrictions, the lemmas are stated over the
-traces the restrictions admit (`ModuloTheory.HoldsUnder`, `ModuloTheory.SatUnder`), and each
-restriction is `Dh.Restrictions.<name>`.
+It defines the model in a namespace named after the theory (`Dh` for `theory Dh`): the signature,
+the rules, the registry `registry`, which holds the attacker's rules and the protocol's, the model's
+redundancy criteria and source tables, and one proposition per lemma, `Dh.Lemmas.<name>`. An
+all-traces lemma becomes `ModuloTheory.Holds registry.textbook φ`: the formula holds on every trace
+of the protocol against the textbook attacker, modulo the model's equations. The textbook attacker
+is the attacker of the message deduction rules of Tamarin's publications: one knowledge fact `K`,
+and rules that receive and send messages, know public names and the fresh names drawn, apply any
+function symbol, destructors included, and take a union apart. An exists-trace lemma becomes
+`ModuloTheory.Sat …`. In a theory with restrictions, the lemmas are stated over the traces the
+restrictions admit (`ModuloTheory.HoldsUnder`, `ModuloTheory.SatUnder`), and each restriction is
+`Dh.Restrictions.<name>`.
 
 **Inside Lean.** The command `tamarin_theory … end` takes Tamarin's syntax for builtins,
 functions, equations and rules, and defines the same things. Lemmas are then stated with
@@ -155,8 +157,9 @@ theorem ni_agreement_init : Lemmas.ni_agreement_init := by
   certify
 ```
 
-The search runs over the traces that the model's redundancy criteria keep, and a proved bridge
-carries the result to every trace and to the full attacker. The full syntax is
+The search runs over the traces that the model's redundancy criteria keep, against the split
+attacker that Tamarin's implementation uses (`KU` and `KD`), and proved bridges carry the result
+to every trace and to the textbook attacker. The full syntax is
 `certify [by_induction] [fuel] [using S] [with L] [with_nonredundant L] [ranked_by h]`.
 
 **Fuel.** The fuel bounds the number of proof steps along each path of the search (26 by
@@ -175,9 +178,8 @@ where an action matches their guard, as Tamarin reuses `[reuse]` lemmas
 ```lean
 /-- Nonce secrecy, ready to be seeded. -/
 def secrecy : ReusableLemma registry :=
-  ReusableLemma.ofFullAttacker
-    (show ModuloTheory.Holds registry.withDestructorConstructions _ from
-      CertifiedProofs.nonce_secrecy)
+  ReusableLemma.ofTextbook
+    (show ModuloTheory.Holds registry.textbook _ from CertifiedProofs.nonce_secrecy)
 
 /-- A leaked secret implies a reveal, from nonce secrecy alone. -/
 theorem leak_needs_reveal :
@@ -268,7 +270,7 @@ a lemma over all traces. State it over the non-redundant traces
 over all traces with `certify_all_traces`, which runs the same search without the redundancy
 criteria and builds no attack, or by hand from `refute_enter`
 ([LIMITATIONS.md, §8](LIMITATIONS.md#8-lemmas-that-mention-ku-and-redundancy-criteria)).
-The `.spthy` reader states no lemma that mentions `KU` or `KD` against the full attacker. The
+The `.spthy` reader states no lemma that mentions `KU` or `KD` against the textbook attacker. The
 command that reads the file names the layer of each such lemma: `restating_non_redundant [l]`
 states `l` over the model's non-redundant traces, Tamarin's reading, and `restating [l]` over every
 trace of the registry's attacker. A lemma on `KU` or `KD` that no clause names is an error, which

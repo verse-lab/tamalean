@@ -9,12 +9,12 @@ meta import Tamalean.Examples.DH.Modulo
 # The other six lemmas of `dh.spthy`
 
 Each theorem below is a lemma of the file, as the reader states it (`Dh.Lemmas`): against the
-full attacker, which applies every function symbol, destructors included, as Tamarin's does, and
-modulo every equation of the file (`Modulo.dhE`).  The statements are over equivalence classes of
-terms and consult no normalizer (`ModuloTheory.Holds`, `ModuloTheory.Sat`).  `certify` proves each
-over the model's table refined by `types` (`Types.lean`), as Tamarin proves them over its sources
-refined by the sources lemma, with no ranking, no hint and no proof written by hand; the kernel
-checks every plan and every trace.
+textbook attacker, which applies every function symbol, destructors included, and modulo every
+equation of the file (`Modulo.dhE`).  The statements are over equivalence classes of terms and
+consult no normalizer (`ModuloTheory.Holds`, `ModuloTheory.Sat`).  `certify` proves each over the
+model's table refined by `types` (`Types.lean`), as Tamarin proves them over its sources refined by
+the sources lemma, with no ranking, no hint and no proof written by hand; the kernel checks every
+plan and every trace.
 
 | lemma | kind | proof | Tamarin 1.12.0 |
 |---|---|---|---|
@@ -25,10 +25,10 @@ checks every plan and every trace.
 | `i_agreement_resp` | injective agreement, responder | `certify 60` | 53 steps |
 | `forward_secrecy` | forward secrecy of the key | `certify` | 117 steps |
 
-`certify` searches and checks against the registry's attacker, and takes an all-traces lemma to
-the full attacker through the bridge (`ModuloTheory.holds_withDestructorConstructions_of_holds`),
-whose condition on the formula the kernel decides; a trace of the registry's attacker is one of
-the full attacker's (the inclusion), so `exec` needs no condition.
+`certify` searches and checks against the registry's attacker, and takes an all-traces lemma from
+the textbook attacker there through the bridge (`TextbookAttacker.holds_iff`), whose condition
+on the formula the kernel decides; the bridge one way takes a trace of the registry's attacker to
+one of the textbook attacker (`TextbookAttacker.sat_of_sat`), which proves `exec`.
 
 The exists-trace lemma `exec` is proved by a trace that `certify` builds, with no trace written
 out: the search for a proof of the formula's negation stops at the first leaf whose trace
@@ -72,10 +72,10 @@ open Tamalean.Core Tamalean.Examples.DH.Dh
 theorem exec : Lemmas.exec := by
   certify 52
 
-/-- `exec`, unfolded: a valid trace of the full attacker modulo `dhE` in which the class of
+/-- `exec`, unfolded: a valid trace of the textbook attacker modulo `dhE` in which the class of
 `Commit('R', 'I', <a, <b, k>>)` occurs at `i` and that of `Commit('I', 'R', <a, <b, k>>)` at `j`. -/
 theorem exec_unfolded :
-    existsTraceE registry.withDestructorConstructions.rules Modulo.dhE fun dt =>
+    existsTraceE registry.textbook.rules Modulo.dhE fun dt =>
       ∃ (i j : Nat) (a b k : protocolSig.GTerm),
         dt.actionAtIdx Modulo.dhE
           (Quotient.mk (actionSetoid (Sig := protocolSig) Modulo.dhE)
