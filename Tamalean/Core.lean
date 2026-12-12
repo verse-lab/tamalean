@@ -272,6 +272,10 @@ public import Tamalean.Core.Proof.Leaves.Theory
 public import Tamalean.Core.Theory.VariantsSound
 public import Tamalean.Core.Theory.Weight
 public import Tamalean.Core.Proof.Leaves.Attr
+public import Tamalean.Core.SplitAttacker.Model
+public import Tamalean.Core.SplitAttacker.Statements
+public import Tamalean.Core.SplitAttacker.Bridge
+public import Tamalean.Core.SplitAttacker.Checks
 
 /-! ## Mathlib's unused-tactic linter
 
