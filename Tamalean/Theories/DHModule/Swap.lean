@@ -4,6 +4,7 @@ public import Tamalean.Theories.DHModule.RTheory
 public import Tamalean.Theories.DHModule.Polynomial
 public import Tamalean.Core.Textbook.DestructorConstructions.Requirements
 public import Mathlib.Algebra.MvPolynomial.Monad
+public import Tamalean.Core.Theory.LocalSwap
 
 /-!
 # The module's law for the swap of stuck terms
@@ -379,5 +380,17 @@ theorem swap_theory (hβ : ∀ g, (rtheory S).isOpaque g = false →
   · exact hid (top_id S f _ (by simp) (by simp))
 
 end Swap
+
+/-! ## The law in local form -/
+
+/-- **The module's swap law in local form** at each of its eight symbols: for every normalizer that
+agrees with the module there, not only its own.  A union of builtins reads it
+(`Join.swapAtEach`). -/
+theorem rtheory_swapAtEach {TSig : GTermSignature} (S : Symbols TSig) :
+    (rtheory S).SwapAtEach := by
+  intro f hf
+  left
+  intro N hN hT _ β hβ args hargs
+  exact Swap.swap_theory hN hT hβ hf args hargs
 
 end Tamalean.Theories.DHModule

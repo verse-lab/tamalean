@@ -3,6 +3,7 @@ module
 public import Tamalean.Theories.DHGroup.Composable
 public import Tamalean.Core.Textbook.DestructorConstructions.Requirements
 import Tamalean.Theories.DHMonoid.NormalizeSpec
+public import Tamalean.Core.Theory.LocalSwap
 
 /-!
 # The Diffie-Hellman group's law for the swap of the bridge to the split attacker with destructor
@@ -266,6 +267,18 @@ theorem swap_theory (hβ : ∀ g, (rtheory S).isOpaque g = false →
   · exact hid (top_id S f _ (by simp) (by simp))
 
 end Swap
+
+/-! ## The law in local form -/
+
+/-- **The group's swap law in local form** at each of its five symbols: for every normalizer that
+agrees with the group there, not only its own.  A union of builtins reads it
+(`Join.swapAtEach`). -/
+theorem rtheory_swapAtEach {TSig : GTermSignature} (S : Symbols TSig) :
+    (rtheory S).SwapAtEach := by
+  intro f hf
+  left
+  intro N hN hT _ β hβ args hargs
+  exact Swap.swap_theory (fun t => (canon_iff S _).mpr (hN t)) hT hβ hf args hargs
 
 /-! ## The carrier's law -/
 
