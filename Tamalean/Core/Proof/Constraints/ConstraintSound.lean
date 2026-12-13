@@ -162,6 +162,21 @@ theorem ctxTermCeil_map_toNormal_le (T : GTheory Sig) (new : Ctx Sig) :
     (Constraint.neIdx (Sig := Sig) s t).isSort = false := by
   unfold Constraint.neIdx; split <;> rfl
 
+/-- **For a sort condition, `sortIn` is membership.** -/
+theorem sortIn_iff {ctx : Ctx Sig} {c : Constraint Sig} (h : c.isSort = true) :
+    sortIn ctx c = true ↔ c ∈ ctx := by
+  cases c with
+  | termCondition e =>
+    simp only [sortIn, List.any_eq_true]
+    constructor
+    · rintro ⟨d, hd, hde⟩
+      cases d <;> simp at hde
+      subst hde
+      exact hd
+    · intro hc
+      exact ⟨_, hc, by simp⟩
+  | _ => simp [Constraint.isSort] at h
+
 @[simp] theorem dropKnownSorts_nil (ctx : Ctx Sig) : dropKnownSorts ctx [] = [] := rfl
 
 /-- A constraint that is not a sort condition is kept, in front. -/
@@ -206,7 +221,7 @@ theorem mem_dropKnownSorts_or {ctx new : Ctx Sig} {x : Constraint Sig} (h : x �
     rcases List.mem_cons.mp h with rfl | h
     · split
       · split
-        · exact .inr (List.contains_iff_mem.mp ‹_›)
+        · exact .inr ((sortIn_iff ‹_›).mp ‹_›)
         · exact .inl (List.mem_cons_self ..)
       · exact .inl (List.mem_cons_self ..)
     · split

@@ -64,6 +64,16 @@ def Constraint.isSort : Constraint Sig → Bool
   | .termCondition _ => true
   | _ => false
 
+/-- **The context has the sort condition `c`**: `c` is one, and one of the context's sort
+conditions is `c`.  It compares `c` with the context's sort conditions only, by their
+constructor first, which the kernel reads at little cost (`sortIn_iff`: for a sort condition, it
+is membership). -/
+def sortIn (ctx : Ctx Sig) : Constraint Sig → Bool
+  | .termCondition e => ctx.any fun d => match d with
+    | .termCondition e' => decide (e' = e)
+    | _ => false
+  | _ => false
+
 /-- **The constraints `new` without the sort conditions `ctx` has already**, or that come earlier
 in `new`, in order.  A sort condition kept is put in front of `ctx` for the rest of `new`, so a
 second copy of it in `new` is dropped too.  Only sort conditions are tested, so a list without
@@ -72,7 +82,7 @@ def dropKnownSorts (ctx : Ctx Sig) : Ctx Sig → Ctx Sig
   | [] => []
   | c :: new =>
     if c.isSort then
-      if ctx.contains c then dropKnownSorts ctx new else c :: dropKnownSorts (c :: ctx) new
+      if sortIn ctx c then dropKnownSorts ctx new else c :: dropKnownSorts (c :: ctx) new
     else c :: dropKnownSorts ctx new
 
 /-- **The case that adds `new` to the context `ctx`**, whose supply is `next`: `new` in front of
