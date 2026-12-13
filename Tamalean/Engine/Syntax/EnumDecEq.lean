@@ -27,7 +27,9 @@ about, only faster.
 
 The second rule holds for enumerations only: on a quotient, or any type whose equality is not
 that of its representation, two distinct scalars may be equal.  So the frontend applies it to the
-symbol types it generates, which are always enumerations, and nothing else does.
+symbol types it generates, which are always enumerations.  The one other caller compares two
+lists (`Search.LeafIndex.after`), whose only scalar is the empty list, so that two distinct
+scalars never meet there.
 
 No axiom and no proof depends on the compiled code: the kernel reads `enumDecEqBox d` as `⟨d⟩`
 and `scalarEq a b k` as `k ()`; `implemented_by` only tells the compiler what to run.

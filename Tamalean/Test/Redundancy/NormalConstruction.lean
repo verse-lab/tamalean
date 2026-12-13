@@ -330,7 +330,11 @@ the fifth, which asks more of a construction; no closer does: over every trace
 example : D.patterns.map (· freshByExp) =
     [true, false, false, false, true, false, false, false, false, false] := by
   decide +kernel
-example : checkCloserR registry { D with patterns := [] } freshByExp = false := by decide +kernel
+example :
+    checkCloserR registry
+      { D with patterns := [], patternsAt := [], patternsAt_any := fun _ => rfl }
+      freshByExp = false := by
+  decide +kernel
 
 /-- So does the plan checker, at a leaf hinted to the pattern. -/
 example : checkLeafPlan registry D freshByExp (.leaf (.closer (.pattern 0) [0, 1, 2, 3])) =
@@ -384,7 +388,9 @@ construction `ku_exp` comes with its normal-form condition, as the origin insert
 it without the pattern too (`irreducibleHead`); a clash of sorts closes the constructions of the
 constants `one` and `DH_neutral` and of a pair. -/
 example : ((checkReductionR registry D knowsFresh (.solveAction ⟨0⟩ (.KU (mv 0)))).getD []).map
-    (fun c => (stepRules c, checkCloserR registry { D with patterns := [] } c,
+    (fun c => (stepRules c,
+          checkCloserR registry
+            { D with patterns := [], patternsAt := [], patternsAt_any := fun _ => rfl } c,
       checkCloserR registry D c)) =
     [(["coerce"], false, false), (["pub"], false, false), (["gen_fresh", "fr"], false, false),
       (["ku_exp"], true, true), (["ku_mult"], false, true), (["ku_inv"], false, true),
@@ -528,7 +534,11 @@ example : criteria.patterns.map (·.name) =
 example : D.patterns.map (· freshByXor) =
     [true, false, false, false, true, false, false, false] := by
   decide +kernel
-example : checkCloserR registry { D with patterns := [] } freshByXor = false := by decide +kernel
+example :
+    checkCloserR registry
+      { D with patterns := [], patternsAt := [], patternsAt_any := fun _ => rfl }
+      freshByXor = false := by
+  decide +kernel
 
 theorem freshByXor_unrealized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt freshByXor := fun h =>
@@ -546,7 +556,9 @@ which nothing else closes. -/
 example : ((checkReductionR registry D
       [.observed (.KU (mv 0)) ⟨0⟩, .termCondition (.isFresh (mv 0))]
       (.solveAction ⟨0⟩ (.KU (mv 0)))).getD []).map
-    (fun c => (stepRules c, checkCloserR registry { D with patterns := [] } c,
+    (fun c => (stepRules c,
+          checkCloserR registry
+            { D with patterns := [], patternsAt := [], patternsAt_any := fun _ => rfl } c,
       checkCloserR registry D c)) =
     [(["coerce"], false, false), (["pub"], false, false), (["gen_fresh", "fr"], false, false),
       (["ku_xor"], false, true), (["ku_zero"], true, true), (["ku_pair"], true, true)] := by

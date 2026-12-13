@@ -115,6 +115,140 @@ theorem stepMatches_of_holds {ctx : Ctx Sig} {dt : GDetailedTrace Sig} {tv : Sig
     obtain ⟨_, hm⟩ := Node.conclusion_mem htr (henv _ hn') hC'
     exact hm
 
+/-! ### The checks given the nodes at each slot
+
+Each check that reads a slot's steps has a copy that is given the nodes at each slot
+(`SlotNodes`) instead of finding them by a pass over the context (`stepCheckAt` and the others),
+which the search calls with the nodes off its index of the leaf.  At a context's own nodes
+(`SlotNodes.of`), each is the check (`stepCheckAt_of` and the others): a pattern carries that
+law (`ForbiddenPattern.checkAt_eq`). -/
+
+/-- **A pass over a context for its nodes at a slot is a pass over those nodes**: a test `F` of
+the constraints that is `P` of a node at `s` and false on every other constraint. -/
+theorem any_nodes_at (ctx : Ctx Sig) (s : TimeMetaId) (P : Node Sig → Bool)
+    (F : Constraint Sig → Bool) (hF : ∀ s' n, F (.node s' n) = (s' == s && P n))
+    (hF' : ∀ c, c.isNode = false → F c = false) :
+    ctx.any F = ((SlotNodes.of ctx).nodesAt s).any P := by
+  induction ctx with
+  | nil => rfl
+  | cons c ctx ih =>
+      simp only [SlotNodes.of, List.any_cons, List.filterMap_cons] at ih ⊢
+      rw [ih]
+      cases c with
+      | node s' n =>
+          rw [hF]
+          by_cases h : s' = s
+          · subst h; simp
+          · simp [h]
+      | _ => rw [hF' _ rfl]; simp
+
+theorem premisesIn_of (ctx : Ctx Sig) (j : TimeMetaId) :
+    premisesIn (SlotNodes.of ctx) j = premisesAt ctx j := by
+  induction ctx with
+  | nil => rfl
+  | cons c ctx ih =>
+      simp only [premisesIn, premisesAt, SlotNodes.of, List.flatMap_cons,
+        List.filterMap_cons] at ih ⊢
+      rw [← ih]
+      cases c with
+      | node s' n =>
+          by_cases h : s' = j
+          · subst h; simp
+          · simp [h]
+      | _ => simp
+
+theorem conclusionsIn_of (ctx : Ctx Sig) (j : TimeMetaId) :
+    conclusionsIn (SlotNodes.of ctx) j = conclusionsAt ctx j := by
+  induction ctx with
+  | nil => rfl
+  | cons c ctx ih =>
+      simp only [conclusionsIn, conclusionsAt, SlotNodes.of, List.flatMap_cons,
+        List.filterMap_cons] at ih ⊢
+      rw [← ih]
+      cases c with
+      | node s' n =>
+          by_cases h : s' = j
+          · subst h; simp
+          · simp [h]
+      | _ => simp
+
+theorem stepCheckAt_of (bad : StepShape Sig) (ctx : Ctx Sig) :
+    stepCheckAt bad (SlotNodes.of ctx) ctx = stepCheck bad ctx := by
+  simp only [stepCheckAt, stepCheck, premisesIn_of, conclusionsIn_of]
+
+theorem resolvedStepCheckAt_of (T : GTheory Sig) (bad : ResolvedStepShape Sig) (ctx : Ctx Sig) :
+    resolvedStepCheckAt T bad (SlotNodes.of ctx) ctx = resolvedStepCheck T bad ctx := by
+  simp only [resolvedStepCheckAt, resolvedStepCheck, premisesIn_of, conclusionsIn_of]
+
+theorem edgeCheckAt_of (bad : EdgeShape Sig) (ctx : Ctx Sig) :
+    edgeCheckAt bad (SlotNodes.of ctx) ctx = edgeCheck bad ctx := by
+  unfold edgeCheckAt edgeCheck
+  congr 1
+  funext c
+  cases c with
+  | edge s k t l =>
+      symm
+      refine any_nodes_at ctx s _ _ (fun s' n₁ => ?_) (fun c hc => ?_)
+      · show (s' == s && _) = (s' == s && _)
+        rw [any_nodes_at ctx t _ _ (fun _ _ => rfl)
+          (fun c hc => by cases c <;> simp_all [Constraint.isNode])]
+      · cases c <;> simp_all [Constraint.isNode]
+  | _ => rfl
+
+theorem pairCheckAt_of (bad : PairShape Sig) (ctx : Ctx Sig) :
+    pairCheckAt bad (SlotNodes.of ctx) ctx = pairCheck bad ctx := by
+  unfold pairCheckAt pairCheck
+  congr 1
+  funext c
+  split
+  · rename_i i j
+    symm
+    refine any_nodes_at ctx i _ _ (fun s' n₁ => ?_) (fun c hc => ?_)
+    · show (s' == i && _) = (s' == i && _)
+      rw [any_nodes_at ctx j _ _ (fun _ _ => rfl)
+        (fun c hc => by cases c <;> simp_all [Constraint.isNode])]
+      simp only [premisesIn_of, conclusionsIn_of]
+    · cases c <;> simp_all [Constraint.isNode]
+  · rfl
+
+/-- The expansion of a context logs the terms it logs. -/
+theorem loggedKUAt_expand (ctx : Ctx Sig) (j : TimeMetaId) :
+    loggedKUAt ctx.expand j = loggedKUAt ctx j := by
+  have h : ∀ l : Ctx Sig, loggedKUAt (l.flatMap Constraint.expandOne) j = loggedKUAt l j := by
+    intro l
+    induction l with
+    | nil => rfl
+    | cons c l ih =>
+        simp only [loggedKUAt, List.flatMap_cons, List.filterMap_append,
+          List.filterMap_cons] at ih ⊢
+        rw [ih]
+        cases c with
+        | formula φ =>
+            simp only [Constraint.expandOne, List.filterMap_cons, List.filterMap_nil]
+            split <;> simp_all
+        | _ => simp [Constraint.expandOne, Constraint.ltIdx]
+  unfold Ctx.expand
+  split
+  · exact h ctx
+  · rfl
+
+theorem resolvedLogCheckAt_of (T : GTheory Sig) (rule : GLawfulProtocolRule Sig → Bool)
+    (bad : SortedTermShape Sig) (ctx : Ctx Sig) :
+    resolvedLogCheckAt T rule bad (SlotNodes.of ctx) ctx = resolvedLogCheck T rule bad ctx := by
+  have h : ∀ j, (SlotNodes.of ctx).loggedKU j = loggedKUAt ctx.expand j := fun j => by
+    rw [loggedKUAt_expand]; rfl
+  simp only [resolvedLogCheckAt, resolvedLogCheck, h]
+
+theorem anyCheckAt_of (checks : List (PatternCheck Sig))
+    (h : ∀ c ∈ checks, ∀ ctx, c.runAt (SlotNodes.of ctx) ctx = c.run ctx) (ctx : Ctx Sig) :
+    anyCheckAt checks (SlotNodes.of ctx) ctx = anyCheck checks ctx := by
+  unfold anyCheckAt anyCheck
+  induction checks with
+  | nil => rfl
+  | cons c cs ih =>
+      simp only [List.any_cons]
+      rw [h c List.mem_cons_self, ih fun c' hc' => h c' (List.mem_cons_of_mem _ hc')]
+
 /-- **A forbidden step**, for a criterion on single steps: a context that names a step whose
 shape `bad` accepts.  The author proves that no trace meeting the criteria has a step of such a
 shape. -/
@@ -124,6 +258,8 @@ shape. -/
     ForbiddenPattern registry NR where
   name := name
   check := stepCheck bad
+  checkAt := stepCheckAt bad
+  checkAt_eq := stepCheckAt_of bad
   sound {dt} hv hn ctx hchk hreal := by
     obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
     obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
@@ -146,6 +282,8 @@ of a realized context's definitions does (`resolveN_sound`). -/
     ForbiddenPattern registry NR where
   name := name
   check := resolvedStepCheck registry.theory bad
+  checkAt := resolvedStepCheckAt registry.theory bad
+  checkAt_eq := resolvedStepCheckAt_of registry.theory bad
   sound {dt} hv hn ctx hchk hreal := by
     obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
     have hreal := Ctx.expand_holds henv
@@ -278,6 +416,8 @@ pattern (`resolveN_sound`), and its equations hold (`ctxEqPairs_sound`). -/
     ForbiddenPattern registry NR where
   name := name
   check := resolvedLogCheck registry.theory rule bad
+  checkAt := resolvedLogCheckAt registry.theory rule bad
+  checkAt_eq := resolvedLogCheckAt_of registry.theory rule bad
   sound {dt} hv hn ctx hchk hreal := by
     obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
     have hreal := Ctx.expand_holds henv
@@ -334,6 +474,8 @@ def ofPair (name : String)
     ForbiddenPattern registry NR where
   name := name
   check := pairCheck bad
+  checkAt := pairCheckAt bad
+  checkAt_eq := pairCheckAt_of bad
   sound {dt} hv hn ctx hchk hreal := by
     obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
     have hreal := Ctx.expand_holds henv
@@ -412,6 +554,8 @@ premise position of the second; a realized edge says that of its two steps. -/
     ForbiddenPattern registry NR where
   name := name
   check := edgeCheck bad
+  checkAt := edgeCheckAt bad
+  checkAt_eq := edgeCheckAt_of bad
   sound {dt} hv hn ctx hchk hreal := by
     obtain ⟨tv, iv, π, hπ, hreal⟩ := hreal
     obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
@@ -443,13 +587,19 @@ given the trace's validity gets it as part of the criteria. -/
     ForbiddenPattern registry NR where
   name := p.name
   check := p.check
+  checkAt := p.checkAt
+  checkAt_eq := p.checkAt_eq
   sound hv hn := p.sound hv ⟨hv, hn⟩
 
 /-- **One pattern for several**: a context one of `ps` accepts, under one name. -/
 @[expose] def any (name : String) (ps : List (ForbiddenPattern registry NR)) : ForbiddenPattern registry NR
     where
   name := name
-  check := anyCheck (ps.map fun p => ⟨p.check⟩)
+  check := anyCheck (ps.map fun p => { run := p.check, runAt := p.checkAt })
+  checkAt := anyCheckAt (ps.map fun p => { run := p.check, runAt := p.checkAt })
+  checkAt_eq := anyCheckAt_of _ fun c hc ctx => by
+    obtain ⟨p, -, rfl⟩ := List.mem_map.mp hc
+    exact p.checkAt_eq ctx
   sound hv hn ctx hchk hreal := by
     obtain ⟨c, hcm, hc⟩ := List.any_eq_true.mp hchk
     obtain ⟨p, -, rfl⟩ := List.mem_map.mp hcm

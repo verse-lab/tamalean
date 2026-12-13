@@ -232,7 +232,11 @@ def recvConst : Ctx S :=
 reads the conclusion `KD('c')`, and no other closer closes the context. -/
 example : D.patterns.map (· recvConst) =
     [false, false, false, false, false, false, false, true, false, false] := by decide +kernel
-example : checkCloserR registry { D with patterns := [] } recvConst = false := by decide +kernel
+example :
+    checkCloserR registry
+      { D with patterns := [], patternsAt := [], patternsAt_any := fun _ => rfl }
+      recvConst = false := by
+  decide +kernel
 
 /-- No valid non-redundant trace realizes it. -/
 theorem recvConst_unrealized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
