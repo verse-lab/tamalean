@@ -30,20 +30,16 @@ namespace Tamalean.Spec
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
 
-/-- The first argument of a pattern of the protocol fact `f`. -/
-def GFactPattern.firstArgOf (f : Sig.FactSym) : GFactPattern Sig → Option Sig.GTermPattern
-  | .ProtoFact g (u :: _) => if g = f then some u else none
+/-- The first argument of a fact, or of a fact's pattern, of the protocol fact `f`. -/
+def GFact.firstArgOf {V : Type} (f : Sig.FactSym) :
+    GFact Sig V → Option (GTerm Sig.toGTermSignature V)
+  | .ProtoFact g (t :: _) => if g = f then some t else none
   | _ => none
 
 /-- The pattern is one of the protocol fact `f`. -/
 def GFactPattern.isFactOf (f : Sig.FactSym) : GFactPattern Sig → Bool
   | .ProtoFact g _ => decide (g = f)
   | _ => false
-
-/-- The first argument of an instance of the protocol fact `f`. -/
-def GFact.firstArgOf (f : Sig.FactSym) : GFact Sig → Option Sig.GTerm
-  | .ProtoFact g (t :: _) => if g = f then some t else none
-  | _ => none
 
 end Tamalean.Spec
 

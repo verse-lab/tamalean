@@ -174,11 +174,10 @@ theorem equated_func {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   · exact .inl (by rw [map_eq_map_of_zip hl hall])
   refine .inr ?_
   -- the encodings at an offset above both applications
-  generalize hoff :
-      max (GTermPattern.freshCeil (GTermPattern.func f (as.map (resolveN defs (defs.length + 1)))))
-        (GTermPattern.freshCeil (GTermPattern.func f (bs.map (resolveN defs (defs.length + 1))))) = off
+  generalize hoff : max (GTermPattern.func f (as.map (resolveN defs (defs.length + 1)))).freshCeil
+    (GTermPattern.func f (bs.map (resolveN defs (defs.length + 1)))).freshCeil = off
   have hle : ∀ {cs : List Sig.GTermPattern} {c : Sig.GTermPattern}, c ∈ cs →
-      GTermPattern.freshCeil (GTermPattern.func f cs) ≤ off → c.freshCeil ≤ off := fun hc h =>
+      (GTermPattern.func f cs).freshCeil ≤ off → c.freshCeil ≤ off := fun hc h =>
     Nat.le_trans (GTermPattern.freshCeil_le_of_mem hc) h
   rw [openEq_iff_offset registry.theory (hoff ▸ Nat.le_max_left _ _)
     (hoff ▸ Nat.le_max_right _ _)]
@@ -793,7 +792,7 @@ theorem equated_comm (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (k : Nat) (a b : Sig.GTermPattern) :
     equated registry defs k a b = equated registry defs k b a := by
   simp only [equated, openEq]
-  rw [Nat.max_comm (GTermPattern.freshCeil (resolveN defs k b))]
+  rw [Nat.max_comm (GTerm.freshCeil (resolveN defs k b))]
   apply Bool.eq_iff_iff.mpr
   simp only [Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq]
   exact ⟨fun h => h.imp Eq.symm Eq.symm, fun h => h.imp Eq.symm Eq.symm⟩

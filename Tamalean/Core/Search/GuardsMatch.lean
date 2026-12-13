@@ -92,7 +92,7 @@ theorem openNames_ne_of_within (hfaith : OpenNamesFaithful registry ctx) {t : Si
   · rw [hc] at h
     subst h
     have := hw.1
-    simp only [GTerm.toPattern_fresh, GTermPattern.freshCeil] at this
+    simp only [GTerm.toPattern_fresh, GTerm.freshCeil] at this
     omega
 
 /-- The construction's name of a variable is no application. -/

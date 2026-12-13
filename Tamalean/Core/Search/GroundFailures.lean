@@ -112,8 +112,8 @@ theorem leafCloses_of_groundSortUndecided {registry : GRuleRegistry Sig} [Regist
         have hcl : atomDistinctClash registry (readCtx ctx) = true := by
           unfold atomDistinctClash
           refine Bool.or_eq_true_iff.mpr (.inr (List.any_eq_true.mpr ⟨c, mem_sortConds hc, ?_⟩))
-          simp [openSortClash, hq, pairwiseDistinct, hn, isApp, GTermPattern.freshCeil,
-            GTermPattern.freshCeilList]
+          simp [openSortClash, hq, pairwiseDistinct, hn, isApp, GTerm.freshCeil,
+            GTerm.freshCeilList]
         rw [leafCloses_eq]
         simp [hcl]
       · -- a rule head: its table's variants both have a head

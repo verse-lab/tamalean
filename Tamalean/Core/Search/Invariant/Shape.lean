@@ -1431,7 +1431,7 @@ theorem GFactPattern.argAt_passes {F : GFactPattern Sig} (h : F.passes P = true)
   | ProtoFact f args =>
       simp only [GFactPattern.passes, Bool.and_eq_true, List.all_eq_true] at h
       exact h.2 _ (List.mem_of_getElem? hs)
-  | _ => simp [GFactPattern.argAt] at hs
+  | _ => simp [GFact.argAt] at hs
 
 omit [RegistryEvidence registry] in
 /-- **Equations whose pairs come from the context pass the test**: arguments of the two sides of

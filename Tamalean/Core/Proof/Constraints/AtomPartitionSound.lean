@@ -121,7 +121,7 @@ namespace GTermPatternRename
 /-- Substituting metavariables by metavariables adds no fresh name. -/
 theorem freshCeil_subst_zero (σ : TermMetaId → Sig.GTermPattern)
     (hσ : ∀ id, (σ id).freshCeil = 0) :
-    ∀ p : Sig.GTermPattern, p.freshCeil = 0 → GTermPattern.freshCeil (p.subst σ) = 0 := by
+    ∀ p : Sig.GTermPattern, p.freshCeil = 0 → (p.subst σ).freshCeil = 0 := by
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar id => intro _; exact hσ id
@@ -129,14 +129,14 @@ theorem freshCeil_subst_zero (σ : TermMetaId → Sig.GTermPattern)
   | func f args ih =>
       intro h
       rw [GTermPattern.subst_func]
-      show GTermPattern.freshCeilList (args.map (GTerm.subst σ)) = 0
-      have hall : ∀ a ∈ args, GTermPattern.freshCeil (a.subst σ) = 0 := fun a ha =>
+      show GTerm.freshCeilList (args.map (GTerm.subst σ)) = 0
+      have hall : ∀ a ∈ args, (a.subst σ).freshCeil = 0 := fun a ha =>
         ih a ha (Nat.le_zero.mp (h ▸ GTermPattern.freshCeil_le_of_mem ha))
       clear ih h
       induction args with
       | nil => rfl
       | cons a as iha =>
-          simp only [List.map_cons, GTermPattern.freshCeilList]
+          simp only [List.map_cons, GTerm.freshCeilList]
           rw [hall a (List.mem_cons_self ..), iha (fun b hb => hall b (List.mem_cons_of_mem _ hb))]
           rfl
 

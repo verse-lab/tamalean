@@ -53,13 +53,13 @@ variable {Sig : GProtocolSignature}
 
 /-! ## Knowledge facts, and the steps that derive them -/
 
-/-- A fact of the attacker's construction knowledge, `KU(t)`. -/
-def GFact.isKU : GFact Sig → Bool
+/-- A fact of the attacker's construction knowledge, `KU(t)`, of a trace or of a rule. -/
+def GFact.isKU {V : Type} : GFact Sig V → Bool
   | .KU _ => true
   | _ => false
 
-/-- A fact of the attacker's deconstruction knowledge, `KD(t)`. -/
-def GFact.isKD : GFact Sig → Bool
+/-- A fact of the attacker's deconstruction knowledge, `KD(t)`, of a trace or of a rule. -/
+def GFact.isKD {V : Type} : GFact Sig V → Bool
   | .KD _ => true
   | _ => false
 
@@ -268,29 +268,6 @@ def GRuleRegistry.kuLogDerivesB (registry : GRuleRegistry Sig) [RegistryCarrier 
     | .KU p => decide (lr.rule.conclusions = [.KU p]) && lr.rule.actions.all (·.isKU)
     | _ => true
 
-end Tamalean.Core
-
-namespace Tamalean.Spec
-
-open Tamalean.Core
-variable {Sig : GProtocolSignature}
-
-/-- A fact pattern of the attacker's construction knowledge, `KU(p)`. -/
-def GFactPattern.isKU : GFactPattern Sig → Bool
-  | .KU _ => true
-  | _ => false
-
-/-- A fact pattern of the attacker's deconstruction knowledge, `KD(p)`. -/
-def GFactPattern.isKD : GFactPattern Sig → Bool
-  | .KD _ => true
-  | _ => false
-
-end Tamalean.Spec
-
-namespace Tamalean.Core
-
-variable {Sig : GProtocolSignature}
-
 /-- Every rule with a conclusion that `P` selects derives it alone: it has no other conclusion,
 and it logs only `KU` actions. -/
 def GRuleRegistry.derivesAloneB (registry : GRuleRegistry Sig) [RegistryCarrier registry]
@@ -301,11 +278,11 @@ def GRuleRegistry.derivesAloneB (registry : GRuleRegistry Sig) [RegistryCarrier 
 
 /-- Every rule with a conclusion `KU p` derives it alone. -/
 abbrev GRuleRegistry.kuDerivesB (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Bool :=
-  registry.derivesAloneB GFactPattern.isKU
+  registry.derivesAloneB GFact.isKU
 
 /-- Every rule with a conclusion `KD p` derives it alone. -/
 abbrev GRuleRegistry.kdDerivesB (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Bool :=
-  registry.derivesAloneB GFactPattern.isKD
+  registry.derivesAloneB GFact.isKD
 
 section Unique
 
@@ -314,7 +291,7 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 private theorem actEvalT_isKU (T : GTheory Sig) (ap : GActionPattern Sig) (v : Sig.TermValuation) :
     (ap.evalT T v).isKU = ap.isKU := by
   cases ap <;> simp [GActionPattern.evalT, T.normAction_eq, GAction.eval, GAction.mapTerms,
-    GAction.isKU, GActionPattern.isKU]
+    GAction.isKU]
 
 private theorem labels_isKU {st : GStep Sig} (h : st.lawfulRule.rule.actions.all (·.isKU) = true) :
     ∀ a ∈ st.label, a.isKU = true := by
@@ -359,12 +336,12 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 theorem GFactPattern.evalT_isKU (T : GTheory Sig) (fp : GFactPattern Sig)
     (v : Sig.TermValuation) : (fp.evalT T v).isKU = fp.isKU := by
   cases fp <;> simp [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms,
-    GFact.isKU, GFactPattern.isKU]
+    GFact.isKU]
 
 theorem GFactPattern.evalT_isKD (T : GTheory Sig) (fp : GFactPattern Sig)
     (v : Sig.TermValuation) : (fp.evalT T v).isKD = fp.isKD := by
   cases fp <;> simp [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms,
-    GFact.isKD, GFactPattern.isKD]
+    GFact.isKD]
 
 end Unique
 end Tamalean.Spec

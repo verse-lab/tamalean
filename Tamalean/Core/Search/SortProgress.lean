@@ -105,7 +105,7 @@ theorem atomDistinctClash_of_nullary {registry : GRuleRegistry Sig} [RegistryCar
   refine Bool.or_eq_true_iff.mpr (.inr (List.any_eq_true.mpr
     ⟨c, List.mem_filterMap.mpr ⟨_, hc, rfl⟩, ?_⟩))
   simp only [openSortClash, hq]
-  simp [pairwiseDistinct, GTermPattern.freshCeil, GTermPattern.freshCeilList,
+  simp [pairwiseDistinct, GTerm.freshCeil, GTerm.freshCeilList,
     GTermPattern.encodeMetas, happ]
 
 /-- **A sort condition on an application of a symbol whose table has a head in every case is

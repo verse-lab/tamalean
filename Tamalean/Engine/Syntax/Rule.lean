@@ -150,12 +150,12 @@ theorem noKB_of_valid_protocol {step : GProtocolRule Sig}
   simp only [conclusionsProtocolOnly, noKB, List.all_eq_true] at hC ⊢
   intro fp hfp
   have := hC fp hfp
-  cases fp <;> simp_all [GFactPattern.isK]
+  cases fp <;> simp_all [GFact.isK]
 
 def toString (rule : GProtocolRule Sig) : String :=
-  let prems := joinSep ", " (rule.premises.map GFactPattern.toString)
-  let acts := joinSep ", " (rule.actions.map GActionPattern.toString)
-  let concls := joinSep ", " (rule.conclusions.map GFactPattern.toString)
+  let prems := joinSep ", " (rule.premises.map GFact.toString)
+  let acts := joinSep ", " (rule.actions.map GAction.toString)
+  let concls := joinSep ", " (rule.conclusions.map GFact.toString)
   s!"{rule.name}: [{prems}] --[{acts}]-> [{concls}]"
 
 instance : ToString (GProtocolRule Sig) := ⟨toString⟩
