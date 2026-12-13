@@ -74,7 +74,7 @@ theorem subst_eq_self {σ : TermMetaId → Sig.GTermPattern} :
   | fresh _ | const _ => intro _; rfl
   | func f args ih =>
       intro h
-      simp only [GTermPattern.subst_func, GTermPattern.func.injEq, true_and]
+      simp only [GTermPattern.subst_func, GTerm.func.injEq, true_and]
       conv => rhs; rw [← List.map_id args]
       exact List.map_congr_left fun a ha => ih a ha fun m hm =>
         h m (by simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨a, ha, hm⟩)
@@ -102,7 +102,7 @@ theorem subst_eq_self_metaVar {σ : TermMetaId → Sig.GTermPattern} :
   | fresh _ | const _ => intro _ m hm; simp at hm
   | func f args ih =>
       intro h m hm
-      simp only [GTermPattern.subst_func, GTermPattern.func.injEq, true_and] at h
+      simp only [GTermPattern.subst_func, GTerm.func.injEq, true_and] at h
       simp only [GTermPattern.metas_func, List.mem_flatMap] at hm
       obtain ⟨a, ha, hma⟩ := hm
       exact ih a ha (eq_of_map_eq_self h a ha) m hma
@@ -128,7 +128,7 @@ theorem resolveN_func (defs : List (TermMetaId × Sig.GTermPattern)) (f : Sig.Fu
       simp only [resolveN, GTermPattern.subst_func]
       split
       · exact ⟨as, rfl, rfl⟩
-      · obtain ⟨bs, h, hl⟩ := resolveN_func defs f n (as.map (GTermPattern.subst (defsSubst defs)))
+      · obtain ⟨bs, h, hl⟩ := resolveN_func defs f n (as.map (GTerm.subst (defsSubst defs)))
         exact ⟨bs, h, by simp [hl]⟩
 
 /-! ## The relation of definitions -/

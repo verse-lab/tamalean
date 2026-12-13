@@ -154,7 +154,7 @@ theorem swap_premise :
   simp only [GStep.premise, AttackerRules.kdTheory, hrule, kdTheoryRule_premises_zero ha,
     kdTheoryRule_premises_one ha, List.map_cons, List.map_nil]
   rw [Multiset.coe_eq_coe]
-  simp only [GFactPattern.evalT, GFactPattern.eval, GTermPattern.eval, swapArgs]
+  simp only [GFactPattern.evalT, GFact.eval, GTerm.eval, swapArgs]
   exact List.Perm.swap _ _ _
 
 omit ha in
@@ -170,7 +170,7 @@ theorem swap_conclusion (hc : f ∈ st.theory.commutative) :
                valuation := swapArgs st.valuation } : GStep Sig).conclusion = st.conclusion := by
   simp only [GStep.conclusion, AttackerRules.kdTheory, hrule, kdTheoryRule_conclusions ha,
     List.map_cons, List.map_nil, GFactPattern.evalT, st.theory.normFact_eq]
-  simp only [GFactPattern.eval, GTermPattern.eval, GTermPattern.evalList, swapArgs,
+  simp only [GFact.eval, GTerm.eval, GTerm.evalList, swapArgs,
     GFact.mapTerms]
   simp [st.theory.commutative_sound f hc]
 

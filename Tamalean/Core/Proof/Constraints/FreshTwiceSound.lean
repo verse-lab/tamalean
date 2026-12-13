@@ -73,8 +73,8 @@ theorem node_freshTaken_count_le (registry : GRuleRegistry Sig) [RegistryCarrier
     | Fr t =>
         have hfact := node_fact registry.theory hag (.Fr t) (Node.mem_params_of_premise hF)
         rw [← hfact]
-        simp [GFactPattern.subst, GFactPattern.evalT, registry.theory.normFact_eq,
-          GFactPattern.eval, GFact.mapTerms]
+        simp [GFact.subst, GFactPattern.evalT, registry.theory.normFact_eq,
+          GFact.eval, GFact.mapTerms]
     | In _ | Out _ | KD _ | KU _ | K _ | ProtoFact _ _ => rfl
   rw [hmap]
   refine Nat.le_trans (count_filterMap_le (g := (·.evalT registry.theory

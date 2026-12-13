@@ -200,7 +200,7 @@ theorem secret_s_checker : secretFormula.Holds registry₀ := by
   intro s _ i hS
   rintro ⟨j, hK⟩
   simp [TermValuation.set, TimeValuation.set, registry₀.theory.normTerm_idempotent,
-    GActionPattern.evalT, GTheory.normAction_eq, GActionPattern.eval, GAction.mapTerms] at hS hK
+    GActionPattern.evalT, GTheory.normAction_eq, GAction.eval, GAction.mapTerms] at hS hK
   -- the step that logged `Secret` is `R`, which consumed `Fr` of the secret: a fresh name
   obtain ⟨hi, hmemS, hruleS, -, s₁, hpreS, hpremS⟩ := actionAtIdx_origin htr hS
   have hR := protoAction_emitter split₀ hruleS hmemS
@@ -225,11 +225,11 @@ theorem secret_s_checker : secretFormula.Holds registry₀ := by
     have h := List.all_eq_true.mp (List.all_eq_true.mp k_logged_isend _ hruleK) ap hap
     cases ap with
     | K p => simpa using h
-    | _ => simp [GActionPattern.evalT, GTheory.normAction_eq, GActionPattern.eval,
+    | _ => simp [GActionPattern.evalT, GTheory.normAction_eq, GAction.eval,
         GAction.mapTerms] at hev
   rw [GStep.label, hisend] at hmemK
   simp [AttackerRules.isend, GTermPattern.x, GTermPattern.x_id, hthj, GActionPattern.evalT,
-    GTheory.normAction_eq, GActionPattern.eval, GAction.mapTerms] at hmemK
+    GTheory.normAction_eq, GAction.eval, GAction.mapTerms] at hmemK
   have hKU : GFact.KU (N s) ∈ (dt[j]'hj).premise := by
     rw [GStep.mem_premise, hisend]
     exact ⟨.KU GTermPattern.x, by simp [AttackerRules.isend], by

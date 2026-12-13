@@ -135,10 +135,10 @@ theorem actionPath?_subst_isSome (arg : Sig.FunSym → Bool) {σ : TermMetaId �
     (actionPath? arg x (A.subst σ)).isSome = (actionPath? arg x A).isSome := by
   cases A with
   | Fresh t | K t | KU t =>
-      simp only [GActionPattern.subst, actionPath?_isSome]
+      simp only [GAction.subst, actionPath?_isSome]
       exact argwisePath?_subst_isSome arg hx t h
   | ProtoAction a args =>
-      simp only [GActionPattern.subst, actionPath?_isSome, List.any_map]
+      simp only [GAction.subst, actionPath?_isSome, List.any_map]
       refine any_congr_mem fun t ht => argwisePath?_subst_isSome arg hx t fun y hy => h y ?_
       simp only [GActionPattern.metas_ProtoAction, List.mem_flatMap]
       exact ⟨t, ht, hy⟩

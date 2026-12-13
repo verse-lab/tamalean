@@ -289,13 +289,13 @@ theorem actOpenEq_sound (T : GTheory Sig) (tv : Sig.TermValuation)
   unfold GActionPattern.evalT
   rw [T.normAction_eq, T.normAction_eq]
   cases A <;> cases B <;> simp only [actOpenEq, reduceCtorEq] at h
-  case Fresh.Fresh a b => simp [GActionPattern.eval, GAction.mapTerms, harg h]
-  case K.K a b => simp [GActionPattern.eval, GAction.mapTerms, harg h]
-  case KU.KU a b => simp [GActionPattern.eval, GAction.mapTerms, harg h]
+  case Fresh.Fresh a b => simp [GAction.eval, GAction.mapTerms, harg h]
+  case K.K a b => simp [GAction.eval, GAction.mapTerms, harg h]
+  case KU.KU a b => simp [GAction.eval, GAction.mapTerms, harg h]
   case ProtoAction.ProtoAction x as y bs =>
     simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq, List.all_eq_true] at h
     obtain ⟨⟨rfl, hlen⟩, hall⟩ := h
-    simp only [GActionPattern.eval, GAction.mapTerms, List.map_map, GAction.ProtoAction.injEq,
+    simp only [GAction.eval, GAction.mapTerms, List.map_map, GAction.ProtoAction.injEq,
       true_and]
     exact map_eq_of_zip _ _ hlen (fun ab hab => harg (hall ab hab))
 

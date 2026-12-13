@@ -382,7 +382,7 @@ theorem entryCases_cover (registry : GRuleRegistry Sig) [RegistryCarrier registr
           | KD _ | K _ | In _ | Out _ | Fr _ | ProtoFact _ _ =>
               rw [hthy] at hF'eq
               simp [GFactPattern.evalT, registry.theory.normFact_eq, GFact.mapTerms,
-                GFactPattern.eval] at hF'eq
+                GFact.eval] at hF'eq
   -- the valuation: the use's terms below `k`, the site's values from `?k`, the step's from `?c0`
   set c0 := k + Node.paramCeil R with hc0
   set ρ := (dt[pt]'hpt).valuation with hρ
@@ -555,6 +555,7 @@ theorem graphSource_goalCoversOn (registry : GRuleRegistry Sig) [RegistryCarrier
   obtain ⟨n, hn⟩ : ∃ n, registry.theory.normTerm ((u.termOf ⟨0⟩).eval tv) = .fresh n := by
     revert hfresh
     cases registry.theory.normTerm ((u.termOf ⟨0⟩).eval tv) with
+    | metaVar e => exact e.elim
     | fresh n => intro _; exact ⟨n, rfl⟩
     | const _ => intro h; simp [GTerm.IsFresh] at h
     | func _ _ => intro h; simp [GTerm.IsFresh] at h
@@ -704,6 +705,7 @@ theorem collapseLaw_groundArgwise (R : RTheory Sig.toGTermSignature)
       (.func f args) = .fresh n := by
     revert hfr
     cases (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).normTerm (.func f args) with
+    | metaVar e => exact e.elim
     | fresh n => intro _; exact ⟨n, rfl⟩
     | const _ => intro h; simp [GTerm.IsFresh] at h
     | func _ _ => intro h; simp [GTerm.IsFresh] at h

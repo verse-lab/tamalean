@@ -205,7 +205,7 @@ theorem all_varsArgwise_eq {E V : List TermMetaId} (hV : ∀ v ∈ V, v ∈ E) :
 
 theorem listAgree_flatMap_metas {E : List TermMetaId} :
     ∀ {ps ps' : List Sig.GTermPattern}, List.Forall₂ (PatAgree arg E) ps ps' →
-      ListAgree E (ps.flatMap GTermPattern.metas) (ps'.flatMap GTermPattern.metas)
+      ListAgree E (ps.flatMap GTerm.metas) (ps'.flatMap GTerm.metas)
   | [], [], .nil => ListAgree.refl _ _
   | _ :: _, _ :: _, .cons h hs => by
       intro u hu
@@ -240,8 +240,8 @@ theorem ActAgree.guardKind {E : List TermMetaId} {G G' : GActionPattern Sig}
   cases G <;> cases G' <;> simp only [ActAgree] at h <;> rfl
 
 theorem metas_eq_termArgs (G : GActionPattern Sig) :
-    G.metas = G.termArgs.flatMap GTermPattern.metas := by
-  cases G <;> simp [GActionPattern.metas, GActionPattern.termArgs]
+    G.metas = G.termArgs.flatMap GTerm.metas := by
+  cases G <;> simp [GAction.metas, GActionPattern.termArgs]
 
 theorem ActAgree.metas {E : List TermMetaId} {G G' : GActionPattern Sig}
     (h : ActAgree arg E G G') : ListAgree E G.metas G'.metas := by

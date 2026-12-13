@@ -87,6 +87,9 @@ end GTerm
 
 namespace GTermPattern
 
+open Tamalean.Spec.GTerm (eval evalList metas metasList subst wellFormed wellFormedList
+  constructorOnly constructorOnlyList)
+
 @[simp] theorem freshFreeList_eq (ps : List (GTermPattern TSig)) :
     freshFreeList ps = ps.all freshFree := by
   induction ps with
@@ -94,8 +97,8 @@ namespace GTermPattern
   | cons p ps ih => simp [freshFreeList, ih]
 
 @[simp] theorem freshFree_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
-    (GTermPattern.func f args).freshFree = args.all freshFree := by
-  rw [show (GTermPattern.func f args).freshFree = freshFreeList args from rfl,
+    GTermPattern.freshFree (GTermPattern.func f args) = args.all freshFree := by
+  rw [show GTermPattern.freshFree (GTermPattern.func f args) = freshFreeList args from rfl,
     freshFreeList_eq]
 
 /-- Replacing fresh atoms commutes with evaluating a pattern that has none: the replacement
@@ -133,8 +136,8 @@ theorem eval_substFresh (σ : Nat → GTerm TSig) (tv : TermValuation TSig) :
   | cons p ps ih => simp [freshBelowList, ih]
 
 @[simp] theorem freshBelow_func (bound : Nat) (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
-    (GTermPattern.func f args).freshBelow bound = args.all (freshBelow bound) := by
-  rw [show (GTermPattern.func f args).freshBelow bound = freshBelowList bound args from rfl,
+    GTermPattern.freshBelow bound (GTermPattern.func f args) = args.all (freshBelow bound) := by
+  rw [show GTermPattern.freshBelow bound (GTermPattern.func f args) = freshBelowList bound args from rfl,
     freshBelowList_eq]
 
 theorem freshCeil_le_of_mem {p : GTermPattern TSig} :
@@ -240,6 +243,9 @@ open Tamalean.Core
 variable {TSig : GTermSignature}
 
 namespace GTermPattern
+
+open Tamalean.Spec.GTerm (eval evalList metas metasList subst wellFormed wellFormedList
+  constructorOnly constructorOnlyList)
 
 @[simp] theorem encodeList_eq (ps : List (GTermPattern TSig)) :
     encodeList ps = ps.map encode := by

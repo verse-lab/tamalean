@@ -123,19 +123,23 @@ partial def collectObsPatterns (e : Expr) (acc : Array Expr := #[]) :
 -- Valuation recovery (match plan patterns against the observed actions)
 -- ----------------------------------------------------------------------------
 
+/-- The type of the variables of a ground term, and of a pattern. -/
+private def groundE : Expr := mkConst ``Empty
+private def metaE : Expr := mkConst ``TermMetaId
+
 /-- Match a (reduced) `GTermPattern` `Expr` against a concrete `GTerm`, collecting
 the bindings `metaId ↦ term` it induces.  Recurses through `func` patterns (e.g.
 the nested `⟨⟨I,R⟩,n⟩` pairs of the `Running` query) so the metas buried inside
 structured arguments are recovered. -/
 private partial def collectTermBinds (pat term : Expr) : MetaM (Array (Nat × Expr)) := do
   match (← whnf pat).getAppFnArgs with
-  | (``GTermPattern.metaVar, args) =>
+  | (``GTerm.metaVar, args) =>
     let idExpr ← whnf args[args.size - 1]!
     let valExpr := idExpr.getAppArgs.back!
     match ← Lean.Meta.getNatValue? (← whnf valExpr) with
     | some k => return #[(k, term)]
     | none => throwError "check: non-literal meta index{indentExpr idExpr}"
-  | (``GTermPattern.func, pargs) =>
+  | (``GTerm.func, pargs) =>
     -- `func f argPats` against `GTerm.func f args`: recurse element-wise
     let argPats ← getListExprs pargs.back!
     match (← whnf term).getAppFnArgs with
@@ -160,12 +164,12 @@ def collectActionBinds (pat observed : Expr) : MetaM (Array (Nat × Expr)) := do
 
 /-- Build `qv := fun id => [t₀, t₁, …].getD id.val (.const "")` from a binding map. -/
 def buildReplayQv (tsig : Expr) (binds : Array (Nat × Expr)) : MetaM Expr := do
-  let dflt ← mkAppOptM ``GTerm.const #[some tsig, some (mkStrLit "")]
+  let dflt ← mkAppOptM ``GTerm.const #[some tsig, some groundE, some (mkStrLit "")]
   let size := binds.foldl (fun m (k, _) => max m (k + 1)) 0
   let mut elems : Array Expr := Array.replicate size dflt
   for (k, t) in binds do
     elems := elems.set! k t
-  let valList ← mkListLit (← mkAppM ``GTerm #[tsig]) elems.toList
+  let valList ← mkListLit (mkApp2 (mkConst ``GTerm) tsig groundE) elems.toList
   withLocalDeclD `id (mkConst ``TermMetaId) fun idVar => do
     let idVal ← mkAppM ``TermMetaId.val #[idVar]
     mkLambdaFVars #[idVar] (← mkAppM ``List.getD #[valList, idVal, dflt])
@@ -221,17 +225,17 @@ private partial def reflectTermPat (tsig : Expr) (binds : Array (Nat × Expr)) (
   for (k, t) in binds do
     if ← isDefEq e t then
       let mid ← mkAppM ``TermMetaId.mk #[mkNatLit k]
-      return ← mkAppOptM ``GTermPattern.metaVar #[some tsig, some mid]
+      return ← mkAppOptM ``GTerm.metaVar #[some tsig, some metaE, some mid]
   match (← whnf e).getAppFnArgs with
-  | (``GTerm.func, #[_, f, args]) =>
+  | (``GTerm.func, #[_, _, f, args]) =>
     let elems ← getListExprs args
     let pats ← elems.mapM (reflectTermPat tsig binds)
     let patList ← mkListLit (← mkAppM ``GTermPattern #[tsig]) pats.toList
-    mkAppOptM ``GTermPattern.func #[some tsig, some f, some patList]
+    mkAppOptM ``GTerm.func #[some tsig, some metaE, some f, some patList]
   | _ =>
     match e.getAppFnArgs with
-    | (``GTerm.fresh, #[_, n]) => mkAppOptM ``GTermPattern.fresh #[some tsig, some n]
-    | (``GTerm.const, #[_, s]) => mkAppOptM ``GTermPattern.const #[some tsig, some s]
+    | (``GTerm.fresh, #[_, _, n]) => mkAppOptM ``GTerm.fresh #[some tsig, some metaE, some n]
+    | (``GTerm.const, #[_, _, s]) => mkAppOptM ``GTerm.const #[some tsig, some metaE, some s]
     | _ => mkAppM ``GTerm.toPattern #[e]
 
 /-- Reflect a concrete `GAction` `Expr` into a `GActionPattern` `Expr`, matching
@@ -241,17 +245,17 @@ private def reflectActionPat (sig tsig : Expr) (binds : Array (Nat × Expr)) (e 
     MetaM Expr := do
   let actionSig ← mkAppM ``GProtocolSignature.toGActionSignature #[sig]
   match (← whnf e).getAppFnArgs with
-  | (``GAction.Fresh, #[_, t]) =>
-    mkAppOptM ``GActionPattern.Fresh #[some actionSig, some (← reflectTermPat tsig binds t)]
-  | (``GAction.K, #[_, t]) =>
-    mkAppOptM ``GActionPattern.K #[some actionSig, some (← reflectTermPat tsig binds t)]
-  | (``GAction.KU, #[_, t]) =>
-    mkAppOptM ``GActionPattern.KU #[some actionSig, some (← reflectTermPat tsig binds t)]
-  | (``GAction.ProtoAction, #[_, a, args]) =>
+  | (``GAction.Fresh, #[_, _, t]) =>
+    mkAppOptM ``GAction.Fresh #[some actionSig, some metaE, some (← reflectTermPat tsig binds t)]
+  | (``GAction.K, #[_, _, t]) =>
+    mkAppOptM ``GAction.K #[some actionSig, some metaE, some (← reflectTermPat tsig binds t)]
+  | (``GAction.KU, #[_, _, t]) =>
+    mkAppOptM ``GAction.KU #[some actionSig, some metaE, some (← reflectTermPat tsig binds t)]
+  | (``GAction.ProtoAction, #[_, _, a, args]) =>
     let elems ← getListExprs args
     let pats ← elems.mapM (reflectTermPat tsig binds)
     let patList ← mkListLit (← mkAppM ``GTermPattern #[tsig]) pats.toList
-    mkAppOptM ``GActionPattern.ProtoAction #[some actionSig, some a, some patList]
+    mkAppOptM ``GAction.ProtoAction #[some actionSig, some metaE, some a, some patList]
   | _ => throwError "check: unsupported consequent action{indentExpr e}"
 
 /-- Prove `pat.eval qv = observed` (an `eval` equation) by discharging a fresh
@@ -262,7 +266,7 @@ private def proveEvalEq (lhs observed : Expr) : MetaM Expr := do
   let goalTy ← mkEq lhs observed
   let mv ← mkFreshExprMVar goalTy
   let (rem, _) ← Lean.Elab.runTactic mv.mvarId!
-    (← `(tactic| simp [GActionPattern.eval, GFactPattern.eval, GTermPattern.eval, List.getD,
+    (← `(tactic| simp [GAction.eval, GFact.eval, GTerm.eval, List.getD,
       TermValuation.set]))
   unless rem.isEmpty do
     throwError "check: could not prove the eval equation{indentExpr goalTy}"
@@ -454,7 +458,7 @@ private partial def reflectFormula (sig tsig registry dt : Expr)
           ensureAbstracted "∃ (timepoint)" xs bodyF
           mkAppOptM ``TraceFormula.exT #[some sig, some slot, some bodyF]
       else
-        let termTy ← mkAppM ``GTerm #[tsig]
+        let termTy := mkApp2 (mkConst ``GTerm) tsig groundE
         unless ← isDefEq dom termTy do
           throwError "check: unsupported existential quantifier domain{indentExpr dom}"
         let mid ← mkAppM ``TermMetaId.mk #[mkNatLit nextTerm]
@@ -477,7 +481,7 @@ private partial def reflectFormula (sig tsig registry dt : Expr)
                 ensureAbstracted "∀ (timepoint)" #[i] bodyF
                 mkAppOptM ``TraceFormula.allT #[some sig, some slot, some bodyF]
             else
-              let termTy ← mkAppM ``GTerm #[tsig]
+              let termTy := mkApp2 (mkConst ``GTerm) tsig groundE
               unless ← isDefEq dom termTy do
                 throwError "check: unsupported universal quantifier domain{indentExpr dom}"
               let mid ← mkAppM ``TermMetaId.mk #[mkNatLit nextTerm]
@@ -506,8 +510,8 @@ private def proveFormulaEvalIff (registry formula dt qv iv shallow : Expr) : Met
     (← `(tactic| simp [$(mkCIdent `Tamalean.Spec.TraceFormula.evalT):term,
       $(mkCIdent `Tamalean.Core.FormulaAtom.evalT):term,
       $(mkCIdent `Tamalean.Core.GRuleRegistry.actionAtIdx):term,
-      GActionPattern.evalT, GActionPattern.eval,
-      GTermPattern.evalT, GTermPattern.eval, VarSort.ok, TimeValuation.set,
+      GActionPattern.evalT, GAction.eval,
+      GTermPattern.evalT, GTerm.eval, VarSort.ok, TimeValuation.set,
       TermValuation.set, List.getD, Nat.not_lt,
       $(mkCIdent `Tamalean.Core.GTheory.TermEq):term]))
   unless rem.isEmpty do
@@ -1283,7 +1287,7 @@ private def unfoldInterpreter (g : MVarId) : TacticM MVarId := do
   try
     let (gs, _) ← Lean.Elab.runTactic g (← `(tactic|
       simp only [$(mkCIdent `Tamalean.Spec.TraceFormula.evalT):term,
-        GActionPattern.evalT, GActionPattern.eval,
+        GActionPattern.evalT, GAction.eval,
         GTermPattern.evalT, GTermPattern.eval_metaVar, GTermPattern.eval_fresh,
         GTermPattern.eval_const, GTerm.eval_toPattern, GTermPattern.eval_func, List.map_cons,
         List.map_nil, VarSort.ok,
@@ -1469,7 +1473,7 @@ def reflectSeed (tactic : String) (g2 : MVarId) (fvars : Array FVarId) (hAnd : F
   let mut seedPats := obsPats
   if !directMatch then
     binds := #[]
-    let termTy ← mkAppM ``GTerm #[tsig]
+    let termTy := mkApp2 (mkConst ``GTerm) tsig groundE
     let mut nextId := 0
     for f in fvars do
       if ← isDefEq (← whnfR (← f.getType)) termTy then
@@ -1493,7 +1497,7 @@ def reflectSeed (tactic : String) (g2 : MVarId) (fvars : Array FVarId) (hAnd : F
   let mut obsRw : Array Expr := #[]
   let mut obsCons : Array Expr := #[]
   for pat in seedPats, h in obs, k in [0:seedPats.size] do
-    let aEval ← mkAppM ``GActionPattern.eval #[pat, qv]
+    let aEval ← mkAppM ``GAction.eval #[pat, qv]
     let hAeq ← proveEvalEq aEval observeds[k]!
     obsRw := obsRw.push (← rewriteWith g2 h (← mkAppM ``Eq.symm #[hAeq]))
     let slot ← mkAppM ``TimeMetaId.mk #[mkNatLit ante.obsSlots[k]!]

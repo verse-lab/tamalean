@@ -232,6 +232,7 @@ theorem weight_expTop (S : Symbols TSig) (hw : TermWeight w) (b e : GTerm TSig) 
     omega
   simp only [hn, ↓reduceIte]
   cases b with
+  | metaVar e => exact e.elim
   | fresh _ => exact Nat.le_refl _
   | const _ => exact Nat.le_refl _
   | func g args =>

@@ -862,48 +862,51 @@ private def symAt (sc : SymCtx) (tag : Nat) (tbl : Expr) (i : Nat) : MetaM Expr 
 
 private def timeE (n : Nat) : Expr := mkApp (mkConst ``TimeMetaId.mk) (natE n)
 private def termIdE (n : Nat) : Expr := mkApp (mkConst ``TermMetaId.mk) (natE n)
+/-- The type of the variables of a ground term, and of a pattern. -/
+private def groundE : Expr := mkConst ``Empty
+private def metaE : Expr := mkConst ``TermMetaId
 
 private partial def termE (sc : SymCtx) : Checker.TermD → MetaM Expr
-  | .fresh n => return mkAppN (mkConst ``GTerm.fresh) #[sc.tsig, natE n]
-  | .const s => return mkAppN (mkConst ``GTerm.const) #[sc.tsig, mkStrLit s]
+  | .fresh n => return mkAppN (mkConst ``GTerm.fresh) #[sc.tsig, groundE, natE n]
+  | .const s => return mkAppN (mkConst ``GTerm.const) #[sc.tsig, groundE, mkStrLit s]
   | .func f args => do
       let fE ← symAt sc 0 sc.funs f
       let asE ← args.mapM (termE sc)
       return mkAppN (mkConst ``GTerm.func)
-        #[sc.tsig, fE, listE (mkApp (mkConst ``GTerm) sc.tsig) asE]
+        #[sc.tsig, groundE, fE, listE (mkApp2 (mkConst ``GTerm) sc.tsig groundE) asE]
 
 /-- A term pattern the search returns, rebuilt as a literal term. -/
 partial def patE (sc : SymCtx) : Checker.PatD → MetaM Expr
-  | .metaVar n => return mkAppN (mkConst ``GTermPattern.metaVar) #[sc.tsig, termIdE n]
-  | .fresh n => return mkAppN (mkConst ``GTermPattern.fresh) #[sc.tsig, natE n]
-  | .const s => return mkAppN (mkConst ``GTermPattern.const) #[sc.tsig, mkStrLit s]
+  | .metaVar n => return mkAppN (mkConst ``GTerm.metaVar) #[sc.tsig, metaE, termIdE n]
+  | .fresh n => return mkAppN (mkConst ``GTerm.fresh) #[sc.tsig, metaE, natE n]
+  | .const s => return mkAppN (mkConst ``GTerm.const) #[sc.tsig, metaE, mkStrLit s]
   | .func f args => do
       let fE ← symAt sc 0 sc.funs f
       let asE ← args.mapM (patE sc)
-      return mkAppN (mkConst ``GTermPattern.func)
-        #[sc.tsig, fE, listE (mkApp (mkConst ``GTermPattern) sc.tsig) asE]
+      return mkAppN (mkConst ``GTerm.func)
+        #[sc.tsig, metaE, fE, listE (mkApp (mkConst ``GTermPattern) sc.tsig) asE]
 
 private def patsE (sc : SymCtx) (ps : List Checker.PatD) : MetaM Expr := do
   return listE (mkApp (mkConst ``GTermPattern) sc.tsig) (← ps.mapM (patE sc))
 
 private def factE (sc : SymCtx) : Checker.FactD → MetaM Expr
-  | .In t => do return mkAppN (mkConst ``GFactPattern.In) #[sc.sig, ← patE sc t]
-  | .Out t => do return mkAppN (mkConst ``GFactPattern.Out) #[sc.sig, ← patE sc t]
-  | .Fr t => do return mkAppN (mkConst ``GFactPattern.Fr) #[sc.sig, ← patE sc t]
-  | .KD t => do return mkAppN (mkConst ``GFactPattern.KD) #[sc.sig, ← patE sc t]
-  | .KU t => do return mkAppN (mkConst ``GFactPattern.KU) #[sc.sig, ← patE sc t]
-  | .K t => do return mkAppN (mkConst ``GFactPattern.K) #[sc.sig, ← patE sc t]
+  | .In t => do return mkAppN (mkConst ``GFact.In) #[sc.sig, metaE, ← patE sc t]
+  | .Out t => do return mkAppN (mkConst ``GFact.Out) #[sc.sig, metaE, ← patE sc t]
+  | .Fr t => do return mkAppN (mkConst ``GFact.Fr) #[sc.sig, metaE, ← patE sc t]
+  | .KD t => do return mkAppN (mkConst ``GFact.KD) #[sc.sig, metaE, ← patE sc t]
+  | .KU t => do return mkAppN (mkConst ``GFact.KU) #[sc.sig, metaE, ← patE sc t]
+  | .K t => do return mkAppN (mkConst ``GFact.K) #[sc.sig, metaE, ← patE sc t]
   | .proto s args => do
-      return mkAppN (mkConst ``GFactPattern.ProtoFact)
-        #[sc.sig, ← symAt sc 1 sc.facts s, ← patsE sc args]
+      return mkAppN (mkConst ``GFact.ProtoFact)
+        #[sc.sig, metaE, ← symAt sc 1 sc.facts s, ← patsE sc args]
 
 private def actE (sc : SymCtx) : Checker.ActD → MetaM Expr
-  | .fresh t => do return mkAppN (mkConst ``GActionPattern.Fresh) #[sc.actionSig, ← patE sc t]
-  | .k t => do return mkAppN (mkConst ``GActionPattern.K) #[sc.actionSig, ← patE sc t]
-  | .ku t => do return mkAppN (mkConst ``GActionPattern.KU) #[sc.actionSig, ← patE sc t]
+  | .fresh t => do return mkAppN (mkConst ``GAction.Fresh) #[sc.actionSig, metaE, ← patE sc t]
+  | .k t => do return mkAppN (mkConst ``GAction.K) #[sc.actionSig, metaE, ← patE sc t]
+  | .ku t => do return mkAppN (mkConst ``GAction.KU) #[sc.actionSig, metaE, ← patE sc t]
   | .proto a args => do
-      return mkAppN (mkConst ``GActionPattern.ProtoAction)
-        #[sc.actionSig, ← symAt sc 2 sc.actions a, ← patsE sc args]
+      return mkAppN (mkConst ``GAction.ProtoAction)
+        #[sc.actionSig, metaE, ← symAt sc 2 sc.actions a, ← patsE sc args]
 
 private def atomE (sc : SymCtx) : Checker.AtomD → MetaM Expr
   | .action A i => do
@@ -2301,13 +2304,13 @@ private def ctorSuffix? (sym : Expr) : MetaM (Option Name) := do
 /-- The name of a fact pattern's head: the registry's display name. -/
 private def factHeadName (F : Expr) : MetaM (Option Name) := do
   match_expr (← whnfR F) with
-  | GFactPattern.In _ _ => return some `In
-  | GFactPattern.Out _ _ => return some `Out
-  | GFactPattern.Fr _ _ => return some `Fr
-  | GFactPattern.KU _ _ => return some `KU
-  | GFactPattern.KD _ _ => return some `KD
-  | GFactPattern.K _ _ => return some `K
-  | GFactPattern.ProtoFact sig sym _ => do
+  | GFact.In _ _ _ => return some `In
+  | GFact.Out _ _ _ => return some `Out
+  | GFact.Fr _ _ _ => return some `Fr
+  | GFact.KU _ _ _ => return some `KU
+  | GFact.KD _ _ _ => return some `KD
+  | GFact.K _ _ _ => return some `K
+  | GFact.ProtoFact sig _ sym _ => do
       match ← evalString? (← mkAppM ``GProtocolSignature.factName #[sig, sym]) with
       | some s => return some (Name.mkSimple s)
       | none => ctorSuffix? sym
@@ -2316,10 +2319,10 @@ private def factHeadName (F : Expr) : MetaM (Option Name) := do
 /-- The name of an action pattern's head: the registry's display name. -/
 private def actionHeadName (A : Expr) : MetaM (Option Name) := do
   match_expr (← whnfR A) with
-  | GActionPattern.Fresh _ _ => return some `FreshBuiltin
-  | GActionPattern.K _ _ => return some `K
-  | GActionPattern.KU _ _ => return some `KU
-  | GActionPattern.ProtoAction sig sym _ => do
+  | GAction.Fresh _ _ _ => return some `FreshBuiltin
+  | GAction.K _ _ _ => return some `K
+  | GAction.KU _ _ _ => return some `KU
+  | GAction.ProtoAction sig _ sym _ => do
       match ← evalString? (← mkAppM ``GActionSignature.actionName #[sig, sym]) with
       | some s => return some (Name.mkSimple s)
       | none => ctorSuffix? sym
@@ -2444,7 +2447,7 @@ def collideCore (n : Nat) (usingStx? : Option Syntax) : TacticM Unit := do
     let idE ← mkAppM ``TermMetaId.mk #[mkNatLit n]
     let actionSig ← mkAppM ``GProtocolSignature.toGActionSignature #[sig]
     let tsig ← mkAppM ``GActionSignature.toGTermSignature #[actionSig]
-    let tE ← mkAppOptM ``GTermPattern.metaVar #[some tsig, some idE]
+    let tE ← mkAppOptM ``GTerm.metaVar #[some tsig, some (mkConst ``TermMetaId), some idE]
     let rExpr ← mkAppM ``Reduction.freshUnique #[tE]
     replaceMainGoal (CaseOutcome.goals
       (← applyReductionCore g sig registry dt ctx htr hfu rExpr
@@ -2558,7 +2561,7 @@ def PreparedSearch.run (p : PreparedSearch) : TacticM Unit := do
 
 /-- A witness the search returns, rebuilt as a literal term. -/
 private def witnessE (sc : SymCtx) (w : Search.WitnessD) : MetaM Expr := do
-  let termTy := mkApp (mkConst ``GTerm) sc.tsig
+  let termTy := mkApp2 (mkConst ``GTerm) sc.tsig groundE
   let steps ← w.mapM fun (rule, vals) => do
     return mkAppN (mkConst ``Witness.StepD.mk) #[sc.sig, natE rule, listE termTy (← vals.mapM (termE sc))]
   return listE (mkApp (mkConst ``Witness.StepD) sc.sig) steps
@@ -2604,7 +2607,7 @@ def witnessLiteral (tacticName : String) (sig registry : Expr) (w : Search.Witne
 def realizationLiteral (tacticName : String) (sig registry : Expr) (r : Search.RealizationD) :
     MetaM Expr := do
   let sc ← mkSymCtx tacticName sig registry
-  let termTy := mkApp (mkConst ``GTerm) sc.tsig
+  let termTy := mkApp2 (mkConst ``GTerm) sc.tsig groundE
   let termId := mkConst ``TermMetaId
   let timeId := mkConst ``TimeMetaId
   let nat := mkConst ``Nat

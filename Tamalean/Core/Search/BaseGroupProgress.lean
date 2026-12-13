@@ -329,8 +329,8 @@ theorem openEq_comm (T : GTheory Sig) (p q : Sig.GTermPattern) : openEq T p q = 
 theorem eq_metaVar_of_mem_metas {a : Sig.GTermPattern} (hf : ∀ f as, a ≠ .func f as)
     {m : TermMetaId} (h : m ∈ a.metas) : a = .metaVar m := by
   cases a with
-  | metaVar x => simp [GTermPattern.metas] at h; rw [h]
-  | fresh _ | const _ => simp [GTermPattern.metas] at h
+  | metaVar x => simp [GTerm.metas] at h; rw [h]
+  | fresh _ | const _ => simp [GTerm.metas] at h
   | func f as => exact absurd rfl (hf f as)
 
 /-- **A metavariable or a name is in normal form under every carrier** (`evalNormal`). -/
@@ -346,8 +346,8 @@ theorem resolveN_of_not_func {defs : List (TermMetaId × Sig.GTermPattern)} {a :
     resolveN defs (defs.length + 1) a = a := by
   cases a with
   | metaVar m =>
-      simp [resolveN, GTermPattern.subst,
-        defsSubst_of_hasDef_eq_false (ha m (by simp [GTermPattern.metas]))]
+      simp [resolveN, GTerm.subst,
+        defsSubst_of_hasDef_eq_false (ha m (by simp [GTerm.metas]))]
   | fresh k => exact resolveN_fresh defs k _
   | const c => exact resolveN_const defs c _
   | func f as => exact absurd rfl (hf f as)
@@ -533,10 +533,10 @@ theorem splitAtoms_noMove {registry : GRuleRegistry Sig} [RegistryCarrier regist
     intro hk
     have hk := mem_ctxEqPairs_of_mem registry.theory (eqTerm_mem_of_mem_readCtx hk)
     rcases hmv with ⟨m, rfl⟩ | ⟨m, rfl⟩
-    · have := mem_metas_of_ctxEqPairs (.inl hk) (hdef _ ha' m (by simp [GTermPattern.metas]))
+    · have := mem_metas_of_ctxEqPairs (.inl hk) (hdef _ ha' m (by simp [GTerm.metas]))
         (hdef _ hb')
       exact hne (eq_metaVar_of_mem_metas hfb this).symm
-    · have := mem_metas_of_ctxEqPairs (.inr hk) (hdef _ hb' m (by simp [GTermPattern.metas]))
+    · have := mem_metas_of_ctxEqPairs (.inr hk) (hdef _ hb' m (by simp [GTerm.metas]))
         (hdef _ ha')
       exact hne (eq_metaVar_of_mem_metas hfa this)
   have hp₂ : progresses ctx [next.case registry.theory [.formula (.atom false (.mEq a b))] ctx]
@@ -686,7 +686,7 @@ theorem sum_sizeOf_atomsP_le (G : SymbolGroup Sig.toGTermSignature) :
           split
           · have ha := ih a (by simp)
             have hb := ih b (by simp)
-            simp only [List.map_append, List.sum_append, GTermPattern.func.sizeOf_spec,
+            simp only [List.map_append, List.sum_append, GTerm.func.sizeOf_spec,
               List.cons.sizeOf_spec, List.nil.sizeOf_spec]
             omega
           · simp
@@ -694,7 +694,7 @@ theorem sum_sizeOf_atomsP_le (G : SymbolGroup Sig.toGTermSignature) :
           simp only [SymbolGroup.atomsP]
           split
           · have ha := ih a (by simp)
-            simp only [GTermPattern.func.sizeOf_spec, List.cons.sizeOf_spec,
+            simp only [GTerm.func.sizeOf_spec, List.cons.sizeOf_spec,
               List.nil.sizeOf_spec]
             omega
           · simp
@@ -722,20 +722,20 @@ theorem sum_sizeOf_atomsP_lt (G : SymbolGroup Sig.toGTermSignature)
             have ha := sum_sizeOf_atomsP_le G a
             have hb := sum_sizeOf_atomsP_le G b
             simp only [SymbolGroup.atomsP, ↓reduceIte, List.map_append, List.sum_append,
-              GTermPattern.func.sizeOf_spec, List.cons.sizeOf_spec, List.nil.sizeOf_spec]
+              GTerm.func.sizeOf_spec, List.cons.sizeOf_spec, List.nil.sizeOf_spec]
             omega
       · rw [hinv f hi] at hlen
         match args, hlen with
         | [a], _ =>
             have ha := sum_sizeOf_atomsP_le G a
-            simp only [SymbolGroup.atomsP, hi, ↓reduceIte, GTermPattern.func.sizeOf_spec,
+            simp only [SymbolGroup.atomsP, hi, ↓reduceIte, GTerm.func.sizeOf_spec,
               List.cons.sizeOf_spec, List.nil.sizeOf_spec]
             omega
       · rw [hunit] at hlen
         match args, hlen with
         | [], _ =>
             simp only [SymbolGroup.atomsP, ↓reduceIte, List.map_nil, List.sum_nil,
-              GTermPattern.func.sizeOf_spec]
+              GTerm.func.sizeOf_spec]
             omega
 
 /-- Two different members of a list are no larger than the list's sum. -/
@@ -794,7 +794,7 @@ theorem resolvedIn_of_mem_args {registry : GRuleRegistry Sig} [RegistryCarrier r
     resolvedIn registry ctx a = a := by
   simp only [resolvedIn] at h ⊢
   rw [resolveN_func_map _] at h
-  simp only [GTermPattern.func.injEq, true_and] at h
+  simp only [GTerm.func.injEq, true_and] at h
   exact eq_of_map_eq_self h a ha
 
 /-- **What an atom of the sides of an equation of the leaf has**, the sides passing the shape

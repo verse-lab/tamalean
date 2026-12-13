@@ -191,7 +191,7 @@ theorem GActionPattern.mem_metas_subst_of_mem (σ : TermMetaId → Sig.GTermPatt
   | ProtoAction s args =>
       simp only [GActionPattern.metas_ProtoAction, List.mem_flatMap] at hx
       obtain ⟨a, ha, hxa⟩ := hx
-      simp only [GActionPattern.subst, GActionPattern.metas_ProtoAction, List.mem_flatMap,
+      simp only [GAction.subst, GActionPattern.metas_ProtoAction, List.mem_flatMap,
         List.mem_map]
       exact ⟨_, ⟨a, ha, rfl⟩, GTermPattern.mem_metas_subst_of_mem σ hm a hxa⟩
 
@@ -568,10 +568,10 @@ theorem actionPath?_subst_witness {argwise : Sig.FunSym → Bool} {x k : TermMet
     (actionPath? argwise k (A.subst σ)).isSome = true := by
   cases A with
   | Fresh t | K t | KU t =>
-      simp only [actionPath?, Option.isSome_map, GActionPattern.subst] at h ⊢
+      simp only [actionPath?, Option.isSome_map, GAction.subst] at h ⊢
       exact argwisePath?_subst_witness hσ t h
   | ProtoAction a args =>
-      simp only [actionPath?, GActionPattern.subst] at h ⊢
+      simp only [actionPath?, GAction.subst] at h ⊢
       obtain ⟨b, hb, hs⟩ := (argwisePathList_isSome_iff 0 args).mp h
       exact (argwisePathList_isSome_iff 0 _).mpr
         ⟨_, List.mem_map_of_mem hb, argwisePath?_subst_witness hσ b hs⟩

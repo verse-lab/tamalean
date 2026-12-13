@@ -702,7 +702,7 @@ theorem kuFromKD_spec (hF : fresh = true → FreshFacts registry D) :
         simp only [AttackerRules.kuApplyRule, List.map_cons, List.map_nil, Multiset.mem_coe,
           List.mem_singleton, evalT_KU, GTermPattern.eval_func, GFact.KU.injEq]
         have : ((List.range (Sig.funArity h.f)).map fun i => GTermPattern.metaVar ⟨i⟩).map
-            (GTermPattern.eval · (argVal args)) = args := by
+            (GTerm.eval · (argVal args)) = args := by
           rw [harity, hlen]
           exact argPats_eval args
         simp only [constructStep] at this ⊢
@@ -1983,6 +1983,7 @@ theorem Builtin.deductionOrderEvidence_sound (registry : GRuleRegistry Sig)
       hi hj hkd hku
     refine ⟨hlt, hor.imp_right (Or.imp (fun ht => ?_) fun ht => ?_)⟩
     · cases u with
+      | metaVar e => exact e.elim
       | func f args =>
           simp only [transparentTerm, Option.isSome_iff_exists] at ht
           obtain ⟨h, hh⟩ := ht
@@ -1991,6 +1992,7 @@ theorem Builtin.deductionOrderEvidence_sound (registry : GRuleRegistry Sig)
       | fresh _ => simp [transparentTerm] at ht
       | const _ => simp [transparentTerm] at ht
     · cases u with
+      | metaVar e => exact e.elim
       | func f args => exact ⟨f, args, rfl, by simpa [nonArgwiseHead] using ht⟩
       | fresh _ => simp [nonArgwiseHead] at ht
       | const _ => simp [nonArgwiseHead] at ht

@@ -138,7 +138,7 @@ theorem GTermPattern.neverFresh_sound {TSig : GTermSignature} {p : GTermPattern 
   cases p with
   | metaVar i | fresh _ => simp [GTermPattern.neverFresh] at h
   | const c => simp [GTerm.IsFresh]
-  | func f args => simp [GTermPattern.eval, GTerm.IsFresh]
+  | func f args => simp [GTerm.eval, GTerm.IsFresh]
 
 end Tamalean.Spec
 

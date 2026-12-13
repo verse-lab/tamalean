@@ -123,8 +123,8 @@ private theorem isFunctionPattern_norm_not_fresh (T : GTheory Sig) (hfs : T.Fres
     ¬ (T.normTerm (t.eval tv)).IsFresh := by
   cases t with
   | func f args =>
-      simpa [GTermPattern.eval] using
-        T.normFunc_not_fresh hfs f (args.map (GTermPattern.eval · tv))
+      simpa [GTerm.eval] using
+        T.normFunc_not_fresh hfs f (args.map (GTerm.eval · tv))
   | metaVar _ | fresh _ | const _ => simp [isFunctionPattern] at h
 
 private theorem isConstructorFunctionPattern_norm_not_fresh (T : GTheory Sig)

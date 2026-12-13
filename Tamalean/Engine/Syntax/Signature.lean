@@ -69,13 +69,6 @@ def isK : GFact Sig → Bool
   | .K _ => true
   | _ => false
 
-/-- Fact symbols applied to the declared number of arguments, with all argument
-terms themselves well-formed. -/
-def wellFormed : GFact Sig → Bool
-  | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => t.wellFormed
-  | .ProtoFact s args =>
-    args.length == Sig.factArity s && args.all GTerm.wellFormed
-
 def toString : GFact Sig → String
   | .In t => s!"In({t})"
   | .Out t => s!"Out({t})"
@@ -97,13 +90,6 @@ end GFact
 namespace GAction
 
 variable {Sig : GActionSignature}
-
-/-- Action symbols applied to the declared number of arguments, with all
-argument terms themselves well-formed. -/
-def wellFormed : GAction Sig → Bool
-  | .Fresh t | .K t | .KU t => t.wellFormed
-  | .ProtoAction a args =>
-    args.length == Sig.actionArity a && args.all GTerm.wellFormed
 
 /-- Printed as the property DSL writes an action, except the built-in `Fresh`: it prints as
 `FreshBuiltin(t)`, since `Fresh(t)` in a lemma or a `.spthy` file is a protocol action. -/

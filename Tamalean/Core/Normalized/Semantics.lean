@@ -627,11 +627,11 @@ theorem GProtocolRule.fires_conclusion_shape {step : GProtocolRule Sig}
   | Out tp =>
       subst heval
       exact Or.inl ⟨T.normTerm (tp.eval ρ), by
-        simp [GFactPattern.evalT, GFactPattern.eval, T.normFact_eq, GFact.mapTerms]⟩
+        simp [GFactPattern.evalT, GFact.eval, T.normFact_eq, GFact.mapTerms]⟩
   | ProtoFact s args =>
       subst heval
       exact Or.inr ⟨s, args.map (fun p => T.normTerm (p.eval ρ)), by
-        simp [GFactPattern.evalT, GFactPattern.eval, T.normFact_eq, GFact.mapTerms,
+        simp [GFactPattern.evalT, GFact.eval, T.normFact_eq, GFact.mapTerms,
           List.map_map, Function.comp_def]⟩
   | In tp => simp at hcheck
   | Fr tp => simp at hcheck
@@ -653,7 +653,7 @@ theorem GProtocolRule.fires_action_shape {step : GProtocolRule Sig}
   | ProtoAction s args =>
       subst heval
       exact ⟨s, args.map (fun p => T.normTerm (p.eval ρ)), by
-        simp [GActionPattern.evalT, GActionPattern.eval, T.normAction_eq, GAction.mapTerms,
+        simp [GActionPattern.evalT, GAction.eval, T.normAction_eq, GAction.mapTerms,
           List.map_map, Function.comp_def]⟩
   | Fresh tp => simp at hcheck
   | K tp => simp at hcheck

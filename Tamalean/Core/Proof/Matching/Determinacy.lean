@@ -31,6 +31,9 @@ open Tamalean.Core
 
 namespace GTermPattern
 
+open Tamalean.Spec.GTerm (eval evalList metas metasList subst wellFormed wellFormedList
+  constructorOnly constructorOnlyList)
+
 variable {TSig : GTermSignature}
 
 mutual
@@ -70,6 +73,8 @@ end GTermPattern
 
 namespace GFactPattern
 
+open Tamalean.Spec.GFact (eval subst metas wellFormed constructorOnly)
+
 variable {Sig : GProtocolSignature}
 
 /-- Determinacy for facts. -/
@@ -89,6 +94,8 @@ theorem eval_determines (fp : GFactPattern Sig) {v₁ v₂ : Sig.TermValuation}
 end GFactPattern
 
 namespace GActionPattern
+
+open Tamalean.Spec.GAction (eval subst metas wellFormed constructorOnly)
 
 variable {Sig : GProtocolSignature}
 

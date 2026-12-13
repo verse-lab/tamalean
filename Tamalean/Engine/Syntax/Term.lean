@@ -17,8 +17,8 @@ deduction capabilities, equations such as `sdec(senc(m,k),k) = m`) are provided
 separately at the semantics layer; the framework will ship standard reusable
 theories (pairing, symmetric encryption, hashing) a protocol can opt into.
 
-Arities are a well-formedness check (`GTerm.wellFormed`), not enforced by the
-types.
+Arities are a well-formedness check (`GTerm.wellFormed`, in the specification), not enforced
+by the types.
 -/
 
 @[expose] public section
@@ -34,10 +34,14 @@ namespace GTerm
 variable {TSig : GTermSignature}
 
 -- `deriving DecidableEq` does not support nested inductives; write it manually
--- as mutual recursion with list equality.  The specification does not use it, so it is here.
+-- as mutual recursion with list equality (kernel-reduces, so `decide` works).  The
+-- specification does not use it, so it is here.  It decides ground terms and patterns alike.
 mutual
 
-def decEq : (a b : GTerm TSig) → Decidable (a = b)
+def decEq {V : Type} [DecidableEq V] : (a b : GTerm TSig V) → Decidable (a = b)
+  | .metaVar i, .metaVar j =>
+    if h : i = j then isTrue (h ▸ rfl)
+    else isFalse (fun heq => by injection heq; contradiction)
   | .fresh n, .fresh m =>
     if h : n = m then isTrue (h ▸ rfl)
     else isFalse (fun heq => by injection heq; contradiction)
@@ -50,14 +54,20 @@ def decEq : (a b : GTerm TSig) → Decidable (a = b)
       | isTrue hl => isTrue (by rw [hf, hl])
       | isFalse hl => isFalse (fun heq => by injection heq; contradiction)
     else isFalse (fun heq => by injection heq; contradiction)
+  | .metaVar _, .fresh _ => isFalse (fun h => nomatch h)
+  | .metaVar _, .const _ => isFalse (fun h => nomatch h)
+  | .metaVar _, .func _ _ => isFalse (fun h => nomatch h)
+  | .fresh _, .metaVar _ => isFalse (fun h => nomatch h)
   | .fresh _, .const _ => isFalse (fun h => nomatch h)
   | .fresh _, .func _ _ => isFalse (fun h => nomatch h)
+  | .const _, .metaVar _ => isFalse (fun h => nomatch h)
   | .const _, .fresh _ => isFalse (fun h => nomatch h)
   | .const _, .func _ _ => isFalse (fun h => nomatch h)
+  | .func _ _, .metaVar _ => isFalse (fun h => nomatch h)
   | .func _ _, .fresh _ => isFalse (fun h => nomatch h)
   | .func _ _, .const _ => isFalse (fun h => nomatch h)
 
-def decEqList : (as bs : List (GTerm TSig)) → Decidable (as = bs)
+def decEqList {V : Type} [DecidableEq V] : (as bs : List (GTerm TSig V)) → Decidable (as = bs)
   | [], [] => isTrue rfl
   | a :: as, b :: bs =>
     match decEq a b, decEqList as bs with
@@ -69,7 +79,7 @@ def decEqList : (as bs : List (GTerm TSig)) → Decidable (as = bs)
 
 end
 
-instance : DecidableEq (GTerm TSig) := decEq
+instance {V : Type} [DecidableEq V] : DecidableEq (GTerm TSig V) := decEq
 
 -- Custom induction principle for the nested inductive: the `func` case gets the
 -- inductive hypothesis for every argument (the `GTermPattern.inductionOn` of
@@ -110,35 +120,6 @@ instance : DecidablePred (IsConst (TSig := TSig)) := fun t =>
   | .const _ => isTrue trivial
   | .fresh _ => isFalse id
   | .func _ _ => isFalse id
-
-mutual
-
-/-- Every function symbol is applied to the declared number of arguments. -/
-def wellFormed : GTerm TSig → Bool
-  | .fresh _ => true
-  | .const _ => true
-  | .func f args => args.length == TSig.funArity f && wellFormedList args
-
-def wellFormedList : List (GTerm TSig) → Bool
-  | [] => true
-  | t :: ts => wellFormed t && wellFormedList ts
-
-end
-
-mutual
-
-/-- No destructor symbol occurs anywhere in the term (the term cannot be or
-contain a "stuck" destructor application). -/
-def constructorOnly : GTerm TSig → Bool
-  | .fresh _ => true
-  | .const _ => true
-  | .func f args => !TSig.isDestructor f && constructorOnlyList args
-
-def constructorOnlyList : List (GTerm TSig) → Bool
-  | [] => true
-  | t :: ts => constructorOnly t && constructorOnlyList ts
-
-end
 
 mutual
 

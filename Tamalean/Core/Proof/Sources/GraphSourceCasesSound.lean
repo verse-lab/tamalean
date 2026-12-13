@@ -269,7 +269,7 @@ theorem kuStep_origin {registry : GRuleRegistry Sig} [RegistryCarrier registry]
       rw [evalT_actKU, GAction.KU.injEq] at hev
       exact ⟨hi, hrule, hside, hT, p, hap, hev⟩
   | Fresh _ | K _ | ProtoAction _ _ =>
-      simp [GActionPattern.evalT, registry.theory.normAction_eq, GActionPattern.eval,
+      simp [GActionPattern.evalT, registry.theory.normAction_eq, GAction.eval,
         GAction.mapTerms] at hev
 
 /-- **A logged `KU` is attacker knowledge right after its step**, on a valid trace of a registry

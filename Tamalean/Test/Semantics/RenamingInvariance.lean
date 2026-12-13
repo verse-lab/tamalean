@@ -499,7 +499,7 @@ example : ¬ revealsPubOtherThanB.evalT registry.theory withStuck (TraceFormula.
     GTermPattern.eval_metaVar, GTermPattern.eval_const]
   rintro ⟨t, hpub, k, ⟨hk, hm⟩, hne⟩
   rw [hlabel k hk hk] at hm
-  simp only [GActionPattern.evalT, registry.theory.normAction_eq, GActionPattern.eval,
+  simp only [GActionPattern.evalT, registry.theory.normAction_eq, GAction.eval,
     GTermPattern.eval_metaVar, TermValuation.set, ↓reduceIte,
     GAction.mapTerms, List.map_cons, List.map_nil, registry.theory.normTerm_idempotent,
     Multiset.mem_coe, List.mem_cons, GAction.ProtoAction.injEq, List.cons.injEq, and_true,

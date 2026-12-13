@@ -732,7 +732,7 @@ theorem simulate_union_step {pre : GDetailedTrace Sig} {sT sT' sF : GState Sig}
       obtain ⟨C, hC, hCe⟩ := GStep.mem_conclusion.mp h
       simp only [TextbookAttacker.fr, List.mem_singleton] at hC
       subst hC
-      simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms, knowFact] at hCe
+      simp [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms, knowFact] at hCe
     · -- `recv`: the split attacker with destructor constructions has the `KD`
       obtain ⟨blk, sF', hs, hrel', hKD, hlab⟩ := simulate_recv hok ht hrel
       refine finish blk sF' hs hrel' (fun t h => ?_) hlab
@@ -744,7 +744,7 @@ theorem simulate_union_step {pre : GDetailedTrace Sig} {sT sT' sF : GState Sig}
       obtain ⟨C, hC, hCe⟩ := GStep.mem_conclusion.mp h
       simp only [send, List.mem_singleton] at hC
       subst hC
-      simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms, knowFact] at hCe
+      simp [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms, knowFact] at hCe
     · -- `pub`: a public name
       obtain ⟨blk, sF', hs, hrel', hlab⟩ := simulate_textbook_step_of hok (.inl hA) ht hrel
       refine finish blk sF' hs hrel' (fun t h => ?_) hlab

@@ -31,6 +31,7 @@ variable {Sig : GProtocolSignature} {TSig : GTermSignature}
 /-- A public constant has no fresh name. -/
 theorem GTerm.freshFree_of_isConst {t : GTerm TSig} (h : t.IsConst) : t.freshFree = true := by
   cases t with
+  | metaVar e => exact e.elim
   | const => rfl
   | fresh => exact absurd h id
   | func => exact absurd h id
@@ -288,7 +289,7 @@ theorem noKD_spec {r : GProtocolRule Sig} (h : noKD r = true) :
 
 theorem kdClosed_spec {argwise : Sig.FunSym → Bool} {r : GProtocolRule Sig}
     (h : kdClosed argwise r = true) :
-    r.actions = [] ∧ r.conclusions.length ≤ 1 ∧ ∀ C ∈ r.conclusions, ∃ c, C = .KD c ∧
+    r.actions = [] ∧ r.conclusions.length ≤ 1 ∧ ∀ C ∈ r.conclusions, ∃ c : Sig.GTermPattern, C = .KD c ∧
       c.freshFree = true ∧ ∀ P ∈ r.premises, ∀ p, P = .KD p → ∀ m ∈ c.metas,
         m ∈ p.argwiseMetas argwise := by
   simp only [kdClosed, Bool.and_eq_true, List.isEmpty_iff, decide_eq_true_eq,
@@ -610,7 +611,7 @@ theorem constructKU_runs (hpub : AttackerRules.pub Sig ∈ registry.rules)
         simp only [AttackerRules.kuApplyRule, List.map_cons, List.map_nil, Multiset.mem_coe,
           List.mem_singleton, evalT_KU, GTermPattern.eval_func, GFact.KU.injEq]
         have hargs : ((List.range (Sig.funArity f)).map fun i => GTermPattern.metaVar ⟨i⟩).map
-            (GTermPattern.eval · (argVal args)) = args := by
+            (GTerm.eval · (argVal args)) = args := by
           rw [← hwf.1]
           exact argPats_eval args
         simp only [kuStep] at hargs ⊢

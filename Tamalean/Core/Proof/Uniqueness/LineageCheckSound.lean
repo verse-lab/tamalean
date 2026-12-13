@@ -71,9 +71,9 @@ theorem GFactPattern.evalT_congr_normTerm (T : GTheory Sig) (F : GFactPattern Si
   rw [T.normFact_eq, T.normFact_eq]
   cases F with
   | In p | Out p | Fr p | KD p | KU p | K p =>
-      simp only [GFactPattern.eval, GFact.mapTerms, h p]
+      simp only [GFact.eval, GFact.mapTerms, h p]
   | ProtoFact s args =>
-      simp only [GFactPattern.eval, GFact.mapTerms, List.map_map]
+      simp only [GFact.eval, GFact.mapTerms, List.map_map]
       exact congrArg _ (List.map_congr_left fun p _ => h p)
 
 theorem GActionPattern.evalT_congr_normTerm (T : GTheory Sig) (A : GActionPattern Sig)
@@ -84,9 +84,9 @@ theorem GActionPattern.evalT_congr_normTerm (T : GTheory Sig) (A : GActionPatter
   rw [T.normAction_eq, T.normAction_eq]
   cases A with
   | Fresh p | K p | KU p =>
-      simp only [GActionPattern.eval, GAction.mapTerms, h p]
+      simp only [GAction.eval, GAction.mapTerms, h p]
   | ProtoAction a args =>
-      simp only [GActionPattern.eval, GAction.mapTerms, List.map_map]
+      simp only [GAction.eval, GAction.mapTerms, List.map_map]
       exact congrArg _ (List.map_congr_left fun p _ => h p)
 
 /-! ### The identity law, at a valuation that is destructor-free where it matters -/
@@ -99,7 +99,7 @@ theorem GFactPattern.eval_constructorOnly_of_metas (F : GFactPattern Sig)
   | In p | Out p | Fr p | KD p | KU p | K p =>
       exact GTermPattern.destructorFree_eval p hF hρ
   | ProtoFact s args =>
-      simp only [GFactPattern.eval, GFact.constructorOnly, List.all_eq_true, List.mem_map]
+      simp only [GFact.eval, GFact.constructorOnly, List.all_eq_true, List.mem_map]
       rintro _ ⟨p, hp, rfl⟩
       refine GTermPattern.destructorFree_eval p ?_ fun m hm => hρ m ?_
       · simp only [GFactPattern.constructorOnly_ProtoFact, List.all_eq_true] at hF
@@ -115,7 +115,7 @@ theorem GActionPattern.eval_constructorOnly_of_metas (A : GActionPattern Sig)
   | Fresh p | K p | KU p =>
       exact GTermPattern.destructorFree_eval p hA hρ
   | ProtoAction a args =>
-      simp only [GActionPattern.eval, GAction.constructorOnly, List.all_eq_true, List.mem_map]
+      simp only [GAction.eval, GAction.constructorOnly, List.all_eq_true, List.mem_map]
       rintro _ ⟨p, hp, rfl⟩
       refine GTermPattern.destructorFree_eval p ?_ fun m hm => hρ m ?_
       · simp only [GActionPattern.constructorOnly_ProtoAction, List.all_eq_true] at hA

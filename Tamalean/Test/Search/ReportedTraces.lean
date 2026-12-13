@@ -67,7 +67,7 @@ theorem pub_conclusion {st : GStep Sig} (h : isPub st = true) :
   simp only [GStep.conclusion, h, AttackerRules.pub, List.map_cons, List.map_nil,
     Multiset.coe_singleton, Multiset.mem_singleton] at hf
   subst hf
-  simp [GFactPattern.evalT, st.theory.normFact_eq, GFactPattern.eval, GFact.mapTerms]
+  simp [GFactPattern.evalT, st.theory.normFact_eq, GFact.eval, GFact.mapTerms]
 
 /-- Every step of a run fires somewhere. -/
 theorem fires_of_mem {s₀ s : GState Sig} {dt : GDetailedTrace Sig}

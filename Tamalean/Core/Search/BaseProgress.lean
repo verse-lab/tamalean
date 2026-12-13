@@ -105,7 +105,7 @@ theorem markedCover {registry : GRuleRegistry Sig} [RegistryCarrier registry]
         rcases hsv with hsv | ⟨hsv, -⟩
         · have := of_decide_eq_true hsv
           rw [hmap, hpf] at this
-          exact (GTermPattern.func.inj this).1.symm
+          exact (GTerm.func.inj this).1.symm
         · rw [hmap, hpf] at hsv
           simpa [patHead] using (of_decide_eq_true hsv).symm
       subst hh

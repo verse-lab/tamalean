@@ -399,7 +399,7 @@ theorem openEq_of_linearMove_root (hlaw : G.Law T.normTerm) {sorted defined : Te
       have hp := ((List.filter_append_perm (isGroupVar sorted) cs).map
         (fun e : Sig.GTermPattern × Int => SymbolGroup.cls T.normTerm (e.1.eval θ) ^ e.2)).prod_eq
       rw [hn, e, ← hcs, ← hp, List.map_append, List.prod_append, filter_isGroupVar_eq, hvars]
-      simp [linearOthers, GTermPattern.eval]
+      simp [linearOthers, GTerm.eval]
     -- the value of the root's term
     have hb : ∀ θ : Sig.TermValuation,
         SymbolGroup.cls T.normTerm ((linearRootTerm T G x g₀ (linearOthers sorted cs)).eval θ) =

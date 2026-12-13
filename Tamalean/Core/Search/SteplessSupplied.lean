@@ -553,9 +553,9 @@ theorem SolvedPre.not_logged_by_node (h : SolvedPre registry X cert)
   have hev := hAC _ h.unifies
   cases C with
   | KU c =>
-      simp only [GActionPattern.subst, GActionPattern.evalT, GActionPattern.eval,
+      simp only [GAction.subst, GActionPattern.evalT, GAction.eval,
         registry.theory.normAction_eq, GAction.mapTerms, GAction.KU.injEq] at hev
-      simp only [GActionPattern.subst, GActionPattern.evalT, GActionPattern.eval,
+      simp only [GAction.subst, GActionPattern.evalT, GAction.eval,
         registry.theory.normAction_eq, GAction.mapTerms, GAction.KU.injEq] at hval
       rw [hev] at hval
       have hcls := h.classRep_eq_of_ku hfaith hK hL hm hC hs₀ hval
@@ -565,7 +565,7 @@ theorem SolvedPre.not_logged_by_node (h : SolvedPre registry X cert)
       rw [hcls, hr] at hst
       exact absurd (List.find?_eq_none.mp hnone _ hst) (by simp)
   | _ =>
-      simp [GActionPattern.subst, GActionPattern.evalT, GActionPattern.eval,
+      simp [GAction.subst, GActionPattern.evalT, GAction.eval,
         registry.theory.normAction_eq, GAction.mapTerms] at hev
 
 /-- **The step of a class without a node is the attacker's derivation of the `KU` it observes**
@@ -623,7 +623,7 @@ theorem SolvedLaid.stepless_kuStep (h : SolvedLaid registry X cert)
     | KU q =>
         exact h.not_logged_by_node hfaith hK hL hau hm hnone hs₀ hrep hmX hB' (hnode.trans hBv)
     | _ =>
-        simp [GActionPattern.evalT, GActionPattern.eval, registry.theory.normAction_eq,
+        simp [GActionPattern.evalT, GAction.eval, registry.theory.normAction_eq,
           GAction.mapTerms] at hBv
 
 /-- **The `fr` in front of a class's `gen_fresh`**: the name a class without a node derives with
@@ -662,7 +662,7 @@ theorem SolvedLaid.prefix_fr (h : SolvedLaid registry X cert) {r : Nat} (hr : r 
   refine ⟨p, hp, ?_⟩
   rw [h.conclusion?_eq hst]
   obtain ⟨hfr, -⟩ := registry.theory.atomsFixed
-  simp [conclusionsOf, TextbookAttacker.fr, GFactPattern.evalT, GFactPattern.eval,
+  simp [conclusionsOf, TextbookAttacker.fr, GFactPattern.evalT, GFact.eval,
     registry.theory.normFact_eq, GFact.mapTerms, StepD.valuation, hfr]
 
 /-- **The premises of the attacker's derivation of a term**, at the position of a class whose
@@ -681,6 +681,7 @@ theorem SolvedLaid.kuStep_premise? (h : SolvedLaid registry X cert) {r : Nat}
   rw [h.premise?_eq hst] at hf
   obtain ⟨hfr, hco⟩ := registry.theory.atomsFixed
   cases t with
+  | metaVar e => exact e.elim
   | const c =>
       have := ruleIndex_spec hR
       simp only [decide_eq_true_eq] at this
@@ -696,7 +697,7 @@ theorem SolvedLaid.kuStep_premise? (h : SolvedLaid registry X cert) {r : Nat}
           simp only [List.getElem?_cons_zero, Option.some.injEq] at hf
           subst hf
           refine .inl ⟨n, rfl, rfl, ?_⟩
-          simp [GFactPattern.evalT, GFactPattern.eval, registry.theory.normFact_eq,
+          simp [GFactPattern.evalT, GFact.eval, registry.theory.normFact_eq,
             GFact.mapTerms, kuStep, StepD.valuation, hfr]
       | succ l => simp at hf
   | func g args =>
@@ -710,7 +711,7 @@ theorem SolvedLaid.kuStep_premise? (h : SolvedLaid registry X cert) {r : Nat}
       · rw [List.getElem?_range hl, Option.map_some, Option.some.injEq] at hf
         subst hf
         refine ⟨hl, ?_⟩
-        simp [GFactPattern.evalT, GFactPattern.eval, registry.theory.normFact_eq,
+        simp [GFactPattern.evalT, GFact.eval, registry.theory.normFact_eq,
           GFact.mapTerms, kuStep, StepD.valuation]
       · rw [List.getElem?_eq_none (by simpa using hl)] at hf
         cases hf
@@ -719,7 +720,7 @@ theorem SolvedLaid.kuStep_premise? (h : SolvedLaid registry X cert) {r : Nat}
 theorem ku_evalT_term {T : GTheory Sig} {u : Sig.GTermPattern} {tv : Sig.TermValuation}
     {x : Sig.GTerm} (h : (GActionPattern.KU u).evalT T tv = .KU x) :
     T.normTerm (u.eval tv) = x := by
-  simpa [GActionPattern.evalT, GActionPattern.eval, T.normAction_eq, GAction.mapTerms] using h
+  simpa [GActionPattern.evalT, GAction.eval, T.normAction_eq, GAction.mapTerms] using h
 
 /-- **A class's `gen_fresh` takes its `Fr` at no other position of the trace**: another class
 without a node that takes it derives the same name, so it observes a `KU` of the same value, in
@@ -758,7 +759,7 @@ theorem SolvedLaid.genFresh_alone (h : SolvedLaid registry X cert)
     have hf'' := hf'
     rw [h.node_premise? hm₁ hP] at hf''
     have hb : byEdge (P.subst m.σ) = true := by
-      cases P <;> simp_all [GFactPattern.subst, GFactPattern.evalT, GFactPattern.eval,
+      cases P <;> simp_all [GFact.subst, GFactPattern.evalT, GFact.eval,
         registry.theory.normFact_eq, GFact.mapTerms, byEdge]
     obtain ⟨e, he⟩ := Option.isSome_iff_exists.mp
       (SolvedLaid.edge_entry (registry := registry) (cert := cert) hsup hm₁ hP hb)
@@ -815,16 +816,16 @@ theorem SolvedLaid.genFresh_alone (h : SolvedLaid registry X cert)
           | zero =>
               have hcx : c = GTermPattern.x := by simpa [TextbookAttacker.fr] using hC.symm
               subst hcx
-              simp only [GFactPattern.evalT, GFactPattern.eval, registry.theory.normFact_eq,
+              simp only [GFactPattern.evalT, GFact.eval, registry.theory.normFact_eq,
                 GFact.mapTerms, GFact.Fr.injEq] at hCv
-              simp only [GActionPattern.evalT, GActionPattern.eval,
+              simp only [GActionPattern.evalT, GAction.eval,
                 registry.theory.normAction_eq, GAction.mapTerms, List.mem_singleton]
               exact hCv.symm
           | succ k => simp [TextbookAttacker.fr] at hC
         rw [List.contains_iff_mem.mpr hname] at htaken
         cases htaken
     | _ =>
-        simp [GFactPattern.evalT, GFactPattern.eval, registry.theory.normFact_eq,
+        simp [GFactPattern.evalT, GFact.eval, registry.theory.normFact_eq,
           GFact.mapTerms] at hCv
   · -- another class without a node: one class
     obtain ⟨u', s₀', t', rfl, hs₀', hrep', hv', -, hk'⟩ :=
@@ -874,23 +875,23 @@ theorem SolvedPre.not_concluded (h : SolvedPre registry X cert)
         refine GTermPattern.subst_congr q fun y hy => ?_
         rw [hm']
         exact inst_of_paramPatterns (Checker.Node.mem_params_of_conclusion (n := m) hC y
-          (by simpa [GFactPattern.metas] using hy))
-      simp only [GFactPattern.subst] at hCe
+          (by simpa [GFact.metas] using hy))
+      simp only [GFact.subst] at hCe
       rw [hsub] at hCe
-      simp only [View.normFact, View.resFact, resolveFact, GFactPattern.subst,
-        GFactPattern.normNode, GFactPattern.KU.injEq] at hCe
+      simp only [View.normFact, View.resFact, resolveFact, GFact.subst,
+        GFactPattern.normNode, GFact.KU.injEq] at hCe
       have hval : ∀ p, registry.theory.normTerm (p.eval (valuation registry X)) =
           registry.theory.normTerm ((normNodeTerm registry.theory
             ((leafView registry X cert).res p)).eval (openNames registry X)) := fun p => by
         rw [normTerm_eval_normNodeTerm, eval_valuation_leaf]
         rfl
-      simp only [GActionPattern.subst, GActionPattern.evalT, GActionPattern.eval,
+      simp only [GAction.subst, GActionPattern.evalT, GAction.eval,
         registry.theory.normAction_eq, GAction.mapTerms, GAction.KU.injEq]
       rw [hval, hval u]
       congr 2
       rw [View.res, resolveN_eq_subst]
       exact hCe
-  | _ => simp [View.normFact, View.resFact, resolveFact, GFactPattern.subst,
+  | _ => simp [View.normFact, View.resFact, resolveFact, GFact.subst,
       GFactPattern.normNode] at hCe
 
 /-- An `orElse` that is `none` has a first option that is `none`. -/
@@ -1115,7 +1116,7 @@ theorem SolvedPre.args_logged (h : SolvedPre registry X cert)
     rfl
   have hv₀ : (GActionPattern.KU t₀).evalT registry.theory (valuation registry X) =
       .KU (.func g (us.map fun a => registry.theory.normTerm (a.eval (openNames registry X)))) := by
-    simp only [GActionPattern.evalT, GActionPattern.eval, registry.theory.normAction_eq,
+    simp only [GActionPattern.evalT, GAction.eval, registry.theory.normAction_eq,
       GAction.mapTerms, GAction.KU.injEq]
     rw [hval, hρ₀, hρ, ← hval u, eval_valuation_leaf]
     change registry.theory.normTerm (((leafView registry X cert).res u).eval _) = _
@@ -1205,7 +1206,7 @@ theorem SolvedPre.args_logged (h : SolvedPre registry X cert)
     change (leafView registry X cert).res ((leafView registry X cert).res t₀) =
       (leafView registry X cert).res t₀ at hidem
     rw [hres₀, View.res, resolveN_func_map] at hidem
-    simp only [GTermPattern.func.injEq, true_and] at hidem
+    simp only [GTerm.func.injEq, true_and] at hidem
     exact hidem
   obtain ⟨a, hargs', hra⟩ : ∃ as : List Sig.GTermPattern,
       splitDone (Resolved.of registry (readCtx X)).res (readCtx (readCtx X)) logged
@@ -1214,7 +1215,7 @@ theorem SolvedPre.args_logged (h : SolvedPre registry X cert)
     | func g' as₀ =>
         have hres₀' := hres₀
         rw [View.res, resolveN_func_map] at hres₀'
-        simp only [GTermPattern.func.injEq] at hres₀'
+        simp only [GTerm.func.injEq] at hres₀'
         obtain ⟨rfl, hmap⟩ := hres₀'
         exact ⟨as₀, hdone, hmap⟩
     | _ =>
@@ -1303,7 +1304,7 @@ theorem SolvedLaid.steplessSupplied (h : SolvedLaid registry X cert)
         ((ctxDefs registry.theory (readCtx X)).length + 1) huw
       change ((leafView registry X cert).res u).wellFormed = true at hwf
       rw [hres] at hwf
-      simp only [GTermPattern.wellFormed, Bool.and_eq_true, beq_iff_eq] at hwf
+      simp only [GTerm.wellFormed, Bool.and_eq_true, beq_iff_eq] at hwf
       have hlen : l < us.length := by rw [hwf.1]; exact hl
       obtain ⟨t', p, j, hX, hrt, hlt, hcls⟩ := h.args_logged hfaith hK hL hau hm hkl hnodes hexpl
         hsplitA hsplit hnone hs₀ hrep hres htr hlen
@@ -1316,7 +1317,7 @@ theorem SolvedLaid.steplessSupplied (h : SolvedLaid registry X cert)
         rw [laidRealization_iv hj, hcls, hrep] at this
         exact this
       · rw [hc]
-        simp only [GFactPattern.evalT, GFactPattern.eval, registry.theory.normFact_eq,
+        simp only [GFactPattern.evalT, GFact.eval, registry.theory.normFact_eq,
           GFact.mapTerms, GFact.KU.injEq, Option.some.injEq]
         rw [eval_valuation_leaf]
         change registry.theory.normTerm (((leafView registry X cert).res t').eval _) = _

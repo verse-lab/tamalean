@@ -88,10 +88,10 @@ theorem isGAtom_func {f : TSig.FunSym} {args : List (GTerm TSig)}
     simp only [GTerm.func.injEq] at h
     exact h₃ h
 
-theorem isGAtom_fresh (n : Nat) : IsGAtom mult inv one (GTerm.fresh (TSig := TSig) n) :=
+theorem isGAtom_fresh (n : Nat) : IsGAtom mult inv one (GTerm.fresh (TSig := TSig) (V := Empty) n) :=
   ⟨Spine.not_expApp_fresh n, fun _ => by simp, by simp⟩
 
-theorem isGAtom_const (s : String) : IsGAtom mult inv one (GTerm.const (TSig := TSig) s) :=
+theorem isGAtom_const (s : String) : IsGAtom mult inv one (GTerm.const (TSig := TSig) (V := Empty) s) :=
   ⟨Spine.not_expApp_const s, fun _ => by simp, by simp⟩
 
 /-- A group atom is its own signed bag. -/

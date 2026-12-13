@@ -47,6 +47,9 @@ variable {TSig : GTermSignature}
 
 namespace GTermPattern
 
+open Tamalean.Spec.GTerm (eval evalList metas metasList subst wellFormed wellFormedList
+  constructorOnly constructorOnlyList)
+
 /-- What `clashGated_sound` needs of a normalizer `N` and the two gates. -/
 structure GatedShape (N : GTerm TSig → GTerm TSig)
     (isOpaque shapeSafe : TSig.FunSym → Bool) : Prop where
@@ -135,6 +138,7 @@ theorem topShape_atom (hN : GatedShape N isOpaque shapeSafe) {t : GTerm TSig}
     (ht : (match t with | .func _ _ => false | _ => true) = true) :
     Spine.topShape (N t) = none := by
   cases t with
+  | metaVar e => exact e.elim
   | fresh n => rw [hN.fresh]; rfl
   | const s => rw [hN.const]; rfl
   | func _ _ => simp at ht
@@ -142,6 +146,13 @@ theorem topShape_atom (hN : GatedShape N isOpaque shapeSafe) {t : GTerm TSig}
 end
 
 end GTermPattern
+
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace GTerm
+export Tamalean.Spec.GTermPattern (InTower TowerLaw TowerTop towerAtom towerApart clashGated
+  clashGatedList)
+end GTerm
 
 end Tamalean.Spec
 

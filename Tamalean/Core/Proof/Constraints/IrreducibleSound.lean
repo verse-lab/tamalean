@@ -255,6 +255,7 @@ theorem knownHead_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
                   Option.some.injEq] at h
                 simp only [GTermPattern.eval_func, List.map_nil]
                 cases hN : registry.theory.normTerm (.func g []) with
+                | metaVar e => exact e.elim
                 | func g' bs => simp only [hN, headOf] at h; subst h; exact ⟨bs, rfl⟩
                 | fresh _ | const _ =>
                     simp only [hN, headOf] at h; subst h; intro _ _ h; cases h
@@ -696,6 +697,7 @@ theorem variantSortClash_sound (registry : GRuleRegistry Sig) [RegistryCarrier r
         simp only [condPattern] at happ
         revert hcond
         cases hN : registry.theory.normTerm (p.eval tv) with
+        | metaVar e => exact e.elim
         | fresh n =>
             intro _
             exact tableMayFresh_sound registry.theory hat hmay n (happ ▸ hN)

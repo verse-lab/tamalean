@@ -77,12 +77,12 @@ theorem TermWeight.decodeSubst (θ : TermMetaId → GTermPattern TSig) :
     TermWeight fun u : GTerm TSig => sizeOf ((GTermPattern.decode u).subst θ) := by
   intro f args
   show sizeOf ((GTermPattern.decode (.func f args)).subst θ) = _
-  rw [GTermPattern.decode_func, GTermPattern.subst_func, GTermPattern.func.sizeOf_spec,
+  rw [GTermPattern.decode_func, GTermPattern.subst_func, GTerm.func.sizeOf_spec,
     sizeOf_list_eq]
   simp only [List.map_map, List.length_map]
   have hf : sizeOf f = 0 := rfl
   rw [hf]
-  have : (sizeOf ∘ GTermPattern.subst θ ∘ GTermPattern.decode) =
+  have : (sizeOf ∘ GTerm.subst θ ∘ GTermPattern.decode) =
       fun u : GTerm TSig => sizeOf ((GTermPattern.decode u).subst θ) := rfl
   rw [this]
   omega

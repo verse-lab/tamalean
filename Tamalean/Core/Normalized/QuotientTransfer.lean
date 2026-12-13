@@ -234,11 +234,13 @@ theorem VarSort.ok_normTerm {T : GTheory Sig}
   | msg => trivial
   | fresh =>
       cases t with
+      | metaVar e => exact e.elim
       | fresh n => show (T.normTerm (.fresh n)).IsFresh; rw [hfresh n]; trivial
       | const _ => exact nomatch h
       | func _ _ => exact nomatch h
   | pub =>
       cases t with
+      | metaVar e => exact e.elim
       | const c => show (T.normTerm (.const c)).IsConst; rw [hconst c]; trivial
       | fresh _ => exact nomatch h
       | func _ _ => exact nomatch h
@@ -350,6 +352,7 @@ theorem QStep.sideConditions_toG (hT : IsNormalizingFor E T.normTerm)
       show (T.normTerm (p.eval qs.valuation)).IsFresh
       rw [← (hT _ _).mp htE]
       cases t with
+      | metaVar e => exact e.elim
       | fresh n => rw [hfresh n]; trivial
       | const _ => exact nomatch htF
       | func _ _ => exact nomatch htF
@@ -358,6 +361,7 @@ theorem QStep.sideConditions_toG (hT : IsNormalizingFor E T.normTerm)
       show (T.normTerm (p.eval qs.valuation)).IsConst
       rw [← (hT _ _).mp htE]
       cases t with
+      | metaVar e => exact e.elim
       | const c => rw [hconst c]; trivial
       | fresh _ => exact nomatch htC
       | func _ _ => exact nomatch htC
@@ -904,9 +908,9 @@ theorem GActionPattern.evalT_normTerm_valuation (T : GTheory Sig) (A : GActionPa
   rw [T.normAction_eq, T.normAction_eq]
   cases A with
   | Fresh p | K p | KU p =>
-      simp only [GActionPattern.eval, GAction.mapTerms, T.normTerm_eval_normTerm tv p]
+      simp only [GAction.eval, GAction.mapTerms, T.normTerm_eval_normTerm tv p]
   | ProtoAction a args =>
-      simp only [GActionPattern.eval, GAction.mapTerms, List.map_map]
+      simp only [GAction.eval, GAction.mapTerms, List.map_map]
       congr 1
       exact List.map_congr_left fun p _ => T.normTerm_eval_normTerm tv p
 
@@ -917,9 +921,9 @@ theorem GFactPattern.evalT_normTerm_valuation (T : GTheory Sig) (F : GFactPatter
   rw [T.normFact_eq, T.normFact_eq]
   cases F with
   | In p | Out p | Fr p | KD p | KU p | K p =>
-      simp only [GFactPattern.eval, GFact.mapTerms, T.normTerm_eval_normTerm tv p]
+      simp only [GFact.eval, GFact.mapTerms, T.normTerm_eval_normTerm tv p]
   | ProtoFact f args =>
-      simp only [GFactPattern.eval, GFact.mapTerms, List.map_map]
+      simp only [GFact.eval, GFact.mapTerms, List.map_map]
       congr 1
       exact List.map_congr_left fun p _ => T.normTerm_eval_normTerm tv p
 

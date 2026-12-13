@@ -34,7 +34,7 @@ variable {nrm : GTerm TSig → GTerm TSig} {G : SymbolGroup TSig}
 theorem divP_eval (G : SymbolGroup TSig) (a b : GTermPattern TSig) (tv : TermValuation TSig) :
     (G.divP a b).eval tv = G.mulT (a.eval tv) (G.invT (b.eval tv)) := by
   unfold divP mulT invT
-  cases G.inv <;> simp [GTermPattern.eval, GTermPattern.evalList]
+  cases G.inv <;> simp [GTerm.eval, GTerm.evalList]
 
 /-- A power of a pattern evaluates to the power of its value. -/
 theorem powP_eval (G : SymbolGroup TSig) (a : GTermPattern TSig) (tv : TermValuation TSig) :

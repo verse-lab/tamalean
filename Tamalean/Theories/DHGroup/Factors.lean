@@ -644,6 +644,7 @@ theorem factor_cases (h : DHCarrier T e m i o n) : ∀ {t u : Sig.GTerm}, T.norm
     | _ :: _, _ :: _, _, hlen => simp only [List.length_cons] at hlen; omega
     | _, _ :: _ :: _, _, hlen => simp only [List.length_cons] at hlen; omega
   cases t with
+  | metaVar e => exact e.elim
   | fresh k =>
       rcases hu with hu | hu
       · exact .inl (List.mem_singleton.mp hu).symm

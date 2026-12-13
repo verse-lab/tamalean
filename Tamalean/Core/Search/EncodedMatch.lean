@@ -205,7 +205,7 @@ theorem foldl_max_ge_of_mem : ∀ {l : List Nat} {x : Nat} (a : Nat), x ∈ l �
 metavariables. -/
 theorem freshCeil_subst_le {σ : TermMetaId → Sig.GTermPattern} {b : Nat} :
     ∀ p : Sig.GTermPattern, p.freshCeil ≤ b → (∀ m ∈ p.metas, (σ m).freshCeil ≤ b) →
-      (p.subst σ).freshCeil ≤ b := by
+      GTermPattern.freshCeil (p.subst σ) ≤ b := by
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar m => intro _ h; simpa using h m (by simp)

@@ -147,7 +147,7 @@ theorem deconKdAt?_spec {registry : GRuleRegistry Sig} [RegistryCarrier registry
       GDetailedTrace.premise?_eq_some.mpr ⟨hd, ?_⟩⟩
     rw [hst]
     simp [GStep.premise?, GRuleRegistry.stepOf, List.getElem?_eq_getElem hkd, hPc,
-      GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval, GFact.mapTerms]
+      GFactPattern.evalT, registry.theory.normFact_eq, GFact.eval, GFact.mapTerms]
   · cases hb
 
 /-- **What `pathB` finds true is a chain by positions of the witness's trace** (`DeconPath`): an

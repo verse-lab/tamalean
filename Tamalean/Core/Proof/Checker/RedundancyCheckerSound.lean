@@ -1133,7 +1133,7 @@ theorem chainStepAtBranchesR_extends (registry : GRuleRegistry Sig) [RegistryCar
       obtain ⟨p, rfl, hpv⟩ := GFactPattern.eq_KD_of_evalT hPev
       have hpc : p = carrier := by
         rcases hprems _ (List.mem_of_getElem? hPkd) with h | ⟨_, -, h⟩
-        · exact GFactPattern.KD.inj h
+        · exact GFact.KD.inj h
         · cases h
       rw [hpc] at hPkd hpv
       rw [htheory] at hpv
@@ -1179,7 +1179,7 @@ theorem chainStepAtBranchesR_extends (registry : GRuleRegistry Sig) [RegistryCar
             rw [hrule] at hPkd
             simp only [AttackerRules.kdUnionRule] at hPkd
             match kd, hPkd with
-            | 0, h => exact ⟨rfl, (GFactPattern.KD.inj (Option.some.inj h)).symm⟩
+            | 0, h => exact ⟨rfl, (GFact.KD.inj (Option.some.inj h)).symm⟩
             | _ + 1, h => simp at h
           obtain ⟨rfl, rfl⟩ := hkd
           -- the step concludes an element
@@ -1458,7 +1458,7 @@ theorem coerceAtSlot_holds {registry : GRuleRegistry Sig} [RegistryCarrier regis
       simp only [AttackerRules.coerce, List.mem_singleton] at hap
       subst hap
       rw [htheory] at hev
-      simpa [GActionPattern.evalT, GTheory.normAction_eq, GActionPattern.eval,
+      simpa [GActionPattern.evalT, GTheory.normAction_eq, GAction.eval,
         GAction.mapTerms, GTermPattern.x] using hev
     · exfalso
       cases t with

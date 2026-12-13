@@ -173,6 +173,7 @@ theorem freshMetas_sound (registry : GRuleRegistry Sig) [RegistryCarrier registr
     simp only [Constraint.holds, GTermCondition.evalT, GTermPattern.eval_metaVar] at h
     revert h
     cases registry.theory.normTerm (tv m) with
+    | metaVar e => exact e.elim
     | fresh n => intro _; exact ⟨n, rfl⟩
     | const _ => intro h; exact absurd h (by simp [GTerm.IsFresh])
     | func _ _ => intro h; exact absurd h (by simp [GTerm.IsFresh])
@@ -293,6 +294,7 @@ theorem openSortClash_sound (T : GTheory Sig)
   · obtain ⟨k, hk⟩ : ∃ k, T.normTerm (q.eval tv) = .fresh k := by
       revert hatom
       cases T.normTerm (q.eval tv) with
+      | metaVar e => exact e.elim
       | fresh k => intro _; exact ⟨k, rfl⟩
       | const _ => intro h; simp [GTerm.IsFresh] at h
       | func _ _ => intro h; simp [GTerm.IsFresh] at h
@@ -304,6 +306,7 @@ theorem openSortClash_sound (T : GTheory Sig)
   · obtain ⟨k, hk⟩ : ∃ k, T.normTerm (q.eval tv) = .const k := by
       revert hatom
       cases T.normTerm (q.eval tv) with
+      | metaVar e => exact e.elim
       | const k => intro _; exact ⟨k, rfl⟩
       | fresh _ => intro h; simp [GTerm.IsConst] at h
       | func _ _ => intro h; simp [GTerm.IsConst] at h

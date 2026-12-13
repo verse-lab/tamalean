@@ -152,7 +152,7 @@ theorem isend_premise? {t w : Sig.GTermPattern} {l : Nat}
   match l, h with
   | 0, h =>
       simp only [Node.premise?, AttackerRules.isend, List.getElem?_cons_zero, Option.map_some,
-        GFactPattern.subst, Option.some.injEq, GFactPattern.KU.injEq] at h
+        GFact.subst, Option.some.injEq, GFact.KU.injEq] at h
       exact h.symm
   | _ + 1, h => simp [Node.premise?, AttackerRules.isend] at h
 
@@ -166,7 +166,7 @@ theorem coerce_premise? {t w : Sig.GTermPattern} {l : Nat} :
     (Node.ofSubst (AttackerRules.coerce Sig) fun _ => t).premise? l ≠ some (.KU w) := by
   rw [Node.premise?_ofSubst]
   match l with
-  | 0 => simp [AttackerRules.coerce, GFactPattern.subst]
+  | 0 => simp [AttackerRules.coerce, GFact.subst]
   | _ + 1 => simp [AttackerRules.coerce]
 
 section Exploit
@@ -296,9 +296,9 @@ theorem head_stepRecord {lr : GLawfulProtocolRule Sig} {σ : TermMetaId → Sig.
 theorem actKU_evalT_eq {t w : Sig.GTermPattern} {θ θ' : Sig.TermValuation}
     (h : (GFactPattern.KU t).evalT T θ = (GFactPattern.KU w).evalT T θ') :
     (GActionPattern.KU t).evalT T θ = (GActionPattern.KU w).evalT T θ' := by
-  simp only [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms,
+  simp only [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms,
     GFact.KU.injEq] at h
-  simp [GActionPattern.evalT, T.normAction_eq, GActionPattern.eval, GAction.mapTerms, h]
+  simp [GActionPattern.evalT, T.normAction_eq, GAction.eval, GAction.mapTerms, h]
 
 /-- **A case of a graph source logs the `KU` premises of its nodes before them**, where its leaf
 does with the goal behind it and the goal has no constraint but formulas, sort conditions and
@@ -326,7 +326,7 @@ theorem kuLoggedIn_caseAt (registry : GRuleRegistry Sig) [RegistryCarrier regist
   obtain ⟨G, hG, hGt⟩ := Option.map_eq_some_iff.mp hl
   cases G with
   | KU t =>
-      simp only [GFactPattern.subst, GFactPattern.KU.injEq] at hGt
+      simp only [GFact.subst, GFact.KU.injEq] at hGt
       subst hGt
       obtain ⟨B, j, hB, hu, ho⟩ := hleaf s₀ n (List.mem_append_left _ hc) l t hG
       refine ⟨B.subst σ, ρ j, caseAt_atom registry hgoalAt hB rfl fun _ _ => nofun,
@@ -340,7 +340,7 @@ theorem kuLoggedIn_caseAt (registry : GRuleRegistry Sig) [RegistryCarrier regist
           · exact (OrderedIn.of_mem_expand h).mono fun _ hd => List.mem_append_right _ hd
         · exact .inr ⟨k, l', .inl (List.mem_append_left _ (caseAt_keep hgoal ho rfl))⟩
         · exact .inr ⟨k, l', .inr (List.mem_append_left _ (caseAt_keep hgoal ho rfl))⟩
-  | _ => simp [GFactPattern.subst] at hGt
+  | _ => simp [GFact.subst] at hGt
 
 /-- **Every piece keeps the invariant**, where the evidence says that every rule concluding a `KU`
 logs it: a step and a recorded step log the `KU` premises of their node, and of the step of
@@ -395,9 +395,9 @@ theorem premise?_KU_of_rule {n n' : Node Sig} {l : Nat} {t' : Sig.GTermPattern}
   rw [hr] at hP₀
   cases P₀ with
   | KU t₀ =>
-      simp only [GFactPattern.subst, GFactPattern.KU.injEq] at hP
-      exact ⟨t₀, by simp [Node.premise?, hP₀, GFactPattern.subst], hP.symm⟩
-  | _ => simp [GFactPattern.subst] at hP
+      simp only [GFact.subst, GFact.KU.injEq] at hP
+      exact ⟨t₀, by simp [Node.premise?, hP₀, GFact.subst], hP.symm⟩
+  | _ => simp [GFact.subst] at hP
 
 theorem substitute_ltIdx (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern)
     (j s : TimeMetaId) :

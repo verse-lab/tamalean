@@ -348,7 +348,7 @@ theorem normTerm_encode_resolvedIn {registry : GRuleRegistry Sig} [RegistryCarri
     intro m hm
     cases hmd : hasDef (ctxDefs registry.theory ctx) m with
     | false =>
-        rw [resolveN_of_undefined (R := .metaVar m) (by simpa [GTermPattern.metas] using hmd)]
+        rw [resolveN_of_undefined (R := .metaVar m) (by simpa [GTerm.metas] using hmd)]
         exact registry.theory.atomsFixed.1 _
     | true =>
         obtain ⟨hen, hund⟩ := hdefs m hm hmd
@@ -368,7 +368,7 @@ theorem normTerm_encode_resolvedIn {registry : GRuleRegistry Sig} [RegistryCarri
   rw [resolvedIn, hd, resolveN_eq_subst]
   clear hdefs
   induction a using GTermPattern.inductionOn with
-  | metaVar m => exact hmeta m (by simp [GTermPattern.metas])
+  | metaVar m => exact hmeta m (by simp [GTerm.metas])
   | fresh n => exact registry.theory.atomsFixed.1 _
   | const c => exact registry.theory.atomsFixed.2 c
   | func g as ih =>

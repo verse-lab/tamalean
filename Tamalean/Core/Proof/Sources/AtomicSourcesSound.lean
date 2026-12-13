@@ -70,7 +70,7 @@ theorem honestFreshSlot_fr {registry : GRuleRegistry Sig} [RegistryCarrier regis
   obtain ⟨⟨m, hm, hFr⟩, -⟩ := honestFreshSlot_mem h
   obtain ⟨hlen, hmem⟩ := Node.premise_mem htr (henv _ hm) hFr
   refine ⟨hlen, Multiset.mem_filter.mpr ⟨hmem, ?_⟩⟩
-  simp [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval, GFact.mapTerms]
+  simp [GFactPattern.evalT, registry.theory.normFact_eq, GFact.eval, GFact.mapTerms]
 
 /-- The guard really does witness an honest freshness use. -/
 theorem honestFreshUse_of_slot {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -84,7 +84,7 @@ theorem honestFreshUse_of_slot {registry : GRuleRegistry Sig} [RegistryCarrier r
   obtain ⟨_hlen', hruleEq, -⟩ := henv _ hrule
   refine ⟨iv slot, hlen, ?_, ?_⟩
   · simpa [GFactPattern.evalT, registry.theory.normFact_eq,
-      GFactPattern.eval, GFact.mapTerms] using hfrPrem
+      GFact.eval, GFact.mapTerms] using hfrPrem
   rw [hruleEq]
   exact ne_genFresh_of_isGenFreshRule_false hgf
 

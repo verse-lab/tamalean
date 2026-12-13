@@ -132,7 +132,7 @@ def forbiddenExpPattern : ForbiddenPattern registry fun dt =>
               simp [hparam 0 (by omega), hparam 1 (by omega)])
           have h2 := hres (.func S.exp [n.σ ⟨0⟩, n.σ ⟨1⟩])
           rw [hR] at h2
-          simp only [GTermPattern.eval, GTermPattern.evalList_eq, List.map_cons,
+          simp only [GTerm.eval, GTermPattern.evalList_eq, List.map_cons,
             List.map_nil] at h2
           rw [h1]
           refine h2.symm.trans (registry.theory.normFunc_congr S.exp _ _ ?_)

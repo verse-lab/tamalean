@@ -87,7 +87,7 @@ theorem fresh_of_fr_label {st : StepD Sig} {a : GAction Sig}
   subst hB
   refine ⟨registry.theory.normTerm
     ((GTermPattern.x (TSig := Sig.toGTermSignature)).eval st.valuation), ?_⟩
-  simp [GActionPattern.evalT, GTheory.normAction_eq, GActionPattern.eval, GAction.mapTerms]
+  simp [GActionPattern.evalT, GTheory.normAction_eq, GAction.eval, GAction.mapTerms]
 
 /-- **The label at a position of the trace read off a solved leaf** is the label of the step
 there, of a rule of the registry. -/
@@ -211,7 +211,7 @@ theorem SolvedBuilt.observed_of_logged (h : SolvedBuilt registry X cert)
             cases hl'
             have h1 := label_eq_of_attackerActionsAlone halone hl hBl
               (.inl ⟨_, by simp [GActionPattern.evalT, GTheory.normAction_eq,
-                GActionPattern.eval, GAction.mapTerms]; rfl⟩)
+                GAction.eval, GAction.mapTerms]; rfl⟩)
             refine ⟨s₀, hiv, fun b hb => ?_⟩
             rw [h1, List.mem_singleton] at hb
             subst hb
@@ -253,7 +253,7 @@ theorem SolvedBuilt.guardsObservedAt (h : SolvedBuilt registry X cert)
     cases hp1 : p.1 with
     | Fresh u => exact hgd p hp u hp1
     | _ => rw [hp1] at ht; simp [GActionPattern.evalT, GTheory.normAction_eq,
-        GActionPattern.eval, GAction.mapTerms] at ht
+        GAction.eval, GAction.mapTerms] at ht
   obtain ⟨s, hiv, hobs⟩ := h.observed_of_logged hau halone hl hal hfr
   have hex : ∃ s, P p.2 s := ⟨s, hiv, fun l' hl' => by rw [hl] at hl'; cases hl'; exact hobs⟩
   simp only [hex, ↓reduceDIte]

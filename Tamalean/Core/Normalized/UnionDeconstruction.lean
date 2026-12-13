@@ -63,14 +63,14 @@ theorem kdUnionStep_premise :
     (kdUnionStep registry u hu har x y).premise =
       {GFact.KD (registry.theory.normTerm (.func u [x, y]))} := by
   simp [GStep.premise, kdUnionStep, kdUnion, kdUnionRule, unionVal, GFactPattern.evalT,
-    registry.theory.normFact_eq, GFactPattern.eval, GFact.mapTerms]
+    registry.theory.normFact_eq, GFact.eval, GFact.mapTerms]
 
 /-- The step concludes `KD` of the normal form of `x`, and nothing else. -/
 theorem kdUnionStep_conclusion :
     (kdUnionStep registry u hu har x y).conclusion =
       {GFact.KD (registry.theory.normTerm x)} := by
   simp [GStep.conclusion, kdUnionStep, kdUnion, kdUnionRule, unionVal, GFactPattern.evalT,
-    registry.theory.normFact_eq, GFactPattern.eval, GFact.mapTerms]
+    registry.theory.normFact_eq, GFact.eval, GFact.mapTerms]
 
 /-- The step logs nothing. -/
 theorem kdUnionStep_label : (kdUnionStep registry u hu har x y).label = 0 := by

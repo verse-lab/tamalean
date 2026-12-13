@@ -68,10 +68,10 @@ theorem GFactPattern.evalT_congr_normal (T : GTheory Sig) {ρ₁ ρ₂ : Sig.Ter
   rw [T.normFact_eq, T.normFact_eq]
   cases F with
   | In p | Out p | Fr p | KD p | KU p | K p =>
-      simp only [GFactPattern.eval, GFact.mapTerms]
+      simp only [GFact.eval, GFact.mapTerms]
       rw [normTerm_eval_congr T p fun x hx => h x (by simpa using hx)]
   | ProtoFact s args =>
-      simp only [GFactPattern.eval, GFact.mapTerms, List.map_map]
+      simp only [GFact.eval, GFact.mapTerms, List.map_map]
       congr 1
       refine List.map_congr_left fun p hp => ?_
       exact normTerm_eval_congr T p fun x hx =>
@@ -85,10 +85,10 @@ theorem GActionPattern.evalT_congr_normal (T : GTheory Sig) {ρ₁ ρ₂ : Sig.T
   rw [T.normAction_eq, T.normAction_eq]
   cases A with
   | Fresh p | K p | KU p =>
-      simp only [GActionPattern.eval, GAction.mapTerms]
+      simp only [GAction.eval, GAction.mapTerms]
       rw [normTerm_eval_congr T p fun x hx => h x (by simpa using hx)]
   | ProtoAction a args =>
-      simp only [GActionPattern.eval, GAction.mapTerms, List.map_map]
+      simp only [GAction.eval, GAction.mapTerms, List.map_map]
       congr 1
       refine List.map_congr_left fun p hp => ?_
       exact normTerm_eval_congr T p fun x hx =>

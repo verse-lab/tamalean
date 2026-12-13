@@ -89,13 +89,13 @@ theorem exposes_eval_of_pathTo {opn : OpenTable Sig} {V : Sig.GTerm}
       (∀ e ∈ pathTo x p, opn e.1 e.2.1 e.2.2 = true) →
       exposes opn V (τ x) = true → exposes opn V (p.eval τ) = true
   | .metaVar y, hx, _, h => by
-      simp only [GTermPattern.metas, List.mem_singleton] at hx
+      simp only [GTerm.metas, List.mem_singleton] at hx
       subst hx
       simpa [GTermPattern.eval_metaVar] using h
-  | .fresh _, hx, _, _ | .const _, hx, _, _ => by simp [GTermPattern.metas] at hx
+  | .fresh _, hx, _, _ | .const _, hx, _, _ => by simp [GTerm.metas] at hx
   | .func f ps, hx, hpath, h => by
       have hx' := hx
-      simp only [GTermPattern.metas, GTermPattern.metasList_eq, List.mem_flatMap] at hx'
+      simp only [GTerm.metas, GTermPattern.metasList_eq, List.mem_flatMap] at hx'
       obtain ⟨p, hp, hxp⟩ := hx'
       obtain ⟨j, hj⟩ := List.getElem?_of_mem hp
       obtain ⟨hpos, hsub⟩ := pathToL_mem (f := f) (k := ps.length) ps 0 j p hj hxp

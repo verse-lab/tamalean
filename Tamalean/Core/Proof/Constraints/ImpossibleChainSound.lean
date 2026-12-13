@@ -152,7 +152,7 @@ theorem kd_open_of_chainSubterms (hR : chainSubtermsB registry H = true)
     refine GDetailedTrace.conclusion?_eq_some.mpr ⟨hd, ?_⟩
     rw [← hth]
     simp [GStep.conclusion?, hconc, GFactPattern.evalT, (dt[d]'hd).theory.normFact_eq,
-      GFactPattern.eval, GFact.mapTerms]
+      GFact.eval, GFact.mapTerms]
   refine ⟨_, hcw, ?_⟩
   have hok := List.all_eq_true.mp hR _ hmem
   simp only [hds, Bool.or_eq_true, decide_eq_true_eq] at hok
@@ -277,7 +277,7 @@ theorem impossibleChain_sound (registry : GRuleRegistry Sig) [RegistryCarrier re
       have h1 := hcs k
       rw [hconc] at h1
       rw [GStep.conclusion?, registry.step_theory htr hs, h1]
-      simp [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval, GFact.mapTerms]
+      simp [GFactPattern.evalT, registry.theory.normFact_eq, GFact.eval, GFact.mapTerms]
     -- the end: the node's `KD` premise, an application of `g`
     obtain ⟨ht, -, hpt⟩ := node_premise? (henv _ hn₂)
     have hpre : dt.premise? (iv t) l = some (.KD (.func g
@@ -288,7 +288,7 @@ theorem impossibleChain_sound (registry : GRuleRegistry Sig) [RegistryCarrier re
       rw [GStep.premise?, registry.step_theory htr ht, h1]
       have he := hres e
       rw [hend, GTermPattern.eval_func, registry.theory.argwise_sound g hg] at he
-      simp [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval, GFact.mapTerms,
+      simp [GFactPattern.evalT, registry.theory.normFact_eq, GFact.eval, GFact.mapTerms,
         ← he, List.map_map]
     obtain ⟨bs', hopen⟩ := hC hv hn hpath hcon hpre
     rw [← hres o] at hopen

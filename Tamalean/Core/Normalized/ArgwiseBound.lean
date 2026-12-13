@@ -46,6 +46,9 @@ variable {TSig : GTermSignature} {Sig : GProtocolSignature}
 
 namespace GTermPattern
 
+open Tamalean.Spec.GTerm (eval evalList metas metasList subst wellFormed wellFormedList
+  constructorOnly constructorOnlyList)
+
 @[simp] theorem boundByList_eq (keep : GTermPattern TSig → Bool) (ps : List (GTermPattern TSig)) :
     boundByList keep ps = ps.all (boundBy keep) := by
   induction ps with
@@ -233,7 +236,7 @@ theorem GTransition.fresh_of_conclusion {registry : GRuleRegistry Sig} [Registry
     cases hs
     apply hne
     rw [GFactPattern.evalT, registry.theory.normFact_eq]
-    simp only [GFactPattern.eval, GFact.mapTerms]
+    simp only [GFact.eval, GFact.mapTerms]
     exact congrArg GFact.Fr hm
 
 /-! ## The trace -/

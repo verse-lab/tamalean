@@ -115,8 +115,8 @@ theorem GTermPattern.argwiseSub_sound (T : GTheory Sig) (ρ : Sig.TermValuation)
       obtain ⟨hg, hl⟩ := h
       rw [GTermPattern.argwiseSubList_eq] at hl
       obtain ⟨x, hx, hxa⟩ := List.any_eq_true.mp hl
-      rw [GTermPattern.eval, GTermPattern.evalList_eq, T.argwise_sound g hg]
-      have hmem : T.normTerm (x.eval ρ) ∈ (args.map (GTermPattern.eval · ρ)).map T.normTerm :=
+      rw [GTerm.eval, GTermPattern.evalList_eq, T.argwise_sound g hg]
+      have hmem : T.normTerm (x.eval ρ) ∈ (args.map (GTerm.eval · ρ)).map T.normTerm :=
         List.mem_map.mpr ⟨_, List.mem_map.mpr ⟨x, hx, rfl⟩, rfl⟩
       simp only [Bool.or_eq_true, beq_iff_eq] at hxa
       rcases hxa with rfl | hsub
@@ -160,7 +160,7 @@ variable {Sig : GProtocolSignature}
 theorem GFactPattern.argAt_evalT (T : GTheory Sig) (p : Nat) (P : GFactPattern Sig)
     (ρ : Sig.TermValuation) :
     (P.evalT T ρ).argAt p = (P.argAt p).map fun x => T.normTerm (x.eval ρ) := by
-  cases P <;> simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms,
+  cases P <;> simp [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms,
     GFact.argAt, GFactPattern.argAt, List.getElem?_map, Function.comp_def]
 
 end Tamalean.Spec

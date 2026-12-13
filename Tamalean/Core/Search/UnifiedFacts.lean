@@ -37,7 +37,7 @@ theorem _root_.Tamalean.Spec.GFactPattern.constructorOnly_of_scope {F : GFactPat
   cases F with
   | ProtoFact s args =>
       simp only [GFactPattern.passes, Bool.and_eq_true, List.all_eq_true] at h
-      simp only [GFactPattern.constructorOnly, List.all_eq_true]
+      simp only [GFact.constructorOnly, List.all_eq_true]
       exact fun a ha => GTermPattern.constructorOnly_of_scope (h.2 a ha)
   | _ => exact GTermPattern.constructorOnly_of_scope h
 

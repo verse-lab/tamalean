@@ -481,7 +481,7 @@ theorem kuLogged_respells (T : GTheory Sig) : (kuLoggedInv T).Respells T :=
     obtain ⟨P₀, hP₀, hP⟩ := Option.map_eq_some_iff.mp hl
     rw [nodeRespell_rule hr] at hP₀
     have hP' : P₀.subst n'.σ = .KU t' := hP
-    cases P₀ <;> simp only [GFactPattern.subst, reduceCtorEq, GFactPattern.KU.injEq] at hP'
+    cases P₀ <;> simp only [GFact.subst, reduceCtorEq, GFact.KU.injEq] at hP'
     rename_i u
     subst hP'
     obtain ⟨B, j, hB, hu, ho⟩ := holds_kuLoggedInv.mp h s n hn l (u.subst n.σ)
@@ -490,7 +490,7 @@ theorem kuLogged_respells (T : GTheory Sig) : (kuLoggedInv T).Respells T :=
     refine ⟨B', j, hB', fun θ hθ => ?_, hC.orderedIn ho⟩
     rw [hv θ]
     have := nodeRespell_action hr (.KU u) θ
-    simp only [GActionPattern.subst] at this
+    simp only [GAction.subst] at this
     rw [this]
     exact hu θ (hC.unifies hθ)⟩
 

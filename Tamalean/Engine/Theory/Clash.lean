@@ -30,6 +30,9 @@ variable {TSig : GTermSignature}
 
 namespace GTermPattern
 
+open Tamalean.Spec.GTerm (eval evalList metas metasList subst wellFormed wellFormedList
+  constructorOnly constructorOnlyList)
+
 -- Decidable, sound "these term patterns never evaluate equal".  Conservative on
 -- `metaVar` (either side, → `false`); two distinct names, and a name facing a `func`, are
 -- always distinct (→ `true`).
@@ -55,7 +58,7 @@ end
 -- which are valuation-independent, so the two-valuation form holds.
 mutual
 theorem clash_sound : ∀ {p q : GTermPattern TSig}, clash p q = true →
-    ∀ tv tv', p.eval tv ≠ q.eval tv'
+    ∀ (tv tv' : TermValuation TSig), p.eval tv ≠ q.eval tv'
   | .fresh n, .fresh m, h, tv, tv' => by
     simp only [clash, decide_eq_true_eq] at h
     simpa using h
@@ -79,7 +82,7 @@ theorem clash_sound : ∀ {p q : GTermPattern TSig}, clash p q = true →
   | .func _ _, .fresh _, _, _, _ | .func _ _, .const _, _, _, _ => by simp
 
 theorem clashList_sound : ∀ {xs ys : List (GTermPattern TSig)}, clashList xs ys = true →
-    ∀ tv tv', xs.map (eval · tv) ≠ ys.map (eval · tv')
+    ∀ (tv tv' : TermValuation TSig), xs.map (eval · tv) ≠ ys.map (eval · tv')
   | x :: xs, y :: ys, h, tv, tv' => by
     simp only [clashList, Bool.or_eq_true] at h
     simp only [List.map_cons]
@@ -92,11 +95,19 @@ end
 
 end GTermPattern
 
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace GTerm
+export Tamalean.Spec.GTermPattern (clash clashList)
+end GTerm
+
 -- ============================================================================
 -- Action / fact pattern clash
 -- ============================================================================
 
 namespace GActionPattern
+
+open Tamalean.Spec.GAction (eval subst metas wellFormed constructorOnly)
 
 variable {Sig : GProtocolSignature}
 
@@ -104,14 +115,22 @@ variable {Sig : GProtocolSignature}
 different protocol symbol, or a clashing argument.  Different constructors are
 always distinct, hence `true`. -/
 def clash : GActionPattern Sig → GActionPattern Sig → Bool
-  | .Fresh a, .Fresh b | .K a, .K b | .KU a, .KU b => a.clash b
+  | .Fresh a, .Fresh b | .K a, .K b | .KU a, .KU b => GTermPattern.clash a b
   | .ProtoAction s as, .ProtoAction s' bs =>
     decide (s ≠ s') || decide (as.length ≠ bs.length) || GTermPattern.clashList as bs
   | _, _ => true
 
 end GActionPattern
 
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace GAction
+export Tamalean.Spec.GActionPattern (clash)
+end GAction
+
 namespace GFactPattern
+
+open Tamalean.Spec.GFact (eval subst metas wellFormed constructorOnly)
 
 variable {Sig : GProtocolSignature}
 
@@ -119,11 +138,17 @@ variable {Sig : GProtocolSignature}
 protocol symbol, or a clashing argument. -/
 def clash : GFactPattern Sig → GFactPattern Sig → Bool
   | .In a, .In b | .Out a, .Out b | .Fr a, .Fr b
-  | .KD a, .KD b | .KU a, .KU b | .K a, .K b => a.clash b
+  | .KD a, .KD b | .KU a, .KU b | .K a, .K b => GTermPattern.clash a b
   | .ProtoFact s as, .ProtoFact s' bs =>
     decide (s ≠ s') || decide (as.length ≠ bs.length) || GTermPattern.clashList as bs
   | _, _ => true
 
 end GFactPattern
+
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace GFact
+export Tamalean.Spec.GFactPattern (clash)
+end GFact
 
 end Tamalean.Spec

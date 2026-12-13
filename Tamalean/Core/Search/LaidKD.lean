@@ -94,8 +94,8 @@ theorem SolvedLaid.kd_edge_entry (h : SolvedLaid registry X cert)
     simp only [Checker.Node.premise?, Option.map_eq_some_iff] at hP
     obtain ⟨P, hP, hPe⟩ := hP
     cases P with
-    | KD p => exact ⟨p, hP, by simpa [GFactPattern.subst] using hPe⟩
-    | _ => simp [GFactPattern.subst] at hPe
+    | KD p => exact ⟨p, hP, by simpa [GFact.subst] using hPe⟩
+    | _ => simp [GFact.subst] at hPe
   -- the node's step, and the step the check keeps for its class, of the node's rule
   have he := View.mem_steps_of_mem_nodes (registry := registry) (ctx := readCtx X)
     (mem_withNodes_of_node (cert := cert) hm)
