@@ -33,7 +33,7 @@ the sort of Tamarin's `~x`.
 no action: `mkFreshRuleAC` in `lib/theory/src/Theory/Constraint/Solver/Reduction.hs` builds
 its instances as `Rule (ProtoInfo (ProtoRuleACInstInfo FreshRule [] [])) [] [freshFact m] []
 [m]`, with no premises, the one conclusion `Fr(m)` and no action.  This rule logs the built-in
-action `Fresh(~x)` (`GActionPattern.Fresh`), because refinement proofs, which relate an
+action `Fresh(~x)` (`GAction.Fresh`), because refinement proofs, which relate an
 implementation's observable traces to the model, need the generation of a name on the trace.
 The built-in action is its own constructor, never a protocol action: a model's own `Fresh`
 (such as `minimal.spthy`'s, logged by `I_1_send`) is a `ProtoAction`, the property DSL and

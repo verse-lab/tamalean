@@ -22,8 +22,9 @@ public import Tamalean.Spec.Syntax.Model
 /-!
 # The trusted specification: what the semantics is about
 
-The root of the library `Tamalean.Spec.Syntax`: signatures, terms, facts, actions, patterns and
-their instantiation, rules and their validity, trace formulas, equations, the textbook
+The root of the library `Tamalean.Spec.Syntax`: signatures, terms, facts and actions (each one
+type for ground terms and patterns, parametric in the type of variables), patterns and their
+instantiation, rules and their validity, trace formulas, equations, the textbook
 attacker's rules and a model's data.  It imports nothing outside Lean, so the engine, which is
 compiled to native code, imports it and it is compiled with the engine (`lakefile.toml`).  The
 files under `Tamalean/Spec/Syntax/Proofs/` hold proofs only and need not be read.

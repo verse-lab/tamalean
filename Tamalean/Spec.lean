@@ -18,6 +18,16 @@ A lemma will be stated over a model, as `model.Holds φ` or `model.Sat ψ`.  The
 its data in `Tamalean/Spec/Syntax/Model.lean`, its traces and statements in
 `Tamalean/Spec/Model.lean`.
 
+**Ground terms and patterns.**  A term, a fact and an action are each one inductive type,
+parametric in the type `V` of their variables: `GTerm TSig V`, `GFact Sig V` and `GAction Sig V`
+(`Tamalean/Spec/Syntax/Term.lean`, `Tamalean/Spec/Syntax/Signature.lean`).  Without the argument
+`V` is `Empty`: `GTerm TSig`, `GFact Sig` and `GAction Sig` have no variables, and a trace is made
+of them, so that no trace contains a variable, by its type alone.  Rules and formulas are written
+with patterns, whose variables are metavariables (`V` is `TermMetaId`): `GTermPattern`,
+`GFactPattern` and `GActionPattern` (`Tamalean/Spec/Syntax/Pattern.lean`).  One function replaces
+the variables (`eval`): at a valuation it gives a pattern's ground value, at patterns a
+substitution (`subst`).
+
 Two libraries, one folder: `Tamalean.Spec.Syntax` (`Tamalean/Spec/Syntax/`, what the semantics is
 about, without Mathlib) and this one (the semantics, over Mathlib's multisets and sets).  Neither
 imports the engine, the proof library or the theories (the CI workflow checks).

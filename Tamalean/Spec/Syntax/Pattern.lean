@@ -5,10 +5,11 @@ public import Tamalean.Spec.Syntax.Signature
 /-!
 # Patterns and their instantiation
 
-Term, fact and action patterns over metavariables (`GTermPattern`, `GFactPattern`,
-`GActionPattern`), their value at a valuation (`eval`), their substitution (`subst`), their
-metavariables (`metas`), and the two checks rule validity reads (`wellFormed`,
-`constructorOnly`).
+Term, fact and action patterns: terms, facts and actions over metavariables (`GTermPattern`,
+`GFactPattern`, `GActionPattern`).  The value of a term at a valuation (`GTerm.eval`), which is
+also its substitution (`GTerm.subst`), its variables (`GTerm.metas`), and the two checks rule
+validity reads (`GTerm.wellFormed`, `GTerm.constructorOnly`); and the same for facts and
+actions.
 -/
 
 @[expose] public section
@@ -29,87 +30,42 @@ instance : LawfulBEq TermMetaId where
 /-- Assignment of term meta variables to ground terms. -/
 abbrev TermValuation (TSig : GTermSignature) := TermMetaId → GTerm TSig
 
-/-- A term with meta variables at the leaves: mirrors `GTerm` plus `metaVar`.  Its other leaves
-are the names: a fresh name (`fresh n`, `~n`) and a public name (`const s`, `'s'`). -/
-inductive GTermPattern (TSig : GTermSignature) where
-  | metaVar : TermMetaId → GTermPattern TSig
-  | fresh : Nat → GTermPattern TSig
-  | const : String → GTermPattern TSig
-  | func : (f : TSig.FunSym) → (args : List (GTermPattern TSig)) → GTermPattern TSig
+/-- Term patterns: terms whose variables are metavariables (`metaVar x`, `?x`), as in a rule or
+a formula. -/
+abbrev GTermPattern (TSig : GTermSignature) : Type := GTerm TSig TermMetaId
 
-namespace GTermPattern
+namespace GTerm
 
-variable {TSig : GTermSignature}
-
--- `deriving DecidableEq` does not support nested inductives; write it manually
--- as mutual recursion with list equality (kernel-reduces, so `decide` works).
-mutual
-
-def decEq : (a b : GTermPattern TSig) → Decidable (a = b)
-  | .metaVar i, .metaVar j =>
-    if h : i = j then isTrue (h ▸ rfl)
-    else isFalse (fun heq => by injection heq; contradiction)
-  | .fresh n, .fresh m =>
-    if h : n = m then isTrue (h ▸ rfl)
-    else isFalse (fun heq => by injection heq; contradiction)
-  | .const s, .const s' =>
-    if h : s = s' then isTrue (h ▸ rfl)
-    else isFalse (fun heq => by injection heq; contradiction)
-  | .func f args, .func g bs =>
-    if hf : f = g then
-      match decEqList args bs with
-      | isTrue hl => isTrue (by rw [hf, hl])
-      | isFalse hl => isFalse (fun heq => by injection heq; contradiction)
-    else isFalse (fun heq => by injection heq; contradiction)
-  | .metaVar _, .fresh _ => isFalse (fun h => nomatch h)
-  | .metaVar _, .const _ => isFalse (fun h => nomatch h)
-  | .metaVar _, .func _ _ => isFalse (fun h => nomatch h)
-  | .fresh _, .metaVar _ => isFalse (fun h => nomatch h)
-  | .fresh _, .const _ => isFalse (fun h => nomatch h)
-  | .fresh _, .func _ _ => isFalse (fun h => nomatch h)
-  | .const _, .metaVar _ => isFalse (fun h => nomatch h)
-  | .const _, .fresh _ => isFalse (fun h => nomatch h)
-  | .const _, .func _ _ => isFalse (fun h => nomatch h)
-  | .func _ _, .metaVar _ => isFalse (fun h => nomatch h)
-  | .func _ _, .fresh _ => isFalse (fun h => nomatch h)
-  | .func _ _, .const _ => isFalse (fun h => nomatch h)
-
-def decEqList : (as bs : List (GTermPattern TSig)) → Decidable (as = bs)
-  | [], [] => isTrue rfl
-  | a :: as, b :: bs =>
-    match decEq a b, decEqList as bs with
-    | isTrue h1, isTrue h2 => isTrue (by rw [h1, h2])
-    | isFalse h1, _ => isFalse (fun heq => by injection heq; contradiction)
-    | _, isFalse h2 => isFalse (fun heq => by injection heq; contradiction)
-  | [], _ :: _ => isFalse (fun h => nomatch h)
-  | _ :: _, [] => isFalse (fun h => nomatch h)
-
-end
-
-instance : DecidableEq (GTermPattern TSig) := decEq
+variable {TSig : GTermSignature} {V W : Type}
 
 mutual
 
-def eval : GTermPattern TSig → TermValuation TSig → GTerm TSig
-  | .metaVar id, tv => tv id
+/-- The term with each variable `x` replaced by `σ x`.  At a valuation (`σ : TermValuation TSig`)
+it is the value of a pattern, a ground term; at patterns, a substitution. -/
+def eval : GTerm TSig V → (V → GTerm TSig W) → GTerm TSig W
+  | .metaVar x, σ => σ x
   | .fresh n, _ => .fresh n
   | .const s, _ => .const s
-  | .func f args, tv => .func f (evalList args tv)
+  | .func f args, σ => .func f (evalList args σ)
 
-def evalList : List (GTermPattern TSig) → TermValuation TSig → List (GTerm TSig)
+def evalList : List (GTerm TSig V) → (V → GTerm TSig W) → List (GTerm TSig W)
   | [], _ => []
-  | p :: ps, tv => eval p tv :: evalList ps tv
+  | p :: ps, σ => eval p σ :: evalList ps σ
 
 end
 
+/-- Substitute the variables by terms: `eval`, its arguments swapped. -/
+def subst (σ : V → GTerm TSig W) (t : GTerm TSig V) : GTerm TSig W := t.eval σ
+
 mutual
 
-def metas : GTermPattern TSig → List TermMetaId
-  | .metaVar id => [id]
+/-- The variables of a term, in order, with repetitions. -/
+def metas : GTerm TSig V → List V
+  | .metaVar x => [x]
   | .fresh _ | .const _ => []
   | .func _ args => metasList args
 
-def metasList : List (GTermPattern TSig) → List TermMetaId
+def metasList : List (GTerm TSig V) → List V
   | [] => []
   | p :: ps => metas p ++ metasList ps
 
@@ -117,28 +73,12 @@ end
 
 mutual
 
-/-- Substitute meta variables by patterns. -/
-def subst (σ : TermMetaId → GTermPattern TSig) : GTermPattern TSig → GTermPattern TSig
-  | .metaVar id => σ id
-  | .fresh n => .fresh n
-  | .const s => .const s
-  | .func f args => .func f (substList σ args)
-
-def substList (σ : TermMetaId → GTermPattern TSig) :
-    List (GTermPattern TSig) → List (GTermPattern TSig)
-  | [] => []
-  | p :: ps => subst σ p :: substList σ ps
-
-end
-
-mutual
-
 /-- Every function symbol is applied to the declared number of arguments. -/
-def wellFormed : GTermPattern TSig → Bool
+def wellFormed : GTerm TSig V → Bool
   | .metaVar _ | .fresh _ | .const _ => true
   | .func f args => args.length == TSig.funArity f && wellFormedList args
 
-def wellFormedList : List (GTermPattern TSig) → Bool
+def wellFormedList : List (GTerm TSig V) → Bool
   | [] => true
   | p :: ps => wellFormed p && wellFormedList ps
 
@@ -146,20 +86,20 @@ end
 
 mutual
 
-/-- No destructor symbol occurs anywhere in the pattern (it cannot match or
+/-- No destructor symbol occurs anywhere in the term (it cannot match or
 produce a "stuck" destructor application).  See `GTermSignature.isDestructor`
 for the stage-1 no-stuck-terms limitation this enforces. -/
-def constructorOnly : GTermPattern TSig → Bool
+def constructorOnly : GTerm TSig V → Bool
   | .metaVar _ | .fresh _ | .const _ => true
   | .func f args => !TSig.isDestructor f && constructorOnlyList args
 
-def constructorOnlyList : List (GTermPattern TSig) → Bool
+def constructorOnlyList : List (GTerm TSig V) → Bool
   | [] => true
   | p :: ps => constructorOnly p && constructorOnlyList ps
 
 end
 
-end GTermPattern
+end GTerm
 
 /-- The term patterns over a signature, `Sig.GTermPattern`: dot notation finds it for a term, an
 action and a protocol signature alike. -/
@@ -171,37 +111,26 @@ an action and a protocol signature alike. -/
 abbrev GTermSignature.TermValuation (TSig : GTermSignature) : Type :=
   Tamalean.Core.TermValuation TSig
 
-/-- A fact with pattern arguments: mirrors `GFact`. -/
-inductive GFactPattern (Sig : GProtocolSignature) where
-  | In : Sig.GTermPattern → GFactPattern Sig
-  | Out : Sig.GTermPattern → GFactPattern Sig
-  | Fr : Sig.GTermPattern → GFactPattern Sig
-  | KD : Sig.GTermPattern → GFactPattern Sig
-  | KU : Sig.GTermPattern → GFactPattern Sig
-  /-- The textbook attacker's knowledge (`GFact.K`). -/
-  | K : Sig.GTermPattern → GFactPattern Sig
-  | ProtoFact : (s : Sig.FactSym) → (args : List Sig.GTermPattern) → GFactPattern Sig
-  deriving DecidableEq
+/-- Fact patterns: facts with pattern arguments, as in a rule. -/
+abbrev GFactPattern (Sig : GProtocolSignature) : Type := GFact Sig TermMetaId
 
-namespace GFactPattern
+namespace GFact
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} {V W : Type}
 
-def eval (fp : GFactPattern Sig) (tv : Sig.TermValuation) : GFact Sig :=
+/-- The fact with each variable `x` of its arguments replaced by `σ x` (`GTerm.eval`). -/
+def eval (fp : GFact Sig V) (σ : V → GTerm Sig.toGTermSignature W) : GFact Sig W :=
   match fp with
-  | .In t => .In (t.eval tv)
-  | .Out t => .Out (t.eval tv)
-  | .Fr t => .Fr (t.eval tv)
-  | .KD t => .KD (t.eval tv)
-  | .KU t => .KU (t.eval tv)
-  | .K t => .K (t.eval tv)
-  | .ProtoFact s args => .ProtoFact s (args.map (·.eval tv))
+  | .In t => .In (t.eval σ)
+  | .Out t => .Out (t.eval σ)
+  | .Fr t => .Fr (t.eval σ)
+  | .KD t => .KD (t.eval σ)
+  | .KU t => .KU (t.eval σ)
+  | .K t => .K (t.eval σ)
+  | .ProtoFact s args => .ProtoFact s (args.map (·.eval σ))
 
-def metas : GFactPattern Sig → List TermMetaId
-  | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => t.metas
-  | .ProtoFact _ args => args.flatMap GTermPattern.metas
-
-def subst (σ : TermMetaId → Sig.GTermPattern) : GFactPattern Sig → GFactPattern Sig
+/-- Substitute the variables of the arguments by terms (`GTerm.subst`). -/
+def subst (σ : V → GTerm Sig.toGTermSignature W) : GFact Sig V → GFact Sig W
   | .In t => .In (t.subst σ)
   | .Out t => .Out (t.subst σ)
   | .Fr t => .Fr (t.subst σ)
@@ -210,62 +139,62 @@ def subst (σ : TermMetaId → Sig.GTermPattern) : GFactPattern Sig → GFactPat
   | .K t => .K (t.subst σ)
   | .ProtoFact s args => .ProtoFact s (args.map (·.subst σ))
 
+def metas : GFact Sig V → List V
+  | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => t.metas
+  | .ProtoFact _ args => args.flatMap GTerm.metas
+
 /-- Fact symbols applied to the declared number of arguments, with all argument
-patterns themselves well-formed. -/
-def wellFormed : GFactPattern Sig → Bool
+terms themselves well-formed. -/
+def wellFormed : GFact Sig V → Bool
   | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => t.wellFormed
   | .ProtoFact s args =>
-    args.length == Sig.factArity s && args.all GTermPattern.wellFormed
+    args.length == Sig.factArity s && args.all GTerm.wellFormed
 
 /-- No destructor symbol occurs in any argument (no "stuck" terms). -/
-def constructorOnly : GFactPattern Sig → Bool
+def constructorOnly : GFact Sig V → Bool
   | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => t.constructorOnly
-  | .ProtoFact _ args => args.all GTermPattern.constructorOnly
+  | .ProtoFact _ args => args.all GTerm.constructorOnly
 
-end GFactPattern
+end GFact
 
-/-- An action fact with pattern arguments: mirrors `GAction`. -/
-inductive GActionPattern (Sig : GActionSignature) where
-  /-- The built-in freshness action (`GAction.Fresh`), logged by the attacker's `fr` rule. -/
-  | Fresh : Sig.GTermPattern → GActionPattern Sig
-  | K : Sig.GTermPattern → GActionPattern Sig
-  | KU : Sig.GTermPattern → GActionPattern Sig
-  | ProtoAction : (a : Sig.ActionSym) → (args : List Sig.GTermPattern) → GActionPattern Sig
-  deriving DecidableEq
+/-- Action patterns: actions with pattern arguments, as in a rule or a formula. -/
+abbrev GActionPattern (Sig : GActionSignature) : Type := GAction Sig TermMetaId
 
-namespace GActionPattern
+namespace GAction
 
-variable {Sig : GActionSignature}
+variable {Sig : GActionSignature} {V W : Type}
 
-def eval (ap : GActionPattern Sig) (tv : Sig.TermValuation) : GAction Sig :=
+/-- The action with each variable `x` of its arguments replaced by `σ x` (`GTerm.eval`). -/
+def eval (ap : GAction Sig V) (σ : V → GTerm Sig.toGTermSignature W) : GAction Sig W :=
   match ap with
-  | .Fresh t => .Fresh (t.eval tv)
-  | .K t => .K (t.eval tv)
-  | .KU t => .KU (t.eval tv)
-  | .ProtoAction a args => .ProtoAction a (args.map (·.eval tv))
+  | .Fresh t => .Fresh (t.eval σ)
+  | .K t => .K (t.eval σ)
+  | .KU t => .KU (t.eval σ)
+  | .ProtoAction a args => .ProtoAction a (args.map (·.eval σ))
 
-def metas : GActionPattern Sig → List TermMetaId
-  | .Fresh t | .K t | .KU t => t.metas
-  | .ProtoAction _ args => args.flatMap GTermPattern.metas
-
-def subst (σ : TermMetaId → Sig.GTermPattern) : GActionPattern Sig → GActionPattern Sig
+/-- Substitute the variables of the arguments by terms (`GTerm.subst`). -/
+def subst (σ : V → GTerm Sig.toGTermSignature W) : GAction Sig V → GAction Sig W
   | .Fresh t => .Fresh (t.subst σ)
   | .K t => .K (t.subst σ)
   | .KU t => .KU (t.subst σ)
   | .ProtoAction a args => .ProtoAction a (args.map (·.subst σ))
 
+def metas : GAction Sig V → List V
+  | .Fresh t | .K t | .KU t => t.metas
+  | .ProtoAction _ args => args.flatMap GTerm.metas
+
 /-- Action symbols applied to the declared number of arguments, with all
-argument patterns themselves well-formed. -/
-def wellFormed : GActionPattern Sig → Bool
+argument terms themselves well-formed. -/
+def wellFormed : GAction Sig V → Bool
   | .Fresh t | .K t | .KU t => t.wellFormed
   | .ProtoAction a args =>
-    args.length == Sig.actionArity a && args.all GTermPattern.wellFormed
+    args.length == Sig.actionArity a && args.all GTerm.wellFormed
 
 /-- No destructor symbol occurs in any argument (no "stuck" terms). -/
-def constructorOnly : GActionPattern Sig → Bool
+def constructorOnly : GAction Sig V → Bool
   | .Fresh t | .K t | .KU t => t.constructorOnly
-  | .ProtoAction _ args => args.all GTermPattern.constructorOnly
+  | .ProtoAction _ args => args.all GTerm.constructorOnly
 
-end GActionPattern
+end GAction
 
 end Tamalean.Core

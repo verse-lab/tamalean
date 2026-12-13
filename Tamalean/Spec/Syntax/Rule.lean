@@ -83,9 +83,9 @@ variable {Sig : GProtocolSignature}
 
 /-- All meta variables used anywhere in the rule. -/
 def metas (rule : GProtocolRule Sig) : List TermMetaId :=
-  rule.premises.flatMap GFactPattern.metas
-    ++ rule.actions.flatMap GActionPattern.metas
-    ++ rule.conclusions.flatMap GFactPattern.metas
+  rule.premises.flatMap GFact.metas
+    ++ rule.actions.flatMap GAction.metas
+    ++ rule.conclusions.flatMap GFact.metas
     ++ rule.sideConditions.flatMap GTermCondition.metas
 
 /-- Every meta variable used by the rule is a declared rule parameter. -/
@@ -94,9 +94,9 @@ def wellScoped (rule : GProtocolRule Sig) : Bool :=
 
 /-- All symbols are applied at their declared arities. -/
 def wellFormed (rule : GProtocolRule Sig) : Bool :=
-  rule.premises.all GFactPattern.wellFormed
-    && rule.actions.all GActionPattern.wellFormed
-    && rule.conclusions.all GFactPattern.wellFormed
+  rule.premises.all GFact.wellFormed
+    && rule.actions.all GAction.wellFormed
+    && rule.conclusions.all GFact.wellFormed
     && rule.sideConditions.all GTermCondition.wellFormed
 
 /-- Protocol rules consume only `In`, `Fr`, and protocol facts.  `Fr` premises
@@ -136,9 +136,9 @@ a trace is constructor-built (`DestructorFree.lean`).  Protocol rules must have 
 attacker rules need not, since Tamarin's attacker applies destructor symbols too.  See
 `GTermSignature.isDestructor`. -/
 def constructorOnly (rule : GProtocolRule Sig) : Bool :=
-  rule.premises.all GFactPattern.constructorOnly
-    && rule.actions.all GActionPattern.constructorOnly
-    && rule.conclusions.all GFactPattern.constructorOnly
+  rule.premises.all GFact.constructorOnly
+    && rule.actions.all GAction.constructorOnly
+    && rule.conclusions.all GFact.constructorOnly
 
 /-- Every side condition is a sort condition on a variable (`GTermCondition.onVariable`): the
 rule says that a variable is fresh or public, and nothing of a term.  Tamarin has no other side

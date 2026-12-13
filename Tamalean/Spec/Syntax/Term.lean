@@ -4,8 +4,8 @@ module
 # Terms over a function signature
 
 A protocol's function symbols with their arities (`GTermSignature`), and terms over them
-(`GTerm`): fresh names, public names and applications.  `GTerm.IsFresh` and `GTerm.IsConst` say
-which sort a term has.
+(`GTerm`): variables, fresh names, public names and applications; by default without variables.
+`GTerm.IsFresh` and `GTerm.IsConst` say which sort a ground term has.
 -/
 
 @[expose] public section
@@ -35,54 +35,22 @@ structure GTermSignature where
 -- the deqFun field, which will be derived for each GTermSignature instance.
 instance (TSig : GTermSignature) : DecidableEq TSig.FunSym := TSig.deqFun
 
-/-- Terms over a term signature: fresh names (`~n`), public constants (`$c`),
-and function applications. -/
-inductive GTerm (TSig : GTermSignature) where
-  | fresh : Nat → GTerm TSig
-  | const : String → GTerm TSig
-  | func : (f : TSig.FunSym) → (args : List (GTerm TSig)) → GTerm TSig
+/-- Terms over a term signature, with variables of type `V`: a variable (`metaVar x`), a fresh
+name (`fresh n`, `~n`), a public name (`const s`, `'s'`), and the application of a function
+symbol.  By default there are no variables (`V` is `Empty`): `GTerm TSig` is a ground term, a
+message of a trace.  A term of a rule or a formula is a pattern (`GTermPattern`), whose variables
+are metavariables.  `V` is declared after the colon so that the constructors take it implicitly;
+it is a parameter all the same.  Equality of terms is decided in
+`Tamalean/Spec/Syntax/Proofs/Term.lean`. -/
+inductive GTerm (TSig : GTermSignature) : (V : Type := Empty) → Type where
+  | metaVar {V : Type} : V → GTerm TSig V
+  | fresh {V : Type} : Nat → GTerm TSig V
+  | const {V : Type} : String → GTerm TSig V
+  | func {V : Type} : (f : TSig.FunSym) → (args : List (GTerm TSig V)) → GTerm TSig V
 
 namespace GTerm
 
 variable {TSig : GTermSignature}
-
--- `deriving DecidableEq` does not support nested inductives; write it manually
--- as mutual recursion with list equality.
-mutual
-
-def decEq : (a b : GTerm TSig) → Decidable (a = b)
-  | .fresh n, .fresh m =>
-    if h : n = m then isTrue (h ▸ rfl)
-    else isFalse (fun heq => by injection heq; contradiction)
-  | .const s, .const s' =>
-    if h : s = s' then isTrue (h ▸ rfl)
-    else isFalse (fun heq => by injection heq; contradiction)
-  | .func f args, .func g bs =>
-    if hf : f = g then
-      match decEqList args bs with
-      | isTrue hl => isTrue (by rw [hf, hl])
-      | isFalse hl => isFalse (fun heq => by injection heq; contradiction)
-    else isFalse (fun heq => by injection heq; contradiction)
-  | .fresh _, .const _ => isFalse (fun h => nomatch h)
-  | .fresh _, .func _ _ => isFalse (fun h => nomatch h)
-  | .const _, .fresh _ => isFalse (fun h => nomatch h)
-  | .const _, .func _ _ => isFalse (fun h => nomatch h)
-  | .func _ _, .fresh _ => isFalse (fun h => nomatch h)
-  | .func _ _, .const _ => isFalse (fun h => nomatch h)
-
-def decEqList : (as bs : List (GTerm TSig)) → Decidable (as = bs)
-  | [], [] => isTrue rfl
-  | a :: as, b :: bs =>
-    match decEq a b, decEqList as bs with
-    | isTrue h1, isTrue h2 => isTrue (by rw [h1, h2])
-    | isFalse h1, _ => isFalse (fun heq => by injection heq; contradiction)
-    | _, isFalse h2 => isFalse (fun heq => by injection heq; contradiction)
-  | [], _ :: _ => isFalse (fun h => nomatch h)
-  | _ :: _, [] => isFalse (fun h => nomatch h)
-
-end
-
-instance : DecidableEq (GTerm TSig) := decEq
 
 def IsFresh : GTerm TSig → Prop
   | .fresh _ => True

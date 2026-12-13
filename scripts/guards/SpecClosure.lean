@@ -70,8 +70,8 @@ def roots : Array Name := #[
   `Tamalean.Core.TextbookAttacker.rules,
   -- rules, patterns and formulas
   `Tamalean.Core.GProtocolRule.valid, `Tamalean.Core.GLawfulProtocolRule,
-  `Tamalean.Core.GTermPattern.subst, `Tamalean.Core.GFactPattern.subst,
-  `Tamalean.Core.GActionPattern.subst, `Tamalean.Core.GTermCondition.subst,
+  `Tamalean.Core.GTerm.subst, `Tamalean.Core.GFact.subst,
+  `Tamalean.Core.GAction.subst, `Tamalean.Core.GTermCondition.subst,
   `Tamalean.Core.TraceFormula, `Tamalean.Core.VarSort,
   -- the equations of the theories
   `Tamalean.Core.AC.ACSpec.equations, `Tamalean.Core.AC.acSpec₁,
