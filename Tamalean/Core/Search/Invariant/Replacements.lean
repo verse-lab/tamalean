@@ -348,6 +348,30 @@ theorem ReplaceFits.map_toNormal {registry : GRuleRegistry Sig} [RegistryCarrier
             ((Constraint.isLast_toNormal _ d).trans hl))
       · exact hall d (List.mem_append_right _ hd) hl }
 
+/-- **A case that replaces constraints of its context, without the sort conditions it has
+already** (`dropKnownSorts`, as `Supply.case` drops them): the case has the same constraints. -/
+theorem ReplaceFits.dropKnownSorts {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx X : Ctx Sig} {keep : Constraint Sig → Bool} (h : ReplaceFits registry ctx X keep) :
+    ReplaceFits registry ctx (dropKnownSorts (ctx.filter keep) X) keep where
+  dropped := h.dropped
+  positive := h.positive
+  added := fun c hc => h.added c (mem_of_mem_dropKnownSorts hc)
+  shape := fun hs c hc => h.shape hs c (mem_of_mem_dropKnownSorts hc)
+  solves := fun θ hθ => h.solves θ fun a b hab => hθ a b (mem_dropKnownSorts_append.mpr hab)
+  sortsKept := fun d hd hk => by
+    obtain ⟨q, hq, hv⟩ := h.sortsKept d hd hk
+    exact ⟨q, mem_dropKnownSorts_append.mpr hq, fun θ hθ =>
+      hv θ fun a b hab => hθ a b (mem_dropKnownSorts_append.mpr hab)⟩
+  normal := fun c hc => h.normal c (mem_of_mem_dropKnownSorts hc)
+  tabled := fun c hc => h.tabled c (mem_of_mem_dropKnownSorts hc)
+  realizes := fun hall => h.realizes fun d hd hl => hall d (mem_dropKnownSorts_append.mpr hd) hl
+
+/-- What a case adds, in normal form and without the sort conditions it drops, is in normal
+form. -/
+theorem normal_dropKnownSorts_map_toNormal (T : GTheory Sig) (L X : Ctx Sig) :
+    ∀ c ∈ dropKnownSorts L (X.map (Constraint.toNormal T)), c.toNormal T = c :=
+  fun c hc => Ctx.normal_map_toNormal T X c (mem_of_mem_dropKnownSorts hc)
+
 /-! ## The four replacements -/
 
 /-- The equations of a context that a realization of it, its last positions aside, realizes hold
@@ -398,9 +422,10 @@ theorem solveFor_replaced (registry : GRuleRegistry Sig) [RegistryCarrier regist
     hlaw.eq_of_div_eq_unit hcg ((hcmp θ).symm.trans (hlaw.div_eq_unit hcg hxt))
   intro c hc
   rw [List.mem_singleton.mp hc]
-  refine ⟨[Constraint.eqTerm (.metaVar x) t].map (Constraint.toNormal registry.theory),
-    fun c => !isEquationOf l r c, rfl, ReplaceFits.map_toNormal ?_,
-      Ctx.normal_map_toNormal _ _⟩
+  refine ⟨dropKnownSorts _ ([Constraint.eqTerm (.metaVar x) t].map
+      (Constraint.toNormal registry.theory)),
+    fun c => !isEquationOf l r c, rfl, (ReplaceFits.map_toNormal ?_).dropKnownSorts,
+      normal_dropKnownSorts_map_toNormal _ _ _⟩
   have hkeep : ∀ c, (!isEquationOf l r c) = false → isEquationOf l r c = true := by simp
   exact {
     dropped := fun c _ hk => by
@@ -445,9 +470,9 @@ theorem root_replaced (registry : GRuleRegistry Sig) [RegistryCarrier registry]
       ((hcmp θ).trans (hlaw.pow_unit hcg (hlaw.div_eq_unit hcg hab) (n + 1)))
   intro c hc
   rw [List.mem_singleton.mp hc]
-  refine ⟨[Constraint.eqTerm a b].map (Constraint.toNormal registry.theory),
-    fun c => !isEquationOf l r c, rfl, ReplaceFits.map_toNormal ?_,
-      Ctx.normal_map_toNormal _ _⟩
+  refine ⟨dropKnownSorts _ ([Constraint.eqTerm a b].map (Constraint.toNormal registry.theory)),
+    fun c => !isEquationOf l r c, rfl, (ReplaceFits.map_toNormal ?_).dropKnownSorts,
+      normal_dropKnownSorts_map_toNormal _ _ _⟩
   have hkeep : ∀ c, (!isEquationOf l r c) = false → isEquationOf l r c = true := by simp
   exact {
     dropped := fun c _ hk => by
@@ -507,9 +532,10 @@ theorem defVariants_replaced (registry : GRuleRegistry Sig) [RegistryCarrier reg
   have hVmem := List.mem_of_find?_eq_some hV
   generalize max next.term (metaCeil (args.flatMap (·.metas) ++
     (GTermPattern.metaVar x : Sig.GTermPattern).metas)) = k
-  refine ⟨(defVariantAdded registry.theory k args x v).map (Constraint.toNormal registry.theory),
-    fun c => !isEquationOf t (.metaVar x) c, rfl, ReplaceFits.map_toNormal ?_,
-      Ctx.normal_map_toNormal _ _⟩
+  refine ⟨dropKnownSorts _ ((defVariantAdded registry.theory k args x v).map
+      (Constraint.toNormal registry.theory)),
+    fun c => !isEquationOf t (.metaVar x) c, rfl, (ReplaceFits.map_toNormal ?_).dropKnownSorts,
+      normal_dropKnownSorts_map_toNormal _ _ _⟩
   have hkeep : ∀ c, (!isEquationOf t (.metaVar x) c) = false →
       isEquationOf t (.metaVar x) c = true := by simp
   -- under a valuation that solves the case's equations, `t` has the normal form of `?x`
@@ -625,10 +651,11 @@ theorem sortVariants_replaced (registry : GRuleRegistry Sig) [RegistryCarrier re
   have hcond : Constraint.termCondition cond ∈ ctx := List.contains_iff_mem.mp hmem
   generalize max next.term (metaCeil (args.flatMap (·.metas) ++
     (condPattern cond).metas)) = k
-  refine ⟨(sortVariantAdded registry.theory k args cond v).map
-      (Constraint.toNormal registry.theory),
-    fun d => !(d == Constraint.termCondition cond), rfl, ReplaceFits.map_toNormal ?_,
-      Ctx.normal_map_toNormal _ _⟩
+  refine ⟨dropKnownSorts _ ((sortVariantAdded registry.theory k args cond v).map
+      (Constraint.toNormal registry.theory)),
+    fun d => !(d == Constraint.termCondition cond), rfl,
+      (ReplaceFits.map_toNormal ?_).dropKnownSorts,
+      normal_dropKnownSorts_map_toNormal _ _ _⟩
   have hkeep : ∀ d, (!(d == Constraint.termCondition cond)) = false →
       d = Constraint.termCondition cond := by simp
   -- the case keeps every equation of the context
@@ -736,11 +763,12 @@ theorem nameTerm_replaced (registry : GRuleRegistry Sig) [RegistryCarrier regist
   have hcond : Constraint.termCondition cond ∈ ctx := List.contains_iff_mem.mp hmem.1
   intro c hc
   rw [List.mem_singleton.mp hc]
-  refine ⟨[Constraint.termCondition (sortOn cond (.metaVar ⟨next.term⟩)),
+  refine ⟨dropKnownSorts _ ([Constraint.termCondition (sortOn cond (.metaVar ⟨next.term⟩)),
       Constraint.eqTerm (condPattern cond) (.metaVar ⟨next.term⟩)].map
-      (Constraint.toNormal registry.theory),
-    fun d => !(d == Constraint.termCondition cond), rfl, ReplaceFits.map_toNormal ?_,
-      Ctx.normal_map_toNormal _ _⟩
+      (Constraint.toNormal registry.theory)),
+    fun d => !(d == Constraint.termCondition cond), rfl,
+      (ReplaceFits.map_toNormal ?_).dropKnownSorts,
+      normal_dropKnownSorts_map_toNormal _ _ _⟩
   have hkeep : ∀ d, (!(d == Constraint.termCondition cond)) = false →
       d = Constraint.termCondition cond := by simp
   -- the case keeps every equation of the context, and adds the one of the term with `?k`

@@ -527,7 +527,8 @@ theorem PremiseTableScope.not_bringsHead {registry : GRuleRegistry Sig} [Registr
     simp [SourceEntry.premiseBody, hgoal]
   refine SourceEntry.not_bringsHead_of_leaves (fun l hl c hc => ?_) premise k
   refine checkLeafPlan_normalOrigins (H := e.goal.normalHeads) ht hp.noSources hd hchk
-    (fun c hc => ?_) (l ++ e.premiseBody) (List.mem_map_of_mem hl) c (List.mem_append_left _ hc)
+    (fun c hc => ?_) (leafWithBody e.premiseBody l) (List.mem_map_of_mem hl) c
+    (mem_leafWithBody.mpr (List.mem_append_left _ hc))
   refine .of_cat ?_
   rw [hrest, hgoal] at hc
   simp only [premiseRest, List.mem_append, List.mem_singleton, List.mem_map] at hc

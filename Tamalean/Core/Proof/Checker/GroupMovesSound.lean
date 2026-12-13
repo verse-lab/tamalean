@@ -163,7 +163,9 @@ theorem checkRootReduction_iff (registry : GRuleRegistry Sig) [RegistryCarrier r
     · intro h
       exact hlaw.eq_of_div_eq_unit hc
         ((hcmp tv).trans (hlaw.pow_unit hc (hlaw.div_eq_unit hc h) (n + 1)))
-  refine ⟨_, rfl, fun hall c hc' => ?_, fun hall c hc' => ?_⟩
+  refine ⟨_, rfl, ?_⟩
+  rw [Supply.case_singleton (Constraint.isSort_eqTerm _ _)]
+  refine ⟨fun hall c hc' => ?_, fun hall c hc' => ?_⟩
   · have hab := (eqTerm_holds_iff registry dt tv iv _ _).mp
       ((Constraint.holds_toNormal registry dt tv iv _).mp (hall _ List.mem_cons_self))
     by_cases he : isEquationOf l r c = true
@@ -190,6 +192,7 @@ theorem root_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   rw [List.cons.injEq] at hc'
   obtain ⟨rfl, -⟩ := hc'
   have hall := hiff.mpr henv
+  rw [Supply.case_singleton (Constraint.isSort_eqTerm _ _)] at hall
   exact ⟨_, hcases ▸ List.mem_singleton_self _,
     .of_agree (new := [Constraint.eqTerm a b])
       (hnext.of_subset fun _ hc => (List.mem_filter.mp hc).1)

@@ -94,17 +94,47 @@ theorem holds_of_agree {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 /-- **Over a carrier whose constructors have no equations, a case adds the constraints as
 given.** -/
 theorem Supply.case_of_structural {T : GTheory Sig} (h : T.constructorStructural = true)
-    (next : Supply) (new ctx : Ctx Sig) : next.case T new ctx = (next.over new, new ++ ctx) := by
+    (next : Supply) (new ctx : Ctx Sig) :
+    next.case T new ctx = (next.over new, dropKnownSorts ctx new ++ ctx) := by
   simp only [Supply.case, map_toNormal_of_structural h]
+
+/-- **A case that adds no sort condition adds the constraints, in normal form, as they are.** -/
+theorem Supply.case_of_noSort {T : GTheory Sig} {new : Ctx Sig} (h : ∀ c ∈ new, c.isSort = false)
+    (next : Supply) (ctx : Ctx Sig) :
+    next.case T new ctx = (next.over new, new.map (Constraint.toNormal T) ++ ctx) := by
+  simp only [Supply.case]
+  rw [dropKnownSorts_of_forall]
+  intro c hc
+  obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
+  rw [Constraint.isSort_toNormal]
+  exact h c₀ hc₀
+
+/-- **A case that adds one constraint other than a sort condition** adds it, in normal form. -/
+theorem Supply.case_singleton {T : GTheory Sig} {c : Constraint Sig} (h : c.isSort = false)
+    (next : Supply) (ctx : Ctx Sig) :
+    next.case T [c] ctx = (next.over [c], c.toNormal T :: ctx) := by
+  rw [Supply.case_of_noSort (by simpa using h)]
+  rfl
 
 /-- **A constraint of a case that adds `new`** is one of `new` in normal form, or one of the
 context. -/
 theorem Supply.mem_case {T : GTheory Sig} {next : Supply} {new ctx : Ctx Sig} {x : Constraint Sig}
     (h : x ∈ (next.case T new ctx).2) : (∃ c ∈ new, x = c.toNormal T) ∨ x ∈ ctx := by
-  rcases List.mem_append.mp h with h | h
+  rcases List.mem_append.mp (mem_dropKnownSorts_append.mp h) with h | h
   · obtain ⟨c, hc, rfl⟩ := List.mem_map.mp h
     exact .inl ⟨c, hc, rfl⟩
   · exact .inr h
+
+/-- **A case has each constraint it adds, in normal form**: one the case drops is a sort
+condition the context has already. -/
+theorem Supply.mem_case_of_mem {T : GTheory Sig} {next : Supply} {new ctx : Ctx Sig}
+    {c : Constraint Sig} (h : c ∈ new) : c.toNormal T ∈ (next.case T new ctx).2 :=
+  mem_dropKnownSorts_append.mpr (List.mem_append_left _ (List.mem_map_of_mem h))
+
+/-- A case has its context. -/
+theorem Supply.mem_case_of_mem_ctx {T : GTheory Sig} {next : Supply} {new ctx : Ctx Sig}
+    {c : Constraint Sig} (h : c ∈ ctx) : c ∈ (next.case T new ctx).2 :=
+  List.mem_append_right _ h
 
 /-- **A case that adds `new` holds where `new` and the context do**: what it adds is written in
 normal form, which holds where the constraints do (`Constraint.holds_toNormal`). -/
@@ -125,8 +155,7 @@ theorem Supply.case_holds_new {registry : GRuleRegistry Sig} [RegistryCarrier re
     {next : Supply} {new ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     (h : ∀ x ∈ (next.case registry.theory new ctx).2, x.holds registry dt tv iv π) :
     ∀ c ∈ new, c.holds registry dt tv iv π := fun c hc =>
-  (Constraint.holds_toNormal registry dt tv iv c).mp
-    (h _ (List.mem_append_left _ (List.mem_map_of_mem hc)))
+  (Constraint.holds_toNormal registry dt tv iv c).mp (h _ (Supply.mem_case_of_mem hc))
 
 /-- The context's constraints, read off a case that adds constraints to it. -/
 theorem Supply.case_holds_ctx {registry : GRuleRegistry Sig} [RegistryCarrier registry]

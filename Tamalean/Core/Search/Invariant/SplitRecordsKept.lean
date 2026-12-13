@@ -755,7 +755,7 @@ theorem substitute_case {registry : GRuleRegistry Sig} [RegistryCarrier registry
   rcases checkSubstituteReduction_cases h' with ⟨rfl, hin⟩ | ⟨rfl, hin⟩
   · rw [List.mem_singleton.mp hc']
     exact ⟨[], ⟨hx, .inl ⟨hin, rfl⟩⟩, by simp [substCtx]⟩
-  · rw [List.mem_singleton.mp hc']
+  · rw [List.mem_singleton.mp hc', Supply.case_singleton (Constraint.isSort_eqTerm _ _)]
     exact ⟨_, ⟨hx, .inr ⟨hin, rfl⟩⟩, rfl⟩
 
 /-- **The substitution move keeps every recorded split, each rewritten**, where a case of a move

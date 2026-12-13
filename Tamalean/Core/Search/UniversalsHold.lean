@@ -912,8 +912,7 @@ theorem usefulInstance_of_check {registry : GRuleRegistry Sig} [RegistryCarrier 
         !coveredIn (readCtx ctx) ψN.disjuncts (instanceDisjuncts registry φ σ ρ)) := by
   unfold usefulInstance
   rw [h]
-  simp only [Option.map_some, caseCtxs, Supply.case, List.map_cons, List.map_nil,
-    List.cons_append, List.nil_append, hw]
+  simp only [Option.map_some, caseCtxs, Supply.case, List.map_cons, List.map_nil, hw]
   rfl
 
 /-- **A disjunction of a leaf holds where its parts do**: the check finds one of them in the

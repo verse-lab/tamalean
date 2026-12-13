@@ -140,7 +140,7 @@ def premiseEntry : SourceEntry S :=
 -- the premise, and the step of `fr` at `#2` that generated the key, with its edge
 #guard premiseEntry.cases.map render ==
   [["the edge from conclusion 0 at #1 to premise 1 at #0", "the step Setup(?1) at #1",
-      "isFresh(?1)", "the step fr(?1) at #2", "isFresh(?1)", "FreshBuiltin(?1) @ #2",
+      "isFresh(?1)", "the step fr(?1) at #2", "FreshBuiltin(?1) @ #2",
       "the edge from conclusion 0 at #2 to premise 0 at #1", "the step Wrap(?0, ?1) at #0"]]
 
 /-- The entry's certificate, over the traces the criteria keep. -/
@@ -181,11 +181,11 @@ def keyCases : List (Supply × Ctx S) :=
 
 -- The case renamed at the use: `?1` is `?5`, the key of the node of `Wrap` at `#2`, and the local
 -- slots `#1`, `#2` are `#5`, `#6`, above the supply; the goal's own node is not added again.
-#guard keyCases.map (fun c => (c.1, (render c.2).take 7)) ==
+#guard keyCases.map (fun c => (c.1, (render c.2).take 6)) ==
   [(⟨6, 7⟩, ["the edge from conclusion 0 at #5 to premise 1 at #2", "the step Setup(?5) at #5",
-      "isFresh(?5)", "the step fr(?5) at #6", "isFresh(?5)", "FreshBuiltin(?5) @ #6",
+      "isFresh(?5)", "the step fr(?5) at #6", "FreshBuiltin(?5) @ #6",
       "the edge from conclusion 0 at #6 to premise 0 at #5"])]
-example : keyCases.map (·.2.drop 7) = [wrapCtx] := by decide +kernel
+example : keyCases.map (·.2.drop 6) = [wrapCtx] := by decide +kernel
 
 -- The source applies there.
 example : (graphPremiseCases? registry [premiseSource] (Supply.ofCtx wrapCtx) wrapCtx ⟨2⟩

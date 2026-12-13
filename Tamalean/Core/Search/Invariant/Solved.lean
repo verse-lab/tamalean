@@ -321,7 +321,7 @@ theorem PremiseImported.holds_solvedInv {registry : GRuleRegistry Sig} [Registry
   obtain ⟨g, -, n, t, l, u, cs, leaf, -, -, -, -, -, rfl⟩ := h
   refine (solvedInv registry).holds_append hI fun d hd φ hφ => ?_
   subst hφ
-  obtain ⟨d₀, hd₀, he⟩ := List.mem_map.mp hd
+  obtain ⟨d₀, hd₀, he⟩ := List.mem_map.mp (mem_of_mem_dropKnownSorts hd)
   have hs := (List.mem_filter.mp hd₀).2
   simp only [Bool.and_eq_true, Bool.not_eq_true'] at hs
   rcases Constraint.toNormal_cases registry.theory d₀ with

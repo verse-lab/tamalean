@@ -679,13 +679,25 @@ theorem mem_chaseMoves_of_mem_formulaMoves {registry : GRuleRegistry Sig} [Regis
   · exact .inr ⟨h, rfl⟩
 
 /-- A case that adds a constraint other than a node, whose normal form the expansion lacks,
-progresses. -/
+progresses: the case keeps it, as it is no sort condition, or as the expansion has the
+context's sort conditions (`dropKnownSorts`). -/
 theorem progresses_case {T : GTheory Sig} {ctx rc : Ctx Sig} {next : Supply} {X : Ctx Sig}
-    {k : Constraint Sig} (hk : k ∈ X) (hn : k.isNode = false) (hnot : k.toNormal T ∉ rc) :
+    {k : Constraint Sig} (hk : k ∈ X) (hn : k.isNode = false) (hnot : k.toNormal T ∉ rc)
+    (hs : k.isSort = false ∨ ∀ c ∈ ctx, c.isNode = false → c ∈ rc := by
+      first
+        | exact .inl (by simp)
+        | exact .inr fun _ hc hn => Ctx.mem_expand_of_mem hc hn) :
     progresses ctx [next.case T X ctx] rc = true := by
-  simp only [progresses, Supply.case, List.length_append, List.length_map, Nat.add_sub_cancel,
+  simp only [progresses, Supply.case, List.length_append, Nat.add_sub_cancel,
     List.take_left', List.any_cons, List.any_nil, Bool.or_false, List.any_eq_true]
-  exact ⟨k.toNormal T, List.mem_map_of_mem hk, by simp [Constraint.isNode_toNormal, hn, hnot]⟩
+  have hkn : (k.toNormal T).isNode = false := by simp [Constraint.isNode_toNormal, hn]
+  have hmem : k.toNormal T ∈ dropKnownSorts ctx (X.map (Constraint.toNormal T)) := by
+    rcases hs with hs | hrc
+    · exact mem_dropKnownSorts_of_not_isSort (List.mem_map_of_mem hk)
+        (by rw [Constraint.isSort_toNormal]; exact hs)
+    · exact (mem_dropKnownSorts_or (List.mem_map_of_mem hk)).resolve_right
+        fun h => hnot (hrc _ h hkn)
+  exact ⟨k.toNormal T, hmem, by simp [hkn, hnot]⟩
 
 /-- Cases each of which progresses progress, whichever of them the pruning keeps. -/
 theorem progresses_filter {ctx rc : Ctx Sig} {cases : List (Supply × Ctx Sig)}
@@ -929,7 +941,7 @@ theorem usefulInstance_readCtx {registry : GRuleRegistry Sig} [RegistryCarrier r
   generalize instantiateE registry (ctxDefs registry.theory X) _ (readCtx X) φ σ ρ = I
   rcases I with _ | ψ
   · rfl
-  · cases ψ <;> rfl
+  · cases ψ <;> simp only [Supply.case_singleton (Constraint.isSort_formula _)] <;> rfl
 
 /-- **Where the check finds an instance, the search's last tier finds a move**: the saturation
 asked as the check asks it, on the expansion of `X` from an empty path with the universals

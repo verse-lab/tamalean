@@ -15,10 +15,11 @@ A reduction does not scan its context for them.  It takes its new slots and meta
 reduction is a context with its supply (`Supply × Ctx Sig`): the supply of the reduction's
 context, raised above the names of what the case adds (`Supply.case`), so it only grows, and a
 name stays taken when its last occurrence leaves the context.  What a case adds is written in
-normal form (`Constraint.toNormal`), which names nothing the constraints as given do not.  Every
-slot and metavariable of a context is below its supply (`Supply.Bounds`, which the proof library
-proves of the checker's cases).  The ceilings are what the supply is at the root of a plan
-(`Supply.ofCtx`), and what that invariant is stated with.
+normal form (`Constraint.toNormal`), which names nothing the constraints as given do not, and
+without the sort conditions the context has already (`dropKnownSorts`): each step brings its
+rule's side conditions again.  Every slot and metavariable of a context is below its supply
+(`Supply.Bounds`, which the proof library proves of the checker's cases).  The ceilings are what
+the supply is at the root of a plan (`Supply.ofCtx`), and what that invariant is stated with.
 
 The proofs about these definitions are in `ConstraintSound.lean` and `Extending.lean`.
 -/
@@ -57,13 +58,32 @@ def Supply.ofCtx (ctx : Ctx Sig) : Supply :=
 def Supply.over (next : Supply) (new : Ctx Sig) : Supply :=
   ⟨max next.term (ctxTermCeil new), max next.slot (ctxSlotCeil new)⟩
 
+/-- The constraint is a sort condition (`isFresh`, `isConst`): a side condition of a rule, which
+each step of the rule brings again. -/
+def Constraint.isSort : Constraint Sig → Bool
+  | .termCondition _ => true
+  | _ => false
+
+/-- **The constraints `new` without the sort conditions `ctx` has already**, or that come earlier
+in `new`, in order.  A sort condition kept is put in front of `ctx` for the rest of `new`, so a
+second copy of it in `new` is dropped too.  Only sort conditions are tested, so a list without
+them is kept as it is. -/
+def dropKnownSorts (ctx : Ctx Sig) : Ctx Sig → Ctx Sig
+  | [] => []
+  | c :: new =>
+    if c.isSort then
+      if ctx.contains c then dropKnownSorts ctx new else c :: dropKnownSorts (c :: ctx) new
+    else c :: dropKnownSorts ctx new
+
 /-- **The case that adds `new` to the context `ctx`**, whose supply is `next`: `new` in front of
 `ctx`, each constraint in normal form under the carrier `T` (`Constraint.toNormal`), with the
-supply raised above the names of `new`.  Only `new` is scanned; the normal forms name nothing
-`new` does not, so the case's supply bounds it, and it is the supply of `new` as given, whatever
-the normalizer drops. -/
+supply raised above the names of `new`.  A sort condition that `ctx` has already, or that comes
+earlier in `new`, is not added again (`dropKnownSorts`): about every step brings its rule's side
+conditions as copies.  Only `new` is scanned for the supply; the normal forms name nothing `new`
+does not, so the case's supply bounds it, and it is the supply of `new` as given, whatever the
+normalizer and the drop leave out. -/
 def Supply.case (next : Supply) (T : GTheory Sig) (new ctx : Ctx Sig) : Supply × Ctx Sig :=
-  (next.over new, new.map (Constraint.toNormal T) ++ ctx)
+  (next.over new, dropKnownSorts ctx (new.map (Constraint.toNormal T)) ++ ctx)
 
 /-- **The supply bounds the context**: every metavariable and every slot of the context is below
 it, so a name taken from the supply is new to the context.  The ceilings of a context bound it;

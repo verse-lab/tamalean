@@ -6524,7 +6524,7 @@ theorem substitutionMove?_isSome {registry : GRuleRegistry Sig} [RegistryCarrier
     rcases checkSubstituteReduction_cases hcs with ⟨rfl, -⟩ | ⟨rfl, -⟩
     · exact ⟨_, hcs, dropDefinition_ne_of_length (List.length_map _) (map_ne_self_of_mem hc hch)⟩
     · refine ⟨_, hcs, ?_⟩
-      simp only [Supply.case, List.map_cons, List.map_nil, List.cons_append, List.nil_append]
+      rw [Supply.case_singleton (Constraint.isSort_eqTerm _ _)]
       exact dropDefinition_cons_ne (List.length_map _) (map_ne_self_of_mem hc hch)
   obtain ⟨c', hc', hc'ne⟩ := hcs
   unfold substitutionMove?

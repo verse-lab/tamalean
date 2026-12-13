@@ -284,8 +284,9 @@ theorem addedPairs_present {T : GTheory Sig} {next : Supply} {X ctx : Ctx Sig} :
   · rename_i a b hab
     cases hkg
     refine mem_ctxEqPairs_of_mem T (a := a) (b := b) ?_
-    simp only [Supply.case]
-    exact List.mem_append_left _ (List.mem_map.mpr ⟨k, hk, hab⟩)
+    have h := Supply.mem_case_of_mem (T := T) (next := next) (ctx := ctx) hk
+    rw [hab] at h
+    exact h
   · cases hkg
 
 /-- **An equation a case puts in front is among its pairs, modulo the theory**: as it is, or with
@@ -426,8 +427,8 @@ theorem splitHeld_of_variants {registry : GRuleRegistry Sig} [RegistryCarrier re
       (List.mem_map.mpr ⟨e, he, rfl⟩)))
   · intro q hq
     refine ⟨q.subst θ, ?_, fun _ _ => rfl⟩
-    simp only [Supply.case]
-    refine List.mem_append_left _ (List.mem_map.mpr ⟨_, ?_, Constraint.toNormal_irreducible _ _⟩)
+    rw [← Constraint.toNormal_irreducible registry.theory (q.subst θ)]
+    refine Supply.mem_case_of_mem ?_
     rw [← hX]
     exact List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨q, hq, rfl⟩))
   · by_cases hres : v.result.subst θ = .func f args

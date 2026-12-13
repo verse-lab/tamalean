@@ -4,6 +4,7 @@ public import Tamalean.Engine.Proof.Sources.GraphSources
 public import Tamalean.Engine.Search.Reachable
 import Tamalean.Core.Proof.Checker.RenameSound
 import Tamalean.Core.Proof.Constraints.ExpandSound
+import Tamalean.Core.Proof.Constraints.Extending
 import Tamalean.Core.Normalized.ConstraintNormalSound
 import Tamalean.Core.Normalized.NodeSound
 
@@ -278,8 +279,8 @@ theorem caseAt_freeMetas (T : GTheory Sig) (g : GraphSource Sig) (next : Supply)
     ∀ d ∈ (g.caseAt T next ctx u leaf).2, ∀ y ∈ d.freeMetas, y.val < next.term →
       (∃ d' ∈ ctx, y ∈ d'.freeMetas) ∨ ∃ m ∈ goalMetas g.goal, y ∈ (u.termOf m).metas := by
   intro d hd y hy hlt
-  simp only [caseAt, Supply.case, List.mem_append, List.mem_map] at hd
-  rcases hd with ⟨d₀, hd₀, rfl⟩ | hd
+  simp only [caseAt] at hd
+  rcases Supply.mem_case hd with ⟨d₀, hd₀, rfl⟩ | hd
   · have hy₀ := Constraint.mem_freeMetas_toNormal T hy
     obtain ⟨c, -, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hd₀).1
     unfold GraphSource.renameAt at hy₀

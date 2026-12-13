@@ -941,12 +941,18 @@ theorem Respelled.refl (T : GTheory Sig) (C : Ctx Sig) : Respelled T C C :=
   ⟨fun c hc => ⟨c, hc, .inl rfl⟩, fun c hc => ⟨c, hc, .inl rfl⟩⟩
 
 /-- **A case that puts `X` in front of `ctx`, as the checker writes it, respells `X ++ ctx`**:
-what it adds in normal form (`Supply.case`), the context as it is. -/
+what it adds in normal form (`Supply.case`), the context as it is; a sort condition the case
+drops is one of the context's. -/
 theorem Respelled.case (T : GTheory Sig) (next : Supply) (X ctx : Ctx Sig) :
-    Respelled T (X ++ ctx) (next.case T X ctx).2 := by
-  have h := (Respelled.map (T := T) X (f := id) (g := Constraint.toNormal T)
-    fun _ _ => .inr rfl).append (Respelled.refl T ctx)
-  rwa [List.map_id] at h
+    Respelled T (X ++ ctx) (next.case T X ctx).2 where
+  fwd c hc := by
+    rcases List.mem_append.mp hc with hc | hc
+    · exact ⟨c.toNormal T, Supply.mem_case_of_mem hc, .inr rfl⟩
+    · exact ⟨c, Supply.mem_case_of_mem_ctx hc, .inl rfl⟩
+  bwd c' hc' := by
+    rcases Supply.mem_case hc' with ⟨c, hc, rfl⟩ | hc'
+    · exact ⟨c, List.mem_append_left _ hc, .inr rfl⟩
+    · exact ⟨c', List.mem_append_right _ hc', .inl rfl⟩
 
 /-- **A constraint with `?x` replaced by `t`, as the checker writes it, is the substitution as it
 is or in normal form** (`Constraint.substituteNormal`). -/

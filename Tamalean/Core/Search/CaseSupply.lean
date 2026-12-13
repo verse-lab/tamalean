@@ -59,13 +59,24 @@ theorem CasesOf.map_withConstructionNormal {registry : GRuleRegistry Sig} [Regis
   obtain ⟨X, rfl⟩ := h c₀ hc₀
   unfold withConstructionNormal
   split
-  · rename_i d _
+  · rename_i d hd
+    have hds : d.isSort = false := by
+      unfold insertedCondition? at hd
+      split at hd
+      · split at hd
+        · split at hd
+          · split at hd
+            · simp at hd
+            · cases hd; rfl
+          · simp at hd
+        · simp at hd
+      · simp at hd
     refine ⟨d :: X, ?_⟩
     have h1 : ctxTermCeil (d :: X) = max (ctxTermCeil [d]) (ctxTermCeil X) :=
       ctxTermCeil_append [d] X
     have h2 : ctxSlotCeil (d :: X) = max (ctxSlotCeil [d]) (ctxSlotCeil X) :=
       ctxSlotCeil_append [d] X
-    refine Prod.ext ?_ (by simp [Supply.case])
+    refine Prod.ext ?_ (by simp [Supply.case, hds])
     show Supply.mk _ _ = Supply.mk _ _
     rw [h1, h2]
     simp only [Supply.case, Supply.over, Supply.mk.injEq]

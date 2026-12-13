@@ -703,6 +703,36 @@ theorem Covered.append {X ctx : Ctx Sig} {s : TimeMetaId} (h : Covered ctx s) :
   let ⟨n, hn⟩ := h
   ⟨n, hn.append⟩
 
+/-- **The sort conditions a case drops change no slot class**: the classes read only the slot
+equalities. -/
+theorem slotClasses_dropKnownSorts (ctx X : Ctx Sig) :
+    slotClasses (dropKnownSorts ctx X ++ ctx) = slotClasses (X ++ ctx) := by
+  unfold slotClasses
+  rw [List.foldl_append, List.foldl_append, foldl_dropKnownSorts]
+  intro a c hc
+  cases c <;> first | rfl | simp [Constraint.isSort] at hc
+
+theorem Anchored.congr {C C' : Ctx Sig} (hm : ∀ c ∈ C, c ∈ C')
+    (hs : slotClasses C' = slotClasses C) {s : TimeMetaId} (h : Anchored C s) : Anchored C' s := by
+  have hss : ∀ t, sameSlot C' t s = sameSlot C t s := fun t => by simp only [sameSlot, hs]
+  rcases h with ⟨t, N, hN, ht⟩ | ⟨B, t, hB, ht⟩
+  · exact .inl ⟨t, N, hm _ hN, (hss t).trans ht⟩
+  · exact .inr ⟨B, t, hm _ hB, (hss t).trans ht⟩
+
+theorem CoveredN.congr {C C' : Ctx Sig} (hm : ∀ c ∈ C, c ∈ C')
+    (hs : slotClasses C' = slotClasses C) :
+    ∀ {n : Nat} {s : TimeMetaId}, CoveredN C n s → CoveredN C' n s
+  | 0, _, h => Anchored.congr hm hs h
+  | _ + 1, _, .inl h => .inl (CoveredN.congr hm hs h)
+  | _ + 1, _, .inr ⟨ψ, hψ, hg⟩ =>
+      .inr ⟨ψ, hm _ hψ, hg.mono fun _ hb => CoveredN.congr hm hs hb⟩
+
+/-- **A slot covered in a context is in one with its constraints and its slot classes.** -/
+theorem Covered.congr {C C' : Ctx Sig} (hm : ∀ c ∈ C, c ∈ C')
+    (hs : slotClasses C' = slotClasses C) {s : TimeMetaId} (h : Covered C s) : Covered C' s :=
+  let ⟨n, hn⟩ := h
+  ⟨n, hn.congr hm hs⟩
+
 /-- **A guard with equalities to slots each covered at some rank has them all covered at one
 rank.** -/
 theorem Guards.uniform {ok : TimeMetaId → Prop} {φ : NNFFormula Sig} {s : TimeMetaId}
@@ -1168,6 +1198,18 @@ end Opened
 @[expose] def SlotsCovered (ctx : Ctx Sig) : Prop :=
   ∀ φ, Constraint.formula φ ∈ ctx → φ.hasAction = true → ∀ s ∈ φ.freeTimeMetas, Covered ctx s
 
+/-- **The invariant holds of a context with the constraints and the slot classes of one it holds
+of.** -/
+theorem SlotsCovered.congr {C C' : Ctx Sig} (hm : ∀ c, c ∈ C ↔ c ∈ C')
+    (hs : slotClasses C' = slotClasses C) (h : SlotsCovered C) : SlotsCovered C' :=
+  fun φ hφ ha s hsφ => (h φ ((hm _).mpr hφ) ha s hsφ).congr (fun c hc => (hm c).mp hc) hs
+
+/-- **A case keeps the invariant where it does with the sort conditions it drops**
+(`dropKnownSorts`). -/
+theorem SlotsCovered.of_dropKnownSorts {ctx X : Ctx Sig} (h : SlotsCovered (X ++ ctx)) :
+    SlotsCovered (dropKnownSorts ctx X ++ ctx) :=
+  h.congr (fun _ => mem_dropKnownSorts_append.symm) (slotClasses_dropKnownSorts ctx X)
+
 /-- **At a leaf with the invariant that has opened all its formulas, the slot of a negated action
 is anchored**: its class has a node or an observed action. -/
 theorem SlotsCovered.anchored {T : GTheory Sig} {ctx : Ctx Sig} {slots : List TimeMetaId}
@@ -1412,9 +1454,9 @@ theorem plainIn_map_toNormal (T : GTheory Sig) {X : Ctx Sig} (h : PlainIn X) :
   plainIn_map.mpr fun c hc => (Constraint.plain_toNormal T c).trans (h c hc)
 
 /-- **Every case puts plain constraints in front of the context**, in normal form under the
-carrier `T`. -/
+carrier `T`, without the sort conditions the context has already (`Supply.case`). -/
 def AddsPlain (T : GTheory Sig) (ctx : Ctx Sig) (cases : List (Supply × Ctx Sig)) : Prop :=
-  ∀ c ∈ cases, ∃ X, c.2 = X.map (Constraint.toNormal T) ++ ctx ∧ PlainIn X
+  ∀ c ∈ cases, ∃ X, c.2 = dropKnownSorts ctx (X.map (Constraint.toNormal T)) ++ ctx ∧ PlainIn X
 
 theorem AddsPlain.case {T : GTheory Sig} {ctx X : Ctx Sig} {next : Supply} (h : PlainIn X) :
     AddsPlain T ctx [next.case T X ctx] := fun c hc => by
@@ -1436,7 +1478,7 @@ theorem AddsPlain.cases {T : GTheory Sig} {ctx : Ctx Sig} {cases : List (Supply 
   fun c hc => by
     obtain ⟨X, hX, hp⟩ := h c hc
     rw [hX]
-    exact hctx.append_plain (plainIn_map_toNormal T hp)
+    exact hctx.append_plain fun d hd => plainIn_map_toNormal T hp d (mem_of_mem_dropKnownSorts hd)
 
 section Checkers
 
@@ -1897,7 +1939,7 @@ theorem decomposeFormula_covered (hs : registry.theory.constructorStructural = t
       cases h
       intro c hc
       rw [List.mem_singleton.mp hc]
-      refine hctx.append fun ψ hψ => ?_
+      refine SlotsCovered.of_dropKnownSorts (hctx.append fun ψ hψ => ?_)
       simp only [List.mem_cons, List.not_mem_nil, or_false, Constraint.formula.injEq] at hψ
       rcases hψ with rfl | rfl
       · exact part _ (fun h => by simp [NNFFormula.hasAction, h])
@@ -1909,12 +1951,12 @@ theorem decomposeFormula_covered (hs : registry.theory.constructorStructural = t
       intro c hc
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
       rcases hc with rfl | rfl
-      · refine hctx.append fun ψ hψ => ?_
+      · refine SlotsCovered.of_dropKnownSorts (hctx.append fun ψ hψ => ?_)
         simp only [List.mem_singleton, Constraint.formula.injEq] at hψ
         subst hψ
         exact part _ (fun h => by simp [NNFFormula.hasAction, h])
           (fun y hy => by simp [NNFFormula.freeTimeMetas, hy]) _ (by simp)
-      · refine hctx.append fun ψ hψ => ?_
+      · refine SlotsCovered.of_dropKnownSorts (hctx.append fun ψ hψ => ?_)
         simp only [List.mem_singleton, Constraint.formula.injEq] at hψ
         subst hψ
         exact part _ (fun h => by simp [NNFFormula.hasAction, h])
@@ -1937,7 +1979,7 @@ theorem openExistsMsg_covered (hs : registry.theory.constructorStructural = true
         · cases h
           intro c hc
           rw [List.mem_singleton.mp hc]
-          refine hctx.append fun ψ hψ ha s hs => ?_
+          refine SlotsCovered.of_dropKnownSorts (hctx.append fun ψ hψ ha s hs => ?_)
           rcases List.mem_cons.mp hψ with hψ | hψ
           · simp only [Constraint.formula.injEq] at hψ
             subst hψ
@@ -2005,6 +2047,7 @@ theorem openExistsFormula_covered (hs : registry.theory.constructorStructural = 
           subst h
           intro c hc
           rw [List.mem_singleton.mp hc]
+          refine SlotsCovered.of_dropKnownSorts ?_
           refine key _ (present_of_conjSignedAtoms hca fun sa hsa =>
             List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨sa, hsa, rfl⟩)))
             (captureFree_of_conjSignedAtoms hca _ _) fun ψ hψ => ?_
@@ -2023,6 +2066,7 @@ theorem openExistsFormula_covered (hs : registry.theory.constructorStructural = 
             cases h
             intro c hc
             rw [List.mem_singleton.mp hc]
+            refine SlotsCovered.of_dropKnownSorts ?_
             refine key _ (.mem (List.mem_append_left _ List.mem_cons_self)) hcf fun ψ hψ => ?_
             simp only [List.mem_cons, List.not_mem_nil, or_false,
               Constraint.formula.injEq, reduceCtorEq] at hψ
@@ -2070,11 +2114,10 @@ theorem instantiate_covered (hctx : SlotsCovered ctx) {φ : NNFFormula Sig} {σ 
     · rename_i ψ _ hψ
       cases h
       intro c hc
-      rw [List.mem_singleton.mp hc]
-      refine hctx.append fun ψ' hψ' ha s hs => ?_
+      rw [List.mem_singleton.mp hc, Supply.case_singleton (Constraint.isSort_formula _)]
+      refine hctx.append (X := [_]) fun ψ' hψ' ha s hs => ?_
       obtain ⟨ψn, hn, hna, hnf⟩ := formula_toNormal_slots registry.theory ψ
-      simp only [List.map_cons, List.map_nil, hn, List.mem_singleton,
-        Constraint.formula.injEq] at hψ'
+      simp only [hn, List.mem_singleton, Constraint.formula.injEq] at hψ'
       subst hψ'
       rw [hna] at ha
       rw [hnf] at hs
@@ -2265,7 +2308,7 @@ theorem substitute_covered {x : TermMetaId} {t : Sig.GTermPattern} {pos : Nat} {
   · intro c hc
     rw [List.mem_singleton.mp hc]
     refine SlotsCovered.dropDefinition ?_ x t
-    rw [Supply.case_of_structural hs]
+    rw [Supply.case_of_structural hs, dropKnownSorts_of_forall (by simp)]
     dsimp only
     rw [hmap]
     exact hY.append_plain (by simp)

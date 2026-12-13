@@ -58,8 +58,10 @@ variable {Sig : GProtocolSignature}
 /-- A case that puts constraints in front of a context in normal form is in normal form. -/
 theorem _root_.Tamalean.Core.Refutation.Checker.Ctx.Normal.case {T : GTheory Sig}
     {ctx : Ctx Sig} (h : Ctx.Normal T ctx) (next : Supply) (X : Ctx Sig) :
-    Ctx.Normal T (next.case T X ctx).2 :=
-  (Ctx.normal_map_toNormal T X).append h
+    Ctx.Normal T (next.case T X ctx).2 := fun c hc => by
+  rcases Supply.mem_case hc with ⟨d, hd, rfl⟩ | hc
+  · exact Ctx.normal_map_toNormal T X _ (List.mem_map_of_mem hd)
+  · exact h c hc
 
 /-- **A constraint in normal form with `?x` replaced, as the checker writes it, is in normal
 form**: left as it is, written as the substitution gives it over a carrier whose constructors have

@@ -536,8 +536,8 @@ theorem collisionCases_nodeEq {registry : GRuleRegistry Sig} [RegistryCarrier re
     ∃ cases, collisionCases registry D next ctx (.nodeEq s t) (readCtx ctx) = some cases := by
   obtain ⟨c, hck, E, hE, hk⟩ : ∃ c : Supply × Ctx Sig,
       checkReductionFromR registry D next ctx (.nodeEq s t) = some [c] ∧
-        ∃ E : Ctx Sig, c.2 = E.map (Constraint.toNormal registry.theory) ++ ctx ∧
-          Constraint.eqTerm (a.σ x) (b.σ x) ∈ E := by
+        ∃ E : Ctx Sig, c.2 = dropKnownSorts ctx (E.map (Constraint.toNormal registry.theory)) ++
+          ctx ∧ Constraint.eqTerm (a.σ x) (b.σ x) ∈ E := by
     show ∃ c, checkNodeEqReduction registry.theory next ctx s t = some [c] ∧ _
     unfold checkNodeEqReduction
     rw [ite_eq_left (by rcases hcls with h | h <;> simp [h])]
@@ -553,9 +553,9 @@ theorem collisionCases_nodeEq {registry : GRuleRegistry Sig} [RegistryCarrier re
           rfl⟩⟩
   have hprog : progresses ctx [c] (readCtx ctx) = true := by
     simp only [progresses, List.any_cons, List.any_nil, Bool.or_false, hE, List.length_append,
-      List.length_map, Nat.add_sub_cancel, List.take_left', List.any_eq_true]
+      Nat.add_sub_cancel, List.take_left', List.any_eq_true]
     have hnode : (Constraint.eqTerm (a.σ x) (b.σ x) : Constraint Sig).isNode = false := rfl
-    refine ⟨_, List.mem_map_of_mem hk, ?_⟩
+    refine ⟨_, mem_dropKnownSorts_of_not_isSort (List.mem_map_of_mem hk) (by simp), ?_⟩
     simp [Constraint.isNode_toNormal, hnode, hnew]
   unfold collisionCases prunedCasesR
   simp only [checkReductionFromG, hck, Option.map_some, 

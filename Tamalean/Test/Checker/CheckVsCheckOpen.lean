@@ -353,8 +353,8 @@ theorem register_collision_collide :
   collide 4
 
 /-- **The same leaf by hand.**  `realize` states its constraints as hypotheses (put the cursor
-after it to read them): the two consumptions of `Fr n` are `h2` and `h16`, and `¬(#i = #j)` is
-`h30`.  Two steps that consume one fresh name are one step (`Leaf.linPrem_fr_unique`), with the
+after it to read them): the two consumptions of `Fr n` are `h2` and `h14`, and `¬(#i = #j)` is
+`h27`.  Two steps that consume one fresh name are one step (`Leaf.linPrem_fr_unique`), with the
 fact `hff` that `realize` states from the registry's evidence. -/
 theorem register_collision_realize :
     tamarinProperty
@@ -364,7 +364,7 @@ theorem register_collision_realize :
   rstep (.solveAction ⟨0⟩ iobsAB)
   rstep (.solveAction ⟨1⟩ iobsCD)
   realize
-  exact h30 (Leaf.linPrem_fr_unique hff htr hfu h16 h2)
+  exact h27 (Leaf.linPrem_fr_unique hff htr hfu h14 h2)
 
 /-- At the seed the closers have nothing to work with: where the two `Register` actions come
 from is a source lookup, a step.  `rclose` fails. -/

@@ -354,9 +354,11 @@ theorem acceptedMoves_ne_nil_of_nameTerm {registry : GRuleRegistry Sig} [Registr
         have hn : (Constraint.termCondition (sortOn c (.metaVar ⟨next.term⟩))).toNormal
             registry.theory = Constraint.termCondition (sortOn c (.metaVar ⟨next.term⟩)) := by
           cases c <;> simp [Constraint.toNormal, sortOn, Constraint.argwiseOnly, evalNormal]
-        simp only [Supply.case, List.map_cons, List.cons_append]
-        rw [hn]
-        exact List.mem_cons_self ..
+        have h := Supply.mem_case_of_mem (T := registry.theory) (next := next)
+          (ctx := ctx.filter fun d => !(d == Constraint.termCondition c))
+          (List.mem_cons_self (a := Constraint.termCondition (sortOn c (.metaVar ⟨next.term⟩)))
+            (l := [Constraint.eqTerm (condPattern c) (.metaVar ⟨next.term⟩)]))
+        rwa [hn] at h
       rw [beq_iff_eq.mp heq] at hin
       exact hin
     have hlt := le_ctxTermCeil_of_mem hk (id := ⟨next.term⟩) (by
@@ -637,7 +639,7 @@ theorem acceptedMoves_ne_nil_of_groupSolution {registry : GRuleRegistry Sig}
           FormulaAtom.mEq.injEq, true_and] <;>
         first | exact hsl hly | exact hsl hry
     · have := beq_iff_eq.mp heq
-      simpa [Supply.case, hs] using this
+      simpa [Supply.case_singleton (Constraint.isSort_eqTerm _ _), hs] using this
   · cases h
 
 /-! ## The linear moves on a group equation -/
@@ -941,7 +943,7 @@ theorem acceptedMoves_ne_nil_of_linearMove {registry : GRuleRegistry Sig} [Regis
           refine Bool.or_eq_false_iff.mpr ⟨beq_eq_false_iff_ne.mpr ?_, beq_eq_false_iff_ne.mpr ?_⟩ <;>
           first | exact hne hlx | exact hne hrx
       · have := beq_iff_eq.mp heq
-        simpa [Supply.case, hs] using this
+        simpa [Supply.case_singleton (Constraint.isSort_eqTerm _ _), hs] using this
     · cases h
 
 end Tamalean.Core.Refutation.Search

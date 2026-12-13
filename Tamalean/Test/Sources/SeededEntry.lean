@@ -126,7 +126,7 @@ example : entry.checks registry D = true := by decide +kernel
 -- it, and the construction.  `Open`'s branch is closed by the lemma's instance.
 #guard entry.cases.map render ==
   [["the edge from conclusion 0 at #3 to premise 0 at #2", "the step Send(?4, ?5) at #3",
-      "isFresh(?5)", "Sent(?5) @ #3", "senc(?5, ?4) = ?3", "the step fr(?5) at #6", "isFresh(?5)",
+      "isFresh(?5)", "Sent(?5) @ #3", "senc(?5, ?4) = ?3", "the step fr(?5) at #6",
       "FreshBuiltin(?5) @ #6", "the edge from conclusion 0 at #6 to premise 1 at #3",
       "the step irecv(?3) at #2", "the chain from conclusion 0 at #2 to premise 0 at #0",
       "the step coerce(senc(?0, ?1)) at #0", "KU(senc(?0, ?1)) @ #0", "KU(senc(?0, ?1)) @ #0"],
@@ -231,7 +231,7 @@ example : entry.casesAt? registry (Supply.ofCtx useCtx) useCtx use = some useCas
 #guard useCases.map (fun c => (c.1, render c.2)) ==
   [(⟨11, 9⟩, ["the edge from conclusion 0 at #5 to premise 0 at #4",
       "the step Send(?9, ?10) at #5", "isFresh(?10)", "Sent(?10) @ #5", "senc(?10, ?9) = ?8",
-      "the step fr(?10) at #8", "isFresh(?10)", "FreshBuiltin(?10) @ #8",
+      "the step fr(?10) at #8", "FreshBuiltin(?10) @ #8",
       "the edge from conclusion 0 at #8 to premise 1 at #5", "the step irecv(?8) at #4",
       "the chain from conclusion 0 at #4 to premise 0 at #2",
       "the step coerce(senc(?3, ?4)) at #2", "KU(senc(?3, ?4)) @ #2", "KU(?3) @ #1"]),

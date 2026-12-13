@@ -814,9 +814,13 @@ theorem acceptedMoves_ne_nil_of_provenanceMoves {registry : GRuleRegistry Sig}
 /-- A case that adds, in front of the context, a constraint that is no node and whose normal
 form the expansion lacks, progresses. -/
 theorem progresses_cons {T : GTheory Sig} {ctx rc : Ctx Sig} {next : Supply} {k : Constraint Sig}
-    {rest : Ctx Sig} (hk : k.isNode = false) (hn : k.toNormal T ∉ rc) :
+    {rest : Ctx Sig} (hk : k.isNode = false) (hn : k.toNormal T ∉ rc)
+    (hs : k.isSort = false ∨ ∀ c ∈ ctx, c.isNode = false → c ∈ rc := by
+      first
+        | exact .inl (by simp)
+        | exact .inr fun _ hc hn => Ctx.mem_expand_of_mem hc hn) :
     progresses ctx [next.case T (k :: rest) ctx] rc = true :=
-  progresses_case List.mem_cons_self hk hn
+  progresses_case List.mem_cons_self hk hn hs
 
 /-- **A case with the normal-form condition of the node inserted at `s` progresses where the case
 does**: the condition is one more constraint in front (`withConstructionNormal`). -/
@@ -827,14 +831,28 @@ theorem progresses_withConstructionNormal {registry : GRuleRegistry Sig} [Regist
     progresses ctx [withConstructionNormal registry syms s c] rc = true := by
   unfold withConstructionNormal
   split
-  · simp only [progresses, List.any_cons, List.any_nil, Bool.or_false] at h ⊢
+  · rename_i d hd
+    have hds : d.isSort = false := by
+      unfold insertedCondition? at hd
+      split at hd
+      · split at hd
+        · split at hd
+          · split at hd
+            · simp at hd
+            · cases hd; rfl
+          · simp at hd
+        · simp at hd
+      · simp at hd
+    simp only [progresses, List.any_cons, List.any_nil, Bool.or_false] at h ⊢
     obtain ⟨k, hk, hkp⟩ := List.any_eq_true.mp h
     have hlen : ctx.length < c.2.length := by
       by_contra hle
       rw [Nat.sub_eq_zero_of_le (Nat.le_of_not_lt hle), List.take_zero] at hk
       cases hk
     refine List.any_eq_true.mpr ⟨k, ?_, hkp⟩
-    simp only [Supply.case, List.map_cons, List.map_nil, List.singleton_append, List.length_cons]
+    simp only [Supply.case, List.map_cons, List.map_nil,
+      dropKnownSorts_cons_of_not_isSort, Constraint.isSort_toNormal, hds, dropKnownSorts_nil,
+      List.singleton_append, List.length_cons]
     rw [show c.2.length + 1 - ctx.length = (c.2.length - ctx.length) + 1 by omega,
       List.take_succ_cons]
     exact List.mem_cons_of_mem _ hk
@@ -1151,9 +1169,10 @@ theorem progresses_of_fresh {T : GTheory Sig} {next : Supply} {ctx : Ctx Sig}
   rw [← Constraint.timeMetas_toNormal T] at hd
   have h1 : k.toNormal T ∉ ctx := fun h => absurd (hb.slot_lt h hd) (by omega)
   have h2 : k.toNormal T ∉ readCtx ctx := fun h => absurd (hb.slot_lt_expand h hd) (by omega)
-  simp only [progresses, Supply.case, List.length_append, List.length_map, Nat.add_sub_cancel,
+  simp only [progresses, Supply.case, List.length_append, Nat.add_sub_cancel,
     List.take_left', List.any_cons, List.any_nil, Bool.or_false, List.any_eq_true]
-  exact ⟨k.toNormal T, List.mem_map_of_mem hk, by cases (k.toNormal T).isNode <;> simp [h1, h2]⟩
+  exact ⟨k.toNormal T, (mem_dropKnownSorts_or (List.mem_map_of_mem hk)).resolve_right h1,
+    by cases (k.toNormal T).isNode <;> simp [h1, h2]⟩
 
 /-- **Every case of a premise source progresses**, from a supply that bounds the context, where
 each case it gives has a node at a slot of its own (`GraphSource.PremiseCasesFresh`): the use moves
@@ -1735,9 +1754,10 @@ theorem nodesAt_eq_nil_of_hasRuleAt {ctx : Ctx Sig} {s : TimeMetaId}
 theorem progresses_of_mem_node {T : GTheory Sig} {ctx rc : Ctx Sig} {next : Supply}
     {k : Constraint Sig} {new : Ctx Sig} (hk : k ∈ new) (hkn : k.isNode = true)
     (hn : k.toNormal T ∉ ctx) : progresses ctx [next.case T new ctx] rc = true := by
-  simp only [progresses, Supply.case, List.length_append, List.length_map, Nat.add_sub_cancel,
+  simp only [progresses, Supply.case, List.length_append, Nat.add_sub_cancel,
     List.take_left', List.any_cons, List.any_nil, Bool.or_false, List.any_eq_true]
-  exact ⟨k.toNormal T, List.mem_map_of_mem hk, by simp [Constraint.isNode_toNormal, hkn, hn]⟩
+  exact ⟨k.toNormal T, (mem_dropKnownSorts_or (List.mem_map_of_mem hk)).resolve_right hn,
+    by simp [Constraint.isNode_toNormal, hkn, hn]⟩
 
 /-- **The checker takes the cases of the rules for the origin of an action at a slot without a
 node**. -/

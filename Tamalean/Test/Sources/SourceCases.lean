@@ -426,8 +426,8 @@ def withStep : Ctx S :=
     (.solveAction ⟨0⟩ (.ProtoAction .Secret [mv 2]))).getD []).headD []
 
 #guard render withStep ==
-  ["the step Sec(?2) at #0", "isFresh(?2)", "Secret(?2) @ #0", "the step fr(?2) at #2",
-    "isFresh(?2)", "FreshBuiltin(?2) @ #2", "the edge from conclusion 0 at #2 to premise 0 at #0",
+  ["the step Sec(?2) at #0", "Secret(?2) @ #0", "the step fr(?2) at #2",
+    "FreshBuiltin(?2) @ #2", "the edge from conclusion 0 at #2 to premise 0 at #0",
     "Secret(?2) @ #0", "KU(?2) @ #1", "isFresh(?2)"]
 
 -- **Without an honest step that takes `Fr` of the query the entry declines**, although its goal

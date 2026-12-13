@@ -13,7 +13,9 @@ That every slot and every term meta of a context lies below its ceilings (`slot_
 `le_ctxTermCeil_of_mem`), and the invariant the checker keeps of a context and its supply: **the
 supply bounds the context** (`Supply.Bounds`), every slot and metavariable of the context is
 below it.  The ceilings of a context bound it (`Supply.ofCtx_bounds`), and a case that adds
-constraints keeps the invariant (`Supply.Bounds.case`).  Where the supply is the ceilings of the
+constraints keeps the invariant (`Supply.Bounds.case`).  A case has the constraints it adds and
+those of its context, and no others: a sort condition it does not add again is one of the
+context's, or one it adds before (`mem_dropKnownSorts_append`).  Where the supply is the ceilings of the
 context, the supply of such a case is the ceilings of the case (`Supply.ofCtx_append`): a
 reduction then takes the new names it would take from the context's ceilings.
 
@@ -119,19 +121,198 @@ theorem ctxTermCeil_map_toNormal_le (T : GTheory Sig) (new : Ctx Sig) :
   obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
   exact le_ctxTermCeil_of_mem hc₀ (Constraint.mem_termMetas_toNormal T hm)
 
+/-! ## The sort conditions a case drops -/
+
+/-- A sort condition in normal form is a sort condition, and nothing else becomes one. -/
+@[simp] theorem Constraint.isSort_toNormal (T : GTheory Sig) (c : Constraint Sig) :
+    (c.toNormal T).isSort = c.isSort := by
+  unfold Constraint.toNormal
+  split
+  · rfl
+  · split <;> rfl
+
+@[simp] theorem Constraint.isSort_formula (φ : NNFFormula Sig) :
+    (Constraint.formula φ).isSort = false := rfl
+@[simp] theorem Constraint.isSort_solved (φ : NNFFormula Sig) :
+    (Constraint.solved φ).isSort = false := rfl
+@[simp] theorem Constraint.isSort_node (s : TimeMetaId) (n : Node Sig) :
+    (Constraint.node s n).isSort = false := rfl
+@[simp] theorem Constraint.isSort_edge (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat) :
+    (Constraint.edge (Sig := Sig) s k t l).isSort = false := rfl
+@[simp] theorem Constraint.isSort_chain (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat) :
+    (Constraint.chain (Sig := Sig) s k t l).isSort = false := rfl
+@[simp] theorem Constraint.isSort_irreducible (p : Sig.GTermPattern) :
+    (Constraint.irreducible p).isSort = false := rfl
+@[simp] theorem Constraint.isSort_irreducibleAC (p : Sig.GTermPattern) :
+    (Constraint.irreducibleAC p).isSort = false := rfl
+@[simp] theorem Constraint.isSort_last (s : TimeMetaId) :
+    (Constraint.last (Sig := Sig) s).isSort = false := rfl
+@[simp] theorem Constraint.isSort_termCondition (c : GTermCondition Sig.toGTermSignature) :
+    (Constraint.termCondition c).isSort = true := rfl
+@[simp] theorem Constraint.isSort_eqTerm (a b : Sig.GTermPattern) :
+    (Constraint.eqTerm a b).isSort = false := rfl
+@[simp] theorem Constraint.isSort_observed (A : GActionPattern Sig) (s : TimeMetaId) :
+    (Constraint.observed A s).isSort = false := rfl
+@[simp] theorem Constraint.isSort_ltIdx (s t : TimeMetaId) :
+    (Constraint.ltIdx (Sig := Sig) s t).isSort = false := rfl
+@[simp] theorem Constraint.isSort_eqIdx (s t : TimeMetaId) :
+    (Constraint.eqIdx (Sig := Sig) s t).isSort = false := by
+  unfold Constraint.eqIdx; split <;> rfl
+@[simp] theorem Constraint.isSort_neIdx (s t : TimeMetaId) :
+    (Constraint.neIdx (Sig := Sig) s t).isSort = false := by
+  unfold Constraint.neIdx; split <;> rfl
+
+@[simp] theorem dropKnownSorts_nil (ctx : Ctx Sig) : dropKnownSorts ctx [] = [] := rfl
+
+/-- A constraint that is not a sort condition is kept, in front. -/
+@[simp] theorem dropKnownSorts_cons_of_not_isSort {ctx : Ctx Sig} {c : Constraint Sig}
+    (h : c.isSort = false) (new : Ctx Sig) :
+    dropKnownSorts ctx (c :: new) = c :: dropKnownSorts ctx new := by
+  simp [dropKnownSorts, h]
+
+/-- **Constraints without sort conditions are kept as they are.** -/
+theorem dropKnownSorts_of_forall {ctx new : Ctx Sig} (h : ∀ c ∈ new, c.isSort = false) :
+    dropKnownSorts ctx new = new := by
+  induction new generalizing ctx with
+  | nil => rfl
+  | cons c new ih =>
+    rw [dropKnownSorts_cons_of_not_isSort (h c (List.mem_cons_self ..)),
+      ih fun d hd => h d (List.mem_cons_of_mem _ hd)]
+
+/-- The constraints kept are among the given ones, in order. -/
+theorem dropKnownSorts_sublist (ctx new : Ctx Sig) : (dropKnownSorts ctx new).Sublist new := by
+  induction new generalizing ctx with
+  | nil => exact List.Sublist.slnil
+  | cons c new ih =>
+    unfold dropKnownSorts
+    split
+    · split
+      · exact (ih ctx).cons c
+      · exact (ih (c :: ctx)).cons_cons c
+    · exact (ih ctx).cons_cons c
+
+theorem mem_of_mem_dropKnownSorts {ctx new : Ctx Sig} {x : Constraint Sig}
+    (h : x ∈ dropKnownSorts ctx new) : x ∈ new :=
+  (dropKnownSorts_sublist ctx new).subset h
+
+/-- **A constraint dropped is in the context**: each of the given constraints is kept, or is in
+the context, so the case has all of them. -/
+theorem mem_dropKnownSorts_or {ctx new : Ctx Sig} {x : Constraint Sig} (h : x ∈ new) :
+    x ∈ dropKnownSorts ctx new ∨ x ∈ ctx := by
+  induction new generalizing ctx with
+  | nil => simp at h
+  | cons c new ih =>
+    unfold dropKnownSorts
+    rcases List.mem_cons.mp h with rfl | h
+    · split
+      · split
+        · exact .inr (List.contains_iff_mem.mp ‹_›)
+        · exact .inl (List.mem_cons_self ..)
+      · exact .inl (List.mem_cons_self ..)
+    · split
+      · split
+        · exact ih h
+        · rcases ih (ctx := c :: ctx) h with h | h
+          · exact .inl (List.mem_cons_of_mem _ h)
+          · rcases List.mem_cons.mp h with rfl | h
+            · exact .inl (List.mem_cons_self ..)
+            · exact .inr h
+      · exact (ih h).imp (List.mem_cons_of_mem _) id
+
+/-- **A constraint other than a sort condition is kept.** -/
+theorem mem_dropKnownSorts_of_not_isSort {ctx new : Ctx Sig} {x : Constraint Sig} (h : x ∈ new)
+    (hs : x.isSort = false) : x ∈ dropKnownSorts ctx new := by
+  induction new generalizing ctx with
+  | nil => simp at h
+  | cons c new ih =>
+    rcases List.mem_cons.mp h with rfl | h
+    · rw [dropKnownSorts_cons_of_not_isSort hs]
+      exact List.mem_cons_self ..
+    · unfold dropKnownSorts
+      split
+      · split
+        · exact ih h
+        · exact List.mem_cons_of_mem _ (ih h)
+      · exact List.mem_cons_of_mem _ (ih h)
+
+/-- **A fold that passes over sort conditions folds the constraints kept as the given ones.** -/
+theorem foldl_dropKnownSorts {α : Type} (f : α → Constraint Sig → α)
+    (hf : ∀ a c, c.isSort = true → f a c = a) (ctx new : Ctx Sig) (a : α) :
+    (dropKnownSorts ctx new).foldl f a = new.foldl f a := by
+  induction new generalizing ctx a with
+  | nil => rfl
+  | cons c new ih =>
+    unfold dropKnownSorts
+    split
+    · rename_i hc
+      split
+      · rw [List.foldl_cons, hf a c hc, ih]
+      · rw [List.foldl_cons, List.foldl_cons, ih]
+    · rw [List.foldl_cons, List.foldl_cons, ih]
+
+/-- **A case has what it adds and its context, and nothing else**: dropping the sort conditions
+the context has already changes no constraint the case holds. -/
+theorem mem_dropKnownSorts_append {ctx new : Ctx Sig} {x : Constraint Sig} :
+    x ∈ dropKnownSorts ctx new ++ ctx ↔ x ∈ new ++ ctx := by
+  simp only [List.mem_append]
+  constructor
+  · exact fun h => h.imp_left mem_of_mem_dropKnownSorts
+  · rintro (h | h)
+    · exact mem_dropKnownSorts_or h
+    · exact .inr h
+
+/-- The slot ceiling of fewer constraints is at most the ceiling. -/
+theorem ctxSlotCeil_le_of_subset {a b : Ctx Sig} (h : ∀ c ∈ a, c ∈ b) :
+    ctxSlotCeil a ≤ ctxSlotCeil b := by
+  have key : ∀ vs : List Nat, (∀ v ∈ vs, v < ctxSlotCeil b) →
+      vs.foldr (fun v acc => max (v + 1) acc) 0 ≤ ctxSlotCeil b := by
+    intro vs hv
+    induction vs with
+    | nil => exact Nat.zero_le _
+    | cons v vs ih =>
+      exact Nat.max_le.mpr ⟨hv v (List.mem_cons_self ..),
+        ih fun w hw => hv w (List.mem_cons_of_mem _ hw)⟩
+  refine key _ fun v hv => ?_
+  obtain ⟨c, hc, hv⟩ := List.mem_flatMap.mp hv
+  obtain ⟨s, hs, rfl⟩ := List.mem_map.mp hv
+  exact slot_lt_ctxSlotCeil (h c hc) hs
+
+/-- The term ceiling of fewer constraints is at most the ceiling. -/
+theorem ctxTermCeil_le_of_subset {a b : Ctx Sig} (h : ∀ c ∈ a, c ∈ b) :
+    ctxTermCeil a ≤ ctxTermCeil b := by
+  have key : ∀ ms : List TermMetaId, (∀ m ∈ ms, m.val < ctxTermCeil b) →
+      metaCeil ms ≤ ctxTermCeil b := by
+    intro ms hm
+    induction ms with
+    | nil => exact Nat.zero_le _
+    | cons m ms ih =>
+      show max (m.val + 1) (metaCeil ms) ≤ _
+      exact Nat.max_le.mpr ⟨hm m (List.mem_cons_self ..),
+        ih fun m' hm' => hm m' (List.mem_cons_of_mem _ hm')⟩
+  refine key _ fun m hm => ?_
+  obtain ⟨c, hc, hm⟩ := List.mem_flatMap.mp hm
+  exact le_ctxTermCeil_of_mem (h c hc) hm
+
 /-- **A case that adds constraints is bounded by its supply**, when the context is by its own:
-the supply is raised above the names of what the case adds, and their normal forms name no
-others. -/
+the supply is raised above the names of what the case adds, as given; their normal forms name no
+others, and the sort conditions the case drops take none away from the supply. -/
 theorem Supply.Bounds.case {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx)
     (T : GTheory Sig) (new : Ctx Sig) : (next.case T new ctx).1.Bounds (next.case T new ctx).2 := by
+  have hsub : ∀ c ∈ dropKnownSorts ctx (new.map (Constraint.toNormal T)),
+      c ∈ new.map (Constraint.toNormal T) := fun _ => mem_of_mem_dropKnownSorts
   refine ⟨?_, ?_⟩
-  · show ctxTermCeil (new.map (Constraint.toNormal T) ++ ctx) ≤ max next.term (ctxTermCeil new)
+  · show ctxTermCeil (dropKnownSorts ctx (new.map (Constraint.toNormal T)) ++ ctx) ≤
+      max next.term (ctxTermCeil new)
     rw [ctxTermCeil_append]
-    exact Nat.max_le.mpr ⟨Nat.le_trans (ctxTermCeil_map_toNormal_le T new) (Nat.le_max_right _ _),
+    exact Nat.max_le.mpr ⟨Nat.le_trans (ctxTermCeil_le_of_subset hsub)
+      (Nat.le_trans (ctxTermCeil_map_toNormal_le T new) (Nat.le_max_right _ _)),
       Nat.le_trans hnext.1 (Nat.le_max_left _ _)⟩
-  · show ctxSlotCeil (new.map (Constraint.toNormal T) ++ ctx) ≤ max next.slot (ctxSlotCeil new)
-    rw [ctxSlotCeil_append, ctxSlotCeil_map_toNormal]
-    exact Nat.max_le.mpr ⟨Nat.le_max_right _ _, Nat.le_trans hnext.2 (Nat.le_max_left _ _)⟩
+  · show ctxSlotCeil (dropKnownSorts ctx (new.map (Constraint.toNormal T)) ++ ctx) ≤
+      max next.slot (ctxSlotCeil new)
+    rw [ctxSlotCeil_append]
+    exact Nat.max_le.mpr ⟨Nat.le_trans (ctxSlotCeil_le_of_subset hsub)
+      (by rw [ctxSlotCeil_map_toNormal]; exact Nat.le_max_right _ _),
+      Nat.le_trans hnext.2 (Nat.le_max_left _ _)⟩
 
 /-- **From the ceilings of a context, the supply of a case that adds constraints is the ceilings
 of the case.**  So as long as no name has left a context, the new names a reduction takes from

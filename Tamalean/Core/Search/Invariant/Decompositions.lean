@@ -1012,7 +1012,7 @@ theorem substitute_decomposition {x : TermMetaId} {t : Sig.GTermPattern} {pos : 
     rw [List.mem_singleton.mp hc]
     exact .substitute (X := []) ⟨hx, .inl ⟨hin, rfl⟩⟩
   · intro c hc
-    rw [List.mem_singleton.mp hc]
+    rw [List.mem_singleton.mp hc, Supply.case_singleton (Constraint.isSort_eqTerm _ _)]
     exact .substitute ⟨hx, .inr ⟨hin, rfl⟩⟩
 
 omit [RegistryEvidence registry] in

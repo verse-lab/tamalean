@@ -603,7 +603,9 @@ theorem checkSubstituteReduction_eq {registry : GRuleRegistry Sig} [RegistryCarr
             (ctx.map (Constraint.substituteNormal registry.theory x t))).2)]
       else none := by
   unfold checkSubstituteReduction
-  simp only [any_getElem?_or_any, substituteCase_eq, Supply.case, List.nil_append]
+  simp only [any_getElem?_or_any, substituteCase_eq, Supply.case,
+    dropKnownSorts_cons_of_not_isSort, Constraint.isSort_toNormal, Constraint.isSort_eqTerm,
+    dropKnownSorts_nil, List.map_cons, List.map_nil, List.nil_append]
 
 /-- **The position changes nothing but the time the check takes**: whatever position the plan
 names, the reduction gives the same case, or none. -/
@@ -727,7 +729,9 @@ theorem checkSubstituteReduction_holds (registry : GRuleRegistry Sig) [RegistryC
       · exact ctxEqPairs_sound registry hall _ hm
     refine ⟨_, rfl, fun c hc => ?_⟩
     have hc := mem_of_mem_dropDefinition hc
-    simp only [Supply.case, List.map_cons, List.map_nil, List.cons_append,
+    simp only [Supply.case,
+      dropKnownSorts_cons_of_not_isSort, Constraint.isSort_toNormal, Constraint.isSort_eqTerm,
+      dropKnownSorts_nil, List.map_cons, List.map_nil, List.cons_append,
       List.nil_append] at hc
     rcases List.mem_cons.mp hc with rfl | hc
     · exact (Constraint.holds_toNormal registry dt tv iv _).mpr
@@ -767,7 +771,9 @@ theorem checkSubstituteReduction_realizes (registry : GRuleRegistry Sig) [Regist
   · rw [List.mem_singleton.mp hc'] at hall
     obtain ⟨tv', h'⟩ := dropDefinition_realizes (Q := fun _ => True) registry dt hx
       (fun c hc _ => hall c hc)
-    simp only [Supply.case, List.map_cons, List.map_nil, List.cons_append,
+    simp only [Supply.case,
+      dropKnownSorts_cons_of_not_isSort, Constraint.isSort_toNormal, Constraint.isSort_eqTerm,
+      dropKnownSorts_nil, List.map_cons, List.map_nil, List.cons_append,
       List.nil_append] at h'
     have hdef : registry.theory.normTerm (t.eval tv') = registry.theory.normTerm (tv' x) := by
       have := h' _ List.mem_cons_self trivial
@@ -1057,7 +1063,9 @@ theorem substitute_bounds {registry : GRuleRegistry Sig} [RegistryCarrier regist
     rw [List.mem_singleton] at hc
     subst hc
     have hle := next.le_over [Constraint.eqTerm (.metaVar x) t]
-    simp only [Supply.case, List.map_cons, List.map_nil, List.cons_append, List.nil_append]
+    simp only [Supply.case,
+      dropKnownSorts_cons_of_not_isSort, Constraint.isSort_toNormal, Constraint.isSort_eqTerm,
+      dropKnownSorts_nil, List.map_cons, List.map_nil, List.cons_append, List.nil_append]
     refine ⟨hle.1, hle.2, .of_lt (fun c' hc' m hmc => ?_) fun c' hc' y hy => ?_⟩
     · rcases List.mem_cons.mp (mem_of_mem_dropDefinition hc') with rfl | hc'
       · exact Nat.lt_of_lt_of_le

@@ -50,7 +50,8 @@ This module brings such sources into the completeness statements' scope, in thre
 
 **A table of premise goals of the scope** (`PremiseTableScope`): the kernel checks each entry
 (`SourceEntry.premiseScopeB`), its plan from the goal with the body behind it among them, which
-returns the entry's leaves with the body behind them.  The leaves are then contexts the checker
+returns the entry's leaves with the body behind them, each without the sort conditions of the body,
+which a case does not add again (`leafWithBody`): the same constraints.  The leaves are then contexts the checker
 reaches from the body, which keeps the invariant by the checks (`Invariant.premiseSeed`), so each
 case keeps it with the body behind it (`PremiseTableScope.premiseKeepsInvariant`), and brings its
 normal-form conditions at heads where the carrier keeps a normal application under renaming
@@ -942,6 +943,27 @@ def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.premiseBody (e : SourceE
   | [.node s n] => premiseRest n s
   | _ => []
 
+/-- **A leaf with the goal's body behind it, as the plan checker writes it from the goal with the
+body**: the leaf without the sort conditions the body has, which a case does not add again
+(`dropKnownSorts`), and the body behind it.  It has the constraints of the leaf and the body
+(`mem_leafWithBody`). -/
+def leafWithBody (body leaf : Ctx Sig) : Ctx Sig :=
+  leaf.filter (fun c => !(c.isSort && body.contains c)) ++ body
+
+theorem mem_leafWithBody {body leaf : Ctx Sig} {c : Constraint Sig} :
+    c ∈ leafWithBody body leaf ↔ c ∈ leaf ++ body := by
+  simp only [leafWithBody, List.mem_append, List.mem_filter]
+  constructor
+  · rintro (⟨h, -⟩ | h)
+    · exact .inl h
+    · exact .inr h
+  · rintro (h | h)
+    · by_cases hb : (c.isSort && body.contains c) = true
+      · exact .inr (List.contains_iff_mem.mp (Bool.and_eq_true_iff.mp hb).2)
+      · refine .inl ⟨h, ?_⟩
+        cases hcs : c.isSort <;> simp_all
+    · exact .inr h
+
 /-- **An entry of a premise goal is in the scope, as one test**, with the criteria data `D` the
 table is computed with: no seeds; a premise goal (`SourceEntry.premise?`,
 `SourceEntry.premiseGoalB`);
@@ -949,8 +971,9 @@ no leaf closed in Lean's context; the plan's data pass the shape tests of the sc
 has a node at a slot from the goal's ceiling up (`GraphSource.PremiseCasesFresh`); and **the
 plan checker returns the entry's leaves with the goal's body behind them, from the goal with the
 body behind it** (`SourceEntry.premiseBody`), the kernel's verdict on the entry's plan a second
-time.  An entry whose plan substitutes into a metavariable of the goal's node, or reads its
-actions or side conditions, fails the last test, and the scope does not admit it. -/
+time.  The checker does not add again a sort condition the body has, so each leaf comes without
+those (`leafWithBody`).  An entry whose plan substitutes into a metavariable of the goal's node,
+or reads its actions or side conditions, fails the last test, and the scope does not admit it. -/
 def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.premiseScopeB
     (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry] (D : CriteriaData Sig)
@@ -962,7 +985,7 @@ def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.premiseScopeB
       | .node s _ => decide (ctxSlotCeil e.goal ≤ s.val)
       | _ => false) &&
     decide (checkLeafPlan registry D (e.goal ++ e.premiseBody) e.plan =
-      some (e.leafCtxs.map (· ++ e.premiseBody)))
+      some (e.leafCtxs.map (leafWithBody e.premiseBody)))
 
 /-- **A table of premise goals of the scope**, computed with the criteria data `D`, data without
 graph sources, under the checks as the registry's evidence, where every rule concluding a `KU`
@@ -992,7 +1015,7 @@ theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.premiseScopeB_spec
       (∀ leaf ∈ e.cases, ∃ s n, Constraint.node s n ∈ leaf ∧
         ctxSlotCeil e.goal ≤ s.val) ∧
       checkLeafPlan registry D (e.goal ++ e.premiseBody) e.plan =
-        some (e.leafCtxs.map (· ++ e.premiseBody)) ∧
+        some (e.leafCtxs.map (leafWithBody e.premiseBody)) ∧
       ∃ s lr, e.goal = [.node s (Node.ofSubst lr .metaVar)] ∧ lr ∈ registry.rules ∧
         (∀ P ∈ lr.rule.premises, ∀ t, P ≠ .KU t) ∧
         (lr.rule.actions = [] →
@@ -1041,7 +1064,8 @@ theorem PremiseTableScope.headsKept (hp : PremiseTableScope registry D table)
   refine SourceEntry.headsKept_of_leaves (fun l hl c hc => ?_) premise
   refine checkLeafPlan_normalHeads (H := e.goal.normalHeads) ht hT
     (fun g hg => by rw [hp.noSources] at hg; nomatch hg) hd hchk (fun c hc => ?_)
-    (l ++ e.premiseBody) (List.mem_map_of_mem hl) c (List.mem_append_left _ hc)
+    (leafWithBody e.premiseBody l) (List.mem_map_of_mem hl) c
+    (mem_leafWithBody.mpr (List.mem_append_left _ hc))
   rw [hrest, hgoal] at hc
   simp only [premiseRest, List.mem_append, List.mem_singleton, List.mem_map] at hc
   rcases hc with rfl | ⟨_, -, rfl⟩ | ⟨_, -, rfl⟩ <;> exact .inl trivial
@@ -1082,12 +1106,17 @@ theorem PremiseTableScope.premiseKeepsInvariant (ht : PremiseTableScope registry
       premiseRest (Node.ofSubst lr .metaVar) s :=
     premiseBody_eq hgoal
   rw [hbody, ← hrest]
-  have hr := checkLeafPlan_reached hd hchk (leaf ++ e.premiseBody)
-    (List.mem_map_of_mem (f := (· ++ e.premiseBody)) (SourceEntry.mem_leafCtxs_of_mem_cases hs hl))
-  refine hinv _ hrules ha hsv ht.kuLogged
-    (fun g hg => by rw [ht.noSources] at hg; nomatch hg) ?_ hr
-  rw [hgoal, hrest]
-  exact Invariant.premiseSeed hrules hsv hlr hku hfol s
+  have hr := checkLeafPlan_reached hd hchk (leafWithBody e.premiseBody leaf)
+    (List.mem_map_of_mem (f := leafWithBody e.premiseBody)
+      (SourceEntry.mem_leafCtxs_of_mem_cases hs hl))
+  have hI := hinv _ hrules ha hsv ht.kuLogged
+    (fun g hg => by rw [ht.noSources] at hg; nomatch hg) (by
+      rw [hgoal, hrest]
+      exact Invariant.premiseSeed hrules hsv hlr hku hfol s) hr
+  -- the leaf with the body behind it has the constraints of what the checker reaches
+  exact .ofConjunction <| (Invariant.respells registry).respell
+    ⟨fun c hc => ⟨c, mem_leafWithBody.mp hc, .inl rfl⟩,
+      fun c hc => ⟨c, mem_leafWithBody.mpr hc, .inl rfl⟩⟩ hI.toConjunction
 
 /-- **The cases of an entry of a table of premise goals of the scope have no last position**: its
 leaves with the goal's body behind them are contexts the checker reaches from the goal with its
@@ -1104,12 +1133,13 @@ theorem PremiseTableScope.casesNoLast (ht : PremiseTableScope registry D table)
     split at hcs
     · exact (Option.some.inj hcs) ▸ hl
     · cases hcs
-  have hr := checkLeafPlan_reached hd hchk (leaf ++ e.premiseBody)
-    (List.mem_map_of_mem (f := (· ++ e.premiseBody)) (SourceEntry.mem_leafCtxs_of_mem_cases hs hl))
+  have hr := checkLeafPlan_reached hd hchk (leafWithBody e.premiseBody leaf)
+    (List.mem_map_of_mem (f := leafWithBody e.premiseBody)
+      (SourceEntry.mem_leafCtxs_of_mem_cases hs hl))
   have h₀ : NoLast (e.goal ++ e.premiseBody) := fun t ht' => by
     simp [hgoal, SourceEntry.premiseBody, premiseRest, Constraint.observed] at ht'
   exact fun t ht' => hnl _ (fun g hg => by rw [ht.noSources] at hg; nomatch hg) h₀ hr t
-    (List.mem_append_left _ ht')
+    (mem_leafWithBody.mpr (List.mem_append_left _ ht'))
 
 end PremiseTableScope
 
