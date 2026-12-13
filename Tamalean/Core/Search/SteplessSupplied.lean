@@ -363,19 +363,19 @@ theorem eq_of_openEq_of_isFreshAtom (T : GTheory Sig) {p q : Sig.GTermPattern}
   | metaVar a =>
       cases q with
       | metaVar b =>
-          simp only [GTermPattern.encodeMetas, hfr, GTerm.fresh.injEq, GTermPattern.freshCeil,
+          simp only [GTermPattern.encodeMetas, hfr, GTerm.fresh.injEq, GTerm.freshCeil,
             Nat.add_left_cancel_iff] at h
           rw [show a = b from by cases a; cases b; simp_all]
       | fresh n =>
           simp only [GTermPattern.encodeMetas, hfr, GTerm.fresh.injEq,
-            GTermPattern.freshCeil] at h
+            GTerm.freshCeil] at h
           omega
       | _ => simp [isFreshAtom] at hq
   | fresh n =>
       cases q with
       | metaVar b =>
           simp only [GTermPattern.encodeMetas, hfr, GTerm.fresh.injEq,
-            GTermPattern.freshCeil] at h
+            GTerm.freshCeil] at h
           omega
       | fresh m =>
           simp only [GTermPattern.encodeMetas, hfr, GTerm.fresh.injEq] at h

@@ -418,15 +418,15 @@ theorem patWithin_iff_leaves {B : Nat} {U : List String} :
   intro q
   induction q using GTermPattern.inductionOn with
   | metaVar m =>
-      simp [PatWithin, GTermPattern.freshCeil, patConsts, GTermPattern.leaves]
+      simp [PatWithin, GTerm.freshCeil, patConsts, GTermPattern.leaves]
   | fresh n =>
-      simp only [PatWithin, GTermPattern.freshCeil, patConsts, List.not_mem_nil,
+      simp only [PatWithin, GTerm.freshCeil, patConsts, List.not_mem_nil,
         IsEmpty.forall_iff, implies_true, and_true, GTermPattern.leaves, List.mem_singleton,
         forall_eq, GTerm.fresh.injEq, exists_eq_left', reduceCtorEq, false_and, exists_false,
         or_false]
       omega
   | const c =>
-      simp [PatWithin, GTermPattern.freshCeil, patConsts, GTermPattern.leaves]
+      simp [PatWithin, GTerm.freshCeil, patConsts, GTermPattern.leaves]
   | func f args ih =>
       rw [patWithin_func, GTermPattern.leaves_func]
       constructor

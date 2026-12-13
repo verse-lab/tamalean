@@ -79,7 +79,7 @@ structure DestructorRules (TSig : GTermSignature) where
   rhs_admitted : ∀ r ∈ rules, r.rhsAdmitted = true
   heads_nodup : rules.Pairwise (fun a b => a.head ≠ b.head)
   /-- no left-hand side mentions a fresh name (Tamarin's equations never do) -/
-  args_freshFree : ∀ r ∈ rules, GTermPattern.freshFreeList r.args = true
+  args_freshFree : ∀ r ∈ rules, GTerm.freshFreeList r.args = true
 
 /-- A model's equations whose right-hand side is a public ground term, such as
 `verify(sign(m, k), m, pk(k)) = true`: at most one per head, and no fresh name in a left-hand
@@ -90,7 +90,7 @@ structure GroundRules (TSig : GTermSignature) where
   rhs_ground : ∀ r ∈ rules, GRewriteRule.publicGround r.rhs = true
   heads_nodup : rules.Pairwise (fun a b => a.head ≠ b.head)
   /-- no left-hand side mentions a fresh name (Tamarin's equations never do) -/
-  args_freshFree : ∀ r ∈ rules, GTermPattern.freshFreeList r.args = true
+  args_freshFree : ∀ r ∈ rules, GTerm.freshFreeList r.args = true
 
 namespace DestructorRules
 

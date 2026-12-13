@@ -48,8 +48,8 @@ variable {Sig : GProtocolSignature}
 
 /-! ## The labels a bridgeable formula reads -/
 
-/-- An action of the attacker's construction knowledge, `KU(t)`. -/
-def GAction.isKU : GAction Sig → Bool
+/-- An action of the attacker's construction knowledge, `KU(t)`, of a trace or of a rule. -/
+def GAction.isKU {V : Type} : GAction Sig V → Bool
   | .KU _ => true
   | .Fresh _ | .K _ | .ProtoAction _ _ => false
 
@@ -60,11 +60,6 @@ yields: no `KU` action, every time quantifier guarded, closed.  An elimination o
 `KU` labels and silent steps, which such a formula cannot see
 (`TraceFormula.evalT_congr_kuFreeLabels`).  The check is on the negation normal form the checker
 reads a formula in, and is decided by evaluation. -/
-
-/-- An action pattern of the attacker's construction knowledge, `KU(t)`. -/
-def GActionPattern.isKU : GActionPattern Sig → Bool
-  | .KU _ => true
-  | .Fresh _ | .K _ | .ProtoAction _ _ => false
 
 /-- The formula has an action atom `KU(t) @ i`. -/
 def TraceFormula.mentionsKU : TraceFormula Sig → Bool

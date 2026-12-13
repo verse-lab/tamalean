@@ -50,29 +50,30 @@ theorem substFresh_substFresh (σ τ : Nat → GTerm TSig) :
       congr 1
       exact List.map_congr_left (fun a ha => ih a ha)
 
-@[simp] theorem freshFreeList_eq (ts : List (GTerm TSig)) :
+@[simp] theorem freshFreeList_eq {V : Type} (ts : List (GTerm TSig V)) :
     freshFreeList ts = ts.all freshFree := by
   induction ts with
   | nil => rfl
   | cons t ts ih => simp [freshFreeList, ih]
 
-@[simp] theorem freshFree_func (f : TSig.FunSym) (args : List (GTerm TSig)) :
+@[simp] theorem freshFree_func {V : Type} (f : TSig.FunSym) (args : List (GTerm TSig V)) :
     (GTerm.func f args).freshFree = args.all freshFree := by
   rw [show (GTerm.func f args).freshFree = freshFreeList args from rfl, freshFreeList_eq]
 
-@[simp] theorem freshBelowList_eq (bound : Nat) (ts : List (GTerm TSig)) :
+@[simp] theorem freshBelowList_eq {V : Type} (bound : Nat) (ts : List (GTerm TSig V)) :
     freshBelowList bound ts = ts.all (freshBelow bound) := by
   induction ts with
   | nil => rfl
   | cons t ts ih => simp [freshBelowList, ih]
 
-@[simp] theorem freshBelow_func (bound : Nat) (f : TSig.FunSym) (args : List (GTerm TSig)) :
+@[simp] theorem freshBelow_func {V : Type} (bound : Nat) (f : TSig.FunSym)
+    (args : List (GTerm TSig V)) :
     (GTerm.func f args).freshBelow bound = args.all (freshBelow bound) := by
   rw [show (GTerm.func f args).freshBelow bound = freshBelowList bound args from rfl,
     freshBelowList_eq]
 
-theorem freshCeil_le_of_mem {t : GTerm TSig} :
-    ∀ {ts : List (GTerm TSig)}, t ∈ ts → t.freshCeil ≤ freshCeilList ts
+theorem freshCeil_le_of_mem {V : Type} {t : GTerm TSig V} :
+    ∀ {ts : List (GTerm TSig V)}, t ∈ ts → t.freshCeil ≤ freshCeilList ts
   | [], h => by simp at h
   | u :: us, h => by
       simp only [freshCeilList]
@@ -85,18 +86,11 @@ end GTerm
 namespace GTermPattern
 
 open GTerm (eval evalList metas metasList subst wellFormed wellFormedList constructorOnly
-  constructorOnlyList)
+  constructorOnlyList freshFree freshFreeList freshBelow freshBelowList freshCeil freshCeilList)
 
-@[simp] theorem freshFreeList_eq (ps : List (GTermPattern TSig)) :
-    freshFreeList ps = ps.all freshFree := by
-  induction ps with
-  | nil => rfl
-  | cons p ps ih => simp [freshFreeList, ih]
-
-@[simp] theorem freshFree_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
-    GTermPattern.freshFree (GTermPattern.func f args) = args.all freshFree := by
-  rw [show GTermPattern.freshFree (GTermPattern.func f args) = freshFreeList args from rfl,
-    freshFreeList_eq]
+-- The lemmas about fresh atoms are the general ones, under the pattern names too.
+export GTerm (freshFreeList_eq freshFree_func freshBelowList_eq freshBelow_func
+  freshCeil_le_of_mem)
 
 /-- Replacing fresh atoms commutes with evaluating a pattern that has none: the replacement
 then only reaches the valuation's values. -/
@@ -125,26 +119,6 @@ theorem eval_substFresh (σ : Nat → GTerm TSig) (tv : TermValuation TSig) :
     encodeMetas off (.func f args) = .func f (args.map (encodeMetas off)) := by
   rw [show encodeMetas off (.func f args) = .func f (encodeMetasList off args) from rfl,
     encodeMetasList_eq]
-
-@[simp] theorem freshBelowList_eq (bound : Nat) (ps : List (GTermPattern TSig)) :
-    freshBelowList bound ps = ps.all (freshBelow bound) := by
-  induction ps with
-  | nil => rfl
-  | cons p ps ih => simp [freshBelowList, ih]
-
-@[simp] theorem freshBelow_func (bound : Nat) (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
-    GTermPattern.freshBelow bound (GTermPattern.func f args) = args.all (freshBelow bound) := by
-  rw [show GTermPattern.freshBelow bound (GTermPattern.func f args) = freshBelowList bound args from rfl,
-    freshBelowList_eq]
-
-theorem freshCeil_le_of_mem {p : GTermPattern TSig} :
-    ∀ {ps : List (GTermPattern TSig)}, p ∈ ps → p.freshCeil ≤ freshCeilList ps
-  | [], h => by simp at h
-  | q :: qs, h => by
-      simp only [freshCeilList]
-      rcases List.mem_cons.mp h with rfl | h
-      · exact Nat.le_max_left _ _
-      · exact Nat.le_trans (freshCeil_le_of_mem h) (Nat.le_max_right _ _)
 
 /-- Every fresh atom of the pattern lies below the ceiling. -/
 theorem freshBelow_of_freshCeil_le {bound : Nat} :
@@ -229,7 +203,7 @@ end OpenAtom
 namespace GTermPattern
 
 open GTerm (eval evalList metas metasList subst wellFormed wellFormedList constructorOnly
-  constructorOnlyList)
+  constructorOnlyList freshFree freshFreeList freshBelow freshBelowList freshCeil freshCeilList)
 
 @[simp] theorem encodeList_eq (ps : List (GTermPattern TSig)) :
     encodeList ps = ps.map encode := by

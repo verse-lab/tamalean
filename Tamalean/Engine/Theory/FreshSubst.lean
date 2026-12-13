@@ -55,13 +55,13 @@ end
 
 mutual
 
-/-- No fresh atom occurs in the term. -/
-def freshFree : GTerm TSig → Bool
+/-- No fresh atom occurs in the term (a variable is none). -/
+def freshFree {V : Type} : GTerm TSig V → Bool
+  | .metaVar _ | .const _ => true
   | .fresh _ => false
-  | .const _ => true
   | .func _ args => freshFreeList args
 
-def freshFreeList : List (GTerm TSig) → Bool
+def freshFreeList {V : Type} : List (GTerm TSig V) → Bool
   | [] => true
   | t :: ts => freshFree t && freshFreeList ts
 
@@ -70,12 +70,12 @@ end
 mutual
 
 /-- Every fresh atom of the term is below `bound`. -/
-def freshBelow (bound : Nat) : GTerm TSig → Bool
+def freshBelow {V : Type} (bound : Nat) : GTerm TSig V → Bool
+  | .metaVar _ | .const _ => true
   | .fresh n => decide (n < bound)
-  | .const _ => true
   | .func _ args => freshBelowList bound args
 
-def freshBelowList (bound : Nat) : List (GTerm TSig) → Bool
+def freshBelowList {V : Type} (bound : Nat) : List (GTerm TSig V) → Bool
   | [] => true
   | t :: ts => freshBelow bound t && freshBelowList bound ts
 
@@ -84,12 +84,12 @@ end
 mutual
 
 /-- One more than the largest fresh atom (`0` if there is none). -/
-def freshCeil : GTerm TSig → Nat
+def freshCeil {V : Type} : GTerm TSig V → Nat
+  | .metaVar _ | .const _ => 0
   | .fresh n => n + 1
-  | .const _ => 0
   | .func _ args => freshCeilList args
 
-def freshCeilList : List (GTerm TSig) → Nat
+def freshCeilList {V : Type} : List (GTerm TSig V) → Nat
   | [] => 0
   | t :: ts => max (freshCeil t) (freshCeilList ts)
 
@@ -104,20 +104,6 @@ open GTerm (eval evalList metas metasList subst wellFormed wellFormedList constr
 
 mutual
 
-/-- No fresh atom occurs in the pattern. -/
-def freshFree : GTermPattern TSig → Bool
-  | .metaVar _ | .const _ => true
-  | .fresh _ => false
-  | .func _ args => freshFreeList args
-
-def freshFreeList : List (GTermPattern TSig) → Bool
-  | [] => true
-  | p :: ps => freshFree p && freshFreeList ps
-
-end
-
-mutual
-
 /-- Encode a pattern as a ground term: metavariable `?i` becomes the fresh atom
 `~(off + i)`. -/
 def encodeMetas (off : Nat) : GTermPattern TSig → GTerm TSig
@@ -129,34 +115,6 @@ def encodeMetas (off : Nat) : GTermPattern TSig → GTerm TSig
 def encodeMetasList (off : Nat) : List (GTermPattern TSig) → List (GTerm TSig)
   | [] => []
   | p :: ps => encodeMetas off p :: encodeMetasList off ps
-
-end
-
-mutual
-
-/-- Every fresh atom of the pattern is below `bound`. -/
-def freshBelow (bound : Nat) : GTermPattern TSig → Bool
-  | .metaVar _ | .const _ => true
-  | .fresh n => decide (n < bound)
-  | .func _ args => freshBelowList bound args
-
-def freshBelowList (bound : Nat) : List (GTermPattern TSig) → Bool
-  | [] => true
-  | p :: ps => freshBelow bound p && freshBelowList bound ps
-
-end
-
-mutual
-
-/-- One more than the largest fresh atom of the pattern (`0` if there is none). -/
-def freshCeil : GTermPattern TSig → Nat
-  | .metaVar _ | .const _ => 0
-  | .fresh n => n + 1
-  | .func _ args => freshCeilList args
-
-def freshCeilList : List (GTermPattern TSig) → Nat
-  | [] => 0
-  | p :: ps => max (freshCeil p) (freshCeilList ps)
 
 end
 

@@ -45,7 +45,7 @@ theorem encodeMetas_inj {off : Nat} :
           simp_all
       | fresh n =>
           simp only [GTermPattern.encodeMetas, GTerm.fresh.injEq] at h
-          simp only [GTermPattern.freshCeil] at hb
+          simp only [GTerm.freshCeil] at hb
           omega
       | const _ | func _ _ => simp [GTermPattern.encodeMetas] at h
   | fresh n =>
@@ -53,7 +53,7 @@ theorem encodeMetas_inj {off : Nat} :
       cases b with
       | metaVar m' =>
           simp only [GTermPattern.encodeMetas, GTerm.fresh.injEq] at h
-          simp only [GTermPattern.freshCeil] at ha
+          simp only [GTerm.freshCeil] at ha
           omega
       | fresh n' => simpa [GTermPattern.encodeMetas] using h
       | const _ | func _ _ => simp [GTermPattern.encodeMetas] at h
@@ -121,7 +121,7 @@ theorem matchTermPat_of_encode {off : Nat} {θ : Sig.TermValuation} :
             cases hy
             exact ⟨h.symm, ha⟩
           · exact hσ y b hy
-  | fresh n => intro _ _ hG; simp [GTermPattern.freshFree] at hG
+  | fresh n => intro _ _ hG; simp [GTerm.freshFree] at hG
   | const c =>
       intro a σ _ _ hσ h
       cases a <;> simp [GTermPattern.encodeMetas] at h
@@ -203,7 +203,7 @@ theorem foldl_max_ge_of_mem : ∀ {l : List Nat} {x : Nat} (a : Nat), x ∈ l �
 metavariables. -/
 theorem freshCeil_subst_le {σ : TermMetaId → Sig.GTermPattern} {b : Nat} :
     ∀ p : Sig.GTermPattern, p.freshCeil ≤ b → (∀ m ∈ p.metas, (σ m).freshCeil ≤ b) →
-      GTermPattern.freshCeil (p.subst σ) ≤ b := by
+      (p.subst σ).freshCeil ≤ b := by
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar m => intro _ h; simpa using h m (by simp)
@@ -211,16 +211,16 @@ theorem freshCeil_subst_le {σ : TermMetaId → Sig.GTermPattern} {b : Nat} :
   | func f args ih =>
       intro hp hm
       simp only [GTermPattern.subst_func]
-      show GTermPattern.freshCeilList (args.map (·.subst σ)) ≤ b
+      show GTerm.freshCeilList (args.map (·.subst σ)) ≤ b
       have key : ∀ xs : List Sig.GTermPattern, (∀ x ∈ xs, x ∈ args) →
-          GTermPattern.freshCeilList (xs.map (·.subst σ)) ≤ b := by
+          GTerm.freshCeilList (xs.map (·.subst σ)) ≤ b := by
         intro xs
         induction xs with
         | nil => intro _; exact Nat.zero_le _
         | cons x xs ihx =>
             intro hxs
             have hx := hxs x List.mem_cons_self
-            simp only [List.map_cons, GTermPattern.freshCeilList]
+            simp only [List.map_cons, GTerm.freshCeilList]
             refine Nat.max_le.mpr ⟨ih x hx (Nat.le_trans (GTermPattern.freshCeil_le_of_mem hx) hp)
               fun m h => hm m ?_, ihx fun z hz => hxs z (List.mem_cons_of_mem _ hz)⟩
             simp only [GTermPattern.metas_func, List.mem_flatMap]

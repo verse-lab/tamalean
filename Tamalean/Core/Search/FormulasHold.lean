@@ -398,10 +398,10 @@ theorem termConsts_encodeMetas (off : Nat) :
 /-- The ceiling of a list of patterns is below `B` where each pattern's is. -/
 theorem freshCeilList_le {B : Nat} :
     ∀ ps : List (GTermPattern TSig), (∀ p ∈ ps, p.freshCeil ≤ B) →
-      GTermPattern.freshCeilList ps ≤ B
+      GTerm.freshCeilList ps ≤ B
   | [], _ => Nat.zero_le _
   | p :: ps, h => by
-      simp only [GTermPattern.freshCeilList]
+      simp only [GTerm.freshCeilList]
       exact Nat.max_le.mpr ⟨h p List.mem_cons_self,
         freshCeilList_le ps fun q hq => h q (List.mem_cons_of_mem _ hq)⟩
 

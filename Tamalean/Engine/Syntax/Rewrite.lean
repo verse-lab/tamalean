@@ -101,7 +101,7 @@ nullary destructor or a symbol of nonzero declared arity is still rejected. -/
     && (rule.args.any (rule.rhs.occursIn ·) || publicGround rule.rhs)
 
 @[expose] def toString (rule : GRewriteRule TSig) : String :=
-  s!"{TSig.funName rule.head}({joinSep ", " (rule.args.map GTermPattern.toString)}) → {rule.rhs}"
+  s!"{TSig.funName rule.head}({joinSep ", " (rule.args.map GTerm.toString)}) → {rule.rhs}"
 
 instance : ToString (GRewriteRule TSig) := ⟨toString⟩
 

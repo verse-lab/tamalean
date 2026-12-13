@@ -123,7 +123,7 @@ theorem equations_freshFree : D.equations.freshFree = true := by
   have := D.args_freshFree r hr
   rw [GTermPattern.freshFreeList_eq] at this
   rcases D.rhs_cases hr with ⟨x, hx, -⟩ | hg
-  · simp [hx, this, GTermPattern.freshFree]
+  · simp [hx, this, GTerm.freshFree]
   · simp [GTermPattern.freshFree_func, this, GRewriteRule.freshFree_of_publicGround hg]
 
 end DestructorRules

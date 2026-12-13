@@ -173,7 +173,7 @@ theorem TablesArgsNormal.withDestructors {registry : GRuleRegistry Sig} [Registr
       · rw [evalNormal_of_patConstructor hw p hcons ha, Bool.true_or]
     · -- the application to metavariables
       obtain ⟨i, -, rfl⟩ := List.mem_map.mp hp
-      simp only [GTermPattern.freshFree, GroundRules.bareApp, List.contains_cons,
+      simp only [GTerm.freshFree, GroundRules.bareApp, List.contains_cons,
         List.contains_nil, Bool.or_false, Bool.true_and]
       have hne : (GTermPattern.metaVar (V := TermMetaId) ⟨i⟩ == GTermPattern.func r.head
           ((List.range r.args.length).map fun i => GTermPattern.metaVar ⟨i⟩)) = false := by simp

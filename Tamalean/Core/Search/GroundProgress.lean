@@ -469,11 +469,10 @@ theorem equated_func_congr {registry : GRuleRegistry Sig} [RegistryCarrier regis
       resolveN defs (defs.length + 1) x.1 = resolveN defs (defs.length + 1) x.2
   · exact .inl (by rw [map_eq_map_of_zip hl hall])
   refine .inr ?_
-  generalize hoff :
-      max (GTermPattern.freshCeil (GTermPattern.func f (as.map (resolveN defs (defs.length + 1)))))
-        (GTermPattern.freshCeil (GTermPattern.func f (bs.map (resolveN defs (defs.length + 1))))) = off
+  generalize hoff : max (GTermPattern.func f (as.map (resolveN defs (defs.length + 1)))).freshCeil
+    (GTermPattern.func f (bs.map (resolveN defs (defs.length + 1)))).freshCeil = off
   have hle : ∀ {cs : List Sig.GTermPattern} {c : Sig.GTermPattern}, c ∈ cs →
-      GTermPattern.freshCeil (GTermPattern.func f cs) ≤ off → c.freshCeil ≤ off := fun hc h =>
+      (GTermPattern.func f cs).freshCeil ≤ off → c.freshCeil ≤ off := fun hc h =>
     Nat.le_trans (GTermPattern.freshCeil_le_of_mem hc) h
   rw [openEq_iff_offset registry.theory (hoff ▸ Nat.le_max_left _ _)
     (hoff ▸ Nat.le_max_right _ _)]

@@ -132,7 +132,7 @@ theorem GFactPattern.argAt_evalT (T : GTheory Sig) (p : Nat) (P : GFactPattern S
     (ρ : Sig.TermValuation) :
     (P.evalT T ρ).argAt p = (P.argAt p).map fun x => T.normTerm (x.eval ρ) := by
   cases P <;> simp [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms,
-    GFact.argAt, GFactPattern.argAt, List.getElem?_map, Function.comp_def]
+    GFact.argAt, List.getElem?_map, Function.comp_def]
 
 namespace InjectiveFacts
 
@@ -454,11 +454,11 @@ theorem injectiveMono_extends (registry : GRuleRegistry Sig) [RegistryCarrier re
   have hfirst : ∀ xs : List Sig.GTermPattern,
       ((GFactPattern.ProtoFact f (u :: xs)).evalT registry.theory tv).firstArgOf f =
         some (registry.theory.normTerm (u.eval tv)) := fun xs => by
-    rw [GFactPattern.firstArgOf_evalT]; simp [GFactPattern.firstArgOf]
+    rw [GFactPattern.firstArgOf_evalT]; simp [GFact.firstArgOf]
   have harg : ∀ (xs : List Sig.GTermPattern) (y : Sig.GTermPattern), (u :: xs)[p]? = some y →
       ((GFactPattern.ProtoFact f (u :: xs)).evalT registry.theory tv).argAt p =
         some (registry.theory.normTerm (y.eval tv)) := fun xs y hy => by
-    rw [GFactPattern.argAt_evalT]; simp [GFactPattern.argAt, hy]
+    rw [GFactPattern.argAt_evalT]; simp [GFact.argAt, hy]
   refine ⟨_, List.mem_singleton_self _, .cons hnext henv ?_⟩
   rcases hcase with ⟨hk, rfl⟩ | ⟨hk, rfl, rfl⟩ | ⟨k, hk0, hk, hsub, rfl⟩
   · have := (injective_mono_premises hk hwf htr hfu hπ hp₁ (hfirst as) hp₂ (hfirst bs)

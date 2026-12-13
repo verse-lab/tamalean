@@ -967,7 +967,7 @@ theorem defaultAttackerRules_noKB
     obtain ⟨⟨f, hf⟩, -, rfl⟩ := hlr
     rfl
   · obtain ⟨ax, -, h⟩ := mem_kdApplyRules Sig hlr
-    simp [GProtocolRule.noKB, kdRulesOf_conclusions Sig h, GFactPattern.isK]
+    simp [GProtocolRule.noKB, kdRulesOf_conclusions Sig h, GFact.isK]
   · obtain ⟨f, -, -, i, -, hr, -⟩ := mem_kdTheoryRules Sig hlr
     rw [hr]; rfl
   · obtain ⟨f, -, -, -, hr, -⟩ := mem_kdUnionRules Sig hlr

@@ -40,6 +40,9 @@ namespace Tamalean.Core
 -- Meta variable IDs and valuations
 -- ============================================================================
 
+/-- A metavariable prints as `?n`, so that a pattern prints as the search writes it. -/
+instance : ToString TermMetaId := ⟨fun id => s!"?{natNumeral id.val}"⟩
+
 instance : LT TermMetaId := ⟨fun a b => a.val < b.val⟩
 instance : DecidableRel (α := TermMetaId) (· < ·) :=
   fun a b => inferInstanceAs (Decidable (a.val < b.val))
@@ -214,17 +217,8 @@ theorem eval_eval {X : Type} (σ : V → GTerm TSig W) (τ : W → GTerm TSig X)
 the original under the composed valuation. -/
 theorem eval_subst (σ : TermMetaId → GTermPattern TSig) :
     ∀ (p : GTermPattern TSig) (tv : TermValuation TSig),
-      (p.subst σ).eval tv = p.eval (fun id => (σ id).eval tv) := by
-  intro p
-  induction p using inductionOn with
-  | metaVar id => intro tv; rfl
-  | fresh n => intro tv; rfl
-  | const s => intro tv; rfl
-  | func f args ih =>
-    intro tv
-    simp only [subst_func, eval_func, List.map_map]
-    congr 1
-    exact List.map_congr_left fun q hq => ih q hq tv
+      (p.subst σ).eval tv = p.eval (fun id => (σ id).eval tv) :=
+  fun p tv => eval_eval σ tv p
 
 -- ----------------------------------------------------------------------------
 -- Syntactic pattern replacement (equation-directed rewriting of observations)
@@ -327,22 +321,6 @@ def occursInList (sub : GTermPattern TSig) : List (GTermPattern TSig) → Bool
 
 end
 
-mutual
-
-def toString : GTermPattern TSig → String
-  | .metaVar id => s!"?{natNumeral id.val}"
-  | .fresh n => s!"~{natNumeral n}"
-  | .const s => s!"${s}"
-  | .func f args => s!"{TSig.funName f}({joinSep ", " (toStringList args)})"
-
-def toStringList : List (GTermPattern TSig) → List String
-  | [] => []
-  | p :: ps => toString p :: toStringList ps
-
-end
-
-instance : ToString (GTermPattern TSig) := ⟨toString⟩
-
 end GTermPattern
 
 -- Dot notation on a pattern whose type reads as the general one (a constructor
@@ -359,47 +337,32 @@ namespace GTerm
 
 variable {TSig : GTermSignature}
 
-mutual
+/-- A ground term evaluates to itself: it has no variable. -/
+@[simp] theorem eval_ground (t : GTerm TSig) (σ : Empty → GTerm TSig) : t.eval σ = t := by
+  induction t using inductionOn with
+  | fresh n => rfl
+  | const s => rfl
+  | func f args ih =>
+    simp only [GTermPattern.eval_func]
+    congr 1
+    exact (List.map_congr_left fun a ha => ih a ha).trans (List.map_id' args)
 
-/-- **A ground term as a pattern**: its names are the pattern's leaves and its applications the
-pattern's, so that it has no metavariable and is the one pattern of its value
-(`eval_toPattern`). -/
-def toPattern : GTerm TSig → GTermPattern TSig
-  | .fresh n => .fresh n
-  | .const s => .const s
-  | .func f args => .func f (toPatternList args)
-
-/-- `toPattern` of every term of the list. -/
-def toPatternList : List (GTerm TSig) → List (GTermPattern TSig)
-  | [] => []
-  | t :: ts => toPattern t :: toPatternList ts
-
-end
-
-@[simp] theorem toPatternList_eq (ts : List (GTerm TSig)) :
-    toPatternList ts = ts.map toPattern := by
-  induction ts with
-  | nil => rfl
-  | cons t ts ih => simp [toPatternList, ih]
+/-- **A ground term as a pattern**: the same term, its variables read as metavariables (it has
+none), so that it is the one pattern of its value (`eval_toPattern`). -/
+def toPattern (t : GTerm TSig) : GTermPattern TSig := t.eval nofun
 
 @[simp] theorem toPattern_fresh (n : Nat) : (fresh (TSig := TSig) n).toPattern = .fresh n := rfl
 
 @[simp] theorem toPattern_const (s : String) : (const (TSig := TSig) s).toPattern = .const s := rfl
 
 @[simp] theorem toPattern_func (f : TSig.FunSym) (args : List (GTerm TSig)) :
-    (func f args).toPattern = .func f (args.map toPattern) := by
-  rw [show (func f args).toPattern = .func f (toPatternList args) from rfl, toPatternList_eq]
+    (func f args).toPattern = .func f (args.map toPattern) :=
+  GTermPattern.eval_func f args nofun
 
 /-- **A ground term's pattern evaluates to the term**, under every valuation. -/
 @[simp] theorem eval_toPattern (t : GTerm TSig) (tv : TermValuation TSig) :
     t.toPattern.eval tv = t := by
-  induction t using inductionOn with
-  | fresh n => rfl
-  | const s => rfl
-  | func f args ih =>
-    simp only [toPattern_func, GTermPattern.eval_func, List.map_map]
-    congr 1
-    exact (List.map_congr_left fun a ha => ih a ha).trans (List.map_id' args)
+  rw [toPattern, GTermPattern.eval_eval, eval_ground]
 
 /-- A ground term's pattern has no metavariable. -/
 @[simp] theorem metas_toPattern (t : GTerm TSig) : t.toPattern.metas = [] := by
@@ -413,13 +376,9 @@ end
 /-- A substitution leaves a ground term's pattern as it is. -/
 @[simp] theorem subst_toPattern (σ : TermMetaId → GTermPattern TSig) (t : GTerm TSig) :
     t.toPattern.subst σ = t.toPattern := by
-  induction t using inductionOn with
-  | fresh n => rfl
-  | const s => rfl
-  | func f args ih =>
-    simp only [toPattern_func, GTermPattern.subst_func, List.map_map]
-    congr 1
-    exact List.map_congr_left fun a ha => ih a ha
+  show (t.eval nofun).eval σ = t.eval nofun
+  rw [GTermPattern.eval_eval]
+  exact congrArg t.eval (funext nofun)
 
 @[simp] theorem wellFormed_toPattern (t : GTerm TSig) :
     t.toPattern.wellFormed = t.wellFormed := by
@@ -469,23 +428,11 @@ open GFact (eval subst metas wellFormed constructorOnly)
 variable {Sig : GProtocolSignature}
 
 /-- Embed a ground fact as a pattern (`GTerm.toPattern`). -/
-@[no_expose] def ofFact : GFact Sig → GFactPattern Sig
-  | .In t => .In t.toPattern
-  | .Out t => .Out t.toPattern
-  | .Fr t => .Fr t.toPattern
-  | .KD t => .KD t.toPattern
-  | .KU t => .KU t.toPattern
-  | .K t => .K t.toPattern
-  | .ProtoFact s args => .ProtoFact s (args.map GTerm.toPattern)
+@[no_expose] def ofFact (f : GFact Sig) : GFactPattern Sig := f.mapTerms GTerm.toPattern
 
 @[simp] theorem eval_ofFact (f : GFact Sig) (tv : Sig.TermValuation) :
     (ofFact f).eval tv = f := by
-  cases f <;> simp [ofFact, eval, List.map_map, Function.comp_def]
-
-/-- Whether a fact pattern is the textbook attacker's knowledge `K` (`GFact.isK`). -/
-def isK : GFactPattern Sig → Bool
-  | .K _ => true
-  | _ => false
+  cases f <;> simp [ofFact, GFact.mapTerms, eval, List.map_map, Function.comp_def]
 
 /-- An instance of a fact pattern is `K` exactly when the pattern is. -/
 @[simp] theorem isK_eval (fp : GFactPattern Sig) (tv : Sig.TermValuation) :
@@ -553,17 +500,6 @@ theorem eval_subst (σ : TermMetaId → Sig.GTermPattern) (fp : GFactPattern Sig
 @[simp] theorem constructorOnly_ProtoFact (s : Sig.FactSym) (args : List Sig.GTermPattern) :
     (ProtoFact s args).constructorOnly = args.all GTerm.constructorOnly := rfl
 
-def toString : GFactPattern Sig → String
-  | .In t => s!"In({t})"
-  | .Out t => s!"Out({t})"
-  | .Fr t => s!"Fr({t})"
-  | .KD t => s!"KD({t})"
-  | .KU t => s!"KU({t})"
-  | .K t => s!"K({t})"
-  | .ProtoFact s args =>
-    s!"{Sig.factName s}({joinSep ", " (args.map GTermPattern.toString)})"
-
-instance : ToString (GFactPattern Sig) := ⟨toString⟩
 
 end GFactPattern
 
@@ -587,15 +523,11 @@ open GAction (eval subst metas wellFormed constructorOnly)
 variable {Sig : GActionSignature}
 
 /-- Embed a ground action as a pattern (`GTerm.toPattern`). -/
-@[no_expose] def ofAction : GAction Sig → GActionPattern Sig
-  | .Fresh t => .Fresh t.toPattern
-  | .K t => .K t.toPattern
-  | .KU t => .KU t.toPattern
-  | .ProtoAction a args => .ProtoAction a (args.map GTerm.toPattern)
+@[no_expose] def ofAction (a : GAction Sig) : GActionPattern Sig := a.mapTerms GTerm.toPattern
 
 @[simp] theorem eval_ofAction (a : GAction Sig) (tv : Sig.TermValuation) :
     (ofAction a).eval tv = a := by
-  cases a <;> simp [ofAction, eval, List.map_map, Function.comp_def]
+  cases a <;> simp [ofAction, GAction.mapTerms, eval, List.map_map, Function.comp_def]
 
 @[simp] theorem metas_Fresh (t : Sig.GTermPattern) : (Fresh t).metas = t.metas := rfl
 @[simp] theorem metas_K (t : Sig.GTermPattern) : (K t).metas = t.metas := rfl
@@ -642,15 +574,6 @@ theorem replaceP_eval {tv : Sig.TermValuation} {src dst : Sig.GTermPattern}
 @[simp] theorem constructorOnly_ProtoAction (a : Sig.ActionSym) (args : List Sig.GTermPattern) :
     (ProtoAction a args).constructorOnly = args.all GTerm.constructorOnly := rfl
 
-/-- Printed as `GAction.toString` prints actions: the built-in `Fresh` as `FreshBuiltin(t)`. -/
-def toString : GActionPattern Sig → String
-  | .Fresh t => s!"FreshBuiltin({t})"
-  | .K t => s!"K({t})"
-  | .KU t => s!"KU({t})"
-  | .ProtoAction a args =>
-    s!"{Sig.actionName a}({joinSep ", " (args.map GTermPattern.toString)})"
-
-instance : ToString (GActionPattern Sig) := ⟨toString⟩
 
 end GActionPattern
 

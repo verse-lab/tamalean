@@ -47,18 +47,18 @@ theorem GFactPattern.firstArgOf_evalT (T : GTheory Sig) (f : Sig.FactSym)
   | ProtoFact g args =>
       cases args with
       | nil => simp [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms,
-          GFact.firstArgOf, GFactPattern.firstArgOf]
+          GFact.firstArgOf]
       | cons u rest =>
           by_cases h : g = f <;> simp [GFactPattern.evalT, T.normFact_eq, GFact.eval,
-            GFact.mapTerms, GFact.firstArgOf, GFactPattern.firstArgOf, h]
+            GFact.mapTerms, GFact.firstArgOf, h]
   | _ => simp [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms,
-      GFact.firstArgOf, GFactPattern.firstArgOf]
+      GFact.firstArgOf]
 
 theorem GFactPattern.isFactOf_of_firstArgOf {f : Sig.FactSym} {P : GFactPattern Sig}
     {u : Sig.GTermPattern} (h : P.firstArgOf f = some u) : P.isFactOf f = true := by
   match P, h with
   | .ProtoFact g (_ :: _), h =>
-      simp only [GFactPattern.firstArgOf] at h
+      simp only [GFact.firstArgOf] at h
       split at h
       · simp [GFactPattern.isFactOf, *]
       · cases h
@@ -488,8 +488,8 @@ theorem edgeFacts_firstArgOf (registry : GRuleRegistry Sig) [RegistryCarrier reg
     {rest : List Sig.GTermPattern}
     (hP : GFactPattern.ProtoFact f (u :: rest) ∈ edgeFacts ctx s k t l) :
     F.firstArgOf f = some (registry.theory.normTerm (u.eval tv)) := by
-  have hPe : GFactPattern.firstArgOf f (GFactPattern.ProtoFact f (u :: rest)) = some u := by
-    simp [GFactPattern.firstArgOf]
+  have hPe : (GFactPattern.ProtoFact f (u :: rest)).firstArgOf f = some u := by
+    simp [GFact.firstArgOf]
   simp only [edgeFacts, List.mem_append, List.mem_filterMap] at hP
   rcases hP with ⟨n₁, hn₁, hc₁⟩ | ⟨n₂, hn₂, hc₂⟩
   · obtain ⟨h, -, hall⟩ := node_conclusion? (henv _ (mem_nodesAt hn₁))

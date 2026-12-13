@@ -41,23 +41,42 @@ namespace Tamalean.Core
 
 namespace GFact
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} {V W : Type}
 
-@[simp] theorem KD_isPersistent (t : Sig.GTerm) : (KD t).isPersistent = true := rfl
-@[simp] theorem KU_isPersistent (t : Sig.GTerm) : (KU t).isPersistent = true := rfl
-@[simp] theorem K_isPersistent (t : Sig.GTerm) : (K t).isPersistent = true := rfl
-@[simp] theorem In_isPersistent (t : Sig.GTerm) : (In t).isPersistent = false := rfl
-@[simp] theorem Out_isPersistent (t : Sig.GTerm) : (Out t).isPersistent = false := rfl
-@[simp] theorem Fr_isPersistent (t : Sig.GTerm) : (Fr t).isPersistent = false := rfl
-@[simp] theorem ProtoFact_isPersistent (s : Sig.FactSym) (args : List Sig.GTerm) :
+@[simp] theorem KD_isPersistent (t : GTerm Sig.toGTermSignature V) :
+    (KD (Sig := Sig) t).isPersistent = true := rfl
+@[simp] theorem KU_isPersistent (t : GTerm Sig.toGTermSignature V) :
+    (KU (Sig := Sig) t).isPersistent = true := rfl
+@[simp] theorem K_isPersistent (t : GTerm Sig.toGTermSignature V) :
+    (K (Sig := Sig) t).isPersistent = true := rfl
+@[simp] theorem In_isPersistent (t : GTerm Sig.toGTermSignature V) :
+    (In (Sig := Sig) t).isPersistent = false := rfl
+@[simp] theorem Out_isPersistent (t : GTerm Sig.toGTermSignature V) :
+    (Out (Sig := Sig) t).isPersistent = false := rfl
+@[simp] theorem Fr_isPersistent (t : GTerm Sig.toGTermSignature V) :
+    (Fr (Sig := Sig) t).isPersistent = false := rfl
+@[simp] theorem ProtoFact_isPersistent (s : Sig.FactSym)
+    (args : List (GTerm Sig.toGTermSignature V)) :
     (ProtoFact s args).isPersistent = Sig.persistent s := rfl
 
 /-- Whether a fact is the textbook attacker's knowledge `K`. -/
-def isK : GFact Sig → Bool
+def isK : GFact Sig V → Bool
   | .K _ => true
   | _ => false
 
-def toString : GFact Sig → String
+/-- A function applied to every term of a fact: a normalizer, a renaming, an evaluation
+(`GFact.eval_eq_mapTerms`). -/
+def mapTerms (g : GTerm Sig.toGTermSignature V → GTerm Sig.toGTermSignature W) :
+    GFact Sig V → GFact Sig W
+  | .In t => .In (g t)
+  | .Out t => .Out (g t)
+  | .Fr t => .Fr (g t)
+  | .KD t => .KD (g t)
+  | .KU t => .KU (g t)
+  | .K t => .K (g t)
+  | .ProtoFact s args => .ProtoFact s (args.map g)
+
+def toString [ToString V] : GFact Sig V → String
   | .In t => s!"In({t})"
   | .Out t => s!"Out({t})"
   | .Fr t => s!"Fr({t})"
@@ -67,7 +86,7 @@ def toString : GFact Sig → String
   | .ProtoFact s args =>
     s!"{Sig.factName s}({joinSep ", " (args.map GTerm.toString)})"
 
-instance : ToString (GFact Sig) := ⟨toString⟩
+instance [ToString V] : ToString (GFact Sig V) := ⟨toString⟩
 
 end GFact
 
@@ -77,18 +96,26 @@ end GFact
 
 namespace GAction
 
-variable {Sig : GActionSignature}
+variable {Sig : GActionSignature} {V W : Type}
+
+/-- A function applied to every term of an action (`GFact.mapTerms`). -/
+def mapTerms (g : GTerm Sig.toGTermSignature V → GTerm Sig.toGTermSignature W) :
+    GAction Sig V → GAction Sig W
+  | .Fresh t => .Fresh (g t)
+  | .K t => .K (g t)
+  | .KU t => .KU (g t)
+  | .ProtoAction a args => .ProtoAction a (args.map g)
 
 /-- Printed as the property DSL writes an action, except the built-in `Fresh`: it prints as
 `FreshBuiltin(t)`, since `Fresh(t)` in a lemma or a `.spthy` file is a protocol action. -/
-def toString : GAction Sig → String
+def toString [ToString V] : GAction Sig V → String
   | .Fresh t => s!"FreshBuiltin({t})"
   | .K t => s!"K({t})"
   | .KU t => s!"KU({t})"
   | .ProtoAction a args =>
     s!"{Sig.actionName a}({joinSep ", " (args.map GTerm.toString)})"
 
-instance : ToString (GAction Sig) := ⟨toString⟩
+instance [ToString V] : ToString (GAction Sig V) := ⟨toString⟩
 
 end GAction
 

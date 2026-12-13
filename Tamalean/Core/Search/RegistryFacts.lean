@@ -268,8 +268,8 @@ theorem kuLogDerivesB (hs : ProtocolSplit registry axioms ps thys unions) :
     registry.kuLogDerivesB = true :=
   hs.all_rules
     (by simp [AttackerRules.fr, AttackerRules.coerce, AttackerRules.pub, AttackerRules.genFresh,
-      AttackerRules.isend, AttackerRules.irecv, AttackerRules.iequality, GActionPattern.isKU])
-    (fun lr f hf => by simp [hf, AttackerRules.kuApplyRule, GActionPattern.isKU])
+      AttackerRules.isend, AttackerRules.irecv, AttackerRules.iequality, GAction.isKU])
+    (fun lr f hf => by simp [hf, AttackerRules.kuApplyRule, GAction.isKU])
     (fun lr q ha _ _ => by simp [ha])
     (fun lr hp => hs.actions_all hp (fun _ _ => rfl))
 
@@ -279,9 +279,9 @@ theorem kdDerivesB (hs : ProtocolSplit registry axioms ps thys unions) :
     registry.kdDerivesB = true :=
   hs.all_rules
     (by simp [AttackerRules.fr, AttackerRules.coerce, AttackerRules.pub, AttackerRules.genFresh,
-      AttackerRules.isend, AttackerRules.irecv, AttackerRules.iequality, GFactPattern.isKD])
-    (fun lr f hf => by simp [hf, AttackerRules.kuApplyRule, GFactPattern.isKD])
-    (fun lr q ha _ hc => by simp [ha, hc, GFactPattern.isKD])
+      AttackerRules.isend, AttackerRules.irecv, AttackerRules.iequality, GFact.isKD])
+    (fun lr f hf => by simp [hf, AttackerRules.kuApplyRule, GFact.isKD])
+    (fun lr q ha _ hc => by simp [ha, hc, GFact.isKD])
     (fun lr hp => hs.conclusions_all hp (fun _ => rfl) (fun _ _ => rfl))
 
 end KnowledgeInvariant.ProtocolSplit
