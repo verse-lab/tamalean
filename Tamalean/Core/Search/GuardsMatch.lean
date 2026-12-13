@@ -205,10 +205,10 @@ theorem evalT_eq_eval_of_constructorOnly (hT : T.NormArgwiseOnConstructors)
   rw [T.normAction_eq]
   cases A with
   | Fresh t | K t | KU t =>
-      simp only [GActionPattern.eval, GAction.mapTerms,
+      simp only [GAction.eval, GAction.mapTerms,
         normTerm_eval_of_constructorOnly hT hθ t hA]
   | ProtoAction a args =>
-      simp only [GActionPattern.eval, GAction.mapTerms, List.map_map]
+      simp only [GAction.eval, GAction.mapTerms, List.map_map]
       congr 1
       conv => rhs; rw [← List.map_id (args.map (·.eval θ))]
       rw [List.map_map]
@@ -478,7 +478,7 @@ theorem matchTermPatList_of_eval (hfaith : OpenNamesFaithful registry own)
 /-- Two actions of one value have one head. -/
 theorem sameHead_of_eval_eq {G A : GActionPattern Sig} {θ ν : Sig.TermValuation}
     (h : G.eval θ = A.eval ν) : G.sameHead A = true := by
-  cases G <;> cases A <;> simp_all [GActionPattern.eval, GActionPattern.sameHead]
+  cases G <;> cases A <;> simp_all [GAction.eval, GActionPattern.sameHead]
 
 /-- **The matcher matches an action guard against an action of its value**
 (`matchTermPat_of_eval`, argument by argument). -/
@@ -493,28 +493,28 @@ theorem matchActionPat_of_eval (hfaith : OpenNamesFaithful registry own)
   | Fresh t =>
       cases A with
       | Fresh u =>
-          simp only [GActionPattern.eval, GAction.Fresh.injEq] at h
+          simp only [GAction.eval, GAction.Fresh.injEq] at h
           simpa [matchActionPat] using matchTermPat_of_eval hfaith t u σ
             (hGw t (by simp [actionArgs])) (hA u (by simp [actionArgs])) hσ h
-      | _ => simp [GActionPattern.eval] at h
+      | _ => simp [GAction.eval] at h
   | K t =>
       cases A with
       | K u =>
-          simp only [GActionPattern.eval, GAction.K.injEq] at h
+          simp only [GAction.eval, GAction.K.injEq] at h
           simpa [matchActionPat] using matchTermPat_of_eval hfaith t u σ
             (hGw t (by simp [actionArgs])) (hA u (by simp [actionArgs])) hσ h
-      | _ => simp [GActionPattern.eval] at h
+      | _ => simp [GAction.eval] at h
   | KU t =>
       cases A with
       | KU u =>
-          simp only [GActionPattern.eval, GAction.KU.injEq] at h
+          simp only [GAction.eval, GAction.KU.injEq] at h
           simpa [matchActionPat] using matchTermPat_of_eval hfaith t u σ
             (hGw t (by simp [actionArgs])) (hA u (by simp [actionArgs])) hσ h
-      | _ => simp [GActionPattern.eval] at h
+      | _ => simp [GAction.eval] at h
   | ProtoAction s gs =>
       cases A with
       | ProtoAction s' as =>
-          simp only [GActionPattern.eval, GAction.ProtoAction.injEq] at h
+          simp only [GAction.eval, GAction.ProtoAction.injEq] at h
           obtain ⟨rfl, hmap⟩ := h
           obtain ⟨σ', hm, hσ', hsub, hb⟩ := matchTermPatList_of_eval hfaith gs as σ
             (fun x hx => hGw x (by simpa [actionArgs] using hx))
@@ -524,7 +524,7 @@ theorem matchActionPat_of_eval (hfaith : OpenNamesFaithful registry own)
           simp only [GActionPattern.metas_ProtoAction, List.mem_flatMap] at hm'
           obtain ⟨x, hx, hm'⟩ := hm'
           exact hb x hx m hm'
-      | _ => simp [GActionPattern.eval] at h
+      | _ => simp [GAction.eval] at h
 
 /-! ## The action guards -/
 
@@ -1496,7 +1496,7 @@ theorem actionArgs_resolveAct (defs : List (TermMetaId × Sig.GTermPattern)) (n 
 
 /-- The variables of an action are its arguments'. -/
 theorem GActionPattern.metas_eq_actionArgs :
-    ∀ A : GActionPattern Sig, A.metas = (actionArgs A).flatMap GTermPattern.metas
+    ∀ A : GActionPattern Sig, A.metas = (actionArgs A).flatMap GTerm.metas
   | .Fresh _ | .K _ | .KU _ => by simp [actionArgs]
   | .ProtoAction _ _ => rfl
 
@@ -1508,7 +1508,7 @@ theorem actionArgs_constructorOnly {A : GActionPattern Sig} (h : A.constructorOn
 /-- An argument of a well-formed action is well formed. -/
 theorem actionArgs_wellFormed {A : GActionPattern Sig} (h : A.wellFormed = true) :
     ∀ p ∈ actionArgs A, p.wellFormed = true := by
-  cases A <;> simp_all [actionArgs, GActionPattern.wellFormed]
+  cases A <;> simp_all [actionArgs, GAction.wellFormed]
 
 /-- An observation of a context is an observed action of it. -/
 theorem mem_of_observedList {ctx : Ctx Sig} {A : GActionPattern Sig} {s : TimeMetaId}
@@ -1557,7 +1557,7 @@ theorem metaVar_of_subst_eq_self {θ : TermMetaId → Sig.GTermPattern} :
   | fresh _ | const _ => intro _ m hm; simp at hm
   | func f args ih =>
       intro h m hm
-      simp only [GTermPattern.subst_func, GTermPattern.func.injEq, true_and] at h
+      simp only [GTermPattern.subst_func, GTerm.func.injEq, true_and] at h
       simp only [GTermPattern.metas_func, List.mem_flatMap] at hm
       obtain ⟨a, ha, hm⟩ := hm
       obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp ha
@@ -1870,7 +1870,7 @@ theorem eqAct_of_eval_openNames (hfaith : OpenNamesFaithful registry X) :
               ih ys (fun p hp => hx p (List.mem_cons_of_mem _ hp))
                 (fun p hp => hy p (List.mem_cons_of_mem _ hp)) h.2]
   intro A B hA hB h
-  cases A <;> cases B <;> simp only [GActionPattern.eval, reduceCtorEq, GAction.Fresh.injEq,
+  cases A <;> cases B <;> simp only [GAction.eval, reduceCtorEq, GAction.Fresh.injEq,
     GAction.K.injEq, GAction.KU.injEq, GAction.ProtoAction.injEq] at h
   case Fresh.Fresh t u | K.K t u | KU.KU t u =>
     rw [eq_of_eval_openNames hfaith t u (hA t (by simp [actionArgs]))

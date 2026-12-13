@@ -327,7 +327,7 @@ theorem _root_.Tamalean.Core.GFactPattern.evalT_normNode (T : GTheory Sig)
     (F.normNode T).evalT T tv = F.evalT T tv := by
   unfold GFactPattern.evalT
   rw [T.normFact_eq, T.normFact_eq]
-  cases F <;> simp [GFactPattern.normNode, GFactPattern.eval, GFact.mapTerms, List.map_map,
+  cases F <;> simp [GFactPattern.normNode, GFact.eval, GFact.mapTerms, List.map_map,
     Function.comp_def, normTerm_eval_normNodeTerm]
 
 /-- **An action read as the engine reads a node's has the action's normalized evaluation.** -/
@@ -336,7 +336,7 @@ theorem _root_.Tamalean.Core.GActionPattern.evalT_normNode (T : GTheory Sig)
     (A.normNode T).evalT T tv = A.evalT T tv := by
   unfold GActionPattern.evalT
   rw [T.normAction_eq, T.normAction_eq]
-  cases A <;> simp [GActionPattern.normNode, GActionPattern.eval, GAction.mapTerms, List.map_map,
+  cases A <;> simp [GActionPattern.normNode, GAction.eval, GAction.mapTerms, List.map_map,
     Function.comp_def, normTerm_eval_normNodeTerm]
 
 /-- **A term of a node's fact as the engine reads it mentions only metavariables of the term.** -/

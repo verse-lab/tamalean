@@ -333,10 +333,10 @@ theorem actionPath?_rename_isSome (arg : Sig.FunSym → Bool) (hf : Function.Inj
       (actionPath? arg x A).isSome := by
   cases A with
   | Fresh t | K t | KU t =>
-      simp only [GActionPattern.subst, actionPath?_isSome]
+      simp only [GAction.subst, actionPath?_isSome]
       exact argwisePath?_rename_isSome arg hf x t
   | ProtoAction a args =>
-      simp only [GActionPattern.subst, actionPath?_isSome, List.any_map]
+      simp only [GAction.subst, actionPath?_isSome, List.any_map]
       exact any_congr_mem fun t _ => argwisePath?_rename_isSome arg hf x t
 
 theorem fixedB_rename (hf : Function.Injective f) (x : TermMetaId) (bound : List TermMetaId)

@@ -273,11 +273,11 @@ theorem GActionPattern.evalT_replaceP (T : GTheory Sig)
   rw [T.normAction_eq, T.normAction_eq]
   cases A with
   | Fresh p | K p | KU p =>
-      simp only [GActionPattern.replaceP, GActionPattern.eval, GAction.mapTerms]
+      simp only [GActionPattern.replaceP, GAction.eval, GAction.mapTerms]
       congr 1
       exact GTermPattern.evalT_replaceP T h p
   | ProtoAction a args =>
-      simp only [GActionPattern.replaceP, GActionPattern.eval, GAction.mapTerms,
+      simp only [GActionPattern.replaceP, GAction.eval, GAction.mapTerms,
         List.map_map]
       congr 1
       simpa [Function.comp_def, GTermPattern.evalT] using
@@ -301,9 +301,9 @@ theorem GTheory.clashFact_sound (T : GTheory Sig) {F G : GFactPattern Sig}
   intro tv tv' he
   unfold GFactPattern.evalT at he
   rw [T.normFact_eq, T.normFact_eq] at he
-  cases F <;> cases G <;> simp only [GFactPattern.eval, GFact.mapTerms] at he <;>
+  cases F <;> cases G <;> simp only [GFact.eval, GFact.mapTerms] at he <;>
     first
-      | exact GFact.noConfusion rfl (heq_of_eq he)
+      | exact GFact.noConfusion rfl rfl (heq_of_eq he)
       | (injection he with he'; exact T.clashTerm_sound (by simpa [clashFact] using h) tv tv' he')
       | (simp only [clashFact, Bool.or_eq_true, decide_eq_true_eq] at h
          injection he with hsym hargs
@@ -318,9 +318,9 @@ theorem GTheory.clashAction_sound (T : GTheory Sig) {A B : GActionPattern Sig}
   intro tv tv' he
   unfold GActionPattern.evalT at he
   rw [T.normAction_eq, T.normAction_eq] at he
-  cases A <;> cases B <;> simp only [GActionPattern.eval, GAction.mapTerms] at he <;>
+  cases A <;> cases B <;> simp only [GAction.eval, GAction.mapTerms] at he <;>
     first
-      | exact GAction.noConfusion rfl (heq_of_eq he)
+      | exact GAction.noConfusion rfl rfl (heq_of_eq he)
       | (injection he with he'; exact T.clashTerm_sound (by simpa [clashAction] using h) tv tv' he')
       | (simp only [clashAction, Bool.or_eq_true, decide_eq_true_eq] at h
          injection he with hsym hargs

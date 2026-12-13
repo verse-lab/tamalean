@@ -175,7 +175,7 @@ theorem TablesArgsNormal.withDestructors {registry : GRuleRegistry Sig} [Registr
       obtain ⟨i, -, rfl⟩ := List.mem_map.mp hp
       simp only [GTermPattern.freshFree, GroundRules.bareApp, List.contains_cons,
         List.contains_nil, Bool.or_false, Bool.true_and]
-      have hne : (GTermPattern.metaVar ⟨i⟩ == GTermPattern.func r.head
+      have hne : (GTermPattern.metaVar (V := TermMetaId) ⟨i⟩ == GTermPattern.func r.head
           ((List.range r.args.length).map fun i => GTermPattern.metaVar ⟨i⟩)) = false := by simp
       simp only [hne, Bool.false_eq_true, ↓reduceIte]
       rfl

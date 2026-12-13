@@ -46,12 +46,12 @@ theorem GFactPattern.firstArgOf_evalT (T : GTheory Sig) (f : Sig.FactSym)
   cases P with
   | ProtoFact g args =>
       cases args with
-      | nil => simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms,
+      | nil => simp [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms,
           GFact.firstArgOf, GFactPattern.firstArgOf]
       | cons u rest =>
-          by_cases h : g = f <;> simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval,
+          by_cases h : g = f <;> simp [GFactPattern.evalT, T.normFact_eq, GFact.eval,
             GFact.mapTerms, GFact.firstArgOf, GFactPattern.firstArgOf, h]
-  | _ => simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms,
+  | _ => simp [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms,
       GFact.firstArgOf, GFactPattern.firstArgOf]
 
 theorem GFactPattern.isFactOf_of_firstArgOf {f : Sig.FactSym} {P : GFactPattern Sig}
@@ -74,7 +74,7 @@ theorem GFact.isPersistent_of_firstArgOf {f : Sig.FactSym} {F : GFact Sig} {t : 
 
 theorem evalT_Fr' (T : GTheory Sig) (u : Sig.GTermPattern) (ρ : Sig.TermValuation) :
     (GFactPattern.Fr u).evalT T ρ = GFact.Fr (T.normTerm (u.eval ρ)) := by
-  simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms]
+  simp [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms]
 
 /-- **What the check says of one conclusion of `f`**: it has a first argument `u`, no other
 conclusion of `f` has it, and `Fr(u)` or a premise `f(u, …)` is a premise. -/
@@ -488,7 +488,7 @@ theorem edgeFacts_firstArgOf (registry : GRuleRegistry Sig) [RegistryCarrier reg
     {rest : List Sig.GTermPattern}
     (hP : GFactPattern.ProtoFact f (u :: rest) ∈ edgeFacts ctx s k t l) :
     F.firstArgOf f = some (registry.theory.normTerm (u.eval tv)) := by
-  have hPe : (GFactPattern.ProtoFact f (u :: rest)).firstArgOf f = some u := by
+  have hPe : GFactPattern.firstArgOf f (GFactPattern.ProtoFact f (u :: rest)) = some u := by
     simp [GFactPattern.firstArgOf]
   simp only [edgeFacts, List.mem_append, List.mem_filterMap] at hP
   rcases hP with ⟨n₁, hn₁, hc₁⟩ | ⟨n₂, hn₂, hc₂⟩

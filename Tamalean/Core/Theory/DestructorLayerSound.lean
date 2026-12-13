@@ -915,7 +915,7 @@ theorem destrTop_ruleVariants {r : GRewriteRule TSig} (hr : r ∈ D.rules)
         cases h : args[m.val]? with
         | some a => exact hargs a (List.mem_of_getElem? h)
         | none => simp
-      · change ((List.range r.args.length).map fun i => GTermPattern.metaVar ⟨i⟩).map
+      · change ((List.range r.args.length).map fun i => GTerm.metaVar (V := TermMetaId) ⟨i⟩).map
           (fun p => norm (destrTop R D) (p.eval fun m => args.getD m.val (.const ""))) = args
         rw [List.map_map]
         conv_rhs => rw [← hmap, ← hlist, List.map_map]

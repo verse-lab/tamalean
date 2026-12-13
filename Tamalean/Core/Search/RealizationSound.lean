@@ -333,7 +333,7 @@ theorem evalT_eq_of_actionArgEquations {T : GTheory Sig} {A B : GActionPattern S
   cases A <;> cases B <;> simp only [actionArgEquations, reduceCtorEq] at h
   all_goals try
     (cases h
-     simp only [GActionPattern.evalT, T.normAction_eq, GActionPattern.eval, GAction.mapTerms]
+     simp only [GActionPattern.evalT, T.normAction_eq, GAction.eval, GAction.mapTerms]
      rw [he _ List.mem_cons_self])
   case ProtoAction.ProtoAction s as t bs =>
     split at h
@@ -341,7 +341,7 @@ theorem evalT_eq_of_actionArgEquations {T : GTheory Sig} {A B : GActionPattern S
       simp only [Bool.and_eq_true, decide_eq_true_eq] at hst
       obtain ⟨rfl, hlen⟩ := hst
       cases h
-      simp only [GActionPattern.evalT, T.normAction_eq, GActionPattern.eval, GAction.mapTerms,
+      simp only [GActionPattern.evalT, T.normAction_eq, GAction.eval, GAction.mapTerms,
         GAction.ProtoAction.injEq, true_and, List.map_map]
       exact map_eq_of_zip hlen he
     · cases h

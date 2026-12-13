@@ -29,7 +29,7 @@ variable {π : Nat → Nat → Option (Nat × Nat)}
 /-- Whether a fact is persistent is read off its head, which evaluation keeps. -/
 theorem GFactPattern.isPersistent_evalT (T : GTheory Sig) (F : GFactPattern Sig)
     (tv : Sig.TermValuation) : (F.evalT T tv).isPersistent = !F.isLinear := by
-  cases F <;> simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms,
+  cases F <;> simp [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms,
     GFactPattern.isLinear]
 
 /-- **A conclusion `linearConclusionAt` names is linear**: the node at the slot has a linear

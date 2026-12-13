@@ -81,9 +81,9 @@ theorem register_fresh_unique_refute :
     with hqv
   -- view the two observations as `regQ_*.eval qv`
   have hAi : regQ_ab.eval qv = GAction.ProtoAction Action.Register [a, b, n] := by
-    simp [regQ_ab, GActionPattern.eval, GTermPattern.eval, mv, qv]
+    simp [regQ_ab, GAction.eval, GTerm.eval, mv, qv]
   have hAj : regQ_cd.eval qv = GAction.ProtoAction Action.Register [c, d, n] := by
-    simp [regQ_cd, GActionPattern.eval, GTermPattern.eval, mv, qv]
+    simp [regQ_cd, GAction.eval, GTerm.eval, mv, qv]
   rw [← hAi] at hi
   rw [← hAj] at hj
   -- the checker's own reading of an observation *is* `evalT` of the query pattern
@@ -99,7 +99,7 @@ theorem register_fresh_unique_refute :
   have hFr : (GFactPattern.Fr (mv 2)).evalT registry.theory
       (fun m => registry.theory.normTerm (qv m))
       = GFact.Fr (registry.theory.normTerm n) := by
-    simp only [GFactPattern.evalT, GFactPattern.eval, GTermPattern.eval, mv, qv,
+    simp only [GFactPattern.evalT, GFact.eval, GTerm.eval, mv, qv,
       List.getD_cons_succ, List.getD_cons_zero]
     rw [registry.theory.normFact_eq]
     exact congrArg GFact.Fr (registry.theory.normTerm_idempotent n)

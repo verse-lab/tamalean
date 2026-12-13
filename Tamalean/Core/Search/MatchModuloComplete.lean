@@ -217,7 +217,7 @@ theorem mem_matchElems_self {vars : List TermMetaId}
     (hv : ∀ q ∈ L, ∀ v ∈ q.metas, vars.contains v = false) (hm : ∀ r ∈ L, σ ∈ m r r σ) :
     σ ∈ matchElems vars eq f m L L σ capped := by
   have hnot : ∀ r ∈ L, ∀ v, r = .metaVar v → v ∉ vars := fun r hr v hrv => by
-    have := hv r hr v (by subst hrv; simp [GTermPattern.metas])
+    have := hv r hr v (by subst hrv; simp [GTerm.metas])
     simpa using this
   have hnil : ∀ g : Sig.GTermPattern → Option TermMetaId, (∀ r ∈ L, g r = none) →
       L.filterMap g = [] := fun g hg => List.filterMap_eq_nil_iff.mpr hg
@@ -261,7 +261,7 @@ theorem mem_matchModAC_self {acs : List Sig.FunSym} {vars : List TermMetaId}
   | fuel + 1, p, σ, hs, hb, hv => by
       cases p with
       | metaVar v =>
-          have : v ∉ vars := by simpa using hv v (by simp [GTermPattern.metas])
+          have : v ∉ vars := by simpa using hv v (by simp [GTerm.metas])
           simp [matchModAC, this]
       | fresh n => simp [matchModAC]
       | const c => simp [matchModAC]
@@ -363,7 +363,7 @@ theorem foldl_complete {vars : List TermMetaId} {τ : TermMetaId → Sig.GTermPa
       ExtendsAt τ (fun v => vars.contains v && q.metas.contains v) σ₁ σ₂) :
     ∃ σ' ∈ (ps.zip (ps.map (·.subst (instVars vars τ)))).foldl
         (fun σs (x : Sig.GTermPattern × Sig.GTermPattern) => σs.flatMap (m x.1 x.2)) [σ],
-      ExtendsAt τ (fun v => vars.contains v && (ps.flatMap GTermPattern.metas).contains v)
+      ExtendsAt τ (fun v => vars.contains v && (ps.flatMap GTerm.metas).contains v)
         σ σ' := by
   rw [zip_map_self]
   obtain ⟨σ', hm', -, hext⟩ := exists_mem_foldl
@@ -485,7 +485,7 @@ theorem matchActModE_complete {T : GTheory Sig} {acs : List Sig.FunSym}
       exact matchModAC_complete heq (patSize p) p σ (Nat.le_refl _) (hb p (by simp [GActionPattern.termArgs]))
         (hc p (by simp [GActionPattern.termArgs])) (agrees_unboundIn xs τ σ)
   | ProtoAction a ps =>
-      simp only [GActionPattern.subst, ne_eq, not_true_eq_false, decide_false, Bool.false_or,
+      simp only [GAction.subst, ne_eq, not_true_eq_false, decide_false, Bool.false_or,
         List.length_map, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte,
         GActionPattern.metas_ProtoAction]
       exact foldl_complete (agrees_unboundIn xs τ σ) fun q hq σ₁ hσ₁ =>

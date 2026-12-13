@@ -106,6 +106,7 @@ theorem transparentB_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry
     (t : Sig.GTerm) :
     transparentB (heads.map fun h => (h.f, h.arity)) t = transparentTerm registry heads t := by
   cases t with
+  | metaVar e => exact e.elim
   | func f args =>
       simp only [transparentB, transparentTerm, headFor]
       rw [Bool.eq_iff_iff, List.find?_isSome, List.contains_iff_mem, List.mem_map]
@@ -376,7 +377,7 @@ theorem firstOf_cons_eq_none {α : Type} {t : Unit → Option α} {ts : List (Un
 theorem resolveAct_eq_subst (defs : List (TermMetaId × Sig.GTermPattern)) (k : Nat)
     (A : GActionPattern Sig) :
     resolveAct defs k A = A.subst fun m => resolveN defs k (.metaVar m) := by
-  cases A <;> simp only [resolveAct, GActionPattern.subst, ← resolveN_eq_subst]
+  cases A <;> simp only [resolveAct, GAction.subst, ← resolveN_eq_subst]
 
 /-- **Every positive equation of a leaf that passes the condition on equations has its sides
 equated after the definitions** (`Search.equated`), as the condition tests them. -/

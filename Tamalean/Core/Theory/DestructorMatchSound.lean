@@ -162,7 +162,7 @@ theorem dmatch_complete : ∀ (p : GTermPattern TSig) (tv : TermValuation TSig) 
     (DBind.Consistent σ) tv → ∃ σ', dmatch p (p.eval tv) σ = some σ' ∧ (DBind.Consistent σ') tv ∧
       ∀ x ∈ p.metas, (DBind.lookup? σ') x = some (tv x)
   | .metaVar x, tv, σ, hσ => by
-      simp only [GTermPattern.eval_metaVar, dmatch, GTermPattern.metas, List.mem_singleton,
+      simp only [GTermPattern.eval_metaVar, dmatch, GTerm.metas, List.mem_singleton,
         forall_eq]
       cases hx : (DBind.lookup? σ) x with
       | some u =>
@@ -171,11 +171,11 @@ theorem dmatch_complete : ∀ (p : GTermPattern TSig) (tv : TermValuation TSig) 
           exact ⟨σ, by simp, hσ, hx⟩
       | none => exact ⟨(x, tv x) :: σ, rfl, hσ.cons x, DBind.lookup?_cons_self σ x _⟩
   | .fresh _, tv, σ, hσ | .const _, tv, σ, hσ => by
-      simp only [GTermPattern.eval_fresh, GTermPattern.eval_const, dmatch, GTermPattern.metas,
+      simp only [GTermPattern.eval_fresh, GTermPattern.eval_const, dmatch, GTerm.metas,
         List.not_mem_nil, false_implies, implies_true, and_true]
       exact ⟨σ, by simp, hσ⟩
   | .func f ps, tv, σ, hσ => by
-      simp only [GTermPattern.eval_func, dmatch, GTermPattern.metas, GTermPattern.metasList_eq,
+      simp only [GTermPattern.eval_func, dmatch, GTerm.metas, GTermPattern.metasList_eq,
         List.mem_flatMap, ite_true]
       obtain ⟨σ', h, hc, hb⟩ := dmatchList_complete ps tv σ hσ
       exact ⟨σ', h, hc, fun x ⟨p, hp, hx⟩ => hb x p hp hx⟩
@@ -202,11 +202,11 @@ end
 theorem eval_subterm_of_mem_metas (tv : TermValuation TSig) :
     ∀ {p : GTermPattern TSig} {x : TermMetaId}, x ∈ p.metas → (tv x).IsSubterm (p.eval tv)
   | .metaVar y, x, hx => by
-      simp only [GTermPattern.metas, List.mem_singleton] at hx
+      simp only [GTerm.metas, List.mem_singleton] at hx
       subst hx; exact .refl _
-  | .fresh _, x, hx | .const _, x, hx => by simp [GTermPattern.metas] at hx
+  | .fresh _, x, hx | .const _, x, hx => by simp [GTerm.metas] at hx
   | .func f ps, x, hx => by
-      simp only [GTermPattern.metas, GTermPattern.metasList_eq, List.mem_flatMap] at hx
+      simp only [GTerm.metas, GTermPattern.metasList_eq, List.mem_flatMap] at hx
       obtain ⟨p, hp, hx⟩ := hx
       simp only [GTermPattern.eval_func]
       exact .func (List.mem_map_of_mem hp) (eval_subterm_of_mem_metas tv hx)

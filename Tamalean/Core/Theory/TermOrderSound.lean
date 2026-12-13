@@ -52,6 +52,7 @@ theorem cmp_eq_iff (a : GTerm TSig) : ∀ b, cmp a b = .eq ↔ a = b := by
   | func f args ih =>
     intro b
     cases b with
+    | metaVar e => exact e.elim
     | fresh m => simp [cmp]
     | const s => simp [cmp]
     | func g bs =>
@@ -92,18 +93,21 @@ theorem cmp_swap (a : GTerm TSig) : ∀ b, cmp b a = (cmp a b).swap := by
   | fresh n =>
     intro b
     cases b with
+    | metaVar e => exact e.elim
     | fresh m => simp only [cmp]; exact Std.OrientedCmp.eq_swap
     | const s => simp [cmp]
     | func g bs => simp [cmp]
   | const s =>
     intro b
     cases b with
+    | metaVar e => exact e.elim
     | fresh m => simp [cmp]
     | const s' => simp only [cmp]; exact Std.OrientedCmp.eq_swap
     | func g bs => simp [cmp]
   | func f args ih =>
     intro b
     cases b with
+    | metaVar e => exact e.elim
     | fresh m => simp [cmp]
     | const s => simp [cmp]
     | func g bs =>
@@ -170,10 +174,12 @@ theorem cmp_lt_trans (a : GTerm TSig) :
   | fresh n =>
     intro b c h₁ h₂
     cases c with
+    | metaVar e => exact e.elim
     | const s => simp [cmp]
     | func g cs => simp [cmp]
     | fresh k =>
       cases b with
+      | metaVar e => exact e.elim
       | fresh m =>
         simp only [cmp] at h₁ h₂ ⊢
         exact Std.TransCmp.lt_trans h₁ h₂
@@ -182,14 +188,17 @@ theorem cmp_lt_trans (a : GTerm TSig) :
   | const s =>
     intro b c h₁ h₂
     cases c with
+    | metaVar e => exact e.elim
     | func g cs => simp [cmp]
     | fresh k =>
       cases b with
+      | metaVar e => exact e.elim
       | fresh m => simp [cmp] at h₁
       | const s' => simp [cmp] at h₂
       | func g bs => simp [cmp] at h₂
     | const s'' =>
       cases b with
+      | metaVar e => exact e.elim
       | fresh m => simp [cmp] at h₁
       | func g bs => simp [cmp] at h₂
       | const s' =>
@@ -198,18 +207,22 @@ theorem cmp_lt_trans (a : GTerm TSig) :
   | func f args ih =>
     intro b c h₁ h₂
     cases c with
+    | metaVar e => exact e.elim
     | fresh k =>
       cases b with
+      | metaVar e => exact e.elim
       | fresh m => simp [cmp] at h₁
       | const s => simp [cmp] at h₁
       | func g bs => simp [cmp] at h₂
     | const s =>
       cases b with
+      | metaVar e => exact e.elim
       | fresh m => simp [cmp] at h₁
       | const s' => simp [cmp] at h₁
       | func g bs => simp [cmp] at h₂
     | func h cs =>
       cases b with
+      | metaVar e => exact e.elim
       | fresh m => simp [cmp] at h₁
       | const s => simp [cmp] at h₁
       | func g bs =>

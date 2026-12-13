@@ -21,8 +21,8 @@ on every leaf, `ShapeTest.concrete`).  Since a test reads one place at a time, w
 keeps every test: substitution keeps it where the values pass, a part of a pattern that passes
 passes, and so on (`Search.Reached`'s invariant `Search.shapeInv`, proved once for every test).
 
-The first two tests are the core definitions `GTermPattern.constructorOnly` and
-`GTermPattern.wellFormed` (and those of facts, actions, conditions, formulas and rules), which the
+The first two tests are the core definitions `GTerm.constructorOnly` and
+`GTerm.wellFormed` (and those of facts, actions, conditions, formulas and rules), which the
 semantics, the rules' validity and the frontend read; the bridges below say so
 (`GTermPattern.passes_noDestructor`, `GTermPattern.passes_wellFormed`, …).
 -/
@@ -140,6 +140,9 @@ theorem _root_.List.all_eq_and {α : Type _} {l : List α} {f g h : α → Bool}
 
 namespace GTermPattern
 
+open GTerm (eval evalList metas metasList subst wellFormed wellFormedList constructorOnly
+  constructorOnlyList)
+
 mutual
 /-- **Every leaf and every application of the pattern passes the test**, by structural
 recursion, so that the kernel decides it. -/
@@ -163,23 +166,23 @@ variable {P Q : ShapeTest Sig}
   | nil => rfl
   | cons p ps ih => simp [passesList, ih]
 
-@[simp] theorem passes_metaVar (m : TermMetaId) : (metaVar m : Sig.GTermPattern).passes P = true :=
+@[simp] theorem passes_metaVar (m : TermMetaId) : passes P (metaVar m : Sig.GTermPattern) = true :=
   rfl
 
 @[simp] theorem passes_fresh (n : Nat) :
-    (fresh n : Sig.GTermPattern).passes P = P.leaf (.fresh n) := rfl
+    passes P (fresh n : Sig.GTermPattern) = P.leaf (.fresh n) := rfl
 
 @[simp] theorem passes_const (s : String) :
-    (const s : Sig.GTermPattern).passes P = P.leaf (.const s) := rfl
+    passes P (const s : Sig.GTermPattern) = P.leaf (.const s) := rfl
 
 @[simp] theorem passes_func (f : Sig.FunSym) (args : List Sig.GTermPattern) :
-    (func f args).passes P = (P.app f args.length && args.all (passes P)) := by
-  rw [show (func f args).passes P = (P.app f args.length && passesList P args) from rfl,
+    passes P (func f args : Sig.GTermPattern) = (P.app f args.length && args.all (passes P)) := by
+  rw [show passes P (func f args : Sig.GTermPattern) = (P.app f args.length && passesList P args) from rfl,
     passesList_eq]
 
 /-- Every argument of an application that passes the test passes it. -/
 theorem args_passes {f : Sig.FunSym} {xs : List Sig.GTermPattern}
-    (h : (func f xs).passes P = true) : ∀ x ∈ xs, x.passes P = true := by
+    (h : passes P (func f xs : Sig.GTermPattern) = true) : ∀ x ∈ xs, x.passes P = true := by
   simp only [passes_func, Bool.and_eq_true, List.all_eq_true] at h
   exact h.2
 
@@ -211,7 +214,15 @@ theorem passes_wellFormed (p : Sig.GTermPattern) : p.passes .wellFormed = p.well
 
 end GTermPattern
 
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace GTerm
+export GTermPattern (passes passesList)
+end GTerm
+
 namespace GFactPattern
+
+open GFact (eval subst metas wellFormed constructorOnly)
 
 /-- The fact's symbol at its number of arguments, and every argument, pass the test. -/
 def passes (P : ShapeTest Sig) : GFactPattern Sig → Bool
@@ -220,14 +231,14 @@ def passes (P : ShapeTest Sig) : GFactPattern Sig → Bool
 
 variable {P Q : ShapeTest Sig}
 
-@[simp] theorem passes_In (t : Sig.GTermPattern) : (In t).passes P = t.passes P := rfl
-@[simp] theorem passes_Out (t : Sig.GTermPattern) : (Out t).passes P = t.passes P := rfl
-@[simp] theorem passes_Fr (t : Sig.GTermPattern) : (Fr t).passes P = t.passes P := rfl
-@[simp] theorem passes_KD (t : Sig.GTermPattern) : (KD t).passes P = t.passes P := rfl
-@[simp] theorem passes_KU (t : Sig.GTermPattern) : (KU t).passes P = t.passes P := rfl
-@[simp] theorem passes_K (t : Sig.GTermPattern) : (K t).passes P = t.passes P := rfl
+@[simp] theorem passes_In (t : Sig.GTermPattern) : passes P (In t) = t.passes P := rfl
+@[simp] theorem passes_Out (t : Sig.GTermPattern) : passes P (Out t) = t.passes P := rfl
+@[simp] theorem passes_Fr (t : Sig.GTermPattern) : passes P (Fr t) = t.passes P := rfl
+@[simp] theorem passes_KD (t : Sig.GTermPattern) : passes P (KD t) = t.passes P := rfl
+@[simp] theorem passes_KU (t : Sig.GTermPattern) : passes P (KU t) = t.passes P := rfl
+@[simp] theorem passes_K (t : Sig.GTermPattern) : passes P (K t) = t.passes P := rfl
 @[simp] theorem passes_ProtoFact (s : Sig.FactSym) (args : List Sig.GTermPattern) :
-    (ProtoFact s args).passes P = (P.fact s args.length && args.all (GTermPattern.passes P)) :=
+    passes P (ProtoFact s args) = (P.fact s args.length && args.all (GTermPattern.passes P)) :=
   rfl
 
 theorem passes_inf (F : GFactPattern Sig) : F.passes (P.inf Q) = (F.passes P && F.passes Q) := by
@@ -257,7 +268,15 @@ theorem passes_wellFormed (F : GFactPattern Sig) : F.passes .wellFormed = F.well
 
 end GFactPattern
 
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace GFact
+export GFactPattern (passes)
+end GFact
+
 namespace GActionPattern
+
+open GAction (eval subst metas wellFormed constructorOnly)
 
 /-- The action's symbol at its number of arguments, and every argument, pass the test. -/
 def passes (P : ShapeTest Sig) : GActionPattern Sig → Bool
@@ -266,11 +285,11 @@ def passes (P : ShapeTest Sig) : GActionPattern Sig → Bool
 
 variable {P Q : ShapeTest Sig}
 
-@[simp] theorem passes_Fresh (t : Sig.GTermPattern) : (Fresh t).passes P = t.passes P := rfl
-@[simp] theorem passes_K (t : Sig.GTermPattern) : (K t).passes P = t.passes P := rfl
-@[simp] theorem passes_KU (t : Sig.GTermPattern) : (KU t).passes P = t.passes P := rfl
+@[simp] theorem passes_Fresh (t : Sig.GTermPattern) : passes P (Fresh t) = t.passes P := rfl
+@[simp] theorem passes_K (t : Sig.GTermPattern) : passes P (K t) = t.passes P := rfl
+@[simp] theorem passes_KU (t : Sig.GTermPattern) : passes P (KU t) = t.passes P := rfl
 @[simp] theorem passes_ProtoAction (a : Sig.ActionSym) (args : List Sig.GTermPattern) :
-    (ProtoAction a args).passes P = (P.action a args.length && args.all (GTermPattern.passes P)) :=
+    passes P (ProtoAction a args) = (P.action a args.length && args.all (GTermPattern.passes P)) :=
   rfl
 
 theorem passes_inf (A : GActionPattern Sig) : A.passes (P.inf Q) = (A.passes P && A.passes Q) := by
@@ -299,6 +318,12 @@ theorem passes_wellFormed (A : GActionPattern Sig) : A.passes .wellFormed = A.we
   | _ => exact GTermPattern.passes_wellFormed _
 
 end GActionPattern
+
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace GAction
+export GActionPattern (passes)
+end GAction
 
 namespace GTermCondition
 

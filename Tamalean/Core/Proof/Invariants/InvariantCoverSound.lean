@@ -220,6 +220,7 @@ theorem invariant [DecidableEq A] (registry : GRuleRegistry Sig) [RegistryCarrie
   obtain ⟨n, hn⟩ : ∃ n, registry.theory.normTerm ((dt[p]'hp).valuation m) = .fresh n := by
     revert hfresh
     cases registry.theory.normTerm ((dt[p]'hp).valuation m) with
+    | metaVar e => exact e.elim
     | fresh n => intro _; exact ⟨n, rfl⟩
     | const _ => intro h; simp [GTerm.IsFresh] at h
     | func _ _ => intro h; simp [GTerm.IsFresh] at h
@@ -279,6 +280,7 @@ theorem ephSlotN_sound {registry : GRuleRegistry Sig} [RegistryCarrier registry]
         obtain ⟨n, hn⟩ : ∃ n, registry.theory.normTerm (tv m') = .fresh n := by
           revert hfresh
           cases registry.theory.normTerm (tv m') with
+          | metaVar e => exact e.elim
           | fresh n => intro _; exact ⟨n, rfl⟩
           | const _ => intro h; simp [GTerm.IsFresh] at h
           | func _ _ => intro h; simp [GTerm.IsFresh] at h

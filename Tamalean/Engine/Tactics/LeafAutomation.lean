@@ -271,26 +271,29 @@ private def Builder.normTerm (b : Builder) (t : Expr) : Expr :=
 private def Builder.acCanon (b : Builder) (t : Expr) : Expr :=
   mkApp3 (mkConst ``GTheory.acCanon) b.sig b.theory t
 
+/-- The type of the variables of a ground term (`GTerm TSig Empty`). -/
+private def groundE : Expr := mkConst ``Empty
+
 mutual
 /-- `Leaf.realTerm T nv p` on the literal pattern `p`, unfolded. -/
 private partial def bTerm (b : Builder) (env : Env) (p : Expr) : MetaM Expr := do
   let p ← literal p
   match_expr p with
-  | GTermPattern.metaVar _ id =>
+  | GTerm.metaVar _ _ id =>
       match env.terms.lookup (← idOf id) with
       | some t => pure t
       | none => pure (mkApp b.nv id)
-  | GTermPattern.fresh tsig n => pure (mkApp2 (mkConst ``GTerm.fresh) tsig n)
-  | GTermPattern.const tsig c => pure (mkApp2 (mkConst ``GTerm.const) tsig c)
-  | GTermPattern.func tsig f args =>
-      let app := mkApp3 (mkConst ``GTerm.func) tsig f (← bTerms b env tsig args)
+  | GTerm.fresh tsig _ n => pure (mkApp3 (mkConst ``GTerm.fresh) tsig groundE n)
+  | GTerm.const tsig _ c => pure (mkApp3 (mkConst ``GTerm.const) tsig groundE c)
+  | GTerm.func tsig _ f args =>
+      let app := mkApp4 (mkConst ``GTerm.func) tsig groundE f (← bTerms b env tsig args)
       if ← b.isArgwise f then pure app else pure (b.normTerm app)
   | _ => throwError "realize: expected a literal term pattern{indentExpr p}"
 
 /-- `Leaf.realTerms T nv args`, unfolded. -/
 private partial def bTerms (b : Builder) (env : Env) (tsig args : Expr) : MetaM Expr := do
   let as ← (← peelList args).mapM (bTerm b env)
-  mkListLit (mkApp (mkConst ``GTerm) tsig) as.toList
+  mkListLit (mkApp2 (mkConst ``GTerm) tsig groundE) as.toList
 end
 
 /-- `p.eval nv` on the literal pattern `p`, unfolded: the instance of `p` under the valuation of
@@ -298,13 +301,13 @@ normal forms, with no normalizer in it. -/
 private partial def bEval (b : Builder) (p : Expr) : MetaM Expr := do
   let p ← literal p
   match_expr p with
-  | GTermPattern.metaVar _ id => pure (mkApp b.nv id)
-  | GTermPattern.fresh tsig n => pure (mkApp2 (mkConst ``GTerm.fresh) tsig n)
-  | GTermPattern.const tsig c => pure (mkApp2 (mkConst ``GTerm.const) tsig c)
-  | GTermPattern.func tsig f args =>
+  | GTerm.metaVar _ _ id => pure (mkApp b.nv id)
+  | GTerm.fresh tsig _ n => pure (mkApp3 (mkConst ``GTerm.fresh) tsig groundE n)
+  | GTerm.const tsig _ c => pure (mkApp3 (mkConst ``GTerm.const) tsig groundE c)
+  | GTerm.func tsig _ f args =>
       let as ← (← peelList args).mapM (bEval b)
-      pure (mkApp3 (mkConst ``GTerm.func) tsig f
-        (← mkListLit (mkApp (mkConst ``GTerm) tsig) as.toList))
+      pure (mkApp4 (mkConst ``GTerm.func) tsig groundE f
+        (← mkListLit (mkApp2 (mkConst ``GTerm) tsig groundE) as.toList))
   | _ => throwError "realize: expected a literal term pattern{indentExpr p}"
 
 /-- The term signature of a protocol signature. -/
@@ -316,26 +319,26 @@ private def tsigOf (sig : Expr) : Expr :=
 private def bFact (b : Builder) (env : Env) (F : Expr) : MetaM Expr := do
   let F ← literal F
   match_expr F with
-  | GFactPattern.In sig t => return mkApp2 (mkConst ``GFact.In) sig (← bTerm b env t)
-  | GFactPattern.Out sig t => return mkApp2 (mkConst ``GFact.Out) sig (← bTerm b env t)
-  | GFactPattern.Fr sig t => return mkApp2 (mkConst ``GFact.Fr) sig (← bTerm b env t)
-  | GFactPattern.KD sig t => return mkApp2 (mkConst ``GFact.KD) sig (← bTerm b env t)
-  | GFactPattern.KU sig t => return mkApp2 (mkConst ``GFact.KU) sig (← bTerm b env t)
-  | GFactPattern.ProtoFact sig s args =>
-      return mkApp3 (mkConst ``GFact.ProtoFact) sig s (← bTerms b env (tsigOf sig) args)
+  | GFact.In sig _ t => return mkApp3 (mkConst ``GFact.In) sig groundE (← bTerm b env t)
+  | GFact.Out sig _ t => return mkApp3 (mkConst ``GFact.Out) sig groundE (← bTerm b env t)
+  | GFact.Fr sig _ t => return mkApp3 (mkConst ``GFact.Fr) sig groundE (← bTerm b env t)
+  | GFact.KD sig _ t => return mkApp3 (mkConst ``GFact.KD) sig groundE (← bTerm b env t)
+  | GFact.KU sig _ t => return mkApp3 (mkConst ``GFact.KU) sig groundE (← bTerm b env t)
+  | GFact.ProtoFact sig _ s args =>
+      return mkApp4 (mkConst ``GFact.ProtoFact) sig groundE s (← bTerms b env (tsigOf sig) args)
   | _ => throwError "realize: expected a literal fact pattern{indentExpr F}"
 
 /-- `Leaf.realAction T nv A`, unfolded. -/
 private def bAction (b : Builder) (env : Env) (A : Expr) : MetaM Expr := do
   let A ← literal A
   match_expr A with
-  | GActionPattern.Fresh asig t =>
-      return mkApp2 (mkConst ``GAction.Fresh) asig (← bTerm b env t)
-  | GActionPattern.K asig t => return mkApp2 (mkConst ``GAction.K) asig (← bTerm b env t)
-  | GActionPattern.KU asig t => return mkApp2 (mkConst ``GAction.KU) asig (← bTerm b env t)
-  | GActionPattern.ProtoAction asig a args =>
+  | GAction.Fresh asig _ t =>
+      return mkApp3 (mkConst ``GAction.Fresh) asig groundE (← bTerm b env t)
+  | GAction.K asig _ t => return mkApp3 (mkConst ``GAction.K) asig groundE (← bTerm b env t)
+  | GAction.KU asig _ t => return mkApp3 (mkConst ``GAction.KU) asig groundE (← bTerm b env t)
+  | GAction.ProtoAction asig _ a args =>
       let tsig := mkApp (mkConst ``GActionSignature.toGTermSignature) asig
-      return mkApp3 (mkConst ``GAction.ProtoAction) asig a (← bTerms b env tsig args)
+      return mkApp4 (mkConst ``GAction.ProtoAction) asig groundE a (← bTerms b env tsig args)
   | _ => throwError "realize: expected a literal action pattern{indentExpr A}"
 
 /-- `iv slot`, or the time variable a quantifier above binds. -/
@@ -429,7 +432,7 @@ private def bConstraint (b : Builder) (c : Expr) : MetaM Expr := do
             let k ← idOf x
             let x := mkApp (mkConst ``TermMetaId.mk) (mkNatLit k)
             let pat := if h : k < insts.size then insts[k]
-              else mkApp2 (mkConst ``GTermPattern.metaVar) (tsigOf sig) x
+              else mkApp3 (mkConst ``GTerm.metaVar) (tsigOf sig) (mkConst ``TermMetaId) x
             vals := vals.push (mkApp4 (mkConst ``Prod.mk [0, 0]) (mkConst ``TermMetaId) termTy x
               (← bTerm b env pat))
           return mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.NodeAt)
@@ -478,7 +481,8 @@ private def bLoose (b : Builder) (l : Expr) : MetaM Expr := do
       (← bTime b env args[2]!)
   else if l.isAppOfArity `Tamalean.Core.Refutation.Leaf.Loose.fresh 3 then
     return mkApp4 (mkConst `Tamalean.Core.Refutation.Leaf.LinPremAt) b.sig b.dt
-      (mkApp2 (mkConst ``GFact.Fr) args[0]! (← bTerm b env args[1]!)) (← bTime b env args[2]!)
+      (mkApp3 (mkConst ``GFact.Fr) args[0]! groundE (← bTerm b env args[1]!))
+      (← bTime b env args[2]!)
   else if l.isAppOfArity `Tamalean.Core.Refutation.Leaf.Loose.conc 3 then
     return mkApp4 (mkConst `Tamalean.Core.Refutation.Leaf.ConcAt) b.sig b.dt (← bFact b env args[1]!)
       (← bTime b env args[2]!)

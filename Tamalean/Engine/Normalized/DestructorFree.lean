@@ -56,7 +56,7 @@ def GActionPattern.termArgs : GActionPattern Sig → List Sig.GTermPattern
 namespace GProtocolRule
 
 def premiseMetas (rule : GProtocolRule Sig) : List TermMetaId :=
-  rule.premises.flatMap GFactPattern.metas
+  rule.premises.flatMap GFact.metas
 
 def pinnedMetas (rule : GProtocolRule Sig) : List TermMetaId :=
   rule.sideConditions.filterMap fun c =>
@@ -66,7 +66,7 @@ def pinnedMetas (rule : GProtocolRule Sig) : List TermMetaId :=
     | _ => none
 
 def outputMetas (rule : GProtocolRule Sig) : List TermMetaId :=
-  rule.conclusions.flatMap GFactPattern.metas ++ rule.actions.flatMap GActionPattern.metas
+  rule.conclusions.flatMap GFact.metas ++ rule.actions.flatMap GAction.metas
 
 /-- **Variable origination** (decidable): every meta occurring in
 a conclusion or action also occurs in a premise, or is pinned by a `~`/`$` side condition. -/
@@ -77,22 +77,14 @@ end GProtocolRule
 
 end Tamalean.Core
 
-namespace Tamalean.Core
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace Tamalean.Core.GFact
+export Tamalean.Core.GFactPattern (termArgs)
+end Tamalean.Core.GFact
 
-variable {Sig : GProtocolSignature}
-
-variable {TSig : GTermSignature}
-
-/-! ### Fact and action levels: the carrier is the identity on constructor-only facts -/
-
-/-- No destructor symbol occurs anywhere in the fact. -/
-def GFact.constructorOnly : GFact Sig → Bool
-  | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => t.constructorOnly
-  | .ProtoFact _ args => args.all GTerm.constructorOnly
-
-/-- No destructor symbol occurs anywhere in the action. -/
-def GAction.constructorOnly : GAction Sig → Bool
-  | .Fresh t | .K t | .KU t => t.constructorOnly
-  | .ProtoAction _ args => args.all GTerm.constructorOnly
-
-end Tamalean.Core
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace Tamalean.Core.GAction
+export Tamalean.Core.GActionPattern (termArgs)
+end Tamalean.Core.GAction

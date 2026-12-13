@@ -99,6 +99,9 @@ end GTerm
 
 namespace GTermPattern
 
+open GTerm (eval evalList metas metasList subst wellFormed wellFormedList constructorOnly
+  constructorOnlyList)
+
 mutual
 
 /-- No fresh atom occurs in the pattern. -/
@@ -159,6 +162,12 @@ end
 
 end GTermPattern
 
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace GTerm
+export GTermPattern (encodeMetas encodeMetasList)
+end GTerm
+
 /-! ## The atoms of an open term
 
 A pattern has two kinds of atoms: its fresh names and its metavariables.  The normalizer knows one
@@ -192,6 +201,9 @@ def value (tv : TermValuation TSig) : OpenAtom → GTerm TSig
 end OpenAtom
 
 namespace GTermPattern
+
+open GTerm (eval evalList metas metasList subst wellFormed wellFormedList constructorOnly
+  constructorOnlyList)
 
 mutual
 
@@ -229,6 +241,12 @@ def decodeList : List (GTerm TSig) → List (GTermPattern TSig)
 end
 
 end GTermPattern
+
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace GTerm
+export GTermPattern (encode encodeList decodeAtom decode decodeList)
+end GTerm
 
 namespace Normalization
 

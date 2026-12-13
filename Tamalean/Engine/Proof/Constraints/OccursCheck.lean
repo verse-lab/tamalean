@@ -50,6 +50,9 @@ namespace Tamalean.Core
 
 namespace GTermPattern
 
+open GTerm (eval evalList metas metasList subst wellFormed wellFormedList constructorOnly
+  constructorOnlyList)
+
 variable {TSig : GTermSignature}
 
 mutual
@@ -88,6 +91,12 @@ def occursInsideList (argwise : TSig.FunSym → Bool) (irrs : List (GTermPattern
 end
 
 end GTermPattern
+
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace GTerm
+export GTermPattern (occursBelow occursBelowList occursInside occursInsideList)
+end GTerm
 
 end Tamalean.Core
 

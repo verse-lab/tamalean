@@ -120,13 +120,15 @@ theorem headOf_func (g : Sig.FunSym) (bs : List Sig.GTerm) :
     headOf (GTerm.func g bs) = some g := rfl
 
 theorem headOf_fresh {t : Sig.GTerm} (h : t.IsFresh) : headOf t = none := by
-  rcases t with _ | _ | _
+  rcases t with e | _ | _ | _
+  · exact e.elim
   · rfl
   · rfl
   · exact h.elim
 
 theorem headOf_const {t : Sig.GTerm} (h : t.IsConst) : headOf t = none := by
-  rcases t with _ | _ | _
+  rcases t with e | _ | _ | _
+  · exact e.elim
   · rfl
   · rfl
   · exact h.elim
@@ -165,7 +167,8 @@ grind_pattern [tamalean_mset] ms_count_seed_r => MsetCarrier T u, T.normTerm (GT
 /-- A fresh name is one element: once itself… -/
 theorem ms_count_fresh_self (_h : MsetCarrier T u) {a : Sig.GTerm} (ha : a.IsFresh) :
     mcount u a a = 1 := by
-  rcases a with k | _ | _
+  rcases a with e | k | _ | _
+  · exact e.elim
   · simp [mcount, AC.bag_of_not_app u (Spine.not_expApp_fresh (exp := u) k)]
   · exact ha.elim
   · exact ha.elim
@@ -173,7 +176,8 @@ theorem ms_count_fresh_self (_h : MsetCarrier T u) {a : Sig.GTerm} (ha : a.IsFre
 /-- …no other element known to be different… -/
 theorem ms_count_fresh_ne (_h : MsetCarrier T u) {a e : Sig.GTerm} (ha : a.IsFresh)
     (hne : a ≠ e) : mcount u e a = 0 := by
-  rcases a with k | _ | _
+  rcases a with e | k | _ | _
+  · exact e.elim
   · simp [mcount, AC.bag_of_not_app u (Spine.not_expApp_fresh (exp := u) k), hne]
   · exact ha.elim
   · exact ha.elim
@@ -181,7 +185,8 @@ theorem ms_count_fresh_ne (_h : MsetCarrier T u) {a e : Sig.GTerm} (ha : a.IsFre
 /-- …and any element at most once (no case split on whether two names are one). -/
 theorem ms_count_fresh_le (_h : MsetCarrier T u) {a : Sig.GTerm} (ha : a.IsFresh)
     (e : Sig.GTerm) : mcount u e a ≤ 1 := by
-  rcases a with k | _ | _
+  rcases a with e | k | _ | _
+  · exact e.elim
   · simp only [mcount, AC.bag_of_not_app u (Spine.not_expApp_fresh (exp := u) k),
       List.count_singleton]
     split <;> omega

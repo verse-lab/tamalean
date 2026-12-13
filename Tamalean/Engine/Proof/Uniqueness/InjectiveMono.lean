@@ -83,3 +83,9 @@ def injectiveMonotoneB (registry : GRuleRegistry Sig) [RegistryCarrier registry]
             | _, _ => false
 
 end Tamalean.Core
+
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace Tamalean.Core.GTerm
+export Tamalean.Core.GTermPattern (argwiseSub argwiseSubList)
+end Tamalean.Core.GTerm

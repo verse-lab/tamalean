@@ -44,6 +44,6 @@ theorem GFactPattern.isPersistent_evalT_eq_false (T : GTheory Sig)
   | K t => simp [GFactPattern.isLinear] at h
   | ProtoFact s args =>
       have hs : Sig.persistent s = false := by simpa [GFactPattern.isLinear] using h
-      simpa [GFactPattern.eval, GFact.mapTerms, GFact.isPersistent] using hs
+      simpa [GFact.eval, GFact.mapTerms, GFact.isPersistent] using hs
 
 end Tamalean.Core

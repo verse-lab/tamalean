@@ -13,16 +13,19 @@ variables (`?0`, `?1`, …) whose values are determined during the search.
 * `TermMetaId` names an unknown.  The meaning of metas is given by a
   `TermValuation : TermMetaId → GTerm TSig`; a pattern plus a valuation
   evaluates to a ground term/fact/action.
-* `GTermPattern` mirrors `GTerm` with one extra leaf, `metaVar`: its other leaves are the
-  names, fresh (`fresh n`) and public (`const s`), as Tamarin's terms have literals at the
-  leaves, so that a closed term has one spelling (`GTerm.toPattern`).  There is
+* `GTermPattern` is `GTerm` with metavariables (`GTerm TSig TermMetaId`, the specification's
+  one type of terms): its leaves are the metavariables (`metaVar`) and the names, fresh
+  (`fresh n`) and public (`const s`), as Tamarin's terms have literals at the leaves, so that a
+  closed term has one spelling (`GTerm.toPattern`).  There is
   deliberately **no skolem constructor**: universally quantified property
   variables are encoded as metas (refutation-style — the backward-search
   `contradicts` semantics quantifies over all valuations), keeping everything
   kernel-computable for `decide`/`rfl`-based validation.  Display names for
   metas, when needed, are a semantic-free side table.
-* `GFactPattern`/`GActionPattern` mirror `GFact`/`GAction` with pattern
-  arguments.
+* `GFactPattern`/`GActionPattern` are `GFact`/`GAction` with pattern arguments.  Evaluation,
+  substitution and the metavariables of a pattern are the specification's
+  (`Tamalean/Spec/Syntax/Pattern.lean`); this file has their lemmas, and exports the
+  constructors under the pattern names (`GTermPattern.func`, `GFactPattern.KD`, …).
 
 Definitions recursing through `GTermPattern`'s nested `List` use the
 mutual-with-list-helper shape so that they compile structurally and reduce by
@@ -47,7 +50,13 @@ instance : DecidableRel (α := TermMetaId) (· < ·) :=
 
 namespace GTermPattern
 
-variable {TSig : GTermSignature}
+-- The constructors of a term, under the pattern's names (`GTermPattern.func`, …).
+export GTerm (metaVar fresh const func)
+
+open GTerm (eval evalList metas metasList subst wellFormed wellFormedList constructorOnly
+  constructorOnlyList)
+
+variable {TSig : GTermSignature} {V W : Type}
 
 -- Custom induction principle for the nested inductive: the `func` case gets
 -- the inductive hypothesis for every argument.
@@ -83,23 +92,23 @@ end
 -- Evaluation
 -- ----------------------------------------------------------------------------
 
-@[simp] theorem evalList_eq (ps : List (GTermPattern TSig)) (tv : TermValuation TSig) :
+@[simp] theorem evalList_eq (ps : List (GTerm TSig V)) (tv : V → GTerm TSig W) :
     evalList ps tv = ps.map (eval · tv) := by
   induction ps with
   | nil => rfl
   | cons p ps ih => simp [evalList, ih]
 
-@[simp] theorem eval_metaVar (id : TermMetaId) (tv : TermValuation TSig) :
+@[simp] theorem eval_metaVar (id : V) (tv : V → GTerm TSig W) :
     (metaVar (TSig := TSig) id).eval tv = tv id := rfl
 
-@[simp] theorem eval_fresh (n : Nat) (tv : TermValuation TSig) :
+@[simp] theorem eval_fresh (n : Nat) (tv : V → GTerm TSig W) :
     (fresh (TSig := TSig) n).eval tv = .fresh n := rfl
 
-@[simp] theorem eval_const (s : String) (tv : TermValuation TSig) :
+@[simp] theorem eval_const (s : String) (tv : V → GTerm TSig W) :
     (const (TSig := TSig) s).eval tv = .const s := rfl
 
-@[simp] theorem eval_func (f : TSig.FunSym) (args : List (GTermPattern TSig))
-    (tv : TermValuation TSig) :
+@[simp] theorem eval_func (f : TSig.FunSym) (args : List (GTerm TSig V))
+    (tv : V → GTerm TSig W) :
     (func f args).eval tv = .func f (args.map (eval · tv)) := by
   rw [show (func f args).eval tv = .func f (evalList args tv) from rfl, evalList_eq]
 
@@ -107,9 +116,9 @@ end
 -- Meta variables of a pattern
 -- ----------------------------------------------------------------------------
 
-@[simp] theorem metas_fresh (n : Nat) : (fresh (TSig := TSig) n).metas = [] := rfl
+@[simp] theorem metas_fresh (n : Nat) : (fresh (TSig := TSig) (V := V) n).metas = [] := rfl
 
-@[simp] theorem metas_const (s : String) : (const (TSig := TSig) s).metas = [] := rfl
+@[simp] theorem metas_const (s : String) : (const (TSig := TSig) (V := V) s).metas = [] := rfl
 
 /-- Evaluation only depends on the valuation's values at the pattern's metas. -/
 theorem eval_congr {tv₁ tv₂ : TermValuation TSig} :
@@ -149,12 +158,6 @@ instance (p : GTermPattern TSig) (bound : TermMetaId) : Decidable (p.metaLt boun
 -- Substitution
 -- ----------------------------------------------------------------------------
 
-@[simp] theorem substList_eq (σ : TermMetaId → GTermPattern TSig)
-    (ps : List (GTermPattern TSig)) : substList σ ps = ps.map (subst σ) := by
-  induction ps with
-  | nil => rfl
-  | cons p ps ih => simp [substList, ih]
-
 @[simp] theorem subst_metaVar (σ : TermMetaId → GTermPattern TSig) (id : TermMetaId) :
     (metaVar (TSig := TSig) id).subst σ = σ id := rfl
 
@@ -167,7 +170,27 @@ instance (p : GTermPattern TSig) (bound : TermMetaId) : Decidable (p.metaLt boun
 @[simp] theorem subst_func (σ : TermMetaId → GTermPattern TSig) (f : TSig.FunSym)
     (args : List (GTermPattern TSig)) :
     (func f args).subst σ = .func f (args.map (subst σ)) := by
-  rw [show (func f args).subst σ = .func f (substList σ args) from rfl, substList_eq]
+  rw [show (func f args).subst σ = (func f args).eval σ from rfl, eval_func]; rfl
+
+/-- Evaluating twice is evaluating once, at the composed valuation: for any two
+substitutions, as for a substitution and a valuation (`eval_subst`). -/
+theorem eval_eval {X : Type} (σ : V → GTerm TSig W) (τ : W → GTerm TSig X) :
+    ∀ (p : GTerm TSig V), (p.eval σ).eval τ = p.eval (fun x => (σ x).eval τ) := by
+  intro p
+  induction p using GTerm.rec
+    (motive_2 := fun ps => ∀ q ∈ ps, (q.eval σ).eval τ = q.eval (fun x => (σ x).eval τ)) with
+  | metaVar x => rfl
+  | fresh n => rfl
+  | const s => rfl
+  | func f args ih =>
+    simp only [eval_func, List.map_map]
+    congr 1
+    exact List.map_congr_left fun q hq => ih q hq
+  | nil q hq => nomatch hq
+  | cons a as iha ihas q hq =>
+    rcases List.mem_cons.mp hq with rfl | hq
+    · exact iha
+    · exact ihas q hq
 
 /-- The key substitution lemma: evaluating a substituted pattern is evaluating
 the original under the composed valuation. -/
@@ -245,26 +268,28 @@ theorem replaceP_eval {tv : TermValuation TSig} {src dst : GTermPattern TSig}
 -- Well-formedness and printing
 -- ----------------------------------------------------------------------------
 
-@[simp] theorem wellFormed_fresh (n : Nat) : (fresh (TSig := TSig) n).wellFormed = true := rfl
+@[simp] theorem wellFormed_fresh (n : Nat) :
+    (fresh (TSig := TSig) (V := V) n).wellFormed = true := rfl
 
-@[simp] theorem wellFormed_const (s : String) : (const (TSig := TSig) s).wellFormed = true := rfl
+@[simp] theorem wellFormed_const (s : String) :
+    (const (TSig := TSig) (V := V) s).wellFormed = true := rfl
 
-@[simp] theorem constructorOnlyList_eq (ps : List (GTermPattern TSig)) :
+@[simp] theorem constructorOnlyList_eq (ps : List (GTerm TSig V)) :
     constructorOnlyList ps = ps.all constructorOnly := by
   induction ps with
   | nil => rfl
   | cons p ps ih => simp [constructorOnlyList, ih]
 
-@[simp] theorem constructorOnly_metaVar (id : TermMetaId) :
+@[simp] theorem constructorOnly_metaVar (id : V) :
     (metaVar (TSig := TSig) id).constructorOnly = true := rfl
 
 @[simp] theorem constructorOnly_fresh (n : Nat) :
-    (fresh (TSig := TSig) n).constructorOnly = true := rfl
+    (fresh (TSig := TSig) (V := V) n).constructorOnly = true := rfl
 
 @[simp] theorem constructorOnly_const (s : String) :
-    (const (TSig := TSig) s).constructorOnly = true := rfl
+    (const (TSig := TSig) (V := V) s).constructorOnly = true := rfl
 
-@[simp] theorem constructorOnly_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
+@[simp] theorem constructorOnly_func (f : TSig.FunSym) (args : List (GTerm TSig V)) :
     (func f args).constructorOnly = (!TSig.isDestructor f && args.all constructorOnly) := by
   rw [show (func f args).constructorOnly
         = (!TSig.isDestructor f && constructorOnlyList args) from rfl,
@@ -301,6 +326,12 @@ end
 instance : ToString (GTermPattern TSig) := ⟨toString⟩
 
 end GTermPattern
+
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace GTerm
+export GTermPattern (metaLt replaceP replacePList occursIn occursInList)
+end GTerm
 
 -- ----------------------------------------------------------------------------
 -- A ground term as a pattern
@@ -412,6 +443,11 @@ end GTerm
 
 namespace GFactPattern
 
+-- The constructors of a fact, under the pattern's names (`GFactPattern.In`, …).
+export GFact (In Out Fr KD KU K ProtoFact)
+
+open GFact (eval subst metas wellFormed constructorOnly)
+
 variable {Sig : GProtocolSignature}
 
 /-- Embed a ground fact as a pattern (`GTerm.toPattern`). -/
@@ -444,7 +480,7 @@ def isK : GFactPattern Sig → Bool
 @[simp] theorem metas_KD (t : Sig.GTermPattern) : (KD t).metas = t.metas := rfl
 @[simp] theorem metas_KU (t : Sig.GTermPattern) : (KU t).metas = t.metas := rfl
 @[simp] theorem metas_ProtoFact (s : Sig.FactSym) (args : List Sig.GTermPattern) :
-    (ProtoFact s args).metas = args.flatMap GTermPattern.metas := rfl
+    (ProtoFact s args).metas = args.flatMap GTerm.metas := rfl
 
 /-- Evaluation only depends on the valuation's values at the pattern's metas. -/
 theorem eval_congr {tv₁ tv₂ : Sig.TermValuation} (fp : GFactPattern Sig)
@@ -462,12 +498,12 @@ theorem eval_congr {tv₁ tv₂ : Sig.TermValuation} (fp : GFactPattern Sig)
 /-- Replace every occurrence of one term subpattern in a fact pattern. -/
 def replaceP (fp : GFactPattern Sig) (src dst : Sig.GTermPattern) : GFactPattern Sig :=
   match fp with
-  | .In t => .In (t.replaceP src dst)
-  | .Out t => .Out (t.replaceP src dst)
-  | .Fr t => .Fr (t.replaceP src dst)
-  | .KD t => .KD (t.replaceP src dst)
-  | .KU t => .KU (t.replaceP src dst)
-  | .K t => .K (t.replaceP src dst)
+  | .In t => .In (GTermPattern.replaceP t src dst)
+  | .Out t => .Out (GTermPattern.replaceP t src dst)
+  | .Fr t => .Fr (GTermPattern.replaceP t src dst)
+  | .KD t => .KD (GTermPattern.replaceP t src dst)
+  | .KU t => .KU (GTermPattern.replaceP t src dst)
+  | .K t => .K (GTermPattern.replaceP t src dst)
   | .ProtoFact s args => .ProtoFact s (args.map (GTermPattern.replaceP · src dst))
 
 theorem eval_subst (σ : TermMetaId → Sig.GTermPattern) (fp : GFactPattern Sig)
@@ -482,7 +518,7 @@ theorem eval_subst (σ : TermMetaId → Sig.GTermPattern) (fp : GFactPattern Sig
 @[simp] theorem wellFormed_KU (t : Sig.GTermPattern) : (KU t).wellFormed = t.wellFormed := rfl
 @[simp] theorem wellFormed_ProtoFact (s : Sig.FactSym) (args : List Sig.GTermPattern) :
     (ProtoFact s args).wellFormed
-      = (args.length == Sig.factArity s && args.all GTermPattern.wellFormed) := rfl
+      = (args.length == Sig.factArity s && args.all GTerm.wellFormed) := rfl
 
 @[simp] theorem constructorOnly_In (t : Sig.GTermPattern) :
     (In t).constructorOnly = t.constructorOnly := rfl
@@ -497,7 +533,7 @@ theorem eval_subst (σ : TermMetaId → Sig.GTermPattern) (fp : GFactPattern Sig
 @[simp] theorem constructorOnly_K (t : Sig.GTermPattern) :
     (K t).constructorOnly = t.constructorOnly := rfl
 @[simp] theorem constructorOnly_ProtoFact (s : Sig.FactSym) (args : List Sig.GTermPattern) :
-    (ProtoFact s args).constructorOnly = args.all GTermPattern.constructorOnly := rfl
+    (ProtoFact s args).constructorOnly = args.all GTerm.constructorOnly := rfl
 
 def toString : GFactPattern Sig → String
   | .In t => s!"In({t})"
@@ -513,11 +549,22 @@ instance : ToString (GFactPattern Sig) := ⟨toString⟩
 
 end GFactPattern
 
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace GFact
+export GFactPattern (ofFact replaceP)
+end GFact
+
 -- ============================================================================
 -- Action patterns
 -- ============================================================================
 
 namespace GActionPattern
+
+-- The constructors of an action, under the pattern's names (`GActionPattern.Fresh`, …).
+export GAction (Fresh K KU ProtoAction)
+
+open GAction (eval subst metas wellFormed constructorOnly)
 
 variable {Sig : GActionSignature}
 
@@ -536,7 +583,7 @@ variable {Sig : GActionSignature}
 @[simp] theorem metas_K (t : Sig.GTermPattern) : (K t).metas = t.metas := rfl
 @[simp] theorem metas_KU (t : Sig.GTermPattern) : (KU t).metas = t.metas := rfl
 @[simp] theorem metas_ProtoAction (a : Sig.ActionSym) (args : List Sig.GTermPattern) :
-    (ProtoAction a args).metas = args.flatMap GTermPattern.metas := rfl
+    (ProtoAction a args).metas = args.flatMap GTerm.metas := rfl
 
 /-- Evaluation only depends on the valuation's values at the pattern's metas. -/
 theorem eval_congr {tv₁ tv₂ : Sig.TermValuation} (ap : GActionPattern Sig)
@@ -556,9 +603,9 @@ theorem eval_subst (σ : TermMetaId → Sig.GTermPattern) (ap : GActionPattern S
 /-- Replace every syntactic occurrence of `src` by `dst` in the argument terms. -/
 def replaceP (ap : GActionPattern Sig) (src dst : Sig.GTermPattern) : GActionPattern Sig :=
   match ap with
-  | .Fresh t => .Fresh (t.replaceP src dst)
-  | .K t => .K (t.replaceP src dst)
-  | .KU t => .KU (t.replaceP src dst)
+  | .Fresh t => .Fresh (GTermPattern.replaceP t src dst)
+  | .K t => .K (GTermPattern.replaceP t src dst)
+  | .KU t => .KU (GTermPattern.replaceP t src dst)
   | .ProtoAction a args => .ProtoAction a (args.map (GTermPattern.replaceP · src dst))
 
 /-- Replacing along an equation that holds under `tv` preserves evaluation. -/
@@ -575,7 +622,7 @@ theorem replaceP_eval {tv : Sig.TermValuation} {src dst : Sig.GTermPattern}
 @[simp] theorem constructorOnly_KU (t : Sig.GTermPattern) :
     (KU t).constructorOnly = t.constructorOnly := rfl
 @[simp] theorem constructorOnly_ProtoAction (a : Sig.ActionSym) (args : List Sig.GTermPattern) :
-    (ProtoAction a args).constructorOnly = args.all GTermPattern.constructorOnly := rfl
+    (ProtoAction a args).constructorOnly = args.all GTerm.constructorOnly := rfl
 
 /-- Printed as `GAction.toString` prints actions: the built-in `Fresh` as `FreshBuiltin(t)`. -/
 def toString : GActionPattern Sig → String
@@ -588,5 +635,11 @@ def toString : GActionPattern Sig → String
 instance : ToString (GActionPattern Sig) := ⟨toString⟩
 
 end GActionPattern
+
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace GAction
+export GActionPattern (ofAction replaceP)
+end GAction
 
 end Tamalean.Core

@@ -30,13 +30,13 @@ variable {TSig : GTermSignature} {Sig : GProtocolSignature}
     GTerm.constructorOnlyList ts = ts.all GTerm.constructorOnly := by
   induction ts with
   | nil => rfl
-  | cons t ts ih => simp [GTerm.constructorOnlyList, ih]
+  | cons t ts ih => simp [GTerm.constructorOnlyList]
 
 @[simp] theorem GTerm.constructorOnly_fresh (n : Nat) :
-    (GTerm.fresh (TSig := TSig) n).constructorOnly = true := rfl
+    (GTerm.fresh (TSig := TSig) (V := Empty) n).constructorOnly = true := rfl
 
 @[simp] theorem GTerm.constructorOnly_const (s : String) :
-    (GTerm.const (TSig := TSig) s).constructorOnly = true := rfl
+    (GTerm.const (TSig := TSig) (V := Empty) s).constructorOnly = true := rfl
 
 @[simp] theorem GTerm.constructorOnly_func (f : TSig.FunSym) (args : List (GTerm TSig)) :
     (GTerm.func f args).constructorOnly
@@ -53,19 +53,21 @@ instance (t : GTerm TSig) : Decidable t.DestructorFree :=
   inferInstanceAs (Decidable (t.constructorOnly = true))
 
 @[simp] theorem GTerm.destructorFree_fresh (n : Nat) :
-    (GTerm.fresh (TSig := TSig) n).DestructorFree := rfl
+    (GTerm.fresh (TSig := TSig) (V := Empty) n).DestructorFree := rfl
 
 @[simp] theorem GTerm.destructorFree_const (s : String) :
-    (GTerm.const (TSig := TSig) s).DestructorFree := rfl
+    (GTerm.const (TSig := TSig) (V := Empty) s).DestructorFree := rfl
 
 theorem GTerm.DestructorFree.of_isFresh {t : GTerm TSig} (h : t.IsFresh) : t.DestructorFree := by
   cases t with
+  | metaVar e => exact e.elim
   | fresh n => rfl
   | const s => exact absurd h (by simp [GTerm.IsFresh])
   | func f args => exact absurd h (by simp [GTerm.IsFresh])
 
 theorem GTerm.DestructorFree.of_isConst {t : GTerm TSig} (h : t.IsConst) : t.DestructorFree := by
   cases t with
+  | metaVar e => exact e.elim
   | fresh n => exact absurd h (by simp [GTerm.IsConst])
   | const s => rfl
   | func f args => exact absurd h (by simp [GTerm.IsConst])
@@ -95,19 +97,19 @@ theorem GTerm.DestructorFree.of_subterm {u t : GTerm TSig} (hsub : u.IsSubterm t
     (A.eval tv).terms = A.termArgs.map (·.eval tv) := by cases A <;> rfl
 
 theorem GFactPattern.metas_eq_termArgs (F : GFactPattern Sig) :
-    F.metas = F.termArgs.flatMap GTermPattern.metas := by
+    F.metas = F.termArgs.flatMap GTerm.metas := by
   cases F <;> simp [GFactPattern.termArgs]
 
 theorem GActionPattern.metas_eq_termArgs (A : GActionPattern Sig) :
-    A.metas = A.termArgs.flatMap GTermPattern.metas := by
+    A.metas = A.termArgs.flatMap GTerm.metas := by
   cases A <;> simp [GActionPattern.termArgs]
 
 theorem GFactPattern.constructorOnly_eq_termArgs (F : GFactPattern Sig) :
-    F.constructorOnly = F.termArgs.all GTermPattern.constructorOnly := by
+    F.constructorOnly = F.termArgs.all GTerm.constructorOnly := by
   cases F <;> simp [GFactPattern.termArgs]
 
 theorem GActionPattern.constructorOnly_eq_termArgs (A : GActionPattern Sig) :
-    A.constructorOnly = A.termArgs.all GTermPattern.constructorOnly := by
+    A.constructorOnly = A.termArgs.all GTerm.constructorOnly := by
   cases A <;> simp [GActionPattern.termArgs]
 
 -- ============================================================================
@@ -289,10 +291,10 @@ theorem GFactPattern.evalT_normalize_valuation (T : GTheory Sig) (F : GFactPatte
   rw [T.normFact_eq, T.normFact_eq]
   cases F with
   | In p | Out p | Fr p | KD p | KU p | K p =>
-      simp only [GFactPattern.eval, GFact.mapTerms]
+      simp only [GFact.eval, GFact.mapTerms]
       exact congrArg _ (GTermPattern.evalT_normalize_valuation T p ρ)
   | ProtoFact s args =>
-      simp only [GFactPattern.eval, GFact.mapTerms, List.map_map]
+      simp only [GFact.eval, GFact.mapTerms, List.map_map]
       exact congrArg _ (List.map_congr_left fun p _ =>
         GTermPattern.evalT_normalize_valuation T p ρ)
 
@@ -304,10 +306,10 @@ theorem GActionPattern.evalT_normalize_valuation (T : GTheory Sig) (A : GActionP
   rw [T.normAction_eq, T.normAction_eq]
   cases A with
   | Fresh p | K p | KU p =>
-      simp only [GActionPattern.eval, GAction.mapTerms]
+      simp only [GAction.eval, GAction.mapTerms]
       exact congrArg _ (GTermPattern.evalT_normalize_valuation T p ρ)
   | ProtoAction a args =>
-      simp only [GActionPattern.eval, GAction.mapTerms, List.map_map]
+      simp only [GAction.eval, GAction.mapTerms, List.map_map]
       exact congrArg _ (List.map_congr_left fun p _ =>
         GTermPattern.evalT_normalize_valuation T p ρ)
 
@@ -731,7 +733,7 @@ theorem kdApplyRule_grounded (rule : GRewriteRule Sig.toGTermSignature)
   simp only [GProtocolRule.outputMetas, kdApplyRule, List.flatMap_cons, List.flatMap_nil,
     List.append_nil, GFactPattern.metas_KD] at hm
   simp only [GProtocolRule.premiseMetas, kdApplyRule, List.flatMap_map, List.mem_flatMap,
-    apply_ite GFactPattern.metas, GFactPattern.metas_KD, GFactPattern.metas_KU, ite_self]
+    apply_ite GFact.metas, GFactPattern.metas_KD, GFactPattern.metas_KU, ite_self]
   rw [Bool.or_eq_true, List.any_eq_true] at hsub
   rcases hsub with ⟨a, ha, hocc⟩ | hpg
   · exact ⟨a, ha, GTermPattern.metas_subset_of_occursIn a hocc m hm⟩
@@ -762,7 +764,7 @@ theorem kdTheoryRule_grounded (f : Sig.FunSym) (i : Nat) :
   simp only [GProtocolRule.outputMetas, kdTheoryRule, List.flatMap_cons, List.flatMap_nil,
     List.append_nil, GFactPattern.metas_KD, GTermPattern.metas_func] at hm
   simp only [GProtocolRule.premiseMetas, kdTheoryRule, List.flatMap_map, List.mem_flatMap,
-    apply_ite GFactPattern.metas, GFactPattern.metas_KD, GFactPattern.metas_KU,
+    apply_ite GFact.metas, GFactPattern.metas_KD, GFactPattern.metas_KU,
     ite_self] at hm ⊢
   exact hm
 

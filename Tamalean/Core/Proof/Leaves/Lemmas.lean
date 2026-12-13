@@ -181,19 +181,19 @@ theorem isFresh_func (f : TSig.FunSym) (args : List (GTerm TSig)) :
     ¬ (GTerm.func f args).IsFresh := id
 
 /-- A public constant is no fresh name. -/
-theorem isFresh_const (c : String) : ¬ (GTerm.const (TSig := TSig) c).IsFresh := id
+theorem isFresh_const (c : String) : ¬ (GTerm.const (TSig := TSig) (V := Empty) c).IsFresh := id
 
 /-- An application is no public constant. -/
 theorem isConst_func (f : TSig.FunSym) (args : List (GTerm TSig)) :
     ¬ (GTerm.func f args).IsConst := id
 
 /-- A fresh name is no public constant. -/
-theorem isConst_fresh (n : Nat) : ¬ (GTerm.fresh (TSig := TSig) n).IsConst := id
+theorem isConst_fresh (n : Nat) : ¬ (GTerm.fresh (TSig := TSig) (V := Empty) n).IsConst := id
 
 grind_pattern [tamalean_leaf] isFresh_func => (GTerm.func f args).IsFresh
-grind_pattern [tamalean_leaf] isFresh_const => (GTerm.const (TSig := TSig) c).IsFresh
+grind_pattern [tamalean_leaf] isFresh_const => (GTerm.const (TSig := TSig) (V := Empty) c).IsFresh
 grind_pattern [tamalean_leaf] isConst_func => (GTerm.func f args).IsConst
-grind_pattern [tamalean_leaf] isConst_fresh => (GTerm.fresh (TSig := TSig) n).IsConst
+grind_pattern [tamalean_leaf] isConst_fresh => (GTerm.fresh (TSig := TSig) (V := Empty) n).IsConst
 
 /-- No term is both a fresh name and a public one: the two sorts of a term whose head the leaf
 does not give, as the realization states them (`IsFresh`, `IsConst`, for the sort conditions
@@ -306,11 +306,11 @@ def AtomT {TSig : GTermSignature} (t : GTerm TSig) : Prop := t.IsFresh ∨ t.IsC
 theorem atomT_of_fresh {TSig : GTermSignature} {t : GTerm TSig} (h : t.IsFresh) : AtomT t :=
   .inl h
 
-theorem atomT_const {TSig : GTermSignature} (c : String) : AtomT (GTerm.const (TSig := TSig) c) :=
+theorem atomT_const {TSig : GTermSignature} (c : String) : AtomT (GTerm.const (TSig := TSig) (V := Empty) c) :=
   .inr trivial
 
 grind_pattern [tamalean_leaf] atomT_of_fresh => AtomT t
-grind_pattern [tamalean_leaf] atomT_const => AtomT (GTerm.const (TSig := TSig) c)
+grind_pattern [tamalean_leaf] atomT_const => AtomT (GTerm.const (TSig := TSig) (V := Empty) c)
 
 /-- **The alien-head law over atoms**: a symbol of the theory applied to two atoms does not
 normalize to an application of a symbol foreign to the theory (`GTheory.alienOpaque_sound`,
@@ -324,7 +324,8 @@ theorem alien_head2 {T : GTheory Sig} {f g : Sig.FunSym} {a b : Sig.GTerm} {bs :
   have hatoms := T.atomsFixed
   have key : ∀ x : Sig.GTerm, AtomT x → ¬ (GTerm.func g bs).IsSubterm (T.normTerm x) := by
     intro x hx hs
-    rcases x with n | c | _
+    rcases x with e | n | c | _
+    · exact e.elim
     · rw [hatoms.1] at hs; cases hs
     · rw [hatoms.2] at hs; cases hs
     · rcases hx with hx | hx <;> exact hx.elim
@@ -373,12 +374,14 @@ theorem norm2_fresh {T : GTheory Sig} {f : Sig.FunSym} {a b : Sig.GTerm}
   have key : ∀ (n : Nat) (x : Sig.GTerm), AtomT x →
       (GTerm.fresh n).IsSubterm (T.normTerm x) → GTerm.fresh n = x := by
     intro n x hx hs
-    rcases x with m | c | _
+    rcases x with e | m | c | _
+    · exact e.elim
     · rw [hatoms.1] at hs; cases hs; rfl
     · rw [hatoms.2] at hs; cases hs
     · rcases hx with hx | hx <;> exact hx.elim
   generalize ht : T.normTerm (.func f [a, b]) = t at h ⊢
-  rcases t with n | c | _
+  rcases t with e | n | c | _
+  · exact e.elim
   · obtain ⟨x, hx, hsub⟩ := T.normFreshOccurs f [a, b] n ht
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl

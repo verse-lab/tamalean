@@ -51,11 +51,11 @@ theorem GFactPattern.mem_metas_subst_of (σ : TermMetaId → Sig.GTermPattern) {
     (F : GFactPattern Sig) (h : x ∈ (F.subst σ).metas) : ∃ m ∈ F.metas, x ∈ (σ m).metas := by
   cases F with
   | In p | Out p | Fr p | KD p | KU p | K p =>
-      simp only [GFactPattern.subst, GFactPattern.metas_In, GFactPattern.metas_Out,
+      simp only [GFact.subst, GFactPattern.metas_In, GFactPattern.metas_Out,
         GFactPattern.metas_Fr, GFactPattern.metas_KD, GFactPattern.metas_KU, GFactPattern.metas_K] at h ⊢
       exact GTermPattern.mem_metas_subst_of σ p h
   | ProtoFact s args =>
-      simp only [GFactPattern.subst, GFactPattern.metas_ProtoFact, List.mem_flatMap,
+      simp only [GFact.subst, GFactPattern.metas_ProtoFact, List.mem_flatMap,
         List.mem_map] at h
       obtain ⟨_, ⟨a, ha, rfl⟩, hx⟩ := h
       obtain ⟨m, hm, hxm⟩ := GTermPattern.mem_metas_subst_of σ a hx
@@ -66,11 +66,11 @@ theorem GActionPattern.mem_metas_subst_of (σ : TermMetaId → Sig.GTermPattern)
     (A : GActionPattern Sig) (h : x ∈ (A.subst σ).metas) : ∃ m ∈ A.metas, x ∈ (σ m).metas := by
   cases A with
   | Fresh p | K p | KU p =>
-      simp only [GActionPattern.subst, GActionPattern.metas_Fresh, GActionPattern.metas_K,
+      simp only [GAction.subst, GActionPattern.metas_Fresh, GActionPattern.metas_K,
         GActionPattern.metas_KU] at h ⊢
       exact GTermPattern.mem_metas_subst_of σ p h
   | ProtoAction s args =>
-      simp only [GActionPattern.subst, GActionPattern.metas_ProtoAction, List.mem_flatMap,
+      simp only [GAction.subst, GActionPattern.metas_ProtoAction, List.mem_flatMap,
         List.mem_map] at h
       obtain ⟨_, ⟨a, ha, rfl⟩, hx⟩ := h
       obtain ⟨m, hm, hxm⟩ := GTermPattern.mem_metas_subst_of σ a hx

@@ -270,7 +270,7 @@ theorem slotMap_formula (s t : TimeMetaId) (φ : NNFFormula Sig) :
 /-- Substituting every metavariable by itself leaves an action as it is. -/
 theorem GActionPattern.subst_metaVar_id (A : GActionPattern Sig) :
     A.subst (fun y => .metaVar y) = A := by
-  cases A <;> simp [GActionPattern.subst, GTermPattern.subst_metaVar_self]
+  cases A <;> simp [GAction.subst, GTermPattern.subst_metaVar_self]
 
 /-- **An atom renamed**: its slots renamed, its patterns as they are. -/
 theorem renameSlotFormula_atom (s t : TimeMetaId) (b : Bool) (a : FormulaAtom Sig) :
@@ -499,7 +499,7 @@ theorem Constraint.mem_termMetas_renameSlot {s t : TimeMetaId} {c : Constraint S
       simp only [Constraint.renameSlot, Constraint.termMetas, renameSlotFormula] at hm ⊢
       split at hm
       · obtain ⟨y, hy, hmy | rfl⟩ := formula_mem_termMetas_subst φ _ _ hm
-        · simp only [GTermPattern.metas, List.mem_singleton] at hmy
+        · simp only [GTerm.metas, List.mem_singleton] at hmy
           exact hmy ▸ hy
         · exact hy
       · exact hm

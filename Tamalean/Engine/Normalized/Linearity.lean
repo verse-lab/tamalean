@@ -24,3 +24,9 @@ def GFactPattern.isLinear : GFactPattern Sig → Bool
   | .ProtoFact s _ => ! Sig.persistent s
 
 end Tamalean.Core
+
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace Tamalean.Core.GFact
+export Tamalean.Core.GFactPattern (isLinear)
+end Tamalean.Core.GFact

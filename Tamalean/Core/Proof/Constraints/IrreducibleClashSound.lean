@@ -100,7 +100,7 @@ theorem rootNormal_sound (registry : GRuleRegistry Sig) [RegistryCarrier registr
   simp only [rootNormal, Bool.or_eq_true, List.contains_iff_mem] at h
   rcases h with (h | h) | h
   · obtain ⟨f, args, hfa, hn⟩ := irreducibleApps_res registry henv h
-    obtain ⟨rfl, rfl⟩ := GTermPattern.func.inj hfa
+    obtain ⟨rfl, rfl⟩ := GTerm.func.inj hfa
     exact hn
   · rw [GTermPattern.eval_func, registry.theory.argwise_sound g h, List.map_map]
     rfl

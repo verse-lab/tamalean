@@ -199,7 +199,7 @@ private theorem carried_step {o : Sig.GTerm} {i k d kd : Nat} {u : Sig.GTerm}
     refine GDetailedTrace.conclusion?_eq_some.mpr ⟨hd, ?_⟩
     rw [← hth]
     simp [GStep.conclusion?, hconc, GFactPattern.evalT, (dt[d]'hd).theory.normFact_eq,
-      GFactPattern.eval, GFact.mapTerms]
+      GFact.eval, GFact.mapTerms]
   refine ⟨_, hcw, ?_⟩
   -- the earlier step concluded `KD u`
   have hui : GFact.KD u ∈ (dt[i]'(Nat.lt_trans hlt hd)).conclusion := by
@@ -228,7 +228,7 @@ private theorem carried_step {o : Sig.GTerm} {i k d kd : Nat} {u : Sig.GTerm}
     have hρ : ρ = .func g ((List.range (Sig.funArity g)).map fun k => .metaVar ⟨k⟩) := by
       rw [hr] at hconc
       simp only [AttackerRules.kdTheoryRule, List.cons.injEq, and_true,
-        GFactPattern.KD.injEq] at hconc
+        GFact.KD.injEq] at hconc
       exact hconc.symm
     subst hρ
     rw [GTermPattern.eval_metaVar] at hkdu

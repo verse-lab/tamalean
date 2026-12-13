@@ -57,7 +57,7 @@ theorem chainTop_isLinear (registry : GRuleRegistry Sig) [RegistryCarrier regist
 private theorem evalT_Fr (T : GTheory Sig) (nPat : Sig.GTermPattern)
     (ρ : Sig.TermValuation) :
     (GFactPattern.Fr nPat).evalT T ρ = GFact.Fr (T.normTerm (nPat.eval ρ)) := by
-  simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms]
+  simp [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms]
 
 /-- **Chain uniqueness.**  The top of a well-formed chain is uniquely produced:
 fold `uniquelyProduced_link_check` along the chain down to `produced_Fr_le_one`.

@@ -137,7 +137,8 @@ grind_pattern [tamalean_xor] xor_count_le => XorCarrier T xr zr, xcount xr zr u 
 /-- A fresh name is one summand: itself… -/
 theorem xor_count_fresh_self (_h : XorCarrier T xr zr) {a : Sig.GTerm} (ha : a.IsFresh) :
     xcount xr zr a a = 1 := by
-  rcases a with k | _ | _
+  rcases a with e | k | _ | _
+  · exact e.elim
   · simp [xcount, xflat]
   · exact ha.elim
   · exact ha.elim
@@ -145,7 +146,8 @@ theorem xor_count_fresh_self (_h : XorCarrier T xr zr) {a : Sig.GTerm} (ha : a.I
 /-- …and no summand known to be another one. -/
 theorem xor_count_fresh_ne (_h : XorCarrier T xr zr) {a u : Sig.GTerm} (ha : a.IsFresh)
     (hne : a ≠ u) : xcount xr zr u a = 0 := by
-  rcases a with k | _ | _
+  rcases a with e | k | _ | _
+  · exact e.elim
   · simp [xcount, xflat, hne]
   · exact ha.elim
   · exact ha.elim
@@ -246,7 +248,8 @@ grind_pattern [tamalean_xor_degree] xor_xhdeg_zero =>
 /-- …and a name `1`, and `0` at every head: a fresh name… -/
 theorem xor_xdeg_fresh (_h : XorCarrier T xr zr) {a : Sig.GTerm} (ha : a.IsFresh) :
     xdeg xr zr a = 1 := by
-  rcases a with _ | _ | _
+  rcases a with e | _ | _ | _
+  · exact e.elim
   · rfl
   · exact ha.elim
   · exact ha.elim
@@ -255,7 +258,8 @@ grind_pattern [tamalean_xor_degree] xor_xdeg_fresh => XorCarrier T xr zr, xdeg x
 
 theorem xor_xhdeg_fresh (_h : XorCarrier T xr zr) {a : Sig.GTerm} (ha : a.IsFresh)
     (f : Sig.FunSym) : xhdeg xr zr f a = 0 := by
-  rcases a with _ | _ | _
+  rcases a with e | _ | _ | _
+  · exact e.elim
   · rfl
   · exact ha.elim
   · exact ha.elim
@@ -266,7 +270,8 @@ grind_pattern [tamalean_xor_degree] xor_xhdeg_fresh =>
 /-- …a public name… -/
 theorem xor_xdeg_public (_h : XorCarrier T xr zr) {a : Sig.GTerm} (ha : a.IsConst) :
     xdeg xr zr a = 1 := by
-  rcases a with _ | _ | _
+  rcases a with e | _ | _ | _
+  · exact e.elim
   · exact ha.elim
   · rfl
   · exact ha.elim
@@ -275,7 +280,8 @@ grind_pattern [tamalean_xor_degree] xor_xdeg_public => XorCarrier T xr zr, xdeg 
 
 theorem xor_xhdeg_public (_h : XorCarrier T xr zr) {a : Sig.GTerm} (ha : a.IsConst)
     (f : Sig.FunSym) : xhdeg xr zr f a = 0 := by
-  rcases a with _ | _ | _
+  rcases a with e | _ | _ | _
+  · exact e.elim
   · exact ha.elim
   · rfl
   · exact ha.elim

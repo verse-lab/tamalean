@@ -146,42 +146,42 @@ variable (T : GTheory Sig) (ρ : Sig.TermValuation)
 
 @[simp] theorem evalT_KU (p : Sig.GTermPattern) :
     (GFactPattern.KU p).evalT T ρ = GFact.KU (T.normTerm (p.eval ρ)) := by
-  simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms]
+  simp [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms]
 
 @[simp] theorem evalT_KD (p : Sig.GTermPattern) :
     (GFactPattern.KD p).evalT T ρ = GFact.KD (T.normTerm (p.eval ρ)) := by
-  simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms]
+  simp [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms]
 
 @[simp] theorem evalT_K (p : Sig.GTermPattern) :
     (GFactPattern.K p).evalT T ρ = GFact.K (T.normTerm (p.eval ρ)) := by
-  simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms]
+  simp [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms]
 
 @[simp] theorem evalT_In (p : Sig.GTermPattern) :
     (GFactPattern.In p).evalT T ρ = GFact.In (T.normTerm (p.eval ρ)) := by
-  simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms]
+  simp [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms]
 
 @[simp] theorem evalT_Out (p : Sig.GTermPattern) :
     (GFactPattern.Out p).evalT T ρ = GFact.Out (T.normTerm (p.eval ρ)) := by
-  simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms]
+  simp [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms]
 
 @[simp] theorem evalT_Fr (p : Sig.GTermPattern) :
     (GFactPattern.Fr p).evalT T ρ = GFact.Fr (T.normTerm (p.eval ρ)) := by
-  simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms]
+  simp [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms]
 
 @[simp] theorem evalT_ProtoFact (s : Sig.FactSym) (ps : List Sig.GTermPattern) :
     (GFactPattern.ProtoFact s ps).evalT T ρ =
       GFact.ProtoFact s (ps.map fun p => T.normTerm (p.eval ρ)) := by
-  simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms,
+  simp [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms,
     Function.comp_def]
 
 @[simp] theorem evalT_actKU (p : Sig.GTermPattern) :
     (GActionPattern.KU p).evalT T ρ = GAction.KU (T.normTerm (p.eval ρ)) := by
-  simp [GActionPattern.evalT, T.normAction_eq, GActionPattern.eval, GAction.mapTerms]
+  simp [GActionPattern.evalT, T.normAction_eq, GAction.eval, GAction.mapTerms]
 
 @[simp] theorem evalT_actProto (s : Sig.ActionSym) (ps : List Sig.GTermPattern) :
     (GActionPattern.ProtoAction s ps).evalT T ρ =
       GAction.ProtoAction s (ps.map fun p => T.normTerm (p.eval ρ)) := by
-  simp [GActionPattern.evalT, T.normAction_eq, GActionPattern.eval, GAction.mapTerms,
+  simp [GActionPattern.evalT, T.normAction_eq, GAction.eval, GAction.mapTerms,
     Function.comp_def]
 
 end Eval
@@ -267,7 +267,7 @@ theorem ku_producer (hs : ProtocolSplit registry axioms ps thys unions) {step : 
     cases fp with
     | KU p => exact ⟨p, rfl⟩
     | _ => simp [GFactPattern.evalT, GTheory.normFact_eq, GFact.mapTerms,
-        GFactPattern.eval] at hev
+        GFact.eval] at hev
   rcases rule_cases hs hmem with
     hb | ⟨f, hf, hku⟩ | ⟨ax, _, hkd⟩ | ⟨f, _, _, i, _, hkdt⟩ | ⟨u, _, _, _, hkdu⟩ | hps
   · rcases hb with h | h | h | h | h | h | h
@@ -304,7 +304,7 @@ theorem kd_producer (hs : ProtocolSplit registry axioms ps thys unions) {step : 
     cases fp with
     | KD p => exact ⟨p, rfl⟩
     | _ => simp [GFactPattern.evalT, GTheory.normFact_eq, GFact.mapTerms,
-        GFactPattern.eval] at hev
+        GFact.eval] at hev
   rcases rule_cases hs hmem with hb | ⟨f, _, hku⟩ | ⟨ax, hax, hkd⟩ | hkdt | hkdu | hps
   · rcases hb with h | h | h | h | h | h | h
     · rw [h] at hfp; simp [AttackerRules.fr] at hfp
@@ -332,7 +332,7 @@ theorem in_producer (hs : ProtocolSplit registry axioms ps thys unions) {step : 
     cases fp with
     | In p => exact ⟨p, rfl⟩
     | _ => simp [GFactPattern.evalT, GTheory.normFact_eq, GFact.mapTerms,
-        GFactPattern.eval] at hev
+        GFact.eval] at hev
   rcases rule_cases hs hmem with
     hb | ⟨f, _, hku⟩ | ⟨ax, _, hkd⟩ | ⟨f, _, _, i, _, hkdt⟩ | ⟨u, _, _, _, hkdu⟩ | hps
   · rcases hb with h | h | h | h | h | h | h
@@ -359,7 +359,7 @@ theorem out_producer (hs : ProtocolSplit registry axioms ps thys unions) {step :
     cases fp with
     | Out p => exact ⟨p, rfl⟩
     | _ => simp [GFactPattern.evalT, GTheory.normFact_eq, GFact.mapTerms,
-        GFactPattern.eval] at hev
+        GFact.eval] at hev
   rcases rule_cases hs hmem with
     hb | ⟨f, _, hku⟩ | ⟨ax, _, hkd⟩ | ⟨f, _, _, i, _, hkdt⟩ | ⟨u, _, _, _, hkdu⟩ | hps
   · rcases hb with h | h | h | h | h | h | h
@@ -386,7 +386,7 @@ theorem protoAction_emitter (hs : ProtocolSplit registry axioms ps thys unions) 
     cases ap with
     | ProtoAction s pats => exact ⟨s, pats, rfl⟩
     | _ => simp [GActionPattern.evalT, GTheory.normAction_eq, GAction.mapTerms,
-        GActionPattern.eval] at hev
+        GAction.eval] at hev
   rcases rule_cases hs hmem with
     hb | ⟨f, _, hku⟩ | ⟨ax, _, hkd⟩ | ⟨f, _, _, i, _, hkdt⟩ | ⟨u, _, _, _, hkdu⟩ | hps
   · rcases hb with h | h | h | h | h | h | h

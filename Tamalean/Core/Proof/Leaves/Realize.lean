@@ -129,7 +129,7 @@ def realFact (T : GTheory Sig) (nv : Sig.TermValuation) : GFactPattern Sig → G
 theorem realFact_eq (T : GTheory Sig) (tv : Sig.TermValuation) (F : GFactPattern Sig) :
     realFact T (nvOf T tv) F = F.evalT T tv := by
   cases F <;>
-    simp [realFact, GFactPattern.evalT, GFactPattern.eval, T.normFact_eq, GFact.mapTerms,
+    simp [realFact, GFactPattern.evalT, GFact.eval, T.normFact_eq, GFact.mapTerms,
       realTerm_eq, realTerms_eq]
 
 /-- The normal form of an action pattern's value under a valuation of normal forms. -/
@@ -144,7 +144,7 @@ theorem realAction_eq (T : GTheory Sig) (tv : Sig.TermValuation)
     (A : GActionPattern Sig.toGActionSignature) :
     realAction T (nvOf T tv) A = A.evalT T tv := by
   cases A <;>
-    simp [realAction, GActionPattern.evalT, GActionPattern.eval, T.normAction_eq,
+    simp [realAction, GActionPattern.evalT, GAction.eval, T.normAction_eq,
       GAction.mapTerms, realTerm_eq, realTerms_eq]
 
 /-! ## What a constraint says about a step -/
@@ -445,7 +445,7 @@ theorem looseOf_real {registry : GRuleRegistry Sig} [RegistryCarrier registry]
       ⟨s₁, hpre, ht.premise_avail _ hmem⟩
     cases P with
     | Fr p =>
-        simp only [GFactPattern.subst, loosePremise, List.mem_cons, List.not_mem_nil,
+        simp only [GFact.subst, loosePremise, List.mem_cons, List.not_mem_nil,
           or_false] at hl
         rcases hl with rfl | rfl
         · simp only [Loose.real, realFact_eq]
@@ -455,10 +455,10 @@ theorem looseOf_real {registry : GRuleRegistry Sig} [RegistryCarrier registry]
             = realFact registry.theory (nvOf registry.theory tv) (.Fr (p.subst n.σ)) from rfl,
             realFact_eq]
           refine ⟨h, Multiset.mem_filter.mpr ⟨hmem, ?_⟩⟩
-          simp [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
+          simp [GFactPattern.evalT, registry.theory.normFact_eq, GFact.eval,
             GFact.mapTerms]
     | In _ | Out _ | KD _ | KU _ | K _ | ProtoFact _ _ =>
-        simp only [GFactPattern.subst, loosePremise, List.mem_cons, List.not_mem_nil,
+        simp only [GFact.subst, loosePremise, List.mem_cons, List.not_mem_nil,
           or_false] at hl
         rcases hl with rfl | rfl
         · simp only [Loose.real, realFact_eq]

@@ -100,7 +100,7 @@ theorem listAgree_action_subst {E : List TermMetaId} {σ : TermMetaId → Sig.GT
   cases A with
   | Fresh p | K p | KU p => exact listAgree_subst hE p (fun _ h => h) hfree
   | ProtoAction s args =>
-      simp only [GActionPattern.subst, GActionPattern.metas_ProtoAction, List.flatMap_map]
+      simp only [GAction.subst, GActionPattern.metas_ProtoAction, List.flatMap_map]
       exact listAgree_flatMap fun a ha => listAgree_subst hE a
         (fun y hy => by simp only [GActionPattern.metas_ProtoAction, List.mem_flatMap]
                         exact ⟨a, ha, hy⟩) hfree

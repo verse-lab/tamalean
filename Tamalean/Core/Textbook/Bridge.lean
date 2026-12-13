@@ -199,7 +199,7 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [ModuloTheory
 /-- An action pattern other than a `KU` pattern evaluates to no `KU` action. -/
 theorem evalT_ne_KU {A : GActionPattern Sig} (hA : ∀ p, A ≠ .KU p) {T : GTheory Sig}
     {v : Sig.TermValuation} (t : Sig.GTerm) : A.evalT T v ≠ .KU t := by
-  cases A <;> simp_all [GActionPattern.evalT, T.normAction_eq, GActionPattern.eval,
+  cases A <;> simp_all [GActionPattern.evalT, T.normAction_eq, GAction.eval,
     GAction.mapTerms]
 
 omit [RegistryCarrier registry] [LawfulCarrier registry] in

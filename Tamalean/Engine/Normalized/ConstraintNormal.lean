@@ -46,7 +46,7 @@ mentions one keeps its head and its variables, its arguments read so in turn. -/
 def _root_.Tamalean.Core.GTermPattern.normFree (T : GTheory Sig) (bound : List TermMetaId) :
     Sig.GTermPattern → Sig.GTermPattern
   | .func f args =>
-      if (GTermPattern.metasList args).any bound.contains then
+      if (GTerm.metasList args).any bound.contains then
         .func f (GTermPattern.normFreeList T bound args)
       else normNodeTerm T (.func f args)
   | .metaVar m =>
@@ -65,10 +65,10 @@ end
 /-- An action over variables of `bound`, its largest subterms without one in normal form. -/
 def _root_.Tamalean.Core.GActionPattern.normFree (T : GTheory Sig) (bound : List TermMetaId) :
     GActionPattern Sig → GActionPattern Sig
-  | .Fresh t => .Fresh (t.normFree T bound)
-  | .K t => .K (t.normFree T bound)
-  | .KU t => .KU (t.normFree T bound)
-  | .ProtoAction a args => .ProtoAction a (args.map (·.normFree T bound))
+  | .Fresh t => .Fresh (GTermPattern.normFree T bound t)
+  | .K t => .K (GTermPattern.normFree T bound t)
+  | .KU t => .KU (GTermPattern.normFree T bound t)
+  | .ProtoAction a args => .ProtoAction a (args.map (GTermPattern.normFree T bound))
 
 /-- **An atom in normal form**, but for the variables of `bound`: each term with its largest
 subterms that mention no variable of `bound` in normal form (`GTermPattern.normFree`).  A term
@@ -185,3 +185,15 @@ def Ctx.containsNormal (T : GTheory Sig) (ctx : Ctx Sig) (c : Constraint Sig) : 
   ctx.contains c || ctx.contains (c.toNormal T)
 
 end Tamalean.Core.Refutation.Checker
+
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace Tamalean.Core.GTerm
+export Tamalean.Core.GTermPattern (normFree normFreeList)
+end Tamalean.Core.GTerm
+
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace Tamalean.Core.GAction
+export Tamalean.Core.GActionPattern (normFree argwiseOnly)
+end Tamalean.Core.GAction

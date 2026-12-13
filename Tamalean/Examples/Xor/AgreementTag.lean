@@ -395,6 +395,7 @@ abbrev BelowT (dt : GDetailedTrace protocolSig) (kn rn : Nat) (r0 : Term) (p : N
 
 theorem fresh_of_side {t : Term} (h : t.IsFresh) : ∃ m, t = .fresh m := by
   cases t with
+  | metaVar e => exact e.elim
   | fresh m => exact ⟨m, rfl⟩
   | const _ => exact absurd h id
   | func _ _ => exact absurd h id

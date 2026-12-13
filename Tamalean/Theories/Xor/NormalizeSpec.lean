@@ -64,10 +64,10 @@ theorem isAtom_func {f : TSig.FunSym} {args : List (GTerm TSig)}
     IsAtom xr zr (.func f args) :=
   ACU.isAtom_func h₁ h₂
 
-theorem isAtom_fresh (n : Nat) : IsAtom xr zr (GTerm.fresh (TSig := TSig) n) :=
+theorem isAtom_fresh (n : Nat) : IsAtom xr zr (GTerm.fresh (TSig := TSig) (V := Empty) n) :=
   ACU.isAtom_fresh n
 
-theorem isAtom_const (s : String) : IsAtom xr zr (GTerm.const (TSig := TSig) s) :=
+theorem isAtom_const (s : String) : IsAtom xr zr (GTerm.const (TSig := TSig) (V := Empty) s) :=
   ACU.isAtom_const s
 
 /-- An atom is its own atom list. -/

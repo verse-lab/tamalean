@@ -172,10 +172,11 @@ theorem equated_func {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   · exact .inl (by rw [map_eq_map_of_zip hl hall])
   refine .inr ?_
   -- the encodings at an offset above both applications
-  generalize hoff : max (GTermPattern.func f (as.map (resolveN defs (defs.length + 1)))).freshCeil
-    (GTermPattern.func f (bs.map (resolveN defs (defs.length + 1)))).freshCeil = off
+  generalize hoff :
+      max (GTermPattern.freshCeil (GTermPattern.func f (as.map (resolveN defs (defs.length + 1)))))
+        (GTermPattern.freshCeil (GTermPattern.func f (bs.map (resolveN defs (defs.length + 1))))) = off
   have hle : ∀ {cs : List Sig.GTermPattern} {c : Sig.GTermPattern}, c ∈ cs →
-      (GTermPattern.func f cs).freshCeil ≤ off → c.freshCeil ≤ off := fun hc h =>
+      GTermPattern.freshCeil (GTermPattern.func f cs) ≤ off → c.freshCeil ≤ off := fun hc h =>
     Nat.le_trans (GTermPattern.freshCeil_le_of_mem hc) h
   rw [openEq_iff_offset registry.theory (hoff ▸ Nat.le_max_left _ _)
     (hoff ▸ Nat.le_max_right _ _)]
@@ -523,7 +524,7 @@ theorem leafCloses_of_names {registry : GRuleRegistry Sig} [RegistryCarrier regi
     refine Bool.or_eq_true_iff.mpr (.inl (List.any_eq_true.mpr
       ⟨_, mem_ctxEqPairs_of_mem _ hp, ?_⟩))
     rcases hpn with ⟨n, rfl⟩ | ⟨c, rfl⟩ <;> rcases hqn with ⟨k, rfl⟩ | ⟨d, rfl⟩ <;>
-      simp only [ne_eq, GTermPattern.fresh.injEq, GTermPattern.const.injEq, reduceCtorEq,
+      simp only [ne_eq, GTerm.fresh.injEq, GTerm.const.injEq, reduceCtorEq,
         not_false_eq_true] at hpq <;>
       simp [distinctClash, resolveN_fresh, resolveN_const, openEq, GTermPattern.encodeMetas,
         pairwiseDistinct, hfr, hcn, hpq]
@@ -762,7 +763,7 @@ theorem mem_readCtx_of_noMove {registry : GRuleRegistry Sig} [RegistryCarrier re
 theorem sizeOf_lt_func {f : Sig.FunSym} {cs : List Sig.GTermPattern} {c : Sig.GTermPattern}
     (hc : c ∈ cs) : sizeOf c < sizeOf (GTermPattern.func f cs) := by
   have := List.sizeOf_lt_of_mem hc
-  simp only [GTermPattern.func.sizeOf_spec]
+  simp only [GTerm.func.sizeOf_spec]
   omega
 
 /-- `equated` reads two patterns as it reads what the definitions resolve them to. -/
@@ -1051,7 +1052,7 @@ theorem equation_of_noMove {registry : GRuleRegistry Sig} [RegistryCarrier regis
       intro cs hcs c hc
       simp only [resolvedIn] at hcs ⊢
       rw [resolveN_func_map _] at hcs
-      simp only [GTermPattern.func.injEq, true_and] at hcs
+      simp only [GTerm.func.injEq, true_and] at hcs
       exact eq_of_map_eq_self hcs c hc
     have hpr : resolvedIn registry ctx (.func f as) = .func f as := by
       simp only [resolvedIn]

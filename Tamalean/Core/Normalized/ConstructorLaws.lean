@@ -19,7 +19,7 @@ theorem GTermPattern.eval_constructorOnly {tv : Sig.TermValuation}
     ∀ p : Sig.GTermPattern, p.constructorOnly = true → (p.eval tv).constructorOnly = true := by
   intro p
   induction p using GTermPattern.inductionOn with
-  | metaVar id => intro _; simpa [GTermPattern.eval] using htv id
+  | metaVar id => intro _; simpa [GTerm.eval] using htv id
   | fresh _ | const _ => intro _; rfl
   | func f args ih =>
       intro hp

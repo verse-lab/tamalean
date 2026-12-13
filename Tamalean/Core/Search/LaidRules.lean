@@ -110,7 +110,7 @@ theorem logsB_kuStep (hatt : AttackerRulesIn registry) (hnames : registry.nameRu
     unfold logsB
     rw [hR]
     have hact : (AttackerRules.pub Sig).rule.actions = [.KU AttackerRules.x] := rfl
-    simp [stepView, hact, kuStep, GActionPattern.evalT, GActionPattern.eval,
+    simp [stepView, hact, kuStep, GActionPattern.evalT, GAction.eval,
       registry.theory.normAction_eq, GAction.mapTerms, StepD.valuation, hco]
   · obtain ⟨R, hR⟩ := Option.isSome_iff_exists.mp
       (show (registry.rules[(kuStep registry (.fresh n)).rule]?).isSome = true from
@@ -120,7 +120,7 @@ theorem logsB_kuStep (hatt : AttackerRulesIn registry) (hnames : registry.nameRu
     unfold logsB
     rw [hR]
     have hact : (AttackerRules.genFresh Sig).rule.actions = [.KU AttackerRules.x] := rfl
-    simp [stepView, hact, kuStep, GActionPattern.evalT, GActionPattern.eval,
+    simp [stepView, hact, kuStep, GActionPattern.evalT, GAction.eval,
       registry.theory.normAction_eq, GAction.mapTerms, StepD.valuation, hfr]
   · obtain ⟨R, hR⟩ := Option.isSome_iff_exists.mp
       (show (registry.rules[(kuStep registry (.func f args)).rule]?).isSome = true from
@@ -135,7 +135,7 @@ theorem logsB_kuStep (hatt : AttackerRulesIn registry) (hnames : registry.nameRu
       intro i h₁ h₂
       simp only [List.getElem_map, List.getElem_range]
       rw [List.getElem?_eq_getElem h₂, Option.getD_some]
-    simp [stepView, hRf, AttackerRules.kuApplyRule, GActionPattern.evalT, GActionPattern.eval,
+    simp [stepView, hRf, AttackerRules.kuApplyRule, GActionPattern.evalT, GAction.eval,
       registry.theory.normAction_eq, GAction.mapTerms, kuStep, StepD.valuation,
       Function.comp_def]
     rw [hargs, hnorm]
@@ -152,7 +152,7 @@ theorem eq_metaVar_of_resolveN {defs : List (TermMetaId × Sig.GTermPattern)} :
       · obtain ⟨k, hk⟩ := eq_metaVar_of_resolveN h
         cases p with
         | metaVar k' => exact ⟨k', rfl⟩
-        | _ => simp [GTermPattern.subst] at hk
+        | _ => simp [GTerm.subst] at hk
 
 /-! ## The class without a node -/
 
@@ -213,7 +213,7 @@ theorem SolvedPre.not_taken (h : SolvedPre registry X cert) (hK : registry.theor
         cases B with
         | Fresh q => exact rule_eq_fr hfF hfo hRmem hB
         | _ =>
-            simp [GActionPattern.evalT, GActionPattern.eval, registry.theory.normAction_eq,
+            simp [GActionPattern.evalT, GAction.eval, registry.theory.normAction_eq,
               GAction.mapTerms] at hBe
       subst hRfr
       subst hRe
@@ -242,7 +242,7 @@ theorem SolvedPre.not_taken (h : SolvedPre registry X cert) (hK : registry.theor
       -- the leaf sorts fresh a pattern that is the parameter's after the definitions
       obtain ⟨q, hqX, hqres⟩ := hsides _ _ hmX (.isFresh (m.σ AttackerRules.x_id)) (by
           simp [Checker.Node.sides, hmr, AttackerRules.fr, GTermCondition.subst,
-            GTermPattern.subst])
+            GTerm.subst])
       simp only [sortOn, condPattern] at hqX hqres
       -- the class's `KU` is of the parameter's pattern, after the definitions
       have hpw := patWithin_of_constraintArgs registry hmX
@@ -395,7 +395,7 @@ theorem SolvedPre.rules_of (h : SolvedPre registry X cert) (hK : registry.theory
             have hv : (GActionPattern.KU u).evalT registry.theory
                 (valuation registry X) =
                 .KU (registry.theory.normTerm (u.eval (valuation registry X))) := by
-              simp [GActionPattern.evalT, GActionPattern.eval, registry.theory.normAction_eq,
+              simp [GActionPattern.evalT, GAction.eval, registry.theory.normAction_eq,
                 GAction.mapTerms]
             rw [hv]
             refine isSome_of_logsB (logsB_loggingStep_kuStep
@@ -406,6 +406,7 @@ theorem SolvedPre.rules_of (h : SolvedPre registry X cert) (hK : registry.theory
             generalize ht : registry.theory.normTerm (u.eval (valuation registry X)) =
               t at hv
             cases t with
+            | metaVar e => exact e.elim
             | const c => exact .inl ⟨c, rfl⟩
             | fresh n => exact .inr (.inl ⟨n, rfl⟩)
             | func g args =>
@@ -424,7 +425,7 @@ theorem SolvedPre.rules_of (h : SolvedPre registry X cert) (hK : registry.theory
                 change ((leafView registry X cert).res u).wellFormed = true at hwf
                 change ((leafView registry X cert).res u).constructorOnly = true at hco
                 rw [hres] at hwf hco
-                simp only [GTermPattern.wellFormed, Bool.and_eq_true, beq_iff_eq] at hwf
+                simp only [GTerm.wellFormed, Bool.and_eq_true, beq_iff_eq] at hwf
                 rw [GTermPattern.constructorOnly_func, Bool.and_eq_true] at hco
                 have hg : Sig.isDestructor g = false := by simpa using hco.1
                 refine .inr (.inr ⟨g, _, rfl, hg, by simp [hwf.1], ?_⟩)

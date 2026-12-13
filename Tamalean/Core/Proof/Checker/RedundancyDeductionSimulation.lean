@@ -214,7 +214,7 @@ theorem GTermPattern.sizeOf_le_of_occursIn {TSig : GTermSignature} {sub : GTermP
             · have hq := hsub q (by simp)
               have h1 := ih q hq h
               have h2 := List.sizeOf_lt_of_mem hq
-              rw [GTermPattern.func.sizeOf_spec]
+              rw [GTerm.func.sizeOf_spec]
               omega
             · exact ihps (fun r hr => hsub r (by simp [hr])) h
 
@@ -263,7 +263,7 @@ theorem rebaseOnto_self (acc : GDetailedTrace Sig) (v : Sig.TermValuation)
             | true =>
                 have h1 := GTermPattern.sizeOf_le_of_occursIn c hocc
                 have h2 := List.sizeOf_lt_of_mem hc
-                rw [GTermPattern.func.sizeOf_spec] at h1
+                rw [GTerm.func.sizeOf_spec] at h1
                 omega
           simp only [rebaseOnto, hnone]
       | metaVar _ | fresh _ | const _ => rfl

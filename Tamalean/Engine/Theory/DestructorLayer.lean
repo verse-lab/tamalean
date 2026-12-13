@@ -59,7 +59,7 @@ variable {TSig : GTermSignature}
 /-- `d(args) → x` with `x` a variable of some argument: checked as a `Bool`. -/
 def GRewriteRule.rhsIsArgVar (r : GRewriteRule TSig) : Bool :=
   match r.rhs with
-  | .metaVar x => decide (x ∈ GTermPattern.metasList r.args)
+  | .metaVar x => decide (x ∈ GTerm.metasList r.args)
   | _ => false
 
 /-- The right-hand sides the layer admits: a variable of an argument pattern, or a public ground

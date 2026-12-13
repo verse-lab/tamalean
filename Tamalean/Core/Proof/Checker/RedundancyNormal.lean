@@ -81,6 +81,7 @@ variable {Sig : GProtocolSignature}
 theorem layerAtoms_of_onLayer {inT : Sig.FunSym → Bool} {t : Sig.GTerm}
     (h : onLayer inT t = false) : layerAtoms inT t = [t] := by
   cases t with
+  | metaVar e => exact e.elim
   | fresh n => simp
   | const c => simp
   | func g args => exact layerAtoms_func_out h args
@@ -229,8 +230,8 @@ theorem theoryConstruction?_eq_some {st : GStep Sig} {g : Sig.FunSym} :
 theorem kuApplyRule_inj {g g' : Sig.FunSym}
     (h : AttackerRules.kuApplyRule Sig g = AttackerRules.kuApplyRule Sig g') : g = g' := by
   have := congrArg GProtocolRule.conclusions h
-  simp only [AttackerRules.kuApplyRule, List.cons.injEq, GFactPattern.KU.injEq,
-    GTermPattern.func.injEq, and_true] at this
+  simp only [AttackerRules.kuApplyRule, List.cons.injEq, GFact.KU.injEq,
+    GTerm.func.injEq, and_true] at this
   exact this.1
 
 /-- The arguments of a construction at `g`, as its valuation gives them. -/
@@ -656,7 +657,8 @@ theorem kdRoute_none {w : Sig.GTerm} {pre : GDetailedTrace Sig}
         · -- `pub`: a constant
           refine offLayer ?_
           have := AttackerRules.pub_concludes_const (dt := [ra]) (p := 0) (by simp) hp hc hra.side
-          rcases u with _ | _ | ⟨_, _⟩
+          rcases u with e | _ | _ | ⟨_, _⟩
+          · exact e.elim
           · simp [GTerm.IsConst] at this
           · rfl
           · simp [GTerm.IsConst] at this
@@ -666,7 +668,8 @@ theorem kdRoute_none {w : Sig.GTerm} {pre : GDetailedTrace Sig}
           have hFrs : GFact.Fr u ∈ s₁ := hra.premise_avail _ (Multiset.mem_of_mem_filter hFr)
           have := reachable_Fr_isFresh registry hn.payload (dt := dt) (i := dt.length)
             (by rwa [List.take_length]) hFrs
-          rcases u with _ | _ | ⟨_, _⟩
+          rcases u with e | _ | _ | ⟨_, _⟩
+          · exact e.elim
           · rfl
           · simp [GTerm.IsFresh] at this
           · simp [GTerm.IsFresh] at this
@@ -996,6 +999,7 @@ theorem offLayerPattern_sound {registry : GRuleRegistry Sig} [RegistryCarrier re
   simp only [offLayerPattern, Bool.or_eq_true] at h
   rcases h with h | h
   · cases hN : registry.theory.normTerm (p.eval tv) with
+    | metaVar e => exact e.elim
     | fresh _ => rfl
     | const _ => rfl
     | func f args =>

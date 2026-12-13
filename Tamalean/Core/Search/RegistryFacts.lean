@@ -161,9 +161,9 @@ theorem _root_.Tamalean.Core.GTermCondition.constructorOnly_of_onVariable
     c.constructorOnly = true := by
   cases c with
   | isFresh t => cases t <;> simp_all [GTermCondition.onVariable, GTermCondition.constructorOnly,
-      GTermPattern.constructorOnly]
+      GTerm.constructorOnly]
   | isConst t => cases t <;> simp_all [GTermCondition.onVariable, GTermCondition.constructorOnly,
-      GTermPattern.constructorOnly]
+      GTerm.constructorOnly]
 
 /-- **Side conditions on variables apply no destructor**, on every registry:
 `GRuleRegistry.sidesOnVariablesB` gives `GRuleRegistry.sidesConstructorOnlyB`. -/

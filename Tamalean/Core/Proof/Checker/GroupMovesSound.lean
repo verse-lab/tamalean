@@ -109,7 +109,7 @@ theorem changeVar_extends (registry : GRuleRegistry Sig) [RegistryCarrier regist
   refine ⟨_, List.mem_singleton_self _,
     .cons_agree hnext henv (set_next_term_agree next tv v) (fun _ _ => rfl) ?_⟩
   rw [eqTerm_holds_iff]
-  simp only [GTermPattern.eval, GTermPattern.evalList, hs, TermValuation.set, hxk, ite_false,
+  simp only [GTerm.eval, GTerm.evalList, hs, TermValuation.set, hxk, ite_false,
     ite_true]
   rw [← hlaw.cancel (tv x) (s.eval tv), ← hop]
   exact T.normFunc_congr _ _ _ (by simp [v, T.normTerm_idempotent, SymbolGroup.mulT])

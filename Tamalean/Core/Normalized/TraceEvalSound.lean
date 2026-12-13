@@ -130,20 +130,20 @@ theorem actionTermAt?_actionPath (T : GTheory Sig) (x : TermMetaId) (tv : Sig.Te
   | Fresh t | K t | KU t =>
       simp only [actionPath?, Option.map_eq_some_iff] at h
       obtain ⟨ρ, hρ, rfl⟩ := h
-      simp only [GActionPattern.evalT, T.normAction_eq, GActionPattern.eval, GAction.mapTerms,
+      simp only [GActionPattern.evalT, T.normAction_eq, GAction.eval, GAction.mapTerms,
         actionTermAt?]
       exact termAt?_argwisePath T x tv t ρ hρ
   | ProtoAction a args =>
       simp only [actionPath?] at h
       obtain ⟨j, q, ρ, rfl, hq, hρ⟩ := argwisePathList_some T.argwise x args 0 π h
-      simp only [GActionPattern.evalT, T.normAction_eq, GActionPattern.eval, GAction.mapTerms,
+      simp only [GActionPattern.evalT, T.normAction_eq, GAction.eval, GAction.mapTerms,
         Nat.zero_add, actionTermAt?, List.map_map, List.getElem?_map, hq, Option.map_some,
         Function.comp_apply]
       exact termAt?_argwisePath T x tv q ρ hρ
 
 theorem sameHead_evalT (T : GTheory Sig) (A : GActionPattern Sig) (tv : Sig.TermValuation) :
     sameHead A (A.evalT T tv) = true := by
-  cases A <;> simp [sameHead, GActionPattern.evalT, T.normAction_eq, GActionPattern.eval,
+  cases A <;> simp [sameHead, GActionPattern.evalT, T.normAction_eq, GAction.eval,
     GAction.mapTerms]
 
 /-! ## Guards, of message variables and of time points alike -/

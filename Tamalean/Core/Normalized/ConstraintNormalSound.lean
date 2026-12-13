@@ -43,7 +43,7 @@ theorem _root_.Tamalean.Core.GTermPattern.normFree_of_free (T : GTheory Sig)
     p.normFree T bound = normNodeTerm T p := by
   cases p with
   | func f args =>
-      have h' : (GTermPattern.metasList args).any bound.contains = false := h
+      have h' : (GTerm.metasList args).any bound.contains = false := h
       rw [GTermPattern.normFree, h']; rfl
   | metaVar m => rw [GTermPattern.normFree]; simp only [h, Bool.false_eq_true, ↓reduceIte]
   | fresh _ | const _ => rw [GTermPattern.normFree]
@@ -58,7 +58,7 @@ theorem _root_.Tamalean.Core.GTermPattern.normFree_func_of_bound (T : GTheory Si
     {bound : List TermMetaId} {f : Sig.FunSym} {args : List Sig.GTermPattern}
     (h : (GTermPattern.func f args).metas.any bound.contains = true) :
     (GTermPattern.func f args).normFree T bound = .func f (args.map (·.normFree T bound)) := by
-  have h' : (GTermPattern.metasList args).any bound.contains = true := h
+  have h' : (GTerm.metasList args).any bound.contains = true := h
   rw [GTermPattern.normFree, h', GTermPattern.normFreeList_eq_map]; rfl
 
 /-- A metavariable of `bound` stays. -/
@@ -227,7 +227,7 @@ theorem _root_.Tamalean.Core.GActionPattern.evalT_normFree (T : GTheory Sig)
     (A.normFree T bound).evalT T tv = A.evalT T tv := by
   unfold GActionPattern.evalT
   rw [T.normAction_eq, T.normAction_eq]
-  cases A <;> simp [GActionPattern.normFree, GActionPattern.eval, GAction.mapTerms, List.map_map,
+  cases A <;> simp [GActionPattern.normFree, GAction.eval, GAction.mapTerms, List.map_map,
     Function.comp_def, normTerm_eval_normFree]
 
 /-- A metavariable of an action so read is one of the action. -/
@@ -237,7 +237,7 @@ theorem _root_.Tamalean.Core.GActionPattern.mem_metas_normFree (T : GTheory Sig)
   cases A with
   | Fresh t | K t | KU t => exact Checker.mem_metas_normFree T bound h
   | ProtoAction a args =>
-      simp only [GActionPattern.normFree, GActionPattern.metas, List.mem_flatMap,
+      simp only [GActionPattern.normFree, GAction.metas, List.mem_flatMap,
         List.mem_map] at h ⊢
       obtain ⟨_, ⟨t, ht, rfl⟩, hm⟩ := h
       exact ⟨t, ht, Checker.mem_metas_normFree T bound hm⟩
@@ -249,7 +249,7 @@ theorem _root_.Tamalean.Core.GActionPattern.any_bound_normFree (T : GTheory Sig)
   cases A with
   | Fresh t | K t | KU t => exact Checker.any_bound_normFree T bound t
   | ProtoAction a args =>
-      simp only [GActionPattern.normFree, GActionPattern.metas, List.any_flatMap, List.any_map,
+      simp only [GActionPattern.normFree, GAction.metas, List.any_flatMap, List.any_map,
         Function.comp_def, Checker.any_bound_normFree]
 
 /-- An action so read is read as itself. -/
@@ -657,7 +657,7 @@ theorem _root_.Tamalean.Core.GActionPattern.mem_metas_normNode (T : GTheory Sig)
   cases A with
   | Fresh t | K t | KU t => exact mem_metas_normNodeTerm T h
   | ProtoAction a args =>
-      simp only [GActionPattern.normNode, GActionPattern.metas, List.mem_flatMap,
+      simp only [GActionPattern.normNode, GAction.metas, List.mem_flatMap,
         List.mem_map] at h ⊢
       obtain ⟨_, ⟨t, ht, rfl⟩, hm⟩ := h
       exact ⟨t, ht, mem_metas_normNodeTerm T hm⟩

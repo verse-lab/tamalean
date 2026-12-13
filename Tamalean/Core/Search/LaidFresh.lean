@@ -83,7 +83,7 @@ theorem fresh_label_fr {T : GTheory Sig} {st : StepD Sig} {x : Sig.GTerm}
     (h : GAction.Fresh x ∈ (stepView T (AttackerRules.fr Sig) st).label) :
     x = T.normTerm (st.valuation AttackerRules.x_id) := by
   simp only [stepView, AttackerRules.fr, List.map_cons, List.map_nil, List.mem_singleton,
-    GActionPattern.evalT, GActionPattern.eval, T.normAction_eq, GAction.mapTerms,
+    GActionPattern.evalT, GAction.eval, T.normAction_eq, GAction.mapTerms,
     GAction.Fresh.injEq] at h
   exact h
 
@@ -134,7 +134,7 @@ theorem SolvedLaid.fresh_cases (h : SolvedLaid registry X cert)
     cases A with
     | Fresh p => exact rule_eq_fr hfF hfo hRreg hA
     | _ =>
-        simp [GActionPattern.evalT, GActionPattern.eval, registry.theory.normAction_eq,
+        simp [GActionPattern.evalT, GAction.eval, registry.theory.normAction_eq,
           GAction.mapTerms] at hAx
   subst hRfr
   have hxv : x = registry.theory.normTerm (st.valuation AttackerRules.x_id) :=
@@ -191,7 +191,7 @@ theorem SolvedLaid.fresh_cases (h : SolvedLaid registry X cert)
             have hlog := logsB_loggingStep (Option.isSome_iff_exists.mpr ⟨_, hcs ▸ hR'⟩)
             unfold logsB at hlog
             rw [← hcs, hR'] at hlog
-            simp [stepView, AttackerRules.fr, GActionPattern.evalT, GActionPattern.eval,
+            simp [stepView, AttackerRules.fr, GActionPattern.evalT, GAction.eval,
               registry.theory.normAction_eq, GAction.mapTerms] at hlog
 
 /-- An `eraseDups` has each element once. -/
@@ -272,6 +272,7 @@ theorem SolvedLaid.ownName (h : SolvedLaid registry X cert) (hK : registry.theor
         -- the derivation is `gen_fresh` of the name
         have htn : t = .fresh n := by
           cases t with
+          | metaVar e => exact e.elim
           | const c =>
               have := ruleIndex_spec hR
               simp only [decide_eq_true_eq] at this
@@ -430,17 +431,17 @@ theorem SolvedLaid.node_node (h : SolvedLaid registry X cert)
           simp [isFreshAtom, evalNormal]
       have hrf : (leafView registry X cert).resFact (.Fr (y3.inst AttackerRules.x_id)) =
           .Fr ((leafView registry X cert).res (y3.inst AttackerRules.x_id)) := by
-        simp only [View.resFact, resolveFact, GFactPattern.subst]
+        simp only [View.resFact, resolveFact, GFact.subst]
         rw [← resolveN_eq_subst]
         rfl
       unfold View.normFact
       rw [hrf]
       exact congrArg GFactPattern.Fr (normNodeTerm_of_evalNormal _ hev)
     simp only [ne_eq, not_true_eq_false, ↓reduceIte, View.conclusions, AttackerRules.fr,
-      List.map_cons, List.map_nil, GFactPattern.subst, GTermPattern.subst_metaVar]
+      List.map_cons, List.map_nil, GFact.subst, GTermPattern.subst_metaVar]
     rw [hnf]
     simp only [List.filterMap_cons, List.filterMap_nil, List.mem_singleton,
-      View.resFact, resolveFact, GFactPattern.subst, Prod.mk.injEq, and_true]
+      View.resFact, resolveFact, GFact.subst, Prod.mk.injEq, and_true]
     rw [View.res, resolveN_eq_subst]
   have hg := hgen hx hRx.symm
   have hg' := hgen hx' hRx'.symm

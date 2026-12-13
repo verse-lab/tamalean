@@ -135,7 +135,8 @@ theorem need_of_step (hG : Group registry hr.deduction G) {acc : GDetailedTrace 
   · -- `pub`: a public name
     exfalso
     have := AttackerRules.pub_concludes_const (dt := [st]) (p := 0) (by simp) hp hc hst.side
-    rcases t with _ | c | ⟨_, _⟩
+    rcases t with e | _ | c | ⟨_, _⟩
+    · exact e.elim
     · simp [GTerm.IsConst] at this
     · simp [SymbolGroup.headedT] at hhead
     · simp [GTerm.IsConst] at this
@@ -145,7 +146,8 @@ theorem need_of_step (hG : Group registry hr.deduction G) {acc : GDetailedTrace 
     have hFrs : GFact.Fr t ∈ ta := hst.premise_avail _ (Multiset.mem_of_mem_filter hFr)
     have := reachable_Fr_isFresh registry hr.normal.payload (dt := acc) (i := acc.length)
       (by rwa [List.take_length]) hFrs
-    rcases t with n | _ | ⟨_, _⟩
+    rcases t with e | n | _ | ⟨_, _⟩
+    · exact e.elim
     · simp [SymbolGroup.headedT] at hhead
     · simp [GTerm.IsFresh] at this
     · simp [GTerm.IsFresh] at this

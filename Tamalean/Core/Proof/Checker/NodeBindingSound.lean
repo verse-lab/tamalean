@@ -178,8 +178,8 @@ theorem unifyFact_sound (T : GTheory Sig) (sorted : List TermMetaId)
     ∃ u, unifyFact T sorted fp F = some u ∧ u.Holds T ρ v := by
   unfold GFactPattern.evalT at h
   rw [T.normFact_eq, T.normFact_eq] at h
-  cases fp <;> cases F <;> simp only [GFactPattern.eval, GFact.mapTerms] at h
-  all_goals try exact False.elim (GFact.noConfusion rfl (heq_of_eq h))
+  cases fp <;> cases F <;> simp only [GFact.eval, GFact.mapTerms] at h
+  all_goals try exact False.elim (GFact.noConfusion rfl rfl (heq_of_eq h))
   case ProtoFact.ProtoFact s as t bs =>
     injection h with hst hargs
     subst hst
@@ -198,8 +198,8 @@ theorem unifyAction_sound (T : GTheory Sig) (sorted : List TermMetaId)
     ∃ u, unifyAction T sorted ap A = some u ∧ u.Holds T ρ v := by
   unfold GActionPattern.evalT at h
   rw [T.normAction_eq, T.normAction_eq] at h
-  cases ap <;> cases A <;> simp only [GActionPattern.eval, GAction.mapTerms] at h
-  all_goals try exact False.elim (GAction.noConfusion rfl (heq_of_eq h))
+  cases ap <;> cases A <;> simp only [GAction.eval, GAction.mapTerms] at h
+  all_goals try exact False.elim (GAction.noConfusion rfl rfl (heq_of_eq h))
   case ProtoAction.ProtoAction s as t bs =>
     injection h with hst hargs
     subst hst

@@ -94,8 +94,8 @@ nullary destructor or a symbol of nonzero declared arity is still rejected. -/
 @[expose] def valid (rule : GRewriteRule TSig) : Bool :=
   TSig.isDestructor rule.head
     && (rule.args.length == TSig.funArity rule.head)
-    && rule.args.all GTermPattern.constructorOnly
-    && rule.args.all GTermPattern.wellFormed
+    && rule.args.all GTerm.constructorOnly
+    && rule.args.all GTerm.wellFormed
     && rule.rhs.constructorOnly
     && rule.rhs.wellFormed
     && (rule.args.any (rule.rhs.occursIn ·) || publicGround rule.rhs)

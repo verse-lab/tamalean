@@ -119,7 +119,7 @@ theorem ku_label_conclusion (hs : ProtocolSplit registry axioms ps thys unions)
       injection hev with hev
       rw [hev]
   | _ => simp [GActionPattern.evalT, GTheory.normAction_eq, GAction.mapTerms,
-      GActionPattern.eval] at hev
+      GAction.eval] at hev
 
 /-- **Eliminating the logged disjunct.**  Suppose an invariant, proved by
 `knowledge_induction`, says that every `P`-term known after `p` steps yields `A p` or a log of

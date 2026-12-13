@@ -60,7 +60,7 @@ instance (c : GTermCondition TSig) (tv : TermValuation TSig) : Decidable (c.eval
   | .isFresh t => inferInstanceAs (Decidable (t.eval tv).IsFresh)
   | .isConst t => inferInstanceAs (Decidable (t.eval tv).IsConst)
 
-/-- The condition's pattern applies no destructor symbol (`GTermPattern.constructorOnly`). -/
+/-- The condition's pattern applies no destructor symbol (`GTerm.constructorOnly`). -/
 def constructorOnly : GTermCondition TSig → Bool
   | .isFresh t | .isConst t => t.constructorOnly
 

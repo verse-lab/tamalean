@@ -161,7 +161,7 @@ theorem kuApplyRule_valid (f : Sig.FunSym) :
       List.mem_cons, List.not_mem_nil, or_false] at hid ⊢
     grind
   · -- wellFormed: only metaVar args, and the conclusion respects the arity
-    simp [kuApplyRule, GProtocolRule.wellFormed, GActionPattern.wellFormed,
+    simp [kuApplyRule, GProtocolRule.wellFormed, GAction.wellFormed,
       List.all_map, Function.comp_def]
 
 /-- The construction rule of a constructor symbol is constructor-only. -/
@@ -191,7 +191,7 @@ Note the destructor symbol itself never occurs in the generated step.
 It is the outermost of the axiom's destruction rules; `kdRulesOf` adds the others. -/
 def kdApplyRule (rule : GRewriteRule Sig.toGTermSignature) : GProtocolRule Sig :=
   { name := s!"kd_{Sig.funName rule.head}"
-    params := rule.args.flatMap GTermPattern.metas ++ rule.rhs.metas
+    params := rule.args.flatMap GTerm.metas ++ rule.rhs.metas
     premises := rule.args.map fun a => if rule.rhs.occursIn a then .KD a else .KU a
     actions := []
     conclusions := [.KD rule.rhs]
@@ -210,12 +210,12 @@ theorem kdApplyRule_valid (rule : GRewriteRule Sig.toGTermSignature)
     apply List.elem_eq_true_of_mem
     simp only [kdApplyRule, GProtocolRule.metas, List.flatMap_nil, List.append_nil,
       List.flatMap_cons, List.flatMap_map,
-      apply_ite GFactPattern.metas, GFactPattern.metas_KD, GFactPattern.metas_KU,
+      apply_ite GFact.metas, GFactPattern.metas_KD, GFactPattern.metas_KU,
       ite_self, List.mem_append, List.mem_flatMap] at hid ⊢
     grind
   · -- wellFormed: from the rule's well-formedness
     simp [kdApplyRule, GProtocolRule.wellFormed, List.all_map, Function.comp_def,
-      apply_ite GFactPattern.wellFormed, ite_self, hwf, hrwf]
+      apply_ite GFact.wellFormed, ite_self, hwf, hrwf]
 
 /-- An axiom's outermost destruction rule is constructor-only: the axiom's arguments and
 right-hand side are (`GRewriteRule.valid`), and the destructor itself does not occur in it. -/
@@ -225,7 +225,7 @@ theorem kdApplyRule_constructorOnly (rule : GRewriteRule Sig.toGTermSignature)
   simp only [GRewriteRule.valid, Bool.and_eq_true] at hv
   obtain ⟨⟨⟨⟨⟨⟨_hdest, _harity⟩, hcons⟩, _hwf⟩, hrcons⟩, _hrwf⟩, _hsub⟩ := hv
   simp [kdApplyRule, GProtocolRule.constructorOnly, List.all_map, Function.comp_def,
-    apply_ite GFactPattern.constructorOnly, ite_self, hcons, hrcons]
+    apply_ite GFact.constructorOnly, ite_self, hcons, hrcons]
 
 /-- The lawful attacker-destruction step for one declared rewrite rule. -/
 def kdApply (lawfulRule : GLawfulRewriteRule Sig.toGTermSignature) :
@@ -297,7 +297,7 @@ structure Destruction (Sig : GProtocolSignature) where
 /-- `[KD carrier, KU k₁, …, KU kₙ] --> [KD rhs]`, Tamarin's premise order. -/
 def kdRule (rhs : Sig.GTermPattern) (d : Destruction Sig) : GProtocolRule Sig :=
   { name := d.name
-    params := (d.carrier :: d.keys).flatMap GTermPattern.metas ++ rhs.metas
+    params := (d.carrier :: d.keys).flatMap GTerm.metas ++ rhs.metas
     premises := .KD d.carrier :: d.keys.map .KU
     actions := []
     conclusions := [.KD rhs]
@@ -748,7 +748,7 @@ theorem kdTheoryRule_valid (f : Sig.FunSym) (i : Nat) :
     intro id hid
     apply List.elem_eq_true_of_mem
     simp only [kdTheoryRule, GProtocolRule.metas, List.flatMap_map,
-      apply_ite GFactPattern.metas, GFactPattern.metas_KD, GFactPattern.metas_KU, ite_self,
+      apply_ite GFact.metas, GFactPattern.metas_KD, GFactPattern.metas_KU, ite_self,
       GTermPattern.metas_metaVar, GTermPattern.metas_func, List.flatMap_nil,
       List.append_nil, List.flatMap_cons,
       List.mem_append, List.mem_flatMap, List.mem_map, List.mem_range,
@@ -756,13 +756,13 @@ theorem kdTheoryRule_valid (f : Sig.FunSym) (i : Nat) :
     grind
   · -- wellFormed: only metaVar args, and the conclusion respects the arity
     simp [kdTheoryRule, GProtocolRule.wellFormed, List.all_map, Function.comp_def,
-      apply_ite GFactPattern.wellFormed, ite_self]
+      apply_ite GFact.wellFormed, ite_self]
 
 /-- The theory-deconstruction rule of a constructor symbol is constructor-only. -/
 theorem kdTheoryRule_constructorOnly (f : Sig.FunSym) (i : Nat)
     (hf : Sig.isDestructor f = false) : (kdTheoryRule Sig f i).constructorOnly = true := by
   simp [kdTheoryRule, GProtocolRule.constructorOnly, List.all_map,
-    Function.comp_def, apply_ite GFactPattern.constructorOnly, ite_self, hf]
+    Function.comp_def, apply_ite GFact.constructorOnly, ite_self, hf]
 
 /-- The theory-deconstruction rules for the symbols `thys` of the model's equational theory:
 one per symbol and argument position (so none for a constant such as `one` or `zero`).

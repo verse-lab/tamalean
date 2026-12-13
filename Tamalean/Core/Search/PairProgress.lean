@@ -55,7 +55,7 @@ theorem normNodeTerm_args_of_argwise {T : GTheory Sig} {f : Sig.FunSym}
   simp only [hs, Bool.false_eq_true, ↓reduceIte] at h
   cases hacc : normAccepts (Search.normPat T (.func f as)) (.func f as)
   · rw [normBelow_of_not_accepts hacc] at h
-    simp only [belowArgs, GTermPattern.func.injEq, true_and] at h
+    simp only [belowArgs, GTerm.func.injEq, true_and] at h
     exact eq_of_map_eq_self h a ha
   · rw [normBelow_of_accepts hacc] at h
     have hgate : argwiseGate T f = true := by simp [argwiseGate, hf]

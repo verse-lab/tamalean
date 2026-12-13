@@ -235,7 +235,7 @@ theorem variantSubst_bare (T : GTheory Sig) (k : Nat) {args : List Sig.GTermPatt
     obtain ⟨j, hj, hje⟩ := List.mem_iff_getElem.mp hpa
     rw [List.getElem_zip] at hje
     subst hje
-    simp only [List.getElem_map, List.getElem_range, GTermPattern.metaVar.injEq,
+    simp only [List.getElem_map, List.getElem_range, GTerm.metaVar.injEq,
       TermMetaId.mk.injEq] at hp
     obtain ⟨rfl, -⟩ := hp
     rfl
@@ -252,7 +252,7 @@ theorem progresses_ruleSplit {registry : GRuleRegistry Sig} [RegistryCarrier reg
     (hG : GroundHeads registry.theory G B)
     (hb : next.Bounds ctx) {r₀ : GRewriteRule Sig.toGTermSignature} (hr₀ : r₀ ∈ G.rules)
     {as : List Sig.GTermPattern} (hlen : as.length = r₀.args.length) {side r : Sig.GTermPattern}
-    {k : Nat} (hk : next.term ≤ k) (has : ∀ x ∈ as.flatMap GTermPattern.metas, x.val < k)
+    {k : Nat} (hk : next.term ≤ k) (has : ∀ x ∈ as.flatMap GTerm.metas, x.val < k)
     (hnew : Constraint.irreducible (.func r₀.head as) ∉ readCtx ctx)
     {v : Variant Sig.toGTermSignature} (hv : v ∈ (GroundRules.ruleVariants r₀).cases) :
     progresses ctx [variantBranch registry.theory k as side r v next ctx] (readCtx ctx) = true := by
@@ -469,10 +469,11 @@ theorem equated_func_congr {registry : GRuleRegistry Sig} [RegistryCarrier regis
       resolveN defs (defs.length + 1) x.1 = resolveN defs (defs.length + 1) x.2
   · exact .inl (by rw [map_eq_map_of_zip hl hall])
   refine .inr ?_
-  generalize hoff : max (GTermPattern.func f (as.map (resolveN defs (defs.length + 1)))).freshCeil
-    (GTermPattern.func f (bs.map (resolveN defs (defs.length + 1)))).freshCeil = off
+  generalize hoff :
+      max (GTermPattern.freshCeil (GTermPattern.func f (as.map (resolveN defs (defs.length + 1)))))
+        (GTermPattern.freshCeil (GTermPattern.func f (bs.map (resolveN defs (defs.length + 1))))) = off
   have hle : ∀ {cs : List Sig.GTermPattern} {c : Sig.GTermPattern}, c ∈ cs →
-      (GTermPattern.func f cs).freshCeil ≤ off → c.freshCeil ≤ off := fun hc h =>
+      GTermPattern.freshCeil (GTermPattern.func f cs) ≤ off → c.freshCeil ≤ off := fun hc h =>
     Nat.le_trans (GTermPattern.freshCeil_le_of_mem hc) h
   rw [openEq_iff_offset registry.theory (hoff ▸ Nat.le_max_left _ _)
     (hoff ▸ Nat.le_max_right _ _)]
@@ -969,7 +970,7 @@ theorem groundRuleSide {registry : GRuleRegistry Sig} [RegistryCarrier registry]
           have := hil.trans hl
           rw [show resolvedIn registry ctx (.func h is) =
             .func h (is.map (resolvedIn registry ctx)) from resolveN_func_map _ h is] at this
-          exact (GTermPattern.func.inj this).1
+          exact (GTerm.func.inj this).1
         subst hh
         cases r with
         | metaVar m => exact absurd rfl (hrm m)
@@ -1020,7 +1021,7 @@ theorem groundRuleSide {registry : GRuleRegistry Sig} [RegistryCarrier registry]
                         rw [show resolvedIn registry ctx (.func h' js) =
                           .func h' (js.map (resolvedIn registry ctx)) from
                             resolveN_func_map _ h' js] at this
-                        exact (GTermPattern.func.inj this).1
+                        exact (GTerm.func.inj this).1
                       subst hh'
                       by_cases hgf : h' = r₀.head
                       · -- two irreducible applications of one rule head
@@ -1030,13 +1031,13 @@ theorem groundRuleSide {registry : GRuleRegistry Sig} [RegistryCarrier registry]
                           rw [show resolvedIn registry ctx (.func r₀.head is) =
                             .func r₀.head (is.map (resolvedIn registry ctx)) from
                               resolveN_func_map _ r₀.head is] at this
-                          simpa using congrArg List.length (GTermPattern.func.inj this).2
+                          simpa using congrArg List.length (GTerm.func.inj this).2
                         have hljs : js.length = bs.length := by
                           have := hir
                           rw [show resolvedIn registry ctx (.func r₀.head js) =
                             .func r₀.head (js.map (resolvedIn registry ctx)) from
                               resolveN_func_map _ r₀.head js] at this
-                          simpa using congrArg List.length (GTermPattern.func.inj this).2
+                          simpa using congrArg List.length (GTerm.func.inj this).2
                         have hl' : is.length = js.length := by
                           rw [hlis, hljs, hlen, hgw, har]
                         rcases horient with ho | ho
@@ -1261,8 +1262,8 @@ theorem progresses_variantCase {registry : GRuleRegistry Sig} [RegistryCarrier r
     {next : Supply} {ctx : Ctx Sig}
     (hb : next.Bounds ctx) {f : Sig.FunSym} {args : List Sig.GTermPattern}
     {side r : Sig.GTermPattern} {k : Nat} (hk : next.term ≤ k)
-    (hargs : ∀ y ∈ args.flatMap GTermPattern.metas, y.val < k)
-    (hund : ∀ y ∈ args.flatMap GTermPattern.metas,
+    (hargs : ∀ y ∈ args.flatMap GTerm.metas, y.val < k)
+    (hund : ∀ y ∈ args.flatMap GTerm.metas,
       hasDef (ctxDefs registry.theory ctx) y = false)
     (hnew : Constraint.irreducible (.func f args) ∉ readCtx ctx)
     {c : Variant Sig.toGTermSignature} (hc : variantCaseNews registry.theory f args c = true) :
@@ -1278,7 +1279,7 @@ theorem progresses_variantCase {registry : GRuleRegistry Sig} [RegistryCarrier r
     fun p j hj hn => mem_metas_subst_of_mem θ p hj (by rw [hθ, hn]; simp)
   -- every other metavariable of an instantiated pattern is an argument's
   have hold : ∀ (p : Sig.GTermPattern) (y : TermMetaId), y ∈ (p.subst θ).metas → y.val < k →
-      y ∈ args.flatMap GTermPattern.metas := by
+      y ∈ args.flatMap GTerm.metas := by
     intro p y hy hyk
     obtain ⟨j, -, hyj⟩ := GTermPatternRename.mem_metas_subst θ p hy
     rw [hθ] at hyj
@@ -1321,7 +1322,7 @@ theorem progresses_variantCase {registry : GRuleRegistry Sig} [RegistryCarrier r
     | fresh _ | const _ | func _ _ => simp at hx
     | metaVar x =>
     simp only [List.all_eq_true] at hx
-    have hxa : x ∈ args.flatMap GTermPattern.metas :=
+    have hxa : x ∈ args.flatMap GTerm.metas :=
       List.mem_flatMap.mpr ⟨_, (List.of_mem_zip haq).1, by simp⟩
     have hxk := hargs x hxa
     have hxq : x ∉ (q.subst θ).metas := by
@@ -1384,7 +1385,7 @@ theorem searchAccept_variantsSelf {registry : GRuleRegistry Sig} [RegistryCarrie
     (hp : ∀ c ∈ V.cases, variantPruned registry.theory
         (closeUnderDefs (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
           (atomMetas ctx)) args c = false →
-      ∀ k, next.term ≤ k → (∀ y ∈ args.flatMap GTermPattern.metas, y.val < k) →
+      ∀ k, next.term ≤ k → (∀ y ∈ args.flatMap GTerm.metas, y.val < k) →
         progresses ctx [variantBranch registry.theory k args (.func f args) t c next ctx]
           (readCtx ctx) = true) :
     ∃ m, searchAccept registry D next ctx (.variants t t) = some m := by
@@ -1550,7 +1551,7 @@ theorem groundOccurs {registry : GRuleRegistry Sig} [RegistryCarrier registry]
         rw [show resolveN _ _ R = R from hRr]; exact htm y hy)
     have htr : resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
         t = t := resolveN_of_undefined htund _
-    have hund : ∀ y ∈ as.flatMap GTermPattern.metas,
+    have hund : ∀ y ∈ as.flatMap GTerm.metas,
         hasDef (ctxDefs registry.theory ctx) y = false :=
       fun y hy => htund y (by rw [htg]; simpa using hy)
     have hcov' : irreducibleCover registry.theory (irreducibles ctx)

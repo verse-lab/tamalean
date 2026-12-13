@@ -249,7 +249,7 @@ theorem obs_of_logsKUAfter (T : GTheory Sig) {ctx : Ctx Sig} {t : Sig.GTermPatte
     have hθ' : Unifies T θ ctx.expand := unifies_expand_iff.mpr hθ
     have := congrArg (fun p => GTermPattern.evalT T p θ) hres
     simp only [eval_resolveN_of_unifies _ hθ'] at this
-    simp only [GActionPattern.evalT, T.normAction_eq, GActionPattern.eval, GAction.mapTerms]
+    simp only [GActionPattern.evalT, T.normAction_eq, GAction.eval, GAction.mapTerms]
     exact congrArg GAction.KU this.symm
   · cases hct
 
@@ -694,7 +694,7 @@ theorem EdgeFrom.joins {registry : GRuleRegistry Sig} [RegistryCarrier registry]
         have hU : Unifies registry.theory θ ctx := hθ.mono fun _ hd => hctx hd
         rw [afterDefs, afterDefs, eval_resolveN_of_unifies _ hU,
           eval_resolveN_of_unifies _ hU] at hparts
-        simp only [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
+        simp only [GFactPattern.evalT, registry.theory.normFact_eq, GFact.eval,
           GFact.mapTerms]
         exact congrArg GFact.KD hparts
   | @unfolds _ _ _ _ a lr u off _ _ carrier hc ha hkd hu hnode heqs =>
@@ -712,7 +712,7 @@ theorem EdgeFrom.joins {registry : GRuleRegistry Sig} [RegistryCarrier registry]
           · exact equates_of_mem_equations (fun a b hm => hθ a b (heqs hm))
               (premise_mem_of_mem_takeOutUnifiers hm)
         rw [afterDefs, eval_resolveN_of_unifies _ (hθ.mono fun _ hd => hctx hd)] at hcar
-        simp only [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
+        simp only [GFactPattern.evalT, registry.theory.normFact_eq, GFact.eval,
           GFact.mapTerms]
         exact congrArg GFact.KD hcar.symm
 
@@ -859,7 +859,7 @@ theorem unifies_dropDefinition {T : GTheory Sig} {x : TermMetaId} {t : Sig.GTerm
   · have ht := GTermPattern.evalT_update_of_not_mem (T := T) (θ := θ) (v := t.eval θ) hf.1
     have hxv : (GTermPattern.metaVar x : Sig.GTermPattern).evalT T
         (Function.update θ x (t.eval θ)) = t.evalT T θ := by
-      simp [GTermPattern.evalT, GTermPattern.eval]
+      simp [GTermPattern.evalT, GTerm.eval]
     simp only [isSubstEquation, Constraint.eqTerm, Bool.or_eq_true, decide_eq_true_eq,
       Constraint.formula.injEq, NNFFormula.atom.injEq, FormulaAtom.mEq.injEq, true_and] at hs
     rcases hs with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩

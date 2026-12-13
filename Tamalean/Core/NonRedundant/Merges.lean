@@ -291,7 +291,7 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 private theorem actEvalT_isKU (T : GTheory Sig) (ap : GActionPattern Sig) (v : Sig.TermValuation) :
     (ap.evalT T v).isKU = ap.isKU := by
-  cases ap <;> simp [GActionPattern.evalT, T.normAction_eq, GActionPattern.eval, GAction.mapTerms,
+  cases ap <;> simp [GActionPattern.evalT, T.normAction_eq, GAction.eval, GAction.mapTerms,
     GAction.isKU, GActionPattern.isKU]
 
 private theorem labels_isKU {st : GStep Sig} (h : st.lawfulRule.rule.actions.all (·.isKU) = true) :
@@ -313,25 +313,25 @@ theorem GStep.derives_of_kuLogged (hB : registry.kuLogDerivesB = true) {st : GSt
   | KU p =>
       simp only [Bool.and_eq_true, decide_eq_true_eq] at hrule
       obtain ⟨hc, hacts⟩ := hrule
-      simp only [GActionPattern.evalT, st.theory.normAction_eq, GActionPattern.eval,
+      simp only [GActionPattern.evalT, st.theory.normAction_eq, GAction.eval,
         GAction.mapTerms, GAction.KU.injEq] at hev
       have hconc : st.conclusion = ↑[GFact.KU u] := by
         rw [GStep.conclusion, hc]
-        simp [GFactPattern.evalT, st.theory.normFact_eq, GFactPattern.eval, GFact.mapTerms, hev]
+        simp [GFactPattern.evalT, st.theory.normFact_eq, GFact.eval, GFact.mapTerms, hev]
       refine ⟨by rw [hconc]; simp, fun g hg => by rw [hconc] at hg; simpa using hg,
         labels_isKU hacts⟩
   | Fresh _ | K _ | ProtoAction _ _ =>
-      simp [GActionPattern.evalT, st.theory.normAction_eq, GActionPattern.eval,
+      simp [GActionPattern.evalT, st.theory.normAction_eq, GAction.eval,
         GAction.mapTerms] at hev
 
 theorem GFactPattern.evalT_isKU (T : GTheory Sig) (fp : GFactPattern Sig)
     (v : Sig.TermValuation) : (fp.evalT T v).isKU = fp.isKU := by
-  cases fp <;> simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms,
+  cases fp <;> simp [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms,
     GFact.isKU, GFactPattern.isKU]
 
 theorem GFactPattern.evalT_isKD (T : GTheory Sig) (fp : GFactPattern Sig)
     (v : Sig.TermValuation) : (fp.evalT T v).isKD = fp.isKD := by
-  cases fp <;> simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms,
+  cases fp <;> simp [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms,
     GFact.isKD, GFactPattern.isKD]
 
 /-- A step of the registry concluding a fact `P` selects derives it alone, when the registry's

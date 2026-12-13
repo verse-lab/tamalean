@@ -81,10 +81,10 @@ theorem InvFree.not_inv {f : TSig.FunSym} {args : List (GTerm TSig)}
   match args, hl with
   | [a], _ => exact h a (.refl _)
 
-theorem invFree_fresh (n : Nat) : InvFree inv (GTerm.fresh (TSig := TSig) n) :=
+theorem invFree_fresh (n : Nat) : InvFree inv (GTerm.fresh (TSig := TSig) (V := Empty) n) :=
   fun _ h => GTerm.IsSubterm.not_fresh h
 
-theorem invFree_const (s : String) : InvFree inv (GTerm.const (TSig := TSig) s) :=
+theorem invFree_const (s : String) : InvFree inv (GTerm.const (TSig := TSig) (V := Empty) s) :=
   fun _ h => GTerm.IsSubterm.not_const h
 
 theorem invFree_func {f : TSig.FunSym} {args : List (GTerm TSig)}

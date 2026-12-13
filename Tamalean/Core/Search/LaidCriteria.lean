@@ -251,6 +251,7 @@ theorem kuStep_rule {t : Sig.GTerm} {R : GLawfulProtocolRule Sig}
     R ≠ AttackerRules.coerce Sig ∧ ∀ ρ, ∀ f ∈ conclusionsOf registry.theory R ρ,
       ∃ t', f = .KU t' ∧ GAction.KU t' ∈ R.rule.actions.map (·.evalT registry.theory ρ) := by
   cases t with
+  | metaVar e => exact e.elim
   | const c =>
       have hspec := ruleIndex_spec hR
       simp only [decide_eq_true_eq] at hspec
@@ -260,9 +261,9 @@ theorem kuStep_rule {t : Sig.GTerm} {R : GLawfulProtocolRule Sig}
       simp only [conclusionsOf, AttackerRules.pub, List.map_cons, List.map_nil,
         List.mem_singleton] at hf
       subst hf
-      simp only [GFactPattern.evalT, GFactPattern.eval, registry.theory.normFact_eq,
+      simp only [GFactPattern.evalT, GFact.eval, registry.theory.normFact_eq,
         GFact.mapTerms]
-      exact ⟨_, rfl, by simp [AttackerRules.pub, GActionPattern.evalT, GActionPattern.eval,
+      exact ⟨_, rfl, by simp [AttackerRules.pub, GActionPattern.evalT, GAction.eval,
         registry.theory.normAction_eq, GAction.mapTerms]⟩
   | fresh n =>
       have hspec := ruleIndex_spec hR
@@ -273,10 +274,10 @@ theorem kuStep_rule {t : Sig.GTerm} {R : GLawfulProtocolRule Sig}
       simp only [conclusionsOf, AttackerRules.genFresh, List.map_cons, List.map_nil,
         List.mem_singleton] at hf
       subst hf
-      simp only [GFactPattern.evalT, GFactPattern.eval, registry.theory.normFact_eq,
+      simp only [GFactPattern.evalT, GFact.eval, registry.theory.normFact_eq,
         GFact.mapTerms]
       exact ⟨_, rfl, by simp [AttackerRules.genFresh, GActionPattern.evalT,
-        GActionPattern.eval, registry.theory.normAction_eq, GAction.mapTerms]⟩
+        GAction.eval, registry.theory.normAction_eq, GAction.mapTerms]⟩
   | func g args =>
       have hspec := ruleIndex_spec hR
       simp only [decide_eq_true_eq] at hspec
@@ -291,10 +292,10 @@ theorem kuStep_rule {t : Sig.GTerm} {R : GLawfulProtocolRule Sig}
       · simp only [conclusionsOf, hspec, AttackerRules.kuApplyRule, List.map_cons, List.map_nil,
           List.mem_singleton] at hf
         subst hf
-        simp only [GFactPattern.evalT, GFactPattern.eval, registry.theory.normFact_eq,
+        simp only [GFactPattern.evalT, GFact.eval, registry.theory.normFact_eq,
           GFact.mapTerms]
         exact ⟨_, rfl, by simp [hspec, AttackerRules.kuApplyRule, GActionPattern.evalT,
-          GActionPattern.eval, registry.theory.normAction_eq, GAction.mapTerms]⟩
+          GAction.eval, registry.theory.normAction_eq, GAction.mapTerms]⟩
 
 /-- The labels of the trace read off a leaf are its steps', position by position, where every
 step is of a rule of the registry. -/
@@ -323,12 +324,12 @@ theorem ku_label_of_kuLogged (hkl : registry.kuLogged) {R : GLawfulProtocolRule 
   cases P with
   | KU p =>
       refine List.mem_map.mpr ⟨_, hkl R hR p hP, ?_⟩
-      simp only [GFactPattern.evalT, GFactPattern.eval, registry.theory.normFact_eq,
+      simp only [GFactPattern.evalT, GFact.eval, registry.theory.normFact_eq,
         GFact.mapTerms, GFact.KU.injEq] at hPt
-      simp [GActionPattern.evalT, GActionPattern.eval, registry.theory.normAction_eq,
+      simp [GActionPattern.evalT, GAction.eval, registry.theory.normAction_eq,
         GAction.mapTerms, hPt]
   | _ =>
-      simp [GFactPattern.evalT, GFactPattern.eval, registry.theory.normFact_eq,
+      simp [GFactPattern.evalT, GFact.eval, registry.theory.normFact_eq,
         GFact.mapTerms] at hPt
 
 /-- **A `KU` the trace read off a leaf concludes is observed at a slot laid out at its
@@ -353,17 +354,17 @@ theorem SolvedLaid.ku_observed (h : SolvedLaid registry X cert) (hK : registry.t
     rw [h.labelsD_getElem?, hj]; rfl
   rcases h.position_cases hK hL hfaith hau hm hj with rfl | ⟨s, n, hn, hiv, rfl, -⟩ |
       ⟨u, s₀, t₀, hs₀, hiv, ht₀, rfl, -⟩
-  · simp [conclusionsOf, AttackerRules.fr, GFactPattern.evalT, GFactPattern.eval,
+  · simp [conclusionsOf, AttackerRules.fr, GFactPattern.evalT, GFact.eval,
       registry.theory.normFact_eq, GFact.mapTerms] at ht
   · rw [← hiv] at hl
     obtain ⟨C, hC, hCv⟩ := h.observed_of_node hau hn hl hlab
     cases C with
     | KU u =>
         refine ⟨u, s, hC, hiv, ?_⟩
-        simpa [GActionPattern.evalT, GActionPattern.eval, registry.theory.normAction_eq,
+        simpa [GActionPattern.evalT, GAction.eval, registry.theory.normAction_eq,
           GAction.mapTerms] using hCv
     | _ =>
-        simp [GActionPattern.evalT, GActionPattern.eval, registry.theory.normAction_eq,
+        simp [GActionPattern.evalT, GAction.eval, registry.theory.normAction_eq,
           GAction.mapTerms] at hCv
   · -- the class's step logs the `KU` it observes, and nothing else
     obtain ⟨R', st', hst', hmem⟩ := h.action_logged hs₀
@@ -373,7 +374,7 @@ theorem SolvedLaid.ku_observed (h : SolvedLaid registry X cert) (hK : registry.t
     have hku : (GActionPattern.KU u).evalT registry.theory (valuation registry X) =
         .KU t₀ := by
       rw [← ht₀]
-      simp [GActionPattern.evalT, GActionPattern.eval, registry.theory.normAction_eq,
+      simp [GActionPattern.evalT, GAction.eval, registry.theory.normAction_eq,
         GAction.mapTerms]
     rw [hku] at hmem
     have h1 := label_eq_of_attackerActionsAlone halone hl hmem (.inl ⟨t₀, rfl⟩)
@@ -499,13 +500,13 @@ theorem SolvedLaid.kd_consumed (h : SolvedLaid registry X cert) (hK : registry.t
   rcases h.position_cases hK hL hfaith hau hm
     hj with rfl | ⟨s, n, hn, hiv, rfl, -⟩ |
       ⟨u, s₀, t₀, -, -, -, rfl, hR⟩
-  · simp [conclusionsOf, AttackerRules.fr, GFactPattern.evalT, GFactPattern.eval,
+  · simp [conclusionsOf, AttackerRules.fr, GFactPattern.evalT, GFact.eval,
       registry.theory.normFact_eq, GFact.mapTerms] at ht
   · -- the rule concludes a `KD`: it logs nothing and concludes nothing else
     have hkd : DeconstructionFirst.concludesKD n.rule.rule = true := by
       obtain ⟨P, hP, hPt⟩ := List.mem_map.mp ht
       refine List.any_eq_true.mpr ⟨P, hP, ?_⟩
-      cases P <;> simp_all [GFactPattern.evalT, GFactPattern.eval, registry.theory.normFact_eq,
+      cases P <;> simp_all [GFactPattern.evalT, GFact.eval, registry.theory.normFact_eq,
         GFact.mapTerms, DeconstructionFirst.kdArg?]
     obtain ⟨hact, hlen⟩ := kd_alone_of_requirements hND (mem_rules_of_stepRuleAt? hj) hkd
     refine ⟨s, n, hn, hiv, rfl, hact, hlen, ?_⟩
@@ -551,12 +552,12 @@ theorem SolvedLaid.kd_consumed (h : SolvedLaid registry X cert) (hK : registry.t
     cases P with
     | KD w₀ =>
         refine ⟨d, n₂, l, w₀.subst n₂.σ, hn₂, by simp [Checker.Node.premise?, hP,
-          GFactPattern.subst], he, ?_⟩
-        simp only [GFactPattern.subst, GFactPattern.evalT, GFactPattern.eval,
+          GFact.subst], he, ?_⟩
+        simp only [GFact.subst, GFactPattern.evalT, GFact.eval,
           registry.theory.normFact_eq, GFact.mapTerms, GFact.KD.injEq] at hPv
         exact hPv.symm
     | _ =>
-        simp [GFactPattern.subst, GFactPattern.evalT, GFactPattern.eval,
+        simp [GFact.subst, GFactPattern.evalT, GFact.eval,
           registry.theory.normFact_eq, GFact.mapTerms] at hPv
   · obtain ⟨-, hku⟩ := kuStep_rule hR
     obtain ⟨t', ht', -⟩ := hku _ _ ht
@@ -716,7 +717,7 @@ theorem eval_replaceP_substFresh {tv : Sig.TermValuation} {τ : Nat → Sig.GTer
       split
       · rename_i he; subst he; exact had.symm
       · rename_i hne
-        simp only [GTermPattern.eval, GTerm.substFresh_fresh]
+        simp only [GTerm.eval, GTerm.substFresh_fresh]
         exact (hk k (by simp [GTermPattern.leaves]) hne).symm
   | const c =>
       intro _ _
@@ -837,7 +838,7 @@ theorem normPat_freshFree_of_eval (hgen : Normalization.Generic registry.theory.
           K = openBase registry X + m₀.val := by
       cases a with
       | fresh k =>
-          simp only [GTermPattern.eval, GTerm.fresh.injEq] at haK
+          simp only [GTerm.eval, GTerm.fresh.injEq] at haK
           simp only [GTermPattern.encode, GTerm.fresh.injEq] at haj
           subst haK haj
           refine .inl ⟨k, rfl, rfl, ?_⟩
@@ -847,7 +848,7 @@ theorem normPat_freshFree_of_eval (hgen : Normalization.Generic registry.theory.
           · cases hk'; exact hlt
           · cases hc
       | metaVar m₀ =>
-          simp only [GTermPattern.eval] at haK
+          simp only [GTerm.eval] at haK
           simp only [GTermPattern.encode, GTerm.fresh.injEq] at haj
           subst haj
           refine .inr ⟨m₀, rfl, (mem_metas_iff_encode r).mpr hjr, ?_⟩
@@ -856,7 +857,7 @@ theorem normPat_freshFree_of_eval (hgen : Normalization.Generic registry.theory.
           · rw [hc] at haK
             cases haK
             exact ⟨hc, rfl⟩
-      | const c => simp [GTermPattern.eval] at haK
+      | const c => simp [GTerm.eval] at haK
       | func f args => simp [GTermPattern.eval_func] at haK
     -- a variable the pattern does not have
     let M : TermMetaId := ⟨metaCeil r.metas⟩
@@ -871,7 +872,7 @@ theorem normPat_freshFree_of_eval (hgen : Normalization.Generic registry.theory.
     let r' := r.replaceP a (.metaVar M)
     have hev : r'.eval (openNames registry X) =
         (r.eval (openNames registry X)).substFresh τ := by
-      refine eval_replaceP_substFresh (by simp [haK, τ, GTermPattern.eval]) r ?_ ?_
+      refine eval_replaceP_substFresh (by simp [haK, τ, GTerm.eval]) r ?_ ?_
       · intro m hm hne
         rcases openNames_cases registry X m with ⟨c, hc⟩ | hc
         · rw [hc]; rfl
@@ -935,7 +936,7 @@ theorem normPat_freshFree_of_eval (hgen : Normalization.Generic registry.theory.
     · have hs := (mem_metas_iff_encode _).mp hm
       rw [show (normPat registry.theory r).encode = registry.theory.normTerm r.encode from
         GTermPattern.encode_decode _] at hs
-      exact absurd hs (key (.metaVar m) _ _ rfl (by simpa [GTermPattern.eval] using hc))
+      exact absurd hs (key (.metaVar m) _ _ rfl (by simpa [GTerm.eval] using hc))
 
 /-- **The pattern of a node's `KD` premise is within the construction's names**: the rule's
 pattern is, and so are the node's values of its parameters. -/
@@ -948,7 +949,7 @@ theorem SolvedLaid.kd_premise_within (h : SolvedLaid registry X cert) {d : TimeM
   have hPm := List.mem_of_getElem? hP
   cases P with
   | KD w₀ =>
-      simp only [GFactPattern.subst, GFactPattern.KD.injEq] at hPw
+      simp only [GFact.subst, GFact.KD.injEq] at hPw
       subst hPw
       obtain ⟨st, hst, -⟩ := h.stepOfNode hn
       refine patWithin_subst_of w₀ (patWithin_of_ruleArgs registry
@@ -958,7 +959,7 @@ theorem SolvedLaid.kd_premise_within (h : SolvedLaid registry X cert) {d : TimeM
       exact patWithin_of_constraintArgs registry hn (by
         simp only [constraintArgs, List.mem_map]
         exact ⟨m, Checker.Node.mem_params_of_premise hPm m (by simpa using hm), rfl⟩)
-  | _ => simp [GFactPattern.subst] at hPw
+  | _ => simp [GFact.subst] at hPw
 
 /-- **Fresh names hold on the trace read off a leaf**: a `KD` a step concludes is read by a node
 whose premise the leaf records in a state (`SolvedLaid.kd_consumed`).  The value of its pattern,
@@ -1048,7 +1049,7 @@ theorem res_func_of_eval {T : Sig.TermValuation} (hT : ∀ m, ∀ f args, T m �
     ∃ ps, q = .func f ps ∧ ps.length = args.length := by
   cases q with
   | metaVar m => exact absurd h (hT m f args)
-  | fresh _ | const _ => simp [GTermPattern.eval] at h
+  | fresh _ | const _ => simp [GTerm.eval] at h
   | func g ps =>
       rw [GTermPattern.eval_func, GTerm.func.injEq] at h
       obtain ⟨rfl, rfl⟩ := h
@@ -1140,11 +1141,11 @@ theorem SolvedLaid.noTransparentCoerce_or_collapsed (h : SolvedLaid registry X c
             rw [hc, evalT_of_node (registry := registry) (X := X) (n := n) (P := .KU AttackerRules.x)
               (by simpa using hx) (fun y hy => hag y hy)]
             rfl
-          simp only [GFactPattern.evalT, GFactPattern.eval, registry.theory.normFact_eq,
+          simp only [GFactPattern.evalT, GFact.eval, registry.theory.normFact_eq,
             GFact.mapTerms, GFact.KU.injEq] at hft
           -- its premise, recorded at its slot
           have hl : n.premise? 0 = some (.KD (n.σ AttackerRules.x_id)) := by
-            simp [Checker.Node.premise?, ← hR, AttackerRules.coerce, GFactPattern.subst]
+            simp [Checker.Node.premise?, ← hR, AttackerRules.coerce, GFact.subst]
           have htv : transparentB D.transparent (registry.theory.normTerm
               ((n.σ AttackerRules.x_id).eval (valuation registry X))) = true := by
             rw [← hft]; exact htt
@@ -1156,11 +1157,11 @@ theorem SolvedLaid.noTransparentCoerce_or_collapsed (h : SolvedLaid registry X c
               cases hres : resolveN (ctxDefs registry.theory (readCtx X))
                   ((ctxDefs registry.theory (readCtx X)).length + 1) (n.σ AttackerRules.x_id) with
               | metaVar m =>
-                  rw [hres, GTermPattern.eval] at hft
+                  rw [hres, GTerm.eval] at hft
                   rcases openNames_cases registry X m with ⟨c, hc⟩ | hc <;>
                     rw [hc] at hft <;> simp [hfr, hcn] at hft
-              | fresh k => rw [hres] at hft; simp [GTermPattern.eval, hfr] at hft
-              | const c => rw [hres] at hft; simp [GTermPattern.eval, hcn] at hft
+              | fresh k => rw [hres] at hft; simp [GTerm.eval, hfr] at hft
+              | const c => rw [hres] at hft; simp [GTerm.eval, hcn] at hft
               | func g ps =>
               cases hg : registry.theory.argwise g
               · exact hcol ⟨s, n, n.σ AttackerRules.x_id, g, ps, hn, hR.symm, hl, hres, hg, htv⟩
@@ -1194,7 +1195,7 @@ theorem SolvedLaid.noTransparentCoerce_or_collapsed (h : SolvedLaid registry X c
                     exact ⟨hd, hhd, hhe.1, by rw [hlq, hlen, hhe.2]⟩
                 | func g' qs =>
                     rw [hσ, resolveN_eq_subst, GTermPattern.subst_func] at hres
-                    simp only [GTermPattern.func.injEq] at hres
+                    simp only [GTerm.func.injEq] at hres
                     obtain ⟨rfl, hqs⟩ := hres
                     have hlq : qs.length = ps.length := by rw [← hqs, List.length_map]
                     simp only [resolvesTransparent, transparentPattern, List.any_eq_true,
@@ -1202,7 +1203,7 @@ theorem SolvedLaid.noTransparentCoerce_or_collapsed (h : SolvedLaid registry X c
                     exact ⟨hd, hhd, hhe.1, by rw [hlq, hlen, hhe.2]⟩
                 | fresh _ | const _ =>
                     rw [hσ, resolveN_eq_subst] at hres
-                    simp [GTermPattern.subst] at hres
+                    simp [GTerm.subst] at hres
               have : patternCloses D X = true := List.any_eq_true.mpr ⟨_, hic, hcl⟩
               rw [hpat] at this
               cases this
@@ -1289,12 +1290,12 @@ theorem SolvedLaid.edge_into_kd (h : SolvedLaid registry X cert)
   rw [← hfacts] at hPv
   cases P with
   | KD w₀ =>
-      refine ⟨n₂, w₀.subst n₂.σ, hn₂, by simp [Checker.Node.premise?, hP, GFactPattern.subst], ?_⟩
-      simp only [GFactPattern.subst, GFactPattern.evalT, GFactPattern.eval,
+      refine ⟨n₂, w₀.subst n₂.σ, hn₂, by simp [Checker.Node.premise?, hP, GFact.subst], ?_⟩
+      simp only [GFact.subst, GFactPattern.evalT, GFact.eval,
         registry.theory.normFact_eq, GFact.mapTerms, GFact.KD.injEq] at hPv
       exact hPv.symm
   | _ =>
-      simp [GFactPattern.subst, GFactPattern.evalT, GFactPattern.eval,
+      simp [GFact.subst, GFactPattern.evalT, GFact.eval,
         registry.theory.normFact_eq, GFact.mapTerms] at hPv
 
 /-- **Where no ordering is pending, a `KD` of a non-transparent application, in a state or
@@ -1373,7 +1374,7 @@ theorem SolvedLaid.forward (h : SolvedLaid registry X cert) (hT : TermFacts regi
   obtain ⟨P₀, hP₀, hP₀e⟩ := Option.map_eq_some_iff.mp hl
   cases P₀ with
   | KD w₀ =>
-      simp only [GFactPattern.subst, GFactPattern.KD.injEq] at hP₀e
+      simp only [GFact.subst, GFact.KD.injEq] at hP₀e
       subst hP₀e
       have hreads : DeconstructionFirst.readsKD n₂.rule.rule = true :=
         List.any_eq_true.mpr ⟨_, List.mem_of_getElem? hP₀, rfl⟩
@@ -1385,7 +1386,7 @@ theorem SolvedLaid.forward (h : SolvedLaid registry X cert) (hT : TermFacts regi
           match l, hP₀ with
           | 0, h₀ =>
               simp only [AttackerRules.coerce, List.getElem?_cons_zero, Option.some.injEq,
-                GFactPattern.KD.injEq] at h₀
+                GFact.KD.injEq] at h₀
               exact h₀.symm
           | _ + 1, h₀ => simp [AttackerRules.coerce] at h₀
         subst hw₀
@@ -1395,7 +1396,7 @@ theorem SolvedLaid.forward (h : SolvedLaid registry X cert) (hT : TermFacts regi
         have hev := hAC _ h.unifies
         cases C with
         | KU c =>
-            simp only [GActionPattern.subst, GActionPattern.evalT, GActionPattern.eval,
+            simp only [GAction.subst, GActionPattern.evalT, GAction.eval,
               registry.theory.normAction_eq, GAction.mapTerms, GAction.KU.injEq] at hev
             have hct : registry.theory.normTerm (c.eval (valuation registry X)) = t := by
               rw [← hev]; exact hwt
@@ -1407,7 +1408,7 @@ theorem SolvedLaid.forward (h : SolvedLaid registry X cert) (hT : TermFacts regi
             simp only [Option.some.injEq, Prod.mk.injEq] at hst₂
             exact hco (hst₂.1.trans hrc)
         | _ =>
-            simp [GActionPattern.subst, GActionPattern.evalT, GActionPattern.eval,
+            simp [GAction.subst, GActionPattern.evalT, GAction.eval,
               registry.theory.normAction_eq, GAction.mapTerms] at hev
       · -- the equality check concludes nothing, so no edge leaves it
         obtain ⟨k, d', l', he⟩ := edge_of_followed hfo hun hn₂ (by rw [hrq]; rfl) hreads
@@ -1427,7 +1428,7 @@ theorem SolvedLaid.forward (h : SolvedLaid registry X cert) (hT : TermFacts regi
           have hwc : ((GTermPattern.func g cs).subst n₂.σ).constructorOnly = true :=
             h.kd_premise_constructorOnly hn₂ (l := l)
               (w := (GTermPattern.func g cs).subst n₂.σ)
-              (by simp [Checker.Node.premise?, hP₀, GFactPattern.subst])
+              (by simp [Checker.Node.premise?, hP₀, GFact.subst])
           rw [GTermPattern.subst_func, GTermPattern.constructorOnly_func, Bool.and_eq_true,
             Bool.not_eq_true'] at hwc
           obtain ⟨f, args, hfa⟩ := eval_subst_func (σ := n₂.σ)
@@ -1454,13 +1455,13 @@ theorem SolvedLaid.forward (h : SolvedLaid registry X cert) (hT : TermFacts regi
           simp only [conclusionsOf, hconc, List.map_cons, List.map_nil,
             List.getElem?_cons_zero, Option.some.injEq]
           rw [hx]
-          simp only [GFactPattern.subst, GFactPattern.evalT, GFactPattern.eval,
+          simp only [GFact.subst, GFactPattern.evalT, GFact.eval,
             registry.theory.normFact_eq, GFact.mapTerms, hwt]
         obtain ⟨n₃, w₃, hn₃, hl₃, hwt₃⟩ := h.edge_into_kd hu he hst₂ hck
         have hlt := h.edge_lt hu he
         have hlen := lt_length_of_stepRuleAt? hst₂
         exact ih _ (by omega) d' n₃ l' w₃ le_rfl hn₃ hl₃ hwt₃
-  | _ => simp [GFactPattern.subst] at hP₀e
+  | _ => simp [GFact.subst] at hP₀e
 
 /-! ## The `KD` merge, and no `KD` after a `KU` -/
 
@@ -1482,7 +1483,7 @@ theorem SolvedLaid.kd_concluded (h : SolvedLaid registry X cert) (hK : registry.
   rcases h.position_cases hK hL hfaith hau hm
     hj with rfl | ⟨s, n, hn, hiv, rfl, hag⟩ |
       ⟨u, s₀, t₀, -, -, -, rfl, hR⟩
-  · simp [conclusionsOf, AttackerRules.fr, GFactPattern.evalT, GFactPattern.eval,
+  · simp [conclusionsOf, AttackerRules.fr, GFactPattern.evalT, GFact.eval,
       registry.theory.normFact_eq, GFact.mapTerms] at ht
   · obtain ⟨P, hP, hPt⟩ := List.mem_map.mp ht
     have hPv := evalT_of_node (registry := registry) (X := X) (n := n)
@@ -1492,10 +1493,10 @@ theorem SolvedLaid.kd_concluded (h : SolvedLaid registry X cert) (hK : registry.
         refine ⟨c.subst n.σ, s, AttackerMoves.hasConclusion_of_mem hn
           (List.mem_map_of_mem (f := (·.subst n.σ)) hP), hiv, ?_⟩
         rw [hPv] at hPt
-        simpa [GFactPattern.subst, GFactPattern.evalT, GFactPattern.eval,
+        simpa [GFact.subst, GFactPattern.evalT, GFact.eval,
           registry.theory.normFact_eq, GFact.mapTerms] using hPt
     | _ =>
-        simp [GFactPattern.evalT, GFactPattern.eval, registry.theory.normFact_eq,
+        simp [GFactPattern.evalT, GFact.eval, registry.theory.normFact_eq,
           GFact.mapTerms] at hPt
   · obtain ⟨-, hku⟩ := kuStep_rule hR
     obtain ⟨t', ht', -⟩ := hku _ _ ht
@@ -1531,7 +1532,7 @@ theorem SolvedLaid.kd_arg (h : SolvedLaid registry X cert) {q : Sig.GTermPattern
   obtain ⟨C, hC, hCq⟩ := List.mem_map.mp hF
   cases C with
   | KD c =>
-      simp only [GFactPattern.subst, GFactPattern.KD.injEq] at hCq
+      simp only [GFact.subst, GFact.KD.injEq] at hCq
       subst hCq
       obtain ⟨st, hst, -⟩ := h.stepOfNode hn
       refine patWithin_subst_of c (patWithin_of_ruleArgs registry (mem_rules_of_stepRuleAt? hst)
@@ -1540,7 +1541,7 @@ theorem SolvedLaid.kd_arg (h : SolvedLaid registry X cert) {q : Sig.GTermPattern
       exact patWithin_of_constraintArgs registry hn (by
         simp only [constraintArgs, List.mem_map]
         exact ⟨m, Checker.Node.mem_params_of_conclusion hC m (by simpa using hm), rfl⟩)
-  | _ => simp [GFactPattern.subst] at hCq
+  | _ => simp [GFact.subst] at hCq
 
 /-- **Two conclusions `KD` of the leaf's nodes of one value under the construction's valuation are
 one after the definitions in normal form**, as the merges compare them (`concludedKD`), on every
@@ -1616,6 +1617,7 @@ theorem SolvedLaid.coerce_of_ku_kd (h : SolvedLaid registry X cert) (hT : TermFa
     simp only [Option.some.injEq, Prod.mk.injEq] at hst'
     exact hst'.1
   cases t with
+  | metaVar e => exact e.elim
   | func f args =>
       -- the `KD`, a conclusion of a node at the slot of the step that concludes it
       obtain ⟨q, s', hs', hivs', hqt⟩ := h.kd_concluded hT.namesKept hT.constructionLaws hfaith

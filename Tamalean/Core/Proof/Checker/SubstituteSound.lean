@@ -243,12 +243,12 @@ theorem _root_.Tamalean.Core.GTermPattern.subst_eq_self_of {σ : TermMetaId → 
 theorem _root_.Tamalean.Core.GActionPattern.subst_eq_self_of {σ : TermMetaId → Sig.GTermPattern}
     (A : GActionPattern Sig) (h : ∀ m ∈ A.metas, σ m = .metaVar m) : A.subst σ = A := by
   cases A with
-  | Fresh p | K p | KU p => simp only [GActionPattern.subst, GTermPattern.subst_eq_self_of p h]
+  | Fresh p | K p | KU p => simp only [GAction.subst, GTermPattern.subst_eq_self_of p h]
   | ProtoAction a args =>
-      simp only [GActionPattern.subst, GActionPattern.ProtoAction.injEq, true_and]
+      simp only [GAction.subst, GAction.ProtoAction.injEq, true_and]
       refine (List.map_congr_left fun q hq => GTermPattern.subst_eq_self_of q fun m hm =>
         h m ?_).trans (List.map_id _)
-      simp only [GActionPattern.metas, List.mem_flatMap]
+      simp only [GAction.metas, List.mem_flatMap]
       exact ⟨q, hq, hm⟩
 
 /-- **A substitution that keeps every metavariable of a formula, and every slot, keeps the
@@ -475,9 +475,9 @@ theorem isSubstEquation_holds (registry : GRuleRegistry Sig) [RegistryCarrier re
   simp only [isSubstEquation, Bool.or_eq_true, decide_eq_true_eq] at hc
   rcases hc with rfl | rfl
   · rw [eqTerm_holds_iff, ht]
-    simp [GTermPattern.eval]
+    simp [GTerm.eval]
   · rw [eqTerm_holds_iff, ht]
-    simp [GTermPattern.eval]
+    simp [GTerm.eval]
 
 /-- **A realization of what the drop keeps realizes the context, with `?x` given the value of
 `t`**: the defining equation then holds (`isSubstEquation_holds`), and every other constraint, which
@@ -518,11 +518,11 @@ theorem isSubstEquation_of_not_mentions {x : TermMetaId} {t : Sig.GTermPattern}
   rcases Bool.eq_false_or_eq_true (decide (c = Constraint.eqTerm (.metaVar x) t)) with h1 | h1
   · rw [decide_eq_true_iff.mp h1] at h
     simp [Constraint.eqTerm, Constraint.mentions, NNFFormula.termMetas, NNFFormula.toTrace,
-      FormulaAtom.toTrace, TraceFormula.termMetas, GTermPattern.metas] at h
+      FormulaAtom.toTrace, TraceFormula.termMetas, GTerm.metas] at h
   rcases Bool.eq_false_or_eq_true (decide (c = Constraint.eqTerm t (.metaVar x))) with h2 | h2
   · rw [decide_eq_true_iff.mp h2] at h
     simp [Constraint.eqTerm, Constraint.mentions, NNFFormula.termMetas, NNFFormula.toTrace,
-      FormulaAtom.toTrace, TraceFormula.termMetas, GTermPattern.metas] at h
+      FormulaAtom.toTrace, TraceFormula.termMetas, GTerm.metas] at h
   rw [h1, h2]
   rfl
 
@@ -540,7 +540,7 @@ theorem Constraint.reads_of_not_mentions {x : TermMetaId} {c : Constraint Sig}
         have := h _ (List.getElem_mem hm)
         simp [this, Nat.not_le.mpr hm]
       · rw [List.getElem?_eq_none (Nat.le_of_not_lt hm), Option.getD_none]
-        simp only [GTermPattern.metas, List.contains_cons, List.contains_nil, Bool.or_false,
+        simp only [GTerm.metas, List.contains_cons, List.contains_nil, Bool.or_false,
           decide_eq_true (Nat.le_of_not_lt hm), Bool.true_and]
   | _ => simp_all [Constraint.reads, Constraint.readsBeyond]
 

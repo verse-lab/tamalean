@@ -91,9 +91,9 @@ theorem GFactPattern.eq_KD_of_evalT {T : GTheory Sig} {F : GFactPattern Sig}
   cases F with
   | KD p =>
       refine ⟨p, rfl, ?_⟩
-      simpa [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms] using h
+      simpa [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms] using h
   | In _ | Out _ | Fr _ | KU _ | K _ | ProtoFact _ _ =>
-      simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms] at h
+      simp [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms] at h
 
 /-- **A step of a deconstruction rule** reads `KD` of its carrier's value, and that `KD` only,
 and concludes `KD` of its conclusion's value, and that `KD` only. -/
@@ -106,7 +106,7 @@ theorem GStep.kd_of_destruction {st : GStep Sig} {c ρ : Sig.GTermPattern}
   obtain ⟨-, -, hconc, hmem, hprems, -⟩ := DeconstructionFirst.destruction?_spec hd
   have hKD : ∀ p : Sig.GTermPattern, (GFactPattern.KD p).evalT st.theory st.valuation =
       GFact.KD (st.theory.normTerm (p.eval st.valuation)) := fun p => by
-    simp [GFactPattern.evalT, st.theory.normFact_eq, GFactPattern.eval, GFact.mapTerms]
+    simp [GFactPattern.evalT, st.theory.normFact_eq, GFact.eval, GFact.mapTerms]
   constructor
   · rw [GStep.mem_premise]
     constructor
@@ -224,7 +224,7 @@ theorem deconPath_of_premise {registry : GRuleRegistry Sig} [RegistryCarrier reg
           some (.KD ((dt[i]'hi).theory.normTerm (c.eval (dt[i]'hi).valuation))) := by
         refine GDetailedTrace.premise?_eq_some.mpr ⟨hi, ?_⟩
         simp [GStep.premise?, hkd, GFactPattern.evalT, (dt[i]'hi).theory.normFact_eq,
-          GFactPattern.eval, GFact.mapTerms]
+          GFact.eval, GFact.mapTerms]
       obtain ⟨r, hr, hirr, hpath⟩ := ih i hij hpkd
       exact ⟨r, hr, hirr, hpath.snoc hpkd hi hdec hij hπik hc hp⟩
 

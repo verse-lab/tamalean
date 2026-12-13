@@ -79,3 +79,9 @@ def injectiveFactSyms (registry : GRuleRegistry Sig)
   syms.filter (injectiveFactB registry)
 
 end Tamalean.Core
+
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace Tamalean.Core.GFact
+export Tamalean.Core.GFactPattern (isFactOf)
+end Tamalean.Core.GFact

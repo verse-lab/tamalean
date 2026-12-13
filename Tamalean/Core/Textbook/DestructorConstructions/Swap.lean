@@ -131,11 +131,11 @@ end
   | nil => rfl
   | cons t ts ih => simp [GTerm.constBoundList, ih]
 
-@[simp] theorem GTerm.constBound_fresh (n : Nat) : (GTerm.fresh (TSig := TSig) n).constBound = 0 :=
+@[simp] theorem GTerm.constBound_fresh (n : Nat) : (GTerm.fresh (TSig := TSig) (V := Empty) n).constBound = 0 :=
   rfl
 
 @[simp] theorem GTerm.constBound_const (c : String) :
-    (GTerm.const (TSig := TSig) c).constBound = c.length + 1 := rfl
+    (GTerm.const (TSig := TSig) (V := Empty) c).constBound = c.length + 1 := rfl
 
 @[simp] theorem GTerm.constBound_func (f : TSig.FunSym) (args : List (GTerm TSig)) :
     (GTerm.func f args).constBound = (args.map GTerm.constBound).sum := by
@@ -176,22 +176,22 @@ end
   | cons p ps ih => simp [GTermPattern.constBoundList, ih]
 
 @[simp] theorem GTermPattern.constBound_metaVar (x : TermMetaId) :
-    (GTermPattern.metaVar (TSig := TSig) x).constBound = 0 := rfl
+    GTermPattern.constBound (GTermPattern.metaVar (TSig := TSig) x) = 0 := rfl
 
 @[simp] theorem GTermPattern.constBound_fresh (n : Nat) :
-    (GTermPattern.fresh (TSig := TSig) n).constBound = 0 := rfl
+    GTermPattern.constBound (GTermPattern.fresh (TSig := TSig) n) = 0 := rfl
 
 @[simp] theorem GTermPattern.constBound_const (c : String) :
-    (GTermPattern.const (TSig := TSig) c).constBound = c.length + 1 := rfl
+    GTermPattern.constBound (GTermPattern.const (TSig := TSig) c) = c.length + 1 := rfl
 
 @[simp] theorem GTermPattern.constBound_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
-    (GTermPattern.func f args).constBound = (args.map GTermPattern.constBound).sum := by
-  rw [show (GTermPattern.func f args).constBound = GTermPattern.constBoundList args from rfl,
+    GTermPattern.constBound (GTermPattern.func f args) = (args.map GTermPattern.constBound).sum := by
+  rw [show GTermPattern.constBound (GTermPattern.func f args) = GTermPattern.constBoundList args from rfl,
     GTermPattern.constBoundList_eq]
 
 theorem GTermPattern.constBound_le_of_mem {f : TSig.FunSym} {args : List (GTermPattern TSig)}
     {p : GTermPattern TSig} (hp : p ∈ args) :
-    p.constBound ≤ (GTermPattern.func f args).constBound := by
+    p.constBound ≤ GTermPattern.constBound (GTermPattern.func f args) := by
   rw [GTermPattern.constBound_func]
   exact le_sum_of_mem_nat (List.mem_map_of_mem hp)
 
@@ -471,7 +471,7 @@ patterns are constructor-only, and its right-hand side is a public constant or a
 application of a constructor other than `g` (Tamarin's `verify(sign(m, k), m, pk(k)) = true`).
 Decidable. -/
 @[expose] def GRewriteRule.groundShapeB (r : GRewriteRule Sig.toGTermSignature) : Bool :=
-  !Sig.isDestructor r.head && r.args.all GTermPattern.constructorOnly &&
+  !Sig.isDestructor r.head && r.args.all GTerm.constructorOnly &&
     match r.rhs with
     | .const _ => true
     | .func c [] => !Sig.isDestructor c && decide (c ≠ r.head)
@@ -840,6 +840,7 @@ constants. -/
     exact T.normTerm_idempotent _
   fresh t ht hf := by
     cases t with
+    | metaVar e => exact e.elim
     | fresh n => rw [GTerm.swapNorm_of_normal ht, GTerm.swapStuck_fresh, hc.fresh]; trivial
     | const _ | func _ _ => exact hf.elim
   func f hf args hargs := by
@@ -898,15 +899,15 @@ theorem GFactPattern.evalT_rename (F : GFactPattern Sig) (hF : F.constructorOnly
     F.evalT T (fun x => β.ren (T.normTerm (v x))) = (F.evalT T v).mapTerms β.ren := by
   cases F with
   | In p | Out p | Fr p | KD p | KU p | K p =>
-      simp only [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms]
+      simp only [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms]
       rw [GTermPattern.normTerm_eval_rename β p hF hfix v]
   | ProtoFact s args =>
-      simp only [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms, List.map_map]
+      simp only [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms, List.map_map]
       congr 1
       refine List.map_congr_left fun q hq => ?_
       simp only [Function.comp_apply]
       exact GTermPattern.normTerm_eval_rename β q
-        ((List.all_eq_true.mp (by simpa [GFactPattern.constructorOnly] using hF)) q hq)
+        ((List.all_eq_true.mp (by simpa [GFact.constructorOnly] using hF)) q hq)
         (fun t ht => hfix t (by
           simp only [GFactPattern.concretes, List.mem_flatMap]; exact ⟨q, hq, ht⟩)) v
 
@@ -936,6 +937,7 @@ theorem GTermCondition.evalT_rename (c : GTermCondition Sig.toGTermSignature)
       simp only [GTermCondition.evalT] at h ⊢
       rw [GTermPattern.normTerm_eval_rename β p hc hfix v]
       cases hu : T.normTerm (p.eval v) with
+      | metaVar e => exact e.elim
       | fresh _ | func _ _ => rw [hu] at h; exact h.elim
       | const k =>
           rw [hconst k hu]
@@ -944,3 +946,9 @@ theorem GTermCondition.evalT_rename (c : GTermCondition Sig.toGTermSignature)
 end Steps
 
 end Tamalean.Core
+
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace Tamalean.Core.GFact
+export Tamalean.Core.GFactPattern (concretes)
+end Tamalean.Core.GFact

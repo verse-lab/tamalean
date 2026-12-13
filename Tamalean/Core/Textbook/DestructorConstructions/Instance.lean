@@ -250,7 +250,7 @@ end
 /-- The destructor symbols an action pattern applies. -/
 def GActionPattern.destructorSymbols {ASig : GActionSignature} :
     GActionPattern ASig → List ASig.FunSym
-  | .Fresh t | .K t | .KU t => t.destructorSymbols
+  | .Fresh t | .K t | .KU t => GTermPattern.destructorSymbols t
   | .ProtoAction _ args => GTermPattern.destructorSymbolsList args
 
 /-- The destructor symbols the term patterns of a formula apply. -/
@@ -266,3 +266,15 @@ def TraceFormula.destructorNames (φ : TraceFormula Sig) : List String :=
   φ.destructorSymbols.eraseDups.map Sig.funName
 
 end Tamalean.Core
+
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace Tamalean.Core.GTerm
+export Tamalean.Core.GTermPattern (destructorSymbols destructorSymbolsList)
+end Tamalean.Core.GTerm
+
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace Tamalean.Core.GAction
+export Tamalean.Core.GActionPattern (destructorSymbols)
+end Tamalean.Core.GAction

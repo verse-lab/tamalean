@@ -128,7 +128,7 @@ theorem nameCoercedPairB_of_collapse {registry : GRuleRegistry Sig} [RegistryCar
           simp only [AttackerRules.kuApplyRule, List.mem_singleton] at hC
           subst hC
           rw [GFactPattern.evalT, hth, registry.theory.normFact_eq] at hev
-          simp only [GFactPattern.eval, GFact.mapTerms, GFact.KU.injEq] at hev
+          simp only [GFact.eval, GFact.mapTerms, GFact.KU.injEq] at hev
           rw [GTermPattern.eval_func, GTheory.argwiseAt_sound _ hg] at hev
           cases hev
     · left

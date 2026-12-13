@@ -100,6 +100,7 @@ theorem unrename_substFresh {σ : Nat → GTerm TSig} (hinj : ∀ k k', σ k = �
       intro _
       simp only [GTerm.substFresh_fresh, unrename]
       cases hk : σ k with
+      | metaVar e => exact e.elim
       | fresh n =>
           have hex : ∃ k', σ k' = .fresh n := ⟨k, hk⟩
           simp only [renameAtoms_fresh, dite_eq_left hex]

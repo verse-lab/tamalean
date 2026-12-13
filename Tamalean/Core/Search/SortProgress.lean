@@ -75,9 +75,10 @@ is none. -/
 theorem isApp_normTerm_const {T : GTheory Sig} (hK : T.NamesKept) {f : Sig.FunSym}
     (hf : Sig.isDestructor f = false) : isApp (T.normTerm (.func f [])) = true := by
   have hco : (GTerm.func f [] : Sig.GTerm).constructorOnly = true := by
-    simp [GTerm.constructorOnly_func, hf]
+    simp [hf]
   generalize hn : T.normTerm (.func f []) = n
   cases n with
+  | metaVar e => exact e.elim
   | func _ _ => rfl
   | fresh k =>
       obtain ⟨a, ha, -⟩ := hK.fresh f [] hco k (by rw [hn]; exact .refl _)
@@ -360,7 +361,7 @@ theorem acceptedMoves_ne_nil_of_nameTerm {registry : GRuleRegistry Sig} [Registr
       rw [beq_iff_eq.mp heq] at hin
       exact hin
     have hlt := le_ctxTermCeil_of_mem hk (id := ⟨next.term⟩) (by
-      cases c <;> simp [sortOn, Constraint.termMetas, GTermCondition.metas, GTermPattern.metas])
+      cases c <;> simp [sortOn, Constraint.termMetas, GTermCondition.metas, GTerm.metas])
     have := hb.1
     simp at hlt
     omega
@@ -426,11 +427,11 @@ theorem divP_solution_shape {G : SymbolGroup Sig.toGTermSignature}
   unfold SymbolGroup.divP
   cases hi : G.inv with
   | none =>
-      simp [hdo, hop, ha, hb, GTermPattern.constructorOnly, GTermPattern.wellFormed]
+      simp [hdo, hop, ha, hb, GTerm.constructorOnly, GTerm.wellFormed]
   | some i =>
       have hdi' : Sig.isDestructor i = false := by simpa [hi] using hdi
-      simp [hdo, hdi', hop, hinv i hi, ha, hb, GTermPattern.constructorOnly,
-        GTermPattern.wellFormed]
+      simp [hdo, hdi', hop, hinv i hi, ha, hb, GTerm.constructorOnly,
+        GTerm.wellFormed]
 
 /-- **The solution the search reads off the normalizer passes the step's comparison**, in a
 group with its law: `?y · t⁻¹` and `a · b⁻¹` are equal open terms for `t` the open normal form of
@@ -654,11 +655,11 @@ theorem divP_shape {G : SymbolGroup Sig.toGTermSignature}
   unfold SymbolGroup.divP
   cases hi : G.inv with
   | none =>
-      simp [hdo, hop, ha, hb, GTermPattern.constructorOnly, GTermPattern.wellFormed]
+      simp [hdo, hop, ha, hb, GTerm.constructorOnly, GTerm.wellFormed]
   | some i =>
       have hdi' : Sig.isDestructor i = false := by simpa [hi] using hdi
-      simp [hdo, hdi', hop, hinv i hi, ha, hb, GTermPattern.constructorOnly,
-        GTermPattern.wellFormed]
+      simp [hdo, hdi', hop, hinv i hi, ha, hb, GTerm.constructorOnly,
+        GTerm.wellFormed]
 
 /-- The metavariables of a power of a metavariable are that one. -/
 theorem metas_groupZPow {G : SymbolGroup Sig.toGTermSignature} (y : TermMetaId) (n : Int) :
@@ -670,20 +671,20 @@ theorem metas_groupZPow {G : SymbolGroup Sig.toGTermSignature} (y : TermMetaId) 
     | zero => exact hp
     | succ k ih =>
         intro m hm
-        simp only [groupPow1, GTermPattern.metas, GTermPattern.metasList, List.mem_append,
+        simp only [groupPow1, GTerm.metas, GTerm.metasList, List.mem_append,
           List.append_nil] at hm
         rcases hm with hm | hm
         · exact hp m hm
-        · exact ih m (by simpa [GTermPattern.metas] using hm)
+        · exact ih m (by simpa [GTerm.metas] using hm)
   unfold groupZPow
   split
   · refine hpow _ ?_ _
     split
     · intro m hm
-      simpa [GTermPattern.metas, GTermPattern.metasList] using hm
+      simpa [GTerm.metas, GTerm.metasList] using hm
     · intro m hm
-      simpa [GTermPattern.metas] using hm
-  · exact hpow _ (fun m hm => by simpa [GTermPattern.metas] using hm) _
+      simpa [GTerm.metas] using hm
+  · exact hpow _ (fun m hm => by simpa [GTerm.metas] using hm) _
 
 /-- The metavariables of a power of a pattern are the pattern's. -/
 theorem metas_groupZPow_sub {G : SymbolGroup Sig.toGTermSignature} {P : TermMetaId → Prop}
@@ -696,17 +697,17 @@ theorem metas_groupZPow_sub {G : SymbolGroup Sig.toGTermSignature} {P : TermMeta
     | zero => exact hp
     | succ k ih =>
         intro m hm
-        simp only [groupPow1, GTermPattern.metas, GTermPattern.metasList, List.mem_append,
+        simp only [groupPow1, GTerm.metas, GTerm.metasList, List.mem_append,
           List.append_nil] at hm
         rcases hm with hm | hm
         · exact hp m hm
-        · exact ih m (by simpa [GTermPattern.metas] using hm)
+        · exact ih m (by simpa [GTerm.metas] using hm)
   unfold groupZPow
   split
   · refine hpow _ ?_ _
     split
     · intro m hm
-      exact hp m (by simpa [GTermPattern.metas, GTermPattern.metasList] using hm)
+      exact hp m (by simpa [GTerm.metas, GTerm.metasList] using hm)
     · exact hp
   · exact hpow _ hp _
 
@@ -718,12 +719,12 @@ theorem metas_groupProd_sub {G : SymbolGroup Sig.toGTermSignature} {P : TermMeta
   | a, [], ha, _ => metas_groupZPow_sub ha a.2
   | a, b :: rest, ha, hr => by
       intro m hm
-      simp only [groupProd, GTermPattern.metas, GTermPattern.metasList, List.mem_append,
+      simp only [groupProd, GTerm.metas, GTerm.metasList, List.mem_append,
         List.append_nil] at hm
       rcases hm with hm | hm
       · exact metas_groupZPow_sub ha a.2 m hm
       · exact metas_groupProd_sub b rest (hr b List.mem_cons_self)
-          (fun e he => hr e (List.mem_cons_of_mem _ he)) m (by simpa [GTermPattern.metas] using hm)
+          (fun e he => hr e (List.mem_cons_of_mem _ he)) m (by simpa [GTerm.metas] using hm)
 
 /-- **The unit a root writes mentions no metavariable**: the open normal form of `?x · ?x⁻¹` does
 not mention `?x`, over a carrier whose normal forms invent no name.  It has the value of
@@ -741,7 +742,7 @@ theorem not_mem_metas_normPat_divP_self {T : GTheory Sig} {G : SymbolGroup Sig.t
       rw [hlaw.inv_right, hlaw.inv_right]) hx
   have hm := Carries.mem_metas hK (hco _) hy
   unfold SymbolGroup.divP at hm
-  cases hi : G.inv <;> simp [hi, GTermPattern.metas, GTermPattern.metasList] at hm <;>
+  cases hi : G.inv <;> simp [hi, GTerm.metas, GTerm.metasList] at hm <;>
     have := congrArg TermMetaId.val hm <;> simp at this
 
 /-- **The term a root defines its metavariable by does not mention it**, over a carrier whose

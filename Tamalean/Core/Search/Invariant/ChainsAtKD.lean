@@ -66,7 +66,7 @@ theorem kdPremiseAt_of_premise? {n : Node Sig} {l : Nat} {u : Sig.GTermPattern}
     (h : n.premise? l = some (.KD u)) : KDPremiseAt n l := by
   unfold Node.premise? at h
   obtain ⟨P, hP, hPu⟩ := Option.map_eq_some_iff.mp h
-  cases P <;> simp only [GFactPattern.subst, reduceCtorEq] at hPu
+  cases P <;> simp only [GFact.subst, reduceCtorEq] at hPu
   exact ⟨_, hP⟩
 
 /-- A deconstruction rule has one conclusion, a `KD`. -/

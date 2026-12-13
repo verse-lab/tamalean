@@ -372,7 +372,7 @@ theorem constructStep_label (h : TransparentHead registry) {args : List Sig.GTer
   simp only [AttackerRules.kuApplyRule, List.map_cons, List.map_nil, Multiset.mem_coe,
     List.mem_singleton, evalT_actKU, GTermPattern.eval_func, GAction.KU.injEq]
   have : ((List.range (Sig.funArity h.f)).map fun i => GTermPattern.metaVar ⟨i⟩).map
-      (GTermPattern.eval · (argVal args)) = args := by
+      (GTerm.eval · (argVal args)) = args := by
     rw [harity, ← hlen]
     exact argPats_eval args
   simp only [constructStep] at this ⊢
@@ -395,6 +395,7 @@ theorem unionDerivedStep_of_mem :
   refine GTerm.bagInduction u fun t hargs helem => ?_
   intro hn st hst
   cases t with
+  | metaVar e => exact e.elim
   | fresh n =>
       simp only [unionDeriveKU, List.mem_singleton] at hst
       subst hst
@@ -486,6 +487,7 @@ theorem unionDeriveKU_runs :
   refine GTerm.bagInduction u fun t hargs helem => ?_
   intro hn s hKD
   cases t with
+  | metaVar e => exact e.elim
   | fresh n => simpa only [unionDeriveKU] using coerceStep_runs req.coerce hn hKD
   | const c => simpa only [unionDeriveKU] using coerceStep_runs req.coerce hn hKD
   | func f args =>
@@ -576,7 +578,7 @@ theorem unionDeriveKU_runs :
         simp only [AttackerRules.kuApplyRule, List.map_cons, List.map_nil, Multiset.mem_coe,
           List.mem_singleton, evalT_KU, GTermPattern.eval_func, GFact.KU.injEq]
         have : ((List.range (Sig.funArity h.f)).map fun i => GTermPattern.metaVar ⟨i⟩).map
-            (GTermPattern.eval · (argVal args)) = args := by
+            (GTerm.eval · (argVal args)) = args := by
           rw [harity, hlen]
           exact argPats_eval args
         simp only [constructStep] at this ⊢
@@ -642,6 +644,7 @@ theorem unionDeriveKU_spec :
   refine GTerm.bagInduction u fun t hargs helem => ?_
   intro hn
   cases t with
+  | metaVar e => exact e.elim
   | fresh n => simpa only [unionDeriveKU] using hleaf _ hn rfl
   | const c => simpa only [unionDeriveKU] using hleaf _ hn rfl
   | func f args =>
@@ -1090,6 +1093,7 @@ theorem constructKU_logs {t : Sig.GTerm} (hn : registry.theory.normTerm t = t)
     (hff : t.freshFree = true) (hc : t.Constructible) :
     ∃ b ∈ constructKU registry t, GAction.KU t ∈ b.label := by
   cases t with
+  | metaVar e => exact e.elim
   | fresh n => simp [GTerm.freshFree] at hff
   | const c =>
       refine ⟨pubStep registry c, by simp [constructKU], ?_⟩
@@ -1111,7 +1115,7 @@ theorem constructKU_logs {t : Sig.GTerm} (hn : registry.theory.normTerm t = t)
       simp only [AttackerRules.kuApplyRule, List.map_cons, List.map_nil, Multiset.mem_coe,
         List.mem_singleton, evalT_actKU, GTermPattern.eval_func, GAction.KU.injEq]
       have : ((List.range (Sig.funArity f)).map fun i => GTermPattern.metaVar ⟨i⟩).map
-          (GTermPattern.eval · (argVal args)) = args := by
+          (GTerm.eval · (argVal args)) = args := by
         rw [← hlen]
         exact argPats_eval args
       simp only [kuStep] at this ⊢

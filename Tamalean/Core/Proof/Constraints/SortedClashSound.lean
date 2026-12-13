@@ -38,6 +38,7 @@ theorem IsAtomNorm.no_sub {T : GTheory Sig} {t : Sig.GTerm} (h : IsAtomNorm T t)
     {g : Sig.FunSym} {bs : List Sig.GTerm} : ¬ (GTerm.func g bs).IsSubterm (T.normTerm t) := by
   intro hsub
   cases hN : T.normTerm t with
+  | metaVar e => exact e.elim
   | fresh n => rw [hN] at hsub; exact GTerm.IsSubterm.not_fresh hsub
   | const c => rw [hN] at hsub; exact GTerm.IsSubterm.not_const hsub
   | func f args => exact h.not_func hN

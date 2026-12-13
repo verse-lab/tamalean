@@ -350,3 +350,21 @@ def GTheory.clashAction (T : GTheory Sig) :
   | _, _ => true
 
 end Tamalean.Core
+
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace Tamalean.Core.GTerm
+export Tamalean.Core.GTermPattern (clashNormalized evalT)
+end Tamalean.Core.GTerm
+
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace Tamalean.Core.GFact
+export Tamalean.Core.GFactPattern (evalT)
+end Tamalean.Core.GFact
+
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace Tamalean.Core.GAction
+export Tamalean.Core.GActionPattern (evalT)
+end Tamalean.Core.GAction

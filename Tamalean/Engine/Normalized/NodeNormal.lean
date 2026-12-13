@@ -147,3 +147,21 @@ def actionsN (T : GTheory Sig) (n : Node Sig) : List (GActionPattern Sig) :=
 end Node
 
 end Tamalean.Core.Refutation.Checker
+
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace Tamalean.Core.GTerm
+export Tamalean.Core.GTermPattern (leaves leavesList)
+end Tamalean.Core.GTerm
+
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace Tamalean.Core.GFact
+export Tamalean.Core.GFactPattern (normNode)
+end Tamalean.Core.GFact
+
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace Tamalean.Core.GAction
+export Tamalean.Core.GActionPattern (normNode)
+end Tamalean.Core.GAction

@@ -60,6 +60,9 @@ variable {Sig : GProtocolSignature}
 
 namespace GTermPattern
 
+open GTerm (eval evalList metas metasList subst wellFormed wellFormedList constructorOnly
+  constructorOnlyList)
+
 variable {TSig : GTermSignature}
 
 mutual
@@ -84,19 +87,25 @@ end
   | cons p ps ih => simp [concretesList, ih]
 
 @[simp] theorem concretes_metaVar (id : TermMetaId) :
-    (metaVar (TSig := TSig) id).concretes = [] := rfl
+    concretes (metaVar (TSig := TSig) id) = [] := rfl
 
-@[simp] theorem concretes_fresh (n : Nat) : (fresh (TSig := TSig) n).concretes = [.fresh n] :=
+@[simp] theorem concretes_fresh (n : Nat) : concretes (fresh (TSig := TSig) n) = [.fresh n] :=
   rfl
 
 @[simp] theorem concretes_const (c : String) :
-    (const (TSig := TSig) c).concretes = [.const c] := rfl
+    concretes (const (TSig := TSig) c) = [.const c] := rfl
 
 @[simp] theorem concretes_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
-    (func f args).concretes = args.flatMap concretes := by
-  rw [show (func f args).concretes = concretesList args from rfl, concretesList_eq]
+    concretes (func f args) = args.flatMap concretes := by
+  rw [show concretes (func f args) = concretesList args from rfl, concretesList_eq]
 
 end GTermPattern
+
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace GTerm
+export GTermPattern (concretes concretesList)
+end GTerm
 
 /-- The concrete terms of an action pattern's arguments. -/
 @[expose] def GActionPattern.concretes : GActionPattern Sig → List Sig.GTerm
@@ -298,10 +307,10 @@ theorem evalT_action {tv tv' : Sig.TermValuation} (A : GActionPattern Sig)
   simp only [GActionPattern.evalT, T.normAction_eq]
   cases A with
   | Fresh p | K p | KU p =>
-      simp only [GActionPattern.eval, GAction.mapTerms]
+      simp only [GAction.eval, GAction.mapTerms]
       rw [β.normTerm_eval p hA htv hfix]
   | ProtoAction a args =>
-      simp only [GActionPattern.eval, GAction.mapTerms, List.map_map]
+      simp only [GAction.eval, GAction.mapTerms, List.map_map]
       congr 1
       apply List.map_congr_left
       intro q hq
@@ -377,6 +386,7 @@ every normal form that is no constructor application (an atom, or a stuck term) 
   normal := normal_of_structural hs ctor normal_atom
   fresh t _ ht := by
     cases t with
+    | metaVar e => exact e.elim
     | fresh n => rw [fresh n]; trivial
     | const _ | func _ _ => exact absurd ht (fun h => h)
   func f hf args hargs := by
@@ -652,3 +662,9 @@ theorem TraceFormula.evalT_congr_renaming {φ : TraceFormula Sig} (hφ : φ.stuc
   · simp [hC.2] at hj
 
 end Tamalean.Core
+
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace Tamalean.Core.GAction
+export Tamalean.Core.GActionPattern (concretes)
+end Tamalean.Core.GAction

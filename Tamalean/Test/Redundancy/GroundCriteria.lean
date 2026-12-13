@@ -335,7 +335,7 @@ theorem no_KU_c {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     have hfr : GFact.Fr c ∈ dt[m].premise := by
       rw [GStep.premise, hcr]
       simp [AttackerRules.genFresh, GFactPattern.evalT, dt[m].theory.normFact_eq,
-        GFactPattern.eval, GFact.mapTerms, hku]
+        GFact.eval, GFact.mapTerms, hku]
     exact reachable_Fr_isFresh registry registryDeconstructionFirst.freshPayload htake
       (htrans.premise_avail _ hfr)
   · -- a construction concludes an application of its constructor, or `true`
@@ -381,7 +381,7 @@ theorem no_K_c {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     cases A with
     | K p => exact of_decide_eq_true h
     | Fresh p | KU p | ProtoAction a ps =>
-        simp [GActionPattern.evalT, dt[j].theory.normAction_eq, GActionPattern.eval,
+        simp [GActionPattern.evalT, dt[j].theory.normAction_eq, GAction.eval,
           GAction.mapTerms] at hAeq
   have hcr : dt[j].lawfulRule.rule = (AttackerRules.isend S).rule := by rw [hisend]
   -- of `fst('c')`, whose `KU` is its premise
@@ -389,11 +389,11 @@ theorem no_K_c {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     rw [hcr] at hA
     simp only [AttackerRules.isend, List.mem_singleton] at hA
     subst hA
-    simpa [GActionPattern.evalT, dt[j].theory.normAction_eq, GActionPattern.eval,
+    simpa [GActionPattern.evalT, dt[j].theory.normAction_eq, GAction.eval,
       GAction.mapTerms, AttackerRules.x, AttackerRules.x_id] using hAeq
   have hku : GFact.KU c ∈ dt[j].premise := by
     rw [GStep.premise, hcr]
-    simp [AttackerRules.isend, GFactPattern.evalT, dt[j].theory.normFact_eq, GFactPattern.eval,
+    simp [AttackerRules.isend, GFactPattern.evalT, dt[j].theory.normFact_eq, GFact.eval,
       GFact.mapTerms, AttackerRules.x, AttackerRules.x_id, hval]
   obtain ⟨k, hk, -, hck, -, -⟩ := fact_origin htake (htrans.premise_avail _ hku)
   exact no_KU_c hv hfn hk hck

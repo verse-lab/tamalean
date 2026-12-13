@@ -115,13 +115,13 @@ private theorem mem_actionMetas_subst_of_mem (σ : TermMetaId → Sig.GTermPatte
     x ∈ (A.subst σ).metas := by
   cases A with
   | Fresh t | K t | KU t =>
-      simp only [GActionPattern.subst, GActionPattern.metas_Fresh, GActionPattern.metas_K,
+      simp only [GAction.subst, GActionPattern.metas_Fresh, GActionPattern.metas_K,
         GActionPattern.metas_KU] at hm ⊢
       exact mem_metas_subst_of_mem' σ t hm hx
   | ProtoAction s args =>
       simp only [GActionPattern.metas_ProtoAction, List.mem_flatMap] at hm
       obtain ⟨a, ha, hma⟩ := hm
-      simp only [GActionPattern.subst, GActionPattern.metas_ProtoAction, List.mem_flatMap,
+      simp only [GAction.subst, GActionPattern.metas_ProtoAction, List.mem_flatMap,
         List.mem_map]
       exact ⟨_, ⟨a, ha, rfl⟩, mem_metas_subst_of_mem' σ a hma hx⟩
 
@@ -164,7 +164,7 @@ theorem _root_.Tamalean.Core.NNFFormula.mem_freeTermMetas_subst :
       obtain ⟨y, hy, hm⟩ := mem_freeTermMetas_subst b _ ρ h.1
       by_cases hyx : y = x
       · subst hyx
-        simp only [shadowT, ite_true, GTermPattern.metas, List.mem_singleton] at hm
+        simp only [shadowT, ite_true, GTerm.metas, List.mem_singleton] at hm
         exact absurd hm h.2
       · simp only [shadowT, hyx, ite_false] at hm
         exact ⟨y, ⟨hy, hyx⟩, hm⟩

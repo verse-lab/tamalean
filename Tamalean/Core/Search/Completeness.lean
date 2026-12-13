@@ -3278,12 +3278,12 @@ theorem findIdx?_of_filterMap_singleton {α β : Type} {f : α → Option β} :
 theorem eq_KD_of_evalT {T : GTheory Sig} {F : GFactPattern Sig}
     {tv : Sig.TermValuation} {m : Sig.GTerm} (h : F.evalT T tv = .KD m) :
     ∃ p, F = .KD p := by
-  cases F <;> simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms] at h ⊢
+  cases F <;> simp [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms] at h ⊢
 
 /-- The evaluation of a `KD` pattern is a `KD` fact. -/
 theorem evalT_KD (T : GTheory Sig) (p : Sig.GTermPattern) (tv : Sig.TermValuation) :
     ∃ m, (GFactPattern.KD p).evalT T tv = .KD m := by
-  simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms]
+  simp [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms]
 
 /-- **The conclusions of a rule a chain starts at are `KD` patterns**: `irecv`'s, and a
 deconstruction rule's one conclusion. -/
@@ -5290,14 +5290,14 @@ theorem freshTwice_takesOrGenerates {registry : GRuleRegistry Sig} [RegistryCarr
     cases P with
     | Fr p =>
         refine ⟨nn, hnn, List.mem_map.mpr ⟨p.subst nn.σ, List.mem_filterMap.mpr ⟨_, hP, rfl⟩, ?_⟩⟩
-        simp only [View.normFact, View.resFact, resolveFact, GFactPattern.subst,
-          GFactPattern.normNode, GFactPattern.Fr.injEq] at hPF
+        simp only [View.normFact, View.resFact, resolveFact, GFact.subst,
+          GFactPattern.normNode, GFact.Fr.injEq] at hPF
         -- the leaf reads the name as it stands after the definitions
         rw [← hPF, ← resolveN_eq_subst, hinst nn u' p
           fun m hm => Checker.Node.mem_params_of_premise hP m (by simpa using hm)]
         exact (hread _ nn p hnn hP).symm
     | In _ | Out _ | KD _ | KU _ | K _ | ProtoFact _ _ =>
-        simp [View.normFact, View.resFact, resolveFact, GFactPattern.subst,
+        simp [View.normFact, View.resFact, resolveFact, GFact.subst,
           GFactPattern.normNode] at hPF
   -- every name the check reads as generated is a node's
   have hgen : ∀ z u, (z, u) ∈
@@ -5341,8 +5341,8 @@ theorem freshTwice_takesOrGenerates {registry : GRuleRegistry Sig} [RegistryCarr
     · unfold Checker.Node.freshGenerated
       rw [hfr]
       simp [AttackerRules.fr]
-    · simp only [View.normFact, View.resFact, View.of, resolveFact, GFactPattern.subst,
-        GFactPattern.normNode, GFactPattern.Fr.injEq] at hCF
+    · simp only [View.normFact, View.resFact, View.of, resolveFact, GFact.subst,
+        GFactPattern.normNode, GFact.Fr.injEq] at hCF
       -- the name is an atom after the definitions, so it is read as it stands
       have hx := hinst nn u' (GTermPattern.metaVar AttackerRules.x_id) fun m hm =>
         Checker.Node.mem_params_of_conclusion hC m (by simpa using hm)
@@ -6087,8 +6087,8 @@ theorem chainAtKD_of_leafCloses {registry : GRuleRegistry Sig} [RegistryCarrier 
   obtain ⟨n₀, hn₀, hr⟩ := hhead s n hn
   obtain ⟨m₀, hm₀, hr'⟩ := hhead t m hm
   refine ⟨a.subst n₀.σ, u.subst m₀.σ, ?_, ?_⟩
-  · simp [hn₀, Node.conclusion?, hr, ha, GFactPattern.subst]
-  · simp [hm₀, Node.premise?, hr', hu, GFactPattern.subst]
+  · simp [hn₀, Node.conclusion?, hr, ha, GFact.subst]
+  · simp [hm₀, Node.premise?, hr', hu, GFact.subst]
 
 /-- **The leaf places every `KU` the check reports unexplained** (`AttackerMoves.KUPlaced`).  The
 check reads the constraints of the leaf first: a `KU` or an `In` premise of a node, or a `KU` or a
@@ -6606,12 +6606,12 @@ theorem exists_constraint_of_freshTaken {ctx : Ctx Sig} {p : Sig.GTermPattern} {
   obtain ⟨P, hP, hPe⟩ := List.mem_map.mp hF
   cases P with
   | Fr q =>
-      simp only [GFactPattern.subst, GFactPattern.Fr.injEq] at hPe
+      simp only [GFact.subst, GFact.Fr.injEq] at hPe
       subst hPe
       obtain ⟨m, hm, hxm⟩ := exists_of_mem_metas_subst n.σ q hxp
       -- the parameter is one of the rule's, which the instance of every node covers
       have hmp : m ∈ n.rule.rule.params :=
-        Node.mem_params_of_premise (n := n) hP m (by simpa [GFactPattern.metas] using hm)
+        Node.mem_params_of_premise (n := n) hP m (by simpa [GFact.metas] using hm)
       have hlt : m.val < n.inst.length := hcov u n hn m hmp
       have hσ : n.σ m = n.inst[m.val] := by
         simp [Node.σ, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt]
@@ -6630,7 +6630,7 @@ theorem exists_constraint_of_freshTaken {ctx : Ctx Sig} {p : Sig.GTermPattern} {
             List.getElem?_map, List.getElem?_eq_getElem hly, Option.map_some,
             Option.getD_some] at hxy
           exact not_mem_metas_subst_substAt hxt _ hxy
-  | _ => simp [GFactPattern.subst] at hPe
+  | _ => simp [GFact.subst] at hPe
 
 /-- **A sorted metavariable that the definitions define as an application has a sort condition
 the leaf does not meet**, under every certificate: the condition is on the metavariable, which
@@ -6744,7 +6744,7 @@ theorem appliesSymbol_of_sortedDef {registry : GRuleRegistry Sig} [RegistryCarri
         Constraint.termCondition c := by
       refine Constraint.substituteNormal_ne ?_ ?_
       · cases c <;> simp only [condPattern] at hp <;> subst hp <;>
-          simp [Constraint.termMetas, GTermCondition.metas, GTermPattern.metas]
+          simp [Constraint.termMetas, GTermCondition.metas, GTerm.metas]
       · cases c <;> simp only [condPattern] at hp <;> subst hp <;>
           simpa [Constraint.substitute, Constraint.termMetas, GTermCondition.metas,
             GTermCondition.subst, substAt] using hxt
@@ -6929,7 +6929,7 @@ theorem pending_of_defMeta {T : GTheory Sig} {ctx : Ctx Sig} {m y : TermMetaId}
         intro e he
         simpa [alignArgwise, alignDepth] using he
       rcases hab with he | he <;> have h := hpart _ he <;>
-        simp only [Prod.mk.injEq, GTermPattern.metaVar.injEq] at h
+        simp only [Prod.mk.injEq, GTerm.metaVar.injEq] at h
       · obtain ⟨rfl, -⟩ := h
         exact hyu hy
       · exact cyc h.1 h.2.symm
@@ -6946,7 +6946,7 @@ theorem pending_of_defMeta {T : GTheory Sig} {ctx : Ctx Sig} {m y : TermMetaId}
             cases h
           · simp at he'
       rcases hab with he | he <;> have h := hpart _ he <;>
-        simp only [Prod.mk.injEq, GTermPattern.metaVar.injEq] at h
+        simp only [Prod.mk.injEq, GTerm.metaVar.injEq] at h
       · exact cyc h.2 h.1.symm
       · obtain ⟨-, rfl⟩ := h
         exact hyu hy
@@ -7022,7 +7022,7 @@ theorem logged_resolved_of_eager {registry : GRuleRegistry Sig} [RegistryCarrier
     · simpa [Constraint.observed, Constraint.termMetas, NNFFormula.termMetas, NNFFormula.toTrace,
         FormulaAtom.toTrace, TraceFormula.termMetas] using hxt
     · simpa [Constraint.observed, Constraint.substitute, substFormula, definesAt,
-        NNFFormula.captureFree, NNFFormula.subst, FormulaAtom.subst, GActionPattern.subst,
+        NNFFormula.captureFree, NNFFormula.subst, FormulaAtom.subst, GAction.subst,
         Constraint.termMetas, NNFFormula.termMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
         TraceFormula.termMetas] using not_mem_metas_subst_substAt hx t
   rcases move_or_unmetSort_of_def (registry := registry)
@@ -7812,7 +7812,7 @@ theorem sort_residual_of_unmet {registry : GRuleRegistry Sig} [RegistryCarrier r
           rw [hqx]
           exact fun h => by cases h
         obtain ⟨y, hy, hyd⟩ := exists_hasDef_of_resolveN_ne hne
-        simp only [GTermPattern.metas, List.mem_singleton] at hy
+        simp only [GTerm.metas, List.mem_singleton] at hy
         exact hy ▸ hyd
       obtain ⟨h, bs, hd⟩ := appliesSymbol_of_sortedDef he hm hc0 hp hdef
       have hr : resolveN (ctxDefs registry.theory (readCtx l.ctx))
@@ -8206,7 +8206,7 @@ theorem substitutedResidual_of_reducible {registry : GRuleRegistry Sig} [Registr
         rw [hres]
         exact fun h => by cases h
       obtain ⟨y, hy, hyd⟩ := exists_hasDef_of_resolveN_ne hne
-      simp only [GTermPattern.metas, List.mem_singleton] at hy
+      simp only [GTerm.metas, List.mem_singleton] at hy
       exact hy ▸ hyd
     have hstep := resolveN_metaVar_step (ctxDefs_acyclic registry.theory l.ctx) m
     rw [hres] at hstep
@@ -8299,7 +8299,7 @@ theorem substitutedResidual_of_reducible {registry : GRuleRegistry Sig} [Registr
       | metaVar m =>
           cases hb : resolvedIn registry l.ctx (.metaVar m) with
           | func g' bs =>
-              rw [hb, GTermPattern.func.injEq] at hpe
+              rw [hb, GTerm.func.injEq] at hpe
               obtain ⟨rfl, hpe'⟩ := hpe
               have hlen : qs.length = bs.length := by
                 simpa using congrArg List.length hpe'
@@ -8313,7 +8313,7 @@ theorem substitutedResidual_of_reducible {registry : GRuleRegistry Sig} [Registr
           rw [resolvedIn, resolveN_const] at hpe
           cases hpe
       | func h as =>
-          rw [resolvedIn, resolveN_func_map, GTermPattern.func.injEq] at hpe
+          rw [resolvedIn, resolveN_func_map, GTerm.func.injEq] at hpe
           obtain ⟨rfl, -⟩ := hpe
           rw [evalNormal_func, Bool.and_eq_true] at hen'
           rw [hen'.1] at hgw
@@ -8883,7 +8883,7 @@ theorem not_coerceCollapsed {registry : GRuleRegistry Sig} [RegistryCarrier regi
   intro s n f qs hn hR hl
   have hσ : n.σ AttackerRules.x_id = .func f qs := by
     have : n.premise? 0 = some (.KD (n.σ AttackerRules.x_id)) := by
-      simp [Checker.Node.premise?, hR, AttackerRules.coerce, GFactPattern.subst]
+      simp [Checker.Node.premise?, hR, AttackerRules.coerce, GFact.subst]
     rw [hl] at this
     simpa using this.symm
   have hres := param_resolved_of_eager (memo := l.memo) (next := l.next)
@@ -10123,3 +10123,9 @@ theorem CarrierCertificate.of_structural {registry : GRuleRegistry Sig} [Registr
     tabled := .of_nil hT.2.1 }
 
 end Tamalean.Core.Refutation.Search
+
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace Tamalean.Core.GFact
+export Tamalean.Core.GFactPattern (frTakesAtom)
+end Tamalean.Core.GFact

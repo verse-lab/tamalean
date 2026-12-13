@@ -50,17 +50,17 @@ theorem ku_producer_classification {registry : GRuleRegistry Sig} [RegistryCarri
     cases fp with
     | KU p => exact ⟨p, rfl⟩
     | In _ => simp [GFactPattern.evalT, GTheory.normFact_eq,
-        GFact.mapTerms, GFactPattern.eval] at hfpeval
+        GFact.mapTerms, GFact.eval] at hfpeval
     | Out _ => simp [GFactPattern.evalT, GTheory.normFact_eq,
-        GFact.mapTerms, GFactPattern.eval] at hfpeval
+        GFact.mapTerms, GFact.eval] at hfpeval
     | Fr _ => simp [GFactPattern.evalT, GTheory.normFact_eq,
-        GFact.mapTerms, GFactPattern.eval] at hfpeval
+        GFact.mapTerms, GFact.eval] at hfpeval
     | KD _ => simp [GFactPattern.evalT, GTheory.normFact_eq,
-        GFact.mapTerms, GFactPattern.eval] at hfpeval
+        GFact.mapTerms, GFact.eval] at hfpeval
     | K _ => simp [GFactPattern.evalT, GTheory.normFact_eq,
-        GFact.mapTerms, GFactPattern.eval] at hfpeval
+        GFact.mapTerms, GFact.eval] at hfpeval
     | ProtoFact _ _ => simp [GFactPattern.evalT, GTheory.normFact_eq,
-        GFact.mapTerms, GFactPattern.eval] at hfpeval
+        GFact.mapTerms, GFact.eval] at hfpeval
   rw [hrules, List.mem_append] at hmem
   rcases hmem with hAtt | hPs
   · rw [defaultAttackerRules] at hAtt

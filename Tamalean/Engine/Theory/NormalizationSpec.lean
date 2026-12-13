@@ -38,7 +38,7 @@ Two choices are forced by this framework:
   reducible in the **kernel** — plan acceptance is a kernel `decide`, so a
   well-founded normalizer would be unusable downstream.
 * `NormalizerCert.equations_agree` quantifies over valuations rather than substitutions, matching
-  `GTermPattern.eval`.
+  `GTerm.eval`.
 
 This module is the metatheory for constructing and certifying a normalizer; the
 operational bridge is `GTheory` in `Theory.lean`.  A protocol author installs a term

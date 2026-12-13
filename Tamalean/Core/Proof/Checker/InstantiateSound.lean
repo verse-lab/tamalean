@@ -132,7 +132,7 @@ theorem GActionPattern.metas_rename (f : TermMetaId → TermMetaId) (A : GAction
   cases A with
   | Fresh p | K p | KU p => exact GTermPattern.metas_rename f p
   | ProtoAction a args =>
-      simp only [GActionPattern.subst, GActionPattern.metas_ProtoAction, List.flatMap_map,
+      simp only [GAction.subst, GActionPattern.metas_ProtoAction, List.flatMap_map,
         List.map_flatMap]
       exact List.flatMap_congr fun p _ => GTermPattern.metas_rename f p
 
@@ -314,7 +314,7 @@ theorem NNFFormula.mapVars_id : ∀ φ : NNFFormula Sig, φ.mapVars id id = φ
         GTermPattern.subst_metaVar_self
       cases a with
       | action A i =>
-          cases A <;> simp [NNFFormula.mapVars, FormulaAtom.mapVars, GActionPattern.subst, hp]
+          cases A <;> simp [NNFFormula.mapVars, FormulaAtom.mapVars, GAction.subst, hp]
       | mEq p q => simp [NNFFormula.mapVars, FormulaAtom.mapVars, hp]
       | tLt | tEq => rfl
   | .and l r | .or l r => by simp only [NNFFormula.mapVars, mapVars_id l, mapVars_id r]
@@ -415,7 +415,7 @@ theorem resolveAct_evalT (T : GTheory Sig) (tv : Sig.TermValuation)
   unfold GActionPattern.evalT
   rw [T.normAction_eq, T.normAction_eq]
   cases A <;>
-    simp [resolveAct, GActionPattern.eval, GAction.mapTerms, List.map_map, Function.comp_def,
+    simp [resolveAct, GAction.eval, GAction.mapTerms, List.map_map, Function.comp_def,
       resolveN_sound T tv hdefs]
 
 theorem atomEquiv_sound (T : GTheory Sig) (dt : GDetailedTrace Sig) (tv : Sig.TermValuation)

@@ -179,14 +179,17 @@ theorem constructible_func {a b : Sig.GTerm} (ha : a.constructorOnly = true ∧ 
     (hb : b.constructorOnly = true ∧ b.wellFormed = true) :
     (GTerm.func u [a, b]).constructorOnly = true ∧ (GTerm.func u [a, b]).wellFormed = true := by
   refine ⟨?_, ?_⟩
-  · simp [GTerm.constructorOnly_func, hg.isConstructor, ha.1, hb.1]
-  · simp [GTerm.wellFormed_func, hg.binary, ha.2, hb.2]
+  · simp [hg.isConstructor, ha.1, hb.1]
+  · simp [hg.binary, ha.2, hb.2]
 
 end GTheory.UnionGate
 
 /-! ## The metavariables a pattern keeps -/
 
 namespace GTermPattern
+
+open GTerm (eval evalList metas metasList subst wellFormed wellFormedList constructorOnly
+  constructorOnlyList)
 
 mutual
 
@@ -212,9 +215,9 @@ end
 
 theorem argwiseMetas_func (argwise : TSig.FunSym → Bool) (f : TSig.FunSym)
     (args : List (GTermPattern TSig)) :
-    (GTermPattern.func f args).argwiseMetas argwise =
+    argwiseMetas argwise (GTermPattern.func f args) =
       if argwise f then args.flatMap (argwiseMetas argwise) else [] := by
-  rw [show (GTermPattern.func f args).argwiseMetas argwise =
+  rw [show argwiseMetas argwise (GTermPattern.func f args) =
       if argwise f then argwiseMetasList argwise args else [] from rfl, argwiseMetasList_eq]
 
 /-- **Normalizing an instance keeps the value of a metavariable below gated symbols**: it is a
@@ -271,7 +274,7 @@ theorem argwiseMetas_eq_metas {argwise : TSig.FunSym → Bool}
       rw [argwiseMetas_func, h f (by simpa using hco.1), GTermPattern.metas_func]
       simp only [↓reduceIte]
       have key : ∀ qs : List (GTermPattern TSig), (∀ q ∈ qs, q ∈ args) →
-          qs.flatMap (argwiseMetas argwise) = qs.flatMap GTermPattern.metas := by
+          qs.flatMap (argwiseMetas argwise) = qs.flatMap GTerm.metas := by
         intro qs
         induction qs with
         | nil => intro _; rfl
@@ -284,9 +287,18 @@ theorem argwiseMetas_eq_metas {argwise : TSig.FunSym → Bool}
 
 end GTermPattern
 
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace GTerm
+export GTermPattern (argwiseMetas argwiseMetasList)
+end GTerm
+
 /-! ## The subterms a pattern keeps -/
 
 namespace GTermPattern
+
+open GTerm (eval evalList metas metasList subst wellFormed wellFormedList constructorOnly
+  constructorOnlyList)
 
 @[simp] theorem argwiseSubtermsList_eq (argwise : TSig.FunSym → Bool)
     (ps : List (GTermPattern TSig)) :
@@ -436,12 +448,18 @@ end
 
 theorem coveredBy_func (keep : GTermPattern TSig → Bool) (f : TSig.FunSym)
     (args : List (GTermPattern TSig)) :
-    (GTermPattern.func f args).coveredBy keep =
+    coveredBy keep (GTermPattern.func f args) =
       (keep (.func f args) || args.all (coveredBy keep)) := by
-  rw [show (GTermPattern.func f args).coveredBy keep =
+  rw [show coveredBy keep (GTermPattern.func f args) =
       (keep (.func f args) || coveredByList keep args) from rfl, coveredByList_eq]
 
 end GTermPattern
+
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace GTerm
+export GTermPattern (coveredBy coveredByList)
+end GTerm
 
 /-! ## The construction laws -/
 
@@ -507,7 +525,7 @@ theorem rhsConstructorB_spec {D : DestructorRules Sig.toGTermSignature}
     rw [hc]
     refine ⟨?_, ?_, rfl⟩
     · simp [GTermPattern.eval_func, hrr.1]
-    · simp [GTermPattern.eval_func, GTerm.wellFormed_func, hrr.2]
+    · simp [GTermPattern.eval_func, hrr.2]
   · cases hrr
 
 end DestructorRules

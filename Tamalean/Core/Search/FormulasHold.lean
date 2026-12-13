@@ -934,28 +934,28 @@ theorem actOpenEq_of_evalT_eq {registry : GRuleRegistry Sig} [RegistryCarrier re
   | Fresh a =>
       cases B with
       | Fresh b =>
-          simp only [GActionPattern.eval, GAction.mapTerms, GAction.Fresh.injEq] at h
+          simp only [GAction.eval, GAction.mapTerms, GAction.Fresh.injEq] at h
           exact hone a b hA hB (hAw a (by simp [actionArgs])) (hBw b (by simp [actionArgs])) h
-      | _ => simp [GActionPattern.eval, GAction.mapTerms] at h
+      | _ => simp [GAction.eval, GAction.mapTerms] at h
   | K a =>
       cases B with
       | K b =>
-          simp only [GActionPattern.eval, GAction.mapTerms, GAction.K.injEq] at h
+          simp only [GAction.eval, GAction.mapTerms, GAction.K.injEq] at h
           exact hone a b hA hB (hAw a (by simp [actionArgs])) (hBw b (by simp [actionArgs])) h
-      | _ => simp [GActionPattern.eval, GAction.mapTerms] at h
+      | _ => simp [GAction.eval, GAction.mapTerms] at h
   | KU a =>
       cases B with
       | KU b =>
-          simp only [GActionPattern.eval, GAction.mapTerms, GAction.KU.injEq] at h
+          simp only [GAction.eval, GAction.mapTerms, GAction.KU.injEq] at h
           exact hone a b hA hB (hAw a (by simp [actionArgs])) (hBw b (by simp [actionArgs])) h
-      | _ => simp [GActionPattern.eval, GAction.mapTerms] at h
+      | _ => simp [GAction.eval, GAction.mapTerms] at h
   | ProtoAction x as =>
       cases B with
       | ProtoAction y bs =>
-          simp only [GActionPattern.eval, GAction.mapTerms, GAction.ProtoAction.injEq,
+          simp only [GAction.eval, GAction.mapTerms, GAction.ProtoAction.injEq,
             List.map_map] at h
           obtain ⟨rfl, hmap⟩ := h
-          simp only [GActionPattern.constructorOnly, List.all_eq_true] at hA hB
+          simp only [GAction.constructorOnly, List.all_eq_true] at hA hB
           simp only [actionArgs] at hAw hBw
           simp only [actOpenEq, decide_true, Bool.true_and, Bool.and_eq_true, beq_iff_eq,
             List.all_eq_true]
@@ -988,7 +988,7 @@ theorem actOpenEq_of_evalT_eq {registry : GRuleRegistry Sig} [RegistryCarrier re
                     · exact hz e he
           obtain ⟨hl, hz⟩ := key as bs (fun _ h => h) (fun _ h => h) hmap
           exact ⟨hl, hz⟩
-      | _ => simp [GActionPattern.eval, GAction.mapTerms] at h
+      | _ => simp [GAction.eval, GAction.mapTerms] at h
 
 
 /-- **A disequation of a solved leaf holds on the built trace**, where the construction's names
@@ -1183,7 +1183,7 @@ theorem label_eq_of_attackerActionsAlone {registry : GRuleRegistry Sig} [Registr
     | K _ => simpa using hall
     | Fresh _ | ProtoAction _ _ =>
         rcases hka with ⟨_, he⟩ | ⟨_, he⟩ <;>
-          simp [GActionPattern.evalT, GTheory.normAction_eq, GActionPattern.eval,
+          simp [GActionPattern.evalT, GTheory.normAction_eq, GAction.eval,
             GAction.mapTerms] at he
   obtain ⟨Q, hQ⟩ := List.length_eq_one_iff.mp hlen
   rw [hQ] at hP ⊢
@@ -1275,9 +1275,9 @@ theorem SolvedBuilt.evalT_notAction_stepless (h : SolvedBuilt registry X cert)
       have hB1 := label_eq_of_attackerActionsAlone halone hl hBl (by
         rcases hBk with ⟨p, rfl⟩ | ⟨p, rfl⟩
         · exact .inl ⟨_, by simp [GActionPattern.evalT, GTheory.normAction_eq,
-            GActionPattern.eval, GAction.mapTerms]; rfl⟩
+            GAction.eval, GAction.mapTerms]; rfl⟩
         · exact .inr ⟨_, by simp [GActionPattern.evalT, GTheory.normAction_eq,
-            GActionPattern.eval, GAction.mapTerms]; rfl⟩)
+            GAction.eval, GAction.mapTerms]; rfl⟩)
       -- so a step logging the negated action's value logs the observed one's
       intro hA
       simp only [FormulaAtom.evalT] at hA
@@ -1327,7 +1327,7 @@ theorem SolvedBuilt.evalT_notAction_stepless (h : SolvedBuilt registry X cert)
           (dummyBase registry X) (classRep (slotClasses (readCtx X)) u.val))).label =
           [.Fresh (.fresh (dummyBase registry X + classRep (slotClasses (readCtx X)) u.val))] := by
         simp [stepView, AttackerRules.fr, dummyStep, GActionPattern.evalT, GTheory.normAction_eq,
-          GActionPattern.eval, GAction.mapTerms, StepD.valuation, hfr]
+          GAction.eval, GAction.mapTerms, StepD.valuation, hfr]
       intro hA
       simp only [FormulaAtom.evalT] at hA
       rw [TraceEval.actionAtIdx_iff, labelsOf_traceOfD, hL, hlab] at hA
@@ -1341,7 +1341,7 @@ theorem SolvedBuilt.evalT_notAction_stepless (h : SolvedBuilt registry X cert)
               NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.termMetas] using hm)] at hAl
           have hval : registry.theory.normTerm (p.eval (valuation registry X)) =
               .fresh (dummyBase registry X + classRep (slotClasses (readCtx X)) u.val) := by
-            simpa [GActionPattern.evalT, GTheory.normAction_eq, GActionPattern.eval,
+            simpa [GActionPattern.evalT, GTheory.normAction_eq, GAction.eval,
               GAction.mapTerms] using hAl
           have hle : (registry.theory.normTerm (p.eval (valuation registry X))).freshCeil
               ≤ dummyBase registry X :=
@@ -1353,7 +1353,7 @@ theorem SolvedBuilt.evalT_notAction_stepless (h : SolvedBuilt registry X cert)
           simp only [GTerm.freshCeil] at hle
           omega
       | K p | KU p | ProtoAction f ps =>
-          simp [GActionPattern.evalT, GTheory.normAction_eq, GActionPattern.eval,
+          simp [GActionPattern.evalT, GTheory.normAction_eq, GAction.eval,
             GAction.mapTerms] at hAl
 
 end Disequations

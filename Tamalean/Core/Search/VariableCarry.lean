@@ -87,13 +87,13 @@ theorem mem_metas_iff_encode {m : TermMetaId} :
         simp only [OpenAtom.ofNat_toNat, OpenAtom.metaVar.injEq] at this
         cases m; cases k; simp_all
   | fresh k =>
-      simp only [GTermPattern.metas, List.not_mem_nil, false_iff, metaAtom, GTermPattern.encode,
+      simp only [GTerm.metas, List.not_mem_nil, false_iff, metaAtom, GTermPattern.encode,
         fresh_subterm_fresh]
       intro h
       have := congrArg OpenAtom.ofNat h
       simp only [OpenAtom.ofNat_toNat, reduceCtorEq] at this
   | const c =>
-      simp only [GTermPattern.metas, List.not_mem_nil, false_iff, GTermPattern.encode]
+      simp only [GTerm.metas, List.not_mem_nil, false_iff, GTermPattern.encode]
       exact not_fresh_subterm_const
   | func f args ih =>
       rw [GTermPattern.metas_func, GTermPattern.encode_func, fresh_subterm_func]
@@ -402,24 +402,24 @@ theorem CarriesF.of_evalT {T : GTheory Sig} {m : TermMetaId} {F G : GFactPattern
     try first
     | (exfalso
        have h₀ := hθ (fun _ => .const "")
-       simp [GFactPattern.eval, GFact.mapTerms] at h₀
+       simp [GFact.eval, GFact.mapTerms] at h₀
        done)
     | (simp only [GFactPattern.termArgs, List.mem_singleton] at ht
        subst ht
        refine ⟨_, List.mem_singleton_self _, Carries.of_evalT (fun θ => ?_) hct⟩
        have := hθ θ
-       simpa [GFactPattern.eval, GFact.mapTerms, GTermPattern.evalT] using this)
+       simpa [GFact.eval, GFact.mapTerms, GTermPattern.evalT] using this)
 
   rename_i s₁ as s₂ bs
   simp only [GFactPattern.termArgs] at ht ⊢
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
   have hlen : as.length = bs.length := by
     have := hθ (fun _ => .const "")
-    simp only [GFactPattern.eval, GFact.mapTerms, GFact.ProtoFact.injEq] at this
+    simp only [GFact.eval, GFact.mapTerms, GFact.ProtoFact.injEq] at this
     simpa using congrArg List.length this.2
   refine ⟨bs[i]'(hlen ▸ hi), List.getElem_mem _, Carries.of_evalT (fun θ => ?_) hct⟩
   have := hθ θ
-  simp only [GFactPattern.eval, GFact.mapTerms, GFact.ProtoFact.injEq, List.map_map] at this
+  simp only [GFact.eval, GFact.mapTerms, GFact.ProtoFact.injEq, List.map_map] at this
   have := congrArg (·[i]?) this.2
   simp only [List.getElem?_map, List.getElem?_eq_getElem hi,
     List.getElem?_eq_getElem (hlen ▸ hi), Option.map_some, Option.some.injEq,

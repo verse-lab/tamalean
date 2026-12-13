@@ -137,7 +137,7 @@ def TraceFormula.toNNF (positive : Bool) : TraceFormula Sig → NNFFormula Sig
 -- Destructors in a formula
 -- ============================================================================
 
-/-- Every term pattern of the formula is constructor-only (`GTermPattern.constructorOnly`): no
+/-- Every term pattern of the formula is constructor-only (`GTerm.constructorOnly`): no
 destructor symbol in a pattern, nor in a concrete term it holds. -/
 def TraceFormula.constructorOnly : TraceFormula Sig → Bool
   | .tt | .ff | .tLt _ _ | .tEq _ _ => true
@@ -154,8 +154,8 @@ def NNFFormula.constructorOnly : NNFFormula Sig → Bool
   | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => b.constructorOnly
 
 /-- **Every application of the formula is at its symbol's arity**: every action at its action's
-arity, with arguments well formed (`GActionPattern.wellFormed`), and both sides of every equation
-well formed (`GTermPattern.wellFormed`). -/
+arity, with arguments well formed (`GAction.wellFormed`), and both sides of every equation
+well formed (`GTerm.wellFormed`). -/
 def TraceFormula.wellFormed : TraceFormula Sig → Bool
   | .tt | .ff | .tLt _ _ | .tEq _ _ => true
   | .action A _ => A.wellFormed
