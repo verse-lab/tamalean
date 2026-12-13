@@ -343,7 +343,14 @@ def _root_.Tamalean.Core.RedundancyCriteria.checkerData {registry : GRuleRegistr
     [RegistryCarrier registry]
     (R : RedundancyCriteria registry) [e : ReductionEvidence R] : CriteriaData Sig where
   -- boxed, so that the checks the search calls are the patterns' own (`PatternCheck`)
-  patterns := PatternCheck.runs (R.patterns.map fun p => ⟨p.check⟩)
+  patterns := PatternCheck.runs (R.patterns.map fun p => { run := p.check, runAt := p.checkAt })
+  patternsAt := PatternCheck.runsAt (R.patterns.map fun p => { run := p.check, runAt := p.checkAt })
+  patternsAt_any ctx := by
+    simp only [PatternCheck.runs_eq, PatternCheck.runsAt_eq, List.map_map, List.any_map,
+      Function.comp_def]
+    congr 1
+    funext p
+    exact p.checkAt_eq ctx
   transparent := e.transparent
   kuUnique := e.kuUnique
   kdUnique := e.kdUnique

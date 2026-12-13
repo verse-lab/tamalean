@@ -71,6 +71,8 @@ public import Tamalean.Engine.Proof.Uniqueness.Injective
 public import Tamalean.Engine.Proof.Uniqueness.InjectiveMono
 public import Tamalean.Engine.Search.Driver
 public import Tamalean.Engine.Search.Step
+public import Tamalean.Engine.Search.LeafIndex
+public import Tamalean.Engine.Search.LeafIndexReaders
 public import Tamalean.Engine.Search.Elimination
 public import Tamalean.Engine.Search.Goals
 public import Tamalean.Engine.Search.Injective

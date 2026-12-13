@@ -90,6 +90,13 @@ structure ForbiddenPattern (registry : GRuleRegistry Sig) [RegistryCarrier regis
   name : String
   /-- Whether a context has the pattern. -/
   check : Refutation.Checker.Ctx Sig → Bool
+  /-- The same check, given the nodes at each slot (`SlotNodes`), which the search reads off its
+  index of the leaf.  No checker reads it. -/
+  checkAt : Refutation.Checker.SlotNodes Sig → Refutation.Checker.Ctx Sig → Bool :=
+    Refutation.Checker.SlotNodes.ignore check
+  /-- At a context's own nodes (`SlotNodes.of`), it is the check. -/
+  checkAt_eq : ∀ ctx, checkAt (Refutation.Checker.SlotNodes.of ctx) ctx = check ctx := by
+    intros; rfl
   /-- No valid trace meeting `NR` realizes a context that has it. -/
   sound : ∀ {dt : GDetailedTrace Sig}, registry.ValidTrace dt → NR dt → ∀ ctx, check ctx = true →
     Refutation.Checker.CtxRealized registry dt ctx → False
@@ -102,6 +109,8 @@ def ForbiddenPattern.weaken {registry : GRuleRegistry Sig} [RegistryCarrier regi
     where
   name := p.name
   check := p.check
+  checkAt := p.checkAt
+  checkAt_eq := p.checkAt_eq
   sound hv hn := p.sound hv (h _ hn)
 
 /-! ## Redundancy criteria -/

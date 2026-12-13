@@ -390,4 +390,44 @@ theorem Constraint.passes_inf {P Q : ShapeTest Sig} (c : Constraint Sig) :
   | node _ n => exact Node.passes_inf n
   | edge _ _ _ _ | chain _ _ _ _ | last _ => rfl
 
+/-! ## The nodes of a context at each slot -/
+
+/-- **The nodes of a context at each slot, and the terms it logs `KU` of there**, looked up: what
+the forbidden patterns that read a slot's steps read (`ForbiddenPattern.stepCheckAt` and the
+others), given once for a context instead of found by a pass over it at every node.  The search
+keeps them in its index of the leaf (`Search.LeafIndex.slotNodes`). -/
+structure SlotNodes (Sig : GProtocolSignature) where
+  /-- The nodes at the slot, in context order. -/
+  nodesAt : TimeMetaId → List (Node Sig)
+  /-- The terms whose `KU` the context logs at the slot (`KU t @ #j`), in context order. -/
+  loggedKU : TimeMetaId → List Sig.GTermPattern
+
+/-- **The nodes of a context at each slot, and the terms it logs `KU` of there**, by a pass over
+the context. -/
+def SlotNodes.of {Sig : GProtocolSignature} (ctx : Ctx Sig) : SlotNodes Sig :=
+  ⟨fun j => ctx.filterMap fun c => match c with
+    | .node j' n => if j' = j then some n else none
+    | _ => none,
+   fun j => ctx.filterMap fun c => match c with
+    | .formula (.atom true (.action (.KU t) s)) => if s = j then some t else none
+    | _ => none⟩
+
+/-- **A check of a context that does not read the nodes at each slot**: the default of a pattern's
+check given them.  Not inlined, so that a module that is not precompiled stores this engine
+function, not a lambda of its own, for the search to call (`tamalean.searchCompiled`). -/
+@[noinline] def SlotNodes.ignore {Sig : GProtocolSignature} (f : Ctx Sig → Bool) :
+    SlotNodes Sig → Ctx Sig → Bool :=
+  fun _ ctx => f ctx
+
+/-- `SlotNodes.ignore` on each check, mapped by compiled code. -/
+@[noinline] def SlotNodes.ignoreAll {Sig : GProtocolSignature} (fs : List (Ctx Sig → Bool)) :
+    List (SlotNodes Sig → Ctx Sig → Bool) :=
+  fs.map SlotNodes.ignore
+
+/-- The checks that do not read the nodes at each slot accept what the checks accept. -/
+theorem SlotNodes.any_ignoreAll {Sig : GProtocolSignature} (fs : List (Ctx Sig → Bool))
+    (f : SlotNodes Sig) (ctx : Ctx Sig) :
+    ((SlotNodes.ignoreAll fs).any fun p => p f ctx) = fs.any fun p => p ctx := by
+  simp [SlotNodes.ignoreAll, SlotNodes.ignore, Function.comp_def]
+
 end Tamalean.Core.Refutation.Checker

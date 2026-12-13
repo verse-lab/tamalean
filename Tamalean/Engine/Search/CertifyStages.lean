@@ -70,7 +70,7 @@ def certifyStaged (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (lemmas : List (ReusableLemma registry)) (fuel : Nat) (ctx : Ctx Sig)
     (raise : String) (want : Option (Wanted Sig)) (probablyFalse : List String) :
     CertifyStaged :=
-  let X := StateSpec.none registry D
+  let X := StateSpec.indexed registry D
   let S := X.start (Supply.ofCtx ctx) ctx {}
   match goUntil X (leafTake registry D want) none fuel S (decideStep X S) with
   | .error (_, w) =>
@@ -95,7 +95,7 @@ settled and encoded when it is asked for (`settledPlan`). -/
 def allTracesStaged (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (lemmas : List (ReusableLemma registry)) (fuel : Nat) (ctx : Ctx Sig)
     (raise : String) (probablyFalse : List String) : CertifyStaged :=
-  let X := StateSpec.none registry D
+  let X := StateSpec.indexed registry D
   let S := X.start (Supply.ofCtx ctx) ctx {}
   match goUntil X firstLeafStop none fuel S (decideStep X S) with
   | .error (l, ()) =>

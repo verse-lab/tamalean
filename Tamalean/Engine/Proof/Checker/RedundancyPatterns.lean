@@ -54,6 +54,8 @@ lambda, interpreted where the module is not precompiled.  The engine unboxes the
 (`PatternCheck.runs`, `anyCheck`). -/
 structure PatternCheck (Sig : GProtocolSignature) where
   run : Ctx Sig → Bool
+  /-- The same check, given the nodes at each slot (`SlotNodes`). -/
+  runAt : SlotNodes Sig → Ctx Sig → Bool := SlotNodes.ignore run
 
 /-- The checks in the boxes, read by the engine's compiled code. -/
 @[noinline] def PatternCheck.runs {Sig : GProtocolSignature} (cs : List (PatternCheck Sig)) :
@@ -62,6 +64,14 @@ structure PatternCheck (Sig : GProtocolSignature) where
 
 @[simp] theorem PatternCheck.runs_eq {Sig : GProtocolSignature} (cs : List (PatternCheck Sig)) :
     PatternCheck.runs cs = cs.map (·.run) := rfl
+
+/-- The checks given the nodes at each slot, in the boxes, read by the engine's compiled code. -/
+@[noinline] def PatternCheck.runsAt {Sig : GProtocolSignature} (cs : List (PatternCheck Sig)) :
+    List (SlotNodes Sig → Ctx Sig → Bool) :=
+  cs.map (·.runAt)
+
+@[simp] theorem PatternCheck.runsAt_eq {Sig : GProtocolSignature} (cs : List (PatternCheck Sig)) :
+    PatternCheck.runsAt cs = cs.map (·.runAt) := rfl
 
 end Tamalean.Core.Refutation.Checker
 
@@ -87,6 +97,14 @@ def conclusionsAt (ctx : Ctx Sig) (j : TimeMetaId) : List (GFactPattern Sig) :=
     | .node j' n => if j' = j then n.conclusions else []
     | _ => []
 
+/-- `premisesAt`, from the nodes at the slot (`SlotNodes`). -/
+def premisesIn (f : SlotNodes Sig) (j : TimeMetaId) : List (GFactPattern Sig) :=
+  (f.nodesAt j).flatMap (·.consumed)
+
+/-- `conclusionsAt`, from the nodes at the slot (`SlotNodes`). -/
+def conclusionsIn (f : SlotNodes Sig) (j : TimeMetaId) : List (GFactPattern Sig) :=
+  (f.nodesAt j).flatMap (·.conclusions)
+
 /-- A shape of steps: a rule, with premise and conclusion patterns. -/
 abbrev StepShape (Sig : GProtocolSignature) :=
   GLawfulProtocolRule Sig → List (GFactPattern Sig) → List (GFactPattern Sig) → Bool
@@ -108,6 +126,16 @@ substitution, and once. -/
     | .node j n =>
         bad (fun p => resolveNorm T defs.get p) n.rule (premisesAt ctx j)
           (conclusionsAt ctx j)
+    | _ => false
+
+/-- **`resolvedStepCheck`, the nodes at a slot looked up** (`SlotNodes`). -/
+@[noinline] def resolvedStepCheckAt (T : GTheory Sig) (bad : ResolvedStepShape Sig)
+    (f : SlotNodes Sig) (ctx : Ctx Sig) : Bool :=
+  let ex := ctx.expand
+  let defs : Thunk (List (TermMetaId × Sig.GTermPattern)) := Thunk.mk fun _ => ctxDefs T ex
+  ctx.any fun c => match c with
+    | .node j n =>
+        bad (fun p => resolveNorm T defs.get p) n.rule (premisesIn f j) (conclusionsIn f j)
     | _ => false
 
 /-- The metavariables a context makes public constants: those with a condition `isConst ?m`, as
@@ -181,6 +209,23 @@ rule that logs a `KU` only, and once. -/
             (decide (e.1 = res t) && off e.2) || (decide (e.2 = res t) && off e.1)
     | _ => false
 
+/-- **`resolvedLogCheck`, the terms logged at a slot looked up** (`SlotNodes.loggedKU`). -/
+@[noinline] def resolvedLogCheckAt (T : GTheory Sig) (rule : GLawfulProtocolRule Sig → Bool)
+    (bad : SortedTermShape Sig) (f : SlotNodes Sig) (ctx : Ctx Sig) : Bool :=
+  let ex := ctx.expand
+  let defs : Thunk (List (TermMetaId × Sig.GTermPattern)) := Thunk.mk fun _ => ctxDefs T ex
+  let res := fun p => resolveNorm T defs.get p
+  let sorted : Thunk (List Sig.GTermPattern) := Thunk.mk fun _ => (sortedTerms ex).map res
+  let eqs : Thunk (List (Sig.GTermPattern × Sig.GTermPattern)) :=
+    Thunk.mk fun _ => (ctxEqPairs T ex).map fun e => (res e.1, res e.2)
+  let off := fun p => bad (fun q => sorted.get.contains q) p
+  ctx.any fun c => match c with
+    | .node j n =>
+        rule n.rule && (f.loggedKU j).any fun t =>
+          off (res t) || eqs.get.any fun e =>
+            (decide (e.1 = res t) && off e.2) || (decide (e.2 = res t) && off e.1)
+    | _ => false
+
 /-- A shape of nodes read after a context's definitions: it is given their substitution, to apply
 to the patterns its test depends on, and the test of the terms the context sorts. -/
 abbrev ResolvedNodeShape (Sig : GProtocolSignature) :=
@@ -224,6 +269,19 @@ conclusions of the context's nodes at its slot, `bad` accepts. -/
     | .node j n => bad n.rule (premisesAt ctx j) (conclusionsAt ctx j)
     | _ => false
 
+/-- **`edgeCheck`, the nodes at the two ends looked up** (`SlotNodes`). -/
+@[noinline] def edgeCheckAt (bad : EdgeShape Sig) (f : SlotNodes Sig) (ctx : Ctx Sig) : Bool :=
+  ctx.any fun c => match c with
+    | .edge s k t l => (f.nodesAt s).any fun n₁ => (f.nodesAt t).any fun n₂ =>
+        bad (n₁.rule, k) (n₂.rule, l)
+    | _ => false
+
+/-- **`stepCheck`, the nodes at a slot looked up** (`SlotNodes`). -/
+@[noinline] def stepCheckAt (bad : StepShape Sig) (f : SlotNodes Sig) (ctx : Ctx Sig) : Bool :=
+  ctx.any fun c => match c with
+    | .node j n => bad n.rule (premisesIn f j) (conclusionsIn f j)
+    | _ => false
+
 /-- **The check of a forbidden fact**: the context has a node with a premise `bad` accepts. -/
 @[noinline] def factCheck (bad : GFactPattern Sig → Bool) (ctx : Ctx Sig) : Bool :=
   ctx.any fun c => match c with
@@ -248,10 +306,24 @@ expansion) at which it has nodes whose steps `bad` accepts together, the earlier
         | _ => false
     | _ => false
 
+/-- **`pairCheck`, the nodes at the two slots looked up** (`SlotNodes`). -/
+@[noinline] def pairCheckAt (bad : PairShape Sig) (f : SlotNodes Sig) (ctx : Ctx Sig) : Bool :=
+  ctx.expand.any fun c => match c with
+    | .formula (.atom true (.tLt i j)) =>
+        (f.nodesAt i).any fun n₁ => (f.nodesAt j).any fun n₂ =>
+          bad (n₁.rule, premisesIn f i, conclusionsIn f i)
+            (n₂.rule, premisesIn f j, conclusionsIn f j)
+    | _ => false
+
 /-- **The check of several patterns**: one of `checks` accepts the context.  The checks come
 boxed (`PatternCheck`), as a module that is not precompiled reads them off its patterns. -/
 @[noinline] def anyCheck (checks : List (PatternCheck Sig)) (ctx : Ctx Sig) : Bool :=
   checks.any (·.run ctx)
+
+/-- `anyCheck`, each check given the nodes at each slot (`PatternCheck.runAt`). -/
+@[noinline] def anyCheckAt (checks : List (PatternCheck Sig)) (f : SlotNodes Sig) (ctx : Ctx Sig) :
+    Bool :=
+  checks.any (·.runAt f ctx)
 
 end ForbiddenPattern
 

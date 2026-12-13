@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Engine.Search.Driver
+public import Tamalean.Engine.Search.LeafIndexReaders
 
 /-!
 # The search's step, shaped like Tamarin's
@@ -45,7 +45,11 @@ specification, with a lemma that, under the invariant, it answers what today's f
 context answers; its default is today's function.  So the checker and the completeness proofs read
 the context only, and the search can carry from one step to the next what it would otherwise
 compute again, field by field.  Today's search is the specification with no fields
-(`StateSpec.none`).
+(`StateSpec.none`).  The search `certify` runs carries an index of the leaf (`StateSpec.indexed`,
+`LeafIndex.lean`): the classes of its slots, its nodes and the terms it logs `KU` of by slot,
+which the collision moves, the leaf test and the forbidden patterns look up instead of finding
+them by a pass over the context; it answers what today's search answers (`goUntil_indexed`, in
+`Core/Search/Driver.lean`).
 
 **The driver** (`goUntil`, `goUntilTree`, `goUntilTreeCases`) takes steps depth first: at a state
 it asks the step, and where the step takes a move it charges the move's fuel (`Memo.freeStep`,
@@ -163,6 +167,13 @@ structure SearchState (Sig : GProtocolSignature) (T : Type) where
 @[expose] def SearchState.leaf {T : Type} (S : SearchState Sig T) : OpenLeaf Sig :=
   { next := S.next, ctx := S.ctx, memo := S.memo, fuelOut := false }
 
+/-- **The leaf test a step asks before each move inside it**: the leaf closer and the forbidden
+patterns of the criteria (`leafCloses`, `patternCloses`), the cheap part of the contradiction test
+(`Search.contradiction?`), without the closing suffix. -/
+@[expose] def closesInside (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) {T : Type} (S : SearchState Sig T) : Bool :=
+  leafCloses registry S.ctx || patternCloses D S.ctx
+
 /-- **What the search carries beyond the context, and the callees that read it**, with the
 registry and the criteria's data `D`:
 * the fields' type `T`, their value at the root (`root`) and at each case of a move (`update`, from
@@ -173,8 +184,9 @@ registry and the criteria's data `D`:
 * each callee that may read the fields, with a lemma that, under the invariant, it answers what
   today's function of the context answers: the contradiction test (`contradiction?`), the move of
   the simplification tiers (`simplification?`, with the definitions a round of substitutions takes
-  after it), and the open goals in the heuristic's order
-  (`rankedGoals`).  Their defaults are today's functions, whose lemmas are `rfl`.
+  after it), the open goals in the heuristic's order (`rankedGoals`), and the leaf test a step
+  asks before each move inside it (`closesInside`).  Their defaults are today's functions, whose
+  lemmas are `rfl`.
 So a new field is its type, its value at the root, its update, the proof that they keep the
 invariant, and the callee that reads it, with its lemma; the driver and its proofs stay as they
 are. -/
@@ -213,16 +225,20 @@ structure StateSpec (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   simplification? : SearchState Sig T →
       Option ((Reduction Sig × List (Supply × Ctx Sig)) × List (TermMetaId × Sig.GTermPattern)) :=
     fun S => simplificationRound? registry D S.ctx S.memo S.next
-  /-- Its move is today's. -/
+  /-- It is today's, with the definitions after its move. -/
   simplification?_eq : ∀ S, Inv S →
-    (simplification? S).map (·.1) = simplificationMove? registry D S.ctx S.memo S.next := by
-    intros; exact simplificationRound?_fst ..
+    simplification? S = simplificationRound? registry D S.ctx S.memo S.next := by intros; rfl
   /-- The open goals at the state, as goal moves, in the heuristic's order, group by group. -/
   rankedGoals : SearchState Sig T → List (Thunk (List (GoalMove Sig))) :=
     fun S => goalGroups registry D S.ctx S.memo S.next
   /-- They are today's. -/
   rankedGoals_eq : ∀ S, Inv S →
     rankedGoals S = goalGroups registry D S.ctx S.memo S.next := by intros; rfl
+  /-- The leaf test a step asks before each move inside it (`Red.applyInside`). -/
+  closesInside : SearchState Sig T → Bool := fun S => Search.closesInside registry D S
+  /-- It is today's. -/
+  closesInside_eq : ∀ S, Inv S → closesInside S = Search.closesInside registry D S := by
+    intros; rfl
 
 /-- **Today's search carries nothing beyond the context**: the specification with no fields. -/
 @[expose] def StateSpec.none (registry : GRuleRegistry Sig) [RegistryCarrier registry]
@@ -234,6 +250,52 @@ structure StateSpec (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   Inv _ := True
   inv_root _ _ _ := trivial
   inv_update _ _ _ _ _ _ _ := trivial
+
+/-- **The search with the leaf's index** (`LeafIndex`): the classes of the context's slots, its
+nodes by slot and the terms it logs `KU` of by slot, carried from state to state, the new
+constraints of a case inserted where it extends its move's context (`LeafIndex.after`).  The
+invariant: the field is the index of the context (`LeafIndex.build`), which every update keeps
+(`LeafIndex.after_build`), whatever the move.  The contradiction test, the move of the
+simplification tiers and the leaf test before each move inside a step read it
+(`contradictionIdx?`, `simplificationRoundIdx?`, `closesInsideIdx`): the collision moves, the
+leaf closer's tests of slot classes and the forbidden patterns.  Each answers what today's
+function answers (`LeafIndexReaders.lean`). -/
+@[expose] def StateSpec.indexed (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) :
+    StateSpec registry D where
+  T := LeafIndex Sig
+  root _ ctx _ := LeafIndex.build ctx
+  update S r _ c := S.extra.after S.ctx r c.2
+  Inv S := S.extra = LeafIndex.build S.ctx
+  inv_root _ _ _ := rfl
+  inv_update S r _ c h _ _ := by
+    show S.extra.after S.ctx r c.2 = LeafIndex.build c.2
+    rw [h]
+    exact LeafIndex.after_build _ _ _
+  contradiction? S := contradictionIdx? registry D S.extra S.next S.ctx
+  contradiction?_eq S h := by
+    show contradictionIdx? registry D S.extra S.next S.ctx = _
+    rw [show S.extra = _ from h, contradictionIdx?_build]
+  simplification? S := simplificationRoundIdx? registry D S.extra S.ctx S.memo S.next
+  simplification?_eq S h := by
+    show simplificationRoundIdx? registry D S.extra S.ctx S.memo S.next = _
+    rw [show S.extra = _ from h, simplificationRoundIdx?_build]
+  closesInside S := closesInsideIdx registry D S.extra S.ctx
+  closesInside_eq S h := by
+    show closesInsideIdx registry D S.extra S.ctx = _
+    rw [show S.extra = _ from h, closesInsideIdx_build]
+    rfl
+
+/-- **Every update keeps the index's invariant**, whatever the move and the bookkeeping. -/
+theorem StateSpec.indexed_inv {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} (S : SearchState Sig (StateSpec.indexed registry D).T)
+    (r : Reduction Sig) (memo : Memo Sig) (c : Supply × Ctx Sig) (memo' : Memo Sig)
+    (h : (StateSpec.indexed registry D).Inv S) :
+    (StateSpec.indexed registry D).Inv
+      ⟨c.1, c.2, memo', (StateSpec.indexed registry D).update S r memo c⟩ := by
+  show S.extra.after S.ctx r c.2 = LeafIndex.build c.2
+  rw [show S.extra = _ from h]
+  exact LeafIndex.after_build _ _ _
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D : CriteriaData Sig}
 
@@ -281,18 +343,20 @@ callee after a move needs of the case it is grafted at. -/
 @[expose] def Red.atCase {T α : Type} (k : SearchState Sig T → Red Sig T α) : Red Sig T α :=
   fun S => k S S
 
-/-- **The leaf test a step asks before each move inside it**: the leaf closer and the forbidden
-patterns of the criteria (`leafCloses`, `patternCloses`), the cheap part of the contradiction test
-(`Search.contradiction?`), without the closing suffix. -/
-@[expose] def closesInside {T : Type} (S : SearchState Sig T) : Bool :=
-  leafCloses registry S.ctx || patternCloses D S.ctx
-
 /-- **A move inside a step, then `k`**: closed where the leaf test closes the state
-(`closesInside`), by the leaf closer's plan, which is what the contradiction test gives there;
-else the move `m`, then `k` at each of its cases. -/
+(`StateSpec.closesInside`), by the leaf closer's plan, which is what the contradiction test gives
+there; else the move `m`, then `k` at each of its cases. -/
 @[expose] def Red.applyInside {α : Type} (X : StateSpec registry D)
     (m : Reduction Sig × List (Supply × Ctx Sig)) (k : Red Sig X.T α) : Red Sig X.T α := fun S =>
-  if closesInside (registry := registry) (D := D) S then .closed (.close .contra)
+  if X.closesInside S then .closed (.close .contra)
+  else (Red.apply X m *> k) S
+
+/-- **A substitution of a round, then `k`**: `Red.applyInside` with today's leaf test
+(`closesInside`), which a round as one move asks at the contexts it passes through, where it
+keeps no state (`roundGo`). -/
+@[expose] def Red.applyInRound {α : Type} (X : StateSpec registry D)
+    (m : Reduction Sig × List (Supply × Ctx Sig)) (k : Red Sig X.T α) : Red Sig X.T α := fun S =>
+  if closesInside registry D S then .closed (.close .contra)
   else (Red.apply X m *> k) S
 
 /-! ## The step -/
@@ -446,7 +510,7 @@ metavariable is not among those the round may find pending (`live`, `roundLive`)
 at the first that it cannot read where `ctx₀` has it, or whose substitution costs fuel.  Tamarin's
 simplifier applies its whole substitution before it looks at the system again (`substSystem`,
 `Reduction.hs:569`, in `simplifySystem`, `Simplify.hs:83`); the round takes it one definition at a
-time, and asks the leaf test before each substitution (`Red.applyInside`), so that a case the
+time, and asks the leaf test before each substitution (`Red.applyInRound`), so that a case the
 substitutions so far close ends there, closed, instead of taking the rest of the round; `k` goes on
 at each case the round leaves, with the step's own equations `eqs` rewritten by the round's
 substitutions (`substEqs`). -/
@@ -462,7 +526,7 @@ substitutions (`substEqs`). -/
       | .skip => substRound X ctx₀ k live eqs ds S
       | .move m =>
           if S.memo.freeStep S.ctx m.1 then
-            Red.applyInside X m (substRound X ctx₀ k (live ++ substMetas m.1)
+            Red.applyInRound X m (substRound X ctx₀ k (live ++ substMetas m.1)
               (substEqs registry.theory m.1 eqs) ds) S
           else k eqs S
 
@@ -591,7 +655,7 @@ substitution starts a round, taken as one move with the definitions `rest` after
     (k : List (Constraint Sig) → Red Sig X.T α) (eqs : List (Constraint Sig))
     (m : Reduction Sig × List (Supply × Ctx Sig)) (rest : List (TermMetaId × Sig.GTermPattern)) :
     Steps Sig (α × SearchState Sig X.T) :=
-  if closesInside (registry := registry) (D := D) S then .closed (.close .contra) else
+  if X.closesInside S then .closed (.close .contra) else
   if m.1.isSubstitute then
     roundFirst X S.ctx k (roundLive S.ctx rest) (substEqs registry.theory m.1 eqs) m rest S
   else
@@ -791,7 +855,7 @@ theorem roundGo_eq {α : Type} (X : StateSpec registry D) (ctx₀ : Ctx Sig)
         rw [hfree]
         split
         · rename_i hf
-          unfold Red.applyInside closesInside
+          unfold Red.applyInRound closesInside
           by_cases hcl : (leafCloses registry (roundState X S₀ done).ctx ||
               patternCloses D (roundState X S₀ done).ctx) = true
           · simp only [hcl, ↓reduceIte]
@@ -866,6 +930,17 @@ theorem simpMove_eq {α : Type} (X : StateSpec registry D) (S : SearchState Sig 
     simp only [Red.atCase, stepEqsAfter]
   · rfl
 
+/-- **A substitution of a round leaves open what the move, then `k`, leaves open**: where the leaf
+test closes the state, it leaves nothing open. -/
+theorem Red.applyInRound_allOpen {α : Type} {X : StateSpec registry D}
+    {m : Reduction Sig × List (Supply × Ctx Sig)} {k : Red Sig X.T α} {S : SearchState Sig X.T}
+    {P : α × SearchState Sig X.T → Prop} (h : ((Red.apply X m *> k) S).AllOpen P) :
+    (Red.applyInRound X m k S).AllOpen P := by
+  unfold Red.applyInRound
+  split
+  · exact .closed
+  · exact h
+
 /-- **A move inside a step leaves open what the move, then `k`, leaves open**: where the leaf test
 closes the state, it leaves nothing open. -/
 theorem Red.applyInside_allOpen {α : Type} {X : StateSpec registry D}
@@ -923,7 +998,7 @@ theorem substRound_allOpen {α : Type} (X : StateSpec registry D) (ctx₀ : Ctx 
       · exact substRound_allOpen X ctx₀ k hk live eqs ds S
       · split
         · rename_i m _ hf
-          refine Red.applyInside_allOpen ?_
+          refine Red.applyInRound_allOpen ?_
           rw [Red.apply_seqRight]
           refine .reduce fun t ht => ?_
           obtain ⟨c, -, rfl⟩ := List.mem_map.mp ht
@@ -1229,14 +1304,15 @@ def synthPlan? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) : Option (Plan Sig) :=
   (synthPlanE registry D fuel ctx).toOption
 
-/-- **The search `certify` and `certify_all_traces` run** (`goUntil`), over today's state, from the
-empty memo and the context's ceilings, as `synthPlanE` starts: the first leaf with no move that
-`take` takes, with what it gives; else `synthPlanE`'s answer (`synthPlanUntil_eq`, in
-`Core/Search/Driver.lean`). -/
+/-- **The search `certify` and `certify_all_traces` run** (`goUntil`), over the state with the
+leaf's index (`StateSpec.indexed`), from the empty memo and the context's ceilings, as `synthPlanE`
+starts: the first leaf with no move that `take` takes, with what it gives; else `synthPlanE`'s
+answer (`synthPlanUntil_eq`, in `Core/Search/Driver.lean`, through `goUntil_indexed`: the index
+changes no answer). -/
 @[expose] def synthPlanUntil {α : Type} (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (take : OpenLeaf Sig → Option α) (fuel : Nat) (ctx : Ctx Sig) :
     Except (OpenLeaf Sig × α) (Except (List (OpenLeaf Sig)) (Plan Sig)) :=
-  let X := StateSpec.none registry D
+  let X := StateSpec.indexed registry D
   let S := X.start (Supply.ofCtx ctx) ctx {}
   (goUntil X take none fuel S (decideStep X S)).map
     (·.1.map fun p => settleChain registry D (Supply.ofCtx ctx) ctx p.get)

@@ -10,9 +10,10 @@ The search is one driver (`goUntil`, in `Engine/Search/Step.lean`), which takes 
 Tamarin's and stops at the first leaf with no move that its stop takes; the plan search is the
 driver with a stop that never fires (`goGreedy`, `synthPlanE`), and the statements here are about
 it.  Where the stop fires nowhere, the driver answers what the plan search answers (`goUntil_eq`,
-`synthPlanUntil_eq`), so they are about the search `certify` runs (`synthPlanUntil`) too, and
-about the one a tactic that builds no trace runs on a lemma (`certify_all_traces`, and `certify`
-where it asks for no attack), which stops at the first leaf with no move
+`synthPlanUntil_eq`), so they are about the search `certify` runs (`synthPlanUntil`, which carries
+the leaf's index and answers what the search over today's state answers, `goUntil_indexed`) too,
+and about the one a tactic that builds no trace runs on a lemma (`certify_all_traces`, and
+`certify` where it asks for no attack), which stops at the first leaf with no move
 (`synthPlanUntil_firstLeafStop`).
 
 `certify`'s search (`synthPlanE`) is a total function: each step's move goes down in its fuel, and
@@ -392,6 +393,14 @@ theorem decideOpen_toStep {X : StateSpec registry D} {S : SearchState Sig X.T}
           obtain ⟨r, cases⟩ := m
           rfl
 
+/-- **The move of the simplification tiers at a state is today's**, where the state has the
+invariant of its specification. -/
+theorem StateSpec.simplification?_fst (X : StateSpec registry D) (S : SearchState Sig X.T)
+    (h : X.Inv S) :
+    (X.simplification? S).map (·.1) = simplificationMove? registry D S.ctx S.memo S.next := by
+  rw [X.simplification?_eq S h]
+  exact simplificationRound?_fst ..
+
 /-- **What the step finds at a state is the model's step** (`searchStep`), where the state has the
 invariant of its specification. -/
 theorem decideStep_toStep {X : StateSpec registry D} {S : SearchState Sig X.T} (h : X.Inv S) :
@@ -402,7 +411,7 @@ theorem decideStep_toStep {X : StateSpec registry D} {S : SearchState Sig X.T} (
       have hc' := hc
       rw [X.contradiction?_eq S h] at hc'
       simp [searchStep, hc', Decision.toStep]
-  | none => exact decideOpen_toStep h hc (X.simplification?_eq S h)
+  | none => exact decideOpen_toStep h hc (X.simplification?_fst S h)
 
 /-- **A move of the simplification tiers whose data pass the search's tests** is a move the search
 may take (`acceptedMoves`): the only one. -/
@@ -553,13 +562,29 @@ theorem Steps.Sound.of_round {X : StateSpec registry D} {S : SearchState Sig X.T
   subst ht
   exact hk _ (X.inv_update S m.1 m.2 c h (.inr hm) (List.mem_of_getElem? hc))
 
-/-- **A move inside a step, then `k`, is a tree of the model** where the move, then `k`, is one:
-where the leaf test closes the state (`closesInside`), the model's step closes it there, by the same
-plan, as the contradiction test asks the same first (`contradiction?`). -/
+/-- **A move inside a step, then `k`, is a tree of the model** where the move, then `k`, is one, at
+a state with the invariant: where the leaf test closes the state (`StateSpec.closesInside`, today's
+`closesInside` there), the model's step closes it there, by the same plan, as the contradiction
+test asks the same first (`contradiction?`). -/
 theorem Steps.Sound.applyInside {X : StateSpec registry D} {S : SearchState Sig X.T}
     {m : Reduction Sig × List (Supply × Ctx Sig)} {k : Red Sig X.T (Decision Sig)}
+    (hi : X.Inv S)
     (h : ((Red.apply X m *> k) S).Sound X S) : (Red.applyInside X m k S).Sound X S := by
   unfold Red.applyInside
+  split
+  · rename_i hc
+    rw [X.closesInside_eq S hi] at hc
+    have hc' : (leafCloses registry S.ctx || patternCloses D S.ctx) = true := hc
+    exact .closed (by simp [searchStep, contradiction?, hc'])
+  · exact h
+
+/-- **A substitution of a round, then `k`, is a tree of the model** where the substitution, then
+`k`, is one: where today's leaf test closes the state (`closesInside`), the model's step closes it
+there. -/
+theorem Steps.Sound.applyInRound {X : StateSpec registry D} {S : SearchState Sig X.T}
+    {m : Reduction Sig × List (Supply × Ctx Sig)} {k : Red Sig X.T (Decision Sig)}
+    (h : ((Red.apply X m *> k) S).Sound X S) : (Red.applyInRound X m k S).Sound X S := by
+  unfold Red.applyInRound
   split
   · rename_i hc
     have hc' : (leafCloses registry S.ctx || patternCloses D S.ctx) = true := hc
@@ -585,7 +610,7 @@ theorem substRound_sound (X : StateSpec registry D) (ctx₀ : Ctx Sig)
       · exact substRound_sound X ctx₀ hk live eqs ds S h
       · rename_i m hm
         split
-        · exact .applyInside (.of_round h (roundMove?_move hm) fun S' h' =>
+        · exact .applyInRound (.of_round h (roundMove?_move hm) fun S' h' =>
             substRound_sound X ctx₀ hk _ _ ds S' h')
         · exact hk eqs S h
 
@@ -612,9 +637,9 @@ and leaves it open with the model's step there. -/
 theorem simplifyN_sound (X : StateSpec registry D) (paid : Bool) :
     ∀ (n : Nat) (eqs : List (Constraint Sig)) (src : Bool) (S : SearchState Sig X.T),
       X.Inv S → (simplifyN X paid n eqs src S).Sound X S
-  | 0, _, _, S, h => settleWith_sound h (X.simplification?_eq S h)
+  | 0, _, _, S, h => settleWith_sound h (X.simplification?_fst S h)
   | n + 1, eqs, src, S, h => by
-      have hs := X.simplification?_eq S h
+      have hs := X.simplification?_fst S h
       simp only [simplifyN]
       split
       · rename_i m rest hm
@@ -624,7 +649,7 @@ theorem simplifyN_sound (X : StateSpec registry D) (paid : Bool) :
           rw [Memo.freeStepFast_eq] at hf
           rw [simpMove_eq X S _ eqs m rest (Bool.and_eq_true _ _ ▸ hf).2]
           simp only [Bool.and_eq_true] at hf
-          exact .applyInside (.of_move h (mem_acceptedMoves_of_simplification hs.symm hf.1)
+          exact .applyInside h (.of_move h (mem_acceptedMoves_of_simplification hs.symm hf.1)
             fun c _ h' => by
               simp only [Red.atCase]
               exact substRound_sound X _ (fun eqs' S'' h'' => simplifyN_sound X paid n eqs' src
@@ -638,7 +663,7 @@ theorem simplifyN_sound (X : StateSpec registry D) (paid : Bool) :
             cases paid
             · simp at hu
             · simpa using hu
-          exact .applyInside (.of_move h (mem_acceptedMoves_of_unifyMove hs.symm hu')
+          exact .applyInside h (.of_move h (mem_acceptedMoves_of_unifyMove hs.symm hu')
             fun c _ h' => by
               simp only [Red.atCase]
               exact simplifyN_sound X paid n _ src _ h')
@@ -1748,6 +1773,367 @@ decreasing_by
         (by simp only [List.cons.sizeOf_spec]; omega)))
 end
 
+/-! ## A state that refines today's: the same search
+
+A specification whose fields answer what today's functions answer under its invariant
+(`StateSpec`), and whose every update keeps the invariant, searches as today's search does: its
+step's trees are today's, with its fields at their open cases, and the driver gives the same
+answer, plan or leaves (`goUntil_erase`, `goUntil_start`).  The search `certify` runs carries the
+leaf's index (`StateSpec.indexed`, `synthPlanUntil`), and so answers what the search over today's
+state answers (`goUntil_indexed`). -/
+
+section Refines
+
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D : CriteriaData Sig}
+
+/-- **The state with the fields of `X` dropped**: a state of today's search. -/
+@[expose] def StateSpec.toNone (X : StateSpec registry D) (S : SearchState Sig X.T) :
+    SearchState Sig (StateSpec.none registry D).T :=
+  ⟨S.next, S.ctx, S.memo, ()⟩
+
+/-- **Two trees of a step are one**, but for the states at their open cases, related by `R`: the
+same reductions, at the same contexts, with the same cases, and the same closed cases. -/
+inductive Steps.Rel {σ τ : Type} (R : σ → τ → Prop) : Steps Sig σ → Steps Sig τ → Prop
+  | «open» {s : σ} {t : τ} : R s t → Steps.Rel R (.open s) (.open t)
+  | closed (p : Plan Sig) : Steps.Rel R (.closed p) (.closed p)
+  | reduce {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
+      {subs : List (Steps Sig σ)} {subs' : List (Steps Sig τ)} :
+      subs.length = subs'.length →
+      (∀ (i : Nat) (t : Steps Sig σ) (t' : Steps Sig τ), subs[i]? = some t →
+        subs'[i]? = some t' → Steps.Rel R t t') →
+      Steps.Rel R (.reduce next ctx r cases subs) (.reduce next ctx r cases subs')
+
+/-- **Callees grafted at related open cases** give related trees. -/
+theorem Steps.Rel.bind {σ τ σ' τ' : Type} {R : σ → τ → Prop} {Q : σ' → τ' → Prop}
+    {t : Steps Sig σ} {t' : Steps Sig τ} (h : Steps.Rel R t t') {f : σ → Steps Sig σ'}
+    {g : τ → Steps Sig τ'} (hf : ∀ s s', R s s' → Steps.Rel Q (f s) (g s')) :
+    Steps.Rel Q (t.bind f) (t'.bind g) := by
+  induction h with
+  | «open» hr => exact hf _ _ hr
+  | closed p => exact .closed p
+  | reduce hlen _ ih =>
+      rw [Steps.bind, Steps.bind, Steps.bindList_eq, Steps.bindList_eq]
+      refine .reduce (by simp [hlen]) fun i u u' hu hu' => ?_
+      simp only [List.getElem?_map] at hu hu'
+      obtain ⟨v, hv, rfl⟩ := Option.map_eq_some_iff.mp hu
+      obtain ⟨v', hv', rfl⟩ := Option.map_eq_some_iff.mp hu'
+      exact ih i v v' hv hv'
+
+/-- **A state of `X` and today's state it refines**, with a value each: the same value, the same
+state but for the fields, and the invariant. -/
+@[expose] def Refines (X : StateSpec registry D) {α : Type} (p : α × SearchState Sig X.T)
+    (q : α × SearchState Sig (StateSpec.none registry D).T) : Prop :=
+  p.1 = q.1 ∧ q.2 = X.toNone p.2 ∧ X.Inv p.2
+
+/-- **A callee of `X` and today's callee**, at a state with the invariant and today's state it
+refines, give related trees. -/
+@[expose] def RedRefines (X : StateSpec registry D) {α : Type} (k : Red Sig X.T α)
+    (k' : Red Sig (StateSpec.none registry D).T α) : Prop :=
+  ∀ S, X.Inv S → Steps.Rel (Refines X) (k S) (k' (X.toNone S))
+
+/-- **Every update keeps the invariant of `X`**, whatever the move and the bookkeeping. -/
+@[expose] def StateSpec.KeepsInv (X : StateSpec registry D) : Prop :=
+  ∀ (S : SearchState Sig X.T) (r : Reduction Sig) (memo : Memo Sig) (c : Supply × Ctx Sig)
+    (memo' : Memo Sig), X.Inv S → X.Inv ⟨c.1, c.2, memo', X.update S r memo c⟩
+
+variable (X : StateSpec registry D) (hX : X.KeepsInv)
+include hX
+
+/-- **A move, then related callees.** -/
+theorem RedRefines.apply {α : Type} {k : Red Sig X.T α}
+    {k' : Red Sig (StateSpec.none registry D).T α}
+    (hk : RedRefines X k k') (m : Reduction Sig × List (Supply × Ctx Sig)) :
+    RedRefines X (Red.apply X m *> k) (Red.apply (StateSpec.none registry D) m *> k') := by
+  intro S h
+  rw [Red.apply_seqRight X m k S, Red.apply_seqRight (StateSpec.none registry D) m k' (X.toNone S)]
+  refine .reduce (by simp) fun i t t' ht ht' => ?_
+  simp only [List.getElem?_map] at ht ht'
+  obtain ⟨c, hc, rfl⟩ := Option.map_eq_some_iff.mp ht
+  rw [hc] at ht'
+  cases ht'
+  exact hk _ (hX _ _ _ _ _ h)
+
+/-- **A move inside a step, then related callees.** -/
+theorem RedRefines.applyInside {α : Type} {k : Red Sig X.T α}
+    {k' : Red Sig (StateSpec.none registry D).T α}
+    (hk : RedRefines X k k') (m : Reduction Sig × List (Supply × Ctx Sig)) :
+    RedRefines X (Red.applyInside X m k) (Red.applyInside (StateSpec.none registry D) m k') := by
+  intro S h
+  unfold Red.applyInside
+  by_cases hc : closesInside registry D S = true
+  · have hc₁ : X.closesInside S = true := (X.closesInside_eq S h).trans hc
+    have hc₂ : (StateSpec.none registry D).closesInside (X.toNone S) = true := hc
+    simp only [hc₁, hc₂, ↓reduceIte]
+    exact .closed _
+  · have hc₁ : ¬X.closesInside S = true := by rw [X.closesInside_eq S h]; exact hc
+    have hc₂ : ¬(StateSpec.none registry D).closesInside (X.toNone S) = true := hc
+    simp only [hc₁, hc₂, Bool.false_eq_true, ↓reduceIte]
+    exact RedRefines.apply X hX hk m S h
+
+/-- **A substitution of a round, then related callees.** -/
+theorem RedRefines.applyInRound {α : Type} {k : Red Sig X.T α}
+    {k' : Red Sig (StateSpec.none registry D).T α}
+    (hk : RedRefines X k k') (m : Reduction Sig × List (Supply × Ctx Sig)) :
+    RedRefines X (Red.applyInRound X m k) (Red.applyInRound (StateSpec.none registry D) m k') := by
+  intro S h
+  unfold Red.applyInRound
+  by_cases hc : closesInside registry D S = true
+  · have hc₂ : closesInside registry D
+        ((X.toNone S) : SearchState Sig (StateSpec.none registry D).T) = true := hc
+    simp only [hc, hc₂, ↓reduceIte]
+    exact .closed _
+  · have hc₂ : ¬closesInside registry D
+        ((X.toNone S) : SearchState Sig (StateSpec.none registry D).T) = true := hc
+    simp only [hc, hc₂, Bool.false_eq_true, ↓reduceIte]
+    exact RedRefines.apply X hX hk m S h
+
+/-- **The rest of a round, then related callees.** -/
+theorem substRound_refines {α : Type} (ctx₀ : Ctx Sig)
+    {k : List (Constraint Sig) → Red Sig X.T α}
+    {k' : List (Constraint Sig) → Red Sig (StateSpec.none registry D).T α}
+    (hk : ∀ eqs, RedRefines X (k eqs) (k' eqs)) :
+    ∀ (live : List TermMetaId) (eqs : List (Constraint Sig))
+      (ds : List (TermMetaId × Sig.GTermPattern)),
+      RedRefines X (substRound X ctx₀ k live eqs ds)
+        (substRound (StateSpec.none registry D) ctx₀ k' live eqs ds)
+  | _, eqs, [] => hk eqs
+  | live, eqs, (x, t) :: ds => by
+      intro S h
+      simp only [substRound]
+      have e1 : (X.toNone S).next = S.next := rfl
+      have e2 : (X.toNone S).ctx = S.ctx := rfl
+      have e3 : (X.toNone S).memo = S.memo := rfl
+      rw [e1, e2, e3]
+      split
+      · exact substRound_refines ctx₀ hk live eqs ds S h
+      split
+      · exact hk eqs S h
+      · exact substRound_refines ctx₀ hk live eqs ds S h
+      · split
+        · exact RedRefines.applyInRound X hX (substRound_refines ctx₀ hk _ _ ds) _ S h
+        · exact hk eqs S h
+
+omit hX in
+/-- **Where the simplification settles a state, the same.** -/
+theorem settleWith_refines (S : SearchState Sig X.T) (h : X.Inv S)
+    (simp? : Option ((Reduction Sig × List (Supply × Ctx Sig)) ×
+      List (TermMetaId × Sig.GTermPattern))) :
+    Steps.Rel (Refines X) (settleWith X S simp?)
+      (settleWith (StateSpec.none registry D) (X.toNone S) simp?) := by
+  unfold settleWith
+  rw [X.contradiction?_eq S h]
+  have hc : (StateSpec.none registry D).contradiction? (X.toNone S) =
+      contradiction? registry D S.next S.ctx := rfl
+  rw [hc]
+  have hd : decideOpen X S simp? = decideOpen (StateSpec.none registry D) (X.toNone S) simp? := by
+    unfold decideOpen
+    rw [X.rankedGoals_eq S h]
+    rfl
+  split
+  · exact .closed _
+  · rw [hd]
+    exact .open ⟨rfl, rfl, h⟩
+
+/-- **The simplification of a case, the same.** -/
+theorem simplifyN_refines (paid : Bool) :
+    ∀ (n : Nat) (eqs : List (Constraint Sig)) (src : Bool),
+      RedRefines X (simplifyN X paid n eqs src)
+        (simplifyN (StateSpec.none registry D) paid n eqs src)
+  | 0, _, _ => fun S h => by
+      simp only [simplifyN, settle]
+      rw [X.simplification?_eq S h]
+      exact settleWith_refines X S h _
+  | n + 1, eqs, src => fun S h => by
+      simp only [simplifyN]
+      rw [X.simplification?_eq S h]
+      have hs : (StateSpec.none registry D).simplification? (X.toNone S) =
+          simplificationRound? registry D S.ctx S.memo S.next := rfl
+      rw [hs]
+      have e2 : (X.toNone S).ctx = S.ctx := rfl
+      have e3 : (X.toNone S).memo = S.memo := rfl
+      split
+      · rename_i m rest _
+        rw [e2, e3]
+        split
+        · rename_i hf
+          have hf' : S.memo.freeStep S.ctx m.1 = true := by
+            rw [← Memo.freeStepFast_eq]; exact (Bool.and_eq_true _ _ ▸ hf).2
+          rw [simpMove_eq X S _ eqs m rest hf',
+            simpMove_eq (StateSpec.none registry D) (X.toNone S) _ eqs m rest hf']
+          refine RedRefines.applyInside X hX (fun S' h' => ?_) m S h
+          exact substRound_refines X hX S.ctx (fun eqs' => simplifyN_refines paid n eqs' src)
+            _ _ _ S' h'
+        · exact settleWith_refines X S h _
+      · have hu : unifyMove? X S eqs src =
+            unifyMove? (StateSpec.none registry D) (X.toNone S) eqs src := rfl
+        rw [← hu]
+        split
+        · rename_i m _
+          refine RedRefines.applyInside X hX (fun S' h' => ?_) m S h
+          exact simplifyN_refines paid n _ src S' h'
+        · exact settleWith_refines X S h _
+
+/-- **The simplification of a case, with its bound, the same.** -/
+theorem simplify_refines (paid : Bool) (eqs : List (Constraint Sig)) (src : Bool) :
+    RedRefines X (simplify X paid eqs src) (simplify (StateSpec.none registry D) paid eqs src) :=
+  fun S h => simplifyN_refines X hX paid _ eqs src S h
+
+/-- **A step's tree, the same**, at a state with the invariant: the same move, and the trees of
+its cases related. -/
+theorem step_refines (S : SearchState Sig X.T) (h : X.Inv S) (d : Decision Sig) :
+    match step X S d with
+    | .closed p => step (StateSpec.none registry D) (X.toNone S) d = .closed p
+    | .stuck => step (StateSpec.none registry D) (X.toNone S) d = .stuck
+    | .move r cases t => ∃ t',
+        step (StateSpec.none registry D) (X.toNone S) d = .move r cases t' ∧
+        Steps.Rel (Refines X) t.get t'.get := by
+  have hi : ∀ r cases rest, Steps.Rel (Refines X) (insertMove X S r cases rest)
+      (insertMove (StateSpec.none registry D) (X.toNone S) r cases rest) := by
+    intro r cases rest
+    unfold insertMove
+    simp only [substRoundFast_eq]
+    refine RedRefines.apply X hX (fun S' h' => ?_) (r, cases) S h
+    simp only [Red.atCase]
+    exact substRound_refines X hX S.ctx (fun eqs => simplify_refines X hX _ eqs _) _ _ _ S' h'
+  cases d with
+  | closes p => rfl
+  | stuck => rfl
+  | simplification r cases rest => exact ⟨_, rfl, hi r cases rest⟩
+  | goal r cases => exact ⟨_, rfl, hi r cases []⟩
+
+end Refines
+
+section RefinesDriver
+
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D : CriteriaData Sig}
+
+mutual
+/-- **The search over `X` answers what today's search answers**, from a state with the invariant
+and today's state it refines. -/
+theorem goUntil_erase (X : StateSpec registry D) (hX : X.KeepsInv) {α : Type}
+    (take : OpenLeaf Sig → Option α) (budget : Option Nat)
+    (fuel : Nat) (S : SearchState Sig X.T) (d : Decision Sig) (h : X.Inv S) :
+    goUntil X take budget fuel S d =
+      goUntil (StateSpec.none registry D) take budget fuel (X.toNone S) d := by
+  have hs := step_refines X hX S h d
+  cases hst : step X S d with
+  | closed p =>
+      rw [hst] at hs
+      rw [goUntil_closed hst, goUntil_closed hs]
+  | stuck =>
+      rw [hst] at hs
+      rw [goUntil_stuck hst, goUntil_stuck hs]
+      rfl
+  | move r cases t =>
+      rw [hst] at hs
+      obtain ⟨t', hs', hrel⟩ := hs
+      have hf' : ((X.toNone S).memo.freeStep (X.toNone S).ctx r) = S.memo.freeStep S.ctx r := rfl
+      cases hf : fuelAfter (S.memo.freeStep S.ctx r) fuel with
+      | none =>
+          rw [goUntil_outOfFuel hst hf, goUntil_outOfFuel hs' (hf'.symm ▸ hf)]
+          rfl
+      | some fuel' =>
+          rw [goUntil_move hst hf, goUntil_move hs' (hf'.symm ▸ hf)]
+          exact goUntilTree_erase X hX take budget fuel' _ t.get t'.get _ _ hrel
+termination_by (fuel, freeRunBound - S.memo.freeRun, 0, 0)
+decreasing_by exact runFloor_lt hf _ _ _ _
+
+/-- **The search through related trees** answers the same. -/
+theorem goUntilTree_erase (X : StateSpec registry D) (hX : X.KeepsInv) {α : Type}
+    (take : OpenLeaf Sig → Option α) (budget : Option Nat)
+    (fuel k : Nat) (t : Steps Sig (Decision Sig × SearchState Sig X.T))
+    (t' : Steps Sig (Decision Sig × SearchState Sig (StateSpec.none registry D).T))
+    (ht : t.AllOpen fun p => k ≤ p.2.memo.freeRun)
+    (ht' : t'.AllOpen fun p => k ≤ p.2.memo.freeRun) (hr : Steps.Rel (Refines X) t t') :
+    goUntilTree X take budget fuel k t ht =
+      goUntilTree (StateSpec.none registry D) take budget fuel k t' ht' := by
+  match t, t', hr with
+  | .open p, .open q, .open hpq =>
+      have _hk := ht.open_inv
+      obtain ⟨h1, h2, h3⟩ := hpq
+      rw [goUntilTree_open, goUntilTree_open, h1, h2]
+      exact goUntil_erase X hX take budget fuel p.2 q.1 h3
+  | .closed p, .closed _, .closed _ => rw [goUntilTree_closed, goUntilTree_closed]
+  | .reduce next ctx r cases subs, .reduce _ _ _ _ subs', .reduce hlen hsub =>
+      rw [goUntilTree_reduce, goUntilTree_reduce,
+        goUntilTreeCases_erase X hX take _ fuel k subs subs' ht.subs ht'.subs hlen hsub]
+termination_by (fuel, freeRunBound - k, 1, sizeOf t)
+decreasing_by
+  all_goals first
+    | exact open_lex _ _ _ _ _hk
+    | exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _
+        (by simp only [Steps.reduce.sizeOf_spec]; omega)))
+
+/-- **The search through the trees of a move's cases, related one by one**, answers the same. -/
+theorem goUntilTreeCases_erase (X : StateSpec registry D) (hX : X.KeepsInv) {α : Type}
+    (take : OpenLeaf Sig → Option α) (budget : Option Nat) (fuel k : Nat)
+    (ts : List (Steps Sig (Decision Sig × SearchState Sig X.T)))
+    (ts' : List (Steps Sig (Decision Sig × SearchState Sig (StateSpec.none registry D).T)))
+    (h : ∀ t ∈ ts, t.AllOpen fun p => k ≤ p.2.memo.freeRun)
+    (h' : ∀ t ∈ ts', t.AllOpen fun p => k ≤ p.2.memo.freeRun)
+    (hlen : ts.length = ts'.length)
+    (hsub : ∀ (i : Nat) (t : Steps Sig (Decision Sig × SearchState Sig X.T))
+      (t' : Steps Sig (Decision Sig × SearchState Sig (StateSpec.none registry D).T)),
+      ts[i]? = some t → ts'[i]? = some t' → Steps.Rel (Refines X) t t') :
+    goUntilTreeCases X take budget fuel k ts h =
+      goUntilTreeCases (StateSpec.none registry D) take budget fuel k ts' h' := by
+  match ts, ts' with
+  | [], [] => rw [goUntilTreeCases, goUntilTreeCases]
+  | [], _ :: _ => simp at hlen
+  | _ :: _, [] => simp at hlen
+  | t :: ts, t' :: ts' =>
+      rw [goUntilTreeCases, goUntilTreeCases,
+        goUntilTree_erase X hX take budget (caseFuel budget fuel) k t t' _
+          (h' t' List.mem_cons_self) (hsub 0 t t' rfl rfl)]
+      cases goUntilTree (StateSpec.none registry D) take budget (caseFuel budget fuel) k t' _ with
+      | error x => rfl
+      | ok res =>
+          dsimp only
+          rw [goUntilTreeCases_erase X hX take res.2 fuel k ts ts' _ _ (by simpa using hlen)
+            (fun i u u' hu hu' => hsub (i + 1) u u' hu hu')]
+termination_by (fuel, freeRunBound - k, 1, sizeOf ts)
+decreasing_by
+  all_goals first
+    | exact caseFuel_lex_size _ _ _ _ _ (by simp only [List.cons.sizeOf_spec]; omega)
+    | exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _
+        (by simp only [List.cons.sizeOf_spec]; omega)))
+end
+
+/-- **The search over `X` from a root answers what today's search answers** from that root. -/
+theorem goUntil_start (X : StateSpec registry D) (hX : X.KeepsInv) {α : Type}
+    (take : OpenLeaf Sig → Option α) (budget : Option Nat)
+    (fuel : Nat) (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig) :
+    goUntil X take budget fuel (X.start next ctx memo) (decideStep X (X.start next ctx memo)) =
+      goUntil (StateSpec.none registry D) take budget fuel
+        ((StateSpec.none registry D).start next ctx memo)
+        (decideStep (StateSpec.none registry D)
+          ((StateSpec.none registry D).start next ctx memo)) := by
+  have h : X.Inv (X.start next ctx memo) := X.inv_root next ctx memo
+  have hd : decideStep X (X.start next ctx memo) =
+      decideStep (StateSpec.none registry D) ((StateSpec.none registry D).start next ctx memo) := by
+    unfold decideStep decideOpen
+    rw [X.contradiction?_eq _ h, X.simplification?_eq _ h, X.rankedGoals_eq _ h]
+    rfl
+  rw [hd]
+  exact goUntil_erase X hX take budget fuel _ _ h
+
+end RefinesDriver
+
+/-- **The search with the leaf's index answers what today's search answers**, from a root. -/
+theorem goUntil_indexed {α : Type} {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} (take : OpenLeaf Sig → Option α) (budget : Option Nat) (fuel : Nat)
+    (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig) :
+    goUntil (StateSpec.indexed registry D) take budget fuel
+        ((StateSpec.indexed registry D).start next ctx memo)
+        (decideStep (StateSpec.indexed registry D)
+          ((StateSpec.indexed registry D).start next ctx memo)) =
+      goUntil (StateSpec.none registry D) take budget fuel
+        ((StateSpec.none registry D).start next ctx memo)
+        (decideStep (StateSpec.none registry D)
+          ((StateSpec.none registry D).start next ctx memo)) :=
+  goUntil_start _ (fun S r memo c memo' h => StateSpec.indexed_inv S r memo c memo' h)
+    take budget fuel next ctx memo
+
 /-- **The search `certify` runs answers what `synthPlanE` answers**, but where a leaf with no
 move that `take` takes is among the leaves `synthPlanE` fails with: then it stops at the first
 such leaf, with what `take` gives there. -/
@@ -1762,7 +2148,7 @@ theorem synthPlanUntil_eq {α : Type} (registry : GRuleRegistry Sig) [RegistryCa
           | some s => .error s
           | none => .ok (.error ls) := by
   simp only [synthPlanUntil, synthPlanE, goGreedyFrom]
-  rw [goUntil_eq]
+  rw [goUntil_indexed, goUntil_eq]
   obtain ⟨res, b⟩ := goGreedy (StateSpec.none registry D) none fuel
     ((StateSpec.none registry D).start (Supply.ofCtx ctx) ctx {})
     (decideStep (StateSpec.none registry D)

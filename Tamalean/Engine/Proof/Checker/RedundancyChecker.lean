@@ -150,6 +150,13 @@ reads no source; a plan that uses some is checked with the data and the sources
 structure CriteriaData (Sig : GProtocolSignature) where
   /-- The forbidden patterns' checks: a context one of them accepts is closed. -/
   patterns : List (Ctx Sig → Bool) := []
+  /-- The same checks, each given the nodes at each slot (`SlotNodes`), which the search reads
+  off its index of the leaf.  No checker reads them. -/
+  patternsAt : List (SlotNodes Sig → Ctx Sig → Bool) := SlotNodes.ignoreAll patterns
+  /-- At a context's own nodes (`SlotNodes.of`) they accept what the checks accept. -/
+  patternsAt_any : ∀ ctx, (patternsAt.any fun p => p (SlotNodes.of ctx) ctx) =
+      patterns.any fun p => p ctx := by
+    intros; exact SlotNodes.any_ignoreAll ..
   /-- The heads, with their arity, whose logged `KU` the checker splits into the arguments'. -/
   transparent : List (Sig.FunSym × Nat) := []
   /-- The checker merges two slots logging one `KU`. -/
@@ -206,7 +213,7 @@ structure CriteriaData (Sig : GProtocolSignature) where
 /-- The same data without the forbidden patterns: what the plan search checks with, which closes
 its leaves by the checker's own closer and never by a pattern. -/
 @[no_expose] def CriteriaData.withoutPatterns (D : CriteriaData Sig) : CriteriaData Sig :=
-  { D with patterns := [] }
+  { D with patterns := [], patternsAt := [], patternsAt_any := fun _ => rfl }
 
 /-- The same data without `eagerSubstitution`: the search that restates observations along an
 equation instead of substituting definitions, for measurements (`tamalean.certifySubstitution`). -/
