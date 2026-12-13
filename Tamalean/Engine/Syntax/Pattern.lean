@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Engine.Syntax.Signature
 public import Tamalean.Spec.Syntax.Pattern
+public import Tamalean.Spec.Syntax.Proofs.Pattern
 
 /-!
 # Patterns: terms, facts, and actions with meta variables

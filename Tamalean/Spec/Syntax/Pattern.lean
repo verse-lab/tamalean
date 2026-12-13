@@ -115,19 +115,6 @@ def metasList : List (GTermPattern TSig) → List TermMetaId
 
 end
 
-@[simp] theorem metasList_eq (ps : List (GTermPattern TSig)) :
-    metasList ps = ps.flatMap metas := by
-  induction ps with
-  | nil => rfl
-  | cons p ps ih => simp [metasList, ih]
-
-@[simp] theorem metas_metaVar (id : TermMetaId) :
-    (metaVar (TSig := TSig) id).metas = [id] := rfl
-
-@[simp] theorem metas_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
-    (func f args).metas = args.flatMap metas := by
-  rw [show (func f args).metas = metasList args from rfl, metasList_eq]
-
 mutual
 
 /-- Substitute meta variables by patterns. -/
@@ -156,21 +143,6 @@ def wellFormedList : List (GTermPattern TSig) → Bool
   | p :: ps => wellFormed p && wellFormedList ps
 
 end
-
-@[simp] theorem wellFormedList_eq (ps : List (GTermPattern TSig)) :
-    wellFormedList ps = ps.all wellFormed := by
-  induction ps with
-  | nil => rfl
-  | cons p ps ih => simp [wellFormedList, ih]
-
-@[simp] theorem wellFormed_metaVar (id : TermMetaId) :
-    (metaVar (TSig := TSig) id).wellFormed = true := rfl
-
-@[simp] theorem wellFormed_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
-    (func f args).wellFormed = (args.length == TSig.funArity f && args.all wellFormed) := by
-  rw [show (func f args).wellFormed
-        = (args.length == TSig.funArity f && wellFormedList args) from rfl,
-      wellFormedList_eq]
 
 mutual
 
@@ -235,8 +207,6 @@ def metas : GFactPattern Sig → List TermMetaId
   | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => t.metas
   | .ProtoFact _ args => args.flatMap GTermPattern.metas
 
-@[simp] theorem metas_K (t : Sig.GTermPattern) : (K t).metas = t.metas := rfl
-
 def subst (σ : TermMetaId → Sig.GTermPattern) : GFactPattern Sig → GFactPattern Sig
   | .In t => .In (t.subst σ)
   | .Out t => .Out (t.subst σ)
@@ -252,8 +222,6 @@ def wellFormed : GFactPattern Sig → Bool
   | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => t.wellFormed
   | .ProtoFact s args =>
     args.length == Sig.factArity s && args.all GTermPattern.wellFormed
-
-@[simp] theorem wellFormed_K (t : Sig.GTermPattern) : (K t).wellFormed = t.wellFormed := rfl
 
 /-- No destructor symbol occurs in any argument (no "stuck" terms). -/
 def constructorOnly : GFactPattern Sig → Bool

@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Spec.Syntax.Attacker
 public import Tamalean.Spec.Syntax.Theories.AC
+public import Tamalean.Spec.Syntax.Proofs.Textbook
 
 /-!
 # The textbook attacker's rules
@@ -21,9 +22,6 @@ namespace Tamalean.Core
 namespace TextbookAttacker
 
 variable (Sig : GProtocolSignature)
-
-/-- **The textbook attacker's knowledge fact, as a pattern**: `MD`'s `K(p)`. -/
-def know (p : Sig.GTermPattern) : GFactPattern Sig := .K p
 
 variable {Sig}
 variable (Sig)
@@ -75,35 +73,6 @@ def fresh : GLawfulProtocolRule Sig where
       conclusions := [know Sig x] }
   role := .attacker
 
-/-- The argument patterns of an application of `f`: the variables `?0, …, ?(n-1)`. -/
-def argPatterns (f : Sig.FunSym) : List Sig.GTermPattern :=
-  (List.range (Sig.funArity f)).map fun i => .metaVar ⟨i⟩
-
-/-- **The rule that applies the function symbol `f`**:
-`[K(x₁), …, K(xₙ)] --> [K(f(x₁, …, xₙ))]`.  Silent, as in `MD`. -/
-def applyRule (f : Sig.FunSym) : GProtocolRule Sig :=
-  { name := s!"apply_{Sig.funName f}"
-    params := (List.range (Sig.funArity f)).map (⟨·⟩)
-    premises := (argPatterns Sig f).map (know Sig)
-    actions := []
-    conclusions := [know Sig (.func f (argPatterns Sig f))]
-    sideConditions := [] }
-
-theorem applyRule_valid (f : Sig.FunSym) : (applyRule Sig f).valid .attacker = true := by
-  simp only [GProtocolRule.valid, Bool.and_true, Bool.and_eq_true]
-  refine ⟨?_, ?_⟩
-  · apply List.all_eq_true.mpr
-    intro id hid
-    apply List.elem_eq_true_of_mem
-    simp only [applyRule, argPatterns, know, GProtocolRule.metas, GFactPattern.metas_K,
-      GTermPattern.metas_metaVar, GTermPattern.metas_func, List.flatMap_nil,
-      List.append_nil, List.flatMap_cons, List.flatMap_map, List.map_map,
-      List.mem_append, List.mem_flatMap, List.mem_map, List.mem_range,
-      List.mem_cons, List.not_mem_nil, or_false, Function.comp_apply] at hid ⊢
-    grind
-  · simp [applyRule, argPatterns, know, GProtocolRule.wellFormed, List.all_map,
-      Function.comp_def]
-
 /-- The rule that applies `f`, as a rule of the attacker. -/
 def apply (f : Sig.FunSym) : GLawfulProtocolRule Sig :=
   { rule := applyRule Sig f, role := .attacker, valid := applyRule_valid Sig f }
@@ -120,9 +89,7 @@ def takeApart (S : Theories.Multiset.Symbols Sig.toGTermSignature) : GLawfulProt
       actions := []
       conclusions := [know Sig x] }
   role := .attacker
-  valid := by
-    simp [GProtocolRule.valid, GProtocolRule.wellScoped, GProtocolRule.metas,
-      GProtocolRule.wellFormed, know, S.arity]
+  valid := takeApart_valid Sig S
 
 /-- **The textbook attacker's rules**, for the union symbols `unions` of the model's equations:
 `fr`, `recv`, `send`, `pub`, `fresh`, the rule that applies each function symbol, and the rule

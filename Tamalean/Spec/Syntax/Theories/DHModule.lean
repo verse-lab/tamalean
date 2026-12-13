@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Spec.Syntax.Theories.DHRing
+public import Tamalean.Spec.Syntax.Proofs.Theories.DHModule
 
 /-!
 # The equations of the Diffie–Hellman module
@@ -55,12 +56,7 @@ abbrev Symbols.toDHRing (S : Symbols TSig) : DHRing.Symbols TSig where
 /-- AC for `add`, `mult` and `gmult`: one specification, three declarations. -/
 def acSpec (S : Symbols TSig) : AC.ACSpec TSig where
   decls := [⟨S.add⟩, ⟨S.mult⟩, ⟨S.gmult⟩]
-  decls_nodup := by
-    have h := S.distinct
-    simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or] at h
-    simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
-      forall_eq, ne_eq, List.Pairwise.nil, and_true, false_imp_iff, implies_true]
-    exact ⟨⟨h.1.2.2.1, h.1.2.2.2.2.2.2⟩, h.2.2.2.1.2.2.2⟩
+  decls_nodup := acSpec_decls_nodup S.distinct
 
 /-- The three rules of the module besides those of exponentiation over the ring. -/
 def modRules (S : Symbols TSig) : Equations TSig :=
