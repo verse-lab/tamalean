@@ -9,8 +9,8 @@ Run from the repository root, after `lake build`:
 
 The trusted specification (`Tamalean/Spec/`) is what a reader checks by hand to trust a theorem;
 the rest of Tamalean (the engine, its split attacker, the proof library) is checked by Lean's
-kernel against it and need not be read.  This script checks two things about the boundary
-between them, and fails (exit code 1) when either does not hold.  Unlike `SpecClosure.lean`,
+kernel against it and need not be read.  This script checks three things about the
+specification, and fails (exit code 1) when one does not hold.  Unlike `SpecClosure.lean`,
 which reports what the statements' meaning reaches while the definitions move, it is strict from
 the start.
 
@@ -34,6 +34,21 @@ in a module `Tamalean.Spec…`.  The check runs over the environment of `Tamalea
 imports more).  Today no such constant exists, so the check passes vacuously; it is there so that
 the first one is declared in the specification.  `--owned NAME` adds a namespace to the owned
 ones.
+
+**Namespaces.**  The namespaces of the specification follow its file paths: every constant that
+a module of the specification declares is named below the namespace of the module's folder
+(`Tamalean/Spec/Model.lean` and `Tamalean/Spec/Traces.lean` below `Tamalean.Spec`,
+`Tamalean/Spec/Syntax/Term.lean` below `Tamalean.Spec.Syntax`); deeper namespaces are allowed.
+A theory has a namespace of its own: `Tamalean/Spec/Syntax/Theories/AC.lean` declares below
+`Tamalean.Spec.Syntax.Theories.AC`.  The files of proofs are the one exception: a proof sits next
+to what it proves, so that dot notation finds it (`h.symm` finds `GFact.EqModE.symm` only in the
+namespace of `GFact.EqModE`), and a module under `…/Proofs/` declares below the namespace of the
+folder that holds `Proofs/` (`Tamalean/Spec/Syntax/Proofs/Theories/AC.lean` below
+`Tamalean.Spec.Syntax`: it proves `AC.comm` and `EquationalEq.of_instances`).  The check reads
+the constants by their user names, so a private constant counts too, and so does a name that
+Lean generates (`f.match_1`, `f.eq_1`, an instance's name), which is placed in the current
+namespace.  Lean may also generate, in a module of the specification, an equation lemma of a
+constant declared outside it (`List.foo.eq_1`): such a name is skipped.
 
 The file is a script, not a library module: no library imports it, so it never slows a build.
 -/
@@ -128,6 +143,56 @@ def checkOwners (env : Environment) (owned : Array Name) : Array (Name × Array 
   return byModule.toArray.qsort (fun a b => a.1.toString < b.1.toString)
     |>.map fun (m, ns) => (m, ns.qsort Name.lt)
 
+/-- The namespace below which a module of the specification declares, as the module doc says:
+its folder's, a theory's own, or for a file of proofs the folder's that holds `Proofs/`. -/
+def requiredPrefix (m : Name) : Name :=
+  let cs := m.components
+  let ofList (l : List Name) : Name := l.foldl (fun n c => n ++ c) .anonymous
+  match cs.idxOf? `Proofs with
+  | some i => ofList (cs.take i)
+  | none =>
+    let folder := cs.dropLast
+    if folder.getLast? == some `Theories then m else ofList folder
+
+/-- The last component of a name that Lean generates for a declaration: an equation lemma, a
+`match`, a proof or another auxiliary definition. -/
+def isGeneratedSuffix : Name → Bool
+  | .str _ s =>
+    let numbered (p : String) := s.startsWith p && (s.drop p.length).all Char.isDigit &&
+      s.length > p.length
+    s.startsWith "_" || numbered "eq_" || numbered "match_" || numbered "proof_" ||
+      ["eq_def", "eq_unfold", "induct", "induct_unfolding", "mutual_induct", "fun_cases",
+        "splitter"].contains s
+  | _ => false
+
+/-- The declaration that a generated name belongs to: the name without its generated
+components. -/
+partial def generatedBase (n : Name) : Name :=
+  if isGeneratedSuffix n then generatedBase n.getPrefix else n
+
+/-- The namespaces check: the constants of a module of the specification that are not below its
+namespace, by module; and the number of constants checked. -/
+def checkNamespaces (env : Environment) : Array (Name × Array Name) × Nat := Id.run do
+  let mut byModule : Std.HashMap Name (Array Name) := {}
+  let mut checked := 0
+  for (n, _) in env.constants.toList do
+    let some idx := env.getModuleIdxFor? n | continue
+    let some m := env.header.moduleNames[idx.toNat]? | continue
+    unless specRoot.isPrefixOf m do continue
+    let u := (privateToUserName? n).getD n
+    -- an equation lemma generated here for a declaration of another module, outside
+    let base := generatedBase u
+    if base != u then
+      if let some bidx := env.getModuleIdxFor? base then
+        if let some bm := env.header.moduleNames[bidx.toNat]? then
+          unless specRoot.isPrefixOf bm do continue
+    checked := checked + 1
+    unless (requiredPrefix m).isPrefixOf u do
+      byModule := byModule.insert m ((byModule.getD m #[]).push u)
+  let bad := byModule.toArray.qsort (fun a b => a.1.toString < b.1.toString)
+    |>.map fun (m, ns) => (m, ns.qsort Name.lt)
+  return (bad, checked)
+
 def main (args : List String) : IO UInt32 := do
   let start ← IO.monoMsNow
   let rec option (flag : String) : List String → List Name
@@ -139,18 +204,25 @@ def main (args : List String) : IO UInt32 := do
   for b in badImports do
     IO.println s!"spec boundary: imports outside the specification: {b}"
   let owned := owned ++ (option "--owned" args).toArray
-  let env ← importModules ((modules ++ (option "--module" args).toArray).map ({ module := · })) {}
+  let env ← importModules
+    ((modules ++ specMods ++ (option "--module" args).toArray).map ({ module := · })) {}
   let badOwners := checkOwners env owned
   for (m, ns) in badOwners do
     IO.println s!"spec boundary: declared in {m}, outside the specification: \
       {", ".intercalate (ns.toList.map toString)}"
   let nBad := badOwners.foldl (· + ·.2.size) 0
+  let (badNamespaces, nChecked) := checkNamespaces env
+  for (m, ns) in badNamespaces do
+    IO.println s!"spec boundary: declared in {m}, not below {requiredPrefix m}: \
+      {", ".intercalate (ns.toList.map toString)}"
+  let nBadNs := badNamespaces.foldl (· + ·.2.size) 0
   let ms := (← IO.monoMsNow) - start
   IO.println s!"spec boundary: {specMods.size} modules of Tamalean.Spec, \
     {badImports.size} imports reaching outside it; \
-    {nBad} constants of {", ".intercalate (owned.toList.map toString)} declared outside it, \
+    {nBad} constants of {", ".intercalate (owned.toList.map toString)} declared outside it; \
+    {nBadNs} of its {nChecked} constants not below their module's namespace; \
     of {env.header.moduleNames.size} modules ({ms / 1000}.{(ms % 1000) / 100} s)"
-  return if badImports.isEmpty && badOwners.isEmpty then 0 else 1
+  return if badImports.isEmpty && badOwners.isEmpty && badNamespaces.isEmpty then 0 else 1
 
 end TamaleanGuards.SpecBoundary
 
