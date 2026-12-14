@@ -46,7 +46,7 @@ def Symbols.toRing {TSig : GTermSignature} (S : Symbols TSig) : ExpRing.Symbols 
   one := S.one
   distinct := S.distinct.sublist (List.sublist_append_left _ [S.exp, S.neutral])
 
-/-- AC for `add` and for `mult`: one specification, two declarations. -/
+/-- AC for `add` and for `mult`. -/
 def acSpec {TSig : GTermSignature} (S : Symbols TSig) : AC.ACSpec TSig where
   decls := [⟨S.add⟩, ⟨S.mult⟩]
   decls_nodup := acSpec_decls_nodup S.distinct

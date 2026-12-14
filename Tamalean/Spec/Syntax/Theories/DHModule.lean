@@ -51,7 +51,7 @@ abbrev Symbols.toDHRing {TSig : GTermSignature} (S : Symbols TSig) : DHRing.Symb
   neutral := S.neutral
   distinct := S.distinct.sublist (List.sublist_append_left _ [S.gmult])
 
-/-- AC for `add`, `mult` and `gmult`: one specification, three declarations. -/
+/-- AC for `add`, `mult` and `gmult`. -/
 def acSpec {TSig : GTermSignature} (S : Symbols TSig) : AC.ACSpec TSig where
   decls := [⟨S.add⟩, ⟨S.mult⟩, ⟨S.gmult⟩]
   decls_nodup := acSpec_decls_nodup S.distinct

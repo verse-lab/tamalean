@@ -55,7 +55,7 @@ def rules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
     ((.func S.inv [.func S.mult [.metaVar ⟨0⟩, .func S.inv [.metaVar ⟨1⟩]]] :
         GTermPattern TSig),
       (.func S.mult [.metaVar ⟨1⟩, .func S.inv [.metaVar ⟨0⟩]] : GTermPattern TSig)),
-    -- 7. mult(x, y, inv(x)) = y
+    -- 7. mult(mult(x, y), inv(x)) = y
     ((.func S.mult [.func S.mult [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .func S.inv [.metaVar ⟨0⟩]] :
         GTermPattern TSig),
       (.metaVar ⟨1⟩ : GTermPattern TSig)),
@@ -65,7 +65,7 @@ def rules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
     -- 9. mult(x, one) = x
     ((.func S.mult [.metaVar ⟨0⟩, .func S.one []] : GTermPattern TSig),
       (.metaVar ⟨0⟩ : GTermPattern TSig)),
-    -- 10. mult(x, y, inv(mult(x, z))) = mult(y, inv(z))
+    -- 10. mult(mult(x, y), inv(mult(x, z))) = mult(y, inv(z))
     ((.func S.mult [.func S.mult [.metaVar ⟨0⟩, .metaVar ⟨1⟩],
         .func S.inv [.func S.mult [.metaVar ⟨0⟩, .metaVar ⟨2⟩]]] : GTermPattern TSig),
       (.func S.mult [.metaVar ⟨1⟩, .func S.inv [.metaVar ⟨2⟩]] : GTermPattern TSig)),
@@ -73,7 +73,7 @@ def rules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
     ((.func S.mult [.metaVar ⟨0⟩, .func S.inv [.func S.mult [.metaVar ⟨0⟩, .metaVar ⟨1⟩]]] :
         GTermPattern TSig),
       (.func S.inv [.metaVar ⟨1⟩] : GTermPattern TSig)),
-    -- 12. mult(x, inv(y), inv(z)) = mult(x, inv(mult(y, z)))
+    -- 12. mult(mult(x, inv(y)), inv(z)) = mult(x, inv(mult(y, z)))
     ((.func S.mult [.func S.mult [.metaVar ⟨0⟩, .func S.inv [.metaVar ⟨1⟩]],
         .func S.inv [.metaVar ⟨2⟩]] : GTermPattern TSig),
       (.func S.mult [.metaVar ⟨0⟩, .func S.inv [.func S.mult [.metaVar ⟨1⟩, .metaVar ⟨2⟩]]] :
