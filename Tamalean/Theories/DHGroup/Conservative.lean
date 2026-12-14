@@ -48,9 +48,9 @@ theorem monoid_eqs_subset (S : Symbols TSig) : DHMonoid.eqs S.toMonoid ⊆ eqs S
   rcases he with h | h
   · exact Or.inl h
   · right
-    simp only [DHMonoid.rules, Symbols.toMonoid, List.mem_cons, List.not_mem_nil,
+    simp only [DHMonoid.eqsWithoutAC, Symbols.toMonoid, List.mem_cons, List.not_mem_nil,
       or_false] at h
-    rcases h with rfl | rfl | rfl | rfl <;> simp [rules]
+    rcases h with rfl | rfl | rfl | rfl <;> simp [eqsWithoutAC]
 
 /-- **Every DH monoid equality is a DH group equality.** -/
 theorem equationalEq_of_monoid (S : Symbols TSig) {s t : GTerm TSig}

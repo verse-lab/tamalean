@@ -24,7 +24,8 @@ structure Symbols (TSig : GTermSignature) where
   /-- the unit of `xor`, 0-ary -/
   zero : TSig.FunSym
 
-/-- The xor equations besides AC: `x ⊕ 0 = x` and `x ⊕ x = 0`. -/
+/-- The xor equations besides AC: `x ⊕ 0 = x` and `x ⊕ x = 0`.
+Only part of the theory: the theory, `Xor.eqs`, adds AC. -/
 def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   [((.func S.xor [.metaVar ⟨0⟩, .func S.zero []] : GTermPattern TSig),
       (.metaVar ⟨0⟩ : GTermPattern TSig)),

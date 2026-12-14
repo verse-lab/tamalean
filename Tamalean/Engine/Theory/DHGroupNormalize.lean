@@ -32,7 +32,7 @@ as a left-nested binary one, which is immaterial because AC is part of the theor
 
 `eqs S` is AC for `mult` (the engine's one-declaration spec `AC.acSpec₁ mult`) followed
 by exactly these thirteen, in this order.  Rules 1, 2, 3 and 9 are written with the very
-patterns of the DH monoid (`DHMonoid.rules`), so the monoid theory is literally a
+patterns of the DH monoid (`DHMonoid.eqsWithoutAC`), so the monoid theory is literally a
 sub-list (`DHGroup/Conservative.lean`).
 
 The five symbols are bundled with their distinctness (`Symbols`), which a concrete
@@ -72,7 +72,7 @@ open Tamalean.Theories.Xor (encode)
 variable {TSig : GTermSignature}
 
 /-- The theory's equations in the form of the engine's AC declarations. -/
-theorem eqs_eq (S : Symbols TSig) : eqs S = (AC.acSpec₁ S.mult).equations ++ rules S := rfl
+theorem eqs_eq (S : Symbols TSig) : eqs S = (AC.acSpec₁ S.mult).equations ++ eqsWithoutAC S := rfl
 
 /-- The DH monoid's four symbols, inside a DH group signature. -/
 def Symbols.toMonoid (S : Symbols TSig) : DHMonoid.Symbols TSig where

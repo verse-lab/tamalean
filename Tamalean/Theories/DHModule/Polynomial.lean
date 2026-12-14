@@ -254,7 +254,7 @@ module's. -/
 theorem mem_eqs {e : GTermPattern TSig × GTermPattern TSig} (h : e ∈ eqs S) :
     e ∈ ExpRing.eqs S.toRing ∨ e ∈ (AC.acSpec₁ S.gmult).equations ++ DHRing.expRules S.toDHRing ++
       modRules S := by
-  simp only [eqs_eq, rules, DHRing.rules, acSpec, AC.ACSpec.equations, List.flatMap_cons,
+  simp only [eqs_eq, eqsWithoutAC, DHRing.eqsWithoutAC, acSpec, AC.ACSpec.equations, List.flatMap_cons,
     List.flatMap_nil, List.append_nil, List.mem_append] at h
   simp only [ExpRing.eqs_eq, AC.ACSpec.equations, AC.acSpec₁, List.flatMap_cons, List.flatMap_nil,
     List.append_nil, List.mem_append]
@@ -272,7 +272,7 @@ theorem ring_agree :
       ∀ tv, norm (top S) (lhs.eval tv) = norm (top S) (rhs.eval tv) := by
   intro lhs rhs hmem tv
   refine ExpRing.den_injective (isPoly_norm S _) (isPoly_norm S _) ?_
-  rw [ExpRing.eqs, acSpec₁_equations, acSpec₁_equations, ExpRing.rules] at hmem
+  rw [ExpRing.eqs, acSpec₁_equations, acSpec₁_equations, ExpRing.eqsWithoutAC] at hmem
   simp only [Spine.swapEq, List.cons_append, List.nil_append, List.mem_cons,
     Prod.mk.injEq, List.not_mem_nil, or_false] at hmem
   rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |

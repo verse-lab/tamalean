@@ -78,16 +78,16 @@ stays sound under a layer of the model's own equations
 theorem expVariants_soundModulo (syms : Symbols Sig.toGTermSignature) :
     (expVariants syms).SoundModulo (eqs syms) := by
   intro E hsub
-  have rule : ∀ {lhs rhs : GTermPattern Sig.toGTermSignature}, (lhs, rhs) ∈ rules syms →
+  have rule : ∀ {lhs rhs : GTermPattern Sig.toGTermSignature}, (lhs, rhs) ∈ eqsWithoutAC syms →
       (lhs, rhs) ∈ E := fun h => hsub (List.mem_append_right _ h)
   have h1 := rule (lhs := .func syms.exp [.metaVar ⟨0⟩, .func syms.one []])
-    (rhs := .metaVar ⟨0⟩) (by simp [rules])
+    (rhs := .metaVar ⟨0⟩) (by simp [eqsWithoutAC])
   have h2 := rule (lhs := .func syms.exp [.func syms.neutral [], .metaVar ⟨0⟩])
-    (rhs := .func syms.neutral []) (by simp [rules])
+    (rhs := .func syms.neutral []) (by simp [eqsWithoutAC])
   have h3 := rule
     (lhs := .func syms.exp [.func syms.exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨2⟩])
     (rhs := .func syms.exp [.metaVar ⟨0⟩, .func syms.mult [.metaVar ⟨1⟩, .metaVar ⟨2⟩]])
-    (by simp [rules])
+    (by simp [eqsWithoutAC])
   intro c hc σ heqs
   simp only [expVariants, List.mem_cons, List.mem_nil_iff, or_false] at hc
   rcases hc with rfl | rfl | rfl | rfl | rfl

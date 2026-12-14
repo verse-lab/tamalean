@@ -31,8 +31,9 @@ structure Symbols (TSig : GTermSignature) where
   /-- the four symbols are pairwise distinct -/
   distinct : [exp, mult, one, neutral].Nodup
 
-/-- The four inverse-free rules of Tamarin's DH theory, read as equations. -/
-def rules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
+/-- The four inverse-free rules of Tamarin's DH theory, read as equations.
+Only part of the theory: the theory, `DHMonoid.eqs`, adds AC. -/
+def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   [ -- exp(x, one) = x
     ((.func S.exp [.metaVar ⟨0⟩, .func S.one []] : GTermPattern TSig),
       (.metaVar ⟨0⟩ : GTermPattern TSig)),
@@ -50,6 +51,6 @@ def rules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
 
 /-- **The DH monoid theory**: AC for `mult`, then the four rules. -/
 def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
-  AC.equations S.mult ++ rules S
+  AC.equations S.mult ++ eqsWithoutAC S
 
 end Tamalean.Theories.DHMonoid

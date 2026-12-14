@@ -35,7 +35,7 @@ theorem ringEqs_subset : ExpRing.eqs S.toRing ⊆ eqs S := by
   intro e he
   simp only [ExpRing.eqs_eq, AC.ACSpec.equations, AC.acSpec₁, List.flatMap_cons, List.flatMap_nil,
     List.append_nil, List.mem_append] at he
-  simp only [eqs_eq, rules, acSpec, AC.ACSpec.equations, List.flatMap_cons, List.flatMap_nil,
+  simp only [eqs_eq, eqsWithoutAC, acSpec, AC.ACSpec.equations, List.flatMap_cons, List.flatMap_nil,
     List.append_nil, List.mem_append]
   rcases he with (he | he) | he
   · exact Or.inl (Or.inl he)
@@ -45,7 +45,7 @@ theorem ringEqs_subset : ExpRing.eqs S.toRing ⊆ eqs S := by
 /-- Every equation of the theory is one of the ring's or one of exponentiation's. -/
 theorem mem_eqs {e : GTermPattern TSig × GTermPattern TSig} (h : e ∈ eqs S) :
     e ∈ ExpRing.eqs S.toRing ∨ e ∈ expRules S := by
-  simp only [eqs_eq, rules, acSpec, AC.ACSpec.equations, List.flatMap_cons, List.flatMap_nil,
+  simp only [eqs_eq, eqsWithoutAC, acSpec, AC.ACSpec.equations, List.flatMap_cons, List.flatMap_nil,
     List.append_nil, List.mem_append] at h
   simp only [ExpRing.eqs_eq, AC.ACSpec.equations, AC.acSpec₁, List.flatMap_cons, List.flatMap_nil,
     List.append_nil, List.mem_append]

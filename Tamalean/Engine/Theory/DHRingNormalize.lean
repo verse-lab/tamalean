@@ -24,7 +24,7 @@ elements: `exp(x, y + z)` and `exp(x, y) * exp(x, z)` are different terms (the l
 product of two exponentiations, two ring atoms).
 
 `eqs S` is AC for `+` and `*` (`acSpec S`, one specification with two declarations), the ring's four
-rules (`ExpRing.rules`), then the four `exp` rules, in this order.
+rules (`ExpRing.eqsWithoutAC`), then the four `exp` rules, in this order.
 
 The seven symbols are bundled with their distinctness (`Symbols`), which a concrete signature
 discharges by `decide`.  `zero`, `one` and `DH-neutral` are **0-ary function symbols**.  Terms are
@@ -72,7 +72,7 @@ def acSpec (S : Symbols TSig) : AC.ACSpec TSig where
   decls_nodup := acSpec_decls_nodup S.distinct
 
 /-- The theory's equations in the form of the engine's AC declarations. -/
-theorem eqs_eq (S : Symbols TSig) : eqs S = (acSpec S).equations ++ rules S := rfl
+theorem eqs_eq (S : Symbols TSig) : eqs S = (acSpec S).equations ++ eqsWithoutAC S := rfl
 
 /-- **The exponentiation layer.**  `exp(b, zero) ↦ DH-neutral`; otherwise the DH monoid's layer
 over the ring's product. -/

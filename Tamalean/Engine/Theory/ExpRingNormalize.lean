@@ -61,7 +61,7 @@ variable {TSig : GTermSignature}
 
 /-- The theory's equations in the form of the engine's AC declarations. -/
 theorem eqs_eq (S : Symbols TSig) :
-    eqs S = (AC.acSpec₁ S.add).equations ++ (AC.acSpec₁ S.mult).equations ++ rules S := rfl
+    eqs S = (AC.acSpec₁ S.add).equations ++ (AC.acSpec₁ S.mult).equations ++ eqsWithoutAC S := rfl
 
 /-- The product of every element of `P` with every element of `Q`, as monomials. -/
 def pairs (mult one : TSig.FunSym) (P Q : List (GTerm TSig)) : List (GTerm TSig) :=

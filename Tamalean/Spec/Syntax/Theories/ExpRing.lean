@@ -32,8 +32,9 @@ structure Symbols (TSig : GTermSignature) where
   /-- the five symbols are pairwise distinct -/
   distinct : [add, neg, zero, mult, one].Nodup
 
-/-- The four rules of a commutative ring besides AC (`x, y, z` = metavariables 0, 1, 2). -/
-def rules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
+/-- The four rules of a commutative ring besides AC (`x, y, z` = metavariables 0, 1, 2).
+Only part of the theory: the theory, `ExpRing.eqs`, adds AC. -/
+def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   [ -- x + zero = x
     ((.func S.add [.metaVar ⟨0⟩, .func S.zero []] : GTermPattern TSig),
       (.metaVar ⟨0⟩ : GTermPattern TSig)),
@@ -50,6 +51,6 @@ def rules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
 
 /-- **The exponent ring theory**: AC for `add`, AC for `mult`, then the four rules. -/
 def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
-  AC.equations S.add ++ AC.equations S.mult ++ rules S
+  AC.equations S.add ++ AC.equations S.mult ++ eqsWithoutAC S
 
 end Tamalean.Theories.ExpRing

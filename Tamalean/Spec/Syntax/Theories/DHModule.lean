@@ -64,12 +64,13 @@ def modRules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
     ((.func S.gmult [.metaVar ⟨0⟩, .func S.neutral []] : GTermPattern TSig),
       (.metaVar ⟨0⟩ : GTermPattern TSig)) ]
 
-/-- The rules besides AC: those of exponentiation over the ring, then the module's three. -/
-def rules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
-  DHRing.rules S.toDHRing ++ modRules S
+/-- The rules besides AC: those of exponentiation over the ring, then the module's three.
+Only part of the theory: the theory, `DHModule.eqs`, adds AC. -/
+def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
+  DHRing.eqsWithoutAC S.toDHRing ++ modRules S
 
 /-- **The theory**: AC for `add`, `mult` and `gmult`, then the eleven rules. -/
 def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
-  AC.equations S.add ++ AC.equations S.mult ++ AC.equations S.gmult ++ rules S
+  AC.equations S.add ++ AC.equations S.mult ++ AC.equations S.gmult ++ eqsWithoutAC S
 
 end Tamalean.Theories.DHModule

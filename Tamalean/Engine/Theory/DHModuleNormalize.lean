@@ -15,7 +15,7 @@ Exponentiation over the exponent ring (`DHRing`: `+`, `neg`, `zero`, `*`, `one`,
 `DH-neutral`) with a product of group elements, `gmult`, associative and commutative with unit
 `DH-neutral`.  The group elements form a module over the ring of exponents, with `exp` the scalar
 action.  Its equations (`eqs S`, `x y z` are metavariables 0, 1, 2) are those of exponentiation over
-the ring (`DHRing.rules`) and three more:
+the ring (`DHRing.eqsWithoutAC`) and three more:
 
     exp(gmult(x, y), z) = gmult(exp(x, z), exp(y, z))
     gmult(exp(x, y), exp(x, z)) = exp(x, y + z)
@@ -82,7 +82,7 @@ def acSpec (S : Symbols TSig) : AC.ACSpec TSig where
   decls_nodup := acSpec_decls_nodup S.distinct
 
 /-- The theory's equations in the form of the engine's AC declarations. -/
-theorem eqs_eq (S : Symbols TSig) : eqs S = (acSpec S).equations ++ rules S := rfl
+theorem eqs_eq (S : Symbols TSig) : eqs S = (acSpec S).equations ++ eqsWithoutAC S := rfl
 
 /-- The exponent ring's five symbols. -/
 abbrev Symbols.toRing (S : Symbols TSig) : ExpRing.Symbols TSig := S.toDHRing.toRing

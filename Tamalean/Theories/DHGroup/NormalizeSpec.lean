@@ -592,7 +592,7 @@ theorem top_equations_agree :
       ∀ tv, norm (top S) (lhs.eval tv) = norm (top S) (rhs.eval tv) := by
   intro lhs rhs hmem tv
   have hc : ∀ i, Canon S (norm (top S) (tv i)) := fun i => canon_norm S _
-  rw [eqs, acSpec₁_equations, rules] at hmem
+  rw [eqs, acSpec₁_equations, eqsWithoutAC] at hmem
   simp only [Spine.swapEq, List.cons_append, List.nil_append, List.mem_cons,
     Prod.mk.injEq, List.not_mem_nil, or_false] at hmem
   rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | hgrp
@@ -636,7 +636,7 @@ section Steps
 
 variable (S : Symbols TSig)
 
-private theorem eq_rule {lhs rhs : GTermPattern TSig} (h : (lhs, rhs) ∈ rules S)
+private theorem eq_rule {lhs rhs : GTermPattern TSig} (h : (lhs, rhs) ∈ eqsWithoutAC S)
     (tv : TermValuation TSig) : EquationalEq (eqs S) (lhs.eval tv) (rhs.eval tv) :=
   .equation (List.mem_append_right _ h) tv
 
@@ -644,32 +644,32 @@ private theorem eq_rule {lhs rhs : GTermPattern TSig} (h : (lhs, rhs) ∈ rules 
 the group layer uses (rules 8, 4, 13, 5). -/
 theorem hasGroup : HasGroup (eqs S) S.mult S.inv S.one where
   acu := { ac := List.subset_append_left _ _,
-           unit := List.mem_append_right _ (by simp [rules, ACU.unitEq]) }
+           unit := List.mem_append_right _ (by simp [eqsWithoutAC, ACU.unitEq]) }
   inv_right x := by
     simpa using eq_rule S
       (lhs := .func S.mult [.metaVar ⟨0⟩, .func S.inv [.metaVar ⟨0⟩]])
-      (rhs := .func S.one []) (by simp [rules]) (fun _ => x)
+      (rhs := .func S.one []) (by simp [eqsWithoutAC]) (fun _ => x)
   inv_inv x := by
     simpa using eq_rule S (lhs := .func S.inv [.func S.inv [.metaVar ⟨0⟩]])
-      (rhs := .metaVar ⟨0⟩) (by simp [rules]) (fun _ => x)
+      (rhs := .metaVar ⟨0⟩) (by simp [eqsWithoutAC]) (fun _ => x)
   inv_mult x y := by
     simpa using eq_rule S
       (lhs := .func S.mult [.func S.inv [.metaVar ⟨0⟩], .func S.inv [.metaVar ⟨1⟩]])
-      (rhs := .func S.inv [.func S.mult [.metaVar ⟨0⟩, .metaVar ⟨1⟩]]) (by simp [rules])
+      (rhs := .func S.inv [.func S.mult [.metaVar ⟨0⟩, .metaVar ⟨1⟩]]) (by simp [eqsWithoutAC])
       (fun id => if id.val = 0 then x else y)
   inv_one := by
     simpa using eq_rule S (lhs := .func S.inv [.func S.one []]) (rhs := .func S.one [])
-      (by simp [rules]) (fun _ => .func S.one [])
+      (by simp [eqsWithoutAC]) (fun _ => .func S.one [])
 
 theorem eq_exp_one (x : GTerm TSig) :
     EquationalEq (eqs S) (.func S.exp [x, .func S.one []]) x := by
   simpa using eq_rule S (lhs := .func S.exp [.metaVar ⟨0⟩, .func S.one []])
-    (rhs := .metaVar ⟨0⟩) (by simp [rules]) (fun _ => x)
+    (rhs := .metaVar ⟨0⟩) (by simp [eqsWithoutAC]) (fun _ => x)
 
 theorem eq_exp_neutral (x : GTerm TSig) :
     EquationalEq (eqs S) (.func S.exp [.func S.neutral [], x]) (.func S.neutral []) := by
   simpa using eq_rule S (lhs := .func S.exp [.func S.neutral [], .metaVar ⟨0⟩])
-    (rhs := .func S.neutral []) (by simp [rules]) (fun _ => x)
+    (rhs := .func S.neutral []) (by simp [eqsWithoutAC]) (fun _ => x)
 
 theorem eq_exp_exp (x y z : GTerm TSig) :
     EquationalEq (eqs S) (.func S.exp [.func S.exp [x, y], z])
@@ -677,7 +677,7 @@ theorem eq_exp_exp (x y z : GTerm TSig) :
   simpa using eq_rule S
     (lhs := .func S.exp [.func S.exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨2⟩])
     (rhs := .func S.exp [.metaVar ⟨0⟩, .func S.mult [.metaVar ⟨1⟩, .metaVar ⟨2⟩]])
-    (by simp [rules]) (fun id => if id.val = 0 then x else if id.val = 1 then y else z)
+    (by simp [eqsWithoutAC]) (fun id => if id.val = 0 then x else if id.val = 1 then y else z)
 
 /-- **`NormalizerCert.stays_equal`**. -/
 theorem top_stays_equal : ∀ f args, EquationalEq (eqs S) (.func f args) (top S f args) := by
@@ -1150,7 +1150,7 @@ exponents (`RTheory.groups`, `expGroup`), with its law and its degree law, and i
 `exp` (`top_towerTop`). -/
 def rtheory (S : Symbols TSig) : RTheory TSig where
   ac := AC.acSpec₁ S.mult
-  rules := rules S
+  rules := eqsWithoutAC S
   top := top S
   cert := top_cert S
   rules_freshFree := rfl

@@ -62,12 +62,13 @@ def expRules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
     ((.func S.exp [.metaVar ⟨0⟩, .func S.zero []] : GTermPattern TSig),
       (.func S.neutral [] : GTermPattern TSig)) ]
 
-/-- The rules besides AC: the ring's four, then exponentiation's four. -/
-def rules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
-  ExpRing.rules S.toRing ++ expRules S
+/-- The rules besides AC: the ring's four, then exponentiation's four.
+Only part of the theory: the theory, `DHRing.eqs`, adds AC. -/
+def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
+  ExpRing.eqsWithoutAC S.toRing ++ expRules S
 
 /-- **The theory**: AC for `add` and `mult`, then the eight rules. -/
 def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
-  AC.equations S.add ++ AC.equations S.mult ++ rules S
+  AC.equations S.add ++ AC.equations S.mult ++ eqsWithoutAC S
 
 end Tamalean.Theories.DHRing

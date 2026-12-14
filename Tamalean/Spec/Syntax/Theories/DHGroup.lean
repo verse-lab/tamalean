@@ -32,8 +32,9 @@ structure Symbols (TSig : GTermSignature) where
   /-- the five symbols are pairwise distinct -/
   distinct : [exp, mult, inv, one, neutral].Nodup
 
-/-- Tamarin's thirteen DH rules, read as equations (`x, y, z` = metavariables 0, 1, 2). -/
-def rules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
+/-- Tamarin's thirteen DH rules, read as equations (`x, y, z` = metavariables 0, 1, 2).
+Only part of the theory: the theory, `DHGroup.eqs`, adds AC. -/
+def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   [ -- 1. exp(x, one) = x
     ((.func S.exp [.metaVar ⟨0⟩, .func S.one []] : GTermPattern TSig),
       (.metaVar ⟨0⟩ : GTermPattern TSig)),
@@ -85,6 +86,6 @@ def rules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
 
 /-- **The DH group theory**: AC for `mult`, then Tamarin's thirteen rules. -/
 def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
-  AC.equations S.mult ++ rules S
+  AC.equations S.mult ++ eqsWithoutAC S
 
 end Tamalean.Theories.DHGroup

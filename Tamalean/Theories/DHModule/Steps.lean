@@ -45,7 +45,7 @@ theorem dhrEqs_subset : DHRing.eqs S.toDHRing ⊆ eqs S := by
   intro e he
   simp only [DHRing.eqs_eq, DHRing.acSpec, AC.ACSpec.equations, List.flatMap_cons, List.flatMap_nil,
     List.append_nil, List.mem_append] at he
-  simp only [eqs_eq, rules, acSpec, AC.ACSpec.equations, List.flatMap_cons, List.flatMap_nil,
+  simp only [eqs_eq, eqsWithoutAC, acSpec, AC.ACSpec.equations, List.flatMap_cons, List.flatMap_nil,
     List.append_nil, List.mem_append]
   rcases he with (he | he) | he
   · exact Or.inl (Or.inl he)
