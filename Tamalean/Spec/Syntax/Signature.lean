@@ -22,7 +22,7 @@ structure GActionSignature extends GTermSignature where
   actionName : ActionSym → String
   [deqAction : DecidableEq ActionSym]
 
-structure GFactSignature extends GActionSignature where
+structure GFactSignature extends GTermSignature where
   -- protocol-specific facts
   FactSym : Type
   factArity : FactSym → Nat
@@ -31,14 +31,19 @@ structure GFactSignature extends GActionSignature where
   [deqFact : DecidableEq FactSym]
 
 /-- A protocol's vocabulary: terms (`GTermSignature`),
-actions (`GActionSignature`), and facts (`GFactSignature`). -/
-structure GProtocolSignature extends GActionSignature, GFactSignature
+actions (`GActionSignature`), and facts (`GFactSignature`).
 
+`GActionSignature` comes first, so Lean stores it as one field, with the term signature inside it:
+`Sig.toGActionSignature` and `Sig.toGTermSignature` are projections.  A parent that shares fields
+with an earlier one is stored field by field, and its `to…` is a function that builds it anew
+(`Sig.toGFactSignature`).  With `GTermSignature` first, `Sig.toGActionSignature` would be such a
+function too, and the kernel would unfold it wherever it checks a protocol's actions. -/
+structure GProtocolSignature extends GActionSignature, GTermSignature, GFactSignature
+
+/-- A protocol signature where an action signature is expected, as in `GAction Sig` and
+`GActionPattern Sig`: Lean inserts `Sig.toGActionSignature`. -/
 instance : Coe GProtocolSignature GActionSignature :=
   ⟨GProtocolSignature.toGActionSignature⟩
-
-instance : Coe GProtocolSignature GFactSignature :=
-  ⟨GProtocolSignature.toGFactSignature⟩
 
 instance (Sig : GProtocolSignature) : DecidableEq Sig.FactSym := Sig.deqFact
 instance (Sig : GActionSignature) : DecidableEq Sig.ActionSym := Sig.deqAction
