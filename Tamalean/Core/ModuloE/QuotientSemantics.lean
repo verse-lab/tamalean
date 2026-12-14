@@ -129,6 +129,16 @@ end Terms
 
 variable {Sig : GProtocolSignature}
 
+/-- Facts up to `E`, as a setoid. -/
+def factSetoid (E : Equations Sig.toGTermSignature) : Setoid (GFact Sig) where
+  r := GFact.EqModE E
+  iseqv := ⟨GFact.EqModE.refl, GFact.EqModE.symm, GFact.EqModE.trans⟩
+
+/-- Actions up to `E`, as a setoid. -/
+def actionSetoid (E : Equations Sig.toGTermSignature) : Setoid (GAction Sig) where
+  r := GAction.EqModE E
+  iseqv := ⟨GAction.EqModE.refl, GAction.EqModE.symm, GAction.EqModE.trans⟩
+
 /-! ## Facts and actions modulo `E`: same head, pairwise `E`-equal arguments -/
 
 section Classes

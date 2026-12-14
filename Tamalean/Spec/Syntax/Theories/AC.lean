@@ -27,4 +27,11 @@ def equations {TSig : GTermSignature} (f : TSig.FunSym) : Equations TSig :=
   [ (.func f [.func f [x, y], z], .func f [.func f [x, z], y]),
     (.func f [x, y], .func f [y, x]) ]
 
+/-- The usual equations of an associative and commutative `f`: `f(f(x, y), z) = f(x, f(y, z))`
+and `f(x, y) = f(y, x)`.  `AC.equations f` proves exactly what they prove
+(`AC.equationalEq_iff`). -/
+def assocCommEquations {TSig : GTermSignature} (f : TSig.FunSym) : Equations TSig :=
+  [ (.func f [.func f [x, y], z], .func f [x, .func f [y, z]]),
+    (.func f [x, y], .func f [y, x]) ]
+
 end Tamalean.Core.AC

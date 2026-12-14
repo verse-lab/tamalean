@@ -8,8 +8,7 @@ public import Tamalean.Spec.Syntax.Equations
 Pointwise `E`-equality of lists of terms, and `E`-equality of facts and of actions
 (`Tamalean/Spec/Syntax/Equations.lean`), are reflexive, symmetric and transitive, and `E`-equal
 facts agree on persistence: the persistence of a fact class in `Tamalean/Spec/Traces.lean` uses
-this.  The facts and the actions modulo `E` are also given as setoids, for the lemmas about
-`Quotient`.  Proofs only: a reader of the specification need not read this file.
+this.  Proofs only: a reader of the specification need not read this file.
 -/
 
 @[expose] public section
@@ -111,17 +110,5 @@ protected theorem GAction.EqModE.trans {Sig : GProtocolSignature}
   | .K h₁, .K h₂ => .K (h₁.trans h₂)
   | .KU h₁, .KU h₂ => .KU (h₁.trans h₂)
   | .ProtoAction a h₁, .ProtoAction _ h₂ => .ProtoAction a (h₁.transList h₂)
-
-/-- Facts up to `E`, as a setoid: `Quotient (factSetoid E)` is `QFact E`. -/
-def factSetoid {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature) :
-    Setoid (GFact Sig) where
-  r := GFact.EqModE E
-  iseqv := ⟨GFact.EqModE.refl, GFact.EqModE.symm, GFact.EqModE.trans⟩
-
-/-- Actions up to `E`, as a setoid: `Quotient (actionSetoid E)` is `QAction E`. -/
-def actionSetoid {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature) :
-    Setoid (GAction Sig) where
-  r := GAction.EqModE E
-  iseqv := ⟨GAction.EqModE.refl, GAction.EqModE.symm, GAction.EqModE.trans⟩
 
 end Tamalean.Core

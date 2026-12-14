@@ -7,7 +7,7 @@ public import Tamalean.Spec.Syntax.Theories.AC
 
 With `AC.equations f` among the equations, `f` is associative and commutative (`AC.assoc`,
 `AC.comm`).  And `AC.equations f` proves exactly what the usual associativity and commutativity
-equations prove (`AC.equationalEq_iff`, with `AC.assocCommEquations f`).  Proofs only: a reader of
+equations, `AC.assocCommEquations f`, prove (`AC.equationalEq_iff`).  Proofs only: a reader of
 the specification need not read this file.
 -/
 
@@ -38,32 +38,18 @@ end Normalization
 
 namespace AC
 
-open Normalization.Equations
-
-/-- The usual equations of an associative and commutative `f`: `f(f(x, y), z) = f(x, f(y, z))`
-and `f(x, y) = f(y, x)`. -/
-def assocCommEquations {TSig : GTermSignature} (f : TSig.FunSym) : Equations TSig :=
-  [ (.func f [.func f [x, y], z], .func f [x, .func f [y, z]]),
-    (.func f [x, y], .func f [y, x]) ]
-
-/-- The valuation `?0 ↦ a`, `?1 ↦ b`, `?2 ↦ c`. -/
-def valuation₃ {TSig : GTermSignature} (a b c : GTerm TSig) : TermValuation TSig :=
-  fun i => match i.val with
-    | 0 => a
-    | 1 => b
-    | _ => c
-
 /-- The first equation of `AC.equations f`, at `a`, `b`, `c`. -/
 theorem swap {TSig : GTermSignature} {E : Equations TSig} {f : TSig.FunSym}
     (h : equations f ⊆ E) (a b c : GTerm TSig) :
     EquationalEq E (.func f [.func f [a, b], c]) (.func f [.func f [a, c], b]) :=
-  (EquationalEq.equation (h List.mem_cons_self) (valuation₃ a b c) :)
+  (EquationalEq.equation (h List.mem_cons_self) (fun | ⟨0⟩ => a | ⟨1⟩ => b | _ => c) :)
 
 /-- `f` is commutative modulo every list of equations that contains `AC.equations f`. -/
 theorem comm {TSig : GTermSignature} {E : Equations TSig} {f : TSig.FunSym}
     (h : equations f ⊆ E) (a b : GTerm TSig) :
     EquationalEq E (.func f [a, b]) (.func f [b, a]) :=
-  (EquationalEq.equation (h (List.mem_cons_of_mem _ List.mem_cons_self)) (valuation₃ a b a) :)
+  (EquationalEq.equation (h (List.mem_cons_of_mem _ List.mem_cons_self))
+    (fun | ⟨0⟩ => a | _ => b) :)
 
 /-- `f` is associative modulo every list of equations that contains `AC.equations f`:
 `f(a, f(b, c))` is `f(f(b, c), a)` by commutativity, `f(f(b, a), c)` by the first equation, and
@@ -78,13 +64,14 @@ theorem assoc {TSig : GTermSignature} {E : Equations TSig} {f : TSig.FunSym}
 theorem assoc' {TSig : GTermSignature} {f : TSig.FunSym} (a b c : GTerm TSig) :
     EquationalEq (assocCommEquations f) (.func f [.func f [a, b], c])
       (.func f [a, .func f [b, c]]) :=
-  (EquationalEq.equation (E := assocCommEquations f) List.mem_cons_self (valuation₃ a b c) :)
+  (EquationalEq.equation (E := assocCommEquations f) List.mem_cons_self
+    (fun | ⟨0⟩ => a | ⟨1⟩ => b | _ => c) :)
 
 /-- Commutativity, from the usual equations. -/
 theorem comm' {TSig : GTermSignature} {f : TSig.FunSym} (a b : GTerm TSig) :
     EquationalEq (assocCommEquations f) (.func f [a, b]) (.func f [b, a]) :=
   (EquationalEq.equation (E := assocCommEquations f) (List.mem_cons_of_mem _ List.mem_cons_self)
-    (valuation₃ a b a) :)
+    (fun | ⟨0⟩ => a | _ => b) :)
 
 /-- The first equation of `AC.equations f`, from the usual equations: `f(f(a, b), c)` is
 `f(a, f(b, c))`, then `f(a, f(c, b))` by commutativity inside, then `f(f(a, c), b)`. -/
