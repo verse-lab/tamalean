@@ -632,10 +632,11 @@ open Lean.Elab Lean.Elab.Term Lean.Meta in
       -- the signature of `registry`, which the statement elaborated
       let reg ← elabTerm (mkIdent `registry) none
       let regTy ← whnfR (← instantiateMVars (← inferType reg))
-      unless regTy.isAppOfArity ``GRuleRegistry 1 && !regTy.appArg!.hasMVar do
+      -- `@GRuleRegistry sig inst`, with `inst` the destructors of `sig` (`Destructors`)
+      unless regTy.isAppOfArity ``GRuleRegistry 2 && !regTy.appFn!.appArg!.hasMVar do
         throwError "tamarinProperty: `registry` is no `GRuleRegistry` of a known signature, so \
           the arities cannot be checked"
-      checkArities regTy.appArg! apps
+      checkArities regTy.appFn!.appArg! apps
     return e
   | _ => throwUnsupportedSyntax
 

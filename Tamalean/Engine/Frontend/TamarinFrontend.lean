@@ -153,9 +153,10 @@ Surface conventions:
   `KU`, `KD`, `Ded` in any capitalization, in a rule, and `Out`, `In` or `Fr` as an action.  A
   builtin's function name (`inv`, `exp`, `one`, …) or infix operator in an equation is an error,
   as in Tamarin.  A rule that applies a destructor symbol (`sdec`, `fst`) is rejected too,
-  because Tamalean's protocol rules are constructor-only.  Two of its rule checks are warnings,
-  as in Tamarin: an `Fr` premise whose term is no variable, and a variable of a rule's actions
-  or conclusions that no premise binds, a public one excepted (`rule 'Leak' has unbound
+  because the engine's protocol rules are constructor-only (Tamarin accepts it, and so does
+  rule validity: the engine checks it, `constructorOnlyFields`).  Two of its rule checks are
+  warnings, as in Tamarin: an `Fr` premise whose term is no variable, and a variable of a rule's
+  actions or conclusions that no premise binds, a public one excepted (`rule 'Leak' has unbound
   variables: ~x`, Tamarin's `unboundCheck`).  Such a variable takes any value of its sort, in
   Tamarin as here.
 
@@ -1029,8 +1030,9 @@ def groundRhs? (argVars : Array String) (rhs : Syntax) : GenM (Option String) :=
     return if isNullary c then some c else none
   else return none
 
-/-- Generate the definition for one equation `f(args) = rhs`: a `GLawfulRewriteRule`
-destructor axiom when `rhs` is a variable occurring in an argument (`f` a destructor), or a
+/-- Generate the definition for one equation `f(args) = rhs`: a `GRewriteRule` destructor axiom
+when `rhs` is a variable occurring in an argument (`f` a destructor, and the axiom valid for the
+destructors the engine infers, which `elabTheory` checks), or a
 plain `GRewriteRule` ground equation when `rhs` is a declared nullary function (see the
 module doc).  Any other equation is a hard ERROR — it must be handled explicitly rather than
 silently dropped. -/
@@ -1072,9 +1074,9 @@ def genEq (lhs rhs : Syntax) : GenM (EqKind × String × String) := do
   let rhsStr ← genTerm {} vars rhs
   noteDestructor f
   let axName := ctorId s!"{f}Axiom"
-  let axDef := s!"def {axName} : GLawfulRewriteRule protocolSig.toGTermSignature := " ++
-    "⟨{ head := ." ++ ctorId f ++ ", args := [" ++ String.intercalate ", " argStrs.toList ++
-    "], rhs := " ++ rhsStr ++ " }, by rfl⟩"
+  let axDef := s!"def {axName} : GRewriteRule protocolSig.toGTermSignature := " ++
+    "{ head := ." ++ ctorId f ++ ", args := [" ++ String.intercalate ", " argStrs.toList ++
+    "], rhs := " ++ rhsStr ++ " }"
   return (.destructor, axName, axDef)
 
 /-! ## Signature / registry generation -/
@@ -1090,12 +1092,6 @@ def genClauses (field : String) (order : Array String) (valOf : String → Strin
 
 def genSig (t : Tables) : String :=
   let funSyms := String.intercalate ", " (t.funOrder.toList.map (fun c => s!".{ctorId c}"))
-  let destrClause :=
-    if t.destructors.isEmpty then ""
-    else "  isDestructor"
-      ++ String.intercalate ""
-          ((t.funOrder.toList.filter t.destructors.contains).map (fun c => s!" | .{ctorId c} => true"))
-      ++ " | _ => false\n"
   "@[implicit_reducible] def protocolSig : GProtocolSignature where\n" ++
   "  FunSym := Fun\n" ++
   -- the symbols are enumerations, compared by compiled code (`enumDecEqBox`)
@@ -1105,7 +1101,6 @@ def genSig (t : Tables) : String :=
   genClauses "funArity" t.funOrder (fun c => toString (t.funArity.getD c 0)) ++ "\n" ++
   genClauses "funName" t.funOrder (fun c => c.quote) ++ "\n" ++
   s!"  funSymbols := [{funSyms}]\n" ++
-  destrClause ++
   "  FactSym := Fact\n" ++
   "  ActionSym := Action\n" ++
   genClauses "factArity" t.factOrder (fun c => toString (t.factInfo.getD c (0, false)).1) ++ "\n" ++
@@ -1505,8 +1500,8 @@ def emitRedundancyCriteria (registry : String) (roots : String)
     CommandElabM Bool := do
   let head := s!"{registry}PairingHead"
   emitCmd (s!"def {head} : Tamalean.Core.TransparentHead {registry} :=\n" ++
-    "  ⟨.pair, [AttackerRules.kdApply protocolSig fstAxiom, " ++
-      "AttackerRules.kdApply protocolSig sndAxiom],\n" ++
+    "  ⟨.pair, [AttackerRules.kdApply protocolSig ⟨fstAxiom, rfl⟩, " ++
+      "AttackerRules.kdApply protocolSig ⟨sndAxiom, rfl⟩],\n" ++
     "    Tamalean.Core.AttackerRules.kuApply protocolSig .pair (by decide),\n" ++
     s!"    Tamalean.Core.TransparentHead.okB_of_split {registry}_split (by decide +kernel)⟩")
   let split := s!"⟨_, _, _, {registry}_split⟩"
@@ -2240,7 +2235,8 @@ end
 /-- An entry of an exposure table as Lean source in the model's namespace, where a rule is named
 as the theory names it, quoted as `genRule` names its definition (`ctorId`: a rule named `fun`
 is `«fun»`): what the frontend prints the analysis's result with, to emit it as data. -/
-def entrySrc {Sig : GProtocolSignature} (e : Exposure.ExposureEntry Sig) : String :=
+def entrySrc {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+    (e : Exposure.ExposureEntry Sig) : String :=
   let site := fun (s : GLawfulProtocolRule Sig × Exposure.Site Sig) =>
     let place := match s.2 with
       | .mvar m => s!".mvar ⟨{m.val}⟩"
@@ -2408,7 +2404,7 @@ def emitExposureSources (registry unions : String)
   let graph := s!"{registry}_exposureGraphSource"
   let ck := "Tamalean.Core.Refutation.Checker"
   emitCmd (s!"def {graph} : {ck}.GraphSource protocolSig :=\n" ++
-    s!"  {ns}.graphSource {registry} protocolSig.isDestructor {table}")
+    s!"  {ns}.graphSource {registry} destructors.isDestructor {table}")
   unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
       s!"theorem {graph}_extendsOn : {graph}.ExtendsOn {registry} fun _ => True := by\n" ++
       s!"  intro _ hv hn\n" ++
@@ -2681,13 +2677,18 @@ def emitTextbook (registry : String) (theory : Option String) (ground : Bool) :
       laws (`TextbookAttacker.UnionLaws`)"
 
 /-- The registry's flag that every rule is constructor-only (`GRuleRegistry.constructorOnly`), set
-to `true` and proved once, here: the default attacker is constructor-only and the model's rules are
-protocol rules (`GRuleRegistry.rules_constructorOnly_of_default_protocol`).  The checker's gates
-then read a constant instead of checking every rule's patterns in every proof. -/
+to `true` and proved once, here: the default attacker is constructor-only, and the kernel checks
+that the model's rules apply no destructor
+(`GRuleRegistry.rules_constructorOnly_of_default_protocol`), the destructors the engine infers from
+the model's theory (`Destructors`).  Rule validity does not
+ask it: the specification has no destructors, and admits any rule, as Tamarin does.  This is the
+engine's check; the frontend refuses a rule that applies a destructor before (`elabTheory`), with
+its own message.  The checker's gates then read a constant instead of checking every rule's
+patterns in every proof. -/
 def constructorOnlyFields : String :=
   "  constructorOnly := true\n" ++
   "  constructorOnly_sound := fun _ =>\n" ++
-  "    Tamalean.Core.GRuleRegistry.rules_constructorOnly_of_default_protocol (by decide)\n"
+  "    Tamalean.Core.GRuleRegistry.rules_constructorOnly_of_default_protocol (by decide +kernel)\n"
 
 /-- The proof of the construction laws (`GTheory.ConstructionLaws`) that fresh names'
 requirements take, for the carrier of a model with ground equations: the layer of all its
@@ -2718,12 +2719,7 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
     "  heads_nodup := by decide\n" ++
     "  args_freshFree := by decide")
   let (base, composable) := builtinRTheory tables.theory
-  emitCmd ("def destructors : DestructorRules protocolSig.toGTermSignature where\n" ++
-    "  rules := axioms.map (·.rule)\n" ++
-    "  rhs_admitted := by decide\n" ++
-    "  heads_nodup := by decide\n" ++
-    "  args_freshFree := by decide")
-  emitCmd ("def equationRules : DestructorRules protocolSig.toGTermSignature :=\n" ++
+  emitCmd ("abbrev equationRules : DestructorRules protocolSig.toGTermSignature :=\n" ++
     "  destructors.addGround groundRules (by decide)")
   emitCmd ("def rtheory : RTheory protocolSig.toGTermSignature :=\n" ++
     s!"  RTheory.withDestructors ({base}) equationRules ({composable}) \
@@ -2856,7 +2852,8 @@ def elabTheory (nm : Name) (items : Array Syntax)
         modify fun t => { t with groundHeads := t.groundHeads.insert f }
       else axiomDefs := axiomDefs.push (axName, axDef)
     -- Tamalean's protocol rules are constructor-only: a destructor application in a rule
-    -- would be a stuck term, which the rule's validity check rejects.  Say so clearly.
+    -- would be a stuck term, which the engine's check of the registry rejects
+    -- (`constructorOnlyFields`); rule validity admits it, as Tamarin does.  Say so clearly.
     let dests := (← get).destructors
     for it in items do
       if it.getKind == ``itemRule then
@@ -2876,9 +2873,21 @@ def elabTheory (nm : Name) (items : Array Syntax)
   emitCmd s!"inductive Action {sanitizeCtors tables.actOrder} deriving DecidableEq"
   emitCmd (genSig tables)
   for (_, ruleDef, lawfulDef) in ruleDefs do emitCmd ruleDef; emitCmd lawfulDef
+  -- **The destructors, from the theory.**  The model's destructor equations and their layer
+  -- (`destructors`), an instance, from which the engine reads the destructors (`Destructors`,
+  -- `DestructorRules.instDestructors`): the heads of the layer's equations
+  -- (`DestructorRules.isDestructor`).  The signature does not name them.  The equations are valid
+  -- rewrite rules for these destructors (`GRewriteRule.valid`, by `rfl`), and the attacker's
+  -- deconstruction rules are theirs (`axioms`).
   for (_, axDef) in axiomDefs do emitCmd axDef
   let axiomNames := String.intercalate ", " (axiomDefs.toList.map (·.1))
-  emitCmd s!"def axioms : List (GLawfulRewriteRule protocolSig.toGTermSignature) := [{axiomNames}]"
+  emitCmd ("instance destructors : DestructorRules protocolSig.toGTermSignature where\n" ++
+    s!"  rules := [{axiomNames}]\n" ++
+    "  rhs_admitted := by decide\n" ++
+    "  heads_nodup := by decide\n" ++
+    "  args_freshFree := by decide")
+  let lawfulAxioms := String.intercalate ", " (axiomDefs.toList.map fun (n, _) => s!"⟨{n}, rfl⟩")
+  emitCmd s!"def axioms : List (GLawfulRewriteRule protocolSig.toGTermSignature) := [{lawfulAxioms}]"
   let ruleNames := String.intercalate ", " (ruleDefs.toList.map (·.1))
   -- **The builtin's symbols reach the attacker.**  Under a builtin with cancellation
   -- (`diffie-hellman`, `xor`) the default attacker also gets the theory-deconstruction rules
@@ -2923,11 +2932,6 @@ def elabTheory (nm : Name) (items : Array Syntax)
     emitCmd s!"end {nm}"
     return tables
   let (base, composable) := builtinRTheory tables.theory
-  emitCmd ("def destructors : DestructorRules protocolSig.toGTermSignature where\n" ++
-    "  rules := axioms.map (·.rule)\n" ++
-    "  rhs_admitted := by decide\n" ++
-    "  heads_nodup := by decide\n" ++
-    "  args_freshFree := by decide")
   emitCmd ("def rtheory : RTheory protocolSig.toGTermSignature :=\n" ++
     s!"  RTheory.withDestructors ({base}) destructors ({composable}) \
       ⟨by decide, by decide, by decide⟩")
