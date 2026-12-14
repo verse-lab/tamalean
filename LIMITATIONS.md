@@ -828,11 +828,13 @@ module docs of `TamarinFrontend.lean` and `TamarinFile.lean` list every check.
   that no clause of the command names (below), an exists-trace lemma no clause names read under a
   restriction that mentions `KU` (Tamarin reads `KU` over its normal dependency graphs, and the
   statement is over every trace; §3), a top-level `rule (modulo AC)`
-  (Tamarin reads it as a user-defined intruder rule), `heuristic:`, `tactic:`, builtins the frontend
-  lacks, and `#include`. The preprocessor (`#ifdef`, `#else`, `#endif`, `#define`) is read as
-  `tamarin-prover` reads it without `-D`. The annotations `[+]` and `[-]` are skipped with a
-  warning; the attributes `sources` and `use_induction` (use `certify by_induction`) and proof
-  scripts are skipped.
+  (Tamarin reads it as a user-defined intruder rule), builtins the frontend lacks, and `#include`.
+  The preprocessor (`#ifdef`, `#else`, `#endif`, `#define`) is read as `tamarin-prover` reads it
+  without `-D`. The guidance a model gives Tamarin's proof search (`heuristic:`, `tactic:`,
+  `heuristic=…`, the annotations `[+]` and `[-]`) is kept as data (`NAME.guidance`), which no
+  ranking reads, with an info message (a warning for the marks); an unknown ranking is an error,
+  as in Tamarin. The attributes `sources` and `use_induction` are followed by `certify_theory`
+  only (by hand: `certify by_induction`); proof scripts are skipped.
 
 **Lemmas on `KU` and `KD` in a `.spthy` file.** The command names the layer of each:
 `tamarin_theory_file "dh.spthy" restating_non_redundant [types]` states `types` over the model's
@@ -955,7 +957,8 @@ instance, `certify … ranked_by h` or the option `tamalean.heuristic` select an
 changes which plan is found and whether the fuel suffices, not what the completeness statements say.
 Differences from Tamarin's `smartRanking` (`Tamalean/Engine/Search/TamarinRanking.lean`):
 
-- the fact annotations `[+]` and `[-]` are not supported (the reader skips them with a warning);
+- the fact annotations `[+]` and `[-]` are not supported (the reader keeps them as data,
+  `NAME.guidance`, which no ranking reads, and warns);
 - loop breakers come from the protocol rules, not their variants, without excluding `[no_precomp]`
   premises; a one-case source is a source-table entry, whose cases can differ from Tamarin's;
 - unifying an equation is a move of its own, ranked first (Tamarin unifies inside the step that adds

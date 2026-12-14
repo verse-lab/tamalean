@@ -668,11 +668,12 @@ lemmas of `theorems`, in their order, each made from the theorem as its statemen
 `premises`, the entries of the registry's premise goals; `fuel?` is the fuel of the search that
 drops a branch, else the option's.  Without `registryStx?` the registry is read off the theorems,
 and without `name?` the table is `<registry>_refinedTable`; with `register`, the table is
-registered as the model's sources for its criteria, or over every trace (`registerTable`). -/
-def sourceTableCore (name? : Option Name) (registryStx? : Option Syntax) (overEveryTrace : Bool)
+registered as the model's sources for its criteria, or over every trace (`registerTable`).  The
+table's name is returned (`tamalean.timing` names it in its line). -/
+def sourceTableMade (name? : Option Name) (registryStx? : Option Syntax) (overEveryTrace : Bool)
     (goals? : Option Syntax := none) (fuel? : Option Nat := none)
     (theorems : Array Syntax := #[]) (premises : Bool := false) (register : Bool := false) :
-    CommandElabM Unit := do
+    CommandElabM Name := do
   let t₀ ← IO.monoMsNow
   -- for the measurements every declaration is checked by the kernel before the next is made, so
   -- that the times are of the whole work
@@ -904,6 +905,15 @@ def sourceTableCore (name? : Option Name) (registryStx? : Option Syntax) (overEv
   if register then
     if let some r := registryName? then
       registerTable r name overEveryTrace (underRestrictions := under)
+  return name
+
+/-- `sourceTableMade`, without the name. -/
+def sourceTableCore (name? : Option Name) (registryStx? : Option Syntax) (overEveryTrace : Bool)
+    (goals? : Option Syntax := none) (fuel? : Option Nat := none)
+    (theorems : Array Syntax := #[]) (premises : Bool := false) (register : Bool := false) :
+    CommandElabM Unit :=
+  discard <| sourceTableMade name? registryStx? overEveryTrace goals? fuel? theorems premises
+    register
 
 /-- `source_table T for registry` — compute the source table of `registry` with its redundancy
 criteria and emit it as `T`, a list of entries `T.entry<k>` (`SourceEntry`), with the certificate
@@ -985,45 +995,64 @@ as `source_table_all_traces` is: over every trace no criterion ends their chains
 syntax (name := sourceTableAllTracesWithStx)
   "source_table_all_traces " (ident)? " with " "[" term,* "]" : command
 
+/-- A `source_table` command, timed where `tamalean.timing` asks for it (`Timing.timedCommand`):
+`made` or `failed`, and the table's name, which `name` gives until the command knows it. -/
+def timedSourceTable (command name : String) (k : CommandElabM Name) : CommandElabM Unit :=
+  Tamalean.Timing.timedCommand command name "made" "failed" do
+    return some (← k).toString
+
+/-- The name the line of `tamalean.timing` gives a table before the command names it. -/
+def tableNameFor (T? : Option Name) : String :=
+  match T? with
+  | some T => T.toString
+  | none => "the refined table"
+
 elab_rules : command
   | `(command| source_table $T:ident for $registry
         $[goals $goals?]? $[with [$thms?,*]]? $[premises%$p]? $[fuel $fuel?]?) => do
-      if goals?.isSome && p.isSome then
-        throwError "source_table: a table is of the goals asked for (`goals`) or of the \
-          premise goals (`premises`), not both"
-      if p.isSome && thms?.isSome then
-        throwError "source_table: a table of premise goals is refined by no theorem (`with`): \
-          its entries follow protocol facts, and have no partial deconstruction to refine"
-      if goals?.isNone && thms?.isSome then
-        throwError "source_table: the model's whole table refined by theorems is \
-          `source_table with [thm, …]`, which reads the model off the theorems and registers the \
-          table as its sources; `with` here refines the entries of the goals asked for (`goals`)"
-      sourceTableCore (some ((← getCurrNamespace) ++ T.getId)) (some registry) false goals?
-        (fuel?.map (·.getNat)) ((thms?.map (·.getElems.map (·.raw))).getD #[])
-        (premises := p.isSome)
+      let name := (← getCurrNamespace) ++ T.getId
+      timedSourceTable "source_table" name.toString do
+        if goals?.isSome && p.isSome then
+          throwError "source_table: a table is of the goals asked for (`goals`) or of the \
+            premise goals (`premises`), not both"
+        if p.isSome && thms?.isSome then
+          throwError "source_table: a table of premise goals is refined by no theorem (`with`): \
+            its entries follow protocol facts, and have no partial deconstruction to refine"
+        if goals?.isNone && thms?.isSome then
+          throwError "source_table: the model's whole table refined by theorems is \
+            `source_table with [thm, …]`, which reads the model off the theorems and registers \
+            the table as its sources; `with` here refines the entries of the goals asked for \
+            (`goals`)"
+        sourceTableMade (some name) (some registry) false goals?
+          (fuel?.map (·.getNat)) ((thms?.map (·.getElems.map (·.raw))).getD #[])
+          (premises := p.isSome)
   | `(command| source_table $[$T?:ident]? with [$thms,*]) => do
-      let ns ← getCurrNamespace
-      sourceTableCore (T?.map (ns ++ ·.getId)) none false
-        (theorems := thms.getElems.map (·.raw)) (register := true)
+      let name? := (T?.map ((← getCurrNamespace) ++ ·.getId))
+      timedSourceTable "source_table" (tableNameFor name?) do
+        sourceTableMade name? none false
+          (theorems := thms.getElems.map (·.raw)) (register := true)
   | `(command| source_table_all_traces $T:ident for $registry:term
         $[goals $goals?]? $[with [$thms?,*]]? $[premises%$p]? $[fuel $fuel?]?) => do
-      if goals?.isSome && p.isSome then
-        throwError "source_table: a table is of the goals asked for (`goals`) or of the \
-          premise goals (`premises`), not both"
-      if p.isSome && thms?.isSome then
-        throwError "source_table: a table of premise goals is refined by no theorem (`with`): \
-          its entries follow protocol facts, and have no partial deconstruction to refine"
-      if goals?.isNone && thms?.isSome then
-        throwError "source_table: the model's whole table refined by theorems over every trace is \
-          `source_table_all_traces with [thm, …]`, which reads the model off the theorems and \
-          registers the table as its sources; `with` here refines the entries of the goals asked \
-          for (`goals`)"
-      sourceTableCore (some ((← getCurrNamespace) ++ T.getId)) (some registry) true goals?
-        (fuel?.map (·.getNat)) ((thms?.map (·.getElems.map (·.raw))).getD #[])
-        (premises := p.isSome)
+      let name := (← getCurrNamespace) ++ T.getId
+      timedSourceTable "source_table_all_traces" name.toString do
+        if goals?.isSome && p.isSome then
+          throwError "source_table: a table is of the goals asked for (`goals`) or of the \
+            premise goals (`premises`), not both"
+        if p.isSome && thms?.isSome then
+          throwError "source_table: a table of premise goals is refined by no theorem (`with`): \
+            its entries follow protocol facts, and have no partial deconstruction to refine"
+        if goals?.isNone && thms?.isSome then
+          throwError "source_table: the model's whole table refined by theorems over every \
+            trace is `source_table_all_traces with [thm, …]`, which reads the model off the \
+            theorems and registers the table as its sources; `with` here refines the entries of \
+            the goals asked for (`goals`)"
+        sourceTableMade (some name) (some registry) true goals?
+          (fuel?.map (·.getNat)) ((thms?.map (·.getElems.map (·.raw))).getD #[])
+          (premises := p.isSome)
   | `(command| source_table_all_traces $[$T?:ident]? with [$thms,*]) => do
-      let ns ← getCurrNamespace
-      sourceTableCore (T?.map (ns ++ ·.getId)) none true
-        (theorems := thms.getElems.map (·.raw)) (register := true)
+      let name? := (T?.map ((← getCurrNamespace) ++ ·.getId))
+      timedSourceTable "source_table_all_traces" (tableNameFor name?) do
+        sourceTableMade name? none true
+          (theorems := thms.getElems.map (·.raw)) (register := true)
 
 end Tamalean.Core.Refutation.Interactive

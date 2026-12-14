@@ -1,0 +1,35 @@
+/*
+  A model for `certify_theory` and `tamalean.timing` (Tamalean/Test/Spthy/CertifyTheory.lean,
+  Tamalean/Test/Spthy/Timing.lean).  A loop `Loop(k)` starts at `Start` and ends at `Stop`, which
+  sends `k`.  `loop_started` is a `[sources]` lemma Tamarin proves by induction and reuses;
+  `stop_started` needs it.  `stop_possible` has a trace; `never_stops` has an attack, and
+  `started_twice` no trace (a fresh name is chosen once).
+*/
+theory TheoryCommands
+begin
+
+rule Start:
+  [ Fr(~k) ] --[ Start(~k) ]-> [ Loop(~k) ]
+
+rule Step:
+  [ Loop(k) ] --[ Step(k) ]-> [ Loop(k) ]
+
+rule Stop:
+  [ Loop(k) ] --[ Stop(k) ]-> [ Out(k) ]
+
+lemma loop_started [sources, reuse, use_induction]:
+  "All k #i. Step(k) @ #i ==> Ex #j. Start(k) @ #j & #j < #i"
+
+lemma stop_started:
+  "All k #i. Stop(k) @ #i ==> Ex #j. Start(k) @ #j"
+
+lemma stop_possible:
+  exists-trace "Ex k #i. Stop(k) @ #i"
+
+lemma never_stops:
+  "not (Ex k #i. Stop(k) @ #i)"
+
+lemma started_twice:
+  exists-trace "Ex k #i #j. Start(k) @ #i & Start(k) @ #j & not (#i = #j)"
+
+end

@@ -1,5 +1,6 @@
 module
 
+public import Tamalean.Engine.Frontend.CertifyTheory
 public import Tamalean.Engine.Frontend.DSL
 public import Tamalean.Engine.Frontend.TamarinFile
 public import Tamalean.Engine.Frontend.TamarinFrontend

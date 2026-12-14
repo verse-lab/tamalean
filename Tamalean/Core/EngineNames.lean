@@ -4,6 +4,7 @@ public import Tamalean.Engine.Tactics.RefutationVisualize
 public import Tamalean.Engine.Tactics.WitnessTactic
 public import Tamalean.Engine.Tactics.SourceTables
 public import Tamalean.Engine.Frontend.TamarinFile
+public import Tamalean.Engine.Frontend.CertifyTheory
 public import Tamalean.Engine.Frontend.DSL
 public import Tamalean.Core.ModuloE.QuotientSemantics
 public import Tamalean.Core.Normalized.Origination
@@ -32,6 +33,7 @@ public import Tamalean.Core.Textbook.DestructorConstructions.Instance
 public import Tamalean.Core.Textbook.Layers
 public import Tamalean.Core.NonRedundant.RestrictedReuse
 public import Tamalean.Core.SplitAttacker.Model
+import all Tamalean.Engine.Frontend.CertifyTheory
 import all Tamalean.Engine.Frontend.DSL
 import all Tamalean.Engine.Frontend.TamarinFile
 import all Tamalean.Engine.Frontend.TamarinFrontend
@@ -41,11 +43,13 @@ import all Tamalean.Engine.Tactics.RefutationTactic
 import all Tamalean.Engine.Tactics.RefutationVisualize
 import all Tamalean.Engine.Tactics.RegistryRecord
 import all Tamalean.Engine.Tactics.SourceTables
+import all Tamalean.Engine.Tactics.Timing
 import all Tamalean.Engine.Tactics.WitnessTactic
 meta import Tamalean.Engine.Tactics.RefutationVisualize
 meta import Tamalean.Engine.Tactics.WitnessTactic
 meta import Tamalean.Engine.Tactics.SourceTables
 meta import Tamalean.Engine.Frontend.TamarinFile
+meta import Tamalean.Engine.Frontend.CertifyTheory
 meta import Tamalean.Engine.Frontend.DSL
 meta import Tamalean.Core.ModuloE.QuotientSemantics
 meta import Tamalean.Core.Normalized.Origination
