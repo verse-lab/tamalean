@@ -584,7 +584,7 @@ include hi
 theorem iequality_mem_premise_iff {f : GFact Sig} :
     f ∈ st.premise ↔ f = GFact.KU (coerceTerm st) ∨ f = GFact.KD (coerceTerm st) := by
   rw [GStep.premise, hi]
-  simp [AttackerRules.iequality, GTermPattern.x, TextbookAttacker.x_id, coerceTerm]
+  simp [AttackerRules.iequality, GTermPattern.x, coerceTerm]
 
 theorem iequality_conclusion : st.conclusion = 0 := by
   rw [GStep.conclusion, hi]

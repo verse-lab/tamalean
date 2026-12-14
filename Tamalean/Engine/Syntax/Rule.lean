@@ -6,13 +6,14 @@ public import Tamalean.Spec.Syntax.Rule
 /-!
 # Protocol rules
 
-A protocol *rule* is the parameterized description of one step kind: rule
-parameters, premises, actions, conclusions, and side conditions, all as
-patterns over the protocol's signature (`GProtocolRule`).  A *step* is then an
-instantiation of a rule inside a concrete trace (`GStep`, in
-`Tamalean.Core.Normalized.Semantics`).  The rule is the single source of truth — the
-forward semantics, the backward-search sources, and their completeness lemmas
-are all derived from it (plan Steps 1e and 3).
+A protocol *rule* is the parameterized description of one step kind: premises,
+actions, conclusions, and side conditions, all as patterns over the protocol's
+signature (`GProtocolRule`); its parameters are the metavariables of these
+(`GProtocolRule.params`).  A *step* is then an instantiation of a rule inside a
+concrete trace (`GStep`, in `Tamalean.Core.Normalized.Semantics`).  The rule is
+the single source of truth — the forward semantics, the backward-search
+sources, and their completeness lemmas are all derived from it (plan Steps 1e
+and 3).
 
 A protocol author declares one `GLawfulProtocolRule` per rule (containing only
 the rule data; validity is checked by `rfl`) and lists the rules in a
@@ -20,8 +21,6 @@ the rule data; validity is checked by `rfl`) and lists the rules in a
 
 Validity is a decidable check `GProtocolRule.valid` combining:
 
-* `wellScoped` — every meta variable used by the rule is a declared rule
-  parameter;
 * `wellFormed` — all fact/action/function symbols are applied at their
   declared arities;
 * `constructorOnly` — protocol rules apply no destructor symbol, in any pattern;
@@ -36,7 +35,7 @@ Validity is a decidable check `GProtocolRule.valid` combining:
   variable (`isFresh ?x`, `isConst ?x`), as in Tamarin, where a sort belongs to a variable
   (`~x`, `$x`) and no side condition is on a term.
 
-An attacker rule passes the first two checks only.  That every rule of a *registry* is
+An attacker rule passes the first check only.  That every rule of a *registry* is
 constructor-only is a property of the registry (`GRuleRegistry.constructorOnlyB`), not of rule
 validity: the invariants that every term of a trace is destructor-free and well-formed rest on it,
 and the attacker the frontend generates has it (`AttackerRules.defaultAttackerRules_constructorOnly`),
@@ -82,6 +81,10 @@ def toString : GTermCondition TSig → String
 
 instance : ToString (GTermCondition TSig) := ⟨toString⟩
 
+@[simp] theorem metas_isFresh (t : GTermPattern TSig) : (isFresh t).metas = t.metas := rfl
+
+@[simp] theorem metas_isConst (t : GTermPattern TSig) : (isConst t).metas = t.metas := rfl
+
 end GTermCondition
 
 -- ============================================================================
@@ -92,17 +95,92 @@ namespace GProtocolRule
 
 variable {Sig : GProtocolSignature}
 
-theorem wellScoped_of_valid {step : GProtocolRule Sig} {role : RuleRole}
-    (h : step.valid role = true) : step.wellScoped = true := by
-  cases role <;> simp only [valid, Bool.and_eq_true] at h
-  · exact h.1.1
-  · exact h.1.1
+/-! ### Parameters -/
+
+/-- `x` inserted into `l`, a list of metavariables sorted by id, unless `l` has it. -/
+def insertParam (x : TermMetaId) : List TermMetaId → List TermMetaId
+  | [] => [x]
+  | y :: l =>
+      if x.val < y.val then x :: y :: l
+      else if x.val = y.val then y :: l
+      else y :: insertParam x l
+
+/-- **The rule's parameters**: the metavariables it uses (`metas`), each once, sorted by id
+(`mem_params`, `pairwise_params`).  A node of the rule has a pattern for each (`Node`), the
+parameter `⟨k⟩`'s at position `k` of its instance, and a source renames `⟨k⟩` to `⟨off + k⟩`:
+the ids number the parameters, not their order in this list. -/
+def params (rule : GProtocolRule Sig) : List TermMetaId :=
+  rule.metas.foldr insertParam []
+
+theorem mem_insertParam {x z : TermMetaId} :
+    ∀ {l : List TermMetaId}, z ∈ insertParam x l ↔ z = x ∨ z ∈ l
+  | [] => by simp [insertParam]
+  | y :: l => by
+      unfold insertParam
+      split
+      · simp
+      · split
+        · rename_i h
+          obtain rfl : x = y := by cases x; cases y; simp_all
+          simp
+        · simp only [List.mem_cons, mem_insertParam (l := l)]
+          exact or_left_comm
+
+theorem pairwise_insertParam (x : TermMetaId) :
+    ∀ {l : List TermMetaId}, l.Pairwise (·.val < ·.val) →
+      (insertParam x l).Pairwise (·.val < ·.val)
+  | [], _ => by simp [insertParam]
+  | y :: l, h => by
+      rw [List.pairwise_cons] at h
+      unfold insertParam
+      split
+      · rename_i hxy
+        refine List.pairwise_cons.mpr ⟨fun z hz => ?_, List.pairwise_cons.mpr h⟩
+        rcases List.mem_cons.mp hz with rfl | hz
+        · exact hxy
+        · exact Nat.lt_trans hxy (h.1 z hz)
+      · split
+        · exact List.pairwise_cons.mpr h
+        · rename_i h₁ h₂
+          refine List.pairwise_cons.mpr ⟨fun z hz => ?_, pairwise_insertParam x h.2⟩
+          rcases mem_insertParam.mp hz with rfl | hz
+          · omega
+          · exact h.1 z hz
+
+/-- **The parameters of a rule written out**, which `simp` reads off its lists with the equations
+of `insertParam`. -/
+@[simp] theorem params_mk (name : String) (prems : List (GFactPattern Sig))
+    (acts : List (GActionPattern Sig)) (concls : List (GFactPattern Sig))
+    (sides : List (GTermCondition Sig.toGTermSignature)) :
+    (GProtocolRule.mk name prems acts concls sides).params =
+      (prems.flatMap GFactPattern.metas ++ acts.flatMap GActionPattern.metas
+        ++ concls.flatMap GFactPattern.metas ++ sides.flatMap GTermCondition.metas).foldr
+        insertParam [] := rfl
+
+attribute [simp] insertParam
+
+/-- **A metavariable is a parameter of the rule exactly when the rule uses it.** -/
+theorem mem_params {rule : GProtocolRule Sig} {x : TermMetaId} :
+    x ∈ rule.params ↔ x ∈ rule.metas := by
+  unfold params
+  generalize rule.metas = l
+  induction l with
+  | nil => simp
+  | cons m l ih => rw [List.foldr_cons, mem_insertParam, ih, List.mem_cons]
+
+/-- **The parameters are sorted by id**, so each is listed once. -/
+theorem pairwise_params (rule : GProtocolRule Sig) : rule.params.Pairwise (·.val < ·.val) := by
+  unfold params
+  generalize rule.metas = l
+  induction l with
+  | nil => exact .nil
+  | cons m l ih => exact pairwise_insertParam m ih
 
 theorem wellFormed_of_valid {step : GProtocolRule Sig} {role : RuleRole}
     (h : step.valid role = true) : step.wellFormed = true := by
   cases role <;> simp only [valid, Bool.and_eq_true] at h
-  · exact h.1.2
-  · exact h.1.2
+  · exact h.1
+  · exact h.1
 
 /-- A valid *protocol* rule is constructor-only.  An attacker rule need not be. -/
 theorem constructorOnly_of_valid_protocol {step : GProtocolRule Sig}
@@ -185,14 +263,13 @@ variable {Sig : GProtocolSignature}
 is equality of the underlying rule and role; proof irrelevance closes validity. -/
 instance : DecidableEq (GProtocolRule Sig) := fun a b =>
   if h : a.name = b.name ∧
-      a.params = b.params ∧
       a.premises = b.premises ∧
       a.actions = b.actions ∧
       a.conclusions = b.conclusions ∧
       a.sideConditions = b.sideConditions then
     isTrue (by cases a; cases b; simp_all)
   else
-    isFalse (by intro hab; subst b; exact h ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩)
+    isFalse (by intro hab; subst b; exact h ⟨rfl, rfl, rfl, rfl, rfl⟩)
 
 instance : DecidableEq (GLawfulProtocolRule Sig) := fun a b =>
   if h : a.rule = b.rule ∧ a.role = b.role then

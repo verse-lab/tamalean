@@ -43,7 +43,7 @@ end
 
 /-- The rule is read as before: its variable is fresh, and bound by no premise. -/
 example : UnboundEmbedded.LeakRule =
-    { name := "Leak", params := [⟨0⟩], premises := []
+    { name := "Leak", premises := []
       actions := [.ProtoAction .L [.metaVar ⟨0⟩]]
       conclusions := [.Out (.metaVar ⟨0⟩)]
       sideConditions := [.isFresh (.metaVar ⟨0⟩)] } := rfl

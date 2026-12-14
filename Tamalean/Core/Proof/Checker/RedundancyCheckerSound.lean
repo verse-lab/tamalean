@@ -1198,7 +1198,7 @@ theorem chainStepAtBranchesR_extends (registry : GRuleRegistry Sig) [RegistryCar
           · simp only [chainLinkCasesR, hU, hno, Bool.false_eq_true, ↓reduceIte]
             exact List.mem_map_of_mem hfm
           · rw [hrule] at hx
-            simp only [AttackerRules.kdUnionRule, List.mem_cons, List.not_mem_nil, or_false] at hx
+            simp [AttackerRules.kdUnionRule] at hx
             rcases hx with rfl | rfl <;> decide
 
 /-- **The chain step over non-redundant traces, extending the valuation, with its supply**: one of
@@ -1450,7 +1450,7 @@ theorem coerceAtSlot_holds {registry : GRuleRegistry Sig} [RegistryCarrier regis
     · -- the step is a `coerce`, whose one action is the `KU` of its parameter
       refine ⟨hj, h, fun x hx => ?_⟩
       rw [Node.ofSubst_σ (lr := AttackerRules.coerce Sig) hx]
-      have hx' : x = TextbookAttacker.x_id := by
+      have hx' : x = ⟨0⟩ := by
         simpa [Node.ofSubst, AttackerRules.coerce] using hx
       subst hx'
       obtain ⟨ap, hap, hev⟩ := GStep.mem_label.mp hlj
@@ -1700,10 +1700,10 @@ theorem constructionNormalAt?_holds (registry : GRuleRegistry Sig) [RegistryCarr
                 refine List.map_congr_left fun k hk => ?_
                 have hen : evalNormal registry.theory (n.σ ⟨k⟩) = true :=
                   List.all_eq_true.mp hall _ (List.mem_map_of_mem hk)
-                have hk' : (⟨k⟩ : TermMetaId) ∈ n.rule.rule.params := by
-                  rw [hrg]
-                  simp only [AttackerRules.kuApplyRule, List.mem_map]
-                  exact ⟨k, hk, rfl⟩
+                have hk' : (⟨k⟩ : TermMetaId) ∈ n.rule.rule.params :=
+                  Node.mem_params_of_premise (F := .KU (.metaVar ⟨k⟩))
+                    (by rw [hrg]; exact List.mem_map.mpr ⟨_, List.mem_map.mpr ⟨k, hk, rfl⟩, rfl⟩)
+                    _ (by simp)
                 simp only [Function.comp_apply]
                 rw [hparams _ hk', ← normTerm_eval_normVal registry.theory tv (n.σ ⟨k⟩)]
                 exact (Irreducible.of_evalNormal registry.theory hen tv).symm

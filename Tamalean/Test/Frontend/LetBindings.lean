@@ -39,7 +39,7 @@ namespace LetOrder
 /-- `let a = h(b) b = 'c' in [ In(a) ] --[ A(a) ]-> [ ]`: `b` in `a`'s term is a variable of the
 rule. -/
 example : ForwardRule =
-    { name := "Forward", params := [⟨0⟩]
+    { name := "Forward"
       premises := [.In (.func .h [.metaVar ⟨0⟩])]
       actions := [.ProtoAction .A [.func .h [.metaVar ⟨0⟩]]]
       conclusions := []
@@ -47,7 +47,7 @@ example : ForwardRule =
 
 /-- `let x = h(x) in [ In(x) ] --[ B(x) ]-> [ ]`: `x` in its own term is a variable of the rule. -/
 example : SelfRule =
-    { name := "Self", params := [⟨0⟩]
+    { name := "Self"
       premises := [.In (.func .h [.metaVar ⟨0⟩])]
       actions := [.ProtoAction .B [.func .h [.metaVar ⟨0⟩]]]
       conclusions := []
@@ -55,7 +55,7 @@ example : SelfRule =
 
 /-- `let y = 'a' y = h(y) in [ ] --[ C(y) ]-> [ ]`: the second binding sees the first. -/
 example : ShadowRule =
-    { name := "Shadow", params := []
+    { name := "Shadow"
       premises := []
       actions := [.ProtoAction .C [.func .h [.const "a"]]]
       conclusions := []
@@ -82,21 +82,21 @@ end
 namespace EmbeddedLet
 
 example : ForwardRule =
-    { name := "Forward", params := [⟨0⟩]
+    { name := "Forward"
       premises := [.In (.func .h [.metaVar ⟨0⟩])]
       actions := [.ProtoAction .A [.func .h [.metaVar ⟨0⟩]]]
       conclusions := []
       sideConditions := [] } := rfl
 
 example : SelfRule =
-    { name := "Self", params := [⟨0⟩]
+    { name := "Self"
       premises := [.In (.func .h [.metaVar ⟨0⟩])]
       actions := [.ProtoAction .B [.func .h [.metaVar ⟨0⟩]]]
       conclusions := []
       sideConditions := [] } := rfl
 
 example : ShadowRule =
-    { name := "Shadow", params := []
+    { name := "Shadow"
       premises := []
       actions := [.ProtoAction .C [.func .h [.const "a"]]]
       conclusions := []

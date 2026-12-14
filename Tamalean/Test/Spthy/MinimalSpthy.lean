@@ -59,7 +59,7 @@ example : [Action.Reveal, .Running, .Fresh, .Secret, .Commit, .Honest, .Finish].
 
 /-- `Register_psk`: `[ Fr(~psk) ] --> [ !Psk($A, $B, ~psk) ]`. -/
 example : Register_pskRule =
-    { name := "Register_psk", params := [⟨0⟩, ⟨1⟩, ⟨2⟩]
+    { name := "Register_psk"
       premises := [.Fr (.metaVar ⟨0⟩)]
       actions := []
       conclusions := [.ProtoFact .Psk [.metaVar ⟨1⟩, .metaVar ⟨2⟩, .metaVar ⟨0⟩]]
@@ -69,7 +69,7 @@ example : Register_pskRule =
 /-- `I_1_send`, with its `let mI1 = senc(<'1', ~n>, psk)` inlined; `<I, R, ~n>` is
 `<I, <R, ~n>>`. -/
 example : I_1_sendRule =
-    { name := "I_1_send", params := [⟨0⟩, ⟨1⟩, ⟨2⟩, ⟨3⟩, ⟨4⟩]
+    { name := "I_1_send"
       premises := [.ProtoFact .Setup_I [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨2⟩, .metaVar ⟨3⟩],
         .Fr (.metaVar ⟨4⟩)]
       actions := [.ProtoAction .Running [.const "R", .const "I",

@@ -105,10 +105,10 @@ def forbiddenExpPattern : ForbiddenPattern registry fun dt =>
         have hparam : ∀ k < 2, registry.theory.normTerm (st.valuation ⟨k⟩) =
             registry.theory.normTerm ((n.σ ⟨k⟩).eval tv) := by
           intro k hk
-          refine hparams _ ?_
+          refine hparams _ (Node.mem_params_of_premise
+            (F := if k = 0 then .KD (.metaVar ⟨k⟩) else .KU (.metaVar ⟨k⟩)) ?_ _ (by split <;> simp))
           rw [hr]
-          simp only [AttackerRules.kdTheoryRule, List.mem_map, List.mem_range, har]
-          exact ⟨k, hk, rfl⟩
+          exact List.mem_map.mpr ⟨k, List.mem_range.mpr (by rw [har]; exact hk), rfl⟩
         have hidem := registry.theory.normTerm_idempotent
         have hres : ∀ p, registry.theory.normTerm ((resolveNorm registry.theory
             (ctxDefs registry.theory ctx) p).eval tv) = registry.theory.normTerm (p.eval tv) :=

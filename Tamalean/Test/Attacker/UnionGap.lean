@@ -177,7 +177,7 @@ example : AttackerRules.kdTheoryRules protocolSig ([] : List Fun) = [] := rfl
 
 /-- `d_mun` is `[KD (x₀ ++ x₁)] --> [KD x₀]`, with no action label. -/
 example : AttackerRules.kdUnionRule protocolSig Fun.mun =
-    { name := "d_mun", params := [⟨0⟩, ⟨1⟩]
+    { name := "d_mun"
       premises := [.KD (.func Fun.mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩])]
       actions := []
       conclusions := [.KD (.metaVar ⟨0⟩)] } := by decide

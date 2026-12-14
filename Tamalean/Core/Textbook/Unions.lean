@@ -735,7 +735,7 @@ theorem simulate_union_step {pre : GDetailedTrace Sig} {sT sT' sF : GState Sig}
     · -- `recv`: the split attacker with destructor constructions has the `KD`
       obtain ⟨blk, sF', hs, hrel', hKD, hlab⟩ := simulate_recv hok ht hrel
       refine finish blk sF' hs hrel' (fun t h => ?_) hlab
-      obtain rfl := single (T.normTerm (v TextbookAttacker.x_id))
+      obtain rfl := single (T.normTerm (v ⟨0⟩))
         (by simp [GStep.conclusion, recv, GTermPattern.x]) t h
       exact ⟨T.normTerm_idempotent _, .inl hKD⟩
     · -- `send`: no knowledge
@@ -747,7 +747,7 @@ theorem simulate_union_step {pre : GDetailedTrace Sig} {sT sT' sF : GState Sig}
     · -- `pub`: a public name
       obtain ⟨blk, sF', hs, hrel', hlab⟩ := simulate_textbook_step_of hok (.inl hA) ht hrel
       refine finish blk sF' hs hrel' (fun t h => ?_) hlab
-      obtain rfl := single (T.normTerm (v TextbookAttacker.x_id))
+      obtain rfl := single (T.normTerm (v ⟨0⟩))
         (by simp [GStep.conclusion, pub, GTermPattern.x]) t h
       have hside := ht.side (.isConst GTermPattern.x) (by simp [pub])
       simp only [GTermCondition.evalT] at hside
@@ -763,15 +763,15 @@ theorem simulate_union_step {pre : GDetailedTrace Sig} {sT sT' sF : GState Sig}
     · -- `fresh`: a fresh name
       obtain ⟨blk, sF', hs, hrel', hlab⟩ := simulate_textbook_step_of hok (.inl hA) ht hrel
       refine finish blk sF' hs hrel' (fun t h => ?_) hlab
-      obtain rfl := single (T.normTerm (v TextbookAttacker.x_id))
+      obtain rfl := single (T.normTerm (v ⟨0⟩))
         (by simp [GStep.conclusion, fresh, GTermPattern.x]) t h
-      have hFr : GFact.Fr (T.normTerm (v TextbookAttacker.x_id)) ∈ sT :=
+      have hFr : GFact.Fr (T.normTerm (v ⟨0⟩)) ∈ sT :=
         ht.premise_avail _ (by simp [GStep.premise, fresh, GTermPattern.x])
       have hf := reachable_Fr_isFresh registry.textbook (textbook_freshPayloadCheck registry)
         (dt := pre) (i := pre.length) (by simpa using hpre) hFr
       refine ⟨T.normTerm_idempotent _, ?_⟩
       revert hf
-      cases hc : T.normTerm (v TextbookAttacker.x_id) with
+      cases hc : T.normTerm (v ⟨0⟩) with
       | fresh n => intro _; exact Orig.fresh n
       | _ => intro hf; simp [GTerm.IsFresh] at hf
     · -- an application of `f`

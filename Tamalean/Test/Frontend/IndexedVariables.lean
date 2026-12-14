@@ -37,7 +37,7 @@ namespace IndexedVars
 
 /-- `rule Gen: [ Fr(~k) ] --[ Pair(~k, ~k.0) ]-> [ ]`: one fresh variable, logged twice. -/
 example : GenRule =
-    { name := "Gen", params := [⟨0⟩]
+    { name := "Gen"
       premises := [.Fr (.metaVar ⟨0⟩)]
       actions := [.ProtoAction .Pair [.metaVar ⟨0⟩, .metaVar ⟨0⟩]]
       conclusions := []
@@ -46,7 +46,7 @@ example : GenRule =
 /-- `rule Two: [ In(x), In(x.1) ] --[ Three(x, x.1, x . 01) ]-> [ ]`: `x.1` is a variable other
 than `x`, and `x . 01` is `x.1`. -/
 example : TwoRule =
-    { name := "Two", params := [⟨0⟩, ⟨1⟩]
+    { name := "Two"
       premises := [.In (.metaVar ⟨0⟩), .In (.metaVar ⟨1⟩)]
       actions := [.ProtoAction .Three [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨1⟩]]
       conclusions := []

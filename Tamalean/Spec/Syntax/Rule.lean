@@ -49,13 +49,9 @@ end GTermCondition
 /-- The parameterized description of one protocol rule.
 
 Meta variables occurring in `premises`, `actions`, `conclusions`, and
-`sideConditions` are the rule's local parameters and must be listed in
-`params`.  The order of `params` determines the numbering of fresh
-source-local metas during backward-source derivation. -/
+`sideConditions` are the rule's local parameters. -/
 structure GProtocolRule (Sig : GProtocolSignature) where
   name : String
-  /-- Rule parameters (local variables of the rule) -/
-  params : List TermMetaId
   premises : List (GFactPattern Sig)
   actions : List (GActionPattern Sig)
   conclusions : List (GFactPattern Sig)
@@ -81,10 +77,6 @@ def metas {Sig : GProtocolSignature} (rule : GProtocolRule Sig) : List TermMetaI
     ++ rule.actions.flatMap GActionPattern.metas
     ++ rule.conclusions.flatMap GFactPattern.metas
     ++ rule.sideConditions.flatMap GTermCondition.metas
-
-/-- Every meta variable used by the rule is a declared rule parameter. -/
-def wellScoped {Sig : GProtocolSignature} (rule : GProtocolRule Sig) : Bool :=
-  rule.metas.all (rule.params.contains ·)
 
 /-- All symbols are applied at their declared arities. -/
 def wellFormed {Sig : GProtocolSignature} (rule : GProtocolRule Sig) : Bool :=
@@ -131,10 +123,9 @@ def sidesOnVariables {Sig : GProtocolSignature} (rule : GProtocolRule Sig) : Boo
   rule.sideConditions.all GTermCondition.onVariable
 
 /-- Combined validity check for a rule, which depends on its role.
-Scoping and arities apply to all rules, others only to protocol rules. -/
+Arities apply to all rules, others only to protocol rules. -/
 def valid {Sig : GProtocolSignature} (rule : GProtocolRule Sig) (role : RuleRole) : Bool :=
-  rule.wellScoped
-    && rule.wellFormed
+  rule.wellFormed
     && match role with
        | .attacker => true
        | .protocol =>

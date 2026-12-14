@@ -92,7 +92,6 @@ private def normalizedCommit : GAction protocolSig :=
 
 private def seedRuleData : GProtocolRule protocolSig where
   name := "dh_normalization_seed"
-  params := []
   premises := []
   actions := []
   conclusions := [
@@ -105,7 +104,6 @@ private def seedRule : GLawfulProtocolRule protocolSig where
 
 private def consumeRuleData : GProtocolRule protocolSig where
   name := "dh_normalization_consume"
-  params := [⟨0⟩]
   premises := [
     .ProtoFact .Sk [agentA.toPattern, noncanonicalKey.toPattern]]
   actions := [

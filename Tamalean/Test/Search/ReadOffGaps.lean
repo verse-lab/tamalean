@@ -102,7 +102,7 @@ abbrev S := protocolSig
 
 /-- An attacker rule that concludes a `KU` it does not log. -/
 def badku : GLawfulProtocolRule S :=
-  ⟨{ name := "badku", params := [], premises := [], actions := [],
+  ⟨{ name := "badku", premises := [], actions := [],
       conclusions := [.KU (.const "z")] }, .attacker, by decide⟩
 
 /-- The model's registry with `badku`. -/

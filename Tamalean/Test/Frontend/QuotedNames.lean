@@ -33,7 +33,7 @@ namespace QuotedBlanks
 
 /-- `Lead(' a', 'a')`: one name. -/
 example : LeadRule =
-    { name := "Lead", params := []
+    { name := "Lead"
       premises := []
       actions := [.ProtoAction .Lead [.const "a", .const "a"]]
       conclusions := []
@@ -41,7 +41,7 @@ example : LeadRule =
 
 /-- `Trail('a ', 'a')`: two names. -/
 example : TrailRule =
-    { name := "Trail", params := []
+    { name := "Trail"
       premises := []
       actions := [.ProtoAction .Trail [.const "a ", .const "a"]]
       conclusions := []
@@ -66,7 +66,7 @@ rule Lead: [ ] --[ Lead(' a', 'a') ]-> [ ]
 end
 
 example : EmbeddedQuoted.LeadRule =
-    { name := "Lead", params := []
+    { name := "Lead"
       premises := []
       actions := [.ProtoAction .Lead [.const "a", .const "a"]]
       conclusions := []

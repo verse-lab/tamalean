@@ -90,7 +90,7 @@ private def step (ctx : Ctx S) (D : CriteriaData S := restating) : Ctx S :=
 
 /-- A rule that takes a fresh name: `[Fr x] --> []`. -/
 private def takeFr : GLawfulProtocolRule S :=
-  ⟨{ name := "takeFr", params := [⟨0⟩], premises := [.Fr (mv 0)], actions := [],
+  ⟨{ name := "takeFr", premises := [.Fr (mv 0)], actions := [],
       conclusions := [] }, .protocol, by decide⟩
 
 /-- A step at `#s` that takes the fresh name `?n`. -/

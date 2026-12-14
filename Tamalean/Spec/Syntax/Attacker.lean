@@ -27,12 +27,6 @@ namespace TextbookAttacker
 
 open GTermPattern (x y)
 
-/-- Shorthand for the first parameter of attacker rules, the metavariable of `x`. -/
-abbrev x_id : TermMetaId := ⟨0⟩
-
-/-- Shorthand for the second parameter of attacker rules, the metavariable of `y`. -/
-abbrev y_id : TermMetaId := ⟨1⟩
-
 /-- `[] --[Fresh(~x)]-> [Fr(~x)]` — freshness generation.  The `isFresh` side condition is
 the sort of Tamarin's `~x`.
 
@@ -49,7 +43,6 @@ later than consumed" is robust. -/
 def fr (Sig : GProtocolSignature) : GLawfulProtocolRule Sig where
   rule :=
     { name := "fr"
-      params := [x_id]
       premises := []
       actions := [.Fresh x]
       conclusions := [.Fr x]
@@ -60,7 +53,6 @@ def fr (Sig : GProtocolSignature) : GLawfulProtocolRule Sig where
 def recv (Sig : GProtocolSignature) : GLawfulProtocolRule Sig where
   rule :=
     { name := "recv"
-      params := [x_id]
       premises := [.Out x]
       actions := []
       conclusions := [.K x] }
@@ -71,7 +63,6 @@ records it. -/
 def send (Sig : GProtocolSignature) : GLawfulProtocolRule Sig where
   rule :=
     { name := "isend"
-      params := [x_id]
       premises := [.K x]
       actions := [.K x]
       conclusions := [.In x] }
@@ -81,7 +72,6 @@ def send (Sig : GProtocolSignature) : GLawfulProtocolRule Sig where
 def pub (Sig : GProtocolSignature) : GLawfulProtocolRule Sig where
   rule :=
     { name := "pub"
-      params := [x_id]
       premises := []
       actions := []
       conclusions := [.K x]
@@ -92,7 +82,6 @@ def pub (Sig : GProtocolSignature) : GLawfulProtocolRule Sig where
 def fresh (Sig : GProtocolSignature) : GLawfulProtocolRule Sig where
   rule :=
     { name := "fresh"
-      params := [x_id]
       premises := [.Fr x]
       actions := []
       conclusions := [.K x] }
@@ -106,7 +95,6 @@ def argPatterns (Sig : GProtocolSignature) (f : Sig.FunSym) : List Sig.GTermPatt
 `[K(x₁), …, K(xₙ)] --> [K(f(x₁, …, xₙ))]`. -/
 def applyRule (Sig : GProtocolSignature) (f : Sig.FunSym) : GProtocolRule Sig :=
   { name := s!"apply_{Sig.funName f}"
-    params := (List.range (Sig.funArity f)).map (⟨·⟩)
     premises := (argPatterns Sig f).map .K
     actions := []
     conclusions := [.K (.func f (argPatterns Sig f))]
@@ -124,7 +112,6 @@ def takeApart (Sig : GProtocolSignature) (S : Theories.Multiset.Symbols Sig.toGT
     GLawfulProtocolRule Sig where
   rule :=
     { name := s!"take_apart_{Sig.funName S.mun}"
-      params := [x_id, y_id]
       premises := [.K (.func S.mun [x, y])]
       actions := []
       conclusions := [.K x] }

@@ -210,7 +210,7 @@ theorem kdPremiseBranch_extends (registry : GRuleRegistry Sig) [RegistryCarrier 
   obtain ⟨r, hr, hir, hpath⟩ := deconPath_of_premise hB htr hπ _ hpl
   -- the output it received, as a normal form
   obtain ⟨o, ho⟩ : ∃ o : Sig.GTerm,
-      o = registry.theory.normTerm ((dt[r]'hr).valuation TextbookAttacker.x_id) := ⟨_, rfl⟩
+      o = registry.theory.normTerm ((dt[r]'hr).valuation ⟨0⟩) := ⟨_, rfl⟩
   have hon : registry.theory.normTerm o = o := by
     rw [ho, registry.theory.normTerm_idempotent]
   -- the new metavariable is the output, the new slot the receiving step
@@ -248,7 +248,7 @@ theorem kdPremiseBranch_extends (registry : GRuleRegistry Sig) [RegistryCarrier 
     rw [← hir] at hx
     refine stepRecord_holds registry _ _ tv' iv' hr hivr (fun y hy => ?_) x hx
     rw [hir] at hy
-    simp only [AttackerRules.irecv, List.mem_singleton] at hy
+    simp [AttackerRules.irecv] at hy
     subst hy
     rw [GTermPattern.eval_metaVar, htvm, hon, ho]
   · -- the chain from its conclusion to the premise

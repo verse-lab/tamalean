@@ -439,7 +439,6 @@ pair.  A model's rule applies no destructor, so it is added as a rule of the att
 private def unproject : GLawfulProtocolRule S where
   rule :=
     { name := "Unproject"
-      params := [⟨0⟩]
       premises := [.In (.func .fst [.metaVar ⟨0⟩])]
       actions := []
       conclusions := [.Out (.metaVar ⟨0⟩)] }
@@ -591,7 +590,6 @@ role. -/
 private def constants : GLawfulProtocolRule S where
   rule :=
     { name := "Constants"
-      params := []
       premises := []
       actions := []
       conclusions := [.Out (cd.toPattern)] }
@@ -685,7 +683,6 @@ concludes no `In` fact, so it is added as a rule of the attacker's role. -/
 private def inject : GLawfulProtocolRule S where
   rule :=
     { name := "Inject"
-      params := [⟨0⟩]
       premises := [.Fr (.metaVar ⟨0⟩)]
       actions := []
       conclusions := [.In (.metaVar ⟨0⟩)] }

@@ -448,7 +448,7 @@ theorem in_ku (hs : ProtocolSplit registry axioms ps thys unions) {dt : GDetaile
   refine ⟨j, hjr, s0, hpre0, htrans.premise_avail _ ?_⟩
   have ht : t = (dt[j]'hj).theory.normTerm ((dt[j]'hj).valuation ⟨0⟩) := by
     rw [GStep.conclusion, hisend] at hconcl
-    simpa [AttackerRules.isend, GTermPattern.x, TextbookAttacker.x_id] using hconcl
+    simpa [AttackerRules.isend, GTermPattern.x] using hconcl
   rw [GStep.mem_premise, hisend]
   exact ⟨.KU GTermPattern.x, by simp [AttackerRules.isend], by
     simp [GTermPattern.x, ht]⟩
@@ -574,7 +574,7 @@ theorem knowledge_induction_steps {registry : GRuleRegistry Sig} [RegistryCarrie
     · -- `coerce`: the premise `KD T` was known after `q` steps
       have hT : T = (dt[q]'hq).theory.normTerm ((dt[q]'hq).valuation ⟨0⟩) := by
         rw [GStep.conclusion, h] at hconcl
-        simpa [AttackerRules.coerce, GTermPattern.x, TextbookAttacker.x_id] using hconcl
+        simpa [AttackerRules.coerce, GTermPattern.x] using hconcl
       have hKD : GFact.KD T ∈ s0 := by
         apply htrans.premise_avail
         rw [GStep.mem_premise, h]
@@ -623,7 +623,7 @@ theorem knowledge_induction_steps {registry : GRuleRegistry Sig} [RegistryCarrie
     · -- `irecv`: the protocol step that sent `Out T`
       have hT : T = (dt[q]'hq).theory.normTerm ((dt[q]'hq).valuation ⟨0⟩) := by
         rw [GStep.conclusion, h] at hconcl
-        simpa [AttackerRules.irecv, GTermPattern.x, TextbookAttacker.x_id] using hconcl
+        simpa [AttackerRules.irecv, GTermPattern.x] using hconcl
       have hOut : GFact.Out T ∈ s0 := by
         apply htrans.premise_avail
         rw [GStep.mem_premise, h]

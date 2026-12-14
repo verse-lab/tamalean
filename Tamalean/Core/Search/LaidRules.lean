@@ -239,24 +239,24 @@ theorem SolvedPre.not_taken (h : SolvedPre registry X cert) (hK : registry.theor
       have hmr : m.rule = TextbookAttacker.fr Sig := by
         have h1 : en.rule = m.rule := by rw [hm']
         rw [← h1, ← hRa]
-      have hx : TextbookAttacker.x_id ∈ m.rule.rule.params := by rw [hmr]; simp [TextbookAttacker.fr]
+      have hx : (⟨0⟩ : TermMetaId) ∈ m.rule.rule.params := by rw [hmr]; simp [TextbookAttacker.fr]
       rw [SolvedLaid.nodeStep_valuation hm' hx, hm', inst_of_paramPatterns hx] at ht0
       -- the leaf sorts fresh a pattern that is the parameter's after the definitions
-      obtain ⟨q, hqX, hqres⟩ := hsides _ _ hmX (.isFresh (m.σ TextbookAttacker.x_id)) (by
+      obtain ⟨q, hqX, hqres⟩ := hsides _ _ hmX (.isFresh (m.σ ⟨0⟩)) (by
           simp [Checker.Node.sides, hmr, TextbookAttacker.fr, GTermCondition.subst,
             GTermPattern.subst])
       simp only [sortOn, condPattern] at hqX hqres
       -- the class's `KU` is of the parameter's pattern, after the definitions
       have hpw := patWithin_of_constraintArgs registry hmX
-        (p := m.σ TextbookAttacker.x_id) (List.mem_map_of_mem hx)
-      have hpc : (m.σ TextbookAttacker.x_id).constructorOnly = true :=
+        (p := m.σ ⟨0⟩) (List.mem_map_of_mem hx)
+      have hpc : (m.σ ⟨0⟩).constructorOnly = true :=
         GTermPattern.constructorOnly_of_scope (Node.σ_passes (h.shape _ hmX) _)
       obtain ⟨huw, huc⟩ := h.ku_arg hs₀
       have hopen := h.res_openEq_of_evalT hfaith hpw hpc huw huc (by rw [← ht0, ku_evalT_term hv])
       -- the parameter's sort is met: its pattern resolves to a metavariable or a fresh name
-      have hatp : isFreshAtom ((leafView registry X cert).res (m.σ TextbookAttacker.x_id)) = true := by
+      have hatp : isFreshAtom ((leafView registry X cert).res (m.σ ⟨0⟩)) = true := by
         have hq : (leafView registry X cert).res q =
-            (leafView registry X cert).res (m.σ TextbookAttacker.x_id) := hqres
+            (leafView registry X cert).res (m.σ ⟨0⟩) := hqres
         rw [← hq]
         exact h.isFreshAtom_of_isFresh hqX
       -- the check reads the class's `KU` as settled
@@ -318,10 +318,10 @@ theorem SolvedPre.not_taken (h : SolvedPre registry X cert) (hK : registry.theor
       simp only [recordedStanding, hnc, Bool.false_eq_true, ↓reduceIte] at hset
       rw [← hres] at hset hv'
       -- the pattern is a metavariable the leaf sorts fresh
-      obtain ⟨k, hk⟩ : ∃ k, (leafView registry X cert).res (m.σ TextbookAttacker.x_id) =
-          .metaVar k ∨ ∃ j, (leafView registry X cert).res (m.σ TextbookAttacker.x_id) =
+      obtain ⟨k, hk⟩ : ∃ k, (leafView registry X cert).res (m.σ ⟨0⟩) =
+          .metaVar k ∨ ∃ j, (leafView registry X cert).res (m.σ ⟨0⟩) =
             .fresh j := by
-        cases hq : (leafView registry X cert).res (m.σ TextbookAttacker.x_id) with
+        cases hq : (leafView registry X cert).res (m.σ ⟨0⟩) with
         | metaVar k => exact ⟨k, .inl rfl⟩
         | fresh j => exact ⟨⟨0⟩, .inr ⟨j, rfl⟩⟩
         | const c => simp [hq, isFreshAtom] at hatp

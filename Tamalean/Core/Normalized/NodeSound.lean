@@ -18,7 +18,7 @@ one instance.  The code it is about is in `Node.lean` and `ConstraintLanguage.le
   the congruence of normalization, through `normTerm_eval_congr`), so it holds for every certified
   normalizer: the free carrier, the destructor carriers, and the AC, Diffie–Hellman and xor
   carriers alike.  Its hypothesis on the pattern, that its metavariables are parameters of the
-  rule, is the rule's `wellScoped` check (`Node.mem_params`).
+  rule, holds of every pattern of the rule (`Node.mem_params`).
 * **Positions** (`node_premise?`, `node_conclusion?`): the node's premise at a position is the
   step's premise at that position, and likewise its conclusion.
 * **Node uniqueness** (`node_unique`): two nodes at one time point have one rule, and their
@@ -117,13 +117,10 @@ theorem ofSubst_σ {lr : GLawfulProtocolRule Sig} {θ : TermMetaId → Sig.GTerm
   have h := lt_paramCeil hx
   simp [σ, ofSubst, List.getD_eq_getElem?_getD, h]
 
-/-- Every metavariable of a node's rule is one of its parameters: the rule is well scoped, as
-every lawful rule is. -/
+/-- Every metavariable of a node's rule is one of its parameters (`GProtocolRule.mem_params`). -/
 theorem mem_params {n : Node Sig} {x : TermMetaId} (hx : x ∈ n.rule.rule.metas) :
-    x ∈ n.rule.rule.params := by
-  have h := GProtocolRule.wellScoped_of_valid n.rule.valid
-  simp only [GProtocolRule.wellScoped, List.all_eq_true] at h
-  simpa using h x hx
+    x ∈ n.rule.rule.params :=
+  GProtocolRule.mem_params.mpr hx
 
 theorem mem_params_of_premise {n : Node Sig} {F : GFactPattern Sig}
     (hF : F ∈ n.rule.rule.premises) : ∀ x ∈ F.metas, x ∈ n.rule.rule.params := fun x hx =>

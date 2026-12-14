@@ -1132,9 +1132,9 @@ theorem SolvedLaid.noTransparentCoerce_or_collapsed (h : SolvedLaid registry X c
         · exact absurd (congrArg (fun r => r.rule.name) hfr) (by
             simp [TextbookAttacker.fr, AttackerRules.coerce])
         · -- the node's `KU` is of its premise's term
-          have hx : TextbookAttacker.x_id ∈ n.rule.rule.params := by
+          have hx : (⟨0⟩ : TermMetaId) ∈ n.rule.rule.params := by
             rw [← hR]; simp [AttackerRules.coerce]
-          have hft : GFact.KU t = (GFactPattern.KU (n.σ TextbookAttacker.x_id)).evalT registry.theory
+          have hft : GFact.KU t = (GFactPattern.KU (n.σ ⟨0⟩)).evalT registry.theory
               (valuation registry X) := by
             have hc : GFact.KU t = (GFactPattern.KU GTermPattern.x).evalT registry.theory
                 st.valuation := by
@@ -1145,10 +1145,10 @@ theorem SolvedLaid.noTransparentCoerce_or_collapsed (h : SolvedLaid registry X c
           simp only [GFactPattern.evalT, GFactPattern.eval, registry.theory.normFact_eq,
             GFact.mapTerms, GFact.KU.injEq] at hft
           -- its premise, recorded at its slot
-          have hl : n.premise? 0 = some (.KD (n.σ TextbookAttacker.x_id)) := by
+          have hl : n.premise? 0 = some (.KD (n.σ ⟨0⟩)) := by
             simp [Checker.Node.premise?, ← hR, AttackerRules.coerce, GFactPattern.subst]
           have htv : transparentB D.transparent (registry.theory.normTerm
-              ((n.σ TextbookAttacker.x_id).eval (valuation registry X))) = true := by
+              ((n.σ ⟨0⟩).eval (valuation registry X))) = true := by
             rw [← hft]; exact htt
           rw [eval_valuation_leaf] at hft
           obtain ⟨hfr, hcn⟩ := registry.theory.atomsFixed
@@ -1156,7 +1156,7 @@ theorem SolvedLaid.noTransparentCoerce_or_collapsed (h : SolvedLaid registry X c
           cases t with
           | func f args =>
               cases hres : resolveN (ctxDefs registry.theory (readCtx X))
-                  ((ctxDefs registry.theory (readCtx X)).length + 1) (n.σ TextbookAttacker.x_id) with
+                  ((ctxDefs registry.theory (readCtx X)).length + 1) (n.σ ⟨0⟩) with
               | metaVar m =>
                   rw [hres, GTermPattern.eval] at hft
                   rcases openNames_cases registry X m with ⟨c, hc⟩ | hc <;>
@@ -1165,7 +1165,7 @@ theorem SolvedLaid.noTransparentCoerce_or_collapsed (h : SolvedLaid registry X c
               | const c => rw [hres] at hft; simp [GTermPattern.eval, hcn] at hft
               | func g ps =>
               cases hg : registry.theory.argwise g
-              · exact hcol ⟨s, n, n.σ TextbookAttacker.x_id, g, ps, hn, hR.symm, hl, hres, hg, htv⟩
+              · exact hcol ⟨s, n, n.σ ⟨0⟩, g, ps, hn, hR.symm, hl, hres, hg, htv⟩
               rw [hres, GTermPattern.eval_func, registry.theory.argwise_sound g hg,
                 GTerm.func.injEq] at hft
               obtain ⟨rfl, hargs⟩ := hft
@@ -1180,13 +1180,13 @@ theorem SolvedLaid.noTransparentCoerce_or_collapsed (h : SolvedLaid registry X c
                 refine List.any_eq_true.mpr ⟨_, hn, ?_⟩
                 simp only [illegalCoerceShape, ← hR, decide_true, Bool.true_and, Bool.or_eq_true,
                   List.any_eq_true]
-                refine .inr ⟨.KD (n.σ TextbookAttacker.x_id), List.mem_flatMap.mpr ⟨_, hn, by
+                refine .inr ⟨.KD (n.σ ⟨0⟩), List.mem_flatMap.mpr ⟨_, hn, by
                   simp only [↓reduceIte]
                   exact List.mem_filter.mpr ⟨kd_mem_premises hl, rfl⟩⟩, ?_⟩
                 change resolvesTransparent registry heads
                   (resolveNorm registry.theory (ctxDefs registry.theory (readCtx X)))
-                  (n.σ TextbookAttacker.x_id) = true
-                cases hσ : n.σ TextbookAttacker.x_id with
+                  (n.σ ⟨0⟩) = true
+                cases hσ : n.σ ⟨0⟩ with
                 | metaVar m =>
                     rw [hσ] at hres
                     -- the engine reads the variable's resolution with its head and arity

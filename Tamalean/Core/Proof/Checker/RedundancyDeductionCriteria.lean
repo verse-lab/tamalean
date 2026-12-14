@@ -196,10 +196,10 @@ def unadmittedPremise : ForbiddenPattern registry fun dt => Pre dt ∧ normalDed
           obtain ⟨_, hs⟩ := hv.1
           exact hs.step_theory st hst
         have hadm := (hn.2.1 st hst).2 g i hg hi (hrule ▸ hr)
-        have hx : (⟨i⟩ : TermMetaId) ∈ n.rule.rule.params := by
-          rw [hr]
-          simp only [AttackerRules.kdTheoryRule, List.mem_map, List.mem_range]
-          exact ⟨i, hi, rfl⟩
+        have hx : (⟨i⟩ : TermMetaId) ∈ n.rule.rule.params :=
+          Node.mem_params_of_premise (F := .KD (.metaVar ⟨i⟩))
+            (by rw [hr]; exact List.mem_map.mpr ⟨i, List.mem_range.mpr hi, by simp⟩)
+            _ (by simp)
         rw [hth, hparams _ hx, ← hres, tests.unadmitted_sound hsorted hb] at hadm
         cases hadm
       · cases hb
@@ -249,10 +249,10 @@ def cancellingArguments : ForbiddenPattern registry fun dt => Pre dt ∧ normalD
             (constructionArgs st.valuation g).map st.theory.normTerm := by
           rw [constructionArgs, List.map_map, List.map_map]
           refine List.map_congr_left fun k hk => ?_
-          have hx : (⟨k⟩ : TermMetaId) ∈ n.rule.rule.params := by
-            rw [hr]
-            simp only [AttackerRules.kuApplyRule, List.mem_map, List.mem_range]
-            exact ⟨k, List.mem_range.mp hk, rfl⟩
+          have hx : (⟨k⟩ : TermMetaId) ∈ n.rule.rule.params :=
+            Node.mem_params_of_premise (F := .KU (.metaVar ⟨k⟩))
+              (by rw [hr]; exact List.mem_map.mpr ⟨_, List.mem_map.mpr ⟨k, hk, rfl⟩, rfl⟩)
+              _ (by simp)
           simp only [Function.comp_apply]
           rw [hth, hparams _ hx, hres]
         rw [heq, hnorm] at hc

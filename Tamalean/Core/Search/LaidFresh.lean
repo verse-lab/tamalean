@@ -83,7 +83,7 @@ theorem rule_eq_fr (hfF : registry.frFromFresh) (hfo : registry.frOnlyFromFr)
 /-- **The `Fresh` an `fr` step logs** is the normal form of its value. -/
 theorem fresh_label_fr {T : GTheory Sig} {st : StepD Sig} {x : Sig.GTerm}
     (h : GAction.Fresh x ∈ (stepView T (TextbookAttacker.fr Sig) st).label) :
-    x = T.normTerm (st.valuation TextbookAttacker.x_id) := by
+    x = T.normTerm (st.valuation ⟨0⟩) := by
   simp only [stepView, TextbookAttacker.fr, List.map_cons, List.map_nil, List.mem_singleton,
     GActionPattern.evalT, GActionPattern.eval, T.normAction_eq, GAction.mapTerms,
     GAction.Fresh.injEq] at h
@@ -113,7 +113,7 @@ theorem SolvedLaid.fresh_cases (h : SolvedLaid registry X cert)
         ((∃ e, (leafView registry X cert).steps.find? (·.1 == r) = some e ∧
             e.2.1 = TextbookAttacker.fr Sig ∧
             x = registry.theory.normTerm
-              ((e.2.2.2.inst TextbookAttacker.x_id).eval (valuation registry X))) ∨
+              ((e.2.2.2.inst ⟨0⟩).eval (valuation registry X))) ∨
          ((leafView registry X cert).steps.find? (·.1 == r) = none ∧
             classAction? (readCtx X) (leafView registry X cert).cls r = none ∧
             x = .fresh (dummyBase registry X + r))) := by
@@ -139,7 +139,7 @@ theorem SolvedLaid.fresh_cases (h : SolvedLaid registry X cert)
         simp [GActionPattern.evalT, GActionPattern.eval, registry.theory.normAction_eq,
           GAction.mapTerms] at hAx
   subst hRfr
-  have hxv : x = registry.theory.normTerm (st.valuation TextbookAttacker.x_id) :=
+  have hxv : x = registry.theory.normTerm (st.valuation ⟨0⟩) :=
     fresh_label_fr (T := registry.theory) (by simpa [stepView] using hx)
   have hj : (laidTrace registry X cert)[j]? = some st := by
     unfold stepRuleAt? at hst
@@ -300,14 +300,14 @@ theorem SolvedLaid.node_name (h : SolvedLaid registry X cert) {r : Nat}
     {e : Nat × GLawfulProtocolRule Sig × TimeMetaId × Node Sig}
     (hf : (leafView registry X cert).steps.find? (·.1 == r) = some e)
     (hR : e.2.1 = TextbookAttacker.fr Sig) :
-    e.2.2.2.inst TextbookAttacker.x_id ∈ X.flatMap constraintArgs := by
+    e.2.2.2.inst (⟨0⟩ : TermMetaId) ∈ X.flatMap constraintArgs := by
   obtain ⟨ha, hRa, -, -⟩ := View.mem_nodes_of_mem_steps (List.mem_of_find?_eq_some hf)
   obtain ⟨m, hmX, hm⟩ := h.node_of_mem ha
   have hRm : m.rule = TextbookAttacker.fr Sig := by rw [← hR, hRa, hm]
   refine List.mem_flatMap.mpr ⟨_, hmX, ?_⟩
   rw [hm, inst_of_paramPatterns (by rw [hRm]; simp [TextbookAttacker.fr])]
   simp only [constraintArgs, List.mem_map]
-  exact ⟨TextbookAttacker.x_id, by rw [hRm]; simp [TextbookAttacker.fr], rfl⟩
+  exact ⟨⟨0⟩, by rw [hRm]; simp [TextbookAttacker.fr], rfl⟩
 
 /-- **A name the class's step generates at a class whose node is an `fr` is one no node's step
 avoids**: it is a name of `nodeNames`. -/
@@ -340,16 +340,16 @@ theorem SolvedLaid.node_node (h : SolvedLaid registry X cert)
     (hf : (leafView registry X cert).steps.find? (·.1 == r) = some e)
     (hf' : (leafView registry X cert).steps.find? (·.1 == r') = some e')
     (hR : e.2.1 = TextbookAttacker.fr Sig) (hR' : e'.2.1 = TextbookAttacker.fr Sig)
-    (hv : registry.theory.normTerm ((e.2.2.2.inst TextbookAttacker.x_id).eval
+    (hv : registry.theory.normTerm ((e.2.2.2.inst ⟨0⟩).eval
         (valuation registry X)) =
-      registry.theory.normTerm ((e'.2.2.2.inst TextbookAttacker.x_id).eval
+      registry.theory.normTerm ((e'.2.2.2.inst ⟨0⟩).eval
         (valuation registry X))) : r = r' := by
   refine Classical.byContradiction fun hne => ?_
   have he := List.mem_of_find?_eq_some hf
   have he' := List.mem_of_find?_eq_some hf'
   have her : e.1 = r := by simpa using List.find?_some hf
   have her' : e'.1 = r' := by simpa using List.find?_some hf'
-  have hxid : TextbookAttacker.x_id ∈ (TextbookAttacker.fr Sig).rule.params := by
+  have hxid : (⟨0⟩ : TermMetaId) ∈ (TextbookAttacker.fr Sig).rule.params := by
     simp [TextbookAttacker.fr]
   -- the first steps of the two classes, among the check's distinct steps
   obtain ⟨x, hx, hxs⟩ := View.exists_distinctSteps_of_mem_steps he
@@ -364,31 +364,31 @@ theorem SolvedLaid.node_node (h : SolvedLaid registry X cert)
       (c, y.2.1, y.1, y.2.2) ∈ (leafView registry X cert).steps →
       y.2.1 = TextbookAttacker.fr Sig →
       PatWithin (openBase registry X) (usedNames registry X)
-        (y.2.2.inst TextbookAttacker.x_id) ∧
-      (y.2.2.inst TextbookAttacker.x_id).constructorOnly = true ∧
-      isFreshAtom ((leafView registry X cert).res (y.2.2.inst TextbookAttacker.x_id)) = true := by
+        (y.2.2.inst ⟨0⟩) ∧
+      (y.2.2.inst ⟨0⟩).constructorOnly = true ∧
+      isFreshAtom ((leafView registry X cert).res (y.2.2.inst ⟨0⟩)) = true := by
     intro y c hy hy1
     obtain ⟨ha, hRa, -, -⟩ := View.mem_nodes_of_mem_steps hy
     obtain ⟨m, hmX, hm⟩ := h.node_of_mem ha
     have hmr : m.rule = TextbookAttacker.fr Sig :=
       (congrArg Node.rule hm).symm.trans (hRa.symm.trans hy1)
-    have hxm : TextbookAttacker.x_id ∈ m.rule.rule.params := by rw [hmr]; exact hxid
+    have hxm : (⟨0⟩ : TermMetaId) ∈ m.rule.rule.params := by rw [hmr]; exact hxid
     -- the node's pattern of the name, a pattern of the leaf
-    have hpw : PatWithin (openBase registry X) (usedNames registry X) (m.σ TextbookAttacker.x_id) :=
+    have hpw : PatWithin (openBase registry X) (usedNames registry X) (m.σ ⟨0⟩) :=
       patWithin_of_constraintArgs registry hmX (List.mem_map_of_mem hxm)
     -- the leaf sorts fresh a pattern that is the name's after the definitions
-    obtain ⟨q, hqX, hqres⟩ := hsides _ m hmX (.isFresh (m.σ TextbookAttacker.x_id)) (by
+    obtain ⟨q, hqX, hqres⟩ := hsides _ m hmX (.isFresh (m.σ ⟨0⟩)) (by
       simp only [Checker.Node.sides, List.mem_map]
       exact ⟨.isFresh GTermPattern.x, by rw [hmr]; simp [TextbookAttacker.fr], rfl⟩)
     simp only [sortOn, condPattern] at hqX hqres
-    have hinst : y.2.2.inst TextbookAttacker.x_id = m.σ TextbookAttacker.x_id := by
+    have hinst : y.2.2.inst ⟨0⟩ = m.σ ⟨0⟩ := by
       rw [hm, inst_of_paramPatterns hxm]
     refine ⟨?_, GTermPattern.constructorOnly_of_scope (h.inst_passes ha _), ?_⟩
     · rw [hinst]
       exact hpw
     · rw [hinst]
       have hq : (leafView registry X cert).res q =
-          (leafView registry X cert).res (m.σ TextbookAttacker.x_id) := hqres
+          (leafView registry X cert).res (m.σ ⟨0⟩) := hqres
       rw [← hq]
       exact h.isFreshAtom_of_isFresh hqX
   obtain ⟨hw, hc, hat⟩ := hpat hxs hRx.symm
@@ -412,7 +412,7 @@ theorem SolvedLaid.node_node (h : SolvedLaid registry X cert)
   generalize hG : List.flatMap _ (leafView registry X cert).distinctSteps = G at hfg
   have hgen : ∀ {y : TimeMetaId × GLawfulProtocolRule Sig × Node Sig},
       y ∈ (leafView registry X cert).distinctSteps → y.2.1 = TextbookAttacker.fr Sig →
-      ((leafView registry X cert).res (y.2.2.inst TextbookAttacker.x_id), y.1) ∈ G := by
+      ((leafView registry X cert).res (y.2.2.inst ⟨0⟩), y.1) ∈ G := by
     intro y hy hy1
     rw [← hG]
     refine List.mem_flatMap.mpr ⟨y, hy, ?_⟩
@@ -421,17 +421,17 @@ theorem SolvedLaid.node_node (h : SolvedLaid registry X cert)
     subst hy1
     -- the name is a fresh name or a variable after the definitions, its own normal form, so it
     -- is read as it stands, over every carrier (`normNodeTerm_of_evalNormal`)
-    have hnf : (leafView registry X cert).normFact (.Fr (y3.inst TextbookAttacker.x_id)) =
-        (leafView registry X cert).resFact (.Fr (y3.inst TextbookAttacker.x_id)) := by
+    have hnf : (leafView registry X cert).normFact (.Fr (y3.inst ⟨0⟩)) =
+        (leafView registry X cert).resFact (.Fr (y3.inst ⟨0⟩)) := by
       obtain ⟨rr, hys⟩ := View.mem_steps_of_mem_distinctSteps hy
       have hat := (hpat hys rfl).2.2
       have hev : evalNormal registry.theory
-          ((leafView registry X cert).res (y3.inst TextbookAttacker.x_id)) = true := by
+          ((leafView registry X cert).res (y3.inst ⟨0⟩)) = true := by
         revert hat
-        cases (leafView registry X cert).res (y3.inst TextbookAttacker.x_id) <;>
+        cases (leafView registry X cert).res (y3.inst ⟨0⟩) <;>
           simp [isFreshAtom, evalNormal]
-      have hrf : (leafView registry X cert).resFact (.Fr (y3.inst TextbookAttacker.x_id)) =
-          .Fr ((leafView registry X cert).res (y3.inst TextbookAttacker.x_id)) := by
+      have hrf : (leafView registry X cert).resFact (.Fr (y3.inst ⟨0⟩)) =
+          .Fr ((leafView registry X cert).res (y3.inst ⟨0⟩)) := by
         simp only [View.resFact, resolveFact, GFactPattern.subst]
         rw [← resolveN_eq_subst]
         rfl
@@ -447,8 +447,8 @@ theorem SolvedLaid.node_node (h : SolvedLaid registry X cert)
   have hg := hgen hx hRx.symm
   have hg' := hgen hx' hRx'.symm
   rw [hres] at hg
-  have hne' : ((leafView registry X cert).res (x'.2.2.inst TextbookAttacker.x_id), x.1) ≠
-      ((leafView registry X cert).res (x'.2.2.inst TextbookAttacker.x_id), x'.1) := by
+  have hne' : ((leafView registry X cert).res (x'.2.2.inst ⟨0⟩), x.1) ≠
+      ((leafView registry X cert).res (x'.2.2.inst ⟨0⟩), x'.1) := by
     simp [hslot]
   rcases mem_unorderedPairs_of_ne hg hg' hne' with hp | hp <;>
   · have := List.filterMap_eq_nil_iff.mp hfg _ (List.mem_append_right _ hp)
@@ -501,7 +501,7 @@ theorem SolvedLaid.freshUnique (h : SolvedLaid registry X cert) (hK : registry.t
   have node_dummy : ∀ (r : Nat) (e : Nat × GLawfulProtocolRule Sig × TimeMetaId × Node Sig)
       (r' : Nat), (leafView registry X cert).steps.find? (·.1 == r) = some e →
       e.2.1 = TextbookAttacker.fr Sig →
-      registry.theory.normTerm ((e.2.2.2.inst TextbookAttacker.x_id).eval
+      registry.theory.normTerm ((e.2.2.2.inst ⟨0⟩).eval
         (valuation registry X)) = .fresh (dummyBase registry X + r') → False := by
     intro r e r' hf hR hv
     have := lt_dummyBase (h.node_name hf hR) hv

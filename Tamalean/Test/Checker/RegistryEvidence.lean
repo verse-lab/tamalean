@@ -182,7 +182,7 @@ example : @exploitAt S registry _ noInOnlyFromSend ⟨0⟩ 1 (.In (mv 0)) 0 = []
 
 /-- A rule that takes a fresh name: `[Fr x] --> []`. -/
 private def takeFr : GLawfulProtocolRule S :=
-  ⟨{ name := "takeFr", params := [⟨0⟩], premises := [.Fr (mv 0)], actions := [],
+  ⟨{ name := "takeFr", premises := [.Fr (mv 0)], actions := [],
       conclusions := [] }, .protocol, by decide⟩
 
 /-- The same for the uniqueness of a fresh name, which two steps take. -/
@@ -214,7 +214,7 @@ example : allFacts (inferInstance : RegistryEvidence handRegistry) = true := by 
 /-- A rule that concludes an `In` and is not `isend`: `[Out x] --> [In x]`, a channel the
 attacker does not see. -/
 private def forward : GLawfulProtocolRule S :=
-  ⟨{ name := "forward", params := [⟨0⟩], premises := [.Out (mv 0)], actions := [],
+  ⟨{ name := "forward", premises := [.Out (mv 0)], actions := [],
       conclusions := [.In (mv 0)] }, .attacker, by decide⟩
 
 /-- MinimalPSK's registry with it. -/

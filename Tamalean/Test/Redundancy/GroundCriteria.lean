@@ -391,11 +391,11 @@ theorem no_K_c {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     simp only [AttackerRules.isend, List.mem_singleton] at hA
     subst hA
     simpa [GActionPattern.evalT, dt[j].theory.normAction_eq, GActionPattern.eval,
-      GAction.mapTerms, GTermPattern.x, TextbookAttacker.x_id] using hAeq
+      GAction.mapTerms, GTermPattern.x] using hAeq
   have hku : GFact.KU c ∈ dt[j].premise := by
     rw [GStep.premise, hcr]
     simp [AttackerRules.isend, GFactPattern.evalT, dt[j].theory.normFact_eq, GFactPattern.eval,
-      GFact.mapTerms, GTermPattern.x, TextbookAttacker.x_id, hval]
+      GFact.mapTerms, GTermPattern.x, hval]
   obtain ⟨k, hk, -, hck, -, -⟩ := fact_origin htake (htrans.premise_avail _ hku)
   exact no_KU_c hv hfn hk hck
 

@@ -41,7 +41,6 @@ open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK
 and the side condition that `x` is a fresh name. -/
 example : (TextbookAttacker.fr protocolSig).rule =
     { name := "fr"
-      params := [⟨0⟩]
       premises := []
       actions := [GActionPattern.Fresh (.metaVar ⟨0⟩)]
       conclusions := [GFactPattern.Fr (.metaVar ⟨0⟩)]
@@ -85,7 +84,7 @@ the equivalence above says nothing about it. -/
 /-- An attacker rule other than `fr` that logs the built-in `Fresh`: `[KU x] --[Fresh(x)]->
 [Out x]`. -/
 def leakRule : GLawfulProtocolRule protocolSig where
-  rule := { name := "leak", params := [⟨0⟩], premises := [.KU (.metaVar ⟨0⟩)],
+  rule := { name := "leak", premises := [.KU (.metaVar ⟨0⟩)],
             actions := [.Fresh (.metaVar ⟨0⟩)], conclusions := [.Out (.metaVar ⟨0⟩)] }
   role := .attacker
   valid := by decide
@@ -96,7 +95,7 @@ example : @GRuleRegistry.frFromFreshB _ ({ rules := registry.rules ++ [leakRule]
 /-- A silent Fresh rule of Tamarin's shape, `[] --[]-> [Fr(~x)]`, which concludes `Fr` without
 logging the built-in `Fresh`. -/
 def silentFr : GLawfulProtocolRule protocolSig where
-  rule := { name := "fr_silent", params := [⟨0⟩], premises := [], actions := [],
+  rule := { name := "fr_silent", premises := [], actions := [],
             conclusions := [.Fr (.metaVar ⟨0⟩)], sideConditions := [.isFresh (.metaVar ⟨0⟩)] }
   role := .attacker
   valid := by decide

@@ -90,7 +90,6 @@ example : registry.rules =
       ++ AttackerRules.kdApplyRules protocolSig axioms ++ protocolRules := rfl
 
 example : i1SendRule.valid .protocol = true := rfl
-example : i1SendRule.wellScoped = true := rfl
 example : i1SendRule.premisesProtocolOnly = true := rfl
 
 /-- `~n` in `i1Send` became the fresh-sort side condition; `r1Receive`'s bare `n` did
@@ -106,11 +105,6 @@ example : registerPskRule.sideConditions =
 example : axioms.length = 3 := rfl
 example : fstAxiom.rule.valid = true := rfl
 example : sdecAxiom.rule.valid = true := rfl
-
--- Negative: a meta not listed in params is caught
-private def badScopeRule : GProtocolRule protocolSig :=
-  { i1SendRule with params := [⟨0⟩, ⟨1⟩, ⟨2⟩, ⟨3⟩] }
-example : badScopeRule.wellScoped = false := rfl
 
 -- Negative: a protocol rule may not consume KD facts (intruder-internal)
 private def badKDPremiseRule : GProtocolRule protocolSig :=

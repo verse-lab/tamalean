@@ -36,7 +36,7 @@ namespace SpecialFactCase
 
 /-- `rule Send: [ FR(~s) ] --[ Sec(~s) ]-> [ OUT(~s) ]`: the fresh and the network fact. -/
 example : SendRule =
-    { name := "Send", params := [⟨0⟩]
+    { name := "Send"
       premises := [.Fr (.metaVar ⟨0⟩)]
       actions := [.ProtoAction .Sec [.metaVar ⟨0⟩]]
       conclusions := [.Out (.metaVar ⟨0⟩)]
@@ -44,7 +44,7 @@ example : SendRule =
 
 /-- `rule Recv: [ IN(x) ] --[ Got(x) ]-> [ ]`: the network fact. -/
 example : RecvRule =
-    { name := "Recv", params := [⟨0⟩]
+    { name := "Recv"
       premises := [.In (.metaVar ⟨0⟩)]
       actions := [.ProtoAction .Got [.metaVar ⟨0⟩]]
       conclusions := []
@@ -71,7 +71,7 @@ rule Send: [ FR(~s) ] --[ Sec(~s) ]-> [ OUT(~s) ]
 end
 
 example : EmbeddedCase.SendRule =
-    { name := "Send", params := [⟨0⟩]
+    { name := "Send"
       premises := [.Fr (.metaVar ⟨0⟩)]
       actions := [.ProtoAction .Sec [.metaVar ⟨0⟩]]
       conclusions := [.Out (.metaVar ⟨0⟩)]

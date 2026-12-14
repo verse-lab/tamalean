@@ -98,7 +98,7 @@ example : ((defaultAttackerRules protocolSig axioms).filter
 
 /-- `d_xor_0` is `[KD x₀, KU x₁] --> [KD x₀ ⊕ x₁]`, with no action label. -/
 example : AttackerRules.kdTheoryRule protocolSig Fun.xor 0 =
-    { name := "d_xor_0", params := [⟨0⟩, ⟨1⟩]
+    { name := "d_xor_0"
       premises := [.KD (.metaVar ⟨0⟩), .KU (.metaVar ⟨1⟩)]
       actions := []
       conclusions := [.KD (.func Fun.xor [.metaVar ⟨0⟩, .metaVar ⟨1⟩])] } := by decide

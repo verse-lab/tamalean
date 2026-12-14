@@ -294,7 +294,7 @@ theorem ExploitNode.sides {X C : Ctx Sig} {s : TimeMetaId} {n : Node Sig} (h : E
   obtain ⟨t, rfl | rfl, hsub⟩ := h
   · exact nodeSidesWritten_of_nil rfl
   · exact (nodeSidesWritten_nodeBody (by simp [TextbookAttacker.fr, GTermCondition.onVariable])
-      (by simp [TextbookAttacker.fr, GTermCondition.metas, TextbookAttacker.x_id]) s).mono
+      (by simp [TextbookAttacker.fr, GTermCondition.metas]) s).mono
       fun _ hc => hX (hsub hc)
 
 /-- A deconstruction rule has no side condition. -/

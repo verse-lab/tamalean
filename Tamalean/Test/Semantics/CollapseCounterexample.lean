@@ -175,7 +175,6 @@ theorem theory_not_structural : ¬ theory.ConstructorStructural := by
 def badRule : GLawfulProtocolRule sig where
   rule :=
     { name := "bad"
-      params := [⟨0⟩]
       premises := [.In (.func .h [.metaVar ⟨0⟩])]
       actions := []
       conclusions := [.Out (.metaVar ⟨0⟩)] }
@@ -184,7 +183,6 @@ def badRule : GLawfulProtocolRule sig where
 def feedRule : GLawfulProtocolRule sig where
   rule :=
     { name := "feed"
-      params := []
       premises := []
       actions := []
       conclusions := [.In (.const "c")] }

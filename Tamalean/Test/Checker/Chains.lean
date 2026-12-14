@@ -423,7 +423,7 @@ private def kdSdec : GLawfulProtocolRule S := AttackerRules.kdApply S sdecAxiom
 
 /-- A rule that concludes `KD` and is neither `irecv` nor a deconstruction: `[KU x] --> [KD x]`. -/
 private def leak : GLawfulProtocolRule S :=
-  ⟨{ name := "leak", params := [⟨0⟩], premises := [.KU (mv 0)], actions := [],
+  ⟨{ name := "leak", premises := [.KU (mv 0)], actions := [],
       conclusions := [.KD (mv 0)] }, .attacker, by decide⟩
 
 /-- The registry with it. -/

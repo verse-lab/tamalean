@@ -153,7 +153,6 @@ example : chainReadersB theorySymbols registry registryNormalDeduction.normal.in
 /-- A destruction that concludes the exponent of what it reads. -/
 private def exponentRule : GLawfulProtocolRule S where
   rule := { name := "kd_exponent"
-            params := [⟨0⟩, ⟨1⟩]
             premises := [.KD (hP (expP (mv 0) (mv 1))), .KU (mv 1)]
             actions := []
             conclusions := [.KD (mv 1)]

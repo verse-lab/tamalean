@@ -62,7 +62,6 @@ namespace Tamalean.Core
 
 namespace AttackerRules
 
-open Tamalean.Spec.Syntax.TextbookAttacker (x_id)
 open Tamalean.Spec.Syntax.GTermPattern (x)
 
 variable (Sig : GProtocolSignature)
@@ -71,7 +70,6 @@ variable (Sig : GProtocolSignature)
 def coerce : GLawfulProtocolRule Sig where
   rule :=
     { name := "coerce"
-      params := [x_id]
       premises := [.KD x]
       actions := [.KU x]
       conclusions := [.KU x] }
@@ -81,7 +79,6 @@ def coerce : GLawfulProtocolRule Sig where
 def pub : GLawfulProtocolRule Sig where
   rule :=
     { name := "pub"
-      params := [x_id]
       premises := []
       actions := [.KU x]
       conclusions := [.KU x]
@@ -92,7 +89,6 @@ def pub : GLawfulProtocolRule Sig where
 def genFresh : GLawfulProtocolRule Sig where
   rule :=
     { name := "gen_fresh"
-      params := [x_id]
       premises := [.Fr x]
       actions := [.KU x]
       conclusions := [.KU x] }
@@ -102,7 +98,6 @@ def genFresh : GLawfulProtocolRule Sig where
 def isend : GLawfulProtocolRule Sig where
   rule :=
     { name := "isend"
-      params := [x_id]
       premises := [.KU x]
       actions := [.K x]
       conclusions := [.In x] }
@@ -112,7 +107,6 @@ def isend : GLawfulProtocolRule Sig where
 def irecv : GLawfulProtocolRule Sig where
   rule :=
     { name := "irecv"
-      params := [x_id]
       premises := [.Out x]
       actions := []
       conclusions := [.KD x] }
@@ -123,7 +117,6 @@ deconstruction knowledge. -/
 def iequality : GLawfulProtocolRule Sig where
   rule :=
     { name := "iequality"
-      params := [x_id]
       premises := [.KU x, .KD x]
       actions := []
       conclusions := [] }
@@ -143,7 +136,6 @@ def kuApplyRule (f : Sig.FunSym) : GProtocolRule Sig :=
   let args : List Sig.GTermPattern :=
     (List.range (Sig.funArity f)).map fun i => .metaVar ⟨i⟩
   { name := s!"ku_{Sig.funName f}"
-    params := (List.range (Sig.funArity f)).map (⟨·⟩)
     premises := args.map .KU
     actions := [.KU (.func f args)]
     conclusions := [.KU (.func f args)]
@@ -153,21 +145,9 @@ def kuApplyRule (f : Sig.FunSym) : GProtocolRule Sig :=
 since attacker rules need not be constructor-only (`GProtocolRule.valid`). -/
 theorem kuApplyRule_valid (f : Sig.FunSym) :
     (kuApplyRule Sig f).valid .attacker = true := by
-  simp only [GProtocolRule.valid, Bool.and_true, Bool.and_eq_true]
-  refine ⟨?_, ?_⟩
-  · -- wellScoped: every meta ⟨i⟩ with i < arity f is a declared param
-    apply List.all_eq_true.mpr
-    intro id hid
-    apply List.elem_eq_true_of_mem
-    simp only [kuApplyRule, GProtocolRule.metas, GFactPattern.metas_KU,
-      GActionPattern.metas_KU, GTermPattern.metas_metaVar, GTermPattern.metas_func, List.flatMap_nil,
-      List.append_nil, List.flatMap_cons, List.flatMap_map,
-      List.mem_append, List.mem_flatMap, List.mem_map, List.mem_range,
-      List.mem_cons, List.not_mem_nil, or_false] at hid ⊢
-    grind
-  · -- wellFormed: only metaVar args, and the conclusion respects the arity
-    simp [kuApplyRule, GProtocolRule.wellFormed, GActionPattern.wellFormed,
-      List.all_map, Function.comp_def]
+  -- only metaVar args, and the conclusion respects the arity
+  simp [GProtocolRule.valid, kuApplyRule, GProtocolRule.wellFormed, GActionPattern.wellFormed,
+    List.all_map, Function.comp_def]
 
 /-- The construction rule of a constructor symbol is constructor-only. -/
 theorem kuApplyRule_constructorOnly (f : Sig.FunSym) (hf : Sig.isDestructor f = false) :
@@ -196,7 +176,6 @@ Note the destructor symbol itself never occurs in the generated step.
 It is the outermost of the axiom's destruction rules; `kdRulesOf` adds the others. -/
 def kdApplyRule (rule : GRewriteRule Sig.toGTermSignature) : GProtocolRule Sig :=
   { name := s!"kd_{Sig.funName rule.head}"
-    params := rule.args.flatMap GTermPattern.metas ++ rule.rhs.metas
     premises := rule.args.map fun a => if rule.rhs.occursIn a then .KD a else .KU a
     actions := []
     conclusions := [.KD rule.rhs]
@@ -207,20 +186,9 @@ theorem kdApplyRule_valid (rule : GRewriteRule Sig.toGTermSignature)
     (kdApplyRule Sig rule).valid .attacker = true := by
   simp only [GRewriteRule.valid, Bool.and_eq_true] at hv
   obtain ⟨⟨⟨⟨⟨⟨_hdest, _harity⟩, _hcons⟩, hwf⟩, _hrcons⟩, hrwf⟩, _hsub⟩ := hv
-  simp only [GProtocolRule.valid, Bool.and_true, Bool.and_eq_true]
-  refine ⟨?_, ?_⟩
-  · -- wellScoped: params is by construction the list of all used metas
-    apply List.all_eq_true.mpr
-    intro id hid
-    apply List.elem_eq_true_of_mem
-    simp only [kdApplyRule, GProtocolRule.metas, List.flatMap_nil, List.append_nil,
-      List.flatMap_cons, List.flatMap_map,
-      apply_ite GFactPattern.metas, GFactPattern.metas_KD, GFactPattern.metas_KU,
-      ite_self, List.mem_append, List.mem_flatMap] at hid ⊢
-    grind
-  · -- wellFormed: from the rule's well-formedness
-    simp [kdApplyRule, GProtocolRule.wellFormed, List.all_map, Function.comp_def,
-      apply_ite GFactPattern.wellFormed, ite_self, hwf, hrwf]
+  -- from the rule's well-formedness
+  simp [GProtocolRule.valid, kdApplyRule, GProtocolRule.wellFormed, List.all_map,
+    Function.comp_def, apply_ite GFactPattern.wellFormed, ite_self, hwf, hrwf]
 
 /-- An axiom's outermost destruction rule is constructor-only: the axiom's arguments and
 right-hand side are (`GRewriteRule.valid`), and the destructor itself does not occur in it. -/
@@ -302,7 +270,6 @@ structure Destruction (Sig : GProtocolSignature) where
 /-- `[KD carrier, KU k₁, …, KU kₙ] --> [KD rhs]`, Tamarin's premise order. -/
 def kdRule (rhs : Sig.GTermPattern) (d : Destruction Sig) : GProtocolRule Sig :=
   { name := d.name
-    params := (d.carrier :: d.keys).flatMap GTermPattern.metas ++ rhs.metas
     premises := .KD d.carrier :: d.keys.map .KU
     actions := []
     conclusions := [.KD rhs]
@@ -550,18 +517,9 @@ theorem kdRule_valid (rule : GRewriteRule Sig.toGTermSignature) (hv : rule.valid
   have hrwf : rule.rhs.wellFormed = true := by
     simp only [GRewriteRule.valid, Bool.and_eq_true] at hv
     exact hv.1.2
-  simp only [GProtocolRule.valid, Bool.and_true, Bool.and_eq_true]
-  refine ⟨?_, ?_⟩
-  · -- wellScoped: `params` lists every metavariable of the premises and the conclusion
-    apply List.all_eq_true.mpr
-    intro id hid
-    apply List.elem_eq_true_of_mem
-    simp only [kdRule, GProtocolRule.metas, List.flatMap_cons, List.flatMap_nil,
-      List.flatMap_map, GFactPattern.metas_KD, GFactPattern.metas_KU, List.append_nil,
-      List.mem_append, List.mem_flatMap] at hid ⊢
-    grind
-  · simp [kdRule, GProtocolRule.wellFormed, hcwf, hrwf, List.all_map, Function.comp_def]
-    exact fun k hk => (hkeys k hk).1
+  simp [GProtocolRule.valid, kdRule, GProtocolRule.wellFormed, hcwf, hrwf, List.all_map,
+    Function.comp_def]
+  exact fun k hk => (hkeys k hk).1
 
 /-- A destruction rule below the root is constructor-only. -/
 theorem kdRule_constructorOnly (rule : GRewriteRule Sig.toGTermSignature) (hv : rule.valid = true)
@@ -737,7 +695,6 @@ def kdTheoryRule (f : Sig.FunSym) (i : Nat) : GProtocolRule Sig :=
   let args : List Sig.GTermPattern :=
     (List.range (Sig.funArity f)).map fun k => .metaVar ⟨k⟩
   { name := s!"d_{Sig.funName f}_{natNumeral i}"
-    params := (List.range (Sig.funArity f)).map (⟨·⟩)
     premises := (List.range (Sig.funArity f)).map fun k =>
       if k = i then .KD (.metaVar ⟨k⟩) else .KU (.metaVar ⟨k⟩)
     actions := []
@@ -746,22 +703,9 @@ def kdTheoryRule (f : Sig.FunSym) (i : Nat) : GProtocolRule Sig :=
 
 theorem kdTheoryRule_valid (f : Sig.FunSym) (i : Nat) :
     (kdTheoryRule Sig f i).valid .attacker = true := by
-  simp only [GProtocolRule.valid, Bool.and_true, Bool.and_eq_true]
-  refine ⟨?_, ?_⟩
-  · -- wellScoped: every meta ⟨k⟩ with k < arity f is a declared param
-    apply List.all_eq_true.mpr
-    intro id hid
-    apply List.elem_eq_true_of_mem
-    simp only [kdTheoryRule, GProtocolRule.metas, List.flatMap_map,
-      apply_ite GFactPattern.metas, GFactPattern.metas_KD, GFactPattern.metas_KU, ite_self,
-      GTermPattern.metas_metaVar, GTermPattern.metas_func, List.flatMap_nil,
-      List.append_nil, List.flatMap_cons,
-      List.mem_append, List.mem_flatMap, List.mem_map, List.mem_range,
-      List.mem_cons, List.not_mem_nil, or_false] at hid ⊢
-    grind
-  · -- wellFormed: only metaVar args, and the conclusion respects the arity
-    simp [kdTheoryRule, GProtocolRule.wellFormed, List.all_map, Function.comp_def,
-      apply_ite GFactPattern.wellFormed, ite_self]
+  -- only metaVar args, and the conclusion respects the arity
+  simp [GProtocolRule.valid, kdTheoryRule, GProtocolRule.wellFormed, List.all_map,
+    Function.comp_def, apply_ite GFactPattern.wellFormed, ite_self]
 
 /-- The theory-deconstruction rule of a constructor symbol is constructor-only. -/
 theorem kdTheoryRule_constructorOnly (f : Sig.FunSym) (i : Nat)
@@ -822,7 +766,6 @@ refutes (that one, in `Tamalean/Test/Attacker/UnionGapBefore.lean`).
 their own, which the frontend fills for `builtins: multiset` alone. -/
 def kdUnionRule (f : Sig.FunSym) : GProtocolRule Sig :=
   { name := s!"d_{Sig.funName f}"
-    params := [⟨0⟩, ⟨1⟩]
     premises := [.KD (.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩])]
     actions := []
     conclusions := [.KD (.metaVar ⟨0⟩)]
@@ -830,8 +773,7 @@ def kdUnionRule (f : Sig.FunSym) : GProtocolRule Sig :=
 
 theorem kdUnionRule_valid (f : Sig.FunSym) (har : Sig.funArity f = 2) :
     (kdUnionRule Sig f).valid .attacker = true := by
-  simp [GProtocolRule.valid, GProtocolRule.wellScoped, GProtocolRule.metas, kdUnionRule,
-    GProtocolRule.wellFormed, har]
+  simp [GProtocolRule.valid, kdUnionRule, GProtocolRule.wellFormed, har]
 
 /-- The union-deconstruction rule of a constructor symbol is constructor-only. -/
 theorem kdUnionRule_constructorOnly (f : Sig.FunSym) (hf : Sig.isDestructor f = false) :

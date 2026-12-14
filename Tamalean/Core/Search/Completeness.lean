@@ -5338,7 +5338,7 @@ theorem freshTwice_takesOrGenerates {registry : GRuleRegistry Sig} [RegistryCarr
     rw [hfr] at hC'
     simp only [TextbookAttacker.fr, List.mem_singleton] at hC'
     subst hC'
-    refine ⟨nn, hnn, List.mem_map.mpr ⟨(GTermPattern.metaVar TextbookAttacker.x_id).subst nn.σ,
+    refine ⟨nn, hnn, List.mem_map.mpr ⟨(GTermPattern.metaVar ⟨0⟩).subst nn.σ,
       ?_, ?_⟩⟩
     · unfold Checker.Node.freshGenerated
       rw [hfr]
@@ -5346,7 +5346,7 @@ theorem freshTwice_takesOrGenerates {registry : GRuleRegistry Sig} [RegistryCarr
     · simp only [View.normFact, View.resFact, View.of, resolveFact, GFactPattern.subst,
         GFactPattern.normNode, GFactPattern.Fr.injEq] at hCF
       -- the name is an atom after the definitions, so it is read as it stands
-      have hx := hinst nn u' (GTermPattern.metaVar TextbookAttacker.x_id) fun m hm =>
+      have hx := hinst nn u' (GTermPattern.metaVar ⟨0⟩) fun m hm =>
         Checker.Node.mem_params_of_conclusion hC m (by simpa using hm)
       rw [← hdefs, ← hCF, ← resolveN_eq_subst, hx]
       simp only [GTermCondition.subst, sortMet, View.res, View.of_defs, GTermPattern.x,
@@ -8883,14 +8883,14 @@ theorem not_coerceCollapsed {registry : GRuleRegistry Sig} [RegistryCarrier regi
     S.criteria.illegalCoerce hpat
   -- an application premise of a `coerce` is the pattern of the rule's parameter
   intro s n f qs hn hR hl
-  have hσ : n.σ TextbookAttacker.x_id = .func f qs := by
-    have : n.premise? 0 = some (.KD (n.σ TextbookAttacker.x_id)) := by
+  have hσ : n.σ ⟨0⟩ = .func f qs := by
+    have : n.premise? 0 = some (.KD (n.σ ⟨0⟩)) := by
       simp [Checker.Node.premise?, hR, AttackerRules.coerce, GFactPattern.subst]
     rw [hl] at this
     simpa using this.symm
   have hres := param_resolved_of_eager (memo := l.memo) (next := l.next)
     S.criteria.eagerSubstitution (fun c hc => sortMet_of_equationFailure he hc) hm hn
-    (hinv.takersCover s n hn) (m := TextbookAttacker.x_id) (by simp [hR, AttackerRules.coerce])
+    (hinv.takersCover s n hn) (m := ⟨0⟩) (by simp [hR, AttackerRules.coerce])
   rw [hσ] at hres
   simpa [View.res, View.of_defs] using hres
 

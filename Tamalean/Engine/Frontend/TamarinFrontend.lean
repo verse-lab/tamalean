@@ -981,7 +981,6 @@ def genRule (stx : Syntax) : GenM (String × String × String) := do
   let premStrs ← prems.mapM (genFact letMap vars false ·)
   let actStrs  ← acts.mapM (genAction letMap vars ·)
   let conclStrs ← concls.mapM (genFact letMap vars true ·)
-  let params := String.intercalate ", " ((List.range order.size).map (fun k => s!"⟨{k}⟩"))
   let mut sideConds : Array String := #[]
   for name in order, k in [0:order.size] do
     match sorts.get? name with
@@ -991,7 +990,6 @@ def genRule (stx : Syntax) : GenM (String × String × String) := do
   -- quoted, as every name: a rule `5G_R` is `«5G_R»`, its rule `«5G_RRule»`
   let ruleDef := s!"def {ctorId (name ++ "Rule")} : GProtocolRule protocolSig where\n" ++
     s!"  name := {name.quote}\n" ++
-    s!"  params := [{params}]\n" ++
     s!"  premises := [{String.intercalate ", " premStrs.toList}]\n" ++
     s!"  actions := [{String.intercalate ", " actStrs.toList}]\n" ++
     s!"  conclusions := [{String.intercalate ", " conclStrs.toList}]\n" ++

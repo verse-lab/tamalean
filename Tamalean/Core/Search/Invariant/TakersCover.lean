@@ -64,14 +64,14 @@ theorem NodeCovers.subst {n : Node Sig} (h : NodeCovers n) (θ : TermMetaId → 
 /-- The node of `isend` that `exploitAt` adds covers its one parameter. -/
 theorem nodeCovers_isend (t : Sig.GTermPattern) :
     NodeCovers (⟨AttackerRules.isend Sig, [t]⟩ : Node Sig) := fun m hm => by
-  simp only [AttackerRules.isend, List.mem_singleton] at hm
+  simp [AttackerRules.isend] at hm
   subst hm
   simp
 
 /-- The node of `fr` that `exploitAt` adds covers its one parameter. -/
 theorem nodeCovers_fr (t : Sig.GTermPattern) :
     NodeCovers (⟨TextbookAttacker.fr Sig, [t]⟩ : Node Sig) := fun m hm => by
-  simp only [TextbookAttacker.fr, List.mem_singleton] at hm
+  simp [TextbookAttacker.fr] at hm
   subst hm
   simp
 
