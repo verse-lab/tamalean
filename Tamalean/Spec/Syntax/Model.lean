@@ -58,7 +58,7 @@ inductive Model.BuiltinKind where
 inductive Model.Builtin (TSig : GTermSignature) where
   | diffieHellman (S : Theories.DHGroup.Symbols TSig)
   | diffieHellmanAdditive (S : Theories.DHModule.Symbols TSig)
-  | xor (xor zero : TSig.FunSym)
+  | xor (S : Theories.Xor.Symbols TSig)
   | multiset (S : Theories.Multiset.Symbols TSig)
 
 namespace Model.Builtin
@@ -67,14 +67,14 @@ namespace Model.Builtin
 def kind {TSig : GTermSignature} : Model.Builtin TSig → Model.BuiltinKind
   | .diffieHellman _ => .diffieHellman
   | .diffieHellmanAdditive _ => .diffieHellmanAdditive
-  | .xor _ _ => .xor
+  | .xor _ => .xor
   | .multiset _ => .multiset
 
 /-- **The builtin's equations**, from the library of theories. -/
 def equations {TSig : GTermSignature} : Model.Builtin TSig → Equations TSig
   | .diffieHellman S => Theories.DHGroup.eqs S
   | .diffieHellmanAdditive S => Theories.DHModule.eqs S
-  | .xor x z => Theories.Xor.xorEqs x z
+  | .xor S => Theories.Xor.eqs S
   | .multiset S => Theories.Multiset.eqs S
 
 /-- **The unions the attacker takes apart**: multiset union's.  No equation can say that a symbol

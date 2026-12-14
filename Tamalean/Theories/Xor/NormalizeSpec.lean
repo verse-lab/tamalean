@@ -350,7 +350,7 @@ theorem xorTop_equations_agree :
       ∀ tv, norm (xorTop xr zr) (lhs.eval tv) = norm (xorTop xr zr) (rhs.eval tv) := by
   intro lhs rhs hmem tv
   have hc : ∀ i, Canon xr zr (norm (xorTop xr zr) (tv i)) := fun i => canon_norm _
-  rw [xorEqs, acSpec₁_equations, xorRules] at hmem
+  rw [xorEqs, eqs, acSpec₁_equations, eqsWithoutAC] at hmem
   simp only [Spine.swapEq, List.cons_append, List.nil_append, List.mem_cons,
     Prod.mk.injEq, List.not_mem_nil, or_false] at hmem
   rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
@@ -396,7 +396,7 @@ section Steps
 /-- xor's theory contains AC for `xr` and `zr` as its unit: the shared ACU steps apply. -/
 theorem xorEqs_hasACU : ACU.HasACU (xorEqs xr zr) xr zr where
   ac := List.subset_append_left _ _
-  unit := List.mem_append_right _ (by simp [xorRules, ACU.unitEq])
+  unit := List.mem_append_right _ (by simp [eqsWithoutAC, ACU.unitEq])
 
 theorem eq_comm' (a b : GTerm TSig) :
     EquationalEq (xorEqs xr zr) (.func xr [a, b]) (.func xr [b, a]) :=
@@ -415,7 +415,7 @@ theorem eq_unit_left (a : GTerm TSig) : EquationalEq (xorEqs xr zr) (.func xr [z
 theorem eq_nil (a : GTerm TSig) : EquationalEq (xorEqs xr zr) (.func xr [a, a]) (zeroT zr) := by
   have h := EquationalEq.equation (E := xorEqs xr zr)
     (lhs := (.func xr [.metaVar ⟨0⟩, .metaVar ⟨0⟩] : GTermPattern TSig))
-    (rhs := .func zr []) (by simp [xorEqs, xorRules]) (fun _ => a)
+    (rhs := .func zr []) (by simp [xorEqs, eqs, eqsWithoutAC]) (fun _ => a)
   simpa [zeroT] using h
 
 private theorem congr2 {a a' b b' : GTerm TSig} (ha : EquationalEq (xorEqs xr zr) a a')

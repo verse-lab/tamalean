@@ -75,7 +75,7 @@ def roots : Array Name := #[
   `Tamalean.Core.TraceFormula, `Tamalean.Core.VarSort,
   -- the equations of the theories
   `Tamalean.Core.AC.equations, `Tamalean.Theories.Multiset.eqs,
-  `Tamalean.Theories.Xor.xorEqs, `Tamalean.Theories.DHGroup.eqs,
+  `Tamalean.Theories.Xor.eqs, `Tamalean.Theories.DHGroup.eqs,
   `Tamalean.Theories.DHMonoid.eqs, `Tamalean.Theories.DHRing.eqs,
   `Tamalean.Theories.DHModule.eqs, `Tamalean.Theories.ExpRing.eqs]
 

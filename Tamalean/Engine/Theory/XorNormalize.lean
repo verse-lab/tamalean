@@ -41,6 +41,13 @@ open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 
 variable {TSig : GTermSignature}
 
+/-- The xor equations over the symbols `xr` and `zr`, as the engine writes them: the theory's
+equations (`Theories.Xor.eqs`). -/
+abbrev xorEqs (xr zr : TSig.FunSym) : Equations TSig := eqs ⟨xr, zr⟩
+
+/-- The xor equations besides AC over the symbols `xr` and `zr`, as the engine writes them. -/
+abbrev xorRules (xr zr : TSig.FunSym) : Equations TSig := eqsWithoutAC ⟨xr, zr⟩
+
 /-- The xor equations in the form of the engine's AC declarations. -/
 theorem xorEqs_eq (xr zr : TSig.FunSym) :
     xorEqs xr zr = (AC.acSpec₁ xr).equations ++ xorRules xr zr := rfl

@@ -5,7 +5,7 @@ public import Tamalean.Spec.Syntax.Theories.AC
 /-!
 # The equations of exclusive or
 
-The equations of xor (`Theories.Xor.xorEqs`).
+The symbols of the theory (`Theories.Xor.Symbols`) and its equations (`Theories.Xor.eqs`).
 -/
 
 @[expose] public section
@@ -16,12 +16,23 @@ namespace Tamalean.Theories.Xor
 
 open Tamalean.Core Tamalean.Core.Normalization
 
-/-- The xor equations, AC first: `AC.equations xr ++ [x ⊕ 0 = x, x ⊕ x = 0]`. -/
-def xorRules {TSig : GTermSignature} (xr zr : TSig.FunSym) : Equations TSig :=
-  [((.func xr [.metaVar ⟨0⟩, .func zr []] : GTermPattern TSig), (.metaVar ⟨0⟩ : GTermPattern TSig)),
-   ((.func xr [.metaVar ⟨0⟩, .metaVar ⟨0⟩] : GTermPattern TSig), (.func zr [] : GTermPattern TSig))]
+/-- The two symbols of xor: the binary `xor` and its unit `zero`, a 0-ary function symbol.  A
+model names them in its xor builtin (`Model.Builtin.xor`). -/
+structure Symbols (TSig : GTermSignature) where
+  /-- exclusive or, binary, associative-commutative -/
+  xor : TSig.FunSym
+  /-- the unit of `xor`, 0-ary -/
+  zero : TSig.FunSym
 
-def xorEqs {TSig : GTermSignature} (xr zr : TSig.FunSym) : Equations TSig :=
-  AC.equations xr ++ xorRules xr zr
+/-- The xor equations besides AC: `x ⊕ 0 = x` and `x ⊕ x = 0`. -/
+def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
+  [((.func S.xor [.metaVar ⟨0⟩, .func S.zero []] : GTermPattern TSig),
+      (.metaVar ⟨0⟩ : GTermPattern TSig)),
+   ((.func S.xor [.metaVar ⟨0⟩, .metaVar ⟨0⟩] : GTermPattern TSig),
+      (.func S.zero [] : GTermPattern TSig))]
+
+/-- **The xor theory**: AC for `xor`, then `x ⊕ 0 = x` and `x ⊕ x = 0`. -/
+def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
+  AC.equations S.xor ++ eqsWithoutAC S
 
 end Tamalean.Theories.Xor
