@@ -45,7 +45,7 @@ example : (GFact.ProtoFact (Sig := protocolSig) .Setup_I [A, n, B, k]).wellForme
 -- Actions, including the nullary one
 example : (GAction.ProtoAction (Sig := protocolSig) .Running [B, A, pairT (pairT A B) n]).wellFormed
     = true := rfl
-example : (GAction.ProtoAction (Sig := protocolSig) .Finish []).wellFormed = true := rfl
+example : (GAction.ProtoAction .Finish [] : GAction protocolSig).wellFormed = true := rfl
 example : (GAction.ProtoAction (Sig := protocolSig) .Finish [A]).wellFormed = false := rfl
 
 -- Decidable equality

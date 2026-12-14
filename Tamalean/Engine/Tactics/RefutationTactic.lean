@@ -1204,15 +1204,26 @@ def mkValidTrace (registry dt : Expr) (htr hfu : FVarId) : MetaM Expr := do
   mkExpectedTypeHint (← mkAppM ``And.intro #[.fvar htr, .fvar hfu])
     (← mkAppM `Tamalean.Core.GRuleRegistry.ValidTrace #[registry, dt])
 
-/-- The types a formula is made of: the formula, its atoms, and their action and term patterns. -/
+/-- The types a formula is made of: the formula, its atoms, and their action and term patterns.
+The patterns are `GAction` and `GTerm` at the variable type `TermMetaId`; `GActionPattern` and
+`GTermPattern` are abbreviations of these, which `whnfR` unfolds. -/
 private def formulaTypes : List Name :=
-  [``TraceFormula, ``FormulaAtom, ``GActionPattern, ``GTermPattern]
+  [``TraceFormula, ``FormulaAtom, ``GAction, ``GTerm]
+
+/-- Whether `ty`, in weak head normal form, is a type a formula is made of (`formulaTypes`):
+an action or a term counts only as a pattern, with variables `TermMetaId`, so that a definition
+of a ground term or action is not taken for a part of a formula. -/
+private def isFormulaType (ty : Expr) : Bool :=
+  ty.isAppOf ``TraceFormula || ty.isAppOf ``FormulaAtom ||
+    (ty.isAppOf ``GAction || ty.isAppOf ``GTerm) &&
+      ty.getAppArgs.back?.any (·.isConstOf ``TermMetaId)
 
 /-- **The definitions by which `e` names a part of a formula**, and those by which their values
 name one, transitively: every definition whose value is a formula, an atom, an action pattern or
 a term pattern (`formulaTypes`), possibly after arguments.  The operations of the syntax itself
-(the definitions in the namespaces of those types, `TraceFormula.toNNF` say) are not names of a
-formula, and a recursive definition is no name either: neither is taken. -/
+(the definitions in the namespaces of those types, `TraceFormula.toNNF` or `GTerm.subst` say,
+and of the pattern abbreviations) are not names of a formula, and a recursive definition is no
+name either: neither is taken. -/
 private partial def formulaDefinitions (e : Expr) : MetaM (Array Name) := do
   let env ← getEnv
   let mut seen : NameSet := {}
@@ -1225,12 +1236,12 @@ private partial def formulaDefinitions (e : Expr) : MetaM (Array Name) := do
       if seen.contains c then continue
       seen := seen.insert c
       let some (.defnInfo info) := env.find? c | continue
-      if formulaTypes.any (·.isPrefixOf c) then continue
+      if (formulaTypes ++ [``GActionPattern, ``GTermPattern]).any (·.isPrefixOf c) then continue
       let recursive := info.value.foldConsts false fun n acc =>
         acc || n == ``WellFounded.fix || n.isStr && n.getString! == "brecOn"
       if recursive then continue
       let names ← forallTelescopeReducing info.type fun _ body => do
-        return formulaTypes.any (← whnfR body).isAppOf
+        return isFormulaType (← whnfR body)
       if names then
         out := out.push c
         todo := todo.push info.value
