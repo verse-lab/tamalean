@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Spec.Syntax.Rule
-public import Tamalean.Spec.Syntax.Theories.AC
+public import Tamalean.Spec.Syntax.Theories.Multiset
 public import Tamalean.Spec.Syntax.Proofs.Attacker
 
 /-!

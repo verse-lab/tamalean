@@ -3,7 +3,7 @@ module
 public import Tamalean.Spec.Syntax.Rule
 public import Tamalean.Spec.Syntax.Formula
 public import Tamalean.Spec.Syntax.Equations
-public import Tamalean.Spec.Syntax.Theories.AC
+public import Tamalean.Spec.Syntax.Theories.Multiset
 public import Tamalean.Spec.Syntax.Theories.Xor
 public import Tamalean.Spec.Syntax.Theories.DHGroup
 public import Tamalean.Spec.Syntax.Theories.DHModule
@@ -75,7 +75,7 @@ def equations {TSig : GTermSignature} : Model.Builtin TSig → Equations TSig
   | .diffieHellman S => Theories.DHGroup.eqs S
   | .diffieHellmanAdditive S => Theories.DHModule.eqs S
   | .xor x z => Theories.Xor.xorEqs x z
-  | .multiset S => AC.equations S.mun
+  | .multiset S => Theories.Multiset.eqs S
 
 /-- **The unions the attacker takes apart**: multiset union's.  No equation can say that a symbol
 is a union, so the builtin names it. -/

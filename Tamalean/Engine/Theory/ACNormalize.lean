@@ -4,6 +4,7 @@ public import Tamalean.Engine.Theory.Spine
 public import Tamalean.Engine.Theory.NormalizationSpec
 public import Tamalean.Engine.Theory.SortedInsert
 public import Tamalean.Spec.Syntax.Theories.AC
+public import Tamalean.Spec.Syntax.Theories.Multiset
 
 /-!
 # The AC engine's data layer: many symbols, one normalizer

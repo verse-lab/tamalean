@@ -29,20 +29,3 @@ def equations {TSig : GTermSignature} (f : TSig.FunSym) : Equations TSig :=
     (.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .func f [.metaVar ⟨1⟩, .metaVar ⟨0⟩]) ]
 
 end Tamalean.Core.AC
-
-namespace Tamalean.Theories.Multiset
-
-open Tamalean.Core
-
-/-- **The symbol of the multiset theory**: the union `mun`, binary (`by rfl` at a concrete
-signature), associative and commutative with no further equation (`AC.equations mun`).  The
-theory names it, as the Diffie–Hellman theory names its symbols (`DHGroup.Symbols`), and the
-equations a registry's statements are about list it among their union symbols
-(`ModuloTheory.unions`). -/
-structure Symbols (TSig : GTermSignature) where
-  /-- the union -/
-  mun : TSig.FunSym
-  /-- it is binary -/
-  arity : TSig.funArity mun = 2
-
-end Tamalean.Theories.Multiset
