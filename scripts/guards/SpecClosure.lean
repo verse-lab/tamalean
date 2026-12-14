@@ -25,9 +25,7 @@ as `model.Holds φ` (`φ` holds on every trace of the model) or `model.Sat ψ` (
 trace).  These three are the roots.  A trace of the model is a trace of the textbook attacker's
 rules and the protocol's rules modulo the model's equations (`QTraces`), on which every fresh
 name is made once (`QTrace.FreshUniqueE`) and every restriction holds.  A formula is evaluated
-on a trace by `TraceFormula.evalE`, from the valuations `TraceFormula.dummyTV` and
-`TraceFormula.dummyIV`.  (A lemma stated today, over the textbook attacker's registry, reaches
-more: `--root` shows what.)
+on a trace by `TraceFormula.evalE`, at a value of each of its variables.
 
 **The engine's names.**  The engine's split attacker is not part of the specification, and the
 model's statements do not read it.  Three of its names stay in the engine: `GRuleRegistry` (a

@@ -6,8 +6,7 @@ public import Tamalean.Spec.Syntax.Pattern
 # Trace formulas
 
 The formulas of Tamarin's property language (`TraceFormula`), the sorts of message variables
-(`VarSort`), the valuations the quantifiers update, and the valuations a closed formula is read
-at (`TraceFormula.dummyTV`, `TraceFormula.dummyIV`).
+(`VarSort`), and the valuations the quantifiers update.
 -/
 
 @[expose] public section
@@ -37,13 +36,11 @@ def VarSort.ok {Sig : GProtocolSignature} : VarSort → GTerm Sig.toGTermSignatu
 
 /-- Trace formulas: action atoms `F(t⃗) @ i`, the ordering and equality of time points, message
 equality, the connectives (implication included), and quantifiers over sorted message variables
-and over time points.  There is no last-time-point atom `last(#i)`, which the `.spthy` reader
-rejects.
+and over time points.
 
 `mEq` is message equality: `eval` reads it syntactically; `TraceFormula.evalE`, the reading a
 `tamarinProperty` is stated in (`HoldsE`, over `E`-classes), as equality modulo the equations,
-as Tamarin reads `=` between messages; and `evalT`, the checker's reading over normalized
-traces, as equality of normal forms (`GTheory.TermEq`). -/
+as Tamarin reads `=` between messages. -/
 inductive TraceFormula (Sig : GProtocolSignature) where
   | tt | ff
   | action : GActionPattern Sig → TimeMetaId → TraceFormula Sig        -- F(t⃗) @ i
@@ -70,18 +67,5 @@ def TermValuation.set {Sig : GProtocolSignature} (tv : TermValuation Sig.toGTerm
 /-- Update a time valuation at one timepoint variable. -/
 def TimeValuation.set (iv : TimeValuation) (i : TimeMetaId) (k : Nat) : TimeValuation :=
   fun j => if j = i then k else iv j
-
--- ============================================================================
--- Closed formulas
--- ============================================================================
-
-/-- The term valuation a closed formula is read at.  `TraceFormula.evalE` takes a value for every
-free variable; a lemma or restriction has none, so its value does not depend on this choice.  The
-statements about a model use it (`Tamalean/Spec/Model.lean`). -/
-def TraceFormula.dummyTV (Sig : GProtocolSignature) : TermValuation Sig.toGTermSignature :=
-  fun _ => .const ""
-
-/-- The time valuation a closed formula is read at, as `TraceFormula.dummyTV`. -/
-def TraceFormula.dummyIV : TimeValuation := fun _ => 0
 
 end Tamalean.Core

@@ -16,24 +16,22 @@ A model is what a human writes down about a protocol: its equational builtins, i
 written, its attacker, its protocol rules and its restrictions, over a signature.  This file has
 the data and the functions of it that a statement reads: the model's equations (its builtins'
 then the user's, `Model.equations`), its union symbols and the rules of its traces (the
-attacker's then the protocol's, `Model.rules`).  What its traces are and what a lemma states are in `Tamalean/Spec/Model.lean`.
+attacker's then the protocol's, `Model.rules`).  What its traces are and what a lemma states are
+in `Tamalean/Spec/Model.lean`.
 
 **Builtins.**  A model names a set of equational builtins (Diffie–Hellman, its additive form,
-xor, multiset), each at most once, as Tamarin's `builtins:` sets independent flags.  Every
-definition here works for any set.  The engine proves lemmas of models with at most one
-equational builtin: the frontend refuses two, and a normalizer exists for one at a time.  The
-subterm-convergent builtins (`hashing`, `signing`, …) are not builtins here: the reader expands
-them into symbols and equations, as Tamarin does.
+xor, multiset), each at most once, like Tamarin's `builtins:`.  The subterm-convergent
+builtins (`hashing`, `signing`, …) are not builtins here: the reader expands them into symbols
+and equations, as Tamarin does.
 
 **Equations.**  `Model.userEquations` is one list of pairs `(lhs, rhs)`, in the order the user
 wrote them, as Tamarin's `equations:`.  The engine reads two kinds: `f(args) = x` with `x` a variable of
 an argument, and `f(args) = c` with `c` a nullary symbol.
 
 **The attacker** is a field: a model may have any attacker.  `DYModel` fixes it to the
-Dolev–Yao attacker: the textbook attacker of Tamarin's publications (`TextbookAttacker.rules`),
-with a rule that takes apart each union of the model's builtins.  The frontend generates
-`DYModel`s, and the engine proves the lemmas of these models only.  A model with another attacker
-(one without `pub`, say) is a `Model` with its own meaning.
+Dolev–Yao attacker, which we call the textbook attacker.  The frontend generates `DYModel`s,
+which depends on the protocol signature, and the engine proves the lemmas of these models only.
+A model with another attacker (one without `pub`, say) is a `Model` with its own meaning.
 
 Nothing of the engine's split attacker is defined here, and no file outside the specification
 adds a name to `Model` (`scripts/guards/SpecBoundary.lean` checks).
@@ -121,9 +119,9 @@ def rules {Sig : GProtocolSignature} (M : Model Sig) : List (GLawfulProtocolRule
 
 end Model
 
-/-- **A model against the Dolev–Yao attacker**: the textbook attacker of Tamarin's publications,
-which receives and sends, makes public and fresh names, applies every function symbol and takes
-every union of the builtins apart, all modulo the equations.  The attacker is filled in, and
+/-- **A model against the Dolev–Yao attacker**: the textbook attacker, which receives
+and sends, makes public and fresh names, applies every function symbol and takes every
+union of the builtins apart, all modulo the equations.  The attacker is filled in, and
 `isDY` records it. -/
 structure DYModel (Sig : GProtocolSignature) extends Model Sig where
   attacker := TextbookAttacker.rules Sig (builtins.flatMap Model.Builtin.unions)

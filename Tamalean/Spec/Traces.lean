@@ -52,10 +52,9 @@ def qFilterLinear {Sig : GProtocolSignature} {E : Equations Sig.toGTermSignature
   s.filter fun f => f.isPersistent = false
 
 /-- A protocol state modulo `E`: a multiset of linear fact classes and a set of persistent
-ones.  A `Set` and not a `Finset`, because a `Finset` would need decidable `E`-equality, and
-`EquationalEq E` defines equality but gives no way to decide it.  For arbitrary equations it is
-undecidable; for the equations of the supported theories the engine decides it, by comparing
-normal forms. -/
+ones.  A `Set` and not a `Finset`, because a `Finset` would need decidable `E`-equality.
+This is undecidable in general, but decidable for certified normalizers, which covers all
+our built-in theories. -/
 structure QState {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature) where
   linear : Multiset (QFact E)
   persistent : Set (QFact E)
@@ -66,8 +65,9 @@ def qInitialState {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature
 
 /-! ## Steps -/
 
-/-- A step modulo `E`: the rule that fired and the raw valuation it fired with.  There is
-no theory field — the premises, label and conclusions below are `E`-classes. -/
+/-- A step modulo `E`: we call an instantiated rule a step, so QStep is a pair of a lawful
+rule and a valuation.  The step represents the rule that fired and the raw valuation it
+fired with. -/
 structure QStep (Sig : GProtocolSignature) where
   lawfulRule : GLawfulProtocolRule Sig
   valuation : Sig.TermValuation
@@ -100,10 +100,11 @@ def sideConditionsHold {Sig : GProtocolSignature} (E : Equations Sig.toGTermSign
 end QStep
 
 /-- One step modulo `E`, with Tamarin's persistent-fact discipline — `GTransition` with
-fact classes in place of normalized facts:
+fact classes (as opposed to normalized facts):
 
 * persistent premises are checked by set membership (not consumed);
 * linear premises are consumed from the state;
+* facts that remain in the state are explicitly stated as the frame;
 * persistent conclusions are added by set union;
 * linear conclusions are added to the multiset. -/
 inductive QTransition {Sig : GProtocolSignature} (rules : List (GLawfulProtocolRule Sig))
@@ -117,7 +118,7 @@ inductive QTransition {Sig : GProtocolSignature} (rules : List (GLawfulProtocolR
         ⟨frame.linear + qFilterLinear (step.conclusion E),
          frame.persistent ∪ qFilterPersistent (step.conclusion E)⟩
 
-/-- A trace modulo `E`: the sequence of steps. -/
+/-- A trace modulo `E`: a sequence of steps. -/
 abbrev QTrace (Sig : GProtocolSignature) := List (QStep Sig)
 
 /-- Runs: finite sequences of transitions (appended at the end, as `GSteps`). -/
@@ -125,47 +126,47 @@ inductive QSteps {Sig : GProtocolSignature} (rules : List (GLawfulProtocolRule S
     (E : Equations Sig.toGTermSignature) :
     QState E → QTrace Sig → QState E → Prop where
   | refl (s : QState E) : QSteps rules E s [] s
-  | ext {s s' s'' : QState E} {dt : QTrace Sig} {step : QStep Sig} :
-      QSteps rules E s dt s' → QTransition rules E s' step s'' →
-      QSteps rules E s (dt ++ [step]) s''
+  | ext {s s' s'' : QState E} {t : QTrace Sig} {step : QStep Sig} :
+      QSteps rules E s t s' → QTransition rules E s' step s'' →
+      QSteps rules E s (t ++ [step]) s''
 
 /-- The traces of the protocol `rules` modulo `E`: runs from the empty state. -/
 def QTraces {Sig : GProtocolSignature} (rules : List (GLawfulProtocolRule Sig))
-    (E : Equations Sig.toGTermSignature) (dt : QTrace Sig) : Prop :=
-  ∃ s', QSteps rules E (qInitialState E) dt s'
+    (E : Equations Sig.toGTermSignature) (t : QTrace Sig) : Prop :=
+  ∃ s', QSteps rules E (qInitialState E) t s'
 
 /-- The action class `a` occurs in the label at index `i`. -/
 def QTrace.actionAtIdx {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature)
-    (dt : QTrace Sig) (a : QAction E) (i : Nat) : Prop :=
-  ∃ h : i < dt.length, a ∈ (dt[i]).label E
+    (t : QTrace Sig) (a : QAction E) (i : Nat) : Prop :=
+  ∃ h : i < t.length, a ∈ (t[i]).label E
 
 /-- Freshness discipline modulo `E`: a fresh name is generated at most once, that is, two
-steps whose labels contain (the class of) the same built-in `Fresh t` are the same step. -/
+steps whose labels contain (the class of) the same built-in `Fresh x` are the same step. -/
 def QTrace.FreshUniqueE {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature)
-    (dt : QTrace Sig) : Prop :=
-  ∀ (t : Sig.GTerm) (i j : Nat),
-    dt.actionAtIdx E (Quot.mk (GAction.EqModE E) (.Fresh t)) i →
-    dt.actionAtIdx E (Quot.mk (GAction.EqModE E) (.Fresh t)) j → i = j
+    (t : QTrace Sig) : Prop :=
+  ∀ (x : Sig.GTerm) (i j : Nat),
+    t.actionAtIdx E (Quot.mk (GAction.EqModE E) (.Fresh x)) i →
+    t.actionAtIdx E (Quot.mk (GAction.EqModE E) (.Fresh x)) j → i = j
 
 /-- Interpret a formula on a trace modulo `E`.  An action atom is membership of the
 atom's class in the label, `mEq` is `EquationalEq E`, and message quantifiers
 range over raw terms of the requested sort. -/
 def TraceFormula.evalE {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature)
-    (dt : QTrace Sig) :
+    (t : QTrace Sig) :
     TraceFormula Sig → Sig.TermValuation → TimeValuation → Prop
   | .tt, _, _ => True
   | .ff, _, _ => False
-  | .action F i, tv, iv => dt.actionAtIdx E (Quot.mk (GAction.EqModE E) (F.eval tv)) (iv i)
+  | .action F i, tv, iv => t.actionAtIdx E (Quot.mk (GAction.EqModE E) (F.eval tv)) (iv i)
   | .tLt i j, _, iv => iv i < iv j
   | .tEq i j, _, iv => iv i = iv j
   | .mEq a b, tv, _ => EquationalEq E (a.eval tv) (b.eval tv)
-  | .neg ψ, tv, iv => ¬ ψ.evalE E dt tv iv
-  | .and a b, tv, iv => a.evalE E dt tv iv ∧ b.evalE E dt tv iv
-  | .or a b, tv, iv => a.evalE E dt tv iv ∨ b.evalE E dt tv iv
-  | .imp a b, tv, iv => a.evalE E dt tv iv → b.evalE E dt tv iv
-  | .allM s x ψ, tv, iv => ∀ t, s.ok t → ψ.evalE E dt (tv.set x t) iv
-  | .exM s x ψ, tv, iv => ∃ t, s.ok t ∧ ψ.evalE E dt (tv.set x t) iv
-  | .allT i ψ, tv, iv => ∀ k, ψ.evalE E dt tv (iv.set i k)
-  | .exT i ψ, tv, iv => ∃ k, ψ.evalE E dt tv (iv.set i k)
+  | .neg ψ, tv, iv => ¬ ψ.evalE E t tv iv
+  | .and a b, tv, iv => a.evalE E t tv iv ∧ b.evalE E t tv iv
+  | .or a b, tv, iv => a.evalE E t tv iv ∨ b.evalE E t tv iv
+  | .imp a b, tv, iv => a.evalE E t tv iv → b.evalE E t tv iv
+  | .allM s x ψ, tv, iv => ∀ y, s.ok y → ψ.evalE E t (tv.set x y) iv
+  | .exM s x ψ, tv, iv => ∃ y, s.ok y ∧ ψ.evalE E t (tv.set x y) iv
+  | .allT i ψ, tv, iv => ∀ k, ψ.evalE E t tv (iv.set i k)
+  | .exT i ψ, tv, iv => ∃ k, ψ.evalE E t tv (iv.set i k)
 
 end Tamalean.Core

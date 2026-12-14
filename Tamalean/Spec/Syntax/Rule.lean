@@ -54,8 +54,7 @@ Meta variables occurring in `premises`, `actions`, `conclusions`, and
 source-local metas during backward-source derivation. -/
 structure GProtocolRule (Sig : GProtocolSignature) where
   name : String
-  /-- Rule parameters (local variables of the rule), e.g. `I`, `sid`, `R`,
-      `psk`, `n` for `i1Send`. -/
+  /-- Rule parameters (local variables of the rule) -/
   params : List TermMetaId
   premises : List (GFactPattern Sig)
   actions : List (GActionPattern Sig)
@@ -67,8 +66,8 @@ structure GProtocolRule (Sig : GProtocolSignature) where
 Protocol rules are subject to the full discipline.  Attacker/built-in rules
 (freshness generation, the Dolev-Yao intruder, and the generated
 construction/destruction rules) legitimately consume/produce
-`In`/`Fr`/`KD`/`KU` facts and emit `Fresh`/`K`/`KU` labels, so the
-protocol-only checks are skipped for them. -/
+`In`/`Fr`/`K` facts and emit `Fresh`/`K` labels, so the protocol-only checks
+are skipped for them. -/
 inductive RuleRole
   | protocol
   | attacker

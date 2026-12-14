@@ -58,20 +58,6 @@ end AttackerRules
 
 namespace TextbookAttacker
 
-/-- The argument patterns of an application of `f`: the variables `?0, …, ?(n-1)`. -/
-def argPatterns (Sig : GProtocolSignature) (f : Sig.FunSym) : List Sig.GTermPattern :=
-  (List.range (Sig.funArity f)).map fun i => .metaVar ⟨i⟩
-
-/-- **The rule that applies the function symbol `f`**:
-`[K(x₁), …, K(xₙ)] --> [K(f(x₁, …, xₙ))]`.  Silent, as in `MD`. -/
-def applyRule (Sig : GProtocolSignature) (f : Sig.FunSym) : GProtocolRule Sig :=
-  { name := s!"apply_{Sig.funName f}"
-    params := (List.range (Sig.funArity f)).map (⟨·⟩)
-    premises := (argPatterns Sig f).map .K
-    actions := []
-    conclusions := [.K (.func f (argPatterns Sig f))]
-    sideConditions := [] }
-
 open AttackerRules in
 /-- `[Out(x)] --> [K(x)]`: the attacker receives every sent message. -/
 def recv (Sig : GProtocolSignature) : GLawfulProtocolRule Sig where
@@ -117,6 +103,20 @@ def fresh (Sig : GProtocolSignature) : GLawfulProtocolRule Sig where
       actions := []
       conclusions := [.K x] }
   role := .attacker
+
+/-- The argument patterns of an application of `f`: the variables `?0, …, ?(n-1)`. -/
+def argPatterns (Sig : GProtocolSignature) (f : Sig.FunSym) : List Sig.GTermPattern :=
+  (List.range (Sig.funArity f)).map fun i => .metaVar ⟨i⟩
+
+/-- **The rule that applies the function symbol `f`**:
+`[K(x₁), …, K(xₙ)] --> [K(f(x₁, …, xₙ))]`.  Silent, as in `MD`. -/
+def applyRule (Sig : GProtocolSignature) (f : Sig.FunSym) : GProtocolRule Sig :=
+  { name := s!"apply_{Sig.funName f}"
+    params := (List.range (Sig.funArity f)).map (⟨·⟩)
+    premises := (argPatterns Sig f).map .K
+    actions := []
+    conclusions := [.K (.func f (argPatterns Sig f))]
+    sideConditions := [] }
 
 /-- The rule that applies `f`, as a rule of the attacker. -/
 def apply (Sig : GProtocolSignature) (f : Sig.FunSym) : GLawfulProtocolRule Sig :=

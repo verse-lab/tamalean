@@ -176,6 +176,16 @@ def NNFFormula.wellFormed : NNFFormula Sig → Bool
   | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => b.wellFormed
 
 -- ============================================================================
+-- Closed formulas
+-- ============================================================================
+
+/-- Dummy valuations for interpreting a *closed* formula (its value does not
+depend on them). -/
+def TraceFormula.dummyTV (Sig : GProtocolSignature) : TermValuation Sig.toGTermSignature :=
+  fun _ => .const ""
+def TraceFormula.dummyIV : TimeValuation := fun _ => 0
+
+-- ============================================================================
 -- Guardedness
 -- ============================================================================
 
