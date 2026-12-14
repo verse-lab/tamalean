@@ -198,6 +198,9 @@ private structure TableArgs where
   A : CheckerArgs
   criteria? : Option Expr
   NR : Expr
+  /-- The table is certified over the traces the criteria keep on which the table's restrictions
+  hold (`RedundancyCriteria.NonRedundantUnder`): it is refined by a lemma under restrictions. -/
+  under : Bool := false
 
 /-- The proof that no valuation realizes the leaf `cs` on a valid trace (one the criteria keep),
 closed over the trace and its hypotheses: `∀ dt, registry.DetailedTraces dt → dt.FreshUnique →
@@ -344,6 +347,10 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
       | throwError "source_table: unexpected statement of `SourceEntry.CheckedOn.closed`"
     let htr ← mkAppM ``And.left #[hv]
     let hfu ← mkAppM ``And.right #[hv]
+    -- the trace the criteria keep, from the traces the table is certified over
+    let hn ← if T.under then
+        mkAppM `Tamalean.Core.RedundancyCriteria.NonRedundantUnder.nonRedundant #[hn]
+      else pure hn
     let pfs := closedThms.map fun (_, thm) =>
       mkAppN (mkConst thm) (#[dt, htr, hfu] ++ if T.criteria?.isSome then #[hn] else #[])
     let all ← mkMemForall T.registry dt sig (closedThms.map (·.1)) pfs
@@ -406,36 +413,80 @@ the table is for, the constructor that makes a lemma ready to be seeded of it, a
 holds on the traces the criteria keep only. -/
 private structure TheoremLemma where
   registry : Expr
-  /-- `ReusableLemma.ofHolds`, `ofModuloHolds`, `ofTextbook` or
-  `ofHoldsNonRedundant`. -/
+  /-- `ReusableLemma.ofHolds`, `ofModuloHolds`, `ofTextbook`, `ofHoldsNonRedundant`, or for a
+  lemma under restrictions `ofTextbookUnder`, `ofHoldsUnder`, `ofHoldsUnderNormalized`,
+  `ofHoldsNonRedundantUnder`. -/
   ctor : Name
   nonRedundant : Bool
+  /-- For a lemma under restrictions: the restrictions, the formula, and the theorem that
+  certifies the lemma over the traces of a table under restrictions that contain its own
+  (`ReusableLemma.ofTextbookUnder_holdsOnUnder` and the others). -/
+  under? : Option (Expr × Expr × Name) := none
 
 /-- Read a theorem's statement `ty` (`TheoremLemma`): a statement over every trace
 (`TraceFormula.Holds`, `ModuloTheory.Holds`, against the registry's attacker, or against its
 textbook attacker, `registry.textbook`, whose lemmas with a bridgeable formula
 do), or over the traces the criteria keep (`TraceFormula.HoldsNonRedundant`,
-`ModuloTheory.HoldsNonRedundant`).  A definition that states one, such as a lemma `Lemmas.l` of a
-`.spthy` file, is unfolded, at most `fuel` times.  `none` for any other statement. -/
+`ModuloTheory.HoldsNonRedundant`), or one of these under restrictions
+(`ModuloTheory.HoldsUnder`, against the registry's attacker or its textbook attacker,
+`TraceFormula.HoldsUnder`, `TraceFormula.HoldsNonRedundantUnder`,
+`ModuloTheory.HoldsNonRedundantUnder`).  A definition that states one, such as a lemma
+`Lemmas.l` of a `.spthy` file, is unfolded, at most `fuel` times.  `none` for any other
+statement. -/
 private partial def readStatement (ty : Expr) (fuel : Nat := 8) : MetaM (Option TheoremLemma) := do
   let ty := (← instantiateMVars ty).consumeMData.headBeta
   let args := ty.getAppArgs
-  let lemma (ctor : Name) (nr : Bool) : Option TheoremLemma := args[1]?.map (⟨·, ctor, nr⟩)
+  let underArgs? (args : Array Expr) : Option (Expr × Expr) :=
+    if args.size < 5 then none else some (args[args.size - 2]!, args[args.size - 1]!)
+  let lemma (ctor : Name) (nr : Bool) : Option TheoremLemma :=
+    args[1]?.map fun r => { registry := r, ctor, nonRedundant := nr }
   match ty.getAppFn.constName? with
   | some `Tamalean.Core.ModuloTheory.Holds =>
       let r := (args[1]?.getD ty).consumeMData
       if r.isAppOfArity `Tamalean.Core.GRuleRegistry.textbook 3 then
-        return some ⟨r.appFn!.appArg!, `Tamalean.Core.ReusableLemma.ofTextbook, false⟩
+        return some
+          { registry := r.appFn!.appArg!, ctor := `Tamalean.Core.ReusableLemma.ofTextbook
+            nonRedundant := false }
       return lemma `Tamalean.Core.ReusableLemma.ofModuloHolds false
   | some `Tamalean.Core.TraceFormula.Holds => return lemma `Tamalean.Core.ReusableLemma.ofHolds false
   | some `Tamalean.Core.ModuloTheory.HoldsNonRedundant
   | some `Tamalean.Core.TraceFormula.HoldsNonRedundant =>
       return lemma `Tamalean.Core.ReusableLemma.ofHoldsNonRedundant true
+  -- under restrictions: the restrictions and the formula are the last two arguments
+  | some `Tamalean.Core.ModuloTheory.HoldsUnder =>
+      let some (Rs, ψ) := underArgs? args | return none
+      let r := (args[1]?.getD ty).consumeMData
+      if r.isAppOfArity `Tamalean.Core.GRuleRegistry.textbook 3 then
+        return some
+          { registry := r.appFn!.appArg!, ctor := `Tamalean.Core.ReusableLemma.ofTextbookUnder
+            nonRedundant := false
+            under? := some (Rs, ψ, `Tamalean.Core.ReusableLemma.ofTextbookUnder_holdsOnUnder) }
+      return (lemma `Tamalean.Core.ReusableLemma.ofHoldsUnder false).map
+        ({ · with under? := some (Rs, ψ, `Tamalean.Core.ReusableLemma.ofHoldsUnder_holdsOnUnder) })
+  | some `Tamalean.Core.TraceFormula.HoldsUnder =>
+      let some (Rs, ψ) := underArgs? args | return none
+      return (lemma `Tamalean.Core.ReusableLemma.ofHoldsUnderNormalized false).map
+        ({ · with under? := some (Rs, ψ,
+          `Tamalean.Core.ReusableLemma.ofHoldsUnderNormalized_holdsOnUnder) })
+  | some `Tamalean.Core.TraceFormula.HoldsNonRedundantUnder =>
+      let some (Rs, ψ) := underArgs? args | return none
+      return (lemma `Tamalean.Core.ReusableLemma.ofHoldsNonRedundantUnder true).map
+        ({ · with under? := some (Rs, ψ,
+          `Tamalean.Core.ReusableLemma.ofHoldsNonRedundantUnder_holdsOnUnder) })
   | _ =>
       if fuel == 0 then return none
       match ← unfoldDefinition? ty with
       | some ty' => readStatement ty' (fuel - 1)
       | none => return none
+
+/-- **A theorem of `with`, as a lemma ready to be seeded**: the lemma, whether it holds on the
+traces the criteria keep only, and, for a lemma under restrictions, its restrictions, its formula,
+the theorem that certifies it over the traces of a table under restrictions that contain its own,
+the theorem's proof, and the lemma's proof that its formula is closed. -/
+private structure SeededLemma where
+  L : Expr
+  nonRedundant : Bool
+  under? : Option (Expr × Expr × Name × Expr × Expr) := none
 
 /-- **The theorems of `with`, as lemmas ready to be seeded**, in the order given: each made by the
 constructor its statement asks for (`readStatement`), as a proof would write it
@@ -445,9 +496,9 @@ theorem about another is an error that names it, as is one over the traces the c
 table over every trace (`overEveryTrace`).  A theorem that depends on `sorryAx` is reported in a
 warning: the table cites it, so every theorem proved with the table depends on `sorryAx` too. -/
 private def theoremLemmas (theorems : Array Syntax) (registry? : Option Expr)
-    (overEveryTrace : Bool) : TermElabM (Option Expr × Array (Expr × Bool)) := do
+    (overEveryTrace : Bool) : TermElabM (Option Expr × Array SeededLemma) := do
   let mut registry? := registry?
-  let mut lemmas : Array (Expr × Bool) := #[]
+  let mut lemmas : Array SeededLemma := #[]
   for thm in theorems do
     let pf ← Term.withoutErrToSorry do
       let pf ← Term.elabTerm thm none
@@ -459,7 +510,10 @@ private def theoremLemmas (theorems : Array Syntax) (registry? : Option Expr)
         a table is refined by a lemma over every trace (`ModuloTheory.Holds`, against the \
         registry's attacker, its textbook attacker, as a lemma `Lemmas.l` of a `.spthy` file, \
         or `TraceFormula.Holds`) or over the traces the criteria keep \
-        (`ModuloTheory.HoldsNonRedundant`, `TraceFormula.HoldsNonRedundant`)"
+        (`ModuloTheory.HoldsNonRedundant`, `TraceFormula.HoldsNonRedundant`), or by one of \
+        these under restrictions (`ModuloTheory.HoldsUnder`, as a lemma of a `.spthy` file \
+        with restrictions states it, `TraceFormula.HoldsUnder`, \
+        `TraceFormula.HoldsNonRedundantUnder`, `ModuloTheory.HoldsNonRedundantUnder`)"
     let registry ← match registry? with
       | none => pure st.registry
       | some r => do
@@ -471,10 +525,18 @@ private def theoremLemmas (theorems : Array Syntax) (registry? : Option Expr)
     if overEveryTrace && st.nonRedundant then
       throwErrorAt thm "source_table: `{thm}` holds on the traces the criteria keep, and this \
         table is over every trace"
+    if overEveryTrace && st.under?.isSome then
+      throwErrorAt thm "source_table: `{thm}` holds on the traces its restrictions admit, and \
+        this table is over every trace: a table refined under restrictions is certified over the \
+        traces the criteria keep on which they hold, and read by `certify`"
     let lemmaTy ← mkAppMI ``ReusableLemma #[registry]
     let L ← Term.elabTermEnsuringType (Syntax.mkApp (mkIdent (`_root_ ++ st.ctor)) #[⟨thm⟩]) lemmaTy
     Term.synthesizeSyntheticMVarsNoPostponing
-    lemmas := lemmas.push (← instantiateMVars L, st.nonRedundant)
+    let L ← instantiateMVars L
+    -- under restrictions: the proof, and the lemma's proof that its formula is closed
+    let under? ← st.under?.mapM fun (Rs, ψ, cert) => do
+      pure (← instantiateMVars Rs, ← instantiateMVars ψ, cert, pf, L.getAppArgs.back!)
+    lemmas := lemmas.push { L, nonRedundant := st.nonRedundant, under? }
     -- a `sorry` in the theorem's proof, or in what it uses
     let mut sorried := false
     for c in pf.getUsedConstants do
@@ -536,33 +598,54 @@ With `overEveryTrace`, a table over every trace is registered so as the model's 
 trace, which `certify_all_traces` and the steps over every trace read (`DefaultGraphSources`,
 with `CertifiedGraphSources`), followed by the frontend's table of premise goals over every trace
 (`<registry>_premiseTableAll`); its certificate is the one over the traces no criteria keep, which
-are every trace. -/
-private def registerTable (registry T : Name) (overEveryTrace : Bool := false) :
-    CommandElabM Unit := do
+are every trace.
+
+With `underRestrictions`, a table refined by lemmas under restrictions is registered as the
+model's sources under its restrictions `T.restrictions` (`DefaultGraphSourcesUnderRestrictions`,
+with `CertifiedGraphSourcesOn` over the traces the criteria keep on which they hold, from
+`T.checked` by `SourceEntry.graphSourcesExtendOnUnder`), followed by the frontend's table of
+premise goals, whose certificate over the criteria's traces holds there a fortiori
+(`GraphSource.extendsOn_under`).  The model's sources under its criteria stay as they were: a lemma
+`certify` does not enter with the restrictions on its trace reads them. -/
+private def registerTable (registry T : Name) (overEveryTrace : Bool := false)
+    (underRestrictions : Bool := false) : CommandElabM Unit := do
   let ns := "Tamalean.Core.Refutation.Checker"
   let reg := s!"_root_.{registry}"
   let t := s!"_root_.{T}"
   let R := if overEveryTrace then s!"(Tamalean.Core.RedundancyCriteria.none (registry := {reg}))"
     else s!"(Tamalean.Core.HasRedundancyCriteria.criteria (registry := {reg}))"
+  -- under restrictions: the table's restrictions, `T.restrictions`
+  let Rs := s!"{t}.restrictions"
   let TP := registry.appendAfter (if overEveryTrace then "_premiseTableAll" else "_premiseTable")
   -- a table with seeds as graph sources with its entries' cases written out (`emitTableCases`)
   let (src, srcCert) ← match ← emitTableCases registry T with
     | some (tc, tcEq) =>
         pure (s!"{ns}.SourceEntry.graphSourcesWith {t} _root_.{tc}",
-          s!"{ns}.SourceEntry.graphSourcesWithExtendOn {reg} {R} {t}.checked _root_.{tcEq}")
+          if underRestrictions then
+            s!"{ns}.SourceEntry.graphSourcesWithExtendOnUnder {reg} {R} {Rs} {t}.checked \
+              _root_.{tcEq}"
+          else s!"{ns}.SourceEntry.graphSourcesWithExtendOn {reg} {R} {t}.checked _root_.{tcEq}")
     | none =>
         pure (s!"{ns}.SourceEntry.graphSources {t}",
-          s!"{ns}.SourceEntry.graphSourcesExtendOn {reg} {R} {t}.checked")
+          if underRestrictions then
+            s!"{ns}.SourceEntry.graphSourcesExtendOnUnder {reg} {R} {Rs} {t}.checked"
+          else s!"{ns}.SourceEntry.graphSourcesExtendOn {reg} {R} {t}.checked")
   let (S, cert) :=
     if (← getEnv).contains TP then
       let tp := s!"_root_.{TP}"
+      let premCert := s!"{ns}.SourceEntry.graphSourcesWithPremisesExtendOn {reg} {R} {tp}.checked"
       (s!"({src} ++ {ns}.SourceEntry.graphSourcesWithPremises {tp})",
         s!"{ns}.GraphSource.extendsOn_append\n" ++
         s!"    ({srcCert})\n" ++
-        s!"    ({ns}.SourceEntry.graphSourcesWithPremisesExtendOn {reg} {R} {tp}.checked)")
+        (if underRestrictions then s!"    ({ns}.GraphSource.extendsOn_under ({premCert}) {Rs})"
+          else s!"    ({premCert})"))
     else
       (s!"({src})", srcCert)
-  let instances := if overEveryTrace then
+  let instances := if underRestrictions then
+      [s!"instance : {ns}.DefaultGraphSourcesUnderRestrictions {reg} :=\n  ⟨{Rs}, {S}⟩",
+        s!"instance : {ns}.CertifiedGraphSourcesOn {reg}\n    \
+          (Tamalean.Core.RedundancyCriteria.NonRedundantUnder {R} {Rs})\n    {S} :=\n  ⟨{cert}⟩"]
+    else if overEveryTrace then
       [s!"instance : {ns}.DefaultGraphSources {reg} :=\n  ⟨{S}⟩",
         s!"instance : {ns}.CertifiedGraphSources {reg}\n    {S} :=\n  ⟨{cert}⟩"]
     else
@@ -598,7 +681,7 @@ def sourceTableCore (name? : Option Name) (registryStx? : Option Syntax) (overEv
   -- (`evalCertifyUnlimited`).  `maxHeartbeats` is read into `Core.Context` when the command
   -- starts, so it is lifted there, as `unlimited` does.  WireGuard's tables took the command past
   -- the default limit, the unfolding and the closers' work on the thread's counter.
-  let (stats, unfoldMs, name, registryName?) ← liftTermElabM <| withOptions sync <|
+  let (stats, unfoldMs, name, registryName?, under) ← liftTermElabM <| withOptions sync <|
       withTheReader Core.Context (fun c => { c with maxHeartbeats := 0 }) do
     let given? ← registryStx?.mapM fun stx => do instantiateMVars (← Term.elabTerm stx none)
     -- the theorems the entries are refined by, as lemmas ready to be seeded, and the registry
@@ -653,23 +736,68 @@ def sourceTableCore (name? : Option Name) (registryStx? : Option Syntax) (overEv
             trace"
       pure (some R)
     let A ← checkerArgs sig registry criteria?
-    let NR ← match criteria? with
-      | some R => mkAppM `Tamalean.Core.RedundancyCriteria.NonRedundant #[R]
-      | none => do
+    -- under restrictions: the table's restrictions are those of the first lemma under
+    -- restrictions, written as a definition `T.restrictions`; every other lemma under
+    -- restrictions has its restrictions among them, which the kernel decides
+    let restrictions? ← match lemmas.findSome? (·.under?.map (·.1)) with
+      | none => pure none
+      | some Rs => do
+          let rsName := name ++ `restrictions
+          addAndCompileCut rsName (← mkAppM ``List #[mkApp (mkConst ``TraceFormula) sig]) Rs
+          pure (some (mkConst rsName))
+    let inProof := fun (Rs RsT : Expr) (thm : Syntax) => do
+      let inE ← mkAppM `Tamalean.Core.TraceFormula.restrictionsIn #[Rs, RsT]
+      unless (← kernelWhnf inE).isConstOf ``Bool.true do
+        throwErrorAt thm "source_table: `{thm}` is proved under restrictions that are not among \
+          the table's, those of the first lemma under restrictions{indentExpr RsT}\nA table under \
+          restrictions is certified over the traces on which they hold, and a lemma under others \
+          need not hold there."
+      mkExpectedTypeHint (← mkEqRefl (mkConst ``Bool.true)) (← mkEq inE (mkConst ``Bool.true))
+    let NR ← match criteria?, restrictions? with
+      | some R, some RsT => mkAppM `Tamalean.Core.RedundancyCriteria.NonRedundantUnder #[R, RsT]
+      | some R, none => mkAppM `Tamalean.Core.RedundancyCriteria.NonRedundant #[R]
+      | none, _ => do
           let dtTy ← mkAppM `Tamalean.Core.GDetailedTrace #[sig]
           pure (.lam `dt dtTy (mkConst ``True) .default)
-    let T : TableArgs := { sig, registry, A, criteria?, NR }
+    let T : TableArgs := { sig, registry, A, criteria?, NR, under := restrictions?.isSome }
     let fuel := mkNatLit (fuel?.getD (tamalean.sourceTableFuel.get (← getOptions)))
     let depth := mkNatLit (tamalean.sourceTableDepth.get (← getOptions))
     -- the lemmas the entries are refined by, in the order given, each with its certificate:
     -- over every trace, or over the traces the criteria keep
-    let lemmasE ← mkListLit (← mkAppMI ``ReusableLemma #[registry]) (lemmas.map (·.1)).toList
-    let certs ← lemmas.mapM fun (L, nr) =>
-      if !nr then (lemmaCertificate L : MetaM Expr)
-      else match criteria? with
-        | some R => lemmaCertificateOn R L
-        | none => throwError "source_table: the lemma{indentExpr L}\nholds on the traces the \
-            criteria keep, and this table is over every trace"
+    let lemmasE ← mkListLit (← mkAppMI ``ReusableLemma #[registry]) (lemmas.map (·.L)).toList
+    let certs ← lemmas.mapIdxM fun i l => do
+      let L := l.L
+      match l.under?, criteria?, restrictions? with
+      -- a lemma under restrictions, over the traces of the table under restrictions
+      | some (Rs, ψ, cert, pf, hc), some R, some RsT =>
+          let hin ← inProof Rs RsT theorems[i]!
+          if cert == `Tamalean.Core.ReusableLemma.ofTextbookUnder_holdsOnUnder then
+            -- the bridge under restrictions, for a formula stuck-invariant under them
+            let si ← mkAppM `Tamalean.Core.TraceFormula.stuckInvariantB
+              #[← mkAppM `Tamalean.Core.TraceFormula.restricted #[Rs, ψ]]
+            unless (← kernelWhnf si).isConstOf ``Bool.true do
+              throwErrorAt theorems[i]! "source_table: `{theorems[i]!}` is a lemma against the \
+                textbook attacker whose formula under its restrictions is not stuck-invariant \
+                (`TraceFormula.stuckInvariantB`), so the bridge does not take it to the \
+                registry's traces, which the table is certified over"
+            let hφ ← mkExpectedTypeHint (← mkEqRefl (mkConst ``Bool.true))
+              (← mkEq si (mkConst ``Bool.true))
+            mkAppM cert #[pf, hc, hφ, R, hin]
+          else if cert == `Tamalean.Core.ReusableLemma.ofHoldsNonRedundantUnder_holdsOnUnder then
+            mkAppM cert #[pf, hc, hin]
+          else mkAppM cert #[pf, hc, R, hin]
+      | some _, _, _ => throwError "source_table: the lemma{indentExpr L}\nholds on the traces \
+          its restrictions admit, and this table is over every trace"
+      | none, _, _ =>
+          if !l.nonRedundant then (lemmaCertificate L : MetaM Expr)
+          else match criteria? with
+            | some R => do
+                let c ← lemmaCertificateOn R L
+                match restrictions? with
+                | some RsT => mkAppM `Tamalean.Core.ReusableLemma.HoldsOn.under #[c, RsT]
+                | none => pure c
+            | none => throwError "source_table: the lemma{indentExpr L}\nholds on the traces the \
+                criteria keep, and this table is over every trace"
     -- the unfolding runs compiled, here in the elaborator
     let D ← withSearchOptions A.D
     let refined := !lemmas.isEmpty
@@ -705,8 +833,9 @@ def sourceTableCore (name? : Option Name) (registryStx? : Option Syntax) (overEv
       -- each seed holds: the seeded lemma's certificate (`ReusableLemma.seeded_holds`, or
       -- `seeded_holdsOn` for a lemma over the traces the criteria keep)
       let seedsHold ← d.seedLemmas.toArray.mapM fun (i, offM, offT) => do
-        let some (L, nr) := lemmas[i]? | throwError "source_table: a seed without its lemma"
-        if !nr then
+        let some l := lemmas[i]? | throwError "source_table: a seed without its lemma"
+        let L := l.L
+        if !l.nonRedundant && l.under?.isNone then
           mkAppOptM `Tamalean.Core.ReusableLemma.seeded_holds
             #[sig, registry, none, L, certs[i]!, mkNatLit offM, mkNatLit offT, NR]
         else
@@ -745,7 +874,7 @@ def sourceTableCore (name? : Option Name) (registryStx? : Option Syntax) (overEv
         let mem ← mkAppM ``Membership.mem #[mkConst name, e]
         mkForallFVars #[e] (← mkArrow mem (P.beta #[e]))
       value := all })
-    return (stats, tu₁ - tu₀, name, registryName?)
+    return (stats, tu₁ - tu₀, name, registryName?, restrictions?.isSome)
   let t₁ ← IO.monoMsNow
   -- the leaves the search judged closed that are emitted open
   let opened := stats.toList.flatMap fun s => s.opened.map fun (k, c) =>
@@ -768,7 +897,8 @@ def sourceTableCore (name? : Option Name) (registryStx? : Option Syntax) (overEv
       {unfoldMs} ms, the kernel's plan checks {sum (·.kernelMs)} ms, the closed leaves \
       {sum (·.leavesMs)} ms, the command {t₁ - t₀} ms\n{"\n".intercalate lines}"
   if register then
-    if let some r := registryName? then registerTable r name overEveryTrace
+    if let some r := registryName? then
+      registerTable r name overEveryTrace (underRestrictions := under)
 
 /-- `source_table T for registry` — compute the source table of `registry` with its redundancy
 criteria and emit it as `T`, a list of entries `T.entry<k>` (`SourceEntry`), with the certificate

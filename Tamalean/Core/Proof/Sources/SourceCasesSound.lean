@@ -601,13 +601,17 @@ under an extension that agrees below the names of the goal and the leaf
 (`SourceEntry.unseed_holds`), and the renaming lemma puts it on the using context
 (`leaf_rename_holds`).  The covering
 theorem (`SourceEntry.covers`) and the entry's certificate as a graph source
-(`SourceEntry.graphExtendsOn`) both rest on it. -/
-theorem SourceEntry.covers_of_goal (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+(`SourceEntry.graphExtendsOn`) both rest on it.  It is stated over any set of traces `NR`
+within those the criteria keep, the set the entry is certified over: the criteria's own
+(`SourceEntry.covers_of_goal`), or the non-redundant traces on which some restrictions hold.
+-/
+theorem SourceEntry.covers_of_goalOn (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry]
     (R : RedundancyCriteria registry)
-    [ReductionEvidence R] [ReductionEvidenceSound R] {e : SourceEntry Sig}
-    (he : e.CheckedOn registry R.checkerData R.NonRedundant)
-    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt)
+    [ReductionEvidence R] [ReductionEvidenceSound R] {NR : GDetailedTrace Sig → Prop}
+    (hNR : ∀ dt, NR dt → R.NonRedundant dt) {e : SourceEntry Sig}
+    (he : e.CheckedOn registry R.checkerData NR)
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt)
     (hπ : Providers dt π) {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx)
     {u : EntryUse Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
@@ -620,7 +624,7 @@ theorem SourceEntry.covers_of_goal (registry : GRuleRegistry Sig) [RegistryCarri
       CaseExtends registry dt π next tv iv (e.caseAt registry.theory next ctx u leaf) := by
   -- a leaf of the plan holds under an extension: the seeds hold, so the plan's start does
   obtain ⟨raw, hraw, tv', iv', htv₀, hiv₀, hraw'⟩ :=
-    checkLeafPlan_extends registry R hv hn hπ he.checks
+    checkLeafPlan_extends registry R hv (hNR _ hn) hπ he.checks
       (SourceEntry.start_holds (fun φ hφ => he.seedsHold φ hφ hv hn _ _) hgoal)
   rcases SourceEntry.mem_cases_or_closed hraw with hcase | hclosed
   swap
@@ -674,6 +678,27 @@ theorem SourceEntry.covers_of_goal (registry : GRuleRegistry Sig) [RegistryCarri
     exact List.mem_append_left _ (mem_map_filter_of_mem_filter_map
       (List.mem_filter.mpr ⟨hx₁, hx₂.1⟩))
   · exact List.mem_append_right _ hx
+
+/-- **The covering argument over the traces the criteria keep**: `SourceEntry.covers_of_goalOn`
+at those traces. -/
+theorem SourceEntry.covers_of_goal (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
+    (R : RedundancyCriteria registry)
+    [ReductionEvidence R] [ReductionEvidenceSound R] {e : SourceEntry Sig}
+    (he : e.CheckedOn registry R.checkerData R.NonRedundant)
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt)
+    (hπ : Providers dt π) {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx)
+    {u : EntryUse Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    (hknown : ∀ m ∈ knownMetasAt e.goal ctx u.termOf, m.val < ctxTermCeil e.goal ∧
+      Irreducible registry.theory (u.termOf m) tv)
+    (hgoal : ∀ c ∈ e.goal, c.holds registry dt (fun m => (u.termOf m).eval tv)
+      (fun x => iv (u.slotOf x)) π)
+    (hbelow : e.useBelow next u = true) (hsafe : e.casesSafe registry.theory next ctx u = true) :
+    ∃ leaf ∈ e.cases,
+      CaseExtends registry dt π next tv iv (e.caseAt registry.theory next ctx u leaf) :=
+  SourceEntry.covers_of_goalOn registry R (fun _ h => h) he hv hn hπ hnext henv hknown hgoal
+    hbelow hsafe
 
 /-- **An entry covers its goal at a use**, over the valid traces a model's criteria keep: if the
 entry is certified with the criteria's data (`SourceEntry.CheckedOn`), for sources certified
@@ -813,13 +838,16 @@ source (`GraphSource.ExtendsOn`) over the traces the criteria keep, from its cer
 (`SourceEntry.CheckedOn`).  Where the check at a use holds, the goal is found in the using context
 (a node among its nodes, the rest in its expansion), so it holds at the use
 (`goal_holds_at_use_of_found`, `Constraint.foundInCtx_holds`), and the covering argument of the
-entry applies (`SourceEntry.covers_of_goal`), as for the covering theorem. -/
-theorem SourceEntry.graphExtendsOn (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+entry applies (`SourceEntry.covers_of_goal`), as for the covering theorem.  Over any set of
+traces `NR` within those the criteria keep, the set the entry is certified over
+(`SourceEntry.covers_of_goalOn`). -/
+theorem SourceEntry.graphExtendsOnOn (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [E : RegistryEvidence registry]
     (R : RedundancyCriteria registry)
-    [ReductionEvidence R] [ReductionEvidenceSound R] {e : SourceEntry Sig}
-    (he : e.CheckedOn registry R.checkerData R.NonRedundant) (premise : Option Nat := none) :
-    (e.toGraphSource premise).ExtendsOn registry R.NonRedundant := by
+    [ReductionEvidence R] [ReductionEvidenceSound R] {NR : GDetailedTrace Sig → Prop}
+    (hNR : ∀ dt, NR dt → R.NonRedundant dt) {e : SourceEntry Sig}
+    (he : e.CheckedOn registry R.checkerData NR) (premise : Option Nat := none) :
+    (e.toGraphSource premise).ExtendsOn registry NR := by
   intro dt hv hn π hπ next ctx hnext u cs hcs happ tv iv henv
   -- the entry's guard holds there, and the cases are its open leaves
   have hcs' : cs = e.cases := by
@@ -833,8 +861,18 @@ theorem SourceEntry.graphExtendsOn (registry : GRuleRegistry Sig) [RegistryCarri
   obtain ⟨hknown, hgoal⟩ := goal_holds_at_use_of_found henv
     (fun c => c.foundInCtx ctx)
     (fun _ h => Constraint.foundInCtx_holds henv h) hgoalAt
-  exact SourceEntry.covers_of_goal registry R he hv hn hπ hnext henv hknown hgoal
+  exact SourceEntry.covers_of_goalOn registry R hNR he hv hn hπ hnext henv hknown hgoal
     hbelow hsafe
+
+/-- **A certified entry is a certified graph source** over the traces the criteria keep:
+`SourceEntry.graphExtendsOnOn` at those traces. -/
+theorem SourceEntry.graphExtendsOn (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
+    (R : RedundancyCriteria registry)
+    [ReductionEvidence R] [ReductionEvidenceSound R] {e : SourceEntry Sig}
+    (he : e.CheckedOn registry R.checkerData R.NonRedundant) (premise : Option Nat := none) :
+    (e.toGraphSource premise).ExtendsOn registry R.NonRedundant :=
+  SourceEntry.graphExtendsOnOn registry R (fun _ h => h) he premise
 
 /-- **A certified entry over every trace is a certified graph source over every trace**:
 `SourceEntry.graphExtendsOn` at the data of no criteria, which keeps every trace. -/

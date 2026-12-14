@@ -922,18 +922,25 @@ private partial def exposeUnder (e : Expr) : MetaM Expr := do
   | some e' => exposeUnder e'
   | none => return e
 
-/-- **Take a statement under restrictions, or its negation, to the statement of one formula**:
-`ModuloTheory.HoldsUnder registry Rs φ` becomes `ModuloTheory.Holds registry (φ.restricted Rs)`
-through `ModuloTheory.holdsUnder_iff`, and so for each statement of `underStatements`, with the
-formula written out over the restrictions, which are its antecedent, or conjuncts (`underFormula`;
-the goal changes by unfolding only).  Every tactic then reads the restrictions as part of the
-lemma: formulas of its seed, and evaluated by the kernel's check of a trace.  Every other goal
-is returned as it is. -/
-def enterRestrictions (g : MVarId) : MetaM MVarId := do
+/-- What `enterRestrictions` reads of a statement under restrictions: whether it is negated, the
+equivalence that states it as the statement of one formula, that statement, whether the formula
+is `restricted` (all-traces), the signature, the restrictions' elements and the formula. -/
+private structure UnderParts where
+  neg : Bool
+  iff : Expr
+  stmt : Expr
+  restricted : Bool
+  sig : Expr
+  Rs : List Expr
+  φ : Expr
+
+/-- The parts of the goal `g` as a statement under restrictions (`UnderParts`); `none` for every
+other goal. -/
+private def underParts? (g : MVarId) : MetaM (Option UnderParts) := do
   let t ← instantiateMVars (← g.getType)
   let (neg, s) := if t.isAppOfArity ``Not 1 then (true, t.appArg!) else (false, t)
   let s ← exposeUnder s
-  let some (_, thm, restricted) := underStatements.find? (s.isAppOf ·.1) | return g
+  let some (_, thm, restricted) := underStatements.find? (s.isAppOf ·.1) | return none
   let h ← mkConstWithFreshMVarLevels thm
   let (args, _, ty) ← forallMetaTelescopeReducing (← inferType h)
   let some (a, b) := ty.app2? ``Iff | throwError "check: expected an equivalence{indentExpr ty}"
@@ -946,11 +953,32 @@ def enterRestrictions (g : MVarId) : MetaM MVarId := do
         {indentExpr args[args.size - 2]!}"
   let sig ← instantiateMVars args[0]!
   let φ ← instantiateMVars args[args.size - 1]!
+  return some { neg, iff, stmt := b, restricted, sig, Rs, φ }
+
+/-- **Take a statement under restrictions, or its negation, to the statement of one formula**:
+`ModuloTheory.HoldsUnder registry Rs φ` becomes `ModuloTheory.Holds registry (φ.restricted Rs)`
+through `ModuloTheory.holdsUnder_iff`, and so for each statement of `underStatements`, with the
+formula written out over the restrictions, which are its antecedent, or conjuncts (`underFormula`;
+the goal changes by unfolding only).  Every tactic then reads the restrictions as part of the
+lemma: formulas of its seed, and evaluated by the kernel's check of a trace.  Every other goal
+is returned as it is. -/
+def enterRestrictions (g : MVarId) : MetaM MVarId := do
+  let some { neg, iff, stmt := b, restricted, sig, Rs, φ } ← underParts? g | return g
   let b := mkApp b.appFn! (underFormula sig restricted Rs φ)
   let g' ← mkFreshExprSyntheticOpaqueMVar (if neg then mkNot b else b) (← g.getTag)
   g.assign (← if neg then mkAppM ``mt #[← mkAppM ``Iff.mp #[iff], g']
     else mkAppM ``Iff.mpr #[iff, g'])
   return g'.mvarId!
+
+/-- **The restrictions of an all-traces lemma under restrictions**, as `enterRestrictions` writes
+them out: the signature, the restrictions' elements and the formula, for the goal `g`, a statement
+`HoldsUnder registry Rs φ` (or one of its forms over normalized or non-redundant traces), not
+negated; `none` for every other goal.  `certify` reads them before it enters the goal, to enter it
+with the hypothesis that they hold on the trace (`enterSeed`). -/
+def restrictionsOfLemma? (g : MVarId) : MetaM (Option (Expr × List Expr × Expr)) := do
+  let some p ← underParts? g | return none
+  if p.neg || !p.restricted then return none
+  return some (p.sig, p.Rs, p.φ)
 
 /-! ### The stuck-invariant formulas -/
 
@@ -1616,6 +1644,57 @@ def enterBySeedOf (gc : MVarId) (nonRedundant : Bool) (entry registry seed : Exp
       (mkConst ``False)
     g.replaceTargetDefEq leafTy
 
+/-- **Whether the registry has a source table refined under restrictions**
+(`DefaultGraphSourcesUnderRestrictions`, which `source_table with` registers for lemmas under
+restrictions): only then does `certify` enter a goal under restrictions with the hypothesis that
+they hold on its trace, so that the entry of every other goal is as it was. -/
+def hasRestrictedTable (registry : Expr) : MetaM Bool := do
+  let cls := `Tamalean.Core.Refutation.Checker.DefaultGraphSourcesUnderRestrictions
+  unless (← getEnv).contains cls do return false
+  try
+    let ty ← mkAppOptM cls #[none, some registry, none]
+    return (← synthInstance? ty).isSome
+  catch _ => return false
+
+/-- **Enter a goal under restrictions by its seed, with the restrictions on its trace**: for the
+checker's statement `gc`, `(φ.restricted Rs).HoldsNonRedundant registry R` with the formula written
+out over the elements `Rs` (`enterRestrictions`), through
+`Seed.holdsNonRedundant_restricted_of_seedOf`.  The goal left is `CtxRealized registry dt seed →
+False`, as `enterBySeedOf` leaves it, with `hrestrictions : registry.RestrictionsHold Rs dt` in
+scope after `hnonredundant`: a trace that realizes the seed satisfies the restrictions.  `none`
+where the registry has no table refined under restrictions (`hasRestrictedTable`), or where the
+theorem does not apply; the caller then enters the goal as before. -/
+def enterBySeedOfRestricted? (gc : MVarId) (registry : Expr) (R? : Option Expr)
+    (restricted? : Option (Expr × List Expr × Expr)) (seed : Expr) : MetaM (Option MVarId) := do
+  let some R := R? | return none
+  let some (sig, Rs, φ) := restricted? | return none
+  let thm := `Tamalean.Core.Refutation.Seed.holdsNonRedundant_restricted_of_seedOf
+  unless (← getEnv).contains thm do return none
+  unless ← hasRestrictedTable registry do return none
+  let RsE ← mkListLit (mkApp (mkConst ``TraceFormula) sig) Rs
+  let ψ := mkApp3 (mkConst `Tamalean.Core.TraceFormula.restricted) sig RsE φ
+  let nnf ← mkAppOptM ``TraceFormula.toNNF #[some sig, some (mkConst ``Bool.true), some ψ]
+  let closed ← mkAppOptM ``NNFFormula.closed #[some sig, some nnf]
+  unless (← kernelWhnf closed).isConstOf ``Bool.true do return none
+  let hc ← mkExpectedTypeHint (← mkEqRefl (mkConst ``Bool.true))
+    (← mkEq closed (mkConst ``Bool.true))
+  let entry ← mkAppOptM thm #[some sig, some registry, none, some R, some RsE, some φ, some hc]
+  let .forallE _ hTy body _ ← whnf (← inferType entry)
+    | throwError "check: unexpected shape of the entry{indentExpr entry}"
+  -- the entry proves the checker's statement: its formula is `φ.restricted Rs`, written out
+  unless ← isDefEq body (← gc.getType) do return none
+  let h ← mkFreshExprSyntheticOpaqueMVar hTy (← gc.getTag)
+  gc.assign (mkApp entry h)
+  -- the trace binders `dt`, `htr`, `hfu`, `hnonredundant`, and `hrestrictions`
+  let (fvars, g) ← h.mvarId!.introN 3
+  let (_, g) ← g.intro `hnonredundant
+  let (_, g) ← g.intro `hrestrictions
+  g.withContext do
+    let leafTy ← mkArrow
+      (← mkAppM `Tamalean.Core.Refutation.Checker.CtxRealized #[registry, .fvar fvars[0]!, seed])
+      (mkConst ``False)
+    return some (← g.replaceTargetDefEq leafTy)
+
 /-- **Enter a goal and its seed**: the goal left is `CtxRealized registry dt seed → False`, with the
 trace's hypotheses in scope; over non-redundant traces (`enterPropertyGoal`, with `hnonredundant`),
 or over every trace (`overEveryTrace`, for `certify_all_traces`).  Nothing
@@ -1628,8 +1707,14 @@ the theorem that a trace realizes it where it violates the lemma (`Seed.holdsNon
 refuses a goal of a shape the tactics do not read, as before, and the two seeds are compared: they
 are one up to how their type parameters are written, and the goal keeps the reflected literal.
 Where the two seeds differ, or the lemma is not closed, the tactic keeps the reflected seed and its
-own proof of the entry, and `tamalean.seedReport` reports a difference. -/
-def enterSeed (tactic : String) (overEveryTrace : Bool := false) :
+own proof of the entry, and `tamalean.seedReport` reports a difference.
+
+`restricted?` holds the restrictions of a lemma under restrictions, read before they were written
+into its formula (`restrictionsOfLemma?`): where the registry has a table refined under
+restrictions, the goal is entered with the hypothesis that they hold on the trace
+(`enterBySeedOfRestricted?`). -/
+def enterSeed (tactic : String) (overEveryTrace : Bool := false)
+    (restricted? : Option (Expr × List Expr × Expr) := none) :
     Lean.Elab.Tactic.TacticM Unit := do
   let gc ← checkerGoal tactic overEveryTrace (← getMainGoal)
   let nonRedundant := !overEveryTrace
@@ -1646,6 +1731,11 @@ def enterSeed (tactic : String) (overEveryTrace : Bool := false) :
       -- keeps the reflected literal, which the kernel checks to be `seedOf φ`
       if let some entry ← seedOfEntry? sig registry R? φ then
         saved.restore
+        -- under restrictions, with them on the trace, where the registry has a table refined
+        -- under restrictions
+        if let some g ← enterBySeedOfRestricted? gc registry R? restricted? reflected then
+          Lean.Elab.Tactic.setGoals [g]
+          return
         Lean.Elab.Tactic.setGoals [← enterBySeedOf gc nonRedundant entry registry reflected]
         return
     else if tamalean.seedReport.get (← getOptions) then

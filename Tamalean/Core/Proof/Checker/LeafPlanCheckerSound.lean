@@ -296,11 +296,12 @@ theorem checkLeafPlan_withSearch {registry : GRuleRegistry Sig} [RegistryCarrier
       checkLeafPlan registry D ctx plan :=
   checkLeafPlanFrom_withSearch plan _ ctx
 
-section SoundGraph
+section SoundGraphOn
 
 variable (registry : GRuleRegistry Sig) [RegistryCarrier registry] [RegistryEvidence registry]
   (R : RedundancyCriteria registry) [ReductionEvidence R] [ReductionEvidenceSound R]
-  (S : List (GraphSource Sig)) (hsources : ∀ g ∈ S, g.ExtendsOn registry R.NonRedundant)
+  (S : List (GraphSource Sig)) {NR : GDetailedTrace Sig → Prop}
+  (hsources : ∀ g ∈ S, g.ExtendsOn registry NR)
 
 include hsources
 
@@ -308,14 +309,15 @@ include hsources
 set_option linter.unusedSectionVars false in
 mutual
 /-- **The checker of plans with explicit, hinted leaves is sound from a supply** that bounds the
-context, over non-redundant traces, for sources certified over the traces the criteria keep and
-graph sources certified there: if
-`checkLeafPlanFrom` accepts a plan in a context, with the obligations `leaves`, and no valuation
-realizes an obligation on a valid trace the criteria keep, then none realizes the context.  Each
-case of a reduction is bounded by its supply (`checkReductionFromG_sound`), so the new names of
-the reductions below it are new to it. -/
-theorem checkLeafPlanFrom_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
-    (hn : R.NonRedundant dt) :
+context, over non-redundant traces, with graph sources certified over the traces `NR` keeps, on a
+trace the criteria keep that `NR` keeps: if `checkLeafPlanFrom` accepts a plan in a context, with
+the obligations `leaves`, and no valuation realizes an obligation on that trace, then none
+realizes the context.  Each case of a reduction is bounded by its supply
+(`checkReductionFromG_soundOn`), so the new names of the reductions below it are new to it.  The
+sources of a table refined by lemmas under restrictions are certified over the non-redundant
+traces on which the restrictions hold (`RedundancyCriteria.NonRedundantUnder`), a smaller `NR`. -/
+theorem checkLeafPlanFrom_soundOn {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
+    (hn : R.NonRedundant dt) (hnr : NR dt) :
     ∀ (plan : LeafPlan Sig) (next : Supply) (ctx : Ctx Sig) (leaves : List (Ctx Sig)),
       checkLeafPlanFrom registry (R.checkerData.withGraphSources S) next ctx
         plan = some leaves →
@@ -341,14 +343,14 @@ theorem checkLeafPlanFrom_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTr
       | none => rw [hred] at hchk; exact absurd hchk (by simp)
       | some cases =>
           rw [hred] at hchk
-          exact checkLeafPlanListFrom_sound hv hn cases plans leaves (LeafPlan.unguard hchk)
+          exact checkLeafPlanListFrom_soundOn hv hn hnr cases plans leaves (LeafPlan.unguard hchk)
             hleaves
-            (checkReductionFromG_sound registry R S hsources hv hn hnext hred
+            (checkReductionFromG_soundOn registry R S hsources hv hn hnr hnext hred
               hreal)
-/-- Companion induction for `checkLeafPlanFrom_sound`: the obligations of the realized case,
+/-- Companion induction for `checkLeafPlanFrom_soundOn`: the obligations of the realized case,
 which its supply bounds, are among the collected ones. -/
-theorem checkLeafPlanListFrom_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
-    (hn : R.NonRedundant dt) :
+theorem checkLeafPlanListFrom_soundOn {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
+    (hn : R.NonRedundant dt) (hnr : NR dt) :
     ∀ (cases : List (Supply × Ctx Sig)) (plans : List (LeafPlan Sig)) (leaves : List (Ctx Sig)),
       checkLeafPlanListFrom registry (R.checkerData.withGraphSources S) cases
         plans = some leaves →
@@ -369,9 +371,9 @@ theorem checkLeafPlanListFrom_sound {dt : GDetailedTrace Sig} (hv : registry.Val
           subst hchk
           obtain ⟨c, hmem, hbounds, hreal'⟩ := hex
           rcases List.mem_cons.mp hmem with h | h
-          · exact checkLeafPlanFrom_sound hv hn plan c₀.1 c₀.2 l₁ h₁ (h ▸ hbounds)
+          · exact checkLeafPlanFrom_soundOn hv hn hnr plan c₀.1 c₀.2 l₁ h₁ (h ▸ hbounds)
               (fun l hl => hleaves l (List.mem_append.mpr (.inl hl))) (h ▸ hreal')
-          · exact checkLeafPlanListFrom_sound hv hn rest plans l₂ h₂
+          · exact checkLeafPlanListFrom_soundOn hv hn hnr rest plans l₂ h₂
               (fun l hl => hleaves l (List.mem_append.mpr (.inr hl))) ⟨c, h, hbounds, hreal'⟩
   | [], [], _, _, _, hex => by
       obtain ⟨_, hmem, _⟩ := hex
@@ -380,20 +382,65 @@ theorem checkLeafPlanListFrom_sound {dt : GDetailedTrace Sig} (hv : registry.Val
   | _ :: _, [], _, hchk, _, _ => by simp [checkLeafPlanListFrom] at hchk
 end
 
+/-- **The checker of plans with explicit, hinted leaves is sound with graph sources** certified
+over the traces `NR` keeps (`GraphSource.ExtendsOn`, which a table entry's certificate gives of
+it, `SourceEntry.graphExtendsOnOn`), on a trace the criteria keep that `NR` keeps: if
+`checkLeafPlan` with the criteria's data and the graph sources accepts a plan in a context, with
+the obligations `leaves`, and no valuation realizes an obligation on that trace, then none
+realizes the context. -/
+theorem checkLeafPlan_sound_graphOn {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
+    (hn : R.NonRedundant dt) (hnr : NR dt) (plan : LeafPlan Sig) (ctx : Ctx Sig)
+    (leaves : List (Ctx Sig))
+    (hchk : checkLeafPlan registry (R.checkerData.withGraphSources S) ctx plan =
+      some leaves)
+    (hleaves : ∀ l ∈ leaves, CtxRealized registry dt l → False) :
+    CtxRealized registry dt ctx → False :=
+  checkLeafPlanFrom_soundOn registry R S hsources hv hn hnr plan (Supply.ofCtx ctx)
+    ctx leaves hchk (Supply.ofCtx_bounds ctx) hleaves
+
+end SoundGraphOn
+
+section SoundGraph
+
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry] [RegistryEvidence registry]
+  (R : RedundancyCriteria registry) [ReductionEvidence R] [ReductionEvidenceSound R]
+  (S : List (GraphSource Sig)) (hsources : ∀ g ∈ S, g.ExtendsOn registry R.NonRedundant)
+
+include hsources
+
+/-- **The checker of plans with explicit, hinted leaves is sound from a supply**, for graph sources
+certified over the traces the criteria keep: `checkLeafPlanFrom_soundOn` at those traces. -/
+theorem checkLeafPlanFrom_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
+    (hn : R.NonRedundant dt) :
+    ∀ (plan : LeafPlan Sig) (next : Supply) (ctx : Ctx Sig) (leaves : List (Ctx Sig)),
+      checkLeafPlanFrom registry (R.checkerData.withGraphSources S) next ctx
+        plan = some leaves →
+      next.Bounds ctx →
+      (∀ l ∈ leaves, CtxRealized registry dt l → False) →
+      CtxRealized registry dt ctx → False :=
+  checkLeafPlanFrom_soundOn registry R S hsources hv hn hn
+
+/-- Companion of `checkLeafPlanFrom_sound`: `checkLeafPlanListFrom_soundOn` at the traces the
+criteria keep. -/
+theorem checkLeafPlanListFrom_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
+    (hn : R.NonRedundant dt) :
+    ∀ (cases : List (Supply × Ctx Sig)) (plans : List (LeafPlan Sig)) (leaves : List (Ctx Sig)),
+      checkLeafPlanListFrom registry (R.checkerData.withGraphSources S) cases
+        plans = some leaves →
+      (∀ l ∈ leaves, CtxRealized registry dt l → False) →
+      (∃ c ∈ cases, c.1.Bounds c.2 ∧ CtxRealized registry dt c.2) → False :=
+  checkLeafPlanListFrom_soundOn registry R S hsources hv hn hn
+
 /-- **The checker of plans with explicit, hinted leaves is sound with graph sources** over
-non-redundant traces, for sources certified over the traces the criteria keep and graph sources
-each certified there (`GraphSource.ExtendsOn`, which a table entry's certificate gives of it,
-`SourceEntry.graphExtendsOn`): if `checkLeafPlan` with the criteria's data and the graph sources
-accepts a plan in a context, with the obligations `leaves`, and no valuation realizes an
-obligation on a valid trace the criteria keep, then none realizes the context. -/
+non-redundant traces, for sources certified over the traces the criteria keep:
+`checkLeafPlan_sound_graphOn` at those traces. -/
 theorem checkLeafPlan_sound_graph {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
     (hn : R.NonRedundant dt) (plan : LeafPlan Sig) (ctx : Ctx Sig) (leaves : List (Ctx Sig))
     (hchk : checkLeafPlan registry (R.checkerData.withGraphSources S) ctx plan =
       some leaves)
     (hleaves : ∀ l ∈ leaves, CtxRealized registry dt l → False) :
     CtxRealized registry dt ctx → False :=
-  checkLeafPlanFrom_sound registry R S hsources hv hn plan (Supply.ofCtx ctx)
-    ctx leaves hchk (Supply.ofCtx_bounds ctx) hleaves
+  checkLeafPlan_sound_graphOn registry R S hsources hv hn hn plan ctx leaves hchk hleaves
 
 /-- **One reduction with graph sources, every case** (the step tactics, where the registry has
 graph sources): if the reduction applies to a context realized on a valid trace the criteria
@@ -490,6 +537,24 @@ carries to it, both written out: the supply bounds the context, and `checkLeafPl
 the sub-plan there, with the leaves of the pieces cut out of it in turn as its obligations.  The
 theorems below close the leaf from that check (`checkLeafPlanFrom_sound`), one for each form of
 `checkLeafPlan_sound`. -/
+
+/-- **A piece of a plan, with graph sources certified over the traces `NR` keeps**, on a trace the
+criteria keep that `NR` keeps (`checkLeafPlanFrom_soundOn`): the piece form of
+`checkLeafPlan_sound_graphOn`. -/
+theorem checkLeafPlanPiece_sound_graphOn (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
+    (R : RedundancyCriteria registry) [ReductionEvidence R] [ReductionEvidenceSound R]
+    (S : List (GraphSource Sig)) {NR : GDetailedTrace Sig → Prop}
+    (hsources : ∀ g ∈ S, g.ExtendsOn registry NR)
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt)
+    (hnr : NR dt)
+    (plan : LeafPlan Sig) (next : Supply) (ctx : Ctx Sig) (leaves : List (Ctx Sig))
+    (hchk : next.Bounds ctx ∧
+      checkLeafPlanFrom registry (R.checkerData.withGraphSources S) next ctx plan = some leaves)
+    (hleaves : ∀ l ∈ leaves, CtxRealized registry dt l → False) :
+    CtxRealized registry dt ctx → False :=
+  checkLeafPlanFrom_soundOn registry R S hsources hv hn hnr plan next ctx leaves hchk.2 hchk.1
+    hleaves
 
 /-- **A piece of a plan, with graph sources**: if a supply bounds a context and
 `checkLeafPlanFrom` accepts a plan from them with the obligations `leaves`, with the criteria's

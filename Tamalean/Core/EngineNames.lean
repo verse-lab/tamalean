@@ -25,6 +25,7 @@ public import Tamalean.Core.Proof.Checker.RedundancyDeductionCriteria
 public import Tamalean.Core.Proof.Checker.RedundancyDeductionOrder
 public import Tamalean.Core.Proof.Checker.RedundancyUnion
 public import Tamalean.Core.Proof.Sources.SourceCasesSound
+public import Tamalean.Core.Proof.Sources.RestrictedSources
 public import Tamalean.Core.Search.SolvedFormSound
 public import Tamalean.Core.Proof.Leaves.Lemmas
 public import Tamalean.Core.Textbook.DestructorConstructions.Instance
@@ -65,6 +66,7 @@ meta import Tamalean.Core.Proof.Checker.RedundancyDeductionCriteria
 meta import Tamalean.Core.Proof.Checker.RedundancyDeductionOrder
 meta import Tamalean.Core.Proof.Checker.RedundancyUnion
 meta import Tamalean.Core.Proof.Sources.SourceCasesSound
+meta import Tamalean.Core.Proof.Sources.RestrictedSources
 meta import Tamalean.Core.Search.SolvedFormSound
 meta import Tamalean.Core.Proof.Leaves.Lemmas
 meta import Tamalean.Core.Textbook.DestructorConstructions.Instance
@@ -231,6 +233,7 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.GDetailedTrace.FreshUnique, .definition),
     (`Tamalean.Core.GDetailedTrace.actionAtIdx, .definition),
     (`Tamalean.Core.GRuleRegistry.DetailedTraces, .definition),
+    (`Tamalean.Core.GRuleRegistry.RestrictionsHold, .definition),
     (`Tamalean.Core.GRuleRegistry.ValidTrace, .definition),
     (`Tamalean.Core.GRuleRegistry.actionAtIdx, .definition),
     (`Tamalean.Core.GRuleRegistry.actionAtIdx_eq, .theorem),
@@ -258,6 +261,9 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.NNFFormula.eval, .definition),
     (`Tamalean.Core.NNFFormula.evalT, .definition),
     (`Tamalean.Core.RedundancyCriteria.NonRedundant, .definition),
+    (`Tamalean.Core.RedundancyCriteria.NonRedundantUnder, .definition),
+    (`Tamalean.Core.RedundancyCriteria.NonRedundantUnder.nonRedundant, .theorem),
+    (`Tamalean.Core.RedundancyCriteria.NonRedundantUnder.of, .theorem),
     (`Tamalean.Core.RedundancyCriteria.PrefixClosed, .inductive),
     (`Tamalean.Core.RedundancyCriteria.checkerData, .definition),
     (`Tamalean.Core.RedundancyCriteria.eliminate, .definition),
@@ -284,6 +290,12 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.Refutation.Checker.checkLeafPlanPiece_sound_all, .theorem),
     (`Tamalean.Core.Refutation.Checker.checkLeafPlanPiece_sound_all_graph, .theorem),
     (`Tamalean.Core.Refutation.Checker.checkLeafPlanPiece_sound_graph, .theorem),
+    (`Tamalean.Core.Refutation.Checker.checkLeafPlanPiece_sound_graphOn, .theorem),
+    (`Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_graphOn, .theorem),
+    (`Tamalean.Core.Refutation.Checker.DefaultGraphSourcesUnderRestrictions, .inductive),
+    (`Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOnUnder, .theorem),
+    (`Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesWithExtendOnUnder, .theorem),
+    (`Tamalean.Core.Refutation.Checker.GraphSource.extendsOn_under, .theorem),
     (`Tamalean.Core.Refutation.Checker.checkReductionR_step, .theorem),
     (`Tamalean.Core.Refutation.Checker.checkReductionG_step, .theorem),
     (`Tamalean.Core.Refutation.Leaf.ConcAt, .definition),
@@ -305,16 +317,26 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.Refutation.Induction.holds_of_implies, .theorem),
     (`Tamalean.Core.Refutation.Induction.implies_conjuncts, .theorem),
     (`Tamalean.Core.Refutation.Induction.holdsNonRedundant_of_stepCases, .theorem),
+    (`Tamalean.Core.Refutation.Induction.holdsNonRedundant_of_stepCasesUnder, .theorem),
     (`Tamalean.Core.Refutation.Induction.holds_of_stepCases, .theorem),
     (`Tamalean.Core.Refutation.Induction.moduloHoldsUnder_of_implies, .theorem),
     (`Tamalean.Core.Refutation.Induction.moduloHolds_of_implies, .theorem),
     (`Tamalean.Core.Refutation.Seed.holdsNonRedundant_of_seedOf, .theorem),
+    (`Tamalean.Core.Refutation.Seed.holdsNonRedundant_restricted_of_seedOf, .theorem),
     (`Tamalean.Core.Refutation.Seed.holds_of_seedOf, .theorem),
     (`Tamalean.Core.ReusableLemma.Holds, .definition),
     (`Tamalean.Core.ReusableLemma.ofHolds, .definition),
     (`Tamalean.Core.ReusableLemma.ofTextbook, .definition),
     (`Tamalean.Core.ReusableLemma.ofTextbook_holds, .theorem),
     (`Tamalean.Core.ReusableLemma.ofTextbookUnder, .definition),
+    (`Tamalean.Core.ReusableLemma.ofTextbookUnder_holdsOnUnder, .theorem),
+    (`Tamalean.Core.ReusableLemma.ofHoldsUnder, .definition),
+    (`Tamalean.Core.ReusableLemma.ofHoldsUnder_holdsOnUnder, .theorem),
+    (`Tamalean.Core.ReusableLemma.ofHoldsUnderNormalized, .definition),
+    (`Tamalean.Core.ReusableLemma.ofHoldsUnderNormalized_holdsOnUnder, .theorem),
+    (`Tamalean.Core.ReusableLemma.ofHoldsNonRedundantUnder, .definition),
+    (`Tamalean.Core.ReusableLemma.ofHoldsNonRedundantUnder_holdsOnUnder, .theorem),
+    (`Tamalean.Core.ReusableLemma.HoldsOn.under, .theorem),
     (`Tamalean.Core.ReusableLemma.ofHolds_holds, .theorem),
     (`Tamalean.Core.ReusableLemma.ofModuloHolds, .definition),
     (`Tamalean.Core.ReusableLemma.ofModuloHolds_holds, .theorem),

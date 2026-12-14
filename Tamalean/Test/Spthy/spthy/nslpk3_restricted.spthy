@@ -1,0 +1,98 @@
+/*
+  A sources lemma that holds only under a restriction.  This is NSLPK3 (the Tamarin manual's
+  NSLPK3.spthy, as Tamalean/Test/Spthy/spthy/nslpk3.spthy has it, with its sources lemma `types`),
+  with one more rule, `Inject`, which sends a first message of the protocol on a fresh nonce the
+  attacker does not know, without the action `OUT_I_1`.  The responder takes it, so `types` is
+  false over every trace; the restriction `NoInject` rules `Inject` out, and under it `types`
+  holds, as in NSLPK3.  The test model of Tamalean/Test/Sources/RefinedUnderRestrictions.lean.
+
+  The rules other than `Inject` and the lemmas are those of NSLPK3: Third-party content.
+  Origin: manual/code/NSLPK3.spthy of the Tamarin prover,
+  https://github.com/tamarin-prover/tamarin-prover, as of commit
+  64c51be26140a3c39218a85317b375e87d708b3e.  The file names its modeler: Simon Meier.
+  Copyright, as the Tamarin prover states it: (C) David Basin, Cas Cremers, Jannik Dreier,
+  Simon Meier, Ralf Sasse, Benedikt Schmidt, 2010-2023.
+  Licence: GNU General Public License, version 3, the licence of the Tamarin prover.
+  Changed for Tamalean (2026-12-14): the sources lemma `types` is part of the model, the rule
+  `Inject` and the restriction `NoInject` are added, and the comments are left out.
+  SPDX-License-Identifier: GPL-3.0
+*/
+
+theory NSLPK3Restricted
+begin
+
+builtins: asymmetric-encryption
+
+rule Register_pk:
+  [ Fr(~ltkA) ]
+  -->
+  [ !Ltk($A, ~ltkA), !Pk($A, pk(~ltkA)), Out(pk(~ltkA)) ]
+
+rule Reveal_ltk:
+  [ !Ltk(A, ltkA) ] --[ RevLtk(A)    ]-> [ Out(ltkA) ]
+
+rule I_1:
+  let m1 = aenc{'1', ~ni, $I}pkR
+  in
+    [ Fr(~ni), !Pk($R, pkR) ]
+  --[ OUT_I_1(m1)]->
+    [ Out( m1 ), St_I_1($I, $R, ~ni)]
+
+rule Inject:
+    [ Fr(~n), !Pk($R, pkR) ]
+  --[ Inject() ]->
+    [ Out( aenc{'1', ~n, $I}pkR ) ]
+
+rule R_1:
+  let m1 = aenc{'1', ni, I}pk(ltkR)
+      m2 = aenc{'2', ni, ~nr, $R}pkI
+  in
+    [ !Ltk($R, ltkR), In( m1 ), !Pk(I, pkI), Fr(~nr)]
+  --[ IN_R_1_ni( ni, m1 ), OUT_R_1( m2 ), Running(I, $R, <'init',ni,~nr>)]->
+    [ Out( m2 ), St_R_1($R, I, ni, ~nr) ]
+
+rule I_2:
+  let m2 = aenc{'2', ni, nr, R}pk(ltkI)
+      m3 = aenc{'3', nr}pkR
+  in
+    [ St_I_1(I, R, ni), !Ltk(I, ltkI), In( m2 ), !Pk(R, pkR) ]
+  --[ IN_I_2_nr( nr, m2), Commit(I, R, <'init',ni,nr>), Running(R, I, <'resp',ni,nr>) ]->
+    [ Out( m3 ), Secret(I,R,nr), Secret(I,R,ni) ]
+
+rule R_2:
+    [ St_R_1(R, I, ni, nr), !Ltk(R, ltkR), In( aenc{'3', nr}pk(ltkR) ) ]
+  --[ Commit(R, I, <'resp',ni,nr>)]->
+    [ Secret(R,I,nr), Secret(R,I,ni)    ]
+
+rule Secrecy_claim:
+  [ Secret(A, B, m) ] --[ Secret(A, B, m) ]-> []
+
+restriction NoInject: "not (Ex #i. Inject() @ i)"
+
+lemma types [sources]:
+  " (All ni m1 #i.
+       IN_R_1_ni( ni, m1) @ i
+       ==>
+       ( (Ex #j. KU(ni) @ j & j < i)
+       | (Ex #j. OUT_I_1( m1 ) @ j & j < i)
+       )
+    )
+  & (All nr m2 #i.
+       IN_I_2_nr( nr, m2) @ i
+       ==>
+       ( (Ex #j. KU(nr) @ j & j < i)
+       | (Ex #j. OUT_R_1( m2 ) @ j & j < i)
+       )
+    )
+  "
+
+lemma nonce_secrecy:
+  " not(
+        Ex A B s #i.
+          Secret(A, B, s) @ i
+        & (Ex #j. K(s) @ j)
+        & not (Ex #r. RevLtk(A) @ r)
+        & not (Ex #r. RevLtk(B) @ r)
+       )"
+
+end

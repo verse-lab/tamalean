@@ -221,6 +221,7 @@ public import Tamalean.Core.Proof.Sources.GraphSourceCasesSound
 public import Tamalean.Core.Proof.Sources.GraphSourceNames
 public import Tamalean.Core.Search.GraphSourceNamesScope
 public import Tamalean.Core.Proof.Sources.SourceCasesSound
+public import Tamalean.Core.Proof.Sources.RestrictedSources
 public import Tamalean.Core.Proof.Sources.TraceFacts
 public import Tamalean.Core.Theory.SpineSpec
 public import Tamalean.Core.Theory.SpineSubterm
