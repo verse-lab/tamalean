@@ -71,7 +71,7 @@ def recv (Sig : GProtocolSignature) : GLawfulProtocolRule Sig where
 
 open AttackerRules in
 /-- `[K(x)] --[K(x)]-> [In(x)]`: the attacker sends every message he knows, and the action `K`
-records it, as in `MD`. -/
+records it. -/
 def send (Sig : GProtocolSignature) : GLawfulProtocolRule Sig where
   rule :=
     { name := "isend"
@@ -109,7 +109,7 @@ def argPatterns (Sig : GProtocolSignature) (f : Sig.FunSym) : List Sig.GTermPatt
   (List.range (Sig.funArity f)).map fun i => .metaVar ⟨i⟩
 
 /-- **The rule that applies the function symbol `f`**:
-`[K(x₁), …, K(xₙ)] --> [K(f(x₁, …, xₙ))]`.  Silent, as in `MD`. -/
+`[K(x₁), …, K(xₙ)] --> [K(f(x₁, …, xₙ))]`. -/
 def applyRule (Sig : GProtocolSignature) (f : Sig.FunSym) : GProtocolRule Sig :=
   { name := s!"apply_{Sig.funName f}"
     params := (List.range (Sig.funArity f)).map (⟨·⟩)
