@@ -43,7 +43,7 @@ theorem takeApart_valid (S : Theories.Multiset.Symbols Sig.toGTermSignature) :
        params := [x_id, y_id]
        premises := [know Sig (.func S.mun [x, y])]
        actions := []
-       conclusions := [know Sig x] } : GProtocolRule Sig).valid .attacker = true := by
+       conclusions := [know Sig x] } : GProtocolRule Sig .textbook).valid .attacker = true := by
     simp [GProtocolRule.valid, GProtocolRule.wellScoped, GProtocolRule.metas,
       GProtocolRule.wellFormed, know, S.arity]
 

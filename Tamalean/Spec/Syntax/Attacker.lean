@@ -54,7 +54,7 @@ two Fresh-rule nodes with the same instance — and the two readings coincide on
 that passes `GRuleRegistry.frFromFreshB` (`GRuleRegistry.freshUnique_iff_freshInstanceUnique`),
 since there only this rule concludes `Fr` (Tamarin's well-formedness check 3) and only this
 rule logs `Fresh`. -/
-def fr : GLawfulProtocolRule Sig where
+def fr {Kn : Knowledge} : GLawfulProtocolRule Sig Kn where
   rule :=
     { name := "fr"
       params := [x_id]

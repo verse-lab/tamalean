@@ -47,21 +47,25 @@ rejects.
 `tamarinProperty` is stated in (`HoldsE`, over `E`-classes), as equality modulo the equations,
 as Tamarin reads `=` between messages; and `evalT`, the checker's reading over normalized
 traces, as equality of normal forms (`GTheory.TermEq`).  Subterm, naturals, and user
-predicates are deferred extensions. -/
-inductive TraceFormula (Sig : GProtocolSignature) where
+predicates are deferred extensions.
+
+Its action atoms are actions of the layer `Kn`: on the textbook layer, where a model's lemmas
+are stated, the knowledge action is `K(t)` alone, so such a formula cannot name `KU(t)`; a
+Tamarin lemma that does is stated on the split attacker's layer. -/
+inductive TraceFormula (Sig : GProtocolSignature) (Kn : Knowledge) where
   | tt | ff
-  | action : GActionPattern Sig → TimeMetaId → TraceFormula Sig        -- F(t⃗) @ i
-  | tLt : TimeMetaId → TimeMetaId → TraceFormula Sig                   -- i < j
-  | tEq : TimeMetaId → TimeMetaId → TraceFormula Sig                   -- i = j
-  | mEq : Sig.GTermPattern → Sig.GTermPattern → TraceFormula Sig       -- t₁ = t₂
-  | neg : TraceFormula Sig → TraceFormula Sig
-  | and : TraceFormula Sig → TraceFormula Sig → TraceFormula Sig
-  | or : TraceFormula Sig → TraceFormula Sig → TraceFormula Sig
-  | imp : TraceFormula Sig → TraceFormula Sig → TraceFormula Sig
-  | allM : VarSort → TermMetaId → TraceFormula Sig → TraceFormula Sig  -- ∀ (x : sort)
-  | exM : VarSort → TermMetaId → TraceFormula Sig → TraceFormula Sig   -- ∃ (x : sort)
-  | allT : TimeMetaId → TraceFormula Sig → TraceFormula Sig            -- ∀ #i
-  | exT : TimeMetaId → TraceFormula Sig → TraceFormula Sig             -- ∃ #i
+  | action : GActionPattern Sig Kn → TimeMetaId → TraceFormula Sig Kn       -- F(t⃗) @ i
+  | tLt : TimeMetaId → TimeMetaId → TraceFormula Sig Kn                   -- i < j
+  | tEq : TimeMetaId → TimeMetaId → TraceFormula Sig Kn                   -- i = j
+  | mEq : Sig.GTermPattern → Sig.GTermPattern → TraceFormula Sig Kn       -- t₁ = t₂
+  | neg : TraceFormula Sig Kn → TraceFormula Sig Kn
+  | and : TraceFormula Sig Kn → TraceFormula Sig Kn → TraceFormula Sig Kn
+  | or : TraceFormula Sig Kn → TraceFormula Sig Kn → TraceFormula Sig Kn
+  | imp : TraceFormula Sig Kn → TraceFormula Sig Kn → TraceFormula Sig Kn
+  | allM : VarSort → TermMetaId → TraceFormula Sig Kn → TraceFormula Sig Kn  -- ∀ (x : sort)
+  | exM : VarSort → TermMetaId → TraceFormula Sig Kn → TraceFormula Sig Kn   -- ∃ (x : sort)
+  | allT : TimeMetaId → TraceFormula Sig Kn → TraceFormula Sig Kn            -- ∀ #i
+  | exT : TimeMetaId → TraceFormula Sig Kn → TraceFormula Sig Kn             -- ∃ #i
   deriving DecidableEq
 
 /-- Valuation of timepoint variables to trace positions. -/

@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Spec.Syntax.Rule
+public import Tamalean.Spec.Syntax.Proofs.Rule
 public import Tamalean.Spec.Syntax.Formula
 public import Tamalean.Spec.Syntax.Equations
 public import Tamalean.Spec.Syntax.Theories.AC
@@ -87,9 +88,20 @@ def unions : Model.Builtin TSig → List (Theories.Multiset.Symbols TSig)
 
 end Model.Builtin
 
+/-- **A protocol rule among the attacker's**: the same rule, with the same role, on the layer of
+the knowledge `Kn`.  It names no knowledge, so nothing changes but its type; it is valid by
+`GProtocolRule.valid_mapKnow`. -/
+def GLawfulProtocolRule.ofProtocol {Sig : GProtocolSignature} {Kn : Knowledge}
+    (r : GLawfulProtocolRule Sig .protocol) : GLawfulProtocolRule Sig Kn where
+  rule := r.rule.mapKnow Empty.elim Empty.elim
+  role := r.role
+  valid := (GProtocolRule.valid_mapKnow _ _ _ _).trans r.valid
+
 /-- **A model**: its builtins, its equations as written, its attacker's rules, its protocol rules
-and its restrictions, over the signature `Sig`.  The protocol rules are of protocol role
-(`protocol`, decided when the model is defined), and no builtin kind is named twice. -/
+and its restrictions, over the signature `Sig`.  The attacker's rules and the restrictions are on
+the textbook layer, whose knowledge is `K(t)`; the protocol rules name no knowledge
+(`Knowledge.protocol`) and are of protocol role (`protocol`, decided when the model is defined).
+No builtin kind is named twice. -/
 structure Model (Sig : GProtocolSignature) where
   /-- the equational builtins -/
   builtins : List (Model.Builtin Sig.toGTermSignature) := []
@@ -98,11 +110,11 @@ structure Model (Sig : GProtocolSignature) where
   /-- the equations, as written -/
   equations : Equations Sig.toGTermSignature
   /-- the attacker's rules -/
-  attacker : List (GLawfulProtocolRule Sig)
+  attacker : List (GLawfulProtocolRule Sig .textbook)
   /-- the protocol's rules -/
-  rules : List (GLawfulProtocolRule Sig)
+  rules : List (GLawfulProtocolRule Sig .protocol)
   /-- the restrictions: every trace of the model satisfies each -/
-  restrictions : List (TraceFormula Sig) := []
+  restrictions : List (TraceFormula Sig .textbook) := []
   /-- the protocol's rules are of protocol role -/
   protocol : rules.all (fun lr => decide (lr.role = .protocol)) = true := by decide
 
@@ -118,9 +130,10 @@ def allEquations : Equations Sig.toGTermSignature :=
 def unions : List (Theories.Multiset.Symbols Sig.toGTermSignature) :=
   M.builtins.flatMap Model.Builtin.unions
 
-/-- **The rules of the model's traces**: the attacker's, then the protocol's. -/
-def textbookRules : List (GLawfulProtocolRule Sig) :=
-  M.attacker ++ M.rules
+/-- **The rules of the model's traces**: the attacker's, then the protocol's, on the textbook
+layer. -/
+def textbookRules : List (GLawfulProtocolRule Sig .textbook) :=
+  M.attacker ++ M.rules.map .ofProtocol
 
 end Model
 

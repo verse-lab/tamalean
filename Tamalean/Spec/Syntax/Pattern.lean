@@ -112,88 +112,99 @@ abbrev GTermSignature.TermValuation (TSig : GTermSignature) : Type :=
   Tamalean.Core.TermValuation TSig
 
 /-- Fact patterns: facts with pattern arguments, as in a rule. -/
-abbrev GFactPattern (Sig : GProtocolSignature) : Type := GFact Sig TermMetaId
+abbrev GFactPattern (Sig : GProtocolSignature) (Kn : Knowledge) : Type := GFact Sig Kn TermMetaId
 
 namespace GFact
 
-variable {Sig : GProtocolSignature} {V W : Type}
+variable {Sig : GProtocolSignature} {Kn Kn' : Knowledge} {V W : Type}
 
 /-- The fact with each variable `x` of its arguments replaced by `σ x` (`GTerm.eval`). -/
-def eval (fp : GFact Sig V) (σ : V → GTerm Sig.toGTermSignature W) : GFact Sig W :=
+def eval (fp : GFact Sig Kn V) (σ : V → GTerm Sig.toGTermSignature W) : GFact Sig Kn W :=
   match fp with
   | .In t => .In (t.eval σ)
   | .Out t => .Out (t.eval σ)
   | .Fr t => .Fr (t.eval σ)
-  | .KD t => .KD (t.eval σ)
-  | .KU t => .KU (t.eval σ)
-  | .K t => .K (t.eval σ)
+  | .Know k t => .Know k (t.eval σ)
   | .ProtoFact s args => .ProtoFact s (args.map (·.eval σ))
 
 /-- Substitute the variables of the arguments by terms (`GTerm.subst`). -/
-def subst (σ : V → GTerm Sig.toGTermSignature W) : GFact Sig V → GFact Sig W
+def subst (σ : V → GTerm Sig.toGTermSignature W) : GFact Sig Kn V → GFact Sig Kn W
   | .In t => .In (t.subst σ)
   | .Out t => .Out (t.subst σ)
   | .Fr t => .Fr (t.subst σ)
-  | .KD t => .KD (t.subst σ)
-  | .KU t => .KU (t.subst σ)
-  | .K t => .K (t.subst σ)
+  | .Know k t => .Know k (t.subst σ)
   | .ProtoFact s args => .ProtoFact s (args.map (·.subst σ))
 
-def metas : GFact Sig V → List V
-  | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => t.metas
+def metas : GFact Sig Kn V → List V
+  | .In t | .Out t | .Fr t | .Know _ t => t.metas
   | .ProtoFact _ args => args.flatMap GTerm.metas
 
 /-- Fact symbols applied to the declared number of arguments, with all argument
 terms themselves well-formed. -/
-def wellFormed : GFact Sig V → Bool
-  | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => t.wellFormed
+def wellFormed : GFact Sig Kn V → Bool
+  | .In t | .Out t | .Fr t | .Know _ t => t.wellFormed
   | .ProtoFact s args =>
     args.length == Sig.factArity s && args.all GTerm.wellFormed
 
 /-- No destructor symbol occurs in any argument (no "stuck" terms). -/
-def constructorOnly : GFact Sig V → Bool
-  | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => t.constructorOnly
+def constructorOnly : GFact Sig Kn V → Bool
+  | .In t | .Out t | .Fr t | .Know _ t => t.constructorOnly
   | .ProtoFact _ args => args.all GTerm.constructorOnly
+
+/-- **The fact on another layer**: each kind of knowledge `k` becomes `f k`; every other fact stays
+as it is. -/
+def mapKnow (f : Kn.Fact → Kn'.Fact) : GFact Sig Kn V → GFact Sig Kn' V
+  | .In t => .In t
+  | .Out t => .Out t
+  | .Fr t => .Fr t
+  | .Know k t => .Know (f k) t
+  | .ProtoFact s args => .ProtoFact s args
 
 end GFact
 
 /-- Action patterns: actions with pattern arguments, as in a rule or a formula. -/
-abbrev GActionPattern (Sig : GActionSignature) : Type := GAction Sig TermMetaId
+abbrev GActionPattern (Sig : GActionSignature) (Kn : Knowledge) : Type :=
+  GAction Sig Kn TermMetaId
 
 namespace GAction
 
-variable {Sig : GActionSignature} {V W : Type}
+variable {Sig : GActionSignature} {Kn Kn' : Knowledge} {V W : Type}
 
 /-- The action with each variable `x` of its arguments replaced by `σ x` (`GTerm.eval`). -/
-def eval (ap : GAction Sig V) (σ : V → GTerm Sig.toGTermSignature W) : GAction Sig W :=
+def eval (ap : GAction Sig Kn V) (σ : V → GTerm Sig.toGTermSignature W) : GAction Sig Kn W :=
   match ap with
   | .Fresh t => .Fresh (t.eval σ)
-  | .K t => .K (t.eval σ)
-  | .KU t => .KU (t.eval σ)
+  | .Know k t => .Know k (t.eval σ)
   | .ProtoAction a args => .ProtoAction a (args.map (·.eval σ))
 
 /-- Substitute the variables of the arguments by terms (`GTerm.subst`). -/
-def subst (σ : V → GTerm Sig.toGTermSignature W) : GAction Sig V → GAction Sig W
+def subst (σ : V → GTerm Sig.toGTermSignature W) : GAction Sig Kn V → GAction Sig Kn W
   | .Fresh t => .Fresh (t.subst σ)
-  | .K t => .K (t.subst σ)
-  | .KU t => .KU (t.subst σ)
+  | .Know k t => .Know k (t.subst σ)
   | .ProtoAction a args => .ProtoAction a (args.map (·.subst σ))
 
-def metas : GAction Sig V → List V
-  | .Fresh t | .K t | .KU t => t.metas
+def metas : GAction Sig Kn V → List V
+  | .Fresh t | .Know _ t => t.metas
   | .ProtoAction _ args => args.flatMap GTerm.metas
 
 /-- Action symbols applied to the declared number of arguments, with all
 argument terms themselves well-formed. -/
-def wellFormed : GAction Sig V → Bool
-  | .Fresh t | .K t | .KU t => t.wellFormed
+def wellFormed : GAction Sig Kn V → Bool
+  | .Fresh t | .Know _ t => t.wellFormed
   | .ProtoAction a args =>
     args.length == Sig.actionArity a && args.all GTerm.wellFormed
 
 /-- No destructor symbol occurs in any argument (no "stuck" terms). -/
-def constructorOnly : GAction Sig V → Bool
-  | .Fresh t | .K t | .KU t => t.constructorOnly
+def constructorOnly : GAction Sig Kn V → Bool
+  | .Fresh t | .Know _ t => t.constructorOnly
   | .ProtoAction _ args => args.all GTerm.constructorOnly
+
+/-- **The action on another layer**: each kind of knowledge action `k` becomes `f k`; every other
+action stays as it is. -/
+def mapKnow (f : Kn.Action → Kn'.Action) : GAction Sig Kn V → GAction Sig Kn' V
+  | .Fresh t => .Fresh t
+  | .Know k t => .Know (f k) t
+  | .ProtoAction a args => .ProtoAction a args
 
 end GAction
 

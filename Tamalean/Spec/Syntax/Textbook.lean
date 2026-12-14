@@ -22,12 +22,9 @@ namespace TextbookAttacker
 
 variable (Sig : GProtocolSignature)
 
-variable {Sig}
-variable (Sig)
-
 open AttackerRules in
 /-- `[Out(x)] --> [K(x)]`: the attacker receives every sent message. -/
-def recv : GLawfulProtocolRule Sig where
+def recv : GLawfulProtocolRule Sig .textbook where
   rule :=
     { name := "recv"
       params := [x_id]
@@ -40,7 +37,7 @@ open AttackerRules in
 /-- `[K(x)] --[K(x)]-> [In(x)]`: the attacker sends every message he knows, and the action `K`
 records it, as in `MD`.  Tamarin's implementation logs the same action in its `isend`,
 `[!KU(x)] --[K(x)]-> [In(x)]`. -/
-def send : GLawfulProtocolRule Sig where
+def send : GLawfulProtocolRule Sig .textbook where
   rule :=
     { name := "isend"
       params := [x_id]
@@ -51,7 +48,7 @@ def send : GLawfulProtocolRule Sig where
 
 open AttackerRules in
 /-- `[] --> [K($x)]`: the attacker knows every public name. -/
-def pub : GLawfulProtocolRule Sig where
+def pub : GLawfulProtocolRule Sig .textbook where
   rule :=
     { name := "pub"
       params := [x_id]
@@ -63,7 +60,7 @@ def pub : GLawfulProtocolRule Sig where
 
 open AttackerRules in
 /-- `[Fr(~x)] --> [K(~x)]`: the attacker knows every fresh name he draws. -/
-def fresh : GLawfulProtocolRule Sig where
+def fresh : GLawfulProtocolRule Sig .textbook where
   rule :=
     { name := "fresh"
       params := [x_id]
@@ -73,14 +70,14 @@ def fresh : GLawfulProtocolRule Sig where
   role := .attacker
 
 /-- The rule that applies `f`, as a rule of the attacker. -/
-def apply (f : Sig.FunSym) : GLawfulProtocolRule Sig :=
+def apply (f : Sig.FunSym) : GLawfulProtocolRule Sig .textbook :=
   { rule := applyRule Sig f, role := .attacker, valid := applyRule_valid Sig f }
 
 open AttackerRules in
 /-- **The rule that takes a union apart**, at the union `S.mun` of the multiset theory:
 `[K(x ++ y)] --> [K(x)]`, the counterpart over `K` of the split attacker's `d_union`,
 `[!KD(x ++ y)] --> [!KD(x)]`.  Silent. -/
-def takeApart (S : Theories.Multiset.Symbols Sig.toGTermSignature) : GLawfulProtocolRule Sig where
+def takeApart (S : Theories.Multiset.Symbols Sig.toGTermSignature) : GLawfulProtocolRule Sig .textbook where
   rule :=
     { name := s!"take_apart_{Sig.funName S.mun}"
       params := [x_id, y_id]
@@ -94,7 +91,7 @@ def takeApart (S : Theories.Multiset.Symbols Sig.toGTermSignature) : GLawfulProt
 `fr`, `recv`, `send`, `pub`, `fresh`, the rule that applies each function symbol, and the rule
 that takes each union apart. -/
 def rules (unions : List (Theories.Multiset.Symbols Sig.toGTermSignature)) :
-    List (GLawfulProtocolRule Sig) :=
+    List (GLawfulProtocolRule Sig .textbook) :=
   [AttackerRules.fr Sig, recv Sig, send Sig, pub Sig, fresh Sig] ++
     Sig.funSymbols.map (apply Sig) ++ unions.map (takeApart Sig)
 

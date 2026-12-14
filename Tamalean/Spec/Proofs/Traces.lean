@@ -49,65 +49,56 @@ theorem EquationalEqList.transList {as bs cs : List (GTerm TSig)}
 
 end Normalization
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} {Kn : Knowledge}
 
 section Setoids
 
 variable {E : Equations Sig.toGTermSignature}
 
-protected theorem GFact.EqModE.refl : ∀ f : GFact Sig, GFact.EqModE E f f
+protected theorem GFact.EqModE.refl : ∀ f : GFact Sig Kn, GFact.EqModE E f f
   | .In t => .In (.refl t)
   | .Out t => .Out (.refl t)
   | .Fr t => .Fr (.refl t)
-  | .KD t => .KD (.refl t)
-  | .KU t => .KU (.refl t)
-  | .K t => .K (.refl t)
+  | .Know k t => .Know k (.refl t)
   | .ProtoFact f as => .ProtoFact f (EquationalEqList.reflList as)
 
-protected theorem GFact.EqModE.symm {f g : GFact Sig} :
+protected theorem GFact.EqModE.symm {f g : GFact Sig Kn} :
     GFact.EqModE E f g → GFact.EqModE E g f
   | .In h => .In h.symm
   | .Out h => .Out h.symm
   | .Fr h => .Fr h.symm
-  | .KD h => .KD h.symm
-  | .KU h => .KU h.symm
-  | .K h => .K h.symm
+  | .Know k h => .Know k h.symm
   | .ProtoFact f h => .ProtoFact f h.symmList
 
-protected theorem GFact.EqModE.trans {f g h : GFact Sig} :
+protected theorem GFact.EqModE.trans {f g h : GFact Sig Kn} :
     GFact.EqModE E f g → GFact.EqModE E g h → GFact.EqModE E f h
   | .In h₁, .In h₂ => .In (h₁.trans h₂)
   | .Out h₁, .Out h₂ => .Out (h₁.trans h₂)
   | .Fr h₁, .Fr h₂ => .Fr (h₁.trans h₂)
-  | .KD h₁, .KD h₂ => .KD (h₁.trans h₂)
-  | .KU h₁, .KU h₂ => .KU (h₁.trans h₂)
-  | .K h₁, .K h₂ => .K (h₁.trans h₂)
+  | .Know k h₁, .Know _ h₂ => .Know k (h₁.trans h₂)
   | .ProtoFact f h₁, .ProtoFact _ h₂ => .ProtoFact f (h₁.transList h₂)
 
 /-- Persistence is decided by the head, so `E`-equal facts agree on it. -/
-theorem GFact.EqModE.isPersistent_eq {f g : GFact Sig} :
+theorem GFact.EqModE.isPersistent_eq {f g : GFact Sig Kn} :
     GFact.EqModE E f g → f.isPersistent = g.isPersistent
-  | .In _ | .Out _ | .Fr _ | .KD _ | .KU _ | .K _ => rfl
+  | .In _ | .Out _ | .Fr _ | .Know _ _ => rfl
   | .ProtoFact _ _ => rfl
 
-protected theorem GAction.EqModE.refl : ∀ a : GAction Sig, GAction.EqModE E a a
+protected theorem GAction.EqModE.refl : ∀ a : GAction Sig Kn, GAction.EqModE E a a
   | .Fresh t => .Fresh (.refl t)
-  | .K t => .K (.refl t)
-  | .KU t => .KU (.refl t)
+  | .Know k t => .Know k (.refl t)
   | .ProtoAction a as => .ProtoAction a (EquationalEqList.reflList as)
 
-protected theorem GAction.EqModE.symm {a b : GAction Sig} :
+protected theorem GAction.EqModE.symm {a b : GAction Sig Kn} :
     GAction.EqModE E a b → GAction.EqModE E b a
   | .Fresh h => .Fresh h.symm
-  | .K h => .K h.symm
-  | .KU h => .KU h.symm
+  | .Know k h => .Know k h.symm
   | .ProtoAction a h => .ProtoAction a h.symmList
 
-protected theorem GAction.EqModE.trans {a b c : GAction Sig} :
+protected theorem GAction.EqModE.trans {a b c : GAction Sig Kn} :
     GAction.EqModE E a b → GAction.EqModE E b c → GAction.EqModE E a c
   | .Fresh h₁, .Fresh h₂ => .Fresh (h₁.trans h₂)
-  | .K h₁, .K h₂ => .K (h₁.trans h₂)
-  | .KU h₁, .KU h₂ => .KU (h₁.trans h₂)
+  | .Know k h₁, .Know _ h₂ => .Know k (h₁.trans h₂)
   | .ProtoAction a h₁, .ProtoAction _ h₂ => .ProtoAction a (h₁.transList h₂)
 
 end Setoids
