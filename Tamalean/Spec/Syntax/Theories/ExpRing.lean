@@ -14,7 +14,7 @@ open Tamalean.Core
 
 namespace Tamalean.Theories.ExpRing
 
-open Tamalean.Core Tamalean.Core.Normalization
+open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Normalization.Equations
 
 /-- The five symbols of the exponent ring, and their distinctness (`by decide` at a concrete
 signature). -/
@@ -32,22 +32,17 @@ structure Symbols (TSig : GTermSignature) where
   /-- the five symbols are pairwise distinct -/
   distinct : [add, neg, zero, mult, one].Nodup
 
-/-- The four rules of a commutative ring besides AC (`x, y, z` = metavariables 0, 1, 2).
+/-- The four rules of a commutative ring besides AC.
 Only part of the theory: the theory, `ExpRing.eqs`, adds AC. -/
 def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   [ -- x + zero = x
-    ((.func S.add [.metaVar ⟨0⟩, .func S.zero []] : GTermPattern TSig),
-      (.metaVar ⟨0⟩ : GTermPattern TSig)),
+    (.func S.add [x, .func S.zero []], x),
     -- x + neg(x) = zero
-    ((.func S.add [.metaVar ⟨0⟩, .func S.neg [.metaVar ⟨0⟩]] : GTermPattern TSig),
-      (.func S.zero [] : GTermPattern TSig)),
+    (.func S.add [x, .func S.neg [x]], .func S.zero []),
     -- x * one = x
-    ((.func S.mult [.metaVar ⟨0⟩, .func S.one []] : GTermPattern TSig),
-      (.metaVar ⟨0⟩ : GTermPattern TSig)),
+    (.func S.mult [x, .func S.one []], x),
     -- x * (y + z) = x * y + x * z
-    ((.func S.mult [.metaVar ⟨0⟩, .func S.add [.metaVar ⟨1⟩, .metaVar ⟨2⟩]] : GTermPattern TSig),
-      (.func S.add [.func S.mult [.metaVar ⟨0⟩, .metaVar ⟨1⟩],
-        .func S.mult [.metaVar ⟨0⟩, .metaVar ⟨2⟩]] : GTermPattern TSig)) ]
+    (.func S.mult [x, .func S.add [y, z]], .func S.add [.func S.mult [x, y], .func S.mult [x, z]]) ]
 
 /-- **The exponent ring theory**: AC for `add`, AC for `mult`, then the four rules. -/
 def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=

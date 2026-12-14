@@ -38,12 +38,13 @@ end Normalization
 
 namespace AC
 
+open Normalization.Equations
+
 /-- The usual equations of an associative and commutative `f`: `f(f(x, y), z) = f(x, f(y, z))`
 and `f(x, y) = f(y, x)`. -/
 def assocCommEquations {TSig : GTermSignature} (f : TSig.FunSym) : Equations TSig :=
-  [ (.func f [.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨2⟩],
-      .func f [.metaVar ⟨0⟩, .func f [.metaVar ⟨1⟩, .metaVar ⟨2⟩]]),
-    (.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .func f [.metaVar ⟨1⟩, .metaVar ⟨0⟩]) ]
+  [ (.func f [.func f [x, y], z], .func f [x, .func f [y, z]]),
+    (.func f [x, y], .func f [y, x]) ]
 
 /-- The valuation `?0 ↦ a`, `?1 ↦ b`, `?2 ↦ c`. -/
 def valuation₃ {TSig : GTermSignature} (a b c : GTerm TSig) : TermValuation TSig :=

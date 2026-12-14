@@ -15,7 +15,7 @@ open Tamalean.Core
 
 namespace Tamalean.Theories.DHModule
 
-open Tamalean.Core Tamalean.Core.Normalization
+open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Normalization.Equations
 
 /-- The eight symbols: exponentiation over the exponent ring's seven and the product of group
 elements, and their distinctness (`by decide` at a concrete signature). -/
@@ -53,16 +53,11 @@ abbrev Symbols.toDHRing {TSig : GTermSignature} (S : Symbols TSig) : DHRing.Symb
 /-- The three rules of the module besides those of exponentiation over the ring. -/
 def modRules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   [ -- exp(gmult(x, y), z) = gmult(exp(x, z), exp(y, z))
-    ((.func S.exp [.func S.gmult [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨2⟩] : GTermPattern TSig),
-      (.func S.gmult [.func S.exp [.metaVar ⟨0⟩, .metaVar ⟨2⟩],
-        .func S.exp [.metaVar ⟨1⟩, .metaVar ⟨2⟩]] : GTermPattern TSig)),
+    (.func S.exp [.func S.gmult [x, y], z], .func S.gmult [.func S.exp [x, z], .func S.exp [y, z]]),
     -- gmult(exp(x, y), exp(x, z)) = exp(x, y + z)
-    ((.func S.gmult [.func S.exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩],
-        .func S.exp [.metaVar ⟨0⟩, .metaVar ⟨2⟩]] : GTermPattern TSig),
-      (.func S.exp [.metaVar ⟨0⟩, .func S.add [.metaVar ⟨1⟩, .metaVar ⟨2⟩]] : GTermPattern TSig)),
+    (.func S.gmult [.func S.exp [x, y], .func S.exp [x, z]], .func S.exp [x, .func S.add [y, z]]),
     -- gmult(x, DH-neutral) = x
-    ((.func S.gmult [.metaVar ⟨0⟩, .func S.neutral []] : GTermPattern TSig),
-      (.metaVar ⟨0⟩ : GTermPattern TSig)) ]
+    (.func S.gmult [x, .func S.neutral []], x) ]
 
 /-- The rules besides AC: those of exponentiation over the ring, then the module's three.
 Only part of the theory: the theory, `DHModule.eqs`, adds AC. -/

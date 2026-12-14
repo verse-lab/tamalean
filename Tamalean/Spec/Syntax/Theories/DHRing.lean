@@ -14,7 +14,7 @@ open Tamalean.Core
 
 namespace Tamalean.Theories.DHRing
 
-open Tamalean.Core Tamalean.Core.Normalization
+open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Normalization.Equations
 
 /-- The seven symbols: the exponent ring's five, exponentiation and `DH-neutral`, and their
 distinctness (`by decide` at a concrete signature). -/
@@ -48,19 +48,13 @@ def Symbols.toRing {TSig : GTermSignature} (S : Symbols TSig) : ExpRing.Symbols 
 /-- The four rules of exponentiation. -/
 def expRules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   [ -- exp(x, one) = x
-    ((.func S.exp [.metaVar ⟨0⟩, .func S.one []] : GTermPattern TSig),
-      (.metaVar ⟨0⟩ : GTermPattern TSig)),
+    (.func S.exp [x, .func S.one []], x),
     -- exp(DH-neutral, x) = DH-neutral
-    ((.func S.exp [.func S.neutral [], .metaVar ⟨0⟩] : GTermPattern TSig),
-      (.func S.neutral [] : GTermPattern TSig)),
+    (.func S.exp [.func S.neutral [], x], .func S.neutral []),
     -- exp(exp(x, y), z) = exp(x, y * z)
-    ((.func S.exp [.func S.exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨2⟩] :
-        GTermPattern TSig),
-      (.func S.exp [.metaVar ⟨0⟩, .func S.mult [.metaVar ⟨1⟩, .metaVar ⟨2⟩]] :
-        GTermPattern TSig)),
+    (.func S.exp [.func S.exp [x, y], z], .func S.exp [x, .func S.mult [y, z]]),
     -- exp(x, zero) = DH-neutral
-    ((.func S.exp [.metaVar ⟨0⟩, .func S.zero []] : GTermPattern TSig),
-      (.func S.neutral [] : GTermPattern TSig)) ]
+    (.func S.exp [x, .func S.zero []], .func S.neutral []) ]
 
 /-- The rules besides AC: the ring's four, then exponentiation's four.
 Only part of the theory: the theory, `DHRing.eqs`, adds AC. -/
