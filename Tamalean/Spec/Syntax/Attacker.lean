@@ -124,7 +124,10 @@ def apply (Sig : GProtocolSignature) (f : Sig.FunSym) : GLawfulProtocolRule Sig 
 
 open AttackerRules in
 /-- `[K(x ++ y)] --> [K(x)]`: the rule that takes a multiset union apart.
-Commutativity ensures that the attacker also learns `y`. -/
+Commutativity ensures that the attacker also learns `y`. Since this operation
+can only be expressed as a rule and not as an equation, `mun` is special-cased
+in the sense that built-in theories report operators that should be covered by
+this `takeApart` rule. -/
 def takeApart (Sig : GProtocolSignature) (S : Theories.Multiset.Symbols Sig.toGTermSignature) :
     GLawfulProtocolRule Sig where
   rule :=
