@@ -43,8 +43,7 @@ rejects.
 `mEq` is message equality: `eval` reads it syntactically; `TraceFormula.evalE`, the reading a
 `tamarinProperty` is stated in (`HoldsE`, over `E`-classes), as equality modulo the equations,
 as Tamarin reads `=` between messages; and `evalT`, the checker's reading over normalized
-traces, as equality of normal forms (`GTheory.TermEq`).  Subterm, naturals, and user
-predicates are deferred extensions. -/
+traces, as equality of normal forms (`GTheory.TermEq`). -/
 inductive TraceFormula (Sig : GProtocolSignature) where
   | tt | ff
   | action : GActionPattern Sig → TimeMetaId → TraceFormula Sig        -- F(t⃗) @ i
