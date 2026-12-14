@@ -21,8 +21,4 @@ its data in `Tamalean/Spec/Syntax/Model.lean`, its traces and statements in
 Two libraries, one folder: `Tamalean.Spec.Syntax` (`Tamalean/Spec/Syntax/`, what the semantics is
 about, without Mathlib) and this one (the semantics, over Mathlib's multisets and sets).  Neither
 imports the engine, the proof library or the theories (the CI workflow checks).
-
-The definitions move here from the engine and the proof library, unchanged and under the same
-names; the files they leave import them back, so no other file changes.  This module doc will then
-say what to read, in which order, and how to print what a lemma states.
 -/
