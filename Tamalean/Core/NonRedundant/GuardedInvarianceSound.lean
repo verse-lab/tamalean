@@ -31,7 +31,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The labels a bridgeable formula reads -/
 
@@ -292,7 +292,7 @@ end Tamalean.Core
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 open GuardedInvariance
 
 /-- An evaluated action pattern is a `KU` action exactly when the pattern is one. -/
@@ -318,7 +318,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 open GuardedInvariance
 
 namespace NNFFormula
@@ -763,7 +763,7 @@ end Tamalean.Core
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 open GuardedInvariance
 
 /-- **Tamarin's Lemma 19** (CSF'12, extended version, Lemma 19): a bridgeable formula has the

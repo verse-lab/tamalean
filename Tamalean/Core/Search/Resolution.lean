@@ -28,7 +28,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Metavariables under a substitution -/
 

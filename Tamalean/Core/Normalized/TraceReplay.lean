@@ -29,7 +29,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Runs compose at the front**: a transition followed by a run is a run. -/
 theorem GSteps.cons {registry : GRuleRegistry Sig} [RegistryCarrier registry]

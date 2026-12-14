@@ -53,7 +53,7 @@ namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The search closes the leaf at once**: by its leaf test (`leafCloses`), by a forbidden
 pattern of the criteria (`patternCloses`), or by the closing suffix (`closingSuffix`), the

@@ -34,7 +34,7 @@ namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Rename every metavariable of `F` except `keep` to a fresh one at `off` and above: the
 chain top that `consumerCollide` matches consumed facts against. -/

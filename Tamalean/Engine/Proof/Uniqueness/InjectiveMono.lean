@@ -29,7 +29,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- How an argument moves along the chain of an injective fact: kept, kept or put inside, or put
 strictly inside.  Tamarin's `Constant`, `Increasing`, `StrictlyIncreasing`. -/
@@ -44,7 +44,7 @@ end Tamalean.Core
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 mutual
 /-- **`a` occurs strictly inside `b` through argument-wise symbols**: `b` is an application of a
@@ -65,7 +65,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The relation of the premise's argument `a` to the conclusion's `b` that a kind asks. -/
 def MonoKind.rel (T : GTheory Sig) : MonoKind → Sig.GTermPattern → Sig.GTermPattern → Bool
@@ -78,7 +78,7 @@ end Tamalean.Core
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The argument at position `p` of a protocol fact, or of a fact's pattern. -/
 def GFact.argAt {V : Type} (p : Nat) : GFact Sig V → Option (GTerm Sig.toGTermSignature V)
@@ -89,7 +89,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Position `p` of the injective fact `f` moves as `b` asks**: `f` passes `injectiveFactB`, and in
 every rule each conclusion `f(u, …)` takes `Fr(u)` or has a premise `f(u, …)` whose argument at `p`

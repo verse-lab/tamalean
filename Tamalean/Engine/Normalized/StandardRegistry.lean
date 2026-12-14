@@ -23,12 +23,13 @@ namespace Tamalean.Core.StandardRegistry
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- A rule after the default attacker in a standard registry: it concludes no attacker
-(`KU`/`KD`) fact, and it is constructor-only — a decidable Bool check.  A protocol rule is
-constructor-only by its validity (`GProtocolRule.valid`); an attacker rule need not be, so the
-check asks it, and a standard registry is constructor-only (`GRuleRegistry.StandardWith.constructorOnly`). -/
+(`KU`/`KD`) fact, and it is constructor-only — a decidable Bool check.  Rule validity
+(`GProtocolRule.valid`) does not ask that a protocol rule is constructor-only, as the
+specification has no destructors, so the check asks it, and a standard registry is constructor-only
+(`GRuleRegistry.StandardWith.constructorOnly`). -/
 def protoConcludesNoAttacker (R : GLawfulProtocolRule Sig) : Bool :=
   R.rule.constructorOnly &&
     R.rule.conclusions.all fun fp => match fp with

@@ -77,7 +77,8 @@ namespace Tamalean.Theories.DHGroup
 open Tamalean.Spec.Theories.DHGroup
 open Tamalean.Core
 
-variable {TSig : GTermSignature} {Sig : GProtocolSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
+  {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## No product at an accessible position -/
 

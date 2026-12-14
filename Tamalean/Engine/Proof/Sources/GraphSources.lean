@@ -78,7 +78,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A graph source**: a goal, where the source applies, and its cases at a use. -/
 structure GraphSource (Sig : GProtocolSignature) where

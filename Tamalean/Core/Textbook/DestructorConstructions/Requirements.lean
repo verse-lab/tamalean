@@ -60,9 +60,9 @@ namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 section Avoid
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-! ## Patterns that avoid some symbols -/
 
@@ -105,10 +105,10 @@ end Tamalean.Spec
 namespace Tamalean.Core
 
 open Normalization
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 section Avoid
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- A constructor pattern of the layer avoids the theory's symbols and the ground heads. -/
 theorem patAvoids_of_patConstructor {isOp hasRule heads : TSig.FunSym → Bool}

@@ -20,7 +20,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Two elements of a list of length `≤ 1` are equal. -/
 private theorem eq_of_mem_length_le_one {α : Type _} {l : List α} (h : l.length ≤ 1)

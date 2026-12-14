@@ -50,7 +50,7 @@ namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The formulas -/
 
@@ -130,7 +130,7 @@ end Tamalean.Spec
 namespace Tamalean.Core
 
 open Normalization
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The admitted traces -/
 
@@ -194,7 +194,7 @@ namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- `all-traces φ` over the normalized traces the restrictions `Rs` admit. -/
 def TraceFormula.HoldsUnder (registry : GRuleRegistry Sig) [RegistryCarrier registry]
@@ -260,7 +260,7 @@ end Tamalean.Spec
 namespace Tamalean.Core
 
 open Normalization
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace ModuloTheory
 

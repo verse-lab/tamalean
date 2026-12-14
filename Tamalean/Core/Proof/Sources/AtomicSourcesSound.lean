@@ -23,7 +23,7 @@ namespace Tamalean.Core.AtomicSources
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## The context guard -/

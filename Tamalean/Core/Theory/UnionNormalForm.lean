@@ -53,7 +53,7 @@ open Normalization
 
 section Carrier
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **No other constructor's application normalizes to an application of `u`.** -/
 def GTheory.UnionRoots (T : GTheory Sig) (u : Sig.FunSym) : Prop :=
@@ -138,7 +138,7 @@ end Carrier
 
 section RTheory
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- **`u` is a union of the rewrite theory `R`**: it is declared associative-commutative, it is a
 symbol of the theory, `R` normalizes at `u` as the AC engine does (`R` has no rule at `u`), and
@@ -290,7 +290,7 @@ end RTheory
 
 section Lift
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A rewrite theory that keeps the head of every constructor** normalizes no other
 constructor's application to a union (`GatedShape.shape`). -/

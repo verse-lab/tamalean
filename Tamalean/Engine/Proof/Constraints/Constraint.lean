@@ -31,7 +31,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 def ctxSlotCeil (ctx : Ctx Sig) : Nat :=
   (ctx.flatMap (fun c => c.timeMetas.map TimeMetaId.val)).foldr

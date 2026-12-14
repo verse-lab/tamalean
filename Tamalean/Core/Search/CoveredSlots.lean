@@ -67,7 +67,7 @@ namespace Tamalean.Core.Refutation.Search
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.TraceEval
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The classes of the slots grow with the context -/
 
@@ -2439,7 +2439,7 @@ theorem SlotsCovered.substituteSlot {ctx : Ctx Sig} {s t : TimeMetaId} (hctx : S
   have hsame : ∀ a b, sameSlot ctx a b = true → sameSlot (substituteSlotCtx s t ctx) a b = true :=
     fun _ _ => sameSlot_of_tEqs fun a b hab => by
       have hm := (hmem _).mpr (List.mem_map_of_mem (f := slotMap s t) hab)
-      rcases slotMap_tEq s t true a b with h' | h' <;> rw [h'] at hm
+      rcases slotMap_tEq (Sig := Sig) s t true a b with h' | h' <;> rw [h'] at hm
       · exact sameSlot_of_tEq hm
       · exact sameSlot_trans (sameSlot_symm (hρ a)) (sameSlot_trans (sameSlot_of_tEq hm) (hρ b))
   have hanch : ∀ u, Anchored ctx u → Anchored (substituteSlotCtx s t ctx) u := by

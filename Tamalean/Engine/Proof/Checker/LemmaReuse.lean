@@ -48,7 +48,7 @@ namespace Tamalean.Core
 
 open Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- A closed lemma, ready to be seeded into a refutation: the data the tactics read.  Its
 certificate is `ReusableLemma.Holds`. -/

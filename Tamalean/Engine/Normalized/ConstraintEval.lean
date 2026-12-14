@@ -53,7 +53,7 @@ namespace Tamalean.Core.Witness
 
 open Tamalean.Core TraceEval Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The states and the steps of a witness -/
 
@@ -152,7 +152,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core Tamalean.Core.Witness
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A constraint, decided on a witness** under the valuations `tv` and `iv` and the provider
 assignment `π`, as `Constraint.holds` reads it on the witness's trace. -/
@@ -181,7 +181,7 @@ namespace Tamalean.Core.Witness
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Contexts -/
 

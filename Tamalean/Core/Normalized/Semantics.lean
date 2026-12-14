@@ -37,7 +37,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 -- ============================================================================
 -- Facts in bulk: premises, labels, conclusions, persistence filters
@@ -98,7 +98,7 @@ end Tamalean.Core
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- A rule fires under parameter valuation `ρ`: the premises, action
 label, and conclusions are the `ρ`-instances of the step's patterns, and the
@@ -115,7 +115,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The protocol's rule relation, derived from the registry: some registered
 rule fired with some valuation. -/
@@ -130,7 +130,7 @@ def GRuleRegistry.Fires (registry : GRuleRegistry Sig) [RegistryCarrier registry
 
 /-- A step: one node of a detailed trace, recording which rule fired and with
 which valuation.  Premises, label, and conclusion are computed, not carried. -/
-structure GStep (Sig : GProtocolSignature) where
+structure GStep (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature] where
   lawfulRule : GLawfulProtocolRule Sig
   valuation : Sig.TermValuation
   /-- The theory used to evaluate this rule instance.  Valid transitions require
@@ -271,7 +271,8 @@ theorem GTransition.fires {registry : GRuleRegistry Sig} [RegistryCarrier regist
 -- ============================================================================
 
 /-- A detailed trace: the sequence of steps. -/
-abbrev GDetailedTrace (Sig : GProtocolSignature) := List (GStep Sig)
+abbrev GDetailedTrace (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature]
+    := List (GStep Sig)
 
 /-- Project a detailed trace to its action labels. -/
 def GDetailedTrace.toTrace (dt : GDetailedTrace Sig) :
@@ -611,7 +612,7 @@ end Tamalean.Core
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Conclusions of a protocol-disciplined step are `Out` or protocol facts. -/
 theorem GProtocolRule.fires_conclusion_shape {step : GProtocolRule Sig}

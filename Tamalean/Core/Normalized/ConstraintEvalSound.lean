@@ -28,7 +28,7 @@ namespace Tamalean.Core.Witness
 
 open Tamalean.Core TraceEval Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The states of a replay -/
 
@@ -181,7 +181,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core Tamalean.Core.Witness TraceEval
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- **`holdsB` is sound**: a constraint it finds true on a witness, under `tv`, `iv` and `π`,
@@ -223,7 +223,7 @@ namespace Tamalean.Core.Witness
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **`realizesB` is sound**: a context the witness realizes under `tv`, `iv` and `π` is
 realized by the witness's trace, when `π` is a provider assignment of it (`providersB`). -/

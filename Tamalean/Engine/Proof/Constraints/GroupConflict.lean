@@ -37,7 +37,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **An equation or a sort condition no instance of a group term meets**, after the context's
 definitions, in a group the carrier records: two sides of different degrees, or a term sorted as

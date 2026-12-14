@@ -35,7 +35,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
 theorem metaCeil_le {ms : List TermMetaId} {b : Nat} (h : ∀ m ∈ ms, m.val < b) :

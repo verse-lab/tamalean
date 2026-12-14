@@ -24,7 +24,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Core.SplitAttacker
 
-variable {Sig : GProtocolSignature} (M : DYModel Sig)
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] (M : DYModel Sig)
 
 /-- **The middle layer**: `φ` holds on every trace of the split attacker, redundant ones
 included. -/

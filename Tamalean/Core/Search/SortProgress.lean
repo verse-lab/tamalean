@@ -67,7 +67,7 @@ namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker AttackerMoves
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Closers -/
 
@@ -871,7 +871,7 @@ theorem acceptedMoves_ne_nil_of_linearMove {registry : GRuleRegistry Sig} [Regis
       have := hshG.2
       rw [hi] at this
       simpa using this
-    exact ⟨SearchNames.linearMove_dataPasses (P := .noDestructor) (by simp [hshG.1]) hinvd
+    exact ⟨SearchNames.linearMove_dataPasses (P := (.noDestructor : ShapeTest Sig)) (by simp [hshG.1]) hinvd
         (by rw [GTermPattern.passes_noDestructor]; exact hn.1)
         (fun x => by rw [GTermPattern.passes_noDestructor]; exact (hu x).1) hm,
       SearchNames.linearMove_dataPasses (P := .wellFormed) (by simp [hop])

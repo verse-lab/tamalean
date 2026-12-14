@@ -37,7 +37,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Core.Witness
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **No construction that may collapse to a fresh name the attacker has as `KD`**, for an ordered
 pair of steps: the later step `b` concludes the `KU` of a fresh name the earlier step `a`

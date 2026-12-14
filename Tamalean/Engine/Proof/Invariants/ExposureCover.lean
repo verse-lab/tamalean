@@ -108,7 +108,7 @@ namespace Tamalean.Core.Exposure
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- `opn f i k`: argument `i` of an application of `f` to `k` arguments exposes. -/
 abbrev OpenTable (Sig : GProtocolSignature) := Sig.FunSym → Nat → Nat → Bool

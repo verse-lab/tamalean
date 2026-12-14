@@ -36,7 +36,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The destruction shape of a rule -/
 
@@ -90,7 +90,7 @@ end Tamalean.Core
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- A fact pattern whose instance is a `KD` fact is a `KD` pattern, of a pattern with that
 value. -/
@@ -108,7 +108,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A step of a deconstruction rule** reads `KD` of its carrier's value, and that `KD` only,
 and concludes `KD` of its conclusion's value, and that `KD` only. -/

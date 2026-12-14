@@ -32,7 +32,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- How many copies of the linear fact `f` this step consumes (as a linear
 premise). -/

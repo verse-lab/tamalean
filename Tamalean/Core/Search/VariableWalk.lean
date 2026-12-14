@@ -77,7 +77,7 @@ namespace Tamalean.Core.Refutation.Search.VariableWalk
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Refutation.SolvedForm
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The leaf -/
 

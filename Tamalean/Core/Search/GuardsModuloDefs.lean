@@ -21,7 +21,7 @@ namespace Tamalean.Core.Refutation.SolvedForm
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **No binder of `xs` is a variable of a positive atom of the context `X`**: the leaf's
 definitions and observations, which the saturation substitutes into a guard and matches it

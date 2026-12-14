@@ -23,7 +23,7 @@ namespace Tamalean.Core.Witness
 
 open Tamalean.Core TraceEval
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Diagnosis (untrusted: it only words the error messages) -/
 

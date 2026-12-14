@@ -51,7 +51,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **An equation of two applications of `f` is the equations of their arguments**: the carrier
 normalizes argument-wise at `f`.  It says so itself (`argwise`), or it is structural at
@@ -65,7 +65,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **What a unification has found**: the rule's parameters it bound, each to a pattern of the
 goal, and the equations it kept, each of a pattern of the rule (over the rule's parameters) with

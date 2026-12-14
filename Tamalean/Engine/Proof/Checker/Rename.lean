@@ -40,7 +40,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A constraint with its metavariables substituted by `σ` and its slots renamed by `ρ`.**  A
 node gets the instance of its rule at every parameter (`Node.ofSubst`), so a parameter beyond its

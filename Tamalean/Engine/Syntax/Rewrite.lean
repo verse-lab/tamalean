@@ -24,9 +24,12 @@ The framework *derives* the attacker's destruction capabilities from these
 rules (`AttackerRules.kdApplyRules`), so a protocol author states axioms,
 never intruder rules.
 
-**Protocol rules apply no destructor.**  Destructor symbols are banned from the premises,
-actions and conclusions of every protocol rule (`GProtocolRule.constructorOnly`, part of
-`GProtocolRule.valid` for the protocol role) and of the default attacker's rules.  A lemma is
+**Protocol rules apply no destructor.**  The destructors are the heads of the destructor
+equations (`Destructors`, `DestructorRules.isDestructor`): the engine infers them from the model's
+theory, and the specification has none.  Destructor symbols are banned from the premises,
+actions and conclusions of every protocol rule (`GProtocolRule.constructorOnly`, the engine's
+check where the frontend sets the registry's flag; rule validity admits them, as Tamarin does) and
+of the default attacker's rules.  A lemma is
 stated modulo the equations, over traces whose terms are equivalence classes
 (`Core/ModuloE/QuotientSemantics.lean`).  The proofs run over traces whose steps record their
 rule's instance in normal form (`GStep`, `Core/Normalized/Semantics.lean`), and in a registry
@@ -58,8 +61,8 @@ namespace Tamalean.Core
 /-- One supported convergent rewrite rule `head(args) → rhs`.
 
 The left-hand side is intrinsically a function application; validity
-(`GRewriteRule.valid`) additionally requires `head` to be a declared
-destructor, the arguments and right-hand side to be constructor-only and
+(`GRewriteRule.valid`) additionally requires `head` to be a destructor
+(`Destructors`), the arguments and right-hand side to be constructor-only and
 well-formed, and `rhs` to occur in an argument or be a public ground constant. -/
 structure GRewriteRule (TSig : GTermSignature) where
   /-- Root symbol of the left-hand side — a destructor. -/
@@ -71,7 +74,7 @@ structure GRewriteRule (TSig : GTermSignature) where
 
 namespace GRewriteRule
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- The left-hand side as a pattern. -/
 def lhs (rule : GRewriteRule TSig) : GTermPattern TSig :=
@@ -89,7 +92,7 @@ nullary destructor or a symbol of nonzero declared arity is still rejected. -/
 
 /-- Decidable convergence/shape check:
 
-* the head is a declared destructor of the right arity;
+* the head is a destructor (`Destructors`) of the right arity;
 * arguments and right-hand side are constructor-only (destructors occur only
   at the root) and well-formed;
 * the right-hand side occurs in an argument, or is a public ground constant. -/
@@ -111,7 +114,7 @@ end GRewriteRule
 
 /-- A rewrite rule that passes the supported-convergence check; validity is
 discharged by the default `rfl` at declaration time. -/
-structure GLawfulRewriteRule (TSig : GTermSignature) where
+structure GLawfulRewriteRule (TSig : GTermSignature) [Destructors TSig] where
   rule : GRewriteRule TSig
   valid : rule.valid = true := by rfl
 

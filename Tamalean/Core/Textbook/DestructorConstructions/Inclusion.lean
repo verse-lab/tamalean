@@ -35,7 +35,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## More rules, more traces -/
 
@@ -75,7 +75,7 @@ end Tamalean.Core
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 section Mono
 variable {registry registry' : GRuleRegistry Sig}
     [RegistryCarrier registry] [RegistryCarrier registry']
@@ -101,7 +101,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The same modulo the equations -/
 
@@ -110,7 +110,7 @@ end Tamalean.Core
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 section MonoE
 variable {rules rules' : List (GLawfulProtocolRule Sig)} {E : Equations Sig.toGTermSignature}
 
@@ -136,7 +136,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 section MonoE
 
 variable {rules rules' : List (GLawfulProtocolRule Sig)} {E : Equations Sig.toGTermSignature}
@@ -147,7 +147,7 @@ end Tamalean.Core
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 section MonoE
 variable {rules rules' : List (GLawfulProtocolRule Sig)} {E : Equations Sig.toGTermSignature}
 
@@ -165,7 +165,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The registry with destructor constructions -/
 
@@ -184,7 +184,7 @@ end Tamalean.Core
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 section Full
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
@@ -209,7 +209,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 section Full
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]

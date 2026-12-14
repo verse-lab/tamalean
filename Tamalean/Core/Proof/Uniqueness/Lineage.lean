@@ -26,7 +26,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Lineage step.**  `Lₚᵣₑᵥ` uniquely produced and the per-step cover
 `linProduces Lₘ ≤ linConsumes Lₚᵣₑᵥ` give `Lₘ` uniquely produced:

@@ -67,7 +67,7 @@ namespace Tamalean.Core
 
 open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Transparent constructors -/
 
@@ -82,7 +82,8 @@ def argVal (args : List Sig.GTerm) : Sig.TermValuation :=
 /-- The construction rule of the constructor `f`, as the default attacker has it
 (`AttackerRules.kuApplyRules`).  That `f` is a constructor (`_hf`) is what makes the rule
 constructor-only (`AttackerRules.kuApplyRule_constructorOnly`); validity does not need it. -/
-def AttackerRules.kuApply (Sig : GProtocolSignature) (f : Sig.FunSym)
+def AttackerRules.kuApply (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature]
+    (f : Sig.FunSym)
     (_hf : Sig.isDestructor f = false) : GLawfulProtocolRule Sig where
   rule := AttackerRules.kuApplyRule Sig f
   role := .attacker

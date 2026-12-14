@@ -75,7 +75,7 @@ namespace Tamalean.Core.Witness
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The steps, as the check reads them -/
 
@@ -194,7 +194,7 @@ namespace Tamalean.Core
 
 open Tamalean.Core.Witness Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The built-in criteria -/
 
@@ -240,7 +240,7 @@ theorem Builtin.nonRedundant_of_checkerData {registry : GRuleRegistry Sig}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction} {w : List (StepD Sig)}
     (hTh : R.deduction.deduction.inT = fun _ => false) (hs : R.deduction.deduction.single = [])
     (h : nonRedundantB registry
-      (@RedundancyCriteria.checkerData Sig registry _
+      (@RedundancyCriteria.checkerData Sig _ registry _
         (Builtin.criteria registry heads R F)
         (Builtin.evidence registry heads hm R F)) w = true) :
     (Builtin.criteria registry heads R F).NonRedundant (traceOfD registry w) :=
@@ -364,7 +364,7 @@ namespace Tamalean.Core.Refutation.SolvedForm
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Refutation.Search
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## What the construction reads of a solved leaf's edges and actions -/
 

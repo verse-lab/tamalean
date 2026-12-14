@@ -53,7 +53,7 @@ namespace Tamalean.Core
 open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
   Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## What the criteria of a union ask of a registry -/
 

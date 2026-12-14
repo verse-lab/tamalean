@@ -27,7 +27,7 @@ namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A plan the search found, settled**: its number of nodes (`planSize`), which is computed
 with it, and the rest of the answer, the plan with an explicit leaf for every case and the leaves

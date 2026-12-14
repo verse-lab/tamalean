@@ -430,7 +430,7 @@ namespace Tamalean.Core.Refutation.SolvedForm
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The trace of a solved leaf -/
 
@@ -599,7 +599,7 @@ namespace Tamalean.Core.Refutation.Search
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Refutation.SolvedForm Tamalean.Core.Witness
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The scope -/
 
@@ -741,7 +741,7 @@ theorem CriteriaScope.of_builtin {registry : GRuleRegistry Sig} [RegistryCarrier
     (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) (hh : heads ≠ []) :
     CriteriaScope registry
-      (@RedundancyCriteria.checkerData Sig registry _
+      (@RedundancyCriteria.checkerData Sig _ registry _
         (Builtin.criteria registry heads R F)
         (Builtin.evidence registry heads hm R F))
       heads R F where
@@ -962,14 +962,14 @@ reaches realizes the seed**, last positions aside (`Reached.holds_seed_withoutLa
 carrier, whatever the data's graph sources. -/
 theorem TableLaws.seedRealizedOnReached {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (ht : TableLaws registry) : SeedRealizedOnReached registry :=
-  fun E _ _ _ h _ _ _ _ hall => @Reached.holds_seed_withoutLast Sig registry _ E _ _ _
+  fun E _ _ _ h _ _ _ _ hall => @Reached.holds_seed_withoutLast Sig _ registry _ E _ _ _
     ht h _ _ _ _ hall
 
 /-- **Where the tables of variants have their laws, every context the checker reaches from a seed
 without records keeps the invariant of the records** (`Reached.holds_solvedInv`), over every carrier. -/
 theorem TableLaws.solvedOnReached {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (ht : TableLaws registry) : SolvedOnReached registry :=
-  fun E _ _ _ hseed h => @Reached.holds_solvedInv Sig registry _ E _ _ _ ht hseed h
+  fun E _ _ _ hseed h => @Reached.holds_solvedInv Sig _ registry _ E _ _ _ ht hseed h
 
 section TableScope
 
@@ -1036,7 +1036,7 @@ whose data pass the shape tests of the scope (`checkLeafPlan_reached`). -/
 theorem TableScope.reached (ht : TableScope registry D table)
     {e : SourceEntry Sig} (he : e ∈ table) {leaf : Ctx Sig} (hl : leaf ∈ e.leafCtxs) :
     ∃ (E : RegistryEvidence registry) (D : CriteriaData Sig),
-      E.kuLogged = true ∧ D.graphSources = [] ∧ @Reached Sig registry _ E D e.start leaf := by
+      E.kuLogged = true ∧ D.graphSources = [] ∧ @Reached Sig _ registry _ E D e.start leaf := by
   obtain ⟨hku, hS, hchk⟩ := ht.checked e he
   have hin := ht.entries e he
   simp only [SourceEntry.inScopeB, Bool.and_eq_true] at hin
@@ -1172,7 +1172,7 @@ frontend builds is: `RegistryEvidence.ofSplit_eq_ofChecks`) and every rule concl
 it (`RegistryFacts.kuLogged`); and no entry has a leaf closed in Lean's context. -/
 theorem TableScope.of_scopeB {E : RegistryEvidence registry}
     (hE : E = RegistryEvidence.ofChecks registry) (hS : D.graphSources = [])
-    (hc : ∀ e ∈ table, @checkLeafPlan Sig registry _ E D e.start e.plan = some e.leafCtxs)
+    (hc : ∀ e ∈ table, @checkLeafPlan Sig _ registry _ E D e.start e.plan = some e.leafCtxs)
     (hku : registry.kuLoggedB = true) (hs : table.all (·.scopeB registry.theory) = true)
     (hcl : table.all (·.closed.isEmpty) = true) :
     TableScope registry D table where
@@ -1683,7 +1683,7 @@ theorem CriteriaScope.of_checks {registry : GRuleRegistry Sig} [RegistryCarrier 
     (c : FreshNames.Construction registry) (hh : heads ≠ [])
     (hcomm : registry.theory.commutative = []) :
     CriteriaScope registry
-      (@RedundancyCriteria.checkerData Sig registry _
+      (@RedundancyCriteria.checkerData Sig _ registry _
         (Builtin.criteria registry heads
           (.ofChecks heads split ho hroots (argwise_of_argwiseAt_of_constructors hargwise) hcomm)
           (.ofConstruction c))
@@ -9993,7 +9993,7 @@ abbrev builtinData (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (hm : MergeFacts registry) (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction)
     (table premiseTable : List (SourceEntry Sig)) : CriteriaData Sig :=
-  (@RedundancyCriteria.checkerData Sig registry _
+  (@RedundancyCriteria.checkerData Sig _ registry _
     (Builtin.criteria registry heads R F)
     (Builtin.evidence registry heads hm R F)).withGraphSources
     (SourceEntry.graphSources table ++ SourceEntry.graphSourcesWithPremises premiseTable)

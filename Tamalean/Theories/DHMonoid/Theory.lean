@@ -29,10 +29,11 @@ namespace Tamalean.Theories.DHMonoid
 
 open Tamalean.Core.Normalization
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The DH monoid theory** over the symbols `syms`. -/
-@[expose] def theory (Sig : GProtocolSignature) (syms : Symbols Sig.toGTermSignature) : GTheory Sig :=
+@[expose] def theory (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature]
+    (syms : Symbols Sig.toGTermSignature) : GTheory Sig :=
   GTheory.ofRTheory (rtheory syms)
 
 theorem theory_normTerm (syms : Symbols Sig.toGTermSignature) (t : Sig.GTerm) :

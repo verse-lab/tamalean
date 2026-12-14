@@ -45,7 +45,7 @@ open Tamalean.Core.Refutation.Leaf (size_arg2_1 size_arg2_2)
 open Tamalean.Theories.Xor (encode)
 open Tamalean.Theories.DHMonoid (expTop expTop_one expTop_neutral expTop_exp expTop_other)
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## A normal form at a symbol of the group is a normal application -/
 
@@ -202,7 +202,8 @@ end DHCarrier
 
 section Closure
 
-variable {TSig : GTermSignature} (Q : GTerm TSig → Prop) {mult inv one : TSig.FunSym}
+variable {TSig : GTermSignature} [Destructors TSig]
+  (Q : GTerm TSig → Prop) {mult inv one : TSig.FunSym}
 
 /-- A comb of terms with the property has it, when a product of two such terms has it. -/
 theorem rebuild_closed (hmul : ∀ a b, Q a → Q b → Q (.func mult [a, b])) :

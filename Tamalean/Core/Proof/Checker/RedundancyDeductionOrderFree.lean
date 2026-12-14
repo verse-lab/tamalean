@@ -42,7 +42,7 @@ namespace Tamalean.Core
 
 open Tamalean.Core.KnowledgeInvariant
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The theory without symbols -/
 

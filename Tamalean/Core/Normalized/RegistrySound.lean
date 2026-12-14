@@ -25,29 +25,29 @@ open Tamalean.Core
 
 namespace GTermCondition
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- Theory-aware side-condition evaluation.  The condition is checked on the
 same normalized term that can enter a trace or state. -/
-def evalT {Sig : GProtocolSignature} (T : GTheory Sig)
+def evalT {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] (T : GTheory Sig)
     (c : GTermCondition Sig.toGTermSignature) (tv : Sig.TermValuation) : Prop :=
   match c with
   | .isFresh t => (T.normTerm (t.eval tv)).IsFresh
   | .isConst t => (T.normTerm (t.eval tv)).IsConst
 
-instance {Sig : GProtocolSignature} (T : GTheory Sig)
+instance {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] (T : GTheory Sig)
     (c : GTermCondition Sig.toGTermSignature) (tv : Sig.TermValuation) :
     Decidable (c.evalT T tv) := by
   cases c <;> simp only [evalT] <;> infer_instance
 
-theorem evalT_congr {Sig : GProtocolSignature} (T : GTheory Sig)
+theorem evalT_congr {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] (T : GTheory Sig)
     {tv₁ tv₂ : Sig.TermValuation} (c : GTermCondition Sig.toGTermSignature)
     (h : ∀ id ∈ c.metas, tv₁ id = tv₂ id) : c.evalT T tv₁ ↔ c.evalT T tv₂ := by
   cases c with
   | isFresh t => rw [evalT, evalT, GTermPattern.eval_congr t h]
   | isConst t => rw [evalT, evalT, GTermPattern.eval_congr t h]
 
-theorem evalT_subst {Sig : GProtocolSignature} (T : GTheory Sig)
+theorem evalT_subst {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] (T : GTheory Sig)
     (σ : TermMetaId → Sig.GTermPattern)
     (c : GTermCondition Sig.toGTermSignature) (tv : Sig.TermValuation) :
     (c.subst σ).evalT T tv ↔ c.evalT T (fun id => (σ id).eval tv) := by
@@ -61,7 +61,7 @@ namespace Tamalean.Core
 
 namespace GRuleRegistry
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Every registered rule passes its role's validity check — by construction,
 since each `GLawfulProtocolRule` carries the proof. -/
@@ -89,19 +89,9 @@ theorem constructorOnly_of_flag {registry : GRuleRegistry Sig} [RegistryCarrier 
     (h : registry.constructorOnly = true) : registry.ConstructorOnly :=
   registry.constructorOnly_sound h
 
-/-- A protocol rule is constructor-only by its validity, so a registry whose rules are all
-protocol rules is constructor-only.  (An attacker rule need not be; `GProtocolRule.valid`.) -/
-theorem rules_constructorOnly_of_protocol {rules : List (GLawfulProtocolRule Sig)}
-    (h : ∀ lr ∈ rules, lr.role = .protocol) :
-    ∀ lr ∈ rules, lr.rule.constructorOnly = true := by
-  intro lr hlr
-  have hv := lr.valid
-  rw [h lr hlr] at hv
-  exact GProtocolRule.constructorOnly_of_valid_protocol hv
-
 end GRuleRegistry
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A registry built the standard way is constructor-only** as soon as the rules after the
 default attacker are (`AttackerRules.defaultAttackerRules_constructorOnly`). -/
@@ -119,20 +109,21 @@ theorem GRuleRegistry.constructorOnly_of_default {registry : GRuleRegistry Sig}
 
 /-- The rule list of a registry built the standard way, with protocol rules after the default
 attacker, is constructor-only: the proof of the flag the `tamarin_theory` frontend sets
-(`GRuleRegistry.constructorOnly_sound`), whose one obligation, that the rules after the attacker
-are protocol rules, it discharges by `decide`. -/
+(`GRuleRegistry.constructorOnly_sound`).  Its one obligation is the engine's check of the model's
+rules against the destructors it infers (`GProtocolRule.constructorOnly`), which rule validity
+does not ask; the frontend discharges it by `decide`, so a model whose rule applies a destructor
+is refused there. -/
 theorem GRuleRegistry.rules_constructorOnly_of_default_protocol
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {thys unions : List Sig.FunSym}
     {protoRules : List (GLawfulProtocolRule Sig)}
-    (hrole : (protoRules.all fun lr => decide (lr.role = .protocol)) = true) :
+    (hco : (protoRules.all fun lr => lr.rule.constructorOnly) = true) :
     ∀ lr ∈ defaultAttackerRules Sig axioms thys unions ++ protoRules,
       lr.rule.constructorOnly = true := by
   intro lr hlr
   rw [List.mem_append] at hlr
   rcases hlr with h | h
   · exact AttackerRules.defaultAttackerRules_constructorOnly Sig axioms thys unions lr h
-  · exact GRuleRegistry.rules_constructorOnly_of_protocol
-      (fun r hr => of_decide_eq_true (List.all_eq_true.mp hrole r hr)) lr h
+  · exact List.all_eq_true.mp hco lr h
 
 /-- **A registry built the standard way concludes no `K`** (`GRuleRegistry.noKB`): the default
 attacker does not (`AttackerRules.defaultAttackerRules_noKB`), and a protocol rule does not either

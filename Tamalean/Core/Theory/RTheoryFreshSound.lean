@@ -40,7 +40,7 @@ open Tamalean.Core.Normalization
 
 namespace GTheory
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **`ofRTheory` keeping the strong freshness law.**  Same normalizer, clash test and
 open-comparison law as `GTheory.ofRTheory`, with `freshSafe := true` *proved* rather than
@@ -102,7 +102,7 @@ than an `instance`; it is the value callers pass to `ofRTheoryFresh`. -/
 
 namespace RTheory
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- Pure AC, no rules: the strong law holds, straight from `AC.acNorm_not_fresh`. -/
 theorem ofAC_rNorm_not_fresh (A : AC.ACSpec TSig) :
@@ -113,7 +113,7 @@ end RTheory
 
 namespace GTheory
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 end GTheory
 
@@ -152,7 +152,7 @@ namespace Tamalean.Spec
 
 open Tamalean.Core Tamalean.Core.Normalization
 open Tamalean.Core.Normalization
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 @[simp] theorem Equations.noFreshCollapse_nil :
     Equations.noFreshCollapse ([] : Equations TSig) = true := rfl
@@ -190,7 +190,7 @@ namespace Tamalean.Core
 open Tamalean.Core.Normalization
 namespace Normalization
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- Hence any certified normalizer for such a theory satisfies the **strong** freshness
 law.  Only `SoundNormalizer` is needed — faithfulness plays no part. -/
@@ -209,7 +209,7 @@ passes unconditionally. -/
 
 namespace AC
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 theorem SpineDecl.equations_noFreshCollapse (d : SpineDecl TSig) :
     (SpineDecl.equations d).noFreshCollapse = true := by
@@ -229,7 +229,7 @@ end AC
 
 namespace RTheory
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- **The derived hypothesis.**  A rewrite theory modulo AC whose *rules* pass the
 syntactic test satisfies the strong freshness law — no assumption, no per-theory proof. -/
@@ -242,7 +242,7 @@ end RTheory
 
 namespace GTheory
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The usable constructor**: for a theory whose rules pass the decidable test, the
 `freshSafe` carrier needs no proof argument at all — `by rfl` discharges `h` for any
@@ -268,7 +268,7 @@ fresh atom. -/
 
 namespace DestructorRules
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 theorem noFreshCollapse_eq_false (D : DestructorRules TSig) {r : GRewriteRule TSig}
     (hr : r ∈ D.rules) {x : TermMetaId} (hx : r.rhs = .metaVar x) :
@@ -289,7 +289,7 @@ model that declares **no equations of its own** over an AC builtin passes by `rf
 
 section NoUserEquations
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 @[simp] theorem DestructorRules.empty_equations :
     (DestructorRules.empty TSig).equations = ([] : Equations TSig) := rfl
@@ -311,7 +311,7 @@ end NoUserEquations
 
 namespace GTheory
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The carrier a builtins-only model gets**: AC builtins, no user equations, and the
 strong freshness law kept — the test is discharged by `rfl`. -/

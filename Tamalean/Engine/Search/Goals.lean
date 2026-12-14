@@ -79,7 +79,7 @@ namespace Tamalean.Core.Refutation.SolvedForm
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The leaf as the reader reads it -/
 
@@ -87,7 +87,7 @@ variable {Sig : GProtocolSignature}
 of its slots, its steps (the class, the rule, the slot and the instance of each node), the
 variables it sorts, the carrier it reads terms under, and what the steps conclude and the fresh
 names they take, read once (`concl`, `taken`). -/
-structure View (Sig : GProtocolSignature) where
+structure View (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature] where
   defs : List (TermMetaId × Sig.GTermPattern)
   cls : List (Nat × Nat)
   steps : List (Nat × GLawfulProtocolRule Sig × TimeMetaId × Node Sig)

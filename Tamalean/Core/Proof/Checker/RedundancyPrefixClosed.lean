@@ -28,7 +28,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+  {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- **Union elements refer only to earlier steps**: a prefix keeps them. -/
 theorem elementsFirst_take {u : Sig.FunSym} {dt : GDetailedTrace Sig}

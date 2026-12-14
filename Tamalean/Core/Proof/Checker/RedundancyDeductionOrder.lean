@@ -83,7 +83,7 @@ open Tamalean.Core.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff k
   kuConcludedIn_iff kdConcludedIn_iff destruction? destruction?_spec readsKD readsKD_of_mem
   concludesKU concludesKD walkFuel KUShape kuArg? kdArg? kuArg?_eq_some kdArg?_eq_some)
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace DeductionOrder
 
@@ -1959,10 +1959,10 @@ theorem Builtin.deductionOrderEvidence_sound (registry : GRuleRegistry Sig)
     [RegistryCarrier registry]
     (heads : List (TransparentHead registry)) (hm : MergeFacts registry)
     (R : DeductionOrder.Requirements registry heads) :
-    @Refutation.Checker.ReductionEvidenceSound Sig registry _
+    @Refutation.Checker.ReductionEvidenceSound Sig _ registry _
       (Builtin.deductionOrderCriteria registry heads R)
       (Builtin.deductionOrderEvidence registry heads hm R) := by
-  refine @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _ _
+  refine @Refutation.Checker.ReductionEvidenceSound.mk Sig _ registry _ _
     (Builtin.deductionOrderEvidence registry heads hm R) (fun p hp => ?_)
     (fun _ _ hv hn _ _ hi hj _ hli hlj => kuLogged_unique hm.ku hv.1 hn.1.1.1.2 hi hj hli hlj)
     (fun _ _ hv hn _ _ hi hj _ hci hcj => kdConcluded_unique hm.kd hv.1 hn.1.1.2 hi hj hci hcj)
@@ -2054,14 +2054,14 @@ theorem Builtin.freshOrderEvidence_sound (registry : GRuleRegistry Sig) [Registr
     (heads : List (TransparentHead registry)) (hm : MergeFacts registry)
     (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) :
-    @Refutation.Checker.ReductionEvidenceSound Sig registry _
+    @Refutation.Checker.ReductionEvidenceSound Sig _ registry _
       (Builtin.freshOrderCriteria registry heads R F)
       (Builtin.freshOrderEvidence registry heads hm R F) := by
   have hn : ∀ dt, (Builtin.freshOrderCriteria registry heads R F).NonRedundant dt →
       (Builtin.deductionOrderCriteria registry heads R).NonRedundant dt :=
     fun _ h => ⟨h.1, h.2.1⟩
   have h := Builtin.deductionOrderEvidence_sound registry heads hm R
-  exact @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _ _
+  exact @Refutation.Checker.ReductionEvidenceSound.mk Sig _ registry _ _
     (Builtin.freshOrderEvidence registry heads hm R F)
     (fun p hp => (h.transparent_sound p hp).weaken hn)
     (fun hk => (h.kuUnique_sound hk).weaken hn) (fun hk => (h.kdUnique_sound hk).weaken hn)

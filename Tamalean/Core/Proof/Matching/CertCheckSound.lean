@@ -22,7 +22,7 @@ open Tamalean.Spec
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! #### The pattern-local class
 
@@ -35,7 +35,7 @@ namespace GTermPattern
 open Tamalean.Spec.GTerm (eval evalList metas metasList subst wellFormed wellFormedList
   constructorOnly constructorOnlyList)
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 @[simp] theorem argwiseAlongListCert_eq (argwise : TSig.FunSym → Bool)
     (ps : List (GTermPattern TSig)) :
@@ -93,7 +93,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! #### What the pattern-local class buys
 
@@ -125,7 +125,7 @@ end Tamalean.Core
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The law.**  Normalizing an instance of a class pattern is instantiating at the
 normalized valuation — pattern-local: nothing is assumed about symbols the pattern does
@@ -241,7 +241,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- What the registry side of the action gate says about one rule action. -/
 theorem GRuleRegistry.actionsArgwiseNormal_of_mem {registry : GRuleRegistry Sig}

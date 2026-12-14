@@ -42,7 +42,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature} {P : ShapeTest Sig}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {P : ShapeTest Sig}
 
 /-! ## Patterns -/
 
@@ -55,7 +55,7 @@ end Tamalean.Core
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature} {P : ShapeTest Sig}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {P : ShapeTest Sig}
 
 /-- **Substitution keeps the test** where the values it puts in pass: an application keeps its
 symbol and its number of arguments. -/
@@ -198,7 +198,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature} {P : ShapeTest Sig}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {P : ShapeTest Sig}
 
 /-! ## Formulas -/
 
@@ -329,7 +329,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature} {P : ShapeTest Sig}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {P : ShapeTest Sig}
 
 /-! ## Rules and nodes -/
 
@@ -520,7 +520,7 @@ namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature} {P : ShapeTest Sig}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {P : ShapeTest Sig}
 
 /-! ## The definitions of a context -/
 

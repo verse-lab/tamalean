@@ -36,7 +36,7 @@ namespace Tamalean.Core.Refutation.SolvedForm
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Lists, actions and shapes -/
 
@@ -760,7 +760,7 @@ private theorem normPat_instance_eq (hgen : Normalization.Generic registry.theor
       obtain ⟨h1, h2, -⟩ := hτ m hmU' ((hRm m hmU').mp hm)
       exact ⟨h1, h2⟩
     · exact ⟨⟨Nat.zero_le _, by simp [patConsts]⟩, rfl⟩
-  have hQc := passes_subst_of (P := ShapeTest.noDestructor) _
+  have hQc := passes_subst_of (P := (ShapeTest.noDestructor : ShapeTest Sig)) _
     (by rw [GTermPattern.passes_noDestructor]; exact hRc)
     fun m hm => by rw [GTermPattern.passes_noDestructor]; exact (hι m hm).2
   rw [GTermPattern.passes_noDestructor] at hQc

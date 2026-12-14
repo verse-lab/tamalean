@@ -67,7 +67,7 @@ namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The goal of a premise source and its body -/
 
@@ -805,7 +805,7 @@ def InvariantOnReached (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     RulesPass ShapeTest.scope registry → registry.attackerRulesB = true →
     registry.sidesOnVariablesB = true → E.kuLogged = true →
     (∀ g ∈ D.graphSources, g.InScope registry) → Invariant registry ctx₀ →
-    @Reached Sig registry _ E D ctx₀ ctx → Invariant registry ctx
+    @Reached Sig _ registry _ E D ctx₀ ctx → Invariant registry ctx
 
 /-- **Every context the checker reaches from a seed without a last position has none**, where
 the cases of the data's graph sources have none: the conclusion of `Reached.noLast`, for any
@@ -813,14 +813,14 @@ carrier. -/
 def NoLastOnReached (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop :=
   ∀ (E : RegistryEvidence registry) {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig},
     (∀ g ∈ D.graphSources, g.CasesNoLast) →
-    NoLast ctx₀ → @Reached Sig registry _ E D ctx₀ ctx → NoLast ctx
+    NoLast ctx₀ → @Reached Sig _ registry _ E D ctx₀ ctx → NoLast ctx
 
 /-- **A realization of a context the checker reaches, its last positions aside, realizes the
 seed but its last positions**: the conclusion of `Reached.holds_seed_withoutLast`, for any
 carrier. -/
 def SeedRealizedOnReached (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop :=
   ∀ (E : RegistryEvidence registry) {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig},
-    @Reached Sig registry _ E D ctx₀ ctx →
+    @Reached Sig _ registry _ E D ctx₀ ctx →
     ∀ {dt : GDetailedTrace Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
       {π : Nat → Nat → Option (Nat × Nat)},
       (∀ c ∈ ctx, c.isLast = false → c.holds registry dt tv iv π) →
@@ -832,7 +832,7 @@ the invariant of the records** (`solvedInv`): the conclusion of `Reached.holds_s
 carrier. -/
 def SolvedOnReached (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop :=
   ∀ (E : RegistryEvidence registry) {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig},
-    (∀ c ∈ ctx₀, c.isSolved = false) → @Reached Sig registry _ E D ctx₀ ctx →
+    (∀ c ∈ ctx₀, c.isSolved = false) → @Reached Sig _ registry _ E D ctx₀ ctx →
       (solvedInv registry).Holds ctx
 
 /-- **Where the tables of variants have their laws, every context the checker reaches keeps the
@@ -842,13 +842,13 @@ model's equations, WireGuard's among them, whose laws the frontend proves
 theorem TableLaws.invariantOnReached {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (ht : TableLaws registry) : InvariantOnReached registry :=
   fun E _ _ _ hrules ha hsv hku hD hseed h =>
-    @Reached.invariantInScope Sig registry _ E _ _ _ ht hrules ha hsv hku hD hseed h
+    @Reached.invariantInScope Sig _ registry _ E _ _ _ ht hrules ha hsv hku hD hseed h
 
 /-- **Where the tables of variants have their laws, no context the checker reaches from a seed
 without a last position has one** (`Reached.noLast`), over every carrier. -/
 theorem TableLaws.noLastOnReached {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (ht : TableLaws registry) : NoLastOnReached registry :=
-  fun E _ _ _ hsrc h₀ h => @Reached.noLast Sig registry _ E _ _ _ ht hsrc h₀ h
+  fun E _ _ _ hsrc h₀ h => @Reached.noLast Sig _ registry _ E _ _ _ ht hsrc h₀ h
 
 /-! ## A table of premise goals of the scope -/
 

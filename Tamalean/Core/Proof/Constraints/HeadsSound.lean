@@ -36,7 +36,7 @@ namespace Tamalean.Core
 
 open Normalization
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 namespace HeadTable
 
@@ -161,7 +161,8 @@ theorem Closed.withDestructors {R : RTheory TSig} {D : DestructorRules TSig}
 /-- **The law of a table at a carrier**: at a symbol at which the carrier is not argument-wise,
 an application at an open position of the normal form is made by the symbol, or sits at an open
 position of the normal form of an open argument. -/
-def Law {Sig : GProtocolSignature} (H : HeadTable Sig.toGTermSignature) (T : GTheory Sig) :
+def Law {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+    (H : HeadTable Sig.toGTermSignature) (T : GTheory Sig) :
     Prop :=
   ∀ (f : Sig.FunSym) (args : List Sig.GTerm), T.argwise f = false →
     ∀ (g : Sig.FunSym) (bs : List Sig.GTerm), H.Open (.func g bs) (T.normTerm (.func f args)) →
@@ -169,13 +170,15 @@ def Law {Sig : GProtocolSignature} (H : HeadTable Sig.toGTermSignature) (T : GTh
         H.Open (.func g bs) (T.normTerm a)
 
 /-- **The free carrier has the law of every table**: it is argument-wise at every symbol. -/
-theorem law_free {Sig : GProtocolSignature} (H : HeadTable Sig.toGTermSignature) :
+theorem law_free {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+    (H : HeadTable Sig.toGTermSignature) :
     H.Law (GTheory.free Sig) := by
   intro f _ hf
   cases hf
 
 /-- **The carrier of a rewrite theory has the law of its constructor.** -/
-theorem Closed.law {Sig : GProtocolSignature} {H : HeadTable Sig.toGTermSignature}
+theorem Closed.law {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+    {H : HeadTable Sig.toGTermSignature}
     {R : RTheory Sig.toGTermSignature} (h : H.Closed R.top) : H.Law (GTheory.ofRTheory R) := by
   intro f args _ g bs hu
   change H.Open _ (norm R.top (.func f args)) at hu
@@ -197,7 +200,8 @@ end HeadTable
 
 namespace Refutation.Checker
 
-variable {Sig : GProtocolSignature} (T : GTheory Sig) (H : HeadTable Sig.toGTermSignature)
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+  (T : GTheory Sig) (H : HeadTable Sig.toGTermSignature)
 
 /-- `mayOpenArgsT` is `false`: no open argument may have the head at an open position. -/
 theorem mayOpenArgsT_eq_false {g f : Sig.FunSym} {n : Nat} :

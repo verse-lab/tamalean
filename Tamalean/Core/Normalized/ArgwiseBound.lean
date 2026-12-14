@@ -40,7 +40,8 @@ namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
-variable {TSig : GTermSignature} {Sig : GProtocolSignature}
+variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
+  [Destructors Sig.toGTermSignature]
 
 /-! ## The walk -/
 
@@ -128,7 +129,8 @@ end Tamalean.Spec
 namespace Tamalean.Core
 
 open Normalization
-variable {TSig : GTermSignature} {Sig : GProtocolSignature}
+variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
+  [Destructors Sig.toGTermSignature]
 
 /-- **What a step keeps**: the normal form of a subterm its premises keep below argument-wise
 symbols, or below the carrier's union, has every property of a premise's term that is closed under

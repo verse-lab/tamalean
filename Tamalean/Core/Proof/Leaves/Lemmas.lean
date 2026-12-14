@@ -76,7 +76,7 @@ namespace Tamalean.Core.Refutation.Leaf
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Steps -/
 
@@ -176,7 +176,7 @@ theorem edgeAt_target_unique {dt : GDetailedTrace Sig} {π : Nat → Nat → Opt
 
 section Sorts
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- An application is no fresh name. -/
 theorem isFresh_func (f : TSig.FunSym) (args : List (GTerm TSig)) :
@@ -427,7 +427,7 @@ grind_pattern [tamalean_leaf] norm_idem => T.normTerm (T.normTerm t)
 
 section Sizes
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 theorem size_arg1 (f : TSig.FunSym) (a : GTerm TSig) : sizeOf a < sizeOf (GTerm.func f [a]) := by
   simp; omega

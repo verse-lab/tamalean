@@ -36,7 +36,7 @@ open Tamalean.Spec.Theories.DHGroup
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (encode)
 
-variable {TSig : GTermSignature} {w : GTerm TSig → Nat}
+variable {TSig : GTermSignature} [Destructors TSig] {w : GTerm TSig → Nat}
 
 /-! ## The weight of a comb -/
 

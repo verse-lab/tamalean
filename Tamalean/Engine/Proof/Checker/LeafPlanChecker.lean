@@ -68,7 +68,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The named reflected closer**, on `ctx`: the search's test it is named for, as the search
 defines it (`Search.leafCloses`), read through the context's expansion (`Ctx.expand`), next to which

@@ -24,16 +24,19 @@ not `freshSafe`.
 namespace Tamalean.Theories.Xor
 
 /-- **The xor theory** over the binary symbol `xr` and the constant `zr`. -/
-@[expose] def theory (Sig : GProtocolSignature) (xr zr : Sig.FunSym) : GTheory Sig :=
+@[expose] def theory (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature]
+    (xr zr : Sig.FunSym) : GTheory Sig :=
   GTheory.ofRTheory (rtheory xr zr)
 
 /-- xor, as a `ModuloTheory`: the xor equations. -/
-@[instance_reducible] def moduloTheory (registry : GRuleRegistry Sig) (xr zr : Sig.FunSym) :
+@[instance_reducible] def moduloTheory {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+    (registry : GRuleRegistry Sig) (xr zr : Sig.FunSym) :
     ModuloTheory registry where
   equations := xorEqs xr zr
 
 /-- The xor normalizer decides the xor equations. -/
-theorem lawfulCarrier (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+theorem lawfulCarrier {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+    (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [ModuloTheory registry] {xr zr : Sig.FunSym}
     (heq : ModuloTheory.equations registry = xorEqs xr zr)
     (hth : registry.theory = theory Sig xr zr) : LawfulCarrier registry :=

@@ -32,7 +32,7 @@ namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Over normal forms -/
 
@@ -50,7 +50,7 @@ end Tamalean.Spec
 namespace Tamalean.Core
 
 open Normalization
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A state holds no `K` fact.** -/
 def GState.NoK (s : GState Sig) : Prop := ∀ f ∈ s, f.isK = false
@@ -106,7 +106,7 @@ namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Facts equal modulo the equations are both `K` or both not. -/
 theorem GFact.EqModE.isK_eq {E : Equations Sig.toGTermSignature} {f g : GFact Sig}
@@ -125,7 +125,7 @@ end Tamalean.Spec
 namespace Tamalean.Core
 
 open Normalization
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 end Tamalean.Core
 
@@ -133,7 +133,7 @@ namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A state modulo the equations holds no `K` fact.** -/
 def QState.NoK {E : Equations Sig.toGTermSignature} (s : QState E) : Prop :=
@@ -144,7 +144,7 @@ end Tamalean.Spec
 namespace Tamalean.Core
 
 open Normalization
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem qInitialState_noK {E : Equations Sig.toGTermSignature} :
     (qInitialState (Sig := Sig) E).NoK :=
@@ -156,7 +156,7 @@ namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- A step of a rule that concludes no `K` concludes no `K` fact class. -/
 theorem QStep.conclusion_noK {E : Equations Sig.toGTermSignature} {st : QStep Sig}
@@ -195,7 +195,7 @@ end Tamalean.Spec
 namespace Tamalean.Core
 
 open Normalization
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A registry none of whose rules concludes `K` reaches no state with a `K` fact modulo the
 equations.** -/

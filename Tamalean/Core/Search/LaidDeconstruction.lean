@@ -54,7 +54,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Core.Witness
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Deconstruction before construction at fresh names**, for an ordered pair of steps: the later
 step `b` concludes the `KU` of a fresh name the earlier step `a` concluded the `KD` of only as a
@@ -73,7 +73,8 @@ namespace Tamalean.Core.Refutation.SolvedForm
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
 
-variable {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+  {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {X : Ctx Sig}
   {cert : Certificate Sig}
 

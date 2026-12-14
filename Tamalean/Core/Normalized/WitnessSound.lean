@@ -32,7 +32,7 @@ namespace Tamalean.Core.Witness
 
 open Tamalean.Core TraceEval
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The trace of a witness -/
 
@@ -236,7 +236,8 @@ namespace Tamalean.Core.ModuloTheory
 
 open Tamalean.Core Witness
 
-variable {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+  {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     [ModuloTheory registry] [LawfulCarrier registry]
 
 /-- **An exists-trace lemma, modulo the equations, by a checked witness.** -/

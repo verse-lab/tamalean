@@ -24,7 +24,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- `t` lies on the layer of the theory symbols `inT`: it is an application of one of them. -/
 def onLayer (inT : Sig.FunSym → Bool) : Sig.GTerm → Bool

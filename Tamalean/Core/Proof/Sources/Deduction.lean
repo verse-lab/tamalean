@@ -32,7 +32,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- A `pub` step that concludes `KU s` forces `s` to be a **constant** — its side
 condition is `isConst x` and its sole conclusion is `KU x`.  Hence `pub` can never

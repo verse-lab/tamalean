@@ -49,7 +49,7 @@ open Tamalean.Spec
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Knowledge facts, and the steps that derive them -/
 
@@ -73,7 +73,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The step derives `f` alone**: `f` is its only conclusion, and it logs only `KU` actions.  It
 reads only the step's conclusions and labels. -/
@@ -329,7 +329,7 @@ end Tamalean.Core
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 section Unique
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
@@ -348,7 +348,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 section Unique
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]

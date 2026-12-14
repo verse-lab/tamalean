@@ -31,7 +31,7 @@ namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **An entry of a source table of the scope has a goal of formulas, sort conditions and
 normal-form conditions**: its start, the seeds in front of the goal, has no other constraint

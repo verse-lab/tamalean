@@ -57,7 +57,7 @@ namespace Tamalean.Theories.DHGroup
 open Tamalean.Spec.Theories.DHGroup
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The elimination of normal deduction under Diffie–Hellman, as a function**: for the theory
 symbols `inT`, the generic simulation with the DH group's closure.  Defined for every registry

@@ -36,7 +36,7 @@ namespace Tamalean.Core.SplitAttacker
 
 open Tamalean.Core.TextbookAttacker Normalization
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The textbook check of a split registry -/
 
@@ -313,11 +313,14 @@ theorem okB_registry (M : DYModel Sig) [RegistryCarrier (registry M)] [LawfulCar
 theorem unionLaws_of_unions_nil (M : DYModel Sig) [RegistryCarrier (registry M)]
     [LawfulCarrier (registry M)] (h : unions M = []) : UnionLaws (registry M) := .inl h
 
-/-- The registry's shape, proved once. -/
-theorem protocolSplit (M : DYModel Sig) [RegistryCarrier (registry M)] :
+/-- The registry's shape, proved once, given the engine's check of the model's protocol rules
+(`protocolConstructorOnly`), which a model decides. -/
+theorem protocolSplit (M : DYModel Sig) [RegistryCarrier (registry M)]
+    (hco : protocolConstructorOnly M = true) :
     KnowledgeInvariant.ProtocolSplit (registry M) (destructorRules M) M.protocolRules
       (theorySymbols M) (unionSymbols M) :=
-  ⟨rfl, fun R h => by simpa using List.all_eq_true.mp M.protocol R h⟩
+  ⟨rfl, fun R h => ⟨by simpa using List.all_eq_true.mp M.protocol R h,
+    List.all_eq_true.mp hco R h⟩⟩
 
 /-- **The equations in the engine's order have the model's members**, given the per-model kind
 check: the normalizer's rewrite theory lists its destructor equations before its ground ones. -/

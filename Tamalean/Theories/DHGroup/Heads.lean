@@ -39,7 +39,7 @@ open Tamalean.Spec.Theories.DHGroup
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Sorted
 open Tamalean.Theories.Xor (encode)
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 section Table
 
@@ -323,7 +323,7 @@ theorem OverDH.heads_made {R : RTheory TSig} (h : OverDH R S) {f : TSig.FunSym}
 
 end Carriers
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The DH group's own carrier has the law of its table of heads.** -/
 theorem theory_headsLaw (S : Symbols Sig.toGTermSignature) : (heads S).Law (theory Sig S) :=

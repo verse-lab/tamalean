@@ -39,7 +39,7 @@ open Tamalean.Spec
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The check, read on instances -/
 
@@ -79,7 +79,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem evalT_Fr' (T : GTheory Sig) (u : Sig.GTermPattern) (ρ : Sig.TermValuation) :
     (GFactPattern.Fr u).evalT T ρ = GFact.Fr (T.normTerm (u.eval ρ)) := by
@@ -461,7 +461,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core Tamalean.Core.InjectiveFacts
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- What `injectiveEdgeB` finds: an edge fact `f(u, …)` of an injective `f`, and a node at `j` with
 a premise or a conclusion of `f` with the first argument `u`. -/

@@ -93,7 +93,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Core.Witness
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The criteria between steps, by positions -/
 
@@ -158,7 +158,8 @@ namespace Tamalean.Core.Refutation.SolvedForm
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
 
-variable {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+  {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {X : Ctx Sig}
   {cert : Certificate Sig}
 
@@ -895,7 +896,7 @@ theorem normPat_freshFree_of_eval (hgen : Normalization.Generic registry.theory.
             · cases hc
         simp only [τ, hne', ↓reduceIte]
     have hco' : r'.constructorOnly = true := by
-      have := GTermPattern.passes_replaceP (P := ShapeTest.noDestructor) (src := a)
+      have := GTermPattern.passes_replaceP (P := (ShapeTest.noDestructor : ShapeTest Sig)) (src := a)
         (dst := .metaVar M) (fun _ => rfl) r (by rw [GTermPattern.passes_noDestructor]; exact hco)
       rwa [GTermPattern.passes_noDestructor] at this
     have hw' : PatWithin (openBase registry X) (usedNames registry X) r' :=

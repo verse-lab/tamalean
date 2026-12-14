@@ -49,7 +49,7 @@ open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (encode)
 open Tamalean.Theories.DHMonoid (expTop expTop_one expTop_neutral expTop_exp expTop_other)
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-! ## Accessible positions -/
 
@@ -540,7 +540,7 @@ end Factors
 
 section Carrier
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A carrier of the DH group with the accessible-factor law**: it normalizes at `exp`, `mult`
 and `inv` as the DH group does (`DHCarrier`), away from a product a factor of a normal form is

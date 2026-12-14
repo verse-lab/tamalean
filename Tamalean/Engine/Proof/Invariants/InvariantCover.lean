@@ -42,7 +42,7 @@ namespace Tamalean.Core.InvariantCover
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature} {A : Type}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {A : Type}
 
 structure CoverDomain (Sig : GProtocolSignature) (A : Type) where
   top : A
@@ -162,7 +162,7 @@ end Context
 
 section DestructorOpen
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 mutual
 /-- The positions on the way from the root of `p` to the metavariable `x`. -/

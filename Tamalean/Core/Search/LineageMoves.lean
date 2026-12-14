@@ -20,7 +20,7 @@ namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The chain of `F` a collision takes, each link tested as the checker tests it.** -/
 def lineageFirstPlain (registry : GRuleRegistry Sig) [RegistryCarrier registry]
