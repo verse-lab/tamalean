@@ -425,11 +425,11 @@ theorem ku_logged (hs : ProtocolSplit registry axioms ps thys unions) {dt : GDet
   obtain ⟨j, hj, hjq, hconcl, hrule, _⟩ := fact_origin hpre hKU
   refine ⟨j, hj, hjq, ?_⟩
   rcases ku_producer hs hrule hconcl with h | h | h | ⟨f, _, h⟩
-  · exact ku_label_of_conclusion (pat := TextbookAttacker.x) (by rw [h]; rfl) (by rw [h]; rfl)
+  · exact ku_label_of_conclusion (pat := GTermPattern.x) (by rw [h]; rfl) (by rw [h]; rfl)
       hconcl
-  · exact ku_label_of_conclusion (pat := TextbookAttacker.x) (by rw [h]; rfl) (by rw [h]; rfl)
+  · exact ku_label_of_conclusion (pat := GTermPattern.x) (by rw [h]; rfl) (by rw [h]; rfl)
       hconcl
-  · exact ku_label_of_conclusion (pat := TextbookAttacker.x) (by rw [h]; rfl) (by rw [h]; rfl)
+  · exact ku_label_of_conclusion (pat := GTermPattern.x) (by rw [h]; rfl) (by rw [h]; rfl)
       hconcl
   · exact ku_label_of_conclusion (by rw [h]; rfl) (by rw [h]; rfl) hconcl
 
@@ -448,10 +448,10 @@ theorem in_ku (hs : ProtocolSplit registry axioms ps thys unions) {dt : GDetaile
   refine ⟨j, hjr, s0, hpre0, htrans.premise_avail _ ?_⟩
   have ht : t = (dt[j]'hj).theory.normTerm ((dt[j]'hj).valuation ⟨0⟩) := by
     rw [GStep.conclusion, hisend] at hconcl
-    simpa [AttackerRules.isend, TextbookAttacker.x, TextbookAttacker.x_id] using hconcl
+    simpa [AttackerRules.isend, GTermPattern.x, TextbookAttacker.x_id] using hconcl
   rw [GStep.mem_premise, hisend]
-  exact ⟨.KU TextbookAttacker.x, by simp [AttackerRules.isend], by
-    simp [TextbookAttacker.x, TextbookAttacker.x_id, ht]⟩
+  exact ⟨.KU GTermPattern.x, by simp [AttackerRules.isend], by
+    simp [GTermPattern.x, ht]⟩
 
 end Consequences
 
@@ -574,20 +574,20 @@ theorem knowledge_induction_steps {registry : GRuleRegistry Sig} [RegistryCarrie
     · -- `coerce`: the premise `KD T` was known after `q` steps
       have hT : T = (dt[q]'hq).theory.normTerm ((dt[q]'hq).valuation ⟨0⟩) := by
         rw [GStep.conclusion, h] at hconcl
-        simpa [AttackerRules.coerce, TextbookAttacker.x, TextbookAttacker.x_id] using hconcl
+        simpa [AttackerRules.coerce, GTermPattern.x, TextbookAttacker.x_id] using hconcl
       have hKD : GFact.KD T ∈ s0 := by
         apply htrans.premise_avail
         rw [GStep.mem_premise, h]
-        exact ⟨.KD TextbookAttacker.x, by simp [AttackerRules.coerce], by
-          simp [TextbookAttacker.x, TextbookAttacker.x_id, hT]⟩
+        exact ⟨.KD GTermPattern.x, by simp [AttackerRules.coerce], by
+          simp [GTermPattern.x, hT]⟩
       exact below q hqp T hP (.inr ⟨s0, hpre0, hKD⟩)
     · -- `pub`: a public constant
-      have hlab := ku_label_of_conclusion (pat := TextbookAttacker.x) (by rw [h]; rfl)
+      have hlab := ku_label_of_conclusion (pat := GTermPattern.x) (by rw [h]; rfl)
         (by rw [h]; rfl) hconcl
       exact hatom p q hq hqp T hP (.inl (AttackerRules.pub_concludes_const hq h hconcl hside))
         hlab
     · -- `gen_fresh`: a fresh name, by the fresh-payload discipline
-      have hlab := ku_label_of_conclusion (pat := TextbookAttacker.x) (by rw [h]; rfl)
+      have hlab := ku_label_of_conclusion (pat := GTermPattern.x) (by rw [h]; rfl)
         (by rw [h]; rfl) hconcl
       have hFr : GFact.Fr T ∈ s0 := htrans.premise_avail _
         (Multiset.mem_filter.mp (AttackerRules.genFresh_consumes_fresh hq h hconcl)).1
@@ -623,12 +623,12 @@ theorem knowledge_induction_steps {registry : GRuleRegistry Sig} [RegistryCarrie
     · -- `irecv`: the protocol step that sent `Out T`
       have hT : T = (dt[q]'hq).theory.normTerm ((dt[q]'hq).valuation ⟨0⟩) := by
         rw [GStep.conclusion, h] at hconcl
-        simpa [AttackerRules.irecv, TextbookAttacker.x, TextbookAttacker.x_id] using hconcl
+        simpa [AttackerRules.irecv, GTermPattern.x, TextbookAttacker.x_id] using hconcl
       have hOut : GFact.Out T ∈ s0 := by
         apply htrans.premise_avail
         rw [GStep.mem_premise, h]
-        exact ⟨.Out TextbookAttacker.x, by simp [AttackerRules.irecv], by
-          simp [TextbookAttacker.x, TextbookAttacker.x_id, hT]⟩
+        exact ⟨.Out GTermPattern.x, by simp [AttackerRules.irecv], by
+          simp [GTermPattern.x, hT]⟩
       obtain ⟨r, hr, hrq, hOutC, hrrule, hrside⟩ := fact_origin hpre0 hOut
       obtain ⟨sr, _, hprer, htransr⟩ := hsteps.decompose hr
       exact hout p below r hr (Nat.lt_trans hrq hqp) (out_producer hs hrrule hOutC) hrside

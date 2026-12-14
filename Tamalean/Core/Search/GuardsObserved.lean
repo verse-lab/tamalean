@@ -85,7 +85,8 @@ theorem fresh_of_fr_label {st : StepD Sig} {a : GAction Sig}
   obtain ⟨B, hB, rfl⟩ := ha
   simp only [List.mem_singleton] at hB
   subst hB
-  refine ⟨registry.theory.normTerm ((TextbookAttacker.x (Sig := Sig)).eval st.valuation), ?_⟩
+  refine ⟨registry.theory.normTerm
+    ((GTermPattern.x (TSig := Sig.toGTermSignature)).eval st.valuation), ?_⟩
   simp [GActionPattern.evalT, GTheory.normAction_eq, GActionPattern.eval, GAction.mapTerms]
 
 /-- **The label at a position of the trace read off a solved leaf** is the label of the step

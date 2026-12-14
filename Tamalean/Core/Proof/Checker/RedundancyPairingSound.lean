@@ -123,16 +123,16 @@ include hc
 theorem coerce_mem_conclusion {f : GFact Sig} :
     f ∈ st.conclusion ↔ f = GFact.KU (coerceTerm st) := by
   rw [GStep.conclusion, hc]
-  simp [AttackerRules.coerce, TextbookAttacker.x, TextbookAttacker.x_id, evalT_KU, coerceTerm]
+  simp [AttackerRules.coerce, GTermPattern.x, TextbookAttacker.x_id, evalT_KU, coerceTerm]
 
 theorem coerce_mem_premise : GFact.KD (coerceTerm st) ∈ st.premise := by
   rw [GStep.premise, hc]
-  simp [AttackerRules.coerce, TextbookAttacker.x, TextbookAttacker.x_id, evalT_KD, coerceTerm]
+  simp [AttackerRules.coerce, GTermPattern.x, TextbookAttacker.x_id, evalT_KD, coerceTerm]
 
 theorem coerce_mem_premise_iff {f : GFact Sig} :
     f ∈ st.premise ↔ f = GFact.KD (coerceTerm st) := by
   rw [GStep.premise, hc]
-  simp [AttackerRules.coerce, TextbookAttacker.x, TextbookAttacker.x_id, evalT_KD, coerceTerm]
+  simp [AttackerRules.coerce, GTermPattern.x, TextbookAttacker.x_id, evalT_KD, coerceTerm]
 
 theorem coerce_label_isKU : ∀ a ∈ st.label, a.isKU = true := by
   intro a ha
@@ -387,7 +387,7 @@ theorem deriveKU_runs (hco : AttackerRules.coerce Sig ∈ registry.rules) :
         simp only [coerceStep, AttackerRules.coerce, List.map_cons, List.map_nil,
           Multiset.mem_coe, List.mem_singleton] at hf
         subst hf
-        simpa [evalT_KD, TextbookAttacker.x, hv] using hKD)
+        simpa [evalT_KD, GTermPattern.x, hv] using hKD)
     refine ⟨s', GSteps.single htr, hle, hconc _ ?_ (by simp)⟩
     rw [coerce_mem_conclusion hcs]
     simp [coerceTerm, coerceStep, hv]
@@ -703,9 +703,9 @@ theorem ku_logged_of_concluded {axioms : List (GLawfulRewriteRule Sig.toGTermSig
     (hmem : step.lawfulRule ∈ registry.rules) {t : Sig.GTerm}
     (hC : GFact.KU t ∈ step.conclusion) : GAction.KU t ∈ step.label := by
   rcases ku_producer hs hmem hC with h | h | h | ⟨f, _, h⟩
-  · exact ku_label_of_conclusion (pat := TextbookAttacker.x) (by rw [h]; rfl) (by rw [h]; rfl) hC
-  · exact ku_label_of_conclusion (pat := TextbookAttacker.x) (by rw [h]; rfl) (by rw [h]; rfl) hC
-  · exact ku_label_of_conclusion (pat := TextbookAttacker.x) (by rw [h]; rfl) (by rw [h]; rfl) hC
+  · exact ku_label_of_conclusion (pat := GTermPattern.x) (by rw [h]; rfl) (by rw [h]; rfl) hC
+  · exact ku_label_of_conclusion (pat := GTermPattern.x) (by rw [h]; rfl) (by rw [h]; rfl) hC
+  · exact ku_label_of_conclusion (pat := GTermPattern.x) (by rw [h]; rfl) (by rw [h]; rfl) hC
   · exact ku_label_of_conclusion (by rw [h]; rfl) (by rw [h]; rfl) hC
 
 variable (registry)

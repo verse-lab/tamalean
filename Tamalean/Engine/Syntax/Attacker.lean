@@ -62,7 +62,8 @@ namespace Tamalean.Core
 
 namespace AttackerRules
 
-open Tamalean.Spec.Syntax.TextbookAttacker (x_id x)
+open Tamalean.Spec.Syntax.TextbookAttacker (x_id)
+open Tamalean.Spec.Syntax.GTermPattern (x)
 
 variable (Sig : GProtocolSignature)
 

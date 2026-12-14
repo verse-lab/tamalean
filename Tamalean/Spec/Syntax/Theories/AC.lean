@@ -14,7 +14,7 @@ theory lists them for each of its associative and commutative symbols, for insta
 
 namespace Tamalean.Spec.Syntax.Theories.AC
 
-open Tamalean.Spec.Syntax.Equations
+open GTermPattern (x y z)
 
 /-- The equations that make `f` associative and commutative:
 `f(f(x, y), z) = f(f(x, z), y)` and `f(x, y) = f(y, x)`.

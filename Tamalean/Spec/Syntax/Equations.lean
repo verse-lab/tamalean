@@ -27,19 +27,6 @@ variables; the instances are the two sides evaluated at a common valuation. -/
 abbrev Equations (TSig : GTermSignature) : Type :=
   List (GTermPattern TSig × GTermPattern TSig)
 
-namespace Equations
-
-/-- Shorthand for the first variable of an equation. -/
-abbrev x {TSig : GTermSignature} : GTermPattern TSig := .metaVar ⟨0⟩
-
-/-- Shorthand for the second variable of an equation. -/
-abbrev y {TSig : GTermSignature} : GTermPattern TSig := .metaVar ⟨1⟩
-
-/-- Shorthand for the third variable of an equation. -/
-abbrev z {TSig : GTermSignature} : GTermPattern TSig := .metaVar ⟨2⟩
-
-end Equations
-
 mutual
 
 /-- Equality modulo `E`: the congruence closure of `E`'s instances. -/

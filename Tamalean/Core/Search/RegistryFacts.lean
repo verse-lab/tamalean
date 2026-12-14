@@ -151,7 +151,7 @@ theorem sidesOnVariablesB (hs : ProtocolSplit registry axioms ps thys unions) :
     registry.sidesOnVariablesB = true :=
   hs.all_rules
     (by simp [TextbookAttacker.fr, AttackerRules.coerce, AttackerRules.pub, AttackerRules.genFresh,
-      AttackerRules.isend, AttackerRules.irecv, AttackerRules.iequality, TextbookAttacker.x,
+      AttackerRules.isend, AttackerRules.irecv, AttackerRules.iequality, GTermPattern.x,
       GTermCondition.onVariable])
     (fun lr f hf => by simp [hf, AttackerRules.kuApplyRule])
     (fun lr q _ hsc _ => by simp [hsc])

@@ -524,7 +524,7 @@ theorem coerce_not_construction {g : Sig.FunSym} :
     (AttackerRules.coerce Sig).rule ≠ AttackerRules.kuApplyRule Sig g := by
   intro h
   have := congrArg GProtocolRule.conclusions h
-  simp [AttackerRules.coerce, AttackerRules.kuApplyRule, TextbookAttacker.x] at this
+  simp [AttackerRules.coerce, AttackerRules.kuApplyRule, GTermPattern.x] at this
 
 /-! ### What a route does -/
 
@@ -843,7 +843,7 @@ theorem normalBlock_spec {pre : GDetailedTrace Sig} {st : GStep Sig} {s s' t : G
           simp only [coerceStep, AttackerRules.coerce, List.map_cons, List.map_nil,
             Multiset.mem_coe, List.mem_singleton] at hf
           subst hf
-          simpa [evalT_KD, TextbookAttacker.x, hnorm] using hKDw)
+          simpa [evalT_KD, GTermPattern.x, hnorm] using hKDw)
       have hKUw : GFact.KU w ∈ t₃.persistent := by
         refine hc₃ _ ?_ rfl
         rw [coerce_mem_conclusion rfl]

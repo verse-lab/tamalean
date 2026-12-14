@@ -5320,11 +5320,11 @@ theorem freshTwice_takesOrGenerates {registry : GRuleRegistry Sig} [RegistryCarr
     have hfr : R = TextbookAttacker.fr Sig := Classical.not_not.mp hfr
     -- the step meets `fr`'s side condition, which the check tests before the supplies
     have hside : sortMet (View.of registry (readCtx ctx) (cert.withNodes ctx))
-        ((GTermCondition.isFresh TextbookAttacker.x).subst nd.inst) = true := by
+        ((GTermCondition.isFresh GTermPattern.x).subst nd.inst) = true := by
       unfold instanceFailure at hinstF
       have hs := List.findSome?_eq_none_iff.mp hinstF _ he
       dsimp only at hs
-      have hs := List.findSome?_eq_none_iff.mp hs (.isFresh TextbookAttacker.x)
+      have hs := List.findSome?_eq_none_iff.mp hs (.isFresh GTermPattern.x)
         (by rw [hfr]; simp [TextbookAttacker.fr])
       split at hs
       · assumption
@@ -5349,7 +5349,7 @@ theorem freshTwice_takesOrGenerates {registry : GRuleRegistry Sig} [RegistryCarr
       have hx := hinst nn u' (GTermPattern.metaVar TextbookAttacker.x_id) fun m hm =>
         Checker.Node.mem_params_of_conclusion hC m (by simpa using hm)
       rw [← hdefs, ← hCF, ← resolveN_eq_subst, hx]
-      simp only [GTermCondition.subst, sortMet, View.res, View.of_defs, TextbookAttacker.x,
+      simp only [GTermCondition.subst, sortMet, View.res, View.of_defs, GTermPattern.x,
         hx] at hside
       split at hside
       · rename_i m hm

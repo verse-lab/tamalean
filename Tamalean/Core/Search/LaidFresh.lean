@@ -379,7 +379,7 @@ theorem SolvedLaid.node_node (h : SolvedLaid registry X cert)
     -- the leaf sorts fresh a pattern that is the name's after the definitions
     obtain ⟨q, hqX, hqres⟩ := hsides _ m hmX (.isFresh (m.σ TextbookAttacker.x_id)) (by
       simp only [Checker.Node.sides, List.mem_map]
-      exact ⟨.isFresh TextbookAttacker.x, by rw [hmr]; simp [TextbookAttacker.fr], rfl⟩)
+      exact ⟨.isFresh GTermPattern.x, by rw [hmr]; simp [TextbookAttacker.fr], rfl⟩)
     simp only [sortOn, condPattern] at hqX hqres
     have hinst : y.2.2.inst TextbookAttacker.x_id = m.σ TextbookAttacker.x_id := by
       rw [hm, inst_of_paramPatterns hxm]

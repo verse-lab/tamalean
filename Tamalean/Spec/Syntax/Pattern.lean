@@ -8,7 +8,8 @@ public import Tamalean.Spec.Syntax.Signature
 Term, fact and action patterns over metavariables (`GTermPattern`, `GFactPattern`,
 `GActionPattern`), their value at a valuation (`eval`), their substitution (`subst`), their
 metavariables (`metas`), and the two checks rule validity reads (`wellFormed`,
-`constructorOnly`).
+`constructorOnly`).  The pattern variables `x`, `y` and `z` (`GTermPattern.x`) are the first
+three metavariables.
 
 Each function on term patterns has a companion on lists of patterns (`evalList`, `metasList`,
 `substList`, `wellFormedList`, `constructorOnlyList`), which is `List.map`, `List.flatMap` or
@@ -41,6 +42,17 @@ inductive GTermPattern (TSig : GTermSignature) where
   | func : (f : TSig.FunSym) → (args : List (GTermPattern TSig)) → GTermPattern TSig
 
 namespace GTermPattern
+
+/-- The pattern variable `x`, the metavariable `?0`.  The theories' equations and the attacker's
+rules are written in `x`, `y` (`?1`) and `z` (`?2`); a file opens the three alone, with
+`open GTermPattern (x y z)`. -/
+abbrev x {TSig : GTermSignature} : GTermPattern TSig := .metaVar ⟨0⟩
+
+/-- The pattern variable `y`, the metavariable `?1`. -/
+abbrev y {TSig : GTermSignature} : GTermPattern TSig := .metaVar ⟨1⟩
+
+/-- The pattern variable `z`, the metavariable `?2`. -/
+abbrev z {TSig : GTermSignature} : GTermPattern TSig := .metaVar ⟨2⟩
 
 mutual
 

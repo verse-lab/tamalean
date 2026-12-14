@@ -13,7 +13,7 @@ The symbols of the theory (`Theories.DHMonoid.Symbols`) and its equations
 
 namespace Tamalean.Spec.Syntax.Theories.DHMonoid
 
-open Tamalean.Spec.Syntax.Equations
+open GTermPattern (x y z)
 
 /-- The four symbols of the DH monoid, and their distinctness (`by decide` at a concrete
 signature). -/

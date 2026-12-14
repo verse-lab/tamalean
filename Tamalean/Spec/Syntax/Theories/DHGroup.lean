@@ -12,7 +12,7 @@ The symbols of the theory (`Theories.DHGroup.Symbols`) and its equations (`Theor
 
 namespace Tamalean.Spec.Syntax.Theories.DHGroup
 
-open Tamalean.Spec.Syntax.Equations
+open GTermPattern (x y z)
 
 /-- The five symbols of the DH group, and their distinctness (`by decide` at a concrete
 signature). -/
