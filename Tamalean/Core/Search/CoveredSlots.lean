@@ -195,6 +195,65 @@ theorem ClassRefines.foldl_into {c₂ : List (Nat × Nat)} : ∀ (L : Ctx Sig) {
         exact h.mergeClass_into hw (hL a b List.mem_cons_self)
       · exact h
 
+/-- **A table refines another through a map of slots**: two slots of one class in the first map to
+two slots of one class in the second. -/
+def ClassRefinesVia (ρ : Nat → Nat) (c₁ c₂ : List (Nat × Nat)) : Prop :=
+  ∀ a b, classRep c₁ a = classRep c₁ b → classRep c₂ (ρ a) = classRep c₂ (ρ b)
+
+/-- The empty table refines every table through every map: its classes are single slots. -/
+theorem ClassRefinesVia.nil (ρ : Nat → Nat) (c : List (Nat × Nat)) : ClassRefinesVia ρ [] c :=
+  fun a b h => by
+    have : a = b := by simpa [classRep] using h
+    rw [this]
+
+/-- **A merge of two slots whose images are of one class keeps the refinement through a map.** -/
+theorem ClassRefinesVia.mergeClass_into {ρ : Nat → Nat} {c₁ c₂ : List (Nat × Nat)}
+    (hw : ClassTable c₁) (h : ClassRefinesVia ρ c₁ c₂) {s t : Nat}
+    (hst : classRep c₂ (ρ s) = classRep c₂ (ρ t)) :
+    ClassRefinesVia ρ (Checker.mergeClass c₁ s t) c₂ := fun a b hab => by
+  rw [classRep_mergeClass_eq_iff hw] at hab
+  rcases hab with hab | ⟨ha, hb⟩
+  · exact h a b hab
+  · have ha' := ha.imp (h a s) (h a t)
+    have hb' := hb.imp (h b s) (h b t)
+    omega
+
+/-- **The fold refines a table through a map where the images of each equality of slots it merges
+are of one class there.** -/
+theorem ClassRefinesVia.foldl_into {ρ : Nat → Nat} {c₂ : List (Nat × Nat)} :
+    ∀ (L : Ctx Sig) {c₁ : List (Nat × Nat)}, ClassTable c₁ → ClassRefinesVia ρ c₁ c₂ →
+    (∀ a b, Constraint.formula (.atom true (.tEq a b)) ∈ L →
+      classRep c₂ (ρ a.val) = classRep c₂ (ρ b.val)) →
+    ClassRefinesVia ρ (L.foldl classStep c₁) c₂
+  | [], _, _, h, _ => h
+  | c :: L, c₁, hw, h, hL => by
+      refine ClassRefinesVia.foldl_into L (classTable_classStep hw c) ?_
+        fun a b hab => hL a b (List.mem_cons_of_mem _ hab)
+      unfold classStep
+      split
+      · rename_i a b
+        exact h.mergeClass_into hw (hL a b List.mem_cons_self)
+      · exact h
+
+/-- **Two slots of one class of `A` map to two of one class of `B`, where each equality of slots
+of `A` maps to two slots of one class of `B`.** -/
+theorem sameSlot_of_tEqs_map {A B : Ctx Sig} {ρ : TimeMetaId → TimeMetaId}
+    (hAB : ∀ a b, Constraint.formula (.atom true (.tEq a b)) ∈ A → sameSlot B (ρ a) (ρ b) = true)
+    {x y : TimeMetaId} (h : sameSlot A x y = true) : sameSlot B (ρ x) (ρ y) = true := by
+  simp only [sameSlot, Bool.or_eq_true, decide_eq_true_eq, beq_iff_eq] at h ⊢
+  right
+  rcases h with rfl | h
+  · rfl
+  rw [slotClasses_eq_foldl] at h
+  refine ClassRefinesVia.foldl_into (ρ := fun n => (ρ ⟨n⟩).val) (c₂ := slotClasses B) A
+    (fun _ h => by cases h) (ClassRefinesVia.nil _ _) (fun a b hab => ?_) x.val y.val h
+  have := hAB a b hab
+  simp only [sameSlot, Bool.or_eq_true, decide_eq_true_eq, beq_iff_eq] at this
+  rcases this with h' | h'
+  · show classRep _ (ρ a).val = classRep _ (ρ b).val
+    rw [h']
+  · exact h'
+
 /-- **Constraints in front of a context keep its classes.** -/
 theorem sameSlot_append {X ctx : Ctx Sig} {a b : TimeMetaId} (h : sameSlot ctx a b = true) :
     sameSlot (X ++ ctx) a b = true := by
@@ -342,6 +401,79 @@ theorem Guards.mono {ok : TimeMetaId → Prop} {φ : NNFFormula Sig} {s : TimeMe
   | exTVia hj _ _ ih₁ ih₂ =>
       intro _ hok
       exact .exTVia hj (ih₁ fun b hb => hb.imp_right (hok b)) (ih₂ fun b hb => ⟨hb.1, hok b hb.2⟩)
+
+section TimeMetas
+
+variable {b : TimeMetaId}
+
+private theorem mem_timeMetas_and_left {l r : NNFFormula Sig} (h : b ∈ l.timeMetas) :
+    b ∈ (NNFFormula.and l r).timeMetas := by
+  simp only [NNFFormula.timeMetas, NNFFormula.toTrace, TraceFormula.timeMetas,
+    List.mem_append] at h ⊢
+  exact .inl h
+
+private theorem mem_timeMetas_and_right {l r : NNFFormula Sig} (h : b ∈ r.timeMetas) :
+    b ∈ (NNFFormula.and l r).timeMetas := by
+  simp only [NNFFormula.timeMetas, NNFFormula.toTrace, TraceFormula.timeMetas,
+    List.mem_append] at h ⊢
+  exact .inr h
+
+private theorem mem_timeMetas_or_left {l r : NNFFormula Sig} (h : b ∈ l.timeMetas) :
+    b ∈ (NNFFormula.or l r).timeMetas := by
+  simp only [NNFFormula.timeMetas, NNFFormula.toTrace, TraceFormula.timeMetas,
+    List.mem_append] at h ⊢
+  exact .inl h
+
+private theorem mem_timeMetas_or_right {l r : NNFFormula Sig} (h : b ∈ r.timeMetas) :
+    b ∈ (NNFFormula.or l r).timeMetas := by
+  simp only [NNFFormula.timeMetas, NNFFormula.toTrace, TraceFormula.timeMetas,
+    List.mem_append] at h ⊢
+  exact .inr h
+
+private theorem mem_timeMetas_exM {srt : VarSort} {x : TermMetaId} {body : NNFFormula Sig}
+    (h : b ∈ body.timeMetas) : b ∈ (NNFFormula.exM srt x body).timeMetas := by
+  simp only [NNFFormula.timeMetas, NNFFormula.toTrace, TraceFormula.timeMetas] at h ⊢
+  exact h
+
+private theorem mem_timeMetas_exT {j : TimeMetaId} {body : NNFFormula Sig}
+    (h : b ∈ body.timeMetas) : b ∈ (NNFFormula.exT j body).timeMetas := by
+  simp only [NNFFormula.timeMetas, NNFFormula.toTrace, TraceFormula.timeMetas] at h ⊢
+  exact h
+
+private theorem mem_timeMetas_tEq_left {a : TimeMetaId} :
+    a ∈ (NNFFormula.atom true (.tEq a b) : NNFFormula Sig).timeMetas := by
+  simp [NNFFormula.timeMetas, NNFFormula.toTrace, TraceFormula.timeMetas, FormulaAtom.toTrace]
+
+private theorem mem_timeMetas_tEq_right {a : TimeMetaId} :
+    b ∈ (NNFFormula.atom true (.tEq a b) : NNFFormula Sig).timeMetas := by
+  simp [NNFFormula.timeMetas, NNFFormula.toTrace, TraceFormula.timeMetas, FormulaAtom.toTrace]
+
+end TimeMetas
+
+/-- **A guard with fewer slots to equal is one with more**, where the more need only admit the
+slots of the formula. -/
+theorem Guards.mono_mem {ok : TimeMetaId → Prop} {φ : NNFFormula Sig} {s : TimeMetaId}
+    (h : Guards ok φ s) :
+    ∀ {ok' : TimeMetaId → Prop}, (∀ b ∈ φ.timeMetas, ok b → ok' b) → Guards ok' φ s := by
+  induction h with
+  | action A s => intro _ _; exact .action A s
+  | eqL hb => intro _ hok; exact .eqL (hok _ mem_timeMetas_tEq_right hb)
+  | eqR hb => intro _ hok; exact .eqR (hok _ mem_timeMetas_tEq_left hb)
+  | ff s hf => intro _ _; exact .ff s hf
+  | andL _ ih => intro _ hok; exact .andL (ih fun b hb => hok b (mem_timeMetas_and_left hb))
+  | andR _ ih => intro _ hok; exact .andR (ih fun b hb => hok b (mem_timeMetas_and_right hb))
+  | or _ _ ihl ihr =>
+      intro _ hok
+      exact .or (ihl fun b hb => hok b (mem_timeMetas_or_left hb))
+        (ihr fun b hb => hok b (mem_timeMetas_or_right hb))
+  | exM _ ih => intro _ hok; exact .exM (ih fun b hb => hok b (mem_timeMetas_exM hb))
+  | exT hj _ ih =>
+      intro _ hok
+      exact .exT hj (ih fun b hb hb' => ⟨hb'.1, hok b (mem_timeMetas_exT hb) hb'.2⟩)
+  | exTVia hj _ _ ih₁ ih₂ =>
+      intro _ hok
+      exact .exTVia hj (ih₁ fun b hb hb' => hb'.imp_right (hok b (mem_timeMetas_exT hb)))
+        (ih₂ fun b hb hb' => ⟨hb'.1, hok b (mem_timeMetas_exT hb) hb'.2⟩)
 
 /-- **A guarded slot is free in the formula**, unless the formula reaches `⊥`. -/
 theorem Guards.free_or_ff {ok : TimeMetaId → Prop} {φ : NNFFormula Sig} {s : TimeMetaId}
@@ -2272,7 +2404,8 @@ theorem substitute_covered {x : TermMetaId} {t : Sig.GTermPattern} {pos : Nat} {
 
 /-! ### A slot renamed -/
 
-/-- **The renaming of a slot keeps the invariant**: the case keeps the equation of `s` and `t`, so
+/-- **The renaming of a slot keeps the invariant**, before the drop of the equation
+(`SlotsCovered.dropSlotEquation`): the renamed context keeps the equation of `s` and `t`, so
 each slot is of one class with its renaming, every class of the context is one of the case
 (`sameSlot_of_tEqs`), a node or an observation is at its slot renamed, and a formula renamed guards
 the renamings of the slots it guarded (`Guards.subst`), each covered where the slot was. -/
@@ -2339,13 +2472,106 @@ theorem SlotsCovered.substituteSlot {ctx : Ctx Sig} {s t : TimeMetaId} (hctx : S
     obtain ⟨n, hn⟩ := hctx φ hc (by rwa [hasAction_subst] at ha) a haφ
     exact (hcovρ a).mpr (hcov n a hn)
 
+/-- **Dropping the equation of two slots where no other constraint names the renamed one keeps the
+invariant**: the classes of the context, with `t` renamed to `s`, are classes of what is left,
+since the equation goes to `#s = #s` and every other equality of slots stays and names no `t`
+(`sameSlot_of_tEqs_map`); a node or an observed action stays, at a slot other than `t`; a formula
+that stays names no `t`, and guards with the slots it names; and the equation itself guards `s`
+with `t` or `t` with `s`, which the renaming makes one slot.  So a slot covered in the context is
+covered in what is left once renamed, and a slot of a formula that is left is no `t`. -/
+theorem SlotsCovered.dropSlotEquation {C : Ctx Sig} {s t : TimeMetaId} (h : SlotsCovered C) :
+    SlotsCovered (dropSlotEquation s t C) := by
+  rcases dropSlotEquation_cases s t C with he | ⟨he, hrest⟩
+  · rwa [he]
+  rw [he]
+  have hnot : ∀ c ∈ C, isSlotEquation s t c = false → ∀ u ∈ c.timeMetas, u ≠ t :=
+    fun c hc hne u hu hut => by
+      have := hrest c hc hne
+      rw [Constraint.mentionsSlot, List.contains_iff_mem.mpr (hut ▸ hu)] at this
+      cases this
+  have hD : ∀ c ∈ C, isSlotEquation s t c = false → c ∈ C.filter fun c => !isSlotEquation s t c :=
+    fun c hc hne => List.mem_filter.mpr ⟨hc, by simp [hne]⟩
+  -- the classes of `C`, with `t` renamed to `s`, are classes of what is left
+  have hsame : ∀ a b, sameSlot C a b = true →
+      sameSlot (C.filter fun c => !isSlotEquation s t c) (slotTo s t a) (slotTo s t b) = true :=
+    fun _ _ => sameSlot_of_tEqs_map fun a b hab => by
+      cases hse : isSlotEquation s t (.formula (.atom true (.tEq a b)))
+      · have ha := hnot _ hab hse a (by
+          simp [Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
+            TraceFormula.timeMetas, FormulaAtom.toTrace])
+        have hb := hnot _ hab hse b (by
+          simp [Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
+            TraceFormula.timeMetas, FormulaAtom.toTrace])
+        rw [slotTo_of_ne ha, slotTo_of_ne hb]
+        exact sameSlot_of_tEq (hD _ hab hse)
+      · simp only [isSlotEquation, Bool.or_eq_true, decide_eq_true_eq, Constraint.formula.injEq,
+          NNFFormula.atom.injEq, FormulaAtom.tEq.injEq, true_and] at hse
+        rcases hse with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+        · rw [slotTo_left, slotTo_self]; exact sameSlot_refl _ _
+        · rw [slotTo_left, slotTo_self]; exact sameSlot_refl _ _
+  have hanch : ∀ u, Anchored C u →
+      Anchored (C.filter fun c => !isSlotEquation s t c) (slotTo s t u) := by
+    rintro u (⟨v, N, hN, hvu⟩ | ⟨B, v, hB, hvu⟩)
+    · have hne : isSlotEquation s t (Constraint.node v N) = false := by simp [isSlotEquation]
+      have hv := hnot _ hN hne v (by simp [Constraint.timeMetas])
+      have := hsame v u hvu
+      rw [slotTo_of_ne hv] at this
+      exact .inl ⟨v, N, hD _ hN hne, this⟩
+    · have hne : isSlotEquation s t (Constraint.observed B v) = false := by
+        simp [isSlotEquation, Constraint.observed]
+      have hv := hnot _ hB hne v (by
+        simp [Constraint.observed, Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
+          TraceFormula.timeMetas, FormulaAtom.toTrace])
+      have := hsame v u hvu
+      rw [slotTo_of_ne hv] at this
+      exact .inr ⟨B, v, hD _ hB hne, this⟩
+  have hcov : ∀ n u, CoveredN C n u →
+      Covered (C.filter fun c => !isSlotEquation s t c) (slotTo s t u) := by
+    intro n
+    induction n with
+    | zero => intro u h; exact (hanch u h).covered
+    | succ n ih =>
+        rintro u (h | ⟨ψ, hψ, hg⟩)
+        · exact ih u h
+        · cases hse : isSlotEquation s t (.formula ψ)
+          · -- the formula stays, and names no `t`
+            have hψD := hD _ hψ hse
+            have hnt : ∀ b ∈ ψ.timeMetas, b ≠ t := fun b hb =>
+              hnot _ hψ hse b (by simpa [Constraint.timeMetas] using hb)
+            rcases hg.free_or_ff with hu | hff
+            · rw [slotTo_of_ne (hnt u (NNFFormula.mem_timeMetas_of_free ψ hu))]
+              refine Covered.of_guards hψD (hg.mono_mem fun b hb hok => ?_)
+              have := ih b hok
+              rwa [slotTo_of_ne (hnt b hb)] at this
+            · exact Covered.of_guards hψD (.ff _ hff)
+          · -- the equation guards `s` with `t`, or `t` with `s`, which the renaming makes one
+            simp only [isSlotEquation, Bool.or_eq_true, decide_eq_true_eq,
+              Constraint.formula.injEq] at hse
+            have hst : slotTo s t s = slotTo s t t := by rw [slotTo_left, slotTo_self]
+            rcases hse with rfl | rfl
+            · cases hg with
+              | eqL hb => rw [hst]; exact ih _ hb
+              | eqR hb => rw [← hst]; exact ih _ hb
+              | ff _ hf => cases hf
+            · cases hg with
+              | eqL hb => rw [← hst]; exact ih _ hb
+              | eqR hb => rw [hst]; exact ih _ hb
+              | ff _ hf => cases hf
+  intro φ hφ ha u hu
+  have hφC := (List.mem_filter.mp hφ).1
+  have hse : isSlotEquation s t (.formula φ) = false := by simpa using (List.mem_filter.mp hφ).2
+  obtain ⟨n, hn⟩ := h φ hφC ha u hu
+  have := hcov n u hn
+  rwa [slotTo_of_ne (hnot _ hφC hse u (by
+    simpa [Constraint.timeMetas] using NNFFormula.mem_timeMetas_of_free φ hu))] at this
+
 theorem substituteSlot_covered {s t : TimeMetaId} {next : Supply} {ctx : Ctx Sig}
     {cases : List (Supply × Ctx Sig)} (hctx : SlotsCovered ctx)
     (h : checkSubstituteSlotReduction next ctx s t = some cases) : CasesCovered cases := by
   obtain ⟨he, rfl⟩ := checkSubstituteSlotReduction_cases h
   intro c hc
   rw [List.mem_singleton.mp hc]
-  exact hctx.substituteSlot he
+  exact SlotsCovered.dropSlotEquation (hctx.substituteSlot he)
 
 /-! ### Every reduction the search takes -/
 

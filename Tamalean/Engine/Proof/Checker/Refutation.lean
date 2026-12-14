@@ -410,8 +410,10 @@ inductive Reduction (Sig : GProtocolSignature) where
   /-- **Substitute a slot**: the context has the time equation `#s = #t`, in either order.  One
   case: the context with `t` renamed to `s` in every other constraint, and every constraint the
   renaming changed dropped where it is now a copy of one further back: two nodes of one instance
-  at `s` become one, and so do their edges and observations.  The equation stays, so the case
-  says what the context says, of the same valuations (`Checker.checkSubstituteSlotReduction`).
+  at `s` become one, and so do their edges and observations.  The equation goes where no other
+  constraint names `t`, as Tamarin keeps no equation for a node id it has substituted; a solution
+  of the case is then one of the context once `t` has the time point of `s`
+  (`Checker.checkSubstituteSlotReduction`).
   Tamarin applies a node equation as a substitution to the whole constraint system, where two
   nodes at one id become one (`solveNodeIdEqs`, `substSystem`, `setNodes`,
   `Theory/Constraint/Solver/Reduction.hs`).  Sound on every trace. -/

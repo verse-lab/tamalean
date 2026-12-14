@@ -470,6 +470,15 @@ theorem kuLogged_rewrites (registry : GRuleRegistry Sig) [RegistryCarrier regist
     · exact .inl (mem_filter_drop_of_cat ho (by simp [Constraint.ltIdx, Constraint.cat]))
     · exact .inr ⟨k, l', .inl (mem_filter_drop_of_cat ho (by simp [Constraint.cat]))⟩
     · exact .inr ⟨k, l', .inr (mem_filter_drop_of_cat ho (by simp [Constraint.cat]))⟩
+  dropSlot {C s t} _ hk := fun c hc u n hn l v hl => by
+    subst hn
+    obtain ⟨B, j, hB, hu, ho⟩ := hk _ (List.mem_filter.mp hc).1 u n rfl l v hl
+    refine ⟨B, j, mem_filter_dropSlot hB (fun _ _ h => by simp [Constraint.observed] at h),
+      fun θ hθ => hu θ (unifies_of_filter_dropSlot hθ), ?_⟩
+    rcases ho with ho | ⟨k, l', ho | ho⟩
+    · exact .inl (mem_filter_dropSlot ho (fun _ _ h => by simp [Constraint.ltIdx] at h))
+    · exact .inr ⟨k, l', .inl (mem_filter_dropSlot ho (fun _ _ h => by cases h))⟩
+    · exact .inr ⟨k, l', .inr (mem_filter_dropSlot ho (fun _ _ h => by cases h))⟩
 
 /-- **Every replacement keeps the invariant**: it keeps every node, observation, ordering, edge
 and chain, and every solution of its equations solves those of its context

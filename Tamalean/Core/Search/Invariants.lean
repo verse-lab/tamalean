@@ -333,8 +333,8 @@ theorem keeps (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     Piece.Keeps.and (binders_keeps registry h₇.right.left p)
       (followed_keeps registry h₇.right.right p)
 
-/-- The invariants of the graph read no equation: a node's rule, the node at a chain's slots, an
-edge or a chain from a node's slot. -/
+/-- The invariants of the graph read no equation, of terms or of slots: a node's rule, the node at
+a chain's slots, an edge or a chain from a node's slot. -/
 theorem nodesOfRegistryInv_readsNoEquation (registry : GRuleRegistry Sig)
     [RegistryCarrier registry] :
     (nodesOfRegistryInv registry).ReadsNoEquation :=
@@ -343,18 +343,19 @@ theorem nodesOfRegistryInv_readsNoEquation (registry : GRuleRegistry Sig)
 theorem chainStartsInv_readsNoEquation : (chainStartsInv (Sig := Sig)).ReadsNoEquation :=
   fun h hC s k t l hc => by
     obtain ⟨n, hn, hr⟩ := h s k t l hc
-    exact ⟨n, hC _ hn (by simp [Constraint.cat]), hr⟩
+    exact ⟨n, hC _ hn (by simp [Constraint.cat]) (fun _ _ h => by cases h), hr⟩
 
 theorem chainsAtKDInv_readsNoEquation : (chainsAtKDInv (Sig := Sig)).ReadsNoEquation :=
   fun h hC s k t l hc => by
     obtain ⟨⟨n, hn, hk⟩, m, hm, hl⟩ := h s k t l hc
-    exact ⟨⟨n, hC _ hn (by simp [Constraint.cat]), hk⟩, m, hC _ hm (by simp [Constraint.cat]), hl⟩
+    exact ⟨⟨n, hC _ hn (by simp [Constraint.cat]) (fun _ _ h => by cases h), hk⟩, m,
+      hC _ hm (by simp [Constraint.cat]) (fun _ _ h => by cases h), hl⟩
 
 theorem followedInv_readsNoEquation : (followedInv (Sig := Sig)).ReadsNoEquation :=
   fun h hC s n hc ha hkd => by
     obtain ⟨k, t, l, h' | h'⟩ := h s n hc ha hkd
-    · exact ⟨k, t, l, .inl (hC _ h' (by simp [Constraint.cat]))⟩
-    · exact ⟨k, t, l, .inr (hC _ h' (by simp [Constraint.cat]))⟩
+    · exact ⟨k, t, l, .inl (hC _ h' (by simp [Constraint.cat]) (fun _ _ h => by cases h))⟩
+    · exact ⟨k, t, l, .inr (hC _ h' (by simp [Constraint.cat]) (fun _ _ h => by cases h))⟩
 
 /-- **The substitution keeps the conjunction**, for every carrier: the shape tests by themselves,
 the invariants of the graph for free, the edges, the actions, the logged `KU` premises and the side

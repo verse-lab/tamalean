@@ -3085,7 +3085,8 @@ structure EvaluatorGap (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   as the witness evaluator finds** (`Witness.satisfiesB`), the last part of the witness check
   `certify` has the kernel run.  The built trace realizes the leaf but its last position (the gaps
   of the construction), and so the seed but its last position: every case of a reduction keeps its
-  context, under the same valuations (proved: `Reached.holds_seed_withoutLast`, so the built trace
+  context, under the same valuations but at a dropped definition's metavariable and a renamed
+  slot whose equation went (proved: `Reached.holds_seed_withoutLast`, so the built trace
   passes the check, `BuiltFromSolved.violates`).  Only the step case of an induction has a last
   position; the seed of a lemma has none.  The seed `ctx₀` of the statements
   from a seed is any context, so they take this as a hypothesis.  For the context `certify`
@@ -3930,12 +3931,12 @@ theorem BuiltFromSolved.violates {registry : GRuleRegistry Sig} [RegistryCarrier
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
     satisfiesB registry.theory (labelsD registry w) φ.neg = true := by
   obtain ⟨tv, iv, π, hπ, hreal⟩ := C.builtRealized S hlem hB
-  obtain ⟨tv', hseed⟩ := C.seedRealized _
+  obtain ⟨tv', iv', hseed⟩ := C.seedRealized _
     (hB.1.reachable.reached (SearchNamesUnprimed.of_scope C.invariant C.search S))
     fun c hc hl => hreal c (Ctx.mem_withoutLast.mpr ⟨hc, hl⟩)
   rw [← labelsOf_traceOfD]
   exact eval.seedNegation _ hB.validTrace
-    ⟨tv', iv, π, hπ, fun c hc => have h := Ctx.mem_withoutLast.mp hc; hseed c h.1 h.2⟩
+    ⟨tv', iv', π, hπ, fun c hc => have h := Ctx.mem_withoutLast.mp hc; hseed c h.1 h.2⟩
 
 /-- **A solved leaf yields an attack, whatever the criteria on top of the built-in ones.**  At a leaf the search reaches
 from `ctx₀`, the seed of the negation of the lemma `φ`, and leaves open, and that passes the

@@ -148,6 +148,7 @@ theorem takersCover_rewrites (registry : GRuleRegistry Sig) [RegistryCarrier reg
     obtain ⟨u', rfl, -⟩ := slotMap_eq_node hn
     exact h _ hc₀ u' n rfl
   drop _ h := LocalInv.drop_of_const (fun h => h) h
+  dropSlot _ h := LocalInv.dropSlot_of_const (fun h => h) h
 
 /-- **Every replacement keeps the invariant**: it adds and drops no node. -/
 theorem takersCover_replaces (registry : GRuleRegistry Sig) [RegistryCarrier registry] :

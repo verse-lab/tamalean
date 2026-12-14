@@ -553,7 +553,8 @@ theorem checkReductionFrom_bounds (registry : GRuleRegistry Sig) [RegistryCarrie
   | substitute x t pos => exact fun c hc => (substitute_bounds hnext h c hc).2.2
   | substituteSlot s t =>
       obtain ⟨heq, rfl⟩ := checkSubstituteSlotReduction_cases h
-      exact fun c hc => List.mem_singleton.mp hc ▸ substituteSlotCtx_bounds hnext heq
+      exact fun c hc => List.mem_singleton.mp hc ▸
+        dropSlotEquation_bounds (substituteSlotCtx_bounds hnext heq)
   | solveFor l r x t => exact solveFor_bounded registry hnext h
   | splitGroupAtoms l r u v => exact (splitGroupAtoms_cases registry h).bounded hnext
   | nameTerm c => exact nameTerm_bounded registry hnext h

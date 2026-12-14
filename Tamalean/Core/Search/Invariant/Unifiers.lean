@@ -589,6 +589,13 @@ theorem unifies_map_slotMap {T : GTheory Sig} {θ : Sig.TermValuation} {C : Ctx 
     obtain ⟨c, hc, he⟩ := List.mem_map.mp hab
     exact h a b (slotMap_eq_mEq he ▸ hc)
 
+/-- **A solution of the context without the equation of two slots solves the context**: every
+equation of terms stays. -/
+theorem unifies_of_filter_dropSlot {T : GTheory Sig} {θ : Sig.TermValuation} {C : Ctx Sig}
+    {s t : TimeMetaId} (h : Unifies T θ (C.filter fun c => !isSlotEquation s t c)) :
+    Unifies T θ C :=
+  fun a b hab => h a b (List.mem_filter.mpr ⟨hab, by simp [isSlotEquation]⟩)
+
 /-- **Two facts have one normal form under every solution of the context's equations**
 (`Unifies`). -/
 @[expose] def FactsUnified (T : GTheory Sig) (ctx : Ctx Sig) (F G : GFactPattern Sig) : Prop :=

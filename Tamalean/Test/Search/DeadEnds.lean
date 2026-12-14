@@ -369,16 +369,16 @@ leaf (~?n is fresh, $?n public; definitions substituted):
 ■ #10  fr
     actions:  FreshBuiltin(~?4)
     ⤷ before #9  [Fr(~?4)]
-■ #12 = #21 = #30 = #39  fr
+■ #12  fr
     actions:  FreshBuiltin(~?6)
     ⤷ before #11  [Fr(~?6)]
-■ #17 = #26  fr
+■ #17  fr
     actions:  FreshBuiltin(~?14)
     ⤷ before #14  [Fr(~?14)]
-■ #19 = #28  fr
+■ #19  fr
     actions:  FreshBuiltin(~?11)
     ⤷ before #18  [Fr(~?11)]
-■ #11 = #20 = #29 = #38  registerPsk
+■ #11  registerPsk
     consumes: Fr(~?6)
     actions:  Register($?1, $?0, ~?6)
     ⤷ before #37  [Psk($?1, $?0, ~?6)]
@@ -387,21 +387,21 @@ leaf (~?n is fresh, $?n public; definitions substituted):
 ■ #9  initB
     consumes: Fr(~?4), Psk($?1, $?0, ~?6)
     ⤷ before #4  [Setup_R($?0, ~?4, $?1, ~?6)]
-■ #18 = #27  initA
+■ #18  initA
     consumes: Fr(~?11), Psk($?1, $?0, ~?6)
     ⤷ before #14  [Setup_I($?1, ~?11, $?0, ~?6)]
 ■ #37  revealPsk
     consumes: Psk($?1, $?0, ~?6)
     actions:  Reveal($?1), Reveal($?0)
     ⤷ before #36  [Out(~?6)]
-■ #14 = #23  i1Send
+■ #14  i1Send
     consumes: Setup_I($?1, ~?11, $?0, ~?6), Fr(~?14)
     actions:  Running($R, $I, pair(pair($?1, $?0), ~?14)), Fresh(~?14)
     ⤷ before #13  [Out(senc(pair($1, ~?14), ~?6))]
 ■ #36  irecv
     consumes: Out(~?6)
     ⤷ before #34  [KD(~?6)]
-■ #13 = #22  irecv
+■ #13  irecv
     consumes: Out(senc(pair($1, ~?14), ~?6))
     ⤷ before #31  [KD(senc(pair($1, ~?14), ~?6))]
     ⤷ before #3  [KD(~?14) ?]
@@ -477,10 +477,10 @@ leaf (~?n is fresh, $?n public; definitions substituted):
 ■ #8  fr
     actions:  FreshBuiltin(~?5)
     ⤷ before #7  [Fr(~?5)]
-■ #10 = #18  fr
+■ #10  fr
     actions:  FreshBuiltin(~?7)
     ⤷ before #9  [Fr(~?7)]
-■ #9 = #17  registerPsk
+■ #9  registerPsk
     consumes: Fr(~?7)
     actions:  Register($?4, $?6, ~?7)
     ⤷ before #16  [Psk($?4, $?6, ~?7)]

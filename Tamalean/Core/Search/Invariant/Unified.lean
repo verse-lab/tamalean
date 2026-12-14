@@ -928,6 +928,23 @@ theorem unified_drop {T : GTheory Sig} {x : TermMetaId} {t : Sig.GTermPattern} {
         (fun _ => GFactPattern.evalT_update_of_not_mem (Node.not_mem_metas_conclusion hnx hF))
         (fun _ => GFactPattern.evalT_update_of_not_mem (Node.not_mem_metas_premise hnx' hG)) hu⟩
 
+/-- **Dropping the equation of two slots keeps the invariant**: an observation and the nodes at an
+edge's slots are no equations of slots, and stay; and the equations of terms all stay, so a
+solution of what remains solves the context. -/
+theorem unified_dropSlot {T : GTheory Sig} {s t : TimeMetaId} {C : Ctx Sig}
+    (h : (unifiedInv T).Holds C) :
+    (unifiedInv T).Holds (C.filter fun c => !isSlotEquation s t c) := by
+  intro c hc
+  obtain ⟨h1, h2⟩ := h c (List.mem_filter.mp hc).1
+  refine ⟨fun u n hn A hA => ?_, fun u k v l he => ?_⟩
+  · obtain ⟨B, hB, hu⟩ := h1 u n hn A hA
+    exact ⟨B, mem_filter_dropSlot hB (fun _ _ h => by simp [Constraint.observed] at h),
+      fun θ hθ => hu θ (unifies_of_filter_dropSlot hθ)⟩
+  · obtain ⟨n, n', F, G, hn, hn', hF, hG, hu⟩ := h2 u k v l he
+    exact ⟨n, n', F, G, mem_filter_dropSlot hn (fun _ _ h => by cases h),
+      mem_filter_dropSlot hn' (fun _ _ h => by cases h), hF, hG,
+      fun θ hθ => hu θ (unifies_of_filter_dropSlot hθ)⟩
+
 /-- **The substitution of a definition keeps the invariant**, for every carrier: it keeps the
 defining equation, which every solution of the case solves (`unifiedIn_substitute`). -/
 theorem unified_rewrites (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
@@ -936,6 +953,7 @@ theorem unified_rewrites (registry : GRuleRegistry Sig) [RegistryCarrier registr
     (unifiedIn_substitute registry hf.equations (holds_unifiedInv.mp hu) hf.solves)
   renameSlot {_ s t} _ h := LocalInv.holds_map_slots unifiedInv_keptBySlots s t h
   drop hf h := unified_drop hf h
+  dropSlot _ h := unified_dropSlot h
 
 /-- **Every replacement keeps the invariant**: it keeps every node, edge and observation, and
 every solution of its equations solves those of its context (`ReplaceFits.solves`). -/
