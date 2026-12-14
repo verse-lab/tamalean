@@ -54,7 +54,7 @@ namespace Tamalean.Core.Refutation.Interactive.Visualize
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Refutation.Graph
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## SVG rendering (Tamarin-style boxes) -/
 
