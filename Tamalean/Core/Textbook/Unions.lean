@@ -781,7 +781,7 @@ theorem simulate_union_step {pre : GDetailedTrace Sig} {sT sT' sF : GState Sig}
         intro a ha
         obtain ⟨i, hi, rfl⟩ := List.mem_map.mp ha
         exact mem_pre_of_premise ht (GStep.mem_premise.mpr ⟨GFactPattern.K (.metaVar ⟨i⟩),
-          by simp [apply, applyRule, argPatterns]; exact ⟨i, List.mem_range.mp hi, rfl⟩,
+          by simp [apply, applyRule, argPatterns]; exact List.mem_range.mp hi,
           by simp [evalT_know]⟩) rfl
       have hconc : (⟨apply Sig f, v, T⟩ : GStep Sig).conclusion =
           {knowFact Sig (T.normTerm (.func f as))} := by
