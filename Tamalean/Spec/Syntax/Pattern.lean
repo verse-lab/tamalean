@@ -9,6 +9,14 @@ Term, fact and action patterns over metavariables (`GTermPattern`, `GFactPattern
 `GActionPattern`), their value at a valuation (`eval`), their substitution (`subst`), their
 metavariables (`metas`), and the two checks rule validity reads (`wellFormed`,
 `constructorOnly`).
+
+Each function on term patterns has a companion on lists of patterns (`evalList`, `metasList`,
+`substList`, `wellFormedList`, `constructorOnlyList`), which is `List.map`, `List.flatMap` or
+`List.all` of it (`evalList_eq`, `metasList_eq`, `substList_eq`, `wellFormedList_eq`,
+`constructorOnlyList_eq`, in `Tamalean/Spec/Syntax/Proofs/Pattern.lean`).  Lean accepts the
+recursion through the arguments of `func` as structural recursion only in this form.  Written
+with `List.map`, the function would be defined by well-founded recursion, which neither `rfl`
+nor `decide` can evaluate, and rule validity is checked by `rfl`.
 -/
 
 @[expose] public section
@@ -42,6 +50,7 @@ def eval {TSig : GTermSignature} : GTermPattern TSig → TermValuation TSig → 
   | .const s, _ => .const s
   | .func f args, tv => .func f (evalList args tv)
 
+/-- `evalList ps tv = ps.map (eval · tv)` (`evalList_eq`). -/
 def evalList {TSig : GTermSignature} :
     List (GTermPattern TSig) → TermValuation TSig → List (GTerm TSig)
   | [], _ => []
@@ -56,6 +65,7 @@ def metas {TSig : GTermSignature} : GTermPattern TSig → List TermMetaId
   | .fresh _ | .const _ => []
   | .func _ args => metasList args
 
+/-- `metasList ps = ps.flatMap metas` (`metasList_eq`). -/
 def metasList {TSig : GTermSignature} : List (GTermPattern TSig) → List TermMetaId
   | [] => []
   | p :: ps => metas p ++ metasList ps
@@ -72,6 +82,7 @@ def subst {TSig : GTermSignature} (σ : TermMetaId → GTermPattern TSig) :
   | .const s => .const s
   | .func f args => .func f (substList σ args)
 
+/-- `substList σ ps = ps.map (subst σ)` (`substList_eq`). -/
 def substList {TSig : GTermSignature} (σ : TermMetaId → GTermPattern TSig) :
     List (GTermPattern TSig) → List (GTermPattern TSig)
   | [] => []
@@ -86,6 +97,7 @@ def wellFormed {TSig : GTermSignature} : GTermPattern TSig → Bool
   | .metaVar _ | .fresh _ | .const _ => true
   | .func f args => args.length == TSig.funArity f && wellFormedList args
 
+/-- `wellFormedList ps = ps.all wellFormed` (`wellFormedList_eq`). -/
 def wellFormedList {TSig : GTermSignature} : List (GTermPattern TSig) → Bool
   | [] => true
   | p :: ps => wellFormed p && wellFormedList ps
@@ -101,6 +113,7 @@ def constructorOnly {TSig : GTermSignature} : GTermPattern TSig → Bool
   | .metaVar _ | .fresh _ | .const _ => true
   | .func f args => !TSig.isDestructor f && constructorOnlyList args
 
+/-- `constructorOnlyList ps = ps.all constructorOnly` (`constructorOnlyList_eq`). -/
 def constructorOnlyList {TSig : GTermSignature} : List (GTermPattern TSig) → Bool
   | [] => true
   | p :: ps => constructorOnly p && constructorOnlyList ps

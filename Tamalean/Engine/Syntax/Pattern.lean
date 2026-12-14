@@ -134,12 +134,6 @@ end
 -- Evaluation
 -- ----------------------------------------------------------------------------
 
-@[simp] theorem evalList_eq (ps : List (GTermPattern TSig)) (tv : TermValuation TSig) :
-    evalList ps tv = ps.map (eval · tv) := by
-  induction ps with
-  | nil => rfl
-  | cons p ps ih => simp [evalList, ih]
-
 @[simp] theorem eval_metaVar (id : TermMetaId) (tv : TermValuation TSig) :
     (metaVar (TSig := TSig) id).eval tv = tv id := rfl
 
@@ -199,12 +193,6 @@ instance (p : GTermPattern TSig) (bound : TermMetaId) : Decidable (p.metaLt boun
 -- ----------------------------------------------------------------------------
 -- Substitution
 -- ----------------------------------------------------------------------------
-
-@[simp] theorem substList_eq (σ : TermMetaId → GTermPattern TSig)
-    (ps : List (GTermPattern TSig)) : substList σ ps = ps.map (subst σ) := by
-  induction ps with
-  | nil => rfl
-  | cons p ps ih => simp [substList, ih]
 
 @[simp] theorem subst_metaVar (σ : TermMetaId → GTermPattern TSig) (id : TermMetaId) :
     (metaVar (TSig := TSig) id).subst σ = σ id := rfl
@@ -299,12 +287,6 @@ theorem replaceP_eval {tv : TermValuation TSig} {src dst : GTermPattern TSig}
 @[simp] theorem wellFormed_fresh (n : Nat) : (fresh (TSig := TSig) n).wellFormed = true := rfl
 
 @[simp] theorem wellFormed_const (s : String) : (const (TSig := TSig) s).wellFormed = true := rfl
-
-@[simp] theorem constructorOnlyList_eq (ps : List (GTermPattern TSig)) :
-    constructorOnlyList ps = ps.all constructorOnly := by
-  induction ps with
-  | nil => rfl
-  | cons p ps ih => simp [constructorOnlyList, ih]
 
 @[simp] theorem constructorOnly_metaVar (id : TermMetaId) :
     (metaVar (TSig := TSig) id).constructorOnly = true := rfl
