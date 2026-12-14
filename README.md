@@ -141,9 +141,9 @@ as Tamarin does. The `.spthy` reader also rejects what it cannot represent: diff
 equivalence lemmas, `last`, predicates, macros, processes, the nat sort, a lemma that quantifies
 over fresh or public names or applies a destructor, a lemma that mentions `KU` or `KD` and that no
 clause of the command names (below), `rule (modulo AC)`, a builtin Tamalean lacks, and
-`#include`. It skips proof scripts. It keeps the guidance a model gives Tamarin's proof search
-(`heuristic:`, `tactic:`, `heuristic=…`, the marks `[+]` and `[-]`) as data, `NAME.guidance`,
-which no ranking reads. `certify_theory` follows the attributes `sources` and `use_induction`
+`#include`. It skips proof scripts. The guidance a model gives Tamarin's proof search
+(`heuristic:`, `tactic:`, `heuristic=…`, the marks `[+]` and `[-]`) is read and checked, not
+used. `certify_theory` follows the attributes `sources` and `use_induction`
 (below); by hand, prove a sources lemma with `certify by_induction` and refine the source table
 with it (below). It reads `x.1` as a variable other than `x`, as Tamarin does; inside Lean, `x.1`
 is an error. The full list is in

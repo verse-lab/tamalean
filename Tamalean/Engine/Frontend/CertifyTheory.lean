@@ -44,8 +44,8 @@ the `[sources]` lemmas and their table, each unless a theorem proves it already.
 `certify_theory NAME n` gives every `certify` the fuel `n`.  With `tamalean.timing`, each
 `certify` and the table report their outcome and time, and the commands run one after the other
 (`Elab.async` off), so that each time is that of its command alone.  The model's guidance to Tamarin's search
-(`NAME.guidance`) is not read: each `certify` ranks by the model's `DefaultHeuristic`; a ranking
-that ports the guidance is given by editing the commands (`ranked_by h`).
+is not used: each `certify` ranks by the model's `DefaultHeuristic`; a ranking that ports the
+guidance is given by editing the commands (`ranked_by h`).
 -/
 
 public meta section

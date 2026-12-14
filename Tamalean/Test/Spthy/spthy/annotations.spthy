@@ -1,6 +1,6 @@
 /*
   Tamarin's fact annotations `[+]` and `[-]`, which order its proof search: a test model for
-  `tamarin_theory_file` (Tamalean/Test/Spthy/SpthyReader.lean), which skips them with a warning.
+  `tamarin_theory_file` (Tamalean/Test/Spthy/SpthyReader.lean), which skips them and says so.
 */
 theory SpthyAnnotations
 begin

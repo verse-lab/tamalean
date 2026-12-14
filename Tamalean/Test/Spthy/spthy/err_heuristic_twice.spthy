@@ -1,0 +1,13 @@
+/*
+  Two `heuristic:` lines: a theory has one default heuristic, and `tamarin-prover` rejects a second
+  ("default heuristic already defined").
+  A test model for `tamarin_theory_file` (Tamalean/Test/Spthy/Guidance.lean).
+*/
+theory ErrHeuristicTwice
+begin
+
+heuristic: s
+
+heuristic: C
+
+end
