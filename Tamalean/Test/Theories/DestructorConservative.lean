@@ -36,6 +36,10 @@ private def sig : GTermSignature where
   funName := fun f => match f with | .senc => "senc" | .sdec => "sdec" | .pair => "pair"
   funSymbols := [.senc, .sdec, .pair]
 
+/-- No symbol of the signature is a destructor (`Destructors.none`): the engine reads the
+destructors from an instance, which a model gets from its layer of destructor equations. -/
+private instance : Destructors sig := .none _
+
 private def x : GTermPattern sig := .metaVar ⟨0⟩
 
 private def y : GTermPattern sig := .metaVar ⟨1⟩
@@ -43,7 +47,7 @@ private def y : GTermPattern sig := .metaVar ⟨1⟩
 private def sdecRule : GRewriteRule sig :=
   { head := .sdec, args := [.func .senc [x, y], y], rhs := x }
 
-private def D : DestructorRules sig where
+@[instance_reducible] private def D : DestructorRules sig where
   rules := [sdecRule]
   rhs_admitted := by decide
   heads_nodup := by decide

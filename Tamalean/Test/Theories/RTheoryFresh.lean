@@ -20,7 +20,8 @@ open Tamalean.Core Tamalean.Core.Normalization
 
 section
 open Tamalean.Core.GTheory
-variable {TSig : GTermSignature} {Sig : GProtocolSignature}
+variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
+  [Destructors Sig.toGTermSignature]
 
 /-- **Tripwire**: with no rules, the strong-law rewrite carrier is the AC carrier —
 definitionally, exactly as `ofRTheory_ofAC_normTerm` is for the weak one. -/
@@ -62,6 +63,10 @@ private def sigT : GTermSignature where
   funArity := fun _ => 1
   funName := fun _ => "f"
   funSymbols := [.f, .g]
+
+/-- No symbol of the signature is a destructor (`Destructors.none`): the engine reads the
+destructors from an instance, which a model gets from its layer of destructor equations. -/
+private instance : Destructors sigT := .none _
 
 /-- A unit law `f(x, c) = x` is rejected: its right-hand side is a bare metavariable. -/
 example : Equations.noFreshCollapse

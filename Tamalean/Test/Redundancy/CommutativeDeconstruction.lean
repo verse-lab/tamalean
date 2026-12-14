@@ -66,11 +66,11 @@ rule Leak: [Fr(~n), Fr(~k)] --[Secret(~n)]-> [Out(~n), Out(~k)]
 end
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
-def vals {S : GProtocolSignature} (ts : List S.GTerm) : S.TermValuation :=
+def vals {S : GProtocolSignature} [Destructors S.toGTermSignature] (ts : List S.GTerm) : S.TermValuation :=
   fun id => ts.getD id.val (.const "undef")
 
 /-- Steps of the deconstruction rule at the second argument of one of `syms`, counted. -/
-private def secondArgument {S : GProtocolSignature} (syms : List S.FunSym)
+private def secondArgument {S : GProtocolSignature} [Destructors S.toGTermSignature] (syms : List S.FunSym)
     (dt : GDetailedTrace S) : Nat :=
   (dt.filter fun st => syms.any fun f =>
     decide (st.lawfulRule.rule = AttackerRules.kdTheoryRule S f 1)).length

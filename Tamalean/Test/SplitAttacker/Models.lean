@@ -31,7 +31,7 @@ namespace Tamalean.Test.SplitAttacker
 
 open Tamalean.Core Tamalean.Spec
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Two registries with the same equations and unions whose protocol rules are the model's give
 the model's statement: how a test model's statement is today's generated one. -/

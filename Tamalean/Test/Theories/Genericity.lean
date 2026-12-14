@@ -112,7 +112,8 @@ end Multiset
 
 /-- **The free constructors are generic**: the identity on terms without destructors, where an
 injective renaming of atoms keeps two terms apart. -/
-example (Sig : GProtocolSignature) : Normalization.Generic (GTheory.free Sig).normTerm :=
+example (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature] :
+    Normalization.Generic (GTheory.free Sig).normTerm :=
   GTheory.generic_of_normArgwise GTheory.free_normArgwise
 
 /-! ## Axioms -/

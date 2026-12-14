@@ -59,9 +59,9 @@ example : Bob_recvAndSendRule.valid .protocol = true := rfl
 the attacker's `axioms`.  The ground equation is not one of them, so it gives no deconstruction
 rule. -/
 example : axioms.length = 8 := rfl
-example : axioms.take 2 = [fstAxiom, sndAxiom] := rfl
-example : extractAxiom.rule.valid = true := rfl
-example : ex5Axiom.rule.valid = true := rfl
+example : (axioms.take 2).map (·.rule) = [fstAxiom, sndAxiom] := rfl
+example : extractAxiom.valid = true := rfl
+example : ex5Axiom.valid = true := rfl
 
 /- The leaf tactics get the DH group's lemma set: the carrier is a carrier of the DH group through
 the layer of the model's equations, the ground one among them. -/

@@ -69,7 +69,7 @@ open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty)
 
 /-- The step tags of the plan `certify` synthesizes at a refutation leaf, if it finds one, over
 the traces the criteria keep, with their data `D`. -/
-meta def synthTags {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
+meta def synthTags {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] (registry : GRuleRegistry Sig)
     [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) :
     Option (List String) :=

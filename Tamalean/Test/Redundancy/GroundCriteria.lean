@@ -355,12 +355,13 @@ theorem no_KU_c {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
       exact absurd hg (by decide)
     · rw [h] at hku
       simp only [equationRules, DestructorRules.addGround, destructors, groundRules,
-        List.mem_append, List.mem_singleton, List.mem_map] at hr
-      rcases hr with ⟨a, ha, rfl⟩ | rfl
+        List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hr
+      rcases hr with (rfl | rfl) | rfl
       · -- a destructor equation's head is a destructor, and `g` is none
-        have hall : ∀ a ∈ axioms, S.isDestructor a.rule.head = true := by decide
-        rw [← hrg, hall a ha] at hg
-        cases hg
+        rw [← hrg] at hg
+        exact absurd hg (by decide)
+      · rw [← hrg] at hg
+        exact absurd hg (by decide)
       · -- the ground equation's result, `true`, is not `fst('c')`
         rw [show verifyGroundAxiom.rhs.eval τ = verifyGroundAxiom.rhs.eval (fun _ => .const "")
           from rfl] at hku

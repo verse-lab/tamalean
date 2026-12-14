@@ -44,7 +44,6 @@ inductive Fun where
   funArity := fun _ => 1
   funName := fun f => match f with | .h => "h" | .d => "d"
   funSymbols := [.h, .d]
-  isDestructor := fun f => match f with | .h => false | .d => true
 
 @[expose] def sig : GProtocolSignature where
   toGTermSignature := tsig
@@ -57,6 +56,10 @@ inductive Fun where
   actionName := fun a => nomatch a
   deqFact := fun a _ => nomatch a
   deqAction := fun a _ => nomatch a
+
+/-- `d` is the destructor: the engine reads it from an instance (`Destructors`), which a model
+gets from its destructor equations; this test has none, and declares it. -/
+instance : Destructors sig.toGTermSignature := ⟨fun f => match f with | .h => false | .d => true⟩
 
 /-! The collapsing normalizer: `h(t) = c` for every `t`, argument-wise elsewhere.
 (Read `h` as `fun x => x ⊕ x` and `c` as `zero`.) -/

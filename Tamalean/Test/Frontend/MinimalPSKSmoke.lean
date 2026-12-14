@@ -103,8 +103,8 @@ example : registerPskRule.sideConditions =
 
 /-- The `equations:` became subterm-convergent destructor axioms in source order. -/
 example : axioms.length = 3 := rfl
-example : fstAxiom.rule.valid = true := rfl
-example : sdecAxiom.rule.valid = true := rfl
+example : fstAxiom.valid = true := rfl
+example : sdecAxiom.valid = true := rfl
 
 -- Negative: a meta not listed in params is caught
 private def badScopeRule : GProtocolRule protocolSig :=
@@ -147,10 +147,12 @@ private def badArityRule : GProtocolRule protocolSig :=
   { i1SendRule with premises := [.ProtoFact .Setup_I [.metaVar ⟨0⟩, .metaVar ⟨1⟩]] }
 example : badArityRule.wellFormed = false := rfl
 
--- Negative: protocol rules may not contain stuck terms (destructor symbols)
+-- Negative: the engine's protocol rules may not contain stuck terms (destructor symbols, the heads
+-- of the model's destructor equations); rule validity admits them, as Tamarin does
 private def badStuckRule : GProtocolRule protocolSig :=
   { i1SendRule with conclusions := [.Out (.func .fst [.metaVar ⟨0⟩])] }
 example : badStuckRule.constructorOnly = false := rfl
+example : badStuckRule.valid .protocol = true := rfl
 
 -- Negative: rewrite rules must be subterm convergent over a destructor head
 example : (GRewriteRule.mk (TSig := protocolSig.toGTermSignature)
