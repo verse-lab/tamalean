@@ -7,9 +7,8 @@ public import Tamalean.Spec.Syntax.Signature
 
 Term, fact and action patterns: terms, facts and actions over metavariables (`GTermPattern`,
 `GFactPattern`, `GActionPattern`).  The value of a term at a valuation (`GTerm.eval`), which is
-also its substitution (`GTerm.subst`), its variables (`GTerm.metas`), and the two checks rule
-validity reads (`GTerm.wellFormed`, `GTerm.constructorOnly`); and the same for facts and
-actions.
+also its substitution (`GTerm.subst`), its variables (`GTerm.metas`), and the check rule
+validity reads (`GTerm.wellFormed`); and the same for facts and actions.
 -/
 
 @[expose] public section
@@ -84,21 +83,6 @@ def wellFormedList : List (GTerm TSig V) → Bool
 
 end
 
-mutual
-
-/-- No destructor symbol occurs anywhere in the term (it cannot match or
-produce a "stuck" destructor application).  See `GTermSignature.isDestructor`
-for the stage-1 no-stuck-terms limitation this enforces. -/
-def constructorOnly : GTerm TSig V → Bool
-  | .metaVar _ | .fresh _ | .const _ => true
-  | .func f args => !TSig.isDestructor f && constructorOnlyList args
-
-def constructorOnlyList : List (GTerm TSig V) → Bool
-  | [] => true
-  | p :: ps => constructorOnly p && constructorOnlyList ps
-
-end
-
 end GTerm
 
 /-- The term patterns over a signature, `Sig.GTermPattern`: dot notation finds it for a term, an
@@ -150,11 +134,6 @@ def wellFormed : GFact Sig V → Bool
   | .ProtoFact s args =>
     args.length == Sig.factArity s && args.all GTerm.wellFormed
 
-/-- No destructor symbol occurs in any argument (no "stuck" terms). -/
-def constructorOnly : GFact Sig V → Bool
-  | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => t.constructorOnly
-  | .ProtoFact _ args => args.all GTerm.constructorOnly
-
 end GFact
 
 /-- Action patterns: actions with pattern arguments, as in a rule or a formula. -/
@@ -189,11 +168,6 @@ def wellFormed : GAction Sig V → Bool
   | .Fresh t | .K t | .KU t => t.wellFormed
   | .ProtoAction a args =>
     args.length == Sig.actionArity a && args.all GTerm.wellFormed
-
-/-- No destructor symbol occurs in any argument (no "stuck" terms). -/
-def constructorOnly : GAction Sig V → Bool
-  | .Fresh t | .K t | .KU t => t.constructorOnly
-  | .ProtoAction _ args => args.all GTerm.constructorOnly
 
 end GAction
 

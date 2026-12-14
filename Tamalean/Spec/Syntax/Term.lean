@@ -26,10 +26,6 @@ structure GTermSignature where
   /-- The enumeration is complete.  For enum-like symbol types the default
       tactic discharges this automatically. -/
   funSymbols_complete : ∀ f, f ∈ funSymbols := by (intro f; cases f <;> simp)
-  /-- Destructor symbols (`fst`, `snd`, `sdec`, …): interpreted by the
-      signature's subterm-convergent rewrite rules (`GRewriteRule`) rather than
-      free constructors. -/
-  isDestructor : FunSym → Bool := fun _ => false
 
 -- specifies that a DecidableEq instance is available for a GTermSignature by using
 -- the deqFun field, which will be derived for each GTermSignature instance.

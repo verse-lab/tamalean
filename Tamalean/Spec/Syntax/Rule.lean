@@ -127,19 +127,6 @@ def actionsProtocolOnly (rule : GProtocolRule Sig) : Bool :=
     | .ProtoAction _ _ => true
     | _ => false
 
-/-- No destructor symbol occurs in any premise/action/conclusion pattern.
-
-This is the **no-stuck-terms restriction**: destructor symbols (`fst`, `sdec`, …) are applied
-only inside rewrite rules, never in messages or facts, so a rule cannot send a "stuck" term like
-`fst(x)`.  When every rule of a registry has it (`GRuleRegistry.constructorOnlyB`), every term in
-a trace is constructor-built (`DestructorFree.lean`).  Protocol rules must have it (`valid`);
-attacker rules need not, since Tamarin's attacker applies destructor symbols too.  See
-`GTermSignature.isDestructor`. -/
-def constructorOnly (rule : GProtocolRule Sig) : Bool :=
-  rule.premises.all GFact.constructorOnly
-    && rule.actions.all GAction.constructorOnly
-    && rule.conclusions.all GFact.constructorOnly
-
 /-- Every side condition is a sort condition on a variable (`GTermCondition.onVariable`): the
 rule says that a variable is fresh or public, and nothing of a term.  Tamarin has no other side
 conditions: a sort belongs to a variable (`~x`, `$x`), and the frontend writes one condition per
@@ -150,19 +137,17 @@ def sidesOnVariables (rule : GProtocolRule Sig) : Bool :=
   rule.sideConditions.all GTermCondition.onVariable
 
 /-- Combined validity check a step must pass (by `rfl`), depending on its
-role.  Scoping and arities apply to *every* step; the no-stuck-terms restriction
-(`constructorOnly`), the protocol-only discipline on premises/conclusions/actions and side
-conditions that are sort conditions on variables (`sidesOnVariables`) apply to protocol rules,
-and are skipped for attacker rules.  Whether every rule of a registry is constructor-only is the
-registry's check (`GRuleRegistry.constructorOnlyB`). -/
+role.  Scoping and arities apply to *every* step; the protocol-only discipline on
+premises/conclusions/actions and side conditions that are sort conditions on variables
+(`sidesOnVariables`) apply to protocol rules, and are skipped for attacker rules.  A rule may apply
+any function symbol, as in Tamarin: the specification has no destructors. -/
 def valid (step : GProtocolRule Sig) (role : RuleRole) : Bool :=
   step.wellScoped
     && step.wellFormed
     && match role with
        | .attacker => true
        | .protocol =>
-         step.constructorOnly
-           && step.premisesProtocolOnly
+         step.premisesProtocolOnly
            && step.conclusionsProtocolOnly
            && step.actionsProtocolOnly
            && step.sidesOnVariables
