@@ -51,6 +51,24 @@ instance : DecidableRel (α := TermMetaId) (· < ·) :=
 deriving instance Repr, Hashable, Ord for TermMetaId
 
 -- ============================================================================
+-- Equality of patterns
+-- ============================================================================
+
+/-! The equality of terms, facts and actions is decided for every variable type `V` that has
+decidable equality.  At `V := TermMetaId` these instances name that decision directly, without an
+instance for the variables: a `decide` over many pattern equalities then takes as many instances
+as when patterns had types of their own, and instance search bounds the number of instances in a
+solution (`synthInstance.maxSize`). -/
+
+instance instDecidableEqGTermPattern (TSig : GTermSignature) : DecidableEq (GTermPattern TSig) :=
+  inferInstance
+instance instDecidableEqGFactPattern (Sig : GProtocolSignature) : DecidableEq (GFactPattern Sig) :=
+  inferInstance
+instance instDecidableEqGActionPattern (Sig : GActionSignature) :
+    DecidableEq (GActionPattern Sig) :=
+  inferInstance
+
+-- ============================================================================
 -- Term patterns
 -- ============================================================================
 

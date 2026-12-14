@@ -263,24 +263,21 @@ turns into `True`, a quantifier in the consequent, and a concrete pair. -/
 error: the seed of the lemma is the reflected seed:
   [Constraint.formula
       (NNFFormula.atom true
-        (FormulaAtom.action (GActionPattern.ProtoAction SeedShapes.Action.A [GTermPattern.metaVar { val := 0 }])
-          { val := 0 })),
+        (FormulaAtom.action (GAction.ProtoAction SeedShapes.Action.A [GTerm.metaVar { val := 0 }]) { val := 0 })),
     Constraint.formula
       (NNFFormula.atom true
-        (FormulaAtom.action (GActionPattern.ProtoAction SeedShapes.Action.B [GTermPattern.metaVar { val := 1 }])
-          { val := 0 })),
+        (FormulaAtom.action (GAction.ProtoAction SeedShapes.Action.B [GTerm.metaVar { val := 1 }]) { val := 0 })),
     Constraint.formula
-      (NNFFormula.atom true (FormulaAtom.mEq (GTermPattern.metaVar { val := 0 }) (GTermPattern.metaVar { val := 1 }))),
+      (NNFFormula.atom true (FormulaAtom.mEq (GTerm.metaVar { val := 0 }) (GTerm.metaVar { val := 1 }))),
     Constraint.formula
       (NNFFormula.tt.or
         ((NNFFormula.allT { val := 1 }
               (NNFFormula.atom false
-                (FormulaAtom.action (GActionPattern.ProtoAction SeedShapes.Action.A [GTermPattern.metaVar { val := 1 }])
+                (FormulaAtom.action (GAction.ProtoAction SeedShapes.Action.A [GTerm.metaVar { val := 1 }])
                   { val := 1 }))).or
           (NNFFormula.atom false
-            (FormulaAtom.mEq
-              (GTermPattern.func SeedShapes.Fun.pair [GTermPattern.metaVar { val := 0 }, GTermPattern.const "c"])
-              (GTermPattern.metaVar { val := 1 })))))]
+            (FormulaAtom.mEq (GTerm.func SeedShapes.Fun.pair [GTerm.metaVar { val := 0 }, GTerm.const "c"])
+              (GTerm.metaVar { val := 1 })))))]
 -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant SeedShapes.registry
@@ -295,21 +292,17 @@ observations of `A` and `B` share a slot; the negated consequent is at the slot 
 error: the seed of the lemma is the reflected seed:
   [Constraint.formula
       (NNFFormula.atom true
-        (FormulaAtom.action (GActionPattern.ProtoAction SeedShapes.Action.A [GTermPattern.metaVar { val := 0 }])
-          { val := 0 })),
+        (FormulaAtom.action (GAction.ProtoAction SeedShapes.Action.A [GTerm.metaVar { val := 0 }]) { val := 0 })),
     Constraint.formula
       (NNFFormula.atom true
-        (FormulaAtom.action (GActionPattern.ProtoAction SeedShapes.Action.B [GTermPattern.metaVar { val := 0 }])
-          { val := 0 })),
+        (FormulaAtom.action (GAction.ProtoAction SeedShapes.Action.B [GTerm.metaVar { val := 0 }]) { val := 0 })),
     Constraint.formula
       (NNFFormula.atom true
-        (FormulaAtom.action (GActionPattern.ProtoAction SeedShapes.Action.A [GTermPattern.metaVar { val := 0 }])
-          { val := 1 })),
+        (FormulaAtom.action (GAction.ProtoAction SeedShapes.Action.A [GTerm.metaVar { val := 0 }]) { val := 1 })),
     Constraint.formula (NNFFormula.atom true (FormulaAtom.tLt { val := 0 } { val := 1 })),
     Constraint.formula
       (NNFFormula.atom true
-        (FormulaAtom.action (GActionPattern.ProtoAction SeedShapes.Action.A [GTermPattern.metaVar { val := 0 }])
-          { val := 1 }))]
+        (FormulaAtom.action (GAction.ProtoAction SeedShapes.Action.A [GTerm.metaVar { val := 0 }]) { val := 1 }))]
 -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant SeedShapes.registry
@@ -323,13 +316,11 @@ example : ModuloTheory.HoldsNonRedundant SeedShapes.registry
 error: the seed of the lemma is the reflected seed:
   [Constraint.formula
       (NNFFormula.atom true
-        (FormulaAtom.action (GActionPattern.ProtoAction SeedShapes.Action.A [GTermPattern.metaVar { val := 0 }])
-          { val := 0 })),
+        (FormulaAtom.action (GAction.ProtoAction SeedShapes.Action.A [GTerm.metaVar { val := 0 }]) { val := 0 })),
     Constraint.formula
       (NNFFormula.exT { val := 1 }
         (NNFFormula.atom true
-          (FormulaAtom.action (GActionPattern.ProtoAction SeedShapes.Action.B [GTermPattern.metaVar { val := 0 }])
-            { val := 1 })))]
+          (FormulaAtom.action (GAction.ProtoAction SeedShapes.Action.B [GTerm.metaVar { val := 0 }]) { val := 1 })))]
 -/
 #guard_msgs in
 example : ModuloTheory.Holds SeedShapes.registry
@@ -344,24 +335,21 @@ error: the seed of the lemma is the reflected seed:
   [Constraint.formula
       (NNFFormula.atom true
         (FormulaAtom.action
-          (GActionPattern.ProtoAction Examples.Minimal.MinimalPSK.Action.Secret
-            [GTermPattern.metaVar { val := 0 }, GTermPattern.metaVar { val := 1 }, GTermPattern.metaVar { val := 2 }])
+          (GAction.ProtoAction Examples.Minimal.MinimalPSK.Action.Secret
+            [GTerm.metaVar { val := 0 }, GTerm.metaVar { val := 1 }, GTerm.metaVar { val := 2 }])
           { val := 0 })),
     Constraint.formula
       ((NNFFormula.exT { val := 1 }
-            (NNFFormula.atom true
-              (FormulaAtom.action (GActionPattern.K (GTermPattern.metaVar { val := 2 })) { val := 1 }))).and
+            (NNFFormula.atom true (FormulaAtom.action (GAction.K (GTerm.metaVar { val := 2 })) { val := 1 }))).and
         (NNFFormula.allM VarSort.msg { val := 3 }
           (NNFFormula.allT { val := 1 }
             ((NNFFormula.atom false
                   (FormulaAtom.action
-                    (GActionPattern.ProtoAction Examples.Minimal.MinimalPSK.Action.Reveal
-                      [GTermPattern.metaVar { val := 3 }])
+                    (GAction.ProtoAction Examples.Minimal.MinimalPSK.Action.Reveal [GTerm.metaVar { val := 3 }])
                     { val := 1 })).or
               (NNFFormula.atom false
                 (FormulaAtom.action
-                  (GActionPattern.ProtoAction Examples.Minimal.MinimalPSK.Action.Honest
-                    [GTermPattern.metaVar { val := 3 }])
+                  (GAction.ProtoAction Examples.Minimal.MinimalPSK.Action.Honest [GTerm.metaVar { val := 3 }])
                   { val := 0 }))))))]
 -/
 #guard_msgs in
@@ -405,13 +393,12 @@ info: certify: the seed of the lemma differs from the reflected seed, which the 
 The seed of the lemma:
   [Constraint.formula
       (NNFFormula.atom true
-        (FormulaAtom.action (GActionPattern.ProtoAction SeedShapes.Action.A [GTermPattern.metaVar { val := 5 }])
-          { val := 0 })),
+        (FormulaAtom.action (GAction.ProtoAction SeedShapes.Action.A [GTerm.metaVar { val := 5 }]) { val := 0 })),
     Constraint.formula NNFFormula.ff]
 The reflected seed:
   [Constraint.formula
       (NNFFormula.atom true
-        (FormulaAtom.action (GActionPattern.ProtoAction SeedShapes.Action.A [GTermPattern.const ""]) { val := 0 })),
+        (FormulaAtom.action (GAction.ProtoAction SeedShapes.Action.A [GTerm.const ""]) { val := 0 })),
     Constraint.formula NNFFormula.ff]
 ---
 warning: certify: this lemma is outside the completeness statements, which say that `certify` ends with a proof, an attack, or out of fuel:

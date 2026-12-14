@@ -153,7 +153,7 @@ example : (tamarinFormula All n #i. Fresh(n) @ #i ==> Fresh(n) @ #i : TraceFormu
 /-- The two actions are different, and the protocol's is a well-formed `ProtoAction`. -/
 example : (GAction.ProtoAction .Fresh [.fresh 3] : GAction protocolSig) ≠ GAction.Fresh (.fresh 3) :=
   by decide
-example : (GAction.ProtoAction (Sig := protocolSig) .Fresh [.fresh 3]).wellFormed = true := rfl
+example : (GAction.ProtoAction .Fresh [.fresh 3] : GAction protocolSig).wellFormed = true := rfl
 
 open Tamalean.Examples.Minimal.ExampleTraces.HappyPath in
 /-- On the happy path both occur: `fr` logs the built-in `Fresh ~3` at step 6, and `i1Send`

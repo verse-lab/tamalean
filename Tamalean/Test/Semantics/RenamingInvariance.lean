@@ -406,6 +406,7 @@ private def swapRenaming : NormalRenaming registry.theory :=
     (fun _ hf args => swap_func_ctor hf args)
     (fun t ht hnc => by
       cases t with
+      | metaVar e => exact e.elim
       | fresh n => exact ht
       | const c =>
           by_cases hc : c = "s0"

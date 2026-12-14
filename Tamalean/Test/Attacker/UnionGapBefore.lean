@@ -214,6 +214,7 @@ theorem secret_s_checker : secretFormula.Holds registry₀ := by
   have hfresh := reachable_Fr_isFresh registry₀ standard₀.1 hpreS (hpremS _ hFr)
   obtain ⟨n, hn⟩ : ∃ n, N s = .fresh n := by
     cases h : N s with
+    | metaVar e => exact e.elim
     | fresh n => exact ⟨n, rfl⟩
     | const c => rw [h] at hfresh; exact hfresh.elim
     | func f as => rw [h] at hfresh; exact hfresh.elim
