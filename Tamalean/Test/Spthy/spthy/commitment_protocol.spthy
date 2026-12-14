@@ -9,7 +9,7 @@
   Licence: GNU General Public License, version 3, the licence of the Tamarin prover.
   Changed for Tamalean (2026-12-14): the line `heuristic: I` is left out, since the reader takes
   no proof-search guidance, as the benchmark harness leaves it out.
-  SPDX-License-Identifier: GPL-3.0-only
+  SPDX-License-Identifier: GPL-3.0
 */
 
 /*

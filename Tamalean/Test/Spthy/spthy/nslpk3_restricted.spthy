@@ -15,7 +15,7 @@
   Licence: GNU General Public License, version 3, the licence of the Tamarin prover.
   Changed for Tamalean (2026-12-14): the sources lemma `types` is part of the model, the rule
   `Inject` and the restriction `NoInject` are added, and the comments are left out.
-  SPDX-License-Identifier: GPL-3.0-only
+  SPDX-License-Identifier: GPL-3.0
 */
 
 theory NSLPK3Restricted
