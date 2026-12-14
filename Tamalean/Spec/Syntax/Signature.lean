@@ -6,17 +6,15 @@ public import Tamalean.Spec.Syntax.Term
 # Protocol signatures, facts and actions
 
 The vocabularies of a protocol (`GActionSignature`, `GFactSignature`, `GProtocolSignature`), its
-facts (`GFact`) with their persistence, and its actions (`GAction`).  Moved from
-`Engine/Syntax/Signature.lean`, which keeps the rest.
+facts (`GFact`) with their persistence, and its actions (`GAction`).
 -/
 
 @[expose] public section
 
 namespace Tamalean.Core
 
-/-- The observable vocabulary shared by protocol models that differ only in
-their state-fact vocabulary. Interface transformations reuse this structure
-definitionally, so their ground action traces have the same Lean type. -/
+/-- Vocabulary for actions, which is the sole dependency of a protocol's
+observable trace. -/
 structure GActionSignature extends GTermSignature where
   -- protocol-specific actions
   ActionSym : Type
@@ -29,17 +27,11 @@ structure GFactSignature extends GActionSignature where
   FactSym : Type
   factArity : FactSym → Nat
   persistent : FactSym → Bool
-  /-- Display name, also used by DSL/server layers later. -/
   factName : FactSym → String
   [deqFact : DecidableEq FactSym]
 
-/-- A protocol's vocabulary: observable terms and actions (via
-`GActionSignature`) plus state-fact symbols.
-
-The symbol types are typically small enums defined by the protocol author.
-`persistent` classifies state facts as Tamarin's `!`-facts (checked, not
-consumed, by premises); built-in facts have fixed persistence (`KD`/`KU`
-persistent, `In`/`Out`/`Fr` linear). -/
+/-- A protocol's vocabulary: terms (`GTermSignature`),
+actions (`GActionSignature`), and facts (`GFactSignature`). -/
 structure GProtocolSignature extends GActionSignature, GFactSignature
 
 instance : Coe GProtocolSignature GActionSignature :=
@@ -67,12 +59,7 @@ inductive GFact (Sig : GProtocolSignature) where
   | Fr : Sig.GTerm → GFact Sig
   | KD : Sig.GTerm → GFact Sig
   | KU : Sig.GTerm → GFact Sig
-  /-- The knowledge of the textbook attacker (`Tamalean/Core/Textbook/`), the `K` of the message
-  deduction rules `MD` of Tamarin's publications (Tamarin's implementation has no such fact): one
-  persistent fact for everything the attacker knows.  The split attacker of the lower layers
-  never has it: its knowledge is `KD` and `KU`, no rule of its registries concludes `K`
-  (`GRuleRegistry.noKB`), and so no state of their traces holds one
-  (`GRuleRegistry.noK_of_reachable`). -/
+  /-- The knowledge of the textbook attacker. (We do not distinguish between `KD` and `KU` facts.) -/
   | K : Sig.GTerm → GFact Sig
   | ProtoFact : (s : Sig.FactSym) → (args : List Sig.GTerm) → GFact Sig
   deriving DecidableEq
@@ -81,8 +68,7 @@ namespace GFact
 
 variable {Sig : GProtocolSignature}
 
-/-- Persistent facts (Tamarin's `!` prefix) are only checked (not consumed) in
-premises and have multiplicity at most 1 in the state. -/
+/-- Persistent facts (Tamarin's `!` prefix). -/
 def isPersistent : GFact Sig → Bool
   | .KD _ => true
   | .KU _ => true
@@ -92,12 +78,9 @@ def isPersistent : GFact Sig → Bool
 
 end GFact
 
-/-- An action fact (trace label) over an action signature: framework built-ins
+/-- An action fact over an action signature: framework built-ins
 plus the protocol's action facts. -/
 inductive GAction (Sig : GActionSignature) where
-  /-- The built-in freshness action, logged by the attacker's `fr` rule alone
-  (`AttackerRules.fr`).  Distinct from every protocol action, a model's own `Fresh`
-  included. -/
   | Fresh : Sig.GTerm → GAction Sig
   | K : Sig.GTerm → GAction Sig
   | KU : Sig.GTerm → GAction Sig

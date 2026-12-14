@@ -16,9 +16,7 @@ files under `Tamalean/Spec/Proofs/` and `Tamalean/Spec/Syntax/Proofs/`: they hol
 
 A lemma will be stated over a model, as `model.Holds φ` or `model.Sat ψ`.  The model is here:
 its data in `Tamalean/Spec/Syntax/Model.lean`, its traces and statements in
-`Tamalean/Spec/Model.lean`.  The engine's split attacker stays outside: `GRuleRegistry`, the
-textbook attacker's registry `GRuleRegistry.textbook` and `ModuloTheory` are engine code, and
-`scripts/guards/SpecClosure.lean` fails when a module here declares one of them.
+`Tamalean/Spec/Model.lean`.
 
 Two libraries, one folder: `Tamalean.Spec.Syntax` (`Tamalean/Spec/Syntax/`, what the semantics is
 about, without Mathlib) and this one (the semantics, over Mathlib's multisets and sets).  Neither

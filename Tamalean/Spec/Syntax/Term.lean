@@ -5,7 +5,7 @@ module
 
 A protocol's function symbols with their arities (`GTermSignature`), and terms over them
 (`GTerm`): fresh names, public names and applications.  `GTerm.IsFresh` and `GTerm.IsConst` say
-which sort a term has.  Moved from `Engine/Syntax/Term.lean`, which keeps the rest.
+which sort a term has.
 -/
 
 @[expose] public section
@@ -28,20 +28,7 @@ structure GTermSignature where
   funSymbols_complete : ∀ f, f ∈ funSymbols := by (intro f; cases f <;> simp)
   /-- Destructor symbols (`fst`, `snd`, `sdec`, …): interpreted by the
       signature's subterm-convergent rewrite rules (`GRewriteRule`) rather than
-      free constructors.
-
-      Destructor symbols may not occur in any premise, action or conclusion
-      pattern of a protocol rule (`GProtocolRule.valid`), nor of the default
-      attacker's rules: the attacker's deduction steps are generated from the
-      rewrite rules.  A term like `fst(x)` with `x` no pair is "stuck", and
-      protocols cannot send stuck terms.  Lemmas are stated modulo the
-      equations (`Core/ModuloE/QuotientSemantics.lean`); in a registry whose
-      every rule is constructor-only (`GRuleRegistry.constructorOnlyB`) no term
-      of a trace over normal forms contains a destructor, though over
-      Diffie–Hellman or xor a constructor term need not be a normal form.  The
-      textbook attacker, against which lemmas are stated
-      (`GRuleRegistry.textbook`, in the proof library), applies every function
-      symbol, destructors included, and can build stuck terms. -/
+      free constructors. -/
   isDestructor : FunSym → Bool := fun _ => false
 
 -- specifies that a DecidableEq instance is available for a GTermSignature by using
