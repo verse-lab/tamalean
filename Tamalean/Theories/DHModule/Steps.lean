@@ -43,9 +43,9 @@ variable (S : Symbols TSig)
 are the first two declarations of `acSpec S`, and its rules come first among the rules. -/
 theorem dhrEqs_subset : DHRing.eqs S.toDHRing ⊆ eqs S := by
   intro e he
-  simp only [DHRing.eqs, DHRing.acSpec, AC.ACSpec.equations, List.flatMap_cons, List.flatMap_nil,
+  simp only [DHRing.eqs_eq, DHRing.acSpec, AC.ACSpec.equations, List.flatMap_cons, List.flatMap_nil,
     List.append_nil, List.mem_append] at he
-  simp only [eqs, rules, acSpec, AC.ACSpec.equations, List.flatMap_cons, List.flatMap_nil,
+  simp only [eqs_eq, rules, acSpec, AC.ACSpec.equations, List.flatMap_cons, List.flatMap_nil,
     List.append_nil, List.mem_append]
   rcases he with (he | he) | he
   · exact Or.inl (Or.inl he)
@@ -61,7 +61,7 @@ theorem hasACU_gmult : ACU.HasACU (eqs S) S.gmult S.neutral where
   ac := fun e he => by
     simp only [AC.acSpec₁, AC.ACSpec.equations, List.flatMap_cons, List.flatMap_nil,
       List.append_nil] at he
-    simp only [eqs, acSpec, AC.ACSpec.equations, List.flatMap_cons, List.flatMap_nil,
+    simp only [eqs_eq, acSpec, AC.ACSpec.equations, List.flatMap_cons, List.flatMap_nil,
       List.append_nil, List.mem_append]
     exact Or.inl (Or.inr (Or.inr he))
   unit := List.mem_append_right _ (List.mem_append_right _ (by simp [modRules, ACU.unitEq]))

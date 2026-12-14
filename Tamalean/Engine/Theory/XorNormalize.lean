@@ -41,6 +41,10 @@ open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 
 variable {TSig : GTermSignature}
 
+/-- The xor equations in the form of the engine's AC declarations. -/
+theorem xorEqs_eq (xr zr : TSig.FunSym) :
+    xorEqs xr zr = (AC.acSpec₁ xr).equations ++ xorRules xr zr := rfl
+
 /-- The `zero` of xor: the 0-ary application of `zr`. -/
 def zeroT (zr : TSig.FunSym) : GTerm TSig := .func zr []
 

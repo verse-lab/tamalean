@@ -1,7 +1,6 @@
 module
 
 public import Tamalean.Spec.Syntax.Theories.ExpRing
-public import Tamalean.Spec.Syntax.Proofs.Theories.DHRing
 
 /-!
 # The equations of Diffie–Hellman over an exponent ring
@@ -46,11 +45,6 @@ def Symbols.toRing {TSig : GTermSignature} (S : Symbols TSig) : ExpRing.Symbols 
   one := S.one
   distinct := S.distinct.sublist (List.sublist_append_left _ [S.exp, S.neutral])
 
-/-- AC for `add` and for `mult`. -/
-def acSpec {TSig : GTermSignature} (S : Symbols TSig) : AC.ACSpec TSig where
-  decls := [⟨S.add⟩, ⟨S.mult⟩]
-  decls_nodup := acSpec_decls_nodup S.distinct
-
 /-- The four rules of exponentiation. -/
 def expRules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   [ -- exp(x, one) = x
@@ -74,6 +68,6 @@ def rules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
 
 /-- **The theory**: AC for `add` and `mult`, then the eight rules. -/
 def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
-  (acSpec S).equations ++ rules S
+  AC.equations S.add ++ AC.equations S.mult ++ rules S
 
 end Tamalean.Theories.DHRing

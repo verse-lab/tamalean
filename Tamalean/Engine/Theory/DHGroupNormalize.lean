@@ -71,6 +71,9 @@ open Tamalean.Theories.Xor (encode)
 
 variable {TSig : GTermSignature}
 
+/-- The theory's equations in the form of the engine's AC declarations. -/
+theorem eqs_eq (S : Symbols TSig) : eqs S = (AC.acSpec₁ S.mult).equations ++ rules S := rfl
+
 /-- The DH monoid's four symbols, inside a DH group signature. -/
 def Symbols.toMonoid (S : Symbols TSig) : DHMonoid.Symbols TSig where
   exp := S.exp

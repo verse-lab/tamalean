@@ -75,7 +75,7 @@ def equations {TSig : GTermSignature} : Model.Builtin TSig → Equations TSig
   | .diffieHellman S => Theories.DHGroup.eqs S
   | .diffieHellmanAdditive S => Theories.DHModule.eqs S
   | .xor x z => Theories.Xor.xorEqs x z
-  | .multiset S => (AC.acSpec₁ S.mun).equations
+  | .multiset S => AC.equations S.mun
 
 /-- **The unions the attacker takes apart**: multiset union's.  No equation can say that a symbol
 is a union, so the builtin names it. -/

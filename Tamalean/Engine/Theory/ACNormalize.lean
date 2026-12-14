@@ -45,6 +45,45 @@ variable {TSig : GTermSignature}
 
 /-! ## Declarations -/
 
+/-- One **spine declaration**: an associative-commutative function symbol, whose nested
+occurrences are flattened into an ordered bag. -/
+structure SpineDecl (TSig : GTermSignature) where
+  /-- the declared symbol -/
+  head : TSig.FunSym
+
+/-- A **spine theory**: finitely many declarations, at most one per symbol. -/
+structure ACSpec (TSig : GTermSignature) where
+  /-- the declarations -/
+  decls : List (SpineDecl TSig)
+  /-- at most one declaration per symbol -/
+  decls_nodup : decls.Pairwise (fun a b => a.head ≠ b.head)
+
+/-- The equations one declaration denotes: the reordering equation of `Spine`
+(`f(f(x,y),z) = f(f(x,z),y)`) and commutativity, which are the specification's `AC.equations`
+(`acSpec₁_equations`). -/
+def SpineDecl.equations (d : SpineDecl TSig) : Equations TSig :=
+  Spine.swapEq d.head ++
+    [((.func d.head [.metaVar ⟨0⟩, .metaVar ⟨1⟩] : GTermPattern TSig),
+      (.func d.head [.metaVar ⟨1⟩, .metaVar ⟨0⟩] : GTermPattern TSig))]
+
+/-- The theory a specification denotes. -/
+def ACSpec.equations (A : ACSpec TSig) : Equations TSig :=
+  A.decls.flatMap SpineDecl.equations
+
+/-- One AC symbol. -/
+def acSpec₁ (f : TSig.FunSym) : ACSpec TSig where
+  decls := [⟨f⟩]
+  decls_nodup := by simp
+
+/-- One AC symbol's specification denotes `AC.equations`. -/
+theorem acSpec₁_equations (f : TSig.FunSym) : (acSpec₁ f).equations = AC.equations f := rfl
+
+/-- `AC.equations` is the reordering equation, then commutativity. -/
+theorem equations_eq_swapEq (f : TSig.FunSym) :
+    AC.equations f = Spine.swapEq f ++
+      [((.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩] : GTermPattern TSig),
+        (.func f [.metaVar ⟨1⟩, .metaVar ⟨0⟩] : GTermPattern TSig))] := rfl
+
 /-- The declaration governing `f`, if any. -/
 def ACSpec.declFor (A : ACSpec TSig) (f : TSig.FunSym) : Option (SpineDecl TSig) :=
   A.decls.find? (fun d => d.head = f)

@@ -85,6 +85,6 @@ def rules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
 
 /-- **The DH group theory**: AC for `mult`, then Tamarin's thirteen rules. -/
 def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
-  (AC.acSpec₁ S.mult).equations ++ rules S
+  AC.equations S.mult ++ rules S
 
 end Tamalean.Theories.DHGroup

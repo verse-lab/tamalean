@@ -565,11 +565,10 @@ section Agree
 variable (S : Symbols TSig)
 
 private theorem acSpec₁_equations (f : TSig.FunSym) :
-    (AC.acSpec₁ f).equations =
+    AC.equations f =
       Spine.swapEq f ++
         [((GTermPattern.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩] : GTermPattern TSig),
-          (GTermPattern.func f [.metaVar ⟨1⟩, .metaVar ⟨0⟩] : GTermPattern TSig))] := by
-  simp [AC.ACSpec.equations, AC.acSpec₁, AC.SpineDecl.equations]
+          (GTermPattern.func f [.metaVar ⟨1⟩, .metaVar ⟨0⟩] : GTermPattern TSig))] := rfl
 
 /-- **The tower rule on normal forms**, the group instance of the monoid's generic
 `expTop_tower`: the product is associative on all terms and has `one` as a two-sided

@@ -598,11 +598,10 @@ section Agree
 variable (S : Symbols TSig)
 
 private theorem acSpec₁_equations (f : TSig.FunSym) :
-    (AC.acSpec₁ f).equations =
+    AC.equations f =
       Spine.swapEq f ++
         [((GTermPattern.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩] : GTermPattern TSig),
-          (GTermPattern.func f [.metaVar ⟨1⟩, .metaVar ⟨0⟩] : GTermPattern TSig))] := by
-  simp [AC.ACSpec.equations, AC.acSpec₁, AC.SpineDecl.equations]
+          (GTermPattern.func f [.metaVar ⟨1⟩, .metaVar ⟨0⟩] : GTermPattern TSig))] := rfl
 
 /-- **The tower rule on normal forms**, the monoid instance of `expTop_tower`. -/
 theorem expTop_tower_canon {X Y Z : GTerm TSig} (hX : Canon S X) (hY : Canon S Y)

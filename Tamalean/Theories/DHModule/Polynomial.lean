@@ -244,20 +244,19 @@ theorem gden_norm_exp (b e : GTerm TSig) :
 theorem gden_norm_neutral : gden S (norm (top S) (.func S.neutral [])) = 0 := gden_neutral
 
 private theorem acSpec₁_equations (f : TSig.FunSym) :
-    (AC.acSpec₁ f).equations =
+    AC.equations f =
       Spine.swapEq f ++
         [((GTermPattern.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩] : GTermPattern TSig),
-          (GTermPattern.func f [.metaVar ⟨1⟩, .metaVar ⟨0⟩] : GTermPattern TSig))] := by
-  simp [AC.ACSpec.equations, AC.acSpec₁, AC.SpineDecl.equations]
+          (GTermPattern.func f [.metaVar ⟨1⟩, .metaVar ⟨0⟩] : GTermPattern TSig))] := rfl
 
 /-- Every equation is one of the ring's, or one of AC for `gmult`, exponentiation's or the
 module's. -/
 theorem mem_eqs {e : GTermPattern TSig × GTermPattern TSig} (h : e ∈ eqs S) :
     e ∈ ExpRing.eqs S.toRing ∨ e ∈ (AC.acSpec₁ S.gmult).equations ++ DHRing.expRules S.toDHRing ++
       modRules S := by
-  simp only [eqs, rules, DHRing.rules, acSpec, AC.ACSpec.equations, List.flatMap_cons,
+  simp only [eqs_eq, rules, DHRing.rules, acSpec, AC.ACSpec.equations, List.flatMap_cons,
     List.flatMap_nil, List.append_nil, List.mem_append] at h
-  simp only [ExpRing.eqs, AC.ACSpec.equations, AC.acSpec₁, List.flatMap_cons, List.flatMap_nil,
+  simp only [ExpRing.eqs_eq, AC.ACSpec.equations, AC.acSpec₁, List.flatMap_cons, List.flatMap_nil,
     List.append_nil, List.mem_append]
   rcases h with (h | h | h) | (h | h) | h
   · exact Or.inl (Or.inl (Or.inl h))
@@ -290,7 +289,7 @@ theorem module_agree :
       modRules S → ∀ tv, norm (top S) (lhs.eval tv) = norm (top S) (rhs.eval tv) := by
   intro lhs rhs hmem tv
   refine gden_injective (isGrp_norm S _) (isGrp_norm S _) ?_
-  rw [acSpec₁_equations] at hmem
+  rw [AC.acSpec₁_equations, acSpec₁_equations] at hmem
   simp only [Spine.swapEq, DHRing.expRules, modRules, List.cons_append, List.nil_append,
     List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hmem
   rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |

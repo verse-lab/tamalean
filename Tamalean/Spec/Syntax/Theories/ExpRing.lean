@@ -50,6 +50,6 @@ def rules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
 
 /-- **The exponent ring theory**: AC for `add`, AC for `mult`, then the four rules. -/
 def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
-  (AC.acSpec₁ S.add).equations ++ (AC.acSpec₁ S.mult).equations ++ rules S
+  AC.equations S.add ++ AC.equations S.mult ++ rules S
 
 end Tamalean.Theories.ExpRing

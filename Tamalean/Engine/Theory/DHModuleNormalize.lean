@@ -64,6 +64,26 @@ open Tamalean.Theories.DHGroup (gmul)
 
 variable {TSig : GTermSignature}
 
+/-- Distinct `add`, `mult` and `gmult` give an AC specification with one declaration per
+symbol. -/
+theorem acSpec_decls_nodup {add neg zero mult one exp neutral gmult : TSig.FunSym}
+    (distinct : [add, neg, zero, mult, one, exp, neutral, gmult].Nodup) :
+    ([⟨add⟩, ⟨mult⟩, ⟨gmult⟩] : List (AC.SpineDecl TSig)).Pairwise
+      (fun a b => a.head ≠ b.head) := by
+    have h := distinct
+    simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or] at h
+    simp only [List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
+      forall_eq, ne_eq, List.Pairwise.nil, and_true, false_imp_iff, implies_true]
+    exact ⟨⟨h.1.2.2.1, h.1.2.2.2.2.2.2⟩, h.2.2.2.1.2.2.2⟩
+
+/-- AC for `add`, `mult` and `gmult`, as the engine's AC declarations. -/
+def acSpec (S : Symbols TSig) : AC.ACSpec TSig where
+  decls := [⟨S.add⟩, ⟨S.mult⟩, ⟨S.gmult⟩]
+  decls_nodup := acSpec_decls_nodup S.distinct
+
+/-- The theory's equations in the form of the engine's AC declarations. -/
+theorem eqs_eq (S : Symbols TSig) : eqs S = (acSpec S).equations ++ rules S := rfl
+
 /-- The exponent ring's five symbols. -/
 abbrev Symbols.toRing (S : Symbols TSig) : ExpRing.Symbols TSig := S.toDHRing.toRing
 

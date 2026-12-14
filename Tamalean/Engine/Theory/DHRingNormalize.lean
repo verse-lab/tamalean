@@ -59,6 +59,21 @@ open Tamalean.Core Tamalean.Core.Normalization
 
 variable {TSig : GTermSignature}
 
+/-- Distinct `add` and `mult` give an AC specification with one declaration per symbol. -/
+theorem acSpec_decls_nodup {add neg zero mult one exp neutral : TSig.FunSym}
+    (distinct : [add, neg, zero, mult, one, exp, neutral].Nodup) :
+    ([⟨add⟩, ⟨mult⟩] : List (AC.SpineDecl TSig)).Pairwise (fun a b => a.head ≠ b.head) :=
+  List.pairwise_pair.mpr
+    ((List.pairwise_cons.mp distinct).1 mult (by simp))
+
+/-- AC for `add` and for `mult`, as the engine's AC declarations. -/
+def acSpec (S : Symbols TSig) : AC.ACSpec TSig where
+  decls := [⟨S.add⟩, ⟨S.mult⟩]
+  decls_nodup := acSpec_decls_nodup S.distinct
+
+/-- The theory's equations in the form of the engine's AC declarations. -/
+theorem eqs_eq (S : Symbols TSig) : eqs S = (acSpec S).equations ++ rules S := rfl
+
 /-- **The exponentiation layer.**  `exp(b, zero) ↦ DH-neutral`; otherwise the DH monoid's layer
 over the ring's product. -/
 def expTop (S : Symbols TSig) (b e : GTerm TSig) : GTerm TSig :=

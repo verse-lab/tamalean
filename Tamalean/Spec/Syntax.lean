@@ -7,8 +7,8 @@ public import Tamalean.Spec.Syntax.Rule
 public import Tamalean.Spec.Syntax.Formula
 public import Tamalean.Spec.Syntax.Attacker
 public import Tamalean.Spec.Syntax.Equations
-public import Tamalean.Spec.Syntax.Theories.Spine
 public import Tamalean.Spec.Syntax.Theories.AC
+public import Tamalean.Spec.Syntax.Proofs.Theories.AC
 public import Tamalean.Spec.Syntax.Theories.Xor
 public import Tamalean.Spec.Syntax.Theories.DHMonoid
 public import Tamalean.Spec.Syntax.Theories.DHGroup

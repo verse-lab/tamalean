@@ -54,6 +54,9 @@ open Tamalean.Theories.Xor (xflat encode)
 
 variable {TSig : GTermSignature}
 
+/-- The theory's equations in the form of the engine's AC declarations. -/
+theorem eqs_eq (S : Symbols TSig) : eqs S = (AC.acSpec₁ S.mult).equations ++ rules S := rfl
+
 /-- **The exponent product**: the sorted multiset union of the two arguments' atoms,
 `one` dropped, rebuilt as a left comb (`one` when empty). -/
 def mulN (mult one : TSig.FunSym) (a b : GTerm TSig) : GTerm TSig :=

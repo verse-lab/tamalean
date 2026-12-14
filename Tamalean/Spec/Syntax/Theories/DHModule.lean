@@ -1,7 +1,6 @@
 module
 
 public import Tamalean.Spec.Syntax.Theories.DHRing
-public import Tamalean.Spec.Syntax.Proofs.Theories.DHModule
 
 /-!
 # The equations of the Diffie–Hellman module
@@ -51,11 +50,6 @@ abbrev Symbols.toDHRing {TSig : GTermSignature} (S : Symbols TSig) : DHRing.Symb
   neutral := S.neutral
   distinct := S.distinct.sublist (List.sublist_append_left _ [S.gmult])
 
-/-- AC for `add`, `mult` and `gmult`. -/
-def acSpec {TSig : GTermSignature} (S : Symbols TSig) : AC.ACSpec TSig where
-  decls := [⟨S.add⟩, ⟨S.mult⟩, ⟨S.gmult⟩]
-  decls_nodup := acSpec_decls_nodup S.distinct
-
 /-- The three rules of the module besides those of exponentiation over the ring. -/
 def modRules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   [ -- exp(gmult(x, y), z) = gmult(exp(x, z), exp(y, z))
@@ -76,6 +70,6 @@ def rules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
 
 /-- **The theory**: AC for `add`, `mult` and `gmult`, then the eleven rules. -/
 def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
-  (acSpec S).equations ++ rules S
+  AC.equations S.add ++ AC.equations S.mult ++ AC.equations S.gmult ++ rules S
 
 end Tamalean.Theories.DHModule
