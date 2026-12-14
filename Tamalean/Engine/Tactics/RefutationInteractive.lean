@@ -963,7 +963,7 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
   | .splitAtoms l r => do
       return mkAppN (mkConst ``Reduction.splitAtoms) #[sc.sig, ← patE sc l, ← patE sc r]
   | .instantiate φ σ ρ => do
-      let patTy := mkApp (mkConst ``GProtocolSignature.GTermPattern) sc.sig
+      let patTy := mkApp (mkConst ``GTermSignature.GTermPattern) sc.tsig
       let bindTy := mkApp2 (mkConst ``Prod [0, 0]) (mkConst ``TermMetaId) patTy
       let slotTy := mkApp2 (mkConst ``Prod [0, 0]) (mkConst ``TimeMetaId) (mkConst ``TimeMetaId)
       let σE ← σ.mapM fun (m, p) => do

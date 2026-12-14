@@ -247,7 +247,7 @@ theorem rtheory_equations_inTheory :
       List.append_nil, AC.SpineDecl.equations, Spine.swapEq, List.mem_append,
       List.mem_singleton] at he
     rcases he with rfl | rfl <;> simp [patInTheory, patInTheoryList, hmul]
-  · simp only [rules, List.mem_cons, List.not_mem_nil, or_false] at he
+  · simp only [eqsWithoutAC, List.mem_cons, List.not_mem_nil, or_false] at he
     rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
       simp [patInTheory, patInTheoryList, hexp, hmul, hinv, hone, hneu]
 

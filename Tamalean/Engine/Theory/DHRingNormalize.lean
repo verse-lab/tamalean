@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Engine.Theory.ExpRingNormalize
+public import Tamalean.Spec.Syntax.Theories.DHRing
 
 @[expose] public section
 
@@ -23,7 +24,7 @@ elements: `exp(x, y + z)` and `exp(x, y) * exp(x, z)` are different terms (the l
 product of two exponentiations, two ring atoms).
 
 `eqs S` is AC for `+` and `*` (`acSpec S`, one specification with two declarations), the ring's four
-rules (`ExpRing.rules`), then the four `exp` rules, in this order.
+rules (`ExpRing.eqsWithoutAC`), then the four `exp` rules, in this order.
 
 The seven symbols are bundled with their distinctness (`Symbols`), which a concrete signature
 discharges by `decide`.  `zero`, `one` and `DH-neutral` are **0-ary function symbols**.  Terms are
@@ -58,34 +59,20 @@ open Tamalean.Core Tamalean.Core.Normalization
 
 variable {TSig : GTermSignature}
 
-/-- The seven symbols: the exponent ring's five, exponentiation and `DH-neutral`, and their
-distinctness (`by decide` at a concrete signature). -/
-structure Symbols (TSig : GTermSignature) where
-  /-- exponent addition, binary, associative-commutative -/
-  add : TSig.FunSym
-  /-- the additive inverse, unary -/
-  neg : TSig.FunSym
-  /-- the unit of `add`, 0-ary -/
-  zero : TSig.FunSym
-  /-- exponent multiplication, binary, associative-commutative -/
-  mult : TSig.FunSym
-  /-- the unit of `mult`, 0-ary -/
-  one : TSig.FunSym
-  /-- exponentiation, binary -/
-  exp : TSig.FunSym
-  /-- `DH-neutral`, the group's unit, 0-ary -/
-  neutral : TSig.FunSym
-  /-- the seven symbols are pairwise distinct -/
-  distinct : [add, neg, zero, mult, one, exp, neutral].Nodup
+/-- Distinct `add` and `mult` give an AC specification with one declaration per symbol. -/
+theorem acSpec_decls_nodup {add neg zero mult one exp neutral : TSig.FunSym}
+    (distinct : [add, neg, zero, mult, one, exp, neutral].Nodup) :
+    ([⟨add⟩, ⟨mult⟩] : List (AC.SpineDecl TSig)).Pairwise (fun a b => a.head ≠ b.head) :=
+  List.pairwise_pair.mpr
+    ((List.pairwise_cons.mp distinct).1 mult (by simp))
 
-/-- The exponent ring's five symbols. -/
-def Symbols.toRing (S : Symbols TSig) : ExpRing.Symbols TSig where
-  add := S.add
-  neg := S.neg
-  zero := S.zero
-  mult := S.mult
-  one := S.one
-  distinct := S.distinct.sublist (List.sublist_append_left _ [S.exp, S.neutral])
+/-- AC for `add` and for `mult`, as the engine's AC declarations. -/
+def acSpec (S : Symbols TSig) : AC.ACSpec TSig where
+  decls := [⟨S.add⟩, ⟨S.mult⟩]
+  decls_nodup := acSpec_decls_nodup S.distinct
+
+/-- The theory's equations in the form of the engine's AC declarations. -/
+theorem eqs_eq (S : Symbols TSig) : eqs S = (acSpec S).equations ++ eqsWithoutAC S := rfl
 
 /-- **The exponentiation layer.**  `exp(b, zero) ↦ DH-neutral`; otherwise the DH monoid's layer
 over the ring's product. -/
@@ -102,37 +89,6 @@ exponent ring's constructor. -/
 
 /-- **The normalizer.** -/
 def dhrNorm (S : Symbols TSig) : GTerm TSig → GTerm TSig := norm (top S)
-
-/-- AC for `add` and for `mult`: one specification, two declarations. -/
-def acSpec (S : Symbols TSig) : AC.ACSpec TSig where
-  decls := [⟨S.add⟩, ⟨S.mult⟩]
-  decls_nodup := List.pairwise_pair.mpr
-    ((List.pairwise_cons.mp S.distinct).1 S.mult (by simp))
-
-/-- The four rules of exponentiation. -/
-def expRules (S : Symbols TSig) : Equations TSig :=
-  [ -- exp(x, one) = x
-    ((.func S.exp [.metaVar ⟨0⟩, .func S.one []] : GTermPattern TSig),
-      (.metaVar ⟨0⟩ : GTermPattern TSig)),
-    -- exp(DH-neutral, x) = DH-neutral
-    ((.func S.exp [.func S.neutral [], .metaVar ⟨0⟩] : GTermPattern TSig),
-      (.func S.neutral [] : GTermPattern TSig)),
-    -- exp(exp(x, y), z) = exp(x, y * z)
-    ((.func S.exp [.func S.exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨2⟩] :
-        GTermPattern TSig),
-      (.func S.exp [.metaVar ⟨0⟩, .func S.mult [.metaVar ⟨1⟩, .metaVar ⟨2⟩]] :
-        GTermPattern TSig)),
-    -- exp(x, zero) = DH-neutral
-    ((.func S.exp [.metaVar ⟨0⟩, .func S.zero []] : GTermPattern TSig),
-      (.func S.neutral [] : GTermPattern TSig)) ]
-
-/-- The rules besides AC: the ring's four, then exponentiation's four. -/
-def rules (S : Symbols TSig) : Equations TSig :=
-  ExpRing.rules S.toRing ++ expRules S
-
-/-- **The theory**: AC for `add` and `mult`, then the eight rules. -/
-def eqs (S : Symbols TSig) : Equations TSig :=
-  (acSpec S).equations ++ rules S
 
 /-- Argument-wise heads: everything but the seven symbols. -/
 @[noinline] def opaqueGate (S : Symbols TSig) (f : TSig.FunSym) : Bool :=

@@ -69,11 +69,10 @@ theorem den_norm_one : den S.toRing (norm (top S) (.func S.one [])) = 1 := by
   exact ExpRing.den_one
 
 private theorem acSpec₁_equations (f : TSig.FunSym) :
-    (AC.acSpec₁ f).equations =
+    AC.equations f =
       Spine.swapEq f ++
         [((GTermPattern.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩] : GTermPattern TSig),
-          (GTermPattern.func f [.metaVar ⟨1⟩, .metaVar ⟨0⟩] : GTermPattern TSig))] := by
-  simp [AC.ACSpec.equations, AC.acSpec₁, AC.SpineDecl.equations]
+          (GTermPattern.func f [.metaVar ⟨1⟩, .metaVar ⟨0⟩] : GTermPattern TSig))] := rfl
 
 /-- **The ring's equations agree** under this constructor. -/
 theorem ring_agree :
@@ -81,7 +80,7 @@ theorem ring_agree :
       ∀ tv, norm (top S) (lhs.eval tv) = norm (top S) (rhs.eval tv) := by
   intro lhs rhs hmem tv
   refine ExpRing.den_injective (isPoly_norm S _) (isPoly_norm S _) ?_
-  rw [ExpRing.eqs, acSpec₁_equations, acSpec₁_equations, ExpRing.rules] at hmem
+  rw [ExpRing.eqs, acSpec₁_equations, acSpec₁_equations, ExpRing.eqsWithoutAC] at hmem
   simp only [Spine.swapEq, List.cons_append, List.nil_append, List.mem_cons,
     Prod.mk.injEq, List.not_mem_nil, or_false] at hmem
   rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |

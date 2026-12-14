@@ -358,7 +358,7 @@ private def bAtom (b : Builder) (env : Env) (a : Expr) : MetaM Expr := do
 
 /-- `Leaf.realF registry dt φ nv iv`, unfolded. -/
 private partial def bFormula (b : Builder) (env : Env) (φ : Expr) : MetaM Expr := do
-  let termTy := mkApp (mkConst ``GProtocolSignature.GTerm) b.sig
+  let termTy := mkApp (mkConst ``GTermSignature.GTerm) (tsigOf b.sig)
   -- the hypotheses of a message quantifier of sort `s` about its variable `t`
   let sortHyps (s t : Expr) : MetaM (Array Expr) := do
     let s ← literal s
@@ -422,7 +422,7 @@ private def bConstraint (b : Builder) (c : Expr) : MetaM Expr := do
           let params ← peelList (mkApp2 (mkConst ``GProtocolRule.params) sig
             (mkApp2 (mkConst ``GLawfulProtocolRule.rule) sig rule))
           let insts ← peelList inst
-          let termTy := mkApp (mkConst ``GProtocolSignature.GTerm) sig
+          let termTy := mkApp (mkConst ``GTermSignature.GTerm) (tsigOf sig)
           let pairTy := mkApp2 (mkConst ``Prod [0, 0]) (mkConst ``TermMetaId) termTy
           let mut vals := #[]
           for x in params do
@@ -637,7 +637,7 @@ partial def realizeLeaf (cache : Cache) (g : MVarId) : MetaM MVarId := g.withCon
   else
     elems := cons
   -- `ctxRealized_elim` (or `itemsRealized_elim`), with its hypothesis as the new goal
-  let valTy := mkApp (mkConst ``GProtocolSignature.TermValuation) sig
+  let valTy := mkApp (mkConst ``GTermSignature.TermValuation) (tsigOf sig)
   let natE := mkConst ``Nat
   let piTy ← mkArrow natE (← mkArrow natE (← mkAppM ``Option #[← mkAppM ``Prod #[natE, natE]]))
   let itemsLit ← mkListLit (mkApp (mkConst `Tamalean.Core.Refutation.Leaf.Item) sig) elems.toList

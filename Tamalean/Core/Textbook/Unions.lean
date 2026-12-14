@@ -608,8 +608,8 @@ theorem textbook_freshPayloadCheck (registry : GRuleRegistry Sig) [RegistryCarri
   intro lr hlr fp hfp
   rcases registry.mem_textbook.mp hlr with h | ⟨S, -, rfl⟩ | ⟨-, hr⟩
   · rcases (mem_rules_nil Sig).mp h with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩ <;>
-      simp_all [AttackerRules.fr, recv, send, pub, fresh, apply, applyRule, know]
-  · simp_all [takeApart, know]
+      simp_all [AttackerRules.fr, recv, send, pub, fresh, apply, applyRule]
+  · simp_all [takeApart]
   · have hc := GProtocolRule.conclusionsProtocolOnly_of_valid (hr ▸ lr.valid)
     simp only [GProtocolRule.conclusionsProtocolOnly, List.all_eq_true] at hc
     have := hc fp hfp
@@ -780,8 +780,8 @@ theorem simulate_union_step {pre : GDetailedTrace Sig} {sT sT' sF : GState Sig}
       have hKas : ∀ a ∈ as, knowFact Sig a ∈ sT.persistent := by
         intro a ha
         obtain ⟨i, hi, rfl⟩ := List.mem_map.mp ha
-        exact mem_pre_of_premise ht (GStep.mem_premise.mpr ⟨know Sig (.metaVar ⟨i⟩),
-          by simp [apply, applyRule, argPatterns]; exact ⟨i, List.mem_range.mp hi, rfl⟩,
+        exact mem_pre_of_premise ht (GStep.mem_premise.mpr ⟨GFactPattern.K (.metaVar ⟨i⟩),
+          by simp [apply, applyRule, argPatterns]; exact List.mem_range.mp hi,
           by simp [evalT_know]⟩) rfl
       have hconc : (⟨apply Sig f, v, T⟩ : GStep Sig).conclusion =
           {knowFact Sig (T.normTerm (.func f as))} := by

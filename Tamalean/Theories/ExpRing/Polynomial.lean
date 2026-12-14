@@ -256,11 +256,10 @@ section Agree
 variable (S : Symbols TSig)
 
 private theorem acSpec₁_equations (f : TSig.FunSym) :
-    (AC.acSpec₁ f).equations =
+    AC.equations f =
       Spine.swapEq f ++
         [((GTermPattern.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩] : GTermPattern TSig),
-          (GTermPattern.func f [.metaVar ⟨1⟩, .metaVar ⟨0⟩] : GTermPattern TSig))] := by
-  simp [AC.ACSpec.equations, AC.acSpec₁, AC.SpineDecl.equations]
+          (GTermPattern.func f [.metaVar ⟨1⟩, .metaVar ⟨0⟩] : GTermPattern TSig))] := rfl
 
 /-- **`NormalizerCert.equations_agree`**: every one of the eight equations.  Both sides normalize to
 polynomial normal forms, whose denotations agree by `ring`. -/
@@ -269,7 +268,7 @@ theorem top_equations_agree :
       ∀ tv, norm (top S) (lhs.eval tv) = norm (top S) (rhs.eval tv) := by
   intro lhs rhs hmem tv
   refine den_injective (isPoly_norm _) (isPoly_norm _) ?_
-  rw [eqs, acSpec₁_equations, acSpec₁_equations, rules] at hmem
+  rw [eqs, acSpec₁_equations, acSpec₁_equations, eqsWithoutAC] at hmem
   simp only [Spine.swapEq, List.cons_append, List.nil_append, List.mem_cons,
     Prod.mk.injEq, List.not_mem_nil, or_false] at hmem
   rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |

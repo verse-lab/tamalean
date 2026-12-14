@@ -113,7 +113,7 @@ theorem rtheory_equations_inTheory :
       List.mem_singleton] at he
     rcases he with rfl | rfl <;>
       simp [patInTheory, patInTheoryList, hin xr (Or.inl rfl)]
-  · simp only [xorRules, List.mem_cons, List.not_mem_nil, or_false] at he
+  · simp only [xorRules, eqsWithoutAC, List.mem_cons, List.not_mem_nil, or_false] at he
     rcases he with rfl | rfl <;>
       simp [patInTheory, patInTheoryList, hin xr (Or.inl rfl), hin zr (Or.inr rfl)]
 

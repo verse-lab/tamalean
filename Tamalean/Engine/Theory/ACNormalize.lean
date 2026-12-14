@@ -3,6 +3,8 @@ module
 public import Tamalean.Engine.Theory.Spine
 public import Tamalean.Engine.Theory.NormalizationSpec
 public import Tamalean.Engine.Theory.SortedInsert
+public import Tamalean.Spec.Syntax.Theories.AC
+public import Tamalean.Spec.Syntax.Theories.Multiset
 
 /-!
 # The AC engine's data layer: many symbols, one normalizer
@@ -45,10 +47,7 @@ variable {TSig : GTermSignature}
 /-! ## Declarations -/
 
 /-- One **spine declaration**: an associative-commutative function symbol, whose nested
-occurrences are flattened into an ordered bag.
-
-There is deliberately no arity field: `acTop` matches `[b, e]` literally, so a
-declaration for a head of any other arity is inert. -/
+occurrences are flattened into an ordered bag. -/
 structure SpineDecl (TSig : GTermSignature) where
   /-- the declared symbol -/
   head : TSig.FunSym
@@ -59,6 +58,32 @@ structure ACSpec (TSig : GTermSignature) where
   decls : List (SpineDecl TSig)
   /-- at most one declaration per symbol -/
   decls_nodup : decls.Pairwise (fun a b => a.head ≠ b.head)
+
+/-- The equations one declaration denotes: the reordering equation of `Spine`
+(`f(f(x,y),z) = f(f(x,z),y)`) and commutativity, which are the specification's `AC.equations`
+(`acSpec₁_equations`). -/
+def SpineDecl.equations (d : SpineDecl TSig) : Equations TSig :=
+  Spine.swapEq d.head ++
+    [((.func d.head [.metaVar ⟨0⟩, .metaVar ⟨1⟩] : GTermPattern TSig),
+      (.func d.head [.metaVar ⟨1⟩, .metaVar ⟨0⟩] : GTermPattern TSig))]
+
+/-- The theory a specification denotes. -/
+def ACSpec.equations (A : ACSpec TSig) : Equations TSig :=
+  A.decls.flatMap SpineDecl.equations
+
+/-- One AC symbol. -/
+def acSpec₁ (f : TSig.FunSym) : ACSpec TSig where
+  decls := [⟨f⟩]
+  decls_nodup := by simp
+
+/-- One AC symbol's specification denotes `AC.equations`. -/
+theorem acSpec₁_equations (f : TSig.FunSym) : (acSpec₁ f).equations = AC.equations f := rfl
+
+/-- `AC.equations` is the reordering equation, then commutativity. -/
+theorem equations_eq_swapEq (f : TSig.FunSym) :
+    AC.equations f = Spine.swapEq f ++
+      [((.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩] : GTermPattern TSig),
+        (.func f [.metaVar ⟨1⟩, .metaVar ⟨0⟩] : GTermPattern TSig))] := rfl
 
 /-- The declaration governing `f`, if any. -/
 def ACSpec.declFor (A : ACSpec TSig) (f : TSig.FunSym) : Option (SpineDecl TSig) :=
@@ -95,20 +120,6 @@ def acTop (A : ACSpec TSig) : NormConstructor TSig := fun f args =>
 kernel, which is what `decide`-checked plans need. -/
 def acNorm (A : ACSpec TSig) : GTerm TSig → GTerm TSig := norm (acTop A)
 
-/-! ## The equations a spine theory denotes -/
-
-/-- The equations one declaration denotes: the reordering equation of `Spine`
-(`f(f(x,y),z) = f(f(x,z),y)`) and commutativity.  Together those two generate associativity
-and commutativity. -/
-def SpineDecl.equations (d : SpineDecl TSig) : Equations TSig :=
-  Spine.swapEq d.head ++
-    [((.func d.head [.metaVar ⟨0⟩, .metaVar ⟨1⟩] : GTermPattern TSig),
-      (.func d.head [.metaVar ⟨1⟩, .metaVar ⟨0⟩] : GTermPattern TSig))]
-
-/-- The theory a specification denotes. -/
-def ACSpec.equations (A : ACSpec TSig) : Equations TSig :=
-  A.decls.flatMap SpineDecl.equations
-
 /-! ## The two specifications that matter -/
 
 /-- No declarations: the free algebra. -/
@@ -116,26 +127,11 @@ def ACSpec.empty (TSig : GTermSignature) : ACSpec TSig where
   decls := []
   decls_nodup := List.Pairwise.nil
 
-/-- One AC symbol. -/
-def acSpec₁ (f : TSig.FunSym) : ACSpec TSig where
-  decls := [⟨f⟩]
-  decls_nodup := by simp
-
 end Tamalean.Core.AC
 
 namespace Tamalean.Theories.Multiset
 
 open Tamalean.Core
-
-/-- **The symbol of the multiset theory**: the union `mun`, binary (`by rfl` at a concrete
-signature), associative and commutative with no further equation (`AC.acSpec₁ mun`).  The theory
-names it, as the Diffie–Hellman theory names its symbols (`DHGroup.Symbols`), and the equations a
-registry's statements are about list it among their union symbols (`ModuloTheory.unions`). -/
-structure Symbols (TSig : GTermSignature) where
-  /-- the union -/
-  mun : TSig.FunSym
-  /-- it is binary -/
-  arity : TSig.funArity mun = 2
 
 /-- Two records are equal when their symbols are. -/
 instance {TSig : GTermSignature} : DecidableEq (Symbols TSig) := fun a b =>

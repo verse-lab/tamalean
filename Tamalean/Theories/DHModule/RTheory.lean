@@ -465,7 +465,7 @@ rules, the certified constructor, the alien-head law, and the additive group, to
 tables of variants and no tower head. -/
 def rtheory (S : Symbols TSig) : RTheory TSig where
   ac := acSpec S
-  rules := rules S
+  rules := eqsWithoutAC S
   top := top S
   cert := top_cert S
   rules_freshFree := rfl
@@ -511,8 +511,8 @@ theorem rtheory_equations_inTheory :
   have hgm : (rtheory S).isOpaque S.gmult = false := gate_gmult
   rw [rtheory_equations] at he
   rcases mem_eqs S he with he | he
-  · simp only [ExpRing.eqs, AC.ACSpec.equations, AC.acSpec₁, List.flatMap_cons,
-      List.flatMap_nil, List.append_nil, AC.SpineDecl.equations, Spine.swapEq, ExpRing.rules,
+  · simp only [ExpRing.eqs_eq, AC.ACSpec.equations, AC.acSpec₁, List.flatMap_cons,
+      List.flatMap_nil, List.append_nil, AC.SpineDecl.equations, Spine.swapEq, ExpRing.eqsWithoutAC,
       List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at he
     rcases he with ((rfl | rfl) | (rfl | rfl)) | (rfl | rfl | rfl | rfl) <;>
       simp [patInTheory, patInTheoryList, hadd, hneg, hzero, hmult, hone]

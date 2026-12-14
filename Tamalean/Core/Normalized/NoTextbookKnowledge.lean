@@ -98,10 +98,10 @@ theorem GFact.EqModE.isK_eq {E : Equations Sig.toGTermSignature} {f g : GFact Si
 
 /-- Whether a fact class is the class of a `K` fact. -/
 def QFact.isK {E : Equations Sig.toGTermSignature} : QFact E → Bool :=
-  Quotient.lift GFact.isK fun _ _ h => GFact.EqModE.isK_eq h
+  Quot.lift GFact.isK fun _ _ h => GFact.EqModE.isK_eq h
 
 @[simp] theorem QFact.isK_mk {E : Equations Sig.toGTermSignature} (f : GFact Sig) :
-    QFact.isK (Quotient.mk (factSetoid E) f) = f.isK := rfl
+    QFact.isK (Quot.mk (GFact.EqModE E) f) = f.isK := rfl
 
 /-- **A state modulo the equations holds no `K` fact.** -/
 def QState.NoK {E : Equations Sig.toGTermSignature} (s : QState E) : Prop :=
@@ -137,7 +137,7 @@ theorem QTransition.noK {rules : List (GLawfulProtocolRule Sig)}
 /-- Runs modulo the equations keep the absence of `K` facts. -/
 theorem QSteps.noK {rules : List (GLawfulProtocolRule Sig)}
     {E : Equations Sig.toGTermSignature} (hK : rules.all (·.rule.noKB) = true)
-    {s₀ s : QState E} {dt : QDetailedTrace Sig} (h : QSteps rules E s₀ dt s) (h₀ : s₀.NoK) :
+    {s₀ s : QState E} {dt : QTrace Sig} (h : QSteps rules E s₀ dt s) (h₀ : s₀.NoK) :
     s.NoK := by
   induction h with
   | refl => exact h₀
@@ -147,7 +147,7 @@ theorem QSteps.noK {rules : List (GLawfulProtocolRule Sig)}
 equations.** -/
 theorem GRuleRegistry.qNoK_of_reachable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {E : Equations Sig.toGTermSignature} (hK : registry.noKB = true) {s : QState E}
-    {dt : QDetailedTrace Sig} (h : QSteps registry.rules E (qInitialState E) dt s) : s.NoK :=
+    {dt : QTrace Sig} (h : QSteps registry.rules E (qInitialState E) dt s) : s.NoK :=
   h.noK hK qInitialState_noK
 
 end Tamalean.Core

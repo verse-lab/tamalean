@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Engine.Theory.ACNormalize
 public import Tamalean.Engine.Theory.BagCount
+public import Tamalean.Spec.Syntax.Theories.Xor
 
 @[expose] public section
 
@@ -40,6 +41,17 @@ open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 
 variable {TSig : GTermSignature}
 
+/-- The xor equations over the symbols `xr` and `zr`, as the engine writes them: the theory's
+equations (`Theories.Xor.eqs`). -/
+abbrev xorEqs (xr zr : TSig.FunSym) : Equations TSig := eqs ⟨xr, zr⟩
+
+/-- The xor equations besides AC over the symbols `xr` and `zr`, as the engine writes them. -/
+abbrev xorRules (xr zr : TSig.FunSym) : Equations TSig := eqsWithoutAC ⟨xr, zr⟩
+
+/-- The xor equations in the form of the engine's AC declarations. -/
+theorem xorEqs_eq (xr zr : TSig.FunSym) :
+    xorEqs xr zr = (AC.acSpec₁ xr).equations ++ xorRules xr zr := rfl
+
 /-- The `zero` of xor: the 0-ary application of `zr`. -/
 def zeroT (zr : TSig.FunSym) : GTerm TSig := .func zr []
 
@@ -66,14 +78,6 @@ def encode (xr zr : TSig.FunSym) : List (GTerm TSig) → GTerm TSig
 
 /-- **The normalizer.** -/
 def xorNorm (xr zr : TSig.FunSym) : GTerm TSig → GTerm TSig := norm (xorTop xr zr)
-
-/-- The xor equations, AC first: `(acSpec₁ xr).equations ++ [x ⊕ 0 = x, x ⊕ x = 0]`. -/
-def xorRules (xr zr : TSig.FunSym) : Equations TSig :=
-  [((.func xr [.metaVar ⟨0⟩, .func zr []] : GTermPattern TSig), (.metaVar ⟨0⟩ : GTermPattern TSig)),
-   ((.func xr [.metaVar ⟨0⟩, .metaVar ⟨0⟩] : GTermPattern TSig), (.func zr [] : GTermPattern TSig))]
-
-def xorEqs (xr zr : TSig.FunSym) : Equations TSig :=
-  (AC.acSpec₁ xr).equations ++ xorRules xr zr
 
 /-- Argument-wise heads: everything but `xr` and `zr`. -/
 @[simp, noinline] def opaqueGate (xr zr : TSig.FunSym) (f : TSig.FunSym) : Bool :=

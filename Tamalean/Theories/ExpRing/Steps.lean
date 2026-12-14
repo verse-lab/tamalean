@@ -48,25 +48,25 @@ section Steps
 
 variable (S : Symbols TSig)
 
-private theorem eq_rule {lhs rhs : GTermPattern TSig} (h : (lhs, rhs) ∈ rules S)
+private theorem eq_rule {lhs rhs : GTermPattern TSig} (h : (lhs, rhs) ∈ eqsWithoutAC S)
     (tv : TermValuation TSig) : EquationalEq (eqs S) (lhs.eval tv) (rhs.eval tv) :=
   .equation (List.mem_append_right _ h) tv
 
 /-- The ring contains AC for `add` with unit `zero`. -/
 theorem hasACU_add : ACU.HasACU (eqs S) S.add S.zero where
   ac := fun _ he => List.mem_append_left _ (List.mem_append_left _ he)
-  unit := List.mem_append_right _ (by simp [rules, ACU.unitEq])
+  unit := List.mem_append_right _ (by simp [eqsWithoutAC, ACU.unitEq])
 
 /-- The ring contains AC for `mult` with unit `one`. -/
 theorem hasACU_mult : ACU.HasACU (eqs S) S.mult S.one where
   ac := fun _ he => List.mem_append_left _ (List.mem_append_right _ he)
-  unit := List.mem_append_right _ (by simp [rules, ACU.unitEq])
+  unit := List.mem_append_right _ (by simp [eqsWithoutAC, ACU.unitEq])
 
 /-- The inverse law `x + neg(x) = zero`. -/
 theorem eq_add_neg (x : GTerm TSig) :
     EquationalEq (eqs S) (.func S.add [x, .func S.neg [x]]) (.func S.zero []) := by
   simpa using eq_rule S (lhs := .func S.add [.metaVar ⟨0⟩, .func S.neg [.metaVar ⟨0⟩]])
-    (rhs := .func S.zero []) (by simp [rules]) (fun _ => x)
+    (rhs := .func S.zero []) (by simp [eqsWithoutAC]) (fun _ => x)
 
 /-- Distributivity `x * (y + z) = x * y + x * z`. -/
 theorem eq_distrib (x y z : GTerm TSig) :
@@ -76,7 +76,7 @@ theorem eq_distrib (x y z : GTerm TSig) :
     (lhs := .func S.mult [.metaVar ⟨0⟩, .func S.add [.metaVar ⟨1⟩, .metaVar ⟨2⟩]])
     (rhs := .func S.add [.func S.mult [.metaVar ⟨0⟩, .metaVar ⟨1⟩],
       .func S.mult [.metaVar ⟨0⟩, .metaVar ⟨2⟩]])
-    (by simp [rules]) (fun id => if id.val = 0 then x else if id.val = 1 then y else z)
+    (by simp [eqsWithoutAC]) (fun id => if id.val = 0 then x else if id.val = 1 then y else z)
 
 /-! ### The group laws, derived -/
 

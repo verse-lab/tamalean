@@ -97,14 +97,14 @@ theorem QTransition.mono_rules (hrules : ∀ lr ∈ rules, lr ∈ rules') {s s' 
   | mk ra frame hmem hside hpers => exact .mk ra frame (hrules _ hmem) hside hpers
 
 theorem QSteps.mono_rules (hrules : ∀ lr ∈ rules, lr ∈ rules') {s s' : QState E}
-    {dt : QDetailedTrace Sig} (h : QSteps rules E s dt s') : QSteps rules' E s dt s' := by
+    {dt : QTrace Sig} (h : QSteps rules E s dt s') : QSteps rules' E s dt s' := by
   induction h with
   | refl => exact .refl _
   | ext _ hlast ih => exact .ext ih (hlast.mono_rules hrules)
 
 /-- **A trace of a rule list modulo `E` is a trace of every larger rule list.** -/
-theorem QDetailedTraces.mono_rules (hrules : ∀ lr ∈ rules, lr ∈ rules')
-    {dt : QDetailedTrace Sig} (h : QDetailedTraces rules E dt) : QDetailedTraces rules' E dt :=
+theorem QTraces.mono_rules (hrules : ∀ lr ∈ rules, lr ∈ rules')
+    {dt : QTrace Sig} (h : QTraces rules E dt) : QTraces rules' E dt :=
   let ⟨s, hs⟩ := h
   ⟨s, hs.mono_rules hrules⟩
 

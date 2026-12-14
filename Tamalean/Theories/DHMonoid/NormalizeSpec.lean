@@ -598,11 +598,10 @@ section Agree
 variable (S : Symbols TSig)
 
 private theorem acSpec₁_equations (f : TSig.FunSym) :
-    (AC.acSpec₁ f).equations =
+    AC.equations f =
       Spine.swapEq f ++
         [((GTermPattern.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩] : GTermPattern TSig),
-          (GTermPattern.func f [.metaVar ⟨1⟩, .metaVar ⟨0⟩] : GTermPattern TSig))] := by
-  simp [AC.ACSpec.equations, AC.acSpec₁, AC.SpineDecl.equations]
+          (GTermPattern.func f [.metaVar ⟨1⟩, .metaVar ⟨0⟩] : GTermPattern TSig))] := rfl
 
 /-- **The tower rule on normal forms**, the monoid instance of `expTop_tower`. -/
 theorem expTop_tower_canon {X Y Z : GTerm TSig} (hX : Canon S X) (hY : Canon S Y)
@@ -623,7 +622,7 @@ theorem top_equations_agree :
       ∀ tv, norm (top S) (lhs.eval tv) = norm (top S) (rhs.eval tv) := by
   intro lhs rhs hmem tv
   have hc : ∀ i, Canon S (norm (top S) (tv i)) := fun i => canon_norm S _
-  rw [eqs, acSpec₁_equations, rules] at hmem
+  rw [eqs, acSpec₁_equations, eqsWithoutAC] at hmem
   simp only [Spine.swapEq, List.cons_append, List.nil_append, List.mem_cons,
     Prod.mk.injEq, List.not_mem_nil, or_false] at hmem
   rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
@@ -665,19 +664,19 @@ variable (S : Symbols TSig)
 /-- The DH monoid theory contains AC for `mult` and `one` as its unit. -/
 theorem hasACU : ACU.HasACU (eqs S) S.mult S.one where
   ac := List.subset_append_left _ _
-  unit := List.mem_append_right _ (by simp [rules, ACU.unitEq])
+  unit := List.mem_append_right _ (by simp [eqsWithoutAC, ACU.unitEq])
 
 theorem eq_exp_one (x : GTerm TSig) : EquationalEq (eqs S) (.func S.exp [x, .func S.one []]) x := by
   have h := EquationalEq.equation (E := eqs S)
     (lhs := (.func S.exp [.metaVar ⟨0⟩, .func S.one []] : GTermPattern TSig))
-    (rhs := .metaVar ⟨0⟩) (List.mem_append_right _ (by simp [rules])) (fun _ => x)
+    (rhs := .metaVar ⟨0⟩) (List.mem_append_right _ (by simp [eqsWithoutAC])) (fun _ => x)
   simpa using h
 
 theorem eq_exp_neutral (x : GTerm TSig) :
     EquationalEq (eqs S) (.func S.exp [.func S.neutral [], x]) (.func S.neutral []) := by
   have h := EquationalEq.equation (E := eqs S)
     (lhs := (.func S.exp [.func S.neutral [], .metaVar ⟨0⟩] : GTermPattern TSig))
-    (rhs := .func S.neutral []) (List.mem_append_right _ (by simp [rules])) (fun _ => x)
+    (rhs := .func S.neutral []) (List.mem_append_right _ (by simp [eqsWithoutAC])) (fun _ => x)
   simpa using h
 
 theorem eq_exp_exp (x y z : GTerm TSig) :
@@ -687,7 +686,7 @@ theorem eq_exp_exp (x y z : GTerm TSig) :
     (lhs := (.func S.exp [.func S.exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨2⟩] :
       GTermPattern TSig))
     (rhs := .func S.exp [.metaVar ⟨0⟩, .func S.mult [.metaVar ⟨1⟩, .metaVar ⟨2⟩]])
-    (List.mem_append_right _ (by simp [rules]))
+    (List.mem_append_right _ (by simp [eqsWithoutAC]))
     (fun id => if id.val = 0 then x else if id.val = 1 then y else z)
   simpa using h
 
@@ -806,7 +805,7 @@ theorem gatedShape : GTermPattern.GatedShape (norm (top S)) (opaqueGate S) (shap
 /-- **The DH monoid as a rewrite theory modulo AC.** -/
 @[expose] def rtheory (S : Symbols TSig) : RTheory TSig where
   ac := AC.acSpec₁ S.mult
-  rules := rules S
+  rules := eqsWithoutAC S
   top := top S
   cert := top_cert S
   rules_freshFree := rfl

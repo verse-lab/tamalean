@@ -436,7 +436,7 @@ theorem simulate_derived (hE : IsNormalizingFor E registry.theory.normTerm)
     rcases knowledgeTerm_eq_some hp with rfl | rfl | rfl
     · rw [evalT_KU']; exact ⟨rfl, rfl⟩
     · rw [evalT_KD']; exact ⟨rfl, rfl⟩
-    · rw [show GFactPattern.K p = know Sig p from rfl, evalT_know]; exact ⟨rfl, rfl⟩
+    · rw [evalT_know]; exact ⟨rfl, rfl⟩
   have hlinP : filterLinear st.premise = 0 :=
     filterLinear_eq_zero fun F hF => by
       obtain ⟨P, hP, rfl⟩ := GStep.mem_premise.mp hF

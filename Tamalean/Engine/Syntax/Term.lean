@@ -2,6 +2,7 @@ module
 
 public import Lean
 public import Tamalean.Engine.Syntax.Evaluated
+public import Tamalean.Spec.Syntax.Term
 
 /-!
 # Terms over a user-declared function signature
@@ -24,55 +25,12 @@ types.
 
 namespace Tamalean.Core
 
-/-- A protocol's function vocabulary: function symbols with arities.
-`FunSym` is typically a small enum defined by the protocol author. -/
-structure GTermSignature where
-  FunSym : Type
-  funArity : FunSym → Nat
-  /-- Display name, also used by DSL layers later. -/
-  funName : FunSym → String
-  [deqFun : DecidableEq FunSym]
-  /-- Enumeration of all function symbols, e.g. for generating the attacker's
-      construction rules (the attacker can apply any function). -/
-  funSymbols : List FunSym
-  /-- The enumeration is complete.  For enum-like symbol types the default
-      tactic discharges this automatically. -/
-  funSymbols_complete : ∀ f, f ∈ funSymbols := by (intro f; cases f <;> simp)
-  /-- Destructor symbols (`fst`, `snd`, `sdec`, …): interpreted by the
-      signature's subterm-convergent rewrite rules (`GRewriteRule`) rather than
-      free constructors.
-
-      Destructor symbols may not occur in any premise, action or conclusion
-      pattern of a protocol rule (`GProtocolRule.valid`), nor of the default
-      attacker's rules: the attacker's deduction steps are generated from the
-      rewrite rules.  A term like `fst(x)` with `x` no pair is "stuck", and
-      protocols cannot send stuck terms.  Lemmas are stated modulo the
-      equations (`Core/ModuloE/QuotientSemantics.lean`); in a registry whose
-      every rule is constructor-only (`GRuleRegistry.constructorOnlyB`) no term
-      of a trace over normal forms contains a destructor, though over
-      Diffie–Hellman or xor a constructor term need not be a normal form.  The
-      textbook attacker, against which lemmas are stated
-      (`GRuleRegistry.textbook`, in the proof library), applies every function
-      symbol, destructors included, and can build stuck terms. -/
-  isDestructor : FunSym → Bool := fun _ => false
-
--- specifies that a DecidableEq instance is available for a GTermSignature by using
--- the deqFun field, which will be derived for each GTermSignature instance.
-instance (TSig : GTermSignature) : DecidableEq TSig.FunSym := TSig.deqFun
-
-/-- Terms over a term signature: fresh names (`~n`), public constants (`$c`),
-and function applications. -/
-inductive GTerm (TSig : GTermSignature) where
-  | fresh : Nat → GTerm TSig
-  | const : String → GTerm TSig
-  | func : (f : TSig.FunSym) → (args : List (GTerm TSig)) → GTerm TSig
-
 namespace GTerm
 
 variable {TSig : GTermSignature}
 
 -- `deriving DecidableEq` does not support nested inductives; write it manually
--- as mutual recursion with list equality.
+-- as mutual recursion with list equality.  The specification does not use it, so it is here.
 mutual
 
 def decEq : (a b : GTerm TSig) → Decidable (a = b)
@@ -136,14 +94,6 @@ theorem inductionOnList {motive : GTerm TSig → Prop}
     | Or.inr hmem => inductionOnList fresh const func ts a hmem
 
 end
-
-def IsFresh : GTerm TSig → Prop
-  | .fresh _ => True
-  | _ => False
-
-def IsConst : GTerm TSig → Prop
-  | .const _ => True
-  | _ => False
 
 instance : DecidablePred (IsFresh (TSig := TSig)) := fun t =>
   match t with

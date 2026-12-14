@@ -1,0 +1,71 @@
+module
+
+public import Tamalean.Spec.Syntax.Theories.AC
+
+/-!
+# The equations of the Diffie–Hellman group
+
+The symbols of the theory (`Theories.DHGroup.Symbols`) and its equations (`Theories.DHGroup.eqs`).
+-/
+
+@[expose] public section
+
+open Tamalean.Core
+
+namespace Tamalean.Theories.DHGroup
+
+open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Normalization.Equations
+
+/-- The five symbols of the DH group, and their distinctness (`by decide` at a concrete
+signature). -/
+structure Symbols (TSig : GTermSignature) where
+  /-- exponentiation, binary -/
+  exp : TSig.FunSym
+  /-- exponent multiplication, binary, associative-commutative -/
+  mult : TSig.FunSym
+  /-- the group inverse, unary -/
+  inv : TSig.FunSym
+  /-- the unit of `mult`, 0-ary -/
+  one : TSig.FunSym
+  /-- `DH-neutral`, the absorbing base, 0-ary -/
+  neutral : TSig.FunSym
+  /-- the five symbols are pairwise distinct -/
+  distinct : [exp, mult, inv, one, neutral].Nodup
+
+/-- Tamarin's thirteen DH rules, read as equations.
+Only part of the theory: the theory, `DHGroup.eqs`, adds AC. -/
+def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
+  [ -- 1. exp(x, one) = x
+    (.func S.exp [x, .func S.one []], x),
+    -- 2. exp(DH-neutral, x) = DH-neutral
+    (.func S.exp [.func S.neutral [], x], .func S.neutral []),
+    -- 3. exp(exp(x, y), z) = exp(x, mult(y, z))
+    (.func S.exp [.func S.exp [x, y], z], .func S.exp [x, .func S.mult [y, z]]),
+    -- 4. inv(inv(x)) = x
+    (.func S.inv [.func S.inv [x]], x),
+    -- 5. inv(one) = one
+    (.func S.inv [.func S.one []], .func S.one []),
+    -- 6. inv(mult(x, inv(y))) = mult(y, inv(x))
+    (.func S.inv [.func S.mult [x, .func S.inv [y]]], .func S.mult [y, .func S.inv [x]]),
+    -- 7. mult(mult(x, y), inv(x)) = y
+    (.func S.mult [.func S.mult [x, y], .func S.inv [x]], y),
+    -- 8. mult(x, inv(x)) = one
+    (.func S.mult [x, .func S.inv [x]], .func S.one []),
+    -- 9. mult(x, one) = x
+    (.func S.mult [x, .func S.one []], x),
+    -- 10. mult(mult(x, y), inv(mult(x, z))) = mult(y, inv(z))
+    (.func S.mult [.func S.mult [x, y], .func S.inv [.func S.mult [x, z]]],
+      .func S.mult [y, .func S.inv [z]]),
+    -- 11. mult(x, inv(mult(x, y))) = inv(y)
+    (.func S.mult [x, .func S.inv [.func S.mult [x, y]]], .func S.inv [y]),
+    -- 12. mult(mult(x, inv(y)), inv(z)) = mult(x, inv(mult(y, z)))
+    (.func S.mult [.func S.mult [x, .func S.inv [y]], .func S.inv [z]],
+      .func S.mult [x, .func S.inv [.func S.mult [y, z]]]),
+    -- 13. mult(inv(x), inv(y)) = inv(mult(x, y))
+    (.func S.mult [.func S.inv [x], .func S.inv [y]], .func S.inv [.func S.mult [x, y]]) ]
+
+/-- **The DH group theory**: AC for `mult`, then Tamarin's thirteen rules. -/
+def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
+  AC.equations S.mult ++ eqsWithoutAC S
+
+end Tamalean.Theories.DHGroup

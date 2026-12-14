@@ -281,7 +281,7 @@ info: 'Tamalean.Core.Refutation.Checker.checkReductionFromG_sound' depends on ax
 #print axioms checkReductionFromG_sound
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkReductionFromG_of_nil' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.checkReductionFromG_of_nil' depends on axioms: [propext, Classical.choice]
 -/
 #guard_msgs in
 #print axioms checkReductionFromG_of_nil
