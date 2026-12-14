@@ -5,7 +5,7 @@
 // Copyright, as the Tamarin prover states it: (C) David Basin, Cas Cremers, Jannik Dreier,
 // Simon Meier, Ralf Sasse, Benedikt Schmidt, 2010-2023.
 // Licence: GNU General Public License, version 3, the licence of the Tamarin prover.
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: GPL-3.0
 // Tamarin 1.12.0, `tamarin-prover --prove=helpingSecrecy LAK06.spthy`, the saved proof of `helpingSecrecy`
 // model: LAK06.spthy (Tamarin, examples/csf18-xor)
 lemma helpingSecrecy [reuse]:

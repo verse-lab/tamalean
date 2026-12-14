@@ -8,7 +8,7 @@
   Licence: GNU General Public License, version 3, the licence of the Tamarin prover.
   Changed for Tamalean (2026-11-05): the sources lemma `types`, which the source keeps inside a
   comment, is part of the model, and that comment's text is left out.
-  SPDX-License-Identifier: GPL-3.0-only
+  SPDX-License-Identifier: GPL-3.0
 */
 
 theory NSLPK3

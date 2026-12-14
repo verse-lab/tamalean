@@ -11,7 +11,7 @@
   function symbols it uses; the theory is renamed.  Its messages are deeply nested, which took
   the reader's check of the rule past Lean's recursion depth
   (Tamalean/Test/Spthy/DeepRule.lean).
-  SPDX-License-Identifier: GPL-3.0-only
+  SPDX-License-Identifier: GPL-3.0
 */
 
 theory ARPKIRegVerA2

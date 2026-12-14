@@ -8,7 +8,7 @@
   Licence: GNU General Public License, version 3, the licence of the Tamarin prover.
   Changed for Tamalean (2026-11-05): the rule `repeat` is named `again`, as `repeat` is a Lean
   keyword.
-  SPDX-License-Identifier: GPL-3.0-only
+  SPDX-License-Identifier: GPL-3.0
 */
 
 /*
