@@ -5,16 +5,16 @@ public import Mathlib.Data.Set.Basic
 public import Tamalean.Spec.Syntax.Rule
 public import Tamalean.Spec.Syntax.Formula
 public import Tamalean.Spec.Syntax.Equations
-public import Tamalean.Spec.EqModE
-public import Tamalean.Spec.Proofs.Traces
+public import Tamalean.Spec.Syntax.Proofs.Equations
 
 /-!
 # Traces modulo the equations
 
-Facts and actions modulo a theory's equations (`QFact`, `QAction`), the states, steps and traces
-of a list of rules over them (`QState`, `QStep`, `QTransition`, `QDetailedTraces`), the condition
-that every fresh name is drawn once (`QDetailedTrace.FreshUniqueE`), and the value of a trace
-formula on a trace (`TraceFormula.evalE`).
+The states, steps and traces of a list of rules over the facts and actions modulo a theory's
+equations (`QState`, `QStep`, `QTransition`, `QDetailedTraces`; the classes `QFact` and `QAction`
+are in `Tamalean/Spec/Syntax/Equations.lean`), the condition that every fresh name is drawn once
+(`QDetailedTrace.FreshUniqueE`), and the value of a trace formula on a trace
+(`TraceFormula.evalE`).
 -/
 
 @[expose] public section
@@ -23,30 +23,10 @@ namespace Tamalean.Core
 
 open Normalization
 
-/-- Facts up to `E`, as a setoid. -/
-def factSetoid {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature) :
-    Setoid (GFact Sig) where
-  r := GFact.EqModE E
-  iseqv := ⟨GFact.EqModE.refl, GFact.EqModE.symm, GFact.EqModE.trans⟩
-
-/-- Actions up to `E`, as a setoid. -/
-def actionSetoid {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature) :
-    Setoid (GAction Sig) where
-  r := GAction.EqModE E
-  iseqv := ⟨GAction.EqModE.refl, GAction.EqModE.symm, GAction.EqModE.trans⟩
-
-/-- Facts modulo `E`. -/
-abbrev QFact {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature) : Type :=
-  Quotient (factSetoid (Sig := Sig) E)
-
-/-- Actions modulo `E`. -/
-abbrev QAction {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature) : Type :=
-  Quotient (actionSetoid (Sig := Sig) E)
-
 /-- Persistence of a fact class: read off any representative. -/
 def QFact.isPersistent {Sig : GProtocolSignature} {E : Equations Sig.toGTermSignature} :
     QFact E → Bool :=
-  Quotient.lift GFact.isPersistent fun _ _ h => GFact.EqModE.isPersistent_eq h
+  Quot.lift GFact.isPersistent fun _ _ h => GFact.EqModE.isPersistent_eq h
 
 /-! ## Side conditions modulo `E` -/
 
@@ -96,19 +76,20 @@ namespace QStep
 /-- The premises: the class of each premise pattern under the valuation. -/
 def premise {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature) (st : QStep Sig) :
     Multiset (QFact E) :=
-  ↑(st.lawfulRule.rule.premises.map fun F => Quotient.mk (factSetoid E) (F.eval st.valuation))
+  ↑(st.lawfulRule.rule.premises.map fun F =>
+    Quot.mk (GFact.EqModE E) (F.eval st.valuation))
 
 /-- The action label: the class of each action pattern under the valuation. -/
 def label {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature) (st : QStep Sig) :
     Multiset (QAction E) :=
   ↑(st.lawfulRule.rule.actions.map fun A =>
-    Quotient.mk (actionSetoid E) (A.eval st.valuation))
+    Quot.mk (GAction.EqModE E) (A.eval st.valuation))
 
 /-- The conclusions: the class of each conclusion pattern under the valuation. -/
 def conclusion {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature) (st : QStep Sig) :
     Multiset (QFact E) :=
   ↑(st.lawfulRule.rule.conclusions.map fun F =>
-    Quotient.mk (factSetoid E) (F.eval st.valuation))
+    Quot.mk (GFact.EqModE E) (F.eval st.valuation))
 
 /-- The rule's side conditions, modulo `E`. -/
 def sideConditionsHold {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature)
@@ -165,8 +146,8 @@ two `Fresh` actions whose arguments are `E`-equal (`freshUniqueE_iff`). -/
 def QDetailedTrace.FreshUniqueE {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature)
     (dt : QDetailedTrace Sig) : Prop :=
   ∀ (t : Sig.GTerm) (i j : Nat),
-    dt.actionAtIdx E (Quotient.mk (actionSetoid E) (.Fresh t)) i →
-    dt.actionAtIdx E (Quotient.mk (actionSetoid E) (.Fresh t)) j → i = j
+    dt.actionAtIdx E (Quot.mk (GAction.EqModE E) (.Fresh t)) i →
+    dt.actionAtIdx E (Quot.mk (GAction.EqModE E) (.Fresh t)) j → i = j
 
 /-- Interpret a formula on a trace modulo `E`.  Mirrors `TraceFormula.eval`: an action
 atom is membership of the atom's class in the label, `mEq` is `EquationalEq E`, and
@@ -176,7 +157,7 @@ def TraceFormula.evalE {Sig : GProtocolSignature} (E : Equations Sig.toGTermSign
     TraceFormula Sig → Sig.TermValuation → TimeValuation → Prop
   | .tt, _, _ => True
   | .ff, _, _ => False
-  | .action F i, tv, iv => dt.actionAtIdx E (Quotient.mk (actionSetoid E) (F.eval tv)) (iv i)
+  | .action F i, tv, iv => dt.actionAtIdx E (Quot.mk (GAction.EqModE E) (F.eval tv)) (iv i)
   | .tLt i j, _, iv => iv i < iv j
   | .tEq i j, _, iv => iv i = iv j
   | .mEq a b, tv, _ => EquationalEq E (a.eval tv) (b.eval tv)
