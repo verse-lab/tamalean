@@ -424,7 +424,7 @@ theorem not_good_key {c : String} {a b : ℕ} (ha : hon a) (hb : hon b) :
 
 /-! ## The carrier -/
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- What the domain needs of a carrier: the module's normalizer at its symbols, canonical normal
 forms, the heads it keeps the arguments of (`argwise`) outside the module, and the heads `fl` at

@@ -31,7 +31,7 @@ namespace Tamalean.Core.Refutation.Search
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open AttackerMoves FormulaMoves
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Every move that records where a message variable comes from is accepted, with progress**, at
 a leaf the leaf test leaves open, from a supply that bounds it: the solution of a premise position

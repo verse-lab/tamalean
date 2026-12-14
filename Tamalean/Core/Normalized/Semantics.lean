@@ -35,7 +35,7 @@ readings equivalent on the traces of every registry that passes
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 -- ============================================================================
 -- Facts in bulk: premises, labels, conclusions, persistence filters
@@ -115,7 +115,7 @@ def GRuleRegistry.Fires (registry : GRuleRegistry Sig) [RegistryCarrier registry
 
 /-- A step: one node of a detailed trace, recording which rule fired and with
 which valuation.  Premises, label, and conclusion are computed, not carried. -/
-structure GStep (Sig : GProtocolSignature) where
+structure GStep (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature] where
   lawfulRule : GLawfulProtocolRule Sig
   valuation : Sig.TermValuation
   /-- The theory used to evaluate this rule instance.  Valid transitions require
@@ -256,7 +256,8 @@ theorem GTransition.fires {registry : GRuleRegistry Sig} [RegistryCarrier regist
 -- ============================================================================
 
 /-- A detailed trace: the sequence of steps. -/
-abbrev GDetailedTrace (Sig : GProtocolSignature) := List (GStep Sig)
+abbrev GDetailedTrace (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature]
+    := List (GStep Sig)
 
 /-- Project a detailed trace to its action labels. -/
 def GDetailedTrace.toTrace (dt : GDetailedTrace Sig) :

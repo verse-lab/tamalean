@@ -78,7 +78,7 @@ namespace Tamalean.Core
 open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
   Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- What a step that logs `KU` of a union needs: the union's elements. -/
 def unionNeed (u : Sig.FunSym) (st : GStep Sig) (e : Sig.GTerm) : Prop :=
@@ -1347,10 +1347,10 @@ union deconstruction concludes an element: those are the criteria (`ElementsFirs
 `OneElementOut`), with the carrier's law for the union. -/
 theorem Builtin.unionEvidence_sound (hm : MergeFacts registry)
     (fresh : Option (FreshNames.Requirements registry) := none) :
-    @Refutation.Checker.ReductionEvidenceSound Sig registry _
+    @Refutation.Checker.ReductionEvidenceSound Sig _ registry _
       (Builtin.unionCriteria registry heads u req fresh)
       (Builtin.unionEvidence registry heads u req hm fresh) := by
-  refine @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _ _
+  refine @Refutation.Checker.ReductionEvidenceSound.mk Sig _ registry _ _
     (Builtin.unionEvidence registry heads u req hm fresh) (fun p hp => ?_)
     (fun _ _ hv hn _ _ hi hj _ hli hlj =>
       kuLogged_unique hm.ku hv.1 (Builtin.unionCriteria_base hn).1.1.2 hi hj hli hlj)

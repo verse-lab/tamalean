@@ -26,7 +26,7 @@ namespace Tamalean.Core.Refutation.Search
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.TraceEval
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem any_congr_mem {α : Type} {l : List α} {p q : α → Bool} (h : ∀ a ∈ l, p a = q a) :
     l.any p = l.any q := by
@@ -40,7 +40,7 @@ theorem any_congr_mem {α : Type} {l : List α} {p q : α → Bool} (h : ∀ a �
 
 section Paths
 
-variable {TSig : GTermSignature} (arg : TSig.FunSym → Bool)
+variable {TSig : GTermSignature} [Destructors TSig] (arg : TSig.FunSym → Bool)
 
 theorem argwisePathList_isSome (x : TermMetaId) :
     ∀ (ps : List (GTermPattern TSig)) (n : Nat),

@@ -35,7 +35,8 @@ open Normalization
 
 namespace RTheory.UnionAt
 
-variable {TSig : GTermSignature} {R : RTheory TSig} {u : TSig.FunSym} (h : R.UnionAt u)
+variable {TSig : GTermSignature} [Destructors TSig]
+  {R : RTheory TSig} {u : TSig.FunSym} (h : R.UnionAt u)
 include h
 
 /-- The elements of the normal form of a union are those of its parts' normal forms. -/
@@ -132,7 +133,8 @@ end RTheory.UnionAt
 
 /-- **Every symbol of the theory of the AC engine is a union**: the symbols it declares, which
 are the ones not opaque to it. -/
-theorem RTheory.ofAC_unionAt_of_not_opaque {TSig : GTermSignature} (A : AC.ACSpec TSig)
+theorem RTheory.ofAC_unionAt_of_not_opaque {TSig : GTermSignature} [Destructors TSig]
+    (A : AC.ACSpec TSig)
     (f : TSig.FunSym) (hf : (RTheory.ofAC A).isOpaque f = false) : (RTheory.ofAC A).UnionAt f := by
   cases h : A.declFor f with
   | none => simp [RTheory.ofAC, h] at hf
@@ -140,13 +142,13 @@ theorem RTheory.ofAC_unionAt_of_not_opaque {TSig : GTermSignature} (A : AC.ACSpe
 
 /-- **The AC engine's swap laws**: every symbol of its theory is a union (`RTheory.SwapAtEach`).
 A union of builtins reads it (`Join.swapAtEach`). -/
-theorem RTheory.ofAC_swapAtEach {TSig : GTermSignature} (A : AC.ACSpec TSig) :
+theorem RTheory.ofAC_swapAtEach {TSig : GTermSignature} [Destructors TSig] (A : AC.ACSpec TSig) :
     (RTheory.ofAC A).SwapAtEach :=
   fun f hf => .inr (RTheory.ofAC_unionAt_of_not_opaque A f hf)
 
 /-! ## The carriers over multiset union -/
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The theory's law at a carrier built from a rewrite theory with unions**: at each union
 symbol normalization commutes with maps that commute with it (`RTheory.UnionAt.swap_theory`),

@@ -24,7 +24,6 @@ Validity is a decidable check `GProtocolRule.valid` combining:
   parameter;
 * `wellFormed` — all fact/action/function symbols are applied at their
   declared arities;
-* `constructorOnly` — protocol rules apply no destructor symbol, in any pattern;
 * `premisesProtocolOnly` — protocol rules consume only `In`, `Fr` and protocol facts;
 * `conclusionsProtocolOnly` — protocol rules produce only `Out` and protocol
   facts (`In`/`Fr`/`KD`/`KU`/`K` are framework-managed, which is what makes
@@ -36,11 +35,17 @@ Validity is a decidable check `GProtocolRule.valid` combining:
   variable (`isFresh ?x`, `isConst ?x`), as in Tamarin, where a sort belongs to a variable
   (`~x`, `$x`) and no side condition is on a term.
 
-An attacker rule passes the first two checks only.  That every rule of a *registry* is
-constructor-only is a property of the registry (`GRuleRegistry.constructorOnlyB`), not of rule
-validity: the invariants that every term of a trace is destructor-free and well-formed rest on it,
-and the attacker the frontend generates has it (`AttackerRules.defaultAttackerRules_constructorOnly`),
-but an attacker rule that applies a destructor symbol, as Tamarin's attacker may, is a lawful rule.
+An attacker rule passes the first two checks only.
+
+Validity says nothing of destructors, which the specification does not have: a rule may apply any
+function symbol, as in Tamarin.  That a rule applies no destructor is the engine's check
+(`GProtocolRule.constructorOnly`, against the destructors the engine infers, `Destructors`), and
+that every rule of a *registry* is constructor-only is a property of the registry
+(`GRuleRegistry.constructorOnlyB`): the invariants that every term of a trace is destructor-free
+and well-formed rest on it.  The attacker the frontend generates has it
+(`AttackerRules.defaultAttackerRules_constructorOnly`), and the frontend checks it of every protocol
+rule of a model (`GRuleRegistry.rules_constructorOnly_of_default_protocol`); an attacker rule that
+applies a destructor symbol, as Tamarin's attacker may, is a lawful rule.
 -/
 
 @[expose] public section
@@ -53,7 +58,7 @@ namespace Tamalean.Core
 
 namespace GTermCondition
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 instance (c : GTermCondition TSig) (tv : TermValuation TSig) : Decidable (c.eval tv) :=
   match c with
@@ -80,6 +85,21 @@ namespace GProtocolRule
 
 variable {Sig : GProtocolSignature}
 
+/-- No destructor symbol occurs in any premise/action/conclusion pattern.
+
+This is the **no-stuck-terms restriction**: destructor symbols (`fst`, `sdec`, …) are applied
+only inside rewrite rules, never in messages or facts, so a rule cannot send a "stuck" term like
+`fst(x)`.  When every rule of a registry has it (`GRuleRegistry.constructorOnlyB`), every term in
+a trace is constructor-built (`DestructorFree.lean`).  It is the engine's check, against the
+destructors it infers (`Destructors`); rule validity does not ask it (`valid`).  The frontend
+checks it of every protocol rule of a model
+(`GRuleRegistry.rules_constructorOnly_of_default_protocol`); attacker rules need not have it,
+since Tamarin's attacker applies destructor symbols too. -/
+def constructorOnly [Destructors Sig.toGTermSignature] (rule : GProtocolRule Sig) : Bool :=
+  rule.premises.all GFact.constructorOnly
+    && rule.actions.all GAction.constructorOnly
+    && rule.conclusions.all GFact.constructorOnly
+
 theorem wellScoped_of_valid {step : GProtocolRule Sig} {role : RuleRole}
     (h : step.valid role = true) : step.wellScoped = true := by
   cases role <;> simp only [valid, Bool.and_eq_true] at h
@@ -92,16 +112,10 @@ theorem wellFormed_of_valid {step : GProtocolRule Sig} {role : RuleRole}
   · exact h.1.2
   · exact h.1.2
 
-/-- A valid *protocol* rule is constructor-only.  An attacker rule need not be. -/
-theorem constructorOnly_of_valid_protocol {step : GProtocolRule Sig}
-    (h : step.valid .protocol = true) : step.constructorOnly = true := by
-  simp only [valid, Bool.and_eq_true] at h
-  exact h.2.1.1.1.1
-
 theorem premisesProtocolOnly_of_valid {step : GProtocolRule Sig}
     (h : step.valid .protocol = true) : step.premisesProtocolOnly = true := by
   simp only [valid, Bool.and_eq_true] at h
-  exact h.2.1.1.1.2
+  exact h.2.1.1.1
 
 theorem conclusionsProtocolOnly_of_valid {step : GProtocolRule Sig}
     (h : step.valid .protocol = true) : step.conclusionsProtocolOnly = true := by

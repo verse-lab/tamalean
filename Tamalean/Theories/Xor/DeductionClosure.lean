@@ -50,7 +50,7 @@ open Tamalean.Core Tamalean.Core.Normalization
 open Tamalean.Core.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff
   concluded_of_mem)
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **What normal deduction needs of a registry over xor at `xr`, `zr`**:
 

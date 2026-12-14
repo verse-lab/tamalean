@@ -72,7 +72,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- **The certificate of an entry**, with the criteria's data `D`, over the valid traces `NR`

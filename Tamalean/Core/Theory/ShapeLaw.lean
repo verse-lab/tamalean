@@ -47,7 +47,7 @@ namespace Tamalean.Core
 
 open Normalization
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 namespace GTerm
 
@@ -149,7 +149,8 @@ theorem RTheory.Composable.normShapeStep {R : RTheory TSig} (hc : R.Composable)
 
 /-- **A ground right-hand side passes both tests**: a public name without a prime, or a nullary
 constructor (Tamarin's `true`).  Decidable. -/
-@[expose] def GTermPattern.rhsKept {TSig : GTermSignature} : GTermPattern TSig → Bool
+@[expose] def GTermPattern.rhsKept {TSig : GTermSignature} [Destructors TSig]
+    : GTermPattern TSig → Bool
   | .const c => unprimedName c
   | .func c [] => !TSig.isDestructor c
   | _ => false
@@ -214,7 +215,7 @@ end Destructors
 
 /-! ## The law of a carrier -/
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The shape law of a carrier**: normalizing a term that applies no destructor and has no public
 name with a prime gives such a term, and the operations of its groups are no destructors.  With

@@ -49,7 +49,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Every deconstruction rule of the registry concludes an open sub-pattern of its `KD`
 premise**, or the premise itself, reached through argument-wise symbols and open positions of the

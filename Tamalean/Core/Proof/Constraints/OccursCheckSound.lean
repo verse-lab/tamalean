@@ -19,7 +19,7 @@ arguments' normal forms: by the carrier's law `argwise_sound`, or by the conditi
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace GTermPattern
 
@@ -117,7 +117,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- A metavariable strictly inside an application, below the applications the closer looks
 inside only: the application's value is the larger one modulo the theory. -/

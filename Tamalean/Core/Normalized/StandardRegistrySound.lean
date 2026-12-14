@@ -18,7 +18,7 @@ namespace Tamalean.Core.StandardRegistry
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- `protoConcludesNoAttacker` rules out `KU` conclusions (Bool → Prop). -/
 theorem noKU_of_all {ps : List (GLawfulProtocolRule Sig)}

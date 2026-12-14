@@ -81,6 +81,15 @@ structure DestructorRules (TSig : GTermSignature) where
   /-- no left-hand side mentions a fresh name (Tamarin's equations never do) -/
   args_freshFree : ∀ r ∈ rules, GTerm.freshFreeList r.args = true
 
+/-! A model's layer of destructor equations is an instance (`destructors`, which the frontend
+declares), and the engine reads the model's destructors from it (`DestructorRules.isDestructor`):
+the heads of its equations.  A layer built from others (`addGround`) is no instance. -/
+
+attribute [class] DestructorRules
+
+/- Nor to a model's layer of destructor equations (`Destructors`, `RegistryCarrier`). -/
+attribute [nospecialize] DestructorRules
+
 /-- A model's equations whose right-hand side is a public ground term, such as
 `verify(sign(m, k), m, pk(k)) = true`: at most one per head, and no fresh name in a left-hand
 side.  They join the model's destructor equations in one layer (`DestructorRules.addGround`); the
@@ -103,6 +112,20 @@ def ruleFor (f : TSig.FunSym) : Option (GRewriteRule TSig) :=
 /-- `f` is the head of a ground rule's right-hand side. -/
 def isRhsHead (f : TSig.FunSym) : Bool :=
   D.rules.any fun r => decide (GRewriteRule.rhsHead? r.rhs = some f)
+
+/-- **`f` is a destructor of the layer**: it heads one of its destructor equations, `f(args) = x`
+with `x` a variable of an argument (`GRewriteRule.rhsIsArgVar`).  The head of a ground equation
+(`verify`) is reducible, and no destructor.  A model's destructors are those of its layer of
+destructor equations, the frontend's `destructors` (its instance of `Destructors`): the engine
+infers them from the model's theory, and the signature does not name them.  Not inlined: a model
+hands the search this closure of compiled code (`SearchCompiled`). -/
+@[noinline] def isDestructor (f : TSig.FunSym) : Bool :=
+  D.rules.any fun r => decide (r.head = f) && r.rhsIsArgVar
+
+/-- **A model's destructors are its destructor equations' heads**: those of its layer of destructor
+equations, its instance of `DestructorRules`. -/
+instance instDestructors [D : DestructorRules TSig] : Destructors TSig :=
+  ⟨D.isDestructor⟩
 
 /-- The rules read as equations. -/
 def equations : Equations TSig :=
@@ -137,7 +160,7 @@ end GroundRules
 
 /-- **The model's equations, in one layer**: its destructor equations followed by its ground
 ones, whose heads differ. -/
-def DestructorRules.addGround (D : DestructorRules TSig) (G : GroundRules TSig)
+@[instance_reducible] def DestructorRules.addGround (D : DestructorRules TSig) (G : GroundRules TSig)
     (h : (D.rules ++ G.rules).Pairwise (fun a b => a.head ≠ b.head)) : DestructorRules TSig where
   rules := D.rules ++ G.rules
   rhs_admitted r hr := by

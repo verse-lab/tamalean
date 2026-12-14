@@ -48,7 +48,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The `nameTerm c` reduction**: the context has the sort condition `c`, on an application of
 a symbol of a group the carrier records.  One case: the context with the condition on `?k`, the

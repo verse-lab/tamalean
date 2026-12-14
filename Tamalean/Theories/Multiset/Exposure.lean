@@ -43,7 +43,7 @@ namespace Tamalean.Theories.Multiset
 
 open Exposure
 
-variable {Sig : GProtocolSignature} (mun : Sig.FunSym)
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] (mun : Sig.FunSym)
 
 /-- **The exposure law of the multiset theory with the equations `D`**, for the table
 `theoryOpen (RTheory.ofAC (AC.acSpec₁ mun)) D`. -/

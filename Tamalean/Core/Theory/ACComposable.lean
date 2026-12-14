@@ -90,6 +90,7 @@ theorem subterm_acTop (A : ACSpec TSig) {f : TSig.FunSym} {d : SpineDecl TSig}
     | refl => exact Or.inl ⟨_, rfl⟩
     | func ha hsub => exact Or.inr ⟨_, ha, hsub⟩
 
+variable [Destructors TSig] in
 theorem ofAC_alien_subterm (A : ACSpec TSig) :
     ∀ f, (RTheory.ofAC A).isOpaque f = false → ∀ (args : List (GTerm TSig)) (u : GTerm TSig),
       u.IsSubterm ((RTheory.ofAC A).top f args) →
@@ -104,6 +105,7 @@ theorem ofAC_alien_subterm (A : ACSpec TSig) :
     simp [RTheory.ofAC, hd] at this
   · exact h
 
+variable [Destructors TSig] in
 theorem ofAC_equations_inTheory (A : ACSpec TSig) :
     ∀ e ∈ (RTheory.ofAC A).equations,
       patInTheory (RTheory.ofAC A).isOpaque e.1 = true ∧
@@ -119,6 +121,7 @@ theorem ofAC_equations_inTheory (A : ACSpec TSig) :
   · simp [patInTheory, patInTheoryList, hin]
   · simp [patInTheory, patInTheoryList, hin]
 
+variable [Destructors TSig] in
 /-- **Every AC theory is composable.** -/
 theorem ofAC_composable (A : ACSpec TSig) : (RTheory.ofAC A).Composable where
   topCanon := acTop_topCanon A

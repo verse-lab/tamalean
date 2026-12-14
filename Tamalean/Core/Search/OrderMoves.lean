@@ -37,7 +37,7 @@ namespace Tamalean.Core.Refutation.Search
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open AttackerMoves FormulaMoves
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The ordering moves are eager moves, where the criteria merge logged `KU`. -/
 theorem mem_eagerMoves_of_order {registry : GRuleRegistry Sig} [RegistryCarrier registry]

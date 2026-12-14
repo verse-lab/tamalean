@@ -76,7 +76,7 @@ public section
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The restatements of `CertCheck`
 
@@ -341,7 +341,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
 theorem sharpTermGate_argwise_along {registry : GRuleRegistry Sig} [RegistryCarrier registry]

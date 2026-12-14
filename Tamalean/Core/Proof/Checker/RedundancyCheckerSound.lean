@@ -61,7 +61,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core Tamalean.Core.KnowledgeInvariant
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## The evidence of the reductions that need non-redundant traces -/
@@ -300,7 +300,7 @@ instance (priority := low) ReductionEvidence.none {registry : GRuleRegistry Sig}
 instance (priority := low) ReductionEvidence.none_sound {registry : GRuleRegistry Sig}
     [RegistryCarrier registry]
     (R : RedundancyCriteria registry) :
-    @ReductionEvidenceSound Sig registry _ R (ReductionEvidence.none R) :=
+    @ReductionEvidenceSound Sig _ registry _ R (ReductionEvidence.none R) :=
   ⟨fun _ hp => (nomatch hp), fun h => (nomatch h), fun h => (nomatch h), fun h => (nomatch h),
     fun _ hu => (nomatch hu), fun _ hg => (nomatch hg), fun _ hg => (nomatch hg),
     fun _ hg => (nomatch hg)⟩
@@ -323,7 +323,7 @@ instance ReductionEvidence.extend {registry : GRuleRegistry Sig} [RegistryCarrie
 instance ReductionEvidence.extend_sound {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {R : RedundancyCriteria registry} [e : ReductionEvidence R] [h : ReductionEvidenceSound R]
     {S : RedundancyStep registry R.NonRedundant} :
-    @ReductionEvidenceSound Sig registry _ (R.extend S) ReductionEvidence.extend :=
+    @ReductionEvidenceSound Sig _ registry _ (R.extend S) ReductionEvidence.extend :=
   ⟨fun p hp => (h.transparent_sound p hp).weaken fun _ h => h.1,
     fun hk => (h.kuUnique_sound hk).weaken fun _ h => h.1,
     fun hk => (h.kdUnique_sound hk).weaken fun _ h => h.1,

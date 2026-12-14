@@ -21,7 +21,7 @@ namespace Tamalean.Core
 
 open Normalization
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The registry's normalizer decides exactly its equations**, and fixes fresh names and public
 constants. -/

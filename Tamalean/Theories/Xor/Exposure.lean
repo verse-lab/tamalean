@@ -27,7 +27,7 @@ namespace Tamalean.Theories.Xor
 
 open Tamalean.Core Tamalean.Core.Exposure
 
-variable {Sig : GProtocolSignature} (xr zr : Sig.FunSym)
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] (xr zr : Sig.FunSym)
 
 /-- The layer-atom law of `rtheory`, read with the theory's own gate. -/
 theorem rtheory_layerAtomsClosed :

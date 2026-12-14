@@ -36,7 +36,7 @@ namespace Tamalean.Core
 
 namespace SymbolGroup
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- Two terms with one normal form. -/
 @[expose] def classesSetoid (nrm : GTerm TSig → GTerm TSig) : Setoid (GTerm TSig) where
@@ -77,7 +77,7 @@ namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Lists -/
 

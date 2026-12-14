@@ -25,7 +25,7 @@ The proofs about these definitions are in `ConsumeBridgeSound.lean`.
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The registry scan** shared by the two action→premise checks: every rule action
 that can emit `A` (does not `clash`) must match `A`, and the rule must then have `L`

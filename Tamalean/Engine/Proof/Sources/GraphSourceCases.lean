@@ -36,7 +36,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The goal of a graph source of `KU(q)`**: the action `KU(q)` logged at `#0`. -/
 def kuGoal (q : Sig.GTermPattern) : Ctx Sig :=

@@ -38,7 +38,8 @@ namespace Tamalean.Core.Refutation.Search
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.TraceEval
 
-variable {Sig : GProtocolSignature} {T : GTheory Sig} {adj : Bool}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+  {T : GTheory Sig} {adj : Bool}
 
 /-! ## The seed's quantifiers -/
 

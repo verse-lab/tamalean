@@ -48,13 +48,13 @@ namespace Tamalean.Core.Exposure
 
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.InvariantCover
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Destructor paths -/
 
 section Paths
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 theorem pathToL_mem {x : TermMetaId} {f : TSig.FunSym} {k : Nat} :
     ∀ (ps : List (GTermPattern TSig)) (i j : Nat) (p : GTermPattern TSig),

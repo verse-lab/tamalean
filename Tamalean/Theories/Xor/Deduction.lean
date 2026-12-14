@@ -43,7 +43,8 @@ namespace Tamalean.Theories.Xor
 
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 
-variable {TSig : GTermSignature} {Sig : GProtocolSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
+  {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The tests -/
 

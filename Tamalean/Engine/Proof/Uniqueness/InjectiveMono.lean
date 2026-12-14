@@ -27,7 +27,7 @@ only, not the components of a tuple inside an argument (Tamarin's `getPairTerms`
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- How an argument moves along the chain of an injective fact: kept, kept or put inside, or put
 strictly inside.  Tamarin's `Constant`, `Increasing`, `StrictlyIncreasing`. -/

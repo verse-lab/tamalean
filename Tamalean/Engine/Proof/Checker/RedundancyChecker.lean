@@ -105,7 +105,7 @@ The proofs about these definitions are in `RedundancyCheckerSound.lean`.
 
 namespace Tamalean.Core.Refutation
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The reduction is one whose cases over non-redundant traces (`checkPlanR`) are not those of the
 plain checker: eager splitting (`kuImplicit`), the merges (`kuUnique`, `kdUnique`),
@@ -126,7 +126,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core Tamalean.Core.KnowledgeInvariant
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## What the checker reads from the criteria -/
 

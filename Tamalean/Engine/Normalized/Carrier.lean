@@ -26,7 +26,7 @@ to its definition.  A registry with no equations uses the free normalizer
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The normalizer the prover uses for `registry`**: the equational theory its forward
 semantics over normal forms, its checkers and its search compute with. -/

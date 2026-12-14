@@ -45,7 +45,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The constraint is the equation `l = r`, in either orientation. -/
 def isEquationOf (l r : Sig.GTermPattern) (c : Constraint Sig) : Bool :=

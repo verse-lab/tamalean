@@ -94,6 +94,7 @@ public import Tamalean.Engine.Search.WitnessDiagnosis
 public import Tamalean.Engine.Syntax.Attacker
 public import Tamalean.Engine.Syntax.Constant
 public import Tamalean.Engine.Syntax.Deconstruction
+public import Tamalean.Engine.Syntax.Destructors
 public import Tamalean.Engine.Syntax.Evaluated
 public import Tamalean.Engine.Syntax.Formula
 public import Tamalean.Engine.Syntax.Names

@@ -62,7 +62,7 @@ namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Metavariables in a set -/
 
@@ -1577,12 +1577,12 @@ theorem metas_of_mem_occursTargetsOf {argwise : Sig.FunSym → Bool}
     (ht : t ∈ occursTargetsOf argwise irrs a b) : ∀ y ∈ t.metas, y ∈ a.metas ∨ y ∈ b.metas := by
   cases a with
   | metaVar x =>
-      exact fun y hy => .inr ((of_mem_occursSplitTargets (P := ShapeTest.noDestructor)
+      exact fun y hy => .inr ((of_mem_occursSplitTargets (P := (ShapeTest.noDestructor : ShapeTest Sig))
         (argwise := argwise) (irrs := irrs) (x := x) ht).2.2.1 y hy)
   | fresh _ | const _ | func _ _ =>
       cases b with
       | metaVar x =>
-          exact fun y hy => .inl ((of_mem_occursSplitTargets (P := ShapeTest.noDestructor)
+          exact fun y hy => .inl ((of_mem_occursSplitTargets (P := (ShapeTest.noDestructor : ShapeTest Sig))
             (argwise := argwise) (irrs := irrs) (x := x) ht).2.2.1 y hy)
       | fresh _ | const _ | func _ _ => simp [occursTargetsOf] at ht
 

@@ -26,7 +26,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem foldr_max_gt {l : List Nat} {v : Nat} (h : v ∈ l) :
     v < l.foldr (fun v acc => max (v + 1) acc) 0 := by

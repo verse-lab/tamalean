@@ -42,7 +42,7 @@ namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The node `n` at `#s` is followed in `C`** where its rule logs no action and reads or
 concludes a `KD`: `C` has an edge or a chain from `#s`. -/

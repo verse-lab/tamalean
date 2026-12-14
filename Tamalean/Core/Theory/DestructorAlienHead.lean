@@ -13,7 +13,7 @@ namespace Tamalean.Core
 
 open Tamalean.Core.Normalization
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 section Layer
 
@@ -37,7 +37,7 @@ end Layer
 
 /-! ## At the protocol carrier -/
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem withDestructors_theory_opaque_occurs
     (R : RTheory Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)

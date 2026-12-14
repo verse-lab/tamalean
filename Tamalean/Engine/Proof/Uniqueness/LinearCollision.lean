@@ -33,7 +33,7 @@ public section
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- A lineage **chain** `[L_k, L_{k-1}, …, L_1]` (top first), bottoming at
 `Fr nPat`.  `chainTop` is the consumed top fact (`Fr nPat` for the empty chain —

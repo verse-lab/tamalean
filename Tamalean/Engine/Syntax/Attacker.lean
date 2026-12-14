@@ -60,7 +60,7 @@ namespace Tamalean.Core
 
 namespace AttackerRules
 
-variable (Sig : GProtocolSignature)
+variable (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature]
 
 /-- `[KD x] --[KU x]-> [KU x]` — deconstructed knowledge can be used upwards. -/
 def coerce : GLawfulProtocolRule Sig where
@@ -369,7 +369,7 @@ def pathDestructions (rule : GRewriteRule Sig.toGTermSignature) : List (Destruct
 
 section Positions
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 theorem occursInList_of_mem {sub a : GTermPattern TSig} :
     ∀ {as : List (GTermPattern TSig)}, a ∈ as → sub.occursIn a = true →
@@ -899,7 +899,7 @@ theory rules — that is the "no theory rules" hypothesis, carried by the defaul
 `unions` defaults to `[]` in the same way: only a model over multiset union passes a
 symbol, and a lemma stated over `defaultAttackerRules Sig axioms thys` is a lemma about
 registries *without* union deconstruction. -/
-def defaultAttackerRules (Sig : GProtocolSignature)
+def defaultAttackerRules (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature]
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
     (thys : List Sig.FunSym := []) (unions : List Sig.FunSym := []) :
     List (GLawfulProtocolRule Sig) :=
@@ -921,7 +921,7 @@ check (`GRuleRegistry.constructorOnly_of_default`). -/
 
 namespace AttackerRules
 
-variable (Sig : GProtocolSignature)
+variable (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature]
 
 /-- Every destruction rule of a declared axiom is constructor-only. -/
 theorem kdRulesOf_constructorOnly (ax : GLawfulRewriteRule Sig.toGTermSignature)

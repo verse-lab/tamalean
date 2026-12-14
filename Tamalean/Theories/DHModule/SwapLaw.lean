@@ -29,7 +29,8 @@ open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Sorted
 
 /-! ## The carrier's law -/
 
-variable {Sig : GProtocolSignature} (S : Symbols Sig.toGTermSignature)
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+  (S : Symbols Sig.toGTermSignature)
   (D : DestructorRules Sig.toGTermSignature) (hd : D.DisjointFrom (rtheory S))
 
 /-- **The frontend's carrier for a model over `diffie-hellman-additive` meets the swap's law**,

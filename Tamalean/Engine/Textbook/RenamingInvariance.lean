@@ -40,7 +40,7 @@ serves `Holds` and `Sat` alike, and their negations.  The proofs are in
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The sort of public names, `$x`. -/
 def VarSort.isPub : VarSort → Bool

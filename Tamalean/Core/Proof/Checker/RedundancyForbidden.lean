@@ -33,7 +33,7 @@ public section
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace ForbiddenDeconstruction
 
@@ -226,14 +226,14 @@ theorem Builtin.evidence_sound (registry : GRuleRegistry Sig) [RegistryCarrier r
     (heads : List (TransparentHead registry)) (hm : MergeFacts registry)
     (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) :
-    @Refutation.Checker.ReductionEvidenceSound Sig registry _
+    @Refutation.Checker.ReductionEvidenceSound Sig _ registry _
       (Builtin.criteria registry heads R F)
       (Builtin.evidence registry heads hm R F) := by
   have hn : ∀ dt, (Builtin.criteria registry heads R F).NonRedundant dt →
       (Builtin.splitCriteria registry heads R F).NonRedundant dt :=
     fun _ h => h.1
   have h := Builtin.splitEvidence_sound registry heads hm R F
-  exact @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _ _
+  exact @Refutation.Checker.ReductionEvidenceSound.mk Sig _ registry _ _
     (Builtin.evidence registry heads hm R F)
     (fun p hp => (h.transparent_sound p hp).weaken hn)
     (fun hk => (h.kuUnique_sound hk).weaken hn) (fun hk => (h.kdUnique_sound hk).weaken hn)

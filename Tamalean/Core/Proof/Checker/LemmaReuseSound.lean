@@ -29,7 +29,7 @@ namespace Tamalean.Core
 
 open Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The certificate of a reusable lemma**: it holds on every valid trace. -/
 def ReusableLemma.Holds {registry : GRuleRegistry Sig} [RegistryCarrier registry]

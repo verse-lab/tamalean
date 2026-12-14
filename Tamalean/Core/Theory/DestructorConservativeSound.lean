@@ -33,7 +33,7 @@ namespace Tamalean.Core
 
 open Normalization
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-! ## Destructor-free terms -/
 
@@ -83,7 +83,7 @@ theorem destrTop_conservative (R : RTheory TSig) (D : DestructorRules TSig) :
 /-! ## The free base: the combined normalizer is the identity -/
 
 /-- The free base theory: no AC declarations, no rules. -/
-abbrev freeBase (TSig : GTermSignature) : RTheory TSig :=
+abbrev freeBase (TSig : GTermSignature) [Destructors TSig] : RTheory TSig :=
   RTheory.ofAC (AC.ACSpec.empty TSig)
 
 /-- **The corollary the migration consumes.**  With no equational builtin, the destructor
@@ -125,7 +125,7 @@ theorem withDestructors_free_rNorm_id (D : DestructorRules TSig)
 
 section FactsActions
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 private theorem map_free_id (D : DestructorRules Sig.toGTermSignature)
     {args : List Sig.GTerm} (h : args.all (Tamalean.Core.destrFree D) = true) :

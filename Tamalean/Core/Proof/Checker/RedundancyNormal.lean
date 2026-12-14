@@ -73,7 +73,7 @@ namespace Tamalean.Core
 
 open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The theory's layer -/
 
@@ -243,7 +243,8 @@ theorem kuApply_conclusion_eval (T : GTheory Sig) (σ : Sig.TermValuation) (g : 
       T σ = GFact.KU (T.normTerm (.func g (constructionArgs σ g))) := by
   simp [evalT_KU, constructionArgs, Function.comp_def]
 
-variable {st : GStep Sig} {g : Sig.FunSym} (hr : st.lawfulRule.rule = AttackerRules.kuApplyRule Sig g)
+
+  variable {st : GStep Sig} {g : Sig.FunSym} (hr : st.lawfulRule.rule = AttackerRules.kuApplyRule Sig g)
 include hr
 
 /-- A construction at `g` concludes `KU` of the normal form of `g` applied to its arguments… -/
@@ -298,7 +299,8 @@ def normalConstructionCriterion (inT : Sig.FunSym → Bool) : GDetailedTrace Sig
 
 /-- Tamarin's deconstruction rule of the theory symbol `g` at its argument position `i`
 (`AttackerRules.kdTheoryRule`: `d_exp`, `d_xor`), as the default attacker has it. -/
-def AttackerRules.kdTheory (Sig : GProtocolSignature) (g : Sig.FunSym) (i : Nat)
+def AttackerRules.kdTheory (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature]
+    (g : Sig.FunSym) (i : Nat)
     (_hg : Sig.isDestructor g = false) : GLawfulProtocolRule Sig where
   rule := AttackerRules.kdTheoryRule Sig g i
   role := .attacker

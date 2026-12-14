@@ -20,7 +20,8 @@ public section
 
 namespace Tamalean.Core
 
-variable {TSig : GTermSignature} {Sig : GProtocolSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
+  {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 -- ============================================================================
 -- §0  Destructor-freeness of ground terms
@@ -341,10 +342,10 @@ end GProtocolRule
 
 /-- **The registry discipline the trace invariants rest on**: every rule is variable-originating
 (`GProtocolRule.grounded`), and every rule is constructor-only (`GRuleRegistry.ConstructorOnly`).
-Rule validity gives the second for protocol rules only (`GProtocolRule.valid`), so it is part of
-this check: a registry whose attacker applies a destructor symbol is no grounded registry, and
-its traces need not be destructor-free.  Decidable; `groundedB` is the check the checker's gates
-evaluate. -/
+Rule validity does not give the second (`GProtocolRule.valid`): the specification has no
+destructors, so it is part of this check: a registry whose attacker applies a destructor symbol
+is no grounded registry, and its traces need not be destructor-free.  Decidable; `groundedB` is
+the check the checker's gates evaluate. -/
 @[expose] def GRuleRegistry.Grounded (registry : GRuleRegistry Sig)
     [RegistryCarrier registry] : Prop :=
   (∀ lawfulRule ∈ registry.rules, lawfulRule.rule.grounded = true) ∧ registry.ConstructorOnly
@@ -694,7 +695,7 @@ theorem GTermPattern.metas_eq_nil_of_publicGround {p : GTermPattern TSig}
 
 namespace AttackerRules
 
-variable (Sig : GProtocolSignature)
+variable (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature]
 
 theorem fr_grounded : (fr Sig).rule.grounded = true := rfl
 

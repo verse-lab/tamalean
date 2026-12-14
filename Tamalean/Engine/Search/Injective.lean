@@ -32,7 +32,7 @@ namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The classes after `a` in the order `less` (pairs of classes): breadth first, each round the
 successors of the last round's new classes, at most `fuel` rounds. -/

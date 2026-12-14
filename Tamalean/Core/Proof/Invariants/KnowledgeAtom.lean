@@ -38,7 +38,7 @@ namespace Tamalean.Core.KnowledgeInvariant
 
 open Tamalean.Core Tamalean.Core.StandardRegistry
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- `KU t` was logged by some step before `p`. -/
 def LoggedBefore (dt : GDetailedTrace Sig) (t : Sig.GTerm) (p : Nat) : Prop :=

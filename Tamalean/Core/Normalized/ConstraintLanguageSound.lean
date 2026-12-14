@@ -34,7 +34,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The normal-form condition** on `p` under `tv` (`Constraint.irreducible`): the instance of
 `p` under the valuation of the normal forms of `tv`'s values is a normal form of `T`.  It reads
@@ -94,7 +94,7 @@ theorem irreducibleAC_free_iff (p : Sig.GTermPattern) (tv : Sig.TermValuation) :
 
 namespace Constraint
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The proposition denoted by a constraint under one shared term/time valuation and the trace's
 provider assignment `π`. -/

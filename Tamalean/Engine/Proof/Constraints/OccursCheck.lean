@@ -53,7 +53,7 @@ namespace GTermPattern
 open GTerm (eval evalList metas metasList subst wellFormed wellFormedList constructorOnly
   constructorOnlyList)
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 mutual
 
@@ -104,7 +104,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- One side is a metavariable and the other an application that has it strictly inside, below
 symbols of `argwise` only. -/

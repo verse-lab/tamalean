@@ -19,7 +19,7 @@ replaced.  The code they are about is in `CertCheck.lean`.
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! #### The pattern-local class
 
@@ -32,7 +32,7 @@ namespace GTermPattern
 open GTerm (eval evalList metas metasList subst wellFormed wellFormedList constructorOnly
   constructorOnlyList)
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 @[simp] theorem argwiseAlongListCert_eq (argwise : TSig.FunSym → Bool)
     (ps : List (GTermPattern TSig)) :

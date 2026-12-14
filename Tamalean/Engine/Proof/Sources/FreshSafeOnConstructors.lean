@@ -50,7 +50,8 @@ open Tamalean.Core.Normalization
 
 /-- **The strong freshness law, restricted to constructor heads.**  Weaker than
 `GTheory.FreshSafe`, and strong enough for every `kuApply` rule-out. -/
-def GTheory.FreshSafeOnConstructors {Sig : GProtocolSignature} (T : GTheory Sig) : Prop :=
+def GTheory.FreshSafeOnConstructors {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+    (T : GTheory Sig) : Prop :=
   ∀ f : Sig.FunSym, Sig.isDestructor f = false →
     ∀ args : List Sig.GTerm, ¬ (T.normTerm (.func f args)).IsFresh
 

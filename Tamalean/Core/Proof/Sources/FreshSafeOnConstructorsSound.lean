@@ -24,7 +24,7 @@ open Tamalean.Core.Normalization
 
 namespace GTheory
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The unconditional law implies the conditional one. -/
 theorem FreshSafe.freshSafeOnConstructors {T : GTheory Sig} (h : T.FreshSafe) :
@@ -52,7 +52,7 @@ application, which is no fresh name. -/
 
 namespace GTheory
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The migration target.**  Folding a model's equations into a base theory keeps the
 constructor-head freshness law, provided the base has it and every rule a *constructor* carries
@@ -102,7 +102,7 @@ end GTheory
 
 namespace GRuleRegistry
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The registry-level phrasing for a model whose carrier is "an AC builtin plus the
 model's own `equations:`", ground equations included.  `hT` is `rfl` for a frontend-generated

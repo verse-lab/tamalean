@@ -26,7 +26,7 @@ namespace Tamalean.Core.Witness
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Positions in a list -/
 

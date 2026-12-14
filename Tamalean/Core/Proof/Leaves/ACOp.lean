@@ -30,7 +30,7 @@ namespace Tamalean.Core.Refutation.Leaf
 
 open Tamalean.Core Tamalean.Core.Normalization
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- `f`'s normal form, as a binary operation on terms. -/
 def opN (T : GTheory Sig) (f : Sig.FunSym) (a b : Sig.GTerm) : Sig.GTerm :=

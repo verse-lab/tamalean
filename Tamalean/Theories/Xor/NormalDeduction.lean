@@ -51,7 +51,7 @@ namespace Tamalean.Theories.Xor
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The elimination of normal deduction under xor, as a function**: for the theory symbols
 `inT`, the generic simulation with xor's closure.  Defined for every registry over the two

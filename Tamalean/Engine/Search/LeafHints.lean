@@ -62,7 +62,7 @@ namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The reflected closers, in the oracle's order**: the disjuncts of the search's leaf test
 (`leafCloses`) but the three of a theory with a table of variants or a group, in its order, then

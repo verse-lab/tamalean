@@ -31,7 +31,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- An edge, by its positions: the source slot and conclusion index, the target slot and premise
 index. -/

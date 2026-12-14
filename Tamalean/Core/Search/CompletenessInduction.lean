@@ -38,7 +38,7 @@ namespace Tamalean.Core.Refutation.Search
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Witness Tamalean.Core.Refutation.Induction Tamalean.Core.Refutation.Seed
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The scope of the statement about a lemma proved by Tamarin's induction**: a model
 (`ModelScope`) whose search runs with the built-in criteria (`CriteriaScope`), with its carrier's

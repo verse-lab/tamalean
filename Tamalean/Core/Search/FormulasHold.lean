@@ -87,7 +87,7 @@ namespace Tamalean.Core.Refutation.SolvedForm
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The formulas of the expansion -/
 
@@ -371,7 +371,7 @@ equality modulo them is closed under renaming atoms (`Normalization.IsNormalizin
 
 section Names
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- The public names of an application pattern are its arguments'. -/
 theorem patConsts_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :

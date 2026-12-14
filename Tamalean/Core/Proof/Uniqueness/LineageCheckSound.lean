@@ -43,7 +43,7 @@ public section
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem GRuleRegistry.grounded_of_groundedB {registry : GRuleRegistry Sig}
     [RegistryCarrier registry]

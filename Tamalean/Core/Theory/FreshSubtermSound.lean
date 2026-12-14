@@ -46,7 +46,7 @@ namespace Tamalean.Core
 
 open Normalization
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- A fresh atom inside an application sits inside one of its arguments (`refl` is
 impossible: `~n` is not an application). -/
@@ -100,7 +100,7 @@ theorem NormFreshSubterm.of_syntactic {nrm : GTerm TSig → GTerm TSig}
   obtain ⟨a, ha, hsub⟩ := GTerm.IsSubterm.fresh_func h
   exact ⟨a, ha, by rw [hid]; exact hsub⟩
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The free theory** satisfies the subterm law — definitionally the identity case. -/
 theorem GTheory.free_normFreshSubterm : NormFreshSubterm (GTheory.free Sig).normTerm :=

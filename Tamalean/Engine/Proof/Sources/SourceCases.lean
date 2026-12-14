@@ -82,7 +82,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The constraint stays in a case of an entry with seeds** (`SourceEntry.unseed`): every
 constraint but a formula or the record of an opened existential, and of the formulas an atom that

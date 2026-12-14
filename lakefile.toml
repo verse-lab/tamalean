@@ -39,9 +39,17 @@ precompileModules = true
 # Mathlib.  The libraries with searches (the examples and the tests) set
 # `tamalean.searchCompiled`: a search that would call a function no precompiled module provides,
 # which Lean would interpret, is an error.
+#
+# The engine's, the proof library's and the theories' files take the destructors of a signature
+# (`Destructors`, `Tamalean/Engine/Syntax/Destructors.lean`) as a section variable, next to the
+# signature.  A theorem about terms alone does not use them, and the linter of unused section
+# variables would ask for an `omit` before each of some two thousand.  Such a theorem takes the
+# instance argument all the same, which costs nothing where it is used: every proof that uses it
+# has the destructors of its signature in scope.  So these three libraries turn the linter off.
 [[lean_lib]]
 name = "Tamalean.Engine"
 precompileModules = true
+leanOptions = { weak.linter.unusedSectionVars = false }
 
 # The semantics, the certificates and the soundness theorems.  The search runs none of its code: a
 # carrier, a criterion or a table that the search calls into is built here or in a model from the
@@ -49,6 +57,7 @@ precompileModules = true
 # precompiled; a file that imports it loads the engine's native code.
 [[lean_lib]]
 name = "Tamalean.Core"
+leanOptions = { weak.linter.unusedSectionVars = false }
 
 [[lean_lib]]
 name = "Tamalean.Examples.Minimal"
@@ -68,6 +77,7 @@ needs = ["dh_spthy"]
 
 [[lean_lib]]
 name = "Tamalean.Theories"
+leanOptions = { weak.linter.unusedSectionVars = false }
 
 [[lean_lib]]
 name = "Tamalean.Examples.Xor"

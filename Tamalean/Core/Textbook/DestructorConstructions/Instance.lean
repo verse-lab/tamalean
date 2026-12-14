@@ -27,7 +27,7 @@ public section
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace DestructorConstructions
 
@@ -235,12 +235,13 @@ What the tactics name when they refuse a lemma whose formula is not constructor-
 mutual
 
 /-- The destructor symbols a pattern applies, in order of occurrence. -/
-def GTermPattern.destructorSymbols {TSig : GTermSignature} : GTermPattern TSig → List TSig.FunSym
+def GTermPattern.destructorSymbols {TSig : GTermSignature} [Destructors TSig]
+    : GTermPattern TSig → List TSig.FunSym
   | .metaVar _ | .fresh _ | .const _ => []
   | .func f args =>
       (if TSig.isDestructor f then [f] else []) ++ GTermPattern.destructorSymbolsList args
 
-def GTermPattern.destructorSymbolsList {TSig : GTermSignature} :
+def GTermPattern.destructorSymbolsList {TSig : GTermSignature} [Destructors TSig] :
     List (GTermPattern TSig) → List TSig.FunSym
   | [] => []
   | p :: ps => GTermPattern.destructorSymbols p ++ GTermPattern.destructorSymbolsList ps
@@ -248,7 +249,7 @@ def GTermPattern.destructorSymbolsList {TSig : GTermSignature} :
 end
 
 /-- The destructor symbols an action pattern applies. -/
-def GActionPattern.destructorSymbols {ASig : GActionSignature} :
+def GActionPattern.destructorSymbols {ASig : GActionSignature} [Destructors ASig.toGTermSignature] :
     GActionPattern ASig → List ASig.FunSym
   | .Fresh t | .K t | .KU t => GTermPattern.destructorSymbols t
   | .ProtoAction _ args => GTermPattern.destructorSymbolsList args

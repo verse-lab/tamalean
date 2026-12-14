@@ -58,13 +58,13 @@ namespace Tamalean.Core
 
 open Normalization
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Patterns that avoid some symbols -/
 
 section Avoid
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 mutual
 

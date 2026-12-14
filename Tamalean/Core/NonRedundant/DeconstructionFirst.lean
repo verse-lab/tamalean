@@ -62,7 +62,7 @@ transparent or an application of a symbol outside the gate.
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The criterion -/
 

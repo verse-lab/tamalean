@@ -37,7 +37,8 @@ public section
 
 namespace Tamalean.Core
 
-variable {TSig : GTermSignature} {Sig : GProtocolSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
+  {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Well-formed terms -/
 

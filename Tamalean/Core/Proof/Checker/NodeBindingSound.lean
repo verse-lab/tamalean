@@ -41,7 +41,7 @@ The code they are about is in `NodeBinding.lean`.
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Where an equation splits, the carrier normalizes argument-wise.** -/
 theorem GTheory.splitsAt_sound (T : GTheory Sig) {f : Sig.FunSym} (h : T.splitsAt f = true)
@@ -58,7 +58,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- **What a unification found holds** under the valuation `ρ` of the rule's parameters and the

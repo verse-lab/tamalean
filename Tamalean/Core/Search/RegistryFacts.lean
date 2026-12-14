@@ -15,7 +15,8 @@ protocol role (`KnowledgeInvariant.ProtocolSplit`).  Several checks the proofs r
 the attacker's rules, that every side condition is a sort condition on a variable, …) hold of every
 such registry, whatever its signature, its equations and its rules: of the default attacker's
 rules by their definition, and of a protocol rule by the validity it passed where it was declared
-(`GProtocolRule.valid`).  This file proves each of them once (`ProtocolSplit.kuLoggedB`, …), so
+(`GProtocolRule.valid`), or by the split, which says that every protocol rule is constructor-only,
+as validity does not.  This file proves each of them once (`ProtocolSplit.kuLoggedB`, …), so
 that no model decides them again:
 
 * **the record of facts the completeness statements' scope asks of a registry** (`RegistryFacts`,
@@ -37,7 +38,7 @@ namespace Tamalean.Core
 
 open Tamalean.Core.KnowledgeInvariant
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace KnowledgeInvariant.ProtocolSplit
 
@@ -95,21 +96,21 @@ theorem all_rules (hs : ProtocolSplit registry axioms ps thys unions)
 theorem conclusions_protocol (hs : ProtocolSplit registry axioms ps thys unions)
     {lr : GLawfulProtocolRule Sig} (hp : lr ∈ ps) : lr.rule.conclusionsProtocolOnly = true := by
   have hv := lr.valid
-  rw [hs.protocol_role lr hp] at hv
+  rw [(hs.protocol_role lr hp).1] at hv
   exact GProtocolRule.conclusionsProtocolOnly_of_valid hv
 
 /-- A protocol rule of a split registry logs protocol actions only. -/
 theorem actions_protocol (hs : ProtocolSplit registry axioms ps thys unions)
     {lr : GLawfulProtocolRule Sig} (hp : lr ∈ ps) : lr.rule.actionsProtocolOnly = true := by
   have hv := lr.valid
-  rw [hs.protocol_role lr hp] at hv
+  rw [(hs.protocol_role lr hp).1] at hv
   exact GProtocolRule.actionsProtocolOnly_of_valid hv
 
 /-- A protocol rule of a split registry has side conditions on variables only. -/
 theorem sides_protocol (hs : ProtocolSplit registry axioms ps thys unions)
     {lr : GLawfulProtocolRule Sig} (hp : lr ∈ ps) : lr.rule.sidesOnVariables = true := by
   have hv := lr.valid
-  rw [hs.protocol_role lr hp] at hv
+  rw [(hs.protocol_role lr hp).1] at hv
   exact GProtocolRule.sidesOnVariables_of_valid_protocol hv
 
 /-- A check of each conclusion that passes on `Out` and protocol facts passes on a protocol rule
@@ -138,7 +139,7 @@ theorem constructorOnlyB (hs : ProtocolSplit registry axioms ps thys unions) :
     registry.constructorOnlyB = true := by
   have h := GRuleRegistry.rules_constructorOnly_of_default_protocol (axioms := axioms)
     (thys := thys) (unions := unions)
-    (List.all_eq_true.mpr fun lr hlr => decide_eq_true (hs.protocol_role lr hlr))
+    (List.all_eq_true.mpr fun lr hlr => (hs.protocol_role lr hlr).2)
   rw [← hs.rules_eq] at h
   exact List.all_eq_true.mpr h
 

@@ -88,7 +88,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A named reflected closer is sound** on the valid traces the criteria keep: the search's
 tests read on the context's expansion, which a context realized on a valid trace realizes, the

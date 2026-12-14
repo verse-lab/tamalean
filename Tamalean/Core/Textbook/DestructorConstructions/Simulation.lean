@@ -44,7 +44,7 @@ namespace Tamalean.Core
 
 open DeconstructionFirst
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Facts, actions and labels under a map of terms -/
 
@@ -432,11 +432,13 @@ theorem simulate_run (hr : Requirements registry) (hc : registry.theory.SwapLaw 
 /-! ## The stand-ins of a trace -/
 
 /-- An application of a destructor. -/
-def _root_.Tamalean.Core.GTerm.isDestructorApp {TSig : GTermSignature} : GTerm TSig → Bool
+def _root_.Tamalean.Core.GTerm.isDestructorApp {TSig : GTermSignature} [Destructors TSig]
+    : GTerm TSig → Bool
   | .func f _ => TSig.isDestructor f
   | _ => false
 
-theorem _root_.Tamalean.Core.GTerm.isDestructorApp_iff {TSig : GTermSignature} {u : GTerm TSig} :
+theorem _root_.Tamalean.Core.GTerm.isDestructorApp_iff {TSig : GTermSignature} [Destructors TSig]
+    {u : GTerm TSig} :
     u.isDestructorApp = true ↔ ∃ d args, u = .func d args ∧ TSig.isDestructor d = true := by
   cases u <;> simp [GTerm.isDestructorApp]
 

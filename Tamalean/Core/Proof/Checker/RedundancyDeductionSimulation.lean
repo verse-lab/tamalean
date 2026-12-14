@@ -53,7 +53,7 @@ open Tamalean.Core.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff k
   destruction? destruction?_spec readsKD readsKD_of_mem kuArg? kuArg?_eq_some coverRule?
   coverRule?_spec covers_spec walkFuel not_kd_of_readsKD_false)
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The relation between the two runs -/
 

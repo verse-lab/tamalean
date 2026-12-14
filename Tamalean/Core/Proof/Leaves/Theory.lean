@@ -39,7 +39,7 @@ namespace Tamalean.Core.Refutation.Leaf
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A theory's facts for the leaf tactics**: a fact about the registry's carrier, its proof,
 and the `grind` attributes of the lemmas that read it. -/

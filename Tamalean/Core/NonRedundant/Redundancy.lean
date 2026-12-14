@@ -60,7 +60,7 @@ which refuses such a lemma stated over every trace; over every trace it is prove
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Valid traces -/
 

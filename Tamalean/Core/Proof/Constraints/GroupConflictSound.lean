@@ -38,7 +38,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The kind of atoms a degree counts: all of them (`none`), or those with the head `g`. -/
 def kindOf : Option Sig.FunSym → Sig.GTerm → Bool

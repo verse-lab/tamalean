@@ -18,7 +18,7 @@ namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **`chainUniqueMoves` is the generator with the plain lineage search.** -/
 theorem chainUniqueMoves_eq_plain (registry : GRuleRegistry Sig) [RegistryCarrier registry]

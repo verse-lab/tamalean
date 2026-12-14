@@ -22,7 +22,8 @@ namespace Tamalean.Core
 
 open Tamalean.Core.KnowledgeInvariant
 
-variable {Sig : GProtocolSignature} {TSig : GTermSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+  {TSig : GTermSignature} [Destructors TSig]
 
 /-! ## Fresh names in terms -/
 

@@ -33,7 +33,7 @@ namespace Tamalean.Core.Refutation.Search
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open AttackerMoves FormulaMoves
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **What `edgeUniqueMoves` proposes**: two edges of the context into one premise, whose sources
 are not one class or not one conclusion; or two edges of the context out of one linear conclusion,

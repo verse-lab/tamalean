@@ -57,7 +57,7 @@ namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The degree test of the counting closers on one equation `l = r`**, in the group `G`, as
 `groupConflict` reads each equation of the context after its definitions: of all atoms, or of

@@ -20,7 +20,7 @@ open Tamalean.Core.Normalization
 
 namespace RTheory
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 theorem rNorm_idempotent (R : RTheory TSig) (t : GTerm TSig) :
     R.rNorm (R.rNorm t) = R.rNorm t :=
@@ -90,7 +90,7 @@ end RTheory
 
 namespace GTheory
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A rewrite theory modulo AC as a theory carrier.**  `freshSafe := false`: a theory
 with rules (unit, nilpotence, destructors) only satisfies the weak freshness law.  The

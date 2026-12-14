@@ -38,7 +38,7 @@ namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Normal forms of open terms -/
 
@@ -55,7 +55,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 mutual
 /-- The names of a pattern, fresh and public, as the ground terms they are. -/

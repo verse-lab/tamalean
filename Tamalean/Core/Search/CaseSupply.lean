@@ -27,7 +27,7 @@ public section
 
 namespace Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Every case puts constraints in front of the context, with the supply raised above
 them.** -/

@@ -36,7 +36,7 @@ namespace Tamalean.Core.KnowledgeInvariant
 
 open Tamalean.Core Tamalean.Core.StandardRegistry
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- `Fr(~n)` was consumed by a step before `p`. -/
 def ConsumedBefore (dt : GDetailedTrace Sig) (n : Nat) (p : Nat) : Prop :=

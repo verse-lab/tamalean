@@ -40,7 +40,7 @@ namespace Tamalean.Core
 
 open Normalization
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The carrier brings no argument-wise head to the root**: normalizing an application of a
 constructor `g` never yields an application of a different symbol at which normalization is

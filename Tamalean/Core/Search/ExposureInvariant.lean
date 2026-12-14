@@ -47,7 +47,7 @@ namespace Tamalean.Core.Exposure
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Refutation.Search
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Every witness of the table is followed wherever it stands**: the rule of each terminal site
 logs an action, or reads no `KD`.  With the table's validity, which gives that it concludes no

@@ -47,7 +47,7 @@ abbrev Labels (Sig : GProtocolSignature) := List (List (GAction Sig))
 
 section Positions
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- The subterm of `t` at a path of argument positions. -/
 def termAt? : GTerm TSig → List Nat → Option (GTerm TSig)
@@ -80,7 +80,7 @@ end
 
 end Positions
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The term at a path of an action: an argument position, then a path in that argument. -/
 def actionTermAt? : GAction Sig → List Nat → Option Sig.GTerm

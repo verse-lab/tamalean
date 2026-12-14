@@ -18,7 +18,7 @@ and constructor-only rules (`GRuleRegistry.groundedB`).  The proofs about these 
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 -- ============================================================================
 -- The identity law, at a valuation that is destructor-free where it matters

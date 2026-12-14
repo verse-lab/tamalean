@@ -26,7 +26,7 @@ namespace Tamalean.Core
 
 open Normalization
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The swap's law of the carrier of a destructor layer over any theory** whose symbols have
 their laws, are constructors, and whose destructor rules are at destructors. -/

@@ -53,7 +53,7 @@ namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- A case that puts constraints in front of a context in normal form is in normal form. -/
 theorem _root_.Tamalean.Core.Refutation.Checker.Ctx.Normal.case {T : GTheory Sig}

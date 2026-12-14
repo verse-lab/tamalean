@@ -25,7 +25,7 @@ namespace Tamalean.Theories.DHGroup
 
 open Tamalean.Core Tamalean.Core.Normalization
 
-variable {TSig : GTermSignature} (S : Symbols TSig)
+variable {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig)
 
 /-- **`top` never invents a fresh atom as a subterm.** -/
 theorem top_normFreshSubterm : NormFreshSubterm (norm (top S)) :=
@@ -50,7 +50,7 @@ theorem withDestructors_normFreshSubterm (D : DestructorRules TSig)
 
 /-! ## At the protocol carrier -/
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem theory_normFreshSubterm (syms : Symbols Sig.toGTermSignature) :
     NormFreshSubterm (theory Sig syms).normTerm :=

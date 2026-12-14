@@ -20,7 +20,7 @@ decides the property (`frFromFresh_of_B`) is proved here, since the registry's e
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- A registry concludes `Fr` facts and logs the built-in `Fresh` action only by copies of
 the `fr` rule `[] --[Fresh(~x)]-> [Fr(~x)]`: a rule that concludes `Fr p` or logs `Fresh p`

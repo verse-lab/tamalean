@@ -36,7 +36,7 @@ public section
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The check, read on instances -/
 
@@ -452,7 +452,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core Tamalean.Core.InjectiveFacts
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- What `injectiveEdgeB` finds: an edge fact `f(u, …)` of an injective `f`, and a node at `j` with
 a premise or a conclusion of `f` with the first argument `u`. -/

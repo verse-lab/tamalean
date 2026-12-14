@@ -90,7 +90,7 @@ def GFact.isKnowledge {Sig : GProtocolSignature} : GFact Sig → Bool
 
 namespace TextbookAttacker
 
-variable (Sig : GProtocolSignature)
+variable (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature]
 
 /-! ## The knowledge fact -/
 
@@ -239,7 +239,7 @@ end TextbookAttacker
 
 namespace GRuleRegistry
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The protocol rules of a registry**: its rules of role `protocol`. -/
 def protocolRules (registry : GRuleRegistry Sig) : List (GLawfulProtocolRule Sig) :=
@@ -305,7 +305,7 @@ end GRuleRegistry
 
 /-! ## The equations the textbook registry's statements are about -/
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The textbook registry's equations are the registry's**, with the same union symbols. -/
 instance (registry : GRuleRegistry Sig) [M : ModuloTheory registry] :

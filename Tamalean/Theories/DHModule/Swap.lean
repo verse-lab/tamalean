@@ -386,7 +386,7 @@ end Swap
 /-- **The module's swap law in local form** at each of its eight symbols: for every normalizer that
 agrees with the module there, not only its own.  A union of builtins reads it
 (`Join.swapAtEach`). -/
-theorem rtheory_swapAtEach {TSig : GTermSignature} (S : Symbols TSig) :
+theorem rtheory_swapAtEach {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig) :
     (rtheory S).SwapAtEach := by
   intro f hf
   left

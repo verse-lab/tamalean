@@ -42,7 +42,7 @@ namespace Tamalean.Theories.DHGroup
 open Tamalean.Core Tamalean.Core.Normalization
 open Tamalean.Core.Refutation.SolvedForm (termConsts termConsts_func)
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-! ## Sums over a signed bag -/
 
@@ -549,7 +549,8 @@ end Law
 renaming at the head of every normal-form pattern of its tables** (`GTheory.TableHeadsKept`): its
 own table's are at `exp` (`withDestructors_renamingKeeps_exp`), the ground equations' at their
 heads (`RTheory.withDestructors_tableHeadsKept`). -/
-theorem withDestructors_tableHeadsKept {Sig : GProtocolSignature} (S : Symbols Sig.toGTermSignature)
+theorem withDestructors_tableHeadsKept {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+    (S : Symbols Sig.toGTermSignature)
     (D : DestructorRules Sig.toGTermSignature) (hc : (rtheory S).Composable)
     (hd : D.DisjointFrom (rtheory S))
     (hE : (RTheory.withDestructors (rtheory S) D hc hd).equations.nameFree = true)
@@ -584,7 +585,7 @@ theorem expVariants_selfHeaded {TSig : GTermSignature} (S : Symbols TSig) :
 tables' normal-form patterns** (`GTheory.TableHeadsTabled`): its own table is headed by `exp`
 (`expVariants_selfHeaded`), the ground equations' by their heads
 (`RTheory.withDestructors_tableHeadsTabled`). -/
-theorem withDestructors_tableHeadsTabled {Sig : GProtocolSignature}
+theorem withDestructors_tableHeadsTabled {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
     (S : Symbols Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
     (hc : (rtheory S).Composable) (hd : D.DisjointFrom (rtheory S)) :
     (GTheory.ofRTheory (RTheory.withDestructors (rtheory S) D hc hd)).TableHeadsTabled :=

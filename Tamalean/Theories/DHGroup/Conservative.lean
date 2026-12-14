@@ -36,7 +36,7 @@ open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (xflat encode)
 open Tamalean.Theories.DHMonoid (expTop mulN)
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-! ## The monoid's equations are among the group's -/
 
@@ -328,7 +328,7 @@ theorem conservative (S : Symbols TSig) {s t : GTerm TSig} (hs : InvFree S.inv s
 
 /-- Conservativity at the carriers: on `inv`-free terms the DH group carrier and the DH
 monoid carrier decide the same term equality. -/
-theorem theory_termEq_iff_monoid {Sig : GProtocolSignature}
+theorem theory_termEq_iff_monoid {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
     (syms : Symbols Sig.toGTermSignature) {s t : Sig.GTerm} (hs : InvFree syms.inv s)
     (ht : InvFree syms.inv t) :
     (theory Sig syms).TermEq s t ↔ (DHMonoid.theory Sig syms.toMonoid).TermEq s t := by

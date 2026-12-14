@@ -30,7 +30,7 @@ namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Renaming makes a chain of a chain, at the renamed slots, and no other constraint one. -/
 theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.rename_eq_chain

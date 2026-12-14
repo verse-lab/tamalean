@@ -41,7 +41,7 @@ open Tamalean.Core.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff k
 open Tamalean.Core.DeductionOrder (Kept Grows)
 open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The group of exponents, as the carrier records it -/
 

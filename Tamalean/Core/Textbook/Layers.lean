@@ -44,7 +44,7 @@ kernel's check alone (`TextbookAttacker.sat_of_sat`, `not_holds_of_not_holds`,
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A model's requirements for the bridges from the textbook attacker**, for the tactics to
 find by instance search: the kernel's check of its rules, the union laws, and the requirements of

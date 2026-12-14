@@ -33,7 +33,7 @@ public section
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## More rules, more traces -/
 
@@ -89,7 +89,8 @@ end Mono
 
 section MonoE
 
-variable {rules rules' : List (GLawfulProtocolRule Sig)} {E : Normalization.Equations Sig.toGTermSignature}
+
+  variable {rules rules' : List (GLawfulProtocolRule Sig)} {E : Normalization.Equations Sig.toGTermSignature}
 
 theorem QTransition.mono_rules (hrules : ∀ lr ∈ rules, lr ∈ rules') {s s' : QState E}
     {ra : QStep Sig} (h : QTransition rules E s ra s') : QTransition rules' E s ra s' := by

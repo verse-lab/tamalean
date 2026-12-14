@@ -38,7 +38,7 @@ namespace Tamalean.Theories.Xor
 
 open Tamalean.Core Tamalean.Core.Normalization
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## What the normal form of an instance of a pattern is known to be -/
 

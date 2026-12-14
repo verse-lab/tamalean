@@ -54,7 +54,7 @@ namespace Tamalean.Core
 
 open GuardedInvariance
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The concrete terms of a formula -/
 
@@ -63,7 +63,7 @@ namespace GTermPattern
 open GTerm (eval evalList metas metasList subst wellFormed wellFormedList constructorOnly
   constructorOnlyList)
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 mutual
 

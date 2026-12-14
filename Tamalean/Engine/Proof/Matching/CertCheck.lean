@@ -23,7 +23,7 @@ The proofs about these definitions are in `CertCheckSound.lean`.
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ### The carrier gate
 
@@ -97,7 +97,7 @@ namespace GTermPattern
 open GTerm (eval evalList metas metasList subst wellFormed wellFormedList constructorOnly
   constructorOnlyList)
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 mutual
 

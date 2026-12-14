@@ -47,7 +47,7 @@ first packages (pairing, fresh names, the merges) can reuse them.
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## States ordered by what they offer -/
 

@@ -55,7 +55,7 @@ namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker Normalization
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The table of a rule head is the rule's**, among the tables of rules with pairwise different
 heads. -/
@@ -219,7 +219,8 @@ theorem mem_metas_decode_norm (R : RTheory Sig.toGTermSignature)
           (norm (destrTop R (D.addGround G hnd))), Canon R.top v := by
         intro v hv
         obtain ⟨w, -, rfl⟩ := List.mem_map.mp hv
-        exact canon_c_to_r R _ hdR (canon_norm (destrTop_topCanon R _ hcR hdR) w)
+        exact canon_c_to_r R (D.addGround G hnd) hdR
+          (canon_norm (destrTop_topCanon R (D.addGround G hnd) hcR hdR) w)
       have hkeep : norm (destrTop R (D.addGround G hnd)) ((GTermPattern.func f args).subst θ |>.encode) =
           .func f ((args.map (fun p => (p.subst θ).encode)).map
             (norm (destrTop R (D.addGround G hnd)))) := by

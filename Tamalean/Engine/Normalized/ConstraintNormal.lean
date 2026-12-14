@@ -37,7 +37,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 mutual
 /-- **A term over variables of `bound`, its largest subterms without one in normal form**

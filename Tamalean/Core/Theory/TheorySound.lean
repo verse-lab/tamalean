@@ -19,7 +19,7 @@ public section
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! A universally sound fallback clash test.  Without any algebra-specific
 shape laws, only two closed terms can safely be separated by normalization;
@@ -54,7 +54,7 @@ end Tamalean.Core
 
 namespace Tamalean.Core.AC
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- A subterm of a canonical term is canonical. -/
 theorem canon_of_subterm (A : ACSpec TSig) {u t : GTerm TSig} (hsub : u.IsSubterm t)
@@ -71,7 +71,7 @@ end Tamalean.Core.AC
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace GTheory
 

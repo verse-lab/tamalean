@@ -37,7 +37,7 @@ namespace Tamalean.Core.Refutation.Induction
 
 open Tamalean.Core Refutation.Checker Refutation.Seed
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The relativization -/
 

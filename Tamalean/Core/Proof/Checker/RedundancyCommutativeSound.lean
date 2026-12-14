@@ -21,7 +21,7 @@ earlier ones (`CommutativeDeconstruction.step`), which the set uses
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The rules at a symbol with two arguments -/
 

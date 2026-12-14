@@ -37,7 +37,7 @@ public section
 
 namespace Tamalean.Core.Refutation.SolvedForm
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- The public names of an application are its arguments'. -/
 theorem termConsts_func (f : TSig.FunSym) (args : List (GTerm TSig)) :
@@ -120,7 +120,8 @@ namespace Tamalean.Core
 
 /-- **The encoding of a pattern without destructors has none**: a metavariable becomes a fresh
 atom. -/
-theorem GTermPattern.constructorOnly_encodeMetas {TSig : GTermSignature} (off : Nat) :
+theorem GTermPattern.constructorOnly_encodeMetas {TSig : GTermSignature} [Destructors TSig]
+    (off : Nat) :
     ∀ p : GTermPattern TSig, p.constructorOnly = true →
       (p.encodeMetas off).constructorOnly = true := by
   intro p
@@ -140,7 +141,7 @@ open Refutation.SolvedForm (termConsts termConsts_func)
 
 namespace Normalization
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- **Genericity of a normalizer**: an injective renaming of fresh atoms into atoms, fresh names
 or public names, that gives no public name of two terms without destructors reflects equality of
@@ -323,7 +324,8 @@ end Normalization
 /-- **The equations a registry's statements are about make its carrier generic** where they
 mention no name (`Normalization.Equations.nameFree`), as those of Diffie–Hellman, xor, multiset
 union and the destructors do: the carrier decides them exactly (`LawfulCarrier.normalizing`). -/
-theorem ModuloTheory.generic {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
+theorem ModuloTheory.generic {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+    (registry : GRuleRegistry Sig)
     [RegistryCarrier registry]
     [M : ModuloTheory registry] [LawfulCarrier registry]
     (h : (ModuloTheory.equations registry).nameFree = true) :
@@ -333,7 +335,8 @@ theorem ModuloTheory.generic {Sig : GProtocolSignature} (registry : GRuleRegistr
 /-- **A carrier argument-wise at every constructor is generic**: it is the identity on terms
 without destructors, and an injective renaming into atoms that the terms do not mention keeps two
 such terms apart (`GTerm.eq_of_substFresh_eq`).  The free constructors are so. -/
-theorem GTheory.generic_of_normArgwise {Sig : GProtocolSignature} {T : GTheory Sig}
+theorem GTheory.generic_of_normArgwise {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+    {T : GTheory Sig}
     (hT : T.NormArgwiseOnConstructors) : Normalization.Generic T.normTerm := by
   have hid : ∀ t : Sig.GTerm, t.constructorOnly = true → T.normTerm t = t := by
     intro t

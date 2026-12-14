@@ -24,7 +24,7 @@ namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 section
 
@@ -311,7 +311,7 @@ section
 
 variable {f : TermMetaId → TermMetaId} {g : TimeMetaId → TimeMetaId}
 
-theorem argwisePath?_rename_isSome {TSig : GTermSignature} (arg : TSig.FunSym → Bool)
+theorem argwisePath?_rename_isSome {TSig : GTermSignature} [Destructors TSig] (arg : TSig.FunSym → Bool)
     {h : TermMetaId → TermMetaId} (hh : Function.Injective h) (x : TermMetaId) :
     ∀ P : GTermPattern TSig, (argwisePath? arg (h x) (P.subst fun m => .metaVar (h m))).isSome =
       (argwisePath? arg x P).isSome := by

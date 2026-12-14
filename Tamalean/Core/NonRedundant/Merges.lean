@@ -46,7 +46,7 @@ steps concluding `KD u` are one step (`kdConcluded_unique`).
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Knowledge facts, and the steps that derive them -/
 

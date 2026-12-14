@@ -35,7 +35,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The pattern is headed by the group `G`**: an application of its operation to two arguments,
 or of its inverse to one. -/

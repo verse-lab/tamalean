@@ -108,7 +108,7 @@ theorem le_sum_of_mem_nat {l : List Nat} {a : Nat} (h : a ∈ l) : a ≤ l.sum :
 
 section Bounds
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 mutual
 
@@ -174,7 +174,7 @@ end Bounds
 
 section Swap
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 mutual
 
@@ -337,7 +337,7 @@ end Swap
 
 section Concretes
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The concrete terms of a fact pattern's arguments. -/
 @[expose] def GFactPattern.concretes : GFactPattern Sig → List Sig.GTerm
@@ -374,7 +374,7 @@ theorem GProtocolRule.mem_concretes_sideCondition {c : GTermCondition Sig.toGTer
   exact .inr ⟨c, hc, ht⟩
 
 /-- The concrete terms of a constructor-only pattern are constructor-only. -/
-theorem GTermPattern.concretes_constructorOnly {TSig : GTermSignature} :
+theorem GTermPattern.concretes_constructorOnly {TSig : GTermSignature} [Destructors TSig] :
     ∀ p : GTermPattern TSig, p.constructorOnly = true → ∀ t ∈ p.concretes,
       t.constructorOnly = true := by
   intro p
@@ -433,7 +433,7 @@ end Concretes
 
 section Carrier
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The shape of a ground equation** `g(p₁, …, pₙ) = c`: its head is no destructor, its argument
 patterns are constructor-only, and its right-hand side is a public constant or a nullary
@@ -644,7 +644,7 @@ end Carrier
 
 section Renaming
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A list of stuck terms the swap may exchange with stand-ins**: without duplicates, every entry
 an application of a destructor, and a normal form of the carrier. -/
@@ -851,7 +851,8 @@ end Renaming
 
 section Steps
 
-variable {Sig : GProtocolSignature} {T : GTheory Sig} (β : NormalRenaming T)
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+  {T : GTheory Sig} (β : NormalRenaming T)
 
 /-- **A constructor-only pattern at the renamed normal valuation** normalizes to the renamed normal
 form, when the renaming fixes the normal forms of its concrete terms. -/

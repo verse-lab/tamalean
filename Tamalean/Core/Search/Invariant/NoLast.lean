@@ -23,7 +23,7 @@ an induction is a seed of the scope with a last position.
 
 namespace Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Renaming makes no constraint a last position, and keeps one. -/
 @[simp] theorem Constraint.isLast_rename (σ : TermMetaId → Sig.GTermPattern)
@@ -37,7 +37,7 @@ namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **No last position** (`Constraint.last`). -/
 def NoLast (ctx : Ctx Sig) : Prop := ∀ s, Constraint.last s ∉ ctx

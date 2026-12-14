@@ -19,7 +19,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The degree of a pattern in the group `G`**, of the atoms with the head `k` (of all atoms:
 `none`), the same in every instance: `atom p` says that every instance of `p`, a leaf of the

@@ -33,7 +33,7 @@ the checker over every trace, which has no criteria, needs them as much as the o
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The facts -/
 

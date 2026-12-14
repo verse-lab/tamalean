@@ -46,7 +46,7 @@ namespace Tamalean.Core.Refutation.Seed
 
 open Tamalean.Core Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Term patterns, as the reflection reads them back -/
 

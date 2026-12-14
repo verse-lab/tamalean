@@ -68,7 +68,8 @@ namespace Tamalean.Core
 
 open Normalization
 
-variable {TSig : GTermSignature} {Sig : GProtocolSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
+  {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The gate -/
 

@@ -48,7 +48,7 @@ namespace Tamalean.Core
 
 open Normalization
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The formulas -/
 

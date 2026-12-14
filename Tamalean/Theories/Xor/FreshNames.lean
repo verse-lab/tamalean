@@ -33,7 +33,7 @@ namespace Tamalean.Theories.Xor
 
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Sorted
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## A normal form at `⊕` is a normal application -/
 

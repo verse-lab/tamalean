@@ -30,7 +30,7 @@ namespace Tamalean.Core.TraceEval
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The labels of a trace -/
 
@@ -78,7 +78,7 @@ theorem atomB_iff (T : GTheory Sig) (dt : GDetailedTrace Sig) (tv : Sig.TermValu
 
 section Positions
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 theorem argwisePathList_some (argwise : TSig.FunSym → Bool) (x : TermMetaId) :
     ∀ (ps : List (GTermPattern TSig)) (n : Nat) (π : List Nat),

@@ -74,7 +74,7 @@ namespace Tamalean.Core.KnowledgeInvariant
 
 open Tamalean.Core Tamalean.Core.StandardRegistry
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Availability of attacker facts -/
 
@@ -110,7 +110,7 @@ theorem conclusion_shape (hs : ProtocolSplit registry axioms ps thys unions)
     (hfp : fp ∈ R.rule.conclusions) :
     (∃ t, fp = .Out t) ∨ (∃ s args, fp = .ProtoFact s args) := by
   have hv : R.rule.valid .protocol = true := by
-    have := R.valid; rwa [hs.protocol_role R hR] at this
+    have := R.valid; rwa [(hs.protocol_role R hR).1] at this
   have hC := GProtocolRule.conclusionsProtocolOnly_of_valid hv
   have hcheck := List.all_eq_true.mp hC fp hfp
   cases fp with
@@ -121,7 +121,7 @@ theorem conclusion_shape (hs : ProtocolSplit registry axioms ps thys unions)
 /-- **No rule of the registry concludes `K`**, the textbook attacker's knowledge
 (`GRuleRegistry.noKB_of_default`): every registry the frontend builds, from its split. -/
 theorem noKB (hs : ProtocolSplit registry axioms ps thys unions) : registry.noKB = true :=
-  GRuleRegistry.noKB_of_default hs.rules_eq hs.protocol_role
+  GRuleRegistry.noKB_of_default hs.rules_eq fun R hR => (hs.protocol_role R hR).1
 
 /-- An action of a protocol-role rule is a protocol action. -/
 theorem action_shape (hs : ProtocolSplit registry axioms ps thys unions)
@@ -129,7 +129,7 @@ theorem action_shape (hs : ProtocolSplit registry axioms ps thys unions)
     (hap : ap ∈ R.rule.actions) :
     ∃ s args, ap = .ProtoAction s args := by
   have hv : R.rule.valid .protocol = true := by
-    have := R.valid; rwa [hs.protocol_role R hR] at this
+    have := R.valid; rwa [(hs.protocol_role R hR).1] at this
   have hA := GProtocolRule.actionsProtocolOnly_of_valid hv
   have hcheck := List.all_eq_true.mp hA ap hap
   cases ap with

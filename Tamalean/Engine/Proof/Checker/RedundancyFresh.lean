@@ -83,7 +83,7 @@ The proofs about these definitions are in `RedundancyFreshSound.lean`.
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The forbidden pattern `kdFresh` -/
 

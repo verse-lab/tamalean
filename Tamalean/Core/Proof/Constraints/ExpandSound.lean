@@ -27,11 +27,12 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## The metavariables of a substituted pattern -/
 
+omit [Destructors Sig.toGTermSignature] in
 /-- A metavariable of a substituted pattern comes from the substitute of one of its own. -/
 theorem GTermPattern.mem_metas_subst_of (σ : TermMetaId → Sig.GTermPattern) {x : TermMetaId} :
     ∀ p : Sig.GTermPattern, x ∈ (p.subst σ).metas → ∃ m ∈ p.metas, x ∈ (σ m).metas := by
@@ -47,6 +48,7 @@ theorem GTermPattern.mem_metas_subst_of (σ : TermMetaId → Sig.GTermPattern) {
       obtain ⟨m, hm, hxm⟩ := ih a ha hx
       exact ⟨m, by simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨a, ha, hm⟩, hxm⟩
 
+omit [Destructors Sig.toGTermSignature] in
 theorem GFactPattern.mem_metas_subst_of (σ : TermMetaId → Sig.GTermPattern) {x : TermMetaId}
     (F : GFactPattern Sig) (h : x ∈ (F.subst σ).metas) : ∃ m ∈ F.metas, x ∈ (σ m).metas := by
   cases F with
@@ -62,6 +64,7 @@ theorem GFactPattern.mem_metas_subst_of (σ : TermMetaId → Sig.GTermPattern) {
       exact ⟨m, by simp only [GFactPattern.metas_ProtoFact, List.mem_flatMap]; exact ⟨a, ha, hm⟩,
         hxm⟩
 
+omit [Destructors Sig.toGTermSignature] in
 theorem GActionPattern.mem_metas_subst_of (σ : TermMetaId → Sig.GTermPattern) {x : TermMetaId}
     (A : GActionPattern Sig) (h : x ∈ (A.subst σ).metas) : ∃ m ∈ A.metas, x ∈ (σ m).metas := by
   cases A with

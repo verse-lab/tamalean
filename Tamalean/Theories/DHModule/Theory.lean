@@ -35,10 +35,11 @@ namespace Tamalean.Theories.DHModule
 
 open Tamalean.Core.Normalization
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The module** over the symbols `syms`. -/
-@[expose] def theory (Sig : GProtocolSignature) (syms : Symbols Sig.toGTermSignature) :
+@[expose] def theory (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature]
+    (syms : Symbols Sig.toGTermSignature) :
     GTheory Sig :=
   GTheory.ofRTheory (rtheory syms)
 

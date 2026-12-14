@@ -41,7 +41,7 @@ namespace Tamalean.Theories.DHGroup
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Refutation.Leaf
 open Tamalean.Theories.DHMonoid (expTop expTop_other expTop_one expTop_neutral expTop_exp)
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The carrier's facts -/
 
@@ -102,7 +102,7 @@ end DHCarrier
 
 section Layers
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- **A rewrite theory over the DH group** at `S`: its equations contain the DH group's, and at
 `exp`, `mult` and `inv`, which are symbols of its theory, it normalizes as the DH group does;

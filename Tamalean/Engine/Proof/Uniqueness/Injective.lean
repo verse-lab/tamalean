@@ -25,7 +25,7 @@ First terms are compared as patterns, as Tamarin compares them.
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The first argument of a fact, or of a fact's pattern, of the protocol fact `f`. -/
 def GFact.firstArgOf {V : Type} (f : Sig.FactSym) :

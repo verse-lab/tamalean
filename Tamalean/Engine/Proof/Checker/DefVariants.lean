@@ -59,7 +59,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **What the case of a variant adds**, for the definition of `?x` as `f(args)`, with new
 metavariables from `k` on: the equations of the arguments with the variant's argument patterns

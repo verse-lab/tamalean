@@ -23,7 +23,7 @@ public section
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Strict subterms -/
 
@@ -36,7 +36,7 @@ inductive GTerm.StrictSub {TSig : GTermSignature} : GTerm TSig → GTerm TSig �
 
 namespace GTerm.StrictSub
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 theorem size_lt {a b : GTerm TSig} (h : GTerm.StrictSub a b) : sizeOf a < sizeOf b := by
   induction h with
@@ -367,7 +367,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core Tamalean.Core.InjectiveFacts
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **What `injectiveMonoCase` finds**: premises `f(u, as…)` at `l` of a node at `#i` and
 `f(u, bs…)` at `l'` of a node at `#j`, their arguments `s`, `t` at `p`, and the constraint the

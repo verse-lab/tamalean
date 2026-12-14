@@ -42,7 +42,7 @@ refutation as a lemma over every trace.
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The containment of restrictions -/
 

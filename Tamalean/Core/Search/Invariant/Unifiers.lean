@@ -69,7 +69,7 @@ namespace GTermPattern
 open GTerm (eval evalList metas metasList subst wellFormed wellFormedList constructorOnly
   constructorOnlyList)
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- **Two substitutions in a row are one**: the second applied to what the first gives. -/
 theorem subst_subst (σ τ : TermMetaId → GTermPattern TSig) :
@@ -104,7 +104,7 @@ namespace GFactPattern
 
 open GFact (eval subst metas wellFormed constructorOnly)
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem subst_subst (σ τ : TermMetaId → Sig.GTermPattern) (F : GFactPattern Sig) :
     (F.subst σ).subst τ = F.subst fun m => (σ m).subst τ := by
@@ -128,7 +128,7 @@ namespace GActionPattern
 
 open GAction (eval subst metas wellFormed constructorOnly)
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem subst_subst (σ τ : TermMetaId → Sig.GTermPattern) (A : GActionPattern Sig) :
     (A.subst σ).subst τ = A.subst fun m => (σ m).subst τ := by
@@ -302,7 +302,7 @@ namespace GFactPattern
 
 open GFact (eval subst metas wellFormed constructorOnly)
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Two facts with one value under every valuation into fresh names are one fact**
 (`GTermPattern.eq_of_eval_eq_names`). -/
@@ -335,7 +335,7 @@ namespace GActionPattern
 
 open GAction (eval subst metas wellFormed constructorOnly)
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Two actions with one value under every valuation into fresh names are one action**
 (`GTermPattern.eq_of_eval_eq_names`). -/
@@ -365,7 +365,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The resolution after definitions is one substitution -/
 
@@ -583,7 +583,7 @@ namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Unifiers -/
 

@@ -24,7 +24,7 @@ in `TraceFormula.lean`, and over `E`-classes of traces (`evalE`, `HoldsE`, `SatE
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 -- ============================================================================
 -- Valuations

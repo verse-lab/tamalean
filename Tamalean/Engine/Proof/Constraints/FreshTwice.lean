@@ -40,7 +40,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A step that takes one fresh name at two of its premises**: a node of the context two of
 whose `Fr` premises have one term after the context's definitions, on a registry whose evidence

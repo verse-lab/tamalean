@@ -25,7 +25,7 @@ namespace Tamalean.Core.Exposure
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Exposure of ground terms -/
 

@@ -39,7 +39,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A case pruned by degrees covers no arguments** (`degreePruned`): where the case's argument
 patterns normalize under `σ` to the arguments' normal forms under `tv`, a pattern without

@@ -58,7 +58,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The substitution of `t` for `?x`**: every other metavariable stands for itself. -/
 def substAt (x : TermMetaId) (t : Sig.GTermPattern) : TermMetaId → Sig.GTermPattern :=

@@ -40,7 +40,7 @@ conditions).
 
 namespace Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The constraint is a normal-form condition (`irreducible`, or `irreducibleAC` up to the
 arrangement of AC factors). -/
@@ -70,7 +70,7 @@ namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Normal-form conditions as the checker writes them -/
 

@@ -50,7 +50,7 @@ namespace Tamalean.Core.Normalization
 
 open Tamalean.Core.Refutation.SolvedForm (termConsts termConsts_func)
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- The renaming back of an application renames its arguments back. -/
 theorem unrename_func (σ : Nat → GTerm TSig) (f : TSig.FunSym) (args : List (GTerm TSig)) :
@@ -170,7 +170,7 @@ namespace Tamalean.Core.Refutation.SolvedForm
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The head of a value under the construction's names is the head of the open normal form**,
 at a head at which the carrier is argument-wise, over a generic carrier that invents no name and

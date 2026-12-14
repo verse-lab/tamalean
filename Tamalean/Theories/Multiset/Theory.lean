@@ -23,10 +23,11 @@ which the textbook attacker takes the rule that takes a union apart
 
 namespace Tamalean.Theories.Multiset
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The multiset theory** over the union `S.mun`. -/
-@[expose] def theory (Sig : GProtocolSignature) (S : Symbols Sig.toGTermSignature) : GTheory Sig :=
+@[expose] def theory (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature]
+    (S : Symbols Sig.toGTermSignature) : GTheory Sig :=
   GTheory.ofACSpec (AC.acSpec₁ S.mun)
 
 /-- **The multiset theory, as a `ModuloTheory`**: the equations of the union, whose one union

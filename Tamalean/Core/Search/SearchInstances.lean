@@ -28,7 +28,7 @@ namespace Tamalean.Core.Refutation.Search
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Refutation.SolvedForm
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- An equality of slots of a context's expansion is the context's: the expansion adds a node's
 record, which has no formula, and the orderings of edges and chains. -/

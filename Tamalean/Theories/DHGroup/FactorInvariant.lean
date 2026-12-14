@@ -57,7 +57,8 @@ namespace Tamalean.Theories.DHGroup
 open Tamalean.Core Tamalean.Core.Normalization
 open Tamalean.Theories.DHMonoid (expTop_one)
 
-variable {TSig : GTermSignature} {Sig : GProtocolSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
+  {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The checks, unfolded -/
 

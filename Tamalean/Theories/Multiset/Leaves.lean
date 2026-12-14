@@ -37,7 +37,7 @@ namespace Tamalean.Theories.Multiset
 
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Refutation.Leaf
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The carrier's facts -/
 

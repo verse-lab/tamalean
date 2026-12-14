@@ -38,7 +38,7 @@ namespace Tamalean.Core
 
 open Normalization
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Fold a normalized action occurrence back into the registry-aware query — the shape the
 refutation pipeline uses.  Definitional; stated so that `simp` can fold with it when entering
@@ -97,8 +97,8 @@ end ModuloTheory
 
 /-- The free normalizer is faithful to the empty theory. -/
 theorem LawfulCarrier.free (registry : GRuleRegistry Sig) :
-    @LawfulCarrier Sig registry (RegistryCarrier.free registry) (ModuloTheory.free registry) :=
-  @LawfulCarrier.mk Sig registry (RegistryCarrier.free registry) (ModuloTheory.free registry)
+    @LawfulCarrier Sig _ registry (RegistryCarrier.free registry) (ModuloTheory.free registry) :=
+  @LawfulCarrier.mk Sig _ registry (RegistryCarrier.free registry) (ModuloTheory.free registry)
     GTheory.free_isNormalizingFor (fun _ => rfl) (fun _ => rfl)
 
 /-- …transported along `registry.theory = free`, which is how a generated model would register

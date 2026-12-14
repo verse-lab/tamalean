@@ -34,7 +34,7 @@ Edges will use two corollaries: a linear conclusion supplies at most one premise
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 -- ============================================================================
 -- Positions

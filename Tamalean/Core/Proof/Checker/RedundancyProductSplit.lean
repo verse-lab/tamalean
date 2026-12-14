@@ -48,7 +48,7 @@ open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
 open Tamalean.Core.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff
   kuConcludedIn_iff kdConcludedIn_iff)
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace DeductionOrder
 
@@ -751,14 +751,14 @@ theorem Builtin.splitEvidence_sound (registry : GRuleRegistry Sig) [RegistryCarr
     (heads : List (TransparentHead registry)) (hm : MergeFacts registry)
     (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) :
-    @Refutation.Checker.ReductionEvidenceSound Sig registry _
+    @Refutation.Checker.ReductionEvidenceSound Sig _ registry _
       (Builtin.splitCriteria registry heads R F)
       (Builtin.splitEvidence registry heads hm R F) := by
   have hn : ∀ dt, (Builtin.splitCriteria registry heads R F).NonRedundant dt →
       (Builtin.freshOrderCriteria registry heads R F).NonRedundant dt :=
     fun _ h => h.1
   have h := Builtin.freshOrderEvidence_sound registry heads hm R F
-  exact @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _ _
+  exact @Refutation.Checker.ReductionEvidenceSound.mk Sig _ registry _ _
     (Builtin.splitEvidence registry heads hm R F)
     (fun p hp => (h.transparent_sound p hp).weaken hn)
     (fun hk => (h.kuUnique_sound hk).weaken hn) (fun hk => (h.kdUnique_sound hk).weaken hn)

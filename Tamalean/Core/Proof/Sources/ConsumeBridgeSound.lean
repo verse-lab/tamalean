@@ -20,7 +20,7 @@ public section
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Evaluating a fact pattern under a fresh-extended valuation, modulo the theory. -/
 theorem GFactPattern.evalT_freshVal (T : GTheory Sig) {off : Nat}
