@@ -8,7 +8,7 @@ Simon Meier, Ralf Sasse, Benedikt Schmidt, 2010-2023.
 Licence: GNU General Public License, version 3, the licence of the Tamarin prover. It covers
 the whole file, Tamalean's own definitions and theorems in it included.
 Changed for Tamalean (2026-09-25): translated into Lean.
-SPDX-License-Identifier: GPL-3.0-only
+SPDX-License-Identifier: GPL-3.0
 -/
 module
 
