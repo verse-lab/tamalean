@@ -55,7 +55,7 @@ example : ({ i1SendRule with actions := [.Fresh (.metaVar ⟨4⟩)] } :
 
 /-- The built-in action prints as `FreshBuiltin`, since `Fresh(…)` is a protocol action's
 spelling. -/
-example : (GAction.Fresh (Sig := protocolSig) (.fresh 3)).toString = "FreshBuiltin(~3)" := by
+example : (GAction.Fresh (.fresh 3) : GAction protocolSig).toString = "FreshBuiltin(~3)" := by
   decide
 
 /-! ## The two readings of freshness coincide on MinimalPSK -/
