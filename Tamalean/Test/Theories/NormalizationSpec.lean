@@ -15,7 +15,7 @@ public section
 namespace Tamalean.Test.Theories.NormalizationSpec
 
 open Tamalean.Core Tamalean.Core.Normalization
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- Modulo the empty theory, `≈` is `=`. -/
 example (s t : GTerm TSig) : EquationalEq ([] : Equations TSig) s t ↔ s = t := by

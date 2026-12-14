@@ -57,7 +57,7 @@ namespace Tamalean.Test.Search.SolvedCheck
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Refutation.Search Tamalean.Core.Witness Tamalean.Core.TraceEval
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Whether a trace realizes its leaf -/
 
@@ -183,11 +183,12 @@ meta def kernelRealizes (tacticName : String) (i : Nat) (sig registry : Expr) (r
   let ctxE ← ctxLiteral tacticName sig registry ctx
   let π := mkApp2 (mkConst ``Witness.Realization.π) sig rE
   let C ← carrierE registry
-  let dt := mkAppN (mkConst ``Witness.traceOfD) #[sig, registry, C, wE]
+  let D ← destructorsE registry
+  let dt := mkAppN (mkConst ``Witness.traceOfD) #[sig, D, registry, C, wE]
   let (ok, ms) ← kernelAccepts <| mkApp2 (mkConst ``and)
-    (mkAppN (mkConst ``providersB) #[sig, dt, π])
+    (mkAppN (mkConst ``providersB) #[sig, D, dt, π])
     (mkAppN (mkConst ``Witness.realizesB)
-      #[sig, registry, C, wE, mkApp2 (mkConst ``Witness.Realization.tv) sig rE,
+      #[sig, D, registry, C, wE, mkApp2 (mkConst ``Witness.Realization.tv) sig rE,
         mkApp2 (mkConst ``Witness.Realization.iv) sig rE, π, ctxE])
   unless ok == (row.realizes == "yes") do
     throwError "{tacticName}: {i}: the kernel and the compiled evaluator disagree on whether \
@@ -200,7 +201,8 @@ agree with the compiled verdict of the row. -/
 meta def kernelNonRedundant (tacticName : String) (i : Nat) (sig registry D wE : Expr)
     (row : Row) : MetaM Bool := do
   let (ok, _) ← kernelAccepts
-    (mkAppN (mkConst ``Witness.nonRedundantB) #[sig, registry, ← carrierE registry, D, wE])
+    (mkAppN (mkConst ``Witness.nonRedundantB)
+      #[sig, ← destructorsE registry, registry, ← carrierE registry, D, wE])
   unless ok == row.nonRedundant do
     throwError "{tacticName}: {i}: the kernel and the compiled check of the criteria disagree"
   return ok
@@ -269,7 +271,8 @@ elab_rules : tactic
           | some w =>
               let wE ← witnessLiteral "solved_table" sig registry w
               let (ok, msCheck) ← kernelAccepts
-                (mkAppN (mkConst ``Witness.check) #[sig, registry, ← carrierE registry, ψ, wE])
+                (mkAppN (mkConst ``Witness.check)
+                  #[sig, ← destructorsE registry, registry, ← carrierE registry, ψ, wE])
               unless ok == row.checks do
                 throwError "solved_table: leaf {i}: the kernel and the compiled witness check \
                   disagree"
@@ -397,7 +400,8 @@ elab_rules : tactic
                 let C ← carrierE registry
                 let kernel ← if row.checks then
                     pure (← kernelAccepts
-                      (mkAppN (mkConst ``Witness.check) #[sig, registry, C, ψ, wE])).1
+                      (mkAppN (mkConst ``Witness.check)
+                        #[sig, ← destructorsE registry, registry, C, ψ, wE])).1
                   else pure false
                 let nonRedundant ← if row.nonRedundant then
                     kernelNonRedundant "solved_sweep" fuel sig registry D wE row

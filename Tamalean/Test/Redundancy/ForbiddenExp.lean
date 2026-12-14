@@ -30,11 +30,11 @@ namespace Tamalean.Test.Redundancy.ForbiddenExp
 open Tamalean.Core Tamalean.Core.Frontend Tamalean.Theories.DHGroup
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
-def vals {S : GProtocolSignature} (ts : List S.GTerm) : S.TermValuation :=
+def vals {S : GProtocolSignature} [Destructors S.toGTermSignature] (ts : List S.GTerm) : S.TermValuation :=
   fun id => ts.getD id.val (.const "undef")
 
 /-- The names of the rules of a trace's steps. -/
-private def names {S : GProtocolSignature} (dt : GDetailedTrace S) : List String :=
+private def names {S : GProtocolSignature} [Destructors S.toGTermSignature] (dt : GDetailedTrace S) : List String :=
   dt.map (·.lawfulRule.rule.name)
 
 tamarin_theory DhReveal

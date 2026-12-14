@@ -46,12 +46,12 @@ open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
 mutual
 /-- The reflected closers a plan's leaves name, in the plan's order. -/
-def planClosers {Sig : GProtocolSignature} : LeafPlan Sig → List NamedCloser
+def planClosers {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] : LeafPlan Sig → List NamedCloser
   | .leaf (.closer c _) => [c]
   | .leaf .lean => []
   | .reduce _ cs => planClosersList cs
 /-- Companion of `planClosers`. -/
-def planClosersList {Sig : GProtocolSignature} : List (LeafPlan Sig) → List NamedCloser
+def planClosersList {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] : List (LeafPlan Sig) → List NamedCloser
   | [] => []
   | p :: ps => planClosers p ++ planClosersList ps
 end

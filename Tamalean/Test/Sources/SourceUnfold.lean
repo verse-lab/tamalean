@@ -65,7 +65,7 @@ tamarin_theory_file "../Spthy/spthy/chain_wrapped.spthy"
 tamarin_theory_file "../Spthy/spthy/self_feed.spthy"
 
 /-- Print a table in the comparison form. -/
-private meta def printTable {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
+private meta def printTable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] (registry : GRuleRegistry Sig)
     [RegistryCarrier registry]
     (table : List (Unfolded Sig)) : IO Unit := do
   for u in table do
@@ -80,7 +80,7 @@ private partial def planClosers {Sig : GProtocolSignature} : LeafPlan Sig → Li
 /-- The tests that judged the leaves of a table's plans closed, each with the number of leaves: the
 reflected closers the kernel evaluates on them, then the tests of the leaves in Lean's context,
 the obligations Lean's automation has. -/
-private def closedLeaves {Sig : GProtocolSignature} (table : List (Unfolded Sig)) :
+private def closedLeaves {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] (table : List (Unfolded Sig)) :
     List (String × Nat) :=
   let names := table.flatMap fun u => (planClosers u.entry.plan).map (·.name) ++
     u.reasons.filterMap fun r => r.map (·.name)

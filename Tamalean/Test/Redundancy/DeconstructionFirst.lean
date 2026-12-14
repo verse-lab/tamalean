@@ -377,7 +377,7 @@ def built : List (GLawfulProtocolRule S × S.TermValuation) :=
    (AttackerRules.isend S, vals [c]),
    (Echo, vals [c]),
    (AttackerRules.irecv S, vals [c]),
-   (AttackerRules.kdApply S sdecAxiom, vals [a, k])]
+   (AttackerRules.kdApply S ⟨sdecAxiom, rfl⟩, vals [a, k])]
 
 def dt : GDetailedTrace S := registry.traceOf built
 
@@ -665,7 +665,7 @@ def vals (ts : List Term) : S.TermValuation := fun id => ts.getD id.val (.const 
 
 /-- `kd_0_0_dec_enc`, the rule below the root of `dec`'s equation. -/
 private def kdDecEnc : GLawfulProtocolRule S :=
-  ⟨AttackerRules.kdRule S decAxiom.rule.rhs
+  ⟨AttackerRules.kdRule S decAxiom.rhs
       { name := "kd_0_0_dec_enc", carrier := .func .g [.metaVar ⟨0⟩],
         keys := [.metaVar ⟨1⟩, .metaVar ⟨1⟩] },
     .attacker, by decide⟩
@@ -683,7 +683,7 @@ def deep : List (GLawfulProtocolRule S × S.TermValuation) :=
    (AttackerRules.isend S, vals [e]),
    (Echo, vals [e]),
    (AttackerRules.irecv S, vals [e]),
-   (AttackerRules.kdApply S decAxiom, vals [s, kk]),
+   (AttackerRules.kdApply S ⟨decAxiom, rfl⟩, vals [s, kk]),
    (AttackerRules.coerce S, vals [s]),
    (AttackerRules.isend S, vals [s])]
 

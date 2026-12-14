@@ -54,6 +54,10 @@ def sig : GTermSignature where
     | .senc => "senc" | .sdec => "sdec"
   funSymbols := [.xor, .zero, .mun, .exp, .mult, .inv, .one, .neutral, .h, .pair, .senc, .sdec]
 
+/-- No symbol of the signature is a destructor (`Destructors.none`): the engine reads the
+destructors from an instance, which a model gets from its layer of destructor equations. -/
+instance : Destructors sig := .none _
+
 def dh : Tamalean.Theories.DHGroup.Symbols sig :=
   ⟨CFun.exp, CFun.mult, CFun.inv, CFun.one, CFun.neutral, by decide⟩
 
@@ -184,7 +188,7 @@ def sdecRule : GRewriteRule sig :=
   { head := .sdec, args := [.func .senc [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨1⟩],
     rhs := .metaVar ⟨0⟩ }
 
-def Dsenc : DestructorRules sig where
+@[instance_reducible] def Dsenc : DestructorRules sig where
   rules := [sdecRule]
   rhs_admitted := by decide
   heads_nodup := by decide
@@ -322,7 +326,7 @@ theorems. -/
 
 section Generic
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- xor with multiset union, under any destructor layer, at any protocol signature where their
 symbols are disjoint constructors: the carrier reads its destructor equations. -/

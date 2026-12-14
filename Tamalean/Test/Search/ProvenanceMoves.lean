@@ -90,7 +90,7 @@ open Tamalean.Core.Refutation.Search.FormulaMoves Tamalean.Core.Refutation.Inter
 namespace Tamalean.Test.Search.ProvenanceMoves
 
 /-- A move, as its kind and the slot and position it is at. -/
-def moveKey {Sig : GProtocolSignature} : Reduction Sig → String
+def moveKey {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] : Reduction Sig → String
   | .solvePremise s l => s!"solvePremise #{s.val} {l}"
   | r => reductionTag r
 
@@ -211,7 +211,7 @@ namespace Proofs
 
 /-- How many leaves of the search with `fuel` from `ctx` fail the check with a `KD` of a message
 variable and have no move. -/
-def stuckKD {Sig : GProtocolSignature} (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+def stuckKD {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) : Nat :=
   match synthPlanE registry D fuel ctx with
   | .ok _ => 0

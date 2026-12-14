@@ -305,7 +305,7 @@ concludes `KD(x)` before the `KU(x)` action (N6), `by contradiction /* cyclic */
 /-- `kd_sdec` at `#1`, which reads `KD(senc(?0, ?1))` with the key `KU(?1)` and concludes
 `KD(?0)`. -/
 private def decrypted : Ctx S :=
-  stepRecord (AttackerRules.kdApply S sdecAxiom) (fun m => mv m.val) ⟨1⟩
+  stepRecord (AttackerRules.kdApply S ⟨sdecAxiom, rfl⟩) (fun m => mv m.val) ⟨1⟩
 
 /-- The attacker logs `KU(?0)` at `#0`, before the step. -/
 private def knownBefore : Ctx S := [.observed (.KU (mv 0)) ⟨0⟩, ltI 0 1] ++ decrypted

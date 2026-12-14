@@ -587,7 +587,7 @@ private meta partial def statementFormula? (e : Lean.Expr) : Lean.MetaM (Option 
   let e ← Lean.instantiateMVars e
   if e.hasLooseBVars then return none
   if e.isAppOfArity ``Not 1 then return ← statementFormula? e.appArg!
-  if e.isAppOfArity ``ModuloTheory.Holds 4 || e.isAppOfArity ``ModuloTheory.Sat 4 then
+  if e.isAppOfArity ``ModuloTheory.Holds 5 || e.isAppOfArity ``ModuloTheory.Sat 5 then
     return some e.appArg!
   match ← Lean.Meta.unfoldDefinition? e with
   | some e' => statementFormula? e'

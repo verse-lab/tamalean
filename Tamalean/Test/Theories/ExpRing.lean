@@ -29,6 +29,10 @@ def ringSig : GTermSignature where
     | .h => "h"
   funSymbols := [.add, .neg, .zero, .mult, .one, .h]
 
+/-- No symbol of the signature is a destructor (`Destructors.none`): the engine reads the
+destructors from an instance, which a model gets from its layer of destructor equations. -/
+instance : Destructors ringSig := .none _
+
 def syms : Symbols ringSig := ⟨.add, .neg, .zero, .mult, .one, by decide⟩
 
 abbrev T : Type := GTerm ringSig

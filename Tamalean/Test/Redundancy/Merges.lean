@@ -382,8 +382,8 @@ private def repeated : List (GLawfulProtocolRule S × S.TermValuation) :=
    (AttackerRules.irecv S, vals [psk]),
    (AttackerRules.coerce S, vals [psk]),
    (AttackerRules.irecv S, vals [sencT (pairT one n) psk]),
-   (AttackerRules.kdApply S sdecAxiom, vals [pairT one n, psk]),
-   (AttackerRules.kdApply S sdecAxiom, vals [pairT one n, psk]),
+   (AttackerRules.kdApply S ⟨sdecAxiom, rfl⟩, vals [pairT one n, psk]),
+   (AttackerRules.kdApply S ⟨sdecAxiom, rfl⟩, vals [pairT one n, psk]),
    (AttackerRules.coerce S, vals [psk]),
    (AttackerRules.isend S, vals [psk])]
 

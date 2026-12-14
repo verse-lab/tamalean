@@ -49,11 +49,11 @@ namespace Tamalean.Test.Theories.DHFactorInvariant
 open Tamalean.Core Tamalean.Core.Frontend Tamalean.Theories.DHGroup
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
-def vals {S : GProtocolSignature} (ts : List S.GTerm) : S.TermValuation :=
+def vals {S : GProtocolSignature} [Destructors S.toGTermSignature] (ts : List S.GTerm) : S.TermValuation :=
   fun id => ts.getD id.val (.const "undef")
 
 /-- A registry with one more rule, of the attacker's role: a rule the frontend does not write. -/
-private def withRule {S : GProtocolSignature} (registry : GRuleRegistry S)
+private def withRule {S : GProtocolSignature} [Destructors S.toGTermSignature] (registry : GRuleRegistry S)
     (r : GLawfulProtocolRule S) : GRuleRegistry S where
   rules := registry.rules ++ [r]
   constructorOnly := false

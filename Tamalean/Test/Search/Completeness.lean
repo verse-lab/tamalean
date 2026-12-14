@@ -2448,7 +2448,8 @@ info: [`Tamalean.Core.Refutation.Search.CarrierGaps.equation, `Tamalean.Core.Ref
 open Tamalean.Core.Witness Tamalean.Core.Refutation.Checker in
 /-- **The gap `realized` as main stated it gives the narrowed one**: the narrowing adds only the
 premise `RealizedResidual`, and `BuiltFromSolved` reads neither `SolvedPre` nor `TermFacts`. -/
-example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+example {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+    {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {l : OpenLeaf Sig} {w : List (StepD Sig)} {rz : Realization Sig},
       AnyCriteriaScope registry D ctx₀ → LemmasHold registry lemmas →
@@ -2464,7 +2465,8 @@ example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} [RegistryCarri
 open Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.SolvedForm in
 /-- **The gap `equation` as main stated it gives the narrowed one**: the narrowing adds only the
 premise `EquationResidual`. -/
-example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+example {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+    {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (old : MovesAt registry fun f => ∃ a b, f = .equations (.equation a b)) :
     ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
@@ -2480,7 +2482,7 @@ section SortAsMain
 
 open Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.SolvedForm
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The cases that leave a sorted metavariable defined by a group term unsolved, as main states
 them before the search decomposed an equation between pairs that hides a group definition, and
@@ -2569,7 +2571,7 @@ section GroundAsMain
 
 open Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.SolvedForm
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The cases the moves and closers at the ground heads leave, as main states them before the
 narrowing of `occurs`, which read the occurs check below argument-wise heads only
@@ -2992,8 +2994,9 @@ section TraceAsMain
 open Tamalean.Core.Witness Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
   Tamalean.Core.Refutation.SolvedForm
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
+omit [Destructors Sig.toGTermSignature] in
 /-- Deconstruction before construction at a gate holds at fresh names: a fresh name is no
 application, transparent or outside the gate. -/
 private theorem nameCoercedPairB_of_gate {heads : List (Sig.FunSym × Nat)}
@@ -3010,6 +3013,7 @@ private theorem nameCoercedPairB_of_gate {heads : List (Sig.FunSym × Nat)}
       | _ => rfl
   | _ => rfl
 
+omit [Destructors Sig.toGTermSignature] in
 /-- A trace that fails deconstruction before construction at fresh names fails it at every gate. -/
 private theorem deconstructionFirst_gate_of_names {heads : List (Sig.FunSym × Nat)}
     {argwise : Sig.FunSym → Bool} {vs : List (StepView Sig)}
@@ -3022,6 +3026,7 @@ private theorem deconstructionFirst_gate_of_names {heads : List (Sig.FunSym × N
     rw [h] at this
     cases this
 
+omit [Destructors Sig.toGTermSignature] in
 /-- A `coerce` is no construction: a step that concludes the `KU` of a fresh name as a `coerce` is
 no construction that may collapse to it. -/
 private theorem nameCollapsePairB_of_coerced {argwise : Sig.FunSym → Bool} {a b : StepView Sig}
@@ -3045,6 +3050,7 @@ private theorem nameCollapsePairB_of_coerced {argwise : Sig.FunSym → Bool} {a 
       | _ => rfl
   | _ => rfl
 
+omit [Destructors Sig.toGTermSignature] in
 /-- A trace with a construction that may collapse to a fresh name the attacker has as `KD` fails
 deconstruction before construction at fresh names. -/
 private theorem names_of_collapse {argwise : Sig.FunSym → Bool} {vs : List (StepView Sig)}
@@ -3395,7 +3401,8 @@ here as they were, were `facts`, a carrier without the construction's facts, and
 that fails deconstruction before construction's check of one rule
 (`DeconstructionFirst.ruleOkB`); the narrowing kept `facts` as it was, and dropped `rules`, and
 `facts` has since been split by criterion (`MainTraceResidual.of_narrowed`). -/
-example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+example {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+    {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
       {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
@@ -3424,7 +3431,7 @@ section ReducibleAsMain
 
 open Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.SolvedForm
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The residual cases eager substitution leaves, as main states them before the narrowing of
 `unnormal` to tables with an argument pattern not at heads that renaming keeps (`headsKept`), with

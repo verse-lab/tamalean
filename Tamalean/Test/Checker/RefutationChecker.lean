@@ -17,7 +17,7 @@ public section
 namespace Tamalean.Test.Checker.RefutationChecker
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 example :
     let t : Sig.GTermPattern := .const "m"

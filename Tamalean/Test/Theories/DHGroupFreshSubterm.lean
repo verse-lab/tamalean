@@ -20,7 +20,7 @@ public section
 namespace Tamalean.Test.Theories.DHGroupFreshSubterm
 
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Theories.DHGroup
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The witness against the strong law is consistent with the subterm law: `~n` came out of
 `exp(~n, one)` because it was its base. -/

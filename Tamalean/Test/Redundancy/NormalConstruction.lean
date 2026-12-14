@@ -92,12 +92,12 @@ rule Gen: [Fr(~n)] --[Secret(~n)]-> []
 end
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
-def vals {S : GProtocolSignature} (ts : List S.GTerm) : S.TermValuation :=
+def vals {S : GProtocolSignature} [Destructors S.toGTermSignature] (ts : List S.GTerm) : S.TermValuation :=
   fun id => ts.getD id.val (.const "undef")
 
 /-- Construction steps at a symbol of the theory whose conclusion is a layer atom: what the
 criterion rules out, counted. -/
-private def collapsing {S : GProtocolSignature} (registry : GRuleRegistry S)
+private def collapsing {S : GProtocolSignature} [Destructors S.toGTermSignature] (registry : GRuleRegistry S)
     [RegistryCarrier registry]
     (inT : S.FunSym → Bool) (dt : GDetailedTrace S) : Nat :=
   (dt.filter fun st => match theoryConstruction? inT st with
@@ -105,7 +105,7 @@ private def collapsing {S : GProtocolSignature} (registry : GRuleRegistry S)
     | none => false).length
 
 /-- The rules of the steps a context records as nodes. -/
-private def stepRules {S : GProtocolSignature} (ctx : Ctx S) : List String :=
+private def stepRules {S : GProtocolSignature} [Destructors S.toGTermSignature] (ctx : Ctx S) : List String :=
   ctx.filterMap fun c => match c with
     | .node _ n => some n.rule.rule.name
     | _ => none

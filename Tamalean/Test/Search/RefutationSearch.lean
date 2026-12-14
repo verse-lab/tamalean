@@ -25,7 +25,7 @@ namespace Tamalean.Test.Search.RefutationSearch
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
   Tamalean.Core.Refutation.Search
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Tripwire.**  `leafCloses` is `checkCloserT` written out (calling `checkCloserT` itself
 from the interpreted search measured 14% slower on MinimalPSK), on the context, and the sort,

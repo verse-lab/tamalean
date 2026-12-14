@@ -66,7 +66,7 @@ open Tamalean.Core.Refutation.Search
 
 /-- What the leaf test closed before it read the degrees: the checker's closer and the sort
 conflict. -/
-private def closedBefore {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
+private def closedBefore {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] (registry : GRuleRegistry Sig)
     [RegistryCarrier registry]
     (ctx : Ctx Sig) : Bool :=
   Checker.checkCloserT registry ctx .contra || sortConflict registry ctx

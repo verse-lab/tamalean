@@ -36,7 +36,7 @@ example : rtheory.equations
 /-- The statements' equations: xor (AC, unit, nilpotence) and the two projections. -/
 example : ModuloTheory.equations registry = rtheory.equations := rfl
 
-example : axioms = [fstAxiom, sndAxiom] := rfl
+example : axioms.map (·.rule) = [fstAxiom, sndAxiom] := rfl
 
 /-- The metavariable order the frontend assigned (first occurrence: premises, actions,
 conclusions): `tag1` is `k ?0, r1 ?1, r0 ?2`; `acceptreader` is `k ?0, r0 ?1, r1 ?2`;

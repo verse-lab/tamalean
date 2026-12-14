@@ -40,11 +40,11 @@ open Tamalean.Core Tamalean.Core.Refutation.Interactive
 whether each table is, by the kernel, the list of the recorded entries; or that it has none. -/
 meta def describeRecord (e : Expr) : MetaM MessageData := do
   let some r ← registryRecord? e | return m!"{e}: no record"
-  let sig := (← whnfR (← inferType e)).appArg!
+  let (sig, inst) ← Refutation.Checker.registrySigInst e
   let mut parts : Array MessageData := #[]
   for tables in r.tables, tag in [0:r.tables.size] do
     let some entries := tables | parts := parts.push m!"table {tag} not evaluated"; continue
-    let table := symbolTableE sig e (← Refutation.Checker.carrierE e) tag
+    let table := symbolTableE sig inst e (← Refutation.Checker.carrierE e) tag
     let ty ← instantiateMVars (← inferType table)
     let lit ← mkListLit ty.appArg! entries.toList
     let same := (Kernel.isDefEq (← getEnv) (← getLCtx) lit table).toOption == some true
@@ -96,7 +96,7 @@ criteria, in the same order. -/
 #guard_msgs in
 #eval show MetaM Unit from do
   let reg := mkConst ``DHExponent.registry
-  let sig := (← whnfR (← inferType reg)).appArg!
+  let sig := (← Tamalean.Core.Refutation.Checker.registrySigInst reg).1
   let some r ← registryRecord? reg | throwError "no record"
   let some R ← Tamalean.Core.Refutation.Checker.modelCriteria? reg | throwError "no criteria"
   let (tfacts, attrs, groupAttrs) ← Tamalean.Core.Refutation.Leaf.theoryFacts sig reg

@@ -43,7 +43,7 @@ namespace Tamalean.Test.Frontend.ModuleBuiltin
 
 /-- The normal forms of a generated rule's output terms, with metavariable `k` instantiated to the
 fresh name `k`. -/
-def nfOuts {Sig : GProtocolSignature} (T : GTheory Sig) (r : GProtocolRule Sig) :
+def nfOuts {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] (T : GTheory Sig) (r : GProtocolRule Sig) :
     List Sig.GTerm :=
   r.conclusions.filterMap fun
     | .Out t => some (T.normTerm (t.eval fun m => .fresh m.val))
@@ -87,7 +87,7 @@ example : registry.theory = GTheory.ofRTheory rtheory := rfl
 example : rtheory.equations =
     (Tamalean.Theories.DHModule.rtheory theorySymbols).equations ++ destructors.equations := rfl
 
-example : axioms = [sdecAxiom, fstAxiom, sndAxiom] := rfl
+example : axioms.map (·.rule) = [sdecAxiom, fstAxiom, sndAxiom] := rfl
 
 /-- The statements' equations are the carrier's. -/
 example : ModuloTheory.equations registry = rtheory.equations := rfl

@@ -88,7 +88,7 @@ def leakRule : GLawfulProtocolRule protocolSig where
   role := .attacker
   valid := by decide
 
-example : @GRuleRegistry.frFromFreshB _ ({ rules := registry.rules ++ [leakRule] } :
+example : @GRuleRegistry.frFromFreshB _ _ ({ rules := registry.rules ++ [leakRule] } :
     GRuleRegistry protocolSig) ⟨registry.theory⟩ = false := by decide
 
 /-- A silent Fresh rule of Tamarin's shape, `[] --[]-> [Fr(~x)]`, which concludes `Fr` without
@@ -99,7 +99,7 @@ def silentFr : GLawfulProtocolRule protocolSig where
   role := .attacker
   valid := by decide
 
-example : @GRuleRegistry.frFromFreshB _ ({ rules := registry.rules ++ [silentFr] } :
+example : @GRuleRegistry.frFromFreshB _ _ ({ rules := registry.rules ++ [silentFr] } :
     GRuleRegistry protocolSig) ⟨registry.theory⟩ = false := by decide
 
 /-! ## Statements about the built-in action -/

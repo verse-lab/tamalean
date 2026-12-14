@@ -68,7 +68,7 @@ open Lean Meta Elab Tactic Command
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Refutation.Interactive Tamalean.Core.Refutation.Leaf
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The leaves of a plan, as data -/
 
@@ -130,7 +130,7 @@ meta def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : T
     let R? ← if overEveryTrace then pure none else pure (some (← recoverNonRedundantHyp).1)
     -- as `certify` runs the search: with the registry's graph sources where it has them
     let graph? ← graphSources? "#grind_leaves" registry R?
-    let noCriteria ← mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, some registry, none]
+    let noCriteria ← mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, none, some registry, none]
     let D ← withSearchOptions (← criteriaData (R?.getD noCriteria))
     let D ← match graph? with
       | some G => withGraphData D G

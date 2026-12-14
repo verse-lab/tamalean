@@ -118,7 +118,7 @@ example : Tamalean.Theories.Xor.DeductionRequirements Signed.registry .xor .zero
   Signed.registryNormalDeduction
 
 /-- Print a table: per entry its goal and one line per case. -/
-private meta def printTable {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
+private meta def printTable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] (registry : GRuleRegistry Sig)
     [RegistryCarrier registry]
     (table : List (SourceEntry Sig)) : IO Unit := do
   for e in table do

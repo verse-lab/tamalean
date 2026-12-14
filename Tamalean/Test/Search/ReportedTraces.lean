@@ -37,7 +37,7 @@ open Tamalean.Core
 
 section Criterion
 
-variable {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- The step is the attacker's `pub`: it knows a public name. -/
 def isPub (st : GStep Sig) : Bool := st.lawfulRule == AttackerRules.pub Sig

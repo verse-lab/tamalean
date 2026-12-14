@@ -260,7 +260,7 @@ set_option tamalean.searchCompiled false
 
 section Criterion
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The step fires the attacker's equality check. -/
 def FiresIEquality (st : GStep Sig) : Prop := st.lawfulRule = AttackerRules.iequality Sig
