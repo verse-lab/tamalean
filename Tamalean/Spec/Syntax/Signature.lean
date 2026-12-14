@@ -48,13 +48,10 @@ instance : Coe GProtocolSignature GActionSignature :=
 instance (Sig : GProtocolSignature) : DecidableEq Sig.FactSym := Sig.deqFact
 instance (Sig : GActionSignature) : DecidableEq Sig.ActionSym := Sig.deqAction
 
-/-- The action signature's term type. -/
-abbrev GActionSignature.GTerm (Sig : GActionSignature) : Type :=
-  Tamalean.Core.GTerm Sig.toGTermSignature
-
-/-- The protocol's term type. -/
-abbrev GProtocolSignature.GTerm (Sig : GProtocolSignature) : Type :=
-  Sig.toGActionSignature.GTerm
+/-- The terms over a signature, `Sig.GTerm`: dot notation finds it for a term, an action and a
+protocol signature alike. -/
+abbrev GTermSignature.GTerm (TSig : GTermSignature) : Type :=
+  Tamalean.Core.GTerm TSig
 
 /-- A fact over a protocol signature: framework built-ins plus the protocol's
 state facts. -/

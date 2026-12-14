@@ -161,21 +161,15 @@ end
 
 end GTermPattern
 
-/-- The action signature's term-pattern type. -/
-abbrev GActionSignature.GTermPattern (Sig : GActionSignature) : Type :=
-  Tamalean.Core.GTermPattern Sig.toGTermSignature
+/-- The term patterns over a signature, `Sig.GTermPattern`: dot notation finds it for a term, an
+action and a protocol signature alike. -/
+abbrev GTermSignature.GTermPattern (TSig : GTermSignature) : Type :=
+  Tamalean.Core.GTermPattern TSig
 
-/-- The action signature's term-valuation type. -/
-abbrev GActionSignature.TermValuation (Sig : GActionSignature) : Type :=
-  Tamalean.Core.TermValuation Sig.toGTermSignature
-
-/-- The protocol's term-pattern type. -/
-abbrev GProtocolSignature.GTermPattern (Sig : GProtocolSignature) : Type :=
-  Sig.toGActionSignature.GTermPattern
-
-/-- The protocol's term-valuation type. -/
-abbrev GProtocolSignature.TermValuation (Sig : GProtocolSignature) : Type :=
-  Sig.toGActionSignature.TermValuation
+/-- The term valuations over a signature, `Sig.TermValuation`: dot notation finds it for a term,
+an action and a protocol signature alike. -/
+abbrev GTermSignature.TermValuation (TSig : GTermSignature) : Type :=
+  Tamalean.Core.TermValuation TSig
 
 /-- A fact with pattern arguments: mirrors `GFact`. -/
 inductive GFactPattern (Sig : GProtocolSignature) where

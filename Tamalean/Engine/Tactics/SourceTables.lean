@@ -680,7 +680,9 @@ def sourceTableCore (name? : Option Name) (registryStx? : Option Syntax) (overEv
             mkAppM ``Search.unfoldRefinedTableData #[registry, D, lemmasE, fuel, depth]
           else mkAppM ``Search.unfoldTableData #[registry, D, fuel, depth]
       | some stx => do
-          let patTy := mkApp (mkConst ``GProtocolSignature.GTermPattern) sig
+          let tsig := mkApp (mkConst ``GActionSignature.toGTermSignature)
+            (mkApp (mkConst ``GProtocolSignature.toGActionSignature) sig)
+          let patTy := mkApp (mkConst ``GTermSignature.GTermPattern) tsig
           let goals ← Term.elabTermEnsuringType stx (mkApp (mkConst ``List [0]) patTy)
           Term.synthesizeSyntheticMVarsNoPostponing
           mkAppM ``Search.unfoldGoalsData
