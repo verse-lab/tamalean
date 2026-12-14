@@ -47,6 +47,10 @@ but an attacker rule that applies a destructor symbol, as Tamarin's attacker may
 
 namespace Tamalean.Core
 
+-- The specification does not decide the equality of side conditions, nor print roles.
+deriving instance DecidableEq for GTermCondition
+deriving instance Repr for RuleRole
+
 -- ============================================================================
 -- Side conditions
 -- ============================================================================

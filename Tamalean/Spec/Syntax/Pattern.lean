@@ -19,12 +19,7 @@ namespace Tamalean.Core
 mix-ups with trace-step indices and their meta variables. -/
 structure TermMetaId where
   val : Nat
-  deriving DecidableEq, Repr, Hashable, Ord
-
--- `==` on TermMetaId goes through `DecidableEq`, which is lawful.
-instance : LawfulBEq TermMetaId where
-  eq_of_beq h := of_decide_eq_true h
-  rfl := by simp
+  deriving DecidableEq
 
 /-- Assignment of term meta variables to ground terms. -/
 abbrev TermValuation (TSig : GTermSignature) := TermMetaId → GTerm TSig
@@ -40,53 +35,6 @@ inductive GTermPattern (TSig : GTermSignature) where
 namespace GTermPattern
 
 variable {TSig : GTermSignature}
-
--- `deriving DecidableEq` does not support nested inductives; write it manually
--- as mutual recursion with list equality (kernel-reduces, so `decide` works).
-mutual
-
-def decEq : (a b : GTermPattern TSig) → Decidable (a = b)
-  | .metaVar i, .metaVar j =>
-    if h : i = j then isTrue (h ▸ rfl)
-    else isFalse (fun heq => by injection heq; contradiction)
-  | .fresh n, .fresh m =>
-    if h : n = m then isTrue (h ▸ rfl)
-    else isFalse (fun heq => by injection heq; contradiction)
-  | .const s, .const s' =>
-    if h : s = s' then isTrue (h ▸ rfl)
-    else isFalse (fun heq => by injection heq; contradiction)
-  | .func f args, .func g bs =>
-    if hf : f = g then
-      match decEqList args bs with
-      | isTrue hl => isTrue (by rw [hf, hl])
-      | isFalse hl => isFalse (fun heq => by injection heq; contradiction)
-    else isFalse (fun heq => by injection heq; contradiction)
-  | .metaVar _, .fresh _ => isFalse (fun h => nomatch h)
-  | .metaVar _, .const _ => isFalse (fun h => nomatch h)
-  | .metaVar _, .func _ _ => isFalse (fun h => nomatch h)
-  | .fresh _, .metaVar _ => isFalse (fun h => nomatch h)
-  | .fresh _, .const _ => isFalse (fun h => nomatch h)
-  | .fresh _, .func _ _ => isFalse (fun h => nomatch h)
-  | .const _, .metaVar _ => isFalse (fun h => nomatch h)
-  | .const _, .fresh _ => isFalse (fun h => nomatch h)
-  | .const _, .func _ _ => isFalse (fun h => nomatch h)
-  | .func _ _, .metaVar _ => isFalse (fun h => nomatch h)
-  | .func _ _, .fresh _ => isFalse (fun h => nomatch h)
-  | .func _ _, .const _ => isFalse (fun h => nomatch h)
-
-def decEqList : (as bs : List (GTermPattern TSig)) → Decidable (as = bs)
-  | [], [] => isTrue rfl
-  | a :: as, b :: bs =>
-    match decEq a b, decEqList as bs with
-    | isTrue h1, isTrue h2 => isTrue (by rw [h1, h2])
-    | isFalse h1, _ => isFalse (fun heq => by injection heq; contradiction)
-    | _, isFalse h2 => isFalse (fun heq => by injection heq; contradiction)
-  | [], _ :: _ => isFalse (fun h => nomatch h)
-  | _ :: _, [] => isFalse (fun h => nomatch h)
-
-end
-
-instance : DecidableEq (GTermPattern TSig) := decEq
 
 mutual
 
@@ -181,7 +129,6 @@ inductive GFactPattern (Sig : GProtocolSignature) where
   /-- The textbook attacker's knowledge (`GFact.K`). -/
   | K : Sig.GTermPattern → GFactPattern Sig
   | ProtoFact : (s : Sig.FactSym) → (args : List Sig.GTermPattern) → GFactPattern Sig
-  deriving DecidableEq
 
 namespace GFactPattern
 
@@ -231,7 +178,6 @@ inductive GActionPattern (Sig : GActionSignature) where
   | K : Sig.GTermPattern → GActionPattern Sig
   | KU : Sig.GTermPattern → GActionPattern Sig
   | ProtoAction : (a : Sig.ActionSym) → (args : List Sig.GTermPattern) → GActionPattern Sig
-  deriving DecidableEq
 
 namespace GActionPattern
 

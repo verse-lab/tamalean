@@ -29,6 +29,44 @@ namespace GTerm
 
 variable {TSig : GTermSignature}
 
+-- `deriving DecidableEq` does not support nested inductives; write it manually
+-- as mutual recursion with list equality.  The specification does not use it, so it is here.
+mutual
+
+def decEq : (a b : GTerm TSig) → Decidable (a = b)
+  | .fresh n, .fresh m =>
+    if h : n = m then isTrue (h ▸ rfl)
+    else isFalse (fun heq => by injection heq; contradiction)
+  | .const s, .const s' =>
+    if h : s = s' then isTrue (h ▸ rfl)
+    else isFalse (fun heq => by injection heq; contradiction)
+  | .func f args, .func g bs =>
+    if hf : f = g then
+      match decEqList args bs with
+      | isTrue hl => isTrue (by rw [hf, hl])
+      | isFalse hl => isFalse (fun heq => by injection heq; contradiction)
+    else isFalse (fun heq => by injection heq; contradiction)
+  | .fresh _, .const _ => isFalse (fun h => nomatch h)
+  | .fresh _, .func _ _ => isFalse (fun h => nomatch h)
+  | .const _, .fresh _ => isFalse (fun h => nomatch h)
+  | .const _, .func _ _ => isFalse (fun h => nomatch h)
+  | .func _ _, .fresh _ => isFalse (fun h => nomatch h)
+  | .func _ _, .const _ => isFalse (fun h => nomatch h)
+
+def decEqList : (as bs : List (GTerm TSig)) → Decidable (as = bs)
+  | [], [] => isTrue rfl
+  | a :: as, b :: bs =>
+    match decEq a b, decEqList as bs with
+    | isTrue h1, isTrue h2 => isTrue (by rw [h1, h2])
+    | isFalse h1, _ => isFalse (fun heq => by injection heq; contradiction)
+    | _, isFalse h2 => isFalse (fun heq => by injection heq; contradiction)
+  | [], _ :: _ => isFalse (fun h => nomatch h)
+  | _ :: _, [] => isFalse (fun h => nomatch h)
+
+end
+
+instance : DecidableEq (GTerm TSig) := decEq
+
 -- Custom induction principle for the nested inductive: the `func` case gets the
 -- inductive hypothesis for every argument (the `GTermPattern.inductionOn` of
 -- `Pattern.lean`, one constructor lighter).

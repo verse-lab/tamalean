@@ -19,14 +19,13 @@ variable {Sig : GProtocolSignature}
 /-- Opaque ID for timepoint variables (distinct from term meta variables). -/
 structure TimeMetaId where
   val : Nat
-  deriving DecidableEq, Repr, Hashable, Ord
+  deriving DecidableEq
 
 /-- The sort of a quantified message variable (Tamarin's `x` / `~x` / `$x`). -/
 inductive VarSort
   | msg    -- any term
   | fresh  -- fresh names (`~x`)
   | pub    -- public constants (`$x`)
-  deriving DecidableEq, Repr
 
 /-- A term satisfies a sort constraint. -/
 def VarSort.ok : VarSort → GTerm Sig.toGTermSignature → Prop
@@ -62,7 +61,6 @@ inductive TraceFormula (Sig : GProtocolSignature) where
   | exM : VarSort → TermMetaId → TraceFormula Sig → TraceFormula Sig   -- ∃ (x : sort)
   | allT : TimeMetaId → TraceFormula Sig → TraceFormula Sig            -- ∀ #i
   | exT : TimeMetaId → TraceFormula Sig → TraceFormula Sig             -- ∃ #i
-  deriving DecidableEq
 
 /-- Valuation of timepoint variables to trace positions. -/
 abbrev TimeValuation := TimeMetaId → Nat

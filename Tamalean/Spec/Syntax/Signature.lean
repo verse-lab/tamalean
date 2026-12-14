@@ -64,7 +64,6 @@ inductive GFact (Sig : GProtocolSignature) where
   /-- The knowledge of the textbook attacker. (We do not distinguish between `KD` and `KU` facts.) -/
   | K : Sig.GTerm → GFact Sig
   | ProtoFact : (s : Sig.FactSym) → (args : List Sig.GTerm) → GFact Sig
-  deriving DecidableEq
 
 namespace GFact
 
@@ -87,6 +86,5 @@ inductive GAction (Sig : GActionSignature) where
   | K : Sig.GTerm → GAction Sig
   | KU : Sig.GTerm → GAction Sig
   | ProtoAction : (a : Sig.ActionSym) → (args : List Sig.GTerm) → GAction Sig
-  deriving DecidableEq
 
 end Tamalean.Core

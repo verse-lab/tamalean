@@ -35,6 +35,10 @@ well-formed schemas and never match anything.
 
 namespace Tamalean.Core
 
+-- The specification does not decide the equality of facts and actions; the engine does.
+deriving instance DecidableEq for GFact
+deriving instance DecidableEq for GAction
+
 -- ============================================================================
 -- Facts
 -- ============================================================================

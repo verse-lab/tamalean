@@ -41,6 +41,9 @@ instance : LT TermMetaId := ⟨fun a b => a.val < b.val⟩
 instance : DecidableRel (α := TermMetaId) (· < ·) :=
   fun a b => inferInstanceAs (Decidable (a.val < b.val))
 
+-- The specification derives only the equality of meta variable IDs.
+deriving instance Repr, Hashable, Ord for TermMetaId
+
 -- ============================================================================
 -- Term patterns
 -- ============================================================================
@@ -48,6 +51,54 @@ instance : DecidableRel (α := TermMetaId) (· < ·) :=
 namespace GTermPattern
 
 variable {TSig : GTermSignature}
+
+-- `deriving DecidableEq` does not support nested inductives; write it manually
+-- as mutual recursion with list equality (kernel-reduces, so `decide` works).  The
+-- specification does not use it, so it is here.
+mutual
+
+def decEq : (a b : GTermPattern TSig) → Decidable (a = b)
+  | .metaVar i, .metaVar j =>
+    if h : i = j then isTrue (h ▸ rfl)
+    else isFalse (fun heq => by injection heq; contradiction)
+  | .fresh n, .fresh m =>
+    if h : n = m then isTrue (h ▸ rfl)
+    else isFalse (fun heq => by injection heq; contradiction)
+  | .const s, .const s' =>
+    if h : s = s' then isTrue (h ▸ rfl)
+    else isFalse (fun heq => by injection heq; contradiction)
+  | .func f args, .func g bs =>
+    if hf : f = g then
+      match decEqList args bs with
+      | isTrue hl => isTrue (by rw [hf, hl])
+      | isFalse hl => isFalse (fun heq => by injection heq; contradiction)
+    else isFalse (fun heq => by injection heq; contradiction)
+  | .metaVar _, .fresh _ => isFalse (fun h => nomatch h)
+  | .metaVar _, .const _ => isFalse (fun h => nomatch h)
+  | .metaVar _, .func _ _ => isFalse (fun h => nomatch h)
+  | .fresh _, .metaVar _ => isFalse (fun h => nomatch h)
+  | .fresh _, .const _ => isFalse (fun h => nomatch h)
+  | .fresh _, .func _ _ => isFalse (fun h => nomatch h)
+  | .const _, .metaVar _ => isFalse (fun h => nomatch h)
+  | .const _, .fresh _ => isFalse (fun h => nomatch h)
+  | .const _, .func _ _ => isFalse (fun h => nomatch h)
+  | .func _ _, .metaVar _ => isFalse (fun h => nomatch h)
+  | .func _ _, .fresh _ => isFalse (fun h => nomatch h)
+  | .func _ _, .const _ => isFalse (fun h => nomatch h)
+
+def decEqList : (as bs : List (GTermPattern TSig)) → Decidable (as = bs)
+  | [], [] => isTrue rfl
+  | a :: as, b :: bs =>
+    match decEq a b, decEqList as bs with
+    | isTrue h1, isTrue h2 => isTrue (by rw [h1, h2])
+    | isFalse h1, _ => isFalse (fun heq => by injection heq; contradiction)
+    | _, isFalse h2 => isFalse (fun heq => by injection heq; contradiction)
+  | [], _ :: _ => isFalse (fun h => nomatch h)
+  | _ :: _, [] => isFalse (fun h => nomatch h)
+
+end
+
+instance : DecidableEq (GTermPattern TSig) := decEq
 
 -- Custom induction principle for the nested inductive: the `func` case gets
 -- the inductive hypothesis for every argument.
@@ -410,6 +461,8 @@ end GTerm
 -- Fact patterns
 -- ============================================================================
 
+deriving instance DecidableEq for GFactPattern
+
 namespace GFactPattern
 
 variable {Sig : GProtocolSignature}
@@ -516,6 +569,8 @@ end GFactPattern
 -- ============================================================================
 -- Action patterns
 -- ============================================================================
+
+deriving instance DecidableEq for GActionPattern
 
 namespace GActionPattern
 

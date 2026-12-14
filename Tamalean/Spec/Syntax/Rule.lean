@@ -19,7 +19,6 @@ variables, `~x` and `$x`. -/
 inductive GTermCondition (TSig : GTermSignature) where
   | isFresh : GTermPattern TSig → GTermCondition TSig
   | isConst : GTermPattern TSig → GTermCondition TSig
-  deriving DecidableEq
 
 namespace GTermCondition
 
@@ -63,7 +62,6 @@ structure GProtocolRule (Sig : GProtocolSignature) where
   actions : List (GActionPattern Sig)
   conclusions : List (GFactPattern Sig)
   sideConditions : List (GTermCondition Sig.toGTermSignature) := []
-  deriving DecidableEq
 
 /-- The role of a rule determines which validity checks it must pass.
 
@@ -75,7 +73,7 @@ protocol-only checks are skipped for them. -/
 inductive RuleRole
   | protocol
   | attacker
-  deriving DecidableEq, Repr
+  deriving DecidableEq
 
 namespace GProtocolRule
 

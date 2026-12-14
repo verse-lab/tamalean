@@ -24,6 +24,11 @@ in `TraceFormula.lean`, and over `E`-classes of traces (`evalE`, `HoldsE`, `SatE
 
 namespace Tamalean.Core
 
+-- The specification decides only the equality of time point IDs.
+deriving instance Repr, Hashable, Ord for TimeMetaId
+deriving instance DecidableEq, Repr for VarSort
+deriving instance DecidableEq for TraceFormula
+
 variable {Sig : GProtocolSignature}
 
 -- ============================================================================
