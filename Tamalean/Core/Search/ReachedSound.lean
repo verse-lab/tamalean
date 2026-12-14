@@ -637,7 +637,8 @@ theorem of_simplificationMove? {registry : GRuleRegistry Sig} [RegistryCarrier r
     (hsub : ∀ m, substitutionMove? registry D ctx next = some m → Q m)
     (hgroup : ∀ m, groupSolveMove? registry ctx next = some m → Q m)
     (hround : ∀ m, RoundMove registry next ctx m → Q m)
-    (hcol : ∀ r cs, r ∈ collisionMoves registry ctx next D.eagerSubstitution →
+    (hcol : ∀ r cs,
+      r ∈ collisionMoves registry ctx next D.eagerSubstitution D.heuristic.tamarinLineage →
       collisionCases registry D next ctx r (readCtx ctx) = some cs → Q (r, cs))
     (hslot : ∀ m, substituteSlotMove? registry ctx next = some m → Q m)
     (heager : ∀ r m, r ∈ eagerMoves registry D ctx →
@@ -706,7 +707,8 @@ theorem simplificationMove?_eq_none {registry : GRuleRegistry Sig} [RegistryCarr
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (h : simplificationMove? registry D ctx memo next = none) :
     substitutionMove? registry D ctx next = none ∧ groupSolveMove? registry ctx next = none ∧
-      (∀ r ∈ collisionMoves registry ctx next D.eagerSubstitution,
+      (∀ r ∈ collisionMoves registry ctx next D.eagerSubstitution
+          D.heuristic.tamarinLineage,
         collisionCases registry D next ctx r (readCtx ctx) = none) ∧
       (∀ r ∈ eagerMoves registry D ctx, searchAccept registry D next ctx r = none) ∧
       (∀ r ∈ equationMoves registry ctx, ∀ cs, prunedCases registry next ctx r = some cs →

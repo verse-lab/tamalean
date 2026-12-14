@@ -5,12 +5,13 @@ public import Tamalean.Engine.Proof.Uniqueness.LinearCollision
 /-!
 # The lineage searches, the rules read once per fact: the same answers
 
-`factChainToFrFast` and `findChainCollisionFast` (`LinearCollision.lean`) read the rules once for
+`lineageChainsFrom` and `findChainCollisionFast` (`LinearCollision.lean`) read the rules once for
 each fact (`coverTargets`) and for each action (`consumeTargets`), and test each link against what
 they read.  A link passes exactly where the rules' scan for it passes
 (`lineageCoverCheck_eq_targets`, `actionConsumesScan_eq_targets`), so the two searches return
-exactly what `factChainToFr` and `findChainCollision` return (`factChainToFrFast_eq`,
-`findChainCollisionFast_eq`), for every registry, fact, action, offset and fuel.
+exactly what `lineageChainsFromPlain` and `findChainCollision` return
+(`lineageChainsFrom_eq_plain`, `findChainCollisionFast_eq`), for every registry, fact, action,
+offset and chain below the action's fact.
 -/
 
 public section
@@ -151,34 +152,57 @@ private theorem findSome?_const_none {α β : Type _} (l : List α) :
   | nil => rfl
   | cons _ _ ih => simp [ih]
 
-/-- **`factChainToFrFast` returns `factChainToFr`'s chain.** -/
-theorem factChainToFrFast_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (L : GFactPattern Sig)
-    (off fuel : Nat) :
-    factChainToFrFast registry L off fuel = factChainToFr registry L off fuel := by
-  induction fuel generalizing L with
+/-- The link test of the checker from `Lm` is the test against the facts the rules allow below
+`Lm`. -/
+theorem lineageCoverCheck_eq_targets' (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (Lm : GFactPattern Sig) :
+    lineageCoverCheck registry Lm = targetsAdmit (coverTargets registry Lm) :=
+  funext (lineageCoverCheck_eq_targets registry Lm)
+
+/-- A fact no link leaves has no chain of length zero either. -/
+private theorem lineageBase_none (L : GFactPattern Sig) :
+    lineageBase (targetsAdmit none) L = [] := by
+  simp [lineageBase, targetsAdmit]
+
+/-- **The lineage chains, the rules read once per fact, are the chains of the checker's link
+test**, for every fuel and every set of premises taken. -/
+theorem lineageChainsWith_cover_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (off fuel : Nat) (visited : List (Nat × Nat)) (L : GFactPattern Sig) :
+    lineageChainsWith registry (lineageCover registry) off fuel visited L =
+      lineageChainsWith registry (lineageCoverPlain registry) off fuel visited L := by
+  induction fuel generalizing visited L with
   | zero =>
-      unfold factChainToFrFast factChainToFr
-      simp only [lineageCoverCheck_eq_targets]
-      cases coverTargets registry L <;> simp [targetsAdmit, findSome?_const_none]
-  | succ n ih =>
-      unfold factChainToFrFast factChainToFr
-      simp only [lineageCoverCheck_eq_targets]
+      simp only [lineageChainsWith, lineageCover, lineageCoverPlain,
+        lineageCoverCheck_eq_targets']
       cases coverTargets registry L
-      · simp only [targetsAdmit, Bool.false_and, Bool.false_eq_true, ↓reduceIte,
-          findSome?_const_none, Option.isNone_none]
+      · simp [lineageBase_none]
+      · simp
+  | succ n ih =>
+      simp only [lineageChainsWith, lineageCover, lineageCoverPlain,
+        lineageCoverCheck_eq_targets']
+      cases coverTargets registry L
+      · simp only [Option.isNone_none, ↓reduceIte, lineageBase_none, List.nil_append]
         symm
-        refine List.findSome?_eq_none_iff.mpr fun ri _ => ?_
-        split <;> rfl
-      · simp [ih]
+        refine List.flatMap_eq_nil_iff.mpr fun ri _ => ?_
+        split
+        · rfl
+        · refine List.flatMap_eq_nil_iff.mpr fun pi _ => ?_
+          simp [targetsAdmit]
+      · simp only [Option.isNone_some, Bool.false_eq_true, ↓reduceIte, ih]
+
+/-- **`lineageChainsFrom` returns `lineageChainsFromPlain`'s chains.** -/
+theorem lineageChainsFrom_eq_plain (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (off : Nat) (L : GFactPattern Sig) :
+    lineageChainsFrom registry off L = lineageChainsFromPlain registry off L :=
+  lineageChainsWith_cover_eq registry off _ [] L
 
 /-- **`findChainCollisionFast` returns `findChainCollision`'s chain.** -/
 theorem findChainCollisionFast_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (A B : GActionPattern Sig)
-    (off fuel : Nat) :
-    findChainCollisionFast registry A B off fuel = findChainCollision registry A B off fuel := by
+    (A B : GActionPattern Sig) (off : Nat)
+    (below : GFactPattern Sig → Option (Nat × List (Nat × Nat))) :
+    findChainCollisionFast registry A B off below = findChainCollision registry A B off below := by
   unfold findChainCollisionFast findChainCollision
-  simp only [actionConsumesScan_eq_targets, factChainToFrFast_eq]
+  simp only [actionConsumesScan_eq_targets]
   split
   · rfl
   · cases consumeTargets registry A off <;> cases consumeTargets registry B off <;>

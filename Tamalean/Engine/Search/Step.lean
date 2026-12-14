@@ -43,18 +43,22 @@ their update after each case of a move, and an invariant that ties them to the r
 kept by the root and by every update.  The callees read the fields through one interface, a view
 of the leaf (`LeafView`: the classes of its slots, its nodes and the terms it logs `KU` of by
 slot), which the specification gives at each state (`StateSpec.view`), with its law: under the
-invariant, it is the context's own view (`LeafView.of`, `StateSpec.view_eq`).  Every callee is
-today's function, given that view: the contradiction test, the move of the simplification tiers
-and the leaf test before each move inside a step (`StateSpec.contradiction?`,
-`StateSpec.simplification?`, `StateSpec.closesInside`), and through them the collision moves, the
-leaf closer's tests of slot classes and the forbidden patterns.  So there is one search, and one
-set of readers: the checker and the completeness proofs read them at the context's view, and a
-specification that carries more gives them a faster view of the same leaf.  Today's search is the
-specification with no fields (`StateSpec.none`), whose view is the context's.  The search
-`certify` runs carries an index of the leaf (`StateSpec.indexed`, `LeafIndex.lean`), whose view
-looks up what the context's finds by a pass; it answers what today's search answers
-(`goUntil_indexed`, in `Core/Search/Driver.lean`), because the index's view is the context's
-(`LeafIndex.view_build`).
+invariant, it is the context's own view (`LeafView.of`, `StateSpec.view_eq`); and the chains of
+the lineages a collision takes (`StateSpec.lineage`), with the law that they are the computed ones
+(`lineageFirst`, `StateSpec.lineage_eq`).  Every callee is today's function, given that view and
+those chains: the contradiction test, the move of the simplification tiers and the leaf test
+before each move inside a step (`StateSpec.contradiction?`, `StateSpec.simplification?`,
+`StateSpec.closesInside`), and through them the collision moves, the leaf closer's tests of slot
+classes and the forbidden patterns.  So there is one search, and one set of readers: the checker
+and the completeness proofs read them at the context's view and the computed chains, and a
+specification that carries more gives them a faster view of the same leaf, and the same chains
+from a table.  Today's search is the specification with no fields (`StateSpec.none`), whose view
+is the context's.  The search `certify` runs carries an index of the leaf (`StateSpec.indexed`,
+`LeafIndex.lean`), whose view looks up what the context's finds by a pass, and a table of the
+lineage chains of the facts it met (`LineageTable.lean`), which the collisions through a lineage
+look up instead of chasing; it answers what today's search answers (`goUntil_indexed`, in
+`Core/Search/Driver.lean`), because the index's view is the context's (`LeafIndex.view_build`) and
+a correct table's chains are the computed ones (`LineageTable.first_eq`).
 
 **The driver** (`goUntil`, `goUntilTree`, `goUntilTreeCases`) takes steps depth first: at a state
 it asks the step, and where the step takes a move it charges the move's fuel (`Memo.freeStep`,
@@ -193,6 +197,9 @@ callees**, with the registry and the criteria's data `D`:
 * the view of the leaf at a state (`view`), which every callee that reads the leaf's slots reads,
   with its law: under the invariant, it is the context's own view (`view_eq`).  Its default is the
   context's, whose law is `rfl`;
+* the chains of the lineages a collision takes at a state (`lineage`), with its law: under the
+  invariant, they are the computed ones (`lineage_eq`).  Its default is the computation
+  (`lineageFirst`), whose law is `rfl`;
 * the open goals in the heuristic's order (`rankedGoals`), with the lemma that, under the
   invariant, they are today's; its default is today's function.
 So a faster view is its fields, their value at the root, their update, the proof that they keep
@@ -226,6 +233,10 @@ structure StateSpec (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   view : SearchState Sig T → LeafView Sig := fun S => LeafView.of S.ctx
   /-- It is the context's own. -/
   view_eq : ∀ S, Inv S → view S = LeafView.of S.ctx := by intros; rfl
+  /-- The chain of a fact a collision through a lineage takes, at the state (`LineageFirst`). -/
+  lineage : SearchState Sig T → LineageFirst Sig := fun _ => lineageFirst registry
+  /-- It is the computed one. -/
+  lineage_eq : ∀ S, Inv S → lineage S = lineageFirst registry := by intros; rfl
   /-- The open goals at the state, as goal moves, in the heuristic's order, group by group. -/
   rankedGoals : SearchState Sig T → List (Thunk (List (GoalMove Sig))) :=
     fun S => goalGroups registry D S.ctx S.memo S.next
@@ -239,12 +250,13 @@ structure StateSpec (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     Option (Plan Sig) :=
   Search.contradiction? registry D S.next S.ctx (X.view S)
 
-/-- **The move of the simplification tiers at the state**, given its view of the leaf, with the
-definitions a round of substitutions takes after it (`simplificationRound?`). -/
+/-- **The move of the simplification tiers at the state**, given its view of the leaf and its
+lineage chains, with the definitions a round of substitutions takes after it
+(`simplificationRound?`). -/
 @[expose] def StateSpec.simplification? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} (X : StateSpec registry D) (S : SearchState Sig X.T) :
     Option ((Reduction Sig × List (Supply × Ctx Sig)) × List (TermMetaId × Sig.GTermPattern)) :=
-  simplificationRound? registry D S.ctx S.memo S.next (X.view S)
+  simplificationRound? registry D S.ctx S.memo S.next (X.view S) (X.lineage S)
 
 /-- **The leaf test a step asks before each move inside it** (`Red.applyInside`), given the
 state's view of the leaf. -/
@@ -263,7 +275,7 @@ definitions after its move. -/
 theorem StateSpec.simplification?_eq {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} (X : StateSpec registry D) (S : SearchState Sig X.T) (h : X.Inv S) :
     X.simplification? S = simplificationRound? registry D S.ctx S.memo S.next := by
-  rw [StateSpec.simplification?, X.view_eq S h]
+  rw [StateSpec.simplification?, X.view_eq S h, X.lineage_eq S h]
 
 /-- **Under the invariant, the leaf test before a move is today's.** -/
 theorem StateSpec.closesInside_eq {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -283,38 +295,49 @@ view of the leaf is the context's. -/
   inv_root _ _ _ := trivial
   inv_update _ _ _ _ _ _ _ := trivial
 
-/-- **The search with the leaf's index** (`LeafIndex`): the classes of the context's slots, its
-nodes by slot and the terms it logs `KU` of by slot, carried from state to state, the new
-constraints of a case inserted where it extends its move's context (`LeafIndex.after`).  The
-invariant: the field is the index of the context (`LeafIndex.build`), which every update keeps
-(`LeafIndex.after_build`), whatever the move.  Its view of the leaf is the index's
-(`LeafIndex.view`), which is then the context's (`LeafIndex.view_build`). -/
+/-- **The search with the leaf's index** (`LeafIndex`) **and the lineage table**
+(`LineageTable`).  The index: the classes of the context's slots, its nodes by slot and the terms
+it logs `KU` of by slot, carried from state to state, the new constraints of a case inserted where
+it extends its move's context (`LeafIndex.after`); its invariant: the field is the index of the
+context (`LeafIndex.build`), which every update keeps (`LeafIndex.after_build`), whatever the
+move.  The table: the lineage chains of each fact shape met, computed where first read, with the
+keys of the model's rule premises from the root and those of the facts each case adds
+(`LineageTable.addCase`); its invariant: every entry is the chains of its key
+(`LineageTable.Correct`).  Its view of the leaf is the index's (`LeafIndex.view`), which is then
+the context's (`LeafIndex.view_build`); its lineage chains are the table's (`LineageTable.first`),
+which are then the computed ones (`LineageTable.first_eq`). -/
 @[expose] def StateSpec.indexed (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) :
     StateSpec registry D where
-  T := LeafIndex Sig
-  root _ ctx _ := LeafIndex.build ctx
-  update S r _ c := S.extra.after S.ctx r c.2
-  Inv S := S.extra = LeafIndex.build S.ctx
-  inv_root _ _ _ := rfl
+  T := LeafIndex Sig × LineageTable Sig
+  root next ctx _ := (LeafIndex.build ctx, lineageTable registry D.eagerSubstitution next ctx)
+  update S r _ c :=
+    (S.extra.1.after S.ctx r c.2, S.extra.2.addCase registry D.eagerSubstitution S.ctx r c)
+  Inv S := S.extra.1 = LeafIndex.build S.ctx ∧ S.extra.2.Correct registry
+  inv_root next ctx _ := ⟨rfl, lineageTable_correct registry D.eagerSubstitution next ctx⟩
   inv_update S r _ c h _ _ := by
-    show S.extra.after S.ctx r c.2 = LeafIndex.build c.2
-    rw [h]
+    refine ⟨?_, LineageTable.addCase_correct h.2 _ _ _ _⟩
+    show S.extra.1.after S.ctx r c.2 = LeafIndex.build c.2
+    rw [h.1]
     exact LeafIndex.after_build _ _ _
-  view S := S.extra.view
+  view S := S.extra.1.view
   view_eq S h := by
-    show S.extra.view = _
-    rw [show S.extra = _ from h, LeafIndex.view_build]
+    show S.extra.1.view = _
+    rw [h.1, LeafIndex.view_build]
+  lineage S := S.extra.2.first registry
+  lineage_eq S h := LineageTable.first_eq h.2
 
-/-- **Every update keeps the index's invariant**, whatever the move and the bookkeeping. -/
+/-- **Every update keeps the invariant of the index and the table**, whatever the move and the
+bookkeeping. -/
 theorem StateSpec.indexed_inv {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} (S : SearchState Sig (StateSpec.indexed registry D).T)
     (r : Reduction Sig) (memo : Memo Sig) (c : Supply × Ctx Sig) (memo' : Memo Sig)
     (h : (StateSpec.indexed registry D).Inv S) :
     (StateSpec.indexed registry D).Inv
       ⟨c.1, c.2, memo', (StateSpec.indexed registry D).update S r memo c⟩ := by
-  show S.extra.after S.ctx r c.2 = LeafIndex.build c.2
-  rw [show S.extra = _ from h]
+  refine ⟨?_, LineageTable.addCase_correct h.2 _ _ _ _⟩
+  show S.extra.1.after S.ctx r c.2 = LeafIndex.build c.2
+  rw [h.1]
   exact LeafIndex.after_build _ _ _
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D : CriteriaData Sig}

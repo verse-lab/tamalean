@@ -283,7 +283,8 @@ theorem dck_of_substitutionMove? {registry : GRuleRegistry Sig} [RegistryCarrier
 /-- The collisions supply no data of their own. -/
 theorem dck_of_mem_collisionMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {ctx : Ctx Sig}
-    {next : Supply} {b : Bool} {r : Reduction Sig} (h : r ∈ collisionMoves registry ctx next b) :
+    {next : Supply} {b tam : Bool} {r : Reduction Sig}
+    (h : r ∈ collisionMoves registry ctx next b tam) :
     r.dataChecked = true := by
   unfold collisionMoves at h
   dsimp only at h
@@ -295,18 +296,10 @@ theorem dck_of_mem_collisionMoves {registry : GRuleRegistry Sig} [RegistryCarrie
     · split at h
       · rw [List.mem_singleton.mp h]; rfl
       · cases h
-  · unfold chainUniqueMoves at h
-    exact dck_of_mem_filterMap (fun _ _ h => by
-      obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.mp h; rfl) h
-  · unfold consumerCollideMoves at h
-    split at h
-    · cases h
-    · obtain ⟨x, hx, rfl⟩ := List.mem_map.mp h
-      obtain ⟨⟨F, s⟩, -, hx⟩ := List.mem_filterMap.mp (mem_of_mem_dedupFirstAux hx)
-      dsimp only at hx
-      obtain ⟨-, hx⟩ := Option.ite_none_right_eq_some.mp hx
-      obtain ⟨⟨_, _⟩, -, rfl⟩ := Option.map_eq_some_iff.mp hx
-      rfl
+  · obtain ⟨_, _, _, _, rfl⟩ := chainUniqueMoves_shape h
+    rfl
+  · obtain ⟨_, _, _, rfl⟩ := consumerCollideMoves_shape h
+    rfl
   · unfold nodeEqMoves at h
     dsimp only at h
     split at h

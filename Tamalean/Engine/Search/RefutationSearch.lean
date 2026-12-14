@@ -4,6 +4,7 @@ public import Tamalean.Engine.Syntax.Evaluated
 public import Tamalean.Engine.Proof.Checker.RefutationChecker
 public import Tamalean.Engine.Proof.Checker.RedundancyChecker
 public import Tamalean.Engine.Proof.Uniqueness.LinearCollision
+public import Tamalean.Engine.Search.LineageTable
 import Tamalean.Engine.Search.PlanEncoding
 public import Tamalean.Engine.Search.MatchModulo
 public import Tamalean.Engine.Syntax.Shape
@@ -2370,20 +2371,37 @@ def rewriteObservedMoves (ctx : Ctx Sig) : List (Reduction Sig) :=
             else none
       | _, _ => none
 
-/-- `chainUnique` for an action observed at two distinct slots: the chain
-certificate comes from the existing untrusted lineage search, with the rules read once per action
-and per fact (`findChainCollisionFast`, which returns `findChainCollision`'s chain).  The chain's
-metavariables are named from the supply `next` of the context up. -/
+/-- `chainUnique` for an action observed at two distinct slots: the chain certificate comes from
+the untrusted lineage search, with the rules read once per action (`findChainCollisionFast`,
+which returns `findChainCollision`'s chain), and the chain below the action's consumed fact read
+from `first` (the lineage table, `LineageTable.first`, or its computation, `lineageFirst`).  The
+chain's metavariables are named from the supply `next` of the context up.  None with `tamarin`
+(`Heuristic.tamarinLineage`): Tamarin has no such move. -/
 def chainUniqueMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (ctx : Ctx Sig) (next : Supply) :
+    (first : GFactPattern Sig → Nat → Option (Nat × List (Nat × Nat)))
+    (ctx : Ctx Sig) (next : Supply) (tamarin : Bool := false) :
     List (Reduction Sig) :=
+  if tamarin then [] else
   let obs := observedList (readCtx ctx)
   let collidable := (obs.filterMap fun (A, s) =>
     if obs.any fun (A', t) => A' == A && t ≠ s then some A else none).eraseDups
   collidable.filterMap fun A =>
     let off := max (metaCeil A.metas) next.term
-    (findChainCollisionFast registry A A off 8).map fun (mval, idxs) =>
+    (findChainCollisionFast registry A A off fun Lk => first Lk off).map fun (mval, idxs) =>
       .chainUnique A (.metaVar ⟨mval⟩) (buildChain registry A off idxs) off
+
+/-- **Every move of `chainUniqueMoves` is a `chainUnique`.** -/
+theorem chainUniqueMoves_shape {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {first : GFactPattern Sig → Nat → Option (Nat × List (Nat × Nat))} {ctx : Ctx Sig}
+    {next : Supply} {tamarin : Bool} {r : Reduction Sig}
+    (h : r ∈ chainUniqueMoves registry first ctx next tamarin) :
+    ∃ A nPat chain off, r = .chainUnique A nPat chain off := by
+  unfold chainUniqueMoves at h
+  split at h
+  · cases h
+  obtain ⟨A, -, hA⟩ := List.mem_filterMap.mp h
+  obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.mp hA
+  exact ⟨_, _, _, _, rfl⟩
 
 /-- The origin move `r` (`solveAction s A`) for the observation `A` at `s`, unless the step at
 `s` is known: a rule identity at `s` (the gate doubles as the anti-loop guard).  A `KU t` that
@@ -3194,28 +3212,22 @@ theorem producerMovesWith_eq (registry : GRuleRegistry Sig) [RegistryCarrier reg
   rintro ⟨F, s⟩ -
   exact (premiseGate_chase registry D (readCtx ctx) memo F bounded backstops).symm
 
-/-- Rename every metavariable of `F` except `keep` to a fresh one at `off` and above: the
-chain top that `consumerCollide` matches consumed facts against. -/
-def generalizeExcept (keep : TermMetaId) (off : Nat) (F : GFactPattern Sig) : GFactPattern Sig :=
-  let others := (F.metas.filter (· ≠ keep)).eraseDups
-  F.subst fun m =>
-    if m = keep then .metaVar m
-    else match others.findIdx? (· == m) with
-      | some i => .metaVar ⟨off + i⟩
-      | none => .metaVar m
-
-/-- `F` with every argument that is an application of a function symbol replaced by a new
-metavariable, above `off` and above the names a chase gives a rule's unbound parameters
-(`chaseLevelF`).  A lineage certificate reads a fact pattern below argument-wise symbols only
-(`certFactGate`), and the collision of two consumers asks nothing of the other arguments. -/
-def generalizeApplications (registry : GRuleRegistry Sig) [RegistryCarrier registry] (off : Nat) :
-    GFactPattern Sig → GFactPattern Sig
-  | .ProtoFact f as =>
-      let base := off + registry.rules.foldl (fun k lr => max k (Node.paramCeil lr)) 0
-      .ProtoFact f (as.zipIdx.map fun (a, i) => match a with
-        | .func _ _ => .metaVar ⟨base + i⟩
-        | a => a)
-  | F => F
+/-- **The collision of the consumers of `top` adds an equation**: the checker finds two slots whose
+nodes consume an instance of `top` (`collideSlots`), and the context does not have the equation of
+the first two.  Where it does not, the checker refuses the collision
+(`checkConsumerCollideReduction`), or its one case adds no constraint, and the search does not
+take it (`collisionCases`: the equation is a formula, which the context's expansion has exactly
+where the context has it, and the syntactic closer reads a context as a set of constraints, so it
+prunes that case only where it closes the context itself, which the step's leaf test has
+excluded). -/
+def collideAdds (T : GTheory Sig) (top : GFactPattern Sig) (off : Nat) (ctx : Ctx Sig) :
+    Bool :=
+  match collideSlots top off ctx with
+  | s :: rest =>
+      match (rest.filter (· ≠ s)).head? with
+      | some t => !ctx.contains ((Constraint.eqIdx s t).toNormal T)
+      | none => false
+  | [] => false
 
 /-- `consumerCollide` for two consumed instances of one linear fact (premises of nodes), at
 distinct slots, whose lineage bottoms at a fresh name they share.  Skipped for
@@ -3225,13 +3237,16 @@ reads the nonce off the actions directly.
 With `substituted`, the context has its definitions substituted (`substitutionMove?`), so an
 argument of a consumed fact may be the application a metavariable was defined as, `'g'^~x` for
 `?X`, where the fact as the step consumed it had the metavariable.  The lineage is then that of
-the fact with such arguments as metavariables again (`generalizeApplications`).  The lineage is
-`factChainToFrFast`'s, which is `factChainToFr`'s with the rules read once per fact.  The chain's
-metavariables are named from the supply `next` of the context up. -/
+the fact with such arguments as metavariables again (`lineageFact`).  The lineage is read from
+`first` (the lineage table, `LineageTable.first`, or its computation, `lineageFirst`).  A
+collision the search would not take, the checker refusing it or its case adding nothing, is not
+proposed (`collideAdds`).  The chain's metavariables are named from the supply `next` of the
+context up.  None with `tamarin` (`Heuristic.tamarinLineage`): Tamarin has no such move. -/
 def consumerCollideMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (first : GFactPattern Sig → Nat → Option (Nat × List (Nat × Nat)))
     (ctx : Ctx Sig) (next : Supply)
-    (substituted : Bool := false) : List (Reduction Sig) :=
-  if registry.theory.constructorStructural then [] else
+    (substituted : Bool := false) (tamarin : Bool := false) : List (Reduction Sig) :=
+  if tamarin || registry.theory.constructorStructural then [] else
   let prems := ctx.flatMap fun c => match c with
     | .node s n => n.consumed.filterMap fun F => if F.isLinear then some (F, s) else none
     | _ => []
@@ -3247,13 +3262,42 @@ def consumerCollideMoves (registry : GRuleRegistry Sig) [RegistryCarrier registr
       | _, _ => false
   let found := prems.filterMap fun (F, s) =>
     if prems.any (fun (G, t) => t ≠ s && G.sameHead F && sharesMeta F G) then
-      let F := if substituted then generalizeApplications registry off F else F
-      (factChainToFrFast registry F off 8).map fun (mval, tail) =>
+      let F := lineageFact registry substituted off F
+      (first F off).map fun (mval, tail) =>
         let top := generalizeExcept ⟨mval⟩ off F
         ((mval, top), Reduction.consumerCollide (.metaVar ⟨mval⟩)
           (top :: buildChainF registry off top tail) off)
     else none
-  (dedupFirst found).map (·.2)
+  ((dedupFirst found).filter fun m => collideAdds registry.theory m.1.2 off ctx).map (·.2)
+
+theorem mem_of_mem_dedupFirst {α β : Type} [BEq α] {x : α × β} :
+    ∀ {seen : List α} {l : List (α × β)}, x ∈ dedupFirstAux seen l → x ∈ l
+  | _, [], h => by simp [dedupFirstAux] at h
+  | seen, (a, b) :: rest, h => by
+      simp only [dedupFirstAux] at h
+      split at h
+      · exact List.mem_cons_of_mem _ (mem_of_mem_dedupFirst h)
+      · rcases List.mem_cons.mp h with rfl | h
+        · exact List.mem_cons_self
+        · exact List.mem_cons_of_mem _ (mem_of_mem_dedupFirst h)
+
+/-- **Every move of `consumerCollideMoves` is a `consumerCollide`.** -/
+theorem consumerCollideMoves_shape {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {first : GFactPattern Sig → Nat → Option (Nat × List (Nat × Nat))} {ctx : Ctx Sig}
+    {next : Supply} {substituted tamarin : Bool} {r : Reduction Sig}
+    (h : r ∈ consumerCollideMoves registry first ctx next substituted tamarin) :
+    ∃ nPat chain off, r = .consumerCollide nPat chain off := by
+  unfold consumerCollideMoves at h
+  split at h
+  · cases h
+  · dsimp only at h
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp h
+    obtain ⟨⟨F, s⟩, -, hx⟩ := List.mem_filterMap.mp
+      (mem_of_mem_dedupFirst (List.mem_filter.mp hx).1)
+    dsimp only at hx
+    obtain ⟨-, hx⟩ := Option.ite_none_right_eq_some.mp hx
+    obtain ⟨⟨_, _⟩, -, rfl⟩ := Option.map_eq_some_iff.mp hx
+    exact ⟨_, _, _, rfl⟩
 
 /-- `splitEq a b` for two fresh-sorted metavariables of an equation the open comparison
 cannot settle, not yet known equal or distinct: a binary counterpart of Tamarin's split on
@@ -4371,10 +4415,13 @@ linear lineage
 closes the branch where their rules differ (`nodeEqMoves`).  Then edge uniqueness
 (`edgeUniqueMoves`).  Then `freshUnique` on each name that two steps generate at slots of two
 classes (`pendingGenerated`).  Last, a slot made the last position (`lastEqualityMoves`).  The
-moves of one step, of two edges and of generated names read the view of the leaf `v`. -/
+moves of one step, of two edges and of generated names read the view of the leaf `v`, and the
+collisions through a lineage the chains `first` (by default computed, `lineageFirst`). -/
 def collisionMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (ctx : Ctx Sig) (next : Supply)
-    (substituted : Bool := false) (v : LeafView Sig := LeafView.of ctx) : List (Reduction Sig) :=
+    (substituted : Bool := false) (tamarin : Bool := false)
+    (v : LeafView Sig := LeafView.of ctx) (first : LineageFirst Sig := lineageFirst registry) :
+    List (Reduction Sig) :=
   -- the context as it is read; the collisions through a lineage name their chain's
   -- metavariables from the context's supply up
   let fresh := (pendingFresh registry ctx).flatMap fun (r, members) =>
@@ -4382,8 +4429,8 @@ def collisionMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     else match members with
       | (n, _) :: _ => [.freshUnique n]
       | [] => []
-  fresh ++ chainUniqueMoves registry ctx next
-    ++ consumerCollideMoves registry ctx next substituted
+  fresh ++ chainUniqueMoves registry first ctx next tamarin
+    ++ consumerCollideMoves registry first ctx next substituted tamarin
     ++ nodeEqMoves registry ctx v ++ edgeUniqueMoves ctx v
     ++ (pendingGenerated registry ctx v).map .freshUnique
     ++ lastEqualityMoves ctx
@@ -4397,15 +4444,16 @@ The search reads a kind only where the earlier kinds have no move it takes (`col
 a collision of fresh values is taken without the lineage searches of the kinds after it. -/
 def collisionKinds (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (ctx : Ctx Sig) (next : Supply)
-    (substituted : Bool := false) (v : LeafView Sig := LeafView.of ctx) :
+    (substituted : Bool := false) (tamarin : Bool := false)
+    (v : LeafView Sig := LeafView.of ctx) (first : LineageFirst Sig := lineageFirst registry) :
     List (Thunk (List (Reduction Sig))) :=
   [Thunk.mk fun _ => (pendingFresh registry ctx).flatMap fun (r, members) =>
       if registry.theory.constructorStructural then [.freshUnique r]
       else match members with
         | (n, _) :: _ => [.freshUnique n]
         | [] => [],
-    Thunk.mk fun _ => chainUniqueMoves registry ctx next,
-    Thunk.mk fun _ => consumerCollideMoves registry ctx next substituted,
+    Thunk.mk fun _ => chainUniqueMoves registry first ctx next tamarin,
+    Thunk.mk fun _ => consumerCollideMoves registry first ctx next substituted tamarin,
     Thunk.mk fun _ => nodeEqMoves registry ctx v,
     Thunk.mk fun _ => edgeUniqueMoves ctx v,
     Thunk.mk fun _ => (pendingGenerated registry ctx v).map .freshUnique,
@@ -4414,9 +4462,9 @@ def collisionKinds (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 /-- **The collision kinds, in order, are the eager collision moves.** -/
 theorem collisionKinds_flatMap (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (ctx : Ctx Sig) (next : Supply)
-    (substituted : Bool) (v : LeafView Sig) :
-    (collisionKinds registry ctx next substituted v).flatMap Thunk.get =
-      collisionMoves registry ctx next substituted v := by
+    (substituted tamarin : Bool) (v : LeafView Sig) (first : LineageFirst Sig) :
+    (collisionKinds registry ctx next substituted tamarin v first).flatMap Thunk.get =
+      collisionMoves registry ctx next substituted tamarin v first := by
   simp only [collisionKinds, collisionMoves, List.flatMap_cons, List.flatMap_nil, List.append_nil,
     List.append_assoc]
   rfl

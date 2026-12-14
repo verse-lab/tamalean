@@ -230,7 +230,8 @@ theorem ia_of_mem_filterMap {α : Type} {ctx : Ctx Sig} {f : α → Option (Redu
 
 theorem ia_of_mem_collisionMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {ctx : Ctx Sig}
-    {next : Supply} {b : Bool} {r : Reduction Sig} (h : r ∈ collisionMoves registry ctx next b) :
+    {next : Supply} {b tam : Bool} {r : Reduction Sig}
+    (h : r ∈ collisionMoves registry ctx next b tam) :
     InstanceOK ctx r := by
   unfold collisionMoves at h
   dsimp only at h
@@ -242,18 +243,10 @@ theorem ia_of_mem_collisionMoves {registry : GRuleRegistry Sig} [RegistryCarrier
     · split at h
       · rw [List.mem_singleton.mp h]; trivial
       · cases h
-  · unfold chainUniqueMoves at h
-    exact ia_of_mem_filterMap (fun _ _ h => by
-      obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.mp h; trivial) h
-  · unfold consumerCollideMoves at h
-    split at h
-    · cases h
-    · obtain ⟨x, hx, rfl⟩ := List.mem_map.mp h
-      obtain ⟨⟨F, s⟩, -, hx⟩ := List.mem_filterMap.mp (FormulaMoves.mem_of_mem_dedupFirstAux hx)
-      dsimp only at hx
-      obtain ⟨-, hx⟩ := Option.ite_none_right_eq_some.mp hx
-      obtain ⟨⟨_, _⟩, -, rfl⟩ := Option.map_eq_some_iff.mp hx
-      trivial
+  · obtain ⟨_, _, _, _, rfl⟩ := chainUniqueMoves_shape h
+    trivial
+  · obtain ⟨_, _, _, rfl⟩ := consumerCollideMoves_shape h
+    trivial
   · unfold nodeEqMoves at h
     dsimp only at h
     split at h

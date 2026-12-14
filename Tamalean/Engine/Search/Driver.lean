@@ -407,24 +407,28 @@ accepts it, and it adds a constraint the context does not hold. -/
 /-- **The collision the search takes** at `ctx`, with its cases: the first eager collision move
 whose cases it takes (`collisionCases`), asked kind by kind (`collisionKinds`), so that a kind is
 computed only where the earlier kinds have no such move.  It is the first such move of
-`collisionMoves` (`collisionMove?_eq`).  The kinds read the view of the leaf `v`. -/
+`collisionMoves` (`collisionMove?_eq`).  The kinds read the view of the leaf `v` and the lineage
+chains `first`. -/
 @[expose] def collisionMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig)
     (next : Supply) (ctx : Ctx Sig) (rc : Ctx Sig := readCtx ctx)
-    (v : LeafView Sig := LeafView.of ctx) :
+    (v : LeafView Sig := LeafView.of ctx) (first : LineageFirst Sig := lineageFirst registry) :
     Option (Reduction Sig × List (Supply × Ctx Sig)) :=
-  (collisionKinds registry ctx next D.eagerSubstitution v).findSome? fun k =>
-    k.get.findSome? fun r => (collisionCases registry D next ctx r rc).map fun ctxs => (r, ctxs)
+  (collisionKinds registry ctx next D.eagerSubstitution D.heuristic.tamarinLineage v
+      first).findSome? fun k => k.get.findSome? fun r =>
+    (collisionCases registry D next ctx r rc).map fun ctxs => (r, ctxs)
 
 /-- **Asked kind by kind, the collision is the first of all the eager collision moves.** -/
 theorem collisionMove?_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig)
-    (next : Supply) (ctx : Ctx Sig) (rc : Ctx Sig) (v : LeafView Sig) :
-    collisionMove? registry D next ctx rc v =
-      (collisionMoves registry ctx next D.eagerSubstitution v).findSome? fun r =>
+    (next : Supply) (ctx : Ctx Sig) (rc : Ctx Sig) (v : LeafView Sig) (first : LineageFirst Sig) :
+    collisionMove? registry D next ctx rc v first =
+      (collisionMoves registry ctx next D.eagerSubstitution D.heuristic.tamarinLineage v
+        first).findSome? fun r =>
         (collisionCases registry D next ctx r rc).map fun ctxs => (r, ctxs) := by
   rw [collisionMove?, ← collisionKinds_flatMap]
-  induction collisionKinds registry ctx next D.eagerSubstitution v with
+  induction collisionKinds registry ctx next D.eagerSubstitution D.heuristic.tamarinLineage v
+    first with
   | nil => rfl
   | cons k ks ih =>
       rw [List.findSome?_cons, List.flatMap_cons, List.findSome?_append, ih]
@@ -692,10 +696,10 @@ theorem goalTiersFast_eq (registry : GRuleRegistry Sig) [RegistryCarrier registr
   rfl
 
 /-- **The move of the simplification tiers after the substitution's** (`simplificationMove?`).
-The collisions read the view of the leaf `v`. -/
+The collisions read the view of the leaf `v` and the lineage chains `first`. -/
 @[expose] def laterSimplificationMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply)
-    (v : LeafView Sig := LeafView.of ctx) :
+    (v : LeafView Sig := LeafView.of ctx) (first : LineageFirst Sig := lineageFirst registry) :
     Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   -- an equation in a group with a metavariable of coefficient `1` or `-1`, solved, and
   -- alone (the case replaces the equation): Tamarin solves an equation when it is added
@@ -712,7 +716,7 @@ The collisions read the view of the leaf `v`. -/
   -- collisions of fresh values next, and alone: Tamarin's simplifier merges the steps that
   -- take one fresh name before every proof step; and a slot made the last position, which
   -- Tamarin's insertion of `last` does (`lastEqualityMoves`)
-  match collisionMove? registry D next ctx rc v with
+  match collisionMove? registry D next ctx rc v first with
   | some m => some m
   | none =>
   -- then a merged step's two slots made one, and alone: Tamarin applies a node equation as a
@@ -766,14 +770,14 @@ tier takes the first move it accepts, alone, as Tamarin's simplifier runs before
 /-- **The move of the simplification tiers, with the definitions a round takes after it**: where
 the substitution tier has the move, the definitions after the one it takes, in its order
 (`substitutionRound?`); else none.  The move is the simplification tiers' (`simplificationRound?_fst`).
-The collisions read the view of the leaf `v`. -/
+The collisions read the view of the leaf `v` and the lineage chains `first`. -/
 @[expose] def simplificationRound? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply)
-    (v : LeafView Sig := LeafView.of ctx) :
+    (v : LeafView Sig := LeafView.of ctx) (first : LineageFirst Sig := lineageFirst registry) :
     Option ((Reduction Sig × List (Supply × Ctx Sig)) × List (TermMetaId × Sig.GTermPattern)) :=
   match substitutionRound? registry D ctx next with
   | some r => some r
-  | none => (laterSimplificationMove? registry D ctx memo next v).map (·, [])
+  | none => (laterSimplificationMove? registry D ctx memo next v first).map (·, [])
 
 /-- **The round's first move is the move of the simplification tiers.** -/
 theorem simplificationRound?_fst (registry : GRuleRegistry Sig) [RegistryCarrier registry]
@@ -1522,13 +1526,15 @@ not close the leaf, the leaf closed where it closes without a move, and else the
 minimised (`minimizeChain`), and then as built.  Untrusted: `tryCloseSuffixMin` keeps the first
 the search keeps (`planKept`). -/
 @[expose] def suffixCandidates (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (next : Supply) (ctx : Ctx Sig) (substituted : Bool := false) : List (Plan Sig) :=
+    (next : Supply) (ctx : Ctx Sig) (substituted : Bool := false) (tamarin : Bool := false) :
+    List (Plan Sig) :=
   -- the closing suffix is the same over every trace and over non-redundant traces
   let (n0, ms0) := applyPhase registry (next, ctx)
     (producerMoves registry {} ctx {})
   let (n1a, ms1a) := applyPhase registry n0
-    (freshUniqueMovesE registry n0.2 ++ chainUniqueMoves registry n0.2 n0.1
-      ++ consumerCollideMoves registry n0.2 n0.1 substituted)
+    (freshUniqueMovesE registry n0.2 ++ chainUniqueMoves registry (lineageFirst registry) n0.2 n0.1
+        tamarin
+      ++ consumerCollideMoves registry (lineageFirst registry) n0.2 n0.1 substituted tamarin)
   -- steps the collisions identified are merged: their nodes are one instance
   let (n1, ms1b) := applyPhase registry n1a (nodeEqMoves registry n1a.2)
   let ms1 := ms1a ++ ms1b
@@ -1589,10 +1595,11 @@ the criteria keep, with their data `D`, accepts it, the test by which the search
 construction node irreducible (`constructionNormalCandidates`).  So the minimisation needs no
 proof, and stays untrusted: a minimised chain the test refuses gives way to the chain as built,
 and the plan is one the test accepts by construction (`tryCloseSuffixMin_kept`).  `D` also says
-whether the context's definitions are substituted (`CriteriaData.eagerSubstitution`). -/
+whether the context's definitions are substituted (`CriteriaData.eagerSubstitution`), and its
+heuristic which lineages the collisions take (`Heuristic.tamarinLineage`). -/
 @[expose] def tryCloseSuffixMin (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Option (Plan Sig) :=
-  match (suffixCandidates registry next ctx D.eagerSubstitution).find?
+  match (suffixCandidates registry next ctx D.eagerSubstitution D.heuristic.tamarinLineage).find?
       (planKept registry D next ctx) with
   | some p => some p
   | none => (constructionNormalCandidates registry D next ctx).find?

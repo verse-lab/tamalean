@@ -5869,10 +5869,10 @@ theorem checkNodeEqReduction_of_twoRules {T : GTheory Sig} {next : Supply} {ctx 
 instances of one step. -/
 theorem nodeEq_mem_collisionMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {ctx : Ctx Sig}
-    {next : Supply} {b : Bool} {s t : TimeMetaId} {n n' : Checker.Node Sig}
+    {next : Supply} {b tam : Bool} {s t : TimeMetaId} {n n' : Checker.Node Sig}
     (hpair : (s, t) ∈ identifiedInstances ctx) (hst : s ≠ t)
     (hn : Constraint.node s n ∈ ctx) (hn' : Constraint.node t n' ∈ ctx)
-    (hne : n.rule ≠ n'.rule) : Reduction.nodeEq s t ∈ collisionMoves registry ctx next b := by
+    (hne : n.rule ≠ n'.rule) : Reduction.nodeEq s t ∈ collisionMoves registry ctx next b tam := by
   have hp := mem_nodePairs_of_mem hst hn hn'
   have hmem : Reduction.nodeEq s t ∈ nodeEqMoves registry ctx := by
     refine nodeEq_mem_nodeEqMoves hpair ?_

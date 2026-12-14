@@ -25,7 +25,7 @@ at every level, the per-observation consumed facts (`Cⁱ`, `Cʲ`, distinct grou
 terms) are reconciled through the *producer*, not the consumer.
 
 The proofs about these definitions are in `LinearCollisionSound.lean`; that the search's fast
-forms (`factChainToFrFast`, `findChainCollisionFast`) return the plain searches' chains is in
+forms (`lineageChainsFrom`, `findChainCollisionFast`) return the plain searches' chains is in
 `LineageTargetsSound.lean`.
 -/
 
@@ -143,66 +143,85 @@ where `ts` is `none`. -/
   | none, _ => false
   | some ts, X => ts.all fun t => t.any fun Y => decide (Y = X)
 
-/-- DFS from a fact `L` down to a `Fr`: either `L` links to `Fr (metaVar m)` for
-some determined meta `m` (base), or chase `L` one level and recurse.  Returns the
-nonce meta value and the lower-level chase indices. -/
-@[expose] def factChainToFr (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (L : GFactPattern Sig)
-    (off fuel : Nat) : Option (Nat × List (Nat × Nat)) :=
-  match L.metas.findSome? fun m =>
-      if lineageCoverCheck registry L (.Fr (.metaVar m)) && decide (m.val < off) then
-        some m.val else none with
-  | some mval => some (mval, [])
-  | none =>
-    match fuel with
-    | 0 => none
-    | fuel + 1 =>
-      (List.range registry.rules.length).findSome? fun ri =>
-        match registry.rules[ri]? with
-        | none => none
-        | some lr =>
-          (List.range lr.rule.premises.length).findSome? fun pi =>
-            let L' := chaseLevelF registry L ri pi off
-            if lineageCoverCheck registry L L' && L'.isLinear then
-              (factChainToFr registry L' off fuel).map fun (mval, tail) => (mval, (ri, pi) :: tail)
-            else none
+/-- **The number of premises of the model's rules.**  A lineage chain takes each rule premise at
+most once (`lineageChainsWith`), so it has at most this many links. -/
+@[expose] def premiseSlots (registry : GRuleRegistry Sig) : Nat :=
+  registry.rules.foldl (fun k lr => k + lr.rule.premises.length) 0
 
-/-- **`factChainToFr`, the rules read once per fact** (`coverTargets`): the same depth-first
-search, where each link from `L` is a test of the next fact against the facts the rules allow below
-`L`, and a fact no link leaves (`coverTargets` is `none`) ends the search at once.  The same answer
-(`factChainToFrFast_eq`). -/
-@[expose] def factChainToFrFast (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (L : GFactPattern Sig)
-    (off fuel : Nat) : Option (Nat × List (Nat × Nat)) :=
+/-- A lineage chain as the search reads it: the metavariable of the fresh name at the bottom, and
+the rule and premise of each link, top first. -/
+abbrev LineageChain := Nat × List (Nat × Nat)
+
+/-- The chains of length zero from `L`: each metavariable `m` of `L`, in the order of first
+occurrence, whose `Fr(m)` a link from `L` may go down to (`admits`). -/
+@[expose] def lineageBase (admits : GFactPattern Sig → Bool) (L : GFactPattern Sig) :
+    List LineageChain :=
+  L.metas.eraseDups.filterMap fun m =>
+    if admits (.Fr (.metaVar m)) then some (m.val, []) else none
+
+/-- **The lineage chains from `L` down to a fresh name**, depth first, in the order the rules and
+their premises are listed: the chains of length zero (`lineageBase`) first, then for each rule
+premise a link may go down to, the chains from the premise, the link in front.  `cover L` is the
+test of a link from `L` (`none` where no link leaves `L`).  A chain takes each rule premise at
+most once (`visited`), so it has at most `premiseSlots` links, and that fuel never stops it.  A
+chain that took a premise twice would go around a loop of the rules; where the loop gives the
+fact back as it was, the chain without the loop is among those found. -/
+@[expose] def lineageChainsWith (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (cover : GFactPattern Sig → Option (GFactPattern Sig → Bool)) (off : Nat) :
+    Nat → List (Nat × Nat) → GFactPattern Sig → List LineageChain
+  | 0, _, L =>
+    match cover L with
+    | none => []
+    | some admits => lineageBase admits L
+  | fuel + 1, visited, L =>
+    match cover L with
+    | none => []
+    | some admits =>
+      lineageBase admits L ++
+        (List.range registry.rules.length).flatMap fun ri =>
+          match registry.rules[ri]? with
+          | none => []
+          | some lr =>
+            (List.range lr.rule.premises.length).flatMap fun pi =>
+              if visited.contains (ri, pi) then [] else
+              let L' := chaseLevelF registry L ri pi off
+              if admits L' && L'.isLinear then
+                (lineageChainsWith registry cover off fuel ((ri, pi) :: visited) L').map
+                  fun (m, tail) => (m, (ri, pi) :: tail)
+              else []
+
+/-- The test of a link from `L` as the search reads it: the facts the rules allow below `L`, read
+once for `L` (`coverTargets`); none where no link from `L` passes. -/
+@[expose] def lineageCover (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (L : GFactPattern Sig) : Option (GFactPattern Sig → Bool) :=
   let ts := coverTargets registry L
-  if ts.isNone then none else
-  match L.metas.findSome? fun m =>
-      if targetsAdmit ts (.Fr (.metaVar m)) && decide (m.val < off) then
-        some m.val else none with
-  | some mval => some (mval, [])
-  | none =>
-    match fuel with
-    | 0 => none
-    | fuel + 1 =>
-      (List.range registry.rules.length).findSome? fun ri =>
-        match registry.rules[ri]? with
-        | none => none
-        | some lr =>
-          (List.range lr.rule.premises.length).findSome? fun pi =>
-            let L' := chaseLevelF registry L ri pi off
-            if targetsAdmit ts L' && L'.isLinear then
-              (factChainToFrFast registry L' off fuel).map fun (mval, tail) =>
-                (mval, (ri, pi) :: tail)
-            else none
+  if ts.isNone then none else some (targetsAdmit ts)
+
+/-- The test of a link from `L` as the checker reads it (`lineageCoverCheck`). -/
+@[expose] def lineageCoverPlain (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (L : GFactPattern Sig) : Option (GFactPattern Sig → Bool) :=
+  some (lineageCoverCheck registry L)
+
+/-- **The lineage chains from `L`, the rules read once per fact** (`lineageCover`). -/
+@[expose] def lineageChainsFrom (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (off : Nat) (L : GFactPattern Sig) : List LineageChain :=
+  lineageChainsWith registry (lineageCover registry) off (premiseSlots registry) [] L
+
+/-- **The lineage chains from `L`, each link tested as the checker tests it**
+(`lineageCoverCheck`).  The same chains (`lineageChainsFrom_eq_plain`). -/
+@[expose] def lineageChainsFromPlain (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (off : Nat) (L : GFactPattern Sig) : List LineageChain :=
+  lineageChainsWith registry (lineageCoverPlain registry) off (premiseSlots registry) [] L
 
 /-- Untrusted depth-`k` search: find a fresh meta `nPat` and chase indices such
 that the reconstructed chain bottoms at `Fr nPat` and both `A`, `B` consume its
 top.  Depth 0 (`A`, `B` consume `Fr nPat` directly) is the `[]` chain; deeper
-chains recurse via `factChainToFr`.  Everything is re-checked by `decide`.
+chains take the chain below the top fact from `below` (the search's lineage table).  Everything
+is re-checked by `decide`.
 
 The consumption gate is the **theory-aware** `actionConsumesFactCheckCS`, matching
 what the trusted `chainUnique` arm re-checks (`checkChainUniqueReduction`, whose
-soundness is `chainCollisionCS_sound`) — and matching `factChainToFr`'s links, whose
+soundness is `chainCollisionCS_sound`) — and matching the lineage chains' links, whose
 `lineageCoverCheck` is already `certFactGate`-gated.  A free carrier passes
 `certActionGate` outright, so such a model's search result is
 what it always was; a carrier that folds a model's `equations:` in gets candidates where
@@ -214,8 +233,9 @@ carries no soundness obligation — every proposal is re-checked by `decide` dow
 the two actions, and scans for each candidate fact: the same answer, without the gate's walk over
 the registry's rules at every candidate. -/
 @[expose] def findChainCollision (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (A B : GActionPattern Sig)
-    (off fuel : Nat) : Option (Nat × List (Nat × Nat)) :=
+    (A B : GActionPattern Sig) (off : Nat)
+    (below : GFactPattern Sig → Option (Nat × List (Nat × Nat))) :
+    Option (Nat × List (Nat × Nat)) :=
   -- `actionConsumesFactCheckCS registry A L off`, for both actions, the gates tested once
   if !(certActionGate registry A && certActionGate registry B) then none else
   let consumedByBoth := fun (L : GFactPattern Sig) =>
@@ -226,7 +246,7 @@ the registry's rules at every candidate. -/
       else none with
   | some mval => some (mval, [])
   | none =>
-    -- depth ≥ 1: a top fact `L_k` consumed by both, then chase to `Fr`
+    -- depth ≥ 1: a top fact `L_k` consumed by both, then its chain to `Fr`
     (List.range registry.rules.length).findSome? fun ri =>
       match registry.rules[ri]? with
       | none => none
@@ -234,16 +254,17 @@ the registry's rules at every candidate. -/
         (List.range lr.rule.premises.length).findSome? fun pi =>
           let Lk := chaseLevelA registry A ri pi off
           if consumedByBoth Lk && Lk.isLinear then
-            (factChainToFr registry Lk off fuel).map fun (mval, tail) => (mval, (ri, pi) :: tail)
+            (below Lk).map fun (mval, tail) => (mval, (ri, pi) :: tail)
           else none
 
 
 /-- **`findChainCollision`, the rules read once per action** (`consumeTargets`): each candidate
 fact is tested against the facts the rules consume where they emit `A` and `B`, and the chain
-below it is `factChainToFrFast`'s.  The same answer (`findChainCollisionFast_eq`). -/
+below it is `below`'s.  The same answer (`findChainCollisionFast_eq`). -/
 @[expose] def findChainCollisionFast (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (A B : GActionPattern Sig)
-    (off fuel : Nat) : Option (Nat × List (Nat × Nat)) :=
+    (A B : GActionPattern Sig) (off : Nat)
+    (below : GFactPattern Sig → Option (Nat × List (Nat × Nat))) :
+    Option (Nat × List (Nat × Nat)) :=
   if !(certActionGate registry A && certActionGate registry B) then none else
   let ta := consumeTargets registry A off
   let tb := consumeTargets registry B off
@@ -261,7 +282,7 @@ below it is `factChainToFrFast`'s.  The same answer (`findChainCollisionFast_eq`
         (List.range lr.rule.premises.length).findSome? fun pi =>
           let Lk := chaseLevelA registry A ri pi off
           if (targetsAdmit ta Lk && targetsAdmit tb Lk) && Lk.isLinear then
-            (factChainToFrFast registry Lk off fuel).map fun (mval, tail) => (mval, (ri, pi) :: tail)
+            (below Lk).map fun (mval, tail) => (mval, (ri, pi) :: tail)
           else none
 
 end Tamalean.Core
