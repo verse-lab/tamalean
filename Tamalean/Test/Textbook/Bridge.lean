@@ -102,7 +102,7 @@ example {dt : GDetailedTrace protocolSig} {s : GState protocolSig}
     (h : GSteps registry initialState dt s) : s.NoK :=
   GRuleRegistry.noK_of_reachable noKB h
 
-example {dt : QDetailedTrace protocolSig} {s : QState (ModuloTheory.equations registry)}
+example {dt : QTrace protocolSig} {s : QState (ModuloTheory.equations registry)}
     (h : QSteps registry.rules _ (qInitialState _) dt s) : s.NoK :=
   GRuleRegistry.qNoK_of_reachable noKB h
 

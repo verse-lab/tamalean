@@ -30,8 +30,8 @@ This module states the meaning directly in terms of the equations `E`, and nothi
   conclusions are the classes of the rule's patterns under the valuation, and its side
   conditions are read modulo `E`: `isFresh p` holds when the class of `p` contains a fresh
   name (`isConst p` likewise with a public constant);
-* transitions (`QTransition`), runs (`QSteps`), traces (`QDetailedTraces`), the freshness
-  discipline (`QDetailedTrace.FreshUniqueE`) and the trace-formula interpreter
+* transitions (`QTransition`), runs (`QSteps`), traces (`QTraces`), the freshness
+  discipline (`QTrace.FreshUniqueE`) and the trace-formula interpreter
   (`TraceFormula.evalE`, `HoldsE`, `SatE`) mirror `Semantics.lean` and `TraceFormula.lean`
   one for one.  In formulas an action atom is class membership in a label, `mEq` is
   `EquationalEq E`, and message quantifiers range over raw terms of the right sort.
@@ -193,8 +193,8 @@ theorem QTransition.mk' {rules : List (GLawfulProtocolRule Sig)}
 
 /-- The freshness discipline, read with two representatives: `Fresh` actions whose
 arguments are `E`-equal occur at one index. -/
-theorem QDetailedTrace.freshUniqueE_iff {E : Equations Sig.toGTermSignature}
-    {dt : QDetailedTrace Sig} :
+theorem QTrace.freshUniqueE_iff {E : Equations Sig.toGTermSignature}
+    {dt : QTrace Sig} :
     dt.FreshUniqueE E ↔
       ∀ (t t' : Sig.GTerm) (i j : Nat), EquationalEq E t t' →
         dt.actionAtIdx E (Quotient.mk (actionSetoid E) (.Fresh t)) i →
@@ -211,26 +211,26 @@ theorem QDetailedTrace.freshUniqueE_iff {E : Equations Sig.toGTermSignature}
 
 /-- Properties over all traces modulo `E`, relative to validity. -/
 @[no_expose] def forallTracesE (rules : List (GLawfulProtocolRule Sig)) (E : Equations Sig.toGTermSignature)
-    (P : QDetailedTrace Sig → Prop) : Prop :=
-  ∀ dt, QDetailedTraces rules E dt → dt.FreshUniqueE E → P dt
+    (P : QTrace Sig → Prop) : Prop :=
+  ∀ dt, QTraces rules E dt → dt.FreshUniqueE E → P dt
 
 /-- Existential trace properties modulo `E` need a valid witness. -/
 def existsTraceE (rules : List (GLawfulProtocolRule Sig)) (E : Equations Sig.toGTermSignature)
-    (P : QDetailedTrace Sig → Prop) : Prop :=
-  ∃ dt, QDetailedTraces rules E dt ∧ dt.FreshUniqueE E ∧ P dt
+    (P : QTrace Sig → Prop) : Prop :=
+  ∃ dt, QTraces rules E dt ∧ dt.FreshUniqueE E ∧ P dt
 
 /-! ## Trace formulas modulo `E` -/
 
 /-- `all-traces φ` modulo `E`. -/
 def TraceFormula.HoldsE (rules : List (GLawfulProtocolRule Sig))
     (E : Equations Sig.toGTermSignature) (φ : TraceFormula Sig) : Prop :=
-  ∀ dt, QDetailedTraces rules E dt → dt.FreshUniqueE E →
+  ∀ dt, QTraces rules E dt → dt.FreshUniqueE E →
     φ.evalE E dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV
 
 /-- `exists-trace φ` modulo `E`. -/
 def TraceFormula.SatE (rules : List (GLawfulProtocolRule Sig))
     (E : Equations Sig.toGTermSignature) (φ : TraceFormula Sig) : Prop :=
-  ∃ dt, QDetailedTraces rules E dt ∧ dt.FreshUniqueE E ∧
+  ∃ dt, QTraces rules E dt ∧ dt.FreshUniqueE E ∧
     φ.evalE E dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV
 
 theorem TraceFormula.holdsE_iff_forallTracesE {rules : List (GLawfulProtocolRule Sig)}
@@ -257,7 +257,7 @@ theorem TraceFormula.not_HoldsE_of_SatE_neg {rules : List (GLawfulProtocolRule S
 /-- **Representatives do not matter.**  Evaluation modulo `E` depends on the message
 valuation only up to `E`. -/
 theorem TraceFormula.evalE_congr {E : Equations Sig.toGTermSignature}
-    (dt : QDetailedTrace Sig) (φ : TraceFormula Sig) :
+    (dt : QTrace Sig) (φ : TraceFormula Sig) :
     ∀ {tv₁ tv₂ : Sig.TermValuation} (iv : TimeValuation),
       (∀ x, EquationalEq E (tv₁ x) (tv₂ x)) →
       (φ.evalE E dt tv₁ iv ↔ φ.evalE E dt tv₂ iv) := by

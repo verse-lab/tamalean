@@ -23,8 +23,8 @@ number.  Lean's and Mathlib's constants are not listed: the specification may us
 **The roots.**  A lemma will be stated over a model against the textbook attacker (a `DYModel`),
 as `model.Holds φ` (`φ` holds on every trace of the model) or `model.Sat ψ` (`ψ` holds on some
 trace).  A trace of the model is a trace of the textbook attacker's rules and the protocol's
-rules modulo the model's equations (`QDetailedTraces`), on which every fresh name is made once
-(`QDetailedTrace.FreshUniqueE`) and every restriction holds.  A formula is evaluated on a trace
+rules modulo the model's equations (`QTraces`), on which every fresh name is made once
+(`QTrace.FreshUniqueE`) and every restriction holds.  A formula is evaluated on a trace
 by `TraceFormula.evalE`, from the valuations `TraceFormula.dummyTV` and `TraceFormula.dummyIV`.
 `Model` and `DYModel` are not in the library yet, so the roots are what their statements read
 that the library has: these five, the textbook attacker's rules (`TextbookAttacker.rules`), rule
@@ -63,7 +63,7 @@ def modules : Array Name := #[`Tamalean.Spec, `Tamalean.Core, `Tamalean.Theories
 /-- What the statements read, as the module doc says. -/
 def roots : Array Name := #[
   -- the traces of a model, and the evaluation of a formula on a trace
-  `Tamalean.Core.QDetailedTraces, `Tamalean.Core.QDetailedTrace.FreshUniqueE,
+  `Tamalean.Core.QTraces, `Tamalean.Core.QTrace.FreshUniqueE,
   `Tamalean.Core.TraceFormula.evalE, `Tamalean.Core.TraceFormula.dummyTV,
   `Tamalean.Core.TraceFormula.dummyIV,
   -- the textbook attacker's rules

@@ -25,9 +25,8 @@ namespace Model
 
 /-- **The model's traces**: traces of the attacker's and the protocol's rules, modulo the
 equations, with fresh names unique, on which every restriction holds. -/
-def Traces {Sig : GProtocolSignature} (M : Model Sig) (dt : QDetailedTrace Sig) :
-    Prop :=
-  QDetailedTraces M.textbookRules M.allEquations dt ∧ dt.FreshUniqueE M.allEquations ∧
+def Traces {Sig : GProtocolSignature} (M : Model Sig) (dt : QTrace Sig) : Prop :=
+  QTraces M.textbookRules M.allEquations dt ∧ dt.FreshUniqueE M.allEquations ∧
     ∀ r ∈ M.restrictions, r.evalE M.allEquations dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV
 
 /-- **An all-traces lemma**: `φ` holds on every trace of the model. -/

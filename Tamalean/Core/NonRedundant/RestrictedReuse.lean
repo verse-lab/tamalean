@@ -98,7 +98,7 @@ omit [RegistryCarrier registry] [LawfulCarrier registry] in
 /-- A trace the restrictions `Rs'` admit is admitted by those of them among `Rs`, and satisfies a
 lemma proved under them. -/
 theorem HoldsUnder.on_admitted (h : HoldsUnder registry Rs ψ)
-    (hin : TraceFormula.restrictionsIn Rs Rs' = true) {dt : QDetailedTrace Sig}
+    (hin : TraceFormula.restrictionsIn Rs Rs' = true) {dt : QTrace Sig}
     (hd : AdmittedTraces registry Rs' dt) :
     ψ.evalE (equations registry) dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV :=
   h dt ⟨hd.1, hd.2.1, fun r hr => hd.2.2 r (TraceFormula.mem_of_restrictionsIn hin r hr)⟩

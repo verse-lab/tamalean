@@ -73,7 +73,7 @@ def TraceFormula.admitted (Rs : List (TraceFormula Sig)) (ψ : TraceFormula Sig)
   | [] => ψ
   | _ => .and (conj Rs) ψ
 
-theorem TraceFormula.evalE_conj (E : Equations Sig.toGTermSignature) (dt : QDetailedTrace Sig)
+theorem TraceFormula.evalE_conj (E : Equations Sig.toGTermSignature) (dt : QTrace Sig)
     (tv : Sig.TermValuation) (iv : TimeValuation) :
     ∀ Rs : List (TraceFormula Sig), (conj Rs).evalE E dt tv iv ↔ ∀ r ∈ Rs, r.evalE E dt tv iv
   | [] => by simp [conj, evalE]
@@ -90,7 +90,7 @@ theorem TraceFormula.evalT_conj (T : GTheory Sig) (dt : GDetailedTrace Sig)
       simp only [conj, evalT, evalT_conj T dt tv iv (r' :: rs), List.forall_mem_cons]
 
 theorem TraceFormula.evalE_restricted (E : Equations Sig.toGTermSignature)
-    (dt : QDetailedTrace Sig) (tv : Sig.TermValuation) (iv : TimeValuation)
+    (dt : QTrace Sig) (tv : Sig.TermValuation) (iv : TimeValuation)
     (Rs : List (TraceFormula Sig)) (φ : TraceFormula Sig) :
     (φ.restricted Rs).evalE E dt tv iv ↔
       ((∀ r ∈ Rs, r.evalE E dt tv iv) → φ.evalE E dt tv iv) := by
@@ -99,7 +99,7 @@ theorem TraceFormula.evalE_restricted (E : Equations Sig.toGTermSignature)
   | cons r rs => simp only [restricted, evalE, evalE_conj]
 
 theorem TraceFormula.evalE_admitted (E : Equations Sig.toGTermSignature)
-    (dt : QDetailedTrace Sig) (tv : Sig.TermValuation) (iv : TimeValuation)
+    (dt : QTrace Sig) (tv : Sig.TermValuation) (iv : TimeValuation)
     (Rs : List (TraceFormula Sig)) (ψ : TraceFormula Sig) :
     (ψ.admitted Rs).evalE E dt tv iv ↔ (∀ r ∈ Rs, r.evalE E dt tv iv) ∧ ψ.evalE E dt tv iv := by
   cases Rs with
@@ -140,8 +140,8 @@ variable (registry : GRuleRegistry Sig) [ModuloTheory registry]
 /-- **The traces the registry admits under the restrictions `Rs`, modulo its equations**: its
 valid traces over `E`-classes (the traces `ModuloTheory.Holds` quantifies over) on which every
 restriction holds. -/
-def AdmittedTraces (Rs : List (TraceFormula Sig)) (dt : QDetailedTrace Sig) : Prop :=
-  QDetailedTraces registry.rules (equations registry) dt ∧ dt.FreshUniqueE (equations registry) ∧
+def AdmittedTraces (Rs : List (TraceFormula Sig)) (dt : QTrace Sig) : Prop :=
+  QTraces registry.rules (equations registry) dt ∧ dt.FreshUniqueE (equations registry) ∧
     ∀ r ∈ Rs, r.evalE (equations registry) dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV
 
 /-- **The all-traces statement under restrictions, modulo the registry's equations**: every

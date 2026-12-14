@@ -238,7 +238,7 @@ def QStep.toG (T : GTheory Sig) (qs : QStep Sig) : GStep Sig := ⟨qs.lawfulRule
 @[simp] theorem QStep.toG_theory (T : GTheory Sig) (qs : QStep Sig) : (qs.toG T).theory = T :=
   rfl
 
-theorem QDetailedTrace.map_toG_toQ (T : GTheory Sig) (dt : QDetailedTrace Sig) :
+theorem QTrace.map_toG_toQ (T : GTheory Sig) (dt : QTrace Sig) :
     (dt.map (QStep.toG T)).map GStep.toQ = dt := by
   rw [List.map_map]
   exact List.map_id'' (fun _ => rfl) dt
@@ -463,7 +463,7 @@ run, step for step: the quotient trace `dt` is evaluated with the registry's the
 theorem QSteps.toG (hT : IsNormalizingFor E R.theory.normTerm)
     (hfresh : ∀ n, R.theory.normTerm (.fresh n) = .fresh n)
     (hconst : ∀ c, R.theory.normTerm (.const c) = .const c)
-    {q₀ q : QState E} {dt : QDetailedTrace Sig} (h : QSteps R.rules E q₀ dt q) :
+    {q₀ q : QState E} {dt : QTrace Sig} (h : QSteps R.rules E q₀ dt q) :
     ∀ gs₀ : GState Sig, gs₀.toQ E = q₀ → gs₀.Normalized R.theory →
       ∃ gs, GSteps R gs₀ (dt.map (QStep.toG R.theory)) gs ∧ gs.toQ E = q := by
   induction h with
@@ -482,17 +482,17 @@ theorem QSteps.toG (hT : IsNormalizingFor E R.theory.normTerm)
 /-- Every normalized trace is a trace modulo `E`. -/
 theorem GRuleRegistry.detailedTraces_toQ (hT : IsNormalizingFor E R.theory.normTerm)
     {dt : GDetailedTrace Sig} (h : R.DetailedTraces dt) :
-    QDetailedTraces R.rules E (dt.map GStep.toQ) := by
+    QTraces R.rules E (dt.map GStep.toQ) := by
   obtain ⟨s, hs⟩ := h
   refine ⟨s.toQ E, ?_⟩
   rw [← initialState_toQ]
   exact hs.toQ hT
 
 /-- Every trace modulo `E`, evaluated with the registry's theory, is a normalized trace. -/
-theorem QDetailedTraces.toG (hT : IsNormalizingFor E R.theory.normTerm)
+theorem QTraces.toG (hT : IsNormalizingFor E R.theory.normTerm)
     (hfresh : ∀ n, R.theory.normTerm (.fresh n) = .fresh n)
     (hconst : ∀ c, R.theory.normTerm (.const c) = .const c)
-    {dt : QDetailedTrace Sig} (h : QDetailedTraces R.rules E dt) :
+    {dt : QTrace Sig} (h : QTraces R.rules E dt) :
     R.DetailedTraces (dt.map (QStep.toG R.theory)) := by
   obtain ⟨q, hq⟩ := h
   obtain ⟨gs, hgs, -⟩ := hq.toG hT hfresh hconst initialState initialState_toQ
@@ -507,9 +507,9 @@ variable {T : GTheory Sig}
 occurs in the normalized trace. -/
 theorem GDetailedTrace.actionAtIdx_map_toQ_iff (hT : IsNormalizingFor E T.normTerm)
     {dt : GDetailedTrace Sig} (hth : ∀ st ∈ dt, st.theory = T) (a : GAction Sig) (i : Nat) :
-    QDetailedTrace.actionAtIdx E (dt.map GStep.toQ) (Quotient.mk (actionSetoid E) a) i ↔
+    QTrace.actionAtIdx E (dt.map GStep.toQ) (Quotient.mk (actionSetoid E) a) i ↔
       dt.actionAtIdx (T.normAction a) i := by
-  unfold QDetailedTrace.actionAtIdx GDetailedTrace.actionAtIdx
+  unfold QTrace.actionAtIdx GDetailedTrace.actionAtIdx
   constructor
   · rintro ⟨hi, hmem⟩
     have hi' : i < dt.length := by simpa using hi
@@ -524,14 +524,14 @@ theorem GDetailedTrace.actionAtIdx_map_toQ_iff (hT : IsNormalizingFor E T.normTe
 /-- The normalized freshness discipline gives the one modulo `E`. -/
 theorem GDetailedTrace.freshUniqueE_map_toQ (hT : IsNormalizingFor E T.normTerm)
     {dt : GDetailedTrace Sig} (hth : ∀ st ∈ dt, st.theory = T) (h : dt.FreshUnique) :
-    QDetailedTrace.FreshUniqueE E (dt.map GStep.toQ) := by
+    QTrace.FreshUniqueE E (dt.map GStep.toQ) := by
   intro t i j hi hj
   rw [GDetailedTrace.actionAtIdx_map_toQ_iff hT hth, T.normAction_eq] at hi hj
   exact h (T.normTerm t) i j hi hj
 
 /-- The freshness discipline modulo `E` gives the normalized one. -/
-theorem QDetailedTrace.freshUnique_map_toG (hT : IsNormalizingFor E T.normTerm)
-    {dt : QDetailedTrace Sig} (h : dt.FreshUniqueE E) :
+theorem QTrace.freshUnique_map_toG (hT : IsNormalizingFor E T.normTerm)
+    {dt : QTrace Sig} (h : dt.FreshUniqueE E) :
     GDetailedTrace.FreshUnique (dt.map (QStep.toG T)) := by
   have hth : ∀ st ∈ dt.map (QStep.toG T), st.theory = T := by
     intro st hst
@@ -547,7 +547,7 @@ theorem QDetailedTrace.freshUnique_map_toG (hT : IsNormalizingFor E T.normTerm)
       rwa [hth _ (List.getElem_mem hk)] at this
     have hQ := (GDetailedTrace.actionAtIdx_map_toQ_iff (E := E) hT hth (.Fresh t) k).mpr
       ⟨hk, by rw [hnorm]; exact hmem⟩
-    rwa [QDetailedTrace.map_toG_toQ] at hQ
+    rwa [QTrace.map_toG_toQ] at hQ
   exact h t i j (lift i hi) (lift j hj)
 
 end TraceTransfer
@@ -625,9 +625,9 @@ theorem TraceFormula.holds_iff_holdsE_of_registry (R : GRuleRegistry Sig) [Regis
       obtain ⟨qs, -, rfl⟩ := List.mem_map.mp hst
       rfl
     have hG' := hG _ (hq.toG hT hfresh hconst)
-      (QDetailedTrace.freshUnique_map_toG hT hfu)
+      (QTrace.freshUnique_map_toG hT hfu)
     rw [TraceFormula.evalT_iff_evalE hT hfresh hconst hth,
-      QDetailedTrace.map_toG_toQ] at hG'
+      QTrace.map_toG_toQ] at hG'
     exact hG'
   · intro hQ gdt hg hfu
     have hth : ∀ st ∈ gdt, st.theory = R.theory := by
@@ -657,8 +657,8 @@ theorem TraceFormula.sat_iff_satE_of_registry (R : GRuleRegistry Sig) [RegistryC
       obtain ⟨qs, -, rfl⟩ := List.mem_map.mp hst
       rfl
     refine ⟨qdt.map (QStep.toG R.theory), hq.toG hT hfresh hconst,
-      QDetailedTrace.freshUnique_map_toG hT hfu, ?_⟩
-    rw [TraceFormula.evalT_iff_evalE hT hfresh hconst hth, QDetailedTrace.map_toG_toQ]
+      QTrace.freshUnique_map_toG hT hfu, ?_⟩
+    rw [TraceFormula.evalT_iff_evalE hT hfresh hconst hth, QTrace.map_toG_toQ]
     exact hφ
 
 /-- **The transfer theorem, all traces.**  For a theory carrier whose normalizer is

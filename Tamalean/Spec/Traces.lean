@@ -11,9 +11,9 @@ public import Tamalean.Spec.Syntax.Proofs.Equations
 # Traces modulo the equations
 
 The states, steps and traces of a list of rules over the facts and actions modulo a theory's
-equations (`QState`, `QStep`, `QTransition`, `QDetailedTraces`; the classes `QFact` and `QAction`
+equations (`QState`, `QStep`, `QTransition`, `QTraces`; the classes `QFact` and `QAction`
 are in `Tamalean/Spec/Syntax/Equations.lean`), the condition that every fresh name is drawn once
-(`QDetailedTrace.FreshUniqueE`), and the value of a trace formula on a trace
+(`QTrace.FreshUniqueE`), and the value of a trace formula on a trace
 (`TraceFormula.evalE`).
 -/
 
@@ -117,32 +117,32 @@ inductive QTransition {Sig : GProtocolSignature} (rules : List (GLawfulProtocolR
         ⟨frame.linear + qFilterLinear (step.conclusion E),
          frame.persistent ∪ qFilterPersistent (step.conclusion E)⟩
 
-/-- A detailed trace modulo `E`: the sequence of steps. -/
-abbrev QDetailedTrace (Sig : GProtocolSignature) := List (QStep Sig)
+/-- A trace modulo `E`: the sequence of steps. -/
+abbrev QTrace (Sig : GProtocolSignature) := List (QStep Sig)
 
 /-- Runs: finite sequences of transitions (appended at the end, as `GSteps`). -/
 inductive QSteps {Sig : GProtocolSignature} (rules : List (GLawfulProtocolRule Sig))
     (E : Equations Sig.toGTermSignature) :
-    QState E → QDetailedTrace Sig → QState E → Prop where
+    QState E → QTrace Sig → QState E → Prop where
   | refl (s : QState E) : QSteps rules E s [] s
-  | ext {s s' s'' : QState E} {dt : QDetailedTrace Sig} {step : QStep Sig} :
+  | ext {s s' s'' : QState E} {dt : QTrace Sig} {step : QStep Sig} :
       QSteps rules E s dt s' → QTransition rules E s' step s'' →
       QSteps rules E s (dt ++ [step]) s''
 
-/-- The detailed traces of the protocol `rules` modulo `E`: runs from the empty state. -/
-def QDetailedTraces {Sig : GProtocolSignature} (rules : List (GLawfulProtocolRule Sig))
-    (E : Equations Sig.toGTermSignature) (dt : QDetailedTrace Sig) : Prop :=
+/-- The traces of the protocol `rules` modulo `E`: runs from the empty state. -/
+def QTraces {Sig : GProtocolSignature} (rules : List (GLawfulProtocolRule Sig))
+    (E : Equations Sig.toGTermSignature) (dt : QTrace Sig) : Prop :=
   ∃ s', QSteps rules E (qInitialState E) dt s'
 
 /-- The action class `a` occurs in the label at index `i`. -/
-def QDetailedTrace.actionAtIdx {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature)
-    (dt : QDetailedTrace Sig) (a : QAction E) (i : Nat) : Prop :=
+def QTrace.actionAtIdx {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature)
+    (dt : QTrace Sig) (a : QAction E) (i : Nat) : Prop :=
   ∃ h : i < dt.length, a ∈ (dt[i]).label E
 
 /-- Freshness discipline modulo `E`: a fresh name is generated at most once, that is, two
 steps whose labels contain (the class of) the same built-in `Fresh t` are the same step. -/
-def QDetailedTrace.FreshUniqueE {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature)
-    (dt : QDetailedTrace Sig) : Prop :=
+def QTrace.FreshUniqueE {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature)
+    (dt : QTrace Sig) : Prop :=
   ∀ (t : Sig.GTerm) (i j : Nat),
     dt.actionAtIdx E (Quot.mk (GAction.EqModE E) (.Fresh t)) i →
     dt.actionAtIdx E (Quot.mk (GAction.EqModE E) (.Fresh t)) j → i = j
@@ -151,7 +151,7 @@ def QDetailedTrace.FreshUniqueE {Sig : GProtocolSignature} (E : Equations Sig.to
 atom's class in the label, `mEq` is `EquationalEq E`, and message quantifiers
 range over raw terms of the requested sort. -/
 def TraceFormula.evalE {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature)
-    (dt : QDetailedTrace Sig) :
+    (dt : QTrace Sig) :
     TraceFormula Sig → Sig.TermValuation → TimeValuation → Prop
   | .tt, _, _ => True
   | .ff, _, _ => False
