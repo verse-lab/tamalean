@@ -26,8 +26,8 @@ normalizer yields no `HoldsE`.
 
 ## The proof device
 
-* the **class map** `Φ f := ⟦f⟧` sends normalized facts, actions and states to classes;
-* the **retraction** `ψ := Quotient.lift T.normFact` is well defined exactly because `T` is
+* the **class map** `Φ f := Quot.mk _ f` sends normalized facts, actions and states to classes;
+* the **retraction** `ψ := Quot.lift T.normFact` is well defined exactly because `T` is
   faithful, and `ψ (Φ f) = T.normFact f`.  On normalized facts `ψ` is therefore a left
   inverse of `Φ`, which gives injectivity of `Φ` and reflection of multiset `≤` by mapping
   `ψ` over both sides;
@@ -155,35 +155,35 @@ theorem actionEqModE_iff (hT : IsNormalizingFor E T.normTerm) (a b : GAction Sig
 
 /-- Normalizing a fact does not change its class. -/
 theorem mk_normFact (hT : IsNormalizingFor E T.normTerm) (f : GFact Sig) :
-    Quotient.mk (factSetoid E) (T.normFact f) = Quotient.mk (factSetoid E) f :=
-  Quotient.sound ((T.factEqModE_iff hT _ _).mpr (T.normFact_idempotent f))
+    Quot.mk (GFact.EqModE E) (T.normFact f) = Quot.mk (GFact.EqModE E) f :=
+  Quot.sound ((T.factEqModE_iff hT _ _).mpr (T.normFact_idempotent f))
 
 /-- Normalizing an action does not change its class. -/
 theorem mk_normAction (hT : IsNormalizingFor E T.normTerm) (a : GAction Sig) :
-    Quotient.mk (actionSetoid E) (T.normAction a) = Quotient.mk (actionSetoid E) a :=
-  Quotient.sound ((T.actionEqModE_iff hT _ _).mpr (T.normAction_idempotent a))
+    Quot.mk (GAction.EqModE E) (T.normAction a) = Quot.mk (GAction.EqModE E) a :=
+  Quot.sound ((T.actionEqModE_iff hT _ _).mpr (T.normAction_idempotent a))
 
 /-- **The retraction** of the class map: a fact class goes to the normal form of any of
 its members.  Well defined because `T` is faithful to `E`. -/
 def retractFact (T : GTheory Sig) (hT : IsNormalizingFor E T.normTerm) :
     QFact E → GFact Sig :=
-  Quotient.lift T.normFact fun f g h => (T.factEqModE_iff hT f g).mp h
+  Quot.lift T.normFact fun f g h => (T.factEqModE_iff hT f g).mp h
 
 /-- The action-level retraction. -/
 def retractAction (T : GTheory Sig) (hT : IsNormalizingFor E T.normTerm) :
     QAction E → GAction Sig :=
-  Quotient.lift T.normAction fun a b h => (T.actionEqModE_iff hT a b).mp h
+  Quot.lift T.normAction fun a b h => (T.actionEqModE_iff hT a b).mp h
 
 @[simp] theorem retractFact_mk (hT : IsNormalizingFor E T.normTerm) (f : GFact Sig) :
-    T.retractFact hT (Quotient.mk (factSetoid E) f) = T.normFact f := rfl
+    T.retractFact hT (Quot.mk (GFact.EqModE E) f) = T.normFact f := rfl
 
 @[simp] theorem retractAction_mk (hT : IsNormalizingFor E T.normTerm) (a : GAction Sig) :
-    T.retractAction hT (Quotient.mk (actionSetoid E) a) = T.normAction a := rfl
+    T.retractAction hT (Quot.mk (GAction.EqModE E) a) = T.normAction a := rfl
 
 /-- On normalized facts the class map is injective: apply the retraction. -/
 theorem mk_inj_of_factNormalized (hT : IsNormalizingFor E T.normTerm) {f g : GFact Sig}
     (hf : T.FactNormalized f) (hg : T.FactNormalized g)
-    (h : Quotient.mk (factSetoid E) f = Quotient.mk (factSetoid E) g) : f = g := by
+    (h : Quot.mk (GFact.EqModE E) f = Quot.mk (GFact.EqModE E) g) : f = g := by
   have := congrArg (T.retractFact hT) h
   rw [retractFact_mk, retractFact_mk] at this
   exact hf.symm.trans (this.trans hg)
@@ -192,13 +192,13 @@ theorem mk_inj_of_factNormalized (hT : IsNormalizingFor E T.normTerm) {f g : GFa
 sides. -/
 theorem map_mk_le_iff (hT : IsNormalizingFor E T.normTerm) {A B : Multiset (GFact Sig)}
     (hA : ∀ f ∈ A, T.FactNormalized f) (hB : ∀ f ∈ B, T.FactNormalized f) :
-    A.map (Quotient.mk (factSetoid E)) ≤ B.map (Quotient.mk (factSetoid E)) ↔ A ≤ B := by
+    A.map (Quot.mk (GFact.EqModE E)) ≤ B.map (Quot.mk (GFact.EqModE E)) ↔ A ≤ B := by
   refine ⟨fun h => ?_, Multiset.map_le_map⟩
   have h' := Multiset.map_le_map (f := T.retractFact hT) h
   rw [Multiset.map_map, Multiset.map_map] at h'
-  have eA : A.map (T.retractFact hT ∘ Quotient.mk (factSetoid E)) = A :=
+  have eA : A.map (T.retractFact hT ∘ Quot.mk (GFact.EqModE E)) = A :=
     (Multiset.map_congr rfl fun f hf => hA f hf).trans (Multiset.map_id' A)
-  have eB : B.map (T.retractFact hT ∘ Quotient.mk (factSetoid E)) = B :=
+  have eB : B.map (T.retractFact hT ∘ Quot.mk (GFact.EqModE E)) = B :=
     (Multiset.map_congr rfl fun f hf => hB f hf).trans (Multiset.map_id' B)
   rwa [eA, eB] at h'
 
@@ -250,7 +250,7 @@ variable {T : GTheory Sig}
 /-- The premises of the quotient step are the classes of the normalized premises. -/
 theorem GStep.premise_toQ (hT : IsNormalizingFor E T.normTerm) {st : GStep Sig}
     (hst : st.theory = T) :
-    st.toQ.premise E = st.premise.map (Quotient.mk (factSetoid E)) := by
+    st.toQ.premise E = st.premise.map (Quot.mk (GFact.EqModE E)) := by
   simp only [QStep.premise, GStep.premise, GStep.toQ, Multiset.map_coe, List.map_map, hst]
   congr 1
   refine List.map_congr_left fun F _ => ?_
@@ -259,7 +259,7 @@ theorem GStep.premise_toQ (hT : IsNormalizingFor E T.normTerm) {st : GStep Sig}
 /-- The label of the quotient step is the classes of the normalized label. -/
 theorem GStep.label_toQ (hT : IsNormalizingFor E T.normTerm) {st : GStep Sig}
     (hst : st.theory = T) :
-    st.toQ.label E = st.label.map (Quotient.mk (actionSetoid E)) := by
+    st.toQ.label E = st.label.map (Quot.mk (GAction.EqModE E)) := by
   simp only [QStep.label, GStep.label, GStep.toQ, Multiset.map_coe, List.map_map, hst]
   congr 1
   refine List.map_congr_left fun A _ => ?_
@@ -268,7 +268,7 @@ theorem GStep.label_toQ (hT : IsNormalizingFor E T.normTerm) {st : GStep Sig}
 /-- The conclusions of the quotient step are the classes of the normalized conclusions. -/
 theorem GStep.conclusion_toQ (hT : IsNormalizingFor E T.normTerm) {st : GStep Sig}
     (hst : st.theory = T) :
-    st.toQ.conclusion E = st.conclusion.map (Quotient.mk (factSetoid E)) := by
+    st.toQ.conclusion E = st.conclusion.map (Quot.mk (GFact.EqModE E)) := by
   simp only [QStep.conclusion, GStep.conclusion, GStep.toQ, Multiset.map_coe, List.map_map,
     hst]
   congr 1
@@ -315,13 +315,13 @@ theorem QStep.sideConditions_toG (hT : IsNormalizingFor E T.normTerm)
 occurs in the normalized label. -/
 theorem GStep.mem_label_toQ_iff (hT : IsNormalizingFor E T.normTerm) {st : GStep Sig}
     (hst : st.theory = T) (a : GAction Sig) :
-    Quotient.mk (actionSetoid E) a ∈ st.toQ.label E ↔ T.normAction a ∈ st.label := by
+    Quot.mk (GAction.EqModE E) a ∈ st.toQ.label E ↔ T.normAction a ∈ st.label := by
   rw [GStep.label_toQ hT hst, Multiset.mem_map]
   constructor
   · rintro ⟨b, hb, hba⟩
     have hbn : T.normAction b = b := by rw [← hst]; exact st.label_normalized b hb
     have hab : T.normAction b = T.normAction a :=
-      (T.actionEqModE_iff hT b a).mp (Quotient.exact hba)
+      (T.actionEqModE_iff hT b a).mp (Quotient.exact (s := actionSetoid E) hba)
     rw [← hab, hbn]
     exact hb
   · intro h
@@ -333,8 +333,8 @@ end StepTransfer
 
 /-- The class map on states. -/
 def GState.toQ (E : Equations Sig.toGTermSignature) (s : GState Sig) : QState E :=
-  ⟨s.linear.map (Quotient.mk (factSetoid E)),
-   Set.image (Quotient.mk (factSetoid E)) (s.persistent : Set (GFact Sig))⟩
+  ⟨s.linear.map (Quot.mk (GFact.EqModE E)),
+   Set.image (Quot.mk (GFact.EqModE E)) (s.persistent : Set (GFact Sig))⟩
 
 /-- The empty state goes to the empty state. -/
 theorem initialState_toQ : (initialState : GState Sig).toQ E = qInitialState E := by
@@ -342,16 +342,16 @@ theorem initialState_toQ : (initialState : GState Sig).toQ E = qInitialState E :
 
 /-- Persistence is read off the head, so filtering commutes with the class map. -/
 theorem map_filterLinear (P : Multiset (GFact Sig)) :
-    (filterLinear P).map (Quotient.mk (factSetoid E)) =
-      qFilterLinear (P.map (Quotient.mk (factSetoid E))) := by
+    (filterLinear P).map (Quot.mk (GFact.EqModE E)) =
+      qFilterLinear (P.map (Quot.mk (GFact.EqModE E))) := by
   rw [qFilterLinear, Multiset.filter_map]
   rfl
 
 /-- The persistent part of a multiset, then classes, is the persistent part of the
 classes. -/
 theorem image_filterPersistent (C : Multiset (GFact Sig)) :
-    Set.image (Quotient.mk (factSetoid E)) (filterPersistent C : Set (GFact Sig)) =
-      qFilterPersistent (C.map (Quotient.mk (factSetoid E))) := by
+    Set.image (Quot.mk (GFact.EqModE E)) (filterPersistent C : Set (GFact Sig)) =
+      qFilterPersistent (C.map (Quot.mk (GFact.EqModE E))) := by
   ext q
   simp only [Set.mem_image, Finset.mem_coe, filterPersistent, Multiset.mem_toFinset,
     Multiset.mem_filter, qFilterPersistent, Set.mem_ofPred_eq, Multiset.mem_map]
@@ -372,7 +372,7 @@ theorem GTransition.toQ (hT : IsNormalizingFor E R.theory.normTerm) {s s' : GSta
     refine QTransition.mk' st.toQ (frame.toQ E) hmem
       (GStep.sideConditions_toQ hT htheory hside) ?_ ?_ ?_
     · show qFilterPersistent (st.toQ.premise E) ⊆
-        Set.image (Quotient.mk (factSetoid E)) (frame.persistent : Set (GFact Sig))
+        Set.image (Quot.mk (GFact.EqModE E)) (frame.persistent : Set (GFact Sig))
       rw [GStep.premise_toQ hT htheory, ← image_filterPersistent]
       exact Set.image_mono (Finset.coe_subset.mpr hpers)
     · simp only [GState.toQ, Multiset.map_add, GStep.premise_toQ hT htheory, map_filterLinear]
@@ -403,19 +403,19 @@ theorem QTransition.toG (hT : IsNormalizingFor E R.theory.normTerm)
   | mk qs frame hmem hside hpers =>
     have hth : (qs.toG R.theory).theory = R.theory := rfl
     have hP : qs.premise E =
-        (qs.toG R.theory).premise.map (Quotient.mk (factSetoid E)) :=
+        (qs.toG R.theory).premise.map (Quot.mk (GFact.EqModE E)) :=
       GStep.premise_toQ hT hth
     have hC : qs.conclusion E =
-        (qs.toG R.theory).conclusion.map (Quotient.mk (factSetoid E)) :=
+        (qs.toG R.theory).conclusion.map (Quot.mk (GFact.EqModE E)) :=
       GStep.conclusion_toQ hT hth
     have hPn : ∀ f ∈ (qs.toG R.theory).premise, R.theory.FactNormalized f :=
       (qs.toG R.theory).premise_normalized
     have hsideG : (qs.toG R.theory).sideConditionsHold :=
       QStep.sideConditions_toG hT hfresh hconst hside
-    have hlin0 : gs.linear.map (Quotient.mk (factSetoid E)) =
+    have hlin0 : gs.linear.map (Quot.mk (GFact.EqModE E)) =
         frame.linear + qFilterLinear (qs.premise E) :=
       congrArg QState.linear hq
-    have hper : Set.image (Quotient.mk (factSetoid E)) (gs.persistent : Set (GFact Sig)) =
+    have hper : Set.image (Quot.mk (GFact.EqModE E)) (gs.persistent : Set (GFact Sig)) =
         frame.persistent :=
       congrArg QState.persistent hq
     have hmemG : (qs.toG R.theory).lawfulRule ∈ R.rules := hmem
@@ -436,8 +436,8 @@ theorem QTransition.toG (hT : IsNormalizingFor E R.theory.normTerm)
       · -- The checked persistent premises are in the state.
         intro f hf
         rw [filterPersistent, Multiset.mem_toFinset, Multiset.mem_filter] at hf
-        have hmemQ : Quotient.mk (factSetoid E) f ∈
-            qFilterPersistent (st.premise.map (Quotient.mk (factSetoid E))) :=
+        have hmemQ : Quot.mk (GFact.EqModE E) f ∈
+            qFilterPersistent (st.premise.map (Quot.mk (GFact.EqModE E))) :=
           ⟨Multiset.mem_map_of_mem _ hf.1, hf.2⟩
         have hfp := hpers hmemQ
         rw [← hper] at hfp
@@ -447,11 +447,11 @@ theorem QTransition.toG (hT : IsNormalizingFor E R.theory.normTerm)
         exact hg
       · show gs = ⟨gs.linear - filterLinear st.premise + filterLinear st.premise, gs.persistent⟩
         rw [Multiset.sub_add_cancel hle]
-    · have hfr : (gs.linear - filterLinear st.premise).map (Quotient.mk (factSetoid E)) =
+    · have hfr : (gs.linear - filterLinear st.premise).map (Quot.mk (GFact.EqModE E)) =
           frame.linear := by
-        have h1 : gs.linear.map (Quotient.mk (factSetoid E)) =
-            (gs.linear - filterLinear st.premise).map (Quotient.mk (factSetoid E)) +
-              (filterLinear st.premise).map (Quotient.mk (factSetoid E)) := by
+        have h1 : gs.linear.map (Quot.mk (GFact.EqModE E)) =
+            (gs.linear - filterLinear st.premise).map (Quot.mk (GFact.EqModE E)) +
+              (filterLinear st.premise).map (Quot.mk (GFact.EqModE E)) := by
           rw [← Multiset.map_add, Multiset.sub_add_cancel hle]
         rw [h1] at hlin0
         exact Multiset.add_left_inj.mp hlin0
@@ -507,7 +507,7 @@ variable {T : GTheory Sig}
 occurs in the normalized trace. -/
 theorem GDetailedTrace.actionAtIdx_map_toQ_iff (hT : IsNormalizingFor E T.normTerm)
     {dt : GDetailedTrace Sig} (hth : ∀ st ∈ dt, st.theory = T) (a : GAction Sig) (i : Nat) :
-    QTrace.actionAtIdx E (dt.map GStep.toQ) (Quotient.mk (actionSetoid E) a) i ↔
+    QTrace.actionAtIdx E (dt.map GStep.toQ) (Quot.mk (GAction.EqModE E) a) i ↔
       dt.actionAtIdx (T.normAction a) i := by
   unfold QTrace.actionAtIdx GDetailedTrace.actionAtIdx
   constructor
@@ -540,7 +540,7 @@ theorem QTrace.freshUnique_map_toG (hT : IsNormalizingFor E T.normTerm)
   intro t i j hi hj
   have lift : ∀ k, (∃ hk : k < (dt.map (QStep.toG T)).length,
       GAction.Fresh t ∈ (dt.map (QStep.toG T))[k].label) →
-      dt.actionAtIdx E (Quotient.mk (actionSetoid E) (.Fresh t)) k := by
+      dt.actionAtIdx E (Quot.mk (GAction.EqModE E) (.Fresh t)) k := by
     rintro k ⟨hk, hmem⟩
     have hnorm : T.normAction (GAction.Fresh t) = .Fresh t := by
       have := (dt.map (QStep.toG T))[k].label_normalized _ hmem

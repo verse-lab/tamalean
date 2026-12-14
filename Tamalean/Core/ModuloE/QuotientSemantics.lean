@@ -136,16 +136,16 @@ section Classes
 variable {E : Equations Sig.toGTermSignature}
 
 theorem QFact.mk_eq_mk_iff {f g : GFact Sig} :
-    (Quotient.mk (factSetoid E) f) = Quotient.mk (factSetoid E) g ↔ GFact.EqModE E f g :=
-  ⟨fun h => Quotient.exact h, fun h => Quotient.sound h⟩
+    (Quot.mk (GFact.EqModE E) f) = Quot.mk (GFact.EqModE E) g ↔ GFact.EqModE E f g :=
+  ⟨fun h => Quotient.exact (s := factSetoid E) h, fun h => Quot.sound h⟩
 
 theorem QAction.mk_eq_mk_iff {a b : GAction Sig} :
-    (Quotient.mk (actionSetoid E) a) = Quotient.mk (actionSetoid E) b ↔
+    (Quot.mk (GAction.EqModE E) a) = Quot.mk (GAction.EqModE E) b ↔
       GAction.EqModE E a b :=
-  ⟨fun h => Quotient.exact h, fun h => Quotient.sound h⟩
+  ⟨fun h => Quotient.exact (s := actionSetoid E) h, fun h => Quot.sound h⟩
 
 @[simp] theorem QFact.isPersistent_mk (f : GFact Sig) :
-    QFact.isPersistent (Quotient.mk (factSetoid E) f) = f.isPersistent := rfl
+    QFact.isPersistent (Quot.mk (GFact.EqModE E) f) = f.isPersistent := rfl
 
 /-- Fact-pattern evaluation respects `E`: valuations that agree modulo `E` give
 `E`-equal facts. -/
@@ -197,13 +197,13 @@ theorem QTrace.freshUniqueE_iff {E : Equations Sig.toGTermSignature}
     {dt : QTrace Sig} :
     dt.FreshUniqueE E ↔
       ∀ (t t' : Sig.GTerm) (i j : Nat), EquationalEq E t t' →
-        dt.actionAtIdx E (Quotient.mk (actionSetoid E) (.Fresh t)) i →
-        dt.actionAtIdx E (Quotient.mk (actionSetoid E) (.Fresh t')) j → i = j := by
+        dt.actionAtIdx E (Quot.mk (GAction.EqModE E) (.Fresh t)) i →
+        dt.actionAtIdx E (Quot.mk (GAction.EqModE E) (.Fresh t')) j → i = j := by
   constructor
   · intro h t t' i j htt' hi hj
-    have hcls : Quotient.mk (actionSetoid E) (GAction.Fresh t') =
-        Quotient.mk (actionSetoid E) (.Fresh t) :=
-      Quotient.sound (GAction.EqModE.Fresh htt'.symm)
+    have hcls : Quot.mk (GAction.EqModE E) (GAction.Fresh t') =
+        Quot.mk (GAction.EqModE E) (.Fresh t) :=
+      Quot.sound (GAction.EqModE.Fresh htt'.symm)
     rw [hcls] at hj
     exact h t i j hi hj
   · intro h t i j hi hj
@@ -266,7 +266,7 @@ theorem TraceFormula.evalE_congr {E : Equations Sig.toGTermSignature}
   | action F i =>
       intro tv₁ tv₂ iv h
       simp only [TraceFormula.evalE]
-      rw [Quotient.sound (s := actionSetoid E) (GActionPattern.eval_eqModE h F)]
+      rw [Quot.sound (GActionPattern.eval_eqModE h F)]
   | mEq a b =>
       intro tv₁ tv₂ iv h
       simp only [TraceFormula.evalE]

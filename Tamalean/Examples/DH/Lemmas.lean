@@ -78,11 +78,11 @@ theorem exec_unfolded :
     existsTraceE registry.textbook.rules Modulo.dhE fun dt =>
       ∃ (i j : Nat) (a b k : protocolSig.GTerm),
         dt.actionAtIdx Modulo.dhE
-          (Quotient.mk (actionSetoid (Sig := protocolSig) Modulo.dhE)
+          (Quot.mk (GAction.EqModE (Sig := protocolSig) Modulo.dhE)
             (.ProtoAction .Commit
               [.const "R", .const "I", .func .pair [a, .func .pair [b, k]]])) i ∧
         dt.actionAtIdx Modulo.dhE
-          (Quotient.mk (actionSetoid (Sig := protocolSig) Modulo.dhE)
+          (Quot.mk (GAction.EqModE (Sig := protocolSig) Modulo.dhE)
             (.ProtoAction .Commit
               [.const "I", .const "R", .func .pair [a, .func .pair [b, k]]])) j := by
   obtain ⟨dt, htr, hfu, i, j, a, -, b, -, k, -, hi, hj⟩ := exec

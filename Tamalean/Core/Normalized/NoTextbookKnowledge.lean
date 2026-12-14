@@ -98,10 +98,10 @@ theorem GFact.EqModE.isK_eq {E : Equations Sig.toGTermSignature} {f g : GFact Si
 
 /-- Whether a fact class is the class of a `K` fact. -/
 def QFact.isK {E : Equations Sig.toGTermSignature} : QFact E → Bool :=
-  Quotient.lift GFact.isK fun _ _ h => GFact.EqModE.isK_eq h
+  Quot.lift GFact.isK fun _ _ h => GFact.EqModE.isK_eq h
 
 @[simp] theorem QFact.isK_mk {E : Equations Sig.toGTermSignature} (f : GFact Sig) :
-    QFact.isK (Quotient.mk (factSetoid E) f) = f.isK := rfl
+    QFact.isK (Quot.mk (GFact.EqModE E) f) = f.isK := rfl
 
 /-- **A state modulo the equations holds no `K` fact.** -/
 def QState.NoK {E : Equations Sig.toGTermSignature} (s : QState E) : Prop :=
