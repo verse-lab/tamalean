@@ -94,28 +94,21 @@ def wellFormed {Sig : GProtocolSignature} (rule : GProtocolRule Sig) : Bool :=
     && rule.conclusions.all GFactPattern.wellFormed
     && rule.sideConditions.all GTermCondition.wellFormed
 
-/-- Protocol rules consume only `In`, `Fr`, and protocol facts.  `Fr` premises
-are the freshness resource (Tamarin's `Fr(~n)`); `Out` is consumed exclusively
-by the intruder's `isend`, `KD`/`KU` are intruder-internal, and `K` is the textbook attacker's
-(`GFact.K`). -/
+/-- Protocol rules consume only `In`, `Fr`, and protocol facts. -/
 def premisesProtocolOnly {Sig : GProtocolSignature} (rule : GProtocolRule Sig) : Bool :=
   rule.premises.all fun fp =>
     match fp with
     | .In _ | .Fr _ | .ProtoFact _ _ => true
     | _ => false
 
-/-- Protocol rules produce only `Out` and protocol facts.  `In`, `Fr`, `KD`,
-`KU` are produced exclusively by built-in rules, and `K` only by the textbook attacker's rules
-(`noKB`). -/
+/-- Protocol rules produce only `Out` and protocol facts. -/
 def conclusionsProtocolOnly {Sig : GProtocolSignature} (rule : GProtocolRule Sig) : Bool :=
   rule.conclusions.all fun fp =>
     match fp with
     | .Out _ | .ProtoFact _ _ => true
     | _ => false
 
-/-- Protocol rules emit only protocol actions.  The built-in `Fresh`, `K`, `KU` labels are
-emitted exclusively by built-in rules (a model's own action named `Fresh` is a protocol
-action). -/
+/-- Protocol rules emit only protocol actions. -/
 def actionsProtocolOnly {Sig : GProtocolSignature} (rule : GProtocolRule Sig) : Bool :=
   rule.actions.all fun ap =>
     match ap with
@@ -127,51 +120,34 @@ def actionsProtocolOnly {Sig : GProtocolSignature} (rule : GProtocolRule Sig) : 
 This is the **no-stuck-terms restriction**: destructor symbols (`fst`, `sdec`, …) are applied
 only inside rewrite rules, never in messages or facts, so a rule cannot send a "stuck" term like
 `fst(x)`.  When every rule of a registry has it (`GRuleRegistry.constructorOnlyB`), every term in
-a trace is constructor-built (`DestructorFree.lean`).  Protocol rules must have it (`valid`);
-attacker rules need not, since Tamarin's attacker applies destructor symbols too.  See
-`GTermSignature.isDestructor`. -/
+a trace is constructor-built (`DestructorFree.lean`).  We enforce this for protocol rules
+but not attacker rules, since the attacker applies destructor symbols too. -/
 def constructorOnly {Sig : GProtocolSignature} (rule : GProtocolRule Sig) : Bool :=
   rule.premises.all GFactPattern.constructorOnly
     && rule.actions.all GActionPattern.constructorOnly
     && rule.conclusions.all GFactPattern.constructorOnly
 
-/-- Every side condition is a sort condition on a variable (`GTermCondition.onVariable`): the
-rule says that a variable is fresh or public, and nothing of a term.  Tamarin has no other side
-conditions: a sort belongs to a variable (`~x`, `$x`), and the frontend writes one condition per
-sorted variable.  Protocol rules must have it (`valid`); then every registry the frontend builds
-has it (`GRuleRegistry.sidesOnVariablesB`, `KnowledgeInvariant.ProtocolSplit.sidesOnVariablesB`),
-since the default attacker's rules do too. -/
+/-- Every side condition is a sort condition on a variable since a sort belongs to a variable. -/
 def sidesOnVariables {Sig : GProtocolSignature} (rule : GProtocolRule Sig) : Bool :=
   rule.sideConditions.all GTermCondition.onVariable
 
-/-- Combined validity check a step must pass (by `rfl`), depending on its
-role.  Scoping and arities apply to *every* step; the no-stuck-terms restriction
-(`constructorOnly`), the protocol-only discipline on premises/conclusions/actions and side
-conditions that are sort conditions on variables (`sidesOnVariables`) apply to protocol rules,
-and are skipped for attacker rules.  Whether every rule of a registry is constructor-only is the
-registry's check (`GRuleRegistry.constructorOnlyB`). -/
-def valid {Sig : GProtocolSignature} (step : GProtocolRule Sig) (role : RuleRole) : Bool :=
-  step.wellScoped
-    && step.wellFormed
+/-- Combined validity check for a rule, which depends on its role.
+Scoping and arities apply to all rules, others only to protocol rules. -/
+def valid {Sig : GProtocolSignature} (rule : GProtocolRule Sig) (role : RuleRole) : Bool :=
+  rule.wellScoped
+    && rule.wellFormed
     && match role with
        | .attacker => true
        | .protocol =>
-         step.constructorOnly
-           && step.premisesProtocolOnly
-           && step.conclusionsProtocolOnly
-           && step.actionsProtocolOnly
-           && step.sidesOnVariables
+         rule.constructorOnly
+           && rule.premisesProtocolOnly
+           && rule.conclusionsProtocolOnly
+           && rule.actionsProtocolOnly
+           && rule.sidesOnVariables
 
 end GProtocolRule
 
-/-- A protocol rule that passes the validity check for its role.
-
-The protocol author declares one of these per rule, e.g.
-`def i1Send : GLawfulProtocolRule Sig where rule := …`; the role defaults to
-`.protocol` and the validity proof is discharged by the default `rfl` at
-declaration time.  All backward-search data and lemmas are derived from the
-rule data by the framework (plan Step 3) — users never implement source
-builders or completeness proofs by hand. -/
+/-- A protocol rule that passes the validity check for its role. -/
 structure GLawfulProtocolRule (Sig : GProtocolSignature) where
   rule : GProtocolRule Sig
   role : RuleRole := .protocol
