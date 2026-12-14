@@ -23,9 +23,9 @@ public import Tamalean.Spec.Model.Theories.DHModule
 A model is what a human writes down about a protocol: its equational builtins, its equations as
 written, its attacker, its protocol rules and its restrictions, over a signature.  This file has
 the data and the functions of it that a statement reads: the model's equations (its builtins'
-then the user's, `Model.equations`), its union symbols and the rules of its traces (the
-attacker's then the protocol's, `Model.rules`).  What its traces are and what a lemma states are
-in `Tamalean/Spec/Statements.lean`.
+then the user's, `Model.equations`), its builtins' attacker rules (`Model.Builtin.attackerRules`)
+and the rules of its traces (the attacker's then the protocol's, `Model.rules`).  What its traces
+are and what a lemma states are in `Tamalean/Spec/Statements.lean`.
 
 **The library.**  This file is the root of the library `Tamalean.Spec.Model`, whose other files are
 in `Tamalean/Spec/Model/`: signatures, terms, facts, actions, patterns and their instantiation,
@@ -89,10 +89,16 @@ def equations {TSig : GTermSignature} : Model.Builtin TSig → Equations TSig
   | .xor S => Theories.Xor.eqs S
   | .multiset S => Theories.Multiset.eqs S
 
-/-- **The unions the attacker takes apart**: multiset union's.  No equation can say that a symbol
-is a union, so the builtin names it. -/
-def unions {TSig : GTermSignature} : Model.Builtin TSig → List (Theories.Multiset.Symbols TSig)
-  | .multiset S => [S]
+/-- **The builtin's attacker rules.**  Like Tamarin, each builtin brings its own attacker rules.
+Only multiset union needs one for the textbook attacker, because taking a union apart is a rule
+and not an equation (`TextbookAttacker.takeApart`; Tamarin's `d_union`, `[KD(x ++ y)] --> [KD(x)]`,
+`multisetIntruderRules` in `lib/theory/src/Theory/Tools/IntruderRules.hs`).  The other builtins'
+intruder rules in Tamarin exist for its split of the attacker's knowledge into `KU` and `KD`;
+applying the function symbols modulo the equations gives the textbook attacker the same
+knowledge. -/
+def attackerRules {Sig : GProtocolSignature} :
+    Model.Builtin Sig.toGTermSignature → List (GLawfulProtocolRule Sig)
+  | .multiset S => [TextbookAttacker.takeApart Sig S]
   | _ => []
 
 end Model.Builtin
@@ -122,11 +128,6 @@ namespace Model
 def equations {Sig : GProtocolSignature} (M : Model Sig) : Equations Sig.toGTermSignature :=
   M.builtins.flatMap Model.Builtin.equations ++ M.userEquations
 
-/-- **The unions the attacker takes apart**: its builtins'. -/
-def unions {Sig : GProtocolSignature} (M : Model Sig) :
-    List (Theories.Multiset.Symbols Sig.toGTermSignature) :=
-  M.builtins.flatMap Model.Builtin.unions
-
 /-- **The rules of the model's traces**: the attacker's, then the protocol's. -/
 def rules {Sig : GProtocolSignature} (M : Model Sig) : List (GLawfulProtocolRule Sig) :=
   M.attacker ++ M.protocolRules
@@ -134,12 +135,13 @@ def rules {Sig : GProtocolSignature} (M : Model Sig) : List (GLawfulProtocolRule
 end Model
 
 /-- **A model against the Dolev–Yao attacker**: the textbook attacker, which receives
-and sends, makes public and fresh names, applies every function symbol and takes every
-union of the builtins apart, all modulo the equations.  The attacker is filled in, and
-`isDY` records it. -/
+and sends, makes public and fresh names and applies every function symbol, with its builtins'
+attacker rules, which take every union of the builtins apart, all modulo the equations.  The
+attacker is filled in, and `isDY` records it. -/
 structure DYModel (Sig : GProtocolSignature) extends Model Sig where
-  attacker := TextbookAttacker.rules Sig (builtins.flatMap Model.Builtin.unions)
+  attacker := TextbookAttacker.rules Sig ++ builtins.flatMap Model.Builtin.attackerRules
   /-- the attacker is the textbook attacker -/
-  isDY : attacker = TextbookAttacker.rules Sig (builtins.flatMap Model.Builtin.unions) := by rfl
+  isDY : attacker = TextbookAttacker.rules Sig ++ builtins.flatMap Model.Builtin.attackerRules :=
+    by rfl
 
 end Tamalean.Spec

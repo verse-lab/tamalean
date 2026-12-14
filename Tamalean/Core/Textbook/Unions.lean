@@ -611,7 +611,7 @@ theorem textbook_freshPayloadCheck (registry : GRuleRegistry Sig) [RegistryCarri
   simp only [GRuleRegistry.freshPayloadCheck, List.all_eq_true]
   intro lr hlr fp hfp
   rcases registry.mem_textbook.mp hlr with h | ⟨S, -, rfl⟩ | ⟨-, hr⟩
-  · rcases (mem_rules_nil Sig).mp h with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩ <;>
+  · rcases (mem_rules Sig).mp h with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩ <;>
       simp_all [TextbookAttacker.fr, recv, send, pub, fresh, apply, applyRule]
   · simp_all [takeApart]
   · have hc := GProtocolRule.conclusionsProtocolOnly_of_valid (hr ▸ lr.valid)
@@ -705,7 +705,7 @@ theorem simulate_union_step {pre : GDetailedTrace Sig} {sT sT' sF : GState Sig}
     · exact hO t h
   -- a step that concludes no knowledge
   have quiet : (∀ t, knowFact Sig t ∉ st.conclusion) →
-      (st.lawfulRule ∈ rules Sig [] ∨
+      (st.lawfulRule ∈ rules Sig ∨
         (st.lawfulRule ∈ registry.rules ∧ st.lawfulRule.role = .protocol)) →
       ∃ blk sF', GSteps registry.withDestructorConstructions sF blk sF' ∧
         Rel (toSplit Sig) sT' sF' ∧ Inv registry sT' sF' ∧
@@ -725,7 +725,7 @@ theorem simulate_union_step {pre : GDetailedTrace Sig} {sT sT' sF : GState Sig}
   subst hth
   set T := registry.theory with hT
   rcases registry.mem_textbook.mp ht.rule_mem with hA | ⟨S, hS, rfl⟩ | hP
-  · rcases (mem_rules_nil Sig).mp hA with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩
+  · rcases (mem_rules Sig).mp hA with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩
     · -- `fr`: no knowledge
       refine quiet (fun t h => ?_) (.inl hA)
       obtain ⟨C, hC, hCe⟩ := GStep.mem_conclusion.mp h

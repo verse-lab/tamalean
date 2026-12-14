@@ -176,21 +176,28 @@ theorem isKnowledge_of_linear {f : GFact Sig} (h : f.isPersistent = false) :
 
 variable (Sig)
 
+/-- **The textbook attacker's rules with the rules that take the unions `unions` apart**: the
+specification's `TextbookAttacker.rules`, then `takeApart` at each union.  A `DYModel`'s attacker
+is this list at the unions of its multiset builtin, as `Model.Builtin.attackerRules` gives them. -/
+def rulesWith (unions : List (Theories.Multiset.Symbols Sig.toGTermSignature)) :
+    List (GLawfulProtocolRule Sig) :=
+  rules Sig ++ unions.map (takeApart Sig)
+
 variable {unions : List (Theories.Multiset.Symbols Sig.toGTermSignature)}
 
-theorem apply_mem_rules (f : Sig.FunSym) : apply Sig f ∈ rules Sig unions :=
+theorem apply_mem_rulesWith (f : Sig.FunSym) : apply Sig f ∈ rulesWith Sig unions :=
   List.mem_append_left _
     (List.mem_append_right _ (List.mem_map.mpr ⟨f, Sig.funSymbols_complete f, rfl⟩))
 
-theorem takeApart_mem_rules {S : Theories.Multiset.Symbols Sig.toGTermSignature} (hS : S ∈ unions) :
-    takeApart Sig S ∈ rules Sig unions :=
+theorem takeApart_mem_rulesWith {S : Theories.Multiset.Symbols Sig.toGTermSignature}
+    (hS : S ∈ unions) : takeApart Sig S ∈ rulesWith Sig unions :=
   List.mem_append_right _ (List.mem_map.mpr ⟨S, hS, rfl⟩)
 
-/-- A rule of the textbook attacker takes no union apart (it is one of `rules Sig []`), or takes
-one of the unions apart. -/
-theorem mem_rules {lr : GLawfulProtocolRule Sig} :
-    lr ∈ rules Sig unions ↔ lr ∈ rules Sig [] ∨ ∃ S ∈ unions, lr = takeApart Sig S := by
-  simp only [rules, List.mem_append, List.map_nil, List.not_mem_nil, or_false, List.mem_map]
+/-- A rule of the textbook attacker with the unions takes no union apart (it is one of
+`rules Sig`), or takes one of the unions apart. -/
+theorem mem_rulesWith {lr : GLawfulProtocolRule Sig} :
+    lr ∈ rulesWith Sig unions ↔ lr ∈ rules Sig ∨ ∃ S ∈ unions, lr = takeApart Sig S := by
+  simp only [rulesWith, List.mem_append, List.mem_map]
   constructor
   · rintro (h | ⟨S, hS, rfl⟩)
     · exact .inl h
@@ -200,11 +207,10 @@ theorem mem_rules {lr : GLawfulProtocolRule Sig} :
     · exact .inr ⟨S, hS, rfl⟩
 
 /-- The rules of the textbook attacker that take no union apart. -/
-theorem mem_rules_nil {lr : GLawfulProtocolRule Sig} :
-    lr ∈ rules Sig [] ↔ lr = TextbookAttacker.fr Sig ∨ lr = recv Sig ∨ lr = send Sig ∨
+theorem mem_rules {lr : GLawfulProtocolRule Sig} :
+    lr ∈ rules Sig ↔ lr = TextbookAttacker.fr Sig ∨ lr = recv Sig ∨ lr = send Sig ∨
       lr = pub Sig ∨ lr = fresh Sig ∨ ∃ f, lr = apply Sig f := by
-  simp only [rules, List.map_nil, List.append_nil, List.mem_append, List.mem_cons,
-    List.not_mem_nil, or_false, List.mem_map]
+  simp only [rules, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_map]
   constructor
   · rintro (h | ⟨f, -, rfl⟩)
     · rcases h with h | h | h | h | h <;> simp [h]
@@ -259,12 +265,12 @@ theorem mem_protocolRules {registry : GRuleRegistry Sig} {lr : GLawfulProtocolRu
     lr ∈ registry.protocolRules ↔ lr ∈ registry.rules ∧ lr.role = .protocol := by
   simp [protocolRules]
 
-/-- **The textbook registry**: the textbook attacker's rules (`TextbookAttacker.rules`) for the
-union symbols of the registry's equations (`ModuloTheory.unions`), then the registry's protocol
+/-- **The textbook registry**: the textbook attacker's rules (`TextbookAttacker.rulesWith`) for
+the union symbols of the registry's equations (`ModuloTheory.unions`), then the registry's protocol
 rules.  Its attacker applies every function symbol, so its flag `constructorOnly` is `false`.  Its
 normalizer is the registry's (the instance after this namespace). -/
 def textbook (registry : GRuleRegistry Sig) [ModuloTheory registry] : GRuleRegistry Sig where
-  rules := TextbookAttacker.rules Sig (ModuloTheory.unions registry) ++ registry.protocolRules
+  rules := TextbookAttacker.rulesWith Sig (ModuloTheory.unions registry) ++ registry.protocolRules
   constructorOnly := false
   constructorOnly_sound := fun h => absurd h Bool.false_ne_true
 
@@ -272,35 +278,36 @@ variable (registry : GRuleRegistry Sig) [ModuloTheory registry]
 
 @[simp] theorem textbook_rules :
     registry.textbook.rules =
-      TextbookAttacker.rules Sig (ModuloTheory.unions registry) ++ registry.protocolRules := rfl
+      TextbookAttacker.rulesWith Sig (ModuloTheory.unions registry) ++ registry.protocolRules :=
+    rfl
 
 /-- A rule of the textbook registry is a rule of the textbook attacker that takes no union apart,
 the rule that takes a union of the equations apart, or a protocol rule of the registry. -/
 theorem mem_textbook {lr : GLawfulProtocolRule Sig} :
     lr ∈ registry.textbook.rules ↔
-      lr ∈ TextbookAttacker.rules Sig [] ∨
+      lr ∈ TextbookAttacker.rules Sig ∨
         (∃ S ∈ ModuloTheory.unions registry, lr = TextbookAttacker.takeApart Sig S) ∨
         (lr ∈ registry.rules ∧ lr.role = .protocol) := by
   rw [textbook_rules, List.mem_append,
-    TextbookAttacker.mem_rules Sig (unions := ModuloTheory.unions registry), mem_protocolRules,
+    TextbookAttacker.mem_rulesWith Sig (unions := ModuloTheory.unions registry), mem_protocolRules,
     or_assoc]
 
 theorem apply_mem_textbook (f : Sig.FunSym) :
     TextbookAttacker.apply Sig f ∈ registry.textbook.rules :=
-  List.mem_append_left _ (TextbookAttacker.apply_mem_rules Sig f)
+  List.mem_append_left _ (TextbookAttacker.apply_mem_rulesWith Sig f)
 
 theorem takeApart_mem_textbook
     {S : Tamalean.Spec.Theories.Multiset.Symbols Sig.toGTermSignature}
     (hS : S ∈ ModuloTheory.unions registry) :
     TextbookAttacker.takeApart Sig S ∈ registry.textbook.rules :=
-  List.mem_append_left _ (TextbookAttacker.takeApart_mem_rules Sig hS)
+  List.mem_append_left _ (TextbookAttacker.takeApart_mem_rulesWith Sig hS)
 
 theorem attacker_mem_textbook {lr : GLawfulProtocolRule Sig}
     (h : lr = TextbookAttacker.fr Sig ∨ lr = TextbookAttacker.recv Sig ∨
       lr = TextbookAttacker.send Sig ∨ lr = TextbookAttacker.pub Sig ∨
       lr = TextbookAttacker.fresh Sig) : lr ∈ registry.textbook.rules := by
   refine List.mem_append_left _
-    ((TextbookAttacker.mem_rules Sig).mpr (.inl ((TextbookAttacker.mem_rules_nil Sig).mpr ?_)))
+    ((TextbookAttacker.mem_rulesWith Sig).mpr (.inl ((TextbookAttacker.mem_rules Sig).mpr ?_)))
   rcases h with h | h | h | h | h
   · exact .inl h
   · exact .inr (.inl h)
