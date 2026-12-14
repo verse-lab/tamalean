@@ -35,7 +35,8 @@ def dhrSig : GTermSignature where
     | .exp => "exp" | .neutral => "DH_neutral" | .h => "h"
   funSymbols := [.add, .neg, .zero, .mult, .one, .exp, .neutral, .h]
 
-def syms : Symbols dhrSig := ⟨.add, .neg, .zero, .mult, .one, .exp, .neutral, by decide⟩
+def syms : Symbols dhrSig :=
+  ⟨.add, .neg, .zero, .mult, .one, .exp, .neutral, by decide, by decide⟩
 
 abbrev T : Type := GTerm dhrSig
 

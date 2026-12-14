@@ -14,13 +14,16 @@ namespace Tamalean.Spec.Theories.Xor
 
 open GTermPattern (x)
 
-/-- The two symbols of xor: the binary `xor` and its unit `zero`, a 0-ary function symbol.  A
-model names them in its xor builtin (`Model.Builtin.xor`). -/
+/-- The two symbols of xor: the binary `xor` and its unit `zero`, a 0-ary function symbol, and
+their arities (`by decide` at a concrete signature).  A model names them in its xor builtin
+(`Model.Builtin.xor`). -/
 structure Symbols (TSig : GTermSignature) where
   /-- exclusive or, binary, associative-commutative -/
   xor : TSig.FunSym
   /-- the unit of `xor`, 0-ary -/
   zero : TSig.FunSym
+  /-- each symbol has its arity in Tamarin's builtin `xor` -/
+  arities : [xor, zero].map TSig.funArity = [2, 0]
 
 /-- The xor equations besides AC: `x ⊕ 0 = x` and `x ⊕ x = 0`.
 Only part of the theory: the theory, `Xor.eqs`, adds AC. -/

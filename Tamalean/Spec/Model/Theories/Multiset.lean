@@ -21,8 +21,8 @@ it. -/
 structure Symbols (TSig : GTermSignature) where
   /-- the union -/
   mun : TSig.FunSym
-  /-- it is binary -/
-  arity : TSig.funArity mun = 2
+  /-- the union has its arity in Tamarin's builtin `multiset` -/
+  arities : [mun].map TSig.funArity = [2]
 
 /-- **The multiset theory**: AC for the union. -/
 def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=

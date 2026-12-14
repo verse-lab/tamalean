@@ -51,7 +51,7 @@ example : groundRules.equations =
 example : protocolSig.isDestructor Fun.verify = false := rfl
 example : protocolSig.isDestructor Fun.«true» = false := rfl
 example : theorySymbols
-    = ⟨Fun.exp, Fun.mult, Fun.inv, Fun.one, Fun.DH_neutral, by decide⟩ := rfl
+    = ⟨Fun.exp, Fun.mult, Fun.inv, Fun.one, Fun.DH_neutral, by decide, by decide⟩ := rfl
 example : Alice_recvAndSendRule.valid .protocol = true := rfl
 example : Bob_recvAndSendRule.valid .protocol = true := rfl
 

@@ -15,8 +15,8 @@ namespace Tamalean.Spec.Theories.DHMonoid
 
 open GTermPattern (x y z)
 
-/-- The four symbols of the DH monoid, and their distinctness (`by decide` at a concrete
-signature). -/
+/-- The four symbols of the DH monoid, their distinctness and their arities (`by decide` at a
+concrete signature). -/
 structure Symbols (TSig : GTermSignature) where
   /-- exponentiation, binary -/
   exp : TSig.FunSym
@@ -28,6 +28,8 @@ structure Symbols (TSig : GTermSignature) where
   neutral : TSig.FunSym
   /-- the four symbols are pairwise distinct -/
   distinct : [exp, mult, one, neutral].Nodup
+  /-- each symbol has its arity in Tamarin's builtin `diffie-hellman` -/
+  arities : [exp, mult, one, neutral].map TSig.funArity = [2, 2, 0, 0]
 
 /-- The four inverse-free rules of Tamarin's DH theory, read as equations.
 Only part of the theory: the theory, `DHMonoid.eqs`, adds AC. -/

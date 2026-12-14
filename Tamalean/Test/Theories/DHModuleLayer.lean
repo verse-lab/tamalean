@@ -42,7 +42,8 @@ def sig : GTermSignature where
     | .sdec => "sdec"
   funSymbols := [.add, .neg, .zero, .mult, .one, .exp, .neutral, .gmult, .senc, .sdec]
 
-def syms : Symbols sig := ⟨.add, .neg, .zero, .mult, .one, .exp, .neutral, .gmult, by decide⟩
+def syms : Symbols sig :=
+  ⟨.add, .neg, .zero, .mult, .one, .exp, .neutral, .gmult, by decide, by decide⟩
 
 /-- `sdec(senc(x, y), y) = x`. -/
 def sdecRule : GRewriteRule sig :=

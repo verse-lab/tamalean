@@ -50,7 +50,7 @@ open Tamalean.Core Tamalean.Examples.DH.Dh
 
 /-- The symbols of Tamarin's DH theory, as this model names them. -/
 @[expose] def dhSyms : Tamalean.Spec.Theories.DHGroup.Symbols protocolSig.toGTermSignature :=
-  ⟨Fun.exp, Fun.mult, Fun.inv, Fun.one, Fun.DH_neutral, by decide⟩
+  ⟨Fun.exp, Fun.mult, Fun.inv, Fun.one, Fun.DH_neutral, by decide, by decide⟩
 
 /-- **The equational theory the statements below mention**: all of `dh.spthy`'s.  That is
 Tamarin's `diffie-hellman` (AC multiplication of exponents together with Lankford's thirteen

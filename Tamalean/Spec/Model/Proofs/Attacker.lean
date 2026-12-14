@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Spec.Model.Rule
 public import Tamalean.Spec.Model.Theories.Multiset
+public import Tamalean.Spec.Model.Proofs.Theories.Multiset
 public import Tamalean.Spec.Model.Proofs.Pattern
 
 /-!
@@ -51,7 +52,7 @@ theorem takeApart_valid (Sig : GProtocolSignature)
        actions := []
        conclusions := [.K (.metaVar ⟨0⟩)] } : GProtocolRule Sig).valid .attacker = true := by
   simp [GProtocolRule.valid, GProtocolRule.wellScoped, GProtocolRule.metas,
-    GProtocolRule.wellFormed, S.arity]
+    GProtocolRule.wellFormed, S.arity_mun]
 
 end TextbookAttacker
 

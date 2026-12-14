@@ -75,7 +75,7 @@ example : protocolSig.funSymbols.take 8 =
     [.add, .neg, .DH_zero, .mult, .one, .exp, .DH_neutral, .gmult] := rfl
 
 example : theorySymbols =
-    ⟨.add, .neg, .DH_zero, .mult, .one, .exp, .DH_neutral, .gmult, by decide⟩ := rfl
+    ⟨.add, .neg, .DH_zero, .mult, .one, .exp, .DH_neutral, .gmult, by decide, by decide⟩ := rfl
 
 /-- The module's additive zero is written `DH_zero`, which names its symbol too, and `zero` names
 none of the model's symbols: the module's zero does not clash with xor's `zero`. -/

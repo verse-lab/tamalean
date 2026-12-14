@@ -43,12 +43,28 @@ open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 
 variable {TSig : GTermSignature}
 
-/-- The xor equations over the symbols `xr` and `zr`, as the engine writes them: the theory's
-equations (`Theories.Xor.eqs`). -/
-abbrev xorEqs (xr zr : TSig.FunSym) : Equations TSig := eqs ⟨xr, zr⟩
+open Tamalean.Spec.GTermPattern (x) in
+/-- The xor equations besides AC over the symbols `xr` and `zr`, as the engine writes them:
+`x ⊕ 0 = x` and `x ⊕ x = 0`, the theory's (`eqsWithoutAC_eq_xorRules`).  The engine reads the
+two symbols at any arity, so it writes the equations out instead of building the theory's
+`Symbols`, which hold the symbols' arities. -/
+abbrev xorRules (xr zr : TSig.FunSym) : Equations TSig :=
+  [ (.func xr [x, .func zr []], x),
+    (.func xr [x, x], .func zr []) ]
 
-/-- The xor equations besides AC over the symbols `xr` and `zr`, as the engine writes them. -/
-abbrev xorRules (xr zr : TSig.FunSym) : Equations TSig := eqsWithoutAC ⟨xr, zr⟩
+/-- The xor equations over the symbols `xr` and `zr`, as the engine writes them: AC for `xr`, then
+`xorRules`, the theory's equations (`eqs_eq_xorEqs`). -/
+abbrev xorEqs (xr zr : TSig.FunSym) : Equations TSig :=
+  Tamalean.Spec.Theories.AC.equations xr ++ xorRules xr zr
+
+/-- At the symbols of the theory, the engine's xor equations are the theory's
+(`Theories.Xor.eqs`). -/
+theorem eqs_eq_xorEqs (S : Symbols TSig) : eqs S = xorEqs S.xor S.zero := rfl
+
+/-- At the symbols of the theory, the engine's xor equations besides AC are the theory's
+(`Theories.Xor.eqsWithoutAC`). -/
+theorem eqsWithoutAC_eq_xorRules (S : Symbols TSig) : eqsWithoutAC S = xorRules S.xor S.zero :=
+  rfl
 
 /-- The xor equations in the form of the engine's AC declarations. -/
 theorem xorEqs_eq (xr zr : TSig.FunSym) :

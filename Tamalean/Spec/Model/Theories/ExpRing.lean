@@ -14,8 +14,8 @@ namespace Tamalean.Spec.Theories.ExpRing
 
 open GTermPattern (x y z)
 
-/-- The five symbols of the exponent ring, and their distinctness (`by decide` at a concrete
-signature). -/
+/-- The five symbols of the exponent ring, their distinctness and their arities (`by decide` at
+a concrete signature). -/
 structure Symbols (TSig : GTermSignature) where
   /-- addition, binary, associative-commutative -/
   add : TSig.FunSym
@@ -29,6 +29,8 @@ structure Symbols (TSig : GTermSignature) where
   one : TSig.FunSym
   /-- the five symbols are pairwise distinct -/
   distinct : [add, neg, zero, mult, one].Nodup
+  /-- each symbol has its arity in the builtin `diffie-hellman-additive` -/
+  arities : [add, neg, zero, mult, one].map TSig.funArity = [2, 1, 0, 2, 0]
 
 /-- The four rules of a commutative ring besides AC.
 Only part of the theory: the theory, `ExpRing.eqs`, adds AC. -/

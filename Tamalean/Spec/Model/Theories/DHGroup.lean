@@ -14,8 +14,8 @@ namespace Tamalean.Spec.Theories.DHGroup
 
 open GTermPattern (x y z)
 
-/-- The five symbols of the DH group, and their distinctness (`by decide` at a concrete
-signature). -/
+/-- The five symbols of the DH group, their distinctness and their arities (`by decide` at a
+concrete signature). -/
 structure Symbols (TSig : GTermSignature) where
   /-- exponentiation, binary -/
   exp : TSig.FunSym
@@ -29,6 +29,8 @@ structure Symbols (TSig : GTermSignature) where
   neutral : TSig.FunSym
   /-- the five symbols are pairwise distinct -/
   distinct : [exp, mult, inv, one, neutral].Nodup
+  /-- each symbol has its arity in Tamarin's builtin `diffie-hellman` -/
+  arities : [exp, mult, inv, one, neutral].map TSig.funArity = [2, 2, 1, 0, 0]
 
 /-- Tamarin's thirteen DH rules, read as equations.
 Only part of the theory: the theory, `DHGroup.eqs`, adds AC. -/
