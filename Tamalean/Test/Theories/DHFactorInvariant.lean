@@ -276,8 +276,8 @@ private def nk : Term := .func .mult [n, k]
 
 /-- The attacker receives `~n` and `~k` and coerces both… -/
 def received : List (GLawfulProtocolRule S × S.TermValuation) :=
-  [(AttackerRules.fr S, vals [n]),
-   (AttackerRules.fr S, vals [k]),
+  [(TextbookAttacker.fr S, vals [n]),
+   (TextbookAttacker.fr S, vals [k]),
    (Leak, vals [n, k]),
    (AttackerRules.irecv S, vals [n]),
    (AttackerRules.coerce S, vals [n]),
@@ -345,7 +345,7 @@ private def aib : Term := .func .mult [a, ib]
 
 /-- The attacker receives `~a` and sends it back… -/
 def received : List (GLawfulProtocolRule S × S.TermValuation) :=
-  [(AttackerRules.fr S, vals [a]),
+  [(TextbookAttacker.fr S, vals [a]),
    (Leak, vals [a]),
    (AttackerRules.irecv S, vals [a]),
    (AttackerRules.coerce S, vals [a]),
@@ -398,8 +398,8 @@ def gab : Term := .func .exp [.const "g", ab]
 
 /-- The attacker receives `'g'^(~a*~b)` and sends it back… -/
 def received : List (GLawfulProtocolRule S × S.TermValuation) :=
-  [(AttackerRules.fr S, vals [a]),
-   (AttackerRules.fr S, vals [b]),
+  [(TextbookAttacker.fr S, vals [a]),
+   (TextbookAttacker.fr S, vals [b]),
    (Leak, vals [a, b]),
    (AttackerRules.irecv S, vals [gab]),
    (AttackerRules.coerce S, vals [gab]),
@@ -460,7 +460,7 @@ def pair : Term := .func .pair [c, ab]
 
 /-- The attacker receives `~c` and sends it back… -/
 def received : List (GLawfulProtocolRule S × S.TermValuation) :=
-  [(AttackerRules.fr S, vals [c]),
+  [(TextbookAttacker.fr S, vals [c]),
    (Leak, vals [c]),
    (AttackerRules.irecv S, vals [c]),
    (AttackerRules.coerce S, vals [c]),
@@ -553,8 +553,8 @@ def y : Term := .fresh 1
 private def xy : Term := .func .mult [x, y]
 
 private def generated : List (GLawfulProtocolRule S × S.TermValuation) :=
-  [(AttackerRules.fr S, vals [x]),
-   (AttackerRules.fr S, vals [y])]
+  [(TextbookAttacker.fr S, vals [x]),
+   (TextbookAttacker.fr S, vals [y])]
 
 /-- The rule sends the product of two names it has just generated. -/
 private def names : GLawfulProtocolRule S × S.TermValuation :=
@@ -640,8 +640,8 @@ def pair : Term := .func .pair [a, b]
 
 /-- The attacker receives the pair `<~a, ~b>` and sends it back, without taking it apart… -/
 def received : List (GLawfulProtocolRule S × S.TermValuation) :=
-  [(AttackerRules.fr S, vals [a]),
-   (AttackerRules.fr S, vals [b]),
+  [(TextbookAttacker.fr S, vals [a]),
+   (TextbookAttacker.fr S, vals [b]),
    (Leak, vals [a, b]),
    (AttackerRules.irecv S, vals [pair]),
    (AttackerRules.coerce S, vals [pair]),
@@ -706,8 +706,8 @@ def y : Term := .fresh 1
 private def xy : Term := .func .mult [x, y]
 
 private def injected : List (GLawfulProtocolRule S × S.TermValuation) :=
-  [(AttackerRules.fr S, vals [x]),
-   (AttackerRules.fr S, vals [y]),
+  [(TextbookAttacker.fr S, vals [x]),
+   (TextbookAttacker.fr S, vals [y]),
    (inject, vals [x]),
    (inject, vals [y])]
 

@@ -141,7 +141,7 @@ example : admits theorySymbols .exp 0 ga [b] = true ∧ admits theorySymbols .ex
 
 /-- The attacker receives the three names and `'g'^~a`, and coerces `~a` and `~b`. -/
 def received : List (GLawfulProtocolRule S × S.TermValuation) :=
-  [(AttackerRules.fr S, vals [a]), (AttackerRules.fr S, vals [b]), (AttackerRules.fr S, vals [h]),
+  [(TextbookAttacker.fr S, vals [a]), (TextbookAttacker.fr S, vals [b]), (TextbookAttacker.fr S, vals [h]),
    (Leak, vals [a, b, h]),
    (AttackerRules.irecv S, vals [a]), (AttackerRules.irecv S, vals [b]),
    (AttackerRules.irecv S, vals [h]), (AttackerRules.irecv S, vals [ga]),
@@ -582,8 +582,8 @@ cancel, `ku_exp(·, inv(~e))` and `ku_exp(·, inv(~f))`; builds `~w*inv(~c)` fro
 `~c` of its own; and takes `d_exp_0(~h, ~w*inv(~c))` and `d_exp_0(·, ~c)`, which conclude
 `~h^~w`. -/
 private def cancelling : GDetailedTrace S := registry.traceOf
-  [(AttackerRules.fr S, vals [w]), (AttackerRules.fr S, vals [h]), (AttackerRules.fr S, vals [e]),
-   (AttackerRules.fr S, vals [f]), (AttackerRules.fr S, vals [c]),
+  [(TextbookAttacker.fr S, vals [w]), (TextbookAttacker.fr S, vals [h]), (TextbookAttacker.fr S, vals [e]),
+   (TextbookAttacker.fr S, vals [f]), (TextbookAttacker.fr S, vals [c]),
    (Leak, vals [w, h, e, f]),
    (AttackerRules.irecv S, vals [B]), (AttackerRules.irecv S, vals [h]),
    (AttackerRules.irecv S, vals [e]), (AttackerRules.irecv S, vals [f]),
@@ -665,7 +665,7 @@ example : (rule "kd_dec").rule.toString = "kd_dec: [KD(enc(g(?0), ?1)), KU(?1)] 
 knowledge by two rules Tamarin does not have (`d_mult_0(~k, inv(~k))` concludes `KD(one)`, and
 `d_exp_1(enc(g(~s), ~k), one)` concludes `KD` of the ciphertext), and decrypts it. -/
 private def deep : GDetailedTrace S := registry.traceOf
-  [(AttackerRules.fr S, vals [s]), (AttackerRules.fr S, vals [k]),
+  [(TextbookAttacker.fr S, vals [s]), (TextbookAttacker.fr S, vals [k]),
    (Leak, vals [s, k]),
    (AttackerRules.irecv S, vals [gs]), (AttackerRules.irecv S, vals [k]),
    (AttackerRules.coerce S, vals [gs]), (AttackerRules.coerce S, vals [k]),
@@ -730,7 +730,7 @@ example : unrestrictedRules theorySymbols registry = ["Leak"] := by decide +kern
 /-- The attacker receives `~a*~b`, `~b` and `~h`, and takes `d_exp_0(~h, ~a*~b)` and
 `d_exp_0(~h^(~a*~b), inv(~b))`, which conclude `~h^~a`. -/
 private def regress : GDetailedTrace S := registry.traceOf
-  [(AttackerRules.fr S, vals [a]), (AttackerRules.fr S, vals [b]), (AttackerRules.fr S, vals [h]),
+  [(TextbookAttacker.fr S, vals [a]), (TextbookAttacker.fr S, vals [b]), (TextbookAttacker.fr S, vals [h]),
    (Leak, vals [a, b, h]),
    (AttackerRules.irecv S, vals [ab]), (AttackerRules.irecv S, vals [b]),
    (AttackerRules.irecv S, vals [h]),
@@ -795,8 +795,8 @@ example : unrestrictedRules theorySymbols registry = ["Leak"] := by decide +kern
 /-- The attacker obtains the product `~a*~b` from the output `(~a*~b)^(~k*~l)` by two
 constructions that cancel, and takes the two exponentiations of `Product.regress`. -/
 private def regress : GDetailedTrace S := registry.traceOf
-  [(AttackerRules.fr S, vals [a]), (AttackerRules.fr S, vals [b]), (AttackerRules.fr S, vals [h]),
-   (AttackerRules.fr S, vals [k]), (AttackerRules.fr S, vals [l]),
+  [(TextbookAttacker.fr S, vals [a]), (TextbookAttacker.fr S, vals [b]), (TextbookAttacker.fr S, vals [h]),
+   (TextbookAttacker.fr S, vals [k]), (TextbookAttacker.fr S, vals [l]),
    (Leak, vals [a, b, h, k, l]),
    (AttackerRules.irecv S, vals [B]), (AttackerRules.irecv S, vals [b]),
    (AttackerRules.irecv S, vals [h]), (AttackerRules.irecv S, vals [k]),

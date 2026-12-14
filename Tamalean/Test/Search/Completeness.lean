@@ -3041,7 +3041,7 @@ private theorem nameCollapsePairB_of_coerced {argwise : Sig.FunSym → Bool} {a 
             not_and]
           intro g _ _ hg
           have := congrArg GProtocolRule.actions (hc ▸ hg)
-          simp [AttackerRules.coerce, AttackerRules.kuApplyRule, AttackerRules.x] at this
+          simp [AttackerRules.coerce, AttackerRules.kuApplyRule, TextbookAttacker.x] at this
       | _ => rfl
   | _ => rfl
 

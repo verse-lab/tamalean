@@ -139,7 +139,7 @@ generates: the two nodes are equated parameter by parameter (`nodeEq`), and from
 search reads the younger step's agents `?7`, `?5` as the older step's `?0`, `?2`. -/
 private def merged : Ctx S :=
   [Constraint.eqIdx ⟨4⟩ ⟨10⟩, .node ⟨10⟩ ⟨registerPsk, [mv 3, mv 7, mv 5]⟩,
-   .node ⟨4⟩ ⟨registerPsk, [mv 3, mv 0, mv 2]⟩, .node ⟨2⟩ ⟨AttackerRules.fr S, [mv 3]⟩,
+   .node ⟨4⟩ ⟨registerPsk, [mv 3, mv 0, mv 2]⟩, .node ⟨2⟩ ⟨TextbookAttacker.fr S, [mv 3]⟩,
    .edge ⟨2⟩ 0 ⟨10⟩ 0, .edge ⟨2⟩ 0 ⟨4⟩ 0]
 
 #guard accepted merged == [("nodeEq", 1)]

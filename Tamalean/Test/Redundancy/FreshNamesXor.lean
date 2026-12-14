@@ -151,7 +151,7 @@ example : (registry.replayFrom initialState (criteria.eliminate clear)).isSome =
 /-- The protocol sends `<~n, 'c'>`; the attacker receives it, projects `'c'`, coerces it and
 sends it. -/
 private def pair : GDetailedTrace S := registry.traceOf
-  [(AttackerRules.fr S, vals [n]), (Pair, vals [n]), (AttackerRules.irecv S, vals [nc]),
+  [(TextbookAttacker.fr S, vals [n]), (Pair, vals [n]), (AttackerRules.irecv S, vals [nc]),
    (AttackerRules.kdApply S sndAxiom, vals [n, c]), (AttackerRules.coerce S, vals [c]),
    (AttackerRules.isend S, vals [c])]
 
@@ -172,7 +172,7 @@ example : (registry.replayFrom initialState (criteria.eliminate pair)).isSome = 
 /-- The protocol sends `~n ⊕ 'c'` and `~n`; the attacker receives both, coerces the name, takes
 `d_xor_0(~n ⊕ 'c', ~n)`, which concludes `KD('c')`, coerces it and sends it. -/
 def dxor : GDetailedTrace S := registry.traceOf
-  [(AttackerRules.fr S, vals [n]), (Pad, vals [n]), (AttackerRules.irecv S, vals [pad]),
+  [(TextbookAttacker.fr S, vals [n]), (Pad, vals [n]), (AttackerRules.irecv S, vals [pad]),
    (AttackerRules.irecv S, vals [n]), (AttackerRules.coerce S, vals [n]),
    (AttackerRules.kdTheory S .xor 0 (by decide), vals [pad, n]),
    (AttackerRules.coerce S, vals [c]), (AttackerRules.isend S, vals [c])]
@@ -209,8 +209,8 @@ theorem eliminate_dxor : registry.ValidTrace (criteria.eliminate dxor) ∧
 `~a` and `~b`, then receives it, and receives `~b ⊕ ~c` too, which it coerces; it takes
 `d_xor_0(~a ⊕ ~b, ~b ⊕ ~c)`, which concludes `KD(~a ⊕ ~c)`, coerces it and sends it. -/
 def built : GDetailedTrace S := registry.traceOf
-  [(AttackerRules.fr S, vals [a]), (AttackerRules.fr S, vals [b]),
-   (AttackerRules.fr S, vals [cc]), (Three, vals [a, b, cc]),
+  [(TextbookAttacker.fr S, vals [a]), (TextbookAttacker.fr S, vals [b]),
+   (TextbookAttacker.fr S, vals [cc]), (Three, vals [a, b, cc]),
    (AttackerRules.irecv S, vals [a]), (AttackerRules.coerce S, vals [a]),
    (AttackerRules.irecv S, vals [b]), (AttackerRules.coerce S, vals [b]),
    (AttackerRules.kuApply S .xor (by decide), vals [a, b]),

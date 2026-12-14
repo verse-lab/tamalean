@@ -66,7 +66,7 @@ theorem GRuleRegistry.frFromFresh_of_default {registry : GRuleRegistry Sig}
       or_false] at hlr
     rcases hlr with (((hlr | hlr) | hlr) | hlr) | hlr
     · rcases hlr with h | h | h | h | h | h | h <;> subst h
-      · simp only [AttackerRules.fr, List.mem_singleton, GFactPattern.Fr.injEq,
+      · simp only [TextbookAttacker.fr, List.mem_singleton, GFactPattern.Fr.injEq,
           GActionPattern.Fresh.injEq, or_self] at hp
         subst hp
         exact ⟨rfl, rfl, rfl, List.mem_singleton_self _⟩

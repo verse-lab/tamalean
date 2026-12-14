@@ -646,23 +646,23 @@ theorem SolvedLaid.prefix_fr (h : SolvedLaid registry X cert) {r : Nat} (hr : r 
   have hp : p < (prefixSteps registry X cert).length := by
     simpa [prefixSteps, prefixOf] using List.idxOf_lt_length_of_mem hn
   have hpre : (prefixSteps registry X cert)[p]? =
-      some ⟨ruleIndex registry (decide <| · = AttackerRules.fr Sig), [.fresh n]⟩ := by
+      some ⟨ruleIndex registry (decide <| · = TextbookAttacker.fr Sig), [.fresh n]⟩ := by
     simp [prefixSteps, prefixOf, p, List.getElem?_map,
       List.getElem?_eq_getElem (List.idxOf_lt_length_of_mem hn), List.getElem_idxOf]
   have htr : (laidTrace registry X cert)[p]? =
-      some ⟨ruleIndex registry (decide <| · = AttackerRules.fr Sig), [.fresh n]⟩ := by
+      some ⟨ruleIndex registry (decide <| · = TextbookAttacker.fr Sig), [.fresh n]⟩ := by
     rw [laidTrace_eq, List.getElem?_append_left hp, hpre]
   obtain ⟨R, hR⟩ := Option.isSome_iff_exists.mp (h.rules _ (List.mem_of_getElem? htr))
-  have hRfr : R = AttackerRules.fr Sig := by simpa using ruleIndex_spec hR
+  have hRfr : R = TextbookAttacker.fr Sig := by simpa using ruleIndex_spec hR
   subst hRfr
   have hst : stepRuleAt? registry (laidTrace registry X cert) p =
-      some (AttackerRules.fr Sig, ⟨ruleIndex registry (decide <| · = AttackerRules.fr Sig),
+      some (TextbookAttacker.fr Sig, ⟨ruleIndex registry (decide <| · = TextbookAttacker.fr Sig),
         [.fresh n]⟩) := by
     simp [stepRuleAt?, htr, hR]
   refine ⟨p, hp, ?_⟩
   rw [h.conclusion?_eq hst]
   obtain ⟨hfr, -⟩ := registry.theory.atomsFixed
-  simp [conclusionsOf, AttackerRules.fr, GFactPattern.evalT, GFactPattern.eval,
+  simp [conclusionsOf, TextbookAttacker.fr, GFactPattern.evalT, GFactPattern.eval,
     registry.theory.normFact_eq, GFact.mapTerms, StepD.valuation, hfr]
 
 /-- **The premises of the attacker's derivation of a term**, at the position of a class whose
@@ -809,18 +809,18 @@ theorem SolvedLaid.genFresh_alone (h : SolvedLaid registry X cert)
           refine List.mem_flatMap.mpr ⟨st, hcopy, ?_⟩
           rw [← hsteq, hR₀, hsteq]
           rw [hfrR] at hC ⊢
-          simp only [stepView, AttackerRules.fr, List.map_cons, List.map_nil,
+          simp only [stepView, TextbookAttacker.fr, List.map_cons, List.map_nil,
             List.filterMap_cons, List.filterMap_nil]
           cases k with
           | zero =>
-              have hcx : c = AttackerRules.x := by simpa [AttackerRules.fr] using hC.symm
+              have hcx : c = TextbookAttacker.x := by simpa [TextbookAttacker.fr] using hC.symm
               subst hcx
               simp only [GFactPattern.evalT, GFactPattern.eval, registry.theory.normFact_eq,
                 GFact.mapTerms, GFact.Fr.injEq] at hCv
               simp only [GActionPattern.evalT, GActionPattern.eval,
                 registry.theory.normAction_eq, GAction.mapTerms, List.mem_singleton]
               exact hCv.symm
-          | succ k => simp [AttackerRules.fr] at hC
+          | succ k => simp [TextbookAttacker.fr] at hC
         rw [List.contains_iff_mem.mpr hname] at htaken
         cases htaken
     | _ =>

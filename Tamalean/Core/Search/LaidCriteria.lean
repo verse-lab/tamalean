@@ -208,7 +208,7 @@ theorem SolvedLaid.position_cases (h : SolvedLaid registry X cert) (hK : registr
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).loggedN = [])
     {j : Nat} {R : GLawfulProtocolRule Sig} {st : StepD Sig}
     (hj : stepRuleAt? registry (laidTrace registry X cert) j = some (R, st)) :
-    R = AttackerRules.fr Sig ∨
+    R = TextbookAttacker.fr Sig ∨
       (∃ s n, Constraint.node s n ∈ X ∧ (laidRealization registry X cert).iv s = j ∧
         R = n.rule ∧ ∀ x ∈ n.rule.rule.params, registry.theory.normTerm (st.valuation x) =
           registry.theory.normTerm ((n.σ x).eval (valuation registry X))) ∨
@@ -355,7 +355,7 @@ theorem SolvedLaid.ku_observed (h : SolvedLaid registry X cert) (hK : registry.t
     rw [h.labelsD_getElem?, hj]; rfl
   rcases h.position_cases hK hL hfaith hau hm hj with rfl | ⟨s, n, hn, hiv, rfl, -⟩ |
       ⟨u, s₀, t₀, hs₀, hiv, ht₀, rfl, -⟩
-  · simp [conclusionsOf, AttackerRules.fr, GFactPattern.evalT, GFactPattern.eval,
+  · simp [conclusionsOf, TextbookAttacker.fr, GFactPattern.evalT, GFactPattern.eval,
       registry.theory.normFact_eq, GFact.mapTerms] at ht
   · rw [← hiv] at hl
     obtain ⟨C, hC, hCv⟩ := h.observed_of_node hau hn hl hlab
@@ -501,7 +501,7 @@ theorem SolvedLaid.kd_consumed (h : SolvedLaid registry X cert) (hK : registry.t
   rcases h.position_cases hK hL hfaith hau hm
     hj with rfl | ⟨s, n, hn, hiv, rfl, -⟩ |
       ⟨u, s₀, t₀, -, -, -, rfl, hR⟩
-  · simp [conclusionsOf, AttackerRules.fr, GFactPattern.evalT, GFactPattern.eval,
+  · simp [conclusionsOf, TextbookAttacker.fr, GFactPattern.evalT, GFactPattern.eval,
       registry.theory.normFact_eq, GFact.mapTerms] at ht
   · -- the rule concludes a `KD`: it logs nothing and concludes nothing else
     have hkd : DeconstructionFirst.concludesKD n.rule.rule = true := by
@@ -1130,25 +1130,25 @@ theorem SolvedLaid.noTransparentCoerce_or_collapsed (h : SolvedLaid registry X c
         rcases h.position_cases hK hL hfaith hau hm hst with hfr | ⟨s, n, hn, -, hR, hag⟩ |
             ⟨u, s₀, t₀, -, -, -, rfl, hR⟩
         · exact absurd (congrArg (fun r => r.rule.name) hfr) (by
-            simp [AttackerRules.fr, AttackerRules.coerce])
+            simp [TextbookAttacker.fr, AttackerRules.coerce])
         · -- the node's `KU` is of its premise's term
-          have hx : AttackerRules.x_id ∈ n.rule.rule.params := by
+          have hx : TextbookAttacker.x_id ∈ n.rule.rule.params := by
             rw [← hR]; simp [AttackerRules.coerce]
-          have hft : GFact.KU t = (GFactPattern.KU (n.σ AttackerRules.x_id)).evalT registry.theory
+          have hft : GFact.KU t = (GFactPattern.KU (n.σ TextbookAttacker.x_id)).evalT registry.theory
               (valuation registry X) := by
-            have hc : GFact.KU t = (GFactPattern.KU AttackerRules.x).evalT registry.theory
+            have hc : GFact.KU t = (GFactPattern.KU TextbookAttacker.x).evalT registry.theory
                 st.valuation := by
               simpa [stepView, conclusionsOf, AttackerRules.coerce] using hf
-            rw [hc, evalT_of_node (registry := registry) (X := X) (n := n) (P := .KU AttackerRules.x)
+            rw [hc, evalT_of_node (registry := registry) (X := X) (n := n) (P := .KU TextbookAttacker.x)
               (by simpa using hx) (fun y hy => hag y hy)]
             rfl
           simp only [GFactPattern.evalT, GFactPattern.eval, registry.theory.normFact_eq,
             GFact.mapTerms, GFact.KU.injEq] at hft
           -- its premise, recorded at its slot
-          have hl : n.premise? 0 = some (.KD (n.σ AttackerRules.x_id)) := by
+          have hl : n.premise? 0 = some (.KD (n.σ TextbookAttacker.x_id)) := by
             simp [Checker.Node.premise?, ← hR, AttackerRules.coerce, GFactPattern.subst]
           have htv : transparentB D.transparent (registry.theory.normTerm
-              ((n.σ AttackerRules.x_id).eval (valuation registry X))) = true := by
+              ((n.σ TextbookAttacker.x_id).eval (valuation registry X))) = true := by
             rw [← hft]; exact htt
           rw [eval_valuation_leaf] at hft
           obtain ⟨hfr, hcn⟩ := registry.theory.atomsFixed
@@ -1156,7 +1156,7 @@ theorem SolvedLaid.noTransparentCoerce_or_collapsed (h : SolvedLaid registry X c
           cases t with
           | func f args =>
               cases hres : resolveN (ctxDefs registry.theory (readCtx X))
-                  ((ctxDefs registry.theory (readCtx X)).length + 1) (n.σ AttackerRules.x_id) with
+                  ((ctxDefs registry.theory (readCtx X)).length + 1) (n.σ TextbookAttacker.x_id) with
               | metaVar m =>
                   rw [hres, GTermPattern.eval] at hft
                   rcases openNames_cases registry X m with ⟨c, hc⟩ | hc <;>
@@ -1165,7 +1165,7 @@ theorem SolvedLaid.noTransparentCoerce_or_collapsed (h : SolvedLaid registry X c
               | const c => rw [hres] at hft; simp [GTermPattern.eval, hcn] at hft
               | func g ps =>
               cases hg : registry.theory.argwise g
-              · exact hcol ⟨s, n, n.σ AttackerRules.x_id, g, ps, hn, hR.symm, hl, hres, hg, htv⟩
+              · exact hcol ⟨s, n, n.σ TextbookAttacker.x_id, g, ps, hn, hR.symm, hl, hres, hg, htv⟩
               rw [hres, GTermPattern.eval_func, registry.theory.argwise_sound g hg,
                 GTerm.func.injEq] at hft
               obtain ⟨rfl, hargs⟩ := hft
@@ -1180,13 +1180,13 @@ theorem SolvedLaid.noTransparentCoerce_or_collapsed (h : SolvedLaid registry X c
                 refine List.any_eq_true.mpr ⟨_, hn, ?_⟩
                 simp only [illegalCoerceShape, ← hR, decide_true, Bool.true_and, Bool.or_eq_true,
                   List.any_eq_true]
-                refine .inr ⟨.KD (n.σ AttackerRules.x_id), List.mem_flatMap.mpr ⟨_, hn, by
+                refine .inr ⟨.KD (n.σ TextbookAttacker.x_id), List.mem_flatMap.mpr ⟨_, hn, by
                   simp only [↓reduceIte]
                   exact List.mem_filter.mpr ⟨kd_mem_premises hl, rfl⟩⟩, ?_⟩
                 change resolvesTransparent registry heads
                   (resolveNorm registry.theory (ctxDefs registry.theory (readCtx X)))
-                  (n.σ AttackerRules.x_id) = true
-                cases hσ : n.σ AttackerRules.x_id with
+                  (n.σ TextbookAttacker.x_id) = true
+                cases hσ : n.σ TextbookAttacker.x_id with
                 | metaVar m =>
                     rw [hσ] at hres
                     -- the engine reads the variable's resolution with its head and arity
@@ -1382,7 +1382,7 @@ theorem SolvedLaid.forward (h : SolvedLaid registry X cert) (hT : TermFacts regi
       rcases kd_reader_of_termFacts hT hND hmem hreads with hrc | hrq |
           ⟨c, keys, ρ, hdes, hcρ⟩
       · -- a `coerce`: its `KU` is in the class of the slot, whose step is no `coerce`
-        have hw₀ : w₀ = AttackerRules.x := by
+        have hw₀ : w₀ = TextbookAttacker.x := by
           rw [hrc] at hP₀
           match l, hP₀ with
           | 0, h₀ =>
@@ -1391,7 +1391,7 @@ theorem SolvedLaid.forward (h : SolvedLaid registry X cert) (hT : TermFacts regi
               exact h₀.symm
           | _ + 1, h₀ => simp [AttackerRules.coerce] at h₀
         subst hw₀
-        have hA : GActionPattern.KU AttackerRules.x ∈ n₂.rule.rule.actions := by
+        have hA : GActionPattern.KU TextbookAttacker.x ∈ n₂.rule.rule.actions := by
           rw [hrc]; simp [AttackerRules.coerce]
         obtain ⟨C, hC, hAC⟩ := hau d n₂ hn₂ _ (List.mem_map.mpr ⟨_, hA, rfl⟩)
         have hev := hAC _ h.unifies
@@ -1484,7 +1484,7 @@ theorem SolvedLaid.kd_concluded (h : SolvedLaid registry X cert) (hK : registry.
   rcases h.position_cases hK hL hfaith hau hm
     hj with rfl | ⟨s, n, hn, hiv, rfl, hag⟩ |
       ⟨u, s₀, t₀, -, -, -, rfl, hR⟩
-  · simp [conclusionsOf, AttackerRules.fr, GFactPattern.evalT, GFactPattern.eval,
+  · simp [conclusionsOf, TextbookAttacker.fr, GFactPattern.evalT, GFactPattern.eval,
       registry.theory.normFact_eq, GFact.mapTerms] at ht
   · obtain ⟨P, hP, hPt⟩ := List.mem_map.mp ht
     have hPv := evalT_of_node (registry := registry) (X := X) (n := n)

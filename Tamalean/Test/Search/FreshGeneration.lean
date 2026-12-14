@@ -135,7 +135,7 @@ private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 
 /-- The step of `fr` at `#s` that generates `n`. -/
 private def frAt (s : Nat) (n : S.GTermPattern) : Constraint S :=
-  .node ⟨s⟩ ⟨AttackerRules.fr S, [n]⟩
+  .node ⟨s⟩ ⟨TextbookAttacker.fr S, [n]⟩
 
 /-- Two steps of `fr` that generate `?0`, at `#0` and `#1`. -/
 private def twoGenerations : Ctx S := [frAt 0 (mv 0), frAt 1 (mv 0)]

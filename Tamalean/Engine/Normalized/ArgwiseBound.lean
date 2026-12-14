@@ -160,6 +160,6 @@ and through its union `union` if it has one (`GTheory.keptAt`).  `fr` concludes 
 def GRuleRegistry.argwiseBoundB (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (union : Option Sig.FunSym := none) : Bool :=
   registry.rules.all fun lr =>
-    lr.rule.argwiseBound (registry.theory.keptAt union) || decide (lr = AttackerRules.fr Sig)
+    lr.rule.argwiseBound (registry.theory.keptAt union) || decide (lr = TextbookAttacker.fr Sig)
 
 end Tamalean.Core

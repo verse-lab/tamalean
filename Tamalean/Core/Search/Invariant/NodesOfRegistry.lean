@@ -35,7 +35,7 @@ variable {Sig : GProtocolSignature}
 /-- The registry has the attacker's rules the checker builds nodes of, and the construction rule
 of every constructor (`GRuleRegistry.attackerRulesB`). -/
 structure AttackerRulesIn (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop where
-  fr : AttackerRules.fr Sig ∈ registry.rules
+  fr : TextbookAttacker.fr Sig ∈ registry.rules
   isend : AttackerRules.isend Sig ∈ registry.rules
   irecv : AttackerRules.irecv Sig ∈ registry.rules
   coerce : AttackerRules.coerce Sig ∈ registry.rules

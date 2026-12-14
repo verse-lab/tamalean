@@ -398,11 +398,11 @@ private def vals (ts : List Term) : S.TermValuation := fun id => ts.getD id.val 
 message and coerces the pair it holds by deconstruction to construction knowledge, then sends
 it. -/
 private def coercedPair : List (GLawfulProtocolRule S × S.TermValuation) :=
-  [(AttackerRules.fr S, vals [psk]),
+  [(TextbookAttacker.fr S, vals [psk]),
    (registerPsk, vals [psk, A, B]),
-   (AttackerRules.fr S, vals [sid]),
+   (TextbookAttacker.fr S, vals [sid]),
    (initA, vals [sid, A, B, psk]),
-   (AttackerRules.fr S, vals [n]),
+   (TextbookAttacker.fr S, vals [n]),
    (i1Send, vals [A, sid, B, psk, n]),
    (revealPsk, vals [A, B, psk]),
    (AttackerRules.irecv S, vals [psk]),

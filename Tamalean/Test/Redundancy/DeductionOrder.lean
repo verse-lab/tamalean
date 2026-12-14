@@ -114,10 +114,10 @@ def gab : Term := nf (.func .exp [ga, b])
 /-- The attacker builds `'g'^~a` and sends it; the protocol echoes it; he receives it, takes
 `d_exp_0('g'^~a, ~b)` with a name of his own, coerces the result and sends it. -/
 def echoed : GDetailedTrace S := registry.traceOf
-  [(AttackerRules.fr S, vals [a]), (AttackerRules.genFresh S, vals [a]),
+  [(TextbookAttacker.fr S, vals [a]), (AttackerRules.genFresh S, vals [a]),
    (AttackerRules.pub S, vals [g]), (AttackerRules.kuApply S .exp (by decide), vals [g, a]),
    (AttackerRules.isend S, vals [ga]), (Echo, vals [ga]), (AttackerRules.irecv S, vals [ga]),
-   (AttackerRules.fr S, vals [b]), (AttackerRules.genFresh S, vals [b]),
+   (TextbookAttacker.fr S, vals [b]), (AttackerRules.genFresh S, vals [b]),
    (AttackerRules.kdTheory S .exp 0 (by decide), vals [ga, b]),
    (AttackerRules.coerce S, vals [gab]), (AttackerRules.isend S, vals [gab])]
 
@@ -162,9 +162,9 @@ private def r : Term := nf (.func .exp [gd, inm])
 receives it back and takes `d_exp_0('g'^~d, inv(<~n, ~m>))`.  The merged exponent
 `~d*inv(<~n, ~m>)` has the atom `<~n, ~m>`, which he knows only inside the inverse. -/
 private def hidden : GDetailedTrace S := registry.traceOf
-  [(AttackerRules.fr S, vals [n]), (AttackerRules.fr S, vals [m]), (Hide, vals [n, m]),
+  [(TextbookAttacker.fr S, vals [n]), (TextbookAttacker.fr S, vals [m]), (Hide, vals [n, m]),
    (AttackerRules.irecv S, vals [inm]), (AttackerRules.coerce S, vals [inm]),
-   (AttackerRules.fr S, vals [d]), (AttackerRules.genFresh S, vals [d]),
+   (TextbookAttacker.fr S, vals [d]), (AttackerRules.genFresh S, vals [d]),
    (AttackerRules.pub S, vals [g]), (AttackerRules.kuApply S .exp (by decide), vals [g, d]),
    (AttackerRules.isend S, vals [gd]), (Echo, vals [gd]), (AttackerRules.irecv S, vals [gd]),
    (AttackerRules.kdTheory S .exp 0 (by decide), vals [gd, inm]),

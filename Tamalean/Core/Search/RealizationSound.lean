@@ -822,7 +822,7 @@ theorem classAction?_rep (v : View Sig) (ctx : Ctx Sig) (t : TimeMetaId) :
 /-- **The dummy step's rule is `fr`**, where it is of a rule of the registry. -/
 theorem dummyStep_rule {base r : Nat} {R : GLawfulProtocolRule Sig}
     (h : registry.rules[(dummyStep registry base r).rule]? = some R) :
-    R = AttackerRules.fr Sig := by
+    R = TextbookAttacker.fr Sig := by
   simpa using ruleIndex_spec h
 
 end Steps

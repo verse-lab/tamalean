@@ -338,7 +338,7 @@ private def vals (ts : List Term) : S.TermValuation := fun id => ts.getD id.val 
 /-- A key registered and revealed; the attacker receives it, coerces it, checks it against itself
 and sends it. -/
 private def withCheck : List (GLawfulProtocolRule S × S.TermValuation) :=
-  [(AttackerRules.fr S, vals [psk]),
+  [(TextbookAttacker.fr S, vals [psk]),
    (registerPsk, vals [psk, A, B]),
    (revealPsk, vals [A, B, psk]),
    (AttackerRules.irecv S, vals [psk]),

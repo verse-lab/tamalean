@@ -753,7 +753,7 @@ variable {TSig : GTermSignature} {Sig : GProtocolSignature}
 
 namespace AttackerRules
 
-open Tamalean.Spec.Syntax.AttackerRules
+open Tamalean.Spec.Syntax.TextbookAttacker (fr)
 
 variable (Sig : GProtocolSignature)
 

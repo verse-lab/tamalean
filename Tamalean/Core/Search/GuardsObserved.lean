@@ -80,12 +80,12 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- An action an `fr` step logs is a `Fresh`. -/
 theorem fresh_of_fr_label {st : StepD Sig} {a : GAction Sig}
-    (ha : a ∈ (stepView registry.theory (AttackerRules.fr Sig) st).label) : ∃ t, a = .Fresh t := by
-  simp only [stepView, AttackerRules.fr, List.mem_map] at ha
+    (ha : a ∈ (stepView registry.theory (TextbookAttacker.fr Sig) st).label) : ∃ t, a = .Fresh t := by
+  simp only [stepView, TextbookAttacker.fr, List.mem_map] at ha
   obtain ⟨B, hB, rfl⟩ := ha
   simp only [List.mem_singleton] at hB
   subst hB
-  refine ⟨registry.theory.normTerm ((AttackerRules.x (Sig := Sig)).eval st.valuation), ?_⟩
+  refine ⟨registry.theory.normTerm ((TextbookAttacker.x (Sig := Sig)).eval st.valuation), ?_⟩
   simp [GActionPattern.evalT, GTheory.normAction_eq, GActionPattern.eval, GAction.mapTerms]
 
 /-- **The label at a position of the trace read off a solved leaf** is the label of the step
@@ -147,9 +147,9 @@ theorem SolvedBuilt.observed_of_logged (h : SolvedBuilt registry X cert)
       C.evalT registry.theory (laidRealization registry X cert).tv = b := by
   obtain ⟨R, st, hst, hlR⟩ := h.label_cases hl
   -- an `fr` step logs a `Fresh`
-  have hnofr : registry.rules[st.rule]? = some (AttackerRules.fr Sig) → False := by
+  have hnofr : registry.rules[st.rule]? = some (TextbookAttacker.fr Sig) → False := by
     intro hR
-    have hRR : R = AttackerRules.fr Sig := by
+    have hRR : R = TextbookAttacker.fr Sig := by
       unfold stepRuleAt? at hst
       obtain ⟨st', -, hR'⟩ := Option.bind_eq_some_iff.mp hst
       obtain ⟨R', hR'', he⟩ := Option.map_eq_some_iff.mp hR'

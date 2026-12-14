@@ -612,7 +612,7 @@ theorem textbook_freshPayloadCheck (registry : GRuleRegistry Sig) [RegistryCarri
   intro lr hlr fp hfp
   rcases registry.mem_textbook.mp hlr with h | ⟨S, -, rfl⟩ | ⟨-, hr⟩
   · rcases (mem_rules_nil Sig).mp h with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩ <;>
-      simp_all [AttackerRules.fr, recv, send, pub, fresh, apply, applyRule]
+      simp_all [TextbookAttacker.fr, recv, send, pub, fresh, apply, applyRule]
   · simp_all [takeApart]
   · have hc := GProtocolRule.conclusionsProtocolOnly_of_valid (hr ▸ lr.valid)
     simp only [GProtocolRule.conclusionsProtocolOnly, List.all_eq_true] at hc
@@ -729,14 +729,14 @@ theorem simulate_union_step {pre : GDetailedTrace Sig} {sT sT' sF : GState Sig}
     · -- `fr`: no knowledge
       refine quiet (fun t h => ?_) (.inl hA)
       obtain ⟨C, hC, hCe⟩ := GStep.mem_conclusion.mp h
-      simp only [AttackerRules.fr, List.mem_singleton] at hC
+      simp only [TextbookAttacker.fr, List.mem_singleton] at hC
       subst hC
       simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms, knowFact] at hCe
     · -- `recv`: the split attacker with destructor constructions has the `KD`
       obtain ⟨blk, sF', hs, hrel', hKD, hlab⟩ := simulate_recv hok ht hrel
       refine finish blk sF' hs hrel' (fun t h => ?_) hlab
-      obtain rfl := single (T.normTerm (v AttackerRules.x_id))
-        (by simp [GStep.conclusion, recv, AttackerRules.x]) t h
+      obtain rfl := single (T.normTerm (v TextbookAttacker.x_id))
+        (by simp [GStep.conclusion, recv, TextbookAttacker.x]) t h
       exact ⟨T.normTerm_idempotent _, .inl hKD⟩
     · -- `send`: no knowledge
       refine quiet (fun t h => ?_) (.inl hA)
@@ -747,31 +747,31 @@ theorem simulate_union_step {pre : GDetailedTrace Sig} {sT sT' sF : GState Sig}
     · -- `pub`: a public name
       obtain ⟨blk, sF', hs, hrel', hlab⟩ := simulate_textbook_step_of hok (.inl hA) ht hrel
       refine finish blk sF' hs hrel' (fun t h => ?_) hlab
-      obtain rfl := single (T.normTerm (v AttackerRules.x_id))
-        (by simp [GStep.conclusion, pub, AttackerRules.x]) t h
-      have hside := ht.side (.isConst AttackerRules.x) (by simp [pub])
+      obtain rfl := single (T.normTerm (v TextbookAttacker.x_id))
+        (by simp [GStep.conclusion, pub, TextbookAttacker.x]) t h
+      have hside := ht.side (.isConst TextbookAttacker.x) (by simp [pub])
       simp only [GTermCondition.evalT] at hside
       refine ⟨T.normTerm_idempotent _, ?_⟩
       revert hside
-      cases hc : T.normTerm ((AttackerRules.x : Sig.GTermPattern).eval v) with
+      cases hc : T.normTerm ((TextbookAttacker.x : Sig.GTermPattern).eval v) with
       | const c =>
           intro _
-          simp only [AttackerRules.x, GTermPattern.eval_metaVar] at hc
+          simp only [TextbookAttacker.x, GTermPattern.eval_metaVar] at hc
           rw [hc]
           exact Orig.const c
       | _ => intro hside; simp [GTerm.IsConst] at hside
     · -- `fresh`: a fresh name
       obtain ⟨blk, sF', hs, hrel', hlab⟩ := simulate_textbook_step_of hok (.inl hA) ht hrel
       refine finish blk sF' hs hrel' (fun t h => ?_) hlab
-      obtain rfl := single (T.normTerm (v AttackerRules.x_id))
-        (by simp [GStep.conclusion, fresh, AttackerRules.x]) t h
-      have hFr : GFact.Fr (T.normTerm (v AttackerRules.x_id)) ∈ sT :=
-        ht.premise_avail _ (by simp [GStep.premise, fresh, AttackerRules.x])
+      obtain rfl := single (T.normTerm (v TextbookAttacker.x_id))
+        (by simp [GStep.conclusion, fresh, TextbookAttacker.x]) t h
+      have hFr : GFact.Fr (T.normTerm (v TextbookAttacker.x_id)) ∈ sT :=
+        ht.premise_avail _ (by simp [GStep.premise, fresh, TextbookAttacker.x])
       have hf := reachable_Fr_isFresh registry.textbook (textbook_freshPayloadCheck registry)
         (dt := pre) (i := pre.length) (by simpa using hpre) hFr
       refine ⟨T.normTerm_idempotent _, ?_⟩
       revert hf
-      cases hc : T.normTerm (v AttackerRules.x_id) with
+      cases hc : T.normTerm (v TextbookAttacker.x_id) with
       | fresh n => intro _; exact Orig.fresh n
       | _ => intro hf; simp [GTerm.IsFresh] at hf
     · -- an application of `f`

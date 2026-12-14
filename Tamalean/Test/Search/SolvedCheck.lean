@@ -217,7 +217,7 @@ private def registeredCert : Certificate S :=
 /-- A second `fr` step, at `#11`, with an edge into the `Fr` premise of `registerPsk` at `#0`,
 which the `fr` step at `#10` supplies already. -/
 private def twoProviders : Ctx S :=
-  nodeBody ⟨AttackerRules.fr S, [mv 0]⟩ ⟨11⟩ ++ [.edge ⟨11⟩ 0 ⟨0⟩ 0] ++ registered
+  nodeBody ⟨TextbookAttacker.fr S, [mv 0]⟩ ⟨11⟩ ++ [.edge ⟨11⟩ 0 ⟨0⟩ 0] ++ registered
 
 -- two edges into one premise from two steps: edge uniqueness makes them one, which the leaf does
 -- not yet say; the search's eager `edgeUnique` does

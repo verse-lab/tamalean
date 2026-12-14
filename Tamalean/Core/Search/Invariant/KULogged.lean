@@ -158,8 +158,8 @@ theorem isend_premise? {t w : Sig.GTermPattern} {l : Nat}
 
 /-- The node of `fr` at one pattern has no premise. -/
 theorem fr_premise? {t : Sig.GTermPattern} {l : Nat} :
-    (⟨AttackerRules.fr Sig, [t]⟩ : Node Sig).premise? l = none := by
-  simp [Node.premise?, AttackerRules.fr]
+    (⟨TextbookAttacker.fr Sig, [t]⟩ : Node Sig).premise? l = none := by
+  simp [Node.premise?, TextbookAttacker.fr]
 
 /-- **A `coerce` has no `KU` premise**: its premise is a `KD`. -/
 theorem coerce_premise? {t w : Sig.GTermPattern} {l : Nat} :

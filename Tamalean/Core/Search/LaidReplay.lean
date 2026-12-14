@@ -111,7 +111,7 @@ theorem laidTrace_eq :
 derives with `gen_fresh` (`ownNamesOf`). -/
 theorem mem_prefixSteps {st : StepD Sig} (h : st ∈ prefixSteps registry X cert) :
     ∃ n ∈ ownNamesOf registry (layoutData registry X cert),
-      st = ⟨ruleIndex registry (decide <| · = AttackerRules.fr Sig), [.fresh n]⟩ := by
+      st = ⟨ruleIndex registry (decide <| · = TextbookAttacker.fr Sig), [.fresh n]⟩ := by
   obtain ⟨n, hn, rfl⟩ := List.mem_map.mp h
   exact ⟨n, hn, rfl⟩
 
@@ -329,14 +329,14 @@ theorem SolvedLaid.sides (h : SolvedLaid registry X cert)
   obtain ⟨R, hR, rfl⟩ := Option.map_eq_some_iff.mp hpst
   dsimp only
   -- an `fr` step of a fresh name meets `isFresh`
-  have hfr : ∀ n, st = ⟨ruleIndex registry (decide <| · = AttackerRules.fr Sig), [.fresh n]⟩ →
+  have hfr : ∀ n, st = ⟨ruleIndex registry (decide <| · = TextbookAttacker.fr Sig), [.fresh n]⟩ →
       R.rule.sideConditions.all (condB registry.theory st.valuation) = true := by
     rintro n rfl
     have := ruleIndex_spec hR
     simp only [decide_eq_true_eq] at this
     subst this
     refine List.all_eq_true.mpr fun c hc => condB_of_name ?_
-    simp only [AttackerRules.fr, List.mem_singleton] at hc
+    simp only [TextbookAttacker.fr, List.mem_singleton] at hc
     subst hc
     exact ⟨n, rfl⟩
   obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp hst
@@ -894,7 +894,7 @@ theorem isPersistent_evalT (T : GTheory Sig) (F : GFactPattern Sig) (ρ : Sig.Te
 
 /-- An `fr` step has no premise. -/
 theorem premisesOf_fr (T : GTheory Sig) (ρ : Sig.TermValuation) :
-    premisesOf T (AttackerRules.fr Sig) ρ = [] := rfl
+    premisesOf T (TextbookAttacker.fr Sig) ρ = [] := rfl
 
 /-- **A position of the trace with a premise is the position of a class with a node, or of a
 class without one that observes an action**: the steps in front and the dummy steps are `fr`
@@ -909,7 +909,7 @@ theorem SolvedLaid.class_of_premise? (h : SolvedLaid registry X cert) {j l : Nat
   obtain ⟨R, st, hst, hj⟩ := h.stepRuleAt?_of_premise? hf
   rw [h.premise?_eq hst] at hf
   -- an `fr` step has no premise
-  have hnofr : ∀ n, st ≠ ⟨ruleIndex registry (decide <| · = AttackerRules.fr Sig), [.fresh n]⟩ := by
+  have hnofr : ∀ n, st ≠ ⟨ruleIndex registry (decide <| · = TextbookAttacker.fr Sig), [.fresh n]⟩ := by
     rintro n rfl
     unfold stepRuleAt? at hst
     obtain ⟨st', hst', hR⟩ := Option.bind_eq_some_iff.mp hst

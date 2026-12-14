@@ -374,11 +374,11 @@ private def vals (ts : List Term) : S.TermValuation := fun id => ts.getD id.val 
 coerces it, receives the message and decrypts it, decrypts it again, coerces the key again, and
 sends it. -/
 private def repeated : List (GLawfulProtocolRule S × S.TermValuation) :=
-  [(AttackerRules.fr S, vals [psk]),
+  [(TextbookAttacker.fr S, vals [psk]),
    (registerPsk, vals [psk, A, B]),
-   (AttackerRules.fr S, vals [sid]),
+   (TextbookAttacker.fr S, vals [sid]),
    (initA, vals [sid, A, B, psk]),
-   (AttackerRules.fr S, vals [n]),
+   (TextbookAttacker.fr S, vals [n]),
    (i1Send, vals [A, sid, B, psk, n]),
    (revealPsk, vals [A, B, psk]),
    (AttackerRules.irecv S, vals [psk]),

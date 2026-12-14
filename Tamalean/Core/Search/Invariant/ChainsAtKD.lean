@@ -86,7 +86,7 @@ theorem conclusions_of_isDeconstruction {r : GProtocolRule Sig} (h : r.isDeconst
 theorem ChainStartRule.concludesKDAt {lr : GLawfulProtocolRule Sig} (h : ChainStartRule lr)
     (θ : TermMetaId → Sig.GTermPattern) : ConcludesKDAt (Node.ofSubst lr θ) 0 := by
   rcases h with rfl | h
-  · exact ⟨AttackerRules.x, rfl⟩
+  · exact ⟨TextbookAttacker.x, rfl⟩
   · obtain ⟨ρ, hρ⟩ := conclusions_of_isDeconstruction h
     exact ⟨ρ, by simp [Node.ofSubst, hρ]⟩
 

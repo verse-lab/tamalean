@@ -84,10 +84,10 @@ def gb : Term := nf (.func .exp [gx, e])
 generates `~b`, builds `~b*inv(~x)`, takes `d_exp_0('g'^~x, ~b*inv(~x))`, which concludes
 `'g'^~b`, coerces it and sends it. -/
 def raised : GDetailedTrace S := registry.traceOf
-  [(AttackerRules.fr S, vals [x]), (Gen, vals [x]),
+  [(TextbookAttacker.fr S, vals [x]), (Gen, vals [x]),
    (AttackerRules.irecv S, vals [x]), (AttackerRules.coerce S, vals [x]),
    (AttackerRules.irecv S, vals [gx]),
-   (AttackerRules.fr S, vals [b]), (AttackerRules.genFresh S, vals [b]),
+   (TextbookAttacker.fr S, vals [b]), (AttackerRules.genFresh S, vals [b]),
    (AttackerRules.kuApply S .inv (by decide), vals [x]),
    (AttackerRules.kuApply S .mult (by decide), vals [b, ix]),
    (AttackerRules.kdTheory S .exp 0 (by decide), vals [gx, e]),
