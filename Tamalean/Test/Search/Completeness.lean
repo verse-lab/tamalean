@@ -956,9 +956,7 @@ info: 'Tamalean.Core.Refutation.SolvedForm.trace_of_traceFailure' depends on axi
 #print axioms Tamalean.Core.Refutation.SolvedForm.trace_of_traceFailure
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.traceFailure_of_firstFailure' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.traceFailure_of_firstFailure' depends on axioms: [propext, Classical.choice]
 -/
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.SolvedForm.traceFailure_of_firstFailure
