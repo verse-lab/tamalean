@@ -45,6 +45,11 @@ nothing.
 - Lemmas that mention `KU`: `certify` refuses them over every trace; they are proved over the
   non-redundant traces, or over every trace with `certify_all_traces` or by hand from
   `refute_enter` ([§8](#8-lemmas-that-mention-ku-and-redundancy-criteria)).
+- Protocol rules that apply a destructor (`sdec(c, k)` in a rule): Tamarin accepts them, as does
+  rule validity, which has no notion of destructor; the frontend rejects them, and the engine,
+  whose protocol rules are constructor-only against the destructors it infers from the model's
+  equations (`GRuleRegistry.rules_constructorOnly_of_default_protocol`), refuses them
+  ([§7](#7-term-theory-and-rewrite-semantics)).
 - Lemmas that apply a destructor: the `.spthy` reader rejects them, and `certify` refuses them
   against the textbook attacker; stated against the registry's attacker, they are outside the
   completeness statements ([§6.1](#61-the-completeness-statements-and-their-gaps)).
@@ -1187,7 +1192,9 @@ intruder, proved once from its shape: `RegistryFacts.ofSplit`):
 
 - Rules apply no destructor, in patterns or side conditions, and every side condition is a sort
   condition on a variable (`GRuleRegistry.constructorOnlyB`, `GRuleRegistry.sidesOnVariablesB`;
-  rule validity asks this, as in Tamarin a sort belongs to a variable, `~x` or `$x`).
+  rule validity asks the second, as in Tamarin a sort belongs to a variable, `~x` or `$x`; the
+  first is the engine's check, which the kernel makes of each model's protocol rules
+  (`SplitAttacker.protocolConstructorOnly`, the registry's flag)).
 - Tamarin's intruder: `fr`, `isend`, `irecv`, `coerce`, `pub`, `gen_fresh`, and `ku_f` for every
   constructor. Only `isend` concludes `In`, only `fr` concludes `Fr`, only copies of `fr` log
   `Fresh`, and a rule concludes `KU p` exactly when it logs it (`GRuleRegistry.kuLoggedB`), so
@@ -1547,8 +1554,12 @@ head. The frontend reports any other equation as an error, such as `f(g(x, y)) =
 `f(x) = 'c'`. Any further theory needs its own normalizer and, for statements modulo `E`, a
 faithfulness proof (for example from a `NormalizerCert`).
 
-Destructors may appear in declared rewrite rules, from which the attacker's destruction steps are
-derived, but not in protocol fact and action patterns. Consequences:
+The destructors are the heads of the destructor equations: the engine infers them from the
+model's equations (`Destructors`, `DestructorRules.isDestructor`), and the signature does not name
+them; a ground equation's head (`verify`) is no destructor. Destructors may appear in declared
+rewrite rules, from which the attacker's destruction steps are derived, but not in protocol fact
+and action patterns: the specification admits them there, as Tamarin does, and the engine refuses
+them. Consequences:
 
 - the patterns of protocol rules and of the default attacker contain no stuck destructor
   applications; protocol rules encode successful destructor use through constructor patterns;
@@ -1558,10 +1569,12 @@ derived, but not in protocol fact and action patterns. Consequences:
 
 ### 7.1 Well-formedness of a step's valuation is not enforced
 
-The rule validator checks pattern arities and that a protocol rule has no destructor symbol
-(`GProtocolRule.valid`). An attacker rule may apply a destructor; the registry check
-`GRuleRegistry.constructorOnlyB` rules that out, and every registry the frontend generates passes
-it (`GRuleRegistry.constructorOnly_of_default`). But a step's valuation (`GStep.valuation`) is an
+The rule validator checks pattern arities (`GProtocolRule.valid`); that a protocol rule has no
+destructor symbol is the engine's check (`GProtocolRule.constructorOnly`), which the kernel makes of
+each model's protocol rules (`SplitAttacker.protocolConstructorOnly`, the registry's flag). An
+attacker rule may apply a destructor; the registry check `GRuleRegistry.constructorOnlyB` rules that
+out, and every registry the frontend generates passes it
+(`GRuleRegistry.constructorOnly_of_default`). But a step's valuation (`GStep.valuation`) is an
 arbitrary total term valuation, so a metavariable in a valid pattern can be instantiated with a
 ground application **at the wrong arity**, or with a ground term that contains a destructor.
 
