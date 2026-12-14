@@ -75,7 +75,7 @@ application.  That it has the same lemmas as the registry with destructor constr
 closed formula without `KU` actions whose time quantifiers are guarded is `Bridge.lean`.
 
 **The knowledge fact** is `GFact.K`, which no rule of the lower layers produces.  Every rule and
-every proof about this attacker reads it through the section below (`know`, `knowFact`, and the
+every proof about this attacker reads it through the section below (`knowFact`, and the
 maps to and from the split attacker's facts, `toSplit` and `ofSplit`).
 -/
 
@@ -113,8 +113,8 @@ def ofSplit : GFact Sig → GFact Sig
 variable {Sig}
 
 @[simp] theorem evalT_know (T : GTheory Sig) (ρ : Sig.TermValuation) (p : Sig.GTermPattern) :
-    (know Sig p).evalT T ρ = knowFact Sig (T.normTerm (p.eval ρ)) := by
-  simp [know, knowFact, GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms]
+    (GFactPattern.K p).evalT T ρ = knowFact Sig (T.normTerm (p.eval ρ)) := by
+  simp [knowFact, GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms]
 
 @[simp] theorem knowFact_isPersistent (t : Sig.GTerm) : (knowFact Sig t).isPersistent = true :=
   rfl

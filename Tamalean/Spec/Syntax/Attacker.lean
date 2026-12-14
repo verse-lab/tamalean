@@ -58,9 +58,6 @@ end AttackerRules
 
 namespace TextbookAttacker
 
-/-- **The textbook attacker's knowledge fact, as a pattern**: `MD`'s `K(p)`. -/
-def know (Sig : GProtocolSignature) (p : Sig.GTermPattern) : GFactPattern Sig := .K p
-
 /-- The argument patterns of an application of `f`: the variables `?0, …, ?(n-1)`. -/
 def argPatterns (Sig : GProtocolSignature) (f : Sig.FunSym) : List Sig.GTermPattern :=
   (List.range (Sig.funArity f)).map fun i => .metaVar ⟨i⟩
@@ -70,9 +67,9 @@ def argPatterns (Sig : GProtocolSignature) (f : Sig.FunSym) : List Sig.GTermPatt
 def applyRule (Sig : GProtocolSignature) (f : Sig.FunSym) : GProtocolRule Sig :=
   { name := s!"apply_{Sig.funName f}"
     params := (List.range (Sig.funArity f)).map (⟨·⟩)
-    premises := (argPatterns Sig f).map (know Sig)
+    premises := (argPatterns Sig f).map .K
     actions := []
-    conclusions := [know Sig (.func f (argPatterns Sig f))]
+    conclusions := [.K (.func f (argPatterns Sig f))]
     sideConditions := [] }
 
 open AttackerRules in
@@ -83,7 +80,7 @@ def recv (Sig : GProtocolSignature) : GLawfulProtocolRule Sig where
       params := [x_id]
       premises := [.Out x]
       actions := []
-      conclusions := [know Sig x] }
+      conclusions := [.K x] }
   role := .attacker
 
 open AttackerRules in
@@ -93,7 +90,7 @@ def send (Sig : GProtocolSignature) : GLawfulProtocolRule Sig where
   rule :=
     { name := "isend"
       params := [x_id]
-      premises := [know Sig x]
+      premises := [.K x]
       actions := [.K x]
       conclusions := [.In x] }
   role := .attacker
@@ -106,7 +103,7 @@ def pub (Sig : GProtocolSignature) : GLawfulProtocolRule Sig where
       params := [x_id]
       premises := []
       actions := []
-      conclusions := [know Sig x]
+      conclusions := [.K x]
       sideConditions := [.isConst x] }
   role := .attacker
 
@@ -118,7 +115,7 @@ def fresh (Sig : GProtocolSignature) : GLawfulProtocolRule Sig where
       params := [x_id]
       premises := [.Fr x]
       actions := []
-      conclusions := [know Sig x] }
+      conclusions := [.K x] }
   role := .attacker
 
 /-- The rule that applies `f`, as a rule of the attacker. -/
@@ -133,9 +130,9 @@ def takeApart (Sig : GProtocolSignature) (S : Theories.Multiset.Symbols Sig.toGT
   rule :=
     { name := s!"take_apart_{Sig.funName S.mun}"
       params := [x_id, y_id]
-      premises := [know Sig (.func S.mun [x, y])]
+      premises := [.K (.func S.mun [x, y])]
       actions := []
-      conclusions := [know Sig x] }
+      conclusions := [.K x] }
   role := .attacker
   valid := takeApart_valid Sig S
 
