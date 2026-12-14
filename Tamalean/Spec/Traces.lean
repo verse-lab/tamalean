@@ -43,18 +43,19 @@ def GTermCondition.evalE {TSig : GTermSignature} (E : Equations TSig)
 
 /-- The persistent facts of a multiset of fact classes, as a set. -/
 def qFilterPersistent {Sig : GProtocolSignature} {E : Equations Sig.toGTermSignature}
-    (s : Multiset (QFact E)) :
-    Set (QFact E) :=
+    (s : Multiset (QFact E)) : Set (QFact E) :=
   {f | f ∈ s ∧ f.isPersistent = true}
 
 /-- The linear fact classes of a multiset. -/
 def qFilterLinear {Sig : GProtocolSignature} {E : Equations Sig.toGTermSignature}
-    (s : Multiset (QFact E)) :
-    Multiset (QFact E) :=
+    (s : Multiset (QFact E)) : Multiset (QFact E) :=
   s.filter fun f => f.isPersistent = false
 
 /-- A protocol state modulo `E`: a multiset of linear fact classes and a set of persistent
-ones.  A `Set` and not a `Finset`, because a `Finset` would need decidable `E`-equality. -/
+ones.  A `Set` and not a `Finset`, because a `Finset` would need decidable `E`-equality, and
+`EquationalEq E` defines equality but gives no way to decide it.  For arbitrary equations it is
+undecidable; for the equations of the supported theories the engine decides it, by comparing
+normal forms. -/
 structure QState {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature) where
   linear : Multiset (QFact E)
   persistent : Set (QFact E)
@@ -107,14 +108,14 @@ fact classes in place of normalized facts:
 * linear conclusions are added to the multiset. -/
 inductive QTransition {Sig : GProtocolSignature} (rules : List (GLawfulProtocolRule Sig))
     (E : Equations Sig.toGTermSignature) : QState E → QStep Sig → QState E → Prop where
-  | mk (ra : QStep Sig) (frame : QState E)
-      (hmem : ra.lawfulRule ∈ rules)
-      (hside : ra.sideConditionsHold E)
-      (hpers : qFilterPersistent (ra.premise E) ⊆ frame.persistent) :
+  | mk (step : QStep Sig) (frame : QState E)
+      (hmem : step.lawfulRule ∈ rules)
+      (hside : step.sideConditionsHold E)
+      (hpers : qFilterPersistent (step.premise E) ⊆ frame.persistent) :
       QTransition rules E
-        ⟨frame.linear + qFilterLinear (ra.premise E), frame.persistent⟩ ra
-        ⟨frame.linear + qFilterLinear (ra.conclusion E),
-         frame.persistent ∪ qFilterPersistent (ra.conclusion E)⟩
+        ⟨frame.linear + qFilterLinear (step.premise E), frame.persistent⟩ step
+        ⟨frame.linear + qFilterLinear (step.conclusion E),
+         frame.persistent ∪ qFilterPersistent (step.conclusion E)⟩
 
 /-- A detailed trace modulo `E`: the sequence of steps. -/
 abbrev QDetailedTrace (Sig : GProtocolSignature) := List (QStep Sig)
@@ -124,9 +125,9 @@ inductive QSteps {Sig : GProtocolSignature} (rules : List (GLawfulProtocolRule S
     (E : Equations Sig.toGTermSignature) :
     QState E → QDetailedTrace Sig → QState E → Prop where
   | refl (s : QState E) : QSteps rules E s [] s
-  | ext {s s' s'' : QState E} {dt : QDetailedTrace Sig} {ra : QStep Sig} :
-      QSteps rules E s dt s' → QTransition rules E s' ra s'' →
-      QSteps rules E s (dt ++ [ra]) s''
+  | ext {s s' s'' : QState E} {dt : QDetailedTrace Sig} {step : QStep Sig} :
+      QSteps rules E s dt s' → QTransition rules E s' step s'' →
+      QSteps rules E s (dt ++ [step]) s''
 
 /-- The detailed traces of the protocol `rules` modulo `E`: runs from the empty state. -/
 def QDetailedTraces {Sig : GProtocolSignature} (rules : List (GLawfulProtocolRule Sig))
@@ -135,23 +136,20 @@ def QDetailedTraces {Sig : GProtocolSignature} (rules : List (GLawfulProtocolRul
 
 /-- The action class `a` occurs in the label at index `i`. -/
 def QDetailedTrace.actionAtIdx {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature)
-    (dt : QDetailedTrace Sig)
-    (a : QAction E) (i : Nat) : Prop :=
+    (dt : QDetailedTrace Sig) (a : QAction E) (i : Nat) : Prop :=
   ∃ h : i < dt.length, a ∈ (dt[i]).label E
 
 /-- Freshness discipline modulo `E`: a fresh name is generated at most once, that is, two
-steps whose labels contain (the class of) the same built-in `Fresh t` are the same step.  It
-mirrors `GDetailedTrace.FreshUnique`.  The membership is of classes, so this identifies every
-two `Fresh` actions whose arguments are `E`-equal (`freshUniqueE_iff`). -/
+steps whose labels contain (the class of) the same built-in `Fresh t` are the same step. -/
 def QDetailedTrace.FreshUniqueE {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature)
     (dt : QDetailedTrace Sig) : Prop :=
   ∀ (t : Sig.GTerm) (i j : Nat),
     dt.actionAtIdx E (Quot.mk (GAction.EqModE E) (.Fresh t)) i →
     dt.actionAtIdx E (Quot.mk (GAction.EqModE E) (.Fresh t)) j → i = j
 
-/-- Interpret a formula on a trace modulo `E`.  Mirrors `TraceFormula.eval`: an action
-atom is membership of the atom's class in the label, `mEq` is `EquationalEq E`, and
-message quantifiers range over raw terms of the requested sort. -/
+/-- Interpret a formula on a trace modulo `E`.  An action atom is membership of the
+atom's class in the label, `mEq` is `EquationalEq E`, and message quantifiers
+range over raw terms of the requested sort. -/
 def TraceFormula.evalE {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature)
     (dt : QDetailedTrace Sig) :
     TraceFormula Sig → Sig.TermValuation → TimeValuation → Prop
