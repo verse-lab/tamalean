@@ -59,10 +59,11 @@ solution (`synthInstance.maxSize`). -/
 
 instance instDecidableEqGTermPattern (TSig : GTermSignature) : DecidableEq (GTermPattern TSig) :=
   inferInstance
-instance instDecidableEqGFactPattern (Sig : GProtocolSignature) : DecidableEq (GFactPattern Sig) :=
+instance instDecidableEqGFactPattern (Sig : GProtocolSignature) (Kn : Knowledge) :
+    DecidableEq (GFactPattern Sig Kn) :=
   inferInstance
-instance instDecidableEqGActionPattern (Sig : GActionSignature) :
-    DecidableEq (GActionPattern Sig) :=
+instance instDecidableEqGActionPattern (Sig : GActionSignature) (Kn : Knowledge) :
+    DecidableEq (GActionPattern Sig Kn) :=
   inferInstance
 
 -- ============================================================================
@@ -421,84 +422,76 @@ end GTerm
 namespace GFactPattern
 
 -- The constructors of a fact, under the pattern's names (`GFactPattern.In`, …).
-export GFact (In Out Fr KD KU K ProtoFact)
+export GFact (In Out Fr Know KD KU K ProtoFact)
 
 open GFact (eval subst metas wellFormed constructorOnly)
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} {Kn : Knowledge}
 
 /-- Embed a ground fact as a pattern (`GTerm.toPattern`). -/
-@[no_expose] def ofFact (f : GFact Sig) : GFactPattern Sig := f.mapTerms GTerm.toPattern
+@[no_expose] def ofFact (f : GFact Sig Kn) : GFactPattern Sig Kn := f.mapTerms GTerm.toPattern
 
-@[simp] theorem eval_ofFact (f : GFact Sig) (tv : Sig.TermValuation) :
+@[simp] theorem eval_ofFact (f : GFact Sig Kn) (tv : Sig.TermValuation) :
     (ofFact f).eval tv = f := by
   cases f <;> simp [ofFact, GFact.mapTerms, eval, List.map_map, Function.comp_def]
 
-/-- An instance of a fact pattern is `K` exactly when the pattern is. -/
-@[simp] theorem isK_eval (fp : GFactPattern Sig) (tv : Sig.TermValuation) :
-    (fp.eval tv).isK = fp.isK := by
-  cases fp <;> rfl
-
-@[simp] theorem metas_In (t : Sig.GTermPattern) : (In t).metas = t.metas := rfl
-@[simp] theorem metas_Out (t : Sig.GTermPattern) : (Out t).metas = t.metas := rfl
-@[simp] theorem metas_Fr (t : Sig.GTermPattern) : (Fr t).metas = t.metas := rfl
-@[simp] theorem metas_KD (t : Sig.GTermPattern) : (KD t).metas = t.metas := rfl
-@[simp] theorem metas_KU (t : Sig.GTermPattern) : (KU t).metas = t.metas := rfl
+@[simp] theorem metas_In (t : Sig.GTermPattern) : (In (Kn := Kn) t).metas = t.metas := rfl
+@[simp] theorem metas_Out (t : Sig.GTermPattern) : (Out (Kn := Kn) t).metas = t.metas := rfl
+@[simp] theorem metas_Fr (t : Sig.GTermPattern) : (Fr (Kn := Kn) t).metas = t.metas := rfl
+@[simp] theorem metas_Know (k : Kn.Fact) (t : Sig.GTermPattern) :
+    (Know k t).metas = t.metas := rfl
+theorem metas_KD (t : Sig.GTermPattern) : (KD (Sig := Sig) t).metas = t.metas := rfl
+theorem metas_KU (t : Sig.GTermPattern) : (KU (Sig := Sig) t).metas = t.metas := rfl
 @[simp] theorem metas_ProtoFact (s : Sig.FactSym) (args : List Sig.GTermPattern) :
-    (ProtoFact s args).metas = args.flatMap GTerm.metas := rfl
+    (ProtoFact (Kn := Kn) s args).metas = args.flatMap GTerm.metas := rfl
 
 /-- Evaluation only depends on the valuation's values at the pattern's metas. -/
-theorem eval_congr {tv₁ tv₂ : Sig.TermValuation} (fp : GFactPattern Sig)
+theorem eval_congr {tv₁ tv₂ : Sig.TermValuation} (fp : GFactPattern Sig Kn)
     (h : ∀ id ∈ fp.metas, tv₁ id = tv₂ id) : fp.eval tv₁ = fp.eval tv₂ := by
   cases fp with
   | In t => exact congrArg GFact.In (GTermPattern.eval_congr t h)
   | Out t => exact congrArg GFact.Out (GTermPattern.eval_congr t h)
   | Fr t => exact congrArg GFact.Fr (GTermPattern.eval_congr t h)
-  | KD t => exact congrArg GFact.KD (GTermPattern.eval_congr t h)
-  | KU t => exact congrArg GFact.KU (GTermPattern.eval_congr t h)
-  | K t => exact congrArg GFact.K (GTermPattern.eval_congr t h)
+  | Know k t => exact congrArg (GFact.Know k) (GTermPattern.eval_congr t h)
   | ProtoFact s args =>
     exact congrArg (GFact.ProtoFact s) (GTermPattern.map_eval_congr args h)
 
 /-- Replace every occurrence of one term subpattern in a fact pattern. -/
-def replaceP (fp : GFactPattern Sig) (src dst : Sig.GTermPattern) : GFactPattern Sig :=
+def replaceP (fp : GFactPattern Sig Kn) (src dst : Sig.GTermPattern) : GFactPattern Sig Kn :=
   match fp with
   | .In t => .In (GTermPattern.replaceP t src dst)
   | .Out t => .Out (GTermPattern.replaceP t src dst)
   | .Fr t => .Fr (GTermPattern.replaceP t src dst)
-  | .KD t => .KD (GTermPattern.replaceP t src dst)
-  | .KU t => .KU (GTermPattern.replaceP t src dst)
-  | .K t => .K (GTermPattern.replaceP t src dst)
+  | .Know k t => .Know k (GTermPattern.replaceP t src dst)
   | .ProtoFact s args => .ProtoFact s (args.map (GTermPattern.replaceP · src dst))
 
-theorem eval_subst (σ : TermMetaId → Sig.GTermPattern) (fp : GFactPattern Sig)
+theorem eval_subst (σ : TermMetaId → Sig.GTermPattern) (fp : GFactPattern Sig Kn)
     (tv : Sig.TermValuation) :
     (fp.subst σ).eval tv = fp.eval (fun id => (σ id).eval tv) := by
   cases fp <;> simp [subst, eval, List.map_map, GTermPattern.eval_subst]
 
-@[simp] theorem wellFormed_In (t : Sig.GTermPattern) : (In t).wellFormed = t.wellFormed := rfl
-@[simp] theorem wellFormed_Out (t : Sig.GTermPattern) : (Out t).wellFormed = t.wellFormed := rfl
-@[simp] theorem wellFormed_Fr (t : Sig.GTermPattern) : (Fr t).wellFormed = t.wellFormed := rfl
-@[simp] theorem wellFormed_KD (t : Sig.GTermPattern) : (KD t).wellFormed = t.wellFormed := rfl
-@[simp] theorem wellFormed_KU (t : Sig.GTermPattern) : (KU t).wellFormed = t.wellFormed := rfl
+@[simp] theorem wellFormed_In (t : Sig.GTermPattern) :
+    (In (Kn := Kn) t).wellFormed = t.wellFormed := rfl
+@[simp] theorem wellFormed_Out (t : Sig.GTermPattern) :
+    (Out (Kn := Kn) t).wellFormed = t.wellFormed := rfl
+@[simp] theorem wellFormed_Fr (t : Sig.GTermPattern) :
+    (Fr (Kn := Kn) t).wellFormed = t.wellFormed := rfl
+@[simp] theorem wellFormed_Know (k : Kn.Fact) (t : Sig.GTermPattern) :
+    (Know k t).wellFormed = t.wellFormed := rfl
 @[simp] theorem wellFormed_ProtoFact (s : Sig.FactSym) (args : List Sig.GTermPattern) :
-    (ProtoFact s args).wellFormed
+    (ProtoFact (Kn := Kn) s args).wellFormed
       = (args.length == Sig.factArity s && args.all GTerm.wellFormed) := rfl
 
 @[simp] theorem constructorOnly_In (t : Sig.GTermPattern) :
-    (In t).constructorOnly = t.constructorOnly := rfl
+    (In (Kn := Kn) t).constructorOnly = t.constructorOnly := rfl
 @[simp] theorem constructorOnly_Out (t : Sig.GTermPattern) :
-    (Out t).constructorOnly = t.constructorOnly := rfl
+    (Out (Kn := Kn) t).constructorOnly = t.constructorOnly := rfl
 @[simp] theorem constructorOnly_Fr (t : Sig.GTermPattern) :
-    (Fr t).constructorOnly = t.constructorOnly := rfl
-@[simp] theorem constructorOnly_KD (t : Sig.GTermPattern) :
-    (KD t).constructorOnly = t.constructorOnly := rfl
-@[simp] theorem constructorOnly_KU (t : Sig.GTermPattern) :
-    (KU t).constructorOnly = t.constructorOnly := rfl
-@[simp] theorem constructorOnly_K (t : Sig.GTermPattern) :
-    (K t).constructorOnly = t.constructorOnly := rfl
+    (Fr (Kn := Kn) t).constructorOnly = t.constructorOnly := rfl
+@[simp] theorem constructorOnly_Know (k : Kn.Fact) (t : Sig.GTermPattern) :
+    (Know k t).constructorOnly = t.constructorOnly := rfl
 @[simp] theorem constructorOnly_ProtoFact (s : Sig.FactSym) (args : List Sig.GTermPattern) :
-    (ProtoFact s args).constructorOnly = args.all GTerm.constructorOnly := rfl
+    (ProtoFact (Kn := Kn) s args).constructorOnly = args.all GTerm.constructorOnly := rfl
 
 
 end GFactPattern
@@ -516,63 +509,60 @@ end GFact
 namespace GActionPattern
 
 -- The constructors of an action, under the pattern's names (`GActionPattern.Fresh`, …).
-export GAction (Fresh K KU ProtoAction)
+export GAction (Fresh Know K KU ProtoAction)
 
 open GAction (eval subst metas wellFormed constructorOnly)
 
-variable {Sig : GActionSignature}
+variable {Sig : GActionSignature} {Kn : Knowledge}
 
 /-- Embed a ground action as a pattern (`GTerm.toPattern`). -/
-@[no_expose] def ofAction (a : GAction Sig) : GActionPattern Sig := a.mapTerms GTerm.toPattern
+@[no_expose] def ofAction (a : GAction Sig Kn) : GActionPattern Sig Kn := a.mapTerms GTerm.toPattern
 
-@[simp] theorem eval_ofAction (a : GAction Sig) (tv : Sig.TermValuation) :
+@[simp] theorem eval_ofAction (a : GAction Sig Kn) (tv : Sig.TermValuation) :
     (ofAction a).eval tv = a := by
   cases a <;> simp [ofAction, GAction.mapTerms, eval, List.map_map, Function.comp_def]
 
-@[simp] theorem metas_Fresh (t : Sig.GTermPattern) : (Fresh t).metas = t.metas := rfl
-@[simp] theorem metas_K (t : Sig.GTermPattern) : (K t).metas = t.metas := rfl
-@[simp] theorem metas_KU (t : Sig.GTermPattern) : (KU t).metas = t.metas := rfl
+@[simp] theorem metas_Fresh (t : Sig.GTermPattern) : (Fresh (Kn := Kn) t).metas = t.metas := rfl
+@[simp] theorem metas_Know (k : Kn.Action) (t : Sig.GTermPattern) :
+    (Know k t).metas = t.metas := rfl
+theorem metas_KU (t : Sig.GTermPattern) : (KU (Sig := Sig) t).metas = t.metas := rfl
 @[simp] theorem metas_ProtoAction (a : Sig.ActionSym) (args : List Sig.GTermPattern) :
-    (ProtoAction a args).metas = args.flatMap GTerm.metas := rfl
+    (ProtoAction (Kn := Kn) a args).metas = args.flatMap GTerm.metas := rfl
 
 /-- Evaluation only depends on the valuation's values at the pattern's metas. -/
-theorem eval_congr {tv₁ tv₂ : Sig.TermValuation} (ap : GActionPattern Sig)
+theorem eval_congr {tv₁ tv₂ : Sig.TermValuation} (ap : GActionPattern Sig Kn)
     (h : ∀ id ∈ ap.metas, tv₁ id = tv₂ id) : ap.eval tv₁ = ap.eval tv₂ := by
   cases ap with
   | Fresh t => exact congrArg GAction.Fresh (GTermPattern.eval_congr t h)
-  | K t => exact congrArg GAction.K (GTermPattern.eval_congr t h)
-  | KU t => exact congrArg GAction.KU (GTermPattern.eval_congr t h)
+  | Know k t => exact congrArg (GAction.Know k) (GTermPattern.eval_congr t h)
   | ProtoAction a args =>
     exact congrArg (GAction.ProtoAction a) (GTermPattern.map_eval_congr args h)
 
-theorem eval_subst (σ : TermMetaId → Sig.GTermPattern) (ap : GActionPattern Sig)
+theorem eval_subst (σ : TermMetaId → Sig.GTermPattern) (ap : GActionPattern Sig Kn)
     (tv : Sig.TermValuation) :
     (ap.subst σ).eval tv = ap.eval (fun id => (σ id).eval tv) := by
   cases ap <;> simp [subst, eval, List.map_map, GTermPattern.eval_subst]
 
 /-- Replace every syntactic occurrence of `src` by `dst` in the argument terms. -/
-def replaceP (ap : GActionPattern Sig) (src dst : Sig.GTermPattern) : GActionPattern Sig :=
+def replaceP (ap : GActionPattern Sig Kn) (src dst : Sig.GTermPattern) : GActionPattern Sig Kn :=
   match ap with
   | .Fresh t => .Fresh (GTermPattern.replaceP t src dst)
-  | .K t => .K (GTermPattern.replaceP t src dst)
-  | .KU t => .KU (GTermPattern.replaceP t src dst)
+  | .Know k t => .Know k (GTermPattern.replaceP t src dst)
   | .ProtoAction a args => .ProtoAction a (args.map (GTermPattern.replaceP · src dst))
 
 /-- Replacing along an equation that holds under `tv` preserves evaluation. -/
 theorem replaceP_eval {tv : Sig.TermValuation} {src dst : Sig.GTermPattern}
-    (h : src.eval tv = dst.eval tv) (ap : GActionPattern Sig) :
+    (h : src.eval tv = dst.eval tv) (ap : GActionPattern Sig Kn) :
     (ap.replaceP src dst).eval tv = ap.eval tv := by
   cases ap <;> simp [replaceP, eval, List.map_map, Function.comp_def,
     GTermPattern.replaceP_eval h]
 
 @[simp] theorem constructorOnly_Fresh (t : Sig.GTermPattern) :
-    (Fresh t).constructorOnly = t.constructorOnly := rfl
-@[simp] theorem constructorOnly_K (t : Sig.GTermPattern) :
-    (K t).constructorOnly = t.constructorOnly := rfl
-@[simp] theorem constructorOnly_KU (t : Sig.GTermPattern) :
-    (KU t).constructorOnly = t.constructorOnly := rfl
+    (Fresh (Kn := Kn) t).constructorOnly = t.constructorOnly := rfl
+@[simp] theorem constructorOnly_Know (k : Kn.Action) (t : Sig.GTermPattern) :
+    (Know k t).constructorOnly = t.constructorOnly := rfl
 @[simp] theorem constructorOnly_ProtoAction (a : Sig.ActionSym) (args : List Sig.GTermPattern) :
-    (ProtoAction a args).constructorOnly = args.all GTerm.constructorOnly := rfl
+    (ProtoAction (Kn := Kn) a args).constructorOnly = args.all GTerm.constructorOnly := rfl
 
 
 end GActionPattern

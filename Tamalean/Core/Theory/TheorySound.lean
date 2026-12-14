@@ -19,7 +19,7 @@ public section
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} {Kn : Knowledge}
 
 /-! A universally sound fallback clash test.  Without any algebra-specific
 shape laws, only two closed terms can safely be separated by normalization;
@@ -71,15 +71,17 @@ end Tamalean.Core.AC
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} {Kn : Knowledge}
 
 namespace GTheory
 
 @[simp] theorem free_normTerm (t : Sig.GTerm) : (free Sig).normTerm t = t := rfl
 
-@[simp] theorem free_normFact (f : GFact Sig) : (free Sig).normFact f = f := rfl
+@[simp] theorem free_normFact (f : GFact Sig Kn) : (free Sig).normFact f = f := by
+  cases f <;> simp [normFact, GFact.mapTerms, show (free Sig).normTerm = id from rfl]
 
-@[simp] theorem free_normAction (a : GAction Sig) : (free Sig).normAction a = a := rfl
+@[simp] theorem free_normAction (a : GAction Sig Kn) : (free Sig).normAction a = a := by
+  cases a <;> simp [normAction, GAction.mapTerms, show (free Sig).normTerm = id from rfl]
 
 /-- **The AC engine as a theory carrier.**  Built directly — *not* via `ofNormalizer`,
 which hardwires the weak closed-term-only `clashNormalized` and would discard the
@@ -89,15 +91,11 @@ carrier-wide free-algebra checks must stay closed for a non-trivial theory, and 
 admits exactly the symbols outside the declared AC ones. -/
 @[expose] def ofACSpec (A : AC.ACSpec Sig.toGTermSignature) : GTheory Sig where
   normTerm := AC.acNorm A
-  normFact := GFact.mapTerms (AC.acNorm A)
-  normAction := GAction.mapTerms (AC.acNorm A)
   normTerm_idempotent := AC.acNorm_idempotent A
   normFreshOccurs := .of_not_fresh (AC.acNorm_not_fresh A)
   freshSafe := true
   freshSafe_sound := fun _ => AC.acNorm_not_fresh A
   normFunc_congr := fun f as bs h => Normalization.norm_func_congr _ f as bs h
-  normFact_eq := fun _ => rfl
-  normAction_eq := fun _ => rfl
   argwise := A.undeclared
   argwise_sound := fun f hf args =>
     AC.acNorm_func_id A f args (Or.inl (by simpa [AC.ACSpec.undeclared] using hf))
@@ -126,15 +124,11 @@ gives the first for a faithful normalizer of fresh-free equations). -/
     (subterm_normal : SubtermNormal nrm) :
     GTheory Sig where
   normTerm := nrm
-  normFact := GFact.mapTerms nrm
-  normAction := GAction.mapTerms nrm
   normTerm_idempotent := idempotent
   normFreshOccurs := .of_not_fresh func_not_fresh
   freshSafe := true
   freshSafe_sound := fun _ => func_not_fresh
   normFunc_congr := func_congr
-  normFact_eq := fun _ => rfl
-  normAction_eq := fun _ => rfl
   clashTerm := GTermPattern.clashNormalized nrm
   clashTerm_sound := GTermPattern.clashNormalized_sound nrm
   freshSubstStable := fresh_subst
@@ -154,14 +148,10 @@ disjuncts that rest on the strong law stay disabled. -/
     (subterm_normal : SubtermNormal nrm) :
     GTheory Sig where
   normTerm := nrm
-  normFact := GFact.mapTerms nrm
-  normAction := GAction.mapTerms nrm
   normTerm_idempotent := idempotent
   normFreshOccurs := fresh_occurs
   freshSafe := false
   normFunc_congr := func_congr
-  normFact_eq := fun _ => rfl
-  normAction_eq := fun _ => rfl
   clashTerm := GTermPattern.clashNormalized nrm
   clashTerm_sound := GTermPattern.clashNormalized_sound nrm
   freshSubstStable := fresh_subst
@@ -189,33 +179,33 @@ def TermNormalized (T : GTheory Sig) (t : Sig.GTerm) : Prop :=
   T.normTerm t = t
 
 /-- Facts and actions use the analogous fixed-point invariant. -/
-@[expose] def FactNormalized (T : GTheory Sig) (f : GFact Sig) : Prop :=
+@[expose] def FactNormalized (T : GTheory Sig) (f : GFact Sig Kn) : Prop :=
   T.normFact f = f
 
-@[expose] def ActionNormalized (T : GTheory Sig) (a : GAction Sig) : Prop :=
+@[expose] def ActionNormalized (T : GTheory Sig) (a : GAction Sig Kn) : Prop :=
   T.normAction a = a
 
 theorem normTerm_normalized (T : GTheory Sig) (t : Sig.GTerm) :
     T.TermNormalized (T.normTerm t) :=
   T.normTerm_idempotent t
 
-theorem normFact_idempotent (T : GTheory Sig) (f : GFact Sig) :
+theorem normFact_idempotent (T : GTheory Sig) (f : GFact Sig Kn) :
     T.normFact (T.normFact f) = T.normFact f := by
   rw [T.normFact_eq, T.normFact_eq]
   cases f <;>
     simp [GFact.mapTerms, Function.comp_def, T.normTerm_idempotent]
 
-theorem normAction_idempotent (T : GTheory Sig) (a : GAction Sig) :
+theorem normAction_idempotent (T : GTheory Sig) (a : GAction Sig Kn) :
     T.normAction (T.normAction a) = T.normAction a := by
   rw [T.normAction_eq, T.normAction_eq]
   cases a <;>
     simp [GAction.mapTerms, Function.comp_def, T.normTerm_idempotent]
 
-theorem normFact_normalized (T : GTheory Sig) (f : GFact Sig) :
+theorem normFact_normalized (T : GTheory Sig) (f : GFact Sig Kn) :
     T.FactNormalized (T.normFact f) :=
   T.normFact_idempotent f
 
-theorem normAction_normalized (T : GTheory Sig) (a : GAction Sig) :
+theorem normAction_normalized (T : GTheory Sig) (a : GAction Sig Kn) :
     T.ActionNormalized (T.normAction a) :=
   T.normAction_idempotent a
 
@@ -267,12 +257,12 @@ theorem GTermPattern.evalT_replaceP (T : GTheory Sig)
 /-- Action-level lifting of `GTermPattern.evalT_replaceP`. -/
 theorem GActionPattern.evalT_replaceP (T : GTheory Sig)
     {src dst : Sig.GTermPattern} {tv : Sig.TermValuation}
-    (h : T.TermEq (src.eval tv) (dst.eval tv)) (A : GActionPattern Sig) :
+    (h : T.TermEq (src.eval tv) (dst.eval tv)) (A : GActionPattern Sig Kn) :
     (A.replaceP src dst).evalT T tv = A.evalT T tv := by
   unfold GActionPattern.evalT
   rw [T.normAction_eq, T.normAction_eq]
   cases A with
-  | Fresh p | K p | KU p =>
+  | Fresh p | Know _ p =>
       simp only [GActionPattern.replaceP, GAction.eval, GAction.mapTerms]
       congr 1
       exact GTermPattern.evalT_replaceP T h p
@@ -296,14 +286,14 @@ theorem GTheory.clashTermList_sound (T : GTheory Sig) :
   | [], _, h, _, _ => by simp [clashTermList] at h
   | _ :: _, [], h, _, _ => by simp [clashTermList] at h
 
-theorem GTheory.clashFact_sound (T : GTheory Sig) {F G : GFactPattern Sig}
+theorem GTheory.clashFact_sound (T : GTheory Sig) {F G : GFactPattern Sig Kn}
     (h : T.clashFact F G = true) : ∀ tv tv', F.evalT T tv ≠ G.evalT T tv' := by
   intro tv tv' he
   unfold GFactPattern.evalT at he
   rw [T.normFact_eq, T.normFact_eq] at he
   cases F <;> cases G <;> simp only [GFact.eval, GFact.mapTerms] at he <;>
     first
-      | exact GFact.noConfusion rfl rfl (heq_of_eq he)
+      | cases he
       | (injection he with he'; exact T.clashTerm_sound (by simpa [clashFact] using h) tv tv' he')
       | (simp only [clashFact, Bool.or_eq_true, decide_eq_true_eq] at h
          injection he with hsym hargs
@@ -312,15 +302,20 @@ theorem GTheory.clashFact_sound (T : GTheory Sig) {F G : GFactPattern Sig}
          · exact hlen (by simpa using congrArg List.length hargs)
          · exact T.clashTermList_sound hcl tv tv' (by
              simpa [List.map_map, Function.comp_def] using hargs))
+      | (simp only [clashFact, Bool.or_eq_true, decide_eq_true_eq] at h
+         injection he with hk he'
+         rcases h with hk' | hcl
+         · exact hk' hk
+         · exact T.clashTerm_sound hcl tv tv' he')
 
-theorem GTheory.clashAction_sound (T : GTheory Sig) {A B : GActionPattern Sig}
+theorem GTheory.clashAction_sound (T : GTheory Sig) {A B : GActionPattern Sig Kn}
     (h : T.clashAction A B = true) : ∀ tv tv', A.evalT T tv ≠ B.evalT T tv' := by
   intro tv tv' he
   unfold GActionPattern.evalT at he
   rw [T.normAction_eq, T.normAction_eq] at he
   cases A <;> cases B <;> simp only [GAction.eval, GAction.mapTerms] at he <;>
     first
-      | exact GAction.noConfusion rfl rfl (heq_of_eq he)
+      | cases he
       | (injection he with he'; exact T.clashTerm_sound (by simpa [clashAction] using h) tv tv' he')
       | (simp only [clashAction, Bool.or_eq_true, decide_eq_true_eq] at h
          injection he with hsym hargs
@@ -329,23 +324,28 @@ theorem GTheory.clashAction_sound (T : GTheory Sig) {A B : GActionPattern Sig}
          · exact hlen (by simpa using congrArg List.length hargs)
          · exact T.clashTermList_sound hcl tv tv' (by
              simpa [List.map_map, Function.comp_def] using hargs))
+      | (simp only [clashAction, Bool.or_eq_true, decide_eq_true_eq] at h
+         injection he with hk he'
+         rcases h with hk' | hcl
+         · exact hk' hk
+         · exact T.clashTerm_sound hcl tv tv' he')
 
-/-- **The payoff of putting the normalizer at fact level**: under the free theory,
-normalized evaluation *is* evaluation — by `rfl`, so nothing downstream changes shape
-and no protocol without a theory pays anything. -/
-@[simp] theorem GFactPattern.evalT_free (F : GFactPattern Sig) (tv : Sig.TermValuation) :
-    F.evalT (GTheory.free Sig) tv = F.eval tv := rfl
+/-- Under the free theory, normalized evaluation is evaluation. -/
+@[simp] theorem GFactPattern.evalT_free (F : GFactPattern Sig Kn) (tv : Sig.TermValuation) :
+    F.evalT (GTheory.free Sig) tv = F.eval tv := by
+  simp [GFactPattern.evalT]
 
-@[simp] theorem GActionPattern.evalT_free (A : GActionPattern Sig)
-    (tv : Sig.TermValuation) : A.evalT (GTheory.free Sig) tv = A.eval tv := rfl
+@[simp] theorem GActionPattern.evalT_free (A : GActionPattern Sig Kn)
+    (tv : Sig.TermValuation) : A.evalT (GTheory.free Sig) tv = A.eval tv := by
+  simp [GActionPattern.evalT]
 
-theorem GFactPattern.evalT_congr (T : GTheory Sig) (F : GFactPattern Sig)
+theorem GFactPattern.evalT_congr (T : GTheory Sig) (F : GFactPattern Sig Kn)
     {tv₁ tv₂ : Sig.TermValuation} (h : ∀ id ∈ F.metas, tv₁ id = tv₂ id) :
     F.evalT T tv₁ = F.evalT T tv₂ := by
   unfold GFactPattern.evalT
   rw [GFactPattern.eval_congr F h]
 
-theorem GActionPattern.evalT_congr (T : GTheory Sig) (A : GActionPattern Sig)
+theorem GActionPattern.evalT_congr (T : GTheory Sig) (A : GActionPattern Sig Kn)
     {tv₁ tv₂ : Sig.TermValuation} (h : ∀ id ∈ A.metas, tv₁ id = tv₂ id) :
     A.evalT T tv₁ = A.evalT T tv₂ := by
   unfold GActionPattern.evalT

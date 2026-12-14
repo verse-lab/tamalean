@@ -15,17 +15,12 @@ public import Tamalean.Engine.Theory.Groups
 The carrier for the modulo-E work, built so that **a protocol declaring no theory pays
 nothing** — in reduction time and in proof obligations alike.
 
-The fact and action normalizers are *fields with `fun x => x` defaults*, not values
-derived from `normTerm` by mapping over arguments.  That is the whole design decision.
-Deriving them would make them non-definitional at the identity, because
-`List.map id args = args` is a theorem and not `rfl`, and a rewrite obligation would
-then sit in front of every generic lemma about steps even for the free theory.  As
-fields they *are* definitionally the identity — `GFactPattern.evalT_free` is `rfl` —
-while `normFact_eq` / `normAction_eq` keep them honest against `normTerm`.
-
-(Concrete goals were never at risk either way: `List.map id` on a literal list computes,
-so `decide`/`rfl` facts about concrete traces are unaffected.  It is the generic lemmas
-that this protects.)
+The fact and action normalizers are derived from `normTerm`: it is applied to every argument
+(`GTheory.normFact`, `GTheory.normAction`).  They were fields, with the identity as default, so
+that they were the identity by definition at the free theory.  A fact may now be on any layer
+(`Knowledge`), and a field would have to be one function per layer; at the free theory they are
+the identity by a lemma (`GTheory.free_normFact`).  Concrete goals are unaffected: `List.map id`
+on a literal list computes.
 
 `GTheory.free` is the default.  `GTheory.ofACSpec` installs the certified AC
 spine normalizer for any `AC.ACSpec`; `GTheory.ofNormalizer` / `ofNormalizerWeak` accept
@@ -59,7 +54,7 @@ The proofs about these definitions are in `TheorySound.lean`.
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} {Kn : Knowledge}
 
 /-! A universally sound fallback clash test.  Without any algebra-specific
 shape laws, only two closed terms can safely be separated by normalization;
@@ -125,18 +120,10 @@ structure ACCanonical {TSig : GTermSignature} (nrm ac : GTerm TSig → GTerm TSi
   head : ∀ (f : TSig.FunSym) (args : List (GTerm TSig)), ∃ bs, ac (.func f args) = .func f bs
   normal : ∀ t, ac (nrm t) = nrm t
 
-/-- A protocol's equational theory, as the semantics will consume it.
-
-The fact and action normalizers are **fields, not derived**, on purpose.  Deriving them
-from `normTerm` by `mapTerms` would make them non-definitional at the identity
-(`List.map id args = args` is a theorem, not `rfl`), which would put a rewrite in front
-of every generic lemma about steps even for protocols that declare no theory.  As
-fields with `fun x => x` defaults they *are* definitionally the identity; the coherence
-obligations keep them honest. -/
+/-- A protocol's equational theory, as the semantics will consume it.  Facts and actions are
+normalized argument-wise (`GTheory.normFact`, `GTheory.normAction`). -/
 structure GTheory (Sig : GProtocolSignature) where
   normTerm : Sig.GTerm → Sig.GTerm := fun t => t
-  normFact : GFact Sig → GFact Sig := fun f => f
-  normAction : GAction Sig → GAction Sig := fun a => a
   /-- Normalization is a projection onto normal forms. -/
   normTerm_idempotent : ∀ t, normTerm (normTerm t) = normTerm t := by
     intro t; rfl
@@ -154,10 +141,6 @@ structure GTheory (Sig : GProtocolSignature) where
   equational theory while keeping the surrounding term well-defined. -/
   normFunc_congr : ∀ f as bs, as.map normTerm = bs.map normTerm →
     normTerm (.func f as) = normTerm (.func f bs)
-  normFact_eq : ∀ f, normFact f = f.mapTerms normTerm := by
-    intro f; cases f <;> simp [GFact.mapTerms]
-  normAction_eq : ∀ a, normAction a = a.mapTerms normTerm := by
-    intro a; cases a <;> simp [GAction.mapTerms]
   /-- **The conditional law.**  Normalization fixes the atoms and is argument-wise at every
   non-destructor symbol.  Two consequences the checker lives on: it is the *identity* on
   destructor-free terms, and — by the trace invariant (`DestructorFree.lean`) — every term
@@ -303,11 +286,26 @@ end GTheory
 
 /-! ## Normalized evaluation -/
 
-def GFactPattern.evalT (T : GTheory Sig) (F : GFactPattern Sig) (tv : Sig.TermValuation) :
-    GFact Sig := T.normFact (F.eval tv)
+/-- The fact normalizer: `normTerm` on every argument.  A function of the theory, and not a
+field, because a fact may be on any layer (`Knowledge`). -/
+def GTheory.normFact (T : GTheory Sig) : GFact Sig Kn → GFact Sig Kn :=
+  GFact.mapTerms T.normTerm
 
-def GActionPattern.evalT (T : GTheory Sig) (A : GActionPattern Sig)
-    (tv : Sig.TermValuation) : GAction Sig := T.normAction (A.eval tv)
+/-- The action normalizer: `normTerm` on every argument. -/
+def GTheory.normAction (T : GTheory Sig) : GAction Sig Kn → GAction Sig Kn :=
+  GAction.mapTerms T.normTerm
+
+theorem GTheory.normFact_eq (T : GTheory Sig) (f : GFact Sig Kn) :
+    T.normFact f = f.mapTerms T.normTerm := rfl
+
+theorem GTheory.normAction_eq (T : GTheory Sig) (a : GAction Sig Kn) :
+    T.normAction a = a.mapTerms T.normTerm := rfl
+
+def GFactPattern.evalT (T : GTheory Sig) (F : GFactPattern Sig Kn) (tv : Sig.TermValuation) :
+    GFact Sig Kn := T.normFact (F.eval tv)
+
+def GActionPattern.evalT (T : GTheory Sig) (A : GActionPattern Sig Kn)
+    (tv : Sig.TermValuation) : GAction Sig Kn := T.normAction (A.eval tv)
 
 def GTermPattern.evalT (T : GTheory Sig) (p : Sig.GTermPattern)
     (tv : Sig.TermValuation) : Sig.GTerm := T.normTerm (p.eval tv)
@@ -318,16 +316,17 @@ def GTheory.clashTermList (T : GTheory Sig) :
   | _, _ => false
 
 def GTheory.clashFact (T : GTheory Sig) :
-    GFactPattern Sig → GFactPattern Sig → Bool
-  | .In a, .In b | .Out a, .Out b | .Fr a, .Fr b
-  | .KD a, .KD b | .KU a, .KU b | .K a, .K b => T.clashTerm a b
+    GFactPattern Sig Kn → GFactPattern Sig Kn → Bool
+  | .In a, .In b | .Out a, .Out b | .Fr a, .Fr b => T.clashTerm a b
+  | .Know k a, .Know k' b => decide (k ≠ k') || T.clashTerm a b
   | .ProtoFact s as, .ProtoFact t bs =>
       decide (s ≠ t) || decide (as.length ≠ bs.length) || T.clashTermList as bs
   | _, _ => true
 
 def GTheory.clashAction (T : GTheory Sig) :
-    GActionPattern Sig → GActionPattern Sig → Bool
-  | .Fresh a, .Fresh b | .K a, .K b | .KU a, .KU b => T.clashTerm a b
+    GActionPattern Sig Kn → GActionPattern Sig Kn → Bool
+  | .Fresh a, .Fresh b => T.clashTerm a b
+  | .Know k a, .Know k' b => decide (k ≠ k') || T.clashTerm a b
   | .ProtoAction s as, .ProtoAction t bs =>
       decide (s ≠ t) || decide (as.length ≠ bs.length) || T.clashTermList as bs
   | _, _ => true

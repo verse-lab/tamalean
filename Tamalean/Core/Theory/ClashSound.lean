@@ -22,15 +22,15 @@ namespace GActionPattern
 
 open GAction (eval subst metas wellFormed constructorOnly)
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} {Kn : Knowledge}
 
-theorem clash_sound {a b : GActionPattern Sig} (h : a.clash b = true) :
+theorem clash_sound {a b : GActionPattern Sig Kn} (h : a.clash b = true) :
     ∀ (tv tv' : Sig.TermValuation), a.eval tv ≠ b.eval tv' := by
   intro tv tv' he
   cases a <;> cases b <;> simp only [eval] at he <;>
     first
       -- different constructor: `he` is impossible
-      | exact GAction.noConfusion rfl rfl (heq_of_eq he)
+      | (cases he <;> done)
       -- same single-argument constructor: the argument clashes
       | (injection he with he'
          exact GTermPattern.clash_sound (by simpa [clash] using h) tv tv' he')
@@ -41,6 +41,11 @@ theorem clash_sound {a b : GActionPattern Sig} (h : a.clash b = true) :
          · exact hs hsym
          · exact hlen (by simpa using congrArg List.length hargs)
          · exact GTermPattern.clashList_sound hcl tv tv' hargs)
+      | (simp only [clash, Bool.or_eq_true, decide_eq_true_eq] at h
+         injection he with hk he'
+         rcases h with hk' | hcl
+         · exact hk' hk
+         · exact GTermPattern.clash_sound hcl tv tv' he')
 
 end GActionPattern
 
@@ -48,14 +53,14 @@ namespace GFactPattern
 
 open GFact (eval subst metas wellFormed constructorOnly)
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} {Kn : Knowledge}
 
-theorem clash_sound {a b : GFactPattern Sig} (h : a.clash b = true) :
+theorem clash_sound {a b : GFactPattern Sig Kn} (h : a.clash b = true) :
     ∀ (tv tv' : Sig.TermValuation), a.eval tv ≠ b.eval tv' := by
   intro tv tv' he
   cases a <;> cases b <;> simp only [eval] at he <;>
     first
-      | exact GFact.noConfusion rfl rfl (heq_of_eq he)
+      | (cases he <;> done)
       | (injection he with he'
          exact GTermPattern.clash_sound (by simpa [clash] using h) tv tv' he')
       | (simp only [clash, Bool.or_eq_true, decide_eq_true_eq] at h
@@ -64,6 +69,11 @@ theorem clash_sound {a b : GFactPattern Sig} (h : a.clash b = true) :
          · exact hs hsym
          · exact hlen (by simpa using congrArg List.length hargs)
          · exact GTermPattern.clashList_sound hcl tv tv' hargs)
+      | (simp only [clash, Bool.or_eq_true, decide_eq_true_eq] at h
+         injection he with hk he'
+         rcases h with hk' | hcl
+         · exact hk' hk
+         · exact GTermPattern.clash_sound hcl tv tv' he')
 
 end GFactPattern
 

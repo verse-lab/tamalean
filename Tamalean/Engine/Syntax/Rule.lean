@@ -27,11 +27,11 @@ Validity is a decidable check `GProtocolRule.valid` combining:
 * `constructorOnly` — protocol rules apply no destructor symbol, in any pattern;
 * `premisesProtocolOnly` — protocol rules consume only `In`, `Fr` and protocol facts;
 * `conclusionsProtocolOnly` — protocol rules produce only `Out` and protocol
-  facts (`In`/`Fr`/`KD`/`KU`/`K` are framework-managed, which is what makes
+  facts (`In`, `Fr` and knowledge are framework-managed, which is what makes
   guarantees like "only the built-in `fr` rule produces freshness" provable
   generically);
 * `actionsProtocolOnly` — protocol rules emit only protocol actions
-  (`Fresh`/`K`/`KU` labels belong to built-in rules);
+  (`Fresh` and knowledge labels belong to built-in rules);
 * `sidesOnVariables` — every side condition of a protocol rule is a sort condition on a
   variable (`isFresh ?x`, `isConst ?x`), as in Tamarin, where a sort belongs to a variable
   (`~x`, `$x`) and no side condition is on a term.
@@ -78,70 +78,54 @@ end GTermCondition
 
 namespace GProtocolRule
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} {Kn : Knowledge}
 
-theorem wellScoped_of_valid {step : GProtocolRule Sig} {role : RuleRole}
+theorem wellScoped_of_valid {step : GProtocolRule Sig Kn} {role : RuleRole}
     (h : step.valid role = true) : step.wellScoped = true := by
   cases role <;> simp only [valid, Bool.and_eq_true] at h
   · exact h.1.1
   · exact h.1.1
 
-theorem wellFormed_of_valid {step : GProtocolRule Sig} {role : RuleRole}
+theorem wellFormed_of_valid {step : GProtocolRule Sig Kn} {role : RuleRole}
     (h : step.valid role = true) : step.wellFormed = true := by
   cases role <;> simp only [valid, Bool.and_eq_true] at h
   · exact h.1.2
   · exact h.1.2
 
 /-- A valid *protocol* rule is constructor-only.  An attacker rule need not be. -/
-theorem constructorOnly_of_valid_protocol {step : GProtocolRule Sig}
+theorem constructorOnly_of_valid_protocol {step : GProtocolRule Sig Kn}
     (h : step.valid .protocol = true) : step.constructorOnly = true := by
   simp only [valid, Bool.and_eq_true] at h
   exact h.2.1.1.1.1
 
-theorem premisesProtocolOnly_of_valid {step : GProtocolRule Sig}
+theorem premisesProtocolOnly_of_valid {step : GProtocolRule Sig Kn}
     (h : step.valid .protocol = true) : step.premisesProtocolOnly = true := by
   simp only [valid, Bool.and_eq_true] at h
   exact h.2.1.1.1.2
 
-theorem conclusionsProtocolOnly_of_valid {step : GProtocolRule Sig}
+theorem conclusionsProtocolOnly_of_valid {step : GProtocolRule Sig Kn}
     (h : step.valid .protocol = true) : step.conclusionsProtocolOnly = true := by
   simp only [valid, Bool.and_eq_true] at h
   exact h.2.1.1.2
 
-theorem actionsProtocolOnly_of_valid {step : GProtocolRule Sig}
+theorem actionsProtocolOnly_of_valid {step : GProtocolRule Sig Kn}
     (h : step.valid .protocol = true) : step.actionsProtocolOnly = true := by
   simp only [valid, Bool.and_eq_true] at h
   exact h.2.1.2
 
 /-- A valid *protocol* rule has side conditions on variables only.  An attacker rule need not. -/
-theorem sidesOnVariables_of_valid_protocol {step : GProtocolRule Sig}
+theorem sidesOnVariables_of_valid_protocol {step : GProtocolRule Sig Kn}
     (h : step.valid .protocol = true) : step.sidesOnVariables = true := by
   simp only [valid, Bool.and_eq_true] at h
   exact h.2.2
 
-/-- **The rule concludes no `K`**, the textbook attacker's knowledge fact (`GFact.K`).  Every rule
-of a registry below the textbook attacker has it (`GRuleRegistry.noKB`): a protocol rule by
-validity (`noKB_of_valid_protocol`), a rule of the split attacker by its shape. -/
-def noKB (rule : GProtocolRule Sig) : Bool :=
-  rule.conclusions.all fun fp => !fp.isK
-
-/-- A valid *protocol* rule concludes no `K`: it concludes only `Out` and protocol facts
-(`conclusionsProtocolOnly`). -/
-theorem noKB_of_valid_protocol {step : GProtocolRule Sig}
-    (h : step.valid .protocol = true) : step.noKB = true := by
-  have hC := conclusionsProtocolOnly_of_valid h
-  simp only [conclusionsProtocolOnly, noKB, List.all_eq_true] at hC ⊢
-  intro fp hfp
-  have := hC fp hfp
-  cases fp <;> simp_all [GFact.isK]
-
-def toString (rule : GProtocolRule Sig) : String :=
+def toString [Knowledge.Names Kn] (rule : GProtocolRule Sig Kn) : String :=
   let prems := joinSep ", " (rule.premises.map GFact.toString)
   let acts := joinSep ", " (rule.actions.map GAction.toString)
   let concls := joinSep ", " (rule.conclusions.map GFact.toString)
   s!"{rule.name}: [{prems}] --[{acts}]-> [{concls}]"
 
-instance : ToString (GProtocolRule Sig) := ⟨toString⟩
+instance [Knowledge.Names Kn] : ToString (GProtocolRule Sig Kn) := ⟨toString⟩
 
 end GProtocolRule
 
@@ -151,9 +135,9 @@ end GProtocolRule
 
 namespace GLawfulProtocolRule
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} {Kn : Knowledge}
 
-def name (lawfulRule : GLawfulProtocolRule Sig) : String :=
+def name (lawfulRule : GLawfulProtocolRule Sig Kn) : String :=
   lawfulRule.rule.name
 
 end GLawfulProtocolRule
@@ -167,11 +151,11 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} {Kn : Knowledge}
 
 /- `GLawfulProtocolRule` contains a proof field, so its computational equality
 is equality of the underlying rule and role; proof irrelevance closes validity. -/
-instance : DecidableEq (GProtocolRule Sig) := fun a b =>
+instance : DecidableEq (GProtocolRule Sig Kn) := fun a b =>
   if h : a.name = b.name ∧
       a.params = b.params ∧
       a.premises = b.premises ∧
@@ -182,7 +166,7 @@ instance : DecidableEq (GProtocolRule Sig) := fun a b =>
   else
     isFalse (by intro hab; subst b; exact h ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩)
 
-instance : DecidableEq (GLawfulProtocolRule Sig) := fun a b =>
+instance : DecidableEq (GLawfulProtocolRule Sig Kn) := fun a b =>
   if h : a.rule = b.rule ∧ a.role = b.role then
     isTrue (by cases a; cases b; simp_all)
   else

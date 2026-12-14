@@ -63,7 +63,7 @@ namespace AttackerRules
 variable (Sig : GProtocolSignature)
 
 /-- `[KD x] --[KU x]-> [KU x]` — deconstructed knowledge can be used upwards. -/
-def coerce : GLawfulProtocolRule Sig where
+def coerce : GLawfulProtocolRule Sig .split where
   rule :=
     { name := "coerce"
       params := [x_id]
@@ -73,7 +73,7 @@ def coerce : GLawfulProtocolRule Sig where
   role := .attacker
 
 /-- `[] --[KU $x]-> [KU $x]` — the attacker knows all public constants. -/
-def pub : GLawfulProtocolRule Sig where
+def pub : GLawfulProtocolRule Sig .split where
   rule :=
     { name := "pub"
       params := [x_id]
@@ -84,7 +84,7 @@ def pub : GLawfulProtocolRule Sig where
   role := .attacker
 
 /-- `[Fr x] --[KU x]-> [KU x]` — the attacker can generate fresh values. -/
-def genFresh : GLawfulProtocolRule Sig where
+def genFresh : GLawfulProtocolRule Sig .split where
   rule :=
     { name := "gen_fresh"
       params := [x_id]
@@ -94,7 +94,7 @@ def genFresh : GLawfulProtocolRule Sig where
   role := .attacker
 
 /-- `[KU x] --[K x]-> [In x]` — the attacker produces every received message. -/
-def isend : GLawfulProtocolRule Sig where
+def isend : GLawfulProtocolRule Sig .split where
   rule :=
     { name := "isend"
       params := [x_id]
@@ -104,7 +104,7 @@ def isend : GLawfulProtocolRule Sig where
   role := .attacker
 
 /-- `[Out x] --> [KD x]` — every sent message enters attacker knowledge. -/
-def irecv : GLawfulProtocolRule Sig where
+def irecv : GLawfulProtocolRule Sig .split where
   rule :=
     { name := "irecv"
       params := [x_id]
@@ -115,7 +115,7 @@ def irecv : GLawfulProtocolRule Sig where
 
 /-- `[KU x, KD x] --> []` — equality check between construction and
 deconstruction knowledge. -/
-def iequality : GLawfulProtocolRule Sig where
+def iequality : GLawfulProtocolRule Sig .split where
   rule :=
     { name := "iequality"
       params := [x_id]
@@ -134,7 +134,7 @@ lemma's `KU(t) @ #j` atom reads.  Without it, `KU(t)` could never hold for a ter
 attacker *built*, and a Tamarin `[sources]` lemma of the usual shape
 `… ==> (Ex #j. KU(y) @ #j & #j < #i) | …` would be false here while true in Tamarin: an
 attacker who constructs its own share `'g'^~a` would leave no `KU` action behind. -/
-def kuApplyRule (f : Sig.FunSym) : GProtocolRule Sig :=
+def kuApplyRule (f : Sig.FunSym) : GProtocolRule Sig .split :=
   let args : List Sig.GTermPattern :=
     (List.range (Sig.funArity f)).map fun i => .metaVar ⟨i⟩
   { name := s!"ku_{Sig.funName f}"
@@ -171,12 +171,12 @@ theorem kuApplyRule_constructorOnly (f : Sig.FunSym) (hf : Sig.isDestructor f = 
 
 /-- The construction rule of `f`, as a rule of the attacker: its rule, the attacker's role.
 `kuApplyRules` lists it for every constructor. -/
-def kuApplyLawful (f : Sig.FunSym) : GLawfulProtocolRule Sig :=
+def kuApplyLawful (f : Sig.FunSym) : GLawfulProtocolRule Sig .split :=
   { rule := kuApplyRule Sig f, role := .attacker, valid := kuApplyRule_valid Sig f }
 
 /-- The construction rules for every declared constructor symbol.  The destructor symbols get
 none: these rules are the attacker of a registry whose every rule is constructor-only. -/
-def kuApplyRules : List (GLawfulProtocolRule Sig) :=
+def kuApplyRules : List (GLawfulProtocolRule Sig .split) :=
   (Sig.funSymbols.filter (fun f => !Sig.isDestructor f)).attach.map fun ⟨f, _⟩ =>
     { rule := kuApplyRule Sig f
       role := .attacker
@@ -189,7 +189,7 @@ arguments construction knowledge —
 Derived from the declared axiom; generalizes `kd_fst`/`kd_snd`/`kd_sdec`.
 Note the destructor symbol itself never occurs in the generated step.
 It is the outermost of the axiom's destruction rules; `kdRulesOf` adds the others. -/
-def kdApplyRule (rule : GRewriteRule Sig.toGTermSignature) : GProtocolRule Sig :=
+def kdApplyRule (rule : GRewriteRule Sig.toGTermSignature) : GProtocolRule Sig .split :=
   { name := s!"kd_{Sig.funName rule.head}"
     params := rule.args.flatMap GTerm.metas ++ rule.rhs.metas
     premises := rule.args.map fun a => if rule.rhs.occursIn a then .KD a else .KU a
@@ -229,7 +229,7 @@ theorem kdApplyRule_constructorOnly (rule : GRewriteRule Sig.toGTermSignature)
 
 /-- The lawful attacker-destruction step for one declared rewrite rule. -/
 def kdApply (lawfulRule : GLawfulRewriteRule Sig.toGTermSignature) :
-    GLawfulProtocolRule Sig where
+    GLawfulProtocolRule Sig .split where
   rule := kdApplyRule Sig lawfulRule.rule
   role := .attacker
   valid := kdApplyRule_valid Sig lawfulRule.rule lawfulRule.valid
@@ -295,7 +295,7 @@ structure Destruction (Sig : GProtocolSignature) where
   keys : List Sig.GTermPattern
 
 /-- `[KD carrier, KU k₁, …, KU kₙ] --> [KD rhs]`, Tamarin's premise order. -/
-def kdRule (rhs : Sig.GTermPattern) (d : Destruction Sig) : GProtocolRule Sig :=
+def kdRule (rhs : Sig.GTermPattern) (d : Destruction Sig) : GProtocolRule Sig .split :=
   { name := d.name
     params := (d.carrier :: d.keys).flatMap GTerm.metas ++ rhs.metas
     premises := .KD d.carrier :: d.keys.map .KU
@@ -574,7 +574,7 @@ theorem kdRule_constructorOnly (rule : GRewriteRule Sig.toGTermSignature) (hv : 
 (`kdApplyTop`), then the others as `kdRule`s (`pathDestructions`).  With the rhs in a
 single carrier and directly below its root, as in every builtin's equation, this is
 `[kdApply ax]`. -/
-def kdRulesOf (ax : GLawfulRewriteRule Sig.toGTermSignature) : List (GLawfulProtocolRule Sig) :=
+def kdRulesOf (ax : GLawfulRewriteRule Sig.toGTermSignature) : List (GLawfulProtocolRule Sig .split) :=
   (if kdApplyTop Sig ax.rule then [kdApply Sig ax] else []) ++
     (pathDestructions Sig ax.rule).attach.map fun ⟨d, hd⟩ =>
       { rule := kdRule Sig ax.rule.rhs d
@@ -585,7 +585,7 @@ def kdRulesOf (ax : GLawfulRewriteRule Sig.toGTermSignature) : List (GLawfulProt
 
 /-- `r'` makes `r` redundant: the same conclusions, and every premise of `r'` a premise of `r`.
 The test of Tamarin's `minimizeIntruderRules`, which compares the premises as sets. -/
-def subsumes (r' r : GProtocolRule Sig) : Bool :=
+def subsumes (r' r : GProtocolRule Sig .split) : Bool :=
   decide (r'.conclusions = r.conclusions) && r'.premises.all (r.premises.contains ·)
 
 /-- Tamarin's `isDoublePremiseRule`: a first premise `KD x` for a variable `x`, a premise
@@ -594,7 +594,7 @@ none).  No rule `kdRulesOf` generates has this shape: a conclusion is ground onl
 right-hand side, whose one rule is `kdApplyRule`, and a `KD` premise of that rule contains the
 right-hand side, so it is no variable.  The filter completes the minimization as Tamarin
 states it. -/
-def doublePremise (r : GProtocolRule Sig) : Bool :=
+def doublePremise (r : GProtocolRule Sig .split) : Bool :=
   match r.premises with
   | .KD (.metaVar x) :: prems =>
       r.conclusions.all (·.metas.isEmpty) && prems.contains (.KU (.metaVar x))
@@ -603,8 +603,8 @@ def doublePremise (r : GProtocolRule Sig) : Bool :=
 /-- Tamarin's `go` in `minimizeIntruderRules`: a rule is dropped when a rule kept before it or
 any rule after it makes it redundant.  Of two rules with the same conclusions and premises, the
 later is kept. -/
-def minimizeGo : List (GLawfulProtocolRule Sig) → List (GLawfulProtocolRule Sig) →
-    List (GLawfulProtocolRule Sig)
+def minimizeGo : List (GLawfulProtocolRule Sig .split) → List (GLawfulProtocolRule Sig .split) →
+    List (GLawfulProtocolRule Sig .split)
   | checked, [] => checked.reverse
   | checked, r :: unchecked =>
       minimizeGo
@@ -617,12 +617,12 @@ same conclusions and some of its premises, an exact duplicate included, so whate
 of a removed rule concludes, a remaining rule concludes from the same premises.  The attacker
 derives the same messages and the traces have the same actions, which is all a lemma reads;
 what changes is only which rules a trace's steps may name. -/
-def minimizeDestructionRules (rules : List (GLawfulProtocolRule Sig)) :
-    List (GLawfulProtocolRule Sig) :=
+def minimizeDestructionRules (rules : List (GLawfulProtocolRule Sig .split)) :
+    List (GLawfulProtocolRule Sig .split) :=
   (minimizeGo Sig [] rules).filter fun r => !doublePremise Sig r.rule
 
-theorem mem_minimizeGo {lr : GLawfulProtocolRule Sig} :
-    ∀ {checked rules : List (GLawfulProtocolRule Sig)}, lr ∈ minimizeGo Sig checked rules →
+theorem mem_minimizeGo {lr : GLawfulProtocolRule Sig .split} :
+    ∀ {checked rules : List (GLawfulProtocolRule Sig .split)}, lr ∈ minimizeGo Sig checked rules →
       lr ∈ checked ∨ lr ∈ rules
   | checked, [], h => by simpa [minimizeGo] using h
   | checked, r :: rules, h => by
@@ -635,8 +635,8 @@ theorem mem_minimizeGo {lr : GLawfulProtocolRule Sig} :
           · exact .inl h
       · exact .inr (List.mem_cons_of_mem _ h)
 
-theorem mem_minimizeDestructionRules {rules : List (GLawfulProtocolRule Sig)}
-    {lr : GLawfulProtocolRule Sig} (h : lr ∈ minimizeDestructionRules Sig rules) :
+theorem mem_minimizeDestructionRules {rules : List (GLawfulProtocolRule Sig .split)}
+    {lr : GLawfulProtocolRule Sig .split} (h : lr ∈ minimizeDestructionRules Sig rules) :
     lr ∈ rules := by
   rw [minimizeDestructionRules, List.mem_filter] at h
   simpa using mem_minimizeGo Sig h.1
@@ -651,19 +651,19 @@ For axioms whose right-hand side sits directly below the root of its one carrier
 making another's rule redundant, this is `axioms.map (kdApply Sig)`: one `kd_f` rule each, in
 declaration order. -/
 def kdApplyRules (axioms : List (GLawfulRewriteRule Sig.toGTermSignature)) :
-    List (GLawfulProtocolRule Sig) :=
+    List (GLawfulProtocolRule Sig .split) :=
   minimizeDestructionRules Sig (axioms.flatMap (kdRulesOf Sig))
 
 /-- Every destruction rule is one of an axiom's `kdRulesOf`. -/
 theorem mem_kdApplyRules {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)}
-    {lr : GLawfulProtocolRule Sig} (h : lr ∈ kdApplyRules Sig axioms) :
+    {lr : GLawfulProtocolRule Sig .split} (h : lr ∈ kdApplyRules Sig axioms) :
     ∃ ax ∈ axioms, lr ∈ kdRulesOf Sig ax := by
   have := mem_minimizeDestructionRules Sig h
   rwa [List.mem_flatMap] at this
 
 /-- A rule of `kdRulesOf ax` is `kdApply ax` or the `kdRule` of one of its `pathDestructions`. -/
 theorem mem_kdRulesOf {ax : GLawfulRewriteRule Sig.toGTermSignature}
-    {lr : GLawfulProtocolRule Sig} (h : lr ∈ kdRulesOf Sig ax) :
+    {lr : GLawfulProtocolRule Sig .split} (h : lr ∈ kdRulesOf Sig ax) :
     (kdApplyTop Sig ax.rule = true ∧ lr = kdApply Sig ax) ∨
       ∃ d ∈ pathDestructions Sig ax.rule,
         lr.rule = kdRule Sig ax.rule.rhs d ∧ lr.role = .attacker := by
@@ -678,7 +678,7 @@ theorem mem_kdRulesOf {ax : GLawfulRewriteRule Sig.toGTermSignature}
 
 /-- A destruction rule concludes `KD` of its axiom's right-hand side, and nothing else. -/
 theorem kdRulesOf_conclusions {ax : GLawfulRewriteRule Sig.toGTermSignature}
-    {lr : GLawfulProtocolRule Sig} (h : lr ∈ kdRulesOf Sig ax) :
+    {lr : GLawfulProtocolRule Sig .split} (h : lr ∈ kdRulesOf Sig ax) :
     lr.rule.conclusions = [.KD ax.rule.rhs] := by
   rcases mem_kdRulesOf Sig h with ⟨-, rfl⟩ | ⟨d, -, hr, -⟩
   · rfl
@@ -686,7 +686,7 @@ theorem kdRulesOf_conclusions {ax : GLawfulRewriteRule Sig.toGTermSignature}
 
 /-- A destruction rule emits no action. -/
 theorem kdRulesOf_actions {ax : GLawfulRewriteRule Sig.toGTermSignature}
-    {lr : GLawfulProtocolRule Sig} (h : lr ∈ kdRulesOf Sig ax) : lr.rule.actions = [] := by
+    {lr : GLawfulProtocolRule Sig .split} (h : lr ∈ kdRulesOf Sig ax) : lr.rule.actions = [] := by
   rcases mem_kdRulesOf Sig h with ⟨-, rfl⟩ | ⟨d, -, hr, -⟩
   · rfl
   · rw [hr]; rfl
@@ -728,7 +728,7 @@ rule Tamalean would prove lemmas Tamarin refutes.
   union cancels nothing, so at a union the rule would only build `KD` of a larger union.
   The frontend passes the union symbol as a union symbol (`kdUnionRule`), not in this
   list. -/
-def kdTheoryRule (f : Sig.FunSym) (i : Nat) : GProtocolRule Sig :=
+def kdTheoryRule (f : Sig.FunSym) (i : Nat) : GProtocolRule Sig .split :=
   let args : List Sig.GTermPattern :=
     (List.range (Sig.funArity f)).map fun k => .metaVar ⟨k⟩
   { name := s!"d_{Sig.funName f}_{natNumeral i}"
@@ -767,7 +767,7 @@ theorem kdTheoryRule_constructorOnly (f : Sig.FunSym) (i : Nat)
 /-- The theory-deconstruction rules for the symbols `thys` of the model's equational theory:
 one per symbol and argument position (so none for a constant such as `one` or `zero`).
 Destructor symbols are skipped, exactly as in `kuApplyRules` — no theory symbol is one. -/
-def kdTheoryRules (thys : List Sig.FunSym) : List (GLawfulProtocolRule Sig) :=
+def kdTheoryRules (thys : List Sig.FunSym) : List (GLawfulProtocolRule Sig .split) :=
   (thys.filter (fun f => !Sig.isDestructor f)).attach.flatMap fun ⟨f, _⟩ =>
     (List.range (Sig.funArity f)).map fun i =>
       { rule := kdTheoryRule Sig f i
@@ -778,7 +778,7 @@ def kdTheoryRules (thys : List Sig.FunSym) : List (GLawfulProtocolRule Sig) :=
 
 /-- A theory-deconstruction rule is the rule of one listed constructor symbol at one of its
 argument positions. -/
-theorem mem_kdTheoryRules {thys : List Sig.FunSym} {lr : GLawfulProtocolRule Sig}
+theorem mem_kdTheoryRules {thys : List Sig.FunSym} {lr : GLawfulProtocolRule Sig .split}
     (h : lr ∈ kdTheoryRules Sig thys) :
     ∃ f ∈ thys, Sig.isDestructor f = false ∧ ∃ i < Sig.funArity f,
       lr.rule = kdTheoryRule Sig f i ∧ lr.role = .attacker := by
@@ -815,7 +815,7 @@ refutes (that one, in `Tamalean/Test/Attacker/UnionGapBefore.lean`).
 **It is for a union only.**  At a symbol with a further equation the rule is not Tamarin's: from
 `KD(a ⊕ b)` its attacker does not learn `a`.  The generator takes the union symbols as a list of
 their own, which the frontend fills for `builtins: multiset` alone. -/
-def kdUnionRule (f : Sig.FunSym) : GProtocolRule Sig :=
+def kdUnionRule (f : Sig.FunSym) : GProtocolRule Sig .split :=
   { name := s!"d_{Sig.funName f}"
     params := [⟨0⟩, ⟨1⟩]
     premises := [.KD (.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩])]
@@ -837,7 +837,7 @@ theorem kdUnionRule_constructorOnly (f : Sig.FunSym) (hf : Sig.isDestructor f = 
 (`_hf`) is what makes the rule constructor-only (`kdUnionRule_constructorOnly`); validity needs
 the arity alone. -/
 def kdUnion (f : Sig.FunSym) (_hf : Sig.isDestructor f = false) (har : Sig.funArity f = 2) :
-    GLawfulProtocolRule Sig where
+    GLawfulProtocolRule Sig .split where
   rule := kdUnionRule Sig f
   role := .attacker
   valid := kdUnionRule_valid Sig f har
@@ -853,7 +853,7 @@ theorem binaryConstructor_spec {f : Sig.FunSym} (h : binaryConstructor Sig f = t
 /-- The union-deconstruction rules for the union symbols `unions` of the model's equational
 theory: one per symbol.  A symbol that is a destructor or not binary is skipped: a union is
 neither. -/
-def kdUnionRules (unions : List Sig.FunSym) : List (GLawfulProtocolRule Sig) :=
+def kdUnionRules (unions : List Sig.FunSym) : List (GLawfulProtocolRule Sig .split) :=
   (unions.filter (binaryConstructor Sig)).attach.map fun ⟨f, hf⟩ =>
     kdUnion Sig f (binaryConstructor_spec Sig (List.mem_filter.mp hf).2).1
       (binaryConstructor_spec Sig (List.mem_filter.mp hf).2).2
@@ -861,7 +861,7 @@ def kdUnionRules (unions : List Sig.FunSym) : List (GLawfulProtocolRule Sig) :=
 @[simp] theorem kdUnionRules_nil : kdUnionRules Sig [] = [] := rfl
 
 /-- A union-deconstruction rule is the rule of one listed binary constructor symbol. -/
-theorem mem_kdUnionRules {unions : List Sig.FunSym} {lr : GLawfulProtocolRule Sig}
+theorem mem_kdUnionRules {unions : List Sig.FunSym} {lr : GLawfulProtocolRule Sig .split}
     (h : lr ∈ kdUnionRules Sig unions) :
     ∃ f ∈ unions, Sig.isDestructor f = false ∧ Sig.funArity f = 2 ∧
       lr.rule = kdUnionRule Sig f ∧ lr.role = .attacker := by
@@ -902,7 +902,7 @@ registries *without* union deconstruction. -/
 def defaultAttackerRules (Sig : GProtocolSignature)
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
     (thys : List Sig.FunSym := []) (unions : List Sig.FunSym := []) :
-    List (GLawfulProtocolRule Sig) :=
+    List (GLawfulProtocolRule Sig .split) :=
   [AttackerRules.fr Sig, AttackerRules.coerce Sig, AttackerRules.pub Sig,
    AttackerRules.genFresh Sig, AttackerRules.isend Sig, AttackerRules.irecv Sig,
    AttackerRules.iequality Sig]
@@ -925,7 +925,7 @@ variable (Sig : GProtocolSignature)
 
 /-- Every destruction rule of a declared axiom is constructor-only. -/
 theorem kdRulesOf_constructorOnly (ax : GLawfulRewriteRule Sig.toGTermSignature)
-    {lr : GLawfulProtocolRule Sig} (h : lr ∈ kdRulesOf Sig ax) :
+    {lr : GLawfulProtocolRule Sig .split} (h : lr ∈ kdRulesOf Sig ax) :
     lr.rule.constructorOnly = true := by
   rcases mem_kdRulesOf Sig h with ⟨-, rfl⟩ | ⟨d, hd, hr, -⟩
   · exact kdApplyRule_constructorOnly Sig ax.rule ax.valid
@@ -951,27 +951,6 @@ theorem defaultAttackerRules_constructorOnly
     rw [hr]; exact kdTheoryRule_constructorOnly Sig f i hf
   · obtain ⟨f, -, hf, -, hr, -⟩ := mem_kdUnionRules Sig hlr
     rw [hr]; exact kdUnionRule_constructorOnly Sig f hf
-
-/-- **No rule of the default attacker concludes `K`**, whatever its axioms, theory symbols and
-union symbols: it concludes `Fr`, `KU`, `In` and `KD` only (`GRuleRegistry.noKB`). -/
-theorem defaultAttackerRules_noKB
-    (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
-    (thys unions : List Sig.FunSym) :
-    ∀ lr ∈ defaultAttackerRules Sig axioms thys unions, lr.rule.noKB = true := by
-  intro lr hlr
-  simp only [defaultAttackerRules, List.mem_append, List.mem_cons, List.not_mem_nil,
-    or_false] at hlr
-  rcases hlr with (((hlr | hlr) | hlr) | hlr) | hlr
-  · rcases hlr with h | h | h | h | h | h | h <;> subst h <;> rfl
-  · rw [kuApplyRules, List.mem_map] at hlr
-    obtain ⟨⟨f, hf⟩, -, rfl⟩ := hlr
-    rfl
-  · obtain ⟨ax, -, h⟩ := mem_kdApplyRules Sig hlr
-    simp [GProtocolRule.noKB, kdRulesOf_conclusions Sig h, GFact.isK]
-  · obtain ⟨f, -, -, i, -, hr, -⟩ := mem_kdTheoryRules Sig hlr
-    rw [hr]; rfl
-  · obtain ⟨f, -, -, -, hr, -⟩ := mem_kdUnionRules Sig hlr
-    rw [hr]; rfl
 
 end AttackerRules
 

@@ -10,8 +10,7 @@ public import Mathlib.Data.List.Basic
 
 The congruence and substitution lemmas of `GTermCondition.evalT`, the validity of a registry's
 rules, and the registry check that every rule is constructor-only (`GRuleRegistry.ConstructorOnly`,
-decided by `constructorOnlyB`), with the proof that a registry built the standard way passes it,
-and concludes no `K` (`GRuleRegistry.noKB_of_default`).  The code they are about is in
+decided by `constructorOnlyB`), with the proof that a registry built the standard way passes it.  The code they are about is in
 `Registry.lean`.
 -/
 
@@ -53,37 +52,37 @@ end GTermCondition
 
 namespace GRuleRegistry
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} {Kn : Knowledge}
 
 /-- Every registered rule passes its role's validity check — by construction,
 since each `GLawfulProtocolRule` carries the proof. -/
-theorem rules_valid (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
+theorem rules_valid (registry : GRuleRegistry Sig Kn) [RegistryCarrier registry] :
     ∀ lawfulRule ∈ registry.rules, lawfulRule.rule.valid lawfulRule.role = true :=
   fun lawfulRule _ => lawfulRule.valid
 
 /-! ## Constructor-only registries -/
 
 /-- Every rule of the registry is constructor-only: what `constructorOnlyB` checks. -/
-def ConstructorOnly (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop :=
+def ConstructorOnly (registry : GRuleRegistry Sig Kn) [RegistryCarrier registry] : Prop :=
   ∀ lawfulRule ∈ registry.rules, lawfulRule.rule.constructorOnly = true
 
 /-- **The check is sound**, and complete: it decides `ConstructorOnly`. -/
-theorem constructorOnly_iff (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
+theorem constructorOnly_iff (registry : GRuleRegistry Sig Kn) [RegistryCarrier registry] :
     registry.constructorOnlyB = true ↔ registry.ConstructorOnly := by
   simp [constructorOnlyB, ConstructorOnly]
 
-instance (registry : GRuleRegistry Sig)
+instance (registry : GRuleRegistry Sig Kn)
     [RegistryCarrier registry] : Decidable registry.ConstructorOnly :=
   decidable_of_iff _ (constructorOnly_iff registry)
 
 /-- **The registry's flag is sound** (`GRuleRegistry.constructorOnly_sound`). -/
-theorem constructorOnly_of_flag {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+theorem constructorOnly_of_flag {registry : GRuleRegistry Sig Kn} [RegistryCarrier registry]
     (h : registry.constructorOnly = true) : registry.ConstructorOnly :=
   registry.constructorOnly_sound h
 
 /-- A protocol rule is constructor-only by its validity, so a registry whose rules are all
 protocol rules is constructor-only.  (An attacker rule need not be; `GProtocolRule.valid`.) -/
-theorem rules_constructorOnly_of_protocol {rules : List (GLawfulProtocolRule Sig)}
+theorem rules_constructorOnly_of_protocol {rules : List (GLawfulProtocolRule Sig Kn)}
     (h : ∀ lr ∈ rules, lr.role = .protocol) :
     ∀ lr ∈ rules, lr.rule.constructorOnly = true := by
   intro lr hlr
@@ -93,14 +92,14 @@ theorem rules_constructorOnly_of_protocol {rules : List (GLawfulProtocolRule Sig
 
 end GRuleRegistry
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} {Kn : Knowledge}
 
 /-- **A registry built the standard way is constructor-only** as soon as the rules after the
 default attacker are (`AttackerRules.defaultAttackerRules_constructorOnly`). -/
-theorem GRuleRegistry.constructorOnly_of_default {registry : GRuleRegistry Sig}
+theorem GRuleRegistry.constructorOnly_of_default {registry : GRuleRegistry Sig .split}
     [RegistryCarrier registry]
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {thys unions : List Sig.FunSym}
-    {protoRules : List (GLawfulProtocolRule Sig)}
+    {protoRules : List (GLawfulProtocolRule Sig .split)}
     (hrules : registry.rules = defaultAttackerRules Sig axioms thys unions ++ protoRules)
     (hproto : ∀ lr ∈ protoRules, lr.rule.constructorOnly = true) : registry.ConstructorOnly := by
   intro lr hlr
@@ -115,7 +114,7 @@ attacker, is constructor-only: the proof of the flag the `tamarin_theory` fronte
 are protocol rules, it discharges by `decide`. -/
 theorem GRuleRegistry.rules_constructorOnly_of_default_protocol
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {thys unions : List Sig.FunSym}
-    {protoRules : List (GLawfulProtocolRule Sig)}
+    {protoRules : List (GLawfulProtocolRule Sig .split)}
     (hrole : (protoRules.all fun lr => decide (lr.role = .protocol)) = true) :
     ∀ lr ∈ defaultAttackerRules Sig axioms thys unions ++ protoRules,
       lr.rule.constructorOnly = true := by
@@ -125,21 +124,5 @@ theorem GRuleRegistry.rules_constructorOnly_of_default_protocol
   · exact AttackerRules.defaultAttackerRules_constructorOnly Sig axioms thys unions lr h
   · exact GRuleRegistry.rules_constructorOnly_of_protocol
       (fun r hr => of_decide_eq_true (List.all_eq_true.mp hrole r hr)) lr h
-
-/-- **A registry built the standard way concludes no `K`** (`GRuleRegistry.noKB`): the default
-attacker does not (`AttackerRules.defaultAttackerRules_noKB`), and a protocol rule does not either
-(`GProtocolRule.noKB_of_valid_protocol`). -/
-theorem GRuleRegistry.noKB_of_default {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {thys unions : List Sig.FunSym}
-    {protoRules : List (GLawfulProtocolRule Sig)}
-    (hrules : registry.rules = defaultAttackerRules Sig axioms thys unions ++ protoRules)
-    (hproto : ∀ lr ∈ protoRules, lr.role = .protocol) : registry.noKB = true := by
-  rw [GRuleRegistry.noKB, List.all_eq_true, hrules]
-  intro lr hlr
-  rcases List.mem_append.mp hlr with h | h
-  · exact AttackerRules.defaultAttackerRules_noKB Sig axioms thys unions lr h
-  · have hv := lr.valid
-    rw [hproto lr h] at hv
-    exact GProtocolRule.noKB_of_valid_protocol hv
 
 end Tamalean.Core

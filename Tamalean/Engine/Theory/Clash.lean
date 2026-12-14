@@ -106,13 +106,14 @@ namespace GActionPattern
 
 open GAction (eval subst metas wellFormed constructorOnly)
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} {Kn : Knowledge}
 
 /-- Sound non-coincidence of action patterns: **different constructor**,
 different protocol symbol, or a clashing argument.  Different constructors are
 always distinct, hence `true`. -/
-def clash : GActionPattern Sig → GActionPattern Sig → Bool
-  | .Fresh a, .Fresh b | .K a, .K b | .KU a, .KU b => GTermPattern.clash a b
+def clash : GActionPattern Sig Kn → GActionPattern Sig Kn → Bool
+  | .Fresh a, .Fresh b => GTermPattern.clash a b
+  | .Know k a, .Know k' b => decide (k ≠ k') || GTermPattern.clash a b
   | .ProtoAction s as, .ProtoAction s' bs =>
     decide (s ≠ s') || decide (as.length ≠ bs.length) || GTermPattern.clashList as bs
   | _, _ => true
@@ -129,13 +130,13 @@ namespace GFactPattern
 
 open GFact (eval subst metas wellFormed constructorOnly)
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} {Kn : Knowledge}
 
 /-- Sound non-coincidence of fact patterns: different constructor, different
 protocol symbol, or a clashing argument. -/
-def clash : GFactPattern Sig → GFactPattern Sig → Bool
-  | .In a, .In b | .Out a, .Out b | .Fr a, .Fr b
-  | .KD a, .KD b | .KU a, .KU b | .K a, .K b => GTermPattern.clash a b
+def clash : GFactPattern Sig Kn → GFactPattern Sig Kn → Bool
+  | .In a, .In b | .Out a, .Out b | .Fr a, .Fr b => GTermPattern.clash a b
+  | .Know k a, .Know k' b => decide (k ≠ k') || GTermPattern.clash a b
   | .ProtoFact s as, .ProtoFact s' bs =>
     decide (s ≠ s') || decide (as.length ≠ bs.length) || GTermPattern.clashList as bs
   | _, _ => true

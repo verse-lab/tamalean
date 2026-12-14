@@ -26,11 +26,11 @@ to its definition.  A registry with no equations uses the free normalizer
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} {Kn : Knowledge}
 
 /-- **The normalizer the prover uses for `registry`**: the equational theory its forward
 semantics over normal forms, its checkers and its search compute with. -/
-class RegistryCarrier (registry : GRuleRegistry Sig) where
+class RegistryCarrier (registry : GRuleRegistry Sig Kn) where
   /-- The normalizer. -/
   theory : GTheory Sig
 
@@ -40,13 +40,13 @@ to it either. Specializing every function to each instance made compiling the ch
 attribute [nospecialize] RegistryCarrier
 
 /-- **The registry's normalizer**, from its `RegistryCarrier` instance. -/
-def GRuleRegistry.theory (registry : GRuleRegistry Sig) [c : RegistryCarrier registry] :
+def GRuleRegistry.theory (registry : GRuleRegistry Sig Kn) [c : RegistryCarrier registry] :
     GTheory Sig :=
   c.theory
 
 /-- **The free normalizer**, which identifies no two terms: the carrier of a registry with no
 equations. -/
-@[reducible] def RegistryCarrier.free (registry : GRuleRegistry Sig) : RegistryCarrier registry :=
+@[reducible] def RegistryCarrier.free (registry : GRuleRegistry Sig Kn) : RegistryCarrier registry :=
   ⟨GTheory.free Sig⟩
 
 end Tamalean.Core
