@@ -62,7 +62,7 @@ namespace Tamalean.Core
 
 namespace AttackerRules
 
-open Tamalean.Spec.AttackerRules
+open Tamalean.Spec.TextbookAttacker (x_id x)
 
 variable (Sig : GProtocolSignature)
 
@@ -907,7 +907,7 @@ def defaultAttackerRules (Sig : GProtocolSignature)
     (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
     (thys : List Sig.FunSym := []) (unions : List Sig.FunSym := []) :
     List (GLawfulProtocolRule Sig) :=
-  [AttackerRules.fr Sig, AttackerRules.coerce Sig, AttackerRules.pub Sig,
+  [TextbookAttacker.fr Sig, AttackerRules.coerce Sig, AttackerRules.pub Sig,
    AttackerRules.genFresh Sig, AttackerRules.isend Sig, AttackerRules.irecv Sig,
    AttackerRules.iequality Sig]
     ++ AttackerRules.kuApplyRules Sig

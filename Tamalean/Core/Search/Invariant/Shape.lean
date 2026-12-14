@@ -341,7 +341,7 @@ theorem GProtocolRule.passes_iff {rule : GProtocolRule Sig} :
   simp only [Tamalean.Spec.GProtocolRule.passes, Bool.and_eq_true, List.all_eq_true,
     and_assoc]
 
-theorem fr_passes : (AttackerRules.fr Sig).rule.passes P = true := rfl
+theorem fr_passes : (TextbookAttacker.fr Sig).rule.passes P = true := rfl
 theorem isend_passes : (AttackerRules.isend Sig).rule.passes P = true := rfl
 theorem irecv_passes : (AttackerRules.irecv Sig).rule.passes P = true := rfl
 theorem coerce_passes : (AttackerRules.coerce Sig).rule.passes P = true := rfl

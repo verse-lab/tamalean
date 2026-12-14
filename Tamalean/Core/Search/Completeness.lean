@@ -5064,7 +5064,7 @@ theorem freshTwice_classes {registry : GRuleRegistry Sig} [RegistryCarrier regis
   have hslot : ∀ z u, (z, u) ∈ (View.of registry (readCtx ctx) (cert.withNodes ctx)).taken ∨
       (z, u) ∈ (View.of registry (readCtx ctx) (cert.withNodes ctx)).distinctSteps.flatMap
         (fun x => match x with
-          | (s, R, n) => if R ≠ AttackerRules.fr Sig then [] else
+          | (s, R, n) => if R ≠ TextbookAttacker.fr Sig then [] else
               ((View.of registry (readCtx ctx) (cert.withNodes ctx)).conclusions R n).filterMap
                 fun F => match F with
                   | .Fr t => some (t, s)
@@ -5305,7 +5305,7 @@ theorem freshTwice_takesOrGenerates {registry : GRuleRegistry Sig} [RegistryCarr
   have hgen : ∀ z u, (z, u) ∈
       (View.of registry (readCtx ctx) (cert.withNodes ctx)).distinctSteps.flatMap (fun x =>
         match x with
-        | (s, R, n) => if R ≠ AttackerRules.fr Sig then [] else
+        | (s, R, n) => if R ≠ TextbookAttacker.fr Sig then [] else
             ((View.of registry (readCtx ctx) (cert.withNodes ctx)).conclusions R n).filterMap
               fun F => match F with
                 | .Fr t => some (t, s)
@@ -5317,15 +5317,15 @@ theorem freshTwice_takesOrGenerates {registry : GRuleRegistry Sig} [RegistryCarr
     split at hz
     · cases hz
     rename_i hfr
-    have hfr : R = AttackerRules.fr Sig := Classical.not_not.mp hfr
+    have hfr : R = TextbookAttacker.fr Sig := Classical.not_not.mp hfr
     -- the step meets `fr`'s side condition, which the check tests before the supplies
     have hside : sortMet (View.of registry (readCtx ctx) (cert.withNodes ctx))
-        ((GTermCondition.isFresh AttackerRules.x).subst nd.inst) = true := by
+        ((GTermCondition.isFresh TextbookAttacker.x).subst nd.inst) = true := by
       unfold instanceFailure at hinstF
       have hs := List.findSome?_eq_none_iff.mp hinstF _ he
       dsimp only at hs
-      have hs := List.findSome?_eq_none_iff.mp hs (.isFresh AttackerRules.x)
-        (by rw [hfr]; simp [AttackerRules.fr])
+      have hs := List.findSome?_eq_none_iff.mp hs (.isFresh TextbookAttacker.x)
+        (by rw [hfr]; simp [TextbookAttacker.fr])
       split at hs
       · assumption
       · cases hs
@@ -5336,20 +5336,20 @@ theorem freshTwice_takesOrGenerates {registry : GRuleRegistry Sig} [RegistryCarr
     obtain ⟨C, hC, hCF⟩ := List.mem_map.mp hF
     have hC' := hC
     rw [hfr] at hC'
-    simp only [AttackerRules.fr, List.mem_singleton] at hC'
+    simp only [TextbookAttacker.fr, List.mem_singleton] at hC'
     subst hC'
-    refine ⟨nn, hnn, List.mem_map.mpr ⟨(GTermPattern.metaVar AttackerRules.x_id).subst nn.σ,
+    refine ⟨nn, hnn, List.mem_map.mpr ⟨(GTermPattern.metaVar TextbookAttacker.x_id).subst nn.σ,
       ?_, ?_⟩⟩
     · unfold Checker.Node.freshGenerated
       rw [hfr]
-      simp [AttackerRules.fr]
+      simp [TextbookAttacker.fr]
     · simp only [View.normFact, View.resFact, View.of, resolveFact, GFactPattern.subst,
         GFactPattern.normNode, GFactPattern.Fr.injEq] at hCF
       -- the name is an atom after the definitions, so it is read as it stands
-      have hx := hinst nn u' (GTermPattern.metaVar AttackerRules.x_id) fun m hm =>
+      have hx := hinst nn u' (GTermPattern.metaVar TextbookAttacker.x_id) fun m hm =>
         Checker.Node.mem_params_of_conclusion hC m (by simpa using hm)
       rw [← hdefs, ← hCF, ← resolveN_eq_subst, hx]
-      simp only [GTermCondition.subst, sortMet, View.res, View.of_defs, AttackerRules.x,
+      simp only [GTermCondition.subst, sortMet, View.res, View.of_defs, TextbookAttacker.x,
         hx] at hside
       split at hside
       · rename_i m hm
@@ -8883,14 +8883,14 @@ theorem not_coerceCollapsed {registry : GRuleRegistry Sig} [RegistryCarrier regi
     S.criteria.illegalCoerce hpat
   -- an application premise of a `coerce` is the pattern of the rule's parameter
   intro s n f qs hn hR hl
-  have hσ : n.σ AttackerRules.x_id = .func f qs := by
-    have : n.premise? 0 = some (.KD (n.σ AttackerRules.x_id)) := by
+  have hσ : n.σ TextbookAttacker.x_id = .func f qs := by
+    have : n.premise? 0 = some (.KD (n.σ TextbookAttacker.x_id)) := by
       simp [Checker.Node.premise?, hR, AttackerRules.coerce, GFactPattern.subst]
     rw [hl] at this
     simpa using this.symm
   have hres := param_resolved_of_eager (memo := l.memo) (next := l.next)
     S.criteria.eagerSubstitution (fun c hc => sortMet_of_equationFailure he hc) hm hn
-    (hinv.takersCover s n hn) (m := AttackerRules.x_id) (by simp [hR, AttackerRules.coerce])
+    (hinv.takersCover s n hn) (m := TextbookAttacker.x_id) (by simp [hR, AttackerRules.coerce])
   rw [hσ] at hres
   simpa [View.res, View.of_defs] using hres
 

@@ -39,7 +39,7 @@ open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK
 
 /-- `fr` is `[] --[Fresh(~x)]-> [Fr(~x)]`: no premises, the built-in action, the one conclusion,
 and the side condition that `x` is a fresh name. -/
-example : (AttackerRules.fr protocolSig).rule =
+example : (TextbookAttacker.fr protocolSig).rule =
     { name := "fr"
       params := [⟨0⟩]
       premises := []
@@ -48,8 +48,8 @@ example : (AttackerRules.fr protocolSig).rule =
       sideConditions := [GTermCondition.isFresh (.metaVar ⟨0⟩)] } := rfl
 
 /-- It is an attacker rule, and valid as one. -/
-example : (AttackerRules.fr protocolSig).role = .attacker := rfl
-example : (AttackerRules.fr protocolSig).rule.valid .attacker = true := by decide
+example : (TextbookAttacker.fr protocolSig).role = .attacker := rfl
+example : (TextbookAttacker.fr protocolSig).rule.valid .attacker = true := by decide
 
 /-- A protocol rule may not log the built-in action. -/
 example : ({ i1SendRule with actions := [.Fresh (.metaVar ⟨4⟩)] } :

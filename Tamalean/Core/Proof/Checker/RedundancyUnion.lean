@@ -377,7 +377,7 @@ theorem coerceTerm_coerceStep (v : Sig.GTerm) :
 theorem coerceStep_label {v : Sig.GTerm} (hv : registry.theory.normTerm v = v) :
     GAction.KU v ∈ (coerceStep registry v).label := by
   rw [GStep.label]
-  simp [coerceStep, AttackerRules.coerce, AttackerRules.x, evalT_actKU, hv]
+  simp [coerceStep, AttackerRules.coerce, TextbookAttacker.x, evalT_actKU, hv]
 
 /-- `ku_f(args)` logs `KU f(args)`, for normalized arguments of the head's arity. -/
 theorem constructStep_label (h : TransparentHead registry) {args : List Sig.GTerm}
@@ -490,7 +490,7 @@ theorem coerceStep_runs (hco : AttackerRules.coerce Sig ∈ registry.rules) {v :
       simp only [coerceStep, AttackerRules.coerce, List.map_cons, List.map_nil,
         Multiset.mem_coe, List.mem_singleton] at hf
       subst hf
-      simpa [evalT_KD, AttackerRules.x, hv] using hKD)
+      simpa [evalT_KD, TextbookAttacker.x, hv] using hKD)
   refine ⟨s', GSteps.single htr, hle, hconc _ ?_ (by simp)⟩
   rw [coerce_mem_conclusion hcs]
   simp [coerceTerm, coerceStep, hv]
@@ -1095,13 +1095,13 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 theorem coerce_label_mem {st : GStep Sig} (hc : st.lawfulRule = AttackerRules.coerce Sig) :
     GAction.KU (coerceTerm st) ∈ st.label := by
   rw [GStep.label, hc]
-  simp [AttackerRules.coerce, AttackerRules.x, evalT_actKU, coerceTerm]
+  simp [AttackerRules.coerce, TextbookAttacker.x, evalT_actKU, coerceTerm]
 
 /-- …and nothing else. -/
 theorem eq_coerceTerm_of_label {st : GStep Sig} (hc : st.lawfulRule = AttackerRules.coerce Sig)
     {e : Sig.GTerm} (h : GAction.KU e ∈ st.label) : e = coerceTerm st := by
   rw [GStep.label, hc] at h
-  simpa [AttackerRules.coerce, AttackerRules.x, evalT_actKU, coerceTerm] using h
+  simpa [AttackerRules.coerce, TextbookAttacker.x, evalT_actKU, coerceTerm] using h
 
 /-- **The construction of a constructible normal form without fresh names logs its `KU`**: its
 last step is `pub` or a construction rule, which concludes and logs it. -/
@@ -1113,7 +1113,7 @@ theorem constructKU_logs {t : Sig.GTerm} (hn : registry.theory.normTerm t = t)
   | const c =>
       refine ⟨pubStep registry c, by simp [constructKU], ?_⟩
       rw [GStep.label]
-      simp [pubStep, AttackerRules.pub, AttackerRules.x, evalT_actKU,
+      simp [pubStep, AttackerRules.pub, TextbookAttacker.x, evalT_actKU,
         registry.theory.atomsFixed.2 c]
   | func f args =>
       have hf : Sig.isDestructor f = false := by

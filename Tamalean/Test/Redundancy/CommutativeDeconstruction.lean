@@ -116,8 +116,8 @@ def k : Term := .fresh 1
 /-- The attacker receives `~n` and `~k`, coerces `~n`, and combines them by `d_xor_1`:
 `[KU ~n, KD ~k] --> [KD ~n ⊕ ~k]`, which it coerces. -/
 def combine : List (GLawfulProtocolRule S × S.TermValuation) :=
-  [(AttackerRules.fr S, vals [n]),
-   (AttackerRules.fr S, vals [k]),
+  [(TextbookAttacker.fr S, vals [n]),
+   (TextbookAttacker.fr S, vals [k]),
    (Leak, vals [n, k]),
    (AttackerRules.irecv S, vals [n]),
    (AttackerRules.coerce S, vals [n]),
@@ -206,8 +206,8 @@ def k : Term := .fresh 1
 /-- The attacker receives `~n` and `~k`, coerces `~n`, and multiplies them by `d_mult_1`:
 `[KU ~n, KD ~k] --> [KD ~n * ~k]`, which it coerces. -/
 def combine : List (GLawfulProtocolRule S × S.TermValuation) :=
-  [(AttackerRules.fr S, vals [n]),
-   (AttackerRules.fr S, vals [k]),
+  [(TextbookAttacker.fr S, vals [n]),
+   (TextbookAttacker.fr S, vals [k]),
    (Leak, vals [n, k]),
    (AttackerRules.irecv S, vals [n]),
    (AttackerRules.coerce S, vals [n]),
@@ -283,8 +283,8 @@ def k : Term := .fresh 1
 
 /-- The trace of `DhCase`: the attacker multiplies `~n` and `~k` by `d_mult_1`. -/
 def combine : List (GLawfulProtocolRule S × S.TermValuation) :=
-  [(AttackerRules.fr S, vals [n]),
-   (AttackerRules.fr S, vals [k]),
+  [(TextbookAttacker.fr S, vals [n]),
+   (TextbookAttacker.fr S, vals [k]),
    (Leak, vals [n, k]),
    (AttackerRules.irecv S, vals [n]),
    (AttackerRules.coerce S, vals [n]),

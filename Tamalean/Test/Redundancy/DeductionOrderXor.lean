@@ -101,7 +101,7 @@ def ab : Term := nf (.func .xor [a, b])
 /-- The attacker receives `~a`, `~b` and `~a ⊕ ~b`, and then builds `~a ⊕ ~b` from `~a` and `~b`,
 and sends it. -/
 def rebuilt : GDetailedTrace S := registry.traceOf
-  [(AttackerRules.fr S, vals [a]), (AttackerRules.fr S, vals [b]), (Two, vals [a, b]),
+  [(TextbookAttacker.fr S, vals [a]), (TextbookAttacker.fr S, vals [b]), (Two, vals [a, b]),
    (AttackerRules.irecv S, vals [a]), (AttackerRules.coerce S, vals [a]),
    (AttackerRules.irecv S, vals [b]), (AttackerRules.coerce S, vals [b]),
    (AttackerRules.irecv S, vals [ab]),

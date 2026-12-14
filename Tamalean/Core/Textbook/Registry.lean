@@ -33,8 +33,8 @@ there.
 Every function symbol is an uninterpreted symbol of its arity, and the attacker applies each
 alike; what an application means is the equations' business: modulo them, `sdec(senc(m, k), k)`
 is `m`, and `(x ⊕ y) ⊕ y` is `x`.  Freshness is the default attacker's `fr`, with its built-in
-`Fresh` action (`AttackerRules.fr`, `LIMITATIONS.md` §3.1); the only other action is `send`'s `K`,
-the action lemmas read.
+`Fresh` action (`TextbookAttacker.fr`, `LIMITATIONS.md` §3.1); the only other action is `send`'s
+`K`, the action lemmas read.
 
 **Taking a union apart.**  No application yields a part of a union, so the attacker has one more
 rule per union symbol: he learns `~s` from `~s ++ 'a'`.  The union symbols are those the model's
@@ -201,7 +201,7 @@ theorem mem_rules {lr : GLawfulProtocolRule Sig} :
 
 /-- The rules of the textbook attacker that take no union apart. -/
 theorem mem_rules_nil {lr : GLawfulProtocolRule Sig} :
-    lr ∈ rules Sig [] ↔ lr = AttackerRules.fr Sig ∨ lr = recv Sig ∨ lr = send Sig ∨
+    lr ∈ rules Sig [] ↔ lr = TextbookAttacker.fr Sig ∨ lr = recv Sig ∨ lr = send Sig ∨
       lr = pub Sig ∨ lr = fresh Sig ∨ ∃ f, lr = apply Sig f := by
   simp only [rules, List.map_nil, List.append_nil, List.mem_append, List.mem_cons,
     List.not_mem_nil, or_false, List.mem_map]
@@ -296,7 +296,7 @@ theorem takeApart_mem_textbook
   List.mem_append_left _ (TextbookAttacker.takeApart_mem_rules Sig hS)
 
 theorem attacker_mem_textbook {lr : GLawfulProtocolRule Sig}
-    (h : lr = AttackerRules.fr Sig ∨ lr = TextbookAttacker.recv Sig ∨
+    (h : lr = TextbookAttacker.fr Sig ∨ lr = TextbookAttacker.recv Sig ∨
       lr = TextbookAttacker.send Sig ∨ lr = TextbookAttacker.pub Sig ∨
       lr = TextbookAttacker.fresh Sig) : lr ∈ registry.textbook.rules := by
   refine List.mem_append_left _

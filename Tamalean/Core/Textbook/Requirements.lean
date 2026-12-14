@@ -131,7 +131,7 @@ derived rule (`derivedB`), or the union deconstruction at one of the union symbo
 def ruleOkB (E : Equations Sig.toGTermSignature)
     (unions : List (Theories.Multiset.Symbols Sig.toGTermSignature))
     (lr : GLawfulProtocolRule Sig) : Bool :=
-  decide (lr.role = .protocol) || decide (lr = AttackerRules.fr Sig) ||
+  decide (lr.role = .protocol) || decide (lr = TextbookAttacker.fr Sig) ||
     decide (lr = AttackerRules.isend Sig) || decide (lr = AttackerRules.irecv Sig) ||
     decide (lr = AttackerRules.pub Sig) || decide (lr = AttackerRules.genFresh Sig) ||
     derivedB E lr || unionRuleB unions lr
@@ -144,7 +144,7 @@ construction rule of every symbol that is not a destructor; and a counterpart of
 def okB (registry : GRuleRegistry Sig) [RegistryCarrier registry] [ModuloTheory registry]
     [LawfulCarrier registry]
     (E : Equations Sig.toGTermSignature) : Bool :=
-  decide (AttackerRules.fr Sig ∈ registry.rules) &&
+  decide (TextbookAttacker.fr Sig ∈ registry.rules) &&
     decide (AttackerRules.isend Sig ∈ registry.rules) &&
     decide (AttackerRules.irecv Sig ∈ registry.rules) &&
     decide (AttackerRules.coerce Sig ∈ registry.rules) &&
@@ -158,7 +158,7 @@ def okB (registry : GRuleRegistry Sig) [RegistryCarrier registry] [ModuloTheory 
 structure Ok (registry : GRuleRegistry Sig) [RegistryCarrier registry] [ModuloTheory registry]
     [LawfulCarrier registry]
     (E : Equations Sig.toGTermSignature) : Prop where
-  fr : AttackerRules.fr Sig ∈ registry.rules
+  fr : TextbookAttacker.fr Sig ∈ registry.rules
   isend : AttackerRules.isend Sig ∈ registry.rules
   irecv : AttackerRules.irecv Sig ∈ registry.rules
   coerce : AttackerRules.coerce Sig ∈ registry.rules
@@ -181,7 +181,7 @@ theorem ok_of_okB {registry : GRuleRegistry Sig} [RegistryCarrier registry] [Mod
 theorem ruleOkB_cases {E : Equations Sig.toGTermSignature}
     {unions : List (Theories.Multiset.Symbols Sig.toGTermSignature)} {lr : GLawfulProtocolRule Sig}
     (h : ruleOkB E unions lr = true) :
-    lr.role = .protocol ∨ lr = AttackerRules.fr Sig ∨ lr = AttackerRules.isend Sig ∨
+    lr.role = .protocol ∨ lr = TextbookAttacker.fr Sig ∨ lr = AttackerRules.isend Sig ∨
       lr = AttackerRules.irecv Sig ∨ lr = AttackerRules.pub Sig ∨
       lr = AttackerRules.genFresh Sig ∨ derivedB E lr = true ∨ unionRuleB unions lr = true := by
   simpa only [ruleOkB, Bool.or_eq_true, decide_eq_true_eq, or_assoc] using h

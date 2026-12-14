@@ -114,7 +114,7 @@ example : admits Fun.xor Fun.zero Fun.xor 0 ab [b] = true ∧
 
 /-- The attacker receives `~a⊕~b`, `~b⊕~c` and `~c`. -/
 def received : List (GLawfulProtocolRule S × S.TermValuation) :=
-  [(AttackerRules.fr S, vals [a]), (AttackerRules.fr S, vals [b]), (AttackerRules.fr S, vals [c]),
+  [(TextbookAttacker.fr S, vals [a]), (TextbookAttacker.fr S, vals [b]), (TextbookAttacker.fr S, vals [c]),
    (Leak, vals [a, b, c]),
    (AttackerRules.irecv S, vals [ab]), (AttackerRules.irecv S, vals [bc]),
    (AttackerRules.irecv S, vals [c])]

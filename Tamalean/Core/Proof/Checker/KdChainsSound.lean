@@ -210,7 +210,7 @@ theorem kdPremiseBranch_extends (registry : GRuleRegistry Sig) [RegistryCarrier 
   obtain ⟨r, hr, hir, hpath⟩ := deconPath_of_premise hB htr hπ _ hpl
   -- the output it received, as a normal form
   obtain ⟨o, ho⟩ : ∃ o : Sig.GTerm,
-      o = registry.theory.normTerm ((dt[r]'hr).valuation AttackerRules.x_id) := ⟨_, rfl⟩
+      o = registry.theory.normTerm ((dt[r]'hr).valuation TextbookAttacker.x_id) := ⟨_, rfl⟩
   have hon : registry.theory.normTerm o = o := by
     rw [ho, registry.theory.normTerm_idempotent]
   -- the new metavariable is the output, the new slot the receiving step

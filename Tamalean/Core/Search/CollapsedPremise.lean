@@ -322,8 +322,8 @@ theorem SolvedLaid.not_collapsed {registry : GRuleRegistry Sig} [RegistryCarrier
   have hwc : w.constructorOnly = true := h.kd_premise_constructorOnly hn hl
   have hww : w.wellFormed = true := GTermPattern.wellFormed_of_scope (by
     simpa using Node.premise_passes (h.shape _ hn) (kd_mem_premises hl))
-  have hwσ : w = n.σ AttackerRules.x_id := by
-    have : n.premise? 0 = some (.KD (n.σ AttackerRules.x_id)) := by
+  have hwσ : w = n.σ TextbookAttacker.x_id := by
+    have : n.premise? 0 = some (.KD (n.σ TextbookAttacker.x_id)) := by
       simp [Checker.Node.premise?, hR, AttackerRules.coerce, GFactPattern.subst]
     rw [hl] at this
     simpa using this
@@ -373,7 +373,7 @@ theorem SolvedLaid.not_collapsed {registry : GRuleRegistry Sig} [RegistryCarrier
       have hinst : w ∈ n.inst := by
         rw [hwσ] at hw ⊢
         simp only [Checker.Node.σ] at hw ⊢
-        by_cases hlt : AttackerRules.x_id.val < n.inst.length
+        by_cases hlt : TextbookAttacker.x_id.val < n.inst.length
         · rw [List.getD_eq_getElem _ _ hlt]; exact List.getElem_mem hlt
         · rw [List.getD_eq_default _ _ (Nat.le_of_not_lt hlt)] at hw; cases hw
       have hnn : normNodeTerm registry.theory w = w := normNodeTerm_inst_of_normal (hnorm _ hn) hinst

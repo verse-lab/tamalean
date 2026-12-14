@@ -368,11 +368,11 @@ def vals (ts : List Term) : S.TermValuation := fun id => ts.getD id.val (.const 
 /-- `Leak` sends `~k`; the attacker receives and coerces it, makes his own `~a`, builds
 `senc(~a, ~k)` and sends it; the echo returns it; he receives it and decrypts it. -/
 def built : List (GLawfulProtocolRule S × S.TermValuation) :=
-  [(AttackerRules.fr S, vals [k]),
+  [(TextbookAttacker.fr S, vals [k]),
    (Leak, vals [k]),
    (AttackerRules.irecv S, vals [k]),
    (AttackerRules.coerce S, vals [k]),
-   (AttackerRules.fr S, vals [a]),
+   (TextbookAttacker.fr S, vals [a]),
    (AttackerRules.genFresh S, vals [a]),
    (AttackerRules.kuApply S .senc (by decide), vals [a, k]),
    (AttackerRules.isend S, vals [c]),
@@ -675,7 +675,7 @@ private def kdDecEnc : GLawfulProtocolRule S :=
 sends it; the echo returns it; he receives it and decrypts it with `kd_dec`, then coerces and
 sends `~s`. -/
 def deep : List (GLawfulProtocolRule S × S.TermValuation) :=
-  [(AttackerRules.fr S, vals [s]),
+  [(TextbookAttacker.fr S, vals [s]),
    (Setup, vals [s]),
    (AttackerRules.irecv S, vals [gs]),
    (AttackerRules.coerce S, vals [gs]),

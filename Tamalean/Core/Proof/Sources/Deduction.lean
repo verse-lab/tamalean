@@ -42,7 +42,7 @@ theorem AttackerRules.pub_concludes_const {dt : GDetailedTrace Sig} {p : Nat}
     (hconcl : GFact.KU s ∈ (dt[p]'hp).conclusion) (hside : (dt[p]'hp).sideConditionsHold) :
     s.IsConst := by
   have hs : s = (dt[p]'hp).theory.normTerm
-      (AttackerRules.x.eval (dt[p]'hp).valuation) := by
+      (TextbookAttacker.x.eval (dt[p]'hp).valuation) := by
     rw [GStep.conclusion, hpub] at hconcl
     simp only [AttackerRules.pub, List.map_cons, List.map_nil, Multiset.mem_coe,
       List.mem_singleton, GFactPattern.evalT, GTheory.normFact_eq,
@@ -50,7 +50,7 @@ theorem AttackerRules.pub_concludes_const {dt : GDetailedTrace Sig} {p : Nat}
     exact (GFact.KU.injEq .. ▸ hconcl)
   have := hside
   rw [GStep.sideConditionsHold, hpub] at this
-  have hsc := this (.isConst AttackerRules.x) (by simp [AttackerRules.pub])
+  have hsc := this (.isConst TextbookAttacker.x) (by simp [AttackerRules.pub])
   rw [hs]
   simpa [GTermCondition.evalT] using hsc
 
@@ -63,7 +63,7 @@ theorem AttackerRules.genFresh_consumes_fresh {dt : GDetailedTrace Sig} {p : Nat
     (hconcl : GFact.KU s ∈ (dt[p]'hp).conclusion) :
     GFact.Fr s ∈ filterLinear (dt[p]'hp).premise := by
   have hs : s = (dt[p]'hp).theory.normTerm
-      (AttackerRules.x.eval (dt[p]'hp).valuation) := by
+      (TextbookAttacker.x.eval (dt[p]'hp).valuation) := by
     rw [GStep.conclusion, hgf] at hconcl
     simp only [AttackerRules.genFresh, List.map_cons, List.map_nil, Multiset.mem_coe,
       List.mem_singleton, GFactPattern.evalT, GTheory.normFact_eq,

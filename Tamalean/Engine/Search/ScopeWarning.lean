@@ -681,7 +681,7 @@ def modelIssues (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   issueIf (registry.argwiseBoundB union) <| orGeneric
     ((registry.rules.filter fun lr =>
         !(lr.rule.argwiseBound (registry.theory.keptAt union) ||
-          decide (lr = AttackerRules.fr Sig))).map fun lr =>
+          decide (lr = TextbookAttacker.fr Sig))).map fun lr =>
       { what := s!"the rule `{lr.rule.name}` concludes a variable or a fresh name that no premise \
           has below symbols at which the theory is argument-wise"
         more := "as Tamarin's check of a rule's variables asks, every variable of a conclusion \

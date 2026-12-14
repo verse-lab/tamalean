@@ -555,7 +555,7 @@ theorem constructKU_runs (hpub : AttackerRules.pub Sig ∈ registry.rules)
         (by intro f hf; simp [pubStep, AttackerRules.pub, GStep.premise, filterPersistent] at hf)
       refine ⟨s', GSteps.single htr, hle, htr.concluded_mem ?_ (by simp)⟩
       rw [GStep.conclusion]
-      simp [pubStep, AttackerRules.pub, evalT_KU, AttackerRules.x, hconst]
+      simp [pubStep, AttackerRules.pub, evalT_KU, TextbookAttacker.x, hconst]
   | func f args ih =>
       intro hnorm hff hco hwf s
       rw [GTerm.freshFree_func, List.all_eq_true] at hff
@@ -679,7 +679,7 @@ private theorem dropped_closed (hr : Requirements registry) {st : GStep Sig}
       simp only [AttackerRules.coerce, List.mem_singleton] at hP
       subst hP
       simp only [coercesFreshFree, hc, decide_true, Bool.true_and] at hnc
-      simp only [kdFreshFree, evalT_KD, AttackerRules.x, GTermPattern.eval_metaVar] at hPf
+      simp only [kdFreshFree, evalT_KD, TextbookAttacker.x, GTermPattern.eval_metaVar] at hPf
       simp only [coerceTerm] at hnc
       rw [hnc] at hPf
       cases hPf
