@@ -15,8 +15,6 @@ public import Tamalean.Spec.Syntax.Theories.DHGroup
 public import Tamalean.Spec.Syntax.Theories.ExpRing
 public import Tamalean.Spec.Syntax.Theories.DHRing
 public import Tamalean.Spec.Syntax.Theories.DHModule
-public import Tamalean.Spec.Syntax.TextbookApply
-public import Tamalean.Spec.Syntax.Textbook
 public import Tamalean.Spec.Syntax.Model
 
 /-!

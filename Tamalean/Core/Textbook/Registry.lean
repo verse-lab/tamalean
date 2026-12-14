@@ -2,7 +2,7 @@ module
 
 public import Tamalean.Core.Textbook.DestructorConstructions.Registry
 public import Tamalean.Core.Normalized.ModuloTheorySound
-public import Tamalean.Spec.Syntax.Textbook
+public import Tamalean.Spec.Syntax.Attacker
 
 /-!
 # The textbook attacker

@@ -7,7 +7,7 @@ public import Tamalean.Spec.Syntax.Theories.AC
 public import Tamalean.Spec.Syntax.Theories.Xor
 public import Tamalean.Spec.Syntax.Theories.DHGroup
 public import Tamalean.Spec.Syntax.Theories.DHModule
-public import Tamalean.Spec.Syntax.Textbook
+public import Tamalean.Spec.Syntax.Attacker
 
 /-!
 # A model
