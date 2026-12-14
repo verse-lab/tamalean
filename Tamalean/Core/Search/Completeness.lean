@@ -710,7 +710,8 @@ theorem CriteriaScope.builtinIncluded {registry : GRuleRegistry Sig} [RegistryCa
 /-- A check of a forbidden pattern of criteria is one of the criteria extended. -/
 theorem mem_patterns_extend_left {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {R : RedundancyCriteria registry}
-    {S : RedundancyStep registry R.NonRedundant} {c : Ctx Sig → Bool}
+    {S : RedundancyStep registry R.NonRedundant}
+    {c : Refutation.Checker.LeafView Sig → Ctx Sig → Bool}
     (h : c ∈ R.patterns.map fun p => p.check) :
     c ∈ (R.extend S).patterns.map fun p => p.check := by
   obtain ⟨p, hp, rfl⟩ := List.mem_map.mp h
@@ -719,7 +720,8 @@ theorem mem_patterns_extend_left {registry : GRuleRegistry Sig} [RegistryCarrier
 /-- A check of a forbidden pattern of a step is one of the criteria the step extends. -/
 theorem mem_patterns_extend_right {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {R : RedundancyCriteria registry} {S : RedundancyStep registry R.NonRedundant}
-    {c : Ctx Sig → Bool} (h : c ∈ S.patterns.map fun p => p.check) :
+    {c : Refutation.Checker.LeafView Sig → Ctx Sig → Bool}
+    (h : c ∈ S.patterns.map fun p => p.check) :
     c ∈ (R.extend S).patterns.map fun p => p.check := by
   obtain ⟨p, hp, rfl⟩ := List.mem_map.mp h
   exact List.mem_map.mpr ⟨_, List.mem_append_right _ hp, rfl⟩

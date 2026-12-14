@@ -58,7 +58,7 @@ def coerceCtx : Ctx S :=
 
 /-- The pattern has fresh names as it stands, and its normal form `true` has none: `kdFresh`
 closes the context. -/
-example : (criteria.patterns.filter fun p => p.check coerceCtx).map (·.name) = ["kdFresh"] := by
+example : (criteria.patterns.filter fun p => p.check (.of coerceCtx) coerceCtx).map (·.name) = ["kdFresh"] := by
   decide
 
 end Signing
@@ -84,7 +84,7 @@ def coerceCtx : Ctx S :=
 
 /-- The checker reads the tower in normal form, `'g'`, which has no fresh name: `kdFresh` closes
 the context. -/
-example : (criteria.patterns.filter fun p => p.check coerceCtx).map (·.name) = ["kdFresh"] := by
+example : (criteria.patterns.filter fun p => p.check (.of coerceCtx) coerceCtx).map (·.name) = ["kdFresh"] := by
   decide +kernel
 
 /-- A step of `d_exp_0` on `'g'^?0` and `inv(?0)`, where `?0` is a fresh name: its instance is in
@@ -95,7 +95,7 @@ def dexpCtx : Ctx S :=
     .termCondition (.isFresh (.metaVar ⟨0⟩))]
 
 /-- The conclusion's normal form `'g'` has no fresh name: `kdFresh` closes the context. -/
-example : (criteria.patterns.filter fun p => p.check dexpCtx).map (·.name) = ["kdFresh"] := by
+example : (criteria.patterns.filter fun p => p.check (.of dexpCtx) dexpCtx).map (·.name) = ["kdFresh"] := by
   decide +kernel
 
 end DH
@@ -138,7 +138,7 @@ def coerceCtx : Ctx S :=
 /-- Over this carrier the checker reads the term as written, which applies a destructor, so
 `kdFresh` does not close the context; nothing else does either.  This is sound, and no search in
 the completeness statements' scope writes such a term. -/
-example : (criteria.patterns.filter fun p => p.check coerceCtx).map (·.name) = [] := by
+example : (criteria.patterns.filter fun p => p.check (.of coerceCtx) coerceCtx).map (·.name) = [] := by
   decide
 
 end Structural

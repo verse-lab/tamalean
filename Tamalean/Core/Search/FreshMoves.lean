@@ -353,6 +353,7 @@ theorem mem_pendingGenerated {registry : GRuleRegistry Sig} [RegistryCarrier reg
     | [x], _ =>
         rw [hL, List.mem_singleton] at hps hqt
         exact hcls (by rw [(Prod.mk.inj (hps.trans hqt.symm)).2])
+  rw [slotClasses_readCtx] at hcls
   unfold pendingGenerated
   simp only [hlen, ↓reduceIte]
   refine List.mem_filter.mpr ⟨List.mem_eraseDups.mpr (List.mem_map.mpr ⟨_,

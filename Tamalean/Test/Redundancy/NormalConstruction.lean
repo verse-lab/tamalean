@@ -329,12 +329,12 @@ def freshByExp : Ctx S :=
 /-- The pattern closes it, the first of the model's ten, and normal deduction's `kuCancels`,
 the fifth, which asks more of a construction; no closer does: over every trace
 `(~x^~k)^inv(~k)` is such a construction. -/
-example : D.patterns.map (· freshByExp) =
+example : D.patterns.map (· (.of freshByExp) freshByExp) =
     [true, false, false, false, true, false, false, false, false, false] := by
   decide +kernel
 example :
     checkCloserR registry
-      { D with patterns := [], patternsAt := [], patternsAt_any := fun _ => rfl }
+      { D with patterns := [] }
       freshByExp = false := by
   decide +kernel
 
@@ -361,7 +361,7 @@ example : ∀ ctx ∈ [
       expAt (mv 1) (mv 2) ⟨1⟩,
     Constraint.observed (.KU (mv 0)) ⟨1⟩ :: .termCondition (.isFresh (mv 0)) ::
       expAt (mv 1) (mv 2) ⟨1⟩],
-    D.patterns.map (· ctx) = [true, false, false, false, true, false, false, false, false, false] := by
+    D.patterns.map (· (.of ctx) ctx) = [true, false, false, false, true, false, false, false, false, false] := by
   decide +kernel
 
 /-- **A construction whose conclusion is an application of a symbol of the theory to open terms
@@ -392,7 +392,7 @@ constants `one` and `DH_neutral` and of a pair. -/
 example : ((checkReductionR registry D knowsFresh (.solveAction ⟨0⟩ (.KU (mv 0)))).getD []).map
     (fun c => (stepRules c,
           checkCloserR registry
-            { D with patterns := [], patternsAt := [], patternsAt_any := fun _ => rfl } c,
+            { D with patterns := [] } c,
       checkCloserR registry D c)) =
     [(["coerce"], false, false), (["pub"], false, false), (["gen_fresh", "fr"], false, false),
       (["ku_exp"], true, true), (["ku_mult"], false, true), (["ku_inv"], false, true),
@@ -533,12 +533,12 @@ example : criteria.patterns.map (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
       "illegalCoerce", "kdSecondArgument", "kdFresh"] :=
   rfl
-example : D.patterns.map (· freshByXor) =
+example : D.patterns.map (· (.of freshByXor) freshByXor) =
     [true, false, false, false, true, false, false, false] := by
   decide +kernel
 example :
     checkCloserR registry
-      { D with patterns := [], patternsAt := [], patternsAt_any := fun _ => rfl }
+      { D with patterns := [] }
       freshByXor = false := by
   decide +kernel
 
@@ -560,7 +560,7 @@ example : ((checkReductionR registry D
       (.solveAction ⟨0⟩ (.KU (mv 0)))).getD []).map
     (fun c => (stepRules c,
           checkCloserR registry
-            { D with patterns := [], patternsAt := [], patternsAt_any := fun _ => rfl } c,
+            { D with patterns := [] } c,
       checkCloserR registry D c)) =
     [(["coerce"], false, false), (["pub"], false, false), (["gen_fresh", "fr"], false, false),
       (["ku_xor"], false, true), (["ku_zero"], true, true), (["ku_pair"], true, true)] := by

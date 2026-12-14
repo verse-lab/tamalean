@@ -395,18 +395,12 @@ theorem mem_identifiedInstances_of_lt {X : Ctx Sig} {n n' : Checker.Node Sig}
       | _ :: _ :: _, _, _ => simp
     exact absurd hlen (Nat.not_lt.mpr (h2 (List.mem_filterMap.mpr ⟨_, hs, rfl⟩)
       (List.mem_filterMap.mpr ⟨_, ht, rfl⟩)))
-  · generalize slotClasses (readCtx X) = cls at hcls ⊢
-    cases cls with
-    | nil =>
-      simp only [classRep, List.find?_nil, Option.map_none, Option.getD_none] at hcls
-      omega
-    | cons c cs =>
-      dsimp only
-      refine List.mem_append.mpr (.inr (List.mem_flatMap.mpr ⟨s,
-        List.mem_eraseDups.mpr (List.mem_filterMap.mpr ⟨_, hs, rfl⟩),
-        List.mem_filterMap.mpr ⟨t, List.mem_eraseDups.mpr
-          (List.mem_filterMap.mpr ⟨_, ht, rfl⟩), ?_⟩⟩))
-      simp [hlt, hcls]
+  · rw [slotClasses_readCtx] at hcls
+    refine List.mem_append.mpr (.inr (List.mem_flatMap.mpr ⟨s,
+      List.mem_eraseDups.mpr (List.mem_filterMap.mpr ⟨_, hs, rfl⟩),
+      List.mem_filterMap.mpr ⟨t, List.mem_eraseDups.mpr
+        (List.mem_filterMap.mpr ⟨_, ht, rfl⟩), ?_⟩⟩))
+    simp [hlt, hcls]
 
 /-- A slot at which the context records two nodes, one in each of two parts, is a pair of
 instances of one step with itself. -/
@@ -437,35 +431,30 @@ theorem mem_identifiedInstances_self {X : Ctx Sig} {s : TimeMetaId}
   split
   · rename_i h
     exact absurd h (Nat.not_lt.mpr hlen)
-  · split
-    · exact htwice
-    · exact List.mem_append_left _ htwice
+  · exact List.mem_append_left _ htwice
 
 /-- Two slots of a pair of instances of one step are one slot, or two of one class. -/
 theorem sameClass_of_mem_identifiedInstances {X : Ctx Sig} {s t : TimeMetaId}
     (h : (s, t) ∈ identifiedInstances X) :
     s = t ∨ classRep (slotClasses (readCtx X)) s.val =
       classRep (slotClasses (readCtx X)) t.val := by
+  rw [slotClasses_readCtx]
   unfold identifiedInstances at h
   dsimp only at h
   split at h
   · cases h
-  · split at h
+  · rcases List.mem_append.mp h with h | h
     · obtain ⟨u, -, hu⟩ := List.mem_map.mp h
       cases hu
       exact .inl rfl
-    · rcases List.mem_append.mp h with h | h
-      · obtain ⟨u, -, hu⟩ := List.mem_map.mp h
-        cases hu
-        exact .inl rfl
-      · obtain ⟨u, -, hu⟩ := List.mem_flatMap.mp h
-        obtain ⟨v, -, hv⟩ := List.mem_filterMap.mp hu
-        split at hv
-        · rename_i hc
-          cases hv
-          simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hc
-          exact .inr hc.2
-        · cases hv
+    · obtain ⟨u, -, hu⟩ := List.mem_flatMap.mp h
+      obtain ⟨v, -, hv⟩ := List.mem_filterMap.mp hu
+      split at hv
+      · rename_i hc
+        cases hv
+        simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hc
+        exact .inr hc.2
+      · cases hv
 
 /-- Two members of a list, that are two, are one in a part of it and the other in the rest. -/
 theorem exists_split_of_ne {α : Type} {x y : α} :

@@ -536,7 +536,7 @@ def coercePairCtx : Ctx S := Constraint.eqTerm v pairPat :: coerceVarCtx
 example : checkPlanR registry criteria.checkerData coercePairCtx (.close .contra) = true := by
   decide
 
-example : (criteria.patterns.filter fun p => p.check coercePairCtx).map (·.name) =
+example : (criteria.patterns.filter fun p => p.check (.of coercePairCtx) coercePairCtx).map (·.name) =
     ["illegalCoerce"] := by
   decide
 

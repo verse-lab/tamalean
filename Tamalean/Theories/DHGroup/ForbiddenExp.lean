@@ -84,7 +84,7 @@ realizes one. -/
 def forbiddenExpPattern : ForbiddenPattern registry fun dt =>
     freshNamesCriterion dt ∧ ∀ st ∈ dt, forbiddenExp S C.tests.inT st = false where
   name := "forbiddenExp"
-  check := forbiddenExpCheck registry S C.tests.inT
+  check := LeafView.ignore (forbiddenExpCheck registry S C.tests.inT)
   sound {dt} hv hn ctx hchk hreal := by
     obtain ⟨tv, iv, π, -, henv⟩ := hreal
     obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk

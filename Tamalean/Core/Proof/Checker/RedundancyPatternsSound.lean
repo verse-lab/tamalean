@@ -5,6 +5,7 @@ public import Tamalean.Core.NonRedundant.Redundancy
 public import Tamalean.Core.Normalized.Origination
 public import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 public import Tamalean.Core.Normalized.NodeSound
+import Tamalean.Core.Proof.Checker.NodeEqSound
 import Tamalean.Core.Normalized.NodeNormalSound
 
 /-!
@@ -67,31 +68,16 @@ variable {π : Nat → Nat → Option (Nat × Nat)}
 
 namespace ForbiddenPattern
 
-theorem mem_premisesAt {ctx : Ctx Sig} {j : TimeMetaId} {P : GFactPattern Sig}
-    (h : P ∈ premisesAt ctx j) : ∃ n, Constraint.node j n ∈ ctx ∧ P ∈ n.premises := by
-  obtain ⟨c, hc, he⟩ := List.mem_flatMap.mp h
-  cases c with
-  | node j' n =>
-      dsimp only at he
-      split at he
-      · rename_i hj
-        subst hj
-        exact ⟨n, hc, (List.mem_filter.mp he).1⟩
-      · cases he
-  | _ => cases he
+theorem mem_premisesIn {ctx : Ctx Sig} {j : TimeMetaId} {P : GFactPattern Sig}
+    (h : P ∈ premisesIn (LeafView.of ctx) j) : ∃ n, Constraint.node j n ∈ ctx ∧ P ∈ n.premises := by
+  obtain ⟨n, hn, hP⟩ := List.mem_flatMap.mp h
+  exact ⟨n, mem_nodesAt hn, (List.mem_filter.mp hP).1⟩
 
-theorem mem_conclusionsAt {ctx : Ctx Sig} {j : TimeMetaId} {C : GFactPattern Sig}
-    (h : C ∈ conclusionsAt ctx j) : ∃ n, Constraint.node j n ∈ ctx ∧ C ∈ n.conclusions := by
-  obtain ⟨c, hc, he⟩ := List.mem_flatMap.mp h
-  cases c with
-  | node j' n =>
-      dsimp only at he
-      split at he
-      · rename_i hj
-        subst hj
-        exact ⟨n, hc, he⟩
-      · cases he
-  | _ => cases he
+theorem mem_conclusionsIn {ctx : Ctx Sig} {j : TimeMetaId} {C : GFactPattern Sig}
+    (h : C ∈ conclusionsIn (LeafView.of ctx) j) :
+    ∃ n, Constraint.node j n ∈ ctx ∧ C ∈ n.conclusions := by
+  obtain ⟨n, hn, hC⟩ := List.mem_flatMap.mp h
+  exact ⟨n, mem_nodesAt hn, hC⟩
 
 /-- The step fires `r`, and has the premises `Ps` and the conclusions `Cs` under `tv`. -/
 @[expose] def StepMatches (registry : GRuleRegistry Sig) [RegistryCarrier registry]
@@ -101,155 +87,21 @@ theorem mem_conclusionsAt {ctx : Ctx Sig} {j : TimeMetaId} {C : GFactPattern Sig
     ∀ C ∈ Cs, C.evalT registry.theory tv ∈ st.conclusion
 
 /-- A step a realized node names, with the premises the nodes of a realized context take at its
-slot and their conclusions. -/
+slot and their conclusions, read off the context's own view (`LeafView.of`). -/
 theorem stepMatches_of_holds {ctx : Ctx Sig} {dt : GDetailedTrace Sig} {tv : Sig.TermValuation}
     {iv : TimeValuation} (htr : registry.DetailedTraces dt)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     {n : Node Sig} {j : TimeMetaId} (hn : (Constraint.node j n).holds registry dt tv iv π) :
-    ∃ h : iv j < dt.length,
-      StepMatches registry dt[iv j] tv n.rule (premisesAt ctx j) (conclusionsAt ctx j) := by
+    ∃ h : iv j < dt.length, StepMatches registry dt[iv j] tv n.rule
+      (premisesIn (LeafView.of ctx) j) (conclusionsIn (LeafView.of ctx) j) := by
   obtain ⟨h, hrule, -⟩ := hn
   refine ⟨h, hrule, fun P hP => ?_, fun C hC => ?_⟩
-  · obtain ⟨n', hn', hP'⟩ := mem_premisesAt hP
+  · obtain ⟨n', hn', hP'⟩ := mem_premisesIn hP
     obtain ⟨_, hm⟩ := Node.premise_mem htr (henv _ hn') hP'
     exact hm
-  · obtain ⟨n', hn', hC'⟩ := mem_conclusionsAt hC
+  · obtain ⟨n', hn', hC'⟩ := mem_conclusionsIn hC
     obtain ⟨_, hm⟩ := Node.conclusion_mem htr (henv _ hn') hC'
     exact hm
-
-/-! ### The checks given the nodes at each slot
-
-Each check that reads a slot's steps has a copy that is given the nodes at each slot
-(`SlotNodes`) instead of finding them by a pass over the context (`stepCheckAt` and the others),
-which the search calls with the nodes off its index of the leaf.  At a context's own nodes
-(`SlotNodes.of`), each is the check (`stepCheckAt_of` and the others): a pattern carries that
-law (`ForbiddenPattern.checkAt_eq`). -/
-
-/-- **A pass over a context for its nodes at a slot is a pass over those nodes**: a test `F` of
-the constraints that is `P` of a node at `s` and false on every other constraint. -/
-theorem any_nodes_at (ctx : Ctx Sig) (s : TimeMetaId) (P : Node Sig → Bool)
-    (F : Constraint Sig → Bool) (hF : ∀ s' n, F (.node s' n) = (s' == s && P n))
-    (hF' : ∀ c, c.isNode = false → F c = false) :
-    ctx.any F = ((SlotNodes.of ctx).nodesAt s).any P := by
-  induction ctx with
-  | nil => rfl
-  | cons c ctx ih =>
-      simp only [SlotNodes.of, List.any_cons, List.filterMap_cons] at ih ⊢
-      rw [ih]
-      cases c with
-      | node s' n =>
-          rw [hF]
-          by_cases h : s' = s
-          · subst h; simp
-          · simp [h]
-      | _ => rw [hF' _ rfl]; simp
-
-theorem premisesIn_of (ctx : Ctx Sig) (j : TimeMetaId) :
-    premisesIn (SlotNodes.of ctx) j = premisesAt ctx j := by
-  induction ctx with
-  | nil => rfl
-  | cons c ctx ih =>
-      simp only [premisesIn, premisesAt, SlotNodes.of, List.flatMap_cons,
-        List.filterMap_cons] at ih ⊢
-      rw [← ih]
-      cases c with
-      | node s' n =>
-          by_cases h : s' = j
-          · subst h; simp
-          · simp [h]
-      | _ => simp
-
-theorem conclusionsIn_of (ctx : Ctx Sig) (j : TimeMetaId) :
-    conclusionsIn (SlotNodes.of ctx) j = conclusionsAt ctx j := by
-  induction ctx with
-  | nil => rfl
-  | cons c ctx ih =>
-      simp only [conclusionsIn, conclusionsAt, SlotNodes.of, List.flatMap_cons,
-        List.filterMap_cons] at ih ⊢
-      rw [← ih]
-      cases c with
-      | node s' n =>
-          by_cases h : s' = j
-          · subst h; simp
-          · simp [h]
-      | _ => simp
-
-theorem stepCheckAt_of (bad : StepShape Sig) (ctx : Ctx Sig) :
-    stepCheckAt bad (SlotNodes.of ctx) ctx = stepCheck bad ctx := by
-  simp only [stepCheckAt, stepCheck, premisesIn_of, conclusionsIn_of]
-
-theorem resolvedStepCheckAt_of (T : GTheory Sig) (bad : ResolvedStepShape Sig) (ctx : Ctx Sig) :
-    resolvedStepCheckAt T bad (SlotNodes.of ctx) ctx = resolvedStepCheck T bad ctx := by
-  simp only [resolvedStepCheckAt, resolvedStepCheck, premisesIn_of, conclusionsIn_of]
-
-theorem edgeCheckAt_of (bad : EdgeShape Sig) (ctx : Ctx Sig) :
-    edgeCheckAt bad (SlotNodes.of ctx) ctx = edgeCheck bad ctx := by
-  unfold edgeCheckAt edgeCheck
-  congr 1
-  funext c
-  cases c with
-  | edge s k t l =>
-      symm
-      refine any_nodes_at ctx s _ _ (fun s' n₁ => ?_) (fun c hc => ?_)
-      · show (s' == s && _) = (s' == s && _)
-        rw [any_nodes_at ctx t _ _ (fun _ _ => rfl)
-          (fun c hc => by cases c <;> simp_all [Constraint.isNode])]
-      · cases c <;> simp_all [Constraint.isNode]
-  | _ => rfl
-
-theorem pairCheckAt_of (bad : PairShape Sig) (ctx : Ctx Sig) :
-    pairCheckAt bad (SlotNodes.of ctx) ctx = pairCheck bad ctx := by
-  unfold pairCheckAt pairCheck
-  congr 1
-  funext c
-  split
-  · rename_i i j
-    symm
-    refine any_nodes_at ctx i _ _ (fun s' n₁ => ?_) (fun c hc => ?_)
-    · show (s' == i && _) = (s' == i && _)
-      rw [any_nodes_at ctx j _ _ (fun _ _ => rfl)
-        (fun c hc => by cases c <;> simp_all [Constraint.isNode])]
-      simp only [premisesIn_of, conclusionsIn_of]
-    · cases c <;> simp_all [Constraint.isNode]
-  · rfl
-
-/-- The expansion of a context logs the terms it logs. -/
-theorem loggedKUAt_expand (ctx : Ctx Sig) (j : TimeMetaId) :
-    loggedKUAt ctx.expand j = loggedKUAt ctx j := by
-  have h : ∀ l : Ctx Sig, loggedKUAt (l.flatMap Constraint.expandOne) j = loggedKUAt l j := by
-    intro l
-    induction l with
-    | nil => rfl
-    | cons c l ih =>
-        simp only [loggedKUAt, List.flatMap_cons, List.filterMap_append,
-          List.filterMap_cons] at ih ⊢
-        rw [ih]
-        cases c with
-        | formula φ =>
-            simp only [Constraint.expandOne, List.filterMap_cons, List.filterMap_nil]
-            split <;> simp_all
-        | _ => simp [Constraint.expandOne, Constraint.ltIdx]
-  unfold Ctx.expand
-  split
-  · exact h ctx
-  · rfl
-
-theorem resolvedLogCheckAt_of (T : GTheory Sig) (rule : GLawfulProtocolRule Sig → Bool)
-    (bad : SortedTermShape Sig) (ctx : Ctx Sig) :
-    resolvedLogCheckAt T rule bad (SlotNodes.of ctx) ctx = resolvedLogCheck T rule bad ctx := by
-  have h : ∀ j, (SlotNodes.of ctx).loggedKU j = loggedKUAt ctx.expand j := fun j => by
-    rw [loggedKUAt_expand]; rfl
-  simp only [resolvedLogCheckAt, resolvedLogCheck, h]
-
-theorem anyCheckAt_of (checks : List (PatternCheck Sig))
-    (h : ∀ c ∈ checks, ∀ ctx, c.runAt (SlotNodes.of ctx) ctx = c.run ctx) (ctx : Ctx Sig) :
-    anyCheckAt checks (SlotNodes.of ctx) ctx = anyCheck checks ctx := by
-  unfold anyCheckAt anyCheck
-  induction checks with
-  | nil => rfl
-  | cons c cs ih =>
-      simp only [List.any_cons]
-      rw [h c List.mem_cons_self, ih fun c' hc' => h c' (List.mem_cons_of_mem _ hc')]
 
 /-- **A forbidden step**, for a criterion on single steps: a context that names a step whose
 shape `bad` accepts.  The author proves that no trace meeting the criteria has a step of such a
@@ -260,8 +112,6 @@ shape. -/
     ForbiddenPattern registry NR where
   name := name
   check := stepCheck bad
-  checkAt := stepCheckAt bad
-  checkAt_eq := stepCheckAt_of bad
   sound {dt} hv hn ctx hchk hreal := by
     obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
     obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
@@ -284,8 +134,6 @@ of a realized context's definitions does (`resolveN_sound`). -/
     ForbiddenPattern registry NR where
   name := name
   check := resolvedStepCheck registry.theory bad
-  checkAt := resolvedStepCheckAt registry.theory bad
-  checkAt_eq := resolvedStepCheckAt_of registry.theory bad
   sound {dt} hv hn ctx hchk hreal := by
     obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
     have hreal := Ctx.expand_holds henv
@@ -418,8 +266,6 @@ pattern (`resolveN_sound`), and its equations hold (`ctxEqPairs_sound`). -/
     ForbiddenPattern registry NR where
   name := name
   check := resolvedLogCheck registry.theory rule bad
-  checkAt := resolvedLogCheckAt registry.theory rule bad
-  checkAt_eq := resolvedLogCheckAt_of registry.theory rule bad
   sound {dt} hv hn ctx hchk hreal := by
     obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
     have hreal := Ctx.expand_holds henv
@@ -441,7 +287,7 @@ pattern (`resolveN_sound`), and its equations hold (`ctxEqPairs_sound`). -/
         obtain ⟨h, hr, -⟩ := henv _ hc
         -- the step logs `KU` of the value of `t`
         have hlog : GAction.KU (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv j]'h).label := by
-          have ho := hreal _ (mem_loggedKUAt ht)
+          have ho := henv _ (mem_loggedKUAt (ctx := ctx) ht)
           simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT]
             at ho
           obtain ⟨_, ho⟩ := ho
@@ -476,8 +322,6 @@ def ofPair (name : String)
     ForbiddenPattern registry NR where
   name := name
   check := pairCheck bad
-  checkAt := pairCheckAt bad
-  checkAt_eq := pairCheckAt_of bad
   sound {dt} hv hn ctx hchk hreal := by
     obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
     have hreal := Ctx.expand_holds henv
@@ -485,21 +329,11 @@ def ofPair (name : String)
     cases c with
     | formula phi =>
       rcases phi with _ | _ | ⟨_ | _, _ | ⟨i, j⟩ | _ | _⟩ | _ | _ | _ | _ | _ | _ <;> simp at hb
-      obtain ⟨c₁, hc₁, hb₁⟩ := hb
-      cases c₁ with
-      | node i' n₁ =>
-        simp only [Bool.and_eq_true, beq_iff_eq, List.any_eq_true] at hb₁
-        obtain ⟨rfl, c₂, hc₂, hb₂⟩ := hb₁
-        cases c₂ with
-        | node j' n₂ =>
-          simp only [Bool.and_eq_true, beq_iff_eq] at hb₂
-          obtain ⟨rfl, hbad⟩ := hb₂
-          have hlt : iv i' < iv j' := hreal _ hc
-          obtain ⟨h₁, hm₁⟩ := stepMatches_of_holds hv.1 henv (henv _ hc₁)
-          obtain ⟨h₂, hm₂⟩ := stepMatches_of_holds hv.1 henv (henv _ hc₂)
-          exact sound hn _ _ h₁ h₂ hlt tv n₁.rule _ _ n₂.rule _ _ hbad hm₁ hm₂
-        | _ => simp at hb₂
-      | _ => simp at hb₁
+      obtain ⟨n₁, hn₁, n₂, hn₂, hbad⟩ := hb
+      have hlt : iv i < iv j := hreal _ hc
+      obtain ⟨h₁, hm₁⟩ := stepMatches_of_holds hv.1 henv (henv _ (mem_nodesAt hn₁))
+      obtain ⟨h₂, hm₂⟩ := stepMatches_of_holds hv.1 henv (henv _ (mem_nodesAt hn₂))
+      exact sound hn _ _ h₁ h₂ hlt tv n₁.rule _ _ n₂.rule _ _ hbad hm₁ hm₂
     | _ => simp at hb
 
 /-- **A forbidden node, read after the context's definitions**, for a criterion on single steps
@@ -556,30 +390,19 @@ premise position of the second; a realized edge says that of its two steps. -/
     ForbiddenPattern registry NR where
   name := name
   check := edgeCheck bad
-  checkAt := edgeCheckAt bad
-  checkAt_eq := edgeCheckAt_of bad
   sound {dt} hv hn ctx hchk hreal := by
     obtain ⟨tv, iv, π, hπ, hreal⟩ := hreal
     obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
     cases c with
     | edge s k t l =>
-        obtain ⟨c₁, hc₁, hb₁⟩ := List.any_eq_true.mp hb
-        cases c₁ with
-        | node s' n₁ =>
-            simp only [Bool.and_eq_true, beq_iff_eq, List.any_eq_true] at hb₁
-            obtain ⟨rfl, c₂, hc₂, hb₂⟩ := hb₁
-            cases c₂ with
-            | node t' n₂ =>
-                simp only [Bool.and_eq_true, beq_iff_eq] at hb₂
-                obtain ⟨rfl, hbad⟩ := hb₂
-                obtain ⟨f, hlt, hcf, hpf, -⟩ := hreal _ hc
-                obtain ⟨h₁, hr₁, -⟩ := hreal _ hc₁
-                obtain ⟨h₂, hr₂, -⟩ := hreal _ hc₂
-                obtain ⟨_, hcf⟩ := GDetailedTrace.conclusion?_eq_some.mp hcf
-                obtain ⟨_, hpf⟩ := GDetailedTrace.premise?_eq_some.mp hpf
-                exact sound hn _ _ h₁ h₂ hlt k l f (by rw [hr₁, hr₂]; exact hbad) hcf hpf
-            | _ => simp at hb₂
-        | _ => simp at hb₁
+        obtain ⟨n₁, hn₁, hb₁⟩ := List.any_eq_true.mp hb
+        obtain ⟨n₂, hn₂, hbad⟩ := List.any_eq_true.mp hb₁
+        obtain ⟨f, hlt, hcf, hpf, -⟩ := hreal _ hc
+        obtain ⟨h₁, hr₁, -⟩ := hreal _ (mem_nodesAt hn₁)
+        obtain ⟨h₂, hr₂, -⟩ := hreal _ (mem_nodesAt hn₂)
+        obtain ⟨_, hcf⟩ := GDetailedTrace.conclusion?_eq_some.mp hcf
+        obtain ⟨_, hpf⟩ := GDetailedTrace.premise?_eq_some.mp hpf
+        exact sound hn _ _ h₁ h₂ hlt k l f (by rw [hr₁, hr₂]; exact hbad) hcf hpf
     | _ => simp at hb
 
 /-- **A pattern forbidden on the valid traces meeting `NR`** is forbidden on the traces meeting
@@ -589,19 +412,13 @@ given the trace's validity gets it as part of the criteria. -/
     ForbiddenPattern registry NR where
   name := p.name
   check := p.check
-  checkAt := p.checkAt
-  checkAt_eq := p.checkAt_eq
   sound hv hn := p.sound hv ⟨hv, hn⟩
 
 /-- **One pattern for several**: a context one of `ps` accepts, under one name. -/
 @[expose] def any (name : String) (ps : List (ForbiddenPattern registry NR)) : ForbiddenPattern registry NR
     where
   name := name
-  check := anyCheck (ps.map fun p => { run := p.check, runAt := p.checkAt })
-  checkAt := anyCheckAt (ps.map fun p => { run := p.check, runAt := p.checkAt })
-  checkAt_eq := anyCheckAt_of _ fun c hc ctx => by
-    obtain ⟨p, -, rfl⟩ := List.mem_map.mp hc
-    exact p.checkAt_eq ctx
+  check := anyCheck (ps.map fun p => { run := p.check })
   sound hv hn ctx hchk hreal := by
     obtain ⟨c, hcm, hc⟩ := List.any_eq_true.mp hchk
     obtain ⟨p, -, rfl⟩ := List.mem_map.mp hcm

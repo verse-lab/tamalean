@@ -25,14 +25,16 @@ The index of a context is a fold over it from its oldest constraint (`LeafIndex.
 of a move puts what it adds in front of the move's context (every move but a substitution), so
 its index is the move's index with the new constraints inserted (`LeafIndex.after`,
 `LeafIndex.after_build`).  The search carries the index from state to state
-(`StateSpec.indexed`, in `Step.lean`).
+(`StateSpec.indexed`, in `Step.lean`), and gives its readers the index's view of the leaf
+(`LeafIndex.view`).
 
 **The index answers what the lists answer.**  The class of a slot in the index is its class in
 `slotClasses` (`LeafIndex.cls_build`), although the list merges the equalities from the newest and
 the index from the oldest: both name every slot by the least slot of its class under the closure
 of the equalities (`ClassNames`, `ClassNames.unique`).  The nodes at a slot are those of
-`nodesAt` (`LeafIndex.nodesAt_build`), and with the logged terms those of `SlotNodes.of`
-(`LeafIndex.slotNodes_build`).
+`nodesAt` (`LeafIndex.nodesAt_build`), and the logged terms those of `loggedKUAt`
+(`LeafIndex.kus_build`).  So the index's view of a context is the context's own
+(`LeafIndex.view_build`), and a reader given it answers what it answers given the context's.
 -/
 
 public section
@@ -378,10 +380,12 @@ instance : Inhabited (LeafIndex Sig) := ⟨{}⟩
 @[inline] def nodesAt (x : LeafIndex Sig) (s : TimeMetaId) : List (Node Sig) :=
   x.nodes.getD s.val []
 
-/-- The nodes at each slot, and the terms logged `KU` of there, as the forbidden patterns read
-them (`SlotNodes`). -/
-@[inline] def slotNodes (x : LeafIndex Sig) : SlotNodes Sig :=
-  ⟨x.nodesAt, fun j => x.kus.getD j.val []⟩
+/-- **The index's view of the leaf** (`LeafView`): the classes, the nodes and the logged terms at
+each slot, looked up. -/
+@[inline] def view (x : LeafIndex Sig) : LeafView Sig where
+  cls := x.cls
+  nodesAt := x.nodesAt
+  loggedKU := fun j => x.kus.getD j.val []
 
 /-- **The classes after the slots `s` and `t` are identified**: the class with the larger name
 joins the other, its slots renamed. -/
@@ -584,45 +588,6 @@ theorem classNames_build : ∀ ctx : Ctx Sig,
 theorem cls_build (ctx : Ctx Sig) (a : Nat) : (build ctx).cls a = classRep (slotClasses ctx) a :=
   (classNames_build ctx).1.unique (classNames_slotClasses ctx) (fun _ => Iff.rfl) a
 
-theorem slotEqs_cons (c : Constraint Sig) (l : Ctx Sig) :
-    slotEqs (c :: l) = (slotEqOf? c).toList ++ slotEqs l := by
-  simp only [slotEqs, List.filterMap_cons]
-  cases slotEqOf? c <;> rfl
-
-/-- The expansion of a constraint has its slot equality. -/
-theorem slotEqs_expandOne (c : Constraint Sig) : slotEqs c.expandOne = (slotEqOf? c).toList := by
-  cases c with
-  | formula φ => simp only [Constraint.expandOne, slotEqs_cons]; simp [slotEqs]
-  | node => rfl
-  | edge => rfl
-  | chain => rfl
-  | termCondition => rfl
-  | irreducible => rfl
-  | irreducibleAC => rfl
-  | last => rfl
-  | solved => rfl
-
-/-- The expansion of a context has its slot equalities. -/
-theorem slotEqs_expand (ctx : Ctx Sig) : slotEqs ctx.expand = slotEqs ctx := by
-  have h : ∀ l : Ctx Sig, slotEqs (l.flatMap Constraint.expandOne) = slotEqs l := by
-    intro l
-    induction l with
-    | nil => rfl
-    | cons c l ih =>
-        rw [List.flatMap_cons, slotEqs_cons, ← ih, ← slotEqs_expandOne]
-        simp [slotEqs, List.filterMap_append]
-  unfold Ctx.expand
-  split
-  · exact h ctx
-  · rfl
-
-/-- **The class of a slot in the index of a context is its class in `slotClasses` of the
-context's expansion**, as the search reads it (`readCtx`). -/
-theorem cls_build_expand (ctx : Ctx Sig) (a : Nat) :
-    (build ctx).cls a = classRep (slotClasses ctx.expand) a :=
-  (classNames_build ctx).1.unique (classNames_slotClasses ctx.expand)
-    (fun p => by rw [slotEqs_expand]) a
-
 theorem merge_nodes (x : LeafIndex Sig) (s t : Nat) : (x.merge s t).nodes = x.nodes := by
   unfold merge; dsimp only; split <;> rfl
 
@@ -649,16 +614,16 @@ theorem nodesAt_build (ctx : Ctx Sig) (s : TimeMetaId) :
           split <;> simp_all [LeafIndex.nodesAt, merge_nodes]
       | _ => rfl
 
-/-- **The terms logged `KU` of at a slot in the index of a context are those `SlotNodes.of`
+/-- **The terms logged `KU` of at a slot in the index of a context are those `loggedKUAt`
 finds.** -/
 theorem kus_build (ctx : Ctx Sig) (s : TimeMetaId) :
-    (build ctx).kus.getD s.val [] = (SlotNodes.of ctx).loggedKU s := by
+    (build ctx).kus.getD s.val [] = loggedKUAt ctx s := by
   induction ctx with
-  | nil => simp [build, SlotNodes.of]
+  | nil => simp [build, loggedKUAt]
   | cons c ctx ih =>
       have hb : build (c :: ctx) = insert c (build ctx) := rfl
       rw [hb]
-      simp only [SlotNodes.of] at ih ⊢
+      simp only [loggedKUAt] at ih ⊢
       rw [List.filterMap_cons, ← ih]
       unfold insert
       split
@@ -674,14 +639,15 @@ theorem kus_build (ctx : Ctx Sig) (s : TimeMetaId) :
           simp [this, h]
       · split <;> simp_all
 
-/-- **The nodes at each slot and the logged terms in the index of a context are those
-`SlotNodes.of` finds.** -/
-theorem slotNodes_build (ctx : Ctx Sig) : (build ctx).slotNodes = SlotNodes.of ctx := by
-  have h1 : (build ctx).nodesAt = (SlotNodes.of ctx).nodesAt := funext fun s =>
-    (nodesAt_build ctx s).trans rfl
-  have h2 : (fun j : TimeMetaId => (build ctx).kus.getD j.val []) = (SlotNodes.of ctx).loggedKU :=
+/-- **The index's view of a context is the context's own** (`LeafView.of`): the classes
+(`cls_build`), the nodes (`nodesAt_build`) and the logged terms (`kus_build`) at each slot.  A
+reader given the index's view answers what it answers given the context's, by rewriting. -/
+theorem view_build (ctx : Ctx Sig) : (build ctx).view = LeafView.of ctx := by
+  have h1 : (build ctx).cls = classRep (slotClasses ctx) := funext (cls_build ctx)
+  have h2 : (build ctx).nodesAt = Checker.nodesAt ctx := funext (nodesAt_build ctx)
+  have h3 : (fun j : TimeMetaId => (build ctx).kus.getD j.val []) = loggedKUAt ctx :=
     funext (kus_build ctx)
-  simp only [slotNodes, h1, h2]
+  simp only [view, h1, h2, h3]
 
 end LeafIndex
 

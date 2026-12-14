@@ -60,9 +60,11 @@ def nodesApart (ctx : Ctx Sig) (s t : TimeMetaId) : Bool :=
   (nodesAt ctx s).any fun n => (nodesAt ctx t).any fun m => !decide (n.rule = m.rule)
 
 /-- Every node the context records at `s` with every node it records at `t`; every two nodes it
-records at `s`, once, when `t` is `s` (`instancePairs`). -/
-def nodePairs (ctx : Ctx Sig) (s t : TimeMetaId) : List (Node Sig × Node Sig) :=
-  instancePairs (decide (s = t)) (nodesAt ctx s) (nodesAt ctx t)
+records at `s`, once, when `t` is `s` (`instancePairs`).  The nodes at a slot are `nodes`, by
+default a pass over the context; a reader may give them looked up (`LeafView.nodesAt`). -/
+def nodePairs (ctx : Ctx Sig) (s t : TimeMetaId)
+    (nodes : TimeMetaId → List (Node Sig) := nodesAt ctx) : List (Node Sig × Node Sig) :=
+  instancePairs (decide (s = t)) (nodes s) (nodes t)
 
 /-- **The cases of two nodes at one time point**, for the pairs `ps`: none if a pair has two
 rules; otherwise one, which adds the equations of their parameters (`Node.paramEquations`), each
