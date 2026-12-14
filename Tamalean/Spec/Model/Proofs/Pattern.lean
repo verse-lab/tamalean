@@ -7,9 +7,8 @@ public import Tamalean.Spec.Model.Pattern
 
 The equation lemmas of `Tamalean/Spec/Model/Pattern.lean`: each companion on lists is the
 `List.map`, `List.flatMap` or `List.all` of its function (`evalList_eq`, `metasList_eq`,
-`wellFormedList_eq`, `constructorOnlyList_eq`), and the variables and the well-formedness of a
-term, and of a fact `K t`, as `simp` rewrites them.  Proofs
-only: a reader of the specification need not read this file.
+`wellFormedList_eq`), and the variables and the well-formedness of a term, and of a fact `K t`, as
+`simp` rewrites them.  Proofs only: a reader of the specification need not read this file.
 -/
 
 @[expose] public section
@@ -55,13 +54,6 @@ open GTerm
   rw [show (func f args).wellFormed
         = (args.length == TSig.funArity f && wellFormedList args) from rfl,
       wellFormedList_eq]
-
-@[simp] theorem constructorOnlyList_eq {TSig : GTermSignature} {V : Type}
-    (ps : List (GTerm TSig V)) :
-    constructorOnlyList ps = ps.all constructorOnly := by
-  induction ps with
-  | nil => rfl
-  | cons p ps ih => simp [constructorOnlyList, ih]
 
 end GTermPattern
 
