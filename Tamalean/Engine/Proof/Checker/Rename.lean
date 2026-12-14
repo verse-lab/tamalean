@@ -34,6 +34,8 @@ The proofs are in `RenameSound.lean`.
 
 @[expose] public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core

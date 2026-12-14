@@ -13,6 +13,8 @@ combines with a model's destructor equations.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.AC
 
 open Normalization Spine Sorted

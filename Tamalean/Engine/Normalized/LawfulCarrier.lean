@@ -17,6 +17,8 @@ normalizer's certificate along `registry.theory = T`, which is how a generated m
 
 @[expose] public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 open Normalization

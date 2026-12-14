@@ -38,8 +38,11 @@ that is the module with destructor and ground equations on top (`Carrier.ofWithD
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Theories.DHModule.Honest
 
+open Tamalean.Spec.Syntax.Theories.DHModule
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.InvariantCover MvPolynomial
 open Tamalean.Theories.DHModule
 open Tamalean.Theories.ExpRing (den IsPoly)

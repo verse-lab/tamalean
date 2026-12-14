@@ -24,6 +24,8 @@ constructions; a model with a ground equation over the union meets the requireme
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Textbook.DestructorConstructions.Multiset
 
 open Tamalean.Core

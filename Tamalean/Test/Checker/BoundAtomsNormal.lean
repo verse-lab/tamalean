@@ -27,6 +27,7 @@ form (`GTermPattern.normFree`).  Here, by the kernel:
 @[expose] public section
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Spec Tamalean.Spec.Syntax
 
 namespace Tamalean.Test.Checker.BoundAtomsNormal
 

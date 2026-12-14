@@ -44,8 +44,11 @@ normalizer yields no `HoldsE`.
 
 @[expose] public section
 
-namespace Tamalean.Core
+open Tamalean.Spec Tamalean.Spec.Syntax
 
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core Tamalean.Core.Normalization
 open Normalization
 
 /-! ## A faithful normalizer decides the setoids -/
@@ -55,7 +58,7 @@ section Faithful
 variable {TSig : GTermSignature} {E : Equations TSig} {N : GTerm TSig → GTerm TSig}
 
 /-- Pointwise `E`-equality is equality of normal forms, for a faithful normalizer. -/
-theorem Normalization.EquationalEqList.iff_map_eq_of_isNormalizingFor
+theorem EquationalEqList.iff_map_eq_of_isNormalizingFor
     (hN : IsNormalizingFor E N) :
     ∀ {as bs : List (GTerm TSig)}, EquationalEqList E as bs ↔ as.map N = bs.map N
   | [], [] => ⟨fun _ => rfl, fun _ => .nil⟩
@@ -132,6 +135,13 @@ theorem GAction.eqModE_iff_mapTerms (hN : IsNormalizingFor E N) (a b : GAction S
 
 end FaithfulFacts
 
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+open Normalization
+variable {Sig : GProtocolSignature} {E : Equations Sig.toGTermSignature}
+
 /-! ## The class map and its retraction -/
 
 namespace GTheory
@@ -206,6 +216,14 @@ end GTheory
 
 /-! ## Sorts and atoms -/
 
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
+open Normalization
+variable {Sig : GProtocolSignature} {E : Equations Sig.toGTermSignature}
+
 /-- A theory fixing atoms maps a term of a sort to a term of the same sort. -/
 theorem VarSort.ok_normTerm {T : GTheory Sig}
     (hfresh : ∀ n, T.normTerm (.fresh n) = .fresh n)
@@ -225,10 +243,25 @@ theorem VarSort.ok_normTerm {T : GTheory Sig}
       | fresh _ => exact nomatch h
       | func _ _ => exact nomatch h
 
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+open Normalization
+variable {Sig : GProtocolSignature} {E : Equations Sig.toGTermSignature}
+
 /-! ## Steps -/
 
 /-- Forget the theory of a normalized step, keeping rule and raw valuation. -/
 def GStep.toQ (st : GStep Sig) : QStep Sig := ⟨st.lawfulRule, st.valuation⟩
+
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+open Normalization
+variable {Sig : GProtocolSignature} {E : Equations Sig.toGTermSignature}
 
 /-- Evaluate a quotient step with a theory. -/
 def QStep.toG (T : GTheory Sig) (qs : QStep Sig) : GStep Sig := ⟨qs.lawfulRule, qs.valuation, T⟩
@@ -242,6 +275,13 @@ theorem QTrace.map_toG_toQ (T : GTheory Sig) (dt : QTrace Sig) :
     (dt.map (QStep.toG T)).map GStep.toQ = dt := by
   rw [List.map_map]
   exact List.map_id'' (fun _ => rfl) dt
+
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+open Normalization
+variable {Sig : GProtocolSignature} {E : Equations Sig.toGTermSignature}
 
 section StepTransfer
 
@@ -285,6 +325,17 @@ theorem GStep.sideConditions_toQ (hT : IsNormalizingFor E T.normTerm) {st : GSte
   | isFresh p => exact ⟨_, (T.equationalEq_normTerm hT _).symm, hc'⟩
   | isConst p => exact ⟨_, (T.equationalEq_normTerm hT _).symm, hc'⟩
 
+end StepTransfer
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+open Normalization
+variable {Sig : GProtocolSignature} {E : Equations Sig.toGTermSignature}
+section StepTransfer
+variable {T : GTheory Sig}
+
 /-- Side conditions modulo `E` hold on normal forms — this is where the atoms must be
 fixed: the fresh name (constant) in the class is its own normal form. -/
 theorem QStep.sideConditions_toG (hT : IsNormalizingFor E T.normTerm)
@@ -310,6 +361,17 @@ theorem QStep.sideConditions_toG (hT : IsNormalizingFor E T.normTerm)
       | const c => rw [hconst c]; trivial
       | fresh _ => exact nomatch htC
       | func _ _ => exact nomatch htC
+
+end StepTransfer
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+open Normalization
+variable {Sig : GProtocolSignature} {E : Equations Sig.toGTermSignature}
+section StepTransfer
+
+variable {T : GTheory Sig}
 
 /-- An action class occurs in the quotient label exactly when the action's normal form
 occurs in the normalized label. -/
@@ -388,6 +450,15 @@ theorem GSteps.toQ (hT : IsNormalizingFor E R.theory.normTerm) {s₀ s : GState 
   | ext _ hlast ih =>
       rw [List.map_append]
       exact .ext ih (hlast.toQ hT)
+
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+open Normalization
+variable {Sig : GProtocolSignature} {E : Equations Sig.toGTermSignature}
+variable {R : GRuleRegistry Sig} [RegistryCarrier R]
 
 /-- A transition modulo `E` out of (the class of) a normalized state is matched by a
 normalized transition.  This is the direction that needs the retraction: the consumed
@@ -477,6 +548,14 @@ theorem QSteps.toG (hT : IsNormalizingFor E R.theory.normTerm)
       rw [List.map_append]
       exact .ext hgs hstep
 
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+open Normalization
+variable {Sig : GProtocolSignature} {E : Equations Sig.toGTermSignature}
+variable {R : GRuleRegistry Sig} [RegistryCarrier R]
+
 /-! ## Traces -/
 
 /-- Every normalized trace is a trace modulo `E`. -/
@@ -488,6 +567,15 @@ theorem GRuleRegistry.detailedTraces_toQ (hT : IsNormalizingFor E R.theory.normT
   rw [← initialState_toQ]
   exact hs.toQ hT
 
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+open Normalization
+variable {Sig : GProtocolSignature} {E : Equations Sig.toGTermSignature}
+variable {R : GRuleRegistry Sig} [RegistryCarrier R]
+
 /-- Every trace modulo `E`, evaluated with the registry's theory, is a normalized trace. -/
 theorem QTraces.toG (hT : IsNormalizingFor E R.theory.normTerm)
     (hfresh : ∀ n, R.theory.normTerm (.fresh n) = .fresh n)
@@ -498,6 +586,14 @@ theorem QTraces.toG (hT : IsNormalizingFor E R.theory.normTerm)
   obtain ⟨gs, hgs, -⟩ := hq.toG hT hfresh hconst initialState initialState_toQ
     (initialState_normalized _)
   exact ⟨gs, hgs⟩
+
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+open Normalization
+variable {Sig : GProtocolSignature} {E : Equations Sig.toGTermSignature}
+variable {R : GRuleRegistry Sig} [RegistryCarrier R]
 
 section TraceTransfer
 
@@ -529,6 +625,18 @@ theorem GDetailedTrace.freshUniqueE_map_toQ (hT : IsNormalizingFor E T.normTerm)
   rw [GDetailedTrace.actionAtIdx_map_toQ_iff hT hth, T.normAction_eq] at hi hj
   exact h (T.normTerm t) i j hi hj
 
+end TraceTransfer
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+open Normalization
+variable {Sig : GProtocolSignature} {E : Equations Sig.toGTermSignature}
+variable {R : GRuleRegistry Sig} [RegistryCarrier R]
+section TraceTransfer
+variable {T : GTheory Sig}
+
 /-- The freshness discipline modulo `E` gives the normalized one. -/
 theorem QTrace.freshUnique_map_toG (hT : IsNormalizingFor E T.normTerm)
     {dt : QTrace Sig} (h : dt.FreshUniqueE E) :
@@ -551,8 +659,24 @@ theorem QTrace.freshUnique_map_toG (hT : IsNormalizingFor E T.normTerm)
   exact h t i j (lift i hi) (lift j hj)
 
 end TraceTransfer
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+open Normalization
+variable {Sig : GProtocolSignature} {E : Equations Sig.toGTermSignature}
+variable {R : GRuleRegistry Sig} [RegistryCarrier R]
 
 /-! ## Formulas -/
+
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
+open Normalization
+variable {Sig : GProtocolSignature} {E : Equations Sig.toGTermSignature}
+variable {R : GRuleRegistry Sig} [RegistryCarrier R]
 
 /-- **Formula transfer.**  On a normalized trace, the checker's evaluation `evalT` and
 evaluation modulo `E` of the corresponding quotient trace agree, at every valuation. -/
@@ -681,6 +805,14 @@ theorem TraceFormula.sat_iff_satE (rules : List (GLawfulProtocolRule Sig))
 
 end Main
 
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+open Normalization
+variable {Sig : GProtocolSignature} {E : Equations Sig.toGTermSignature}
+variable {R : GRuleRegistry Sig} [RegistryCarrier R]
+
 /-! ## Sanity: the free theory is the empty equational theory
 
 The tripwire: with no equations and the identity carrier, the transfer instantiates, so
@@ -692,6 +824,15 @@ theorem GTheory.free_isNormalizingFor :
   intro s t
   have h := isNormalizingFor (cert_free (TSig := Sig.toGTermSignature)) s t
   simpa [norm_freeNorm] using h
+
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
+open Normalization
+variable {Sig : GProtocolSignature} {E : Equations Sig.toGTermSignature}
+variable {R : GRuleRegistry Sig} [RegistryCarrier R]
 
 theorem TraceFormula.holds_free_iff_holdsE_nil (rules : List (GLawfulProtocolRule Sig))
     (φ : TraceFormula Sig) :
@@ -719,6 +860,14 @@ theorem TraceFormula.free_eval_iff_holdsE_nil (rules : List (GLawfulProtocolRule
   exact forall_congr' fun dt => imp_congr_right fun _ => imp_congr_right fun _ =>
     (TraceFormula.evalT_free φ dt _ _).symm
 
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+open Normalization
+variable {Sig : GProtocolSignature} {E : Equations Sig.toGTermSignature}
+variable {R : GRuleRegistry Sig} [RegistryCarrier R]
+
 /-! ## Normalized valuations
 
 Checker-side facts are often phrased with a raw witness (`registry.actionAtIdx dt a i`),
@@ -738,6 +887,15 @@ theorem GTheory.normTerm_eval_normTerm (T : GTheory Sig) (tv : Sig.TermValuation
       apply T.normFunc_congr
       rw [List.map_map, List.map_map]
       exact List.map_congr_left ih
+
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
+open Normalization
+variable {Sig : GProtocolSignature} {E : Equations Sig.toGTermSignature}
+variable {R : GRuleRegistry Sig} [RegistryCarrier R]
 
 theorem GActionPattern.evalT_normTerm_valuation (T : GTheory Sig) (A : GActionPattern Sig)
     (tv : Sig.TermValuation) :
@@ -765,4 +923,4 @@ theorem GFactPattern.evalT_normTerm_valuation (T : GTheory Sig) (F : GFactPatter
       congr 1
       exact List.map_congr_left fun p _ => T.normTerm_eval_normTerm tv p
 
-end Tamalean.Core
+end Tamalean.Spec.Syntax

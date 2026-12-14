@@ -29,6 +29,8 @@ symbols (`GTheory.SwapLaw.theory`).  For multiset union:
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 open Normalization

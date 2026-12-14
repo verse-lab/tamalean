@@ -32,6 +32,8 @@ whose soundness the checker has (`decomposeTermEq_sound`).
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker AttackerMoves

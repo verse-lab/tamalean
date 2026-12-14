@@ -51,6 +51,8 @@ sources; `Lemmas.lean` proves the other six lemmas over the refined table, each 
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Examples.DH
 
 tamarin_theory_file "dh.spthy" restating_non_redundant [types]

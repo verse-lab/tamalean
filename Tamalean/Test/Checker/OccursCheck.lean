@@ -30,6 +30,8 @@ closer (`NamedCloser.occurs`): `rclose` closes such a leaf (the last section).
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Checker.OccursCheck
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

@@ -6,6 +6,7 @@ import Tamalean.Theories.ExpRing.Polynomial
 public section
 
 open Tamalean.Core
+open Tamalean.Spec Tamalean.Spec.Syntax
 
 /-!
 # The exponent ring: the ring laws of the product on normal forms
@@ -24,6 +25,7 @@ own normal forms meet the ring's product (the tower law).
 
 namespace Tamalean.Theories.ExpRing
 
+open Tamalean.Spec.Syntax.Theories.ExpRing
 open Tamalean.Core.Normalization
 
 variable {TSig : GTermSignature} {S : Symbols TSig} {nm : NormConstructor TSig}

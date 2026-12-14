@@ -11,7 +11,7 @@ Side conditions (`GTermCondition`), rules (`GProtocolRule`), the validity of a r
 
 @[expose] public section
 
-namespace Tamalean.Core
+namespace Tamalean.Spec.Syntax
 
 /-- Structured side conditions on rule parameters: that a parameter is a fresh name
 (`isFresh`) or a public name (`isConst`). In a Tamarin file they are the sorts of
@@ -152,4 +152,4 @@ structure GLawfulProtocolRule (Sig : GProtocolSignature) where
   role : RuleRole := .protocol
   valid : rule.valid role = true := by rfl
 
-end Tamalean.Core
+end Tamalean.Spec.Syntax

@@ -25,6 +25,8 @@ A replay does not establish fresh-name uniqueness (`GDetailedTrace.FreshUnique`)
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}

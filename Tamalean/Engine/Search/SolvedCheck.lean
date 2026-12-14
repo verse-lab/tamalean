@@ -160,6 +160,8 @@ a trace the witness check accepts.
 
 @[expose] public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Refutation.SolvedForm
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

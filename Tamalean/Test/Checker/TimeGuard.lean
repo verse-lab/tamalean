@@ -14,6 +14,8 @@ Regression examples for the search's closers on time points
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Checker.TimeGuard
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker

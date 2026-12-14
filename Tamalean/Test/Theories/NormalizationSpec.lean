@@ -12,6 +12,8 @@ Modulo the empty theory, equality modulo the equations is syntactic equality
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Theories.NormalizationSpec
 
 open Tamalean.Core Tamalean.Core.Normalization

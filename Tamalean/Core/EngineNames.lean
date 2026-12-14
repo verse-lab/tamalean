@@ -192,15 +192,17 @@ built:
 
 * every constant in `named` exists, with the kind the code expects (a theorem it applies, a
   definition it unfolds or builds, a class it synthesizes);
-* every name literal under `Tamalean.Core` in the code of the tactics, the visualizer, the
-  frontend and the search names a constant (or a namespace, which a syntax quotation records
-  for its identifiers);
+* every name literal under `Tamalean.Core` or `Tamalean.Spec` in the code of the tactics, the
+  visualizer, the frontend and the search names a constant (or a namespace, which a syntax
+  quotation records for its identifiers);
 * the `grind` attribute the leaf tactics call `grind` with (`tamalean_leaf`) is registered.
 
 So a typo in a literal fails the build, as an unknown constant in a double-backtick name does.
 -/
 
 public section
+
+open Tamalean.Spec Tamalean.Spec.Syntax
 
 namespace Tamalean.Core.EngineNames
 
@@ -242,7 +244,7 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.GStep, .inductive),
     (`Tamalean.Core.GStep.lawfulRule, .definition),
     (`Tamalean.Core.GStep.valuation, .definition),
-    (`Tamalean.Core.GTermCondition.evalT, .definition),
+    (`Tamalean.Spec.Syntax.GTermCondition.evalT, .definition),
     (`Tamalean.Core.GTheory.TermEq, .definition),
     (`Tamalean.Core.HasRedundancyCriteria, .inductive),
     (`Tamalean.Core.HasRedundancyCriteria.criteria, .definition),
@@ -357,24 +359,24 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.TextbookDiagnostic, .inductive),
     (`Tamalean.Core.TextbookDiagnostic.why, .definition),
     (`Tamalean.Core.TextbookRequirements, .inductive),
-    (`Tamalean.Core.TraceFormula.Holds, .definition),
-    (`Tamalean.Core.TraceFormula.HoldsE, .definition),
-    (`Tamalean.Core.TraceFormula.HoldsNonRedundant, .definition),
-    (`Tamalean.Core.TraceFormula.HoldsNonRedundant.intro, .theorem),
-    (`Tamalean.Core.TraceFormula.HoldsNonRedundantUnder, .definition),
-    (`Tamalean.Core.TraceFormula.HoldsUnder, .definition),
-    (`Tamalean.Core.TraceFormula.Sat, .definition),
-    (`Tamalean.Core.TraceFormula.SatE, .definition),
-    (`Tamalean.Core.TraceFormula.SatNonRedundant, .definition),
-    (`Tamalean.Core.TraceFormula.SatNonRedundantUnder, .definition),
-    (`Tamalean.Core.TraceFormula.SatUnder, .definition),
-    (`Tamalean.Core.TraceFormula.destructorNames, .definition),
-    (`Tamalean.Core.TraceFormula.evalT, .definition),
-    (`Tamalean.Core.TraceFormula.holdsNonRedundantUnder_iff, .theorem),
-    (`Tamalean.Core.TraceFormula.holdsUnder_iff, .theorem),
-    (`Tamalean.Core.TraceFormula.satNonRedundantUnder_iff, .theorem),
-    (`Tamalean.Core.TraceFormula.satUnder_iff, .theorem),
-    (`Tamalean.Core.TraceFormula.toNNF_evalT, .theorem),
+    (`Tamalean.Spec.Syntax.TraceFormula.Holds, .definition),
+    (`Tamalean.Spec.Syntax.TraceFormula.HoldsE, .definition),
+    (`Tamalean.Spec.Syntax.TraceFormula.HoldsNonRedundant, .definition),
+    (`Tamalean.Spec.Syntax.TraceFormula.HoldsNonRedundant.intro, .theorem),
+    (`Tamalean.Spec.Syntax.TraceFormula.HoldsNonRedundantUnder, .definition),
+    (`Tamalean.Spec.Syntax.TraceFormula.HoldsUnder, .definition),
+    (`Tamalean.Spec.Syntax.TraceFormula.Sat, .definition),
+    (`Tamalean.Spec.Syntax.TraceFormula.SatE, .definition),
+    (`Tamalean.Spec.Syntax.TraceFormula.SatNonRedundant, .definition),
+    (`Tamalean.Spec.Syntax.TraceFormula.SatNonRedundantUnder, .definition),
+    (`Tamalean.Spec.Syntax.TraceFormula.SatUnder, .definition),
+    (`Tamalean.Spec.Syntax.TraceFormula.destructorNames, .definition),
+    (`Tamalean.Spec.Syntax.TraceFormula.evalT, .definition),
+    (`Tamalean.Spec.Syntax.TraceFormula.holdsNonRedundantUnder_iff, .theorem),
+    (`Tamalean.Spec.Syntax.TraceFormula.holdsUnder_iff, .theorem),
+    (`Tamalean.Spec.Syntax.TraceFormula.satNonRedundantUnder_iff, .theorem),
+    (`Tamalean.Spec.Syntax.TraceFormula.satUnder_iff, .theorem),
+    (`Tamalean.Spec.Syntax.TraceFormula.toNNF_evalT, .theorem),
     (`Tamalean.Core.Witness.not_holdsNonRedundant_of_check, .theorem),
     (`Tamalean.Core.Witness.not_holdsNonRedundant_of_check_of_bridgeable, .theorem),
     (`Tamalean.Core.Witness.not_holds_of_check, .theorem),
@@ -449,7 +451,8 @@ run_meta do
         throwError "the value of `{c}` is not visible here: `import all` its module"
       continue
     for q in quotedNames v do
-      unless (`Tamalean.Core).isPrefixOf q && !q.hasMacroScopes do continue
+      unless ((`Tamalean.Core).isPrefixOf q || (`Tamalean.Spec).isPrefixOf q) &&
+          !q.hasMacroScopes do continue
       -- a quotation also records the namespaces its identifiers could denote
       unless env.contains q || env.isNamespace q do
         throwError "`{c}` names `{q}`, which does not exist"

@@ -20,6 +20,8 @@ about these definitions are in `TheoryExposureSound.lean`, and those about the g
 
 @[expose] public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Exposure
 
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.InvariantCover

@@ -29,6 +29,8 @@ no deconstruction step.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Semantics.ConstraintEval
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Core.Witness

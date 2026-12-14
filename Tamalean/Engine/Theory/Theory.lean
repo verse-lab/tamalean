@@ -57,8 +57,11 @@ The proofs about these definitions are in `TheorySound.lean`.
 
 @[expose] public section
 
-namespace Tamalean.Core
+open Tamalean.Spec.Syntax
 
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
 variable {Sig : GProtocolSignature}
 
 /-! ## Applying a term normalizer to a fact or an action -/
@@ -89,6 +92,12 @@ def GTermPattern.clashNormalized (nrm : GTerm TSig → GTerm TSig) :
   | .const c, .fresh m => decide (nrm (.const c) ≠ nrm (.fresh m))
   | .const c, .const d => decide (nrm (.const c) ≠ nrm (.const d))
   | _, _ => false
+
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
 
 /-! ## The theory carrier -/
 
@@ -320,6 +329,13 @@ end GTheory
 
 /-! ## Normalized evaluation -/
 
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
+
 def GFactPattern.evalT (T : GTheory Sig) (F : GFactPattern Sig) (tv : Sig.TermValuation) :
     GFact Sig := T.normFact (F.eval tv)
 
@@ -328,6 +344,12 @@ def GActionPattern.evalT (T : GTheory Sig) (A : GActionPattern Sig)
 
 def GTermPattern.evalT (T : GTheory Sig) (p : Sig.GTermPattern)
     (tv : Sig.TermValuation) : Sig.GTerm := T.normTerm (p.eval tv)
+
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
 
 def GTheory.clashTermList (T : GTheory Sig) :
     List Sig.GTermPattern → List Sig.GTermPattern → Bool

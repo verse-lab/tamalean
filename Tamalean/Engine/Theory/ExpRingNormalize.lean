@@ -6,6 +6,7 @@ public import Tamalean.Spec.Syntax.Theories.ExpRing
 @[expose] public section
 
 open Tamalean.Core
+open Tamalean.Spec.Syntax
 
 /-!
 # The exponent ring: `+`, `neg`, `zero`, `*`, `one`
@@ -53,6 +54,7 @@ Structural recursion only (`gflat`, `List.flatMap`, `List.map`, `insertAll`, `ca
 
 namespace Tamalean.Theories.ExpRing
 
+open Tamalean.Spec.Syntax.Theories.ExpRing
 open Tamalean.Core Tamalean.Core.Normalization
 open Tamalean.Theories.DHGroup (SBag gflat gNF gmul ginv)
 open Tamalean.Theories.DHMonoid (mulN)

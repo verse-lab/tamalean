@@ -23,6 +23,8 @@ DSL, quoted there, read too.
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Spthy
 
 tamarin_theory_file "spthy/lean_keywords.spthy"

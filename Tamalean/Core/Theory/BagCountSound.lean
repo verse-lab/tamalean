@@ -22,6 +22,8 @@ The definitions it is about are in `BagCount.lean`.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Sorted
 
 open Tamalean.Core Tamalean.Core.TermOrder

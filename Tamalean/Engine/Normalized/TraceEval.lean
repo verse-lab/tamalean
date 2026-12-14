@@ -38,6 +38,8 @@ further out, guards a variable, in either orientation and in any order of the qu
 
 @[expose] public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.TraceEval
 
 /-- The labels of a concrete trace: for each step, its actions, normalized. -/
@@ -317,7 +319,8 @@ def timeCands (n : Nat) (iv : TimeValuation) (gs : List TimeGuard) : List Nat :=
 /-! ## The evaluator -/
 
 /-- A sort constraint, decided. -/
-def _root_.Tamalean.Core.VarSort.okB {TSig : GTermSignature} : VarSort → GTerm TSig → Bool
+def _root_.Tamalean.Spec.Syntax.VarSort.okB {TSig : GTermSignature} :
+    VarSort → GTerm TSig → Bool
   | .msg, _ => true
   | .fresh, .fresh _ => true
   | .pub, .const _ => true

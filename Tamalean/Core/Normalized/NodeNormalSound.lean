@@ -20,6 +20,8 @@ for the normalizer's atoms.  So a fact read in normal form
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
@@ -61,7 +63,7 @@ theorem normTerm_encode_of_constructorOnly {T : GTheory Sig} (hT : T.NormArgwise
 /-! ## The reading of a term, below a head whose normal form it does not take -/
 
 /-- The names of an application are those of its arguments. -/
-theorem _root_.Tamalean.Core.GTermPattern.leaves_func (f : Sig.FunSym)
+theorem _root_.Tamalean.Spec.Syntax.GTermPattern.leaves_func (f : Sig.FunSym)
     (args : List Sig.GTermPattern) : (GTermPattern.func f args).leaves = args.flatMap (·.leaves) := by
   show GTermPattern.leavesList args = _
   induction args with
@@ -282,7 +284,7 @@ theorem normNodeTerm_of_constructorOnly {T : GTheory Sig} (hT : T.NormArgwiseOnC
   · exact normBelow_of_constructorOnly hT ht
 
 /-- A fact without destructors is read as it stands (`normNodeTerm_of_constructorOnly`). -/
-theorem _root_.Tamalean.Core.GFactPattern.normNode_of_constructorOnly {T : GTheory Sig}
+theorem _root_.Tamalean.Spec.Syntax.GFactPattern.normNode_of_constructorOnly {T : GTheory Sig}
     (hT : T.NormArgwiseOnConstructors) {F : GFactPattern Sig} (hF : F.constructorOnly = true) :
     F.normNode T = F := by
   rw [GFactPattern.constructorOnly_eq_termArgs, List.all_eq_true] at hF
@@ -295,7 +297,7 @@ theorem _root_.Tamalean.Core.GFactPattern.normNode_of_constructorOnly {T : GTheo
         (List.map_id _)
 
 /-- An action without destructors is read as it stands (`normNodeTerm_of_constructorOnly`). -/
-theorem _root_.Tamalean.Core.GActionPattern.normNode_of_constructorOnly {T : GTheory Sig}
+theorem _root_.Tamalean.Spec.Syntax.GActionPattern.normNode_of_constructorOnly {T : GTheory Sig}
     (hT : T.NormArgwiseOnConstructors) {A : GActionPattern Sig} (hA : A.constructorOnly = true) :
     A.normNode T = A := by
   rw [GActionPattern.constructorOnly_eq_termArgs, List.all_eq_true] at hA
@@ -322,7 +324,7 @@ theorem normTerm_eval_resolveNorm (T : GTheory Sig) {defs : List (TermMetaId × 
   (normTerm_eval_normNodeTerm T _ tv).trans (h p)
 
 /-- **A fact read as the engine reads a node's has the fact's normalized evaluation.** -/
-theorem _root_.Tamalean.Core.GFactPattern.evalT_normNode (T : GTheory Sig)
+theorem _root_.Tamalean.Spec.Syntax.GFactPattern.evalT_normNode (T : GTheory Sig)
     (F : GFactPattern Sig) (tv : Sig.TermValuation) :
     (F.normNode T).evalT T tv = F.evalT T tv := by
   unfold GFactPattern.evalT
@@ -331,7 +333,7 @@ theorem _root_.Tamalean.Core.GFactPattern.evalT_normNode (T : GTheory Sig)
     Function.comp_def, normTerm_eval_normNodeTerm]
 
 /-- **An action read as the engine reads a node's has the action's normalized evaluation.** -/
-theorem _root_.Tamalean.Core.GActionPattern.evalT_normNode (T : GTheory Sig)
+theorem _root_.Tamalean.Spec.Syntax.GActionPattern.evalT_normNode (T : GTheory Sig)
     (A : GActionPattern Sig) (tv : Sig.TermValuation) :
     (A.normNode T).evalT T tv = A.evalT T tv := by
   unfold GActionPattern.evalT
@@ -356,7 +358,7 @@ theorem normNodeTerm_idem (T : GTheory Sig) (t : Sig.GTermPattern) :
   · exact normBelow_idem T t
 
 /-- A fact read in normal form keeps its kind: a `KD` stays a `KD`. -/
-theorem _root_.Tamalean.Core.GFactPattern.normNode_eq_KD {T : GTheory Sig}
+theorem _root_.Tamalean.Spec.Syntax.GFactPattern.normNode_eq_KD {T : GTheory Sig}
     {F : GFactPattern Sig} {a : Sig.GTermPattern} (h : F.normNode T = .KD a) :
     ∃ a₀, F = .KD a₀ ∧ a = normNodeTerm T a₀ := by
   cases F <;> simp [GFactPattern.normNode] at h

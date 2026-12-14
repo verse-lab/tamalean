@@ -41,6 +41,8 @@ of the Diffie–Hellman group's lemma set refute.
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Spthy
 
 -- With `tamalean.criteriaInfo` the frontend names the rules of a model that gets no normal

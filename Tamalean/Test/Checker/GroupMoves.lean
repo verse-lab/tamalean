@@ -40,6 +40,8 @@ over xor:
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Checker.GroupMoves
 
 open Tamalean.Core.Frontend

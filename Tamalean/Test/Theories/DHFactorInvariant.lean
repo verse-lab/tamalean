@@ -44,6 +44,8 @@ more than the proof of that needs.  What is checked here:
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Theories.DHFactorInvariant
 
 open Tamalean.Core Tamalean.Core.Frontend Tamalean.Theories.DHGroup

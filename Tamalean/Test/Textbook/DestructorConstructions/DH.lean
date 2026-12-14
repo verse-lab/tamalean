@@ -30,6 +30,8 @@ destructor constructions.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Textbook.DestructorConstructions.DH
 
 open Tamalean.Core

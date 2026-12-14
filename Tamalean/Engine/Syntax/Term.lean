@@ -23,7 +23,11 @@ types.
 
 @[expose] public section
 
-namespace Tamalean.Core
+open Tamalean.Spec.Syntax
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
 
 namespace GTerm
 
@@ -189,4 +193,4 @@ theorem IsSubterm.of_mem {a : GTerm TSig} {f : TSig.FunSym} {args : List (GTerm 
 
 end GTerm
 
-end Tamalean.Core
+end Tamalean.Spec.Syntax

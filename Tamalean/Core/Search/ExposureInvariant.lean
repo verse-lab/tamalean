@@ -42,6 +42,8 @@ comes too, with the equation of `?0` with its application to new metavariables.
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Exposure
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

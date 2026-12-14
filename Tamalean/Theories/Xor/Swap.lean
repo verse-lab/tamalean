@@ -39,6 +39,8 @@ model over xor gives (`DestructorConstructions.KUOrigin.of_normalConstruction`).
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Theories.Xor
 
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Sorted Tamalean.Core.Spine

@@ -20,6 +20,8 @@ compiled; the criteria and the proofs about them are in `RedundancyNormal.lean`,
 
 @[expose] public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}

@@ -36,6 +36,8 @@ exactly when the checks pass (`seedIssues_eq_nil_iff`, `lemmaIssues_eq_nil_iff`,
 
 @[expose] public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker

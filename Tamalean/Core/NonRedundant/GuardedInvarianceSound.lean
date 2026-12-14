@@ -27,6 +27,8 @@ Tamarin's induction reads (`Prefixes.lean`).
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}
@@ -285,6 +287,14 @@ end GDetailedTrace
 
 /-! ## Formulas without `KU` atoms -/
 
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
+open GuardedInvariance
+
 /-- An evaluated action pattern is a `KU` action exactly when the pattern is one. -/
 @[simp] theorem GActionPattern.evalT_isKU (T : GTheory Sig) (A : GActionPattern Sig)
     (tv : Sig.TermValuation) : (A.evalT T tv).isKU = A.isKU := by
@@ -303,6 +313,13 @@ theorem TraceFormula.kuFree_toNNF {φ : TraceFormula Sig} (h : φ.mentionsKU = f
       intro b; cases b <;> simp [TraceFormula.toNNF, NNFFormula.kuFree, iha h.1, ihc h.2]
   | allM _ _ φ ih | exM _ _ φ ih | allT _ φ ih | exT _ φ ih =>
       intro b; cases b <;> simp [TraceFormula.toNNF, NNFFormula.kuFree, ih h]
+
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+open GuardedInvariance
 
 namespace NNFFormula
 
@@ -741,6 +758,14 @@ theorem evalT_congr_kuFreeLabels {dt' : GDetailedTrace Sig}
 
 end NNFFormula
 
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
+open GuardedInvariance
+
 /-- **Tamarin's Lemma 19** (CSF'12, extended version, Lemma 19): a bridgeable formula has the
 same value on any two traces with the same labels once `KU` actions and silent steps are
 dropped, whatever the valuations. -/
@@ -906,4 +931,4 @@ is a witness of a bridgeable formula. -/
 
 end TraceFormula
 
-end Tamalean.Core
+end Tamalean.Spec.Syntax

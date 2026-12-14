@@ -45,6 +45,8 @@ against the names *this block* declares, which are also the names the tactics, t
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Examples.Minimal
 
 open Tamalean.Core.Frontend

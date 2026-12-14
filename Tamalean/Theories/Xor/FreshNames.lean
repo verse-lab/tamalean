@@ -29,6 +29,8 @@ and the carrier's laws (`FreshNames.Construction`).
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Theories.Xor
 
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Sorted

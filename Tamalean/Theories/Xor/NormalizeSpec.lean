@@ -10,6 +10,7 @@ import Mathlib.Data.List.Nodup
 @[expose] public section
 
 open Tamalean.Core
+open Tamalean.Spec Tamalean.Spec.Syntax
 
 /-!
 # xor, against the specification
@@ -40,6 +41,7 @@ statements stay here in xor's vocabulary, the proofs are there.
 
 namespace Tamalean.Theories.Xor
 
+open Tamalean.Spec.Syntax.Theories.Xor
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 
 variable {TSig : GTermSignature} (xr zr : TSig.FunSym)
@@ -339,7 +341,7 @@ theorem xorTop_congr {b e b' e' : GTerm TSig}
   exact h x
 
 private theorem acSpec₁_equations (f : TSig.FunSym) :
-    AC.equations f =
+    Theories.AC.equations f =
       Spine.swapEq f ++
         [((GTermPattern.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩] : GTermPattern TSig),
           (GTermPattern.func f [.metaVar ⟨1⟩, .metaVar ⟨0⟩] : GTermPattern TSig))] := rfl

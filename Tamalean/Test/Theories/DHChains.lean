@@ -30,6 +30,8 @@ What is checked here, by the kernel:
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Theories.DHChains
 
 open Tamalean.Core Tamalean.Core.Frontend Tamalean.Core.Refutation.Checker

@@ -47,6 +47,8 @@ under Diffie–Hellman.  On `Pads` below, a model over Tamarin's xor theory:
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Checker.SolveForXor
 
 open Tamalean.Core.Frontend

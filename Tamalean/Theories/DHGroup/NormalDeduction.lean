@@ -50,8 +50,11 @@ tests of `DeductionPatterns.lean`, with deconstruction before construction on to
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Theories.DHGroup
 
+open Tamalean.Spec.Syntax.Theories.DHGroup
 open Tamalean.Core
 
 variable {Sig : GProtocolSignature}

@@ -16,6 +16,8 @@ The proofs about these definitions are in `RegistrySound.lean`.
 
 @[expose] public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 -- ============================================================================

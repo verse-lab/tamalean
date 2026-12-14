@@ -35,8 +35,11 @@ and the carrier's laws (`FreshNames.Construction`).  The frontend emits them for
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Theories.DHGroup
 
+open Tamalean.Spec.Syntax.Theories.DHGroup
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 open Tamalean.Core.Refutation.Leaf (size_arg2_1 size_arg2_2)
 open Tamalean.Theories.Xor (encode)

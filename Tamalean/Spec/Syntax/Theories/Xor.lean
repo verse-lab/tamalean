@@ -10,11 +10,9 @@ The symbols of the theory (`Theories.Xor.Symbols`) and its equations (`Theories.
 
 @[expose] public section
 
-open Tamalean.Core
+namespace Tamalean.Spec.Syntax.Theories.Xor
 
-namespace Tamalean.Theories.Xor
-
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Normalization.Equations
+open Tamalean.Spec.Syntax.Equations
 
 /-- The two symbols of xor: the binary `xor` and its unit `zero`, a 0-ary function symbol.  A
 model names them in its xor builtin (`Model.Builtin.xor`). -/
@@ -34,4 +32,4 @@ def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
 def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   AC.equations S.xor ++ eqsWithoutAC S
 
-end Tamalean.Theories.Xor
+end Tamalean.Spec.Syntax.Theories.Xor

@@ -48,6 +48,8 @@ The proofs about these definitions are in `DestructorLayerSound.lean`.
 
 @[expose] public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 open Normalization

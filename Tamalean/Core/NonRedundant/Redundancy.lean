@@ -58,6 +58,8 @@ which refuses such a lemma stated over every trace; over every trace it is prove
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}
@@ -196,6 +198,13 @@ class HasRedundancyCriteria (registry : GRuleRegistry Sig) [RegistryCarrier regi
 
 /-! ## The statements -/
 
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
+
 /-- `all-traces φ` over the traces the criteria `R` keep. -/
 def TraceFormula.HoldsNonRedundant (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (R : RedundancyCriteria registry) (φ : TraceFormula Sig) : Prop :=
@@ -209,8 +218,19 @@ def TraceFormula.SatNonRedundant (registry : GRuleRegistry Sig) [RegistryCarrier
   ∃ dt, registry.ValidTrace dt ∧ R.NonRedundant dt ∧
     φ.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV
 
-section Statements
+end Tamalean.Spec.Syntax
 
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
+section Statements
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {R : RedundancyCriteria registry} {φ : TraceFormula Sig}
 
@@ -237,6 +257,17 @@ theorem TraceFormula.sat_of_satNonRedundant (h : φ.SatNonRedundant registry R) 
 theorem TraceFormula.not_holds_of_not_holdsNonRedundant (h : ¬ φ.HoldsNonRedundant registry R) :
     ¬ φ.Holds registry :=
   fun hh => h (TraceFormula.holdsNonRedundant_of_holds hh)
+
+end Statements
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+section Statements
+
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {R : RedundancyCriteria registry} {φ : TraceFormula Sig}
 
 /-- **The bridge, for criteria whose elimination changes no trace**: every valid trace already
 meets them, so every formula holds on every trace exactly when it holds on every non-redundant

@@ -39,6 +39,8 @@ canonicalization is the AC engine at `⊕`): what a normal sum is (`xflat_xor_pe
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Theories.Xor
 
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization

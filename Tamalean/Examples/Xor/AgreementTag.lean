@@ -55,6 +55,7 @@ public section
 
 open Tamalean.Core Tamalean.Core.KnowledgeInvariant Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (xflat subterm_theory_head)
+open Tamalean.Spec Tamalean.Spec.Syntax
 
 namespace Tamalean.Examples.Xor.LAK06
 

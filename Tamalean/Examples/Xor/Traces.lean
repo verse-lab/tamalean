@@ -33,6 +33,8 @@ it to the textbook attacker (`TextbookAttacker.not_holds_of_not_moduloHolds`,
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Examples.Xor.Traces
 
 open Tamalean.Core Tamalean.Examples.Xor.LAK06

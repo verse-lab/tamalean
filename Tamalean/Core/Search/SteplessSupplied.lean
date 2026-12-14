@@ -59,6 +59,8 @@ on a structural carrier still compare the logged terms as the definitions leave 
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Refutation.SolvedForm
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

@@ -24,6 +24,8 @@ A protocol rule may not use the attacker's facts, in any capitalization, nor log
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Frontend.SpecialFacts
 
 open Tamalean.Core

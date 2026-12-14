@@ -19,6 +19,8 @@ coefficient map for terms that differ, the AC module for terms that are equal.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Tactics.GrindLeavesDHSynthetic
 
 open Tamalean.Core Tamalean.Examples.DH Tamalean.Theories.DHGroup Tamalean.Core.Refutation.Leaf

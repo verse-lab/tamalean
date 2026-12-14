@@ -12,6 +12,8 @@ about `norm`.  The code they are about is in `NormalizationSpec.lean`.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Normalization
 
 variable {TSig : GTermSignature}

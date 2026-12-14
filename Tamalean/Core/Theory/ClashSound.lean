@@ -10,8 +10,11 @@ The soundness of `clash` on action and fact patterns.  The code they are about i
 
 public section
 
-namespace Tamalean.Core
+open Tamalean.Spec Tamalean.Spec.Syntax
 
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
 variable {TSig : GTermSignature}
 
 -- ============================================================================
@@ -63,4 +66,4 @@ theorem clash_sound {a b : GFactPattern Sig} (h : a.clash b = true) :
 
 end GFactPattern
 
-end Tamalean.Core
+end Tamalean.Spec.Syntax

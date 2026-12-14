@@ -12,6 +12,8 @@ equality.  The code they are about is in `TermOrder.lean`.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.TermOrder
 
 open Tamalean.Core

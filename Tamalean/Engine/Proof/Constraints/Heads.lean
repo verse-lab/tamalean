@@ -57,6 +57,8 @@ The proofs are in `Core/Proof/Constraints/HeadsSound.lean`, and those about `ope
 
 @[expose] public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 /-- **A carrier's table of heads**: which arguments of an application are open, and which heads

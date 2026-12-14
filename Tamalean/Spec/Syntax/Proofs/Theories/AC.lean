@@ -13,11 +13,7 @@ the specification need not read this file.
 
 @[expose] public section
 
-namespace Tamalean.Core
-
-open Normalization
-
-namespace Normalization
+namespace Tamalean.Spec.Syntax
 
 /-- Equality modulo `E` is equality modulo `E'` when every instance of every equation of `E` is
 an equality modulo `E'`. -/
@@ -34,9 +30,7 @@ theorem EquationalEq.of_instances {TSig : GTermSignature} {E E' : Equations TSig
   | nil => exact .nil
   | cons _ _ ih₁ ih₂ => exact .cons ih₁ ih₂
 
-end Normalization
-
-namespace AC
+namespace Theories.AC
 
 /-- The first equation of `AC.equations f`, at `a`, `b`, `c`. -/
 theorem swap {TSig : GTermSignature} {E : Equations TSig} {f : TSig.FunSym}
@@ -97,6 +91,6 @@ theorem equationalEq_iff {TSig : GTermSignature} (f : TSig.FunSym) {s t : GTerm 
     · exact assoc (List.Subset.refl _) (tv ⟨0⟩) (tv ⟨1⟩) (tv ⟨2⟩)
     · exact comm (List.Subset.refl _) (tv ⟨0⟩) (tv ⟨1⟩)
 
-end AC
+end Theories.AC
 
-end Tamalean.Core
+end Tamalean.Spec.Syntax

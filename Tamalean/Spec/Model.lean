@@ -18,11 +18,7 @@ exists-trace lemma existentially.  A closed formula has the same value at every 
 
 @[expose] public section
 
-namespace Tamalean.Core
-
-open Normalization
-
-namespace Model
+namespace Tamalean.Spec.Syntax.Model
 
 /-- **The model's traces**: traces of the attacker's and the protocol's rules, modulo the
 equations, with fresh names unique, and on which every restriction holds. -/
@@ -38,6 +34,4 @@ def Holds {Sig : GProtocolSignature} (M : Model Sig) (φ : TraceFormula Sig) : P
 def Sat {Sig : GProtocolSignature} (M : Model Sig) (ψ : TraceFormula Sig) : Prop :=
   ∃ dt, M.Traces dt ∧ ∃ tv iv, ψ.evalE M.equations dt tv iv
 
-end Model
-
-end Tamalean.Core
+end Tamalean.Spec.Syntax.Model

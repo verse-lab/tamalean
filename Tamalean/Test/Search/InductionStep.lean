@@ -22,6 +22,8 @@ manual's `InductionExample` (`spthy/induction_example.spthy`), each fact decided
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Search.InductionStep
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

@@ -71,6 +71,8 @@ What is checked here:
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Attacker
 
 tamarin_theory_file "../Spthy/spthy/union_gap.spthy"

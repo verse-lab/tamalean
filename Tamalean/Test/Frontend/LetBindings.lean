@@ -25,6 +25,8 @@ verified.
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Frontend.LetBindings
 
 open Tamalean.Core

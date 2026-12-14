@@ -11,11 +11,9 @@ The symbols of the theory (`Theories.DHModule.Symbols`) and its equations
 
 @[expose] public section
 
-open Tamalean.Core
+namespace Tamalean.Spec.Syntax.Theories.DHModule
 
-namespace Tamalean.Theories.DHModule
-
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Normalization.Equations
+open Tamalean.Spec.Syntax.Equations
 
 /-- The eight symbols: exponentiation over the exponent ring's seven and the product of group
 elements, and their distinctness (`by decide` at a concrete signature). -/
@@ -68,4 +66,4 @@ def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
 def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   AC.equations S.add ++ AC.equations S.mult ++ AC.equations S.gmult ++ eqsWithoutAC S
 
-end Tamalean.Theories.DHModule
+end Tamalean.Spec.Syntax.Theories.DHModule

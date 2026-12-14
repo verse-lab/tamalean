@@ -31,6 +31,8 @@ those alone.  So the plan of a lemma `certify` proves hands no leaf to Lean's co
 
 public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Refutation
 
 /-- The name of the reflected closer, as the checker calls the test. -/

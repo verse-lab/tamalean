@@ -44,6 +44,8 @@ The criterion reads only the steps' labels, in order (`criterion_of_labels`), a 
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry

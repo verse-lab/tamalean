@@ -34,6 +34,8 @@ of this module, not dependencies of it.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.AC
 
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
@@ -169,6 +171,7 @@ end Tamalean.Core.AC
 
 namespace Tamalean.Core.AC
 
+open Tamalean.Spec.Syntax.Theories.AC
 open Tamalean.Core Tamalean.Core.TermOrder Tamalean.Core.Sorted Tamalean.Core.Normalization
 
 variable {TSig : GTermSignature}

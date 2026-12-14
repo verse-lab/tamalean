@@ -19,7 +19,7 @@ generation of fresh names; we count the rule among the attacker's rules (`Textbo
 
 @[expose] public section
 
-namespace Tamalean.Core
+namespace Tamalean.Spec.Syntax
 
 namespace AttackerRules
 
@@ -149,4 +149,4 @@ def rules (Sig : GProtocolSignature)
 
 end TextbookAttacker
 
-end Tamalean.Core
+end Tamalean.Spec.Syntax

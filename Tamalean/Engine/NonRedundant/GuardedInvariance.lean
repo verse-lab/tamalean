@@ -42,8 +42,11 @@ The proofs about these definitions are in `GuardedInvarianceSound.lean`.
 
 @[expose] public section
 
-namespace Tamalean.Core
+open Tamalean.Spec.Syntax
 
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
 variable {Sig : GProtocolSignature}
 
 /-! ## The labels a bridgeable formula reads -/
@@ -72,6 +75,12 @@ def TraceFormula.mentionsKU : TraceFormula Sig → Bool
   | .action A _ => A.isKU
   | .neg φ | .allM _ _ φ | .exM _ _ φ | .allT _ φ | .exT _ φ => φ.mentionsKU
   | .and φ ψ | .or φ ψ | .imp φ ψ => φ.mentionsKU || ψ.mentionsKU
+
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
 
 namespace NNFFormula
 
@@ -226,6 +235,13 @@ def safeIn (blockA : List TimeMetaId) : NNFFormula Sig → Bool
 
 end NNFFormula
 
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
+
 /-- **The bridge's side condition**: `φ` mentions no `KU` action, and its negation normal form is
 time-guarded and closed (`NNFFormula.closed`: no free variable).  Such a formula sees only a
 trace's `kuFreeLabels` (`TraceFormula.evalT_congr_kuFreeLabels`), so holding on every trace and
@@ -233,6 +249,12 @@ holding on every non-redundant trace are the same for it, whatever the criteria
 (`RedundancyCriteria.holds_iff`). -/
 def TraceFormula.bridgeableB (φ : TraceFormula Sig) : Bool :=
   !φ.mentionsKU && (φ.toNNF true).timeGuarded && (φ.toNNF true).closed
+
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
 
 /-! ## Positions in order: ranks in a filtered list -/
 

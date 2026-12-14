@@ -23,8 +23,11 @@ First terms are compared as patterns, as Tamarin compares them.
 
 @[expose] public section
 
-namespace Tamalean.Core
+open Tamalean.Spec.Syntax
 
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
 variable {Sig : GProtocolSignature}
 
 /-- The first argument of a pattern of the protocol fact `f`. -/
@@ -41,6 +44,12 @@ def GFactPattern.isFactOf (f : Sig.FactSym) : GFactPattern Sig → Bool
 def GFact.firstArgOf (f : Sig.FactSym) : GFact Sig → Option Sig.GTerm
   | .ProtoFact g (t :: _) => if g = f then some t else none
   | _ => none
+
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
 
 /-- **Tamarin's condition on the conclusions of one rule** for the fact `f`: each conclusion of
 `f` has a first argument `u`, no other conclusion of `f` has the first argument `u`, and `Fr(u)`

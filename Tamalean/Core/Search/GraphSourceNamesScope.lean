@@ -25,6 +25,8 @@ the using context has free (`GraphSource.caseAt_freeMetas_of_goalAt`).
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker

@@ -33,6 +33,8 @@ module says what each part must have so that every such carrier has the law
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 variable {TSig : GTermSignature}

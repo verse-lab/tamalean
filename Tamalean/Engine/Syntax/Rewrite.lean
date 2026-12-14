@@ -51,6 +51,8 @@ and protocol rules that store or forward destructor applications of opaque data.
 
 public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 /-- One supported convergent rewrite rule `head(args) → rhs`.

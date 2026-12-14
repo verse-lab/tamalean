@@ -20,8 +20,11 @@ the proposition a human would write.
 
 @[expose] public section
 
-namespace Tamalean.Core
+open Tamalean.Spec Tamalean.Spec.Syntax
 
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
 variable {Sig : GProtocolSignature}
 
 -- ============================================================================
@@ -318,6 +321,12 @@ theorem TraceFormula.evalT_congr_iv (T : GTheory Sig) (dt : GDetailedTrace Sig)
         split
         · rfl
         · exact h id (by simpa [timeMetas] using hid)
+
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
 -- ============================================================================
 -- Negation normal form
 -- ============================================================================
@@ -507,6 +516,13 @@ theorem NNFFormula.evalT_congr_iv (T : GTheory Sig) (phi : NNFFormula Sig)
   rw [phi.evalT_toTrace, phi.evalT_toTrace]
   exact phi.toTrace.evalT_congr_iv T dt tv h
 
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
+
 /-- Normalization preserves the requested polarity. -/
 theorem TraceFormula.toNNF_eval (phi : TraceFormula Sig) (positive : Bool)
     (dt : GDetailedTrace Sig) (tv : Sig.TermValuation) (iv : TimeValuation) :
@@ -554,4 +570,4 @@ theorem TraceFormula.not_Holds_of_Sat_neg {registry : GRuleRegistry Sig} [Regist
   intro hall
   exact hne (hall dt htr hvalid)
 
-end Tamalean.Core
+end Tamalean.Spec.Syntax

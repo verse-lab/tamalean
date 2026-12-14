@@ -43,6 +43,8 @@ record can make a tactic fail but never make a proof wrong.
 
 public meta section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Refutation.Interactive
 
 open Lean Lean.Meta Lean.Elab Lean.Elab.Command

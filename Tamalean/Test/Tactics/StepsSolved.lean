@@ -29,6 +29,8 @@ second `chase` takes the first of them.  Before, it listed the opening first, an
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Tactics.StepsSolved
 
 open Tamalean.Core Tamalean.Core.Refutation.Interactive

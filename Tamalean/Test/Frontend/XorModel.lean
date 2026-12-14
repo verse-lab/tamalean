@@ -17,6 +17,8 @@ the property DSL makes of two of its lemmas (`Tamalean/Examples/Xor/Properties.l
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Frontend.XorModel
 
 open Tamalean.Core Tamalean.Core.Frontend Tamalean.Examples.Xor Tamalean.Examples.Xor.LAK06

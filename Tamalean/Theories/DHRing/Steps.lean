@@ -8,6 +8,7 @@ import Tamalean.Core.ModuloE.EquationsSound
 @[expose] public section
 
 open Tamalean.Core
+open Tamalean.Spec Tamalean.Spec.Syntax Tamalean.Spec.Syntax.Theories
 
 /-!
 # Exponentiation over the exponent ring: every step of `top` is an equation
@@ -21,6 +22,7 @@ DH monoid's exponent layer, whose steps are the other three `exp` equations and 
 
 namespace Tamalean.Theories.DHRing
 
+open Tamalean.Spec.Syntax.Theories.DHRing
 open Tamalean.Core Tamalean.Core.Normalization
 
 variable {TSig : GTermSignature}

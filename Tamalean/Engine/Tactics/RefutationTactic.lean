@@ -52,6 +52,8 @@ has one slot (`prepareAntecedent`).
 
 public meta section
 
+open Tamalean.Spec.Syntax
+
 /-- **Report the goals whose seed is reflected**, off by default: with
 `set_option tamalean.seedReport true`, `certify` and `certify_all_traces` log each goal whose seed
 the seed of its lemma (`Seed.seedOf`) does not give, with both seeds; the tactic then keeps the
@@ -497,11 +499,11 @@ private partial def reflectFormula (sig tsig registry dt : Expr)
 /-- Prove that theory-aware reflection preserves the shallow proposition. -/
 private def proveFormulaEvalIff (registry formula dt qv iv shallow : Expr) : MetaM Expr := do
   let theory ← mkAppMI ``GRuleRegistry.theory #[registry]
-  let eval ← mkAppM `Tamalean.Core.TraceFormula.evalT #[theory, dt, formula, qv, iv]
+  let eval ← mkAppM `Tamalean.Spec.Syntax.TraceFormula.evalT #[theory, dt, formula, qv, iv]
   let goalTy ← mkAppM ``Iff #[eval, shallow]
   let mv ← mkFreshExprMVar goalTy
   let (rem, _) ← Lean.Elab.runTactic mv.mvarId!
-    (← `(tactic| simp [$(mkCIdent `Tamalean.Core.TraceFormula.evalT):term,
+    (← `(tactic| simp [$(mkCIdent `Tamalean.Spec.Syntax.TraceFormula.evalT):term,
       $(mkCIdent `Tamalean.Core.FormulaAtom.evalT):term,
       $(mkCIdent `Tamalean.Core.GRuleRegistry.actionAtIdx):term,
       GActionPattern.evalT, GActionPattern.eval,
@@ -659,7 +661,7 @@ private def antecedentConstraints (sig tsig registry dt qv iv : Expr)
     let hIff ← proveFormulaEvalIff registry φ dt qv iv P
     let nnf ← mkAppM ``TraceFormula.toNNF #[mkConst ``Bool.true, φ]
     let hNnf ← mkAppM ``Iff.mpr
-      #[← mkAppM `Tamalean.Core.TraceFormula.toNNF_evalT
+      #[← mkAppM `Tamalean.Spec.Syntax.TraceFormula.toNNF_evalT
           #[theory, φ, mkConst ``Bool.true, dt, qv, iv],
         ← mkAppM ``Iff.mpr #[hIff, h]]
     let pf ← mkAppM ``Iff.mpr
@@ -752,9 +754,9 @@ inductive PropertyStatement where
 /-- Unfold the head of a statement until it is one of `PropertyStatement`'s (or nothing
 unfolds). -/
 partial def exposeStatement (e : Expr) : MetaM Expr := do
-  if [`Tamalean.Core.ModuloTheory.Holds, `Tamalean.Core.TraceFormula.HoldsE,
-      `Tamalean.Core.TraceFormula.Holds, `Tamalean.Core.ModuloTheory.HoldsNonRedundant,
-      `Tamalean.Core.TraceFormula.HoldsNonRedundant].any
+  if [`Tamalean.Core.ModuloTheory.Holds, `Tamalean.Spec.Syntax.TraceFormula.HoldsE,
+      `Tamalean.Spec.Syntax.TraceFormula.Holds, `Tamalean.Core.ModuloTheory.HoldsNonRedundant,
+      `Tamalean.Spec.Syntax.TraceFormula.HoldsNonRedundant].any
       e.isAppOf then
     return e
   match ← unfoldDefinition? e with
@@ -788,13 +790,13 @@ def readStatement (t : Expr) : MetaM PropertyStatement := do
   let args := t.getAppArgs
   if t.isAppOfArity `Tamalean.Core.ModuloTheory.Holds 4 then
     return .holds (some args[1]!) args[3]!
-  if t.isAppOfArity `Tamalean.Core.TraceFormula.HoldsE 4 then
+  if t.isAppOfArity `Tamalean.Spec.Syntax.TraceFormula.HoldsE 4 then
     return .holds (registryOfEquations? args[2]!) args[3]!
-  if t.isAppOfArity `Tamalean.Core.TraceFormula.Holds 4 then
+  if t.isAppOfArity `Tamalean.Spec.Syntax.TraceFormula.Holds 4 then
     return .holdsNormalized args[1]! args[3]!
   if t.isAppOfArity `Tamalean.Core.ModuloTheory.HoldsNonRedundant 7 then
     return .holdsNonRedundant args[1]! (← criteriaOf args[1]! args[5]!) args[6]!
-  if t.isAppOfArity `Tamalean.Core.TraceFormula.HoldsNonRedundant 5 then
+  if t.isAppOfArity `Tamalean.Spec.Syntax.TraceFormula.HoldsNonRedundant 5 then
     return .holdsNonRedundant args[1]! args[3]! args[4]!
   return .other
 
@@ -886,12 +888,14 @@ is `restricted` (all-traces) rather than `admitted` (exists-trace). -/
 private def underStatements : List (Name × Name × Bool) :=
   [(`Tamalean.Core.ModuloTheory.HoldsUnder, `Tamalean.Core.ModuloTheory.holdsUnder_iff, true),
    (`Tamalean.Core.ModuloTheory.SatUnder, `Tamalean.Core.ModuloTheory.satUnder_iff, false),
-   (`Tamalean.Core.TraceFormula.HoldsUnder, `Tamalean.Core.TraceFormula.holdsUnder_iff, true),
-   (`Tamalean.Core.TraceFormula.SatUnder, `Tamalean.Core.TraceFormula.satUnder_iff, false),
-   (`Tamalean.Core.TraceFormula.HoldsNonRedundantUnder,
-    `Tamalean.Core.TraceFormula.holdsNonRedundantUnder_iff, true),
-   (`Tamalean.Core.TraceFormula.SatNonRedundantUnder,
-    `Tamalean.Core.TraceFormula.satNonRedundantUnder_iff, false)]
+   (`Tamalean.Spec.Syntax.TraceFormula.HoldsUnder,
+    `Tamalean.Spec.Syntax.TraceFormula.holdsUnder_iff, true),
+   (`Tamalean.Spec.Syntax.TraceFormula.SatUnder,
+    `Tamalean.Spec.Syntax.TraceFormula.satUnder_iff, false),
+   (`Tamalean.Spec.Syntax.TraceFormula.HoldsNonRedundantUnder,
+    `Tamalean.Spec.Syntax.TraceFormula.holdsNonRedundantUnder_iff, true),
+   (`Tamalean.Spec.Syntax.TraceFormula.SatNonRedundantUnder,
+    `Tamalean.Spec.Syntax.TraceFormula.satNonRedundantUnder_iff, false)]
 
 /-- The elements of a list, unfolding definitions until it is a literal, or `none`. -/
 private partial def listElems? (e : Expr) : MetaM (Option (List Expr)) := do
@@ -1005,7 +1009,8 @@ private partial def destructorNames (φ : Expr) (fuel : Nat := 16) : MetaM (List
         go tl acc (fuel - 1)
     | _ => return acc
   try
-    return (← go (← mkAppM `Tamalean.Core.TraceFormula.destructorNames #[φ]) #[] fuel).toList
+    return (← go (← mkAppM `Tamalean.Spec.Syntax.TraceFormula.destructorNames #[φ]) #[]
+      fuel).toList
   catch _ => return []
 
 /-- The first condition of a bridge that takes stuck-invariant formulas
@@ -1196,7 +1201,8 @@ private def nonRedundantTarget (tactic : String) (entry : AllTracesEntry) (g : M
       if entry == .force then
         throwError "{tactic} all_traces: this goal is stated over the traces some redundancy \
           criteria keep, not over every trace; enter it without `all_traces`"
-      g.replaceTargetDefEq (← mkAppM `Tamalean.Core.TraceFormula.HoldsNonRedundant #[registry, R, φ])
+      g.replaceTargetDefEq
+        (← mkAppM `Tamalean.Spec.Syntax.TraceFormula.HoldsNonRedundant #[registry, R, φ])
   | .holds none _ =>
       throwError "{tactic}: this lemma is stated modulo equations that are not a registry's \
         (`ModuloTheory.equations registry`), and `{tactic}` works over the non-redundant traces \
@@ -1212,10 +1218,10 @@ private def nonRedundantTarget (tactic : String) (entry : AllTracesEntry) (g : M
 hypotheses apart. -/
 private def introValidTrace (g : MVarId) : MetaM MVarId := do
   let t ← instantiateMVars (← g.getType)
-  unless t.isAppOfArity `Tamalean.Core.TraceFormula.HoldsNonRedundant 5 do
+  unless t.isAppOfArity `Tamalean.Spec.Syntax.TraceFormula.HoldsNonRedundant 5 do
     throwError "check: expected a statement over non-redundant traces{indentExpr t}"
   let args := t.getAppArgs
-  let intro ← mkAppOptM `Tamalean.Core.TraceFormula.HoldsNonRedundant.intro
+  let intro ← mkAppOptM `Tamalean.Spec.Syntax.TraceFormula.HoldsNonRedundant.intro
     #[some args[0]!, some args[1]!, some args[2]!, some args[3]!, some args[4]!]
   let .forallE _ dom _ _ ← whnf (← inferType intro)
     | throwError "check: unexpected shape of `HoldsNonRedundant.intro`"
@@ -1276,7 +1282,7 @@ private def unfoldInterpreter (g : MVarId) : TacticM MVarId := do
   let g ← unfoldFormulaDefinitions g
   try
     let (gs, _) ← Lean.Elab.runTactic g (← `(tactic|
-      simp only [$(mkCIdent `Tamalean.Core.TraceFormula.evalT):term,
+      simp only [$(mkCIdent `Tamalean.Spec.Syntax.TraceFormula.evalT):term,
         GActionPattern.evalT, GActionPattern.eval,
         GTermPattern.evalT, GTermPattern.eval_metaVar, GTermPattern.eval_fresh,
         GTermPattern.eval_const, GTerm.eval_toPattern, GTermPattern.eval_func, List.map_cons,
@@ -1297,7 +1303,7 @@ antecedent. -/
 def enterCheckerStatement (g : MVarId) (nonRedundant : Bool) :
     TacticM (Array FVarId × FVarId × MVarId) := do
   let g ← if nonRedundant then introValidTrace g
-    else try g.deltaTarget (· == `Tamalean.Core.TraceFormula.Holds) catch _ => pure g
+    else try g.deltaTarget (· == `Tamalean.Spec.Syntax.TraceFormula.Holds) catch _ => pure g
   -- exactly the trace binders: `dt`, `htr`, `hfu`
   let (fvars1, g1) ← g.introN 3
   -- and, over non-redundant traces, `hnonredundant : R.NonRedundant dt`
@@ -1514,14 +1520,14 @@ def reflectSeed (tactic : String) (g2 : MVarId) (fvars : Array FVarId) (hAnd : F
     let negGoal ← mkAppM ``Not #[← g2.getType]
     withLocalDeclD `hne negGoal fun hne => do
       -- `hne` and the theory-aware reflection bridge realise the negated formula.
-      let notEval ← withLocalDeclD `heval (← mkAppM `Tamalean.Core.TraceFormula.evalT
+      let notEval ← withLocalDeclD `heval (← mkAppM `Tamalean.Spec.Syntax.TraceFormula.evalT
           #[theory, dt, formula, qv, iv]) fun heval => do
         let shallowPf ← mkAppM ``Iff.mp #[hEvalIff, heval]
         let goalPf ← match hGoal? with
           | some hGoal => mkEqMPR hGoal shallowPf
           | none => pure shallowPf
         mkLambdaFVars #[heval] (.app hne goalPf)
-      let hnorm ← mkAppM `Tamalean.Core.TraceFormula.toNNF_evalT
+      let hnorm ← mkAppM `Tamalean.Spec.Syntax.TraceFormula.toNNF_evalT
         #[theory, formula, mkConst ``Bool.false, dt, qv, iv]
       let tailPf ← mkAppM ``Iff.mpr #[hnorm, notEval]
       let cons := (obsCons ++ eqCons).push tail
@@ -1598,9 +1604,9 @@ to a literal list. -/
 def seedOfStatement? (t : Expr) : MetaM (Option (Expr × Expr × Option Expr × Expr × Expr)) := do
   let t ← instantiateMVars t
   let some (sig, registry, R?, φ) :=
-      if t.isAppOfArity `Tamalean.Core.TraceFormula.HoldsNonRedundant 5
+      if t.isAppOfArity `Tamalean.Spec.Syntax.TraceFormula.HoldsNonRedundant 5
       then some (t.getArg! 0, t.getArg! 1, some (t.getArg! 3), t.getArg! 4)
-      else if t.isAppOfArity `Tamalean.Core.TraceFormula.Holds 4
+      else if t.isAppOfArity `Tamalean.Spec.Syntax.TraceFormula.Holds 4
       then some (t.getArg! 0, t.getArg! 1, none, t.getArg! 3) else none
     | return none
   if φ.hasFVar || φ.hasExprMVar then return none
@@ -1672,7 +1678,7 @@ def enterBySeedOfRestricted? (gc : MVarId) (registry : Expr) (R? : Option Expr)
   unless (← getEnv).contains thm do return none
   unless ← hasRestrictedTable registry do return none
   let RsE ← mkListLit (mkApp (mkConst ``TraceFormula) sig) Rs
-  let ψ := mkApp3 (mkConst `Tamalean.Core.TraceFormula.restricted) sig RsE φ
+  let ψ := mkApp3 (mkConst `Tamalean.Spec.Syntax.TraceFormula.restricted) sig RsE φ
   let nnf ← mkAppOptM ``TraceFormula.toNNF #[some sig, some (mkConst ``Bool.true), some ψ]
   let closed ← mkAppOptM ``NNFFormula.closed #[some sig, some nnf]
   unless (← kernelWhnf closed).isConstOf ``Bool.true do return none

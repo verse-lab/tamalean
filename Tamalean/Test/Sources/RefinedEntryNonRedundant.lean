@@ -55,6 +55,7 @@ command stopped at the default `maxHeartbeats`.
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
   Tamalean.Core.Refutation.Search
+open Tamalean.Spec Tamalean.Spec.Syntax
 
 namespace Tamalean.Test.Sources.RefinedEntryNonRedundant
 

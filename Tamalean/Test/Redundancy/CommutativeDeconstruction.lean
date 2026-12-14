@@ -40,6 +40,8 @@ same.
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Redundancy.CommutativeDeconstruction
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

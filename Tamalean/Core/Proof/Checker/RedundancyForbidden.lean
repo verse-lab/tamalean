@@ -31,6 +31,8 @@ A theory that forbids nothing (the default) gets a criterion every trace meets.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}

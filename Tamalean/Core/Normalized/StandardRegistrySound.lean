@@ -14,6 +14,8 @@ concludes a `KU` fact fired `coerce`, `pub`, `genFresh` or a construction rule `
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.StandardRegistry
 
 open Tamalean.Core

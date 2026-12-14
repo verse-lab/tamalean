@@ -69,6 +69,8 @@ solved leaf's edges reads (`BuiltFromSolved.edge_facts`).
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Witness
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker

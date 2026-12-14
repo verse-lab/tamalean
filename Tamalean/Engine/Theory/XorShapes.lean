@@ -15,6 +15,8 @@ that it runs them compiled.  What they say, and the criteria built from them, ar
 
 @[expose] public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Theories.Xor
 
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization

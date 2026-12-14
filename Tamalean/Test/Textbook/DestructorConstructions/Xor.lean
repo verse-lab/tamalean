@@ -34,6 +34,8 @@ signing model hold against the split attacker with destructor constructions.
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Textbook.DestructorConstructions.Xor
 
 open Tamalean.Core

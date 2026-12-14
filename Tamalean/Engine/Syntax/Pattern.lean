@@ -31,6 +31,8 @@ mutual-with-list-helper shape so that they compile structurally and reduce by
 
 @[expose] public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 -- ============================================================================
@@ -47,6 +49,12 @@ deriving instance Repr, Hashable, Ord for TermMetaId
 -- ============================================================================
 -- Term patterns
 -- ============================================================================
+
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
 
 namespace GTermPattern
 
@@ -439,11 +447,21 @@ end
 
 end GTerm
 
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
 -- ============================================================================
 -- Fact patterns
 -- ============================================================================
 
 deriving instance DecidableEq for GFactPattern
+
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
 
 namespace GFactPattern
 
@@ -548,11 +566,21 @@ instance : ToString (GFactPattern Sig) := ⟨toString⟩
 
 end GFactPattern
 
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
 -- ============================================================================
 -- Action patterns
 -- ============================================================================
 
 deriving instance DecidableEq for GActionPattern
+
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
 
 namespace GActionPattern
 
@@ -626,4 +654,4 @@ instance : ToString (GActionPattern Sig) := ⟨toString⟩
 
 end GActionPattern
 
-end Tamalean.Core
+end Tamalean.Spec.Syntax

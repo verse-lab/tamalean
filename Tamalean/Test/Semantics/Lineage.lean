@@ -14,6 +14,8 @@ The induction of `Tamalean/Core/Proof/Uniqueness/Lineage.lean` composes end to e
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Semantics.Lineage
 
 open Tamalean.Core

@@ -19,6 +19,8 @@ do not mention the group's symbols, which are the theory's (`SymbolGroup.inTheor
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 open Normalization

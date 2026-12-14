@@ -14,6 +14,8 @@ The code they are about is in `RTheory.lean`.
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 open Tamalean.Core.Normalization
@@ -137,7 +139,7 @@ theorem ofRTheory_freshSafe (R : RTheory Sig.toGTermSignature) :
 
 /-- The carrier represents precisely the equation closure of the whole theory. -/
 theorem ofRTheory_termEq_iff (R : RTheory Sig.toGTermSignature) (s t : Sig.GTerm) :
-    (ofRTheory R).TermEq s t ↔ Normalization.EquationalEq R.equations s t :=
+    (ofRTheory R).TermEq s t ↔ EquationalEq R.equations s t :=
   (R.rNorm_isNormalizingFor s t).symm
 
 /-- **Tripwire**: with no rules, the rewrite layer is the AC carrier — definitionally. -/

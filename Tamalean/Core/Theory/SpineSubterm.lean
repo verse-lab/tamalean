@@ -12,6 +12,8 @@ destructor layer's `Composable.alien_subterm` obligation needs from an AC theory
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Spine
 
 variable {TSig : GTermSignature}

@@ -32,6 +32,8 @@ What the checker accepts on such a context is tested in `Tamalean/Test/Checker/N
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Search.NodeReaders
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

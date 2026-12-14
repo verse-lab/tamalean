@@ -28,6 +28,8 @@ close both cases.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Tactics.RealizeSolved
 
 open Tamalean.Core Tamalean.Core.Refutation.Interactive

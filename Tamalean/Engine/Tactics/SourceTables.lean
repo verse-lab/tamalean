@@ -127,6 +127,8 @@ registers a model's tables, and as `source_table with` registers the table it re
 
 public meta section
 
+open Tamalean.Spec.Syntax
+
 /-- **Measurements**, off by default: with `set_option tamalean.sourceTableStats true`, the
 commands that emit a source table log, per entry, its cases, its closed leaves proved and those
 emitted open, the kernel's time for the plan check and the time of the closed leaves' proofs, and
@@ -448,9 +450,10 @@ private partial def readStatement (ty : Expr) (fuel : Nat := 8) : MetaM (Option 
           { registry := r.appFn!.appArg!, ctor := `Tamalean.Core.ReusableLemma.ofTextbook
             nonRedundant := false }
       return lemma `Tamalean.Core.ReusableLemma.ofModuloHolds false
-  | some `Tamalean.Core.TraceFormula.Holds => return lemma `Tamalean.Core.ReusableLemma.ofHolds false
+  | some `Tamalean.Spec.Syntax.TraceFormula.Holds =>
+      return lemma `Tamalean.Core.ReusableLemma.ofHolds false
   | some `Tamalean.Core.ModuloTheory.HoldsNonRedundant
-  | some `Tamalean.Core.TraceFormula.HoldsNonRedundant =>
+  | some `Tamalean.Spec.Syntax.TraceFormula.HoldsNonRedundant =>
       return lemma `Tamalean.Core.ReusableLemma.ofHoldsNonRedundant true
   -- under restrictions: the restrictions and the formula are the last two arguments
   | some `Tamalean.Core.ModuloTheory.HoldsUnder =>
@@ -463,12 +466,12 @@ private partial def readStatement (ty : Expr) (fuel : Nat := 8) : MetaM (Option 
             under? := some (Rs, ψ, `Tamalean.Core.ReusableLemma.ofTextbookUnder_holdsOnUnder) }
       return (lemma `Tamalean.Core.ReusableLemma.ofHoldsUnder false).map
         ({ · with under? := some (Rs, ψ, `Tamalean.Core.ReusableLemma.ofHoldsUnder_holdsOnUnder) })
-  | some `Tamalean.Core.TraceFormula.HoldsUnder =>
+  | some `Tamalean.Spec.Syntax.TraceFormula.HoldsUnder =>
       let some (Rs, ψ) := underArgs? args | return none
       return (lemma `Tamalean.Core.ReusableLemma.ofHoldsUnderNormalized false).map
         ({ · with under? := some (Rs, ψ,
           `Tamalean.Core.ReusableLemma.ofHoldsUnderNormalized_holdsOnUnder) })
-  | some `Tamalean.Core.TraceFormula.HoldsNonRedundantUnder =>
+  | some `Tamalean.Spec.Syntax.TraceFormula.HoldsNonRedundantUnder =>
       let some (Rs, ψ) := underArgs? args | return none
       return (lemma `Tamalean.Core.ReusableLemma.ofHoldsNonRedundantUnder true).map
         ({ · with under? := some (Rs, ψ,
@@ -746,7 +749,7 @@ def sourceTableCore (name? : Option Name) (registryStx? : Option Syntax) (overEv
           addAndCompileCut rsName (← mkAppM ``List #[mkApp (mkConst ``TraceFormula) sig]) Rs
           pure (some (mkConst rsName))
     let inProof := fun (Rs RsT : Expr) (thm : Syntax) => do
-      let inE ← mkAppM `Tamalean.Core.TraceFormula.restrictionsIn #[Rs, RsT]
+      let inE ← mkAppM `Tamalean.Spec.Syntax.TraceFormula.restrictionsIn #[Rs, RsT]
       unless (← kernelWhnf inE).isConstOf ``Bool.true do
         throwErrorAt thm "source_table: `{thm}` is proved under restrictions that are not among \
           the table's, those of the first lemma under restrictions{indentExpr RsT}\nA table under \
@@ -773,8 +776,8 @@ def sourceTableCore (name? : Option Name) (registryStx? : Option Syntax) (overEv
           let hin ← inProof Rs RsT theorems[i]!
           if cert == `Tamalean.Core.ReusableLemma.ofTextbookUnder_holdsOnUnder then
             -- the bridge under restrictions, for a formula stuck-invariant under them
-            let si ← mkAppM `Tamalean.Core.TraceFormula.stuckInvariantB
-              #[← mkAppM `Tamalean.Core.TraceFormula.restricted #[Rs, ψ]]
+            let si ← mkAppM `Tamalean.Spec.Syntax.TraceFormula.stuckInvariantB
+              #[← mkAppM `Tamalean.Spec.Syntax.TraceFormula.restricted #[Rs, ψ]]
             unless (← kernelWhnf si).isConstOf ``Bool.true do
               throwErrorAt theorems[i]! "source_table: `{theorems[i]!}` is a lemma against the \
                 textbook attacker whose formula under its restrictions is not stuck-invariant \

@@ -32,6 +32,8 @@ equations' argument patterns, which reads no normalizer.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Refutation.Checker

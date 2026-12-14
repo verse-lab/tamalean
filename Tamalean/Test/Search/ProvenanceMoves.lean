@@ -39,6 +39,8 @@ leaf once the leaf records that way.  The search's last tier proposes the moves 
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Search.ProvenanceMoves
 
 open Tamalean.Core Tamalean.Core.Frontend

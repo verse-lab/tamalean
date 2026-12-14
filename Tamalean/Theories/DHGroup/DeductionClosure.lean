@@ -38,8 +38,11 @@ the criterion of normal deduction.  It is the theory's part of the criterion's e
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Theories.DHGroup
 
+open Tamalean.Spec.Syntax.Theories.DHGroup
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 open Tamalean.Core.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff)
 

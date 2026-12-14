@@ -36,6 +36,8 @@ meets after solving (`LemmasDH.lean`).
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Reuse.CheckerDH
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Examples.DH Tamalean.Examples.DH.Dh

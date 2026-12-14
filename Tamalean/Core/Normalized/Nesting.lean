@@ -14,6 +14,8 @@ says what the formulas less nested than it give (`Search.SolvedBy`).
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}

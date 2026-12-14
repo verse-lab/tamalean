@@ -20,6 +20,8 @@ arguments' flattened atoms — `rtheory_alien_subterm` in `Composable.lean` — 
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Theories.Xor
 
 open Tamalean.Core Tamalean.Core.Normalization

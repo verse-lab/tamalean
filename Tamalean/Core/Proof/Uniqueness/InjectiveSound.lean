@@ -34,8 +34,11 @@ by the two (`injectiveEdge_extends`).
 
 public section
 
-namespace Tamalean.Core
+open Tamalean.Spec Tamalean.Spec.Syntax
 
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
 variable {Sig : GProtocolSignature}
 
 /-! ## The check, read on instances -/
@@ -71,6 +74,12 @@ theorem GFact.isPersistent_of_firstArgOf {f : Sig.FactSym} {F : GFact Sig} {t : 
       split at h
       · subst_vars; simpa [GFact.isPersistent] using hf
       · cases h
+
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
 
 theorem evalT_Fr' (T : GTheory Sig) (u : Sig.GTermPattern) (ρ : Sig.TermValuation) :
     (GFactPattern.Fr u).evalT T ρ = GFact.Fr (T.normTerm (u.eval ρ)) := by

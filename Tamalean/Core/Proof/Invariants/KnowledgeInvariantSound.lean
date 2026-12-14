@@ -70,6 +70,8 @@ The definitions it is about are in `KnowledgeInvariant.lean`.
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.KnowledgeInvariant
 
 open Tamalean.Core Tamalean.Core.StandardRegistry

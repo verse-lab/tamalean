@@ -42,10 +42,12 @@ The definitions it is about are in `FreshSubterm.lean`.
 
 public section
 
-namespace Tamalean.Core
+open Tamalean.Spec Tamalean.Spec.Syntax
 
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
 open Normalization
-
 variable {TSig : GTermSignature}
 
 /-- A fresh atom inside an application sits inside one of its arguments (`refl` is
@@ -55,6 +57,13 @@ theorem GTerm.IsSubterm.fresh_func {n : Nat} {f : TSig.FunSym} {args : List (GTe
     ∃ a ∈ args, (GTerm.fresh n).IsSubterm a := by
   cases h with
   | func ha hsub => exact ⟨_, ha, hsub⟩
+
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+open Normalization
+variable {TSig : GTermSignature}
 
 /-! ## 1. Sanity: it is a generalization -/
 

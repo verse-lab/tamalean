@@ -60,6 +60,8 @@ All are proved: `types` by `refute_enter` and the step tactics (`Types.lean`), t
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Examples.DHModule
 
 tamarin_theory Dh
@@ -147,7 +149,7 @@ open Tamalean.Core
 
 /-- **All the model's equations**: the module's (AC of `add`, `mult` and `gmult`, the ring's,
 exponentiation's and the module's), the destructor equations and the ground equation. -/
-abbrev dhmE : Normalization.Equations protocolSig.toGTermSignature := rtheory.equations
+abbrev dhmE : Equations protocolSig.toGTermSignature := rtheory.equations
 
 /-- They are the module's, then the model's own. -/
 example : dhmE = (Tamalean.Theories.DHModule.rtheory theorySymbols).equations ++

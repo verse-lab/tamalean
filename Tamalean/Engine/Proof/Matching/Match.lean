@@ -25,6 +25,8 @@ and proof reason about one matching notion.
 
 public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}

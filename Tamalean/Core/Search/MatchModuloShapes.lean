@@ -22,6 +22,8 @@ a prime.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}
@@ -30,13 +32,20 @@ variable {Sig : GProtocolSignature}
 with a prime. -/
 abbrev ShapeTest.kept : ShapeTest Sig := ShapeTest.noDestructor.inf (.concrete GTerm.unprimed)
 
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
+
 /-- A pattern passes the two tests exactly where it applies no destructor and has no public name
 with a prime. -/
 theorem GTermPattern.passes_kept (p : Sig.GTermPattern) :
     p.passes ShapeTest.kept = (p.constructorOnly && p.passes (.concrete GTerm.unprimed)) := by
   rw [GTermPattern.passes_inf, GTermPattern.passes_noDestructor]
 
-end Tamalean.Core
+end Tamalean.Spec.Syntax
 
 namespace Tamalean.Core.Refutation.Search
 

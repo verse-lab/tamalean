@@ -47,6 +47,8 @@ The proofs about these definitions are in `NodeBindingSound.lean`.
 
 @[expose] public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}

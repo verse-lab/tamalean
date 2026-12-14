@@ -44,6 +44,8 @@ recursions take their fuel from the run's length and the leaves' number.
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Theories.Xor
 
 open Tamalean.Core Tamalean.Core.Normalization

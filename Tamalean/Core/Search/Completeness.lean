@@ -423,6 +423,8 @@ the data as the terms the kernel checks and the resources the search and the ker
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Refutation.SolvedForm
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
@@ -1331,7 +1333,7 @@ theorem SourcesCertified.ofTables {registry : GRuleRegistry Sig} [RegistryCarrie
 
 /-- The fact is no `Fr` of an application: an `Fr` that takes a name or a variable, or another
 fact. -/
-@[expose] def _root_.Tamalean.Core.GFactPattern.frTakesAtom : GFactPattern Sig → Bool
+@[expose] def _root_.Tamalean.Spec.Syntax.GFactPattern.frTakesAtom : GFactPattern Sig → Bool
   | .Fr (.func _ _) => false
   | _ => true
 

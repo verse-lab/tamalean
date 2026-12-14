@@ -10,11 +10,9 @@ The symbols of the theory (`Theories.DHRing.Symbols`) and its equations (`Theori
 
 @[expose] public section
 
-open Tamalean.Core
+namespace Tamalean.Spec.Syntax.Theories.DHRing
 
-namespace Tamalean.Theories.DHRing
-
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Normalization.Equations
+open Tamalean.Spec.Syntax.Equations
 
 /-- The seven symbols: the exponent ring's five, exponentiation and `DH-neutral`, and their
 distinctness (`by decide` at a concrete signature). -/
@@ -65,4 +63,4 @@ def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
 def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   AC.equations S.add ++ AC.equations S.mult ++ eqsWithoutAC S
 
-end Tamalean.Theories.DHRing
+end Tamalean.Spec.Syntax.Theories.DHRing

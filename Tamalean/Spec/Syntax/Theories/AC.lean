@@ -12,9 +12,9 @@ theory lists them for each of its associative and commutative symbols, for insta
 
 @[expose] public section
 
-namespace Tamalean.Core.AC
+namespace Tamalean.Spec.Syntax.Theories.AC
 
-open Tamalean.Core.Normalization Tamalean.Core.Normalization.Equations
+open Tamalean.Spec.Syntax.Equations
 
 /-- The equations that make `f` associative and commutative:
 `f(f(x, y), z) = f(f(x, z), y)` and `f(x, y) = f(y, x)`.
@@ -34,4 +34,4 @@ def assocCommEquations {TSig : GTermSignature} (f : TSig.FunSym) : Equations TSi
   [ (.func f [.func f [x, y], z], .func f [x, .func f [y, z]]),
     (.func f [x, y], .func f [y, x]) ]
 
-end Tamalean.Core.AC
+end Tamalean.Spec.Syntax.Theories.AC

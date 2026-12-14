@@ -35,6 +35,8 @@ fires only on a leaf whose prelude states it.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Refutation.Leaf
 
 open Tamalean.Core

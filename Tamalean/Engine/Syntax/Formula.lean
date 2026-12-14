@@ -22,6 +22,8 @@ in `TraceFormula.lean`, and over `E`-classes of traces (`evalE`, `HoldsE`, `SatE
 
 @[expose] public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 -- The specification decides only the equality of time point IDs.
@@ -34,6 +36,13 @@ variable {Sig : GProtocolSignature}
 -- ============================================================================
 -- Valuations
 -- ============================================================================
+
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
 
 /-- Term metavariables occurring in a trace formula.  Bound variables are kept
 in this conservative support set; this is harmless for congruence and makes the
@@ -53,6 +62,12 @@ def TraceFormula.timeMetas : TraceFormula Sig → List TimeMetaId
   | .tLt i j | .tEq i j => [i, j]
   | .neg φ | .allM _ _ φ | .exM _ _ φ | .allT _ φ | .exT _ φ => φ.timeMetas
   | .and φ ψ | .or φ ψ | .imp φ ψ => φ.timeMetas ++ ψ.timeMetas
+
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
 
 -- ============================================================================
 -- Negation normal form
@@ -113,6 +128,13 @@ def NNFFormula.termMetas (phi : NNFFormula Sig) : List TermMetaId :=
 def NNFFormula.timeMetas (phi : NNFFormula Sig) : List TimeMetaId :=
   phi.toTrace.timeMetas
 
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
+
 /-- Normalize `phi` under a polarity.  `positive = true` preserves `phi`; false
 normalizes its negation. -/
 def TraceFormula.toNNF (positive : Bool) : TraceFormula Sig → NNFFormula Sig
@@ -151,12 +173,25 @@ def TraceFormula.constructorOnly : TraceFormula Sig → Bool
   | .neg φ | .allM _ _ φ | .exM _ _ φ | .allT _ φ | .exT _ φ => φ.constructorOnly
   | .and φ ψ | .or φ ψ | .imp φ ψ => φ.constructorOnly && ψ.constructorOnly
 
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+
 /-- Every term pattern of the formula is constructor-only. -/
 def NNFFormula.constructorOnly : NNFFormula Sig → Bool
   | .tt | .ff => true
   | .atom _ a => a.toTrace.constructorOnly
   | .and a b | .or a b => a.constructorOnly && b.constructorOnly
   | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => b.constructorOnly
+
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
 
 /-- **Every application of the formula is at its symbol's arity**: every action at its action's
 arity, with arguments well formed (`GActionPattern.wellFormed`), and both sides of every equation
@@ -167,6 +202,12 @@ def TraceFormula.wellFormed : TraceFormula Sig → Bool
   | .mEq a b => a.wellFormed && b.wellFormed
   | .neg φ | .allM _ _ φ | .exM _ _ φ | .allT _ φ | .exT _ φ => φ.wellFormed
   | .and φ ψ | .or φ ψ | .imp φ ψ => φ.wellFormed && ψ.wellFormed
+
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
 
 /-- Every application of the formula is at its symbol's arity. -/
 def NNFFormula.wellFormed : NNFFormula Sig → Bool
@@ -179,11 +220,24 @@ def NNFFormula.wellFormed : NNFFormula Sig → Bool
 -- Closed formulas
 -- ============================================================================
 
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
+
 /-- Dummy valuations for interpreting a *closed* formula (its value does not
 depend on them). -/
 def TraceFormula.dummyTV (Sig : GProtocolSignature) : TermValuation Sig.toGTermSignature :=
   fun _ => .const ""
 def TraceFormula.dummyIV : TimeValuation := fun _ => 0
+
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
 
 -- ============================================================================
 -- Guardedness

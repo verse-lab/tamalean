@@ -18,6 +18,8 @@ valid trace.  The code they are about is in `InvariantCover.lean`.
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.InvariantCover
 
 open Tamalean.Core

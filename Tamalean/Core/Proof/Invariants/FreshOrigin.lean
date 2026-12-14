@@ -32,6 +32,8 @@ Nothing in this file mentions a protocol or a theory.
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.KnowledgeInvariant
 
 open Tamalean.Core Tamalean.Core.StandardRegistry

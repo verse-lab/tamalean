@@ -51,6 +51,8 @@ raw syntax differs.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Examples.Xor.Properties
 
 open Tamalean.Core Tamalean.Examples.Xor.LAK06

@@ -33,6 +33,8 @@ constraint does not (`ConstraintNormalSound.lean`).
 
 @[expose] public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
@@ -43,11 +45,11 @@ mutual
 /-- **A term over variables of `bound`, its largest subterms without one in normal form**
 (`normNodeTerm`): a term that mentions no variable of `bound` is read in normal form; one that
 mentions one keeps its head and its variables, its arguments read so in turn. -/
-def _root_.Tamalean.Core.GTermPattern.normFree (T : GTheory Sig) (bound : List TermMetaId) :
+def _root_.Tamalean.Spec.Syntax.GTermPattern.normFree (T : GTheory Sig) (bound : List TermMetaId) :
     Sig.GTermPattern → Sig.GTermPattern
   | .func f args =>
       if (GTermPattern.metasList args).any bound.contains then
-        .func f (GTermPattern.normFreeList T bound args)
+        .func f (Tamalean.Spec.Syntax.GTermPattern.normFreeList T bound args)
       else normNodeTerm T (.func f args)
   | .metaVar m =>
       if (GTermPattern.metaVar m : Sig.GTermPattern).metas.any bound.contains then .metaVar m
@@ -56,15 +58,15 @@ def _root_.Tamalean.Core.GTermPattern.normFree (T : GTheory Sig) (bound : List T
   | .const s => normNodeTerm T (.const s)
 
 /-- `GTermPattern.normFree` of every pattern of the list. -/
-def _root_.Tamalean.Core.GTermPattern.normFreeList (T : GTheory Sig) (bound : List TermMetaId) :
-    List Sig.GTermPattern → List Sig.GTermPattern
+def _root_.Tamalean.Spec.Syntax.GTermPattern.normFreeList (T : GTheory Sig)
+    (bound : List TermMetaId) : List Sig.GTermPattern → List Sig.GTermPattern
   | [] => []
-  | p :: ps => p.normFree T bound :: GTermPattern.normFreeList T bound ps
+  | p :: ps => p.normFree T bound :: Tamalean.Spec.Syntax.GTermPattern.normFreeList T bound ps
 end
 
 /-- An action over variables of `bound`, its largest subterms without one in normal form. -/
-def _root_.Tamalean.Core.GActionPattern.normFree (T : GTheory Sig) (bound : List TermMetaId) :
-    GActionPattern Sig → GActionPattern Sig
+def _root_.Tamalean.Spec.Syntax.GActionPattern.normFree (T : GTheory Sig)
+    (bound : List TermMetaId) : GActionPattern Sig → GActionPattern Sig
   | .Fresh t => .Fresh (t.normFree T bound)
   | .K t => .K (t.normFree T bound)
   | .KU t => .KU (t.normFree T bound)
@@ -97,7 +99,7 @@ def _root_.Tamalean.Core.NNFFormula.toNormal (T : GTheory Sig) (bound : List Ter
   | .exT i f => .exT i (f.toNormal T bound)
 
 /-- A sort condition in normal form. -/
-def _root_.Tamalean.Core.GTermCondition.toNormal (T : GTheory Sig) :
+def _root_.Tamalean.Spec.Syntax.GTermCondition.toNormal (T : GTheory Sig) :
     GTermCondition Sig.toGTermSignature → GTermCondition Sig.toGTermSignature
   | .isFresh t => .isFresh (normNodeTerm T t)
   | .isConst t => .isConst (normNodeTerm T t)
@@ -128,7 +130,7 @@ def evalNormalList (T : GTheory Sig) : List Sig.GTermPattern → Bool
 end
 
 /-- `evalNormal` of every term of the action. -/
-def _root_.Tamalean.Core.GActionPattern.argwiseOnly (T : GTheory Sig) :
+def _root_.Tamalean.Spec.Syntax.GActionPattern.argwiseOnly (T : GTheory Sig) :
     GActionPattern Sig → Bool
   | .Fresh t | .K t | .KU t => evalNormal T t
   | .ProtoAction _ args => evalNormalList T args

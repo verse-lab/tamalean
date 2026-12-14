@@ -45,6 +45,8 @@ to the registry, is in `Bridge.lean` (`ModuloTheory.holds_withDestructorConstruc
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 namespace AttackerRules

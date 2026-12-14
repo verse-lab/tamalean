@@ -48,6 +48,8 @@ The code they are about is in `Substitute.lean`.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
@@ -225,7 +227,8 @@ theorem Constraint.substitute_definition (T : GTheory Sig) (x : TermMetaId)
 /-! ## A constraint that does not mention `?x` -/
 
 /-- A substitution that keeps every metavariable of a pattern keeps the pattern. -/
-theorem _root_.Tamalean.Core.GTermPattern.subst_eq_self_of {σ : TermMetaId → Sig.GTermPattern} :
+theorem _root_.Tamalean.Spec.Syntax.GTermPattern.subst_eq_self_of
+    {σ : TermMetaId → Sig.GTermPattern} :
     ∀ p : Sig.GTermPattern, (∀ m ∈ p.metas, σ m = .metaVar m) → p.subst σ = p := by
   intro p
   induction p using GTermPattern.inductionOn with
@@ -240,7 +243,8 @@ theorem _root_.Tamalean.Core.GTermPattern.subst_eq_self_of {σ : TermMetaId → 
       exact ⟨q, hq, hm⟩
 
 /-- The same, for an action. -/
-theorem _root_.Tamalean.Core.GActionPattern.subst_eq_self_of {σ : TermMetaId → Sig.GTermPattern}
+theorem _root_.Tamalean.Spec.Syntax.GActionPattern.subst_eq_self_of
+    {σ : TermMetaId → Sig.GTermPattern}
     (A : GActionPattern Sig) (h : ∀ m ∈ A.metas, σ m = .metaVar m) : A.subst σ = A := by
   cases A with
   | Fresh p | K p | KU p => simp only [GActionPattern.subst, GTermPattern.subst_eq_self_of p h]

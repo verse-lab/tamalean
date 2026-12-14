@@ -39,10 +39,12 @@ once per model (`Requirements.lean`).
 
 public section
 
-namespace Tamalean.Core
+open Tamalean.Spec Tamalean.Spec.Syntax
 
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
 open Normalization
-
 variable {Sig : GProtocolSignature}
 
 /-! ## The bridge, over normalized traces -/
@@ -100,6 +102,13 @@ theorem sat_textbook_iff (hok : TextbookAttacker.Ok registry E)
 
 end TraceFormula
 
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+open Normalization
+variable {Sig : GProtocolSignature}
+
 /-! ## The bridge, modulo the equations -/
 
 namespace ModuloTheory
@@ -151,7 +160,7 @@ theorem satUnder_textbook_iff (hok : TextbookAttacker.okB registry (equations re
 /-! ## From the textbook attacker to the registry's -/
 
 /-- A stuck-invariant formula is bridgeable. -/
-theorem _root_.Tamalean.Core.TraceFormula.bridgeableB_of_stuckInvariantB
+theorem _root_.Tamalean.Spec.Syntax.TraceFormula.bridgeableB_of_stuckInvariantB
     (hφ : φ.stuckInvariantB = true) : φ.bridgeableB = true := by
   simp only [TraceFormula.stuckInvariantB, Bool.and_eq_true] at hφ
   exact hφ.1.1
@@ -191,6 +200,7 @@ destructor constructions and none against the textbook attacker
 
 namespace TextbookAttacker
 
+open Tamalean.Spec.Syntax.TextbookAttacker
 open DeconstructionFirst
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [ModuloTheory registry]

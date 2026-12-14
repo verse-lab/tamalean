@@ -15,6 +15,8 @@ exactly what `factChainToFr` and `findChainCollision` return (`factChainToFrFast
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}

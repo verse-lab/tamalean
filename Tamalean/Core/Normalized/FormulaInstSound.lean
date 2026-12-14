@@ -13,6 +13,8 @@ on a trace, as the reuse of lemmas needs.  The code they are about is in `Formul
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}
@@ -443,6 +445,13 @@ theorem FormulaAtom.evalT_mapVars (T : GTheory Sig) (dt : GDetailedTrace Sig)
         GTermPattern.eval_metaVar]
       rfl
 
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
+
 theorem TermValuation.set_comp {f : TermMetaId → TermMetaId} (hf : Function.Injective f)
     (tv : Sig.TermValuation) (x : TermMetaId) (t : Sig.GTerm) :
     (tv.set (f x) t) ∘ f = TermValuation.set (Sig := Sig) (tv ∘ f) x t := by
@@ -462,6 +471,12 @@ theorem TimeValuation.set_comp {g : TimeMetaId → TimeMetaId} (hg : Function.In
   · subst h; simp
   · have : g j ≠ g i := fun e => h (hg e)
     simp [h, this]
+
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
 
 /-- **Renaming by injective maps** changes a formula's meaning only through the valuations. -/
 theorem NNFFormula.evalT_mapVars (T : GTheory Sig) (dt : GDetailedTrace Sig)

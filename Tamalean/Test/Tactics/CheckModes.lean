@@ -22,6 +22,8 @@ the option to `"none"` (CI rejects it elsewhere), and only in `example`s, so no 
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Tactics.CheckModes
 
 open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK Tamalean.Examples.Minimal.Pattern

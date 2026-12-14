@@ -69,6 +69,8 @@ stronger.  It comes first among the built-in criteria, before normal deduction a
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry

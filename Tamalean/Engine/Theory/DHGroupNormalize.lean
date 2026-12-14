@@ -7,6 +7,7 @@ public import Tamalean.Spec.Syntax.Theories.DHGroup
 @[expose] public section
 
 open Tamalean.Core
+open Tamalean.Spec.Syntax
 
 /-!
 # The Diffie–Hellman group: `exp`, AC `mult`, `inv`, `one`, `DH-neutral`
@@ -66,6 +67,7 @@ Structural recursion only (`gflat`, `cancelCommon`, `insertAll`, `sortedInsert`,
 
 namespace Tamalean.Theories.DHGroup
 
+open Tamalean.Spec.Syntax.Theories.DHGroup
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (encode)
 
@@ -74,6 +76,15 @@ variable {TSig : GTermSignature}
 /-- The theory's equations in the form of the engine's AC declarations. -/
 theorem eqs_eq (S : Symbols TSig) : eqs S = (AC.acSpec₁ S.mult).equations ++ eqsWithoutAC S := rfl
 
+end Tamalean.Theories.DHGroup
+
+namespace Tamalean.Spec.Syntax.Theories.DHGroup
+
+open Tamalean.Theories Tamalean.Theories.DHGroup
+open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
+open Tamalean.Theories.Xor (encode)
+variable {TSig : GTermSignature}
+
 /-- The DH monoid's four symbols, inside a DH group signature. -/
 def Symbols.toMonoid (S : Symbols TSig) : DHMonoid.Symbols TSig where
   exp := S.exp
@@ -81,6 +92,15 @@ def Symbols.toMonoid (S : Symbols TSig) : DHMonoid.Symbols TSig where
   one := S.one
   neutral := S.neutral
   distinct := S.distinct.sublist (.cons_cons _ (.cons_cons _ (.cons _ (.refl _))))
+
+end Tamalean.Spec.Syntax.Theories.DHGroup
+
+namespace Tamalean.Theories.DHGroup
+
+open Tamalean.Spec.Syntax.Theories.DHGroup
+open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
+open Tamalean.Theories.Xor (encode)
+variable {TSig : GTermSignature}
 
 /-! ## The group layer -/
 

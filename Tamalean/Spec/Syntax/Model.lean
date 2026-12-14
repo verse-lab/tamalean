@@ -39,9 +39,7 @@ adds a name to `Model` (`scripts/guards/SpecBoundary.lean` checks).
 
 @[expose] public section
 
-namespace Tamalean.Core
-
-open Normalization
+namespace Tamalean.Spec.Syntax
 
 /-- The kinds of equational builtin; a model names each at most once. -/
 inductive Model.BuiltinKind where
@@ -128,4 +126,4 @@ structure DYModel (Sig : GProtocolSignature) extends Model Sig where
   /-- the attacker is the textbook attacker -/
   isDY : attacker = TextbookAttacker.rules Sig (builtins.flatMap Model.Builtin.unions) := by rfl
 
-end Tamalean.Core
+end Tamalean.Spec.Syntax

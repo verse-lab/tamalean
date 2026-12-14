@@ -60,6 +60,8 @@ kernel:
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Redundancy.NormalDeduction
 
 open Tamalean.Core Tamalean.Core.Frontend Tamalean.Theories.DHGroup

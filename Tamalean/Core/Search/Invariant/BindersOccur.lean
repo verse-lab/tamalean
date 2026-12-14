@@ -36,6 +36,8 @@ The invariant is one of the framework's, an invariant of formulas (`bindersInv`,
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

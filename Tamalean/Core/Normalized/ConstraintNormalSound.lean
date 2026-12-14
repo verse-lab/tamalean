@@ -20,6 +20,8 @@ they are about is in `ConstraintNormal.lean`.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
@@ -29,16 +31,17 @@ variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## The largest subterms without a bound variable -/
 
-theorem _root_.Tamalean.Core.GTermPattern.normFreeList_eq_map (T : GTheory Sig)
+theorem _root_.Tamalean.Spec.Syntax.GTermPattern.normFreeList_eq_map (T : GTheory Sig)
     (bound : List TermMetaId) :
     ∀ ps : List Sig.GTermPattern,
       GTermPattern.normFreeList T bound ps = ps.map (·.normFree T bound)
   | [] => rfl
   | p :: ps => by
-      rw [GTermPattern.normFreeList, GTermPattern.normFreeList_eq_map T bound ps, List.map_cons]
+      rw [GTermPattern.normFreeList,
+        Tamalean.Spec.Syntax.GTermPattern.normFreeList_eq_map T bound ps, List.map_cons]
 
 /-- A term that mentions no variable of `bound` is read in normal form. -/
-theorem _root_.Tamalean.Core.GTermPattern.normFree_of_free (T : GTheory Sig)
+theorem _root_.Tamalean.Spec.Syntax.GTermPattern.normFree_of_free (T : GTheory Sig)
     {bound : List TermMetaId} {p : Sig.GTermPattern} (h : p.metas.any bound.contains = false) :
     p.normFree T bound = normNodeTerm T p := by
   cases p with
@@ -49,12 +52,12 @@ theorem _root_.Tamalean.Core.GTermPattern.normFree_of_free (T : GTheory Sig)
   | fresh _ | const _ => rw [GTermPattern.normFree]
 
 /-- Without bound variables, a term is read in normal form. -/
-@[simp] theorem _root_.Tamalean.Core.GTermPattern.normFree_nil (T : GTheory Sig)
+@[simp] theorem _root_.Tamalean.Spec.Syntax.GTermPattern.normFree_nil (T : GTheory Sig)
     (p : Sig.GTermPattern) : p.normFree T [] = normNodeTerm T p :=
   GTermPattern.normFree_of_free T (by simp)
 
 /-- An application that mentions a variable of `bound` keeps its head, its arguments read so. -/
-theorem _root_.Tamalean.Core.GTermPattern.normFree_func_of_bound (T : GTheory Sig)
+theorem _root_.Tamalean.Spec.Syntax.GTermPattern.normFree_func_of_bound (T : GTheory Sig)
     {bound : List TermMetaId} {f : Sig.FunSym} {args : List Sig.GTermPattern}
     (h : (GTermPattern.func f args).metas.any bound.contains = true) :
     (GTermPattern.func f args).normFree T bound = .func f (args.map (·.normFree T bound)) := by
@@ -62,7 +65,7 @@ theorem _root_.Tamalean.Core.GTermPattern.normFree_func_of_bound (T : GTheory Si
   rw [GTermPattern.normFree, h', GTermPattern.normFreeList_eq_map]; rfl
 
 /-- A metavariable of `bound` stays. -/
-theorem _root_.Tamalean.Core.GTermPattern.normFree_metaVar_of_bound (T : GTheory Sig)
+theorem _root_.Tamalean.Spec.Syntax.GTermPattern.normFree_metaVar_of_bound (T : GTheory Sig)
     {bound : List TermMetaId} {m : TermMetaId}
     (h : (GTermPattern.metaVar m : Sig.GTermPattern).metas.any bound.contains = true) :
     (GTermPattern.metaVar m : Sig.GTermPattern).normFree T bound = .metaVar m := by
@@ -222,7 +225,7 @@ theorem normFree_of_constructorOnly {T : GTheory Sig} (hT : T.NormArgwiseOnConst
       exact normNodeTerm_of_constructorOnly hT hp
 
 /-- An action so read has the action's normalized evaluation. -/
-theorem _root_.Tamalean.Core.GActionPattern.evalT_normFree (T : GTheory Sig)
+theorem _root_.Tamalean.Spec.Syntax.GActionPattern.evalT_normFree (T : GTheory Sig)
     (bound : List TermMetaId) (A : GActionPattern Sig) (tv : Sig.TermValuation) :
     (A.normFree T bound).evalT T tv = A.evalT T tv := by
   unfold GActionPattern.evalT
@@ -231,7 +234,7 @@ theorem _root_.Tamalean.Core.GActionPattern.evalT_normFree (T : GTheory Sig)
     Function.comp_def, normTerm_eval_normFree]
 
 /-- A metavariable of an action so read is one of the action. -/
-theorem _root_.Tamalean.Core.GActionPattern.mem_metas_normFree (T : GTheory Sig)
+theorem _root_.Tamalean.Spec.Syntax.GActionPattern.mem_metas_normFree (T : GTheory Sig)
     (bound : List TermMetaId) {A : GActionPattern Sig} {m : TermMetaId}
     (h : m ∈ (A.normFree T bound).metas) : m ∈ A.metas := by
   cases A with
@@ -243,7 +246,7 @@ theorem _root_.Tamalean.Core.GActionPattern.mem_metas_normFree (T : GTheory Sig)
       exact ⟨t, ht, Checker.mem_metas_normFree T bound hm⟩
 
 /-- An action so read mentions a variable of `bound` exactly when the action does. -/
-theorem _root_.Tamalean.Core.GActionPattern.any_bound_normFree (T : GTheory Sig)
+theorem _root_.Tamalean.Spec.Syntax.GActionPattern.any_bound_normFree (T : GTheory Sig)
     (bound : List TermMetaId) (A : GActionPattern Sig) :
     (A.normFree T bound).metas.any bound.contains = A.metas.any bound.contains := by
   cases A with
@@ -253,13 +256,13 @@ theorem _root_.Tamalean.Core.GActionPattern.any_bound_normFree (T : GTheory Sig)
         Function.comp_def, Checker.any_bound_normFree]
 
 /-- An action so read is read as itself. -/
-theorem _root_.Tamalean.Core.GActionPattern.normFree_idem (T : GTheory Sig)
+theorem _root_.Tamalean.Spec.Syntax.GActionPattern.normFree_idem (T : GTheory Sig)
     (bound : List TermMetaId) (A : GActionPattern Sig) :
     (A.normFree T bound).normFree T bound = A.normFree T bound := by
   cases A <;> simp [GActionPattern.normFree, Checker.normFree_idem, List.map_map, Function.comp_def]
 
 /-- An action without destructors is read as it stands. -/
-theorem _root_.Tamalean.Core.GActionPattern.normFree_of_constructorOnly {T : GTheory Sig}
+theorem _root_.Tamalean.Spec.Syntax.GActionPattern.normFree_of_constructorOnly {T : GTheory Sig}
     (hT : T.NormArgwiseOnConstructors) (bound : List TermMetaId) {A : GActionPattern Sig}
     (hA : A.constructorOnly = true) : A.normFree T bound = A := by
   rw [GActionPattern.constructorOnly_eq_termArgs, List.all_eq_true] at hA
@@ -652,7 +655,7 @@ theorem Constraint.toNormal_eqTerm_of_constructorOnly {T : GTheory Sig}
 /-! ## The names -/
 
 /-- A metavariable of an action in normal form is one of the action. -/
-theorem _root_.Tamalean.Core.GActionPattern.mem_metas_normNode (T : GTheory Sig)
+theorem _root_.Tamalean.Spec.Syntax.GActionPattern.mem_metas_normNode (T : GTheory Sig)
     {A : GActionPattern Sig} {m : TermMetaId} (h : m ∈ (A.normNode T).metas) : m ∈ A.metas := by
   cases A with
   | Fresh t | K t | KU t => exact mem_metas_normNodeTerm T h
@@ -818,7 +821,7 @@ reads the bound variables where they are, `mem_metas_normFree_iff_of_bound`): so
 a constraint is its own normal form (`Constraint.toNormal_idem`). -/
 
 /-- An action in normal form is its own normal form. -/
-theorem _root_.Tamalean.Core.GActionPattern.normNode_idem (T : GTheory Sig)
+theorem _root_.Tamalean.Spec.Syntax.GActionPattern.normNode_idem (T : GTheory Sig)
     (A : GActionPattern Sig) : (A.normNode T).normNode T = A.normNode T := by
   cases A <;> simp [GActionPattern.normNode, normNodeTerm_idem, List.map_map, Function.comp_def]
 

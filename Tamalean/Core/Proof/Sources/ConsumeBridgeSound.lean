@@ -18,8 +18,11 @@ about is in `ConsumeBridge.lean`.
 
 public section
 
-namespace Tamalean.Core
+open Tamalean.Spec Tamalean.Spec.Syntax
 
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
 variable {Sig : GProtocolSignature}
 
 /-- Evaluating a fact pattern under a fresh-extended valuation, modulo the theory. -/
@@ -46,4 +49,4 @@ theorem GFactPattern.isPersistent_evalT_eq_false (T : GTheory Sig)
       have hs : Sig.persistent s = false := by simpa [GFactPattern.isLinear] using h
       simpa [GFactPattern.eval, GFact.mapTerms, GFact.isPersistent] using hs
 
-end Tamalean.Core
+end Tamalean.Spec.Syntax

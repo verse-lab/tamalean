@@ -44,8 +44,11 @@ steps concluding `KD u` are one step (`kdConcluded_unique`).
 
 @[expose] public section
 
-namespace Tamalean.Core
+open Tamalean.Spec Tamalean.Spec.Syntax
 
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
 variable {Sig : GProtocolSignature}
 
 /-! ## Knowledge facts, and the steps that derive them -/
@@ -65,6 +68,12 @@ theorem GFact.isPersistent_of_isKU {f : GFact Sig} (h : f.isKU = true) : f.isPer
 
 theorem GFact.isPersistent_of_isKD {f : GFact Sig} (h : f.isKD = true) : f.isPersistent = true :=
   by cases f <;> simp_all [GFact.isKD]
+
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
 
 /-- **The step derives `f` alone**: `f` is its only conclusion, and it logs only `KU` actions.  It
 reads only the step's conclusions and labels. -/
@@ -259,6 +268,13 @@ def GRuleRegistry.kuLogDerivesB (registry : GRuleRegistry Sig) [RegistryCarrier 
     | .KU p => decide (lr.rule.conclusions = [.KU p]) && lr.rule.actions.all (·.isKU)
     | _ => true
 
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
+
 /-- A fact pattern of the attacker's construction knowledge, `KU(p)`. -/
 def GFactPattern.isKU : GFactPattern Sig → Bool
   | .KU _ => true
@@ -268,6 +284,12 @@ def GFactPattern.isKU : GFactPattern Sig → Bool
 def GFactPattern.isKD : GFactPattern Sig → Bool
   | .KD _ => true
   | _ => false
+
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
 
 /-- Every rule with a conclusion that `P` selects derives it alone: it has no other conclusion,
 and it logs only `KU` actions. -/
@@ -324,6 +346,16 @@ theorem GStep.derives_of_kuLogged (hB : registry.kuLogDerivesB = true) {st : GSt
       simp [GActionPattern.evalT, st.theory.normAction_eq, GActionPattern.eval,
         GAction.mapTerms] at hev
 
+end Unique
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
+section Unique
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+
 theorem GFactPattern.evalT_isKU (T : GTheory Sig) (fp : GFactPattern Sig)
     (v : Sig.TermValuation) : (fp.evalT T v).isKU = fp.isKU := by
   cases fp <;> simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms,
@@ -333,6 +365,16 @@ theorem GFactPattern.evalT_isKD (T : GTheory Sig) (fp : GFactPattern Sig)
     (v : Sig.TermValuation) : (fp.evalT T v).isKD = fp.isKD := by
   cases fp <;> simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms,
     GFact.isKD, GFactPattern.isKD]
+
+end Unique
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+section Unique
+
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- A step of the registry concluding a fact `P` selects derives it alone, when the registry's
 rules derive the conclusions the pattern selector `Q` selects alone, and `Q` selects the patterns

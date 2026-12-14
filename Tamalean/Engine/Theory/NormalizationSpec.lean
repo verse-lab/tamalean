@@ -58,6 +58,8 @@ The proofs about these definitions are in `NormalizationSpecSound.lean`.
 
 public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Normalization
 
 variable {TSig : GTermSignature}

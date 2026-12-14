@@ -22,6 +22,8 @@ application (`resolveN_fresh`, `resolveN_const`, `resolveN_func`).
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core

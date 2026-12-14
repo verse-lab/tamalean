@@ -50,6 +50,8 @@ cases, each with the same output before it.
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Sources.FreshNamesAllTraces
 
 open Tamalean.Core Tamalean.Examples.DH.Dh

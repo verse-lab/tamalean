@@ -64,6 +64,8 @@ What is checked here, for both:
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Redundancy.NormalConstruction
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

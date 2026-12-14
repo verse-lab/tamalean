@@ -29,6 +29,8 @@ yields two commits).
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Examples.Minimal.SpthyLemmas
 
 open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK

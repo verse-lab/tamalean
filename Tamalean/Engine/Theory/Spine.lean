@@ -24,6 +24,8 @@ well-founded recursion does not reduce in the kernel.
 
 @[expose] public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Spine
 
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization

@@ -28,6 +28,8 @@ the lemmas of its `with` clause, and the reader lists Tamarin's choice for each 
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Spthy
 
 tamarin_theory_file "spthy/reuse_unrestricted.spthy"

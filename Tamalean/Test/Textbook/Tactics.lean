@@ -62,6 +62,8 @@ taken to the textbook attacker by the simulation.  What is checked here:
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Textbook.Tactics
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.Interactive

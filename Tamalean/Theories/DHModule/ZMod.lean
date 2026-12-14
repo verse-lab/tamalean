@@ -8,6 +8,7 @@ import Tamalean.Core.Theory.NormalizationSpecSound
 @[expose] public section
 
 open Tamalean.Core
+open Tamalean.Spec Tamalean.Spec.Syntax
 
 /-!
 # The module against `ZMod q`: sound in every module, faithful for primes
@@ -66,6 +67,7 @@ Importing this module puts Mathlib's `MvPolynomial` notation in scope, so the ro
 
 namespace Tamalean.Theories.DHModule
 
+open Tamalean.Spec.Syntax.Theories.DHModule
 open Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (xflat)
 open Tamalean.Theories.ExpRing (den)

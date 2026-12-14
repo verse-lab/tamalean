@@ -25,6 +25,8 @@ attacker reads every signed message.
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Sources.SignatureSource
 
 tamarin_theory_file "../Spthy/spthy/signed_reveal.spthy"

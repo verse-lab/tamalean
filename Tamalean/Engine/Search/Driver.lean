@@ -22,6 +22,8 @@ it (`contradiction?`, `searchStep`); and it settles the plan the search hands up
 
 public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker

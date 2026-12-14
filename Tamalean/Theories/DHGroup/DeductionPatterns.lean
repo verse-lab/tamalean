@@ -37,8 +37,11 @@ through `d_exp_0` once: no `d_inv_0` follows on `('g'^~x)^?k`.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Theories.DHGroup
 
+open Tamalean.Spec.Syntax.Theories.DHGroup
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 open Tamalean.Theories.DHMonoid (expTop expTop_one expTop_exp expTop_other)
 

@@ -40,6 +40,8 @@ equates both pairs.  No valid trace realizes two steps of `fr` of one name at tw
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Search.FreshGeneration
 
 open Tamalean.Core.Frontend

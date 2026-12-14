@@ -24,6 +24,8 @@ to its definition.  A registry with no equations uses the free normalizer
 
 @[expose] public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}

@@ -29,6 +29,8 @@ An edge (`Constraint.edge s k t l`) says that conclusion `k` of the step at `#s`
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Checker.Edges
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker Tamalean.Core.Witness

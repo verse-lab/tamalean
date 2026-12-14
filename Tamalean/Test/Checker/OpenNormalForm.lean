@@ -39,6 +39,8 @@ normalizes the ground term this gives, and the inverse map reads the result back
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Checker.OpenNormalForm
 
 open Tamalean.Core Tamalean.Core.Frontend Tamalean.Core.Refutation

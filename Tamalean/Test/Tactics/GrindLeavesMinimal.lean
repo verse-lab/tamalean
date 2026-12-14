@@ -28,6 +28,8 @@ fails here.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Tactics.GrindLeavesMinimal
 
 open Tamalean.Examples.Minimal.CertifiedProofs

@@ -42,6 +42,7 @@ by hand.  What is checked, each by the kernel:
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker Tamalean.Core.Witness
 open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
 open Tamalean.Examples.Minimal.Pattern Tamalean.Examples.Minimal.ExampleTraces.HappyPath
+open Tamalean.Spec Tamalean.Spec.Syntax
 
 namespace Tamalean.Test.Checker.Nodes
 

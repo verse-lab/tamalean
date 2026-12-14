@@ -29,6 +29,8 @@ Display only: nothing here is trusted.
 
 public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Refutation.Graph
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

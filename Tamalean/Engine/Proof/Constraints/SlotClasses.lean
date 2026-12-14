@@ -41,6 +41,8 @@ two such slots (`refutedIn`).  The proofs about the classes and the closers are 
 
 @[expose] public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core

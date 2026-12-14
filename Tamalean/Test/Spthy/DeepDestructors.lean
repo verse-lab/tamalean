@@ -27,6 +27,8 @@ files, each checked against the rule list Tamarin 1.10 shows for it:
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Spthy.DeepDestructors
 
 open Tamalean.Core

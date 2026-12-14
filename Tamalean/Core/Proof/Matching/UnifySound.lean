@@ -13,6 +13,8 @@ about is in `Unify.lean`.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}
@@ -44,6 +46,13 @@ theorem freshVal_offset {off : Nat} {qv val : Sig.TermValuation} (id : TermMetaI
   have : id.val + off - off = id.val := by omega
   rw [this]
 
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
+
 /-- A fact pattern whose metas all lie below `off` evaluates the same under the
 extended valuation as under `qv` (the fresh metas it never mentions). -/
 theorem GFactPattern.eval_freshVal {off : Nat} {qv val : Sig.TermValuation}
@@ -56,6 +65,12 @@ theorem GActionPattern.eval_freshVal {off : Nat} {qv val : Sig.TermValuation}
     {p : GActionPattern Sig} (h : metaCeil p.metas ≤ off) :
     p.eval (freshVal off qv val) = p.eval qv :=
   GActionPattern.eval_congr p fun _ hid => freshVal_lt (Nat.lt_of_lt_of_le (metaCeil_gt hid) h)
+
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
 
 /-- **The chase bridge.**  Evaluating the chased premise (determined metas
 substituted, the rest renamed fresh) under the extended valuation recovers the

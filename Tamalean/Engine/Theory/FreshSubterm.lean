@@ -14,6 +14,8 @@ form of one of its arguments.  The proofs about these definitions are in `FreshS
 
 @[expose] public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 open Normalization

@@ -34,6 +34,8 @@ or a term the context sorts as a fresh name or a public constant.
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Theories.Xor
 
 open Tamalean.Core Tamalean.Core.Normalization

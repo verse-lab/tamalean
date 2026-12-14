@@ -26,10 +26,12 @@ top; the knowledge invariant fails a rule that concludes `K` (`InvariantCover.co
 
 @[expose] public section
 
-namespace Tamalean.Core
+open Tamalean.Spec Tamalean.Spec.Syntax
 
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
 open Normalization
-
 variable {Sig : GProtocolSignature}
 
 /-! ## Over normal forms -/
@@ -42,6 +44,13 @@ variable {Sig : GProtocolSignature}
 @[simp] theorem GFactPattern.isK_evalT (T : GTheory Sig) (F : GFactPattern Sig)
     (ρ : Sig.TermValuation) : (F.evalT T ρ).isK = F.isK := by
   simp [GFactPattern.evalT, T.normFact_eq]
+
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+open Normalization
+variable {Sig : GProtocolSignature}
 
 /-- **A state holds no `K` fact.** -/
 def GState.NoK (s : GState Sig) : Prop := ∀ f ∈ s, f.isK = false
@@ -91,6 +100,14 @@ theorem GRuleRegistry.noK_of_reachable {registry : GRuleRegistry Sig} [RegistryC
 
 /-! ## Modulo the equations -/
 
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
+open Normalization
+variable {Sig : GProtocolSignature}
+
 /-- Facts equal modulo the equations are both `K` or both not. -/
 theorem GFact.EqModE.isK_eq {E : Equations Sig.toGTermSignature} {f g : GFact Sig}
     (h : GFact.EqModE E f g) : f.isK = g.isK := by
@@ -103,13 +120,43 @@ def QFact.isK {E : Equations Sig.toGTermSignature} : QFact E → Bool :=
 @[simp] theorem QFact.isK_mk {E : Equations Sig.toGTermSignature} (f : GFact Sig) :
     QFact.isK (Quot.mk (GFact.EqModE E) f) = f.isK := rfl
 
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+open Normalization
+variable {Sig : GProtocolSignature}
+
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+open Normalization
+variable {Sig : GProtocolSignature}
+
 /-- **A state modulo the equations holds no `K` fact.** -/
 def QState.NoK {E : Equations Sig.toGTermSignature} (s : QState E) : Prop :=
   (∀ f ∈ s.linear, f.isK = false) ∧ ∀ f ∈ s.persistent, f.isK = false
 
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+open Normalization
+variable {Sig : GProtocolSignature}
+
 theorem qInitialState_noK {E : Equations Sig.toGTermSignature} :
     (qInitialState (Sig := Sig) E).NoK :=
   ⟨fun f hf => by simp [qInitialState] at hf, fun f hf => by simp [qInitialState] at hf⟩
+
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+open Normalization
+variable {Sig : GProtocolSignature}
 
 /-- A step of a rule that concludes no `K` concludes no `K` fact class. -/
 theorem QStep.conclusion_noK {E : Equations Sig.toGTermSignature} {st : QStep Sig}
@@ -142,6 +189,13 @@ theorem QSteps.noK {rules : List (GLawfulProtocolRule Sig)}
   induction h with
   | refl => exact h₀
   | ext _ hlast ih => exact hlast.noK hK ih
+
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+open Normalization
+variable {Sig : GProtocolSignature}
 
 /-- **A registry none of whose rules concludes `K` reaches no state with a `K` fact modulo the
 equations.** -/

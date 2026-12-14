@@ -22,6 +22,8 @@ non-redundant traces (`Tamalean/Test/Search/AttackExtraction.lean`).
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Redundancy.NonRedundantWitness
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Core.Witness

@@ -9,6 +9,7 @@ public import Mathlib.Data.Finset.Basic
 public section
 
 open Tamalean.Core
+open Tamalean.Spec Tamalean.Spec.Syntax
 
 /-!
 # The DH monoid theory carrier
@@ -26,6 +27,7 @@ equality with the equation closure `EquationalEq (eqs syms)`, by the certificate
 
 namespace Tamalean.Theories.DHMonoid
 
+open Tamalean.Spec.Syntax.Theories.DHMonoid
 open Tamalean.Core.Normalization
 
 variable {Sig : GProtocolSignature}

@@ -21,6 +21,8 @@ pattern, a fact, a formula or a rule has no public name with a prime when every 
 
 @[expose] public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 /-! ## Public names without a prime -/
@@ -28,6 +30,12 @@ namespace Tamalean.Core
 /-- **The name has no prime** (`'`), as no quoted name of Tamarin has.  Every name the
 construction gives an open public variable has one (`SolvedForm.publicName`). -/
 def unprimedName (c : String) : Bool := !c.toList.contains '\''
+
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
 
 namespace GTerm
 
@@ -63,4 +71,4 @@ end
 
 end GTerm
 
-end Tamalean.Core
+end Tamalean.Spec.Syntax

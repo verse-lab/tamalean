@@ -279,8 +279,8 @@ seldom, and equality, which it reads at almost every step, through a compiled cl
 (`enumDecEqBox`).  They are reported apart, and `tamalean.searchCompiled` lets them run
 interpreted: compiling them needs the symbols as data, which changes what a model's users write. -/
 def signatureTypes : List Name :=
-  [`Tamalean.Core.GProtocolSignature, `Tamalean.Core.GActionSignature,
-    `Tamalean.Core.GFactSignature, `Tamalean.Core.GTermSignature]
+  [`Tamalean.Spec.Syntax.GProtocolSignature, `Tamalean.Spec.Syntax.GActionSignature,
+    `Tamalean.Spec.Syntax.GFactSignature, `Tamalean.Spec.Syntax.GTermSignature]
 
 /-- The declarations whose closures the compiled code of `d` builds (partial applications in its
 IR), through the auxiliary declarations the compiler makes (`d._redArg`, `d._lam_0`, closed terms

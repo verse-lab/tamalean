@@ -12,8 +12,11 @@ proofs about these definitions are in `LinearitySound.lean`.
 
 @[expose] public section
 
-namespace Tamalean.Core
+open Tamalean.Spec.Syntax
 
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
 variable {Sig : GProtocolSignature}
 
 /-- A fact pattern whose head is a linear fact (`In`/`Out`/`Fr`, or a
@@ -23,4 +26,4 @@ def GFactPattern.isLinear : GFactPattern Sig → Bool
   | .KD _ | .KU _ | .K _ => false
   | .ProtoFact s _ => ! Sig.persistent s
 
-end Tamalean.Core
+end Tamalean.Spec.Syntax

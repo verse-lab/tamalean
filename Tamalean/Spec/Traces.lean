@@ -19,12 +19,12 @@ are in `Tamalean/Spec/Syntax/Equations.lean`), the condition that every fresh na
 
 @[expose] public section
 
-namespace Tamalean.Core
+namespace Tamalean.Spec
 
-open Normalization
+open Tamalean.Spec.Syntax
 
 /-- Persistence of a fact class: read off any representative. -/
-def QFact.isPersistent {Sig : GProtocolSignature} {E : Equations Sig.toGTermSignature} :
+def Syntax.QFact.isPersistent {Sig : GProtocolSignature} {E : Equations Sig.toGTermSignature} :
     QFact E → Bool :=
   Quot.lift GFact.isPersistent fun _ _ h => GFact.EqModE.isPersistent_eq h
 
@@ -33,7 +33,7 @@ def QFact.isPersistent {Sig : GProtocolSignature} {E : Equations Sig.toGTermSign
 /-- A side condition, read modulo `E`: `isFresh p` holds when the `E`-class of `p`'s
 instance contains a fresh name, `isConst p` when it contains a public constant.  No
 normal form is consulted. -/
-def GTermCondition.evalE {TSig : GTermSignature} (E : Equations TSig)
+def Syntax.GTermCondition.evalE {TSig : GTermSignature} (E : Equations TSig)
     (c : GTermCondition TSig) (tv : TermValuation TSig) : Prop :=
   match c with
   | .isFresh p => ∃ t : GTerm TSig, EquationalEq E t (p.eval tv) ∧ t.IsFresh
@@ -151,7 +151,7 @@ def QTrace.FreshUniqueE {Sig : GProtocolSignature} (E : Equations Sig.toGTermSig
 /-- Interpret a formula on a trace modulo `E`.  An action atom is membership of the
 atom's class in the label, `mEq` is `EquationalEq E`, and message quantifiers
 range over raw terms of the requested sort. -/
-def TraceFormula.evalE {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature)
+def Syntax.TraceFormula.evalE {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature)
     (t : QTrace Sig) :
     TraceFormula Sig → Sig.TermValuation → TimeValuation → Prop
   | .tt, _, _ => True
@@ -169,4 +169,4 @@ def TraceFormula.evalE {Sig : GProtocolSignature} (E : Equations Sig.toGTermSign
   | .allT i ψ, tv, iv => ∀ k, ψ.evalE E t tv (iv.set i k)
   | .exT i ψ, tv, iv => ∃ k, ψ.evalE E t tv (iv.set i k)
 
-end Tamalean.Core
+end Tamalean.Spec

@@ -43,10 +43,12 @@ lies in the normal form of an argument, or is new and passes both tests at its h
 
 public section
 
-namespace Tamalean.Core
+open Tamalean.Spec Tamalean.Spec.Syntax
 
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
 open Normalization
-
 variable {TSig : GTermSignature}
 
 namespace GTerm
@@ -86,6 +88,13 @@ theorem kept_iff_subterms :
         exact ⟨⟨hf, fun a ha => (hargs a ha).1⟩, fun a ha => (hargs a ha).2⟩
 
 end GTerm
+
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+open Normalization
+variable {TSig : GTermSignature}
 
 /-- **The shape law, at one application**: every subterm of the normal form of an application of
 a symbol that is no destructor lies in the normal form of an argument, or its head passes the two
@@ -147,12 +156,27 @@ theorem RTheory.Composable.normShapeStep {R : RTheory TSig} (hc : R.Composable)
 
 /-! ## The layer of the model's equations -/
 
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
+open Normalization
+variable {TSig : GTermSignature}
+
 /-- **A ground right-hand side passes both tests**: a public name without a prime, or a nullary
 constructor (Tamarin's `true`).  Decidable. -/
 @[expose] def GTermPattern.rhsKept {TSig : GTermSignature} : GTermPattern TSig → Bool
   | .const c => unprimedName c
   | .func c [] => !TSig.isDestructor c
   | _ => false
+
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+open Normalization
+variable {TSig : GTermSignature}
 
 section Destructors
 

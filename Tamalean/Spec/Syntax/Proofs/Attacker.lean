@@ -16,7 +16,7 @@ specification need not read this file.
 
 @[expose] public section
 
-namespace Tamalean.Core
+namespace Tamalean.Spec.Syntax
 
 namespace TextbookAttacker
 
@@ -55,4 +55,4 @@ theorem takeApart_valid (Sig : GProtocolSignature)
 
 end TextbookAttacker
 
-end Tamalean.Core
+end Tamalean.Spec.Syntax

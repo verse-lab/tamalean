@@ -22,6 +22,8 @@ premise is a conclusion of an earlier step, which the state keeps.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Witness
 
 open Tamalean.Core

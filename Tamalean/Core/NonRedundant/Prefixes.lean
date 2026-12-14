@@ -26,6 +26,8 @@ shortest prefix that violates a lemma (`shortest_violating`).  What survives the
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}

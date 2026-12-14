@@ -12,6 +12,7 @@ public import Mathlib.Data.Finset.Basic
 public section
 
 open Tamalean.Core
+open Tamalean.Spec Tamalean.Spec.Syntax
 
 /-!
 # The carrier of the module
@@ -33,6 +34,7 @@ the model's destructor and ground equations on it (`RTheory.withDestructors`, wi
 
 namespace Tamalean.Theories.DHModule
 
+open Tamalean.Spec.Syntax.Theories.DHModule
 open Tamalean.Core.Normalization
 
 variable {Sig : GProtocolSignature}

@@ -29,6 +29,8 @@ binding extraction the hand proof did by bespoke `simp`; here it is generic.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}

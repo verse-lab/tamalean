@@ -35,6 +35,8 @@ names are what needs the law for constants too.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Refutation.SolvedForm
 
 variable {TSig : GTermSignature}
@@ -113,7 +115,9 @@ theorem GTerm.eq_of_substFresh_eq {σ : Nat → GTerm TSig}
 
 end Tamalean.Core.Refutation.SolvedForm
 
-namespace Tamalean.Core
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
 
 /-- **The encoding of a pattern without destructors has none**: a metavariable becomes a fresh
 atom. -/
@@ -132,6 +136,10 @@ theorem GTermPattern.constructorOnly_encodeMetas {TSig : GTermSignature} (off : 
       refine ⟨h.1, fun a ha => ?_⟩
       obtain ⟨a₀, ha₀, rfl⟩ := List.mem_map.mp ha
       exact ih a₀ ha₀ (h.2 a₀ ha₀)
+
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
 
 open Refutation.SolvedForm (termConsts termConsts_func)
 
@@ -156,23 +164,42 @@ identify have two values on the built trace (`Refutation.SolvedForm.evalT_ne_of_
 mutual
 
 /-- No name, fresh or public, occurs in the pattern. -/
-@[expose] def _root_.Tamalean.Core.GTermPattern.nameFree : GTermPattern TSig → Bool
+@[expose] def _root_.Tamalean.Spec.Syntax.GTermPattern.nameFree : GTermPattern TSig → Bool
   | .metaVar _ => true
   | .fresh _ | .const _ => false
-  | .func _ args => GTermPattern.nameFreeList args
+  | .func _ args => Tamalean.Spec.Syntax.GTermPattern.nameFreeList args
 
 /-- No name occurs in any pattern of the list. -/
-@[expose] def _root_.Tamalean.Core.GTermPattern.nameFreeList : List (GTermPattern TSig) → Bool
+@[expose] def _root_.Tamalean.Spec.Syntax.GTermPattern.nameFreeList :
+    List (GTermPattern TSig) → Bool
   | [] => true
-  | p :: ps => p.nameFree && GTermPattern.nameFreeList ps
+  | p :: ps => p.nameFree && Tamalean.Spec.Syntax.GTermPattern.nameFreeList ps
 
 end
+
+end Normalization
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core Tamalean.Core.Normalization
+open Refutation.SolvedForm (termConsts termConsts_func)
+variable {TSig : GTermSignature}
 
 /-- **The equations mention no name**, fresh or public: both sides of every equation are built of
 symbols and variables only, as the equations of Diffie–Hellman, xor, multiset union and the
 destructors are.  Decided per theory. -/
 @[expose] def Equations.nameFree (E : Equations TSig) : Bool :=
   E.all fun e => e.1.nameFree && e.2.nameFree
+
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+open Refutation.SolvedForm (termConsts termConsts_func)
+namespace Normalization
+
+variable {TSig : GTermSignature}
 
 @[simp] theorem nameFreeList_eq (ps : List (GTermPattern TSig)) :
     GTermPattern.nameFreeList ps = ps.all GTermPattern.nameFree := by
@@ -237,6 +264,15 @@ theorem eval_renameAtoms (φ : Nat → GTerm TSig) (ψ : String → GTerm TSig)
       congr 1
       exact List.map_congr_left (fun a ha => ih a ha (h' a ha))
 
+end Normalization
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core Tamalean.Core.Normalization
+open Refutation.SolvedForm (termConsts termConsts_func)
+variable {TSig : GTermSignature}
+
 /-- **Equality modulo equations that mention no name is closed under renaming atoms**: an
 equation instance at the valuation `tv` becomes the instance at the renamed valuation, and the
 closure rules are congruences. -/
@@ -261,6 +297,15 @@ theorem EquationalEq.renameAtoms {E : Equations TSig} (hE : E.nameFree = true)
       exact .equation hmem _
   | nil => exact .nil
   | cons _ _ ih₁ ih₂ => exact .cons ih₁ ih₂
+
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+open Refutation.SolvedForm (termConsts termConsts_func)
+namespace Normalization
+
+variable {TSig : GTermSignature}
 
 /-- **A faithful normalizer for equations that mention no name is generic**: the renamed terms
 are equal modulo the equations, so their images under the inverse renaming, which are the two
@@ -317,7 +362,7 @@ theorem IsNormalizingFor.generic {E : Equations TSig} {N : GTerm TSig → GTerm 
 end Normalization
 
 /-- **The equations a registry's statements are about make its carrier generic** where they
-mention no name (`Normalization.Equations.nameFree`), as those of Diffie–Hellman, xor, multiset
+mention no name (`Equations.nameFree`), as those of Diffie–Hellman, xor, multiset
 union and the destructors do: the carrier decides them exactly (`LawfulCarrier.normalizing`). -/
 theorem ModuloTheory.generic {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
     [RegistryCarrier registry]

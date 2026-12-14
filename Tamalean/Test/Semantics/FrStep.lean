@@ -17,6 +17,8 @@ from the initial state, yielding a valid one-step trace whose only label is the 
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Semantics.FrStep
 
 open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK

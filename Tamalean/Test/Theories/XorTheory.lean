@@ -12,6 +12,8 @@ Xor's unit and nilpotence rules fail the freshness test (`Tamalean/Theories/Xor/
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Theories.XorTheory
 
 open Tamalean.Core Tamalean.Theories.Xor

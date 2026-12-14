@@ -16,6 +16,8 @@ slot-equality closers built on them.  The code is in `SlotClasses.lean`.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core

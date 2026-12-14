@@ -27,6 +27,8 @@ It holds on
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 open Normalization
@@ -39,12 +41,27 @@ def NormConstSubterm (nrm : GTerm TSig → GTerm TSig) : Prop :=
   ∀ f args c, (GTerm.const c).IsSubterm (nrm (.func f args)) →
     ∃ a ∈ args, (GTerm.const c).IsSubterm (nrm a)
 
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
+open Normalization
+variable {TSig : GTermSignature}
+
 /-- A public name inside an application sits inside one of its arguments. -/
 theorem GTerm.IsSubterm.const_func {c : String} {f : TSig.FunSym} {args : List (GTerm TSig)}
     (h : (GTerm.const c).IsSubterm (.func f args)) :
     ∃ a ∈ args, (GTerm.const c).IsSubterm a := by
   cases h with
   | func ha hsub => exact ⟨_, ha, hsub⟩
+
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+open Normalization
+variable {TSig : GTermSignature}
 
 /-- **The closed form**: for a normalizer that fixes the atoms, a public name of `nrm t` is one of
 `t`. -/

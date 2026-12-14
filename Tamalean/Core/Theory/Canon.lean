@@ -25,6 +25,8 @@ generically in the constructor `nm`, together with what follows from it:
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Normalization
 
 variable {TSig : GTermSignature}

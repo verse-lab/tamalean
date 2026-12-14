@@ -30,6 +30,8 @@ Booleans that read it.
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 open Normalization

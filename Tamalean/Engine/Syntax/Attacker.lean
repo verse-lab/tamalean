@@ -56,9 +56,13 @@ The function-dependent capabilities are generic as well:
 
 @[expose] public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 namespace AttackerRules
+
+open Tamalean.Spec.Syntax.AttackerRules
 
 variable (Sig : GProtocolSignature)
 

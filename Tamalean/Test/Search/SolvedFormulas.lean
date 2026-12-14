@@ -58,6 +58,8 @@ of `Pub` at `A'` falsifies the lemma, and `certify` reports it.
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Search.SolvedFormulas
 
 tamarin_theory_file "../Spthy/spthy/solved_universal.spthy"

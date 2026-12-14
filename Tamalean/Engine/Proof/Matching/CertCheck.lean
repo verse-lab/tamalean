@@ -21,6 +21,8 @@ The proofs about these definitions are in `CertCheckSound.lean`.
 
 @[expose] public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}
@@ -91,6 +93,13 @@ def GRuleRegistry.groundedCert (registry : GRuleRegistry Sig) [RegistryCarrier r
 `GTermPattern.argwiseAlongCert`: every function symbol occurring in the pattern satisfies
 `argwise`; metavariables and atoms pass.  `concreteNormal` adds the atom side, decided on the
 carrier. -/
+
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
 
 namespace GTermPattern
 
@@ -168,6 +177,12 @@ def sameHead : GActionPattern Sig → GActionPattern Sig → Bool
   | _, _ => false
 
 end GActionPattern
+
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
 
 /-- **Registry side, actions**: every rule action with the query's head is in the
 pattern-local class.  Only those can emit an instance of the query, and the emitter's

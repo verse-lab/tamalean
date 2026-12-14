@@ -30,6 +30,8 @@ the normal form has the value of `l · r⁻¹`.  So `l · r⁻¹` is `xᵍ · Π
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 /-! ## The classes of terms with one normal form -/

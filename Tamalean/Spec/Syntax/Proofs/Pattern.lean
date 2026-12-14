@@ -14,7 +14,7 @@ only: a reader of the specification need not read this file.
 
 @[expose] public section
 
-namespace Tamalean.Core
+namespace Tamalean.Spec.Syntax
 
 namespace GTermPattern
 
@@ -78,4 +78,4 @@ namespace GFactPattern
 
 end GFactPattern
 
-end Tamalean.Core
+end Tamalean.Spec.Syntax

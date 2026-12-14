@@ -48,6 +48,8 @@ closable that is not a theorem.
 
 public meta section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Refutation.Leaf
 
 open Lean Lean.Meta Lean.Elab Lean.Elab.Tactic

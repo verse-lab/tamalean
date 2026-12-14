@@ -45,6 +45,8 @@ first packages (pairing, fresh names, the merges) can reuse them.
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}

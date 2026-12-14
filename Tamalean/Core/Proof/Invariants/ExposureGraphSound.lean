@@ -75,6 +75,8 @@ frontend registers the sources for every model over such a theory
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Exposure
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Core.KnowledgeInvariant

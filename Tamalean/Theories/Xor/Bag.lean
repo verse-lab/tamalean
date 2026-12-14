@@ -26,6 +26,8 @@ forms by case analysis on summands (`Tamalean/Examples/Xor/AgreementTag.lean`). 
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Theories.Xor
 
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Sorted Tamalean.Core.Spine

@@ -233,6 +233,7 @@ cases of `pub` and `gen_fresh`, which are contradictory, and the construction by
 @[expose] public section
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Spec Tamalean.Spec.Syntax
 
 namespace Tamalean.Test.Sources.SourceCases
 

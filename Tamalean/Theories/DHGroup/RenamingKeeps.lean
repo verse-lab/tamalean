@@ -37,8 +37,11 @@ identity; it is not needed there, as no table of the carrier has a normal-form p
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Theories.DHGroup
 
+open Tamalean.Spec.Syntax.Theories.DHGroup
 open Tamalean.Core Tamalean.Core.Normalization
 open Tamalean.Core.Refutation.SolvedForm (termConsts termConsts_func)
 

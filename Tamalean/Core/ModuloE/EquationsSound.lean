@@ -11,8 +11,11 @@ code they are about is in `Equations.lean`.
 
 public section
 
-namespace Tamalean.Core.Normalization
+open Tamalean.Spec Tamalean.Spec.Syntax
 
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
 variable {TSig : GTermSignature}
 
 /-! ## Equational theories and their closure -/
@@ -32,4 +35,4 @@ theorem EquationalEq.mono {E E' : Equations TSig} (hsub : E ⊆ E') {s t : GTerm
   | nil => exact .nil
   | cons _ _ ih₁ ih₂ => exact .cons ih₁ ih₂
 
-end Tamalean.Core.Normalization
+end Tamalean.Spec.Syntax

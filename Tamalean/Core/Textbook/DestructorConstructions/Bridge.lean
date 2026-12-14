@@ -44,8 +44,11 @@ builtin meets it once the builtin's law for the swap is proved.
 
 public section
 
-namespace Tamalean.Core
+open Tamalean.Spec Tamalean.Spec.Syntax
 
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
 variable {Sig : GProtocolSignature}
 
 /-! ## The concrete terms of a constructor-only formula -/
@@ -75,6 +78,12 @@ theorem TraceFormula.concretes_constructorOnly :
       · exact ih₁ h.1 t ht
       · exact ih₂ h.2 t ht
 
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+
 namespace DestructorConstructions
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {φ : TraceFormula Sig}
@@ -98,6 +107,13 @@ theorem exists_simulating_trace (hr : Requirements registry) (hφ : φ.stuckInva
 end DestructorConstructions
 
 /-! ## The bridge, over normalized traces -/
+
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
 
 namespace TraceFormula
 
@@ -135,6 +151,12 @@ theorem sat_withDestructorConstructions_iff
   ⟨sat_of_sat_withDestructorConstructions hr hφ, sat_withDestructorConstructions_of_sat⟩
 
 end TraceFormula
+
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
 
 /-! ## The bridge, modulo the equations -/
 

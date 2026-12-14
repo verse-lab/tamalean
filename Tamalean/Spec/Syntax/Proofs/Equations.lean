@@ -13,11 +13,7 @@ this.  Proofs only: a reader of the specification need not read this file.
 
 @[expose] public section
 
-namespace Tamalean.Core
-
-open Normalization
-
-namespace Normalization
+namespace Tamalean.Spec.Syntax
 
 /-- Pointwise `E`-equality is reflexive. -/
 theorem EquationalEqList.reflList {TSig : GTermSignature} {E : Equations TSig} :
@@ -46,8 +42,6 @@ theorem EquationalEqList.transList {TSig : GTermSignature} {E : Equations TSig}
       | cons hab hrest =>
           cases h₂ with
           | cons hbc hrest' => exact .cons (hab.trans hbc) (ih hrest hrest')
-
-end Normalization
 
 protected theorem GFact.EqModE.refl {Sig : GProtocolSignature}
     {E : Equations Sig.toGTermSignature} : ∀ f : GFact Sig, GFact.EqModE E f f
@@ -111,4 +105,4 @@ protected theorem GAction.EqModE.trans {Sig : GProtocolSignature}
   | .KU h₁, .KU h₂ => .KU (h₁.trans h₂)
   | .ProtoAction a h₁, .ProtoAction _ h₂ => .ProtoAction a (h₁.transList h₂)
 
-end Tamalean.Core
+end Tamalean.Spec.Syntax

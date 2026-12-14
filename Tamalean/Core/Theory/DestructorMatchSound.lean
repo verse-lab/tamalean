@@ -11,6 +11,8 @@ The soundness and completeness of destructor matching.  The code they are about 
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 variable {TSig : GTermSignature}

@@ -12,6 +12,8 @@ A counterexample for `Tamalean/Core/Normalized/DestructorFreeSound.lean`.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Semantics.CollapseCounterexample
 
 open Tamalean.Core

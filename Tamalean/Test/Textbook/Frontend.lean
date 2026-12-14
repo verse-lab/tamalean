@@ -328,6 +328,8 @@ checks what the frontend states, and what follows for the lemmas of the examples
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Textbook.Frontend
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.Interactive

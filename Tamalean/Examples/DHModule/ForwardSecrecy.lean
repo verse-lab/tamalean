@@ -50,6 +50,8 @@ available, and the invariant states their effect for this goal.
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Examples.DHModule.ForwardSecrecy
 
 open Tamalean.Core Tamalean.Core.InvariantCover Tamalean.Core.Refutation.Leaf

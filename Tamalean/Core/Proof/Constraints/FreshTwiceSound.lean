@@ -21,6 +21,8 @@ different rules that take one name.  The code it is about is in `FreshTwice.lean
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core

@@ -36,8 +36,11 @@ emits for a model; each lemma starts its pattern with the fact, so it fires only
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Theories.DHGroup
 
+open Tamalean.Spec.Syntax.Theories.DHGroup
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Refutation.Leaf
 open Tamalean.Theories.DHMonoid (expTop expTop_other expTop_one expTop_neutral expTop_exp)
 

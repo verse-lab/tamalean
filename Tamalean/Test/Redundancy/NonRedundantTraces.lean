@@ -284,6 +284,8 @@ What is checked here:
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Redundancy.NonRedundantTraces
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

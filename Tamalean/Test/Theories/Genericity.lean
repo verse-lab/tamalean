@@ -35,6 +35,8 @@ values have two normal forms, since genericity reflects the equality back to the
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Theories.Genericity
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker

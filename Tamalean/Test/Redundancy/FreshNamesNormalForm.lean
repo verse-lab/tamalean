@@ -32,6 +32,7 @@ destructor.
 @[expose] public section
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Spec Tamalean.Spec.Syntax
 
 namespace Tamalean.Test.Redundancy.FreshNamesNormalForm
 

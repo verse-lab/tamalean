@@ -124,6 +124,8 @@ checker and the solver build against them.
 
 public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Refutation
 
 variable {Sig : GProtocolSignature}

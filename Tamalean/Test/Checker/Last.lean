@@ -34,6 +34,7 @@ with its rules for the nodes, each of the following is decided by the kernel:
 open Tamalean.Core Tamalean.Core.Refutation.Checker
 open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
 open Tamalean.Examples.Minimal.Pattern
+open Tamalean.Spec Tamalean.Spec.Syntax
 
 namespace Tamalean.Test.Checker.Last
 

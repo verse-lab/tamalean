@@ -44,6 +44,8 @@ The definitions it is about are in `TheoryExposure.lean`.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Exposure
 
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.InvariantCover

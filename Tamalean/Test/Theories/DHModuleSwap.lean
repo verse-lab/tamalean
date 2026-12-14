@@ -18,6 +18,8 @@ The law is public (`SwapLaw.lean`); its proof's `Swap.lean`, which brings Mathli
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Theories.DHModuleSwap
 
 open Tamalean.Core

@@ -25,6 +25,8 @@ those (`ReusableLemma.Holds.holdsOn`).
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 open Refutation.Checker

@@ -36,6 +36,7 @@ builtin, and operators used without their builtin.
 @[expose] public section
 
 open Tamalean.Core Tamalean.Core.Frontend
+open Tamalean.Spec Tamalean.Spec.Syntax
 
 namespace Tamalean.Test.Frontend.Builtins
 

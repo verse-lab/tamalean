@@ -37,6 +37,8 @@ The two counting closers (`Checker.groupConflict`, `Checker.atomConflict`,
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Checker.GroupOccurs
 
 open Tamalean.Core.Frontend

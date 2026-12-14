@@ -51,6 +51,8 @@ still hold, when the renaming fixes the normal forms of the rule's concrete term
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 /-! ## Stand-in names -/
@@ -105,6 +107,12 @@ theorem le_sum_of_mem_nat {l : List Nat} {a : Nat} (h : a ∈ l) : a ≤ l.sum :
         omega
 
 /-! ## Bounds on the constants of terms, patterns and rules -/
+
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
 
 section Bounds
 
@@ -460,6 +468,10 @@ theorem GProtocolRule.concretes_constructorOnly (hco : r.constructorOnly = true)
 
 end Concretes
 
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
 /-! ## Carriers whose equations at constructors are ground or a theory's -/
 
 section Carrier
@@ -684,6 +696,15 @@ structure GTheory.StuckList (T : GTheory Sig) (L : List Sig.GTerm) : Prop where
   heads : GTerm.StuckHeads L
   normal : ∀ u ∈ L, T.normTerm u = u
 
+end Renaming
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
+section Renaming
+variable {Sig : GProtocolSignature}
+
 /-- **Every destructor application reachable through constructors is normal**: the terms the
 swap's commutation with normalization is proved for. -/
 inductive GTerm.CtorNormal (T : GTheory Sig) : Sig.GTerm → Prop
@@ -821,6 +842,16 @@ theorem GTerm.swapNorm_of_normal {t : Sig.GTerm} (h : T.normTerm t = t) :
     GTerm.swapNorm T L N t = T.normTerm (GTerm.swapStuck L N t) := by
   simp [GTerm.swapNorm, h]
 
+end Renaming
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+section Renaming
+
+variable {Sig : GProtocolSignature}
+variable {T : GTheory Sig} {Th : Sig.FunSym → Bool} {G : List (GRewriteRule Sig.toGTermSignature)}
+  {L : List Sig.GTerm} {N : Nat}
+
 /-- **The swap is a renaming of normal forms** (`NormalRenaming`), the interface of the formula
 side of the bridge, once followed by normalization: an involution, since normalizing before the
 swap changes nothing (`GTerm.swapStuck_normTerm`), and it commutes with normalization at every
@@ -856,6 +887,17 @@ constants. -/
     (N : Nat) (hb : GroundBounded G N) : (hc.renaming hL N hb).ren = GTerm.swapNorm T L N := rfl
 
 /-! ### What the renaming does -/
+
+end Renaming
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
+section Renaming
+variable {Sig : GProtocolSignature}
+variable {T : GTheory Sig} {Th : Sig.FunSym → Bool} {G : List (GRewriteRule Sig.toGTermSignature)}
+  {L : List Sig.GTerm} {N : Nat}
 
 /-- A stuck term of the list becomes its stand-in. -/
 theorem GTerm.swapNorm_of_mem (hc : T.SwapLaw Th G) (hL : T.StuckList L) {u : Sig.GTerm}
@@ -943,4 +985,4 @@ theorem GTermCondition.evalT_rename (c : GTermCondition Sig.toGTermSignature)
 
 end Steps
 
-end Tamalean.Core
+end Tamalean.Spec.Syntax

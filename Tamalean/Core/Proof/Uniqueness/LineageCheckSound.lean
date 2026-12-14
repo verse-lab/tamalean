@@ -41,6 +41,8 @@ The definitions it is about are in `LineageCheck.lean`.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}
@@ -53,6 +55,13 @@ theorem GRuleRegistry.grounded_of_groundedB {registry : GRuleRegistry Sig}
     GRuleRegistry.constructorOnly_of_flag h.2⟩
 
 /-! ### Evaluation transfers along a change of valuation the normalizer cannot see -/
+
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
 
 theorem GFactPattern.evalT_congr_normTerm (T : GTheory Sig) (F : GFactPattern Sig)
     {ρ₁ ρ₂ : Sig.TermValuation}
@@ -166,6 +175,12 @@ theorem GActionPattern.evalT_eq_eval_normTv (T : GTheory Sig)
   refine hstr.reflectsAtMetas q hqco tv (hdf _ ?_) m hmq
   rw [GActionPattern.terms_evalT]
   exact List.mem_map.mpr ⟨q, hq, rfl⟩
+
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
 
 /-- **Source side.**  Variable origination pins every meta of a rule's conclusion or
 action to a premise or to a `~`/`$` side condition, and both are destructor-free at a

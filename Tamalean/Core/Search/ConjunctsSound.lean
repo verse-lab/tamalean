@@ -19,6 +19,8 @@ conjuncts through these theorems (`conjunctGoals?`).
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Refutation.Induction
 
 open Tamalean.Core Refutation.Checker Refutation.Seed

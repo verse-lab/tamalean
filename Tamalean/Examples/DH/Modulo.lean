@@ -11,7 +11,7 @@ meta import Tamalean.Core.Normalized.QuotientTransfer
 `Model.lean` reads every equation of `dh.spthy`:
 
 * Tamarin's `diffie-hellman` builtin: AC multiplication of exponents together with
-  Lankford's thirteen rules (`Tamalean.Theories.DHGroup.eqs`);
+  Lankford's thirteen rules (`Tamalean.Spec.Syntax.Theories.DHGroup.eqs`);
 * the six destructor equations `extract(sign(m, k)) = m` and `exᵢ(format(…)) = xᵢ`, and implicit
   pairing's two;
 * the ground equation `verify(sign(m, k), pk(k)) = true`.
@@ -40,6 +40,8 @@ without the ground equation (`withoutGround_not_faithful`).
 -/
 
 public section
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Examples.DH.Modulo
 
 open Tamalean.Core Tamalean.Examples.DH.Dh
@@ -47,7 +49,7 @@ open Tamalean.Core Tamalean.Examples.DH.Dh
 /-! ## The equational theory the statements mention -/
 
 /-- The symbols of Tamarin's DH theory, as this model names them. -/
-@[expose] def dhSyms : Tamalean.Theories.DHGroup.Symbols protocolSig.toGTermSignature :=
+@[expose] def dhSyms : Tamalean.Spec.Syntax.Theories.DHGroup.Symbols protocolSig.toGTermSignature :=
   ⟨Fun.exp, Fun.mult, Fun.inv, Fun.one, Fun.DH_neutral, by decide⟩
 
 /-- **The equational theory the statements below mention**: all of `dh.spthy`'s.  That is
@@ -55,13 +57,13 @@ Tamarin's `diffie-hellman` (AC multiplication of exponents together with Lankfor
 rules), the model's six destructor equations, and the ground equation
 `verify(sign(m, k), pk(k)) = true`.  The model's equations are one layer over the group
 (`RTheory.withDestructors`), and one certificate covers their union. -/
-abbrev dhE : Normalization.Equations protocolSig.toGTermSignature :=
+abbrev dhE : Equations protocolSig.toGTermSignature :=
   rtheory.equations
 
 /-- `dhE` is Tamarin's own DH theory, the model's six destructor equations, and the ground
 equation. -/
 theorem dhE_eq :
-    dhE = Tamalean.Theories.DHGroup.eqs dhSyms ++ destructors.equations ++
+    dhE = Tamalean.Spec.Syntax.Theories.DHGroup.eqs dhSyms ++ destructors.equations ++
       groundRules.equations := by
   show rtheory.equations = _
   rw [List.append_assoc]
@@ -172,7 +174,7 @@ theorem free_not_faithful :
   intro h
   have hmem : ((.func Fun.exp [.metaVar ⟨0⟩, .func Fun.one []], .metaVar ⟨0⟩) :
       protocolSig.GTermPattern × protocolSig.GTermPattern) ∈ dhE := by decide
-  have heq := (h _ _).mp (Normalization.EquationalEq.equation hmem unitValuation)
+  have heq := (h _ _).mp (EquationalEq.equation hmem unitValuation)
   exact absurd heq (by decide)
 
 /-- **The model's theory without its ground equation**: Tamarin's DH group with the layer of the
@@ -189,7 +191,7 @@ equation, and statements over a carrier without it would not be statements modul
 theorem withoutGround_not_faithful :
     ¬ Normalization.IsNormalizingFor dhE (GTheory.ofRTheory withoutGround).normTerm := by
   intro h
-  have heq := (h _ _).mp (Normalization.EquationalEq.equation verifyEq_mem
+  have heq := (h _ _).mp (EquationalEq.equation verifyEq_mem
     (fun x => .fresh x.val))
   exact absurd heq (by decide)
 

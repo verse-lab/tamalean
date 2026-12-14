@@ -46,6 +46,8 @@ criterion concludes; its counterpart has `KU(~h^~y)`.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
@@ -179,6 +181,20 @@ term no step of `acc` concluded `KU` of. -/
     if kuConcludedIn acc (registry.theory.normTerm (p.eval st.valuation)) then none
     else some (coerceStep registry (registry.theory.normTerm (p.eval st.valuation)))
 
+end Answer
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
+open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
+open Tamalean.Core.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff
+  destruction? destruction?_spec readsKD readsKD_of_mem kuArg? kuArg?_eq_some coverRule?
+  coverRule?_spec covers_spec walkFuel not_kd_of_readsKD_false)
+variable {Sig : GProtocolSignature}
+section Answer
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+
 /-- **A pattern is at least as large as each pattern that occurs in it.** -/
 theorem GTermPattern.sizeOf_le_of_occursIn {TSig : GTermSignature} {sub : GTermPattern TSig} :
     ∀ p : GTermPattern TSig, sub.occursIn p = true → sizeOf sub ≤ sizeOf p := by
@@ -217,6 +233,20 @@ theorem GTermPattern.sizeOf_le_of_occursIn {TSig : GTermSignature} {sub : GTermP
               rw [GTermPattern.func.sizeOf_spec]
               omega
             · exact ihps (fun r hr => hsub r (by simp [hr])) h
+
+end Answer
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
+open Tamalean.Core.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff
+  destruction? destruction?_spec readsKD readsKD_of_mem kuArg? kuArg?_eq_some coverRule?
+  coverRule?_spec covers_spec walkFuel not_kd_of_readsKD_false)
+variable {Sig : GProtocolSignature}
+section Answer
+
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 
 /-- **The rule a destruction is moved onto**, when the new run has its carrier only as `KU`:
 the walk down the carrier (`walkOk`), from the `KD` premise `p` with the `KU` premises `keys`,

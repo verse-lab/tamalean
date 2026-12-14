@@ -34,6 +34,8 @@ entries (`source_table` proves each entry's check by reflexivity, whatever the o
 decides the `example`s below.
 -/
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 -- every proof of the file is checked by compiled code (module documentation)
 set_option tamalean.check "native"
 

@@ -36,6 +36,8 @@ Through `tamarin-prover` 1.12.0, all wellformedness checks succeed on these file
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Frontend.Restating
 
 open Tamalean.Core

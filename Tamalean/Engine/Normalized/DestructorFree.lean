@@ -25,8 +25,11 @@ The proofs about these definitions are in `DestructorFreeSound.lean`.
 
 @[expose] public section
 
-namespace Tamalean.Core
+open Tamalean.Spec.Syntax
 
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
 variable {TSig : GTermSignature} {Sig : GProtocolSignature}
 
 -- ============================================================================
@@ -75,12 +78,12 @@ def grounded (rule : GProtocolRule Sig) : Bool :=
 
 end GProtocolRule
 
-end Tamalean.Core
+end Tamalean.Spec.Syntax
 
-namespace Tamalean.Core
+namespace Tamalean.Spec.Syntax
 
+open Tamalean.Core
 variable {Sig : GProtocolSignature}
-
 variable {TSig : GTermSignature}
 
 /-! ### Fact and action levels: the carrier is the identity on constructor-only facts -/
@@ -95,4 +98,4 @@ def GAction.constructorOnly : GAction Sig → Bool
   | .Fresh t | .K t | .KU t => t.constructorOnly
   | .ProtoAction _ args => args.all GTerm.constructorOnly
 
-end Tamalean.Core
+end Tamalean.Spec.Syntax

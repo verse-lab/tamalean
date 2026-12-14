@@ -48,6 +48,8 @@ theory in which `Send` puts `'g'^~x` in a `Msg` that `Recv` reads as `Msg(X)`:
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Checker.Substitute
 
 open Tamalean.Core.Frontend

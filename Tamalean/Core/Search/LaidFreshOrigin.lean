@@ -33,6 +33,8 @@ name (`nameCollapsePairB`): over Diffie–Hellman, `exp(exp(~n, c), inv(c))` fro
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Witness
 
 variable {Sig : GProtocolSignature}

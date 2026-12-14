@@ -55,6 +55,8 @@ The definitions it is about are in `RedundancyPatterns.lean`.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 open Refutation.Checker

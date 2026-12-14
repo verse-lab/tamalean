@@ -49,6 +49,8 @@ tactic are `RefutationGraph`'s, which the search's dead-end reports use too.
 
 public meta section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Refutation.Interactive.Visualize
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

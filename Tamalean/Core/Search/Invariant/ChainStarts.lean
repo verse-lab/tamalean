@@ -26,6 +26,8 @@ rewrites keep a chain and a node's rule (`LocalInv.Rewrites.of_shape`).
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

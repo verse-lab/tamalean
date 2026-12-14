@@ -89,6 +89,8 @@ Then, criterion by criterion:
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Witness
 
 variable {Sig : GProtocolSignature}

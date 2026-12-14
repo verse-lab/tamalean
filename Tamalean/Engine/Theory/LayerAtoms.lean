@@ -13,6 +13,8 @@ theory's normalizer can bring to the root.  The proofs about these definitions a
 
 @[expose] public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 open Tamalean.Core.Normalization

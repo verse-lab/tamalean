@@ -29,6 +29,8 @@ from which the pair projections reach the secret (`Reach`):
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Attacker.UnionGap.Before
 
 open Tamalean.Core Tamalean.Core.KnowledgeInvariant

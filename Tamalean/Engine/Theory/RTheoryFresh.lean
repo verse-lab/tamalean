@@ -15,8 +15,11 @@ import Tamalean.Engine.Theory.NormalizationSpec
 
 @[expose] public section
 
-namespace Tamalean.Core
+open Tamalean.Spec.Syntax
 
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
 open Tamalean.Core.Normalization
 
 /-! ## Part 2 — deriving the hypothesis from a decidable syntactic test
@@ -35,8 +38,18 @@ def GTermPattern.neverFresh {TSig : GTermSignature} : GTermPattern TSig → Bool
   | .metaVar _ | .fresh _ => false
   | .const _ | .func _ _ => true
 
-namespace Normalization
+end Tamalean.Spec.Syntax
 
+namespace Tamalean.Core
+
+open Tamalean.Core.Normalization
+
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core Tamalean.Core.Normalization
+open Tamalean.Core.Normalization
 variable {TSig : GTermSignature}
 
 /-- **The decidable condition**: no equation of the theory has a side that can be a fresh
@@ -45,7 +58,11 @@ any concrete rule set.) -/
 def Equations.noFreshCollapse (E : Equations TSig) : Bool :=
   E.all fun e => e.1.neverFresh && e.2.neverFresh
 
-end Normalization
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+open Tamalean.Core.Normalization
 
 /-! ### The case the migration is for: AC builtins and no user equations
 

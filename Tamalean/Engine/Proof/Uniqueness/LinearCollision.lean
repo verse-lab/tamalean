@@ -31,6 +31,8 @@ forms (`factChainToFrFast`, `findChainCollisionFast`) return the plain searches'
 
 public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}

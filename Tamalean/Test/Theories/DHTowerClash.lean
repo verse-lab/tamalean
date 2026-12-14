@@ -32,6 +32,8 @@ What is checked here:
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Theories.DHTowerClash
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Examples.DH
@@ -99,7 +101,7 @@ private def stepCases (q : P) : Option (List String) :=
 /-! ## Axioms -/
 
 /--
-info: 'Tamalean.Core.GTermPattern.towerApart_sound' depends on axioms: [propext, Classical.choice]
+info: 'Tamalean.Spec.Syntax.GTermPattern.towerApart_sound' depends on axioms: [propext, Classical.choice]
 -/
 #guard_msgs in
 #print axioms GTermPattern.towerApart_sound

@@ -20,6 +20,8 @@ of the case realizes the context.  The code it is about is in `SubstituteSlot.le
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core

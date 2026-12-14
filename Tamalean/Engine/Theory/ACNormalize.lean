@@ -38,6 +38,8 @@ recursion does not reduce in the kernel.
 
 @[expose] public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.AC
 
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
@@ -77,11 +79,12 @@ def acSpec₁ (f : TSig.FunSym) : ACSpec TSig where
   decls_nodup := by simp
 
 /-- One AC symbol's specification denotes `AC.equations`. -/
-theorem acSpec₁_equations (f : TSig.FunSym) : (acSpec₁ f).equations = AC.equations f := rfl
+theorem acSpec₁_equations (f : TSig.FunSym) :
+    (acSpec₁ f).equations = Theories.AC.equations f := rfl
 
 /-- `AC.equations` is the reordering equation, then commutativity. -/
 theorem equations_eq_swapEq (f : TSig.FunSym) :
-    AC.equations f = Spine.swapEq f ++
+    Theories.AC.equations f = Spine.swapEq f ++
       [((.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩] : GTermPattern TSig),
         (.func f [.metaVar ⟨1⟩, .metaVar ⟨0⟩] : GTermPattern TSig))] := rfl
 
@@ -131,6 +134,7 @@ end Tamalean.Core.AC
 
 namespace Tamalean.Theories.Multiset
 
+open Tamalean.Spec.Syntax.Theories.Multiset
 open Tamalean.Core
 
 /-- Two records are equal when their symbols are. -/

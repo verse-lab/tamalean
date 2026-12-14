@@ -44,6 +44,8 @@ registry (`MergeFacts`), and that `pub` is no construction.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}

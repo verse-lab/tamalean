@@ -22,6 +22,8 @@ and the whole file failed to read.  The reader decides it with the kernel
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Spthy
 
 tamarin_theory_file "spthy/arpki_reg_ver_a2.spthy"

@@ -24,6 +24,8 @@ destructor equations and its ground equation on top.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Semantics.DHNormalization
 
 open Tamalean.Core Tamalean.Examples.DH.Dh

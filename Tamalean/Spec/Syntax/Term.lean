@@ -10,7 +10,7 @@ which sort a term has.
 
 @[expose] public section
 
-namespace Tamalean.Core
+namespace Tamalean.Spec.Syntax
 
 /-- A protocol's function vocabulary: function symbols with arities.
 `FunSym` is typically a small enum defined by the protocol author. -/
@@ -49,4 +49,4 @@ def GTerm.IsConst {TSig : GTermSignature} : GTerm TSig → Prop
   | .const _ => True
   | _ => False
 
-end Tamalean.Core
+end Tamalean.Spec.Syntax

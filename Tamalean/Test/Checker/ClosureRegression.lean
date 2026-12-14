@@ -42,6 +42,8 @@ Nothing here depends on a protocol: the signature has just `sign/2` and `extract
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Checker.ClosureRegression
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Core.Normalization

@@ -46,6 +46,8 @@ the folder of every proof that rests on Lean's compiler; what this file emits th
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Examples.Native
 
 tamarin_theory_file "wireguard.spthy" restating_non_redundant [sources]

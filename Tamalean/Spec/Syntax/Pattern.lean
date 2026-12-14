@@ -21,7 +21,7 @@ nor `decide` can evaluate, and rule validity is checked by `rfl`.
 
 @[expose] public section
 
-namespace Tamalean.Core
+namespace Tamalean.Spec.Syntax
 
 /-- Opaque ID for term meta variables.  A distinct type (not `Nat`) to prevent
 mix-ups with trace-step indices and their meta variables. -/
@@ -119,12 +119,12 @@ end GTermPattern
 /-- The term patterns over a signature, `Sig.GTermPattern`: dot notation finds it for a term, an
 action and a protocol signature alike. -/
 abbrev GTermSignature.GTermPattern (TSig : GTermSignature) : Type :=
-  Tamalean.Core.GTermPattern TSig
+  Tamalean.Spec.Syntax.GTermPattern TSig
 
 /-- The term valuations over a signature, `Sig.TermValuation`: dot notation finds it for a term,
 an action and a protocol signature alike. -/
 abbrev GTermSignature.TermValuation (TSig : GTermSignature) : Type :=
-  Tamalean.Core.TermValuation TSig
+  Tamalean.Spec.Syntax.TermValuation TSig
 
 /-- A fact with pattern arguments: mirrors `GFact`. -/
 inductive GFactPattern (Sig : GProtocolSignature) where
@@ -219,4 +219,4 @@ def constructorOnly {Sig : GActionSignature} : GActionPattern Sig → Bool
 
 end GActionPattern
 
-end Tamalean.Core
+end Tamalean.Spec.Syntax

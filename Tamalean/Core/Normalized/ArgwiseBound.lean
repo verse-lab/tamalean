@@ -34,10 +34,12 @@ earlier step, which consumed its `Fr` (`fresh_drawn`).
 
 @[expose] public section
 
-namespace Tamalean.Core
+open Tamalean.Spec Tamalean.Spec.Syntax
 
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
 open Normalization
-
 variable {TSig : GTermSignature} {Sig : GProtocolSignature}
 
 /-! ## The walk -/
@@ -117,6 +119,13 @@ theorem mem_publicMetas {r : GProtocolRule Sig} {m : TermMetaId} (h : m ∈ r.pu
       simp at hsome
 
 end GProtocolRule
+
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+open Normalization
+variable {TSig : GTermSignature} {Sig : GProtocolSignature}
 
 /-- **What a step keeps**: the normal form of a subterm its premises keep below argument-wise
 symbols, or below the carrier's union, has every property of a premise's term that is closed under

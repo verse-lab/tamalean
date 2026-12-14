@@ -30,6 +30,8 @@ The definitions it is about are in `RTheoryFresh.lean`.
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 open Tamalean.Core.Normalization
@@ -86,7 +88,7 @@ theorem ofRTheoryFresh_clashTerm :
 
 /-- …so the carrier still represents precisely the equation closure of the whole theory. -/
 theorem ofRTheoryFresh_termEq_iff (s t : Sig.GTerm) :
-    (ofRTheoryFresh R hfs).TermEq s t ↔ Normalization.EquationalEq R.equations s t :=
+    (ofRTheoryFresh R hfs).TermEq s t ↔ EquationalEq R.equations s t :=
   ofRTheory_termEq_iff R s t
 
 end AgreesWithOfRTheory
@@ -124,6 +126,13 @@ equate a fresh atom with anything: the congruence rule only ever relates two
 `func`-headed terms, and the equation rule relates two instances that are, by the test,
 never fresh.  So the test is on the equations alone. -/
 
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core
+open Tamalean.Core.Normalization
+
 theorem GTermPattern.neverFresh_sound {TSig : GTermSignature} {p : GTermPattern TSig}
     (h : p.neverFresh = true) (tv : TermValuation TSig) : ¬ (p.eval tv).IsFresh := by
   cases p with
@@ -131,8 +140,18 @@ theorem GTermPattern.neverFresh_sound {TSig : GTermSignature} {p : GTermPattern 
   | const c => simp [GTerm.IsFresh]
   | func f args => simp [GTermPattern.eval, GTerm.IsFresh]
 
-namespace Normalization
+end Tamalean.Spec.Syntax
 
+namespace Tamalean.Core
+
+open Tamalean.Core.Normalization
+
+end Tamalean.Core
+
+namespace Tamalean.Spec.Syntax
+
+open Tamalean.Core Tamalean.Core.Normalization
+open Tamalean.Core.Normalization
 variable {TSig : GTermSignature}
 
 @[simp] theorem Equations.noFreshCollapse_nil :
@@ -163,6 +182,15 @@ theorem EquationalEq.isFresh_iff {E : Equations TSig} (hE : E.noFreshCollapse = 
         (GTermPattern.neverFresh_sound hr tv)
   | nil => trivial
   | cons _ _ _ _ => trivial
+
+end Tamalean.Spec.Syntax
+
+namespace Tamalean.Core
+
+open Tamalean.Core.Normalization
+namespace Normalization
+
+variable {TSig : GTermSignature}
 
 /-- Hence any certified normalizer for such a theory satisfies the **strong** freshness
 law.  Only `SoundNormalizer` is needed — faithfulness plays no part. -/

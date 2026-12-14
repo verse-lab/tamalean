@@ -40,6 +40,8 @@ structure whose variable takes the rest of an xor by AC matching.
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Reuse.LemmasXor
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Examples.Xor Tamalean.Examples.Xor.LAK06

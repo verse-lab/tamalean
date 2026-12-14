@@ -48,8 +48,11 @@ through the table of heads, whose open positions are the accessible ones
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Theories.DHGroup
 
+open Tamalean.Spec.Syntax.Theories.DHGroup
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Refutation.Checker
 open Tamalean.Core.DeconstructionFirst (destruction? destruction?_spec)
 open Tamalean.Theories.Xor (encode)

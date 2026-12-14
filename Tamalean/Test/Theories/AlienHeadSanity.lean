@@ -22,6 +22,8 @@ theories: core keeps the engine only, and the theories are its clients.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Theories.AlienHeadSanity
 
 open Tamalean.Core
@@ -48,7 +50,7 @@ example {TSig : GTermSignature} (xr zr : TSig.FunSym) (D : DestructorRules TSig)
   withDestructors_opaque_occurs _ _ _ _
 
 /-- Tamarin's full DH theory plus the model's destructors. -/
-example {TSig : GTermSignature} (S : Tamalean.Theories.DHGroup.Symbols TSig)
+example {TSig : GTermSignature} (S : Tamalean.Spec.Syntax.Theories.DHGroup.Symbols TSig)
     (D : DestructorRules TSig)
     (hd : D.DisjointFrom (Tamalean.Theories.DHGroup.rtheory S)) :
     NormOpaqueOccurs
@@ -60,7 +62,7 @@ example {TSig : GTermSignature} (S : Tamalean.Theories.DHGroup.Symbols TSig)
   withDestructors_opaque_occurs _ _ _ _
 
 /-- The module over the exponent ring plus the model's destructors. -/
-example {TSig : GTermSignature} (S : Tamalean.Theories.DHModule.Symbols TSig)
+example {TSig : GTermSignature} (S : Tamalean.Spec.Syntax.Theories.DHModule.Symbols TSig)
     (D : DestructorRules TSig)
     (hd : D.DisjointFrom (Tamalean.Theories.DHModule.rtheory S)) :
     NormOpaqueOccurs

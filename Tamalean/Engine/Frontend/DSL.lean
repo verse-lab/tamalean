@@ -98,6 +98,8 @@ dot notation, resolved against the protocol's symbol types):
 
 public meta section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 open Lean

@@ -70,8 +70,11 @@ paper's definition, so that a product there exposes no factor.
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Theories.DHGroup
 
+open Tamalean.Spec.Syntax.Theories.DHGroup
 open Tamalean.Core
 
 variable {TSig : GTermSignature} {Sig : GProtocolSignature}

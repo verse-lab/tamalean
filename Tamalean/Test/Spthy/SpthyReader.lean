@@ -47,6 +47,8 @@ meta import Tamalean.Theories
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Spthy.SpthyReader
 
 open Tamalean.Core Tamalean.Core.Refutation.Interactive

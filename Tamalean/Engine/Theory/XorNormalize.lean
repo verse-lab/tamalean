@@ -7,6 +7,7 @@ public import Tamalean.Spec.Syntax.Theories.Xor
 @[expose] public section
 
 open Tamalean.Core
+open Tamalean.Spec.Syntax
 
 /-!
 # xor: an AC symbol with a unit and nilpotence
@@ -37,6 +38,7 @@ Structural recursion only: `xflat` recurses on the literal argument positions,
 
 namespace Tamalean.Theories.Xor
 
+open Tamalean.Spec.Syntax.Theories.Xor
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 
 variable {TSig : GTermSignature}

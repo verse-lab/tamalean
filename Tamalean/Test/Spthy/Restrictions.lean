@@ -28,6 +28,8 @@ meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Spthy.Restrictions
 
 open Tamalean.Core Tamalean.Core.Refutation.Interactive

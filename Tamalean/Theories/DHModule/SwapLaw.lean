@@ -23,8 +23,11 @@ can name them.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Theories.DHModule
 
+open Tamalean.Spec.Syntax.Theories.DHModule
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Sorted
 
 /-! ## The carrier's law -/

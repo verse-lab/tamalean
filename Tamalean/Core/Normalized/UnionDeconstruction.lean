@@ -33,6 +33,8 @@ takes the second argument out, and any regrouping of the union.
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 open Normalization
@@ -40,6 +42,8 @@ open Normalization
 variable {Sig : GProtocolSignature}
 
 namespace AttackerRules
+
+open Tamalean.Spec.Syntax.AttackerRules
 
 /-- The valuation of a union deconstruction: `x`, the part it concludes, and `y`, the rest. -/
 def unionVal (x y : Sig.GTerm) : Sig.TermValuation :=

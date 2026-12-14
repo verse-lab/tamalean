@@ -61,6 +61,8 @@ A normal-form condition the leaf does not meet is the third kind (`groundNormal_
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

@@ -12,6 +12,7 @@ import Tamalean.Theories.DHMonoid.NormalizeSpec
 @[expose] public section
 
 open Tamalean.Core
+open Tamalean.Spec Tamalean.Spec.Syntax
 
 /-!
 # The exponent ring: its denotation in `MvPolynomial`, and faithfulness
@@ -42,6 +43,7 @@ Tamarin syntax.  So the modules that every model imports, `NormalizeSpec.lean` a
 
 namespace Tamalean.Theories.ExpRing
 
+open Tamalean.Spec.Syntax.Theories.ExpRing
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (xflat)
 open Tamalean.Theories.DHGroup (SBag gadd gflat gmul ginv nfPair cancelCommon gcoef InBag)
@@ -256,7 +258,7 @@ section Agree
 variable (S : Symbols TSig)
 
 private theorem acSpec₁_equations (f : TSig.FunSym) :
-    AC.equations f =
+    Theories.AC.equations f =
       Spine.swapEq f ++
         [((GTermPattern.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩] : GTermPattern TSig),
           (GTermPattern.func f [.metaVar ⟨1⟩, .metaVar ⟨0⟩] : GTermPattern TSig))] := rfl

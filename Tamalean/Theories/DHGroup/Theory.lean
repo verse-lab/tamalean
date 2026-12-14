@@ -11,6 +11,7 @@ public import Mathlib.Data.Finset.Basic
 public section
 
 open Tamalean.Core
+open Tamalean.Spec Tamalean.Spec.Syntax
 
 /-!
 # The DH group theory carrier
@@ -29,6 +30,7 @@ strong freshness law (`theory_not_freshSafe`, at `x := ~n`), so the carrier is n
 
 namespace Tamalean.Theories.DHGroup
 
+open Tamalean.Spec.Syntax.Theories.DHGroup
 open Tamalean.Core.Normalization
 
 variable {Sig : GProtocolSignature}

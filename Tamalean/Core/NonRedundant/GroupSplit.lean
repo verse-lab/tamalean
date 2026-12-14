@@ -16,6 +16,8 @@ product's `KU` reads it (`Refutation.Checker.ProductSplitSound`).
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}

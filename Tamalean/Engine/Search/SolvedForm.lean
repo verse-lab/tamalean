@@ -49,6 +49,8 @@ at the end of `SearchGoals.lean` (`certifyData`).
 
 @[expose] public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Witness
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker

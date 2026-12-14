@@ -23,9 +23,12 @@ forms, the bound (`Bounded`) and the non-identities by the kernel (`decide +kern
   `ZMod 5` (`x y = 0` exactly when `x = 0` or `y = 0`: 9 of the 25).
 -/
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Theories.ExpRingZMod
 
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Theories.ExpRing
+open Tamalean.Spec.Syntax.Theories.ExpRing
 open Tamalean.Test.Theories.ExpRing (T syms x y add mul zero square not_eqs_of_norm)
 open Tamalean.Theories.DHGroup (gflat)
 open Tamalean.Theories.Xor (xflat)

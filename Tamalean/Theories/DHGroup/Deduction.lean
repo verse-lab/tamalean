@@ -38,8 +38,11 @@ numerator (`inv_numerator_nil`); what a normal application at each symbol is
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Theories.DHGroup
 
+open Tamalean.Spec.Syntax.Theories.DHGroup
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (encode)
 open Tamalean.Theories.DHMonoid (expTop expTop_other)

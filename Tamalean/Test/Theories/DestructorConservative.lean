@@ -12,6 +12,8 @@ signature.
 
 public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Theories.DestructorConservative
 
 open Tamalean.Core Tamalean.Core.Normalization

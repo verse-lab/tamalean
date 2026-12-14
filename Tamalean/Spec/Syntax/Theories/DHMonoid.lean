@@ -11,11 +11,9 @@ The symbols of the theory (`Theories.DHMonoid.Symbols`) and its equations
 
 @[expose] public section
 
-open Tamalean.Core
+namespace Tamalean.Spec.Syntax.Theories.DHMonoid
 
-namespace Tamalean.Theories.DHMonoid
-
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Normalization.Equations
+open Tamalean.Spec.Syntax.Equations
 
 /-- The four symbols of the DH monoid, and their distinctness (`by decide` at a concrete
 signature). -/
@@ -47,4 +45,4 @@ def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
 def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   AC.equations S.mult ++ eqsWithoutAC S
 
-end Tamalean.Theories.DHMonoid
+end Tamalean.Spec.Syntax.Theories.DHMonoid

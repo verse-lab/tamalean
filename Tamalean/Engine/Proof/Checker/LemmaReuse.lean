@@ -42,6 +42,8 @@ The proofs about these definitions are in `LemmaReuseSound.lean`.
 
 @[expose] public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 open Refutation.Checker

@@ -17,6 +17,8 @@ and those about a trace built from a leaf of a failed search (`SolvedForm.lean`)
 
 public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.Witness
 
 open Tamalean.Core TraceEval

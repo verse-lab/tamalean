@@ -34,6 +34,8 @@ The definitions it is about are in `LayerAtoms.lean`.
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Core
 
 open Tamalean.Core.Normalization

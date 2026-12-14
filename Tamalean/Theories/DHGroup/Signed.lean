@@ -9,6 +9,7 @@ import Tamalean.Core.Theory.TermOrderSound
 public section
 
 open Tamalean.Core
+open Tamalean.Spec Tamalean.Spec.Syntax
 
 /-!
 # Signed bags: the group layer of the DH group, generic in `mult`, `inv`, `one`

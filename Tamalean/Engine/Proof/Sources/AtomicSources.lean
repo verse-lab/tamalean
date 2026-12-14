@@ -24,6 +24,8 @@ The proofs about these definitions are in `AtomicSourcesSound.lean`.
 
 @[expose] public section
 
+open Tamalean.Spec.Syntax
+
 namespace Tamalean.Core.AtomicSources
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker

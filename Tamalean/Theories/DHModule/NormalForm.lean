@@ -11,6 +11,7 @@ import Tamalean.Core.Theory.TermOrderSound
 @[expose] public section
 
 open Tamalean.Core
+open Tamalean.Spec Tamalean.Spec.Syntax Tamalean.Spec.Syntax.Theories
 
 /-!
 # The module: its normal forms
@@ -31,13 +32,13 @@ arguments to a canonical result (`top_topCanon`), which gives `NormalizerCert.ou
   one base, and a group element is one ring atom.
 -/
 
-namespace Tamalean.Theories.DHModule
+namespace Tamalean.Spec.Syntax.Theories.DHModule
 
+open Tamalean.Theories Tamalean.Theories.DHModule
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (xflat encode)
 open Tamalean.Theories.ExpRing (IsPoly rmul)
 open Tamalean.Theories.DHGroup (gmul ginv)
-
 variable {TSig : GTermSignature}
 
 /-! ## §0  Distinctness -/
@@ -68,6 +69,17 @@ theorem zero_ne_one : S.zero ≠ S.one := fun e => by have h := S.distinct; rw [
 @[simp] theorem toRing_one : S.toRing.one = S.one := rfl
 
 end Symbols
+
+end Tamalean.Spec.Syntax.Theories.DHModule
+
+namespace Tamalean.Theories.DHModule
+
+open Tamalean.Spec.Syntax.Theories.DHModule
+open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
+open Tamalean.Theories.Xor (xflat encode)
+open Tamalean.Theories.ExpRing (IsPoly rmul)
+open Tamalean.Theories.DHGroup (gmul ginv)
+variable {TSig : GTermSignature}
 
 /-! ## §1  The shape of `top` -/
 

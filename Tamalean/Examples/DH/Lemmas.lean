@@ -61,6 +61,8 @@ Every theorem below has axioms `[propext, Classical.choice, Quot.sound]`.
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Examples.DH.Proofs
 
 open Tamalean.Core Tamalean.Examples.DH.Dh

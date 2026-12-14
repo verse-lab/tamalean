@@ -295,6 +295,7 @@ What is checked here, in a model whose one rule sends `h('c')`:
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
   Tamalean.Core.Refutation.Interactive
   Tamalean.Examples.Minimal
+open Tamalean.Spec Tamalean.Spec.Syntax
 
 namespace Tamalean.Test.Redundancy.FreshNames
 
@@ -618,7 +619,7 @@ run_meta do
       ``kdPublicCtx_not_realized, ``kdDefCtx_not_realized, ``Tamalean.Core.kdFresh,
       ``Tamalean.Core.ForbiddenPattern.ofFactResolved,
       ``Tamalean.Core.ForbiddenPattern.constMetas_sound,
-      ``Tamalean.Core.GTerm.freshFree_of_isConst,
+      ``Tamalean.Spec.Syntax.GTerm.freshFree_of_isConst,
       ``Tamalean.Core.freshEliminate_valid, ``Tamalean.Core.freshEliminate_criterion,
       ``Tamalean.Core.kuFreeLabels_freshEliminate, ``Tamalean.Core.constructKU_runs,
       ``Tamalean.Core.freshBlock_spec, ``Tamalean.Core.dropped_spec,

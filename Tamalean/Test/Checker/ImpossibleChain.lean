@@ -40,6 +40,8 @@ What is checked here:
 
 @[expose] public section
 
+open Tamalean.Spec Tamalean.Spec.Syntax
+
 namespace Tamalean.Test.Checker.ImpossibleChain
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

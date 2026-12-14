@@ -8,6 +8,7 @@ import Tamalean.Core.ModuloE.EquationsSound
 @[expose] public section
 
 open Tamalean.Core
+open Tamalean.Spec Tamalean.Spec.Syntax
 
 /-!
 # The attacker's rules for multiset union

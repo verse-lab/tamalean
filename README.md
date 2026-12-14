@@ -433,7 +433,7 @@ The tests under `Tamalean/Test` hold many more small models, most of them `.spth
 
 | Folder | Contents |
 |---|---|
-| `Tamalean/Spec/` | the trusted specification, below the engine: the definitions a reader checks by hand to trust a theorem. It is filling up: the definitions move here from the engine and the core, unchanged and under the same names (until then, [What a proved theorem means](#what-a-proved-theorem-means) lists them) |
+| `Tamalean/Spec/` | the trusted specification, below the engine: the definitions a reader checks by hand to trust a theorem. It is filling up: the definitions move here from the engine and the core, unchanged, into namespaces that follow the file paths, `Tamalean.Spec`, `Tamalean.Spec.Syntax` and a theory's own (until then, [What a proved theorem means](#what-a-proved-theorem-means) lists them) |
 | `Tamalean/Engine/` | everything the search, the checker and the tactics run, compiled to native code: the syntax, the normalizers, the plan checker, the search, the tactics and the front ends |
 | `Tamalean/Core/` | what a theorem means and why the engine is right: the trace semantics modulo an
 equational theory, the bridges between the textbook attacker, every trace and the non-redundant
