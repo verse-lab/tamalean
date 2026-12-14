@@ -6,7 +6,6 @@ public import Tamalean.Spec.Syntax.Theories.AC
 # The equations of the Diffie–Hellman group
 
 The symbols of the theory (`Theories.DHGroup.Symbols`) and its equations (`Theories.DHGroup.eqs`).
-Moved from `Engine/Theory/DHGroupNormalize.lean`, which keeps the normalizer.
 -/
 
 @[expose] public section

@@ -11,8 +11,7 @@ The rules of the attacker of Tamarin's publications (`TextbookAttacker.rules`), 
 fact `K`: receive every sent message (`recv`), send every known message (`send`), know every public
 name (`pub`) and every fresh name drawn (`fresh`), apply any function symbol to known messages
 (`apply`), and take a union of the model apart (`takeApart`).  With them, the rule that draws fresh
-names (`AttackerRules.fr`).  Moved from `Core/Textbook/Registry.lean`, which keeps the textbook
-registry and the lemmas about the rules.
+names (`AttackerRules.fr`).
 -/
 
 @[expose] public section

@@ -6,7 +6,6 @@ public import Tamalean.Spec.Syntax.Theories.AC
 # The equations of the exponent ring
 
 The symbols of the theory (`Theories.ExpRing.Symbols`) and its equations (`Theories.ExpRing.eqs`).
-Moved from `Engine/Theory/ExpRingNormalize.lean`, which keeps the normalizer.
 -/
 
 @[expose] public section

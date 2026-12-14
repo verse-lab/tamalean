@@ -14,8 +14,7 @@ public import Tamalean.Spec.Proofs.Traces
 Facts and actions modulo a theory's equations (`QFact`, `QAction`), the states, steps and traces
 of a list of rules over them (`QState`, `QStep`, `QTransition`, `QDetailedTraces`), the condition
 that every fresh name is drawn once (`QDetailedTrace.FreshUniqueE`), and the value of a trace
-formula on a trace (`TraceFormula.evalE`).  Moved from `Core/ModuloE/QuotientSemantics.lean`,
-which keeps `HoldsE`, `SatE` and the lemmas.
+formula on a trace (`TraceFormula.evalE`).
 -/
 
 @[expose] public section

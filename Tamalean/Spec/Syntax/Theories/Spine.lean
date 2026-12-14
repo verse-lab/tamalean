@@ -6,8 +6,7 @@ public import Tamalean.Spec.Syntax.Equations
 # The reordering equation of an associative and commutative symbol
 
 `Spine.swapEq f`: the equation `f(f(x, y), z) = f(f(x, z), y)`, which with commutativity gives an
-associative and commutative symbol its equations.  Moved from `Engine/Theory/Spine.lean`, which
-keeps the rest.
+associative and commutative symbol its equations.
 -/
 
 @[expose] public section

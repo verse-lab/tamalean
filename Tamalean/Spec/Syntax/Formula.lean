@@ -7,8 +7,7 @@ public import Tamalean.Spec.Syntax.Pattern
 
 The formulas of Tamarin's property language (`TraceFormula`), the sorts of message variables
 (`VarSort`), the valuations the quantifiers update, and the valuations a closed formula is read
-at (`TraceFormula.dummyTV`, `TraceFormula.dummyIV`).  Moved from `Engine/Syntax/Formula.lean`,
-which keeps the rest.
+at (`TraceFormula.dummyTV`, `TraceFormula.dummyIV`).
 -/
 
 @[expose] public section

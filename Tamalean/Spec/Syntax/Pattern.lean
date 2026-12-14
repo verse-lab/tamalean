@@ -8,7 +8,7 @@ public import Tamalean.Spec.Syntax.Signature
 Term, fact and action patterns over metavariables (`GTermPattern`, `GFactPattern`,
 `GActionPattern`), their value at a valuation (`eval`), their substitution (`subst`), their
 metavariables (`metas`), and the two checks rule validity reads (`wellFormed`,
-`constructorOnly`).  Moved from `Engine/Syntax/Pattern.lean`, which keeps the rest.
+`constructorOnly`).
 -/
 
 @[expose] public section

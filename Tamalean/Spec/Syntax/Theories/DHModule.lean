@@ -7,8 +7,7 @@ public import Tamalean.Spec.Syntax.Proofs.Theories.DHModule
 # The equations of the Diffie–Hellman module
 
 The symbols of the theory (`Theories.DHModule.Symbols`) and its equations
-(`Theories.DHModule.eqs`).  Moved from `Engine/Theory/DHModuleNormalize.lean`, which keeps the
-normalizer.
+(`Theories.DHModule.eqs`).
 -/
 
 @[expose] public section

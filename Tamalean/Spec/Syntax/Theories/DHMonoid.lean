@@ -6,8 +6,7 @@ public import Tamalean.Spec.Syntax.Theories.AC
 # The equations of the Diffie–Hellman monoid
 
 The symbols of the theory (`Theories.DHMonoid.Symbols`) and its equations
-(`Theories.DHMonoid.eqs`).  Moved from `Engine/Theory/DHMonoidNormalize.lean`, which keeps the
-normalizer.
+(`Theories.DHMonoid.eqs`).
 -/
 
 @[expose] public section

@@ -7,8 +7,7 @@ public import Tamalean.Spec.Syntax.Theories.Spine
 
 The declarations of associative and commutative symbols (`AC.SpineDecl`, `AC.ACSpec`) and their
 equations (`AC.ACSpec.equations`, `AC.acSpec₁`), and the union symbol of the multiset theory
-(`Theories.Multiset.Symbols`).  Moved from `Engine/Theory/ACNormalize.lean`, which keeps the
-normalizer.
+(`Theories.Multiset.Symbols`).
 -/
 
 @[expose] public section

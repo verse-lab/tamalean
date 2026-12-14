@@ -7,8 +7,7 @@ public import Tamalean.Spec.Syntax.Pattern
 
 A theory's equations (`Normalization.Equations`): a list of pairs of term patterns.  Two terms are
 equal modulo the equations (`Normalization.EquationalEq`) when they are related by the smallest
-congruence that contains every instance of every equation.  Moved from
-`Engine/ModuloE/Equations.lean`, which keeps its module doc.
+congruence that contains every instance of every equation.
 -/
 
 public section

@@ -7,7 +7,6 @@ public import Tamalean.Spec.Syntax.Proofs.Theories.DHRing
 # The equations of Diffie–Hellman over an exponent ring
 
 The symbols of the theory (`Theories.DHRing.Symbols`) and its equations (`Theories.DHRing.eqs`).
-Moved from `Engine/Theory/DHRingNormalize.lean`, which keeps the normalizer.
 -/
 
 @[expose] public section

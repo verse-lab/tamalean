@@ -5,8 +5,7 @@ public import Tamalean.Spec.Syntax.Theories.AC
 /-!
 # The equations of exclusive or
 
-The equations of xor (`Theories.Xor.xorEqs`).  Moved from `Engine/Theory/XorNormalize.lean`, which
-keeps the normalizer.
+The equations of xor (`Theories.Xor.xorEqs`).
 -/
 
 @[expose] public section

@@ -6,8 +6,7 @@ public import Tamalean.Spec.Syntax.Pattern
 # Rules and their validity
 
 Side conditions (`GTermCondition`), rules (`GProtocolRule`), the validity of a rule for its role
-(`GProtocolRule.valid`) and rules with their role and validity (`GLawfulProtocolRule`).  Moved from
-`Engine/Syntax/Rule.lean`, which keeps the rest.
+(`GProtocolRule.valid`) and rules with their role and validity (`GLawfulProtocolRule`).
 -/
 
 @[expose] public section
