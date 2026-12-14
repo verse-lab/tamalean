@@ -107,8 +107,7 @@ end
 mutual
 
 /-- No destructor symbol occurs anywhere in the pattern (it cannot match or
-produce a "stuck" destructor application).  See `GTermSignature.isDestructor`
-for the stage-1 no-stuck-terms limitation this enforces. -/
+produce a "stuck" destructor application). -/
 def constructorOnly {TSig : GTermSignature} : GTermPattern TSig → Bool
   | .metaVar _ | .fresh _ | .const _ => true
   | .func f args => !TSig.isDestructor f && constructorOnlyList args
@@ -139,7 +138,6 @@ inductive GFactPattern (Sig : GProtocolSignature) where
   | Fr : Sig.GTermPattern → GFactPattern Sig
   | KD : Sig.GTermPattern → GFactPattern Sig
   | KU : Sig.GTermPattern → GFactPattern Sig
-  /-- The textbook attacker's knowledge (`GFact.K`). -/
   | K : Sig.GTermPattern → GFactPattern Sig
   | ProtoFact : (s : Sig.FactSym) → (args : List Sig.GTermPattern) → GFactPattern Sig
 
@@ -186,7 +184,6 @@ end GFactPattern
 
 /-- An action fact with pattern arguments: mirrors `GAction`. -/
 inductive GActionPattern (Sig : GActionSignature) where
-  /-- The built-in freshness action (`GAction.Fresh`), logged by the attacker's `fr` rule. -/
   | Fresh : Sig.GTermPattern → GActionPattern Sig
   | K : Sig.GTermPattern → GActionPattern Sig
   | KU : Sig.GTermPattern → GActionPattern Sig

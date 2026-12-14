@@ -17,7 +17,6 @@ namespace Tamalean.Core
 structure GTermSignature where
   FunSym : Type
   funArity : FunSym → Nat
-  /-- Display name, also used by DSL layers later. -/
   funName : FunSym → String
   [deqFun : DecidableEq FunSym]
   /-- Enumeration of all function symbols, e.g. for generating the attacker's
