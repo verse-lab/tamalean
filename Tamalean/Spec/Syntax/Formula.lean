@@ -75,10 +75,13 @@ def TimeValuation.set (iv : TimeValuation) (i : TimeMetaId) (k : Nat) : TimeValu
 -- Closed formulas
 -- ============================================================================
 
-/-- Dummy valuations for interpreting a *closed* formula (its value does not
-depend on them). -/
+/-- The term valuation a closed formula is read at.  `TraceFormula.evalE` takes a value for every
+free variable; a lemma or restriction has none, so its value does not depend on this choice.  The
+statements about a model use it (`Tamalean/Spec/Model.lean`). -/
 def TraceFormula.dummyTV (Sig : GProtocolSignature) : TermValuation Sig.toGTermSignature :=
   fun _ => .const ""
+
+/-- The time valuation a closed formula is read at, as `TraceFormula.dummyTV`. -/
 def TraceFormula.dummyIV : TimeValuation := fun _ => 0
 
 end Tamalean.Core
