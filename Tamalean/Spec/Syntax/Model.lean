@@ -15,8 +15,8 @@ public import Tamalean.Spec.Syntax.Textbook
 A model is what a human writes down about a protocol: its equational builtins, its equations as
 written, its attacker, its protocol rules and its restrictions, over a signature.  This file has
 the data and the functions of it that a statement reads: the model's equations (its builtins'
-then its own), its union symbols and the rules of its traces (the attacker's then the
-protocol's).  What its traces are and what a lemma states are in `Tamalean/Spec/Model.lean`.
+then the user's, `Model.equations`), its union symbols and the rules of its traces (the
+attacker's then the protocol's, `Model.rules`).  What its traces are and what a lemma states are in `Tamalean/Spec/Model.lean`.
 
 **Builtins.**  A model names a set of equational builtins (Diffie–Hellman, its additive form,
 xor, multiset), each at most once, as Tamarin's `builtins:` sets independent flags.  Every
@@ -25,8 +25,8 @@ equational builtin: the frontend refuses two, and a normalizer exists for one at
 subterm-convergent builtins (`hashing`, `signing`, …) are not builtins here: the reader expands
 them into symbols and equations, as Tamarin does.
 
-**Equations.**  `Model.equations` is one list of pairs `(lhs, rhs)`, in the order the user wrote
-them, as Tamarin's `equations:`.  The engine reads two kinds: `f(args) = x` with `x` a variable of
+**Equations.**  `Model.userEquations` is one list of pairs `(lhs, rhs)`, in the order the user
+wrote them, as Tamarin's `equations:`.  The engine reads two kinds: `f(args) = x` with `x` a variable of
 an argument, and `f(args) = c` with `c` a nullary symbol.
 
 **The attacker** is a field: a model may have any attacker.  `DYModel` fixes it to the
@@ -93,23 +93,22 @@ structure Model (Sig : GProtocolSignature) where
   builtins : List (Model.Builtin Sig.toGTermSignature) := []
   /-- no kind of builtin is named twice -/
   builtins_nodup : (builtins.map Model.Builtin.kind).Nodup := by decide
-  /-- the equations, as written -/
-  equations : Equations Sig.toGTermSignature
+  /-- the user's equations, as written -/
+  userEquations : Equations Sig.toGTermSignature
   /-- the attacker's rules -/
   attacker : List (GLawfulProtocolRule Sig)
   /-- the protocol's rules -/
-  rules : List (GLawfulProtocolRule Sig)
+  protocolRules : List (GLawfulProtocolRule Sig)
   /-- the restrictions: every trace of the model satisfies each -/
   restrictions : List (TraceFormula Sig) := []
   /-- the protocol's rules are of protocol role -/
-  protocol : rules.all (fun lr => decide (lr.role = .protocol)) = true := by decide
+  protocol : protocolRules.all (fun lr => decide (lr.role = .protocol)) = true := by decide
 
 namespace Model
 
-/-- **The model's equations**: its builtins', then its own. -/
-def allEquations {Sig : GProtocolSignature} (M : Model Sig) :
-    Equations Sig.toGTermSignature :=
-  M.builtins.flatMap Model.Builtin.equations ++ M.equations
+/-- **The model's equations**: its builtins', then the user's. -/
+def equations {Sig : GProtocolSignature} (M : Model Sig) : Equations Sig.toGTermSignature :=
+  M.builtins.flatMap Model.Builtin.equations ++ M.userEquations
 
 /-- **The unions the attacker takes apart**: its builtins'. -/
 def unions {Sig : GProtocolSignature} (M : Model Sig) :
@@ -117,9 +116,8 @@ def unions {Sig : GProtocolSignature} (M : Model Sig) :
   M.builtins.flatMap Model.Builtin.unions
 
 /-- **The rules of the model's traces**: the attacker's, then the protocol's. -/
-def textbookRules {Sig : GProtocolSignature} (M : Model Sig) :
-    List (GLawfulProtocolRule Sig) :=
-  M.attacker ++ M.rules
+def rules {Sig : GProtocolSignature} (M : Model Sig) : List (GLawfulProtocolRule Sig) :=
+  M.attacker ++ M.protocolRules
 
 end Model
 
