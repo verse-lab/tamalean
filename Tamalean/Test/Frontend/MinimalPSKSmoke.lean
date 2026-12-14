@@ -60,7 +60,7 @@ example : (GFact.In (Sig := protocolSig) n) ≠ .Out n := by decide
 -- Printing uses the names written in the theory block
 example : (sencT (pairT A n) k).toString = "senc(pair($A, ~0), ~1)" := rfl
 example : (GFact.ProtoFact (Sig := protocolSig) .Psk [A, B, k]).toString = "Psk($A, $B, ~1)" := rfl
-example : (GAction.ProtoAction (Sig := protocolSig) .Finish []).toString = "Finish()" := rfl
+example : (GAction.ProtoAction .Finish [] : GAction protocolSig).toString = "Finish()" := rfl
 
 -- ============================================================================
 -- Smoke tests: the generated rules and registry
