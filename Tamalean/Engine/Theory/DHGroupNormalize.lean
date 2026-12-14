@@ -92,6 +92,7 @@ def Symbols.toMonoid (S : Symbols TSig) : DHMonoid.Symbols TSig where
   one := S.one
   neutral := S.neutral
   distinct := S.distinct.sublist (.cons_cons _ (.cons_cons _ (.cons _ (.refl _))))
+  arities := by have h := S.arities; simp_all
 
 end Tamalean.Spec.Syntax.Theories.DHGroup
 

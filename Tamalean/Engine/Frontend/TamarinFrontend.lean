@@ -2905,11 +2905,13 @@ def elabTheory (nm : Name) (items : Array Syntax)
     else s!"defaultAttackerRules protocolSig axioms {theorySymbolsName tables} unionSymbols"
   if tables.theory == some "diffie-hellman" then
     emitCmd "def theorySymbols : Tamalean.Spec.Syntax.Theories.DHGroup.Symbols \
-      protocolSig.toGTermSignature := ⟨.exp, .mult, .inv, .one, .DH_neutral, by decide⟩"
+      protocolSig.toGTermSignature := \
+      ⟨.exp, .mult, .inv, .one, .DH_neutral, by decide, by decide⟩"
   if tables.theory == some additiveBuiltin then
     emitCmd ("def theorySymbols : Tamalean.Spec.Syntax.Theories.DHModule.Symbols \
       protocolSig.toGTermSignature :=\n  ⟨" ++
-      ", ".intercalate (moduleSymbols.map fun (f, _) => s!".{ctorId f}") ++ ", by decide⟩")
+      ", ".intercalate (moduleSymbols.map fun (f, _) => s!".{ctorId f}") ++
+      ", by decide, by decide⟩")
   -- The multiset theory names its union the same way; the model's equations list it among their
   -- union symbols (`moduloUnions`).
   if tables.theory == some "multiset" then

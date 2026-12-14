@@ -14,8 +14,8 @@ namespace Tamalean.Spec.Syntax.Theories.DHRing
 
 open GTermPattern (x y z)
 
-/-- The seven symbols: the exponent ring's five, exponentiation and `DH-neutral`, and their
-distinctness (`by decide` at a concrete signature). -/
+/-- The seven symbols: the exponent ring's five, exponentiation and `DH-neutral`, their
+distinctness and their arities (`by decide` at a concrete signature). -/
 structure Symbols (TSig : GTermSignature) where
   /-- exponent addition, binary, associative-commutative -/
   add : TSig.FunSym
@@ -33,6 +33,8 @@ structure Symbols (TSig : GTermSignature) where
   neutral : TSig.FunSym
   /-- the seven symbols are pairwise distinct -/
   distinct : [add, neg, zero, mult, one, exp, neutral].Nodup
+  /-- each symbol has its arity in the builtin `diffie-hellman-additive` -/
+  arities : [add, neg, zero, mult, one, exp, neutral].map TSig.funArity = [2, 1, 0, 2, 0, 2, 0]
 
 /-- The exponent ring's five symbols. -/
 def Symbols.toRing {TSig : GTermSignature} (S : Symbols TSig) : ExpRing.Symbols TSig where
@@ -42,6 +44,7 @@ def Symbols.toRing {TSig : GTermSignature} (S : Symbols TSig) : ExpRing.Symbols 
   mult := S.mult
   one := S.one
   distinct := S.distinct.sublist (List.sublist_append_left _ [S.exp, S.neutral])
+  arities := by simpa using congrArg (List.take 5) S.arities
 
 /-- The four rules of exponentiation. -/
 def expRules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=

@@ -16,7 +16,7 @@ namespace Tamalean.Spec.Syntax.Theories.DHModule
 open GTermPattern (x y z)
 
 /-- The eight symbols: exponentiation over the exponent ring's seven and the product of group
-elements, and their distinctness (`by decide` at a concrete signature). -/
+elements, their distinctness and their arities (`by decide` at a concrete signature). -/
 structure Symbols (TSig : GTermSignature) where
   /-- exponent addition, binary, associative-commutative -/
   add : TSig.FunSym
@@ -36,6 +36,9 @@ structure Symbols (TSig : GTermSignature) where
   gmult : TSig.FunSym
   /-- the eight symbols are pairwise distinct -/
   distinct : [add, neg, zero, mult, one, exp, neutral, gmult].Nodup
+  /-- each symbol has its arity in the builtin `diffie-hellman-additive` -/
+  arities : [add, neg, zero, mult, one, exp, neutral, gmult].map TSig.funArity =
+    [2, 1, 0, 2, 0, 2, 0, 2]
 
 /-- Exponentiation over the exponent ring: the seven symbols but `gmult`. -/
 abbrev Symbols.toDHRing {TSig : GTermSignature} (S : Symbols TSig) : DHRing.Symbols TSig where
@@ -47,6 +50,7 @@ abbrev Symbols.toDHRing {TSig : GTermSignature} (S : Symbols TSig) : DHRing.Symb
   exp := S.exp
   neutral := S.neutral
   distinct := S.distinct.sublist (List.sublist_append_left _ [S.gmult])
+  arities := by simpa using congrArg (List.take 7) S.arities
 
 /-- The three rules of the module besides those of exponentiation over the ring. -/
 def modRules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=

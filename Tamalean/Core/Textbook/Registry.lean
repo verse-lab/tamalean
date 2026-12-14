@@ -367,6 +367,6 @@ theorem ModuloTheory.arity_of_mem_unionSymbols {registry : GRuleRegistry Sig}
     [ModuloTheory registry] {u : Sig.FunSym} (hu : u ∈ ModuloTheory.unionSymbols registry) :
     Sig.funArity u = 2 := by
   obtain ⟨S, -, rfl⟩ := ModuloTheory.mem_unionSymbols.mp hu
-  exact S.arity
+  exact S.arity_mun
 
 end Tamalean.Core
