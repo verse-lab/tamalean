@@ -20,17 +20,14 @@ depends on:
 It prints the constants of `Tamalean` it reaches outside `Tamalean/Spec/`, by module, and their
 number.  Lean's and Mathlib's constants are not listed: the specification may use them.
 
-**The roots.**  A lemma will be stated over a model against the textbook attacker (a `DYModel`),
+**The roots.**  A lemma is stated over a model against the textbook attacker (a `DYModel`),
 as `model.Holds φ` (`φ` holds on every trace of the model) or `model.Sat ψ` (`ψ` holds on some
-trace).  A trace of the model is a trace of the textbook attacker's rules and the protocol's
-rules modulo the model's equations (`QTraces`), on which every fresh name is made once
-(`QTrace.FreshUniqueE`) and every restriction holds.  A formula is evaluated on a trace
-by `TraceFormula.evalE`, from the valuations `TraceFormula.dummyTV` and `TraceFormula.dummyIV`.
-`Model` and `DYModel` are not in the library yet, so the roots are what their statements read
-that the library has: these five, the textbook attacker's rules (`TextbookAttacker.rules`), rule
-validity, patterns and their instantiation, the formulas, and the equations of the theories.
-When the model lands, its statements become the roots.  (A lemma stated today, over the textbook
-attacker's registry, reaches more: `--root` shows what.)
+trace).  These three are the roots.  A trace of the model is a trace of the textbook attacker's
+rules and the protocol's rules modulo the model's equations (`QTraces`), on which every fresh
+name is made once (`QTrace.FreshUniqueE`) and every restriction holds.  A formula is evaluated
+on a trace by `TraceFormula.evalE`, from the valuations `TraceFormula.dummyTV` and
+`TraceFormula.dummyIV`.  (A lemma stated today, over the textbook attacker's registry, reaches
+more: `--root` shows what.)
 
 **The engine's names.**  The engine's split attacker is not part of the specification, and the
 model's statements do not read it.  Three of its names stay in the engine: `GRuleRegistry` (a
@@ -62,22 +59,7 @@ def modules : Array Name := #[`Tamalean.Spec, `Tamalean.Core, `Tamalean.Theories
 
 /-- What the statements read, as the module doc says. -/
 def roots : Array Name := #[
-  -- the traces of a model, and the evaluation of a formula on a trace
-  `Tamalean.Core.QTraces, `Tamalean.Core.QTrace.FreshUniqueE,
-  `Tamalean.Core.TraceFormula.evalE, `Tamalean.Core.TraceFormula.dummyTV,
-  `Tamalean.Core.TraceFormula.dummyIV,
-  -- the textbook attacker's rules
-  `Tamalean.Core.TextbookAttacker.rules,
-  -- rules, patterns and formulas
-  `Tamalean.Core.GProtocolRule.valid, `Tamalean.Core.GLawfulProtocolRule,
-  `Tamalean.Core.GTermPattern.subst, `Tamalean.Core.GFactPattern.subst,
-  `Tamalean.Core.GActionPattern.subst, `Tamalean.Core.GTermCondition.subst,
-  `Tamalean.Core.TraceFormula, `Tamalean.Core.VarSort,
-  -- the equations of the theories
-  `Tamalean.Core.AC.equations, `Tamalean.Theories.Multiset.eqs,
-  `Tamalean.Theories.Xor.eqs, `Tamalean.Theories.DHGroup.eqs,
-  `Tamalean.Theories.DHMonoid.eqs, `Tamalean.Theories.DHRing.eqs,
-  `Tamalean.Theories.DHModule.eqs, `Tamalean.Theories.ExpRing.eqs]
+  `Tamalean.Core.Model.Holds, `Tamalean.Core.Model.Sat, `Tamalean.Core.DYModel]
 
 /-- The names of the engine's split attacker that no module of the specification declares, nor
 a name below them. -/
