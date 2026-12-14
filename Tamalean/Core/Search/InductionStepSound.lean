@@ -495,6 +495,53 @@ theorem holdsNonRedundant_of_stepCases {registry : GRuleRegistry Sig} [RegistryC
     (GDetailedTrace.freshUnique_take hv.2 k)
     (hR.take dt hv hn k) hreal
 
+/-- **The safe restrictions hold on every prefix of a trace they hold on**: a safe restriction
+(`safeRestriction`) is closed under taking prefixes (`NNFFormula.evalT_take_of_safeIn`), given it
+is closed, which `casesReady` asks. -/
+theorem safeRestrictions_take {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {Rs : List (TraceFormula Sig)} {φ : TraceFormula Sig} (hready : casesReady Rs φ = true)
+    {dt : GDetailedTrace Sig}
+    (hRs : ∀ r ∈ Rs, r.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV)
+    (k : Nat) :
+    ∀ r ∈ Rs.filter (safeRestriction ·),
+      r.evalT registry.theory (dt.take k) (TraceFormula.dummyTV Sig) TraceFormula.dummyIV := by
+  have hready' := hready
+  simp only [casesReady, Bool.and_eq_true, List.all_eq_true] at hready'
+  obtain ⟨⟨_, hRsc⟩, _⟩ := hready'
+  intro r hr
+  obtain ⟨hr, hs⟩ := List.mem_filter.mp hr
+  have hrc := free_nil_of_closed (hRsc r hr)
+  have := NNFFormula.evalT_take_of_safeIn registry.theory dt (m := k) (r.toNNF true) [] hs
+    (fun x hx => by simp [freeTimeMetas_toNNF, hrc.2] at hx)
+    ((toNNF_true_evalT _ dt r _ _).mpr (hRs r hr))
+  exact (toNNF_true_evalT _ _ r _ _).mp this
+
+/-- **A refutation of every step case, with the safe restrictions on its trace, proves the lemma**
+over the traces criteria keep that keep prefixes, under the restrictions `Rs`:
+`holdsNonRedundant_of_stepCases`, where each step case also has the hypothesis that the safe
+restrictions among `Rs` hold on its trace, a prefix of a trace they hold on
+(`safeRestrictions_take`).  `certify by_induction` enters a lemma so where a source table refined
+under restrictions is registered: the hypothesis is what that table's certificate asks of a trace,
+for restrictions among the safe ones. -/
+theorem holdsNonRedundant_of_stepCasesUnder {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
+    {R : RedundancyCriteria registry} [hR : R.PrefixClosed] {Rs : List (TraceFormula Sig)}
+    {φ : TraceFormula Sig} (hready : casesReady Rs φ = true)
+    (h : ∀ ctx ∈ stepCases Rs φ, ∀ dt, registry.DetailedTraces dt → dt.FreshUnique →
+      R.NonRedundant dt →
+      (∀ r ∈ Rs.filter (safeRestriction ·),
+        r.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV) →
+      CtxRealized registry dt ctx → False) :
+    (φ.restricted Rs).HoldsNonRedundant registry R := by
+  intro dt hv hn
+  rw [TraceFormula.evalT_restricted]
+  intro hRs
+  refine Classical.byContradiction fun hviol => ?_
+  obtain ⟨k, ctx, hctx, hreal⟩ := exists_stepCase_realized hready hv.1 hRs hviol
+  exact h ctx hctx (dt.take k) (GRuleRegistry.detailedTraces_take hv.1 k)
+    (GDetailedTrace.freshUnique_take hv.2 k)
+    (hR.take dt hv hn k) (safeRestrictions_take hready hRs k) hreal
+
 /-- **A refutation of every step case proves the lemma over every trace**, under the restrictions
 `Rs`. -/
 theorem holds_of_stepCases {registry : GRuleRegistry Sig} [RegistryCarrier registry]

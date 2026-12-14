@@ -1188,6 +1188,10 @@ structure GraphData where
   sources : Expr
   NR : Expr
   cert : Expr
+  /-- For sources certified over a smaller set of traces than the criteria's (a table refined
+  under restrictions, `NR = R.NonRedundantUnder Rs`), the proof that the leaf's trace is in it,
+  in the leaf's context; the plan is then checked through `checkLeafPlan_sound_graphOn`. -/
+  hnr? : Option Expr := none
 
 /-- **The handwritten graph sources of a `using` clause**, elaborated at the type of the registry's
 graph sources, `List (GraphSource sig)`; `none` without the clause.  Resolution is **per
@@ -1258,6 +1262,44 @@ partial def usingCertificate (tactic : String) (registry NR S : Expr) (underCrit
     `instance : CertifiedGraphSourcesOn registry <criteria>.NonRedundant <sources> := ⟨…⟩` for \
     sources certified over the traces the model's criteria keep."
 
+/-- **The registry's sources under restrictions, for the current leaf** (`certify` only): where the
+leaf has the hypothesis `hrestrictions : registry.RestrictionsHold Rs dt`, which `certify` gives a
+goal under restrictions it enters with them on the trace (`enterBySeedOfRestricted?`,
+`enterStepCases`), and the registry has a table refined under restrictions
+(`DefaultGraphSourcesUnderRestrictions`) whose restrictions are among `Rs` (the kernel decides
+`TraceFormula.restrictionsIn`): its sources, the traces they are certified over,
+`R.NonRedundantUnder Rs'` for the table's restrictions `Rs'`, their certificate there
+(`CertifiedGraphSourcesOn`), and the proof that the leaf's trace is among those traces
+(`RedundancyCriteria.NonRedundantUnder.of`, from `hnonredundant` and `hrestrictions`).  `none`
+otherwise: the leaf reads the registry's sources under its criteria, as every leaf did. -/
+def restrictedGraphData? (registry R : Expr) : MetaM (Option GraphData) := do
+  let cls := `Tamalean.Core.Refutation.Checker.DefaultGraphSourcesUnderRestrictions
+  unless (← getEnv).contains cls do return none
+  -- the hypothesis `hrestrictions`
+  let mut hyp? : Option (FVarId × Expr) := none
+  for ldecl in (← getLCtx) do
+    if ldecl.isImplementationDetail then continue
+    let ty ← instantiateMVars ldecl.type
+    if ty.isAppOfArity `Tamalean.Core.GRuleRegistry.RestrictionsHold 5 then
+      hyp? := some (ldecl.fvarId, ty)
+  let some (hr, hrTy) := hyp? | return none
+  let Rs := hrTy.getArg! 3
+  let some inst ← synthInstance? (← mkAppOptM cls #[none, some registry, none]) | return none
+  let RsT ← withReducibleAndInstances <| whnf
+    (← mkAppOptM (cls ++ `restrictions) #[none, some registry, none, some inst])
+  let S ← mkAppOptM (cls ++ `sources) #[none, some registry, none, some inst]
+  -- the table's restrictions are among the goal's
+  let inE ← mkAppM `Tamalean.Core.TraceFormula.restrictionsIn #[RsT, Rs]
+  unless (← kernelWhnf inE).isConstOf ``Bool.true do return none
+  let hin ← mkExpectedTypeHint (← mkEqRefl (mkConst ``Bool.true))
+    (← mkEq inE (mkConst ``Bool.true))
+  let NR ← mkAppM `Tamalean.Core.RedundancyCriteria.NonRedundantUnder #[R, RsT]
+  let some cert ← graphCertificate? registry NR S true | return none
+  let (_, hn) ← recoverNonRedundantHyp
+  let hnr ← mkAppM `Tamalean.Core.RedundancyCriteria.NonRedundantUnder.of
+    #[.fvar hn, hin, .fvar hr]
+  return some { sources := S, NR, cert, hnr? := some hnr }
+
 /-- **The graph sources a plan is checked with**: the handwritten ones of a `using` clause
 (`using?`), with their certificate (`usingCertificate`), in front of the registry's.  Those are,
 over the traces the criteria `R` of `criteria?` keep, the registry's
@@ -1271,7 +1313,8 @@ certificate is an error.  `none` where there are no graph sources, or the regist
 empty (a file that leaves a model's table out registers `⟨[]⟩`), without a `using` clause: the
 plan is checked as without graph sources. -/
 def graphSources? (tactic : String) (registry : Expr) (criteria? : Option Expr)
-    (using? : Option Expr := none) : MetaM (Option GraphData) := do
+    (using? : Option Expr := none) (underRestrictions : Bool := false) :
+    MetaM (Option GraphData) := do
   let NR ← tracesOf registry criteria?
   -- over no criteria (a lemma over every trace that `refute_enter` entered so), the sources
   -- certified over every trace only, as over every trace
@@ -1283,7 +1326,12 @@ def graphSources? (tactic : String) (registry : Expr) (criteria? : Option Expr)
   -- trace), else over every trace
   let model? ← do
     let mut found : Option GraphData := none
-    if criteria?.isSome then
+    -- `certify` on a leaf with the restrictions on its trace: the table refined under them,
+    -- without handwritten sources, which are certified over the criteria's traces
+    if underRestrictions && using?.isNone then
+      if let some R := criteria? then
+        found ← restrictedGraphData? registry R
+    if found.isNone && criteria?.isSome then
       if let some inst ← synthInstance? (← mkAppMI ``DefaultGraphSourcesUnderCriteria #[registry])
       then
         let S ← mkAppOptM ``DefaultGraphSourcesUnderCriteria.sources
@@ -1379,14 +1427,16 @@ def certifyHeuristic? (sig registry : Expr) (rankedStx? : Option Syntax)
 
 /-- The `LeafData` of a leaf entered over the traces the criteria `R` keep (`criteria? = some R`),
 or over every trace (`none`), of `registry`, for `tactic`, with the handwritten graph sources
-`using?` of a `using` clause (`elabUsing`). -/
+`using?` of a `using` clause (`elabUsing`).  With `underRestrictions` (`certify`), the registry's
+table refined under restrictions where the leaf has them on its trace (`restrictedGraphData?`). -/
 def leafData (tactic : String) (registry : Expr) (criteria? : Option Expr)
-    (using? : Option Expr := none) (heuristic? : Option Expr := none) : MetaM LeafData := do
+    (using? : Option Expr := none) (heuristic? : Option Expr := none)
+    (underRestrictions : Bool := false) : MetaM LeafData := do
   let R ← match criteria? with
     | some R => pure R
     | none => mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, some registry, none]
   let D ← withSearchData (← criteriaData R)
-  let graph? ← graphSources? tactic registry criteria? using?
+  let graph? ← graphSources? tactic registry criteria? using? underRestrictions
   let D ← match graph? with
     | some G => withGraphData D G
     | none => pure D
@@ -1688,7 +1738,8 @@ kernel's of the pieces, or compiled code's (`tamalean.timePhases`). -/
 private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu : FVarId)
     (criteria? : Option (Expr × FVarId)) (A : CheckerArgs)
     (data : Search.LeafPlanData) (obs : Array LeafObligation) (native : Bool)
-    (graph? : Option (Expr × Expr) := none) : TacticM (Expr × Nat) := do
+    (graph? : Option (Expr × Expr) := none) (graphOn? : Option (Expr × Expr) := none) :
+    TacticM (Expr × Nat) := do
   let mut checkMs := 0
   let bound := tamalean.kernelPieceNodes.get (← getOptions)
   let ctxTy := mkApp (mkConst ``Ctx) sig
@@ -1737,6 +1788,11 @@ private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu 
     let piece := #[planE, next, start, leavesE, thm, hleaves]
     closed := closed.insert q <| match graph?, criteria?, evs? with
       | some (S, hS), some (R, hn), some evs =>
+          match graphOn? with
+          | some (NR, hnr) =>
+            mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlanPiece_sound_graphOn)
+              (#[sig, registry, A.C, A.E, R, A.ev, evs, S, NR, hS, dt, hv, .fvar hn, hnr] ++ piece)
+          | none =>
           mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlanPiece_sound_graph)
             (#[sig, registry, A.C, A.E, R, A.ev, evs, S, hS, dt, hv, .fvar hn] ++ piece)
       | some (S, hS), _, _ =>
@@ -1798,6 +1854,10 @@ private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu 
   if let some (S, hS) := graph? then
     match criteria?, evs? with
     | some (R, hn), some evs =>
+        if let some (NR, hnr) := graphOn? then
+          return (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_graphOn)
+            #[sig, registry, A.C, A.E, R, A.ev, evs, S, NR, hS, dt, hv, .fvar hn, hnr,
+              planExpr, ctx, leavesE, hchk, hclosed], checkMs)
         return (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_graph)
           #[sig, registry, A.C, A.E, R, A.ev, evs, S, hS, dt, hv, .fvar hn,
             planExpr, ctx, leavesE, hchk, hclosed], checkMs)
@@ -1839,7 +1899,7 @@ def leafPlanProof (tactic : String) (sig registry dt ctx : Expr) (htr hfu : FVar
   let sc ← mkSymCtx tactic sig registry
   let obs ← leafObligations sc sig registry dt data
   let (proof, _) ← leafPlanProofOf sc sig registry dt ctx htr hfu criteria? A data obs
-    (native := false) graphArgs?
+    (native := false) graphArgs? (graph?.bind fun G => G.hnr?.map (G.NR, ·))
   return (proof, obs.map (·.goal))
 
 /-- The error of a leaf the search judged closed by `reason` and sent to Lean's context, which
@@ -1903,7 +1963,7 @@ def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr
     | (.failed realized _, _) => throwError gapError tactic lg.index obs.size lg.reason realized
   let leavesMs := (← IO.monoMsNow) - tl₀
   let (proof, checkMs) ← leafPlanProofOf sc sig registry dt ctx htr hfu criteria? A data obs
-    (native := mode == .native) graphArgs?
+    (native := mode == .native) graphArgs? (graph?.bind fun G => G.hnr?.map (G.NR, ·))
   g.assign proof
   let totalMs := (← IO.monoMsNow) - t₀
   return ({ data with provedWide },
@@ -2916,6 +2976,7 @@ private def certifyCurrentLeafPrepare (tacticName failureHint : String)
     -- the search reads as the kernel will
     let ⟨D, graph?⟩ ← leafData tacticName registry criteria? (← elabUsing sig usingStx?)
       (← certifyHeuristic? sig registry rankedStx? (induction := hypotheses != 0))
+      (underRestrictions := criteria?.isSome)
     -- the induction hypotheses of a step case, the formulas before its constraint `last`, one
     -- per conjunct of the lemma (`Induction.hypothesesIn`), which the search marks
     let D ← if hypotheses == 0 then pure D else
@@ -2966,8 +3027,11 @@ private def certifyCurrentLeafPrepare (tacticName failureHint : String)
       let (d, times) ← closeCurrentLeafWithLeaves tacticName plan overEveryTrace graph?
       logPhases tacticName run times
       if tamalean.certifyStats.get (← getOptions) then
-        logInfo (leafPlanStats tacticName
-          (if overEveryTrace then "every trace" else "non-redundant traces") d)
+        let over := if overEveryTrace then "every trace"
+          else if (graph?.bind (·.hnr?)).isSome then
+            "non-redundant traces, with the sources under the restrictions of the trace"
+          else "non-redundant traces"
+        logInfo (leafPlanStats tacticName over d)
         logInfo (leafPlanCensus tacticName d)
       if tamalean.certifyTrace.get (← getOptions) then
         let lines := "\n".intercalate d.trace.get
@@ -3501,14 +3565,19 @@ def enterStepCases (tactic : String) (inp : StepCasesInput) (overEveryTrace : Bo
   let ready := mkApp3 (mkConst ``Induction.casesReady) sig Rs φ
   let hready ← mkExpectedTypeHint (← mkEqRefl (mkConst ``Bool.true))
     (← mkEq ready (mkConst ``Bool.true))
+  -- where the registry has a table refined under restrictions, each step case has the hypothesis
+  -- that the safe restrictions hold on its trace (`holdsNonRedundant_of_stepCasesUnder`)
+  let under := R?.isSome && (← hasRestrictedTable registry) && (← getEnv).contains
+    `Tamalean.Core.Refutation.Induction.holdsNonRedundant_of_stepCasesUnder
   let pre ← match R? with
     | some R =>
         let some inst ← findCertificate `Tamalean.Core.RedundancyCriteria.PrefixClosed R
           | throwError m!"{head}a step case is the shortest prefix of a trace that violates the \
               lemma, and these criteria are not known to keep the prefixes of the traces they \
               keep (no instance of `RedundancyCriteria.PrefixClosed` for them){indentExpr R}"
-        let thm ← mkConstWithFreshMVarLevels
-          `Tamalean.Core.Refutation.Induction.holdsNonRedundant_of_stepCases
+        let thm ← mkConstWithFreshMVarLevels (if under then
+            `Tamalean.Core.Refutation.Induction.holdsNonRedundant_of_stepCasesUnder
+          else `Tamalean.Core.Refutation.Induction.holdsNonRedundant_of_stepCases)
         pure (mkAppN thm #[sig, registry, C, R, inst, Rs, φ, hready])
     | none =>
         let thm ← mkConstWithFreshMVarLevels
@@ -3530,8 +3599,19 @@ def enterStepCases (tactic : String) (inp : StepCasesInput) (overEveryTrace : Bo
   -- exactly the trace binders: `dt`, `htr`, `hfu`, and, over non-redundant traces,
   -- `hnonredundant`
   goals.toList.mapM fun g => do
-    let (_, g) ← g.mvarId!.introN 3
-    if overEveryTrace then pure g else pure (← g.intro `hnonredundant).2
+    let (binders, g) ← g.mvarId!.introN 3
+    if overEveryTrace then return g
+    let (_, g) ← g.intro `hnonredundant
+    if !under then return g
+    -- `hrestrictions`, stated as the restrictions holding on the trace
+    let (h, g) ← g.intro `hrestrictions
+    g.withContext do
+      let dt := binders[0]!
+      let safe ← mkAppM ``List.filter
+        #[mkApp (mkConst ``Tamalean.Core.Refutation.Induction.safeRestriction) sig, Rs]
+      let ty ← mkAppOptM `Tamalean.Core.GRuleRegistry.RestrictionsHold
+        #[none, some registry, none, some safe, some (.fvar dt)]
+      g.replaceLocalDeclDefEq h ty
 
 /-- Run `k` on each goal of `gs` in turn, the goals it leaves collected, in order; an error of `k`
 is reported as that of the part `part i n` (the `i`-th of `n`). -/
@@ -3913,6 +3993,9 @@ def certifyPart (usingStx? : Option Syntax) (fuel : Nat := 26)
   -- by induction: the lemma and its restrictions, read from the statement as it is written
   let cases? ← if byInduction then some <$> readStepCases "certify" (← getMainGoal)
     else pure none
+  -- the restrictions of a lemma under restrictions, which the entry puts on the trace where the
+  -- registry has a table refined under restrictions (`enterSeed`)
+  let restricted? ← restrictionsOfLemma? (← getMainGoal)
   replaceMainGoal [← enterRestrictions (← getMainGoal)]
   let t ← (← getMainGoal).getType
   -- a goal proved by a trace: the trace is built from the search for the opposite lemma
@@ -3981,7 +4064,7 @@ def certifyPart (usingStx? : Option Syntax) (fuel : Nat := 26)
         { name := part, formula := formula?, stepCase := true, warned, logged }
     return none
   -- a lemma the bridge does not take to non-redundant traces is refused here
-  enterSeed "certify"
+  enterSeed "certify" (restricted? := restricted?)
   if (← getGoals).isEmpty then return none
   seedWithClause lemmasStx? nrLemmasStx?
   some <$> search 0 { name, formula := formula?, warned, logged }
