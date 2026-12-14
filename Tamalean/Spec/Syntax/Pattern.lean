@@ -34,17 +34,16 @@ inductive GTermPattern (TSig : GTermSignature) where
 
 namespace GTermPattern
 
-variable {TSig : GTermSignature}
-
 mutual
 
-def eval : GTermPattern TSig → TermValuation TSig → GTerm TSig
+def eval {TSig : GTermSignature} : GTermPattern TSig → TermValuation TSig → GTerm TSig
   | .metaVar id, tv => tv id
   | .fresh n, _ => .fresh n
   | .const s, _ => .const s
   | .func f args, tv => .func f (evalList args tv)
 
-def evalList : List (GTermPattern TSig) → TermValuation TSig → List (GTerm TSig)
+def evalList {TSig : GTermSignature} :
+    List (GTermPattern TSig) → TermValuation TSig → List (GTerm TSig)
   | [], _ => []
   | p :: ps, tv => eval p tv :: evalList ps tv
 
@@ -52,12 +51,12 @@ end
 
 mutual
 
-def metas : GTermPattern TSig → List TermMetaId
+def metas {TSig : GTermSignature} : GTermPattern TSig → List TermMetaId
   | .metaVar id => [id]
   | .fresh _ | .const _ => []
   | .func _ args => metasList args
 
-def metasList : List (GTermPattern TSig) → List TermMetaId
+def metasList {TSig : GTermSignature} : List (GTermPattern TSig) → List TermMetaId
   | [] => []
   | p :: ps => metas p ++ metasList ps
 
@@ -66,13 +65,14 @@ end
 mutual
 
 /-- Substitute meta variables by patterns. -/
-def subst (σ : TermMetaId → GTermPattern TSig) : GTermPattern TSig → GTermPattern TSig
+def subst {TSig : GTermSignature} (σ : TermMetaId → GTermPattern TSig) :
+    GTermPattern TSig → GTermPattern TSig
   | .metaVar id => σ id
   | .fresh n => .fresh n
   | .const s => .const s
   | .func f args => .func f (substList σ args)
 
-def substList (σ : TermMetaId → GTermPattern TSig) :
+def substList {TSig : GTermSignature} (σ : TermMetaId → GTermPattern TSig) :
     List (GTermPattern TSig) → List (GTermPattern TSig)
   | [] => []
   | p :: ps => subst σ p :: substList σ ps
@@ -82,11 +82,11 @@ end
 mutual
 
 /-- Every function symbol is applied to the declared number of arguments. -/
-def wellFormed : GTermPattern TSig → Bool
+def wellFormed {TSig : GTermSignature} : GTermPattern TSig → Bool
   | .metaVar _ | .fresh _ | .const _ => true
   | .func f args => args.length == TSig.funArity f && wellFormedList args
 
-def wellFormedList : List (GTermPattern TSig) → Bool
+def wellFormedList {TSig : GTermSignature} : List (GTermPattern TSig) → Bool
   | [] => true
   | p :: ps => wellFormed p && wellFormedList ps
 
@@ -97,11 +97,11 @@ mutual
 /-- No destructor symbol occurs anywhere in the pattern (it cannot match or
 produce a "stuck" destructor application).  See `GTermSignature.isDestructor`
 for the stage-1 no-stuck-terms limitation this enforces. -/
-def constructorOnly : GTermPattern TSig → Bool
+def constructorOnly {TSig : GTermSignature} : GTermPattern TSig → Bool
   | .metaVar _ | .fresh _ | .const _ => true
   | .func f args => !TSig.isDestructor f && constructorOnlyList args
 
-def constructorOnlyList : List (GTermPattern TSig) → Bool
+def constructorOnlyList {TSig : GTermSignature} : List (GTermPattern TSig) → Bool
   | [] => true
   | p :: ps => constructorOnly p && constructorOnlyList ps
 
@@ -132,9 +132,8 @@ inductive GFactPattern (Sig : GProtocolSignature) where
 
 namespace GFactPattern
 
-variable {Sig : GProtocolSignature}
-
-def eval (fp : GFactPattern Sig) (tv : Sig.TermValuation) : GFact Sig :=
+def eval {Sig : GProtocolSignature} (fp : GFactPattern Sig) (tv : Sig.TermValuation) :
+    GFact Sig :=
   match fp with
   | .In t => .In (t.eval tv)
   | .Out t => .Out (t.eval tv)
@@ -144,11 +143,12 @@ def eval (fp : GFactPattern Sig) (tv : Sig.TermValuation) : GFact Sig :=
   | .K t => .K (t.eval tv)
   | .ProtoFact s args => .ProtoFact s (args.map (·.eval tv))
 
-def metas : GFactPattern Sig → List TermMetaId
+def metas {Sig : GProtocolSignature} : GFactPattern Sig → List TermMetaId
   | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => t.metas
   | .ProtoFact _ args => args.flatMap GTermPattern.metas
 
-def subst (σ : TermMetaId → Sig.GTermPattern) : GFactPattern Sig → GFactPattern Sig
+def subst {Sig : GProtocolSignature} (σ : TermMetaId → Sig.GTermPattern) :
+    GFactPattern Sig → GFactPattern Sig
   | .In t => .In (t.subst σ)
   | .Out t => .Out (t.subst σ)
   | .Fr t => .Fr (t.subst σ)
@@ -159,13 +159,13 @@ def subst (σ : TermMetaId → Sig.GTermPattern) : GFactPattern Sig → GFactPat
 
 /-- Fact symbols applied to the declared number of arguments, with all argument
 patterns themselves well-formed. -/
-def wellFormed : GFactPattern Sig → Bool
+def wellFormed {Sig : GProtocolSignature} : GFactPattern Sig → Bool
   | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => t.wellFormed
   | .ProtoFact s args =>
     args.length == Sig.factArity s && args.all GTermPattern.wellFormed
 
 /-- No destructor symbol occurs in any argument (no "stuck" terms). -/
-def constructorOnly : GFactPattern Sig → Bool
+def constructorOnly {Sig : GProtocolSignature} : GFactPattern Sig → Bool
   | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => t.constructorOnly
   | .ProtoFact _ args => args.all GTermPattern.constructorOnly
 
@@ -181,20 +181,20 @@ inductive GActionPattern (Sig : GActionSignature) where
 
 namespace GActionPattern
 
-variable {Sig : GActionSignature}
-
-def eval (ap : GActionPattern Sig) (tv : Sig.TermValuation) : GAction Sig :=
+def eval {Sig : GActionSignature} (ap : GActionPattern Sig) (tv : Sig.TermValuation) :
+    GAction Sig :=
   match ap with
   | .Fresh t => .Fresh (t.eval tv)
   | .K t => .K (t.eval tv)
   | .KU t => .KU (t.eval tv)
   | .ProtoAction a args => .ProtoAction a (args.map (·.eval tv))
 
-def metas : GActionPattern Sig → List TermMetaId
+def metas {Sig : GActionSignature} : GActionPattern Sig → List TermMetaId
   | .Fresh t | .K t | .KU t => t.metas
   | .ProtoAction _ args => args.flatMap GTermPattern.metas
 
-def subst (σ : TermMetaId → Sig.GTermPattern) : GActionPattern Sig → GActionPattern Sig
+def subst {Sig : GActionSignature} (σ : TermMetaId → Sig.GTermPattern) :
+    GActionPattern Sig → GActionPattern Sig
   | .Fresh t => .Fresh (t.subst σ)
   | .K t => .K (t.subst σ)
   | .KU t => .KU (t.subst σ)
@@ -202,13 +202,13 @@ def subst (σ : TermMetaId → Sig.GTermPattern) : GActionPattern Sig → GActio
 
 /-- Action symbols applied to the declared number of arguments, with all
 argument patterns themselves well-formed. -/
-def wellFormed : GActionPattern Sig → Bool
+def wellFormed {Sig : GActionSignature} : GActionPattern Sig → Bool
   | .Fresh t | .K t | .KU t => t.wellFormed
   | .ProtoAction a args =>
     args.length == Sig.actionArity a && args.all GTermPattern.wellFormed
 
 /-- No destructor symbol occurs in any argument (no "stuck" terms). -/
-def constructorOnly : GActionPattern Sig → Bool
+def constructorOnly {Sig : GActionSignature} : GActionPattern Sig → Bool
   | .Fresh t | .K t | .KU t => t.constructorOnly
   | .ProtoAction _ args => args.all GTermPattern.constructorOnly
 

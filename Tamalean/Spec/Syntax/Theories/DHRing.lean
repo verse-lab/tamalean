@@ -16,7 +16,6 @@ open Tamalean.Core
 namespace Tamalean.Theories.DHRing
 
 open Tamalean.Core Tamalean.Core.Normalization
-variable {TSig : GTermSignature}
 
 /-- The seven symbols: the exponent ring's five, exponentiation and `DH-neutral`, and their
 distinctness (`by decide` at a concrete signature). -/
@@ -39,7 +38,7 @@ structure Symbols (TSig : GTermSignature) where
   distinct : [add, neg, zero, mult, one, exp, neutral].Nodup
 
 /-- The exponent ring's five symbols. -/
-def Symbols.toRing (S : Symbols TSig) : ExpRing.Symbols TSig where
+def Symbols.toRing {TSig : GTermSignature} (S : Symbols TSig) : ExpRing.Symbols TSig where
   add := S.add
   neg := S.neg
   zero := S.zero
@@ -48,12 +47,12 @@ def Symbols.toRing (S : Symbols TSig) : ExpRing.Symbols TSig where
   distinct := S.distinct.sublist (List.sublist_append_left _ [S.exp, S.neutral])
 
 /-- AC for `add` and for `mult`: one specification, two declarations. -/
-def acSpec (S : Symbols TSig) : AC.ACSpec TSig where
+def acSpec {TSig : GTermSignature} (S : Symbols TSig) : AC.ACSpec TSig where
   decls := [⟨S.add⟩, ⟨S.mult⟩]
   decls_nodup := acSpec_decls_nodup S.distinct
 
 /-- The four rules of exponentiation. -/
-def expRules (S : Symbols TSig) : Equations TSig :=
+def expRules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   [ -- exp(x, one) = x
     ((.func S.exp [.metaVar ⟨0⟩, .func S.one []] : GTermPattern TSig),
       (.metaVar ⟨0⟩ : GTermPattern TSig)),
@@ -70,11 +69,11 @@ def expRules (S : Symbols TSig) : Equations TSig :=
       (.func S.neutral [] : GTermPattern TSig)) ]
 
 /-- The rules besides AC: the ring's four, then exponentiation's four. -/
-def rules (S : Symbols TSig) : Equations TSig :=
+def rules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   ExpRing.rules S.toRing ++ expRules S
 
 /-- **The theory**: AC for `add` and `mult`, then the eight rules. -/
-def eqs (S : Symbols TSig) : Equations TSig :=
+def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   (acSpec S).equations ++ rules S
 
 end Tamalean.Theories.DHRing

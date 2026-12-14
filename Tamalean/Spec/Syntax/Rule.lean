@@ -22,26 +22,25 @@ inductive GTermCondition (TSig : GTermSignature) where
 
 namespace GTermCondition
 
-variable {TSig : GTermSignature}
-
-def eval (c : GTermCondition TSig) (tv : TermValuation TSig) : Prop :=
+def eval {TSig : GTermSignature} (c : GTermCondition TSig) (tv : TermValuation TSig) : Prop :=
   match c with
   | .isFresh t => (t.eval tv).IsFresh
   | .isConst t => (t.eval tv).IsConst
 
-def metas : GTermCondition TSig → List TermMetaId
+def metas {TSig : GTermSignature} : GTermCondition TSig → List TermMetaId
   | .isFresh t | .isConst t => t.metas
 
-def subst (σ : TermMetaId → GTermPattern TSig) : GTermCondition TSig → GTermCondition TSig
+def subst {TSig : GTermSignature} (σ : TermMetaId → GTermPattern TSig) :
+    GTermCondition TSig → GTermCondition TSig
   | .isFresh t => .isFresh (t.subst σ)
   | .isConst t => .isConst (t.subst σ)
 
-def wellFormed : GTermCondition TSig → Bool
+def wellFormed {TSig : GTermSignature} : GTermCondition TSig → Bool
   | .isFresh t | .isConst t => t.wellFormed
 
 /-- The condition is a sort condition on a variable: `isFresh ?x` or `isConst ?x`, Tamarin's
 `~x` and `$x`. -/
-def onVariable : GTermCondition TSig → Bool
+def onVariable {TSig : GTermSignature} : GTermCondition TSig → Bool
   | .isFresh (.metaVar _) | .isConst (.metaVar _) => true
   | _ => false
 
@@ -77,21 +76,19 @@ inductive RuleRole
 
 namespace GProtocolRule
 
-variable {Sig : GProtocolSignature}
-
 /-- All meta variables used anywhere in the rule. -/
-def metas (rule : GProtocolRule Sig) : List TermMetaId :=
+def metas {Sig : GProtocolSignature} (rule : GProtocolRule Sig) : List TermMetaId :=
   rule.premises.flatMap GFactPattern.metas
     ++ rule.actions.flatMap GActionPattern.metas
     ++ rule.conclusions.flatMap GFactPattern.metas
     ++ rule.sideConditions.flatMap GTermCondition.metas
 
 /-- Every meta variable used by the rule is a declared rule parameter. -/
-def wellScoped (rule : GProtocolRule Sig) : Bool :=
+def wellScoped {Sig : GProtocolSignature} (rule : GProtocolRule Sig) : Bool :=
   rule.metas.all (rule.params.contains ·)
 
 /-- All symbols are applied at their declared arities. -/
-def wellFormed (rule : GProtocolRule Sig) : Bool :=
+def wellFormed {Sig : GProtocolSignature} (rule : GProtocolRule Sig) : Bool :=
   rule.premises.all GFactPattern.wellFormed
     && rule.actions.all GActionPattern.wellFormed
     && rule.conclusions.all GFactPattern.wellFormed
@@ -101,7 +98,7 @@ def wellFormed (rule : GProtocolRule Sig) : Bool :=
 are the freshness resource (Tamarin's `Fr(~n)`); `Out` is consumed exclusively
 by the intruder's `isend`, `KD`/`KU` are intruder-internal, and `K` is the textbook attacker's
 (`GFact.K`). -/
-def premisesProtocolOnly (rule : GProtocolRule Sig) : Bool :=
+def premisesProtocolOnly {Sig : GProtocolSignature} (rule : GProtocolRule Sig) : Bool :=
   rule.premises.all fun fp =>
     match fp with
     | .In _ | .Fr _ | .ProtoFact _ _ => true
@@ -110,7 +107,7 @@ def premisesProtocolOnly (rule : GProtocolRule Sig) : Bool :=
 /-- Protocol rules produce only `Out` and protocol facts.  `In`, `Fr`, `KD`,
 `KU` are produced exclusively by built-in rules, and `K` only by the textbook attacker's rules
 (`noKB`). -/
-def conclusionsProtocolOnly (rule : GProtocolRule Sig) : Bool :=
+def conclusionsProtocolOnly {Sig : GProtocolSignature} (rule : GProtocolRule Sig) : Bool :=
   rule.conclusions.all fun fp =>
     match fp with
     | .Out _ | .ProtoFact _ _ => true
@@ -119,7 +116,7 @@ def conclusionsProtocolOnly (rule : GProtocolRule Sig) : Bool :=
 /-- Protocol rules emit only protocol actions.  The built-in `Fresh`, `K`, `KU` labels are
 emitted exclusively by built-in rules (a model's own action named `Fresh` is a protocol
 action). -/
-def actionsProtocolOnly (rule : GProtocolRule Sig) : Bool :=
+def actionsProtocolOnly {Sig : GProtocolSignature} (rule : GProtocolRule Sig) : Bool :=
   rule.actions.all fun ap =>
     match ap with
     | .ProtoAction _ _ => true
@@ -133,7 +130,7 @@ only inside rewrite rules, never in messages or facts, so a rule cannot send a "
 a trace is constructor-built (`DestructorFree.lean`).  Protocol rules must have it (`valid`);
 attacker rules need not, since Tamarin's attacker applies destructor symbols too.  See
 `GTermSignature.isDestructor`. -/
-def constructorOnly (rule : GProtocolRule Sig) : Bool :=
+def constructorOnly {Sig : GProtocolSignature} (rule : GProtocolRule Sig) : Bool :=
   rule.premises.all GFactPattern.constructorOnly
     && rule.actions.all GActionPattern.constructorOnly
     && rule.conclusions.all GFactPattern.constructorOnly
@@ -144,7 +141,7 @@ conditions: a sort belongs to a variable (`~x`, `$x`), and the frontend writes o
 sorted variable.  Protocol rules must have it (`valid`); then every registry the frontend builds
 has it (`GRuleRegistry.sidesOnVariablesB`, `KnowledgeInvariant.ProtocolSplit.sidesOnVariablesB`),
 since the default attacker's rules do too. -/
-def sidesOnVariables (rule : GProtocolRule Sig) : Bool :=
+def sidesOnVariables {Sig : GProtocolSignature} (rule : GProtocolRule Sig) : Bool :=
   rule.sideConditions.all GTermCondition.onVariable
 
 /-- Combined validity check a step must pass (by `rfl`), depending on its
@@ -153,7 +150,7 @@ role.  Scoping and arities apply to *every* step; the no-stuck-terms restriction
 conditions that are sort conditions on variables (`sidesOnVariables`) apply to protocol rules,
 and are skipped for attacker rules.  Whether every rule of a registry is constructor-only is the
 registry's check (`GRuleRegistry.constructorOnlyB`). -/
-def valid (step : GProtocolRule Sig) (role : RuleRole) : Bool :=
+def valid {Sig : GProtocolSignature} (step : GProtocolRule Sig) (role : RuleRole) : Bool :=
   step.wellScoped
     && step.wellFormed
     && match role with

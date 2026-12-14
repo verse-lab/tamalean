@@ -17,7 +17,6 @@ open Tamalean.Core
 namespace Tamalean.Theories.DHModule
 
 open Tamalean.Core Tamalean.Core.Normalization
-variable {TSig : GTermSignature}
 
 /-- The eight symbols: exponentiation over the exponent ring's seven and the product of group
 elements, and their distinctness (`by decide` at a concrete signature). -/
@@ -42,7 +41,7 @@ structure Symbols (TSig : GTermSignature) where
   distinct : [add, neg, zero, mult, one, exp, neutral, gmult].Nodup
 
 /-- Exponentiation over the exponent ring: the seven symbols but `gmult`. -/
-abbrev Symbols.toDHRing (S : Symbols TSig) : DHRing.Symbols TSig where
+abbrev Symbols.toDHRing {TSig : GTermSignature} (S : Symbols TSig) : DHRing.Symbols TSig where
   add := S.add
   neg := S.neg
   zero := S.zero
@@ -53,12 +52,12 @@ abbrev Symbols.toDHRing (S : Symbols TSig) : DHRing.Symbols TSig where
   distinct := S.distinct.sublist (List.sublist_append_left _ [S.gmult])
 
 /-- AC for `add`, `mult` and `gmult`: one specification, three declarations. -/
-def acSpec (S : Symbols TSig) : AC.ACSpec TSig where
+def acSpec {TSig : GTermSignature} (S : Symbols TSig) : AC.ACSpec TSig where
   decls := [⟨S.add⟩, ⟨S.mult⟩, ⟨S.gmult⟩]
   decls_nodup := acSpec_decls_nodup S.distinct
 
 /-- The three rules of the module besides those of exponentiation over the ring. -/
-def modRules (S : Symbols TSig) : Equations TSig :=
+def modRules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   [ -- exp(gmult(x, y), z) = gmult(exp(x, z), exp(y, z))
     ((.func S.exp [.func S.gmult [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨2⟩] : GTermPattern TSig),
       (.func S.gmult [.func S.exp [.metaVar ⟨0⟩, .metaVar ⟨2⟩],
@@ -72,11 +71,11 @@ def modRules (S : Symbols TSig) : Equations TSig :=
       (.metaVar ⟨0⟩ : GTermPattern TSig)) ]
 
 /-- The rules besides AC: those of exponentiation over the ring, then the module's three. -/
-def rules (S : Symbols TSig) : Equations TSig :=
+def rules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   DHRing.rules S.toDHRing ++ modRules S
 
 /-- **The theory**: AC for `add`, `mult` and `gmult`, then the eleven rules. -/
-def eqs (S : Symbols TSig) : Equations TSig :=
+def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   (acSpec S).equations ++ rules S
 
 end Tamalean.Theories.DHModule

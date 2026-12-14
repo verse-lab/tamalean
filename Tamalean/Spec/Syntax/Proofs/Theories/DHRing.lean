@@ -15,10 +15,9 @@ the theory's seven symbols.  Proofs only: a reader of the specification need not
 namespace Tamalean.Theories.DHRing
 
 open Tamalean.Core
-variable {TSig : GTermSignature}
 
 /-- Distinct `add` and `mult` give an AC specification with one declaration per symbol. -/
-theorem acSpec_decls_nodup {add neg zero mult one exp neutral : TSig.FunSym}
+theorem acSpec_decls_nodup {TSig : GTermSignature} {add neg zero mult one exp neutral : TSig.FunSym}
     (distinct : [add, neg, zero, mult, one, exp, neutral].Nodup) :
     ([⟨add⟩, ⟨mult⟩] : List (AC.SpineDecl TSig)).Pairwise (fun a b => a.head ≠ b.head) :=
   List.pairwise_pair.mpr

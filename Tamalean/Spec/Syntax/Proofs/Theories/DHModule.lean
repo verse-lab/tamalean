@@ -16,11 +16,11 @@ file.
 namespace Tamalean.Theories.DHModule
 
 open Tamalean.Core
-variable {TSig : GTermSignature}
 
 /-- Distinct `add`, `mult` and `gmult` give an AC specification with one declaration per
 symbol. -/
-theorem acSpec_decls_nodup {add neg zero mult one exp neutral gmult : TSig.FunSym}
+theorem acSpec_decls_nodup {TSig : GTermSignature}
+    {add neg zero mult one exp neutral gmult : TSig.FunSym}
     (distinct : [add, neg, zero, mult, one, exp, neutral, gmult].Nodup) :
     ([⟨add⟩, ⟨mult⟩, ⟨gmult⟩] : List (AC.SpineDecl TSig)).Pairwise
       (fun a b => a.head ≠ b.head) := by

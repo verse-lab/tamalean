@@ -65,19 +65,13 @@ inductive GFact (Sig : GProtocolSignature) where
   | K : Sig.GTerm → GFact Sig
   | ProtoFact : (s : Sig.FactSym) → (args : List Sig.GTerm) → GFact Sig
 
-namespace GFact
-
-variable {Sig : GProtocolSignature}
-
 /-- Persistent facts (Tamarin's `!` prefix). -/
-def isPersistent : GFact Sig → Bool
+def GFact.isPersistent {Sig : GProtocolSignature} : GFact Sig → Bool
   | .KD _ => true
   | .KU _ => true
   | .K _ => true
   | .ProtoFact s _ => Sig.persistent s
   | _ => false
-
-end GFact
 
 /-- An action fact over an action signature: framework built-ins
 plus the protocol's action facts. -/

@@ -16,7 +16,6 @@ open Tamalean.Core
 namespace Tamalean.Theories.DHMonoid
 
 open Tamalean.Core Tamalean.Core.Normalization
-variable {TSig : GTermSignature}
 
 /-- The four symbols of the DH monoid, and their distinctness (`by decide` at a concrete
 signature). -/
@@ -33,7 +32,7 @@ structure Symbols (TSig : GTermSignature) where
   distinct : [exp, mult, one, neutral].Nodup
 
 /-- The four inverse-free rules of Tamarin's DH theory, read as equations. -/
-def rules (S : Symbols TSig) : Equations TSig :=
+def rules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   [ -- exp(x, one) = x
     ((.func S.exp [.metaVar ⟨0⟩, .func S.one []] : GTermPattern TSig),
       (.metaVar ⟨0⟩ : GTermPattern TSig)),
@@ -50,7 +49,7 @@ def rules (S : Symbols TSig) : Equations TSig :=
       (.metaVar ⟨0⟩ : GTermPattern TSig)) ]
 
 /-- **The DH monoid theory**: AC for `mult`, then the four rules. -/
-def eqs (S : Symbols TSig) : Equations TSig :=
+def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   (AC.acSpec₁ S.mult).equations ++ rules S
 
 end Tamalean.Theories.DHMonoid

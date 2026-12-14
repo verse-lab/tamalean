@@ -14,8 +14,6 @@ at (`TraceFormula.dummyTV`, `TraceFormula.dummyIV`).
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
-
 /-- Opaque ID for timepoint variables (distinct from term meta variables). -/
 structure TimeMetaId where
   val : Nat
@@ -28,7 +26,7 @@ inductive VarSort
   | pub    -- public constants (`$x`)
 
 /-- A term satisfies a sort constraint. -/
-def VarSort.ok : VarSort → GTerm Sig.toGTermSignature → Prop
+def VarSort.ok {Sig : GProtocolSignature} : VarSort → GTerm Sig.toGTermSignature → Prop
   | .msg, _ => True
   | .fresh, t => t.IsFresh
   | .pub, t => t.IsConst
@@ -66,8 +64,8 @@ inductive TraceFormula (Sig : GProtocolSignature) where
 abbrev TimeValuation := TimeMetaId → Nat
 
 /-- Update a term valuation at one meta variable. -/
-def TermValuation.set (tv : TermValuation Sig.toGTermSignature) (x : TermMetaId)
-    (t : GTerm Sig.toGTermSignature) : TermValuation Sig.toGTermSignature :=
+def TermValuation.set {Sig : GProtocolSignature} (tv : TermValuation Sig.toGTermSignature)
+    (x : TermMetaId) (t : GTerm Sig.toGTermSignature) : TermValuation Sig.toGTermSignature :=
   fun y => if y = x then t else tv y
 
 /-- Update a time valuation at one timepoint variable. -/

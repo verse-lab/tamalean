@@ -15,7 +15,6 @@ open Tamalean.Core
 namespace Tamalean.Theories.DHGroup
 
 open Tamalean.Core Tamalean.Core.Normalization
-variable {TSig : GTermSignature}
 
 /-- The five symbols of the DH group, and their distinctness (`by decide` at a concrete
 signature). -/
@@ -34,7 +33,7 @@ structure Symbols (TSig : GTermSignature) where
   distinct : [exp, mult, inv, one, neutral].Nodup
 
 /-- Tamarin's thirteen DH rules, read as equations (`x, y, z` = metavariables 0, 1, 2). -/
-def rules (S : Symbols TSig) : Equations TSig :=
+def rules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   [ -- 1. exp(x, one) = x
     ((.func S.exp [.metaVar ⟨0⟩, .func S.one []] : GTermPattern TSig),
       (.metaVar ⟨0⟩ : GTermPattern TSig)),
@@ -85,7 +84,7 @@ def rules (S : Symbols TSig) : Equations TSig :=
       (.func S.inv [.func S.mult [.metaVar ⟨0⟩, .metaVar ⟨1⟩]] : GTermPattern TSig)) ]
 
 /-- **The DH group theory**: AC for `mult`, then Tamarin's thirteen rules. -/
-def eqs (S : Symbols TSig) : Equations TSig :=
+def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   (AC.acSpec₁ S.mult).equations ++ rules S
 
 end Tamalean.Theories.DHGroup

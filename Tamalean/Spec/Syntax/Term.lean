@@ -42,18 +42,12 @@ inductive GTerm (TSig : GTermSignature) where
   | const : String → GTerm TSig
   | func : (f : TSig.FunSym) → (args : List (GTerm TSig)) → GTerm TSig
 
-namespace GTerm
-
-variable {TSig : GTermSignature}
-
-def IsFresh : GTerm TSig → Prop
+def GTerm.IsFresh {TSig : GTermSignature} : GTerm TSig → Prop
   | .fresh _ => True
   | _ => False
 
-def IsConst : GTerm TSig → Prop
+def GTerm.IsConst {TSig : GTermSignature} : GTerm TSig → Prop
   | .const _ => True
   | _ => False
-
-end GTerm
 
 end Tamalean.Core

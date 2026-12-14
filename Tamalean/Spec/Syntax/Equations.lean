@@ -14,8 +14,6 @@ public section
 
 namespace Tamalean.Core.Normalization
 
-variable {TSig : GTermSignature}
-
 /-! ## Equational theories and their closure -/
 
 /-- An equational theory: pairs of patterns.  Metavariables are the equation's
@@ -26,7 +24,8 @@ abbrev Equations (TSig : GTermSignature) : Type :=
 mutual
 
 /-- Equality modulo `E`: the congruence closure of `E`'s instances. -/
-inductive EquationalEq (E : Equations TSig) : GTerm TSig → GTerm TSig → Prop where
+inductive EquationalEq {TSig : GTermSignature} (E : Equations TSig) :
+    GTerm TSig → GTerm TSig → Prop where
   | refl (t : GTerm TSig) : EquationalEq E t t
   | symm {s t : GTerm TSig} : EquationalEq E s t → EquationalEq E t s
   | trans {r s t : GTerm TSig} :
@@ -37,7 +36,7 @@ inductive EquationalEq (E : Equations TSig) : GTerm TSig → GTerm TSig → Prop
       EquationalEq E (lhs.eval tv) (rhs.eval tv)
 
 /-- Pointwise `EquationalEq`, for the congruence rule's argument lists. -/
-inductive EquationalEqList (E : Equations TSig) :
+inductive EquationalEqList {TSig : GTermSignature} (E : Equations TSig) :
     List (GTerm TSig) → List (GTerm TSig) → Prop where
   | nil : EquationalEqList E [] []
   | cons {a b : GTerm TSig} {as bs : List (GTerm TSig)} :

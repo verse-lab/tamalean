@@ -63,17 +63,15 @@ inductive Model.Builtin (TSig : GTermSignature) where
 
 namespace Model.Builtin
 
-variable {TSig : GTermSignature}
-
 /-- The builtin's kind. -/
-def kind : Model.Builtin TSig → Model.BuiltinKind
+def kind {TSig : GTermSignature} : Model.Builtin TSig → Model.BuiltinKind
   | .diffieHellman _ => .diffieHellman
   | .diffieHellmanAdditive _ => .diffieHellmanAdditive
   | .xor _ _ => .xor
   | .multiset _ => .multiset
 
 /-- **The builtin's equations**, from the library of theories. -/
-def equations : Model.Builtin TSig → Equations TSig
+def equations {TSig : GTermSignature} : Model.Builtin TSig → Equations TSig
   | .diffieHellman S => Theories.DHGroup.eqs S
   | .diffieHellmanAdditive S => Theories.DHModule.eqs S
   | .xor x z => Theories.Xor.xorEqs x z
@@ -81,7 +79,7 @@ def equations : Model.Builtin TSig → Equations TSig
 
 /-- **The unions the attacker takes apart**: multiset union's.  No equation can say that a symbol
 is a union, so the builtin names it. -/
-def unions : Model.Builtin TSig → List (Theories.Multiset.Symbols TSig)
+def unions {TSig : GTermSignature} : Model.Builtin TSig → List (Theories.Multiset.Symbols TSig)
   | .multiset S => [S]
   | _ => []
 
@@ -108,18 +106,19 @@ structure Model (Sig : GProtocolSignature) where
 
 namespace Model
 
-variable {Sig : GProtocolSignature} (M : Model Sig)
-
 /-- **The model's equations**: its builtins', then its own. -/
-def allEquations : Equations Sig.toGTermSignature :=
+def allEquations {Sig : GProtocolSignature} (M : Model Sig) :
+    Equations Sig.toGTermSignature :=
   M.builtins.flatMap Model.Builtin.equations ++ M.equations
 
 /-- **The unions the attacker takes apart**: its builtins'. -/
-def unions : List (Theories.Multiset.Symbols Sig.toGTermSignature) :=
+def unions {Sig : GProtocolSignature} (M : Model Sig) :
+    List (Theories.Multiset.Symbols Sig.toGTermSignature) :=
   M.builtins.flatMap Model.Builtin.unions
 
 /-- **The rules of the model's traces**: the attacker's, then the protocol's. -/
-def textbookRules : List (GLawfulProtocolRule Sig) :=
+def textbookRules {Sig : GProtocolSignature} (M : Model Sig) :
+    List (GLawfulProtocolRule Sig) :=
   M.attacker ++ M.rules
 
 end Model
