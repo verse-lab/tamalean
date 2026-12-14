@@ -15,8 +15,9 @@ namespace Tamalean.Spec.Syntax.Theories.Multiset
 
 /-- The symbol of the multiset theory, the union `mun`, and its arity (`by rfl` at a concrete
 signature).  Called `Symbols` as every theory's (`DHGroup.Symbols`), though this theory has one.
-The attacker takes a union apart (`TextbookAttacker.takeApart`); no equation can say that a symbol
-is a union, so the theory names it. -/
+The attacker takes a union apart (`TextbookAttacker.takeApart`, the builtin's attacker rule,
+`Model.Builtin.attackerRules`); no equation can say that a symbol is a union, so the theory names
+it. -/
 structure Symbols (TSig : GTermSignature) where
   /-- the union -/
   mun : TSig.FunSym
