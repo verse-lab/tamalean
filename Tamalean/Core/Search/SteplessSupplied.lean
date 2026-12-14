@@ -813,7 +813,7 @@ theorem SolvedLaid.genFresh_alone (h : SolvedLaid registry X cert)
             List.filterMap_cons, List.filterMap_nil]
           cases k with
           | zero =>
-              have hcx : c = TextbookAttacker.x := by simpa [TextbookAttacker.fr] using hC.symm
+              have hcx : c = GTermPattern.x := by simpa [TextbookAttacker.fr] using hC.symm
               subst hcx
               simp only [GFactPattern.evalT, GFactPattern.eval, registry.theory.normFact_eq,
                 GFact.mapTerms, GFact.Fr.injEq] at hCv

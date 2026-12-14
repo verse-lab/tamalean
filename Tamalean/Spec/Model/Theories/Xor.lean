@@ -12,7 +12,7 @@ The symbols of the theory (`Theories.Xor.Symbols`) and its equations (`Theories.
 
 namespace Tamalean.Spec.Theories.Xor
 
-open Tamalean.Spec.Equations
+open GTermPattern (x)
 
 /-- The two symbols of xor: the binary `xor` and its unit `zero`, a 0-ary function symbol.  A
 model names them in its xor builtin (`Model.Builtin.xor`). -/

@@ -12,7 +12,7 @@ The symbols of the theory (`Theories.DHRing.Symbols`) and its equations (`Theori
 
 namespace Tamalean.Spec.Theories.DHRing
 
-open Tamalean.Spec.Equations
+open GTermPattern (x y z)
 
 /-- The seven symbols: the exponent ring's five, exponentiation and `DH-neutral`, and their
 distinctness (`by decide` at a concrete signature). -/

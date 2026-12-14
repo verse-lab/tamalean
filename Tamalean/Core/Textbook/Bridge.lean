@@ -268,7 +268,7 @@ theorem sat_kuFormula_withDestructorConstructions (hpub : AttackerRules.pub Sig 
         intro c' hc'
         simp only [st, AttackerRules.pub, List.mem_cons, List.not_mem_nil, or_false] at hc'
         subst hc'
-        simp [st, GTermCondition.evalT, TextbookAttacker.x, hc, GTerm.IsConst])
+        simp [st, GTermCondition.evalT, GTermPattern.x, hc, GTerm.IsConst])
       (by simp [st, GStep.premise, AttackerRules.pub, filterPersistent])
       (by simp [st, GStep.premise, AttackerRules.pub, filterLinear])
       (by simp)
@@ -277,7 +277,7 @@ theorem sat_kuFormula_withDestructorConstructions (hpub : AttackerRules.pub Sig 
     simp only [List.length_singleton] at hi hj
     omega
   · refine ⟨by simp [TimeValuation.set], ?_⟩
-    simp [TimeValuation.set, st, GStep.label, AttackerRules.pub, evalT_actKU', TextbookAttacker.x]
+    simp [TimeValuation.set, st, GStep.label, AttackerRules.pub, evalT_actKU', GTermPattern.x]
 
 end TextbookAttacker
 

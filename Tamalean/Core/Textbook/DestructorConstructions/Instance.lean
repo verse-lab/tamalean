@@ -88,7 +88,7 @@ theorem sideConditionsConstructorOnly_of_default
   · rcases hlr with h | h | h | h | h | h | h <;> subst h <;>
       simp [sideConditionsConstructorOnly, TextbookAttacker.fr, AttackerRules.coerce,
         AttackerRules.pub, AttackerRules.genFresh, AttackerRules.isend, AttackerRules.irecv,
-        AttackerRules.iequality, GTermCondition.pattern, TextbookAttacker.x]
+        AttackerRules.iequality, GTermCondition.pattern, GTermPattern.x]
   · rw [AttackerRules.kuApplyRules, List.mem_map] at hlr
     obtain ⟨⟨f, -⟩, -, rfl⟩ := hlr
     simp [sideConditionsConstructorOnly, AttackerRules.kuApplyRule]

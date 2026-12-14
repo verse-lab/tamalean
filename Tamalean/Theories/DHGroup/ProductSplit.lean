@@ -373,7 +373,7 @@ theorem constructKU_freshFree {a : Sig.GTerm} (hn : registry.theory.normTerm a =
   · rw [GStep.conclusion] at hx
     simp only [pubStep, AttackerRules.pub, List.map_cons, List.map_nil, Multiset.mem_coe,
       List.mem_singleton, GFactPattern.evalT, GTheory.normFact_eq, GFact.mapTerms,
-      GFactPattern.eval, GTermPattern.eval, TextbookAttacker.x, GFact.KU.injEq] at hx
+      GFactPattern.eval, GTermPattern.eval, GTermPattern.x, GFact.KU.injEq] at hx
     rw [hx, registry.theory.atomsFixed.2 c]
     rfl
   · have hr : (kuStep registry f hf args).lawfulRule.rule = AttackerRules.kuApplyRule Sig f := rfl

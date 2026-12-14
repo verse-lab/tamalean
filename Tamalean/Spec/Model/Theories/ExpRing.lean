@@ -12,7 +12,7 @@ The symbols of the theory (`Theories.ExpRing.Symbols`) and its equations (`Theor
 
 namespace Tamalean.Spec.Theories.ExpRing
 
-open Tamalean.Spec.Equations
+open GTermPattern (x y z)
 
 /-- The five symbols of the exponent ring, and their distinctness (`by decide` at a concrete
 signature). -/

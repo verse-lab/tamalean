@@ -111,7 +111,7 @@ theorem logsB_kuStep (hatt : AttackerRulesIn registry) (hnames : registry.nameRu
     subst hRp
     unfold logsB
     rw [hR]
-    have hact : (AttackerRules.pub Sig).rule.actions = [.KU TextbookAttacker.x] := rfl
+    have hact : (AttackerRules.pub Sig).rule.actions = [.KU GTermPattern.x] := rfl
     simp [stepView, hact, kuStep, GActionPattern.evalT, GActionPattern.eval,
       registry.theory.normAction_eq, GAction.mapTerms, StepD.valuation, hco]
   · obtain ⟨R, hR⟩ := Option.isSome_iff_exists.mp
@@ -121,7 +121,7 @@ theorem logsB_kuStep (hatt : AttackerRulesIn registry) (hnames : registry.nameRu
     subst hRg
     unfold logsB
     rw [hR]
-    have hact : (AttackerRules.genFresh Sig).rule.actions = [.KU TextbookAttacker.x] := rfl
+    have hact : (AttackerRules.genFresh Sig).rule.actions = [.KU GTermPattern.x] := rfl
     simp [stepView, hact, kuStep, GActionPattern.evalT, GActionPattern.eval,
       registry.theory.normAction_eq, GAction.mapTerms, StepD.valuation, hfr]
   · obtain ⟨R, hR⟩ := Option.isSome_iff_exists.mp
@@ -223,7 +223,7 @@ theorem SolvedPre.not_taken (h : SolvedPre registry X cert) (hK : registry.theor
       -- the name is fresh: the check finds the instance's side condition met
       have hsd := h.nodeStep_sides hinst he
       simp only at hsd
-      have hsc : (TextbookAttacker.fr Sig).rule.sideConditions = [.isFresh TextbookAttacker.x] := rfl
+      have hsc : (TextbookAttacker.fr Sig).rule.sideConditions = [.isFresh GTermPattern.x] := rfl
       rw [hsc] at hsd
       simp only [List.all_cons, List.all_nil, Bool.and_true, condB,
         GTermPattern.eval_metaVar] at hsd

@@ -602,7 +602,7 @@ theorem KUOrigin.of_roots {D : DestructorRules Sig.toGTermSignature}
     exfalso
     have hcr : (pre[j]'hj).lawfulRule.rule = (AttackerRules.pub Sig).rule := by rw [hpub]
     rw [mem_conclusion_of_eq (by rw [hcr]; rfl), evalT_KU'] at hcj
-    have hside := htrans.side (.isConst TextbookAttacker.x) (by rw [hcr]; simp [AttackerRules.pub])
+    have hside := htrans.side (.isConst GTermPattern.x) (by rw [hcr]; simp [AttackerRules.pub])
     simp only [GTermCondition.evalT] at hside
     rw [GFact.KU.injEq] at hcj
     rw [← hcj] at hside

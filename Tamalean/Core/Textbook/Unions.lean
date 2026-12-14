@@ -736,7 +736,7 @@ theorem simulate_union_step {pre : GDetailedTrace Sig} {sT sT' sF : GState Sig}
       obtain ⟨blk, sF', hs, hrel', hKD, hlab⟩ := simulate_recv hok ht hrel
       refine finish blk sF' hs hrel' (fun t h => ?_) hlab
       obtain rfl := single (T.normTerm (v TextbookAttacker.x_id))
-        (by simp [GStep.conclusion, recv, TextbookAttacker.x]) t h
+        (by simp [GStep.conclusion, recv, GTermPattern.x]) t h
       exact ⟨T.normTerm_idempotent _, .inl hKD⟩
     · -- `send`: no knowledge
       refine quiet (fun t h => ?_) (.inl hA)
@@ -748,15 +748,15 @@ theorem simulate_union_step {pre : GDetailedTrace Sig} {sT sT' sF : GState Sig}
       obtain ⟨blk, sF', hs, hrel', hlab⟩ := simulate_textbook_step_of hok (.inl hA) ht hrel
       refine finish blk sF' hs hrel' (fun t h => ?_) hlab
       obtain rfl := single (T.normTerm (v TextbookAttacker.x_id))
-        (by simp [GStep.conclusion, pub, TextbookAttacker.x]) t h
-      have hside := ht.side (.isConst TextbookAttacker.x) (by simp [pub])
+        (by simp [GStep.conclusion, pub, GTermPattern.x]) t h
+      have hside := ht.side (.isConst GTermPattern.x) (by simp [pub])
       simp only [GTermCondition.evalT] at hside
       refine ⟨T.normTerm_idempotent _, ?_⟩
       revert hside
-      cases hc : T.normTerm ((TextbookAttacker.x : Sig.GTermPattern).eval v) with
+      cases hc : T.normTerm ((GTermPattern.x : Sig.GTermPattern).eval v) with
       | const c =>
           intro _
-          simp only [TextbookAttacker.x, GTermPattern.eval_metaVar] at hc
+          simp only [GTermPattern.x, GTermPattern.eval_metaVar] at hc
           rw [hc]
           exact Orig.const c
       | _ => intro hside; simp [GTerm.IsConst] at hside
@@ -764,9 +764,9 @@ theorem simulate_union_step {pre : GDetailedTrace Sig} {sT sT' sF : GState Sig}
       obtain ⟨blk, sF', hs, hrel', hlab⟩ := simulate_textbook_step_of hok (.inl hA) ht hrel
       refine finish blk sF' hs hrel' (fun t h => ?_) hlab
       obtain rfl := single (T.normTerm (v TextbookAttacker.x_id))
-        (by simp [GStep.conclusion, fresh, TextbookAttacker.x]) t h
+        (by simp [GStep.conclusion, fresh, GTermPattern.x]) t h
       have hFr : GFact.Fr (T.normTerm (v TextbookAttacker.x_id)) ∈ sT :=
-        ht.premise_avail _ (by simp [GStep.premise, fresh, TextbookAttacker.x])
+        ht.premise_avail _ (by simp [GStep.premise, fresh, GTermPattern.x])
       have hf := reachable_Fr_isFresh registry.textbook (textbook_freshPayloadCheck registry)
         (dt := pre) (i := pre.length) (by simpa using hpre) hFr
       refine ⟨T.normTerm_idempotent _, ?_⟩

@@ -1136,10 +1136,10 @@ theorem SolvedLaid.noTransparentCoerce_or_collapsed (h : SolvedLaid registry X c
             rw [← hR]; simp [AttackerRules.coerce]
           have hft : GFact.KU t = (GFactPattern.KU (n.σ TextbookAttacker.x_id)).evalT registry.theory
               (valuation registry X) := by
-            have hc : GFact.KU t = (GFactPattern.KU TextbookAttacker.x).evalT registry.theory
+            have hc : GFact.KU t = (GFactPattern.KU GTermPattern.x).evalT registry.theory
                 st.valuation := by
               simpa [stepView, conclusionsOf, AttackerRules.coerce] using hf
-            rw [hc, evalT_of_node (registry := registry) (X := X) (n := n) (P := .KU TextbookAttacker.x)
+            rw [hc, evalT_of_node (registry := registry) (X := X) (n := n) (P := .KU GTermPattern.x)
               (by simpa using hx) (fun y hy => hag y hy)]
             rfl
           simp only [GFactPattern.evalT, GFactPattern.eval, registry.theory.normFact_eq,
@@ -1382,7 +1382,7 @@ theorem SolvedLaid.forward (h : SolvedLaid registry X cert) (hT : TermFacts regi
       rcases kd_reader_of_termFacts hT hND hmem hreads with hrc | hrq |
           ⟨c, keys, ρ, hdes, hcρ⟩
       · -- a `coerce`: its `KU` is in the class of the slot, whose step is no `coerce`
-        have hw₀ : w₀ = TextbookAttacker.x := by
+        have hw₀ : w₀ = GTermPattern.x := by
           rw [hrc] at hP₀
           match l, hP₀ with
           | 0, h₀ =>
@@ -1391,7 +1391,7 @@ theorem SolvedLaid.forward (h : SolvedLaid registry X cert) (hT : TermFacts regi
               exact h₀.symm
           | _ + 1, h₀ => simp [AttackerRules.coerce] at h₀
         subst hw₀
-        have hA : GActionPattern.KU TextbookAttacker.x ∈ n₂.rule.rule.actions := by
+        have hA : GActionPattern.KU GTermPattern.x ∈ n₂.rule.rule.actions := by
           rw [hrc]; simp [AttackerRules.coerce]
         obtain ⟨C, hC, hAC⟩ := hau d n₂ hn₂ _ (List.mem_map.mpr ⟨_, hA, rfl⟩)
         have hev := hAC _ h.unifies

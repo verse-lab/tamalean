@@ -13,7 +13,7 @@ The symbols of the theory (`Theories.DHModule.Symbols`) and its equations
 
 namespace Tamalean.Spec.Theories.DHModule
 
-open Tamalean.Spec.Equations
+open GTermPattern (x y z)
 
 /-- The eight symbols: exponentiation over the exponent ring's seven and the product of group
 elements, and their distinctness (`by decide` at a concrete signature). -/

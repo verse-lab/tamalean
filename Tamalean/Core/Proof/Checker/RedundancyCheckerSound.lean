@@ -1459,7 +1459,7 @@ theorem coerceAtSlot_holds {registry : GRuleRegistry Sig} [RegistryCarrier regis
       subst hap
       rw [htheory] at hev
       simpa [GActionPattern.evalT, GTheory.normAction_eq, GActionPattern.eval,
-        GAction.mapTerms, TextbookAttacker.x] using hev
+        GAction.mapTerms, GTermPattern.x] using hev
     · exfalso
       cases t with
       | func f ps =>
