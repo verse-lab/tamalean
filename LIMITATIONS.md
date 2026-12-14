@@ -380,6 +380,9 @@ Limits of the tables:
   [thm]` (under the criteria) and `source_table_all_traces with [thm]` (over every trace, from
   theorems that hold on every trace) refine the whole table by proved lemmas, as Tamarin refines
   its sources with its sources lemmas.
+- **Generated sources lemmas.** Tamarin's `--auto-sources` generates a sources lemma for the
+  partial deconstructions it finds. Tamalean has no counterpart: such a lemma is written by hand
+  and refines the table through `source_table with [thm]`.
 - **Equational theories.** Under Diffie–Hellman, xor and multiset union the deconstruction rules
   multiply the chains up to the bound, so a table exists only where normal deduction is among the
   criteria: under Diffie–Hellman and xor for the criteria, none over every trace, where these
