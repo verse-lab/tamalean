@@ -12,7 +12,6 @@ public import Tamalean.Spec.Model.Proofs.Theories.AC
 public import Tamalean.Spec.Model.Theories.Multiset
 public import Tamalean.Spec.Model.Proofs.Theories.Multiset
 public import Tamalean.Spec.Model.Theories.Xor
-public import Tamalean.Spec.Model.Theories.DHMonoid
 public import Tamalean.Spec.Model.Theories.DHGroup
 public import Tamalean.Spec.Model.Theories.ExpRing
 public import Tamalean.Spec.Model.Theories.DHRing
