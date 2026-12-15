@@ -28,7 +28,7 @@ open Tamalean.Spec
 namespace Tamalean.Test.Theories.ExpRingZMod
 
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Theories.ExpRing
-open Tamalean.Spec.Theories.ExpRing
+open Tamalean.Spec.Theories.DHModule.ExpRing
 open Tamalean.Test.Theories.ExpRing (T syms x y add mul zero square not_eqs_of_norm)
 open Tamalean.Theories.DHGroup (gflat)
 open Tamalean.Theories.Xor (xflat)

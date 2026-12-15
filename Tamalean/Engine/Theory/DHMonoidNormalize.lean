@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Theory.XorNormalize
-public import Tamalean.Spec.Model.Theories.DHMonoid
+public import Tamalean.Spec.Model.Theories.AC
 
 @[expose] public section
 
@@ -50,7 +50,44 @@ Structural recursion only (`xflat`, `insertAll`, `norm`), so the kernel evaluate
 
 namespace Tamalean.Theories.DHMonoid
 
-open Tamalean.Spec.Theories.DHMonoid
+open Tamalean.Spec.GTermPattern (x y z)
+
+/-- The four symbols of the DH monoid, their distinctness and their arities (`by decide` at a
+concrete signature). -/
+structure Symbols (TSig : GTermSignature) where
+  /-- exponentiation, binary -/
+  exp : TSig.FunSym
+  /-- exponent multiplication, binary, associative-commutative -/
+  mult : TSig.FunSym
+  /-- the unit of `mult`, 0-ary -/
+  one : TSig.FunSym
+  /-- `DH-neutral`, the absorbing base, 0-ary -/
+  neutral : TSig.FunSym
+  /-- the four symbols are pairwise distinct -/
+  distinct : [exp, mult, one, neutral].Nodup
+  /-- the arity per symbol -/
+  arities : [exp, mult, one, neutral].map TSig.funArity = [2, 2, 0, 0]
+
+/-- The four inverse-free rules of Tamarin's DH theory, read as equations.
+Only part of the theory: the theory, `DHMonoid.eqs`, adds AC. -/
+def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
+  [ -- exp(x, one) = x
+    (.func S.exp [x, .func S.one []], x),
+    -- exp(DH-neutral, x) = DH-neutral
+    (.func S.exp [.func S.neutral [], x], .func S.neutral []),
+    -- exp(exp(x, y), z) = exp(x, mult(y, z))
+    (.func S.exp [.func S.exp [x, y], z], .func S.exp [x, .func S.mult [y, z]]),
+    -- mult(x, one) = x
+    (.func S.mult [x, .func S.one []], x) ]
+
+/-- **The DH monoid theory**: AC for `mult`, then the four rules. -/
+def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
+  Tamalean.Spec.Theories.AC.equations S.mult ++ eqsWithoutAC S
+
+end Tamalean.Theories.DHMonoid
+
+namespace Tamalean.Theories.DHMonoid
+
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (xflat encode)
 

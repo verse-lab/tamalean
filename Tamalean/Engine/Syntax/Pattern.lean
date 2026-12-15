@@ -60,6 +60,29 @@ namespace GTermPattern
 
 variable {TSig : GTermSignature}
 
+mutual
+
+/-- Substitute meta variables by patterns. -/
+def subst {TSig : GTermSignature} (σ : TermMetaId → GTermPattern TSig) :
+    GTermPattern TSig → GTermPattern TSig
+  | .metaVar id => σ id
+  | .fresh n => .fresh n
+  | .const s => .const s
+  | .func f args => .func f (substList σ args)
+
+def substList {TSig : GTermSignature} (σ : TermMetaId → GTermPattern TSig) :
+    List (GTermPattern TSig) → List (GTermPattern TSig)
+  | [] => []
+  | p :: ps => subst σ p :: substList σ ps
+
+end
+
+@[simp] theorem substList_eq {TSig : GTermSignature} (σ : TermMetaId → GTermPattern TSig)
+    (ps : List (GTermPattern TSig)) : substList σ ps = ps.map (subst σ) := by
+  induction ps with
+  | nil => rfl
+  | cons p ps ih => simp [substList, ih]
+
 -- `deriving DecidableEq` does not support nested inductives; write it manually
 -- as mutual recursion with list equality (kernel-reduces, so `decide` works).  The
 -- specification does not use it, so it is here.
@@ -467,6 +490,16 @@ namespace GFactPattern
 
 variable {Sig : GProtocolSignature}
 
+def subst {Sig : GProtocolSignature} (σ : TermMetaId → Sig.GTermPattern) :
+    GFactPattern Sig → GFactPattern Sig
+  | .In t => .In (t.subst σ)
+  | .Out t => .Out (t.subst σ)
+  | .Fr t => .Fr (t.subst σ)
+  | .KD t => .KD (t.subst σ)
+  | .KU t => .KU (t.subst σ)
+  | .K t => .K (t.subst σ)
+  | .ProtoFact s args => .ProtoFact s (args.map (·.subst σ))
+
 /-- Embed a ground fact as a pattern (`GTerm.toPattern`). -/
 @[no_expose] def ofFact : GFact Sig → GFactPattern Sig
   | .In t => .In t.toPattern
@@ -585,6 +618,13 @@ open Tamalean.Core
 namespace GActionPattern
 
 variable {Sig : GActionSignature}
+
+def subst {Sig : GActionSignature} (σ : TermMetaId → Sig.GTermPattern) :
+    GActionPattern Sig → GActionPattern Sig
+  | .Fresh t => .Fresh (t.subst σ)
+  | .K t => .K (t.subst σ)
+  | .KU t => .KU (t.subst σ)
+  | .ProtoAction a args => .ProtoAction a (args.map (·.subst σ))
 
 /-- Embed a ground action as a pattern (`GTerm.toPattern`). -/
 @[no_expose] def ofAction : GAction Sig → GActionPattern Sig

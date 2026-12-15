@@ -30,11 +30,6 @@ def eval {TSig : GTermSignature} (c : GTermCondition TSig) (tv : TermValuation T
 def metas {TSig : GTermSignature} : GTermCondition TSig → List TermMetaId
   | .isFresh t | .isConst t => t.metas
 
-def subst {TSig : GTermSignature} (σ : TermMetaId → GTermPattern TSig) :
-    GTermCondition TSig → GTermCondition TSig
-  | .isFresh t => .isFresh (t.subst σ)
-  | .isConst t => .isConst (t.subst σ)
-
 def wellFormed {TSig : GTermSignature} : GTermCondition TSig → Bool
   | .isFresh t | .isConst t => t.wellFormed
 

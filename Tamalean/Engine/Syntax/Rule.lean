@@ -67,6 +67,11 @@ namespace GTermCondition
 
 variable {TSig : GTermSignature}
 
+def subst {TSig : GTermSignature} (σ : TermMetaId → GTermPattern TSig) :
+    GTermCondition TSig → GTermCondition TSig
+  | .isFresh t => .isFresh (t.subst σ)
+  | .isConst t => .isConst (t.subst σ)
+
 instance (c : GTermCondition TSig) (tv : TermValuation TSig) : Decidable (c.eval tv) :=
   match c with
   | .isFresh t => inferInstanceAs (Decidable (t.eval tv).IsFresh)

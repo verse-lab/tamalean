@@ -27,7 +27,6 @@ equality with the equation closure `EquationalEq (eqs syms)`, by the certificate
 
 namespace Tamalean.Theories.DHMonoid
 
-open Tamalean.Spec.Theories.DHMonoid
 open Tamalean.Core.Normalization
 
 variable {Sig : GProtocolSignature}

@@ -43,7 +43,7 @@ Tamarin syntax.  So the modules that every model imports, `NormalizeSpec.lean` a
 
 namespace Tamalean.Theories.ExpRing
 
-open Tamalean.Spec.Theories.ExpRing
+open Tamalean.Spec.Theories.DHModule.ExpRing
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (xflat)
 open Tamalean.Theories.DHGroup (SBag gadd gflat gmul ginv nfPair cancelCommon gcoef InBag)

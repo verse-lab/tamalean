@@ -17,7 +17,7 @@ open Tamalean.Spec
 namespace Tamalean.Test.Theories.ExpRing
 
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Theories.ExpRing
-open Tamalean.Spec.Theories.ExpRing
+open Tamalean.Spec.Theories.DHModule.ExpRing
 
 /-- The five symbols of the exponent ring, and a hash. -/
 inductive RingFun where

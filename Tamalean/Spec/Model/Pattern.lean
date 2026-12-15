@@ -6,14 +6,14 @@ public import Tamalean.Spec.Model.Signature
 # Patterns and their instantiation
 
 Term, fact and action patterns over metavariables (`GTermPattern`, `GFactPattern`,
-`GActionPattern`), their value at a valuation (`eval`), their substitution (`subst`), their
+`GActionPattern`), their value at a valuation (`eval`), their
 metavariables (`metas`), and the two checks rule validity reads (`wellFormed`,
 `constructorOnly`).  The pattern variables `x`, `y` and `z` (`GTermPattern.x`) are the first
 three metavariables, which are provided as commonly used shorthands.
 
 Each function on term patterns has a companion on lists of patterns (`evalList`, `metasList`,
-`substList`, `wellFormedList`, `constructorOnlyList`), which is `List.map`, `List.flatMap` or
-`List.all` of it (`evalList_eq`, `metasList_eq`, `substList_eq`, `wellFormedList_eq`,
+`wellFormedList`, `constructorOnlyList`), which is `List.map`, `List.flatMap` or
+`List.all` of it (`evalList_eq`, `metasList_eq`, `wellFormedList_eq`,
 `constructorOnlyList_eq`, in `Tamalean/Spec/Model/Proofs/Pattern.lean`).  Lean accepts the
 recursion through the arguments of `func` as structural recursion only in this form.  Written
 with `List.map`, the function would be defined by well-founded recursion, which neither `rfl`
@@ -92,23 +92,6 @@ end
 
 mutual
 
-/-- Substitute meta variables by patterns. -/
-def subst {TSig : GTermSignature} (σ : TermMetaId → GTermPattern TSig) :
-    GTermPattern TSig → GTermPattern TSig
-  | .metaVar id => σ id
-  | .fresh n => .fresh n
-  | .const s => .const s
-  | .func f args => .func f (substList σ args)
-
-def substList {TSig : GTermSignature} (σ : TermMetaId → GTermPattern TSig) :
-    List (GTermPattern TSig) → List (GTermPattern TSig)
-  | [] => []
-  | p :: ps => subst σ p :: substList σ ps
-
-end
-
-mutual
-
 /-- Every function symbol is applied to the declared number of arguments. -/
 def wellFormed {TSig : GTermSignature} : GTermPattern TSig → Bool
   | .metaVar _ | .fresh _ | .const _ => true
@@ -173,16 +156,6 @@ def metas {Sig : GProtocolSignature} : GFactPattern Sig → List TermMetaId
   | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => t.metas
   | .ProtoFact _ args => args.flatMap GTermPattern.metas
 
-def subst {Sig : GProtocolSignature} (σ : TermMetaId → Sig.GTermPattern) :
-    GFactPattern Sig → GFactPattern Sig
-  | .In t => .In (t.subst σ)
-  | .Out t => .Out (t.subst σ)
-  | .Fr t => .Fr (t.subst σ)
-  | .KD t => .KD (t.subst σ)
-  | .KU t => .KU (t.subst σ)
-  | .K t => .K (t.subst σ)
-  | .ProtoFact s args => .ProtoFact s (args.map (·.subst σ))
-
 /-- Fact symbols applied to the declared number of arguments, with all argument
 patterns themselves well-formed. -/
 def wellFormed {Sig : GProtocolSignature} : GFactPattern Sig → Bool
@@ -217,13 +190,6 @@ def eval {Sig : GActionSignature} (ap : GActionPattern Sig) (tv : Sig.TermValuat
 def metas {Sig : GActionSignature} : GActionPattern Sig → List TermMetaId
   | .Fresh t | .K t | .KU t => t.metas
   | .ProtoAction _ args => args.flatMap GTermPattern.metas
-
-def subst {Sig : GActionSignature} (σ : TermMetaId → Sig.GTermPattern) :
-    GActionPattern Sig → GActionPattern Sig
-  | .Fresh t => .Fresh (t.subst σ)
-  | .K t => .K (t.subst σ)
-  | .KU t => .KU (t.subst σ)
-  | .ProtoAction a args => .ProtoAction a (args.map (·.subst σ))
 
 /-- Action symbols applied to the declared number of arguments, with all
 argument patterns themselves well-formed. -/
