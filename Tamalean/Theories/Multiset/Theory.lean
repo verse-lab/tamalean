@@ -19,7 +19,7 @@ One associative-commutative symbol, the union `mun` of the theory's symbols (`Sy
 one-AC-symbol spec `AC.acSpec₁ mun`.  The theory names its union, as the Diffie–Hellman theory
 names its symbols, and its equations list it among their union symbols (`moduloTheory`), from
 which the textbook attacker takes the rule that takes a union apart
-(`TextbookAttacker.takeApart`).
+(`Theories.Multiset.takeApart`).
 -/
 
 namespace Tamalean.Theories.Multiset

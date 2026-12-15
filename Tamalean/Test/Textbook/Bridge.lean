@@ -202,7 +202,7 @@ end Xor
 /-! ## Multiset union
 
 The split attacker's `d_mun` takes a part out of a union whose `KD` it has; the textbook attacker
-takes a part out of a union he knows, `[K(x ++ y)] --> [K(x)]` (`TextbookAttacker.takeApart`,
+takes a part out of a union he knows, `[K(x ++ y)] --> [K(x)]` (`Theories.Multiset.takeApart`,
 `d_union` over `K`).  The simulation of the textbook attacker by the split attacker with destructor
 constructions needs the union laws (`TextbookAttacker.UnionRequirements`): the decided part, the
 normalizer read through the destructor equations, the union a union of the carrier, and a theory
@@ -371,7 +371,7 @@ instance : RegistryCarrier registry := ⟨Tamalean.Theories.Multiset.theory sig 
 instance : LawfulCarrier registry := Tamalean.Theories.Multiset.lawfulCarrier registry rfl rfl
 
 /-- **The textbook attacker takes the union apart**, at the symbol the theory names. -/
-example : TextbookAttacker.takeApart sig theorySymbols ∈ registry.textbook.rules :=
+example : Theories.Multiset.takeApart sig theorySymbols ∈ registry.textbook.rules :=
   registry.takeApart_mem_textbook (List.mem_singleton_self _)
 
 example : registry.textbook.rules.map (·.name) =

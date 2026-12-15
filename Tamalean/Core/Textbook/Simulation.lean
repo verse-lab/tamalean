@@ -44,6 +44,7 @@ namespace TextbookAttacker
 /-! ## Runs related by a map of facts -/
 
 open Tamalean.Spec.TextbookAttacker
+open Tamalean.Spec.Theories.Multiset (takeApart)
 
 /-- **The run `sB` against the run `sA`, under the map of facts `g`**: the same linear facts, and
 at least the mapped persistent facts. -/
@@ -290,7 +291,7 @@ theorem simulate_recv (hok : Ok registry E) {sT sT' sF : GState Sig} {v : Sig.Te
 /-- **A step of the textbook registry that takes no union apart is simulated by steps of the
 registry with destructor constructions.** -/
 theorem simulate_textbook_step_of (hok : Ok registry E) {sT sT' sF : GState Sig} {st : GStep Sig}
-    (hcase : st.lawfulRule ∈ rules Sig ∨
+    (hcase : st.lawfulRule ∈ baseRules Sig ∨
       (st.lawfulRule ∈ registry.rules ∧ st.lawfulRule.role = .protocol))
     (ht : GTransition registry.textbook sT st sT') (hrel : Rel (toSplit Sig) sT sF) :
     ∃ blk sF', GSteps registry.withDestructorConstructions sF blk sF' ∧
@@ -316,7 +317,7 @@ theorem simulate_textbook_step_of (hok : Ok registry E) {sT sT' sF : GState Sig}
     obtain ⟨sF', ht', hrel'⟩ := fire_mapped factMap_toSplit ht hmem hth' hside' hP hQ hrel
     exact ⟨[st'], sF', GSteps.single ht', hrel', hlab⟩
   rcases hcase with hA | ⟨hmem, hr⟩
-  · rcases (mem_rules Sig).mp hA with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩
+  · rcases (mem_baseRules Sig).mp hA with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩
     · -- `fr`: the same step
       exact one _ (hfull _ hok.fr) rfl hside (by simp [GStep.premise, TextbookAttacker.fr])
         (by simp [GStep.conclusion, TextbookAttacker.fr]) rfl

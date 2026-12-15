@@ -99,6 +99,7 @@ namespace Tamalean.Core
 namespace TextbookAttacker
 
 open Tamalean.Spec.TextbookAttacker
+open Tamalean.Spec.Theories.Multiset (takeApart)
 
 variable (Sig : GProtocolSignature)
 
@@ -176,12 +177,21 @@ theorem isKnowledge_of_linear {f : GFact Sig} (h : f.isPersistent = false) :
 
 variable (Sig)
 
-/-- **The textbook attacker's rules with the rules that take the unions `unions` apart**: the
-specification's `TextbookAttacker.rules`, then `takeApart` at each union.  A `DYModel`'s attacker
-is this list at the unions of its multiset builtin, as `Model.Builtin.attackerRules` gives them. -/
+/-- **The textbook attacker's rules that take no union apart**: the specification's
+`TextbookAttacker.rules` at no builtin (`rules_nil`). -/
+def baseRules : List (GLawfulProtocolRule Sig) :=
+  [TextbookAttacker.fr Sig, recv Sig, send Sig, pub Sig, fresh Sig] ++
+    Sig.funSymbols.map (apply Sig)
+
+theorem rules_nil : rules Sig [] = baseRules Sig := by
+  simp [rules, baseRules]
+
+/-- **The textbook attacker's rules with the rules that take the unions `unions` apart**:
+`baseRules`, then `takeApart` at each union.  A `DYModel`'s attacker is this list at the unions
+of its multiset builtin, as `Model.Builtin.attackerRules` gives them. -/
 def rulesWith (unions : List (Theories.Multiset.Symbols Sig.toGTermSignature)) :
     List (GLawfulProtocolRule Sig) :=
-  rules Sig ++ unions.map (takeApart Sig)
+  baseRules Sig ++ unions.map (takeApart Sig)
 
 variable {unions : List (Theories.Multiset.Symbols Sig.toGTermSignature)}
 
@@ -194,9 +204,9 @@ theorem takeApart_mem_rulesWith {S : Theories.Multiset.Symbols Sig.toGTermSignat
   List.mem_append_right _ (List.mem_map.mpr ⟨S, hS, rfl⟩)
 
 /-- A rule of the textbook attacker with the unions takes no union apart (it is one of
-`rules Sig`), or takes one of the unions apart. -/
+`baseRules Sig`), or takes one of the unions apart. -/
 theorem mem_rulesWith {lr : GLawfulProtocolRule Sig} :
-    lr ∈ rulesWith Sig unions ↔ lr ∈ rules Sig ∨ ∃ S ∈ unions, lr = takeApart Sig S := by
+    lr ∈ rulesWith Sig unions ↔ lr ∈ baseRules Sig ∨ ∃ S ∈ unions, lr = takeApart Sig S := by
   simp only [rulesWith, List.mem_append, List.mem_map]
   constructor
   · rintro (h | ⟨S, hS, rfl⟩)
@@ -207,10 +217,10 @@ theorem mem_rulesWith {lr : GLawfulProtocolRule Sig} :
     · exact .inr ⟨S, hS, rfl⟩
 
 /-- The rules of the textbook attacker that take no union apart. -/
-theorem mem_rules {lr : GLawfulProtocolRule Sig} :
-    lr ∈ rules Sig ↔ lr = TextbookAttacker.fr Sig ∨ lr = recv Sig ∨ lr = send Sig ∨
+theorem mem_baseRules {lr : GLawfulProtocolRule Sig} :
+    lr ∈ baseRules Sig ↔ lr = TextbookAttacker.fr Sig ∨ lr = recv Sig ∨ lr = send Sig ∨
       lr = pub Sig ∨ lr = fresh Sig ∨ ∃ f, lr = apply Sig f := by
-  simp only [rules, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_map]
+  simp only [baseRules, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_map]
   constructor
   · rintro (h | ⟨f, -, rfl⟩)
     · rcases h with h | h | h | h | h <;> simp [h]
@@ -285,8 +295,8 @@ variable (registry : GRuleRegistry Sig) [ModuloTheory registry]
 the rule that takes a union of the equations apart, or a protocol rule of the registry. -/
 theorem mem_textbook {lr : GLawfulProtocolRule Sig} :
     lr ∈ registry.textbook.rules ↔
-      lr ∈ TextbookAttacker.rules Sig ∨
-        (∃ S ∈ ModuloTheory.unions registry, lr = TextbookAttacker.takeApart Sig S) ∨
+      lr ∈ TextbookAttacker.baseRules Sig ∨
+        (∃ S ∈ ModuloTheory.unions registry, lr = Theories.Multiset.takeApart Sig S) ∨
         (lr ∈ registry.rules ∧ lr.role = .protocol) := by
   rw [textbook_rules, List.mem_append,
     TextbookAttacker.mem_rulesWith Sig (unions := ModuloTheory.unions registry), mem_protocolRules,
@@ -299,7 +309,7 @@ theorem apply_mem_textbook (f : Sig.FunSym) :
 theorem takeApart_mem_textbook
     {S : Tamalean.Spec.Theories.Multiset.Symbols Sig.toGTermSignature}
     (hS : S ∈ ModuloTheory.unions registry) :
-    TextbookAttacker.takeApart Sig S ∈ registry.textbook.rules :=
+    Theories.Multiset.takeApart Sig S ∈ registry.textbook.rules :=
   List.mem_append_left _ (TextbookAttacker.takeApart_mem_rulesWith Sig hS)
 
 theorem attacker_mem_textbook {lr : GLawfulProtocolRule Sig}
@@ -307,7 +317,7 @@ theorem attacker_mem_textbook {lr : GLawfulProtocolRule Sig}
       lr = TextbookAttacker.send Sig ∨ lr = TextbookAttacker.pub Sig ∨
       lr = TextbookAttacker.fresh Sig) : lr ∈ registry.textbook.rules := by
   refine List.mem_append_left _
-    ((TextbookAttacker.mem_rulesWith Sig).mpr (.inl ((TextbookAttacker.mem_rules Sig).mpr ?_)))
+    ((TextbookAttacker.mem_rulesWith Sig).mpr (.inl ((TextbookAttacker.mem_baseRules Sig).mpr ?_)))
   rcases h with h | h | h | h | h
   · exact .inl h
   · exact .inr (.inl h)
@@ -367,6 +377,6 @@ theorem ModuloTheory.arity_of_mem_unionSymbols {registry : GRuleRegistry Sig}
     [ModuloTheory registry] {u : Sig.FunSym} (hu : u ∈ ModuloTheory.unionSymbols registry) :
     Sig.funArity u = 2 := by
   obtain ⟨S, -, rfl⟩ := ModuloTheory.mem_unionSymbols.mp hu
-  exact S.arity_mun
+  simpa using S.arities
 
 end Tamalean.Core

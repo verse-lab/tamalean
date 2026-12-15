@@ -9,7 +9,7 @@ import Tamalean.Core.Normalized.FreshnessSound
 # Taking a union apart, against the split attacker with destructor constructions
 
 The textbook attacker of a model over a union takes a union he knows apart, `[K(x ++ y)] --> [K(x)]`
-(`TextbookAttacker.takeApart`).  The split attacker takes apart a union whose `KD` it has, `[KD(x ++
+(`Theories.Multiset.takeApart`).  The split attacker takes apart a union whose `KD` it has, `[KD(x ++
 y)] --> [KD(x)]` (`AttackerRules.kdUnionRule`); a union it built itself, it built from parts it
 knows.  So the simulation of the textbook attacker by the split attacker with destructor
 constructions over unions (`TextbookAttacker.simulate_union`) keeps, besides the relation of the
@@ -54,6 +54,7 @@ namespace TextbookAttacker
 /-! ## Blocks of the attacker -/
 
 open Tamalean.Spec.TextbookAttacker
+open Tamalean.Spec.Theories.Multiset (takeApart)
 
 section Blocks
 
@@ -611,7 +612,7 @@ theorem textbook_freshPayloadCheck (registry : GRuleRegistry Sig) [RegistryCarri
   simp only [GRuleRegistry.freshPayloadCheck, List.all_eq_true]
   intro lr hlr fp hfp
   rcases registry.mem_textbook.mp hlr with h | ⟨S, -, rfl⟩ | ⟨-, hr⟩
-  · rcases (mem_rules Sig).mp h with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩ <;>
+  · rcases (mem_baseRules Sig).mp h with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩ <;>
       simp_all [TextbookAttacker.fr, recv, send, pub, fresh, apply, applyRule]
   · simp_all [takeApart]
   · have hc := GProtocolRule.conclusionsProtocolOnly_of_valid (hr ▸ lr.valid)
@@ -705,7 +706,7 @@ theorem simulate_union_step {pre : GDetailedTrace Sig} {sT sT' sF : GState Sig}
     · exact hO t h
   -- a step that concludes no knowledge
   have quiet : (∀ t, knowFact Sig t ∉ st.conclusion) →
-      (st.lawfulRule ∈ rules Sig ∨
+      (st.lawfulRule ∈ baseRules Sig ∨
         (st.lawfulRule ∈ registry.rules ∧ st.lawfulRule.role = .protocol)) →
       ∃ blk sF', GSteps registry.withDestructorConstructions sF blk sF' ∧
         Rel (toSplit Sig) sT' sF' ∧ Inv registry sT' sF' ∧
@@ -725,7 +726,7 @@ theorem simulate_union_step {pre : GDetailedTrace Sig} {sT sT' sF : GState Sig}
   subst hth
   set T := registry.theory with hT
   rcases registry.mem_textbook.mp ht.rule_mem with hA | ⟨S, hS, rfl⟩ | hP
-  · rcases (mem_rules Sig).mp hA with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩
+  · rcases (mem_baseRules Sig).mp hA with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩
     · -- `fr`: no knowledge
       refine quiet (fun t h => ?_) (.inl hA)
       obtain ⟨C, hC, hCe⟩ := GStep.mem_conclusion.mp h

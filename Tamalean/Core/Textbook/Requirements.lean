@@ -20,7 +20,7 @@ left-hand side the attacker builds from `c` and `k⃗`; a theory deconstruction 
 [KD(f(x⃗))]` (`d_exp`, `d_xor`) concludes an application of its premises; `coerce` and `iequality`
 conclude what they read, or nothing.  The union deconstruction `[KD(x ++ y)] --> [KD(x)]` (`d_mun`)
 is not derivable, since no application yields a part of a union: its counterpart is the rule that
-takes the union apart (`TextbookAttacker.takeApart`).
+takes the union apart (`Theories.Multiset.takeApart`).
 
 The check (`TextbookAttacker.okB`) is decided once per model by the kernel, over the model's rules
 and its equations; with a faithful normalizer (`ModuloTheory`) it gives the simulation its blocks
@@ -47,6 +47,7 @@ namespace TextbookAttacker
 /-! ## Patterns the attacker builds -/
 
 open Tamalean.Spec.TextbookAttacker
+open Tamalean.Spec.Theories.Multiset (takeApart)
 
 mutual
 

@@ -1,5 +1,6 @@
 module
 
+public import Tamalean.Spec.Model.BuiltinTheory
 public import Tamalean.Spec.Model.Theories.DHRing
 
 /-!
@@ -69,5 +70,10 @@ def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
 /-- **The theory**: AC for `add`, `mult` and `gmult`, then the eleven rules. -/
 def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   AC.equations S.add ++ AC.equations S.mult ++ AC.equations S.gmult ++ eqsWithoutAC S
+
+/-- **The builtin `diffie-hellman-additive`**: its equations, and no attacker rule. -/
+instance builtinTheory : BuiltinTheory Symbols where
+  equations := eqs
+  attackerRules _ := []
 
 end Tamalean.Spec.Theories.DHModule

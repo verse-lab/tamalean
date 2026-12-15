@@ -1,5 +1,6 @@
 module
 
+public import Tamalean.Spec.Model.BuiltinTheory
 public import Tamalean.Spec.Model.Theories.AC
 
 /-!
@@ -34,5 +35,10 @@ def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
 /-- **The xor theory**: AC for `xor`, then `x ⊕ 0 = x` and `x ⊕ x = 0`. -/
 def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   AC.equations S.xor ++ eqsWithoutAC S
+
+/-- **The xor builtin**: its equations, and no attacker rule. -/
+instance builtinTheory : BuiltinTheory Symbols where
+  equations := eqs
+  attackerRules _ := []
 
 end Tamalean.Spec.Theories.Xor
