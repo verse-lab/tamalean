@@ -1323,9 +1323,9 @@ private def ruleKinds {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
 -- an equation's argument (`kd_0_0_dec_enc`); over a carrier with ground equations too
 #guard ruleKinds Tamalean.Examples.Minimal.MinimalPSK.registry ==
   [("kd_fst", true), ("kd_snd", true), ("kd_sdec", true)]
-#guard ruleKinds ChainNested.registry == [("kd_unlock", true), ("kd_fst", true), ("kd_snd", true)]
+#guard ruleKinds ChainNested.registry == [("kd_fst", true), ("kd_snd", true), ("kd_unlock", true)]
 #guard ruleKinds Tamalean.Test.Spthy.DeepDestructors.Deep.registry ==
-  [("kd_dec", true), ("kd_0_0_dec_enc", true), ("kd_fst", true), ("kd_snd", true)]
+  [("kd_fst", true), ("kd_snd", true), ("kd_dec", true), ("kd_0_0_dec_enc", true)]
 #guard ruleKinds Tamalean.Test.Frontend.GroundEquations.GrPair.registry ==
   [("kd_fst", true), ("kd_snd", true)]
 
@@ -1334,8 +1334,8 @@ private def ruleKinds {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
 -- they read, and the union deconstruction, whose `KD` premise is a union.  The rules of the
 -- destructor equations of such a model are destructor rules, its own too (`kd_extract`, …)
 #guard ruleKinds Tamalean.Examples.DH.Dh.registry ==
-  [("kd_extract", true), ("kd_ex1", true), ("kd_ex2", true), ("kd_ex3", true), ("kd_ex4", true),
-   ("kd_ex5", true), ("kd_fst", true), ("kd_snd", true), ("d_exp_0", false), ("d_exp_1", false),
+  [("kd_fst", true), ("kd_snd", true), ("kd_extract", true), ("kd_ex1", true), ("kd_ex2", true),
+   ("kd_ex3", true), ("kd_ex4", true), ("kd_ex5", true), ("d_exp_0", false), ("d_exp_1", false),
    ("d_mult_0", false), ("d_mult_1", false), ("d_inv_0", false)]
 #guard ruleKinds Tamalean.Examples.Xor.LAK06.registry ==
   [("kd_fst", true), ("kd_snd", true), ("d_xor_0", false), ("d_xor_1", false)]

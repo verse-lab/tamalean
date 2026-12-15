@@ -55,10 +55,11 @@ example : theorySymbols
 example : Alice_recvAndSendRule.valid .protocol = true := rfl
 example : Bob_recvAndSendRule.valid .protocol = true := rfl
 
-/- The six upstream destructor equations and implicit pairing's two are the attacker's
-`axioms`.  The ground equation is not one of them, so it gives no deconstruction rule. -/
+/- Implicit pairing's two equations and the six upstream destructor equations, in this order, are
+the attacker's `axioms`.  The ground equation is not one of them, so it gives no deconstruction
+rule. -/
 example : axioms.length = 8 := rfl
-example : axioms.drop 6 = [fstAxiom, sndAxiom] := rfl
+example : axioms.take 2 = [fstAxiom, sndAxiom] := rfl
 example : extractAxiom.rule.valid = true := rfl
 example : ex5Axiom.rule.valid = true := rfl
 

@@ -90,7 +90,7 @@ end
 
 namespace GrDestr
 example : groundRules.rules = [verifyGroundAxiom] := rfl
-example : axioms = [extractAxiom, fstAxiom, sndAxiom] := rfl
+example : axioms = [fstAxiom, sndAxiom, extractAxiom] := rfl
 example : protocolSig.isDestructor Fun.extract = true := rfl
 example : protocolSig.isDestructor Fun.verify = false := rfl
 example : registry.theory.normTerm (redex (Sig := protocolSig) .verify .sign .pk) =
@@ -135,7 +135,7 @@ end
 
 namespace GrDH
 example : groundRules.rules = [verifyGroundAxiom] := rfl
-example : axioms = [extractAxiom, fstAxiom, sndAxiom] := rfl
+example : axioms = [fstAxiom, sndAxiom, extractAxiom] := rfl
 /-- The key is matched modulo DH. -/
 example : registry.theory.normTerm (.func .verify [
     .func .sign [.fresh 0, .func .exp [.func .exp [.const "g", .fresh 1], .fresh 2]],
