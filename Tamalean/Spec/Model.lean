@@ -45,8 +45,7 @@ hold proofs only and need not be read.
 
 **Builtins** (Diffie–Hellman, its additive form, xor, multiset, hashing, the encryptions, the
 signings, pairing) are in `Tamalean/Spec/Model/Builtin.lean`, and their theories in
-`Tamalean/Spec/Model/Theories/`.  A symbol plays at most one builtin's own role; `pk` and `true`
-may be shared by the builtins that declare them, as in Tamarin.
+`Tamalean/Spec/Model/Theories/`.
 
 **Equations.**  `Model.userEquations` is one list of pairs `(lhs, rhs)`, in the order the user
 wrote them, as Tamarin's `equations:`.  The engine reads two kinds: `f(args) = x` with `x` a variable of
@@ -76,7 +75,7 @@ structure Model (Sig : GProtocolSignature) where
   builtins_nodup : (builtins.map (·.theory.kind)).Nodup := by decide
   /-- no symbol belongs to two builtins, or plays two roles in one -/
   symbols_nodup : (builtins.flatMap fun b => b.theory.symbols b.S).Nodup := by decide
-  /-- a shared symbol (`pk`, `true`) is no builtin's own symbol -/
+  /-- a shared symbol is no builtin's own symbol -/
   shared_unowned : ∀ f ∈ builtins.flatMap (fun b => b.theory.sharedSymbols b.S),
     f ∉ builtins.flatMap (fun b => b.theory.symbols b.S) := by decide
   /-- the user's equations, as written -/

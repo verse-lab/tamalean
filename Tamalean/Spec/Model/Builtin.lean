@@ -44,7 +44,7 @@ class BuiltinTheory (Symbols : GTermSignature → Type) where
   kind : Model.BuiltinKind
   /-- the builtin's own symbols -/
   symbols {TSig : GTermSignature} : Symbols TSig → List TSig.FunSym
-  /-- the symbols the builtin may share with other builtins (`pk`, `true`); none by default -/
+  /-- the symbols the builtin may share with other builtins; none by default -/
   sharedSymbols {TSig : GTermSignature} : Symbols TSig → List TSig.FunSym := fun _ => []
   /-- the builtin's equations -/
   equations {TSig : GTermSignature} : Symbols TSig → Equations TSig
