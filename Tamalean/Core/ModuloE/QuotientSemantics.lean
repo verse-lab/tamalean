@@ -56,9 +56,9 @@ agree on the formulas Tamarin accepts.  Bounding the quantifiers would have to c
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {TSig : GTermSignature} {E : Equations TSig}
@@ -75,7 +75,7 @@ theorem EquationalEqList.ofMap {α : Type _} (f g : α → GTerm TSig) :
       .cons (h x (List.mem_cons_self ..))
         (ofMap f g xs fun y hy => h y (List.mem_cons_of_mem _ hy))
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -102,7 +102,7 @@ theorem QTerm.mk_eq_mk_iff {s t : GTerm TSig} :
 end Terms
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 section Terms
@@ -137,7 +137,7 @@ theorem TermValuation.set_equationalEq {Sig : GProtocolSignature}
   · exact h y
 
 end Terms
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -157,7 +157,7 @@ def actionSetoid (E : Equations Sig.toGTermSignature) : Setoid (GAction Sig) whe
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -208,7 +208,7 @@ theorem GActionPattern.eval_eqModE {tv₁ tv₂ : Sig.TermValuation}
 
 end Classes
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -273,7 +273,7 @@ def existsTraceE (rules : List (GLawfulProtocolRule Sig)) (E : Equations Sig.toG
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -358,4 +358,4 @@ theorem TraceFormula.evalE_congr {E : Equations Sig.toGTermSignature}
       intro tv₁ tv₂ iv h
       exact exists_congr fun k => ih (iv.set i k) h
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec

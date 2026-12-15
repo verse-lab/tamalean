@@ -22,7 +22,7 @@ the option to `"none"` (CI rejects it elsewhere), and only in `example`s, so no 
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Tactics.CheckModes
 

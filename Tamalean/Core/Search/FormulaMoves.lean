@@ -52,7 +52,7 @@ leaf the search reaches, or that no such leaf fails so (`Completeness.lean`,
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

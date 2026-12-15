@@ -27,7 +27,7 @@ guards that puts it inside; the search then stops on it at a solved leaf whose t
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Search.GuardScope
 

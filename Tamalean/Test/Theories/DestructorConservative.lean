@@ -12,7 +12,7 @@ signature.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Theories.DestructorConservative
 

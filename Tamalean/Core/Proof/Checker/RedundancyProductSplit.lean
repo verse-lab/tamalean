@@ -42,7 +42,7 @@ The construction rules keep the split by themselves (`GroupSplit.need_of_step`),
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 

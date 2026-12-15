@@ -15,7 +15,7 @@ that it runs them compiled.  What they say, and the criteria built from them, ar
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Theories.Xor
 

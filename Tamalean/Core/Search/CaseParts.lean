@@ -38,7 +38,7 @@ into it only at a use (`Piece.imported`).  The exposure analysis is one
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

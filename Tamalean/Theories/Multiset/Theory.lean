@@ -9,7 +9,7 @@ public import Mathlib.Data.Finset.Basic
 public section
 
 open Tamalean.Core
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 /-!
 # The multiset theory
@@ -24,7 +24,7 @@ which the textbook attacker takes the rule that takes a union apart
 
 namespace Tamalean.Theories.Multiset
 
-open Tamalean.Spec.Syntax.Theories.Multiset
+open Tamalean.Spec.Theories.Multiset
 
 variable {Sig : GProtocolSignature}
 

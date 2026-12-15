@@ -21,7 +21,7 @@ sources' certificates are in `ExposureGraphSound.lean`.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Exposure
 

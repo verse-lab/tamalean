@@ -30,7 +30,7 @@ The proof follows `seedOf`:
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Seed
 

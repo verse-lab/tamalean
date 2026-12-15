@@ -31,7 +31,7 @@ forms (`factChainToFrFast`, `findChainCollisionFast`) return the plain searches'
 
 public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 

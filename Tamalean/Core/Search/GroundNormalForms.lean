@@ -42,7 +42,7 @@ condition up to the arrangement of AC factors, which no move over such a carrier
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

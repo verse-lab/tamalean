@@ -35,7 +35,7 @@ The decompositions unfold each checker once; no invariant unfolds one.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

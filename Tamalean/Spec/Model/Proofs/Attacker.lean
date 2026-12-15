@@ -1,22 +1,22 @@
 module
 
-public import Tamalean.Spec.Syntax.Rule
-public import Tamalean.Spec.Syntax.Theories.Multiset
-public import Tamalean.Spec.Syntax.Proofs.Pattern
+public import Tamalean.Spec.Model.Rule
+public import Tamalean.Spec.Model.Theories.Multiset
+public import Tamalean.Spec.Model.Proofs.Pattern
 
 /-!
 # The attacker's rules: the proofs
 
 That the rule that applies a function symbol and the rule that takes a union apart are valid
 rules of the attacker (`TextbookAttacker.applyRule_valid`, `TextbookAttacker.takeApart_valid`),
-which `Tamalean/Spec/Syntax/Attacker.lean` uses to make them lawful rules.  Each is stated about
+which `Tamalean/Spec/Model/Attacker.lean` uses to make them lawful rules.  Each is stated about
 the rule as written there, so that this file comes first.  Proofs only: a reader of the
 specification need not read this file.
 -/
 
 @[expose] public section
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 namespace TextbookAttacker
 
@@ -55,4 +55,4 @@ theorem takeApart_valid (Sig : GProtocolSignature)
 
 end TextbookAttacker
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec

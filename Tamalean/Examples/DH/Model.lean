@@ -51,7 +51,7 @@ sources; `Lemmas.lean` proves the other six lemmas over the refined table, each 
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Examples.DH
 

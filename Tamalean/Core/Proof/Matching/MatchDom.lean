@@ -17,7 +17,7 @@ own soundness it lets the soundness proof split a premise's metas cleanly into
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -49,7 +49,7 @@ end Bindings
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -107,7 +107,7 @@ end
 
 end GTermPattern
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

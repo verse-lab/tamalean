@@ -25,7 +25,7 @@ followed by `.1`: it rejects an indexed variable with an error.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Frontend.IndexedVariables
 

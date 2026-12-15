@@ -14,7 +14,7 @@ definitions (`Tamalean/Core/Proof/Checker/RefutationCheckerSound.lean`).
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Checker.RefutationChecker
 

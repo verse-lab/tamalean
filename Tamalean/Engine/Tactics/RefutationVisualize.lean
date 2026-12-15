@@ -49,7 +49,7 @@ tactic are `RefutationGraph`'s, which the search's dead-end reports use too.
 
 public meta section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Interactive.Visualize
 

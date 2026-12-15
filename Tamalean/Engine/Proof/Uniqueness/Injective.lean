@@ -23,9 +23,9 @@ First terms are compared as patterns, as Tamarin compares them.
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -45,7 +45,7 @@ def GFact.firstArgOf (f : Sig.FactSym) : GFact Sig → Option Sig.GTerm
   | .ProtoFact g (t :: _) => if g = f then some t else none
   | _ => none
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

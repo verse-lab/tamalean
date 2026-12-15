@@ -13,7 +13,7 @@ about is in `Unify.lean`.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -48,7 +48,7 @@ theorem freshVal_offset {off : Nat} {qv val : Sig.TermValuation} (id : TermMetaI
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -66,7 +66,7 @@ theorem GActionPattern.eval_freshVal {off : Nat} {qv val : Sig.TermValuation}
     p.eval (freshVal off qv val) = p.eval qv :=
   GActionPattern.eval_congr p fun _ hid => freshVal_lt (Nat.lt_of_lt_of_le (metaCeil_gt hid) h)
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

@@ -29,7 +29,7 @@ them (`StateSpec.indexed`, in `Step.lean`) takes the same moves and finds the sa
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

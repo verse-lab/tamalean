@@ -54,9 +54,9 @@ decisions read the simulated state, not the original trace.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
@@ -100,7 +100,7 @@ theorem GTermPattern.avoidsHeads_func {bad : TSig.FunSym → Bool} {f : TSig.Fun
   exact ⟨by simpa using h.1, h.2⟩
 
 end Avoid
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

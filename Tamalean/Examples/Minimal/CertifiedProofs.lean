@@ -50,7 +50,7 @@ derived sources: a lemma that needed a hand-written source, plan or trace would 
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Examples.Minimal.CertifiedProofs
 

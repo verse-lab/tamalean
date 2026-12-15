@@ -17,7 +17,7 @@ The producer classification of a standard registry is in `StandardRegistrySound.
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.StandardRegistry
 

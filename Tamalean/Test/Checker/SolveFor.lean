@@ -42,7 +42,7 @@ records the group of exponents:
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Checker.SolveFor
 

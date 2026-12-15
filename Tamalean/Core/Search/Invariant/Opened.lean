@@ -18,7 +18,7 @@ opens an existential.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

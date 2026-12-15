@@ -33,7 +33,7 @@ module says what each part must have so that every such carrier has the law
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 

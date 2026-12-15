@@ -24,7 +24,7 @@ fact decided by the kernel, on the manual's `InductionExample` (`spthy/induction
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Redundancy.Prefixes
 

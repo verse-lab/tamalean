@@ -22,7 +22,7 @@ a prime.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -34,7 +34,7 @@ abbrev ShapeTest.kept : ShapeTest Sig := ShapeTest.noDestructor.inf (.concrete G
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -45,7 +45,7 @@ theorem GTermPattern.passes_kept (p : Sig.GTermPattern) :
     p.passes ShapeTest.kept = (p.constructorOnly && p.passes (.concrete GTerm.unprimed)) := by
   rw [GTermPattern.passes_inf, GTermPattern.passes_noDestructor]
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

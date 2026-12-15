@@ -2,12 +2,12 @@ module
 
 public import Tamalean.Engine.Theory.DHRingNormalize
 public import Tamalean.Engine.Theory.Groups
-public import Tamalean.Spec.Syntax.Theories.DHModule
+public import Tamalean.Spec.Model.Theories.DHModule
 
 @[expose] public section
 
 open Tamalean.Core
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 /-!
 # The module: a product of group elements over the exponent ring
@@ -59,7 +59,7 @@ evaluates `modNorm` under `decide`.  The proofs are in `Tamalean/Theories/DHModu
 
 namespace Tamalean.Theories.DHModule
 
-open Tamalean.Spec.Syntax.Theories.DHModule
+open Tamalean.Spec.Theories.DHModule
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (xflat encode)
 open Tamalean.Theories.DHGroup (gmul)
@@ -88,7 +88,7 @@ theorem eqs_eq (S : Symbols TSig) : eqs S = (acSpec S).equations ++ eqsWithoutAC
 
 end Tamalean.Theories.DHModule
 
-namespace Tamalean.Spec.Syntax.Theories.DHModule
+namespace Tamalean.Spec.Theories.DHModule
 
 open Tamalean.Theories Tamalean.Theories.DHModule
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
@@ -99,11 +99,11 @@ variable {TSig : GTermSignature}
 /-- The exponent ring's five symbols. -/
 abbrev Symbols.toRing (S : Symbols TSig) : ExpRing.Symbols TSig := S.toDHRing.toRing
 
-end Tamalean.Spec.Syntax.Theories.DHModule
+end Tamalean.Spec.Theories.DHModule
 
 namespace Tamalean.Theories.DHModule
 
-open Tamalean.Spec.Syntax.Theories.DHModule
+open Tamalean.Spec.Theories.DHModule
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (xflat encode)
 open Tamalean.Theories.DHGroup (gmul)

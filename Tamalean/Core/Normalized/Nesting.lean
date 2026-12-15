@@ -14,7 +14,7 @@ says what the formulas less nested than it give (`Search.SolvedBy`).
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 

@@ -34,7 +34,7 @@ in normal form does not make their terms after the definitions normal.
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 
@@ -61,16 +61,16 @@ variable {Sig : GProtocolSignature}
 
 mutual
 /-- The names of a pattern, fresh and public, as the ground terms they are. -/
-def _root_.Tamalean.Spec.Syntax.GTermPattern.leaves : Sig.GTermPattern → List Sig.GTerm
+def _root_.Tamalean.Spec.GTermPattern.leaves : Sig.GTermPattern → List Sig.GTerm
   | .metaVar _ => []
   | .fresh n => [.fresh n]
   | .const s => [.const s]
-  | .func _ args => Tamalean.Spec.Syntax.GTermPattern.leavesList args
+  | .func _ args => Tamalean.Spec.GTermPattern.leavesList args
 
 /-- `GTermPattern.leaves` of every pattern of the list. -/
-def _root_.Tamalean.Spec.Syntax.GTermPattern.leavesList : List Sig.GTermPattern → List Sig.GTerm
+def _root_.Tamalean.Spec.GTermPattern.leavesList : List Sig.GTermPattern → List Sig.GTerm
   | [] => []
-  | p :: ps => p.leaves ++ Tamalean.Spec.Syntax.GTermPattern.leavesList ps
+  | p :: ps => p.leaves ++ Tamalean.Spec.GTermPattern.leavesList ps
 end
 
 /-- **The normal form `q` of `t` is taken for it**: it applies no destructor, has every symbol at
@@ -114,7 +114,7 @@ def normNodeTerm (T : GTheory Sig) (t : Sig.GTermPattern) : Sig.GTermPattern :=
   if T.constructorStructural then t else normBelow T t
 
 /-- A fact pattern with every term read as the engine reads a node's (`normNodeTerm`). -/
-def _root_.Tamalean.Spec.Syntax.GFactPattern.normNode (T : GTheory Sig) :
+def _root_.Tamalean.Spec.GFactPattern.normNode (T : GTheory Sig) :
     GFactPattern Sig → GFactPattern Sig
   | .In t => .In (normNodeTerm T t)
   | .Out t => .Out (normNodeTerm T t)
@@ -125,7 +125,7 @@ def _root_.Tamalean.Spec.Syntax.GFactPattern.normNode (T : GTheory Sig) :
   | .ProtoFact s args => .ProtoFact s (args.map (normNodeTerm T))
 
 /-- An action pattern with every term read as the engine reads a node's (`normNodeTerm`). -/
-def _root_.Tamalean.Spec.Syntax.GActionPattern.normNode (T : GTheory Sig) :
+def _root_.Tamalean.Spec.GActionPattern.normNode (T : GTheory Sig) :
     GActionPattern Sig → GActionPattern Sig
   | .Fresh t => .Fresh (normNodeTerm T t)
   | .K t => .K (normNodeTerm T t)

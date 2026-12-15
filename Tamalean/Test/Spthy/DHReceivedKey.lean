@@ -36,7 +36,7 @@ split would only mark it (`Checker.oneCase`).
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Spthy
 

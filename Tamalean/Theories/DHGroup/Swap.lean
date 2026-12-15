@@ -37,11 +37,11 @@ over Diffie-Hellman (`DestructorConstructions.KUOrigin.of_normalConstruction`).
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Theories.DHGroup
 
-open Tamalean.Spec.Syntax.Theories.DHGroup
+open Tamalean.Spec.Theories.DHGroup
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Sorted
 open Tamalean.Theories.DHMonoid (expTop expTop_one expTop_neutral expTop_exp expTop_other)
 

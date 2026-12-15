@@ -48,7 +48,7 @@ the other format, and the attacker's construction, which needs Alice's key, whos
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Examples.DHModule.Agreement
 

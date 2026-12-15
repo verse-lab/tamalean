@@ -42,11 +42,11 @@ bag's atoms (`atoms_genc`), those atoms are layer-reachable in the arguments
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Theories.DHGroup
 
-open Tamalean.Spec.Syntax.Theories.DHGroup
+open Tamalean.Spec.Theories.DHGroup
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Sorted Tamalean.Core.Spine
 open Tamalean.Theories.Xor (encode)
 

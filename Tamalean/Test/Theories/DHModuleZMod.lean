@@ -24,12 +24,12 @@ the normal forms and the bound (`Bounded`) by the kernel (`decide +kernel`).
   modulo the theory, and break the bound.
 -/
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Theories.DHModuleZMod
 
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Theories.DHModule
-open Tamalean.Spec.Syntax.Theories.DHModule
+open Tamalean.Spec.Theories.DHModule
 open Tamalean.Test.Theories.DHModule (T syms x y r c g add mul exp gm schnorr
   not_eqs_of_norm)
 

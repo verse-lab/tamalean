@@ -29,7 +29,7 @@ An edge (`Constraint.edge s k t l`) says that conclusion `k` of the step at `#s`
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Checker.Edges
 

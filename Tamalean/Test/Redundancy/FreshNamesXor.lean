@@ -45,7 +45,7 @@ would conclude such a `KD t`.  What is checked here, by the kernel:
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Redundancy.FreshNamesXor
 

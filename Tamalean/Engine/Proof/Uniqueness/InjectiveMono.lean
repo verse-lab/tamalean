@@ -25,7 +25,7 @@ only, not the components of a tuple inside an argument (Tamarin's `getPairTerms`
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -41,7 +41,7 @@ inductive MonoKind where
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -61,7 +61,7 @@ def GTermPattern.argwiseSubList (T : GTheory Sig) (a : Sig.GTermPattern) :
   | x :: xs => (x == a || GTermPattern.argwiseSub T a x) || GTermPattern.argwiseSubList T a xs
 end
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -75,7 +75,7 @@ def MonoKind.rel (T : GTheory Sig) : MonoKind → Sig.GTermPattern → Sig.GTerm
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -90,7 +90,7 @@ def GFact.argAt (p : Nat) : GFact Sig → Option Sig.GTerm
   | .ProtoFact _ args => args[p]?
   | _ => none
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

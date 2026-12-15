@@ -32,7 +32,7 @@ The route's steps have no linear facts and log nothing.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 

@@ -57,7 +57,7 @@ reduction is `checkReductionFromR`'s, which reads no graph source
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Checker
 

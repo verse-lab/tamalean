@@ -26,7 +26,7 @@ A theory's `Leaf.LeafTheory` fact states `ACAt T f` and the two instances; the l
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Leaf
 

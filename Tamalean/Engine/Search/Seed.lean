@@ -42,7 +42,7 @@ formula.  The reflection fails on such a goal, so `certify` never uses that seed
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Seed
 

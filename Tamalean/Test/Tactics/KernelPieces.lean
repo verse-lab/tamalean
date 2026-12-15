@@ -29,7 +29,7 @@ least one piece, and depends on Lean's axioms alone.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Tactics.KernelPieces
 

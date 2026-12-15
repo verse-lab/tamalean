@@ -44,9 +44,9 @@ normalizer yields no `HoldsE`.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core Tamalean.Core.Normalization
 open Normalization
@@ -135,7 +135,7 @@ theorem GAction.eqModE_iff_mapTerms (hN : IsNormalizingFor E N) (a b : GAction S
 
 end FaithfulFacts
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -218,7 +218,7 @@ end GTheory
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
@@ -243,7 +243,7 @@ theorem VarSort.ok_normTerm {T : GTheory Sig}
       | fresh _ => exact nomatch h
       | func _ _ => exact nomatch h
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -671,7 +671,7 @@ variable {R : GRuleRegistry Sig} [RegistryCarrier R]
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
@@ -805,7 +805,7 @@ theorem TraceFormula.sat_iff_satE (rules : List (GLawfulProtocolRule Sig))
 
 end Main
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -827,7 +827,7 @@ theorem GTheory.free_isNormalizingFor :
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
@@ -860,7 +860,7 @@ theorem TraceFormula.free_eval_iff_holdsE_nil (rules : List (GLawfulProtocolRule
   exact forall_congr' fun dt => imp_congr_right fun _ => imp_congr_right fun _ =>
     (TraceFormula.evalT_free φ dt _ _).symm
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -890,7 +890,7 @@ theorem GTheory.normTerm_eval_normTerm (T : GTheory Sig) (tv : Sig.TermValuation
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
@@ -923,4 +923,4 @@ theorem GFactPattern.evalT_normTerm_valuation (T : GTheory Sig) (F : GFactPatter
       congr 1
       exact List.map_congr_left fun p _ => T.normTerm_eval_normTerm tv p
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec

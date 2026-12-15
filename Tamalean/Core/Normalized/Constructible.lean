@@ -64,7 +64,7 @@ stuck destructor application `fst('c')`, and no construction rule builds `fst('c
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -125,7 +125,7 @@ end GTheory
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
@@ -141,7 +141,7 @@ theorem GTerm.freshFree_of_subterm {TSig : GTermSignature} {u t : GTerm TSig}
       rw [GTerm.freshFree_func, List.all_eq_true] at ht
       exact ht a ha
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -205,7 +205,7 @@ end GTheory.UnionGate
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
@@ -468,7 +468,7 @@ theorem coveredBy_func (keep : GTermPattern TSig → Bool) (f : TSig.FunSym)
 
 end GTermPattern
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -636,7 +636,7 @@ end Layer
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
@@ -674,7 +674,7 @@ theorem argwiseKept_cases {argwise : Sig.FunSym → Bool} {r : GProtocolRule Sig
 
 end GProtocolRule
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -690,7 +690,7 @@ def GRuleRegistry.argwiseGroundedB (registry : GRuleRegistry Sig) [RegistryCarri
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
@@ -713,7 +713,7 @@ theorem GTerm.constructible_func {f : Sig.FunSym} {args : List Sig.GTerm}
   · rw [GTerm.wellFormed_func, Bool.and_eq_true, List.all_eq_true, beq_iff_eq]
     exact ⟨hlen, fun a ha => (h a ha).2⟩
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -831,7 +831,7 @@ theorem RTheory.withDestructors_constructionLaws_union (R : RTheory Sig.toGTermS
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
@@ -878,7 +878,7 @@ theorem GTermPattern.coveredBy_constructible {T : GTheory Sig} (hlaws : T.Constr
         obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hb
         exact (hargs a ha).2
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

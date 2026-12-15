@@ -26,9 +26,9 @@ top; the knowledge invariant fails a rule that concludes `K` (`InvariantCover.co
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
@@ -45,7 +45,7 @@ variable {Sig : GProtocolSignature}
     (ρ : Sig.TermValuation) : (F.evalT T ρ).isK = F.isK := by
   simp [GFactPattern.evalT, T.normFact_eq]
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -102,7 +102,7 @@ theorem GRuleRegistry.noK_of_reachable {registry : GRuleRegistry Sig} [RegistryC
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
@@ -120,7 +120,7 @@ def QFact.isK {E : Equations Sig.toGTermSignature} : QFact E → Bool :=
 @[simp] theorem QFact.isK_mk {E : Equations Sig.toGTermSignature} (f : GFact Sig) :
     QFact.isK (Quot.mk (GFact.EqModE E) f) = f.isK := rfl
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

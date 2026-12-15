@@ -42,7 +42,7 @@ kernel's check alone (`TextbookAttacker.sat_of_sat`, `not_holds_of_not_holds`,
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 

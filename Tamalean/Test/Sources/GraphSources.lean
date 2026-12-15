@@ -31,7 +31,7 @@ public section
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Test.Sources.SourceCases.ChainWrapped
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Sources.GraphSources
 

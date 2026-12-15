@@ -29,7 +29,7 @@ where the search sends the leaves of the benchmark files' plans.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Checker.LeafPlans
 

@@ -55,7 +55,7 @@ from that step, so it stays a goal of the case at every depth, as in Tamarin's s
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Sources.SourceUnfold
 

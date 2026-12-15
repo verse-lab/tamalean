@@ -20,7 +20,7 @@ facts of a leaf that passes the shape tests are one pattern after its definition
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.SolvedForm
 
@@ -32,7 +32,7 @@ variable {Sig : GProtocolSignature}
 /-! ## The facts of a leaf, after its definitions -/
 
 /-- A fact that passes the scope's tests applies no destructor. -/
-theorem _root_.Tamalean.Spec.Syntax.GFactPattern.constructorOnly_of_scope {F : GFactPattern Sig}
+theorem _root_.Tamalean.Spec.GFactPattern.constructorOnly_of_scope {F : GFactPattern Sig}
     (h : F.passes ShapeTest.scope = true) : F.constructorOnly = true := by
   cases F with
   | ProtoFact s args =>

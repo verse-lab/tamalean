@@ -52,11 +52,11 @@ Diffie–Hellman), and the kernel evaluates the check to `true`.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Theories.DHGroup
 
-open Tamalean.Spec.Syntax.Theories.DHGroup
+open Tamalean.Spec.Theories.DHGroup
 open Tamalean.Core Tamalean.Core.Normalization
 open Tamalean.Theories.DHMonoid (expTop_one)
 

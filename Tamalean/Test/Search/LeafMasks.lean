@@ -19,7 +19,7 @@ constraints the clash does not read.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Search.LeafMasks
 

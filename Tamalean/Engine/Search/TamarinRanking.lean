@@ -155,7 +155,7 @@ keys are those of Tamarin's `s`, as above.
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation
 

@@ -19,7 +19,7 @@ tests, on normalized labels, are in `Tamalean/Examples/DH/Modulo.lean`.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Semantics.WitnessChecks
 

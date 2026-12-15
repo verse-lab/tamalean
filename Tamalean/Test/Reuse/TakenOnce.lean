@@ -29,7 +29,7 @@ saturation does not take it again, and simplifies the residual instead, to the s
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Reuse.TakenOnce
 

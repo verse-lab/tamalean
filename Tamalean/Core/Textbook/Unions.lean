@@ -41,7 +41,7 @@ split attacker has its union deconstruction at each of them.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -53,7 +53,7 @@ namespace TextbookAttacker
 
 /-! ## Blocks of the attacker -/
 
-open Tamalean.Spec.Syntax.TextbookAttacker
+open Tamalean.Spec.TextbookAttacker
 
 section Blocks
 
@@ -630,7 +630,7 @@ include hok hU
 
 /-- **Taking a union apart is simulated by the split attacker with destructor constructions**,
 keeping the invariant. -/
-theorem simulate_takeApart {S : Tamalean.Spec.Syntax.Theories.Multiset.Symbols Sig.toGTermSignature}
+theorem simulate_takeApart {S : Tamalean.Spec.Theories.Multiset.Symbols Sig.toGTermSignature}
     (hS : S ∈ ModuloTheory.unions registry) {v : Sig.TermValuation} {sT sT' sF : GState Sig}
     (ht : GTransition registry.textbook sT ⟨takeApart Sig S, v, registry.theory⟩ sT')
     (hrel : Rel (toSplit Sig) sT sF) (hinv : Inv registry sT sF) :

@@ -58,7 +58,7 @@ generator, with the metavariables the context has free in place of a test of nam
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

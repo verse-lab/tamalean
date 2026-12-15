@@ -37,7 +37,7 @@ case takes no name, so its supply is the context's.  The proofs are in `Substitu
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Checker
 

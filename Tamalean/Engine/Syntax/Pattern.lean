@@ -1,8 +1,8 @@
 module
 
 public import Tamalean.Engine.Syntax.Signature
-public import Tamalean.Spec.Syntax.Pattern
-public import Tamalean.Spec.Syntax.Proofs.Pattern
+public import Tamalean.Spec.Model.Pattern
+public import Tamalean.Spec.Model.Proofs.Pattern
 
 /-!
 # Patterns: terms, facts, and actions with meta variables
@@ -31,7 +31,7 @@ mutual-with-list-helper shape so that they compile structurally and reduce by
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -52,7 +52,7 @@ deriving instance Repr, Hashable, Ord for TermMetaId
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 
@@ -447,7 +447,7 @@ end
 
 end GTerm
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -459,7 +459,7 @@ deriving instance DecidableEq for GFactPattern
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 
@@ -566,7 +566,7 @@ instance : ToString (GFactPattern Sig) := ⟨toString⟩
 
 end GFactPattern
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -578,7 +578,7 @@ deriving instance DecidableEq for GActionPattern
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 
@@ -654,4 +654,4 @@ instance : ToString (GActionPattern Sig) := ⟨toString⟩
 
 end GActionPattern
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec

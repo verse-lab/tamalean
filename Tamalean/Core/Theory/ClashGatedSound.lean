@@ -15,9 +15,9 @@ The soundness of `clash` gated by what a normalizer preserves.  The code they ar
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {TSig : GTermSignature}
@@ -220,7 +220,7 @@ end
 
 end GTermPattern
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

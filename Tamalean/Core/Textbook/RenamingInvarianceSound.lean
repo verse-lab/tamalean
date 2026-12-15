@@ -50,9 +50,9 @@ since it needs neither of the two new ones.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 open GuardedInvariance
@@ -114,7 +114,7 @@ formula to keep its value (`TraceFormula.evalT_congr_renaming`). -/
   | .neg φ | .allM _ _ φ | .exM _ _ φ | .allT _ φ | .exT _ φ => φ.concretes
   | .and φ ψ | .or φ ψ | .imp φ ψ => φ.concretes ++ ψ.concretes
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -143,7 +143,7 @@ end NNFFormula
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 open GuardedInvariance
@@ -198,7 +198,7 @@ stuck-invariant lemma is a witness of a stuck-invariant formula. -/
 
 end TraceFormula
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -648,7 +648,7 @@ end NNFFormula
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 open GuardedInvariance
@@ -683,4 +683,4 @@ theorem TraceFormula.evalT_congr_renaming {φ : TraceFormula Sig} (hφ : φ.stuc
   · simp [hC.1] at hx
   · simp [hC.2] at hj
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec

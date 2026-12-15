@@ -33,7 +33,7 @@ name (`nameCollapsePairB`): over Diffie–Hellman, `exp(exp(~n, c), inv(c))` fro
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Witness
 

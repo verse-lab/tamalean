@@ -38,7 +38,7 @@ of `spthy/dh_exponent.spthy` (Tamarin's Diffie–Hellman theory under implicit p
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Checker.Irreducible
 

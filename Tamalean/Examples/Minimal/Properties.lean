@@ -16,7 +16,7 @@ The protocol's other lemmas are stated where they are proved, in `CertifiedProof
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Examples.Minimal.Properties
 

@@ -29,7 +29,7 @@ earlier conclusion with its fact, no linear conclusion twice.  Here, by `decide 
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Semantics.Providers
 

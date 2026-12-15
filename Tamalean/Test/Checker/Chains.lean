@@ -353,7 +353,7 @@ What is checked here, by the kernel:
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
   Tamalean.Core.Refutation.Interactive Tamalean.Core.Witness
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Checker.Chains
 

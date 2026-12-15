@@ -44,9 +44,9 @@ own, as one more restriction of it (`RestrictedReuse.lean`).
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
@@ -125,7 +125,7 @@ theorem TraceFormula.evalT_admitted (T : GTheory Sig) (dt : GDetailedTrace Sig)
   | nil => simp [admitted]
   | cons r rs => simp only [admitted, evalT, evalT_conj]
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -190,7 +190,7 @@ end ModuloTheory
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
@@ -255,7 +255,7 @@ theorem TraceFormula.satNonRedundantUnder_iff :
 
 end Normalized
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

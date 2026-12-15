@@ -38,7 +38,7 @@ the substitution keeps a node's slot and rule, its edges and its chains
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

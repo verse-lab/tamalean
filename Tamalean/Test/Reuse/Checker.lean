@@ -28,7 +28,7 @@ rejects, which formulas are guarded as Tamarin requires, and which instance the 
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Reuse.Checker
 

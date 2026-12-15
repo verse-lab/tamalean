@@ -26,7 +26,7 @@ orderings, which the leaf test closes: the walk back from a step that carries th
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

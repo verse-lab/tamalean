@@ -21,7 +21,7 @@ calls a compiled closure that answers from the two values' runtime representatio
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Frontend.SymbolEquality
 

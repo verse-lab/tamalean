@@ -7,7 +7,7 @@ import Tamalean.Core.ModuloE.EquationsSound
 public section
 
 open Tamalean.Core
-open Tamalean.Spec Tamalean.Spec.Syntax Tamalean.Spec.Syntax.Theories
+open Tamalean.Spec Tamalean.Spec.Theories
 
 /-!
 # The DH group is conservative over the DH monoid
@@ -33,7 +33,7 @@ carrier-level corollary is `theory_termEq_iff_monoid`.
 
 namespace Tamalean.Theories.DHGroup
 
-open Tamalean.Spec.Syntax.Theories.DHGroup
+open Tamalean.Spec.Theories.DHGroup
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (xflat encode)
 open Tamalean.Theories.DHMonoid (expTop mulN)

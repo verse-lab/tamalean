@@ -30,7 +30,7 @@ conflicting arities, reserved names, facts used inconsistently.
 @[expose] public section
 
 open Tamalean.Core Tamalean.Core.Frontend
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Frontend.Signature
 

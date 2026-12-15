@@ -22,7 +22,7 @@ and the whole file failed to read.  The reader decides it with the kernel
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Spthy
 

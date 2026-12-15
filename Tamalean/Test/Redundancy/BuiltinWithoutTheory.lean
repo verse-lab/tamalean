@@ -25,7 +25,7 @@ model with `signing`, whose carrier has its ground equation in the layer of its 
 public section
 
 open Tamalean.Core
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Redundancy.BuiltinWithoutTheory
 

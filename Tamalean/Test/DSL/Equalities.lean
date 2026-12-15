@@ -231,7 +231,7 @@ registry's theory, the formula atom `mEq`.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.DSL.Equalities
 

@@ -22,7 +22,7 @@ exponentiation of an exponentiation is one exponentiation of a product.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Normalization
 

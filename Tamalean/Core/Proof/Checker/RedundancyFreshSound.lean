@@ -18,9 +18,9 @@ code they are about is in `RedundancyFresh.lean`.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 open Tamalean.Core.KnowledgeInvariant
@@ -52,7 +52,7 @@ theorem GTermPattern.freshFree_eval {tv : TermValuation TSig} :
       exact ih q hq (hf q hq) fun m hmq =>
         hm m (by simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨q, hq, hmq⟩)
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

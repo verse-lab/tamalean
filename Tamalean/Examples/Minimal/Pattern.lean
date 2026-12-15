@@ -15,7 +15,7 @@ plans and contexts.  The smoke tests of the pattern layer are in
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Examples.Minimal.Pattern
 

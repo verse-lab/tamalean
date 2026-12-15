@@ -28,7 +28,7 @@ the lemmas of its `with` clause, and the reader lists Tamarin's choice for each 
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Spthy
 

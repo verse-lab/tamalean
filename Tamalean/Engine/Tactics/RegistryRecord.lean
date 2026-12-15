@@ -43,7 +43,7 @@ record can make a tactic fail but never make a proof wrong.
 
 public meta section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Interactive
 

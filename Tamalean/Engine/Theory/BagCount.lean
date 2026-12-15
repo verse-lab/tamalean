@@ -11,7 +11,7 @@ the elements of odd multiplicity.  The proofs about these definitions are in `Ba
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Sorted
 

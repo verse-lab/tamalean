@@ -58,11 +58,11 @@ register_option tamalean.searchCompiled : Bool := {
 }
 
 /-- The modules whose code runs natively: Lean's own (in Lean's shared library), and the
-libraries `lakefile.toml` precompiles, ProofWidgets', `Tamalean.Spec.Syntax` and
-`Tamalean.Engine`.  (`Tamalean.Spec.Syntax` names its modules by prefix; the other modules of
+libraries `lakefile.toml` precompiles, ProofWidgets', `Tamalean.Spec.Model` and
+`Tamalean.Engine`.  (`Tamalean.Spec.Model` names its modules by prefix; the other modules of
 `Tamalean.Spec`, the semantics, are not precompiled, and the search runs none of them.) -/
 def nativeRoots : List Name :=
-  [`Init, `Std, `Lean, `Lake, `ProofWidgets, `Tamalean.Spec.Syntax, `Tamalean.Engine]
+  [`Init, `Std, `Lean, `Lake, `ProofWidgets, `Tamalean.Spec.Model, `Tamalean.Engine]
 
 /-- `m` is a module whose code runs natively. -/
 def isNativeModule (m : Name) : Bool :=
@@ -279,8 +279,8 @@ seldom, and equality, which it reads at almost every step, through a compiled cl
 (`enumDecEqBox`).  They are reported apart, and `tamalean.searchCompiled` lets them run
 interpreted: compiling them needs the symbols as data, which changes what a model's users write. -/
 def signatureTypes : List Name :=
-  [`Tamalean.Spec.Syntax.GProtocolSignature, `Tamalean.Spec.Syntax.GActionSignature,
-    `Tamalean.Spec.Syntax.GFactSignature, `Tamalean.Spec.Syntax.GTermSignature]
+  [`Tamalean.Spec.GProtocolSignature, `Tamalean.Spec.GActionSignature,
+    `Tamalean.Spec.GFactSignature, `Tamalean.Spec.GTermSignature]
 
 /-- The declarations whose closures the compiled code of `d` builds (partial applications in its
 IR), through the auxiliary declarations the compiler makes (`d._redArg`, `d._lam_0`, closed terms

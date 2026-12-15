@@ -22,7 +22,7 @@ pieces that add a node record its rule (`Piece.Fits`), and the substitution keep
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

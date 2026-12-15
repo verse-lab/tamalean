@@ -19,7 +19,7 @@ earlier ones (`CommutativeDeconstruction.step`), which the set uses
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 

@@ -17,7 +17,7 @@ What the guard says of the context it finds a slot in.  The code it is about is 
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.AtomicSources
 

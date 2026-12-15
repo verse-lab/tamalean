@@ -33,7 +33,7 @@ under an AC symbol, the test compares the normal forms of the mixed term and of 
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Theories.Combination
 
@@ -56,7 +56,7 @@ def sig : GTermSignature where
     | .senc => "senc" | .sdec => "sdec"
   funSymbols := [.xor, .zero, .mun, .exp, .mult, .inv, .one, .neutral, .h, .pair, .senc, .sdec]
 
-def dh : Tamalean.Spec.Syntax.Theories.DHGroup.Symbols sig :=
+def dh : Tamalean.Spec.Theories.DHGroup.Symbols sig :=
   ⟨CFun.exp, CFun.mult, CFun.inv, CFun.one, CFun.neutral, by decide⟩
 
 /-! ## The three components, as they are today -/
@@ -346,7 +346,7 @@ example (xr zr mun : Sig.FunSym)
 
 /-- The module of group elements with xor: the module's law in local form composes like the
 others. -/
-example (S : Tamalean.Spec.Syntax.Theories.DHModule.Symbols Sig.toGTermSignature)
+example (S : Tamalean.Spec.Theories.DHModule.Symbols Sig.toGTermSignature)
     (xr zr : Sig.FunSym)
     (hd : (Tamalean.Theories.DHModule.rtheory S).Disjoint
       (Tamalean.Theories.Xor.rtheory xr zr)) :

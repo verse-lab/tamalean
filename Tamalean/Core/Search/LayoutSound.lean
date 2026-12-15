@@ -28,7 +28,7 @@ the depth-first order lays out the class of every ordering's earlier slot before
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

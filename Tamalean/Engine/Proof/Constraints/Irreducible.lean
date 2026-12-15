@@ -72,7 +72,7 @@ The proofs about the two reductions and the closer are in `IrreducibleSound.lean
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Checker
 

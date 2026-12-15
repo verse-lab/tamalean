@@ -31,7 +31,7 @@ A theory that forbids nothing (the default) gets a criterion every trace meets.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 

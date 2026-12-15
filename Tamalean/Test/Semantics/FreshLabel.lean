@@ -29,7 +29,7 @@ This file pins them down on MinimalPSK:
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Semantics.FreshLabel
 

@@ -44,9 +44,9 @@ steps concluding `KD u` are one step (`kdConcluded_unique`).
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -69,7 +69,7 @@ theorem GFact.isPersistent_of_isKU {f : GFact Sig} (h : f.isKU = true) : f.isPer
 theorem GFact.isPersistent_of_isKD {f : GFact Sig} (h : f.isKD = true) : f.isPersistent = true :=
   by cases f <;> simp_all [GFact.isKD]
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -270,7 +270,7 @@ def GRuleRegistry.kuLogDerivesB (registry : GRuleRegistry Sig) [RegistryCarrier 
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -285,7 +285,7 @@ def GFactPattern.isKD : GFactPattern Sig → Bool
   | .KD _ => true
   | _ => false
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -349,7 +349,7 @@ theorem GStep.derives_of_kuLogged (hB : registry.kuLogDerivesB = true) {st : GSt
 end Unique
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -367,7 +367,7 @@ theorem GFactPattern.evalT_isKD (T : GTheory Sig) (fp : GFactPattern Sig)
     GFact.isKD, GFactPattern.isKD]
 
 end Unique
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

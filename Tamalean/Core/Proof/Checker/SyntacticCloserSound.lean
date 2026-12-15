@@ -20,7 +20,7 @@ context's source view, the expansion followed by the nodes, which is what the se
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Checker
 

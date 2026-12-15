@@ -24,7 +24,7 @@ The searches that need them are in `Tamalean/Test/Search/LeafMoves.lean`.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Checker.LeafReductions
 

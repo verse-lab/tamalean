@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Spec.Syntax.Theories.AC
+public import Tamalean.Spec.Model.Theories.AC
 
 /-!
 # The equations of an associative and commutative symbol: the proofs
@@ -13,7 +13,7 @@ the specification need not read this file.
 
 @[expose] public section
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 /-- Equality modulo `E` is equality modulo `E'` when every instance of every equation of `E` is
 an equality modulo `E'`. -/
@@ -93,4 +93,4 @@ theorem equationalEq_iff {TSig : GTermSignature} (f : TSig.FunSym) {s t : GTerm 
 
 end Theories.AC
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec

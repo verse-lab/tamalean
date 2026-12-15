@@ -44,9 +44,9 @@ builtin meets it once the builtin's law for the swap is proved.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -78,7 +78,7 @@ theorem TraceFormula.concretes_constructorOnly :
       · exact ih₁ h.1 t ht
       · exact ih₂ h.2 t ht
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -110,7 +110,7 @@ end DestructorConstructions
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -152,7 +152,7 @@ theorem sat_withDestructorConstructions_iff
 
 end TraceFormula
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

@@ -49,7 +49,7 @@ context the checker reaches from a seed it holds of (`Reached.holds`), over ever
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

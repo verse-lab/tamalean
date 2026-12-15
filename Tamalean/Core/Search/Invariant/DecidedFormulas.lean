@@ -33,7 +33,7 @@ checker reaches from a seed of the scope has one (`Invariant.noAdjacency`).
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

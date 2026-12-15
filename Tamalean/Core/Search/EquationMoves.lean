@@ -71,7 +71,7 @@ A context's expansion has its definitions (`ctxDefs_expand`, in `FormulaMoves.le
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

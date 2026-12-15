@@ -35,7 +35,7 @@ arrangement of AC factors, and none at a symbol without a table where every such
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

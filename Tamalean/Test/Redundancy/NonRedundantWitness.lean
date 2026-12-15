@@ -22,7 +22,7 @@ non-redundant traces (`Tamalean/Test/Search/AttackExtraction.lean`).
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Redundancy.NonRedundantWitness
 

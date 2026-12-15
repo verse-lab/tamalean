@@ -36,7 +36,7 @@ substitutes (`NNFFormula.substApart`), and the search finds the attack, the proo
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Search.CaptureAvoiding
 

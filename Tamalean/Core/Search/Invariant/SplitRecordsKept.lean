@@ -38,7 +38,7 @@ valuation, the old one's values under the substitution or implies it:
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

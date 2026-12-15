@@ -72,7 +72,7 @@ agreement of the steps' records with their instances, and the trace read off the
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

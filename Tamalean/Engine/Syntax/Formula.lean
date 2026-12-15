@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Syntax.Pattern
-public import Tamalean.Spec.Syntax.Formula
+public import Tamalean.Spec.Model.Formula
 
 /-!
 # Trace formulas (deep embedding): the syntax
@@ -22,7 +22,7 @@ in `TraceFormula.lean`, and over `E`-classes of traces (`evalE`, `HoldsE`, `SatE
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -39,7 +39,7 @@ variable {Sig : GProtocolSignature}
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -63,7 +63,7 @@ def TraceFormula.timeMetas : TraceFormula Sig → List TimeMetaId
   | .neg φ | .allM _ _ φ | .exM _ _ φ | .allT _ φ | .exT _ φ => φ.timeMetas
   | .and φ ψ | .or φ ψ | .imp φ ψ => φ.timeMetas ++ ψ.timeMetas
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -130,7 +130,7 @@ def NNFFormula.timeMetas (phi : NNFFormula Sig) : List TimeMetaId :=
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -173,7 +173,7 @@ def TraceFormula.constructorOnly : TraceFormula Sig → Bool
   | .neg φ | .allM _ _ φ | .exM _ _ φ | .allT _ φ | .exT _ φ => φ.constructorOnly
   | .and φ ψ | .or φ ψ | .imp φ ψ => φ.constructorOnly && ψ.constructorOnly
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -188,7 +188,7 @@ def NNFFormula.constructorOnly : NNFFormula Sig → Bool
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -203,7 +203,7 @@ def TraceFormula.wellFormed : TraceFormula Sig → Bool
   | .neg φ | .allM _ _ φ | .exM _ _ φ | .allT _ φ | .exT _ φ => φ.wellFormed
   | .and φ ψ | .or φ ψ | .imp φ ψ => φ.wellFormed && ψ.wellFormed
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -222,7 +222,7 @@ def NNFFormula.wellFormed : NNFFormula Sig → Bool
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -233,7 +233,7 @@ def TraceFormula.dummyTV (Sig : GProtocolSignature) : TermValuation Sig.toGTermS
   fun _ => .const ""
 def TraceFormula.dummyIV : TimeValuation := fun _ => 0
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

@@ -29,7 +29,7 @@ multiset, the persistent facts as a list read as a set.
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Witness
 

@@ -51,7 +51,7 @@ checked here:
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
   Tamalean.Core.Refutation.Interactive
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Redundancy.GroundCriteria
 
@@ -444,9 +444,9 @@ run_meta do
       ``Tamalean.Core.RTheory.withDestructors_constructionLaws,
       ``Tamalean.Core.GTheory.argwiseAt_sound,
       ``Tamalean.Core.GTheory.KeepsArgwiseRoots.atGate,
-      ``Tamalean.Spec.Syntax.GTermPattern.argwiseMetas_subterm,
-      ``Tamalean.Spec.Syntax.GTermPattern.argwiseSubterms_subterm,
-      ``Tamalean.Spec.Syntax.GTermPattern.coveredBy_constructible,
+      ``Tamalean.Spec.GTermPattern.argwiseMetas_subterm,
+      ``Tamalean.Spec.GTermPattern.argwiseSubterms_subterm,
+      ``Tamalean.Spec.GTermPattern.coveredBy_constructible,
       ``Tamalean.Core.reachable_constructible,
       ``Tamalean.Core.constructKU_runs, ``Tamalean.Core.dropped_spec,
       ``Tamalean.Core.freshBlock_spec, ``Tamalean.Core.freshEliminate_valid,

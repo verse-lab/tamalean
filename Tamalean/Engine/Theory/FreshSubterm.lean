@@ -14,7 +14,7 @@ form of one of its arguments.  The proofs about these definitions are in `FreshS
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 

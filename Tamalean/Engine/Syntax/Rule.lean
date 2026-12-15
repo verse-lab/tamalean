@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Syntax.Pattern
-public import Tamalean.Spec.Syntax.Rule
+public import Tamalean.Spec.Model.Rule
 
 /-!
 # Protocol rules
@@ -45,7 +45,7 @@ but an attacker rule that applies a destructor symbol, as Tamarin's attacker may
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -59,7 +59,7 @@ deriving instance Repr for RuleRole
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 
@@ -170,7 +170,7 @@ def name (lawfulRule : GLawfulProtocolRule Sig) : String :=
 
 end GLawfulProtocolRule
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 /-! Decidable equality of rules and lawful rules.  These two instances sit in namespace
 `Refutation.Checker`, where the constraint language first needed them, so they keep their names. -/

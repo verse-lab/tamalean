@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Spec.Syntax.Pattern
+public import Tamalean.Spec.Model.Pattern
 
 /-!
 # Equations and equality modulo equations
@@ -18,7 +18,7 @@ actions modulo `E` (`QFact`, `QAction`).
 
 @[expose] public section
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 /-! ## Equational theories and their closure -/
 
@@ -97,4 +97,4 @@ abbrev QFact {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature) : T
 abbrev QAction {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature) : Type :=
   Quot (GAction.EqModE (Sig := Sig) E)
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec

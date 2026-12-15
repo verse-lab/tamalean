@@ -33,7 +33,7 @@ The definitions are in `Tamalean/Engine/Search/InductionStep.lean`.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Induction
 

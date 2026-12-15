@@ -27,8 +27,8 @@ does not enter Lean's or Mathlib's, which cannot import Tamalean.  On failure it
 chain of imports from a module of the specification to the module outside.
 
 **Names.**  The model (`Model`, the top layer a human reads) is created in the specification, and
-the names it owns are declared there: every constant named `Tamalean.Spec.Syntax.Model`,
-`Tamalean.Spec.Syntax.Model.…` or `Tamalean.Spec.Model.…` (the statements; by its user name, so a
+the names it owns are declared there: every constant named `Tamalean.Spec.Model`,
+`Tamalean.Spec.Model.…` or `Tamalean.Spec.Model.…` (the statements; by its user name, so a
 private constant counts too) is declared
 in a module `Tamalean.Spec…`.  The check runs over the environment of `Tamalean.Spec`,
 `Tamalean.Engine` and `Tamalean.Core`, so a name added in any of them is seen (`--module M`
@@ -38,14 +38,14 @@ ones.
 
 **Namespaces.**  The namespaces of the specification follow its file paths: every constant that
 a module of the specification declares is named below the namespace of the module's folder
-(`Tamalean/Spec/Model.lean` and `Tamalean/Spec/Traces.lean` below `Tamalean.Spec`,
-`Tamalean/Spec/Syntax/Term.lean` below `Tamalean.Spec.Syntax`); deeper namespaces are allowed.
-A theory has a namespace of its own: `Tamalean/Spec/Syntax/Theories/AC.lean` declares below
-`Tamalean.Spec.Syntax.Theories.AC`.  The files of proofs are the one exception: a proof sits next
+(`Tamalean/Spec/Statements.lean` and `Tamalean/Spec/Traces.lean` below `Tamalean.Spec`,
+`Tamalean/Spec/Model/Term.lean` below `Tamalean.Spec.Model`); deeper namespaces are allowed.
+A theory has a namespace of its own: `Tamalean/Spec/Model/Theories/AC.lean` declares below
+`Tamalean.Spec.Theories.AC`.  The files of proofs are the one exception: a proof sits next
 to what it proves, so that dot notation finds it (`h.symm` finds `GFact.EqModE.symm` only in the
 namespace of `GFact.EqModE`), and a module under `…/Proofs/` declares below the namespace of the
-folder that holds `Proofs/` (`Tamalean/Spec/Syntax/Proofs/Theories/AC.lean` below
-`Tamalean.Spec.Syntax`: it proves `AC.comm` and `EquationalEq.of_instances`).  The check reads
+folder that holds `Proofs/` (`Tamalean/Spec/Model/Proofs/Theories/AC.lean` below
+`Tamalean.Spec.Model`: it proves `AC.comm` and `EquationalEq.of_instances`).  The check reads
 the constants by their user names, so a private constant counts too, and so does a name that
 Lean generates (`f.match_1`, `f.eq_1`, an instance's name), which is placed in the current
 namespace.  Lean may also generate, in a module of the specification, an equation lemma of a
@@ -62,7 +62,7 @@ namespace TamaleanGuards.SpecBoundary
 def specRoot : Name := `Tamalean.Spec
 
 /-- The namespaces the specification owns: their constants are declared in `Tamalean.Spec…`. -/
-def owned : Array Name := #[`Tamalean.Spec.Syntax.Model, `Tamalean.Spec.Model]
+def owned : Array Name := #[`Tamalean.Spec.Model, `Tamalean.Spec.Model]
 
 /-- The modules imported for the names check. -/
 def modules : Array Name := #[`Tamalean.Spec, `Tamalean.Engine, `Tamalean.Core]

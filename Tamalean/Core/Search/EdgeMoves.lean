@@ -28,7 +28,7 @@ slots, which the leaf lacks, since they are of two classes.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

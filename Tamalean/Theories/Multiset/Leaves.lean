@@ -33,7 +33,7 @@ lemma starts its pattern with the fact, so it fires only on such a leaf.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Theories.Multiset
 

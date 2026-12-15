@@ -49,7 +49,7 @@ form of a constraint is the constraint, and every context is in normal form
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

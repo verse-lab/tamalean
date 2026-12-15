@@ -33,7 +33,7 @@ The frontend emits the split once per registry (`<registry>_split`), and these f
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -158,7 +158,7 @@ theorem sidesOnVariablesB (hs : ProtocolSplit registry axioms ps thys unions) :
     (fun lr hp => hs.sides_protocol hp)
 
 /-- **A sort condition on a variable applies no destructor.** -/
-theorem _root_.Tamalean.Spec.Syntax.GTermCondition.constructorOnly_of_onVariable
+theorem _root_.Tamalean.Spec.GTermCondition.constructorOnly_of_onVariable
     {c : GTermCondition Sig.toGTermSignature} (h : c.onVariable = true) :
     c.constructorOnly = true := by
   cases c with

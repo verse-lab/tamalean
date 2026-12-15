@@ -11,7 +11,7 @@ import Tamalean.Core.Theory.TermOrderSound
 @[expose] public section
 
 open Tamalean.Core
-open Tamalean.Spec Tamalean.Spec.Syntax Tamalean.Spec.Syntax.Theories
+open Tamalean.Spec Tamalean.Spec.Theories
 
 /-!
 # The module: its normal forms
@@ -32,7 +32,7 @@ arguments to a canonical result (`top_topCanon`), which gives `NormalizerCert.ou
   one base, and a group element is one ring atom.
 -/
 
-namespace Tamalean.Spec.Syntax.Theories.DHModule
+namespace Tamalean.Spec.Theories.DHModule
 
 open Tamalean.Theories Tamalean.Theories.DHModule
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
@@ -70,11 +70,11 @@ theorem zero_ne_one : S.zero ≠ S.one := fun e => by have h := S.distinct; rw [
 
 end Symbols
 
-end Tamalean.Spec.Syntax.Theories.DHModule
+end Tamalean.Spec.Theories.DHModule
 
 namespace Tamalean.Theories.DHModule
 
-open Tamalean.Spec.Syntax.Theories.DHModule
+open Tamalean.Spec.Theories.DHModule
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (xflat encode)
 open Tamalean.Theories.ExpRing (IsPoly rmul)

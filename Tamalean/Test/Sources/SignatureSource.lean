@@ -25,7 +25,7 @@ attacker reads every signed message.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Sources.SignatureSource
 

@@ -293,7 +293,7 @@ over non-redundant traces may use it.  What is checked here, in the model whose 
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Sources.SourcesUnderCriteria
 

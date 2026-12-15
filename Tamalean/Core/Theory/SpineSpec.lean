@@ -22,7 +22,7 @@ keeps its historical binder name `exp` here.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Spine
 

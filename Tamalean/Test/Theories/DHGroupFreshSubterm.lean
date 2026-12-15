@@ -17,12 +17,12 @@ with the subterm law.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Theories.DHGroupFreshSubterm
 
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Theories.DHGroup
-open Tamalean.Spec.Syntax.Theories.DHGroup
+open Tamalean.Spec.Theories.DHGroup
 variable {Sig : GProtocolSignature}
 
 /-- The witness against the strong law is consistent with the subterm law: `~n` came out of

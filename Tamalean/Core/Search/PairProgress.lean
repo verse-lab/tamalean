@@ -32,7 +32,7 @@ whose soundness the checker has (`decomposeTermEq_sound`).
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

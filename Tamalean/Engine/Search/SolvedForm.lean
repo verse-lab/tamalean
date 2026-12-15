@@ -49,7 +49,7 @@ at the end of `SearchGoals.lean` (`certifyData`).
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Witness
 

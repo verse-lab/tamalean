@@ -35,7 +35,7 @@ not `xr`/`zr`.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Theories.Xor
 

@@ -73,7 +73,7 @@ of two.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Redundancy
 
@@ -843,8 +843,8 @@ run_meta do
       ``Tamalean.Core.GTheory.ConstructionLaws.of_union,
       ``Tamalean.Core.GTheory.ConstructionLaws.of_union_argwise,
       ``Tamalean.Core.RTheory.withDestructors_constructionLaws_union,
-      ``Tamalean.Spec.Syntax.GTermPattern.argwiseSubterms_transfer,
-      ``Tamalean.Spec.Syntax.GTermPattern.argwiseMetas_transfer,
+      ``Tamalean.Spec.GTermPattern.argwiseSubterms_transfer,
+      ``Tamalean.Spec.GTermPattern.argwiseMetas_transfer,
       ``Tamalean.Core.GTheory.UnionGate.transfer, ``Tamalean.Core.AC.of_bag,
       ``Tamalean.Core.reachable_constructible, ``Tamalean.Core.dropped_spec,
       ``Tamalean.Core.oneElementOutStep, ``Tamalean.Core.oneElementOut_unionInsert,

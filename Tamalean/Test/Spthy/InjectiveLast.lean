@@ -34,7 +34,7 @@ the edge's position, or the loop step that renews `St(u)`).
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Spthy
 

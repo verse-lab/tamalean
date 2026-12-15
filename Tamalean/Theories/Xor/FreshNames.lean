@@ -29,7 +29,7 @@ and the carrier's laws (`FreshNames.Construction`).
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Theories.Xor
 

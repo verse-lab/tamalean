@@ -274,7 +274,7 @@ criteria only are refused).  What is checked here, each proof kernel-checked:
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Tactics.AllTracesByHand
 

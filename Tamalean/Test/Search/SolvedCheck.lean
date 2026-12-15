@@ -75,7 +75,7 @@ that a closer or a forbidden pattern closes, or that is outside the scope, is sh
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Search.SolvedCheck.Conditions
 

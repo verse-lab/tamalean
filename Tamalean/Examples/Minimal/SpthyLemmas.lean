@@ -29,7 +29,7 @@ yields two commits).
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Examples.Minimal.SpthyLemmas
 

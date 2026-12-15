@@ -47,7 +47,7 @@ its side conditions next to it, as written (`NodeSidesWritten`).
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

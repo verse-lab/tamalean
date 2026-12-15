@@ -18,7 +18,7 @@ position (`lastClash_sound`).  The code is in `Last.lean`.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Checker
 

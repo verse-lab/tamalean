@@ -17,9 +17,9 @@ code they are about is in `Theory.lean`.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -33,7 +33,7 @@ theorem GTermPattern.clashNormalized_sound (nrm : GTerm TSig → GTerm TSig)
     ∀ tv tv', nrm (p.eval tv) ≠ nrm (q.eval tv') := by
   cases p <;> cases q <;> simp [clashNormalized] at h ⊢ <;> exact fun _ _ => h
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -243,7 +243,7 @@ theorem GTheory.termEq_of_eq (T : GTheory Sig) {s t : Sig.GTerm} (h : s = t) :
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -299,7 +299,7 @@ theorem GActionPattern.evalT_replaceP (T : GTheory Sig)
       simpa [Function.comp_def, GTermPattern.evalT] using
         List.map_congr_left (l := args) (fun p _ => GTermPattern.evalT_replaceP T h p)
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -354,7 +354,7 @@ theorem GTheory.clashAction_sound (T : GTheory Sig) {A B : GActionPattern Sig}
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -380,4 +380,4 @@ theorem GActionPattern.evalT_congr (T : GTheory Sig) (A : GActionPattern Sig)
   unfold GActionPattern.evalT
   rw [GActionPattern.eval_congr A h]
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec

@@ -23,7 +23,7 @@ reads as waiting, which the check reads as settled (`chainWaitsAt?_eq_none`).
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

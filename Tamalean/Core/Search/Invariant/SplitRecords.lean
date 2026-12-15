@@ -57,7 +57,7 @@ equations and normal-form conditions, and which metavariables the context has
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

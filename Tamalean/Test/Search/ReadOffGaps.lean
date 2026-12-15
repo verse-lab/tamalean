@@ -48,7 +48,7 @@ check's last condition.  The third is outside it
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Search.ReadOffGaps
 

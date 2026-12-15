@@ -54,7 +54,7 @@ Diffie–Hellman theory with a hash, and `Pairs`, over xor:
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Checker.GroupAtoms
 

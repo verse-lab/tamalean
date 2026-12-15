@@ -38,7 +38,7 @@ apart from the constraint system so, before it unifies the source's goal with th
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Checker
 
@@ -355,7 +355,7 @@ theorem namesOutsideNormal_of_formulasSortsAndNormal {g : GraphSource Sig}
 /-- **A rule numbers its parameters from `0` without a gap**: every position of a node's instance
 of it (below `Node.paramCeil`) is a parameter.  The Tamarin frontend numbers a rule's parameters
 so. -/
-def _root_.Tamalean.Spec.Syntax.GLawfulProtocolRule.paramsGapFreeB (lr : GLawfulProtocolRule Sig) :
+def _root_.Tamalean.Spec.GLawfulProtocolRule.paramsGapFreeB (lr : GLawfulProtocolRule Sig) :
     Bool :=
   (List.range (Node.paramCeil lr)).all fun k => lr.rule.params.contains ⟨k⟩
 

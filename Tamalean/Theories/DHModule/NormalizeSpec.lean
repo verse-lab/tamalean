@@ -7,7 +7,7 @@ import Tamalean.Core.Theory.NormalizationSpecSound
 @[expose] public section
 
 open Tamalean.Core
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 /-!
 # The module, against the specification
@@ -26,7 +26,7 @@ distinctness of the eight symbols alone.  The three conditions:
 
 namespace Tamalean.Theories.DHModule
 
-open Tamalean.Spec.Syntax.Theories.DHModule
+open Tamalean.Spec.Theories.DHModule
 open Tamalean.Core.Normalization
 
 variable {TSig : GTermSignature}

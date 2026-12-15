@@ -29,7 +29,7 @@ a pattern whose value has, after the normalizer, the binder's value (`BindsAtN`)
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

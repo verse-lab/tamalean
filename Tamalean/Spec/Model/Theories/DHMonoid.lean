@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Spec.Syntax.Theories.AC
+public import Tamalean.Spec.Model.Theories.AC
 
 /-!
 # The equations of the Diffie–Hellman monoid
@@ -11,9 +11,9 @@ The symbols of the theory (`Theories.DHMonoid.Symbols`) and its equations
 
 @[expose] public section
 
-namespace Tamalean.Spec.Syntax.Theories.DHMonoid
+namespace Tamalean.Spec.Theories.DHMonoid
 
-open Tamalean.Spec.Syntax.Equations
+open Tamalean.Spec.Equations
 
 /-- The four symbols of the DH monoid, and their distinctness (`by decide` at a concrete
 signature). -/
@@ -45,4 +45,4 @@ def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
 def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   AC.equations S.mult ++ eqsWithoutAC S
 
-end Tamalean.Spec.Syntax.Theories.DHMonoid
+end Tamalean.Spec.Theories.DHMonoid

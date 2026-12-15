@@ -35,7 +35,7 @@ frontend emits for a model over `xor`.  Each lemma starts its pattern with the f
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Theories.Xor
 

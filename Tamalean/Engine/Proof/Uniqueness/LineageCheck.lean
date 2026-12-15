@@ -16,7 +16,7 @@ and constructor-only rules (`GRuleRegistry.groundedB`).  The proofs about these 
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 

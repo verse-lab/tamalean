@@ -39,7 +39,7 @@ So a formula the leaf has not opened, whose opening may not progress, has a move
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

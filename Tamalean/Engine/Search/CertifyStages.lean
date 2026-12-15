@@ -21,7 +21,7 @@ Run through, the stages give `certifyData`'s and `allTracesData`'s answer
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

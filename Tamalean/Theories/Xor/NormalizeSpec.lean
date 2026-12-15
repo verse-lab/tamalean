@@ -10,7 +10,7 @@ import Mathlib.Data.List.Nodup
 @[expose] public section
 
 open Tamalean.Core
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 /-!
 # xor, against the specification
@@ -41,7 +41,7 @@ statements stay here in xor's vocabulary, the proofs are there.
 
 namespace Tamalean.Theories.Xor
 
-open Tamalean.Spec.Syntax.Theories.Xor
+open Tamalean.Spec.Theories.Xor
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 
 variable {TSig : GTermSignature} (xr zr : TSig.FunSym)

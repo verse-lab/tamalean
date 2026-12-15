@@ -9,7 +9,7 @@ import Tamalean.Core.ModuloE.EquationsSound
 @[expose] public section
 
 open Tamalean.Core
-open Tamalean.Spec Tamalean.Spec.Syntax Tamalean.Spec.Syntax.Theories
+open Tamalean.Spec Tamalean.Spec.Theories
 
 /-!
 # The module: every step of `top` is an equation
@@ -30,7 +30,7 @@ module's (`dhrEqs_subset`).
 
 namespace Tamalean.Theories.DHModule
 
-open Tamalean.Spec.Syntax.Theories.DHModule
+open Tamalean.Spec.Theories.DHModule
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (xflat encode)
 open Tamalean.Theories.DHGroup (gmul)

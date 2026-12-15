@@ -21,9 +21,9 @@ subterm read through argument-wise symbols, which keep it in the normal forms
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -60,7 +60,7 @@ theorem asymm {a b : GTerm TSig} (h₁ : GTerm.StrictSub a b) (h₂ : GTerm.Stri
 
 end GTerm.StrictSub
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -94,7 +94,7 @@ theorem MonoKind.Rel.eq_or_sub {k : MonoKind} (hk : k ≠ .constant) {a b : Sig.
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -129,7 +129,7 @@ decreasing_by
   simp_wf
   omega
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -152,7 +152,7 @@ theorem MonoKind.rel_sound (T : GTheory Sig) (ρ : Sig.TermValuation) {k : MonoK
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -163,7 +163,7 @@ theorem GFactPattern.argAt_evalT (T : GTheory Sig) (p : Nat) (P : GFactPattern S
   cases P <;> simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms,
     GFact.argAt, GFactPattern.argAt, List.getElem?_map, Function.comp_def]
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

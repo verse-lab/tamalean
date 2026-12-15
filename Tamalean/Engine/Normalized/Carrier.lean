@@ -24,7 +24,7 @@ to its definition.  A registry with no equations uses the free normalizer
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 

@@ -22,7 +22,7 @@ reports an action of a lemma used with another arity than in the rules (`factUsa
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Frontend.DSLArities
 

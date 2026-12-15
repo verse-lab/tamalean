@@ -31,7 +31,7 @@ The frontend does not use the union yet: a model has at most one equational buil
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 

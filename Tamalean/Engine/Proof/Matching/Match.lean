@@ -25,7 +25,7 @@ and proof reason about one matching notion.
 
 public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 

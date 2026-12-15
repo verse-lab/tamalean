@@ -20,9 +20,9 @@ the proposition a human would write.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -322,7 +322,7 @@ theorem TraceFormula.evalT_congr_iv (T : GTheory Sig) (dt : GDetailedTrace Sig)
         · rfl
         · exact h id (by simpa [timeMetas] using hid)
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -518,7 +518,7 @@ theorem NNFFormula.evalT_congr_iv (T : GTheory Sig) (phi : NNFFormula Sig)
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -570,4 +570,4 @@ theorem TraceFormula.not_Holds_of_Sat_neg {registry : GRuleRegistry Sig} [Regist
   intro hall
   exact hne (hall dt htr hvalid)
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec

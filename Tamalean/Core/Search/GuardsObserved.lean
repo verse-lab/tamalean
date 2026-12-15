@@ -32,7 +32,7 @@ Tamarin matches a guard against every action of a system (`impliedFormulas` over
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

@@ -53,7 +53,7 @@ The invariant is one of the framework's (`unifiedInv`, in the categories of node
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 
@@ -793,18 +793,18 @@ are those of the remaining constraints, a node's facts and actions among them, s
 gives them the values they had (`evalT_update_of_not_mem`, `Node.not_mem_metas_premise`). -/
 
 /-- **A pattern without `?x` keeps its value when `?x` changes.** -/
-theorem _root_.Tamalean.Spec.Syntax.GTermPattern.evalT_update_of_not_mem {T : GTheory Sig}
+theorem _root_.Tamalean.Spec.GTermPattern.evalT_update_of_not_mem {T : GTheory Sig}
     {p : Sig.GTermPattern} {θ : Sig.TermValuation} {x : TermMetaId} {v : Sig.GTerm}
     (h : x ∉ p.metas) : p.evalT T (Function.update θ x v) = p.evalT T θ := by
   unfold GTermPattern.evalT
   rw [GTermPattern.eval_congr (tv₂ := θ) p fun m hm => Function.update_of_ne (fun he => h (by rw [← he]; exact hm)) _ _]
 
-theorem _root_.Tamalean.Spec.Syntax.GFactPattern.evalT_update_of_not_mem {T : GTheory Sig}
+theorem _root_.Tamalean.Spec.GFactPattern.evalT_update_of_not_mem {T : GTheory Sig}
     {F : GFactPattern Sig} {θ : Sig.TermValuation} {x : TermMetaId} {v : Sig.GTerm}
     (h : x ∉ F.metas) : F.evalT T (Function.update θ x v) = F.evalT T θ :=
   GFactPattern.evalT_congr T F fun m hm => Function.update_of_ne (fun he => h (by rw [← he]; exact hm)) _ _
 
-theorem _root_.Tamalean.Spec.Syntax.GActionPattern.evalT_update_of_not_mem {T : GTheory Sig}
+theorem _root_.Tamalean.Spec.GActionPattern.evalT_update_of_not_mem {T : GTheory Sig}
     {A : GActionPattern Sig} {θ : Sig.TermValuation} {x : TermMetaId} {v : Sig.GTerm}
     (h : x ∉ A.metas) : A.evalT T (Function.update θ x v) = A.evalT T θ :=
   GActionPattern.evalT_congr T A fun m hm => Function.update_of_ne (fun he => h (by rw [← he]; exact hm)) _ _

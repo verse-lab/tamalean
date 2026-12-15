@@ -306,7 +306,7 @@ What is checked here:
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
   Tamalean.Core.Refutation.Interactive
   Tamalean.Examples.Minimal
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Redundancy.DeconstructionFirst
 

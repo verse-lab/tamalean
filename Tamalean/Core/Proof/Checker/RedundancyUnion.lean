@@ -73,7 +73,7 @@ The criterion is decidable on a concrete trace (`elementsFirst_iff_take`).
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -138,7 +138,7 @@ theorem eq_union_of_isUnion {u f : Sig.FunSym} {args : List Sig.GTerm}
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
@@ -185,7 +185,7 @@ theorem GTerm.bagInduction (u : Sig.FunSym) {P : Sig.GTerm → Prop}
       · rw [AC.bag_of_not_app u happ, List.mem_singleton] at hx
         exact hx ▸ hp
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

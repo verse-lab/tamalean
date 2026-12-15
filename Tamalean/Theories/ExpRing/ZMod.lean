@@ -10,7 +10,7 @@ import Tamalean.Core.Theory.NormalizationSpecSound
 @[expose] public section
 
 open Tamalean.Core
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 /-!
 # The exponent ring against `ZMod q`: sound in every commutative ring, faithful for primes
@@ -63,7 +63,7 @@ Importing this module puts Mathlib's `MvPolynomial` notation in scope, among it 
 
 namespace Tamalean.Theories.ExpRing
 
-open Tamalean.Spec.Syntax.Theories.ExpRing
+open Tamalean.Spec.Theories.ExpRing
 open Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (xflat)
 open Tamalean.Theories.DHGroup (SBag gflat gcoef InBag IsGAtom)

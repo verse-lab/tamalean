@@ -6,9 +6,9 @@ public import Tamalean.Engine.Theory.DestructorConservative
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -45,7 +45,7 @@ theorem GTermPattern.evalT_eq_eval_of_constructorId (T : GTheory Sig)
     p.evalT T tv = p.eval tv :=
   hid _ (GTermPattern.eval_constructorOnly htv p hp)
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

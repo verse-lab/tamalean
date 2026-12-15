@@ -16,11 +16,11 @@ public import Mathlib.Data.Finset.Basic
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Theories.Xor
 
-open Tamalean.Spec.Syntax.Theories.Xor
+open Tamalean.Spec.Theories.Xor
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Sorted Tamalean.Core.Spine
 
 variable {TSig : GTermSignature} (xr zr : TSig.FunSym)

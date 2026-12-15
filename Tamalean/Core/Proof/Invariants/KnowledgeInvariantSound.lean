@@ -3,7 +3,6 @@ module
 public import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
 import Tamalean.Core.Normalized.StandardRegistrySound
 import Tamalean.Core.Proof.Sources.TraceFacts
-import Tamalean.Core.Proof.Sources.TraceFacts
 import Tamalean.Engine.Proof.Checker.RefutationChecker
 import Tamalean.Core.Proof.Sources.Deduction
 import Tamalean.Core.Normalized.FreshnessSound
@@ -70,7 +69,7 @@ The definitions it is about are in `KnowledgeInvariant.lean`.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.KnowledgeInvariant
 

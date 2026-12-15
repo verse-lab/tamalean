@@ -56,7 +56,7 @@ the search reaches has its conditions where the law holds (`Search.OpenReachable
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Normalization
 

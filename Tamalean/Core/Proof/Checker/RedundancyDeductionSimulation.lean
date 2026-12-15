@@ -46,7 +46,7 @@ criterion concludes; its counterpart has `KU(~h^~y)`.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -184,7 +184,7 @@ term no step of `acc` concluded `KU` of. -/
 end Answer
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
@@ -235,7 +235,7 @@ theorem GTermPattern.sizeOf_le_of_occursIn {TSig : GTermSignature} {sub : GTermP
             · exact ihps (fun r hr => hsub r (by simp [hr])) h
 
 end Answer
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

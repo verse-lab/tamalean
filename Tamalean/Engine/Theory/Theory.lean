@@ -57,9 +57,9 @@ The proofs about these definitions are in `TheorySound.lean`.
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -93,7 +93,7 @@ def GTermPattern.clashNormalized (nrm : GTerm TSig → GTerm TSig) :
   | .const c, .const d => decide (nrm (.const c) ≠ nrm (.const d))
   | _, _ => false
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -331,7 +331,7 @@ end GTheory
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -345,7 +345,7 @@ def GActionPattern.evalT (T : GTheory Sig) (A : GActionPattern Sig)
 def GTermPattern.evalT (T : GTheory Sig) (p : Sig.GTermPattern)
     (tv : Sig.TermValuation) : Sig.GTerm := T.normTerm (p.eval tv)
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

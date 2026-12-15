@@ -17,7 +17,7 @@ from the initial state, yielding a valid one-step trace whose only label is the 
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Semantics.FrStep
 

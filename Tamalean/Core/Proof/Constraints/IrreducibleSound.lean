@@ -28,7 +28,7 @@ reach.  The code they are about is in `Irreducible.lean`.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Checker
 

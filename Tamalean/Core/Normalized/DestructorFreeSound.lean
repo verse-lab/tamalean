@@ -18,9 +18,9 @@ are about is in `DestructorFree.lean`.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {TSig : GTermSignature} {Sig : GProtocolSignature}
@@ -52,7 +52,7 @@ variable {TSig : GTermSignature} {Sig : GProtocolSignature}
 occurs anywhere in it. -/
 @[expose] def GTerm.DestructorFree (t : GTerm TSig) : Prop := t.constructorOnly = true
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -63,7 +63,7 @@ instance (t : GTerm TSig) : Decidable t.DestructorFree :=
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {TSig : GTermSignature} {Sig : GProtocolSignature}
@@ -170,7 +170,7 @@ theorem GTermPattern.eval_subterm_of_mem_meta (tv : TermValuation TSig) :
 
 @[expose] def GAction.DestructorFree (a : GAction Sig) : Prop := ∀ t ∈ a.terms, t.DestructorFree
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -290,7 +290,7 @@ theorem GTheory.free_reflectsAtMetas : (GTheory.free Sig).ReflectsDestructorFree
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {TSig : GTermSignature} {Sig : GProtocolSignature}
@@ -366,7 +366,7 @@ theorem grounded_apply {rule : GProtocolRule Sig} (h : rule.grounded = true)
 
 end GProtocolRule
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -411,7 +411,7 @@ theorem GRuleRegistry.Grounded.ruleConstructorOnly {registry : GRuleRegistry Sig
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {TSig : GTermSignature} {Sig : GProtocolSignature}
@@ -430,7 +430,7 @@ theorem GActionPattern.terms_evalT (T : GTheory Sig) (A : GActionPattern Sig)
     List.map_map]
   rfl
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -689,7 +689,7 @@ theorem GRuleRegistry.detailedTrace_destructorFree {registry : GRuleRegistry Sig
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {TSig : GTermSignature} {Sig : GProtocolSignature}
@@ -745,7 +745,7 @@ theorem GTermPattern.metas_eq_nil_of_publicGround {p : GTermPattern TSig}
   | .func _ [] => rfl
   | .func _ (_ :: _) => simp [GRewriteRule.publicGround] at h
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -753,7 +753,7 @@ variable {TSig : GTermSignature} {Sig : GProtocolSignature}
 
 namespace AttackerRules
 
-open Tamalean.Spec.Syntax.AttackerRules
+open Tamalean.Spec.AttackerRules
 
 variable (Sig : GProtocolSignature)
 

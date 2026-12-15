@@ -34,7 +34,7 @@ goal, which normal construction rules out (`DefaultGraphSourcesUnderCriteria`).
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Tactics.GrindLeavesDH
 

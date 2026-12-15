@@ -22,7 +22,7 @@ time point and lemma.  Its theory is the namespace `«5G_Digits»`, its rule `5G
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Spthy
 

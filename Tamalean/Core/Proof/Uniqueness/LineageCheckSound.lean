@@ -41,7 +41,7 @@ The definitions it is about are in `LineageCheck.lean`.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -58,7 +58,7 @@ theorem GRuleRegistry.grounded_of_groundedB {registry : GRuleRegistry Sig}
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -176,7 +176,7 @@ theorem GActionPattern.evalT_eq_eval_normTv (T : GTheory Sig)
   rw [GActionPattern.terms_evalT]
   exact List.mem_map.mpr ⟨q, hq, rfl⟩
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

@@ -28,7 +28,7 @@ construction rule of every destructor symbol, Tamarin's `c_sdec`, `c_fst`, …  
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Textbook.DestructorConstructions
 

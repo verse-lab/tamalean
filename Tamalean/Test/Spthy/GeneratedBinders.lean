@@ -5,7 +5,7 @@ meta import Tamalean.Core
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 tamarin_theory Tamalean.Test.Spthy.GeneratedBinders
 /- **A model with symbols named like the generated code's variables.**  The code the frontend

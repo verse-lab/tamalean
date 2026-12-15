@@ -13,7 +13,7 @@ on a trace, as the reuse of lemmas needs.  The code they are about is in `Formul
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -447,7 +447,7 @@ theorem FormulaAtom.evalT_mapVars (T : GTheory Sig) (dt : GDetailedTrace Sig)
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -472,7 +472,7 @@ theorem TimeValuation.set_comp {g : TimeMetaId → TimeMetaId} (hg : Function.In
   · have : g j ≠ g i := fun e => h (hg e)
     simp [h, this]
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

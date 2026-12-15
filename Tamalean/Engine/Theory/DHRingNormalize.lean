@@ -1,12 +1,12 @@
 module
 
 public import Tamalean.Engine.Theory.ExpRingNormalize
-public import Tamalean.Spec.Syntax.Theories.DHRing
+public import Tamalean.Spec.Model.Theories.DHRing
 
 @[expose] public section
 
 open Tamalean.Core
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 /-!
 # Exponentiation over the exponent ring: `exp`, `DH-neutral`, and the ring of exponents
@@ -56,7 +56,7 @@ Structural recursion only, so the kernel evaluates `dhrNorm` under `decide`.  Th
 
 namespace Tamalean.Theories.DHRing
 
-open Tamalean.Spec.Syntax.Theories.DHRing
+open Tamalean.Spec.Theories.DHRing
 open Tamalean.Core Tamalean.Core.Normalization
 
 variable {TSig : GTermSignature}

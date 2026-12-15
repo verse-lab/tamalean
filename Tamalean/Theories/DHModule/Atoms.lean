@@ -35,11 +35,11 @@ The proof follows the normalizer's parts, each of which returns atoms of its inp
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Theories.DHModule
 
-open Tamalean.Spec.Syntax.Theories.DHModule
+open Tamalean.Spec.Theories.DHModule
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Sorted
 open Tamalean.Theories.Xor (xflat encode)
 open Tamalean.Theories.DHGroup (SBag gflat gNF gmul ginv InBag)

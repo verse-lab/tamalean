@@ -21,7 +21,7 @@ pattern `illegalCoerce`, and what eager splitting of a transparent head rests on
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 

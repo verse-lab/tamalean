@@ -21,7 +21,7 @@ after the opening quote, so `' a'` and `'a'` were two names, and read `''` as th
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Frontend.QuotedNames
 

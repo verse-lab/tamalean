@@ -21,7 +21,7 @@ pattern, a fact, a formula or a rule has no public name with a prime when every 
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -33,7 +33,7 @@ def unprimedName (c : String) : Bool := !c.toList.contains '\''
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 
@@ -71,4 +71,4 @@ end
 
 end GTerm
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec

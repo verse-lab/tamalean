@@ -20,7 +20,7 @@ induction over attacker knowledge is stated for.  The proofs about these definit
 
 public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.KnowledgeInvariant
 

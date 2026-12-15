@@ -48,7 +48,7 @@ closable that is not a theorem.
 
 public meta section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Leaf
 

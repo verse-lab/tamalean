@@ -17,9 +17,9 @@ replaced.  The code they are about is in `CertCheck.lean`.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -86,7 +86,7 @@ variable {TSig : GTermSignature}
 
 end GTermPattern
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -119,7 +119,7 @@ theorem GTheory.argwiseFuncs_self (T : GTheory Sig) : T.ArgwiseFuncs T.argwise :
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -234,7 +234,7 @@ theorem GFactPattern.sameHead_of_evalT_eq (T : GTheory Sig) {F G : GFactPattern 
       | (injection h with hs _
          simp [GFactPattern.sameHead, hs])
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

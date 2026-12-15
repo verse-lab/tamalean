@@ -17,9 +17,9 @@ arguments' normal forms: by the carrier's law `argwise_sound`, or by the conditi
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -67,7 +67,7 @@ theorem GTerm.sizeOf_lt_of_mem_args {TSig : GTermSignature} {f : TSig.FunSym}
   rw [GTerm.func.sizeOf_spec]
   omega
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -95,7 +95,7 @@ theorem HeadOverArgs.of_irrs {T : GTheory Sig} {tv : Sig.TermValuation}
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -124,7 +124,7 @@ theorem GTermPattern.sizeOf_le_of_occursInside {T : GTheory Sig} {tv : Sig.TermV
         List.mem_map.mpr ⟨q, hq, rfl⟩
       exact Nat.le_of_lt (Nat.lt_of_le_of_lt (ih q hq hocc) (GTerm.sizeOf_lt_of_mem_args hmem))
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Checker
 

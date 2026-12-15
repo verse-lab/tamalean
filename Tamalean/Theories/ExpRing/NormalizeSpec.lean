@@ -7,7 +7,7 @@ import Tamalean.Core.Theory.NormalizationSpecSound
 @[expose] public section
 
 open Tamalean.Core
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 /-!
 # The exponent ring, against the specification
@@ -26,7 +26,7 @@ five symbols alone.  The three conditions:
 
 namespace Tamalean.Theories.ExpRing
 
-open Tamalean.Spec.Syntax.Theories.ExpRing
+open Tamalean.Spec.Theories.ExpRing
 open Tamalean.Core.Normalization
 
 variable {TSig : GTermSignature}

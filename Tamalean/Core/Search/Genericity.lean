@@ -35,7 +35,7 @@ names are what needs the law for constants too.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.SolvedForm
 
@@ -115,7 +115,7 @@ theorem GTerm.eq_of_substFresh_eq {σ : Nat → GTerm TSig}
 
 end Tamalean.Core.Refutation.SolvedForm
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 
@@ -137,7 +137,7 @@ theorem GTermPattern.constructorOnly_encodeMetas {TSig : GTermSignature} (off : 
       obtain ⟨a₀, ha₀, rfl⟩ := List.mem_map.mp ha
       exact ih a₀ ha₀ (h.2 a₀ ha₀)
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -164,23 +164,23 @@ identify have two values on the built trace (`Refutation.SolvedForm.evalT_ne_of_
 mutual
 
 /-- No name, fresh or public, occurs in the pattern. -/
-@[expose] def _root_.Tamalean.Spec.Syntax.GTermPattern.nameFree : GTermPattern TSig → Bool
+@[expose] def _root_.Tamalean.Spec.GTermPattern.nameFree : GTermPattern TSig → Bool
   | .metaVar _ => true
   | .fresh _ | .const _ => false
-  | .func _ args => Tamalean.Spec.Syntax.GTermPattern.nameFreeList args
+  | .func _ args => Tamalean.Spec.GTermPattern.nameFreeList args
 
 /-- No name occurs in any pattern of the list. -/
-@[expose] def _root_.Tamalean.Spec.Syntax.GTermPattern.nameFreeList :
+@[expose] def _root_.Tamalean.Spec.GTermPattern.nameFreeList :
     List (GTermPattern TSig) → Bool
   | [] => true
-  | p :: ps => p.nameFree && Tamalean.Spec.Syntax.GTermPattern.nameFreeList ps
+  | p :: ps => p.nameFree && Tamalean.Spec.GTermPattern.nameFreeList ps
 
 end
 
 end Normalization
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core Tamalean.Core.Normalization
 open Refutation.SolvedForm (termConsts termConsts_func)
@@ -192,7 +192,7 @@ destructors are.  Decided per theory. -/
 @[expose] def Equations.nameFree (E : Equations TSig) : Bool :=
   E.all fun e => e.1.nameFree && e.2.nameFree
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -267,7 +267,7 @@ theorem eval_renameAtoms (φ : Nat → GTerm TSig) (ψ : String → GTerm TSig)
 end Normalization
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core Tamalean.Core.Normalization
 open Refutation.SolvedForm (termConsts termConsts_func)
@@ -298,7 +298,7 @@ theorem EquationalEq.renameAtoms {E : Equations TSig} (hE : E.nameFree = true)
   | nil => exact .nil
   | cons _ _ ih₁ ih₂ => exact .cons ih₁ ih₂
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

@@ -33,7 +33,7 @@ once, on the model `TwoRules` below and on contexts written by hand.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Spthy
 

@@ -21,11 +21,11 @@ off it.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Theories.DHGroup
 
-open Tamalean.Spec.Syntax.Theories.DHGroup
+open Tamalean.Spec.Theories.DHGroup
 open Tamalean.Core Tamalean.Core.Normalization
 
 variable {TSig : GTermSignature} (S : Symbols TSig)

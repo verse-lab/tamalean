@@ -8,7 +8,7 @@ import Tamalean.Core.Theory.BagCountSound
 @[expose] public section
 
 open Tamalean.Core
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 /-!
 # AC with a unit: the structural layer shared by xor and the DH monoid

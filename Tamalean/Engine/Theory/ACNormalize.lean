@@ -3,8 +3,8 @@ module
 public import Tamalean.Engine.Theory.Spine
 public import Tamalean.Engine.Theory.NormalizationSpec
 public import Tamalean.Engine.Theory.SortedInsert
-public import Tamalean.Spec.Syntax.Theories.AC
-public import Tamalean.Spec.Syntax.Theories.Multiset
+public import Tamalean.Spec.Model.Theories.AC
+public import Tamalean.Spec.Model.Theories.Multiset
 
 /-!
 # The AC engine's data layer: many symbols, one normalizer
@@ -38,7 +38,7 @@ recursion does not reduce in the kernel.
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.AC
 
@@ -134,7 +134,7 @@ end Tamalean.Core.AC
 
 namespace Tamalean.Theories.Multiset
 
-open Tamalean.Spec.Syntax.Theories.Multiset
+open Tamalean.Spec.Theories.Multiset
 open Tamalean.Core
 
 /-- Two records are equal when their symbols are. -/

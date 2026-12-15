@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Syntax.Term
-public import Tamalean.Spec.Syntax.Signature
+public import Tamalean.Spec.Model.Signature
 
 /-!
 # Protocol signatures and generic facts
@@ -33,7 +33,7 @@ well-formed schemas and never match anything.
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -47,7 +47,7 @@ deriving instance DecidableEq for GAction
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 
@@ -118,4 +118,4 @@ instance : ToString (GAction Sig) := ⟨toString⟩
 
 end GAction
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec

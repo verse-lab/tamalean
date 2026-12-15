@@ -60,7 +60,7 @@ cannot add or drop one.  Which plans the kernel accepts does not depend on it.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Examples.Native.WireGuard
 

@@ -48,7 +48,7 @@ keep (`closeWithBridgedWitness`, `keptBy`).  `witness` does not take those.
 
 public meta section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Witness.Tactic
 
@@ -87,12 +87,12 @@ private def registryOfRules? (rules E : Expr) : MetaM (Option (Expr × Expr)) :=
   return some (registry, inst)
 
 private def satHeads : List Name :=
-  [`Tamalean.Core.ModuloTheory.Sat, `Tamalean.Spec.Syntax.TraceFormula.SatE,
-    `Tamalean.Spec.Syntax.TraceFormula.Sat]
+  [`Tamalean.Core.ModuloTheory.Sat, `Tamalean.Spec.TraceFormula.SatE,
+    `Tamalean.Spec.TraceFormula.Sat]
 
 private def holdsHeads : List Name :=
-  [`Tamalean.Core.ModuloTheory.Holds, `Tamalean.Spec.Syntax.TraceFormula.HoldsE,
-    `Tamalean.Spec.Syntax.TraceFormula.Holds]
+  [`Tamalean.Core.ModuloTheory.Holds, `Tamalean.Spec.TraceFormula.HoldsE,
+    `Tamalean.Spec.TraceFormula.Holds]
 
 /-- Read an exists-trace statement, or an all-traces one, at the head of `e`. -/
 private def readLemma? (heads : List Name) (e : Expr) : MetaM (Option (Expr × Option Expr × Expr)) := do
@@ -119,11 +119,11 @@ def witnessGoal? (t : Expr) : MetaM (Option WitnessGoal) := do
   return some { registry, inst?, formula := φ, attack := false }
 
 private def satNonRedundantHeads : List Name :=
-  [`Tamalean.Core.ModuloTheory.SatNonRedundant, `Tamalean.Spec.Syntax.TraceFormula.SatNonRedundant]
+  [`Tamalean.Core.ModuloTheory.SatNonRedundant, `Tamalean.Spec.TraceFormula.SatNonRedundant]
 
 private def holdsNonRedundantHeads : List Name :=
   [`Tamalean.Core.ModuloTheory.HoldsNonRedundant,
-    `Tamalean.Spec.Syntax.TraceFormula.HoldsNonRedundant]
+    `Tamalean.Spec.TraceFormula.HoldsNonRedundant]
 
 /-- Read a statement over non-redundant traces at the head of `e`: over the model's criteria
 (`heads[0]`), or over explicit ones (`heads[1]`).  Returns the registry, the criteria and the
@@ -348,9 +348,9 @@ def textbookLift? (goal : WitnessGoal) :
         `Tamalean.Core.TextbookAttacker.sat_of_moduloSat)
     | true, true => pure (mkNot (← mkAppM `Tamalean.Core.ModuloTheory.Holds #[base, φ]),
         `Tamalean.Core.TextbookAttacker.not_holds_of_not_moduloHolds)
-    | false, false => pure (← mkAppM `Tamalean.Spec.Syntax.TraceFormula.Sat #[base, φ],
+    | false, false => pure (← mkAppM `Tamalean.Spec.TraceFormula.Sat #[base, φ],
         `Tamalean.Core.TextbookAttacker.satNormalized_of_sat)
-    | false, true => pure (mkNot (← mkAppM `Tamalean.Spec.Syntax.TraceFormula.Holds #[base, φ]),
+    | false, true => pure (mkNot (← mkAppM `Tamalean.Spec.TraceFormula.Holds #[base, φ]),
         `Tamalean.Core.TextbookAttacker.not_holdsNormalized_of_not_holds)
   return some (.ok ({ goal with registry := base, inst? }, stmt, fun m => mkAppM lift #[hb, m]))
 

@@ -29,7 +29,7 @@ did.  This file pins that down on a model of two rules and criteria of its own:
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Search.ReportedTraces
 

@@ -12,7 +12,7 @@ about `norm`.  The code they are about is in `NormalizationSpec.lean`.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Normalization
 

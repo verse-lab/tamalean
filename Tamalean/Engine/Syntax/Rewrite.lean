@@ -51,7 +51,7 @@ and protocol rules that store or forward destructor applications of opaque data.
 
 public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 

@@ -58,7 +58,7 @@ of `Pub` at `A'` falsifies the lemma, and `certify` reports it.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Search.SolvedFormulas
 

@@ -22,7 +22,7 @@ premise is a conclusion of an earlier step, which the state keeps.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Witness
 

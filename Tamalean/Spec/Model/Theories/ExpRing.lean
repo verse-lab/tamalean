@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Spec.Syntax.Theories.AC
+public import Tamalean.Spec.Model.Theories.AC
 
 /-!
 # The equations of the exponent ring
@@ -10,9 +10,9 @@ The symbols of the theory (`Theories.ExpRing.Symbols`) and its equations (`Theor
 
 @[expose] public section
 
-namespace Tamalean.Spec.Syntax.Theories.ExpRing
+namespace Tamalean.Spec.Theories.ExpRing
 
-open Tamalean.Spec.Syntax.Equations
+open Tamalean.Spec.Equations
 
 /-- The five symbols of the exponent ring, and their distinctness (`by decide` at a concrete
 signature). -/
@@ -46,4 +46,4 @@ def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
 def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   AC.equations S.add ++ AC.equations S.mult ++ eqsWithoutAC S
 
-end Tamalean.Spec.Syntax.Theories.ExpRing
+end Tamalean.Spec.Theories.ExpRing

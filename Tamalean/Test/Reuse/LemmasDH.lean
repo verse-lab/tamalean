@@ -48,7 +48,7 @@ All are proved over the model, `Dh.registry`, as the lemmas of `Examples/DH/Lemm
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Reuse.LemmasDH
 

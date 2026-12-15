@@ -31,7 +31,7 @@ of formulas only, and are not proved here.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -72,7 +72,7 @@ theorem GRuleRegistry.DetailedTraces.mono_rules
 end Mono
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -97,7 +97,7 @@ theorem TraceFormula.Sat.mono_rules (hrules : ∀ lr ∈ registry.rules, lr ∈ 
   exact ⟨dt, htr.mono_rules hrules htheory, hfu, by rwa [htheory]⟩
 
 end Mono
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -144,7 +144,7 @@ variable {rules rules' : List (GLawfulProtocolRule Sig)} {E : Equations Sig.toGT
 end MonoE
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -161,7 +161,7 @@ theorem TraceFormula.SatE.mono_rules (hrules : ∀ lr ∈ rules, lr ∈ rules')
   ⟨dt, htr.mono_rules hrules, hfu, hφ⟩
 
 end MonoE
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -181,7 +181,7 @@ theorem GRuleRegistry.DetailedTraces.withDestructorConstructions {dt : GDetailed
 end Full
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -205,7 +205,7 @@ theorem TraceFormula.not_holds_withDestructorConstructions_of_not_holds {φ : Tr
   fun h' => h (TraceFormula.holds_of_holds_withDestructorConstructions h')
 
 end Full
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

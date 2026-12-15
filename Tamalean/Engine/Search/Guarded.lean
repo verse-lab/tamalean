@@ -30,7 +30,7 @@ has, since a variable shadowed inside its own block occurs nowhere and is unguar
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Seed
 
@@ -68,7 +68,7 @@ mutual
 universals is an implication whose antecedent's guards guard the block's variables
 (`allBlockB`), every block of existentials has a body whose guards guard them (`exBlockB`), and
 so on in every subformula. -/
-def _root_.Tamalean.Spec.Syntax.TraceFormula.guardedB : TraceFormula Sig → Bool
+def _root_.Tamalean.Spec.TraceFormula.guardedB : TraceFormula Sig → Bool
   | .tt | .ff | .action _ _ | .tLt _ _ | .tEq _ _ | .mEq _ _ => true
   | .neg a => a.guardedB
   | .and a b | .or a b | .imp a b => a.guardedB && b.guardedB

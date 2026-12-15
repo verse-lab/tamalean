@@ -29,7 +29,7 @@ With the model's source table, the search takes the origin of each such `KU` thr
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Search.DeferredChases
 

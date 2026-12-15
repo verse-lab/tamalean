@@ -12,7 +12,7 @@ import Tamalean.Theories.DHMonoid.NormalizeSpec
 @[expose] public section
 
 open Tamalean.Core
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 /-!
 # The exponent ring: its denotation in `MvPolynomial`, and faithfulness
@@ -43,7 +43,7 @@ Tamarin syntax.  So the modules that every model imports, `NormalizeSpec.lean` a
 
 namespace Tamalean.Theories.ExpRing
 
-open Tamalean.Spec.Syntax.Theories.ExpRing
+open Tamalean.Spec.Theories.ExpRing
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (xflat)
 open Tamalean.Theories.DHGroup (SBag gadd gflat gmul ginv nfPair cancelCommon gcoef InBag)

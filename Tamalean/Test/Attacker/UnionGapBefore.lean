@@ -29,7 +29,7 @@ from which the pair projections reach the secret (`Reach`):
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Attacker.UnionGap.Before
 

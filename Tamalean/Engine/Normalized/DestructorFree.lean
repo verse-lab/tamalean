@@ -25,9 +25,9 @@ The proofs about these definitions are in `DestructorFreeSound.lean`.
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {TSig : GTermSignature} {Sig : GProtocolSignature}
@@ -78,9 +78,9 @@ def grounded (rule : GProtocolRule Sig) : Bool :=
 
 end GProtocolRule
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -98,4 +98,4 @@ def GAction.constructorOnly : GAction Sig → Bool
   | .Fresh t | .K t | .KU t => t.constructorOnly
   | .ProtoAction _ args => args.all GTerm.constructorOnly
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec

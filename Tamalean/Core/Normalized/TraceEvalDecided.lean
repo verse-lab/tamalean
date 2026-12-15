@@ -23,7 +23,7 @@ that no step lies between two slots, which it decides by its shape.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.TraceEval
 

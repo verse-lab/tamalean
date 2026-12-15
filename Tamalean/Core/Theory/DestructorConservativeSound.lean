@@ -29,7 +29,7 @@ The definitions it is about are in `DestructorConservative.lean`.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -138,7 +138,7 @@ private theorem map_free_id (D : DestructorRules Sig.toGTermSignature)
 end FactsActions
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
@@ -166,7 +166,7 @@ theorem GAction.mapTerms_free_id (D : DestructorRules Sig.toGTermSignature) (A :
   | _ => simp only [GAction.mapTerms, destrTop_free_id D _ hA]
 
 end FactsActions
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

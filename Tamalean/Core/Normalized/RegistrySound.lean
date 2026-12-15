@@ -17,9 +17,9 @@ and concludes no `K` (`GRuleRegistry.noKB_of_default`).  The code they are about
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 
@@ -55,7 +55,7 @@ theorem evalT_subst {Sig : GProtocolSignature} (T : GTheory Sig)
 
 end GTermCondition
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

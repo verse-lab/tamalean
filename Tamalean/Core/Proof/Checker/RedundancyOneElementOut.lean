@@ -46,7 +46,7 @@ for the checker carries it (`UnionSplit.oneOut`, `Builtin.unionEvidence_sound`).
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 

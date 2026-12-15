@@ -18,7 +18,7 @@ freshness coincide, and its lemmas mean what they mean in Tamarin.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Semantics.FreshLabelDH
 

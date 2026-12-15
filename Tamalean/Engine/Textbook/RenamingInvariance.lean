@@ -38,9 +38,9 @@ serves `Holds` and `Sat` alike, and their negations.  The proofs are in
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -66,4 +66,4 @@ stand-ins. -/
 def TraceFormula.stuckInvariantB (φ : TraceFormula Sig) : Bool :=
   φ.bridgeableB && φ.constructorOnly && !φ.quantifiesPub
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec

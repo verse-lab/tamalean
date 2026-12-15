@@ -36,7 +36,7 @@ and every case of a checked reduction is bounded by its supply (`checkReductionF
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

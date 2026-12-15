@@ -10,7 +10,7 @@ import Tamalean.Core.Theory.TermOrderSound
 @[expose] public section
 
 open Tamalean.Core
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 /-!
 # The DH group, against the specification
@@ -44,7 +44,7 @@ gates (`gatedShape`).  `rtheory S` packages them.
 * **`output_normal`** — `top` maps canonical arguments to canonical terms (`canon_top`).
 -/
 
-namespace Tamalean.Spec.Syntax.Theories.DHGroup
+namespace Tamalean.Spec.Theories.DHGroup
 
 open Tamalean.Theories Tamalean.Theories.DHGroup
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
@@ -80,11 +80,11 @@ theorem one_ne_neutral : S.one ≠ S.neutral := S.distinct'.2.2.2.2.2.2.2.2.2
 
 end Symbols
 
-end Tamalean.Spec.Syntax.Theories.DHGroup
+end Tamalean.Spec.Theories.DHGroup
 
 namespace Tamalean.Theories.DHGroup
 
-open Tamalean.Spec.Syntax.Theories.DHGroup
+open Tamalean.Spec.Theories.DHGroup
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (xflat encode)
 open Tamalean.Theories.DHMonoid (expTop expTop_one expTop_neutral expTop_exp expTop_other)

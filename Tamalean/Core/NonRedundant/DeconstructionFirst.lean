@@ -60,7 +60,7 @@ transparent or an application of a symbol outside the gate.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -110,7 +110,7 @@ theorem DeconstructionFirst.of_coerced {transparent : Sig.GTerm → Bool}
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -133,7 +133,7 @@ theorem GFact.kdTerm?_eq_some {f : GFact Sig} {t : Sig.GTerm} :
     f.kdTerm? = some t ↔ f = .KD t := by
   cases f <;> simp [GFact.kdTerm?]
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

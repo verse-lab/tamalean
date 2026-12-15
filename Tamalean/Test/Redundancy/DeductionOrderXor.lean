@@ -37,7 +37,7 @@ of a term deconstructed before into a `coerce`.  What is checked here, by the ke
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Redundancy.DeductionOrderXor
 

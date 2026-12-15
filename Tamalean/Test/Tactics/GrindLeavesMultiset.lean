@@ -26,7 +26,7 @@ multiplicities: cancellation), from one of its parts (the sizes), from a pair or
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Tactics.GrindLeavesMultiset
 

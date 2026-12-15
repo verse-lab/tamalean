@@ -9,7 +9,7 @@ import Tamalean.Core.Theory.BagCountSound
 public section
 
 open Tamalean.Core
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 /-!
 # The DH monoid, against the specification
@@ -39,7 +39,7 @@ The exponent layer (§3) is proved generically in the product `mul`, so the grou
 can reuse it with its own product.
 -/
 
-namespace Tamalean.Spec.Syntax.Theories.DHMonoid
+namespace Tamalean.Spec.Theories.DHMonoid
 
 open Tamalean.Theories Tamalean.Theories.DHMonoid
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
@@ -68,11 +68,11 @@ theorem one_ne_neutral : S.one ≠ S.neutral := S.distinct'.2.2.2.2.2
 
 end Symbols
 
-end Tamalean.Spec.Syntax.Theories.DHMonoid
+end Tamalean.Spec.Theories.DHMonoid
 
 namespace Tamalean.Theories.DHMonoid
 
-open Tamalean.Spec.Syntax.Theories.DHMonoid
+open Tamalean.Spec.Theories.DHMonoid
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (xflat encode)
 variable {TSig : GTermSignature}

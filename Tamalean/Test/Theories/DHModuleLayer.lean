@@ -20,12 +20,12 @@ destructor `sdec(senc(x, y), y) = x`.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Theories.DHModuleLayer
 
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Theories.DHModule
-open Tamalean.Spec.Syntax.Theories.DHModule
+open Tamalean.Spec.Theories.DHModule
 
 inductive Fn where
   | add | neg | zero | mult | one | exp | neutral | gmult | senc | sdec

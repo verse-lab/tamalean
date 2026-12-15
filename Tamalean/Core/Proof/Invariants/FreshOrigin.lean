@@ -32,7 +32,7 @@ Nothing in this file mentions a protocol or a theory.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.KnowledgeInvariant
 

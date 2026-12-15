@@ -239,7 +239,7 @@ attack on a lemma over non-redundant traces, are tested in
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Search.AttackExtraction
 

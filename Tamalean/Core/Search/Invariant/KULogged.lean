@@ -38,7 +38,7 @@ The invariant is one of the framework's (`kuLoggedInv`, in the category of nodes
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

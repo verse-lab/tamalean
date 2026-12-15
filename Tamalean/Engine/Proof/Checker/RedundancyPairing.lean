@@ -61,7 +61,7 @@ The proofs about these definitions are in `RedundancyPairingSound.lean`.
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 

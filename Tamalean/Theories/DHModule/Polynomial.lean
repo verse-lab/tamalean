@@ -11,7 +11,7 @@ import Tamalean.Core.Theory.BagCountSound
 @[expose] public section
 
 open Tamalean.Core
-open Tamalean.Spec Tamalean.Spec.Syntax Tamalean.Spec.Syntax.Theories
+open Tamalean.Spec Tamalean.Spec.Theories
 
 /-!
 # The module: its denotation in the free module, and faithfulness
@@ -36,7 +36,7 @@ does, so it is imported privately (`NormalizeSpec.lean`).
 
 namespace Tamalean.Theories.DHModule
 
-open Tamalean.Spec.Syntax.Theories.DHModule
+open Tamalean.Spec.Theories.DHModule
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (xflat encode)
 open Tamalean.Theories.ExpRing (IsPoly den rmul)

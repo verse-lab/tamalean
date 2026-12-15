@@ -20,7 +20,7 @@ guards compare variables the same way (`decidesB_mapVars`, `decidesB_substApart`
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

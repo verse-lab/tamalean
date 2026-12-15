@@ -21,7 +21,7 @@ and so does a formula's normal form, which keeps a bound variable where it stand
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

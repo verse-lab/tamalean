@@ -11,7 +11,7 @@ The soundness and completeness of destructor matching.  The code they are about 
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 

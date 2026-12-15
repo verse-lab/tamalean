@@ -35,9 +35,9 @@ names by the construction rules, which build applications at their declared arit
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {TSig : GTermSignature} {Sig : GProtocolSignature}
@@ -142,7 +142,7 @@ theorem GActionPattern.wellFormed_eq_termArgs (A : GActionPattern Sig) :
 def GFact.TermsWellFormed (f : GFact Sig) : Prop := ∀ t ∈ f.terms, t.wellFormed = true
 def GAction.TermsWellFormed (a : GAction Sig) : Prop := ∀ t ∈ a.terms, t.wellFormed = true
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

@@ -56,7 +56,7 @@ Lean's context too, by `grind` with the group's lemmas on degrees.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Spthy
 

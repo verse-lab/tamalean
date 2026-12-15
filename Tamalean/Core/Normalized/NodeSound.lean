@@ -31,7 +31,7 @@ one instance.  The code it is about is in `Node.lean` and `ConstraintLanguage.le
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Checker
 

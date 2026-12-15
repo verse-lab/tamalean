@@ -17,7 +17,7 @@ the other way round, relates the two runs by what is known in their states, not 
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 

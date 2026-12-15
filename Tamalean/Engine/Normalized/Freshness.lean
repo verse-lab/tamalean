@@ -18,7 +18,7 @@ decides the property (`frFromFresh_of_B`) is proved here, since the registry's e
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -53,7 +53,7 @@ def GRuleRegistry.frFromFresh (registry : GRuleRegistry Sig) [RegistryCarrier re
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -64,7 +64,7 @@ def GProtocolRule.isFrShapeB (rule : GProtocolRule Sig) (p : Sig.GTermPattern) :
     decide (rule.conclusions = [GFactPattern.Fr p]) &&
       decide (GTermCondition.isFresh p ∈ rule.sideConditions)
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

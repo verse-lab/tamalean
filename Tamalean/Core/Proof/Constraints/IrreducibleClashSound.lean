@@ -35,7 +35,7 @@ degree, `~a·~b`, never has its normal form.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Checker
 

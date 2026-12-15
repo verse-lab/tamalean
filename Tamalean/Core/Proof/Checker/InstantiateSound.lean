@@ -22,7 +22,7 @@ they are about is in `Instantiate.lean`.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -58,7 +58,7 @@ theorem NNFFormula.evalT_shift_closed (T : GTheory Sig) (dt : GDetailedTrace Sig
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -76,7 +76,7 @@ theorem GActionPattern.mem_metas_rename {f : TermMetaId → TermMetaId} {y : Ter
   obtain ⟨m, hm, hy⟩ := Refutation.Checker.GActionPattern.mem_metas_subst_of _ A h
   exact ⟨m, hm, by simpa using hy⟩
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -136,7 +136,7 @@ theorem NNFFormula.mem_timeMetas_mapVars {f : TermMetaId → TermMetaId}
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -161,7 +161,7 @@ theorem GActionPattern.metas_rename (f : TermMetaId → TermMetaId) (A : GAction
         List.map_flatMap]
       exact List.flatMap_congr fun p _ => GTermPattern.metas_rename f p
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -327,7 +327,7 @@ theorem NNFFormula.evalT_substApart (T : GTheory Sig) (dt : GDetailedTrace Sig)
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -346,7 +346,7 @@ theorem GTermPattern.subst_metaVar_self {TSig : GTermSignature} :
       conv => rhs; rw [← List.map_id args]
       exact List.map_congr_left fun q hq => ih q hq
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

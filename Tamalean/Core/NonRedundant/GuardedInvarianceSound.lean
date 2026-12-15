@@ -27,7 +27,7 @@ Tamarin's induction reads (`Prefixes.lean`).
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -289,7 +289,7 @@ end GDetailedTrace
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -314,7 +314,7 @@ theorem TraceFormula.kuFree_toNNF {φ : TraceFormula Sig} (h : φ.mentionsKU = f
   | allM _ _ φ ih | exM _ _ φ ih | allT _ φ ih | exT _ φ ih =>
       intro b; cases b <;> simp [TraceFormula.toNNF, NNFFormula.kuFree, ih h]
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -760,7 +760,7 @@ end NNFFormula
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -931,4 +931,4 @@ is a witness of a bridgeable formula. -/
 
 end TraceFormula
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec

@@ -46,7 +46,7 @@ completeness statements read has no collapsed premise (`not_coerceCollapsed`).
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Normalization
 

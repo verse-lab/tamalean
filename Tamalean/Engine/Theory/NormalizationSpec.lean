@@ -58,7 +58,7 @@ The proofs about these definitions are in `NormalizationSpecSound.lean`.
 
 public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Normalization
 

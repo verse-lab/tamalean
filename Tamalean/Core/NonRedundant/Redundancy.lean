@@ -58,7 +58,7 @@ which refuses such a lemma stated over every trace; over every trace it is prove
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -200,7 +200,7 @@ class HasRedundancyCriteria (registry : GRuleRegistry Sig) [RegistryCarrier regi
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -218,7 +218,7 @@ def TraceFormula.SatNonRedundant (registry : GRuleRegistry Sig) [RegistryCarrier
   ∃ dt, registry.ValidTrace dt ∧ R.NonRedundant dt ∧
     φ.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -226,7 +226,7 @@ variable {Sig : GProtocolSignature}
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -259,7 +259,7 @@ theorem TraceFormula.not_holds_of_not_holdsNonRedundant (h : ¬ φ.HoldsNonRedun
   fun hh => h (TraceFormula.holdsNonRedundant_of_holds hh)
 
 end Statements
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

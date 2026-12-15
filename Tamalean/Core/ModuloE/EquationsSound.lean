@@ -11,9 +11,9 @@ code they are about is in `Equations.lean`.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {TSig : GTermSignature}
@@ -35,4 +35,4 @@ theorem EquationalEq.mono {E E' : Equations TSig} (hsub : E ⊆ E') {s t : GTerm
   | nil => exact .nil
   | cons _ _ ih₁ ih₂ => exact .cons ih₁ ih₂
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec

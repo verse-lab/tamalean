@@ -29,7 +29,7 @@ class without a node that observes a `KU` has the attacker's derivation of it, w
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

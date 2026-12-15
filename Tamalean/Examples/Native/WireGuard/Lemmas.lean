@@ -42,7 +42,7 @@ step of the search costs one unit of fuel, the unification of its own equations 
 and 26 would do for them; the fuel stays at 36, which gives the same plans.
 -/
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 -- every proof of the file is checked by compiled code (module documentation)
 set_option tamalean.check "native"

@@ -40,9 +40,9 @@ refutation as a lemma over every trace.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -58,7 +58,7 @@ theorem TraceFormula.mem_of_restrictionsIn {Rs Rs' : List (TraceFormula Sig)}
     (h : restrictionsIn Rs Rs' = true) : ∀ r ∈ Rs, r ∈ Rs' := by
   simpa [restrictionsIn] using h
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -192,7 +192,7 @@ private theorem admitted_append {dt : GDetailedTrace Sig} (hd : registry.Admitte
 end Normalized
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -215,4 +215,4 @@ theorem TraceFormula.HoldsNonRedundantUnder.reuse {R : RedundancyCriteria regist
   fun dt hd hn => hg dt (admitted_append hd (h.on_admittedT hin hd)) hn
 
 end Normalized
-end Tamalean.Spec.Syntax
+end Tamalean.Spec

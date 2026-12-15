@@ -18,7 +18,7 @@ of a node has an entry among the leaf's edges, and the replay's hypothesis on th
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

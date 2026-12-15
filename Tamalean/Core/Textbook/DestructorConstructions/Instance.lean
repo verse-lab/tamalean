@@ -25,7 +25,7 @@ they refuse a lemma whose formula is not constructor-only.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -236,7 +236,7 @@ What the tactics name when they refuse a lemma whose formula is not constructor-
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -274,4 +274,4 @@ def TraceFormula.destructorSymbols : TraceFormula Sig → List Sig.FunSym
 def TraceFormula.destructorNames (φ : TraceFormula Sig) : List String :=
   φ.destructorSymbols.eraseDups.map Sig.funName
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec

@@ -38,7 +38,7 @@ further out, guards a variable, in either orientation and in any order of the qu
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.TraceEval
 
@@ -319,7 +319,7 @@ def timeCands (n : Nat) (iv : TimeValuation) (gs : List TimeGuard) : List Nat :=
 /-! ## The evaluator -/
 
 /-- A sort constraint, decided. -/
-def _root_.Tamalean.Spec.Syntax.VarSort.okB {TSig : GTermSignature} :
+def _root_.Tamalean.Spec.VarSort.okB {TSig : GTermSignature} :
     VarSort → GTerm TSig → Bool
   | .msg, _ => true
   | .fresh, .fresh _ => true

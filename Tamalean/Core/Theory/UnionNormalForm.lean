@@ -43,7 +43,7 @@ The law is proved once for every rewrite theory in which `u` is such a symbol:
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 

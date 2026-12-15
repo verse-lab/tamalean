@@ -44,7 +44,7 @@ check's last condition (`SolvedCheck.lean`) and by the witness check.
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

@@ -27,7 +27,7 @@ of mutual induction (`spthy/induction_mutual.spthy`, as in `TraceInduction.lean`
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Tactics.ParallelParts
 

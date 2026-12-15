@@ -51,7 +51,7 @@ entry of which is, and the table of premise goals.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Examples.Native.WireGuard.Completeness
 

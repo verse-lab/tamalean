@@ -21,7 +21,7 @@ The proofs about these definitions are in `CertCheckSound.lean`.
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -96,7 +96,7 @@ carrier. -/
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -178,7 +178,7 @@ def sameHead : GActionPattern Sig → GActionPattern Sig → Bool
 
 end GActionPattern
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

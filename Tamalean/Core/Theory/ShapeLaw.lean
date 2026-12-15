@@ -43,9 +43,9 @@ lies in the normal form of an argument, or is new and passes both tests at its h
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
@@ -89,7 +89,7 @@ theorem kept_iff_subterms :
 
 end GTerm
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -158,7 +158,7 @@ theorem RTheory.Composable.normShapeStep {R : RTheory TSig} (hc : R.Composable)
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
@@ -171,7 +171,7 @@ constructor (Tamarin's `true`).  Decidable. -/
   | .func c [] => !TSig.isDestructor c
   | _ => false
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

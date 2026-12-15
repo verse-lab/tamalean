@@ -63,7 +63,7 @@ places every such fact in one of those ways (`KUPlaced`, `kuPlaced_of_leafFailur
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

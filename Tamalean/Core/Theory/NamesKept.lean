@@ -27,7 +27,7 @@ It holds on
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -43,7 +43,7 @@ def NormConstSubterm (nrm : GTerm TSig → GTerm TSig) : Prop :=
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
@@ -56,7 +56,7 @@ theorem GTerm.IsSubterm.const_func {c : String} {f : TSig.FunSym} {args : List (
   cases h with
   | func ha hsub => exact ⟨_, ha, hsub⟩
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

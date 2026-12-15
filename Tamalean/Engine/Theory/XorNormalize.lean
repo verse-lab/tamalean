@@ -2,12 +2,12 @@ module
 
 public import Tamalean.Engine.Theory.ACNormalize
 public import Tamalean.Engine.Theory.BagCount
-public import Tamalean.Spec.Syntax.Theories.Xor
+public import Tamalean.Spec.Model.Theories.Xor
 
 @[expose] public section
 
 open Tamalean.Core
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 /-!
 # xor: an AC symbol with a unit and nilpotence
@@ -38,7 +38,7 @@ Structural recursion only: `xflat` recurses on the literal argument positions,
 
 namespace Tamalean.Theories.Xor
 
-open Tamalean.Spec.Syntax.Theories.Xor
+open Tamalean.Spec.Theories.Xor
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 
 variable {TSig : GTermSignature}

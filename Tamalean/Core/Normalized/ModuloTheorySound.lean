@@ -34,7 +34,7 @@ The definitions it is about are in `ModuloTheory.lean` and `LawfulCarrier.lean`.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 

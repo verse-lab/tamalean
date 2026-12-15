@@ -137,8 +137,6 @@ meta import Tamalean.Core.Textbook.DestructorConstructions.Bridge
 meta import Tamalean.Core.Textbook.DestructorConstructions.Simulation
 meta import Tamalean.Core.Search.SeedSound
 meta import Tamalean.Core.Search.ConjunctsSound
-import Tamalean.Core.Search.InductionStepSound
-import Tamalean.Core.NonRedundant.Prefixes
 meta import Tamalean.Core.Proof.Checker.DefVariantsSound
 meta import Tamalean.Core.Proof.Checker.KdChainsSound
 meta import Tamalean.Core.Proof.Checker.SubstituteSound
@@ -202,7 +200,7 @@ So a typo in a literal fails the build, as an unknown constant in a double-backt
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.EngineNames
 
@@ -244,7 +242,7 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.GStep, .inductive),
     (`Tamalean.Core.GStep.lawfulRule, .definition),
     (`Tamalean.Core.GStep.valuation, .definition),
-    (`Tamalean.Spec.Syntax.GTermCondition.evalT, .definition),
+    (`Tamalean.Spec.GTermCondition.evalT, .definition),
     (`Tamalean.Core.GTheory.TermEq, .definition),
     (`Tamalean.Core.HasRedundancyCriteria, .inductive),
     (`Tamalean.Core.HasRedundancyCriteria.criteria, .definition),
@@ -359,24 +357,24 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.TextbookDiagnostic, .inductive),
     (`Tamalean.Core.TextbookDiagnostic.why, .definition),
     (`Tamalean.Core.TextbookRequirements, .inductive),
-    (`Tamalean.Spec.Syntax.TraceFormula.Holds, .definition),
-    (`Tamalean.Spec.Syntax.TraceFormula.HoldsE, .definition),
-    (`Tamalean.Spec.Syntax.TraceFormula.HoldsNonRedundant, .definition),
-    (`Tamalean.Spec.Syntax.TraceFormula.HoldsNonRedundant.intro, .theorem),
-    (`Tamalean.Spec.Syntax.TraceFormula.HoldsNonRedundantUnder, .definition),
-    (`Tamalean.Spec.Syntax.TraceFormula.HoldsUnder, .definition),
-    (`Tamalean.Spec.Syntax.TraceFormula.Sat, .definition),
-    (`Tamalean.Spec.Syntax.TraceFormula.SatE, .definition),
-    (`Tamalean.Spec.Syntax.TraceFormula.SatNonRedundant, .definition),
-    (`Tamalean.Spec.Syntax.TraceFormula.SatNonRedundantUnder, .definition),
-    (`Tamalean.Spec.Syntax.TraceFormula.SatUnder, .definition),
-    (`Tamalean.Spec.Syntax.TraceFormula.destructorNames, .definition),
-    (`Tamalean.Spec.Syntax.TraceFormula.evalT, .definition),
-    (`Tamalean.Spec.Syntax.TraceFormula.holdsNonRedundantUnder_iff, .theorem),
-    (`Tamalean.Spec.Syntax.TraceFormula.holdsUnder_iff, .theorem),
-    (`Tamalean.Spec.Syntax.TraceFormula.satNonRedundantUnder_iff, .theorem),
-    (`Tamalean.Spec.Syntax.TraceFormula.satUnder_iff, .theorem),
-    (`Tamalean.Spec.Syntax.TraceFormula.toNNF_evalT, .theorem),
+    (`Tamalean.Spec.TraceFormula.Holds, .definition),
+    (`Tamalean.Spec.TraceFormula.HoldsE, .definition),
+    (`Tamalean.Spec.TraceFormula.HoldsNonRedundant, .definition),
+    (`Tamalean.Spec.TraceFormula.HoldsNonRedundant.intro, .theorem),
+    (`Tamalean.Spec.TraceFormula.HoldsNonRedundantUnder, .definition),
+    (`Tamalean.Spec.TraceFormula.HoldsUnder, .definition),
+    (`Tamalean.Spec.TraceFormula.Sat, .definition),
+    (`Tamalean.Spec.TraceFormula.SatE, .definition),
+    (`Tamalean.Spec.TraceFormula.SatNonRedundant, .definition),
+    (`Tamalean.Spec.TraceFormula.SatNonRedundantUnder, .definition),
+    (`Tamalean.Spec.TraceFormula.SatUnder, .definition),
+    (`Tamalean.Spec.TraceFormula.destructorNames, .definition),
+    (`Tamalean.Spec.TraceFormula.evalT, .definition),
+    (`Tamalean.Spec.TraceFormula.holdsNonRedundantUnder_iff, .theorem),
+    (`Tamalean.Spec.TraceFormula.holdsUnder_iff, .theorem),
+    (`Tamalean.Spec.TraceFormula.satNonRedundantUnder_iff, .theorem),
+    (`Tamalean.Spec.TraceFormula.satUnder_iff, .theorem),
+    (`Tamalean.Spec.TraceFormula.toNNF_evalT, .theorem),
     (`Tamalean.Core.Witness.not_holdsNonRedundant_of_check, .theorem),
     (`Tamalean.Core.Witness.not_holdsNonRedundant_of_check_of_bridgeable, .theorem),
     (`Tamalean.Core.Witness.not_holds_of_check, .theorem),

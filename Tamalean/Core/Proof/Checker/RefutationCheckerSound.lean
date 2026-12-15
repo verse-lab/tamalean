@@ -27,9 +27,6 @@ import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 import Tamalean.Core.Proof.Checker.KdChainsSound
 import Tamalean.Core.Normalized.NodeNormalSound
 import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
-import Tamalean.Core.Proof.Constraints.ConstraintSound
-import Tamalean.Core.Proof.Constraints.ExpandSound
-public import Tamalean.Core.Proof.Constraints.Extending
 import Tamalean.Core.Normalized.FreshnessSound
 import Tamalean.Core.Proof.Uniqueness.LinearCollisionSound
 import Tamalean.Core.Proof.Uniqueness.InjectiveSound
@@ -74,7 +71,7 @@ keeps every trace.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 

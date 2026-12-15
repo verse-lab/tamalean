@@ -52,7 +52,7 @@ return one move each and are not ranked, as Tamarin's simplifier runs before its
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation
 

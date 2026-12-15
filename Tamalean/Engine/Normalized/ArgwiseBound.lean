@@ -39,7 +39,7 @@ the checks descend through (`GTheory.keptAt`), and the subterms a pattern keeps 
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -68,7 +68,7 @@ end GTheory
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {TSig : GTermSignature} {Sig : GProtocolSignature}
@@ -147,7 +147,7 @@ def argwiseBound (argwise : Sig.FunSym → Bool) (r : GProtocolRule Sig) : Bool 
 
 end GProtocolRule
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

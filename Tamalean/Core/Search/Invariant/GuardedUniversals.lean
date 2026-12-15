@@ -24,7 +24,7 @@ sources renamed, capture-free; a substitution of a definition is capture-checked
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

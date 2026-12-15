@@ -328,7 +328,7 @@ checks what the frontend states, and what follows for the lemmas of the examples
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Textbook.Frontend
 

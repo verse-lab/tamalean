@@ -43,7 +43,7 @@ under the construction's valuation (`Constraint.holdsB`).
 -/
 
 public section
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

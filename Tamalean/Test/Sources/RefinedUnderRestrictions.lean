@@ -33,7 +33,7 @@ restrictions, `types` over the model's non-redundant traces (`restating_non_redu
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Sources.RefinedUnderRestrictions
 

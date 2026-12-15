@@ -72,7 +72,7 @@ That a realization of a reached context realizes the seed relates two contexts, 
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

@@ -57,7 +57,7 @@ for every heuristic, the one `certify` runs with among them.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Examples.DH.Completeness
 

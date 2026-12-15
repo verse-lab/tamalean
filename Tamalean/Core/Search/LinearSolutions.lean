@@ -30,7 +30,7 @@ the normal form has the value of `l · r⁻¹`.  So `l · r⁻¹` is `xᵍ · Π
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -327,7 +327,7 @@ theorem filter_isGroupVar_eq {sorted : TermMetaId → Bool} (cs : List (Sig.GTer
 
 /-- **The root of a linear equation passes the step's comparison**: where the search's linear
 move on `l = r` is the root `l' = r'` by `a = b` and `g`, `l' · r'⁻¹` and `(a · b⁻¹)ᵍ` are equal
-open terms, `g` is positive, `l' = r'` is `l = r` in an orientation, and `a` is an unsorted
+open terms, `g` is positive, `l' = r'` `l r` in an orientation, and `a` unsorted
 metavariable. -/
 theorem openEq_of_linearMove_root (hlaw : G.Law T.normTerm) {sorted defined : TermMetaId → Bool}
     {l r : Sig.GTermPattern} {m : Reduction Sig} (h : linearMove T sorted defined G l r = some m)

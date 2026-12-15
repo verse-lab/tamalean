@@ -21,7 +21,7 @@ users need it as data: the requirements of deconstruction before construction
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -58,7 +58,7 @@ end DeconstructionFirst
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -68,4 +68,4 @@ variable {Sig : GProtocolSignature}
 def GProtocolRule.isDeconstruction (r : GProtocolRule Sig) : Bool :=
   (DeconstructionFirst.destruction? r).isSome
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec

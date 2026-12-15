@@ -65,7 +65,7 @@ driver hands it to the next step, so that nothing is computed twice.
 
 public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

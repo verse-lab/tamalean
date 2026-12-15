@@ -50,7 +50,7 @@ available, and the invariant states their effect for this goal.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Examples.DHModule.ForwardSecrecy
 

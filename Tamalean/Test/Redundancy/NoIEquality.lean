@@ -248,7 +248,7 @@ What is checked here, on MinimalPSK:
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Redundancy.NoIEquality
 

@@ -53,7 +53,7 @@ modulo AC after its variants (`unifyLTerm`, `lib/term/src/Term/Unification.hs:14
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 
@@ -576,7 +576,7 @@ theorem atomsApartIn_comm (registry : GRuleRegistry Sig) [RegistryCarrier regist
   rw [Bool.or_comm]
 
 /-- **An equation of the leaf between sides the definitions leave alone, whose sides are not equal
-open terms, has its pairs of a sorted metavariable and an atom of its sort settled, or the leaf has
+open terms, has its pairs of a sorted metavariable and an atom sort settled, or the leaf
 a move** (`AtomsSettled`): the split of the pair, taken in the order the search lists the atoms
 (`splitAtoms_noMove`). -/
 theorem atomsSettled_of_noMove {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -981,7 +981,7 @@ theorem smallerFails_of_equalCaseHeld {registry : GRuleRegistry Sig} [RegistryCa
     omega
 
 /-- **An equation of the leaf between sides the definitions leave alone, whose sides are not equal
-open terms, has its pairs of applications settled, or the leaf fails a smaller equation, or the
+open terms, has its pairs of applications settled, or the leaf fails a smaller equation,
 leaf has a move** (`AppsSettled`, `SmallerFails`): the split of a pair, taken in the order the
 search lists the atoms, is a move unless the leaf has its equal case
 (`equalCaseHeld_of_noMove`), which makes the leaf fail a smaller equation

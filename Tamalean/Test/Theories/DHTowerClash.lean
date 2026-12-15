@@ -32,7 +32,7 @@ What is checked here:
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Theories.DHTowerClash
 
@@ -101,7 +101,7 @@ private def stepCases (q : P) : Option (List String) :=
 /-! ## Axioms -/
 
 /--
-info: 'Tamalean.Spec.Syntax.GTermPattern.towerApart_sound' depends on axioms: [propext, Classical.choice]
+info: 'Tamalean.Spec.GTermPattern.towerApart_sound' depends on axioms: [propext, Classical.choice]
 -/
 #guard_msgs in
 #print axioms GTermPattern.towerApart_sound

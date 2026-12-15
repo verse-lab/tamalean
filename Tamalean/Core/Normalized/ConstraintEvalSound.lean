@@ -22,7 +22,7 @@ Each constraint is read off one part of the witness, and each part is the trace'
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Witness
 

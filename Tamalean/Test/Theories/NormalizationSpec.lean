@@ -12,7 +12,7 @@ Modulo the empty theory, equality modulo the equations is syntactic equality
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Theories.NormalizationSpec
 

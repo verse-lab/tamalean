@@ -34,7 +34,7 @@ seed in normal form, which one instantiation closes.  An exists-trace lemma that
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Search.SeedNormalForm
 

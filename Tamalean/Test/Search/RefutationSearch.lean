@@ -21,7 +21,7 @@ meta import Tamalean.Examples.Minimal.MinimalPSK
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Search.RefutationSearch
 

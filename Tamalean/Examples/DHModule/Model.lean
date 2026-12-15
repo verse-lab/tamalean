@@ -60,7 +60,7 @@ All are proved: `types` by `refute_enter` and the step tactics (`Types.lean`), t
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Examples.DHModule
 

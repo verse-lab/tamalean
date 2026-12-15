@@ -50,7 +50,7 @@ runs.  Nothing here depends on the plan or on the checker.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Leaf
 

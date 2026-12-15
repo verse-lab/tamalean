@@ -31,7 +31,7 @@ atom `0` times, so `?0·?1 = <?0, ?1>` and `inv(?0) = h(?0)` have no solution.
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Checker
 

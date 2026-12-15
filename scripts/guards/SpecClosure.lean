@@ -58,7 +58,7 @@ def modules : Array Name := #[`Tamalean.Spec, `Tamalean.Core, `Tamalean.Theories
 /-- What the statements read, as the module doc says. -/
 def roots : Array Name := #[
   `Tamalean.Spec.Model.Holds, `Tamalean.Spec.Model.Sat,
-  `Tamalean.Spec.Syntax.DYModel]
+  `Tamalean.Spec.DYModel]
 
 /-- The names of the engine's split attacker that no module of the specification declares, nor
 a name below them. -/

@@ -46,7 +46,7 @@ rules, its edges and chains, is kept by the substitution for free too
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

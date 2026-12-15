@@ -48,7 +48,7 @@ The proofs about these definitions are in `DestructorLayerSound.lean`.
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 

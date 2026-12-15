@@ -57,7 +57,7 @@ The proofs are in `Core/Proof/Constraints/HeadsSound.lean`, and those about `ope
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 

@@ -75,7 +75,7 @@ automation precision limitation, not a gap in normalized trace/state semantics.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Theories.DHObstacles
 

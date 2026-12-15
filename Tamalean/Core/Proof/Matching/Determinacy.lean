@@ -23,9 +23,9 @@ determined, which is exactly what backward search chases.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 
@@ -108,4 +108,4 @@ theorem eval_determines (ap : GActionPattern Sig) {v₁ v₂ : Sig.TermValuation
 
 end GActionPattern
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec

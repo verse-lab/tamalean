@@ -50,7 +50,7 @@ cases, each with the same output before it.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Sources.FreshNamesAllTraces
 

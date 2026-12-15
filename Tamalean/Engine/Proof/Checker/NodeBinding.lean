@@ -47,7 +47,7 @@ The proofs about these definitions are in `NodeBindingSound.lean`.
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 

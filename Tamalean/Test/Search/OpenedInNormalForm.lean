@@ -34,7 +34,7 @@ instead, so it must read it as the checker writes it.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Search.OpenedInNormalForm
 

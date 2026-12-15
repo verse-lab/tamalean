@@ -2,7 +2,7 @@ module
 
 public import Tamalean.Core.Textbook.DestructorConstructions.Registry
 public import Tamalean.Core.Normalized.ModuloTheorySound
-public import Tamalean.Spec.Syntax.Attacker
+public import Tamalean.Spec.Model.Attacker
 
 /-!
 # The textbook attacker
@@ -39,7 +39,7 @@ the action lemmas read.
 **Taking a union apart.**  No application yields a part of a union, so the attacker has one more
 rule per union symbol: he learns `~s` from `~s ++ 'a'`.  The union symbols are those the model's
 equations name (`ModuloTheory.unions`): the symbol of the multiset theory
-(`Tamalean.Spec.Syntax.Theories.Multiset.Symbols`) under `builtins: multiset`, none otherwise.  In
+(`Tamalean.Spec.Theories.Multiset.Symbols`) under `builtins: multiset`, none otherwise.  In
 Tamarin the flag `enableMSet` of a signature (`MaudeSig`, `lib/term/src/Term/Maude/Signature.hs`)
 adds the union symbol and its intruder rules, among them `d_union`, `[!KD(x ++ y)] --> [!KD(x)]`
 (`multisetIntruderRules`, `lib/theory/src/Theory/Tools/IntruderRules.hs`:386-399), the same rule
@@ -81,9 +81,9 @@ maps to and from the split attacker's facts, `toSplit` and `ofSplit`).
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 
@@ -92,13 +92,13 @@ def GFact.isKnowledge {Sig : GProtocolSignature} : GFact Sig → Bool
   | .KD _ | .KU _ | .K _ => true
   | _ => false
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
 namespace TextbookAttacker
 
-open Tamalean.Spec.Syntax.TextbookAttacker
+open Tamalean.Spec.TextbookAttacker
 
 variable (Sig : GProtocolSignature)
 
@@ -290,7 +290,7 @@ theorem apply_mem_textbook (f : Sig.FunSym) :
   List.mem_append_left _ (TextbookAttacker.apply_mem_rules Sig f)
 
 theorem takeApart_mem_textbook
-    {S : Tamalean.Spec.Syntax.Theories.Multiset.Symbols Sig.toGTermSignature}
+    {S : Tamalean.Spec.Theories.Multiset.Symbols Sig.toGTermSignature}
     (hS : S ∈ ModuloTheory.unions registry) :
     TextbookAttacker.takeApart Sig S ∈ registry.textbook.rules :=
   List.mem_append_left _ (TextbookAttacker.takeApart_mem_rules Sig hS)

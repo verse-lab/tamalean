@@ -33,7 +33,7 @@ readings equivalent on the traces of every registry that passes
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -95,7 +95,7 @@ def GState.Normalized (T : GTheory Sig) (s : GState Sig) : Prop :=
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -111,7 +111,7 @@ def GProtocolRule.Fires (step : GProtocolRule Sig) (ρ : Sig.TermValuation)
     ∧ Q = ↑(step.conclusions.map (·.evalT T ρ))
     ∧ ∀ c ∈ step.sideConditions, c.evalT T ρ
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -608,7 +608,7 @@ theorem GRuleRegistry.Traces'_inclusion_to_Trace_inclusion
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -676,4 +676,4 @@ theorem GProtocolRule.fires_no_Fresh {step : GProtocolRule Sig}
   obtain ⟨s, args, h⟩ := step.fires_action_shape hA hf hmem
   simp at h
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec

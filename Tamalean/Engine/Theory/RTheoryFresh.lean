@@ -15,9 +15,9 @@ import Tamalean.Engine.Theory.NormalizationSpec
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 open Tamalean.Core.Normalization
@@ -38,7 +38,7 @@ def GTermPattern.neverFresh {TSig : GTermSignature} : GTermPattern TSig → Bool
   | .metaVar _ | .fresh _ => false
   | .const _ | .func _ _ => true
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -46,7 +46,7 @@ open Tamalean.Core.Normalization
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core Tamalean.Core.Normalization
 open Tamalean.Core.Normalization
@@ -58,7 +58,7 @@ any concrete rule set.) -/
 def Equations.noFreshCollapse (E : Equations TSig) : Bool :=
   E.all fun e => e.1.neverFresh && e.2.neverFresh
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

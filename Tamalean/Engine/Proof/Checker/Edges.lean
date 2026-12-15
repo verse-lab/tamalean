@@ -27,7 +27,7 @@ reads.  It is sound on every trace (`edgeUnique_sound`, in `EdgesSound.lean`).
 
 public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Checker
 

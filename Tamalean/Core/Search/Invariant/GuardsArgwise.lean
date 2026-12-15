@@ -37,7 +37,7 @@ its binders at argument-wise positions (`argwiseB_of_guardsArgwiseIn`).
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

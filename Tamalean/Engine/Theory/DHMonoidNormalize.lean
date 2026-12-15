@@ -1,12 +1,12 @@
 module
 
 public import Tamalean.Engine.Theory.XorNormalize
-public import Tamalean.Spec.Syntax.Theories.DHMonoid
+public import Tamalean.Spec.Model.Theories.DHMonoid
 
 @[expose] public section
 
 open Tamalean.Core
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 /-!
 # The Diffie–Hellman monoid: `exp`, AC `mult`, `one`, `DH-neutral`
@@ -50,7 +50,7 @@ Structural recursion only (`xflat`, `insertAll`, `norm`), so the kernel evaluate
 
 namespace Tamalean.Theories.DHMonoid
 
-open Tamalean.Spec.Syntax.Theories.DHMonoid
+open Tamalean.Spec.Theories.DHMonoid
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (xflat encode)
 

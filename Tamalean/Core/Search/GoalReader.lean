@@ -21,7 +21,7 @@ It also proves that a leaf that passes the check has no open goal (`openGoals_eq
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

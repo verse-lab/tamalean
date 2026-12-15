@@ -30,7 +30,7 @@ at 26, chasing `Loop` back through `Check`; the other four are proved there too.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Spthy
 

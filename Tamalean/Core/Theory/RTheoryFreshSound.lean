@@ -30,7 +30,7 @@ The definitions it is about are in `RTheoryFresh.lean`.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -128,7 +128,7 @@ never fresh.  So the test is on the equations alone. -/
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 open Tamalean.Core.Normalization
@@ -140,7 +140,7 @@ theorem GTermPattern.neverFresh_sound {TSig : GTermSignature} {p : GTermPattern 
   | const c => simp [GTerm.IsFresh]
   | func f args => simp [GTermPattern.eval, GTerm.IsFresh]
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -148,7 +148,7 @@ open Tamalean.Core.Normalization
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core Tamalean.Core.Normalization
 open Tamalean.Core.Normalization
@@ -183,7 +183,7 @@ theorem EquationalEq.isFresh_iff {E : Equations TSig} (hE : E.noFreshCollapse = 
   | nil => trivial
   | cons _ _ _ _ => trivial
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

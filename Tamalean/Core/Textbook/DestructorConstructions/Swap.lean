@@ -51,7 +51,7 @@ still hold, when the renaming fixes the normal forms of the rule's concrete term
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -110,7 +110,7 @@ theorem le_sum_of_mem_nat {l : List Nat} {a : Nat} (h : a ∈ l) : a ≤ l.sum :
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 
@@ -468,7 +468,7 @@ theorem GProtocolRule.concretes_constructorOnly (hco : r.constructorOnly = true)
 
 end Concretes
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -699,7 +699,7 @@ structure GTheory.StuckList (T : GTheory Sig) (L : List Sig.GTerm) : Prop where
 end Renaming
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 section Renaming
@@ -843,7 +843,7 @@ theorem GTerm.swapNorm_of_normal {t : Sig.GTerm} (h : T.normTerm t = t) :
   simp [GTerm.swapNorm, h]
 
 end Renaming
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 section Renaming
@@ -891,7 +891,7 @@ constants. -/
 end Renaming
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 section Renaming
@@ -985,4 +985,4 @@ theorem GTermCondition.evalT_rename (c : GTermCondition Sig.toGTermSignature)
 
 end Steps
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec

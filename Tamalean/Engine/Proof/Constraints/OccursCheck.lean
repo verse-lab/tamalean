@@ -46,9 +46,9 @@ a leaf it closes is closed in Lean's context, where the sizes of terms refute su
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 
@@ -93,7 +93,7 @@ end
 
 end GTermPattern
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Checker
 

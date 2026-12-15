@@ -10,7 +10,7 @@ import Tamalean.Core.Theory.TermOrderSound
 @[expose] public section
 
 open Tamalean.Core
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 /-!
 # The exponent ring: its normal forms
@@ -31,7 +31,7 @@ What the normal forms of `ExpRing.top` look like, and that `top` returns one
   every polynomial normal form is canonical (`canon_of_isPoly`).
 -/
 
-namespace Tamalean.Spec.Syntax.Theories.ExpRing
+namespace Tamalean.Spec.Theories.ExpRing
 
 open Tamalean.Theories Tamalean.Theories.ExpRing
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
@@ -69,11 +69,11 @@ theorem mult_ne_one : S.mult ≠ S.one := S.distinct'.2.2.2.2.2.2.2.2.2
 
 end Symbols
 
-end Tamalean.Spec.Syntax.Theories.ExpRing
+end Tamalean.Spec.Theories.ExpRing
 
 namespace Tamalean.Theories.ExpRing
 
-open Tamalean.Spec.Syntax.Theories.ExpRing
+open Tamalean.Spec.Theories.ExpRing
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (xflat encode)
 open Tamalean.Theories.DHGroup (SBag gadd gflat gNF gmul ginv genc gList nfPair cancelCommon

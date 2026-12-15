@@ -19,7 +19,7 @@ conjuncts through these theorems (`conjunctGoals?`).
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Induction
 

@@ -12,7 +12,7 @@ A counterexample for `Tamalean/Core/Normalized/DestructorFreeSound.lean`.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Semantics.CollapseCounterexample
 

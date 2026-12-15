@@ -193,7 +193,7 @@ listed in the library's `needs`), so that a change to one rebuilds that library'
 
 public meta section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Frontend.Spthy
 
@@ -1911,7 +1911,7 @@ syntax (name := theoryFileStx) "tamarin_theory_file " str
         catch ex => throw (← relocate rel cs cmd ex)
       unless defs.isEmpty && rdefs.isEmpty do
         emitCmd s!"namespace {ctorId thy.name}"
-        emitCmd "open Tamalean.Core Tamalean.Spec Tamalean.Spec.Syntax"
+        emitCmd "open Tamalean.Core Tamalean.Spec"
       -- a restriction must be guarded, as Tamarin requires
       for (r, check, _) in rdefs do
         unless ← guardedFormula check do

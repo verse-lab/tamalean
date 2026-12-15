@@ -30,7 +30,7 @@ Facts about the generated registry that every proof file uses.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Examples.Xor.LAK06
 

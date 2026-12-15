@@ -21,7 +21,7 @@ and the exists-trace lemma `executable` by a trace `certify` builds.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Spthy
 

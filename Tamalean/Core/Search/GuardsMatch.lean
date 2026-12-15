@@ -63,7 +63,7 @@ and binds `y` and `z` by the next two guards; the second pass reads `y = z`
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

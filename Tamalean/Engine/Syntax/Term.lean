@@ -2,7 +2,7 @@ module
 
 public import Lean
 public import Tamalean.Engine.Syntax.Evaluated
-public import Tamalean.Spec.Syntax.Term
+public import Tamalean.Spec.Model.Term
 
 /-!
 # Terms over a user-declared function signature
@@ -23,9 +23,9 @@ types.
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 
@@ -193,4 +193,4 @@ theorem IsSubterm.of_mem {a : GTerm TSig} {f : TSig.FunSym} {args : List (GTerm 
 
 end GTerm
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec

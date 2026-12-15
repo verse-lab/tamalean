@@ -32,7 +32,7 @@ the kernel run): the linear facts are consumed (`Setup_I`, `Fr`, …), the persi
 checked twice but never consumed, and attacker knowledge (`KD`/`KU`) accumulates persistently.
 -/
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Examples.Minimal.ExampleTraces.HappyPath
 

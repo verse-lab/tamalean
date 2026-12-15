@@ -33,7 +33,7 @@ constructor, so `done_authorised` was out of reach.  Here:
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Spthy
 

@@ -32,9 +32,9 @@ The proofs about these definitions are in `FreshSubstSound.lean`.
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {TSig : GTermSignature}
@@ -162,7 +162,7 @@ end
 
 end GTermPattern
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -202,7 +202,7 @@ end OpenAtom
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {TSig : GTermSignature}
@@ -246,7 +246,7 @@ end
 
 end GTermPattern
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -254,7 +254,7 @@ variable {TSig : GTermSignature}
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core Tamalean.Core.Normalization
 variable {TSig : GTermSignature}
@@ -263,7 +263,7 @@ variable {TSig : GTermSignature}
 def Equations.freshFree (E : Equations TSig) : Bool :=
   E.all fun e => e.1.freshFree && e.2.freshFree
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

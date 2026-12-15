@@ -34,7 +34,7 @@ are at slots of two classes (`pendingGenerated`).  So such a leaf has a move
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

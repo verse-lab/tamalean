@@ -40,7 +40,7 @@ structure whose variable takes the rest of an xor by AC matching.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Reuse.LemmasXor
 

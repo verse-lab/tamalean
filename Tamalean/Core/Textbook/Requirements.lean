@@ -34,7 +34,7 @@ the union laws too (`TextbookAttacker.UnionLaws`, below).
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -46,7 +46,7 @@ namespace TextbookAttacker
 
 /-! ## Patterns the attacker builds -/
 
-open Tamalean.Spec.Syntax.TextbookAttacker
+open Tamalean.Spec.TextbookAttacker
 
 mutual
 

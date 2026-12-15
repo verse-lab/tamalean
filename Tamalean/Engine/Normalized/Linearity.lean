@@ -12,9 +12,9 @@ proofs about these definitions are in `LinearitySound.lean`.
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -26,4 +26,4 @@ def GFactPattern.isLinear : GFactPattern Sig → Bool
   | .KD _ | .KU _ | .K _ => false
   | .ProtoFact s _ => ! Sig.persistent s
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec

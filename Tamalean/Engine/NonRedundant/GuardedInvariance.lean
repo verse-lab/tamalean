@@ -42,9 +42,9 @@ The proofs about these definitions are in `GuardedInvarianceSound.lean`.
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -76,7 +76,7 @@ def TraceFormula.mentionsKU : TraceFormula Sig → Bool
   | .neg φ | .allM _ _ φ | .exM _ _ φ | .allT _ φ | .exT _ φ => φ.mentionsKU
   | .and φ ψ | .or φ ψ | .imp φ ψ => φ.mentionsKU || ψ.mentionsKU
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -237,7 +237,7 @@ end NNFFormula
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -250,7 +250,7 @@ holding on every non-redundant trace are the same for it, whatever the criteria
 def TraceFormula.bridgeableB (φ : TraceFormula Sig) : Bool :=
   !φ.mentionsKU && (φ.toNNF true).timeGuarded && (φ.toNNF true).closed
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

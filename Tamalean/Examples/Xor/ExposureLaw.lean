@@ -35,7 +35,7 @@ computed with this open table: its table is the one below.
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Examples.Xor.LAK06.ExposureLaw
 

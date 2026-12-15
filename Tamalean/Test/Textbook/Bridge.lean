@@ -35,7 +35,7 @@ other way round (`ModuloTheory.holds_textbook_iff`).
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Textbook.Bridge
 
@@ -357,7 +357,7 @@ def sig : GProtocolSignature where
   actionName := fun a => a.elim
 
 /-- The symbol of the multiset theory. -/
-def theorySymbols : Tamalean.Spec.Syntax.Theories.Multiset.Symbols sig.toGTermSignature :=
+def theorySymbols : Tamalean.Spec.Theories.Multiset.Symbols sig.toGTermSignature :=
   ⟨.mun, rfl⟩
 
 /-- No rule; its equations are the multiset theory's, its normalizer the multiset normalizer. -/

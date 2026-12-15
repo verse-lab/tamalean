@@ -19,7 +19,7 @@ coefficient map for terms that differ, the AC module for terms that are equal.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Tactics.GrindLeavesDHSynthetic
 

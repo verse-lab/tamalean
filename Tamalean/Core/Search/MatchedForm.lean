@@ -15,14 +15,14 @@ patterns the match binds.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 
 variable {Sig : GProtocolSignature}
 
 /-- An action pattern renamed has the heads of the pattern. -/
-theorem _root_.Tamalean.Spec.Syntax.GActionPattern.sameHead_subst
+theorem _root_.Tamalean.Spec.GActionPattern.sameHead_subst
     (θ : TermMetaId → Sig.GTermPattern)
     (G A : GActionPattern Sig) : (G.subst θ).sameHead A = G.sameHead A := by
   cases G <;> cases A <;> rfl

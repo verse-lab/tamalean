@@ -20,7 +20,7 @@ and the reader with the restrictions' check (`TraceFormula.guardedB`, decided by
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Frontend.Guardedness
 

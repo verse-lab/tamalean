@@ -38,7 +38,7 @@ conjunct by conjunct.  The completeness statement of the step cases
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Tactics.TraceInduction
 
@@ -60,7 +60,7 @@ elab "prefix_closed" : tactic => do
   g.assign inst
 
 /-- A formula constraint that is a universal. -/
-def isUniversal {Sig : Tamalean.Spec.Syntax.GProtocolSignature} :
+def isUniversal {Sig : Tamalean.Spec.GProtocolSignature} :
     Tamalean.Core.Refutation.Checker.Constraint Sig → Bool
   | .formula (.allM ..) | .formula (.allT ..) => true
   | _ => false

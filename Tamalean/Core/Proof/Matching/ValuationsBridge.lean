@@ -29,7 +29,7 @@ binding extraction the hand proof did by bespoke `simp`; here it is generic.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 

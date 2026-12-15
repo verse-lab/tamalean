@@ -13,9 +13,9 @@ comparable.  The code they are about is in `FreshSubst.lean`.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {TSig : GTermSignature}
@@ -202,7 +202,7 @@ theorem encodeMetas_eq_eval (off : Nat) :
 
 end GTermPattern
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -234,7 +234,7 @@ end OpenAtom
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {TSig : GTermSignature}
@@ -339,7 +339,7 @@ theorem encodeMetas_substFresh_encode (off : Nat) :
 
 end GTermPattern
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -347,7 +347,7 @@ variable {TSig : GTermSignature}
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core Tamalean.Core.Normalization
 variable {TSig : GTermSignature}
@@ -376,7 +376,7 @@ theorem EquationalEq.substFresh {E : Equations TSig} (hE : Equations.freshFree E
   | nil => exact .nil
   | cons _ _ ih₁ ih₂ => exact .cons ih₁ ih₂
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -391,7 +391,7 @@ theorem IsNormalizingFor.freshSubstStable {E : Equations TSig} {N : GTerm TSig �
 end Normalization
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core Tamalean.Core.Normalization
 variable {TSig : GTermSignature}
@@ -400,4 +400,4 @@ theorem Equations.freshFree_append (E E' : Equations TSig) :
     (E ++ E').freshFree = (E.freshFree && E'.freshFree) := by
   simp [Equations.freshFree, List.all_append]
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec

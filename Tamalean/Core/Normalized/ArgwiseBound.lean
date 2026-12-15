@@ -34,9 +34,9 @@ earlier step, which consumed its `Fr` (`fresh_drawn`).
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
@@ -120,7 +120,7 @@ theorem mem_publicMetas {r : GProtocolRule Sig} {m : TermMetaId} (h : m ∈ r.pu
 
 end GProtocolRule
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 

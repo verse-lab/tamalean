@@ -29,7 +29,7 @@ semantics, the rules' validity and the frontend read; the bridges below say so
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -142,7 +142,7 @@ theorem _root_.List.all_eq_and {α : Type _} {l : List α} {f g h : α → Bool}
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -341,7 +341,7 @@ def TraceFormula.passes (P : ShapeTest Sig) : TraceFormula Sig → Bool
   | .neg φ | .allM _ _ φ | .exM _ _ φ | .allT _ φ | .exT _ φ => φ.passes P
   | .and φ ψ | .or φ ψ | .imp φ ψ => φ.passes P && ψ.passes P
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -356,7 +356,7 @@ def NNFFormula.passes (P : ShapeTest Sig) : NNFFormula Sig → Bool
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -367,7 +367,7 @@ def GProtocolRule.passes (P : ShapeTest Sig) (rule : GProtocolRule Sig) : Bool :
     rule.conclusions.all (GFactPattern.passes P) &&
     rule.sideConditions.all (GTermCondition.passes P)
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -375,7 +375,7 @@ variable {Sig : GProtocolSignature}
 
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -395,7 +395,7 @@ theorem TraceFormula.passes_inf : ∀ φ : TraceFormula Sig,
       cases φ.passes P <;> cases φ.passes Q <;> simp
 
 end Bridges
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -416,7 +416,7 @@ theorem NNFFormula.passes_inf : ∀ φ : NNFFormula Sig,
 end Bridges
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -436,7 +436,7 @@ theorem TraceFormula.passes_noDestructor : ∀ φ : TraceFormula Sig,
         TraceFormula.passes_noDestructor φ, TraceFormula.passes_noDestructor ψ]
 
 end Bridges
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -457,7 +457,7 @@ theorem NNFFormula.passes_noDestructor : ∀ φ : NNFFormula Sig,
 end Bridges
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -476,7 +476,7 @@ theorem TraceFormula.passes_wellFormed : ∀ φ : TraceFormula Sig,
         TraceFormula.passes_wellFormed ψ]
 
 end Bridges
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -497,7 +497,7 @@ theorem NNFFormula.passes_wellFormed : ∀ φ : NNFFormula Sig,
 end Bridges
 end Tamalean.Core
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
@@ -538,4 +538,4 @@ theorem GLawfulProtocolRule.passes_wellFormed (lr : GLawfulProtocolRule Sig) :
   (GProtocolRule.passes_wellFormed _).trans (GProtocolRule.wellFormed_of_valid lr.valid)
 
 end Bridges
-end Tamalean.Spec.Syntax
+end Tamalean.Spec

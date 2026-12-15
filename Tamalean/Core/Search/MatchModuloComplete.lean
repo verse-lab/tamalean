@@ -36,7 +36,7 @@ matcher then finds the matcher that maps each variable to what the subject has a
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

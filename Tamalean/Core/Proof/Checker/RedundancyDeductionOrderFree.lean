@@ -36,7 +36,7 @@ the built-in criteria to such a model:
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 

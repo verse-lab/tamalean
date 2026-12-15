@@ -44,7 +44,7 @@ form the realization of its edges and chains reads (`Search.EdgesProvided`).
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.SolvedForm
 

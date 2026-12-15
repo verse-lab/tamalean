@@ -40,9 +40,9 @@ so does a construction at a symbol of a builtin theory, whose normal form is rea
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 open DeconstructionFirst
@@ -58,7 +58,7 @@ variable {Sig : GProtocolSignature}
     (a.mapTerms g).isKU = a.isKU := by
   cases a <;> rfl
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core
 
@@ -441,11 +441,11 @@ theorem simulate_run (hr : Requirements registry) (hc : registry.theory.SwapLaw 
 /-! ## The stand-ins of a trace -/
 
 /-- An application of a destructor. -/
-def _root_.Tamalean.Spec.Syntax.GTerm.isDestructorApp {TSig : GTermSignature} : GTerm TSig → Bool
+def _root_.Tamalean.Spec.GTerm.isDestructorApp {TSig : GTermSignature} : GTerm TSig → Bool
   | .func f _ => TSig.isDestructor f
   | _ => false
 
-theorem _root_.Tamalean.Spec.Syntax.GTerm.isDestructorApp_iff {TSig : GTermSignature}
+theorem _root_.Tamalean.Spec.GTerm.isDestructorApp_iff {TSig : GTermSignature}
     {u : GTerm TSig} :
     u.isDestructorApp = true ↔ ∃ d args, u = .func d args ∧ TSig.isDestructor d = true := by
   cases u <;> simp [GTerm.isDestructorApp]

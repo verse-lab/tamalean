@@ -36,7 +36,7 @@ the 10 to 30 minutes they were given with the table, and the lemmas that reuse
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Sources.CommitmentUnderRestrictions
 

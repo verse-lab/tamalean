@@ -3,7 +3,7 @@ module
 import Tamalean.Engine.Theory.SortedInsert
 import Tamalean.Engine.Theory.NormalizationSpec
 public import Tamalean.Engine.ModuloE.Equations
-public import Tamalean.Spec.Syntax.Theories.AC
+public import Tamalean.Spec.Model.Theories.AC
 
 /-!
 # Spines: flattened left-nested applications of one binary symbol
@@ -24,7 +24,7 @@ well-founded recursion does not reduce in the kernel.
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Spine
 

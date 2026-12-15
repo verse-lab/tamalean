@@ -60,9 +60,9 @@ of a constraint system.
 
 public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 
@@ -341,7 +341,7 @@ theorem eq_of_eval_eq_names (A B : GActionPattern Sig)
 
 end GActionPattern
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Checker
 
@@ -419,14 +419,14 @@ theorem observed_of_mem_expand {ctx : Ctx Sig} {A : GActionPattern Sig} {s : Tim
 /-- **A substitution whose values have the valuation's normal forms keeps every normal form**:
 normalized evaluation reads a valuation through the normal forms of its values
 (`Checker.normTerm_eval_congr`). -/
-theorem _root_.Tamalean.Spec.Syntax.GTermPattern.evalT_subst_of {T : GTheory Sig}
+theorem _root_.Tamalean.Spec.GTermPattern.evalT_subst_of {T : GTheory Sig}
     {θ : Sig.TermValuation}
     {ρ : TermMetaId → Sig.GTermPattern} (hρ : ∀ m, (ρ m).evalT T θ = T.normTerm (θ m))
     (P : Sig.GTermPattern) : (P.subst ρ).evalT T θ = P.evalT T θ := by
   simp only [GTermPattern.evalT, GTermPattern.eval_subst]
   exact Checker.normTerm_eval_congr T P fun m _ => hρ m
 
-theorem _root_.Tamalean.Spec.Syntax.GFactPattern.evalT_subst_of {T : GTheory Sig}
+theorem _root_.Tamalean.Spec.GFactPattern.evalT_subst_of {T : GTheory Sig}
     {θ : Sig.TermValuation}
     {ρ : TermMetaId → Sig.GTermPattern} (hρ : ∀ m, (ρ m).evalT T θ = T.normTerm (θ m))
     (F : GFactPattern Sig) : (F.subst ρ).evalT T θ = F.evalT T θ := by
@@ -434,7 +434,7 @@ theorem _root_.Tamalean.Spec.Syntax.GFactPattern.evalT_subst_of {T : GTheory Sig
   rw [GFactPattern.eval_subst]
   exact Checker.GFactPattern.evalT_congr_normal T F fun m _ => hρ m
 
-theorem _root_.Tamalean.Spec.Syntax.GActionPattern.evalT_subst_of {T : GTheory Sig}
+theorem _root_.Tamalean.Spec.GActionPattern.evalT_subst_of {T : GTheory Sig}
     {θ : Sig.TermValuation} {ρ : TermMetaId → Sig.GTermPattern}
     (hρ : ∀ m, (ρ m).evalT T θ = T.normTerm (θ m)) (A : GActionPattern Sig) :
     (A.subst ρ).evalT T θ = A.evalT T θ := by
@@ -444,17 +444,17 @@ theorem _root_.Tamalean.Spec.Syntax.GActionPattern.evalT_subst_of {T : GTheory S
 
 /-- Normalized evaluation of a substituted pattern is the pattern's under the substituted
 valuation. -/
-theorem _root_.Tamalean.Spec.Syntax.GTermPattern.evalT_subst {T : GTheory Sig}
+theorem _root_.Tamalean.Spec.GTermPattern.evalT_subst {T : GTheory Sig}
     (σ : TermMetaId → Sig.GTermPattern) (θ : Sig.TermValuation) (P : Sig.GTermPattern) :
     (P.subst σ).evalT T θ = P.evalT T fun m => (σ m).eval θ := by
   simp only [GTermPattern.evalT, GTermPattern.eval_subst]
 
-theorem _root_.Tamalean.Spec.Syntax.GFactPattern.evalT_subst {T : GTheory Sig}
+theorem _root_.Tamalean.Spec.GFactPattern.evalT_subst {T : GTheory Sig}
     (σ : TermMetaId → Sig.GTermPattern) (θ : Sig.TermValuation) (F : GFactPattern Sig) :
     (F.subst σ).evalT T θ = F.evalT T fun m => (σ m).eval θ := by
   simp only [GFactPattern.evalT, GFactPattern.eval_subst]
 
-theorem _root_.Tamalean.Spec.Syntax.GActionPattern.evalT_subst {T : GTheory Sig}
+theorem _root_.Tamalean.Spec.GActionPattern.evalT_subst {T : GTheory Sig}
     (σ : TermMetaId → Sig.GTermPattern) (θ : Sig.TermValuation) (A : GActionPattern Sig) :
     (A.subst σ).evalT T θ = A.evalT T fun m => (σ m).eval θ := by
   simp only [GActionPattern.evalT, GActionPattern.eval_subst]
@@ -645,7 +645,7 @@ theorem unifiedIn_self_iff {T : GTheory Sig} {ctx : Ctx Sig} :
 
 /-- A pattern without destructors, under a valuation into fresh names, evaluates to a term without
 destructors. -/
-theorem _root_.Tamalean.Spec.Syntax.GTermPattern.constructorOnly_eval_of_names
+theorem _root_.Tamalean.Spec.GTermPattern.constructorOnly_eval_of_names
     {θ : Sig.TermValuation} (hθ : GTermPattern.NamesOnly θ) :
     ∀ p : Sig.GTermPattern, p.constructorOnly = true → (p.eval θ).constructorOnly = true := by
   intro p
@@ -668,7 +668,7 @@ theorem _root_.Tamalean.Spec.Syntax.GTermPattern.constructorOnly_eval_of_names
 /-- **Over a carrier that commutes with every constructor, a pattern without destructors has its
 value as its normal form**, under a valuation into fresh names
 (`normTerm_eq_of_constructorOnly`). -/
-theorem _root_.Tamalean.Spec.Syntax.GTermPattern.evalT_eq_eval_of_names {T : GTheory Sig}
+theorem _root_.Tamalean.Spec.GTermPattern.evalT_eq_eval_of_names {T : GTheory Sig}
     (hT : T.NormArgwiseOnConstructors) {θ : Sig.TermValuation} (hθ : GTermPattern.NamesOnly θ)
     {p : Sig.GTermPattern} (hp : p.constructorOnly = true) : p.evalT T θ = p.eval θ :=
   normTerm_eq_of_constructorOnly hT _ (GTermPattern.constructorOnly_eval_of_names hθ p hp)
@@ -677,7 +677,7 @@ theorem _root_.Tamalean.Spec.Syntax.GTermPattern.evalT_eq_eval_of_names {T : GTh
 one normal form under every valuation are one pattern**: under every valuation into fresh names
 their normal forms are their values (`GTermPattern.evalT_eq_eval_of_names`), and two patterns
 with one value under each of those are one (`GTermPattern.eq_of_eval_eq_names`). -/
-theorem _root_.Tamalean.Spec.Syntax.GTermPattern.eq_of_evalT_eq {T : GTheory Sig}
+theorem _root_.Tamalean.Spec.GTermPattern.eq_of_evalT_eq {T : GTheory Sig}
     (hT : T.NormArgwiseOnConstructors) {p q : Sig.GTermPattern} (hp : p.constructorOnly = true)
     (hq : q.constructorOnly = true) (h : ∀ θ, p.evalT T θ = q.evalT T θ) : p = q :=
   GTermPattern.eq_of_eval_eq_names p q fun θ hθ => by
@@ -696,7 +696,7 @@ theorem map_evalT_eq_of_names {T : GTheory Sig} (hT : T.NormArgwiseOnConstructor
 
 /-- **Over a carrier that commutes with every constructor, two facts without destructors with one
 normal form under every valuation are one fact** (`GTermPattern.eq_of_evalT_eq`). -/
-theorem _root_.Tamalean.Spec.Syntax.GFactPattern.eq_of_evalT_eq {T : GTheory Sig}
+theorem _root_.Tamalean.Spec.GFactPattern.eq_of_evalT_eq {T : GTheory Sig}
     (hT : T.NormArgwiseOnConstructors) {F G : GFactPattern Sig} (hF : F.constructorOnly = true)
     (hG : G.constructorOnly = true) (h : ∀ θ, F.evalT T θ = G.evalT T θ) : F = G := by
   have e : ∀ {θ : Sig.TermValuation}, GTermPattern.NamesOnly θ → ∀ H : GFactPattern Sig,
@@ -717,7 +717,7 @@ theorem _root_.Tamalean.Spec.Syntax.GFactPattern.eq_of_evalT_eq {T : GTheory Sig
 
 /-- **Over a carrier that commutes with every constructor, two actions without destructors with
 one normal form under every valuation are one action** (`GTermPattern.eq_of_evalT_eq`). -/
-theorem _root_.Tamalean.Spec.Syntax.GActionPattern.eq_of_evalT_eq {T : GTheory Sig}
+theorem _root_.Tamalean.Spec.GActionPattern.eq_of_evalT_eq {T : GTheory Sig}
     (hT : T.NormArgwiseOnConstructors) {A B : GActionPattern Sig} (hA : A.constructorOnly = true)
     (hB : B.constructorOnly = true) (h : ∀ θ, A.evalT T θ = B.evalT T θ) : A = B := by
   have e : ∀ {θ : Sig.TermValuation}, GTermPattern.NamesOnly θ → ∀ H : GActionPattern Sig,

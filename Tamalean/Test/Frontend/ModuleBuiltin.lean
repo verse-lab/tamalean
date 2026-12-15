@@ -38,7 +38,7 @@ encryption on top, written in the `tamarin_theory` language:
 @[expose] public section
 
 open Tamalean.Core Tamalean.Core.Frontend
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Frontend.ModuleBuiltin
 

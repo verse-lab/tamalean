@@ -21,9 +21,9 @@ The proofs about these definitions are in `ClashSound.lean`.
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
-namespace Tamalean.Spec.Syntax
+namespace Tamalean.Spec
 
 open Tamalean.Core
 variable {TSig : GTermSignature}
@@ -126,4 +126,4 @@ def clash : GFactPattern Sig → GFactPattern Sig → Bool
 
 end GFactPattern
 
-end Tamalean.Spec.Syntax
+end Tamalean.Spec

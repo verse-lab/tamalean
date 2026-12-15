@@ -56,7 +56,7 @@ base `'g'` of `'g'^~x` or an irreducible exponentiation (the clash test leaves o
 
 @[expose] public section
 
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Test.Spthy
 

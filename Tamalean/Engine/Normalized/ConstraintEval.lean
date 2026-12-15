@@ -47,7 +47,7 @@ lists, which a kernel evaluation reads as a literal term.
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Witness
 

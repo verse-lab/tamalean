@@ -31,7 +31,7 @@ This is display code, untrusted: the kernel checks whichever trace is reported.
 
 @[expose] public section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Search
 

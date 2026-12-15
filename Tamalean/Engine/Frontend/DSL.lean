@@ -98,7 +98,7 @@ dot notation, resolved against the protocol's symbol types):
 
 public meta section
 
-open Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 namespace Tamalean.Core
 

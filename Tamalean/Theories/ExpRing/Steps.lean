@@ -6,7 +6,7 @@ import Tamalean.Core.ModuloE.EquationsSound
 @[expose] public section
 
 open Tamalean.Core
-open Tamalean.Spec Tamalean.Spec.Syntax
+open Tamalean.Spec
 
 /-!
 # The exponent ring: every step of `top` is an equation of the ring
@@ -27,7 +27,7 @@ its result modulo `eqs S`, the axioms of a commutative ring.
 
 namespace Tamalean.Theories.ExpRing
 
-open Tamalean.Spec.Syntax.Theories.ExpRing
+open Tamalean.Spec.Theories.ExpRing
 open Tamalean.Core Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (encode)
 open Tamalean.Theories.DHGroup (SBag senc congr1)
