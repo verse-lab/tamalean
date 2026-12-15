@@ -5,7 +5,8 @@ public import Tamalean.Spec.Model.Theories.ExpRing
 /-!
 # The equations of Diffie–Hellman over an exponent ring
 
-The symbols of the theory (`Theories.DHRing.Symbols`) and its equations (`Theories.DHRing.eqs`).
+The symbols of the theory (`Theories.DHRing.Symbols`) and its rules besides AC
+(`Theories.DHRing.eqsWithoutAC`), which the Diffie–Hellman module's equations include.
 -/
 
 @[expose] public section
@@ -58,12 +59,8 @@ def expRules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
     (.func S.exp [x, .func S.zero []], .func S.neutral []) ]
 
 /-- The rules besides AC: the ring's four, then exponentiation's four.
-Only part of the theory: the theory, `DHRing.eqs`, adds AC. -/
+Only part of a theory: the Diffie–Hellman module's (`DHModule.builtinTheory`) adds AC. -/
 def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   ExpRing.eqsWithoutAC S.toRing ++ expRules S
-
-/-- **The theory**: AC for `add` and `mult`, then the eight rules. -/
-def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
-  AC.equations S.add ++ AC.equations S.mult ++ eqsWithoutAC S
 
 end Tamalean.Spec.Theories.DHRing

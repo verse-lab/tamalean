@@ -54,6 +54,14 @@ Structural recursion only, so the kernel evaluates `dhrNorm` under `decide`.  Th
 `Tamalean/Theories/DHRing/`.
 -/
 
+namespace Tamalean.Spec.Theories.DHRing
+
+/-- **The theory**: AC for `add` and `mult`, then the eight rules. -/
+def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
+  AC.equations S.add ++ AC.equations S.mult ++ eqsWithoutAC S
+
+end Tamalean.Spec.Theories.DHRing
+
 namespace Tamalean.Theories.DHRing
 
 open Tamalean.Spec.Theories.DHRing

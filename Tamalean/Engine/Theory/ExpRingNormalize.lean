@@ -52,6 +52,14 @@ Structural recursion only (`gflat`, `List.flatMap`, `List.map`, `insertAll`, `ca
 `Tamalean/Theories/ExpRing/`.
 -/
 
+namespace Tamalean.Spec.Theories.ExpRing
+
+/-- **The exponent ring theory**: AC for `add`, AC for `mult`, then the four rules. -/
+def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
+  AC.equations S.add ++ AC.equations S.mult ++ eqsWithoutAC S
+
+end Tamalean.Spec.Theories.ExpRing
+
 namespace Tamalean.Theories.ExpRing
 
 open Tamalean.Spec.Theories.ExpRing

@@ -5,7 +5,8 @@ public import Tamalean.Spec.Model.Theories.AC
 /-!
 # The equations of the exponent ring
 
-The symbols of the theory (`Theories.ExpRing.Symbols`) and its equations (`Theories.ExpRing.eqs`).
+The symbols of the theory (`Theories.ExpRing.Symbols`) and its rules besides AC
+(`Theories.ExpRing.eqsWithoutAC`), which the Diffie–Hellman module's equations include.
 -/
 
 @[expose] public section
@@ -33,7 +34,7 @@ structure Symbols (TSig : GTermSignature) where
   arities : [add, neg, zero, mult, one].map TSig.funArity = [2, 1, 0, 2, 0]
 
 /-- The four rules of a commutative ring besides AC.
-Only part of the theory: the theory, `ExpRing.eqs`, adds AC. -/
+Only part of a theory: the Diffie–Hellman module's (`DHModule.builtinTheory`) adds AC. -/
 def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   [ -- x + zero = x
     (.func S.add [x, .func S.zero []], x),
@@ -43,9 +44,5 @@ def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
     (.func S.mult [x, .func S.one []], x),
     -- x * (y + z) = x * y + x * z
     (.func S.mult [x, .func S.add [y, z]], .func S.add [.func S.mult [x, y], .func S.mult [x, z]]) ]
-
-/-- **The exponent ring theory**: AC for `add`, AC for `mult`, then the four rules. -/
-def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
-  AC.equations S.add ++ AC.equations S.mult ++ eqsWithoutAC S
 
 end Tamalean.Spec.Theories.ExpRing
