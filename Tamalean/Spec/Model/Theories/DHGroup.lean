@@ -70,6 +70,8 @@ def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
 instance builtinTheory : BuiltinTheory Symbols where
   kind := .diffieHellman
   symbols S := [S.exp, S.mult, S.inv, S.one, S.neutral]
+  -- mult(mult(x, y), z) = mult(mult(x, z), y) and mult(x, y) = mult(y, x) (`AC.equations`),
+  -- then the thirteen rules above
   equations S := AC.equations S.mult ++ eqsWithoutAC S
   attackerRules _ := []
 
