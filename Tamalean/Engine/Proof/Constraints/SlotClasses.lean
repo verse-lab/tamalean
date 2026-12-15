@@ -75,11 +75,12 @@ def slotClasses (ctx : Ctx Sig) : List (Nat × Nat) :=
 def sameSlot (ctx : Ctx Sig) (s t : TimeMetaId) : Bool :=
   decide (s = t) || (let cls := slotClasses ctx; classRep cls s.val == classRep cls t.val)
 
-/-- The context's orderings `#a < #b`, between the classes of their slots. -/
-def classOrderings (ctx : Ctx Sig) : List (Nat × Nat) :=
-  let cls := slotClasses ctx
+/-- The context's orderings `#a < #b`, between the classes of their slots (`cls`, by default the
+classes of the context's slot equations; a reader may give them looked up, `LeafView.cls`). -/
+def classOrderings (ctx : Ctx Sig) (cls : Nat → Nat := classRep (slotClasses ctx)) :
+    List (Nat × Nat) :=
   ctx.filterMap fun c => match c with
-    | .formula (.atom true (.tLt s t)) => some (classRep cls s.val, classRep cls t.val)
+    | .formula (.atom true (.tLt s t)) => some (cls s.val, cls t.val)
     | _ => none
 
 /-! ## A cycle of orderings -/
@@ -100,20 +101,19 @@ def cycleCore : Nat → List (Nat × Nat) → List (Nat × Nat)
 /-- **The cycle leaf closer.**  The context's orderings, between the classes of its slot
 equalities, contain a cycle: some of them are left once those on no cycle are dropped, and each
 that is left has one of them before it (checked on the result, so the soundness of the closer
-does not depend on the number of rounds). -/
-def cyclicOrder (ctx : Ctx Sig) : Bool :=
-  let es := classOrderings ctx
+does not depend on the number of rounds).  The classes are `cls`, by default the context's. -/
+def cyclicOrder (ctx : Ctx Sig) (cls : Nat → Nat := classRep (slotClasses ctx)) : Bool :=
+  let es := classOrderings ctx cls
   let core := cycleCore es.length es
   !core.isEmpty && core.all fun e => core.any fun d => d.2 == e.1
 
 /-! ## A negated equality inside one class -/
 
 /-- **The slot-equality leaf closer.**  A negated `#a = #b` whose slots the context's
-equalities identify. -/
-def slotEqClash (ctx : Ctx Sig) : Bool :=
-  let cls := slotClasses ctx
+equalities identify.  The classes are `cls`, by default the context's. -/
+def slotEqClash (ctx : Ctx Sig) (cls : Nat → Nat := classRep (slotClasses ctx)) : Bool :=
   ctx.any fun c => match c with
-    | .formula (.atom false (.tEq a b)) => classRep cls a.val == classRep cls b.val
+    | .formula (.atom false (.tEq a b)) => cls a.val == cls b.val
     | _ => false
 
 end Tamalean.Core.Refutation.Checker

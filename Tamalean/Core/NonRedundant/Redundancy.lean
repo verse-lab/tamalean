@@ -3,6 +3,7 @@ module
 public import Tamalean.Core.NonRedundant.GuardedInvarianceSound
 public import Tamalean.Core.Normalized.ModuloTheorySound
 public import Tamalean.Core.Normalized.ConstraintLanguageSound
+public import Tamalean.Engine.Proof.Checker.LeafView
 
 /-!
 # Redundancy criteria and non-redundant traces
@@ -82,25 +83,21 @@ patterns, which the checker over non-redundant traces consults at its leaves (`c
 /-- **A forbidden pattern**: a decidable property of a refutation context that no valid trace
 meeting `NR` realizes.  `check` is evaluated by the kernel when a plan is checked, so it must be
 computable and reduce well, as the checker's own closers do; `sound` is only type-checked.  It
-asks for a valid trace, on which a realized context realizes its expansion (`Ctx.expand_holds`),
-which is what the patterns read, and for `NR dt`: a criterion that needs another fact of valid
-traces for its patterns states that fact as part of itself, where its elimination establishes
-it. -/
+is given a view of the leaf (`LeafView`), in which it may look up the nodes and the logged terms
+at a slot: the checker gives it the context's own (`LeafView.of`), of which `sound` speaks, and
+the search may give it another view of the same context.  It asks for a valid trace, on which a
+realized context realizes its expansion (`Ctx.expand_holds`), which is what the patterns read,
+and for `NR dt`: a criterion that needs another fact of valid traces for its patterns states that
+fact as part of itself, where its elimination establishes it. -/
 structure ForbiddenPattern (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (NR : GDetailedTrace Sig → Prop) where
   /-- The name reports give the pattern. -/
   name : String
-  /-- Whether a context has the pattern. -/
-  check : Refutation.Checker.Ctx Sig → Bool
-  /-- The same check, given the nodes at each slot (`SlotNodes`), which the search reads off its
-  index of the leaf.  No checker reads it. -/
-  checkAt : Refutation.Checker.SlotNodes Sig → Refutation.Checker.Ctx Sig → Bool :=
-    Refutation.Checker.SlotNodes.ignore check
-  /-- At a context's own nodes (`SlotNodes.of`), it is the check. -/
-  checkAt_eq : ∀ ctx, checkAt (Refutation.Checker.SlotNodes.of ctx) ctx = check ctx := by
-    intros; rfl
-  /-- No valid trace meeting `NR` realizes a context that has it. -/
-  sound : ∀ {dt : GDetailedTrace Sig}, registry.ValidTrace dt → NR dt → ∀ ctx, check ctx = true →
+  /-- Whether a context, with a view of it, has the pattern. -/
+  check : Refutation.Checker.LeafView Sig → Refutation.Checker.Ctx Sig → Bool
+  /-- No valid trace meeting `NR` realizes a context that has it, given its own view. -/
+  sound : ∀ {dt : GDetailedTrace Sig}, registry.ValidTrace dt → NR dt → ∀ ctx,
+    check (Refutation.Checker.LeafView.of ctx) ctx = true →
     Refutation.Checker.CtxRealized registry dt ctx → False
 
 /-- A pattern forbidden on the traces meeting `NR` is forbidden on those meeting anything
@@ -111,8 +108,6 @@ def ForbiddenPattern.weaken {registry : GRuleRegistry Sig} [RegistryCarrier regi
     where
   name := p.name
   check := p.check
-  checkAt := p.checkAt
-  checkAt_eq := p.checkAt_eq
   sound hv hn := p.sound hv (h _ hn)
 
 /-! ## Redundancy criteria -/

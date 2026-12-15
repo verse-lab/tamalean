@@ -407,23 +407,24 @@ accepts it, and it adds a constraint the context does not hold. -/
 /-- **The collision the search takes** at `ctx`, with its cases: the first eager collision move
 whose cases it takes (`collisionCases`), asked kind by kind (`collisionKinds`), so that a kind is
 computed only where the earlier kinds have no such move.  It is the first such move of
-`collisionMoves` (`collisionMove?_eq`). -/
+`collisionMoves` (`collisionMove?_eq`).  The kinds read the view of the leaf `v`. -/
 @[expose] def collisionMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig)
-    (next : Supply) (ctx : Ctx Sig) (rc : Ctx Sig := readCtx ctx) :
+    (next : Supply) (ctx : Ctx Sig) (rc : Ctx Sig := readCtx ctx)
+    (v : LeafView Sig := LeafView.of ctx) :
     Option (Reduction Sig × List (Supply × Ctx Sig)) :=
-  (collisionKinds registry ctx next D.eagerSubstitution).findSome? fun k =>
+  (collisionKinds registry ctx next D.eagerSubstitution v).findSome? fun k =>
     k.get.findSome? fun r => (collisionCases registry D next ctx r rc).map fun ctxs => (r, ctxs)
 
 /-- **Asked kind by kind, the collision is the first of all the eager collision moves.** -/
 theorem collisionMove?_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig)
-    (next : Supply) (ctx : Ctx Sig) (rc : Ctx Sig) :
-    collisionMove? registry D next ctx rc =
-      (collisionMoves registry ctx next D.eagerSubstitution).findSome? fun r =>
+    (next : Supply) (ctx : Ctx Sig) (rc : Ctx Sig) (v : LeafView Sig) :
+    collisionMove? registry D next ctx rc v =
+      (collisionMoves registry ctx next D.eagerSubstitution v).findSome? fun r =>
         (collisionCases registry D next ctx r rc).map fun ctxs => (r, ctxs) := by
   rw [collisionMove?, ← collisionKinds_flatMap]
-  induction collisionKinds registry ctx next D.eagerSubstitution with
+  induction collisionKinds registry ctx next D.eagerSubstitution v with
   | nil => rfl
   | cons k ks ih =>
       rw [List.findSome?_cons, List.flatMap_cons, List.findSome?_append, ih]
@@ -690,9 +691,11 @@ theorem goalTiersFast_eq (registry : GRuleRegistry Sig) [RegistryCarrier registr
     producerMovesWith_eq registry (D := D)]
   rfl
 
-/-- **The move of the simplification tiers after the substitution's** (`simplificationMove?`). -/
+/-- **The move of the simplification tiers after the substitution's** (`simplificationMove?`).
+The collisions read the view of the leaf `v`. -/
 @[expose] def laterSimplificationMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
+    (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply)
+    (v : LeafView Sig := LeafView.of ctx) :
     Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   -- an equation in a group with a metavariable of coefficient `1` or `-1`, solved, and
   -- alone (the case replaces the equation): Tamarin solves an equation when it is added
@@ -709,7 +712,7 @@ theorem goalTiersFast_eq (registry : GRuleRegistry Sig) [RegistryCarrier registr
   -- collisions of fresh values next, and alone: Tamarin's simplifier merges the steps that
   -- take one fresh name before every proof step; and a slot made the last position, which
   -- Tamarin's insertion of `last` does (`lastEqualityMoves`)
-  match collisionMove? registry D next ctx rc with
+  match collisionMove? registry D next ctx rc v with
   | some m => some m
   | none =>
   -- then a merged step's two slots made one, and alone: Tamarin applies a node equation as a
@@ -762,13 +765,15 @@ tier takes the first move it accepts, alone, as Tamarin's simplifier runs before
 
 /-- **The move of the simplification tiers, with the definitions a round takes after it**: where
 the substitution tier has the move, the definitions after the one it takes, in its order
-(`substitutionRound?`); else none.  The move is the simplification tiers' (`simplificationRound?_fst`). -/
+(`substitutionRound?`); else none.  The move is the simplification tiers' (`simplificationRound?_fst`).
+The collisions read the view of the leaf `v`. -/
 @[expose] def simplificationRound? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
+    (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply)
+    (v : LeafView Sig := LeafView.of ctx) :
     Option ((Reduction Sig × List (Supply × Ctx Sig)) × List (TermMetaId × Sig.GTermPattern)) :=
   match substitutionRound? registry D ctx next with
   | some r => some r
-  | none => (laterSimplificationMove? registry D ctx memo next).map (·, [])
+  | none => (laterSimplificationMove? registry D ctx memo next v).map (·, [])
 
 /-- **The round's first move is the move of the simplification tiers.** -/
 theorem simplificationRound?_fst (registry : GRuleRegistry Sig) [RegistryCarrier registry]
@@ -1080,7 +1085,7 @@ def closerTest (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   | .atomConflict => Checker.atomConflict registry (readCtx ctx)
   | .pattern k =>
       match D.patterns[k]? with
-      | some p => p ctx
+      | some p => p (LeafView.of ctx) ctx
       | none => false
   | .irreducibleHead => false
 
@@ -1099,7 +1104,7 @@ theorem closerTest_sound {registry : GRuleRegistry Sig} [RegistryCarrier registr
         exact .inr ⟨p, List.mem_of_getElem? hp, h⟩
       · cases h
   | irreducibleHead => simp [closerTest] at h
-  | _ => simp only [closerTest] at h; simp [leafCloses, h]
+  | _ => simp only [closerTest, slotClasses_readCtx] at h; simp [leafCloses, h]
 
 /-- **The closer that closes the leaf `ctx` for the search**: the first disjunct of its leaf test
 that holds, in its order (`leafCloses`), then the first forbidden pattern of the criteria that
@@ -1130,7 +1135,7 @@ def leafCloser? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   else if Checker.irreducibleClash registry rc then some .irreducible
   else if groupConflict registry rc then some .groupConflict
   else if Checker.atomConflict registry rc then some .atomConflict
-  else (D.patterns.findIdx? (· ctx)).map NamedCloser.pattern
+  else (D.patterns.findIdx? (· (LeafView.of ctx) ctx)).map NamedCloser.pattern
 
 /-- **The leaf is still closed by the closer `h` that closed it in the found plan**: that closer's
 test, and no other; `false` where the closer is not known. -/
@@ -2330,12 +2335,14 @@ close the leaf at once, and else the closing suffix: Tamarin's contradiction to 
 instances, then a construction node marked irreducible whose one case the leaf test closes
 (`closingSuffix`).  Tamarin's `contradictions`
 (`lib/theory/src/Theory/Constraint/Solver/Contradictions.hs:93`), which its step asks first
-(`isFinished`, `lib/theory/src/Theory/Constraint/Solver/ProofMethod.hs:508`). -/
+(`isFinished`, `lib/theory/src/Theory/Constraint/Solver/ProofMethod.hs:508`).  The leaf test
+and the patterns read the view of the leaf `v`. -/
 @[expose] def contradiction? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Option (Plan Sig) :=
+    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (v : LeafView Sig := LeafView.of ctx) :
+    Option (Plan Sig) :=
   -- the leaf closer reads the expansion, which it computes, and the nodes; a pattern is given
   -- the context, with its nodes
-  if leafCloses registry ctx || patternCloses D ctx then some (.close .contra)
+  if leafCloses registry ctx v || patternCloses D ctx v then some (.close .contra)
   else closingSuffix registry D next ctx
 
 /-- **The search's step at a leaf**, as its model takes it: it closes the leaf at once, where it

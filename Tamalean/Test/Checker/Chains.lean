@@ -762,7 +762,7 @@ example : ∀ ctx ∈ oneSteps, checkCloserR registry D ctx = false ∧
 /-- Without the fresh-names criterion there is no such pattern. -/
 example : ∀ ctx ∈ [constStep, constStepDefined],
     checkCloserR registry
-      { D with patterns := [], patternsAt := [], patternsAt_any := fun _ => rfl }
+      { D with patterns := [] }
       ctx = false := by
   decide +kernel
 

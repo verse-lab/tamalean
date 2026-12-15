@@ -320,7 +320,7 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {NR : GDetail
 /-- **The impossible-chain closer as a forbidden pattern** of the traces that meet `NR`. -/
 def pattern (c : ChainHeads registry NR) : ForbiddenPattern registry NR where
   name := "impossibleChain"
-  check := impossibleChain registry c.heads
+  check := LeafView.ignore (impossibleChain registry c.heads)
   sound hv hn _ h hreal := impossibleChain_sound registry c.law c.chains hv hn h hreal
 
 /-- The table and its laws on the traces that meet anything stronger. -/

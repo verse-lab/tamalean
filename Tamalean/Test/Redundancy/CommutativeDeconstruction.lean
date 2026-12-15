@@ -174,16 +174,20 @@ theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
   let ⟨hv, hn, _⟩ := criteria.eliminate_spec dt dt_valid
   ⟨hv, hn⟩
 
+private def xor1Ctx : Ctx S :=
+  [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .xor 1 (by decide)) fun m => .metaVar m)]
+
+private def xor0Ctx : Ctx S :=
+  [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .xor 0 (by decide)) fun m => .metaVar m)]
+
 /-- **The pattern closes a context that names a step of `d_xor_1`**, as normal deduction's
 `kdUnadmittedRule` does, and not one that names a step of `d_xor_0`. -/
-example : criteria.patterns.map (·.check
-    [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .xor 1 (by decide))
-      fun m => .metaVar m)]) = [false, true, false, false, false, false, true, false] := by
+example : criteria.patterns.map (fun p => p.check (.of xor1Ctx) xor1Ctx) =
+    [false, true, false, false, false, false, true, false] := by
   decide +kernel
 
-example : criteria.patterns.map (·.check
-    [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .xor 0 (by decide))
-      fun m => .metaVar m)]) = [false, false, false, false, false, false, false, false] := by
+example : criteria.patterns.map (fun p => p.check (.of xor0Ctx) xor0Ctx) =
+    [false, false, false, false, false, false, false, false] := by
   decide +kernel
 
 end XorCase
@@ -245,16 +249,20 @@ theorem eliminate_dt : registry.ValidTrace (CommutativeDeconstruction.eliminate 
   ⟨CommutativeDeconstruction.eliminate_valid registryCommutative dt_valid,
     CommutativeDeconstruction.eliminate_criterion registryCommutative⟩
 
+private def mult1Ctx : Ctx S :=
+  [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .mult 1 (by decide)) fun m => .metaVar m)]
+
+private def exp1Ctx : Ctx S :=
+  [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .exp 1 (by decide)) fun m => .metaVar m)]
+
 /-- The pattern closes a context that names a step of `d_mult_1`; the rule at the exponent of
 `exp`, which is not commutative, stays. -/
 example : (Tamalean.Core.CommutativeDeconstruction.secondArgument (registry := registry) fun _ => True).check
-    [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .mult 1 (by decide))
-      fun m => .metaVar m)] = true := by
+    (.of mult1Ctx) mult1Ctx = true := by
   decide +kernel
 
 example : (Tamalean.Core.CommutativeDeconstruction.secondArgument (registry := registry) fun _ => True).check
-    [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .exp 1 (by decide))
-      fun m => .metaVar m)] = false := by
+    (.of exp1Ctx) exp1Ctx = false := by
   decide +kernel
 
 end DhCase
@@ -310,19 +318,21 @@ example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide +k
 
 example : secondArgument [Fun.mult] (criteria.eliminate dt) = 0 := by decide +kernel
 
+private def mult1Ctx : Ctx S :=
+  [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .mult 1 (by decide)) fun m => .metaVar m)]
+
+private def exp1Ctx : Ctx S :=
+  [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .exp 1 (by decide)) fun m => .metaVar m)]
+
 /-- **Two patterns close a context that names a step of `d_mult_1`**: normal deduction's
 `kdUnadmittedRule`, which the search meets first, and `kdSecondArgument`, which is redundant on
 this model and kept.  The rule at the exponent of `exp`, which this criterion leaves alone, is
 closed by the first. -/
-example : criteria.patterns.map (·.check
-    [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .mult 1 (by decide))
-      fun m => .metaVar m)]) =
+example : criteria.patterns.map (fun p => p.check (.of mult1Ctx) mult1Ctx) =
     [false, true, false, false, false, false, true, false, false, false] := by
   decide +kernel
 
-example : criteria.patterns.map (·.check
-    [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .exp 1 (by decide))
-      fun m => .metaVar m)]) =
+example : criteria.patterns.map (fun p => p.check (.of exp1Ctx) exp1Ctx) =
     [false, true, false, false, false, false, false, false, false, false] := by
   decide +kernel
 

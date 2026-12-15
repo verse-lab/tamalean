@@ -105,11 +105,11 @@ example : criteria.patterns.map (·.name) = ["kuOffLayer", "kdUnadmittedRule",
 
 /-- **A `coerce` of a pair** is forbidden (pairing, Tamarin's N2): the pattern reads the node's
 rule and its premise `KD(<?0, ?1>)`. -/
-example : D.patterns.map (· coercePair) =
+example : D.patterns.map (· (.of coercePair) coercePair) =
     [false, false, false, false, false, true, false, false, false] := by decide +kernel
 example :
     checkCloserR registry
-      { D with patterns := [], patternsAt := [], patternsAt_any := fun _ => rfl }
+      { D with patterns := [] }
       coercePair = false := by
   decide +kernel
 
@@ -117,16 +117,16 @@ example :
 forbidden `KD`): the pattern reads the step's conclusion `KD('c')`. -/
 private def recvConst : Ctx S := recvAt (.const "c") ⟨0⟩
 
-example : D.patterns.map (· recvConst) =
+example : D.patterns.map (· (.of recvConst) recvConst) =
     [false, false, false, false, false, false, false, true, false] := by decide +kernel
 example :
     checkCloserR registry
-      { D with patterns := [], patternsAt := [], patternsAt_any := fun _ => rfl }
+      { D with patterns := [] }
       recvConst = false := by
   decide +kernel
 
 /-- A step that receives a message variable concludes nothing forbidden. -/
-example : D.patterns.map (· (recvAt (mv 0) ⟨0⟩)) = List.replicate 9 false := by decide +kernel
+example : D.patterns.map (· (.of (recvAt (mv 0) ⟨0⟩)) (recvAt (mv 0) ⟨0⟩)) = List.replicate 9 false := by decide +kernel
 
 /-! ## Soundness, through the expansion -/
 

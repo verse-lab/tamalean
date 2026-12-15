@@ -347,14 +347,13 @@ theorem SolvedLaid.not_collapsed {registry : GRuleRegistry Sig} [RegistryCarrier
   | metaVar m =>
       -- the forbidden pattern reads the variable in normal form after the definitions
       have hcl : ForbiddenPattern.resolvedStepCheck registry.theory
-          (illegalCoerceShape registry heads) X = true := by
+          (illegalCoerceShape registry heads) (LeafView.of X) X = true := by
         unfold ForbiddenPattern.resolvedStepCheck
         refine List.any_eq_true.mpr ⟨_, hn, ?_⟩
         simp only [illegalCoerceShape, hR, decide_true, Bool.true_and, Bool.or_eq_true,
           List.any_eq_true]
-        refine .inr ⟨.KD w, List.mem_flatMap.mpr ⟨_, hn, by
-          simp only [↓reduceIte]
-          exact List.mem_filter.mpr ⟨kd_mem_premises hl, rfl⟩⟩, ?_⟩
+        refine .inr ⟨.KD w, List.mem_flatMap.mpr ⟨_, List.mem_filterMap.mpr ⟨_, hn, by simp⟩,
+          List.mem_filter.mpr ⟨kd_mem_premises hl, rfl⟩⟩, ?_⟩
         change resolvesTransparent registry heads
           (resolveNorm registry.theory (ctxDefs registry.theory (readCtx X))) w = true
         have hrn : resolveNorm registry.theory (ctxDefs registry.theory (readCtx X)) w =

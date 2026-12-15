@@ -471,7 +471,7 @@ example : checkPlan registry coerceCtx (.close .contra) = false := by decide
 example : checkPlanR registry criteria.checkerData coerceCtx (.close .contra) = true := by
   decide
 
-example : (criteria.patterns.filter fun p => p.check coerceCtx).map (·.name) = ["kdFresh"] := by
+example : (criteria.patterns.filter fun p => p.check (.of coerceCtx) coerceCtx).map (·.name) = ["kdFresh"] := by
   decide
 
 /-- The plan checker closes it by `kdFresh`, the last pattern of the criteria. -/
@@ -512,7 +512,7 @@ def kdPublicCtx : Ctx S := .termCondition (.isConst (.metaVar ⟨0⟩)) :: kdOpe
 example : checkPlanR registry criteria.checkerData kdPublicCtx (.close .contra) = true := by
   decide
 
-example : (criteria.patterns.filter fun p => p.check kdPublicCtx).map (·.name) = ["kdFresh"] := by
+example : (criteria.patterns.filter fun p => p.check (.of kdPublicCtx) kdPublicCtx).map (·.name) = ["kdFresh"] := by
   decide
 
 /-- So it does when the context's equations give `?0` a value without a fresh name, `'c'`, or

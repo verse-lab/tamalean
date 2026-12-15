@@ -42,9 +42,11 @@ abbrev EdgePos := TimeMetaId × Nat × TimeMetaId × Nat
 /-- The constraint of an edge given by its positions. -/
 def EdgePos.constraint (e : EdgePos) : Constraint Sig := .edge e.1 e.2.1 e.2.2.1 e.2.2.2
 
-/-- The context records a node at `s` whose conclusion `k` is a linear fact. -/
-@[expose] def linearConclusionAt (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) : Bool :=
-  (nodesAt ctx s).any fun n => match n.conclusion? k with
+/-- The context records a node at `s` whose conclusion `k` is a linear fact.  The nodes at a slot
+are `nodes`, by default a pass over the context (`nodesAt`). -/
+@[expose] def linearConclusionAt (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat)
+    (nodes : TimeMetaId → List (Node Sig) := nodesAt ctx) : Bool :=
+  (nodes s).any fun n => match n.conclusion? k with
     | some C => C.isLinear
     | none => false
 

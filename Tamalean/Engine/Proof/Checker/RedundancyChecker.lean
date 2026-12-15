@@ -8,6 +8,7 @@ public import Tamalean.Engine.Proof.Sources.GraphSources
 import Tamalean.Engine.NonRedundant.GuardedInvariance
 import Tamalean.Engine.Normalized.LawfulCarrier
 public import Tamalean.Engine.Normalized.ConstraintLanguage
+public import Tamalean.Engine.Proof.Checker.LeafView
 public import Tamalean.Engine.Theory.ACNormalize
 import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
 public import Tamalean.Engine.Proof.Constraints.GroupSplit
@@ -150,15 +151,9 @@ The criteria's own data has none (`RedundancyCriteria.checkerData`), so an entry
 reads no source; a plan that uses some is checked with the data and the sources
 (`CriteriaData.withGraphSources`), and its soundness takes their certificates. -/
 structure CriteriaData (Sig : GProtocolSignature) where
-  /-- The forbidden patterns' checks: a context one of them accepts is closed. -/
-  patterns : List (Ctx Sig → Bool) := []
-  /-- The same checks, each given the nodes at each slot (`SlotNodes`), which the search reads
-  off its index of the leaf.  No checker reads them. -/
-  patternsAt : List (SlotNodes Sig → Ctx Sig → Bool) := SlotNodes.ignoreAll patterns
-  /-- At a context's own nodes (`SlotNodes.of`) they accept what the checks accept. -/
-  patternsAt_any : ∀ ctx, (patternsAt.any fun p => p (SlotNodes.of ctx) ctx) =
-      patterns.any fun p => p ctx := by
-    intros; exact SlotNodes.any_ignoreAll ..
+  /-- The forbidden patterns' checks, each given a view of the leaf (`LeafView`) and the context:
+  a context one of them accepts, given its own view (`LeafView.of`), is closed. -/
+  patterns : List (LeafView Sig → Ctx Sig → Bool) := []
   /-- The heads, with their arity, whose logged `KU` the checker splits into the arguments'. -/
   transparent : List (Sig.FunSym × Nat) := []
   /-- The checker merges two slots logging one `KU`. -/
@@ -215,7 +210,7 @@ structure CriteriaData (Sig : GProtocolSignature) where
 /-- The same data without the forbidden patterns: what the plan search checks with, which closes
 its leaves by the checker's own closer and never by a pattern. -/
 @[no_expose] def CriteriaData.withoutPatterns (D : CriteriaData Sig) : CriteriaData Sig :=
-  { D with patterns := [], patternsAt := [], patternsAt_any := fun _ => rfl }
+  { D with patterns := [] }
 
 /-- The same data without `eagerSubstitution`: the search that restates observations along an
 equation instead of substituting definitions, for measurements (`tamalean.certifySubstitution`). -/
@@ -1054,10 +1049,10 @@ deconstruction of a message without fresh names, say) contributes a decidable ch
 non-redundant trace realizes a context it accepts (`ForbiddenPattern.sound`).  The search judges
 leaves closed by it; the kernel runs a pattern only as the reflected closer a leaf's hint names
 (`NamedCloser.pattern`).  The leaf closer and a pattern are given the context itself, whose
-expansion or whose nodes they read. -/
+expansion or whose nodes they read; a pattern is given the context's view too (`LeafView.of`). -/
 def checkCloserR (registry : GRuleRegistry Sig) [RegistryCarrier registry] (D : CriteriaData Sig)
     (ctx : Ctx Sig) : Bool :=
-  checkCloserT registry ctx .contra || D.patterns.any fun p => p ctx
+  checkCloserT registry ctx .contra || D.patterns.any fun p => p (LeafView.of ctx) ctx
 
 mutual
 /-- A plan judgement over non-redundant traces: `checkPlanFrom`, with

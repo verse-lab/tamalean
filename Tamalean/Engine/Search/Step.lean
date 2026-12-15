@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Engine.Search.LeafIndexReaders
+public import Tamalean.Engine.Search.LeafIndex
 
 /-!
 # The search's step, shaped like Tamarin's
@@ -40,16 +40,21 @@ whose one primitive takes a move with its cases (`Red.apply`), as Tamarin's `Red
 **The state is parametric** (`StateSpec`): the search carries its context, its supply and its
 path's bookkeeping (`SearchState`), and the fields a specification adds: their value at the root,
 their update after each case of a move, and an invariant that ties them to the rest of the state,
-kept by the root and by every update.  A callee that reads the fields is a field of the
-specification, with a lemma that, under the invariant, it answers what today's function of the
-context answers; its default is today's function.  So the checker and the completeness proofs read
-the context only, and the search can carry from one step to the next what it would otherwise
-compute again, field by field.  Today's search is the specification with no fields
-(`StateSpec.none`).  The search `certify` runs carries an index of the leaf (`StateSpec.indexed`,
-`LeafIndex.lean`): the classes of its slots, its nodes and the terms it logs `KU` of by slot,
-which the collision moves, the leaf test and the forbidden patterns look up instead of finding
-them by a pass over the context; it answers what today's search answers (`goUntil_indexed`, in
-`Core/Search/Driver.lean`).
+kept by the root and by every update.  The callees read the fields through one interface, a view
+of the leaf (`LeafView`: the classes of its slots, its nodes and the terms it logs `KU` of by
+slot), which the specification gives at each state (`StateSpec.view`), with its law: under the
+invariant, it is the context's own view (`LeafView.of`, `StateSpec.view_eq`).  Every callee is
+today's function, given that view: the contradiction test, the move of the simplification tiers
+and the leaf test before each move inside a step (`StateSpec.contradiction?`,
+`StateSpec.simplification?`, `StateSpec.closesInside`), and through them the collision moves, the
+leaf closer's tests of slot classes and the forbidden patterns.  So there is one search, and one
+set of readers: the checker and the completeness proofs read them at the context's view, and a
+specification that carries more gives them a faster view of the same leaf.  Today's search is the
+specification with no fields (`StateSpec.none`), whose view is the context's.  The search
+`certify` runs carries an index of the leaf (`StateSpec.indexed`, `LeafIndex.lean`), whose view
+looks up what the context's finds by a pass; it answers what today's search answers
+(`goUntil_indexed`, in `Core/Search/Driver.lean`), because the index's view is the context's
+(`LeafIndex.view_build`).
 
 **The driver** (`goUntil`, `goUntilTree`, `goUntilTreeCases`) takes steps depth first: at a state
 it asks the step, and where the step takes a move it charges the move's fuel (`Memo.freeStep`,
@@ -171,27 +176,28 @@ structure SearchState (Sig : GProtocolSignature) (T : Type) where
 
 /-- **The leaf test a step asks before each move inside it**: the leaf closer and the forbidden
 patterns of the criteria (`leafCloses`, `patternCloses`), the cheap part of the contradiction test
-(`Search.contradiction?`), without the closing suffix. -/
+(`Search.contradiction?`), without the closing suffix.  Both read the view of the leaf `v`, by
+default the context's. -/
 @[expose] def closesInside (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (D : CriteriaData Sig) {T : Type} (S : SearchState Sig T) : Bool :=
-  leafCloses registry S.ctx || patternCloses D S.ctx
+    (D : CriteriaData Sig) {T : Type} (S : SearchState Sig T)
+    (v : LeafView Sig := LeafView.of S.ctx) : Bool :=
+  leafCloses registry S.ctx v || patternCloses D S.ctx v
 
-/-- **What the search carries beyond the context, and the callees that read it**, with the
-registry and the criteria's data `D`:
+/-- **What the search carries beyond the context, and the view of the leaf it gives its
+callees**, with the registry and the criteria's data `D`:
 * the fields' type `T`, their value at the root (`root`) and at each case of a move (`update`, from
   the state where the move is taken, the move, the path's bookkeeping after it and the case);
 * the invariant that ties them to the context and the path (`Inv`), which the root has and which
   every update keeps, for a move the search may take (`acceptedMoves`, or a substitution of a
   round, `RoundMove`) and any of its cases;
-* each callee that may read the fields, with a lemma that, under the invariant, it answers what
-  today's function of the context answers: the contradiction test (`contradiction?`), the move of
-  the simplification tiers (`simplification?`, with the definitions a round of substitutions takes
-  after it), the open goals in the heuristic's order (`rankedGoals`), and the leaf test a step
-  asks before each move inside it (`closesInside`).  Their defaults are today's functions, whose
-  lemmas are `rfl`.
-So a new field is its type, its value at the root, its update, the proof that they keep the
-invariant, and the callee that reads it, with its lemma; the driver and its proofs stay as they
-are. -/
+* the view of the leaf at a state (`view`), which every callee that reads the leaf's slots reads,
+  with its law: under the invariant, it is the context's own view (`view_eq`).  Its default is the
+  context's, whose law is `rfl`;
+* the open goals in the heuristic's order (`rankedGoals`), with the lemma that, under the
+  invariant, they are today's; its default is today's function.
+So a faster view is its fields, their value at the root, their update, the proof that they keep
+the invariant, and the view they give, with its law; the callees, the driver and its proofs stay
+as they are. -/
 structure StateSpec (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) where
   /-- The fields' type. -/
@@ -216,33 +222,57 @@ structure StateSpec (registry : GRuleRegistry Sig) [RegistryCarrier registry]
       Memo.atCase registry D S.next S.ctx (Memo.step registry D S.ctx S.memo r S.next) r c,
       update S r
         (Memo.atCase registry D S.next S.ctx (Memo.step registry D S.ctx S.memo r S.next) r c) c⟩
-  /-- The contradiction test at the state. -/
-  contradiction? : SearchState Sig T → Option (Plan Sig) :=
-    fun S => Search.contradiction? registry D S.next S.ctx
-  /-- It is today's. -/
-  contradiction?_eq : ∀ S, Inv S →
-    contradiction? S = Search.contradiction? registry D S.next S.ctx := by intros; rfl
-  /-- The move of the simplification tiers at the state, with the definitions a round of
-  substitutions takes after it (`simplificationRound?`). -/
-  simplification? : SearchState Sig T →
-      Option ((Reduction Sig × List (Supply × Ctx Sig)) × List (TermMetaId × Sig.GTermPattern)) :=
-    fun S => simplificationRound? registry D S.ctx S.memo S.next
-  /-- It is today's, with the definitions after its move. -/
-  simplification?_eq : ∀ S, Inv S →
-    simplification? S = simplificationRound? registry D S.ctx S.memo S.next := by intros; rfl
+  /-- The view of the leaf at the state, which the callees read (`LeafView`). -/
+  view : SearchState Sig T → LeafView Sig := fun S => LeafView.of S.ctx
+  /-- It is the context's own. -/
+  view_eq : ∀ S, Inv S → view S = LeafView.of S.ctx := by intros; rfl
   /-- The open goals at the state, as goal moves, in the heuristic's order, group by group. -/
   rankedGoals : SearchState Sig T → List (Thunk (List (GoalMove Sig))) :=
     fun S => goalGroups registry D S.ctx S.memo S.next
   /-- They are today's. -/
   rankedGoals_eq : ∀ S, Inv S →
     rankedGoals S = goalGroups registry D S.ctx S.memo S.next := by intros; rfl
-  /-- The leaf test a step asks before each move inside it (`Red.applyInside`). -/
-  closesInside : SearchState Sig T → Bool := fun S => Search.closesInside registry D S
-  /-- It is today's. -/
-  closesInside_eq : ∀ S, Inv S → closesInside S = Search.closesInside registry D S := by
-    intros; rfl
 
-/-- **Today's search carries nothing beyond the context**: the specification with no fields. -/
+/-- **The contradiction test at the state**, given its view of the leaf. -/
+@[expose] def StateSpec.contradiction? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} (X : StateSpec registry D) (S : SearchState Sig X.T) :
+    Option (Plan Sig) :=
+  Search.contradiction? registry D S.next S.ctx (X.view S)
+
+/-- **The move of the simplification tiers at the state**, given its view of the leaf, with the
+definitions a round of substitutions takes after it (`simplificationRound?`). -/
+@[expose] def StateSpec.simplification? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} (X : StateSpec registry D) (S : SearchState Sig X.T) :
+    Option ((Reduction Sig × List (Supply × Ctx Sig)) × List (TermMetaId × Sig.GTermPattern)) :=
+  simplificationRound? registry D S.ctx S.memo S.next (X.view S)
+
+/-- **The leaf test a step asks before each move inside it** (`Red.applyInside`), given the
+state's view of the leaf. -/
+@[expose] def StateSpec.closesInside {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} (X : StateSpec registry D) (S : SearchState Sig X.T) : Bool :=
+  Search.closesInside registry D S (X.view S)
+
+/-- **Under the invariant, the contradiction test is today's**: the view is the context's. -/
+theorem StateSpec.contradiction?_eq {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} (X : StateSpec registry D) (S : SearchState Sig X.T) (h : X.Inv S) :
+    X.contradiction? S = Search.contradiction? registry D S.next S.ctx := by
+  rw [StateSpec.contradiction?, X.view_eq S h]
+
+/-- **Under the invariant, the move of the simplification tiers is today's**, with the
+definitions after its move. -/
+theorem StateSpec.simplification?_eq {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} (X : StateSpec registry D) (S : SearchState Sig X.T) (h : X.Inv S) :
+    X.simplification? S = simplificationRound? registry D S.ctx S.memo S.next := by
+  rw [StateSpec.simplification?, X.view_eq S h]
+
+/-- **Under the invariant, the leaf test before a move is today's.** -/
+theorem StateSpec.closesInside_eq {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} (X : StateSpec registry D) (S : SearchState Sig X.T) (h : X.Inv S) :
+    X.closesInside S = Search.closesInside registry D S := by
+  rw [StateSpec.closesInside, X.view_eq S h]
+
+/-- **Today's search carries nothing beyond the context**: the specification with no fields, whose
+view of the leaf is the context's. -/
 @[expose] def StateSpec.none (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) :
     StateSpec registry D where
@@ -257,11 +287,8 @@ structure StateSpec (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 nodes by slot and the terms it logs `KU` of by slot, carried from state to state, the new
 constraints of a case inserted where it extends its move's context (`LeafIndex.after`).  The
 invariant: the field is the index of the context (`LeafIndex.build`), which every update keeps
-(`LeafIndex.after_build`), whatever the move.  The contradiction test, the move of the
-simplification tiers and the leaf test before each move inside a step read it
-(`contradictionIdx?`, `simplificationRoundIdx?`, `closesInsideIdx`): the collision moves, the
-leaf closer's tests of slot classes and the forbidden patterns.  Each answers what today's
-function answers (`LeafIndexReaders.lean`). -/
+(`LeafIndex.after_build`), whatever the move.  Its view of the leaf is the index's
+(`LeafIndex.view`), which is then the context's (`LeafIndex.view_build`). -/
 @[expose] def StateSpec.indexed (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) :
     StateSpec registry D where
@@ -274,19 +301,10 @@ function answers (`LeafIndexReaders.lean`). -/
     show S.extra.after S.ctx r c.2 = LeafIndex.build c.2
     rw [h]
     exact LeafIndex.after_build _ _ _
-  contradiction? S := contradictionIdx? registry D S.extra S.next S.ctx
-  contradiction?_eq S h := by
-    show contradictionIdx? registry D S.extra S.next S.ctx = _
-    rw [show S.extra = _ from h, contradictionIdx?_build]
-  simplification? S := simplificationRoundIdx? registry D S.extra S.ctx S.memo S.next
-  simplification?_eq S h := by
-    show simplificationRoundIdx? registry D S.extra S.ctx S.memo S.next = _
-    rw [show S.extra = _ from h, simplificationRoundIdx?_build]
-  closesInside S := closesInsideIdx registry D S.extra S.ctx
-  closesInside_eq S h := by
-    show closesInsideIdx registry D S.extra S.ctx = _
-    rw [show S.extra = _ from h, closesInsideIdx_build]
-    rfl
+  view S := S.extra.view
+  view_eq S h := by
+    show S.extra.view = _
+    rw [show S.extra = _ from h, LeafIndex.view_build]
 
 /-- **Every update keeps the index's invariant**, whatever the move and the bookkeeping. -/
 theorem StateSpec.indexed_inv {registry : GRuleRegistry Sig} [RegistryCarrier registry]

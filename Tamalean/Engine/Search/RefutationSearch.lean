@@ -132,6 +132,10 @@ without a node is its own expansion, returned as it is (`Ctx.expand` tests first
 a context dozens of times at each of its nodes. -/
 @[inline] def readCtx (ctx : Ctx Sig) : Ctx Sig := ctx.expand
 
+/-- The context as the search reads it has the context's classes (`slotClasses_expand`). -/
+theorem slotClasses_readCtx (ctx : Ctx Sig) : slotClasses (readCtx ctx) = slotClasses ctx :=
+  slotClasses_expand ctx
+
 /-! ### Group terms against atoms
 
 A group term whose degree no term it is equated with or sorted as has is refuted by the group
@@ -150,9 +154,12 @@ def groupShaped (G : SymbolGroup Sig.toGTermSignature) : Sig.GTermPattern → Bo
 /-- **A forbidden pattern of the criteria matches the leaf**: no trace they keep realizes it
 (`ForbiddenPattern`), so the checker over those traces closes it (`checkCloserR`).  Over every
 trace (empty data) there is no pattern.  A pattern is given the context itself: it reads the
-expansion (`Ctx.expand`), or the nodes, which say what stands at each position of a rule. -/
-@[inline] def patternCloses (D : CriteriaData Sig) (ctx : Ctx Sig) : Bool :=
-  D.patterns.any fun p => p ctx
+expansion (`Ctx.expand`), or the nodes, which say what stands at each position of a rule; and the
+view of the leaf `v` (by default the context's, `LeafView.of`), in which it looks up the nodes and
+the logged terms at a slot. -/
+@[inline] def patternCloses (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (v : LeafView Sig := LeafView.of ctx) : Bool :=
+  D.patterns.any fun p => p v ctx
 
 /-- The nodes of a context, each with its slot, in context order. -/
 def slotNodes (ctx : Ctx Sig) : List (TimeMetaId × Node Sig) :=
@@ -248,9 +255,10 @@ resolve the context's equations under its definitions and compare their sides (`
 `atomDistinctClash`, `irreducibleClash`, `groupConflict`, `atomConflict`): each costs several
 times as much a leaf, and they close few.  The order changes neither the test's value
 (`leafCloses_eq` states it in another order) nor the kernel's work: the kernel never evaluates
-this test, but the closer `LeafHints.closerOrder` names at each leaf. -/
+this test, but the closer `LeafHints.closerOrder` names at each leaf.  The two tests of the slots'
+classes read them off the view of the leaf `v` (by default the context's, `LeafView.of`). -/
 @[inline] def leafCloses (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (ctx : Ctx Sig) : Bool :=
+    (ctx : Ctx Sig) (v : LeafView Sig := LeafView.of ctx) : Bool :=
   let whole := ctx
   let view := whole.sourceView
   let ctx := readCtx ctx
@@ -259,8 +267,8 @@ this test, but the closer `LeafHints.closerOrder` names at each leaf. -/
     || Checker.openContra registry ctx
     || Checker.timeGuardClash registry ctx
     || Checker.orderClash ctx
-    || Checker.cyclicOrder ctx
-    || Checker.slotEqClash ctx
+    || Checker.cyclicOrder ctx v.cls
+    || Checker.slotEqClash ctx v.cls
     || Checker.adjacentClash ctx
     || Checker.occursClash registry ctx
     || sortConflict registry ctx
@@ -299,7 +307,7 @@ theorem leafCloses_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry] 
         || Checker.atomConflict registry ctx
         || Checker.freshTwiceClash registry whole
         || Checker.lastClash view := by
-  simp only [leafCloses, closerFast_eq]
+  simp only [leafCloses, closerFast_eq, slotClasses_readCtx]
   ac_rfl
 
 /-- **The syntactic closer closes the case**: the search prunes it, as `checkReductionPruned`
@@ -4216,12 +4224,11 @@ context's slot equations (`slotClasses`).  Each comes as the name its patterns r
 `freshUnique` on it equates the slots of all the steps that generate it (`generatingSlots`).  It
 reads the context itself, whose nodes carry their instances. -/
 def pendingGenerated (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (ctx : Ctx Sig) : List Sig.GTermPattern :=
+    (ctx : Ctx Sig) (v : LeafView Sig := LeafView.of ctx) : List Sig.GTermPattern :=
   let gens := freshGenerations ctx
   if gens.length < 2 then [] else
   let defs := ctxDefs registry.theory ctx
-  let cls := slotClasses (readCtx ctx)
-  let resolved := gens.map fun (t, s) => (resolveN defs (defs.length + 1) t, classRep cls s.val)
+  let resolved := gens.map fun (t, s) => (resolveN defs (defs.length + 1) t, v.cls s.val)
   ((resolved.map (·.1)).eraseDups).filter fun r =>
     let reps := (resolved.filter (·.1 == r)).map (·.2)
     reps.any fun a => reps.any fun b => a != b
@@ -4236,32 +4243,30 @@ def equated (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   a' == b' || openEq registry.theory a' b'
 
 /-- **The pairs of rule instances of one step**: two slots with a node that are one time point
-of the context (one class of its slot equations, `slotClasses`), the older first; and a slot at
-which it records two nodes, with itself.  It reads the context's nodes, and the slot equations
-of its expansion. -/
-def identifiedInstances (ctx : Ctx Sig) : List (TimeMetaId × TimeMetaId) :=
+of the context (one class of its slot equations, `slotClasses`, read off the view of the leaf
+`v`), the older first; and a slot at which it records two nodes, with itself.  It reads the
+context's nodes. -/
+def identifiedInstances (ctx : Ctx Sig) (v : LeafView Sig := LeafView.of ctx) :
+    List (TimeMetaId × TimeMetaId) :=
   let ruled := ctx.filterMap fun c => match c with
     | .node s _ => some s
     | _ => none
   if ruled.length < 2 then [] else
-  let ctx := readCtx ctx
   let slots := ruled.eraseDups
   let twice := (slots.filter fun s => 1 < ruled.count s).map fun s => (s, s)
-  match slotClasses ctx with
-  | [] => twice
-  | cls =>
-      twice ++ slots.flatMap fun s => slots.filterMap fun t =>
-        if s.val < t.val && classRep cls s.val == classRep cls t.val then some (s, t) else none
+  twice ++ slots.flatMap fun s => slots.filterMap fun t =>
+    if s.val < t.val && v.cls s.val == v.cls t.val then some (s, t) else none
 
 /-- `nodeEq s t`, when the nodes the context `ctx` records at `s` and at `t` (`nodePairs`) have
 two rules, which the checker closes with no case (a step fires one rule), or have one rule and
 their equations parameter by parameter (`Node.paramEquations`) include one the context does not
 have yet (`equated`, under the definitions `defs` of its expansion).  The closers read two rules
-at one slot, or at the two slots of one equality, and not at two slots a third identifies. -/
+at one slot, or at the two slots of one equality, and not at two slots a third identifies.  The
+nodes at the two slots are read off the view of the leaf `v`. -/
 def nodeEqMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig)
-    (defs : List (TermMetaId × Sig.GTermPattern)) (s t : TimeMetaId) :
-    Option (Reduction Sig) :=
-  match nodePairs ctx s t with
+    (defs : List (TermMetaId × Sig.GTermPattern)) (s t : TimeMetaId)
+    (v : LeafView Sig := LeafView.of ctx) : Option (Reduction Sig) :=
+  match nodePairs ctx s t v.nodesAt with
   | [] => none
   | ps =>
       if !ps.all (fun p => decide (p.1.rule = p.2.rule)) ||
@@ -4270,37 +4275,39 @@ def nodeEqMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx :
       then some (.nodeEq s t) else none
 
 /-- **The instance moves**: `nodeEq s t` for two nodes of one step (`identifiedInstances`) that
-the context does not equate yet (`nodeEqMove?`), which equates them parameter by parameter. -/
+the context does not equate yet (`nodeEqMove?`), which equates them parameter by parameter.  Both
+read the view of the leaf `v`. -/
 def nodeEqMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (ctx : Ctx Sig) : List (Reduction Sig) :=
+    (ctx : Ctx Sig) (v : LeafView Sig := LeafView.of ctx) : List (Reduction Sig) :=
   let rc := readCtx ctx
-  match identifiedInstances ctx with
+  match identifiedInstances ctx v with
   | [] => []
   | pairs =>
       let defs := ctxDefs registry.theory rc
-      pairs.filterMap fun (s, t) => nodeEqMove? registry ctx defs s t
+      pairs.filterMap fun (s, t) => nodeEqMove? registry ctx defs s t v
 
 /-- **Edge uniqueness, where it says something new** (`edgeUnique`): two edges of the context into
 one premise (their targets one class, one premise index) whose sources the context does not
 identify yet, or two edges out of one linear conclusion (their sources one class, one conclusion
 index, linear by a node there) whose targets it does not identify yet.  Each pair once.  Tamarin
-enforces edge uniqueness in its simplifier, before every proof step (`enforceEdgeUniqueness`). -/
-def edgeUniqueMoves (ctx : Ctx Sig) : List (Reduction Sig) :=
+enforces edge uniqueness in its simplifier, before every proof step (`enforceEdgeUniqueness`).
+The classes and the nodes at a slot are read off the view of the leaf `v`. -/
+def edgeUniqueMoves (ctx : Ctx Sig) (v : LeafView Sig := LeafView.of ctx) :
+    List (Reduction Sig) :=
   let edges : List EdgePos := ctx.filterMap fun c => match c with
     | .edge s k t l => some (s, k, t, l)
     | _ => none
   match edges with
   | [] | [_] => []
   | _ =>
-    let cls := slotClasses ctx
-    let same := fun (a b : TimeMetaId) => a == b || classRep cls a.val == classRep cls b.val
+    let same := fun (a b : TimeMetaId) => a == b || v.cls a.val == v.cls b.val
     (unorderedPairs edges).filterMap fun (e₁, e₂) =>
       let (s, k, t, l) := e₁
       let (s', k', t', l') := e₂
       if l == l' && same t t' then
         if k == k' && same s s' then none else some (.edgeUnique e₁ e₂)
       else if k == k' && same s s'
-          && (linearConclusionAt ctx s k || linearConclusionAt ctx s' k) then
+          && (linearConclusionAt ctx s k v.nodesAt || linearConclusionAt ctx s' k v.nodesAt) then
         some (.edgeUnique e₁ e₂)
       else none
 
@@ -4363,10 +4370,11 @@ linear lineage
 (`chainUniqueMoves`, `consumerCollideMoves`).  Then `nodeEq` on two nodes of one step, which
 closes the branch where their rules differ (`nodeEqMoves`).  Then edge uniqueness
 (`edgeUniqueMoves`).  Then `freshUnique` on each name that two steps generate at slots of two
-classes (`pendingGenerated`).  Last, a slot made the last position (`lastEqualityMoves`). -/
+classes (`pendingGenerated`).  Last, a slot made the last position (`lastEqualityMoves`).  The
+moves of one step, of two edges and of generated names read the view of the leaf `v`. -/
 def collisionMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (ctx : Ctx Sig) (next : Supply)
-    (substituted : Bool := false) : List (Reduction Sig) :=
+    (substituted : Bool := false) (v : LeafView Sig := LeafView.of ctx) : List (Reduction Sig) :=
   -- the context as it is read; the collisions through a lineage name their chain's
   -- metavariables from the context's supply up
   let fresh := (pendingFresh registry ctx).flatMap fun (r, members) =>
@@ -4376,8 +4384,8 @@ def collisionMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
       | [] => []
   fresh ++ chainUniqueMoves registry ctx next
     ++ consumerCollideMoves registry ctx next substituted
-    ++ nodeEqMoves registry ctx ++ edgeUniqueMoves ctx
-    ++ (pendingGenerated registry ctx).map .freshUnique
+    ++ nodeEqMoves registry ctx v ++ edgeUniqueMoves ctx v
+    ++ (pendingGenerated registry ctx v).map .freshUnique
     ++ lastEqualityMoves ctx
 
 /-- **The eager collision moves, kind by kind**, each kind computed only when it is read: the
@@ -4389,7 +4397,8 @@ The search reads a kind only where the earlier kinds have no move it takes (`col
 a collision of fresh values is taken without the lineage searches of the kinds after it. -/
 def collisionKinds (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (ctx : Ctx Sig) (next : Supply)
-    (substituted : Bool := false) : List (Thunk (List (Reduction Sig))) :=
+    (substituted : Bool := false) (v : LeafView Sig := LeafView.of ctx) :
+    List (Thunk (List (Reduction Sig))) :=
   [Thunk.mk fun _ => (pendingFresh registry ctx).flatMap fun (r, members) =>
       if registry.theory.constructorStructural then [.freshUnique r]
       else match members with
@@ -4397,17 +4406,17 @@ def collisionKinds (registry : GRuleRegistry Sig) [RegistryCarrier registry]
         | [] => [],
     Thunk.mk fun _ => chainUniqueMoves registry ctx next,
     Thunk.mk fun _ => consumerCollideMoves registry ctx next substituted,
-    Thunk.mk fun _ => nodeEqMoves registry ctx,
-    Thunk.mk fun _ => edgeUniqueMoves ctx,
-    Thunk.mk fun _ => (pendingGenerated registry ctx).map .freshUnique,
+    Thunk.mk fun _ => nodeEqMoves registry ctx v,
+    Thunk.mk fun _ => edgeUniqueMoves ctx v,
+    Thunk.mk fun _ => (pendingGenerated registry ctx v).map .freshUnique,
     Thunk.mk fun _ => lastEqualityMoves ctx]
 
 /-- **The collision kinds, in order, are the eager collision moves.** -/
 theorem collisionKinds_flatMap (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (ctx : Ctx Sig) (next : Supply)
-    (substituted : Bool) :
-    (collisionKinds registry ctx next substituted).flatMap Thunk.get =
-      collisionMoves registry ctx next substituted := by
+    (substituted : Bool) (v : LeafView Sig) :
+    (collisionKinds registry ctx next substituted v).flatMap Thunk.get =
+      collisionMoves registry ctx next substituted v := by
   simp only [collisionKinds, collisionMoves, List.flatMap_cons, List.flatMap_nil, List.append_nil,
     List.append_assoc]
   rfl

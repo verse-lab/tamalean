@@ -27,6 +27,7 @@ public import Tamalean.Engine.Proof.Checker.KdChains
 public import Tamalean.Engine.Proof.Checker.LeafPlanChecker
 public import Tamalean.Engine.Proof.Checker.LemmaReuse
 public import Tamalean.Engine.Proof.Checker.NodeEq
+public import Tamalean.Engine.Proof.Checker.LeafView
 public import Tamalean.Engine.Proof.Checker.Edges
 public import Tamalean.Engine.Proof.Checker.Exploit
 public import Tamalean.Engine.Proof.Checker.RedundancyChecker
@@ -72,7 +73,6 @@ public import Tamalean.Engine.Proof.Uniqueness.InjectiveMono
 public import Tamalean.Engine.Search.Driver
 public import Tamalean.Engine.Search.Step
 public import Tamalean.Engine.Search.LeafIndex
-public import Tamalean.Engine.Search.LeafIndexReaders
 public import Tamalean.Engine.Search.Elimination
 public import Tamalean.Engine.Search.Goals
 public import Tamalean.Engine.Search.Injective

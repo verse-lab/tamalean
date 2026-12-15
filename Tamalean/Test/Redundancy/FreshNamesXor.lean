@@ -252,11 +252,11 @@ def recvConst : Ctx S :=
 
 /-- **A step that concludes `KD` of a public name** is forbidden: `kdFresh`, the last pattern,
 reads the conclusion `KD('c')`, and no other closer closes the context. -/
-example : D.patterns.map (· recvConst) =
+example : D.patterns.map (· (.of recvConst) recvConst) =
     [false, false, false, false, false, false, false, true] := by decide +kernel
 example :
     checkCloserR registry
-      { D with patterns := [], patternsAt := [], patternsAt_any := fun _ => rfl }
+      { D with patterns := [] }
       recvConst = false := by
   decide +kernel
 

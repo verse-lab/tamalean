@@ -201,7 +201,7 @@ example : checkPlan registry coerceCtx (.close .contra) = false := by decide
 example : checkPlanR registry criteria.checkerData coerceCtx (.close .contra) = true := by
   decide
 
-example : (criteria.patterns.filter fun p => p.check coerceCtx).map (·.name) = ["kdFresh"] := by
+example : (criteria.patterns.filter fun p => p.check (.of coerceCtx) coerceCtx).map (·.name) = ["kdFresh"] := by
   decide
 
 theorem coerceCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)

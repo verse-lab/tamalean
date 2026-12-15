@@ -100,7 +100,7 @@ def _root_.Tamalean.Core.Refutation.NamedCloser.check (registry : GRuleRegistry 
   | .freshTwice => freshTwiceClash registry ctx
   | .pattern k =>
       match D.patterns[k]? with
-      | some p => p ctx
+      | some p => p (LeafView.of ctx) ctx
       | none => false
   | .irreducibleHead => irreducibleHead registry ctx.expand
   | .variantSort => variantSortClash registry ctx.expand

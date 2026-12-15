@@ -307,7 +307,7 @@ example : criteria.patterns.map (·.name) =
 
 /-- The patterns that close a context, by name. -/
 private def closing (ctx : Ctx S) : List String :=
-  (criteria.patterns.filter (·.check ctx)).map (·.name)
+  (criteria.patterns.filter (·.check (.of ctx) ctx)).map (·.name)
 
 /-- A node of the deconstruction rule of `f` at position `i`, at `#s`. -/
 def dAt (f : Fun) (i : Nat) (inst : List S.GTermPattern) (s : TimeMetaId)

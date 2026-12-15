@@ -1019,7 +1019,7 @@ theorem SolvedLaid.kdFreshNamed (h : SolvedLaid registry X cert) (hK : registry.
         obtain ⟨hqf, hqm⟩ := normPat_freshFree_of_eval h.generic hK hfaith hco hri hft
         -- the forbidden pattern reads the `KD` in the state, a premise of the node
         have hcl : ForbiddenPattern.resolvedFactCheck registry.theory
-            kdFreshShape X = true := by
+            kdFreshShape (LeafView.of X) X = true := by
           unfold ForbiddenPattern.resolvedFactCheck
           refine List.any_eq_true.mpr ⟨_, hn₂, Bool.or_eq_true_iff.mpr (.inl
             (List.any_eq_true.mpr ⟨_, kd_mem_premises hl, ?_⟩))⟩
@@ -1175,14 +1175,14 @@ theorem SolvedLaid.noTransparentCoerce_or_collapsed (h : SolvedLaid registry X c
               obtain ⟨hd, hhd, hhe⟩ := List.mem_map.mp hmem
               simp only [Prod.mk.injEq] at hhe
               have hcl : ForbiddenPattern.resolvedStepCheck registry.theory
-                  (illegalCoerceShape registry heads) X = true := by
+                  (illegalCoerceShape registry heads) (LeafView.of X) X = true := by
                 unfold ForbiddenPattern.resolvedStepCheck
                 refine List.any_eq_true.mpr ⟨_, hn, ?_⟩
                 simp only [illegalCoerceShape, ← hR, decide_true, Bool.true_and, Bool.or_eq_true,
                   List.any_eq_true]
-                refine .inr ⟨.KD (n.σ GTermPattern.x_id), List.mem_flatMap.mpr ⟨_, hn, by
-                  simp only [↓reduceIte]
-                  exact List.mem_filter.mpr ⟨kd_mem_premises hl, rfl⟩⟩, ?_⟩
+                refine .inr ⟨.KD (n.σ GTermPattern.x_id), List.mem_flatMap.mpr
+                  ⟨_, List.mem_filterMap.mpr ⟨_, hn, by simp⟩,
+                    List.mem_filter.mpr ⟨kd_mem_premises hl, rfl⟩⟩, ?_⟩
                 change resolvesTransparent registry heads
                   (resolveNorm registry.theory (ctxDefs registry.theory (readCtx X)))
                   (n.σ GTermPattern.x_id) = true
