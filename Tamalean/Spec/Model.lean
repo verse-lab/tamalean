@@ -14,12 +14,18 @@ public import Tamalean.Spec.Model.Proofs.Theories.Multiset
 public import Tamalean.Spec.Model.Theories.Xor
 public import Tamalean.Spec.Model.Theories.DHGroup
 public import Tamalean.Spec.Model.Theories.DHModule
+public import Tamalean.Spec.Model.Theories.Hashing
+public import Tamalean.Spec.Model.Theories.SymmetricEncryption
+public import Tamalean.Spec.Model.Theories.AsymmetricEncryption
+public import Tamalean.Spec.Model.Theories.Signing
+public import Tamalean.Spec.Model.Theories.RevealingSigning
+public import Tamalean.Spec.Model.Theories.Pairing
 public import Tamalean.Spec.Model.Builtin
 
 /-!
 # A model
 
-A model is what a human writes down about a protocol: its equational builtins, its equations as
+A model is what a human writes down about a protocol: its builtins, its equations as
 written, its attacker, its protocol rules and its restrictions, over a signature.  This file has
 the data and the functions of it that a statement reads: the model's equations (its builtins'
 then the user's, `Model.equations`) and the rules of its traces (the attacker's then the
@@ -34,8 +40,9 @@ code, imports it and it is compiled with the engine (`lakefile.toml`).  The fold
 namespace: its names are below `Tamalean.Spec`.  The files under `Tamalean/Spec/Model/Proofs/`
 hold proofs only and need not be read.
 
-**Builtins** (Diffie–Hellman, its additive form, xor, multiset) are in
-`Tamalean/Spec/Model/Builtin.lean`, and their theories in `Tamalean/Spec/Model/Theories/`.
+**Builtins** (Diffie–Hellman, its additive form, xor, multiset, hashing, the encryptions, the
+signings, pairing) are in `Tamalean/Spec/Model/Builtin.lean`, and their theories in
+`Tamalean/Spec/Model/Theories/`.
 
 **Equations.**  `Model.userEquations` is one list of pairs `(lhs, rhs)`, in the order the user
 wrote them, as Tamarin's `equations:`.  The engine reads two kinds: `f(args) = x` with `x` a variable of
@@ -56,15 +63,18 @@ namespace Tamalean.Spec
 
 /-- **A model**: its builtins, its equations as written, its attacker's rules, its protocol rules
 and its restrictions, over the signature `Sig`.  The protocol rules are of protocol role
-(`protocol`, decided when the model is defined), no builtin kind is named twice, and no symbol
-belongs to two builtins. -/
+(`protocol`, decided when the model is defined), no builtin kind is named twice, no symbol
+belongs to two builtins, and no symbol a builtin shares is another's own. -/
 structure Model (Sig : GProtocolSignature) where
-  /-- the equational builtins -/
+  /-- the builtins -/
   builtins : List (Model.Builtin Sig.toGTermSignature) := []
   /-- no kind of builtin is named twice -/
   builtins_nodup : (builtins.map (·.theory.kind)).Nodup := by decide
   /-- no symbol belongs to two builtins, or plays two roles in one -/
   symbols_nodup : (builtins.flatMap fun b => b.theory.symbols b.S).Nodup := by decide
+  /-- a shared symbol is no builtin's own symbol -/
+  shared_unowned : ∀ f ∈ builtins.flatMap (fun b => b.theory.sharedSymbols b.S),
+    f ∉ builtins.flatMap (fun b => b.theory.symbols b.S) := by decide
   /-- the user's equations, as written -/
   userEquations : Equations Sig.toGTermSignature
   /-- the attacker's rules -/
