@@ -52,11 +52,8 @@ class BuiltinTheory (Symbols : GTermSignature → Type) where
   attackerRules {Sig : GProtocolSignature} :
     Symbols Sig.toGTermSignature → List (GLawfulProtocolRule Sig)
 
-/-- **A builtin of a model**, by its symbols: those of a theory that implements `BuiltinTheory`
-(Diffie–Hellman exponentiation, `diffie-hellman`; its additive form, `diffie-hellman-additive`;
-xor; multiset union; hashing, the encryptions, the signings and pairing).  What the builtin
-brings is the theory's: `b.theory.kind`, `b.theory.symbols b.S`, `b.theory.equations b.S` and
-`b.theory.attackerRules b.S`. -/
+/-- **A builtin of a model**: maps the symbols of a builtin theory to the model's function
+symbols (`S`). The builtin theory (`theory`) then provides meaning for these symbols. -/
 structure Model.Builtin (TSig : GTermSignature) where
   /-- the type of the theory's symbols -/
   {Symbols : GTermSignature → Type}
