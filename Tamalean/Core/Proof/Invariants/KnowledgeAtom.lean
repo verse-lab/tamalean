@@ -163,7 +163,7 @@ theorem eliminate_logged (hs : ProtocolSplit registry axioms ps thys unions)
     · -- `coerce`: `KD t` was known after `q` steps
       have hT : t = (dt[q]'hq).theory.normTerm ((dt[q]'hq).valuation ⟨0⟩) := by
         rw [GStep.conclusion, h] at hconcl
-        simpa [AttackerRules.coerce, GTermPattern.x, TextbookAttacker.x_id] using hconcl
+        simpa [AttackerRules.coerce, GTermPattern.x, GTermPattern.x_id] using hconcl
       have hKD : GFact.KD t ∈ s0 := by
         apply htrans.premise_avail
         rw [GStep.mem_premise, h]

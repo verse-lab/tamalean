@@ -25,13 +25,7 @@ namespace Tamalean.Spec
 
 namespace TextbookAttacker
 
-open GTermPattern (x y)
-
-/-- Shorthand for the first parameter of attacker rules, the metavariable of `x`. -/
-abbrev x_id : TermMetaId := ⟨0⟩
-
-/-- Shorthand for the second parameter of attacker rules, the metavariable of `y`. -/
-abbrev y_id : TermMetaId := ⟨1⟩
+open GTermPattern (x y x_id y_id)
 
 /-- `[] --[Fresh(~x)]-> [Fr(~x)]` — freshness generation.  The `isFresh` side condition is
 the sort of Tamarin's `~x`.

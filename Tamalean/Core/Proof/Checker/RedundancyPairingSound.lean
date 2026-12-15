@@ -123,16 +123,16 @@ include hc
 theorem coerce_mem_conclusion {f : GFact Sig} :
     f ∈ st.conclusion ↔ f = GFact.KU (coerceTerm st) := by
   rw [GStep.conclusion, hc]
-  simp [AttackerRules.coerce, GTermPattern.x, TextbookAttacker.x_id, evalT_KU, coerceTerm]
+  simp [AttackerRules.coerce, GTermPattern.x, GTermPattern.x_id, evalT_KU, coerceTerm]
 
 theorem coerce_mem_premise : GFact.KD (coerceTerm st) ∈ st.premise := by
   rw [GStep.premise, hc]
-  simp [AttackerRules.coerce, GTermPattern.x, TextbookAttacker.x_id, evalT_KD, coerceTerm]
+  simp [AttackerRules.coerce, GTermPattern.x, GTermPattern.x_id, evalT_KD, coerceTerm]
 
 theorem coerce_mem_premise_iff {f : GFact Sig} :
     f ∈ st.premise ↔ f = GFact.KD (coerceTerm st) := by
   rw [GStep.premise, hc]
-  simp [AttackerRules.coerce, GTermPattern.x, TextbookAttacker.x_id, evalT_KD, coerceTerm]
+  simp [AttackerRules.coerce, GTermPattern.x, GTermPattern.x_id, evalT_KD, coerceTerm]
 
 theorem coerce_label_isKU : ∀ a ∈ st.label, a.isKU = true := by
   intro a ha

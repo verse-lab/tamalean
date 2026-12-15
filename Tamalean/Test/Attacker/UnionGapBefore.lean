@@ -228,7 +228,7 @@ theorem secret_s_checker : secretFormula.Holds registry₀ := by
     | _ => simp [GActionPattern.evalT, GTheory.normAction_eq, GActionPattern.eval,
         GAction.mapTerms] at hev
   rw [GStep.label, hisend] at hmemK
-  simp [AttackerRules.isend, GTermPattern.x, TextbookAttacker.x_id, hthj, GActionPattern.evalT,
+  simp [AttackerRules.isend, GTermPattern.x, GTermPattern.x_id, hthj, GActionPattern.evalT,
     GTheory.normAction_eq, GActionPattern.eval, GAction.mapTerms] at hmemK
   have hKU : GFact.KU (N s) ∈ (dt[j]'hj).premise := by
     rw [GStep.mem_premise, hisend]

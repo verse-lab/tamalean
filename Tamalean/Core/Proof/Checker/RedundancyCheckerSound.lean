@@ -1450,7 +1450,7 @@ theorem coerceAtSlot_holds {registry : GRuleRegistry Sig} [RegistryCarrier regis
     · -- the step is a `coerce`, whose one action is the `KU` of its parameter
       refine ⟨hj, h, fun x hx => ?_⟩
       rw [Node.ofSubst_σ (lr := AttackerRules.coerce Sig) hx]
-      have hx' : x = TextbookAttacker.x_id := by
+      have hx' : x = GTermPattern.x_id := by
         simpa [Node.ofSubst, AttackerRules.coerce] using hx
       subst hx'
       obtain ⟨ap, hap, hev⟩ := GStep.mem_label.mp hlj

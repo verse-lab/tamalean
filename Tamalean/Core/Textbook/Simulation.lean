@@ -215,10 +215,10 @@ theorem simulate_recv (hok : Ok registry E) {sT sT' sF : GState Sig} {v : Sig.Te
     (hrel : Rel (toSplit Sig) sT sF) :
     ∃ blk sF', GSteps registry.withDestructorConstructions sF blk sF' ∧
       Rel (toSplit Sig) sT' sF' ∧
-      GFact.KD (registry.theory.normTerm (v TextbookAttacker.x_id)) ∈ sF'.persistent ∧
+      GFact.KD (registry.theory.normTerm (v GTermPattern.x_id)) ∈ sF'.persistent ∧
       blk.kuFreeLabels = GDetailedTrace.kuFreeLabels [⟨recv Sig, v, registry.theory⟩] := by
   set T := registry.theory
-  set t := T.normTerm (v TextbookAttacker.x_id)
+  set t := T.normTerm (v GTermPattern.x_id)
   have hfull : ∀ lr ∈ registry.rules, lr ∈ registry.withDestructorConstructions.rules :=
     fun _ h => registry.mem_withDestructorConstructions h
   have hprem : (⟨recv Sig, v, T⟩ : GStep Sig).premise = {GFact.Out t} := by

@@ -43,15 +43,24 @@ inductive GTermPattern (TSig : GTermSignature) where
 
 namespace GTermPattern
 
+/-- The metavariable of `x`, `?0`. -/
+abbrev x_id : TermMetaId := ⟨0⟩
+
+/-- The metavariable of `y`, `?1`. -/
+abbrev y_id : TermMetaId := ⟨1⟩
+
+/-- The metavariable of `z`, `?2`. -/
+abbrev z_id : TermMetaId := ⟨2⟩
+
 /-- The pattern variable `x`, the metavariable `?0`.  The theories' equations and the attacker's
 rules are written in `x`, `y` (`?1`) and `z` (`?2`). -/
-abbrev x {TSig : GTermSignature} : GTermPattern TSig := .metaVar ⟨0⟩
+abbrev x {TSig : GTermSignature} : GTermPattern TSig := .metaVar x_id
 
 /-- The pattern variable `y`, the metavariable `?1`. -/
-abbrev y {TSig : GTermSignature} : GTermPattern TSig := .metaVar ⟨1⟩
+abbrev y {TSig : GTermSignature} : GTermPattern TSig := .metaVar y_id
 
 /-- The pattern variable `z`, the metavariable `?2`. -/
-abbrev z {TSig : GTermSignature} : GTermPattern TSig := .metaVar ⟨2⟩
+abbrev z {TSig : GTermSignature} : GTermPattern TSig := .metaVar z_id
 
 mutual
 
