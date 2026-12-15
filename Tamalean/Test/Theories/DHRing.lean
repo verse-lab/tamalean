@@ -18,7 +18,7 @@ open Tamalean.Spec
 namespace Tamalean.Test.Theories.DHRing
 
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Theories.DHRing
-open Tamalean.Spec.Theories.DHRing
+open Tamalean.Spec.Theories.DHModule.DHRing
 
 /-- The seven symbols, and a hash. -/
 inductive DHRFun where

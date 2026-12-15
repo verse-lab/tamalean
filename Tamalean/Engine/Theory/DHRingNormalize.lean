@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Theory.ExpRingNormalize
-public import Tamalean.Spec.Model.Theories.DHRing
+public import Tamalean.Spec.Model.Theories.DHModule
 
 @[expose] public section
 
@@ -54,17 +54,17 @@ Structural recursion only, so the kernel evaluates `dhrNorm` under `decide`.  Th
 `Tamalean/Theories/DHRing/`.
 -/
 
-namespace Tamalean.Spec.Theories.DHRing
+namespace Tamalean.Spec.Theories.DHModule.DHRing
 
 /-- **The theory**: AC for `add` and `mult`, then the eight rules. -/
 def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   AC.equations S.add ++ AC.equations S.mult ++ eqsWithoutAC S
 
-end Tamalean.Spec.Theories.DHRing
+end Tamalean.Spec.Theories.DHModule.DHRing
 
 namespace Tamalean.Theories.DHRing
 
-open Tamalean.Spec.Theories.DHRing
+open Tamalean.Spec.Theories.DHModule.DHRing
 open Tamalean.Core Tamalean.Core.Normalization
 
 variable {TSig : GTermSignature}

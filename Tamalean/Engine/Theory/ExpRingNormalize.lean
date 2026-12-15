@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Theory.DHGroupNormalize
-public import Tamalean.Spec.Model.Theories.ExpRing
+public import Tamalean.Spec.Model.Theories.DHModule
 
 @[expose] public section
 
@@ -52,17 +52,17 @@ Structural recursion only (`gflat`, `List.flatMap`, `List.map`, `insertAll`, `ca
 `Tamalean/Theories/ExpRing/`.
 -/
 
-namespace Tamalean.Spec.Theories.ExpRing
+namespace Tamalean.Spec.Theories.DHModule.ExpRing
 
 /-- **The exponent ring theory**: AC for `add`, AC for `mult`, then the four rules. -/
 def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   AC.equations S.add ++ AC.equations S.mult ++ eqsWithoutAC S
 
-end Tamalean.Spec.Theories.ExpRing
+end Tamalean.Spec.Theories.DHModule.ExpRing
 
 namespace Tamalean.Theories.ExpRing
 
-open Tamalean.Spec.Theories.ExpRing
+open Tamalean.Spec.Theories.DHModule.ExpRing
 open Tamalean.Core Tamalean.Core.Normalization
 open Tamalean.Theories.DHGroup (SBag gflat gNF gmul ginv)
 open Tamalean.Theories.DHMonoid (mulN)

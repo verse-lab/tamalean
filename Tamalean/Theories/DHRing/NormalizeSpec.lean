@@ -26,7 +26,7 @@ symbols alone.  The three conditions:
 
 namespace Tamalean.Theories.DHRing
 
-open Tamalean.Spec.Theories.DHRing
+open Tamalean.Spec.Theories.DHModule.DHRing
 open Tamalean.Core.Normalization
 
 variable {TSig : GTermSignature}
