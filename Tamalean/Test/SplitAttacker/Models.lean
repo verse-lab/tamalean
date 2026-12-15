@@ -108,7 +108,7 @@ section LAK06
 open Tamalean.Examples.Xor.LAK06
 
 def M3 : DYModel protocolSig where
-  builtins := [⟨(⟨.xor, .zero, rfl⟩ : Theories.Xor.Symbols protocolSig.toGTermSignature)⟩]
+  builtins := [⟨theorySymbols⟩]
   userEquations := axioms.map (SplitAttacker.eqOf ·.rule)
   protocolRules := registry.protocolRules
   protocol := by decide +kernel
