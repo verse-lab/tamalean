@@ -70,9 +70,8 @@ def secretFormula : TraceFormula protocolSig :=
   .allM .msg ⟨0⟩ (.allT ⟨0⟩ (.imp (.action (.ProtoAction .Secret [.metaVar ⟨0⟩]) ⟨0⟩)
     (.neg (.exT ⟨1⟩ (.action (.K (.metaVar ⟨0⟩)) ⟨1⟩)))))
 
-/-- The reader states it against the textbook attacker of the model. -/
-example : Lemmas.secret_s =
-    ModuloTheory.Holds registry.textbook secretFormula := rfl
+/-- The reader states it as the model's statement, against the textbook attacker. -/
+example : Lemmas.secret_s = model.Holds secretFormula := rfl
 
 /-! ## The invariant -/
 
@@ -250,10 +249,10 @@ theorem secret_s_before : ModuloTheory.Holds registry₀ secretFormula :=
   ModuloTheory.holds_of_checker registry₀ secret_s_checker
 
 /-- With the rule it is false (`UnionGap.secret_s_attack`): against the model's textbook attacker,
-as the reader states it, and so against the model's attacker, by the bridge. -/
+as the reader states it, and so against the model's attacker, by the bridges. -/
 example : ¬ ModuloTheory.Holds registry secretFormula := fun h =>
-  secret_s_attack ((TextbookAttacker.holds_iff (by decide)).mpr
-    ((ModuloTheory.holds_iff registry _).mp h))
+  secret_s_attack <| (model_holds_iff (by decide +kernel)).mpr <|
+    (TextbookAttacker.holds_iff (by decide)).mpr ((ModuloTheory.holds_iff registry _).mp h)
 
 /--
 info: 'Tamalean.Test.Attacker.UnionGap.Before.secret_s_before' depends on axioms: [propext, Classical.choice, Quot.sound]

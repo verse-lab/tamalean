@@ -48,12 +48,14 @@ that source with its union (`emitExposureSources`).  Every model that
 meets them also
 gets the requirements of the bridge from its textbook attacker, decided by the kernel, as the
 instance the tactics find (`emitTextbook`: a `TextbookRequirements` instance); any other gets the
-reason as a `TextbookDiagnostic` instance.  Last, it records the symbol tables of the registry and
+reason as a `TextbookDiagnostic` instance.  Then the model's bridges (`emitModelBridges`:
+`model_holds_iff`, `model_sat_iff`), and last, it records the symbol tables of the registry and
 the facts every leaf over its criteria gets (`record_registry`), so that the tactics evaluate them
-once per model and not once per goal.  The model's lemmas are stated against the textbook
-attacker, by `tamarinProperty` and by the `.spthy` reader (`ModuloTheory.Holds registry.textbook
-φ`), and the tactics take them to the registry's attacker through the bridge, with these
-requirements.
+once per model and not once per goal.  The model's lemmas are its statements, against the textbook
+attacker, by `tamarinProperty` and by the `.spthy` reader (`model.Holds φ`, `model.Sat φ`).  The
+tactics take them to the textbook registry through the model's bridges (`ModuloTheory.Holds
+registry.textbook φ`), and from there to the registry's attacker through the bridge from the
+textbook attacker, with these requirements.
 
 Surface conventions:
 * public constants use Tamarin single quotes — `'g'`, `'alice'` — or Lean double quotes; as in
@@ -1354,6 +1356,32 @@ def unionProofs (theory : Option String) (rtheory : String) (ground : Bool := fa
           s!"({layered}).carrier\n      \
             (Tamalean.Core.RTheory.unionRoots {rtheory} (by decide +kernel) _)")
   | _ => none
+
+/-- **The model's bridges**, after its registry: the theorems that take a lemma of the model
+(`model.Holds φ`, `model.Sat ψ`) to the statement the tactics prove, over the textbook registry of
+its split registry (`registry.textbook`), under the model's restrictions (`HoldsUnder`,
+`SatUnder`) where the theory has any, for a closed formula.  They are
+`SplitAttacker.holds_iff` and `sat_iff` (or their forms without restrictions) at the model:
+its builtins' attacker rules take its unions apart (`model_takesUnionsApart`, by `rfl`) and its
+restrictions are closed (by the kernel).  The tactics rewrite a lemma of the model with them first
+(`ModelBridge.lean`). -/
+def emitModelBridges (restricted : Bool) : CommandElabM Unit := do
+  emitCmd ("theorem model_takesUnionsApart : " ++
+    "Tamalean.Core.SplitAttacker.TakesUnionsApart model := rfl")
+  let (holds, sat, bridge, hyp) := if restricted then
+      ("Tamalean.Core.ModuloTheory.HoldsUnder (Tamalean.Core.GRuleRegistry.textbook registry) \
+          restrictions",
+        "Tamalean.Core.ModuloTheory.SatUnder (Tamalean.Core.GRuleRegistry.textbook registry) \
+          restrictions", "", "(by decide +kernel)")
+    else ("Tamalean.Core.ModuloTheory.Holds (Tamalean.Core.GRuleRegistry.textbook registry)",
+      "Tamalean.Core.ModuloTheory.Sat (Tamalean.Core.GRuleRegistry.textbook registry)",
+      "_of_nil", "rfl")
+  for (name, stmt, lhs, thm) in [("model_holds_iff", holds, "Holds", "holds_iff"),
+      ("model_sat_iff", sat, "Sat", "sat_iff")] do
+    emitCmd (s!"theorem {name} \{φ : Tamalean.Spec.TraceFormula protocolSig}\n" ++
+      "    (hφ : (φ.toNNF true).closed = true) :\n" ++
+      s!"    model.{lhs} φ ↔ {stmt} φ :=\n" ++
+      s!"  Tamalean.Core.SplitAttacker.{thm}{bridge} model model_takesUnionsApart {hyp} hφ")
 
 /-- The proof of the construction laws (`GTheory.ConstructionLaws`) that fresh names' requirements
 take, for a structural carrier: a model without an equational builtin or ground equations.  Over
@@ -2736,7 +2764,7 @@ The ground equations are neither destructors nor `axioms` (so they give no destr
 their symbols keep their construction rules, as in Tamarin.  Every side condition of the layer is
 re-checked by `decide`. -/
 def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
-    (ruleNames : String) : CommandElabM Unit := do
+    (ruleNames : String) (restricted : Bool) : CommandElabM Unit := do
   for (_, axDef) in groundDefs do emitCmd axDef
   emitCmd ("def groundRules : GroundRules protocolSig.toGTermSignature where\n" ++
     "  rules := [" ++ String.intercalate ", " (groundDefs.toList.map (·.1)) ++ "]\n" ++
@@ -2792,6 +2820,8 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
   -- The requirements of the bridge from the textbook attacker, over the carrier with the ground
   -- equations.
   emitTextbook "registry" tables.theory (ground := true)
+  -- The model's bridges, from its lemmas to the statements the tactics prove.
+  emitModelBridges restricted
   -- The symbol tables and the leaf facts, evaluated once for the tactics.
   emitCmd "record_registry registry"
 
@@ -2962,7 +2992,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
   emitModel tables.theory written ruleNames restricted
   -- A model with ground equations takes its own path (`emitGroundModel`).
   unless groundDefs.isEmpty do
-    emitGroundModel tables groundDefs ruleNames
+    emitGroundModel tables groundDefs ruleNames restricted
     emitCmd s!"end {nm}"
     return tables
   let (base, composable) := builtinRTheory tables.theory
@@ -3014,6 +3044,8 @@ def elabTheory (nm : Name) (items : Array Syntax)
     emitExposureSources "registry" (unionSymbolsName tables) proofs carrier
   -- The requirements of the bridge from its textbook attacker, for the tactics.
   emitTextbook "registry" tables.theory (ground := false)
+  -- The model's bridges, from its lemmas to the statements the tactics prove.
+  emitModelBridges restricted
   -- The registry's symbol tables and leaf facts, evaluated once for the tactics.
   emitCmd "record_registry registry"
   emitCmd s!"end {nm}"

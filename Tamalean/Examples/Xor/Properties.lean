@@ -26,13 +26,13 @@ One `def … : Prop` per `lemma` of `LAK06.spthy`, in source order, each the ups
 as written.  `Lemmas.lean` proves the first three, and the **negation** of the fourth, which
 Tamarin falsifies.
 
-The trace lemmas are `tamarinProperty`s, i.e.
-`ModuloTheory.Holds registry.textbook φ`: statements against the textbook
+The trace lemmas are `tamarinProperty`s, i.e. the model's statements
+`model.Holds φ`: statements against the textbook
 attacker, which applies every function symbol, destructors included (here the two pair
 projections), and over equivalence classes modulo the model's equations (xor
 and the two pair projections), in which no normalizer appears.  `executable` is an exists-trace
 lemma with a message universal nested under `&`, which the property DSL cannot express.  So it
-is built as a `TraceFormula` by hand and stated with `ModuloTheory.Sat`, the exists-trace
+is built as a `TraceFormula` by hand and stated with `model.Sat`, the exists-trace
 statement against the same attacker and modulo the same equations.
 
 Lexical correspondence of the property DSL: `'T'` is `"T"`, and Tamarin's `<'T','R',t>` is
@@ -109,7 +109,7 @@ theorem attack_needs_xor :
   & (All x #i1 #i2. OnlyOnce(x)@i1 & OnlyOnce(x)@i2 ==> #i1 = #i2)"`,
 modulo the model's equations. -/
 @[expose] def executable : Prop :=
-  ModuloTheory.Sat registry.textbook executableFormula
+  model.Sat executableFormula
 
 /-- `lemma helpingSecrecy[reuse]: "All k #i. Create(k)@i ==> not(Ex #j. K(k)@j)"`. -/
 @[expose] def helpingSecrecy : Prop :=
@@ -127,7 +127,7 @@ abbrev noninjectiveagreementTAGFormula : TraceFormula protocolSig :=
 /-- `lemma noninjectiveagreementTAG[use_induction]:
   "All t #i. Commit(<'T','R',t>) @i ==> (Ex #j. Running(<'T','R',t>) @j)"`. -/
 @[expose] def noninjectiveagreementTAG : Prop :=
-  ModuloTheory.Holds registry.textbook noninjectiveagreementTAGFormula
+  model.Holds noninjectiveagreementTAGFormula
 
 /-- `lemma noninjectiveagreementREADER[use_induction]:
   "All t #i. Commit(<'R','T',t>) @i ==> (Ex #j. Running(<'R','T',t>) @j)"`, the property as

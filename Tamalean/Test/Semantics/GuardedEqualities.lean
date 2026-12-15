@@ -583,13 +583,15 @@ The property DSL applies Tamarin's rule to a lemma's `All` prefix (`checkGuarded
 the reader's tests state by name, over every trace or exists-trace, is time-guarded in the
 bridges' sense.  (A lemma that mentions `KU` is still not bridgeable.) -/
 
-/-- The formula of a statement `ModuloTheory.Holds registry φ` or `ModuloTheory.Sat registry φ`,
-or their negations, looking through definitions. -/
+/-- The formula of a statement `ModuloTheory.Holds registry φ` or `ModuloTheory.Sat registry φ`, or
+of a lemma of a model (`model.Holds φ`, `model.Sat φ`), or their negations, looking through
+definitions. -/
 private meta partial def statementFormula? (e : Lean.Expr) : Lean.MetaM (Option Lean.Expr) := do
   let e ← Lean.instantiateMVars e
   if e.hasLooseBVars then return none
   if e.isAppOfArity ``Not 1 then return ← statementFormula? e.appArg!
-  if e.isAppOfArity ``ModuloTheory.Holds 4 || e.isAppOfArity ``ModuloTheory.Sat 4 then
+  if e.isAppOfArity ``ModuloTheory.Holds 4 || e.isAppOfArity ``ModuloTheory.Sat 4 ||
+      e.isAppOfArity ``Model.Holds 3 || e.isAppOfArity ``Model.Sat 3 then
     return some e.appArg!
   match ← Lean.Meta.unfoldDefinition? e with
   | some e' => statementFormula? e'

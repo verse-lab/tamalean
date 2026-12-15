@@ -74,8 +74,9 @@ open Tamalean.Core Tamalean.Examples.DH.Dh
 theorem exec : Lemmas.exec := by
   certify 52
 
-/-- `exec`, unfolded: a valid trace of the textbook attacker modulo `dhE` in which the class of
-`Commit('R', 'I', <a, <b, k>>)` occurs at `i` and that of `Commit('I', 'R', <a, <b, k>>)` at `j`. -/
+/-- `exec`, taken to the textbook attacker by the model's bridge and unfolded: a valid trace of
+the textbook attacker modulo `dhE` in which the class of `Commit('R', 'I', <a, <b, k>>)` occurs
+at `i` and that of `Commit('I', 'R', <a, <b, k>>)` at `j`. -/
 theorem exec_unfolded :
     existsTraceE registry.textbook.rules Modulo.dhE fun dt =>
       ∃ (i j : Nat) (a b k : protocolSig.GTerm),
@@ -87,7 +88,8 @@ theorem exec_unfolded :
           (Quot.mk (GAction.EqModE (Sig := protocolSig) Modulo.dhE)
             (.ProtoAction .Commit
               [.const "I", .const "R", .func .pair [a, .func .pair [b, k]]])) j := by
-  obtain ⟨dt, htr, hfu, i, j, a, -, b, -, k, -, hi, hj⟩ := exec
+  obtain ⟨dt, htr, hfu, i, j, a, -, b, -, k, -, hi, hj⟩ :=
+    (model_sat_iff (by decide +kernel)).mp exec
   exact ⟨dt, htr, hfu, i, j, a, b, k, hi, hj⟩
 
 /-- **`lemma ni_agreement_init`**:

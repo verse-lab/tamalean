@@ -25,8 +25,15 @@ theorem running_implies_fresh :
 rule logs and which has no spelling in this DSL.)
 
 The statement it elaborates to is the property **against the textbook attacker, modulo the
-registry's equational theory** — `ModuloTheory.Holds registry.textbook φ`, where `φ` is the
-surface property reflected as a `TraceFormula`.
+registry's equational theory**, where `φ` is the surface property reflected as a
+`TraceFormula`.  Where `registry` is the registry of a model the frontend generated
+(`NAME.registry`, next to `NAME.model`) and the model has no restrictions, it is the model's
+statement, `NAME.model.Holds φ` (`Tamalean/Spec/Statements.lean`), which the tactics take through
+the model's bridge (`NAME.model_holds_iff`) to `ModuloTheory.Holds registry.textbook φ`, the same
+statement.  For a model with restrictions, and for any other registry (a registry written by
+hand), it is `ModuloTheory.Holds registry.textbook φ` itself: over every trace, the restrictions
+left out, as a test that a lemma needs them states it.  The model's statement under its
+restrictions is `model.Holds (tamarinFormula …)`, as the `.spthy` reader states a lemma.
 
 * **The textbook attacker** is the attacker of the message deduction rules of Tamarin's
   publications: one knowledge fact `K`, and rules that receive and send messages, know public
@@ -625,9 +632,25 @@ open Lean.Elab Lean.Elab.Term Lean.Meta in
         (`ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`), or over every trace of \
         the registry's attacker (`ModuloTheory.Holds registry (tamarinFormula …)`)"
     let φ ← liftMacroM <| buildFormula vars times hyp conseq
-    let stx ← `($(mkCIdent `Tamalean.Core.ModuloTheory.Holds)
-        ($(mkCIdent `Tamalean.Core.GRuleRegistry.textbook)
-          $(mkIdent `registry)) $φ)
+    -- the model's statement, where `registry` is the registry of a model the frontend generated
+    -- (`NAME.registry`, next to `NAME.model`) and the model has no restrictions; else the
+    -- statement over the textbook registry, over every trace
+    let env ← getEnv
+    let model? ← try
+        let reg ← instantiateMVars (← withoutErrToSorry (elabTerm (mkIdent `registry) none))
+        let some m := reg.constName?.bind fun n =>
+            let m := n.getPrefix ++ `model
+            if n.getString! == "registry" && env.contains m then some m else none
+          | pure none
+        let rs ← withoutErrToSorry <| elabTerm (← `($(mkCIdent m).restrictions)) none
+        pure <| if (← whnf (← instantiateMVars rs)).isAppOf ``List.nil then some m else none
+      catch _ => pure none
+    let stx ← match model? with
+      | some m => `($(mkCIdent `Tamalean.Spec.Model.Holds)
+          ($(mkCIdent `Tamalean.Spec.DYModel.toModel) $(mkCIdent m)) $φ)
+      | none => `($(mkCIdent `Tamalean.Core.ModuloTheory.Holds)
+          ($(mkCIdent `Tamalean.Core.GRuleRegistry.textbook)
+            $(mkIdent `registry)) $φ)
     let e ← elabTerm stx expectedType?
     let apps ← liftMacroM <| tamApps (mkNullNode #[hyp.raw, conseq.raw])
     unless apps.isEmpty do

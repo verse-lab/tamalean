@@ -63,7 +63,8 @@ theorem ms_key_secret_full :
     ModuloTheory.Holds registry.withDestructorConstructions (formula_of% key_secret) :=
   ModuloTheory.holds_withDestructorConstructions_of_holds msRequirements (by decide)
     ((ModuloTheory.holds_iff _ _).mpr
-      (TextbookAttacker.holds_of_holds (by decide) key_secret))
+      (TextbookAttacker.holds_of_holds (by decide)
+        ((model_holds_iff (by decide +kernel)).mp key_secret)))
 
 /-- A name sent only inside a hashed multiset is secret against the split attacker with destructor
 constructions. -/
@@ -71,7 +72,8 @@ theorem ms_hashed_secret_full :
     ModuloTheory.Holds registry.withDestructorConstructions (formula_of% hashed_secret) :=
   ModuloTheory.holds_withDestructorConstructions_of_holds msRequirements (by decide)
     ((ModuloTheory.holds_iff _ _).mpr
-      (TextbookAttacker.holds_of_holds (by decide) hashed_secret))
+      (TextbookAttacker.holds_of_holds (by decide)
+        ((model_holds_iff (by decide +kernel)).mp hashed_secret)))
 
 /-- A model over multiset union with a ground equation meets the requirements too: the ground
 layer over the union's, with the ground equations in it (`GTheory.destructorNormal_addGround_theory`). -/

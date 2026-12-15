@@ -238,6 +238,8 @@ non-redundant traces as `certify` enters it, or over every trace (`seed_of_lemma
 `certify_all_traces` does. -/
 elab "seed_of_lemma" all:(&" all")? : tactic => do
   let overEveryTrace := all.isSome
+  -- a lemma of a model, through its bridge, as `certify` takes it
+  Tamalean.Engine.Tactics.ModelBridge.bridgeGoal "seed_of_lemma"
   let gc ← checkerGoal "seed_of_lemma" overEveryTrace (← getMainGoal)
   let ofLemma? ← seedOfStatement? (← gc.getType)
   let (fvars, hAnd, g2) ← enterCheckerStatement gc (nonRedundant := !overEveryTrace)

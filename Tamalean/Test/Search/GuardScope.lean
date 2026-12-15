@@ -40,7 +40,7 @@ namespace GuardMult
 
 /-- The trace formula a lemma's proposition holds of. -/
 abbrev holdsFormula (φ : TraceFormula protocolSig) {P : Prop}
-    (_ : P = ModuloTheory.Holds registry.textbook φ) :
+    (_ : P = model.Holds φ) :
     TraceFormula protocolSig :=
   φ
 

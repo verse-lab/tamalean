@@ -52,7 +52,7 @@ theorem registerUnique :
 set_option tamalean.check "native" in
 /-- A run can finish: the trace `certify` builds, checked by compiled code. -/
 theorem finishReachable :
-    ModuloTheory.Sat registry.textbook
+    model.Sat
       (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := by
   certify
 

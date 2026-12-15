@@ -534,9 +534,13 @@ over xor, over Diffie-Hellman and over the module meet them, with or without gro
 (`TraceFormula.holds_withDestructorConstructions_iff`). The frontend proves these requirements
 for a model as a field of its `TextbookRequirements`; no lemma is stated on this step.
 
-**Lemmas are stated against the textbook attacker.** `tamarinProperty` and the `.spthy` reader
-give `ModuloTheory.Holds registry.textbook φ` (`ModuloTheory.Sat` for an exists-trace lemma,
-`HoldsUnder` and `SatUnder` under restrictions). `certify`, `certify_all_traces`, `check`,
+**Lemmas are stated against the textbook attacker.** The `.spthy` reader gives the model's
+statement `model.Holds φ` (`model.Sat ψ` for an exists-trace lemma; the model holds its
+restrictions), and so does `tamarinProperty` for a model without restrictions; the tactics take it
+through the model's bridge (`model_holds_iff`, for a closed formula) to
+`ModuloTheory.Holds registry.textbook φ` (`ModuloTheory.Sat`, and `HoldsUnder` and `SatUnder`
+under restrictions), which `tamarinProperty` gives for any other registry or a model with
+restrictions. `certify`, `certify_all_traces`, `check`,
 `check_open_partial`, `refute_enter` and the step tactics cross the bridge to the middle layer first
 (`TextbookAttacker.holds_iff`) and go on against the registry's attacker (§8), so a proof script
 is unchanged. The kernel decides the side condition when the goal is entered. A lemma the bridge
@@ -1680,8 +1684,8 @@ conditions (below), and the registry's attacker has no construction rule for a d
 no theorem relates a model's non-redundant traces to Tamarin's normal dependency graphs.
 
 **How lemmas are read.** A lemma written with `tamarinProperty` or read from a `.spthy` file is,
-unless it mentions `KU` or `KD`, stated over every trace of the textbook attacker
-(`ModuloTheory.Holds registry.textbook φ`, §3); one written against the registry's attacker, over
+unless it mentions `KU` or `KD`, stated over every trace of the textbook attacker (the model's
+statement `model.Holds φ`, or `ModuloTheory.Holds registry.textbook φ`, §3); one written against the registry's attacker, over
 every trace of that attacker. For a *bridgeable* formula (`TraceFormula.bridgeableB`: no `KU`
 action, every time quantifier guarded, closed) this is Tamarin's reading: a redundancy elimination
 only adds and drops `KU` labels and silent steps, which such a formula cannot see (Tamarin's

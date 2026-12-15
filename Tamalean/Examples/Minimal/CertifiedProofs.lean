@@ -24,10 +24,11 @@ re-derives and checks every step with `checkPlanR`.  A plan is untrusted data, s
 a wrong one cannot yield a theorem, only a failure.
 
 The lemmas are stated against the textbook attacker, which applies every function symbol,
-destructors included (`tamarinProperty`: `ModuloTheory.Holds registry.textbook φ`).  `certify`
-searches and checks over the non-redundant traces of the registry's attacker, and takes a lemma
-there through the bridge from the textbook attacker to them (`TextbookAttacker.holds_iff`, then
-from every trace to the non-redundant ones).
+destructors included (`tamarinProperty`: the model's statement `model.Holds φ`).  `certify` takes
+it through the model's bridge to `ModuloTheory.Holds registry.textbook φ`, searches and checks
+over the non-redundant traces of the registry's attacker, and takes a lemma there through the
+bridge from the textbook attacker to them (`TextbookAttacker.holds_iff`, then from every trace to
+the non-redundant ones).
 
 The three lemmas on the attacker's knowledge at the end mention `KU`, the action of the steps
 that conclude the attacker's knowledge fact, which the bridge does not take: the textbook attacker
@@ -181,7 +182,7 @@ emits for it).  The witness is the trace `certify` builds against the registry's
 bridge one way takes to the textbook attacker: key registration, both session setups, the two
 messages, each relayed by the attacker, and the initiator's `Finish`. -/
 theorem executable :
-    ModuloTheory.Sat registry.textbook
+    model.Sat
       (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := by
   certify
 

@@ -74,12 +74,12 @@ theorem first_message_exec : Lemmas.first_message_exec := by
 /-- `loop_induction_resp`, ready to be seeded, as Tamarin reuses it in the lemmas after it
 (`[reuse]`). -/
 def loopResp : ReusableLemma registry := ReusableLemma.ofTextbook
-  (show ModuloTheory.Holds registry.textbook _ from loop_induction_resp)
+  ((model_holds_iff (by decide +kernel)).mp loop_induction_resp)
 
 /-- `loop_induction_init`, ready to be seeded, as Tamarin reuses it in the lemmas after it
 (`[reuse]`). -/
 def loopInit : ReusableLemma registry := ReusableLemma.ofTextbook
-  (show ModuloTheory.Holds registry.textbook _ from loop_induction_init)
+  ((model_holds_iff (by decide +kernel)).mp loop_induction_init)
 
 /-- The lemmas the three security lemmas reuse, as the reader lists them: the two loop lemmas, in
 the order of the file. -/

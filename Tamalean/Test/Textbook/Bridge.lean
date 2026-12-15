@@ -427,10 +427,10 @@ example : TextbookAttacker.UnionLaws registry :=
         (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
         (RTheory.ofAC_unionAt_of_not_opaque _) }⟩
 
-/-- **`secret_s` does not hold against the textbook attacker.** -/
+/-- **`secret_s` does not hold against the textbook attacker**, by the model's bridge. -/
 theorem secret_s_not_textbook :
     ¬ ModuloTheory.Holds registry.textbook (formula_of% Lemmas.secret_s) :=
-  secret_s_attack
+  fun h => secret_s_attack ((model_holds_iff (by decide +kernel)).mpr h)
 
 end UnionGap
 

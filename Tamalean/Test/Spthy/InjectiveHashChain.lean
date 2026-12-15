@@ -54,7 +54,7 @@ theorem loop_start : Lemmas.Loop_Start := by
   certify by_induction ranked_by (.tamarinSmart registry)
 
 def loopStart : ReusableLemma registry := ReusableLemma.ofTextbook
-  (show ModuloTheory.Holds registry.textbook _ from loop_start)
+  ((model_holds_iff (by decide +kernel)).mp loop_start)
 
 set_option tamalean.certifyStats true in
 /--
@@ -67,7 +67,7 @@ theorem loop_success_ord : Lemmas.Loop_Success_ord := by
   certify by_induction with [loopStart] ranked_by (.tamarinSmart registry)
 
 def loopSuccessOrd : ReusableLemma registry := ReusableLemma.ofTextbook
-  (show ModuloTheory.Holds registry.textbook _ from loop_success_ord)
+  ((model_holds_iff (by decide +kernel)).mp loop_success_ord)
 
 set_option tamalean.certifyStats true in
 /--
@@ -92,7 +92,7 @@ theorem helper_loop_and_success : Lemmas.Helper_Loop_and_success := by
   certify by_induction with [loopStart, loopSuccessOrd] ranked_by (.tamarinSmart registry)
 
 def helperLoop : ReusableLemma registry := ReusableLemma.ofTextbook
-  (show ModuloTheory.Holds registry.textbook _ from helper_loop_and_success)
+  ((model_holds_iff (by decide +kernel)).mp helper_loop_and_success)
 
 set_option tamalean.certifyStats true in
 /--
@@ -116,7 +116,7 @@ theorem helper_success_charn : Lemmas.Helper_Success_charn := by
     ranked_by (.tamarinSmart registry)
 
 def helperSuccess : ReusableLemma registry := ReusableLemma.ofTextbook
-  (show ModuloTheory.Holds registry.textbook _ from helper_success_charn)
+  ((model_holds_iff (by decide +kernel)).mp helper_success_charn)
 
 set_option tamalean.certifyStats true in
 /--

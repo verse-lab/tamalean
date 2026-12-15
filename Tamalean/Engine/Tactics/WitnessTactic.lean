@@ -1,8 +1,10 @@
 module
 
 public import Tamalean.Engine.Tactics.RefutationTactic
+public import Tamalean.Engine.Tactics.ModelBridge
 public import Tamalean.Engine.Search.WitnessDiagnosis
 public meta import Tamalean.Engine.Tactics.RefutationTactic
+public meta import Tamalean.Engine.Tactics.ModelBridge
 public meta import Tamalean.Engine.Search.WitnessDiagnosis
 
 /-!
@@ -420,7 +422,9 @@ syntax (name := witnessStx) "witness " term : tactic
 
 @[tactic witnessStx] def evalWitness : Tactic := fun stx => do
   match stx with
-  | `(tactic| witness $w) => witnessCore w
+  | `(tactic| witness $w) => do
+      Tamalean.Engine.Tactics.ModelBridge.bridgeGoal "witness"
+      witnessCore w
   | _ => throwUnsupportedSyntax
 
 end Tamalean.Core.Witness.Tactic

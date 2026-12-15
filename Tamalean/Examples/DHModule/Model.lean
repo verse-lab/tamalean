@@ -50,8 +50,9 @@ cannot load it.
   evidence (`registryNormalConstruction`), which the frontend declares for the bridge alone.
 
 **The statements** (`Dh.Lemmas`) are the file's lemmas as the reader states them: against the
-textbook attacker, over every trace, modulo every equation of the model
-(`ModuloTheory.Holds registry.textbook φ`, `ModuloTheory.Sat registry.textbook φ`), with the
+textbook attacker, over every trace, modulo every equation of the model (the model's statements
+`model.Holds φ` and `model.Sat φ`, which the tactics take through the model's bridge to
+`ModuloTheory.Holds registry.textbook φ` and `ModuloTheory.Sat registry.textbook φ`), with the
 formulas written in Tamarin's syntax (`tamarinFormula`) and the grouping of `|` made explicit;
 `types`, which mentions `KU`, against the registry's attacker (`ModuloTheory.Holds registry φ`).
 All are proved: `types` by `refute_enter` and the step tactics (`Types.lean`), the others by
@@ -186,8 +187,9 @@ example : registry_headTable.map (·.target) = [.head .sign, .head .pk, .head .f
 
 /-! ## The lemmas
 
-The seven lemmas of `dh.spthy`, over every trace, modulo `dhmE`: against the textbook attacker,
-but `types`, which mentions `KU`, against the registry's attacker. -/
+The seven lemmas of `dh.spthy`, over every trace, modulo `dhmE`: the model's statements
+(`model.Holds`, `model.Sat`), against the textbook attacker, but `types`, which mentions `KU`,
+against the registry's attacker. -/
 
 namespace Lemmas
 
@@ -213,7 +215,7 @@ abbrev execFormula : TraceFormula protocolSig :=
     (.action (.ProtoAction .Commit [.const "I", .const "R",
       .func .pair [.metaVar ⟨0⟩, .func .pair [.metaVar ⟨1⟩, .metaVar ⟨2⟩]]]) ⟨1⟩)
 
-abbrev exec : Prop := ModuloTheory.Sat registry.textbook execFormula
+abbrev exec : Prop := model.Sat execFormula
 
 /-- `lemma ni_agreement_init: "All A B x #i. Commit('I', 'R', <A, B, x>)@i ==>
 ((Ex #j. Running('I', 'R', <A, B, x>)@j) | (Ex #k. Corrupt(A)@k) | (Ex #l. Corrupt(B)@l))"` -/
@@ -222,7 +224,7 @@ abbrev niAgreementInitFormula : TraceFormula protocolSig :=
     ==> ((Ex #j. Running("I", "R", ⟨A, ⟨B, x⟩⟩) @ #j) | (Ex #k. Corrupt(A) @ #k))
       | (Ex #l. Corrupt(B) @ #l)
 
-abbrev ni_agreement_init : Prop := ModuloTheory.Holds registry.textbook niAgreementInitFormula
+abbrev ni_agreement_init : Prop := model.Holds niAgreementInitFormula
 
 /-- `lemma i_agreement_init: "All A B x #i. Commit('I', 'R', <A, B, x>)@i ==>
 (((Ex #j. Running('I', 'R', <A, B, x>)@j) & (All #ii. Commit('I', 'R', <A, B, x>)@ii ==> #i = #ii))
@@ -234,7 +236,7 @@ abbrev iAgreementInitFormula : TraceFormula protocolSig :=
         | (Ex #k. Corrupt(A) @ #k))
       | (Ex #l. Corrupt(B) @ #l)
 
-abbrev i_agreement_init : Prop := ModuloTheory.Holds registry.textbook iAgreementInitFormula
+abbrev i_agreement_init : Prop := model.Holds iAgreementInitFormula
 
 /-- `lemma ni_agreement_resp: "All A B x #i. Commit('R', 'I', <A, B, x>)@i ==>
 ((Ex #j. Running('R', 'I', <A, B, x>)@j) | (Ex #k. Corrupt(A)@k) | (Ex #l. Corrupt(B)@l))"` -/
@@ -243,7 +245,7 @@ abbrev niAgreementRespFormula : TraceFormula protocolSig :=
     ==> ((Ex #j. Running("R", "I", ⟨A, ⟨B, x⟩⟩) @ #j) | (Ex #k. Corrupt(A) @ #k))
       | (Ex #l. Corrupt(B) @ #l)
 
-abbrev ni_agreement_resp : Prop := ModuloTheory.Holds registry.textbook niAgreementRespFormula
+abbrev ni_agreement_resp : Prop := model.Holds niAgreementRespFormula
 
 /-- `lemma i_agreement_resp`, as `i_agreement_init` with the roles swapped. -/
 abbrev iAgreementRespFormula : TraceFormula protocolSig :=
@@ -253,7 +255,7 @@ abbrev iAgreementRespFormula : TraceFormula protocolSig :=
         | (Ex #k. Corrupt(A) @ #k))
       | (Ex #l. Corrupt(B) @ #l)
 
-abbrev i_agreement_resp : Prop := ModuloTheory.Holds registry.textbook iAgreementRespFormula
+abbrev i_agreement_resp : Prop := model.Holds iAgreementRespFormula
 
 /-- `lemma forward_secrecy: "All #i A B m. Secret(A, B, m)@i ==> ((not (Ex #j. K(m)@j)) |
 (Ex #j. Corrupt(A)@j & j < i) | (Ex #j. Corrupt(B)@j & j < i))"` -/
@@ -262,7 +264,7 @@ abbrev forwardSecrecyFormula : TraceFormula protocolSig :=
     ==> ((not (Ex #j. K(m) @ #j)) | (Ex #j. Corrupt(A) @ #j & #j < #i))
       | (Ex #j. Corrupt(B) @ #j & #j < #i)
 
-abbrev forward_secrecy : Prop := ModuloTheory.Holds registry.textbook forwardSecrecyFormula
+abbrev forward_secrecy : Prop := model.Holds forwardSecrecyFormula
 
 end Lemmas
 

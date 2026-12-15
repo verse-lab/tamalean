@@ -128,7 +128,7 @@ abbrev niAgreementInitFormula : TraceFormula protocolSig :=
           | (Ex #l. Corrupt(B) @ #l))
 
 example : Lemmas.ni_agreement_init =
-    ModuloTheory.Holds registry.textbook niAgreementInitFormula := rfl
+    model.Holds niAgreementInitFormula := rfl
 
 /-- The formula of `lemma i_agreement_init`. -/
 abbrev iAgreementInitFormula : TraceFormula protocolSig :=
@@ -141,7 +141,7 @@ abbrev iAgreementInitFormula : TraceFormula protocolSig :=
           | (Ex #l. Corrupt(B) @ #l))
 
 example : Lemmas.i_agreement_init =
-    ModuloTheory.Holds registry.textbook iAgreementInitFormula := rfl
+    model.Holds iAgreementInitFormula := rfl
 
 /-- The formula of `lemma ni_agreement_resp`. -/
 abbrev niAgreementRespFormula : TraceFormula protocolSig :=
@@ -153,7 +153,7 @@ abbrev niAgreementRespFormula : TraceFormula protocolSig :=
           | (Ex #l. Corrupt(B) @ #l))
 
 example : Lemmas.ni_agreement_resp =
-    ModuloTheory.Holds registry.textbook niAgreementRespFormula := rfl
+    model.Holds niAgreementRespFormula := rfl
 
 /-- The formula of `lemma i_agreement_resp`. -/
 abbrev iAgreementRespFormula : TraceFormula protocolSig :=
@@ -166,7 +166,7 @@ abbrev iAgreementRespFormula : TraceFormula protocolSig :=
           | (Ex #l. Corrupt(B) @ #l))
 
 example : Lemmas.i_agreement_resp =
-    ModuloTheory.Holds registry.textbook iAgreementRespFormula := rfl
+    model.Holds iAgreementRespFormula := rfl
 
 /-- The formula of `lemma forward_secrecy`, with the message variables bound first. -/
 abbrev forwardSecrecyFormula : TraceFormula protocolSig :=
@@ -188,7 +188,7 @@ abbrev execFormula : TraceFormula protocolSig :=
         [.const "I", .const "R", .func .pair [.metaVar ⟨0⟩, .func .pair [.metaVar ⟨1⟩,
           .metaVar ⟨2⟩]]]) ⟨1⟩)
 
-example : Lemmas.exec = ModuloTheory.Sat registry.textbook execFormula := rfl
+example : Lemmas.exec = model.Sat execFormula := rfl
 
 end Formulas
 

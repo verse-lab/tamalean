@@ -121,7 +121,7 @@ allow_unused_tactic Tamalean.Test.Reuse.Lemmas.guardPlanSteps
 /-- Nonce secrecy, ready to be seeded. -/
 def secrecy : ReusableLemma registry :=
   ReusableLemma.ofTextbook
-    (show ModuloTheory.Holds registry.textbook _ from
+    ((model_holds_iff (by decide +kernel)).mp
       CertifiedProofs.nonce_secrecy)
 
 /-- A leaked secret implies a reveal, from nonce secrecy alone. -/
@@ -280,7 +280,7 @@ theorem running_implies_fresh_reuse :
       All I R n #i.
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
   certify with [ReusableLemma.ofTextbook
-    (show ModuloTheory.Holds registry.textbook _ from
+    ((model_holds_iff (by decide +kernel)).mp
       CertifiedProofs.running_implies_fresh)]
 
 /-! ## Lemmas in `certify_leaf`

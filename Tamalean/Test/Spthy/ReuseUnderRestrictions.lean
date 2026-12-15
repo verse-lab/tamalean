@@ -63,6 +63,14 @@ example : Lemmas.done_authorised := by certify with Lemmas.done_authorised.reuse
 /-- The helper, by induction, under `Equality`. -/
 theorem loop_authorised : Lemmas.loop_authorised := by certify by_induction
 
+/-- The helper over the textbook registry under the restrictions, by the model's bridge: the
+statement `ReusableLemma.ofTextbookUnder` takes. -/
+theorem loop_authorised_under :
+    ModuloTheory.HoldsUnder registry.textbook restrictions
+      (tamarinFormula All id k kOrig #i. Loop(id, k, kOrig) @ #i ==>
+        Ex #j. Auth(kOrig) @ #j & #j < #i) :=
+  (model_holds_iff (by decide +kernel)).mp loop_authorised
+
 -- **The helper is needed, and only a `with` clause reuses it**: without one, `certify` runs out
 -- of fuel chasing `Loop` back through `Step`.
 /--
@@ -96,7 +104,8 @@ theorem start_authorised :
 /-- **Explicitly**: the helper by `ofTextbookUnder`, next to a lemma without restrictions by
 `ofTextbook`, which is seeded as before. -/
 theorem done_authorised_with : Lemmas.done_authorised := by
-  certify with [ReusableLemma.ofTextbookUnder loop_authorised,
+  certify with [ReusableLemma.ofTextbookUnder
+    loop_authorised_under,
     ReusableLemma.ofTextbook (show ModuloTheory.Holds registry.textbook _
       from start_authorised)]
 
@@ -114,7 +123,7 @@ theorem no_done : ¬ Lemmas.no_done := by certify with Lemmas.no_done.reused
 -- missing.
 /--
 error: certify: the lemma
-  loop_authorised
+  loop_authorised_under
 is proved under the restriction
   Restrictions.Equality
 (1 of its 2), which is not among this goal's restrictions
@@ -124,19 +133,21 @@ It holds only on the traces its restrictions admit, and this goal ranges over tr
 #guard_msgs in
 example : ModuloTheory.HoldsUnder registry.textbook [Restrictions.OnlyOnce]
     (tamarinFormula All id k kOrig #i. Done(id, k, kOrig) @ #i ==> Ex #j. Auth(kOrig) @ #j) := by
-  certify with [ReusableLemma.ofTextbookUnder loop_authorised]
+  certify with [ReusableLemma.ofTextbookUnder
+    loop_authorised_under]
 
 -- **A refutation already entered cannot take it**: it holds only on the traces its restrictions
 -- admit.
 /--
 error: reuse: the lemma
-  loop_authorised
+  loop_authorised_under
 is proved under restrictions, and holds only on the traces they admit: `certify … with` reuses it on a statement under restrictions that contain its own, by adding it to them, and a refutation already entered cannot take it.
 -/
 #guard_msgs in
 example : Lemmas.done_authorised := by
   refute_enter
-  reuse [ReusableLemma.ofTextbookUnder loop_authorised]
+  reuse [ReusableLemma.ofTextbookUnder
+    loop_authorised_under]
 
 /--
 info: 'Tamalean.Test.Spthy.ReuseRestricted.done_authorised' depends on axioms: [propext, Classical.choice, Quot.sound]

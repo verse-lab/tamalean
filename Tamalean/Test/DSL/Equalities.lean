@@ -391,7 +391,7 @@ theorem running_implies_fresh_by_eq_reuse :
     tamarinProperty
       All I R n #i. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
   certify with [ReusableLemma.ofTextbook
-    (show ModuloTheory.Holds registry.textbook _ from
+    ((model_holds_iff (by decide +kernel)).mp
       running_implies_fresh_eq)]
 
 -- The last three plans use their lemma: each instantiates it (`Reduction.instantiate` occurs in

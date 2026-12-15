@@ -87,15 +87,17 @@ It defines the model in a namespace named after the theory (`Dh` for `theory Dh`
 the rules, the registry `registry`, which holds the attacker's rules and the protocol's, the model's
 equations (`ModuloTheory registry`), the normalizer the prover computes with
 (`RegistryCarrier registry`, which no statement reads), the model's redundancy criteria and source
-tables, and one proposition per lemma, `Dh.Lemmas.<name>`. An all-traces lemma becomes
-`ModuloTheory.Holds registry.textbook φ`: the formula holds on every trace of the protocol against
-the textbook attacker, modulo the model's equations. The textbook attacker is the attacker of the
-message deduction rules of Tamarin's publications: one knowledge fact `K`, and rules that receive
-and send messages, know public names and the fresh names drawn, apply any function symbol,
-destructors included, and take a union apart. An exists-trace lemma becomes
-`ModuloTheory.Sat …`. In a theory with restrictions, the lemmas are stated over the traces the
-restrictions admit (`ModuloTheory.HoldsUnder`, `ModuloTheory.SatUnder`), and each restriction is
-`Dh.Restrictions.<name>`.
+tables, and one proposition per lemma, `Dh.Lemmas.<name>`. An all-traces lemma becomes the
+specification's statement `model.Holds φ` (`Tamalean/Spec/Statements.lean`): the formula holds on
+every trace of the model, against the textbook attacker, modulo the model's equations. The
+textbook attacker is the attacker of the message deduction rules of Tamarin's publications: one
+knowledge fact `K`, and rules that receive and send messages, know public names and the fresh
+names drawn, apply any function symbol, destructors included, and take a union apart. An
+exists-trace lemma becomes `model.Sat ψ`. In a theory with restrictions, the model's traces are
+those the restrictions admit, and each restriction is `Dh.Restrictions.<name>`. The tactics take a
+lemma of the model through its bridge (`Dh.model_holds_iff`, `Dh.model_sat_iff`) to the statement
+over the textbook registry they prove, `ModuloTheory.Holds registry.textbook φ`
+(`ModuloTheory.HoldsUnder` under restrictions).
 
 **Inside Lean.** The command `tamarin_theory … end` takes Tamarin's syntax for builtins,
 functions, equations and rules, and defines the same things. Lemmas are then stated with
@@ -183,7 +185,7 @@ where an action matches their guard, as Tamarin reuses `[reuse]` lemmas
 /-- Nonce secrecy, ready to be seeded. -/
 def secrecy : ReusableLemma registry :=
   ReusableLemma.ofTextbook
-    (show ModuloTheory.Holds registry.textbook _ from CertifiedProofs.nonce_secrecy)
+    ((model_holds_iff (by decide +kernel)).mp CertifiedProofs.nonce_secrecy)
 
 /-- A leaked secret implies a reveal, from nonce secrecy alone. -/
 theorem leak_needs_reveal :

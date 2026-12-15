@@ -1066,16 +1066,16 @@ theorem not_realizedResidual : ¬ RealizedResidual registry D :=
 
 /-! ## `first_message_exec`, by `certify_proves_lemma` -/
 
-/-- **The formula of an exists-trace lemma of the file** (`ModuloTheory.Sat` over the textbook
+/-- **The formula of an exists-trace lemma of the file** (`model.Sat`, against the textbook
 attacker), read off its statement by unification. -/
 abbrev satFormula (φ : TraceFormula protocolSig) {P : Prop}
-    (_ : P = ModuloTheory.Sat registry.textbook φ) : TraceFormula protocolSig :=
+    (_ : P = model.Sat φ) : TraceFormula protocolSig :=
   φ
 
-/-- **The formula of an all-traces lemma of the file** (`ModuloTheory.Holds` over the textbook
+/-- **The formula of an all-traces lemma of the file** (`model.Holds`, against the textbook
 attacker), read off its statement by unification. -/
 abbrev holdsFormula (φ : TraceFormula protocolSig) {P : Prop}
-    (_ : P = ModuloTheory.Holds registry.textbook φ) : TraceFormula protocolSig :=
+    (_ : P = model.Holds φ) : TraceFormula protocolSig :=
   φ
 
 /-- The formula of `lemma first_message_exec: exists-trace`. -/

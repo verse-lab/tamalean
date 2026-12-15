@@ -16,11 +16,11 @@ command.  The command emits everything `tamarin_theory NAME … end` emits for t
 (the file's `theory NAME`), through the same elaborator (`Tamalean.Core.Frontend.elabTheory`),
 and in addition one Lean statement per lemma, in `namespace NAME.Lemmas`:
 
-* an all-traces lemma `lemma l: "φ"` becomes
-  `abbrev l : Prop := ModuloTheory.Holds registry.textbook φ'`, the shape
-  `tamarinProperty` produces, so a proof reads `theorem l : NAME.Lemmas.l := by certify`;
-* an exists-trace lemma `lemma l: exists-trace "φ"` becomes
-  `ModuloTheory.Sat registry.textbook φ'`.  One read under a restriction that
+* an all-traces lemma `lemma l: "φ"` becomes `abbrev l : Prop := model.Holds φ'`, the
+  specification's statement (`Tamalean/Spec/Statements.lean`): `φ'` holds on every trace of the
+  model, its restrictions included; so a proof reads `theorem l : NAME.Lemmas.l := by certify`;
+* an exists-trace lemma `lemma l: exists-trace "φ"` becomes `model.Sat φ'`.  One read under a
+  restriction that
   mentions `KU` is an error: Tamarin evaluates `KU` over its normal dependency graphs only, and
   this statement is over every trace, so a trace that is not normal could witness it;
 * a lemma that mentions `KU` or `KD` is an error, unless a clause of the command names it and
@@ -31,12 +31,18 @@ every name, `ctorId`): a lemma `at` is `NAME.Lemmas.«at»`.  So is a name that 
 digit, which Tamarin allows (`identAt`): the namespace of `theory 5G_AKA` is `«5G_AKA»`, its
 lemma `5G_l` is `«5G_AKA».Lemmas.«5G_l»`, and its rule `5G_R` is `«5G_AKA».«5G_R»`.
 
-In a theory with restrictions, the lemmas are stated over the traces they admit, as in Tamarin:
-`ModuloTheory.HoldsUnder registry.textbook restrictions φ'` and
-`ModuloTheory.SatUnder …` (`Tamalean/Core/NonRedundant/Restrictions.lean`), where
-`NAME.restrictions` lists the restrictions, each a definition `NAME.Restrictions.r`.  Every
-restriction applies to every lemma, wherever it is in the file.  The tactics prove such a lemma as
-the lemma of one formula, the restrictions' conjunction implying `φ'` (or conjoined with it).
+In a theory with restrictions, the model holds them (`NAME.restrictions`, each a definition
+`NAME.Restrictions.r`), and its traces are those they admit, as in Tamarin.  Every restriction
+applies to every lemma, wherever it is in the file.
+
+**The tactics** prove a lemma of the model through its bridge, which the frontend emits next to
+the model (`NAME.model_holds_iff`, `NAME.model_sat_iff`, from `SplitAttacker.holds_iff`):
+for a closed formula, `model.Holds φ'` is `ModuloTheory.Holds registry.textbook φ'`, or
+`ModuloTheory.HoldsUnder registry.textbook restrictions φ'` in a theory with restrictions
+(`Tamalean/Core/NonRedundant/Restrictions.lean`), and `model.Sat` the same with `Sat`.  Each
+tactic rewrites its goal with the bridge first (`ModelBridge.lean`), and a `with` clause its
+lemmas, then runs on that statement.  They prove a lemma under restrictions as the lemma of one
+formula, the restrictions' conjunction implying `φ'` (or conjoined with it).
 
 **Reused lemmas.**  Tamarin reuses an all-traces lemma with the attribute `reuse` in the proofs
 of the lemmas after it (`gatherReusableLemmas`, `lib/theory/src/CloseRule.hs:213-222`).  For
@@ -48,9 +54,10 @@ every lemma), and the list of a `[sources]` lemma has only the `[sources]` lemma
 `certify with NAME.Lemmas.l.reused` (or `certify_all_traces`, and their `by_induction` forms) is
 Tamarin's choice for `l`: each statement is taken with the theorem that proves it, and one no
 theorem proves yet is an error.  Without a `with` clause no `[reuse]` lemma is reused.  A lemma
-proved against the textbook attacker is seeded (`ReusableLemma.ofTextbook`); in a theory with
-restrictions, one proved under them is added to the goal's restrictions, which contain its own
-(`ReusableLemma.ofTextbookUnder`, `Tamalean/Core/NonRedundant/RestrictedReuse.lean`).
+proved against the textbook attacker is taken through its model's bridge and seeded
+(`ReusableLemma.ofTextbook`); in a theory with restrictions, one proved under them is added to the
+goal's restrictions, which contain its own (`ReusableLemma.ofTextbookUnder`,
+`Tamalean/Core/NonRedundant/RestrictedReuse.lean`).
 
 Both are **against the textbook attacker**, the attacker of the message deduction rules of
 Tamarin's publications, which applies every function symbol, destructors included
@@ -92,9 +99,9 @@ stale.  The documentation of a restated statement says its layer and why it is r
 
 In a restated lemma, `KD(t) @ #i` is read as `F`, with an info message: no rule logs the action
 `KD`, as in Tamarin.  A restated lemma is reused through a `with` clause of reusable lemmas only:
-it is stated over another registry than the lemmas against the textbook attacker, so it is in no
-`NAME.Lemmas.l.reused` list and has none.  An exists-trace one may be read under a restriction on
-`KU`, since its layer is explicit.  A restriction is read as written, one on `KU` included; one
+it is stated over the registry, not over the model as the lemmas against the textbook attacker
+are, so it is in no `NAME.Lemmas.l.reused` list and has none.  An exists-trace one may be read
+under a restriction on `KU`, since its layer is explicit.  A restriction is read as written, one on `KU` included; one
 on `KD` is read with `F` in place of its atoms, as for any action no rule has (below).
 
 `φ'` is the formula as a `TraceFormula`, numbered as `tamarinProperty` numbers it: the binders
@@ -2039,21 +2046,21 @@ def elabTheoryFileCore (stx : Syntax) : CommandElabM Unit := do
           -- has any
           let named := ["KU", "KD"].filter fun f => l.formula.actions.any (·.1 == f)
           let facts := " and ".intercalate (named.map fun f => s!"`{f}`")
-          let (stmt, reg, what) := match layer? with
-            | some layer => (layer.head allTraces, "registry",
-                s!"restated {layer.doc} (`{layer.clause}`), since it mentions {facts}, the \
+          let under := if restricted then s!", under the restrictions {names}" else ""
+          let (what, body) := match layer? with
+            | some layer =>
+                let (stmt, rs) := if restricted then (layer.head allTraces ++ "Under",
+                    "restrictions\n    ") else (layer.head allTraces, "")
+                (s!"restated {layer.doc} (`{layer.clause}`), since it mentions {facts}, the \
                   attacker's facts as Tamarin's solver splits its knowledge, which no lemma \
-                  against the textbook attacker mentions")
-            | none => (if allTraces then "ModuloTheory.Holds" else "ModuloTheory.Sat",
-                "(Tamalean.Core.GRuleRegistry.textbook registry)",
-                "against the textbook attacker")
-          let (under, stmt, rs) := if restricted then
-              (s!", under the restrictions {names}", stmt ++ "Under", "restrictions\n    ")
-            else ("", stmt, "")
+                  against the textbook attacker mentions",
+                  s!"{stmt}\n    registry\n    {rs}{φ}")
+            | none => ("the model's statement, against the textbook attacker",
+                s!"model.{if allTraces then "Holds" else "Sat"}\n    {φ}")
           return (l, check, φ, kd, s!"/-- `{noCommentDelims rel}`, lemma `{l.name}` ({kind}), \
               {what}{under}:\n\n" ++
             s!"{docText l.source}\n-/\n" ++
-            s!"abbrev {ctorId l.name} : Prop :=\n  {stmt}\n    {reg}\n    {rs}{φ}")
+            s!"abbrev {ctorId l.name} : Prop :=\n  {body}")
       -- for each lemma, the `[reuse]` all-traces lemmas before it that Tamarin reuses in its
       -- proof (`gatherReusableLemmas`, `lib/theory/src/CloseRule.hs:213-222`): the proof of a
       -- `[sources]` lemma reuses only the `[reuse]` lemmas that are `[sources]` lemmas too

@@ -354,21 +354,22 @@ section Statements
 
 open Tamalean.Examples.Minimal.MinimalPSK
 
-/-- `tamarinProperty` states the formula `tamarinFormula` builds, against the textbook attacker. -/
+/-- `tamarinProperty` states the formula `tamarinFormula` builds, as the model's statement (the
+model has no restrictions), against the textbook attacker. -/
 example :
     (tamarinProperty All a b c d n #i #j.
       Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) =
-    ModuloTheory.Holds registry.textbook
+    model.Holds
       (tamarinFormula All a b c d n #i #j.
         Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := rfl
 
 /-- So does the reader, for a lemma over every trace and for an exists-trace lemma. -/
 example : Tamalean.Test.Spthy.MinimalExample.Lemmas.nonce_secrecy =
-    ModuloTheory.Holds Tamalean.Test.Spthy.MinimalExample.registry.textbook
+    Tamalean.Test.Spthy.MinimalExample.model.Holds
       (formula_of% Tamalean.Test.Spthy.MinimalExample.Lemmas.nonce_secrecy) := rfl
 
 example : Tamalean.Test.Spthy.MinimalExample.Lemmas.executable =
-    ModuloTheory.Sat Tamalean.Test.Spthy.MinimalExample.registry.textbook
+    Tamalean.Test.Spthy.MinimalExample.model.Sat
       (formula_of% Tamalean.Test.Spthy.MinimalExample.Lemmas.executable) := rfl
 
 end Statements
@@ -449,7 +450,7 @@ theorem leak_needs_reveal_K_eq :
     tamarinProperty
       All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
   certify with [ReusableLemma.ofTextbook
-    (show ModuloTheory.Holds registry.textbook _ from secrecy_K_eq)]
+    ((model_holds_iff (by decide +kernel)).mp secrecy_K_eq)]
 
 open Lean Meta in
 run_meta do
@@ -521,7 +522,7 @@ open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
 the registry's attacker, by the bridge one way. -/
 @[expose] def registerUnique : ReusableLemma registry :=
   ReusableLemma.ofTextbook
-    (show ModuloTheory.Holds registry.textbook _ from register_fresh_unique)
+    ((model_holds_iff (by decide +kernel)).mp register_fresh_unique)
 
 example : registerUnique.Holds := ReusableLemma.ofTextbook_holds _ _
 
@@ -602,13 +603,11 @@ example : [Test.Frontend.DHModel.niAgreementInitFormula,
     Test.Frontend.DHModel.iAgreementRespFormula,
     Test.Frontend.DHModel.forwardSecrecyFormula].all (·.stuckInvariantB) = true := by decide
 
-/-- LAK06's lemmas are stated against the textbook attacker. -/
+/-- LAK06's lemmas are the model's statements, against the textbook attacker. -/
 example : Xor.Properties.noninjectiveagreementTAG =
-    ModuloTheory.Holds Xor.LAK06.registry.textbook
-      Xor.Properties.noninjectiveagreementTAGFormula := rfl
+    Xor.LAK06.model.Holds Xor.Properties.noninjectiveagreementTAGFormula := rfl
 example : Xor.Properties.executable =
-    ModuloTheory.Sat Xor.LAK06.registry.textbook
-      Xor.Properties.executableFormula := rfl
+    Xor.LAK06.model.Sat Xor.Properties.executableFormula := rfl
 
 end CaseStudies
 
