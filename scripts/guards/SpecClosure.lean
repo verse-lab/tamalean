@@ -27,7 +27,8 @@ rules and the protocol's rules modulo the model's equations (`QTraces`), on whic
 name is made once (`QTrace.FreshUniqueE`) and every restriction holds.  A formula is evaluated
 on a trace by `TraceFormula.evalE`, at a value of each of its variables.  A model's builtin
 carries its theory (`Model.Builtin`), so the three reach no theory; the theories of the
-specification's builtins (`Theories.DHGroup.builtinTheory` and the other three) are roots too.
+specification's builtins (`Theories.DHGroup.builtinTheory`, the other three equational ones,
+the five subterm-convergent ones and pairing's) are roots too.
 
 **The engine's names.**  The engine's split attacker is not part of the specification, and the
 model's statements do not read it.  Three of its names stay in the engine: `GRuleRegistry` (a
@@ -62,7 +63,13 @@ def roots : Array Name := #[
   `Tamalean.Spec.Model.Holds, `Tamalean.Spec.Model.Sat,
   `Tamalean.Spec.DYModel,
   `Tamalean.Spec.Theories.DHGroup.builtinTheory, `Tamalean.Spec.Theories.DHModule.builtinTheory,
-  `Tamalean.Spec.Theories.Xor.builtinTheory, `Tamalean.Spec.Theories.Multiset.builtinTheory]
+  `Tamalean.Spec.Theories.Xor.builtinTheory, `Tamalean.Spec.Theories.Multiset.builtinTheory,
+  `Tamalean.Spec.Theories.Hashing.builtinTheory,
+  `Tamalean.Spec.Theories.SymmetricEncryption.builtinTheory,
+  `Tamalean.Spec.Theories.AsymmetricEncryption.builtinTheory,
+  `Tamalean.Spec.Theories.Signing.builtinTheory,
+  `Tamalean.Spec.Theories.RevealingSigning.builtinTheory,
+  `Tamalean.Spec.Theories.Pairing.builtinTheory]
 
 /-- The names of the engine's split attacker that no module of the specification declares, nor
 a name below them. -/
