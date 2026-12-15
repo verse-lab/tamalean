@@ -37,13 +37,13 @@ tamarin_theory_file "spthy/deep.spthy"
 
 namespace Deep
 
-/-- The attacker's deconstruction rules: Tamarin's `d_0_dec` and `d_0_0_dec_enc`, then implicit
-pairing's projections. -/
+/-- The attacker's deconstruction rules: implicit pairing's projections, then Tamarin's `d_0_dec`
+and `d_0_0_dec_enc`. -/
 example : (registry.rules.filter ("kd_".toList.isPrefixOf ·.rule.name.toList)).map (toString ·.rule) =
-    ["kd_dec: [KD(enc(g(?0), ?1)), KU(?1)] --[]-> [KD(?0)]",
-     "kd_0_0_dec_enc: [KD(g(?0)), KU(?1), KU(?1)] --[]-> [KD(?0)]",
-     "kd_fst: [KD(pair(?0, ?1))] --[]-> [KD(?0)]",
-     "kd_snd: [KD(pair(?0, ?1))] --[]-> [KD(?1)]"] := by decide +kernel
+    ["kd_fst: [KD(pair(?0, ?1))] --[]-> [KD(?0)]",
+     "kd_snd: [KD(pair(?0, ?1))] --[]-> [KD(?1)]",
+     "kd_dec: [KD(enc(g(?0), ?1)), KU(?1)] --[]-> [KD(?0)]",
+     "kd_0_0_dec_enc: [KD(g(?0)), KU(?1), KU(?1)] --[]-> [KD(?0)]"] := by decide +kernel
 
 abbrev Term := protocolSig.GTerm
 
@@ -116,19 +116,19 @@ example : (AttackerRules.pathDestructions protocolSig mcAxiom.rule).map
 /-- `idk`'s right-hand side is an argument: no rule. -/
 example : (AttackerRules.kdRulesOf protocolSig idkAxiom).length = 0 := by decide +kernel
 
-/-- The attacker's deconstruction rules: Tamarin's seven, in declaration order.  `sdec`'s rule is
-gone, since `leak`'s concludes the same from fewer premises.  Below `keyed`'s root are `mc`'s two
-rules; of two identical rules minimization keeps the later, so here they carry `keyed`'s names
-(Tamarin's `d_0_0_keyed_c` and `d_1_0_keyed_c`), and in Tamarin, which orders the equations
-alphabetically, `mc`'s. -/
+/-- The attacker's deconstruction rules: Tamarin's seven, pairing's first, then the file's in
+declaration order.  `sdec`'s rule is gone, since `leak`'s concludes the same from fewer premises.
+Below `keyed`'s root are `mc`'s two rules; of two identical rules minimization keeps the later, so
+here they carry `keyed`'s names (Tamarin's `d_0_0_keyed_c` and `d_1_0_keyed_c`), and in
+Tamarin, which orders the equations alphabetically, `mc`'s. -/
 example : (registry.rules.filter ("kd_".toList.isPrefixOf ·.rule.name.toList)).map (toString ·.rule) =
-    ["kd_leak: [KD(senc(?0, ?1))] --[]-> [KD(?0)]",
+    ["kd_fst: [KD(pair(?0, ?1))] --[]-> [KD(?0)]",
+     "kd_snd: [KD(pair(?0, ?1))] --[]-> [KD(?1)]",
+     "kd_leak: [KD(senc(?0, ?1))] --[]-> [KD(?0)]",
      "kd_dup: [KD(c(?0, h(?0)))] --[]-> [KD(?0)]",
      "kd_keyed: [KD(c(c(?0, ?1), h(?0)))] --[]-> [KD(?0)]",
      "kd_0_0_keyed_c: [KD(c(?0, ?1)), KU(h(?0))] --[]-> [KD(?0)]",
-     "kd_1_0_keyed_c: [KD(h(?0)), KU(c(?0, ?1))] --[]-> [KD(?0)]",
-     "kd_fst: [KD(pair(?0, ?1))] --[]-> [KD(?0)]",
-     "kd_snd: [KD(pair(?0, ?1))] --[]-> [KD(?1)]"] := by decide +kernel
+     "kd_1_0_keyed_c: [KD(h(?0)), KU(c(?0, ?1))] --[]-> [KD(?0)]"] := by decide +kernel
 
 end Destructions
 

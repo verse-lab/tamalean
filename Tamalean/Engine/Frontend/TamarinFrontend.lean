@@ -135,11 +135,12 @@ Surface conventions:
 * **implicit pairing.**  As in Tamarin, every theory has `pair/2`, `fst/1`, `snd/1` and the
   equations `fst(<x, y>) = x`, `snd(<x, y>) = y`, without declaring them; `<a, b, c>` is
   `pair(a, pair(b, c))`.  A model may still declare them (Tamarin accepts that too): the
-  declaration is a restatement, and only fixes where the symbols and equations stand in the
-  generated order (and so in the order of the attacker's rules).  Symbols and equations the
-  model does not declare follow all declared ones.  Declaring one of them with another arity,
-  or another equation for `fst`/`snd`, is an error.  So every theory has at least the two
-  projection equations, and its theory is always a destructor layer
+  declaration is a restatement.  A declared symbol stands where the model declares it; one
+  the model does not declare follows all declared ones.  Pairing's equations always stand right
+  after the builtins' and before the model's own (and so do the attacker's rules from them); a
+  restatement of them among the model's equations is dropped.  Declaring one of the symbols with
+  another arity, or another equation for `fst`/`snd`, is an error.  So every theory has at
+  least the two projection equations, and its theory is always a destructor layer
   (`RTheory.withDestructors`) over the builtin's rewrite theory (or the empty one);
 * **declared symbols only.**  As in Tamarin, every function symbol a rule or an equation
   applies must be declared (by a builtin, `functions:`, or implicit pairing), with its
@@ -2771,13 +2772,15 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
   -- The symbol tables and the leaf facts, evaluated once for the tactics.
   emitCmd "record_registry registry"
 
-/-- The equations a theory states, in order: its builtins', then its `equations:` items', then
-implicit pairing's. -/
+/-- The equations a theory states, in order: its builtins', then implicit pairing's, then its
+`equations:` items'.  Pairing is a builtin every theory has, after the ones it names, as Tamarin's
+signature starts from pairing.  A restatement among the items comes after the equation it restates
+and is dropped (`elabTheory`). -/
 def theoryEquations (items : Array Syntax) : GenM (Array Syntax) := do
   let mut eqs := (← get).builtinEqs
+  for e in pairingEquations do eqs := eqs.push (← parseEquation e)
   for it in items do
     if it.getKind == ``itemEqs then eqs := eqs ++ it[2].getSepArgs
-  for e in pairingEquations do eqs := eqs.push (← parseEquation e)
   return eqs
 
 /-- Read a theory's items (`tamitem` nodes) and emit the model in `namespace nm`: the symbol
