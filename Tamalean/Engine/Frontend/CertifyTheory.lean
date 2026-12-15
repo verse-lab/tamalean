@@ -34,8 +34,8 @@ before it that Tamarin reuses in its proof (the list `NAME.Lemmas.l.reused`, wit
 taken into account, a `[sources]` lemma reusing only `[sources]` lemmas), written out as a list of
 statements, each taken with the theorem that proves it.  A lemma the reader restates (`restating`,
 `restating_non_redundant`) reuses nothing: it has no such list.  In a model with restrictions the
-table's line is a comment, since `source_table` takes no lemma stated under restrictions
-(`LIMITATIONS.md`); so is it where the table is there already.
+`[sources]` lemmas are stated under them, and `source_table with` makes of them a table under
+those restrictions.  Where the table is there already, its line is a comment.
 
 **A selection**, as Tamarin's `--prove=l`: `certify_theory NAME only [l₁, l₂]` proves the lemmas
 it names and what they need: the lemmas they reuse, and, for a lemma that is no `[sources]` lemma,
@@ -155,9 +155,6 @@ elab_rules : command
       let tableWanted := !sources.isEmpty && asked.any (fun l => !(byName.get? l |>.any isSource))
       let (table, tableNote?) :=
         if !tableWanted then (false, none)
-        else if thy.restricted then
-          (false, some "-- no `source_table with` the `[sources]` lemmas: in a model with \
-            restrictions they are stated under them, and the table takes no such lemma")
         else if env.contains tableName then
           let shown := if ns.isPrefixOf tableName then tableName.replacePrefix ns .anonymous
             else tableName

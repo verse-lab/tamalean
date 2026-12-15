@@ -19,7 +19,8 @@ the file, each with the lemmas Tamarin reuses written out.
   the `[sources]` lemmas with their table;
 * a second selection finds the `[sources]` lemma proved and the table there;
 * the whole file, with a fuel: the false lemmas fail as `certify` fails on them;
-* in a model with restrictions the table's line is a comment;
+* in a model with restrictions the `[sources]` lemma, stated under them, refines a table under
+  them;
 * a theory or a lemma that is not there is an error.
 -/
 
@@ -100,8 +101,8 @@ certify_theory TheoryCommands 50
 
 end Whole
 
-/-! A model with restrictions: the `[sources]` lemma is stated under them, and `source_table`
-takes no such lemma, so the table's line is a comment. -/
+/-! A model with restrictions: the `[sources]` lemma is stated under them, and the table it
+refines is under them too. -/
 
 tamarin_theory_file "spthy/theory_commands_restricted.spthy"
 
@@ -110,13 +111,17 @@ info: Try this:
   [apply] namespace TheoryCommandsRestricted.Proofs
   theorem loop_started : Lemmas.loop_started := by
     certify by_induction
-  -- no `source_table with` the `[sources]` lemmas: in a model with restrictions they are stated under them, and the table takes no such lemma
+  source_table with [loop_started]
   theorem stop_started : Lemmas.stop_started := by
     certify with [Lemmas.loop_started]
   end TheoryCommandsRestricted.Proofs
 -/
 #guard_msgs in
 certify_theory TheoryCommandsRestricted
+
+/-- The table is under the model's restrictions. -/
+example : TheoryCommandsRestricted.registry_refinedTable.restrictions =
+    TheoryCommandsRestricted.restrictions := rfl
 
 /-! Errors: a theory no `tamarin_theory_file` read, and a lemma the theory does not have. -/
 

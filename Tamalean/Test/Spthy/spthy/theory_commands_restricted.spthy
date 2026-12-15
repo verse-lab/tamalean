@@ -1,7 +1,7 @@
 /*
   `theory_commands.spthy` with a restriction, for `certify_theory`
   (Tamalean/Test/Spthy/CertifyTheory.lean): the `[sources]` lemma is stated under the
-  restriction, and `source_table` takes no such lemma, so the table's line is a comment.
+  restriction, and so is the table it refines.
 */
 theory TheoryCommandsRestricted
 begin

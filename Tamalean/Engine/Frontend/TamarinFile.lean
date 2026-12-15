@@ -2042,12 +2042,10 @@ structure LemmaInfo where
   deriving Inhabited
 
 /-- **What `certify_theory` needs to know of a theory read from a `.spthy` file**: its namespace,
-the file as the command named it, whether it has restrictions, and its lemmas, in the order of
-the file. -/
+the file as the command named it, and its lemmas, in the order of the file. -/
 structure TheoryInfo where
   name : Name
   file : String
-  restricted : Bool
   lemmas : Array LemmaInfo
   deriving Inhabited
 
@@ -2280,7 +2278,7 @@ def elabTheoryFileCore (stx : Syntax) : CommandElabM Unit := do
         emitCmd s!"end {ctorId thy.name}"
       -- what `certify_theory` reads: the lemmas in the order of the file, with their attributes
       modifyEnv <| (theoryInfoExt.addEntry · {
-        name := (← getCurrNamespace) ++ Name.mkSimple thy.name, file := rel, restricted
+        name := (← getCurrNamespace) ++ Name.mkSimple thy.name, file := rel
         lemmas := thy.lemmas.map fun l =>
           { name := l.name, existsTrace := l.existsTrace, sources := l.sources
             useInduction := l.useInduction, restated := (layers.get? l.name).map (·.clause)
