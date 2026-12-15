@@ -96,14 +96,15 @@ theorem shares_values_ne :
 
 /-- **So they are not equal modulo the theory**, by soundness; this agrees with the normal forms
 (`shares_ne_key`). -/
-theorem shares_ne : ¬ EquationalEq (eqs syms) (gm (exp g x) (exp g y)) (exp g (mul x y)) :=
+theorem shares_ne : ¬ EquationalEq (BuiltinTheory.equations syms) (gm (exp g x) (exp g y))
+    (exp g (mul x y)) :=
   fun h => shares_values_ne (gval_eq_of_eqs h _ _)
 
 /-! ## Faithfulness, for all primes -/
 
 /-- **Faithfulness, for all primes**: Schnorr's check follows from its values in every cyclic
 group `ZMod q`. -/
-theorem schnorr_of_all_primes : EquationalEq (eqs syms) schnorrL schnorrR :=
+theorem schnorr_of_all_primes : EquationalEq (BuiltinTheory.equations syms) schnorrL schnorrR :=
   eqs_of_zmod_forall_prime 0 fun _ _ _ ρ β => by
     simp
     ring
@@ -114,7 +115,7 @@ theorem schnorr_of_all_primes : EquationalEq (eqs syms) schnorrL schnorrR :=
 theorem schnorr_bounded : Bounded syms 5 schnorrL ∧ Bounded syms 5 schnorrR := by decide +kernel
 
 /-- **Faithfulness for one prime**: Schnorr's check follows from its values in `ZMod 5`. -/
-theorem schnorr_of_mod_five : EquationalEq (eqs syms) schnorrL schnorrR :=
+theorem schnorr_of_mod_five : EquationalEq (BuiltinTheory.equations syms) schnorrL schnorrR :=
   eqs_of_zmod_of_bounded Nat.prime_five schnorr_bounded.1 schnorr_bounded.2 fun ρ β => by
     simp
     ring
@@ -131,7 +132,8 @@ theorem gx5_mod_five (ρ β : T → ZMod 5) : gval syms ρ β gx5 = gval syms ρ
   simp only [gval_exp', rval_mul', rval_x, gval_g, smul_eq_mul]
   linear_combination β g * h
 
-theorem gx5_ne : ¬ EquationalEq (eqs syms) gx5 (exp g x) := not_eqs_of_norm (by decide +kernel)
+theorem gx5_ne : ¬ EquationalEq (BuiltinTheory.equations syms) gx5 (exp g x) :=
+  not_eqs_of_norm (by decide +kernel)
 
 /-- `g^(x^5)` breaks the degree bound. -/
 theorem gx5_not_bounded : ¬ Bounded syms 5 gx5 := by decide +kernel
@@ -139,7 +141,7 @@ theorem gx5_not_bounded : ¬ Bounded syms 5 gx5 := by decide +kernel
 /-- **Without the bound, the values in one `ZMod q` do not decide equality modulo the theory.** -/
 theorem not_faithful_mod_five :
     ¬ ∀ s t : T, (∀ ρ β : T → ZMod 5, gval syms ρ β s = gval syms ρ β t) →
-      EquationalEq (eqs syms) s t :=
+      EquationalEq (BuiltinTheory.equations syms) s t :=
   fun h => gx5_ne (h _ _ gx5_mod_five)
 
 end Tamalean.Test.Theories.DHModuleZMod

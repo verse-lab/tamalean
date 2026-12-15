@@ -150,7 +150,7 @@ theorem supplyFailure_eq (v : View Sig) (raw : Ctx Sig) :
         | _ => none).orElse fun _ =>
       -- the fresh names the steps generate: the `Fr` an `fr` step concludes
       let generated := v.distinctSteps.flatMap fun (s, R, n) =>
-        if R ≠ AttackerRules.fr Sig then [] else
+        if R ≠ TextbookAttacker.fr Sig then [] else
         (v.conclusions R n).filterMap fun F => match F with
           | .Fr t => some (t, s)
           | _ => none

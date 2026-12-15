@@ -9,7 +9,7 @@ import Tamalean.Core.Normalized.FreshnessSound
 # Taking a union apart, against the split attacker with destructor constructions
 
 The textbook attacker of a model over a union takes a union he knows apart, `[K(x ++ y)] --> [K(x)]`
-(`TextbookAttacker.takeApart`).  The split attacker takes apart a union whose `KD` it has, `[KD(x ++
+(`Theories.Multiset.takeApart`).  The split attacker takes apart a union whose `KD` it has, `[KD(x ++
 y)] --> [KD(x)]` (`AttackerRules.kdUnionRule`); a union it built itself, it built from parts it
 knows.  So the simulation of the textbook attacker by the split attacker with destructor
 constructions over unions (`TextbookAttacker.simulate_union`) keeps, besides the relation of the
@@ -54,6 +54,7 @@ namespace TextbookAttacker
 /-! ## Blocks of the attacker -/
 
 open Tamalean.Spec.TextbookAttacker
+open Tamalean.Spec.Theories.Multiset (takeApart)
 
 section Blocks
 
@@ -611,8 +612,8 @@ theorem textbook_freshPayloadCheck (registry : GRuleRegistry Sig) [RegistryCarri
   simp only [GRuleRegistry.freshPayloadCheck, List.all_eq_true]
   intro lr hlr fp hfp
   rcases registry.mem_textbook.mp hlr with h | ⟨S, -, rfl⟩ | ⟨-, hr⟩
-  · rcases (mem_rules_nil Sig).mp h with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩ <;>
-      simp_all [AttackerRules.fr, recv, send, pub, fresh, apply, applyRule]
+  · rcases (mem_baseRules Sig).mp h with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩ <;>
+      simp_all [TextbookAttacker.fr, recv, send, pub, fresh, apply, applyRule]
   · simp_all [takeApart]
   · have hc := GProtocolRule.conclusionsProtocolOnly_of_valid (hr ▸ lr.valid)
     simp only [GProtocolRule.conclusionsProtocolOnly, List.all_eq_true] at hc
@@ -705,7 +706,7 @@ theorem simulate_union_step {pre : GDetailedTrace Sig} {sT sT' sF : GState Sig}
     · exact hO t h
   -- a step that concludes no knowledge
   have quiet : (∀ t, knowFact Sig t ∉ st.conclusion) →
-      (st.lawfulRule ∈ rules Sig [] ∨
+      (st.lawfulRule ∈ baseRules Sig ∨
         (st.lawfulRule ∈ registry.rules ∧ st.lawfulRule.role = .protocol)) →
       ∃ blk sF', GSteps registry.withDestructorConstructions sF blk sF' ∧
         Rel (toSplit Sig) sT' sF' ∧ Inv registry sT' sF' ∧
@@ -725,18 +726,18 @@ theorem simulate_union_step {pre : GDetailedTrace Sig} {sT sT' sF : GState Sig}
   subst hth
   set T := registry.theory with hT
   rcases registry.mem_textbook.mp ht.rule_mem with hA | ⟨S, hS, rfl⟩ | hP
-  · rcases (mem_rules_nil Sig).mp hA with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩
+  · rcases (mem_baseRules Sig).mp hA with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩
     · -- `fr`: no knowledge
       refine quiet (fun t h => ?_) (.inl hA)
       obtain ⟨C, hC, hCe⟩ := GStep.mem_conclusion.mp h
-      simp only [AttackerRules.fr, List.mem_singleton] at hC
+      simp only [TextbookAttacker.fr, List.mem_singleton] at hC
       subst hC
       simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms, knowFact] at hCe
     · -- `recv`: the split attacker with destructor constructions has the `KD`
       obtain ⟨blk, sF', hs, hrel', hKD, hlab⟩ := simulate_recv hok ht hrel
       refine finish blk sF' hs hrel' (fun t h => ?_) hlab
-      obtain rfl := single (T.normTerm (v AttackerRules.x_id))
-        (by simp [GStep.conclusion, recv, AttackerRules.x]) t h
+      obtain rfl := single (T.normTerm (v GTermPattern.x_id))
+        (by simp [GStep.conclusion, recv, GTermPattern.x]) t h
       exact ⟨T.normTerm_idempotent _, .inl hKD⟩
     · -- `send`: no knowledge
       refine quiet (fun t h => ?_) (.inl hA)
@@ -747,31 +748,31 @@ theorem simulate_union_step {pre : GDetailedTrace Sig} {sT sT' sF : GState Sig}
     · -- `pub`: a public name
       obtain ⟨blk, sF', hs, hrel', hlab⟩ := simulate_textbook_step_of hok (.inl hA) ht hrel
       refine finish blk sF' hs hrel' (fun t h => ?_) hlab
-      obtain rfl := single (T.normTerm (v AttackerRules.x_id))
-        (by simp [GStep.conclusion, pub, AttackerRules.x]) t h
-      have hside := ht.side (.isConst AttackerRules.x) (by simp [pub])
+      obtain rfl := single (T.normTerm (v GTermPattern.x_id))
+        (by simp [GStep.conclusion, pub, GTermPattern.x]) t h
+      have hside := ht.side (.isConst GTermPattern.x) (by simp [pub])
       simp only [GTermCondition.evalT] at hside
       refine ⟨T.normTerm_idempotent _, ?_⟩
       revert hside
-      cases hc : T.normTerm ((AttackerRules.x : Sig.GTermPattern).eval v) with
+      cases hc : T.normTerm ((GTermPattern.x : Sig.GTermPattern).eval v) with
       | const c =>
           intro _
-          simp only [AttackerRules.x, GTermPattern.eval_metaVar] at hc
+          simp only [GTermPattern.x, GTermPattern.eval_metaVar] at hc
           rw [hc]
           exact Orig.const c
       | _ => intro hside; simp [GTerm.IsConst] at hside
     · -- `fresh`: a fresh name
       obtain ⟨blk, sF', hs, hrel', hlab⟩ := simulate_textbook_step_of hok (.inl hA) ht hrel
       refine finish blk sF' hs hrel' (fun t h => ?_) hlab
-      obtain rfl := single (T.normTerm (v AttackerRules.x_id))
-        (by simp [GStep.conclusion, fresh, AttackerRules.x]) t h
-      have hFr : GFact.Fr (T.normTerm (v AttackerRules.x_id)) ∈ sT :=
-        ht.premise_avail _ (by simp [GStep.premise, fresh, AttackerRules.x])
+      obtain rfl := single (T.normTerm (v GTermPattern.x_id))
+        (by simp [GStep.conclusion, fresh, GTermPattern.x]) t h
+      have hFr : GFact.Fr (T.normTerm (v GTermPattern.x_id)) ∈ sT :=
+        ht.premise_avail _ (by simp [GStep.premise, fresh, GTermPattern.x])
       have hf := reachable_Fr_isFresh registry.textbook (textbook_freshPayloadCheck registry)
         (dt := pre) (i := pre.length) (by simpa using hpre) hFr
       refine ⟨T.normTerm_idempotent _, ?_⟩
       revert hf
-      cases hc : T.normTerm (v AttackerRules.x_id) with
+      cases hc : T.normTerm (v GTermPattern.x_id) with
       | fresh n => intro _; exact Orig.fresh n
       | _ => intro hf; simp [GTerm.IsFresh] at hf
     · -- an application of `f`

@@ -1,16 +1,14 @@
 module
 
 public import Tamalean.Spec.Model.Rule
-public import Tamalean.Spec.Model.Theories.Multiset
 public import Tamalean.Spec.Model.Proofs.Pattern
 
 /-!
 # The attacker's rules: the proofs
 
-That the rule that applies a function symbol and the rule that takes a union apart are valid
-rules of the attacker (`TextbookAttacker.applyRule_valid`, `TextbookAttacker.takeApart_valid`),
-which `Tamalean/Spec/Model/Attacker.lean` uses to make them lawful rules.  Each is stated about
-the rule as written there, so that this file comes first.  Proofs only: a reader of the
+That the rule that applies a function symbol is a valid rule of the attacker
+(`TextbookAttacker.applyRule_valid`), which `Tamalean/Spec/Model/Attacker.lean` uses to make it a
+lawful rule.  It is stated about the rule as written there, so that this file comes first.  Proofs only: a reader of the
 specification need not read this file.
 -/
 
@@ -40,18 +38,6 @@ theorem applyRule_valid (Sig : GProtocolSignature) (f : Sig.FunSym) :
       List.mem_cons, List.not_mem_nil, or_false, Function.comp_apply] at hid ⊢
     grind
   · simp [GProtocolRule.wellFormed, List.all_map, Function.comp_def]
-
-/-- The rule that takes the union `S.mun` apart (`TextbookAttacker.takeApart`) is a valid rule of
-the attacker. -/
-theorem takeApart_valid (Sig : GProtocolSignature)
-    (S : Theories.Multiset.Symbols Sig.toGTermSignature) :
-    ({ name := s!"take_apart_{Sig.funName S.mun}"
-       params := [⟨0⟩, ⟨1⟩]
-       premises := [.K (.func S.mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩])]
-       actions := []
-       conclusions := [.K (.metaVar ⟨0⟩)] } : GProtocolRule Sig).valid .attacker = true := by
-  simp [GProtocolRule.valid, GProtocolRule.wellScoped, GProtocolRule.metas,
-    GProtocolRule.wellFormed, S.arity]
 
 end TextbookAttacker
 

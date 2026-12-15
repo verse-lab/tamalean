@@ -216,18 +216,18 @@ theorem GTransition.fresh_of_conclusion {registry : GRuleRegistry Sig} [Registry
       cases hsk
   · -- `fr` concludes the resource of the name it draws
     exfalso
-    have hside := h.side (.isFresh AttackerRules.x) (by rw [hfr]; simp [AttackerRules.fr])
+    have hside := h.side (.isFresh GTermPattern.x) (by rw [hfr]; simp [TextbookAttacker.fr])
     rw [hfr] at hC
-    simp only [AttackerRules.fr, List.mem_singleton] at hC
+    simp only [TextbookAttacker.fr, List.mem_singleton] at hC
     subst hC
     simp only [GFactPattern.termArgs, List.mem_singleton] at hq
     subst hq
-    change (st.theory.normTerm (AttackerRules.x.eval st.valuation)).IsFresh at hside
+    change (st.theory.normTerm (GTermPattern.x.eval st.valuation)).IsFresh at hside
     rw [hT] at hside
-    obtain ⟨m, hm⟩ : ∃ m, registry.theory.normTerm (AttackerRules.x.eval st.valuation) =
+    obtain ⟨m, hm⟩ : ∃ m, registry.theory.normTerm (GTermPattern.x.eval st.valuation) =
         .fresh m := by
       revert hside
-      cases registry.theory.normTerm (AttackerRules.x.eval st.valuation) <;>
+      cases registry.theory.normTerm (GTermPattern.x.eval st.valuation) <;>
         simp [GTerm.IsFresh]
     rw [hm] at hs
     cases hs

@@ -55,7 +55,7 @@ theorem pub_not_construction {g : Sig.FunSym} :
     (AttackerRules.pub Sig).rule ≠ AttackerRules.kuApplyRule Sig g := by
   intro h
   have := congrArg GProtocolRule.conclusions h
-  simp [AttackerRules.pub, AttackerRules.kuApplyRule, AttackerRules.x] at this
+  simp [AttackerRules.pub, AttackerRules.kuApplyRule, GTermPattern.x] at this
 
 /-- **What the merges' evidence needs of the registry**: its rules derive the knowledge they log
 or conclude alone.  Tamalean's attacker rules do, and protocol rules log no `KU` and conclude no

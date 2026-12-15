@@ -64,8 +64,8 @@ def kdDecEnc : GLawfulProtocolRule protocolSig :=
 /-- **The attack**: `Setup` sends `g(~s)` and `~k`; the attacker receives both and applies
 `kd_0_0_dec_enc` to `g(~s)` with the key `~k`. -/
 def attack : List (GLawfulProtocolRule protocolSig × protocolSig.TermValuation) :=
-  [(AttackerRules.fr protocolSig, vals [s]),
-   (AttackerRules.fr protocolSig, vals [k]),
+  [(TextbookAttacker.fr protocolSig, vals [s]),
+   (TextbookAttacker.fr protocolSig, vals [k]),
    (Setup, vals [s, k]),
    (AttackerRules.irecv protocolSig, vals [.func .g [s]]),
    (AttackerRules.irecv protocolSig, vals [k]),

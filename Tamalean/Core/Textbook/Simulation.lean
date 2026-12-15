@@ -44,6 +44,7 @@ namespace TextbookAttacker
 /-! ## Runs related by a map of facts -/
 
 open Tamalean.Spec.TextbookAttacker
+open Tamalean.Spec.Theories.Multiset (takeApart)
 
 /-- **The run `sB` against the run `sA`, under the map of facts `g`**: the same linear facts, and
 at least the mapped persistent facts. -/
@@ -215,10 +216,10 @@ theorem simulate_recv (hok : Ok registry E) {sT sT' sF : GState Sig} {v : Sig.Te
     (hrel : Rel (toSplit Sig) sT sF) :
     ∃ blk sF', GSteps registry.withDestructorConstructions sF blk sF' ∧
       Rel (toSplit Sig) sT' sF' ∧
-      GFact.KD (registry.theory.normTerm (v AttackerRules.x_id)) ∈ sF'.persistent ∧
+      GFact.KD (registry.theory.normTerm (v GTermPattern.x_id)) ∈ sF'.persistent ∧
       blk.kuFreeLabels = GDetailedTrace.kuFreeLabels [⟨recv Sig, v, registry.theory⟩] := by
   set T := registry.theory
-  set t := T.normTerm (v AttackerRules.x_id)
+  set t := T.normTerm (v GTermPattern.x_id)
   have hfull : ∀ lr ∈ registry.rules, lr ∈ registry.withDestructorConstructions.rules :=
     fun _ h => registry.mem_withDestructorConstructions h
   have hprem : (⟨recv Sig, v, T⟩ : GStep Sig).premise = {GFact.Out t} := by
@@ -290,7 +291,7 @@ theorem simulate_recv (hok : Ok registry E) {sT sT' sF : GState Sig} {v : Sig.Te
 /-- **A step of the textbook registry that takes no union apart is simulated by steps of the
 registry with destructor constructions.** -/
 theorem simulate_textbook_step_of (hok : Ok registry E) {sT sT' sF : GState Sig} {st : GStep Sig}
-    (hcase : st.lawfulRule ∈ rules Sig [] ∨
+    (hcase : st.lawfulRule ∈ baseRules Sig ∨
       (st.lawfulRule ∈ registry.rules ∧ st.lawfulRule.role = .protocol))
     (ht : GTransition registry.textbook sT st sT') (hrel : Rel (toSplit Sig) sT sF) :
     ∃ blk sF', GSteps registry.withDestructorConstructions sF blk sF' ∧
@@ -316,10 +317,10 @@ theorem simulate_textbook_step_of (hok : Ok registry E) {sT sT' sF : GState Sig}
     obtain ⟨sF', ht', hrel'⟩ := fire_mapped factMap_toSplit ht hmem hth' hside' hP hQ hrel
     exact ⟨[st'], sF', GSteps.single ht', hrel', hlab⟩
   rcases hcase with hA | ⟨hmem, hr⟩
-  · rcases (mem_rules_nil Sig).mp hA with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩
+  · rcases (mem_baseRules Sig).mp hA with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩
     · -- `fr`: the same step
-      exact one _ (hfull _ hok.fr) rfl hside (by simp [GStep.premise, AttackerRules.fr])
-        (by simp [GStep.conclusion, AttackerRules.fr]) rfl
+      exact one _ (hfull _ hok.fr) rfl hside (by simp [GStep.premise, TextbookAttacker.fr])
+        (by simp [GStep.conclusion, TextbookAttacker.fr]) rfl
     · obtain ⟨blk, sF', h, hrel', -, hlab⟩ := simulate_recv hok ht hrel
       exact ⟨blk, sF', h, hrel', hlab⟩
     · -- `send`: the `isend` of the registry with destructor constructions
@@ -519,8 +520,8 @@ theorem simulate_full_step (hok : Ok registry E) (hE : IsNormalizingFor E regist
       exact one _ (registry.protocol_mem_textbook hmem hr) rfl hside hP.symm hQ.symm rfl
     · -- `fr`: the same step
       exact one _ (registry.attacker_mem_textbook (.inl rfl)) rfl hside
-        (by simp [GStep.premise, AttackerRules.fr])
-        (by simp [GStep.conclusion, AttackerRules.fr]) rfl
+        (by simp [GStep.premise, TextbookAttacker.fr])
+        (by simp [GStep.conclusion, TextbookAttacker.fr]) rfl
     · -- `isend`: the textbook attacker's `send`
       exact one ⟨send Sig, v, registry.theory⟩
         (registry.attacker_mem_textbook (.inr (.inr (.inl rfl)))) rfl

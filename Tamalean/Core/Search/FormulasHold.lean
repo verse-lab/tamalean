@@ -1320,15 +1320,15 @@ theorem SolvedBuilt.evalT_notAction_stepless (h : SolvedBuilt registry X cert)
       subst hRfr
       have hL : (labelsD registry (laidTrace registry X cert))[
           (laidRealization registry X cert).iv u]? =
-          some (stepView registry.theory (AttackerRules.fr Sig) (dummyStep registry
+          some (stepView registry.theory (TextbookAttacker.fr Sig) (dummyStep registry
             (dummyBase registry X) (classRep (slotClasses (readCtx X)) u.val))).label := by
         rw [laidRealization_iv huX]
         simp [labelsD, List.getElem?_map, getElem?_instances h.rules, hst, stepView]
       obtain ⟨hfr, -⟩ := registry.theory.atomsFixed
-      have hlab : (stepView registry.theory (AttackerRules.fr Sig) (dummyStep registry
+      have hlab : (stepView registry.theory (TextbookAttacker.fr Sig) (dummyStep registry
           (dummyBase registry X) (classRep (slotClasses (readCtx X)) u.val))).label =
           [.Fresh (.fresh (dummyBase registry X + classRep (slotClasses (readCtx X)) u.val))] := by
-        simp [stepView, AttackerRules.fr, dummyStep, GActionPattern.evalT, GTheory.normAction_eq,
+        simp [stepView, TextbookAttacker.fr, dummyStep, GActionPattern.evalT, GTheory.normAction_eq,
           GActionPattern.eval, GAction.mapTerms, StepD.valuation, hfr]
       intro hA
       simp only [FormulaAtom.evalT] at hA

@@ -59,7 +59,7 @@ theorem kuRuleOkB_of_default (axioms : List (GLawfulRewriteRule Sig.toGTermSigna
     or_false] at hlr
   rcases hlr with (((hlr | hlr) | hlr) | hlr) | hlr
   · rcases hlr with h | h | h | h | h | h | h <;> subst h <;>
-      simp [kuRuleOkB, concludesKU, kuArg?, AttackerRules.fr, AttackerRules.isend,
+      simp [kuRuleOkB, concludesKU, kuArg?, TextbookAttacker.fr, AttackerRules.isend,
         AttackerRules.irecv, AttackerRules.iequality]
   · rw [AttackerRules.kuApplyRules, List.mem_map] at hlr
     obtain ⟨⟨f, hf⟩, -, rfl⟩ := hlr
@@ -86,9 +86,9 @@ theorem sideConditionsConstructorOnly_of_default
     or_false] at hlr
   rcases hlr with (((hlr | hlr) | hlr) | hlr) | hlr
   · rcases hlr with h | h | h | h | h | h | h <;> subst h <;>
-      simp [sideConditionsConstructorOnly, AttackerRules.fr, AttackerRules.coerce,
+      simp [sideConditionsConstructorOnly, TextbookAttacker.fr, AttackerRules.coerce,
         AttackerRules.pub, AttackerRules.genFresh, AttackerRules.isend, AttackerRules.irecv,
-        AttackerRules.iequality, GTermCondition.pattern, AttackerRules.x]
+        AttackerRules.iequality, GTermCondition.pattern, GTermPattern.x]
   · rw [AttackerRules.kuApplyRules, List.mem_map] at hlr
     obtain ⟨⟨f, -⟩, -, rfl⟩ := hlr
     simp [sideConditionsConstructorOnly, AttackerRules.kuApplyRule]
@@ -135,7 +135,7 @@ theorem freshPayloadCheck_of_default {registry : GRuleRegistry Sig} [RegistryCar
       or_false] at hlr
     rcases hlr with (((hlr | hlr) | hlr) | hlr) | hlr
     · rcases hlr with h | h | h | h | h | h | h <;> subst h <;>
-        simp [AttackerRules.fr, AttackerRules.coerce, AttackerRules.pub, AttackerRules.genFresh,
+        simp [TextbookAttacker.fr, AttackerRules.coerce, AttackerRules.pub, AttackerRules.genFresh,
           AttackerRules.isend, AttackerRules.irecv, AttackerRules.iequality]
     · rw [AttackerRules.kuApplyRules, List.mem_map] at hlr
       obtain ⟨⟨f, -⟩, -, rfl⟩ := hlr

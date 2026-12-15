@@ -119,7 +119,7 @@ def loggingStep (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 own; Meier's "some instance of the Fresh rule not occurring in Γ". -/
 def dummyStep (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (base r : Nat) : StepD Sig :=
-  ⟨ruleIndex registry (decide <| · = AttackerRules.fr Sig), [.fresh (base + r)]⟩
+  ⟨ruleIndex registry (decide <| · = TextbookAttacker.fr Sig), [.fresh (base + r)]⟩
 
 /-! ## The layout of a leaf
 
@@ -209,7 +209,7 @@ def ownNamesOf (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 def prefixOf (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (d : LayoutData Sig) : List (StepD Sig) :=
   (ownNamesOf registry d).map fun n =>
-    ⟨ruleIndex registry (decide <| · = AttackerRules.fr Sig), [.fresh n]⟩
+    ⟨ruleIndex registry (decide <| · = TextbookAttacker.fr Sig), [.fresh n]⟩
 
 /-- **The providers of a witness's premises, read off the graph**: a premise into which `edges`
 has an edge takes its source; any other premise the first earlier conclusion with its fact. -/

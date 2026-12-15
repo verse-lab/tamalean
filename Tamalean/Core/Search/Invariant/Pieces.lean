@@ -689,7 +689,7 @@ theorem Piece.cats_spec (registry : GRuleRegistry Sig) [RegistryCarrier registry
 /-- **The node `n` at `#s` exploits a premise, in `X`**: a node of `isend` or of `fr` at one
 pattern, with its side conditions and actions (`nodeBody`) in `X` (`exploitAt`). -/
 def ExploitNode (X : Ctx Sig) (s : TimeMetaId) (n : Node Sig) : Prop :=
-  ∃ t, (n = ⟨AttackerRules.isend Sig, [t]⟩ ∨ n = ⟨AttackerRules.fr Sig, [t]⟩) ∧ nodeBody n s ⊆ X
+  ∃ t, (n = ⟨AttackerRules.isend Sig, [t]⟩ ∨ n = ⟨TextbookAttacker.fr Sig, [t]⟩) ∧ nodeBody n s ⊆ X
 
 /-- **A rule that concludes a `KD`, where the evidence says that only `irecv` and the
 deconstruction rules conclude one, logs nothing and concludes one `KD`.** -/

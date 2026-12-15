@@ -173,7 +173,7 @@ theorem unifiedIn_exploitAt (registry : GRuleRegistry Sig) [RegistryCarrier regi
         refine ⟨fun s' k t' l' he => ?_, fun _ _ hn' => by simp at hn'⟩
         simp only [List.mem_cons, Constraint.edge.injEq, List.not_mem_nil, or_false] at he
         obtain ⟨rfl, rfl, rfl, rfl⟩ := he
-        exact ⟨⟨AttackerRules.fr Sig, [t]⟩, n, .Fr t, .Fr t,
+        exact ⟨⟨TextbookAttacker.fr Sig, [t]⟩, n, .Fr t, .Fr t,
           hsub _ (List.mem_append_left _ List.mem_cons_self), hn, rfl, hP, fun _ _ => rfl⟩
       · exact unifiedIn_nil
   | Out _ | KD _ | K _ | ProtoFact _ _ => simp [exploitAt]

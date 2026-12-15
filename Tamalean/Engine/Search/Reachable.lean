@@ -558,7 +558,7 @@ every constructor `f` (`AttackerRules.kuApplyRules`), whose node a graph source'
 record.  Every registry the frontend builds has them. -/
 def _root_.Tamalean.Core.GRuleRegistry.attackerRulesB (registry : GRuleRegistry Sig)
     [RegistryCarrier registry] : Bool :=
-  decide (AttackerRules.fr Sig ∈ registry.rules)
+  decide (TextbookAttacker.fr Sig ∈ registry.rules)
     && decide (AttackerRules.isend Sig ∈ registry.rules)
     && decide (AttackerRules.irecv Sig ∈ registry.rules)
     && decide (AttackerRules.coerce Sig ∈ registry.rules)

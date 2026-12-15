@@ -583,7 +583,7 @@ Tamarin's built-in Fresh rule `[] --[]-> [Fr(~x)]` logs no action (Tamarin's `mk
 name is generated at most once because two Fresh-rule instances with the same conclusion `Fr(t)`
 are one node (Tamarin's constraint rule DG4, `enforceNodeUniqueness`). Tamalean differs on purpose:
 
-1. **`fr` logs a built-in action.** `AttackerRules.fr` is `[] --[Fresh(~x)]-> [Fr(~x)]`, with the
+1. **`fr` logs a built-in action.** `TextbookAttacker.fr` is `[] --[Fresh(~x)]-> [Fr(~x)]`, with the
    built-in action `GAction.Fresh`, a constructor next to `K` and `KU` that no protocol rule can log
    (`GProtocolRule.actionsProtocolOnly`). It has no surface syntax: in the DSL and in `.spthy` files
    `Fresh(…)` is a protocol action, as in Tamarin (`minimal.spthy`'s `Fresh(~n)` is read verbatim).

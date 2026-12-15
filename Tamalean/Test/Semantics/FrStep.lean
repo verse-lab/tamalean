@@ -11,7 +11,7 @@ meta import Tamalean.Examples.Minimal.Pattern
 First contact between the example protocol and the derived semantics: the attacker's `fr` step fires
 from the initial state, yielding a valid one-step trace whose only label is the built-in `Fresh ~0`
 (Tamarin's Fresh rule logs no action; `fr` logs this one, a deliberate difference, see
-`AttackerRules.fr`). The full happy-path protocol run is in
+`TextbookAttacker.fr`). The full happy-path protocol run is in
 `Tamalean/Examples/Minimal/ExampleTraces.lean`.
 -/
 
@@ -25,7 +25,7 @@ open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK
 
 /-- The `fr` step generating the fresh name `~0`. -/
 def frStep : GStep protocolSig :=
-  { lawfulRule := AttackerRules.fr protocolSig
+  { lawfulRule := TextbookAttacker.fr protocolSig
     valuation := fun _ => .fresh 0
     theory := registry.theory }
 
@@ -33,7 +33,7 @@ def frStep : GStep protocolSig :=
 example : frStep.sideConditionsHold := by decide
 
 -- `fr` fires from no premises, logging the built-in `Fresh ~0` and producing `Fr ~0`
-example : (AttackerRules.fr protocolSig).rule.Fires (fun _ => .fresh 0)
+example : (TextbookAttacker.fr protocolSig).rule.Fires (fun _ => .fresh 0)
     ↑([] : List (GFact protocolSig))
     ↑([GAction.Fresh (.fresh 0)] : List (GAction protocolSig))
     ↑([GFact.Fr (.fresh 0)] : List (GFact protocolSig)) :=
@@ -44,7 +44,7 @@ example : registry.Fires
     ↑([] : List (GFact protocolSig))
     ↑([GAction.Fresh (.fresh 0)] : List (GAction protocolSig))
     ↑([GFact.Fr (.fresh 0)] : List (GFact protocolSig)) :=
-  ⟨AttackerRules.fr protocolSig, by simp [registry, defaultAttackerRules],
+  ⟨TextbookAttacker.fr protocolSig, by simp [registry, defaultAttackerRules],
    fun _ => .fresh 0, rfl, rfl, rfl, by decide⟩
 
 /-- `fr` makes a step from the initial state. -/

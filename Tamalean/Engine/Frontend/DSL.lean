@@ -73,7 +73,7 @@ dot notation, resolved against the protocol's symbol types):
   Tamarin, `Fresh(…)` is an ordinary protocol action, which a model may declare and a
   lemma may then mention, and which is an unknown-constructor error in a model that
   does not declare it.  The built-in `GAction.Fresh` that `fr` logs (a deliberate
-  difference from Tamarin, `AttackerRules.fr`) has no spelling here: a statement about it
+  difference from Tamarin, `TextbookAttacker.fr`) has no spelling here: a statement about it
   is written in Lean with the constructors;
 * `⟨a, b⟩` elaborates to the function symbol `.pair`; a general application
   `f(…)` elaborates to the function symbol constructor literally named `f`;

@@ -88,7 +88,7 @@ theorem holds_followedInv {ctx : Ctx Sig} : (followedInv (Sig := Sig)).Holds ctx
 `Fresh`. -/
 theorem ExploitNode.actions_ne_nil {X : Ctx Sig} {s : TimeMetaId} {n : Node Sig}
     (h : ExploitNode X s n) : n.rule.rule.actions ≠ [] := by
-  obtain ⟨t, rfl | rfl, -⟩ := h <;> simp [AttackerRules.isend, AttackerRules.fr]
+  obtain ⟨t, rfl | rfl, -⟩ := h <;> simp [AttackerRules.isend, TextbookAttacker.fr]
 
 /-- **Every piece keeps the invariant**: a step of a rule without actions comes with the edge from
 it, a recorded step with the chain from its conclusion; the exploitations and a `coerce` log an

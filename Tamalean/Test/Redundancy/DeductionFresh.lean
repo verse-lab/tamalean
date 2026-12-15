@@ -156,7 +156,7 @@ example : (registry.replayFrom initialState (criteria.eliminate clear)).isSome =
 /-- The protocol sends `<~n, 'c'>`; the attacker receives it, projects `'c'`, coerces it and
 sends it. -/
 private def pair : GDetailedTrace S := registry.traceOf
-  [(AttackerRules.fr S, vals [n]), (Pair, vals [n]), (AttackerRules.irecv S, vals [nc]),
+  [(TextbookAttacker.fr S, vals [n]), (Pair, vals [n]), (AttackerRules.irecv S, vals [nc]),
    (AttackerRules.kdApply S sndAxiom, vals [n, c]), (AttackerRules.coerce S, vals [c]),
    (AttackerRules.isend S, vals [c])]
 
@@ -177,7 +177,7 @@ example : (registry.replayFrom initialState (criteria.eliminate pair)).isSome = 
 /-- The protocol sends `'g'^~x` and `inv(~x)`; the attacker receives both, coerces the inverse,
 takes `d_exp_0('g'^~x, inv(~x))`, which concludes `KD('g')`, coerces it and sends it. -/
 def dexp : GDetailedTrace S := registry.traceOf
-  [(AttackerRules.fr S, vals [x]), (Gen, vals [x]), (AttackerRules.irecv S, vals [gx]),
+  [(TextbookAttacker.fr S, vals [x]), (Gen, vals [x]), (AttackerRules.irecv S, vals [gx]),
    (AttackerRules.irecv S, vals [ix]), (AttackerRules.coerce S, vals [ix]),
    (AttackerRules.kdTheory S .exp 0 (by decide), vals [gx, ix]),
    (AttackerRules.coerce S, vals [g]), (AttackerRules.isend S, vals [g])]

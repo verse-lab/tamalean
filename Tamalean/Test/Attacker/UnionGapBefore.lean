@@ -228,12 +228,12 @@ theorem secret_s_checker : secretFormula.Holds registry₀ := by
     | _ => simp [GActionPattern.evalT, GTheory.normAction_eq, GActionPattern.eval,
         GAction.mapTerms] at hev
   rw [GStep.label, hisend] at hmemK
-  simp [AttackerRules.isend, AttackerRules.x, AttackerRules.x_id, hthj, GActionPattern.evalT,
+  simp [AttackerRules.isend, GTermPattern.x, GTermPattern.x_id, hthj, GActionPattern.evalT,
     GTheory.normAction_eq, GActionPattern.eval, GAction.mapTerms] at hmemK
   have hKU : GFact.KU (N s) ∈ (dt[j]'hj).premise := by
     rw [GStep.mem_premise, hisend]
-    exact ⟨.KU AttackerRules.x, by simp [AttackerRules.isend], by
-      simp [AttackerRules.x, AttackerRules.x_id, hthj, hmemK]⟩
+    exact ⟨.KU GTermPattern.x, by simp [AttackerRules.isend], by
+      simp [GTermPattern.x, hthj, hmemK]⟩
   -- so the attacker generated the name himself, and `R` did not draw it
   rw [hn] at hFr hKU
   obtain ⟨q, hq, -, hgen, hFrq⟩ :=

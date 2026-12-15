@@ -236,7 +236,7 @@ private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
 /-- A `Start` step at `#s` that takes the fresh name `?n`, with the `fr` step at `#f` that
 generated it and the edge into its `Fr` premise, as a reduction adds the node (`withExploit`). -/
 private def startAt (s f n : Nat) : Ctx S :=
-  [.node ⟨s⟩ ⟨Start, [mv n, mv 0]⟩, .node ⟨f⟩ ⟨AttackerRules.fr S, [mv n]⟩, .edge ⟨f⟩ 0 ⟨s⟩ 0]
+  [.node ⟨s⟩ ⟨Start, [mv n, mv 0]⟩, .node ⟨f⟩ ⟨TextbookAttacker.fr S, [mv n]⟩, .edge ⟨f⟩ 0 ⟨s⟩ 0]
 
 /-- A `Start` step at `#2`, a node, which concludes `St(?0)`, and two `Use` steps, nodes at `#1`
 and at `#0`, each with the premise `St(?0)`. -/
@@ -387,8 +387,8 @@ private def accepted (ctx : Ctx S) : List (String × Nat) :=
 
 private def unordered : Ctx S :=
   [.formula (.atom false (.tLt ⟨0⟩ ⟨1⟩)), .node ⟨1⟩ ⟨RB, [mv 1]⟩, .node ⟨0⟩ ⟨RA, [mv 0]⟩,
-   .node ⟨3⟩ ⟨AttackerRules.fr S, [mv 1]⟩, .edge ⟨3⟩ 0 ⟨1⟩ 0,
-   .node ⟨2⟩ ⟨AttackerRules.fr S, [mv 0]⟩, .edge ⟨2⟩ 0 ⟨0⟩ 0]
+   .node ⟨3⟩ ⟨TextbookAttacker.fr S, [mv 1]⟩, .edge ⟨3⟩ 0 ⟨1⟩ 0,
+   .node ⟨2⟩ ⟨TextbookAttacker.fr S, [mv 0]⟩, .edge ⟨2⟩ 0 ⟨0⟩ 0]
 
 #guard accepted unordered == [("splitNotBefore", 1)]
 #guard (Checker.checkReduction registry unordered (.splitNotBefore ⟨0⟩ ⟨1⟩)).map List.length
@@ -399,8 +399,8 @@ private def unordered : Ctx S :=
 /-- The same with two `RA` steps: one rule, so the two slots may be one step. -/
 private def unorderedSame : Ctx S :=
   [.formula (.atom false (.tLt ⟨0⟩ ⟨1⟩)), .node ⟨1⟩ ⟨RA, [mv 1]⟩, .node ⟨0⟩ ⟨RA, [mv 0]⟩,
-   .node ⟨3⟩ ⟨AttackerRules.fr S, [mv 1]⟩, .edge ⟨3⟩ 0 ⟨1⟩ 0,
-   .node ⟨2⟩ ⟨AttackerRules.fr S, [mv 0]⟩, .edge ⟨2⟩ 0 ⟨0⟩ 0]
+   .node ⟨3⟩ ⟨TextbookAttacker.fr S, [mv 1]⟩, .edge ⟨3⟩ 0 ⟨1⟩ 0,
+   .node ⟨2⟩ ⟨TextbookAttacker.fr S, [mv 0]⟩, .edge ⟨2⟩ 0 ⟨0⟩ 0]
 
 #guard (Checker.checkReduction registry unorderedSame (.splitNotBefore ⟨0⟩ ⟨1⟩)).map List.length
   == some 2

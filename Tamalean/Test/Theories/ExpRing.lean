@@ -32,7 +32,7 @@ def ringSig : GTermSignature where
     | .h => "h"
   funSymbols := [.add, .neg, .zero, .mult, .one, .h]
 
-def syms : Symbols ringSig := ⟨.add, .neg, .zero, .mult, .one, by decide⟩
+def syms : Symbols ringSig := ⟨.add, .neg, .zero, .mult, .one, by decide, by decide⟩
 
 abbrev T : Type := GTerm ringSig
 

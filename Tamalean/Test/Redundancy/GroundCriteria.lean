@@ -325,7 +325,7 @@ theorem no_KU_c {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     have hcr : dt[m].lawfulRule.rule = (AttackerRules.pub S).rule := by rw [hpub]
     rw [DeconstructionFirst.mem_conclusion_of_eq (by rw [hcr]; rfl),
       DeconstructionFirst.evalT_KU', GFact.KU.injEq] at hku
-    have hc := htrans.side (.isConst AttackerRules.x) (by rw [hcr]; simp [AttackerRules.pub])
+    have hc := htrans.side (.isConst GTermPattern.x) (by rw [hcr]; simp [AttackerRules.pub])
     simp only [GTermCondition.evalT] at hc
     rw [← hku] at hc
     exact hc
@@ -391,11 +391,11 @@ theorem no_K_c {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     simp only [AttackerRules.isend, List.mem_singleton] at hA
     subst hA
     simpa [GActionPattern.evalT, dt[j].theory.normAction_eq, GActionPattern.eval,
-      GAction.mapTerms, AttackerRules.x, AttackerRules.x_id] using hAeq
+      GAction.mapTerms, GTermPattern.x, GTermPattern.x_id] using hAeq
   have hku : GFact.KU c ∈ dt[j].premise := by
     rw [GStep.premise, hcr]
     simp [AttackerRules.isend, GFactPattern.evalT, dt[j].theory.normFact_eq, GFactPattern.eval,
-      GFact.mapTerms, AttackerRules.x, AttackerRules.x_id, hval]
+      GFact.mapTerms, GTermPattern.x, GTermPattern.x_id, hval]
   obtain ⟨k, hk, -, hck, -, -⟩ := fact_origin htake (htrans.premise_avail _ hku)
   exact no_KU_c hv hfn hk hck
 

@@ -70,8 +70,8 @@ theorem nodeCovers_isend (t : Sig.GTermPattern) :
 
 /-- The node of `fr` that `exploitAt` adds covers its one parameter. -/
 theorem nodeCovers_fr (t : Sig.GTermPattern) :
-    NodeCovers (⟨AttackerRules.fr Sig, [t]⟩ : Node Sig) := fun m hm => by
-  simp only [AttackerRules.fr, List.mem_singleton] at hm
+    NodeCovers (⟨TextbookAttacker.fr Sig, [t]⟩ : Node Sig) := fun m hm => by
+  simp only [TextbookAttacker.fr, List.mem_singleton] at hm
   subst hm
   simp
 

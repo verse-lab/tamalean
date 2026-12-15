@@ -57,7 +57,7 @@ def sig : GTermSignature where
   funSymbols := [.xor, .zero, .mun, .exp, .mult, .inv, .one, .neutral, .h, .pair, .senc, .sdec]
 
 def dh : Tamalean.Spec.Theories.DHGroup.Symbols sig :=
-  ⟨CFun.exp, CFun.mult, CFun.inv, CFun.one, CFun.neutral, by decide⟩
+  ⟨CFun.exp, CFun.mult, CFun.inv, CFun.one, CFun.neutral, by decide, by decide⟩
 
 /-! ## The three components, as they are today -/
 

@@ -53,12 +53,14 @@ the DH group's equations, it normalizes at `exp`, `mult` and `inv` as the DH gro
 constructor does on normalized arguments, and it fixes atoms, `one` and `DH-neutral`. -/
 structure DHCarrier (T : GTheory Sig) (exp mult inv one neutral : Sig.FunSym) : Prop where
   distinct : [exp, mult, inv, one, neutral].Nodup
+  arities : [exp, mult, inv, one, neutral].map Sig.toGTermSignature.funArity = [2, 2, 1, 0, 0]
   sound : ∀ s t : Sig.GTerm,
-    EquationalEq (eqs (Symbols.mk exp mult inv one neutral distinct)) s t →
+    EquationalEq (BuiltinTheory.equations (Symbols.mk exp mult inv one neutral distinct arities))
+      s t →
       T.normTerm s = T.normTerm t
   top : ∀ (f : Sig.FunSym) (args : List Sig.GTerm), (f = exp ∨ f = mult ∨ f = inv) →
     T.normTerm (.func f args) =
-      DHGroup.top (Symbols.mk exp mult inv one neutral distinct) f (args.map T.normTerm)
+      DHGroup.top (Symbols.mk exp mult inv one neutral distinct arities) f (args.map T.normTerm)
   fresh : ∀ k, T.normTerm (.fresh k) = .fresh k
   const : ∀ c, T.normTerm (.const c) = .const c
   one : T.normTerm (.func one []) = .func one []
@@ -70,7 +72,7 @@ variable {T : GTheory Sig} {e m i o n : Sig.FunSym}
 
 /-- The five symbols, bundled. -/
 abbrev syms (h : DHCarrier T e m i o n) : Symbols Sig.toGTermSignature :=
-  ⟨e, m, i, o, n, h.distinct⟩
+  ⟨e, m, i, o, n, h.distinct, h.arities⟩
 
 theorem mul_eq (h : DHCarrier T e m i o n) (a b : Sig.GTerm) :
     T.normTerm (.func m [a, b]) = gmul m i o (T.normTerm a) (T.normTerm b) := by
@@ -111,7 +113,7 @@ variable {TSig : GTermSignature}
 `one` and `DH-neutral` are symbols of its theory too, and normal forms; and its AC part is the DH
 group's, `mult` (`ac`). -/
 structure OverDH (R : RTheory TSig) (S : Symbols TSig) : Prop where
-  equations : eqs S ⊆ R.equations
+  equations : BuiltinTheory.equations S ⊆ R.equations
   top : ∀ f args, (f = S.exp ∨ f = S.mult ∨ f = S.inv) → R.top f args = top S f args
   inTheory : ∀ f, (f = S.exp ∨ f = S.mult ∨ f = S.inv) → R.isOpaque f = false
   consts : ∀ f, (f = S.one ∨ f = S.neutral) → R.top f [] = .func f [] ∧ R.isOpaque f = false
@@ -150,6 +152,7 @@ theorem OverDH.dhCarrier {R : RTheory Sig.toGTermSignature} {S : Symbols Sig.toG
     (h : OverDH R S) :
     DHCarrier (GTheory.ofRTheory (Sig := Sig) R) S.exp S.mult S.inv S.one S.neutral where
   distinct := S.distinct
+  arities := S.arities
   sound s t hst := (R.rNorm_isNormalizingFor s t).mp (EquationalEq.mono h.equations hst)
   top f args hf := by
     show norm R.top (.func f args) = _

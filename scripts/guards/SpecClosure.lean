@@ -25,7 +25,9 @@ as `model.Holds φ` (`φ` holds on every trace of the model) or `model.Sat ψ` (
 trace).  These three are the roots.  A trace of the model is a trace of the textbook attacker's
 rules and the protocol's rules modulo the model's equations (`QTraces`), on which every fresh
 name is made once (`QTrace.FreshUniqueE`) and every restriction holds.  A formula is evaluated
-on a trace by `TraceFormula.evalE`, at a value of each of its variables.
+on a trace by `TraceFormula.evalE`, at a value of each of its variables.  A model's builtin
+carries its theory (`Model.Builtin`), so the three reach no theory; the theories of the
+specification's builtins (`Theories.DHGroup.builtinTheory` and the other three) are roots too.
 
 **The engine's names.**  The engine's split attacker is not part of the specification, and the
 model's statements do not read it.  Three of its names stay in the engine: `GRuleRegistry` (a
@@ -58,7 +60,9 @@ def modules : Array Name := #[`Tamalean.Spec, `Tamalean.Core, `Tamalean.Theories
 /-- What the statements read, as the module doc says. -/
 def roots : Array Name := #[
   `Tamalean.Spec.Model.Holds, `Tamalean.Spec.Model.Sat,
-  `Tamalean.Spec.DYModel]
+  `Tamalean.Spec.DYModel,
+  `Tamalean.Spec.Theories.DHGroup.builtinTheory, `Tamalean.Spec.Theories.DHModule.builtinTheory,
+  `Tamalean.Spec.Theories.Xor.builtinTheory, `Tamalean.Spec.Theories.Multiset.builtinTheory]
 
 /-- The names of the engine's split attacker that no module of the specification declares, nor
 a name below them. -/

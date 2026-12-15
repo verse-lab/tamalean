@@ -43,8 +43,6 @@ variable {Sig : GProtocolSignature}
 
 namespace AttackerRules
 
-open Tamalean.Spec.AttackerRules
-
 /-- The valuation of a union deconstruction: `x`, the part it concludes, and `y`, the rest. -/
 def unionVal (x y : Sig.GTerm) : Sig.TermValuation :=
   fun id => if id.val = 0 then x else y

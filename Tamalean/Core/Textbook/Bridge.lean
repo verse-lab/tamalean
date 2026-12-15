@@ -201,6 +201,7 @@ destructor constructions and none against the textbook attacker
 namespace TextbookAttacker
 
 open Tamalean.Spec.TextbookAttacker
+open Tamalean.Spec.Theories.Multiset (takeApart)
 open DeconstructionFirst
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [ModuloTheory registry]
@@ -218,8 +219,8 @@ none, and a protocol rule logs only protocol actions. -/
 theorem actions_not_KU {lr : GLawfulProtocolRule Sig} (hmem : lr ∈ registry.textbook.rules) :
     ∀ A ∈ lr.rule.actions, ∀ p, A ≠ .KU p := by
   rcases registry.mem_textbook.mp hmem with h | ⟨S, -, rfl⟩ | ⟨-, hr⟩
-  · rcases (mem_rules_nil Sig).mp h with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩ <;>
-      simp [AttackerRules.fr, recv, send, pub, fresh, apply, applyRule]
+  · rcases (mem_baseRules Sig).mp h with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩ <;>
+      simp [TextbookAttacker.fr, recv, send, pub, fresh, apply, applyRule]
   · simp [takeApart]
   · intro A hA p hAp
     have h := GProtocolRule.actionsProtocolOnly_of_valid (hr ▸ lr.valid)
@@ -268,7 +269,7 @@ theorem sat_kuFormula_withDestructorConstructions (hpub : AttackerRules.pub Sig 
         intro c' hc'
         simp only [st, AttackerRules.pub, List.mem_cons, List.not_mem_nil, or_false] at hc'
         subst hc'
-        simp [st, GTermCondition.evalT, AttackerRules.x, hc, GTerm.IsConst])
+        simp [st, GTermCondition.evalT, GTermPattern.x, hc, GTerm.IsConst])
       (by simp [st, GStep.premise, AttackerRules.pub, filterPersistent])
       (by simp [st, GStep.premise, AttackerRules.pub, filterLinear])
       (by simp)
@@ -277,7 +278,7 @@ theorem sat_kuFormula_withDestructorConstructions (hpub : AttackerRules.pub Sig 
     simp only [List.length_singleton] at hi hj
     omega
   · refine ⟨by simp [TimeValuation.set], ?_⟩
-    simp [TimeValuation.set, st, GStep.label, AttackerRules.pub, evalT_actKU', AttackerRules.x]
+    simp [TimeValuation.set, st, GStep.label, AttackerRules.pub, evalT_actKU', GTermPattern.x]
 
 end TextbookAttacker
 

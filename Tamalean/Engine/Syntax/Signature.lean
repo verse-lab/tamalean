@@ -20,7 +20,7 @@ protocol's fact and action types `GFact Sig` and `GAction Sig`:
   `K`, `KU` are structural constructors — the built-in rules and the framework's
   syntactic guarantees refer to them generically.  The built-in `Fresh` is
   logged by the attacker's `fr` rule alone; Tamarin's Fresh rule logs no action,
-  so this is a deliberate difference from Tamarin (`AttackerRules.fr`).  It is
+  so this is a deliberate difference from Tamarin (`TextbookAttacker.fr`).  It is
   a constructor of its own, so a model's own action named `Fresh` (a `proto`
   action, like `minimal.spthy`'s) is never confused with it;
 * everything protocol-specific is a `proto` fact/action: a declared symbol

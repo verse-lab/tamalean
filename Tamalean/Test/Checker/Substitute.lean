@@ -255,7 +255,7 @@ context's `?0`. -/
 private def solved : Ctx S :=
   [.edge ⟨1⟩ 0 ⟨0⟩ 0, .node ⟨1⟩ { rule := Send, inst := [mv 1] }, isFresh (mv 1),
     Constraint.observed (.ProtoAction .Sent [mv 1]) ⟨1⟩, eq (expP g (mv 1)) (mv 0),
-    .node ⟨2⟩ { rule := AttackerRules.fr S, inst := [mv 1] }, isFresh (mv 1),
+    .node ⟨2⟩ { rule := TextbookAttacker.fr S, inst := [mv 1] }, isFresh (mv 1),
     Constraint.observed (.Fresh (mv 1)) ⟨2⟩, .edge ⟨2⟩ 0 ⟨1⟩ 0] ++ received
 
 example : checkReduction registry received (.solvePremise ⟨0⟩ 0) = some [solved] := by
@@ -267,7 +267,7 @@ reads `?0` any more. -/
 private def substituted : Ctx S :=
   [.edge ⟨1⟩ 0 ⟨0⟩ 0, .node ⟨1⟩ { rule := Send, inst := [mv 1] }, isFresh (mv 1),
     Constraint.observed (.ProtoAction .Sent [mv 1]) ⟨1⟩,
-    .node ⟨2⟩ { rule := AttackerRules.fr S, inst := [mv 1] }, isFresh (mv 1),
+    .node ⟨2⟩ { rule := TextbookAttacker.fr S, inst := [mv 1] }, isFresh (mv 1),
     Constraint.observed (.Fresh (mv 1)) ⟨2⟩, .edge ⟨2⟩ 0 ⟨1⟩ 0,
     Constraint.observed (got (expP g (mv 1))) ⟨0⟩, .node ⟨0⟩ (recv (expP g (mv 1)))]
 

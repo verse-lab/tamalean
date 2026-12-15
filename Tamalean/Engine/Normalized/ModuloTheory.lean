@@ -32,7 +32,7 @@ class ModuloTheory (registry : GRuleRegistry Sig) where
   /-- **The union symbols of the equations**: the symbol of the multiset theory
   (`Tamalean.Spec.Theories.Multiset.Symbols`), for a model over multiset union, and none
   otherwise.  The textbook attacker takes their applications apart
-  (`TextbookAttacker.takeApart`). -/
+  (`Theories.Multiset.takeApart`). -/
   unions : List (Tamalean.Spec.Theories.Multiset.Symbols Sig.toGTermSignature) := []
 
 end Tamalean.Core

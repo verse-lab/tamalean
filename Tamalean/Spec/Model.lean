@@ -10,12 +10,14 @@ public import Tamalean.Spec.Model.Equations
 public import Tamalean.Spec.Model.Theories.AC
 public import Tamalean.Spec.Model.Proofs.Theories.AC
 public import Tamalean.Spec.Model.Theories.Multiset
+public import Tamalean.Spec.Model.Proofs.Theories.Multiset
 public import Tamalean.Spec.Model.Theories.Xor
 public import Tamalean.Spec.Model.Theories.DHMonoid
 public import Tamalean.Spec.Model.Theories.DHGroup
 public import Tamalean.Spec.Model.Theories.ExpRing
 public import Tamalean.Spec.Model.Theories.DHRing
 public import Tamalean.Spec.Model.Theories.DHModule
+public import Tamalean.Spec.Model.Builtin
 
 /-!
 # A model
@@ -23,9 +25,9 @@ public import Tamalean.Spec.Model.Theories.DHModule
 A model is what a human writes down about a protocol: its equational builtins, its equations as
 written, its attacker, its protocol rules and its restrictions, over a signature.  This file has
 the data and the functions of it that a statement reads: the model's equations (its builtins'
-then the user's, `Model.equations`), its union symbols and the rules of its traces (the
-attacker's then the protocol's, `Model.rules`).  What its traces are and what a lemma states are
-in `Tamalean/Spec/Statements.lean`.
+then the user's, `Model.equations`) and the rules of its traces (the attacker's then the
+protocol's, `Model.rules`).  What its traces
+are and what a lemma states are in `Tamalean/Spec/Statements.lean`.
 
 **The library.**  This file is the root of the library `Tamalean.Spec.Model`, whose other files are
 in `Tamalean/Spec/Model/`: signatures, terms, facts, actions, patterns and their instantiation,
@@ -35,10 +37,8 @@ code, imports it and it is compiled with the engine (`lakefile.toml`).  The fold
 namespace: its names are below `Tamalean.Spec`.  The files under `Tamalean/Spec/Model/Proofs/`
 hold proofs only and need not be read.
 
-**Builtins.**  A model names a set of equational builtins (Diffie–Hellman, its additive form,
-xor, multiset), each at most once, like Tamarin's `builtins:`.  The subterm-convergent
-builtins (`hashing`, `signing`, …) are not builtins here: the reader expands them into symbols
-and equations, as Tamarin does.
+**Builtins** (Diffie–Hellman, its additive form, xor, multiset) are in
+`Tamalean/Spec/Model/Builtin.lean`, and their theories in `Tamalean/Spec/Model/Theories/`.
 
 **Equations.**  `Model.userEquations` is one list of pairs `(lhs, rhs)`, in the order the user
 wrote them, as Tamarin's `equations:`.  The engine reads two kinds: `f(args) = x` with `x` a variable of
@@ -57,54 +57,17 @@ adds a name to `Model` (`scripts/guards/SpecBoundary.lean` checks).
 
 namespace Tamalean.Spec
 
-/-- The kinds of equational builtin; a model names each at most once. -/
-inductive Model.BuiltinKind where
-  | diffieHellman
-  | diffieHellmanAdditive
-  | xor
-  | multiset
-  deriving DecidableEq
-
-/-- **The equational builtins**, with their symbols: Diffie–Hellman exponentiation
-(`diffie-hellman`), its additive form (`diffie-hellman-additive`), xor and multiset union. -/
-inductive Model.Builtin (TSig : GTermSignature) where
-  | diffieHellman (S : Theories.DHGroup.Symbols TSig)
-  | diffieHellmanAdditive (S : Theories.DHModule.Symbols TSig)
-  | xor (S : Theories.Xor.Symbols TSig)
-  | multiset (S : Theories.Multiset.Symbols TSig)
-
-namespace Model.Builtin
-
-/-- The builtin's kind. -/
-def kind {TSig : GTermSignature} : Model.Builtin TSig → Model.BuiltinKind
-  | .diffieHellman _ => .diffieHellman
-  | .diffieHellmanAdditive _ => .diffieHellmanAdditive
-  | .xor _ => .xor
-  | .multiset _ => .multiset
-
-/-- **The builtin's equations**, from the library of theories. -/
-def equations {TSig : GTermSignature} : Model.Builtin TSig → Equations TSig
-  | .diffieHellman S => Theories.DHGroup.eqs S
-  | .diffieHellmanAdditive S => Theories.DHModule.eqs S
-  | .xor S => Theories.Xor.eqs S
-  | .multiset S => Theories.Multiset.eqs S
-
-/-- **The unions the attacker takes apart**: multiset union's.  No equation can say that a symbol
-is a union, so the builtin names it. -/
-def unions {TSig : GTermSignature} : Model.Builtin TSig → List (Theories.Multiset.Symbols TSig)
-  | .multiset S => [S]
-  | _ => []
-
-end Model.Builtin
-
 /-- **A model**: its builtins, its equations as written, its attacker's rules, its protocol rules
 and its restrictions, over the signature `Sig`.  The protocol rules are of protocol role
-(`protocol`, decided when the model is defined), and no builtin kind is named twice. -/
+(`protocol`, decided when the model is defined), no builtin kind is named twice, and no symbol
+belongs to two builtins. -/
 structure Model (Sig : GProtocolSignature) where
   /-- the equational builtins -/
   builtins : List (Model.Builtin Sig.toGTermSignature) := []
   /-- no kind of builtin is named twice -/
-  builtins_nodup : (builtins.map Model.Builtin.kind).Nodup := by decide
+  builtins_nodup : (builtins.map (·.theory.kind)).Nodup := by decide
+  /-- no symbol belongs to two builtins, or plays two roles in one -/
+  symbols_nodup : (builtins.flatMap fun b => b.theory.symbols b.S).Nodup := by decide
   /-- the user's equations, as written -/
   userEquations : Equations Sig.toGTermSignature
   /-- the attacker's rules -/
@@ -120,12 +83,7 @@ namespace Model
 
 /-- **The model's equations**: its builtins', then the user's. -/
 def equations {Sig : GProtocolSignature} (M : Model Sig) : Equations Sig.toGTermSignature :=
-  M.builtins.flatMap Model.Builtin.equations ++ M.userEquations
-
-/-- **The unions the attacker takes apart**: its builtins'. -/
-def unions {Sig : GProtocolSignature} (M : Model Sig) :
-    List (Theories.Multiset.Symbols Sig.toGTermSignature) :=
-  M.builtins.flatMap Model.Builtin.unions
+  M.builtins.flatMap (fun b => b.theory.equations b.S) ++ M.userEquations
 
 /-- **The rules of the model's traces**: the attacker's, then the protocol's. -/
 def rules {Sig : GProtocolSignature} (M : Model Sig) : List (GLawfulProtocolRule Sig) :=
@@ -134,12 +92,11 @@ def rules {Sig : GProtocolSignature} (M : Model Sig) : List (GLawfulProtocolRule
 end Model
 
 /-- **A model against the Dolev–Yao attacker**: the textbook attacker, which receives
-and sends, makes public and fresh names, applies every function symbol and takes every
-union of the builtins apart, all modulo the equations.  The attacker is filled in, and
-`isDY` records it. -/
+and sends, makes public and fresh names and applies every function symbol, with its builtins'
+attacker rules, all modulo the equations.  The attacker is filled in, and `isDY` records it. -/
 structure DYModel (Sig : GProtocolSignature) extends Model Sig where
-  attacker := TextbookAttacker.rules Sig (builtins.flatMap Model.Builtin.unions)
+  attacker := TextbookAttacker.rules Sig builtins
   /-- the attacker is the textbook attacker -/
-  isDY : attacker = TextbookAttacker.rules Sig (builtins.flatMap Model.Builtin.unions) := by rfl
+  isDY : attacker = TextbookAttacker.rules Sig builtins := by rfl
 
 end Tamalean.Spec

@@ -89,7 +89,7 @@ theorem ku_action_concluded (hs : ProtocolSplit registry axioms ps thys unions)
   rcases rule_cases hs hmem with
     hb | ⟨f, _, hku⟩ | ⟨ax, _, hkd⟩ | ⟨f, _, _, i, _, hkdt⟩ | ⟨u, _, _, _, hkdu⟩ | hps
   · rcases hb with h | h | h | h | h | h | h <;> subst h
-    · simp [AttackerRules.fr] at hp
+    · simp [TextbookAttacker.fr] at hp
     · simpa [AttackerRules.coerce] using hp
     · simpa [AttackerRules.pub] using hp
     · simpa [AttackerRules.genFresh] using hp
@@ -163,12 +163,12 @@ theorem eliminate_logged (hs : ProtocolSplit registry axioms ps thys unions)
     · -- `coerce`: `KD t` was known after `q` steps
       have hT : t = (dt[q]'hq).theory.normTerm ((dt[q]'hq).valuation ⟨0⟩) := by
         rw [GStep.conclusion, h] at hconcl
-        simpa [AttackerRules.coerce, AttackerRules.x, AttackerRules.x_id] using hconcl
+        simpa [AttackerRules.coerce, GTermPattern.x, GTermPattern.x_id] using hconcl
       have hKD : GFact.KD t ∈ s0 := by
         apply htrans.premise_avail
         rw [GStep.mem_premise, h]
-        exact ⟨.KD AttackerRules.x, by simp [AttackerRules.coerce], by
-          simp [AttackerRules.x, AttackerRules.x_id, hT]⟩
+        exact ⟨.KD GTermPattern.x, by simp [AttackerRules.coerce], by
+          simp [GTermPattern.x, hT]⟩
       exact fromInv (hinv q t hPt (.inr ⟨s0, hpre0, hKD⟩))
     · -- `pub`: `t` would be a constant
       exact absurd (AttackerRules.pub_concludes_const hq h hconcl htrans.side) hnc

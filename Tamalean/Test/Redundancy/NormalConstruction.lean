@@ -171,8 +171,8 @@ def ik : Term := .func .inv [k]
 /-- The attacker receives `<'1', ~n>^~k` and `~k`, coerces both, builds `inv(~k)`, and cancels:
 `ku_exp(<'1', ~n>^~k, inv(~k))` concludes `KU(<'1', ~n>)`. -/
 def cancel : List (GLawfulProtocolRule S × S.TermValuation) :=
-  [(AttackerRules.fr S, vals [n]),
-   (AttackerRules.fr S, vals [k]),
+  [(TextbookAttacker.fr S, vals [n]),
+   (TextbookAttacker.fr S, vals [k]),
    (Leak, vals [n, k]),
    (AttackerRules.irecv S, vals [c]),
    (AttackerRules.coerce S, vals [c]),
@@ -237,8 +237,8 @@ building `<'1', 'a'>^~k` from `<'1', 'a'>`.  The pair is known by construction, 
 elimination drops the cancelling step. -/
 private def rebuilt : List (GLawfulProtocolRule S × S.TermValuation) :=
   let pa : Term := .func .pair [.const "1", .const "a"]
-  [(AttackerRules.fr S, vals [n]),
-   (AttackerRules.fr S, vals [k]),
+  [(TextbookAttacker.fr S, vals [n]),
+   (TextbookAttacker.fr S, vals [k]),
    (Leak, vals [n, k]),
    (AttackerRules.irecv S, vals [k]),
    (AttackerRules.coerce S, vals [k]),
@@ -437,8 +437,8 @@ def c : Term := registry.theory.normTerm (.func .xor [pr, k])
 /-- The attacker receives `<'1', ~n> ⊕ ~k` and `~k`, coerces both, and cancels:
 `ku_xor(<'1', ~n> ⊕ ~k, ~k)` concludes `KU(<'1', ~n>)`. -/
 def cancel : List (GLawfulProtocolRule S × S.TermValuation) :=
-  [(AttackerRules.fr S, vals [n]),
-   (AttackerRules.fr S, vals [k]),
+  [(TextbookAttacker.fr S, vals [n]),
+   (TextbookAttacker.fr S, vals [k]),
    (Leak, vals [n, k]),
    (AttackerRules.irecv S, vals [c]),
    (AttackerRules.coerce S, vals [c]),

@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Spec.Model.Rule
-public import Tamalean.Spec.Model.Theories.Multiset
+public import Tamalean.Spec.Model.Builtin
 public import Tamalean.Spec.Model.Proofs.Attacker
 
 /-!
@@ -9,27 +9,25 @@ public import Tamalean.Spec.Model.Proofs.Attacker
 
 The rules of the textbook attacker over one knowledge fact `K`:
 receive every sent message (`recv`), send every known message (`send`), know every public
-name (`pub`) and every fresh name drawn (`fresh`), apply any function symbol to known messages
-(`apply`), and take a multiset union of the model apart (`takeApart`).
+name (`pub`) and every fresh name drawn (`fresh`), and apply any function symbol to known
+messages (`apply`).  Each builtin of the model brings its own attacker rules
+(`attackerRules`, from its theory's `BuiltinTheory`). Currently, only the multiset
+builtin contributes such a rule (`Theories.Multiset.takeApart`).  The textbook attacker's
+rules (`TextbookAttacker.rules`) are all of them, at the model's builtins.
 
-The rule that draws fresh names (`AttackerRules.fr`) produces `Fr` facts, which either a protocol
-rule or the attacker's rule `fresh` consumes.  Honest participants and the attacker thus share the
-generation of fresh names; we count the rule among the attacker's rules (`TextbookAttacker.rules`).
+The rule that draws fresh names (`TextbookAttacker.fr`) produces `Fr` facts, which either a
+protocol rule or the attacker's rule `fresh` consumes.  Honest participants and the attacker thus
+share the generation of fresh names; we count the rule among the attacker's rules
+(`TextbookAttacker.rules`).
 -/
 
 @[expose] public section
 
 namespace Tamalean.Spec
 
-namespace AttackerRules
+namespace TextbookAttacker
 
-/-- Shorthand for the first parameter of attacker rules. -/
-abbrev x_id : TermMetaId := ⟨0⟩
-abbrev x {Sig : GProtocolSignature} : Sig.GTermPattern := .metaVar x_id
-
-/-- Shorthand for the second parameter of attacker rules. -/
-abbrev y_id : TermMetaId := ⟨1⟩
-abbrev y {Sig : GProtocolSignature} : Sig.GTermPattern := .metaVar y_id
+open GTermPattern (x y x_id y_id)
 
 /-- `[] --[Fresh(~x)]-> [Fr(~x)]` — freshness generation.  The `isFresh` side condition is
 the sort of Tamarin's `~x`.
@@ -54,11 +52,6 @@ def fr (Sig : GProtocolSignature) : GLawfulProtocolRule Sig where
       sideConditions := [.isFresh x] }
   role := .attacker
 
-end AttackerRules
-
-namespace TextbookAttacker
-
-open AttackerRules in
 /-- `[Out(x)] --> [K(x)]`: the attacker receives every sent message. -/
 def recv (Sig : GProtocolSignature) : GLawfulProtocolRule Sig where
   rule :=
@@ -69,7 +62,6 @@ def recv (Sig : GProtocolSignature) : GLawfulProtocolRule Sig where
       conclusions := [.K x] }
   role := .attacker
 
-open AttackerRules in
 /-- `[K(x)] --[K(x)]-> [In(x)]`: the attacker sends every message he knows, and the action `K`
 records it. -/
 def send (Sig : GProtocolSignature) : GLawfulProtocolRule Sig where
@@ -81,7 +73,6 @@ def send (Sig : GProtocolSignature) : GLawfulProtocolRule Sig where
       conclusions := [.In x] }
   role := .attacker
 
-open AttackerRules in
 /-- `[] --> [K($x)]`: the attacker knows every public name. -/
 def pub (Sig : GProtocolSignature) : GLawfulProtocolRule Sig where
   rule :=
@@ -93,7 +84,6 @@ def pub (Sig : GProtocolSignature) : GLawfulProtocolRule Sig where
       sideConditions := [.isConst x] }
   role := .attacker
 
-open AttackerRules in
 /-- `[Fr(~x)] --> [K(~x)]`: the attacker knows every fresh name he draws. -/
 def fresh (Sig : GProtocolSignature) : GLawfulProtocolRule Sig where
   rule :=
@@ -122,30 +112,12 @@ def applyRule (Sig : GProtocolSignature) (f : Sig.FunSym) : GProtocolRule Sig :=
 def apply (Sig : GProtocolSignature) (f : Sig.FunSym) : GLawfulProtocolRule Sig :=
   { rule := applyRule Sig f, role := .attacker, valid := applyRule_valid Sig f }
 
-open AttackerRules in
-/-- `[K(x ++ y)] --> [K(x)]`: the rule that takes a multiset union apart.
-Commutativity ensures that the attacker also learns `y`. Since this operation
-can only be expressed as a rule and not as an equation, `mun` is special-cased
-in the sense that built-in theories report operators that should be covered by
-this `takeApart` rule. -/
-def takeApart (Sig : GProtocolSignature) (S : Theories.Multiset.Symbols Sig.toGTermSignature) :
-    GLawfulProtocolRule Sig where
-  rule :=
-    { name := s!"take_apart_{Sig.funName S.mun}"
-      params := [x_id, y_id]
-      premises := [.K (.func S.mun [x, y])]
-      actions := []
-      conclusions := [.K x] }
-  role := .attacker
-  valid := takeApart_valid Sig S
-
-/-- All textbook attacker's rules incl. applying each function symbol and taking a multiset
-union apart. -/
-def rules (Sig : GProtocolSignature)
-    (unions : List (Theories.Multiset.Symbols Sig.toGTermSignature)) :
+/-- All textbook attacker's rules incl. applying each function symbol and the attacker rules of
+each of the model's builtins (`BuiltinTheory.attackerRules`). -/
+def rules (Sig : GProtocolSignature) (builtins : List (Model.Builtin Sig.toGTermSignature)) :
     List (GLawfulProtocolRule Sig) :=
-  [AttackerRules.fr Sig, recv Sig, send Sig, pub Sig, fresh Sig] ++
-    Sig.funSymbols.map (apply Sig) ++ unions.map (takeApart Sig)
+  [fr Sig, recv Sig, send Sig, pub Sig, fresh Sig] ++ Sig.funSymbols.map (apply Sig) ++
+    builtins.flatMap fun b => b.theory.attackerRules b.S
 
 end TextbookAttacker
 
