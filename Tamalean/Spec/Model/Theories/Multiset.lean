@@ -46,6 +46,7 @@ def takeApart (Sig : GProtocolSignature) (S : Symbols Sig.toGTermSignature) :
 instance builtinTheory : BuiltinTheory Symbols where
   kind := .multiset
   symbols S := [S.mun]
+  -- (x ++ y) ++ z = (x ++ z) ++ y and x ++ y = y ++ x (`AC.equations`)
   equations S := AC.equations S.mun
   attackerRules S := [takeApart _ S]
 

@@ -24,14 +24,18 @@ the equalities that associativity and commutativity prove (`AC.equationalEq_iff`
 `Tamalean/Spec/Model/Proofs/Theories/AC.lean`.  The first equation is associativity in the form
 that the engine's normalizers are proved against. -/
 def equations {TSig : GTermSignature} (f : TSig.FunSym) : Equations TSig :=
-  [ (.func f [.func f [x, y], z], .func f [.func f [x, z], y]),
+  [ -- f(f(x, y), z) = f(f(x, z), y)
+    (.func f [.func f [x, y], z], .func f [.func f [x, z], y]),
+    -- f(x, y) = f(y, x)
     (.func f [x, y], .func f [y, x]) ]
 
 /-- The usual equations of an associative and commutative `f`: `f(f(x, y), z) = f(x, f(y, z))`
 and `f(x, y) = f(y, x)`.  `AC.equations f` proves exactly what they prove
 (`AC.equationalEq_iff`). -/
 def assocCommEquations {TSig : GTermSignature} (f : TSig.FunSym) : Equations TSig :=
-  [ (.func f [.func f [x, y], z], .func f [x, .func f [y, z]]),
+  [ -- f(f(x, y), z) = f(x, f(y, z))
+    (.func f [.func f [x, y], z], .func f [x, .func f [y, z]]),
+    -- f(x, y) = f(y, x)
     (.func f [x, y], .func f [y, x]) ]
 
 end Tamalean.Spec.Theories.AC

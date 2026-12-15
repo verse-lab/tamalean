@@ -169,6 +169,10 @@ rule. -/
 instance builtinTheory : BuiltinTheory Symbols where
   kind := .diffieHellmanAdditive
   symbols S := [S.add, S.neg, S.zero, S.mult, S.one, S.exp, S.neutral, S.gmult]
+  -- (x + y) + z = (x + z) + y and x + y = y + x (`AC.equations`),
+  -- (x * y) * z = (x * z) * y and x * y = y * x,
+  -- gmult(gmult(x, y), z) = gmult(gmult(x, z), y) and gmult(x, y) = gmult(y, x),
+  -- then the ring's four rules, exponentiation's four and the module's three above
   equations S :=
     AC.equations S.add ++ AC.equations S.mult ++ AC.equations S.gmult ++ eqsWithoutAC S
   attackerRules _ := []
