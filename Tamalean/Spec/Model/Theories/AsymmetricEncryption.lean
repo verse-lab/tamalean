@@ -34,7 +34,9 @@ instance builtinTheory : BuiltinTheory Symbols where
   kind := .asymmetricEncryption
   symbols S := [S.aenc, S.adec]
   sharedSymbols S := [S.pk]
-  equations S := [(.func S.adec [.func S.aenc [x, .func S.pk [y]], y], x)]
+  equations S :=
+    [ -- adec(aenc(x, pk(y)), y) = x
+      (.func S.adec [.func S.aenc [x, .func S.pk [y]], y], x) ]
   attackerRules _ := []
 
 end Tamalean.Spec.Theories.AsymmetricEncryption

@@ -30,7 +30,9 @@ structure Symbols (TSig : GTermSignature) where
 instance builtinTheory : BuiltinTheory Symbols where
   kind := .symmetricEncryption
   symbols S := [S.senc, S.sdec]
-  equations S := [(.func S.sdec [.func S.senc [x, y], y], x)]
+  equations S :=
+    [ -- sdec(senc(x, y), y) = x
+      (.func S.sdec [.func S.senc [x, y], y], x) ]
   attackerRules _ := []
 
 end Tamalean.Spec.Theories.SymmetricEncryption

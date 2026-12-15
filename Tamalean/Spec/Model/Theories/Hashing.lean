@@ -24,6 +24,7 @@ structure Symbols (TSig : GTermSignature) where
 instance builtinTheory : BuiltinTheory Symbols where
   kind := .hashing
   symbols S := [S.h]
+  -- none: a hash has no equation
   equations _ := []
   attackerRules _ := []
 

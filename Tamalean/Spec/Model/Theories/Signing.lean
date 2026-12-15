@@ -36,7 +36,9 @@ instance builtinTheory : BuiltinTheory Symbols where
   kind := .signing
   symbols S := [S.sign, S.verify]
   sharedSymbols S := [S.pk, S.true]
-  equations S := [(.func S.verify [.func S.sign [x, y], x, .func S.pk [y]], .func S.true [])]
+  equations S :=
+    [ -- verify(sign(x, y), x, pk(y)) = true
+      (.func S.verify [.func S.sign [x, y], x, .func S.pk [y]], .func S.true []) ]
   attackerRules _ := []
 
 end Tamalean.Spec.Theories.Signing

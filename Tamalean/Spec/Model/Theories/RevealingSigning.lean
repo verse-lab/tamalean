@@ -41,7 +41,9 @@ instance builtinTheory : BuiltinTheory Symbols where
   symbols S := [S.revealSign, S.revealVerify, S.getMessage]
   sharedSymbols S := [S.pk, S.true]
   equations S :=
-    [ (.func S.revealVerify [.func S.revealSign [x, y], x, .func S.pk [y]], .func S.true []),
+    [ -- revealVerify(revealSign(x, y), x, pk(y)) = true
+      (.func S.revealVerify [.func S.revealSign [x, y], x, .func S.pk [y]], .func S.true []),
+      -- getMessage(revealSign(x, y)) = x
       (.func S.getMessage [.func S.revealSign [x, y]], x) ]
   attackerRules _ := []
 

@@ -32,7 +32,11 @@ attacker rule. -/
 instance builtinTheory : BuiltinTheory Symbols where
   kind := .pairing
   symbols S := [S.pair, S.fst, S.snd]
-  equations S := [(.func S.fst [.func S.pair [x, y]], x), (.func S.snd [.func S.pair [x, y]], y)]
+  equations S :=
+    [ -- fst(<x, y>) = x
+      (.func S.fst [.func S.pair [x, y]], x),
+      -- snd(<x, y>) = y
+      (.func S.snd [.func S.pair [x, y]], y) ]
   attackerRules _ := []
 
 end Tamalean.Spec.Theories.Pairing
