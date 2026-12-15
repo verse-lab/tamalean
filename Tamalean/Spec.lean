@@ -13,7 +13,7 @@ search, the split attacker and its registries, the certificates, the checkers, t
 proofs) is checked by Lean's kernel against these definitions, and need not be read.  So are the
 files under `Tamalean/Spec/Syntax/Proofs/`: they hold proofs only.
 
-A lemma will be stated over a model, as `model.Holds φ` or `model.Sat ψ`.  The model is here:
+A lemma will be stated over a model, as `Model.Holds model φ` or `Model.Sat model ψ`.  The model is here:
 its data in `Tamalean/Spec/Syntax/Model.lean`, its traces and statements in
 `Tamalean/Spec/Model.lean`.
 

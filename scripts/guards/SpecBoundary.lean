@@ -27,8 +27,9 @@ does not enter Lean's or Mathlib's, which cannot import Tamalean.  On failure it
 chain of imports from a module of the specification to the module outside.
 
 **Names.**  The model (`Model`, the top layer a human reads) is created in the specification, and
-the names it owns are declared there: every constant named `Tamalean.Spec.Syntax.Model` or
-`Tamalean.Spec.Syntax.Model.…` (by its user name, so a private constant counts too) is declared
+the names it owns are declared there: every constant named `Tamalean.Spec.Syntax.Model`,
+`Tamalean.Spec.Syntax.Model.…` or `Tamalean.Spec.Model.…` (the statements; by its user name, so a
+private constant counts too) is declared
 in a module `Tamalean.Spec…`.  The check runs over the environment of `Tamalean.Spec`,
 `Tamalean.Engine` and `Tamalean.Core`, so a name added in any of them is seen (`--module M`
 imports more).  Today no such constant exists, so the check passes vacuously; it is there so that
@@ -61,7 +62,7 @@ namespace TamaleanGuards.SpecBoundary
 def specRoot : Name := `Tamalean.Spec
 
 /-- The namespaces the specification owns: their constants are declared in `Tamalean.Spec…`. -/
-def owned : Array Name := #[`Tamalean.Spec.Syntax.Model]
+def owned : Array Name := #[`Tamalean.Spec.Syntax.Model, `Tamalean.Spec.Model]
 
 /-- The modules imported for the names check. -/
 def modules : Array Name := #[`Tamalean.Spec, `Tamalean.Engine, `Tamalean.Core]
