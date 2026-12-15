@@ -15,7 +15,10 @@ depends on:
 
 * the constants in the type of every constant it reaches;
 * those in the value of every definition, but a proof's or a `Decidable` instance's (a proof
-  cannot change what a proposition means, and any two decisions of one proposition agree);
+  cannot change what a proposition means, and any two decisions of one proposition agree), and
+  but those in an argument of type `Decidable …` inside a value, for the same reason (a model's
+  signature takes its symbols' decidable equality, which the frontend builds with the engine's
+  `enumDecEqBox` so that compiled code compares symbols fast);
 * the constructors of every inductive type, those of a proposition too.
 
 It prints the constants of `Tamalean` it reaches outside `Tamalean/Spec/`, by module, and their
@@ -50,9 +53,10 @@ names instead: every statement a module declares in a namespace `….Lemmas` as 
 `model.Holds φ` or `model.Sat ψ` (each lemma `NAME.Lemmas.l` the `.spthy` reader states against
 the textbook attacker).  Each lemma is a root on its own, and its closure may reach the
 specification and the module that declares it, where its model is, and nothing else of
-`Tamalean`.  The script prints each lemma that reaches further, with what it reaches, and fails
-(exit code 1) if there is one or if a module has no such lemma (unless `--allow-empty`).
-`scripts/guards/spec-closure-lemmas` runs it over the examples' `.spthy` theories.
+`Tamalean`.  The script prints each lemma that reaches further, with what it reaches and the
+constants it leaves through, and fails (exit code 1) if there is one or if a module has no such
+lemma (unless `--allow-empty`).  `scripts/guards/spec-closure-lemmas` runs it over the examples'
+`.spthy` theories.
 
 Auxiliary constants (`f.match_1`, `f._proof_1`, `f.eq_def`, a structure's `casesOn`, a
 field's `_autoParam`, …) are listed under the declaration they belong to.
@@ -91,6 +95,25 @@ def engineOnly : Array Name :=
 def isDecidableType (ty : Expr) : MetaM Bool :=
   forallTelescopeReducing ty fun _ b => return (← whnfR b).isAppOf ``Decidable
 
+/-- `e` with every argument of type `Decidable …` (or `DecidableEq α`, …) replaced by `()`: what
+the value means without its decision procedures. -/
+def eraseDecidable (e : Expr) : MetaM Expr :=
+  Meta.transform e (pre := fun e => do
+    unless e.isApp do return .continue
+    let f := e.getAppFn
+    let args := e.getAppArgs
+    let some fty ← (try some <$> inferType f catch _ => pure none) | return .continue
+    let mut ty := fty
+    let mut args' := args
+    let mut changed := false
+    for i in [0:args.size] do
+      let .forallE _ d b _ ← (try whnf ty catch _ => pure (mkConst ``Unit)) | break
+      if ← (try isDecidableType d catch _ => pure false) then
+        args' := args'.set! i (mkConst ``Unit.unit)
+        changed := true
+      ty := b.instantiate1 args[i]!
+    return .continue (if changed then some (mkAppN f args') else none))
+
 /-- The constants a constant's meaning depends on, as the module doc says. -/
 def edges (n : Name) : MetaM (Array Name) := do
   let some ci := (← getEnv).find? n | return #[]
@@ -101,7 +124,8 @@ def edges (n : Name) : MetaM (Array Name) := do
   let mut out := ci.type.getUsedConstants
   if proof then return out
   unless ← (try isDecidableType ci.type catch _ => pure false) do
-    if let some v := ci.value? (allowOpaque := true) then out := out ++ v.getUsedConstants
+    if let some v := ci.value? (allowOpaque := true) then
+      out := out ++ (← (try eraseDecidable v catch _ => pure v)).getUsedConstants
   if let .inductInfo ii := ci then out := out ++ ii.ctors.toArray
   return out
 
@@ -185,7 +209,7 @@ def lemmasOf (env : Environment) (m : Name) : Array Name := Id.run do
   let mut out := #[]
   for n in env.header.moduleData[idx.toNat]!.constNames do
     let some (.defnInfo d) := env.find? n | continue
-    unless n.getPrefix.getString? == some "Lemmas" do continue
+    unless (match n.getPrefix with | .str _ "Lemmas" => true | _ => false) do continue
     let v := d.value.consumeMData
     if v.isAppOf `Tamalean.Spec.Model.Holds || v.isAppOf `Tamalean.Spec.Model.Sat then
       out := out.push n
@@ -217,8 +241,20 @@ def lemmasMain (mods : Array Name) (allowEmpty : Bool) : IO UInt32 := do
       unless outside.isEmpty do
         bad := bad + 1
         let names := outside.toArray.qsort Name.lt
+        -- where the closure leaves: a reached constant of the specification or the module that
+        -- names one outside them
+        let isOut := fun (n : Name) => match moduleOf env n with
+          | some mn => mn.getRoot == `Tamalean && !specFolder.isPrefixOf mn && mn != m
+          | none => false
+        let mut via : NameSet := {}
+        for n in reached do
+          if isOut n then continue
+          let (es, _) ← (edges n).run' {} {} |>.toIO
+            { fileName := "<SpecClosure>", fileMap := default, maxHeartbeats := 0 } { env }
+          if es.any isOut then via := via.insert (owner n)
         IO.println s!"{l} ({m}) reaches {names.size} declarations outside Tamalean/Spec/ and its \
-          module: {", ".intercalate (names.toList.map toString)}"
+          module: {", ".intercalate (names.toList.map toString)}; through \
+          {", ".intercalate ((via.toArray.qsort Name.lt).toList.map toString)}"
   let ms := (← IO.monoMsNow) - start
   IO.println s!"spec closure: {total} lemmas of models in {mods.size} modules, {bad} reaching \
     outside Tamalean/Spec/ and their module; {empty} modules without a lemma \
