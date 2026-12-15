@@ -12,10 +12,13 @@ import Tamalean.Core.Proof.Checker.InstantiateSound
 Under a valuation with `iv s = iv t`, a constraint and its renaming of `t` to `s` mean the same
 (`Constraint.holds_renameSlot`): the renaming reads `iv ∘ slotTo s t`, which is `iv`; a formula
 is renamed only where the renaming is capture-free (`NNFFormula.evalT_subst`).  The copies the
-case drops leave its set of constraints as it was (`mem_dropFlaggedCopies`), and the equation of
-`s` and `t` stays.  So the case holds exactly where the context does, under the same valuations
-and provider assignment (`checkSubstituteSlotReduction_iff`): the step is sound, and a realization
-of the case realizes the context.  The code it is about is in `SubstituteSlot.lean`.
+case drops leave its set of constraints as it was (`mem_dropFlaggedCopies`), so the renamed
+context holds exactly where the context does, under the same valuations and provider assignment
+(`substituteSlotCtx_iff`).  The case is that context, less the equation of `s` and `t` where no
+other constraint names `t` (`dropSlotEquation`): the step is sound by weakening, and a realization
+of the case realizes the context once `t` is given the time point of `s`
+(`dropSlotEquation_realizes`), which no other constraint reads.  The code it is about is in
+`SubstituteSlot.lean`.
 -/
 
 public section
@@ -173,6 +176,11 @@ theorem slotTo_of_ne {s t u : TimeMetaId} (h : u ≠ t) : slotTo s t u = u := by
 
 theorem slotTo_self (s t : TimeMetaId) : slotTo s t t = s := by
   simp [slotTo]
+
+/-- The renaming keeps the slot it renames to. -/
+theorem slotTo_left (s t : TimeMetaId) : slotTo s t s = s := by
+  unfold slotTo
+  split <;> rfl
 
 /-- **A formula that does not name `t` is renamed to itself.** -/
 theorem renameSlotFormula_of_not_mem {s t : TimeMetaId} {φ : NNFFormula Sig}
@@ -460,6 +468,105 @@ theorem substituteSlotCtx_subset {s t : TimeMetaId} {ctx : Ctx Sig} :
       ctx.map (slotMap s t) ⊆ substituteSlotCtx s t ctx :=
   ⟨fun _ h => mem_substituteSlotCtx_iff.mp h, fun _ h => mem_substituteSlotCtx_iff.mpr h⟩
 
+/-! ## The equation dropped -/
+
+/-- What the drop keeps is the context's. -/
+theorem mem_of_mem_dropSlotEquation {s t : TimeMetaId} {C : Ctx Sig} {c : Constraint Sig}
+    (h : c ∈ dropSlotEquation s t C) : c ∈ C := by
+  unfold dropSlotEquation at h
+  split at h
+  · exact h
+  · exact (List.mem_filter.mp h).1
+
+/-- The drop keeps every constraint but the equation of `s` and `t`. -/
+theorem mem_dropSlotEquation {s t : TimeMetaId} {C : Ctx Sig} {c : Constraint Sig}
+    (hc : c ∈ C) (hne : isSlotEquation s t c = false) : c ∈ dropSlotEquation s t C := by
+  unfold dropSlotEquation
+  split
+  · exact hc
+  · exact List.mem_filter.mpr ⟨hc, by simp [hne]⟩
+
+/-- **The two outcomes of the drop**: the context as it is, or the context without the equation
+of `s` and `t`, where no other constraint names `t`. -/
+theorem dropSlotEquation_cases (s t : TimeMetaId) (C : Ctx Sig) :
+    dropSlotEquation s t C = C ∨
+      (dropSlotEquation s t C = C.filter (fun c => !isSlotEquation s t c) ∧
+        ∀ c ∈ C, isSlotEquation s t c = false → c.mentionsSlot t = false) := by
+  unfold dropSlotEquation
+  split
+  · exact .inl rfl
+  · rename_i h
+    refine .inr ⟨rfl, fun c hc hne => ?_⟩
+    have := (List.any_eq_false.mp (Bool.eq_false_iff.mpr h)) c hc
+    simpa [hne] using this
+
+/-- **The case as the checker computes it is the renamed context less the equation where nothing
+else names `t`**: a constraint the renaming leaves as it is is the equation or names no `t`, so
+only a renamed one can name `t` beside the equation, and the copies dropped leave the same
+constraints (`mem_substituteSlotCtx`). -/
+theorem substituteSlotCase_eq (s t : TimeMetaId) (ctx : Ctx Sig) :
+    substituteSlotCase s t ctx = dropSlotEquation s t (substituteSlotCtx s t ctx) := by
+  have hany : (ctx.map (renameSlotTagged s t)).any
+        (fun p => p.2 && p.1.mentionsSlot t && !isSlotEquation s t p.1) =
+      (substituteSlotCtx s t ctx).any (fun c => !isSlotEquation s t c && c.mentionsSlot t) := by
+    apply Bool.eq_iff_iff.mpr
+    simp only [List.any_eq_true, List.mem_map]
+    constructor
+    · rintro ⟨_, ⟨c, hc, rfl⟩, h⟩
+      refine ⟨_, mem_substituteSlotCtx.mpr ⟨c, hc, rfl⟩, ?_⟩
+      simp only [Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at h ⊢
+      exact ⟨h.2, h.1.2⟩
+    · rintro ⟨x, hx, h⟩
+      obtain ⟨c, hc, rfl⟩ := mem_substituteSlotCtx.mp hx
+      refine ⟨_, ⟨c, hc, rfl⟩, ?_⟩
+      simp only [Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at h ⊢
+      by_cases hcond : (isSlotEquation s t c || !c.mentionsSlot t) = true
+      · have he : renameSlotTagged s t c = (c, false) := by
+          unfold renameSlotTagged; simp [hcond]
+        rw [he] at h
+        simp [h.1, h.2] at hcond
+      · have he : renameSlotTagged s t c = (c.renameSlot s t, true) := by
+          unfold renameSlotTagged; simp [hcond]
+        rw [he] at h ⊢
+        exact ⟨⟨rfl, h.2⟩, h.1⟩
+  unfold substituteSlotCase dropSlotEquation substituteSlotCtx
+  dsimp only
+  rw [hany]
+  rfl
+
+/-- **A constraint that names no `t` means the same once `t` has the time point of `s`.** -/
+theorem Constraint.holds_slotTo_of_not_mentions (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] (dt : GDetailedTrace Sig) {s t : TimeMetaId} {c : Constraint Sig}
+    (h : c.mentionsSlot t = false) (tv : Sig.TermValuation) (iv : TimeValuation) :
+    c.holds registry dt tv (fun u => iv (slotTo s t u)) π ↔ c.holds registry dt tv iv π :=
+  Constraint.holds_congr_iv registry dt tv c fun u hu => by
+    have hut : u ≠ t := fun he => by
+      subst he
+      rw [Constraint.mentionsSlot, List.contains_iff_mem.mpr hu] at h
+      cases h
+    rw [slotTo_of_ne hut]
+
+/-- **The equation of `s` and `t` holds once `t` has the time point of `s`.** -/
+theorem isSlotEquation_holds_slotTo (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig) {s t : TimeMetaId} {c : Constraint Sig}
+    (hc : isSlotEquation s t c = true) (tv : Sig.TermValuation) (iv : TimeValuation) :
+    c.holds registry dt tv (fun u => iv (slotTo s t u)) π := by
+  have hs : iv (slotTo s t s) = iv (slotTo s t t) := by
+    rw [slotTo_self]
+    by_cases h : s = t
+    · rw [h, slotTo_self]
+    · rw [slotTo_of_ne h]
+  simp only [isSlotEquation, Bool.or_eq_true, decide_eq_true_eq] at hc
+  rcases hc with rfl | rfl
+  · simpa [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] using hs
+  · simpa [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] using hs.symm
+
+/-- **The drop keeps the supply's bound**: what it keeps is the context's. -/
+theorem dropSlotEquation_bounds {next : Supply} {s t : TimeMetaId} {C : Ctx Sig}
+    (h : next.Bounds C) : next.Bounds (dropSlotEquation s t C) :=
+  .of_lt (fun _ hx _ hm => h.term_lt (mem_of_mem_dropSlotEquation hx) hm)
+    fun _ hx _ hy => h.slot_lt (mem_of_mem_dropSlotEquation hx) hy
+
 /-! ## The step -/
 
 /-- **An equation of `s` and `t` that holds makes them one time point.** -/
@@ -471,6 +578,31 @@ theorem iv_eq_of_isSlotEquation (registry : GRuleRegistry Sig) [RegistryCarrier 
   rcases h with rfl | rfl
   · simpa [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] using hc
   · simpa [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] using hc.symm
+
+/-- **A realization of what the drop keeps realizes the context, with `t` given the time point of
+`s`** (`fun u => iv (slotTo s t u)`): where the equation goes, it then holds
+(`isSlotEquation_holds_slotTo`), and every other constraint, which names no `t`, holds as it did;
+where the equation stays, it makes `s` and `t` one time point, and the valuation is the same
+(`slotTo_comp`).  Stated for the constraints that pass a test `Q` that the equation passes, so
+that it serves for a realization with the last positions aside. -/
+theorem dropSlotEquation_realizes (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig) {s t : TimeMetaId} {C : Ctx Sig}
+    (he : C.any (isSlotEquation s t) = true)
+    {Q : Constraint Sig → Prop} (hQ : ∀ e, isSlotEquation s t e = true → Q e)
+    {tv : Sig.TermValuation} {iv : TimeValuation}
+    (h : ∀ c ∈ dropSlotEquation s t C, Q c → c.holds registry dt tv iv π) :
+    ∀ c ∈ C, Q c → c.holds registry dt tv (fun u => iv (slotTo s t u)) π := by
+  rcases dropSlotEquation_cases s t C with hd | ⟨hd, hrest⟩
+  · obtain ⟨e, heC, hee⟩ := List.any_eq_true.mp he
+    have hiv : iv s = iv t :=
+      iv_eq_of_isSlotEquation registry dt hee (h e (by rw [hd]; exact heC) (hQ e hee))
+    rw [slotTo_comp hiv]
+    exact fun c hc => h c (by rw [hd]; exact hc)
+  · intro c hc hq
+    cases hs : isSlotEquation s t c
+    · exact (Constraint.holds_slotTo_of_not_mentions registry dt (hrest c hc hs) tv iv).mpr
+        (h c (mem_dropSlotEquation hc hs) hq)
+    · exact isSlotEquation_holds_slotTo registry dt hs tv iv
 
 /-- **The case holds exactly where the context does**, under the same valuations and provider
 assignment: each holds where `s` and `t` are one time point, which the equation both have says,
@@ -571,16 +703,18 @@ context's supply. -/
 theorem checkSubstituteSlotReduction_cases {next : Supply} {ctx : Ctx Sig} {s t : TimeMetaId}
     {cases : List (Supply × Ctx Sig)}
     (hred : checkSubstituteSlotReduction next ctx s t = some cases) :
-    ctx.any (isSlotEquation s t) = true ∧ cases = [(next, substituteSlotCtx s t ctx)] := by
+    ctx.any (isSlotEquation s t) = true ∧
+      cases = [(next, dropSlotEquation s t (substituteSlotCtx s t ctx))] := by
   unfold checkSubstituteSlotReduction at hred
   split at hred
   · rename_i h
-    exact ⟨h, (Option.some.inj hred).symm⟩
+    exact ⟨h, by rw [← substituteSlotCase_eq]; exact (Option.some.inj hred).symm⟩
   · cases hred
 
 /-- **`substituteSlot`, extending the valuation**: the valuations under which the context holds
-are those under which its one case does (`substituteSlotCtx_iff`), and the case's supply is the
-context's, which bounds it (`substituteSlotCtx_bounds`). -/
+are those under which the renamed context does (`substituteSlotCtx_iff`), and the case is that
+context or less, by weakening; the case's supply is the context's, which bounds it
+(`substituteSlotCtx_bounds`, `dropSlotEquation_bounds`). -/
 theorem substituteSlot_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx) {s t : TimeMetaId}
@@ -591,8 +725,9 @@ theorem substituteSlot_extends (registry : GRuleRegistry Sig) [RegistryCarrier r
     ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
   obtain ⟨heq, rfl⟩ := checkSubstituteSlotReduction_cases hred
   exact ⟨_, List.mem_singleton_self _, Nat.le_refl _, Nat.le_refl _,
-    substituteSlotCtx_bounds hnext heq, tv, iv, fun _ _ => rfl, fun _ _ => rfl,
-    (substituteSlotCtx_iff registry dt heq tv iv).mpr henv⟩
+    dropSlotEquation_bounds (substituteSlotCtx_bounds hnext heq), tv, iv, fun _ _ => rfl,
+    fun _ _ => rfl, fun x hx => (substituteSlotCtx_iff registry dt heq tv iv).mpr henv x
+      (mem_of_mem_dropSlotEquation hx)⟩
 
 /-- **`substituteSlot` soundness**: a realized context has a realized case
 (`substituteSlot_extends`). -/
@@ -604,5 +739,29 @@ theorem checkSubstituteSlotReduction_sound (registry : GRuleRegistry Sig) [Regis
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ c ∈ cases, CtxRealized registry dt c.2 :=
   realized_of_caseExtends hπ (substituteSlot_extends registry hnext hred henv)
+
+/-- **A realization of the case of `substituteSlot s t` realizes the context, with `t` given the
+time point of `s`** (`fun u => iv (slotTo s t u)`): that valuation realizes the renamed context
+(`dropSlotEquation_realizes`), whose equation makes `s` and `t` one time point, and there a
+constraint means what its renaming means (`holds_renameSlotTagged`).  Stated for the constraints
+that pass a test `Q` that the renaming keeps and the equation passes, so that it serves for a
+realization with the last positions aside. -/
+theorem substituteSlot_realizes (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig) {s t : TimeMetaId} {ctx : Ctx Sig}
+    (he : ctx.any (isSlotEquation s t) = true) {Q : Constraint Sig → Prop}
+    (hQ : ∀ d, Q (slotMap s t d) ↔ Q d) (hQe : ∀ e, isSlotEquation s t e = true → Q e)
+    {tv : Sig.TermValuation} {iv : TimeValuation}
+    (h : ∀ c ∈ dropSlotEquation s t (substituteSlotCtx s t ctx), Q c →
+      c.holds registry dt tv iv π) :
+    ∀ c ∈ ctx, Q c → c.holds registry dt tv (fun u => iv (slotTo s t u)) π := by
+  obtain ⟨e, he', hee⟩ := List.any_eq_true.mp he
+  have heS := eq_mem_substituteSlotCtx he' hee
+  have hS := dropSlotEquation_realizes registry dt (List.any_eq_true.mpr ⟨e, heS, hee⟩) hQe h
+  have hiv : (fun u => iv (slotTo s t u)) s = (fun u => iv (slotTo s t u)) t :=
+    iv_eq_of_isSlotEquation (s := s) (t := t) (iv := fun u => iv (slotTo s t u)) registry dt hee
+      (hS e heS (hQe e hee))
+  intro c hc hq
+  exact (holds_renameSlotTagged (s := s) (t := t) registry dt hiv c).mp
+    (hS _ (mem_substituteSlotCtx.mpr ⟨c, hc, rfl⟩) ((hQ c).mpr hq))
 
 end Tamalean.Core.Refutation.Checker

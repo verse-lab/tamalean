@@ -429,6 +429,7 @@ theorem normalHeads_rewrites (registry : GRuleRegistry Sig) [RegistryCarrier reg
   renameSlot _ h := LocalInv.holds_map_slots
     (LocalInv.keptBySlots_of_normal (fun k hk => by simpa [normalHeadsInv] using hk) id) _ _ h
   drop _ h := LocalInv.drop_of_const (fun h => h) h
+  dropSlot _ h := LocalInv.dropSlot_of_const (fun h => h) h
 
 /-- **Every replacement keeps the invariant**, over a carrier with the law at the heads of its
 tables' normal-form patterns: the conditions it adds are a table's case's (`ReplaceFits.tabled`). -/

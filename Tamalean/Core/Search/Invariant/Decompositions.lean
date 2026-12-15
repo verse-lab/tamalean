@@ -1019,7 +1019,8 @@ theorem substitute_decomposition {x : TermMetaId} {t : Sig.GTermPattern} {pos : 
 
 omit [RegistryEvidence registry] in
 /-- **`substituteSlot`**: the context with a slot it equates with another renamed, as the checker
-writes it (`Rewritten.renameSlot`). -/
+writes it, less the equation of the two where nothing else names the renamed slot
+(`Rewritten.renameSlot`). -/
 theorem substituteSlot_rewritten {s t : TimeMetaId}
     (h : checkSubstituteSlotReduction next ctx s t = some cases) :
     ∀ c ∈ cases, Rewritten registry ctx c.2 := by

@@ -610,10 +610,10 @@ leaf (~?n is fresh, $?n public; definitions substituted):
 ■ #0  Use
     consumes: St($?0)
     actions:  Used($?0)
-■ #4 = #6  fr
+■ #4  fr
     actions:  FreshBuiltin(~?1)
     ⤷ before #2  [Fr(~?1)]
-■ #2 = #5  Start
+■ #2  Start
     consumes: Fr(~?1)
     actions:  Started(~?1)
     ⤷ before #1  [St($?0)]

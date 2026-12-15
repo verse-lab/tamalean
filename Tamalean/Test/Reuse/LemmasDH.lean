@@ -205,18 +205,18 @@ path from the goal (75 steps):
   75. the chain (#90, 0) ~~> (#75, 0) ends there, or takes a deconstruction step → case 2 of 10: kd_ex2 at #91
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
-■ #11 = #45  fr
+■ #11  fr
     actions:  FreshBuiltin(~?8)
     ⤷ before #8  [Fr(~?8)]
-■ #14 = #48  KU(exp($g, ~?20))
+■ #14  KU(exp($g, ~?20))
     ⤷ before #13  [KU(exp($g, ~?20))]
-■ #16 = #50  fr
+■ #16  fr
     actions:  FreshBuiltin(~?3)
     ⤷ before #15  [Fr(~?3)]
-■ #18 = #38 = #52  fr
+■ #18  fr
     actions:  FreshBuiltin(~?6)
     ⤷ before #17  [Fr(~?6)]
-■ #20 = #36 = #54  fr
+■ #20  fr
     actions:  FreshBuiltin(~?7)
     ⤷ before #19  [Fr(~?7)]
 ■ #32  fr
@@ -234,27 +234,27 @@ leaf (~?n is fresh, $?n public; definitions substituted):
 ■ #70  fr
     actions:  FreshBuiltin(~?40)
     ⤷ before #69  [Fr(~?40)]
-■ #72 = #83  fr
+■ #72  fr
     actions:  FreshBuiltin(~?41)
     ⤷ before #71  [Fr(~?41)]
 ■ #89  KU(sign(format($0, ?52, ?51, exp($g, ?55), ?56), ?54))
     ⤷ before #88  [KU(sign(format($0, ?52, ?51, exp($g, ?55), ?56), ?54))]
-■ #13 = #47  isend
+■ #13  isend
     consumes: KU(exp($g, ~?20))
     actions:  K(exp($g, ~?20))
     ⤷ before #8  [In(exp($g, ~?20))]
-■ #17 = #37 = #51  Register_key
+■ #17  Register_key
     consumes: Fr(~?6)
     ⤷ before #33  [Sk($?0, ~?7) ?, Pubk($?1, pk(~?6)) ?]
     ⤷ before #15  [Sk($?1, ~?6) ?, Pubk($?0, pk(~?7)) ?]
-■ #19 = #35 = #53  Register_key
+■ #19  Register_key
     consumes: Fr(~?7)
     ⤷ before #33  [Sk($?0, ~?7) ?, Pubk($?1, pk(~?6)) ?]
     ⤷ before #15  [Sk($?1, ~?6) ?, Pubk($?0, pk(~?7)) ?]
 ■ #69  Register_key
     consumes: Fr(~?40)
     ⤷ before #67  [Sk($?38, ~?40) ?, Pubk($?39, pk(~?41)) ?]
-■ #71 = #82  Register_key
+■ #71  Register_key
     consumes: Fr(~?41)
     ⤷ before #81  [Sk($?39, ~?41)]
     ⤷ before #67  [Sk($?38, ~?40) ?, Pubk($?39, pk(~?41)) ?]
@@ -262,7 +262,7 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     consumes: KU(sign(format($0, ?52, ?51, exp($g, ?55), ?56), ?54))
     actions:  K(sign(format($0, ?52, ?51, exp($g, ?55), ?56), ?54))
     ⤷ before #85  [In(sign(format($0, ?52, ?51, exp($g, ?55), ?56), ?54))]
-■ #15 = #49  Bob_init
+■ #15  Bob_init
     consumes: Fr(~?3), Sk($?1, ~?6), Pubk($?0, pk(~?7))
     ⤷ before #8  [Setup_Bob(~?3, $?1, $?0, ~?6, ~?7)]
 ■ #33  Alice_init
@@ -279,7 +279,7 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     consumes: St_Alice_1(?50, ?51, ?52, ?53, ?54, ?55), In(sign(format($0, ?52, ?51, exp($g, ?55), ?56), ?54))
     actions:  IN_ALICE(?56, format($0, ?52, ?51, exp($g, ?55), ?56)), Secret(?51, ?52, exp(?56, ?55)), Running($R, $I, pair(?51, pair(?52, exp(?56, ?55)))), Commit($I, $R, pair(?51, pair(?52, exp(?56, ?55))))
     ⤷ before #84  [Out(sign(format($1, ?51, ?52, ?56, exp($g, ?55)), ?53))]
-■ #8 = #42  Bob_recvAndSend
+■ #8  Bob_recvAndSend
     consumes: Setup_Bob(~?3, $?1, $?0, ~?6, ~?7), Fr(~?8), In(exp($g, ~?20))
     actions:  OUT_BOB(format($0, $?1, $?0, exp($g, ~?20), exp($g, ~?8))), Running($I, $R, pair($?0, pair($?1, exp($g, mult(~?8, ~?20)))))
     ⤷ before #41  [Out(sign(format($0, $?1, $?0, exp($g, ~?20), exp($g, ~?8)), ~?6))]

@@ -19,8 +19,7 @@ context, or a replacement of some of its constraints, each as the checker writes
 (`ReductionCase`), or a case of a premise source, which puts the source's case in front of the
 context (`PremiseImported`, `checkReductionFromG_decompositionP`), and each keeps a context in
 normal form (`ReductionCase.normal`, `PremiseImported.normal`), as each keeps the seed's
-realization, last positions included (`ReductionCase.realizes`, `ReductionCase.last_holds`,
-`PremiseImported.mem`).  That a context is in normal form is no
+realization, last positions included (`ReductionCase.realizes`, `PremiseImported.mem`).  That a context is in normal form is no
 field of the invariant (`Invariant`): a field's obligations are stated on the case as its pieces
 and the substitution give it, before the checker writes it in normal form, and that case is not
 in normal form.  Over Diffie–Hellman, substituting `exp('g', ~a)` for `?x` in `exp(?x, ~b)` gives
@@ -205,7 +204,8 @@ theorem ReductionCase.normal {registry : GRuleRegistry Sig} [RegistryCarrier reg
         exact Constraint.substituteNormal_normal (hctx e he) _ _
     | renameSlot _ =>
         intro d hd
-        obtain ⟨e, he, rfl⟩ := List.mem_map.mp (mem_substituteSlotCtx_iff.mp hd)
+        obtain ⟨e, he, rfl⟩ :=
+          List.mem_map.mp (mem_substituteSlotCtx_iff.mp (mem_of_mem_dropSlotEquation hd))
         exact Constraint.toNormal_slotMap (hctx e he)
   · rw [hC]
     exact Ctx.Normal.append hX (hctx.filter keep)

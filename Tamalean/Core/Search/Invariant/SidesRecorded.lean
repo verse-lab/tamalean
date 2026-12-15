@@ -489,6 +489,14 @@ theorem sidesRecorded_rewrites (registry : GRuleRegistry Sig) [RegistryCarrier r
             simp [GTermCondition.metas])) hx))
           (fun _ => GTermPattern.evalT_update_of_not_mem fun hx => hf.2 _ hq rfl (by
             simpa [Constraint.termMetas, GTermCondition.metas] using hx)) hu⟩
+  dropSlot {C s t} _ h := fun c hc u n hn d hd => by
+    subst hn
+    have := h _ (List.mem_filter.mp hc).1 u n rfl d hd
+    rcases d with (p | p) <;> cases p <;> simp only [SideRecorded] at this ⊢
+    all_goals
+      obtain ⟨hm, q, hq, hu⟩ := this
+      exact ⟨hm, q, mem_filter_dropSlot hq (fun _ _ h => by cases h),
+        fun θ hθ => hu θ (unifies_of_filter_dropSlot hθ)⟩
 
 /-- **Every replacement keeps the invariant**, for every carrier: it adds no node, every solution
 of its equations solves those of its context (`ReplaceFits.solves`), and a sort condition it drops

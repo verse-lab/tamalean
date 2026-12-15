@@ -132,14 +132,14 @@ leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #9  fr
     actions:  FreshBuiltin(~?0)
-    ⤷ before #0  [Fr(~?0) ?, Fr(~?7) ?, Fr(~?8) ?]
+    ⤷ before #4  [Fr(~?0) ?, Fr(~?7) ?, Fr(~?8) ?]
 ■ #11  fr
     actions:  FreshBuiltin(~?7)
-    ⤷ before #0  [Fr(~?0) ?, Fr(~?7) ?, Fr(~?8) ?]
+    ⤷ before #4  [Fr(~?0) ?, Fr(~?7) ?, Fr(~?8) ?]
 ■ #13  fr
     actions:  FreshBuiltin(~?8)
-    ⤷ before #0  [Fr(~?0) ?, Fr(~?7) ?, Fr(~?8) ?]
-■ #0 = #4  R
+    ⤷ before #4  [Fr(~?0) ?, Fr(~?7) ?, Fr(~?8) ?]
+■ #4  R
     consumes: Fr(~?0), Fr(~?7), Fr(~?8)
     actions:  B(mult(~?0, ~?7)), C(mult(~?0, inv(~?8))), D(mult(~?7, ~?8)), Start(~?0)
 constraints: #4 ≮ #4; (#4 ≮ #4 ∨ (∃?4. (∃?5. (∃#6. (∃#7. (∃#8. (#6 < #4 ∧ (#7 < #4 ∧ (#8 < #4 ∧ ((B(mult(?4, ?5)) @ #6 ∧ C(?4) @ #7) ∧ D(?5) @ #8)))))))))); (∀?1. (∀?2. (∀#1. (∀#2. (∀#3. ((¬B(mult(?1, ?2)) @ #1 ∨ ¬C(?1) @ #2) ∨ ¬D(?2) @ #3)))))); (∀?3. (∀#5. (#5 ≮ #4 ∨ (¬Start(?3) @ #5 ∨ (∃?4. (∃?5. (∃#6. (∃#7. (∃#8. (#6 < #4 ∧ (#7 < #4 ∧ (#8 < #4 ∧ ((B(mult(?4, ?5)) @ #6 ∧ C(?4) @ #7) ∧ D(?5) @ #8))))))))))))); last: #4

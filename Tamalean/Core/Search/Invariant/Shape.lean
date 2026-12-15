@@ -1741,6 +1741,7 @@ theorem shape_rewrites (registry : GRuleRegistry Sig) [RegistryCarrier registry]
         · exact NNFFormula.passes_subst φ (slotTo s t) (fun _ => rfl) h₀
         · exact h₀
   drop _ h := LocalInv.drop_of_const (fun h => h) h
+  dropSlot _ h := LocalInv.dropSlot_of_const (fun h => h) h
 
 /-! ## The tests of the scope
 

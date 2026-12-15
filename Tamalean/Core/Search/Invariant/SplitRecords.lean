@@ -441,14 +441,17 @@ theorem splitHeld_of_variants {registry : GRuleRegistry Sig} [RegistryCarrier re
 /-! ## The renaming of a slot -/
 
 /-- **The renaming of a slot keeps every split** where it brings in no metavariable of a recorded
-split: it writes no equation and no normal-form condition, which name no slot (`slotMap`), and the
-case has every constraint of the context as it writes it (`substituteSlotCtx_subset`). -/
+split: it writes no equation and no normal-form condition, which name no slot (`slotMap`), the
+renamed context has every constraint of the context as it writes it (`substituteSlotCtx_subset`),
+and the drop takes only the equation of two slots (`mem_dropSlotEquation`). -/
 theorem splitsHeld_substituteSlot {T : GTheory Sig} {ctx : Ctx Sig} {s t : TimeMetaId}
     {ps : List (Sig.GTermPattern × Sig.GTermPattern)} (h : SplitsHeld T ctx ps)
-    (hmeta : RecordMetasKept ps ctx (substituteSlotCtx s t ctx)) :
-    SplitsHeld T (substituteSlotCtx s t ctx) ps := by
-  refine h.mono (fun a b hab => substituteSlotCtx_subset.2 (List.mem_map.mpr ⟨_, hab, ?_⟩))
-    (fun q hq => substituteSlotCtx_subset.2 (List.mem_map.mpr ⟨_, hq, ?_⟩)) hmeta
+    (hmeta : RecordMetasKept ps ctx (dropSlotEquation s t (substituteSlotCtx s t ctx))) :
+    SplitsHeld T (dropSlotEquation s t (substituteSlotCtx s t ctx)) ps := by
+  refine h.mono (fun a b hab => mem_dropSlotEquation
+      (substituteSlotCtx_subset.2 (List.mem_map.mpr ⟨_, hab, ?_⟩)) (by simp [isSlotEquation]))
+    (fun q hq => mem_dropSlotEquation (substituteSlotCtx_subset.2 (List.mem_map.mpr ⟨_, hq, ?_⟩))
+      (by simp [isSlotEquation])) hmeta
   · simp [slotMap, renameSlotTagged, Constraint.mentionsSlot, Constraint.timeMetas,
       NNFFormula.timeMetas, NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.timeMetas]
   · simp [slotMap, renameSlotTagged, Constraint.mentionsSlot, Constraint.timeMetas]

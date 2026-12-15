@@ -1304,7 +1304,8 @@ such steps in a row (`Memo.freeRun`). -/
   -- branch.  A split with two cases costs fuel
   | .splitNotBefore i j => atOrBeforeLast ctx.sourceView i j
   -- and the substitution of a slot (`substituteSlotMove?`): it leaves the renamed slot in its
-  -- time equation only and adds no slot, so a path needs one per slot of its context at most
+  -- time equation only, or nowhere where the equation goes, and adds no slot, so a path needs
+  -- one per slot of its context at most
   | .substituteSlot _ _ => true
   -- and the substitution of a definition (`substitutionMove?`): it leaves `?x` in its defining
   -- equation only and adds no metavariable, so a path needs one per metavariable of its

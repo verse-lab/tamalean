@@ -124,6 +124,27 @@ theorem nesting_renameSlotFormula (s t : TimeMetaId) (φ : NNFFormula Sig) :
   · exact NNFFormula.nesting_subst _ _ _
   · rfl
 
+/-- **Dropping the equation of two slots keeps the invariant**: a solution of the rest, with the
+renamed slot given the time point of the other, realizes the context, and a record that does not
+name the renamed slot says what it said. -/
+theorem solved_dropSlot (registry : GRuleRegistry Sig) [RegistryCarrier registry] {C : Ctx Sig}
+    {s t : TimeMetaId} (hf : SlotDropFits s t C) (h : (solvedInv registry).Holds C) :
+    (solvedInv registry).Holds (C.filter fun c => !isSlotEquation s t c) := fun c hc φ hφ => by
+  subst hφ
+  have hcC := (List.mem_filter.mp hc).1
+  have htc := hf _ hcC (by simp [isSlotEquation])
+  obtain ⟨hn, hs⟩ := h _ hcC φ rfl
+  refine ⟨hn, fun dt tv iv hf' hs' => ?_⟩
+  -- a solution of the rest, with `t` given the time point of `s`, realizes the context
+  have hφ := hs dt tv (fun u => iv (slotTo s t u)) (fun ψ hψ hψn => by
+      cases hse : isSlotEquation s t (.formula ψ)
+      · exact (Constraint.holds_slotTo_of_not_mentions (π := fun _ _ => none) registry dt
+          (hf _ hψ hse) tv iv).mpr (hf' ψ (List.mem_filter.mpr ⟨hψ, by simp [hse]⟩) hψn)
+      · exact isSlotEquation_holds_slotTo (π := fun _ _ => none) registry dt hse tv iv)
+    fun d hd => hs' d (List.mem_filter.mpr ⟨hd, by simp [isSlotEquation]⟩)
+  exact (Constraint.holds_slotTo_of_not_mentions (π := fun _ _ => none) registry dt htc tv iv).mp
+    hφ
+
 /-- **The substitution keeps the invariant**, for every carrier: under a valuation that realizes
 the defining equation, which the case has (as the context recorded it, or stated in front), every
 formula and sort condition of the context means what its substitute means, and so does the
@@ -219,6 +240,7 @@ theorem solved_rewrites (registry : GRuleRegistry Sig)
           (hagree _ hd hse)).mpr (hs' d (List.mem_filter.mpr ⟨hd, by simp [hse]⟩))
     exact (Constraint.holds_congr (π := fun _ _ => none) (tv₁ := Function.update tv x (t.eval tv))
       (tv₂ := tv) registry dt iv (.solved φ) fun m hm => Function.update_of_ne (fun he => hxc (by rw [← he]; exact hm)) _ _).mp hφ
+  dropSlot hf h := solved_dropSlot registry hf h
 
 /-! ## The replacements -/
 
