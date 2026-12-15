@@ -103,7 +103,8 @@ jobs:
       - name: Axioms
         run: lake env lean --run scripts/guards/AxiomGate.lean
       # The same through every chain of imports (read from the .olean files, so unused imports
-      # count), and every name under Tamalean.Core.Model is declared in the specification.
+      # count), and every name under Tamalean.Spec.Syntax.Model or Tamalean.Spec.Model is
+      # declared in the specification.
       - name: The trusted specification's imports and names
         run: lake env lean --run scripts/guards/SpecBoundary.lean
       # Lists what lemma statements depend on outside Tamalean/Spec/: a report until the
