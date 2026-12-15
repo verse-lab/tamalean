@@ -60,12 +60,15 @@ namespace Tamalean.Spec
 
 /-- **A model**: its builtins, its equations as written, its attacker's rules, its protocol rules
 and its restrictions, over the signature `Sig`.  The protocol rules are of protocol role
-(`protocol`, decided when the model is defined), and no builtin kind is named twice. -/
+(`protocol`, decided when the model is defined), no builtin kind is named twice, and no symbol
+belongs to two builtins. -/
 structure Model (Sig : GProtocolSignature) where
   /-- the equational builtins -/
   builtins : List (Model.Builtin Sig.toGTermSignature) := []
   /-- no kind of builtin is named twice -/
   builtins_nodup : (builtins.map Model.Builtin.kind).Nodup := by decide
+  /-- no symbol belongs to two builtins, or plays two roles in one -/
+  symbols_nodup : (builtins.flatMap Model.Builtin.symbols).Nodup := by decide
   /-- the user's equations, as written -/
   userEquations : Equations Sig.toGTermSignature
   /-- the attacker's rules -/

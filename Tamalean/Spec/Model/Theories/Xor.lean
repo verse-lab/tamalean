@@ -36,8 +36,9 @@ def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
 def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   AC.equations S.xor ++ eqsWithoutAC S
 
-/-- **The xor builtin**: its equations, and no attacker rule. -/
+/-- **The xor builtin**: its two symbols, its equations, and no attacker rule. -/
 instance builtinTheory : BuiltinTheory Symbols where
+  symbols S := [S.xor, S.zero]
   equations := eqs
   attackerRules _ := []
 

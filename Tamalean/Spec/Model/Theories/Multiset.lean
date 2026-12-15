@@ -47,8 +47,9 @@ def takeApart (Sig : GProtocolSignature) (S : Symbols Sig.toGTermSignature) :
   role := .attacker
   valid := takeApart_valid Sig S.mun (by simpa using S.arities)
 
-/-- **The multiset builtin**: its equations, and the rule that takes a union apart. -/
+/-- **The multiset builtin**: its symbol, its equations, and the rule that takes a union apart. -/
 instance builtinTheory : BuiltinTheory Symbols where
+  symbols S := [S.mun]
   equations := eqs
   attackerRules S := [takeApart _ S]
 

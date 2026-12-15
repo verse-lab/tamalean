@@ -14,8 +14,8 @@ builtins (`hashing`, `signing`, …) are not builtins here: the reader expands t
 and equations, as Tamarin does.
 
 A builtin has its symbols, and its theory says what the builtin brings to a model
-(`BuiltinTheory`): its equations (`Model.Builtin.equations`) and its attacker rules
-(`Model.Builtin.attackerRules`).
+(`BuiltinTheory`): its symbols (`Model.Builtin.symbols`), its equations
+(`Model.Builtin.equations`) and its attacker rules (`Model.Builtin.attackerRules`).
 -/
 
 @[expose] public section
@@ -46,6 +46,13 @@ def kind {TSig : GTermSignature} : Model.Builtin TSig → Model.BuiltinKind
   | .diffieHellmanAdditive _ => .diffieHellmanAdditive
   | .xor _ => .xor
   | .multiset _ => .multiset
+
+/-- **The builtin's symbols**, as its theory lists them. -/
+def symbols {TSig : GTermSignature} : Model.Builtin TSig → List TSig.FunSym
+  | .diffieHellman S => BuiltinTheory.symbols S
+  | .diffieHellmanAdditive S => BuiltinTheory.symbols S
+  | .xor S => BuiltinTheory.symbols S
+  | .multiset S => BuiltinTheory.symbols S
 
 /-- **The builtin's equations**, those of its theory. -/
 def equations {TSig : GTermSignature} : Model.Builtin TSig → Equations TSig

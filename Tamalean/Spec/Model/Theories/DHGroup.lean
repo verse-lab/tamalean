@@ -69,8 +69,9 @@ def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
 def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   AC.equations S.mult ++ eqsWithoutAC S
 
-/-- **The builtin `diffie-hellman`**: its equations, and no attacker rule. -/
+/-- **The builtin `diffie-hellman`**: its five symbols, its equations, and no attacker rule. -/
 instance builtinTheory : BuiltinTheory Symbols where
+  symbols S := [S.exp, S.mult, S.inv, S.one, S.neutral]
   equations := eqs
   attackerRules _ := []
 
