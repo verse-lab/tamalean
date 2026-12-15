@@ -293,9 +293,10 @@ as in Tamarin, so the reader reads `KD(t) @ #i` as false.
 does: the `[sources]` lemmas by induction, the source table they refine, then the other lemmas in
 the order of the file, by induction where they have `[use_induction]`, each with the lemmas Tamarin
 reuses. It offers the commands it runs as "Try this", and runs exactly those, so every reused
-lemma is in a written `with` list. `only [l, …]` proves the lemmas named and what they need, as
-Tamarin's `--prove=l`; a number gives every `certify` that fuel
-(`Tamalean/Test/Spthy/CertifyTheory.lean`):
+lemma is in a written `with` list. A lemma it does not prove has no theorem: an error names it with
+its outcome (`attack found`, with the trace, `no trace` or `no verdict`), as Tamarin reports a
+falsified lemma. `only [l, …]` proves the lemmas named and what they need, as Tamarin's
+`--prove=l`; a number gives every `certify` that fuel (`Tamalean/Test/Spthy/CertifyTheory.lean`):
 
 ```lean
 tamarin_theory_file "spthy/theory_commands.spthy"

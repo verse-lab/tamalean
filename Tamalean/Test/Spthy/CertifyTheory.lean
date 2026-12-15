@@ -18,7 +18,8 @@ the file, each with the lemmas Tamarin reuses written out.
 * `only [l]` proves `l` and what it needs that no theorem proves yet: the lemmas it reuses, and
   the `[sources]` lemmas with their table;
 * a second selection finds the `[sources]` lemma proved and the table there;
-* the whole file, with a fuel: the false lemmas fail as `certify` fails on them;
+* the whole file, with a fuel: each false lemma is reported with its outcome and `certify`'s
+  error, and has no theorem;
 * in a model with restrictions the `[sources]` lemma, stated under them, refines a table under
   them;
 * a theory or a lemma that is not there is an error.
@@ -71,7 +72,8 @@ namespace Whole
 tamarin_theory_file "spthy/theory_commands.spthy"
 
 -- The whole file, with the fuel `50` for every `certify`: the lemma with an attack and the
--- exists-trace lemma with no trace fail, each with `certify`'s error.
+-- exists-trace lemma with no trace are not proved, and each is reported with its outcome and
+-- `certify`'s error.
 /--
 info: Try this:
   [apply] namespace TheoryCommands.Proofs
@@ -88,16 +90,27 @@ info: Try this:
     certify 50 with [Lemmas.loop_started]
   end TheoryCommands.Proofs
 ---
-error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
+error: certify_theory: `never_stops` is not proved (attack found), and no theorem is declared for it:
+certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
 attack trace (3 steps; ~n is a fresh name, $c a public name):
   0. fr: [] --[FreshBuiltin(~2)]-> [Fr(~2)]
   1. Start: [Fr(~2)] --[Start(~2)]-> [Loop(~2)]
   2. Stop: [Loop(~2)] --[Stop(~2)]-> [Out(~2)]
 ---
-error: certify: no trace of the textbook attacker satisfies the formula: the search found a proof of its negation against the registry's attacker, which the bridge from the textbook attacker carries over
+error: certify_theory: `started_twice` is not proved (no trace), and no theorem is declared for it:
+certify: no trace of the textbook attacker satisfies the formula: the search found a proof of its negation against the registry's attacker, which the bridge from the textbook attacker carries over
 -/
 #guard_msgs in
 certify_theory TheoryCommands 50
+
+/-- The lemmas proved have their theorems. -/
+example : TheoryCommands.Lemmas.stop_possible := TheoryCommands.Proofs.stop_possible
+
+-- The lemmas not proved have none.
+run_cmd do
+  for l in [`never_stops, `started_twice] do
+    let n := `Tamalean.Test.Spthy.CertifyTheory.Whole.TheoryCommands.Proofs ++ l
+    if (← Lean.getEnv).contains n then throwError "`{n}` is declared"
 
 end Whole
 

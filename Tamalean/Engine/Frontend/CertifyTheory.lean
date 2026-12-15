@@ -37,6 +37,14 @@ statements, each taken with the theorem that proves it.  A lemma the reader rest
 `[sources]` lemmas are stated under them, and `source_table with` makes of them a table under
 those restrictions.  Where the table is there already, its line is a comment.
 
+**A lemma it does not prove has no theorem.**  Each `theorem` command is elaborated once, with
+`Elab.async` off, and its theorem kept only where it proves the lemma: the command logged no error,
+and the proof has no `sorry` that Lean's error recovery put in place of a failed one
+(`declareIfProved`).  Otherwise the command is undone, and one error names the lemma and its
+outcome, as Tamarin reports a falsified or an unfinished lemma: `attack found` (with the trace),
+`no trace` or `no verdict`, followed by `certify`'s error.  A later command that names such a
+lemma finds no theorem for it, which is its own error.
+
 **A selection**, as Tamarin's `--prove=l`: `certify_theory NAME only [l₁, l₂]` proves the lemmas
 it names and what they need: the lemmas they reuse, and, for a lemma that is no `[sources]` lemma,
 the `[sources]` lemmas and their table, each unless a theorem proves it already.
@@ -79,12 +87,18 @@ def theoryNamed? (env : Environment) (ns id : Name) : Option TheoryInfo := Id.ru
     p := p.getPrefix
   return none
 
+/-- A command `certify_theory` elaborates: its text, and the lemma whose theorem it declares,
+for a `theorem`. -/
+structure TheoryCommand where
+  text : String
+  lemma? : Option String := none
+
 /-- **The commands `certify_theory` elaborates**, in order, for the theory `thy` from the
 namespace `ns`: the lemmas `wanted`, the table where `table` (else a comment, `tableNote`), and the
 names of the theorems that prove the `[sources]` lemmas it takes (`sourceThms`). -/
 def certifyTheoryCommands (env : Environment) (ns : Name) (thy : TheoryInfo) (fuel? : Option Nat)
     (wanted : Std.HashSet String) (table : Bool) (tableNote? : Option String)
-    (sourceThms : Array String) : Array String := Id.run do
+    (sourceThms : Array String) : Array TheoryCommand := Id.run do
   let id := identText env
   -- the namespace of the proofs, and the statements' names from it
   let (proofs, lemmas) :=
@@ -92,25 +106,26 @@ def certifyTheoryCommands (env : Environment) (ns : Name) (thy : TheoryInfo) (fu
       (s!"{thy.name.replacePrefix ns .anonymous}.Proofs", "Lemmas")
     else if ns == thy.name then ("Proofs", "Lemmas")
     else (s!"{thy.name}.Proofs", s!"_root_.{thy.name}.Lemmas")
-  let theoremOf (l : LemmaInfo) : String :=
+  let theoremOf (l : LemmaInfo) : TheoryCommand :=
     let ind := !l.existsTrace && (l.sources || l.useInduction)
     let reused := (l.reused.getD #[]).toList
-    s!"theorem {id l.name} : {lemmas}.{id l.name} := by\n  certify" ++
-      (if ind then " by_induction" else "") ++
-      (match fuel? with | some n => s!" {n}" | none => "") ++
-      (if reused.isEmpty then ""
-       else s!" with [{", ".intercalate (reused.map (s!"{lemmas}.{id ·}"))}]")
+    { text := s!"theorem {id l.name} : {lemmas}.{id l.name} := by\n  certify" ++
+        (if ind then " by_induction" else "") ++
+        (match fuel? with | some n => s!" {n}" | none => "") ++
+        (if reused.isEmpty then ""
+         else s!" with [{", ".intercalate (reused.map (s!"{lemmas}.{id ·}"))}]")
+      lemma? := some l.name }
   let isSource (l : LemmaInfo) := l.sources && !l.existsTrace
-  let mut out := #[s!"namespace {proofs}"]
+  let mut out : Array TheoryCommand := #[{ text := s!"namespace {proofs}" }]
   for l in thy.lemmas do
     if wanted.contains l.name && isSource l then out := out.push (theoremOf l)
   if table then
-    out := out.push s!"source_table with [{", ".intercalate sourceThms.toList}]"
+    out := out.push { text := s!"source_table with [{", ".intercalate sourceThms.toList}]" }
   else if let some note := tableNote? then
-    out := out.push note
+    out := out.push { text := note }
   for l in thy.lemmas do
     if wanted.contains l.name && !isSource l then out := out.push (theoremOf l)
-  out.push s!"end {proofs}"
+  out.push { text := s!"end {proofs}" }
 
 /-- `stx` with every position replaced by `info`'s, so that its messages are at the command. -/
 partial def withInfo (info : SourceInfo) : Syntax → Syntax
@@ -118,6 +133,38 @@ partial def withInfo (info : SourceInfo) : Syntax → Syntax
   | .atom _ v => .atom info v
   | .ident _ raw n pre => .ident info raw n pre
   | .missing => .missing
+
+/-- **The `theorem` command `stx` of the lemma `l`, kept only where it proves the lemma.**  The
+command is elaborated once, with `Elab.async` off, so that its proof and its errors are there when
+it is done.  Where it logged no error and its theorem's proof has no `sorry` that Lean's error
+recovery put in place of a failed proof, the theorem stays.  Otherwise the environment is set back
+to what it was before the command, so that no theorem is named after the lemma, and the command's
+errors give way to one error that names the lemma and its outcome
+(`Interactive.failureOutcome`: `attack found`, `no trace` or `no verdict`), followed by the errors
+themselves, an attack's trace among them; its other messages stay.  A `sorry` the user asked for,
+under `tamalean.check "none"`, is no failure: the theorem stays, and Lean warns that it uses
+`sorry`, as for `certify` alone. -/
+def declareIfProved (l : String) (stx : Syntax) : CommandElabM Unit := do
+  let env₀ ← getEnv
+  let log₀ := (← get).messages
+  withScope (fun sc => { sc with opts := Elab.async.set sc.opts false }) do
+    try elabCommand stx catch e => logException e
+  let new := (← get).messages.unreported.toList.drop log₀.unreported.size
+  let errors := new.filter (·.severity == .error)
+  let env ← getEnv
+  let thm := (← getCurrNamespace) ++ Name.mkSimple l
+  let proof? := (env.find? thm <|> env.find? (mkPrivateName env thm)).bind
+    (·.value? (allowOpaque := true))
+  if errors.isEmpty && proof?.any (!·.hasSyntheticSorry) then return
+  setEnv env₀
+  modify fun st => { st with messages := { st.messages with
+    unreported := new.foldl (fun a m => if m.severity == .error then a else a.push m)
+      log₀.unreported } }
+  let details := if errors.isEmpty then m!"the command declared no theorem `{thm}`"
+    else MessageData.joinSep (errors.map (·.data)) "\n"
+  logError m!"certify_theory: `{l}` is not proved \
+    ({Tamalean.Core.Refutation.Interactive.failureOutcome details}), and no theorem is declared \
+    for it:\n{details}"
 
 /-- The theorem that proves the statement `stmt`, if one does (`Interactive.theoremProving?`). -/
 def provedBy? (stmt : Name) : CommandElabM (Option Name) := do
@@ -185,8 +232,9 @@ elab_rules : command
         sourceThms
       let ref ← getRef
       liftCoreM <| Lean.Meta.Tactic.TryThis.addSuggestion ref
-        { suggestion := .string ("\n".intercalate cmds.toList) }
-      -- exactly those commands, each in turn; an error is logged, and the next one runs.  Under
+        { suggestion := .string ("\n".intercalate (cmds.map (·.text)).toList) }
+      -- exactly those commands, each in turn; an error is logged, and the next one runs.  A
+      -- `theorem` is kept only where it proves its lemma (`declareIfProved`).  Under
       -- `tamalean.timing` they run one after the other (`Elab.async` off), so that each line
       -- gives the time of its command alone
       let timed := match Tamalean.Timing.wanted (← getOptions) with
@@ -195,11 +243,15 @@ elab_rules : command
       let info := SourceInfo.fromRef ref
       withScope (fun sc => if timed then { sc with opts := Elab.async.set sc.opts false } else sc) do
         for c in cmds do
-          if c.startsWith "--" then continue
-          match Parser.runParserCategory (← getEnv) `command c "<certify_theory>" with
-          | .error e => throwError "certify_theory: could not read the command\n{c}\nerror: {e}"
+          if c.text.startsWith "--" then continue
+          match Parser.runParserCategory (← getEnv) `command c.text "<certify_theory>" with
+          | .error e =>
+            throwError "certify_theory: could not read the command\n{c.text}\nerror: {e}"
           | .ok stx =>
-            try elabCommand (withInfo info stx)
-            catch e => logException e
+            match c.lemma? with
+            | some l => declareIfProved l (withInfo info stx)
+            | none =>
+              try elabCommand (withInfo info stx)
+              catch e => logException e
 
 end Tamalean.Core.Frontend.Spthy
