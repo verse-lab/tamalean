@@ -3616,9 +3616,13 @@ it; each other case says what it rewrites to.  Tamarin takes the variants of eve
 subterm of a rule before the search (`variantsProtoRule`,
 `lib/theory/src/Theory/Tools/RuleVariants.hs:60-80`), and its unification of normal forms modulo
 AC fails an equation like the first by its occurs check (`elim`,
-`lib/term/src/Term/Unification.hs:310-311`). -/
+`lib/term/src/Term/Unification.hs:310-311`).
+
+With `atGroups` false, the splits where the counts of a group stop are left out; the source
+table's normal form (`normalFormMove?`) leaves them out, and a proof that uses a case gets them
+from the search. -/
 def variantEquationMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (ctx : Ctx Sig) (memo : Memo Sig) :
+    (ctx : Ctx Sig) (memo : Memo Sig) (atGroups : Bool := true) :
     List (Reduction Sig) :=
   let T := registry.theory
   if T.variants.isEmpty then [] else
@@ -3651,8 +3655,9 @@ def variantEquationMoves (registry : GRuleRegistry Sig) [RegistryCarrier registr
     -- to a metavariable, and the counts of a group at the atoms of an equation or a sort condition
     let insideSplits := ((pending.flatMap fun (l, r) =>
         occursTargetsOf T.argwise ((irreducibleApps ctx).map res) (res l) (res r)
-          ++ groupTargets T [res l, res r])
-      ++ (sortConds ctx).flatMap fun c => groupTargets T [res (condPattern c)]).filterMap
+          ++ (if atGroups then groupTargets T [res l, res r] else []))
+      ++ (if atGroups then (sortConds ctx).flatMap fun c => groupTargets T [res (condPattern c)]
+        else [])).filterMap
         fun t => match t with
           | .func g as =>
               if (variantsOf T g as.length).isSome && (irreducibleCover T irrs res t).isNone
