@@ -14,7 +14,8 @@ milliseconds; with `"json"` the line is one JSON object.  The model is
 * `tamarin_theory_file`: `read`, or `rejected` with the reader's error;
 * `certify`: `proved`; `attack found` for an all-traces lemma with an attack; `no trace` for an
   exists-trace lemma no trace satisfies; `no verdict` for any other failure (here, out of fuel);
-  each failure with the first line of its error;
+  each failure with the first line of its error; the outcome is read off the error's text, which
+  is compared with the verdicts' texts (`failureOutcome`, tested on its own below);
 * `certify_all_traces`: `proved`;
 * `source_table`: `made`, or `failed` with its error;
 * a line in JSON, and an unknown form, which is an error;
@@ -102,6 +103,28 @@ error: tamalean.timing: no form "xml"; the forms are "text" (for a person) and "
 #guard_msgs in
 set_option tamalean.timing "xml" in
 example : Lemmas.stop_possible := by certify
+
+/-! **The outcome of an error** (`failureOutcome`): after the lines that name a part and the
+tactic's name, the error is compared with the texts of `certify`'s verdicts, exactly.  The
+message "no non-redundant trace satisfies the formula: … That says nothing about every trace …"
+starts as a verdict's and goes on: it is no verdict. -/
+
+section
+open Tamalean.Core.Refutation.Interactive
+
+#guard failureOutcome s!"certify: {Verdicts.noNonRedundantTraceSatisfies}" == "no trace"
+
+#guard failureOutcome s!"certify: {Verdicts.noNonRedundantTraceSatisfies}.  That says nothing \
+  about every trace: the bridge to non-redundant traces does not apply (a reason), so a redundant \
+  trace may still satisfy the formula.  A trace can be supplied with `witness w`." == "no verdict"
+
+#guard failureOutcome s!"certify: conjunct 2 of 2:\ncertify: {Verdicts.lemmaHolds}" == "no trace"
+
+#guard failureOutcome s!"certify by_induction: step case 1 of 2:\ncertify_all_traces: \
+  {Verdicts.lemmaFalse} the kernel checked that it is a trace of the model that violates the \
+  lemma\nattack trace (1 steps; ~n is a fresh name, $c a public name):\n  0. …" == "attack found"
+
+end
 
 /-! **The file.**  Each line is appended at once, in JSON where `tamalean.timing` is not set, and
 so is a line when a command starts. -/

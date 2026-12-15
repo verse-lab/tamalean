@@ -2838,16 +2838,64 @@ private def logPhases (tacticName : String) (run : SearchRun) (times : CloseTime
     settling {run.settleMs} ms, encoding {run.encodeMs} ms, terms {times.termsMs} ms, check \
     {times.checkMs} ms; {plan}"
 
-/-- **The verdicts `certify` reports in an error**, as tags of the error's message
-(`MessageData.tagged`), which `tamalean.timing` and `certify_theory` read off the error whatever
-its words (`failureOutcome`): `attackFoundTag` where it found a trace that violates an all-traces
-goal (`answerPlan`), `noTraceTag` where it proved that no trace satisfies an exists-trace goal,
-or that none violates the lemma of a negated one, whose goal is that such a trace exists
-(`certifyGoal`).  An error with neither tag is no verdict. -/
-def attackFoundTag : Name := `Tamalean.certify.attackFound
+/-! ### The verdicts of `certify`
 
-/-- See `attackFoundTag`. -/
-def noTraceTag : Name := `Tamalean.certify.noTrace
+`certify` reports a verdict on a lemma in an error: an attack (`answerPlan`), or a proof that no
+trace satisfies the formula of an exists-trace goal, or that none violates the lemma of a negated
+one, whose goal is that such a trace exists (`certifyWitnessCore`).  The fixed text of each
+verdict's message is a constant here, which the message is built from, after the tactic's name,
+and which `failureOutcome` compares an error with to read its outcome. -/
+
+namespace Verdicts
+
+/-- An attack on a lemma over every trace.  The message goes on with who checked the trace, a
+note on its redundancy elimination, and the trace. -/
+def lemmaFalse : String := "the lemma is false: the search found an attack, and"
+
+/-- An attack on a lemma over non-redundant traces, under the built-in criteria or through the
+bridge.  The message goes on as `lemmaFalse`'s. -/
+def lemmaFalseOverNonRedundant : String :=
+  "the lemma is false over non-redundant traces: the search found an attack, and"
+
+/-- No trace violates the lemma, which the goal negates. -/
+def lemmaHolds : String :=
+  "the lemma holds: the search found a proof of it, so no trace violates it"
+
+/-- No trace satisfies the formula. -/
+def noTraceSatisfies : String :=
+  "no trace satisfies the formula: the search found a proof of its negation"
+
+/-- No non-redundant trace violates the lemma, which the goal over non-redundant traces negates. -/
+def lemmaHoldsOverNonRedundant : String :=
+  "the lemma holds over non-redundant traces: the search found a proof of it, so no non-redundant \
+    trace violates it"
+
+/-- No non-redundant trace satisfies the formula, the goal's over non-redundant traces. -/
+def noNonRedundantTraceSatisfies : String :=
+  "no non-redundant trace satisfies the formula: the search found a proof of its negation over \
+    non-redundant traces"
+
+/-- No trace of the textbook attacker violates the lemma, which the goal negates. -/
+def lemmaHoldsAgainstTextbook : String :=
+  "the lemma holds against the textbook attacker: the search found a proof of it against the \
+    registry's attacker, which the bridge from the textbook attacker carries over, so no trace \
+    violates it"
+
+/-- No trace of the textbook attacker satisfies the formula. -/
+def noTextbookTraceSatisfies : String :=
+  "no trace of the textbook attacker satisfies the formula: the search found a proof of its \
+    negation against the registry's attacker, which the bridge from the textbook attacker \
+    carries over"
+
+/-- The fixed parts of the attacks' messages, each followed by parts that vary. -/
+def attacks : List String := [lemmaFalse, lemmaFalseOverNonRedundant]
+
+/-- The messages that no trace satisfies the goal, which have no part that varies. -/
+def noTraces : List String :=
+  [lemmaHolds, noTraceSatisfies, lemmaHoldsOverNonRedundant, noNonRedundantTraceSatisfies,
+    lemmaHoldsAgainstTextbook, noTextbookTraceSatisfies]
+
+end Verdicts
 
 /-- **The plan a search answered** (`certifyCurrentLeafPrepare`), on the leaf that is the main
 goal, with `sig`, `registry` and `D` the leaf's signature, registry and the criteria's data: a
@@ -2904,23 +2952,21 @@ private def answerPlan (tacticName failureHint : String) (attack? : Option (Expr
         name):\n{text}"
       match over with
       | .everyTrace =>
-          throwError (.tagged attackFoundTag m!"{tacticName}: the lemma is false: the search \
-            found an attack, and {checked} that it is a trace of the model that violates the \
-            lemma{note}\n{trace}")
+          throwError "{tacticName}: {Verdicts.lemmaFalse} {checked} that it is a trace of the \
+            model that violates the lemma{note}\n{trace}"
       | .builtinCriteria =>
           -- the strong form: the trace is one the criteria keep, which the check decides
-          throwError (.tagged attackFoundTag m!"{tacticName}: the lemma is false over \
-            non-redundant traces: the search found an attack, and {checked} that it is a trace \
-            of the model that violates the lemma's formula and passes the model's redundancy \
-            criteria, the built-in ones, which `Witness.nonRedundantB` decides{note}\n{trace}")
+          throwError "{tacticName}: {Verdicts.lemmaFalseOverNonRedundant} {checked} that it is a \
+            trace of the model that violates the lemma's formula and passes the model's \
+            redundancy criteria, the built-in ones, which `Witness.nonRedundantB` \
+            decides{note}\n{trace}"
       | .bridge why =>
           -- the general form: the bridge takes the trace to the traces the criteria keep
-          throwError (.tagged attackFoundTag m!"{tacticName}: the lemma is false over \
-            non-redundant traces: the search found an attack, and {checked} that it is a trace \
-            of the model that violates the lemma's formula.  The kernel's check of a trace does \
-            not decide these criteria ({why}), and need not: the formula is bridgeable, so the \
-            trace's redundancy elimination is a trace they keep that violates it too \
-            (`Witness.not_holdsNonRedundant_of_check_of_bridgeable`){note}\n{trace}")
+          throwError "{tacticName}: {Verdicts.lemmaFalseOverNonRedundant} {checked} that it is a \
+            trace of the model that violates the lemma's formula.  The kernel's check of a trace \
+            does not decide these criteria ({why}), and need not: the formula is bridgeable, so \
+            the trace's redundancy elimination is a trace they keep that violates it too \
+            (`Witness.not_holdsNonRedundant_of_check_of_bridgeable`){note}\n{trace}"
   | .failure msg => throwError "{tacticName}: {msg}\n{failureHint}"
 
 /-- Shared back half of `certify`, `certify_leaf` and `certify_all_traces`, **prepared**: the
@@ -3270,12 +3316,8 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
   match outcome with
   | none =>
       if goal.criteria?.isSome then
-        if goal.attack then
-          throwError (.tagged noTraceTag m!"certify: the lemma holds over non-redundant \
-            traces: the search found a proof of it, so no non-redundant trace violates it")
-        else
-          throwError (.tagged noTraceTag m!"certify: no non-redundant trace satisfies the \
-            formula: the search found a proof of its negation over non-redundant traces")
+        if goal.attack then throwError "certify: {Verdicts.lemmaHoldsOverNonRedundant}"
+        else throwError "certify: {Verdicts.noNonRedundantTraceSatisfies}"
       -- a proof over non-redundant traces is one over every trace where the bridge applies
       let obstacle? ← match ← bridge? goal.registry lemmaφ with
         | .error (.formula why) => pure (some why)
@@ -3284,14 +3326,8 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
       if let some textbookObs? := textbookObstacle? then
         match textbookObs? with
         | none =>
-            if goal.attack then
-              throwError (.tagged noTraceTag m!"certify: the lemma holds against the textbook \
-                attacker: the search found a proof of it against the registry's attacker, which \
-                the bridge from the textbook attacker carries over, so no trace violates it")
-            else
-              throwError (.tagged noTraceTag m!"certify: no trace of the textbook attacker \
-                satisfies the formula: the search found a proof of its negation against the \
-                registry's attacker, which the bridge from the textbook attacker carries over")
+            if goal.attack then throwError "certify: {Verdicts.lemmaHoldsAgainstTextbook}"
+            else throwError "certify: {Verdicts.noTextbookTraceSatisfies}"
         | some o =>
             let (noTrace, proved) := if obstacle?.isSome
               then ("no non-redundant trace", " over non-redundant traces") else ("no trace", "")
@@ -3303,12 +3339,8 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
               in which the attacker applies a destructor may still {does}.  A trace can be \
               supplied with `witness w`."
       match obstacle?, goal.attack with
-      | none, true =>
-          throwError (.tagged noTraceTag m!"certify: the lemma holds: the search found a proof \
-            of it, so no trace violates it")
-      | none, false =>
-          throwError (.tagged noTraceTag m!"certify: no trace satisfies the formula: the \
-            search found a proof of its negation")
+      | none, true => throwError "certify: {Verdicts.lemmaHolds}"
+      | none, false => throwError "certify: {Verdicts.noTraceSatisfies}"
       | some why, true =>
           throwError "certify: no non-redundant trace violates the lemma: the search found a \
             proof of it over non-redundant traces.  That says nothing about every trace: the \
@@ -4357,16 +4389,25 @@ def timingLemma? (ty : Expr) : Option String :=
 /-- Whether `s` contains `pat`. -/
 private def hasPiece (s pat : String) : Bool := (s.splitOn pat).length > 1
 
-/-- **The outcome of a failed `certify`**, from the tag of its error (`attackFoundTag`,
-`noTraceTag`), in a conjunct's or a step case's error too: `attack found` where it found a trace
-that violates an all-traces goal; `no trace` where it proved that no trace satisfies an
-exists-trace goal, or that none violates the lemma of a negated one; `no verdict` otherwise.
-`tamalean.timing` gives it in its line, and `certify_theory` in its report of a lemma it does not
-prove; `Tamalean/Test/Spthy/Timing.lean` tests each outcome. -/
-def failureOutcome (msg : MessageData) : String :=
-  if msg.hasTag (· == attackFoundTag) then "attack found"
-  else if msg.hasTag (· == noTraceTag) then "no trace"
-  else "no verdict"
+/-- **The outcome of a failed `certify`**, read off the text `msg` of its error: `attack found`,
+`no trace` or `no verdict`.  The error of a part (a conjunct, a step case) starts with lines that
+name the part, each ending in `:` (`onEachPart`), and goes on with the part's own error.  That
+error is `NAME: TEXT`, with `NAME` the tactic's name.  The outcome is `attack found` where `TEXT`
+starts with the fixed part of an attack's message (`Verdicts.attacks`), `no trace` where `TEXT` is
+the message that no trace satisfies the goal (`Verdicts.noTraces`), and `no verdict` otherwise.
+So "no non-redundant trace satisfies the formula: … That says nothing about every trace …",
+which starts as a verdict's message and goes on, is no verdict.  `tamalean.timing` gives the
+outcome in its line, and `certify_theory` in its report of a lemma it does not prove;
+`Tamalean/Test/Spthy/Timing.lean` tests each. -/
+def failureOutcome (msg : String) : String :=
+  let own := "\n".intercalate ((msg.splitOn "\n").dropWhile (·.endsWith ":"))
+  match own.splitOn ": " with
+  | _ :: rest@(_ :: _) =>
+      let text := ": ".intercalate rest
+      if Verdicts.attacks.any (text.startsWith ·) then "attack found"
+      else if Verdicts.noTraces.contains text then "no trace"
+      else "no verdict"
+  | _ => "no verdict"
 
 /-- The first line of an error, for the line of `tamalean.timing`: with a conjunct's error, the
 line that names the conjunct and the error's first line. -/
@@ -4409,7 +4450,8 @@ def withTiming (command : String) (k : TacticM Unit) : TacticM Unit := do
     let new := (← getThe Core.State).messages.unreported.toList.drop n₀
     return (new.find? (·.severity == .error)).map (·.data)
   let failed (m : MessageData) : TacticM Unit := do
-    line (failureOutcome m) (some (timingMessage (← m.toString)))
+    let text ← m.toString
+    line (failureOutcome text) (some (timingMessage text))
   try
     withOptions (Elab.async.set · false) do
       let g' ← g.withContext <| mkFreshExprSyntheticOpaqueMVar ty (← g.getTag)

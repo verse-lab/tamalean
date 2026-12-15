@@ -139,7 +139,7 @@ command is elaborated once, with `Elab.async` off, so that its proof and its err
 it is done.  Where it logged no error and its theorem's proof has no `sorry` that Lean's error
 recovery put in place of a failed proof, the theorem stays.  Otherwise the environment is set back
 to what it was before the command, so that no theorem is named after the lemma, and the command's
-errors give way to one error that names the lemma and its outcome
+errors give way to one error that names the lemma and the outcome of the first error
 (`Interactive.failureOutcome`: `attack found`, `no trace` or `no verdict`), followed by the errors
 themselves, an attack's trace among them; its other messages stay.  A `sorry` the user asked for,
 under `tamalean.check "none"`, is no failure: the theorem stays, and Lean warns that it uses
@@ -162,8 +162,10 @@ def declareIfProved (l : String) (stx : Syntax) : CommandElabM Unit := do
       log₀.unreported } }
   let details := if errors.isEmpty then m!"the command declared no theorem `{thm}`"
     else MessageData.joinSep (errors.map (·.data)) "\n"
+  -- the outcome, read off the first error, `certify`'s own
+  let first ← ((errors.head?.map (·.data)).getD m!"").toString
   logError m!"certify_theory: `{l}` is not proved \
-    ({Tamalean.Core.Refutation.Interactive.failureOutcome details}), and no theorem is declared \
+    ({Tamalean.Core.Refutation.Interactive.failureOutcome first}), and no theorem is declared \
     for it:\n{details}"
 
 /-- The theorem that proves the statement `stmt`, if one does (`Interactive.theoremProving?`). -/
