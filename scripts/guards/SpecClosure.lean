@@ -21,8 +21,8 @@ It prints the constants of `Tamalean` it reaches outside `Tamalean/Spec/`, by mo
 number.  Lean's and Mathlib's constants are not listed: the specification may use them.
 
 **The roots.**  A lemma is stated over a model against the textbook attacker (a `DYModel`),
-as `Model.Holds model φ` (`φ` holds on every trace of the model) or `Model.Sat model ψ` (`ψ` holds
-on some trace).  These three are the roots.  A trace of the model is a trace of the textbook attacker's
+as `model.Holds φ` (`φ` holds on every trace of the model) or `model.Sat ψ` (`ψ` holds on some
+trace).  These three are the roots.  A trace of the model is a trace of the textbook attacker's
 rules and the protocol's rules modulo the model's equations (`QTraces`), on which every fresh
 name is made once (`QTrace.FreshUniqueE`) and every restriction holds.  A formula is evaluated
 on a trace by `TraceFormula.evalE`, at a value of each of its variables.

@@ -27,6 +27,14 @@ then the user's, `Model.equations`), its union symbols and the rules of its trac
 attacker's then the protocol's, `Model.rules`).  What its traces are and what a lemma states are
 in `Tamalean/Spec/Statements.lean`.
 
+**The library.**  This file is the root of the library `Tamalean.Spec.Model`, whose other files are
+in `Tamalean/Spec/Model/`: signatures, terms, facts, actions, patterns and their instantiation,
+rules and their validity, trace formulas, equations, the builtins' theories and the textbook
+attacker's rules.  It imports nothing outside Lean, so the engine, which is compiled to native
+code, imports it and it is compiled with the engine (`lakefile.toml`).  The folder adds no
+namespace: its names are below `Tamalean.Spec`.  The files under `Tamalean/Spec/Model/Proofs/`
+hold proofs only and need not be read.
+
 **Builtins.**  A model names a set of equational builtins (Diffie–Hellman, its additive form,
 xor, multiset), each at most once, like Tamarin's `builtins:`.  The subterm-convergent
 builtins (`hashing`, `signing`, …) are not builtins here: the reader expands them into symbols

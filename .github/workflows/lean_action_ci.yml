@@ -21,7 +21,7 @@ jobs:
         run: |
           bad=$(grep -hE '^[[:space:]]*(public[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]' Tamalean/Engine.lean $(find Tamalean/Engine -name '*.lean') \
             | sed -E 's/^[[:space:]]*(public[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+(all[[:space:]]+)?//' | tr -s '[:space:]' '\n' \
-            | { grep -vE '^(Init|Lean|Std|Lake|ProofWidgets|Tamalean\.Spec\.Syntax|Tamalean\.Engine)(\.|$)' || true; } | sort -u)
+            | { grep -vE '^(Init|Lean|Std|Lake|ProofWidgets|Tamalean\.Spec\.Model|Tamalean\.Engine)(\.|$)' || true; } | sort -u)
           if [ -n "$bad" ]; then
             echo "Tamalean.Engine may import only Lean, ProofWidgets, Tamalean.Spec.Model and its own modules, not:"
             echo "$bad"
@@ -35,19 +35,19 @@ jobs:
             { grep -hE '^[[:space:]]*(public[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]' "$@" || true; } \
               | sed -E 's/^[[:space:]]*(public[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+(all[[:space:]]+)?//' | tr -s '[:space:]' '\n'
           }
-          syntax=$(imports Tamalean/Spec/Model.lean $(find Tamalean/Spec/Model -name '*.lean' 2>/dev/null) \
-            | { grep -vE '^(Init|Lean|Std|Tamalean\.Spec\.Syntax)(\.|$)' || true; } | sort -u)
+          model=$(imports Tamalean/Spec/Model.lean $(find Tamalean/Spec/Model -name '*.lean' 2>/dev/null) \
+            | { grep -vE '^(Init|Lean|Std|Tamalean\.Spec\.Model)(\.|$)' || true; } | sort -u)
           spec=$(imports Tamalean/Spec.lean $(find Tamalean/Spec -name '*.lean') \
             | { grep -vE '^(Init|Lean|Std|Mathlib|Tamalean\.Spec)(\.|$)' || true; } | sort -u)
-          if [ -n "$syntax" ]; then
+          if [ -n "$model" ]; then
             echo "Tamalean.Spec.Model may import only Lean and its own modules, not:"
-            echo "$syntax"
+            echo "$model"
           fi
           if [ -n "$spec" ]; then
             echo "Tamalean.Spec may import only Lean, Mathlib and its own modules, not:"
             echo "$spec"
           fi
-          if [ -n "$syntax$spec" ]; then exit 1; fi
+          if [ -n "$model$spec" ]; then exit 1; fi
       # "native" makes a proof rest on the Lean compiler: only the folder Tamalean/Examples/Native/
       # uses it, and the axiom gate lets only that folder's declarations depend on its axioms.
       # "none" proves nothing: only the option's test uses it, in examples.
