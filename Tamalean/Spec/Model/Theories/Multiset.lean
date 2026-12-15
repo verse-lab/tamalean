@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Spec.Model.Theories.AC
-public import Tamalean.Spec.Model.BuiltinTheory
+public import Tamalean.Spec.Model.Builtin
 public import Tamalean.Spec.Model.Proofs.Theories.Multiset
 
 /-!
@@ -44,6 +44,7 @@ def takeApart (Sig : GProtocolSignature) (S : Symbols Sig.toGTermSignature) :
 
 /-- **The multiset builtin**: its symbol, its equations, and the rule that takes a union apart. -/
 instance builtinTheory : BuiltinTheory Symbols where
+  kind := .multiset
   symbols S := [S.mun]
   equations S := AC.equations S.mun
   attackerRules S := [takeApart _ S]

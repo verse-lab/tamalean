@@ -1,9 +1,7 @@
 module
 
-public import Tamalean.Spec.Model.Theories.Multiset
-public import Tamalean.Spec.Model.Theories.Xor
-public import Tamalean.Spec.Model.Theories.DHGroup
-public import Tamalean.Spec.Model.Theories.DHModule
+public import Tamalean.Spec.Model.Rule
+public import Tamalean.Spec.Model.Equations
 
 /-!
 # The equational builtins
@@ -14,7 +12,8 @@ builtins (`hashing`, `signing`, …) are not builtins here: the reader expands t
 and equations, as Tamarin does.
 
 A builtin is represented by a `BuiltinTheory` instance that stores a builtin's
-symbols, equations, and attacker rules.
+symbols, equations, and attacker rules.  Each builtin's theory implements it in its own file,
+under `Tamalean/Spec/Model/Theories/`; a model names a builtin by its symbols (`Model.Builtin`).
 -/
 
 @[expose] public section
@@ -29,45 +28,31 @@ inductive Model.BuiltinKind where
   | multiset
   deriving DecidableEq
 
-/-- **The equational builtins**, with their symbols: Diffie–Hellman exponentiation
-(`diffie-hellman`), its additive form (`diffie-hellman-additive`), xor and multiset union. -/
-inductive Model.Builtin (TSig : GTermSignature) where
-  | diffieHellman (S : Theories.DHGroup.Symbols TSig)
-  | diffieHellmanAdditive (S : Theories.DHModule.Symbols TSig)
-  | xor (S : Theories.Xor.Symbols TSig)
-  | multiset (S : Theories.Multiset.Symbols TSig)
+/-- **What an equational builtin brings to a model**, implemented by the symbols of its theory:
+its symbols, its equations and its attacker rules.  Like Tamarin, certain builtins cannot be
+expressed by equations alone and, thus, a builtin can also contribute attacker rules
+(see `Theories.Multiset.takeApart`). -/
+class BuiltinTheory (Symbols : GTermSignature → Type) where
+  /-- the builtin's kind -/
+  kind : Model.BuiltinKind
+  /-- the builtin's symbols -/
+  symbols {TSig : GTermSignature} : Symbols TSig → List TSig.FunSym
+  /-- the builtin's equations -/
+  equations {TSig : GTermSignature} : Symbols TSig → Equations TSig
+  /-- the attacker rules the builtin brings -/
+  attackerRules {Sig : GProtocolSignature} :
+    Symbols Sig.toGTermSignature → List (GLawfulProtocolRule Sig)
 
-namespace Model.Builtin
-
-/-- The builtin's kind. -/
-def kind {TSig : GTermSignature} : Model.Builtin TSig → Model.BuiltinKind
-  | .diffieHellman _ => .diffieHellman
-  | .diffieHellmanAdditive _ => .diffieHellmanAdditive
-  | .xor _ => .xor
-  | .multiset _ => .multiset
-
-/-- **The builtin's symbols**, as its theory lists them. -/
-def symbols {TSig : GTermSignature} : Model.Builtin TSig → List TSig.FunSym
-  | .diffieHellman S => BuiltinTheory.symbols S
-  | .diffieHellmanAdditive S => BuiltinTheory.symbols S
-  | .xor S => BuiltinTheory.symbols S
-  | .multiset S => BuiltinTheory.symbols S
-
-/-- **The builtin's equations**, those of its theory. -/
-def equations {TSig : GTermSignature} : Model.Builtin TSig → Equations TSig
-  | .diffieHellman S => BuiltinTheory.equations S
-  | .diffieHellmanAdditive S => BuiltinTheory.equations S
-  | .xor S => BuiltinTheory.equations S
-  | .multiset S => BuiltinTheory.equations S
-
-/-- **The builtin's attacker rules**, those its theory brings. -/
-def attackerRules {Sig : GProtocolSignature} :
-    Model.Builtin Sig.toGTermSignature → List (GLawfulProtocolRule Sig)
-  | .diffieHellman S => BuiltinTheory.attackerRules S
-  | .diffieHellmanAdditive S => BuiltinTheory.attackerRules S
-  | .xor S => BuiltinTheory.attackerRules S
-  | .multiset S => BuiltinTheory.attackerRules S
-
-end Model.Builtin
+/-- **A builtin of a model**, by its symbols: those of a theory that implements `BuiltinTheory`
+(Diffie–Hellman exponentiation, `diffie-hellman`; its additive form, `diffie-hellman-additive`;
+xor; multiset union).  What the builtin brings is the theory's: `b.theory.kind`,
+`b.theory.symbols b.S`, `b.theory.equations b.S` and `b.theory.attackerRules b.S`. -/
+structure Model.Builtin (TSig : GTermSignature) where
+  /-- the type of the theory's symbols -/
+  {Symbols : GTermSignature → Type}
+  /-- the theory -/
+  [theory : BuiltinTheory Symbols]
+  /-- the builtin's symbols -/
+  S : Symbols TSig
 
 end Tamalean.Spec

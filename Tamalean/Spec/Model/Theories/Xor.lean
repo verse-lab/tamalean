@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Spec.Model.BuiltinTheory
+public import Tamalean.Spec.Model.Builtin
 public import Tamalean.Spec.Model.Theories.AC
 
 /-!
@@ -17,7 +17,7 @@ open GTermPattern (x)
 
 /-- The two symbols of xor: the binary `xor` and its unit `zero`, a 0-ary function symbol, and
 their arities (`by decide` at a concrete signature).  A model names them in its xor builtin
-(`Model.Builtin.xor`). -/
+(`Model.Builtin`). -/
 structure Symbols (TSig : GTermSignature) where
   /-- exclusive or, binary, associative-commutative -/
   xor : TSig.FunSym
@@ -34,6 +34,7 @@ def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
 
 /-- **The xor builtin**: its two symbols, its equations, and no attacker rule. -/
 instance builtinTheory : BuiltinTheory Symbols where
+  kind := .xor
   symbols S := [S.xor, S.zero]
   equations S := AC.equations S.xor ++ eqsWithoutAC S
   attackerRules _ := []

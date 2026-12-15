@@ -188,7 +188,7 @@ theorem rules_nil : rules Sig [] = baseRules Sig := by
 
 /-- **The textbook attacker's rules with the rules that take the unions `unions` apart**:
 `baseRules`, then `takeApart` at each union.  A `DYModel`'s attacker is this list at the unions
-of its multiset builtin, as `Model.Builtin.attackerRules` gives them. -/
+of its multiset builtin, as `BuiltinTheory.attackerRules` gives them. -/
 def rulesWith (unions : List (Theories.Multiset.Symbols Sig.toGTermSignature)) :
     List (GLawfulProtocolRule Sig) :=
   baseRules Sig ++ unions.map (takeApart Sig)

@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Spec.Model.BuiltinTheory
+public import Tamalean.Spec.Model.Builtin
 public import Tamalean.Spec.Model.Theories.AC
 
 /-!
@@ -68,6 +68,7 @@ def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
 
 /-- **The builtin `diffie-hellman`**: its five symbols, its equations, and no attacker rule. -/
 instance builtinTheory : BuiltinTheory Symbols where
+  kind := .diffieHellman
   symbols S := [S.exp, S.mult, S.inv, S.one, S.neutral]
   equations S := AC.equations S.mult ++ eqsWithoutAC S
   attackerRules _ := []

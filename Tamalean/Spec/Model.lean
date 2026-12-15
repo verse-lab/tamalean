@@ -7,7 +7,6 @@ public import Tamalean.Spec.Model.Rule
 public import Tamalean.Spec.Model.Formula
 public import Tamalean.Spec.Model.Attacker
 public import Tamalean.Spec.Model.Equations
-public import Tamalean.Spec.Model.BuiltinTheory
 public import Tamalean.Spec.Model.Theories.AC
 public import Tamalean.Spec.Model.Proofs.Theories.AC
 public import Tamalean.Spec.Model.Theories.Multiset
@@ -39,7 +38,7 @@ namespace: its names are below `Tamalean.Spec`.  The files under `Tamalean/Spec/
 hold proofs only and need not be read.
 
 **Builtins** (Diffie–Hellman, its additive form, xor, multiset) are in
-`Tamalean/Spec/Model/Builtin.lean`.
+`Tamalean/Spec/Model/Builtin.lean`, and their theories in `Tamalean/Spec/Model/Theories/`.
 
 **Equations.**  `Model.userEquations` is one list of pairs `(lhs, rhs)`, in the order the user
 wrote them, as Tamarin's `equations:`.  The engine reads two kinds: `f(args) = x` with `x` a variable of
@@ -66,9 +65,9 @@ structure Model (Sig : GProtocolSignature) where
   /-- the equational builtins -/
   builtins : List (Model.Builtin Sig.toGTermSignature) := []
   /-- no kind of builtin is named twice -/
-  builtins_nodup : (builtins.map Model.Builtin.kind).Nodup := by decide
+  builtins_nodup : (builtins.map (·.theory.kind)).Nodup := by decide
   /-- no symbol belongs to two builtins, or plays two roles in one -/
-  symbols_nodup : (builtins.flatMap Model.Builtin.symbols).Nodup := by decide
+  symbols_nodup : (builtins.flatMap fun b => b.theory.symbols b.S).Nodup := by decide
   /-- the user's equations, as written -/
   userEquations : Equations Sig.toGTermSignature
   /-- the attacker's rules -/
@@ -84,7 +83,7 @@ namespace Model
 
 /-- **The model's equations**: its builtins', then the user's. -/
 def equations {Sig : GProtocolSignature} (M : Model Sig) : Equations Sig.toGTermSignature :=
-  M.builtins.flatMap Model.Builtin.equations ++ M.userEquations
+  M.builtins.flatMap (fun b => b.theory.equations b.S) ++ M.userEquations
 
 /-- **The rules of the model's traces**: the attacker's, then the protocol's. -/
 def rules {Sig : GProtocolSignature} (M : Model Sig) : List (GLawfulProtocolRule Sig) :=

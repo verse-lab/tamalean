@@ -11,7 +11,7 @@ The rules of the textbook attacker over one knowledge fact `K`:
 receive every sent message (`recv`), send every known message (`send`), know every public
 name (`pub`) and every fresh name drawn (`fresh`), and apply any function symbol to known
 messages (`apply`).  Each builtin of the model brings its own attacker rules
-(`Model.Builtin.attackerRules`, from its theory's `BuiltinTheory`). Currently, only the multiset
+(`attackerRules`, from its theory's `BuiltinTheory`). Currently, only the multiset
 builtin contributes such a rule (`Theories.Multiset.takeApart`).  The textbook attacker's
 rules (`TextbookAttacker.rules`) are all of them, at the model's builtins.
 
@@ -113,11 +113,11 @@ def apply (Sig : GProtocolSignature) (f : Sig.FunSym) : GLawfulProtocolRule Sig 
   { rule := applyRule Sig f, role := .attacker, valid := applyRule_valid Sig f }
 
 /-- All textbook attacker's rules incl. applying each function symbol and the attacker rules of
-each of the model's builtins (`Model.Builtin.attackerRules`). -/
+each of the model's builtins (`BuiltinTheory.attackerRules`). -/
 def rules (Sig : GProtocolSignature) (builtins : List (Model.Builtin Sig.toGTermSignature)) :
     List (GLawfulProtocolRule Sig) :=
   [fr Sig, recv Sig, send Sig, pub Sig, fresh Sig] ++ Sig.funSymbols.map (apply Sig) ++
-    builtins.flatMap Model.Builtin.attackerRules
+    builtins.flatMap fun b => b.theory.attackerRules b.S
 
 end TextbookAttacker
 
