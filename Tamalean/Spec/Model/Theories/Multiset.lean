@@ -21,7 +21,7 @@ it. -/
 structure Symbols (TSig : GTermSignature) where
   /-- the union -/
   mun : TSig.FunSym
-  /-- the union has its arity in Tamarin's builtin `multiset` -/
+  /-- the arity of `mun` -/
   arities : [mun].map TSig.funArity = [2]
 
 /-- **The multiset theory**: AC for the union. -/

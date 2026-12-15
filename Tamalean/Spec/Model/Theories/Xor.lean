@@ -22,7 +22,7 @@ structure Symbols (TSig : GTermSignature) where
   xor : TSig.FunSym
   /-- the unit of `xor`, 0-ary -/
   zero : TSig.FunSym
-  /-- each symbol has its arity in Tamarin's builtin `xor` -/
+  /-- the arity per symbol -/
   arities : [xor, zero].map TSig.funArity = [2, 0]
 
 /-- The xor equations besides AC: `x ⊕ 0 = x` and `x ⊕ x = 0`.

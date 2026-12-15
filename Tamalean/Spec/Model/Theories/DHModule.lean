@@ -36,7 +36,7 @@ structure Symbols (TSig : GTermSignature) where
   gmult : TSig.FunSym
   /-- the eight symbols are pairwise distinct -/
   distinct : [add, neg, zero, mult, one, exp, neutral, gmult].Nodup
-  /-- each symbol has its arity in the builtin `diffie-hellman-additive` -/
+  /-- the arity per symbol -/
   arities : [add, neg, zero, mult, one, exp, neutral, gmult].map TSig.funArity =
     [2, 1, 0, 2, 0, 2, 0, 2]
 

@@ -33,7 +33,7 @@ structure Symbols (TSig : GTermSignature) where
   neutral : TSig.FunSym
   /-- the seven symbols are pairwise distinct -/
   distinct : [add, neg, zero, mult, one, exp, neutral].Nodup
-  /-- each symbol has its arity in the builtin `diffie-hellman-additive` -/
+  /-- the arity per symbol -/
   arities : [add, neg, zero, mult, one, exp, neutral].map TSig.funArity = [2, 1, 0, 2, 0, 2, 0]
 
 /-- The exponent ring's five symbols. -/

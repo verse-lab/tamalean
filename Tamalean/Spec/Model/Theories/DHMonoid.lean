@@ -28,7 +28,7 @@ structure Symbols (TSig : GTermSignature) where
   neutral : TSig.FunSym
   /-- the four symbols are pairwise distinct -/
   distinct : [exp, mult, one, neutral].Nodup
-  /-- each symbol has its arity in Tamarin's builtin `diffie-hellman` -/
+  /-- the arity per symbol -/
   arities : [exp, mult, one, neutral].map TSig.funArity = [2, 2, 0, 0]
 
 /-- The four inverse-free rules of Tamarin's DH theory, read as equations.

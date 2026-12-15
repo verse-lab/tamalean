@@ -29,7 +29,7 @@ structure Symbols (TSig : GTermSignature) where
   neutral : TSig.FunSym
   /-- the five symbols are pairwise distinct -/
   distinct : [exp, mult, inv, one, neutral].Nodup
-  /-- each symbol has its arity in Tamarin's builtin `diffie-hellman` -/
+  /-- the arity per symbol -/
   arities : [exp, mult, inv, one, neutral].map TSig.funArity = [2, 2, 1, 0, 0]
 
 /-- Tamarin's thirteen DH rules, read as equations.

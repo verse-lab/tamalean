@@ -29,7 +29,7 @@ structure Symbols (TSig : GTermSignature) where
   one : TSig.FunSym
   /-- the five symbols are pairwise distinct -/
   distinct : [add, neg, zero, mult, one].Nodup
-  /-- each symbol has its arity in the builtin `diffie-hellman-additive` -/
+  /-- the arity per symbol -/
   arities : [add, neg, zero, mult, one].map TSig.funArity = [2, 1, 0, 2, 0]
 
 /-- The four rules of a commutative ring besides AC.
