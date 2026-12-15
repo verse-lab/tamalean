@@ -1,0 +1,8 @@
+# The owner approves every change to the trusted specification: the files under
+# Tamalean/Spec/, its root module, and the files the build trusts.
+/Tamalean/Spec/ @ArquintL
+/Tamalean/Spec.lean @ArquintL
+/.github/CODEOWNERS @ArquintL
+/.github/workflows/ @ArquintL
+/lakefile.toml @ArquintL
+/lean-toolchain @ArquintL
