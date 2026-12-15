@@ -74,6 +74,8 @@ builds (`RegistryEvidence.ofSplit_eq_ofChecks`, `<registry>Evidence_eq`).
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

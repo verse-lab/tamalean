@@ -22,6 +22,8 @@ name: user-defined intruder rules are not supported.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Frontend.ModuloAC
 
 open Tamalean.Core

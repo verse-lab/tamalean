@@ -19,6 +19,8 @@ constraints the clash does not read.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Search.LeafMasks
 
 open Tamalean.Core.Frontend

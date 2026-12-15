@@ -34,6 +34,8 @@ itself once; the inverse negates every count (`occursThrough_count`).  If the me
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core

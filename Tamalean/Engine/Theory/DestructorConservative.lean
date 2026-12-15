@@ -13,6 +13,8 @@ rule.  The proofs about these definitions are in `DestructorConservativeSound.le
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 open Normalization
@@ -38,6 +40,14 @@ end
 
 /-! ## Facts and actions -/
 
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+open Normalization
+variable {TSig : GTermSignature}
+
 section FactsActions
 
 variable {Sig : GProtocolSignature}
@@ -54,4 +64,4 @@ def GAction.destrFree (D : DestructorRules Sig.toGTermSignature) : GAction Sig â
 
 end FactsActions
 
-end Tamalean.Core
+end Tamalean.Spec

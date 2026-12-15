@@ -19,6 +19,8 @@ the carrier's faithfulness, and takes it to the textbook attacker by the bridge 
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Examples.DHModule.Exec
 
 open Tamalean.Core Tamalean.Examples.DHModule.Dh

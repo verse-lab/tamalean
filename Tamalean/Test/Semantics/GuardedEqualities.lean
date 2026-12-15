@@ -325,6 +325,8 @@ point an equality guards (`TraceEval.posTimeGuards`), in any order of the quanti
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Semantics.GuardedEqualities
 
 open Tamalean.Core Tamalean.Core.Refutation.Interactive
@@ -619,19 +621,19 @@ run_meta do
 /-! The bridges and the lemmas behind the widened check. -/
 
 /--
-info: 'Tamalean.Core.TraceFormula.evalT_congr_kuFreeLabels' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Spec.TraceFormula.evalT_congr_kuFreeLabels' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms TraceFormula.evalT_congr_kuFreeLabels
 
 /--
-info: 'Tamalean.Core.TraceFormula.evalT_congr_renaming' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Spec.TraceFormula.evalT_congr_renaming' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms TraceFormula.evalT_congr_renaming
 
 /--
-info: 'Tamalean.Core.TraceFormula.bridgeableB_neg' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Spec.TraceFormula.bridgeableB_neg' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms TraceFormula.bridgeableB_neg
@@ -675,7 +677,7 @@ info: 'Tamalean.Core.NNFFormula.marked_of_posBlockGuards' depends on axioms: [pr
 #print axioms NNFFormula.marked_of_posBlockGuards
 
 /--
-info: 'Tamalean.Core.TraceFormula.timeGuardedIn_toNNF_not' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Spec.TraceFormula.timeGuardedIn_toNNF_not' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms TraceFormula.timeGuardedIn_toNNF_not

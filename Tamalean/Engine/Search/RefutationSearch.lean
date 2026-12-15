@@ -96,6 +96,8 @@ and each of whose leaves is closed by the reflected closer of the test that judg
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker

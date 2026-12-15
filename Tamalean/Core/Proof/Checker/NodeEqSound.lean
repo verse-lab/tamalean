@@ -18,6 +18,8 @@ So a context realized on a trace realizes that case (`nodeEq_sound`).  The code 
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core

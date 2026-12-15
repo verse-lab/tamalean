@@ -17,17 +17,17 @@ rev = "v4.37.0-rc2"
 # syntax, the equations, the textbook attacker's rules, traces and what a lemma states).  It
 # is below the engine, which imports it.  Two libraries, one folder: `Tamalean.Spec`, the root a
 # reader starts from, with the semantics over Mathlib's multisets and sets; and
-# `Tamalean.Spec.Syntax`, what the semantics is about, which imports nothing outside Lean.  The
+# `Tamalean.Spec.Model`, what the semantics is about, which imports nothing outside Lean.  The
 # engine imports only the latter, which is therefore precompiled too: a precompiled library loads
 # the shared library of every library it imports, whole, so a shared library with the semantics
 # in it would compile Mathlib.  Lake takes a module to be of the last library that has it, so
-# `Tamalean.Spec.Syntax` stays after `Tamalean.Spec`.  The folder fills by moves from the engine
+# `Tamalean.Spec.Model` stays after `Tamalean.Spec`.  The folder fills by moves from the engine
 # and the proof library; a change to it changes what the theorems mean.
 [[lean_lib]]
 name = "Tamalean.Spec"
 
 [[lean_lib]]
-name = "Tamalean.Spec.Syntax"
+name = "Tamalean.Spec.Model"
 precompileModules = true
 
 # The plan search runs as native code: `certify` and the other refutation tactics evaluate it
@@ -35,7 +35,7 @@ precompileModules = true
 # the Lean process has loaded the library.  `lake build`, `lake lean` and the editor (through
 # `lake setup-file`) load it; plain `lake env lean` does not, and interprets the search.
 # Tamalean.Engine holds everything the search runs and imports nothing outside Lean but
-# ProofWidgets and `Tamalean.Spec.Syntax` (the CI workflow checks), so precompiling it compiles no
+# ProofWidgets and `Tamalean.Spec.Model` (the CI workflow checks), so precompiling it compiles no
 # Mathlib.  The libraries with searches (the examples and the tests) set
 # `tamalean.searchCompiled`: a search that would call a function no precompiled module provides,
 # which Lean would interpret, is an error.

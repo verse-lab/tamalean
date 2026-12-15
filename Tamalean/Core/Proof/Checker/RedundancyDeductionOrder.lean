@@ -74,6 +74,8 @@ criterion, with one elimination (`freshStep`, `Builtin.criteria`).
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry

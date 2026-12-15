@@ -15,8 +15,11 @@ The soundness of `clash` gated by what a normalizer preserves.  The code they ar
 
 public section
 
-namespace Tamalean.Core
+open Tamalean.Spec
 
+namespace Tamalean.Spec
+
+open Tamalean.Core
 variable {TSig : GTermSignature}
 
 namespace GTermPattern
@@ -216,6 +219,12 @@ end
 end
 
 end GTermPattern
+
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {TSig : GTermSignature}
 
 namespace AC
 

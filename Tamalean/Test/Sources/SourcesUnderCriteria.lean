@@ -293,6 +293,8 @@ over non-redundant traces may use it.  What is checked here, in the model whose 
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Sources.SourcesUnderCriteria
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

@@ -33,6 +33,8 @@ lemma starts its pattern with the fact, so it fires only on such a leaf.
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Theories.Multiset
 
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Refutation.Leaf

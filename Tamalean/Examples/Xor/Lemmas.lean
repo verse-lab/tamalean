@@ -54,6 +54,8 @@ Every theorem below has axioms `[propext, Classical.choice, Quot.sound]`.
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Examples.Xor.Lemmas
 
 open Tamalean.Core Tamalean.Examples.Xor

@@ -9,6 +9,8 @@ import Tamalean.Core.Theory.ACComposable
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 open Tamalean.Core.Normalization

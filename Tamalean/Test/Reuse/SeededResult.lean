@@ -43,6 +43,8 @@ formula of its own, which the search adds and the check reads.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Reuse.SeededResult
 
 open Tamalean.Core Tamalean.Core.Refutation.Interactive

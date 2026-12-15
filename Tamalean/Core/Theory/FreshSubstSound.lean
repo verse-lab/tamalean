@@ -13,8 +13,11 @@ comparable.  The code they are about is in `FreshSubst.lean`.
 
 public section
 
-namespace Tamalean.Core
+open Tamalean.Spec
 
+namespace Tamalean.Spec
+
+open Tamalean.Core
 variable {TSig : GTermSignature}
 
 namespace GTerm
@@ -199,6 +202,12 @@ theorem encodeMetas_eq_eval (off : Nat) :
 
 end GTermPattern
 
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {TSig : GTermSignature}
+
 /-! ## The atoms of an open term -/
 
 namespace OpenAtom
@@ -222,6 +231,13 @@ theorem toNat_injective {a b : OpenAtom} (h : a.toNat = b.toNat) : a = b := by
   rw [← ofNat_toNat a, h, ofNat_toNat]
 
 end OpenAtom
+
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+variable {TSig : GTermSignature}
 
 namespace GTermPattern
 
@@ -323,7 +339,18 @@ theorem encodeMetas_substFresh_encode (off : Nat) :
 
 end GTermPattern
 
-namespace Normalization
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {TSig : GTermSignature}
+
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core Tamalean.Core.Normalization
+variable {TSig : GTermSignature}
 
 /-- **Equality modulo `E` is closed under replacing fresh atoms** that `E` does not
 mention: an equation instance at valuation `tv` becomes the instance at the replaced
@@ -349,15 +376,28 @@ theorem EquationalEq.substFresh {E : Equations TSig} (hE : Equations.freshFree E
   | nil => exact .nil
   | cons _ _ ih₁ ih₂ => exact .cons ih₁ ih₂
 
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {TSig : GTermSignature}
+namespace Normalization
+
 /-- A faithful normalizer for fresh-free equations satisfies the law. -/
 theorem IsNormalizingFor.freshSubstStable {E : Equations TSig} {N : GTerm TSig → GTerm TSig}
     (h : IsNormalizingFor E N) (hE : Equations.freshFree E = true) : FreshSubstStable N :=
   fun σ s t hst => (h _ _).mp (EquationalEq.substFresh hE σ ((h s t).mpr hst))
 
+end Normalization
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core Tamalean.Core.Normalization
+variable {TSig : GTermSignature}
+
 theorem Equations.freshFree_append (E E' : Equations TSig) :
     (E ++ E').freshFree = (E.freshFree && E'.freshFree) := by
   simp [Equations.freshFree, List.all_append]
 
-end Normalization
-
-end Tamalean.Core
+end Tamalean.Spec

@@ -26,6 +26,7 @@ its instance drops `Open`'s branch from the entry of `KU(senc(?0, ?1))`.
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Test.Sources.SeededEntry Tamalean.Test.Sources.SeededEntry.SeededGate
+open Tamalean.Spec
 
 namespace Tamalean.Test.Sources.RefinedAllTraces
 

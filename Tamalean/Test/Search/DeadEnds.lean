@@ -102,6 +102,8 @@ to have, and the check on every open leaf of these searches, are in `SolvedCheck
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Search.DeadEnds
 
 open Tamalean.Core Tamalean.Examples.Minimal Tamalean.Test.Attacker

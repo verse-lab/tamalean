@@ -20,6 +20,8 @@ normalized as below.
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 open Normalization

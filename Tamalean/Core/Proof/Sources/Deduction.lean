@@ -28,6 +28,8 @@ the fixed attacker rules.
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}

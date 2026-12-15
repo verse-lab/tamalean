@@ -32,6 +32,7 @@ public section
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Examples.Minimal.MinimalPSK
+open Tamalean.Spec
 
 namespace Tamalean.Test.Redundancy.NodeReaders
 

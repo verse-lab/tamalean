@@ -36,6 +36,8 @@ as the frontend emitted it:
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Theories.DHGroundLayer
 
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Examples.DH Tamalean.Examples.DH.Dh
@@ -68,7 +70,7 @@ theorem rtheory_eq :
 upstream verify equation. -/
 theorem rtheory_equations :
     rtheory.equations =
-      Tamalean.Theories.DHGroup.eqs Modulo.dhSyms ++ destructors.equations ++
+      Tamalean.Spec.Theories.DHGroup.eqs Modulo.dhSyms ++ destructors.equations ++
         [Modulo.verifyEq] :=
   Modulo.dhE_eq
 
@@ -84,7 +86,8 @@ theorem cert :
 /-- **Faithfulness**: equal normal forms is equality modulo the full upstream theory. -/
 theorem faithful :
     IsNormalizingFor
-      (Tamalean.Theories.DHGroup.eqs Modulo.dhSyms ++ destructors.equations ++ [Modulo.verifyEq])
+      (Tamalean.Spec.Theories.DHGroup.eqs Modulo.dhSyms ++ destructors.equations ++
+        [Modulo.verifyEq])
       rtheory.rNorm := by
   rw [← rtheory_equations]
   exact rtheory.rNorm_isNormalizingFor

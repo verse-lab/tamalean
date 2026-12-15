@@ -43,6 +43,8 @@ The proofs about these definitions are in `RedundancyCommutativeSound.lean`.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}

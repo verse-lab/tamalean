@@ -423,6 +423,8 @@ the data as the terms the kernel checks and the resources the search and the ker
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Refutation.SolvedForm
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
@@ -1331,7 +1333,7 @@ theorem SourcesCertified.ofTables {registry : GRuleRegistry Sig} [RegistryCarrie
 
 /-- The fact is no `Fr` of an application: an `Fr` that takes a name or a variable, or another
 fact. -/
-@[expose] def _root_.Tamalean.Core.GFactPattern.frTakesAtom : GFactPattern Sig → Bool
+@[expose] def _root_.Tamalean.Spec.GFactPattern.frTakesAtom : GFactPattern Sig → Bool
   | .Fr (.func _ _) => false
   | _ => true
 
@@ -8099,7 +8101,7 @@ theorem sortedResidual_or_substituted {registry : GRuleRegistry Sig} [RegistryCa
 
 /-- **A normal-form condition `irreducible f(ps)` at a symbol `f` with a table `V`, which the check
 reads as reducible, is a residual case eager substitution leaves** (`SubstitutedResidual`), at an
-open leaf without a move, over every carrier with the certificate's laws, where the search
+open leaf without a move, over every carrier with the certificate's laws, where search
 substitutes definitions as soon as it has them:
 
 * a sorted metavariable of the condition, or of the definition of one of its metavariables,

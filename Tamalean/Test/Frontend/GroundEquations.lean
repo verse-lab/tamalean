@@ -34,6 +34,7 @@ a ground one.
 @[expose] public section
 
 open Tamalean.Core Tamalean.Core.Frontend
+open Tamalean.Spec
 
 namespace Tamalean.Test.Frontend.GroundEquations
 

@@ -43,6 +43,7 @@ leaf the search judges closed, and from these the entry's certificate (`SourceEn
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
   Tamalean.Core.Refutation.Search
+open Tamalean.Spec
 
 namespace Tamalean.Test.Sources.SourceTables
 

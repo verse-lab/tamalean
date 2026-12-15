@@ -17,6 +17,8 @@ normalizer decides exactly these equations is a separate class (`LawfulCarrier`,
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 open Normalization
@@ -28,8 +30,9 @@ class ModuloTheory (registry : GRuleRegistry Sig) where
   /-- The equations — for a frontend model, the builtin's together with the model's own. -/
   equations : Equations Sig.toGTermSignature
   /-- **The union symbols of the equations**: the symbol of the multiset theory
-  (`Tamalean.Theories.Multiset.Symbols`), for a model over multiset union, and none otherwise.  The
-  textbook attacker takes their applications apart (`TextbookAttacker.takeApart`). -/
-  unions : List (Tamalean.Theories.Multiset.Symbols Sig.toGTermSignature) := []
+  (`Tamalean.Spec.Theories.Multiset.Symbols`), for a model over multiset union, and none
+  otherwise.  The textbook attacker takes their applications apart
+  (`TextbookAttacker.takeApart`). -/
+  unions : List (Tamalean.Spec.Theories.Multiset.Symbols Sig.toGTermSignature) := []
 
 end Tamalean.Core

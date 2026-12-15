@@ -56,15 +56,14 @@ agree on the formulas Tamarin accepts.  Bounding the quantifiers would have to c
 
 @[expose] public section
 
-namespace Tamalean.Core
+open Tamalean.Spec
 
-open Normalization
+namespace Tamalean.Spec
+
+open Tamalean.Core
+variable {TSig : GTermSignature} {E : Equations TSig}
 
 /-! ## `E`-equality on argument lists -/
-
-namespace Normalization
-
-variable {TSig : GTermSignature} {E : Equations TSig}
 
 /-- Two maps over one list are pointwise `E`-equal when they agree modulo `E` on each
 element. -/
@@ -76,7 +75,9 @@ theorem EquationalEqList.ofMap {α : Type _} (f g : α → GTerm TSig) :
       .cons (h x (List.mem_cons_self ..))
         (ofMap f g xs fun y hy => h y (List.mem_cons_of_mem _ hy))
 
-end Normalization
+end Tamalean.Spec
+
+namespace Tamalean.Core
 
 /-! ## Terms modulo `E` -/
 
@@ -97,6 +98,16 @@ variable {E : Equations TSig}
 theorem QTerm.mk_eq_mk_iff {s t : GTerm TSig} :
     (Quotient.mk (termSetoid E) s) = Quotient.mk (termSetoid E) t ↔ EquationalEq E s t :=
   ⟨fun h => Quotient.exact h, fun h => Quotient.sound h⟩
+
+end Terms
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+section Terms
+variable {TSig : GTermSignature}
+variable {E : Equations TSig}
 
 /-- Pattern evaluation is a congruence: valuations that agree modulo `E` evaluate every
 pattern to `E`-equal terms. -/
@@ -126,6 +137,9 @@ theorem TermValuation.set_equationalEq {Sig : GProtocolSignature}
   · exact h y
 
 end Terms
+end Tamalean.Spec
+
+namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}
 
@@ -140,6 +154,13 @@ def actionSetoid (E : Equations Sig.toGTermSignature) : Setoid (GAction Sig) whe
   iseqv := ⟨GAction.EqModE.refl, GAction.EqModE.symm, GAction.EqModE.trans⟩
 
 /-! ## Facts and actions modulo `E`: same head, pairwise `E`-equal arguments -/
+
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
 
 section Classes
 
@@ -187,7 +208,20 @@ theorem GActionPattern.eval_eqModE {tv₁ tv₂ : Sig.TermValuation}
 
 end Classes
 
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+
 /-! ## Transitions, runs, traces -/
+
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
 
 /-- `QTransition.mk` with the two states given, and their shapes as equations. -/
 theorem QTransition.mk' {rules : List (GLawfulProtocolRule Sig)}
@@ -219,6 +253,12 @@ theorem QTrace.freshUniqueE_iff {E : Equations Sig.toGTermSignature}
   · intro h t i j hi hj
     exact h t t i j (.refl t) hi hj
 
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+
 /-- Properties over all traces modulo `E`, relative to validity. -/
 @[no_expose] def forallTracesE (rules : List (GLawfulProtocolRule Sig)) (E : Equations Sig.toGTermSignature)
     (P : QTrace Sig → Prop) : Prop :=
@@ -230,6 +270,13 @@ def existsTraceE (rules : List (GLawfulProtocolRule Sig)) (E : Equations Sig.toG
   ∃ dt, QTraces rules E dt ∧ dt.FreshUniqueE E ∧ P dt
 
 /-! ## Trace formulas modulo `E` -/
+
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
 
 /-- `all-traces φ` modulo `E`. -/
 def TraceFormula.HoldsE (rules : List (GLawfulProtocolRule Sig))
@@ -311,4 +358,4 @@ theorem TraceFormula.evalE_congr {E : Equations Sig.toGTermSignature}
       intro tv₁ tv₂ iv h
       exact exists_congr fun k => ih (iv.set i k) h
 
-end Tamalean.Core
+end Tamalean.Spec

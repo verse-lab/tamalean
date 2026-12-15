@@ -40,6 +40,7 @@ analysis of the model's rules finds no output through which `~k` can reach the a
 
 open Tamalean.Core Tamalean.Core.KnowledgeInvariant Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (xorLayer)
+open Tamalean.Spec
 
 namespace Tamalean.Examples.Xor.LAK06
 

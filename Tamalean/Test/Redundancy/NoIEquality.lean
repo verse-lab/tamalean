@@ -248,6 +248,8 @@ What is checked here, on MinimalPSK:
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Redundancy.NoIEquality
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

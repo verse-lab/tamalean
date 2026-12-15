@@ -17,8 +17,11 @@ replaced.  The code they are about is in `CertCheck.lean`.
 
 @[expose] public section
 
-namespace Tamalean.Core
+open Tamalean.Spec
 
+namespace Tamalean.Spec
+
+open Tamalean.Core
 variable {Sig : GProtocolSignature}
 
 /-! #### The pattern-local class
@@ -83,6 +86,12 @@ variable {TSig : GTermSignature}
 
 end GTermPattern
 
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+
 /-! #### What the pattern-local class buys
 
 The carrier-side obligation, its trivial and per-theory instances, and the one law the
@@ -107,6 +116,13 @@ theorem GTheory.argwiseFuncs_self (T : GTheory Sig) : T.ArgwiseFuncs T.argwise :
 
 @[simp] theorem GTheory.free_argwise (f : Sig.FunSym) : (GTheory.free Sig).argwise f = true :=
   rfl
+
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
 
 /-- **The law.**  Normalizing an instance of a class pattern is instantiating at the
 normalized valuation — pattern-local: nothing is assumed about symbols the pattern does
@@ -217,6 +233,12 @@ theorem GFactPattern.sameHead_of_evalT_eq (T : GTheory Sig) {F G : GFactPattern 
       | rfl
       | (injection h with hs _
          simp [GFactPattern.sameHead, hs])
+
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
 
 /-- What the registry side of the action gate says about one rule action. -/
 theorem GRuleRegistry.actionsArgwiseNormal_of_mem {registry : GRuleRegistry Sig}

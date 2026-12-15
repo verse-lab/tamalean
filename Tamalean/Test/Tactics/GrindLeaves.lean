@@ -41,6 +41,8 @@ leaf tactics pin; `tamalean.test.grindLeaves.fuel` sets the search's fuel, for a
 
 public section
 
+open Tamalean.Spec
+
 /-- Log, for every leaf `#grind_leaves` proves, what its realization, its closer and the kernel's
 check took. -/
 meta register_option tamalean.test.grindLeaves.timing : Bool := {

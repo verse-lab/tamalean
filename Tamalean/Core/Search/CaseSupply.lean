@@ -25,6 +25,8 @@ One lemma per checker: almost every case is `next.case registry.theory X ctx` fo
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Refutation.Checker
 
 variable {Sig : GProtocolSignature}

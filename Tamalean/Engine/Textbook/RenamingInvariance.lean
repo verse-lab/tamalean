@@ -38,8 +38,11 @@ serves `Holds` and `Sat` alike, and their negations.  The proofs are in
 
 @[expose] public section
 
-namespace Tamalean.Core
+open Tamalean.Spec
 
+namespace Tamalean.Spec
+
+open Tamalean.Core
 variable {Sig : GProtocolSignature}
 
 /-- The sort of public names, `$x`. -/
@@ -63,4 +66,4 @@ stand-ins. -/
 def TraceFormula.stuckInvariantB (φ : TraceFormula Sig) : Bool :=
   φ.bridgeableB && φ.constructorOnly && !φ.quantifiesPub
 
-end Tamalean.Core
+end Tamalean.Spec

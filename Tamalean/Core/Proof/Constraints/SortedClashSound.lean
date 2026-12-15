@@ -14,6 +14,8 @@ the test for a sort condition no term meets (`sortConflict_sound`).  The code th
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core

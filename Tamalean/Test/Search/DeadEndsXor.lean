@@ -14,6 +14,8 @@ meta import Tamalean.Theories
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Search.DeadEndsXor
 
 open Tamalean.Core Tamalean.Examples.Xor

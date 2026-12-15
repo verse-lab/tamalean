@@ -29,6 +29,8 @@ earlier conclusion with its fact, no linear conclusion twice.  Here, by `decide 
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Semantics.Providers
 
 open Tamalean.Core Tamalean.Core.Witness

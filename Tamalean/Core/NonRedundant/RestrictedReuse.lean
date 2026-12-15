@@ -40,8 +40,11 @@ refutation as a lemma over every trace.
 
 @[expose] public section
 
-namespace Tamalean.Core
+open Tamalean.Spec
 
+namespace Tamalean.Spec
+
+open Tamalean.Core
 variable {Sig : GProtocolSignature}
 
 /-! ## The containment of restrictions -/
@@ -54,6 +57,12 @@ def TraceFormula.restrictionsIn (Rs Rs' : List (TraceFormula Sig)) : Bool :=
 theorem TraceFormula.mem_of_restrictionsIn {Rs Rs' : List (TraceFormula Sig)}
     (h : restrictionsIn Rs Rs' = true) : ∀ r ∈ Rs, r ∈ Rs' := by
   simpa [restrictionsIn] using h
+
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
 
 /-! ## The lemmas proved under restrictions, in a `with` clause -/
 
@@ -180,6 +189,18 @@ private theorem admitted_append {dt : GDetailedTrace Sig} (hd : registry.Admitte
   · exact hd.2 r hr
   · rw [List.mem_singleton.mp hr]; exact hψ
 
+end Normalized
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
+section Normalized
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [ModuloTheory registry]
+    [LawfulCarrier registry]
+  {Rs Rs' : List (TraceFormula Sig)} {ψ φ : TraceFormula Sig}
+
 /-- **Reuse under restrictions, over normalized traces.** -/
 theorem TraceFormula.HoldsUnder.reuse (h : ModuloTheory.HoldsUnder registry Rs ψ)
     (hin : TraceFormula.restrictionsIn Rs Rs' = true)
@@ -194,5 +215,4 @@ theorem TraceFormula.HoldsNonRedundantUnder.reuse {R : RedundancyCriteria regist
   fun dt hd hn => hg dt (admitted_append hd (h.on_admittedT hin hd)) hn
 
 end Normalized
-
-end Tamalean.Core
+end Tamalean.Spec

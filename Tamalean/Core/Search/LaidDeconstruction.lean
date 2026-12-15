@@ -50,6 +50,8 @@ of `exp(~n, c)` and `inv(c)`.
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Witness
 
 variable {Sig : GProtocolSignature}

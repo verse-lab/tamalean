@@ -39,6 +39,8 @@ the checks descend through (`GTheory.keptAt`), and the subterms a pattern keeps 
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 variable {TSig : GTermSignature} {Sig : GProtocolSignature}
@@ -63,6 +65,13 @@ def keptAt (T : GTheory Sig) (union : Option Sig.FunSym) (f : Sig.FunSym) : Bool
   | some u => T.argwiseAt f || decide (f = u)
 
 end GTheory
+
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+variable {TSig : GTermSignature} {Sig : GProtocolSignature}
 
 namespace GTermPattern
 
@@ -137,6 +146,12 @@ def argwiseBound (argwise : Sig.FunSym → Bool) (r : GProtocolRule Sig) : Bool 
   r.conclusions.all fun C => C.termArgs.all (GTermPattern.boundBy (r.boundKept argwise))
 
 end GProtocolRule
+
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {TSig : GTermSignature} {Sig : GProtocolSignature}
 
 /-- **Every rule of the registry but `fr` has every term of its conclusions built from what its
 premises keep** (`GProtocolRule.argwiseBound`), at the symbols where the carrier is argument-wise

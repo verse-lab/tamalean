@@ -32,6 +32,8 @@ Edges will use two corollaries: a linear conclusion supplies at most one premise
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}

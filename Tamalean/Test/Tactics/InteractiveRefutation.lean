@@ -24,6 +24,8 @@ equivalent — and predictable.
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Tactics.InteractiveRefutation
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker

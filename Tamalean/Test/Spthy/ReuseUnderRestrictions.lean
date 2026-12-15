@@ -33,6 +33,8 @@ constructor, so `done_authorised` was out of reach.  Here:
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Spthy
 
 tamarin_theory_file "spthy/reuse_restricted.spthy"

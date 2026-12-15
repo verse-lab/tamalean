@@ -2,7 +2,7 @@ module
 
 public import Tamalean.Core.Textbook.DestructorConstructions.Registry
 public import Tamalean.Core.Normalized.ModuloTheorySound
-public import Tamalean.Spec.Syntax.Attacker
+public import Tamalean.Spec.Model.Attacker
 
 /-!
 # The textbook attacker
@@ -39,9 +39,9 @@ the action lemmas read.
 **Taking a union apart.**  No application yields a part of a union, so the attacker has one more
 rule per union symbol: he learns `~s` from `~s ++ 'a'`.  The union symbols are those the model's
 equations name (`ModuloTheory.unions`): the symbol of the multiset theory
-(`Tamalean.Theories.Multiset.Symbols`) under `builtins: multiset`, none otherwise.  In Tamarin the
-flag `enableMSet` of a signature (`MaudeSig`, `lib/term/src/Term/Maude/Signature.hs`) adds the union
-symbol and its intruder rules, among them `d_union`, `[!KD(x ++ y)] --> [!KD(x)]`
+(`Tamalean.Spec.Theories.Multiset.Symbols`) under `builtins: multiset`, none otherwise.  In
+Tamarin the flag `enableMSet` of a signature (`MaudeSig`, `lib/term/src/Term/Maude/Signature.hs`)
+adds the union symbol and its intruder rules, among them `d_union`, `[!KD(x ++ y)] --> [!KD(x)]`
 (`multisetIntruderRules`, `lib/theory/src/Theory/Tools/IntruderRules.hs`:386-399), the same rule
 over `KD`.  Its premise is matched modulo the equations, so `x` is any non-empty proper
 sub-multiset of a union he knows; the union is commutative, so one rule takes out `y` too.
@@ -81,14 +81,24 @@ maps to and from the split attacker's facts, `toSplit` and `ofSplit`).
 
 @[expose] public section
 
-namespace Tamalean.Core
+open Tamalean.Spec
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
 
 /-- **A fact of the attacker's knowledge**: `KU` or `KD`, and the textbook attacker's `K`. -/
 def GFact.isKnowledge {Sig : GProtocolSignature} : GFact Sig → Bool
   | .KD _ | .KU _ | .K _ => true
   | _ => false
 
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
 namespace TextbookAttacker
+
+open Tamalean.Spec.TextbookAttacker
 
 variable (Sig : GProtocolSignature)
 
@@ -279,7 +289,8 @@ theorem apply_mem_textbook (f : Sig.FunSym) :
     TextbookAttacker.apply Sig f ∈ registry.textbook.rules :=
   List.mem_append_left _ (TextbookAttacker.apply_mem_rules Sig f)
 
-theorem takeApart_mem_textbook {S : Tamalean.Theories.Multiset.Symbols Sig.toGTermSignature}
+theorem takeApart_mem_textbook
+    {S : Tamalean.Spec.Theories.Multiset.Symbols Sig.toGTermSignature}
     (hS : S ∈ ModuloTheory.unions registry) :
     TextbookAttacker.takeApart Sig S ∈ registry.textbook.rules :=
   List.mem_append_left _ (TextbookAttacker.takeApart_mem_rules Sig hS)

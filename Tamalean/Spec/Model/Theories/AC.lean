@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Spec.Syntax.Equations
+public import Tamalean.Spec.Model.Equations
 
 /-!
 # The equations of an associative and commutative symbol
@@ -12,16 +12,16 @@ theory lists them for each of its associative and commutative symbols, for insta
 
 @[expose] public section
 
-namespace Tamalean.Core.AC
+namespace Tamalean.Spec.Theories.AC
 
-open Tamalean.Core.Normalization Tamalean.Core.Normalization.Equations
+open Tamalean.Spec.Equations
 
 /-- The equations that make `f` associative and commutative:
 `f(f(x, y), z) = f(f(x, z), y)` and `f(x, y) = f(y, x)`.
 
 With them `f` is associative and commutative (`AC.assoc`, `AC.comm`), and they prove exactly
 the equalities that associativity and commutativity prove (`AC.equationalEq_iff`), in
-`Tamalean/Spec/Syntax/Proofs/Theories/AC.lean`.  The first equation is associativity in the form
+`Tamalean/Spec/Model/Proofs/Theories/AC.lean`.  The first equation is associativity in the form
 that the engine's normalizers are proved against. -/
 def equations {TSig : GTermSignature} (f : TSig.FunSym) : Equations TSig :=
   [ (.func f [.func f [x, y], z], .func f [.func f [x, z], y]),
@@ -34,4 +34,4 @@ def assocCommEquations {TSig : GTermSignature} (f : TSig.FunSym) : Equations TSi
   [ (.func f [.func f [x, y], z], .func f [x, .func f [y, z]]),
     (.func f [x, y], .func f [y, x]) ]
 
-end Tamalean.Core.AC
+end Tamalean.Spec.Theories.AC

@@ -29,6 +29,8 @@ This file pins them down on MinimalPSK:
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Semantics.FreshLabel
 
 open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK

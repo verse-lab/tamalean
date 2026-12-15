@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Syntax.Pattern
-public import Tamalean.Spec.Syntax.Equations
+public import Tamalean.Spec.Model.Equations
 
 /-!
 # Equational theories and equality modulo `E`

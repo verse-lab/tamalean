@@ -25,6 +25,8 @@ example's (`WireGuard/`), all of which compiled code checks: a library of its ow
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Examples.Native.Minimal
 
 open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK Tamalean.Examples.Minimal.Pattern

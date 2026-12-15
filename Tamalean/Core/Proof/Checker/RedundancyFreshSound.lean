@@ -18,10 +18,12 @@ code they are about is in `RedundancyFresh.lean`.
 
 public section
 
-namespace Tamalean.Core
+open Tamalean.Spec
 
+namespace Tamalean.Spec
+
+open Tamalean.Core
 open Tamalean.Core.KnowledgeInvariant
-
 variable {Sig : GProtocolSignature} {TSig : GTermSignature}
 
 /-! ## Fresh names in terms -/
@@ -49,6 +51,13 @@ theorem GTermPattern.freshFree_eval {tv : TermValuation TSig} :
       obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hb
       exact ih q hq (hf q hq) fun m hmq =>
         hm m (by simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨q, hq, hmq⟩)
+
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+open Tamalean.Core.KnowledgeInvariant
+variable {Sig : GProtocolSignature} {TSig : GTermSignature}
 
 /-! ## The criterion -/
 

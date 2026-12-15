@@ -29,6 +29,8 @@ where the search sends the leaves of the benchmark files' plans.
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Checker.LeafPlans
 
 open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK Tamalean.Examples.Minimal.Pattern

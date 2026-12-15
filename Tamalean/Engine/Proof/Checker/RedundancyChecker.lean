@@ -103,6 +103,8 @@ The proofs about these definitions are in `RedundancyCheckerSound.lean`.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Refutation
 
 variable {Sig : GProtocolSignature}

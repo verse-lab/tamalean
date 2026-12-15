@@ -41,6 +41,8 @@ model records it (`Memo.step`).  So:
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
@@ -481,7 +483,7 @@ theorem mem_acceptedMoves_of_unifyMove {X : StateSpec registry D} {S : SearchSta
   m ∈ acceptedMoves registry D S.ctx S.memo S.next ∨ RoundMove registry S.next S.ctx m
 
 /-- **A step's tree, as the search's model reads it**, at the state `S` where it stands: every
-open case is a state with the invariant, whose decision is the model's step there
+open case is a state with the invariant, whose decision model's step there
 (`searchStep`); every closed case is one the model's step closes, by the same plan; and every
 reduction is a move the model may take at a state with the invariant (`ModelMove`), with a tree
 for each case, at the state of the case.  The search need not have asked the whole contradiction

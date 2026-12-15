@@ -10,6 +10,7 @@ public import Mathlib.Data.Finset.Basic
 public section
 
 open Tamalean.Core
+open Tamalean.Spec
 
 /-!
 # The xor theory carrier

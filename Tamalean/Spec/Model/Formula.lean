@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Spec.Syntax.Pattern
+public import Tamalean.Spec.Model.Pattern
 
 /-!
 # Trace formulas
@@ -11,7 +11,7 @@ The formulas of Tamarin's property language (`TraceFormula`), the sorts of messa
 
 @[expose] public section
 
-namespace Tamalean.Core
+namespace Tamalean.Spec
 
 /-- Opaque ID for timepoint variables (distinct from term meta variables). -/
 structure TimeMetaId where
@@ -68,4 +68,4 @@ def TermValuation.set {Sig : GProtocolSignature} (tv : TermValuation Sig.toGTerm
 def TimeValuation.set (iv : TimeValuation) (i : TimeMetaId) (k : Nat) : TimeValuation :=
   fun j => if j = i then k else iv j
 
-end Tamalean.Core
+end Tamalean.Spec

@@ -309,6 +309,8 @@ structures of hypotheses, one for each known gap.  This file checks
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Search.Completeness
 
 open Lean Tamalean.Core Tamalean.Core.Refutation.Search
@@ -3565,7 +3567,7 @@ run_meta do
       ``GraphSource.KeepsInvariant.of_noCases, ``TableScope.of_scopeB,
       ``termCondition_mem_caseAt, ``formulasAndSortsB_of_formulasOnlyB,
       ``CriteriaScope.withSources, ``ModelScope.tableScope, ``ModelScope.graphScope,
-      ``AttackerMoves.accept_of_progressG, ``Tamalean.Core.GTermPattern.subst_congr,
+      ``AttackerMoves.accept_of_progressG, ``Tamalean.Spec.GTermPattern.subst_congr,
       ``Reached.invariant, ``checkLeafPlan_reached, ``SearchReachable.reached,
       ``modelScope, ``TableScope.checkedOn, ``TableScope.invariant,
       ``Invariant.of_keepsButFormulas, ``SeedsCertified.ofChecked,

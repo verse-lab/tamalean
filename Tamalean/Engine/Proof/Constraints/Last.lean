@@ -48,6 +48,8 @@ The proofs are in `LastSound.lean`.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core

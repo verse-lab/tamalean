@@ -49,6 +49,8 @@ the kernel:
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Redundancy.DeductionFresh
 
 open Tamalean.Core Tamalean.Core.Frontend Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

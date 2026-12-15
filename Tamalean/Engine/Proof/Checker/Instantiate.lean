@@ -36,6 +36,8 @@ The proofs about these definitions are in `InstantiateSound.lean`.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}

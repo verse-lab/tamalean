@@ -19,6 +19,8 @@ tests, on normalized labels, are in `Tamalean/Examples/DH/Modulo.lean`.
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Semantics.WitnessChecks
 
 open Tamalean.Core Tamalean.Core.TraceEval Tamalean.Core.Witness Tamalean.Examples.Minimal.MinimalPSK

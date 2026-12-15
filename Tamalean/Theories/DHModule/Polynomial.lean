@@ -11,6 +11,7 @@ import Tamalean.Core.Theory.BagCountSound
 @[expose] public section
 
 open Tamalean.Core
+open Tamalean.Spec Tamalean.Spec.Theories
 
 /-!
 # The module: its denotation in the free module, and faithfulness
@@ -35,6 +36,7 @@ does, so it is imported privately (`NormalizeSpec.lean`).
 
 namespace Tamalean.Theories.DHModule
 
+open Tamalean.Spec.Theories.DHModule
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (xflat encode)
 open Tamalean.Theories.ExpRing (IsPoly den rmul)
@@ -244,7 +246,7 @@ theorem gden_norm_exp (b e : GTerm TSig) :
 theorem gden_norm_neutral : gden S (norm (top S) (.func S.neutral [])) = 0 := gden_neutral
 
 private theorem acSpec₁_equations (f : TSig.FunSym) :
-    AC.equations f =
+    Theories.AC.equations f =
       Spine.swapEq f ++
         [((GTermPattern.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩] : GTermPattern TSig),
           (GTermPattern.func f [.metaVar ⟨1⟩, .metaVar ⟨0⟩] : GTermPattern TSig))] := rfl

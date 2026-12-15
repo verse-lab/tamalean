@@ -32,6 +32,8 @@ The lemmas on the destruction shape of a rule (`DeconstructionFirst.destruction?
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}
@@ -83,6 +85,13 @@ theorem destruction?_spec {r : GProtocolRule Sig} {c ρ : Sig.GTermPattern}
 
 end DeconstructionFirst
 
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
+
 /-- A fact pattern whose instance is a `KD` fact is a `KD` pattern, of a pattern with that
 value. -/
 theorem GFactPattern.eq_KD_of_evalT {T : GTheory Sig} {F : GFactPattern Sig}
@@ -94,6 +103,12 @@ theorem GFactPattern.eq_KD_of_evalT {T : GTheory Sig} {F : GFactPattern Sig}
       simpa [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms] using h
   | In _ | Out _ | Fr _ | KU _ | K _ | ProtoFact _ _ =>
       simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms] at h
+
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
 
 /-- **A step of a deconstruction rule** reads `KD` of its carrier's value, and that `KD` only,
 and concludes `KD` of its conclusion's value, and that `KD` only. -/

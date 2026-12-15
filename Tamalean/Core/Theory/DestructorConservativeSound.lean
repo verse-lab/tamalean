@@ -29,6 +29,8 @@ The definitions it is about are in `DestructorConservative.lean`.
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 open Normalization
@@ -133,6 +135,17 @@ private theorem map_free_id (D : DestructorRules Sig.toGTermSignature)
   rw [List.all_eq_true] at h
   exact (List.map_congr_left fun a ha => destrTop_free_id D a (h a ha)).trans (List.map_id _)
 
+end FactsActions
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+open Normalization
+variable {TSig : GTermSignature}
+section FactsActions
+variable {Sig : GProtocolSignature}
+
 /-- The fact version: with no equational builtin, the destructor layer leaves a
 destructor-free fact alone. -/
 theorem GFact.mapTerms_free_id (D : DestructorRules Sig.toGTermSignature) (F : GFact Sig)
@@ -151,6 +164,17 @@ theorem GAction.mapTerms_free_id (D : DestructorRules Sig.toGTermSignature) (A :
   | ProtoAction a args =>
       simp only [GAction.mapTerms, map_free_id D hA]
   | _ => simp only [GAction.mapTerms, destrTop_free_id D _ hA]
+
+end FactsActions
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+open Normalization
+variable {TSig : GTermSignature}
+section FactsActions
+
+variable {Sig : GProtocolSignature}
 
 /-! ### …as read off the theory carrier -/
 

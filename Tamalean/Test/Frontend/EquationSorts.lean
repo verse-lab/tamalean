@@ -18,6 +18,8 @@ Both front ends dropped the marker, so the equation held for every message there
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Frontend.EquationSorts
 
 open Tamalean.Core

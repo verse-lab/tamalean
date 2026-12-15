@@ -46,6 +46,8 @@ rules, its edges and chains, is kept by the substitution for free too
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
@@ -2073,7 +2075,7 @@ it is about (`LawfulCarrier.normalizing`), its layer's tables
 (`RTheory.withDestructors_variants_soundModulo`) and their argument patterns
 (`TablesArgsNormal.withDestructors`), over Diffie–Hellman too. -/
 theorem TableLaws.of_soundModulo {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    (E : Normalization.Equations Sig.toGTermSignature)
+    (E : Equations Sig.toGTermSignature)
     (hE : Normalization.IsNormalizingFor E registry.theory.normTerm)
     (hV : ∀ V ∈ registry.theory.variants, V.SoundModulo E)
     (hs : registry.theory.variantsShapedB = true) (ha : TablesArgsNormal registry) :

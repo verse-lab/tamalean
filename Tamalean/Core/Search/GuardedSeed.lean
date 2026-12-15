@@ -36,6 +36,8 @@ The proof follows the seed's construction:
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Refutation.Seed
 
 open Tamalean.Core Refutation.Checker Refutation.Search

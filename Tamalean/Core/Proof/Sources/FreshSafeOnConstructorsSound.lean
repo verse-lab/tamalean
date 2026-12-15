@@ -16,6 +16,8 @@ they are about is in `FreshSafeOnConstructors.lean`.
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 open Tamalean.Core.Normalization

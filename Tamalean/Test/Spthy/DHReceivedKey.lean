@@ -36,6 +36,8 @@ split would only mark it (`Checker.oneCase`).
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Spthy
 
 tamarin_theory_file "spthy/dh_received_key.spthy"

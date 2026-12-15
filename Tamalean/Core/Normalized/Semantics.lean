@@ -33,6 +33,8 @@ readings equivalent on the traces of every registry that passes
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}
@@ -91,6 +93,13 @@ def GState.Normalized (T : GTheory Sig) (s : GState Sig) : Prop :=
 -- Firing a step
 -- ============================================================================
 
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
+
 /-- A rule fires under parameter valuation `ρ`: the premises, action
 label, and conclusions are the `ρ`-instances of the step's patterns, and the
 side conditions hold. -/
@@ -101,6 +110,12 @@ def GProtocolRule.Fires (step : GProtocolRule Sig) (ρ : Sig.TermValuation)
     ∧ L = ↑(step.actions.map (·.evalT T ρ))
     ∧ Q = ↑(step.conclusions.map (·.evalT T ρ))
     ∧ ∀ c ∈ step.sideConditions, c.evalT T ρ
+
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
 
 /-- The protocol's rule relation, derived from the registry: some registered
 rule fired with some valuation. -/
@@ -591,6 +606,13 @@ theorem GRuleRegistry.Traces'_inclusion_to_Trace_inclusion
 -- Consequences of the validity checks
 -- ============================================================================
 
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
+
 /-- Conclusions of a protocol-disciplined step are `Out` or protocol facts. -/
 theorem GProtocolRule.fires_conclusion_shape {step : GProtocolRule Sig}
     (hC : step.conclusionsProtocolOnly = true) {T : GTheory Sig} {ρ P L Q}
@@ -654,4 +676,4 @@ theorem GProtocolRule.fires_no_Fresh {step : GProtocolRule Sig}
   obtain ⟨s, args, h⟩ := step.fires_action_shape hA hf hmem
   simp at h
 
-end Tamalean.Core
+end Tamalean.Spec

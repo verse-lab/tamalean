@@ -33,6 +33,8 @@ once, on the model `TwoRules` below and on contexts written by hand.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Spthy
 
 tamarin_theory_file "spthy/two_fresh.spthy"

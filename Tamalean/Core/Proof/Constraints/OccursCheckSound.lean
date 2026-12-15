@@ -17,8 +17,11 @@ arguments' normal forms: by the carrier's law `argwise_sound`, or by the conditi
 
 @[expose] public section
 
-namespace Tamalean.Core
+open Tamalean.Spec
 
+namespace Tamalean.Spec
+
+open Tamalean.Core
 variable {Sig : GProtocolSignature}
 
 namespace GTermPattern
@@ -64,6 +67,12 @@ theorem GTerm.sizeOf_lt_of_mem_args {TSig : GTermSignature} {f : TSig.FunSym}
   rw [GTerm.func.sizeOf_spec]
   omega
 
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+
 /-- **The applications the closer looks inside**: their normal form is their head over their
 arguments' normal forms. -/
 def HeadOverArgs (T : GTheory Sig) (tv : Sig.TermValuation) (irrs : List Sig.GTermPattern) :
@@ -83,6 +92,13 @@ theorem HeadOverArgs.of_irrs {T : GTheory Sig} {tv : Sig.TermValuation}
   · rw [GTermPattern.eval_func, T.argwise_sound f hf, List.map_map]
     rfl
   · exact h _ (List.contains_iff_mem.mp hi) f args rfl
+
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
 
 /-- Below the applications the closer looks inside, the normal form of a pattern's value has the
 normal form of the value of a metavariable that occurs there as a subterm: it is at least as
@@ -108,7 +124,7 @@ theorem GTermPattern.sizeOf_le_of_occursInside {T : GTheory Sig} {tv : Sig.TermV
         List.mem_map.mpr ⟨q, hq, rfl⟩
       exact Nat.le_of_lt (Nat.lt_of_le_of_lt (ih q hq hocc) (GTerm.sizeOf_lt_of_mem_args hmem))
 
-end Tamalean.Core
+end Tamalean.Spec
 
 namespace Tamalean.Core.Refutation.Checker
 

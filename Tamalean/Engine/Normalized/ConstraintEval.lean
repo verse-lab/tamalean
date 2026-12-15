@@ -47,6 +47,8 @@ lists, which a kernel evaluation reads as a literal term.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Witness
 
 open Tamalean.Core TraceEval Tamalean.Core.Refutation.Checker

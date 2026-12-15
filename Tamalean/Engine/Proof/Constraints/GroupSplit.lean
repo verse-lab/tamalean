@@ -31,6 +31,8 @@ where `~z` is apart from both, with `~z` too.  The soundness is `splitPatternAto
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core

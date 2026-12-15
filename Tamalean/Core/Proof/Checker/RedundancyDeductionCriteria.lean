@@ -47,6 +47,8 @@ what they can and accept nothing else.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 open Refutation.Checker

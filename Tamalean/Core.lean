@@ -286,5 +286,7 @@ import the proof library. -/
 
 public section
 
+open Tamalean.Spec
+
 allow_unused_tactic Tamalean.Core.Refutation.Interactive.stepsStx
   Tamalean.Core.Refutation.Interactive.visualizeStx

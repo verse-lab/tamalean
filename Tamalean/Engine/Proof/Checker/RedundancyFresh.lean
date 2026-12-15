@@ -81,6 +81,8 @@ The proofs about these definitions are in `RedundancyFreshSound.lean`.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}

@@ -26,6 +26,8 @@ whatever the quantifier gives it (`mem_cands_subst`, `admits_subst`).
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.TraceEval
 
 open Tamalean.Core

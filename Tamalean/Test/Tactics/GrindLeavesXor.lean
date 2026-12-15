@@ -29,6 +29,8 @@ sum's polynomial over `BitVec 1`, in `grind`'s ring solver of characteristic 2).
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Tactics.GrindLeavesXor
 
 open Tamalean.Core Tamalean.Core.Refutation.Leaf Tamalean.Theories.Xor

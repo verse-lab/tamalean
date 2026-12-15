@@ -235,6 +235,8 @@ The lemma needs no valid trace, and these traces are not: they are lists of Mini
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Semantics.RenamingInvariance
 
 open Tamalean.Core Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
@@ -249,8 +251,8 @@ elab "formula_of% " l:ident : term => do
   -- a module sees an imported theorem as an axiom: the kind it was declared with
   let mut e := if ci.isThm || wasOriginallyTheorem (← getEnv) n then ci.type else mkConst n (ci.levelParams.map mkLevelParam)
   for _ in [0:64] do
-    if e.isAppOfArity ``Tamalean.Core.TraceFormula.HoldsE 4 ||
-        e.isAppOfArity ``Tamalean.Core.TraceFormula.SatE 4 then
+    if e.isAppOfArity ``Tamalean.Spec.TraceFormula.HoldsE 4 ||
+        e.isAppOfArity ``Tamalean.Spec.TraceFormula.SatE 4 then
       return e.appArg!
     match ← unfoldDefinition? e with
     | some e' => e := e'
@@ -509,8 +511,7 @@ example : ¬ revealsPubOtherThanB.evalT registry.theory withStuck (TraceFormula.
 /-! ## Axioms -/
 
 /--
-info: 'Tamalean.Core.TraceFormula.evalT_congr_renaming' depends on axioms: [propext,
-Classical.choice, Quot.sound]
+info: 'Tamalean.Spec.TraceFormula.evalT_congr_renaming' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms TraceFormula.evalT_congr_renaming

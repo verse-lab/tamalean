@@ -29,6 +29,8 @@ multiset, the persistent facts as a list read as a set.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Witness
 
 open Tamalean.Core TraceEval

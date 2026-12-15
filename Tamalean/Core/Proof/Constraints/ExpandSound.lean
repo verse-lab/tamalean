@@ -23,6 +23,8 @@ the context does (`Ctx.sourceView_holds`).
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core

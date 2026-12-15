@@ -31,6 +31,8 @@ they close, and Lean's context the one no closer closes, where `omega` decides i
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Checker.SlotClasses
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

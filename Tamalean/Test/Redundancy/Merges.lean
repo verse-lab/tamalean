@@ -296,6 +296,8 @@ What is checked here:
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Redundancy.Merges
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

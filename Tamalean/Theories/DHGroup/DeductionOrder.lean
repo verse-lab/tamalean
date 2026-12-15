@@ -35,8 +35,11 @@ name, since the run has `KD` of no other.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Theories.DHGroup
 
+open Tamalean.Spec.Theories.DHGroup
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 open Tamalean.Core.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff)
 open Tamalean.Core.DeductionOrder (Kept Grows kuFromKD kuFromKD_spec)

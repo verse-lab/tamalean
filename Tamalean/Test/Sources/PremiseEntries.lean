@@ -47,6 +47,7 @@ NSLPK3 (`spthy/nslpk3.spthy`):
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
   Tamalean.Core.Refutation.Search
+open Tamalean.Spec
 
 namespace Tamalean.Test.Sources.PremiseEntries
 

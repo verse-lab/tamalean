@@ -9,6 +9,7 @@ import Tamalean.Core.Theory.BagCountSound
 public section
 
 open Tamalean.Core
+open Tamalean.Spec
 
 /-!
 # The DH monoid, against the specification
@@ -38,11 +39,11 @@ The exponent layer (§3) is proved generically in the product `mul`, so the grou
 can reuse it with its own product.
 -/
 
-namespace Tamalean.Theories.DHMonoid
+namespace Tamalean.Spec.Theories.DHMonoid
 
+open Tamalean.Theories Tamalean.Theories.DHMonoid
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (xflat encode)
-
 variable {TSig : GTermSignature}
 
 /-! ## §0  Distinctness -/
@@ -66,6 +67,15 @@ theorem mult_ne_neutral : S.mult ≠ S.neutral := S.distinct'.2.2.2.2.1
 theorem one_ne_neutral : S.one ≠ S.neutral := S.distinct'.2.2.2.2.2
 
 end Symbols
+
+end Tamalean.Spec.Theories.DHMonoid
+
+namespace Tamalean.Theories.DHMonoid
+
+open Tamalean.Spec.Theories.DHMonoid
+open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
+open Tamalean.Theories.Xor (xflat encode)
+variable {TSig : GTermSignature}
 
 /-! ## §1  The shape of `top` -/
 
@@ -598,7 +608,7 @@ section Agree
 variable (S : Symbols TSig)
 
 private theorem acSpec₁_equations (f : TSig.FunSym) :
-    AC.equations f =
+    Theories.AC.equations f =
       Spine.swapEq f ++
         [((GTermPattern.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩] : GTermPattern TSig),
           (GTermPattern.func f [.metaVar ⟨1⟩, .metaVar ⟨0⟩] : GTermPattern TSig))] := rfl

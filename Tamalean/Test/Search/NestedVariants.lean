@@ -44,6 +44,8 @@ position`) and in the normal form the search writes:
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Search.NestedVariants
 
 open Tamalean.Core.Frontend

@@ -44,6 +44,8 @@ The proofs about these definitions are in `RedundancyPatternsSound.lean`.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Refutation.Checker
 
 /-- **A pattern's check in a box**: a value of a structure, not a function.  A module that reads

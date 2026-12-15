@@ -1,23 +1,19 @@
 module
 
-public import Tamalean.Spec.Syntax.Equations
+public import Tamalean.Spec.Model.Equations
 
 /-!
 # Equations and equality modulo equations: the proofs
 
 Pointwise `E`-equality of lists of terms, and `E`-equality of facts and of actions
-(`Tamalean/Spec/Syntax/Equations.lean`), are reflexive, symmetric and transitive, and `E`-equal
+(`Tamalean/Spec/Model/Equations.lean`), are reflexive, symmetric and transitive, and `E`-equal
 facts agree on persistence: the persistence of a fact class in `Tamalean/Spec/Traces.lean` uses
 this.  Proofs only: a reader of the specification need not read this file.
 -/
 
 @[expose] public section
 
-namespace Tamalean.Core
-
-open Normalization
-
-namespace Normalization
+namespace Tamalean.Spec
 
 /-- Pointwise `E`-equality is reflexive. -/
 theorem EquationalEqList.reflList {TSig : GTermSignature} {E : Equations TSig} :
@@ -46,8 +42,6 @@ theorem EquationalEqList.transList {TSig : GTermSignature} {E : Equations TSig}
       | cons hab hrest =>
           cases h₂ with
           | cons hbc hrest' => exact .cons (hab.trans hbc) (ih hrest hrest')
-
-end Normalization
 
 protected theorem GFact.EqModE.refl {Sig : GProtocolSignature}
     {E : Equations Sig.toGTermSignature} : ∀ f : GFact Sig, GFact.EqModE E f f
@@ -111,4 +105,4 @@ protected theorem GAction.EqModE.trans {Sig : GProtocolSignature}
   | .KU h₁, .KU h₂ => .KU (h₁.trans h₂)
   | .ProtoAction a h₁, .ProtoAction _ h₂ => .ProtoAction a (h₁.transList h₂)
 
-end Tamalean.Core
+end Tamalean.Spec

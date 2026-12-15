@@ -38,8 +38,11 @@ The proofs about these definitions are in `ClashGatedSound.lean`.
 
 @[expose] public section
 
-namespace Tamalean.Core
+open Tamalean.Spec
 
+namespace Tamalean.Spec
+
+open Tamalean.Core
 variable {TSig : GTermSignature}
 
 namespace GTermPattern
@@ -139,6 +142,12 @@ theorem topShape_atom (hN : GatedShape N isOpaque shapeSafe) {t : GTerm TSig}
 end
 
 end GTermPattern
+
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {TSig : GTermSignature}
 
 namespace AC
 

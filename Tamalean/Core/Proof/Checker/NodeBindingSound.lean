@@ -39,6 +39,8 @@ The code they are about is in `NodeBinding.lean`.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}

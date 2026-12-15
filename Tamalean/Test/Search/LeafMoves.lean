@@ -43,6 +43,8 @@ The reductions themselves are tested in `Tamalean/Test/Checker/LeafReductions.le
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Search.LeafMoves
 
 open Tamalean.Core.Frontend

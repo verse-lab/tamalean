@@ -22,6 +22,8 @@ each premise to its producing rule, and so on.
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}

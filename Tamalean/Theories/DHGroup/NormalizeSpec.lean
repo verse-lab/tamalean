@@ -10,6 +10,7 @@ import Tamalean.Core.Theory.TermOrderSound
 @[expose] public section
 
 open Tamalean.Core
+open Tamalean.Spec
 
 /-!
 # The DH group, against the specification
@@ -43,12 +44,12 @@ gates (`gatedShape`).  `rtheory S` packages them.
 * **`output_normal`** — `top` maps canonical arguments to canonical terms (`canon_top`).
 -/
 
-namespace Tamalean.Theories.DHGroup
+namespace Tamalean.Spec.Theories.DHGroup
 
+open Tamalean.Theories Tamalean.Theories.DHGroup
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (xflat encode)
 open Tamalean.Theories.DHMonoid (expTop expTop_one expTop_neutral expTop_exp expTop_other)
-
 variable {TSig : GTermSignature}
 
 /-! ## §0  Distinctness -/
@@ -78,6 +79,16 @@ theorem inv_ne_neutral : S.inv ≠ S.neutral := S.distinct'.2.2.2.2.2.2.2.2.1
 theorem one_ne_neutral : S.one ≠ S.neutral := S.distinct'.2.2.2.2.2.2.2.2.2
 
 end Symbols
+
+end Tamalean.Spec.Theories.DHGroup
+
+namespace Tamalean.Theories.DHGroup
+
+open Tamalean.Spec.Theories.DHGroup
+open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
+open Tamalean.Theories.Xor (xflat encode)
+open Tamalean.Theories.DHMonoid (expTop expTop_one expTop_neutral expTop_exp expTop_other)
+variable {TSig : GTermSignature}
 
 /-! ## §1  The shape of `top` -/
 
@@ -565,7 +576,7 @@ section Agree
 variable (S : Symbols TSig)
 
 private theorem acSpec₁_equations (f : TSig.FunSym) :
-    AC.equations f =
+    Theories.AC.equations f =
       Spine.swapEq f ++
         [((GTermPattern.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩] : GTermPattern TSig),
           (GTermPattern.func f [.metaVar ⟨1⟩, .metaVar ⟨0⟩] : GTermPattern TSig))] := rfl

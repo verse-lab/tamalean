@@ -31,6 +31,8 @@ either.  The code they are about is in `DefVariants.lean`.
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core

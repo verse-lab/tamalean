@@ -12,6 +12,8 @@ the freshness test on a concrete signature.
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Theories.RTheoryFresh
 
 open Tamalean.Core Tamalean.Core.Normalization

@@ -20,6 +20,8 @@ and the reader with the restrictions' check (`TraceFormula.guardedB`, decided by
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Frontend.Guardedness
 
 open Tamalean.Core Tamalean.Test.Spthy.MinimalExample

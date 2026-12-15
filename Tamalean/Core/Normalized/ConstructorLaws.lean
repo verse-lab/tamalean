@@ -6,10 +6,12 @@ public import Tamalean.Engine.Theory.DestructorConservative
 
 @[expose] public section
 
-namespace Tamalean.Core
+open Tamalean.Spec
 
+namespace Tamalean.Spec
+
+open Tamalean.Core
 variable {Sig : GProtocolSignature}
-
 variable {TSig : GTermSignature}
 
 /-- Evaluating a constructor-only pattern under a constructor-only valuation stays
@@ -42,6 +44,13 @@ theorem GTermPattern.evalT_eq_eval_of_constructorId (T : GTheory Sig)
     {tv : Sig.TermValuation} (htv : ∀ id, (tv id).constructorOnly = true) :
     p.evalT T tv = p.eval tv :=
   hid _ (GTermPattern.eval_constructorOnly htv p hp)
+
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+variable {TSig : GTermSignature}
 
 /-! ### Fact and action levels: the carrier is the identity on constructor-only facts -/
 

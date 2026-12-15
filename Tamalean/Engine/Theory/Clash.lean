@@ -21,8 +21,11 @@ The proofs about these definitions are in `ClashSound.lean`.
 
 @[expose] public section
 
-namespace Tamalean.Core
+open Tamalean.Spec
 
+namespace Tamalean.Spec
+
+open Tamalean.Core
 variable {TSig : GTermSignature}
 
 namespace GTermPattern
@@ -123,4 +126,4 @@ def clash : GFactPattern Sig → GFactPattern Sig → Bool
 
 end GFactPattern
 
-end Tamalean.Core
+end Tamalean.Spec

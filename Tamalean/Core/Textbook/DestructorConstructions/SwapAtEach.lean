@@ -22,6 +22,8 @@ frontend still declares each builtin's own carrier law.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 open Normalization

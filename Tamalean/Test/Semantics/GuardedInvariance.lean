@@ -29,6 +29,8 @@ The lemma needs no valid trace, and these traces are not: they are lists of Mini
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Semantics.GuardedInvariance
 
 open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK

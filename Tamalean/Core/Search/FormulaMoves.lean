@@ -52,6 +52,8 @@ leaf the search reaches, or that no such leaf fails so (`Completeness.lean`,
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

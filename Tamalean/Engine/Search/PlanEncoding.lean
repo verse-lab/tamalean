@@ -43,6 +43,8 @@ of each of its steps is the registry's (`encodeCtx_isSome`).
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core

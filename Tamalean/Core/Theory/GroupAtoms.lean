@@ -32,6 +32,8 @@ reads off a product of normal forms is one it reads off a factor, or a factor it
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 variable {TSig : GTermSignature}

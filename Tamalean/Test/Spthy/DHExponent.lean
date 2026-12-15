@@ -56,6 +56,8 @@ base `'g'` of `'g'^~x` or an irreducible exponentiation (the clash test leaves o
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Spthy
 
 tamarin_theory_file "spthy/dh_exponent.spthy"

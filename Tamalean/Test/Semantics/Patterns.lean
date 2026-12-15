@@ -13,6 +13,8 @@ patterns.
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Semantics.Patterns
 
 open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK Tamalean.Examples.Minimal.Pattern

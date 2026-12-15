@@ -30,6 +30,8 @@ the summands' multiplicities of xor's lemma set refute it in Lean's context.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Spthy
 
 tamarin_theory_file "spthy/xor_pad.spthy"

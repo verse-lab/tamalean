@@ -14,6 +14,8 @@ hand-written terms and on the observations of the generated rules.
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Theories.DHGroupKeys
 
 open Tamalean.Core Tamalean.Examples.DH.Dh

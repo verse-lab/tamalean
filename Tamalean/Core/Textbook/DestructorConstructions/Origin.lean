@@ -32,6 +32,8 @@ The route's steps have no linear facts and log nothing.
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry

@@ -21,6 +21,8 @@ calls a compiled closure that answers from the two values' runtime representatio
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Frontend.SymbolEquality
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Examples.Minimal.MinimalPSK

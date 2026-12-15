@@ -48,6 +48,8 @@ the other format, and the attacker's construction, which needs Alice's key, whos
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Examples.DHModule.Agreement
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Examples.DHModule.Dh

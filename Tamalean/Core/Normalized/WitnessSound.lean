@@ -26,6 +26,8 @@ semantics.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Witness
 
 open Tamalean.Core TraceEval

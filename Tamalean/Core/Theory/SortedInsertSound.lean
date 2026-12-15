@@ -13,6 +13,8 @@ they are about is in `SortedInsert.lean`.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Sorted
 
 open Tamalean.Core Tamalean.Core.TermOrder

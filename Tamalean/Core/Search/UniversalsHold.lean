@@ -50,6 +50,8 @@ off a solved leaf gives (`SolvedBuilt.guardsObservedAt`, `GuardsObserved.lean`).
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Refutation.SolvedForm
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

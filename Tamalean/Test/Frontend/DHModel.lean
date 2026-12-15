@@ -21,6 +21,8 @@ the reader states.
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Frontend.DHModel
 
 open Tamalean.Core Tamalean.Core.Frontend Tamalean.Examples.DH Tamalean.Examples.DH.Dh
@@ -78,7 +80,7 @@ open Tamalean.Examples.DH.Modulo
 
 /-- The builtin half of `dhE` is Tamarin's own DH theory. -/
 example : (Tamalean.Theories.DHGroup.rtheory theorySymbols).equations
-    = Tamalean.Theories.DHGroup.eqs dhSyms := rfl
+    = Tamalean.Spec.Theories.DHGroup.eqs dhSyms := rfl
 
 /-- `dhE` is exactly the equations the registry's statements are about (its theory is
 `GTheory.ofRTheory rtheory`, above). -/

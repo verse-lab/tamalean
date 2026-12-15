@@ -13,9 +13,12 @@ evaluates the normalizer (`decide +kernel`).
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Theories.DHModule
 
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Theories.DHModule
+open Tamalean.Spec.Theories.DHModule
 open Tamalean.Theories.DHRing (dhrNorm)
 
 /-- The eight symbols, and a hash. -/

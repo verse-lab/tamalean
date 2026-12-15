@@ -36,6 +36,8 @@ are in `InductionStepSound.lean`.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Refutation.Induction
 
 open Tamalean.Core Refutation.Checker Refutation.Seed

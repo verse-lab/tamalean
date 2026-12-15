@@ -30,6 +30,8 @@ the same ranking, neither lemma is proved (out of fuel at 26, chasing `St` back 
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Spthy
 
 tamarin_theory_file "spthy/injective_loop.spthy"

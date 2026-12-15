@@ -36,6 +36,8 @@ the built-in criteria to such a model:
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 open Tamalean.Core.KnowledgeInvariant

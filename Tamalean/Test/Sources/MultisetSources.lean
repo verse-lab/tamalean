@@ -54,6 +54,8 @@ What is checked here:
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Sources
 
 tamarin_theory_file "../Spthy/spthy/multiset_secrecy.spthy"

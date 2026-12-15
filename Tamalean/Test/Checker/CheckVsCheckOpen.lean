@@ -30,6 +30,8 @@ not the trust.
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Checker.CheckVsCheckOpen
 
 open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK Tamalean.Examples.Minimal.Pattern

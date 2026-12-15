@@ -226,6 +226,8 @@ checks
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Search.Seed
 
 open Lean Meta Elab Tactic Tamalean.Core Tamalean.Core.Refutation.Checker

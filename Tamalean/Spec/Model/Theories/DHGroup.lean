@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Spec.Syntax.Theories.AC
+public import Tamalean.Spec.Model.Theories.AC
 
 /-!
 # The equations of the Diffie–Hellman group
@@ -10,11 +10,9 @@ The symbols of the theory (`Theories.DHGroup.Symbols`) and its equations (`Theor
 
 @[expose] public section
 
-open Tamalean.Core
+namespace Tamalean.Spec.Theories.DHGroup
 
-namespace Tamalean.Theories.DHGroup
-
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Normalization.Equations
+open Tamalean.Spec.Equations
 
 /-- The five symbols of the DH group, and their distinctness (`by decide` at a concrete
 signature). -/
@@ -68,4 +66,4 @@ def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
 def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   AC.equations S.mult ++ eqsWithoutAC S
 
-end Tamalean.Theories.DHGroup
+end Tamalean.Spec.Theories.DHGroup

@@ -12,6 +12,8 @@ equations and reads the theory.
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Checker.OpenEquality
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker

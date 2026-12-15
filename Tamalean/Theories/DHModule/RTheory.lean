@@ -12,6 +12,7 @@ import Tamalean.Theories.DHModule.Polynomial
 @[expose] public section
 
 open Tamalean.Core
+open Tamalean.Spec Tamalean.Spec.Theories
 
 /-!
 # The module as a rewrite theory modulo AC
@@ -39,6 +40,7 @@ normal forms once they are closed.
 
 namespace Tamalean.Theories.DHModule
 
+open Tamalean.Spec.Theories.DHModule
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Sorted
 open Tamalean.Theories.Xor (xflat encode)
 open Tamalean.Theories.DHGroup (SBag gflat gNF gmul ginv InBag)

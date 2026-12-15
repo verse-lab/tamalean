@@ -21,8 +21,11 @@ subterm read through argument-wise symbols, which keep it in the normal forms
 
 public section
 
-namespace Tamalean.Core
+open Tamalean.Spec
 
+namespace Tamalean.Spec
+
+open Tamalean.Core
 variable {Sig : GProtocolSignature}
 
 /-! ## Strict subterms -/
@@ -57,6 +60,12 @@ theorem asymm {a b : GTerm TSig} (h₁ : GTerm.StrictSub a b) (h₂ : GTerm.Stri
 
 end GTerm.StrictSub
 
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+
 /-- What a kind says of two values along the chain. -/
 def MonoKind.Rel : MonoKind → Sig.GTerm → Sig.GTerm → Prop
   | .constant, a, b => a = b
@@ -82,6 +91,13 @@ theorem MonoKind.Rel.eq_or_sub {k : MonoKind} (hk : k ≠ .constant) {a b : Sig.
   | constant => exact absurd rfl hk
   | increasing => exact h
   | strict => exact .inr h
+
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
 
 theorem GTermPattern.argwiseSubList_eq (T : GTheory Sig) (a : Sig.GTermPattern) :
     ∀ xs : List Sig.GTermPattern, GTermPattern.argwiseSubList T a xs =
@@ -113,6 +129,12 @@ decreasing_by
   simp_wf
   omega
 
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+
 /-- The relation a kind asks of two patterns holds of their normal forms. -/
 theorem MonoKind.rel_sound (T : GTheory Sig) (ρ : Sig.TermValuation) {k : MonoKind}
     {x y : Sig.GTermPattern} (h : k.rel T x y = true) :
@@ -128,11 +150,24 @@ theorem MonoKind.rel_sound (T : GTheory Sig) (ρ : Sig.TermValuation) {k : MonoK
       · exact .inr (GTermPattern.argwiseSub_sound T ρ x y h)
   | strict => exact GTermPattern.argwiseSub_sound T ρ x y h
 
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
+
 theorem GFactPattern.argAt_evalT (T : GTheory Sig) (p : Nat) (P : GFactPattern Sig)
     (ρ : Sig.TermValuation) :
     (P.evalT T ρ).argAt p = (P.argAt p).map fun x => T.normTerm (x.eval ρ) := by
   cases P <;> simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms,
     GFact.argAt, GFactPattern.argAt, List.getElem?_map, Function.comp_def]
+
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
 
 namespace InjectiveFacts
 

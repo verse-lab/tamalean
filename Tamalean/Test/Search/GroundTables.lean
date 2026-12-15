@@ -57,6 +57,7 @@ over the model without it.  What is checked here:
 -/
 
 open Tamalean.Core Tamalean.Core.Refutation
+open Tamalean.Spec
 
 namespace Tamalean.Test.Search.GroundTables
 

@@ -31,6 +31,8 @@ so the labels agree once `KU` actions and silent steps are dropped.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 open Normalization DeconstructionFirst DestructorConstructions
@@ -40,6 +42,8 @@ variable {Sig : GProtocolSignature}
 namespace TextbookAttacker
 
 /-! ## Runs related by a map of facts -/
+
+open Tamalean.Spec.TextbookAttacker
 
 /-- **The run `sB` against the run `sA`, under the map of facts `g`**: the same linear facts, and
 at least the mapped persistent facts. -/

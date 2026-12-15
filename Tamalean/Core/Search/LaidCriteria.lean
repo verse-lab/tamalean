@@ -89,6 +89,8 @@ Then, criterion by criterion:
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Witness
 
 variable {Sig : GProtocolSignature}
@@ -811,7 +813,7 @@ are faithful, and the fresh names of the pattern lie below the open variables').
 variable `?M` for `a`: the value of the result is the pattern's with `~K` replaced by `?M`'s name,
 which has the normal form of the pattern's, since that has no fresh name (`freshSubstStable`).  So
 the two patterns are equal as open terms (genericity, `openEq_of_evalT_openNames`) and have one
-open normal form, which has `a`; but the second pattern does not have `a`, and the carrier invents
+open normal form, which has `a`; but the second pattern does not have `a`, and carrier invents
 no name.
 
 It is not that a renaming of a normal form stays normal: over Diffie–Hellman, the normal form

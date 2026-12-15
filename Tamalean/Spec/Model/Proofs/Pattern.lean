@@ -1,11 +1,11 @@
 module
 
-public import Tamalean.Spec.Syntax.Pattern
+public import Tamalean.Spec.Model.Pattern
 
 /-!
 # Patterns and their instantiation: the proofs
 
-The equation lemmas of `Tamalean/Spec/Syntax/Pattern.lean`: each companion on lists is the
+The equation lemmas of `Tamalean/Spec/Model/Pattern.lean`: each companion on lists is the
 `List.map`, `List.flatMap` or `List.all` of its function (`evalList_eq`, `metasList_eq`,
 `substList_eq`, `wellFormedList_eq`, `constructorOnlyList_eq`), and the metavariables and the
 well-formedness of a term pattern, and of a fact pattern `K t`, as `simp` rewrites them.  Proofs
@@ -14,7 +14,7 @@ only: a reader of the specification need not read this file.
 
 @[expose] public section
 
-namespace Tamalean.Core
+namespace Tamalean.Spec
 
 namespace GTermPattern
 
@@ -78,4 +78,4 @@ namespace GFactPattern
 
 end GFactPattern
 
-end Tamalean.Core
+end Tamalean.Spec

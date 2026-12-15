@@ -231,6 +231,8 @@ Its report on a lemma that is probably false, which points back to `certify`, is
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Tactics.CertifyAllTraces
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

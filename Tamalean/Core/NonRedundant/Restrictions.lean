@@ -44,10 +44,12 @@ own, as one more restriction of it (`RestrictedReuse.lean`).
 
 @[expose] public section
 
-namespace Tamalean.Core
+open Tamalean.Spec
 
+namespace Tamalean.Spec
+
+open Tamalean.Core
 open Normalization
-
 variable {Sig : GProtocolSignature}
 
 /-! ## The formulas -/
@@ -123,6 +125,13 @@ theorem TraceFormula.evalT_admitted (T : GTheory Sig) (dt : GDetailedTrace Sig)
   | nil => simp [admitted]
   | cons r rs => simp only [admitted, evalT, evalT_conj]
 
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+open Normalization
+variable {Sig : GProtocolSignature}
+
 /-! ## The admitted traces -/
 
 /-- **The normalized traces the registry admits under the restrictions `Rs`**: the valid traces
@@ -178,6 +187,14 @@ theorem satUnder_iff (Rs : List (TraceFormula Sig)) (ψ : TraceFormula Sig) :
 end ModuloTheory
 
 /-! ## Over normalized and non-redundant traces -/
+
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+open Normalization
+variable {Sig : GProtocolSignature}
 
 /-- `all-traces φ` over the normalized traces the restrictions `Rs` admit. -/
 def TraceFormula.HoldsUnder (registry : GRuleRegistry Sig) [RegistryCarrier registry]
@@ -237,6 +254,13 @@ theorem TraceFormula.satNonRedundantUnder_iff :
     fun ⟨dt, hv, hn, hr, hφ⟩ => ⟨dt, ⟨hv, hr⟩, hn, hφ⟩⟩
 
 end Normalized
+
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+open Normalization
+variable {Sig : GProtocolSignature}
 
 namespace ModuloTheory
 

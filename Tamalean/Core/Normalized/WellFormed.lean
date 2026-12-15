@@ -35,8 +35,11 @@ names by the construction rules, which build applications at their declared arit
 
 public section
 
-namespace Tamalean.Core
+open Tamalean.Spec
 
+namespace Tamalean.Spec
+
+open Tamalean.Core
 variable {TSig : GTermSignature} {Sig : GProtocolSignature}
 
 /-! ## Well-formed terms -/
@@ -138,6 +141,12 @@ theorem GActionPattern.wellFormed_eq_termArgs (A : GActionPattern Sig) :
 /-- Every term of a fact or an action, all of whose terms are well-formed. -/
 def GFact.TermsWellFormed (f : GFact Sig) : Prop := ∀ t ∈ f.terms, t.wellFormed = true
 def GAction.TermsWellFormed (a : GAction Sig) : Prop := ∀ t ∈ a.terms, t.wellFormed = true
+
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {TSig : GTermSignature} {Sig : GProtocolSignature}
 
 /-- Every term of every fact of a state is well-formed. -/
 def GState.TermsWellFormed (s : GState Sig) : Prop := ∀ f ∈ s, f.TermsWellFormed

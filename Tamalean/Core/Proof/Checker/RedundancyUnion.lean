@@ -73,6 +73,8 @@ The criterion is decidable on a concrete trace (`elementsFirst_iff_take`).
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
@@ -134,6 +136,15 @@ theorem eq_union_of_isUnion {u f : Sig.FunSym} {args : List Sig.GTerm}
   injection heq with hf hargs
   exact ⟨b, e, hf.symm, hargs⟩
 
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
+  Tamalean.Core.Refutation.Checker
+variable {Sig : GProtocolSignature}
+
 /-- **Induction over a term and the elements of its unions**: to prove `P` of every term, prove
 it of a term from `P` of its arguments and, for a union, of its elements. -/
 theorem GTerm.bagInduction (u : Sig.FunSym) {P : Sig.GTerm → Prop}
@@ -173,6 +184,14 @@ theorem GTerm.bagInduction (u : Sig.FunSym) {P : Sig.GTerm → Prop}
       · exact hel happ x hx
       · rw [AC.bag_of_not_app u happ, List.mem_singleton] at hx
         exact hx ▸ hp
+
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
+  Tamalean.Core.Refutation.Checker
+variable {Sig : GProtocolSignature}
 
 section Derive
 

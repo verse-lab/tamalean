@@ -22,6 +22,8 @@ keeps its historical binder name `exp` here.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Spine
 
 open Tamalean.Core Tamalean.Core.Sorted

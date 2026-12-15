@@ -34,6 +34,8 @@ the union laws too (`TextbookAttacker.UnionLaws`, below).
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 open Normalization
@@ -43,6 +45,8 @@ variable {Sig : GProtocolSignature}
 namespace TextbookAttacker
 
 /-! ## Patterns the attacker builds -/
+
+open Tamalean.Spec.TextbookAttacker
 
 mutual
 

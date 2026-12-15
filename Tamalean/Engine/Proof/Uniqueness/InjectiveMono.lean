@@ -25,6 +25,8 @@ only, not the components of a tuple inside an argument (Tamarin's `getPairTerms`
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}
@@ -36,6 +38,13 @@ inductive MonoKind where
   | increasing
   | strict
   deriving DecidableEq, Repr, Inhabited
+
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
 
 mutual
 /-- **`a` occurs strictly inside `b` through argument-wise symbols**: `b` is an application of a
@@ -52,11 +61,24 @@ def GTermPattern.argwiseSubList (T : GTheory Sig) (a : Sig.GTermPattern) :
   | x :: xs => (x == a || GTermPattern.argwiseSub T a x) || GTermPattern.argwiseSubList T a xs
 end
 
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+
 /-- The relation of the premise's argument `a` to the conclusion's `b` that a kind asks. -/
 def MonoKind.rel (T : GTheory Sig) : MonoKind → Sig.GTermPattern → Sig.GTermPattern → Bool
   | .constant, a, b => a == b
   | .increasing, a, b => a == b || GTermPattern.argwiseSub T a b
   | .strict, a, b => GTermPattern.argwiseSub T a b
+
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
 
 /-- The argument at position `p` of a protocol fact's pattern. -/
 def GFactPattern.argAt (p : Nat) : GFactPattern Sig → Option Sig.GTermPattern
@@ -67,6 +89,12 @@ def GFactPattern.argAt (p : Nat) : GFactPattern Sig → Option Sig.GTermPattern
 def GFact.argAt (p : Nat) : GFact Sig → Option Sig.GTerm
   | .ProtoFact _ args => args[p]?
   | _ => none
+
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
 
 /-- **Position `p` of the injective fact `f` moves as `b` asks**: `f` passes `injectiveFactB`, and in
 every rule each conclusion `f(u, …)` takes `Fr(u)` or has a premise `f(u, …)` whose argument at `p`

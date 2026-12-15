@@ -28,6 +28,8 @@ does not evaluate them again for each goal.  These tests check:
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Tactics.RegistryRecordTest
 
 tamarin_theory_file "../Spthy/spthy/two_fresh.spthy"

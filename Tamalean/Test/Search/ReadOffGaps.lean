@@ -48,6 +48,8 @@ check's last condition.  The third is outside it
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Search.ReadOffGaps
 
 open Tamalean.Core Tamalean.Core.Frontend

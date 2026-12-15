@@ -78,6 +78,8 @@ The certificate of an entry (`SourceEntry.CheckedOn`) and the covering theorem
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core

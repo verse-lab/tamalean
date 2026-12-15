@@ -38,6 +38,8 @@ its criteria keep.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Examples.DH.Types
 
 open Tamalean.Core Tamalean.Examples.DH.Dh

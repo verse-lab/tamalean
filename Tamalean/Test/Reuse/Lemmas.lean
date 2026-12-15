@@ -56,6 +56,8 @@ the attacker knows the key, has no such restatement.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Reuse.Lemmas
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.Interactive

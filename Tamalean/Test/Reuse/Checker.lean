@@ -28,6 +28,8 @@ rejects, which formulas are guarded as Tamarin requires, and which instance the 
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Reuse.Checker
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Examples.Minimal.MinimalPSK

@@ -39,6 +39,8 @@ reads a `KD` the attacker built first is answered by the group's block
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Redundancy.DeductionOrder
 
 open Tamalean.Core Tamalean.Core.Frontend Tamalean.Theories.DHGroup

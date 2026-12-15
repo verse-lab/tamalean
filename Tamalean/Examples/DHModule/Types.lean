@@ -36,6 +36,8 @@ chain of the theory's deconstructions (`d_add_0`) from a public key never ends, 
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Examples.DHModule.Types
 
 open Tamalean.Core Tamalean.Examples.DHModule.Dh

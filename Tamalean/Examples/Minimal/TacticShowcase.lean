@@ -52,6 +52,8 @@ hand from that very context.
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Examples.Minimal.TacticShowcase
 
 open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK

@@ -22,6 +22,8 @@ they are about is in `Instantiate.lean`.
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}
@@ -54,6 +56,14 @@ theorem NNFFormula.evalT_shift_closed (T : GTheory Sig) (dt : GDetailedTrace Sig
 
 /-! ## Renaming binders apart -/
 
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 theorem GTermPattern.mem_metas_rename {f : TermMetaId → TermMetaId} {y : TermMetaId}
     (p : Sig.GTermPattern) (h : y ∈ (p.subst fun m => .metaVar (f m)).metas) :
     ∃ x ∈ p.metas, y = f x := by
@@ -65,6 +75,13 @@ theorem GActionPattern.mem_metas_rename {f : TermMetaId → TermMetaId} {y : Ter
     ∃ x ∈ A.metas, y = f x := by
   obtain ⟨m, hm, hy⟩ := Refutation.Checker.GActionPattern.mem_metas_subst_of _ A h
   exact ⟨m, hm, by simpa using hy⟩
+
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- A variable of a renamed formula is the renaming of one of its own. -/
 theorem NNFFormula.mem_termMetas_mapVars {f : TermMetaId → TermMetaId}
@@ -117,6 +134,14 @@ theorem NNFFormula.mem_timeMetas_mapVars {f : TermMetaId → TermMetaId}
       simpa only [NNFFormula.mapVars, NNFFormula.timeMetas, NNFFormula.toTrace,
         TraceFormula.timeMetas] using ih
 
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 theorem GTermPattern.metas_rename (f : TermMetaId → TermMetaId) (p : Sig.GTermPattern) :
     (p.subst fun m => .metaVar (f m)).metas = p.metas.map f := by
   induction p using GTermPattern.inductionOn with
@@ -135,6 +160,13 @@ theorem GActionPattern.metas_rename (f : TermMetaId → TermMetaId) (A : GAction
       simp only [GActionPattern.subst, GActionPattern.metas_ProtoAction, List.flatMap_map,
         List.map_flatMap]
       exact List.flatMap_congr fun p _ => GTermPattern.metas_rename f p
+
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 theorem filter_ne_map {α : Type} [DecidableEq α] {f : α → α} (hf : Function.Injective f)
     (l : List α) (x : α) : (l.map f).filter (· ≠ f x) = (l.filter (· ≠ x)).map f := by
@@ -293,6 +325,14 @@ theorem NNFFormula.evalT_substApart (T : GTheory Sig) (dt : GDetailedTrace Sig)
     exact Iff.of_eq (congrArg₂ _ (funext fun y => by simp [unshiftSubst_shiftM])
       (funext fun j => by simp [unshiftSlots_shiftT]))
 
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-- Substituting every metavariable by itself changes nothing. -/
 theorem GTermPattern.subst_metaVar_self {TSig : GTermSignature} :
     ∀ p : GTermPattern TSig, p.subst .metaVar = p := by
@@ -305,6 +345,13 @@ theorem GTermPattern.subst_metaVar_self {TSig : GTermSignature} :
       congr 1
       conv => rhs; rw [← List.map_id args]
       exact List.map_congr_left fun q hq => ih q hq
+
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- Renaming by the identities changes nothing. -/
 theorem NNFFormula.mapVars_id : ∀ φ : NNFFormula Sig, φ.mapVars id id = φ

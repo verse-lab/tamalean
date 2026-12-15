@@ -43,6 +43,8 @@ kernel:
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Redundancy.NormalDeductionXor
 
 open Tamalean.Core Tamalean.Core.Frontend Tamalean.Theories.Xor

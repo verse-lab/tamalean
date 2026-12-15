@@ -10,6 +10,7 @@ import Tamalean.Core.Theory.NormalizationSpecSound
 @[expose] public section
 
 open Tamalean.Core
+open Tamalean.Spec Tamalean.Spec.Theories
 
 /-!
 # Exponentiation over the exponent ring: both sides of every equation normalize alike
@@ -32,6 +33,7 @@ does, so it is imported privately (`NormalizeSpec.lean`).
 
 namespace Tamalean.Theories.DHRing
 
+open Tamalean.Spec.Theories.DHRing
 open Tamalean.Core Tamalean.Core.Normalization
 open Tamalean.Theories.ExpRing (IsPoly den)
 
@@ -69,7 +71,7 @@ theorem den_norm_one : den S.toRing (norm (top S) (.func S.one [])) = 1 := by
   exact ExpRing.den_one
 
 private theorem acSpec₁_equations (f : TSig.FunSym) :
-    AC.equations f =
+    Theories.AC.equations f =
       Spine.swapEq f ++
         [((GTermPattern.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩] : GTermPattern TSig),
           (GTermPattern.func f [.metaVar ⟨1⟩, .metaVar ⟨0⟩] : GTermPattern TSig))] := rfl

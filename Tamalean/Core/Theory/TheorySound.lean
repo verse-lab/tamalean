@@ -17,8 +17,11 @@ code they are about is in `Theory.lean`.
 
 public section
 
-namespace Tamalean.Core
+open Tamalean.Spec
 
+namespace Tamalean.Spec
+
+open Tamalean.Core
 variable {Sig : GProtocolSignature}
 
 /-! A universally sound fallback clash test.  Without any algebra-specific
@@ -29,6 +32,12 @@ theorem GTermPattern.clashNormalized_sound (nrm : GTerm TSig → GTerm TSig)
     {p q : GTermPattern TSig} (h : p.clashNormalized nrm q = true) :
     ∀ tv tv', nrm (p.eval tv) ≠ nrm (q.eval tv') := by
   cases p <;> cases q <;> simp [clashNormalized] at h ⊢ <;> exact fun _ _ => h
+
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
 
 /-! ## The theory carrier -/
 
@@ -42,7 +51,7 @@ theorem NormFreshOccurs.of_not_fresh {TSig : GTermSignature} {nrm : GTerm TSig �
 name occurs. -/
 theorem AC.ACSpec.equations_freshFree {TSig : GTermSignature} (A : AC.ACSpec TSig) :
     A.equations.freshFree = true := by
-  rw [AC.ACSpec.equations, Normalization.Equations.freshFree, List.all_eq_true]
+  rw [AC.ACSpec.equations, Equations.freshFree, List.all_eq_true]
   intro e he
   rw [List.mem_flatMap] at he
   obtain ⟨d, _, hd⟩ := he
@@ -232,6 +241,13 @@ theorem GTheory.termEq_of_eq (T : GTheory Sig) {s t : Sig.GTerm} (h : s = t) :
     T.TermEq s t :=
   congrArg T.normTerm h
 
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
+
 /-- Replacing a syntactic subpattern by a theory-equal one preserves normalized
 evaluation.  The proof is precisely where `normFunc_congr` is consumed. -/
 theorem GTermPattern.evalT_replaceP (T : GTheory Sig)
@@ -283,6 +299,12 @@ theorem GActionPattern.evalT_replaceP (T : GTheory Sig)
       simpa [Function.comp_def, GTermPattern.evalT] using
         List.map_congr_left (l := args) (fun p _ => GTermPattern.evalT_replaceP T h p)
 
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+
 theorem GTheory.clashTermList_sound (T : GTheory Sig) :
     ∀ {ps qs : List Sig.GTermPattern}, T.clashTermList ps qs = true →
       ∀ tv tv', ps.map (fun p => T.normTerm (p.eval tv)) ≠
@@ -330,6 +352,13 @@ theorem GTheory.clashAction_sound (T : GTheory Sig) {A B : GActionPattern Sig}
          · exact T.clashTermList_sound hcl tv tv' (by
              simpa [List.map_map, Function.comp_def] using hargs))
 
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
+
 /-- **The payoff of putting the normalizer at fact level**: under the free theory,
 normalized evaluation *is* evaluation — by `rfl`, so nothing downstream changes shape
 and no protocol without a theory pays anything. -/
@@ -351,4 +380,4 @@ theorem GActionPattern.evalT_congr (T : GTheory Sig) (A : GActionPattern Sig)
   unfold GActionPattern.evalT
   rw [GActionPattern.eval_congr A h]
 
-end Tamalean.Core
+end Tamalean.Spec

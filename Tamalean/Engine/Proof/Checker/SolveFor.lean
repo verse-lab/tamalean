@@ -41,6 +41,8 @@ The proofs about these definitions are in `SolveForSound.lean`.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core

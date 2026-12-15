@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Spec.Syntax.Signature
+public import Tamalean.Spec.Model.Signature
 
 /-!
 # Patterns and their instantiation
@@ -13,7 +13,7 @@ metavariables (`metas`), and the two checks rule validity reads (`wellFormed`,
 Each function on term patterns has a companion on lists of patterns (`evalList`, `metasList`,
 `substList`, `wellFormedList`, `constructorOnlyList`), which is `List.map`, `List.flatMap` or
 `List.all` of it (`evalList_eq`, `metasList_eq`, `substList_eq`, `wellFormedList_eq`,
-`constructorOnlyList_eq`, in `Tamalean/Spec/Syntax/Proofs/Pattern.lean`).  Lean accepts the
+`constructorOnlyList_eq`, in `Tamalean/Spec/Model/Proofs/Pattern.lean`).  Lean accepts the
 recursion through the arguments of `func` as structural recursion only in this form.  Written
 with `List.map`, the function would be defined by well-founded recursion, which neither `rfl`
 nor `decide` can evaluate, and rule validity is checked by `rfl`.
@@ -21,7 +21,7 @@ nor `decide` can evaluate, and rule validity is checked by `rfl`.
 
 @[expose] public section
 
-namespace Tamalean.Core
+namespace Tamalean.Spec
 
 /-- Opaque ID for term meta variables.  A distinct type (not `Nat`) to prevent
 mix-ups with trace-step indices and their meta variables. -/
@@ -119,12 +119,12 @@ end GTermPattern
 /-- The term patterns over a signature, `Sig.GTermPattern`: dot notation finds it for a term, an
 action and a protocol signature alike. -/
 abbrev GTermSignature.GTermPattern (TSig : GTermSignature) : Type :=
-  Tamalean.Core.GTermPattern TSig
+  Tamalean.Spec.GTermPattern TSig
 
 /-- The term valuations over a signature, `Sig.TermValuation`: dot notation finds it for a term,
 an action and a protocol signature alike. -/
 abbrev GTermSignature.TermValuation (TSig : GTermSignature) : Type :=
-  Tamalean.Core.TermValuation TSig
+  Tamalean.Spec.TermValuation TSig
 
 /-- A fact with pattern arguments: mirrors `GFact`. -/
 inductive GFactPattern (Sig : GProtocolSignature) where
@@ -219,4 +219,4 @@ def constructorOnly {Sig : GActionSignature} : GActionPattern Sig → Bool
 
 end GActionPattern
 
-end Tamalean.Core
+end Tamalean.Spec

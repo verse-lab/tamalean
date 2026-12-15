@@ -12,9 +12,12 @@ and the kernel evaluates the normalizer (`decide +kernel`).
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Theories.ExpRing
 
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Theories.ExpRing
+open Tamalean.Spec.Theories.ExpRing
 
 /-- The five symbols of the exponent ring, and a hash. -/
 inductive RingFun where

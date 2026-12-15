@@ -18,6 +18,8 @@ and the rules that cover the producers of a fact
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}

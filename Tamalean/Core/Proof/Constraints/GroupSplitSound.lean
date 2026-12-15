@@ -26,6 +26,8 @@ survivors weighing two or more, rule out.
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core

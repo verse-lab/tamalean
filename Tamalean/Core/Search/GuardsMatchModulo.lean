@@ -40,6 +40,8 @@ every carrier (`matchRead_of_guardsObserved_any`).
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Refutation.SolvedForm
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

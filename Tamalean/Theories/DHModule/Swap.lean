@@ -49,8 +49,11 @@ notation, and imports this module privately, and the root `Tamalean.Theories.DHM
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Theories.DHModule
 
+open Tamalean.Spec.Theories.DHModule
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Sorted
 open Tamalean.Theories.Xor (xflat encode)
 open Tamalean.Theories.ExpRing (IsPoly den rmul)

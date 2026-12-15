@@ -15,6 +15,8 @@ gives a formula of the same skeleton whose atoms mention the same bound variable
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

@@ -33,6 +33,8 @@ restrictions, `types` over the model's non-redundant traces (`restating_non_redu
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Sources.RefinedUnderRestrictions
 
 tamarin_theory_file "../Spthy/spthy/nslpk3_restricted.spthy" restating_non_redundant [types]

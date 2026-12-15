@@ -41,6 +41,8 @@ Each of the three leaves is also closed by the search's plan, which the kernel c
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Checker.DefVariants
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

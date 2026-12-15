@@ -17,6 +17,8 @@ own soundness it lets the soundness proof split a premise's metas cleanly into
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}
@@ -44,6 +46,13 @@ theorem bind_dom {p : TermMetaId} {q : Sig.GTermPattern} {σ σ' : Bindings Sig}
     · simp [hpi] at hid; exact .inl hid
 
 end Bindings
+
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
 
 namespace GTermPattern
 
@@ -97,6 +106,12 @@ theorem matchTermPatList_dom : ∀ {xs ys : List (GTermPattern Sig.toGTermSignat
 end
 
 end GTermPattern
+
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
 
 /-- A successful action match (from empty) binds only metas of `src`. -/
 theorem matchActionPat_dom {src q : GActionPattern Sig} {σ : Bindings Sig}

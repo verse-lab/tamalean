@@ -118,6 +118,8 @@ a theorem the kernel checks.
 
 public meta section
 
+open Tamalean.Spec
+
 /-- **Who checks the search's answer**: `"kernel"` (the default), `"native"` or `"none"`.  It
 applies where a goal is closed by what the search found: `certify` (with `by_induction`, with
 `with [...]`, and the trace of an exists-trace lemma), `certify_all_traces`, `certify_leaf`, and
@@ -1289,7 +1291,7 @@ def restrictedGraphData? (registry R : Expr) : MetaM (Option GraphData) := do
     (← mkAppOptM (cls ++ `restrictions) #[none, some registry, none, some inst])
   let S ← mkAppOptM (cls ++ `sources) #[none, some registry, none, some inst]
   -- the table's restrictions are among the goal's
-  let inE ← mkAppM `Tamalean.Core.TraceFormula.restrictionsIn #[RsT, Rs]
+  let inE ← mkAppM `Tamalean.Spec.TraceFormula.restrictionsIn #[RsT, Rs]
   unless (← kernelWhnf inE).isConstOf ``Bool.true do return none
   let hin ← mkExpectedTypeHint (← mkEqRefl (mkConst ``Bool.true))
     (← mkEq inE (mkConst ``Bool.true))
@@ -2767,7 +2769,7 @@ def lemmaNameOf (t : Expr) : TacticM String := do
     | .str _ s => some s
     | _ => none
   if let some c := t.getAppFn.constName? then
-    if !(`Tamalean.Core).isPrefixOf c then
+    if !(`Tamalean.Core).isPrefixOf c && !(`Tamalean.Spec).isPrefixOf c then
       if let some s := last c then return s!"the lemma `{s}`"
   if let some d ← Lean.Elab.Term.getDeclName? then
     if let some s := last d then
@@ -3171,7 +3173,8 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
   let builtinCriteria := match keptBy? with
     | some (.criteria _) => true
     | _ => false
-  let lemmaTy ← mkAppM `Tamalean.Core.TraceFormula.HoldsNonRedundant #[goal.registry, R, lemmaφ]
+  let lemmaTy ←
+    mkAppM `Tamalean.Spec.TraceFormula.HoldsNonRedundant #[goal.registry, R, lemmaφ]
   let criteria := if goal.criteria?.isSome then "the statement's criteria"
     else "the model's criteria"
   -- the warning where the all-traces lemma searched for or its seed fails a condition of the
@@ -3381,12 +3384,13 @@ private def allTracesStatements : List (Name × Nat × Name) :=
       `Tamalean.Core.Refutation.Induction.moduloHolds_of_implies),
     (`Tamalean.Core.ModuloTheory.HoldsUnder, 5,
       `Tamalean.Core.Refutation.Induction.moduloHoldsUnder_of_implies),
-    (`Tamalean.Core.TraceFormula.Holds, 4, `Tamalean.Core.Refutation.Induction.holds_of_implies),
-    (`Tamalean.Core.TraceFormula.HoldsUnder, 5,
+    (`Tamalean.Spec.TraceFormula.Holds, 4,
+      `Tamalean.Core.Refutation.Induction.holds_of_implies),
+    (`Tamalean.Spec.TraceFormula.HoldsUnder, 5,
       `Tamalean.Core.Refutation.Induction.holdsUnder_of_implies),
-    (`Tamalean.Core.TraceFormula.HoldsNonRedundant, 5,
+    (`Tamalean.Spec.TraceFormula.HoldsNonRedundant, 5,
       `Tamalean.Core.Refutation.Induction.holdsNonRedundant_of_implies),
-    (`Tamalean.Core.TraceFormula.HoldsNonRedundantUnder, 6,
+    (`Tamalean.Spec.TraceFormula.HoldsNonRedundantUnder, 6,
       `Tamalean.Core.Refutation.Induction.holdsNonRedundantUnder_of_implies)]
 
 /-- An all-traces statement `S φ`, as read: `S`'s function and its arguments but the formula, the
@@ -3457,8 +3461,8 @@ private def provedByTrace (t : Expr) : MetaM Bool := do
 /-- The statements under restrictions among `allTracesStatements`: their restrictions are the
 argument before the formula. -/
 private def underRestrictions : List Name :=
-  [`Tamalean.Core.ModuloTheory.HoldsUnder, `Tamalean.Core.TraceFormula.HoldsUnder,
-    `Tamalean.Core.TraceFormula.HoldsNonRedundantUnder]
+  [`Tamalean.Core.ModuloTheory.HoldsUnder, `Tamalean.Spec.TraceFormula.HoldsUnder,
+    `Tamalean.Spec.TraceFormula.HoldsNonRedundantUnder]
 
 /-- **What the induction reads of a lemma** (`readStepCases`): the signature, the restrictions
 (the empty list for a statement without them), the formula, and the number of its conjuncts, which
@@ -3556,9 +3560,9 @@ def enterStepCases (tactic : String) (inp : StepCasesInput) (overEveryTrace : Bo
   let gc ← checkerGoal tactic overEveryTrace (← getMainGoal) entry
   let t ← instantiateMVars (← gc.getType)
   let (registry, C, R?) ←
-    if !overEveryTrace && t.isAppOfArity `Tamalean.Core.TraceFormula.HoldsNonRedundant 5 then
+    if !overEveryTrace && t.isAppOfArity `Tamalean.Spec.TraceFormula.HoldsNonRedundant 5 then
       pure (t.getArg! 1, t.getArg! 2, some (t.getArg! 3))
-    else if overEveryTrace && t.isAppOfArity `Tamalean.Core.TraceFormula.Holds 4 then
+    else if overEveryTrace && t.isAppOfArity `Tamalean.Spec.TraceFormula.Holds 4 then
       pure (t.getArg! 1, t.getArg! 2, none)
     else throwError m!"{head}the checker's statement is not one the induction reads{indentExpr t}"
   let { sig, restrictions := Rs, formula := φ, .. } := inp
@@ -3818,9 +3822,10 @@ lemma's proof and the containment: an exists-trace lemma needs neither, since a 
 restrictions admit is admitted by fewer. -/
 private def reuseUnderStatements : List (Name × Nat × Name × Bool) :=
   [(`Tamalean.Core.ModuloTheory.HoldsUnder, 5, `Tamalean.Core.ModuloTheory.HoldsUnder.reuse, true),
-   (`Tamalean.Core.TraceFormula.HoldsUnder, 5, `Tamalean.Core.TraceFormula.HoldsUnder.reuse, true),
-   (`Tamalean.Core.TraceFormula.HoldsNonRedundantUnder, 6,
-     `Tamalean.Core.TraceFormula.HoldsNonRedundantUnder.reuse, true),
+   (`Tamalean.Spec.TraceFormula.HoldsUnder, 5,
+     `Tamalean.Spec.TraceFormula.HoldsUnder.reuse, true),
+   (`Tamalean.Spec.TraceFormula.HoldsNonRedundantUnder, 6,
+     `Tamalean.Spec.TraceFormula.HoldsNonRedundantUnder.reuse, true),
    (`Tamalean.Core.ModuloTheory.SatUnder, 5, `Tamalean.Core.ModuloTheory.satUnder_of_append, false)]
 
 /-- The statements without restrictions that are the statement under none, with the statement under
@@ -3896,7 +3901,7 @@ partial def enterReusedUnder (tactic : String) (g : MVarId) (h : Expr) : MetaM M
         this goal ranges over traces that restriction need not admit, so it is not reused here."
   let fTy ← inferType ψ
   let sig := (← whnfR fTy).appArg!
-  let inE := mkApp3 (mkConst `Tamalean.Core.TraceFormula.restrictionsIn) sig Rs Rs'
+  let inE := mkApp3 (mkConst `Tamalean.Spec.TraceFormula.restrictionsIn) sig Rs Rs'
   let hin ← mkExpectedTypeHint (← mkEqRefl (mkConst ``Bool.true))
     (← mkEq inE (mkConst ``Bool.true))
   -- the new statement, its restrictions a literal list, ascribed the theorem's `Rs' ++ [ψ]`

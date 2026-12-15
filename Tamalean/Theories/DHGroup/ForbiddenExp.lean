@@ -36,8 +36,11 @@ forbidden.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Theories.DHGroup
 
+open Tamalean.Spec.Theories.DHGroup
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 open Tamalean.Core.Refutation.Checker
 

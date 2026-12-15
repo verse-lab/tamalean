@@ -23,6 +23,8 @@ does not close (it sees `T.normTerm` as an uninterpreted function): the harness 
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Tactics.CertifyWithoutLemmaSet
 
 open Tamalean.Core Tamalean.Examples.DH Tamalean.Test.Frontend

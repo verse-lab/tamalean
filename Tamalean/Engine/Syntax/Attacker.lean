@@ -2,7 +2,7 @@ module
 
 public import Tamalean.Engine.Syntax.Rule
 public import Tamalean.Engine.Syntax.Rewrite
-public import Tamalean.Spec.Syntax.Attacker
+public import Tamalean.Spec.Model.Attacker
 
 /-!
 # Default attacker rules
@@ -56,9 +56,13 @@ The function-dependent capabilities are generic as well:
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 namespace AttackerRules
+
+open Tamalean.Spec.AttackerRules
 
 variable (Sig : GProtocolSignature)
 

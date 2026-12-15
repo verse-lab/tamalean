@@ -54,17 +54,17 @@ decisions read the simulated state, not the original trace.
 
 @[expose] public section
 
-namespace Tamalean.Core
+open Tamalean.Spec
 
+namespace Tamalean.Spec
+
+open Tamalean.Core
 open Normalization
-
 variable {Sig : GProtocolSignature}
+section Avoid
+variable {TSig : GTermSignature}
 
 /-! ## Patterns that avoid some symbols -/
-
-section Avoid
-
-variable {TSig : GTermSignature}
 
 mutual
 
@@ -98,6 +98,17 @@ theorem GTermPattern.avoidsHeads_func {bad : TSig.FunSym → Bool} {f : TSig.Fun
     bad f = false ∧ ∀ p ∈ ps, p.avoidsHeads bad = true := by
   rw [GTermPattern.avoidsHeads_func_eq, Bool.and_eq_true, List.all_eq_true] at h
   exact ⟨by simpa using h.1, h.2⟩
+
+end Avoid
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+open Normalization
+variable {Sig : GProtocolSignature}
+section Avoid
+
+variable {TSig : GTermSignature}
 
 /-- A constructor pattern of the layer avoids the theory's symbols and the ground heads. -/
 theorem patAvoids_of_patConstructor {isOp hasRule heads : TSig.FunSym → Bool}

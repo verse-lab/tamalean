@@ -29,6 +29,8 @@ least one piece, and depends on Lean's axioms alone.
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Tactics.KernelPieces
 
 open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK

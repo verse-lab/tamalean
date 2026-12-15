@@ -12,6 +12,7 @@ public import Mathlib.Data.List.GetD
 public section
 
 open Tamalean.Core
+open Tamalean.Spec
 
 /-!
 # The exposure laws of the multiset theory with a model's destructors

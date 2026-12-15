@@ -9,6 +9,7 @@ public import Mathlib.Data.List.GetD
 public section
 
 open Tamalean.Core
+open Tamalean.Spec
 
 /-!
 # The normal form of a multiset union, and the multiset builtin's redundancy criterion
@@ -38,6 +39,8 @@ The criterion is about normal forms, and this file is what it reads of the multi
 -/
 
 namespace Tamalean.Theories.Multiset
+
+open Tamalean.Spec.Theories.Multiset
 
 /-- **`mun` is a union of the multiset theory's rewrite theory**: the one symbol it declares
 associative-commutative. -/

@@ -32,8 +32,11 @@ The proofs about these definitions are in `FreshSubstSound.lean`.
 
 @[expose] public section
 
-namespace Tamalean.Core
+open Tamalean.Spec
 
+namespace Tamalean.Spec
+
+open Tamalean.Core
 variable {TSig : GTermSignature}
 
 namespace GTerm
@@ -159,6 +162,12 @@ end
 
 end GTermPattern
 
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {TSig : GTermSignature}
+
 /-! ## The atoms of an open term
 
 A pattern has two kinds of atoms: its fresh names and its metavariables.  The normalizer knows one
@@ -190,6 +199,13 @@ def value (tv : TermValuation TSig) : OpenAtom → GTerm TSig
   | .metaVar n => tv ⟨n⟩
 
 end OpenAtom
+
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+variable {TSig : GTermSignature}
 
 namespace GTermPattern
 
@@ -230,11 +246,29 @@ end
 
 end GTermPattern
 
-namespace Normalization
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {TSig : GTermSignature}
+
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core Tamalean.Core.Normalization
+variable {TSig : GTermSignature}
 
 /-- No equation mentions a fresh atom.  Decided by evaluation. -/
 def Equations.freshFree (E : Equations TSig) : Bool :=
   E.all fun e => e.1.freshFree && e.2.freshFree
+
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {TSig : GTermSignature}
+namespace Normalization
 
 /-- **The open-comparison law**: equality of normal forms survives replacing fresh atoms
 simultaneously by arbitrary terms.  This is what licenses deciding an equation between

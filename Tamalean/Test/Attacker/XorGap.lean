@@ -53,6 +53,8 @@ declared, as Tamarin does) and `XOR` is written `⊕`.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Attacker
 
 open Tamalean.Core.Frontend

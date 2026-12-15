@@ -38,6 +38,8 @@ scope's checks of a seed and of a registry (`Ctx.constructorOnlyB`, `Ctx.wellFor
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature} {P : ShapeTest Sig}
@@ -47,6 +49,13 @@ variable {Sig : GProtocolSignature} {P : ShapeTest Sig}
 /-- **Every pattern the substitution gives passes the test.** -/
 @[expose] def SubstPasses (P : ShapeTest Sig) (θ : TermMetaId → Sig.GTermPattern) : Prop :=
   ∀ m, (θ m).passes P = true
+
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature} {P : ShapeTest Sig}
 
 /-- **Substitution keeps the test** where the values it puts in pass: an application keeps its
 symbol and its number of arguments. -/
@@ -184,6 +193,12 @@ theorem GActionPattern.replaceP_of_passes {src dst : Sig.GTermPattern}
         List.map_id']
   | _ =>
       simp only [GActionPattern.replaceP, GTermPattern.replaceP_of_passes hsrc _ hA]
+
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature} {P : ShapeTest Sig}
 
 /-! ## Formulas -/
 
@@ -323,7 +338,8 @@ theorem GProtocolRule.passes_iff {rule : GProtocolRule Sig} :
       (∀ F ∈ rule.premises, F.passes P = true) ∧ (∀ A ∈ rule.actions, A.passes P = true) ∧
         (∀ F ∈ rule.conclusions, F.passes P = true) ∧
         ∀ c ∈ rule.sideConditions, c.passes P = true := by
-  simp only [Tamalean.Core.GProtocolRule.passes, Bool.and_eq_true, List.all_eq_true, and_assoc]
+  simp only [Tamalean.Spec.GProtocolRule.passes, Bool.and_eq_true, List.all_eq_true,
+    and_assoc]
 
 theorem fr_passes : (AttackerRules.fr Sig).rule.passes P = true := rfl
 theorem isend_passes : (AttackerRules.isend Sig).rule.passes P = true := rfl
@@ -1735,18 +1751,18 @@ arities, which the semantics reads. -/
 
 section Scope
 
-theorem _root_.Tamalean.Core.GTermPattern.passes_scope (p : Sig.GTermPattern) :
+theorem _root_.Tamalean.Spec.GTermPattern.passes_scope (p : Sig.GTermPattern) :
     p.passes ShapeTest.scope =
       (p.constructorOnly && (p.wellFormed && p.passes (.concrete GTerm.unprimed))) := by
   simp only [ShapeTest.scope, GTermPattern.passes_inf, GTermPattern.passes_noDestructor,
     GTermPattern.passes_wellFormed]
 
-theorem _root_.Tamalean.Core.GTermPattern.constructorOnly_of_scope {p : Sig.GTermPattern}
+theorem _root_.Tamalean.Spec.GTermPattern.constructorOnly_of_scope {p : Sig.GTermPattern}
     (h : p.passes ShapeTest.scope = true) : p.constructorOnly = true := by
   rw [GTermPattern.passes_scope, Bool.and_eq_true] at h
   exact h.1
 
-theorem _root_.Tamalean.Core.GTermPattern.wellFormed_of_scope {p : Sig.GTermPattern}
+theorem _root_.Tamalean.Spec.GTermPattern.wellFormed_of_scope {p : Sig.GTermPattern}
     (h : p.passes ShapeTest.scope = true) : p.wellFormed = true := by
   rw [GTermPattern.passes_scope, Bool.and_eq_true, Bool.and_eq_true] at h
   exact h.2.1
@@ -1787,7 +1803,7 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Passes.resolveN_constructorOnly 
   rwa [GTermPattern.passes_noDestructor] at this
 
 /-- **An application that passes the scope's tests is at its symbol's arity.** -/
-theorem _root_.Tamalean.Core.GTermPattern.length_of_scope {f : Sig.FunSym}
+theorem _root_.Tamalean.Spec.GTermPattern.length_of_scope {f : Sig.FunSym}
     {xs : List Sig.GTermPattern} (h : (GTermPattern.func f xs).passes ShapeTest.scope = true) :
     xs.length = Sig.funArity f := by
   have := GTermPattern.wellFormed_of_scope h

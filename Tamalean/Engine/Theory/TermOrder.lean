@@ -30,6 +30,8 @@ The proofs about these definitions are in `TermOrderSound.lean`.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.TermOrder
 
 open Tamalean.Core

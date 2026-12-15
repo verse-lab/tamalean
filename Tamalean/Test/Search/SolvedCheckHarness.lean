@@ -52,6 +52,8 @@ first, and the kernel must agree with them.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Search.SolvedCheck
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
@@ -113,7 +115,7 @@ structure Row where
   deriving Inhabited
 
 /-- **The rows of a search**: the search of `certify` from `ctx` with `fuel`, and each of its
-open leaves confronted; `none` when the search finds a plan.  `lemmas` are the lemmas seeded
+open leaves confronted; `none` when the search finds a plan. `lemmas` are lemmas seeded
 into `ctx`, and `ψ` the formula a trace must satisfy: the lemma's negation. -/
 def leafRows (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (lemmas : List (ReusableLemma registry)) (fuel : Nat) (ctx : Ctx Sig)

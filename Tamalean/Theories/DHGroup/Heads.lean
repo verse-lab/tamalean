@@ -31,8 +31,11 @@ and its law, for every carrier the frontend builds over `diffie-hellman`.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Theories.DHGroup
 
+open Tamalean.Spec.Theories.DHGroup
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Sorted
 open Tamalean.Theories.Xor (encode)
 

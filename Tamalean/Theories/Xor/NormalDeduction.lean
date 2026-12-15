@@ -47,6 +47,8 @@ the criteria without it.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Theories.Xor
 
 open Tamalean.Core

@@ -23,6 +23,8 @@ The proofs about these definitions are in `DestructorMatchSound.lean`.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 variable {TSig : GTermSignature}

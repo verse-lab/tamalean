@@ -57,6 +57,8 @@ is in the theory's library.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 variable {TSig : GTermSignature}

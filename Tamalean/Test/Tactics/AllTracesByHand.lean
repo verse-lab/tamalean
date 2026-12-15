@@ -274,6 +274,8 @@ criteria only are refused).  What is checked here, each proof kernel-checked:
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Tactics.AllTracesByHand
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

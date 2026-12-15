@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Spec.Syntax.Theories.AC
+public import Tamalean.Spec.Model.Theories.AC
 
 /-!
 # The equations of exclusive or
@@ -10,11 +10,9 @@ The symbols of the theory (`Theories.Xor.Symbols`) and its equations (`Theories.
 
 @[expose] public section
 
-open Tamalean.Core
+namespace Tamalean.Spec.Theories.Xor
 
-namespace Tamalean.Theories.Xor
-
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Normalization.Equations
+open Tamalean.Spec.Equations
 
 /-- The two symbols of xor: the binary `xor` and its unit `zero`, a 0-ary function symbol.  A
 model names them in its xor builtin (`Model.Builtin.xor`). -/
@@ -34,4 +32,4 @@ def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
 def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   AC.equations S.xor ++ eqsWithoutAC S
 
-end Tamalean.Theories.Xor
+end Tamalean.Spec.Theories.Xor

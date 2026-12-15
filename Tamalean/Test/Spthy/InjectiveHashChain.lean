@@ -30,6 +30,8 @@ at 26, chasing `Loop` back through `Check`; the other four are proved there too.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Spthy
 
 tamarin_theory_file "spthy/minimal_hashchain.spthy"

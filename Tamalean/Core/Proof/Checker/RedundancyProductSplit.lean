@@ -42,6 +42,8 @@ The construction rules keep the split by themselves (`GroupSplit.need_of_step`),
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry

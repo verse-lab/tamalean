@@ -34,6 +34,8 @@ the edge's position, or the loop step that renews `St(u)`).
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Spthy
 
 tamarin_theory_file "spthy/injective_last.spthy"

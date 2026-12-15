@@ -48,6 +48,8 @@ in the engine, below the carrier, and a theory's table is in the theory's librar
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 variable {TSig : GTermSignature}

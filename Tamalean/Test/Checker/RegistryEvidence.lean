@@ -48,6 +48,8 @@ they are read (`RegistryEvidence.ofChecks`).  What is checked here:
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Checker.RegistryEvidence
 
 open Lean Meta

@@ -22,6 +22,8 @@ reports an action of a lemma used with another arity than in the rules (`factUsa
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Frontend.DSLArities
 
 open Tamalean.Core Tamalean.Test.Spthy.MinimalExample

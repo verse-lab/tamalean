@@ -50,10 +50,12 @@ since it needs neither of the two new ones.
 
 public section
 
-namespace Tamalean.Core
+open Tamalean.Spec
 
+namespace Tamalean.Spec
+
+open Tamalean.Core
 open GuardedInvariance
-
 variable {Sig : GProtocolSignature}
 
 /-! ## The concrete terms of a formula -/
@@ -112,6 +114,13 @@ formula to keep its value (`TraceFormula.evalT_congr_renaming`). -/
   | .neg φ | .allM _ _ φ | .exM _ _ φ | .allT _ φ | .exT _ φ => φ.concretes
   | .and φ ψ | .or φ ψ | .imp φ ψ => φ.concretes ++ ψ.concretes
 
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+open GuardedInvariance
+variable {Sig : GProtocolSignature}
+
 /-! ## The conditions on the negation normal form -/
 
 namespace NNFFormula
@@ -131,6 +140,14 @@ def quantifiesPub : NNFFormula Sig → Bool
   | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => b.concretes
 
 end NNFFormula
+
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+open GuardedInvariance
+variable {Sig : GProtocolSignature}
 
 namespace TraceFormula
 
@@ -180,6 +197,13 @@ stuck-invariant lemma is a witness of a stuck-invariant formula. -/
   simp only [stuckInvariantB, bridgeableB_neg, constructorOnly, quantifiesPub]
 
 end TraceFormula
+
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+open GuardedInvariance
+variable {Sig : GProtocolSignature}
 
 /-! ## Renamings of normal forms -/
 
@@ -622,6 +646,14 @@ theorem evalT_congr_renaming (β : NormalRenaming T) {dt' : GDetailedTrace Sig}
 
 end NNFFormula
 
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+open GuardedInvariance
+variable {Sig : GProtocolSignature}
+
 /-- **A stuck-invariant formula has the same value on two traces whose labels correspond under a
 renaming of normal forms.**  The labels are compared once `KU` actions and silent steps are dropped
 (`kuFreeLabels`), and the renaming has to fix the normal forms of the formula's concrete terms. The
@@ -651,4 +683,4 @@ theorem TraceFormula.evalT_congr_renaming {φ : TraceFormula Sig} (hφ : φ.stuc
   · simp [hC.1] at hx
   · simp [hC.2] at hj
 
-end Tamalean.Core
+end Tamalean.Spec

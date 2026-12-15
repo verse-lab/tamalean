@@ -40,6 +40,8 @@ The code is in `ImpossibleChain.lean`.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 open Refutation.Checker DeconstructionFirst

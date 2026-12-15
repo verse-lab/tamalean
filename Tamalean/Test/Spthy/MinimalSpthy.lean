@@ -21,6 +21,8 @@ and the exists-trace lemma `executable` by a trace `certify` builds.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Spthy
 
 tamarin_theory_file "../../../minimal.spthy"

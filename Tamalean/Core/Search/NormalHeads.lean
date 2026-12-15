@@ -51,6 +51,8 @@ goal's (`SourceEntry.headsKept_of_checks`), by its certificate, for every table 
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker

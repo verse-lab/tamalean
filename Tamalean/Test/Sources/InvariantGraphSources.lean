@@ -41,6 +41,7 @@ meta import Tamalean.Theories
 public section
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Spec
 
 namespace Tamalean.Test.Sources.InvariantGraphSources
 

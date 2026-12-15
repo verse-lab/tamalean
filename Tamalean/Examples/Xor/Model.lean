@@ -74,6 +74,8 @@ All are lexical or forced by the frontend.  None changes a rule, an equation or 
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Examples.Xor
 
 open Tamalean.Core.Frontend

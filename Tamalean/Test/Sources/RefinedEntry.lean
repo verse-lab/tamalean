@@ -50,6 +50,7 @@ criteria have normal deduction, so that the chains of an entry end:
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
   Tamalean.Core.Refutation.Search
 open Tamalean.Examples.DH Tamalean.Examples.DH.Dh
+open Tamalean.Spec
 
 namespace Tamalean.Test.Sources.RefinedEntry
 

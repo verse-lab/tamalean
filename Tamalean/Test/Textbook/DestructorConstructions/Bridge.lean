@@ -50,6 +50,8 @@ destructors, exactly when it holds against the registry's attacker, for a model 
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Textbook.DestructorConstructions.Bridge
 
 open Tamalean.Core Tamalean.Examples.Minimal

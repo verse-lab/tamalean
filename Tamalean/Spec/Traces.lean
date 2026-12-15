@@ -2,26 +2,26 @@ module
 
 public import Mathlib.Data.Multiset.Filter
 public import Mathlib.Data.Set.Basic
-public import Tamalean.Spec.Syntax.Rule
-public import Tamalean.Spec.Syntax.Formula
-public import Tamalean.Spec.Syntax.Equations
-public import Tamalean.Spec.Syntax.Proofs.Equations
+public import Tamalean.Spec.Model.Rule
+public import Tamalean.Spec.Model.Formula
+public import Tamalean.Spec.Model.Equations
+public import Tamalean.Spec.Model.Proofs.Equations
 
 /-!
 # Traces modulo the equations
 
 The states, steps and traces of a list of rules over the facts and actions modulo a theory's
 equations (`QState`, `QStep`, `QTransition`, `QTraces`; the classes `QFact` and `QAction`
-are in `Tamalean/Spec/Syntax/Equations.lean`), the condition that every fresh name is drawn once
+are in `Tamalean/Spec/Model/Equations.lean`), the condition that every fresh name is drawn once
 (`QTrace.FreshUniqueE`), and the value of a trace formula on a trace
 (`TraceFormula.evalE`).
 -/
 
 @[expose] public section
 
-namespace Tamalean.Core
+namespace Tamalean.Spec
 
-open Normalization
+open Tamalean.Spec
 
 /-- Persistence of a fact class: read off any representative. -/
 def QFact.isPersistent {Sig : GProtocolSignature} {E : Equations Sig.toGTermSignature} :
@@ -169,4 +169,4 @@ def TraceFormula.evalE {Sig : GProtocolSignature} (E : Equations Sig.toGTermSign
   | .allT i ψ, tv, iv => ∀ k, ψ.evalE E t tv (iv.set i k)
   | .exT i ψ, tv, iv => ∃ k, ψ.evalE E t tv (iv.set i k)
 
-end Tamalean.Core
+end Tamalean.Spec

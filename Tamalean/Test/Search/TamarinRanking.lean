@@ -102,6 +102,7 @@ variable until it splits the rule's variants; none of the eight plans changes.
 -/
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Spec
 
 namespace Tamalean.Test.Search.TamarinRanking
 

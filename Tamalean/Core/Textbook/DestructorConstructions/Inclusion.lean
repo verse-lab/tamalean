@@ -31,6 +31,8 @@ of formulas only, and are not proved here.
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}
@@ -67,6 +69,17 @@ theorem GRuleRegistry.DetailedTraces.mono_rules
   let ⟨s, hs⟩ := h
   ⟨s, hs.mono_rules hrules htheory⟩
 
+end Mono
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
+section Mono
+variable {registry registry' : GRuleRegistry Sig}
+    [RegistryCarrier registry] [RegistryCarrier registry']
+
 /-- A formula that holds on every trace of a registry with more rules holds on every trace of
 one with fewer, over the same theory. -/
 theorem TraceFormula.Holds.mono_rules (hrules : ∀ lr ∈ registry.rules, lr ∈ registry'.rules)
@@ -84,12 +97,22 @@ theorem TraceFormula.Sat.mono_rules (hrules : ∀ lr ∈ registry.rules, lr ∈ 
   exact ⟨dt, htr.mono_rules hrules htheory, hfu, by rwa [htheory]⟩
 
 end Mono
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
 
 /-! ## The same modulo the equations -/
 
-section MonoE
+end Tamalean.Core
 
-variable {rules rules' : List (GLawfulProtocolRule Sig)} {E : Normalization.Equations Sig.toGTermSignature}
+namespace Tamalean.Spec
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
+section MonoE
+variable {rules rules' : List (GLawfulProtocolRule Sig)} {E : Equations Sig.toGTermSignature}
 
 theorem QTransition.mono_rules (hrules : ∀ lr ∈ rules, lr ∈ rules') {s s' : QState E}
     {ra : QStep Sig} (h : QTransition rules E s ra s') : QTransition rules' E s ra s' := by
@@ -108,6 +131,26 @@ theorem QTraces.mono_rules (hrules : ∀ lr ∈ rules, lr ∈ rules')
   let ⟨s, hs⟩ := h
   ⟨s, hs.mono_rules hrules⟩
 
+end MonoE
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+section MonoE
+
+variable {rules rules' : List (GLawfulProtocolRule Sig)} {E : Equations Sig.toGTermSignature}
+
+end MonoE
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
+section MonoE
+variable {rules rules' : List (GLawfulProtocolRule Sig)} {E : Equations Sig.toGTermSignature}
+
 theorem TraceFormula.HoldsE.mono_rules (hrules : ∀ lr ∈ rules, lr ∈ rules')
     {φ : TraceFormula Sig} (h : φ.HoldsE rules' E) : φ.HoldsE rules E :=
   fun dt htr hfu => h dt (htr.mono_rules hrules) hfu
@@ -118,6 +161,11 @@ theorem TraceFormula.SatE.mono_rules (hrules : ∀ lr ∈ rules, lr ∈ rules')
   ⟨dt, htr.mono_rules hrules, hfu, hφ⟩
 
 end MonoE
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
 
 /-! ## The registry with destructor constructions -/
 
@@ -129,6 +177,16 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 theorem GRuleRegistry.DetailedTraces.withDestructorConstructions {dt : GDetailedTrace Sig}
     (h : registry.DetailedTraces dt) : registry.withDestructorConstructions.DetailedTraces dt :=
   h.mono_rules (fun _ => registry.mem_withDestructorConstructions) rfl
+
+end Full
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
+section Full
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- A lemma that holds on every trace of the registry with destructor constructions holds on every
 trace of the registry. -/
@@ -145,6 +203,16 @@ theorem TraceFormula.sat_withDestructorConstructions_of_sat {φ : TraceFormula S
 theorem TraceFormula.not_holds_withDestructorConstructions_of_not_holds {φ : TraceFormula Sig}
     (h : ¬ φ.Holds registry) : ¬ φ.Holds registry.withDestructorConstructions :=
   fun h' => h (TraceFormula.holds_of_holds_withDestructorConstructions h')
+
+end Full
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
+section Full
+
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 namespace ModuloTheory
 

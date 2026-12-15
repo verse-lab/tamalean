@@ -22,6 +22,8 @@ time point and lemma.  Its theory is the namespace `«5G_Digits»`, its rule `5G
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Spthy
 
 tamarin_theory_file "spthy/digit_name.spthy"

@@ -34,6 +34,8 @@ xor's (`⊕`), which the kernel decides.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Theories.Xor
 
 open Tamalean.Core Tamalean.Core.Normalization

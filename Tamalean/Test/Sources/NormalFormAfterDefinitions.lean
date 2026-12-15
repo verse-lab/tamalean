@@ -45,6 +45,7 @@ key and one shared key, by the kernel:
 @[expose] public section
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Spec
 
 namespace Tamalean.Test.Sources.NormalFormAfterDefinitions
 

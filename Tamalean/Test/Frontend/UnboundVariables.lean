@@ -25,6 +25,8 @@ variable takes any value of its sort.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Frontend.UnboundVariables
 
 open Tamalean.Core

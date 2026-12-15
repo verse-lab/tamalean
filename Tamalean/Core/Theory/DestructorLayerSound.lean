@@ -19,6 +19,8 @@ about is in `DestructorLayer.lean`.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 open Normalization

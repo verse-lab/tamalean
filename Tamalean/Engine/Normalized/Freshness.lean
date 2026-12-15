@@ -18,6 +18,8 @@ decides the property (`frFromFresh_of_B`) is proved here, since the registry's e
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}
@@ -49,11 +51,24 @@ def GRuleRegistry.frFromFresh (registry : GRuleRegistry Sig) [RegistryCarrier re
         lr.rule.conclusions = [GFactPattern.Fr p] ∧
           GTermCondition.isFresh p ∈ lr.rule.sideConditions
 
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
+
 /-- The shape `frFromFresh` requires of a rule concluding `Fr p` or logging `Fresh p`. -/
 def GProtocolRule.isFrShapeB (rule : GProtocolRule Sig) (p : Sig.GTermPattern) : Bool :=
   rule.premises.isEmpty && decide (rule.actions = [GActionPattern.Fresh p]) &&
     decide (rule.conclusions = [GFactPattern.Fr p]) &&
       decide (GTermCondition.isFresh p ∈ rule.sideConditions)
+
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
 
 /-- Decidable form of `frFromFresh`, checkable by `decide` on a concrete
 registry (vacuous on protocol rules, holds for the attacker rules). -/

@@ -15,6 +15,8 @@ by step when each step's needs are logged before it (`KUBefore.snoc`).
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}

@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Spec.Syntax.Rule
-public import Tamalean.Spec.Syntax.Theories.Multiset
-public import Tamalean.Spec.Syntax.Proofs.Attacker
+public import Tamalean.Spec.Model.Rule
+public import Tamalean.Spec.Model.Theories.Multiset
+public import Tamalean.Spec.Model.Proofs.Attacker
 
 /-!
 # Attacker rules
@@ -19,7 +19,7 @@ generation of fresh names; we count the rule among the attacker's rules (`Textbo
 
 @[expose] public section
 
-namespace Tamalean.Core
+namespace Tamalean.Spec
 
 namespace AttackerRules
 
@@ -149,4 +149,4 @@ def rules (Sig : GProtocolSignature)
 
 end TextbookAttacker
 
-end Tamalean.Core
+end Tamalean.Spec

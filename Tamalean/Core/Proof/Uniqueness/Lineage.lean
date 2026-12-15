@@ -22,6 +22,8 @@ the chain) is the next step, sharing machinery with the action→premise bridge.
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}

@@ -13,6 +13,8 @@ rules, symbol by symbol.
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Frontend.MinimalPSKSmoke
 
 open Tamalean.Core Tamalean.Core.Frontend Tamalean.Examples.Minimal

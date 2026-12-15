@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Spec.Syntax.Theories.AC
+public import Tamalean.Spec.Model.Theories.AC
 
 /-!
 # The equations of multisets
@@ -11,9 +11,7 @@ The symbol of the theory, multiset union (`Theories.Multiset.Symbols`), and its 
 
 @[expose] public section
 
-namespace Tamalean.Theories.Multiset
-
-open Tamalean.Core Tamalean.Core.Normalization
+namespace Tamalean.Spec.Theories.Multiset
 
 /-- The symbol of the multiset theory, the union `mun`, and its arity (`by rfl` at a concrete
 signature).  Called `Symbols` as every theory's (`DHGroup.Symbols`), though this theory has one.
@@ -29,4 +27,4 @@ structure Symbols (TSig : GTermSignature) where
 def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   AC.equations S.mun
 
-end Tamalean.Theories.Multiset
+end Tamalean.Spec.Theories.Multiset

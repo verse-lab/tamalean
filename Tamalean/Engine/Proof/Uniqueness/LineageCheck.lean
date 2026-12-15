@@ -16,6 +16,8 @@ and constructor-only rules (`GRuleRegistry.groundedB`).  The proofs about these 
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}

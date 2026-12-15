@@ -60,6 +60,8 @@ transparent or an application of a symbol outside the gate.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 variable {Sig : GProtocolSignature}
@@ -106,6 +108,13 @@ theorem DeconstructionFirst.of_coerced {transparent : Sig.GTerm → Bool}
     DeconstructionFirst transparent argwise dt :=
   List.Pairwise.imp (fun ⟨h₁, h₂⟩ => ⟨h₁, fun t ha hb => (h₂ t ha hb).imp_right .inl⟩) h
 
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+variable {Sig : GProtocolSignature}
+
 /-- The term of a `KU` fact. -/
 def GFact.kuTerm? : GFact Sig → Option Sig.GTerm
   | .KU t => some t
@@ -123,6 +132,12 @@ theorem GFact.kuTerm?_eq_some {f : GFact Sig} {t : Sig.GTerm} :
 theorem GFact.kdTerm?_eq_some {f : GFact Sig} {t : Sig.GTerm} :
     f.kdTerm? = some t ↔ f = .KD t := by
   cases f <;> simp [GFact.kdTerm?]
+
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+variable {Sig : GProtocolSignature}
 
 /-- The criterion for one pair, with its quantifiers bounded by the steps' conclusions. -/
 theorem deconstructionFirstPair_iff (transparent : Sig.GTerm → Bool) (argwise : Sig.FunSym → Bool)

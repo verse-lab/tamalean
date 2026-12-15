@@ -39,6 +39,8 @@ over Diffie–Hellman with a hash, and of one over xor:
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Search.GroupConflict
 
 open Tamalean.Core.Frontend

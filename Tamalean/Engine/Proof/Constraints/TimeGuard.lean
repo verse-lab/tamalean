@@ -36,6 +36,8 @@ the instantiation of a universal reads, is proved in `TimeGuardSound.lean`.
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core

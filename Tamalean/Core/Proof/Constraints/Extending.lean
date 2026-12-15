@@ -29,6 +29,8 @@ corollary: a case in the extending form is realized (`CaseExtends.realized`,
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core

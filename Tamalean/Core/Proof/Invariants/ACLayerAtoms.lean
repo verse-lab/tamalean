@@ -31,6 +31,8 @@ its premise.
 
 public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core.AC
 
 open Tamalean.Core.Normalization

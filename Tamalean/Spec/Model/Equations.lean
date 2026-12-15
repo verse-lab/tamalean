@@ -1,12 +1,12 @@
 module
 
-public import Tamalean.Spec.Syntax.Pattern
+public import Tamalean.Spec.Model.Pattern
 
 /-!
 # Equations and equality modulo equations
 
-A theory's equations (`Normalization.Equations`): a list of pairs of term patterns.  Two terms are
-equal modulo the equations (`Normalization.EquationalEq`) when they are related by the smallest
+A theory's equations (`Equations`): a list of pairs of term patterns.  Two terms are
+equal modulo the equations (`EquationalEq`) when they are related by the smallest
 congruence that contains every instance of every equation.
 
 ## Facts and actions equal modulo the equations
@@ -18,7 +18,7 @@ actions modulo `E` (`QFact`, `QAction`).
 
 @[expose] public section
 
-namespace Tamalean.Core.Normalization
+namespace Tamalean.Spec
 
 /-! ## Equational theories and their closure -/
 
@@ -64,12 +64,6 @@ inductive EquationalEqList {TSig : GTermSignature} (E : Equations TSig) :
 
 end
 
-end Tamalean.Core.Normalization
-
-namespace Tamalean.Core
-
-open Normalization
-
 /-- Two facts are equal modulo `E`: they have the same head (built-in constructor, or the
 same protocol fact symbol) and pairwise `E`-equal arguments. -/
 inductive GFact.EqModE {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature) :
@@ -103,4 +97,4 @@ abbrev QFact {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature) : T
 abbrev QAction {Sig : GProtocolSignature} (E : Equations Sig.toGTermSignature) : Type :=
   Quot (GAction.EqModE (Sig := Sig) E)
 
-end Tamalean.Core
+end Tamalean.Spec

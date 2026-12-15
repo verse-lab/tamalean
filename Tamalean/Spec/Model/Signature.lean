@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Spec.Syntax.Term
+public import Tamalean.Spec.Model.Term
 
 /-!
 # Protocol signatures, facts and actions
@@ -11,7 +11,7 @@ facts (`GFact`) with their persistence, and its actions (`GAction`).
 
 @[expose] public section
 
-namespace Tamalean.Core
+namespace Tamalean.Spec
 
 /-- Vocabulary for actions, which is the sole dependency of a protocol's
 observable trace. -/
@@ -51,7 +51,7 @@ instance (Sig : GActionSignature) : DecidableEq Sig.ActionSym := Sig.deqAction
 /-- The terms over a signature, `Sig.GTerm`: dot notation finds it for a term, an action and a
 protocol signature alike. -/
 abbrev GTermSignature.GTerm (TSig : GTermSignature) : Type :=
-  Tamalean.Core.GTerm TSig
+  Tamalean.Spec.GTerm TSig
 
 /-- A fact over a protocol signature: framework built-ins plus the protocol's
 state facts. -/
@@ -81,4 +81,4 @@ inductive GAction (Sig : GActionSignature) where
   | KU : Sig.GTerm → GAction Sig
   | ProtoAction : (a : Sig.ActionSym) → (args : List Sig.GTerm) → GAction Sig
 
-end Tamalean.Core
+end Tamalean.Spec

@@ -25,6 +25,8 @@ checked here, by the kernel:
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Test.Redundancy.ForbiddenExp
 
 open Tamalean.Core Tamalean.Core.Frontend Tamalean.Theories.DHGroup

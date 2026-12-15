@@ -64,6 +64,8 @@ stuck destructor application `fst('c')`, and no construction rule builds `fst('c
 
 @[expose] public section
 
+open Tamalean.Spec
+
 namespace Tamalean.Core
 
 open Normalization
@@ -121,6 +123,14 @@ end GTheory
 
 /-! ## A union, element by element -/
 
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+open Normalization
+variable {TSig : GTermSignature} {Sig : GProtocolSignature}
+
 /-- A subterm of a term without fresh names has none. -/
 theorem GTerm.freshFree_of_subterm {TSig : GTermSignature} {u t : GTerm TSig}
     (hsub : u.IsSubterm t) (ht : t.freshFree = true) : u.freshFree = true := by
@@ -130,6 +140,13 @@ theorem GTerm.freshFree_of_subterm {TSig : GTermSignature} {u t : GTerm TSig}
       refine ih ?_
       rw [GTerm.freshFree_func, List.all_eq_true] at ht
       exact ht a ha
+
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+open Normalization
+variable {TSig : GTermSignature} {Sig : GProtocolSignature}
 
 /-- **A term is the comb of its elements**: what holds of every element of `t` at `u` (`AC.bag`)
 holds of `t`, for a property that holds of an application of `u` to two terms that have it. -/
@@ -185,6 +202,14 @@ theorem constructible_func {a b : Sig.GTerm} (ha : a.constructorOnly = true ∧ 
 end GTheory.UnionGate
 
 /-! ## The metavariables a pattern keeps -/
+
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+open Normalization
+variable {TSig : GTermSignature} {Sig : GProtocolSignature}
 
 namespace GTermPattern
 
@@ -443,6 +468,13 @@ theorem coveredBy_func (keep : GTermPattern TSig → Bool) (f : TSig.FunSym)
 
 end GTermPattern
 
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+open Normalization
+variable {TSig : GTermSignature} {Sig : GProtocolSignature}
+
 /-! ## The construction laws -/
 
 namespace GTheory
@@ -602,6 +634,14 @@ end Layer
 
 /-! ## Reachable terms are constructible -/
 
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+open Normalization
+variable {TSig : GTermSignature} {Sig : GProtocolSignature}
+
 namespace GProtocolRule
 
 /-- A subterm the rule's premises keep, or a metavariable of a `~`/`$` side condition. -/
@@ -634,12 +674,27 @@ theorem argwiseKept_cases {argwise : Sig.FunSym → Bool} {r : GProtocolRule Sig
 
 end GProtocolRule
 
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+open Normalization
+variable {TSig : GTermSignature} {Sig : GProtocolSignature}
+
 /-- **Every rule of the registry has the metavariables of its conclusions in subterms its premises
 keep** (`GProtocolRule.argwiseGrounded`, at the carrier's gate, and through its union `union` if
 it has one: `GTheory.keptAt`). -/
 def GRuleRegistry.argwiseGroundedB (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (union : Option Sig.FunSym := none) : Bool :=
   registry.rules.all fun lr => lr.rule.argwiseGrounded (registry.theory.keptAt union)
+
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+open Normalization
+variable {TSig : GTermSignature} {Sig : GProtocolSignature}
 
 /-- A term the attacker's construction rules build: destructor-free and well-formed. -/
 abbrev GTerm.Constructible (t : GTerm TSig) : Prop := t.constructorOnly = true ∧ t.wellFormed = true
@@ -657,6 +712,13 @@ theorem GTerm.constructible_func {f : Sig.FunSym} {args : List Sig.GTerm}
     exact ⟨by simpa using hf, fun a ha => (h a ha).1⟩
   · rw [GTerm.wellFormed_func, Bool.and_eq_true, List.all_eq_true, beq_iff_eq]
     exact ⟨hlen, fun a ha => (h a ha).2⟩
+
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+open Normalization
+variable {TSig : GTermSignature} {Sig : GProtocolSignature}
 
 /-- **A carrier that never invents a fresh name keeps a term without one without one**
 (`NormFreshSubterm`). -/
@@ -767,6 +829,14 @@ theorem RTheory.withDestructors_constructionLaws_union (R : RTheory Sig.toGTermS
     obtain ⟨h1, h2, -⟩ := DestructorRules.rhsConstructorB_spec hrhs hr hf τ
     exact .inr ⟨h1, h2⟩
 
+end Tamalean.Core
+
+namespace Tamalean.Spec
+
+open Tamalean.Core
+open Normalization
+variable {TSig : GTermSignature} {Sig : GProtocolSignature}
+
 /-- **A destructor-free, well-formed pattern covered by subterms with constructible normal forms
 has a constructible normal form**, under a carrier with the construction laws.  Normalizing an
 application normalizes its arguments first (`GTheory.normFunc_congr`), and the laws keep the
@@ -807,6 +877,13 @@ theorem GTermPattern.coveredBy_constructible {T : GTheory Sig} (hlaws : T.Constr
         refine ⟨beq_self_eq_true _, fun b hb => ?_⟩
         obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hb
         exact (hargs a ha).2
+
+end Tamalean.Spec
+
+namespace Tamalean.Core
+
+open Normalization
+variable {TSig : GTermSignature} {Sig : GProtocolSignature}
 
 /-- Every term of every fact of the state is constructible. -/
 def GState.Constructible (s : GState Sig) : Prop := ∀ f ∈ s, ∀ t ∈ f.terms, t.Constructible
