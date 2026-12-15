@@ -39,7 +39,7 @@ meta import Tamalean.Theories
 * `ifdef_after_lemma.spthy` — an `#ifdef … #else … #endif` right after a lemma, its flag not
   defined; `ifdef_after_lemma_defined.spthy` is the same file with `#define` for the flag;
 * `annotations.spthy` — Tamarin's fact annotations `[+]` and `[-]`, which order its proof
-  search: the reader skips them, with an info message that no ranking here reads them;
+  search: the reader skips them, with an info message that the search does not follow them;
 * `err_*.spthy` — constructs the core cannot represent, and what Tamarin rejects.  Each error
   names the construct and the file position.  Two of them have a quoted name with a newline and
   with a prime, which no quoted name can contain.
@@ -496,7 +496,7 @@ meta def commandError (src : String) : Lean.Elab.Command.CommandElabM String := 
 /-! ## Fact annotations -/
 
 /--
-info: spthy/annotations.spthy:9:27: tamarin_theory_file: the guidance the model gives Tamarin's proof search (2 marks `[+]`/`[-]`) is read and checked, not used: no ranking here reads it, `tamarinSmart` included, and `certify` ranks by its `ranked_by` clause or by the model's `DefaultHeuristic`, so a search on this model is not at equal guidance with Tamarin's
+info: spthy/annotations.spthy:9:27: tamarin_theory_file: the search does not follow Tamarin's search guidance, which the reader skips (`heuristic:`, `tactic:`, `heuristic=…` and the marks `[+]`, `[-]`): `certify` ranks by its `ranked_by` clause or by the model's `DefaultHeuristic`, so a search on this model is not at equal guidance with Tamarin's
 -/
 #guard_msgs in
 tamarin_theory_file "spthy/annotations.spthy"

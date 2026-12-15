@@ -1,9 +1,9 @@
 /*
-  The guidance a model gives Tamarin's proof search, which `tamarin_theory_file` reads and checks,
-  and does not use (Tamalean/Test/Spthy/Guidance.lean): a `heuristic:` line; a `tactic:` block,
-  whose tests take strings with a lone quote and a `//`, which are no public name and no comment
-  there; the lemma attributes `heuristic=…` (an oracle with its path, a tactic, two letters); and
-  fact marks `[+]` and `[-]` on a premise, an action, a conclusion and an action atom of a lemma.
+  The guidance a model gives Tamarin's proof search, which `tamarin_theory_file` skips
+  (Tamalean/Test/Spthy/Guidance.lean): a `heuristic:` line; a `tactic:` block, whose tests take
+  strings with a lone quote and a `//`, which are no public name and no comment there; the lemma
+  attributes `heuristic=…` (an oracle with its path, a tactic, two letters); and fact marks `[+]`
+  and `[-]` on a premise, an action, a conclusion and an action atom of a lemma.
 */
 theory SpthyGuidance
 begin

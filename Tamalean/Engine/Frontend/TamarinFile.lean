@@ -137,11 +137,11 @@ What has no meaning for the model is accepted and skipped: the proof script afte
 the files `tamarin-prover` saves), the fact annotation `[no_precomp]`, and the rule attributes
 `color`/`colour` and `no_derivcheck`; `reuse`, `sources` and `hide_lemma=…` decide which lemmas a
 proof reuses (see "Reused lemmas" below), and `use_induction` is kept for `certify_theory`.
-The guidance a model gives Tamarin's proof search is read and checked as Tamarin reads it, and not
-used: the `heuristic:` line, the `tactic:` blocks, a lemma's `heuristic=…` and the fact marks `[+]`
-and `[-]`.  No ranking here reads it, `tamarinSmart` included, so an info message says that a
-search on the model is not at equal guidance with Tamarin's.  An unknown ranking letter is an
-error, as in Tamarin.
+The guidance a model gives Tamarin's proof search is skipped, as a comment is: the `heuristic:`
+line, the `tactic:` blocks, a lemma's `heuristic=…` and the fact marks `[+]` and `[-]`.  The reader
+only finds where each ends (see "The guidance a model gives Tamarin's search" below) and checks
+nothing of it.  No ranking here reads it, `tamarinSmart` included, so an info message at the
+first one says that the search does not follow Tamarin's search guidance.
 
 Lemma formulas follow Tamarin's formula parser: `All`/`∀`, `Ex`/`∃` (a block of binders `x`
 and `#i` ending in `.`, extending as far right as possible), `not`/`¬` on an atom, a
@@ -209,8 +209,8 @@ open Lean Lean.Elab Lean.Elab.Command Tamalean.Core.Frontend
 /-- The kinds of token of Tamarin's concrete syntax. -/
 inductive TokKind where
   | ident | quoted | str | num | sym | text | eof
-  /-- an item of the guidance a model gives Tamarin's search, read whole (`guidanceAt?`): `val`
-  is `heuristic:`, `heuristic=` (a lemma's attribute) or `tactic:` -/
+  /-- a `heuristic:` line or a `tactic:` block, guidance for Tamarin's search, skipped whole
+  (`guidanceEnd?`): `val` is `heuristic:` or `tactic:`, and nothing of the rest is kept -/
   | guidance
   deriving BEq, Inhabited, Repr
 
@@ -321,182 +321,63 @@ def identAt (cs : Array Char) (stop i : Nat) : Bool :=
 
 /-! ### The guidance a model gives Tamarin's search
 
-Tamarin reads a `heuristic:` line, a lemma's attribute `heuristic=…` and a `tactic:` block
-character by character (`heuristic` and `goalRanking`,
-`lib/theory/src/Theory/Text/Parser/Signature.hs`; `tactic`,
-`lib/theory/src/Theory/Text/Parser/Tactics.hs`): rankings are separated by spaces only, an
-oracle's path and a tactic's name stay on the line of their ranking, and the strings a tactic's
-tests take are raw, their characters up to the next `"`, with no comment or public name inside.
-So the lexer reads such an item whole, as one token of kind `guidance` (`guidanceAt?`), and checks
-it with Tamarin's grammar (`scanRankings`, `scanTactic`).  The reader keeps nothing of it. -/
+A `heuristic:` line and a `tactic:` block guide Tamarin's proof search, and nothing here reads
+them.  The lexer skips each whole, as it skips a comment: it finds where it ends (`guidanceEnd?`)
+and checks nothing else.  In its place it leaves one token of kind `guidance`, which the parser
+skips between items.  So a `tactic:` block in a branch of `#ifdef` that the preprocessor drops is
+dropped with that branch, and the info message about the model's guidance is at the first piece
+the reader reads.  A lemma's `heuristic=…` and the fact marks `[+]` and `[-]` are skipped by the
+parser (`pLemmaAttrs`, `skipFactAnnotation`). -/
 
-/-- The letters of Tamarin's built-in rankings (`goalRankingIdentifiers`,
-`lib/theory/src/Theory/Constraint/System.hs`); `o` and `O` are its oracles. -/
-def rankingLetters : List Char := ['s', 'S', 'p', 'P', 'c', 'C', 'i', 'I']
-
-/-- The offset after the spaces from `i` on: only `' '`, as Tamarin's `skipMany (char ' ')`. -/
-def skipSpaces (cs : Array Char) (i : Nat) : Nat := scanWhile cs cs.size (· == ' ') i
-
-/-- Tamarin's white space from `i` on, comments included, over the whole file. -/
-def blanks (cs : Array Char) (i : Nat) : Nat := blanksEnd cs cs.size i
-
-/-- The characters of `cs` from `i` to `j` (exclusive). -/
-def sliceOf (cs : Array Char) (i j : Nat) : String := String.ofList (cs.extract i j).toList
-
-/-- **The rankings from offset `i` on**, one or more, as Tamarin's `many1 goalRanking` reads them:
-`o` or `O`, an oracle, with its path `"…"` if one follows on the same line; `{name}`, a tactic of
-the model; a run of letters, each a ranking (an `o` among them an oracle with no path); each
-followed by spaces.  The offset after the last one's spaces; `seen`: a ranking is read already. -/
-partial def scanRankings (cs : Array Char) (i : Nat) (seen : Bool := false) :
-    Except ReadError Nat :=
-  let expected := "a ranking of Tamarin's proof search: `s`, `S`, `o`, `O`, `p`, `P`, `c`, `C`, \
-    `i`, `I`, or a tactic `{name}`"
-  if i < cs.size && (cs[i]! == 'o' || cs[i]! == 'O') then
-    let j := skipSpaces cs (i + 1)
-    if j < cs.size && cs[j]! == '"' then
-      let k := scanWhile cs cs.size (fun d => d != '"' && d != '\n' && d != '\r') (j + 1)
-      if k < cs.size && cs[k]! == '"' && k > j + 1 then scanRankings cs (skipSpaces cs (k + 1)) true
-      else .error (j, "an oracle's path is a non-empty `\"…\"` on the line of its ranking")
-    else scanRankings cs j true
-  else if i < cs.size && cs[i]! == '{' then
-    let j := skipSpaces cs (i + 1)
-    let k := scanWhile cs cs.size (fun d => !"\"\n\r{}".contains d) j
-    if k < cs.size && cs[k]! == '}' && k > j then scanRankings cs (skipSpaces cs (k + 1)) true
-    else .error (i, "a tactic in a ranking is `{name}`, its name on the line of the ranking")
-  else if i < cs.size && cs[i]!.isAlpha then
-    let j := scanWhile cs cs.size Char.isAlpha i
-    let run := (cs.extract i j).toList
-    match run.zipIdx.find? (fun (c, _) => !(c == 'o' || c == 'O' || rankingLetters.contains c)) with
-    | some (c, k) => .error (i + k, s!"unknown ranking `{c}`: expected {expected}")
-    | none => scanRankings cs (skipSpaces cs j) true
-  else if seen then .ok i
-  else .error (i, s!"expected {expected}")
-
-/-- The end of an identifier at offset `i`, as Tamarin reads one (a letter or digit, then letters,
-digits and `_`); `i` where none starts there. -/
-def identEndAt (cs : Array Char) (i : Nat) : Nat :=
-  if i < cs.size && cs[i]!.isAlphanum then scanWhile cs cs.size isIdRest (i + 1) else i
-
-/-- The word `w` at offset `i`, a whole identifier. -/
-def wordAt (cs : Array Char) (i : Nat) (w : String) : Bool :=
-  spellsAt cs i w && !(i + w.length < cs.size && isIdRest cs[i + w.length]!)
-
-/-- **A test of a tactic** after offset `i`: `not` or `¬` at most once, a function's name and one
-or more strings `"…"`, each raw up to the next `"` (`negation`, `function`, `functionValue`).  The
-offset after its last string; `none` where no test starts there. -/
-def scanTest (cs : Array Char) (i : Nat) : Except ReadError (Option Nat) := do
-  let i := blanks cs i
-  let (j, neg) :=
-    if wordAt cs i "not" then (blanks cs (i + 3), true)
-    else if i < cs.size && cs[i]! == '¬' then (blanks cs (i + 1), true)
-    else (i, false)
-  let e := identEndAt cs j
-  let q := blanks cs e
-  unless e > j && q < cs.size && cs[q]! == '"' do
-    if neg then throw (j, "expected a test after `not`: a function and its strings, as \
-      `regex \"…\"`")
-    return none
-  let mut k := q
-  let mut stop := q
-  while k < cs.size && cs[k]! == '"' do
-    let close := scanWhile cs cs.size (· != '"') (k + 1)
-    unless close < cs.size do throw (k, "unterminated string `\"…\"` of a tactic's test")
-    stop := close + 1
-    k := blanks cs stop
-  return some stop
-
-/-- **A disjunction of a tactic's tests** after offset `i` (`disjuncts`): conjunctions (`&`, `∧`)
-of tests, joined by `|` or `∨`.  The offset after it; `none` where no test starts there. -/
-def scanDisjunct (cs : Array Char) (i : Nat) : Except ReadError (Option Nat) := do
-  let some e ← scanTest cs i | return none
-  let mut stop := e
-  repeat
-    let k := blanks cs stop
-    if k < cs.size && "&∧|∨".contains cs[k]! then
-      match ← scanTest cs (k + 1) with
-      | some e' => stop := e'
-      | none => throw (k, "expected a test after the connective: a function and its strings, as \
-          `regex \"…\"`")
-    else break
-  return some stop
-
-/-- **A `prio:` or `deprio:` clause** (`kw`) after offset `i`, if one starts there (`prio`,
-`deprio`): its ranking function `{name}`, if any, and one or more disjunctions.  The offset after
-it; `none` where none starts there. -/
-def scanClause (cs : Array Char) (i : Nat) (kw : String) : Except ReadError (Option Nat) := do
-  let i := blanks cs i
-  unless wordAt cs i kw do return none
-  let c := blanks cs (i + kw.length)
-  unless c < cs.size && cs[c]! == ':' do return none
-  let mut k := blanks cs (c + 1)
-  if k < cs.size && cs[k]! == '{' then
-    let n := blanks cs (k + 1)
-    let e := identEndAt cs n
-    let close := blanks cs e
-    unless e > n && close < cs.size && cs[close]! == '}' do
-      throw (k, s!"a ranking function after `{kw}:` is `\{name}`")
-    k := close + 1
-  let mut tests := 0
-  let mut stop := k
-  repeat
-    match ← scanDisjunct cs (blanks cs stop) with
-    | some e =>
-        tests := tests + 1
-        stop := e
-    | none => break
-  if tests == 0 then
-    throw (blanks cs k, s!"expected a test after `{kw}:`: a function and its strings, as \
-      `regex \"…\"`")
-  return some stop
-
-/-- **A `tactic:` block** at offset `i`, its keyword: `tactic: name`, an optional `presort:`
-ranking, then its `prio:` clauses and its `deprio:` clauses, in that order (`tactic`).  The offset
-after it. -/
-def scanTactic (cs : Array Char) (i : Nat) : Except ReadError Nat := do
-  let c := blanks cs (i + "tactic".length)
-  let n := blanks cs (c + 1)
-  let e := identEndAt cs n
-  if e == n then throw (n, "expected the tactic's name after `tactic:`")
-  let mut stop := e
-  let p := blanks cs stop
-  if wordAt cs p "presort" then
-    let c' := blanks cs (p + "presort".length)
-    unless c' < cs.size && cs[c']! == ':' do throw (c', "expected `:` after `presort`")
-    let l := blanks cs (c' + 1)
-    let le := scanWhile cs cs.size Char.isAlpha l
-    let letters := sliceOf cs l le
-    unless letters.length == 1 && rankingLetters.contains (letters.front) do
-      throw (l, "a tactic's `presort:` is one built-in ranking: `s`, `S`, `p`, `P`, `c`, `C`, \
-        `i` or `I`")
-    stop := le
-  for kw in ["prio", "deprio"] do
-    repeat
-      match ← scanClause cs stop kw with
-      | some e => stop := e
-      | none => break
-  return stop
+/-- **The end of a `tactic:` block**, from offset `i` on, what is read of the block so far.  The
+block goes on, past white space and comments, with any of: a string `"…"`, up to the next `"` (a
+test's strings are raw in Tamarin); a ranking function `{…}`; a `:` and the identifier after it,
+if any (the block's name, the ranking after `presort:`, a clause's first test); `&`, `|`, `¬`,
+`∧` or `∨`; `not`; `presort`, `prio` or `deprio` before a `:`; an identifier before a string (a
+test's function).  Anything else starts the next item, and the block ends before it.  These are
+the pieces of Tamarin's `tactic` (`lib/theory/src/Theory/Text/Parser/Tactics.hs`), without its
+checks.  The end needs the strings and the identifiers before them: a regular expression can hold
+a `'`, a `//` or the keyword of an item. -/
+partial def tacticEnd (cs : Array Char) (i : Nat) : Nat :=
+  let k := blanksEnd cs cs.size i
+  -- the offset after the next `c` from `j` on
+  let past (c : Char) (j : Nat) : Nat := min cs.size (scanWhile cs cs.size (· != c) j + 1)
+  if k < cs.size then
+    let c := cs[k]!
+    if c == '"' then tacticEnd cs (past '"' (k + 1))
+    else if c == '{' then tacticEnd cs (past '}' (k + 1))
+    else if c == ':' then
+      let n := blanksEnd cs cs.size (k + 1)
+      tacticEnd cs (if n < cs.size && identAt cs cs.size n
+        then scanWhile cs cs.size isIdRest (n + 1) else k + 1)
+    else if "&|¬∧∨".contains c then tacticEnd cs (k + 1)
+    else if identAt cs cs.size k then
+      let e := scanWhile cs cs.size isIdRest (k + 1)
+      let w := String.ofList (cs.extract k e).toList
+      let n := blanksEnd cs cs.size e
+      let next (d : Char) : Bool := n < cs.size && cs[n]! == d
+      if w == "not" || next '"' || (["presort", "prio", "deprio"].contains w && next ':') then
+        tacticEnd cs e
+      else i
+    else i
+  else i
 
 /-- The identifiers after which the next one names an item (`rule heuristic:` is a rule). -/
 def namingKeywords : List String :=
   ["rule", "lemma", "restriction", "axiom", "theory", "diffLemma", "equivLemma", "diffEquivLemma"]
 
-/-- **A guidance item at the identifier `w`**, from offset `i` to `j` (`lexFrom`): `heuristic`
-followed by `:` (unless the identifier names an item, `rule heuristic:`); `heuristic` followed by
-`=` after `[` or `,`, a lemma's attribute; `tactic` followed by `:`.  The item's token, which ends
-after the item; `none` where none starts there. -/
-def guidanceAt? (cs : Array Char) (acc : Array Token) (w : String) (i j : Nat) :
-    Option (Except ReadError Token) :=
-  let named := acc.back?.any fun p => p.kind == .ident && namingKeywords.contains p.val
-  let k := blanks cs j
-  let next (c : Char) := k < cs.size && cs[k]! == c
-  let tok (val : String) (e : Nat) : Token := { kind := .guidance, val, pos := i, stop := e }
-  if w == "heuristic" && next ':' && !named then
-    some ((scanRankings cs (skipSpaces cs (k + 1))).map (tok "heuristic:"))
-  else if w == "heuristic" && next '=' &&
-      acc.back?.any (fun p => p.kind == .sym && (p.val == "[" || p.val == ",")) then
-    some ((scanRankings cs (blanks cs (k + 1))).map (tok "heuristic="))
-  else if w == "tactic" && next ':' && !named then
-    some ((scanTactic cs i).map (tok "tactic:"))
+/-- **A piece of the model's guidance at the identifier `w`**, which ends at offset `j`
+(`lexFrom`): `heuristic` or `tactic` followed by `:`, unless the identifier names an item (`rule
+heuristic:` is a rule), `acc` being the tokens before it.  The offset where it ends: for a
+`heuristic:` line, the end of the line, since Tamarin reads its rankings on that line only; for a
+`tactic:` block, `tacticEnd`.  `none` where none starts there. -/
+def guidanceEnd? (cs : Array Char) (acc : Array Token) (w : String) (j : Nat) : Option Nat :=
+  let k := blanksEnd cs cs.size j
+  if k < cs.size && cs[k]! == ':' &&
+      !(acc.back?.any fun p => p.kind == .ident && namingKeywords.contains p.val) then
+    if w == "heuristic" then some (scanWhile cs cs.size (· != '\n') k)
+    else if w == "tactic" then some (tacticEnd cs k)
+    else none
   else none
 
 /-- Lex `cs` from offset `i` to `stop` (exclusive), skipping whitespace and comments; the
@@ -523,11 +404,11 @@ partial def lexFrom (cs : Array Char) (stop i : Nat) (acc : Array Token) :
       | none => .error (i, "unterminated text block `{* … *}`")
     else if identAt cs stop i then
       let j := scanWhile cs stop isIdRest (i + 1)
-      -- an item of the model's guidance, read whole (at the top level only: not in a formula)
-      match (if stop == cs.size then guidanceAt? cs acc (String.ofList (cs.extract i j).toList) i j
-          else none) with
-      | some (.ok t) => lexFrom cs stop t.stop (acc.push t)
-      | some (.error e) => .error e
+      -- a piece of the model's guidance, skipped whole (at the top level only: not in a formula)
+      let w := String.ofList (cs.extract i j).toList
+      match (if stop == cs.size then guidanceEnd? cs acc w j else none) with
+      | some e =>
+          lexFrom cs stop e (acc.push { kind := .guidance, val := w ++ ":", pos := i, stop := e })
       | none =>
       match indexAfter cs stop j with
       | .error e => .error e
@@ -579,13 +460,17 @@ def showPos (cs : Array Char) (p : Nat) : String :=
 structure PState where
   toks : Array Token
   i : Nat := 0
-  /-- The offsets of the fact annotations `[+]` and `[-]` read so far (`skipFactAnnotation`). -/
-  annotated : Array Nat := #[]
-  /-- The items of the model's guidance read so far (`heuristic:`, `tactic:`, a lemma's
-  `heuristic=`), as their tokens. -/
-  guidance : Array Token := #[]
+  /-- The offset of the first piece of the model's guidance read so far, which the reader skips:
+  a `heuristic:` line or a `tactic:` block (a token of kind `guidance`), a lemma's `heuristic=…`
+  (`pLemmaAttrs`), or a fact mark `[+]` or `[-]` (`skipFactAnnotation`); for the info message
+  about it. -/
+  guidance : Option Nat := none
 
 abbrev P := StateT PState (Except ReadError)
+
+/-- Note a piece of the model's guidance at the offset `p` (`PState.guidance`). -/
+def noteGuidance (p : Nat) : P Unit :=
+  modify fun s => { s with guidance := s.guidance <|> some p }
 
 def peekAt (k : Nat) : P Token := do
   let s ← get
@@ -776,16 +661,15 @@ end
 /-! ### Facts and rules -/
 
 /-- Skip the proof-search annotations Tamarin allows after a fact: `[+]`, `[-]`,
-`[no_precomp]`.  They do not change the model.  The offsets of `[+]` and `[-]`, which order
-Tamarin's proof search and which no ranking here reads, are recorded for the info message about
-the model's guidance (`PState.annotated`). -/
+`[no_precomp]`.  They do not change the model.  `[+]` and `[-]` order Tamarin's proof search, which
+no ranking here follows: their position is noted for the info message about the model's guidance
+(`noteGuidance`). -/
 def skipFactAnnotation : P Unit := do
   let o ← peek
   if isSym o "[" then
     let a ← peekAt 1
     if (isSym a "+" || isSym a "-" || isKw a "no_precomp") && isSym (← peekAt 2) "]" then
-      if isSym a "+" || isSym a "-" then
-        modify fun s => { s with annotated := s.annotated.push o.pos }
+      if isSym a "+" || isSym a "-" then noteGuidance o.pos
       for _ in [0:3] do discard advance
     else failAt a s!"unsupported fact annotation {describe a}"
 
@@ -1272,8 +1156,6 @@ structure LemmaDecl where
   hidden : Array String := #[]
   /-- the lemma has the attribute `use_induction` -/
   useInduction : Bool := false
-  /-- the lemma has an attribute `heuristic=…` -/
-  heuristic : Bool := false
   deriving Inhabited
 
 /-- The attributes of a lemma the reader reads (`pLemmaAttrs`); the others are skipped. -/
@@ -1282,7 +1164,6 @@ structure LemmaAttrs where
   sources : Bool := false
   hidden : Array String := #[]
   useInduction : Bool := false
-  heuristic : Bool := false
 
 /-- A read theory: its name, its items as `tamitem` syntax nodes, its lemmas, its restrictions
 (named and embedded, in the order of the file), and the notes for the user (Tamarin's warnings
@@ -1293,11 +1174,9 @@ structure Theory where
   lemmas : Array LemmaDecl
   restrictions : Array RestrictionDecl := #[]
   notes : Array ReadError := #[]
-  /-- The offsets of the fact annotations `[+]` and `[-]`, which the reader skips. -/
-  annotated : Array Nat := #[]
-  /-- The items of its guidance (`heuristic:`, `tactic:`, `heuristic=`), which the reader checks
-  and skips, as their tokens. -/
-  guidance : Array Token := #[]
+  /-- The offset of the first piece of its guidance for Tamarin's search, which the reader skips
+  (`PState.guidance`), if it has any. -/
+  guidance : Option Nat := none
 
 /-- The top-level items the core cannot represent (or the reader does not accept), with the
 reason given in the error. -/
@@ -1448,7 +1327,7 @@ def atItemStart : P Bool := do
   let t1 ← peekAt 1
   let t2 ← peekAt 2
   if t.kind == .eof then return true
-  if t.kind == .guidance then return t.val != "heuristic="
+  if t.kind == .guidance then return true
   if isDirective t t1 then return true
   unless t.kind == .ident do return false
   match t.val with
@@ -1456,44 +1335,41 @@ def atItemStart : P Bool := do
   | "rule" => return isSym t1 "(" || (t1.kind == .ident && (isSym t2 ":" || isSym t2 "["))
   | "lemma" | "restriction" | "axiom" | "diffLemma" | "equivLemma" | "diffEquivLemma" =>
       return t1.kind == .ident && (isSym t2 ":" || isSym t2 "[")
-  | "builtins" | "functions" | "predicates" | "predicate" | "macros" | "heuristic" | "tactic"
-  | "options" | "configuration" | "process" => return isSym t1 ":"
+  | "builtins" | "functions" | "predicates" | "predicate" | "macros" | "options"
+  | "configuration" | "process" => return isSym t1 ":"
   | "equations" => return isSym t1 ":" || isSym t1 "["
   | "section" | "text" => return t1.kind == .text
   | "export" | "let" => return t1.kind == .ident
   | _ => return false
 
 /-- `[sources, reuse, …]` after a lemma name: proof-search hints, accepted; whether `reuse`,
-`sources`, `use_induction` and `heuristic=…` are among them, and the lemmas `hide_lemma=…` names
-(`lemmaAttribute`, `lib/theory/src/Theory/Text/Parser/Lemma.hs`).  The lexer has checked the
-rankings of a `heuristic=…` (`guidanceAt?`). -/
+`sources` and `use_induction` are among them, and the lemmas `hide_lemma=…` names.  A
+`heuristic=…`, the ranking Tamarin's search takes for the lemma, is skipped up to the next `,` or
+`]` (`noteGuidance`). -/
 def pLemmaAttrs : P LemmaAttrs := do
   discard (expectSym "[")
   let mut attrs : LemmaAttrs := {}
   repeat
-    let t ← peek
-    if t.kind == .guidance && t.val == "heuristic=" then
-      discard advance
-      modify fun s => { s with guidance := s.guidance.push t }
-      attrs := { attrs with heuristic := true }
-    else
-      let a ← expectIdent "a lemma attribute"
-      match a.val with
-      | "reuse" => attrs := { attrs with reuse := true }
-      | "sources" => attrs := { attrs with sources := true }
-      | "use_induction" => attrs := { attrs with useInduction := true }
-      | "hide_lemma" =>
-          discard (expectSym "=")
-          let h ← expectIdent "a value for `hide_lemma`"
-          attrs := { attrs with hidden := attrs.hidden.push h.val }
-      | "heuristic" => failAt a "expected `=` and a ranking after the attribute `heuristic`"
-      | _ => failAt a s!"unsupported lemma attribute `{a.val}`"
+    let a ← expectIdent "a lemma attribute"
+    match a.val with
+    | "reuse" => attrs := { attrs with reuse := true }
+    | "sources" => attrs := { attrs with sources := true }
+    | "use_induction" => attrs := { attrs with useInduction := true }
+    | "hide_lemma" =>
+        discard (expectSym "=")
+        let h ← expectIdent "a value for `hide_lemma`"
+        attrs := { attrs with hidden := attrs.hidden.push h.val }
+    | "heuristic" =>
+        noteGuidance a.pos
+        while !(isSym (← peek) "," || isSym (← peek) "]" || (← peek).kind == .eof) do
+          discard advance
+    | _ => failAt a s!"unsupported lemma attribute `{a.val}`"
     if isSym (← peek) "," then discard advance else break
   discard (expectSym "]")
   return attrs
 
-/-- A formula `"φ"`, of a `what`: the formula and its string token.  The offsets of the marks
-`[+]` and `[-]` on its action atoms are recorded as a rule's are (`skipFactAnnotation`). -/
+/-- A formula `"φ"`, of a `what`: the formula and its string token.  The marks `[+]` and `[-]` on
+its action atoms are skipped as a rule's are (`skipFactAnnotation`). -/
 def pFormulaString (cs : Array Char) (what : String) : P (Fml × Token) := do
   let s ← peek
   unless s.kind == .str do failAt s s!"expected the {what}'s formula `\"…\"`, found {describe s}"
@@ -1506,7 +1382,7 @@ def pFormulaString (cs : Array Char) (what : String) : P (Fml × Token) := do
         unless t.kind == .eof do failAt t s!"unexpected {describe t} in the formula")).run
       { toks } with
     | .ok (f, st) =>
-        modify fun o => { o with annotated := o.annotated ++ st.annotated }
+        if let some p := st.guidance then noteGuidance p
         return (f, s)
     | .error e => throw e
 
@@ -1542,7 +1418,7 @@ def pLemma (cs : Array Char) : P LemmaDecl := do
   while !(← atItemStart) do discard advance
   return { name := name.val, pos := name.pos, existsTrace, formula, source := s.val,
            reuse := attrs.reuse, sources := attrs.sources, hidden := attrs.hidden,
-           useInduction := attrs.useInduction, heuristic := attrs.heuristic }
+           useInduction := attrs.useInduction }
 
 /-- The constants of the items read so far: the nullary function symbols the builtins and
 `functions:` declare, and the equational builtins' constants. -/
@@ -1579,19 +1455,11 @@ def pTheory (cs : Array Char) : P Theory := do
   repeat
     let t ← peek
     if isKw t "end" then break
-    -- the model's guidance for Tamarin's search, which the lexer has checked: a `heuristic:` line
-    -- or a `tactic:` block
+    -- a `heuristic:` line or a `tactic:` block, guidance for Tamarin's search, which the lexer
+    -- skipped (`guidanceEnd?`)
     if t.kind == .guidance then
       discard advance
-      match t.val with
-      | "heuristic:" =>
-          -- as in Tamarin (`liftedAddHeuristic`): one default heuristic per theory
-          if (← get).guidance.any (·.val == "heuristic:") then
-            failAt t "a second `heuristic:`: a theory has one"
-      | "tactic:" => pure ()
-      | _ => failAt t "the attribute `heuristic=` is a lemma's, after its name: `lemma l \
-          [heuristic=…]: …`"
-      modify fun s => { s with guidance := s.guidance.push t }
+      noteGuidance t.pos
       continue
     if isSym t "#" then
       let d ← peekAt 1
@@ -1680,9 +1548,7 @@ def pTheory (cs : Array Char) : P Theory := do
   for r in restrictions, k in [0:restrictions.size] do
     if restrictions[:k].toArray.any (·.name == r.name) then
       throw (r.pos, s!"a second restriction named `{r.name}`")
-  let st ← get
-  return { name := name.val, items, lemmas, restrictions, notes, annotated := st.annotated,
-           guidance := st.guidance }
+  return { name := name.val, items, lemmas, restrictions, notes, guidance := (← get).guidance }
 
 /-- Read a whole `.spthy` file. -/
 def readTheory (cs : Array Char) : Except ReadError Theory := do
@@ -2088,24 +1954,13 @@ def elabTheoryFileCore (stx : Syntax) : CommandElabM Unit := do
       let layers ← checkRestated rel cs cmd p.raw[0].getAtomVal clauses thy.lemmas
       let at_ (p : Nat) : String := s!"{rel}:{showPos cs p}: tamarin_theory_file"
       for (p, msg) in thy.notes do logInfo m!"{at_ p}: {msg}"
-      -- the model's guidance for Tamarin's search (`heuristic:`, `tactic:`, `heuristic=`, the marks
-      -- `[+]` and `[-]`): read and checked, not used
-      if let some p := (thy.guidance.toList.map (·.pos) ++ thy.annotated.toList).min? then
-        let tactics := (thy.guidance.filter (·.val == "tactic:")).size
-        let ranked := (thy.lemmas.filter (·.heuristic)).size
-        let marks := thy.annotated.size
-        let parts := (if thy.guidance.any (·.val == "heuristic:") then ["`heuristic:`"] else []) ++
-          (if tactics == 0 then [] else
-            [s!"{tactics} `tactic:` block{if tactics == 1 then "" else "s"}"]) ++
-          (if ranked == 0 then [] else
-            [s!"`heuristic=` on {ranked} lemma{if ranked == 1 then "" else "s"}"]) ++
-          (if marks == 0 then [] else
-            [s!"{marks} mark{if marks == 1 then "" else "s"} `[+]`/`[-]`"])
-        logInfo m!"{at_ p}: the guidance the model gives Tamarin's proof search \
-          ({", ".intercalate parts}) is read and checked, not used: no ranking here reads it, \
-          `tamarinSmart` included, and `certify` ranks by its `ranked_by` clause or by the \
-          model's `DefaultHeuristic`, so a search on this model is not at equal guidance with \
-          Tamarin's"
+      -- the model's guidance for Tamarin's search, which the reader skipped: one message, at the
+      -- first piece of it
+      if let some p := thy.guidance then
+        logInfo m!"{at_ p}: the search does not follow Tamarin's search guidance, which the reader \
+          skips (`heuristic:`, `tactic:`, `heuristic=…` and the marks `[+]`, `[-]`): `certify` \
+          ranks by its `ranked_by` clause or by the model's `DefaultHeuristic`, so a search on \
+          this model is not at equal guidance with Tamarin's"
       -- a warning about the items, at the command, with the file's line and column
       let warnAt (stx : Syntax) (msg : MessageData) : CommandElabM Unit :=
         logWarningAt cmd <| match stx.getPos? with

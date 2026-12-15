@@ -38,10 +38,10 @@ info: tamarin_theory_file: `spthy/theory_commands.spthy`: read in
 tamarin_theory_file "spthy/theory_commands.spthy"
 
 /--
-info: tamarin_theory_file: `spthy/err_ranking.spthy`: rejected in
+info: tamarin_theory_file: `spthy/err_predicate.spthy`: rejected in
 -/
 #guard_msgs (substring := true) in
-tamarin_theory_file "spthy/err_ranking.spthy"
+tamarin_theory_file "spthy/err_predicate.spthy"
 
 namespace TheoryCommands
 
