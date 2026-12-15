@@ -2,3 +2,7 @@
 # Tamalean/Spec/ and its root module.
 /Tamalean/Spec/ @ArquintL
 /Tamalean/Spec.lean @ArquintL
+/.github/CODEOWNERS @ArquintL
+/.github/workflows/ @ArquintL
+/lakefile.toml @ArquintL
+/lean-toolchain @ArquintL
