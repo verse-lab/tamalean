@@ -72,7 +72,11 @@ jobs:
       - name: Fetch the packages' sources
         timeout-minutes: 5
         run: lake env true
+      # A pull request starts from its own last build on the same main commit, else from main's
+      # build of that commit; the merge queue from main's build of its base. Lake rebuilds what a
+      # cache does not match, so the choice changes only the time.
       - name: Restore the build cache
+        id: cache
         timeout-minutes: 5
         uses: actions/cache/restore@v6
         with:
@@ -81,7 +85,20 @@ jobs:
             .lake/packages/mathlib/.lake/build/bin
             .lake/packages/mathlib/.lake/build/lib/lean/Cache
             .lake/packages/mathlib/.lake/build/ir/Cache
-          key: build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('lake-manifest.json') }}-${{ github.sha }}
+          key: build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('lake-manifest.json') }}-${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.sha }}-${{ github.sha }}
+          restore-keys: build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('lake-manifest.json') }}-${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.sha }}
+      # Else the newest build of this branch, then of main.
+      - name: Restore an older build cache
+        if: steps.cache.outputs.cache-matched-key == ''
+        timeout-minutes: 5
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            .lake/build
+            .lake/packages/mathlib/.lake/build/bin
+            .lake/packages/mathlib/.lake/build/lib/lean/Cache
+            .lake/packages/mathlib/.lake/build/ir/Cache
+          key: build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('lake-manifest.json') }}-
           restore-keys: build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('lake-manifest.json') }}-
       # Only the dependency modules our sources import.
       - name: Fetch Mathlib's build of the modules we import
@@ -128,4 +145,4 @@ jobs:
             .lake/packages/mathlib/.lake/build/bin
             .lake/packages/mathlib/.lake/build/lib/lean/Cache
             .lake/packages/mathlib/.lake/build/ir/Cache
-          key: build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('lake-manifest.json') }}-${{ github.sha }}
+          key: build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('lake-manifest.json') }}-${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.sha }}-${{ github.sha }}
