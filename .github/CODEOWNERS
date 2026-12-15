@@ -1,0 +1,4 @@
+# The owner approves every change to the trusted specification: the files under
+# Tamalean/Spec/ and its root module.
+/Tamalean/Spec/ @ArquintL
+/Tamalean/Spec.lean @ArquintL
