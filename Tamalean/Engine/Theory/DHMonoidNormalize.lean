@@ -48,7 +48,7 @@ Structural recursion only (`xflat`, `insertAll`, `norm`), so the kernel evaluate
 `dhmNorm` under `decide`.
 -/
 
-namespace Tamalean.Spec.Theories.DHMonoid
+namespace Tamalean.Theories.DHMonoid
 
 open Tamalean.Spec.GTermPattern (x y z)
 
@@ -82,13 +82,12 @@ def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
 
 /-- **The DH monoid theory**: AC for `mult`, then the four rules. -/
 def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
-  AC.equations S.mult ++ eqsWithoutAC S
+  Tamalean.Spec.Theories.AC.equations S.mult ++ eqsWithoutAC S
 
-end Tamalean.Spec.Theories.DHMonoid
+end Tamalean.Theories.DHMonoid
 
 namespace Tamalean.Theories.DHMonoid
 
-open Tamalean.Spec.Theories.DHMonoid
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 open Tamalean.Theories.Xor (xflat encode)
 
