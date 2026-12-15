@@ -15,8 +15,8 @@ open Tamalean.Spec
 
 The module's terms read as values in a commutative ring `R` (the exponents) and an `R`-module `M`
 (the group elements), and how that reading relates to equality modulo the module's equations
-(`eqs S`).  The intended reading is `R = ZMod q` and `M` a cyclic group of order `q`, written
-additively: `exp(g, x)` is `x • g`, `gmult` is `+` and `DH-neutral` is `0`.
+(`BuiltinTheory.equations S`).  The intended reading is `R = ZMod q` and `M` a cyclic group of order
+`q`, written additively: `exp(g, x)` is `x • g`, `gmult` is `+` and `DH-neutral` is `0`.
 
 **The reading.**  An assignment gives each ring atom a value in `R` (`ρ`) and each base a value in
 `M` (`β`).  Every term has two values: as an exponent (`rval S ρ t : R`) and as a group element
@@ -247,20 +247,23 @@ section Sound
 variable {S : Symbols TSig}
 
 /-- Two terms are equal modulo the theory exactly when their free-module denotations are equal. -/
-theorem eqs_iff_gpoly (s t : GTerm TSig) : EquationalEq (eqs S) s t ↔ gpoly S s = gpoly S t :=
+theorem eqs_iff_gpoly (s t : GTerm TSig) :
+    EquationalEq (BuiltinTheory.equations S) s t ↔ gpoly S s = gpoly S t :=
   ⟨fun h => by rw [gpoly, gpoly, (modNorm_isNormalizingFor S s t).mp h],
     fun h => (modNorm_isNormalizingFor S s t).mpr
       (gden_injective (isGrp_norm S s) (isGrp_norm S t) h)⟩
 
 /-- **Soundness for exponents**: terms equal modulo the theory have the same ring value in every
 commutative ring, under every assignment. -/
-theorem rval_eq_of_eqs {s t : GTerm TSig} (h : EquationalEq (eqs S) s t) {R : Type*} [CommRing R]
+theorem rval_eq_of_eqs {s t : GTerm TSig} (h : EquationalEq (BuiltinTheory.equations S) s t)
+    {R : Type*} [CommRing R]
     (ρ : GTerm TSig → R) : rval S ρ s = rval S ρ t := by
   rw [rval, rval, (modNorm_isNormalizingFor S s t).mp h]
 
 /-- **Soundness for group elements**: terms equal modulo the theory have the same group value in
 every module over every commutative ring, under every assignment. -/
-theorem gval_eq_of_eqs {s t : GTerm TSig} (h : EquationalEq (eqs S) s t) {R : Type*} [CommRing R]
+theorem gval_eq_of_eqs {s t : GTerm TSig} (h : EquationalEq (BuiltinTheory.equations S) s t)
+    {R : Type*} [CommRing R]
     {M : Type*} [AddCommGroup M] [Module R M] (ρ : GTerm TSig → R) (β : GTerm TSig → M) :
     gval S ρ β s = gval S ρ β t := by
   rw [gval, gval, (eqs_iff_gpoly s t).mp h]
@@ -290,7 +293,7 @@ theorem eqs_of_zmod {q : ℕ} (hq : q.Prime) {s t : GTerm TSig}
     (hc : ∀ b e, |(gpoly S s b - gpoly S t b).coeff e| < q)
     (hd : ∀ b i, (gpoly S s b - gpoly S t b).degreeOf i < q)
     (h : ∀ ρ β : GTerm TSig → ZMod q, gval S ρ β s = gval S ρ β t) :
-    EquationalEq (eqs S) s t := by
+    EquationalEq (BuiltinTheory.equations S) s t := by
   rw [eqs_iff_gpoly]
   ext b : 1
   rw [← sub_eq_zero]
@@ -302,7 +305,7 @@ every assignment, for primes `q` above every bound, are equal modulo the theory.
 theorem eqs_of_zmod_infinite {s t : GTerm TSig}
     (h : ∀ N : ℕ, ∃ q, N ≤ q ∧ q.Prime ∧
       ∀ ρ β : GTerm TSig → ZMod q, gval S ρ β s = gval S ρ β t) :
-    EquationalEq (eqs S) s t := by
+    EquationalEq (BuiltinTheory.equations S) s t := by
   rw [eqs_iff_gpoly]
   ext b : 1
   rw [← sub_eq_zero]
@@ -313,7 +316,7 @@ theorem eqs_of_zmod_infinite {s t : GTerm TSig}
 /-- **Faithfulness for all primes from a bound on.** -/
 theorem eqs_of_zmod_forall_prime (B : ℕ) {s t : GTerm TSig}
     (h : ∀ q, B ≤ q → q.Prime → ∀ ρ β : GTerm TSig → ZMod q, gval S ρ β s = gval S ρ β t) :
-    EquationalEq (eqs S) s t := by
+    EquationalEq (BuiltinTheory.equations S) s t := by
   refine eqs_of_zmod_infinite fun N => ?_
   obtain ⟨q, hq, hp⟩ := Nat.exists_infinite_primes (max N B)
   exact ⟨q, le_of_max_le_left hq, hp, h q (le_of_max_le_right hq) hp⟩
@@ -321,7 +324,7 @@ theorem eqs_of_zmod_forall_prime (B : ℕ) {s t : GTerm TSig}
 /-- **Equality modulo the theory is equality of group values in the cyclic group `ZMod q`, for
 every prime `q`.** -/
 theorem eqs_iff_zmod (s t : GTerm TSig) :
-    EquationalEq (eqs S) s t ↔
+    EquationalEq (BuiltinTheory.equations S) s t ↔
       ∀ q, q.Prime → ∀ ρ β : GTerm TSig → ZMod q, gval S ρ β s = gval S ρ β t :=
   ⟨fun h _ _ ρ β => gval_eq_of_eqs h ρ β,
     fun h => eqs_of_zmod_forall_prime 0 fun q _ => h q⟩
@@ -330,7 +333,7 @@ theorem eqs_iff_zmod (s t : GTerm TSig) :
 assignment, for primes `q` above every bound, are equal modulo the theory. -/
 theorem eqs_of_rval_zmod_infinite {s t : GTerm TSig}
     (h : ∀ N : ℕ, ∃ q, N ≤ q ∧ q.Prime ∧ ∀ ρ : GTerm TSig → ZMod q, rval S ρ s = rval S ρ t) :
-    EquationalEq (eqs S) s t := by
+    EquationalEq (BuiltinTheory.equations S) s t := by
   refine (modNorm_isNormalizingFor S s t).mpr
     (ExpRing.den_injective (isPoly_norm S s) (isPoly_norm S t) ?_)
   rw [← sub_eq_zero]
@@ -396,7 +399,7 @@ the theory. -/
 theorem eqs_of_zmod_of_bounded {q : ℕ} (hq : q.Prime) {s t : GTerm TSig}
     (hs : Bounded S q s) (ht : Bounded S q t)
     (h : ∀ ρ β : GTerm TSig → ZMod q, gval S ρ β s = gval S ρ β t) :
-    EquationalEq (eqs S) s t :=
+    EquationalEq (BuiltinTheory.equations S) s t :=
   eqs_of_zmod hq
     (fun b => ExpRing.coeff_sub_lt (coeff_gpoly_of_bounded hq.pos hs b)
       (coeff_gpoly_of_bounded hq.pos ht b))

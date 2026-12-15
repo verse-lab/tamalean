@@ -15,8 +15,8 @@ open Tamalean.Spec
 Exponentiation over the exponent ring (`DHRing`: `+`, `neg`, `zero`, `*`, `one`, `exp`,
 `DH-neutral`) with a product of group elements, `gmult`, associative and commutative with unit
 `DH-neutral`.  The group elements form a module over the ring of exponents, with `exp` the scalar
-action.  Its equations (`eqs S`, `x y z` are metavariables 0, 1, 2) are those of exponentiation over
-the ring (`DHRing.eqsWithoutAC`) and three more:
+action.  Its equations (`BuiltinTheory.equations S`, `x y z` are metavariables 0, 1, 2) are those of
+exponentiation over the ring (`DHRing.eqsWithoutAC`) and three more:
 
     exp(gmult(x, y), z) = gmult(exp(x, z), exp(y, z))
     gmult(exp(x, y), exp(x, z)) = exp(x, y + z)
@@ -26,8 +26,8 @@ The last one is derivable from the others (`x = exp(x, one)` and `exp(x, zero) =
 is listed because the steps on `gmult`-combs read it (`ACU.HasACU`).  There is no inverse symbol:
 the inverse of `a` is `exp(a, neg(one))`.
 
-`eqs S` is AC for `+`, `*` and `gmult` (`acSpec S`, one specification with three declarations),
-the rules of exponentiation over the ring, then the three above, in this order.
+`BuiltinTheory.equations S` is AC for `+`, `*` and `gmult` (`acSpec S`, one specification with three
+declarations), the rules of exponentiation over the ring, then the three above, in this order.
 
 The eight symbols are bundled with their distinctness (`Symbols`), which a concrete signature
 discharges by `decide`.  `zero`, `one` and `DH-neutral` are **0-ary function symbols**.  Terms are
@@ -84,7 +84,8 @@ def acSpec (S : Symbols TSig) : AC.ACSpec TSig where
   decls_nodup := acSpec_decls_nodup S.distinct
 
 /-- The theory's equations in the form of the engine's AC declarations. -/
-theorem eqs_eq (S : Symbols TSig) : eqs S = (acSpec S).equations ++ eqsWithoutAC S := rfl
+theorem eqs_eq (S : Symbols TSig) :
+    BuiltinTheory.equations S = (acSpec S).equations ++ eqsWithoutAC S := rfl
 
 end Tamalean.Theories.DHModule
 

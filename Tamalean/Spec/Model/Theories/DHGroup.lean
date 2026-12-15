@@ -6,7 +6,8 @@ public import Tamalean.Spec.Model.Theories.AC
 /-!
 # The equations of the Diffie–Hellman group
 
-The symbols of the theory (`Theories.DHGroup.Symbols`) and its equations (`Theories.DHGroup.eqs`).
+The symbols of the theory (`Theories.DHGroup.Symbols`) and its equations
+(`Theories.DHGroup.builtinTheory`).
 -/
 
 @[expose] public section
@@ -34,7 +35,7 @@ structure Symbols (TSig : GTermSignature) where
   arities : [exp, mult, inv, one, neutral].map TSig.funArity = [2, 2, 1, 0, 0]
 
 /-- Tamarin's thirteen DH rules, read as equations.
-Only part of the theory: the theory, `DHGroup.eqs`, adds AC. -/
+Only part of the theory: the theory (`builtinTheory`) adds AC. -/
 def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   [ -- 1. exp(x, one) = x
     (.func S.exp [x, .func S.one []], x),
@@ -65,14 +66,10 @@ def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
     -- 13. mult(inv(x), inv(y)) = inv(mult(x, y))
     (.func S.mult [.func S.inv [x], .func S.inv [y]], .func S.inv [.func S.mult [x, y]]) ]
 
-/-- **The DH group theory**: AC for `mult`, then Tamarin's thirteen rules. -/
-def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
-  AC.equations S.mult ++ eqsWithoutAC S
-
 /-- **The builtin `diffie-hellman`**: its five symbols, its equations, and no attacker rule. -/
 instance builtinTheory : BuiltinTheory Symbols where
   symbols S := [S.exp, S.mult, S.inv, S.one, S.neutral]
-  equations := eqs
+  equations S := AC.equations S.mult ++ eqsWithoutAC S
   attackerRules _ := []
 
 end Tamalean.Spec.Theories.DHGroup

@@ -7,7 +7,7 @@ public import Tamalean.Spec.Model.Theories.DHRing
 # The equations of the Diffie–Hellman module
 
 The symbols of the theory (`Theories.DHModule.Symbols`) and its equations
-(`Theories.DHModule.eqs`).
+(`Theories.DHModule.builtinTheory`).
 -/
 
 @[expose] public section
@@ -63,19 +63,16 @@ def modRules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
     (.func S.gmult [x, .func S.neutral []], x) ]
 
 /-- The rules besides AC: those of exponentiation over the ring, then the module's three.
-Only part of the theory: the theory, `DHModule.eqs`, adds AC. -/
+Only part of the theory: the theory (`builtinTheory`) adds AC. -/
 def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   DHRing.eqsWithoutAC S.toDHRing ++ modRules S
-
-/-- **The theory**: AC for `add`, `mult` and `gmult`, then the eleven rules. -/
-def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
-  AC.equations S.add ++ AC.equations S.mult ++ AC.equations S.gmult ++ eqsWithoutAC S
 
 /-- **The builtin `diffie-hellman-additive`**: its eight symbols, its equations, and no attacker
 rule. -/
 instance builtinTheory : BuiltinTheory Symbols where
   symbols S := [S.add, S.neg, S.zero, S.mult, S.one, S.exp, S.neutral, S.gmult]
-  equations := eqs
+  equations S :=
+    AC.equations S.add ++ AC.equations S.mult ++ AC.equations S.gmult ++ eqsWithoutAC S
   attackerRules _ := []
 
 end Tamalean.Spec.Theories.DHModule

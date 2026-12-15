@@ -80,7 +80,7 @@ open Tamalean.Examples.DH.Modulo
 
 /-- The builtin half of `dhE` is Tamarin's own DH theory. -/
 example : (Tamalean.Theories.DHGroup.rtheory theorySymbols).equations
-    = Tamalean.Spec.Theories.DHGroup.eqs dhSyms := rfl
+    = BuiltinTheory.equations dhSyms := rfl
 
 /-- `dhE` is exactly the equations the registry's statements are about (its theory is
 `GTheory.ofRTheory rtheory`, above). -/

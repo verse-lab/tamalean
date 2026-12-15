@@ -6,7 +6,7 @@ public import Tamalean.Spec.Model.Theories.AC
 /-!
 # The equations of exclusive or
 
-The symbols of the theory (`Theories.Xor.Symbols`) and its equations (`Theories.Xor.eqs`).
+The symbols of the theory (`Theories.Xor.Symbols`) and its equations (`Theories.Xor.builtinTheory`).
 -/
 
 @[expose] public section
@@ -27,19 +27,15 @@ structure Symbols (TSig : GTermSignature) where
   arities : [xor, zero].map TSig.funArity = [2, 0]
 
 /-- The xor equations besides AC: `x ⊕ 0 = x` and `x ⊕ x = 0`.
-Only part of the theory: the theory, `Xor.eqs`, adds AC. -/
+Only part of the theory: the theory (`builtinTheory`) adds AC. -/
 def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   [ (.func S.xor [x, .func S.zero []], x),
     (.func S.xor [x, x], .func S.zero []) ]
 
-/-- **The xor theory**: AC for `xor`, then `x ⊕ 0 = x` and `x ⊕ x = 0`. -/
-def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
-  AC.equations S.xor ++ eqsWithoutAC S
-
 /-- **The xor builtin**: its two symbols, its equations, and no attacker rule. -/
 instance builtinTheory : BuiltinTheory Symbols where
   symbols S := [S.xor, S.zero]
-  equations := eqs
+  equations S := AC.equations S.xor ++ eqsWithoutAC S
   attackerRules _ := []
 
 end Tamalean.Spec.Theories.Xor

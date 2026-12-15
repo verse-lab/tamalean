@@ -53,11 +53,11 @@ theorem theory_freshSafe (syms : Symbols Sig.toGTermSignature) :
 /-- **The carrier represents precisely the equation closure**: equality of normal forms is
 equality modulo the ring, the four equations of exponentiation and the module's three. -/
 theorem theory_termEq_iff (syms : Symbols Sig.toGTermSignature) (s t : Sig.GTerm) :
-    (theory Sig syms).TermEq s t ↔ EquationalEq (eqs syms) s t :=
+    (theory Sig syms).TermEq s t ↔ EquationalEq (BuiltinTheory.equations syms) s t :=
   GTheory.ofRTheory_termEq_iff _ s t
 
 theorem theory_isNormalizingFor (syms : Symbols Sig.toGTermSignature) :
-    IsNormalizingFor (eqs syms) (theory Sig syms).normTerm :=
+    IsNormalizingFor (BuiltinTheory.equations syms) (theory Sig syms).normTerm :=
   modNorm_isNormalizingFor syms
 
 /-- The witness against the strong freshness law: `exp(~n, one)` normalizes to `~n`. -/
@@ -90,12 +90,12 @@ theorem rtheory_caseArgs {TSig : GTermSignature} (syms : Symbols TSig) :
 /-- The module, as a `ModuloTheory`: its equations. -/
 @[instance_reducible] def moduloTheory (registry : GRuleRegistry Sig)
     (syms : Symbols Sig.toGTermSignature) : ModuloTheory registry where
-  equations := eqs syms
+  equations := BuiltinTheory.equations syms
 
 /-- Its normalizer decides its equations. -/
 theorem lawfulCarrier (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [ModuloTheory registry] {syms : Symbols Sig.toGTermSignature}
-    (heq : ModuloTheory.equations registry = eqs syms)
+    (heq : ModuloTheory.equations registry = BuiltinTheory.equations syms)
     (hth : registry.theory = theory Sig syms) : LawfulCarrier registry :=
   .ofCarrier registry _ hth (by rw [heq]; exact theory_isNormalizingFor syms)
     (fun _ => rfl) (fun _ => rfl)

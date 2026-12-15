@@ -5,8 +5,8 @@ public import Tamalean.Theories.DHModule
 /-!
 # The module: identities and non-identities, checked by the kernel
 
-Each statement is about equality modulo the theory (`DHModule.eqs`: the commutative ring of
-exponents, the four equations of exponentiation and the module's three).  It is reduced to a
+Each statement is about equality modulo the theory (`BuiltinTheory.equations syms`: the commutative
+ring of exponents, the four equations of exponentiation and the module's three).  It is reduced to a
 comparison of normal forms by the certificate (`DHModule.modNorm_isNormalizingFor`), and the kernel
 evaluates the normalizer (`decide +kernel`).
 -/
@@ -61,57 +61,63 @@ def neutral : T := .func Fn.neutral []
 
 /-- Equal normal forms give equality modulo the theory. -/
 theorem eqs_of_norm {s t : T} (hn : modNorm syms s = modNorm syms t) :
-    EquationalEq (eqs syms) s t :=
+    EquationalEq (BuiltinTheory.equations syms) s t :=
   (modNorm_isNormalizingFor syms s t).mpr hn
 
 /-- Different normal forms rule it out. -/
 theorem not_eqs_of_norm {s t : T} (hn : modNorm syms s ≠ modNorm syms t) :
-    ¬ EquationalEq (eqs syms) s t :=
+    ¬ EquationalEq (BuiltinTheory.equations syms) s t :=
   fun he => hn ((modNorm_isNormalizingFor syms s t).mp he)
 
 /-! ## The module's equations, and what follows -/
 
 /-- Addition in the exponent is the product of group elements: `g^(x+y) = g^x · g^y`. -/
-theorem exp_add : EquationalEq (eqs syms) (exp g (add x y)) (gm (exp g x) (exp g y)) :=
+theorem exp_add : EquationalEq (BuiltinTheory.equations syms) (exp g (add x y))
+    (gm (exp g x) (exp g y)) :=
   eqs_of_norm (by decide +kernel)
 
 /-- The exponent distributes over a product of two bases: `(g^x · k^y)^z = g^(x*z) · k^(y*z)`. -/
 theorem exp_gmult :
-    EquationalEq (eqs syms) (exp (gm (exp g x) (exp k y)) z)
+    EquationalEq (BuiltinTheory.equations syms) (exp (gm (exp g x) (exp k y)) z)
       (gm (exp g (mul x z)) (exp k (mul y z))) :=
   eqs_of_norm (by decide +kernel)
 
 /-- The inverse of `g^x` is `g^(neg(x))`: `g^x · g^(neg(x)) = DH_neutral`. -/
-theorem exp_inverse : EquationalEq (eqs syms) (gm (exp g x) (exp g (neg x))) neutral :=
+theorem exp_inverse : EquationalEq (BuiltinTheory.equations syms) (gm (exp g x) (exp g (neg x)))
+    neutral :=
   eqs_of_norm (by decide +kernel)
 
 /-- …and through the tower: `(g^x)^y · (g^y)^(neg(x)) = DH_neutral`. -/
 theorem dh_inverse :
-    EquationalEq (eqs syms) (gm (exp (exp g x) y) (exp (exp g y) (neg x))) neutral :=
+    EquationalEq (BuiltinTheory.equations syms) (gm (exp (exp g x) y) (exp (exp g y) (neg x)))
+      neutral :=
   eqs_of_norm (by decide +kernel)
 
 /-- **Schnorr's verification equation**: with the response `s = r + x*c`, the commitment
 `R = g^r` and the public key `X = g^x`, `g^s = R · X^c`. -/
 theorem schnorr :
-    EquationalEq (eqs syms) (exp g (add r (mul x c))) (gm (exp g r) (exp (exp g x) c)) :=
+    EquationalEq (BuiltinTheory.equations syms) (exp g (add r (mul x c)))
+      (gm (exp g r) (exp (exp g x) c)) :=
   eqs_of_norm (by decide +kernel)
 
 /-- There is no inverse symbol: the inverse of any term `a` is `exp(a, neg(one))`. -/
 theorem inverse_of_hash :
-    EquationalEq (eqs syms) (gm (hash x) (exp (hash x) (neg one))) neutral :=
+    EquationalEq (BuiltinTheory.equations syms) (gm (hash x) (exp (hash x) (neg one))) neutral :=
   eqs_of_norm (by decide +kernel)
 
 /-- Factors over one base merge in any bracketing: `g · (k · g) = g^(one + one) · k`. -/
-theorem merge_ac : EquationalEq (eqs syms) (gm g (gm k g)) (gm (exp g (add one one)) k) :=
+theorem merge_ac : EquationalEq (BuiltinTheory.equations syms) (gm g (gm k g))
+    (gm (exp g (add one one)) k) :=
   eqs_of_norm (by decide +kernel)
 
 /-- A factor whose exponents cancel drops out: `(g · k) · g^(neg(one)) = k`. -/
-theorem cancel_factor : EquationalEq (eqs syms) (gm (gm g k) (exp g (neg one))) k :=
+theorem cancel_factor : EquationalEq (BuiltinTheory.equations syms) (gm (gm g k) (exp g (neg one)))
+    k :=
   eqs_of_norm (by decide +kernel)
 
 /-- Bases are compared modulo the theory: `h(x + neg(x))` and `h(zero)` are one base. -/
 theorem bases_modulo :
-    EquationalEq (eqs syms) (gm (hash (add x (neg x))) (hash zero))
+    EquationalEq (BuiltinTheory.equations syms) (gm (hash (add x (neg x))) (hash zero))
       (exp (hash zero) (add one one)) :=
   eqs_of_norm (by decide +kernel)
 
@@ -119,28 +125,33 @@ theorem bases_modulo :
 
 /-- Several bases stay apart: `g^x · k^y` is not `g^y · k^x`. -/
 theorem bases_apart :
-    ¬ EquationalEq (eqs syms) (gm (exp g x) (exp k y)) (gm (exp g y) (exp k x)) :=
+    ¬ EquationalEq (BuiltinTheory.equations syms) (gm (exp g x) (exp k y))
+      (gm (exp g y) (exp k x)) :=
   not_eqs_of_norm (by decide +kernel)
 
 /-- The product of the shares is not the Diffie–Hellman key: `g^x · g^y` is not `g^(x*y)`. -/
-theorem shares_ne_key : ¬ EquationalEq (eqs syms) (gm (exp g x) (exp g y)) (exp g (mul x y)) :=
+theorem shares_ne_key : ¬ EquationalEq (BuiltinTheory.equations syms) (gm (exp g x) (exp g y))
+    (exp g (mul x y)) :=
   not_eqs_of_norm (by decide +kernel)
 
 /-- Ill-sorted terms are atoms where they stand: the ring's sum of two group elements is a sum of
 two ring atoms, and not `g^(x+y)`. -/
-theorem sum_ne_add : ¬ EquationalEq (eqs syms) (exp g (add x y)) (add (exp g x) (exp g y)) :=
+theorem sum_ne_add : ¬ EquationalEq (BuiltinTheory.equations syms) (exp g (add x y))
+    (add (exp g x) (exp g y)) :=
   not_eqs_of_norm (by decide +kernel)
 
 /-- …and the ring's product of two group elements is not their product as group elements. -/
 theorem mul_ne_gmult :
-    ¬ EquationalEq (eqs syms) (mul (exp g x) (exp g y)) (gm (exp g x) (exp g y)) :=
+    ¬ EquationalEq (BuiltinTheory.equations syms) (mul (exp g x) (exp g y))
+      (gm (exp g x) (exp g y)) :=
   not_eqs_of_norm (by decide +kernel)
 
 /-- A product of group elements is a ring atom in an exponent: `k^(g^x · g^y)` is `k^(g^(x+y))`,
 and not `k^(g^x) · k^(g^y)`. -/
 theorem gmult_exponent :
-    EquationalEq (eqs syms) (exp k (gm (exp g x) (exp g y))) (exp k (exp g (add x y))) ∧
-      ¬ EquationalEq (eqs syms) (exp k (gm (exp g x) (exp g y)))
+    EquationalEq (BuiltinTheory.equations syms) (exp k (gm (exp g x) (exp g y)))
+      (exp k (exp g (add x y))) ∧
+      ¬ EquationalEq (BuiltinTheory.equations syms) (exp k (gm (exp g x) (exp g y)))
         (gm (exp k (exp g x)) (exp k (exp g y))) :=
   ⟨eqs_of_norm (by decide +kernel), not_eqs_of_norm (by decide +kernel)⟩
 

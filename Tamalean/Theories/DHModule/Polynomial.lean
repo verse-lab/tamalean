@@ -253,7 +253,7 @@ private theorem acSpec₁_equations (f : TSig.FunSym) :
 
 /-- Every equation is one of the ring's, or one of AC for `gmult`, exponentiation's or the
 module's. -/
-theorem mem_eqs {e : GTermPattern TSig × GTermPattern TSig} (h : e ∈ eqs S) :
+theorem mem_eqs {e : GTermPattern TSig × GTermPattern TSig} (h : e ∈ BuiltinTheory.equations S) :
     e ∈ ExpRing.eqs S.toRing ∨ e ∈ (AC.acSpec₁ S.gmult).equations ++ DHRing.expRules S.toDHRing ++
       modRules S := by
   simp only [eqs_eq, eqsWithoutAC, DHRing.eqsWithoutAC, acSpec, AC.ACSpec.equations, List.flatMap_cons,
@@ -303,7 +303,7 @@ theorem module_agree :
 
 /-- **`NormalizerCert.equations_agree`**. -/
 theorem top_equations_agree :
-    ∀ lhs rhs, (lhs, rhs) ∈ eqs S →
+    ∀ lhs rhs, (lhs, rhs) ∈ BuiltinTheory.equations S →
       ∀ tv, norm (top S) (lhs.eval tv) = norm (top S) (rhs.eval tv) := by
   intro lhs rhs hmem tv
   rcases mem_eqs S hmem with h | h

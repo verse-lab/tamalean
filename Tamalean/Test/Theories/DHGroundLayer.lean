@@ -70,7 +70,7 @@ theorem rtheory_eq :
 upstream verify equation. -/
 theorem rtheory_equations :
     rtheory.equations =
-      Tamalean.Spec.Theories.DHGroup.eqs Modulo.dhSyms ++ destructors.equations ++
+      BuiltinTheory.equations Modulo.dhSyms ++ destructors.equations ++
         [Modulo.verifyEq] :=
   Modulo.dhE_eq
 
@@ -86,7 +86,7 @@ theorem cert :
 /-- **Faithfulness**: equal normal forms is equality modulo the full upstream theory. -/
 theorem faithful :
     IsNormalizingFor
-      (Tamalean.Spec.Theories.DHGroup.eqs Modulo.dhSyms ++ destructors.equations ++
+      (BuiltinTheory.equations Modulo.dhSyms ++ destructors.equations ++
         [Modulo.verifyEq])
       rtheory.rNorm := by
   rw [← rtheory_equations]
