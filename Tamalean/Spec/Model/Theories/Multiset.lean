@@ -8,8 +8,8 @@ public import Tamalean.Spec.Model.Proofs.Theories.Multiset
 # The equations of multisets
 
 The symbol of the theory, multiset union (`Theories.Multiset.Symbols`), and its equations
-(`Theories.Multiset.eqs`): union is associative and commutative, and nothing else.  As a builtin
-(`BuiltinTheory`), it brings one attacker rule, which takes a union apart (`takeApart`).
+(`Theories.Multiset.eqs`): union is associative and commutative, and nothing else.  Taking
+a union apart is stated as an attacker rule (`takeApart`).
 -/
 
 @[expose] public section
@@ -20,8 +20,7 @@ open GTermPattern (x y x_id y_id)
 
 /-- The symbol of the multiset theory, the union `mun`, and its arity (`by rfl` at a concrete
 signature).  Called `Symbols` as every theory's (`DHGroup.Symbols`), though this theory has one.
-The attacker takes a union apart (`takeApart`, the builtin's attacker rule); no equation can say
-that a symbol is a union, so the theory names it. -/
+The attacker takes a union apart (`takeApart`, the builtin's attacker rule). -/
 structure Symbols (TSig : GTermSignature) where
   /-- the union -/
   mun : TSig.FunSym

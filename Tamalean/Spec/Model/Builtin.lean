@@ -13,9 +13,8 @@ xor, multiset), each at most once, like Tamarin's `builtins:`.  The subterm-conv
 builtins (`hashing`, `signing`, …) are not builtins here: the reader expands them into symbols
 and equations, as Tamarin does.
 
-A builtin has its symbols, and its theory says what the builtin brings to a model
-(`BuiltinTheory`): its symbols (`Model.Builtin.symbols`), its equations
-(`Model.Builtin.equations`) and its attacker rules (`Model.Builtin.attackerRules`).
+A builtin is represented by a `BuiltinTheory` instance that stores a builtin's
+symbols, equations, and attacker rules.
 -/
 
 @[expose] public section

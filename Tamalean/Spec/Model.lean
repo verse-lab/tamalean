@@ -94,8 +94,7 @@ end Model
 
 /-- **A model against the Dolev–Yao attacker**: the textbook attacker, which receives
 and sends, makes public and fresh names and applies every function symbol, with its builtins'
-attacker rules, which take every union of the builtins apart, all modulo the equations.  The
-attacker is filled in, and `isDY` records it. -/
+attacker rules, all modulo the equations.  The attacker is filled in, and `isDY` records it. -/
 structure DYModel (Sig : GProtocolSignature) extends Model Sig where
   attacker := TextbookAttacker.rules Sig builtins
   /-- the attacker is the textbook attacker -/
