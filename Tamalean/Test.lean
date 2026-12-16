@@ -73,6 +73,7 @@ public import Tamalean.Test.Redundancy.NormalDeductionXor
 public import Tamalean.Test.Redundancy.Pairing
 public import Tamalean.Test.Redundancy.Prefixes
 public import Tamalean.Test.Redundancy.UnionElements
+public import Tamalean.Test.Redundancy.UnionKUSame
 public import Tamalean.Test.Reuse.Checker
 public import Tamalean.Test.Reuse.CheckerDH
 public import Tamalean.Test.Reuse.Lemmas
@@ -86,6 +87,7 @@ public import Tamalean.Test.Search.Completeness
 public import Tamalean.Test.Search.DeadEnds
 public import Tamalean.Test.Search.DeadEndsXor
 public import Tamalean.Test.Search.DeferredChases
+public import Tamalean.Test.Search.GuardOrder
 public import Tamalean.Test.Search.GuardScope
 public import Tamalean.Test.Search.InductionStep
 public import Tamalean.Test.Search.LeafMoves

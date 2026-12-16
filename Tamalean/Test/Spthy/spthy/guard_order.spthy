@@ -1,0 +1,15 @@
+/* The model of tamarin-prover issue #1010 and tamarin-rs issue #60, for `tamarin_theory_file`
+   (Tamalean/Test/Search/GuardOrder.lean).  It checks that both lemmas are proved: they are true,
+   and differ only in the order of the equations in their conclusion. */
+theory GuardOrder
+begin
+
+rule P: [ ] --[ A(), B('c') ]-> [ ]
+
+lemma in_order:
+  "All #i. A() @ #i ==> Ex x y z #j. B(x) @ #j & y = x & z = x & y = z"
+
+lemma out_of_order:
+  "All #i. A() @ #i ==> Ex x y z #j. B(x) @ #j & y = z & y = x & z = x"
+
+end

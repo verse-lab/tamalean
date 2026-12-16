@@ -1,0 +1,29 @@
+/* The model of tamarin-prover issue #1009 and tamarin-rs issue #59, for `tamarin_theory_file`
+   (Tamalean/Test/Redundancy/UnionKUSame.lean).  It checks the verdicts on a `[reuse]` lemma, `A`,
+   and on two formulas stated both before and after it: `C_before` and `C_after` are false,
+   `B_before` and `B_after` are satisfied, and `A` is false. */
+theory UnionKUSame
+begin
+
+builtins: multiset
+
+/* No protocol rules: only the adversary, who knows all public names. */
+
+lemma C_before: all-traces
+  "All #i. KU('x' ++ 'y' ++ 'z') @ #i ==> Ex #j. KU('x' ++ 'y') @ #j & #j < #i"
+
+lemma B_before: exists-trace
+  "Ex #i. KU('x' ++ 'y' ++ 'z') @ #i & not (Ex #j. KU('x' ++ 'y') @ #j & #j < #i)"
+
+lemma A [reuse]:
+  "All x y #i. KU(x ++ y) @ #i ==> Ex #j. KU(x) @ #j & #j < #i"
+
+/* the same formula as C_before */
+lemma C_after: all-traces
+  "All #i. KU('x' ++ 'y' ++ 'z') @ #i ==> Ex #j. KU('x' ++ 'y') @ #j & #j < #i"
+
+/* the same formula as B_before */
+lemma B_after: exists-trace
+  "Ex #i. KU('x' ++ 'y' ++ 'z') @ #i & not (Ex #j. KU('x' ++ 'y') @ #j & #j < #i)"
+
+end
