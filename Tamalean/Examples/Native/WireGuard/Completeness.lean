@@ -204,16 +204,20 @@ example : registry.theory.normTerm
 def coerceAt (k : Nat) : Checker.Node protocolSig :=
   { rule := AttackerRules.coerce protocolSig, inst := [.metaVar ⟨k⟩] }
 
+/-- A `coerce` of `?2`, with `?2 = exp(?3, ?4)` and `?3 = exp(<?0, ?1>, inv(?4))`. -/
+def coercePairCtx : Ctx protocolSig :=
+  [.node ⟨0⟩ (coerceAt 2),
+    .eqTerm (.metaVar ⟨2⟩) (.func .exp [.metaVar ⟨3⟩, .metaVar ⟨4⟩]),
+    .eqTerm (.metaVar ⟨3⟩) (.func .exp [.func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩],
+      .func .inv [.metaVar ⟨4⟩]])]
+
 /-- **The forbidden pattern of pairing reads a variable premise with its value's head**: at
 `coerce(?2)` with `?2 = exp(?3, ?4)` and `?3 = exp(<?0, ?1>, inv(?4))`, the premise resolves to
 `exp(exp(<?0, ?1>, inv(?4)), ?4)`, whose normal form `<?0, ?1>` the pattern reads, so it closes
 the leaf (`illegalCoerceShape`, `resolveNorm`). -/
 example : ForbiddenPattern.resolvedStepCheck registry.theory
-    (illegalCoerceShape registry [registryPairingHead])
-    [.node ⟨0⟩ (coerceAt 2),
-      .eqTerm (.metaVar ⟨2⟩) (.func .exp [.metaVar ⟨3⟩, .metaVar ⟨4⟩]),
-      .eqTerm (.metaVar ⟨3⟩) (.func .exp [.func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩],
-        .func .inv [.metaVar ⟨4⟩]])] = true := by
+    (illegalCoerceShape registry [registryPairingHead]) (.of coercePairCtx) coercePairCtx =
+      true := by
   decide +kernel
 
 /-- **A premise `exp(<?0, ?1>, ?2)` with `?2` defined by `?3·inv(?3)` is no leaf's**: such an
@@ -271,7 +275,8 @@ which has no fresh name where the value has none, and whose variables the leaf t
 so it closes the leaf (`kdFreshShape`, `resolveNorm`). -/
 example : (Resolved.of registry (readCtx freshNamesCtx)).res (.metaVar ⟨2⟩) =
       .func .exp [.func .exp [.const "g", .metaVar ⟨4⟩], .func .inv [.metaVar ⟨4⟩]] ∧
-    ForbiddenPattern.resolvedFactCheck registry.theory kdFreshShape freshNamesCtx = true := by
+    ForbiddenPattern.resolvedFactCheck registry.theory kdFreshShape (.of freshNamesCtx)
+      freshNamesCtx = true := by
   decide +kernel
 
 /-! ## What the progress cases at the ground equation's heads read
