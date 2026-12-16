@@ -78,14 +78,14 @@ example : SendRule.conclusions =
         .func .revealSign [.metaVar ⟨5⟩, .metaVar ⟨1⟩]]])] := rfl
 
 example : Lemmas.received_was_sent =
-    tamarinProperty
-      All A B n #i. Received(A, B, n) @ #i ==> (Ex #j. Sent(A, B, n) @ #j & #j < #i) := rfl
+    model.Holds (tamarinFormula
+      All A B n #i. Received(A, B, n) @ #i ==> (Ex #j. Sent(A, B, n) @ #j & #j < #i)) := rfl
 
 example : Lemmas.sent_is_secret =
-    tamarinProperty All A B n #i. Sent(A, B, n) @ #i ==> not (Ex #j. K(n) @ #j) := rfl
+    model.Holds (tamarinFormula All A B n #i. Sent(A, B, n) @ #i ==> not (Ex #j. K(n) @ #j)) := rfl
 
 example : Lemmas.executable =
-    ModuloTheory.Sat registry.textbook
+    model.Sat
       (.exM .msg ⟨0⟩ (.exM .msg ⟨1⟩ (.exM .msg ⟨2⟩ (.exT ⟨0⟩ (.exT ⟨1⟩
         (.and (.action (.ProtoAction .Sent [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨2⟩]) ⟨0⟩)
           (.action (.ProtoAction .Received [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨2⟩])
@@ -103,21 +103,21 @@ abbrev start (n i : Nat) : TraceFormula protocolSig :=
 /-- `&` and `|` associate to the left and `&` binds tighter; `F` is false; `i < j` is a
 timepoint comparison. -/
 example : Lemmas.precedence =
-    ModuloTheory.Holds registry.textbook
+    model.Holds
       (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.allT ⟨1⟩ (.imp
         (.and (.and (start 0 0) (start 0 1)) (start 0 1))
         (.or (.or (.tEq ⟨0⟩ ⟨1⟩) .ff) (.tLt ⟨0⟩ ⟨1⟩)))))) := rfl
 
 /-- The Unicode connectives are the ASCII ones; `⊤` is true. -/
 example : Lemmas.unicode =
-    ModuloTheory.Holds registry.textbook
+    model.Holds
       (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.imp (start 0 0)
         (.or (.neg (.exT ⟨1⟩ (.and (.action (.K (.metaVar ⟨0⟩)) ⟨1⟩) (.tLt ⟨1⟩ ⟨0⟩))))
           .tt)))) := rfl
 
 /-- Term equality is `mEq`; the inner quantifier takes the next free identifier. -/
 example : Lemmas.equality =
-    ModuloTheory.Holds registry.textbook
+    model.Holds
       (.allM .msg ⟨0⟩ (.allM .msg ⟨1⟩ (.allT ⟨0⟩ (.imp
         (.action (.ProtoAction .Tag [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) ⟨0⟩)
         (.and (.mEq (.metaVar ⟨1⟩) (.const "one"))
@@ -160,10 +160,10 @@ namespace SpthyLemmaComments
 /-- The comments, the `"` in them included, are whitespace: the formula is the one without
 them. -/
 example : Lemmas.once =
-    tamarinProperty All n #i #j. Start(n) @ #i & Start(n) @ #j ==> #i = #j := rfl
+    model.Holds (tamarinFormula All n #i #j. Start(n) @ #i & Start(n) @ #j ==> #i = #j) := rfl
 
 example : Lemmas.started =
-    ModuloTheory.Sat registry.textbook
+    model.Sat
       (.exM .msg ⟨0⟩ (.exT ⟨0⟩ (.action (.ProtoAction .Start [.metaVar ⟨0⟩]) ⟨0⟩))) := rfl
 
 end SpthyLemmaComments
@@ -183,21 +183,21 @@ example : SpthyBraces.registry.rules.map (fun r => (toString r.rule,
     SpthyBracesApp.registry.rules.map (fun r => (toString r.rule,
       r.rule.sideConditions.map toString)) := by decide +kernel
 
-/-! … and to the same lemma statements: in either theory, the statement `tamarinProperty`
+/-! … and to the same lemma statements: in either theory, the statement `model.Holds`
 gives for the formula written with applications. -/
 
 namespace SpthyBraces
 example : Lemmas.sent_secret =
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A c s n e m k #i. Sent(A, c, s, n, e) @ #i & c = senc(m, k)
-        ==> not (Ex #j. K(m) @ #j) := rfl
+        ==> not (Ex #j. K(m) @ #j)) := rfl
 end SpthyBraces
 
 namespace SpthyBracesApp
 example : Lemmas.sent_secret =
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A c s n e m k #i. Sent(A, c, s, n, e) @ #i & c = senc(m, k)
-        ==> not (Ex #j. K(m) @ #j) := rfl
+        ==> not (Ex #j. K(m) @ #j)) := rfl
 end SpthyBracesApp
 
 /-! The path of a file goes into the doc comment of each of its lemmas, escaped like the
@@ -206,7 +206,7 @@ formula: this one's directory, `-comment-`, puts both comment delimiters in the 
 tamarin_theory_file "spthy/-comment-/delims.spthy"
 
 example : SpthyDelims.Lemmas.once =
-    ModuloTheory.Holds SpthyDelims.registry.textbook
+    SpthyDelims.model.Holds
       (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.allT ⟨1⟩ (.imp
       (.and (.action (.ProtoAction .Start [.metaVar ⟨0⟩]) ⟨0⟩)
         (.action (.ProtoAction .Start [.metaVar ⟨0⟩]) ⟨1⟩))
@@ -229,16 +229,16 @@ example : (registry.rules.drop 13).map (fun r => (toString r.rule,
 
 /-- The printed formulas (Unicode, fully parenthesized) read to the same statements. -/
 example : Lemmas.nonce_secrecy =
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B s #i. Secret(A, B, s) @ #i
-        ==> not (Ex #j. K(s) @ #j) | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i) := rfl
+        ==> not (Ex #j. K(s) @ #j) | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i)) := rfl
 
 example : Lemmas.injective_agreement_A =
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B t #i. Commit("I", "R", ⟨A, ⟨B, t⟩⟩) @ #i
         ==> ((Ex #j. Running("I", "R", ⟨A, ⟨B, t⟩⟩) @ #j)
               & (All #ii. Commit("I", "R", ⟨A, ⟨B, t⟩⟩) @ #ii ==> #i = #ii))
-          | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := rfl
+          | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i)) := rfl
 
 end MinimalExample
 

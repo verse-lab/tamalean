@@ -9,14 +9,14 @@ public meta import Tamalean.Engine.Syntax.Formula
 /-!
 # Tamarin-style property DSL
 
-`tamarinProperty` is a term-level DSL for stating trace properties the way
+`tamarinFormula` is a term-level DSL for stating trace properties the way
 Tamarin lemmas are written:
 
 ```lean
 theorem running_implies_fresh :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All I R n #i.
-      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j) := by
   certify
 ```
 
@@ -24,9 +24,11 @@ theorem running_implies_fresh :
 `minimal.spthy`, not the framework's built-in `GAction.Fresh`, which the attacker's `fr`
 rule logs and which has no spelling in this DSL.)
 
-The statement it elaborates to is the property **against the textbook attacker, modulo the
-registry's equational theory** — `ModuloTheory.Holds registry.textbook φ`, where `φ` is the
-surface property reflected as a `TraceFormula`.
+The statement is the property **against the textbook attacker, modulo the model's equations**,
+where `φ` is the surface property reflected as a `TraceFormula`: the model's statement
+`model.Holds φ` (`Tamalean/Spec/Statements.lean`), under its restrictions, as the `.spthy` reader
+states a lemma.  The tactics take it through the model's bridge (`NAME.model_holds_iff`) to
+`ModuloTheory.Holds registry.textbook φ`.
 
 * **The textbook attacker** is the attacker of the message deduction rules of Tamarin's
   publications: one knowledge fact `K`, and rules that receive and send messages, know public
@@ -54,20 +56,17 @@ names).  Where it does not apply, the tactics refuse the lemma and say why.
 the action of the attacker sending `t`, which the textbook attacker and the split attacker log
 alike.  `KU(t) @ #i` is the action of the split attacker's steps that conclude its knowledge fact
 `KU`, which the textbook attacker does not have, so the bridge takes no lemma that mentions it.
-`tamarinProperty` refuses such a lemma, and names the two ways to state it against the registry's
-split attacker, the formula alone coming from `tamarinFormula`: over its non-redundant traces
-(`ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`, the counterpart of Tamarin's
-reading of it, for `certify`), or over every trace (`ModuloTheory.Holds registry
-(tamarinFormula …)`, for `certify_all_traces`).  These are the two layers the `.spthy` reader's
-clauses name (`restating_non_redundant [l]`, `restating [l]`).  `KD` is no action: no rule logs
-it, as in Tamarin, and a formula that names it is an error.
+The tactics refuse such a lemma.  It is stated against the registry's split attacker, over its
+non-redundant traces (`ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`, the
+counterpart of Tamarin's reading of it, for `certify`), or over every trace (`ModuloTheory.Holds
+registry (tamarinFormula …)`, for `certify_all_traces`).  These are the two layers the `.spthy`
+reader's clauses name (`restating_non_redundant [l]`, `restating [l]`).  `KD` is no action: no rule
+logs it, as in Tamarin, and a formula that names it is an error.
 
 Conventions (kept protocol-generic by elaborating to anonymous-constructor
 dot notation, resolved against the protocol's symbol types):
 
-* `registry` is resolved *unhygienically* in the caller's scope — the protocol
-  file is expected to have its `GRuleRegistry` named (or `open`ed as)
-  `registry`;
+* the symbols are resolved against the expected type, `TraceFormula Sig`;
 * an action name elaborates to the protocol's `ActionSym` constructor of the same
   name (`Running(…)` ↦ `.Running`), except the attacker built-ins `K`/`KU`.  As in
   Tamarin, `Fresh(…)` is an ordinary protocol action, which a model may declare and a
@@ -78,14 +77,14 @@ dot notation, resolved against the protocol's symbol types):
 * `⟨a, b⟩` elaborates to the function symbol `.pair`; a general application
   `f(…)` elaborates to the function symbol constructor literally named `f`;
 * every action and every function application must have as many arguments as the signature's
-  `actionArity`/`funArity` says, which the elaborators check (see "Arities" below): an action
+  `actionArity`/`funArity` says, which the elaborator checks (see "Arities" below): an action
   atom with another number of arguments would match no action of a trace, and make the lemma
   vacuously true;
 * string literals are public constants (`"R"` ↦ `GTerm.const "R"`);
 * bare identifiers must be bound by the `All` quantifier prefix;
 * `s = t` between messages is equality modulo the equational theory, as in Tamarin, in the
   antecedent and the consequent alike, and `not (s = t)` its negation: the formula atom `mEq`,
-  which `tamarinProperty` reads modulo the registry's equations and the checker's reading as
+  which `model.Holds` reads modulo the model's equations and the checker's reading as
   equality of normal forms (`GTheory.TermEq`);
 * the formula must be guarded, as Tamarin requires of every lemma (`formulaToGuarded`): every
   variable and timepoint of the `All` prefix occurs in an action of the antecedent, or an
@@ -451,43 +450,11 @@ partial def elabTamConseqF (vars : List (Name × Nat)) (times : List (Name × Na
         $(← elabTamConseqF vars times nextVar nextTime b))
   | _ => Macro.throwErrorAt stx "unsupported consequent syntax"
 
-/-! ## Lemmas on `KU` and `KD`
-
-`KU` and `KD` are the attacker's facts as Tamarin's solver splits its knowledge, which Tamarin
-evaluates over its normal dependency graphs; `KU(t) @ #i` is the action of a step that concludes
-`KU(t)`.  No lemma on them is stated against the textbook attacker: `tamarinProperty` refuses one,
-and says where to state it, and the `.spthy` reader states one only on the layer the command names
-(`tamarin_theory_file "f.spthy" restating_non_redundant [l]`, or `restating [l]` for every trace).
--/
-
-/-- The atoms on `KU` of a surface formula.  (One on `KD` is an error of its own:
-`elabTamActionPat`.) -/
-partial def kuActions (stx : Syntax) : MacroM (Array Syntax) := do
-  let here : Array Syntax ← match stx with
-    | `(tamAction| $f:ident($_:tamTerm,*)) =>
-      pure (if f.getId.toString == "KU" then #[stx] else #[])
-    | _ => pure #[]
-  stx.getArgs.foldlM (fun acc a => return acc ++ (← kuActions a)) here
-
 /-! ## The surface -/
 
 /-- `tamarinFormula All x⃗ #i⃗. hyp ==> conseq` — the property as a `TraceFormula`. -/
 syntax (name := tamarinFormulaTerm)
   "tamarinFormula "
-  "All " ident+ ("#" ident)+ ". "
-  tamHyp " ==> "
-  tamConseq : term
-
-/-- `tamarinProperty …` — the property **against the textbook attacker, modulo the registry's
-equations**, stated as `ModuloTheory.Holds registry.textbook φ`: against the attacker of the
-message deduction rules of Tamarin's publications, which applies every function symbol,
-destructors included, and quantified over `E`-classes of traces, with no normalizer anywhere in
-it.  This is what a
-protocol's security lemmas say.  A formula that mentions `KU` is an error that says where such a
-lemma is stated: written out, with the formula from `tamarinFormula` (see the module
-documentation).  `KD` is no action, and an error too. -/
-syntax (name := tamarinPropertyTerm)
-  "tamarinProperty "
   "All " ident+ ("#" ident)+ ". "
   tamHyp " ==> "
   tamConseq : term
@@ -517,7 +484,7 @@ def buildFormula (vars : Array (TSyntax `ident)) (times : Array (TSyntax `ident)
 
 An action or a function symbol applied to another number of arguments than its arity elaborates,
 since `GActionPattern` and `GTermPattern` do not enforce arities.  Such an atom matches no action
-of a trace, so the lemma would hold vacuously.  So the two elaborators check every application
+of a trace, so the lemma would hold vacuously.  So the elaborator checks every application
 against the signature's `actionArity` and `funArity`, as Tamarin does: its parser rejects a
 function symbol applied to another number of arguments (`lookupArity` and `naryOpApp`,
 `lib/theory/src/Theory/Text/Parser/Term.hs:61–99`), and its wellformedness check reports an action
@@ -609,37 +576,5 @@ expected type, `TraceFormula Sig`. -/
       checkArities sig apps
     return e
   | _ => throwUnsupportedSyntax
-
-open Lean.Elab Lean.Elab.Term Lean.Meta in
-/-- `tamarinProperty …`: the statement, with its arities checked against the signature of
-`registry`. -/
-@[term_elab tamarinPropertyTerm] def elabTamarinProperty : TermElab := fun stx expectedType? =>
-  match stx with
-  | `(tamarinProperty All $vars* $[#$times]*. $hyp:tamHyp ==> $conseq:tamConseq) => do
-    -- no lemma on `KU` against the textbook attacker: where to state one
-    if let some ref := (← liftMacroM <| kuActions (mkNullNode #[hyp.raw, conseq.raw]))[0]? then
-      throwErrorAt ref "tamarinProperty: the property mentions `KU`, the attacker's knowledge as \
-        Tamarin's solver splits it, which Tamarin evaluates over its normal dependency graphs, \
-        and `tamarinProperty` states a lemma against the textbook attacker only.  State it with \
-        the formula from `tamarinFormula`, over the model's non-redundant traces, Tamarin's reading \
-        (`ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`), or over every trace of \
-        the registry's attacker (`ModuloTheory.Holds registry (tamarinFormula …)`)"
-    let φ ← liftMacroM <| buildFormula vars times hyp conseq
-    let stx ← `($(mkCIdent `Tamalean.Core.ModuloTheory.Holds)
-        ($(mkCIdent `Tamalean.Core.GRuleRegistry.textbook)
-          $(mkIdent `registry)) $φ)
-    let e ← elabTerm stx expectedType?
-    let apps ← liftMacroM <| tamApps (mkNullNode #[hyp.raw, conseq.raw])
-    unless apps.isEmpty do
-      -- the signature of `registry`, which the statement elaborated
-      let reg ← elabTerm (mkIdent `registry) none
-      let regTy ← whnfR (← instantiateMVars (← inferType reg))
-      unless regTy.isAppOfArity ``GRuleRegistry 1 && !regTy.appArg!.hasMVar do
-        throwError "tamarinProperty: `registry` is no `GRuleRegistry` of a known signature, so \
-          the arities cannot be checked"
-      checkArities regTy.appArg! apps
-    return e
-  | _ => throwUnsupportedSyntax
-
 
 end Tamalean.Core

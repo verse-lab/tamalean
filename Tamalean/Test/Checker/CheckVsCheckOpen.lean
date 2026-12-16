@@ -117,14 +117,14 @@ with the two observations and the index disequality, has the kernel check the pl
 explicit leaf for every case (`checkLeafPlan_sound`), and closes the one leaf in Lean's
 context. -/
 theorem register_fresh_unique_check :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All a b c d n #i #j.
-        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
   check registerPlan
 
 /-! ### The statements `check` takes
 
-`check` works over non-redundant traces: it takes a lemma over every trace (`tamarinProperty`)
+`check` works over non-redundant traces: it takes a lemma over every trace (`model.Holds φ`)
 there through the bridge, and a statement over non-redundant traces as it is. -/
 
 /-- The `Running("R","I",⟨⟨I,R⟩,n⟩)` antecedent as a pattern, `I=?0, R=?1, n=?2`. -/
@@ -138,9 +138,9 @@ def runningOriginPlan : Refutation.Plan protocolSig :=
   .reduce (.solveAction ⟨0⟩ runningQ) []
 
 example :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All I R n #i.
-      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j) := by
   check runningOriginPlan
 
 /-- A statement over non-redundant traces, entered as it is. -/
@@ -187,20 +187,20 @@ collision and the producer edge `#p < #i`, which the search's ordering refutes.
 just after — the goal is gone in one step, with no intermediate goals.
 -/
 theorem running_before_commit :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B t #i #j.
         Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j & Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
-          ==> #j < #i := by
+          ==> #j < #i) := by
   check runningBeforeCommitPlan
 
 /-- The weaker statement that the commit is not before the `Running`, on the same plan.  Its
 leaf holds `#i < #j`, `#j = #p` and `#p < #i`: a cycle of orderings through the slot equation,
 which the search's closer finds. -/
 theorem commit_not_before_running :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B t #i #j.
         Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j & Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
-          ==> not (#i < #j) := by
+          ==> not (#i < #j)) := by
   check runningBeforeCommitPlan
 
 /-!
@@ -228,20 +228,20 @@ def afterCommitPlan : Refutation.Plan protocolSig :=
           [.reduce (.decomposeFormula beforeOrAt) [.close .contra]]]]]
 
 theorem commit_after_running_hatch :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B t #i #j.
         Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j & Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
-          ==> not (#i < #j) & not (#i = #j) := by
+          ==> not (#i < #j) & not (#i = #j)) := by
   check afterCommitPlan
 
 /-- The search's closers do not judge the leaf of `runningBeforeCommitPlan` closed, so `check`
 rejects that plan. -/
 example : True := by
   fail_if_success
-    have : tamarinProperty
+    have : model.Holds (tamarinFormula
         All A B t #i #j.
           Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j & Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
-            ==> not (#i < #j) & not (#i = #j) := by
+            ==> not (#i < #j) & not (#i = #j)) := by
       check runningBeforeCommitPlan
   trivial
 
@@ -266,9 +266,9 @@ lemma about the trace, then has to discharge.  Here the lemma of §0 does.
 def seedPlan : Refutation.Plan protocolSig := .close .contra
 
 theorem register_fresh_unique_hatch :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All a b c d n #i #j.
-        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
   check_open_partial seedPlan
   -- ┌─ CURSOR HERE: the info view shows the open leaf, its constraints as hypotheses.
   -- └─ An observation over normal forms is the registry's reading of the same action.
@@ -288,10 +288,10 @@ splits the disjunction, whose one open case `rclose` closes by a closer.
 **Info view:** identical to `check` from the outside — the goal closes with no residual goals.
 -/
 theorem commit_after_running :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B t #i #j.
         Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j & Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
-          ==> not (#i < #j) & not (#i = #j) := by
+          ==> not (#i < #j) & not (#i = #j)) := by
   refute_enter
   rstep (.solveAction ⟨0⟩ runningQ)
   rstep (.solveAction ⟨1⟩ commitQA)
@@ -333,9 +333,9 @@ goal in the info view:
 
 The whole script is exactly `registerPlan` (above) read top-to-bottom. -/
 theorem register_collision_interactive :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All a b c d n #i #j.
-        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
   refute_enter
   rstep (.solveAction ⟨0⟩ iobsAB)
   rstep (.solveAction ⟨1⟩ iobsCD)
@@ -346,9 +346,9 @@ theorem register_collision_interactive :
 consumptions of `Fr n` and `¬(#i = #j)`.  `collide 4` identifies the steps that consume `Fr(?4)`,
 the `freshUnique` step above, and the closers close its case. -/
 theorem register_collision_collide :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All a b c d n #i #j.
-        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
   refute_enter
   rstep (.solveAction ⟨0⟩ iobsAB)
   rstep (.solveAction ⟨1⟩ iobsCD)
@@ -359,9 +359,9 @@ after it to read them): the two consumptions of `Fr n` are `h2` and `h16`, and `
 `h30`.  Two steps that consume one fresh name are one step (`Leaf.linPrem_fr_unique`), with the
 fact `hff` that `realize` states from the registry's evidence. -/
 theorem register_collision_realize :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All a b c d n #i #j.
-        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
   refute_enter
   rstep (.solveAction ⟨0⟩ iobsAB)
   rstep (.solveAction ⟨1⟩ iobsCD)
@@ -372,9 +372,9 @@ theorem register_collision_realize :
 from is a source lookup, a step.  `rclose` fails. -/
 example : True := by
   fail_if_success
-    have : tamarinProperty
+    have : model.Holds (tamarinFormula
         All a b c d n #i #j.
-          Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+          Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
       refute_enter
       rclose
   trivial
@@ -384,9 +384,9 @@ interactive analogue of the plan synthesizer): place the cursor after
 `refute_enter` to see the seed, then after `refute` to see it closed — with no
 reduction named by hand. -/
 theorem register_collision_auto :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All a b c d n #i #j.
-        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
   refute_enter
   refute
 

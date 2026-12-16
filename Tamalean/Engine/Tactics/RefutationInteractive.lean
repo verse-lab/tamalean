@@ -43,7 +43,7 @@ hand) is closed in Lean's context.
 
 ## Basic tactics (one reduction ↦ one tactic)
 
-* `refute_enter [using S]` — reflect a `tamarinProperty` goal into its seed
+* `refute_enter [using S]` — reflect a `model.Holds φ` goal into its seed
   constraint context and hand it back as `⊢ CtxRealized registry dt ctx → False`
   (`handPlanCore`, with the plan of one leaf).
   The goal is entered over non-redundant traces, with `hnonredundant` in scope, which every
@@ -399,16 +399,20 @@ def statementsClause? (stx : Syntax) (clause : String) : TacticM (Option Syntax)
     let some n ← theoremProving? p
       | throwError "{clause}: no theorem proves the statement{indentExpr p}\nwhich the clause \
           lists: prove it above this proof."
-    let s ← exposeHead [holds, holdsUnder] p
+    -- a lemma of a model, through its bridge: the statement over the textbook registry
+    let pf ← Tamalean.Engine.Tactics.ModelBridge.bridgeProof clause (mkConst n)
+    let pfStx : Term ← if pf.isConstOf n then pure (mkCIdent n)
+      else Lean.Elab.Term.exprToSyntax pf
+    let s ← exposeHead [holds, holdsUnder] (← inferType pf)
     let textbook ← if s.getAppNumArgs < 2 then pure false
       else pure (← textbookRegistryBase? (s.getArg! 1)).isSome
     -- the proof library's names, which this module does not import, as global identifiers
     if textbook && s.isAppOfArity holdsUnder 5 then
-      `($(mkCIdent `Tamalean.Core.ReusableLemma.ofTextbookUnder) $(mkCIdent n))
+      `($(mkCIdent `Tamalean.Core.ReusableLemma.ofTextbookUnder) $pfStx)
     else if textbook && s.isAppOfArity holds 4 then
       `($(mkCIdent `Tamalean.Core.ReusableLemma.ofTextbook)
           (show $(mkCIdent holds) ($(mkCIdent `Tamalean.Core.GRuleRegistry.textbook) _) _
-            from $(mkCIdent n)))
+            from $pfStx))
     else throwError "{clause}: the statement{indentExpr p}\nproved by `{n}`, is neither an \
       all-traces lemma against the textbook attacker (`ModuloTheory.Holds registry.textbook φ`) \
       nor one under restrictions (`ModuloTheory.HoldsUnder registry.textbook Rs φ`), the two \
@@ -4036,14 +4040,17 @@ step cases, which this closes. -/
 def certifyPart (usingStx? : Option Syntax) (fuel : Nat := 26)
     (lemmasStx? : Option Syntax := none) (rankedStx? : Option Syntax := none)
     (byInduction : Bool := false) (nrLemmasStx? : Option Syntax := none)
-    (logged? : Option (IO.Ref (Array String)) := none) :
+    (logged? : Option (IO.Ref (Array String)) := none) (name? : Option String := none) :
     TacticM (Option PreparedSearch) := do
   -- the warnings logged before the searches, kept where a part fails (`withScopeWarnings`)
   let logged ← match logged? with
     | some r => pure r
     | none => IO.mkRef #[]
-  -- how a warning names the lemma, read from the statement as it is written
-  let name ← lemmaNameOf (← (← getMainGoal).getType)
+  -- how a warning names the lemma, read from the statement as it is written (before the model's
+  -- bridge, which `name?` gives where it rewrote the goal)
+  let name ← match name? with
+    | some n => pure n
+    | none => lemmaNameOf (← (← getMainGoal).getType)
   -- by induction: the lemma and its restrictions, read from the statement as it is written
   let cases? ← if byInduction then some <$> readStepCases "certify" (← getMainGoal)
     else pure none
@@ -4126,11 +4133,12 @@ def certifyPart (usingStx? : Option Syntax) (fuel : Nat := 26)
 /-- `certify`: `certifyPart`, and the search it prepares run. -/
 def certifyCore (usingStx? : Option Syntax) (fuel : Nat := 26)
     (lemmasStx? : Option Syntax := none) (rankedStx? : Option Syntax := none)
-    (byInduction : Bool := false) (nrLemmasStx? : Option Syntax := none) : TacticM Unit := do
+    (byInduction : Bool := false) (nrLemmasStx? : Option Syntax := none)
+    (name? : Option String := none) : TacticM Unit := do
   let logged ← IO.mkRef #[]
   withScopeWarnings logged do
     if let some p ← certifyPart usingStx? fuel lemmasStx? rankedStx? byInduction nrLemmasStx?
-        (some logged) then
+        (some logged) name? then
       p.run
 
 /-- `certify_all_traces [fuel] [using S] [with lemmas]` — prove an all-traces lemma **over
@@ -4216,7 +4224,7 @@ def rawOf (s? : Option (TSyntax `term)) : Option Syntax := s?.map (·.raw)
 
 def fuelOf (fuel? : Option (TSyntax `num)) : Nat := (fuel?.map (·.getNat)).getD 26
 
-/-- `refute_enter [all_traces] [by_induction] [using S]` — reflect a `tamarinProperty` goal, or a
+/-- `refute_enter [all_traces] [by_induction] [using S]` — reflect a `model.Holds φ` goal, or a
 statement over non-redundant traces, into its seed constraint context, in normal form
 (`Ctx.toNormal`), leaving the goal `CtxRealized registry dt ctx → False` for the step tactics,
 over non-redundant traces (`hnonredundant` is in scope).  A lemma over every trace that the bridge
@@ -4230,7 +4238,7 @@ judges closed closed at once. -/
 syntax (name := refuteEnterStx)
   "refute_enter" (&" all_traces")? (&" by_induction")? (" using " term)? : tactic
 
-/-- `check plan [using S]` — prove a `tamarinProperty` goal, or a statement over non-redundant
+/-- `check plan [using S]` — prove a `model.Holds φ` goal, or a statement over non-redundant
 traces, by the plan `plan` (a `Plan`, whose reductions may omit the cases the search's syntactic
 closer closes at once): the plan gets an explicit leaf for every case, the kernel checks it with
 `checkLeafPlan`, and every leaf, which the search must judge closed, is closed by the reflected
@@ -4292,7 +4300,7 @@ by the reflected closer of the search's test that closes it, on the constraints 
 a leaf only a test of a theory with a table of variants or a group closes is closed in Lean's
 context, by `omega` and `grind` with the theory's lemma set.  A lemma
 stated over every trace is taken there through the bridge, and one stated against the textbook
-attacker (a `tamarinProperty`) through the bridge to the registry's attacker first.  Where
+attacker (`model.Holds φ`) through the bridge to the registry's attacker first.  Where
 the bridge does not apply (the formula mentions `KU`, has a time point that no action or
 equality with a guarded time point guards, or is not closed), `certify` refuses the goal at once: state the lemma over non-redundant traces
 (`ModuloTheory.HoldsNonRedundant registry φ`), or prove it over every trace with
@@ -4474,41 +4482,67 @@ def withTiming (command : String) (k : TacticM Unit) : TacticM Unit := do
     failed ((← firstError).getD e.toMessageData)
     throw e
 
+open Tamalean.Engine.Tactics.ModelBridge (bridgeGoal modelStatement?) in
 elab_rules : tactic
-  | `(tactic| refute_enter $[all_traces%$all]? $[by_induction%$ind]? $[using $srcs]?) =>
+  | `(tactic| refute_enter $[all_traces%$all]? $[by_induction%$ind]? $[using $srcs]?) => do
+      bridgeGoal "refute_enter"
       let entry : AllTracesEntry := if all.isSome then .force else .fallback
       if ind.isSome then refuteEnterInductionCore (rawOf srcs) entry
       else byParts "refute_enter" (refuteEnterCore (rawOf srcs) (entry := entry))
-  | `(tactic| check $plan $[using $srcs]?) =>
+  | `(tactic| check $plan $[using $srcs]?) => do
+      bridgeGoal "check"
       handPlanCheckCore .check "check" (rawOf srcs) plan.raw
-  | `(tactic| check_open_partial $plan $[using $srcs]?) =>
+  | `(tactic| check_open_partial $plan $[using $srcs]?) => do
+      bridgeGoal "check_open_partial"
       handPlanCheckCore .checkOpenPartial "check_open_partial" (rawOf srcs) plan.raw
-  | `(tactic| rstep $r $[using $srcs]?) => rstepCore r (rawOf srcs)
-  | `(tactic| rclose $[using $srcs]?) => rcloseCore (rawOf srcs)
-  | `(tactic| chase $[using $srcs]?) => chaseCore (rawOf srcs)
-  | `(tactic| chase $f:ident $[$n:num]? $[using $srcs]?) =>
+  | `(tactic| rstep $r $[using $srcs]?) => do
+      bridgeGoal "rstep"
+      rstepCore r (rawOf srcs)
+  | `(tactic| rclose $[using $srcs]?) => do
+      bridgeGoal "rclose"
+      rcloseCore (rawOf srcs)
+  | `(tactic| chase $[using $srcs]?) => do
+      bridgeGoal "chase"
+      chaseCore (rawOf srcs)
+  | `(tactic| chase $f:ident $[$n:num]? $[using $srcs]?) => do
+      bridgeGoal "chase"
       chaseNamedCore f (n.map (·.getNat)) (rawOf srcs)
-  | `(tactic| origin $a:ident $[$n:num]? $[using $srcs]?) =>
+  | `(tactic| origin $a:ident $[$n:num]? $[using $srcs]?) => do
+      bridgeGoal "origin"
       originNamedCore a (n.map (·.getNat)) (rawOf srcs)
-  | `(tactic| collide $n:num $[using $srcs]?) => collideCore n.getNat (rawOf srcs)
-  | `(tactic| close_suffix $[using $srcs]?) => closeSuffixCore (rawOf srcs)
-  | `(tactic| saturate $[using $srcs]?) => closeSuffixCore (rawOf srcs)
-  | `(tactic| refute $[$fuel]? $[using $srcs]?) => refuteCore (rawOf srcs) (fuelOf fuel)
+  | `(tactic| collide $n:num $[using $srcs]?) => do
+      bridgeGoal "collide"
+      collideCore n.getNat (rawOf srcs)
+  | `(tactic| close_suffix $[using $srcs]?) => do
+      bridgeGoal "close_suffix"
+      closeSuffixCore (rawOf srcs)
+  | `(tactic| saturate $[using $srcs]?) => do
+      bridgeGoal "saturate"
+      closeSuffixCore (rawOf srcs)
+  | `(tactic| refute $[$fuel]? $[using $srcs]?) => do
+      bridgeGoal "refute"
+      refuteCore (rawOf srcs) (fuelOf fuel)
   | `(tactic| certify $[by_induction%$ind]? $[$fuel]? $[using $srcs]? $[with $ls]?
       $[with_nonredundant $nr]? $[ranked_by $h]?) => withTiming "certify" do
+      -- a warning names a lemma of a model as it is written, before its bridge
+      let t ← (← getMainGoal).getType
+      let name? ← if (← modelStatement? t).isSome then some <$> lemmaNameOf t else pure none
+      bridgeGoal "certify"
       enterReusedLemmas "certify" (rawOf ls)
       if ind.isSome then
         certifyCore (rawOf srcs) (fuelOf fuel) (rawOf ls) (rawOf h) (byInduction := true)
-          (nrLemmasStx? := rawOf nr)
+          (nrLemmasStx? := rawOf nr) (name? := name?)
       else do
         let logged ← IO.mkRef #[]
         withScopeWarnings logged <| byPartsSearched "certify" <|
           certifyPart (rawOf srcs) (fuelOf fuel) (rawOf ls) (rawOf h) (nrLemmasStx? := rawOf nr)
-            (logged? := some logged)
-  | `(tactic| certify_leaf $[$fuel]? $[using $srcs]? $[with $ls]? $[with_nonredundant $nr]?) =>
+            (logged? := some logged) (name? := name?)
+  | `(tactic| certify_leaf $[$fuel]? $[using $srcs]? $[with $ls]? $[with_nonredundant $nr]?) => do
+      bridgeGoal "certify_leaf"
       certifyLeafCore (rawOf srcs) (fuelOf fuel) (rawOf ls) (rawOf nr)
   | `(tactic| certify_all_traces $[by_induction%$ind]? $[$fuel]? $[using $srcs]? $[with $ls]?) =>
       withTiming "certify_all_traces" do
+        bridgeGoal "certify_all_traces"
         enterReusedLemmas "certify_all_traces" (rawOf ls)
         if ind.isSome then
           certifyAllTracesCore (rawOf srcs) (fuelOf fuel) (rawOf ls) (byInduction := true)

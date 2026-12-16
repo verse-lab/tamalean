@@ -97,48 +97,48 @@ example : A_2_receiveRule.actions =
 
 /-! ## The lemma statements
 
-Each lemma of `minimal.spthy` is the same term as its `tamarinProperty` form (with Tamarin's
+Each lemma of `minimal.spthy` is the same term as its `tamarinFormula` form (with Tamarin's
 `<I, R, n>` written `⟨I, ⟨R, n⟩⟩`).  That holds here because no `&` or `|` has more than two
 operands and each block binds its message variables before its timepoints: the reader nests `&`
-and `|` to the left and keeps a block's binder order, `tamarinProperty` nests them to the right
+and `|` to the left and keeps a block's binder order, `tamarinFormula` nests them to the right
 and binds its prefix's message variables first. -/
 
 example : Lemmas.nonce_secrecy =
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B s #i. Secret(A, B, s) @ #i
-        ==> not (Ex #j. K(s) @ #j) | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i) := rfl
+        ==> not (Ex #j. K(s) @ #j) | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i)) := rfl
 
 example : Lemmas.noninjective_agreement_A =
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B t #i. Commit("I", "R", ⟨A, ⟨B, t⟩⟩) @ #i
         ==> (Ex #j. Running("I", "R", ⟨A, ⟨B, t⟩⟩) @ #j)
-          | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := rfl
+          | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i)) := rfl
 
 example : Lemmas.noninjective_agreement_B =
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B t #i. Commit("R", "I", ⟨A, ⟨B, t⟩⟩) @ #i
         ==> (Ex #j. Running("R", "I", ⟨A, ⟨B, t⟩⟩) @ #j)
-          | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := rfl
+          | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i)) := rfl
 
 example : Lemmas.injective_agreement_A =
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B t #i. Commit("I", "R", ⟨A, ⟨B, t⟩⟩) @ #i
         ==> ((Ex #j. Running("I", "R", ⟨A, ⟨B, t⟩⟩) @ #j)
               & (All #ii. Commit("I", "R", ⟨A, ⟨B, t⟩⟩) @ #ii ==> #i = #ii))
-          | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := rfl
+          | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i)) := rfl
 
 /-- `runningImpliesFreshLemma`: `Fresh` is an ordinary protocol action, which `I_1_send` logs,
-in the file and in `tamarinProperty` alike (Tamarin's Fresh rule logs none; the built-in
+in the file and in `tamarinFormula` alike (Tamarin's Fresh rule logs none; the built-in
 `GAction.Fresh` that the attacker's `fr` logs has no spelling in either). -/
 example : Lemmas.runningImpliesFreshLemma =
-    tamarinProperty
+    model.Holds (tamarinFormula
       All S1 S2 I R n #i. Running(S1, S2, ⟨I, ⟨R, n⟩⟩) @ #i
-        ==> (Ex #j. Fresh(n) @ #j) | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i) := rfl
+        ==> (Ex #j. Fresh(n) @ #j) | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i)) := rfl
 
-/-- `executable` is an exists-trace lemma: `ModuloTheory.Sat`, against the textbook attacker as the
-all-traces lemmas are. -/
+/-- `executable` is an exists-trace lemma: `model.Sat`, the model's statement as the all-traces
+lemmas are. -/
 example : Lemmas.executable =
-    ModuloTheory.Sat registry.textbook
+    model.Sat
       (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := rfl
 
 end MinimalExample

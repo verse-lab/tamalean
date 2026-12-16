@@ -47,12 +47,13 @@ namespace Tamalean.Test.Reuse.LemmasXor
 open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Examples.Xor Tamalean.Examples.Xor.LAK06
 
 /-- A key is created once. -/
-theorem create_unique : tamarinProperty
-    All k #i #j. Create(k) @ #i & Create(k) @ #j ==> #i = #j := by
+theorem create_unique : model.Holds (tamarinFormula
+    All k #i #j. Create(k) @ #i & Create(k) @ #j ==> #i = #j) := by
   certify
 
 /-- `create_unique`, ready to be seeded. -/
-def createUnique : ReusableLemma registry := ReusableLemma.ofTextbook create_unique
+def createUnique : ReusableLemma registry :=
+  ReusableLemma.ofTextbook ((model_holds_iff (by decide +kernel)).mp create_unique)
 
 /--
 warning: certify: the lemma `create_unique_xor` is outside the completeness statements, which say that `certify` ends with a proof, an attack, or out of fuel:
@@ -62,8 +63,8 @@ So `certify` may end without a verdict on it.  Any verdict it gives is still che
 #guard_msgs (warning) in
 /-- The same, for a second creation whose key is written `k ⊕ (r ⊕ r)`, which the goal's context
 writes `k`: proved as `create_unique` is, the seeded lemma unused. -/
-theorem create_unique_xor : tamarinProperty
-    All k r #i #j. Create(k) @ #i & Create(xor(k, xor(r, r))) @ #j ==> #i = #j := by
+theorem create_unique_xor : model.Holds (tamarinFormula
+    All k r #i #j. Create(k) @ #i & Create(xor(k, xor(r, r))) @ #j ==> #i = #j) := by
   certify with [createUnique]
 
 #print axioms create_unique

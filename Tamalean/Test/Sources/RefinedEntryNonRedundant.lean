@@ -291,10 +291,9 @@ abbrev nonceSecrecyFormula : TraceFormula protocolSig :=
     (.and (.and (.and (.action (.ProtoAction .Secret [v 0, v 1, v 2]) ⟨0⟩)
       (.exT ⟨1⟩ (.action (.K (v 2)) ⟨1⟩))) (revealed 0)) (revealed 1))))))
 
-/-- The file's statement of `nonce_secrecy` is this formula, over every trace of the
-textbook attacker. -/
-example : Lemmas.nonce_secrecy =
-    ModuloTheory.Holds registry.textbook nonceSecrecyFormula := rfl
+/-- The file's statement of `nonce_secrecy` is this formula, over every trace of the model, against
+the textbook attacker. -/
+example : Lemmas.nonce_secrecy = model.Holds nonceSecrecyFormula := rfl
 
 /-- **`nonce_secrecy` is a lemma of the scope, with the refined table and the table of premise
 goals as its sources** (`LemmaScope`): the model's and the criteria's parts, the lemma's checks,

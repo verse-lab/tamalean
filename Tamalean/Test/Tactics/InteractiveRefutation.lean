@@ -41,9 +41,9 @@ private def obsCD : GActionPattern protocolSig := .ProtoAction .Register [mv 2, 
 -- The register-collision lemma, built interactively.  This is `registerPlan`
 -- (solveAction ×2 → freshUnique → contra) applied step by step.
 theorem register_fresh_unique_interactive :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All a b c d n #i #j.
-        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
   refute_enter
   rstep (.solveAction ⟨0⟩ obsAB)
   rstep (.solveAction ⟨1⟩ obsCD)
@@ -53,9 +53,9 @@ theorem register_fresh_unique_interactive :
 -- The same lemma, fully automatic: `refute` greedily chases and closes, the
 -- interactive analogue of the plan search.  No reduction is named by hand.
 theorem register_fresh_unique_auto :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All a b c d n #i #j.
-        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
   refute_enter
   refute
 
@@ -63,9 +63,9 @@ theorem register_fresh_unique_auto :
 -- emitter rules) and the universal-negative closer — the only emitter, `i1Send`, logs
 -- the `Fresh` witness itself — with no reduction named by hand.
 theorem running_implies_fresh_auto :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All I R n #i.
-      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j) := by
   refute_enter
   refute
 
@@ -97,9 +97,9 @@ never trust. -/
 /-- The reachability lemma, step by step, no constructor syntax: find the `Running`
 emitter, and close. -/
 theorem running_implies_fresh_named :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All I R n #i.
-      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j) := by
   refute_enter
   origin Running
   -- the only emitter, `i1Send`, logs the `Fresh` witness: the step closes its case in Lean's
@@ -109,9 +109,9 @@ theorem running_implies_fresh_named :
 name their patterns (they introduce facts, so there is nothing in the context
 to select yet), then `collide 4` is `freshUnique` on the shared nonce `?4`. -/
 theorem register_fresh_unique_named :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All a b c d n #i #j.
-        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
   refute_enter
   rstep (.solveAction ⟨0⟩ obsAB)
   rstep (.solveAction ⟨1⟩ obsCD)
@@ -141,15 +141,15 @@ check the plan it emits.  On failure it reports the exact attacker fact no sourc
 engages for, and the named surface above continues from `refute_enter` by hand. -/
 
 theorem running_implies_fresh_certified :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All I R n #i.
-      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j) := by
   certify
 
 theorem register_fresh_unique_certified :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All a b c d n #i #j.
-        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
   certify
 
 /-- **Full nonce secrecy — stated, synthesized, checked.** -/
@@ -159,11 +159,11 @@ theorem nonce_secrecy_certified : nonceSecrecyProperty := by
 
 /-- **Noninjective agreement (initiator) — stated, synthesized, checked.** -/
 theorem noninjective_agreement_A_certified :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B t #i.
         Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
           ==> (Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
-            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i)) := by
   certify
 
 /-!
@@ -176,51 +176,51 @@ atoms; and a witness with an ordering, `Ex #j. … & #j < #i`, a universal the c
 producer edges refute. -/
 
 theorem running_implies_fresh_or_finish :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All I R n #i.
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i
-        ==> (Ex #j. Fresh(n) @ #j) | (Ex #k. Finish() @ #k) := by
+        ==> (Ex #j. Fresh(n) @ #j) | (Ex #k. Finish() @ #k)) := by
   certify
 
 theorem running_implies_finish_or_fresh :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All I R n #i.
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i
-        ==> (Ex #k. Finish() @ #k) | (Ex #j. Fresh(n) @ #j) := by
+        ==> (Ex #k. Finish() @ #k) | (Ex #j. Fresh(n) @ #j)) := by
   certify
 
 theorem running_implies_fresh_or_reveal :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All I R n #i.
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i
         ==> (Ex #j. Fresh(n) @ #j)
-          | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i) := by
+          | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i)) := by
   certify
 
 /-- **Witness ordering**: the commit's `St_I_1` producer is `i1Send`, whose `Running` sibling
 plus the producer edge witnesses `∃#j … ∧ #j < #i`. -/
 theorem commit_implies_running_before :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B t #i. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
-        ==> Ex #j. Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j & #j < #i := by
+        ==> Ex #j. Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j & #j < #i) := by
   certify
 
 /-- **Fresh-witness ordering**: the commit's `St_I_1` producer is `i1Send`, which logs the
 `Fresh` witness itself (`minimal.spthy`'s `I_1_send`). -/
 theorem commit_implies_fresh_before :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B t #i. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
-        ==> Ex #j. Fresh(t) @ #j & #j < #i := by
+        ==> Ex #j. Fresh(t) @ #j & #j < #i) := by
   certify
 
 /-- **Ordered noninjective agreement (initiator)**: the `Running` witness is not merely
 reachable but strictly precedes the commit. -/
 theorem noninjective_agreement_A_ordered :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B t #i.
         Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
           ==> (Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j & #j < #i)
-            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i)) := by
   certify
 
 /-!
@@ -233,10 +233,10 @@ commit (`#p < #i`).  The search's closer finds the cycle through the slot equati
 
 /-- The commit is not before the `Running` it agrees with: `#i < #j`, `#j = #p`, `#p < #i`. -/
 theorem commit_not_before_running :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B t #i #j.
         Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j & Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
-          ==> not (#i < #j) := by
+          ==> not (#i < #j)) := by
   certify
 
 end Tamalean.Test.Tactics.InteractiveRefutation

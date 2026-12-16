@@ -184,11 +184,11 @@ attack trace (6 steps; ~n is a fresh name, $c a public name):
   5. Use: [St($A')] --[Used($A')]-> []
 -/
 #guard_msgs in
-example : tamarinProperty All x #i #j. Used(x) @ #i & Used(x) @ #j ==> #i = #j := by
+example : model.Holds (tamarinFormula All x #i #j. Used(x) @ #i & Used(x) @ #j ==> #i = #j) := by
   certify
 
 theorem used_twice :
-    ¬ (tamarinProperty All x #i #j. Used(x) @ #i & Used(x) @ #j ==> #i = #j) := by
+    ¬ model.Holds (tamarinFormula All x #i #j. Used(x) @ #i & Used(x) @ #j ==> #i = #j) := by
   certify
 
 /-! **Two consumers of one linear fact that one step concludes.**  With a single `Start`, two
@@ -202,21 +202,22 @@ occurrences without a supplier, and the search ended at a leaf that was no trace
 
 /-- error: the search finds a plan -/
 #guard_msgs in
-example : tamarinProperty All x n #i #j #k. Used(x) @ #i & Used(x) @ #j & Started(n) @ #k
-    ==> (#i = #j) | (Ex m #l. Started(m) @ #l & not (#l = #k)) := by
+example : model.Holds
+    (tamarinFormula All x n #i #j #k. Used(x) @ #i & Used(x) @ #j & Started(n) @ #k
+      ==> (#i = #j) | (Ex m #l. Started(m) @ #l & not (#l = #k))) := by
   refute_enter
   search_outcome 26
 
-theorem used_once_of_one_start : tamarinProperty All x n #i #j #k.
+theorem used_once_of_one_start : model.Holds (tamarinFormula All x n #i #j #k.
     Used(x) @ #i & Used(x) @ #j & Started(n) @ #k
-    ==> (#i = #j) | (Ex m #l. Started(m) @ #l & not (#l = #k)) := by
+    ==> (#i = #j) | (Ex m #l. Started(m) @ #l & not (#l = #k))) := by
   certify
 
 /-! By hand: after the origins of the two `Used`, the context has `St(?0)` in the state at two
 steps, each the premise of a `Use` node.  `chase St 1` solves the frontmost by an edge
 (`solvePremise`), and `chase St 2` the other, at its own position. -/
-example : tamarinProperty All x #i #j. Used(x) @ #i & Used(x) @ #j
-    ==> Ex n #k. Started(n) @ #k := by
+example : model.Holds (tamarinFormula All x #i #j. Used(x) @ #i & Used(x) @ #j
+    ==> Ex n #k. Started(n) @ #k) := by
   refute_enter
   origin Used 1
   rstep (.solveAction ⟨1⟩ (.ProtoAction .Used [.metaVar ⟨0⟩]))
@@ -291,7 +292,7 @@ private def useNode : Ctx S := [.node ⟨0⟩ ⟨Use, [.metaVar ⟨0⟩]⟩]
   | _ => none) == [some (0, 0), some (0, 1)]
 
 /-- **No `Use` step fires**: each fresh name has one `St`, and `Use` consumes two.  True. -/
-theorem done_never : tamarinProperty All x #i. Done(x) @ #i ==> not (x = x) := by
+theorem done_never : model.Holds (tamarinFormula All x #i. Done(x) @ #i ==> not (x = x)) := by
   certify
 
 end Tamalean.Test.Search.LeafMoves.TwoPremises
@@ -300,7 +301,7 @@ namespace Tamalean.Test.Search.LeafMoves.TwoSuppliers
 
 /-- **A `Use` step fires**, after `RA` and `RB` each conclude one `St`: `certify` finds the attack
 on the lemma that says it does not. -/
-theorem done_once : ¬ (tamarinProperty All x #i. Done(x) @ #i ==> not (x = x)) := by
+theorem done_once : ¬ model.Holds (tamarinFormula All x #i. Done(x) @ #i ==> not (x = x)) := by
   certify
 
 /--
@@ -313,11 +314,11 @@ attack trace (5 steps; ~n is a fresh name, $c a public name):
   4. Use: [St(~0), St(~0)] --[Done(~0)]-> []
 -/
 #guard_msgs in
-example : tamarinProperty All x #i. Done(x) @ #i ==> not (x = x) := by
+example : model.Holds (tamarinFormula All x #i. Done(x) @ #i ==> not (x = x)) := by
   certify
 
 /-- **Every `Use` step has a fresh name generated before it**: true, and it needs one premise. -/
-theorem done_gen : tamarinProperty All x #i. Done(x) @ #i ==> Ex #j. Gen(x) @ #j := by
+theorem done_gen : model.Holds (tamarinFormula All x #i. Done(x) @ #i ==> Ex #j. Gen(x) @ #j) := by
   certify
 
 end Tamalean.Test.Search.LeafMoves.TwoSuppliers
@@ -339,17 +340,18 @@ attack trace (4 steps; ~n is a fresh name, $c a public name):
   3. RA: [Fr(~0)] --[A(~0)]-> []
 -/
 #guard_msgs in
-example : tamarinProperty All a b #i #j. A(a) @ #i & B(b) @ #j ==> #i < #j := by
+example : model.Holds (tamarinFormula All a b #i #j. A(a) @ #i & B(b) @ #j ==> #i < #j) := by
   certify
 
 theorem not_ordered :
-    ¬ (tamarinProperty All a b #i #j. A(a) @ #i & B(b) @ #j ==> #i < #j) := by
+    ¬ model.Holds (tamarinFormula All a b #i #j. A(a) @ #i & B(b) @ #j ==> #i < #j) := by
   certify
 
 /-- The two steps are in one order or the other: the negated lemma has `¬(#i < #j)` and
 `¬(#j < #i)`, which no closer refutes together, and both cases of the split close. -/
 theorem ordered_either_way :
-    tamarinProperty All a b #i #j. A(a) @ #i & B(b) @ #j ==> (#i < #j) | (#j < #i) := by
+    model.Holds
+      (tamarinFormula All a b #i #j. A(a) @ #i & B(b) @ #j ==> (#i < #j) | (#j < #i)) := by
   refute_enter
   guard_plan_steps "splitNotBefore"
   certify_leaf
@@ -367,7 +369,7 @@ attack trace (4 steps; ~n is a fresh name, $c a public name):
   3. RA: [Fr(~1)] --[A(~1)]-> []
 -/
 #guard_msgs in
-example : tamarinProperty All a b #i #j. A(a) @ #i & A(b) @ #j ==> #i = #j := by
+example : model.Holds (tamarinFormula All a b #i #j. A(a) @ #i & A(b) @ #j ==> #i = #j) := by
   certify
 
 /-! On a small context: `¬(#0 < #1)` between an `RA` step and an `RB` step, nodes whose `Fr`
@@ -426,11 +428,12 @@ attack trace (5 steps; ~n is a fresh name, $c a public name):
   4. R: [Fr(~0), In(~2)] --[Act(~0)]-> []
 -/
 #guard_msgs in
-example : tamarinProperty All n #i #j. Act(n) @ #i & Act(n) @ #j ==> not (#i = #j) := by
+example : model.Holds
+    (tamarinFormula All n #i #j. Act(n) @ #i & Act(n) @ #j ==> not (#i = #j)) := by
   certify
 
 theorem one_step :
-    ¬ (tamarinProperty All n #i #j. Act(n) @ #i & Act(n) @ #j ==> not (#i = #j)) := by
+    ¬ model.Holds (tamarinFormula All n #i #j. Act(n) @ #i & Act(n) @ #j ==> not (#i = #j)) := by
   certify
 
 /-! On a small context: two instances of `R`, as the reductions that introduce a step record
@@ -478,8 +481,8 @@ with the equation of `C` and its agent, and each case closes on one of the two n
 equations.  Without it the search ends with nothing left to do, at a leaf that leaves `C` open
 and whose trace is no attack. -/
 theorem honest_one_of_two :
-    tamarinProperty All A B s C #i. Secret(A, B, s) @ #i & Honest(C) @ #i
-      ==> (C = A) | (C = B) := by
+    model.Holds (tamarinFormula All A B s C #i. Secret(A, B, s) @ #i & Honest(C) @ #i
+      ==> (C = A) | (C = B)) := by
   refute_enter
   guard_plan_steps "solveAction"
   certify_leaf
@@ -533,14 +536,16 @@ the definition, so that the equation is `h(x) = h(h(x))` in the context, which t
 closes; without the substitution, for measurements, it decomposes the equation on its substituted
 sides. -/
 theorem no_fixed_point :
-    tamarinProperty All x y #i. Got(y) @ #i & y = h(x) & y = h(h(x)) ==> not (y = h(x)) := by
+    model.Holds
+      (tamarinFormula All x y #i. Got(y) @ #i & y = h(x) & y = h(h(x)) ==> not (y = h(x))) := by
   refute_enter
   guard_plan_steps "substitute"
   certify_leaf
 
 set_option tamalean.certifySubstitution false in
 example :
-    tamarinProperty All x y #i. Got(y) @ #i & y = h(x) & y = h(h(x)) ==> not (y = h(x)) := by
+    model.Holds
+      (tamarinFormula All x y #i. Got(y) @ #i & y = h(x) & y = h(h(x)) ==> not (y = h(x))) := by
   refute_enter
   guard_plan_steps "decomposeTermEq"
   certify_leaf

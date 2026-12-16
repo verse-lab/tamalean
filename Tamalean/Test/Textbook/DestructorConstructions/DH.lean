@@ -89,7 +89,9 @@ theorem dh_ni_agreement_init_full :
       (formula_of% Tamalean.Examples.DH.Dh.Lemmas.ni_agreement_init) :=
   ModuloTheory.holds_withDestructorConstructions_of_holds dhRequirements (by decide)
     ((ModuloTheory.holds_iff _ _).mpr
-      (TextbookAttacker.holds_of_holds (by decide) Tamalean.Examples.DH.Proofs.ni_agreement_init))
+      (TextbookAttacker.holds_of_holds (by decide)
+        ((Tamalean.Examples.DH.Dh.model_holds_iff (by decide +kernel)).mp
+          Tamalean.Examples.DH.Proofs.ni_agreement_init)))
 
 end DH
 

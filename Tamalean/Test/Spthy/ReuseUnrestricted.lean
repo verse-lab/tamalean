@@ -107,12 +107,12 @@ theorem stop_sources_after : Lemmas.stop_sources_after := by
 /-- The explicit form, a list of reusable lemmas, as before. -/
 theorem stop_started_hidden : Lemmas.stop_started_hidden := by
   certify with [ReusableLemma.ofTextbook
-    (show ModuloTheory.Holds registry.textbook _ from loop_started)]
+    ((model_holds_iff (by decide +kernel)).mp loop_started)]
 
 /-- A list of statements and a list of reusable lemmas, joined by `++`. -/
 theorem stop_started_all_hidden : Lemmas.stop_started_all_hidden := by
   certify with Lemmas.stop_started_all_hidden.reused ++
-    [ReusableLemma.ofTextbook (show ModuloTheory.Holds registry.textbook _ from loop_started)]
+    [ReusableLemma.ofTextbook ((model_holds_iff (by decide +kernel)).mp loop_started)]
 
 -- A statement of another form than a lemma against the textbook attacker or under restrictions
 -- is an error.

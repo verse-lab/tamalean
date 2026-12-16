@@ -300,18 +300,18 @@ import all Tamalean.Theories.Xor.Theory
 /-!
 # The frontend states a model's lemmas against the textbook attacker
 
-`tamarinProperty` and the `.spthy` reader state a lemma against the textbook attacker, the
+`model.Holds` and the `.spthy` reader state a lemma against the textbook attacker, the
 attacker of the message deduction rules of Tamarin's publications, which applies every function
 symbol, destructors included (`ModuloTheory.Holds registry.textbook φ`, and `ModuloTheory.Sat`
 over the same registry for an exists-trace lemma).  A lemma on `KU` or `KD` is the exception: the
-reader states it on the layer a clause of the command names, and `tamarinProperty` refuses it
+reader states it on the layer a clause of the command names, and the tactics refuse it
 (`Tamalean.Test.Frontend.Restating`).  The tactics search and check against the registry's
 attacker, and take a lemma there through the bridge (`TextbookAttacker.holds_iff`), or refuse it.
 `Tactics.lean` checks the tactics on statements written out, their refusals among them; this file
 checks what the frontend states, and what follows for the lemmas of the examples:
 
-* the statements of `tamarinProperty` and of the reader, by `rfl`, and those of the case studies;
-* a lemma stated with `tamarinProperty`, and one read from a `.spthy` file, proved by bare
+* the statements of the reader, by `rfl`, and those of the case studies;
+* a lemma stated as `model.Holds`, and one read from a `.spthy` file, proved by bare
   `certify`: the proof goes through the bridge to the registry's attacker, and then through the
   one to its non-redundant traces;
 * lemmas on `KU` restated over `K`, the action of the attacker sending a message, which is how a
@@ -354,21 +354,14 @@ section Statements
 
 open Tamalean.Examples.Minimal.MinimalPSK
 
-/-- `tamarinProperty` states the formula `tamarinFormula` builds, against the textbook attacker. -/
-example :
-    (tamarinProperty All a b c d n #i #j.
-      Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) =
-    ModuloTheory.Holds registry.textbook
-      (tamarinFormula All a b c d n #i #j.
-        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := rfl
-
-/-- So does the reader, for a lemma over every trace and for an exists-trace lemma. -/
+/-- The reader states the model's statement, for a lemma over every trace and for an exists-trace
+lemma. -/
 example : Tamalean.Test.Spthy.MinimalExample.Lemmas.nonce_secrecy =
-    ModuloTheory.Holds Tamalean.Test.Spthy.MinimalExample.registry.textbook
+    Tamalean.Test.Spthy.MinimalExample.model.Holds
       (formula_of% Tamalean.Test.Spthy.MinimalExample.Lemmas.nonce_secrecy) := rfl
 
 example : Tamalean.Test.Spthy.MinimalExample.Lemmas.executable =
-    ModuloTheory.Sat Tamalean.Test.Spthy.MinimalExample.registry.textbook
+    Tamalean.Test.Spthy.MinimalExample.model.Sat
       (formula_of% Tamalean.Test.Spthy.MinimalExample.Lemmas.executable) := rfl
 
 end Statements
@@ -379,11 +372,11 @@ section Bridged
 
 open Tamalean.Examples.Minimal.MinimalPSK
 
-/-- **A lemma stated with `tamarinProperty`, by bare `certify`.** -/
+/-- **A lemma stated as `model.Holds`, by bare `certify`.** -/
 theorem register_fresh_unique :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All a b c d n #i #j.
-        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
   certify
 
 -- The proofs go through the bridge to the registry's attacker, with the requirements the frontend
@@ -422,34 +415,34 @@ first knowledge of the nonce (`Tamalean.Test.Reuse.Lemmas.secrecy_KU_ordered`, a
 registry's attacker); this one orders it before his sending it, which is what a lemma against the
 textbook attacker can say, and what follows from the other. -/
 theorem secrecy_K_ordered :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All I R n #i #j. Commit("I", "R", ⟨⟨I, R⟩, n⟩) @ #i & K(n) @ #j
-        ==> Ex #r. Reveal(I) @ #r & #r < #j := by
+        ==> Ex #r. Reveal(I) @ #r & #r < #j) := by
   certify
 
 /-- **`secrecy_KU_ordered_honest` restated over `K`**: the same over any honest agent of the
 session (`Tamalean.Test.Reuse.Lemmas.secrecy_KU_ordered_honest` is the lemma on `KU`). -/
 theorem secrecy_K_ordered_honest :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All I R n #i #j. Commit("I", "R", ⟨⟨I, R⟩, n⟩) @ #i & K(n) @ #j
-        ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i & #r < #j := by
+        ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i & #r < #j) := by
   certify
 
 /-- **`secrecy_KU_eq` restated over `K`**: the secret and the message the attacker sends, joined
 by an equality (`Tamalean.Test.DSL.Equalities.secrecy_KU_eq` is the lemma on `KU`). -/
 theorem secrecy_K_eq :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B s t #i #j. Secret(A, B, s) @ #i & K(t) @ #j & s = t
-        ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i := by
+        ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i) := by
   certify
 
 /-- Reused as the lemma on `KU` is, it proves the same corollary: its guard matches the branch's
 `K(s)`, and its filter holds. -/
 theorem leak_needs_reveal_K_eq :
-    tamarinProperty
-      All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
+    model.Holds (tamarinFormula
+      All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r) := by
   certify with [ReusableLemma.ofTextbook
-    (show ModuloTheory.Holds registry.textbook _ from secrecy_K_eq)]
+    ((model_holds_iff (by decide +kernel)).mp secrecy_K_eq)]
 
 open Lean Meta in
 run_meta do
@@ -466,32 +459,32 @@ name and sends the pair, and never sends the name alone.  The lemma on `KU` says
 the payload, which no lemma over `K` says: it stays a lemma against the registry's attacker
 (`CertifiedProofs.first_payload_pair`). -/
 theorem first_payload_pair_over_K_false :
-    ¬ tamarinProperty
+    ¬ model.Holds (tamarinFormula
       All x #i. K(⟨"1", x⟩) @ #i
-        ==> (Ex #j. K(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) := by
+        ==> (Ex #j. K(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j)) := by
   certify
 
 /-- So are the other lemmas of MinimalPSK whose consequent says that the attacker knows a message:
 `CertifiedProofs.first_message_payload` (he encrypts a pair he built, and sends the ciphertext
 alone), … -/
 theorem first_message_payload_over_K_false :
-    ¬ tamarinProperty
+    ¬ model.Holds (tamarinFormula
       All x k #i. K(senc(⟨"1", x⟩, k)) @ #i
-        ==> (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) | (Ex #j. K(x) @ #j) := by
+        ==> (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) | (Ex #j. K(x) @ #j)) := by
   certify
 
 /-- …`CertifiedProofs.reply_payload_pair`, … -/
 theorem reply_payload_pair_over_K_false :
-    ¬ tamarinProperty
+    ¬ model.Holds (tamarinFormula
       All y #i. K(⟨"2", h(y)⟩) @ #i
-        ==> (Ex #j. K(h(y)) @ #j) | (Ex I R #j. Running("I", "R", ⟨⟨I, R⟩, y⟩) @ #j) := by
+        ==> (Ex #j. K(h(y)) @ #j) | (Ex I R #j. Running("I", "R", ⟨⟨I, R⟩, y⟩) @ #j)) := by
   certify
 
 /-- …and `Tamalean.Test.Reuse.Lemmas.first_message_KU` (he never sends the key). -/
 theorem first_message_KU_over_K_false :
-    ¬ tamarinProperty
+    ¬ model.Holds (tamarinFormula
       All x k #i. K(senc(⟨"1", x⟩, k)) @ #i
-        ==> (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) | (Ex #j. K(k) @ #j) := by
+        ==> (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) | (Ex #j. K(k) @ #j)) := by
   certify
 
 end Restated
@@ -504,9 +497,9 @@ open Tamalean.Test.Checker.Chains.ChainOrigin
 he knows and sends the hash alone.  The lemma on `KU` is proved against the registry's attacker
 (`Tamalean.Test.Checker.Chains.ChainOrigin.got_origin`). -/
 theorem got_origin_over_K_false :
-    ¬ tamarinProperty
+    ¬ model.Holds (tamarinFormula
       All x #i. Got(h(x)) @ #i
-        ==> (Ex #j. Sent(x) @ #j & #j < #i) | (Ex #k. K(x) @ #k & #k < #i) := by
+        ==> (Ex #j. Sent(x) @ #j & #j < #i) | (Ex #k. K(x) @ #k & #k < #i)) := by
   certify
 
 end RestatedChain
@@ -521,15 +514,15 @@ open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
 the registry's attacker, by the bridge one way. -/
 @[expose] def registerUnique : ReusableLemma registry :=
   ReusableLemma.ofTextbook
-    (show ModuloTheory.Holds registry.textbook _ from register_fresh_unique)
+    ((model_holds_iff (by decide +kernel)).mp register_fresh_unique)
 
 example : registerUnique.Holds := ReusableLemma.ofTextbook_holds _ _
 
 /-- Seeded, it closes its own statement at once. -/
 example :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All a b c d n #i #j.
-        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
   certify with [registerUnique]
 
 end Reuse
@@ -590,8 +583,8 @@ with every upstream equation: the lemma says that the attacker knew the share be
 traces.  The trace is one of the registry's attacker, written by hand, which `witness` takes to the
 textbook attacker by the bridge one way. -/
 theorem types_over_K_false :
-    ¬ tamarinProperty All y m #i. IN_ALICE(y, m) @ #i
-        ==> (Ex #j. K(y) @ #j & #j < #i) | (Ex #j. OUT_BOB(m) @ #j) := by
+    ¬ model.Holds (tamarinFormula All y m #i. IN_ALICE(y, m) @ #i
+        ==> (Ex #j. K(y) @ #j & #j < #i) | (Ex #j. OUT_BOB(m) @ #j)) := by
   witness typesAttack
 
 end TypesOverK
@@ -602,13 +595,11 @@ example : [Test.Frontend.DHModel.niAgreementInitFormula,
     Test.Frontend.DHModel.iAgreementRespFormula,
     Test.Frontend.DHModel.forwardSecrecyFormula].all (·.stuckInvariantB) = true := by decide
 
-/-- LAK06's lemmas are stated against the textbook attacker. -/
+/-- LAK06's lemmas are the model's statements, against the textbook attacker. -/
 example : Xor.Properties.noninjectiveagreementTAG =
-    ModuloTheory.Holds Xor.LAK06.registry.textbook
-      Xor.Properties.noninjectiveagreementTAGFormula := rfl
+    Xor.LAK06.model.Holds Xor.Properties.noninjectiveagreementTAGFormula := rfl
 example : Xor.Properties.executable =
-    ModuloTheory.Sat Xor.LAK06.registry.textbook
-      Xor.Properties.executableFormula := rfl
+    Xor.LAK06.model.Sat Xor.Properties.executableFormula := rfl
 
 end CaseStudies
 

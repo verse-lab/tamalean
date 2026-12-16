@@ -130,6 +130,15 @@ jobs:
       # GRuleRegistry, GRuleRegistry.textbook or ModuloTheory, which stay in the engine.
       - name: What statements depend on outside the trusted specification (report)
         run: lake env lean --run scripts/guards/SpecClosure.lean
+      # Every lemma a model states as the specification's statement (`model.Holds φ`,
+      # `model.Sat ψ`) means nothing outside Tamalean/Spec/ and its model's module, in the examples
+      # and the tests.  WireGuard is our end-to-end example, so its lemmas are checked on every
+      # pull request too.  It is a library of its own, which `lake build` skips, so the step builds
+      # its model first (only the model: the proofs run in the nightly).
+      - name: Each lemma's statement stays within the specification
+        run: |
+          lake build --wfail Tamalean.Examples.Native.WireGuard.Model
+          bash scripts/guards/spec-closure-lemmas --tests
       - name: Disk usage
         if: always()
         run: |

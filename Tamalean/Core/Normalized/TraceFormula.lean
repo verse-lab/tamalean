@@ -8,7 +8,7 @@ public import Tamalean.Engine.Syntax.Formula
 
 The trace formulas of `Formula.lean`, read over the traces of a registry.
 
-In *practice* properties are written with the `tamarinProperty` notation, which states
+In *practice* properties are written with the `tamarinFormula` notation, in a lemma that states
 that a `TraceFormula` φ holds on every trace of the model's textbook registry, whose attacker
 applies every function symbol (`ModuloTheory.Holds registry.textbook φ`); the refutation tactics
 work on φ, over the traces of the registry.

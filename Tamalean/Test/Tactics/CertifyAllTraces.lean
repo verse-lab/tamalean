@@ -215,7 +215,7 @@ checks its plan, with an explicit leaf for every case, with the data of no crite
 (`checkLeafPlan_sound_all`); its leaves are closed in Lean's context.  It is there for a lemma the
 bridge does not apply to, such as one that mentions `KU`.  Such a lemma is stated explicitly against
 the registry's attacker (`ModuloTheory.Holds registry (tamarinFormula …)`): the bridge from the
-textbook attacker, against which `tamarinProperty` states a lemma, does not take `KU` either.  What
+textbook attacker, against which `model.Holds` states a lemma, does not take `KU` either.  What
 is checked here, on MinimalPSK:
 
 * a lemma that mentions `KU`, proved over every trace of the registry's attacker, modulo the
@@ -261,12 +261,12 @@ theorem first_payload_pair_normalized :
   certify_all_traces
 
 /-- A lemma the bridge to non-redundant traces applies to is proved over every trace all the
-same, without it.  It is stated against the textbook attacker, as `tamarinProperty` states a
+same, without it.  It is stated against the textbook attacker, as `model.Holds` states a
 lemma: the tactic takes it to the registry's attacker through the bridge from it. -/
 theorem running_implies_fresh :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All I R n #i.
-      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j) := by
   certify_all_traces
 
 /-! ### What the proofs go through
@@ -337,8 +337,8 @@ error: certify_all_traces: this tactic proves an all-traces lemma over every tra
 is the negation of a lemma, which a trace proves: use `certify`
 -/
 #guard_msgs in
--- A lemma on `KU`: stated explicitly against the registry's attacker, since `tamarinProperty`
--- refuses it.
+-- A lemma on `KU`: stated explicitly against the registry's attacker, since the tactics refuse
+-- it against the textbook attacker.
 example : ¬ (ModuloTheory.Holds registry
     (tamarinFormula All x #i. KU(x) @ #i ==> Ex #j. K(x) @ #j)) := by
   certify_all_traces

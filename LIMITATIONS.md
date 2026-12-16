@@ -5,10 +5,10 @@ and which completeness gaps remain. The Lean sources cite its sections by number
 
 ## Summary
 
-**What a theorem states.** A lemma read from a `.spthy` file, or stated with `tamarinProperty`,
-holds on every trace of the protocol against the textbook attacker, the attacker of the message
-deduction rules of Tamarin's publications, which applies every function symbol, destructors
-included, with terms taken modulo the model's equations
+**What a theorem states.** A lemma read from a `.spthy` file, or stated as
+`model.Holds (tamarinFormula …)`, holds on every trace of the protocol against the textbook
+attacker, the attacker of the message deduction rules of Tamarin's publications, which applies every
+function symbol, destructors included, with terms taken modulo the model's equations
 ([§3](#3-attacker-deduction), [§7](#7-term-theory-and-rewrite-semantics)). The semantics is
 Tamarin's, with deliberate differences: the attacker's `fr` logs a built-in `Fresh` action, and
 freshness is stated on it
@@ -534,9 +534,12 @@ over xor, over Diffie-Hellman and over the module meet them, with or without gro
 (`TraceFormula.holds_withDestructorConstructions_iff`). The frontend proves these requirements
 for a model as a field of its `TextbookRequirements`; no lemma is stated on this step.
 
-**Lemmas are stated against the textbook attacker.** `tamarinProperty` and the `.spthy` reader
-give `ModuloTheory.Holds registry.textbook φ` (`ModuloTheory.Sat` for an exists-trace lemma,
-`HoldsUnder` and `SatUnder` under restrictions). `certify`, `certify_all_traces`, `check`,
+**Lemmas are stated against the textbook attacker.** The `.spthy` reader gives the model's
+statement `model.Holds φ` (`model.Sat ψ` for an exists-trace lemma; the model holds its
+restrictions), and a lemma written in Lean is stated the same way, `model.Holds (tamarinFormula …)`;
+the tactics take it through the model's bridge (`model_holds_iff`, for a closed formula) to
+`ModuloTheory.Holds registry.textbook φ` (`ModuloTheory.Sat`, and `HoldsUnder` and `SatUnder`
+under restrictions). `certify`, `certify_all_traces`, `check`,
 `check_open_partial`, `refute_enter` and the step tactics cross the bridge to the middle layer first
 (`TextbookAttacker.holds_iff`) and go on against the registry's attacker (§8), so a proof script
 is unchanged. The kernel decides the side condition when the goal is entered. A lemma the bridge
@@ -555,7 +558,7 @@ over `registry.textbook`. Consequences:
 - **`K` only.** The textbook attacker has no `KU`: it logs `K` (sending) as the split attacker
   does, and nothing else. State a `KU` lemma against the registry's attacker with
   `tamarinFormula` (`ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)` for `certify`,
-  `ModuloTheory.Holds` for `certify_all_traces`); `tamarinProperty` refuses one. The `.spthy`
+  `ModuloTheory.Holds` for `certify_all_traces`). The `.spthy`
   reader states a lemma on `KU` or `KD` on the layer the command names (§8): against the textbook
   attacker it would say something else than Tamarin's reading over its normal dependency graphs
   (`Tamalean/Test/Frontend/Restating.lean`).
@@ -794,11 +797,11 @@ The tactics take a lemma stated by its formula (`ModuloTheory.Holds`, `TraceForm
 `HoldsNonRedundant`; §3, §8), not a general `Prop` such as a statement over
 `GRuleRegistry.forallTraces`. They enter a top-level conjunction conjunct by conjunct.
 
-**The `tamarinProperty` fragment.** The antecedent holds actions, `s = t` (modulo the theory,
+**The `tamarinFormula` fragment.** The antecedent holds actions, `s = t` (modulo the theory,
 `registry.theory.TermEq`), `#i = #j` and `#i < #j`, under `not`, `&` and `|`. The outer syntax needs
 a message and a time binder; quantifiers have sort `.msg`; time terms are bound variables; there are
-no predicates, natural-number terms, let-bindings, truth constants or binder sorts. The registry is
-the name `registry`; an unused Lean binder reads as an implication. `check` rebuilds the antecedent
+no predicates, natural-number terms, let-bindings, truth constants or binder sorts. An unused Lean
+binder reads as an implication. `check` rebuilds the antecedent
 from the plan; complex disjunctions, repeated observations and reductions duplicated in branches
 stay brittle.
 
@@ -854,8 +857,7 @@ names is an error, which offers the two clauses as one-click rewrites of the com
 Tamarin, so a restated lemma reads `KD(t) @ #i` as false, with an info message. A restated lemma is
 in no `[reuse]` list, being stated over another registry than the lemmas against the textbook
 attacker: reuse it with `with`. A restriction is read as written, `KU` included, and `KD` in it is
-read as false. `tamarinProperty` refuses a formula that mentions `KU` or `KD`: write the statement
-out with `tamarinFormula`.
+read as false. `tamarinFormula` refuses a formula that mentions `KD`.
 
 **Restrictions.** The reader reads `restriction`, `axiom` and `_restrict(φ)`, and states the lemmas
 over the traces they admit (`ModuloTheory.HoldsUnder`, `SatUnder`; each restriction is
@@ -1524,12 +1526,12 @@ is clearly complete.
 The prover takes trace terms modulo the registry's normalizer (`GTheory`,
 `Tamalean/Engine/Theory/Theory.lean`), which need not be certified (`GTheory.ofNormalizer`). The
 registry is its rules only; the normalizer is an instance of `RegistryCarrier registry`
-(`Carrier.lean`). A `tamarinProperty` is a statement modulo `E` only through the registry's
+(`Carrier.lean`). `ModuloTheory.Holds` is a statement modulo `E` only through the registry's
 `ModuloTheory` instance, which names `E` (`ModuloTheory.lean`). A separate instance,
 `LawfulCarrier registry`, proves the normalizer faithful to `E` (`LawfulCarrier.lean`), usually
 from a `NormalizerCert` (`NormalizationSpec.lean`). No statement reads the normalizer. Every step's
 premises, actions and conclusions are the normalized instances of its patterns, and
-`tamarinProperty` states a property over `E`-classes (`ModuloTheory.Holds`).
+a lemma states a property over `E`-classes (`model.Holds`, `ModuloTheory.Holds`).
 
 **Supported equational theories.** The frontend builds a model's theory and registers its
 `ModuloTheory`, `RegistryCarrier` and `LawfulCarrier` instances. The theory is the certified
@@ -1679,9 +1681,9 @@ non-redundant traces of its attacker under them. Tamalean's built-in criteria ar
 conditions (below), and the registry's attacker has no construction rule for a destructor (§3), so
 no theorem relates a model's non-redundant traces to Tamarin's normal dependency graphs.
 
-**How lemmas are read.** A lemma written with `tamarinProperty` or read from a `.spthy` file is,
-unless it mentions `KU` or `KD`, stated over every trace of the textbook attacker
-(`ModuloTheory.Holds registry.textbook φ`, §3); one written against the registry's attacker, over
+**How lemmas are read.** A lemma written as `model.Holds (tamarinFormula …)` or read from a `.spthy`
+file is, unless it mentions `KU` or `KD`, stated over every trace of the textbook attacker (the
+model's statement `model.Holds φ`, §3); one written against the registry's attacker, over
 every trace of that attacker. For a *bridgeable* formula (`TraceFormula.bridgeableB`: no `KU`
 action, every time quantifier guarded, closed) this is Tamarin's reading: a redundancy elimination
 only adds and drops `KU` labels and silent steps, which such a formula cannot see (Tamarin's
@@ -1722,8 +1724,7 @@ name the reason, and offer two ways forward:
 
 - state the lemma over non-redundant traces, `ModuloTheory.HoldsNonRedundant registry
   (tamarinFormula …)` (`Redundancy.lean`; examples in
-  `Tamalean/Test/Redundancy/NonRedundantTraces.lean`). `tamarinProperty` refuses a formula with
-  `KU`, so the statement is written out with `tamarinFormula`; the `.spthy` reader states such a
+  `Tamalean/Test/Redundancy/NonRedundantTraces.lean`). The `.spthy` reader states such a
   lemma on the layer its command names (`restating_non_redundant [l]`, §5). Its meaning depends on
   the criteria of the `HasRedundancyCriteria` instance in scope; a lemma over every trace never
   does;

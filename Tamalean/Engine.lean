@@ -108,6 +108,7 @@ public import Tamalean.Engine.Syntax.Shape
 public import Tamalean.Engine.Syntax.Signature
 public import Tamalean.Engine.Syntax.Term
 public import Tamalean.Engine.Tactics.LeafAutomation
+public import Tamalean.Engine.Tactics.ModelBridge
 public import Tamalean.Engine.Tactics.RefutationInteractive
 public import Tamalean.Engine.Tactics.SearchCompiled
 public import Tamalean.Engine.Tactics.RefutationTactic

@@ -513,6 +513,10 @@ private def theoremLemmas (theorems : Array Syntax) (registry? : Option Expr)
       let pf ← Term.elabTerm thm none
       Term.synthesizeSyntheticMVarsNoPostponing
       instantiateMVars pf
+    -- a lemma of a model, through its bridge: the statement over the textbook registry
+    let pf₀ := pf
+    let pf ← Tamalean.Engine.Tactics.ModelBridge.bridgeProof "source_table" pf
+    let bridged := !(pf == pf₀)
     let ty ← instantiateMVars (← inferType pf)
     let some st ← readStatement ty |
       throwErrorAt thm "source_table: `{thm}` states{indentExpr ty}\nwhich refines no table: \
@@ -539,7 +543,8 @@ private def theoremLemmas (theorems : Array Syntax) (registry? : Option Expr)
         this table is over every trace: a table refined under restrictions is certified over the \
         traces the criteria keep on which they hold, and read by `certify`"
     let lemmaTy ← mkAppMI ``ReusableLemma #[registry]
-    let L ← Term.elabTermEnsuringType (Syntax.mkApp (mkIdent (`_root_ ++ st.ctor)) #[⟨thm⟩]) lemmaTy
+    let pfStx : Term ← if bridged then Lean.Elab.Term.exprToSyntax pf else pure ⟨thm⟩
+    let L ← Term.elabTermEnsuringType (Syntax.mkApp (mkIdent (`_root_ ++ st.ctor)) #[pfStx]) lemmaTy
     Term.synthesizeSyntheticMVarsNoPostponing
     let L ← instantiateMVars L
     -- under restrictions: the proof, and the lemma's proof that its formula is closed

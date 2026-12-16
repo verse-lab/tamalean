@@ -733,7 +733,7 @@ of no criteria (`checkLeafPlan_sound_all`), and takes a lemma over every trace o
 (`enterSeed` with `overEveryTrace`).
 
 A lemma stated against the **textbook attacker** (`ModuloTheory.Holds registry.textbook φ`, or
-`TraceFormula.Holds` over it), as `tamarinProperty` and the `.spthy` reader state one, is first
+`TraceFormula.Holds` over it), as the model's bridge gives a lemma of a model, is first
 taken to the registry's normalized traces, by every tactic that enters a goal (`enterTextbook`):
 through `TextbookAttacker.holds_iff` (`holdsNormalized_iff` over normalized traces), which applies
 when the model has the requirements of the bridge (a `TextbookRequirements` instance, which the
@@ -755,12 +755,14 @@ inductive PropertyStatement where
   /-- Anything else. -/
   | other
 
-/-- Unfold the head of a statement until it is one of `PropertyStatement`'s (or nothing
-unfolds). -/
+/-- Unfold the head of a statement until it is one of `PropertyStatement`'s, or a lemma of a model
+(`model.Holds φ`, `model.Sat ψ`, which the tactics take through the model's bridge first), or
+nothing unfolds. -/
 partial def exposeStatement (e : Expr) : MetaM Expr := do
   if [`Tamalean.Core.ModuloTheory.Holds, `Tamalean.Spec.TraceFormula.HoldsE,
       `Tamalean.Spec.TraceFormula.Holds, `Tamalean.Core.ModuloTheory.HoldsNonRedundant,
-      `Tamalean.Spec.TraceFormula.HoldsNonRedundant].any
+      `Tamalean.Spec.TraceFormula.HoldsNonRedundant, `Tamalean.Spec.Model.Holds,
+      `Tamalean.Spec.Model.Sat].any
       e.isAppOf then
     return e
   match ← unfoldDefinition? e with

@@ -163,7 +163,7 @@ theorem b_mult_one (a : S.GTerm) :
   simpa [GTermPattern.x] using h
 
 /-- **`mult_guard` holds**: at `x = a`, `y = one` and `#j = #i`. -/
-theorem mult_guard_holds : Lemmas.mult_guard := by
+theorem mult_guard_holds : Lemmas.mult_guard := (model_holds_iff (by decide +kernel)).mpr <| by
   intro dt _ _
   simp only [TraceFormula.evalE]
   intro a _ k hB
@@ -175,8 +175,8 @@ theorem mult_guard_holds : Lemmas.mult_guard := by
 
 /-- **No trace satisfies `mult_guard_negation`**: on a trace with `B(a)` at `#i`, `B(a*one)`
 holds at `#i`. -/
-theorem mult_guard_negation_false : ¬ Lemmas.mult_guard_negation := by
-  rintro ⟨dt, _, _, a, _, k, hB, hno⟩
+theorem mult_guard_negation_false : ¬ Lemmas.mult_guard_negation := fun h => by
+  obtain ⟨dt, _, _, a, _, k, hB, hno⟩ := (model_sat_iff (by decide +kernel)).mp h
   change dt.actionAtIdx E (Quot.mk _ (.ProtoAction .B [a])) k at hB
   refine hno ⟨a, trivial, .func .one [], trivial, k, ?_⟩
   change dt.actionAtIdx E (Quot.mk _ (.ProtoAction .B [.func .mult [a, .func .one []]])) k
@@ -185,8 +185,8 @@ theorem mult_guard_negation_false : ¬ Lemmas.mult_guard_negation := by
 
 /-- **No trace satisfies `mult_guard_negation_neutral`**, in the same way: `B(a*one)` holds at `#i`.
 (`certify`'s verdict above is the failure of the lemma, not a theorem; this states it as one.) -/
-theorem mult_guard_negation_neutral_false : ¬ Lemmas.mult_guard_negation_neutral := by
-  rintro ⟨dt, _, _, a, _, k, hB, hno⟩
+theorem mult_guard_negation_neutral_false : ¬ Lemmas.mult_guard_negation_neutral := fun h => by
+  obtain ⟨dt, _, _, a, _, k, hB, hno⟩ := (model_sat_iff (by decide +kernel)).mp h
   change dt.actionAtIdx E (Quot.mk _ (.ProtoAction .B [a])) k at hB
   refine hno ⟨a, trivial, k, ?_⟩
   change dt.actionAtIdx E (Quot.mk _ (.ProtoAction .B [.func .mult [a, .func .one []]])) k

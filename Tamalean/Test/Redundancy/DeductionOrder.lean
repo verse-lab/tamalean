@@ -234,8 +234,8 @@ from an echo supplies, which ends at the message `?y` the echo received: the att
 so its `KU` was logged before the chain's end concluded its `KD`, which the ordering of
 deconstruction before construction forbids (Tamarin's `hasForbiddenChain`).  Without it the
 search stopped at that leaf. -/
-theorem echo_secret : tamarinProperty
-    All x #i. Secret(x) @ #i ==> not (Ex #j. K(x) @ #j) := by
+theorem echo_secret : model.Holds (tamarinFormula
+    All x #i. Secret(x) @ #i ==> not (Ex #j. K(x) @ #j)) := by
   certify
 
 end Chains

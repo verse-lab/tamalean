@@ -243,7 +243,7 @@ import all Tamalean.Engine.Theory.XorNormalize
 /-!
 # Redundancy criteria and non-redundant traces
 
-A lemma is stated over every trace (`tamarinProperty`, a `.spthy` file, or a hand-written
+A lemma is stated over every trace (`model.Holds`, a `.spthy` file, or a hand-written
 `ModuloTheory.Holds`), or over the traces the model's redundancy criteria keep
 (`ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`).  The criteria rule out attacker
 derivations for which an equivalent derivation remains, and `certify` and the tactics that work
@@ -551,9 +551,9 @@ example (φ : TraceFormula S) :
 
 /-- A bridgeable lemma, entered by hand: over the traces the declared criteria keep. -/
 theorem register_fresh_unique_declared :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All a b c d n #i #j.
-        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
   refute_enter
   have _hn : userCriteria.NonRedundant _ := hnonredundant
   certify_leaf
@@ -586,9 +586,9 @@ local instance (priority := high) appendNilDeclared : HasRedundancyCriteria regi
 
 /-- The bridge applies: the lemma is refuted over the non-redundant traces. -/
 theorem running_implies_fresh_appendNil :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All I R n #i.
-      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j) := by
   refute_enter
   have _hn : appendNilCriteria.NonRedundant _ := hnonredundant
   certify_leaf
@@ -611,16 +611,16 @@ Over non-redundant traces, through the bridge, whatever the plan needs: the tact
 /-- A bridgeable lemma, by `certify`: through the bridge, its plan checked over non-redundant
 traces. -/
 theorem running_implies_fresh :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All I R n #i.
-      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j) := by
   certify
 
 /-- The same lemma entered by hand: through the same bridge, with `hnonredundant` in scope. -/
 theorem running_implies_fresh_bridged :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All I R n #i.
-      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j) := by
   refute_enter
   have _hn := hnonredundant
   certify_leaf
@@ -662,7 +662,7 @@ with `certify_all_traces` or by hand from `refute_enter`, which enters it there.
 #guard_msgs in
 -- A lemma on `KU`: stated explicitly against the registry's attacker, which this report is about.
 -- Stated against the textbook attacker, the tactics refuse it before any search
--- (`Tamalean/Test/Textbook/Tactics.lean`); `tamarinProperty` refuses it.
+-- (`Tamalean/Test/Textbook/Tactics.lean`).
 example :
     ModuloTheory.Holds registry (tamarinFormula
       All x #i. KU(⟨"1", x⟩) @ #i

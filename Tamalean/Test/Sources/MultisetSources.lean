@@ -312,12 +312,12 @@ example : (exposureTable registry.theory.argwise registry_exposureOpen unionSymb
 /-- **The signing key is secret**, over the model, by bare `certify`: the model's source has no
 output for it, so its `KU` has no case. -/
 theorem key_secret :
-    tamarinProperty All k #i. Signed(k) @ #i ==> not (Ex #j. K(k) @ #j) := by
+    model.Holds (tamarinFormula All k #i. Signed(k) @ #i ==> not (Ex #j. K(k) @ #j)) := by
   certify
 
 /-- **A name sent only under `verify` is secret**, over the model, the same way. -/
 theorem n_secret :
-    tamarinProperty All n #i. Checked(n) @ #i ==> not (Ex #j. K(n) @ #j) := by
+    model.Holds (tamarinFormula All n #i. Checked(n) @ #i ==> not (Ex #j. K(n) @ #j)) := by
   certify
 
 /--
@@ -327,7 +327,7 @@ info: certify: census: solveAction 3, openExistsAction 1; 0 substitute steps rig
 -/
 #guard_msgs in
 set_option tamalean.certifyStats true in
-example : tamarinProperty All n #i. Checked(n) @ #i ==> not (Ex #j. K(n) @ #j) := by
+example : model.Holds (tamarinFormula All n #i. Checked(n) @ #i ==> not (Ex #j. K(n) @ #j)) := by
   certify
 
 end GroundUnion

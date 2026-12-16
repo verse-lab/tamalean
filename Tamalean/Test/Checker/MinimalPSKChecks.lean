@@ -69,9 +69,9 @@ example :
       NNFFormula.and (.atom false atomA) (.atom false atomB) := by rfl
 
 theorem running_implies_fresh_check_with_sources :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All I R n #i.
-      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j) := by
   certify
 
 end Tamalean.Test.Checker.MinimalPSKChecks

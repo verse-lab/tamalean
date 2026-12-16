@@ -31,9 +31,10 @@ tamarin_theory_file "spthy/guidance.spthy"
 
 namespace SpthyGuidance
 
-/-- The lemmas are stated as in a file without guidance, the marked atom as the plain one. -/
+/-- The lemmas are stated as in a file without guidance, the marked atom as the plain one: the
+model's statements. -/
 example : Lemmas.key_used =
-    ModuloTheory.Holds registry.textbook
+    model.Holds
       (tamarinFormula All k #i. Used(k) @ #i ==> Ex #j. Started(k) @ #j & #j < #i) := rfl
 
 /-- The marked facts are read as they are. -/

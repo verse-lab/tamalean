@@ -537,8 +537,8 @@ and `d_mult_1` have no admitted instance (`kdUnadmittedRule`), and `h(~x)` is ne
 exponentiation nor an inverse (`kdUnadmittedPremise`, for `d_exp_0` and `d_inv_0`).  Without
 the patterns the chain went on through `d_exp_0`, from `h(~x)^?k`, and the search stopped at the
 leaf that equates that term with the fresh name. -/
-theorem exponent_secret : tamarinProperty
-    All x #i. Secret(x) @ #i ==> not (Ex #j. K(x) @ #j) := by
+theorem exponent_secret : model.Holds (tamarinFormula
+    All x #i. Secret(x) @ #i ==> not (Ex #j. K(x) @ #j)) := by
   certify
 
 end Chains

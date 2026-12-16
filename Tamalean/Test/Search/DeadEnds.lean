@@ -449,7 +449,8 @@ other goals of this leaf that are not solved:
 -/
 #guard_msgs in
 open MinimalPSK in
-example : tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s) @ #j) := by
+example : model.Holds
+    (tamarinFormula All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s) @ #j)) := by
   certify_all_traces
 
 /-! ## A solved leaf with a universal guarded by `KU` -/
@@ -523,7 +524,7 @@ other goals of this leaf that are not solved:
 #guard_msgs in
 open MinimalPSK in
 -- A lemma on `KU`: stated explicitly against the registry's attacker, which this report is about.
--- `tamarinProperty` refuses it, and stated against the textbook attacker the tactics refuse it
+-- Stated against the textbook attacker, the tactics refuse it
 -- before any search (`Tamalean/Test/Textbook/Tactics.lean`).
 example : ModuloTheory.Holds registry
     (tamarinFormula All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j) := by
@@ -556,12 +557,12 @@ constraints: (∀#1. ¬Running($I, $R, pair(pair(?0, ?1), ~?2)) @ #1); (∀?3. (
 #guard_msgs in
 open MinimalPSK in
 example :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B t #i.
         Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
           ==> ((Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
                 & (All #ii. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #ii ==> #i = #ii))
-            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i)) := by
   certify 3
 
 /-! ## A chain past its bound, on a model outside the built-in criteria

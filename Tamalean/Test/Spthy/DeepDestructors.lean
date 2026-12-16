@@ -78,10 +78,11 @@ def attack : List (GLawfulProtocolRule protocolSig × protocolSig.TermValuation)
 theorem attack_replays : (registry.replay attack).isSome = true := by decide
 
 /-- **`secret_reachable`**, which Tamarin verifies: `Secret(~s)` at step 2, `K(~s)` at step 8.
-The reader states it against the textbook attacker, to which the bridge one way takes the trace,
-one of the registry's attacker (`TextbookAttacker.sat_of_sat`). -/
+The reader states it as the model's statement, which its bridge takes to the textbook attacker,
+to which the bridge one way takes the trace, one of the registry's attacker
+(`TextbookAttacker.sat_of_sat`). -/
 theorem secret_reachable : Lemmas.secret_reachable :=
-  TextbookAttacker.sat_of_sat (by decide)
+  (model_sat_iff (by decide +kernel)).mpr <| TextbookAttacker.sat_of_sat (by decide)
     ⟨registry.traceOf attack, GRuleRegistry.replay_traces attack_replays,
       GDetailedTrace.freshUnique_of_occ (by decide), s, trivial, 2, 8,
       ⟨by decide, by decide⟩, ⟨by decide, by decide⟩⟩
@@ -90,8 +91,10 @@ theorem secret_reachable : Lemmas.secret_reachable :=
 theorem secret_false : ¬ Lemmas.secret := by
   intro h
   obtain ⟨dt, htr, hfu, t, hok, i, j, hS, hK⟩ :=
-    (ModuloTheory.sat_iff registry.textbook _).mp secret_reachable
-  exact (ModuloTheory.holds_iff registry.textbook _).mp h dt htr hfu t hok i j
+    (ModuloTheory.sat_iff registry.textbook _).mp
+      ((model_sat_iff (by decide +kernel)).mp secret_reachable)
+  exact (ModuloTheory.holds_iff registry.textbook _).mp
+    ((model_holds_iff (by decide +kernel)).mp h) dt htr hfu t hok i j
     ⟨hS, hK⟩
 
 /-- So `certify` does not prove it. -/

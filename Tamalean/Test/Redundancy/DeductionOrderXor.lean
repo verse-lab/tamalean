@@ -181,8 +181,8 @@ logging of `KU(x)` that `Wrap`'s reception logged, which came before it: a cycle
 verifies the lemma on the model without xor (`chain_wrapped.spthy`), with the same case:
 `case d_0_sdec by contradiction /* cyclic */`.  Without the ordering `certify` ran out of fuel,
 unfolding the chains from the protocol's outputs. -/
-theorem secret : tamarinProperty
-    All s #i. Secret(s) @ #i ==> not (Ex #j. K(s) @ #j) := by
+theorem secret : model.Holds (tamarinFormula
+    All s #i. Secret(s) @ #i ==> not (Ex #j. K(s) @ #j)) := by
   certify
 
 end Chains

@@ -79,7 +79,7 @@ open KeyChain in
 /-- **The secret of `KeyChain` stays secret**: the search takes the origin of `KU` of a fresh
 name three times on a path. -/
 theorem keyChain_secret :
-    tamarinProperty All s #i. Secret(s) @ #i ==> not (Ex #j. K(s) @ #j) := by
+    model.Holds (tamarinFormula All s #i. Secret(s) @ #i ==> not (Ex #j. K(s) @ #j)) := by
   certify
 
 set_option tamalean.certifyStats true in
@@ -91,7 +91,8 @@ info: certify: census: solveAction 3, solvePremise 2; 0 substitute steps right a
 #guard_msgs in
 open TwoHashes in
 /-- **`Rel` never fires**: the search takes the origins of the two hashes. -/
-theorem twoHashes_rel : tamarinProperty All a #i. Rel(a) @ #i ==> Ex #j. Zed(a) @ #j := by
+theorem twoHashes_rel : model.Holds
+    (tamarinFormula All a #i. Rel(a) @ #i ==> Ex #j. Zed(a) @ #j) := by
   certify
 
 end Tamalean.Test.Search.DeferredChases

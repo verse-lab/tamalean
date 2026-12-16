@@ -658,9 +658,10 @@ theorem noninjectiveagreementTAG_checker :
 attacker and modulo xor and the pair projections.**  The invariant above is over the traces of the
 registry's attacker; the bridge from the textbook attacker, which also applies the pair
 projections, carries the lemma over, with the model's requirements (`registryTextbook`, which the
-frontend declared) and the formula's side condition, by `decide`. -/
+frontend declared) and the formula's side condition, by `decide`; the model's bridge takes it to
+the model's statement, for a closed formula. -/
 theorem noninjectiveagreementTAG_proved : Properties.noninjectiveagreementTAG :=
-  (TextbookAttacker.holds_iff (by decide)).mpr
+  (model_holds_iff (by decide +kernel)).mpr <| (TextbookAttacker.holds_iff (by decide)).mpr
     ((ModuloTheory.holds_iff registry _).mp
       (ModuloTheory.holds_of_checker registry noninjectiveagreementTAG_checker))
 

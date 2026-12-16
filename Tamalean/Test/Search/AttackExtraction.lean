@@ -277,8 +277,8 @@ attack trace (6 steps; ~n is a fresh name, $c a public name):
   5. i1Send: [Setup_I($A', ~4, $B', ~6), Fr(~2)] --[Running($R, $I, pair(pair($A', $B'), ~2)), Fresh(~2)]-> [St_I_1($A', ~4, $B', ~6, ~2), Out(senc(pair($1, ~2), ~6))]
 -/
 #guard_msgs in
-example : tamarinProperty All A B t #i. Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #i
-    ==> Ex #j. Commit("R", "I", ⟨⟨A, B⟩, t⟩) @ #j := by
+example : model.Holds (tamarinFormula All A B t #i. Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #i
+    ==> Ex #j. Commit("R", "I", ⟨⟨A, B⟩, t⟩) @ #j) := by
   certify
 
 /--
@@ -299,15 +299,15 @@ example : ModuloTheory.HoldsNonRedundant registry
 
 /-! ## The negation of a lemma, and exists-trace lemmas, by bare `certify` -/
 
--- A lemma on `KU`: stated explicitly against the registry's attacker, since `tamarinProperty`
--- refuses it.
+-- A lemma on `KU`: stated explicitly against the registry's attacker, since the tactics refuse
+-- it against the textbook attacker.
 theorem attacker_name_not_sent :
     ¬ (ModuloTheory.Holds registry
       (tamarinFormula All x #i. KU(x) @ #i ==> Ex #j. K(x) @ #j)) := by
   certify
 
 theorem initiator_alone :
-    ¬ (tamarinProperty All A B t #i. Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #i
+    ¬ model.Holds (tamarinFormula All A B t #i. Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #i
       ==> Ex #j. Commit("R", "I", ⟨⟨A, B⟩, t⟩) @ #j) := by
   certify
 
@@ -476,8 +476,8 @@ not apply (its formula mentions `KU`), so a redundant trace may still violate th
 can be supplied with `witness w`.
 -/
 #guard_msgs in
--- A lemma on `KU`: stated explicitly against the registry's attacker, since `tamarinProperty`
--- refuses it.
+-- A lemma on `KU`: stated explicitly against the registry's attacker, since the tactics refuse
+-- it against the textbook attacker.
 example : ¬ (ModuloTheory.Holds registry
     (tamarinFormula All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j)) := by
   certify
@@ -507,8 +507,8 @@ example : ModuloTheory.SatNonRedundant registry
   certify
 
 /-- The attack that needs a redundant trace, by hand. -/
--- A lemma on `KU`: stated explicitly against the registry's attacker, since `tamarinProperty`
--- refuses it.
+-- A lemma on `KU`: stated explicitly against the registry's attacker, since the tactics refuse
+-- it against the textbook attacker.
 theorem ku_logged_twice :
     ¬ (ModuloTheory.Holds registry
       (tamarinFormula All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j)) := by
@@ -520,7 +520,7 @@ against the registry's attacker, which the bridge from the textbook attacker car
 trace violates it
 -/
 #guard_msgs in
-example : ¬ (tamarinProperty All A B k #i. Register(A, B, k) @ #i
+example : ¬ model.Holds (tamarinFormula All A B k #i. Register(A, B, k) @ #i
     ==> Ex #j. Register(A, B, k) @ #j) := by
   certify
 
@@ -622,11 +622,13 @@ attack trace (20 steps; ~n is a fresh name, $c a public name):
   19. isend: [KU(~14)] --[K(~14)]-> [In(~14)]
 -/
 #guard_msgs in
-example : tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s) @ #j) := by
+example : model.Holds
+    (tamarinFormula All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s) @ #j)) := by
   certify
 
 theorem nonce_not_secret_without_escape :
-    ¬ (tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s) @ #j)) := by
+    ¬ model.Holds
+      (tamarinFormula All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s) @ #j)) := by
   certify
 
 /-- `minimal.spthy`'s `executable`.  The initiator and the responder each chase their `!Psk`, and

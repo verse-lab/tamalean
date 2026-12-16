@@ -45,12 +45,12 @@ theorem nonce_secrecy : nonceSecrecyProperty := by
 
 /-- Injective agreement, whose plan splits on two sessions, in pieces of at most 8 nodes. -/
 theorem injective_agreement_A :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B t #i.
         Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
           ==> ((Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
                 & (All #ii. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #ii ==> #i = #ii))
-            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i)) := by
   certify
 
 set_option tamalean.kernelPieceNodes 3 in

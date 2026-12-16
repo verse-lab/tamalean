@@ -87,19 +87,19 @@ It defines the model in a namespace named after the theory (`Dh` for `theory Dh`
 the rules, the registry `registry`, which holds the attacker's rules and the protocol's, the model's
 equations (`ModuloTheory registry`), the normalizer the prover computes with
 (`RegistryCarrier registry`, which no statement reads), the model's redundancy criteria and source
-tables, and one proposition per lemma, `Dh.Lemmas.<name>`. An all-traces lemma becomes
-`ModuloTheory.Holds registry.textbook φ`: the formula holds on every trace of the protocol against
-the textbook attacker, modulo the model's equations. The textbook attacker is the attacker of the
-message deduction rules of Tamarin's publications: one knowledge fact `K`, and rules that receive
-and send messages, know public names and the fresh names drawn, apply any function symbol,
-destructors included, and take a union apart. An exists-trace lemma becomes
-`ModuloTheory.Sat …`. In a theory with restrictions, the lemmas are stated over the traces the
-restrictions admit (`ModuloTheory.HoldsUnder`, `ModuloTheory.SatUnder`), and each restriction is
-`Dh.Restrictions.<name>`.
+tables, and one proposition per lemma, `Dh.Lemmas.<name>`. An all-traces lemma becomes the
+specification's statement `model.Holds φ` (`Tamalean/Spec/Statements.lean`): the formula holds on
+every trace of the model, against the textbook attacker, modulo the model's equations. An
+exists-trace lemma becomes `model.Sat ψ`. In a theory with restrictions, the model's traces are
+those the restrictions admit, and each restriction is `Dh.Restrictions.<name>`. The tactics take a
+lemma of the model through its bridge (`Dh.model_holds_iff`, `Dh.model_sat_iff`) to the statement
+over the textbook registry they prove, `ModuloTheory.Holds registry.textbook φ`
+(`ModuloTheory.HoldsUnder` under restrictions).
 
 **Inside Lean.** The command `tamarin_theory … end` takes Tamarin's syntax for builtins,
-functions, equations and rules, and defines the same things. Lemmas are then stated with
-`tamarinProperty`, in Tamarin's formula syntax (`Tamalean/Test/Search/ProvenanceMoves.lean`):
+functions, equations and rules, and defines the same things. Lemmas are then stated as
+`model.Holds (tamarinFormula …)`, in Tamarin's formula syntax
+(`Tamalean/Test/Search/ProvenanceMoves.lean`):
 
 ```lean
 tamarin_theory PairEcho
@@ -112,7 +112,8 @@ end
 ```lean
 namespace P
 open PairEcho
-theorem secrecy : tamarinProperty All n #i. Secret(n) @ #i ==> not (Ex #j. K(n) @ #j) := by
+theorem secrecy :
+    model.Holds (tamarinFormula All n #i. Secret(n) @ #i ==> not (Ex #j. K(n) @ #j)) := by
   certify
 end P
 ```
@@ -183,12 +184,12 @@ where an action matches their guard, as Tamarin reuses `[reuse]` lemmas
 /-- Nonce secrecy, ready to be seeded. -/
 def secrecy : ReusableLemma registry :=
   ReusableLemma.ofTextbook
-    (show ModuloTheory.Holds registry.textbook _ from CertifiedProofs.nonce_secrecy)
+    ((model_holds_iff (by decide +kernel)).mp CertifiedProofs.nonce_secrecy)
 
 /-- A leaked secret implies a reveal, from nonce secrecy alone. -/
 theorem leak_needs_reveal :
-    tamarinProperty
-      All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
+    model.Holds (tamarinFormula
+      All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r) := by
   certify with [secrecy]
 ```
 
@@ -217,8 +218,8 @@ trace from the leaf it stopped at, has the kernel check that the trace is valid 
 lemma, and prints it (`Tamalean/Test/Search/AttackExtraction.lean`):
 
 ```lean
-example : tamarinProperty All A B t #i. Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #i
-    ==> Ex #j. Commit("R", "I", ⟨⟨A, B⟩, t⟩) @ #j := by
+example : model.Holds (tamarinFormula All A B t #i. Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #i
+    ==> Ex #j. Commit("R", "I", ⟨⟨A, B⟩, t⟩) @ #j) := by
   certify
 ```
 
@@ -422,10 +423,11 @@ certify: `TheoryCommands.Proofs.stop_started`: proved in 196 ms
 
 ## What a proved theorem means
 
-A theorem about a lemma read from a `.spthy` file, or stated with `tamarinProperty`, says that the
-formula holds on every trace of the protocol, against the full Dolev–Yao attacker, which applies
-every function symbol, destructors included, as Tamarin's attacker does, with terms taken modulo
-the model's equational theory. The trace semantics is Tamarin's, with these differences:
+A theorem about a lemma read from a `.spthy` file, or stated as `model.Holds (tamarinFormula …)`,
+says that the formula holds on every trace of the protocol, against the full Dolev–Yao attacker,
+which applies every function symbol, destructors included, as Tamarin's attacker does, with terms
+taken modulo the model's equational theory. The trace semantics is Tamarin's, with these
+differences:
 
 - The attacker's rule `fr` logs a built-in `Fresh` action, and the uniqueness of fresh names is
   stated on that action rather than on rule instances. On every model the front ends build, the

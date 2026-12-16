@@ -43,16 +43,16 @@ set_option tamalean.check "native" in
 /-- A nonce is registered once: the closing plan of the step tactic `refute`, checked by compiled
 code. -/
 theorem registerUnique :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All a b c d n #i #j.
-        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
   refute_enter
   refute
 
 set_option tamalean.check "native" in
 /-- A run can finish: the trace `certify` builds, checked by compiled code. -/
 theorem finishReachable :
-    ModuloTheory.Sat registry.textbook
+    model.Sat
       (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := by
   certify
 

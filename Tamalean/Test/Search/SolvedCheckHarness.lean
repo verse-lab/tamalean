@@ -237,6 +237,8 @@ elab_rules : tactic
     let fuel := (fuel?.map (·.getNat)).getD 26
     let usingStx? := srcs?.map (·.raw)
     let lemmasStx? := lemmas?.map (·.raw)
+    -- a lemma of a model, through its bridge, as `certify` takes it
+    Tamalean.Engine.Tactics.ModelBridge.bridgeGoal "solved_table"
     let t ← (← getMainGoal).getType
     let (registry₀, φ) ← match ← readStatement t with
       | .holds (some registry) φ | .holdsNormalized registry φ
@@ -316,6 +318,8 @@ syntax (name := solvedSummaryStx)
 elab_rules : tactic
   | `(tactic| solved_summary $[$fuel?]? $[renaming $what? $a? $b?]?) => do
     let fuel := (fuel?.map (·.getNat)).getD 26
+    -- a lemma of a model, through its bridge, as `certify` takes it
+    Tamalean.Engine.Tactics.ModelBridge.bridgeGoal "solved_summary"
     let t ← (← getMainGoal).getType
     let (registry₀, φ) ← match ← readStatement t with
       | .holds (some registry) φ | .holdsNormalized registry φ
@@ -359,6 +363,10 @@ elab_rules : tactic
   | `(tactic| solved_sweep $lo $hi $[using $srcs?]? $[with $lemmas?]?) => do
     let usingStx? := srcs?.map (·.raw)
     let lemmasStx? := lemmas?.map (·.raw)
+    -- a lemma of a model, through its bridge, as `certify` takes it
+    Tamalean.Engine.Tactics.ModelBridge.bridgeGoal "solved_table"
+    -- a lemma of a model, through its bridge, as `certify` takes it
+    Tamalean.Engine.Tactics.ModelBridge.bridgeGoal "solved_sweep"
     let t ← (← getMainGoal).getType
     let (registry₀, φ) ← match ← readStatement t with
       | .holds (some registry) φ | .holdsNormalized registry φ

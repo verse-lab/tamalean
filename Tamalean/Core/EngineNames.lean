@@ -33,11 +33,13 @@ public import Tamalean.Core.Textbook.DestructorConstructions.Instance
 public import Tamalean.Core.Textbook.Layers
 public import Tamalean.Core.NonRedundant.RestrictedReuse
 public import Tamalean.Core.SplitAttacker.Model
+public import Tamalean.Core.SplitAttacker.Bridge
 import all Tamalean.Engine.Frontend.CertifyTheory
 import all Tamalean.Engine.Frontend.DSL
 import all Tamalean.Engine.Frontend.TamarinFile
 import all Tamalean.Engine.Frontend.TamarinFrontend
 import all Tamalean.Engine.Tactics.LeafAutomation
+import all Tamalean.Engine.Tactics.ModelBridge
 import all Tamalean.Engine.Tactics.RefutationInteractive
 import all Tamalean.Engine.Tactics.RefutationTactic
 import all Tamalean.Engine.Tactics.RefutationVisualize
@@ -225,6 +227,14 @@ def kindOf : ConstantInfo → Option Kind
 
 /-- The proof library's constants the tactics and the frontend name, with their kinds. -/
 def named : List (Name × Kind) := [
+    (`Tamalean.Spec.Model.Holds, .definition),
+    (`Tamalean.Spec.Model.Sat, .definition),
+    (`Tamalean.Spec.DYModel.toModel, .definition),
+    (`Tamalean.Core.SplitAttacker.TakesUnionsApart, .definition),
+    (`Tamalean.Core.SplitAttacker.holds_iff, .theorem),
+    (`Tamalean.Core.SplitAttacker.sat_iff, .theorem),
+    (`Tamalean.Core.SplitAttacker.holds_iff_of_nil, .theorem),
+    (`Tamalean.Core.SplitAttacker.sat_iff_of_nil, .theorem),
     (`Tamalean.Core.Builtin.criteria, .definition),
     (`Tamalean.Core.Builtin.deductionCriteria, .definition),
     (`Tamalean.Core.Builtin.deductionOrderCriteria, .definition),

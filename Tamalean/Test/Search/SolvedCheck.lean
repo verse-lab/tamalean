@@ -487,8 +487,8 @@ every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; l
 although the check rejects them: 0
 -/
 #guard_msgs in
-example : tamarinProperty All A B t #i. Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #i
-    ==> Ex #j. Commit("R", "I", ⟨⟨A, B⟩, t⟩) @ #j := by
+example : model.Holds (tamarinFormula All A B t #i. Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #i
+    ==> Ex #j. Commit("R", "I", ⟨⟨A, B⟩, t⟩) @ #j) := by
   solved_table
 
 /--
@@ -501,7 +501,8 @@ error: 5 open leaves
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in
-example : tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s) @ #j) := by
+example : model.Holds
+    (tamarinFormula All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s) @ #j)) := by
   solved_table
 
 /--
@@ -537,12 +538,12 @@ every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; l
 -/
 #guard_msgs in
 example :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B t #i.
         Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
           ==> ((Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
                 & (All #ii. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #ii ==> #i = #ii))
-            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i)) := by
   solved_table 3
 
 /--
@@ -571,13 +572,14 @@ every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; l
 although the check rejects them: 0
 -/
 #guard_msgs in
-example : tamarinProperty All x #i #j. Used(x) @ #i & Used(x) @ #j ==> #i = #j := by
+example : model.Holds (tamarinFormula All x #i #j. Used(x) @ #i & Used(x) @ #j ==> #i = #j) := by
   solved_table
 
 /-- error: solved_table: the search finds a plan -/
 #guard_msgs in
-example : tamarinProperty All x n #i #j #k. Used(x) @ #i & Used(x) @ #j & Started(n) @ #k
-    ==> (#i = #j) | (Ex m #l. Started(m) @ #l & not (#l = #k)) := by
+example : model.Holds
+    (tamarinFormula All x n #i #j #k. Used(x) @ #i & Used(x) @ #j & Started(n) @ #k
+      ==> (#i = #j) | (Ex m #l. Started(m) @ #l & not (#l = #k))) := by
   solved_table
 
 /-! **Two consumers of one linear fact that one step concludes.**  The lemma holds: with a
@@ -624,13 +626,15 @@ constraints: (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))); #0 ≠ #1
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in
-example : tamarinProperty All x n #i #j #k. Used(x) @ #i & Used(x) @ #j & Started(n) @ #k
-    ==> (#i = #j) | (Ex m #l. Started(m) @ #l & not (#l = #k)) := by
+example : model.Holds
+    (tamarinFormula All x n #i #j #k. Used(x) @ #i & Used(x) @ #j & Started(n) @ #k
+      ==> (#i = #j) | (Ex m #l. Started(m) @ #l & not (#l = #k))) := by
   certify 5
 
 /-- With the default fuel the search finds the plan. -/
-example : tamarinProperty All x n #i #j #k. Used(x) @ #i & Used(x) @ #j & Started(n) @ #k
-    ==> (#i = #j) | (Ex m #l. Started(m) @ #l & not (#l = #k)) := by
+example : model.Holds
+    (tamarinFormula All x n #i #j #k. Used(x) @ #i & Used(x) @ #j & Started(n) @ #k
+      ==> (#i = #j) | (Ex m #l. Started(m) @ #l & not (#l = #k))) := by
   certify
 
 end Tamalean.Test.Search.LeafMoves.Twice
@@ -644,7 +648,7 @@ every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; l
 although the check rejects them: 0
 -/
 #guard_msgs in
-example : tamarinProperty All a b #i #j. A(a) @ #i & B(b) @ #j ==> #i < #j := by
+example : model.Holds (tamarinFormula All a b #i #j. A(a) @ #i & B(b) @ #j ==> #i < #j) := by
   solved_table
 
 /--
@@ -654,7 +658,7 @@ every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; l
 although the check rejects them: 0
 -/
 #guard_msgs in
-example : tamarinProperty All a b #i #j. A(a) @ #i & A(b) @ #j ==> #i = #j := by
+example : model.Holds (tamarinFormula All a b #i #j. A(a) @ #i & A(b) @ #j ==> #i = #j) := by
   solved_table
 
 end Tamalean.Test.Search.LeafMoves.Apart
@@ -668,7 +672,8 @@ every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; l
 although the check rejects them: 0
 -/
 #guard_msgs in
-example : tamarinProperty All n #i #j. Act(n) @ #i & Act(n) @ #j ==> not (#i = #j) := by
+example : model.Holds
+    (tamarinFormula All n #i #j. Act(n) @ #i & Act(n) @ #j ==> not (#i = #j)) := by
   solved_table
 
 end Tamalean.Test.Search.LeafMoves.Quiet
@@ -959,12 +964,12 @@ every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
 example :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B t #i.
         Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
           ==> ((Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
                 & (All #ii. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #ii ==> #i = #ii))
-            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i)) := by
   solved_sweep 0 26
 
 /--
@@ -981,7 +986,8 @@ in all: 116 open leaves, 94 solved, 95 with a trace, 1 of them rejected by the c
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
-example : tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s) @ #j) := by
+example : model.Holds
+    (tamarinFormula All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s) @ #j)) := by
   solved_sweep 0 26
 
 /--
@@ -1099,7 +1105,7 @@ error: 1 open leaf
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in
-example : tamarinProperty All m n #i. Sent(m, n) @ #i ==> not (Ex #j. K(m) @ #j) := by
+example : model.Holds (tamarinFormula All m n #i. Sent(m, n) @ #i ==> not (Ex #j. K(m) @ #j)) := by
   solved_table
 
 /--
@@ -1109,7 +1115,8 @@ in all: 27 open leaves, 20 solved, 20 with a trace, 0 of them rejected by the ch
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
-example : tamarinProperty All m n #i. Sent(m, n) @ #i ==> not (Ex #j. K(h(n)) @ #j) := by
+example : model.Holds
+    (tamarinFormula All m n #i. Sent(m, n) @ #i ==> not (Ex #j. K(h(n)) @ #j)) := by
   solved_sweep 0 26
 
 /-! `Accept` takes a hash the attacker builds from two names of his own. -/
@@ -1121,7 +1128,8 @@ every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; l
 although the check rejects them: 0
 -/
 #guard_msgs in
-example : tamarinProperty All x y #i. Accepted(x, y) @ #i ==> Ex #j. Sent(x, y) @ #j := by
+example : model.Holds
+    (tamarinFormula All x y #i. Accepted(x, y) @ #i ==> Ex #j. Sent(x, y) @ #j) := by
   solved_table
 
 /-! With the escape the lemma holds, and no leaf of a search cut short is solved. -/
@@ -1133,8 +1141,8 @@ in all: 7 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
-example : tamarinProperty All m n #i. Sent(m, n) @ #i
-    ==> not (Ex #j. K(m) @ #j) | (Ex k #r. Leaked(k) @ #r) := by
+example : model.Holds (tamarinFormula All m n #i. Sent(m, n) @ #i
+    ==> not (Ex #j. K(m) @ #j) | (Ex k #r. Leaked(k) @ #r)) := by
   solved_sweep 0 26
 
 /-! **An attack past the chase bound.**  The pair of the two names, swapped, is not secret
@@ -1152,7 +1160,8 @@ error: 1 open leaf
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in
-example : tamarinProperty All m n #i. Sent(m, n) @ #i ==> not (Ex #j. K(⟨n, m⟩) @ #j) := by
+example : model.Holds
+    (tamarinFormula All m n #i. Sent(m, n) @ #i ==> not (Ex #j. K(⟨n, m⟩) @ #j)) := by
   solved_table
 
 /--
@@ -1176,7 +1185,8 @@ attack trace (16 steps; ~n is a fresh name, $c a public name):
   15. isend: [KU(pair(~1, ~0))] --[K(pair(~1, ~0))]-> [In(pair(~1, ~0))]
 -/
 #guard_msgs in
-example : tamarinProperty All m n #i. Sent(m, n) @ #i ==> not (Ex #j. K(⟨n, m⟩) @ #j) := by
+example : model.Holds
+    (tamarinFormula All m n #i. Sent(m, n) @ #i ==> not (Ex #j. K(⟨n, m⟩) @ #j)) := by
   certify
 
 end Tamalean.Test.Search.SolvedCheck.Vault
@@ -1212,7 +1222,8 @@ every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; l
 although the check rejects them: 0
 -/
 #guard_msgs in
-example : tamarinProperty All n #i #j. Act(n) @ #i & Act(n) @ #j ==> not (#i = #j) := by
+example : model.Holds
+    (tamarinFormula All n #i #j. Act(n) @ #i & Act(n) @ #j ==> not (#i = #j)) := by
   solved_table
 
 /--
@@ -1228,7 +1239,8 @@ attack trace (8 steps; ~n is a fresh name, $c a public name):
   7. R: [Fr(~0), In(~2), In(~3)] --[Act(~0)]-> []
 -/
 #guard_msgs in
-example : tamarinProperty All n #i #j. Act(n) @ #i & Act(n) @ #j ==> not (#i = #j) := by
+example : model.Holds
+    (tamarinFormula All n #i #j. Act(n) @ #i & Act(n) @ #j ==> not (#i = #j)) := by
   certify
 
 end Tamalean.Test.Search.SolvedCheck.TwoIn
@@ -1281,7 +1293,7 @@ error: 2 open leaves
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in
-example : tamarinProperty All y #i #j. Fin(y) @ #i & Got(y) @ #j ==> #i < #j := by
+example : model.Holds (tamarinFormula All y #i #j. Fin(y) @ #i & Got(y) @ #j ==> #i < #j) := by
   solved_table
 
 /--
@@ -1291,7 +1303,7 @@ error: 2 open leaves
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in
-example : tamarinProperty All x #i. Got(x) @ #i ==> not (Ex #j. K(h(x)) @ #j) := by
+example : model.Holds (tamarinFormula All x #i. Got(x) @ #i ==> not (Ex #j. K(h(x)) @ #j)) := by
   solved_table
 
 end Tamalean.Test.Search.SolvedCheck.EchoHash
@@ -1309,7 +1321,7 @@ error: 4 open leaves
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in
-example : tamarinProperty All x #i. Got(x) @ #i ==> not (Ex #j. Fin(x) @ #j) := by
+example : model.Holds (tamarinFormula All x #i. Got(x) @ #i ==> not (Ex #j. Fin(x) @ #j)) := by
   solved_table
 
 /--
@@ -1321,7 +1333,7 @@ error: 4 open leaves
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in
-example : tamarinProperty All x #i #j. Fin(x) @ #i & Got(x) @ #j ==> #i < #j := by
+example : model.Holds (tamarinFormula All x #i #j. Fin(x) @ #i & Got(x) @ #j ==> #i < #j) := by
   solved_table
 
 end Tamalean.Test.Search.SolvedCheck.EchoTwice

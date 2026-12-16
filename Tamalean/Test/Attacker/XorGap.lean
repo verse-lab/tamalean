@@ -129,9 +129,9 @@ end Sources
 /-! ## The property -/
 
 def secret_s : Prop :=
-  tamarinProperty
+  model.Holds (tamarinFormula
     All s #i.
-      Secret(s) @ #i ==> not (Ex #j. K(s) @ #j)
+      Secret(s) @ #i ==> not (Ex #j. K(s) @ #j))
 
 /-! ## What `certify` does on the lemma
 

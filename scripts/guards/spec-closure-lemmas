@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Check that every lemma the `.spthy` reader states against the textbook attacker means nothing
+# outside the specification and its model's module (`SpecClosure.lean --lemmas`).
+#
+#   scripts/guards/spec-closure-lemmas [--tests]
+#
+# Run from the repository root, after building the modules it checks.  The modules are those of
+# `Tamalean/Examples` that read a `.spthy` file (`tamarin_theory_file`); with `--tests`, those of
+# `Tamalean/Test` too, where a module that states no such lemma (one that tests an error) is only
+# reported.
+cd "$(dirname "$0")/../.." || exit 1
+dirs=(Tamalean/Examples)
+flags=()
+if [[ "${1:-}" == --tests ]]; then dirs+=(Tamalean/Test); flags+=(--allow-empty); fi
+mods=()
+while IFS= read -r f; do
+  m=${f%.lean}
+  mods+=(--module "${m//\//.}")
+done < <(grep -rlE '^ *tamarin_theory_file ' "${dirs[@]}" | grep '\.lean$' | sort)
+exec lake env lean --run scripts/guards/SpecClosure.lean --lemmas ${flags[@]+"${flags[@]}"} "${mods[@]}"

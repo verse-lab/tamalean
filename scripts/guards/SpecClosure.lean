@@ -6,6 +6,7 @@ import Lean
 Run from the repository root, after `lake build`:
 
     lake env lean --run scripts/guards/SpecClosure.lean [--strict] [--root NAME]… [--module M]…
+    lake env lean --run scripts/guards/SpecClosure.lean --lemmas --module M…
 
 The trusted specification (`Tamalean/Spec/`) is what a reader checks by hand to trust a theorem.
 This script checks that it is closed: that what a lemma's statement means depends on nothing
@@ -14,7 +15,10 @@ depends on:
 
 * the constants in the type of every constant it reaches;
 * those in the value of every definition, but a proof's or a `Decidable` instance's (a proof
-  cannot change what a proposition means, and any two decisions of one proposition agree);
+  cannot change what a proposition means, and any two decisions of one proposition agree), and
+  but those in an argument of type `Decidable …` inside a value, for the same reason (a model's
+  signature takes its symbols' decidable equality, which the frontend builds with the engine's
+  `enumDecEqBox` so that compiled code compares symbols fast);
 * the constructors of every inductive type, those of a proposition too.
 
 It prints the constants of `Tamalean` it reaches outside `Tamalean/Spec/`, by module, and their
@@ -43,6 +47,16 @@ With `--strict` it fails (exit code 1) when it reaches a constant of `Tamalean` 
 `Tamalean/Spec/`, or when a root is missing; once the moves are done, CI runs it so.
 `--root NAME` adds a root, and `--module M` a module to import: a lemma's statement and its
 model's module, say, to see what the lemma reaches.
+
+**A lemma's closure.**  With `--lemmas`, the script checks the lemmas of the modules `--module`
+names instead: every statement a module declares in a namespace `….Lemmas` as a definition of
+`model.Holds φ` or `model.Sat ψ` (each lemma `NAME.Lemmas.l` the `.spthy` reader states against
+the textbook attacker).  Each lemma is a root on its own, and its closure may reach the
+specification and the module that declares it, where its model is, and nothing else of
+`Tamalean`.  The script prints each lemma that reaches further, with what it reaches and the
+constants it leaves through, and fails (exit code 1) if there is one or if a module has no such
+lemma (unless `--allow-empty`).  `scripts/guards/spec-closure-lemmas` runs it over the examples'
+`.spthy` theories.
 
 Auxiliary constants (`f.match_1`, `f._proof_1`, `f.eq_def`, a structure's `casesOn`, a
 field's `_autoParam`, …) are listed under the declaration they belong to.
@@ -81,6 +95,25 @@ def engineOnly : Array Name :=
 def isDecidableType (ty : Expr) : MetaM Bool :=
   forallTelescopeReducing ty fun _ b => return (← whnfR b).isAppOf ``Decidable
 
+/-- `e` with every argument of type `Decidable …` (or `DecidableEq α`, …) replaced by `()`: what
+the value means without its decision procedures. -/
+def eraseDecidable (e : Expr) : MetaM Expr :=
+  Meta.transform e (pre := fun e => do
+    unless e.isApp do return .continue
+    let f := e.getAppFn
+    let args := e.getAppArgs
+    let some fty ← (try some <$> inferType f catch _ => pure none) | return .continue
+    let mut ty := fty
+    let mut args' := args
+    let mut changed := false
+    for i in [0:args.size] do
+      let .forallE _ d b _ ← (try whnf ty catch _ => pure (mkConst ``Unit)) | break
+      if ← (try isDecidableType d catch _ => pure false) then
+        args' := args'.set! i (mkConst ``Unit.unit)
+        changed := true
+      ty := b.instantiate1 args[i]!
+    return .continue (if changed then some (mkAppN f args') else none))
+
 /-- The constants a constant's meaning depends on, as the module doc says. -/
 def edges (n : Name) : MetaM (Array Name) := do
   let some ci := (← getEnv).find? n | return #[]
@@ -91,7 +124,8 @@ def edges (n : Name) : MetaM (Array Name) := do
   let mut out := ci.type.getUsedConstants
   if proof then return out
   unless ← (try isDecidableType ci.type catch _ => pure false) do
-    if let some v := ci.value? (allowOpaque := true) then out := out ++ v.getUsedConstants
+    if let some v := ci.value? (allowOpaque := true) then
+      out := out ++ (← (try eraseDecidable v catch _ => pure v)).getUsedConstants
   if let .inductInfo ii := ci then out := out ++ ii.ctors.toArray
   return out
 
@@ -168,6 +202,65 @@ def engineNamesInSpec : IO (Array (Name × Array Name)) := do
     unless found.isEmpty do out := out.push (m, found.toArray.qsort Name.lt)
   return out
 
+/-- The lemmas `m` declares, as `--lemmas` reads them: a definition in a namespace `….Lemmas`
+whose value is `model.Holds φ` or `model.Sat ψ`. -/
+def lemmasOf (env : Environment) (m : Name) : Array Name := Id.run do
+  let some idx := env.getModuleIdx? m | return #[]
+  let mut out := #[]
+  for n in env.header.moduleData[idx.toNat]!.constNames do
+    let some (.defnInfo d) := env.find? n | continue
+    unless (match n.getPrefix with | .str _ "Lemmas" => true | _ => false) do continue
+    let v := d.value.consumeMData
+    if v.isAppOf `Tamalean.Spec.Model.Holds || v.isAppOf `Tamalean.Spec.Model.Sat then
+      out := out.push n
+  return out.qsort Name.lt
+
+/-- `--lemmas`: each lemma of each module of `mods`, checked on its own, as the module doc
+says. -/
+def lemmasMain (mods : Array Name) (allowEmpty : Bool) : IO UInt32 := do
+  let start ← IO.monoMsNow
+  let env ← importModules ((#[specFolder] ++ mods).map ({ module := · })) {}
+  let mut bad := 0
+  let mut total := 0
+  let mut empty := 0
+  for m in mods do
+    let ls := lemmasOf env m
+    if ls.isEmpty then
+      IO.println s!"spec closure: {m} declares no lemma of a model"
+      empty := empty + 1
+    for l in ls do
+      total := total + 1
+      let (reached, _) ← (closure #[l]).run' {} {} |>.toIO
+        { fileName := "<SpecClosure>", fileMap := default, maxHeartbeats := 0 } { env }
+      let mut outside : NameSet := {}
+      for n in reached do
+        let some mn := moduleOf env n | continue
+        unless mn.getRoot == `Tamalean do continue
+        if specFolder.isPrefixOf mn || mn == m then continue
+        outside := outside.insert (owner n)
+      unless outside.isEmpty do
+        bad := bad + 1
+        let names := outside.toArray.qsort Name.lt
+        -- where the closure leaves: a reached constant of the specification or the module that
+        -- names one outside them
+        let isOut := fun (n : Name) => match moduleOf env n with
+          | some mn => mn.getRoot == `Tamalean && !specFolder.isPrefixOf mn && mn != m
+          | none => false
+        let mut via : NameSet := {}
+        for n in reached do
+          if isOut n then continue
+          let (es, _) ← (edges n).run' {} {} |>.toIO
+            { fileName := "<SpecClosure>", fileMap := default, maxHeartbeats := 0 } { env }
+          if es.any isOut then via := via.insert (owner n)
+        IO.println s!"{l} ({m}) reaches {names.size} declarations outside Tamalean/Spec/ and its \
+          module: {", ".intercalate (names.toList.map toString)}; through \
+          {", ".intercalate ((via.toArray.qsort Name.lt).toList.map toString)}"
+  let ms := (← IO.monoMsNow) - start
+  IO.println s!"spec closure: {total} lemmas of models in {mods.size} modules, {bad} reaching \
+    outside Tamalean/Spec/ and their module; {empty} modules without a lemma \
+    ({ms / 1000}.{(ms % 1000) / 100} s)"
+  return if bad > 0 || (empty > 0 && !allowEmpty) || mods.isEmpty then 1 else 0
+
 def main (args : List String) : IO UInt32 := do
   let start ← IO.monoMsNow
   let strict := args.contains "--strict"
@@ -175,6 +268,8 @@ def main (args : List String) : IO UInt32 := do
     | f :: n :: rest => if f == flag then n.toName :: option flag rest else option flag (n :: rest)
     | _ => []
   initSearchPath (← findSysroot)
+  if args.contains "--lemmas" then
+    return ← lemmasMain (option "--module" args).toArray (args.contains "--allow-empty")
   -- the engine's names declared in the specification: a failure in both modes
   let engineNames ← engineNamesInSpec
   for (m, ns) in engineNames do
