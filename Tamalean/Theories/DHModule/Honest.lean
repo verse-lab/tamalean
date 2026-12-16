@@ -728,6 +728,7 @@ theorem ephUse_of_step {dt : GDetailedTrace Sig} {names : List String}
   obtain ⟨hi, hRi⟩ := hR
   obtain ⟨hi', hmem⟩ := hx
   cases x with
+  | metaVar e => exact e.elim
   | fresh n => exact ⟨n, rfl, i, hi, hmem, by rw [hRi]; exact hn⟩
   | const _ | func _ _ => exact hf.elim
 

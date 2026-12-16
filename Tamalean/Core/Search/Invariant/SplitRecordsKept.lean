@@ -137,7 +137,7 @@ theorem not_mem_metas_substAt_subst (hxt : x ∉ t.metas) (p : Sig.GTermPattern)
   split at hm
   · exact hxt hm
   · rename_i hne
-    simp only [GTermPattern.metas, List.mem_singleton] at hm
+    simp only [GTerm.metas, List.mem_singleton] at hm
     exact hne hm.symm
 
 /-- A pattern without `?x` is its own substitution. -/
@@ -475,7 +475,7 @@ theorem not_mem_metas_subst_substAt_of {m : TermMetaId} {p : Sig.GTermPattern}
   unfold substAt at hmk
   split at hmk
   · exact ht hmk
-  · simp only [GTermPattern.metas, List.mem_singleton] at hmk
+  · simp only [GTerm.metas, List.mem_singleton] at hmk
     exact hp (hmk ▸ hk)
 
 /-- **The recorded pair under the substitution has only metavariables of the pair under it.** -/

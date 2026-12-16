@@ -487,7 +487,7 @@ theorem deriveKU_runs (hco : AttackerRules.coerce Sig ∈ registry.rules) :
         simp only [AttackerRules.kuApplyRule, List.map_cons, List.map_nil, Multiset.mem_coe,
           List.mem_singleton, evalT_KU, GTermPattern.eval_func, GFact.KU.injEq]
         have : ((List.range (Sig.funArity h.f)).map fun i => GTermPattern.metaVar ⟨i⟩).map
-            (GTermPattern.eval · (argVal args)) = args := by
+            (GTerm.eval · (argVal args)) = args := by
           rw [harity, hlen]
           exact argPats_eval args
         simp only [constructStep] at this ⊢

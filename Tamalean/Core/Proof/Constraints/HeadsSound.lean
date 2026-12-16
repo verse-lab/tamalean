@@ -293,6 +293,7 @@ theorem mayHeadT_sound (hL : H.Law T) (g : Sig.FunSym) :
   intro t h bs heq
   have hu : H.Open (.func g bs) (T.normTerm t) := heq ▸ .refl _
   cases t with
+  | metaVar e => exact e.elim
   | fresh n => rw [T.atomsFixed.1] at heq; cases heq
   | const c => rw [T.atomsFixed.2] at heq; cases heq
   | func f args =>
@@ -322,6 +323,7 @@ private theorem not_open_atom {m : TermMetaId} (hm : m ∈ atoms) {g : Sig.FunSy
   intro h
   have ha := hat m hm
   cases hN : T.normTerm (tv m) with
+  | metaVar e => exact e.elim
   | fresh n => rw [hN] at h; exact HeadTable.not_open_fresh n h
   | const c => rw [hN] at h; exact HeadTable.not_open_const c h
   | func f args =>

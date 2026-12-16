@@ -89,12 +89,12 @@ end
 
 theorem GTermPattern.avoidsHeads_func_eq (bad : TSig.FunSym → Bool) (f : TSig.FunSym)
     (ps : List (GTermPattern TSig)) :
-    (GTermPattern.func f ps).avoidsHeads bad = (!bad f && ps.all (GTermPattern.avoidsHeads bad)) := by
-  rw [show (GTermPattern.func f ps).avoidsHeads bad =
+    GTermPattern.avoidsHeads bad (GTermPattern.func f ps) = (!bad f && ps.all (GTermPattern.avoidsHeads bad)) := by
+  rw [show GTermPattern.avoidsHeads bad (GTermPattern.func f ps) =
       (!bad f && GTermPattern.avoidsHeadsList bad ps) from rfl, GTermPattern.avoidsHeadsList_eq]
 
 theorem GTermPattern.avoidsHeads_func {bad : TSig.FunSym → Bool} {f : TSig.FunSym}
-    {ps : List (GTermPattern TSig)} (h : (GTermPattern.func f ps).avoidsHeads bad = true) :
+    {ps : List (GTermPattern TSig)} (h : GTermPattern.avoidsHeads bad (GTermPattern.func f ps) = true) :
     bad f = false ∧ ∀ p ∈ ps, p.avoidsHeads bad = true := by
   rw [GTermPattern.avoidsHeads_func_eq, Bool.and_eq_true, List.all_eq_true] at h
   exact ⟨by simpa using h.1, h.2⟩
@@ -417,7 +417,7 @@ deconstruction rule of `rules` wherever the attacker may have received the term
 (`DeconstructionFirst.walkClosed`, from the application `d(p₁, …, pₙ)` with no keys). -/
 def topWalkB (rules : List (GLawfulProtocolRule Sig)) (r : GRewriteRule Sig.toGTermSignature) :
     Bool :=
-  r.args.all GTermPattern.constructorOnly &&
+  r.args.all GTerm.constructorOnly &&
     walkClosed rules r.rhs (walkFuel + 1) (.func r.head r.args) []
 
 /-- The side conditions of the rule have constructor-only patterns. -/
@@ -615,7 +615,7 @@ theorem KUOrigin.of_roots {D : DestructorRules Sig.toGTermSignature}
       rw [GStep.premise, hcr]
       rw [GFact.KU.injEq] at hcj
       simp [AttackerRules.genFresh, GFactPattern.evalT, (pre[j]'hj).theory.normFact_eq,
-        GFactPattern.eval, GFact.mapTerms, hcj]
+        GFact.eval, GFact.mapTerms, hcj]
     exact reachable_Fr_isFresh registry hfresh htake (htrans.premise_avail _ hfr)
   · -- `ku_g`: the arguments are its premises, or it concluded a ground equation's constant
     have hcr : (pre[j]'hj).lawfulRule.rule = AttackerRules.kuApplyRule Sig g := hrule
@@ -846,7 +846,7 @@ theorem walk (hr : Requirements registry) (hc : registry.theory.SwapLaw Th G)
           ∀ st ∈ blk, ∀ a ∈ st.label, a.isKU = true :=
       fun h => ⟨[], s, .refl s, rfl, fun _ hf => hf, h, by simp⟩
     obtain ⟨f', cs', i, q, hp, -, hq, hw⟩ := walkClosed_succ hw hne
-    simp only [GTermPattern.func.injEq] at hp
+    simp only [GTerm.func.injEq] at hp
     obtain ⟨rfl, rfl⟩ := hp
     have hqcs : q ∈ cs := List.mem_of_getElem? hq
     have hkeys' : ∀ k ∈ keys ++ cs.eraseIdx i,
@@ -902,3 +902,9 @@ theorem walk (hr : Requirements registry) (hc : registry.theory.SwapLaw Th G)
 end DestructorConstructions
 
 end Tamalean.Core
+
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace Tamalean.Spec.GTerm
+export Tamalean.Spec.GTermPattern (avoidsHeads avoidsHeadsList)
+end Tamalean.Spec.GTerm

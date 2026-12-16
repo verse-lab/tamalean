@@ -90,7 +90,8 @@ theorem exp_eq (h : DHCarrier T e m i o n) (a b : Sig.GTerm) :
   exact top_exp h.syms _ _
 
 theorem atom_eq (h : DHCarrier T e m i o n) {a : Sig.GTerm} (ha : AtomT a) : T.normTerm a = a := by
-  rcases a with k | c | _
+  rcases a with e | k | c | _
+  · exact e.elim
   · exact h.fresh k
   · exact h.const c
   · rcases ha with ha | ha <;> exact ha.elim
@@ -256,7 +257,8 @@ grind_pattern [tamalean_dh] dh_coef_one => DHCarrier T e m i o n, coef m i o x (
 /-- …in a fresh name, one at itself… -/
 theorem dh_coef_fresh_self (_hdh : DHCarrier T e m i o n) {a : Sig.GTerm} (ha : a.IsFresh) :
     coef m i o a a = 1 := by
-  rcases a with k | c | _
+  rcases a with e | k | c | _
+  · exact e.elim
   · simp [coef, gflat, gcoef]
   · exact ha.elim
   · exact ha.elim
@@ -267,7 +269,8 @@ grind_pattern [tamalean_dh] dh_coef_fresh_self => DHCarrier T e m i o n, coef m 
 leaf does not state keeps an unknown coefficient.) -/
 theorem dh_coef_fresh_ne (_hdh : DHCarrier T e m i o n) {a x : Sig.GTerm} (ha : a.IsFresh)
     (hx : a ≠ x) : coef m i o x a = 0 := by
-  rcases a with k | c | _
+  rcases a with e | k | c | _
+  · exact e.elim
   · simp [coef, gflat, gcoef, hx]
   · exact ha.elim
   · exact ha.elim
@@ -278,7 +281,8 @@ grind_pattern [tamalean_dh] dh_coef_fresh_ne => DHCarrier T e m i o n, coef m i 
 whether two atoms are one, as in `y·x = one` over fresh names. -/
 theorem dh_coef_fresh_bounds (_hdh : DHCarrier T e m i o n) {a : Sig.GTerm} (ha : a.IsFresh)
     (x : Sig.GTerm) : 0 ≤ coef m i o x a ∧ coef m i o x a ≤ 1 := by
-  rcases a with k | c | _
+  rcases a with e | k | c | _
+  · exact e.elim
   · by_cases h : GTerm.fresh k = x
     · subst h; simp [coef, gflat, gcoef]
     · simp [coef, gflat, gcoef, h]
@@ -292,7 +296,8 @@ grind_pattern [tamalean_dh] dh_coef_fresh_bounds =>
 at two atoms. -/
 theorem dh_coef_fresh_one (_hdh : DHCarrier T e m i o n) {a x : Sig.GTerm} (ha : a.IsFresh)
     (h : coef m i o x a = 1) : a = x := by
-  rcases a with k | c | _
+  rcases a with e | k | c | _
+  · exact e.elim
   · by_contra hx
     simp [coef, gflat, gcoef, hx] at h
   · exact ha.elim
@@ -428,7 +433,8 @@ grind_pattern [tamalean_dh_degree] dh_hdeg_one =>
 /-- …and a name `1`, and `0` at every head: a fresh name… -/
 theorem dh_deg_fresh (_hdh : DHCarrier T e m i o n) {a : Sig.GTerm} (ha : a.IsFresh) :
     deg m i o a = 1 := by
-  rcases a with _ | _ | _
+  rcases a with e | _ | _ | _
+  · exact e.elim
   · rfl
   · exact ha.elim
   · exact ha.elim
@@ -437,7 +443,8 @@ grind_pattern [tamalean_dh_degree] dh_deg_fresh => DHCarrier T e m i o n, deg m 
 
 theorem dh_hdeg_fresh (_hdh : DHCarrier T e m i o n) {a : Sig.GTerm} (ha : a.IsFresh)
     (f : Sig.FunSym) : hdeg m i o f a = 0 := by
-  rcases a with _ | _ | _
+  rcases a with e | _ | _ | _
+  · exact e.elim
   · rfl
   · exact ha.elim
   · exact ha.elim
@@ -447,7 +454,8 @@ grind_pattern [tamalean_dh_degree] dh_hdeg_fresh => DHCarrier T e m i o n, hdeg 
 /-- …a public name… -/
 theorem dh_deg_public (_hdh : DHCarrier T e m i o n) {a : Sig.GTerm} (ha : a.IsConst) :
     deg m i o a = 1 := by
-  rcases a with _ | _ | _
+  rcases a with e | _ | _ | _
+  · exact e.elim
   · exact ha.elim
   · rfl
   · exact ha.elim
@@ -456,7 +464,8 @@ grind_pattern [tamalean_dh_degree] dh_deg_public => DHCarrier T e m i o n, deg m
 
 theorem dh_hdeg_public (_hdh : DHCarrier T e m i o n) {a : Sig.GTerm} (ha : a.IsConst)
     (f : Sig.FunSym) : hdeg m i o f a = 0 := by
-  rcases a with _ | _ | _
+  rcases a with e | _ | _ | _
+  · exact e.elim
   · exact ha.elim
   · rfl
   · exact ha.elim

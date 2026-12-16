@@ -94,7 +94,7 @@ theorem normNodeTerm_of_toNormal_ku {T : GTheory Sig} {u : Sig.GTermPattern} {s 
     simp only [Constraint.toNormal, hs, Bool.false_or, ha', Bool.false_eq_true, ↓reduceIte,
       NNFFormula.toNormal, FormulaAtom.toNormal, GActionPattern.normFree,
       GTermPattern.normFree_nil, Constraint.formula.injEq, NNFFormula.atom.injEq,
-      FormulaAtom.action.injEq, GActionPattern.KU.injEq, true_and, and_true] at h
+      FormulaAtom.action.injEq, GAction.KU.injEq, true_and, and_true] at h
     exact h
 
 /-- **An observed `KU` and a conclusion `KD` of the leaf's nodes of one value under the
@@ -224,7 +224,7 @@ theorem SolvedLaid.not_kdPremise (h : SolvedLaid registry X cert)
           conclusionsOf registry.theory n.rule st.valuation :=
         List.mem_map.mpr ⟨C, hC, rfl⟩
       rw [hCv, hCq] at hmem
-      simp only [GFactPattern.evalT, GFactPattern.eval, registry.theory.normFact_eq,
+      simp only [GFactPattern.evalT, GFact.eval, registry.theory.normFact_eq,
         GFact.mapTerms] at hmem hmem'
       rw [hval] at hmem'
       have := h.kd_unique hK hL hfaith hau hm hkm hst' hst hmem' hmem
@@ -398,6 +398,7 @@ theorem SolvedLaid.deconstructionFirst_of_names (h : SolvedLaid registry X cert)
   obtain ⟨Ri, sti, hi, rfl⟩ := h.view_of_getElem? ha
   obtain ⟨Rj, stj, hj, rfl⟩ := h.view_of_getElem? hb
   cases t with
+  | metaVar e => exact e.elim
   | fresh n =>
       -- deconstruction before construction at fresh names
       refine .inl ?_

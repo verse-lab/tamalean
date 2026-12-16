@@ -72,9 +72,9 @@ namespace GProtocolRule
 
 /-- All meta variables used anywhere in the rule. -/
 def metas {Sig : GProtocolSignature} (rule : GProtocolRule Sig) : List TermMetaId :=
-  rule.premises.flatMap GFactPattern.metas
-    ++ rule.actions.flatMap GActionPattern.metas
-    ++ rule.conclusions.flatMap GFactPattern.metas
+  rule.premises.flatMap GFact.metas
+    ++ rule.actions.flatMap GAction.metas
+    ++ rule.conclusions.flatMap GFact.metas
     ++ rule.sideConditions.flatMap GTermCondition.metas
 
 /-- Every meta variable used by the rule is a declared rule parameter. -/
@@ -83,9 +83,9 @@ def wellScoped {Sig : GProtocolSignature} (rule : GProtocolRule Sig) : Bool :=
 
 /-- All symbols are applied at their declared arities. -/
 def wellFormed {Sig : GProtocolSignature} (rule : GProtocolRule Sig) : Bool :=
-  rule.premises.all GFactPattern.wellFormed
-    && rule.actions.all GActionPattern.wellFormed
-    && rule.conclusions.all GFactPattern.wellFormed
+  rule.premises.all GFact.wellFormed
+    && rule.actions.all GAction.wellFormed
+    && rule.conclusions.all GFact.wellFormed
     && rule.sideConditions.all GTermCondition.wellFormed
 
 /-- Protocol rules consume only `In`, `Fr`, and protocol facts. -/
@@ -117,9 +117,9 @@ only inside rewrite rules, never in messages or facts, so a rule cannot send a "
 a trace is constructor-built (`DestructorFree.lean`).  We enforce this for protocol rules
 but not attacker rules, since the attacker applies destructor symbols too. -/
 def constructorOnly {Sig : GProtocolSignature} (rule : GProtocolRule Sig) : Bool :=
-  rule.premises.all GFactPattern.constructorOnly
-    && rule.actions.all GActionPattern.constructorOnly
-    && rule.conclusions.all GFactPattern.constructorOnly
+  rule.premises.all GFact.constructorOnly
+    && rule.actions.all GAction.constructorOnly
+    && rule.conclusions.all GFact.constructorOnly
 
 /-- Every side condition is a sort condition on a variable since a sort belongs to a variable. -/
 def sidesOnVariables {Sig : GProtocolSignature} (rule : GProtocolRule Sig) : Bool :=

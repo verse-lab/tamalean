@@ -466,12 +466,14 @@ theorem not_afactor_pinned (_hT : FactorCarrier T S) {r : GProtocolRule Sig}
   · have h := hside _ hc
     simp only [GTermCondition.evalT, GTermPattern.eval_metaVar] at h
     cases hv : T.normTerm (ρ x) with
+    | metaVar e => exact e.elim
     | fresh n => rw [hv] at hu; exact not_afactor_fresh _ _ hu
     | const c => rw [hv] at h; exact h
     | func f args => rw [hv] at h; exact h
   · have h := hside _ hc
     simp only [GTermCondition.evalT, GTermPattern.eval_metaVar] at h
     cases hv : T.normTerm (ρ x) with
+    | metaVar e => exact e.elim
     | fresh n => rw [hv] at h; exact h
     | const c => rw [hv] at hu; exact not_afactor_const _ _ hu
     | func f args => rw [hv] at h; exact h
@@ -701,22 +703,22 @@ theorem sentKnown_transition (hT : FactorCarrier registry.theory S) {s s' : GSta
     cases F with
     | In p =>
         obtain rfl : registry.theory.normTerm (p.eval st.valuation) = t := by
-          simpa [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
+          simpa [GFactPattern.evalT, registry.theory.normFact_eq, GFact.eval,
             GFact.mapTerms] using hFt
         obtain ⟨k, hk, hku⟩ := hT.multipliable_atoms p hrule (.inl hu)
         exact (known_premise hT hst hs (fun _ => hsent hall) hk hku).mono hsub
-    | Out p => simp [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
+    | Out p => simp [GFactPattern.evalT, registry.theory.normFact_eq, GFact.eval,
         GFact.mapTerms] at hFt
-    | Fr p => simp [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
+    | Fr p => simp [GFactPattern.evalT, registry.theory.normFact_eq, GFact.eval,
         GFact.mapTerms] at hFt
-    | KD p => simp [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
+    | KD p => simp [GFactPattern.evalT, registry.theory.normFact_eq, GFact.eval,
         GFact.mapTerms] at hFt
-    | KU p => simp [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
+    | KU p => simp [GFactPattern.evalT, registry.theory.normFact_eq, GFact.eval,
         GFact.mapTerms] at hFt
-    | K p => simp [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
+    | K p => simp [GFactPattern.evalT, registry.theory.normFact_eq, GFact.eval,
         GFact.mapTerms] at hFt
     | ProtoFact sym args => simp [GFactPattern.evalT, registry.theory.normFact_eq,
-        GFactPattern.eval, GFact.mapTerms] at hFt
+        GFact.eval, GFact.mapTerms] at hFt
   cases hst with
   | mk st frame hmem htheory hside hpers =>
       rcases GState.mem_def.mp ht with hlin | hper

@@ -222,6 +222,7 @@ theorem topShape_acTop (A : ACSpec TSig) (f : TSig.FunSym) (args : List (GTerm T
 theorem topShape_acNorm (A : ACSpec TSig) (t : GTerm TSig) :
     Spine.topShape (acNorm A t) = Spine.topShape t := by
   cases t with
+  | metaVar e => exact e.elim
   | fresh n => rfl
   | const s => rfl
   | func f args =>
@@ -236,6 +237,7 @@ theorem acNorm_head (A : ACSpec TSig) (f : TSig.FunSym) (args : List (GTerm TSig
     ∃ bs, acNorm A (.func f args) = .func f bs := by
   have h := topShape_acNorm A (.func f args)
   cases hc : acNorm A (.func f args) with
+  | metaVar e => exact e.elim
   | fresh n => rw [hc] at h; simp [Spine.topShape] at h
   | const s => rw [hc] at h; simp [Spine.topShape] at h
   | func g bs =>
@@ -249,6 +251,7 @@ theorem acTop_not_fresh (A : ACSpec TSig) (f : TSig.FunSym) (args : List (GTerm 
     ¬ (acTop A f args).IsFresh := by
   have h := topShape_acTop A f args
   cases hc : acTop A f args with
+  | metaVar e => exact e.elim
   | fresh n => rw [hc] at h; simp [Spine.topShape] at h
   | const s => exact id
   | func g gs => exact id
@@ -460,13 +463,13 @@ theorem canon_bag_ac (A : ACSpec TSig) {f : TSig.FunSym} {d : SpineDecl TSig}
   induction t using GTerm.inductionOn with
   | fresh n =>
       intro h
-      have hna : ¬ Spine.IsApp f (GTerm.fresh (TSig := TSig) n) := Spine.not_expApp_fresh n
+      have hna : ¬ Spine.IsApp f (GTerm.fresh (TSig := TSig) (V := Empty) n) := Spine.not_expApp_fresh n
       rw [bag_of_not_app f hna]
       exact ⟨by simp [Sorted], by
         intro u hu; rw [List.mem_singleton.mp hu]; exact ⟨h, hna⟩⟩
   | const s =>
       intro h
-      have hna : ¬ Spine.IsApp f (GTerm.const (TSig := TSig) s) := Spine.not_expApp_const s
+      have hna : ¬ Spine.IsApp f (GTerm.const (TSig := TSig) (V := Empty) s) := Spine.not_expApp_const s
       rw [bag_of_not_app f hna]
       exact ⟨by simp [Sorted], by
         intro u hu; rw [List.mem_singleton.mp hu]; exact ⟨h, hna⟩⟩

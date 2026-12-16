@@ -324,7 +324,7 @@ theorem SolvedLaid.not_collapsed {registry : GRuleRegistry Sig} [RegistryCarrier
     simpa using Node.premise_passes (h.shape _ hn) (kd_mem_premises hl))
   have hwσ : w = n.σ GTermPattern.x_id := by
     have : n.premise? 0 = some (.KD (n.σ GTermPattern.x_id)) := by
-      simp [Checker.Node.premise?, hR, AttackerRules.coerce, GFactPattern.subst]
+      simp [Checker.Node.premise?, hR, AttackerRules.coerce, GFact.subst]
     rw [hl] at this
     simpa using this
   have hwin : PatWithin (openBase registry X) (usedNames registry X) w :=
@@ -377,14 +377,16 @@ theorem SolvedLaid.not_collapsed {registry : GRuleRegistry Sig} [RegistryCarrier
         · rw [List.getD_eq_default _ _ (Nat.le_of_not_lt hlt)] at hw; cases hw
       have hnn : normNodeTerm registry.theory w = w := normNodeTerm_inst_of_normal (hnorm _ hn) hinst
       rw [normNodeTerm_eq_normPat hK hL hwc hww, ← hself, hqs, hrs] at hnn
-      simp only [GTermPattern.func.injEq] at hnn
+      simp only [GTerm.func.injEq] at hnn
       rw [← hnn.1, hg] at hf
       cases hf
   | fresh k =>
       rw [hr, hw] at hrs
-      simp [resolveN_eq_subst, GTermPattern.subst] at hrs
+      rw [resolveN_eq_subst, GTermPattern.subst_fresh] at hrs
+      simp at hrs
   | const c =>
       rw [hr, hw] at hrs
-      simp [resolveN_eq_subst, GTermPattern.subst] at hrs
+      rw [resolveN_eq_subst, GTermPattern.subst_const] at hrs
+      simp at hrs
 
 end Tamalean.Core.Refutation.SolvedForm

@@ -535,7 +535,7 @@ theorem kuPremisesLogged
   obtain ⟨G, hG, hGt⟩ := Option.map_eq_some_iff.mp hl
   cases G with
   | KU t =>
-      simp only [GFactPattern.subst, GFactPattern.KU.injEq] at hGt
+      simp only [GFact.subst, GFact.KU.injEq] at hGt
       subst hGt
       obtain ⟨B, j, hB, hu, ho⟩ := hL s₁ m₀ (List.mem_append_left _ hc) l t hG
       rcases List.mem_append.mp hB with hB | hB
@@ -554,7 +554,7 @@ theorem kuPremisesLogged
           have := hu _ (h.unifies hθ)
           rw [← GActionPattern.evalT_subst, ← GActionPattern.evalT_subst] at this
           exact this.trans (hu'' θ (hθ.mono fun _ hd => List.mem_append_right _ hd))
-  | _ => simp [GFactPattern.subst] at hGt
+  | _ => simp [GFact.subst] at hGt
 
 /-- **Normal-form conditions as the checker writes them**: a condition of the case renames one of
 the leaf, which is so, and the check at the use gives each of its metavariables a pattern with
@@ -896,7 +896,7 @@ theorem Invariant.premiseSeed {registry : GRuleRegistry Sig} [RegistryCarrier re
         obtain ⟨P, hP, hPt⟩ := Option.map_eq_some_iff.mp hl
         cases P with
         | KU t' => exact absurd rfl (hku _ (List.mem_of_getElem? hP) t')
-        | _ => simp [GFactPattern.subst] at hPt
+        | _ => simp [GFact.subst] at hPt
       normalConditions := fun c hc => Constraint.normalShapedB_of_cat _ (hno c hc).1
       chainStarts := fun _ _ _ _ h => absurd rfl (hno _ h).2
       chainsAtKD := fun _ _ _ _ h => absurd rfl (hno _ h).2

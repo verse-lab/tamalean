@@ -4,8 +4,8 @@ module
 # Terms over a function signature
 
 A protocol's function symbols with their arities (`GTermSignature`), and terms over them
-(`GTerm`): fresh names, public names and applications.  `GTerm.IsFresh` and `GTerm.IsConst` say
-which sort a term has.
+(`GTerm`): variables, fresh names, public names and applications; by default without variables.
+`GTerm.IsFresh` and `GTerm.IsConst` say which sort a ground term has.
 -/
 
 @[expose] public section
@@ -34,12 +34,16 @@ structure GTermSignature where
 -- the deqFun field, which will be derived for each GTermSignature instance.
 instance (TSig : GTermSignature) : DecidableEq TSig.FunSym := TSig.deqFun
 
-/-- Terms over a term signature: fresh names (`~n`), public constants (`$c`),
-and function applications. -/
-inductive GTerm (TSig : GTermSignature) where
-  | fresh : Nat → GTerm TSig
-  | const : String → GTerm TSig
-  | func : (f : TSig.FunSym) → (args : List (GTerm TSig)) → GTerm TSig
+/-- Terms over a term signature, with variables of type `V`: a variable (`metaVar x`), a fresh
+name (`fresh n`, `~n`), a public name (`const s`, `'s'`), and the application of a function
+symbol.  By default there are no variables (`V` is `Empty`): `GTerm TSig` is a ground term, a
+message of a trace.  A term of a rule or a formula is a pattern (`GTermPattern`), whose variables
+are metavariables. -/
+inductive GTerm (TSig : GTermSignature) : (V : Type := Empty) → Type where
+  | metaVar {V : Type} : V → GTerm TSig V
+  | fresh {V : Type} : Nat → GTerm TSig V
+  | const {V : Type} : String → GTerm TSig V
+  | func {V : Type} : (f : TSig.FunSym) → (args : List (GTerm TSig V)) → GTerm TSig V
 
 def GTerm.IsFresh {TSig : GTermSignature} : GTerm TSig → Prop
   | .fresh _ => True

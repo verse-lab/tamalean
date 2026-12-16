@@ -75,6 +75,9 @@ variable {TSig : GTermSignature} {Sig : GProtocolSignature}
 
 namespace GTermPattern
 
+open Tamalean.Spec.GTerm (eval evalList metas metasList subst wellFormed wellFormedList
+  constructorOnly constructorOnlyList)
+
 mutual
 
 /-- **The subterms of the pattern below gated symbols only**: the pattern itself, and those of the
@@ -115,6 +118,12 @@ def boundByList (keep : GTermPattern TSig â†’ Bool) : List (GTermPattern TSig) â
 end
 
 end GTermPattern
+
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace GTerm
+export Tamalean.Spec.GTermPattern (argwiseSubterms argwiseSubtermsList boundBy boundByList)
+end GTerm
 
 namespace GProtocolRule
 

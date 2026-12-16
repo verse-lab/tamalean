@@ -291,7 +291,7 @@ pattern (`resolveN_sound`), and its equations hold (`ctxEqPairs_sound`). -/
           simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT]
             at ho
           obtain ⟨_, ho⟩ := ho
-          simpa [GActionPattern.evalT, registry.theory.normAction_eq, GActionPattern.eval,
+          simpa [GActionPattern.evalT, registry.theory.normAction_eq, GAction.eval,
             GAction.mapTerms] using ho
         have key : ∀ u, registry.theory.normTerm (u.eval tv) =
             registry.theory.normTerm (t.eval tv) → bad _ u = true → False := fun u hu hbad =>

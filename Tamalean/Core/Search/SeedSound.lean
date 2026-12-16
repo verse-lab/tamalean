@@ -91,10 +91,10 @@ theorem renameAction_evalT (T : GTheory Sig) {σ : List (TermMetaId × Sig.GTerm
   rw [T.normAction_eq, T.normAction_eq]
   cases A with
   | Fresh p | K p | KU p =>
-      simp only [renameAction, GActionPattern.eval, GAction.mapTerms]
+      simp only [renameAction, GAction.eval, GAction.mapTerms]
       rw [normTerm_renamePat T p fun x hx => h x (by simpa using hx)]
   | ProtoAction a args =>
-      simp only [renameAction, GActionPattern.eval, GAction.mapTerms, renamePats_eq,
+      simp only [renameAction, GAction.eval, GAction.mapTerms, renamePats_eq,
         List.map_map]
       congr 1
       refine List.map_congr_left fun p hp => ?_

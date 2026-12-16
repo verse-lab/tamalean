@@ -102,6 +102,9 @@ end GTerm
 
 namespace GTermPattern
 
+open Tamalean.Spec.GTerm (eval evalList metas metasList subst wellFormed wellFormedList
+  constructorOnly constructorOnlyList)
+
 mutual
 
 /-- No fresh atom occurs in the pattern. -/
@@ -162,6 +165,12 @@ end
 
 end GTermPattern
 
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace GTerm
+export Tamalean.Spec.GTermPattern (encodeMetas encodeMetasList)
+end GTerm
+
 end Tamalean.Spec
 
 namespace Tamalean.Core
@@ -209,6 +218,9 @@ variable {TSig : GTermSignature}
 
 namespace GTermPattern
 
+open Tamalean.Spec.GTerm (eval evalList metas metasList subst wellFormed wellFormedList
+  constructorOnly constructorOnlyList)
+
 mutual
 
 /-- **The encoding of a pattern into a ground term**: each atom becomes the normalizer's atom
@@ -245,6 +257,12 @@ def decodeList : List (GTerm TSig) → List (GTermPattern TSig)
 end
 
 end GTermPattern
+
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace GTerm
+export Tamalean.Spec.GTermPattern (encode encodeList decodeAtom decode decodeList)
+end GTerm
 
 end Tamalean.Spec
 

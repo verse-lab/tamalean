@@ -66,8 +66,8 @@ theorem GRuleRegistry.frFromFresh_of_default {registry : GRuleRegistry Sig}
       or_false] at hlr
     rcases hlr with (((hlr | hlr) | hlr) | hlr) | hlr
     · rcases hlr with h | h | h | h | h | h | h <;> subst h
-      · simp only [TextbookAttacker.fr, List.mem_singleton, GFactPattern.Fr.injEq,
-          GActionPattern.Fresh.injEq, or_self] at hp
+      · simp only [TextbookAttacker.fr, List.mem_singleton, GFact.Fr.injEq,
+          GAction.Fresh.injEq, or_self] at hp
         subst hp
         exact ⟨rfl, rfl, rfl, List.mem_singleton_self _⟩
       all_goals simp [AttackerRules.coerce, AttackerRules.pub, AttackerRules.genFresh,
@@ -109,28 +109,28 @@ theorem GStep.Fr_mem_conclusion_iff_Fresh_mem_label {registry : GRuleRegistry Si
     rw [GFactPattern.evalT, st.theory.normFact_eq] at hev
     cases fp with
     | Fr p =>
-        simp only [GFactPattern.eval, GFact.mapTerms] at hev
+        simp only [GFact.eval, GFact.mapTerms] at hev
         injection hev with hpt
         have hact := (hwf st.lawfulRule hmem p (.inl hfp)).2.1
         refine GStep.mem_label.mpr ⟨GActionPattern.Fresh p, by simp [hact], ?_⟩
         rw [GActionPattern.evalT, st.theory.normAction_eq]
-        simp only [GActionPattern.eval, GAction.mapTerms, hpt]
+        simp only [GAction.eval, GAction.mapTerms, hpt]
     | In p | Out p | KD p | KU p | K p | ProtoFact _ _ =>
-        simp only [GFactPattern.eval, GFact.mapTerms] at hev
+        simp only [GFact.eval, GFact.mapTerms] at hev
         cases hev
   · intro h
     obtain ⟨ap, hap, hev⟩ := GStep.mem_label.mp h
     rw [GActionPattern.evalT, st.theory.normAction_eq] at hev
     cases ap with
     | Fresh p =>
-        simp only [GActionPattern.eval, GAction.mapTerms] at hev
+        simp only [GAction.eval, GAction.mapTerms] at hev
         injection hev with hpt
         have hcon := (hwf st.lawfulRule hmem p (.inr hap)).2.2.1
         refine GStep.mem_conclusion.mpr ⟨GFactPattern.Fr p, by simp [hcon], ?_⟩
         rw [GFactPattern.evalT, st.theory.normFact_eq]
-        simp only [GFactPattern.eval, GFact.mapTerms, hpt]
+        simp only [GFact.eval, GFact.mapTerms, hpt]
     | K p | KU p | ProtoAction _ _ =>
-        simp only [GActionPattern.eval, GAction.mapTerms] at hev
+        simp only [GAction.eval, GAction.mapTerms] at hev
         cases hev
 
 /-- **Tamarin's DG4 from trace validity.**  On a registry that passes `frFromFresh`, two
@@ -195,13 +195,13 @@ theorem reachable_Fr_isFresh (registry : GRuleRegistry Sig) [RegistryCarrier reg
       simp only [decide_eq_true_eq] at hfpcheck
       have hfresh := hside (.isFresh pattern) hfpcheck
       rw [GFactPattern.evalT, (dt[p]'hp).theory.normFact_eq] at hfpeval
-      simp only [GFactPattern.eval, GFact.mapTerms] at hfpeval
+      simp only [GFact.eval, GFact.mapTerms] at hfpeval
       injection hfpeval with heq
       simpa [GTermCondition.evalT, heq] using hfresh
   | In _ | Out _ | KD _ | KU _ | K _ | ProtoFact _ _ =>
       rw [GFactPattern.evalT, (dt[p]'hp).theory.normFact_eq] at hfpeval
-      simp only [GFactPattern.eval, GFact.mapTerms] at hfpeval
-      exact GFact.noConfusion rfl (heq_of_eq hfpeval)
+      simp only [GFact.eval, GFact.mapTerms] at hfpeval
+      exact GFact.noConfusion rfl rfl (heq_of_eq hfpeval)
 
 /-! ## Honest fresh uses -/
 
@@ -268,20 +268,20 @@ theorem GStep.linProduces_Fr_eq_one {registry : GRuleRegistry Sig} [RegistryCarr
   cases fp with
   | Fr p =>
     rw [GFactPattern.evalT, ra.theory.normFact_eq] at hev
-    simp only [GFactPattern.eval, GFact.mapTerms] at hev
+    simp only [GFact.eval, GFact.mapTerms] at hev
     injection hev with hpt
     have hcncl := (hwf ra.lawfulRule hmem p (.inl hfp)).2.2.1
     rw [GStep.linProduces, GStep.conclusion, hcncl]
-    simp [GFactPattern.evalT, ra.theory.normFact_eq, GFactPattern.eval,
+    simp [GFactPattern.evalT, ra.theory.normFact_eq, GFact.eval,
       GFact.mapTerms, hpt, filterLinear, Multiset.filter_singleton]
   | In p | Out p | KD p | KU p | K p =>
       rw [GFactPattern.evalT, ra.theory.normFact_eq] at hev
-      simp only [GFactPattern.eval, GFact.mapTerms] at hev
-      exact GFact.noConfusion rfl (heq_of_eq hev)
+      simp only [GFact.eval, GFact.mapTerms] at hev
+      exact GFact.noConfusion rfl rfl (heq_of_eq hev)
   | ProtoFact s args =>
       rw [GFactPattern.evalT, ra.theory.normFact_eq] at hev
-      simp only [GFactPattern.eval, GFact.mapTerms] at hev
-      exact GFact.noConfusion rfl (heq_of_eq hev)
+      simp only [GFact.eval, GFact.mapTerms] at hev
+      exact GFact.noConfusion rfl rfl (heq_of_eq hev)
 
 /-- A step that produces `Fr t` concludes it. -/
 theorem GStep.Fr_mem_conclusion_of_linProduces {ra : GStep Sig} {t : Sig.GTerm}

@@ -136,8 +136,8 @@ theorem kdTheoryRule_inj {g g' : Sig.FunSym} {i i' : Nat} (hi : i < Sig.funArity
     (h : AttackerRules.kdTheoryRule Sig g i = AttackerRules.kdTheoryRule Sig g' i') :
     g = g' ∧ i = i' := by
   have hc := congrArg GProtocolRule.conclusions h
-  simp only [AttackerRules.kdTheoryRule, List.cons.injEq, GFactPattern.KD.injEq,
-    GTermPattern.func.injEq, and_true] at hc
+  simp only [AttackerRules.kdTheoryRule, List.cons.injEq, GFact.KD.injEq,
+    GTerm.func.injEq, and_true] at hc
   obtain rfl := hc.1
   refine ⟨rfl, ?_⟩
   have hp := congrArg (fun r => r.premises[i]?) h
@@ -852,7 +852,8 @@ theorem ku_only_cases {acc : GDetailedTrace Sig} {t : GState Sig}
         · -- `pub`: a constant
           refine .inl ?_
           have := AttackerRules.pub_concludes_const (dt := [ra]) (p := 0) (by simp) hp hc hra.side
-          rcases u with _ | c | ⟨_, _⟩
+          rcases u with e | _ | c | ⟨_, _⟩
+          · exact e.elim
           · simp [GTerm.IsConst] at this
           · exact ⟨c, rfl⟩
           · simp [GTerm.IsConst] at this
@@ -862,7 +863,8 @@ theorem ku_only_cases {acc : GDetailedTrace Sig} {t : GState Sig}
           have hFrs : GFact.Fr u ∈ s₁ := hra.premise_avail _ (Multiset.mem_of_mem_filter hFr)
           have := reachable_Fr_isFresh registry hn.payload (dt := dt) (i := dt.length)
             (by rwa [List.take_length]) hFrs
-          rcases u with n | _ | ⟨_, _⟩
+          rcases u with e | n | _ | ⟨_, _⟩
+          · exact e.elim
           · exact ⟨n, rfl⟩
           · simp [GTerm.IsFresh] at this
           · simp [GTerm.IsFresh] at this

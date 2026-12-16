@@ -71,7 +71,8 @@ theorem degree_func_other (G : SymbolGroup Sig.toGTermSignature) (q : Sig.GTerm 
 /-- The degree of a name: `1` if it is of the kind. -/
 theorem degree_name (G : SymbolGroup Sig.toGTermSignature) (q : Sig.GTerm → Bool) {t : Sig.GTerm}
     (ht : t.IsFresh ∨ t.IsConst) : G.degree q t = bif q t then 1 else 0 := by
-  rcases t with _ | _ | _
+  rcases t with e | _ | _ | _
+  · exact e.elim
   · rfl
   · rfl
   · rcases ht with h | h <;> exact h.elim
@@ -79,7 +80,8 @@ theorem degree_name (G : SymbolGroup Sig.toGTermSignature) (q : Sig.GTerm → Bo
 /-- A name has no head. -/
 theorem kindOf_some_name {g : Sig.FunSym} {t : Sig.GTerm} (ht : t.IsFresh ∨ t.IsConst) :
     kindOf (some g) t = false := by
-  rcases t with _ | _ | _
+  rcases t with e | _ | _ | _
+  · exact e.elim
   · rfl
   · rfl
   · rcases ht with h | h <;> exact h.elim
@@ -222,7 +224,7 @@ theorem groupAtom_degreeAtom (registry : GRuleRegistry Sig) [RegistryCarrier reg
       rcases hf with hf | hf
       · exact ⟨_, by rw [GTermPattern.eval_func, registry.theory.argwise_sound f hf]⟩
       · obtain ⟨g, bs, hg, hnorm⟩ := irreducibleApps_res registry henv hf
-        obtain ⟨rfl, rfl⟩ := GTermPattern.func.inj hg
+        obtain ⟨rfl, rfl⟩ := GTerm.func.inj hg
         exact ⟨_, hnorm⟩
 
 /-- **A ground application in normal form is an atom** (`groundAtom`): every valuation gives it
@@ -237,7 +239,7 @@ theorem groundAtom_degreeAtom (T : GTheory Sig) (G : SymbolGroup Sig.toGTermSign
         beq_eq_false_iff_ne, List.isEmpty_iff, decide_eq_true_eq] at hp
       obtain ⟨⟨⟨⟨h₁, h₂⟩, h₃⟩, hm⟩, hn⟩ := hp
       refine ⟨h₁, fun h => h₂ (by rw [h]), h₃,
-        args.map (GTermPattern.eval · fun _ => .const ""), ?_⟩
+        args.map (GTerm.eval · fun _ => .const ""), ?_⟩
       have hev : (GTermPattern.func f args).eval tv =
           (GTermPattern.func f args).eval fun _ => .const "" :=
         GTermPattern.eval_congr _ (by rw [hm]; intro _ h; cases h)

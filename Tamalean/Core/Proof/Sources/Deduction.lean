@@ -46,7 +46,7 @@ theorem AttackerRules.pub_concludes_const {dt : GDetailedTrace Sig} {p : Nat}
     rw [GStep.conclusion, hpub] at hconcl
     simp only [AttackerRules.pub, List.map_cons, List.map_nil, Multiset.mem_coe,
       List.mem_singleton, GFactPattern.evalT, GTheory.normFact_eq,
-      GFact.mapTerms, GFactPattern.eval] at hconcl
+      GFact.mapTerms, GFact.eval] at hconcl
     exact (GFact.KU.injEq .. ▸ hconcl)
   have := hside
   rw [GStep.sideConditionsHold, hpub] at this
@@ -67,13 +67,13 @@ theorem AttackerRules.genFresh_consumes_fresh {dt : GDetailedTrace Sig} {p : Nat
     rw [GStep.conclusion, hgf] at hconcl
     simp only [AttackerRules.genFresh, List.map_cons, List.map_nil, Multiset.mem_coe,
       List.mem_singleton, GFactPattern.evalT, GTheory.normFact_eq,
-      GFact.mapTerms, GFactPattern.eval] at hconcl
+      GFact.mapTerms, GFact.eval] at hconcl
     exact (GFact.KU.injEq .. ▸ hconcl)
   rw [hs]
   refine Multiset.mem_filter.mpr ⟨?_, rfl⟩
   rw [GStep.premise, hgf]
   simp only [AttackerRules.genFresh, List.map_cons, List.map_nil, Multiset.mem_coe,
     List.mem_singleton, GFactPattern.evalT, GTheory.normFact_eq,
-    GFact.mapTerms, GFactPattern.eval]
+    GFact.mapTerms, GFact.eval]
 
 end Tamalean.Core

@@ -422,7 +422,7 @@ theorem DerivedStep.rule_ne_kdUnion {st : GStep Sig} (hd : DerivedStep registry 
       have hp := congrArg (·.premises) heq
       simp only [projStep, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi,
         Option.getD_some, (h.ok'.2.2.2.2.2 i hi).2.1, AttackerRules.kdUnionRule,
-        List.cons.injEq, GFactPattern.KD.injEq, GTermPattern.func.injEq, and_true] at hp
+        List.cons.injEq, GFact.KD.injEq, GTerm.func.injEq, and_true] at hp
       exact req.heads_ne h hh hp.1
   | construct h _ whole =>
       intro heq
@@ -472,7 +472,7 @@ theorem unionBuild_runs :
       have hcr : (kuStep registry u req.isConstructor [b, e]).lawfulRule.rule =
           AttackerRules.kuApplyRule Sig u := rfl
       have hargs : ((List.range (Sig.funArity u)).map fun i => GTermPattern.metaVar ⟨i⟩).map
-          (GTermPattern.eval · (argVal [b, e])) = [b, e] := by
+          (GTerm.eval · (argVal [b, e])) = [b, e] := by
         rw [req.binary]
         exact argPats_eval [b, e]
       obtain ⟨s₃, g₃, le₃, hc₃⟩ := fire_available registry

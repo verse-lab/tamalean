@@ -1005,7 +1005,7 @@ theorem Guards.sim {ok : TimeMetaId → Prop} {ψ ψ' : NNFFormula Sig} {s : Tim
 
 theorem GActionPattern.subst_metaVar_self (A : GActionPattern Sig) :
     A.subst (fun y => .metaVar y) = A := by
-  cases A <;> simp [GActionPattern.subst, GTermPattern.subst_metaVar_self]
+  cases A <;> simp [GAction.subst, GTermPattern.subst_metaVar_self]
 
 /-- Renaming one slot of an atom is substituting it. -/
 theorem FormulaAtom.subst_renameSlot (a : FormulaAtom Sig) (j p : TimeMetaId) :

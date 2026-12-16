@@ -123,7 +123,7 @@ variable {T : GTheory Sig} {ρ : Sig.TermValuation}
 /-- A pattern's fact is knowledge exactly when the pattern is `KU`, `KD` or `K`. -/
 theorem isKnowledge_evalT (F : GFactPattern Sig) :
     (F.evalT T ρ).isKnowledge = (knowledgeTerm F).isSome := by
-  cases F <;> simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms,
+  cases F <;> simp [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms,
     GFact.isKnowledge, knowledgeTerm]
 
 /-- **A protocol rule reads and concludes no knowledge.** -/
@@ -158,15 +158,15 @@ theorem protocol_map {g : GFact Sig → GFact Sig} (hg : ∀ f, f.isKnowledge = 
 
 @[simp] theorem evalT_In' (p : Sig.GTermPattern) :
     (GFactPattern.In p).evalT T ρ = GFact.In (T.normTerm (p.eval ρ)) := by
-  simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms]
+  simp [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms]
 
 @[simp] theorem evalT_Out' (p : Sig.GTermPattern) :
     (GFactPattern.Out p).evalT T ρ = GFact.Out (T.normTerm (p.eval ρ)) := by
-  simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms]
+  simp [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms]
 
 @[simp] theorem evalT_Fr' (p : Sig.GTermPattern) :
     (GFactPattern.Fr p).evalT T ρ = GFact.Fr (T.normTerm (p.eval ρ)) := by
-  simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms]
+  simp [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms]
 
 end Patterns
 

@@ -188,7 +188,9 @@ theorem deconstructionFirstPair_iff (transparent : Sig.GTerm → Bool) (argwise 
 
 instance (transparent : Sig.GTerm → Bool) (argwise : Sig.FunSym → Bool) (a b : GStep Sig) :
     Decidable (DeconstructionFirstPair transparent argwise a b) :=
-  decidable_of_iff _ (deconstructionFirstPair_iff transparent argwise a b).symm
+  -- Each conjunct on its own: the whole is past the default size of an instance search.
+  @decidable_of_iff _ _ (deconstructionFirstPair_iff transparent argwise a b).symm
+    (@instDecidableAnd _ _ inferInstance inferInstance)
 
 instance (transparent : Sig.GTerm → Bool) (argwise : Sig.FunSym → Bool) (dt : GDetailedTrace Sig) :
     Decidable (DeconstructionFirst transparent argwise dt) := by
@@ -445,11 +447,11 @@ variable {T : GTheory Sig} {v : Sig.TermValuation}
 
 theorem evalT_eq_KD {C : GFactPattern Sig} {u : Sig.GTerm} :
     C.evalT T v = GFact.KD u ↔ ∃ p, C = .KD p ∧ T.normTerm (p.eval v) = u := by
-  cases C <;> simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms]
+  cases C <;> simp [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms]
 
 theorem evalT_eq_KU {C : GFactPattern Sig} {u : Sig.GTerm} :
     C.evalT T v = GFact.KU u ↔ ∃ p, C = .KU p ∧ T.normTerm (p.eval v) = u := by
-  cases C <;> simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms]
+  cases C <;> simp [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms]
 
 theorem evalT_KD' (p : Sig.GTermPattern) :
     (GFactPattern.KD p).evalT T v = GFact.KD (T.normTerm (p.eval v)) :=
@@ -461,7 +463,7 @@ theorem evalT_KU' (p : Sig.GTermPattern) :
 
 theorem evalT_actKU' (p : Sig.GTermPattern) :
     (GActionPattern.KU p).evalT T v = GAction.KU (T.normTerm (p.eval v)) := by
-  simp [GActionPattern.evalT, T.normAction_eq, GActionPattern.eval, GAction.mapTerms]
+  simp [GActionPattern.evalT, T.normAction_eq, GAction.eval, GAction.mapTerms]
 
 end Facts
 
@@ -669,7 +671,7 @@ theorem coerceKnownStep_spec (hshape : KUShape registry) {transparent : Sig.GTer
       obtain ⟨p', hcs', hact⟩ := hshape _ hmem
         (List.any_eq_true.mpr ⟨_, by rw [hcs]; exact List.mem_singleton_self _, rfl⟩)
       rw [hcs] at hcs'
-      simp only [List.cons.injEq, GFactPattern.KU.injEq, and_true] at hcs'
+      simp only [List.cons.injEq, GFact.KU.injEq, and_true] at hcs'
       subst hcs'
       have hidem := st.theory.normTerm_idempotent (p.eval st.valuation)
       constructor

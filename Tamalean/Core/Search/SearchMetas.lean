@@ -119,7 +119,7 @@ theorem MetasIn.subst_toSubst {σ : Bindings Sig} (hσ : BindMetasIn S σ) {p : 
   cases hv : σ.lookup m with
   | none =>
       rw [hv] at hkm
-      simp only [Option.getD_none, GTermPattern.metas, List.mem_singleton] at hkm
+      simp only [Option.getD_none, GTerm.metas, List.mem_singleton] at hkm
       exact hkm ▸ hp m hm hv
   | some v =>
       rw [hv] at hkm
@@ -925,7 +925,7 @@ theorem dataMetas_of_saturationMove? {registry : GRuleRegistry Sig} [RegistryCar
           simpa using hy'.2
         have hyF := (hfreeM y hy'.1).resolve_left hyx
         exact MetasIn.resolveN hdefsM _ (fun m hm => by
-          simp only [GTermPattern.metas, List.mem_singleton] at hm
+          simp only [GTerm.metas, List.mem_singleton] at hm
           exact hm ▸ hφfree y hyF)
       · obtain ⟨y, -, rfl⟩ := List.mem_map.mp hb
         exact hdefs.resolveN _ _ rfl) h
@@ -1343,7 +1343,7 @@ theorem dataMetas_of_mem_groupEquationMoves {registry : GRuleRegistry Sig}
       GTermPattern.passes_inf, Bool.and_eq_true, GTermPattern.passes_noDestructor] at hk
     refine all_freeIn_iff.mpr (MetasIn.normPat hK hk.1 (hdivM _ _ _ ?_ haM hbM))
     intro m hm
-    simp only [GTermPattern.metas, List.mem_singleton] at hm
+    simp only [GTerm.metas, List.mem_singleton] at hm
     subst hm
     rcases List.mem_append.mp hx with hx | hx
     · exact hlM _ hx
@@ -1443,7 +1443,7 @@ theorem linearMove_dataMetas {T : GTheory Sig} {G : SymbolGroup Sig.toGTermSigna
           MetasIn (CtxFree X) e.1 := fun e he => hatom e (List.mem_filter.mp he).1
       generalize linearOthers sorted (groupCoefs G (normPat T (G.divP l r))) = os at ho
       match os, ho with
-      | [], _ => exact hunit x (hx x (by simp [GTermPattern.metas]))
+      | [], _ => exact hunit x (hx x (by simp [GTerm.metas]))
       | o :: os, ho =>
           exact MetasIn.groupProd _ _ (ho o List.mem_cons_self) fun e he => by
             obtain ⟨e', he', rfl⟩ := List.mem_map.mp he
@@ -1484,7 +1484,7 @@ theorem dataMetas_of_nameTermMove? {registry : GRuleRegistry Sig} [RegistryCarri
     obtain ⟨hlM, hrM⟩ := metasIn_of_eq_mem hmem
     have hxM : ∀ x, CtxFree ctx x → MetasIn (Sig := Sig) (CtxFree ctx) (.metaVar x) :=
       fun x hx m hm => by
-        simp only [GTermPattern.metas, List.mem_singleton] at hm
+        simp only [GTerm.metas, List.mem_singleton] at hm
         exact hm ▸ hx
     exact linearMove_dataMetas
       (MetasIn.normPat hK (constructorOnly_divP_of_kept hlaw hG he.1 he.2) (hlM.divP hrM))
@@ -1705,7 +1705,7 @@ theorem freeIn_of_mem_loggedKUGoals {ctx : Ctx Sig} {t : Sig.GTermPattern} {s : 
       intro m hm
       refine CtxFree.of_expand ⟨_, hc, ?_⟩
       simp [Constraint.freeMetas, NNFFormula.freeTermMetas, FormulaAtom.toTrace,
-        TraceFormula.termMetas, GActionPattern.metas, hm]
+        TraceFormula.termMetas, GAction.metas, hm]
   · cases h
 
 theorem dataMetas_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]

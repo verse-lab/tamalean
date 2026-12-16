@@ -94,7 +94,7 @@ private theorem evalT_args {T : GTheory Sig} {G A : GActionPattern Sig} {θ ν :
       (actionArgs A).map (fun p => T.normTerm (p.eval ν)) := by
   simp only [GActionPattern.evalT, T.normAction_eq] at h
   cases G <;> cases A <;>
-    simp_all [GActionPattern.eval, GAction.mapTerms, GActionPattern.sameHead, actionArgs,
+    simp_all [GAction.eval, GAction.mapTerms, GActionPattern.sameHead, actionArgs,
       List.map_map, Function.comp_def]
 
 /-- **The guard's normal form under a substitution is the observation's normal form** where their
@@ -108,7 +108,7 @@ private theorem subst_normActPat_eq {T : GTheory Sig} {defs : List (TermMetaId �
       normActPat T (resolveAct defs n (resolveAct defs n A)) := by
   cases G <;> cases A <;>
     simp_all [GActionPattern.sameHead, actionArgs, normActPat, resolveAct,
-      GActionPattern.subst, List.map_map, Function.comp_def]
+      GAction.subst, List.map_map, Function.comp_def]
 
 /-- **No destructor, and every symbol at its arity**: the shape of the patterns the saturation
 binds. -/
@@ -287,9 +287,9 @@ private theorem matchActionPat_dom' {G A : GActionPattern Sig} {σ σ' : Binding
   intro m hm
   cases G <;> cases A <;> simp only [matchActionPat] at h <;>
     first
-      | simpa [GActionPattern.metas] using GTermPattern.matchTermPat_dom h m hm
+      | simpa [GAction.metas] using GTermPattern.matchTermPat_dom h m hm
       | (split at h
-         · simpa [GActionPattern.metas] using GTermPattern.matchTermPatList_dom h m hm
+         · simpa [GAction.metas] using GTermPattern.matchTermPatList_dom h m hm
          · cases h)
       | cases h
 

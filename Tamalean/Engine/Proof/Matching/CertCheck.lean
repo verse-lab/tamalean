@@ -78,9 +78,9 @@ downstream of this file.
 `GProtocolRule.grounded` is defined in a module that imports this one. -/
 def GRuleRegistry.groundedCert (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Bool :=
   (registry.rules.all fun lr =>
-    (lr.rule.conclusions.flatMap GFactPattern.metas
-        ++ lr.rule.actions.flatMap GActionPattern.metas).all fun m =>
-      decide (m ∈ lr.rule.premises.flatMap GFactPattern.metas ∨
+    (lr.rule.conclusions.flatMap GFact.metas
+        ++ lr.rule.actions.flatMap GAction.metas).all fun m =>
+      decide (m ∈ lr.rule.premises.flatMap GFact.metas ∨
         m ∈ lr.rule.sideConditions.filterMap fun c =>
           match c with
           | .isFresh (.metaVar m') => some m'
@@ -102,6 +102,9 @@ open Tamalean.Core
 variable {Sig : GProtocolSignature}
 
 namespace GTermPattern
+
+open Tamalean.Spec.GTerm (eval evalList metas metasList subst wellFormed wellFormedList
+  constructorOnly constructorOnlyList)
 
 variable {TSig : GTermSignature}
 
@@ -145,7 +148,16 @@ def argwiseNormal (nrm : GTerm TSig → GTerm TSig) (argwise : TSig.FunSym → B
 
 end GTermPattern
 
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace GTerm
+export Tamalean.Spec.GTermPattern (argwiseAlongCert argwiseAlongListCert concreteNormal
+  concreteNormalList argwiseNormal)
+end GTerm
+
 namespace GFactPattern
+
+open Tamalean.Spec.GFact (eval subst metas wellFormed constructorOnly)
 
 /-- Every term argument of the fact pattern is in the pattern-local class. -/
 def argwiseNormal (nrm : Sig.GTerm → Sig.GTerm) (argwise : Sig.FunSym → Bool) :
@@ -162,7 +174,15 @@ def sameHead : GFactPattern Sig → GFactPattern Sig → Bool
 
 end GFactPattern
 
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace GFact
+export Tamalean.Spec.GFactPattern (argwiseNormal sameHead)
+end GFact
+
 namespace GActionPattern
+
+open Tamalean.Spec.GAction (eval subst metas wellFormed constructorOnly)
 
 /-- Every term argument of the action pattern is in the pattern-local class. -/
 def argwiseNormal (nrm : Sig.GTerm → Sig.GTerm) (argwise : Sig.FunSym → Bool) :
@@ -177,6 +197,12 @@ def sameHead : GActionPattern Sig → GActionPattern Sig → Bool
   | _, _ => false
 
 end GActionPattern
+
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace GAction
+export Tamalean.Spec.GActionPattern (argwiseNormal sameHead)
+end GAction
 
 end Tamalean.Spec
 

@@ -26,6 +26,9 @@ variable {Sig : GProtocolSignature}
 
 namespace GTermPattern
 
+open Tamalean.Spec.GTerm (eval evalList metas metasList subst wellFormed wellFormedList
+  constructorOnly constructorOnlyList)
+
 @[simp] theorem occursBelowList_eq {TSig : GTermSignature} (argwise : TSig.FunSym → Bool)
     (x : TermMetaId) (ps : List (GTermPattern TSig)) :
     occursBelowList argwise x ps = ps.any (occursBelow argwise x) := by

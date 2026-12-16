@@ -57,7 +57,7 @@ theorem mem_eagerMoves_of_order {registry : GRuleRegistry Sig} [RegistryCarrier 
 theorem coerce_premise (u : Sig.GTermPattern) :
     GFactPattern.KD u ∈ (Node.ofSubst (AttackerRules.coerce Sig) fun _ => u).premises := by
   simp [Node.ofSubst, Node.premises, AttackerRules.coerce, Node.paramCeil, Node.σ,
-    GFactPattern.subst]
+    GFact.subst]
 
 /-! ## The checker's case of an ordering -/
 

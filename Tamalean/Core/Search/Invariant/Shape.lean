@@ -147,7 +147,7 @@ theorem GFactPattern.passes_subst {θ : TermMetaId → Sig.GTermPattern} (hθ : 
     (F : GFactPattern Sig) (hF : F.passes P = true) : (F.subst θ).passes P = true := by
   cases F with
   | ProtoFact s args =>
-      simp only [GFactPattern.subst, GFactPattern.passes_ProtoFact, Bool.and_eq_true,
+      simp only [GFact.subst, GFactPattern.passes_ProtoFact, Bool.and_eq_true,
         List.all_eq_true, List.mem_map, List.length_map] at hF ⊢
       refine ⟨hF.1, ?_⟩
       rintro _ ⟨q, hq, rfl⟩
@@ -158,7 +158,7 @@ theorem GActionPattern.passes_subst {θ : TermMetaId → Sig.GTermPattern} (hθ 
     (A : GActionPattern Sig) (hA : A.passes P = true) : (A.subst θ).passes P = true := by
   cases A with
   | ProtoAction a args =>
-      simp only [GActionPattern.subst, GActionPattern.passes_ProtoAction, Bool.and_eq_true,
+      simp only [GAction.subst, GActionPattern.passes_ProtoAction, Bool.and_eq_true,
         List.all_eq_true, List.mem_map, List.length_map] at hA ⊢
       refine ⟨hA.1, ?_⟩
       rintro _ ⟨q, hq, rfl⟩
@@ -188,7 +188,7 @@ theorem GActionPattern.replaceP_of_passes {src dst : Sig.GTermPattern}
   cases A with
   | ProtoAction a args =>
       simp only [GActionPattern.passes_ProtoAction, Bool.and_eq_true, List.all_eq_true] at hA
-      simp only [GActionPattern.replaceP, GActionPattern.ProtoAction.injEq, true_and]
+      simp only [GActionPattern.replaceP, GAction.ProtoAction.injEq, true_and]
       rw [List.map_congr_left fun q hq => GTermPattern.replaceP_of_passes hsrc q (hA.2 q hq),
         List.map_id']
   | _ =>

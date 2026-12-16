@@ -1099,24 +1099,24 @@ theorem actOpenEq_of_resolved_evalT_eq {T : GTheory Sig}
     actOpenEq T defs k A B = true ∧ sameHead A B = true := by
   have h0 := h fun _ => .fresh 0
   cases A <;> cases B <;>
-    simp only [resolveAct, GActionPattern.evalT, T.normAction_eq, GActionPattern.eval,
+    simp only [resolveAct, GActionPattern.evalT, T.normAction_eq, GAction.eval,
       GAction.mapTerms, reduceCtorEq] at h0
   case Fresh.Fresh a b =>
     exact ⟨openEq_of_evalT_eq fun θ => by
       have := h θ
-      simp only [resolveAct, GActionPattern.evalT, T.normAction_eq, GActionPattern.eval,
+      simp only [resolveAct, GActionPattern.evalT, T.normAction_eq, GAction.eval,
         GAction.mapTerms, GAction.Fresh.injEq] at this
       exact this, rfl⟩
   case K.K a b =>
     exact ⟨openEq_of_evalT_eq fun θ => by
       have := h θ
-      simp only [resolveAct, GActionPattern.evalT, T.normAction_eq, GActionPattern.eval,
+      simp only [resolveAct, GActionPattern.evalT, T.normAction_eq, GAction.eval,
         GAction.mapTerms, GAction.K.injEq] at this
       exact this, rfl⟩
   case KU.KU a b =>
     exact ⟨openEq_of_evalT_eq fun θ => by
       have := h θ
-      simp only [resolveAct, GActionPattern.evalT, T.normAction_eq, GActionPattern.eval,
+      simp only [resolveAct, GActionPattern.evalT, T.normAction_eq, GAction.eval,
         GAction.mapTerms, GAction.KU.injEq] at this
       exact this, rfl⟩
   case ProtoAction.ProtoAction x as y bs =>
@@ -1129,7 +1129,7 @@ theorem actOpenEq_of_resolved_evalT_eq {T : GTheory Sig}
     intro e he
     refine openEq_of_evalT_eq fun θ => ?_
     have := h θ
-    simp only [resolveAct, GActionPattern.evalT, T.normAction_eq, GActionPattern.eval,
+    simp only [resolveAct, GActionPattern.evalT, T.normAction_eq, GAction.eval,
       GAction.mapTerms, GAction.ProtoAction.injEq, true_and, List.map_map] at this
     exact zip_of_map_eq this e he
 

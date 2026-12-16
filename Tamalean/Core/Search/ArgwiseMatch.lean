@@ -75,7 +75,7 @@ theorem normPat_func_of_gate {T : GTheory Sig} {f : Sig.FunSym} (h : argwiseGate
 theorem normPat_args_of_gate {T : GTheory Sig} {f : Sig.FunSym} (h : argwiseGate T f = true)
     {ps : List Sig.GTermPattern} (hn : normPat T (.func f ps) = .func f ps) :
     ∀ p ∈ ps, normPat T p = p := by
-  rw [normPat_func_of_gate h, GTermPattern.func.injEq] at hn
+  rw [normPat_func_of_gate h, GTerm.func.injEq] at hn
   exact eq_of_map_eq_self hn.2
 
 /-- **An atom is its own open normal form.** -/
@@ -616,6 +616,7 @@ theorem exists_pattern_of_subterm_normTerm {registry : GRuleRegistry Sig} [Regis
     (GTerm.wellFormed_of_subterm ht hnwf) fun x hx hxa => ?_
   have hs := hx.trans ht
   cases x with
+  | metaVar e => exact e.elim
   | fresh n => exact hK.fresh_subterm _ hRco hs
   | const c => exact hK.const_subterm _ hRco hs
   | func f args => exact absurd rfl (hxa f args)

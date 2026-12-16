@@ -70,6 +70,7 @@ theorem exposes_fresh_func_iff {opn : OpenTable Sig} {n : Nat} {f : Sig.FunSym}
 /-- A value exposes itself. -/
 theorem exposes_self (opn : OpenTable Sig) (V : Sig.GTerm) : exposes opn V V = true := by
   cases V with
+  | metaVar e => exact e.elim
   | fresh _ | const _ => simp [exposes]
   | func _ _ => exact exposes_func_iff.mpr (.inl rfl)
 
@@ -77,6 +78,7 @@ theorem exposes_self (opn : OpenTable Sig) (V : Sig.GTerm) : exposes opn V V = t
 theorem eq_of_exposes_atom {opn : OpenTable Sig} {V u : Sig.GTerm} (hu : u.IsFresh ∨ u.IsConst)
     (h : exposes opn V u = true) : u = V := by
   cases u with
+  | metaVar e => exact e.elim
   | fresh _ | const _ => simpa [exposes] using h
   | func _ _ => rcases hu with hu | hu <;> simp [GTerm.IsFresh, GTerm.IsConst] at hu
 
@@ -216,7 +218,7 @@ theorem metas_subset_of_mem_headSites {argw : Sig.FunSym → Bool} {opn : OpenTa
         · simp at h
       · obtain ⟨j, p, hp, -, hq⟩ := (mem_headSitesArgs ps 0).mp h
         have hpmem := List.mem_of_getElem? hp
-        simp only [GTermPattern.metas, GTermPattern.metasList_eq, List.mem_flatMap]
+        simp only [GTerm.metas, GTermPattern.metasList_eq, List.mem_flatMap]
         exact ⟨p, hpmem, ih p hpmem hq x hx⟩
 
 theorem mem_appSites {argw : Sig.FunSym → Bool} {opn : OpenTable Sig} {tgt : Target Sig}
@@ -380,10 +382,10 @@ theorem mem_focusTerms_evalT (T : GTheory Sig) (P : List (Sig.FactSym × Nat))
   rw [T.normFact_eq]
   cases F with
   | In t | Out t | KD t | KU t | K t =>
-      simp [focusTerms, focusArgs, GFactPattern.eval, GFact.mapTerms]
-  | Fr t => simp [focusTerms, focusArgs, GFactPattern.eval, GFact.mapTerms]
+      simp [focusTerms, focusArgs, GFact.eval, GFact.mapTerms]
+  | Fr t => simp [focusTerms, focusArgs, GFact.eval, GFact.mapTerms]
   | ProtoFact s args =>
-      simp only [GFactPattern.eval, GFact.mapTerms, focusTerms, focusArgs, List.map_map,
+      simp only [GFact.eval, GFact.mapTerms, focusTerms, focusArgs, List.map_map,
         mem_selected, List.getElem?_map, Option.map_eq_some_iff, Function.comp_apply]
       constructor
       · rintro ⟨j, ⟨q, hq, rfl⟩, hP⟩
@@ -540,7 +542,7 @@ theorem exposure_origin (registry : GRuleRegistry Sig) [RegistryCarrier registry
 
 private theorem evalT_Fr (T : GTheory Sig) (k : Sig.GTermPattern) (tv : Sig.TermValuation) :
     (GFactPattern.Fr k).evalT T tv = GFact.Fr (T.normTerm (k.eval tv)) := by
-  simp [GFactPattern.evalT, T.normFact_eq, GFact.mapTerms, GFactPattern.eval]
+  simp [GFactPattern.evalT, T.normFact_eq, GFact.mapTerms, GFact.eval]
 
 /-- The value of a metavariable of an `Fr` premise of a step of a valid trace is a fresh name. -/
 theorem isFresh_of_Fr_premise (registry : GRuleRegistry Sig) [RegistryCarrier registry]

@@ -460,7 +460,7 @@ theorem chainStepAtBranches_extends (registry : GRuleRegistry Sig) [RegistryCarr
       obtain ⟨p, rfl, hpv⟩ := GFactPattern.eq_KD_of_evalT hPev
       have hpc : p = carrier := by
         rcases hprems _ (List.mem_of_getElem? hPkd) with h | ⟨_, -, h⟩
-        · exact GFactPattern.KD.inj h
+        · exact GFact.KD.inj h
         · cases h
       rw [hpc] at hPkd hpv
       rw [htheory] at hpv

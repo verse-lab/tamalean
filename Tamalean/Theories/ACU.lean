@@ -78,10 +78,10 @@ theorem isAtom_func {f : TSig.FunSym} {args : List (GTerm TSig)}
   simp only [GTerm.func.injEq] at h
   exact h₂ h
 
-theorem isAtom_fresh (n : Nat) : IsAtom op u (GTerm.fresh (TSig := TSig) n) :=
+theorem isAtom_fresh (n : Nat) : IsAtom op u (GTerm.fresh (TSig := TSig) (V := Empty) n) :=
   ⟨Spine.not_expApp_fresh n, by simp⟩
 
-theorem isAtom_const (s : String) : IsAtom op u (GTerm.const (TSig := TSig) s) :=
+theorem isAtom_const (s : String) : IsAtom op u (GTerm.const (TSig := TSig) (V := Empty) s) :=
   ⟨Spine.not_expApp_const s, by simp⟩
 
 /-- An atom is its own atom list. -/

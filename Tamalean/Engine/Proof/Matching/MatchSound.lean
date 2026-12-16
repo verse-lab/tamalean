@@ -89,6 +89,9 @@ variable {Sig : GProtocolSignature}
 
 namespace GTermPattern
 
+open Tamalean.Spec.GTerm (eval evalList metas metasList subst wellFormed wellFormedList
+  constructorOnly constructorOnlyList)
+
 -- `Sub`-monotonicity of matching: the result extends the input bindings.
 mutual
 theorem matchTermPat_sub : ∀ {s q : Sig.GTermPattern} {σ σ' : Bindings Sig},
@@ -182,6 +185,8 @@ end GTermPattern
 
 namespace GFactPattern
 
+open Tamalean.Spec.GFact (eval subst metas wellFormed constructorOnly)
+
 variable {Sig : GProtocolSignature}
 
 theorem matchFactPat_sound {s q : GFactPattern Sig} {σ' : Bindings Sig}
@@ -200,6 +205,8 @@ theorem matchFactPat_sound {s q : GFactPattern Sig} {σ' : Bindings Sig}
 end GFactPattern
 
 namespace GActionPattern
+
+open Tamalean.Spec.GAction (eval subst metas wellFormed constructorOnly)
 
 variable {Sig : GProtocolSignature}
 

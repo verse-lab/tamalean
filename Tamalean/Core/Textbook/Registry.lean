@@ -125,7 +125,7 @@ variable {Sig}
 
 @[simp] theorem evalT_know (T : GTheory Sig) (ρ : Sig.TermValuation) (p : Sig.GTermPattern) :
     (GFactPattern.K p).evalT T ρ = knowFact Sig (T.normTerm (p.eval ρ)) := by
-  simp [knowFact, GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms]
+  simp [knowFact, GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms]
 
 @[simp] theorem knowFact_isPersistent (t : Sig.GTerm) : (knowFact Sig t).isPersistent = true :=
   rfl

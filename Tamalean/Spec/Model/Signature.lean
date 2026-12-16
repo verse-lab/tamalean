@@ -53,32 +53,34 @@ protocol signature alike. -/
 abbrev GTermSignature.GTerm (TSig : GTermSignature) : Type :=
   Tamalean.Spec.GTerm TSig
 
-/-- A fact over a protocol signature: framework built-ins plus the protocol's
-state facts. -/
-inductive GFact (Sig : GProtocolSignature) where
-  | In : Sig.GTerm → GFact Sig
-  | Out : Sig.GTerm → GFact Sig
-  | Fr : Sig.GTerm → GFact Sig
-  | KD : Sig.GTerm → GFact Sig
-  | KU : Sig.GTerm → GFact Sig
+/-- A fact over a protocol signature, with variables of type `V`.  By default there are no
+variables (`GFact Sig`); facts occurring in rules have variables (`GFactPattern`). -/
+inductive GFact (Sig : GProtocolSignature) : (V : Type := Empty) → Type where
+  | In {V : Type} : GTerm Sig.toGTermSignature V → GFact Sig V
+  | Out {V : Type} : GTerm Sig.toGTermSignature V → GFact Sig V
+  | Fr {V : Type} : GTerm Sig.toGTermSignature V → GFact Sig V
+  | KD {V : Type} : GTerm Sig.toGTermSignature V → GFact Sig V
+  | KU {V : Type} : GTerm Sig.toGTermSignature V → GFact Sig V
   /-- The knowledge of the textbook attacker. (We do not distinguish between `KD` and `KU` facts.) -/
-  | K : Sig.GTerm → GFact Sig
-  | ProtoFact : (s : Sig.FactSym) → (args : List Sig.GTerm) → GFact Sig
+  | K {V : Type} : GTerm Sig.toGTermSignature V → GFact Sig V
+  | ProtoFact {V : Type} : (s : Sig.FactSym) → (args : List (GTerm Sig.toGTermSignature V)) →
+      GFact Sig V
 
 /-- Persistent facts (Tamarin's `!` prefix). -/
-def GFact.isPersistent {Sig : GProtocolSignature} : GFact Sig → Bool
+def GFact.isPersistent {Sig : GProtocolSignature} {V : Type} : GFact Sig V → Bool
   | .KD _ => true
   | .KU _ => true
   | .K _ => true
   | .ProtoFact s _ => Sig.persistent s
   | _ => false
 
-/-- An action fact over an action signature: framework built-ins
-plus the protocol's action facts. -/
-inductive GAction (Sig : GActionSignature) where
-  | Fresh : Sig.GTerm → GAction Sig
-  | K : Sig.GTerm → GAction Sig
-  | KU : Sig.GTerm → GAction Sig
-  | ProtoAction : (a : Sig.ActionSym) → (args : List Sig.GTerm) → GAction Sig
+/-- An action fact over an action signature, with variables of type `V`.  By default there are no
+variables (`GAction Sig`); actions occurring in rules have variables (`GActionPattern`). -/
+inductive GAction (Sig : GActionSignature) : (V : Type := Empty) → Type where
+  | Fresh {V : Type} : GTerm Sig.toGTermSignature V → GAction Sig V
+  | K {V : Type} : GTerm Sig.toGTermSignature V → GAction Sig V
+  | KU {V : Type} : GTerm Sig.toGTermSignature V → GAction Sig V
+  | ProtoAction {V : Type} :
+      (a : Sig.ActionSym) → (args : List (GTerm Sig.toGTermSignature V)) → GAction Sig V
 
 end Tamalean.Spec

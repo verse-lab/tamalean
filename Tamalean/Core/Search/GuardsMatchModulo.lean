@@ -578,7 +578,7 @@ theorem matchRead_of_guardsObservedN {X : Ctx Sig} {tv : Sig.TermValuation} {iv 
     · have hmX := hm.resolve_left hmx
       have hsub : σs m = .metaVar m := by simp [hσs, instSubst, hmx]
       rw [hsub]
-      simp only [GTermPattern.eval, hθ_def, guardVal, overM, hmx, ↓reduceIte,
+      simp only [GTerm.eval, hθ_def, guardVal, overM, hmx, ↓reduceIte,
         registry.theory.normTerm_idempotent, htv m hmX]
   have hvalP : ∀ p : Sig.GTermPattern, (∀ m ∈ p.metas, m ∈ X.flatMap Constraint.termMetas) →
       registry.theory.normTerm ((p.subst σs).eval (valuation registry X)) =

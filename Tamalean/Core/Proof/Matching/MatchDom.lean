@@ -56,6 +56,9 @@ variable {Sig : GProtocolSignature}
 
 namespace GTermPattern
 
+open Tamalean.Spec.GTerm (eval evalList metas metasList subst wellFormed wellFormedList
+  constructorOnly constructorOnlyList)
+
 mutual
 
 /-- A successful term match binds only metas of `s` (beyond what `σ` already had). -/
@@ -126,11 +129,11 @@ theorem matchActionPat_dom {src q : GActionPattern Sig} {σ : Bindings Sig}
              | injection h
              | (rcases GTermPattern.matchTermPatList_dom h id hid with h1 | h1 <;>
                  first
-                   | simpa only [GActionPattern.metas] using h1
+                   | simpa only [GAction.metas] using h1
                    | simp [Bindings.lookup] at h1))
       | (rcases GTermPattern.matchTermPat_dom h id hid with h1 | h1 <;>
           first
-            | simpa only [GActionPattern.metas] using h1
+            | simpa only [GAction.metas] using h1
             | simp [Bindings.lookup] at h1)
 
 end Tamalean.Core

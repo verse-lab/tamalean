@@ -364,6 +364,7 @@ theorem SolvedLaid.sides (h : SolvedLaid registry X cert)
             · -- the attacker's derivation of a name or an application
               rw [hk] at hR ⊢
               cases t with
+              | metaVar e => exact e.elim
               | const k =>
                   have := ruleIndex_spec hR
                   simp only [decide_eq_true_eq] at this
@@ -745,13 +746,13 @@ theorem kuConcluded_label {registry : GRuleRegistry Sig} [RegistryCarrier regist
   | KU q =>
       have hq := hkc R hR q hA
       refine List.mem_map.mpr ⟨_, hq, ?_⟩
-      simp only [GActionPattern.evalT, GFactPattern.evalT, GActionPattern.eval,
-        GFactPattern.eval, registry.theory.normAction_eq, registry.theory.normFact_eq,
+      simp only [GActionPattern.evalT, GFactPattern.evalT, GAction.eval,
+        GFact.eval, registry.theory.normAction_eq, registry.theory.normFact_eq,
         GAction.mapTerms, GFact.mapTerms] at hAx ⊢
       cases hAx
       rfl
   | _ =>
-      simp [GActionPattern.evalT, GActionPattern.eval, registry.theory.normAction_eq,
+      simp [GActionPattern.evalT, GAction.eval, registry.theory.normAction_eq,
         GAction.mapTerms] at hAx
 
 /-- **The step at the time point of an observed `KU` concludes it**, on a registry whose rules
@@ -771,14 +772,14 @@ theorem SolvedLaid.ku_concluded (h : SolvedLaid registry X cert) (hkc : registry
     exact List.mem_of_getElem? hR'
   have hku : (GActionPattern.KU u).evalT registry.theory (valuation registry X) =
       .KU (registry.theory.normTerm (u.eval (valuation registry X))) := by
-    simp [GActionPattern.evalT, GActionPattern.eval, registry.theory.normAction_eq,
+    simp [GActionPattern.evalT, GAction.eval, registry.theory.normAction_eq,
       GAction.mapTerms]
   rw [hku] at hmem
   have hc' := kuConcluded_label hkc hR hmem
   obtain ⟨k, hk⟩ := List.mem_iff_getElem?.mp hc'
   refine ⟨k, ?_⟩
   rw [h.conclusion?_eq hst, hk]
-  simp [GFactPattern.evalT, GFactPattern.eval, registry.theory.normFact_eq, GFact.mapTerms]
+  simp [GFactPattern.evalT, GFact.eval, registry.theory.normFact_eq, GFact.mapTerms]
 
 end Facts
 
@@ -830,12 +831,12 @@ theorem SolvedLaid.kuPremise_supplied (h : SolvedLaid registry X cert)
       obtain ⟨k, hk⟩ := h.ku_concluded hkc hB
       refine ⟨_, k, h.lt_of_ltIdx (ho.mem_expand hn), ?_⟩
       rw [hk]
-      simp only [GActionPattern.evalT, registry.theory.normAction_eq, GActionPattern.eval,
+      simp only [GActionPattern.evalT, registry.theory.normAction_eq, GAction.eval,
         GAction.mapTerms, GAction.KU.injEq] at hev
-      simp only [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
+      simp only [GFactPattern.evalT, registry.theory.normFact_eq, GFact.eval,
         GFact.mapTerms, hev]
   | _ =>
-      simp [GActionPattern.evalT, registry.theory.normAction_eq, GActionPattern.eval,
+      simp [GActionPattern.evalT, registry.theory.normAction_eq, GAction.eval,
         GAction.mapTerms] at hev
 
 /-- **A premise of a node that the check reads by its edge has an entry among the leaf's
@@ -889,7 +890,7 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 /-- **A fact is persistent where its pattern is not linear**: evaluation keeps a fact's kind. -/
 theorem isPersistent_evalT (T : GTheory Sig) (F : GFactPattern Sig) (ρ : Sig.TermValuation) :
     (F.evalT T ρ).isPersistent = !F.isLinear := by
-  cases F <;> simp [GFactPattern.evalT, GFactPattern.eval, T.normFact_eq, GFact.mapTerms,
+  cases F <;> simp [GFactPattern.evalT, GFact.eval, T.normFact_eq, GFact.mapTerms,
     GFact.isPersistent, GFactPattern.isLinear]
 
 /-- An `fr` step has no premise. -/
@@ -1073,7 +1074,7 @@ theorem SolvedLaid.edge_entry_of_linear (h : SolvedLaid registry X cert)
       cases hf
       rw [isPersistent_evalT] at hlin
       have hb : byEdge (P.subst m.σ) = true := by
-        cases P <;> simp_all [byEdge, GFactPattern.isLinear, GFactPattern.subst]
+        cases P <;> simp_all [byEdge, GFactPattern.isLinear, GFact.subst]
       exact Option.isSome_iff_exists.mp (SolvedLaid.edge_entry hsup hm hP hb)
 
 /-- **Edge uniqueness has nothing left to say of two edges out of one linear conclusion**

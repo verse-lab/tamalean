@@ -59,6 +59,7 @@ theorem GTerm.eq_of_substFresh_eq {σ : Nat → GTerm TSig}
   | fresh n =>
       intro t hc h
       cases t with
+      | metaVar e => exact e.elim
       | fresh n' => simp only [GTerm.substFresh_fresh] at h; rw [hinj n n' h]
       | const c =>
           simp only [GTerm.substFresh_fresh, GTerm.substFresh_const] at h
@@ -70,6 +71,7 @@ theorem GTerm.eq_of_substFresh_eq {σ : Nat → GTerm TSig}
   | const c =>
       intro t hc h
       cases t with
+      | metaVar e => exact e.elim
       | fresh n' =>
           simp only [GTerm.substFresh_fresh, GTerm.substFresh_const] at h
           exact absurd (List.mem_singleton_self c) (by
@@ -79,6 +81,7 @@ theorem GTerm.eq_of_substFresh_eq {σ : Nat → GTerm TSig}
   | func f as ih =>
       intro t hc h
       cases t with
+      | metaVar e => exact e.elim
       | fresh n' =>
           simp only [GTerm.substFresh_fresh, GTerm.substFresh_func] at h
           rcases hatom n' with ⟨m, hm⟩ | ⟨c, hm⟩ <;> rw [hm] at h <;> cases h
@@ -328,6 +331,7 @@ theorem IsNormalizingFor.generic {E : Equations TSig} {N : GTerm TSig → GTerm 
         intro _
         simp only [GTerm.substFresh_fresh]
         cases hk : σ k with
+        | metaVar e => exact e.elim
         | fresh n =>
             have hex : ∃ k', σ k' = .fresh n := ⟨k, hk⟩
             simp only [renameAtoms, φ, dite_eq_left hex]
@@ -409,3 +413,9 @@ theorem GTheory.generic_of_normArgwise {Sig : GProtocolSignature} {T : GTheory S
   rw [Refutation.SolvedForm.GTerm.eq_of_substFresh_eq hinj hatom s t hc hst]
 
 end Tamalean.Core
+
+-- Dot notation on a pattern whose type reads as the general one (a constructor
+-- applied, a match) finds these definitions there too.
+namespace Tamalean.Spec.GTerm
+export Tamalean.Spec.GTermPattern (nameFree nameFreeList)
+end Tamalean.Spec.GTerm

@@ -450,7 +450,7 @@ private theorem actionArgEquations_soundT (T : GTheory Sig)
     intro equation hmem
     simp only [List.mem_singleton] at hmem
     subst equation
-    simp only [GActionPattern.eval, GAction.mapTerms] at heval
+    simp only [GAction.eval, GAction.mapTerms] at heval
     injection heval
   }
   case ProtoAction.ProtoAction s as t bs =>
@@ -459,7 +459,7 @@ private theorem actionArgEquations_soundT (T : GTheory Sig)
       by_cases hlen : as.length = bs.length
       · simp [hlen] at hequations
         cases hequations
-        simp only [GActionPattern.eval, GAction.mapTerms, List.map_map,
+        simp only [GAction.eval, GAction.mapTerms, List.map_map,
           Function.comp_def] at heval
         injection heval with _ hargs
         intro equation hmem
@@ -489,8 +489,8 @@ private theorem actionArgEquations_complete_of_evalT_eq (T : GTheory Sig)
   unfold GActionPattern.evalT at heval
   rw [T.normAction_eq, T.normAction_eq] at heval
   cases source <;> cases query <;>
-    simp only [GActionPattern.eval, GAction.mapTerms] at heval
-  all_goals try { exact False.elim (GAction.noConfusion rfl (heq_of_eq heval)) }
+    simp only [GAction.eval, GAction.mapTerms] at heval
+  all_goals try { exact False.elim (GAction.noConfusion rfl rfl (heq_of_eq heval)) }
   all_goals try { exact ⟨_, rfl⟩ }
   case ProtoAction.ProtoAction s as t bs =>
     injection heval with hst hargs
@@ -1621,12 +1621,12 @@ theorem takingSlots_sound (registry : GRuleRegistry Sig) [RegistryCarrier regist
       have hlin : (GFactPattern.Fr n').evalT registry.theory tv ∈
           filterLinear (dt[iv s']'hl).premise :=
         Multiset.mem_filter.mpr ⟨hm, by
-          simp [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
+          simp [GFactPattern.evalT, registry.theory.normFact_eq, GFact.eval,
             GFact.mapTerms]⟩
       refine ⟨hl, ?_⟩
       have hval := sameNonce_sound registry henv hn
       simpa [GFactPattern.evalT, registry.theory.normFact_eq, GFact.mapTerms,
-        GFactPattern.eval, hval] using hlin
+        GFact.eval, hval] using hlin
     · simp only [hn] at hs; exact absurd hs (by simp)
   | _ => simp at hc0eq
 
@@ -1651,8 +1651,8 @@ theorem node_freshGenerated_label (registry : GRuleRegistry Sig) [RegistryCarrie
       have hact := node_action registry.theory hag (.Fresh p) (Node.mem_params_of_action hA)
       refine GStep.mem_label.mpr ⟨.Fresh p, hrule ▸ hA, ?_⟩
       rw [hT, ← hact]
-      simp [GActionPattern.evalT, registry.theory.normAction_eq, GActionPattern.eval,
-        GActionPattern.subst, GAction.mapTerms]
+      simp [GActionPattern.evalT, registry.theory.normAction_eq, GAction.eval,
+        GAction.subst, GAction.mapTerms]
   | K _ | KU _ | ProtoAction _ _ => simp at hAt
 
 /-- **A generation the context records is a node's**: a name of `freshGenerations` is one the node

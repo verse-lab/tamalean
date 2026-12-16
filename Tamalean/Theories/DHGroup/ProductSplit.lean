@@ -373,7 +373,7 @@ theorem constructKU_freshFree {a : Sig.GTerm} (hn : registry.theory.normTerm a =
   · rw [GStep.conclusion] at hx
     simp only [pubStep, AttackerRules.pub, List.map_cons, List.map_nil, Multiset.mem_coe,
       List.mem_singleton, GFactPattern.evalT, GTheory.normFact_eq, GFact.mapTerms,
-      GFactPattern.eval, GTermPattern.eval, GTermPattern.x, GFact.KU.injEq] at hx
+      GFact.eval, GTerm.eval, GTermPattern.x, GFact.KU.injEq] at hx
     rw [hx, registry.theory.atomsFixed.2 c]
     rfl
   · have hr : (kuStep registry f hf args).lawfulRule.rule = AttackerRules.kuApplyRule Sig f := rfl
@@ -444,6 +444,7 @@ theorem kuFromKDSplit_spec :
   | succ n ih =>
     intro u cur t hsz hcur hk hc hn hKD
     cases u with
+    | metaVar e => exact e.elim
     | fresh m =>
         simp only [kuFromKDSplit]
         exact coerceSG _ cur t hcur hk hc hn rfl rfl hKD
@@ -607,7 +608,7 @@ theorem kuFromKDSplit_spec :
           simp only [AttackerRules.kuApplyRule, List.map_cons, List.map_nil, Multiset.mem_coe,
             List.mem_singleton, evalT_KU, GTermPattern.eval_func, GFact.KU.injEq]
           have : ((List.range (Sig.funArity h.f)).map fun i => GTermPattern.metaVar ⟨i⟩).map
-              (GTermPattern.eval · (argVal args)) = args := by
+              (GTerm.eval · (argVal args)) = args := by
             rw [harity, hlen]
             exact argPats_eval args
           simp only [constructStep] at this ⊢
@@ -623,7 +624,7 @@ theorem kuFromKDSplit_spec :
             have : x = .func h.f args := by
               rw [hx]
               have : ((List.range (Sig.funArity h.f)).map fun i => GTermPattern.metaVar ⟨i⟩).map
-                  (GTermPattern.eval · (argVal args)) = args := by
+                  (GTerm.eval · (argVal args)) = args := by
                 rw [harity, hlen]
                 exact argPats_eval args
               simp only [constructStep, constructionArgs] at this ⊢

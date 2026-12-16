@@ -48,14 +48,14 @@ variable {TSig : GTermSignature} {Sig : GProtocolSignature}
     GTerm.wellFormedList ts = ts.all GTerm.wellFormed := by
   induction ts with
   | nil => rfl
-  | cons t ts ih => simp [GTerm.wellFormedList, ih]
+  | cons t ts ih => simp [GTerm.wellFormedList]
 
 @[simp] theorem GTerm.wellFormed_fresh (n : Nat) :
-    (GTerm.fresh (TSig := TSig) n).wellFormed = true :=
+    (GTerm.fresh (TSig := TSig) (V := Empty) n).wellFormed = true :=
   rfl
 
 @[simp] theorem GTerm.wellFormed_const (c : String) :
-    (GTerm.const (TSig := TSig) c).wellFormed = true :=
+    (GTerm.const (TSig := TSig) (V := Empty) c).wellFormed = true :=
   rfl
 
 theorem GTerm.wellFormed_func (f : TSig.FunSym) (args : List (GTerm TSig)) :
@@ -78,6 +78,7 @@ theorem GTerm.wellFormed_of_subterm {u t : GTerm TSig} (hsub : u.IsSubterm t)
 /-- A fresh name is well-formed. -/
 theorem GTerm.wellFormed_of_isFresh {t : GTerm TSig} (h : t.IsFresh) : t.wellFormed = true := by
   cases t with
+  | metaVar e => exact e.elim
   | fresh => rfl
   | const => exact absurd h id
   | func => exact absurd h id
@@ -85,6 +86,7 @@ theorem GTerm.wellFormed_of_isFresh {t : GTerm TSig} (h : t.IsFresh) : t.wellFor
 /-- A public constant is well-formed. -/
 theorem GTerm.wellFormed_of_isConst {t : GTerm TSig} (h : t.IsConst) : t.wellFormed = true := by
   cases t with
+  | metaVar e => exact e.elim
   | fresh => exact absurd h id
   | const => rfl
   | func => exact absurd h id
@@ -132,11 +134,11 @@ theorem GTermPattern.normTerm_eval_of_structural {T : GTheory Sig} (hs : T.Const
 
 theorem GFactPattern.wellFormed_eq_termArgs (F : GFactPattern Sig) :
     F.wellFormed = true → ∀ q ∈ F.termArgs, q.wellFormed = true := by
-  cases F <;> simp [GFactPattern.termArgs, GFactPattern.wellFormed]
+  cases F <;> simp [GFactPattern.termArgs, GFact.wellFormed]
 
 theorem GActionPattern.wellFormed_eq_termArgs (A : GActionPattern Sig) :
     A.wellFormed = true → ∀ q ∈ A.termArgs, q.wellFormed = true := by
-  cases A <;> simp [GActionPattern.termArgs, GActionPattern.wellFormed]
+  cases A <;> simp [GActionPattern.termArgs, GAction.wellFormed]
 
 /-- Every term of a fact or an action, all of whose terms are well-formed. -/
 def GFact.TermsWellFormed (f : GFact Sig) : Prop := ∀ t ∈ f.terms, t.wellFormed = true

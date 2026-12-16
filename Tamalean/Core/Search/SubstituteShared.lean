@@ -90,7 +90,7 @@ theorem substSharedList?_spec {x : TermMetaId} {t : Sig.GTermPattern} :
         · exact ihn _ hps hxt q hq
 
 /-- **The pass on a pattern**: read back, the pattern with `?x` replaced by `t`
-(`GTermPattern.subst`, `substAt`); it changes the pattern exactly where `?x` occurs in it; and,
+(`GTerm.subst`, `substAt`); it changes the pattern exactly where `?x` occurs in it; and,
 where `?x` does not occur in `t`, what it gives does not mention `?x`. -/
 theorem substShared?_spec (x : TermMetaId) (t : Sig.GTermPattern) (p : Sig.GTermPattern) :
     SharedSpec x t p := by

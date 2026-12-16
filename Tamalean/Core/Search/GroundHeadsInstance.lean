@@ -275,8 +275,8 @@ theorem sizeOf_normBelow_subst (R : RTheory Sig.toGTermSignature)
           rw [GTermPattern.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at ht
           exact ht.2 a ha
         show sizeOf ((GTermPattern.func f (args.map (normBelow _))).subst θ) ≤ _
-        rw [GTermPattern.subst_func, GTermPattern.subst_func, GTermPattern.func.sizeOf_spec,
-          GTermPattern.func.sizeOf_spec, List.map_map]
+        rw [GTermPattern.subst_func, GTermPattern.subst_func, GTerm.func.sizeOf_spec,
+          GTerm.func.sizeOf_spec, List.map_map]
         have := sizeOf_map_le (l := args)
           (g := fun a => (normBelow (GTheory.ofRTheory (RTheory.withDestructors R (D.addGround G hnd) hcR hdR)) a).subst θ)
           (h := fun a => a.subst θ) fun a ha => ih a ha (hargs a ha)
@@ -325,7 +325,7 @@ theorem mem_metas_normBelow_subst (R : RTheory Sig.toGTermSignature)
         have hl' := patConstructorList_iff.mp hpc.2
         simp only [GTermPattern.metas_func, List.mem_flatMap] at hj
         obtain ⟨a, ha, hja⟩ := hj
-        show m ∈ (GTermPattern.func f ((args.map (GTermPattern.subst θ)).map
+        show m ∈ (GTermPattern.func f ((args.map (GTerm.subst θ)).map
           (normBelow _))).metas
         rw [GTermPattern.metas_func, List.mem_flatMap]
         exact ⟨_, List.mem_map.mpr ⟨_, List.mem_map.mpr ⟨a, ha, rfl⟩, rfl⟩, ih a ha (hl' a ha) hja⟩

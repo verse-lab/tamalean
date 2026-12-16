@@ -342,12 +342,12 @@ theorem ku_of_actsUnified {t : Sig.GTermPattern} {B : GActionPattern Sig}
   | KU b =>
       refine ⟨b, rfl, fun θ => ?_⟩
       have := h _ (unifies_resolve L.equations θ)
-      simp only [GActionPattern.evalT, registry.theory.normAction_eq, GActionPattern.eval,
+      simp only [GActionPattern.evalT, registry.theory.normAction_eq, GAction.eval,
         GAction.mapTerms, GAction.KU.injEq] at this
       rw [← evalT_res, ← evalT_res]
       exact this.symm
   | _ =>
-      simp [GActionPattern.evalT, registry.theory.normAction_eq, GActionPattern.eval,
+      simp [GActionPattern.evalT, registry.theory.normAction_eq, GAction.eval,
         GAction.mapTerms] at h₀
 
 omit L in
@@ -816,27 +816,27 @@ theorem carriesF_KU {T : GTheory Sig} {v : View Sig} {m : TermMetaId} {t : Sig.G
 /-- A metavariable of the resolved fact `KU t` or `KD t` is one of the resolved `t`. -/
 theorem metas_resFact_KU (v : View Sig) (t : Sig.GTermPattern) :
     (v.resFact (.KU t)).metas = (v.res t).metas := by
-  simp only [View.resFact, resolveFact, GFactPattern.subst, GFactPattern.metas_KU, View.res]
+  simp only [View.resFact, resolveFact, GFact.subst, GFactPattern.metas_KU, View.res]
   rw [← resolveN_eq_subst]
 
 theorem metas_resFact_KD (v : View Sig) (t : Sig.GTermPattern) :
     (v.resFact (.KD t)).metas = (v.res t).metas := by
-  simp only [View.resFact, resolveFact, GFactPattern.subst, GFactPattern.metas_KD, View.res]
+  simp only [View.resFact, resolveFact, GFact.subst, GFactPattern.metas_KD, View.res]
   rw [← resolveN_eq_subst]
 
 theorem resFact_KD (v : View Sig) (t : Sig.GTermPattern) :
     v.resFact (.KD t) = .KD (v.res t) := by
-  simp only [View.resFact, resolveFact, GFactPattern.subst, View.res]
+  simp only [View.resFact, resolveFact, GFact.subst, View.res]
   rw [← resolveN_eq_subst]
 
 theorem resFact_KU (v : View Sig) (t : Sig.GTermPattern) :
     v.resFact (.KU t) = .KU (v.res t) := by
-  simp only [View.resFact, resolveFact, GFactPattern.subst, View.res]
+  simp only [View.resFact, resolveFact, GFact.subst, View.res]
   rw [← resolveN_eq_subst]
 
 theorem resAct_KU (v : View Sig) (t : Sig.GTermPattern) :
     v.resAct (.KU t) = .KU (v.res t) := by
-  simp only [View.resAct, resolveAct_eq_subst, GActionPattern.subst, View.res]
+  simp only [View.resAct, resolveAct_eq_subst, GAction.subst, View.res]
   rw [← resolveN_eq_subst]
 
 /-- A resolved application is the application of the resolved arguments. -/
@@ -863,11 +863,11 @@ theorem mem_metas_resFact_subst_of {v : View Sig} {σ : TermMetaId → Sig.GTerm
   simp only [View.resFact, resolveFact]
   cases F with
   | In t | Out t | Fr t | KD t | KU t | K t =>
-      simp only [GFactPattern.subst, GFactPattern.metas_In, GFactPattern.metas_Out,
+      simp only [GFact.subst, GFactPattern.metas_In, GFactPattern.metas_Out,
         GFactPattern.metas_Fr, GFactPattern.metas_KD, GFactPattern.metas_KU, GFactPattern.metas_K] at hy ⊢
       exact key t hy
   | ProtoFact f args =>
-      simp only [GFactPattern.subst, GFactPattern.metas_ProtoFact, List.mem_flatMap,
+      simp only [GFact.subst, GFactPattern.metas_ProtoFact, List.mem_flatMap,
         List.map_map, List.mem_map] at hy ⊢
       obtain ⟨a, ha, hya⟩ := hy
       exact ⟨_, ⟨a, ha, rfl⟩, key a hya⟩
@@ -889,11 +889,11 @@ theorem mem_metas_resAct_subst_of {v : View Sig} {σ : TermMetaId → Sig.GTermP
   simp only [View.resAct, resolveAct_eq_subst]
   cases A with
   | Fresh t | K t | KU t =>
-      simp only [GActionPattern.subst, GActionPattern.metas_Fresh, GActionPattern.metas_K,
+      simp only [GAction.subst, GActionPattern.metas_Fresh, GActionPattern.metas_K,
         GActionPattern.metas_KU] at hy ⊢
       exact key t hy
   | ProtoAction f args =>
-      simp only [GActionPattern.subst, GActionPattern.metas_ProtoAction, List.mem_flatMap,
+      simp only [GAction.subst, GActionPattern.metas_ProtoAction, List.mem_flatMap,
         List.map_map, List.mem_map] at hy ⊢
       obtain ⟨a, ha, hya⟩ := hy
       exact ⟨_, ⟨a, ha, rfl⟩, key a hya⟩
@@ -1048,7 +1048,7 @@ theorem evalT_of_KD {T : GTheory Sig} {a b : Sig.GTermPattern}
     (θ : Sig.TermValuation) :
     a.evalT T θ = b.evalT T θ := by
   have := h θ
-  simp only [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms,
+  simp only [GFactPattern.evalT, T.normFact_eq, GFact.eval, GFact.mapTerms,
     GFact.KD.injEq] at this
   exact this
 
@@ -1103,13 +1103,13 @@ theorem false_of_waits {s t : TimeMetaId} {k l : Nat} {u : Sig.GTermPattern}
               (GTermPattern.metaVar z).evalT registry.theory θ := by
             refine evalT_of_KD fun θ => ?_
             have := hval θ
-            rwa [GFactPattern.subst, resFact_KD] at this
+            rwa [GFact.subst, resFact_KD] at this
           have hcp : (c.subst n₀.σ).passes ShapeTest.scope = true := by
             have := Checker.Node.conclusion?_passes (L.shape _ hn₀) hconc
-            simpa [GFactPattern.subst] using this
+            simpa [GFact.subst] using this
           exact L.false_of_recorded (AttackerMoves.hasConclusion_of_conclusion? hn₀ hconc)
             (L.norm_res_of_values hcp hcv) hb hbz hj (hprem z hzg)
-      | _ => simp [GFactPattern.subst] at hsub
+      | _ => simp [GFact.subst] at hsub
     · cases hun
   · cases hxu
 
@@ -1233,8 +1233,8 @@ theorem false_of_kdPremise : ∀ (n : Nat) {p : TimeMetaId} {N : Checker.Node Si
               (res_metaVar_of_goal hm) hm
     | _ =>
         have h₀ := hval (fun _ => .const "")
-        simp [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
-          GFact.mapTerms, View.resFact, resolveFact, GFactPattern.subst] at h₀
+        simp [GFactPattern.evalT, registry.theory.normFact_eq, GFact.eval,
+          GFact.mapTerms, View.resFact, resolveFact, GFact.subst] at h₀
   obtain ⟨s, k, t, hlink, ht⟩ := L.linked_of_provenance hN hl hm
     (by rw [metas_resFact_KD, hwm]; simp)
   rcases hlink with he | hc
@@ -1340,7 +1340,7 @@ theorem outputs_of_premises {m : TermMetaId} {p : TimeMetaId} (hm : m ∈ goalVa
     · rw [res_subst]
       exact hca
   · -- a side condition sorts it: the leaf sorts a pattern of its value
-    simp only [GTermPattern.subst] at hqm
+    simp only [GTerm.subst] at hqm
     obtain ⟨q', hq', hv⟩ := L.sorted_of_pinned hN hy
     have hq'p : q'.passes ShapeTest.scope = true := by
       rcases hq' with hq' | hq' <;>
@@ -1474,7 +1474,7 @@ theorem logged_step {m : TermMetaId} {n : Nat}
       · rename_i eqs heqs
         cases P with
         | KU p₀ =>
-            simp only [GActionPattern.subst, actionArgEquations, Option.some.injEq] at heqs
+            simp only [GAction.subst, actionArgEquations, Option.some.injEq] at heqs
             subst heqs
             simp only [List.all_cons, List.all_nil, Bool.and_true] at hPe
             have hpar : p₀.subst (⟨u, N.rule, paramPatterns N.rule N.σ⟩ : SolvedForm.Node Sig).inst =
@@ -1490,11 +1490,11 @@ theorem logged_step {m : TermMetaId} {n : Nat}
               simp only [Checker.Node.conclusion?, hk, Option.map_some]
             have hun : pos X (rep X u) = n := by rw [hu]; exact hjn
             have := hout u hun N k _ hN hconc (by
-              simp only [GFactPattern.subst]
+              simp only [GFact.subst]
               exact carriesF_KU.mpr (Carries.of_evalT (fun θ => (heq θ).symm) hbm))
             rw [← hu]
             exact this.atOrBefore
-        | _ => simp [GActionPattern.subst, actionArgEquations] at heqs
+        | _ => simp [GAction.subst, actionArgEquations] at heqs
       · cases hPe
   | none =>
       have hset := L.settled_of_logged hb hst
@@ -1515,11 +1515,11 @@ theorem logged_step {m : TermMetaId} {n : Nat}
         have hconc : N₁.conclusion? k = some (C₀.subst N₁.σ) := hk
         cases C₀ with
         | KU c₀ =>
-            simp only [GFactPattern.subst, View.normFact, resFact_KU, GFactPattern.normNode,
-              GFactPattern.KU.injEq, show (view registry X).theory = registry.theory from rfl] at hC
+            simp only [GFact.subst, View.normFact, resFact_KU, GFactPattern.normNode,
+              GFact.KU.injEq, show (view registry X).theory = registry.theory from rfl] at hC
             have hcp : (c₀.subst N₁.σ).passes ShapeTest.scope = true := by
               have := Checker.Node.conclusion?_passes (L.shape _ hN₁) hconc
-              simpa [GFactPattern.subst] using this
+              simpa [GFact.subst] using this
             have hlog := L.kuLogged _ (L.inv.nodesOfRegistry _ _ hN₁) c₀ (List.mem_of_getElem? hC₀)
             obtain ⟨B₁, hB₁, hu₁⟩ := L.inv.actionsUnified _ _ hN₁ _ (List.mem_map_of_mem hlog)
             obtain ⟨b₁, rfl, hb₁⟩ := L.ku_of_actsUnified hu₁
@@ -1541,7 +1541,7 @@ theorem logged_step {m : TermMetaId} {n : Nat}
             have hsome := stepAt_isSome_of_node (registry := registry) (cert := {}) hN₁
             rw [← stepAt_congr hrep, hst] at hsome
             cases hsome
-        | _ => simp [GFactPattern.subst, View.normFact, View.resFact, resolveFact,
+        | _ => simp [GFact.subst, View.normFact, View.resFact, resolveFact,
             GFactPattern.normNode] at hC
       · have hrs : recordedStanding (view registry X) (readCtx X) (({} : Certificate Sig).withNodes X)
             (.KU ((view registry X).res b)) = .unexplained := by
@@ -1592,7 +1592,7 @@ theorem logged_step {m : TermMetaId} {n : Nat}
               | func g bs =>
                   simp only [splitPat, splitDone, List.all_eq_true] at hsd
                   rw [res_func] at hfa hbm
-                  simp only [GTermPattern.func.injEq] at hfa
+                  simp only [GTerm.func.injEq] at hfa
                   obtain ⟨rfl, rfl⟩ := hfa
                   obtain ⟨_, ha', hma⟩ := (carries_func_argwise hargf).mp hbm
                   obtain ⟨a₀, ha₀, rfl⟩ := List.mem_map.mp ha'
@@ -1604,7 +1604,7 @@ theorem logged_step {m : TermMetaId} {n : Nat}
                   have hidem : (view registry X).res ((view registry X).res (.metaVar x)) =
                       (view registry X).res (.metaVar x) :=
                     resolveN_ctxDefs_resolveN registry.theory (readCtx X) _
-                  rw [hfa, res_func, GTermPattern.func.injEq] at hidem
+                  rw [hfa, res_func, GTerm.func.injEq] at hidem
                   have hfix := map_fixed_of_mem hidem.2
                   rw [hfa] at hbm
                   obtain ⟨a, ha, hma⟩ := (carries_func_argwise hargf).mp hbm
