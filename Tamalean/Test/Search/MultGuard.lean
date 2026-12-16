@@ -11,25 +11,29 @@ meta import Tamalean.Theories
 # A product in a lemma's conclusion: the model of tamarin-prover #1011 and tamarin-rs #61
 
 `spthy/mult_guard.spthy` has one rule, `R`, which draws a fresh `~a` and logs `B(~a)`, under
-`builtins: diffie-hellman`, and two lemmas:
+`builtins: diffie-hellman`, and four lemmas:
 
-    mult_guard:                       All a #i. B(a) @ #i ==> Ex x y #j. B(x*y) @ #j
-    mult_guard_negation (exists-trace): Ex a #i. B(a) @ #i & not (Ex x y #j. B(x*y) @ #j)
+    mult_guard:                                 All a #i. B(a) @ #i ==> Ex x y #j. B(x*y) @ #j
+    mult_guard_negation (exists-trace):         Ex a #i. B(a) @ #i & not (Ex x y #j. B(x*y) @ #j)
+    mult_guard_neutral:                         All a #i. B(a) @ #i ==> Ex x #j. B(x*1) @ #j
+    mult_guard_negation_neutral (exists-trace): Ex a #i. B(a) @ #i & not (Ex x #j. B(x*1) @ #j)
 
-`mult_guard` is true, and `mult_guard_negation`, its negation, is false: on any trace with `B(a)`
-at `#i`, take `x = a`, `y = one` (the unit of `*`) and `#j = #i`.  The equation `x * one = x` of
-the theory makes `B(x*y)` the action `B(a)` at `#i`.
+`mult_guard` and `mult_guard_neutral` are true, and their negations are false: on any trace with
+`B(a)` at `#i`, take `x = a`, `y = one` (the unit of `*`, written `1`) and `#j = #i`.  The equation
+`x * one = x` of the theory makes `B(x*y)` the action `B(a)` at `#i`.
 
 The negation of `mult_guard`, and `mult_guard_negation` itself, have the universal
 `∀x y #j. ¬B(x*y) @ #j`, which binds `x` and `y` below the product (`LIMITATIONS.md`, §6.2;
 `GuardScope.lean` has an older form of the case).  What is checked here:
 
-* what `certify` does on each lemma: it gives no verdict.  It warns that the lemma is outside the
-  completeness statements, and reaches a solved leaf: one step of `R`, with `B(~a)`.  The trace
-  built from that leaf is then rejected: the evaluator does not decide the universal, whose `x`
-  has no guard outside the product;
+* what `certify` does on `mult_guard` and `mult_guard_negation`: it gives no verdict.  It warns that
+  the lemma is outside the completeness statements, and reaches a solved leaf: one step of `R`,
+  with `B(~a)`.  The trace built from that leaf is then rejected: the evaluator does not decide
+  the universal, whose `x` has no guard outside the product;
+* what `certify` does on `mult_guard_neutral` and `mult_guard_negation_neutral`, where the unit is
+  written out: it proves the first, and finds a proof of the second's negation;
 * the verdicts, proved by hand from the equation `x * one = x`: `mult_guard` holds, and no trace
-  satisfies `mult_guard_negation`.
+  satisfies `mult_guard_negation` or `mult_guard_negation_neutral`.
 -/
 
 @[expose] public section
@@ -111,6 +115,40 @@ constraints: (∀?1. (∀?2. (∀#1. ¬B(mult(?1, ?2)) @ #1))); ⊤
 #guard_msgs in
 example : Lemmas.mult_guard_negation := by certify
 
+/-! ## With the unit written out
+
+`mult_guard_neutral` and `mult_guard_negation_neutral` take `y = one` themselves.  `certify` warns as
+above, and then decides both: it proves `mult_guard_neutral`, and it finds a proof of the
+negation of `mult_guard_negation_neutral`, so that lemma fails with that verdict. -/
+
+/--
+warning: certify: the lemma `mult_guard_neutral` is outside the completeness statements, which say that `certify` ends with a proof, an attack, or out of fuel:
+- the witness evaluator does not decide its negation: it reads no guard of `?1` in `∀ ?1 #1. ¬B(mult(?1, one())) @ #1`.
+- the witness evaluator reads no guard of `?1` in the universal `∀ ?1 #1. ¬B(mult(?1, one())) @ #1` of the lemma's negation: it needs an action in which `?1` occurs below no symbol at which the theory is not argument-wise, or an equation whose other side is fixed further out.
+- the universal `∀ ?1 #1. ¬B(mult(?1, one())) @ #1` of the lemma's negation binds `?1` below the product `mult` in `B(mult(?1, one()))`, the first of its guards that mentions it: the search matches a universal's guards one at a time, in this order, and a match below the product `mult` can bind `?1` to other values than a later guard needs.
+So `certify` may end without a verdict on it.  Any verdict it gives is still checked by the kernel.
+-/
+#guard_msgs in
+theorem mult_guard_neutral_certified : Lemmas.mult_guard_neutral := by certify
+
+/--
+info: 'Tamalean.Test.Search.MultGuard.mult_guard_neutral_certified' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms mult_guard_neutral_certified
+
+/--
+warning: certify: the lemma `mult_guard_negation_neutral` is outside the completeness statements, which say that `certify` ends with a proof, an attack, or out of fuel:
+- the witness evaluator does not decide its negation: it reads no guard of `?1` in `∀ ?1 #1. ¬B(mult(?1, one())) @ #1`.
+- the witness evaluator reads no guard of `?1` in the universal `∀ ?1 #1. ¬B(mult(?1, one())) @ #1` of the lemma's negation: it needs an action in which `?1` occurs below no symbol at which the theory is not argument-wise, or an equation whose other side is fixed further out.
+- the universal `∀ ?1 #1. ¬B(mult(?1, one())) @ #1` of the lemma's negation binds `?1` below the product `mult` in `B(mult(?1, one()))`, the first of its guards that mentions it: the search matches a universal's guards one at a time, in this order, and a match below the product `mult` can bind `?1` to other values than a later guard needs.
+So `certify` may end without a verdict on it.  Any verdict it gives is still checked by the kernel.
+---
+error: certify: no trace of the textbook attacker satisfies the formula: the search found a proof of its negation against the registry's attacker, which the bridge from the textbook attacker carries over
+-/
+#guard_msgs in
+example : Lemmas.mult_guard_negation_neutral := by certify
+
 /-! ## The verdicts, by hand -/
 
 /-- **`B(a*one)` is `B(a)` modulo the equations**, by the equation `x * one = x`. -/
@@ -145,6 +183,16 @@ theorem mult_guard_negation_false : ¬ Lemmas.mult_guard_negation := by
   rw [b_mult_one]
   exact hB
 
+/-- **No trace satisfies `mult_guard_negation_neutral`**, in the same way: `B(a*one)` holds at `#i`.
+(`certify`'s verdict above is the failure of the lemma, not a theorem; this states it as one.) -/
+theorem mult_guard_negation_neutral_false : ¬ Lemmas.mult_guard_negation_neutral := by
+  rintro ⟨dt, _, _, a, _, k, hB, hno⟩
+  change dt.actionAtIdx E (Quot.mk _ (.ProtoAction .B [a])) k at hB
+  refine hno ⟨a, trivial, k, ?_⟩
+  change dt.actionAtIdx E (Quot.mk _ (.ProtoAction .B [.func .mult [a, .func .one []]])) k
+  rw [b_mult_one]
+  exact hB
+
 /--
 info: 'Tamalean.Test.Search.MultGuard.mult_guard_holds' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
@@ -156,6 +204,14 @@ info: 'Tamalean.Test.Search.MultGuard.mult_guard_negation_false' depends on axio
 -/
 #guard_msgs in
 #print axioms mult_guard_negation_false
+
+/--
+info: 'Tamalean.Test.Search.MultGuard.mult_guard_negation_neutral_false' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms mult_guard_negation_neutral_false
 
 end MultGuard
 
