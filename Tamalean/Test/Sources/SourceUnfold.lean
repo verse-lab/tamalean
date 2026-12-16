@@ -267,7 +267,7 @@ KU(~?0): 2 cases, 3 closed at once, 0 dropped by the search, plan of 8 nodes
 #eval printTable registry (unfoldTable registry D)
 
 -- the cases do not depend on the depth bound, nor on the unfolding until the loop breakers
-#guard [0, 8].all fun depth =>
+#guard [4, 8].all fun depth =>
   (unfoldTable registry D (depth := depth)).flatMap (·.render registry) ==
     (unfoldTable registry D).flatMap (·.render registry)
 

@@ -10,19 +10,19 @@ meta import Tamalean.Engine.Search.SourceUnfold
 /-!
 # Source tables unfolded until the loop breakers
 
-With the premise depth `0` (`tamalean.sourceTableDepth`, `Search.PremiseBound.breakers`) the
-unfolding of a source table solves every protocol-fact premise of every protocol step of a case
-that is no loop breaker, through any number of edges, with one case per rule that produces it, as
-Tamarin's precomputation of its sources does (`solveAllSafeGoals`,
-`Theory/Constraint/Solver/Sources.hs:145-217`).  The frontend computes the tables of the two models
-below so (the option is set before them), and the kernel checks every entry as it checks those at
-the default depth.
+With the premise depth `0`, the default (`tamalean.sourceTableDepth`,
+`Search.PremiseBound.breakers`), the unfolding of a source table solves every protocol-fact premise
+of every protocol step of a case that is no loop breaker, through any number of edges, with one
+case per rule that produces it, as Tamarin's precomputation of its sources does
+(`solveAllSafeGoals`, `Theory/Constraint/Solver/Sources.hs:145-217`).  The frontend computes the
+tables of the two models below so, and the kernel checks every entry as it checks those at a depth
+above `0`.
 
 On `long_chain.spthy`, six states feed the sending step, and the bottom one comes from `Keep`,
 whose premise `L(k)` is the registry's one loop breaker:
 
-* with the default depth `4` the case of the sending step stops four edges from the receiving
-  step, with `St1(…)` open;
+* with the depth `4` the case of the sending step stops four edges from the receiving step, with
+  `St1(…)` open;
 * with `0` it goes down to `Keep`, seven steps, and keeps `L(…)` open, the loop breaker.
 
 On `two_producers.spthy`, the premise `St(k, x)` of the sending step has two producers:
@@ -39,9 +39,8 @@ open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
   Tamalean.Core.Refutation.Search
 open Tamalean.Spec
 
--- the frontend's tables of these models, and their premise tables, until the loop breakers
-set_option tamalean.sourceTableDepth 0
-
+-- the frontend's tables of these models, and their premise tables, until the loop breakers, the
+-- default
 tamarin_theory_file "../Spthy/spthy/long_chain.spthy"
 tamarin_theory_file "../Spthy/spthy/two_producers.spthy"
 
@@ -70,7 +69,7 @@ abbrev D : CriteriaData protocolSig :=
 #guard registry_sourceTable.map (fun e => e.cases.map (·.length)) ==
   (unfoldTable registry D (depth := 0)).map (fun u => u.entry.cases.map (·.length))
 
-/-! **With the default depth** the case of the sending step stops at `S2`, four edges from the
+/-! **With the depth `4`** the case of the sending step stops at `S2`, four edges from the
 receiving step, and keeps `St1(…)` open. -/
 
 /--
@@ -79,7 +78,7 @@ info: KU(~?0): 2 cases, 2 closed at once, 0 dropped by the search, plan of 11 no
   KU(~?0) by gen_fresh | open KU: —
 -/
 #guard_msgs in
-#eval printTable registry (unfoldTable registry D)
+#eval printTable registry (unfoldTable registry D (depth := 4))
 
 /-! **Until the loop breakers** it goes down to `Keep`, and keeps its premise `L(…)` open, the
 loop breaker; so do the premise entries, each down to `Keep`. -/
@@ -129,7 +128,7 @@ abbrev D : CriteriaData protocolSig :=
 -- the frontend's table, checked by the kernel, has the case split
 #guard registry_sourceTable.map (·.cases.length) == [3]
 
-/-! **With the default depth** the premise `St(…)` of the sending step stays a goal, and the chain
+/-! **With the depth `4`** the premise `St(…)` of the sending step stays a goal, and the chain
 waits at its output, which nothing sorts. -/
 
 /--
@@ -138,7 +137,7 @@ info: KU(~?0): 2 cases, 2 closed at once, 0 dropped by the search, plan of 7 nod
   KU(~?0) by gen_fresh | open KU: —
 -/
 #guard_msgs in
-#eval printTable registry (unfoldTable registry D)
+#eval printTable registry (unfoldTable registry D (depth := 4))
 
 /-! **Until the loop breakers** the case splits in two, one per producer: `A` and `B` each make the
 output a fresh name, and the chain ends. -/

@@ -54,9 +54,10 @@ nothing.
 - Models over multiset union: they keep their own redundancy criteria and are outside the
   completeness statements ([§6.1](#61-the-completeness-statements-and-their-gaps),
   [§8](#8-lemmas-that-mention-ku-and-redundancy-criteria)).
-- Source tables unfold a bounded depth, and under Diffie–Hellman and xor exist only for the
-  traces the criteria keep ([§2](#2-default-source-analysis)). Matching is syntactic, and only an
-  equation at a symbol with a table of variants is split on its variants
+- A source table's entries are not applied to each other, as Tamarin applies its one-case sources
+  to its other sources, and under Diffie–Hellman and xor tables exist only for the traces the
+  criteria keep ([§2](#2-default-source-analysis)). Matching is syntactic, and only an equation at
+  a symbol with a table of variants is split on its variants
   ([§1.2](#12-matching-is-syntactic-comparison-is-modulo-the-theory)).
 - The search is one greedy pass with no backtracking, bounded by fuel
   ([§6](#6-refutation-plans-and-automation)). Some reasoning is not automated: arbitrary
@@ -372,19 +373,19 @@ is marked in its documentation (`T.entry<k>`) and still used by the search.
 
 Limits of the tables:
 
-- **Bounded unfolding.** By default a premise with one producer is solved through at most 4
-  edges (`tamalean.sourceTableDepth`), not through a producer already on the path (a loop breaker,
-  as in Tamarin); the search that drops a branch has fuel 0 (`tamalean.sourceTableFuel`, or
-  `fuel`). A premise with several producers stays open, where Tamarin splits every premise that is
-  no loop breaker. With `set_option tamalean.sourceTableDepth 0` the unfolding does as Tamarin:
-  every protocol-fact premise of every protocol step of a case that is no loop breaker
-  (Tamarin's, `Engine/Search/LoopBreakers.lean`), through any number of edges, one case per
-  producer (`Search.PremiseBound`). Its cases carry whole sessions, so tables and leaves grow, and
-  more premise entries plan substitutions into their goal's node, which leaves them outside the
-  completeness statements' scope (§1.4). A partial deconstruction stays a case unless a seed closes it: `source_table with
-  [thm]` (under the criteria) and `source_table_all_traces with [thm]` (over every trace, from
-  theorems that hold on every trace) refine the whole table by proved lemmas, as Tamarin refines
-  its sources with its sources lemmas.
+- **Unfolding.** By default (`tamalean.sourceTableDepth` 0) the unfolding does as Tamarin: every
+  protocol-fact premise of every protocol step of a case that is no loop breaker (Tamarin's,
+  `Engine/Search/LoopBreakers.lean`), through any number of edges, one case per producer
+  (`Search.PremiseBound`). Its cases carry whole sessions, so tables and leaves can grow, and a
+  premise entry whose plan substitutes into its goal's node is outside the completeness
+  statements' scope (§1.4). Unlike Tamarin, it also solves premises marked `[no_precomp]` (the
+  reader drops the mark), and it does not apply one-case sources to the other sources
+  (`saturateSources`). With a depth `n` above 0, a premise is solved only if it has one producer,
+  through at most `n` edges, and not through a producer already on the path. The search that
+  drops a branch has fuel 0 (`tamalean.sourceTableFuel`, or `fuel`). A partial deconstruction
+  stays a case unless a seed closes it: `source_table with [thm]` (under the criteria) and
+  `source_table_all_traces with [thm]` (over every trace, from theorems that hold on every trace)
+  refine the whole table by proved lemmas, as Tamarin refines its sources with its sources lemmas.
 - **Generated sources lemmas.** Tamarin's `--auto-sources` generates a sources lemma for the
   partial deconstructions it finds. Tamalean has no counterpart: such a lemma is written by hand
   and refines the table through `source_table with [thm]`.

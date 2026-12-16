@@ -19,7 +19,10 @@ every trace read.
 The model is `Test/Sources/SeededEntry.lean`'s: a sender who outputs `senc(~m, k)`, and a step
 `Open` that outputs `senc('x', k)` and logs `Opened(k)`, behind a `Gate(k)` that no trace has.
 `never_opened`, that no step logs `Opened`, holds on every trace (`certify_all_traces`).  Seeded,
-its instance drops `Open`'s branch from the entry of `KU(senc(?0, ?1))`.
+its instance drops `Open`'s branch from the entry of `KU(senc(?0, ?1))`.  The two entries compared
+are computed with the premise depth 4: with the default, `0`, the unfolding solves `Open`'s
+premise `Gate(k)` by its two producers, whose `Never(k)` no rule produces, and drops the branch
+without the lemma.
 -/
 
 @[expose] public section
@@ -32,7 +35,9 @@ namespace Tamalean.Test.Sources.RefinedAllTraces
 
 /-! ## The entry of one goal, with the lemma and without -/
 
+set_option tamalean.sourceTableDepth 4 in
 source_table_all_traces sencSeeded for registry goals [sencP (mv 0) (mv 1)] with [never_opened]
+set_option tamalean.sourceTableDepth 4 in
 source_table_all_traces sencBare for registry goals [sencP (mv 0) (mv 1)]
 
 -- with the seed, the entry records it, and `Open`'s branch is dropped

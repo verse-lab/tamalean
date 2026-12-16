@@ -32,20 +32,21 @@ closed.
   that receives a new message, and the chain from it;
 * `solvePremise` on the receiving step's `Out` premise: one case per rule and `Out` conclusion of
   it, the sending step (`chainMoves`);
-* `solvePremise` on a protocol-fact premise of the sending step that has at most one producer,
-  and so on into the premises of that producer, through at most `depth` edges
-  (`singleProducerMove?`, `premiseSteps`), unless that producer is a rule already on the path
-  from the sending step (a loop breaker, which Tamarin leaves a goal too, `safeGoal`): only the
-  depth would end such a loop, and pick the case.  The same for the premises of a step that
-  solves an action a seed brings (see the refinement below), as for a sending step's.  A premise
-  with several producers stays a goal of the case, and an `In`, `Fr` or `KU` premise is never
-  solved: it is exploited when its node is inserted (`exploitPremises`).  Tamarin solves every
-  protocol-fact premise of a source's case (`solveAllSafeGoals`), with a case split where
-  several rules conclude the fact; the purpose here is the one a single producer already serves,
-  a variable that gets its sort from the rule that produces it.  **With the premise depth `0`**
-  (`PremiseBound.breakers`) the unfolding does as Tamarin: every protocol-fact premise of every
-  protocol step of the case, through any number of edges, one case per producer, but a loop
-  breaker of the registry (`TamarinRanking.loopBreakers`, Tamarin's `useAutoLoopBreakersAC`);
+* `solvePremise` on a protocol-fact premise of the sending step: with a premise depth `depth`
+  above `0`, one that has at most one producer, and so on into the premises of that producer,
+  through at most `depth` edges (`singleProducerMove?`, `premiseSteps`), unless that producer is
+  a rule already on the path from the sending step (a loop breaker, which Tamarin leaves a goal
+  too, `safeGoal`): only the depth would end such a loop, and pick the case.  The same for the
+  premises of a step that solves an action a seed brings (see the refinement below), as for a
+  sending step's.  A premise with several producers stays a goal of the case, and an `In`, `Fr`
+  or `KU` premise is never solved: it is exploited when its node is inserted
+  (`exploitPremises`).  Tamarin solves every protocol-fact premise of a source's case
+  (`solveAllSafeGoals`), with a case split where several rules conclude the fact; the purpose
+  here is the one a single producer already serves, a variable that gets its sort from the rule
+  that produces it.  **With the premise depth `0`**, the default (`PremiseBound.breakers`), the
+  unfolding does as Tamarin: every protocol-fact premise of every protocol step of the case,
+  through any number of edges, one case per producer, but a loop breaker of the registry
+  (`TamarinRanking.loopBreakers`, Tamarin's `useAutoLoopBreakersAC`);
 * `chainStep` on the chain, until it ends or the search would not extend it (`chainMoves`): at a
   message variable the context sorts neither fresh nor public (`chainWaitsAt?`), where the leaf
   is a case with its chain, a partial deconstruction; or at the search's bound on a chain's
@@ -629,7 +630,7 @@ of the atomic source (`goalGuard`). -/
 `0` until the loop breakers), as `unfoldEntryWith`. -/
 @[expose] def unfoldEntry (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (goal : Ctx Sig)
-    (fuel : Nat := 0) (depth : Nat := 4) (seeds : List (NNFFormula Sig) := []) : Unfolded Sig :=
+    (fuel : Nat := 0) (depth : Nat := 0) (seeds : List (NNFFormula Sig) := []) : Unfolded Sig :=
   unfoldEntryWith registry D goal fuel (PremiseBound.ofDepth registry depth) seeds
 
 /-- **A model's table** with the premise bound `bound`: the entry of each of its goals
@@ -643,7 +644,7 @@ of the atomic source (`goalGuard`). -/
 loop breakers, computed once for the table). -/
 @[expose] def unfoldTable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (fuel : Nat := 0)
-    (depth : Nat := 4) : List (Unfolded Sig) :=
+    (depth : Nat := 0) : List (Unfolded Sig) :=
   unfoldTableWith registry D fuel (PremiseBound.ofDepth registry depth)
 
 /-! ## Premise goals
@@ -660,7 +661,8 @@ Here a **premise goal** is a premise of a rule: the rule's node at the entry's s
 metavariable for each of its parameters (`premiseGoal`), and the position of the premise.  Its
 entry's plan starts by solving that premise (`solvePremise`), and the unfolding goes on as for a
 `KU` goal, the goal's step a root of the premise following (`premiseGoalSlot`), so the premises
-of the producers are solved where they have one producer, through `depth` edges, but at a loop.
+of the producers are solved as there: by default each that is no loop breaker; with a depth
+above `0`, where they have one producer, through `depth` edges, but at a loop.
 An entry is for one rule's premise, where Tamarin's source is for a fact: a use matches the goal's
 node against the node at the premise (`GraphSource.useAtPremise?`), as the constraint language
 names a step's rule.  So there is an entry per premise position of a protocol fact in a rule
@@ -709,7 +711,7 @@ and no guard. -/
 (`PremiseBound.ofDepth`), as `unfoldPremiseEntryWith`. -/
 @[expose] def unfoldPremiseEntry (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig)
-    (goal : Ctx Sig) (l : Nat) (fuel : Nat := 0) (depth : Nat := 4) : Unfolded Sig :=
+    (goal : Ctx Sig) (l : Nat) (fuel : Nat := 0) (depth : Nat := 0) : Unfolded Sig :=
   unfoldPremiseEntryWith registry D goal l fuel (PremiseBound.ofDepth registry depth)
 
 /-- **A model's table of premise goals**: the entry of each of its premise goals
@@ -717,7 +719,7 @@ and no guard. -/
 table). -/
 @[expose] def unfoldPremiseTable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig)
-    (fuel : Nat := 0) (depth : Nat := 4) : List (Unfolded Sig) :=
+    (fuel : Nat := 0) (depth : Nat := 0) : List (Unfolded Sig) :=
   let bound := PremiseBound.ofDepth registry depth
   (premiseGoals registry).map fun (goal, l) => unfoldPremiseEntryWith registry D goal l fuel bound
 
@@ -944,7 +946,7 @@ kernel would otherwise compute in every declaration that reads them (`graphSourc
 /-- **A model's table for the elaborator** (`unfoldTable`, encoded), or why there is none. -/
 @[expose] def unfoldTableData (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (fuel : Nat := 0)
-    (depth : Nat := 4) : Except String (List EntryData) :=
+    (depth : Nat := 0) : Except String (List EntryData) :=
   match (unfoldTable registry D fuel depth).mapM (·.data? registry D) with
   | some t => .ok t
   | none => .error "an entry of the table could not be encoded"
@@ -953,7 +955,7 @@ kernel would otherwise compute in every declaration that reads them (`graphSourc
 why there is none. -/
 @[expose] def unfoldPremiseTableData (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig)
-    (fuel : Nat := 0) (depth : Nat := 4) : Except String (List EntryData) :=
+    (fuel : Nat := 0) (depth : Nat := 0) : Except String (List EntryData) :=
   match (unfoldPremiseTable registry D fuel depth).mapM (·.data? registry D) with
   | some t => .ok t
   | none => .error "an entry of the table could not be encoded"
@@ -965,7 +967,7 @@ each seed; or why there is none. -/
 @[expose] def unfoldSeededData (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig)
     (goals : List (Ctx Sig)) (lemmas : List (ReusableLemma registry)) (fuel : Nat := 0)
-    (depth : Nat := 4) : Except String (List EntryData) :=
+    (depth : Nat := 0) : Except String (List EntryData) :=
   let bound := PremiseBound.ofDepth registry depth
   let entry := fun (goal : Ctx Sig) => do
     let seeds := goalSeeds lemmas goal
@@ -981,7 +983,7 @@ each pattern `q`, the entry of `KU(q)` (`patternGoal`), refined by the lemmas
 @[expose] def unfoldGoalsData (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig)
     (goals : List Sig.GTermPattern) (lemmas : List (ReusableLemma registry)) (fuel : Nat := 0)
-    (depth : Nat := 4) : Except String (List EntryData) :=
+    (depth : Nat := 0) : Except String (List EntryData) :=
   unfoldSeededData registry D (goals.map (patternGoal registry.theory)) lemmas fuel depth
 
 /-- **A model's table refined by the lemmas `lemmas`, for the elaborator**: the entry of each of
@@ -989,7 +991,7 @@ its goals (`tableGoals`), refined by the lemmas (`unfoldSeededData`), as Tamarin
 precomputed source by the model's sources lemmas. -/
 @[expose] def unfoldRefinedTableData (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig)
-    (lemmas : List (ReusableLemma registry)) (fuel : Nat := 0) (depth : Nat := 4) :
+    (lemmas : List (ReusableLemma registry)) (fuel : Nat := 0) (depth : Nat := 0) :
     Except String (List EntryData) :=
   unfoldSeededData registry D (tableGoals registry.theory D) lemmas fuel depth
 
