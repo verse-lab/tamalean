@@ -121,20 +121,25 @@ instance : DecidablePred (IsConst (TSig := TSig)) := fun t =>
   | .fresh _ => isFalse id
   | .func _ _ => isFalse id
 
+/-- A ground term has no variable to print. -/
+instance : ToString Empty := ⟨nofun⟩
+
 mutual
 
-def toString : GTerm TSig → String
+/-- A term as Tamarin prints it, its variables as their type prints them. -/
+def toString {V : Type} [ToString V] : GTerm TSig V → String
+  | .metaVar x => s!"{x}"
   | .fresh n => s!"~{natNumeral n}"
   | .const s => s!"${s}"
   | .func f args => s!"{TSig.funName f}({joinSep ", " (toStringList args)})"
 
-def toStringList : List (GTerm TSig) → List String
+def toStringList {V : Type} [ToString V] : List (GTerm TSig V) → List String
   | [] => []
   | t :: ts => toString t :: toStringList ts
 
 end
 
-instance : ToString (GTerm TSig) := ⟨toString⟩
+instance {V : Type} [ToString V] : ToString (GTerm TSig V) := ⟨toString⟩
 
 /-- A fresh term is not a constant -/
 theorem IsFresh.not_const {t : GTerm TSig} (hfr : t.IsFresh) : ¬t.IsConst := by

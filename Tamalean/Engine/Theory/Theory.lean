@@ -64,23 +64,6 @@ namespace Tamalean.Spec
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
 
-/-! ## Applying a term normalizer to a fact or an action -/
-
-def GFact.mapTerms (nrm : Sig.GTerm → Sig.GTerm) : GFact Sig → GFact Sig
-  | .In t => .In (nrm t)
-  | .Out t => .Out (nrm t)
-  | .Fr t => .Fr (nrm t)
-  | .KD t => .KD (nrm t)
-  | .KU t => .KU (nrm t)
-  | .K t => .K (nrm t)
-  | .ProtoFact s args => .ProtoFact s (args.map nrm)
-
-def GAction.mapTerms (nrm : Sig.GTerm → Sig.GTerm) : GAction Sig → GAction Sig
-  | .Fresh t => .Fresh (nrm t)
-  | .K t => .K (nrm t)
-  | .KU t => .KU (nrm t)
-  | .ProtoAction a args => .ProtoAction a (args.map nrm)
-
 /-! A universally sound fallback clash test.  Without any algebra-specific
 shape laws, only two closed terms can safely be separated by normalization;
 open structured patterns conservatively return `false`. -/

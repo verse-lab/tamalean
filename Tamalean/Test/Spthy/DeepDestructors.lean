@@ -109,7 +109,7 @@ namespace Destructions
 /-- `mc`'s right-hand side is in both arguments: a rule at the root for each, Tamarin's `d_0_mc`
 and `d_1_mc`. -/
 example : (AttackerRules.pathDestructions protocolSig mcAxiom.rule).map
-      (fun d => (d.name, d.carrier.toString, d.keys.map GTermPattern.toString)) =
+      (fun d => (d.name, d.carrier.toString, d.keys.map GTerm.toString)) =
     [("kd_0_mc", "c(?0, ?1)", ["h(?0)"]), ("kd_1_mc", "h(?0)", ["c(?0, ?1)"])] := by
   decide +kernel
 

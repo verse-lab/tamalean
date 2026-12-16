@@ -15,8 +15,8 @@ proves its laws.
 
 **Stand-ins** (`standInName N i`): the stand-in number `i` above the bound `N` is the constant made
 of `N + i` copies of one character.  Two stand-ins have different lengths, and each is at least
-`N` long; so when `N` exceeds the length of every constant that matters (`GTerm.constBound`,
-`GTermPattern.constBound`), the stand-ins occur nowhere else.
+`N` long; so when `N` exceeds the length of every constant that matters, of a
+term or a pattern (`GTerm.constBound`), the stand-ins occur nowhere else.
 
 **The swap** (`GTerm.swapStuck L N`), for a list `L` of stuck terms (applications of a destructor,
 in normal form, without duplicates: `GTheory.StuckList`): the entry `L[i]` becomes the stand-in
@@ -121,39 +121,48 @@ variable {TSig : GTermSignature}
 mutual
 
 /-- **A bound on the constants of a term**: every constant occurring in it is shorter
-(`GTerm.length_lt_constBound`). -/
-@[expose] def GTerm.constBound : GTerm TSig → Nat
-  | .fresh _ => 0
+(`GTerm.length_lt_constBound`).  A variable has none. -/
+@[expose] def GTerm.constBound {V : Type} : GTerm TSig V → Nat
+  | .metaVar _ | .fresh _ => 0
   | .const c => c.length + 1
   | .func _ args => GTerm.constBoundList args
 
-def GTerm.constBoundList : List (GTerm TSig) → Nat
+def GTerm.constBoundList {V : Type} : List (GTerm TSig V) → Nat
   | [] => 0
   | t :: ts => GTerm.constBound t + GTerm.constBoundList ts
 
 end
 
-@[simp] theorem GTerm.constBoundList_eq (ts : List (GTerm TSig)) :
+section
+
+variable {V : Type}
+
+@[simp] theorem GTerm.constBoundList_eq (ts : List (GTerm TSig V)) :
     GTerm.constBoundList ts = (ts.map GTerm.constBound).sum := by
   induction ts with
   | nil => rfl
   | cons t ts ih => simp [GTerm.constBoundList, ih]
 
-@[simp] theorem GTerm.constBound_fresh (n : Nat) : (GTerm.fresh (TSig := TSig) (V := Empty) n).constBound = 0 :=
-  rfl
+@[simp] theorem GTerm.constBound_metaVar (x : V) :
+    (GTerm.metaVar (TSig := TSig) x).constBound = 0 := rfl
+
+@[simp] theorem GTerm.constBound_fresh (n : Nat) :
+    (GTerm.fresh (TSig := TSig) (V := V) n).constBound = 0 := rfl
 
 @[simp] theorem GTerm.constBound_const (c : String) :
-    (GTerm.const (TSig := TSig) (V := Empty) c).constBound = c.length + 1 := rfl
+    (GTerm.const (TSig := TSig) (V := V) c).constBound = c.length + 1 := rfl
 
-@[simp] theorem GTerm.constBound_func (f : TSig.FunSym) (args : List (GTerm TSig)) :
+@[simp] theorem GTerm.constBound_func (f : TSig.FunSym) (args : List (GTerm TSig V)) :
     (GTerm.func f args).constBound = (args.map GTerm.constBound).sum := by
   rw [show (GTerm.func f args).constBound = GTerm.constBoundList args from rfl,
     GTerm.constBoundList_eq]
 
-theorem GTerm.constBound_le_of_mem {f : TSig.FunSym} {args : List (GTerm TSig)} {a : GTerm TSig}
-    (ha : a ∈ args) : a.constBound ≤ (GTerm.func f args).constBound := by
+theorem GTerm.constBound_le_of_mem {f : TSig.FunSym} {args : List (GTerm TSig V)}
+    {a : GTerm TSig V} (ha : a ∈ args) : a.constBound ≤ (GTerm.func f args).constBound := by
   rw [GTerm.constBound_func]
   exact le_sum_of_mem_nat (List.mem_map_of_mem ha)
+
+end
 
 /-- Every constant of a term is shorter than its bound. -/
 theorem GTerm.length_lt_constBound {c : String} {t : GTerm TSig}
@@ -162,46 +171,6 @@ theorem GTerm.length_lt_constBound {c : String} {t : GTerm TSig}
   induction h with
   | refl => subst hs; simp
   | func ha _ ih => exact Nat.lt_of_lt_of_le ih (GTerm.constBound_le_of_mem ha)
-
-mutual
-
-/-- A bound on the public names of a pattern. -/
-@[expose] def GTermPattern.constBound : GTermPattern TSig → Nat
-  | .metaVar _ | .fresh _ => 0
-  | .const c => c.length + 1
-  | .func _ args => GTermPattern.constBoundList args
-
-def GTermPattern.constBoundList : List (GTermPattern TSig) → Nat
-  | [] => 0
-  | p :: ps => GTermPattern.constBound p + GTermPattern.constBoundList ps
-
-end
-
-@[simp] theorem GTermPattern.constBoundList_eq (ps : List (GTermPattern TSig)) :
-    GTermPattern.constBoundList ps = (ps.map GTermPattern.constBound).sum := by
-  induction ps with
-  | nil => rfl
-  | cons p ps ih => simp [GTermPattern.constBoundList, ih]
-
-@[simp] theorem GTermPattern.constBound_metaVar (x : TermMetaId) :
-    GTermPattern.constBound (GTermPattern.metaVar (TSig := TSig) x) = 0 := rfl
-
-@[simp] theorem GTermPattern.constBound_fresh (n : Nat) :
-    GTermPattern.constBound (GTermPattern.fresh (TSig := TSig) n) = 0 := rfl
-
-@[simp] theorem GTermPattern.constBound_const (c : String) :
-    GTermPattern.constBound (GTermPattern.const (TSig := TSig) c) = c.length + 1 := rfl
-
-@[simp] theorem GTermPattern.constBound_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
-    GTermPattern.constBound (GTermPattern.func f args) = (args.map GTermPattern.constBound).sum := by
-  rw [show GTermPattern.constBound (GTermPattern.func f args) = GTermPattern.constBoundList args from rfl,
-    GTermPattern.constBoundList_eq]
-
-theorem GTermPattern.constBound_le_of_mem {f : TSig.FunSym} {args : List (GTermPattern TSig)}
-    {p : GTermPattern TSig} (hp : p ∈ args) :
-    p.constBound ≤ GTermPattern.constBound (GTermPattern.func f args) := by
-  rw [GTermPattern.constBound_func]
-  exact le_sum_of_mem_nat (List.mem_map_of_mem hp)
 
 /-- The pattern of a side condition. -/
 @[expose] def GTermCondition.pattern : GTermCondition TSig → GTermPattern TSig
@@ -368,7 +337,7 @@ theorem GTermPattern.eval_swapStuck {L : List (GTerm TSig)} {N : Nat} :
       rw [GTermPattern.eval_func, GTermPattern.eval_func, GTerm.swapStuck_ctor hf, List.map_map]
       congr 1
       exact List.map_congr_left fun q hq =>
-        ih q hq (hco.2 q hq) (le_trans (GTermPattern.constBound_le_of_mem hq) hb) σ
+        ih q hq (hco.2 q hq) (le_trans (GTerm.constBound_le_of_mem hq) hb) σ
 
 end Swap
 
@@ -667,15 +636,15 @@ end GTheory.SwapLaw
 
 /-- A bound for the constants of the ground equations. -/
 def groundBound (G : List (GRewriteRule Sig.toGTermSignature)) : Nat :=
-  (G.map fun r => (r.args.map GTermPattern.constBound).sum + r.rhs.constBound).sum
+  (G.map fun r => (r.args.map GTerm.constBound).sum + r.rhs.constBound).sum
 
 theorem groundBounded_of_le {G : List (GRewriteRule Sig.toGTermSignature)} {N : Nat}
     (h : groundBound G ≤ N) : GroundBounded G N := by
   intro r hr
   have h1 := le_sum_of_mem_nat (List.mem_map_of_mem (f := fun r : GRewriteRule _ =>
-    (r.args.map GTermPattern.constBound).sum + r.rhs.constBound) hr)
+    (r.args.map GTerm.constBound).sum + r.rhs.constBound) hr)
   refine ⟨fun p hp => ?_, ?_⟩
-  · have := le_sum_of_mem_nat (List.mem_map_of_mem (f := GTermPattern.constBound) hp)
+  · have := le_sum_of_mem_nat (List.mem_map_of_mem (f := GTerm.constBound) hp)
     unfold groundBound at h
     omega
   · unfold groundBound at h

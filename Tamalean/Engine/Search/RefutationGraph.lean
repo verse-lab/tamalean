@@ -54,7 +54,7 @@ variable (pr : Printer Sig)
 /-- Terms separated by commas. -/
 @[expose] def pats (ps : List Sig.GTermPattern) : String := String.intercalate ", " (ps.map pr.pat)
 
-/-- A fact, as `GFactPattern.toString` prints it. -/
+/-- A fact, as `GFact.toString` prints it. -/
 @[expose] def fact : GFactPattern Sig → String
   | .In t => s!"In({pr.pat t})"
   | .Out t => s!"Out({pr.pat t})"
@@ -64,7 +64,7 @@ variable (pr : Printer Sig)
   | .K t => s!"K({pr.pat t})"
   | .ProtoFact s args => s!"{Sig.factName s}({pr.pats args})"
 
-/-- An action, as `GActionPattern.toString` prints it. -/
+/-- An action, as `GAction.toString` prints it. -/
 @[expose] def act : GActionPattern Sig → String
   | .Fresh t => s!"FreshBuiltin({pr.pat t})"
   | .K t => s!"K({pr.pat t})"

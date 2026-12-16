@@ -35,7 +35,7 @@ theorem encodeMetas_substFresh_self (off : Nat) (ρ : Nat → Sig.GTerm) :
   | metaVar m =>
       intro _ h
       simpa [GTermPattern.encodeMetas] using h m (by simp)
-  | fresh n => intro h; simp [GTermPattern.freshCeil] at h
+  | fresh n => intro h; simp [GTerm.freshCeil] at h
   | const c => intro _ _; rfl
   | func f args ih =>
       intro h hρ
@@ -47,7 +47,7 @@ theorem encodeMetas_substFresh_self (off : Nat) (ρ : Nat → Sig.GTerm) :
         intro a ha
         apply ih a ha
         · have := GTermPattern.freshCeil_le_of_mem ha
-          simp only [GTermPattern.freshCeil] at h
+          simp only [GTerm.freshCeil] at h
           omega
         · intro m hm
           exact hρ m (by

@@ -125,7 +125,7 @@ theorem norm_substFresh_eval_of_headsKept {T : GTheory Sig} (hT : T.TableHeadsKe
   intro q
   induction q using GTermPattern.inductionOn with
   | metaVar m => intro _ _ _ _; rfl
-  | fresh n => intro _ h; simp [GTermPattern.freshFree] at h
+  | fresh n => intro _ h; simp [GTerm.freshFree] at h
   | const c => intro _ _ _ _; exact T.atomsFixed.2 c
   | func h qs ih =>
       intro hk hff hn hco

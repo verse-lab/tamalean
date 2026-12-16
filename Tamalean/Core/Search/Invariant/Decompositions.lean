@@ -583,8 +583,8 @@ theorem injectiveMono_decomposition {i : TimeMetaId} {l : Nat} {j : TimeMetaId} 
     rw [List.mem_singleton.mp hx]
     rcases hcase with ⟨-, rfl⟩ | ⟨-, -, rfl⟩ | ⟨-, -, -, -, rfl⟩
     · exact Decomposed.one (.eqs true [(s, t)]) rfl
-        (EqsFrom.premiseArgs hn hP hm hQ (by simpa [GFactPattern.argAt] using hs)
-          (by simpa [GFactPattern.argAt] using ht)) _ List.mem_cons_self
+        (EqsFrom.premiseArgs hn hP hm hQ (by simpa [GFact.argAt] using hs)
+          (by simpa [GFact.argAt] using ht)) _ List.mem_cons_self
     · exact Decomposed.one (.same i j) rfl trivial _ List.mem_cons_self
     · exact Decomposed.one (.before i j) rfl trivial _ List.mem_cons_self
   · cases h

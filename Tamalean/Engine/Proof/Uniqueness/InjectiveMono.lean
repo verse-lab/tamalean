@@ -80,13 +80,8 @@ namespace Tamalean.Spec
 open Tamalean.Core
 variable {Sig : GProtocolSignature}
 
-/-- The argument at position `p` of a protocol fact's pattern. -/
-def GFactPattern.argAt (p : Nat) : GFactPattern Sig → Option Sig.GTermPattern
-  | .ProtoFact _ args => args[p]?
-  | _ => none
-
-/-- The argument at position `p` of a protocol fact. -/
-def GFact.argAt (p : Nat) : GFact Sig → Option Sig.GTerm
+/-- The argument at position `p` of a protocol fact, or of a fact's pattern. -/
+def GFact.argAt {V : Type} (p : Nat) : GFact Sig V → Option (GTerm Sig.toGTermSignature V)
   | .ProtoFact _ args => args[p]?
   | _ => none
 
