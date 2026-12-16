@@ -305,11 +305,11 @@ theorem goodM_add {m n : GTerm TSig →₀ MvPolynomial (GTerm TSig) ℤ} (hm : 
   · rcases Finset.mem_union.mp (Finsupp.support_add hb) with h | h
     · exact hm.1 b h
     · exact hn.1 b h
-  · rw [Finsupp.add_apply] at hv
+  · rw [add_apply] at hv
     rcases Finset.mem_union.mp (vars_add_subset _ _ hv) with h | h
     · exact hm.2.1 b v h
     · exact hn.2.1 b v h
-  · rw [Finsupp.add_apply]; exact hdeg_add (hm.2.2 b) (hn.2.2 b)
+  · rw [add_apply]; exact hdeg_add (hm.2.2 b) (hn.2.2 b)
 
 theorem goodM_zero : GoodM S hon (0 : GTerm TSig →₀ MvPolynomial (GTerm TSig) ℤ) :=
   ⟨by simp, fun b v hv => by simp [vars_0] at hv, fun b => by
@@ -325,11 +325,11 @@ theorem goodM_smul' {a b : ℕ} (hab : a + b ≤ 1) {p : MvPolynomial (GTerm TSi
     (hmd : ∀ c, HDeg hon b (m c)) : GoodM S hon (p • m) := by
   classical
   refine ⟨fun c hc => hms c (Finsupp.support_smul hc), fun c v hv => ?_, fun c => ?_⟩
-  · rw [Finsupp.smul_apply, smul_eq_mul] at hv
+  · rw [smul_apply, smul_eq_mul] at hv
     rcases Finset.mem_union.mp (vars_mul _ _ hv) with h | h
     · exact hpv v h
     · exact hmv c v h
-  · rw [Finsupp.smul_apply, smul_eq_mul]
+  · rw [smul_apply, smul_eq_mul]
     exact hdeg_mono hab (hdeg_mul hpd (hmd c))
 
 theorem goodM_smul {p : MvPolynomial (GTerm TSig) ℤ} {m : GTerm TSig →₀ MvPolynomial (GTerm TSig) ℤ}

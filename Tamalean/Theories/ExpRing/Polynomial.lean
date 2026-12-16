@@ -201,7 +201,7 @@ theorem coeff_sum_monoD (e : GTerm TSig →₀ ℕ) : ∀ L : List (GTerm TSig),
       by_cases h : expo S n = e
       · simp [monoD, ih, h]
         ring
-      · simp [monoD, ih, h]
+      · simp [monoD, ih, h, Ne.symm h]
 
 /-- Two monomials with the same exponent vector are the same comb. -/
 theorem IsMono.eq_of_expo {m n : GTerm TSig} (hm : IsMono S nm m) (hn : IsMono S nm n)
