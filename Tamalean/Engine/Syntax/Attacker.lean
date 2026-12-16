@@ -17,9 +17,7 @@ prepended by every protocol's registry:
 * `irecv` / `isend` — the network is the attacker: sent messages enter the
   attacker's knowledge (`Out → KD`), and the attacker produces all received
   messages (`KU → In`, labelled `K`);
-* `coerce` — deconstruction knowledge can be used for construction (`KD → KU`);
-* `iequality` — the attacker can check equality between constructed and
-  deconstructed knowledge.
+* `coerce` — deconstruction knowledge can be used for construction (`KD → KU`).
 
 The function-dependent capabilities are generic as well:
 
@@ -116,17 +114,6 @@ def irecv : GLawfulProtocolRule Sig where
       premises := [.Out x]
       actions := []
       conclusions := [.KD x] }
-  role := .attacker
-
-/-- `[KU x, KD x] --> []` — equality check between construction and
-deconstruction knowledge. -/
-def iequality : GLawfulProtocolRule Sig where
-  rule :=
-    { name := "iequality"
-      params := [x_id]
-      premises := [.KU x, .KD x]
-      actions := []
-      conclusions := [] }
   role := .attacker
 
 /-- Attacker construction for one constructor symbol:
@@ -909,8 +896,7 @@ def defaultAttackerRules (Sig : GProtocolSignature)
     (thys : List Sig.FunSym := []) (unions : List Sig.FunSym := []) :
     List (GLawfulProtocolRule Sig) :=
   [TextbookAttacker.fr Sig, AttackerRules.coerce Sig, AttackerRules.pub Sig,
-   AttackerRules.genFresh Sig, AttackerRules.isend Sig, AttackerRules.irecv Sig,
-   AttackerRules.iequality Sig]
+   AttackerRules.genFresh Sig, AttackerRules.isend Sig, AttackerRules.irecv Sig]
     ++ AttackerRules.kuApplyRules Sig
     ++ AttackerRules.kdApplyRules Sig axioms
     ++ AttackerRules.kdTheoryRules Sig thys
@@ -946,7 +932,7 @@ theorem defaultAttackerRules_constructorOnly
   simp only [defaultAttackerRules, List.mem_append, List.mem_cons, List.not_mem_nil,
     or_false] at hlr
   rcases hlr with (((hlr | hlr) | hlr) | hlr) | hlr
-  · rcases hlr with h | h | h | h | h | h | h <;> subst h <;> rfl
+  · rcases hlr with h | h | h | h | h | h <;> subst h <;> rfl
   · rw [kuApplyRules, List.mem_map] at hlr
     obtain ⟨⟨f, hf⟩, -, rfl⟩ := hlr
     exact kuApplyRule_constructorOnly Sig f (by simpa using (List.mem_filter.mp hf).2)
@@ -967,7 +953,7 @@ theorem defaultAttackerRules_noKB
   simp only [defaultAttackerRules, List.mem_append, List.mem_cons, List.not_mem_nil,
     or_false] at hlr
   rcases hlr with (((hlr | hlr) | hlr) | hlr) | hlr
-  · rcases hlr with h | h | h | h | h | h | h <;> subst h <;> rfl
+  · rcases hlr with h | h | h | h | h | h <;> subst h <;> rfl
   · rw [kuApplyRules, List.mem_map] at hlr
     obtain ⟨⟨f, hf⟩, -, rfl⟩ := hlr
     rfl

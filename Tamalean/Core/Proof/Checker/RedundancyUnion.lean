@@ -59,7 +59,7 @@ This file states it as a redundancy criterion for a union symbol `u` of the mode
 
 What the criteria of a union ask of a model is `UnionElements.Requirements`, decided once per
 model: the default attacker's shape with the union deconstruction, the construction rule at `u`
-and `coerce`, the carrier's law for `u`, and that only `coerce`, `iequality` and the union
+and `coerce`, the carrier's law for `u`, and that only `coerce` and the union
 deconstruction read `KD` of a union.  Deconstruction before construction is not among the
 criteria yet: `d_union` reads a union whose arguments are not the parts the attacker built it
 from, so a `KD` after its `KU` cannot be rebased down the equation (`LIMITATIONS.md`, §8).

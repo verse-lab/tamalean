@@ -17,8 +17,7 @@ actions is there for a fact it concludes, which a later step reads.
 
 The field asks this only of the steps that read or conclude a `KD`, since its readers look only
 at those: a `KD` the trace read off a leaf concludes is read by a later step
-(`SolvedLaid.kd_consumed`); a step of the equality check, which reads a `KD` and concludes
-nothing, could not be followed, so a leaf has none (`SolvedLaid.forward`); and a step that reads
+(`SolvedLaid.kd_consumed`); and a step that reads
 the `KD` of a variable passes it on (`VariableWalk.forward`).  A protocol rule neither reads nor
 concludes a `KD` (Tamarin reserves it for the attacker), so a source may put the step of a
 protocol rule without actions in a case with nothing after it: the exposure analysis does, for the

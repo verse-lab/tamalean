@@ -84,7 +84,7 @@ example : groundRules.rules =
 /-- The attacker: construction for every constructor, Tamarin's deconstruction rule for each
 destructor equation, and nothing for the ground ones. -/
 example : registry.names =
-    ["fr", "coerce", "pub", "gen_fresh", "isend", "irecv", "iequality",
+    ["fr", "coerce", "pub", "gen_fresh", "isend", "irecv",
      "ku_h", "ku_senc", "ku_aenc", "ku_pk", "ku_sign", "ku_verify", "ku_true",
      "ku_revealSign", "ku_revealVerify", "ku_pair",
      "kd_sdec", "kd_adec", "kd_getMessage", "kd_fst", "kd_snd", "Key", "Sign"] := rfl
@@ -161,7 +161,7 @@ end
 
 example : FsPairImplicit.registry.names = FsPairDeclared.registry.names := rfl
 example : FsPairImplicit.registry.names =
-    ["fr", "coerce", "pub", "gen_fresh", "isend", "irecv", "iequality",
+    ["fr", "coerce", "pub", "gen_fresh", "isend", "irecv",
      "ku_h", "ku_pair", "kd_fst", "kd_snd", "R"] := rfl
 example : FsPairImplicit.axioms.map (·.rule.toString) =
     FsPairDeclared.axioms.map (·.rule.toString) := rfl

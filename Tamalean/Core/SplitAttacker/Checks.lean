@@ -260,7 +260,7 @@ theorem okB_of_split (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     · simp only [defaultAttackerRules, List.mem_append, List.mem_cons, List.not_mem_nil,
         or_false] at hlr
       rcases hlr with (((hlr | hlr) | hlr) | hlr) | hlr
-      · rcases hlr with h | h | h | h | h | h | h <;> subst h
+      · rcases hlr with h | h | h | h | h | h <;> subst h
         · simp [ruleOkB]
         · exact ruleOkB_of_derived (by
             simp [derivedB, AttackerRules.coerce, knowledgeTerm, logsKU, derivable, builtFrom,
@@ -269,8 +269,6 @@ theorem okB_of_split (registry : GRuleRegistry Sig) [RegistryCarrier registry]
         · simp [ruleOkB]
         · simp [ruleOkB]
         · simp [ruleOkB]
-        · exact ruleOkB_of_derived (by
-            simp [derivedB, AttackerRules.iequality, knowledgeTerm])
       · rw [AttackerRules.kuApplyRules, List.mem_map] at hlr
         obtain ⟨⟨f, -⟩, -, rfl⟩ := hlr
         exact ruleOkB_of_derived (derivedB_kuApply f)

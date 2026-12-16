@@ -435,8 +435,6 @@ differences:
   (`GRuleRegistry.freshUnique_iff_freshInstanceUnique`), so a lemma that does not mention the
   built-in action means what it means in Tamarin
   ([LIMITATIONS.md, §3.1](LIMITATIONS.md#31-deliberate-differences-from-tamarin-fr-logs-an-action-freshness-is-stated-on-it)).
-- Every model has the attacker's equality check `iequality`, which concludes and logs nothing, so
-  no lemma can observe it.
 - Time points range over the natural numbers, not over the positions of the trace. The two
   readings agree for guarded formulas, which both front ends require.
 

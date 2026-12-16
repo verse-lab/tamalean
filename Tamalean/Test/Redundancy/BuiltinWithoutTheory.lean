@@ -38,7 +38,7 @@ open Tamalean.Examples.Minimal.MinimalPSK
 /-- The requirements of deconstruction before construction with normal deduction, for the theory
 without symbols: MinimalPSK's registry is the default attacker followed by its rules, it has
 `coerce` and fresh names from `fr` alone, its carrier keeps argument-wise roots, its rules that
-read `KD` are `coerce`, the equality check and destructions whose walks are closed, and its
+read `KD` are `coerce` and destructions whose walks are closed, and its
 carrier records no commutative symbol; with the table of heads that opens every position, since
 every deconstruction rule concludes an open subterm (`chainSubtermsB`), as the frontend gives it. -/
 def order : DeductionOrder.Requirements registry [registryPairingHead] :=

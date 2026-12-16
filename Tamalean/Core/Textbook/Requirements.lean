@@ -17,8 +17,8 @@ from the terms it reads by applications, or is the right-hand side of an equatio
 left-hand side is so built (`TextbookAttacker.derivable`).  The model's deconstruction rules are: an
 equation's rule `[KD(c), KU(k⃗)] --> [KD(y)]` concludes the right-hand side `y` of `d(…) = y`, whose
 left-hand side the attacker builds from `c` and `k⃗`; a theory deconstruction `[KD(xᵢ), KU(xⱼ)] -->
-[KD(f(x⃗))]` (`d_exp`, `d_xor`) concludes an application of its premises; `coerce` and `iequality`
-conclude what they read, or nothing.  The union deconstruction `[KD(x ++ y)] --> [KD(x)]` (`d_mun`)
+[KD(f(x⃗))]` (`d_exp`, `d_xor`) concludes an application of its premises; `coerce`
+concludes what it reads.  The union deconstruction `[KD(x ++ y)] --> [KD(x)]` (`d_mun`)
 is not derivable, since no application yields a part of a union: its counterpart is the rule that
 takes the union apart (`Theories.Multiset.takeApart`).
 
@@ -98,7 +98,7 @@ def logsKU : GActionPattern Sig → Bool
 
 /-- **A rule of the split attacker that the textbook attacker derives**: it has no side condition,
 logs only `KU`, reads only knowledge, and every term it concludes, all knowledge, is derivable from
-the terms it reads (`derivable`).  `coerce`, `iequality`, the construction rules, the
+the terms it reads (`derivable`).  `coerce`, the construction rules, the
 deconstruction rules of the model's equations and the theory deconstructions are. -/
 def derivedB (E : Equations Sig.toGTermSignature) (lr : GLawfulProtocolRule Sig) : Bool :=
   lr.rule.sideConditions.isEmpty && lr.rule.actions.all logsKU &&

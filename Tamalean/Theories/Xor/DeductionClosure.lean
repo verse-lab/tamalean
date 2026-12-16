@@ -59,7 +59,7 @@ variable {Sig : GProtocolSignature}
 * normal construction's requirements (`normal`), whose Boolean part the kernel decides;
 * the carrier's normal forms as normal deduction reads them (`carrier`: `DeductionCarrier`);
 * the theory symbols are `⊕` and `zero`, with their arities (`symbols`, decided by the kernel);
-* every rule that reads `KD` is `coerce`, the equality check, a deconstruction rule of a theory
+* every rule that reads `KD` is `coerce`, a deconstruction rule of a theory
   symbol, or a destruction whose walk is closed (`readers`, decided by the kernel). -/
 structure DeductionRequirements (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (xr zr : Sig.FunSym) : Type where

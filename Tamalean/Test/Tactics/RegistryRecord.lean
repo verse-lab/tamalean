@@ -54,9 +54,9 @@ meta def describeRecord (e : Expr) : MetaM MessageData := do
   return m!"{e}: {MessageData.joinSep parts.toList ", "}; {r.facts.size} facts"
 
 /--
-info: TwoFresh.registry: 3 entries, 0 entries, 1 entries, 11 entries; 7 facts
+info: TwoFresh.registry: 3 entries, 0 entries, 1 entries, 10 entries; 7 facts
 ---
-info: DHExponent.registry: 8 entries, 1 entries, 3 entries, 23 entries; 16 facts
+info: DHExponent.registry: 8 entries, 1 entries, 3 entries, 22 entries; 16 facts
 ---
 info: TwoFresh.registry.withDestructorConstructions: no record
 -/
@@ -86,7 +86,7 @@ info: fewerRules: no record
 record_registry fewerRules
 
 /--
-info: fewerRules: 3 entries, 0 entries, 0 entries, 10 entries; 0 facts
+info: fewerRules: 3 entries, 0 entries, 0 entries, 9 entries; 0 facts
 -/
 #guard_msgs in
 #eval show MetaM Unit from do logInfo (← describeRecord (mkConst ``fewerRules))

@@ -733,7 +733,7 @@ deduction, deconstruction before construction and fresh names
 pass their requirements, where pairing splits a head.  It asks nothing of a rule beyond those
 requirements: the proof that the trace read off a leaf meets the ordering reads of the rules normal
 deduction's requirements (`R.deduction`: the registry is split, and a rule that reads `KD` is
-`coerce`, the equality check, a destruction or a deconstruction rule of the theory's symbols), not
+`coerce`, a destruction or a deconstruction rule of the theory's symbols), not
 deconstruction before construction's check of one rule (`DeconstructionFirst.ruleOkB`), which
 Diffie–Hellman's own rules fail (`d_exp_0` reads `KD` of a variable and concludes another `KD`). -/
 theorem CriteriaScope.of_builtin {registry : GRuleRegistry Sig} [RegistryCarrier registry]

@@ -55,7 +55,7 @@ variable {Sig : GProtocolSignature}
   law (`factors`: `FactorRestricted`, whose check the kernel decides);
 * the theory symbols are the five symbols of the DH group, with their arities (`symbols`,
   decided by the kernel);
-* every rule that reads `KD` is `coerce`, the equality check, a deconstruction rule of a theory
+* every rule that reads `KD` is `coerce`, a deconstruction rule of a theory
   symbol, or a destruction whose walk is closed (`readers`, decided by the kernel). -/
 structure DeductionRequirements (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (S : Symbols Sig.toGTermSignature) : Type where

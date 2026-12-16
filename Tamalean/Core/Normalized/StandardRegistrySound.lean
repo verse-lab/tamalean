@@ -69,14 +69,13 @@ theorem ku_producer_classification {registry : GRuleRegistry Sig} [RegistryCarri
     rw [List.mem_append, List.mem_append, List.mem_append, List.mem_append] at hAtt
     rcases hAtt with (((hBase | hKu) | hKd) | hKdT) | hKdU
     · simp only [List.mem_cons, List.not_mem_nil, or_false] at hBase
-      rcases hBase with h | h | h | h | h | h | h
+      rcases hBase with h | h | h | h | h | h
       · exact absurd (h ▸ hfpmem) (by simp [TextbookAttacker.fr])
       · exact Or.inl h
       · exact Or.inr (Or.inl h)
       · exact Or.inr (Or.inr (Or.inl h))
       · exact absurd (h ▸ hfpmem) (by simp [AttackerRules.isend])
       · exact absurd (h ▸ hfpmem) (by simp [AttackerRules.irecv])
-      · exact absurd (h ▸ hfpmem) (by simp [AttackerRules.iequality])
     · rw [AttackerRules.kuApplyRules, List.mem_map] at hKu
       obtain ⟨⟨g, _hg⟩, _, hgeq⟩ := hKu
       exact Or.inr (Or.inr (Or.inr ⟨g, by rw [← hgeq]⟩))

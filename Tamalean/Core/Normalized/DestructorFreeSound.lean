@@ -771,8 +771,6 @@ theorem isend_grounded : (isend Sig).rule.grounded = true := rfl
 
 theorem irecv_grounded : (irecv Sig).rule.grounded = true := rfl
 
-theorem iequality_grounded : (iequality Sig).rule.grounded = true := rfl
-
 theorem kuApplyRule_grounded (f : Sig.FunSym) : (kuApplyRule Sig f).grounded = true := by
   rw [GProtocolRule.grounded, List.all_eq_true]
   intro m hm
@@ -859,14 +857,13 @@ theorem defaultAttackerRules_grounded
   · obtain ⟨f, -, -, -, hr, -⟩ := mem_kdUnionRules Sig hlr
     rw [hr]
     exact kdUnionRule_grounded Sig f
-  · rcases hlr with h | h | h | h | h | h | h <;> subst h
+  · rcases hlr with h | h | h | h | h | h <;> subst h
     · exact fr_grounded Sig
     · exact coerce_grounded Sig
     · exact pub_grounded Sig
     · exact genFresh_grounded Sig
     · exact isend_grounded Sig
     · exact irecv_grounded Sig
-    · exact iequality_grounded Sig
   · rw [kuApplyRules, List.mem_map] at hlr
     obtain ⟨⟨f, hf⟩, -, rfl⟩ := hlr
     exact kuApplyRule_grounded Sig f

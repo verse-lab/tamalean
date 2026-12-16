@@ -281,15 +281,13 @@ def isConstruction (lr : GLawfulProtocolRule Sig) : Bool :=
 
 /-- **What the check asks of one rule**: only `coerce`, `pub`, `gen_fresh` and the
 construction rules conclude `KU`; a rule concluding `KD` logs nothing and concludes nothing else;
-and a rule reading `KD` is `coerce`, the equality check, or a destruction whose walk is closed
-(`walkClosed`). -/
+and a rule reading `KD` is `coerce` or a destruction whose walk is closed (`walkClosed`). -/
 def ruleOkB (rules : List (GLawfulProtocolRule Sig)) (lr : GLawfulProtocolRule Sig) : Bool :=
   (!concludesKU lr.rule || decide (lr = AttackerRules.coerce Sig) ||
       decide (lr = AttackerRules.pub Sig) || decide (lr = AttackerRules.genFresh Sig) ||
       isConstruction lr) &&
     (!concludesKD lr.rule || (lr.rule.actions.isEmpty && decide (lr.rule.conclusions.length = 1))) &&
     (!readsKD lr.rule || decide (lr = AttackerRules.coerce Sig) ||
-      decide (lr = AttackerRules.iequality Sig) ||
       match destruction? lr.rule with
       | some (c, keys, ρ) => walkClosed rules ρ walkFuel c keys
       | none => false)
@@ -376,20 +374,18 @@ theorem kd_silent (hok : ruleOkB rules lr = true) (hkd : concludesKD lr.rule = t
   · rw [h] at hkd; cases hkd
   · exact h
 
-/-- **A rule that reads `KD`** is `coerce`, the equality check, or a destruction whose walk is
-closed. -/
+/-- **A rule that reads `KD`** is `coerce` or a destruction whose walk is closed. -/
 theorem kd_reader (hok : ruleOkB rules lr = true) (hrd : readsKD lr.rule = true) :
-    lr = AttackerRules.coerce Sig ∨ lr = AttackerRules.iequality Sig ∨
+    lr = AttackerRules.coerce Sig ∨
       ∃ c keys ρ, destruction? lr.rule = some (c, keys, ρ) ∧
         walkClosed rules ρ walkFuel c keys = true := by
   simp only [ruleOkB, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', decide_eq_true_eq]
     at hok
   obtain ⟨-, h⟩ := hok
-  rcases h with ((h | h) | h) | h
+  rcases h with (h | h) | h
   · rw [h] at hrd; cases hrd
   · exact .inl h
-  · exact .inr (.inl h)
-  · refine .inr (.inr ?_)
+  · refine .inr ?_
     split at h
     · rename_i c keys ρ hd
       exact ⟨c, keys, ρ, hd, h⟩

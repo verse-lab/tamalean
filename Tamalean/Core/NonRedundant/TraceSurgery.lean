@@ -322,7 +322,7 @@ theorem GSteps.filter {keep : GStep Sig → Bool} {s₀ s : GState Sig} {dt : GD
   have := GSteps.drop (keep := fun _ st => keep st) hdrop h
   rwa [GDetailedTrace.rewrite_filter] at this
 
-/-- **Removal of steps that conclude nothing** (Tamarin's `iequality`, say) keeps a trace a trace
+/-- **Removal of steps that conclude nothing** keeps a trace a trace
 of the registry. -/
 theorem GRuleRegistry.DetailedTraces.filter {keep : GStep Sig → Bool} {dt : GDetailedTrace Sig}
     (hdrop : ∀ st ∈ dt, keep st = false → ∀ f, f ∉ st.conclusion)

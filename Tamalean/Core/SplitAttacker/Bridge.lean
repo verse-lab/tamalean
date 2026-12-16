@@ -113,7 +113,7 @@ theorem default_role (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
   simp only [defaultAttackerRules, List.mem_append, List.mem_cons, List.not_mem_nil,
     or_false] at hlr
   rcases hlr with (((hlr | hlr) | hlr) | hlr) | hlr
-  · rcases hlr with h | h | h | h | h | h | h <;> subst h <;> rfl
+  · rcases hlr with h | h | h | h | h | h <;> subst h <;> rfl
   · rw [AttackerRules.kuApplyRules, List.mem_map] at hlr
     obtain ⟨⟨f, -⟩, -, rfl⟩ := hlr
     rfl

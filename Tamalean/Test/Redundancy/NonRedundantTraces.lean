@@ -271,7 +271,7 @@ What is checked here:
   criteria keep a trace, and no others;
 * the bridge for all criteria (`RedundancyCriteria.holds_iff`), in term mode, and crossed by the
   tactics for criteria whose elimination is the identity only propositionally
-  (`Tamalean.Test.Redundancy.NoIEquality` has criteria whose elimination changes traces);
+  (`Tamalean.Test.Redundancy.NoAbort` has criteria whose elimination changes traces);
 * how the tactics enter a goal: always over non-redundant traces, with `hnonredundant` in scope
   of the step tactics, a bridgeable lemma through the bridge (modulo the equations, and over
   normalized traces); and what they say of a lemma the bridge does not take there, for each

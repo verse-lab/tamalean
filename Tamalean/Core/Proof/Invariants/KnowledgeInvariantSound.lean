@@ -207,14 +207,13 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
   {thys unions : List Sig.FunSym}
 
-/-- The seven fixed attacker rules. -/
+/-- The six fixed attacker rules. -/
 private theorem mem_base {lr : GLawfulProtocolRule Sig}
     (h : lr ∈ [TextbookAttacker.fr Sig, AttackerRules.coerce Sig, AttackerRules.pub Sig,
-      AttackerRules.genFresh Sig, AttackerRules.isend Sig, AttackerRules.irecv Sig,
-      AttackerRules.iequality Sig]) :
+      AttackerRules.genFresh Sig, AttackerRules.isend Sig, AttackerRules.irecv Sig]) :
     lr = TextbookAttacker.fr Sig ∨ lr = AttackerRules.coerce Sig ∨ lr = AttackerRules.pub Sig ∨
       lr = AttackerRules.genFresh Sig ∨ lr = AttackerRules.isend Sig ∨
-      lr = AttackerRules.irecv Sig ∨ lr = AttackerRules.iequality Sig := by
+      lr = AttackerRules.irecv Sig := by
   simpa using h
 
 /-- A registry rule of a split registry is a fixed attacker rule, a construction rule at a
@@ -225,7 +224,7 @@ theorem rule_cases (hs : ProtocolSplit registry axioms ps thys unions)
     {lr : GLawfulProtocolRule Sig} (hmem : lr ∈ registry.rules) :
     (lr = TextbookAttacker.fr Sig ∨ lr = AttackerRules.coerce Sig ∨ lr = AttackerRules.pub Sig ∨
       lr = AttackerRules.genFresh Sig ∨ lr = AttackerRules.isend Sig ∨
-      lr = AttackerRules.irecv Sig ∨ lr = AttackerRules.iequality Sig) ∨
+      lr = AttackerRules.irecv Sig) ∨
     (∃ f, Sig.isDestructor f = false ∧ lr.rule = AttackerRules.kuApplyRule Sig f) ∨
     (∃ ax ∈ axioms, lr ∈ AttackerRules.kdRulesOf Sig ax) ∨
     (∃ f ∈ thys, Sig.isDestructor f = false ∧ ∃ i < Sig.funArity f,
@@ -271,14 +270,13 @@ theorem ku_producer (hs : ProtocolSplit registry axioms ps thys unions) {step : 
         GFact.eval] at hev
   rcases rule_cases hs hmem with
     hb | ⟨f, hf, hku⟩ | ⟨ax, _, hkd⟩ | ⟨f, _, _, i, _, hkdt⟩ | ⟨u, _, _, _, hkdu⟩ | hps
-  · rcases hb with h | h | h | h | h | h | h
+  · rcases hb with h | h | h | h | h | h
     · rw [h] at hfp; simp [TextbookAttacker.fr] at hfp
     · exact .inl h
     · exact .inr (.inl h)
     · exact .inr (.inr (.inl h))
     · rw [h] at hfp; simp [AttackerRules.isend] at hfp
     · rw [h] at hfp; simp [AttackerRules.irecv] at hfp
-    · rw [h] at hfp; simp [AttackerRules.iequality] at hfp
   · exact .inr (.inr (.inr ⟨f, hf, hku⟩))
   · rw [AttackerRules.kdRulesOf_conclusions Sig hkd] at hfp; simp at hfp
   · rw [hkdt] at hfp; simp [AttackerRules.kdTheoryRule] at hfp
@@ -307,14 +305,13 @@ theorem kd_producer (hs : ProtocolSplit registry axioms ps thys unions) {step : 
     | _ => simp [GFactPattern.evalT, GTheory.normFact_eq, GFact.mapTerms,
         GFact.eval] at hev
   rcases rule_cases hs hmem with hb | ⟨f, _, hku⟩ | ⟨ax, hax, hkd⟩ | hkdt | hkdu | hps
-  · rcases hb with h | h | h | h | h | h | h
+  · rcases hb with h | h | h | h | h | h
     · rw [h] at hfp; simp [TextbookAttacker.fr] at hfp
     · rw [h] at hfp; simp [AttackerRules.coerce] at hfp
     · rw [h] at hfp; simp [AttackerRules.pub] at hfp
     · rw [h] at hfp; simp [AttackerRules.genFresh] at hfp
     · rw [h] at hfp; simp [AttackerRules.isend] at hfp
     · exact .inl h
-    · rw [h] at hfp; simp [AttackerRules.iequality] at hfp
   · rw [hku] at hfp; simp [AttackerRules.kuApplyRule] at hfp
   · rcases AttackerRules.mem_kdRulesOf Sig hkd with ⟨-, h⟩ | ⟨d, hd, h, -⟩
     · exact .inr (.inl ⟨ax, hax, h⟩)
@@ -336,14 +333,13 @@ theorem in_producer (hs : ProtocolSplit registry axioms ps thys unions) {step : 
         GFact.eval] at hev
   rcases rule_cases hs hmem with
     hb | ⟨f, _, hku⟩ | ⟨ax, _, hkd⟩ | ⟨f, _, _, i, _, hkdt⟩ | ⟨u, _, _, _, hkdu⟩ | hps
-  · rcases hb with h | h | h | h | h | h | h
+  · rcases hb with h | h | h | h | h | h
     · rw [h] at hfp; simp [TextbookAttacker.fr] at hfp
     · rw [h] at hfp; simp [AttackerRules.coerce] at hfp
     · rw [h] at hfp; simp [AttackerRules.pub] at hfp
     · rw [h] at hfp; simp [AttackerRules.genFresh] at hfp
     · exact h
     · rw [h] at hfp; simp [AttackerRules.irecv] at hfp
-    · rw [h] at hfp; simp [AttackerRules.iequality] at hfp
   · rw [hku] at hfp; simp [AttackerRules.kuApplyRule] at hfp
   · rw [AttackerRules.kdRulesOf_conclusions Sig hkd] at hfp; simp at hfp
   · rw [hkdt] at hfp; simp [AttackerRules.kdTheoryRule] at hfp
@@ -363,14 +359,13 @@ theorem out_producer (hs : ProtocolSplit registry axioms ps thys unions) {step :
         GFact.eval] at hev
   rcases rule_cases hs hmem with
     hb | ⟨f, _, hku⟩ | ⟨ax, _, hkd⟩ | ⟨f, _, _, i, _, hkdt⟩ | ⟨u, _, _, _, hkdu⟩ | hps
-  · rcases hb with h | h | h | h | h | h | h
+  · rcases hb with h | h | h | h | h | h
     · rw [h] at hfp; simp [TextbookAttacker.fr] at hfp
     · rw [h] at hfp; simp [AttackerRules.coerce] at hfp
     · rw [h] at hfp; simp [AttackerRules.pub] at hfp
     · rw [h] at hfp; simp [AttackerRules.genFresh] at hfp
     · rw [h] at hfp; simp [AttackerRules.isend] at hfp
     · rw [h] at hfp; simp [AttackerRules.irecv] at hfp
-    · rw [h] at hfp; simp [AttackerRules.iequality] at hfp
   · rw [hku] at hfp; simp [AttackerRules.kuApplyRule] at hfp
   · rw [AttackerRules.kdRulesOf_conclusions Sig hkd] at hfp; simp at hfp
   · rw [hkdt] at hfp; simp [AttackerRules.kdTheoryRule] at hfp
@@ -390,14 +385,13 @@ theorem protoAction_emitter (hs : ProtocolSplit registry axioms ps thys unions) 
         GAction.eval] at hev
   rcases rule_cases hs hmem with
     hb | ⟨f, _, hku⟩ | ⟨ax, _, hkd⟩ | ⟨f, _, _, i, _, hkdt⟩ | ⟨u, _, _, _, hkdu⟩ | hps
-  · rcases hb with h | h | h | h | h | h | h
+  · rcases hb with h | h | h | h | h | h
     · rw [h] at hap; simp [TextbookAttacker.fr] at hap
     · rw [h] at hap; simp [AttackerRules.coerce] at hap
     · rw [h] at hap; simp [AttackerRules.pub] at hap
     · rw [h] at hap; simp [AttackerRules.genFresh] at hap
     · rw [h] at hap; simp [AttackerRules.isend] at hap
     · rw [h] at hap; simp [AttackerRules.irecv] at hap
-    · rw [h] at hap; simp [AttackerRules.iequality] at hap
   · rw [hku] at hap; simp [AttackerRules.kuApplyRule] at hap
   · rw [AttackerRules.kdRulesOf_actions Sig hkd] at hap; simp at hap
   · rw [hkdt] at hap; simp [AttackerRules.kdTheoryRule] at hap
