@@ -18,8 +18,9 @@ the file, each with the lemmas Tamarin reuses written out.
 * `only [l]` proves `l` and what it needs that no theorem proves yet: the lemmas it reuses, and
   the `[sources]` lemmas with their table;
 * a second selection finds the `[sources]` lemma proved and the table there;
-* the whole file, with a fuel: each false lemma is reported with its outcome and `certify`'s
-  error, and has no theorem;
+* the whole file, with a fuel: each false lemma is a failed theorem, with `certify`'s error and
+  Lean's `sorry`;
+* a lemma that reuses a failed one is still proved, with it, as Tamarin proves it;
 * in a model with restrictions the `[sources]` lemma, stated under them, refines a table under
   them;
 * a theory or a lemma that is not there is an error.
@@ -71,9 +72,11 @@ namespace Whole
 
 tamarin_theory_file "spthy/theory_commands.spthy"
 
--- The whole file, with the fuel `50` for every `certify`: the lemma with an attack and the
--- exists-trace lemma with no trace are not proved, and each is reported with its outcome and
--- `certify`'s error.
+/-! The whole file, with the fuel `50` for every `certify`.  The lemma with an attack and the
+exists-trace lemma with no trace are failed theorems: `certify`'s errors say why, and Lean's error
+recovery declares their theorems with `sorry`.  The command runs in a `run_cmd` that checks this
+and then sets the environment back, so that no `sorry` stays for the axiom gate. -/
+
 /--
 info: Try this:
   [apply] namespace TheoryCommands.Proofs
@@ -90,29 +93,59 @@ info: Try this:
     certify 50 with [Lemmas.loop_started]
   end TheoryCommands.Proofs
 ---
-error: certify_theory: `never_stops` is not proved (attack found), and no theorem is declared for it:
-certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
+error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
 attack trace (3 steps; ~n is a fresh name, $c a public name):
   0. fr: [] --[FreshBuiltin(~2)]-> [Fr(~2)]
   1. Start: [Fr(~2)] --[Start(~2)]-> [Loop(~2)]
   2. Stop: [Loop(~2)] --[Stop(~2)]-> [Out(~2)]
 ---
-error: certify_theory: `started_twice` is not proved (no trace), and no theorem is declared for it:
-certify: no trace of the textbook attacker satisfies the formula: the search found a proof of its negation against the registry's attacker, which the bridge from the textbook attacker carries over
+error: certify: no trace of the textbook attacker satisfies the formula: the search found a proof of its negation against the registry's attacker, which the bridge from the textbook attacker carries over
 -/
 #guard_msgs in
-certify_theory TheoryCommands 50
-
-/-- The lemmas proved have their theorems. -/
-example : TheoryCommands.Lemmas.stop_possible := TheoryCommands.Proofs.stop_possible
-
--- The lemmas not proved have none.
 run_cmd do
-  for l in [`never_stops, `started_twice] do
-    let n := `Tamalean.Test.Spthy.CertifyTheory.Whole.TheoryCommands.Proofs ++ l
-    if (← Lean.getEnv).contains n then throwError "`{n}` is declared"
+  let env ← Lean.getEnv
+  Lean.Elab.Command.elabCommand (← `(command| certify_theory $(Lean.mkIdent `TheoryCommands) 50))
+  let proofs := `Tamalean.Test.Spthy.CertifyTheory.Whole.TheoryCommands.Proofs
+  for (l, failed) in [(`stop_possible, false), (`never_stops, true), (`started_twice, true)] do
+    let some c := (← Lean.getEnv).find? (proofs ++ l) | throwError "`{l}` has no theorem"
+    unless (c.value? (allowOpaque := true)).any (·.hasSyntheticSorry) == failed do
+      throwError "`{l}` is {if failed then "proved" else "not proved"}"
+  Lean.setEnv env
 
 end Whole
+
+/-! A lemma that reuses a failed one is still proved, with it, as Tamarin proves it: `tamarin-prover
+--prove` falsifies `never_stops` and verifies `never_stops_twice`, reusing it.  The theorem of
+`never_stops_twice` has no `sorry` of its own, and depends on `sorryAx` through `never_stops`. -/
+
+tamarin_theory_file "spthy/reuse_failed.spthy"
+
+/--
+info: Try this:
+  [apply] namespace ReuseFailed.Proofs
+  theorem never_stops : Lemmas.never_stops := by
+    certify
+  theorem never_stops_twice : Lemmas.never_stops_twice := by
+    certify with [Lemmas.never_stops]
+  end ReuseFailed.Proofs
+---
+error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
+attack trace (3 steps; ~n is a fresh name, $c a public name):
+  0. fr: [] --[FreshBuiltin(~1)]-> [Fr(~1)]
+  1. Start: [Fr(~1)] --[Start(~1)]-> [Loop(~1)]
+  2. Stop: [Loop(~1)] --[Stop(~1)]-> [Out(~1)]
+-/
+#guard_msgs in
+run_cmd do
+  let env ← Lean.getEnv
+  Lean.Elab.Command.elabCommand (← `(command| certify_theory $(Lean.mkIdent `ReuseFailed)))
+  let thm := `Tamalean.Test.Spthy.CertifyTheory.ReuseFailed.Proofs.never_stops_twice
+  let some c := (← Lean.getEnv).find? thm | throwError "`never_stops_twice` has no theorem"
+  if (c.value? (allowOpaque := true)).any (·.hasSyntheticSorry) then
+    throwError "`never_stops_twice` is not proved"
+  unless (← Lean.collectAxioms thm).contains ``sorryAx do
+    throwError "`never_stops_twice` does not use `never_stops`"
+  Lean.setEnv env
 
 /-! A model with restrictions: the `[sources]` lemma is stated under them, and the table it
 refines is under them too. -/

@@ -4398,8 +4398,7 @@ starts with the fixed part of an attack's message (`Verdicts.attacks`), `no trac
 the message that no trace satisfies the goal (`Verdicts.noTraces`), and `no verdict` otherwise.
 So "no non-redundant trace satisfies the formula: … That says nothing about every trace …",
 which starts as a verdict's message and goes on, is no verdict.  `tamalean.timing` gives the
-outcome in its line, and `certify_theory` in its report of a lemma it does not prove;
-`Tamalean/Test/Spthy/Timing.lean` tests each. -/
+outcome in its line; `Tamalean/Test/Spthy/Timing.lean` tests it. -/
 def failureOutcome (msg : String) : String :=
   let own := "\n".intercalate ((msg.splitOn "\n").dropWhile (·.endsWith ":"))
   match own.splitOn ": " with

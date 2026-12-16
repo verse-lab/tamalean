@@ -1,0 +1,21 @@
+/*
+  A `[reuse]` lemma that is false, and a lemma that follows from it, for `certify_theory`
+  (Tamalean/Test/Spthy/CertifyTheory.lean).  `tamarin-prover --prove` falsifies `never_stops`
+  (a trace of three steps) and verifies `never_stops_twice`, reusing it.
+*/
+theory ReuseFailed
+begin
+
+rule Start:
+  [ Fr(~k) ] --[ Start(~k) ]-> [ Loop(~k) ]
+
+rule Stop:
+  [ Loop(k) ] --[ Stop(k) ]-> [ Out(k) ]
+
+lemma never_stops [reuse]:
+  "not (Ex k #i. Stop(k) @ #i)"
+
+lemma never_stops_twice:
+  "not (Ex k #i #j. Stop(k) @ #i & Stop(k) @ #j)"
+
+end
