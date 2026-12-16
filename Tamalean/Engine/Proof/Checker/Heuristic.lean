@@ -169,6 +169,13 @@ structure Heuristic (Sig : GProtocolSignature) where
   simplification tiers at once (`Search.acrossTierMoves`), not those of the first tier that has
   one, as Tamarin ranks every open goal.  The search's own order keeps its tiers. -/
   acrossTiers : Bool := false
+  /-- **No collision through a lineage**, as Tamarin has none: the search proposes no
+  `chainUnique` and no `consumerCollide` (`Search.chainUniqueMoves`,
+  `Search.consumerCollideMoves`), and merges the steps that take one fresh name once it has
+  solved their premises down to it, as Tamarin does; for a search as close to Tamarin's as it
+  allows.  Tamarin's own use of its injective facts (`injectiveFactSyms`: a contradiction, and
+  orderings and equalities between their instances) is the search's in both modes. -/
+  tamarinLineage : Bool := false
   /-- It reads the cases of the model's sources (`LeafInfo.symbolCases`), which the search
   computes once per call where it is asked to (`Search.Heuristic.withSources`). -/
   readsSources : Bool := false

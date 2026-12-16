@@ -7,9 +7,9 @@ public import Tamalean.Core.Proof.Uniqueness.LineageTargetsSound
 # The collision moves through a lineage: the same moves
 
 `chainUniqueMoves` and `consumerCollideMoves` (`RefutationSearch.lean`) find their chains with
-the rules read once per action and per fact (`findChainCollisionFast`, `factChainToFrFast`).  They
-are the moves the plain searches give (`findChainCollision`, `factChainToFr`): the same list, in
-the same order, at every context.
+the rules read once per action and per fact (`findChainCollisionFast`, `lineageChainsFrom`).  They
+are the moves the plain searches give (`findChainCollision`, `lineageChainsFromPlain`, each link
+tested as the checker tests it): the same list, in the same order, at every context.
 -/
 
 public section
@@ -22,46 +22,47 @@ open Tamalean.Core Tamalean.Core.Refutation.Checker
 
 variable {Sig : GProtocolSignature}
 
+/-- **The chain of `F` a collision takes, each link tested as the checker tests it.** -/
+def lineageFirstPlain (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (F : GFactPattern Sig) (off : Nat) : Option (Nat × List (Nat × Nat)) :=
+  let back := F.metas.eraseDups
+  let K := canonOf F back
+  selectChain ((firstPerNonce (lineageChainsFromPlain registry K.metas.eraseDups.length K)).map
+      (LineageChain.renameBack back)) off
+
+/-- **The chain a collision takes is the one of the plain lineage search**, at each fact and
+supply. -/
+theorem lineageFirst_eq_plain_at (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (F : GFactPattern Sig) (off : Nat) :
+    lineageFirst registry F off = lineageFirstPlain registry F off := by
+  simp only [lineageFirst, lineageFirstPlain, lineageChains, lineageKeyChains,
+    lineageChainsFrom_eq_plain]
+
+/-- **The chain a collision takes is the one of the plain lineage search.** -/
+theorem lineageFirst_eq_plain (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
+    lineageFirst registry = lineageFirstPlain registry :=
+  funext fun F => funext fun off => lineageFirst_eq_plain_at registry F off
+
 /-- **`chainUniqueMoves` is the generator with the plain lineage search.** -/
 theorem chainUniqueMoves_eq_plain (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (ctx : Ctx Sig) (next : Supply) :
-    chainUniqueMoves registry ctx next =
+    (ctx : Ctx Sig) (next : Supply) (tamarin : Bool) :
+    chainUniqueMoves registry (lineageFirst registry) ctx next tamarin =
+      if tamarin then [] else
       let obs := observedList (readCtx ctx)
       let collidable := (obs.filterMap fun (A, s) =>
         if obs.any fun (A', t) => A' == A && t ≠ s then some A else none).eraseDups
       collidable.filterMap fun A =>
         let off := max (metaCeil A.metas) next.term
-        (findChainCollision registry A A off 8).map fun (mval, idxs) =>
-          .chainUnique A (.metaVar ⟨mval⟩) (buildChain registry A off idxs) off := by
-  simp only [chainUniqueMoves, findChainCollisionFast_eq]
+        (findChainCollision registry A A off fun Lk => lineageFirstPlain registry Lk off).map
+          fun (mval, idxs) =>
+            .chainUnique A (.metaVar ⟨mval⟩) (buildChain registry A off idxs) off := by
+  simp only [chainUniqueMoves, findChainCollisionFast_eq, lineageFirst_eq_plain_at]
 
 /-- **`consumerCollideMoves` is the generator with the plain lineage search.** -/
 theorem consumerCollideMoves_eq_plain (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (ctx : Ctx Sig)
-    (next : Supply) (substituted : Bool) :
-    consumerCollideMoves registry ctx next substituted =
-      if registry.theory.constructorStructural then [] else
-      let prems := ctx.flatMap fun c => match c with
-        | .node s n => n.consumed.filterMap fun F => if F.isLinear then some (F, s) else none
-        | _ => []
-      let off := next.term
-      let args : GFactPattern Sig → List Sig.GTermPattern := fun F => match F with
-        | .ProtoFact _ as => as
-        | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => [t]
-      let sharesMeta := fun (F G : GFactPattern Sig) =>
-        (List.zip (args F) (args G)).any fun (p, q) => match p, q with
-          | .metaVar a, .metaVar b => a == b
-          | _, _ => false
-      let found := prems.filterMap fun (F, s) =>
-        if prems.any (fun (G, t) => t ≠ s && G.sameHead F && sharesMeta F G) then
-          let F := if substituted then generalizeApplications registry off F else F
-          (factChainToFr registry F off 8).map fun (mval, tail) =>
-            let top := generalizeExcept ⟨mval⟩ off F
-            ((mval, top), Reduction.consumerCollide (.metaVar ⟨mval⟩)
-              (top :: buildChainF registry off top tail) off)
-        else none
-      (dedupFirst found).map (·.2) := by
-  simp only [consumerCollideMoves, factChainToFrFast_eq]
-  rfl
+    (ctx : Ctx Sig) (next : Supply) (substituted tamarin : Bool) :
+    consumerCollideMoves registry (lineageFirst registry) ctx next substituted tamarin =
+      consumerCollideMoves registry (lineageFirstPlain registry) ctx next substituted tamarin := by
+  rw [lineageFirst_eq_plain]
 
 end Tamalean.Core.Refutation.Search

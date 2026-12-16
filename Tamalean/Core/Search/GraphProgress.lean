@@ -621,7 +621,8 @@ theorem mem_of_mem_dedupFirstAux {α β : Type} [BEq α] {x : α × β} :
 /-- **The collision moves supply no data**: none is an instance. -/
 theorem dataChecked_of_mem_collisionMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {ctx : Ctx Sig}
-    {next : Supply} {b : Bool} {r : Reduction Sig} (h : r ∈ collisionMoves registry ctx next b) :
+    {next : Supply} {b tam : Bool} {r : Reduction Sig}
+    (h : r ∈ collisionMoves registry ctx next b tam) :
     r.dataChecked = true := by
   simp only [collisionMoves, List.mem_append] at h
   rcases h with (((((h | h) | h) | h) | h) | h) | h
@@ -636,19 +637,10 @@ theorem dataChecked_of_mem_collisionMoves {registry : GRuleRegistry Sig} [Regist
         subst h
         rfl
       · cases h
-  · simp only [chainUniqueMoves, List.mem_filterMap] at h
-    obtain ⟨A, -, hA⟩ := h
-    obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.mp hA
+  · obtain ⟨_, _, _, _, rfl⟩ := chainUniqueMoves_shape h
     rfl
-  · unfold consumerCollideMoves at h
-    split at h
-    · cases h
-    · dsimp only at h
-      obtain ⟨y, hy, rfl⟩ := List.mem_map.mp h
-      obtain ⟨⟨F, s⟩, -, hF⟩ := List.mem_filterMap.mp (mem_of_mem_dedupFirstAux hy)
-      dsimp only at hF
-      obtain ⟨⟨_, _⟩, rfl⟩ := exists_of_ite_map_eq_some hF
-      rfl
+  · obtain ⟨_, _, _, rfl⟩ := consumerCollideMoves_shape h
+    rfl
   · unfold nodeEqMoves at h
     dsimp only at h
     split at h
@@ -685,7 +677,7 @@ move it accepts, alone, where no substitution comes first, and none of these sup
 theorem acceptedMoves_ne_nil_of_collision {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
-    (hr : r ∈ collisionMoves registry ctx next D.eagerSubstitution)
+    (hr : r ∈ collisionMoves registry ctx next D.eagerSubstitution D.heuristic.tamarinLineage)
     (hc : collisionCases registry D next ctx r (readCtx ctx) = some cases) :
     acceptedMoves registry D ctx memo next ≠ [] := by
   unfold acceptedMoves rankedMoves

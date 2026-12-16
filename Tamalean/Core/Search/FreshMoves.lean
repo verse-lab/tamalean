@@ -241,10 +241,10 @@ theorem mem_pendingFresh {registry : GRuleRegistry Sig} [RegistryCarrier registr
 `freshUnique`. -/
 theorem mem_collisionMoves_of_pendingFresh {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {ctx : Ctx Sig}
-    {next : Supply} {sub : Bool} (hs : registry.theory.constructorStructural = true)
+    {next : Supply} {sub tam : Bool} (hs : registry.theory.constructorStructural = true)
     {r : Sig.GTermPattern} {members : List (Sig.GTermPattern × TimeMetaId)}
     (hp : (r, members) ∈ pendingFresh registry ctx) :
-    Reduction.freshUnique r ∈ collisionMoves registry ctx next sub := by
+    Reduction.freshUnique r ∈ collisionMoves registry ctx next sub tam := by
   unfold collisionMoves
   simp only [List.mem_append]
   refine .inl (.inl (.inl (.inl (.inl (.inl (List.mem_flatMap.mpr ⟨_, hp, ?_⟩))))))
@@ -284,11 +284,11 @@ theorem members_of_pendingFresh {registry : GRuleRegistry Sig} [RegistryCarrier 
 definitions. -/
 theorem mem_collisionMoves_of_pendingFresh_modulo {registry : GRuleRegistry Sig}
     [RegistryCarrier registry]
-    {ctx : Ctx Sig} {next : Supply} {sub : Bool}
+    {ctx : Ctx Sig} {next : Supply} {sub tam : Bool}
     (hs : registry.theory.constructorStructural = false)
     {r p : Sig.GTermPattern} {u : TimeMetaId} {rest : List (Sig.GTermPattern × TimeMetaId)}
     (hp : (r, (p, u) :: rest) ∈ pendingFresh registry ctx) :
-    Reduction.freshUnique p ∈ collisionMoves registry ctx next sub := by
+    Reduction.freshUnique p ∈ collisionMoves registry ctx next sub tam := by
   unfold collisionMoves
   simp only [List.mem_append]
   refine .inl (.inl (.inl (.inl (.inl (.inl (List.mem_flatMap.mpr ⟨_, hp, ?_⟩))))))
@@ -367,8 +367,9 @@ theorem mem_pendingGenerated {registry : GRuleRegistry Sig} [RegistryCarrier reg
 collision moves. -/
 theorem mem_collisionMoves_of_pendingGenerated {registry : GRuleRegistry Sig}
     [RegistryCarrier registry] {ctx : Ctx Sig}
-    {next : Supply} {sub : Bool} {r : Sig.GTermPattern} (hp : r ∈ pendingGenerated registry ctx) :
-    Reduction.freshUnique r ∈ collisionMoves registry ctx next sub := by
+    {next : Supply} {sub tam : Bool} {r : Sig.GTermPattern}
+    (hp : r ∈ pendingGenerated registry ctx) :
+    Reduction.freshUnique r ∈ collisionMoves registry ctx next sub tam := by
   unfold collisionMoves
   simp only [List.mem_append]
   exact .inl (.inr (List.mem_map.mpr ⟨r, hp, rfl⟩))
