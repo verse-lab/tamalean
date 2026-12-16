@@ -697,7 +697,7 @@ with `certify_all_traces` or by hand from `refute_enter`, which enters it there.
 -/
 #guard_msgs in
 -- A lemma on `KU`: stated explicitly against the registry's attacker, which this report is about.
--- `tamarinProperty` refuses it, and stated against the textbook attacker the tactics refuse it
+-- Stated against the textbook attacker, the tactics refuse it
 -- before any search (`Tamalean/Test/Textbook/Tactics.lean`).
 example : ModuloTheory.Holds registry
     (tamarinFormula All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j) := by

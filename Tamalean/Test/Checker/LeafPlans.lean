@@ -142,9 +142,9 @@ elab "close_as_judged_closed" : tactic =>
 
 /-- error: reported: the search's judgement and Lean's automation disagree -/
 #guard_msgs in
-example : tamarinProperty
+example : model.Holds (tamarinFormula
     All a b c d n #i #j.
-      Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+      Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
   refute_enter
   close_as_judged_closed
 

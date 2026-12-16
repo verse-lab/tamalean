@@ -77,7 +77,8 @@ example : model.Holds (.exT ⟨0⟩ (.action (.ProtoAction .Accept [.metaVar ⟨
 theorem auth : Lemmas.auth := by certify
 
 theorem auth_unrestricted :
-    ¬ tamarinProperty All m #i. Accept(m) @ #i ==> Ex #s. Sent(m) @ #s & #s < #i := by
+    ¬ ModuloTheory.Holds registry.textbook
+      (tamarinFormula All m #i. Accept(m) @ #i ==> Ex #s. Sent(m) @ #s & #s < #i) := by
   certify
 
 theorem auth_every_trace : Lemmas.auth := by certify_all_traces
@@ -85,13 +86,15 @@ theorem auth_every_trace : Lemmas.auth := by certify_all_traces
 theorem one_gen : Lemmas.one_gen := by certify
 
 theorem one_gen_unrestricted :
-    ¬ tamarinProperty All a b #i #j. Gen(a) @ #i & Gen(b) @ #j ==> #i = #j := by
+    ¬ ModuloTheory.Holds registry.textbook
+      (tamarinFormula All a b #i #j. Gen(a) @ #i & Gen(b) @ #j ==> #i = #j) := by
   certify
 
 theorem pong_first : Lemmas.pong_first := by certify
 
 theorem pong_first_unrestricted :
-    ¬ tamarinProperty All x #i. Ping(x) @ #i ==> Ex #j. Pong(x) @ #j := by
+    ¬ ModuloTheory.Holds registry.textbook
+      (tamarinFormula All x #i. Ping(x) @ #i ==> Ex #j. Pong(x) @ #j) := by
   certify
 
 theorem accepted : Lemmas.accepted := by certify

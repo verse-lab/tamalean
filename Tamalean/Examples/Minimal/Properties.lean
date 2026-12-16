@@ -25,19 +25,19 @@ open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK
 /-- Nonce secrecy with the weaker escape: learning a secret nonce is permitted only when some
 `Reveal(X)` occurred. -/
 def nonceSecrecyWoHonestyProperty : Prop :=
-  tamarinProperty
+  model.Holds (tamarinFormula
     All A B s #i.
     Secret(A, B, s) @ #i
       ==> not (Ex #j. K(s) @ #j)
-        | (Ex X #r. Reveal(X) @ #r)
+        | (Ex X #r. Reveal(X) @ #r))
 
 /-- `minimal.spthy`'s `nonce_secrecy`: the escape additionally requires the revealed agent to
 be `Honest` at the secret event. -/
 def nonceSecrecyProperty : Prop :=
-  tamarinProperty
+  model.Holds (tamarinFormula
     All A B s #i.
     Secret(A, B, s) @ #i
       ==> not (Ex #j. K(s) @ #j)
-        | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i)
+        | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i))
 
 end Tamalean.Examples.Minimal.Properties

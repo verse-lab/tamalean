@@ -10,8 +10,8 @@ Every lemma of `minimal.spthy` that holds, proved by `certify`, with the model's
 (`CertifiedProofs.lean`).  The all-traces lemmas are proved by a plan the search finds and the
 kernel checks; `executable`, an exists-trace lemma, by a trace `certify` builds from a leaf of
 its search, which the kernel checks too.  Every statement is the model's, against the textbook
-attacker, which applies destructors too, and modulo the model's equations: `tamarinProperty` is
-`model.Holds` (the model has no restrictions), and `executable` is `model.Sat`.
+attacker, which applies destructors too, and modulo the model's equations: the all-traces lemmas are
+`model.Holds`, and `executable` is `model.Sat`.
 
 * **`executable`** (`exists-trace "Ex #i. Finish() @ i"`) — by the 17-step happy path.
 * **`nonce_secrecy`** —
@@ -48,39 +48,39 @@ theorem nonce_secrecy : nonceSecrecyProperty :=
 
 /-- `minimal.spthy`'s `noninjective_agreement_A`. -/
 theorem noninjective_agreement_A :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B t #i.
         Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
           ==> (Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
-            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) :=
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i)) :=
   CertifiedProofs.noninjective_agreement_A
 
 /-- `minimal.spthy`'s `runningImpliesFreshLemma`. -/
 theorem runningImpliesFresh :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All S1 S2 I R n #i.
         Running(S1, S2, ⟨⟨I, R⟩, n⟩) @ #i
           ==> (Ex #j. Fresh(n) @ #j)
-            | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i) :=
+            | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i)) :=
   CertifiedProofs.running_implies_fresh_full
 
 /-- `minimal.spthy`'s `injective_agreement_A`. -/
 theorem injective_agreement_A :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B t #i.
         Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
           ==> ((Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
                 & (All #ii. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #ii ==> #i = #ii))
-            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) :=
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i)) :=
   CertifiedProofs.injective_agreement_A
 
 /-- `minimal.spthy`'s `noninjective_agreement_B`. -/
 theorem noninjective_agreement_B :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B t #i.
         Commit("R", "I", ⟨⟨A, B⟩, t⟩) @ #i
           ==> (Ex #j. Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j)
-            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) :=
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i)) :=
   CertifiedProofs.noninjective_agreement_B
 
 end Tamalean.Examples.Minimal.SpthyLemmas

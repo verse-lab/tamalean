@@ -41,7 +41,7 @@ Soundness never depends on which criteria a model declares.
 The three readings of a trace formula, each over its own set of traces (the *layers*):
 
 1. **every trace, modulo the equations**: `ModuloTheory.Holds registry φ` (`TraceFormula.HoldsE`),
-   over `E`-classes, with no normalizer in the statement.  A lemma written with `tamarinProperty`
+   over `E`-classes, with no normalizer in the statement.  A lemma written with `tamarinFormula`
    or read from a `.spthy` file states this of the model's textbook registry, whose attacker
    applies every function symbol, and a bridge of its own takes it to the registry
    (`Tamalean/Core/Textbook/Layers.lean`).

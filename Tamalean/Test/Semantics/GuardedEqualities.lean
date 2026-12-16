@@ -365,7 +365,8 @@ example : ((NNFFormula.or (.or (.atom false (.action (.ProtoAction .Secret [mv 0
   decide
 
 theorem secret_step_honest :
-    tamarinProperty All A B s #i #j. Secret(A, B, s) @ #i & #j = #i ==> Honest(A) @ #j := by
+    model.Holds
+      (tamarinFormula All A B s #i #j. Secret(A, B, s) @ #i & #j = #i ==> Honest(A) @ #j) := by
   certify
 
 set_option maxHeartbeats 1000000 in
@@ -408,8 +409,8 @@ example : ModuloTheory.Sat registry stepUnrevealed := step_unrevealed_exists
 
 /-- A time point bound further out counts as guarded: `#j`, guarded here by its action too. -/
 theorem secret_honest_later :
-    tamarinProperty
-      All A B s #i. Secret(A, B, s) @ #i ==> Ex #j. #j = #i & Honest(A) @ #j := by
+    model.Holds (tamarinFormula
+      All A B s #i. Secret(A, B, s) @ #i ==> Ex #j. #j = #i & Honest(A) @ #j) := by
   certify
 
 /-- The same with `#j` guarded by its equality with `#i`, bound further out, alone.  The search
@@ -422,8 +423,8 @@ example : (tamarinFormula
     TraceFormula S).bridgeableB = true := by decide
 
 theorem secret_honest_all_eq :
-    tamarinProperty
-      All A B s #i. Secret(A, B, s) @ #i ==> (All #j. #j = #i ==> Honest(A) @ #j) := by
+    model.Holds (tamarinFormula
+      All A B s #i. Secret(A, B, s) @ #i ==> (All #j. #j = #i ==> Honest(A) @ #j)) := by
   certify
 
 set_option tamalean.certifyStats true in
@@ -434,14 +435,15 @@ info: certify: census: openExistsFormula 1, solveAction 1, substituteSlot 1; 0 s
 -/
 #guard_msgs in
 example :
-    tamarinProperty
-      All A B s #i. Secret(A, B, s) @ #i ==> (All #j. #j = #i ==> Honest(A) @ #j) := by
+    model.Holds (tamarinFormula
+      All A B s #i. Secret(A, B, s) @ #i ==> (All #j. #j = #i ==> Honest(A) @ #j)) := by
   certify
 
 /-- The order of the guard's atoms does not matter between actions and equalities: the actions
 are read first. -/
 theorem secret_step_honest_eq_first :
-    tamarinProperty All A B s #i #j. #j = #i & Secret(A, B, s) @ #i ==> Honest(A) @ #j := by
+    model.Holds
+      (tamarinFormula All A B s #i #j. #j = #i & Secret(A, B, s) @ #i ==> Honest(A) @ #j) := by
   certify
 
 /-- A chain of equalities, in an order that reads each after the time point it rests on. -/
@@ -725,27 +727,29 @@ attack trace (2 steps; ~n is a fresh name, $c a public name):
   1. RA: [Fr(~0)] --[Act(~0)]-> []
 -/
 #guard_msgs in
-example : tamarinProperty All a #i #j. Act(a) @ #i & #j = #i ==> Other(a) @ #j := by
+example : model.Holds (tamarinFormula All a #i #j. Act(a) @ #i & #j = #i ==> Other(a) @ #j) := by
   certify
 
 theorem act_other :
-    ¬ (tamarinProperty All a #i #j. Act(a) @ #i & #j = #i ==> Other(a) @ #j) := by
+    ¬ model.Holds (tamarinFormula All a #i #j. Act(a) @ #i & #j = #i ==> Other(a) @ #j) := by
   certify
 
 /-- `#j` bound before `#i`: the equality guards `#j` through `#i`, which `Act` guards. -/
 theorem act_other_reversed :
-    ¬ (tamarinProperty All a #j #i. Act(a) @ #i & #j = #i ==> Other(a) @ #j) := by
+    ¬ model.Holds (tamarinFormula All a #j #i. Act(a) @ #i & #j = #i ==> Other(a) @ #j) := by
   certify
 
 /-- A chain of equalities. -/
 theorem act_other_chain :
-    ¬ (tamarinProperty All a #i #j #k. Act(a) @ #i & #j = #i & #k = #j ==> Other(a) @ #k) := by
+    ¬ model.Holds
+      (tamarinFormula All a #i #j #k. Act(a) @ #i & #j = #i & #k = #j ==> Other(a) @ #k) := by
   certify
 
 /-- A universal that the solved leaf keeps, and that only an equality guards: the negation has
 `∀ #j. ¬(#j = #i) ∨ Act(a) @ #j`, which the trace built from the leaf must satisfy. -/
 theorem act_not_act :
-    ¬ (tamarinProperty All a #i. Act(a) @ #i ==> (Ex #j. #j = #i & not (Act(a) @ #j))) := by
+    ¬ model.Holds
+      (tamarinFormula All a #i. Act(a) @ #i ==> (Ex #j. #j = #i & not (Act(a) @ #j))) := by
   certify
 
 /--
@@ -790,36 +794,37 @@ attack trace (2 steps; ~n is a fresh name, $c a public name):
   1. RA: [Fr(~0)] --[Act(~0)]-> []
 -/
 #guard_msgs in
-example : tamarinProperty All x y #i. Act(y) @ #i & x = y ==> Other(x) @ #i := by
+example : model.Holds (tamarinFormula All x y #i. Act(y) @ #i & x = y ==> Other(x) @ #i) := by
   certify
 
 theorem act_other_msg_later :
-    ¬ (tamarinProperty All x y #i. Act(y) @ #i & x = y ==> Other(x) @ #i) := by
+    ¬ model.Holds (tamarinFormula All x y #i. Act(y) @ #i & x = y ==> Other(x) @ #i) := by
   certify
 
 theorem act_other_msg :
-    ¬ (tamarinProperty All y x #i. Act(y) @ #i & x = y ==> Other(x) @ #i) := by
+    ¬ model.Holds (tamarinFormula All y x #i. Act(y) @ #i & x = y ==> Other(x) @ #i) := by
   certify
 
 /-- A chain of equalities, bound in reverse, and the other orientation. -/
 theorem act_other_msg_chain :
-    ¬ (tamarinProperty All x z y #i. Act(y) @ #i & z = y & x = z ==> Other(x) @ #i) := by
+    ¬ model.Holds (tamarinFormula All x z y #i. Act(y) @ #i & z = y & x = z ==> Other(x) @ #i) := by
   certify
 
 theorem act_other_msg_reversed :
-    ¬ (tamarinProperty All x y #i. Act(y) @ #i & y = x ==> Other(x) @ #i) := by
+    ¬ model.Holds (tamarinFormula All x y #i. Act(y) @ #i & y = x ==> Other(x) @ #i) := by
   certify
 
 /-- Through a pair: `x`'s candidates are `⟨y, y⟩` at each value `Act` admits for `y`. -/
 theorem act_other_msg_pair :
-    ¬ (tamarinProperty All x y #i. Act(y) @ #i & x = ⟨y, y⟩ ==> Other(x) @ #i) := by
+    ¬ model.Holds (tamarinFormula All x y #i. Act(y) @ #i & x = ⟨y, y⟩ ==> Other(x) @ #i) := by
   certify
 
 /-- A universal that the solved leaf keeps, and that only an equality with a variable bound after
 it guards: the negation has `∀ y b #j. ¬ Other(b) @ #j ∨ y ≠ b`, which the trace built from the
 leaf must satisfy (`TraceEval.negGuards`). -/
 theorem act_other_exists :
-    ¬ (tamarinProperty All a #i. Act(a) @ #i ==> (Ex y b #j. Other(b) @ #j & y = b)) := by
+    ¬ model.Holds
+      (tamarinFormula All a #i. Act(a) @ #i ==> (Ex y b #j. Other(b) @ #j & y = b)) := by
   certify
 
 /--
@@ -844,7 +849,7 @@ decides them (`SeedScope.guardedExistentials`, in `Tamalean/Core/Search/Complete
 This lemma, `All a #i. Act(a) @ #i ==> not (Ex y. not (Other(y) @ #i))`, which Tamarin's
 wellformedness check rejects as unguarded, has no guard for `y`: its one leaf is solved and keeps
 `∃y. ¬ Other(y) @ #i`, so the trace built from it is no attack, and the report says the leaf is
-outside the scope.  It is written with the constructors, since `tamarinProperty` rejects it as
+outside the scope.  It is written with the constructors, since `tamarinFormula` rejects it as
 Tamarin does. -/
 
 /--

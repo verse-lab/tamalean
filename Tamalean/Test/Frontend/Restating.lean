@@ -305,10 +305,10 @@ error: ../Spthy/spthy/err_exists_ku_restriction.spthy:6:7: tamarin_theory_file: 
 #guard_msgs in
 tamarin_theory_file "../Spthy/spthy/err_exists_ku_restriction.spthy"
 
-/-! ## `tamarinProperty`
+/-! ## `model.Holds`
 
-It states a lemma against the textbook attacker only, so it refuses one on `KU`, and says where such
-a lemma is stated; `KD` is no action. -/
+The model's statement is against the textbook attacker, so the tactics refuse one on `KU`, and say
+where such a lemma is stated; `KD` is no action. -/
 
 namespace Property
 
@@ -317,16 +317,18 @@ tamarin_theory_file "../Spthy/spthy/ku_all_traces.spthy" restating [once]
 open KUAllTraces
 
 /--
-error: tamarinProperty: the property mentions `KU`, the attacker's knowledge as Tamarin's solver splits it, which Tamarin evaluates over its normal dependency graphs, and `tamarinProperty` states a lemma against the textbook attacker only.  State it with the formula from `tamarinFormula`, over the model's non-redundant traces, Tamarin's reading (`ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`), or over every trace of the registry's attacker (`ModuloTheory.Holds registry (tamarinFormula …)`)
+error: certify: this lemma is stated against the textbook attacker (`registry.textbook`), and the bridge to the split attacker's traces, where `certify` works, does not apply to it: its formula mentions `KU`.
+State the lemma below the textbook attacker: over the split attacker's non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where a lemma on `KU` belongs, or over every trace of the split attacker (`TraceFormula.Holds registry φ`), and prove it there with `certify_all_traces`.
 -/
 #guard_msgs in
-#check tamarinProperty All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j
+example : model.Holds (tamarinFormula All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j) := by
+  certify
 
 /--
 error: `KD` is no action: no rule logs it, as in Tamarin, so `KD(t) @ #i` holds at no position; write the formula without it
 -/
 #guard_msgs in
-#check tamarinProperty All x #i #j. Sec(x) @ #i & KD(x) @ #j ==> #i = #j
+example : Prop := model.Holds (tamarinFormula All x #i #j. Sec(x) @ #i & KD(x) @ #j ==> #i = #j)
 
 /-- Written out, the formula from `tamarinFormula` is the lemma the reader restates. -/
 example : Lemmas.once = ModuloTheory.Holds registry

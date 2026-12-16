@@ -90,8 +90,8 @@ info: Applicable steps:
   [apply] origin Reveal 1 -- the step that emitted Reveal(?0) — splits this goal into 2
 -/
 #guard_msgs in
-example : tamarinProperty
-    All a #i. Reveal(a) @ #i ==> All #j. Reveal(a) @ #j ==> ((#i = #j | #i < #j) | #j < #i) := by
+example : model.Holds (tamarinFormula
+    All a #i. Reveal(a) @ #i ==> All #j. Reveal(a) @ #j ==> ((#i = #j | #i < #j) | #j < #i)) := by
   refute_enter
   steps?
   chase

@@ -24,7 +24,7 @@ re-derives and checks every step with `checkPlanR`.  A plan is untrusted data, s
 a wrong one cannot yield a theorem, only a failure.
 
 The lemmas are stated against the textbook attacker, which applies every function symbol,
-destructors included (`tamarinProperty`: the model's statement `model.Holds φ`).  `certify` takes
+destructors included (the model's statement `model.Holds φ`).  `certify` takes
 it through the model's bridge to `ModuloTheory.Holds registry.textbook φ`, searches and checks
 over the non-redundant traces of the registry's attacker, and takes a lemma there through the
 bridge from the textbook attacker to them (`TextbookAttacker.holds_iff`, then from every trace to
@@ -62,54 +62,54 @@ open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty nonceSecrecyWoHo
 /-- Reachability: a `Running` claim implies the protocol's `Fresh` action for the nonce,
 which the initiator logs when it draws the nonce. -/
 theorem running_implies_fresh :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All I R n #i.
-      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j) := by
   certify
 
 /-- Freshness collision: two registrations of the same nonce are the same step. -/
 theorem register_fresh_unique :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All a b c d n #i #j.
-        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
   certify
 
 /-- **Injective agreement (initiator)** — agreement plus commit uniqueness. -/
 theorem injective_agreement_A :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B t #i.
         Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
           ==> ((Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
                 & (All #ii. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #ii ==> #i = #ii))
-            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i)) := by
   certify
 
 /-- **Non-injective agreement (initiator).** -/
 theorem noninjective_agreement_A :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B t #i.
         Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
           ==> (Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
-            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i)) := by
   certify
 
 /-- **Non-injective agreement (responder).** -/
 theorem noninjective_agreement_B :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B t #i.
         Commit("R", "I", ⟨⟨A, B⟩, t⟩) @ #i
           ==> (Ex #j. Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j)
-            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i)) := by
   certify
 
 /-- `runningImpliesFreshLemma` in `minimal.spthy`'s full form: any roles, and the compromise
 escape. -/
 theorem running_implies_fresh_full :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All S1 S2 I R n #i.
         Running(S1, S2, ⟨⟨I, R⟩, n⟩) @ #i
           ==> (Ex #j. Fresh(n) @ #j)
-            | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i) := by
+            | (Ex X #r. Reveal(X) @ #r & Honest(X) @ #i)) := by
   certify
 
 /-- Commit uniqueness in Tamarin's native injective shape: the consequent is itself a
@@ -117,10 +117,10 @@ universal, `All #ii. Commit(…) @ #ii ==> #i = #ii`.  Entering the goal introdu
 outer binders and the antecedent only; the nested universal stays part of the consequent
 that the plan refutes. -/
 theorem commit_injective_forall :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All I R n #i.
         Commit("I", "R", ⟨⟨I, R⟩, n⟩) @ #i
-          ==> All #ii. Commit("I", "R", ⟨⟨I, R⟩, n⟩) @ #ii ==> #i = #ii := by
+          ==> All #ii. Commit("I", "R", ⟨⟨I, R⟩, n⟩) @ #ii ==> #i = #ii) := by
   certify
 
 /-- **Ordering**: a `Running` the commit agrees with happens before it.  The commit's `St_I_1`
@@ -128,10 +128,10 @@ producer consumes the same fresh nonce as the antecedent's `Running`, so the two
 (`freshUnique`), and the producer edge orders it before the commit: the negated `#j < #i` is
 refuted by the context's ordering (`orderClash`). -/
 theorem running_before_commit :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B t #i #j.
         Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j & Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
-          ==> #j < #i := by
+          ==> #j < #i) := by
   certify
 
 /-- The payload of a first-message ciphertext the attacker knows is an initiator's nonce, or

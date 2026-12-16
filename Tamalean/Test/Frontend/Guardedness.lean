@@ -33,7 +33,7 @@ open Tamalean.Core Tamalean.Test.Spthy.MinimalExample
 error: unguarded variable(s) #k in the subformula `Ex #k. #i < #k`: as in Tamarin (`formulaToGuarded`), a variable an `Ex` binds must occur in an action among the conjuncts of its body, and a timepoint an `All` binds in an action among the conjuncts of its antecedent, or be fixed by an equality among them whose other side is guarded
 -/
 #guard_msgs in
-example : Prop := tamarinProperty All a b s #i. Secret(a, b, s) @ #i ==> Ex #k. #i < #k
+example : Prop := model.Holds (tamarinFormula All a b s #i. Secret(a, b, s) @ #i ==> Ex #k. #i < #k)
 
 -- A message variable of the consequent under a negation.
 /--
@@ -41,7 +41,7 @@ error: unguarded variable(s) y in the subformula `Ex y. not (Reveal(y) @ #i)`: a
 -/
 #guard_msgs in
 example : Prop :=
-  tamarinProperty All a #i. Reveal(a) @ #i ==> not (Ex y. not (Reveal(y) @ #i))
+  model.Holds (tamarinFormula All a #i. Reveal(a) @ #i ==> not (Ex y. not (Reveal(y) @ #i)))
 
 -- A universal of the consequent whose antecedent is an ordering.
 /--
@@ -49,7 +49,7 @@ error: unguarded variable(s) #k in the subformula `All #k. #k < #i ==> Reveal(a)
 -/
 #guard_msgs in
 example : Prop :=
-  tamarinProperty All a #i. Reveal(a) @ #i ==> (All #k. #k < #i ==> Reveal(a) @ #k)
+  model.Holds (tamarinFormula All a #i. Reveal(a) @ #i ==> (All #k. #k < #i ==> Reveal(a) @ #k))
 
 -- A quantifier nested in a guarded one.
 /--
@@ -57,7 +57,8 @@ error: unguarded variable(s) #l in the subformula `Ex #l. #l < #k`: as in Tamari
 -/
 #guard_msgs in
 example : Prop :=
-  tamarinProperty All a #i. Reveal(a) @ #i ==> (All #k. Honest(a) @ #k ==> (Ex #l. #l < #k))
+  model.Holds
+    (tamarinFormula All a #i. Reveal(a) @ #i ==> (All #k. Honest(a) @ #k ==> (Ex #l. #l < #k)))
 
 -- Guarded quantifiers elaborate: an `Ex` block over several quantifiers and parentheses, as
 -- Tamarin opens it, whose equality guards `x` from the guarded side `s`; and a guarded `All`.

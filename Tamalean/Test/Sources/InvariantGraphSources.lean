@@ -117,7 +117,8 @@ example : registry_headTable.map (fun e => (e.target.head?, e.sites.map (·.1.ru
 example : registry_exposureTable = ExposureLaw.table := rfl
 
 /-- With it `certify_all_traces` proves, over every trace, that a key is created once. -/
-example : tamarinProperty All k #i #j. Create(k) @ #i & Create(k) @ #j ==> #i = #j := by
+example : model.Holds
+    (tamarinFormula All k #i #j. Create(k) @ #i & Create(k) @ #j ==> #i = #j) := by
   certify_all_traces
 
 /-- The same context with the name sorted fresh, as the `fr` node of the step that takes it brings

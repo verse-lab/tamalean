@@ -105,12 +105,12 @@ theorem nonce_secrecy_guided : nonceSecrecyProperty := by
 
 /-- **Automatic**: agreement plus commit uniqueness, in one tactic. -/
 theorem injective_agreement_A_auto :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B t #i.
         Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
           ==> ((Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
                 & (All #ii. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #ii ==> #i = #ii))
-            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i)) := by
   certify
 
 /-- **Guided**: the negated consequent splits into "no `Running` witness" and "a second
@@ -119,12 +119,12 @@ finisher); the uniqueness branch opens the second `Commit` and `saturate` collid
 two commits through the certified linear lineage `St_I_1 ← Fr n` — the `chainUnique`
 close, fueled and kernel-checked. -/
 theorem injective_agreement_A_guided :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B t #i.
         Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
           ==> ((Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
                 & (All #ii. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #ii ==> #i = #ii))
-            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i)) := by
   refute_enter
   chase  -- decompose the negated consequent's conjunction
   chase  -- split `¬witness ∨ ¬unique`

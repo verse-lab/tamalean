@@ -43,7 +43,7 @@ hand) is closed in Lean's context.
 
 ## Basic tactics (one reduction ↦ one tactic)
 
-* `refute_enter [using S]` — reflect a `tamarinProperty` goal into its seed
+* `refute_enter [using S]` — reflect a `model.Holds φ` goal into its seed
   constraint context and hand it back as `⊢ CtxRealized registry dt ctx → False`
   (`handPlanCore`, with the plan of one leaf).
   The goal is entered over non-redundant traces, with `hnonredundant` in scope, which every
@@ -4224,7 +4224,7 @@ def rawOf (s? : Option (TSyntax `term)) : Option Syntax := s?.map (·.raw)
 
 def fuelOf (fuel? : Option (TSyntax `num)) : Nat := (fuel?.map (·.getNat)).getD 26
 
-/-- `refute_enter [all_traces] [by_induction] [using S]` — reflect a `tamarinProperty` goal, or a
+/-- `refute_enter [all_traces] [by_induction] [using S]` — reflect a `model.Holds φ` goal, or a
 statement over non-redundant traces, into its seed constraint context, in normal form
 (`Ctx.toNormal`), leaving the goal `CtxRealized registry dt ctx → False` for the step tactics,
 over non-redundant traces (`hnonredundant` is in scope).  A lemma over every trace that the bridge
@@ -4238,7 +4238,7 @@ judges closed closed at once. -/
 syntax (name := refuteEnterStx)
   "refute_enter" (&" all_traces")? (&" by_induction")? (" using " term)? : tactic
 
-/-- `check plan [using S]` — prove a `tamarinProperty` goal, or a statement over non-redundant
+/-- `check plan [using S]` — prove a `model.Holds φ` goal, or a statement over non-redundant
 traces, by the plan `plan` (a `Plan`, whose reductions may omit the cases the search's syntactic
 closer closes at once): the plan gets an explicit leaf for every case, the kernel checks it with
 `checkLeafPlan`, and every leaf, which the search must judge closed, is closed by the reflected
@@ -4300,7 +4300,7 @@ by the reflected closer of the search's test that closes it, on the constraints 
 a leaf only a test of a theory with a table of variants or a group closes is closed in Lean's
 context, by `omega` and `grind` with the theory's lemma set.  A lemma
 stated over every trace is taken there through the bridge, and one stated against the textbook
-attacker (a `tamarinProperty`) through the bridge to the registry's attacker first.  Where
+attacker (`model.Holds φ`) through the bridge to the registry's attacker first.  Where
 the bridge does not apply (the formula mentions `KU`, has a time point that no action or
 equality with a guarded time point guards, or is not closed), `certify` refuses the goal at once: state the lemma over non-redundant traces
 (`ModuloTheory.HoldsNonRedundant registry φ`), or prove it over every trace with

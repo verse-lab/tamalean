@@ -297,39 +297,39 @@ example : TraceFormula S := tamarinFormula All x #i #j. Reveal(x) @ #i & #j < #i
 
 /-- Two registrations of one key are of the same pair of agents. -/
 theorem register_same_agents :
-    tamarinProperty
-      All a b c d k #i #j. Register(a, b, k) @ #i & Register(c, d, k) @ #j ==> a = c & b = d := by
+    model.Holds (tamarinFormula
+      All a b c d k #i #j. Register(a, b, k) @ #i & Register(c, d, k) @ #j ==> a = c & b = d) := by
   certify
 
 /-- Registrations of different agents never share a key: negated equalities on both sides. -/
 theorem register_distinct_keys :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All a b c d k l #i #j.
-        Register(a, b, k) @ #i & Register(c, d, l) @ #j & not (a = c) ==> not (k = l) := by
+        Register(a, b, k) @ #i & Register(c, d, l) @ #j & not (a = c) ==> not (k = l)) := by
   certify
 
 /-! ## Equalities in the antecedent -/
 
 /-- A filter: the two keys are equal, so the registrations are one step. -/
 theorem register_unique_eq :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All a b c d k l #i #j.
-        Register(a, b, k) @ #i & Register(c, d, l) @ #j & k = l ==> #i = #j := by
+        Register(a, b, k) @ #i & Register(c, d, l) @ #j & k = l ==> #i = #j) := by
   certify
 
 /-- An equality of structured terms, decomposed into its parts. -/
 theorem running_unique_eq :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All I R n J S m #i #j.
         Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i & Running("R", "I", ⟨⟨J, S⟩, m⟩) @ #j
-          & ⟨⟨I, R⟩, n⟩ = ⟨⟨J, S⟩, m⟩ ==> #i = #j := by
+          & ⟨⟨I, R⟩, n⟩ = ⟨⟨J, S⟩, m⟩ ==> #i = #j) := by
   certify
 
 /-- Destructuring: the equality names the parts of the claim's data, which occur in no
 action. -/
 theorem running_implies_fresh_eq :
-    tamarinProperty
-      All t I R n #i. Running("R", "I", t) @ #i & t = ⟨⟨I, R⟩, n⟩ ==> Ex #j. Fresh(n) @ #j := by
+    model.Holds (tamarinFormula
+      All t I R n #i. Running("R", "I", t) @ #i & t = ⟨⟨I, R⟩, n⟩ ==> Ex #j. Fresh(n) @ #j) := by
   certify
 
 /-- A timepoint equality, solved by substitution: the step of a secret claims both agents
@@ -338,21 +338,23 @@ accepts that, as Tamarin does, and so do the bridges (`TraceFormula.bridgeableB`
 the textbook attacker and the one to non-redundant traces, which guard time points as Tamarin does
 (`Tamalean.Test.Semantics.GuardedEqualities`). -/
 theorem secret_step_honest :
-    tamarinProperty All A B s #i #j. Secret(A, B, s) @ #i & #j = #i ==> Honest(A) @ #j := by
+    model.Holds
+      (tamarinFormula All A B s #i #j. Secret(A, B, s) @ #i & #j = #i ==> Honest(A) @ #j) := by
   certify
 
 /-- `certify_all_traces` takes it too, through the bridge from the textbook attacker, which guards
 its time points as the bridge to non-redundant traces does. -/
 example :
-    tamarinProperty All A B s #i #j. Secret(A, B, s) @ #i & #j = #i ==> Honest(A) @ #j := by
+    model.Holds
+      (tamarinFormula All A B s #i #j. Secret(A, B, s) @ #i & #j = #i ==> Honest(A) @ #j) := by
   certify_all_traces
 
 /-- Two `Running` claims of one step are one claim. -/
 theorem running_same_step :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All I R n m #i #j.
         Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i & Running("R", "I", ⟨⟨I, R⟩, m⟩) @ #j & #i = #j
-          ==> n = m := by
+          ==> n = m) := by
   certify
 
 /-! ## Reuse -/
@@ -376,8 +378,8 @@ def secrecyKUEq : ReusableLemma registry :=
 filter holds.  (Without it the search proves the corollary too, with the model's source tables:
 `Tamalean.Test.Reuse.Lemmas.leak_needs_reveal_raw`.) -/
 theorem leak_needs_reveal_eq :
-    tamarinProperty
-      All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
+    model.Holds (tamarinFormula
+      All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r) := by
   certify with [secrecyKUEq]
 
 /-- Nonce secrecy from the same lemma. -/
@@ -388,8 +390,8 @@ theorem nonce_secrecy_by_eq_reuse : nonceSecrecyProperty := by
 /-- `running_implies_fresh` from `running_implies_fresh_eq`: the guard's equality binds `I`,
 `R`, `n` by matching `⟨⟨I, R⟩, n⟩` against the claim's data. -/
 theorem running_implies_fresh_by_eq_reuse :
-    tamarinProperty
-      All I R n #i. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
+    model.Holds (tamarinFormula
+      All I R n #i. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j) := by
   certify with [ReusableLemma.ofTextbook
     ((model_holds_iff (by decide +kernel)).mp
       running_implies_fresh_eq)]

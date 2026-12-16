@@ -104,13 +104,13 @@ are, so it is in no `NAME.Lemmas.l.reused` list and has none.  An exists-trace o
 under a restriction on `KU`, since its layer is explicit.  A restriction is read as written, one on `KU` included; one
 on `KD` is read with `F` in place of its atoms, as for any action no rule has (below).
 
-`φ'` is the formula as a `TraceFormula`, numbered as `tamarinProperty` numbers it: the binders
+`φ'` is the formula as a `TraceFormula`, numbered as `tamarinFormula` numbers it: the binders
 of a quantifier block take the next free message and timepoint identifiers (counted separately,
 from `0`, and inherited by the subformulas below the block); action atoms are
 `TraceFormula.action`, `#i < #j` is `tLt`, `#i = #j` is `tEq`, `t = u` is `mEq`.  For a lemma the
-`tamarinProperty` grammar can state, the two statements are logically equivalent, but they need
+`tamarinFormula` grammar can state, the two statements are logically equivalent, but they need
 not be the same term: the reader nests `&` and `|` to the left, as Tamarin does, and keeps the
-binders of a block in their order, while `tamarinProperty` nests them to the right and binds the
+binders of a block in their order, while `tamarinFormula` nests them to the right and binds the
 message variables of its prefix before its timepoints.
 
 ## What is read
@@ -1617,8 +1617,8 @@ structure FmlOpts where
 /-- The `TraceFormula` term of a lemma formula.  `nv`/`nt` are the next free message and
 timepoint identifiers: a quantifier block gives its binders the next ones, in order, and the
 formulas below it continue from there; the two sides of a connective start from the same
-values.  This is `tamarinProperty`'s numbering; the term may still differ from
-`tamarinProperty`'s in how `&` and `|` nest and in the order of a block's binders (see the module
+values.  This is `tamarinFormula`'s numbering; the term may still differ from
+`tamarinFormula`'s in how `&` and `|` nest and in the order of a block's binders (see the module
 documentation). -/
 partial def genFml (o : FmlOpts) (env : Env) (nv nt : Nat) : Fml → GenM String
   | .tt => return "TraceFormula.tt"
@@ -2041,7 +2041,7 @@ def elabTheoryFileCore (stx : Syntax) : CommandElabM Unit := do
           let check ← if kd then genFml { placeholder := true } {} 0 0 l.formula else pure φ
           let (kind, allTraces) := if l.existsTrace then ("exists-trace", false)
             else ("all-traces", true)
-          -- against the textbook attacker, as `tamarinProperty` states a lemma, or, for a lemma on
+          -- against the textbook attacker, as the model's statement, or, for a lemma on
           -- `KU` or `KD`, on the layer its clause names; under the theory's restrictions, if it
           -- has any
           let named := ["KU", "KD"].filter fun f => l.formula.actions.any (·.1 == f)

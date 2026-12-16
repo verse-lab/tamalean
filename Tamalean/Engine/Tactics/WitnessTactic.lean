@@ -23,7 +23,7 @@ and their named abbreviations, which it unfolds.  The witness `w : List (Witness
 lists the trace's steps: a rule (by its index in the registry, or by name through
 `Witness.ofNamed`) and the values of its parameters.
 
-The registry is any registry.  For a lemma the frontend states (a `tamarinProperty`, a lemma the
+The registry is any registry.  For a lemma the frontend states (a `model.Holds φ`, a lemma the
 `.spthy` reader read) it is the model's textbook registry, `registry.textbook`.  There the trace is
 one of the textbook attacker, or else one of the registry's split attacker (a witness written
 against the registry, `Witness.ofNamed registry …`), which the bridge one way takes to the textbook

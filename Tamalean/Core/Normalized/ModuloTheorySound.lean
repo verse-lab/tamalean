@@ -17,7 +17,7 @@ The frontend registers, for each model, its normalizer, its equations — the **
 builtin's equations and the model's own (`RTheory.withDestructors`) — and the proof that the one
 decides the other, so
 
-    theorem foo : tamarinProperty …
+    theorem foo : ModuloTheory.Holds registry.textbook (tamarinFormula …)
 
 states `TraceFormula.HoldsE rules (ModuloTheory.equations registry) φ` — a
 statement over `E`-classes in which no normalizer appears, with `rules` the rules of the model's

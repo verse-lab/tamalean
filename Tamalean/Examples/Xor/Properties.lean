@@ -26,7 +26,7 @@ One `def … : Prop` per `lemma` of `LAK06.spthy`, in source order, each the ups
 as written.  `Lemmas.lean` proves the first three, and the **negation** of the fourth, which
 Tamarin falsifies.
 
-The trace lemmas are `tamarinProperty`s, i.e. the model's statements
+The trace lemmas are the model's statements
 `model.Holds φ`: statements against the textbook
 attacker, which applies every function symbol, destructors included (here the two pair
 projections), and over equivalence classes modulo the model's equations (xor
@@ -113,8 +113,8 @@ modulo the model's equations. -/
 
 /-- `lemma helpingSecrecy[reuse]: "All k #i. Create(k)@i ==> not(Ex #j. K(k)@j)"`. -/
 @[expose] def helpingSecrecy : Prop :=
-  tamarinProperty
-    All k #i. Create(k) @ #i ==> not (Ex #j. K(k) @ #j)
+  model.Holds (tamarinFormula
+    All k #i. Create(k) @ #i ==> not (Ex #j. K(k) @ #j))
 
 /-- The formula of `lemma noninjectiveagreementTAG`, on which its proof runs
 (`AgreementTag.lean`). -/
@@ -134,9 +134,9 @@ abbrev noninjectiveagreementTAGFormula : TraceFormula protocolSig :=
 written upstream.  Tamarin **falsifies** it; `Lemmas.noninjectiveagreementREADER_falsified`
 proves its negation. -/
 @[expose] def noninjectiveagreementREADER : Prop :=
-  tamarinProperty
+  model.Holds (tamarinFormula
     All t #i.
       Commit(⟨"R", ⟨"T", t⟩⟩) @ #i
-        ==> (Ex #j. Running(⟨"R", ⟨"T", t⟩⟩) @ #j)
+        ==> (Ex #j. Running(⟨"R", ⟨"T", t⟩⟩) @ #j))
 
 end Tamalean.Examples.Xor.Properties

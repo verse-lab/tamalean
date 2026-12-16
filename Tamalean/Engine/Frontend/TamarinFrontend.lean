@@ -52,7 +52,7 @@ reason as a `TextbookDiagnostic` instance.  Then the model's bridges (`emitModel
 `model_holds_iff`, `model_sat_iff`), and last, it records the symbol tables of the registry and
 the facts every leaf over its criteria gets (`record_registry`), so that the tactics evaluate them
 once per model and not once per goal.  The model's lemmas are its statements, against the textbook
-attacker, by `tamarinProperty` and by the `.spthy` reader (`model.Holds φ`, `model.Sat φ`).  The
+attacker, written in Lean or read by the `.spthy` reader (`model.Holds φ`, `model.Sat φ`).  The
 tactics take them to the textbook registry through the model's bridges (`ModuloTheory.Holds
 registry.textbook φ`), and from there to the registry's attacker through the bridge from the
 textbook attacker, with these requirements.
@@ -3014,7 +3014,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
     else "GTheory.ofRTheory rtheory"
   emitCmd ("abbrev registry : GRuleRegistry protocolSig := " ++
     "Tamalean.Core.SplitAttacker.registry model")
-  -- What this model's theorems are about: the equations.  `tamarinProperty` states
+  -- What this model's theorems are about: the equations.  The model's bridges take a lemma to
   -- `ModuloTheory.Holds registry.textbook φ`, whose instance is this one's (the textbook registry
   -- has the registry's equations), so without it there is no statement.
   -- Beside them, the normalizer the prover uses, and the proof that it decides the equations.

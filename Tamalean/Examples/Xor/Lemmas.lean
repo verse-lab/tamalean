@@ -24,7 +24,7 @@ nilpotence, `Tamalean.Theories.Xor`), together with the model's two pair project
 | `noninjectiveagreementTAG`          | verified       | `noninjectiveagreementTAG`               |
 | `noninjectiveagreementREADER`       | **falsified**  | `noninjectiveagreementREADER_falsified`: its negation, by the attack trace |
 
-The trace lemmas are `tamarinProperty`s, i.e. statements **against the textbook attacker**, the
+The trace lemmas are statements **against the textbook attacker**, the
 attacker of the message deduction rules of Tamarin's publications, which applies every function
 symbol, destructors included, and **modulo the equations**, over equivalence classes and consulting
 no normalizer (`ModuloTheory.Holds LAK06.registry.textbook`).  Each is proved in the checker's

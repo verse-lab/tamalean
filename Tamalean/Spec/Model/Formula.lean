@@ -39,7 +39,7 @@ equality, the connectives (implication included), and quantifiers over sorted me
 and over time points.
 
 `mEq` is message equality: `eval` reads it syntactically; `TraceFormula.evalE`, the reading a
-`tamarinProperty` is stated in (`HoldsE`, over `E`-classes), as equality modulo the equations,
+lemma is stated in (`HoldsE`, over `E`-classes), as equality modulo the equations,
 as Tamarin reads `=` between messages. -/
 inductive TraceFormula (Sig : GProtocolSignature) where
   | tt | ff

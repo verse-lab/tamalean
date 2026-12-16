@@ -389,9 +389,9 @@ local instance (priority := high) declared : HasRedundancyCriteria registry := �
 /-- **A bridgeable lemma, refuted over the traces without equality checks**: the tactics cross the
 bridge for these criteria, whose elimination changes traces. -/
 theorem running_implies_fresh :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All I R n #i.
-      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j) := by
   refute_enter
   have _hn : criteria.NonRedundant _ := hnonredundant
   certify_leaf
@@ -399,9 +399,9 @@ theorem running_implies_fresh :
 /-- The same by `certify`, which crosses the same bridge and has its plan checked over the same
 traces. -/
 theorem running_implies_fresh_certify :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All I R n #i.
-      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j) := by
   certify
 
 /-- A hand-written statement over the traces without equality checks… -/

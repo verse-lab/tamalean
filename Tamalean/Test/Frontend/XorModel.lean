@@ -48,7 +48,7 @@ example : tag1Rule.params.length = 3 ∧ acceptreaderRule.params.length = 3 ∧
 
 /-! ## The statements are the modulo-`E` ones
 
-A `tamarinProperty` is the model's statement `model.Holds φ` (the model has no restrictions),
+A lemma is the model's statement `model.Holds φ`,
 against the textbook attacker, with `φ` the formula as written. -/
 
 example : Properties.helpingSecrecy = model.Holds

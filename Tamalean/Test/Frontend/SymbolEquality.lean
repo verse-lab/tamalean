@@ -58,12 +58,12 @@ info: certify: census: solveAction 3, substitute 3, decomposeFormula 2, freshUni
 -/
 #guard_msgs in
 example :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B t #i.
         Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
           ==> ((Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
                 & (All #ii. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #ii ==> #i = #ii))
-            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i)) := by
   certify
 
 end Tamalean.Test.Frontend.SymbolEquality

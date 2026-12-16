@@ -733,7 +733,7 @@ of no criteria (`checkLeafPlan_sound_all`), and takes a lemma over every trace o
 (`enterSeed` with `overEveryTrace`).
 
 A lemma stated against the **textbook attacker** (`ModuloTheory.Holds registry.textbook φ`, or
-`TraceFormula.Holds` over it), as `tamarinProperty` and the `.spthy` reader state one, is first
+`TraceFormula.Holds` over it), as the model's bridge gives a lemma of a model, is first
 taken to the registry's normalized traces, by every tactic that enters a goal (`enterTextbook`):
 through `TextbookAttacker.holds_iff` (`holdsNormalized_iff` over normalized traces), which applies
 when the model has the requirements of the bridge (a `TextbookRequirements` instance, which the

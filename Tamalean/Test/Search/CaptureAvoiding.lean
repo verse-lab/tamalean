@@ -92,8 +92,8 @@ open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK
 
 /-- False: a run that logs `Honest(A)`, then `Reveal(A)`. -/
 def honestThenReveal : Prop :=
-  tamarinProperty
-    All A #b. Honest(A) @ #b ==> Ex #j. Honest(A) @ #j & (All #k. Reveal(A) @ #k ==> #k < #j)
+  model.Holds (tamarinFormula
+    All A #b. Honest(A) @ #b ==> Ex #j. Honest(A) @ #j & (All #k. Reveal(A) @ #k ==> #k < #j))
 
 -- The seed with `#0` renamed `#2`: every solved leaf gives an attack, as from the lemma's own
 -- seed.  While the checker rejected the instances whose binder `#2` captured the observation's

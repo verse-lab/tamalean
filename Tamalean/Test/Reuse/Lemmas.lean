@@ -17,7 +17,7 @@ the protocol moves are done.
 
 A reusable lemma has to hold on every valid trace of the registry's attacker
 (`ReusableLemma.Holds`), over whose traces the tactics search.  A lemma proved against the
-textbook attacker, as `tamarinProperty` states it, holds there (`ReusableLemma.ofTextbook`).  The
+textbook attacker, as `model.Holds` states it, holds there (`ReusableLemma.ofTextbook`).  The
 lemmas on `KU` below are what this file is about: `KU` is the action of the steps that conclude
 the attacker's knowledge fact, which neither the bridge from the textbook attacker nor the bridge
 to non-redundant traces takes.  They are therefore stated explicitly against the registry's attacker
@@ -126,21 +126,21 @@ def secrecy : ReusableLemma registry :=
 
 /-- A leaked secret implies a reveal, from nonce secrecy alone. -/
 theorem leak_needs_reveal :
-    tamarinProperty
-      All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
+    model.Holds (tamarinFormula
+      All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r) := by
   certify with [secrecy]
 
 set_option maxHeartbeats 1000000 in
 /-- Without the lemma, with the model's source tables alone, the search proves it too. -/
 theorem leak_needs_reveal_raw :
-    tamarinProperty
-      All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
+    model.Holds (tamarinFormula
+      All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r) := by
   certify
 
 /-- The same lemma, seeded by hand before the search takes over. -/
 theorem leak_needs_reveal_interactive :
-    tamarinProperty
-      All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
+    model.Holds (tamarinFormula
+      All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r) := by
   refute_enter
   reuse [secrecy]
   certify_leaf
@@ -161,9 +161,9 @@ attacker can send whatever he knows, so a trace in which he knows the secret ext
 he sends it, with the same reveals.  What it does not keep is the `KU` guard, which the proofs below
 that seed `secrecy_KU` are about. -/
 theorem secrecy_K :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j
-        ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i := by
+        ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i) := by
   certify
 
 /-- `secrecy_KU`, ready to be seeded. -/
@@ -236,14 +236,14 @@ example : nonceSecrecyProperty := by
 criteria keep (`with_nonredundant`).  `with_nonredundant` is a keyword, so the term of `with`
 ends before it (it once read `[secrecy]` applied to two arguments). -/
 theorem leak_needs_reveal_both_clauses :
-    tamarinProperty
-      All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
+    model.Holds (tamarinFormula
+      All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r) := by
   certify with [secrecy] with_nonredundant [secrecyKUNonRedundant]
 
 /-- The same in `certify_leaf`, and after a `using` clause, whose term ends before it too. -/
 example :
-    tamarinProperty
-      All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
+    model.Holds (tamarinFormula
+      All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r) := by
   refute_enter
   certify_leaf using [] with [secrecy] with_nonredundant [secrecyKUNonRedundant]
 
@@ -276,9 +276,9 @@ example : ModuloTheory.Holds registry (tamarinFormula
 /-- A lemma that matches the antecedent is instantiated at once: the plan is the instance and
 the opening of its consequence. -/
 theorem running_implies_fresh_reuse :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All I R n #i.
-      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
+      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j) := by
   certify with [ReusableLemma.ofTextbook
     ((model_holds_iff (by decide +kernel)).mp
       CertifiedProofs.running_implies_fresh)]
@@ -289,8 +289,8 @@ It takes a `with` clause as `certify` does. -/
 
 /-- `certify_leaf` seeds the lemma into the leaf it closes. -/
 example :
-    tamarinProperty
-      All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r := by
+    model.Holds (tamarinFormula
+      All A B s #i #j. Secret(A, B, s) @ #i & K(s) @ #j ==> Ex X #r. Reveal(X) @ #r) := by
   refute_enter
   certify_leaf with [secrecy]
 
@@ -357,22 +357,22 @@ def firstMessageKU : ReusableLemma registry :=
 
 /-- Non-injective agreement for the responder, with `first_message_KU` seeded. -/
 theorem noninjective_agreement_B_by_reuse :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B t #i.
         Commit("R", "I", ⟨⟨A, B⟩, t⟩) @ #i
           ==> (Ex #j. Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j)
-            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i)) := by
   certify with [firstMessageKU]
 
 /-- The same proof, the lemma seeded by `reuse`: the sending step of the responder's received
 first message and the `KU` the lemma's guard matches are there from the moment the responder's
 node is added (the exploitation of its `In` premise). -/
 example :
-    tamarinProperty
+    model.Holds (tamarinFormula
       All A B t #i.
         Commit("R", "I", ⟨⟨A, B⟩, t⟩) @ #i
           ==> (Ex #j. Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j)
-            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
+            | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i)) := by
   refute_enter
   reuse [firstMessageKU]
   certify_leaf

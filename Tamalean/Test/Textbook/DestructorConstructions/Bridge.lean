@@ -33,7 +33,7 @@ destructors, exactly when it holds against the registry's attacker, for a model 
   injective agreement and the others, each from the lemma against the registry's attacker, through
   the bridge, applied by hand to these requirements; an exists-trace lemma's witness against the
   split attacker with destructor constructions gives one against the registry's.  The lemmas are
-  stated against the textbook attacker in the first place (`tamarinProperty`, the `.spthy` reader),
+  stated against the textbook attacker in the first place (`model.Holds`, the `.spthy` reader),
   and `certify` crosses the bridge from it itself, with the requirements the frontend declared: here
   the lemma against the registry's attacker is the one the stated lemma gives by that bridge one
   way, taken through this one;

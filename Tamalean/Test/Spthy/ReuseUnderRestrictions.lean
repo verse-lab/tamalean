@@ -81,8 +81,9 @@ example : Lemmas.done_authorised := by certify
 
 /-- It is false without the restriction: the checker starts on any key the attacker sends. -/
 theorem loop_authorised_unrestricted :
-    ¬ tamarinProperty All id k kOrig #i. Loop(id, k, kOrig) @ #i ==>
-      Ex #j. Auth(kOrig) @ #j & #j < #i := by
+    ¬ ModuloTheory.Holds registry.textbook
+      (tamarinFormula All id k kOrig #i. Loop(id, k, kOrig) @ #i ==>
+        Ex #j. Auth(kOrig) @ #j & #j < #i) := by
   certify
 
 /-- **Reused as Tamarin reuses it**: the helper is added to the lemma's restrictions. -/
@@ -98,7 +99,8 @@ example : Lemmas.done_authorised := by certify with []
 
 /-- A lemma proved without restrictions, against the textbook attacker. -/
 theorem start_authorised :
-    tamarinProperty All id k #i. Start(id, k) @ #i ==> Ex a #j. Auth(a) @ #j := by
+    ModuloTheory.Holds registry.textbook
+      (tamarinFormula All id k #i. Start(id, k) @ #i ==> Ex a #j. Auth(a) @ #j) := by
   certify
 
 /-- **Explicitly**: the helper by `ofTextbookUnder`, next to a lemma without restrictions by

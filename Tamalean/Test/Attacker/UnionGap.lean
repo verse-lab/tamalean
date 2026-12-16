@@ -262,9 +262,9 @@ end Splits
 
 /-- The file's lemma, as the reader states it. -/
 example : Lemmas.secret_s =
-    tamarinProperty
+    model.Holds (tamarinFormula
       All s #i.
-        Secret(s) @ #i ==> not (Ex #j. K(s) @ #j) := rfl
+        Secret(s) @ #i ==> not (Ex #j. K(s) @ #j)) := rfl
 
 /-! ## The attack trace -/
 

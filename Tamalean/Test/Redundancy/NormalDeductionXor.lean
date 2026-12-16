@@ -446,8 +446,8 @@ has one summand (`kdUnadmittedPremise`, for `d_xor_0`).  Without the patterns th
 through `d_xor_0`, from `h(~x) ⊕ ?k`: the chain's end solved for the key, `h(~x) ⊕ ~x`, whose
 `KD` the search took from another output, one hash larger each round, until it ran out of
 fuel. -/
-theorem name_secret : tamarinProperty
-    All x #i. Secret(x) @ #i ==> not (Ex #j. K(x) @ #j) := by
+theorem name_secret : model.Holds (tamarinFormula
+    All x #i. Secret(x) @ #i ==> not (Ex #j. K(x) @ #j)) := by
   certify
 
 end Chains

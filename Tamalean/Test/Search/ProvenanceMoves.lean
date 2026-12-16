@@ -242,19 +242,22 @@ elab "stuck_kd_leaves " fuel:num : tactic => do
 
 namespace S
 open StoreEcho
-theorem secrecy : tamarinProperty All n #i. Secret(n) @ #i ==> not (Ex #j. K(n) @ #j) := by
+theorem secrecy : model.Holds
+    (tamarinFormula All n #i. Secret(n) @ #i ==> not (Ex #j. K(n) @ #j)) := by
   certify
 end S
 
 namespace P
 open PairEcho
-theorem secrecy : tamarinProperty All n #i. Secret(n) @ #i ==> not (Ex #j. K(n) @ #j) := by
+theorem secrecy : model.Holds
+    (tamarinFormula All n #i. Secret(n) @ #i ==> not (Ex #j. K(n) @ #j)) := by
   certify
 end P
 
 namespace F
 open FrStore
-theorem secrecy : tamarinProperty All n #i. Secret(n) @ #i ==> not (Ex #j. K(n) @ #j) := by
+theorem secrecy : model.Holds
+    (tamarinFormula All n #i. Secret(n) @ #i ==> not (Ex #j. K(n) @ #j)) := by
   certify
 end F
 
@@ -274,7 +277,7 @@ criteria and the sources certified over every trace.
 error: 0
 -/
 #guard_msgs in
-example : tamarinProperty All n #i. Secret(n) @ #i ==> not (Ex #j. K(n) @ #j) := by
+example : model.Holds (tamarinFormula All n #i. Secret(n) @ #i ==> not (Ex #j. K(n) @ #j)) := by
   refute_enter
   stuck_kd_leaves 26
 
