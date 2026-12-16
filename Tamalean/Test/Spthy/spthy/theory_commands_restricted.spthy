@@ -1,0 +1,27 @@
+/*
+  `theory_commands.spthy` with a restriction, for `certify_theory`
+  (Tamalean/Test/Spthy/CertifyTheory.lean): the `[sources]` lemma is stated under the
+  restriction, and so is the table it refines.
+*/
+theory TheoryCommandsRestricted
+begin
+
+rule Start:
+  [ Fr(~k) ] --[ Start(~k) ]-> [ Loop(~k) ]
+
+rule Step:
+  [ Loop(k) ] --[ Step(k) ]-> [ Loop(k) ]
+
+rule Stop:
+  [ Loop(k) ] --[ Stop(k) ]-> [ Out(k) ]
+
+restriction one_stop:
+  "All k #i #j. Stop(k) @ #i & Stop(k) @ #j ==> #i = #j"
+
+lemma loop_started [sources, reuse, use_induction]:
+  "All k #i. Step(k) @ #i ==> Ex #j. Start(k) @ #j & #j < #i"
+
+lemma stop_started:
+  "All k #i. Stop(k) @ #i ==> Ex #j. Start(k) @ #j"
+
+end

@@ -1,0 +1,38 @@
+/*
+  The guidance a model gives Tamarin's proof search, which `tamarin_theory_file` skips
+  (Tamalean/Test/Spthy/Guidance.lean): a `heuristic:` line; a `tactic:` block, whose tests take
+  strings with a lone quote and a `//`, which are no public name and no comment there; the lemma
+  attributes `heuristic=…` (an oracle with its path, a tactic, two letters); and fact marks `[+]`
+  and `[-]` on a premise, an action, a conclusion and an action atom of a lemma.
+*/
+theory SpthyGuidance
+begin
+
+builtins: symmetric-encryption
+
+heuristic: C
+
+tactic: keysFirst
+presort: s
+prio: {smallest}
+  regex "!KU\( *~k" | isFactName "Key"
+  regex "\('" & not isFactName "Out"
+deprio:
+  regex "senc\(.*//"
+
+rule Start:
+  [ Fr(~k) ] --[ Started(~k)[+] ]-> [ Key(~k)[+], Out(senc('m', ~k)) ]
+
+rule Use:
+  [ In(x), Key(k)[-] ] --[ Used(k) ]-> [ ]
+
+lemma key_secret [heuristic=o "oracle.py"]:
+  "All k #i. Started(k) @ #i ==> not (Ex #j. K(k) @ #j)"
+
+lemma key_used [use_induction, heuristic={keysFirst}]:
+  "All k #i. Used(k)[+] @ #i ==> Ex #j. Started(k) @ #j & #j < #i"
+
+lemma exists_use [heuristic=sC]:
+  exists-trace "Ex k #i. Used(k) @ #i"
+
+end

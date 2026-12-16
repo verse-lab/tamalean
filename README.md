@@ -140,9 +140,11 @@ does. Both read special fact names in any capitalization, a rule's `let` block a
 as Tamarin does. The `.spthy` reader also rejects what it cannot represent: diff mode and
 equivalence lemmas, `last`, predicates, macros, processes, the nat sort, a lemma that quantifies
 over fresh or public names or applies a destructor, a lemma that mentions `KU` or `KD` and that no
-clause of the command names (below), `rule (modulo AC)`, `heuristic:`, `tactic:`, a builtin
-Tamalean lacks, and `#include`. It skips proof scripts and the attributes `sources` and
-`use_induction`: prove a sources lemma with `certify by_induction` and refine the source table
+clause of the command names (below), `rule (modulo AC)`, a builtin Tamalean lacks, and
+`#include`. It skips proof scripts. The guidance a model gives Tamarin's proof search
+(`heuristic:`, `tactic:`, `heuristic=…`, the marks `[+]` and `[-]`) is skipped: the search does
+not follow it. `certify_theory` follows the attributes `sources` and `use_induction`
+(below); by hand, prove a sources lemma with `certify by_induction` and refine the source table
 with it (below). It reads `x.1` as a variable other than `x`, as Tamarin does; inside Lean, `x.1`
 is an error. The full list is in
 [LIMITATIONS.md, §5](LIMITATIONS.md#5-the-front-ends-and-the-property-dsl), and the supported
@@ -287,6 +289,28 @@ tamarin_theory_file "chain_origin.spthy" restating [got_origin]
 `KD` is the attacker's knowledge as a deconstruction concludes it, which no rule logs as an action,
 as in Tamarin, so the reader reads `KD(t) @ #i` as false.
 
+**A whole file.** `certify_theory NAME` proves the lemmas of a file as `tamarin-prover --prove`
+does: the `[sources]` lemmas by induction, the source table they refine, then the other lemmas in
+the order of the file, by induction where they have `[use_induction]`, each with the lemmas Tamarin
+reuses. It offers the commands it runs as "Try this", and runs exactly those, so every reused
+lemma is in a written `with` list. A lemma it does not prove is a failed theorem, as one written
+by hand: `certify`'s error says why, and a later lemma that reuses it is still proved, with it, as
+Tamarin reuses a `[reuse]` lemma whatever the outcome of its proof. A number gives every
+`certify` that fuel (`Tamalean/Test/Spthy/CertifyTheory.lean`):
+
+```lean
+tamarin_theory_file "spthy/theory_commands_restricted.spthy"
+certify_theory TheoryCommandsRestricted
+-- Try this:
+namespace TheoryCommandsRestricted.Proofs
+theorem loop_started : Lemmas.loop_started := by
+  certify by_induction
+source_table with [loop_started]
+theorem stop_started : Lemmas.stop_started := by
+  certify with [Lemmas.loop_started]
+end TheoryCommandsRestricted.Proofs
+```
+
 ## Proving lemmas interactively
 
 The step tactics build a proof one step at a time. Each step is a reduction of the verified
@@ -383,6 +407,18 @@ theorem nonceSecrecy : nonceSecrecyProperty := by
 
 In the default mode, the kernel checks a plan of more than `tamalean.kernelPieceNodes` nodes
 (200 by default) in pieces, each an auxiliary theorem, to bound its memory.
+
+**Timing.** With `set_option tamalean.timing "text"`, `tamarin_theory_file`, `certify`,
+`certify_all_traces` and `source_table` each log one line when they are done: the outcome (for
+`certify`: `proved`, `attack found`, `no trace` or `no verdict`) and the milliseconds, the kernel's
+check included. With `"json"` the line is a JSON object, for a script. `tamalean.timingFile`
+appends each line to a file at once, with a line when a command starts, so that a script can follow
+a long run (`Tamalean/Engine/Tactics/Timing.lean`):
+
+```
+certify: `TheoryCommands.Proofs.stop_started`: proved in 196 ms
+{"command":"certify","lemma":"stop_started","ms":196,"name":"TheoryCommands.Proofs.stop_started","outcome":"proved"}
+```
 
 ## What a proved theorem means
 
