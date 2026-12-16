@@ -42,7 +42,8 @@ declarations.
 `Search.unfoldRefinedTableData`) runs
 compiled, in the elaborator, with the fuel and the premise depth of the options
 `tamalean.sourceTableFuel` (default `0`, unless the command gives one) and
-`tamalean.sourceTableDepth` (default `4`), and hands over signature-independent data, as the search hands over a plan to `certify`.  The
+`tamalean.sourceTableDepth` (default `0`, until Tamarin's loop breakers), and hands over
+signature-independent data, as the search hands over a plan to `certify`.  The
 command rebuilds each entry as a literal term and emits:
 
 * `T.entry<k>`, the entry (`SourceEntry`), a definition;
@@ -149,14 +150,19 @@ register_option tamalean.sourceTableFuel : Nat := {
     only the steps that cost no fuel)"
 }
 
-/-- **The premise depth** when a table is computed: the protocol-fact premises with at most one
-producer are solved through at most this many edges from the receiving step, a step that solves
-an action a seed brings counting as a sending step, one edge away (`Search.premiseSteps`,
-`Search.singleProducerMove?`).  Default `4`. -/
+/-- **The premise depth** when a table is computed.  Default `0`: the unfolding does as Tamarin's
+precomputation of its sources (`solveAllSafeGoals`, `Theory/Constraint/Solver/Sources.hs`): it
+solves every protocol-fact premise of every protocol step of a case that is no loop breaker,
+through any number of edges, with one case per rule that produces it
+(`Search.PremiseBound.breakers`).  With a depth above `0` the protocol-fact premises with at most
+one producer are solved through at most this many edges from the receiving step, a step that
+solves an action a seed brings counting as a sending step, one edge away (`Search.premiseSteps`,
+`Search.singleProducerMove?`). -/
 register_option tamalean.sourceTableDepth : Nat := {
-  defValue := 4
-  descr := "how many edges from the receiving step the protocol-fact premises with at most one \
-    producer are solved through, when a source table is computed (default 4)"
+  defValue := 0
+  descr := "the premise depth when a source table is computed (default 0: every protocol-fact \
+    premise that is no loop breaker, one case per producer, as Tamarin's sources); above 0: the \
+    premises with at most one producer, through at most that many edges from the receiving step"
 }
 
 namespace Tamalean.Core.Refutation.Interactive

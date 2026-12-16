@@ -27,9 +27,10 @@ rule produces.  `never_opened`, that no step logs `Opened`, is proved by `certif
 * **Without the seed** the same plan, without the instance, leaves `Open`'s branch a case: three.
 * **A use**: the cases at `KU(senc(?3, ?4)) @ #2`, without the seed; the covering theorem and the
   entry's certificate as a graph source, instantiated.
-* **The unfolding from a seed** (`Search.unfoldEntry … (seeds := …)`): with no fuel, the bounded
-  search that ends a branch takes the lemma's instance and drops `Open`'s branch, which stays a
-  case without the seed; the entry records its seed, and its cases leave it out.
+* **The unfolding from a seed** (`Search.unfoldEntry … (seeds := …)`): with no fuel and the
+  premise depth `4`, the bounded search that ends a branch takes the lemma's instance and drops
+  `Open`'s branch, which stays a case without the seed; the entry records its seed, and its cases
+  leave it out.  With the default depth, `0`, the unfolding closes that branch without the seed.
 * **The seed proved over the traces the criteria keep**: the same certificate cites the lemma's,
   over those traces (`ReusableLemma.seeded_holdsOn`).
 * An entry without seeds is as before (`Test/Sources/SourceCases.lean`, `SourceTables.lean`):
@@ -253,13 +254,18 @@ example : entry.toGraphSource.ExtendsOn registry criteria.NonRedundant :=
 
 /-! ## The unfolding from a seed -/
 
-/-- The unfolding of the bare goal with the seed, with no fuel. -/
-def unfolded : Search.Unfolded S := Search.unfoldEntry registry D goal (seeds := [seed])
+/-- The unfolding of the bare goal with the seed, with no fuel, and the premise depth `4`: with
+the default, `0`, the unfolding solves `Open`'s premise `Gate(k)` by its two producers, whose
+`Never(k)` no rule produces, and closes the branch without the seed. -/
+def unfolded : Search.Unfolded S :=
+  Search.unfoldEntry registry D goal (depth := 4) (seeds := [seed])
 
 -- Without the seed, `Open`'s branch is a case; with it, the bounded search that ends the branch
 -- takes the lemma's instance, and drops it.
-#guard (Search.unfoldEntry registry D goal).entry.cases.length == 3
+#guard (Search.unfoldEntry registry D goal (depth := 4)).entry.cases.length == 3
 #guard unfolded.entry.cases.length == 2 && unfolded.dropped == 1
+-- With the default depth the unfolding itself closes `Open`'s branch.
+#guard (Search.unfoldEntry registry D goal).entry.cases.length == 2
 
 -- The entry records its seed, and its plan starts from it; its cases leave it out.
 #guard unfolded.entry.seeds == [seed]
