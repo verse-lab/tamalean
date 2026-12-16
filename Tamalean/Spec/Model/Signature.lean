@@ -6,8 +6,7 @@ public import Tamalean.Spec.Model.Term
 # Protocol signatures, facts and actions
 
 The vocabularies of a protocol (`GActionSignature`, `GFactSignature`, `GProtocolSignature`), its
-facts (`GFact`) with their persistence, and its actions (`GAction`), whose arguments are terms
-with variables, by default none.
+facts (`GFact`) with their persistence, and its actions (`GAction`).
 -/
 
 @[expose] public section
@@ -54,9 +53,8 @@ protocol signature alike. -/
 abbrev GTermSignature.GTerm (TSig : GTermSignature) : Type :=
   Tamalean.Spec.GTerm TSig
 
-/-- A fact over a protocol signature, with variables of type `V`: framework built-ins plus the
-protocol's state facts.  By default there are no variables (`GFact Sig`); a fact of a rule is a
-pattern (`GFactPattern`). -/
+/-- A fact over a protocol signature, with variables of type `V`.  By default there are no
+variables (`GFact Sig`); facts occurring in rules have variables (`GFactPattern`). -/
 inductive GFact (Sig : GProtocolSignature) : (V : Type := Empty) → Type where
   | In {V : Type} : GTerm Sig.toGTermSignature V → GFact Sig V
   | Out {V : Type} : GTerm Sig.toGTermSignature V → GFact Sig V
@@ -76,9 +74,8 @@ def GFact.isPersistent {Sig : GProtocolSignature} {V : Type} : GFact Sig V → B
   | .ProtoFact s _ => Sig.persistent s
   | _ => false
 
-/-- An action fact over an action signature, with variables of type `V`: framework built-ins
-plus the protocol's action facts.  By default there are no variables (`GAction Sig`); an action of
-a rule or a formula is a pattern (`GActionPattern`). -/
+/-- An action fact over an action signature, with variables of type `V`.  By default there are no
+variables (`GAction Sig`); actions occurring in rules have variables (`GActionPattern`). -/
 inductive GAction (Sig : GActionSignature) : (V : Type := Empty) → Type where
   | Fresh {V : Type} : GTerm Sig.toGTermSignature V → GAction Sig V
   | K {V : Type} : GTerm Sig.toGTermSignature V → GAction Sig V

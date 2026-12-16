@@ -65,8 +65,7 @@ namespace GTerm
 
 mutual
 
-/-- The term with each variable `x` replaced by `σ x`.  At a valuation (`σ : TermValuation TSig`)
-it is the value of a pattern, a ground term; at patterns, a substitution. -/
+/-- The term with each variable `x` replaced by `σ x`. If `σ` is a valuation (`σ : TermValuation TSig`), the returned term is ground. -/
 def eval {TSig : GTermSignature} {V W : Type} :
     GTerm TSig V → (V → GTerm TSig W) → GTerm TSig W
   | .metaVar x, σ => σ x

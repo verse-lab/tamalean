@@ -38,8 +38,7 @@ instance (TSig : GTermSignature) : DecidableEq TSig.FunSym := TSig.deqFun
 name (`fresh n`, `~n`), a public name (`const s`, `'s'`), and the application of a function
 symbol.  By default there are no variables (`V` is `Empty`): `GTerm TSig` is a ground term, a
 message of a trace.  A term of a rule or a formula is a pattern (`GTermPattern`), whose variables
-are metavariables.  `V` is declared after the colon so that the constructors take it implicitly;
-it is a parameter all the same. -/
+are metavariables. -/
 inductive GTerm (TSig : GTermSignature) : (V : Type := Empty) → Type where
   | metaVar {V : Type} : V → GTerm TSig V
   | fresh {V : Type} : Nat → GTerm TSig V
