@@ -153,8 +153,8 @@ theorem sum_apply_not {L : List (GTerm TSig)} {B : GTerm TSig}
   | nil => simp
   | cons v vs ih =>
       simp only [List.map_cons, List.mem_cons, not_or] at hB
-      simp only [List.map_cons, List.sum_cons, Finsupp.coe_add, Pi.add_apply, ih hB.2, fden,
-        Finsupp.single_apply, ite_eq_right (fun (h : fbase S.exp v = B) => hB.1 h.symm), add_zero]
+      simp only [List.map_cons, List.sum_cons, FunLike.coe_add, Pi.add_apply, ih hB.2, fden,
+        Finsupp.single_apply, ite_eq_right hB.1, add_zero]
 
 theorem sum_apply_mem {L : List (GTerm TSig)} (hn : (L.map (fbase S.exp)).Nodup) {v : GTerm TSig}
     (hv : v ∈ L) : (L.map (fden S)).sum (fbase S.exp v) = den S.toRing (fexp S.exp S.one v) := by
@@ -162,11 +162,11 @@ theorem sum_apply_mem {L : List (GTerm TSig)} (hn : (L.map (fbase S.exp)).Nodup)
   | nil => simp at hv
   | cons w ws ih =>
       simp only [List.map_cons, List.nodup_cons] at hn
-      simp only [List.map_cons, List.sum_cons, Finsupp.coe_add, Pi.add_apply]
+      simp only [List.map_cons, List.sum_cons, FunLike.coe_add, Pi.add_apply]
       rcases List.mem_cons.mp hv with rfl | hv
       · rw [sum_apply_not hn.1, fden, Finsupp.single_eq_same, add_zero]
       · have hne : fbase S.exp w ≠ fbase S.exp v := fun h => hn.1 (h ▸ List.mem_map_of_mem hv)
-        rw [ih hn.2 hv, fden, Finsupp.single_apply, ite_eq_right hne, zero_add]
+        rw [ih hn.2 hv, fden, Finsupp.single_apply, ite_eq_right hne.symm, zero_add]
 
 /-- A factor's exponent denotes a nonzero polynomial. -/
 theorem IsFactor.den_ne_zero {v : GTerm TSig} (hv : IsFactor S v) :
