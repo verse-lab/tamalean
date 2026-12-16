@@ -15,60 +15,17 @@ verifies the first three and falsifies the last two.
 the `[sources]` lemma by induction, the table it refines, then the other lemmas in the order of
 the file, each with the lemmas Tamarin reuses written out.
 
-* `only [l]` proves `l` and what it needs that no theorem proves yet: the lemmas it reuses, and
-  the `[sources]` lemmas with their table;
-* a second selection finds the `[sources]` lemma proved and the table there;
 * the whole file, with a fuel: each false lemma is a failed theorem, with `certify`'s error and
   Lean's `sorry`;
 * a lemma that reuses a failed one is still proved, with it, as Tamarin proves it;
 * in a model with restrictions the `[sources]` lemma, stated under them, refines a table under
-  them;
-* a theory or a lemma that is not there is an error.
+  them, and the theorems are there, without `sorry`;
+* a theory that is not there is an error.
 -/
 
 @[expose] public section
 
 namespace Tamalean.Test.Spthy.CertifyTheory
-
-tamarin_theory_file "spthy/theory_commands.spthy"
-
-/--
-info: Try this:
-  [apply] namespace TheoryCommands.Proofs
-  theorem loop_started : Lemmas.loop_started := by
-    certify by_induction
-  source_table with [loop_started]
-  theorem stop_started : Lemmas.stop_started := by
-    certify with [Lemmas.loop_started]
-  end TheoryCommands.Proofs
--/
-#guard_msgs in
-certify_theory TheoryCommands only [stop_started]
-
-/-- The commands are elaborated: the theorems are there, without `sorry`. -/
-example : TheoryCommands.Lemmas.stop_started := TheoryCommands.Proofs.stop_started
-
-/--
-info: 'Tamalean.Test.Spthy.CertifyTheory.TheoryCommands.Proofs.stop_started' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms TheoryCommands.Proofs.stop_started
-
--- A second selection: the `[sources]` lemma has its theorem, and the table is there.
-/--
-info: Try this:
-  [apply] namespace TheoryCommands.Proofs
-  -- the table the `[sources]` lemmas refine is there already: `TheoryCommands.registry_refinedTable`
-  theorem stop_possible : Lemmas.stop_possible := by
-    certify with [Lemmas.loop_started]
-  end TheoryCommands.Proofs
--/
-#guard_msgs in
-certify_theory TheoryCommands only [stop_possible]
-
-namespace Whole
 
 tamarin_theory_file "spthy/theory_commands.spthy"
 
@@ -105,14 +62,12 @@ error: certify: no trace of the textbook attacker satisfies the formula: the sea
 run_cmd do
   let env ← Lean.getEnv
   Lean.Elab.Command.elabCommand (← `(command| certify_theory $(Lean.mkIdent `TheoryCommands) 50))
-  let proofs := `Tamalean.Test.Spthy.CertifyTheory.Whole.TheoryCommands.Proofs
+  let proofs := `Tamalean.Test.Spthy.CertifyTheory.TheoryCommands.Proofs
   for (l, failed) in [(`stop_possible, false), (`never_stops, true), (`started_twice, true)] do
     let some c := (← Lean.getEnv).find? (proofs ++ l) | throwError "`{l}` has no theorem"
     unless (c.value? (allowOpaque := true)).any (·.hasSyntheticSorry) == failed do
       throwError "`{l}` is {if failed then "proved" else "not proved"}"
   Lean.setEnv env
-
-end Whole
 
 /-! A lemma that reuses a failed one is still proved, with it, as Tamarin proves it: `tamarin-prover
 --prove` falsifies `never_stops` and verifies `never_stops_twice`, reusing it.  The theorem of
@@ -169,18 +124,24 @@ certify_theory TheoryCommandsRestricted
 example : TheoryCommandsRestricted.registry_refinedTable.restrictions =
     TheoryCommandsRestricted.restrictions := rfl
 
-/-! Errors: a theory no `tamarin_theory_file` read, and a lemma the theory does not have. -/
+/-- The commands are elaborated: the theorems are there, without `sorry`. -/
+example : TheoryCommandsRestricted.Lemmas.stop_started :=
+  TheoryCommandsRestricted.Proofs.stop_started
 
 /--
-error: certify_theory: no theory `Missing` that `tamarin_theory_file` read (here or in an imported module); the theories read: `Tamalean.Test.Spthy.CertifyTheory.TheoryCommandsRestricted`, `Tamalean.Test.Spthy.CertifyTheory.TheoryCommands`, `Tamalean.Test.Spthy.CertifyTheory.Whole.TheoryCommands`
+info: 'Tamalean.Test.Spthy.CertifyTheory.TheoryCommandsRestricted.Proofs.stop_started' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms TheoryCommandsRestricted.Proofs.stop_started
+
+/-! An error: a theory no `tamarin_theory_file` read. -/
+
+/--
+error: certify_theory: no theory `Missing` that `tamarin_theory_file` read (here or in an imported module); the theories read: `Tamalean.Test.Spthy.CertifyTheory.ReuseFailed`, `Tamalean.Test.Spthy.CertifyTheory.TheoryCommandsRestricted`, `Tamalean.Test.Spthy.CertifyTheory.TheoryCommands`
 -/
 #guard_msgs in
 certify_theory Missing
-
-/--
-error: certify_theory: the theory `Tamalean.Test.Spthy.CertifyTheory.TheoryCommands` has no lemma `stop_finished`; its lemmas: `loop_started`, `stop_started`, `stop_possible`, `never_stops`, `started_twice`
--/
-#guard_msgs in
-certify_theory TheoryCommands only [stop_finished]
 
 end Tamalean.Test.Spthy.CertifyTheory

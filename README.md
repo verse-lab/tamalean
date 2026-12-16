@@ -295,21 +295,20 @@ the order of the file, by induction where they have `[use_induction]`, each with
 reuses. It offers the commands it runs as "Try this", and runs exactly those, so every reused
 lemma is in a written `with` list. A lemma it does not prove is a failed theorem, as one written
 by hand: `certify`'s error says why, and a later lemma that reuses it is still proved, with it, as
-Tamarin reuses a `[reuse]` lemma whatever the outcome of its proof. `only [l, …]` proves the
-lemmas named and what they need, as Tamarin's `--prove=l`; a number gives every `certify` that
-fuel (`Tamalean/Test/Spthy/CertifyTheory.lean`):
+Tamarin reuses a `[reuse]` lemma whatever the outcome of its proof. A number gives every
+`certify` that fuel (`Tamalean/Test/Spthy/CertifyTheory.lean`):
 
 ```lean
-tamarin_theory_file "spthy/theory_commands.spthy"
-certify_theory TheoryCommands only [stop_started]
+tamarin_theory_file "spthy/theory_commands_restricted.spthy"
+certify_theory TheoryCommandsRestricted
 -- Try this:
-namespace TheoryCommands.Proofs
+namespace TheoryCommandsRestricted.Proofs
 theorem loop_started : Lemmas.loop_started := by
   certify by_induction
 source_table with [loop_started]
 theorem stop_started : Lemmas.stop_started := by
   certify with [Lemmas.loop_started]
-end TheoryCommands.Proofs
+end TheoryCommandsRestricted.Proofs
 ```
 
 ## Proving lemmas interactively
