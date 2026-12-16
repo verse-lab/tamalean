@@ -1,0 +1,17 @@
+/* The model of tamarin-prover issue #1011 and tamarin-rs issue #61, for `tamarin_theory_file`
+   (Tamalean/Test/Search/MultGuard.lean).  It checks the verdicts on a lemma whose conclusion has
+   a product, and on its negation: `mult_guard` is true, and `mult_guard_negation` is false. */
+theory MultGuard
+begin
+
+builtins: diffie-hellman
+
+rule R: [ Fr(~a) ] --[ B(~a) ]-> [ ]
+
+lemma mult_guard:
+  "All a #i. B(a) @ #i ==> Ex x y #j. B(x*y) @ #j"
+
+lemma mult_guard_negation: exists-trace
+  "Ex a #i. B(a) @ #i & not (Ex x y #j. B(x*y) @ #j)"
+
+end

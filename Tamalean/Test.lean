@@ -91,6 +91,7 @@ public import Tamalean.Test.Search.GuardOrder
 public import Tamalean.Test.Search.GuardScope
 public import Tamalean.Test.Search.InductionStep
 public import Tamalean.Test.Search.LeafMoves
+public import Tamalean.Test.Search.MultGuard
 public import Tamalean.Test.Search.NestedVariants
 public import Tamalean.Test.Search.NodeReaders
 public import Tamalean.Test.Search.OpenedInNormalForm
