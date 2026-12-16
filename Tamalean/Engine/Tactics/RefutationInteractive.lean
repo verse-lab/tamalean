@@ -2887,7 +2887,8 @@ def noTextbookTraceSatisfies : String :=
     negation against the registry's attacker, which the bridge from the textbook attacker \
     carries over"
 
-/-- The fixed parts of the attacks' messages, each followed by parts that vary. -/
+/-- The fixed parts of a reported attack message as the subsequent parts vary, e.g., stating
+how the attack got checked and the actual attack trace. -/
 def attacks : List String := [lemmaFalse, lemmaFalseOverNonRedundant]
 
 /-- The messages that no trace satisfies the goal, which have no part that varies. -/
