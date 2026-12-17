@@ -46,7 +46,7 @@ namespace Tamalean.Core
 
 open Refutation.Checker DeconstructionFirst
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The chain law -/
 

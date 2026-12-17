@@ -54,7 +54,8 @@ namespace Tamalean.Core
 open Refutation.Checker
 open Tamalean.Core.KnowledgeInvariant
 
-variable {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+  {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-! ## The later eliminations keep the criterion -/
 
@@ -451,10 +452,10 @@ theorem Builtin.deductionEvidence_sound (registry : GRuleRegistry Sig) [Registry
     (heads : List (TransparentHead registry)) (hm : MergeFacts registry)
     (hr : NormalDeduction.Requirements registry)
     (hc : CommutativeDeconstruction.Requirements registry) :
-    @Refutation.Checker.ReductionEvidenceSound Sig registry _
+    @Refutation.Checker.ReductionEvidenceSound Sig _ registry _
       (Builtin.deductionCriteria registry heads hr hc)
       (Builtin.deductionEvidence registry heads hm hr hc) := by
-  refine @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _ _
+  refine @Refutation.Checker.ReductionEvidenceSound.mk Sig _ registry _ _
     (Builtin.deductionEvidence registry heads hm hr hc) (fun p hp => ?_)
     (fun _ _ hv hn _ _ hi hj _ hli hlj => kuLogged_unique hm.ku hv.1 hn.1.1.2 hi hj hli hlj)
     (fun _ _ hv hn _ _ hi hj _ hci hcj => kdConcluded_unique hm.kd hv.1 hn.1.2 hi hj hci hcj)

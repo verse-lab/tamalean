@@ -24,7 +24,8 @@ namespace Tamalean.Spec
 
 open Tamalean.Core
 open Tamalean.Core.KnowledgeInvariant
-variable {Sig : GProtocolSignature} {TSig : GTermSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {TSig : GTermSignature}
+  [Destructors TSig]
 
 /-! ## Fresh names in terms -/
 
@@ -58,7 +59,8 @@ end Tamalean.Spec
 namespace Tamalean.Core
 
 open Tamalean.Core.KnowledgeInvariant
-variable {Sig : GProtocolSignature} {TSig : GTermSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {TSig : GTermSignature}
+  [Destructors TSig]
 
 /-! ## The criterion -/
 

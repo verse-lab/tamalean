@@ -44,7 +44,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- A positive message equation whose two sides provably cannot denote the same term
 modulo `T`.  Every other constraint shape declines: the test is a closer, so returning

@@ -41,7 +41,7 @@ namespace Tamalean.Core.Refutation.Search
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open AttackerMoves FormulaMoves
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Resolution is the substitution applied as often as there are definitions, where they have no
 cycle. -/

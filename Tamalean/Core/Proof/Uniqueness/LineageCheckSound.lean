@@ -45,7 +45,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem GRuleRegistry.grounded_of_groundedB {registry : GRuleRegistry Sig}
     [RegistryCarrier registry]
@@ -61,7 +61,7 @@ end Tamalean.Core
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem GFactPattern.evalT_congr_normTerm (T : GTheory Sig) (F : GFactPattern Sig)
     {ρ₁ ρ₂ : Sig.TermValuation}
@@ -180,7 +180,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Source side.**  Variable origination pins every meta of a rule's conclusion or
 action to a premise or to a `~`/`$` side condition, and both are destructor-free at a

@@ -20,7 +20,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- A scan of a list by index is a scan of its elements. -/
 private theorem all_range_eq {α : Type _} (l : List α) (F : Nat → Bool) (f : α → Bool)

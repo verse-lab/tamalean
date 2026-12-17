@@ -43,7 +43,7 @@ namespace Tamalean.Test.Frontend.Builtins
 /-- The normal form of a generated rule's (single) output term, with metavariable `k`
 instantiated to the fresh name `k` (rules below bind `~x`, `~y`, `~z` first, so the ids
 agree across rules).  Reads surface-syntax terms off the generated rules. -/
-def nfOut {Sig : GProtocolSignature} (T : GTheory Sig) (r : GProtocolRule Sig) :
+def nfOut {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] (T : GTheory Sig) (r : GProtocolRule Sig) :
     Option Sig.GTerm :=
   match r.conclusions with
   | [.Out t] => some (T.normTerm (t.eval fun m => .fresh m.val))
@@ -68,7 +68,7 @@ example : FbDHG.registry.theory = GTheory.ofRTheory FbDHG.rtheory := rfl
 example : FbDHG.rtheory.equations =
     (Tamalean.Theories.DHGroup.rtheory FbDHG.theorySymbols).equations
       ++ FbDHG.destructors.equations := rfl
-example : FbDHG.axioms = [FbDHG.fstAxiom, FbDHG.sndAxiom] := rfl
+example : FbDHG.axioms.map (·.rule) = [FbDHG.fstAxiom, FbDHG.sndAxiom] := rfl
 
 /-- The carrier has the shape law (`RTheory.withDestructors_shapeLaw`): the builtin's own symbols
 and its groups' operations are no destructors, and the destructors' heads are destructors. -/

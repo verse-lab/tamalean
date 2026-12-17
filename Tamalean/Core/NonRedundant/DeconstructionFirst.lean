@@ -64,7 +64,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The criterion -/
 
@@ -113,7 +113,7 @@ end Tamalean.Core
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The term of a `KU` fact. -/
 def GFact.kuTerm? : GFact Sig → Option Sig.GTerm
@@ -137,7 +137,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The criterion for one pair, with its quantifiers bounded by the steps' conclusions. -/
 theorem deconstructionFirstPair_iff (transparent : Sig.GTerm → Bool) (argwise : Sig.FunSym → Bool)

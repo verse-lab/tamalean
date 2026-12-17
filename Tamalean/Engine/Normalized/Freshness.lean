@@ -22,7 +22,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- A registry concludes `Fr` facts and logs the built-in `Fresh` action only by copies of
 the `fr` rule `[] --[Fresh(~x)]-> [Fr(~x)]`: a rule that concludes `Fr p` or logs `Fresh p`
@@ -56,7 +56,7 @@ end Tamalean.Core
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The shape `frFromFresh` requires of a rule concluding `Fr p` or logging `Fresh p`. -/
 def GProtocolRule.isFrShapeB (rule : GProtocolRule Sig) (p : Sig.GTermPattern) : Bool :=
@@ -68,7 +68,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Decidable form of `frFromFresh`, checkable by `decide` on a concrete
 registry (vacuous on protocol rules, holds for the attacker rules). -/

@@ -48,7 +48,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- `pub` is no construction. -/
 theorem pub_not_construction {g : Sig.FunSym} :

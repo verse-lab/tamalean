@@ -521,7 +521,7 @@ theorem fstVariants_cover : fstVariants.Cover registry.theory.normTerm := by
   match args, hl with
   | [x], _ =>
   have hx := hargs x (by simp)
-  have hr : destructors.ruleFor .fst = some fstAxiom.rule := rfl
+  have hr : destructors.ruleFor .fst = some fstAxiom := rfl
   have hn : registry.theory.normTerm =
       Normalization.norm (destrTop (Tamalean.Theories.DHGroup.rtheory theorySymbols) destructors) :=
     rfl
@@ -530,11 +530,11 @@ theorem fstVariants_cover : fstVariants.Cover registry.theory.normTerm := by
     rw [hn, Normalization.norm_func]
     rw [hn] at hx
     simp [hx]
-  cases hm : dmatchList fstAxiom.rule.args [x] [] with
+  cases hm : dmatchList fstAxiom.args [x] [] with
   | some σ =>
       -- the argument is a pair of normal forms
       have hs := dmatchList_sound hm σ (DBind.Extends.refl σ)
-      simp only [show fstAxiom.rule.args = [pairP (mv 0) (mv 1)] from rfl, List.map_cons,
+      simp only [show fstAxiom.args = [pairP (mv 0) (mv 1)] from rfl, List.map_cons,
         List.map_nil, List.cons.injEq, and_true] at hs
       have hpair : registry.theory.normTerm (pairP (mv 0) (mv 1) |>.eval σ.toVal) =
           (pairP (mv 0) (mv 1)).eval σ.toVal := hs ▸ hx
@@ -571,7 +571,7 @@ theorem fstVariants_rewrites : fstVariants.Rewrites registry.theory.normTerm := 
   have hn : registry.theory.normTerm =
       Normalization.norm (destrTop (Tamalean.Theories.DHGroup.rtheory theorySymbols) destructors) :=
     rfl
-  have hr : destructors.ruleFor .fst = some fstAxiom.rule := rfl
+  have hr : destructors.ruleFor .fst = some fstAxiom := rfl
   intro c hc hk σ _
   simp only [fstVariants, List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with rfl | rfl
@@ -585,7 +585,7 @@ theorem fstVariants_rewrites : fstVariants.Rewrites registry.theory.normTerm := 
     have hx : registry.theory.normTerm (.func .pair [a, b]) = .func .pair [a, b] := by
       rw [registry.theory.argwise_sound Fun.pair (by decide)]
       simp [hna, hnb]
-    have hm : dmatchList fstAxiom.rule.args [.func .pair [a, b]] [] =
+    have hm : dmatchList fstAxiom.args [.func .pair [a, b]] [] =
         some [(⟨1⟩, b), (⟨0⟩, a)] := rfl
     rw [hn, Normalization.norm_func]
     rw [hn] at hx
@@ -593,7 +593,7 @@ theorem fstVariants_rewrites : fstVariants.Rewrites registry.theory.normTerm := 
     rw [destrTop_of_match _ destructors hr hm]
     intro h
     have := congrArg sizeOf h
-    simp only [show fstAxiom.rule.rhs = mv 0 from rfl, mv, GTermPattern.eval_metaVar,
+    simp only [show fstAxiom.rhs = mv 0 from rfl, mv, GTermPattern.eval_metaVar,
       show DBind.toVal [((⟨1⟩ : TermMetaId), b), (⟨0⟩, a)] ⟨0⟩ = a from rfl,
       GTerm.func.sizeOf_spec, List.cons.sizeOf_spec, List.nil.sizeOf_spec] at this
     omega

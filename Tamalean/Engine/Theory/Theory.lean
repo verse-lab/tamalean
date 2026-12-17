@@ -62,7 +62,7 @@ open Tamalean.Spec
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! A universally sound fallback clash test.  Without any algebra-specific
 shape laws, only two closed terms can safely be separated by normalization;
@@ -80,7 +80,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The theory carrier -/
 
@@ -142,7 +142,7 @@ from `normTerm` by `mapTerms` would make them non-definitional at the identity
 of every generic lemma about steps even for protocols that declare no theory.  As
 fields with `fun x => x` defaults they *are* definitionally the identity; the coherence
 obligations keep them honest. -/
-structure GTheory (Sig : GProtocolSignature) where
+structure GTheory (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature] where
   normTerm : Sig.GTerm → Sig.GTerm := fun t => t
   normFact : GFact Sig → GFact Sig := fun f => f
   normAction : GAction Sig → GAction Sig := fun a => a
@@ -291,7 +291,7 @@ structure GTheory (Sig : GProtocolSignature) where
 namespace GTheory
 
 /-- **The free theory**: no equations, every normalizer definitionally the identity. -/
-def free (Sig : GProtocolSignature) : GTheory Sig where
+def free (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature] : GTheory Sig where
   freshSafe := true
   freshSafe_sound := fun _ => by intro f args; simp [GTerm.IsFresh]
   normFunc_congr := by simp_all
@@ -317,7 +317,7 @@ end Tamalean.Core
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 def GFactPattern.evalT (T : GTheory Sig) (F : GFactPattern Sig) (tv : Sig.TermValuation) :
     GFact Sig := T.normFact (F.eval tv)
@@ -332,7 +332,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 def GTheory.clashTermList (T : GTheory Sig) :
     List Sig.GTermPattern → List Sig.GTermPattern → Bool

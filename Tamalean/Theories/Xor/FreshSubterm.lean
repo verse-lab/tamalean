@@ -26,7 +26,7 @@ namespace Tamalean.Theories.Xor
 
 open Tamalean.Core Tamalean.Core.Normalization
 
-variable {TSig : GTermSignature} (xr zr : TSig.FunSym)
+variable {TSig : GTermSignature} [Destructors TSig] (xr zr : TSig.FunSym)
 
 /-- **`xorTop` never invents a fresh atom as a subterm.** -/
 theorem xorTop_normFreshSubterm : NormFreshSubterm (norm (xorTop xr zr)) :=
@@ -52,7 +52,7 @@ theorem withDestructors_normFreshSubterm (D : DestructorRules TSig)
 
 /-! ## At the protocol carrier -/
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem theory_normFreshSubterm (xr zr : Sig.FunSym) :
     NormFreshSubterm (theory Sig xr zr).normTerm :=

@@ -51,7 +51,7 @@ namespace Tamalean.Core.Refutation.SolvedForm
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The steps of the classes -/
 
@@ -129,7 +129,7 @@ nodes, the names they generate, the dummy names' base, and the order of its clas
 functions after it read the leaf `X` with the certificate `cert` through it. -/
 
 /-- **What the layout reads of a leaf.** -/
-structure LayoutData (Sig : GProtocolSignature) where
+structure LayoutData (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature] where
   /-- The check's view of the leaf. -/
   view : View Sig
   /-- The leaf's expansion. -/

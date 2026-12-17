@@ -45,7 +45,7 @@ open Tamalean.Spec.Theories.DHGroup
 open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 open Tamalean.Theories.DHMonoid (expTop expTop_one expTop_exp expTop_other)
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## What the normal forms of a pattern's instances are -/
 

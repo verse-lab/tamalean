@@ -24,7 +24,7 @@ namespace Tamalean.Core.InvariantCover
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature} {A : Type}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {A : Type}
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## Meaning -/

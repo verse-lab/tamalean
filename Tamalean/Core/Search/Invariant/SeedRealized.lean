@@ -50,7 +50,7 @@ namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Substituting a definition makes no constraint a last position, and keeps one. -/
 @[simp] theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.isLast_substitute

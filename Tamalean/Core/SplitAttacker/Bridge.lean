@@ -103,7 +103,7 @@ end Tamalean.Spec.TraceFormula
 
 namespace Tamalean.Core.SplitAttacker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Every rule of the default attacker is of attacker role. -/
 theorem default_role (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))

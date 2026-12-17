@@ -58,18 +58,18 @@ read back (the names of rules, of a criteria's forbidden patterns). -/
 @[implemented_by evalStringsImpl]
 opaque evalStrings (e : Expr) : MetaM (List String)
 
-/-- The term of the symbol table `tag` of `registry` over the signature `sig`, with `carrier` the
-registry's normalizer (`carrierE`): `0` the function symbols of the signature, `1` the fact
-symbols (`factSyms`), `2` the action symbols (`actionSyms`), `3` the rules.  `symAt` names the
-tables by these tags. -/
-def symbolTableE (sig registry carrier : Expr) (tag : Nat) : Expr :=
+/-- The term of the symbol table `tag` of `registry` over the signature `sig` and its destructors
+`inst` (`registrySigInst`), with `carrier` the registry's normalizer (`carrierE`): `0` the function
+symbols of the signature, `1` the fact symbols (`factSyms`), `2` the action symbols
+(`actionSyms`), `3` the rules.  `symAt` names the tables by these tags. -/
+def symbolTableE (sig inst registry carrier : Expr) (tag : Nat) : Expr :=
   let tsig := mkApp (mkConst ``GActionSignature.toGTermSignature)
     (mkApp (mkConst ``GProtocolSignature.toGActionSignature) sig)
   match tag with
   | 0 => mkApp (mkConst ``GTermSignature.funSymbols) tsig
-  | 1 => mkAppN (mkConst ``Checker.factSyms) #[sig, registry, carrier]
-  | 2 => mkAppN (mkConst ``Checker.actionSyms) #[sig, registry, carrier]
-  | _ => mkApp2 (mkConst ``GRuleRegistry.rules) sig registry
+  | 1 => mkAppN (mkConst ``Checker.factSyms) #[sig, inst, registry, carrier]
+  | 2 => mkAppN (mkConst ``Checker.actionSyms) #[sig, inst, registry, carrier]
+  | _ => mkApp3 (mkConst ``GRuleRegistry.rules) sig inst registry
 
 /-- What the tactics need to know about one registry, evaluated once (`recordRegistry`). -/
 structure RegistryRecord where
@@ -109,7 +109,8 @@ def registryRecord? (registry : Expr) : CoreM (Option RegistryRecord) := do
   match registry with
   | .const n _ => return records.find? n
   | _ =>
-    unless registry.isAppOfArity `Tamalean.Core.SplitAttacker.registry 2 do return none
+    -- `@SplitAttacker.registry sig inst model`, `inst` the destructors of `sig`
+    unless registry.isAppOfArity `Tamalean.Core.SplitAttacker.registry 3 do return none
     let env ← getEnv
     return records.foldl (init := none) fun found n r =>
       found <|> (if (env.find? n).bind (·.value?) == some registry then some r else none)
@@ -119,18 +120,18 @@ the instances `Leaf.registryFacts` and `Leaf.theoryFacts` read (`RegistryEvidenc
 `ReductionEvidence` and `ReductionEvidenceSound` for `R`, and `Leaf.LeafTheory`), each `none` where
 instance search finds none.  Two goals with the same key get the same facts. -/
 def factsKey (registry R : Expr) : MetaM (Array (Option Expr)) := do
-  let sig := (← whnfR (← inferType registry)).appArg!
+  let (sig, dInst) ← registrySigInst registry
   let inst? := fun (cls : Expr) => do
     try synthInstance? cls catch _ => pure none
   let E ← inst? (← mkAppMI ``RegistryEvidence #[registry])
   let ev ← inst? (← mkAppM `Tamalean.Core.Refutation.Checker.ReductionEvidence #[R])
   let evs ← match ev with
     | some ev => inst? (← mkAppOptM `Tamalean.Core.Refutation.Checker.ReductionEvidenceSound
-        #[none, none, none, some R, some ev])
+        #[none, none, none, none, some R, some ev])
     | none => pure none
   let leafTheory := `Tamalean.Core.Refutation.Leaf.LeafTheory
   let lt ← if (← getEnv).contains leafTheory then
-      inst? (mkApp3 (mkConst leafTheory) sig registry (← carrierE registry))
+      inst? (mkApp4 (mkConst leafTheory) sig dInst registry (← carrierE registry))
     else pure none
   return #[some (← instantiateMVars R), E, ev, evs, lt]
 
@@ -148,12 +149,12 @@ record, so that recording never makes a model fail. -/
 def recordRegistry (registry : Name) : MetaM RegistryRecord := do
   let regE := mkConst registry
   let ty ← whnfR (← inferType regE)
-  unless ty.isAppOfArity ``GRuleRegistry 1 do
+  unless ty.isAppOfArity ``GRuleRegistry 2 do
     throwError "record_registry: `{registry}` is no `GRuleRegistry`, it has type{indentExpr ty}"
-  let sig := ty.appArg!
+  let (sig, inst) := (ty.appFn!.appArg!, ty.appArg!)
   let carrier ← carrierE regE
   let tables ← (List.range 4).toArray.mapM fun tag =>
-    tableEntries? (symbolTableE sig regE carrier tag)
+    tableEntries? (symbolTableE sig inst regE carrier tag)
   -- the facts, for the model's criteria; a registry whose facts cannot be computed gets a record
   -- without them, and its leaves compute them as before
   let facts? ← try

@@ -33,7 +33,7 @@ namespace Tamalean.Core
 
 open Normalization
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- **The public-name subterm law**: a public name occurring in the normal form of an application
 occurs in the normal form of one of its arguments.  The counterpart of `NormFreshSubterm`. -/
@@ -47,7 +47,7 @@ namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- A public name inside an application sits inside one of its arguments. -/
 theorem GTerm.IsSubterm.const_func {c : String} {f : TSig.FunSym} {args : List (GTerm TSig)}
@@ -61,7 +61,7 @@ end Tamalean.Spec
 namespace Tamalean.Core
 
 open Normalization
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- **The closed form**: for a normalizer that fixes the atoms, a public name of `nrm t` is one of
 `t`. -/
@@ -186,7 +186,7 @@ end Layer
 
 /-! ## The law of a carrier -/
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Normalizing a term without destructors invents no name**: a fresh or a public name of the
 normal form of an application without destructors is one of the normal form of an argument. -/

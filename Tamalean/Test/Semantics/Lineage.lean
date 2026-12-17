@@ -19,7 +19,7 @@ open Tamalean.Spec
 namespace Tamalean.Test.Semantics.Lineage
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Validation (depth 2).**  The induction composes end-to-end from the real
 `Fr` base: `Fr n → L₁ → L₂` with per-link covers yields `produced L₂ ≤ 1`. -/

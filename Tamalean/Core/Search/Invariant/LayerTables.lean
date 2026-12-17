@@ -38,7 +38,7 @@ namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- A pattern over a theory's symbols has no fresh name. -/
 theorem freshFree_of_patInTheory {isOpaque : Sig.FunSym → Bool} :

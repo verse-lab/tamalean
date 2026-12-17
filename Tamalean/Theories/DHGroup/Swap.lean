@@ -47,7 +47,7 @@ open Tamalean.Theories.DHMonoid (expTop expTop_one expTop_neutral expTop_exp exp
 
 namespace Swap
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-! ## Signed sums read only the coefficients -/
 
@@ -276,7 +276,7 @@ end Swap
 /-- **The group's swap law in local form** at each of its five symbols: for every normalizer that
 agrees with the group there, not only its own.  A union of builtins reads it
 (`Join.swapAtEach`). -/
-theorem rtheory_swapAtEach {TSig : GTermSignature} (S : Symbols TSig) :
+theorem rtheory_swapAtEach {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig) :
     (rtheory S).SwapAtEach := by
   intro f hf
   left
@@ -285,7 +285,8 @@ theorem rtheory_swapAtEach {TSig : GTermSignature} (S : Symbols TSig) :
 
 /-! ## The carrier's law -/
 
-variable {Sig : GProtocolSignature} (S : Symbols Sig.toGTermSignature)
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+  (S : Symbols Sig.toGTermSignature)
   (D : DestructorRules Sig.toGTermSignature) (hd : D.DisjointFrom (rtheory S))
 
 /-- **The frontend's carrier for a model over Diffie-Hellman meets the swap's law**, with the

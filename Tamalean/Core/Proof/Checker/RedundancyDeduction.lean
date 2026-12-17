@@ -63,7 +63,7 @@ open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
 open Tamalean.Core.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff
   kuConcludedIn_iff kdConcludedIn_iff destruction? readsKD coverRule? walkFuel)
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The tests of a theory, and the criterion -/
 

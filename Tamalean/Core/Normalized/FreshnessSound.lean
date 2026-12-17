@@ -45,7 +45,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Every registry built the standard way passes `frFromFresh`**: the default attacker rules,
 then rules of protocol role.  The `tamarin_theory` command emits its registries in this shape

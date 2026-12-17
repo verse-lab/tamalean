@@ -56,7 +56,7 @@ namespace Tamalean.Spec
 
 open Tamalean.Core
 open GuardedInvariance
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The concrete terms of a formula -/
 
@@ -65,7 +65,7 @@ namespace GTermPattern
 open Tamalean.Spec.GTerm (eval evalList metas metasList subst wellFormed wellFormedList
   constructorOnly constructorOnlyList)
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 mutual
 
@@ -128,7 +128,7 @@ end Tamalean.Spec
 namespace Tamalean.Core
 
 open GuardedInvariance
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The conditions on the negation normal form -/
 
@@ -156,7 +156,7 @@ namespace Tamalean.Spec
 
 open Tamalean.Core
 open GuardedInvariance
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace TraceFormula
 
@@ -212,7 +212,7 @@ end Tamalean.Spec
 namespace Tamalean.Core
 
 open GuardedInvariance
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Renamings of normal forms -/
 
@@ -662,7 +662,7 @@ namespace Tamalean.Spec
 
 open Tamalean.Core
 open GuardedInvariance
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A stuck-invariant formula has the same value on two traces whose labels correspond under a
 renaming of normal forms.**  The labels are compared once `KU` actions and silent steps are dropped

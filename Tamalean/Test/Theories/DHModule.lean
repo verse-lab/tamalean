@@ -36,6 +36,10 @@ def sig : GTermSignature where
     | .exp => "exp" | .neutral => "DH_neutral" | .gmult => "gmult" | .hash => "h"
   funSymbols := [.add, .neg, .zero, .mult, .one, .exp, .neutral, .gmult, .hash]
 
+/-- No symbol of the signature is a destructor (`Destructors.none`): the engine reads the
+destructors from an instance, which a model gets from its layer of destructor equations. -/
+instance : Destructors sig := .none _
+
 def syms : Symbols sig :=
   ⟨.add, .neg, .zero, .mult, .one, .exp, .neutral, .gmult, by decide, by decide⟩
 

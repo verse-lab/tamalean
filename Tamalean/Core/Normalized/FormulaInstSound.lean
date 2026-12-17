@@ -17,7 +17,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Normalizing the valuation changes no formula -/
 
@@ -450,7 +450,7 @@ end Tamalean.Core
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem TermValuation.set_comp {f : TermMetaId → TermMetaId} (hf : Function.Injective f)
     (tv : Sig.TermValuation) (x : TermMetaId) (t : Sig.GTerm) :
@@ -476,7 +476,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Renaming by injective maps** changes a formula's meaning only through the valuations. -/
 theorem NNFFormula.evalT_mapVars (T : GTheory Sig) (dt : GDetailedTrace Sig)

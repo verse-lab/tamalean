@@ -30,7 +30,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 -- The derived equality test compares the two constraints' constructors first, and their
 -- arguments only when it is the same one (`deriving`'s construction for a type of ten
@@ -110,7 +110,7 @@ inductive Constraint (Sig : GProtocolSignature) where
 
 namespace Constraint
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Common trace constraints are abbreviations in the single NNF representation. -/
 def observed (A : GActionPattern Sig) (slot : TimeMetaId) : Constraint Sig :=

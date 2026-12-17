@@ -26,7 +26,7 @@ open Tamalean.Spec
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Strict subterms -/
 
@@ -39,7 +39,7 @@ inductive GTerm.StrictSub {TSig : GTermSignature} : GTerm TSig → GTerm TSig �
 
 namespace GTerm.StrictSub
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 theorem size_lt {a b : GTerm TSig} (h : GTerm.StrictSub a b) : sizeOf a < sizeOf b := by
   induction h with
@@ -64,7 +64,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- What a kind says of two values along the chain. -/
 def MonoKind.Rel : MonoKind → Sig.GTerm → Sig.GTerm → Prop
@@ -97,7 +97,7 @@ end Tamalean.Core
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem GTermPattern.argwiseSubList_eq (T : GTheory Sig) (a : Sig.GTermPattern) :
     ∀ xs : List Sig.GTermPattern, GTermPattern.argwiseSubList T a xs =
@@ -133,7 +133,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The relation a kind asks of two patterns holds of their normal forms. -/
 theorem MonoKind.rel_sound (T : GTheory Sig) (ρ : Sig.TermValuation) {k : MonoKind}
@@ -155,7 +155,7 @@ end Tamalean.Core
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem GFactPattern.argAt_evalT (T : GTheory Sig) (p : Nat) (P : GFactPattern Sig)
     (ρ : Sig.TermValuation) :
@@ -167,7 +167,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace InjectiveFacts
 
@@ -402,7 +402,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core Tamalean.Core.InjectiveFacts
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **What `injectiveMonoCase` finds**: premises `f(u, as…)` at `l` of a node at `#i` and
 `f(u, bs…)` at `l'` of a node at `#j`, their arguments `s`, `t` at `p`, and the constraint the

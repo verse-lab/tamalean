@@ -42,7 +42,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The equations of two atoms identified**: those of their arguments, where both are
 applications of one symbol that the carrier normalizes argument-wise, with as many arguments, and

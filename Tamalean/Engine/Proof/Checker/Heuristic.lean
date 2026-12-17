@@ -58,7 +58,7 @@ namespace Tamalean.Core.Refutation
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A term as a heuristic reads it**: names as the model wrote them. -/
 inductive TermView where

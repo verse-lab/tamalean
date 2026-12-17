@@ -47,7 +47,7 @@ open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Sorted Tamalean.Cor
 
 namespace Swap
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-! ## Sums modulo two read only the parity vector -/
 
@@ -226,7 +226,7 @@ end Swap
 
 /-- **xor's swap law in local form** at each of its symbols: for every normalizer that agrees with
 xor there, not only xor's own.  A union of builtins reads it (`Join.swapAtEach`). -/
-theorem rtheory_swapAtEach {TSig : GTermSignature} (xr zr : TSig.FunSym) :
+theorem rtheory_swapAtEach {TSig : GTermSignature} [Destructors TSig] (xr zr : TSig.FunSym) :
     (rtheory xr zr).SwapAtEach := by
   intro f hf
   left
@@ -239,7 +239,8 @@ theorem rtheory_swapAtEach {TSig : GTermSignature} (xr zr : TSig.FunSym) :
 
 /-! ## The carrier's law -/
 
-variable {Sig : GProtocolSignature} (xr zr : Sig.FunSym) (D : DestructorRules Sig.toGTermSignature)
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+  (xr zr : Sig.FunSym) (D : DestructorRules Sig.toGTermSignature)
   (hd : D.DisjointFrom (rtheory xr zr))
 
 /-- **The frontend's carrier for a model over xor meets the swap's law**, with xor's two symbols

@@ -51,7 +51,7 @@ namespace Tamalean.Core
 open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
 open Tamalean.Core.DeconstructionFirst (kuConcludedIn ku_mem_iff kuConcludedIn_iff)
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace GroupSplit
 

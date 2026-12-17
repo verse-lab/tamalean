@@ -93,7 +93,7 @@ namespace Tamalean.Core.Refutation.Search
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Refutation.Graph (Printer stepText buildGraphWith renderText)
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Goals, and what blocks them -/
 
@@ -465,7 +465,7 @@ knows is printed instead of the metavariable — and each remaining metavariable
 sort the context gives it: `~?n` fresh, `$?n` public. -/
 
 section Sorted
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 mutual
 /-- A term pattern, printed as `toString` prints it, with each metavariable's sort marked by
@@ -1135,7 +1135,7 @@ namespace Tamalean.Core.Refutation.Search
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Witness
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## What `certify` asks
 

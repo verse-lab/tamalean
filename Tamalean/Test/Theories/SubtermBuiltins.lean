@@ -41,9 +41,6 @@ def tsig : GTermSignature where
     | .getMessage => "getMessage" | .h => "h" | .pair => "pair" | .fst => "fst" | .snd => "snd"
   funSymbols := [.aenc, .adec, .pk, .sign, .verify, .true, .revealSign, .revealVerify,
     .getMessage, .h, .pair, .fst, .snd]
-  isDestructor
-    | .adec | .verify | .revealVerify | .getMessage | .fst | .snd => true
-    | _ => false
 
 /-- The protocol signature: no facts and no actions of its own. -/
 def sig : GProtocolSignature where

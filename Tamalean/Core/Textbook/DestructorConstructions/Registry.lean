@@ -51,7 +51,7 @@ namespace Tamalean.Core
 
 namespace AttackerRules
 
-variable (Sig : GProtocolSignature)
+variable (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature]
 
 /-- **The construction rule of the destructor symbol `d`**,
 `[KU x₁, …, KU xₙ] --[KU d(x₁, …, xₙ)]-> [KU d(x₁, …, xₙ)]`: Tamarin's `c_d`.  It is a lawful
@@ -105,7 +105,7 @@ end AttackerRules
 
 namespace GRuleRegistry
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The registry with destructor constructions**: the registry's rules, then the construction rule
 of every destructor symbol (`AttackerRules.destructorConstructions`), over the same normalizer
@@ -212,7 +212,7 @@ faithful to the registry's equations, and its statements are about them: a `.spt
 over the registry with destructor constructions and the same lemma over the registry name the same
 equations. -/
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The equations of the registry with destructor constructions are the registry's.** -/
 instance (registry : GRuleRegistry Sig) [M : ModuloTheory registry] :

@@ -26,7 +26,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The open normal form of a pattern evaluates like the pattern**, up to the carrier's
 normalizer, at every valuation: its encoding normalizes as the pattern's does (encoding a term

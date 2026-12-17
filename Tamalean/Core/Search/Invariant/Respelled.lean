@@ -55,7 +55,7 @@ namespace Tamalean.Core.Refutation.Search
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.TraceEval
 
-variable {Sig : GProtocolSignature} {T : GTheory Sig}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {T : GTheory Sig}
 
 /-! ## A constraint respelled -/
 

@@ -44,7 +44,7 @@ open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 open Tamalean.Core.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff)
 open Tamalean.Core.DeductionOrder (Kept Grows kuFromKD kuFromKD_spec)
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace DHCarrier
 

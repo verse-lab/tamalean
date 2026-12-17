@@ -28,7 +28,7 @@ open Tamalean.Spec
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The first argument of a fact, or of a fact's pattern, of the protocol fact `f`. -/
 def GFact.firstArgOf {V : Type} (f : Sig.FactSym) :
@@ -45,7 +45,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Tamarin's condition on the conclusions of one rule** for the fact `f`: each conclusion of
 `f` has a first argument `u`, no other conclusion of `f` has the first argument `u`, and `Fr(u)`

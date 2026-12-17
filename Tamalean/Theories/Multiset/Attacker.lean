@@ -40,7 +40,7 @@ namespace Tamalean.Theories.Multiset
 
 open Normalization AttackerRules
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The union symbols of the multiset theory**: `mun` alone.  A registry over the theory passes
 them to `defaultAttackerRules`, which gives the attacker Tamarin's `d_union`. -/

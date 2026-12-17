@@ -30,7 +30,7 @@ namespace Tamalean.Core.Refutation.Search
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open AttackerMoves FormulaMoves
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The leaf test reads `openContra` on the context's expansion. -/
 theorem leafCloses_of_openContra {registry : GRuleRegistry Sig} [RegistryCarrier registry]

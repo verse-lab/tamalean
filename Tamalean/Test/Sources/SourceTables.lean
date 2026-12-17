@@ -55,7 +55,7 @@ tamarin_theory_file "../Spthy/spthy/dh_exponent.spthy"
 
 /-- Print an emitted table: per entry its goal, its cases and its closed leaves in Lean's context
 (none here), and one line per case in the comparison form (`Search.caseView`). -/
-private meta def printTable {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
+private meta def printTable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] (registry : GRuleRegistry Sig)
     [RegistryCarrier registry]
     (table : List (SourceEntry Sig)) : IO Unit := do
   for e in table do
@@ -66,7 +66,7 @@ private meta def printTable {Sig : GProtocolSignature} (registry : GRuleRegistry
 
 /-- Whether the emitted table is the unfolding's: goal by goal and leaf by leaf, every leaf the
 search judged closed emitted closed. -/
-private def sameAs {Sig : GProtocolSignature} (table : List (SourceEntry Sig))
+private def sameAs {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] (table : List (SourceEntry Sig))
     (unfolded : List (Unfolded Sig)) : Bool :=
   table.map (fun e => (e.goal, e.leaves)) == unfolded.map fun u => (u.entry.goal, u.entry.leaves)
 
@@ -115,7 +115,7 @@ example : ∀ e ∈ sources, e.CheckedOn registry D criteria.NonRedundant := sou
 -- fresh: the using context has the sort condition as it is.
 example : ∀ e ∈ sources, ∃ (E : RegistryEvidence registry) (D' : CriteriaData S),
     E.kuLogged = true ∧ D'.graphSources = [] ∧
-      @checkLeafPlan S registry _ E D' e.start e.plan = some e.leafCtxs :=
+      @checkLeafPlan S _ registry _ E D' e.start e.plan = some e.leafCtxs :=
   fun e he => ⟨_, D, rfl, rfl, (sources.checked e he).checks⟩
 
 -- No entry has a leaf closed in Lean's context (`SourceEntry.closed`), as the scope asks.

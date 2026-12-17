@@ -19,7 +19,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Every step `st` of `l` has, for each term `e` it needs (`need st e`), the action `KU e` logged
 by a step before it. -/

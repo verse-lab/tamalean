@@ -43,7 +43,7 @@ namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature} {T : GTheory Sig}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {T : GTheory Sig}
 
 /-- **`C'` keeps every constraint of `C` but its formulas other than atoms and its negated
 atoms**: every constraint of `C` that a case of an entry with seeds keeps (`Constraint.keptInCase`:

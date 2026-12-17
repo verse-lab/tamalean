@@ -90,7 +90,7 @@ example : registry.names =
      "kd_sdec", "kd_adec", "kd_getMessage", "kd_fst", "kd_snd", "Key", "Sign"] := rfl
 
 /-- `adec`'s deconstruction rule is Tamarin's `[KD(aenc(x, pk(y))), KU(y)] --> [KD(x)]`. -/
-example : (AttackerRules.kdApplyRule protocolSig adecAxiom.rule).premises =
+example : (AttackerRules.kdApplyRule protocolSig adecAxiom).premises =
     [.KD (.func .aenc [.metaVar ⟨0⟩, .func .pk [.metaVar ⟨1⟩]]), .KU (.metaVar ⟨1⟩)] := rfl
 
 /-- A declared nullary function is a constant in a rule, never a variable. -/

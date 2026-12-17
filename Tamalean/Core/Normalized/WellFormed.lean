@@ -40,7 +40,8 @@ open Tamalean.Spec
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {TSig : GTermSignature} {Sig : GProtocolSignature}
+variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
+  [Destructors Sig.toGTermSignature]
 
 /-! ## Well-formed terms -/
 
@@ -148,7 +149,8 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {TSig : GTermSignature} {Sig : GProtocolSignature}
+variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
+  [Destructors Sig.toGTermSignature]
 
 /-- Every term of every fact of a state is well-formed. -/
 def GState.TermsWellFormed (s : GState Sig) : Prop := ∀ f ∈ s, f.TermsWellFormed

@@ -38,7 +38,8 @@ open Tamalean.Core Tamalean.Core.Frontend Tamalean.Core.Refutation.Checker
 open Tamalean.Theories.DHGroup
 
 /-- A registry with one more rule, of the attacker's role: a rule the frontend does not write. -/
-private def withRule {S : GProtocolSignature} (registry : GRuleRegistry S)
+private def withRule {S : GProtocolSignature} [Destructors S.toGTermSignature]
+    (registry : GRuleRegistry S)
     [RegistryCarrier registry]
     (r : GLawfulProtocolRule S) : GRuleRegistry S where
   rules := registry.rules ++ [r]
@@ -46,7 +47,8 @@ private def withRule {S : GProtocolSignature} (registry : GRuleRegistry S)
   constructorOnly_sound := fun h => absurd h Bool.false_ne_true
 
 /-- Its normalizer is the registry's. -/
-private instance {S : GProtocolSignature} (registry : GRuleRegistry S) [RegistryCarrier registry]
+private instance {S : GProtocolSignature} [Destructors S.toGTermSignature]
+    (registry : GRuleRegistry S) [RegistryCarrier registry]
     (r : GLawfulProtocolRule S) : RegistryCarrier (withRule registry r) :=
   ⟨registry.theory⟩
 

@@ -325,7 +325,7 @@ def searchCriteria : MetaM Expr := do
   withSearchData (← criteriaData R)
 
 /-- The constructors that make a lemma from its proof under restrictions
-(`RestrictedReuse.lean`), with their number of arguments; the proof is the eighth. -/
+(`RestrictedReuse.lean`), with their number of arguments; the proof is the ninth. -/
 private def restrictedConstructors : List Name :=
   [`Tamalean.Core.ReusableLemma.ofHoldsUnder, `Tamalean.Core.ReusableLemma.ofTextbookUnder]
 
@@ -334,8 +334,8 @@ private def restrictedConstructors : List Name :=
 `ModuloTheory.HoldsUnder registry Rs ψ`; `none` for any other lemma. -/
 partial def restrictedLemma? (e : Expr) (fuel : Nat := 8) : MetaM (Option Expr) := do
   let e ← instantiateMVars e
-  if restrictedConstructors.any e.getAppFn.isConstOf && e.getAppNumArgs == 9 then
-    return some e.getAppArgs[7]!
+  if restrictedConstructors.any e.getAppFn.isConstOf && e.getAppNumArgs == 10 then
+    return some e.getAppArgs[8]!
   if fuel == 0 then return none
   match ← unfoldDefinition? e with
   | some e' => restrictedLemma? e'.headBeta (fuel - 1)
@@ -405,11 +405,11 @@ def statementsClause? (stx : Syntax) (clause : String) : TacticM (Option Syntax)
       else Lean.Elab.Term.exprToSyntax pf
     let s ← exposeHead [holds, holdsUnder] (← inferType pf)
     let textbook ← if s.getAppNumArgs < 2 then pure false
-      else pure (← textbookRegistryBase? (s.getArg! 1)).isSome
+      else pure (← textbookRegistryBase? (s.getArg! 2)).isSome
     -- the proof library's names, which this module does not import, as global identifiers
-    if textbook && s.isAppOfArity holdsUnder 5 then
+    if textbook && s.isAppOfArity holdsUnder 6 then
       `($(mkCIdent `Tamalean.Core.ReusableLemma.ofTextbookUnder) $pfStx)
-    else if textbook && s.isAppOfArity holds 4 then
+    else if textbook && s.isAppOfArity holds 5 then
       `($(mkCIdent `Tamalean.Core.ReusableLemma.ofTextbook)
           (show $(mkCIdent holds) ($(mkCIdent `Tamalean.Core.GRuleRegistry.textbook) _) _
             from $pfStx))
@@ -435,12 +435,12 @@ partial def elabLemmasAll (registry : Expr) (lemmasStx? : Option Syntax) (clause
   try withoutRecover <| elabTermEnsuringType stx (← over registry)
   catch ex =>
     -- lemmas over another registry: which one
-    let sig := (← whnfR (← inferType registry)).getAppArgs[0]!
-    let other ← mkFreshExprMVar (mkApp (mkConst ``GRuleRegistry) sig)
+    let (sig, D) ← registrySigInst registry
+    let other ← mkFreshExprMVar (mkApp2 (mkConst ``GRuleRegistry) sig D)
     -- its carrier too is unknown: instance search does not find one for an unknown registry
     let otherC ← mkFreshExprMVar (← mkAppM ``RegistryCarrier #[other])
     let otherTy ← mkAppM ``List
-      #[← mkAppOptM ``ReusableLemma #[some sig, some other, some otherC]]
+      #[← mkAppOptM ``ReusableLemma #[some sig, some D, some other, some otherC]]
     let elaborated ← try
         discard <| withoutRecover <| elabTermEnsuringType stx otherTy
         pure true
@@ -538,7 +538,7 @@ private partial def lemmaCertificate? (e : Expr) (fuel : Nat) : MetaM (Option Ex
   let inst? ← synthInstance? (← mkAppM `Tamalean.Core.CertifiedLemma #[e])
   if inst?.isSome then
     return some (← mkAppOptM `Tamalean.Core.CertifiedLemma.holds
-      #[none, none, none, some e, inst?])
+      #[none, none, none, none, some e, inst?])
   let f := e.getAppFn
   let cert? := lemmaConstructors.find? (some ·.1 == f.constName?)
   if let some (_, cert) := cert? then
@@ -553,7 +553,7 @@ private partial def lemmaCertificateOn? (NR e : Expr) (fuel : Nat) : MetaM (Opti
   let inst? ← synthInstance? (← mkAppM `Tamalean.Core.CertifiedLemmaOn #[NR, e])
   if inst?.isSome then
     return some (← mkAppOptM `Tamalean.Core.CertifiedLemmaOn.holdsOn
-      #[none, none, none, some NR, some e, inst?])
+      #[none, none, none, none, some NR, some e, inst?])
   let f := e.getAppFn
   if f.isConstOf `Tamalean.Core.ReusableLemma.ofHoldsNonRedundant then
     return some (mkAppN (.const `Tamalean.Core.ReusableLemma.ofHoldsNonRedundant_holdsOn
@@ -568,9 +568,10 @@ criteria keep only (`ReusableLemma.HoldsOn`) has none, and the error says where 
 def lemmaCertificate (L : Expr) : MetaM Expr := do
   let some pf ← lemmaCertificate? L 8 | do
     -- a lemma over the traces some criteria keep: any set of traces of its signature
-    let sig := (← whnfR (← inferType L)).getAppArgs[0]!
+    let lArgs := (← whnfR (← inferType L)).getAppArgs
     let NR ← mkFreshExprMVar
-      (← mkArrow (mkApp (mkConst `Tamalean.Core.GDetailedTrace) sig) (mkSort .zero))
+      (← mkArrow (mkApp2 (mkConst `Tamalean.Core.GDetailedTrace) lArgs[0]! lArgs[1]!)
+        (mkSort .zero))
     if (← lemmaCertificateOn? NR L 8).isSome then
       throwError "reuse: the lemma{indentExpr L}\nholds only on the traces some redundancy \
         criteria keep (`ReusableLemma.HoldsOn`), and `with` seeds lemmas that hold on every \
@@ -1105,12 +1106,13 @@ def mkSymCtx (tacticName : String) (sig registry : Expr) : MetaM SymCtx := do
     for tables in r.tables, tag in [0:r.tables.size] do
       if let some entries := tables then peeled := peeled.insert tag (entries, none)
   let carrier ← carrierE registry
+  let inst ← destructorsE registry
   return {
     tacticName, sig, actionSig, tsig
-    funs := symbolTableE sig registry carrier 0
-    facts := symbolTableE sig registry carrier 1
-    actions := symbolTableE sig registry carrier 2
-    rules := symbolTableE sig registry carrier 3
+    funs := symbolTableE sig inst registry carrier 0
+    facts := symbolTableE sig inst registry carrier 1
+    actions := symbolTableE sig inst registry carrier 2
+    rules := symbolTableE sig inst registry carrier 3
     peeled := ← IO.mkRef peeled }
 
 /-- A constraint the search returns, rebuilt as a literal term; the rule of a node is resolved in
@@ -1124,7 +1126,7 @@ def constraintE (sc : SymCtx) (registry : Expr) : Checker.ConstraintD → MetaM 
       return mkAppN (mkConst ``Constraint.termCondition)
         #[sc.sig, mkAppN (mkConst ``GTermCondition.isConst) #[sc.tsig, ← patE sc t]]
   | .node s rule inst => do
-      let rules := mkAppN (mkConst ``GRuleRegistry.rules) #[sc.sig, registry]
+      let rules := mkAppN (mkConst ``GRuleRegistry.rules) #[sc.sig, ← destructorsE registry, registry]
       let n := mkAppN (mkConst ``Tamalean.Core.Refutation.Checker.Node.mk)
         #[sc.sig, ← symAt sc 3 rules rule, ← patsE sc inst]
       return mkAppN (mkConst ``Constraint.node) #[sc.sig, timeE s, n]
@@ -1186,10 +1188,12 @@ def checkerArgs (sig registry : Expr) (criteria? : Option Expr) : MetaM CheckerA
   -- the registry's evidence, which the checker reads (`RegistryEvidence`)
   let E ← synthInstance (← mkAppMI ``RegistryEvidence #[registry])
   let C ← carrierE registry
-  let noCriteria ← mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, some registry, none]
+  let noCriteria ← mkAppOptM `Tamalean.Core.RedundancyCriteria.none
+    #[none, none, some registry, none]
   let R := criteria?.getD noCriteria
   let ev ← synthInstance (← mkAppM `Tamalean.Core.Refutation.Checker.ReductionEvidence #[R])
-  let D := mkAppN (mkConst `Tamalean.Core.RedundancyCriteria.checkerData) #[sig, registry, C, R, ev]
+  let D := mkAppN (mkConst `Tamalean.Core.RedundancyCriteria.checkerData)
+    #[sig, ← destructorsE registry, registry, C, R, ev]
   return { C, E, R, ev, D }
 
 /-- **A registry's graph sources, as a plan with them is checked** (`graphSources?`): the sources,
@@ -1218,8 +1222,8 @@ private def tracesOf (registry : Expr) (criteria? : Option Expr) : MetaM Expr :=
   match criteria? with
   | some R => mkAppM `Tamalean.Core.RedundancyCriteria.NonRedundant #[R]
   | none => do
-      let sig := (← whnfR (← inferType registry)).appArg!
-      let dtTy := mkApp (mkConst `Tamalean.Core.GDetailedTrace) sig
+      let (sig, D) ← registrySigInst registry
+      let dtTy := mkApp2 (mkConst `Tamalean.Core.GDetailedTrace) sig D
       withLocalDeclD `dt dtTy fun dt => mkLambdaFVars #[dt] (mkConst ``True)
 
 /-- **The certificate of the graph sources `S` over the traces `NR` keeps**, a proof of
@@ -1232,12 +1236,12 @@ private def graphCertificate? (registry NR S : Expr) (underCriteria : Bool) :
   let ns := `Tamalean.Core.Refutation.Checker
   if let some cert ← findCertificate (ns ++ `CertifiedGraphSources) S (pre := #[registry]) then
     return some (← mkAppOptM (ns ++ `CertifiedGraphSources.extendsOnOn)
-      #[none, some registry, none, none, some S, some NR, some cert])
+      #[none, none, some registry, none, none, some S, some NR, some cert])
   if underCriteria then
     if let some cert ← findCertificate (ns ++ `CertifiedGraphSourcesOn) S
         (pre := #[registry, NR]) then
       return some (← mkAppOptM (ns ++ `CertifiedGraphSourcesOn.extendsOnOn)
-        #[none, some registry, none, none, some S, some NR, some cert])
+        #[none, none, some registry, none, none, some S, some NR, some cert])
   return none
 
 /-- **The certificate of the handwritten graph sources `S` of a `using` clause** over the traces
@@ -1291,14 +1295,16 @@ def restrictedGraphData? (registry R : Expr) : MetaM (Option GraphData) := do
   for ldecl in (← getLCtx) do
     if ldecl.isImplementationDetail then continue
     let ty ← instantiateMVars ldecl.type
-    if ty.isAppOfArity `Tamalean.Core.GRuleRegistry.RestrictionsHold 5 then
+    if ty.isAppOfArity `Tamalean.Core.GRuleRegistry.RestrictionsHold 6 then
       hyp? := some (ldecl.fvarId, ty)
   let some (hr, hrTy) := hyp? | return none
-  let Rs := hrTy.getArg! 3
-  let some inst ← synthInstance? (← mkAppOptM cls #[none, some registry, none]) | return none
+  -- `@RestrictionsHold sig inst registry carrier Rs dt`, `inst` the destructors of `sig`
+  let Rs := hrTy.getArg! 4
+  let some inst ← synthInstance? (← mkAppOptM cls #[none, none, some registry, none])
+    | return none
   let RsT ← withReducibleAndInstances <| whnf
-    (← mkAppOptM (cls ++ `restrictions) #[none, some registry, none, some inst])
-  let S ← mkAppOptM (cls ++ `sources) #[none, some registry, none, some inst]
+    (← mkAppOptM (cls ++ `restrictions) #[none, none, some registry, none, some inst])
+  let S ← mkAppOptM (cls ++ `sources) #[none, none, some registry, none, some inst]
   -- the table's restrictions are among the goal's
   let inE ← mkAppM `Tamalean.Spec.TraceFormula.restrictionsIn #[RsT, Rs]
   unless (← kernelWhnf inE).isConstOf ``Bool.true do return none
@@ -1346,12 +1352,13 @@ def graphSources? (tactic : String) (registry : Expr) (criteria? : Option Expr)
       if let some inst ← synthInstance? (← mkAppMI ``DefaultGraphSourcesUnderCriteria #[registry])
       then
         let S ← mkAppOptM ``DefaultGraphSourcesUnderCriteria.sources
-          #[none, some registry, none, some inst]
+          #[none, none, some registry, none, some inst]
         if let some h ← graphCertificate? registry NR S true then
           found := some { sources := S, NR := NR, cert := h }
     if found.isNone then
       if let some inst ← synthInstance? (← mkAppMI ``DefaultGraphSources #[registry]) then
-        let S ← mkAppOptM ``DefaultGraphSources.sources #[none, some registry, none, some inst]
+        let S ← mkAppOptM ``DefaultGraphSources.sources
+          #[none, none, some registry, none, some inst]
         let some h ← graphCertificate? registry NR S criteria?.isSome
           | throwError "{tactic}: no certificate for the graph sources{indentExpr S}\n\
               A plan that reads graph sources needs one: register \
@@ -1404,13 +1411,13 @@ def defaultHeuristic? (registry : Expr) : MetaM (Option Expr) := do
   | "fewestCases" => return some (← mkAppOptM ``Heuristic.fewestCases #[sig])
   | "reverse" => return some (← mkAppOptM ``Heuristic.reverse #[sig])
   | "tamarinSmart" => return some (← mkAppOptM ``Heuristic.tamarinSmart
-      #[sig, registry, none,
+      #[sig, none, registry, none,
         ← mkAppOptM ``Option.none #[← mkAppM ``TamarinRanking.GoalOracle #[sig]]])
   | "searchOrder" => return none
   | "" => pure ()
   | other => throwError "tamalean.heuristic: no built-in heuristic {other}"
   let some inst ← synthInstance? (← mkAppMI ``DefaultHeuristic #[registry]) | return none
-  return some (← mkAppOptM ``DefaultHeuristic.heuristic #[none, registry, none, inst])
+  return some (← mkAppOptM ``DefaultHeuristic.heuristic #[none, none, registry, none, inst])
 
 /-- **The heuristic `certify` runs with**: the one of its `ranked_by` clause, elaborated at the
 signature `sig`, or else the registry's (`defaultHeuristic?`), for the lemma being proved, the
@@ -1445,7 +1452,7 @@ def leafData (tactic : String) (registry : Expr) (criteria? : Option Expr)
     (underRestrictions : Bool := false) : MetaM LeafData := do
   let R ← match criteria? with
     | some R => pure R
-    | none => mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, some registry, none]
+    | none => mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, none, some registry, none]
   let D ← withSearchData (← criteriaData R)
   let graph? ← graphSources? tactic registry criteria? using? underRestrictions
   let D ← match graph? with
@@ -1496,13 +1503,14 @@ def applyReductionCore (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVar
     (rExpr : Expr) (L : LeafData) : TacticM (Array CaseOutcome) := do
   let (R, hn) ← recoverNonRedundantHyp
   let A ← checkerArgs sig registry (some R)
+  let dI ← destructorsE registry
   -- the graph sources, where the registry has some
   let graph? : Option (Expr × GraphData) ← L.graph?.mapM fun G => do
     pure (← withGraphData A.D G, G)
   let scrut ← match graph? with
     | none => mkAppM ``checkReductionR #[registry, A.D, ctx, rExpr]
     | some (D, _) =>
-        pure (mkAppN (mkConst ``checkReductionG) #[sig, registry, A.C, A.E, D, ctx, rExpr])
+        pure (mkAppN (mkConst ``checkReductionG) #[sig, dI, registry, A.C, A.E, D, ctx, rExpr])
   let scrutV ← kernelWhnf scrut
   let ctxsExpr ← match_expr scrutV with
     | Option.some _ l => pure l
@@ -1530,13 +1538,14 @@ def applyReductionCore (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVar
         (← mkAppM ``Search.leafPlanData #[registry, L.D, lit, contra, toExpr false]) with
     | .ok { plan := .leaf (.closer c keep), .. } =>
         let cE := namedCloserE c
-        let chk := mkAppN (mkConst ``NamedCloser.check) #[sig, registry, A.C, A.E, A.D,
+        let chk := mkAppN (mkConst ``NamedCloser.check) #[sig, dI, registry, A.C, A.E, A.D,
           mkAppN (mkConst ``Ctx.atPositions) #[sig, lit, positionsE keep], cE]
         if (← kernelAccepts chk).1 then
           let tru := mkConst ``Bool.true
           let hchk ← mkExpectedTypeHint (← mkEqRefl tru) (← mkEq chk tru)
           m.mvarId!.assign (mkAppN (mkConst `Tamalean.Core.Refutation.NamedCloser.closes)
-            #[sig, registry, A.C, A.E, R, A.ev, dt, hv, .fvar hn, cE, positionsE keep, lit, hchk])
+            #[sig, dI, registry, A.C, A.E, R, A.ev, dt, hv, .fvar hn, cE, positionsE keep, lit,
+              hchk])
           outcomes := outcomes.push .closed
         else outcomes := outcomes.push (.gap m.mvarId!)
     | _ => outcomes := outcomes.push (.gap m.mvarId!)
@@ -1548,9 +1557,9 @@ def applyReductionCore (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVar
   | some (_, G) =>
       let evs ← synthInstance
         (← mkAppOptM `Tamalean.Core.Refutation.Checker.ReductionEvidenceSound
-          #[none, none, none, some R, some A.ev])
+          #[none, none, none, none, some R, some A.ev])
       g.assign (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkReductionG_step)
-        #[sig, registry, A.C, A.E, R, A.ev, evs, G.sources, G.cert, dt,
+        #[sig, dI, registry, A.C, A.E, R, A.ev, evs, G.sources, G.cert, dt,
           hv, .fvar hn, ctx, rExpr, litList, hred, hcases])
   return outcomes
 
@@ -1609,7 +1618,8 @@ private def leafObligations (sc : SymCtx) (sig registry dt : Expr) (data : Searc
             fun h => do
               mkLambdaFVars #[h] (mkApp m (mkAppN
                 (mkConst `Tamalean.Core.Refutation.Leaf.ctxRealized_sublist)
-                #[sig, registry, ← carrierE registry, dt, part, leaf, hpart, h]))
+                #[sig, ← destructorsE registry, registry, ← carrierE registry, dt, part, leaf,
+                  hpart, h]))
     let lg : LeafGoal := { goal := m.mvarId!, reason, index := k }
     obs := obs.push { leaf, proof, goal := lg, part := partCs.toArray, narrow? }
   return obs
@@ -1620,14 +1630,15 @@ private def subGoal (sig registry dt : Expr) (part : Array Expr) (mask : List Bo
     MetaM (MVarId × MetaM Unit) := g.withContext do
   let cTy := mkApp (mkConst ``Constraint) sig
   let C ← carrierE registry
+  let D ← destructorsE registry
   let (sub, hsub) ← sublistE cTy part.toList mask
   let (_, _, _, partE) ← parseInteractiveGoal g
   let realized := fun (l : Expr) =>
-    mkAppN (mkConst `Tamalean.Core.Refutation.Checker.CtxRealized) #[sig, registry, C, dt, l]
+    mkAppN (mkConst `Tamalean.Core.Refutation.Checker.CtxRealized) #[sig, D, registry, C, dt, l]
   let m ← mkFreshExprSyntheticOpaqueMVar (← mkArrow (realized sub) (mkConst ``False))
   let pf ← withLocalDeclD `h (realized partE) fun h => do
     mkLambdaFVars #[h] (mkApp m (mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.ctxRealized_sublist)
-      #[sig, registry, C, dt, sub, partE, hsub, h]))
+      #[sig, D, registry, C, dt, sub, partE, hsub, h]))
   return (m.mvarId!, g.assign pf)
 
 /-- **Close the obligation of one leaf in Lean's context** (`Leaf.closeLeaf`): first from the
@@ -1717,7 +1728,8 @@ private def pieceTheorem (sig registry : Expr) (A : CheckerArgs) (next ctx plan 
     MetaM Expr := do
   let ctxTy := mkApp (mkConst ``Ctx) sig
   let bounds := mkApp3 (mkConst ``Supply.Bounds) sig next ctx
-  let lhs := mkAppN (mkConst ``checkLeafPlanFrom) #[sig, registry, A.C, A.E, A.D, next, ctx, plan]
+  let lhs := mkAppN (mkConst ``checkLeafPlanFrom)
+    #[sig, ← destructorsE registry, registry, A.C, A.E, A.D, next, ctx, plan]
   let rhs := mkApp2 (mkConst ``Option.some [Level.zero]) (mkApp (mkConst ``List [Level.zero]) ctxTy)
     leaves
   let checks ← mkEq lhs rhs
@@ -1752,12 +1764,13 @@ private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu 
     (graph? : Option (Expr × Expr) := none) (graphOn? : Option (Expr × Expr) := none) :
     TacticM (Expr × Nat) := do
   let mut checkMs := 0
+  let dI ← destructorsE registry
   let bound := tamalean.kernelPieceNodes.get (← getOptions)
   let ctxTy := mkApp (mkConst ``Ctx) sig
   let hv ← mkValidTrace registry dt htr hfu
   let evs? ← criteria?.mapM fun (R, _) => do
     synthInstance (← mkAppOptM `Tamalean.Core.Refutation.Checker.ReductionEvidenceSound
-      #[none, none, none, some R, some A.ev])
+      #[none, none, none, none, some R, some A.ev])
   -- the cases cut out of the plan, each checked as a piece of its own
   let cuts₀ := if native || bound == 0 || data.nodes ≤ bound then #[]
     else (pieceCuts bound #[] data.plan).2.2
@@ -1802,19 +1815,19 @@ private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu 
           match graphOn? with
           | some (NR, hnr) =>
             mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlanPiece_sound_graphOn)
-              (#[sig, registry, A.C, A.E, R, A.ev, evs, S, NR, hS, dt, hv, .fvar hn, hnr] ++ piece)
+              (#[sig, dI, registry, A.C, A.E, R, A.ev, evs, S, NR, hS, dt, hv, .fvar hn, hnr] ++ piece)
           | none =>
           mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlanPiece_sound_graph)
-            (#[sig, registry, A.C, A.E, R, A.ev, evs, S, hS, dt, hv, .fvar hn] ++ piece)
+            (#[sig, dI, registry, A.C, A.E, R, A.ev, evs, S, hS, dt, hv, .fvar hn] ++ piece)
       | some (S, hS), _, _ =>
           mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlanPiece_sound_all_graph)
-            (#[sig, registry, A.C, A.E, S, hS, dt, hv] ++ piece)
+            (#[sig, dI, registry, A.C, A.E, S, hS, dt, hv] ++ piece)
       | none, some (R, hn), some evs =>
           mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlanPiece_sound)
-            (#[sig, registry, A.C, A.E, R, A.ev, evs, dt, hv, .fvar hn] ++ piece)
+            (#[sig, dI, registry, A.C, A.E, R, A.ev, evs, dt, hv, .fvar hn] ++ piece)
       | none, _, _ =>
           mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlanPiece_sound_all)
-            (#[sig, registry, A.C, A.E, dt, hv] ++ piece)
+            (#[sig, dI, registry, A.C, A.E, dt, hv] ++ piece)
   -- the plan above the pieces, checked in the declaration of the goal: its leaves in Lean's
   -- context are the starts of the pieces cut out of it and the plan's own obligations, in order
   let (plan, ls) := cutPlan cutSet #[] data.plan
@@ -1850,7 +1863,7 @@ private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu 
     checkMs := checkMs + ((← IO.monoMsNow) - t₀)
   let leavesE := listE ctxTy leaves.toList
   -- the premise: the kernel evaluates the checker and compares its obligations with `leaves`
-  let lhs := mkAppN (mkConst ``checkLeafPlan) #[sig, registry, A.C, A.E, A.D, ctx, planExpr]
+  let lhs := mkAppN (mkConst ``checkLeafPlan) #[sig, dI, registry, A.C, A.E, A.D, ctx, planExpr]
   let rhs := mkApp2 (mkConst ``Option.some [Level.zero]) (mkApp (mkConst ``List [Level.zero]) ctxTy)
     leavesE
   let mut hchk ← mkExpectedTypeHint (← mkEqRefl rhs) (← mkEq lhs rhs)
@@ -1867,23 +1880,23 @@ private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu 
     | some (R, hn), some evs =>
         if let some (NR, hnr) := graphOn? then
           return (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_graphOn)
-            #[sig, registry, A.C, A.E, R, A.ev, evs, S, NR, hS, dt, hv, .fvar hn, hnr,
+            #[sig, dI, registry, A.C, A.E, R, A.ev, evs, S, NR, hS, dt, hv, .fvar hn, hnr,
               planExpr, ctx, leavesE, hchk, hclosed], checkMs)
         return (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_graph)
-          #[sig, registry, A.C, A.E, R, A.ev, evs, S, hS, dt, hv, .fvar hn,
+          #[sig, dI, registry, A.C, A.E, R, A.ev, evs, S, hS, dt, hv, .fvar hn,
             planExpr, ctx, leavesE, hchk, hclosed], checkMs)
     | _, _ =>
         return (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_all_graph)
-          #[sig, registry, A.C, A.E, S, hS, dt, hv, planExpr, ctx, leavesE,
+          #[sig, dI, registry, A.C, A.E, S, hS, dt, hv, planExpr, ctx, leavesE,
             hchk, hclosed], checkMs)
   match criteria?, evs? with
   | some (R, hn), some evs => do
       pure (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound)
-        #[sig, registry, A.C, A.E, R, A.ev, evs, dt, hv, .fvar hn, planExpr, ctx,
+        #[sig, dI, registry, A.C, A.E, R, A.ev, evs, dt, hv, .fvar hn, planExpr, ctx,
           leavesE, hchk, hclosed], checkMs)
   | _, _ => do
       pure (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_all)
-        #[sig, registry, A.C, A.E, dt, hv, planExpr, ctx, leavesE, hchk, hclosed], checkMs)
+        #[sig, dI, registry, A.C, A.E, dt, hv, planExpr, ctx, leavesE, hchk, hclosed], checkMs)
 
 /-- **The proof of a leaf by a plan whose leaves are explicit** (`LeafPlan`), as the search gives it
 (`Search.LeafPlanData`): a proof of `CtxRealized registry dt ctx → False` through
@@ -2047,13 +2060,14 @@ private def rcloseAnyTrace (g : MVarId) (sig registry dt ctx : Expr) : TacticM U
         every trace)"
   let cE := namedCloserE c
   let keepE := listE (mkConst ``Nat) (keep.map natE)
-  let lhs := mkAppN (mkConst ``NamedCloser.check) #[sig, registry, A.C, A.E, A.D,
+  let dI ← destructorsE registry
+  let lhs := mkAppN (mkConst ``NamedCloser.check) #[sig, dI, registry, A.C, A.E, A.D,
     mkAppN (mkConst ``Ctx.atPositions) #[sig, ctx, keepE], cE]
   let hchk ← mkExpectedTypeHint (← mkEqRefl (mkConst ``true)) (← mkEq lhs (mkConst ``true))
   let hc ← mkExpectedTypeHint (← mkEqRefl (mkConst ``true))
     (← mkEq (mkApp (mkConst ``NamedCloser.anyTrace) cE) (mkConst ``true))
   g.assign (mkAppN (mkConst `Tamalean.Core.Refutation.NamedCloser.closes_anyTrace)
-    #[sig, registry, A.C, A.E, A.D, dt, cE, hc, keepE, ctx, hchk])
+    #[sig, dI, registry, A.C, A.E, A.D, dt, cE, hc, keepE, ctx, hchk])
 
 /-- Close the current interactive leaf if the search judges it closed: as a plan of one leaf,
 hinted by the search (`Search.leafPlanData` of `close contra`): by the reflected closer of the
@@ -2630,8 +2644,8 @@ def realizationLiteral (tacticName : String) (sig registry : Expr) (r : Search.R
       listE (prod natPair natPair) providers]
 
 /-- The witness check of the trace `w` against `ψ`, as a term (`Witness.check`). -/
-private def witnessCheckE (sig registry carrier ψ w : Expr) : Expr :=
-  mkAppN (mkConst ``Witness.check) #[sig, registry, carrier, ψ, w]
+private def witnessCheckE (sig registry carrier ψ w : Expr) : MetaM Expr :=
+  return mkAppN (mkConst ``Witness.check) #[sig, ← destructorsE registry, registry, carrier, ψ, w]
 
 /-! ## The trace reported: its redundancy elimination
 
@@ -2669,14 +2683,16 @@ private def eliminatedTrace (sig registry R D ψ : Expr) (builtin : Bool) (noun 
     catch _ => pure false
   try
     -- the trace's type and the elimination are the proof library's, named by their literals
-    let gstep := mkApp (mkConst `Tamalean.Core.GStep) sig
-    let toTrace ← mkAppOptM `Tamalean.Core.Witness.traceOfD #[some sig, some registry, none]
+    let dI ← destructorsE registry
+    let gstep := mkApp2 (mkConst `Tamalean.Core.GStep) sig dI
+    let toTrace ← mkAppOptM `Tamalean.Core.Witness.traceOfD
+      #[some sig, some dI, some registry, none]
     let elim ← mkAppM `Tamalean.Core.RedundancyCriteria.eliminate #[R]
-    let rule ← mkAppOptM `Tamalean.Core.GStep.lawfulRule #[some sig]
-    let val ← mkAppOptM `Tamalean.Core.GStep.valuation #[some sig]
+    let rule ← mkAppOptM `Tamalean.Core.GStep.lawfulRule #[some sig, some dI]
+    let val ← mkAppOptM `Tamalean.Core.GStep.valuation #[some sig, some dI]
     let want := mkAppN (mkConst ``Search.Wanted.mk) #[sig, ψ, toExpr builtin, mkStrLit noun]
     let f ← mkAppOptM ``Search.eliminateWitness
-      #[some sig, some gstep, some registry, none, some D, some want, some (toExpr decided),
+      #[some sig, some dI, some gstep, some registry, none, some D, some want, some (toExpr decided),
         some toTrace, some elim, some rule, some val]
     return (← evalEliminate (← instantiateMVars f)) w
   catch _ => return .unchanged
@@ -2938,10 +2954,11 @@ private def answerPlan (tacticName failureHint : String) (attack? : Option (Expr
       let wE ← witnessE (← mkSymCtx tacticName sig registry) w
       -- the kernel evaluates the check: only a trace it accepts is reported as an attack
       let carrier ← carrierE registry
-      let chk := witnessCheckE sig registry carrier ψ wE
+      let dI ← destructorsE registry
+      let chk ← witnessCheckE sig registry carrier ψ wE
       let chk := if over.builtinCriteria? then
           mkApp2 (mkConst ``and) chk
-            (mkAppN (mkConst ``Witness.nonRedundantB) #[sig, registry, carrier, D, wE])
+            (mkAppN (mkConst ``Witness.nonRedundantB) #[sig, dI, registry, carrier, D, wE])
         else chk
       let byKernel := (← checkMode) == .kernel
       let (ok, ms) ← if byKernel then kernelAccepts chk else pure (true, 0)
@@ -3228,7 +3245,7 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
   let R ← match goal.criteria?, ← modelCriteria? goal.registry with
     | some R, _ | none, some R => pure R
     | none, none =>
-        mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, some goal.registry, none]
+        mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, none, some goal.registry, none]
   -- a goal over non-redundant traces also takes the proof that its criteria keep the trace,
   -- where `Witness.nonRedundantB` decides them, or else the bridge, where the formula is
   -- bridgeable: without either the goal is refused here
@@ -3374,10 +3391,10 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
   | some (.ok (w, steps, text, note?)) =>
       if mode == .kernel && tamalean.certifyStats.get (← getOptions) then
         let carrier ← carrierE goal.registry
-        let chk := witnessCheckE sig goal.registry carrier goal.formula w
+        let chk ← witnessCheckE sig goal.registry carrier goal.formula w
         let chk ← if builtinCriteria then
             pure (mkApp2 (mkConst ``and) chk (mkAppN (mkConst ``Witness.nonRedundantB)
-              #[sig, goal.registry, carrier, ← criteriaData R, w]))
+              #[sig, ← destructorsE goal.registry, goal.registry, carrier, ← criteriaData R, w]))
           else pure chk
         let (_, ms) ← kernelAccepts chk
         logInfo s!"certify: {noun} of {steps} steps, checked by the kernel in {ms} ms\n{text}"
@@ -3433,17 +3450,16 @@ and the theorem that proves it from the statements of formulas that imply its fo
 (`ModuloTheory.HoldsNonRedundant`, `ModuloTheory.HoldsNonRedundantUnder`) are read as the
 statements they abbreviate. -/
 private def allTracesStatements : List (Name × Nat × Name) :=
-  [(`Tamalean.Core.ModuloTheory.Holds, 4,
+  [(`Tamalean.Core.ModuloTheory.Holds, 5,
       `Tamalean.Core.Refutation.Induction.moduloHolds_of_implies),
-    (`Tamalean.Core.ModuloTheory.HoldsUnder, 5,
+    (`Tamalean.Core.ModuloTheory.HoldsUnder, 6,
       `Tamalean.Core.Refutation.Induction.moduloHoldsUnder_of_implies),
-    (`Tamalean.Spec.TraceFormula.Holds, 4,
-      `Tamalean.Core.Refutation.Induction.holds_of_implies),
-    (`Tamalean.Spec.TraceFormula.HoldsUnder, 5,
+    (`Tamalean.Spec.TraceFormula.Holds, 5, `Tamalean.Core.Refutation.Induction.holds_of_implies),
+    (`Tamalean.Spec.TraceFormula.HoldsUnder, 6,
       `Tamalean.Core.Refutation.Induction.holdsUnder_of_implies),
-    (`Tamalean.Spec.TraceFormula.HoldsNonRedundant, 5,
+    (`Tamalean.Spec.TraceFormula.HoldsNonRedundant, 6,
       `Tamalean.Core.Refutation.Induction.holdsNonRedundant_of_implies),
-    (`Tamalean.Spec.TraceFormula.HoldsNonRedundantUnder, 6,
+    (`Tamalean.Spec.TraceFormula.HoldsNonRedundantUnder, 7,
       `Tamalean.Core.Refutation.Induction.holdsNonRedundantUnder_of_implies)]
 
 /-- An all-traces statement `S φ`, as read: `S`'s function and its arguments but the formula, the
@@ -3500,7 +3516,8 @@ def conjunctGoals? (g : MVarId) : MetaM (Option (List MVarId)) := do
   unless (← kernelWhnf φ).isAppOfArity ``TraceFormula.and 3 do return none
   let sig ← formulaSig φ
   let ψs ← peelList (mkApp2 (mkConst ``Seed.conjuncts) sig φ)
-  some <$> replaceByImplying g s ψs (mkApp2 (mkConst thm) sig φ)
+  -- the statement's arguments start with the signature and its destructors (`Destructors`)
+  some <$> replaceByImplying g s ψs (mkApp3 (mkConst thm) sig s.args[1]! φ)
 
 /-- The goal is one a trace proves: an exists-trace lemma or the negation of a lemma, under
 restrictions or not. -/
@@ -3613,10 +3630,10 @@ def enterStepCases (tactic : String) (inp : StepCasesInput) (overEveryTrace : Bo
   let gc ← checkerGoal tactic overEveryTrace (← getMainGoal) entry
   let t ← instantiateMVars (← gc.getType)
   let (registry, C, R?) ←
-    if !overEveryTrace && t.isAppOfArity `Tamalean.Spec.TraceFormula.HoldsNonRedundant 5 then
-      pure (t.getArg! 1, t.getArg! 2, some (t.getArg! 3))
-    else if overEveryTrace && t.isAppOfArity `Tamalean.Spec.TraceFormula.Holds 4 then
-      pure (t.getArg! 1, t.getArg! 2, none)
+    if !overEveryTrace && t.isAppOfArity `Tamalean.Spec.TraceFormula.HoldsNonRedundant 6 then
+      pure (t.getArg! 2, t.getArg! 3, some (t.getArg! 4))
+    else if overEveryTrace && t.isAppOfArity `Tamalean.Spec.TraceFormula.Holds 5 then
+      pure (t.getArg! 2, t.getArg! 3, none)
     else throwError m!"{head}the checker's statement is not one the induction reads{indentExpr t}"
   let { sig, restrictions := Rs, formula := φ, .. } := inp
   let ready := mkApp3 (mkConst ``Induction.casesReady) sig Rs φ
@@ -3635,11 +3652,11 @@ def enterStepCases (tactic : String) (inp : StepCasesInput) (overEveryTrace : Bo
         let thm ← mkConstWithFreshMVarLevels (if under then
             `Tamalean.Core.Refutation.Induction.holdsNonRedundant_of_stepCasesUnder
           else `Tamalean.Core.Refutation.Induction.holdsNonRedundant_of_stepCases)
-        pure (mkAppN thm #[sig, registry, C, R, inst, Rs, φ, hready])
+        pure (mkAppN thm #[sig, ← destructorsE registry, registry, C, R, inst, Rs, φ, hready])
     | none =>
         let thm ← mkConstWithFreshMVarLevels
           `Tamalean.Core.Refutation.Induction.holds_of_stepCases
-        pure (mkAppN thm #[sig, registry, C, Rs, φ, hready])
+        pure (mkAppN thm #[sig, ← destructorsE registry, registry, C, Rs, φ, hready])
   let .forallE _ hTy _ _ ← whnf (← inferType pre)
     | throwError m!"{head}unexpected shape of the induction's theorem{indentExpr pre}"
   -- the step cases' goals, `P ctx` for each step case `ctx`
@@ -3667,7 +3684,7 @@ def enterStepCases (tactic : String) (inp : StepCasesInput) (overEveryTrace : Bo
       let safe ← mkAppM ``List.filter
         #[mkApp (mkConst ``Tamalean.Core.Refutation.Induction.safeRestriction) sig, Rs]
       let ty ← mkAppOptM `Tamalean.Core.GRuleRegistry.RestrictionsHold
-        #[none, some registry, none, some safe, some (.fvar dt)]
+        #[none, none, some registry, none, some safe, some (.fvar dt)]
       g.replaceLocalDeclDefEq h ty
 
 /-- Run `k` on each goal of `gs` in turn, the goals it leaves collected, in order; an error of `k`
@@ -3874,12 +3891,12 @@ proves it from the statement under one more restriction, and whether that theore
 lemma's proof and the containment: an exists-trace lemma needs neither, since a trace that more
 restrictions admit is admitted by fewer. -/
 private def reuseUnderStatements : List (Name × Nat × Name × Bool) :=
-  [(`Tamalean.Core.ModuloTheory.HoldsUnder, 5, `Tamalean.Core.ModuloTheory.HoldsUnder.reuse, true),
-   (`Tamalean.Spec.TraceFormula.HoldsUnder, 5,
+  [(`Tamalean.Core.ModuloTheory.HoldsUnder, 6, `Tamalean.Core.ModuloTheory.HoldsUnder.reuse, true),
+   (`Tamalean.Spec.TraceFormula.HoldsUnder, 6,
      `Tamalean.Spec.TraceFormula.HoldsUnder.reuse, true),
-   (`Tamalean.Spec.TraceFormula.HoldsNonRedundantUnder, 6,
+   (`Tamalean.Spec.TraceFormula.HoldsNonRedundantUnder, 7,
      `Tamalean.Spec.TraceFormula.HoldsNonRedundantUnder.reuse, true),
-   (`Tamalean.Core.ModuloTheory.SatUnder, 5, `Tamalean.Core.ModuloTheory.satUnder_of_append, false)]
+   (`Tamalean.Core.ModuloTheory.SatUnder, 6, `Tamalean.Core.ModuloTheory.satUnder_of_append, false)]
 
 /-- The statements without restrictions that are the statement under none, with the statement under
 restrictions and the theorem from it. -/
@@ -3897,12 +3914,13 @@ the lemma's, which the kernel decides; the error names the first that is missing
 partial def enterReusedUnder (tactic : String) (g : MVarId) (h : Expr) : MetaM MVarId :=
   g.withContext do
   let hTy ← exposeHead [`Tamalean.Core.ModuloTheory.HoldsUnder] (← inferType h)
-  unless hTy.isAppOfArity `Tamalean.Core.ModuloTheory.HoldsUnder 5 do
+  -- `@HoldsUnder sig inst registry _ Rs ψ`, `inst` the destructors of `sig`
+  unless hTy.isAppOfArity `Tamalean.Core.ModuloTheory.HoldsUnder 6 do
     throwError "{tactic}: the proof of a lemma under restrictions is not one of \
       `ModuloTheory.HoldsUnder registry Rs ψ`{indentExpr hTy}"
-  let regH := hTy.getArg! 1
-  let Rs := hTy.getArg! 3
-  let ψ := hTy.getArg! 4
+  let regH := hTy.getArg! 2
+  let Rs := hTy.getArg! 4
+  let ψ := hTy.getArg! 5
   let t ← instantiateMVars (← g.getType)
   let neg := t.isAppOfArity ``Not 1
   let heads := reuseUnderStatements.map (·.1) ++ reuseNoRestrictions.map (·.1)
@@ -3912,10 +3930,10 @@ partial def enterReusedUnder (tactic : String) (g : MVarId) (h : Expr) : MetaM M
   -- a statement without restrictions: the statement under none
   if let some (_, under, thm) := reuseNoRestrictions.find? (s.isAppOf ·.1) then
     let args := s.getAppArgs
-    unless args.size == 4 do throwError "{tactic}: unexpected statement{indentExpr s}"
+    unless args.size == 5 do throwError "{tactic}: unexpected statement{indentExpr s}"
     let nil ← mkListLit (← inferType ψ) []
-    let stmt := mkAppN (← mkConstWithFreshMVarLevels under) #[args[0]!, args[1]!, args[2]!, nil,
-      args[3]!]
+    let stmt := mkAppN (← mkConstWithFreshMVarLevels under)
+      #[args[0]!, args[1]!, args[2]!, args[3]!, nil, args[4]!]
     let g' ← mkFreshExprSyntheticOpaqueMVar (wrap stmt) tag
     let thm := if neg then `Tamalean.Core.ModuloTheory.not_holds_of_not_holdsUnder_nil else thm
     if neg && !s.isAppOf `Tamalean.Core.ModuloTheory.Holds then
@@ -3936,7 +3954,7 @@ partial def enterReusedUnder (tactic : String) (g : MVarId) (h : Expr) : MetaM M
     throwError "{tactic}: a lemma proved under restrictions is reused on the negation of an \
       all-traces lemma `ModuloTheory.HoldsUnder registry Rs φ` only, and this goal is\
       {indentExpr t}"
-  let registry := args[1]!
+  let registry := args[2]!
   unless ← isDefEq regH registry do
     throwError "{tactic}: the lemma{indentExpr h}\nis proved over{indentExpr regH}\nand this goal \
       is stated over{indentExpr registry}\nA lemma proved under restrictions is reused on a \
@@ -3987,7 +4005,7 @@ def enterReusedLemmas (tactic : String) (lemmasStx? : Option Syntax) : TacticM U
   let hs ← if !(reuseUnderStatements.any (s.isAppOf ·.1) ||
       reuseNoRestrictions.any (s.isAppOf ·.1)) then pure #[]
     else do
-      let reg := s.getArg! 1
+      let reg := s.getArg! 2
       let base := (← textbookRegistryBase? reg).getD reg
       let all? ← try some <$> g.withContext (elabLemmasAll base lemmasStx?) catch _ => pure none
       match all? with

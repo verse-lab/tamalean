@@ -57,6 +57,7 @@ def inf (P Q : ShapeTest Sig) : ShapeTest Sig where
   fact s n := P.fact s n && Q.fact s n
   action a n := P.action a n && Q.action a n
 
+variable [Destructors Sig.toGTermSignature] in
 /-- **No destructor symbol is applied** (`GTermSignature.isDestructor`). -/
 def noDestructor : ShapeTest Sig where
   leaf _ := true
@@ -78,6 +79,7 @@ def concrete (test : Sig.GTerm → Bool) : ShapeTest Sig where
   fact _ _ := true
   action _ _ := true
 
+variable [Destructors Sig.toGTermSignature] in
 /-- **The tests the completeness statements are about**: no destructor, every symbol at its
 arity, and no public name with a prime (`GTerm.unprimed`). -/
 abbrev scope : ShapeTest Sig :=
@@ -92,11 +94,15 @@ abbrev scope : ShapeTest Sig :=
 @[simp] theorem inf_action (P Q : ShapeTest Sig) (a : Sig.ActionSym) (n : Nat) :
     (P.inf Q).action a n = (P.action a n && Q.action a n) := rfl
 
+variable [Destructors Sig.toGTermSignature] in
 @[simp] theorem noDestructor_leaf (t : Sig.GTerm) : noDestructor.leaf t = true := rfl
+variable [Destructors Sig.toGTermSignature] in
 @[simp] theorem noDestructor_app (f : Sig.FunSym) (n : Nat) :
     noDestructor.app f n = !Sig.isDestructor f := rfl
+variable [Destructors Sig.toGTermSignature] in
 @[simp] theorem noDestructor_fact (s : Sig.FactSym) (n : Nat) : noDestructor.fact s n = true :=
   rfl
+variable [Destructors Sig.toGTermSignature] in
 @[simp] theorem noDestructor_action (a : Sig.ActionSym) (n : Nat) :
     noDestructor.action a n = true := rfl
 
@@ -204,6 +210,7 @@ theorem passes_inf (p : Sig.GTermPattern) : p.passes (P.inf Q) = (p.passes P && 
       rw [List.all_eq_and fun q hq => ih q hq]
       cases P.app f args.length <;> cases Q.app f args.length <;> simp
 
+variable [Destructors Sig.toGTermSignature] in
 theorem passes_noDestructor (p : Sig.GTermPattern) :
     p.passes .noDestructor = p.constructorOnly := by
   induction p using GTermPattern.inductionOn with
@@ -258,6 +265,7 @@ theorem passes_inf (F : GFactPattern Sig) : F.passes (P.inf Q) = (F.passes P && 
       cases P.fact s args.length <;> cases Q.fact s args.length <;> simp
   | _ => exact GTermPattern.passes_inf _
 
+variable [Destructors Sig.toGTermSignature] in
 theorem passes_noDestructor (F : GFactPattern Sig) :
     F.passes .noDestructor = F.constructorOnly := by
   cases F with
@@ -309,6 +317,7 @@ theorem passes_inf (A : GActionPattern Sig) : A.passes (P.inf Q) = (A.passes P &
       cases P.action a args.length <;> cases Q.action a args.length <;> simp
   | _ => exact GTermPattern.passes_inf _
 
+variable [Destructors Sig.toGTermSignature] in
 theorem passes_noDestructor (A : GActionPattern Sig) :
     A.passes .noDestructor = A.constructorOnly := by
   cases A with
@@ -346,6 +355,7 @@ theorem passes_inf (c : GTermCondition Sig.toGTermSignature) :
     c.passes (P.inf Q) = (c.passes P && c.passes Q) := by
   cases c <;> exact GTermPattern.passes_inf _
 
+variable [Destructors Sig.toGTermSignature] in
 theorem passes_noDestructor (c : GTermCondition Sig.toGTermSignature) :
     c.passes .noDestructor = c.constructorOnly := by
   cases c <;> exact GTermPattern.passes_noDestructor _
@@ -448,6 +458,7 @@ variable {Sig : GProtocolSignature}
 section Bridges
 variable {P Q : ShapeTest Sig}
 
+variable [Destructors Sig.toGTermSignature] in
 theorem TraceFormula.passes_noDestructor : ∀ φ : TraceFormula Sig,
     φ.passes .noDestructor = φ.constructorOnly
   | .tt | .ff | .tLt _ _ | .tEq _ _ => rfl
@@ -470,6 +481,7 @@ section Bridges
 
 variable {P Q : ShapeTest Sig}
 
+variable [Destructors Sig.toGTermSignature] in
 theorem NNFFormula.passes_noDestructor : ∀ φ : NNFFormula Sig,
     φ.passes .noDestructor = φ.constructorOnly
   | .tt | .ff => rfl
@@ -538,6 +550,7 @@ theorem GProtocolRule.passes_inf (rule : GProtocolRule Sig) :
     List.all_eq_and fun c _ => GTermCondition.passes_inf c]
   simp only [Bool.and_assoc, Bool.and_comm, Bool.and_left_comm]
 
+variable [Destructors Sig.toGTermSignature] in
 /-- **A rule passes the test of destructors** when its facts and actions apply none
 (`GProtocolRule.constructorOnly`), nor its side conditions. -/
 theorem GProtocolRule.passes_noDestructor (rule : GProtocolRule Sig) :

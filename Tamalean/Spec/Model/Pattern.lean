@@ -7,18 +7,16 @@ public import Tamalean.Spec.Model.Signature
 
 Term, fact and action patterns: terms, facts and actions over metavariables (`GTermPattern`,
 `GFactPattern`, `GActionPattern`).  The value of a term at a valuation (`GTerm.eval`), its
-variables (`GTerm.metas`), and the two checks rule validity reads (`GTerm.wellFormed`,
-`GTerm.constructorOnly`); and the same for facts and actions.  The pattern variables `x`, `y` and
-`z` (`GTermPattern.x`) are the first three metavariables, which are provided as commonly used
-shorthands.
+variables (`GTerm.metas`), and the check rule validity reads (`GTerm.wellFormed`); and the same
+for facts and actions.  The pattern variables `x`, `y` and `z` (`GTermPattern.x`) are the first
+three metavariables, which are provided as commonly used shorthands.
 
 Each function on terms has a companion on lists of terms (`evalList`, `metasList`,
-`wellFormedList`, `constructorOnlyList`), which is `List.map`, `List.flatMap` or `List.all` of it
-(`evalList_eq`, `metasList_eq`, `wellFormedList_eq`, `constructorOnlyList_eq`, in
-`Tamalean/Spec/Model/Proofs/Pattern.lean`).  Lean accepts the recursion through the arguments of
-`func` as structural recursion only in this form.  Written with `List.map`, the function would be
-defined by well-founded recursion, which neither `rfl` nor `decide` can evaluate, and rule
-validity is checked by `rfl`.
+`wellFormedList`), which is `List.map`, `List.flatMap` or `List.all` of it (`evalList_eq`,
+`metasList_eq`, `wellFormedList_eq`, in `Tamalean/Spec/Model/Proofs/Pattern.lean`).  Lean accepts
+the recursion through the arguments of `func` as structural recursion only in this form.  Written
+with `List.map`, the function would be defined by well-founded recursion, which neither `rfl` nor
+`decide` can evaluate, and rule validity is checked by `rfl`.
 -/
 
 @[expose] public section
@@ -107,20 +105,6 @@ def wellFormedList {TSig : GTermSignature} {V : Type} : List (GTerm TSig V) → 
 
 end
 
-mutual
-
-/-- No destructor symbol occurs anywhere in the term (it cannot match or
-produce a "stuck" destructor application). -/
-def constructorOnly {TSig : GTermSignature} {V : Type} : GTerm TSig V → Bool
-  | .metaVar _ | .fresh _ | .const _ => true
-  | .func f args => !TSig.isDestructor f && constructorOnlyList args
-
-def constructorOnlyList {TSig : GTermSignature} {V : Type} : List (GTerm TSig V) → Bool
-  | [] => true
-  | p :: ps => constructorOnly p && constructorOnlyList ps
-
-end
-
 end GTerm
 
 /-- The term patterns over a signature, `Sig.GTermPattern`: dot notation finds it for a term, an
@@ -161,11 +145,6 @@ def wellFormed {Sig : GProtocolSignature} {V : Type} : GFact Sig V → Bool
   | .ProtoFact s args =>
     args.length == Sig.factArity s && args.all GTerm.wellFormed
 
-/-- No destructor symbol occurs in any argument (no "stuck" terms). -/
-def constructorOnly {Sig : GProtocolSignature} {V : Type} : GFact Sig V → Bool
-  | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => t.constructorOnly
-  | .ProtoFact _ args => args.all GTerm.constructorOnly
-
 end GFact
 
 /-- Action patterns: actions with pattern arguments, as in a rule or a formula. -/
@@ -192,11 +171,6 @@ def wellFormed {Sig : GActionSignature} {V : Type} : GAction Sig V → Bool
   | .Fresh t | .K t | .KU t => t.wellFormed
   | .ProtoAction a args =>
     args.length == Sig.actionArity a && args.all GTerm.wellFormed
-
-/-- No destructor symbol occurs in any argument (no "stuck" terms). -/
-def constructorOnly {Sig : GActionSignature} {V : Type} : GAction Sig V → Bool
-  | .Fresh t | .K t | .KU t => t.constructorOnly
-  | .ProtoAction _ args => args.all GTerm.constructorOnly
 
 end GAction
 

@@ -26,13 +26,13 @@ namespace Tamalean.Core.Exposure
 
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.InvariantCover
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Destructor paths -/
 
 section Paths
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- The positions through which some destructor rule reaches its result. -/
 def _root_.Tamalean.Core.DestructorRules.openPositions (D : DestructorRules TSig) :

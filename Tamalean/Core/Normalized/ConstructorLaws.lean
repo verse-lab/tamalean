@@ -11,8 +11,8 @@ open Tamalean.Spec
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
-variable {TSig : GTermSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- Evaluating a constructor-only pattern under a constructor-only valuation stays
 constructor-only.  (The valuation side is what the trace invariant supplies.) -/
@@ -49,8 +49,8 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
-variable {TSig : GTermSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-! ### Fact and action levels: the carrier is the identity on constructor-only facts -/
 
@@ -90,8 +90,9 @@ theorem DestructorRules.ruleFor_head {D : DestructorRules TSig} {f : TSig.FunSym
   have := List.find?_some h
   simpa using this
 
-/-- **The bridge.**  Every destructor rule's head is a declared destructor — which is the first
-conjunct of `GRewriteRule.valid`, so it is free for a generated model.  Hence the signature's own
+/-- **The bridge.**  Every destructor rule's head is a destructor — which is the first conjunct of
+`GRewriteRule.valid`, and holds by definition for a generated model, whose destructors are the
+heads of its destructor equations (`DestructorRules.isDestructor`).  Hence the signature's
 `constructorOnly` implies the destructor layer's `destrFree`. -/
 theorem destrFree_of_constructorOnly (D : DestructorRules TSig)
     (hheads : ∀ r ∈ D.rules, TSig.isDestructor r.head = true) :
@@ -108,7 +109,7 @@ theorem destrFree_of_constructorOnly (D : DestructorRules TSig)
       show ((D.ruleFor f).isNone && destrFreeList D args) = true
       simp only [Bool.and_eq_true]
       constructor
-      · -- `f` is not a declared destructor, so no rule has it as head
+      · -- `f` is not a destructor, so no rule has it as head
         cases hr : D.ruleFor f with
         | none => rfl
         | some r =>

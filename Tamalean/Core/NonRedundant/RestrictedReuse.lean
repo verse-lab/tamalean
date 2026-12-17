@@ -45,7 +45,7 @@ open Tamalean.Spec
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The containment of restrictions -/
 
@@ -62,7 +62,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The lemmas proved under restrictions, in a `with` clause -/
 
@@ -195,7 +195,7 @@ end Tamalean.Core
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 section Normalized
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [ModuloTheory registry]
     [LawfulCarrier registry]

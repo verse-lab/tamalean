@@ -43,7 +43,7 @@ open Tamalean.Spec
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The sort of public names, `$x`. -/
 def VarSort.isPub : VarSort → Bool

@@ -356,6 +356,10 @@ def sig : GProtocolSignature where
   factName := fun f => f.elim
   actionName := fun a => a.elim
 
+/-- No symbol of the signature is a destructor (`Destructors.none`): the engine reads the
+destructors from an instance, which a model gets from its layer of destructor equations. -/
+instance : Destructors sig.toGTermSignature := .none _
+
 /-- The symbol of the multiset theory. -/
 def theorySymbols : Tamalean.Spec.Theories.Multiset.Symbols sig.toGTermSignature :=
   ⟨.mun, rfl⟩

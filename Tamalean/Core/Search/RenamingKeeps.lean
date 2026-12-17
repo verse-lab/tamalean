@@ -62,7 +62,7 @@ namespace Tamalean.Core.Normalization
 
 open Tamalean.Core.Refutation.SolvedForm (termConsts termConsts_func)
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- **Renaming keeps a normal application at `f`**, up to `C`: where the application of `f` to the
 normal forms of terms `us` without destructors is a normal form up to `C` (`N t = C t`), so is its
@@ -209,7 +209,7 @@ namespace Tamalean.Core
 open Normalization
 open Tamalean.Core.Refutation.SolvedForm (termConsts termConsts_func)
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-! ## The heads of a model's equations -/
 
@@ -382,7 +382,7 @@ end Layer
 
 section Carrier
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The carrier keeps a normal application under renaming at the head of every normal-form
 pattern of its tables** (`Normalization.RenamingKeeps` with the identity): each such pattern is an
@@ -511,7 +511,7 @@ section Heads
 
 open Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A normal-form condition on an application of a symbol where the carrier keeps a normal
 application under renaming** (`Normalization.RenamingKeeps`): with the identity for

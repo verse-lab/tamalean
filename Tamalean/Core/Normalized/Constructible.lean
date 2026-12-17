@@ -70,7 +70,8 @@ namespace Tamalean.Core
 
 open Normalization
 
-variable {TSig : GTermSignature} {Sig : GProtocolSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
+  {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The gate -/
 
@@ -129,7 +130,8 @@ namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
-variable {TSig : GTermSignature} {Sig : GProtocolSignature}
+variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
+  [Destructors Sig.toGTermSignature]
 
 /-- A subterm of a term without fresh names has none. -/
 theorem GTerm.freshFree_of_subterm {TSig : GTermSignature} {u t : GTerm TSig}
@@ -146,7 +148,8 @@ end Tamalean.Spec
 namespace Tamalean.Core
 
 open Normalization
-variable {TSig : GTermSignature} {Sig : GProtocolSignature}
+variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
+  [Destructors Sig.toGTermSignature]
 
 /-- **A term is the comb of its elements**: what holds of every element of `t` at `u` (`AC.bag`)
 holds of `t`, for a property that holds of an application of `u` to two terms that have it. -/
@@ -209,7 +212,8 @@ namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
-variable {TSig : GTermSignature} {Sig : GProtocolSignature}
+variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
+  [Destructors Sig.toGTermSignature]
 
 namespace GTermPattern
 
@@ -491,7 +495,8 @@ end Tamalean.Spec
 namespace Tamalean.Core
 
 open Normalization
-variable {TSig : GTermSignature} {Sig : GProtocolSignature}
+variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
+  [Destructors Sig.toGTermSignature]
 
 /-! ## The construction laws -/
 
@@ -658,7 +663,8 @@ namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
-variable {TSig : GTermSignature} {Sig : GProtocolSignature}
+variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
+  [Destructors Sig.toGTermSignature]
 
 namespace GProtocolRule
 
@@ -697,7 +703,8 @@ end Tamalean.Spec
 namespace Tamalean.Core
 
 open Normalization
-variable {TSig : GTermSignature} {Sig : GProtocolSignature}
+variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
+  [Destructors Sig.toGTermSignature]
 
 /-- **Every rule of the registry has the metavariables of its conclusions in subterms its premises
 keep** (`GProtocolRule.argwiseGrounded`, at the carrier's gate, and through its union `union` if
@@ -712,7 +719,8 @@ namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
-variable {TSig : GTermSignature} {Sig : GProtocolSignature}
+variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
+  [Destructors Sig.toGTermSignature]
 
 /-- A term the attacker's construction rules build: destructor-free and well-formed. -/
 abbrev GTerm.Constructible (t : GTerm TSig) : Prop := t.constructorOnly = true ∧ t.wellFormed = true
@@ -736,7 +744,8 @@ end Tamalean.Spec
 namespace Tamalean.Core
 
 open Normalization
-variable {TSig : GTermSignature} {Sig : GProtocolSignature}
+variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
+  [Destructors Sig.toGTermSignature]
 
 /-- **A carrier that never invents a fresh name keeps a term without one without one**
 (`NormFreshSubterm`). -/
@@ -853,7 +862,8 @@ namespace Tamalean.Spec
 
 open Tamalean.Core
 open Normalization
-variable {TSig : GTermSignature} {Sig : GProtocolSignature}
+variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
+  [Destructors Sig.toGTermSignature]
 
 /-- **A destructor-free, well-formed pattern covered by subterms with constructible normal forms
 has a constructible normal form**, under a carrier with the construction laws.  Normalizing an
@@ -901,7 +911,8 @@ end Tamalean.Spec
 namespace Tamalean.Core
 
 open Normalization
-variable {TSig : GTermSignature} {Sig : GProtocolSignature}
+variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
+  [Destructors Sig.toGTermSignature]
 
 /-- Every term of every fact of the state is constructible. -/
 def GState.Constructible (s : GState Sig) : Prop := ∀ f ∈ s, ∀ t ∈ f.terms, t.Constructible

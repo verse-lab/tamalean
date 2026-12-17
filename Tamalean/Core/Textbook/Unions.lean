@@ -47,7 +47,7 @@ namespace Tamalean.Core
 
 open Normalization DeconstructionFirst DestructorConstructions
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace TextbookAttacker
 

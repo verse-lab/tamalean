@@ -1,6 +1,7 @@
 module
 
 public import Lean
+public import Tamalean.Engine.Syntax.Destructors
 public import Tamalean.Engine.Syntax.Evaluated
 public import Tamalean.Spec.Model.Term
 

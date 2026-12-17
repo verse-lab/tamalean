@@ -39,7 +39,7 @@ open Tamalean.Spec
 namespace Tamalean.Test.Frontend.GroundEquations
 
 /-- The verify redex `verify(sign(~0, ~1), pk(~1))`, over any signature with those symbols. -/
-def redex {Sig : GProtocolSignature} (verify sign pk : Sig.FunSym) : Sig.GTerm :=
+def redex {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] (verify sign pk : Sig.FunSym) : Sig.GTerm :=
   .func verify [.func sign [.fresh 0, .fresh 1], .func pk [.fresh 1]]
 
 /-! ## No builtin, only implicit pairing's destructors -/
@@ -52,7 +52,7 @@ end
 
 namespace GrPair
 example : groundRules.rules = [verifyGroundAxiom] := rfl
-example : axioms = [fstAxiom, sndAxiom] := rfl
+example : axioms.map (·.rule) = [fstAxiom, sndAxiom] := rfl
 example : protocolSig.isDestructor Fun.verify = false := rfl
 /-- The model's equations are the destructor equations followed by the ground ones. -/
 example : rtheory.equations = (RTheory.ofAC (AC.ACSpec.empty _)).equations ++
@@ -90,7 +90,7 @@ end
 
 namespace GrDestr
 example : groundRules.rules = [verifyGroundAxiom] := rfl
-example : axioms = [fstAxiom, sndAxiom, extractAxiom] := rfl
+example : axioms.map (·.rule) = [fstAxiom, sndAxiom, extractAxiom] := rfl
 example : protocolSig.isDestructor Fun.extract = true := rfl
 example : protocolSig.isDestructor Fun.verify = false := rfl
 example : registry.theory.normTerm (redex (Sig := protocolSig) .verify .sign .pk) =
@@ -135,7 +135,7 @@ end
 
 namespace GrDH
 example : groundRules.rules = [verifyGroundAxiom] := rfl
-example : axioms = [fstAxiom, sndAxiom, extractAxiom] := rfl
+example : axioms.map (·.rule) = [fstAxiom, sndAxiom, extractAxiom] := rfl
 /-- The key is matched modulo DH. -/
 example : registry.theory.normTerm (.func .verify [
     .func .sign [.fresh 0, .func .exp [.func .exp [.const "g", .fresh 1], .fresh 2]],

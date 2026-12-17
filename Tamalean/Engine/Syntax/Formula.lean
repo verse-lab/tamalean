@@ -31,7 +31,7 @@ deriving instance Repr, Hashable, Ord for TimeMetaId
 deriving instance DecidableEq, Repr for VarSort
 deriving instance DecidableEq for TraceFormula
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 -- ============================================================================
 -- Valuations
@@ -42,7 +42,7 @@ end Tamalean.Core
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Term metavariables occurring in a trace formula.  Bound variables are kept
 in this conservative support set; this is harmless for congruence and makes the
@@ -67,7 +67,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 -- ============================================================================
 -- Negation normal form
@@ -133,7 +133,7 @@ end Tamalean.Core
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Normalize `phi` under a polarity.  `positive = true` preserves `phi`; false
 normalizes its negation. -/
@@ -177,7 +177,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Every term pattern of the formula is constructor-only. -/
 def NNFFormula.constructorOnly : NNFFormula Sig → Bool
@@ -191,7 +191,7 @@ end Tamalean.Core
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Every application of the formula is at its symbol's arity**: every action at its action's
 arity, with arguments well formed (`GAction.wellFormed`), and both sides of every equation
@@ -207,7 +207,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Every application of the formula is at its symbol's arity. -/
 def NNFFormula.wellFormed : NNFFormula Sig → Bool
@@ -225,7 +225,7 @@ end Tamalean.Core
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Dummy valuations for interpreting a *closed* formula (its value does not
 depend on them). -/
@@ -237,7 +237,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 -- ============================================================================
 -- Guardedness

@@ -109,18 +109,6 @@ def actionsProtocolOnly {Sig : GProtocolSignature} (rule : GProtocolRule Sig) : 
     | .ProtoAction _ _ => true
     | _ => false
 
-/-- No destructor symbol occurs in any premise/action/conclusion pattern.
-
-This is the **no-stuck-terms restriction**: destructor symbols (`fst`, `sdec`, …) are applied
-only inside rewrite rules, never in messages or facts, so a rule cannot send a "stuck" term like
-`fst(x)`.  When every rule of a registry has it (`GRuleRegistry.constructorOnlyB`), every term in
-a trace is constructor-built (`DestructorFree.lean`).  We enforce this for protocol rules
-but not attacker rules, since the attacker applies destructor symbols too. -/
-def constructorOnly {Sig : GProtocolSignature} (rule : GProtocolRule Sig) : Bool :=
-  rule.premises.all GFact.constructorOnly
-    && rule.actions.all GAction.constructorOnly
-    && rule.conclusions.all GFact.constructorOnly
-
 /-- Every side condition is a sort condition on a variable since a sort belongs to a variable. -/
 def sidesOnVariables {Sig : GProtocolSignature} (rule : GProtocolRule Sig) : Bool :=
   rule.sideConditions.all GTermCondition.onVariable
@@ -133,8 +121,7 @@ def valid {Sig : GProtocolSignature} (rule : GProtocolRule Sig) (role : RuleRole
     && match role with
        | .attacker => true
        | .protocol =>
-         rule.constructorOnly
-           && rule.premisesProtocolOnly
+         rule.premisesProtocolOnly
            && rule.conclusionsProtocolOnly
            && rule.actionsProtocolOnly
            && rule.sidesOnVariables

@@ -56,7 +56,7 @@ def vals (ts : List Term) : protocolSig.TermValuation :=
 
 /-- `kd_0_0_dec_enc`, the rule below the root of `dec`'s equation. -/
 def kdDecEnc : GLawfulProtocolRule protocolSig :=
-  ⟨AttackerRules.kdRule protocolSig decAxiom.rule.rhs
+  ⟨AttackerRules.kdRule protocolSig decAxiom.rhs
       { name := "kd_0_0_dec_enc", carrier := .func .g [.metaVar ⟨0⟩],
         keys := [.metaVar ⟨1⟩, .metaVar ⟨1⟩] },
     .attacker, by decide⟩
@@ -111,13 +111,13 @@ namespace Destructions
 
 /-- `mc`'s right-hand side is in both arguments: a rule at the root for each, Tamarin's `d_0_mc`
 and `d_1_mc`. -/
-example : (AttackerRules.pathDestructions protocolSig mcAxiom.rule).map
+example : (AttackerRules.pathDestructions protocolSig mcAxiom).map
       (fun d => (d.name, d.carrier.toString, d.keys.map GTerm.toString)) =
     [("kd_0_mc", "c(?0, ?1)", ["h(?0)"]), ("kd_1_mc", "h(?0)", ["c(?0, ?1)"])] := by
   decide +kernel
 
 /-- `idk`'s right-hand side is an argument: no rule. -/
-example : (AttackerRules.kdRulesOf protocolSig idkAxiom).length = 0 := by decide +kernel
+example : (AttackerRules.kdRulesOf protocolSig ⟨idkAxiom, rfl⟩).length = 0 := by decide +kernel
 
 /-- The attacker's deconstruction rules: Tamarin's seven, pairing's first, then the file's in
 declaration order.  `sdec`'s rule is gone, since `leak`'s concludes the same from fewer premises.

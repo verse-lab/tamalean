@@ -42,7 +42,7 @@ namespace Tamalean.Core.Refutation.Search
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Refutation.SolvedForm
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A side `p` of an equation is an application the leaf marks irreducible, which the closers
 or the decomposition of two irreducible applications read against the other side `q`**: an

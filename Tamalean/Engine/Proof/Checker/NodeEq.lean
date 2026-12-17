@@ -32,7 +32,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Every unordered pair of a list, once. -/
 def unorderedPairs {α : Type} : List α → List (α × α)

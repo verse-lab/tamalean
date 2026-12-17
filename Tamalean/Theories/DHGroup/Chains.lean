@@ -57,13 +57,13 @@ open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Refutation.Checker
 open Tamalean.Core.DeconstructionFirst (destruction? destruction?_spec)
 open Tamalean.Theories.Xor (encode)
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Open and accessible positions -/
 
 section Positions
 
-variable {TSig : GTermSignature} {S : Symbols TSig}
+variable {TSig : GTermSignature} [Destructors TSig] {S : Symbols TSig}
 
 /-- **An open position of the DH table is accessible.** -/
 theorem accessible_of_open {u t : GTerm TSig} (h : (heads S).Open u t) : Accessible S.exp u t := by

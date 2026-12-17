@@ -44,12 +44,13 @@ open Tamalean.Spec.Theories.Multiset
 
 /-- **`mun` is a union of the multiset theory's rewrite theory**: the one symbol it declares
 associative-commutative. -/
-theorem unionAt {TSig : GTermSignature} (mun : TSig.FunSym) :
+theorem unionAt {TSig : GTermSignature} [Destructors TSig] (mun : TSig.FunSym) :
     (RTheory.ofAC (AC.acSpec₁ mun)).UnionAt mun :=
   RTheory.ofAC_unionAt _ (d := ⟨mun⟩) (by simp [AC.declFor_acSpec₁])
 
 /-- **`mun` is a union of the multiset theory's carrier.** -/
-theorem unionCarrier {Sig : GProtocolSignature} (S : Symbols Sig.toGTermSignature) :
+theorem unionCarrier {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+    (S : Symbols Sig.toGTermSignature) :
     (theory Sig S).UnionCarrier S.mun :=
   GTheory.UnionCarrier.of_normTerm_eq (GTheory.ofRTheory_ofAC_normTerm (AC.acSpec₁ S.mun)).symm
     ((unionAt S.mun).carrier

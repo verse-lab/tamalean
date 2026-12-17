@@ -65,6 +65,10 @@ inductive Fun | sign | extract
   factName := fun f => f.elim
   actionName := fun a => a.elim
 
+/-- No symbol of the signature is a destructor (`Destructors.none`): the engine reads the
+destructors from an instance, which a model gets from its layer of destructor equations. -/
+instance : Destructors sig.toGTermSignature := .none _
+
 abbrev T := sig.GTerm
 
 /-- The normalizing constructor: `extract(sign(m, k)) ↦ m`, everything else stays. -/

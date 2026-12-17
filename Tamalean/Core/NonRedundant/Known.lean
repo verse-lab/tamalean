@@ -23,7 +23,7 @@ namespace Tamalean.Core
 
 open Tamalean.Core.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff)
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The term is **known** in the state: the state has `KU` of it or `KD` of it. -/
 def Known (s : GState Sig) (u : Sig.GTerm) : Prop :=

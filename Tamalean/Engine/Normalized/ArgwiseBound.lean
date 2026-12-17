@@ -43,7 +43,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {TSig : GTermSignature} {Sig : GProtocolSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
+  {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace GTheory
 
@@ -71,7 +72,8 @@ end Tamalean.Core
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {TSig : GTermSignature} {Sig : GProtocolSignature}
+variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
+  [Destructors Sig.toGTermSignature]
 
 namespace GTermPattern
 
@@ -160,7 +162,8 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {TSig : GTermSignature} {Sig : GProtocolSignature}
+variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
+  [Destructors Sig.toGTermSignature]
 
 /-- **Every rule of the registry but `fr` has every term of its conclusions built from what its
 premises keep** (`GProtocolRule.argwiseBound`), at the symbols where the carrier is argument-wise

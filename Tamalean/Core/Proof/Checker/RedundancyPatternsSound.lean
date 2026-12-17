@@ -62,7 +62,8 @@ namespace Tamalean.Core
 
 open Refutation.Checker
 
-variable {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+  {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 variable {π : Nat → Nat → Option (Nat × Nat)}
   {NR : GDetailedTrace Sig → Prop}
 

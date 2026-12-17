@@ -22,7 +22,7 @@ open Tamalean.Spec
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace GTermPattern
 
@@ -74,7 +74,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The applications the closer looks inside**: their normal form is their head over their
 arguments' normal forms. -/
@@ -101,7 +101,7 @@ end Tamalean.Core
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Below the applications the closer looks inside, the normal form of a pattern's value has the
 normal form of the value of a metavariable that occurs there as a subterm: it is at least as
@@ -133,7 +133,7 @@ namespace Tamalean.Core.Refutation.Checker
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- A metavariable strictly inside an application, below the applications the closer looks
 inside only: the application's value is the larger one modulo the theory. -/

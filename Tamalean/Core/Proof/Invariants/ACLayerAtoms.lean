@@ -37,7 +37,7 @@ namespace Tamalean.Core.AC
 
 open Tamalean.Core.Normalization
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 section Layer
 
@@ -102,7 +102,8 @@ theorem ofAC_layerAtomsClosed (A : ACSpec TSig) :
 /-- **The exposure law of every AC theory with destructors `D`**, for the table
 `theoryOpen (RTheory.ofAC A) D`: every argument of a declared symbol, and the positions the
 destructor equations project through. -/
-theorem ofAC_exposureLaw {Sig : GProtocolSignature} (A : ACSpec Sig.toGTermSignature)
+theorem ofAC_exposureLaw {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+    (A : ACSpec Sig.toGTermSignature)
     (D : DestructorRules Sig.toGTermSignature) (hc : (RTheory.ofAC A).Composable)
     (hd : D.DisjointFrom (RTheory.ofAC A)) :
     Exposure.ExposureLaw (GTheory.ofRTheory (RTheory.withDestructors (RTheory.ofAC A) D hc hd))
@@ -113,7 +114,8 @@ theorem ofAC_exposureLaw {Sig : GProtocolSignature} (A : ACSpec Sig.toGTermSigna
 
 /-- **Where every position of `u` is open, a term exposes what its elements at `u` expose**
 (`bag u`: its flattened arguments, or the term itself when it is no application of `u`). -/
-theorem exposes_iff_bag {Sig : GProtocolSignature} {opn : Exposure.OpenTable Sig}
+theorem exposes_iff_bag {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+    {opn : Exposure.OpenTable Sig}
     {u : Sig.FunSym} (hopn : ∀ i k, opn u i k = true) (n : Nat) (t : Sig.GTerm) :
     Exposure.exposes opn (.fresh n) t = true ↔
       ∃ e ∈ bag u t, Exposure.exposes opn (.fresh n) e = true := by
@@ -136,7 +138,7 @@ end Tamalean.Core.AC
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The converse of the exposure law at a union of the carrier**, for a table that opens every
 position of the union symbol: the elements of the normal form of `x`, and of `y`, are elements

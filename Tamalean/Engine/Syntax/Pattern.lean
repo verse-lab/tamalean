@@ -71,10 +71,6 @@ instance instDecidableEqGActionPattern (Sig : GActionSignature) :
     DecidableEq (GActionPattern Sig) :=
   inferInstance
 
--- ============================================================================
--- Term patterns
--- ============================================================================
-
 end Tamalean.Core
 
 namespace Tamalean.Spec
@@ -89,6 +85,60 @@ def subst {TSig : GTermSignature} {V W : Type} (σ : V → GTerm TSig W) (t : GT
   t.eval σ
 
 end GTerm
+
+-- ============================================================================
+-- Constructor-only terms, facts and actions
+-- ============================================================================
+
+/-! A term is constructor-only when it applies no destructor (`GTermSignature.isDestructor`), and
+a fact or an action when its arguments are.  The engine's protocol rules are
+(`GProtocolRule.constructorOnly`): a rule cannot send a stuck term such as `fst(x)`. -/
+
+namespace GTerm
+
+variable {TSig : GTermSignature} [Destructors TSig] {V : Type}
+
+mutual
+
+/-- No destructor symbol occurs anywhere in the term (it cannot match or produce a "stuck"
+destructor application). -/
+def constructorOnly : GTerm TSig V → Bool
+  | .metaVar _ | .fresh _ | .const _ => true
+  | .func f args => !TSig.isDestructor f && constructorOnlyList args
+
+def constructorOnlyList : List (GTerm TSig V) → Bool
+  | [] => true
+  | p :: ps => constructorOnly p && constructorOnlyList ps
+
+end
+
+end GTerm
+
+namespace GFact
+
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {V : Type}
+
+/-- No destructor symbol occurs in any argument (no "stuck" terms). -/
+def constructorOnly : GFact Sig V → Bool
+  | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => t.constructorOnly
+  | .ProtoFact _ args => args.all GTerm.constructorOnly
+
+end GFact
+
+namespace GAction
+
+variable {Sig : GActionSignature} [Destructors Sig.toGTermSignature] {V : Type}
+
+/-- No destructor symbol occurs in any argument (no "stuck" terms). -/
+def constructorOnly : GAction Sig V → Bool
+  | .Fresh t | .K t | .KU t => t.constructorOnly
+  | .ProtoAction _ args => args.all GTerm.constructorOnly
+
+end GAction
+
+-- ============================================================================
+-- Term patterns
+-- ============================================================================
 
 namespace GTermPattern
 
@@ -301,6 +351,14 @@ theorem replaceP_eval {tv : TermValuation TSig} {src dst : GTermPattern TSig}
 @[simp] theorem wellFormed_const (s : String) :
     (const (TSig := TSig) (V := V) s).wellFormed = true := rfl
 
+variable [Destructors TSig]
+
+@[simp] theorem constructorOnlyList_eq (ps : List (GTerm TSig V)) :
+    constructorOnlyList ps = ps.all constructorOnly := by
+  induction ps with
+  | nil => rfl
+  | cons p ps ih => simp [constructorOnlyList, ih]
+
 @[simp] theorem constructorOnly_metaVar (id : V) :
     (metaVar (TSig := TSig) id).constructorOnly = true := rfl
 
@@ -405,6 +463,7 @@ def toPattern (t : GTerm TSig) : GTermPattern TSig := t.eval nofun
       simp only [List.map_cons, List.all_cons, wellFormedList,
         ih a List.mem_cons_self, iha fun b hb => ih b (List.mem_cons_of_mem _ hb)]
 
+variable [Destructors TSig] in
 @[simp] theorem constructorOnly_toPattern (t : GTerm TSig) :
     t.toPattern.constructorOnly = t.constructorOnly := by
   induction t using inductionOn with
@@ -509,6 +568,8 @@ theorem eval_subst (σ : TermMetaId → Sig.GTermPattern) (fp : GFactPattern Sig
     (ProtoFact s args).wellFormed
       = (args.length == Sig.factArity s && args.all GTerm.wellFormed) := rfl
 
+variable [Destructors Sig.toGTermSignature]
+
 @[simp] theorem constructorOnly_In (t : Sig.GTermPattern) :
     (In t).constructorOnly = t.constructorOnly := rfl
 @[simp] theorem constructorOnly_Out (t : Sig.GTermPattern) :
@@ -600,6 +661,8 @@ theorem replaceP_eval {tv : Sig.TermValuation} {src dst : Sig.GTermPattern}
     (ap.replaceP src dst).eval tv = ap.eval tv := by
   cases ap <;> simp [replaceP, eval, List.map_map, Function.comp_def,
     GTermPattern.replaceP_eval h]
+
+variable [Destructors Sig.toGTermSignature]
 
 @[simp] theorem constructorOnly_Fresh (t : Sig.GTermPattern) :
     (Fresh t).constructorOnly = t.constructorOnly := rfl

@@ -46,7 +46,7 @@ namespace Tamalean.Spec
 
 open Tamalean.Core
 open DeconstructionFirst
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Facts, actions and labels under a map of terms -/
 
@@ -63,7 +63,7 @@ end Tamalean.Spec
 namespace Tamalean.Core
 
 open DeconstructionFirst
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem filterLinear_map_mapTerms (g : Sig.GTerm → Sig.GTerm) (fs : Multiset (GFact Sig)) :
     filterLinear (fs.map (GFact.mapTerms g)) = (filterLinear fs).map (GFact.mapTerms g) := by
@@ -441,11 +441,12 @@ theorem simulate_run (hr : Requirements registry) (hc : registry.theory.SwapLaw 
 /-! ## The stand-ins of a trace -/
 
 /-- An application of a destructor. -/
-def _root_.Tamalean.Spec.GTerm.isDestructorApp {TSig : GTermSignature} : GTerm TSig → Bool
+def _root_.Tamalean.Spec.GTerm.isDestructorApp {TSig : GTermSignature} [Destructors TSig]
+    : GTerm TSig → Bool
   | .func f _ => TSig.isDestructor f
   | _ => false
 
-theorem _root_.Tamalean.Spec.GTerm.isDestructorApp_iff {TSig : GTermSignature}
+theorem _root_.Tamalean.Spec.GTerm.isDestructorApp_iff {TSig : GTermSignature} [Destructors TSig]
     {u : GTerm TSig} :
     u.isDestructorApp = true ↔ ∃ d args, u = .func d args ∧ TSig.isDestructor d = true := by
   cases u <;> simp [GTerm.isDestructorApp]

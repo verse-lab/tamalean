@@ -34,6 +34,11 @@ The search reads the generated registry, so this file belongs with the engine's 
 (`Tamalean/Engine/SplitAttacker/`).  It sits here for now: the proof that the registry's rules
 are constructor-only (`GRuleRegistry.rules_constructorOnly_of_default_protocol`) is in the proof
 library.
+
+**The destructors.**  The specification has none.  The registry reads them from the instance of
+`Destructors` of the model's signature, which a generated model gets from its layer of destructor
+equations (`destructors`), and its flag that every rule is constructor-only is the engine's check
+of the model's protocol rules against them (`protocolConstructorOnly`).
 -/
 
 @[expose] public section
@@ -44,7 +49,7 @@ namespace Tamalean.Core
 
 open Normalization
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace SplitAttacker
 
@@ -135,13 +140,19 @@ symbols and the union symbols. -/
 def attackerRules : List (GLawfulProtocolRule Sig) :=
   defaultAttackerRules Sig (destructorRules M) (theorySymbols M) (unionSymbols M)
 
+/-- **The model's protocol rules apply no destructor** (`GProtocolRule.constructorOnly`), the
+destructors the engine infers from the model's theory (`Destructors`).  This is the engine's check:
+rule validity does not ask it, as Tamarin does not.  A model decides it per model. -/
+def protocolConstructorOnly : Bool := M.protocolRules.all fun lr => lr.rule.constructorOnly
+
 /-- **The split registry the checker and the search run on**: the split attacker's rules, then the
-model's protocol rules.  Every rule is constructor-only. -/
+model's protocol rules.  Its flag that every rule is constructor-only is the engine's check of the
+model's rules (`protocolConstructorOnly`); the split attacker's rules are constructor-only by
+construction. -/
 def registry : GRuleRegistry Sig where
   rules := attackerRules M ++ M.protocolRules
-  constructorOnly := true
-  constructorOnly_sound := fun _ =>
-    GRuleRegistry.rules_constructorOnly_of_default_protocol M.protocol
+  constructorOnly := protocolConstructorOnly M
+  constructorOnly_sound := GRuleRegistry.rules_constructorOnly_of_default_protocol
 
 /-- The registry's equations are the model's, and its unions the builtins'. -/
 instance : ModuloTheory (registry M) where

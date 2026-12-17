@@ -48,7 +48,7 @@ namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature} {test : Sig.GTerm → Bool}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {test : Sig.GTerm → Bool}
 
 namespace SearchNames
 

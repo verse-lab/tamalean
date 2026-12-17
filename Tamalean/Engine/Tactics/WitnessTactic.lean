@@ -81,10 +81,10 @@ partial def exposeAt (heads : List Name) (e : Expr) : MetaM Expr := do
 equations `E` are its equations. -/
 private def registryOfRules? (rules E : Expr) : MetaM (Option (Expr × Expr)) := do
   let rules ← whnfR rules
-  unless rules.isAppOfArity ``GRuleRegistry.rules 2 do return none
-  let registry := rules.getAppArgs[1]!
+  unless rules.isAppOfArity ``GRuleRegistry.rules 3 do return none
+  let registry := rules.getAppArgs[2]!
   let some inst ← synthInstance? (← mkAppM ``ModuloTheory #[registry]) | return none
-  let eqs ← mkAppOptM ``ModuloTheory.equations #[none, some registry, some inst]
+  let eqs ← mkAppOptM ``ModuloTheory.equations #[none, none, some registry, some inst]
   unless ← isDefEq E eqs do return none
   return some (registry, inst)
 
@@ -100,12 +100,14 @@ private def holdsHeads : List Name :=
 private def readLemma? (heads : List Name) (e : Expr) : MetaM (Option (Expr × Option Expr × Expr)) := do
   let e ← exposeAt heads e
   let args := e.getAppArgs
-  if e.isAppOfArity heads[0]! 4 then
-    return some (args[1]!, some args[2]!, args[3]!)
+  -- the registry's statements take the signature's destructors (`Destructors`) after it; the
+  -- statement modulo equations (`heads[1]`, the specification's) takes none
+  if e.isAppOfArity heads[0]! 5 then
+    return some (args[2]!, some args[3]!, args[4]!)
   if e.isAppOfArity heads[1]! 4 then
     return (← registryOfRules? args[1]! args[2]!).map fun (r, i) => (r, some i, args[3]!)
-  if e.isAppOfArity heads[2]! 4 then
-    return some (args[1]!, none, args[3]!)
+  if e.isAppOfArity heads[2]! 5 then
+    return some (args[2]!, none, args[4]!)
   return none
 
 /-- **The goal, if `witness` proves it**: an exists-trace lemma, or the negation of an
@@ -134,12 +136,12 @@ private def readNonRedundant? (heads : List Name) (e : Expr) :
     MetaM (Option (Expr × Expr × Expr)) := do
   let e ← exposeAt heads e
   let args := e.getAppArgs
-  if e.isAppOfArity heads[0]! 7 then
+  if e.isAppOfArity heads[0]! 8 then
     let R ← mkAppOptM `Tamalean.Core.HasRedundancyCriteria.criteria
-      #[none, some args[1]!, some args[2]!, some args[5]!]
-    return some (args[1]!, R, args[6]!)
-  if e.isAppOfArity heads[1]! 5 then
-    return some (args[1]!, args[3]!, args[4]!)
+      #[none, none, some args[2]!, some args[3]!, some args[6]!]
+    return some (args[2]!, R, args[7]!)
+  if e.isAppOfArity heads[1]! 6 then
+    return some (args[2]!, args[4]!, args[5]!)
   return none
 
 /-- **The goal, if a trace the criteria keep proves it**: an exists-trace lemma over
@@ -193,12 +195,12 @@ def builtinKeeps? (sig registry R : Expr) : MetaM (Except String (Expr → Expr)
       that check does not decide"
   -- the criteria with normal deduction on a model without theory symbols: the check decides
   -- them, where the theory's symbols and its declared symbols are none
-  if R'.isAppOfArity `Tamalean.Core.Builtin.criteria 6 then
+  if R'.isAppOfArity `Tamalean.Core.Builtin.criteria 7 then
     let args := R'.getAppArgs
     let D ← Refutation.Checker.criteriaData R
     let thm := mkAppN
       (mkConst `Tamalean.Core.Builtin.nonRedundant_of_nonRedundantB)
-      #[sig, registry, args[2]!, args[3]!, args[4]!, args[5]!, D]
+      #[sig, args[1]!, registry, args[3]!, args[4]!, args[5]!, args[6]!, D]
     if let .forallE _ _ premises _ ← inferType thm then
       if let some side ← rflPremises 7 premises then
         let hchk := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
@@ -250,12 +252,13 @@ def closeWithNonRedundantWitness (g : MVarId) (goal : WitnessGoal) (sig R w keep
     MetaM Unit := do
   let hchk := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
   let C ← Refutation.Checker.carrierE goal.registry
+  let D ← Refutation.Checker.destructorsE goal.registry
   let pf := if goal.attack then
       mkAppN (mkConst `Tamalean.Core.Witness.not_holdsNonRedundant_of_check)
-        #[sig, goal.registry, C, R, goal.formula.appArg!, w, hchk, keeps]
+        #[sig, D, goal.registry, C, R, goal.formula.appArg!, w, hchk, keeps]
     else
       mkAppN (mkConst `Tamalean.Core.Witness.satNonRedundant_of_check)
-        #[sig, goal.registry, C, R, goal.formula, w, hchk, keeps]
+        #[sig, D, goal.registry, C, R, goal.formula, w, hchk, keeps]
   g.assign pf
 
 /-- **Close the goal `g` over non-redundant traces, which `goal` reads, by the witness `w`,
@@ -267,12 +270,13 @@ def closeWithBridgedWitness (g : MVarId) (goal : WitnessGoal) (sig R w hb : Expr
     MetaM Unit := do
   let hchk := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
   let C ← Refutation.Checker.carrierE goal.registry
+  let D ← Refutation.Checker.destructorsE goal.registry
   let pf := if goal.attack then
       mkAppN (mkConst `Tamalean.Core.Witness.not_holdsNonRedundant_of_check_of_bridgeable)
-        #[sig, goal.registry, C, R, goal.formula.appArg!, w, hchk, hb]
+        #[sig, D, goal.registry, C, R, goal.formula.appArg!, w, hchk, hb]
     else
       mkAppN (mkConst `Tamalean.Core.Witness.satNonRedundant_of_check_of_bridgeable)
-        #[sig, goal.registry, C, R, goal.formula, w, hchk, hb]
+        #[sig, D, goal.registry, C, R, goal.formula, w, hchk, hb]
   g.assign pf
 
 private unsafe def evalStringImpl (e : Expr) : MetaM String :=
@@ -288,6 +292,7 @@ the soundness of the witness check applied to `Eq.refl true`, whose type
 def closeWithWitness (g : MVarId) (goal : WitnessGoal) (sig w : Expr) : MetaM Unit := do
   let hchk := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
   let C ← Refutation.Checker.carrierE goal.registry
+  let D ← Refutation.Checker.destructorsE goal.registry
   let pf ← match goal.inst? with
     | some inst =>
       -- the normalizer's faithfulness to the equations, which instance search finds
@@ -295,17 +300,17 @@ def closeWithWitness (g : MVarId) (goal : WitnessGoal) (sig w : Expr) : MetaM Un
         (← Refutation.Checker.mkAppMI `Tamalean.Core.LawfulCarrier #[goal.registry])
       pure <| if goal.attack then
           mkAppN (mkConst `Tamalean.Core.ModuloTheory.not_holds_of_witness)
-            #[sig, goal.registry, C, inst, F, goal.formula.appArg!, w, hchk]
+            #[sig, D, goal.registry, C, inst, F, goal.formula.appArg!, w, hchk]
         else
           mkAppN (mkConst `Tamalean.Core.ModuloTheory.sat_of_witness)
-            #[sig, goal.registry, C, inst, F, goal.formula, w, hchk]
+            #[sig, D, goal.registry, C, inst, F, goal.formula, w, hchk]
     | none =>
       pure <| if goal.attack then
           mkAppN (mkConst `Tamalean.Core.Witness.not_holds_of_check)
-            #[sig, goal.registry, C, goal.formula.appArg!, w, hchk]
+            #[sig, D, goal.registry, C, goal.formula.appArg!, w, hchk]
         else
           mkAppN (mkConst `Tamalean.Core.Witness.sat_of_check)
-            #[sig, goal.registry, C, goal.formula, w, hchk]
+            #[sig, D, goal.registry, C, goal.formula, w, hchk]
   g.assign pf
 
 /-- **Why the trace `w` is no witness of `goal`**, or no attack on it: the witness check,
@@ -314,7 +319,8 @@ the check passes.  For error messages only: the kernel decides the check. -/
 def witnessReport (goal : WitnessGoal) (sig w : Expr) : MetaM String :=
   try
     let C ← Refutation.Checker.carrierE goal.registry
-    evalString (mkAppN (mkConst ``diagnose) #[sig, goal.registry, C, goal.formula, w])
+    let D ← Refutation.Checker.destructorsE goal.registry
+    evalString (mkAppN (mkConst ``diagnose) #[sig, D, goal.registry, C, goal.formula, w])
   catch _ => pure ""
 
 /-- Why a goal against the textbook attacker is not taken to the registry's split attacker by the

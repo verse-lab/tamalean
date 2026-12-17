@@ -29,7 +29,7 @@ namespace Tamalean.Core.TraceEval
 
 open Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem andOpt_isSome {x y : Option Bool} (hx : x.isSome = true) (hy : y.isSome = true) :
     (andOpt x y).isSome = true := by
@@ -111,7 +111,7 @@ namespace Tamalean.Core.Witness
 
 open Tamalean.Core TraceEval
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A statement that no step lies between two slots holds only where the second is at most one
 after the first.** -/

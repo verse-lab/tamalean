@@ -78,7 +78,7 @@ namespace Tamalean.Core.Refutation.Search
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A context whose formulas are decided without statements that no step lies between two slots
 says of no two slots that no step lies between them** (`adjEdges` of its expansion): the

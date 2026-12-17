@@ -22,7 +22,7 @@ open Tamalean.Spec
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! A universally sound fallback clash test.  Without any algebra-specific
 shape laws, only two closed terms can safely be separated by normalization;
@@ -37,7 +37,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The theory carrier -/
 
@@ -63,7 +63,7 @@ end Tamalean.Core
 
 namespace Tamalean.Core.AC
 
-variable {TSig : GTermSignature}
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- A subterm of a canonical term is canonical. -/
 theorem canon_of_subterm (A : ACSpec TSig) {u t : GTerm TSig} (hsub : u.IsSubterm t)
@@ -80,7 +80,7 @@ end Tamalean.Core.AC
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace GTheory
 
@@ -246,7 +246,7 @@ end Tamalean.Core
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Replacing a syntactic subpattern by a theory-equal one preserves normalized
 evaluation.  The proof is precisely where `normFunc_congr` is consumed. -/
@@ -303,7 +303,7 @@ end Tamalean.Spec
 
 namespace Tamalean.Core
 
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem GTheory.clashTermList_sound (T : GTheory Sig) :
     ∀ {ps qs : List Sig.GTermPattern}, T.clashTermList ps qs = true →
@@ -357,7 +357,7 @@ end Tamalean.Core
 namespace Tamalean.Spec
 
 open Tamalean.Core
-variable {Sig : GProtocolSignature}
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The payoff of putting the normalizer at fact level**: under the free theory,
 normalized evaluation *is* evaluation — by `rfl`, so nothing downstream changes shape

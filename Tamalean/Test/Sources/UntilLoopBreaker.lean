@@ -45,7 +45,8 @@ tamarin_theory_file "../Spthy/spthy/long_chain.spthy"
 tamarin_theory_file "../Spthy/spthy/two_producers.spthy"
 
 /-- Print a table in the comparison form. -/
-private meta def printTable {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
+private meta def printTable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+    (registry : GRuleRegistry Sig)
     [RegistryCarrier registry]
     (table : List (Unfolded Sig)) : IO Unit := do
   for u in table do
