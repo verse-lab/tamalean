@@ -44,6 +44,9 @@ import all Tamalean.Engine.Tactics.KernelForm
 import all Tamalean.Engine.Tactics.KernelFormUsing
 import all Tamalean.Engine.Tactics.KernelFormMore
 import all Tamalean.Engine.Tactics.KernelRegistry
+public import Tamalean.Engine.Tactics.FramedCheck
+import all Tamalean.Engine.Tactics.FramedCheck
+import all Tamalean.Engine.Search.SliceSettle
 import all Tamalean.Engine.Tactics.LeafAutomation
 import all Tamalean.Engine.Tactics.ModelBridge
 import all Tamalean.Engine.Tactics.RefutationInteractive

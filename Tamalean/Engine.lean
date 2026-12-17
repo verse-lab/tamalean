@@ -82,6 +82,8 @@ public import Tamalean.Engine.Search.Elimination
 public import Tamalean.Engine.Search.Goals
 public import Tamalean.Engine.Search.Injective
 public import Tamalean.Engine.Search.LeafHints
+public import Tamalean.Engine.Search.Framing
+public import Tamalean.Engine.Search.FramePieces
 public import Tamalean.Engine.Search.MatchModulo
 public import Tamalean.Engine.Search.PlanEncoding
 public import Tamalean.Engine.Search.Reachable
@@ -89,6 +91,10 @@ public import Tamalean.Engine.Search.RefutationGraph
 public import Tamalean.Engine.Search.RefutationSearch
 public import Tamalean.Engine.Search.SearchGoals
 public import Tamalean.Engine.Search.CertifyStages
+public import Tamalean.Engine.Search.SettleWith
+public import Tamalean.Engine.Search.FrameSlice
+public import Tamalean.Engine.Search.LeafHintsFast
+public import Tamalean.Engine.Search.SettleLinear
 public import Tamalean.Engine.Search.ScopeWarning
 public import Tamalean.Engine.Search.Seed
 public import Tamalean.Engine.Search.Guarded
@@ -115,6 +121,7 @@ public import Tamalean.Engine.Syntax.Term
 public import Tamalean.Engine.Tactics.LeafAutomation
 public import Tamalean.Engine.Tactics.ModelBridge
 public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Engine.Tactics.FramedCheck
 public import Tamalean.Engine.Tactics.SearchCompiled
 public import Tamalean.Engine.Tactics.RefutationTactic
 public import Tamalean.Engine.Tactics.RefutationVisualize

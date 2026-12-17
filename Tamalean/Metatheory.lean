@@ -144,6 +144,8 @@ public import Tamalean.Metatheory.Search.CertifyData
 public import Tamalean.Metatheory.Search.AttackerMoves
 public import Tamalean.Metatheory.Search.CollapsedPremise
 public import Tamalean.Metatheory.Search.Completeness
+public import Tamalean.Metatheory.Search.FramedAccept
+public import Tamalean.Metatheory.Search.FramedCompleteness
 public import Tamalean.Metatheory.Search.CompletenessInduction
 public import Tamalean.Metatheory.Search.EncodedMatch
 public import Tamalean.Metatheory.Search.RenamedNormal
