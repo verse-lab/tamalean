@@ -31,6 +31,12 @@ rule Corrupt:
 --[ Corrupt(pk(skT)) ]->
   [ Out(skT) ]
 
+/* A tallier can sum two different votes cast under its key. */
+lemma tally_executable: exists-trace
+  "Ex pkT c1 c2 t v1 v2 #i #j #k.
+     Tally(pkT, c1, c2, t) @ #i & Cast(pkT, v1, c1) @ #j & Cast(pkT, v2, c2) @ #k
+       & not (v1 = v2)"
+
 /* If the two ballots a tallier summed were cast under its key, its result is the sum of the two
    votes.  It says nothing of ballots the attacker posts. */
 lemma tally_integrity:

@@ -101,6 +101,11 @@ The file's lemmas, with the formulas the reader read, as statements of this mode
 
 namespace Lemmas
 
+/-- `tally_executable`, read by the reader (`HEncTally.Lemmas.tally_executable`), of this model. -/
+abbrev tally_executable : Prop :=
+  model.Sat (⟨_, rfl⟩ :
+    {φ // HEncTally.Lemmas.tally_executable = HEncTally.model.Sat φ}).1
+
 /-- `tally_integrity`, read by the reader (`HEncTally.Lemmas.tally_integrity`), of this model. -/
 abbrev tally_integrity : Prop :=
   model.Holds (⟨_, rfl⟩ :
