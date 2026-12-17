@@ -62,6 +62,18 @@ example (h₁ : ClosureCore registry requirements.tests)
     (hb : φ.bridgeableB = true) :=
   requirements.holds_iff_cores h₁ h₂ constructionLaws hb
 
+/-- The same, with Gap 1's core without its swapped case. -/
+example (h₁ : ClosureCoreSwap registry requirements.tests)
+    (h₂ : OrderCore registry requirements.tests [head]) {φ : TraceFormula protocolSig}
+    (hb : φ.bridgeableB = true) :=
+  requirements.holds_iff_cores_swap h₁ h₂ constructionLaws hb
+
+/--
+info: 'Tamalean.Metatheory.Theories.DHModule.closureCore_of_swap' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms closureCore_of_swap
+
 /-! Normal constructions are Tamarin's (N1): the application is its own normal form up to the
 arrangement of an AC symbol's arguments.  `(x + y) * (x - y)` normalizes to `x*x - y*y`, so it is
 no normal construction, and a sum known only by construction is one its last construction at

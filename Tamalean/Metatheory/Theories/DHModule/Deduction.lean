@@ -328,6 +328,82 @@ theorem closureGap_of_core (hn : NormalConstruction.Requirements registry)
     exact (hcore acc g args).choose_spec hacc hnd honce hg hlen hargs hnk
       (Bool.eq_false_iff.mpr hN) (fun i hi => hU ⟨i, hi⟩)
 
+variable (registry D)
+
+/-- **The second argument of a commutative symbol may be read as `KD`**: the application of
+`g` to the arguments swapped has a usable first argument. -/
+def SwapUsable (acc : GDetailedTrace Sig) (g : Sig.FunSym) (args : List Sig.GTerm) : Prop :=
+  g ∈ registry.theory.commutative ∧ ∃ a b, args = [a, b] ∧ UsableKD registry D acc g [b, a] 0
+
+/-- **The core of Gap 1 without the swapped case**: as `ClosureCore`, where no argument may be
+read as `KD` even after swapping the arguments of a commutative symbol. -/
+def ClosureCoreSwap : Prop :=
+  ∀ (acc : GDetailedTrace Sig) (g : Sig.FunSym) (args : List Sig.GTerm),
+    ∃ blk : GDetailedTrace Sig, ∀ {t : GState Sig}, GSteps registry initialState acc t →
+      normalDeduction D acc → DerivedOnce acc → D.inT g = true →
+      args.length = Sig.funArity g →
+      (∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a) →
+      ¬ Known t (registry.theory.normTerm (.func g args)) →
+      D.normalApp g args = false → (∀ i, ¬ UsableKD registry D acc g args i) →
+      ¬ SwapUsable registry D acc g args →
+      ∃ t', Extends registry D acc t blk t' ∧
+        Known t' (registry.theory.normTerm (.func g args))
+
+variable {registry D}
+
+/-- The block of the swapped case, and of the rest. -/
+noncomputable def swapBlock (hcore : ClosureCoreSwap registry D) (acc : GDetailedTrace Sig)
+    (g : Sig.FunSym) (args : List Sig.GTerm) : GDetailedTrace Sig :=
+  open Classical in
+  if hg : Sig.isDestructor g = false then
+    if SwapUsable registry D acc g args then
+      args.flatMap (coerceTo registry acc) ++ [deconstructionStep registry g 0 hg args.reverse]
+    else (hcore acc g args).choose
+  else []
+
+/-- **`ClosureCore` without the swapped case**: the deconstruction at the first argument of the
+swapped application, whose normal form is the application's. -/
+theorem closureCore_of_swap (hn : NormalConstruction.Requirements registry)
+    (hD : D.inT = hn.inT) (hcore : ClosureCoreSwap registry D) : ClosureCore registry D := by
+  intro acc g args
+  refine ⟨swapBlock hcore acc g args, ?_⟩
+  intro t hacc hnd honce hg hlen hargs hnk hN hU
+  have hgT : hn.inT g = true := hD ▸ hg
+  have hgd := hn.not_destructor hgT
+  unfold swapBlock
+  rw [dite_eq_left hgd]
+  by_cases hS : SwapUsable registry D acc g args
+  · rw [ite_eq_left hS]
+    obtain ⟨hcomm, a, b, rfl, hi, hkd, hadm, hsing⟩ := hS
+    have ha := hargs a (by simp)
+    have hb := hargs b (by simp)
+    obtain ⟨t₁, h₁, hKU⟩ := coerceAll_extends (D := D) hn.coerce_mem hacc [a, b]
+      (fun v hv => (hargs v hv).2) hnd (fun _ h => h)
+    have hKDb : GFact.KD b ∈ t.persistent := (kd_mem_iff hacc).mpr hkd
+    obtain ⟨t₂, h₂, hres⟩ := Extends.deconstruction (D := D) (args := [b, a])
+      (hn.kdTheory_mem hgT hgd hi) h₁.criterion (by simpa using hlen) hi (t := t₁)
+      (fun k hk => by
+        have hk2 : k = 0 ∨ k = 1 := by simp at hk; omega
+        rcases hk2 with rfl | rfl
+        · simpa [hb.1] using h₁.le.2 hKDb
+        · simpa [ha.1] using hKU a (by simp))
+      hadm
+      (fun hs h0 x hx hr => by
+        rcases List.mem_append.mp hx with hx | hx
+        · exact hsing hs h0 x hx hr
+        · exfalso
+          obtain ⟨v, -, hv⟩ := List.mem_flatMap.mp hx
+          unfold coerceTo at hv
+          split at hv
+          · cases hv
+          · rw [List.mem_singleton] at hv
+            subst hv
+            exact coerce_ne_kdTheoryRule hr)
+    refine ⟨t₂, h₁.trans h₂, .inr ?_⟩
+    rwa [registry.theory.commutative_sound g hcomm b a] at hres
+  · rw [ite_eq_right hS]
+    exact (hcore acc g args).choose_spec hacc hnd honce hg hlen hargs hnk hN hU hS
+
 end Core
 
 /-! ### Gap 2, reduced to its core
@@ -642,6 +718,19 @@ theorem holds_iff_core (h₁ : ClosureCore registry C.tests) (h₂ : OrderGap re
     φ.Holds registry ↔
       φ.HoldsNonRedundant registry (C.criteria (closureGap_of_core C.normal rfl h₁) h₂ h₃) :=
   C.holds_iff _ h₂ h₃ hb
+
+/-- **The criteria are a sound optimization, modulo the cores of the two gaps**, Gap 1's without
+its swapped case. -/
+theorem holds_iff_cores_swap (h₁ : ClosureCoreSwap registry C.tests)
+    (h₂ : OrderCore registry C.tests heads) (h₃ : registry.theory.ConstructionLaws)
+    {φ : TraceFormula Sig} (hb : φ.bridgeableB = true) :
+    φ.Holds registry ↔ φ.HoldsNonRedundant registry
+      (C.criteria (closureGap_of_core C.normal rfl (closureCore_of_swap C.normal rfl h₁))
+        (orderGap_of_core C.normal rfl
+          (fun g hg => (by simpa using List.all_eq_true.mp C.single g hg :
+            C.normal.inT g = true ∧ 0 < Sig.funArity g))
+          (fun _ hg _ t keys => admits_one_comm hg t keys) h₂) h₃) :=
+  C.holds_iff _ _ h₃ hb
 
 /-- **The criteria are a sound optimization, modulo the cores of the two gaps.** -/
 theorem holds_iff_cores (h₁ : ClosureCore registry C.tests) (h₂ : OrderCore registry C.tests heads)
