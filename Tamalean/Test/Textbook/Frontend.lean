@@ -349,6 +349,14 @@ private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
     return acc
   go thm {}
 
+open Lean in
+/-- A soundness theorem of the plan checker, with its forms for a plan checked in pieces with a
+frame (`tamalean.check "framed"`, `checkFramedPiece_sound…`): a proof names one or the other. -/
+private meta def withFramed (c : Name) : List Name :=
+  let f := (c.toString.replace "checkLeafPlanPiece_sound" "checkFramedPiece_sound").replace
+    "checkLeafPlan_sound" "checkFramedPiece_sound"
+  [c, f.toName, (f ++ "On").toName]
+
 /-! ## The statements -/
 
 section Statements
@@ -390,7 +398,7 @@ run_meta do
     let consts ← proofConstants thm
     for c in [``TextbookAttacker.holds_iff, ``checkLeafPlan_sound] do
       -- the plan checker's theorem, or its form with the graph sources the model's table is
-      unless consts.contains c || consts.contains (c.appendAfter "_graph") do
+      unless (withFramed c ++ withFramed (c.appendAfter "_graph")).any consts.contains do
         throwError "the proof of {thm} does not mention {c}"
 
 end Bridged
@@ -452,7 +460,7 @@ run_meta do
     let consts ← proofConstants thm
     for c in [``TextbookAttacker.holds_iff, ``checkLeafPlan_sound] do
       -- the plan checker's theorem, or its form with the graph sources the model's table is
-      unless consts.contains c || consts.contains (c.appendAfter "_graph") do
+      unless (withFramed c ++ withFramed (c.appendAfter "_graph")).any consts.contains do
         throwError "the proof of {thm} does not mention {c}"
 
 /-- **`first_payload_pair` restated over `K` is false**: the attacker pairs `'1'` with a public

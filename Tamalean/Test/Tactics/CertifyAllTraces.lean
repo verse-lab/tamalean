@@ -289,15 +289,23 @@ private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
     return acc
   go thm {}
 
+open Lean in
+/-- A soundness theorem of the plan checker, with its forms for a plan checked in pieces with a
+frame (`tamalean.check "framed"`, `checkFramedPiece_sound…`): a proof names one or the other. -/
+private meta def withFramed (c : Name) : List Name :=
+  let f := (c.toString.replace "checkLeafPlanPiece_sound" "checkFramedPiece_sound").replace
+    "checkLeafPlan_sound" "checkFramedPiece_sound"
+  [c, f.toName, (f ++ "On").toName]
+
 run_meta do
   for thm in [``first_payload_pair, ``first_payload_pair_normalized, ``running_implies_fresh] do
     let consts ← proofConstants thm
-    unless consts.contains ``checkLeafPlan_sound_all ||
-        consts.contains ``checkLeafPlan_sound_all_graph do
+    unless (withFramed ``checkLeafPlan_sound_all ++ withFramed ``checkLeafPlan_sound_all_graph).any
+        consts.contains do
       throwError "the proof of {thm} does not mention checkLeafPlan_sound_all"
     for c in [``RedundancyCriteria.NonRedundant, ``checkLeafPlan_sound, ``checkLeafPlan_sound_graph,
         ``ModuloTheory.holds_iff_holdsNonRedundant, ``RedundancyCriteria.holds_iff] do
-      if consts.contains c then throwError "the proof of {thm} mentions {c}"
+      if (withFramed c).any consts.contains then throwError "the proof of {thm} mentions {c}"
   unless (← proofConstants ``running_implies_fresh).contains
       ``TextbookAttacker.holds_iff do
     throwError "the lemma against the textbook attacker is not taken through the bridge from it"

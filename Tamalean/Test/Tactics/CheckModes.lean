@@ -13,12 +13,12 @@ meta import Tamalean.Engine.Tactics.FramedCheck
 
 `set_option tamalean.check` says who checks what the search found, where a tactic closes a goal by
 it (`certify`, `certify_all_traces`, `certify_leaf`, and the plans of `close_suffix`, `saturate`,
-`refute`, `chase` and `rclose`): `"framed"`, the kernel, each reduction of the plan
+`refute`, `chase` and `rclose`): `"framed"`, the default, the kernel, each reduction of the plan
 run on the constraints a frame names (`Tamalean/Engine/Tactics/FramedCheck.lean`, which the file
 imports with the theorems of `FramedSound.lean`; a plan of one leaf, a plan with a leaf left to
 Lean's context, a plan whose settling gave no pieces (any `tamalean.settle` but `"slice"`, and
 the guard's fallback), and a file without those imports are checked as under `"kernel"`, which
-the trace class `tamalean.kernelPieces` reports); `"kernel"`, the default, the kernel, each
+the trace class `tamalean.kernelPieces` reports); `"kernel"`, the kernel, each
 reduction on the whole context; `"native"`, compiled code, as `native_decide` does, the plan not
 settled, so the proof relies on the Lean compiler; `"none"`,
 nobody: the goal is closed with `sorry`, so the declaration warns that it uses `sorry`.
@@ -216,7 +216,7 @@ example : nonceSecrecyProperty := by
 #guard_msgs in
 #print axioms nonceSecrecy_guardFails
 
-/-- error: tamalean.settle: no value "slices"; the values are "auto" (the default), "slice", "on" and "off" -/
+/-- error: tamalean.settle: no value "slices"; the values are "slice" (the default), "auto", "on" and "off" -/
 #guard_msgs in
 set_option tamalean.settle "slices" in
 example : nonceSecrecyProperty := by
@@ -226,7 +226,7 @@ example : nonceSecrecyProperty := by
 /-! ## Any other value -/
 
 /--
-error: tamalean.check: no mode "kernels"; the modes are "kernel" (the default), "framed", "native" and "none"
+error: tamalean.check: no mode "kernels"; the modes are "framed" (the default), "kernel", "native" and "none"
 -/
 #guard_msgs in
 set_option tamalean.check "kernels" in

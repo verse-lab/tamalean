@@ -383,11 +383,11 @@ run_cmd do
 set_option Elab.async false in
 set_option tamalean.certifyStats true in
 /--
-info: certify: the kernel checks the plan of 444 nodes in 3 pieces: 173 nodes in the goal's declaration, [173, 100] in auxiliary theorems
+info: certify: the kernel checks the plan of 296 nodes in 2 pieces of [172, 125] nodes
 ---
-info: certify: plan of 444 nodes, 201 leaves, all by a reflected closer: clashEquation ×8, freshTwiceClash ×172, openContra ×21, 9 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 296 nodes, 118 leaves, all by a reflected closer: clashEquation ×6, freshTwiceClash ×98, openContra ×14, 6 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: substitute 87, freshUnique 47, nodeEq 47, solveAction 43, kuImplicit 9, decomposeFormula 3, openExistsMsg 3, chainUnique 1, openExistsAction 1, openExistsFormula 1, solvePremise 1; 70 substitute steps right after a source case or table entry; 377 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: substitute 259, substituteSlot 206, freshUnique 109, nodeEq 70, solveAction 43, kuUnique 15, edgeUnique 14, kdBeforeKu 9, kuImplicit 9, decomposeFormula 3, openExistsMsg 3, chainUnique 1, openExistsAction 1, openExistsFormula 1, solvePremise 1; 135 substitute steps right after a source case or table entry; 835 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **NSLPK3's `nonce_secrecy`** (Tamarin: 54 steps), by `certify` over the refined entries and the

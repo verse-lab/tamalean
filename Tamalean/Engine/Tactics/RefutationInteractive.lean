@@ -138,7 +138,7 @@ The search is the same in every mode; the modes are there to measure each part o
 changing one option (`tamalean.timePhases` logs the time of each), and `"native"` to prove what
 the kernel takes too long to check.
 
-* `"framed"`: as `"kernel"`, but the kernel runs each reduction of the plan on the
+* `"framed"` (the default): as `"kernel"`, but the kernel runs each reduction of the plan on the
   constraints a frame names (`checkFramedFrom`, `FramedCheck.lean`), which compiled code computes
   and the kernel never trusts: a wrong frame only makes the check fail.  Each piece is an
   auxiliary theorem.  A plan of one leaf, a plan with a leaf in Lean's context, a plan with no
@@ -170,10 +170,10 @@ about an hour.  Only that folder's declarations may depend on the axioms it adds
 checked by the kernel in every mode, and so are the tables `source_table` emits; a leaf closed in
 Lean's context is a theorem the kernel checks. -/
 register_option tamalean.check : String := {
-  defValue := "kernel"
-  descr := "who checks the search's answer: \"framed\" (the kernel, each reduction run \
+  defValue := "framed"
+  descr := "who checks the search's answer: \"framed\" (default: the kernel, each reduction run \
     on the constraints a frame names; with `Tamalean.Engine.Tactics.FramedCheck` imported, as \
-    \"kernel\" otherwise), \"kernel\" (default; the kernel, each reduction on the whole context), \
+    \"kernel\" otherwise), \"kernel\" (the kernel, each reduction on the whole context), \
     \"native\" (compiled code, as native_decide; trusts the compiler too; the plan is not \
     settled) or \"none\" (no check: the goal is closed with sorry); for measurements"
 }
@@ -311,19 +311,19 @@ def recoverTraceHyps : TacticM (FVarId × FVarId) := do
     throwError "no `DetailedTraces` hypothesis in scope — is this a refutation goal produced by `refute_enter`?"
   let some hfu := hfu? | throwError "no `FreshUnique` hypothesis in scope"
   return (htr, hfu)
-/-- **When the search settles its plan**: `"slice"`, under `tamalean.check
+/-- **When the search settles its plan**: `"slice"` (the default), under `tamalean.check
 "framed"`, by the plan's read trace in place of the search's own settling (`Search.sliceSettled`,
 which needs `Tamalean.Engine.Tactics.FramedCheck` imported, as `"framed"` does), and otherwise as
-`"auto"`; `"auto"` (the default), where the kernel checks the plan (`tamalean.check "kernel"` or `"framed"`), by
+`"auto"`; `"auto"`, where the kernel checks the plan (`tamalean.check "kernel"` or `"framed"`), by
 the search's own settling; `"on"`, in every mode that checks it, so that settling and encoding
 can be timed with compiled code checking the plan; `"off"`, never: the kernel then checks the
 plan as the search found it.  `"on"` and `"off"` are for measurements: what settling costs, and
 what it saves the kernel. -/
 register_option tamalean.settle : String := {
-  defValue := "auto"
-  descr := "when the search settles its plan: \"slice\" (under tamalean.check \
+  defValue := "slice"
+  descr := "when the search settles its plan: \"slice\" (default: under tamalean.check \
     \"framed\", by the plan's read trace, Search.sliceSettled; otherwise as \"auto\"), \"auto\" \
-    (default; where the kernel checks the plan, by the search's own settling), \"on\" or \"off\" \
+    (where the kernel checks the plan, by the search's own settling), \"on\" or \"off\" \
     (measurements only)"
 }
 
@@ -382,8 +382,8 @@ def checkMode : CoreM CheckMode := do
   | "native" => return .native
   | "none" => return .unchecked
   | "framed" => return .framed
-  | other => throwError "tamalean.check: no mode \"{other}\"; the modes are \"kernel\" (the \
-      default), \"framed\", \"native\" and \"none\""
+  | other => throwError "tamalean.check: no mode \"{other}\"; the modes are \"framed\" (the \
+      default), \"kernel\", \"native\" and \"none\""
 
 /-- The search's copy of the criteria data `D` where a tactic closes a goal by what the search
 finds (`withSearchOptions`): where the kernel does not check its plan (`tamalean.check`), the
@@ -397,8 +397,8 @@ def withSearchData (D : Expr) : MetaM Expr := do
     | "slice" => pure ((← checkMode).byKernel && (← checkMode) != .framed)
     | "on" => pure true
     | "off" => pure false
-    | other => throwError "tamalean.settle: no value \"{other}\"; the values are \"auto\" (the \
-        default), \"slice\", \"on\" and \"off\""
+    | other => throwError "tamalean.settle: no value \"{other}\"; the values are \"slice\" (the \
+        default), \"auto\", \"on\" and \"off\""
   if settles then pure D else mkAppM ``CriteriaData.withoutSettling #[D]
 
 /-- **The proof by `sorry` of the goal `g`** (`tamalean.check "none"`): a `sorry` Lean reports, so
@@ -2030,8 +2030,7 @@ private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu 
     let size := fun (q : Array Nat) =>
       (pieceCuts bound q ((subPlanAt? data.plan q.toList).getD (.leaf .lean))).1
     logInfo s!"{sc.tacticName}: the kernel checks the plan of {data.nodes} nodes in \
-      {cuts.size + 1} pieces: {size #[]} nodes in the goal's declaration, \
-      {(cuts.map size).toList} in auxiliary theorems"
+      {cuts.size + 1} pieces of {piecesLine (size #[]) (cuts.map size).toList} nodes"
   let mut planExpr ← leafPlanE sc plan
   if native then
     -- compiled code takes the plan in pieces of bounded depth

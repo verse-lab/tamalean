@@ -652,12 +652,24 @@ example :
   certify_leaf
 
 /-- **The same lemma with the pair behind a variable**, `KU(p) & p = <'1', x> ⇒ KU(x)`: the search
-splits `KU(p)` as the pair the equation makes it, and that is its whole plan. -/
+substitutes the pair for `p` and splits `KU(p)` as the pair; its own settling leaves the split
+alone, the plan. -/
 theorem ku_pair_component_eq :
     ModuloTheory.HoldsNonRedundant registry
       (tamarinFormula All p x #i. KU(p) @ #i & p = ⟨"1", x⟩ ==> Ex #j. KU(x) @ #j) := by
   certify
 
+/- The plan as the search finds it, which `tamalean.settle "slice"` (the default) hands to the
+read trace unsettled: the substitution, then the split. -/
+example :
+    ModuloTheory.HoldsNonRedundant registry
+      (tamarinFormula All p x #i. KU(p) @ #i & p = ⟨"1", x⟩ ==> Ex #j. KU(x) @ #j) := by
+  refute_enter
+  guard_plan_exactly "substitute" "kuImplicit"
+  certify_leaf
+
+/- The plan as the search settles it (`tamalean.settle "auto"`): the split alone. -/
+set_option tamalean.settle "auto" in
 example :
     ModuloTheory.HoldsNonRedundant registry
       (tamarinFormula All p x #i. KU(p) @ #i & p = ⟨"1", x⟩ ==> Ex #j. KU(x) @ #j) := by
@@ -720,9 +732,18 @@ private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
     return acc
   go thm {}
 
+open Lean in
+/-- A soundness theorem of the plan checker, with its forms for a plan checked in pieces with a
+frame (`tamalean.check "framed"`, `checkFramedPiece_sound…`): a proof names one or the other. -/
+private meta def withFramed (c : Name) : List Name :=
+  let f := (c.toString.replace "checkLeafPlanPiece_sound" "checkFramedPiece_sound").replace
+    "checkLeafPlan_sound" "checkFramedPiece_sound"
+  [c, f.toName, (f ++ "On").toName]
+
 run_meta do
   let consts ← proofConstants ``ku_pair_component
-  unless consts.contains ``checkLeafPlan_sound || consts.contains ``checkLeafPlan_sound_graph do
+  unless (withFramed ``checkLeafPlan_sound ++ withFramed ``checkLeafPlan_sound_graph).any
+      consts.contains do
     throwError "the proof of ku_pair_component does not mention checkLeafPlan_sound"
   unless consts.contains ``Reduction.kuImplicit do
     throwError "the proof of ku_pair_component does not mention Reduction.kuImplicit"

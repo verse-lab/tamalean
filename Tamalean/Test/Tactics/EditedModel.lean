@@ -60,9 +60,6 @@ end Tamalean.Test.Tactics.EditedModel
 
 open Tamalean.Test.Tactics.EditedModel
 
-set_option tamalean.check "framed"
-set_option tamalean.settle "slice"
-
 /--
 info: edited_v1: proved
 ---

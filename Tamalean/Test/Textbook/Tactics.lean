@@ -83,12 +83,20 @@ private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
     return acc
   go thm {}
 
+open Lean in
+/-- A soundness theorem of the plan checker, with its forms for a plan checked in pieces with a
+frame (`tamalean.check "framed"`, `checkFramedPiece_sound…`): a proof names one or the other. -/
+private meta def withFramed (c : Name) : List Name :=
+  let f := (c.toString.replace "checkLeafPlanPiece_sound" "checkFramedPiece_sound").replace
+    "checkLeafPlan_sound" "checkFramedPiece_sound"
+  [c, f.toName, (f ++ "On").toName]
+
 open Lean Meta in
 /-- The proof of `thm` mentions every constant of `must` (or its form with graph sources) and
 none of `mustNot`. -/
 private meta def mentions (thm : Name) (must mustNot : List Name) : MetaM Unit := do
   let consts ← proofConstants thm
-  let has := fun c => consts.contains c || consts.contains (c.appendAfter "_graph")
+  let has := fun c => (withFramed c ++ withFramed (c.appendAfter "_graph")).any consts.contains
   for c in must do
     unless has c do throwError "the proof of {thm} does not mention {c}"
   for c in mustNot do
