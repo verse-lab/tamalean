@@ -27,6 +27,7 @@ public import Tamalean.Engine.Proof.Checker.Instantiate
 public import Tamalean.Engine.Proof.Checker.KdChains
 public import Tamalean.Engine.Proof.Checker.LeafPlanChecker
 public import Tamalean.Engine.Proof.Checker.Framed
+public import Tamalean.Engine.Proof.Checker.RegistryAlong
 public import Tamalean.Engine.Proof.Checker.LemmaReuse
 public import Tamalean.Engine.Proof.Checker.NodeEq
 public import Tamalean.Engine.Proof.Checker.LeafView
@@ -118,6 +119,7 @@ public import Tamalean.Engine.Tactics.SearchCompiled
 public import Tamalean.Engine.Tactics.RefutationTactic
 public import Tamalean.Engine.Tactics.RefutationVisualize
 public import Tamalean.Engine.Tactics.RegistryRecord
+public import Tamalean.Engine.Tactics.KernelRegistry
 public import Tamalean.Engine.Tactics.SourceTables
 public import Tamalean.Engine.Tactics.WitnessTactic
 public import Tamalean.Engine.Theory.ACNormalize

@@ -11,6 +11,8 @@ public import Tamalean.Engine.Normalized.DestructorFree
 public import Tamalean.Engine.Theory.DestructorConservative
 public import Tamalean.Engine.Proof.Invariants.TheoryExposure
 public import Tamalean.Engine.Tactics.RegistryRecord
+public import Tamalean.Engine.Tactics.KernelRegistry
+public import Tamalean.Engine.Proof.Invariants.ExposureKernelForm
 public meta import Tamalean.Engine.Normalized.Carrier
 public meta import Tamalean.Engine.Syntax.Attacker
 public meta import Tamalean.Engine.Normalized.LawfulCarrier
@@ -22,6 +24,7 @@ public meta import Tamalean.Engine.Normalized.DestructorFree
 public meta import Tamalean.Engine.Theory.DestructorConservative
 public meta import Tamalean.Engine.Proof.Invariants.TheoryExposure
 public meta import Tamalean.Engine.Tactics.RegistryRecord
+public meta import Tamalean.Engine.Tactics.KernelRegistry
 
 /-!
 # Embedded Tamarin frontend: `tamarin_theory … end`
@@ -1200,6 +1203,10 @@ def emitModelTheory (carrier : String) : CommandElabM Unit := do
     (Tamalean.Metatheory.SplitAttacker.isNormalizingFor_equations model model_wellKinded \
       (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm)) \
     (fun _ => rfl) (fun _ => rfl)")
+  -- the registry as a literal, which the kernel's plan checks read in place of the computation
+  -- of the attacker's rules (`kernel_registry`, `Tactics/KernelRegistry.lean`); where it fails,
+  -- the checks read the registry as it is defined
+  discard <| tryEmitCmd "kernel_registry registry"
 
 /-- The symbols of an equational builtin that get the theory-deconstruction rules
 `[KD xᵢ, KU xⱼ (j ≠ i)] --> [KD f(x₁, …, xₙ)]` (`AttackerRules.kdTheoryRule`): every symbol of a
@@ -2366,9 +2373,14 @@ def emitExposureTable (registry analysis : String) (call : Option String := none
     ",\n   ".intercalate (entries.map (·.1)) ++ "]")
   emitCmd (s!"def {followed} : List (List (protocolSig.FactSym × Nat)) :=\n  [" ++
     ",\n   ".intercalate (entries.map (·.2)) ++ "]")
+  -- the check by the kernel form of `Exposure.tableValidAt` where it was made
+  -- (`ExposureKernelForm.lean`), on the registry's literal
+  let byKernel := if (← getEnv).contains
+      (((`Tamalean.Engine.KFU).str (``Tamalean.Engine.Exposure.tableValidAt).toString).str "eqc") then
+      "kernel_form_decide" else "decide +kernel"
   unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
       s!"theorem {table}_valid : {ns}.TableValid {analysis} {table} :=\n" ++
-      s!"  {ns}.TableValid.of_tableValidAt (Ps := {followed}) (by decide +kernel)") do
+      s!"  {ns}.TableValid.of_tableValidAt (Ps := {followed}) (by {byKernel})") do
     return none
   return some table
 

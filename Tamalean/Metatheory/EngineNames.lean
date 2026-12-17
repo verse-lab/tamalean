@@ -42,6 +42,8 @@ import all Tamalean.Engine.Frontend.TamarinFile
 import all Tamalean.Engine.Frontend.TamarinFrontend
 import all Tamalean.Engine.Tactics.KernelForm
 import all Tamalean.Engine.Tactics.KernelFormUsing
+import all Tamalean.Engine.Tactics.KernelFormMore
+import all Tamalean.Engine.Tactics.KernelRegistry
 import all Tamalean.Engine.Tactics.LeafAutomation
 import all Tamalean.Engine.Tactics.ModelBridge
 import all Tamalean.Engine.Tactics.RefutationInteractive

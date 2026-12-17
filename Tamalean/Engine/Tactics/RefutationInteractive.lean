@@ -17,6 +17,7 @@ public import Tamalean.Engine.Tactics.Timing
 public import Tamalean.Engine.Tactics.KernelFormUsing
 public import Tamalean.Engine.Proof.Checker.LeafPlanKernelForm
 public import Tamalean.Engine.Proof.Checker.LeafPlanKernelFormUsing
+public import Tamalean.Engine.Tactics.KernelRegistry
 public import Lean.Meta.Native
 public import Lean.Compiler.Options
 public meta import Tamalean.Engine.Tactics.LeafAutomation
@@ -33,6 +34,7 @@ public meta import Tamalean.Engine.Tactics.SearchCompiled
 public meta import Tamalean.Engine.Search.CertifyStages
 public meta import Tamalean.Engine.Tactics.Timing
 public meta import Tamalean.Engine.Tactics.KernelFormUsing
+public meta import Tamalean.Engine.Tactics.KernelRegistry
 
 /-!
 # Interactive refutation tactics — the plan as a tactic language
@@ -1758,9 +1760,34 @@ def evalEqProofOn (f : Name) (args : Array Expr) (rhs : Expr) : MetaM Expr := do
   let h ← mkExpectedTypeHint (← mkEqRefl rhs) (← mkEq (mkAppN (mkConst form) args) rhs)
   mkEqTrans (← mkEqSymm (mkAppN (mkConst eq) args)) h
 
+/-- The theorem that turns `f`'s verdict on a registry equal to the model's into its verdict on
+the model's registry (`RegistryAlong.lean`). -/
+def alongThm? (f : Name) : Option Name :=
+  if f == ``checkLeafPlanFrom then some ``checkLeafPlanFrom_along
+  else if f == ``checkLeafPlan then some ``checkLeafPlan_along
+  else if f == ``checkFramedFrom then some ``checkFramedFrom_along
+  else none
+
 /-- **`f args = rhs` by the kernel's evaluation** (`evalEqProofOn`), the arguments `sig inst
-registry C E …` (`inst` the destructors of `sig`). -/
+registry C E …` (`inst` the destructors of `sig`).  Where the registry is a constant that
+`kernel_registry` wrote as a literal (`tamalean.kernelRegistry`), the kernel evaluates `f` on the
+literal, with the normalizer and the evidence carried along the literal's equation, and the
+verdict becomes `f`'s on the registry by `checkLeafPlanFrom_along` (or its companion), without the
+kernel evaluating the registry. -/
 def evalEqProof (f : Name) (args : Array Expr) (rhs : Expr) : MetaM Expr := do
+  if tamalean.kernelRegistry.get (← getOptions) && args.size ≥ 5 then
+    if let (some along, .const r []) := (alongThm? f, args[2]!) then
+      if (← getEnv).contains (Tamalean.Engine.KernelRegistry.litEqName r) then
+        let (sig, dI, reg, C, E) := (args[0]!, args[1]!, args[2]!, args[3]!, args[4]!)
+        let lit := mkConst (Tamalean.Engine.KernelRegistry.litName r)
+        let h := mkConst (Tamalean.Engine.KernelRegistry.litEqName r)
+        let C' := mkApp5 (mkConst ``RegistryCarrier.along) sig dI lit reg C
+        let E' := mkAppN (mkConst ``RegistryEvidence.along) #[sig, dI, lit, reg, h, C, E]
+        let h₁ ← evalEqProofOn f ((args.set! 2 lit).set! 3 C' |>.set! 4 E') rhs
+        let mut hal := mkAppN (mkConst along) #[sig, dI, lit, reg, h, C, E]
+        for a in args.extract 5 args.size do
+          hal ← mkCongrFun hal a
+        return ← mkEqTrans (← mkEqSymm hal) h₁
   evalEqProofOn f args rhs
 
 /-- **A piece's auxiliary theorem**: the supply `next` bounds the context `ctx`, and
