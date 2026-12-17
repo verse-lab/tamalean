@@ -114,8 +114,7 @@ def sidesOnVariables {Sig : GProtocolSignature} (rule : GProtocolRule Sig) : Boo
   rule.sideConditions.all GTermCondition.onVariable
 
 /-- Combined validity check for a rule, which depends on its role.
-Scoping and arities apply to all rules, others only to protocol rules.  A rule may apply any
-function symbol, as in Tamarin: the specification has no destructors. -/
+Scoping and arities apply to all rules, others only to protocol rules. -/
 def valid {Sig : GProtocolSignature} (rule : GProtocolRule Sig) (role : RuleRole) : Bool :=
   rule.wellScoped
     && rule.wellFormed
