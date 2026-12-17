@@ -47,6 +47,21 @@ example (h₁ : ClosureGap registry requirements.tests)
       φ.HoldsNonRedundant registry (requirements.criteria h₁ h₂ constructionLaws) :=
   requirements.holds_iff h₁ h₂ constructionLaws hb
 
+/-- The same, with Gap 1 narrowed to its core. -/
+example (h₁ : ClosureCore registry requirements.tests)
+    (h₂ : OrderGap registry requirements.tests [head]) {φ : TraceFormula protocolSig}
+    (hb : φ.bridgeableB = true) :
+    φ.Holds registry ↔ φ.HoldsNonRedundant registry
+      (requirements.criteria (closureGap_of_core requirements.normal rfl h₁) h₂
+        constructionLaws) :=
+  requirements.holds_iff_core h₁ h₂ constructionLaws hb
+
+/--
+info: 'Tamalean.Metatheory.Theories.DHModule.closureGap_of_core' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms closureGap_of_core
+
 /--
 info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.holds_iff' depends on axioms: [propext,
  Classical.choice,

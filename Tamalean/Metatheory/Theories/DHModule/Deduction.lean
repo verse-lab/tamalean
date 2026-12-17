@@ -43,9 +43,11 @@ kernel decides (`DeductionRequirements`).
 **The gaps** are about the module alone.  `ClosureGap` and `OrderGap` say that the attacker's
 knowledge is closed under the module's symbols by steps that meet the criteria: the analogue,
 over a commutative ring and a module over it, of xor's closure (`Xor.DeductionClosure`, the
-sum of a term's leaves) and of the DH group's (`DHGroup.DeductionClosure`).  The carrier's
-construction laws, which the criteria take too, are proved (`constructionLaws_withDestructors`,
-`Construction.lean`).
+sum of a term's leaves) and of the DH group's (`DHGroup.DeductionClosure`).  `ClosureGap`
+follows from its core (`closureGap_of_core`): the closure is proved for a normal application and
+for one with an argument an admitted deconstruction may read as `KD` (`UsableKD`), whatever the
+tests; `ClosureCore` is the rest.  The carrier's construction laws, which the criteria take
+too, are proved (`constructionLaws_withDestructors`, `Construction.lean`).
 -/
 
 @[expose] public section
@@ -190,6 +192,141 @@ noncomputable def orderClosure {heads : List (TransparentHead registry)}
 
 end Gaps
 
+/-! ### Gap 1, reduced to its core
+
+Two cases of the closure are proved, for any tests: a normal application (`coerce` the arguments,
+then the construction) and an application with an argument the run has as `KD` that an admitted
+deconstruction may read (`UsableKD`: `coerce` the arguments, then the deconstruction).  What is
+left is the core (`ClosureCore`): an application that is not normal and has no such argument
+(`closureGap_of_core`). -/
+
+section Core
+
+open Tamalean.Metatheory.DeconstructionFirst (kdConcludedIn kd_mem_iff)
+
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry] (D : TheoryDeduction Sig)
+
+/-- **The argument at position `i` may be read as `KD`**: a step of `acc` concluded `KD` of it,
+the deconstruction at `i` is admitted, and, at a symbol of `single` and the first position, no
+deconstruction of `acc` at the symbol concluded it. -/
+def UsableKD (acc : GDetailedTrace Sig) (g : Sig.FunSym) (args : List Sig.GTerm) (i : Nat) :
+    Prop :=
+  i < Sig.funArity g ∧ kdConcludedIn acc (argVal args ⟨i⟩) = true ∧
+    D.admits g i (registry.theory.normTerm (argVal args ⟨i⟩))
+      (((List.range (Sig.funArity g)).erase i).map fun k =>
+        registry.theory.normTerm (argVal args ⟨k⟩)) = true ∧
+    (g ∈ D.single → i = 0 → ∀ a ∈ acc, a.lawfulRule.rule = AttackerRules.kdTheoryRule Sig g 0 →
+      GFact.KD (registry.theory.normTerm (argVal args ⟨0⟩)) ∉ a.conclusion)
+
+/-- **The core of Gap 1**: the closure for an application that is not normal and has no argument
+an admitted deconstruction may read as `KD`.  (The block depends on the run alone, which
+determines the state it ends in.) -/
+def ClosureCore : Prop :=
+  ∀ (acc : GDetailedTrace Sig) (g : Sig.FunSym) (args : List Sig.GTerm),
+    ∃ blk : GDetailedTrace Sig, ∀ {t : GState Sig}, GSteps registry initialState acc t →
+      normalDeduction D acc → DerivedOnce acc → D.inT g = true →
+      args.length = Sig.funArity g →
+      (∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a) →
+      ¬ Known t (registry.theory.normTerm (.func g args)) →
+      D.normalApp g args = false → (∀ i, ¬ UsableKD registry D acc g args i) →
+      ∃ t', Extends registry D acc t blk t' ∧
+        Known t' (registry.theory.normTerm (.func g args))
+
+variable {registry D}
+
+/-- **`coerce` a list of known terms where needed**: every later run is extended to one with `KU`
+of each. -/
+theorem coerceAll_extends (hco : AttackerRules.coerce Sig ∈ registry.rules)
+    {acc : GDetailedTrace Sig} {t : GState Sig} (hacc : GSteps registry initialState acc t) :
+    ∀ (vs : List Sig.GTerm), (∀ v ∈ vs, Known t v) → ∀ {cur : GDetailedTrace Sig}
+      {t₁ : GState Sig}, normalDeduction D cur → t.persistent ⊆ t₁.persistent →
+      ∃ t', Extends registry D cur t₁ (vs.flatMap (coerceTo registry acc)) t' ∧
+        ∀ v ∈ vs, GFact.KU v ∈ t'.persistent
+  | [], _, _, t₁, hcur, _ => ⟨t₁, Extends.refl hcur t₁, fun _ h => absurd h List.not_mem_nil⟩
+  | v :: vs, hk, _, _, hcur, hsub => by
+      obtain ⟨t₂, h₁, hv⟩ := coerceTo_extends (D := D) hco hacc (hk v (by simp)) hcur hsub
+      obtain ⟨t₃, h₂, hvs⟩ := coerceAll_extends hco hacc vs (fun w hw => hk w (by simp [hw]))
+        h₁.criterion (fun _ h => h₁.le.2 (hsub h))
+      refine ⟨t₃, by simpa only [List.flatMap_cons] using h₁.trans h₂, fun w hw => ?_⟩
+      rcases List.mem_cons.mp hw with rfl | hw
+      · exact h₂.le.2 hv
+      · exact hvs w hw
+
+/-- The value of a list of arguments at a position below its length. -/
+theorem argVal_lt {args : List Sig.GTerm} {k : Nat} (hk : k < args.length) :
+    argVal args ⟨k⟩ = args[k] := by
+  simp [argVal, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk]
+
+/-- The blocks of the two proved cases and of the core. -/
+noncomputable def coreBlock (hcore : ClosureCore registry D) (acc : GDetailedTrace Sig)
+    (g : Sig.FunSym) (args : List Sig.GTerm) : GDetailedTrace Sig :=
+  open Classical in
+  if hg : Sig.isDestructor g = false then
+    if D.normalApp g args = true then
+      args.flatMap (coerceTo registry acc) ++ [kuStep registry g hg args]
+    else if h : ∃ i, UsableKD registry D acc g args i then
+      args.flatMap (coerceTo registry acc) ++ [deconstructionStep registry g h.choose hg args]
+    else (hcore acc g args).choose
+  else []
+
+/-- **Gap 1 from its core**: the two proved cases and the core give the closure. -/
+theorem closureGap_of_core (hn : NormalConstruction.Requirements registry)
+    (hD : D.inT = hn.inT) (hcore : ClosureCore registry D) : ClosureGap registry D := by
+  refine ⟨⟨coreBlock hcore, ?_⟩⟩
+  intro acc t g args hacc hnd honce hg hlen hargs hnk
+  have hgT : hn.inT g = true := hD ▸ hg
+  have hgd := hn.not_destructor hgT
+  have hco := hn.coerce_mem
+  have hknown : ∀ v ∈ args, Known t v := fun v hv => (hargs v hv).2
+  have hnorm : ∀ v ∈ args, registry.theory.normTerm v = v := fun v hv => (hargs v hv).1
+  obtain ⟨t₁, h₁, hKU⟩ := coerceAll_extends (D := D) hco hacc args hknown hnd (fun _ h => h)
+  unfold coreBlock
+  rw [dite_eq_left hgd]
+  by_cases hN : D.normalApp g args = true
+  · -- a normal application: the construction
+    rw [ite_eq_left hN]
+    obtain ⟨_, _, _, hs⟩ := hn.split
+    obtain ⟨t₂, h₂, hres⟩ := Extends.construction (D := D) (kuApply_mem_of_split hs hgd)
+      h₁.criterion hlen (t := t₁) (fun a ha => by rw [hnorm a ha]; exact hKU a ha)
+      (fun _ => by
+        rw [show args.map registry.theory.normTerm = args from
+          (List.map_congr_left hnorm).trans (List.map_id args)]
+        exact hN)
+    exact ⟨t₂, h₁.trans h₂, .inl hres⟩
+  rw [ite_eq_right hN]
+  by_cases hU : ∃ i, UsableKD registry D acc g args i
+  · -- an argument an admitted deconstruction may read: the deconstruction
+    rw [dite_eq_left hU]
+    obtain ⟨hi, hkd, hadm, hsingle⟩ := hU.choose_spec
+    have hiL : hU.choose < args.length := hlen ▸ hi
+    have hKD : GFact.KD (argVal args ⟨hU.choose⟩) ∈ t.persistent := (kd_mem_iff hacc).mpr hkd
+    rw [argVal_lt hiL] at hKD
+    obtain ⟨t₂, h₂, hres⟩ := Extends.deconstruction (D := D)
+      (hn.kdTheory_mem hgT hgd hi) h₁.criterion hlen hi (t := t₁)
+      (fun k hk => by
+        rw [hnorm _ (List.getElem_mem hk)]
+        split
+        · subst k; exact h₁.le.2 hKD
+        · exact hKU _ (List.getElem_mem hk))
+      hadm (fun hs h0 a ha hr => by
+        rcases List.mem_append.mp ha with ha | ha
+        · exact hsingle hs h0 a ha hr
+        · exfalso
+          obtain ⟨v, -, hv⟩ := List.mem_flatMap.mp ha
+          unfold coerceTo at hv
+          split at hv
+          · cases hv
+          · rw [List.mem_singleton] at hv
+            subst hv
+            exact coerce_ne_kdTheoryRule hr)
+    exact ⟨t₂, h₁.trans h₂, .inr hres⟩
+  · -- the core
+    rw [dite_eq_right hU]
+    exact (hcore acc g args).choose_spec hacc hnd honce hg hlen hargs hnk
+      (Bool.eq_false_iff.mpr hN) (fun i hi => hU ⟨i, hi⟩)
+
+end Core
+
 /-! ## The requirements -/
 
 /-- **What the criteria need of a registry over the module, but the gaps**: normal
@@ -321,6 +458,13 @@ theorem holds_of_holdsNonRedundant (h₁ : ClosureGap registry C.tests)
   refine (C.holds_iff h₁ h₂ h₃ hb).mpr fun dt hv hn => h dt hv ?_
   rw [C.criteriaWith_nonRedundant heads tc oc hoc laws]
   exact (C.criteriaWith_nonRedundant heads (theoryClosure h₁) (orderClosure h₂) rfl h₃ dt).mp hn
+
+/-- **The criteria are a sound optimization, modulo Gap 1's core and Gap 2.** -/
+theorem holds_iff_core (h₁ : ClosureCore registry C.tests) (h₂ : OrderGap registry C.tests heads)
+    (h₃ : registry.theory.ConstructionLaws) {φ : TraceFormula Sig} (hb : φ.bridgeableB = true) :
+    φ.Holds registry ↔
+      φ.HoldsNonRedundant registry (C.criteria (closureGap_of_core C.normal rfl h₁) h₂ h₃) :=
+  C.holds_iff _ h₂ h₃ hb
 
 end DeductionRequirements
 
