@@ -1,21 +1,21 @@
 module
 
-public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
-public import Tamalean.Core.Proof.Leaves.Lemmas
+public import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
+public import Tamalean.Metatheory.Proof.Leaves.Lemmas
 public import Tamalean.Engine.Search.RefutationSearch
 public import Tamalean.Engine.Tactics.LeafAutomation
 public import Tamalean.Test.Checker.OpenEquality
-meta import Tamalean.Core.Proof.Checker.RefutationCheckerSound
-meta import Tamalean.Core.Proof.Leaves.Lemmas
+meta import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
+meta import Tamalean.Metatheory.Proof.Leaves.Lemmas
 meta import Tamalean.Engine.Search.RefutationSearch
 meta import Tamalean.Engine.Tactics.LeafAutomation
 meta import Tamalean.Test.Checker.OpenEquality
-import Tamalean.Core.NonRedundant.TraceSurgery
+import Tamalean.Metatheory.NonRedundant.TraceSurgery
 import Tamalean.Engine.Search.PlanEncoding
-import Tamalean.Core
-meta import Tamalean.Core.NonRedundant.TraceSurgery
+import Tamalean.Metatheory
+meta import Tamalean.Metatheory.NonRedundant.TraceSurgery
 meta import Tamalean.Engine.Search.PlanEncoding
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 
 /-!
 # The closers on time points: regression examples
@@ -35,7 +35,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Checker.SlotClasses
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 open Tamalean.Test.Checker.OpenEquality (sig freeReg)
 

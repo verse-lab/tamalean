@@ -1,12 +1,12 @@
 module
 
-public import Tamalean.Core.Search.UniversalsHold
-public import Tamalean.Core.Search.Invariant.GuardSim
-public import Tamalean.Core.Search.Resolution
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import Tamalean.Core.Normalized.ConstraintNormalSound
-import Tamalean.Core.Search.FormulaMoves
-import Tamalean.Core.Search.SearchInstances
+public import Tamalean.Metatheory.Search.UniversalsHold
+public import Tamalean.Metatheory.Search.Invariant.GuardSim
+public import Tamalean.Metatheory.Search.Resolution
+import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+import Tamalean.Metatheory.Normalized.ConstraintNormalSound
+import Tamalean.Metatheory.Search.FormulaMoves
+import Tamalean.Metatheory.Search.SearchInstances
 
 /-!
 # The saturation reads a match at the values of a universal's guards
@@ -65,10 +65,13 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.SolvedForm
+namespace Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.SolvedForm
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -313,14 +316,14 @@ def BindsAt (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   ∀ b ∈ σ, Bindable registry own tv b.2 ∧ b.2.eval (openNames registry own) = θ b.1
 
 /-- A variable bound is bound in bindings that keep every binding. -/
-theorem _root_.Tamalean.Core.Bindings.Sub.isSome {σ σ' : Bindings Sig} (h : Bindings.Sub σ σ')
+theorem _root_.Tamalean.Engine.Bindings.Sub.isSome {σ σ' : Bindings Sig} (h : Bindings.Sub σ σ')
     {m : TermMetaId} (hm : (σ.lookup m).isSome = true) : (σ'.lookup m).isSome = true := by
   obtain ⟨r, hr⟩ := Option.isSome_iff_exists.mp hm
   rw [h m r hr]
   rfl
 
 /-- What the bindings bind a variable to is one of their bindings. -/
-theorem _root_.Tamalean.Core.Bindings.mem_of_lookup {σ : Bindings Sig} {m : TermMetaId}
+theorem _root_.Tamalean.Engine.Bindings.mem_of_lookup {σ : Bindings Sig} {m : TermMetaId}
     {r : Sig.GTermPattern} (h : σ.lookup m = some r) : (m, r) ∈ σ := by
   unfold Bindings.lookup at h
   obtain ⟨e, he, rfl⟩ := Option.map_eq_some_iff.mp h
@@ -2524,4 +2527,4 @@ theorem matchRead_of_guardsObserved {X : Ctx Sig} {tv : Sig.TermValuation} {iv :
 
 end Read
 
-end Tamalean.Core.Refutation.SolvedForm
+end Tamalean.Metatheory.Refutation.SolvedForm

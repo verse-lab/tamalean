@@ -1,13 +1,13 @@
 module
 
 public import Tamalean.Examples.Minimal.MinimalPSK
-public import Tamalean.Core.Normalized.TraceReplay
-public import Tamalean.Core.NonRedundant.GuardedInvarianceSound
-public import Tamalean.Core
+public import Tamalean.Metatheory.Normalized.TraceReplay
+public import Tamalean.Metatheory.NonRedundant.GuardedInvarianceSound
+public import Tamalean.Metatheory
 meta import Tamalean.Examples.Minimal.MinimalPSK
-meta import Tamalean.Core.Normalized.TraceReplay
-meta import Tamalean.Core.NonRedundant.GuardedInvarianceSound
-meta import Tamalean.Core
+meta import Tamalean.Metatheory.Normalized.TraceReplay
+meta import Tamalean.Metatheory.NonRedundant.GuardedInvarianceSound
+meta import Tamalean.Metatheory
 
 /-!
 # Guarded formulas cannot see `KU` actions or silent steps: examples
@@ -33,7 +33,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Semantics.GuardedInvariance
 
-open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.Minimal.MinimalPSK
 
 abbrev S := protocolSig
 

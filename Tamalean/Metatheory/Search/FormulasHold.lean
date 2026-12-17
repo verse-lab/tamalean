@@ -1,21 +1,21 @@
 module
 
-public import Tamalean.Core.Search.RealizationSound
-import Tamalean.Core.Search.LayoutSound
-import Tamalean.Core.Search.ProgressMoves
-import Tamalean.Core.Proof.Constraints.TimeGuardSound
-import Tamalean.Core.Normalized.FormulaInstSound
-import Tamalean.Core.Normalized.ConstraintEvalSound
+public import Tamalean.Metatheory.Search.RealizationSound
+import Tamalean.Metatheory.Search.LayoutSound
+import Tamalean.Metatheory.Search.ProgressMoves
+import Tamalean.Metatheory.Proof.Constraints.TimeGuardSound
+import Tamalean.Metatheory.Normalized.FormulaInstSound
+import Tamalean.Metatheory.Normalized.ConstraintEvalSound
 public import Tamalean.Engine.Search.Reachable
-public import Tamalean.Core.Normalized.WitnessSound
-import Tamalean.Core.Normalized.ConstructorLaws
-import Tamalean.Core.Proof.Checker.RefutationCheckerSound
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import Tamalean.Core.Search.SolvedFormSound
-import Tamalean.Core.Normalized.ConstraintNormalSound
-public import Tamalean.Core.Normalized.Nesting
-public import Tamalean.Core.Search.Invariant.Opened
-public import Tamalean.Core.Search.Invariant.Solved
+public import Tamalean.Metatheory.Normalized.WitnessSound
+import Tamalean.Metatheory.Normalized.ConstructorLaws
+import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
+import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+import Tamalean.Metatheory.Search.SolvedFormSound
+import Tamalean.Metatheory.Normalized.ConstraintNormalSound
+public import Tamalean.Metatheory.Normalized.Nesting
+public import Tamalean.Metatheory.Search.Invariant.Opened
+public import Tamalean.Metatheory.Search.Invariant.Solved
 
 /-!
 # The formulas of a solved leaf on the built trace
@@ -69,7 +69,7 @@ below.
 
 **What is left**: the seeded lemmas, which the check exempts, and the other universals, which the
 check finds saturated.  The statement takes the two as hypotheses (`SolvedBuilt.evalT_formulas`),
-a universal's with the less nested formulas: `Tamalean/Core/Search/Completeness.lean` states the
+a universal's with the less nested formulas: `Tamalean/Metatheory/Search/Completeness.lean` states the
 first as a precondition of its statements, and `UniversalsHold.lean` proves the second where the
 saturation reads a match at every value of a universal's binders at which its guards hold, which
 `GuardsMatch.lean` proves where what is left of it holds, a gap of the construction that
@@ -84,10 +84,13 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.SolvedForm
+namespace Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.SolvedForm
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -610,7 +613,7 @@ theorem columnValue_columnLetters :
         omega
 
 /-- **Two indices get two primed names.** -/
-theorem publicName_injective {i j : Nat} (h : publicName i = publicName j) : i = j := by
+theorem publicName_injective {i j : Nat} (h : SolvedForm.publicName i = SolvedForm.publicName j) : i = j := by
   have hl := List.append_cancel_right (String.ofList_injective h)
   have := congrArg columnValue hl
   rw [columnValue_columnLetters _ _ (Nat.lt_succ_self _),
@@ -618,8 +621,8 @@ theorem publicName_injective {i j : Nat} (h : publicName i = publicName j) : i =
   omega
 
 /-- **Every primed name has a prime.** -/
-theorem unprimed_publicName (i : Nat) : unprimedName (publicName i) = false := by
-  simp [unprimedName, publicName, String.toList_ofList]
+theorem unprimed_publicName (i : Nat) : unprimedName (SolvedForm.publicName i) = false := by
+  simp [unprimedName, SolvedForm.publicName, String.toList_ofList]
 
 /-- **Two variables get two names** from `openNames`: two variables the leaf sorts public get the
 primed names of two indices, two others two fresh names, and a public name is no fresh one. -/
@@ -645,7 +648,7 @@ theorem openNames_injective (registry : GRuleRegistry Sig) [RegistryCarrier regi
 /-- A public name `openNames` gives is a primed name. -/
 theorem openNames_const {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {ctx : Ctx Sig} {m : TermMetaId}
-    {c : String} (h : openNames registry ctx m = .const c) : ∃ i, c = publicName i := by
+    {c : String} (h : openNames registry ctx m = .const c) : ∃ i, c = SolvedForm.publicName i := by
   unfold openNames at h
   split at h
   · rename_i i _
@@ -1120,9 +1123,9 @@ theorem SolvedBuilt.evalT_notAction (h : SolvedBuilt registry X cert)
     simp [Constraint.freeSlots, NNFFormula.freeTimeMetas, FormulaAtom.toTrace,
       TraceFormula.timeMetas]⟩
   -- the class's step there
-  have ha : (⟨t', m.rule, paramPatterns m.rule m.σ⟩ : Node Sig) ∈ (cert.withNodes X).nodes :=
+  have ha : (⟨t', m.rule, paramPatterns m.rule m.σ⟩ : SolvedForm.Node Sig) ∈ (cert.withNodes X).nodes :=
     mem_withNodes_of_node hm
-  have hst : (m.rule, (⟨t', m.rule, paramPatterns m.rule m.σ⟩ : Node Sig)) ∈
+  have hst : (m.rule, (⟨t', m.rule, paramPatterns m.rule m.σ⟩ : SolvedForm.Node Sig)) ∈
       (leafView registry X cert).stepsAt u := by
     simp only [View.stepsAt, List.mem_filterMap]
     refine ⟨_, View.mem_steps_of_mem_nodes (registry := registry) (ctx := readCtx X) ha, ?_⟩
@@ -1312,7 +1315,7 @@ theorem SolvedBuilt.evalT_notAction_stepless (h : SolvedBuilt registry X cert)
           (classRep (slotClasses (readCtx X)) u.val) = none := by
         rw [← hrep, classAction?_rep, hlg]
         rfl
-      have hcs : classStep registry X cert (classRep (slotClasses (readCtx X)) u.val) =
+      have hcs : SolvedForm.classStep registry X cert (classRep (slotClasses (readCtx X)) u.val) =
           dummyStep registry (dummyBase registry X) (classRep (slotClasses (readCtx X)) u.val) :=
         classStep_dummy hfind hact
       rw [hcs] at hR hst
@@ -1606,4 +1609,4 @@ theorem SolvedBuilt.evalT_formulas (h : SolvedBuilt registry X cert)
 
 end Formulas
 
-end Tamalean.Core.Refutation.SolvedForm
+end Tamalean.Metatheory.Refutation.SolvedForm

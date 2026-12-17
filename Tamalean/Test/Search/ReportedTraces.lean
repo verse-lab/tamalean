@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
@@ -33,7 +33,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Search.ReportedTraces
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 /-! ## The criterion "public names first" -/
 
@@ -167,7 +167,7 @@ run starts: `pubFirst` keeps it only with the name learned first. -/
 
 namespace Tamalean.Test.Search.ReportedTraces
 
-open Tamalean.Core.Frontend
+open Tamalean.Engine.Frontend
 
 tamarin_theory PubLate
 rule Start:
@@ -184,7 +184,7 @@ end Tamalean.Test.Search.ReportedTraces
 
 namespace Tamalean.Test.Search.ReportedTraces.PubLate
 
-open Tamalean.Core Tamalean.Test.Search.ReportedTraces
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Test.Search.ReportedTraces
 
 abbrev S := protocolSig
 

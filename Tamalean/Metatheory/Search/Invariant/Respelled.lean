@@ -1,23 +1,23 @@
 module
 
-public import Tamalean.Core.Search.Invariant.Replacements
-public import Tamalean.Core.Search.Invariant.NodesOfRegistry
-public import Tamalean.Core.Search.Invariant.TakersCover
-public import Tamalean.Core.Search.Invariant.SidesRecorded
-public import Tamalean.Core.Search.Invariant.Unified
-public import Tamalean.Core.Search.Invariant.KULogged
-public import Tamalean.Core.Search.Invariant.NormalConditions
-public import Tamalean.Core.Search.Invariant.ChainStarts
-public import Tamalean.Core.Search.Invariant.ChainsAtKD
-public import Tamalean.Core.Search.Invariant.Followed
-public import Tamalean.Core.Search.Invariant.GuardedUniversals
-public import Tamalean.Core.Search.Invariant.DecidedFormulas
-public import Tamalean.Core.Search.Invariant.BindersOccur
-public import Tamalean.Core.Search.Invariant.EvalGuardSim
-import Tamalean.Core.Normalized.ConstraintEvalSound
-import Tamalean.Core.Search.Invariant.InstanceSim
-import Tamalean.Core.Normalized.ConstraintNormalSound
-import Tamalean.Core.Normalized.NodeSound
+public import Tamalean.Metatheory.Search.Invariant.Replacements
+public import Tamalean.Metatheory.Search.Invariant.NodesOfRegistry
+public import Tamalean.Metatheory.Search.Invariant.TakersCover
+public import Tamalean.Metatheory.Search.Invariant.SidesRecorded
+public import Tamalean.Metatheory.Search.Invariant.Unified
+public import Tamalean.Metatheory.Search.Invariant.KULogged
+public import Tamalean.Metatheory.Search.Invariant.NormalConditions
+public import Tamalean.Metatheory.Search.Invariant.ChainStarts
+public import Tamalean.Metatheory.Search.Invariant.ChainsAtKD
+public import Tamalean.Metatheory.Search.Invariant.Followed
+public import Tamalean.Metatheory.Search.Invariant.GuardedUniversals
+public import Tamalean.Metatheory.Search.Invariant.DecidedFormulas
+public import Tamalean.Metatheory.Search.Invariant.BindersOccur
+public import Tamalean.Metatheory.Search.Invariant.EvalGuardSim
+import Tamalean.Metatheory.Normalized.ConstraintEvalSound
+import Tamalean.Metatheory.Search.Invariant.InstanceSim
+import Tamalean.Metatheory.Normalized.ConstraintNormalSound
+import Tamalean.Metatheory.Normalized.NodeSound
 
 /-!
 # Every invariant is kept with the constraints written in normal form
@@ -50,10 +50,12 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.TraceEval
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.TraceEval Tamalean.Engine.TraceEval
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {T : GTheory Sig}
 
@@ -552,4 +554,4 @@ theorem binders_respells (T : GTheory Sig) : (bindersInv (Sig := Sig)).Respells 
     rw [← (sim_toNormal T φ [] []).bindersOccur_eq]
     exact h
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

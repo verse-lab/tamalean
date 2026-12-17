@@ -1,13 +1,13 @@
 module
 
-public import Tamalean.Theories.DHModule.Polynomial
-public import Tamalean.Theories.ExpRing.ZMod
-import Tamalean.Theories.DHModule.NormalizeSpec
-import Tamalean.Core.Theory.NormalizationSpecSound
+public import Tamalean.Metatheory.Theories.DHModule.Polynomial
+public import Tamalean.Metatheory.Theories.ExpRing.ZMod
+import Tamalean.Metatheory.Theories.DHModule.NormalizeSpec
+import Tamalean.Metatheory.Theory.NormalizationSpecSound
 
 @[expose] public section
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Spec
 
 /-!
@@ -62,15 +62,16 @@ that base's exponent, evaluated at `ρ`, and the ring's argument (`ExpRing.eq_ze
 recovers the exponent's polynomial.  Normal forms are determined by these (`gden_injective`).
 
 Importing this module puts Mathlib's `MvPolynomial` notation in scope, so the root
-`Tamalean.Theories.DHModule` imports it privately (see `ExpRing/ZMod.lean`).
+`Tamalean.Metatheory.Theories.DHModule` imports it privately (see `ExpRing/ZMod.lean`).
 -/
 
-namespace Tamalean.Theories.DHModule
+namespace Tamalean.Metatheory.Theories.DHModule
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHModule
 
 open Tamalean.Spec.Theories.DHModule
-open Tamalean.Core.Normalization
-open Tamalean.Theories.Xor (xflat)
-open Tamalean.Theories.ExpRing (den)
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.Xor (xflat)
+open Tamalean.Metatheory.Theories.ExpRing (den)
 open MvPolynomial
 
 variable {TSig : GTermSignature}
@@ -409,4 +410,4 @@ theorem eqs_of_zmod_of_bounded {q : ℕ} (hq : q.Prime) {s t : GTerm TSig}
 
 end Bounded
 
-end Tamalean.Theories.DHModule
+end Tamalean.Metatheory.Theories.DHModule

@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Engine.Tactics.SourceTables
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Tactics.SourceTables
 
 /-!
@@ -41,7 +41,8 @@ tamarin_theory_file "../Spthy/spthy/nslpk3_restricted.spthy" restating_non_redun
 
 namespace NSLPK3Restricted
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
@@ -162,7 +163,7 @@ error: source_table: `nonce_secrecy` holds on the traces its restrictions admit,
 -/
 #guard_msgs in
 run_cmd do
-  Tamalean.Core.Refutation.Interactive.sourceTableCore (some `everyTrace) (some (← `(registry)))
+  Tamalean.Engine.Refutation.Interactive.sourceTableCore (some `everyTrace) (some (← `(registry)))
     true (goals? := some (← `(goals))) (theorems := #[Lean.mkIdent `nonce_secrecy])
 
 end NSLPK3Restricted

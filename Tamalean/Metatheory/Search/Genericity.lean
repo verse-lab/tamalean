@@ -2,8 +2,8 @@ module
 
 public import Tamalean.Engine.Search.SolvedForm
 public import Tamalean.Engine.Normalized.LawfulCarrier
-public import Tamalean.Core.Normalized.DestructorFreeSound
-import Tamalean.Core.Theory.FreshSubstSound
+public import Tamalean.Metatheory.Normalized.DestructorFreeSound
+import Tamalean.Metatheory.Theory.FreshSubstSound
 
 /-!
 # Genericity: equality modulo the theory is reflected by a renaming of atoms
@@ -37,7 +37,8 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.SolvedForm
+namespace Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.SolvedForm
 
 variable {TSig : GTermSignature} [Destructors TSig]
 
@@ -116,11 +117,11 @@ theorem GTerm.eq_of_substFresh_eq {σ : Nat → GTerm TSig}
             rw [termConsts_func, termConsts_func] at this
             exact this) hmap
 
-end Tamalean.Core.Refutation.SolvedForm
+end Tamalean.Metatheory.Refutation.SolvedForm
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 /-- **The encoding of a pattern without destructors has none**: a metavariable becomes a fresh
 atom. -/
@@ -143,11 +144,14 @@ theorem GTermPattern.constructorOnly_encodeMetas {TSig : GTermSignature} [Destru
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Refutation.SolvedForm (termConsts termConsts_func)
+open Tamalean.Engine.Refutation.SolvedForm (termConsts)
+open Tamalean.Metatheory.Refutation.SolvedForm (termConsts_func)
 
 namespace Normalization
+open Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature} [Destructors TSig]
 
@@ -182,12 +186,14 @@ mutual
 end
 
 end Normalization
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core Tamalean.Core.Normalization
-open Refutation.SolvedForm (termConsts termConsts_func)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization
+open Tamalean.Engine.Refutation.SolvedForm (termConsts)
+open Tamalean.Metatheory.Refutation.SolvedForm (termConsts_func)
 variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- **The equations mention no name**, fresh or public: both sides of every equation are built of
@@ -198,10 +204,13 @@ destructors are.  Decided per theory. -/
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Refutation.SolvedForm (termConsts termConsts_func)
+open Tamalean.Engine.Refutation.SolvedForm (termConsts)
+open Tamalean.Metatheory.Refutation.SolvedForm (termConsts_func)
 namespace Normalization
+open Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature} [Destructors TSig]
 
@@ -269,12 +278,14 @@ theorem eval_renameAtoms (φ : Nat → GTerm TSig) (ψ : String → GTerm TSig)
       exact List.map_congr_left (fun a ha => ih a ha (h' a ha))
 
 end Normalization
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core Tamalean.Core.Normalization
-open Refutation.SolvedForm (termConsts termConsts_func)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization
+open Tamalean.Engine.Refutation.SolvedForm (termConsts)
+open Tamalean.Metatheory.Refutation.SolvedForm (termConsts_func)
 variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- **Equality modulo equations that mention no name is closed under renaming atoms**: an
@@ -304,11 +315,12 @@ theorem EquationalEq.renameAtoms {E : Equations TSig} (hE : E.nameFree = true)
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
-
-open Refutation.SolvedForm (termConsts termConsts_func)
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Engine.Refutation.SolvedForm (termConsts)
+open Tamalean.Metatheory.Refutation.SolvedForm (termConsts_func)
 namespace Normalization
-
+open Tamalean.Metatheory.Normalization
 variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- **A faithful normalizer for equations that mention no name is generic**: the renamed terms
@@ -365,6 +377,12 @@ theorem IsNormalizingFor.generic {E : Equations TSig} {N : GTerm TSig → GTerm 
   exact (h s t).mp hren
 
 end Normalization
+end Tamalean.Engine
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Engine.Refutation.SolvedForm (termConsts)
+open Tamalean.Metatheory.Refutation.SolvedForm (termConsts_func)
 
 /-- **The equations a registry's statements are about make its carrier generic** where they
 mention no name (`Equations.nameFree`), as those of Diffie–Hellman, xor, multiset
@@ -415,7 +433,7 @@ theorem GTheory.generic_of_normArgwise {Sig : GProtocolSignature} [Destructors S
   rw [hid _ (hren σ hatom s hs), hid _ (hren σ hatom t ht)] at hst
   rw [Refutation.SolvedForm.GTerm.eq_of_substFresh_eq hinj hatom s t hc hst]
 
-end Tamalean.Core
+end Tamalean.Engine
 
 -- Dot notation on a pattern whose type reads as the general one (a constructor
 -- applied, a match) finds these definitions there too.

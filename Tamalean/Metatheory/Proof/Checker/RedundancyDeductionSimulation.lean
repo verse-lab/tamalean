@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Core.Proof.Checker.RedundancyDeduction
+public import Tamalean.Metatheory.Proof.Checker.RedundancyDeduction
 
 /-!
 # Normal deduction at a theory's symbols: the elimination
@@ -48,12 +48,13 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
-open Tamalean.Core.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff
-  destruction? destruction?_spec readsKD readsKD_of_mem kuArg? kuArg?_eq_some coverRule?
-  coverRule?_spec covers_spec walkFuel not_kd_of_readsKD_false)
+open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+  Tamalean.Engine.StandardRegistry
+open Tamalean.Metatheory.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff destruction?_spec readsKD readsKD_of_mem kuArg?_eq_some coverRule? coverRule?_spec covers_spec walkFuel not_kd_of_readsKD_false)
+open Tamalean.Engine.DeconstructionFirst (destruction? kuArg?)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -182,15 +183,15 @@ term no step of `acc` concluded `KU` of. -/
     else some (coerceStep registry (registry.theory.normTerm (p.eval st.valuation)))
 
 end Answer
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
-open Tamalean.Core.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff
-  destruction? destruction?_spec readsKD readsKD_of_mem kuArg? kuArg?_eq_some coverRule?
-  coverRule?_spec covers_spec walkFuel not_kd_of_readsKD_false)
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+  Tamalean.Engine.StandardRegistry
+open Tamalean.Metatheory.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff destruction?_spec readsKD readsKD_of_mem kuArg?_eq_some coverRule? coverRule?_spec covers_spec walkFuel not_kd_of_readsKD_false)
+open Tamalean.Engine.DeconstructionFirst (destruction? kuArg?)
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 section Answer
 variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
@@ -237,12 +238,13 @@ theorem GTermPattern.sizeOf_le_of_occursIn {TSig : GTermSignature} {sub : GTermP
 end Answer
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
-open Tamalean.Core.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff
-  destruction? destruction?_spec readsKD readsKD_of_mem kuArg? kuArg?_eq_some coverRule?
-  coverRule?_spec covers_spec walkFuel not_kd_of_readsKD_false)
+open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+  Tamalean.Engine.StandardRegistry
+open Tamalean.Metatheory.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff destruction?_spec readsKD readsKD_of_mem kuArg?_eq_some coverRule? coverRule?_spec covers_spec walkFuel not_kd_of_readsKD_false)
+open Tamalean.Engine.DeconstructionFirst (destruction? kuArg?)
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 section Answer
 
@@ -385,6 +387,7 @@ theorem coerceMissing_extends {D : TheoryDeduction Sig}
 end Answer
 
 namespace NormalDeduction
+open Tamalean.Engine.NormalDeduction
 
 /-- **What answers a step of the original trace**, from the new run `acc` built so far, for the
 theory symbols `inT` and the block of the theory's closure.  Data: it is defined for every
@@ -831,4 +834,4 @@ theorem eliminate_normalConstruction {dt : GDetailedTrace Sig}
 
 end NormalDeduction
 
-end Tamalean.Core
+end Tamalean.Metatheory

@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Spec.Model
-public import Tamalean.Core.Normalized.RegistrySound
+public import Tamalean.Metatheory.Normalized.RegistrySound
 public import Tamalean.Engine.Normalized.ModuloTheory
 
 /-!
@@ -16,7 +16,7 @@ registry the checker and the search run on (`SplitAttacker.registry M`).  They a
 model's namespace: a model has no dot notation for them.
 
 Nothing here is part of what a lemma of a model states: the bridge
-(`Tamalean/Core/SplitAttacker/Bridge.lean`) carries results about the registry to the model.
+(`Tamalean/Metatheory/SplitAttacker/Bridge.lean`) carries results about the registry to the model.
 
 **The equations.**  The model has one list of its own, as written (`userEquations`).
 `destructorRule?` reads `f(args) = x`, with `x` a variable, as a lawful rewrite rule, and decides
@@ -45,9 +45,10 @@ of the model's protocol rules against them (`protocolConstructorOnly`).
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Engine.Normalization
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -170,4 +171,4 @@ def TakesUnionsApart : Prop :=
 
 end SplitAttacker
 
-end Tamalean.Core
+end Tamalean.Metatheory

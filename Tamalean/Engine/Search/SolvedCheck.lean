@@ -13,7 +13,7 @@ context and its certificate, in order, and returns the first that fails, as data
 `solvedB` says that none does.  Both are total and structural, and decide nothing about the
 search: the dead-end reports are built on them (`SearchGoals.lean`), and so are two theorems, that
 a solved leaf yields an attack, and that a leaf that is neither solved nor closed has a move the
-search takes, stated in `Tamalean/Core/Search/Completeness.lean`, each proved from hypotheses,
+search takes, stated in `Tamalean/Metatheory/Search/Completeness.lean`, each proved from hypotheses,
 one for each gap that remains.  The trace from an open leaf (`build`) is defined here too, after
 the check: the trace read off its graph.
 
@@ -151,7 +151,7 @@ observed actions, the attacker facts, the formulas and the three conditions of t
 Each of them reports the first goal of its kind as a failure (`Goal.failure`).  The check reads
 the other conditions itself: the equations and the sorts, the steps' instances, and the
 trace.  A leaf that passes the check has no open goal (`openGoals_eq_nil`, in
-`Tamalean/Core/Search/GoalReader.lean`).
+`Tamalean/Metatheory/Search/GoalReader.lean`).
 
 **Where the check is stricter than the construction.**  The construction reads a trace off
 any leaf, solved or not: a step tactic's leaf, or a leaf the search ran out of fuel at, can give
@@ -162,10 +162,10 @@ a trace the witness check accepts.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.SolvedForm
+namespace Tamalean.Engine.Refutation.SolvedForm
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Engine.Refutation.Search Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -562,4 +562,4 @@ def buildRealized (registry : GRuleRegistry Sig) [RegistryCarrier registry] (lea
   let cert ← certificate registry leaf
   pure (laidTrace registry leaf.ctx cert, laidRealization registry leaf.ctx cert)
 
-end Tamalean.Core.Refutation.SolvedForm
+end Tamalean.Engine.Refutation.SolvedForm

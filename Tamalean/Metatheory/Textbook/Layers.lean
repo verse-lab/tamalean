@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Core.Textbook.Bridge
-public import Tamalean.Core.Proof.Checker.LemmaReuseSound
-public import Tamalean.Core.Textbook.DestructorConstructions.Inclusion
-import Tamalean.Core.NonRedundant.TraceSurgery
+public import Tamalean.Metatheory.Textbook.Bridge
+public import Tamalean.Metatheory.Proof.Checker.LemmaReuseSound
+public import Tamalean.Metatheory.Textbook.DestructorConstructions.Inclusion
+import Tamalean.Metatheory.NonRedundant.TraceSurgery
 
 /-!
 # The bridges from the textbook attacker to the layers the prover searches
@@ -44,7 +44,8 @@ kernel's check alone (`TextbookAttacker.sat_of_sat`, `not_holds_of_not_holds`,
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -197,6 +198,12 @@ end TextbookAttacker
 
 /-! ## Reusing a lemma proved against the textbook attacker -/
 
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 namespace ReusableLemma
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -224,4 +231,4 @@ theorem ofTextbook_holds [ModuloTheory registry] [LawfulCarrier registry]
 
 end ReusableLemma
 
-end Tamalean.Core
+end Tamalean.Engine

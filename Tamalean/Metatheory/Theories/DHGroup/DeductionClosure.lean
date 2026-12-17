@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Theories.DHGroup.Deduction
-public import Tamalean.Theories.DHGroup.FactorInvariant
+public import Tamalean.Metatheory.Theories.DHGroup.Deduction
+public import Tamalean.Metatheory.Theories.DHGroup.FactorInvariant
 
 /-!
 # Normal deduction under Diffie–Hellman: the known terms are closed under the theory's symbols
@@ -40,11 +40,13 @@ the criterion of normal deduction.  It is the theory's part of the criterion's e
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.DHGroup
+namespace Tamalean.Metatheory.Theories.DHGroup
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
 open Tamalean.Spec.Theories.DHGroup
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
-open Tamalean.Core.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Metatheory.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -974,4 +976,4 @@ def closure : TheoryClosure registry C.tests where
 
 end DeductionRequirements
 
-end Tamalean.Theories.DHGroup
+end Tamalean.Metatheory.Theories.DHGroup

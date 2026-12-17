@@ -1,13 +1,13 @@
 module
 
-public import Tamalean.Core
-public import Tamalean.Theories.DHGroup
+public import Tamalean.Metatheory
+public import Tamalean.Metatheory.Theories.DHGroup
 public import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Core
-meta import Tamalean.Theories.DHGroup
+meta import Tamalean.Metatheory
+meta import Tamalean.Metatheory.Theories.DHGroup
 meta import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # A key from a share the attacker sends: the attack, through the variants of the key
@@ -44,8 +44,9 @@ tamarin_theory_file "spthy/dh_received_key.spthy"
 
 namespace DHReceivedKey
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
 
 /-- A term pattern of the model. -/
 abbrev Pat := protocolSig.GTermPattern

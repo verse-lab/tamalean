@@ -18,7 +18,8 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -215,4 +216,4 @@ theorem findChainCollisionFast_eq (registry : GRuleRegistry Sig) [RegistryCarrie
          refine List.findSome?_eq_none_iff.mpr fun ri _ => ?_
          split <;> rfl)
 
-end Tamalean.Core
+end Tamalean.Metatheory

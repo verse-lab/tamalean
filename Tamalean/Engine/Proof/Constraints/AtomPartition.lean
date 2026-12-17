@@ -27,9 +27,9 @@ The proofs about these definitions are in `AtomPartitionSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -184,4 +184,4 @@ def fittingAssignments (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPa
       | none => [])
   else none
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

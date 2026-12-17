@@ -1,16 +1,16 @@
 module
 
-import Tamalean.Core.Search.ReachedSound
+import Tamalean.Metatheory.Search.ReachedSound
 public import Tamalean.Engine.Search.Reachable
-import Tamalean.Core.Normalized.DeconChain
-import Tamalean.Core.Proof.Checker.DefVariantsSound
-import Tamalean.Core.Proof.Checker.KdChainsSound
-import Tamalean.Core.Proof.Constraints.IrreducibleSound
-import Tamalean.Core.Proof.Checker.SubstituteSound
-public import Tamalean.Core.Proof.Checker.SubstituteSlotSound
-public import Tamalean.Core.Normalized.ConstraintLanguageSound
-public import Tamalean.Core.Normalized.Nesting
-public import Tamalean.Core.Theory.VariantsSound
+import Tamalean.Metatheory.Normalized.DeconChain
+import Tamalean.Metatheory.Proof.Checker.DefVariantsSound
+import Tamalean.Metatheory.Proof.Checker.KdChainsSound
+import Tamalean.Metatheory.Proof.Constraints.IrreducibleSound
+import Tamalean.Metatheory.Proof.Checker.SubstituteSound
+public import Tamalean.Metatheory.Proof.Checker.SubstituteSlotSound
+public import Tamalean.Metatheory.Normalized.ConstraintLanguageSound
+public import Tamalean.Metatheory.Normalized.Nesting
+public import Tamalean.Metatheory.Theory.VariantsSound
 public import Mathlib.Data.Finset.Basic
 public import Mathlib.Data.List.GetD
 
@@ -48,9 +48,11 @@ rules, its edges and chains, is kept by the substitution for free too
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -72,7 +74,7 @@ theorem Category.mem_all (k : Category) : k ∈ Category.all := by
   cases k <;> simp [Category.all]
 
 /-- The category of a constraint. -/
-def _root_.Tamalean.Core.Refutation.Checker.Constraint.cat : Constraint Sig → Category
+def _root_.Tamalean.Engine.Refutation.Checker.Constraint.cat : Constraint Sig → Category
   | .formula (.atom _ (.mEq _ _)) => .equation
   | .formula (.atom _ (.action _ _)) => .action
   | .formula (.atom _ (.tLt _ _)) | .formula (.atom _ (.tEq _ _)) => .time
@@ -802,7 +804,7 @@ theorem Piece.node_mem_recorded (registry : GRuleRegistry Sig) [RegistryCarrier 
 
 /-- Renaming makes a node of a node, at the renamed slot, with the instance of its rule at the
 renamed patterns, and no other constraint one. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.rename_eq_node
+theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.rename_eq_node
     {σ : TermMetaId → Sig.GTermPattern} {ρ : TimeMetaId → TimeMetaId} {c : Constraint Sig}
     {s : TimeMetaId} {n₁ : Node Sig} (h : c.rename σ ρ = .node s n₁) :
     ∃ s₀ n, c = .node s₀ n ∧ ρ s₀ = s ∧ n₁ = Node.ofSubst n.rule fun m => (n.σ m).subst σ := by
@@ -952,7 +954,7 @@ theorem Respelled.case (T : GTheory Sig) (next : Supply) (X ctx : Ctx Sig) :
 
 /-- **A constraint with `?x` replaced by `t`, as the checker writes it, is the substitution as it
 is or in normal form** (`Constraint.substituteNormal`). -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.substituteNormal_respells
+theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.substituteNormal_respells
     (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) (c : Constraint Sig) :
     c.substituteNormal T x t = c.substitute T x t ∨
       c.substituteNormal T x t = (c.substitute T x t).toNormal T := by
@@ -1372,7 +1374,7 @@ theorem LocalInv.holds_map {I : LocalInv Sig} (hI : I.KeptByShape)
   exact hI f hf (h c hc')
 
 /-- Substituting a definition makes no other constraint a chain. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.substitute_eq_chain {T : GTheory Sig}
+theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.substitute_eq_chain {T : GTheory Sig}
     {x : TermMetaId} {t : Sig.GTermPattern} {c : Constraint Sig} {s : TimeMetaId} {k : Nat}
     {u : TimeMetaId} {l : Nat} (h : c.substitute T x t = .chain s k u l) : c = .chain s k u l := by
   cases c <;> simp only [Constraint.substitute, reduceCtorEq] at h
@@ -1381,7 +1383,7 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.substitute_eq_chain {
   · split at h <;> cases h
 
 /-- Substituting a definition makes no other constraint an edge. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.substitute_eq_edge {T : GTheory Sig}
+theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.substitute_eq_edge {T : GTheory Sig}
     {x : TermMetaId} {t : Sig.GTermPattern} {c : Constraint Sig} {s : TimeMetaId} {k : Nat}
     {u : TimeMetaId} {l : Nat} (h : c.substitute T x t = .edge s k u l) : c = .edge s k u l := by
   cases c <;> simp only [Constraint.substitute, reduceCtorEq] at h
@@ -1391,7 +1393,7 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.substitute_eq_edge {T
 
 /-- Substituting a definition makes a node of a node, at its slot, with its instance substituted,
 and no other constraint one. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.substitute_eq_node {T : GTheory Sig}
+theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.substitute_eq_node {T : GTheory Sig}
     {x : TermMetaId} {t : Sig.GTermPattern} {c : Constraint Sig} {s : TimeMetaId} {n' : Node Sig}
     (h : c.substitute T x t = .node s n') : ∃ n, c = .node s n ∧ n' = n.subst (substAt x t) := by
   cases c <;> simp only [Constraint.substitute, reduceCtorEq, Constraint.node.injEq] at h
@@ -1410,14 +1412,14 @@ theorem shapeKept_substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPa
     exact ⟨n, rfl, rfl⟩
 
 /-- **A last position stays one, and the map makes no other constraint one.** -/
-theorem _root_.Tamalean.Core.Refutation.Checker.isLast_slotMap (s t : TimeMetaId)
+theorem _root_.Tamalean.Metatheory.Refutation.Checker.isLast_slotMap (s t : TimeMetaId)
     (c : Constraint Sig) : (slotMap s t c).isLast = c.isLast := by
   cases c with
   | formula φ => rcases slotMap_formula s t φ with h | h <;> simp [h, Constraint.isLast]
   | _ => simp [Constraint.isLast]
 
 /-- **The map keeps a constraint's kind.** -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.cat_slotMap (s t : TimeMetaId)
+theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.cat_slotMap (s t : TimeMetaId)
     (c : Constraint Sig) : (slotMap s t c).cat = c.cat := by
   cases c with
   | formula φ =>
@@ -1428,7 +1430,7 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.cat_slotMap (s t : Ti
   | _ => simp [Constraint.cat]
 
 /-- **The map keeps a normal-form condition as it is.** -/
-theorem _root_.Tamalean.Core.Refutation.Checker.slotMap_of_normal {s t : TimeMetaId}
+theorem _root_.Tamalean.Metatheory.Refutation.Checker.slotMap_of_normal {s t : TimeMetaId}
     {c : Constraint Sig} (h : c.cat = .normal) : slotMap s t c = c := by
   cases c with
   | irreducible p => exact slotMap_irreducible s t p
@@ -1600,14 +1602,14 @@ theorem LocalInv.ofFormulas_rewritesWhere (registry : GRuleRegistry Sig) [Regist
 
 /-- The constraint is no node, no edge and no chain: a formula, a sort condition, a normal-form
 condition or a last position. -/
-def _root_.Tamalean.Core.Refutation.Checker.Constraint.withoutGraph : Constraint Sig → Bool
+def _root_.Tamalean.Engine.Refutation.Checker.Constraint.withoutGraph : Constraint Sig → Bool
   | .node _ _ | .edge _ _ _ _ | .chain _ _ _ _ => false
   | _ => true
 
 /-- **The context has no node, no edge and no chain**: a seed (`Ctx.formulasSortsAndLastB`), or
 the goal of a source table's entry (`Ctx.formulasSortsAndNormalB`), which may say that an
 application is irreducible. -/
-def _root_.Tamalean.Core.Refutation.Checker.Ctx.withoutGraphB (ctx : Ctx Sig) : Bool :=
+def _root_.Tamalean.Engine.Refutation.Checker.Ctx.withoutGraphB (ctx : Ctx Sig) : Bool :=
   ctx.all Constraint.withoutGraph
 
 theorem withoutGraphB_of_formulasSortsAndLastB {ctx : Ctx Sig}
@@ -1639,19 +1641,19 @@ normal-form instances under normal values (`appliedNormalB`), over a carrier wit
 variants or a group.  The variants' cases write such conditions, the marking of a construction
 node, and the cases of graph sources, renamed as the check at the use admits
 (`Constraint.renameSafe`); the substitution keeps them so (`Invariant.normalConditions`). -/
-def _root_.Tamalean.Core.Refutation.Checker.Constraint.normalShapedB (T : GTheory Sig) :
+def _root_.Tamalean.Engine.Refutation.Checker.Constraint.normalShapedB (T : GTheory Sig) :
     Constraint Sig → Bool
   | .irreducible p | .irreducibleAC p =>
       (!T.variants.isEmpty || !T.groups.isEmpty) && appliedNormalB T p
   | _ => true
 
 /-- A constraint that is no normal-form condition is written as the checker writes one. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.normalShapedB_of_cat
+theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.normalShapedB_of_cat
     (T : GTheory Sig) {c : Constraint Sig} (h : c.cat ≠ .normal) : c.normalShapedB T = true := by
   cases c <;> first | rfl | exact absurd rfl h
 
 /-- The normal form of a constraint leaves a normal-form condition as it is. -/
-@[simp] theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.normalShapedB_toNormal
+@[simp] theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.normalShapedB_toNormal
     (T : GTheory Sig) (c : Constraint Sig) :
     (c.toNormal T).normalShapedB T = c.normalShapedB T := by
   unfold Constraint.toNormal
@@ -1776,7 +1778,7 @@ def TablesArgsNormal (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
 
 /-- **The check of the argument patterns of the carrier's tables** (`TablesArgsNormal`), as one
 test. -/
-def _root_.Tamalean.Core.GTheory.tablesArgsNormalB (T : GTheory Sig) : Bool :=
+def _root_.Tamalean.Engine.GTheory.tablesArgsNormalB (T : GTheory Sig) : Bool :=
   T.variants.all fun V => V.cases.all (caseArgsB T)
 
 /-- **A carrier that passes the check has its tables' argument patterns as the closer reads
@@ -1834,7 +1836,7 @@ and constrains none of the kinds a replacement adds (`LocalInv.replaces_of_frame
 /-- **The constraint is no normal-form condition, or one at an instance of a normal-form pattern
 of a case of a table of the carrier**, as a split by variants writes it: never a condition up to
 the arrangement of AC factors. -/
-def _root_.Tamalean.Core.Refutation.Checker.Constraint.FromTable (T : GTheory Sig) :
+def _root_.Tamalean.Engine.Refutation.Checker.Constraint.FromTable (T : GTheory Sig) :
     Constraint Sig → Prop
   | .irreducible q => ∃ V ∈ T.variants, ∃ c ∈ V.cases, ∃ p ∈ c.normal,
       ∃ θ : TermMetaId → Sig.GTermPattern, q = p.subst θ
@@ -1842,7 +1844,7 @@ def _root_.Tamalean.Core.Refutation.Checker.Constraint.FromTable (T : GTheory Si
   | _ => True
 
 /-- The normal form of a constraint leaves a normal-form condition as it is. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.FromTable.toNormal {T : GTheory Sig} {c : Constraint Sig}
+theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.FromTable.toNormal {T : GTheory Sig} {c : Constraint Sig}
     (h : c.FromTable T) : (c.toNormal T).FromTable T := by
   unfold Constraint.toNormal
   split
@@ -2136,7 +2138,7 @@ table has the symbol's number of arguments, and patterns that pass the shape tes
 (`TableLaws.shaped`), and its normal-form patterns are applications whose arguments have
 normal-form instances under normal values (`TableLaws.normalApplied`).  The kernel decides it
 once per model. -/
-def _root_.Tamalean.Core.GTheory.variantsShapedB (T : GTheory Sig) : Bool :=
+def _root_.Tamalean.Engine.GTheory.variantsShapedB (T : GTheory Sig) : Bool :=
   T.variants.all fun V => V.cases.all fun c =>
     c.args.length == V.arity && c.patterns.all (·.passes ShapeTest.scope) &&
       c.normal.all (appliedNormalB T)
@@ -2165,4 +2167,4 @@ theorem TableLaws.of_soundModulo {registry : GRuleRegistry Sig} [RegistryCarrier
     exact (hs V h c hc).2
   argsNormal := ha
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

@@ -1,9 +1,9 @@
 module
 
-import Tamalean.Core.Theory.ACComposable
-import Tamalean.Core.ModuloE.EquationsSound
-import Tamalean.Core.Theory.NormalizationSpecSound
-public import Tamalean.Core.Theory.RootHeads
+import Tamalean.Metatheory.Theory.ACComposable
+import Tamalean.Metatheory.ModuloE.EquationsSound
+import Tamalean.Metatheory.Theory.NormalizationSpecSound
+public import Tamalean.Metatheory.Theory.RootHeads
 
 /-!
 # The normal form of a union
@@ -45,14 +45,19 @@ The law is proved once for every rewrite theory in which `u` is such a symbol:
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 /-! ## The carrier's law -/
 
-section Carrier
+end Tamalean.Metatheory
 
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+section Carrier
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **No other constructor's application normalizes to an application of `u`.** -/
@@ -133,11 +138,20 @@ theorem cancel (hc : T.UnionCarrier u) {e y y' : Sig.GTerm}
 end GTheory.UnionCarrier
 
 end Carrier
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 /-! ## Rewrite theories with a union -/
 
-section RTheory
+end Tamalean.Metatheory
 
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+section RTheory
 variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- **`u` is a union of the rewrite theory `R`**: it is declared associative-commutative, it is a
@@ -285,11 +299,20 @@ theorem eq_of_perm (h : R.UnionAt u) {t t' : GTerm TSig} (hn : norm R.top t = t)
 end RTheory.UnionAt
 
 end RTheory
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 /-! ## From the rewrite theory to the carrier -/
 
-section Lift
+end Tamalean.Metatheory
 
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+section Lift
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A rewrite theory that keeps the head of every constructor** normalizes no other
@@ -362,5 +385,4 @@ theorem RTheory.UnionAt.carrier {R : RTheory Sig.toGTermSignature} {u : Sig.FunS
   eq_of_perm _ _ hn hn' hp := h.eq_of_perm hn hn' hp
 
 end Lift
-
-end Tamalean.Core
+end Tamalean.Engine

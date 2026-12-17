@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Theories.Xor.DeductionPatterns
-public import Tamalean.Core.Proof.Checker.RedundancyDeductionSimulation
+public import Tamalean.Metatheory.Theories.Xor.DeductionPatterns
+public import Tamalean.Metatheory.Proof.Checker.RedundancyDeductionSimulation
 
 /-!
 # Normal deduction under xor: the elimination
@@ -49,9 +49,10 @@ the criteria without it.
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.Xor
+namespace Tamalean.Metatheory.Theories.Xor
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.Xor
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -130,4 +131,4 @@ theorem normalConstruction_of_normalDeduction (htr : registry.DetailedTraces dt)
 
 end DeductionRequirements
 
-end Tamalean.Theories.Xor
+end Tamalean.Metatheory.Theories.Xor

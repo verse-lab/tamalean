@@ -64,8 +64,9 @@ open Tamalean.Spec
 
 namespace Tamalean.Examples.Native.WireGuard
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-  Tamalean.Core.Refutation.TamarinRanking
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+  Tamalean.Engine.Refutation.TamarinRanking
 
 /-- **`wireguard.oracle`'s lines**: for the lemma `sources`, a goal gets the priority of the first
 of the script's expressions that matches it, read as the table of the module's documentation

@@ -1,12 +1,12 @@
 module
 
-public import Tamalean.Core.Search.LaidDeconstruction
-public import Tamalean.Core.Normalized.ArgwiseBound
-public import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
-import Tamalean.Core.Search.LaidCriteria
-import Tamalean.Core.Proof.Invariants.KnowledgeAtom
-import Tamalean.Core.Proof.Sources.Deduction
-import Tamalean.Core.Normalized.WitnessSound
+public import Tamalean.Metatheory.Search.LaidDeconstruction
+public import Tamalean.Metatheory.Normalized.ArgwiseBound
+public import Tamalean.Metatheory.Proof.Invariants.KnowledgeInvariantSound
+import Tamalean.Metatheory.Search.LaidCriteria
+import Tamalean.Metatheory.Proof.Invariants.KnowledgeAtom
+import Tamalean.Metatheory.Proof.Sources.Deduction
+import Tamalean.Metatheory.Normalized.WitnessSound
 
 /-!
 # The `KU` of a fresh name after its `KD`: a `coerce`, or a construction that may collapse
@@ -35,7 +35,8 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Witness
+namespace Tamalean.Metatheory.Witness
+open Tamalean.Engine Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -137,4 +138,4 @@ theorem nameCoercedPairB_of_collapse {registry : GRuleRegistry Sig} [RegistryCar
       simpa using hku
   · rfl
 
-end Tamalean.Core.Witness
+end Tamalean.Metatheory.Witness

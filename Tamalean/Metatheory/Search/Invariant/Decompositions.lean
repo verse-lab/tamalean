@@ -1,16 +1,16 @@
 module
 
-public import Tamalean.Core.Search.Invariant.Pieces
-import Tamalean.Core.Proof.Uniqueness.InjectiveMonoSound
-import Tamalean.Core.Proof.Checker.KdChainsSound
-import Tamalean.Core.Proof.Checker.NodeEqSound
-import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
-import Tamalean.Core.Proof.Checker.RefutationCheckerSound
-import Tamalean.Core.Proof.Constraints.IrreducibleSound
-import Tamalean.Core.Search.CaseSupply
-import Tamalean.Core.Search.ReachedSound
-import Tamalean.Core.Proof.Checker.SubstituteSound
-import Tamalean.Core.Search.Invariant.Opened
+public import Tamalean.Metatheory.Search.Invariant.Pieces
+import Tamalean.Metatheory.Proof.Uniqueness.InjectiveMonoSound
+import Tamalean.Metatheory.Proof.Checker.KdChainsSound
+import Tamalean.Metatheory.Proof.Checker.NodeEqSound
+import Tamalean.Metatheory.Proof.Checker.RedundancyCheckerSound
+import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
+import Tamalean.Metatheory.Proof.Constraints.IrreducibleSound
+import Tamalean.Metatheory.Search.CaseSupply
+import Tamalean.Metatheory.Search.ReachedSound
+import Tamalean.Metatheory.Proof.Checker.SubstituteSound
+import Tamalean.Metatheory.Search.Invariant.Opened
 
 /-!
 # Every case of a reduction, as pieces
@@ -37,9 +37,11 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -1098,4 +1100,4 @@ theorem constructionNormal_marked {syms symsAC : List Sig.FunSym} {s : TimeMetaI
 
 end Checkers
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

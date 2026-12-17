@@ -1,16 +1,16 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Engine.Tactics.RefutationInteractive
 public import Tamalean.Examples.Minimal.CertifiedProofs
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Examples.Minimal.CertifiedProofs
 
 /-!
 # The registry with a construction rule for every destructor
 
-`GRuleRegistry.withDestructorConstructions` (`Tamalean/Core/Textbook/DestructorConstructions/`) adds to a registry the
+`GRuleRegistry.withDestructorConstructions` (`Tamalean/Metatheory/Textbook/DestructorConstructions/`) adds to a registry the
 construction rule of every destructor symbol, Tamarin's `c_sdec`, `c_fst`, …  What is checked here:
 
 * the registry with destructor constructions of MinimalPSK: the three rules it adds (`ku_fst`,
@@ -32,7 +32,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Textbook.DestructorConstructions
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 /-! ## MinimalPSK's registry with destructor constructions -/
 

@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Search.SolvedCheck
-import Tamalean.Core.Proof.Constraints.ExpandSound
+import Tamalean.Metatheory.Proof.Constraints.ExpandSound
 public import Mathlib.Data.Finset.Basic
 
 /-!
@@ -23,10 +23,12 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.SolvedForm
+namespace Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.SolvedForm
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Engine.Refutation.Search Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -582,7 +584,7 @@ theorem openGoals_eq_nil {registry : GRuleRegistry Sig} [RegistryCarrier registr
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     (h : firstFailure registry D lemmas ctx cert next = none) :
-    openGoals registry D lemmas ctx cert next = [] := by
+    SolvedForm.openGoals registry D lemmas ctx cert next = [] := by
   unfold firstFailure at h
   obtain ⟨-, h⟩ := firstOf_cons_none h
   obtain ⟨hc, h⟩ := firstOf_cons_none h
@@ -598,7 +600,7 @@ theorem openGoals_eq_nil {registry : GRuleRegistry Sig} [RegistryCarrier registr
   obtain ⟨ho, -⟩ := firstOf_cons_none hn
   simp only [classFailure, layoutFailure, supplyFailure, actionFailure, explainedFailure,
     formulaFailure, pairingFailure, mergeFailure, orderFailure] at hc hl hs ha he hf hp hm ho
-  simp only [openGoals, eq_nil_of_head?_map_eq_none hc, eq_nil_of_head?_map_eq_none hl,
+  simp only [SolvedForm.openGoals, eq_nil_of_head?_map_eq_none hc, eq_nil_of_head?_map_eq_none hl,
     eq_nil_of_head?_map_eq_none hs, eq_nil_of_head?_map_eq_none ha,
     eq_nil_of_head?_map_eq_none he, eq_nil_of_head?_map_eq_none hf,
     eq_nil_of_head?_map_eq_none hp, eq_nil_of_head?_map_eq_none hm,
@@ -607,7 +609,7 @@ theorem openGoals_eq_nil {registry : GRuleRegistry Sig} [RegistryCarrier registr
 /-- **The check's last condition reports a failure of the trace.** -/
 theorem traceFailure_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
-    {ctx : Ctx Sig} {cert : Certificate Sig} {f : Failure Sig}
+    {ctx : Ctx Sig} {cert : Certificate Sig} {f : SolvedForm.Failure Sig}
     (h : traceFailure registry D ctx cert = some f) : ∃ w, f = .trace w := by
   unfold traceFailure at h
   dsimp only at h
@@ -620,11 +622,13 @@ theorem traceFailure_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier reg
       · obtain ⟨e, -, rfl⟩ := Option.map_eq_some_iff.mp h
         exact ⟨_, rfl⟩
 
-end Tamalean.Core.Refutation.SolvedForm
+end Tamalean.Metatheory.Refutation.SolvedForm
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -667,4 +671,4 @@ theorem ctxDefs_expand (T : GTheory Sig) (ctx : Ctx Sig) :
     ctxDefs T ctx.expand = ctxDefs T ctx := by
   simp only [ctxDefs_eq_foldl, ctxEqPairs_expand, sortedMetas_expand]
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

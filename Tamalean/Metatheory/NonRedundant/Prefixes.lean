@@ -1,12 +1,12 @@
 module
 
-public import Tamalean.Core.NonRedundant.Redundancy
-import Tamalean.Core.Normalized.Origination
+public import Tamalean.Metatheory.NonRedundant.Redundancy
+import Tamalean.Metatheory.Normalized.Origination
 
 /-!
 # Prefixes of a trace: what they keep
 
-Tamarin's induction (`Tamalean/Core/Search/InductionStepSound.lean`) cuts a trace down to the
+Tamarin's induction (`Tamalean/Metatheory/Search/InductionStepSound.lean`) cuts a trace down to the
 shortest prefix that violates a lemma (`shortest_violating`).  What survives the cut:
 
 * the prefix is a valid trace (`GRuleRegistry.detailedTraces_take`) and generates each fresh name
@@ -21,14 +21,15 @@ shortest prefix that violates a lemma (`shortest_violating`).  What survives the
   is evidence about a model's criteria, as the checker's evidence is
   (`Refutation.Checker.ReductionEvidence`): no statement about a model's lemmas reads it.  Every
   built-in package of criteria has an instance
-  (`Tamalean/Core/Proof/Checker/RedundancyPrefixClosed.lean`).
+  (`Tamalean/Metatheory/Proof/Checker/RedundancyPrefixClosed.lean`).
 -/
 
 public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -62,6 +63,12 @@ end Criteria
 
 /-! ## A prefix of a trace -/
 
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- A prefix of a valid trace is a valid trace. -/
 theorem GRuleRegistry.detailedTraces_take {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {dt : GDetailedTrace Sig}
@@ -72,6 +79,12 @@ theorem GRuleRegistry.detailedTraces_take {registry : GRuleRegistry Sig} [Regist
     exact ⟨s₁, h1⟩
   · rw [List.take_of_length_le hge]
     exact ⟨s, hs⟩
+
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- A prefix of a trace that generates each fresh name once does too. -/
 theorem GDetailedTrace.freshUnique_take {dt : GDetailedTrace Sig} (h : dt.FreshUnique) (n : Nat) :
@@ -92,6 +105,12 @@ theorem GDetailedTrace.actionAtIdx_take {dt : GDetailedTrace Sig} {a : GAction S
   · rintro ⟨hkm, hk, ha⟩
     exact ⟨by simp; omega, by rw [List.getElem_take]; exact ha⟩
 
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **Every action of a prefix of length `m` marks a position before `m`.** -/
 theorem NNFFormula.take_marks (T : GTheory Sig) (dt : GDetailedTrace Sig) (m : Nat) :
     NNFFormula.Marks T (dt.take m) (· < m) (fun _ => true) :=
@@ -107,6 +126,12 @@ theorem NNFFormula.actionsOk_true : ∀ φ : NNFFormula Sig, φ.actionsOk (fun _
   | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => by
       simp only [NNFFormula.actionsOk, NNFFormula.actionsOk_true b]
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **The shortest prefix that violates a property**: where it holds of the empty prefix and not
 of the prefix of length `N`, some prefix of length at most `N` violates it, and the prefix one
 shorter does not. -/
@@ -121,8 +146,12 @@ theorem shortest_violating {P : Nat → Prop} (h0 : P 0) :
 
 /-! ## Restrictions on a prefix -/
 
-section Safe
+end Tamalean.Metatheory
 
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+section Safe
 variable (T : GTheory Sig) (dt : GDetailedTrace Sig)
 
 /-- A time point bounded by another is at or before it. -/
@@ -214,5 +243,4 @@ theorem NNFFormula.evalT_take_of_safeIn {m : Nat} :
       · simpa [TimeValuation.set, hyi] using hfree y (by simp [NNFFormula.freeTimeMetas, hy, hyi])
 
 end Safe
-
-end Tamalean.Core
+end Tamalean.Engine

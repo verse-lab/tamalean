@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core.Theory.DestructorLayerSound
-public import Tamalean.Core.Theory.UnionNormalForm
+public import Tamalean.Metatheory.Theory.DestructorLayerSound
+public import Tamalean.Metatheory.Theory.UnionNormalForm
 
 /-!
 # The swap's theory law in local form
@@ -32,10 +32,9 @@ builtin's carrier-level law.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
-
-open Normalization
-
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {TSig : GTermSignature}
 
 /-- **The swap's theory law at `f`, for every normalizer that agrees with `R` at its symbols.** -/
@@ -88,4 +87,4 @@ theorem RTheory.withDestructors_swap (R : RTheory TSig) (D : DestructorRules TSi
     (fun g hg args => by rw [norm_func, destrTop_of_none R D (ruleFor_of_inTheory R D hd hg)])
     (norm_idempotent_of_topCanon (destrTop_topCanon R D hc hd)) β hβ args hargs
 
-end Tamalean.Core
+end Tamalean.Engine

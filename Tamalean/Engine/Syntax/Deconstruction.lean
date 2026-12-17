@@ -23,7 +23,7 @@ users need it as data: the requirements of deconstruction before construction
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {Sig : GProtocolSignature}
 
@@ -56,11 +56,11 @@ def destruction? (r : GProtocolRule Sig) :
 
 end DeconstructionFirst
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Engine
 variable {Sig : GProtocolSignature}
 
 /-- **The rule is a deconstruction rule**: it has the destruction shape

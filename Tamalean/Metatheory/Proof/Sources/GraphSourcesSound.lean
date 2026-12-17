@@ -1,8 +1,8 @@
 module
 
 public import Tamalean.Engine.Proof.Sources.GraphSources
-public import Tamalean.Core.Proof.Constraints.Extending
-public import Tamalean.Core.NonRedundant.Redundancy
+public import Tamalean.Metatheory.Proof.Constraints.Extending
+public import Tamalean.Metatheory.NonRedundant.Redundancy
 
 /-!
 # Graph sources: the certificate, and the covering of a goal
@@ -30,10 +30,9 @@ The code they are about is in `GraphSources.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
-
-open Tamalean.Core
-
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
@@ -59,6 +58,14 @@ theorem GraphSource.found_of_goalAt {registry : GRuleRegistry Sig} [RegistryCarr
   rw [Constraint.foundAfterDefs_eq_false hn, Bool.or_false, Bool.and_eq_true] at h'
   exact h'
 
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-- **The constraints of a leaf that a case at a use keeps are the leaf's without the goal's**,
 renamed: a constraint of the goal, renamed, is one the case leaves out (`GraphSource.caseAt`,
 `SourceEntry.caseAt`). -/
@@ -73,6 +80,14 @@ theorem mem_map_filter_of_mem_filter_map {goal leaf : Ctx Sig}
   · rfl
   · rw [List.contains_iff_mem.mpr (List.mem_map_of_mem (List.contains_iff_mem.mp hg))] at hnot
     cases hnot
+
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- **The certificate of a graph source** over the valid traces `NR` keeps: where the source gives
 the cases `cs` at the use `u` in a context that its supply `next` bounds, and the check at the use
@@ -129,6 +144,14 @@ theorem GraphSource.extendsOn_append {registry : GRuleRegistry Sig} [RegistryCar
     (hS : ∀ g ∈ S, g.ExtendsOn registry NR) (hT : ∀ g ∈ T, g.ExtendsOn registry NR) :
     ∀ g ∈ S ++ T, g.ExtendsOn registry NR :=
   List.forall_mem_append.mpr ⟨hS, hT⟩
+
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- The empty list of graph sources gives no cases at an action. -/
 theorem graphActionCases?_nil {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -235,4 +258,4 @@ theorem CertifiedGraphSourcesOn.extendsOnOn (registry : GRuleRegistry Sig)
   intro g hg dt hv hn
   exact h.extendsOn g hg hv hn
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

@@ -1,8 +1,8 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.OpenEquality
-import Tamalean.Core.Proof.Constraints.SlotClassesSound
-public import Tamalean.Core.Normalized.ConstraintLanguageSound
+import Tamalean.Metatheory.Proof.Constraints.SlotClassesSound
+public import Tamalean.Metatheory.Normalized.ConstraintLanguageSound
 
 /-!
 # Equalities between open terms: the proofs
@@ -15,9 +15,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
@@ -375,4 +376,4 @@ theorem openContra_sound (registry : GRuleRegistry Sig) [RegistryCarrier registr
       rwa [resolveN_sound registry.theory tv hdefs, resolveN_sound registry.theory tv hdefs] at this
     · simp at hcab
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

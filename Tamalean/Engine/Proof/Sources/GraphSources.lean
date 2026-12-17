@@ -74,9 +74,9 @@ source is in `SourceCasesSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -343,4 +343,4 @@ class DefaultGraphSourcesUnderCriteria (registry : GRuleRegistry Sig) [RegistryC
     where
   sources : List (GraphSource Sig)
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

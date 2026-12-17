@@ -1,15 +1,15 @@
 module
 
-public import Tamalean.Theories.DHGroup.NormalDeduction
+public import Tamalean.Metatheory.Theories.DHGroup.NormalDeduction
 public import Tamalean.Examples.DH.Model
 public import Tamalean.Test.Spthy.DHExponent
 public import Tamalean.Test.Redundancy.NormalConstruction
-meta import Tamalean.Theories.DHGroup.NormalDeduction
+meta import Tamalean.Metatheory.Theories.DHGroup.NormalDeduction
 meta import Tamalean.Examples.DH.Model
 meta import Tamalean.Test.Spthy.DHExponent
 meta import Tamalean.Test.Redundancy.NormalConstruction
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Normal deduction under Diffie–Hellman, end to end
@@ -64,7 +64,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Redundancy.NormalDeduction
 
-open Tamalean.Core Tamalean.Core.Frontend Tamalean.Theories.DHGroup
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Frontend
+  Tamalean.Metatheory.Theories.DHGroup Tamalean.Engine.Theories.DHGroup
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
 def vals {S : GProtocolSignature} [Destructors S.toGTermSignature] (ts : List S.GTerm) : S.TermValuation :=
@@ -258,9 +259,9 @@ example (dt : GDetailedTrace S) :
         DeconstructionFirst (transparentTerm registry [registryPairingHead])
           registry.theory.argwise dt ∧
         freshNamesCriterion dt ∧
-        GroupSplit.criterion (Tamalean.Theories.DHGroup.splitGroups registry theorySymbols) dt ∧
+        GroupSplit.criterion (Tamalean.Metatheory.Theories.DHGroup.splitGroups registry theorySymbols) dt ∧
         ForbiddenDeconstruction.criterion
-          (Tamalean.Theories.DHGroup.forbiddenExp theorySymbols requirements.tests.inT) dt :=
+          (Tamalean.Metatheory.Theories.DHGroup.forbiddenExp theorySymbols requirements.tests.inT) dt :=
   Builtin.nonRedundant_iff
 
 /-- The checker's evidence for them: eager splitting of `pair`, and the merges (and the ordering
@@ -289,7 +290,8 @@ end Names
 
 namespace Patterns
 
-open DhNames Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open DhNames Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 abbrev S := protocolSig
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
@@ -866,44 +868,44 @@ end Models
 
 -- Lean's axioms only.
 run_meta do
-  for thm in [``Tamalean.Core.NormalDeduction.eliminate_simulates,
-      ``Tamalean.Core.NormalDeduction.eliminate_valid,
-      ``Tamalean.Core.NormalDeduction.eliminate_criterion,
-      ``Tamalean.Core.NormalDeduction.kuFreeLabels_eliminate,
-      ``Tamalean.Core.NormalDeduction.Requirements.normalConstruction_of_normalDeduction,
-      ``Tamalean.Theories.DHGroup.DeductionRequirements.closure,
-      ``Tamalean.Theories.DHGroup.DeductionRequirements.groupBlock_builds,
-      ``Tamalean.Theories.DHGroup.DeductionRequirements.expBlock_extends,
-      ``Tamalean.Theories.DHGroup.DeductionRequirements.requirements,
-      ``Tamalean.Theories.DHGroup.DeductionRequirements.eliminate_valid,
-      ``Tamalean.Theories.DHGroup.DeductionRequirements.eliminate_criterion,
-      ``Tamalean.Theories.DHGroup.DeductionRequirements.kuFreeLabels_eliminate,
-      ``Tamalean.Theories.DHGroup.DeductionRequirements.normalConstruction_of_normalDeduction,
-      ``Tamalean.Core.NormalDeduction.rebaseOnto_spec,
+  for thm in [``Tamalean.Metatheory.NormalDeduction.eliminate_simulates,
+      ``Tamalean.Metatheory.NormalDeduction.eliminate_valid,
+      ``Tamalean.Metatheory.NormalDeduction.eliminate_criterion,
+      ``Tamalean.Metatheory.NormalDeduction.kuFreeLabels_eliminate,
+      ``Tamalean.Metatheory.NormalDeduction.Requirements.normalConstruction_of_normalDeduction,
+      ``Tamalean.Metatheory.Theories.DHGroup.DeductionRequirements.closure,
+      ``Tamalean.Metatheory.Theories.DHGroup.DeductionRequirements.groupBlock_builds,
+      ``Tamalean.Metatheory.Theories.DHGroup.DeductionRequirements.expBlock_extends,
+      ``Tamalean.Metatheory.Theories.DHGroup.DeductionRequirements.requirements,
+      ``Tamalean.Metatheory.Theories.DHGroup.DeductionRequirements.eliminate_valid,
+      ``Tamalean.Metatheory.Theories.DHGroup.DeductionRequirements.eliminate_criterion,
+      ``Tamalean.Metatheory.Theories.DHGroup.DeductionRequirements.kuFreeLabels_eliminate,
+      ``Tamalean.Metatheory.Theories.DHGroup.DeductionRequirements.normalConstruction_of_normalDeduction,
+      ``Tamalean.Metatheory.NormalDeduction.rebaseOnto_spec,
       ``DhNames.registryNormalDeduction, ``DhRestricted.registryNormalDeduction,
       ``DhDeep.registryNormalDeduction, ``Tamalean.Test.Spthy.DHExponent.registryNormalDeduction,
       ``Tamalean.Examples.DH.Dh.registryNormalDeduction, ``Names.chain_valid,
-      ``Tamalean.Core.normalDeduction_pairingEliminate,
-      ``Tamalean.Core.normalDeduction_commutativeEliminate,
-      ``Tamalean.Core.NormalDeduction.step, ``Tamalean.Core.Builtin.deductionCriteria,
-      ``Tamalean.Core.Builtin.deductionEvidence_sound,
-      ``Tamalean.Core.NormalDeduction.unadmittedRule,
-      ``Tamalean.Core.NormalDeduction.unadmittedPremise, ``Tamalean.Core.NormalDeduction.twice,
-      ``Tamalean.Core.NormalDeduction.cancelling,
-      ``Tamalean.Core.ForbiddenPattern.ofNode, ``Tamalean.Core.ForbiddenPattern.ofEdge,
-      ``Tamalean.Theories.DHGroup.DeductionRequirements.patterns,
-      ``Tamalean.Theories.DHGroup.DeductionRequirements.tower_normal,
+      ``Tamalean.Metatheory.normalDeduction_pairingEliminate,
+      ``Tamalean.Metatheory.normalDeduction_commutativeEliminate,
+      ``Tamalean.Metatheory.NormalDeduction.step, ``Tamalean.Metatheory.Builtin.deductionCriteria,
+      ``Tamalean.Metatheory.Builtin.deductionEvidence_sound,
+      ``Tamalean.Metatheory.NormalDeduction.unadmittedRule,
+      ``Tamalean.Metatheory.NormalDeduction.unadmittedPremise, ``Tamalean.Metatheory.NormalDeduction.twice,
+      ``Tamalean.Metatheory.NormalDeduction.cancelling,
+      ``Tamalean.Metatheory.ForbiddenPattern.ofNode, ``Tamalean.Metatheory.ForbiddenPattern.ofEdge,
+      ``Tamalean.Metatheory.Theories.DHGroup.DeductionRequirements.patterns,
+      ``Tamalean.Metatheory.Theories.DHGroup.DeductionRequirements.tower_normal,
       ``Patterns.twice_unrealized, ``Names.eliminate_chain, ``Chains.exponent_secret] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 
 /--
-info: 'Tamalean.Theories.DHGroup.DeductionRequirements.eliminate_valid' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Theories.DHGroup.DeductionRequirements.eliminate_valid' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Theories.DHGroup.DeductionRequirements.eliminate_valid
+#print axioms Tamalean.Metatheory.Theories.DHGroup.DeductionRequirements.eliminate_valid
 
 end Tamalean.Test.Redundancy.NormalDeduction

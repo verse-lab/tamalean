@@ -1,15 +1,15 @@
 module
 
-public import Tamalean.Theories.DHGroup.Signed
-import Tamalean.Theories.DHMonoid.NormalizeSpec
-public import Tamalean.Core.Theory.VariantsSound
+public import Tamalean.Metatheory.Theories.DHGroup.Signed
+import Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
+public import Tamalean.Metatheory.Theory.VariantsSound
 public import Tamalean.Engine.Theory.RTheory
-import Tamalean.Core.Theory.NormalizationSpecSound
-import Tamalean.Core.Theory.TermOrderSound
+import Tamalean.Metatheory.Theory.NormalizationSpecSound
+import Tamalean.Metatheory.Theory.TermOrderSound
 
 @[expose] public section
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Spec
 
 /-!
@@ -46,10 +46,13 @@ gates (`gatedShape`).  `rtheory S` packages them.
 
 namespace Tamalean.Spec.Theories.DHGroup
 
-open Tamalean.Theories Tamalean.Theories.DHGroup
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
-open Tamalean.Theories.Xor (xflat encode)
-open Tamalean.Theories.DHMonoid (expTop expTop_one expTop_neutral expTop_exp expTop_other)
+open Tamalean.Metatheory.Theories Tamalean.Engine.Theories Tamalean.Metatheory.Theories.DHGroup
+  Tamalean.Engine.Theories.DHGroup
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.Xor (xflat encode)
+open Tamalean.Engine.Theories.DHMonoid (expTop)
+open Tamalean.Metatheory.Theories.DHMonoid (expTop_one expTop_neutral expTop_exp expTop_other)
 variable {TSig : GTermSignature}
 
 /-! ## §0  Distinctness -/
@@ -82,12 +85,15 @@ end Symbols
 
 end Tamalean.Spec.Theories.DHGroup
 
-namespace Tamalean.Theories.DHGroup
+namespace Tamalean.Metatheory.Theories.DHGroup
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
 open Tamalean.Spec.Theories.DHGroup
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
-open Tamalean.Theories.Xor (xflat encode)
-open Tamalean.Theories.DHMonoid (expTop expTop_one expTop_neutral expTop_exp expTop_other)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.Xor (xflat encode)
+open Tamalean.Engine.Theories.DHMonoid (expTop)
+open Tamalean.Metatheory.Theories.DHMonoid (expTop_one expTop_neutral expTop_exp expTop_other)
 variable {TSig : GTermSignature}
 
 /-! ## §1  The shape of `top` -/
@@ -1208,4 +1214,4 @@ theorem rtheory_equations : (rtheory S).equations = BuiltinTheory.equations S :=
 
 end RTheoryObligations
 
-end Tamalean.Theories.DHGroup
+end Tamalean.Metatheory.Theories.DHGroup

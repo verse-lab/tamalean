@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Search.RefutationSearch
-public import Tamalean.Core.Proof.Uniqueness.LineageTargetsSound
+public import Tamalean.Metatheory.Proof.Uniqueness.LineageTargetsSound
 
 /-!
 # The collision moves through a lineage: the same moves
@@ -16,9 +16,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -65,4 +66,4 @@ theorem consumerCollideMoves_eq_plain (registry : GRuleRegistry Sig) [RegistryCa
       consumerCollideMoves registry (lineageFirstPlain registry) ctx next substituted tamarin := by
   rw [lineageFirst_eq_plain]
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

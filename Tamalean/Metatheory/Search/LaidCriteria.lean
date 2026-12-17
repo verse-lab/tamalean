@@ -1,27 +1,27 @@
 module
 
-public import Tamalean.Core.Theory.NamesKept
-public import Tamalean.Core.Normalized.Constructible
-import Tamalean.Core.Search.LaidKD
-import Tamalean.Core.Search.LaidRules
-import Tamalean.Core.Search.GuardsObserved
-public import Tamalean.Core.Search.Invariant.Followed
-import Tamalean.Core.Search.VariableWalk
-public import Tamalean.Core.Search.FormulasHold
-public import Tamalean.Core.NonRedundant.DeconstructionFirst
+public import Tamalean.Metatheory.Theory.NamesKept
+public import Tamalean.Metatheory.Normalized.Constructible
+import Tamalean.Metatheory.Search.LaidKD
+import Tamalean.Metatheory.Search.LaidRules
+import Tamalean.Metatheory.Search.GuardsObserved
+public import Tamalean.Metatheory.Search.Invariant.Followed
+import Tamalean.Metatheory.Search.VariableWalk
+public import Tamalean.Metatheory.Search.FormulasHold
+public import Tamalean.Metatheory.NonRedundant.DeconstructionFirst
 public import Tamalean.Engine.Proof.Checker.RedundancyPairing
 public import Tamalean.Engine.Proof.Checker.RedundancyFresh
-import Tamalean.Core.Proof.Checker.NodeEqSound
-import Tamalean.Core.Proof.Checker.RedundancyPairingSound
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
-import Tamalean.Core.Search.AttackerMoves
-import Tamalean.Core.Search.EagerMoves
-import Tamalean.Core.Search.OrderMoves
-import Tamalean.Core.Search.SolvedFormSound
-import Tamalean.Core.Search.SteplessSupplied
-import Tamalean.Core.Normalized.NodeNormalSound
-import Tamalean.Core.Search.ArgwiseMatch
+import Tamalean.Metatheory.Proof.Checker.NodeEqSound
+import Tamalean.Metatheory.Proof.Checker.RedundancyPairingSound
+import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+import Tamalean.Metatheory.Proof.Invariants.KnowledgeInvariantSound
+import Tamalean.Metatheory.Search.AttackerMoves
+import Tamalean.Metatheory.Search.EagerMoves
+import Tamalean.Metatheory.Search.OrderMoves
+import Tamalean.Metatheory.Search.SolvedFormSound
+import Tamalean.Metatheory.Search.SteplessSupplied
+import Tamalean.Metatheory.Normalized.NodeNormalSound
+import Tamalean.Metatheory.Search.ArgwiseMatch
 
 /-!
 # The trace read off a leaf meets the built-in criteria
@@ -91,7 +91,8 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Witness
+namespace Tamalean.Metatheory.Witness
+open Tamalean.Engine Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -151,12 +152,15 @@ theorem deconstructionFirstPairB_of {heads : List (Sig.FunSym × Nat)}
       · simp [hku]
   | _ => rfl
 
-end Tamalean.Core.Witness
+end Tamalean.Metatheory.Witness
 
-namespace Tamalean.Core.Refutation.SolvedForm
+namespace Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.SolvedForm
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -216,7 +220,7 @@ theorem SolvedLaid.position_cases (h : SolvedLaid registry X cert) (hK : registr
       ∃ u s₀ t, Constraint.formula (.atom true (.action (.KU u) s₀)) ∈ X ∧
         (laidRealization registry X cert).iv s₀ = j ∧
         registry.theory.normTerm (u.eval (valuation registry X)) = t ∧
-        st = kuStep registry t ∧ registry.rules[(kuStep registry t).rule]? = some R := by
+        st = SolvedForm.kuStep registry t ∧ registry.rules[(SolvedForm.kuStep registry t).rule]? = some R := by
   have hj₀ := hj
   unfold stepRuleAt? at hj
   obtain ⟨st', hst', hR⟩ := Option.bind_eq_some_iff.mp hj
@@ -250,7 +254,7 @@ theorem SolvedLaid.position_cases (h : SolvedLaid registry X cert) (hK : registr
 /-- **The attacker's derivation of a term is `pub`, `gen_fresh` or a construction rule**, which
 concludes the `KU` it logs and nothing else, and is no `coerce`. -/
 theorem kuStep_rule {t : Sig.GTerm} {R : GLawfulProtocolRule Sig}
-    (hR : registry.rules[(kuStep registry t).rule]? = some R) :
+    (hR : registry.rules[(SolvedForm.kuStep registry t).rule]? = some R) :
     R ≠ AttackerRules.coerce Sig ∧ ∀ ρ, ∀ f ∈ conclusionsOf registry.theory R ρ,
       ∃ t', f = .KU t' ∧ GAction.KU t' ∈ R.rule.actions.map (·.evalT registry.theory ρ) := by
   cases t with
@@ -381,7 +385,7 @@ theorem SolvedLaid.ku_observed (h : SolvedLaid registry X cert) (hK : registry.t
         GAction.mapTerms]
     rw [hku] at hmem
     have h1 := label_eq_of_attackerActionsAlone halone hl hmem (.inl ⟨t₀, rfl⟩)
-    have h2 : GAction.KU t ∈ (stepView registry.theory R (kuStep registry t₀)).label := hlab
+    have h2 : GAction.KU t ∈ (stepView registry.theory R (SolvedForm.kuStep registry t₀)).label := hlab
     rw [h1, List.mem_singleton, GAction.KU.injEq] at h2
     exact ⟨u, s₀, hs₀, hiv, h2 ▸ ht₀⟩
 
@@ -1865,4 +1869,4 @@ theorem SolvedLaid.nonRedundantB_of (h : SolvedLaid registry X cert) (hT : TermF
     .inr (h.deconstructionFirst hT hfaith hau hm hu hfo hun hND hkl halone hen hmoves
       (h.kdAfterKu hT hfaith hau hm hkl halone hen hmoves))⟩
 
-end Tamalean.Core.Refutation.SolvedForm
+end Tamalean.Metatheory.Refutation.SolvedForm

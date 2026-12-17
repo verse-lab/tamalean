@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core.NonRedundant.GuardedInvarianceSound
-public import Tamalean.Core.Normalized.ModuloTheorySound
-public import Tamalean.Core.Normalized.ConstraintLanguageSound
+public import Tamalean.Metatheory.NonRedundant.GuardedInvarianceSound
+public import Tamalean.Metatheory.Normalized.ModuloTheorySound
+public import Tamalean.Metatheory.Normalized.ConstraintLanguageSound
 public import Tamalean.Engine.Proof.Checker.LeafView
 
 /-!
@@ -44,7 +44,7 @@ The three readings of a trace formula, each over its own set of traces (the *lay
    over `E`-classes, with no normalizer in the statement.  A lemma written with `tamarinFormula`
    or read from a `.spthy` file states this of the model's textbook registry, whose attacker
    applies every function symbol, and a bridge of its own takes it to the registry
-   (`Tamalean/Core/Textbook/Layers.lean`).
+   (`Tamalean/Metatheory/Textbook/Layers.lean`).
 2. **every normalized trace**: `TraceFormula.Holds`/`Sat`, the traces the checker computes with,
    equivalent to the first for every formula (`ModuloTheory.holds_iff`).
 3. **every non-redundant trace**: `TraceFormula.HoldsNonRedundant`/`SatNonRedundant`, the
@@ -61,17 +61,30 @@ which refuses such a lemma stated over every trace; over every trace it is prove
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Valid traces -/
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The traces every statement quantifies over: valid, and fresh-unique. -/
 abbrev GRuleRegistry.ValidTrace (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (dt : GDetailedTrace Sig) :
     Prop :=
   registry.DetailedTraces dt ∧ dt.FreshUnique
+
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Forbidden patterns
 
@@ -193,11 +206,11 @@ class HasRedundancyCriteria (registry : GRuleRegistry Sig) [RegistryCarrier regi
 
 /-! ## The statements -/
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- `all-traces φ` over the traces the criteria `R` keep. -/
@@ -215,15 +228,16 @@ def TraceFormula.SatNonRedundant (registry : GRuleRegistry Sig) [RegistryCarrier
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 section Statements
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -256,7 +270,8 @@ theorem TraceFormula.not_holds_of_not_holdsNonRedundant (h : ¬ φ.HoldsNonRedun
 end Statements
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 section Statements
@@ -349,6 +364,12 @@ end Statements
 
 /-! ## The statements over a model's criteria -/
 
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 namespace ModuloTheory
 
 /-- **The all-traces statement over the model's non-redundant traces**: plain syntax for an
@@ -417,4 +438,4 @@ theorem holds_iff_holdsNonRedundant_of_eliminate_id (_hb : φ.bridgeableB = true
 
 end ModuloTheory
 
-end Tamalean.Core
+end Tamalean.Engine

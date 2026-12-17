@@ -1,8 +1,8 @@
 module
 
 public import Tamalean.Engine.Normalized.ConstraintEval
-public import Tamalean.Core.Normalized.ConstraintLanguageSound
-public import Tamalean.Core.Normalized.WitnessSound
+public import Tamalean.Metatheory.Normalized.ConstraintLanguageSound
+public import Tamalean.Metatheory.Normalized.WitnessSound
 
 /-!
 # Evaluating a constraint on a witness: soundness
@@ -24,9 +24,11 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Witness
+namespace Tamalean.Metatheory.Witness
+open Tamalean.Engine Tamalean.Engine.Witness
 
-open Tamalean.Core TraceEval Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.TraceEval Tamalean.Engine.TraceEval
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -175,12 +177,12 @@ theorem deconPath_of_pathB {registry : GRuleRegistry Sig} [RegistryCarrier regis
           · cases hrest
         · cases h
 
-end Tamalean.Core.Witness
+end Tamalean.Metatheory.Witness
 
-namespace Tamalean.Core.Refutation.Checker
-
-open Tamalean.Core Tamalean.Core.Witness TraceEval
-
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Witness Tamalean.Engine.Witness
+  Tamalean.Metatheory.TraceEval Tamalean.Engine.TraceEval
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
@@ -217,11 +219,12 @@ theorem Constraint.holds_of_holdsB {registry : GRuleRegistry Sig} [RegistryCarri
       simp only [Constraint.holds]
       rw [h, ← labelsOf_traceOfD, length_labelsOf]
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker
 
-namespace Tamalean.Core.Witness
+namespace Tamalean.Metatheory.Witness
+open Tamalean.Engine Tamalean.Engine.Witness
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -236,4 +239,4 @@ theorem ctxRealized_of_realizesB {registry : GRuleRegistry Sig} [RegistryCarrier
   ⟨tv, iv, π, providers_of_providersB hπ,
     fun c hc => Constraint.holds_of_holdsB (List.all_eq_true.mp h c hc)⟩
 
-end Tamalean.Core.Witness
+end Tamalean.Metatheory.Witness

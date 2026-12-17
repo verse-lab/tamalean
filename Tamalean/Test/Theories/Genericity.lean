@@ -1,15 +1,15 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Examples.DH
 public import Tamalean.Examples.Xor
 public import Tamalean.Test.Sources.MultisetSources
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Examples.DH
 meta import Tamalean.Examples.Xor
 meta import Tamalean.Test.Sources.MultisetSources
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Genericity of the builtin theories' carriers
@@ -39,7 +39,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Theories.Genericity
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 /-! ## Diffie–Hellman -/
 
@@ -119,13 +120,13 @@ example (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature] :
 /-! ## Axioms -/
 
 /--
-info: 'Tamalean.Core.Normalization.IsNormalizingFor.generic' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Engine.Normalization.IsNormalizingFor.generic' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Normalization.IsNormalizingFor.generic
 
 /--
-info: 'Tamalean.Core.GTheory.generic_of_normArgwise' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Engine.GTheory.generic_of_normArgwise' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms GTheory.generic_of_normArgwise

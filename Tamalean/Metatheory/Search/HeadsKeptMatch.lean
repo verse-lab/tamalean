@@ -1,22 +1,22 @@
 module
 
-public import Tamalean.Core.Search.RenamingKeeps
-public import Tamalean.Core.Search.EquationMoves
-public import Tamalean.Core.Theory.ShapeLaw
-public import Tamalean.Core.Normalized.ConstraintNormalSound
-public import Tamalean.Core.Normalized.Constructible
-import Tamalean.Core.Search.RenamedNormal
-import Tamalean.Core.Search.PairProgress
-import Tamalean.Core.Search.VariableCarry
-import Tamalean.Core.Search.EvaluationProgress
-import Tamalean.Core.Search.FreshMoves
-import Tamalean.Core.Search.Genericity
-import Tamalean.Core.Search.Invariant.Shape
-import Tamalean.Core.Search.Invariant.Unifiers
-import Tamalean.Core.Search.GoalReader
-import Tamalean.Core.Search.Resolution
-import Tamalean.Core.Theory.FreshSubstSound
-import Tamalean.Core.Proof.Constraints.IrreducibleSound
+public import Tamalean.Metatheory.Search.RenamingKeeps
+public import Tamalean.Metatheory.Search.EquationMoves
+public import Tamalean.Metatheory.Theory.ShapeLaw
+public import Tamalean.Metatheory.Normalized.ConstraintNormalSound
+public import Tamalean.Metatheory.Normalized.Constructible
+import Tamalean.Metatheory.Search.RenamedNormal
+import Tamalean.Metatheory.Search.PairProgress
+import Tamalean.Metatheory.Search.VariableCarry
+import Tamalean.Metatheory.Search.EvaluationProgress
+import Tamalean.Metatheory.Search.FreshMoves
+import Tamalean.Metatheory.Search.Genericity
+import Tamalean.Metatheory.Search.Invariant.Shape
+import Tamalean.Metatheory.Search.Invariant.Unifiers
+import Tamalean.Metatheory.Search.GoalReader
+import Tamalean.Metatheory.Search.Resolution
+import Tamalean.Metatheory.Theory.FreshSubstSound
+import Tamalean.Metatheory.Proof.Constraints.IrreducibleSound
 
 /-!
 # A case's argument patterns at heads that renaming keeps, read with the check's names
@@ -52,9 +52,11 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -380,4 +382,4 @@ theorem normTerm_encode_resolvedIn {registry : GRuleRegistry Sig} [RegistryCarri
       simp only [GTermPattern.metas_func, List.mem_flatMap]
       exact ⟨b, hb, hm⟩
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

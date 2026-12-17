@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Core.Theory.SpineSpec
+public import Tamalean.Metatheory.Theory.SpineSpec
 
 /-!
 # Where the subterms of a spine come from
@@ -14,7 +14,8 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Spine
+namespace Tamalean.Metatheory.Spine
+open Tamalean.Engine Tamalean.Engine.Spine
 
 variable {TSig : GTermSignature}
 
@@ -63,4 +64,4 @@ theorem subterm_rebuild (f : TSig.FunSym) :
             · exact Or.inr (Or.inr ⟨_, List.mem_cons_self .., hsub⟩)
       · exact Or.inr (Or.inr ⟨e', by simp [he'], hue'⟩)
 
-end Tamalean.Core.Spine
+end Tamalean.Metatheory.Spine

@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Core.Proof.Checker.RedundancyOneElementOut
-public import Tamalean.Core.NonRedundant.KUBefore
-import Tamalean.Core.Proof.Invariants.KnowledgeAtom
-import Tamalean.Core.Proof.Sources.Deduction
+public import Tamalean.Metatheory.Proof.Checker.RedundancyOneElementOut
+public import Tamalean.Metatheory.NonRedundant.KUBefore
+import Tamalean.Metatheory.Proof.Invariants.KnowledgeAtom
+import Tamalean.Metatheory.Proof.Sources.Deduction
 
 /-!
 # Union elements: the redundancy criterion of a union
@@ -75,10 +75,12 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
-  Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+  Tamalean.Engine.StandardRegistry Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -136,13 +138,14 @@ theorem eq_union_of_isUnion {u f : Sig.FunSym} {args : List Sig.GTerm}
   injection heq with hf hargs
   exact ⟨b, e, hf.symm, hargs⟩
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
-  Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+  Tamalean.Engine.StandardRegistry Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Induction over a term and the elements of its unions**: to prove `P` of every term, prove
@@ -187,10 +190,12 @@ theorem GTerm.bagInduction (u : Sig.FunSym) {P : Sig.GTerm → Prop}
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
-  Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+  Tamalean.Engine.StandardRegistry Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 section Derive
@@ -1390,4 +1395,4 @@ theorem Builtin.unionEvidence_sound (hm : MergeFacts registry)
 
 end Package
 
-end Tamalean.Core
+end Tamalean.Metatheory

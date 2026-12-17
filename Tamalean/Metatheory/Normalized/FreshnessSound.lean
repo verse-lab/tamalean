@@ -1,8 +1,8 @@
 module
 
 public import Tamalean.Engine.Normalized.Freshness
-public import Tamalean.Core.Normalized.LinearitySound
-public import Tamalean.Core.Normalized.Origination
+public import Tamalean.Metatheory.Normalized.LinearitySound
+public import Tamalean.Metatheory.Normalized.Origination
 
 /-!
 # Freshness bridge: a fresh fact is consumed at most once
@@ -43,8 +43,8 @@ The definitions it is about are in `Freshness.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
-
+namespace Tamalean.Engine
+open Tamalean.Metatheory
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Every registry built the standard way passes `frFromFresh`**: the default attacker rules,
@@ -94,6 +94,12 @@ theorem GRuleRegistry.frFromFresh_of_default {registry : GRuleRegistry Sig}
     · have := List.all_eq_true.mp (GProtocolRule.actionsProtocolOnly_of_valid hv) _ hp
       simp at this
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-! ## The built-in `Fresh` label and Tamarin's DG4 -/
 
 /-- On a registry that passes `frFromFresh`, a step concludes `Fr t` exactly when its label
@@ -132,6 +138,12 @@ theorem GStep.Fr_mem_conclusion_iff_Fresh_mem_label {registry : GRuleRegistry Si
     | K p | KU p | ProtoAction _ _ =>
         simp only [GAction.eval, GAction.mapTerms] at hev
         cases hev
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Tamarin's DG4 from trace validity.**  On a registry that passes `frFromFresh`, two
 steps of a valid trace that conclude the same `Fr t` are the same step: Fresh-rule instances
@@ -176,6 +188,12 @@ theorem GRuleRegistry.freshUnique_iff_freshInstanceUnique {registry : GRuleRegis
     dt.FreshUnique ↔ dt.FreshInstanceUnique :=
   ⟨registry.freshInstanceUnique_of_freshUnique hwf htr,
     registry.freshUnique_of_freshInstanceUnique hwf htr⟩
+
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Fresh payloads -/
 
@@ -230,6 +248,12 @@ theorem isFresh {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 end HonestFreshUse
 
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **Only `fr` concluding `Fr` makes every `Fr` payload fresh**: the shape `frFromFresh` asks of
 a rule concluding `Fr p` has the side condition `isFresh p` (`freshPayloadCheck`). -/
 theorem GRuleRegistry.freshPayloadCheck_of_frFromFresh {registry : GRuleRegistry Sig}
@@ -240,6 +264,12 @@ theorem GRuleRegistry.freshPayloadCheck_of_frFromFresh {registry : GRuleRegistry
   cases fp with
   | Fr p => exact decide_eq_true (hwf lr hlr p (.inl hfp)).2.2.2
   | In _ | Out _ | KD _ | KU _ | K _ | ProtoFact _ _ => rfl
+
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A consumed `Fr` has a fresh payload**, on a detailed trace of a registry whose only rule
 concluding `Fr` is `fr` (`frFromFresh`): the fact was in the state before the step that consumes
@@ -332,4 +362,4 @@ theorem fresh_consumed_once {registry : GRuleRegistry Sig} [RegistryCarrier regi
   have h₃ := produced_Fr_le_one hwf htr hfu t
   omega
 
-end Tamalean.Core
+end Tamalean.Metatheory

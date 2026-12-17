@@ -2,8 +2,8 @@ module
 
 public import Tamalean.Engine.Theory.NormalizationSpec
 public import Tamalean.Engine.Theory.FreshSubst
-import Tamalean.Core.Theory.NormalizationSpecSound
-import Tamalean.Core.Theory.FreshSubstSound
+import Tamalean.Metatheory.Theory.NormalizationSpecSound
+import Tamalean.Metatheory.Theory.FreshSubstSound
 
 /-!
 # Weights of terms, and normalizing constructors that make no term heavier
@@ -24,7 +24,8 @@ exponentiation of an exponentiation is one exponentiation of a product.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Normalization
+namespace Tamalean.Metatheory.Normalization
+open Tamalean.Engine Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature}
 
@@ -125,4 +126,4 @@ theorem NoHeavier.norm_le {top : NormConstructor TSig} (h : NoHeavier top)
       have := hw.func_le f (g := norm top) (h := id) (args := args) ih
       simpa using this
 
-end Tamalean.Core.Normalization
+end Tamalean.Metatheory.Normalization

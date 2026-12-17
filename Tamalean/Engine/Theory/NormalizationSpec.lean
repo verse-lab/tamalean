@@ -60,7 +60,7 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Normalization
+namespace Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature}
 
@@ -139,4 +139,4 @@ section Free
 
 end Free
 
-end Tamalean.Core.Normalization
+end Tamalean.Engine.Normalization

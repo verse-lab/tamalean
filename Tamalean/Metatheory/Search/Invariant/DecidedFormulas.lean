@@ -1,11 +1,11 @@
 module
 
-import Tamalean.Core.Search.Invariant.GuardedUniversals
-import Tamalean.Core.Search.Invariant.EvalGuardSim
-public import Tamalean.Core.Search.Invariant.Shape
-public import Tamalean.Core.Normalized.TraceEvalDecided
-import Tamalean.Core.Normalized.ConstraintEvalSound
-import Tamalean.Core.Search.Invariant.RenameSim
+import Tamalean.Metatheory.Search.Invariant.GuardedUniversals
+import Tamalean.Metatheory.Search.Invariant.EvalGuardSim
+public import Tamalean.Metatheory.Search.Invariant.Shape
+public import Tamalean.Metatheory.Normalized.TraceEvalDecided
+import Tamalean.Metatheory.Normalized.ConstraintEvalSound
+import Tamalean.Metatheory.Search.Invariant.RenameSim
 
 /-!
 # Every formula of a context the checker reaches is one the witness evaluator decides
@@ -35,10 +35,12 @@ checker reaches from a seed of the scope has one (`Invariant.noAdjacency`).
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.TraceEval
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.TraceEval Tamalean.Engine.TraceEval
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {T : GTheory Sig} {adj : Bool}
@@ -74,7 +76,7 @@ theorem decidesB_eq (T : GTheory Sig) :
 /-- The constraint is no formula, or a formula the witness evaluator decides
 (`TraceEval.decidesB`), or, where `adj` admits them, a statement that no step lies between two
 slots, which the constraint evaluator decides by its shape (`Witness.adjacentSlots?`). -/
-def _root_.Tamalean.Core.Refutation.Checker.Constraint.decOK (T : GTheory Sig) (adj : Bool) :
+def _root_.Tamalean.Engine.Refutation.Checker.Constraint.decOK (T : GTheory Sig) (adj : Bool) :
     Constraint Sig → Bool
   | .formula φ => decidesB T φ || adj && (Witness.adjacentSlots? φ).isSome
   | _ => true
@@ -248,4 +250,4 @@ theorem decided_rewrites (registry : GRuleRegistry Sig) [RegistryCarrier registr
     (decidedInv registry.theory adj).RewritesWhere registry (shapeInv ShapeTest.scope) :=
   LocalInv.ofFormulas_rewritesWhere registry decidedOK_subst
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

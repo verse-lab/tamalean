@@ -1,11 +1,11 @@
 module
 
-public import Tamalean.Theories.DHGroup.Chains
+public import Tamalean.Metatheory.Theories.DHGroup.Chains
 public import Tamalean.Examples.DH.Model
-meta import Tamalean.Theories.DHGroup.Chains
+meta import Tamalean.Metatheory.Theories.DHGroup.Chains
 meta import Tamalean.Examples.DH.Model
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # The heads of normal forms, and where a Diffie–Hellman chain may end
@@ -34,8 +34,9 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Theories.DHChains
 
-open Tamalean.Core Tamalean.Core.Frontend Tamalean.Core.Refutation.Checker
-open Tamalean.Theories.DHGroup
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Frontend
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Theories.DHGroup Tamalean.Engine.Theories.DHGroup
 
 /-- A registry with one more rule, of the attacker's role: a rule the frontend does not write. -/
 private def withRule {S : GProtocolSignature} [Destructors S.toGTermSignature]
@@ -266,42 +267,42 @@ end Positions
 
 -- Lean's axioms only.
 run_meta do
-  for thm in [``Tamalean.Theories.DHGroup.chainEnd_of_deconPath,
-      ``Tamalean.Theories.DHGroup.chainMayReach_sound,
-      ``Tamalean.Theories.DHGroup.top_headsClosed,
-      ``Tamalean.Theories.DHGroup.theory_headsLaw,
-      ``Tamalean.Theories.DHGroup.headsLaw_withDestructors,
-      ``Tamalean.Theories.DHGroup.open_iff_accessible,
-      ``Tamalean.Core.Refutation.Checker.openSubB_spec,
-      ``Tamalean.Theories.DHGroup.DHCarrier.ginv_inv_normal,
-      ``Tamalean.Core.Refutation.Checker.mayHead_sound,
-      ``Tamalean.Core.Refutation.Checker.mayOpen_sound,
-      ``Tamalean.Core.Refutation.Checker.mayHeadT_sound,
-      ``Tamalean.Core.Refutation.Checker.mayOpenT_sound,
-      ``Tamalean.Core.HeadTable.law_free,
-      ``Tamalean.Core.HeadTable.Closed.law,
-      ``Tamalean.Core.HeadTable.Closed.withDestructors,
+  for thm in [``Tamalean.Metatheory.Theories.DHGroup.chainEnd_of_deconPath,
+      ``Tamalean.Metatheory.Theories.DHGroup.chainMayReach_sound,
+      ``Tamalean.Metatheory.Theories.DHGroup.top_headsClosed,
+      ``Tamalean.Metatheory.Theories.DHGroup.theory_headsLaw,
+      ``Tamalean.Metatheory.Theories.DHGroup.headsLaw_withDestructors,
+      ``Tamalean.Metatheory.Theories.DHGroup.open_iff_accessible,
+      ``Tamalean.Metatheory.Refutation.Checker.openSubB_spec,
+      ``Tamalean.Metatheory.Theories.DHGroup.DHCarrier.ginv_inv_normal,
+      ``Tamalean.Metatheory.Refutation.Checker.mayHead_sound,
+      ``Tamalean.Metatheory.Refutation.Checker.mayOpen_sound,
+      ``Tamalean.Metatheory.Refutation.Checker.mayHeadT_sound,
+      ``Tamalean.Metatheory.Refutation.Checker.mayOpenT_sound,
+      ``Tamalean.Engine.HeadTable.law_free,
+      ``Tamalean.Engine.HeadTable.Closed.law,
+      ``Tamalean.Engine.HeadTable.Closed.withDestructors,
       ``Chains.headsLaw, ``Chains.chainEnd, ``Chains.no_product] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 
 /--
-info: 'Tamalean.Theories.DHGroup.chainEnd_of_deconPath' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Theories.DHGroup.chainEnd_of_deconPath' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Theories.DHGroup.chainEnd_of_deconPath
+#print axioms Tamalean.Metatheory.Theories.DHGroup.chainEnd_of_deconPath
 
 /--
-info: 'Tamalean.Theories.DHGroup.chainMayReach_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Theories.DHGroup.chainMayReach_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Theories.DHGroup.chainMayReach_sound
+#print axioms Tamalean.Metatheory.Theories.DHGroup.chainMayReach_sound
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.mayHead_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Checker.mayHead_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.Checker.mayHead_sound
+#print axioms Tamalean.Metatheory.Refutation.Checker.mayHead_sound
 
 end Tamalean.Test.Theories.DHChains

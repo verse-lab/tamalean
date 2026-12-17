@@ -1,10 +1,10 @@
 module
 
-import Tamalean.Core.Proof.Invariants.TheoryExposureSound
-import Tamalean.Core.Theory.ACComposable
-public import Tamalean.Core.Theory.UnionNormalForm
+import Tamalean.Metatheory.Proof.Invariants.TheoryExposureSound
+import Tamalean.Metatheory.Theory.ACComposable
+public import Tamalean.Metatheory.Theory.UnionNormalForm
 public import Tamalean.Engine.Proof.Invariants.TheoryExposure
-public import Tamalean.Core.Theory.LayerAtomsSound
+public import Tamalean.Metatheory.Theory.LayerAtomsSound
 public import Mathlib.Data.Finset.Basic
 public import Mathlib.Data.List.GetD
 
@@ -33,9 +33,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.AC
+namespace Tamalean.Metatheory.AC
+open Tamalean.Engine Tamalean.Engine.AC
 
-open Tamalean.Core.Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature} [Destructors TSig]
 
@@ -134,10 +135,10 @@ theorem exposes_iff_bag {Sig : GProtocolSignature} [Destructors Sig.toGTermSigna
     obtain ⟨w, hw, hew⟩ := (Exposure.exposes_iff_layerAtoms hin x).mp hex
     exact ⟨w, (mem_layerAtoms_bag hu t w).mpr ⟨x, hx, hw⟩, hew⟩
 
-end Tamalean.Core.AC
+end Tamalean.Metatheory.AC
 
-namespace Tamalean.Core
-
+namespace Tamalean.Engine
+open Tamalean.Metatheory
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The converse of the exposure law at a union of the carrier**, for a table that opens every
@@ -156,4 +157,4 @@ theorem GTheory.UnionCarrier.unionExposure {T : GTheory Sig} {u : Sig.FunSym}
   · obtain ⟨e, he, hee⟩ := (AC.exposes_iff_bag hopn n _).mp h
     exact ⟨e, (hc.mem_bag x y e).mpr (.inr he), hee⟩
 
-end Tamalean.Core
+end Tamalean.Engine

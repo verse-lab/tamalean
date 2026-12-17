@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Examples.Minimal.MinimalPSK
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Examples.Minimal.MinimalPSK
 
 /-!
@@ -30,7 +30,8 @@ kernel:
 
 public section
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 open Tamalean.Examples.Minimal.MinimalPSK
 open Tamalean.Spec
 

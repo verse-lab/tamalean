@@ -19,8 +19,7 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
-
+namespace Tamalean.Engine
 variable {Sig : GProtocolSignature}
 
 namespace Bindings
@@ -47,11 +46,11 @@ theorem bind_dom {p : TermMetaId} {q : Sig.GTermPattern} {σ σ' : Bindings Sig}
 
 end Bindings
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Engine
 variable {Sig : GProtocolSignature}
 
 namespace GTermPattern
@@ -112,7 +111,8 @@ end GTermPattern
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature}
 
@@ -136,4 +136,4 @@ theorem matchActionPat_dom {src q : GActionPattern Sig} {σ : Bindings Sig}
             | simpa only [GAction.metas] using h1
             | simp [Bindings.lookup] at h1)
 
-end Tamalean.Core
+end Tamalean.Metatheory

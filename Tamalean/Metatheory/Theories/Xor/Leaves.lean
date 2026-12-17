@@ -1,12 +1,12 @@
 module
 
-import Tamalean.Theories.Xor.Bag
-import Tamalean.Theories.Xor.LeafAttr
-import Tamalean.Core.Proof.Leaves.Lemmas
-public import Tamalean.Core.Theory.DestructorLayerSound
-public import Tamalean.Theories.Xor.NormalizeSpec
-public import Tamalean.Core.Proof.Leaves.ACOp
-public import Tamalean.Core.Proof.Leaves.Theory
+import Tamalean.Metatheory.Theories.Xor.Bag
+import Tamalean.Metatheory.Theories.Xor.LeafAttr
+import Tamalean.Metatheory.Proof.Leaves.Lemmas
+public import Tamalean.Metatheory.Theory.DestructorLayerSound
+public import Tamalean.Metatheory.Theories.Xor.NormalizeSpec
+public import Tamalean.Metatheory.Proof.Leaves.ACOp
+public import Tamalean.Metatheory.Proof.Leaves.Theory
 public import Mathlib.Data.List.GetD
 
 /-!
@@ -37,9 +37,11 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.Xor
+namespace Tamalean.Metatheory.Theories.Xor
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.Xor
 
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Refutation.Leaf
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization Tamalean.Metatheory.Refutation.Leaf
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -448,4 +450,4 @@ grind_pattern [tamalean_xor] xor_xpoly_inj =>
 
 end Ring
 
-end Tamalean.Theories.Xor
+end Tamalean.Metatheory.Theories.Xor

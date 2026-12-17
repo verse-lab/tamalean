@@ -1,11 +1,11 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.FreshTwice
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import Tamalean.Core.Normalized.NodeSound
-import Tamalean.Core.Normalized.FreshnessSound
-public import Tamalean.Core.Normalized.ConstraintLanguageSound
-public import Tamalean.Core.Normalized.LinearitySound
+import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+import Tamalean.Metatheory.Normalized.NodeSound
+import Tamalean.Metatheory.Normalized.FreshnessSound
+public import Tamalean.Metatheory.Normalized.ConstraintLanguageSound
+public import Tamalean.Metatheory.Normalized.LinearitySound
 
 /-!
 # A fresh name taken twice: the proofs
@@ -23,9 +23,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
@@ -208,4 +209,4 @@ theorem freshTwiceClash_sound (registry : GRuleRegistry Sig) [RegistryCarrier re
   · exact freshTakenTwiceByStep_sound registry htr hfu h henv
   · exact freshTakenByTwoRules_sound registry htr hfu h henv
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

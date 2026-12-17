@@ -165,9 +165,9 @@ register_option tamalean.sourceTableDepth : Nat := {
     premises with at most one producer, through at most that many edges from the receiving step"
 }
 
-namespace Tamalean.Core.Refutation.Interactive
+namespace Tamalean.Engine.Refutation.Interactive
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 open Lean Lean.Meta Lean.Elab Lean.Elab.Command Lean.Elab.Tactic
 
 private unsafe def evalDataImpl (α : Type) [Inhabited α] (ty e : Expr) : MetaM α :=
@@ -224,21 +224,21 @@ private def closedLeafProof? (T : TableArgs) (cache : Leaf.Cache) (cs : List Exp
   let cTy := mkApp (mkConst ``Constraint) T.sig
   let leaf := listE cTy cs
   -- the trace and its hypotheses are the proof library's, so they are named by their literal names
-  let dtTy := mkApp2 (mkConst `Tamalean.Core.GDetailedTrace) T.sig T.inst
+  let dtTy := mkApp2 (mkConst `Tamalean.Metatheory.GDetailedTrace) T.sig T.inst
   withLocalDeclD `dt dtTy fun dt => do
   withLocalDeclD `htr
-    (← mkAppM `Tamalean.Core.GRuleRegistry.DetailedTraces #[T.registry, dt]) fun htr => do
-  withLocalDeclD `hfu (← mkAppM `Tamalean.Core.GDetailedTrace.FreshUnique #[dt]) fun hfu => do
+    (← mkAppM `Tamalean.Engine.GRuleRegistry.DetailedTraces #[T.registry, dt]) fun htr => do
+  withLocalDeclD `hfu (← mkAppM `Tamalean.Metatheory.GDetailedTrace.FreshUnique #[dt]) fun hfu => do
   let over (k : Array Expr → TermElabM (Option (Expr × Expr))) :
       TermElabM (Option (Expr × Expr)) :=
     match T.criteria? with
     | some R => do
         withLocalDeclD `hnonredundant
-          (← mkAppM `Tamalean.Core.RedundancyCriteria.NonRedundant #[R, dt]) fun hn => k #[hn]
+          (← mkAppM `Tamalean.Metatheory.RedundancyCriteria.NonRedundant #[R, dt]) fun hn => k #[hn]
     | none => k #[]
   over fun hns => do
     let realized := fun (l : Expr) =>
-      mkAppN (mkConst `Tamalean.Core.Refutation.Checker.CtxRealized)
+      mkAppN (mkConst `Tamalean.Metatheory.Refutation.Checker.CtxRealized)
         #[T.sig, T.inst, T.registry, T.A.C, dt, l]
     let (part, hpart?) ← if keep.all id then pure (leaf, none) else do
       let (sub, pf) ← sublistE cTy cs keep
@@ -255,7 +255,7 @@ private def closedLeafProof? (T : TableArgs) (cache : Leaf.Cache) (cs : List Exp
       | some hpart =>
           withLocalDeclD `h (realized leaf) fun h => do
             mkLambdaFVars #[h] (mkApp proof (mkAppN
-              (mkConst `Tamalean.Core.Refutation.Leaf.ctxRealized_sublist)
+              (mkConst `Tamalean.Metatheory.Refutation.Leaf.ctxRealized_sublist)
               #[T.sig, T.inst, T.registry, T.A.C, dt, part, leaf, hpart, h]))
     let xs := #[dt, htr, hfu] ++ hns
     let stmt ← mkForallFVars xs (← mkArrow (realized leaf) (mkConst ``False))
@@ -348,7 +348,7 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
       unfolding\n{e.toMessageData}"
   let t₃ ← IO.monoMsNow
   -- the certificate
-  let certName := `Tamalean.Core.Refutation.Checker.SourceEntry.CheckedOn
+  let certName := `Tamalean.Engine.Refutation.Checker.SourceEntry.CheckedOn
   let partial_ := mkAppN (mkConst (certName ++ `mk))
     #[sig, T.inst, T.registry, T.A.C, T.A.E, T.A.D, T.NR, entry, mkConst checks]
   let .forallE _ closedTy _ _ ← whnf (← inferType partial_)
@@ -360,7 +360,7 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
     let hfu ← mkAppM ``And.right #[hv]
     -- the trace the criteria keep, from the traces the table is certified over
     let hn ← if T.under then
-        mkAppM `Tamalean.Core.RedundancyCriteria.NonRedundantUnder.nonRedundant #[hn]
+        mkAppM `Tamalean.Metatheory.RedundancyCriteria.NonRedundantUnder.nonRedundant #[hn]
       else pure hn
     let pfs := closedThms.map fun (_, thm) =>
       mkAppN (mkConst thm) (#[dt, htr, hfu] ++ if T.criteria?.isSome then #[hn] else #[])
@@ -410,12 +410,12 @@ symbol reads only what Tamarin's variants read, and none at `exp` follows anothe
 registry without criteria. -/
 def normalDeductionAmong (registry : Expr) : MetaM Bool := do
   let names ← try
-      let R ← mkAppOptM `Tamalean.Core.HasRedundancyCriteria.criteria
+      let R ← mkAppOptM `Tamalean.Metatheory.HasRedundancyCriteria.criteria
         #[none, none, some registry, some (← carrierE registry), none]
-      let pats ← mkAppM `Tamalean.Core.RedundancyCriteria.patterns #[R]
+      let pats ← mkAppM `Tamalean.Metatheory.RedundancyCriteria.patterns #[R]
       let .app _ elemTy ← whnfR (← inferType pats) | return false
       let name ← withLocalDeclD `p elemTy fun p => do
-        mkLambdaFVars #[p] (← mkAppM `Tamalean.Core.ForbiddenPattern.name #[p])
+        mkLambdaFVars #[p] (← mkAppM `Tamalean.Metatheory.ForbiddenPattern.name #[p])
       evalStrings (← mkAppM ``List.map #[name, pats])
     catch _ => pure []
   return normalDeductionPatterns.all names.contains
@@ -454,39 +454,39 @@ private partial def readStatement (ty : Expr) (fuel : Nat := 8) : MetaM (Option 
   let lemma (ctor : Name) (nr : Bool) : Option TheoremLemma :=
     args[2]?.map fun r => { registry := r, ctor, nonRedundant := nr }
   match ty.getAppFn.constName? with
-  | some `Tamalean.Core.ModuloTheory.Holds =>
+  | some `Tamalean.Engine.ModuloTheory.Holds =>
       let r := (args[2]?.getD ty).consumeMData
-      if r.isAppOfArity `Tamalean.Core.GRuleRegistry.textbook 4 then
+      if r.isAppOfArity `Tamalean.Engine.GRuleRegistry.textbook 4 then
         return some
-          { registry := r.appFn!.appArg!, ctor := `Tamalean.Core.ReusableLemma.ofTextbook
+          { registry := r.appFn!.appArg!, ctor := `Tamalean.Engine.ReusableLemma.ofTextbook
             nonRedundant := false }
-      return lemma `Tamalean.Core.ReusableLemma.ofModuloHolds false
+      return lemma `Tamalean.Engine.ReusableLemma.ofModuloHolds false
   | some `Tamalean.Spec.TraceFormula.Holds =>
-      return lemma `Tamalean.Core.ReusableLemma.ofHolds false
-  | some `Tamalean.Core.ModuloTheory.HoldsNonRedundant
+      return lemma `Tamalean.Engine.ReusableLemma.ofHolds false
+  | some `Tamalean.Engine.ModuloTheory.HoldsNonRedundant
   | some `Tamalean.Spec.TraceFormula.HoldsNonRedundant =>
-      return lemma `Tamalean.Core.ReusableLemma.ofHoldsNonRedundant true
+      return lemma `Tamalean.Engine.ReusableLemma.ofHoldsNonRedundant true
   -- under restrictions: the restrictions and the formula are the last two arguments
-  | some `Tamalean.Core.ModuloTheory.HoldsUnder =>
+  | some `Tamalean.Engine.ModuloTheory.HoldsUnder =>
       let some (Rs, ψ) := underArgs? args | return none
       let r := (args[2]?.getD ty).consumeMData
-      if r.isAppOfArity `Tamalean.Core.GRuleRegistry.textbook 4 then
+      if r.isAppOfArity `Tamalean.Engine.GRuleRegistry.textbook 4 then
         return some
-          { registry := r.appFn!.appArg!, ctor := `Tamalean.Core.ReusableLemma.ofTextbookUnder
+          { registry := r.appFn!.appArg!, ctor := `Tamalean.Engine.ReusableLemma.ofTextbookUnder
             nonRedundant := false
-            under? := some (Rs, ψ, `Tamalean.Core.ReusableLemma.ofTextbookUnder_holdsOnUnder) }
-      return (lemma `Tamalean.Core.ReusableLemma.ofHoldsUnder false).map
-        ({ · with under? := some (Rs, ψ, `Tamalean.Core.ReusableLemma.ofHoldsUnder_holdsOnUnder) })
+            under? := some (Rs, ψ, `Tamalean.Engine.ReusableLemma.ofTextbookUnder_holdsOnUnder) }
+      return (lemma `Tamalean.Engine.ReusableLemma.ofHoldsUnder false).map
+        ({ · with under? := some (Rs, ψ, `Tamalean.Engine.ReusableLemma.ofHoldsUnder_holdsOnUnder) })
   | some `Tamalean.Spec.TraceFormula.HoldsUnder =>
       let some (Rs, ψ) := underArgs? args | return none
-      return (lemma `Tamalean.Core.ReusableLemma.ofHoldsUnderNormalized false).map
+      return (lemma `Tamalean.Engine.ReusableLemma.ofHoldsUnderNormalized false).map
         ({ · with under? := some (Rs, ψ,
-          `Tamalean.Core.ReusableLemma.ofHoldsUnderNormalized_holdsOnUnder) })
+          `Tamalean.Engine.ReusableLemma.ofHoldsUnderNormalized_holdsOnUnder) })
   | some `Tamalean.Spec.TraceFormula.HoldsNonRedundantUnder =>
       let some (Rs, ψ) := underArgs? args | return none
-      return (lemma `Tamalean.Core.ReusableLemma.ofHoldsNonRedundantUnder true).map
+      return (lemma `Tamalean.Engine.ReusableLemma.ofHoldsNonRedundantUnder true).map
         ({ · with under? := some (Rs, ψ,
-          `Tamalean.Core.ReusableLemma.ofHoldsNonRedundantUnder_holdsOnUnder) })
+          `Tamalean.Engine.ReusableLemma.ofHoldsNonRedundantUnder_holdsOnUnder) })
   | _ =>
       if fuel == 0 then return none
       match ← unfoldDefinition? ty with
@@ -628,11 +628,12 @@ premise goals, whose certificate over the criteria's traces holds there a fortio
 `certify` does not enter with the restrictions on its trace reads them. -/
 private def registerTable (registry T : Name) (overEveryTrace : Bool := false)
     (underRestrictions : Bool := false) : CommandElabM Unit := do
-  let ns := "Tamalean.Core.Refutation.Checker"
+  let ns := "Tamalean.Engine.Refutation.Checker"
+  let nsMeta := "Tamalean.Metatheory.Refutation.Checker"
   let reg := s!"_root_.{registry}"
   let t := s!"_root_.{T}"
-  let R := if overEveryTrace then s!"(Tamalean.Core.RedundancyCriteria.none (registry := {reg}))"
-    else s!"(Tamalean.Core.HasRedundancyCriteria.criteria (registry := {reg}))"
+  let R := if overEveryTrace then s!"(Tamalean.Metatheory.RedundancyCriteria.none (registry := {reg}))"
+    else s!"(Tamalean.Metatheory.HasRedundancyCriteria.criteria (registry := {reg}))"
   -- under restrictions: the table's restrictions, `T.restrictions`
   let Rs := s!"{t}.restrictions"
   let TP := registry.appendAfter (if overEveryTrace then "_premiseTableAll" else "_premiseTable")
@@ -661,15 +662,15 @@ private def registerTable (registry T : Name) (overEveryTrace : Bool := false)
     else
       (s!"({src})", srcCert)
   let instances := if underRestrictions then
-      [s!"instance : {ns}.DefaultGraphSourcesUnderRestrictions {reg} :=\n  ⟨{Rs}, {S}⟩",
-        s!"instance : {ns}.CertifiedGraphSourcesOn {reg}\n    \
-          (Tamalean.Core.RedundancyCriteria.NonRedundantUnder {R} {Rs})\n    {S} :=\n  ⟨{cert}⟩"]
+      [s!"instance : {nsMeta}.DefaultGraphSourcesUnderRestrictions {reg} :=\n  ⟨{Rs}, {S}⟩",
+        s!"instance : {nsMeta}.CertifiedGraphSourcesOn {reg}\n    \
+          (Tamalean.Metatheory.RedundancyCriteria.NonRedundantUnder {R} {Rs})\n    {S} :=\n  ⟨{cert}⟩"]
     else if overEveryTrace then
       [s!"instance : {ns}.DefaultGraphSources {reg} :=\n  ⟨{S}⟩",
-        s!"instance : {ns}.CertifiedGraphSources {reg}\n    {S} :=\n  ⟨{cert}⟩"]
+        s!"instance : {nsMeta}.CertifiedGraphSources {reg}\n    {S} :=\n  ⟨{cert}⟩"]
     else
       [s!"instance : {ns}.DefaultGraphSourcesUnderCriteria {reg} :=\n  ⟨{S}⟩",
-        s!"instance : {ns}.CertifiedGraphSourcesOn {reg} {R}.NonRedundant\n    {S} :=\n  ⟨{cert}⟩"]
+        s!"instance : {nsMeta}.CertifiedGraphSourcesOn {reg} {R}.NonRedundant\n    {S} :=\n  ⟨{cert}⟩"]
   for src in instances do
     match Parser.runParserCategory (← getEnv) `command src "<source_table>" with
     | .ok stx => elabCommand stx
@@ -731,9 +732,9 @@ def sourceTableMade (name? : Option Name) (registryStx? : Option Syntax) (overEv
       throwError "source_table: expected a registry (`GRuleRegistry`), got{indentExpr registry}\n\
         of type{indentExpr regTy}"
     let (sig, dI) := (regTy.appFn!.appArg!, regTy.appArg!)
-    unless (← getEnv).contains `Tamalean.Core.Refutation.Checker.SourceEntry.CheckedOn do
+    unless (← getEnv).contains `Tamalean.Engine.Refutation.Checker.SourceEntry.CheckedOn do
       throwError "source_table: the certificate of a table entry (`SourceEntry.CheckedOn`) is \
-        not imported (`import Tamalean.Core`)"
+        not imported (`import Tamalean`)"
     -- over a theory with deconstruction rules of its own, a table only where the criteria end
     -- the chains; a table of premise goals has no chain
     let theory := mkApp4 (mkConst ``GRuleRegistry.theory) sig dI registry (← carrierE registry)
@@ -748,7 +749,7 @@ def sourceTableMade (name? : Option Name) (registryStx? : Option Syntax) (overEv
           ends them."
     let criteria? ← if overEveryTrace then pure none else do
       let R ← try
-          mkAppOptM `Tamalean.Core.HasRedundancyCriteria.criteria
+          mkAppOptM `Tamalean.Metatheory.HasRedundancyCriteria.criteria
             #[none, none, some registry, some (← carrierE registry), none]
         catch _ =>
           throwError "source_table: the registry has no redundancy criteria \
@@ -774,10 +775,10 @@ def sourceTableMade (name? : Option Name) (registryStx? : Option Syntax) (overEv
           need not hold there."
       mkExpectedTypeHint (← mkEqRefl (mkConst ``Bool.true)) (← mkEq inE (mkConst ``Bool.true))
     let NR ← match criteria?, restrictions? with
-      | some R, some RsT => mkAppM `Tamalean.Core.RedundancyCriteria.NonRedundantUnder #[R, RsT]
-      | some R, none => mkAppM `Tamalean.Core.RedundancyCriteria.NonRedundant #[R]
+      | some R, some RsT => mkAppM `Tamalean.Metatheory.RedundancyCriteria.NonRedundantUnder #[R, RsT]
+      | some R, none => mkAppM `Tamalean.Metatheory.RedundancyCriteria.NonRedundant #[R]
       | none, _ => do
-          let dtTy := mkApp2 (mkConst `Tamalean.Core.GDetailedTrace) sig dI
+          let dtTy := mkApp2 (mkConst `Tamalean.Metatheory.GDetailedTrace) sig dI
           pure (.lam `dt dtTy (mkConst ``True) .default)
     let T : TableArgs := { sig, inst := dI, registry, A, criteria?, NR, under := restrictions?.isSome }
     let fuel := mkNatLit (fuel?.getD (tamalean.sourceTableFuel.get (← getOptions)))
@@ -791,7 +792,7 @@ def sourceTableMade (name? : Option Name) (registryStx? : Option Syntax) (overEv
       -- a lemma under restrictions, over the traces of the table under restrictions
       | some (Rs, ψ, cert, pf, hc), some R, some RsT =>
           let hin ← inProof Rs RsT theorems[i]!
-          if cert == `Tamalean.Core.ReusableLemma.ofTextbookUnder_holdsOnUnder then
+          if cert == `Tamalean.Engine.ReusableLemma.ofTextbookUnder_holdsOnUnder then
             -- the bridge under restrictions, for a formula stuck-invariant under them
             let si ← mkAppM `Tamalean.Spec.TraceFormula.stuckInvariantB
               #[← mkAppM `Tamalean.Spec.TraceFormula.restricted #[Rs, ψ]]
@@ -803,7 +804,7 @@ def sourceTableMade (name? : Option Name) (registryStx? : Option Syntax) (overEv
             let hφ ← mkExpectedTypeHint (← mkEqRefl (mkConst ``Bool.true))
               (← mkEq si (mkConst ``Bool.true))
             mkAppM cert #[pf, hc, hφ, R, hin]
-          else if cert == `Tamalean.Core.ReusableLemma.ofHoldsNonRedundantUnder_holdsOnUnder then
+          else if cert == `Tamalean.Engine.ReusableLemma.ofHoldsNonRedundantUnder_holdsOnUnder then
             mkAppM cert #[pf, hc, hin]
           else mkAppM cert #[pf, hc, R, hin]
       | some _, _, _ => throwError "source_table: the lemma{indentExpr L}\nholds on the traces \
@@ -814,7 +815,7 @@ def sourceTableMade (name? : Option Name) (registryStx? : Option Syntax) (overEv
             | some R => do
                 let c ← lemmaCertificateOn R L
                 match restrictions? with
-                | some RsT => mkAppM `Tamalean.Core.ReusableLemma.HoldsOn.under #[c, RsT]
+                | some RsT => mkAppM `Tamalean.Engine.ReusableLemma.HoldsOn.under #[c, RsT]
                 | none => pure c
             | none => throwError "source_table: the lemma{indentExpr L}\nholds on the traces the \
                 criteria keep, and this table is over every trace"
@@ -836,7 +837,7 @@ def sourceTableMade (name? : Option Name) (registryStx? : Option Syntax) (overEv
           mkAppM ``Search.unfoldGoalsData
             #[registry, D, ← instantiateMVars goals, lemmasE, fuel, depth]
     -- with `tamalean.searchCompiled`, an error where the search would run interpreted code
-    Tamalean.Core.SearchCompiled.checkSearchCompiled "source_table" tableE
+    Tamalean.Engine.SearchCompiled.checkSearchCompiled "source_table" tableE
     let tu₀ ← IO.monoMsNow
     let table ← match ← evalTable tableE with
       | .ok t => pure t
@@ -848,7 +849,7 @@ def sourceTableMade (name? : Option Name) (registryStx? : Option Syntax) (overEv
     -- the kernel decides whether an entry is in the completeness statements' scope
     -- (`SourceEntry.scopeB`, in the proof library); the table keeps every entry, and marks one
     -- that is not: its certificate makes it a sound source all the same
-    let scopeB := "Tamalean.Core.Refutation.Checker.SourceEntry.scopeB".toName
+    let scopeB := "Tamalean.Engine.Refutation.Checker.SourceEntry.scopeB".toName
     let checkScope := (← getEnv).contains scopeB
     for d in table, k in [0:table.length] do
       let entryName := name ++ Name.mkSimple s!"entry{k}"
@@ -858,10 +859,10 @@ def sourceTableMade (name? : Option Name) (registryStx? : Option Syntax) (overEv
         let some l := lemmas[i]? | throwError "source_table: a seed without its lemma"
         let L := l.L
         if !l.nonRedundant && l.under?.isNone then
-          mkAppOptM `Tamalean.Core.ReusableLemma.seeded_holds
+          mkAppOptM `Tamalean.Engine.ReusableLemma.seeded_holds
             #[sig, dI, registry, none, L, certs[i]!, mkNatLit offM, mkNatLit offT, NR]
         else
-          mkAppOptM `Tamalean.Core.ReusableLemma.seeded_holdsOn
+          mkAppOptM `Tamalean.Engine.ReusableLemma.seeded_holdsOn
             #[sig, dI, registry, none, L, NR, certs[i]!, mkNatLit offM, mkNatLit offT]
       let st ← emitEntry T sc cache entryName d seedsHold
       let inScope ← if checkScope then do
@@ -886,7 +887,7 @@ def sourceTableMade (name? : Option Name) (registryStx? : Option Syntax) (overEv
       value := listE entryTy entries.toList, hints := .abbrev, safety := .safe })
     let P ← withLocalDeclD `e entryTy fun e => do
       mkLambdaFVars #[e]
-        (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.SourceEntry.CheckedOn)
+        (mkAppN (mkConst `Tamalean.Engine.Refutation.Checker.SourceEntry.CheckedOn)
           #[sig, dI, registry, A.C, A.E, A.D, NR, e])
     let all ← mkMemForallOf entryTy P entries
       (kept.map fun k => mkConst (name ++ Name.mkSimple s!"entry{k}_checked"))
@@ -1014,7 +1015,7 @@ syntax (name := sourceTableAllTracesWithStx)
 /-- A `source_table` command, timed where `tamalean.timing` asks for it (`Timing.timedCommand`):
 `made` or `failed`, and the table's name, which `name` gives until the command knows it. -/
 def timedSourceTable (command name : String) (k : CommandElabM Name) : CommandElabM Unit :=
-  Tamalean.Timing.timedCommand command name "made" "failed" do
+  Tamalean.Engine.Timing.timedCommand command name "made" "failed" do
     return some (← k).toString
 
 /-- The name the line of `tamalean.timing` gives a table before the command names it. -/
@@ -1071,4 +1072,4 @@ elab_rules : command
         sourceTableMade name? none true
           (theorems := thms.getElems.map (·.raw)) (register := true)
 
-end Tamalean.Core.Refutation.Interactive
+end Tamalean.Engine.Refutation.Interactive

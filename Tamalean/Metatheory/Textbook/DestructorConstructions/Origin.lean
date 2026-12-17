@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core.Textbook.DestructorConstructions.Requirements
-public import Tamalean.Core.Proof.Checker.RedundancyNormal
-import Tamalean.Core.Proof.Sources.Deduction
+public import Tamalean.Metatheory.Textbook.DestructorConstructions.Requirements
+public import Tamalean.Metatheory.Proof.Checker.RedundancyNormal
+import Tamalean.Metatheory.Proof.Sources.Deduction
 
 /-!
 # Where the attacker's knowledge comes from, when the theory cancels
@@ -34,9 +34,11 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
+open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+  Tamalean.Engine.StandardRegistry
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -195,4 +197,4 @@ theorem KUOrigin.of_normalConstruction (hn : NormalConstruction.Requirements reg
 
 end DestructorConstructions
 
-end Tamalean.Core
+end Tamalean.Metatheory

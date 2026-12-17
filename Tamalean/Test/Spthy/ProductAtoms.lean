@@ -1,17 +1,17 @@
 module
 
-public import Tamalean.Core
-public import Tamalean.Theories.DHGroup
-public import Tamalean.Theories.Xor
+public import Tamalean.Metatheory
+public import Tamalean.Metatheory.Theories.DHGroup
+public import Tamalean.Metatheory.Theories.Xor
 public import Tamalean.Engine.Tactics.RefutationInteractive
 public import Tamalean.Test.Tactics.GrindLeaves
-meta import Tamalean.Core
-meta import Tamalean.Theories.DHGroup
-meta import Tamalean.Theories.Xor
+meta import Tamalean.Metatheory
+meta import Tamalean.Metatheory.Theories.DHGroup
+meta import Tamalean.Metatheory.Theories.Xor
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Test.Tactics.GrindLeaves
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Group terms against atoms, in models

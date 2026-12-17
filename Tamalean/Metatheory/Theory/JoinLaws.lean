@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core.Theory.JoinSound
-public import Tamalean.Core.Theory.LocalSwap
-public import Tamalean.Core.Theory.LayerAtomsSound
+public import Tamalean.Metatheory.Theory.JoinSound
+public import Tamalean.Metatheory.Theory.LocalSwap
+public import Tamalean.Metatheory.Theory.LayerAtomsSound
 
 /-!
 # The laws of a union, from its components'
@@ -28,9 +28,10 @@ frontend uses these theorems yet.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature}
 
@@ -207,4 +208,4 @@ theorem layerAtomsClosed (hd : R₁.Disjoint R₂)
 
 end Join
 
-end Tamalean.Core
+end Tamalean.Metatheory

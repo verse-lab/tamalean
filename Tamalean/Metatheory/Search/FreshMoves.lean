@@ -1,14 +1,14 @@
 module
 
-import Tamalean.Core.Normalized.ConstraintNormalSound
-import Tamalean.Core.Search.OrderMoves
-public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+import Tamalean.Metatheory.Normalized.ConstraintNormalSound
+import Tamalean.Metatheory.Search.OrderMoves
+public import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
 public import Tamalean.Engine.Search.Driver
-public import Tamalean.Core.Search.Resolution
-import Tamalean.Core.Search.EagerMoves
-import Tamalean.Core.Search.GraphProgress
-import Tamalean.Core.Search.ReachedSound
-import Tamalean.Core.Search.AttackerMoves
+public import Tamalean.Metatheory.Search.Resolution
+import Tamalean.Metatheory.Search.EagerMoves
+import Tamalean.Metatheory.Search.GraphProgress
+import Tamalean.Metatheory.Search.ReachedSound
+import Tamalean.Metatheory.Search.AttackerMoves
 
 /-!
 # The collision of a fresh name two steps take, or generate
@@ -36,10 +36,13 @@ are at slots of two classes (`pendingGenerated`).  So such a leaf has a move
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open AttackerMoves FormulaMoves
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search.AttackerMoves
+  Tamalean.Metatheory.Refutation.Search.FormulaMoves
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -413,4 +416,4 @@ theorem acceptedMoves_ne_nil_of_generated {registry : GRuleRegistry Sig} [Regist
   exact SolvedForm.acceptedMoves_ne_nil_of_collision
     (mem_collisionMoves_of_pendingGenerated (next := next) (sub := D.eagerSubstitution) hp) hc
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

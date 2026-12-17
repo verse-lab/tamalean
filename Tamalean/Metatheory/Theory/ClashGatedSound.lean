@@ -1,9 +1,9 @@
 module
 
 public import Tamalean.Engine.Theory.ClashGated
-import Tamalean.Core.Theory.ClashSound
-import Tamalean.Core.Theory.ACNormalizeSpec
-import Tamalean.Core.Theory.NormalizationSpecSound
+import Tamalean.Metatheory.Theory.ClashSound
+import Tamalean.Metatheory.Theory.ACNormalizeSpec
+import Tamalean.Metatheory.Theory.NormalizationSpecSound
 public import Mathlib.Data.List.Basic
 
 /-!
@@ -19,7 +19,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {TSig : GTermSignature}
 
 namespace GTermPattern
@@ -225,11 +225,13 @@ end GTermPattern
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {TSig : GTermSignature}
 
 namespace AC
+open Tamalean.Engine.AC
 
 theorem acGatedShape (A : ACSpec TSig) :
     GTermPattern.GatedShape (acNorm A) (fun f => (A.declFor f).isNone) (fun _ => true) where
@@ -247,4 +249,4 @@ theorem acClash_sound (A : ACSpec TSig) {p q : GTermPattern TSig} :
 
 end AC
 
-end Tamalean.Core
+end Tamalean.Metatheory

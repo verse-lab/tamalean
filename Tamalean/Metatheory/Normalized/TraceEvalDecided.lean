@@ -1,7 +1,7 @@
 module
 
-import Tamalean.Core.Normalized.ConstraintEvalSound
-public import Tamalean.Core.Normalized.TraceEvalSound
+import Tamalean.Metatheory.Normalized.ConstraintEvalSound
+public import Tamalean.Metatheory.Normalized.TraceEvalSound
 public import Tamalean.Engine.Normalized.ConstraintEval
 
 /-!
@@ -25,9 +25,10 @@ that no step lies between two slots, which it decides by its shape.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.TraceEval
+namespace Tamalean.Metatheory.TraceEval
+open Tamalean.Engine Tamalean.Engine.TraceEval
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -105,11 +106,12 @@ theorem evalG_of_evalT {T : GTheory Sig} {dt : GDetailedTrace Sig} {φ : NNFForm
   obtain ⟨b, hb⟩ := Option.isSome_iff_exists.mp (evalG_isSome T (labelsOf dt) φ hd tv iv)
   rw [hb, (evalG_sound T dt φ tv iv b hb).mp h]
 
-end Tamalean.Core.TraceEval
+end Tamalean.Metatheory.TraceEval
 
-namespace Tamalean.Core.Witness
+namespace Tamalean.Metatheory.Witness
+open Tamalean.Engine Tamalean.Engine.Witness
 
-open Tamalean.Core TraceEval
+open Tamalean.Metatheory Tamalean.Metatheory.TraceEval Tamalean.Engine.TraceEval
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -138,4 +140,4 @@ theorem formulaB_of_evalT {T : GTheory Sig} {dt : GDetailedTrace Sig} {φ : NNFF
     · rw [evalG_of_evalT hd h]
     · simp [hadj] at hd
 
-end Tamalean.Core.Witness
+end Tamalean.Metatheory.Witness

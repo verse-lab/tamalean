@@ -15,9 +15,9 @@ theory's normalizer can bring to the root.  The proofs about these definitions a
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
-open Tamalean.Core.Normalization
+open Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature}
 
@@ -44,4 +44,4 @@ end
 
 end Layer
 
-end Tamalean.Core
+end Tamalean.Engine

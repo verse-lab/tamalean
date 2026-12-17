@@ -1,11 +1,11 @@
 module
 
-public import Tamalean.Core.Normalized.ConstraintNormalSound
-import Tamalean.Core.Search.EagerMoves
-public import Tamalean.Core.Search.FormulaMoves
-import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
-import Tamalean.Core.Search.AttackerMoves
-import Tamalean.Core.Search.Resolution
+public import Tamalean.Metatheory.Normalized.ConstraintNormalSound
+import Tamalean.Metatheory.Search.EagerMoves
+public import Tamalean.Metatheory.Search.FormulaMoves
+import Tamalean.Metatheory.Proof.Checker.RedundancyCheckerSound
+import Tamalean.Metatheory.Search.AttackerMoves
+import Tamalean.Metatheory.Search.Resolution
 
 /-!
 # The ordering moves the search has at a leaf that is not solved
@@ -34,10 +34,13 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open AttackerMoves FormulaMoves
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search.AttackerMoves
+  Tamalean.Metatheory.Refutation.Search.FormulaMoves
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -635,4 +638,4 @@ theorem cyclicOrder_of_kuBeforeKD {registry : GRuleRegistry Sig} [RegistryCarrie
   exact cyclicOrder_of_cycle
     (mem_classOrderings (ltIdx_of_kdBeforeKuMoves_nil hen hmoves hc hj hat hnt (Ne.symm hji))) hb
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

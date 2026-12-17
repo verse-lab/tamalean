@@ -5,7 +5,7 @@ public import Tamalean.Spec.Model.Theories.AC
 
 @[expose] public section
 
-open Tamalean.Core
+open Tamalean.Engine
 open Tamalean.Spec
 
 /-!
@@ -21,7 +21,7 @@ The four of them that do not mention `inv` are
 and this module is that **inverse-free fragment**, `eqs S`: AC for `mult` (as the
 engine's one-declaration spec `AC.acSpec₁ mult` states it) followed by those four rules,
 in that order.  The full DH theory identifies two `inv`-free terms exactly when this one
-does: that is proved as `Tamalean.Theories.DHGroup.conservative` (DHGroup/Conservative.lean),
+does: that is proved as `Tamalean.Metatheory.Theories.DHGroup.conservative` (DHGroup/Conservative.lean),
 together with the syntactic coincidence of the two normal forms on `inv`-free terms
 (`dhgNorm_eq_dhmNorm`).
 
@@ -48,7 +48,7 @@ Structural recursion only (`xflat`, `insertAll`, `norm`), so the kernel evaluate
 `dhmNorm` under `decide`.
 -/
 
-namespace Tamalean.Theories.DHMonoid
+namespace Tamalean.Engine.Theories.DHMonoid
 
 open Tamalean.Spec.GTermPattern (x y z)
 
@@ -84,12 +84,12 @@ def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
 def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   Tamalean.Spec.Theories.AC.equations S.mult ++ eqsWithoutAC S
 
-end Tamalean.Theories.DHMonoid
+end Tamalean.Engine.Theories.DHMonoid
 
-namespace Tamalean.Theories.DHMonoid
+namespace Tamalean.Engine.Theories.DHMonoid
 
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
-open Tamalean.Theories.Xor (xflat encode)
+open Tamalean.Engine Tamalean.Engine.Sorted Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.Xor (xflat encode)
 
 variable {TSig : GTermSignature}
 
@@ -141,4 +141,4 @@ def dhmNorm (S : Symbols TSig) : GTerm TSig → GTerm TSig := norm (top S)
 @[noinline] def shapeGate (S : Symbols TSig) (f : TSig.FunSym) : Bool :=
   !decide (f = S.exp) && !decide (f = S.mult)
 
-end Tamalean.Theories.DHMonoid
+end Tamalean.Engine.Theories.DHMonoid

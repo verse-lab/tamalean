@@ -19,9 +19,9 @@ normalizer decides exactly these equations is a separate class (`LawfulCarrier`,
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
-open Normalization
+open Tamalean.Engine.Normalization
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -35,4 +35,4 @@ class ModuloTheory (registry : GRuleRegistry Sig) where
   (`Theories.Multiset.takeApart`). -/
   unions : List (Tamalean.Spec.Theories.Multiset.Symbols Sig.toGTermSignature) := []
 
-end Tamalean.Core
+end Tamalean.Engine

@@ -1,10 +1,10 @@
 module
 
-import Tamalean.Core.Proof.Constraints.ConstraintSound
-import Tamalean.Core.Normalized.NodeSound
-import Tamalean.Core.Proof.Matching.CertCheckSound
-public import Tamalean.Core.Normalized.ConstraintLanguageSound
-import Tamalean.Core.Normalized.Origination
+import Tamalean.Metatheory.Proof.Constraints.ConstraintSound
+import Tamalean.Metatheory.Normalized.NodeSound
+import Tamalean.Metatheory.Proof.Matching.CertCheckSound
+public import Tamalean.Metatheory.Normalized.ConstraintLanguageSound
+import Tamalean.Metatheory.Normalized.Origination
 
 /-!
 # Facts of a trace below a bound
@@ -20,12 +20,13 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
-open Refutation.Checker
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 /-- A ground fact is available in a reachable prefix strictly below `bound`. -/
 @[expose] def ReachableFactBefore (registry : GRuleRegistry Sig) [RegistryCarrier registry]
@@ -69,6 +70,14 @@ one of the rules, whose premises were available before it.  The raw sources, eve
 conclusion that does not clash with `F` (`GRuleRegistry.rawSources`), cover it
 (`GRuleRegistry.rawSources_sound`). -/
 
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+
 /-- A rule list `rules` **covers** the producers of a fact pattern `F`: in any
 valid trace, a step concluding a fact matching `F` fired one of `rules`.  This is
 the completeness contract a covering search relies on — and the soundness
@@ -81,12 +90,28 @@ def GRuleRegistry.SourcesCovered (registry : GRuleRegistry Sig) [RegistryCarrier
       F.evalT registry.theory qv ∈ (dt[k]'hk).conclusion →
         (dt[k]'hk).lawfulRule ∈ rules
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+
 /-- A **covering set of sources** for a fact pattern `F`: a list of rules.  Its certificate is
 `Sources.Sound`. -/
 structure Sources (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (F : GFactPattern Sig) where
   /-- The covering rules. -/
   rules : List (GLawfulProtocolRule Sig)
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 /-- **Auto-computed raw sources** (over-approximation): every registry rule with a
 conclusion that does not `clash` `F` (sound by `rawSources_sound`). -/
@@ -95,6 +120,14 @@ conclusion that does not `clash` `F` (sound by `rawSources_sound`). -/
     Sources registry F where
   rules := registry.rules.filter fun lr =>
     lr.rule.conclusions.any fun fp => !registry.theory.clashFact fp F
+
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 /-- **The certificate of a source set**: its rules are registry rules that cover every producer
 of an `F`-match (`SourcesCovered`), and its refinement, if any, is sound. -/
@@ -105,6 +138,14 @@ structure Sources.Sound {registry : GRuleRegistry Sig} [RegistryCarrier registry
   subset : S.rules ⊆ registry.rules
   /-- They cover every producer of an `F`-match in a valid trace. -/
   complete : registry.SourcesCovered F S.rules
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 /-- **The raw sources are sound.**  A step concluding an `F`-match has a non-`clash`ing
 conclusion (`clash_sound`) and fires a registered rule (`rule_mem_of_mem`), so it lands in the
@@ -127,6 +168,14 @@ theorem GRuleRegistry.rawSources_sound (registry : GRuleRegistry Sig) [RegistryC
           (dt[k]'hk).valuation qv) hfpev').elim
     exact List.mem_filter.mpr ⟨registry.rule_mem_of_mem htr (List.getElem_mem hk),
       List.any_eq_true.mpr ⟨fp, hfpmem, hncl⟩⟩
+
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 /-- **One covering step** (the atom of the covering induction).  A fact `F` present
 in a reachable state was produced by an *earlier* step `p` that fired one of the
@@ -163,4 +212,4 @@ theorem Sources.unreachable_of_empty {registry : GRuleRegistry Sig} [RegistryCar
   obtain ⟨_, _, _, hrule, _⟩ := S.producer hS htr hpre hmem
   simp [hempty] at hrule
 
-end Tamalean.Core
+end Tamalean.Metatheory

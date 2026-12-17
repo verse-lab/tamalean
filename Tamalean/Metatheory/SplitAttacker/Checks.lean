@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core.SplitAttacker.Model
-public import Tamalean.Core.Textbook.Requirements
-public import Tamalean.Core.ModuloE.EquationsSound
+public import Tamalean.Metatheory.SplitAttacker.Model
+public import Tamalean.Metatheory.Textbook.Requirements
+public import Tamalean.Metatheory.ModuloE.EquationsSound
 public import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
 
 /-!
@@ -32,9 +32,11 @@ serves the model's equations.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.SplitAttacker
+namespace Tamalean.Metatheory.SplitAttacker
+open Tamalean.Engine
 
-open Tamalean.Core.TextbookAttacker Normalization
+open Tamalean.Metatheory.TextbookAttacker Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -358,4 +360,4 @@ theorem isNormalizingFor_equations (M : DYModel Sig) (h : wellKinded M = true)
   exact isNormalizingFor_congr (fun e he => (hmem e).mpr he)
     (fun e he => (hmem e).mp he) hN
 
-end Tamalean.Core.SplitAttacker
+end Tamalean.Metatheory.SplitAttacker

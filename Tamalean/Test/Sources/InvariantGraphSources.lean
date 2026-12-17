@@ -1,15 +1,15 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Examples.Xor.ExposureLaw
 public import Tamalean.Examples.DH.Model
 public import Tamalean.Test.Sources.MultisetSources
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Examples.Xor.ExposureLaw
 meta import Tamalean.Examples.DH.Model
 meta import Tamalean.Test.Sources.MultisetSources
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # The sources an invariant proves, as graph sources
@@ -40,7 +40,8 @@ meta import Tamalean.Theories
 
 public section
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 open Tamalean.Spec
 
 namespace Tamalean.Test.Sources.InvariantGraphSources
@@ -264,7 +265,7 @@ end Multiset
 /-! ## The axioms -/
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.GraphSource.extendsOn_of_goalCoversOn' depends on axioms: [propext,
+info: 'Tamalean.Engine.Refutation.Checker.GraphSource.extendsOn_of_goalCoversOn' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -272,13 +273,13 @@ info: 'Tamalean.Core.Refutation.Checker.GraphSource.extendsOn_of_goalCoversOn' d
 #print axioms GraphSource.extendsOn_of_goalCoversOn
 
 /--
-info: 'Tamalean.Core.Exposure.graphSource_extendsOn' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Exposure.graphSource_extendsOn' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Exposure.graphSource_extendsOn
 
 /--
-info: 'Tamalean.Core.Exposure.graphSource_keepsInvariant' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Exposure.graphSource_keepsInvariant' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Exposure.graphSource_keepsInvariant

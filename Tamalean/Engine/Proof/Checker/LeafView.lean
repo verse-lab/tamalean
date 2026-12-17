@@ -30,9 +30,9 @@ the view, computed by `LeafView.of` when first read.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature}
 
@@ -83,4 +83,4 @@ theorem slotClasses_expand (ctx : Ctx Sig) : slotClasses ctx.expand = slotClasse
     | _ => rfl
   · rfl
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

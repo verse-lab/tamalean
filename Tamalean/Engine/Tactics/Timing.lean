@@ -41,7 +41,7 @@ For measurements only: what is proved is the same with the option and without it
 
 public meta section
 
-/-- **The line each command logs when it is done** (`Tamalean.Timing`): `""` (the default),
+/-- **The line each command logs when it is done** (`Tamalean.Engine.Timing`): `""` (the default),
 none; `"text"`, one line for a person; `"json"`, one JSON object per line, for a script. -/
 register_option tamalean.timing : String := {
   defValue := ""
@@ -50,7 +50,7 @@ register_option tamalean.timing : String := {
     nothing)"
 }
 
-/-- **A file the timing lines are appended to at once** (`Tamalean.Timing`), with a line when a
+/-- **A file the timing lines are appended to at once** (`Tamalean.Engine.Timing`), with a line when a
 command starts, so that a script can follow a run while Lean runs; empty (the default): none. -/
 register_option tamalean.timingFile : String := {
   defValue := ""
@@ -58,7 +58,7 @@ register_option tamalean.timingFile : String := {
     command starts (with tamalean.timing's form, \"json\" where it is not set)"
 }
 
-namespace Tamalean.Timing
+namespace Tamalean.Engine.Timing
 
 open Lean Lean.Elab Lean.Elab.Command
 
@@ -205,4 +205,4 @@ def timedCommand (command name : String) (ok failed : String)
     report w { command, name, outcome := failed, ms, message? := some msg } (logInfo ·)
     throw e
 
-end Tamalean.Timing
+end Tamalean.Engine.Timing

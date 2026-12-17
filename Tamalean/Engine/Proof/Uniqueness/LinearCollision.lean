@@ -33,7 +33,7 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -285,4 +285,4 @@ below it is `below`'s.  The same answer (`findChainCollisionFast_eq`). -/
             (below Lk).map fun (mval, tail) => (mval, (ri, pi) :: tail)
           else none
 
-end Tamalean.Core
+end Tamalean.Engine

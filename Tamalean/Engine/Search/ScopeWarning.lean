@@ -8,8 +8,8 @@ public import Tamalean.Engine.Normalized.ArgwiseBound
 /-!
 # The warning `certify` gives a lemma outside the completeness statements
 
-The completeness statements (`Core/Search/Completeness.lean`, `LemmaScope`, and
-`Core/Search/CompletenessInduction.lean`, `CasesScope`) say that `certify` ends with a proof, an
+The completeness statements (`Metatheory/Search/Completeness.lean`, `LemmaScope`, and
+`Metatheory/Search/CompletenessInduction.lean`, `CasesScope`) say that `certify` ends with a proof, an
 attack, or out of fuel, for a model of their scope and a lemma that passes checks of its own:
 the lemma is closed, the witness evaluator decides its negation, it is guarded as Tamarin asks,
 and the context the search starts from, its seed in normal form, passes the checks of
@@ -38,10 +38,10 @@ exactly when the checks pass (`seedIssues_eq_nil_iff`, `lemmaIssues_eq_nil_iff`,
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Graph (Printer)
+open Tamalean.Engine Tamalean.Engine.Refutation.Checker
+open Tamalean.Engine.Refutation.Graph (Printer)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -736,4 +736,4 @@ def ScopeIssue.decode : List String → List ScopeIssue
   | w :: m :: rest => { what := w, more := m } :: decode rest
   | _ => []
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Engine.Refutation.Search

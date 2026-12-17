@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
-public import Tamalean.Core.Normalized.FreshnessSound
-import Tamalean.Core.Proof.Sources.Deduction
+public import Tamalean.Metatheory.Proof.Invariants.KnowledgeInvariantSound
+public import Tamalean.Metatheory.Normalized.FreshnessSound
+import Tamalean.Metatheory.Proof.Sources.Deduction
 
 /-!
 # Closing `knowledge_induction` at a fresh atom
@@ -36,9 +36,10 @@ Nothing in this file mentions a protocol or a theory.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.KnowledgeInvariant
+namespace Tamalean.Metatheory.KnowledgeInvariant
+open Tamalean.Engine Tamalean.Engine.KnowledgeInvariant
 
-open Tamalean.Core Tamalean.Core.StandardRegistry
+open Tamalean.Metatheory Tamalean.Engine.StandardRegistry
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -201,4 +202,4 @@ theorem eliminate_logged (hs : ProtocolSplit registry axioms ps thys unions)
 
 end Split
 
-end Tamalean.Core.KnowledgeInvariant
+end Tamalean.Metatheory.KnowledgeInvariant

@@ -1,12 +1,12 @@
 module
 
-public import Tamalean.Core.Normalized.ConstraintNormalSound
-import Tamalean.Core.Search.AttackerMoves
-public import Tamalean.Core.Search.Invariant.BindersOccur
-public import Tamalean.Core.Search.Invariant.InstanceSim
-public import Tamalean.Core.Search.ReachedSound
-public import Tamalean.Core.Search.Invariant.DecidedFormulas
-import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+public import Tamalean.Metatheory.Normalized.ConstraintNormalSound
+import Tamalean.Metatheory.Search.AttackerMoves
+public import Tamalean.Metatheory.Search.Invariant.BindersOccur
+public import Tamalean.Metatheory.Search.Invariant.InstanceSim
+public import Tamalean.Metatheory.Search.ReachedSound
+public import Tamalean.Metatheory.Search.Invariant.DecidedFormulas
+import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
 
 /-!
 # The opening of an existential whose opening may not progress
@@ -41,10 +41,13 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.SolvedForm Tamalean.Core.TraceEval
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm
+  Tamalean.Metatheory.TraceEval Tamalean.Engine.TraceEval
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -52,8 +55,8 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace OpeningMoves
 
-open FormulaMoves (mem_of_mem_dedupFirstAux)
-open AttackerMoves (mem_of_mem_kuDiscipline mem_of_partition mem_of_mem_filterMap_searchAccept)
+open Tamalean.Metatheory.Refutation.Search.FormulaMoves (mem_of_mem_dedupFirstAux)
+open Tamalean.Metatheory.Refutation.Search.AttackerMoves (mem_of_mem_kuDiscipline mem_of_partition mem_of_mem_filterMap_searchAccept)
 
 /-- No equation is solved in a group over a carrier without one. -/
 theorem groupSolveMove?_eq_none {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -403,7 +406,7 @@ theorem mem_metas_normFree_of_argwisePath (T : GTheory Sig) {k : TermMetaId}
 /-- **The variable `x` is at an argument-wise path of an atom of the formula**, with no binder of
 `x` around the atom: at its path in an action (`actionPath?`), or in a side of an equation
 (`argwisePath?`). -/
-def _root_.Tamalean.Core.NNFFormula.argwiseIn (T : GTheory Sig) (x : TermMetaId) :
+def _root_.Tamalean.Engine.NNFFormula.argwiseIn (T : GTheory Sig) (x : TermMetaId) :
     NNFFormula Sig → Bool
   | .atom _ (.action A _) => (actionPath? T.argwise x A).isSome
   | .atom _ (.mEq a b) =>
@@ -415,7 +418,7 @@ def _root_.Tamalean.Core.NNFFormula.argwiseIn (T : GTheory Sig) (x : TermMetaId)
 
 /-- **Every disjunct of the formula has `⊥` as a conjunct**, through its existentials: the formula
 holds nowhere, and its openings lead to `⊥`. -/
-def _root_.Tamalean.Core.NNFFormula.falsish : NNFFormula Sig → Bool
+def _root_.Tamalean.Engine.NNFFormula.falsish : NNFFormula Sig → Bool
   | .ff => true
   | .and a b => a.falsish || b.falsish
   | .or a b => a.falsish && b.falsish
@@ -423,7 +426,7 @@ def _root_.Tamalean.Core.NNFFormula.falsish : NNFFormula Sig → Bool
   | _ => false
 
 /-- The connectives and quantifiers of a formula, counted. -/
-def _root_.Tamalean.Core.NNFFormula.skel : NNFFormula Sig → Nat
+def _root_.Tamalean.Engine.NNFFormula.skel : NNFFormula Sig → Nat
   | .and a b | .or a b => a.skel + b.skel + 1
   | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => b.skel + 1
   | _ => 1
@@ -868,4 +871,4 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_any {registry : GRuleRegistry Sig}
     · exact acceptedMoves_ne_nil_of_not_openedIn_msg hb hsn hl hmem hop hff hp
     · exact FormulaMoves.acceptedMoves_ne_nil_of_not_openedIn hl.bounds hnf hmem hop hp
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

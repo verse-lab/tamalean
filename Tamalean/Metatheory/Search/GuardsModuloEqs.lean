@@ -1,13 +1,13 @@
 module
 
-public import Tamalean.Core.Search.GuardsModuloDefs
-import Tamalean.Core.Search.MatchModuloComplete
-import Tamalean.Core.Search.GuardsMatch
-import Tamalean.Core.Search.MatchModuloShapes
-import Tamalean.Core.Search.EquationMoves
-import Tamalean.Core.Search.RealizationSound
-import Tamalean.Core.Normalized.NodeNormalSound
-import Tamalean.Core.Normalized.NodeSound
+public import Tamalean.Metatheory.Search.GuardsModuloDefs
+import Tamalean.Metatheory.Search.MatchModuloComplete
+import Tamalean.Metatheory.Search.GuardsMatch
+import Tamalean.Metatheory.Search.MatchModuloShapes
+import Tamalean.Metatheory.Search.EquationMoves
+import Tamalean.Metatheory.Search.RealizationSound
+import Tamalean.Metatheory.Normalized.NodeNormalSound
+import Tamalean.Metatheory.Normalized.NodeSound
 import Tamalean.Engine.Proof.Matching.MatchSound
 
 /-!
@@ -43,9 +43,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {P : ShapeTest Sig}
 
@@ -235,12 +236,15 @@ private theorem matchTermPatList_isSome_iff :
 
 end
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search
 
-namespace Tamalean.Core.Refutation.SolvedForm
+namespace Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.SolvedForm
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -1197,4 +1201,4 @@ theorem mem_matchEqGuards_of_guardedOfN {registry : GRuleRegistry Sig} [Registry
     · obtain ⟨e, he, hie⟩ := List.mem_flatMap.mp h
       exact (h5 e he).slots i hie hi
 
-end Tamalean.Core.Refutation.SolvedForm
+end Tamalean.Metatheory.Refutation.SolvedForm

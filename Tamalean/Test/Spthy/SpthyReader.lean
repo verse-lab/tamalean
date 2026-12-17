@@ -1,15 +1,15 @@
 module
 
-public import Tamalean.Core
-public import Tamalean.Theories.DHGroup
+public import Tamalean.Metatheory
+public import Tamalean.Metatheory.Theories.DHGroup
 public import Tamalean.Engine.Tactics.RefutationInteractive
 public import Tamalean.Test.Spthy.MinimalSpthy
-meta import Tamalean.Core
-meta import Tamalean.Theories.DHGroup
+meta import Tamalean.Metatheory
+meta import Tamalean.Metatheory.Theories.DHGroup
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Test.Spthy.MinimalSpthy
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # The `.spthy` reader: builtins, formulas, rejections
@@ -51,7 +51,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Spthy.SpthyReader
 
-open Tamalean.Core Tamalean.Core.Refutation.Interactive
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Refutation.Interactive
 
 tamarin_theory_file "spthy/builtins.spthy"
 

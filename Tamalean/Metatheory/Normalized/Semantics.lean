@@ -1,10 +1,10 @@
 module
 
-public import Tamalean.Core.Normalized.RegistrySound
+public import Tamalean.Metatheory.Normalized.RegistrySound
 public import Mathlib.Data.Multiset.Basic
 public import Mathlib.Data.Finset.Basic
 public import Mathlib.Data.Set.Basic
-public import Tamalean.Core.Theory.TheorySound
+public import Tamalean.Metatheory.Theory.TheorySound
 
 /-!
 # Trace semantics
@@ -35,7 +35,8 @@ readings equivalent on the traces of every registry that passes
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -93,11 +94,11 @@ def GState.Normalized (T : GTheory Sig) (s : GState Sig) : Prop :=
 -- Firing a step
 -- ============================================================================
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- A rule fires under parameter valuation `ρ`: the premises, action
@@ -113,8 +114,8 @@ def GProtocolRule.Fires (step : GProtocolRule Sig) (ρ : Sig.TermValuation)
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
-
+namespace Tamalean.Engine
+open Tamalean.Metatheory
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The protocol's rule relation, derived from the registry: some registered
@@ -123,6 +124,12 @@ def GRuleRegistry.Fires (registry : GRuleRegistry Sig) [RegistryCarrier registry
     (P : Premise Sig) (L : ActionLabel Sig) (Q : Conclusion Sig) : Prop :=
   ∃ lawfulRule ∈ registry.rules, ∃ ρ,
     lawfulRule.rule.Fires ρ P L Q registry.theory
+
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 -- ============================================================================
 -- Rule applications and the step relation
@@ -316,6 +323,12 @@ theorem GSteps.state_normalized {registry : GRuleRegistry Sig} [RegistryCarrier 
   | refl => exact h₀
   | ext _ hlast ih => exact hlast.normalized ih
 
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- The detailed traces of the protocol. -/
 def GRuleRegistry.DetailedTraces (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (dt : GDetailedTrace Sig) : Prop :=
@@ -352,6 +365,12 @@ theorem GRuleRegistry.detailedTrace_normalized {registry : GRuleRegistry Sig}
   · intro i s hprefix
     exact hprefix.state_normalized (initialState_normalized registry.theory)
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 -- ============================================================================
 -- Occurrence predicates
 -- ============================================================================
@@ -360,6 +379,12 @@ theorem GRuleRegistry.detailedTrace_normalized {registry : GRuleRegistry Sig}
 def GDetailedTrace.actionAtIdx (dt : GDetailedTrace Sig) (a : GAction Sig)
     (i : Nat) : Prop :=
   ∃ h : i < dt.length, a ∈ dt[i].label
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Theory-aware occurrence: normalize a query, then use ordinary syntactic
 membership in the already-normalized trace label. -/
@@ -373,6 +398,12 @@ def GRuleRegistry.factOccursAt (registry : GRuleRegistry Sig) [RegistryCarrier r
   ∃ (pre tail : GDetailedTrace Sig) (s' : GState Sig),
     pre ++ tail = dt ∧ pre.length = i ∧ GSteps registry initialState pre s' ∧
       registry.theory.normFact f ∈ s'
+
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 -- ============================================================================
 -- Trace validity: freshness discipline
@@ -543,6 +574,12 @@ theorem GDetailedTrace.freshUnique_of_occ {dt : GDetailedTrace Sig}
     · exact (hl k2 k1 hk2 hk1 hgt hab.symm).symm
   exact key _ h _ h1 _ h2 rfl
 
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- Properties over all traces are stated relative to validity. -/
 def GRuleRegistry.forallTraces (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (P : GDetailedTrace Sig → Prop) : Prop :=
@@ -603,15 +640,21 @@ theorem GRuleRegistry.Traces'_inclusion_to_Trace_inclusion
   exact List.Pairwise.filter (fun label => label ≠ 0)
     (GDetailedTrace.freshUnique_iff_toTrace.mp hfreshA)
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 -- ============================================================================
 -- Consequences of the validity checks
 -- ============================================================================
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Conclusions of a protocol-disciplined step are `Out` or protocol facts. -/

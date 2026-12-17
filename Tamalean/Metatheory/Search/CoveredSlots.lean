@@ -1,21 +1,21 @@
 module
 
-public import Tamalean.Core.Search.SearchInstances
-import Tamalean.Core.Proof.Uniqueness.InjectiveMonoSound
-import Tamalean.Core.Proof.Checker.SubstituteSound
-import Tamalean.Core.Normalized.ConstraintNormalSound
-import Tamalean.Core.Search.GuardsMatch
-public import Tamalean.Core.Search.Invariant.DecidedFormulas
-public import Tamalean.Core.Search.Invariant.GuardSim
-import Tamalean.Core.Search.Invariant.InstanceSim
-import Tamalean.Core.Search.Invariant.Respelled
-public import Tamalean.Core.Search.ProgressMoves
-public import Tamalean.Core.Search.ReachedSound
-import Tamalean.Core.Proof.Checker.KdChainsSound
-import Tamalean.Core.Proof.Checker.NodeEqSound
-import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
-import Tamalean.Core.Proof.Checker.RefutationCheckerSound
-import Tamalean.Core.Proof.Constraints.IrreducibleSound
+public import Tamalean.Metatheory.Search.SearchInstances
+import Tamalean.Metatheory.Proof.Uniqueness.InjectiveMonoSound
+import Tamalean.Metatheory.Proof.Checker.SubstituteSound
+import Tamalean.Metatheory.Normalized.ConstraintNormalSound
+import Tamalean.Metatheory.Search.GuardsMatch
+public import Tamalean.Metatheory.Search.Invariant.DecidedFormulas
+public import Tamalean.Metatheory.Search.Invariant.GuardSim
+import Tamalean.Metatheory.Search.Invariant.InstanceSim
+import Tamalean.Metatheory.Search.Invariant.Respelled
+public import Tamalean.Metatheory.Search.ProgressMoves
+public import Tamalean.Metatheory.Search.ReachedSound
+import Tamalean.Metatheory.Proof.Checker.KdChainsSound
+import Tamalean.Metatheory.Proof.Checker.NodeEqSound
+import Tamalean.Metatheory.Proof.Checker.RedundancyCheckerSound
+import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
+import Tamalean.Metatheory.Proof.Constraints.IrreducibleSound
 
 /-!
 # The slots of a formula with an action are covered on the search's paths
@@ -62,10 +62,12 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.TraceEval
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.TraceEval Tamalean.Engine.TraceEval
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -1292,7 +1294,7 @@ end Opened
 /-! ## The invariant -/
 
 /-- The formula has an action, positive or negated. -/
-@[expose] def _root_.Tamalean.Core.NNFFormula.hasAction : NNFFormula Sig → Bool
+@[expose] def _root_.Tamalean.Engine.NNFFormula.hasAction : NNFFormula Sig → Bool
   | .atom _ (.action _ _) => true
   | .and l r | .or l r => l.hasAction || r.hasAction
   | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => b.hasAction
@@ -1321,13 +1323,13 @@ theorem SlotsCovered.anchored {T : GTheory Sig} {ctx : Ctx Sig} {slots : List Ti
 
 /-- The formula needs nothing of the invariant, or anchors what it needs: an observed action, or a
 formula without an action. -/
-@[expose] def _root_.Tamalean.Core.NNFFormula.plainF : NNFFormula Sig → Bool
+@[expose] def _root_.Tamalean.Engine.NNFFormula.plainF : NNFFormula Sig → Bool
   | .atom true (.action _ _) => true
   | φ => !φ.hasAction
 
 /-- **The constraint needs nothing of the invariant, or anchors what it needs**: no formula, a
 formula without an action, or an observed action, whose slot it anchors. -/
-@[expose] def _root_.Tamalean.Core.Refutation.Checker.Constraint.plain : Constraint Sig → Bool
+@[expose] def _root_.Tamalean.Engine.Refutation.Checker.Constraint.plain : Constraint Sig → Bool
   | .formula φ => φ.plainF
   | _ => true
 
@@ -1500,7 +1502,7 @@ theorem plainIn_coerceAtSlot (registry : GRuleRegistry Sig) [RegistryCarrier reg
 /-! ### Each reduction keeps the invariant -/
 
 /-- A formula in normal form has an action exactly when the formula has. -/
-theorem _root_.Tamalean.Core.NNFFormula.hasAction_toNormal (T : GTheory Sig) :
+theorem _root_.Tamalean.Engine.NNFFormula.hasAction_toNormal (T : GTheory Sig) :
     ∀ (φ : NNFFormula Sig) (bound : List TermMetaId),
       (φ.toNormal T bound).hasAction = φ.hasAction
   | .atom b a, bound => by
@@ -1513,7 +1515,7 @@ theorem _root_.Tamalean.Core.NNFFormula.hasAction_toNormal (T : GTheory Sig) :
   | .tt, _ | .ff, _ => rfl
 
 /-- A formula in normal form is plain exactly when the formula is. -/
-theorem _root_.Tamalean.Core.NNFFormula.plainF_toNormal (T : GTheory Sig) :
+theorem _root_.Tamalean.Engine.NNFFormula.plainF_toNormal (T : GTheory Sig) :
     ∀ (φ : NNFFormula Sig) (bound : List TermMetaId), (φ.toNormal T bound).plainF = φ.plainF
   | .atom b a, bound => by
       cases b <;> cases a <;> simp only [NNFFormula.toNormal, FormulaAtom.toNormal] <;> rfl
@@ -1532,7 +1534,7 @@ theorem _root_.Tamalean.Core.NNFFormula.plainF_toNormal (T : GTheory Sig) :
   | .tt, _ | .ff, _ => rfl
 
 /-- **A constraint in normal form is plain exactly when the constraint is.** -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.plain_toNormal (T : GTheory Sig)
+theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.plain_toNormal (T : GTheory Sig)
     (c : Constraint Sig) : (c.toNormal T).plain = c.plain := by
   unfold Constraint.toNormal
   split
@@ -2166,7 +2168,7 @@ theorem openExistsFormula_covered (hs : registry.theory.constructorStructural = 
   · cases h
 
 /-- A formula in normal form has the formula's free slots. -/
-theorem _root_.Tamalean.Core.NNFFormula.freeTimeMetas_toNormal (T : GTheory Sig) :
+theorem _root_.Tamalean.Engine.NNFFormula.freeTimeMetas_toNormal (T : GTheory Sig) :
     ∀ (φ : NNFFormula Sig) (bound : List TermMetaId),
       (φ.toNormal T bound).freeTimeMetas = φ.freeTimeMetas
   | .tt, _ | .ff, _ => rfl
@@ -2682,6 +2684,15 @@ theorem checkReductionFromR_covered (registry : GRuleRegistry Sig) [RegistryCarr
 
 /-! ## The leaves the search reaches -/
 
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.TraceEval Tamalean.Engine.TraceEval
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **Every leaf the search reaches has the invariant** (`SlotsCovered`), from a seed that has it:
 every free slot of a formula of the leaf with an action is covered.  This holds over a carrier
 without a group or a table of variants, without a graph source, where every
@@ -2719,4 +2730,4 @@ theorem SearchReachable.slotsCovered {registry : GRuleRegistry Sig} [RegistryCar
       exact checkReductionFromR_covered registry hs hg hv D ih
         (hdec _ (hl'.reached hsn)) (SearchInstances.ia_of_roundMove hrm) hcs c hc
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Engine.Refutation.Search

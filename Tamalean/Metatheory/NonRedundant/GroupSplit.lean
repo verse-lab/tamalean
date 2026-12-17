@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core.NonRedundant.KUBefore
-public import Tamalean.Core.Theory.GroupAtoms
+public import Tamalean.Metatheory.NonRedundant.KUBefore
+public import Tamalean.Metatheory.Theory.GroupAtoms
 
 /-!
 # The product split, as a condition on a trace
@@ -18,7 +18,8 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -108,4 +109,4 @@ theorem criterion_of_labels {groups : List (SymbolGroup Sig.toGTermSignature)}
 
 end GroupSplit
 
-end Tamalean.Core
+end Tamalean.Metatheory

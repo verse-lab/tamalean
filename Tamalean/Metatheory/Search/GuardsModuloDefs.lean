@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Core.Search.GuardsMatch
-public import Tamalean.Core.Search.ArgwiseMatch
-public import Tamalean.Core.Theory.NamesKept
-public import Tamalean.Core.Normalized.Constructible
+public import Tamalean.Metatheory.Search.GuardsMatch
+public import Tamalean.Metatheory.Search.ArgwiseMatch
+public import Tamalean.Metatheory.Theory.NamesKept
+public import Tamalean.Metatheory.Normalized.Constructible
 
 /-!
 # The bindings of the saturation's matches over normal forms
@@ -16,10 +16,13 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.SolvedForm
+namespace Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.SolvedForm
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -64,4 +67,4 @@ structure BindsAtN (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   entries : ∀ b ∈ σ, b.2.constructorOnly = true ∧ b.2.wellFormed = true
 
 
-end Tamalean.Core.Refutation.SolvedForm
+end Tamalean.Metatheory.Refutation.SolvedForm

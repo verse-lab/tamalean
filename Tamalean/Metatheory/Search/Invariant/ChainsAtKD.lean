@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Core.Search.Invariant.ChainStarts
-import Tamalean.Core.Normalized.DeconChain
-import Tamalean.Core.Proof.Checker.NodeEqSound
-import Tamalean.Core.Normalized.NodeNormalSound
+public import Tamalean.Metatheory.Search.Invariant.ChainStarts
+import Tamalean.Metatheory.Normalized.DeconChain
+import Tamalean.Metatheory.Proof.Checker.NodeEqSound
+import Tamalean.Metatheory.Normalized.NodeNormalSound
 
 /-!
 # Every chain of a context the checker reaches runs between two positions that carry `KD`
@@ -33,9 +33,11 @@ for the chains' starts (`ChainStarts.lean`) is.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -175,4 +177,4 @@ theorem chainsAtKD_replaces (registry : GRuleRegistry Sig) [RegistryCarrier regi
     exact ⟨⟨n, hk _ hn (by simp [Constraint.cat]) (by simp [Constraint.cat]), hkn⟩,
       m, hk _ hm (by simp [Constraint.cat]) (by simp [Constraint.cat]), hlm⟩
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

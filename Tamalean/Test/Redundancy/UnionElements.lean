@@ -1,13 +1,13 @@
 module
 
-public import Tamalean.Core
-public import Tamalean.Theories.Multiset
+public import Tamalean.Metatheory
+public import Tamalean.Metatheory.Theories.Multiset
 public import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Core
-meta import Tamalean.Theories.Multiset
+meta import Tamalean.Metatheory
+meta import Tamalean.Metatheory.Theories.Multiset
 meta import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Union elements end to end
@@ -83,8 +83,9 @@ tamarin_theory_file "../Spthy/spthy/union_elements.spthy"
 
 namespace UnionElements
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-  Tamalean.Core.Refutation.Interactive
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+  Tamalean.Engine.Refutation.Interactive
 
 abbrev S := protocolSig
 abbrev Term := S.GTerm
@@ -777,31 +778,31 @@ info: 'Tamalean.Test.Redundancy.UnionElements.part_before_union' depends on axio
 #print axioms part_before_union
 
 /--
-info: 'Tamalean.Core.unionElementsStep' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.unionElementsStep' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms unionElementsStep
 
 /--
-info: 'Tamalean.Core.elementsFirst_of_coerce' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.elementsFirst_of_coerce' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms elementsFirst_of_coerce
 
 /--
-info: 'Tamalean.Core.elementsFirst_mergeEliminate' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.elementsFirst_mergeEliminate' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms elementsFirst_mergeEliminate
 
 /--
-info: 'Tamalean.Core.Builtin.unionEvidence_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Builtin.unionEvidence_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Builtin.unionEvidence_sound
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkKuUnionReduction_sound' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Checker.checkKuUnionReduction_sound' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -809,22 +810,24 @@ info: 'Tamalean.Core.Refutation.Checker.checkKuUnionReduction_sound' depends on 
 #print axioms checkKuUnionReduction_sound
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkChainStepR_extends' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Checker.checkChainStepR_extends' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms checkChainStepR_extends
 
 /--
-info: 'Tamalean.Core.RTheory.UnionAt.carrier' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Engine.RTheory.UnionAt.carrier' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms RTheory.UnionAt.carrier
 
 /--
-info: 'Tamalean.Theories.Multiset.unionCarrier' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Theories.Multiset.unionCarrier' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Theories.Multiset.unionCarrier
+#print axioms Tamalean.Metatheory.Theories.Multiset.unionCarrier
 
 /--
 info: 'Tamalean.Test.Redundancy.UnionElements.registryUnionElements' depends on axioms: [propext,
@@ -837,25 +840,25 @@ info: 'Tamalean.Test.Redundancy.UnionElements.registryUnionElements' depends on 
 -- Fresh names over a union: Lean's axioms only.
 run_meta do
   for thm in [``registryFreshNames, ``registryUnionGate, ``eliminate_dt,
-      ``Tamalean.Core.unionFreshStep, ``Tamalean.Core.elementsFirst_freshEliminate,
-      ``Tamalean.Core.KUBefore.rewrite, ``Tamalean.Core.constructKU_logs,
-      ``Tamalean.Core.Builtin.unionEvidence_sound,
-      ``Tamalean.Core.GTheory.ConstructionLaws.of_union,
-      ``Tamalean.Core.GTheory.ConstructionLaws.of_union_argwise,
-      ``Tamalean.Core.RTheory.withDestructors_constructionLaws_union,
+      ``Tamalean.Metatheory.unionFreshStep, ``Tamalean.Metatheory.elementsFirst_freshEliminate,
+      ``Tamalean.Metatheory.KUBefore.rewrite, ``Tamalean.Metatheory.constructKU_logs,
+      ``Tamalean.Metatheory.Builtin.unionEvidence_sound,
+      ``Tamalean.Engine.GTheory.ConstructionLaws.of_union,
+      ``Tamalean.Engine.GTheory.ConstructionLaws.of_union_argwise,
+      ``Tamalean.Engine.RTheory.withDestructors_constructionLaws_union,
       ``Tamalean.Spec.GTermPattern.argwiseSubterms_transfer,
       ``Tamalean.Spec.GTermPattern.argwiseMetas_transfer,
-      ``Tamalean.Core.GTheory.UnionGate.transfer, ``Tamalean.Core.AC.of_bag,
-      ``Tamalean.Core.reachable_constructible, ``Tamalean.Core.dropped_spec,
-      ``Tamalean.Core.oneElementOutStep, ``Tamalean.Core.oneElementOut_unionInsert,
-      ``Tamalean.Core.oneElementOut_freshEliminate, ``Tamalean.Core.RTheory.UnionAt.takeOut,
-      ``Tamalean.Core.RTheory.UnionAt.elem] do
+      ``Tamalean.Engine.GTheory.UnionGate.transfer, ``Tamalean.Metatheory.AC.of_bag,
+      ``Tamalean.Metatheory.reachable_constructible, ``Tamalean.Metatheory.dropped_spec,
+      ``Tamalean.Metatheory.oneElementOutStep, ``Tamalean.Metatheory.oneElementOut_unionInsert,
+      ``Tamalean.Metatheory.oneElementOut_freshEliminate, ``Tamalean.Engine.RTheory.UnionAt.takeOut,
+      ``Tamalean.Engine.RTheory.UnionAt.elem] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 
 /--
-info: 'Tamalean.Core.unionFreshStep' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.unionFreshStep' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms unionFreshStep
@@ -869,7 +872,7 @@ so it accepts a rule that forwards a part of a received union.  Fresh names' che
 union element by element (`GTheory.keptAt`): the normal form of each part of a union is the comb
 of elements of the union's normal form, so a reachable term's parts are constructible too. -/
 
-open Tamalean.Core.Frontend in
+open Tamalean.Engine.Frontend in
 tamarin_theory UnionForward
 builtins: multiset
 rule Forward:
@@ -880,7 +883,8 @@ end
 
 namespace UnionForward
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 /-- At the gate alone, `x` comes from below the union only; through the union, it is kept. -/
 example : registry.argwiseGroundedB = false := by decide +kernel
@@ -913,7 +917,7 @@ The model has fresh names.  A rule that takes a variable from below a ground equ
 head alone keeps union elements without fresh names on the model's registry, as over ground
 equations without a builtin (`Tamalean.Test.Redundancy.GroundCriteria`). -/
 
-open Tamalean.Core.Frontend in
+open Tamalean.Engine.Frontend in
 tamarin_theory UnionSigned
 builtins: multiset, signing
 rule Forward:
@@ -924,14 +928,15 @@ end
 
 namespace UnionSigned
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 example : (HasRedundancyCriteria.criteria (registry := registry)).patterns.map (·.name) =
     ["illegalCoerce", "kdFresh"] := rfl
 
 end UnionSigned
 
-open Tamalean.Core.Frontend in
+open Tamalean.Engine.Frontend in
 tamarin_theory UnionVerify
 builtins: multiset, signing
 rule Leak:
@@ -942,7 +947,8 @@ end
 
 namespace UnionVerify
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 /-- `m` comes from below `verify` alone, which the ground equation rewrites: no fresh names for
 the model's registry. -/

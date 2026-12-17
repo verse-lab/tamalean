@@ -1,14 +1,14 @@
 module
 
-import Tamalean.Core.Search.SearchInstances
-public import Tamalean.Core.Search.Invariant.Shape
-public import Tamalean.Core.Search.MatchModuloShapes
-import Tamalean.Core.Search.AttackerMoves
-import Tamalean.Core.Search.FormulaMoves
-import Tamalean.Core.Search.Invariant.GuardSim
-import Tamalean.Core.Search.Invariant.GuardedUniversals
-import Tamalean.Core.Search.ReachedSound
-import Tamalean.Core.Search.OccursStops
+import Tamalean.Metatheory.Search.SearchInstances
+public import Tamalean.Metatheory.Search.Invariant.Shape
+public import Tamalean.Metatheory.Search.MatchModuloShapes
+import Tamalean.Metatheory.Search.AttackerMoves
+import Tamalean.Metatheory.Search.FormulaMoves
+import Tamalean.Metatheory.Search.Invariant.GuardSim
+import Tamalean.Metatheory.Search.Invariant.GuardedUniversals
+import Tamalean.Metatheory.Search.ReachedSound
+import Tamalean.Metatheory.Search.OccursStops
 
 /-!
 # The search's moves supply no name with a prime where the context has none
@@ -44,15 +44,19 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {test : Sig.GTerm → Bool}
 
 namespace SearchNames
 
-open FormulaMoves AttackerMoves SearchInstances
+open Tamalean.Metatheory.Refutation.Search.FormulaMoves
+  Tamalean.Metatheory.Refutation.Search.AttackerMoves
+  Tamalean.Metatheory.Refutation.Search.SearchInstances
 
 /-! ## The saturation's bindings -/
 
@@ -299,7 +303,7 @@ theorem dac_of_substitutionMove? {registry : GRuleRegistry Sig} [RegistryCarrier
   · cases hx
 
 /-- A context that passes the scope's tests passes the two tests the shape law keeps. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Passes.kept {X : Ctx Sig}
+theorem _root_.Tamalean.Engine.Refutation.Checker.Passes.kept {X : Ctx Sig}
     (h : Passes ShapeTest.scope X) : Passes ShapeTest.kept X := fun c hc => by
   have := h c hc
   simp only [ShapeTest.scope, Constraint.passes_inf, Bool.and_eq_true] at this
@@ -1178,4 +1182,4 @@ theorem SearchFacts.of_structural {registry : GRuleRegistry Sig} [RegistryCarrie
     SearchFacts registry where
   shapes := .of_structural hT hg
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

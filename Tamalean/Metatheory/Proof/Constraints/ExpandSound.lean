@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core.Normalized.NodeSound
-import Tamalean.Core.Proof.Constraints.ConstraintSound
+public import Tamalean.Metatheory.Normalized.NodeSound
+import Tamalean.Metatheory.Proof.Constraints.ConstraintSound
 public import Tamalean.Engine.Proof.Constraints.Constraint
 
 /-!
@@ -25,9 +25,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
@@ -92,6 +93,14 @@ theorem GTermCondition.mem_metas_subst_of (σ : TermMetaId → Sig.GTermPattern)
 
 /-! ## The metavariables of a node -/
 
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-- A metavariable of a parameter's pattern is one the node mentions. -/
 theorem Node.mem_metas_of_param {n : Node Sig} {x m : TermMetaId}
     (hx : x ∈ n.rule.rule.params) (hm : m ∈ (n.σ x).metas) : m ∈ n.metas := by
@@ -139,11 +148,27 @@ theorem Ctx.slot_of_mem_expand {ctx : Ctx Sig} {x : Constraint Sig} {j : TimeMet
     · exact ⟨_, he, by simpa [Constraint.timeMetas] using hj⟩
     · exact ⟨_, he, by simpa [Constraint.timeMetas] using hj⟩
 
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-- **A slot of the expansion is below the context's slot ceiling.** -/
 theorem slot_lt_ctxSlotCeil_expand {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ ctx.expand)
     {s : TimeMetaId} (hs : s ∈ c.timeMetas) : s.val < ctxSlotCeil ctx := by
   obtain ⟨y, hy, hs⟩ := Ctx.slot_of_mem_expand hc hs
   exact slot_lt_ctxSlotCeil hy hs
+
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- A constraint of the context that is no node is one of its expansion. -/
 theorem Ctx.mem_expand_of_mem {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ ctx)
@@ -194,6 +219,14 @@ theorem Ctx.sourceView_holds {registry : GRuleRegistry Sig} [RegistryCarrier reg
   · exact Ctx.expand_holds henv c h
   · exact henv c h
 
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 theorem foldr_max_le {l : List Nat} {b : Nat} (h : ∀ v ∈ l, v < b) :
     l.foldr (fun v acc => max (v + 1) acc) 0 ≤ b := by
   induction l with
@@ -221,4 +254,4 @@ theorem le_ctxTermCeil_of_mem_expand {ctx : Ctx Sig} {c : Constraint Sig} (hc : 
   · simp [Constraint.ltIdx, Constraint.termMetas, NNFFormula.termMetas, NNFFormula.toTrace,
       FormulaAtom.toTrace, TraceFormula.termMetas] at hid
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

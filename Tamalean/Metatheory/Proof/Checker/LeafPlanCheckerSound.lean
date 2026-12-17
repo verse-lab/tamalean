@@ -1,24 +1,24 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.LeafPlanChecker
-public import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
-import Tamalean.Core.Proof.Leaves.Lemmas
-import Tamalean.Core.Proof.Constraints.ClashCloserSound
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import Tamalean.Core.Proof.Constraints.AtomDistinctSound
-import Tamalean.Core.Proof.Constraints.FreshTwiceSound
-import Tamalean.Core.Proof.Constraints.SortedClashSound
-import Tamalean.Core.Proof.Constraints.TimeGuardSound
-import Tamalean.Core.Proof.Constraints.SlotClassesSound
-import Tamalean.Core.Proof.Constraints.OccursCheckSound
-import Tamalean.Core.Proof.Checker.SyntacticCloserSound
-import Tamalean.Core.Normalized.NodeSound
-import Tamalean.Core.Search.SeedSound
-import Tamalean.Core.Proof.Constraints.IrreducibleSound
-import Tamalean.Core.Proof.Constraints.IrreducibleClashSound
-import Tamalean.Core.Proof.Constraints.GroupConflictSound
-import Tamalean.Core.Proof.Constraints.LastSound
-import Tamalean.Core.Proof.Constraints.ExpandSound
+public import Tamalean.Metatheory.Proof.Checker.RedundancyCheckerSound
+import Tamalean.Metatheory.Proof.Leaves.Lemmas
+import Tamalean.Metatheory.Proof.Constraints.ClashCloserSound
+import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+import Tamalean.Metatheory.Proof.Constraints.AtomDistinctSound
+import Tamalean.Metatheory.Proof.Constraints.FreshTwiceSound
+import Tamalean.Metatheory.Proof.Constraints.SortedClashSound
+import Tamalean.Metatheory.Proof.Constraints.TimeGuardSound
+import Tamalean.Metatheory.Proof.Constraints.SlotClassesSound
+import Tamalean.Metatheory.Proof.Constraints.OccursCheckSound
+import Tamalean.Metatheory.Proof.Checker.SyntacticCloserSound
+import Tamalean.Metatheory.Normalized.NodeSound
+import Tamalean.Metatheory.Search.SeedSound
+import Tamalean.Metatheory.Proof.Constraints.IrreducibleSound
+import Tamalean.Metatheory.Proof.Constraints.IrreducibleClashSound
+import Tamalean.Metatheory.Proof.Constraints.GroupConflictSound
+import Tamalean.Metatheory.Proof.Constraints.LastSound
+import Tamalean.Metatheory.Proof.Constraints.ExpandSound
 
 /-!
 # The plan checker: the proofs
@@ -86,9 +86,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -97,7 +98,7 @@ tests read on the context's expansion, which a context realized on a valid trace
 syntactic closer on the expansion and the nodes, and a fresh name taken twice, read
 on the context, on every valid trace; a forbidden pattern, read on the context, on the traces the
 criteria that forbid it keep. -/
-theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_sound {registry : GRuleRegistry Sig}
+theorem _root_.Tamalean.Engine.Refutation.NamedCloser.check_sound {registry : GRuleRegistry Sig}
     [RegistryCarrier registry]
     [RegistryEvidence registry]
     {R : RedundancyCriteria registry} [ReductionEvidence R] {dt : GDetailedTrace Sig}
@@ -143,11 +144,25 @@ theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_sound {registry : GRul
       obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
       exact lastClash_sound registry ctx.sourceView h ⟨tv, iv, π, hπ, Ctx.sourceView_holds henv⟩
 
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- Every constraint at a position of `ctx` is a constraint of `ctx`. -/
 theorem Ctx.mem_of_mem_atPositions {ctx : Ctx Sig} {keep : List Nat} {c : Constraint Sig}
     (h : c ∈ ctx.atPositions keep) : c ∈ ctx := by
   obtain ⟨i, -, hi⟩ := List.mem_filterMap.mp h
   exact List.mem_of_getElem? hi
+
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A closer on some of a leaf's constraints**: a realization of a context realizes its
 constraints at any positions, so a closer that holds of them closes the context
@@ -161,7 +176,7 @@ theorem CtxRealized.atPositions {registry : GRuleRegistry Sig} [RegistryCarrier 
 /-- **A named closer on some of a context's constraints closes the context** on a valid trace the
 criteria keep: what a step tactic proves a case the search judges closed by, from the kernel's
 evaluation of the closer on the constraints at the positions the search names. -/
-theorem _root_.Tamalean.Core.Refutation.NamedCloser.closes {registry : GRuleRegistry Sig}
+theorem _root_.Tamalean.Engine.Refutation.NamedCloser.closes {registry : GRuleRegistry Sig}
     [RegistryCarrier registry]
     [RegistryEvidence registry] {R : RedundancyCriteria registry} [ReductionEvidence R]
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt)
@@ -174,7 +189,7 @@ theorem _root_.Tamalean.Core.Refutation.NamedCloser.closes {registry : GRuleRegi
 constraints, closes the context on every trace, with any data: what `rclose` proves a leaf stated
 without the trace's hypotheses by.  Each case is the closer's soundness theorem, as in
 `NamedCloser.check_sound`. -/
-theorem _root_.Tamalean.Core.Refutation.NamedCloser.closes_anyTrace
+theorem _root_.Tamalean.Engine.Refutation.NamedCloser.closes_anyTrace
     {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     [RegistryEvidence registry] {D : CriteriaData Sig}
     {dt : GDetailedTrace Sig} (c : NamedCloser) (hc : c.anyTrace = true) (keep : List Nat)
@@ -213,7 +228,7 @@ theorem _root_.Tamalean.Core.Refutation.NamedCloser.closes_anyTrace
   | freshTwice | pattern _ => exact absurd hc Bool.false_ne_true
 
 /-- A named closer reads no graph source. -/
-theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_withGraphSources
+theorem _root_.Tamalean.Engine.Refutation.NamedCloser.check_withGraphSources
     {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     [RegistryEvidence registry] {D : CriteriaData Sig}
     {S : List (GraphSource Sig)} {ctx : Ctx Sig} (c : NamedCloser) :
@@ -229,7 +244,7 @@ checker reads neither: its verdict on a plan is the same with the data the searc
 with the criteria's data and graph sources alone. -/
 
 /-- A named closer reads neither the search's heuristic nor the induction hypotheses. -/
-theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_withSearch
+theorem _root_.Tamalean.Engine.Refutation.NamedCloser.check_withSearch
     {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     [RegistryEvidence registry] {D : CriteriaData Sig}
     {h : Heuristic Sig} {H : List (NNFFormula Sig)} {ctx : Ctx Sig} (c : NamedCloser) :
@@ -744,4 +759,4 @@ theorem checkLeafPlan_extends_all (registry : GRuleRegistry Sig) [RegistryCarrie
   checkLeafPlan_extends registry RedundancyCriteria.none
     hv trivial hπ hchk henv
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

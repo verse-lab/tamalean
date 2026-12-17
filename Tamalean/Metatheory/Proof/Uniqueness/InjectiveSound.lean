@@ -1,11 +1,11 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.RefutationChecker
-public import Tamalean.Core.Proof.Constraints.Extending
-public import Tamalean.Core.Normalized.FreshnessSound
-import Tamalean.Core.Normalized.Origination
-import Tamalean.Core.Normalized.NodeSound
-import Tamalean.Core.Proof.Checker.NodeEqSound
+public import Tamalean.Metatheory.Proof.Constraints.Extending
+public import Tamalean.Metatheory.Normalized.FreshnessSound
+import Tamalean.Metatheory.Normalized.Origination
+import Tamalean.Metatheory.Normalized.NodeSound
+import Tamalean.Metatheory.Proof.Checker.NodeEqSound
 
 /-!
 # Facts with injective instances: the proofs
@@ -38,7 +38,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The check, read on instances -/
@@ -77,7 +77,8 @@ theorem GFact.isPersistent_of_firstArgOf {f : Sig.FactSym} {F : GFact Sig} {t : 
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -376,7 +377,7 @@ theorem edge_alive (hπ : Providers dt π) {i c k w : Nat} {F : GFact Sig}
 
 end InjectiveFacts
 
-open InjectiveFacts in
+open Tamalean.Metatheory.InjectiveFacts in
 /-- **No instance of an injective fact between the two ends of its edge**: on a valid trace whose
 fresh names are unique, with a provider assignment `π`, if conclusion `c` of the step at `i`
 supplies premise `w` of the step at `k` with `f(t, …)`, for a fact that passes `injectiveFactB`,
@@ -419,7 +420,7 @@ theorem injective_edge_excl {registry : GRuleRegistry Sig} [RegistryCarrier regi
       hnew ⟨G, hc', hG⟩ (hedge (j + 1) (by omega) (by omega)) ⟨F, hc, hF⟩
     omega
 
-open InjectiveFacts in
+open Tamalean.Metatheory.InjectiveFacts in
 /-- **The step at an injective edge's premise end has no other instance of its first argument**:
 on a valid trace whose fresh names are unique, with a provider assignment `π`, if conclusion `c`
 of the step at `i` supplies premise `w` of the step at `k` with `f(t, …)`, for a fact that passes
@@ -455,11 +456,12 @@ theorem injective_edge_end {registry : GRuleRegistry Sig} [RegistryCarrier regis
     have := fresh_consumed_unique hwf htr hfu hj₀l hkl hj₀m hkm
     omega
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core Tamalean.Core.InjectiveFacts
+open Tamalean.Metatheory Tamalean.Metatheory.InjectiveFacts
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -481,9 +483,23 @@ theorem injectiveEdgeB_spec {registry : GRuleRegistry Sig} [RegistryCarrier regi
   | .In _, _, hm | .Out _, _, hm | .Fr _, _, hm | .KD _, _, hm | .KU _, _, hm | .K _, _, hm =>
       simp at hm
 
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.InjectiveFacts
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 theorem Node.conclusion?_eq_getElem? (n : Node Sig) (k : Nat) :
     n.conclusion? k = n.conclusions[k]? := by
   simp [Node.conclusion?, Node.conclusions, List.getElem?_map]
+
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.InjectiveFacts
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The first argument of an edge's fact**, on the trace: the fact the edge carries has the value
 of the first argument of each pattern the nodes at its two ends record for it (`edgeFacts`). -/
@@ -646,4 +662,4 @@ theorem injectiveEdge_extends (registry : GRuleRegistry Sig) [RegistryCarrier re
             (injectiveEndApartB_sound registry htr hfu hwf hπ henv hcF hpF hπF hend)
       exact ⟨_, by simp [hap, hend], .cons hnext henv (heqCase j t hjt)⟩
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

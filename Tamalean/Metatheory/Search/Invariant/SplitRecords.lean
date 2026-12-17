@@ -1,15 +1,15 @@
 module
 
-public import Tamalean.Core.Search.Invariant.Replacements
-public import Tamalean.Core.Search.SearchUnmarked
-import Tamalean.Core.Search.PairProgress
-import Tamalean.Core.Normalized.NodeSound
-import Tamalean.Core.Normalized.NodeNormalSound
-import Tamalean.Core.Normalized.ConstraintNormalSound
-import Tamalean.Core.Proof.Checker.SubstituteSound
-import Tamalean.Core.Proof.Checker.DefVariantsSound
-import Tamalean.Core.Proof.Checker.SubstituteSlotSound
-import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
+public import Tamalean.Metatheory.Search.Invariant.Replacements
+public import Tamalean.Metatheory.Search.SearchUnmarked
+import Tamalean.Metatheory.Search.PairProgress
+import Tamalean.Metatheory.Normalized.NodeSound
+import Tamalean.Metatheory.Normalized.NodeNormalSound
+import Tamalean.Metatheory.Normalized.ConstraintNormalSound
+import Tamalean.Metatheory.Proof.Checker.SubstituteSound
+import Tamalean.Metatheory.Proof.Checker.DefVariantsSound
+import Tamalean.Metatheory.Proof.Checker.SubstituteSlotSound
+import Tamalean.Metatheory.Proof.Checker.RedundancyCheckerSound
 
 /-!
 # What a recorded split by variants leaves in the context
@@ -59,9 +59,11 @@ equations and normal-form conditions, and which metavariables the context has
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -77,12 +79,28 @@ def splitPairSubst (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern)
     if q = p then p else normNodeTerm T q
   if definesAt x t (.atom true (.mEq lr.1 lr.2)) then lr else (pat lr.1, pat lr.2)
 
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **The bookkeeping under a substitution rewrites each recorded split** (`splitPairSubst`). -/
 theorem Memo.substitute_variantSplit (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern)
     (memo : Memo Sig) :
     (memo.substitute T x t).variantSplit = memo.variantSplit.map (splitPairSubst T x t) := by
   simp only [Memo.substitute]
   congr 1
+
+end Tamalean.Engine.Refutation.Search
+
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The recorded splits after the move `r`**: a split by variants records its pair, a
 substitution rewrites every pair (`splitPairSubst`), and every other move keeps them. -/
@@ -91,6 +109,14 @@ def splitsAfter (T : GTheory Sig) : Reduction Sig →
   | .variants l r, ps => (l, r) :: ps
   | .substitute x t _, ps => ps.map (splitPairSubst T x t)
   | _, ps => ps
+
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem Memo.opening_variantSplit (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (next : Supply) (ctx : Ctx Sig)
@@ -135,6 +161,14 @@ theorem Memo.atCase_step_variantSplit (registry : GRuleRegistry Sig) [RegistryCa
     (Memo.atCase registry D next ctx (Memo.step registry D ctx memo r next) r c).variantSplit =
       splitsAfter registry.theory r memo.variantSplit :=
   Memo.update_variantSplit registry D ctx memo r next
+
+end Tamalean.Engine.Refutation.Search
+
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The statement -/
 
@@ -461,7 +495,7 @@ theorem splitsHeld_substituteSlot {T : GTheory Sig} {ctx : Ctx Sig} {s t : TimeM
 /-- **The reduction replaces constraints of its context** (`Replaced`): the solution of a group
 equation, the root of one in a torsion-free group, the evaluation of a definition or of a sort
 condition by variants, and the naming of a group term. -/
-def _root_.Tamalean.Core.Refutation.Reduction.isReplacement : Reduction Sig → Bool
+def _root_.Tamalean.Engine.Refutation.Reduction.isReplacement : Reduction Sig → Bool
   | .solveFor _ _ _ _ | .root _ _ _ _ _ | .defVariants _ _ | .sortVariants _ | .nameTerm _ => true
   | _ => false
 
@@ -722,6 +756,14 @@ theorem splitsHeld_case {registry : GRuleRegistry Sig} [RegistryCarrier registry
     exact splitsHeld_substituteSlot ih hk
   all_goals exact kept (fun _ _ _ => nofun) (fun _ _ => nofun)
 
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **Every recorded split holds at every leaf the search reaches** (`SplitsHeld`), where the
 tables of variants have their laws, the search's moves supply no name with a prime, and the moves
 take what `SplitMoves` says: the root records none, and each case of a move keeps them, the record
@@ -745,4 +787,4 @@ theorem SearchReachable.splitsHeld {registry : GRuleRegistry Sig} [RegistryCarri
       rw [Memo.atCase_step_variantSplit]
       exact splitsHeld_case ht H hl' ih (.inr hrm) (hrm.dataPasses _) (List.mem_of_getElem? hk')
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Engine.Refutation.Search

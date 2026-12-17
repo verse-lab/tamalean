@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core.Search.Invariant.Replacements
-public import Tamalean.Core.Search.Invariant.SeedRealized
+public import Tamalean.Metatheory.Search.Invariant.Replacements
+public import Tamalean.Metatheory.Search.Invariant.SeedRealized
 
 /-!
 # A search from a seed without a last position reaches none
@@ -23,8 +23,8 @@ an induction is a seed of the scope with a last position.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
-
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Renaming makes no constraint a last position, and keeps one. -/
@@ -33,11 +33,13 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
     (c.rename σ ρ).isLast = c.isLast := by
   cases c <;> rfl
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -61,7 +63,7 @@ theorem holds_noLastInv {ctx : Ctx Sig} :
 
 /-- **The cases a graph source gives have no last position**, at every use, in every using
 context. -/
-def _root_.Tamalean.Core.Refutation.Checker.GraphSource.CasesNoLast (g : GraphSource Sig) : Prop :=
+def _root_.Tamalean.Engine.Refutation.Checker.GraphSource.CasesNoLast (g : GraphSource Sig) : Prop :=
   ∀ u ctx cs, g.cases u ctx = some cs → ∀ leaf ∈ cs, NoLast leaf
 
 /-- **The cases of graph sources that keep the invariant with their goals behind them have no last
@@ -146,6 +148,14 @@ theorem PremiseImported.noLast {registry : GRuleRegistry Sig} [RegistryCarrier r
   | last s => exact absurd hd₀ (ht g hg _ _ cs hcs leaf hleaf s)
   | _ => rfl
 
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **A context the checker reaches from a seed without a last position has none**, where the
 cases of the data's graph sources have none (`GraphSource.CasesNoLast`) and the tables of variants
 have their laws (`TableLaws`), over every carrier: one run of the generic theorem
@@ -160,4 +170,4 @@ theorem Reached.noLast {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (noLast_replaces registry) (.of_cats rfl) (noLast_respells registry.theory)
     (fun hp hc => hp.noLast hsrc hc) (holds_noLastInv.mpr h₀))
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Engine.Refutation.Search

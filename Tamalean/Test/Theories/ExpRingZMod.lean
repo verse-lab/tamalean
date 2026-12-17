@@ -1,6 +1,6 @@
 module
 
-import Tamalean.Theories.ExpRing.ZMod
+import Tamalean.Metatheory.Theories.ExpRing.ZMod
 import all Tamalean.Test.Theories.ExpRing
 import Mathlib.FieldTheory.Finite.Basic
 import Mathlib.Tactic.LinearCombination
@@ -27,11 +27,13 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Theories.ExpRingZMod
 
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Theories.ExpRing
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization Tamalean.Metatheory.Theories.ExpRing
+  Tamalean.Engine.Theories.ExpRing
 open Tamalean.Spec.Theories.DHModule.ExpRing
 open Tamalean.Test.Theories.ExpRing (T syms x y add mul zero square not_eqs_of_norm)
-open Tamalean.Theories.DHGroup (gflat)
-open Tamalean.Theories.Xor (xflat)
+open Tamalean.Engine.Theories.DHGroup (gflat)
+open Tamalean.Engine.Theories.Xor (xflat)
 
 section Values
 

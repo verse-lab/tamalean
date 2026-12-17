@@ -47,9 +47,9 @@ The proofs about these definitions are in `ImpossibleChainSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -112,4 +112,4 @@ def impossibleChain (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     ends.any (chainEndUnreachable registry.theory H defs n
       (closeUnderDefs defs n (atomMetas ex)))
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

@@ -1,14 +1,14 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.RedundancyPairing
-public import Tamalean.Core.NonRedundant.TraceSurgery
-public import Tamalean.Core.Proof.Checker.RedundancyPatternsSound
-public import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
-import Tamalean.Core.Proof.Invariants.KnowledgeAtom
-public import Tamalean.Core.Theory.RootHeads
+public import Tamalean.Metatheory.NonRedundant.TraceSurgery
+public import Tamalean.Metatheory.Proof.Checker.RedundancyPatternsSound
+public import Tamalean.Metatheory.Proof.Checker.RedundancyCheckerSound
+import Tamalean.Metatheory.Proof.Invariants.KnowledgeAtom
+public import Tamalean.Metatheory.Theory.RootHeads
 public import Mathlib.Data.List.GetD
-public import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
-import Tamalean.Core.Proof.Sources.Deduction
+public import Tamalean.Metatheory.Proof.Invariants.KnowledgeInvariantSound
+import Tamalean.Metatheory.Proof.Sources.Deduction
 
 /-!
 # Pairing: the proofs
@@ -23,9 +23,11 @@ pattern `illegalCoerce`, and what eager splitting of a transparent head rests on
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
+open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+  Tamalean.Engine.StandardRegistry
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -37,6 +39,14 @@ theorem argPats_eval (args : List Sig.GTerm) :
   intro k h₁ h₂
   simp [argPats, argVal, GTermPattern.eval_metaVar, List.getD_eq_getElem?_getD,
     List.getElem?_eq_getElem h₂]
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+  Tamalean.Engine.StandardRegistry
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace TransparentHead
 
@@ -75,6 +85,14 @@ theorem proj_ne_coerce {i : Nat} (hi : i < h.arity) : h.projs[i] ≠ AttackerRul
   cases this
 
 end TransparentHead
+
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+  Tamalean.Engine.StandardRegistry
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The criterion -/
 
@@ -835,4 +853,4 @@ def pairingStep (Pre : GDetailedTrace Sig → Prop)
 
 end Package
 
-end Tamalean.Core
+end Tamalean.Metatheory

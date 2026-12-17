@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Core.Search.CaseParts
+public import Tamalean.Metatheory.Search.CaseParts
 public import Tamalean.Engine.Proof.Invariants.ExposureCover
-import Tamalean.Core.Search.Invariant.Decompositions
-import Tamalean.Core.Proof.Invariants.ExposureGraphSound
+import Tamalean.Metatheory.Search.Invariant.Decompositions
+import Tamalean.Metatheory.Proof.Invariants.ExposureGraphSound
 
 /-!
 # The exposure analysis keeps the invariant of the completeness statements
@@ -44,10 +44,12 @@ comes too, with the equation of `?0` with its application to new metavariables.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Exposure
+namespace Tamalean.Metatheory.Exposure
+open Tamalean.Engine Tamalean.Engine.Exposure
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -226,4 +228,4 @@ theorem graphSource_keepsInvariant (registry : GRuleRegistry Sig) [RegistryCarri
     exact ⟨_, List.mem_append_left _ (List.mem_append_left _
       (subset_withExploit registry _ _ List.mem_cons_self))⟩
 
-end Tamalean.Core.Exposure
+end Tamalean.Metatheory.Exposure

@@ -1,21 +1,21 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Examples.Minimal.MinimalPSK
 public import Tamalean.Examples.DH.Model
 public import Tamalean.Examples.Xor.Model
 public import Tamalean.Test.Frontend.Builtins
 public import Tamalean.Test.Frontend.GroundEquations
 public import Tamalean.Test.Spthy.DeepDestructors
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Examples.Minimal.MinimalPSK
 meta import Tamalean.Examples.DH.Model
 meta import Tamalean.Examples.Xor.Model
 meta import Tamalean.Test.Frontend.Builtins
 meta import Tamalean.Test.Frontend.GroundEquations
 meta import Tamalean.Test.Spthy.DeepDestructors
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # The registry's evidence
@@ -53,7 +53,8 @@ open Tamalean.Spec
 namespace Tamalean.Test.Checker.RegistryEvidence
 
 open Lean Meta
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 /-- Every fact of a record holds. -/
 def allFacts {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -239,7 +240,7 @@ end Hand
 /-! ## Axioms -/
 
 /--
-info: 'Tamalean.Core.RegistryEvidence.ofSplit_eq_ofChecks' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Engine.RegistryEvidence.ofSplit_eq_ofChecks' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms RegistryEvidence.ofSplit_eq_ofChecks

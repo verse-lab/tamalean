@@ -1,23 +1,23 @@
 module
 
-public import Tamalean.Theories.DHModule.RTheory
-import Tamalean.Core.Normalized.ModuloTheorySound
-public import Tamalean.Core.Theory.RTheorySound
-public import Tamalean.Core.Theory.TableArgs
+public import Tamalean.Metatheory.Theories.DHModule.RTheory
+import Tamalean.Metatheory.Normalized.ModuloTheorySound
+public import Tamalean.Metatheory.Theory.RTheorySound
+public import Tamalean.Metatheory.Theory.TableArgs
 public import Tamalean.Engine.Normalized.LawfulCarrier
-import Tamalean.Core.Theory.NormalizationSpecSound
-import Tamalean.Theories.DHMonoid.NormalizeSpec
+import Tamalean.Metatheory.Theory.NormalizationSpecSound
+import Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
 public import Mathlib.Data.Finset.Basic
 
 public section
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Spec
 
 /-!
 # The carrier of the module
 
-`Tamalean.Theories.DHModule.theory Sig syms` is the engine's rewrite-modulo-AC carrier
+`Tamalean.Metatheory.Theories.DHModule.theory Sig syms` is the engine's rewrite-modulo-AC carrier
 `GTheory.ofRTheory` at `rtheory syms`: exponentiation over the commutative ring of exponents, and
 the product of group elements `gmult` (`Engine/Theory/DHModuleNormalize.lean`).
 
@@ -32,10 +32,11 @@ the model's destructor and ground equations on it (`RTheory.withDestructors`, wi
 `rtheory_composable`).
 -/
 
-namespace Tamalean.Theories.DHModule
+namespace Tamalean.Metatheory.Theories.DHModule
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHModule
 
 open Tamalean.Spec.Theories.DHModule
-open Tamalean.Core.Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -101,4 +102,4 @@ theorem lawfulCarrier (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   .ofCarrier registry _ hth (by rw [heq]; exact theory_isNormalizingFor syms)
     (fun _ => rfl) (fun _ => rfl)
 
-end Tamalean.Theories.DHModule
+end Tamalean.Metatheory.Theories.DHModule

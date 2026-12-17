@@ -2,10 +2,10 @@ module
 
 public import Tamalean.Engine.Proof.Sources.GraphSources
 public import Tamalean.Engine.Search.Reachable
-import Tamalean.Core.Proof.Checker.RenameSound
-import Tamalean.Core.Proof.Constraints.ExpandSound
-import Tamalean.Core.Normalized.ConstraintNormalSound
-import Tamalean.Core.Normalized.NodeSound
+import Tamalean.Metatheory.Proof.Checker.RenameSound
+import Tamalean.Metatheory.Proof.Constraints.ExpandSound
+import Tamalean.Metatheory.Normalized.ConstraintNormalSound
+import Tamalean.Metatheory.Normalized.NodeSound
 
 /-!
 # The names of a graph source's case at a use
@@ -40,16 +40,17 @@ apart from the constraint system so, before it unifies the source's goal with th
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Free metavariables in normal form -/
 
 /-- **A free metavariable of a formula in normal form is one of the formula.** -/
-theorem _root_.Tamalean.Core.NNFFormula.mem_freeTermMetas_toNormal (T : GTheory Sig) :
+theorem _root_.Tamalean.Engine.NNFFormula.mem_freeTermMetas_toNormal (T : GTheory Sig) :
     ∀ (φ : NNFFormula Sig) (bound : List TermMetaId) {m : TermMetaId},
       m ∈ (φ.toNormal T bound).freeTermMetas → m ∈ φ.freeTermMetas
   | .tt, _, _, h => h
@@ -78,6 +79,13 @@ theorem freeMetas_toNormal_of_not_formula (T : GTheory Sig) {c : Constraint Sig}
   · cases c <;> first | exact absurd rfl (hf _) | exact absurd rfl (hs _) | rfl
   · cases c <;> first | exact absurd rfl (hf _) | exact absurd rfl (hs _) | rfl
 
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **A free metavariable of a constraint in normal form is one of the constraint.** -/
 theorem Constraint.mem_freeMetas_toNormal (T : GTheory Sig) {c : Constraint Sig} {m : TermMetaId}
     (h : m ∈ (c.toNormal T).freeMetas) : m ∈ c.freeMetas := by
@@ -91,6 +99,13 @@ theorem Constraint.mem_freeMetas_toNormal (T : GTheory Sig) {c : Constraint Sig}
       rw [freeMetas_toNormal_of_not_formula T (fun _ h => by cases h) (fun _ h => by cases h)]
         at h
       exact Constraint.mem_termMetas_toNormal T h
+
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Free metavariables of a renamed constraint -/
 
@@ -130,7 +145,7 @@ private theorem mem_actionMetas_subst_of_mem (σ : TermMetaId → Sig.GTermPatte
 /-- **A free metavariable of a substituted formula is one of what the substitution puts for a free
 metavariable of the formula**: a binder is substituted by itself under its scope (`shadowT`), and
 a variable a binder captures is no longer free. -/
-theorem _root_.Tamalean.Core.NNFFormula.mem_freeTermMetas_subst :
+theorem _root_.Tamalean.Engine.NNFFormula.mem_freeTermMetas_subst :
     ∀ (φ : NNFFormula Sig) (σ : TermMetaId → Sig.GTermPattern)
       (ρ : TimeMetaId → TimeMetaId) {m : TermMetaId}, m ∈ (φ.subst σ ρ).freeTermMetas →
         ∃ y ∈ φ.freeTermMetas, m ∈ (σ y).metas
@@ -176,7 +191,7 @@ theorem _root_.Tamalean.Core.NNFFormula.mem_freeTermMetas_subst :
 
 /-- **What a capture-free substitution puts for a free metavariable of a formula is free in the
 instance** (`NNFFormula.captureFree`): no binder of the formula binds it there. -/
-theorem _root_.Tamalean.Core.NNFFormula.mem_freeTermMetas_subst_of_captureFree :
+theorem _root_.Tamalean.Engine.NNFFormula.mem_freeTermMetas_subst_of_captureFree :
     ∀ (φ : NNFFormula Sig) {σ : TermMetaId → Sig.GTermPattern} {ρ : TimeMetaId → TimeMetaId}
       {m y : TermMetaId}, φ.captureFree σ ρ = true → m ∈ φ.freeTermMetas → y ∈ (σ m).metas →
         y ∈ (φ.subst σ ρ).freeTermMetas
@@ -223,6 +238,13 @@ theorem _root_.Tamalean.Core.NNFFormula.mem_freeTermMetas_subst_of_captureFree :
       simp only [NNFFormula.freeTermMetas] at hm
       simp only [NNFFormula.subst, NNFFormula.freeTermMetas]
       exact mem_freeTermMetas_subst_of_captureFree b hc.2 hm hy
+
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A free metavariable of a renamed constraint is one of what the renaming puts for a free
 metavariable of the constraint.** -/
@@ -398,4 +420,4 @@ theorem caseAt_freeMetas_of_goalAt {registry : GRuleRegistry Sig} [RegistryCarri
 
 end GraphSource
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

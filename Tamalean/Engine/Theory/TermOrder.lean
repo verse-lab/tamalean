@@ -32,9 +32,9 @@ The proofs about these definitions are in `TermOrderSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.TermOrder
+namespace Tamalean.Engine.TermOrder
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {TSig : GTermSignature}
 
@@ -72,4 +72,4 @@ end
 /-- `a ≤ b` for the structural order. -/
 def le (a b : GTerm TSig) : Bool := cmp a b != .gt
 
-end Tamalean.Core.TermOrder
+end Tamalean.Engine.TermOrder

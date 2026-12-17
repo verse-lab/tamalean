@@ -29,8 +29,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Examples.Native.Minimal
 
-open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK Tamalean.Examples.Minimal.Pattern
-  Tamalean.Core.Refutation.Interactive
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.Minimal.MinimalPSK
+  Tamalean.Examples.Minimal.Pattern Tamalean.Engine.Refutation.Interactive
 open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty)
 
 set_option tamalean.check "native" in

@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Core.Normalized.Semantics
+public import Tamalean.Metatheory.Normalized.Semantics
 
 /-!
 # Backward reasoning over traces
@@ -24,7 +24,8 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -256,6 +257,12 @@ theorem actionAtIdx_origin {registry : GRuleRegistry Sig} [RegistryCarrier regis
   obtain ⟨s₁, s₂, hpre, ht⟩ := hsteps.decompose hi
   exact ⟨hi, hmem, ht.rule_mem, ht.side, s₁, hpre, ht.premise_avail⟩
 
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- Every step (by index) of a valid trace fired a registered rule. -/
 theorem GRuleRegistry.rule_mem_of_traces {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {dt : GDetailedTrace Sig} (h : registry.DetailedTraces dt) {k : Nat} (hk : k < dt.length) :
@@ -272,6 +279,12 @@ theorem GRuleRegistry.rule_mem_of_mem {registry : GRuleRegistry Sig} [RegistryCa
   obtain ⟨k, hk, hke⟩ := List.mem_iff_getElem.mp hra
   exact hke ▸ registry.rule_mem_of_traces htr hk
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- A fact the step at `j` concluded is available after the first `j + 1` steps. -/
 theorem avail_after {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {dt : GDetailedTrace Sig}
@@ -283,4 +296,4 @@ theorem avail_after {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   rw [List.take_add_one, List.getElem?_eq_getElem hj, Option.toList_some]
   exact GSteps.ext hpre0 htrans
 
-end Tamalean.Core
+end Tamalean.Metatheory

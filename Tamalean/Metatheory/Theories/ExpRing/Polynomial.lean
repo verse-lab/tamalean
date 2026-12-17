@@ -1,17 +1,17 @@
 module
 
-public import Tamalean.Theories.ExpRing.Steps
+public import Tamalean.Metatheory.Theories.ExpRing.Steps
 public import Mathlib.Algebra.MvPolynomial.CommRing
 public import Mathlib.Data.Finsupp.Multiset
 import Mathlib.Algebra.BigOperators.Ring.List
 import Mathlib.Tactic.Ring
-import Tamalean.Core.Theory.NormalizationSpecSound
-import Tamalean.Core.Theory.BagCountSound
-import Tamalean.Theories.DHMonoid.NormalizeSpec
+import Tamalean.Metatheory.Theory.NormalizationSpecSound
+import Tamalean.Metatheory.Theory.BagCountSound
+import Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
 
 @[expose] public section
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Spec
 
 /-!
@@ -38,16 +38,19 @@ The normal forms of the exponent ring, read as integer polynomials, and the cond
 Importing this module puts Mathlib's notation for `MvPolynomial` and what it imports in scope, and
 among it the token `~r` (`List.IsRotated`), which breaks a fresh name `~r…` in the embedded
 Tamarin syntax.  So the modules that every model imports, `NormalizeSpec.lean` and the root
-`Tamalean.Theories`, import this one privately, which keeps its notation out of their importers.
+`Tamalean.Metatheory.Theories`, import this one privately, which keeps its notation out of their importers.
 -/
 
-namespace Tamalean.Theories.ExpRing
+namespace Tamalean.Metatheory.Theories.ExpRing
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.ExpRing
 
 open Tamalean.Spec.Theories.DHModule.ExpRing
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
-open Tamalean.Theories.Xor (xflat)
-open Tamalean.Theories.DHGroup (SBag gadd gflat gmul ginv nfPair cancelCommon gcoef InBag)
-open Tamalean.Theories.DHMonoid (mulN)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.Xor (xflat)
+open Tamalean.Engine.Theories.DHGroup (SBag gadd gflat gmul ginv nfPair cancelCommon)
+open Tamalean.Metatheory.Theories.DHGroup (gcoef InBag)
+open Tamalean.Engine.Theories.DHMonoid (mulN)
 open MvPolynomial
 
 variable {TSig : GTermSignature}
@@ -297,4 +300,4 @@ theorem eqs_iff_den (s t : GTerm TSig) :
 
 end Faithful
 
-end Tamalean.Theories.ExpRing
+end Tamalean.Metatheory.Theories.ExpRing

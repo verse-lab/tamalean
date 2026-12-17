@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Core.Proof.Checker.RedundancyProductSplit
+public import Tamalean.Metatheory.Proof.Checker.RedundancyProductSplit
 
 /-!
 # Forbidden deconstructions: the criterion and its elimination
@@ -33,7 +33,8 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -244,4 +245,4 @@ theorem Builtin.evidence_sound (registry : GRuleRegistry Sig) [RegistryCarrier r
     (fun g hg => (h.constructionNormal_sound g hg).weaken hn)
     (fun g hg => (h.constructionNormalAC_sound g hg).weaken hn)
 
-end Tamalean.Core
+end Tamalean.Metatheory

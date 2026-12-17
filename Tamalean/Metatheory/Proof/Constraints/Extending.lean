@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core.Proof.Constraints.ExpandSound
-public import Tamalean.Core.Proof.Constraints.ConstraintSound
-import Tamalean.Core.Normalized.ConstraintNormalSound
+public import Tamalean.Metatheory.Proof.Constraints.ExpandSound
+public import Tamalean.Metatheory.Proof.Constraints.ConstraintSound
+import Tamalean.Metatheory.Normalized.ConstraintNormalSound
 
 /-!
 # Extending a valuation above a context's supply
@@ -31,9 +31,10 @@ corollary: a case in the extending form is realized (`CaseExtends.realized`,
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
@@ -55,6 +56,14 @@ theorem ctxTermCeil_le_of {ctx : Ctx Sig} {b : Nat}
     exact h c hc m hm
 
 /-! ## A supply that bounds a context -/
+
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- A supply above every metavariable and every slot of a context bounds it. -/
 theorem Supply.Bounds.of_lt {next : Supply} {ctx : Ctx Sig}
@@ -79,6 +88,14 @@ theorem Supply.Bounds.slot_lt_expand {next : Supply} {ctx : Ctx Sig} (hnext : ne
     s.val < next.slot :=
   Nat.lt_of_lt_of_le (slot_lt_ctxSlotCeil_expand hc hs) hnext.2
 
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-- **A constraint of the context holds under valuations that agree below its supply.** -/
 theorem holds_of_agree {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {dt : GDetailedTrace Sig}
@@ -92,6 +109,14 @@ theorem holds_of_agree {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     ((Constraint.holds_congr_iv registry dt tv c fun x hx => hiv x (hnext.slot_lt hc hx)).mpr h)
 
 /-! ## What a case adds -/
+
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- **Over a carrier whose constructors have no equations, a case adds the constraints as
 given.** -/
@@ -136,6 +161,14 @@ theorem Supply.case_holds_ctx {registry : GRuleRegistry Sig} [RegistryCarrier re
     {next : Supply} {new ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     (h : ∀ x ∈ (next.case registry.theory new ctx).2, x.holds registry dt tv iv π) :
     ∀ c ∈ ctx, c.holds registry dt tv iv π := fun c hc => h c (List.mem_append_right _ hc)
+
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## A case in the extending form -/
 
@@ -304,4 +337,4 @@ theorem set_next_agree (next : Supply) (iv : TimeValuation) (j : Nat) :
     exact Nat.lt_irrefl _ hx
   simp [TimeValuation.set, hne]
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

@@ -1,13 +1,13 @@
 module
 
-public import Tamalean.Theories.DHGroup.FreshNames
+public import Tamalean.Metatheory.Theories.DHGroup.FreshNames
 public import Tamalean.Examples.DH.Model
 public import Tamalean.Test.Spthy.DHExponent
-meta import Tamalean.Theories.DHGroup.FreshNames
+meta import Tamalean.Metatheory.Theories.DHGroup.FreshNames
 meta import Tamalean.Examples.DH.Model
 meta import Tamalean.Test.Spthy.DHExponent
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Fresh names under Diffie–Hellman, end to end
@@ -53,8 +53,10 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Redundancy.DeductionFresh
 
-open Tamalean.Core Tamalean.Core.Frontend Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Theories.DHGroup
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Frontend Tamalean.Metatheory.Refutation
+  Tamalean.Engine.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Theories.DHGroup Tamalean.Engine.Theories.DHGroup
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
 def vals {S : GProtocolSignature} [Destructors S.toGTermSignature] (ts : List S.GTerm) : S.TermValuation :=
@@ -100,9 +102,9 @@ example (dt : GDetailedTrace S) :
         pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
         MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt ∧
         DeconstructionFirst transparent registry.theory.argwise dt ∧ freshNamesCriterion dt ∧
-        GroupSplit.criterion (Tamalean.Theories.DHGroup.splitGroups registry theorySymbols) dt ∧
+        GroupSplit.criterion (Tamalean.Metatheory.Theories.DHGroup.splitGroups registry theorySymbols) dt ∧
         ForbiddenDeconstruction.criterion
-          (Tamalean.Theories.DHGroup.forbiddenExp theorySymbols registryNormalDeduction.tests.inT)
+          (Tamalean.Metatheory.Theories.DHGroup.forbiddenExp theorySymbols registryNormalDeduction.tests.inT)
           dt :=
   Builtin.nonRedundant_iff
 
@@ -382,37 +384,37 @@ example :
 
 -- Lean's axioms only.
 run_meta do
-  for thm in [``Tamalean.Core.DeductionOrder.answer_spec,
-      ``Tamalean.Core.DeductionOrder.Grows.ofConstruction,
-      ``Tamalean.Core.DeductionOrder.constructKU_step_facts,
-      ``Tamalean.Core.DeductionOrder.kuFromKD_spec,
-      ``Tamalean.Core.DeductionOrder.Requirements.simulate_spec,
-      ``Tamalean.Core.DeductionOrder.Requirements.eliminate_freshNames,
-      ``Tamalean.Core.DeductionOrder.freshStep,
-      ``Tamalean.Core.Builtin.criteria,
-      ``Tamalean.Core.Builtin.evidence_sound,
-      ``Tamalean.Core.FreshNames.Construction.reachable,
-      ``Tamalean.Core.FreshNames.Requirements.reachable,
-      ``Tamalean.Core.DeductionOrder.kdHasFreshName_iff,
-      ``Tamalean.Core.DeductionOrder.freshFreeKD?_eq_none,
-      ``Tamalean.Core.DeductionOrder.freshFreeKD?_eq_some,
-      ``Tamalean.Core.DeductionOrder.Kept.kd_freshFree,
-      ``Tamalean.Core.DeductionOrder.FreshRequirements.facts,
-      ``Tamalean.Core.DeductionOrder.Requirements.eliminate_kept,
-      ``Tamalean.Core.Builtin.nonRedundant_iff,
-      ``Tamalean.Core.constructKU_runs, ``Tamalean.Core.kdFresh,
-      ``Tamalean.Theories.DHGroup.DHCarrier.normalApp_of_normal,
-      ``Tamalean.Theories.DHGroup.DHCarrier.den_of_normal,
-      ``Tamalean.Theories.DHGroup.DHCarrier.expNormal_of_normal,
-      ``Tamalean.Theories.DHGroup.DHCarrier.invNormal_of_normal,
-      ``Tamalean.Theories.DHGroup.DHCarrier.multNormal_of_normal,
-      ``Tamalean.Theories.DHGroup.gNF_closed, ``Tamalean.Theories.DHGroup.top_constructible,
-      ``Tamalean.Theories.DHGroup.top_freshFree,
-      ``Tamalean.Theories.DHGroup.DeductionRequirements.canonical,
-      ``Tamalean.Theories.DHGroup.top_closed,
-      ``Tamalean.Theories.DHGroup.constructionLaws_withDestructors,
-      ``Tamalean.Theories.DHGroup.DeductionRequirements.orderClosure,
-      ``Tamalean.Theories.DHGroup.DeductionRequirements.freshOrder,
+  for thm in [``Tamalean.Metatheory.DeductionOrder.answer_spec,
+      ``Tamalean.Metatheory.DeductionOrder.Grows.ofConstruction,
+      ``Tamalean.Metatheory.DeductionOrder.constructKU_step_facts,
+      ``Tamalean.Metatheory.DeductionOrder.kuFromKD_spec,
+      ``Tamalean.Metatheory.DeductionOrder.Requirements.simulate_spec,
+      ``Tamalean.Metatheory.DeductionOrder.Requirements.eliminate_freshNames,
+      ``Tamalean.Metatheory.DeductionOrder.freshStep,
+      ``Tamalean.Metatheory.Builtin.criteria,
+      ``Tamalean.Metatheory.Builtin.evidence_sound,
+      ``Tamalean.Metatheory.FreshNames.Construction.reachable,
+      ``Tamalean.Metatheory.FreshNames.Requirements.reachable,
+      ``Tamalean.Metatheory.DeductionOrder.kdHasFreshName_iff,
+      ``Tamalean.Metatheory.DeductionOrder.freshFreeKD?_eq_none,
+      ``Tamalean.Metatheory.DeductionOrder.freshFreeKD?_eq_some,
+      ``Tamalean.Metatheory.DeductionOrder.Kept.kd_freshFree,
+      ``Tamalean.Metatheory.DeductionOrder.FreshRequirements.facts,
+      ``Tamalean.Metatheory.DeductionOrder.Requirements.eliminate_kept,
+      ``Tamalean.Metatheory.Builtin.nonRedundant_iff,
+      ``Tamalean.Metatheory.constructKU_runs, ``Tamalean.Metatheory.kdFresh,
+      ``Tamalean.Metatheory.Theories.DHGroup.DHCarrier.normalApp_of_normal,
+      ``Tamalean.Metatheory.Theories.DHGroup.DHCarrier.den_of_normal,
+      ``Tamalean.Metatheory.Theories.DHGroup.DHCarrier.expNormal_of_normal,
+      ``Tamalean.Metatheory.Theories.DHGroup.DHCarrier.invNormal_of_normal,
+      ``Tamalean.Metatheory.Theories.DHGroup.DHCarrier.multNormal_of_normal,
+      ``Tamalean.Metatheory.Theories.DHGroup.gNF_closed, ``Tamalean.Metatheory.Theories.DHGroup.top_constructible,
+      ``Tamalean.Metatheory.Theories.DHGroup.top_freshFree,
+      ``Tamalean.Metatheory.Theories.DHGroup.DeductionRequirements.canonical,
+      ``Tamalean.Metatheory.Theories.DHGroup.top_closed,
+      ``Tamalean.Metatheory.Theories.DHGroup.constructionLaws_withDestructors,
+      ``Tamalean.Metatheory.Theories.DHGroup.DeductionRequirements.orderClosure,
+      ``Tamalean.Metatheory.Theories.DHGroup.DeductionRequirements.freshOrder,
       ``DhFresh.registryDeductionFresh, ``DhRepeat.registryDeductionFresh,
       ``Tamalean.Examples.DH.Dh.registryDeductionFresh,
       ``Tamalean.Test.Spthy.DHExponent.registryDeductionFresh,

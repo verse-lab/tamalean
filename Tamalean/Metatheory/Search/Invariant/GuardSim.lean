@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Search.Reachable
-import Tamalean.Core.Proof.Constraints.ExpandSound
+import Tamalean.Metatheory.Proof.Constraints.ExpandSound
 public import Mathlib.Data.Finset.Basic
 
 /-!
@@ -20,9 +20,11 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature}
 
@@ -627,14 +629,16 @@ theorem Sim.universalsDecided_eq {E : List TermMetaId} {T : List TimeMetaId}
       intro f
       simp only [universalsDecided, ih, (Sim.allT i hb).universalDecided_eq]
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search
 
 /-! ## Every binder of a guarded universal is in a guard -/
 
-namespace Tamalean.Core.Refutation.SolvedForm
+namespace Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.SolvedForm
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
 
 variable {Sig : GProtocolSignature}
 
@@ -792,4 +796,4 @@ theorem binders_of_guardedOf {φ : NNFFormula Sig} {g : Guarded Sig} (h : guarde
       · cases hdp
     · cases hdp
 
-end Tamalean.Core.Refutation.SolvedForm
+end Tamalean.Metatheory.Refutation.SolvedForm

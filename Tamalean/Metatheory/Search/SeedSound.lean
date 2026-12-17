@@ -1,9 +1,9 @@
 module
 
 public import Tamalean.Engine.Search.Seed
-import Tamalean.Core.Proof.Checker.InstantiateSound
-public import Tamalean.Core.NonRedundant.Redundancy
-import Tamalean.Core.Normalized.NodeSound
+import Tamalean.Metatheory.Proof.Checker.InstantiateSound
+public import Tamalean.Metatheory.NonRedundant.Redundancy
+import Tamalean.Metatheory.Normalized.NodeSound
 
 /-!
 # The seed of a lemma: the proofs
@@ -14,7 +14,7 @@ closed `φ` is false exactly where some valuation realizes the seed (`seedOf_spe
 refutation of the seed proves the lemma, over non-redundant traces
 (`holdsNonRedundant_of_seedOf`) and over every trace (`holds_of_seedOf`), which is how the tactic
 enters a goal (`enterSeed`); and a trace that realizes the seed violates the lemma, which is what
-the statements about where `certify`'s search ends need (`Tamalean/Core/Search/Completeness.lean`).
+the statements about where `certify`'s search ends need (`Tamalean/Metatheory/Search/Completeness.lean`).
 
 The proof follows `seedOf`:
 
@@ -32,9 +32,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Seed
+namespace Tamalean.Metatheory.Refutation.Seed
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Seed
 
-open Tamalean.Core Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -162,23 +163,23 @@ theorem reflectFormula_evalT (T : GTheory Sig) (dt : GDetailedTrace Sig) (ψ : T
       (∀ x ∈ freeMetas ψ, ∃ q, σ.lookup x = some q ∧ (∀ z ∈ q.metas, z.val < m) ∧
         T.normTerm (q.eval tv) = T.normTerm (tv' x)) →
       (∀ i ∈ freeTimes ψ, ∃ s, ρ.lookup i = some s ∧ s.val < n ∧ iv s = iv' i) →
-      ((reflectFormula σ ρ m n ψ).evalT T dt tv iv ↔ ψ.evalT T dt tv' iv') := by
+      ((Seed.reflectFormula σ ρ m n ψ).evalT T dt tv iv ↔ ψ.evalT T dt tv' iv') := by
   induction ψ with
   | tt | ff => intros; exact Iff.rfl
   | action A i =>
       intro σ ρ m n tv tv' iv iv' hσ hρ
       obtain ⟨s, hs, -, hv⟩ := hρ i (by simp [freeTimes])
-      simp only [reflectFormula, TraceFormula.evalT, slotOf, hs, Option.getD_some, hv]
+      simp only [Seed.reflectFormula, TraceFormula.evalT, slotOf, hs, Option.getD_some, hv]
       rw [renameAction_evalT T A fun x hx => by
         obtain ⟨q, hq, -, he⟩ := hσ x (by simpa [freeMetas] using hx); exact ⟨q, hq, he⟩]
   | tLt i j | tEq i j =>
       intro σ ρ m n tv tv' iv iv' hσ hρ
       obtain ⟨s, hs, -, hv⟩ := hρ i (by simp [freeTimes])
       obtain ⟨s', hs', -, hv'⟩ := hρ j (by simp [freeTimes])
-      simp only [reflectFormula, TraceFormula.evalT, slotOf, hs, hs', Option.getD_some, hv, hv']
+      simp only [Seed.reflectFormula, TraceFormula.evalT, slotOf, hs, hs', Option.getD_some, hv, hv']
   | mEq a b =>
       intro σ ρ m n tv tv' iv iv' hσ hρ
-      simp only [reflectFormula, TraceFormula.evalT, GTheory.TermEq]
+      simp only [Seed.reflectFormula, TraceFormula.evalT, GTheory.TermEq]
       rw [normTerm_renamePat T a fun x hx => by
           obtain ⟨q, hq, -, he⟩ := hσ x (by simp [freeMetas, hx]); exact ⟨q, hq, he⟩,
         normTerm_renamePat T b fun x hx => by
@@ -198,7 +199,7 @@ theorem reflectFormula_evalT (T : GTheory Sig) (dt : GDetailedTrace Sig) (ψ : T
         | exact imp_congr ha hb
   | allM sort x b ih | exM sort x b ih =>
       intro σ ρ m n tv tv' iv iv' hσ hρ
-      have key : ∀ t, (reflectFormula ((x, .metaVar ⟨m⟩) :: σ) ρ (m + 1) n b).evalT T dt
+      have key : ∀ t, (Seed.reflectFormula ((x, .metaVar ⟨m⟩) :: σ) ρ (m + 1) n b).evalT T dt
           (tv.set ⟨m⟩ (T.normTerm t)) iv ↔ b.evalT T dt (tv'.set x (T.normTerm t)) iv' := by
         intro t
         refine ih _ ρ (m + 1) n _ _ iv iv' (fun y hy => ?_) hρ
@@ -223,7 +224,7 @@ theorem reflectFormula_evalT (T : GTheory Sig) (dt : GDetailedTrace Sig) (ψ : T
         | exact exists_congr fun t => and_congr_right fun _ => key t
   | allT i b ih | exT i b ih =>
       intro σ ρ m n tv tv' iv iv' hσ hρ
-      have key : ∀ k, (reflectFormula σ ((i, ⟨n⟩) :: ρ) m (n + 1) b).evalT T dt tv
+      have key : ∀ k, (Seed.reflectFormula σ ((i, ⟨n⟩) :: ρ) m (n + 1) b).evalT T dt tv
           (iv.set ⟨n⟩ k) ↔ b.evalT T dt tv' (iv'.set i k) := by
         intro k
         refine ih σ _ m (n + 1) tv tv' _ _ hσ fun j hj => ?_
@@ -809,9 +810,9 @@ theorem seedOfParts_spec {registry : GRuleRegistry Sig} [RegistryCarrier registr
   have hseed : seedOfParts bs hyp conseq =
       obs.map (fun o => Constraint.observed (renameAction σ o.1)
           (slotAt al slots (lastPos ts o.2))) ++
-        others.map (fun c => .formula (canonTEqAll ((reflectFormula σ ρ xs.length slots.length
+        others.map (fun c => .formula (canonTEqAll ((Seed.reflectFormula σ ρ xs.length slots.length
           c).toNNF true))) ++
-        [.formula ((reflectFormula σ ρ xs.length slots.length conseq).toNNF false)] := rfl
+        [.formula ((Seed.reflectFormula σ ρ xs.length slots.length conseq).toNNF false)] := rfl
   obtain ⟨g, -, hcs, -, hout, hval⟩ :=
     solveTimeEqs_fold (Sig := Sig) ts obsPos rest ([], []) (goodSubst_nil _)
   -- a conjunct's free variables are the prefix's
@@ -826,7 +827,7 @@ theorem seedOfParts_spec {registry : GRuleRegistry Sig} [RegistryCarrier registr
       (∀ p < ts.length, applySubst al p ∈ slots → iv (slotAt al slots p) = vt p) →
       ∀ c : TraceFormula Sig, (∀ x ∈ freeMetas c, x ∈ xs) → (∀ i ∈ freeTimes c, i ∈ ts) →
         (∀ i ∈ freeTimes c, applySubst al (lastPos ts i) ∈ slots) →
-        ((reflectFormula σ ρ xs.length slots.length c).evalT T dt tv iv ↔
+        ((Seed.reflectFormula σ ρ xs.length slots.length c).evalT T dt tv iv ↔
           c.evalT T dt (tvAfter T bs vm (TraceFormula.dummyTV Sig))
             (ivAfter bs vt TraceFormula.dummyIV)) := by
     intro tv iv vm vt hm ht c hcm hct hcs'
@@ -862,13 +863,13 @@ theorem seedOfParts_spec {registry : GRuleRegistry Sig} [RegistryCarrier registr
         subst hco; exact hc
     | _ => simp [observation?] at hco
   have hobsC : ∀ o ∈ obs, Constraint.observed (renameAction σ o.1)
-      (slotAt al slots (lastPos ts o.2)) = .formula ((reflectFormula σ ρ xs.length slots.length
+      (slotAt al slots (lastPos ts o.2)) = .formula ((Seed.reflectFormula σ ρ xs.length slots.length
         (.action o.1 o.2)).toNNF true) := by
     intro o ho
     have hi : o.2 ∈ ts := hTc _ (hobs o ho) o.2 (by simp [freeTimes])
     have hl : ρ.lookup o.2 = some (slotAt al slots (lastPos ts o.2)) :=
       lookup_map_mem (fun i => slotAt al slots (lastPos ts i)) hi
-    simp only [reflectFormula, slotOf, hl, Option.getD_some, TraceFormula.toNNF,
+    simp only [Seed.reflectFormula, slotOf, hl, Option.getD_some, TraceFormula.toNNF,
       Constraint.observed]
   have hobsSlot : ∀ o ∈ obs, ∀ i ∈ freeTimes (TraceFormula.action o.1 o.2 : TraceFormula Sig),
       applySubst al (lastPos ts i) ∈ slots := by
@@ -952,7 +953,7 @@ theorem seedOfParts_spec {registry : GRuleRegistry Sig} [RegistryCarrier registr
           rename tv iv vm vt (fun _ => rfl) ht _ (hMc _ hc) (hTc _ hc) (hobsSlot o ho)] at this
       · have := hall _ (List.mem_append_left _ (List.mem_append_right _
           (List.mem_map_of_mem (f := fun c => Constraint.formula (canonTEqAll
-            ((reflectFormula σ ρ xs.length slots.length c).toNNF true))) hd)))
+            ((Seed.reflectFormula σ ρ xs.length slots.length c).toNNF true))) hd)))
         simp only [Constraint.holds] at this
         rwa [canonTEqAll_evalT, toNNF_true_evalT,
           rename tv iv vm vt (fun _ => rfl) ht _ (hMc _ hc) (hTc _ hc)
@@ -1044,4 +1045,4 @@ theorem holds_of_seedOf {registry : GRuleRegistry Sig} [RegistryCarrier registry
     φ.Holds registry := fun dt htr hfu =>
   Classical.byContradiction fun hne => h dt htr hfu ((seedOf_spec hc htr).mp hne)
 
-end Tamalean.Core.Refutation.Seed
+end Tamalean.Metatheory.Refutation.Seed

@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Theory.FreshSubst
-import Tamalean.Core.Theory.NormalizationSpecSound
+import Tamalean.Metatheory.Theory.NormalizationSpecSound
 public import Tamalean.Engine.Theory.NormalizationSpec
 
 /-!
@@ -17,7 +17,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {TSig : GTermSignature}
 
 namespace GTerm
@@ -182,11 +182,18 @@ end GTermPattern
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {TSig : GTermSignature}
 
 /-! ## The atoms of an open term -/
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {TSig : GTermSignature}
 
 namespace OpenAtom
 
@@ -210,11 +217,11 @@ theorem toNat_injective {a b : OpenAtom} (h : a.toNat = b.toNat) : a = b := by
 
 end OpenAtom
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {TSig : GTermSignature}
 
 namespace GTermPattern
@@ -323,15 +330,17 @@ end GTermPattern
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {TSig : GTermSignature}
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core Tamalean.Core.Normalization
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization
 variable {TSig : GTermSignature}
 
 /-- **Equality modulo `E` is closed under replacing fresh atoms** that `E` does not
@@ -360,10 +369,11 @@ theorem EquationalEq.substFresh {E : Equations TSig} (hE : Equations.freshFree E
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
-
+namespace Tamalean.Engine
+open Tamalean.Metatheory
 variable {TSig : GTermSignature}
 namespace Normalization
+open Tamalean.Metatheory.Normalization
 
 /-- A faithful normalizer for fresh-free equations satisfies the law. -/
 theorem IsNormalizingFor.freshSubstStable {E : Equations TSig} {N : GTerm TSig → GTerm TSig}
@@ -371,11 +381,12 @@ theorem IsNormalizingFor.freshSubstStable {E : Equations TSig} {N : GTerm TSig �
   fun σ s t hst => (h _ _).mp (EquationalEq.substFresh hE σ ((h s t).mpr hst))
 
 end Normalization
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core Tamalean.Core.Normalization
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization
 variable {TSig : GTermSignature}
 
 theorem Equations.freshFree_append (E E' : Equations TSig) :

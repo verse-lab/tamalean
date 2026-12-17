@@ -1,7 +1,7 @@
 module
 
-import Tamalean.Core.Search.Invariant.Decompositions
-public import Tamalean.Core.Search.Invariant.Pieces
+import Tamalean.Metatheory.Search.Invariant.Decompositions
+public import Tamalean.Metatheory.Search.Invariant.Pieces
 
 /-!
 # Every chain of a context the checker reaches starts at a step that concludes a `KD`
@@ -28,14 +28,16 @@ rewrites keep a chain and a node's rule (`LocalInv.Rewrites.of_shape`).
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Renaming makes a chain of a chain, at the renamed slots, and no other constraint one. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.rename_eq_chain
+theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.rename_eq_chain
     {σ : TermMetaId → Sig.GTermPattern} {ρ : TimeMetaId → TimeMetaId} {c : Constraint Sig}
     {s : TimeMetaId} {k : Nat} {u : TimeMetaId} {l : Nat} (h : c.rename σ ρ = .chain s k u l) :
     ∃ s₀ u₀, c = .chain s₀ k u₀ l ∧ ρ s₀ = s ∧ ρ u₀ = u := by
@@ -152,4 +154,4 @@ theorem chainStarts_replaces (registry : GRuleRegistry Sig) [RegistryCarrier reg
     obtain ⟨n, hn, hr⟩ := h s k t l hc
     exact ⟨n, hk _ hn (by simp [Constraint.cat]) (by simp [Constraint.cat]), hr⟩
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

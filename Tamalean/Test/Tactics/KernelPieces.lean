@@ -33,7 +33,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Tactics.KernelPieces
 
-open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.Minimal.MinimalPSK
 open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty)
 
 set_option tamalean.kernelPieceNodes 8

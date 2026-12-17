@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
@@ -32,7 +32,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Spthy.Restrictions
 
-open Tamalean.Core Tamalean.Core.Refutation.Interactive
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Refutation.Interactive
 
 /--
 info: spthy/restrictions.spthy:27:1: tamarin_theory_file: `axiom` is Tamarin's retired spelling of `restriction`, read as one (Tamarin warns about it)

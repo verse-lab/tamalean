@@ -1,14 +1,14 @@
 module
 
-public import Tamalean.Core.Theory.TheorySound
-import Tamalean.Core.Normalized.ModuloTheorySound
-import Tamalean.Core.Theory.ACNormalizeSpec
+public import Tamalean.Metatheory.Theory.TheorySound
+import Tamalean.Metatheory.Normalized.ModuloTheorySound
+import Tamalean.Metatheory.Theory.ACNormalizeSpec
 public import Tamalean.Engine.Normalized.LawfulCarrier
 public import Mathlib.Data.Finset.Basic
 
 public section
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Spec
 
 /-!
@@ -22,7 +22,8 @@ which the textbook attacker takes the rule that takes a union apart
 (`Theories.Multiset.takeApart`).
 -/
 
-namespace Tamalean.Theories.Multiset
+namespace Tamalean.Metatheory.Theories.Multiset
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.Multiset
 
 open Tamalean.Spec.Theories.Multiset
 
@@ -48,4 +49,4 @@ theorem lawfulCarrier (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   .ofCarrier registry _ hth (by rw [heq]; exact AC.acNorm_isNormalizingFor _) (fun _ => rfl)
     (fun _ => rfl)
 
-end Tamalean.Theories.Multiset
+end Tamalean.Metatheory.Theories.Multiset

@@ -70,7 +70,7 @@ namespace TamaleanGuards.SpecClosure
 
 /-- The modules imported: the specification, and the libraries that hold what has not moved
 into it yet. -/
-def modules : Array Name := #[`Tamalean.Spec, `Tamalean.Core, `Tamalean.Theories]
+def modules : Array Name := #[`Tamalean.Spec, `Tamalean.Metatheory]
 
 /-- What the statements read, as the module doc says. -/
 def roots : Array Name := #[
@@ -88,8 +88,8 @@ def roots : Array Name := #[
 /-- The names of the engine's split attacker that no module of the specification declares, nor
 a name below them. -/
 def engineOnly : Array Name :=
-  #[`Tamalean.Core.GRuleRegistry, `Tamalean.Core.GRuleRegistry.textbook,
-    `Tamalean.Core.ModuloTheory]
+  #[`Tamalean.Engine.GRuleRegistry, `Tamalean.Engine.GRuleRegistry.textbook,
+    `Tamalean.Engine.ModuloTheory]
 
 /-- The type of `ty`'s values is `Decidable p`, under binders. -/
 def isDecidableType (ty : Expr) : MetaM Bool :=

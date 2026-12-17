@@ -1,11 +1,11 @@
 module
 
-import Tamalean.Theories.DHGroup.Theory
-public import Tamalean.Core.Theory.DestructorLayerSound
-public import Tamalean.Core.Theory.TableArgs
-import Tamalean.Core.Theory.SpineSubterm
-public import Tamalean.Theories.DHGroup.NormalizeSpec
-import Tamalean.Theories.DHMonoid.NormalizeSpec
+import Tamalean.Metatheory.Theories.DHGroup.Theory
+public import Tamalean.Metatheory.Theory.DestructorLayerSound
+public import Tamalean.Metatheory.Theory.TableArgs
+import Tamalean.Metatheory.Theory.SpineSubterm
+public import Tamalean.Metatheory.Theories.DHGroup.NormalizeSpec
+import Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
 public import Mathlib.Data.Finset.Basic
 
 /-!
@@ -27,11 +27,14 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.DHGroup
+namespace Tamalean.Metatheory.Theories.DHGroup
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
 open Tamalean.Spec.Theories.DHGroup
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Sorted Tamalean.Core.Spine
-open Tamalean.Theories.Xor (encode)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Spine Tamalean.Engine.Spine
+open Tamalean.Engine.Theories.Xor (encode)
 
 variable {TSig : GTermSignature}
 
@@ -276,4 +279,4 @@ theorem rtheory_caseArgs : (rtheory S).CaseArgs := by
       variantUnitExponent, variantNeutralBase, variantCollapse, variantTower, variantIrreducible,
       mv, hone, hneu]
 
-end Tamalean.Theories.DHGroup
+end Tamalean.Metatheory.Theories.DHGroup

@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Theory.SortedInsert
-import Tamalean.Core.Theory.TermOrderSound
+import Tamalean.Metatheory.Theory.TermOrderSound
 public import Mathlib.Data.List.Basic
 
 /-!
@@ -15,9 +15,10 @@ they are about is in `SortedInsert.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Sorted
+namespace Tamalean.Metatheory.Sorted
+open Tamalean.Engine Tamalean.Engine.Sorted
 
-open Tamalean.Core Tamalean.Core.TermOrder
+open Tamalean.Metatheory Tamalean.Metatheory.TermOrder Tamalean.Engine.TermOrder
 
 variable {TSig : GTermSignature}
 
@@ -150,4 +151,4 @@ theorem insertAll_canon {l₁ l₂ : List (GTerm TSig)} (hp : l₁.Perm l₂) :
 theorem insertAll_of_sorted {l : List (GTerm TSig)} (h : Sorted l) : insertAll l [] = l :=
   sorted_eq_of_perm (insertAll_sorted l sorted_nil) h (by simpa using insertAll_perm l [])
 
-end Tamalean.Core.Sorted
+end Tamalean.Metatheory.Sorted

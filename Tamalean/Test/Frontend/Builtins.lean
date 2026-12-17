@@ -1,28 +1,28 @@
 module
 
-public import Tamalean.Core
-public import Tamalean.Theories.DHGroup
-public import Tamalean.Theories.Xor
-public import Tamalean.Theories.Multiset
-meta import Tamalean.Core
-meta import Tamalean.Theories.DHGroup
-meta import Tamalean.Theories.Xor
-meta import Tamalean.Theories.Multiset
-import Tamalean.Theories
-meta import Tamalean.Theories
+public import Tamalean.Metatheory
+public import Tamalean.Metatheory.Theories.DHGroup
+public import Tamalean.Metatheory.Theories.Xor
+public import Tamalean.Metatheory.Theories.Multiset
+meta import Tamalean.Metatheory
+meta import Tamalean.Metatheory.Theories.DHGroup
+meta import Tamalean.Metatheory.Theories.Xor
+meta import Tamalean.Metatheory.Theories.Multiset
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Frontend builtins: one small `tamarin_theory` per equational builtin
 
 Each block below selects one equational builtin and checks, by `rfl`, that the emitted
-registry's theory is the certified theory carrier from `Tamalean.Theories` with Tamarin's
+registry's theory is the certified theory carrier from `Tamalean.Metatheory.Theories` with Tamarin's
 implicit pair projections layered on top as destructors (`RTheory.withDestructors`):
 
-* `diffie-hellman` — Tamarin's full DH theory, `Tamalean.Theories.DHGroup.theory`
+* `diffie-hellman` — Tamarin's full DH theory, `Tamalean.Metatheory.Theories.DHGroup.theory`
   (`^`, `*`, `inv(·)`, `one` (also the literal `1`), `DH_neutral`);
-* `xor` — `Tamalean.Theories.Xor.theory` (`⊕`, `zero`; Tamarin's `XOR` spelling is not
+* `xor` — `Tamalean.Metatheory.Theories.Xor.theory` (`⊕`, `zero`; Tamarin's `XOR` spelling is not
   supported, because it would have to become a global Lean token);
-* `multiset` — `Tamalean.Theories.Multiset.theory` (`+`, or its printed form `++`).
+* `multiset` — `Tamalean.Metatheory.Theories.Multiset.theory` (`+`, or its printed form `++`).
 
 `diffie-hellman-additive`, the module of group elements over the ring of exponents, has its own
 test (`ModuleBuiltin.lean`).
@@ -35,7 +35,7 @@ builtin, and operators used without their builtin.
 
 @[expose] public section
 
-open Tamalean.Core Tamalean.Core.Frontend
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Frontend
 open Tamalean.Spec
 
 namespace Tamalean.Test.Frontend.Builtins
@@ -66,7 +66,7 @@ end
 
 example : FbDHG.registry.theory = GTheory.ofRTheory FbDHG.rtheory := rfl
 example : FbDHG.rtheory.equations =
-    (Tamalean.Theories.DHGroup.rtheory FbDHG.theorySymbols).equations
+    (Tamalean.Metatheory.Theories.DHGroup.rtheory FbDHG.theorySymbols).equations
       ++ FbDHG.destructors.equations := rfl
 example : FbDHG.axioms.map (·.rule) = [FbDHG.fstAxiom, FbDHG.sndAxiom] := rfl
 
@@ -127,7 +127,7 @@ end
 
 example : FbXor.registry.theory = GTheory.ofRTheory FbXor.rtheory := rfl
 example : FbXor.rtheory.equations =
-    (Tamalean.Theories.Xor.rtheory FbXor.Fun.xor FbXor.Fun.zero).equations
+    (Tamalean.Metatheory.Theories.Xor.rtheory FbXor.Fun.xor FbXor.Fun.zero).equations
       ++ FbXor.destructors.equations := rfl
 
 /-- The carrier has the shape law (`RTheory.withDestructors_shapeLaw`): the builtin's own symbols

@@ -22,7 +22,7 @@ compiled; the criteria and the proofs about them are in `RedundancyNormal.lean`,
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -131,4 +131,4 @@ the definitions, are those of no normal application. -/
 
 end NormalDeduction
 
-end Tamalean.Core
+end Tamalean.Engine

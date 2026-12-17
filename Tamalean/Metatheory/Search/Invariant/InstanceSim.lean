@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core.Search.Invariant.GuardSim
-public import Tamalean.Core.Normalized.TraceFormula
-import Tamalean.Core.Proof.Constraints.ExpandSound
+public import Tamalean.Metatheory.Search.Invariant.GuardSim
+public import Tamalean.Metatheory.Normalized.TraceFormula
+import Tamalean.Metatheory.Proof.Constraints.ExpandSound
 
 /-!
 # Instances keep what the check reads of a universal
@@ -17,9 +17,11 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature}
 
@@ -269,4 +271,4 @@ theorem sim_canonTEqAll (E : List TermMetaId) (T : List TimeMetaId) :
 
 /-! ## Rewriting a pattern that leaves the bound variables alone -/
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

@@ -1,15 +1,15 @@
 module
 
-public import Tamalean.Theories.ACU
-import Tamalean.Core.Theory.RTheorySound
+public import Tamalean.Metatheory.Theories.ACU
+import Tamalean.Metatheory.Theory.RTheorySound
 public import Tamalean.Engine.Theory.RTheory
-import Tamalean.Core.Theory.BagCountSound
+import Tamalean.Metatheory.Theory.BagCountSound
 import Mathlib.Data.List.Dedup
 import Mathlib.Data.List.Nodup
 
 @[expose] public section
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Spec
 
 /-!
@@ -35,14 +35,16 @@ metavariable (`Reduction.solveFor`).
 
 The parts that do not mention nilpotence — the atom/`xflat`/`encode` algebra of §1, the
 AC-and-unit steps of §5, `encode_eq_fresh` and `canon_ac` of §7 — are xor's instance of
-the shared AC-with-unit layer `Tamalean.Theories.ACU` (also used by the DH monoid); the
+the shared AC-with-unit layer `Tamalean.Metatheory.Theories.ACU` (also used by the DH monoid); the
 statements stay here in xor's vocabulary, the proofs are there.
 -/
 
-namespace Tamalean.Theories.Xor
+namespace Tamalean.Metatheory.Theories.Xor
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.Xor
 
 open Tamalean.Spec.Theories.Xor
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature} (xr zr : TSig.FunSym)
 
@@ -725,4 +727,4 @@ def rtheory : RTheory TSig where
 
 theorem rtheory_rNorm (xr zr : TSig.FunSym) : (rtheory xr zr).rNorm = xorNorm (TSig := TSig) xr zr := rfl
 
-end Tamalean.Theories.Xor
+end Tamalean.Metatheory.Theories.Xor

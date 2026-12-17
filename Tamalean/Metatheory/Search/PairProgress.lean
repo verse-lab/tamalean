@@ -1,13 +1,13 @@
 module
 
-public import Tamalean.Core.Search.AttackerMoves
-import Tamalean.Core.Search.ArgwiseMatch
-import Tamalean.Core.Search.EvaluationProgress
-import Tamalean.Core.Search.Resolution
-import Tamalean.Core.Search.UniversalsHold
-import Tamalean.Core.Normalized.NodeNormalSound
-import Tamalean.Core.Normalized.ConstraintNormalSound
-import Tamalean.Core.Proof.Constraints.ExpandSound
+public import Tamalean.Metatheory.Search.AttackerMoves
+import Tamalean.Metatheory.Search.ArgwiseMatch
+import Tamalean.Metatheory.Search.EvaluationProgress
+import Tamalean.Metatheory.Search.Resolution
+import Tamalean.Metatheory.Search.UniversalsHold
+import Tamalean.Metatheory.Normalized.NodeNormalSound
+import Tamalean.Metatheory.Normalized.ConstraintNormalSound
+import Tamalean.Metatheory.Proof.Constraints.ExpandSound
 
 /-!
 # Progress at an equation between pairs
@@ -34,9 +34,11 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker AttackerMoves
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker Tamalean.Metatheory.Refutation.Search.AttackerMoves
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -444,4 +446,4 @@ theorem acceptedMoves_ne_nil_of_unequated {registry : GRuleRegistry Sig} [Regist
     exact acceptedMoves_ne_nil_of_aligned hN _ L R (Nat.le_refl _) hcm hc hpq' hnot (hh p q hpq)
   · cases hcm
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

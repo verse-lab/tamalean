@@ -1,11 +1,11 @@
 module
 
-public import Tamalean.Core
-public import Tamalean.Theories.DHGroup
-meta import Tamalean.Core
-meta import Tamalean.Theories.DHGroup
-import Tamalean.Theories
-meta import Tamalean.Theories
+public import Tamalean.Metatheory
+public import Tamalean.Metatheory.Theories.DHGroup
+meta import Tamalean.Metatheory
+meta import Tamalean.Metatheory.Theories.DHGroup
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # The binders of a universal at argument-wise positions of its guards
@@ -31,8 +31,9 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Search.GuardScope
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-  Tamalean.Core.Refutation.Search
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+  Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
 
 tamarin_theory_file "../Spthy/spthy/guard_mult.spthy"
 
@@ -156,15 +157,17 @@ end Tamalean.Test.Search.GuardScope
 usual ones. -/
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.matchRead_of_guardsObservedN' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.matchRead_of_guardsObservedN' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.matchRead_of_guardsObservedN
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.matchRead_of_guardsObservedN
 
 /--
-info: 'Tamalean.Core.Refutation.Search.argwiseB_of_guardsArgwiseIn' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.argwiseB_of_guardsArgwiseIn' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.Search.argwiseB_of_guardsArgwiseIn
+#print axioms Tamalean.Metatheory.Refutation.Search.argwiseB_of_guardsArgwiseIn

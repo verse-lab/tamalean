@@ -41,9 +41,9 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature}
 
@@ -651,4 +651,4 @@ theorem view_build (ctx : Ctx Sig) : (build ctx).view = LeafView.of ctx := by
 
 end LeafIndex
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Engine.Refutation.Search

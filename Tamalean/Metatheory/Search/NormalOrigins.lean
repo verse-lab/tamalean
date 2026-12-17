@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core.Search.NormalHeads
-public import Tamalean.Core.Search.PremiseSources
+public import Tamalean.Metatheory.Search.NormalHeads
+public import Tamalean.Metatheory.Search.PremiseSources
 
 /-!
 # Where the normal-form conditions of a leaf the search reaches come from, by head
@@ -37,9 +37,11 @@ arrangement of AC factors, and none at a symbol without a table where every such
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -48,7 +50,7 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 /-- **The symbol is the head of a normal-form pattern of a case of one of the carrier's tables**:
 Diffie–Hellman's `exp`, whose cases say that `exp(?0, ?1)` is irreducible, and a ground equation's
 head, whose table has the bare application for its normal-form pattern. -/
-def _root_.Tamalean.Core.GTheory.TableNormalHead (T : GTheory Sig) (f : Sig.FunSym) : Prop :=
+def _root_.Tamalean.Engine.GTheory.TableNormalHead (T : GTheory Sig) (f : Sig.FunSym) : Prop :=
   ∃ V ∈ T.variants, ∃ c ∈ V.cases, ∃ qs, GTermPattern.func f qs ∈ c.normal
 
 /-- **A symbol the search's test finds at the head of a normal-form pattern of a table is one**
@@ -76,7 +78,7 @@ constraint of a leaf of one of its cases is at `h` (`Constraint.normalHead?`), w
 head of one of its goal's own conditions, which a use finds in the using context
 (`GraphSource.normalHead_found`), nor one at which a split by variants writes a condition
 (`TableKindHead`). -/
-def _root_.Tamalean.Core.Refutation.Checker.GraphSource.BringsHead (T : GTheory Sig)
+def _root_.Tamalean.Engine.Refutation.Checker.GraphSource.BringsHead (T : GTheory Sig)
     (g : GraphSource Sig) (h : Bool × Sig.FunSym) : Prop :=
   ∃ u ctx cs, g.cases u ctx = some cs ∧ ∃ leaf ∈ cs, ∃ c ∈ leaf, c.normalHead? = some h ∧
     h ∉ g.goal.normalHeads ∧ ¬ TableKindHead T h
@@ -91,7 +93,7 @@ def NormalOrigin (T : GTheory Sig) (sources : List (GraphSource Sig))
 /-- **A normal-form condition on an application whose kind and head satisfy `A`**: with `false`
 for `irreducible`, with `true` for `irreducibleAC`.  A normal-form condition on a name or a
 metavariable is none; every other constraint is one. -/
-def _root_.Tamalean.Core.Refutation.Checker.Constraint.OriginIn
+def _root_.Tamalean.Engine.Refutation.Checker.Constraint.OriginIn
     (A : Bool × Sig.FunSym → Prop) : Constraint Sig → Prop
   | .irreducible (.func f _) => A (false, f)
   | .irreducibleAC (.func f _) => A (true, f)
@@ -99,7 +101,7 @@ def _root_.Tamalean.Core.Refutation.Checker.Constraint.OriginIn
   | _ => True
 
 /-- A constraint that is no normal-form condition is one. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.OriginIn.of_cat
+theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.OriginIn.of_cat
     {A : Bool × Sig.FunSym → Prop} {c : Constraint Sig}
     (h : c.cat ≠ .normal) : c.OriginIn A := by
   cases c with
@@ -108,7 +110,7 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.OriginIn.of_cat
   | _ => trivial
 
 /-- A constraint at a kind and head that satisfies `A` is one. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.OriginIn.of_normalHead?
+theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.OriginIn.of_normalHead?
     {A : Bool × Sig.FunSym → Prop} {c : Constraint Sig}
     {h : Bool × Sig.FunSym} (hc : c.normalHead? = some h) (hA : A h) : c.OriginIn A := by
   cases c with
@@ -129,7 +131,7 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.OriginIn.of_normalHea
   | _ => simp [Constraint.normalHead?] at hc
 
 /-- **The kind and head of such a constraint satisfy `A`.** -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.OriginIn.normalHead
+theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.OriginIn.normalHead
     {A : Bool × Sig.FunSym → Prop} {c : Constraint Sig}
     (hc : c.OriginIn A) {h : Bool × Sig.FunSym} (hh : c.normalHead? = some h) : A h := by
   cases c with
@@ -150,7 +152,7 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.OriginIn.normalHead
   | _ => simp [Constraint.normalHead?] at hh
 
 /-- **A normal-form condition among such constraints is on an application.** -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.OriginIn.applied
+theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.OriginIn.applied
     {A : Bool × Sig.FunSym → Prop} {c : Constraint Sig}
     (hc : c.OriginIn A) (hn : c.cat = .normal) : ∃ h, c.normalHead? = some h ∧ A h := by
   cases c with
@@ -166,7 +168,7 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.OriginIn.applied
   | _ => simp [Constraint.cat] at hn
 
 /-- A weaker test keeps a constraint one. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.OriginIn.mono
+theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.OriginIn.mono
     {A B : Bool × Sig.FunSym → Prop} {c : Constraint Sig}
     (hc : c.OriginIn A) (hAB : ∀ h, A h → B h) : c.OriginIn B := by
   cases c with
@@ -182,7 +184,7 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.OriginIn.mono
 
 /-- **A constraint at a head where the law holds, or at one of the heads `H`, is no normal-form
 condition or one on an application** (`Constraint.HeadKeptOr`). -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.HeadKeptOr.cat_or_head
+theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.HeadKeptOr.cat_or_head
     {T : GTheory Sig} {H : List (Bool × Sig.FunSym)}
     {c : Constraint Sig} (hc : c.HeadKeptOr T H) :
     c.cat ≠ .normal ∨ ∃ h, c.normalHead? = some h := by
@@ -201,7 +203,7 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.HeadKeptOr.cat_or_hea
   · exact .inr ⟨h, hh⟩
 
 /-- **A renaming keeps the kind and head of a normal-form condition on an application.** -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.OriginIn.rename
+theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.OriginIn.rename
     {A : Bool × Sig.FunSym → Prop}
     (σ : TermMetaId → Sig.GTermPattern) (ρ : TimeMetaId → TimeMetaId) {c : Constraint Sig}
     (h : c.OriginIn A) : (c.rename σ ρ).OriginIn A := by
@@ -222,7 +224,7 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.OriginIn.rename
 
 /-- **The substitution of a definition keeps the kind and head of a normal-form condition on an
 application.** -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.OriginIn.substitute
+theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.OriginIn.substitute
     {A : Bool × Sig.FunSym → Prop} {T : GTheory Sig}
     (x : TermMetaId) (t : Sig.GTermPattern) {c : Constraint Sig} (h : c.OriginIn A) :
     (c.substitute T x t).OriginIn A := by
@@ -248,7 +250,7 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.OriginIn.substitute
   | _ => trivial
 
 /-- **The normal form leaves a normal-form condition as it is.** -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.OriginIn.toNormal
+theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.OriginIn.toNormal
     {A : Bool × Sig.FunSym → Prop} {T : GTheory Sig}
     {c : Constraint Sig} (h : c.OriginIn A) : (c.toNormal T).OriginIn A := by
   unfold Constraint.toNormal
@@ -258,7 +260,7 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.OriginIn.toNormal
 
 /-- **A condition a table's case writes is at the head of the table's normal-form pattern**, over
 a carrier whose tables' normal-form patterns are applications (`TablesNormalApplied`). -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.FromTable.originIn
+theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.FromTable.originIn
     {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (hn : TablesNormalApplied registry) {A : Bool × Sig.FunSym → Prop}
     (hA : ∀ h, TableKindHead registry.theory h → A h) {c : Constraint Sig}
@@ -414,6 +416,14 @@ theorem normalOriginInv_of_noNormalForm {T : GTheory Sig} {sources : List (Graph
 
 /-! ## Along the search's moves -/
 
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **Every normal-form condition of a leaf the search reaches is at a head a split by variants
 writes, or at one a graph source of the data brings of its own** (`NormalOrigin`), from a seed
 without normal-form conditions, over a carrier whose tables have their laws, where the graph
@@ -432,6 +442,14 @@ theorem SearchReachable.normalOrigins {registry : GRuleRegistry Sig} [RegistryCa
     (normalOrigins_respells registry.theory _ []) (fun hg _ => .inl ⟨rfl, tableNormalHead_of_B hg⟩)
     (fun h hc => h.normalOrigins hsrc hc) hs
     (normalOriginInv_of_noNormalForm h₀) hl
+
+end Tamalean.Engine.Refutation.Search
+
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The entries of a source table and of a table of premise goals -/
 
@@ -537,4 +555,4 @@ theorem PremiseTableScope.not_bringsHead {registry : GRuleRegistry Sig} [Registr
   rcases hc with rfl | ⟨_, -, rfl⟩ | ⟨_, -, rfl⟩ <;>
     first | exact cat_formula_ne_normal _ | simp [Constraint.cat]
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

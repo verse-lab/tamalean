@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Core.Normalized.Constructible
-public import Tamalean.Core.Theory.NamesKept
-import Tamalean.Core.Normalized.Origination
-import Tamalean.Core.Normalized.DestructorFreeSound
+public import Tamalean.Metatheory.Normalized.Constructible
+public import Tamalean.Metatheory.Theory.NamesKept
+import Tamalean.Metatheory.Normalized.Origination
+import Tamalean.Metatheory.Normalized.DestructorFreeSound
 
 /-!
 # A fresh name of a reachable fact was drawn before
@@ -38,8 +38,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Normalization
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
   [Destructors Sig.toGTermSignature]
 
@@ -126,9 +126,10 @@ end GProtocolRule
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
   [Destructors Sig.toGTermSignature]
 
@@ -374,4 +375,4 @@ theorem fresh_drawn_conclusion {registry : GRuleRegistry Sig} [RegistryCarrier r
       (htrans.premise_avail P hP) hPe t' ht' hs'
     exact ⟨j, Nat.le_of_lt hji, hj, hFr⟩
 
-end Tamalean.Core
+end Tamalean.Metatheory

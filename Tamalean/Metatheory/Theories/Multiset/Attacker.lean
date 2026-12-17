@@ -1,13 +1,13 @@
 module
 
-import Tamalean.Theories.Multiset.Theory
-public import Tamalean.Core.Normalized.UnionDeconstruction
-import Tamalean.Core.Theory.ACNormalizeSpec
-import Tamalean.Core.ModuloE.EquationsSound
+import Tamalean.Metatheory.Theories.Multiset.Theory
+public import Tamalean.Metatheory.Normalized.UnionDeconstruction
+import Tamalean.Metatheory.Theory.ACNormalizeSpec
+import Tamalean.Metatheory.ModuloE.EquationsSound
 
 @[expose] public section
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Spec
 
 /-!
@@ -36,9 +36,11 @@ multiset theory itself (`theory`), and a frontend model, whose equations are the
 followed by its destructors'.
 -/
 
-namespace Tamalean.Theories.Multiset
+namespace Tamalean.Metatheory.Theories.Multiset
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.Multiset
 
-open Normalization AttackerRules
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+  Tamalean.Metatheory.AttackerRules Tamalean.Engine.AttackerRules
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -96,4 +98,4 @@ theorem kdUnionStep_right
 
 end Registry
 
-end Tamalean.Theories.Multiset
+end Tamalean.Metatheory.Theories.Multiset

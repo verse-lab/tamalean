@@ -1,10 +1,10 @@
 module
 
-public import Tamalean.Core.Proof.Checker.RedundancyPairingSound
-public import Tamalean.Core.Theory.LayerAtomsSound
+public import Tamalean.Metatheory.Proof.Checker.RedundancyPairingSound
+public import Tamalean.Metatheory.Theory.LayerAtomsSound
 public import Tamalean.Engine.Proof.Checker.RedundancyShapes
-import Tamalean.Core.Normalized.FreshnessSound
-import Tamalean.Core.Proof.Sources.Deduction
+import Tamalean.Metatheory.Normalized.FreshnessSound
+import Tamalean.Metatheory.Proof.Sources.Deduction
 
 /-!
 # Normal construction: the redundancy criterion of a theory whose constructions cancel
@@ -54,8 +54,8 @@ normalized to a term that is no longer an application of a symbol of the theory 
   followed by protocol rules, fresh names from `fr` alone, `coerce`, a symbol predicate `inT`
   whose symbols are constructors that are not argument-wise and have the theory's deconstruction
   rule at every argument position (all decided by the kernel, `okB`), the carrier's layer-atom law
-  (`GTheory.LayerAtomsLaw`), proved once per theory (`Tamalean.Theories.DHGroup.rtheory_layerAtomsClosed`,
-  `Tamalean.Theories.Xor.rtheory_layerAtomsClosed`) and lifted through the model's destructors
+  (`GTheory.LayerAtomsLaw`), proved once per theory (`Tamalean.Metatheory.Theories.DHGroup.rtheory_layerAtomsClosed`,
+  `Tamalean.Metatheory.Theories.Xor.rtheory_layerAtomsClosed`) and lifted through the model's destructors
   and ground equations (`RTheory.withDestructors_layerAtomsLaw`), and that the carrier keeps every
   other constructor's root off the layer (`GTheory.OffLayerRoots`: argument-wise there,
   `offLayerRoots_of_argwise`, or a ground head, which normalizes to itself or to a constant,
@@ -71,9 +71,11 @@ stronger.  It comes first among the built-in criteria, before normal deduction a
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
+open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+  Tamalean.Engine.StandardRegistry
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -87,6 +89,14 @@ theorem layerAtoms_of_onLayer {inT : Sig.FunSym → Bool} {t : Sig.GTerm}
   | fresh n => simp
   | const c => simp
   | func g args => exact layerAtoms_func_out h args
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+  Tamalean.Engine.StandardRegistry
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The layer-atom law of a carrier**, for the theory symbols `inT`: at a theory symbol, every
 layer atom of the normal form of an application is a layer atom of the normal form of one of its
@@ -132,7 +142,7 @@ theorem GTheory.offLayerRoots_of_argwise (T : GTheory Sig) (inT : Sig.FunSym →
   rw [T.argwise_sound g hw]
   exact ⟨hg, fun f _ bs heq => by injection heq⟩
 
-open Normalization in
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization in
 /-- **The layer of a model's equations keeps them too**, when every constructor off the theory is
 opaque to the theory below (which then keeps its head) and has no rule or a ground one, and no
 symbol opaque to it is a theory symbol: a ground rule's head normalizes to itself or to a ground
@@ -192,6 +202,14 @@ theorem RTheory.withDestructors_offLayerRoots (R : RTheory Sig.toGTermSignature)
               have := ((destrOpaque_iff R D).mp hf).2.2
               rw [hrhs] at this
               cases this
+
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+  Tamalean.Engine.StandardRegistry
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Construction steps -/
 
@@ -1128,4 +1146,4 @@ theorem transparentSplit_normal (hn : NormalConstruction.Requirements registry)
 
 end Compose
 
-end Tamalean.Core
+end Tamalean.Metatheory

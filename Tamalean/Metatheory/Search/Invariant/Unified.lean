@@ -1,16 +1,16 @@
 module
 
-public import Tamalean.Core.Search.Invariant.Unifiers
-public import Tamalean.Core.Search.Invariant.Shape
-import Tamalean.Core.Proof.Checker.RenameSound
-import Tamalean.Core.Proof.Checker.NodeEqSound
-import Tamalean.Core.Normalized.NodeNormalSound
-import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
-import Tamalean.Core.Search.Invariant.Decompositions
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import Tamalean.Core.Proof.Constraints.ExpandSound
-import Tamalean.Core.Proof.Checker.SubstituteSound
-import Tamalean.Core.Normalized.NodeSound
+public import Tamalean.Metatheory.Search.Invariant.Unifiers
+public import Tamalean.Metatheory.Search.Invariant.Shape
+import Tamalean.Metatheory.Proof.Checker.RenameSound
+import Tamalean.Metatheory.Proof.Checker.NodeEqSound
+import Tamalean.Metatheory.Normalized.NodeNormalSound
+import Tamalean.Metatheory.Proof.Checker.RedundancyCheckerSound
+import Tamalean.Metatheory.Search.Invariant.Decompositions
+import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+import Tamalean.Metatheory.Proof.Constraints.ExpandSound
+import Tamalean.Metatheory.Proof.Checker.SubstituteSound
+import Tamalean.Metatheory.Normalized.NodeSound
 
 /-!
 # Every edge joins one fact, and every action is observed, under every solution of the equations
@@ -34,7 +34,7 @@ change which equation defines a metavariable.  Every solution gives the two fact
 form all the same, since it solves `f(?z') = ?x` and `?x = f(?w)`.  At a leaf that passes the solved check's
 condition on equations, the definitions themselves are such a solution, and the two conjuncts
 give that edges join and actions are observed after the definitions, as the construction reads
-the leaf (`SolvedForm.edgesJoin_of_edgesUnified`, `Core/Search/SolvedFormSound.lean`).
+the leaf (`SolvedForm.edgesJoin_of_edgesUnified`, `Metatheory/Search/SolvedFormSound.lean`).
 
 The invariant is one of the framework's (`unifiedInv`, in the categories of nodes and edges):
 
@@ -55,9 +55,11 @@ The invariant is one of the framework's (`unifiedInv`, in the categories of node
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {T : GTheory Sig}
 
@@ -810,7 +812,7 @@ theorem _root_.Tamalean.Spec.GActionPattern.evalT_update_of_not_mem {T : GTheory
   GActionPattern.evalT_congr T A fun m hm => Function.update_of_ne (fun he => h (by rw [← he]; exact hm)) _ _
 
 /-- A premise of a node has no metavariable the node does not mention. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Node.not_mem_metas_premise {n : Node Sig}
+theorem _root_.Tamalean.Engine.Refutation.Checker.Node.not_mem_metas_premise {n : Node Sig}
     {x : TermMetaId} (hx : x ∉ n.metas) {l : Nat} {G : GFactPattern Sig}
     (h : n.premise? l = some G) : x ∉ G.metas := fun hm => by
   obtain ⟨P, hP, rfl⟩ := Option.map_eq_some_iff.mp h
@@ -818,7 +820,7 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Node.not_mem_metas_premise {n : 
   exact hx (Node.mem_metas_of_param (Node.mem_params_of_premise (List.mem_of_getElem? hP) m hm) hxm)
 
 /-- A conclusion of a node has no metavariable the node does not mention. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Node.not_mem_metas_conclusion {n : Node Sig}
+theorem _root_.Tamalean.Engine.Refutation.Checker.Node.not_mem_metas_conclusion {n : Node Sig}
     {x : TermMetaId} (hx : x ∉ n.metas) {k : Nat} {F : GFactPattern Sig}
     (h : n.conclusion? k = some F) : x ∉ F.metas := fun hm => by
   obtain ⟨P, hP, rfl⟩ := Option.map_eq_some_iff.mp h
@@ -827,7 +829,7 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Node.not_mem_metas_conclusion {n
     (Node.mem_params_of_conclusion (List.mem_of_getElem? hP) m hm) hxm)
 
 /-- An action of a node has no metavariable the node does not mention. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Node.not_mem_metas_action {n : Node Sig}
+theorem _root_.Tamalean.Engine.Refutation.Checker.Node.not_mem_metas_action {n : Node Sig}
     {x : TermMetaId} (hx : x ∉ n.metas) {A : GActionPattern Sig} (h : A ∈ n.actions) :
     x ∉ A.metas := fun hm => by
   obtain ⟨P, hP, rfl⟩ := List.mem_map.mp h
@@ -974,4 +976,4 @@ theorem unified_replaces (registry : GRuleRegistry Sig) [RegistryCarrier registr
         hf.keeps_others hn' (by simp [Constraint.cat]) (by simp [Constraint.cat]), hF, hG,
         fun θ hθ => hu θ (hf.solves θ hθ)⟩⟩
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

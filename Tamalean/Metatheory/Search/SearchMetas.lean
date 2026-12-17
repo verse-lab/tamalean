@@ -1,21 +1,21 @@
 module
 
-public import Tamalean.Core.Search.SearchConcrete
-public import Tamalean.Core.Search.Invariant.SplitRecords
-import Tamalean.Core.Search.MatchModuloShapes
-import Tamalean.Core.Search.MatchedForm
-import Tamalean.Core.Search.VariableCarry
-public import Tamalean.Core.Theory.NamesKept
-import Tamalean.Core.Search.GuardsMatch
-import Tamalean.Core.Proof.Constraints.ExpandSound
-import Tamalean.Core.Search.UniversalsHold
-import Tamalean.Core.Search.AttackerMoves
-import Tamalean.Core.Search.FormulaMoves
-import Tamalean.Core.Search.GuardsApart
-import Tamalean.Core.Search.SearchInstances
-import Tamalean.Core.Proof.Matching.UnifySound
-import Tamalean.Core.Search.Invariant.SplitRecordsKept
-import Tamalean.Core.Search.OccursStops
+public import Tamalean.Metatheory.Search.SearchConcrete
+public import Tamalean.Metatheory.Search.Invariant.SplitRecords
+import Tamalean.Metatheory.Search.MatchModuloShapes
+import Tamalean.Metatheory.Search.MatchedForm
+import Tamalean.Metatheory.Search.VariableCarry
+public import Tamalean.Metatheory.Theory.NamesKept
+import Tamalean.Metatheory.Search.GuardsMatch
+import Tamalean.Metatheory.Proof.Constraints.ExpandSound
+import Tamalean.Metatheory.Search.UniversalsHold
+import Tamalean.Metatheory.Search.AttackerMoves
+import Tamalean.Metatheory.Search.FormulaMoves
+import Tamalean.Metatheory.Search.GuardsApart
+import Tamalean.Metatheory.Search.SearchInstances
+import Tamalean.Metatheory.Proof.Matching.UnifySound
+import Tamalean.Metatheory.Search.Invariant.SplitRecordsKept
+import Tamalean.Metatheory.Search.OccursStops
 
 /-!
 # The search's moves take their data's metavariables from the context
@@ -60,9 +60,11 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -828,7 +830,7 @@ variables in a group, the two sides of the root of an equation in a group, and t
 split by variants (`Reduction.dataPasses`).  Every other reduction supplies none.  The
 metavariable a change of variables defines is a name, not a term, and the metavariable it defines
 it by comes from the supply, not from the reduction. -/
-def _root_.Tamalean.Core.Refutation.Reduction.dataMetas (S Sv : TermMetaId → Bool) :
+def _root_.Tamalean.Engine.Refutation.Reduction.dataMetas (S Sv : TermMetaId → Bool) :
     Reduction Sig → Bool
   | .instantiate _ σ _ => σ.all fun b => b.2.metas.all S
   | .solveFor _ _ _ t => t.metas.all S
@@ -946,7 +948,9 @@ theorem dataMetas_of_saturationMove? {registry : GRuleRegistry Sig} [RegistryCar
 
 namespace SearchMetasMoves
 
-open FormulaMoves AttackerMoves SearchInstances
+open Tamalean.Metatheory.Refutation.Search.FormulaMoves
+  Tamalean.Metatheory.Refutation.Search.AttackerMoves
+  Tamalean.Metatheory.Refutation.Search.SearchInstances
 
 variable {S Sv : TermMetaId → Bool}
 
@@ -1255,7 +1259,10 @@ end SearchMetasMoves
 
 /-! ## The generators that supply data -/
 
-open FormulaMoves AttackerMoves SearchInstances SearchMetasMoves
+open Tamalean.Metatheory.Refutation.Search.FormulaMoves
+  Tamalean.Metatheory.Refutation.Search.AttackerMoves
+  Tamalean.Metatheory.Refutation.Search.SearchInstances
+  Tamalean.Metatheory.Refutation.Search.SearchMetasMoves
 
 variable {Sd Sv : TermMetaId → Bool}
 
@@ -1844,4 +1851,4 @@ theorem SearchMove.dataMetas {registry : GRuleRegistry Sig} [RegistryCarrier reg
     m.1.dataMetas (freeIn l.ctx) (freeIn l.ctx) = true :=
   h.elim (fun h => dataMetas_of_mem_acceptedMoves hK hlaw hd h) dataMetas_of_roundMove
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

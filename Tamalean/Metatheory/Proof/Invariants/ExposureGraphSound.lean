@@ -1,24 +1,24 @@
 module
 
-public import Tamalean.Core.Proof.Invariants.ExposureCoverSound
-import Tamalean.Core.Normalized.Origination
-import Tamalean.Core.Proof.Constraints.ConstraintSound
-import Tamalean.Core.Proof.Constraints.ExpandSound
-import Tamalean.Core.Proof.Constraints.Extending
-import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
-public import Tamalean.Core.Proof.Sources.GraphSourceCasesSound
-import Tamalean.Core.Proof.Sources.FreshSafeOnConstructorsSound
-public import Tamalean.Core.Proof.Checker.RedundancyNormal
+public import Tamalean.Metatheory.Proof.Invariants.ExposureCoverSound
+import Tamalean.Metatheory.Normalized.Origination
+import Tamalean.Metatheory.Proof.Constraints.ConstraintSound
+import Tamalean.Metatheory.Proof.Constraints.ExpandSound
+import Tamalean.Metatheory.Proof.Constraints.Extending
+import Tamalean.Metatheory.Proof.Invariants.KnowledgeInvariantSound
+public import Tamalean.Metatheory.Proof.Sources.GraphSourceCasesSound
+import Tamalean.Metatheory.Proof.Sources.FreshSafeOnConstructorsSound
+public import Tamalean.Metatheory.Proof.Checker.RedundancyNormal
 public import Tamalean.Engine.Proof.Invariants.ExposureCover
 public import Tamalean.Engine.Proof.Sources.FreshSafeOnConstructors
-import Tamalean.Core.Normalized.FreshnessSound
-import Tamalean.Core.Proof.Sources.AtomicSourcesSound
-public import Tamalean.Core.Proof.Invariants.TheoryExposureSound
+import Tamalean.Metatheory.Normalized.FreshnessSound
+import Tamalean.Metatheory.Proof.Sources.AtomicSourcesSound
+public import Tamalean.Metatheory.Proof.Invariants.TheoryExposureSound
 public import Tamalean.Engine.Proof.Invariants.TheoryExposure
-public import Tamalean.Core.Theory.LayerAtomsSound
-import Tamalean.Core.Proof.Constraints.IrreducibleSound
-import Tamalean.Core.Normalized.NodeSound
-import Tamalean.Core.Normalized.ConstraintLanguageSound
+public import Tamalean.Metatheory.Theory.LayerAtomsSound
+import Tamalean.Metatheory.Proof.Constraints.IrreducibleSound
+import Tamalean.Metatheory.Normalized.NodeSound
+import Tamalean.Metatheory.Normalized.ConstraintLanguageSound
 
 /-!
 # The exposure analysis as graph sources: the proof
@@ -77,9 +77,11 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Exposure
+namespace Tamalean.Metatheory.Exposure
+open Tamalean.Engine Tamalean.Engine.Exposure
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Core.KnowledgeInvariant
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+  Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -663,6 +665,14 @@ theorem headGraphSource_extendsOn (registry : GRuleRegistry Sig) [RegistryCarrie
 
 /-! ## Over a carrier of a certified theory with a layer of equations -/
 
+end Tamalean.Metatheory.Exposure
+
+namespace Tamalean.Engine.Exposure
+open Tamalean.Metatheory Tamalean.Metatheory.Exposure
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+  Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **The law transfers between carriers with the same normal forms.** -/
 theorem Law.congr {T T' : GTheory Sig} (h : T.normTerm = T'.normTerm) {argw : Sig.FunSym → Bool}
     {opn : OpenTable Sig} {unions : List Sig.FunSym} {V : Sig.GTerm}
@@ -670,6 +680,14 @@ theorem Law.congr {T T' : GTheory Sig} (h : T.normTerm = T'.normTerm) {argw : Si
   exposure f ts := by rw [← h]; exact hl.exposure f ts
   argwise f hf ts j t ht hopn := by rw [← h]; exact hl.argwise f hf ts j t ht hopn
   union u hu x y := by rw [← h]; exact hl.union u hu x y
+
+end Tamalean.Engine.Exposure
+
+namespace Tamalean.Metatheory.Exposure
+open Tamalean.Engine Tamalean.Engine.Exposure
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+  Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The collapse law at a value of `TheoryValue` for the heads `groundArgwise` does not name**,
 over a carrier of a certified theory `R` with a layer of equations `D`: at an argument-wise head
@@ -825,4 +843,4 @@ theorem headGraphSources_extendsOn_theoryNorm (registry : GRuleRegistry Sig)
   exact headGraphSource_extendsOn registry (theoryOpen R D)
     (fun c => registry.theory.atomsFixed.2 c) hpayload htgt hf' hlaw hcol hvalid NR hv hn
 
-end Tamalean.Core.Exposure
+end Tamalean.Metatheory.Exposure

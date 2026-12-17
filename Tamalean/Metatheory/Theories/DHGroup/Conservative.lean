@@ -1,18 +1,18 @@
 module
 
-public import Tamalean.Theories.DHGroup.Theory
-public import Tamalean.Theories.DHMonoid.Theory
-import Tamalean.Core.ModuloE.EquationsSound
+public import Tamalean.Metatheory.Theories.DHGroup.Theory
+public import Tamalean.Metatheory.Theories.DHMonoid.Theory
+import Tamalean.Metatheory.ModuloE.EquationsSound
 
 public section
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Spec Tamalean.Spec.Theories
 
 /-!
 # The DH group is conservative over the DH monoid
 
-The DH monoid (`Tamalean.Theories.DHMonoid`: AC for `mult` and rules 1, 2, 3, 9) is the
+The DH monoid (`Tamalean.Metatheory.Theories.DHMonoid`: AC for `mult` and rules 1, 2, 3, 9) is the
 `inv`-free fragment of the DH group.  Two statements, both proved:
 
 * **every monoid equality is a group equality** (`equationalEq_of_monoid`), for all
@@ -31,12 +31,14 @@ decidable (`invFreeB`, structural, so `decide` evaluates it in the kernel).  The
 carrier-level corollary is `theory_termEq_iff_monoid`.
 -/
 
-namespace Tamalean.Theories.DHGroup
+namespace Tamalean.Metatheory.Theories.DHGroup
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
 open Tamalean.Spec.Theories.DHGroup
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
-open Tamalean.Theories.Xor (xflat encode)
-open Tamalean.Theories.DHMonoid (expTop mulN)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.Xor (xflat encode)
+open Tamalean.Engine.Theories.DHMonoid (expTop mulN)
 
 variable {TSig : GTermSignature} [Destructors TSig]
 
@@ -340,4 +342,4 @@ theorem theory_termEq_iff_monoid {Sig : GProtocolSignature} [Destructors Sig.toG
   rw [theory_termEq_iff, DHMonoid.theory_termEq_iff]
   exact conservative syms hs ht
 
-end Tamalean.Theories.DHGroup
+end Tamalean.Metatheory.Theories.DHGroup

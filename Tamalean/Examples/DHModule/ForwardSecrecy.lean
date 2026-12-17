@@ -2,7 +2,7 @@ module
 
 public import Tamalean.Examples.DHModule.Model
 meta import Tamalean.Examples.DHModule.Model
-public import Tamalean.Theories.DHModule.Honest
+public import Tamalean.Metatheory.Theories.DHModule.Honest
 
 /-!
 # Forward secrecy over the module, over every trace
@@ -29,7 +29,7 @@ there as a reusable lemma (`ReusableLemma.ofHolds`).
   has no end over every trace.  It is closed in Lean's context by the module's forward invariant
   (`Honest.key_unknown`): every term the attacker knows has, in each monomial of each exponent,
   at most one of these two names, of degree 1, and the key's `~x * ~y` has two.  The invariant is
-  proved once for the theory (`Theories/DHModule/Honest.lean`); what the model adds is its table,
+  proved once for the theory (`Metatheory/Theories/DHModule/Honest.lean`); what the model adds is its table,
   computed by `leastTable` and checked by the kernel (`table_valid`).
 * **The two roles' signatures** come from the model's source of `sign`: at the attacker's
   knowledge of a signature, it gives Alice's or Bob's signed output before the step that logs it,
@@ -54,8 +54,9 @@ open Tamalean.Spec
 
 namespace Tamalean.Examples.DHModule.ForwardSecrecy
 
-open Tamalean.Core Tamalean.Core.InvariantCover Tamalean.Core.Refutation.Leaf
-open Tamalean.Theories.DHModule.Honest Tamalean.Examples.DHModule.Dh
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.InvariantCover
+  Tamalean.Engine.InvariantCover Tamalean.Metatheory.Refutation.Leaf Tamalean.Engine.Refutation.Leaf
+open Tamalean.Metatheory.Theories.DHModule.Honest Tamalean.Examples.DHModule.Dh
 
 /-! ## The invariant's table -/
 
@@ -64,7 +65,7 @@ def names : List String := ["Alice_send", "Bob_recvAndSend"]
 
 /-- The module's domain at this model's carrier. -/
 abbrev domain : CoverDomain protocolSig Cls :=
-  Tamalean.Theories.DHModule.Honest.domain theorySymbols (flatHeads theorySymbols equationRules)
+  Tamalean.Metatheory.Theories.DHModule.Honest.domain theorySymbols (flatHeads theorySymbols equationRules)
     registry.theory.argwise
 
 /-- The table of the protocol's state facts, computed. -/

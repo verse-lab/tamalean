@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
@@ -25,7 +25,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Frontend.QuotedNames
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 tamarin_theory_file "../Spthy/spthy/quoted_blanks.spthy"
 

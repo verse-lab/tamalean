@@ -1,13 +1,13 @@
 module
 
-public import Tamalean.Core
-public import Tamalean.Theories.DHModule
+public import Tamalean.Metatheory
+public import Tamalean.Metatheory.Theories.DHModule
 public import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Core
-meta import Tamalean.Theories.DHModule
+meta import Tamalean.Metatheory
+meta import Tamalean.Metatheory.Theories.DHModule
 meta import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # The builtin `diffie-hellman-additive`
@@ -37,7 +37,7 @@ encryption on top, written in the `tamarin_theory` language:
 
 @[expose] public section
 
-open Tamalean.Core Tamalean.Core.Frontend
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Frontend
 open Tamalean.Spec
 
 namespace Tamalean.Test.Frontend.ModuleBuiltin
@@ -86,7 +86,7 @@ example : protocolSig.funName .DH_zero = "DH_zero" ∧
 example : registry.theory = GTheory.ofRTheory rtheory := rfl
 
 example : rtheory.equations =
-    (Tamalean.Theories.DHModule.rtheory theorySymbols).equations ++ destructors.equations := rfl
+    (Tamalean.Metatheory.Theories.DHModule.rtheory theorySymbols).equations ++ destructors.equations := rfl
 
 example : axioms.map (·.rule) = [sdecAxiom, fstAxiom, sndAxiom] := rfl
 
@@ -216,7 +216,7 @@ rule Sign: [Fr(~k), Fr(~x), Fr(~y)] --> [Out(sign('g'^~x · 'g'^~y, ~k)), Out(pk
 end
 
 example : FbModSign.rtheory.equations =
-    (Tamalean.Theories.DHModule.rtheory FbModSign.theorySymbols).equations ++
+    (Tamalean.Metatheory.Theories.DHModule.rtheory FbModSign.theorySymbols).equations ++
       FbModSign.equationRules.equations := rfl
 
 example : Refutation.Checker.DefaultGraphSources.sources (registry := FbModSign.registry) =

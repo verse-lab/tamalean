@@ -1,8 +1,8 @@
 module
 
 public import Tamalean.Engine.Theory.DHGroupShapes
-public import Tamalean.Theories.DHGroup.DeductionClosure
-import Tamalean.Theories.DHMonoid.NormalizeSpec
+public import Tamalean.Metatheory.Theories.DHGroup.DeductionClosure
+import Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
 
 /-!
 # Normal deduction under Diffie–Hellman: the tests on patterns
@@ -39,15 +39,29 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.DHGroup
+namespace Tamalean.Metatheory.Theories.DHGroup
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
 open Tamalean.Spec.Theories.DHGroup
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
-open Tamalean.Theories.DHMonoid (expTop expTop_one expTop_exp expTop_other)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.DHMonoid (expTop)
+open Tamalean.Metatheory.Theories.DHMonoid (expTop_one expTop_exp expTop_other)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## What the normal forms of a pattern's instances are -/
+
+end Tamalean.Metatheory.Theories.DHGroup
+
+namespace Tamalean.Engine.Theories.DHGroup
+open Tamalean.Metatheory.Theories Tamalean.Metatheory.Theories.DHGroup
+open Tamalean.Spec.Theories.DHGroup
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.DHMonoid (expTop)
+open Tamalean.Metatheory.Theories.DHMonoid (expTop_one expTop_exp expTop_other)
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace PatternShape
 
@@ -62,6 +76,17 @@ def Holds (S : Symbols Sig.toGTermSignature) (inT : Sig.FunSym → Bool) :
   | .unknown, _ => True
 
 end PatternShape
+
+end Tamalean.Engine.Theories.DHGroup
+
+namespace Tamalean.Metatheory.Theories.DHGroup
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
+open Tamalean.Spec.Theories.DHGroup
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.DHMonoid (expTop)
+open Tamalean.Metatheory.Theories.DHMonoid (expTop_one expTop_exp expTop_other)
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 
 /-! ## What a shape says -/
@@ -91,6 +116,20 @@ theorem isExp_of_isInv {t : Sig.GTerm} (h : isInv S t = true) : isExp S t = fals
 theorem isInv_of_isExp {t : Sig.GTerm} (h : isExp S t = true) : isInv S t = false := by
   obtain ⟨b, x, rfl⟩ := isExp_iff.mp h
   rfl
+
+end Sound
+end Tamalean.Metatheory.Theories.DHGroup
+
+namespace Tamalean.Engine.Theories.DHGroup
+open Tamalean.Metatheory.Theories Tamalean.Metatheory.Theories.DHGroup
+open Tamalean.Spec.Theories.DHGroup
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.DHMonoid (expTop)
+open Tamalean.Metatheory.Theories.DHMonoid (expTop_one expTop_exp expTop_other)
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+section Sound
+variable {S : Symbols Sig.toGTermSignature} {inT : Sig.FunSym → Bool}
 
 /-- A term of a shape without exponentiations is none. -/
 theorem PatternShape.isExp_of_noExp (hok : SymbolsOk S inT) {sh : PatternShape} {t : Sig.GTerm}
@@ -132,6 +171,16 @@ theorem PatternShape.not_isApp_of_noMult (hok : SymbolsOk S inT) {sh : PatternSh
   | unknown => cases hn
 
 end Sound
+end Tamalean.Engine.Theories.DHGroup
+
+namespace Tamalean.Metatheory.Theories.DHGroup
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
+open Tamalean.Spec.Theories.DHGroup
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.DHMonoid (expTop)
+open Tamalean.Metatheory.Theories.DHMonoid (expTop_one expTop_exp expTop_other)
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace DeductionRequirements
 
@@ -395,4 +444,4 @@ omit hsorted in
 
 end DeductionRequirements
 
-end Tamalean.Theories.DHGroup
+end Tamalean.Metatheory.Theories.DHGroup

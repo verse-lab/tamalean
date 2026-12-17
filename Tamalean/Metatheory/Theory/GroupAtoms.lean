@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Theory.Groups
-public import Tamalean.Core.Theory.GroupsSound
+public import Tamalean.Metatheory.Theory.GroupsSound
 
 /-!
 # The atoms of a term in a group, and how a product's atoms come from its factors
@@ -34,8 +34,7 @@ reads off a product of normal forms is one it reads off a factor, or a factor it
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
-
+namespace Tamalean.Engine
 variable {TSig : GTermSignature}
 
 namespace SymbolGroup
@@ -222,4 +221,4 @@ theorem splitAtoms_inv (hlaw : G.CoeffLaw nrm) {i : TSig.FunSym} (hi : G.inv = s
 
 end SymbolGroup
 
-end Tamalean.Core
+end Tamalean.Engine

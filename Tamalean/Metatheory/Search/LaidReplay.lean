@@ -1,12 +1,12 @@
 module
 
-public import Tamalean.Core.Search.RealizationSound
-public import Tamalean.Core.Search.LayoutSound
-public import Tamalean.Core.Normalized.ProvidersReplay
-public import Tamalean.Core.Search.Invariant.KULogged
-import Tamalean.Core.Normalized.ConstraintEvalSound
-import Tamalean.Core.Search.ReachedSound
-import Tamalean.Core.Search.SolvedFormSound
+public import Tamalean.Metatheory.Search.RealizationSound
+public import Tamalean.Metatheory.Search.LayoutSound
+public import Tamalean.Metatheory.Normalized.ProvidersReplay
+public import Tamalean.Metatheory.Search.Invariant.KULogged
+import Tamalean.Metatheory.Normalized.ConstraintEvalSound
+import Tamalean.Metatheory.Search.ReachedSound
+import Tamalean.Metatheory.Search.SolvedFormSound
 
 /-!
 # The trace read off a solved leaf replays
@@ -46,10 +46,13 @@ form the realization of its edges and chains reads (`Search.EdgesProvided`).
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.SolvedForm
+namespace Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.SolvedForm
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -105,7 +108,7 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 /-- The trace read off a leaf is the steps in front, then the classes' steps in their order. -/
 theorem laidTrace_eq :
     laidTrace registry X cert =
-      prefixSteps registry X cert ++ (laidOrder X).map (classStep registry X cert) := rfl
+      prefixSteps registry X cert ++ (laidOrder X).map (SolvedForm.classStep registry X cert) := rfl
 
 /-- **The steps in front are `fr` steps**, one for each name of the attacker's own that a class
 derives with `gen_fresh` (`ownNamesOf`). -/
@@ -120,7 +123,7 @@ the attacker's own, or the step of a laid-out class at its position (`laidPos`).
 theorem laidTrace_getElem?_cases {j : Nat} {st : StepD Sig}
     (h : (laidTrace registry X cert)[j]? = some st) :
     (j < (prefixSteps registry X cert).length ∧ st ∈ prefixSteps registry X cert) ∨
-      ∃ r ∈ laidOrder X, j = laidPos registry X cert r ∧ st = classStep registry X cert r := by
+      ∃ r ∈ laidOrder X, j = laidPos registry X cert r ∧ st = SolvedForm.classStep registry X cert r := by
   rw [laidTrace_eq] at h
   by_cases hj : j < (prefixSteps registry X cert).length
   · rw [List.getElem?_append_left hj] at h
@@ -140,6 +143,15 @@ end Positions
 
 /-! ## The views' instances in one class -/
 
+end Tamalean.Metatheory.Refutation.SolvedForm
+
+namespace Tamalean.Engine.Refutation.SolvedForm
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 section Distinct
 
 /-- **Every class with a step has one among the distinct steps**: the first step of each class
@@ -202,8 +214,16 @@ theorem View.exists_distinctSteps_of_mem_steps {v : View Sig}
   unfold View.distinctSteps
   exact List.mem_map.mpr ⟨y, hy, rfl⟩
 
-
 end Distinct
+end Tamalean.Engine.Refutation.SolvedForm
+
+namespace Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.SolvedForm
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The side conditions -/
 
@@ -244,10 +264,10 @@ under the construction's valuation (`SolvedPre.evalInst`), and a sort condition 
 holds (`condB_of_sortMet`), reading normal forms only (`condB_congr_norm`). -/
 theorem SolvedPre.nodeStep_sides (h : SolvedPre registry X cert)
     (hinst : instanceFailure (leafView registry X cert) = none)
-    {e : Nat × GLawfulProtocolRule Sig × TimeMetaId × Node Sig}
+    {e : Nat × GLawfulProtocolRule Sig × TimeMetaId × SolvedForm.Node Sig}
     (he : e ∈ (leafView registry X cert).steps) :
     e.2.1.rule.sideConditions.all (condB registry.theory
-      (nodeStep registry (valuation registry X) e.2.1 e.2.2.2).valuation) = true := by
+      (SolvedForm.nodeStep registry (valuation registry X) e.2.1 e.2.2.2).valuation) = true := by
   obtain ⟨x, hx, hxe⟩ := View.exists_distinctSteps_of_mem_steps he
   obtain ⟨hR, hagree⟩ := h.evalInst he hxe rfl
   -- the check finds the first instance's side conditions met
@@ -286,13 +306,13 @@ theorem loggingStep_cases (registry : GRuleRegistry Sig) [RegistryCarrier regist
     (taken : List Sig.GTerm) (a : GAction Sig) :
     loggingStep registry copies taken a = noStep registry ∨
       (∃ t, a = .KU t ∧ taken.contains t = false ∧
-        loggingStep registry copies taken a = kuStep registry t) ∨
+        loggingStep registry copies taken a = SolvedForm.kuStep registry t) ∨
       loggingStep registry copies taken a ∈ copies := by
   have key : ∀ (L : List (StepD Sig)), (∀ st ∈ L,
-      (∃ t, a = .KU t ∧ taken.contains t = false ∧ st = kuStep registry t) ∨ st ∈ copies) →
+      (∃ t, a = .KU t ∧ taken.contains t = false ∧ st = SolvedForm.kuStep registry t) ∨ st ∈ copies) →
       (L.find? (logsB registry · a)).getD (noStep registry) = noStep registry ∨
       (∃ t, a = .KU t ∧ taken.contains t = false ∧
-        (L.find? (logsB registry · a)).getD (noStep registry) = kuStep registry t) ∨
+        (L.find? (logsB registry · a)).getD (noStep registry) = SolvedForm.kuStep registry t) ∨
       (L.find? (logsB registry · a)).getD (noStep registry) ∈ copies := by
     intro L hL
     cases hf : L.find? (logsB registry · a) with
@@ -347,7 +367,7 @@ theorem SolvedLaid.sides (h : SolvedLaid registry X cert)
     cases hf : (leafView registry X cert).steps.find? (·.1 == r) with
     | some e =>
         rw [classStep_node hf] at hR ⊢
-        have hRR : R = e.2.1 := by simpa [nodeStep] using (ruleIndex_spec hR).symm
+        have hRR : R = e.2.1 := by simpa [SolvedForm.nodeStep] using (ruleIndex_spec hR).symm
         subst hRR
         exact h.nodeStep_sides hinst (List.mem_of_find?_eq_some hf)
     | none =>
@@ -385,7 +405,7 @@ theorem SolvedLaid.sides (h : SolvedLaid registry X cert)
             · -- a copy of a node's step
               obtain ⟨e, he, heq⟩ := List.mem_map.mp hc
               rw [← heq] at hR ⊢
-              have hRR : R = e.2.1 := by simpa [nodeStep] using (ruleIndex_spec hR).symm
+              have hRR : R = e.2.1 := by simpa [SolvedForm.nodeStep] using (ruleIndex_spec hR).symm
               subst hRR
               exact h.nodeStep_sides hinst he
 
@@ -936,7 +956,7 @@ theorem SolvedLaid.class_of_premise? (h : SolvedLaid registry X cert) {j l : Nat
 
 /-- **A class with a node has the node's slot**, whose time point is the class's position. -/
 theorem SolvedLaid.node_of_find? (h : SolvedLaid registry X cert) {r : Nat}
-    {e : Nat × GLawfulProtocolRule Sig × TimeMetaId × Node Sig}
+    {e : Nat × GLawfulProtocolRule Sig × TimeMetaId × SolvedForm.Node Sig}
     (hf : (leafView registry X cert).steps.find? (·.1 == r) = some e) :
     ∃ s₀ m, Constraint.node s₀ m ∈ X ∧
       (laidRealization registry X cert).iv s₀ = laidPos registry X cert r := by
@@ -1369,4 +1389,4 @@ theorem SolvedLaid.edgesProvided (h : SolvedLaid registry X cert)
 
 end Assembly
 
-end Tamalean.Core.Refutation.SolvedForm
+end Tamalean.Metatheory.Refutation.SolvedForm

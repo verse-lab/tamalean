@@ -1,10 +1,10 @@
 module
 
-import Tamalean.Core.Search.GraphProgress
-import Tamalean.Core.Search.Invariant.Shape
-public import Tamalean.Core.Search.Invariant.Unifiers
+import Tamalean.Metatheory.Search.GraphProgress
+import Tamalean.Metatheory.Search.Invariant.Shape
+public import Tamalean.Metatheory.Search.Invariant.Unifiers
 public import Tamalean.Engine.Search.SolvedCheck
-public import Tamalean.Core.Search.SolvedFormSound
+public import Tamalean.Metatheory.Search.SolvedFormSound
 
 /-!
 # Facts every solution of a leaf's equations makes one are one after its definitions
@@ -22,10 +22,12 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.SolvedForm
+namespace Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.SolvedForm
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -70,4 +72,4 @@ theorem resFact_eq_of_factsUnified {registry : GRuleRegistry Sig} [RegistryCarri
       simp only [View.resFact, resolveFact, GFactPattern.evalT_subst]
       exact hu _ (unifies_resolve heq θ)
 
-end Tamalean.Core.Refutation.SolvedForm
+end Tamalean.Metatheory.Refutation.SolvedForm

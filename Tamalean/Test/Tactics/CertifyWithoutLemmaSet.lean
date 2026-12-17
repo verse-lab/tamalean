@@ -27,11 +27,11 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Tactics.CertifyWithoutLemmaSet
 
-open Tamalean.Core Tamalean.Examples.DH Tamalean.Test.Frontend
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.DH Tamalean.Test.Frontend
 
 /-- A lemma set for the DH model that states nothing: `grind` gets the translation lemmas alone. -/
 local instance (priority := high) noLemmaSet :
-    Tamalean.Core.Refutation.Leaf.LeafTheory Dh.registry where
+    Tamalean.Metatheory.Refutation.Leaf.LeafTheory Dh.registry where
   fact := True
   proof := trivial
   attrs := []

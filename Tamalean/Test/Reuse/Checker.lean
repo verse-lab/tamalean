@@ -1,15 +1,15 @@
 module
 
 public import Tamalean.Examples.Minimal.MinimalPSK
-public import Tamalean.Core.Proof.Checker.LemmaReuseSound
-public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+public import Tamalean.Metatheory.Proof.Checker.LemmaReuseSound
+public import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
 public import Tamalean.Engine.Search.RefutationSearch
-public import Tamalean.Core
+public import Tamalean.Metatheory
 meta import Tamalean.Examples.Minimal.MinimalPSK
-meta import Tamalean.Core.Proof.Checker.LemmaReuseSound
-meta import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+meta import Tamalean.Metatheory.Proof.Checker.LemmaReuseSound
+meta import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
 meta import Tamalean.Engine.Search.RefutationSearch
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 
 /-!
 # The reuse steps, evaluated by the kernel
@@ -32,7 +32,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Reuse.Checker
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Examples.Minimal.MinimalPSK
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker Tamalean.Examples.Minimal.MinimalPSK
 
 abbrev S := protocolSig
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
@@ -313,7 +314,7 @@ equals the first only through the definition `?9 = ?2`; the first `Commit` would
 takes a further one at such a slot only in its last tier, which it consults only where it accepts
 no other move. -/
 
-open Tamalean.Core.Refutation.Search in
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search in
 section
 
 private def ctxS : Ctx S :=

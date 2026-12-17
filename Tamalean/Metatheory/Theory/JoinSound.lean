@@ -1,9 +1,9 @@
 module
 
 public import Tamalean.Engine.Theory.Join
-public import Tamalean.Core.Theory.DestructorLayerSound
-import Tamalean.Core.ModuloE.EquationsSound
-public import Tamalean.Core.Theory.ACComposable
+public import Tamalean.Metatheory.Theory.DestructorLayerSound
+import Tamalean.Metatheory.ModuloE.EquationsSound
+public import Tamalean.Metatheory.Theory.ACComposable
 
 /-!
 # The union of two disjoint rewrite theories: the proofs
@@ -27,9 +27,10 @@ builtin.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature}
 
@@ -408,7 +409,14 @@ theorem acHeads_ne (hd : R₁.Disjoint R₂) :
 
 end Join
 
-open Join in
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature}
+
+open Tamalean.Metatheory.Join in
 /-- **The union of two disjoint composable rewrite theories, as a rewrite theory.** -/
 def RTheory.join (R₁ R₂ : RTheory TSig) (hd : R₁.Disjoint R₂) (hc₁ : R₁.Composable)
     (hc₂ : R₂.Composable) : RTheory TSig where
@@ -543,6 +551,13 @@ def RTheory.join (R₁ R₂ : RTheory TSig) (hd : R₁.Disjoint R₂) (hc₁ : R
       · rw [top_comm R₁ R₂ hd]
         exact torsionFree_left (disjoint_comm R₁ R₂ hd) hc₂ hc₁ h (R₂.torsionFree_sound G h ht)
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature}
+
 namespace Join
 
 variable {R₁ R₂ : RTheory TSig}
@@ -584,4 +599,4 @@ theorem join_composable (hd : R₁.Disjoint R₂) (hc₁ : R₁.Composable) (hc�
 
 end Join
 
-end Tamalean.Core
+end Tamalean.Metatheory

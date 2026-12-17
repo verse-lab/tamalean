@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core.Search.Completeness
-public import Tamalean.Core.Proof.Sources.GraphSourceNames
+public import Tamalean.Metatheory.Search.Completeness
+public import Tamalean.Metatheory.Proof.Sources.GraphSourceNames
 
 /-!
 # The graph sources of the scope have their goals' metavariables outside normal-form conditions
@@ -27,16 +27,17 @@ the using context has free (`GraphSource.caseAt_freeMetas_of_goalAt`).
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **An entry of a source table of the scope has a goal of formulas, sort conditions and
 normal-form conditions**: its start, the seeds in front of the goal, has no other constraint
 (`SourceEntry.inScopeB`). -/
-theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.goal_formulasSortsAndNormalB
+theorem _root_.Tamalean.Engine.Refutation.Checker.SourceEntry.goal_formulasSortsAndNormalB
     {e : SourceEntry Sig} (h : e.inScopeB = true) : e.goal.formulasSortsAndNormalB = true := by
   simp only [SourceEntry.inScopeB, Bool.and_eq_true] at h
   have hs : e.start.formulasSortsAndNormalB = true := h.1.1.1.1.1.1.1.1.2
@@ -65,4 +66,4 @@ theorem GraphScope.namesOutsideNormal {registry : GRuleRegistry Sig} [RegistryCa
     · obtain ⟨s, lr, hgoal⟩ := hpk.goal
       exact GraphSource.namesOutsideNormal_premiseGoal hgoal (hp g hg s lr hgoal)
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

@@ -22,9 +22,9 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.KnowledgeInvariant
+namespace Tamalean.Engine.KnowledgeInvariant
 
-open Tamalean.Core Tamalean.Core.StandardRegistry
+open Tamalean.Engine Tamalean.Engine.StandardRegistry
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -46,4 +46,4 @@ structure ProtocolSplit (registry : GRuleRegistry Sig) [RegistryCarrier registry
   rules_eq : registry.rules = defaultAttackerRules Sig axioms thys unions ++ ps
   protocol_role : ∀ R ∈ ps, R.role = .protocol ∧ R.rule.constructorOnly = true
 
-end Tamalean.Core.KnowledgeInvariant
+end Tamalean.Engine.KnowledgeInvariant

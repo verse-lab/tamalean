@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core.Search.Completeness
-public import Tamalean.Core.Search.GroundProgress
+public import Tamalean.Metatheory.Search.Completeness
+public import Tamalean.Metatheory.Search.GroundProgress
 
 /-!
 # Sort conditions and the check's failures at the heads of ground equations
@@ -34,10 +34,14 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.SolvedForm FormulaMoves AttackerMoves
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm
+  Tamalean.Metatheory.Refutation.Search.FormulaMoves
+  Tamalean.Metatheory.Refutation.Search.AttackerMoves
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -229,4 +233,4 @@ theorem groundEquation_of_failure_free {registry : GRuleRegistry Sig} [RegistryC
     (fun _ _ _ _ _ _ _ _ _ _ ⟨_, _, _, h⟩ _ => nomatch h)
     (fun _ _ _ _ _ _ _ _ ⟨_, _, _, h⟩ => nomatch h) .inl fun s f is h => .inr ⟨s, f, is, h⟩
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

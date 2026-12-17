@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
@@ -29,7 +29,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Frontend.LetBindings
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 #guard_msgs in
 tamarin_theory_file "../Spthy/spthy/let_order.spthy"

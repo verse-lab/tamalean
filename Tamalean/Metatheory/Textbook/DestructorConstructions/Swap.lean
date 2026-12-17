@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core.Textbook.RenamingInvarianceSound
-import Tamalean.Core.Normalized.WellFormed
-public import Tamalean.Core.Theory.DestructorLayerSound
+public import Tamalean.Metatheory.Textbook.RenamingInvarianceSound
+import Tamalean.Metatheory.Normalized.WellFormed
+public import Tamalean.Metatheory.Theory.DestructorLayerSound
 
 /-!
 # Swapping the stuck terms of a trace with stand-ins
@@ -53,7 +53,8 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 /-! ## Stand-in names -/
 
@@ -108,11 +109,11 @@ theorem le_sum_of_mem_nat {l : List Nat} {a : Nat} (h : a ∈ l) : a ≤ l.sum :
 
 /-! ## Bounds on the constants of terms, patterns and rules -/
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 section Bounds
 
@@ -439,12 +440,16 @@ end Concretes
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 /-! ## Carriers whose equations at constructors are ground or a theory's -/
 
-section Carrier
+end Tamalean.Metatheory
 
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+section Carrier
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The shape of a ground equation** `g(p₁, …, pₙ) = c`: its head is no destructor, its argument
@@ -507,6 +512,14 @@ theorem groundShape_eval_func {σ : Sig.TermValuation} {f : Sig.FunSym} {bs : Li
 
 end GRewriteRule
 
+end Carrier
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+section Carrier
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- The symbol heads one of the ground equations `G`. -/
 @[expose] def groundHead (G : List (GRewriteRule Sig.toGTermSignature)) (f : Sig.FunSym) : Bool :=
   G.any fun r => decide (r.head = f)
@@ -517,6 +530,14 @@ theorem groundHead_eq_false {G : List (GRewriteRule Sig.toGTermSignature)} {f : 
   have : groundHead G f = true := List.any_eq_true.mpr ⟨r, hr, by simp [hrf]⟩
   rw [h] at this
   cases this
+
+end Carrier
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+section Carrier
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A carrier whose equations at constructors are the ground equations `G` and those of a
 theory of the symbols `Th`** (multiset union, for instance):
@@ -630,6 +651,14 @@ theorem eval_avoid (τ : Sig.TermValuation) :
 
 end GTheory.SwapLaw
 
+end Carrier
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+section Carrier
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- The constants of the ground equations' patterns are shorter than `N`. -/
 @[expose] def GroundBounded (G : List (GRewriteRule Sig.toGTermSignature)) (N : Nat) : Prop :=
   ∀ r ∈ G, (∀ p ∈ r.args, p.constBound ≤ N) ∧ r.rhs.constBound ≤ N
@@ -654,8 +683,11 @@ end Carrier
 
 /-! ## Stuck lists, and the renaming of normal forms -/
 
-section Renaming
+end Tamalean.Metatheory
 
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+section Renaming
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A list of stuck terms the swap may exchange with stand-ins**: without duplicates, every entry
@@ -666,11 +698,11 @@ structure GTheory.StuckList (T : GTheory Sig) (L : List Sig.GTerm) : Prop where
   normal : ∀ u ∈ L, T.normTerm u = u
 
 end Renaming
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 section Renaming
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -814,9 +846,9 @@ theorem GTerm.swapNorm_of_normal {t : Sig.GTerm} (h : T.normTerm t = t) :
 end Renaming
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
+open Tamalean.Metatheory
 section Renaming
-
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {T : GTheory Sig} {Th : Sig.FunSym → Bool} {G : List (GRewriteRule Sig.toGTermSignature)}
   {L : List Sig.GTerm} {N : Nat}
@@ -856,14 +888,24 @@ constants. -/
 @[simp] theorem GTheory.SwapLaw.renaming_ren (hc : T.SwapLaw Th G) (hL : T.StuckList L)
     (N : Nat) (hb : GroundBounded G N) : (hc.renaming hL N hb).ren = GTerm.swapNorm T L N := rfl
 
+end Renaming
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+section Renaming
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {T : GTheory Sig} {Th : Sig.FunSym → Bool} {G : List (GRewriteRule Sig.toGTermSignature)}
+  {L : List Sig.GTerm} {N : Nat}
+
 /-! ### What the renaming does -/
 
 end Renaming
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 section Renaming
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {T : GTheory Sig} {Th : Sig.FunSym → Bool} {G : List (GRewriteRule Sig.toGTermSignature)}

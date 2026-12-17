@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Core.Search.Invariant.InstanceSim
-public import Tamalean.Core.Normalized.TraceEvalDecided
-import Tamalean.Core.Theory.FreshSubstSound
-import Tamalean.Core.Normalized.ConstraintNormalSound
+public import Tamalean.Metatheory.Search.Invariant.InstanceSim
+public import Tamalean.Metatheory.Normalized.TraceEvalDecided
+import Tamalean.Metatheory.Theory.FreshSubstSound
+import Tamalean.Metatheory.Normalized.ConstraintNormalSound
 
 /-!
 # What the witness evaluator reads of a quantifier survives a capture-free substitution
@@ -23,10 +23,12 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.TraceEval
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.TraceEval Tamalean.Engine.TraceEval
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -729,4 +731,4 @@ theorem esim_toNormal (T : GTheory Sig) :
   | .allT i f, bound, Tm => .allT i (esim_toNormal T f bound (i :: Tm))
   | .exT i f, bound, Tm => .exT i (esim_toNormal T f bound (i :: Tm))
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

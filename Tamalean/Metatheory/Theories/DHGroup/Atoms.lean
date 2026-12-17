@@ -1,9 +1,9 @@
 module
 
-import Tamalean.Theories.DHGroup.Composable
-public import Tamalean.Core.Theory.LayerAtomsSound
-public import Tamalean.Theories.DHGroup.NormalizeSpec
-import Tamalean.Theories.DHMonoid.NormalizeSpec
+import Tamalean.Metatheory.Theories.DHGroup.Composable
+public import Tamalean.Metatheory.Theory.LayerAtomsSound
+public import Tamalean.Metatheory.Theories.DHGroup.NormalizeSpec
+import Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
 public import Mathlib.Data.Finset.Basic
 
 /-!
@@ -44,11 +44,14 @@ bag's atoms (`atoms_genc`), those atoms are layer-reachable in the arguments
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.DHGroup
+namespace Tamalean.Metatheory.Theories.DHGroup
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
 open Tamalean.Spec.Theories.DHGroup
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Sorted Tamalean.Core.Spine
-open Tamalean.Theories.Xor (encode)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Spine Tamalean.Engine.Spine
+open Tamalean.Engine.Theories.Xor (encode)
 
 variable {TSig : GTermSignature}
 
@@ -293,4 +296,4 @@ theorem rtheory_alien_subterm_of_layer :
   exact (rtheory_layerAtomsClosed S).alien_subterm f (by simp [hf]) args u hsub
     (fun g bs h => by simp [hu g bs h])
 
-end Tamalean.Theories.DHGroup
+end Tamalean.Metatheory.Theories.DHGroup

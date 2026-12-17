@@ -1,10 +1,10 @@
 module
 
 public import Tamalean.Engine.Theory.DHGroupShapes
-public import Tamalean.Theories.DHGroup.ProductSplit
-public import Tamalean.Core.Proof.Checker.RedundancyForbidden
-public import Tamalean.Core.Proof.Constraints.GroupSplitSound
-import Tamalean.Core.Normalized.NodeNormalSound
+public import Tamalean.Metatheory.Theories.DHGroup.ProductSplit
+public import Tamalean.Metatheory.Proof.Checker.RedundancyForbidden
+public import Tamalean.Metatheory.Proof.Constraints.GroupSplitSound
+import Tamalean.Metatheory.Normalized.NodeNormalSound
 
 /-!
 # Forbidden exponentiation: the forbidden pattern, and the requirements with it
@@ -38,11 +38,13 @@ forbidden.
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.DHGroup
+namespace Tamalean.Metatheory.Theories.DHGroup
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
 open Tamalean.Spec.Theories.DHGroup
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
-open Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -189,4 +191,4 @@ def order (hc : CommutativeDeconstruction.Requirements registry)
 
 end DeductionRequirements
 
-end Tamalean.Theories.DHGroup
+end Tamalean.Metatheory.Theories.DHGroup

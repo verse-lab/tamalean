@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Examples.Minimal.Pattern
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Examples.Minimal.Pattern
 
 /-!
@@ -20,7 +20,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Examples.Minimal.Properties
 
-open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.Minimal.MinimalPSK
 
 /-- Nonce secrecy with the weaker escape: learning a secret nonce is permitted only when some
 `Reveal(X)` occurred. -/

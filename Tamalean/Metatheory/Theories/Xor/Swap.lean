@@ -1,10 +1,10 @@
 module
 
-public import Tamalean.Theories.Xor.Bag
-public import Tamalean.Core.Textbook.DestructorConstructions.Requirements
-public import Tamalean.Theories.Xor.Composable
-import Tamalean.Core.Theory.BagCountSound
-public import Tamalean.Core.Theory.LocalSwap
+public import Tamalean.Metatheory.Theories.Xor.Bag
+public import Tamalean.Metatheory.Textbook.DestructorConstructions.Requirements
+public import Tamalean.Metatheory.Theories.Xor.Composable
+import Tamalean.Metatheory.Theory.BagCountSound
+public import Tamalean.Metatheory.Theory.LocalSwap
 
 /-!
 # xor's law for the swap of the bridge to the split attacker with destructor constructions
@@ -41,9 +41,12 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.Xor
+namespace Tamalean.Metatheory.Theories.Xor
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.Xor
 
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Sorted Tamalean.Core.Spine
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Spine Tamalean.Engine.Spine
 
 namespace Swap
 
@@ -126,7 +129,7 @@ theorem N_eq_of_count_eq {s t : GTerm TSig}
   have hs := canon_xflat _ (hN s)
   have ht := canon_xflat _ (hN t)
   rw [← encode_xflat _ (hN s), ← encode_xflat _ (hN t),
-    Tamalean.Core.Sorted.sorted_eq_of_perm hs.1 ht.1
+    Tamalean.Metatheory.Sorted.sorted_eq_of_perm hs.1 ht.1
       ((List.perm_ext_iff_of_nodup hs.2.1 ht.2.1).mpr fun u => by
         rw [← List.count_pos_iff, ← List.count_pos_iff, h u])]
 
@@ -338,4 +341,4 @@ theorem Swap.destructorNormal_addGround (hxd : Sig.isDestructor xr = false)
         (Swap.Nm_idem xr zr _ hdE) (fun g hg => hβ g (hTh' g hg)) f (hTh f hf) args hargs)
   ⟨h.1, _, _, h.2⟩
 
-end Tamalean.Theories.Xor
+end Tamalean.Metatheory.Theories.Xor

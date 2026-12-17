@@ -1,8 +1,8 @@
 module
 
-import Tamalean.Core.Search.Invariant.Unified
-public import Tamalean.Core.Search.Invariant.Pieces
-public import Tamalean.Core.NonRedundant.DeconstructionFirst
+import Tamalean.Metatheory.Search.Invariant.Unified
+public import Tamalean.Metatheory.Search.Invariant.Pieces
+public import Tamalean.Metatheory.NonRedundant.DeconstructionFirst
 
 /-!
 # Every step without actions that reads or concludes a `KD` is followed by an edge or a chain
@@ -39,9 +39,11 @@ the substitution keeps a node's slot and rule, its edges and its chains
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -155,4 +157,4 @@ theorem followed_replaces (registry : GRuleRegistry Sig) [RegistryCarrier regist
     · exact ⟨k, t, l, .inl (hk _ he (by simp [Constraint.cat]) (by simp [Constraint.cat]))⟩
     · exact ⟨k, t, l, .inr (hk _ he (by simp [Constraint.cat]) (by simp [Constraint.cat]))⟩
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

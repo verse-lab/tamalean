@@ -57,9 +57,9 @@ The proofs about these definitions are in `DefVariantsSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -165,4 +165,4 @@ def checkSortVariantsReduction (registry : GRuleRegistry Sig) [RegistryCarrier r
     | _ => none
   else none
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

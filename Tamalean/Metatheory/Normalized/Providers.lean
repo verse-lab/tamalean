@@ -1,7 +1,7 @@
 module
 
-import Tamalean.Core.Normalized.Origination
-public import Tamalean.Core.Normalized.Semantics
+import Tamalean.Metatheory.Normalized.Origination
+public import Tamalean.Metatheory.Normalized.Semantics
 
 /-!
 # The provider assignment of a trace
@@ -34,7 +34,8 @@ Edges will use two corollaries: a linear conclusion supplies at most one premise
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -600,4 +601,4 @@ theorem providers_of_providersB {dt : GDetailedTrace Sig} {π : Nat → Nat → 
     simp only [Prod.mk.injEq] at this
     exact ⟨this.1, this.2.1⟩
 
-end Tamalean.Core
+end Tamalean.Metatheory

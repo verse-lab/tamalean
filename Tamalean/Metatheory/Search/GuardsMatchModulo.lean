@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Core.Search.GuardsModuloActs
-public import Tamalean.Core.Search.GuardsModuloEqs
-public import Tamalean.Core.Search.GuardsApart
-import Tamalean.Core.Search.SearchInstances
+public import Tamalean.Metatheory.Search.GuardsModuloActs
+public import Tamalean.Metatheory.Search.GuardsModuloEqs
+public import Tamalean.Metatheory.Search.GuardsApart
+import Tamalean.Metatheory.Search.SearchInstances
 
 /-!
 # The saturation's matches over normal forms
@@ -42,10 +42,13 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.SolvedForm
+namespace Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.SolvedForm
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -738,4 +741,4 @@ theorem matchRead_of_guardsObserved_any {X : Ctx Sig} {tv : Sig.TermValuation}
     simpa only [hs, Bool.not_true, Guarded.toMatch, Bool.false_eq_true, ↓reduceIte,
       bindingsBack_false] using h
 
-end Tamalean.Core.Refutation.SolvedForm
+end Tamalean.Metatheory.Refutation.SolvedForm

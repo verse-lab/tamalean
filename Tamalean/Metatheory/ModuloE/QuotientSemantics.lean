@@ -4,7 +4,7 @@ public import Mathlib.Data.Multiset.Filter
 public import Mathlib.Data.Set.Basic
 public import Tamalean.Engine.Syntax.Rule
 public import Tamalean.Engine.Syntax.Formula
-import Tamalean.Core.ModuloE.EquationsSound
+import Tamalean.Metatheory.ModuloE.EquationsSound
 public import Tamalean.Engine.ModuloE.Equations
 public import Tamalean.Spec.Traces
 
@@ -60,7 +60,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Engine
 variable {TSig : GTermSignature} {E : Equations TSig}
 
 /-! ## `E`-equality on argument lists -/
@@ -77,7 +77,8 @@ theorem EquationalEqList.ofMap {α : Type _} (f g : α → GTerm TSig) :
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 /-! ## Terms modulo `E` -/
 
@@ -100,11 +101,11 @@ theorem QTerm.mk_eq_mk_iff {s t : GTerm TSig} :
   ⟨fun h => Quotient.exact h, fun h => Quotient.sound h⟩
 
 end Terms
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 section Terms
 variable {TSig : GTermSignature}
 variable {E : Equations TSig}
@@ -139,7 +140,8 @@ theorem TermValuation.set_equationalEq {Sig : GProtocolSignature}
 end Terms
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature}
 
@@ -155,11 +157,11 @@ def actionSetoid (E : Equations Sig.toGTermSignature) : Setoid (GAction Sig) whe
 
 /-! ## Facts and actions modulo `E`: same head, pairwise `E`-equal arguments -/
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature}
 
 section Classes
@@ -210,17 +212,18 @@ end Classes
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature}
 
 /-! ## Transitions, runs, traces -/
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature}
 
 /-- `QTransition.mk` with the two states given, and their shapes as equations. -/
@@ -255,7 +258,8 @@ theorem QTrace.freshUniqueE_iff {E : Equations Sig.toGTermSignature}
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature}
 
@@ -271,11 +275,11 @@ def existsTraceE (rules : List (GLawfulProtocolRule Sig)) (E : Equations Sig.toG
 
 /-! ## Trace formulas modulo `E` -/
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature}
 
 /-- `all-traces φ` modulo `E`. -/

@@ -1,81 +1,81 @@
 module
 
-import Tamalean.Core.Search.SolvedFormSound
-public import Tamalean.Core.Search.RealizationSound
-public import Tamalean.Core.Theory.NamesKept
-public import Tamalean.Core.Search.NormalHeads
-public import Tamalean.Core.Search.NormalOrigins
-import Tamalean.Core.Search.LaidReplay
-import Tamalean.Core.Search.SteplessSupplied
-import Tamalean.Core.Search.LaidFresh
-import Tamalean.Core.Search.LaidKD
-import Tamalean.Core.Search.LaidRules
-import Tamalean.Core.Search.LaidCriteria
-public import Tamalean.Core.Search.LaidFreshOrigin
-import Tamalean.Core.Search.CollapsedPremise
-public import Tamalean.Core.Search.LaidDeconstruction
-import Tamalean.Core.Search.LayoutSound
-import Tamalean.Core.Search.GraphProgress
-import Tamalean.Core.Search.UnifiedFacts
-import Tamalean.Core.Search.EdgeMoves
-import Tamalean.Core.Search.CoveredSlots
-public import Tamalean.Core.Textbook.DestructorConstructions.Instance
-public import Tamalean.Core.Textbook.Layers
-public import Tamalean.Core.Search.SearchConcrete
-public import Tamalean.Core.Search.Invariants
-public import Tamalean.Core.Search.PremiseSources
-public import Tamalean.Core.Search.NormalInvariant
-public import Tamalean.Core.Search.Invariant.TakersCover
-public import Tamalean.Core.Search.EquationMoves
-public import Tamalean.Core.Search.GroundProgress
-public import Tamalean.Core.Search.BaseProgress
-public import Tamalean.Core.Search.BaseGroupProgress
-import Tamalean.Core.Normalized.NodeNormalSound
-public import Tamalean.Core.Search.Invariant.SidesRecorded
-import Tamalean.Core.Search.Invariant.GuardedUniversals
-import Tamalean.Core.Search.Invariant.DecidedFormulas
-import Tamalean.Core.Search.Invariant.SeedRealized
-public import Tamalean.Core.Search.Invariant.NoLast
-public import Tamalean.Core.Search.Invariant.ChainStarts
-public import Tamalean.Core.Search.Invariant.ChainsAtKD
-public import Tamalean.Core.Search.FormulasHold
-public import Tamalean.Core.Search.UniversalsHold
-import Tamalean.Core.Search.GuardsMatch
-public import Tamalean.Core.Search.GuardsMatchModulo
-import Tamalean.Core.Search.GuardsObserved
-import Tamalean.Core.Search.Invariant.Unified
-public import Tamalean.Core.Search.Driver
-import Tamalean.Core.Search.CertifyData
-import Tamalean.Core.Search.FormulaMoves
-public import Tamalean.Core.Search.AttackerMoves
-import Tamalean.Core.Search.ProvenanceMoves
-import Tamalean.Core.Search.EncodedMatch
-import Tamalean.Core.Proof.Constraints.IrreducibleClashSound
-public import Tamalean.Core.Search.RenamedNormal
-public import Tamalean.Core.Search.HeadsKeptMatch
-import Tamalean.Core.Search.EvaluationProgress
-public import Tamalean.Core.Search.SortProgress
-import Tamalean.Core.Search.PairProgress
-import Tamalean.Core.Search.VariableWalk
-import Tamalean.Core.Search.OpeningMoves
-import Tamalean.Core.Search.SeedSound
-import Tamalean.Core.Search.GuardedSeed
-public import Tamalean.Core.Proof.Checker.LemmaReuseSound
-public import Tamalean.Core.Proof.Checker.RedundancyBuiltin
-public import Tamalean.Core.Proof.Checker.RedundancyDeductionOrderFree
-public import Tamalean.Core.Search.ProgressMoves
-public import Tamalean.Core.Search.OrderMoves
-public import Tamalean.Core.Search.FreshMoves
+import Tamalean.Metatheory.Search.SolvedFormSound
+public import Tamalean.Metatheory.Search.RealizationSound
+public import Tamalean.Metatheory.Theory.NamesKept
+public import Tamalean.Metatheory.Search.NormalHeads
+public import Tamalean.Metatheory.Search.NormalOrigins
+import Tamalean.Metatheory.Search.LaidReplay
+import Tamalean.Metatheory.Search.SteplessSupplied
+import Tamalean.Metatheory.Search.LaidFresh
+import Tamalean.Metatheory.Search.LaidKD
+import Tamalean.Metatheory.Search.LaidRules
+import Tamalean.Metatheory.Search.LaidCriteria
+public import Tamalean.Metatheory.Search.LaidFreshOrigin
+import Tamalean.Metatheory.Search.CollapsedPremise
+public import Tamalean.Metatheory.Search.LaidDeconstruction
+import Tamalean.Metatheory.Search.LayoutSound
+import Tamalean.Metatheory.Search.GraphProgress
+import Tamalean.Metatheory.Search.UnifiedFacts
+import Tamalean.Metatheory.Search.EdgeMoves
+import Tamalean.Metatheory.Search.CoveredSlots
+public import Tamalean.Metatheory.Textbook.DestructorConstructions.Instance
+public import Tamalean.Metatheory.Textbook.Layers
+public import Tamalean.Metatheory.Search.SearchConcrete
+public import Tamalean.Metatheory.Search.Invariants
+public import Tamalean.Metatheory.Search.PremiseSources
+public import Tamalean.Metatheory.Search.NormalInvariant
+public import Tamalean.Metatheory.Search.Invariant.TakersCover
+public import Tamalean.Metatheory.Search.EquationMoves
+public import Tamalean.Metatheory.Search.GroundProgress
+public import Tamalean.Metatheory.Search.BaseProgress
+public import Tamalean.Metatheory.Search.BaseGroupProgress
+import Tamalean.Metatheory.Normalized.NodeNormalSound
+public import Tamalean.Metatheory.Search.Invariant.SidesRecorded
+import Tamalean.Metatheory.Search.Invariant.GuardedUniversals
+import Tamalean.Metatheory.Search.Invariant.DecidedFormulas
+import Tamalean.Metatheory.Search.Invariant.SeedRealized
+public import Tamalean.Metatheory.Search.Invariant.NoLast
+public import Tamalean.Metatheory.Search.Invariant.ChainStarts
+public import Tamalean.Metatheory.Search.Invariant.ChainsAtKD
+public import Tamalean.Metatheory.Search.FormulasHold
+public import Tamalean.Metatheory.Search.UniversalsHold
+import Tamalean.Metatheory.Search.GuardsMatch
+public import Tamalean.Metatheory.Search.GuardsMatchModulo
+import Tamalean.Metatheory.Search.GuardsObserved
+import Tamalean.Metatheory.Search.Invariant.Unified
+public import Tamalean.Metatheory.Search.Driver
+import Tamalean.Metatheory.Search.CertifyData
+import Tamalean.Metatheory.Search.FormulaMoves
+public import Tamalean.Metatheory.Search.AttackerMoves
+import Tamalean.Metatheory.Search.ProvenanceMoves
+import Tamalean.Metatheory.Search.EncodedMatch
+import Tamalean.Metatheory.Proof.Constraints.IrreducibleClashSound
+public import Tamalean.Metatheory.Search.RenamedNormal
+public import Tamalean.Metatheory.Search.HeadsKeptMatch
+import Tamalean.Metatheory.Search.EvaluationProgress
+public import Tamalean.Metatheory.Search.SortProgress
+import Tamalean.Metatheory.Search.PairProgress
+import Tamalean.Metatheory.Search.VariableWalk
+import Tamalean.Metatheory.Search.OpeningMoves
+import Tamalean.Metatheory.Search.SeedSound
+import Tamalean.Metatheory.Search.GuardedSeed
+public import Tamalean.Metatheory.Proof.Checker.LemmaReuseSound
+public import Tamalean.Metatheory.Proof.Checker.RedundancyBuiltin
+public import Tamalean.Metatheory.Proof.Checker.RedundancyDeductionOrderFree
+public import Tamalean.Metatheory.Search.ProgressMoves
+public import Tamalean.Metatheory.Search.OrderMoves
+public import Tamalean.Metatheory.Search.FreshMoves
 public import Tamalean.Engine.Search.SearchGoals
-public import Tamalean.Core.Search.ReachedSound
-public import Tamalean.Core.Normalized.ConstraintEvalSound
+public import Tamalean.Metatheory.Search.ReachedSound
+public import Tamalean.Metatheory.Normalized.ConstraintEvalSound
 public import Tamalean.Engine.Search.Guarded
-import Tamalean.Core.Proof.Checker.NodeEqSound
-public import Tamalean.Core.Proof.Sources.SourceCasesSound
-import Tamalean.Core.Search.EagerMoves
-import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
-import Tamalean.Core.Textbook.DestructorConstructions.Bridge
-import Tamalean.Core.Search.SubstituteShared
+import Tamalean.Metatheory.Proof.Checker.NodeEqSound
+public import Tamalean.Metatheory.Proof.Sources.SourceCasesSound
+import Tamalean.Metatheory.Search.EagerMoves
+import Tamalean.Metatheory.Proof.Checker.LeafPlanCheckerSound
+import Tamalean.Metatheory.Textbook.DestructorConstructions.Bridge
+import Tamalean.Metatheory.Search.SubstituteShared
 
 /-!
 # Where the search ends: four statements
@@ -425,10 +425,13 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.SolvedForm
+namespace Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.SolvedForm
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -552,7 +555,7 @@ theorem conditions_of_firstFailure_trace {registry : GRuleRegistry Sig} [Registr
         ctx (Resolved.of registry (readCtx ctx)) = none ∧
       orderFailure registry D (View.of registry (readCtx ctx) (cert.withNodes ctx))
         ctx (Resolved.of registry (readCtx ctx)) = none ∧
-      openGoals registry D lemmas ctx cert next = [] := by
+      SolvedForm.openGoals registry D lemmas ctx cert next = [] := by
   unfold firstFailure at h
   dsimp only at h
   obtain ⟨he, h⟩ := firstOf_cons_of_ne h fun b hb hba => by
@@ -586,18 +589,21 @@ theorem conditions_of_firstFailure_trace {registry : GRuleRegistry Sig} [Registr
   refine ⟨he, hc, hi, hs, ha, hx, hp, hm, ho, ?_⟩
   simp only [classFailure, layoutFailure, supplyFailure, actionFailure, explainedFailure,
     formulaFailure, pairingFailure, mergeFailure, orderFailure] at hc hl hs ha hx hf hp hm ho
-  simp only [openGoals, eq_nil_of_head?_map_eq_none' hc, eq_nil_of_head?_map_eq_none' hl,
+  simp only [SolvedForm.openGoals, eq_nil_of_head?_map_eq_none' hc, eq_nil_of_head?_map_eq_none' hl,
     eq_nil_of_head?_map_eq_none' hs, eq_nil_of_head?_map_eq_none' ha,
     eq_nil_of_head?_map_eq_none' hx, eq_nil_of_head?_map_eq_none' hf,
     eq_nil_of_head?_map_eq_none' hp, eq_nil_of_head?_map_eq_none' hm,
     eq_nil_of_head?_map_eq_none' ho, List.append_nil]
 
-end Tamalean.Core.Refutation.SolvedForm
+end Tamalean.Metatheory.Refutation.SolvedForm
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.SolvedForm Tamalean.Core.Witness
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -758,12 +764,12 @@ theorem CriteriaScope.of_builtin {registry : GRuleRegistry Sig} [RegistryCarrier
     refine mem_patterns_extend_left (mem_patterns_extend_left (mem_patterns_extend_left
       (mem_patterns_extend_left (mem_patterns_extend_left (mem_patterns_extend_left
         (mem_patterns_extend_right ?_))))))
-    simp [pairingStep, ForbiddenPattern.weaken, Core.illegalCoerce, ForbiddenPattern.ofStepResolved]
+    simp [pairingStep, ForbiddenPattern.weaken, Metatheory.illegalCoerce, ForbiddenPattern.ofStepResolved]
   kdFresh := by
     rw [RedundancyCriteria.checkerData_patterns]
     dsimp only [Builtin.criteria, Builtin.splitCriteria]
     refine mem_patterns_extend_left (mem_patterns_extend_left (mem_patterns_extend_right ?_))
-    simp [DeductionOrder.freshStep, ForbiddenPattern.weaken, Core.kdFresh,
+    simp [DeductionOrder.freshStep, ForbiddenPattern.weaken, Metatheory.kdFresh,
       ForbiddenPattern.ofFactResolved]
   eagerSubstitution := rfl
 
@@ -772,7 +778,7 @@ theorem CriteriaScope.of_builtin {registry : GRuleRegistry Sig} [RegistryCarrier
 (`Invariant.readsNoFormula`).  So the cases of the entry, which leave the seeds out of the plan's
 leaves (`SourceEntry.unseed`), keep the invariant the leaves keep (`SourceEntry.invariant_unseed`,
 `TableScope.invariant`).  An entry without seeds passes the test. -/
-@[expose] def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.seedsNoAtomB
+@[expose] def _root_.Tamalean.Engine.Refutation.Checker.SourceEntry.seedsNoAtomB
     (e : SourceEntry Sig) : Bool :=
   e.seeds.all fun φ => (Constraint.formula φ).cat == .formula
 
@@ -793,7 +799,7 @@ decided once per entry.  An entry refined by a sources lemma (`source_table with
 from the lemma seeded in front of its goal, as Tamarin refines its precomputed sources by the
 model's sources lemmas: such an entry is in the scope where it passes the test, and its seeds are
 certified where the table's entries are (`SourcesCertified`). -/
-@[expose] def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.inScopeB (e : SourceEntry Sig) : Bool :=
+@[expose] def _root_.Tamalean.Engine.Refutation.Checker.SourceEntry.inScopeB (e : SourceEntry Sig) : Bool :=
   e.seedsNoAtomB && e.start.formulasSortsAndNormalB && e.start.constructorOnlyB &&
     e.start.guardedUniversalsB && e.plan.dataPasses .noDestructor && e.recordsGoalStepB &&
     e.start.unprimedNamesB && e.plan.dataPasses (.concrete GTerm.unprimed) && e.start.wellFormedB &&
@@ -802,7 +808,7 @@ certified where the table's entries are (`SourcesCertified`). -/
 /-- **For an entry without seeds, the test is the one on its goal** that the scope asked before it
 admitted seeds: its start is its goal, and it has no seed to be an atom.  So the scope admits every
 entry without seeds that it admitted then. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.inScopeB_of_seeds_nil
+theorem _root_.Tamalean.Engine.Refutation.Checker.SourceEntry.inScopeB_of_seeds_nil
     {e : SourceEntry Sig} (h : e.seeds = []) :
     e.inScopeB = (e.goal.formulasSortsAndNormalB && e.goal.constructorOnlyB &&
       e.goal.guardedUniversalsB && e.plan.dataPasses .noDestructor && e.recordsGoalStepB &&
@@ -816,14 +822,14 @@ theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.inScopeB_of_seeds_ni
 part of the entry's certificate (`SourceEntry.CheckedOn.seedsHold`), which `source_table` proves
 by the theorem of each seeded lemma (`ReusableLemma.seeded_holds`, `ReusableLemma.seeded_holdsOn`).
 An entry without seeds has it at once. -/
-@[expose] def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.SeedsHoldOn
+@[expose] def _root_.Tamalean.Engine.Refutation.Checker.SourceEntry.SeedsHoldOn
     (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (NR : GDetailedTrace Sig → Prop) (e : SourceEntry Sig) : Prop :=
   ∀ φ ∈ e.seeds, ∀ {dt : GDetailedTrace Sig}, registry.ValidTrace dt → NR dt →
     ∀ (tv : Sig.TermValuation) (iv : TimeValuation), φ.evalT registry.theory dt tv iv
 
 /-- The seeds of a certified entry hold on the traces its certificate is over. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.CheckedOn.seedsHoldOn
+theorem _root_.Tamalean.Engine.Refutation.Checker.SourceEntry.CheckedOn.seedsHoldOn
     {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     [RegistryEvidence registry] {D : CriteriaData Sig}
     {NR : GDetailedTrace Sig → Prop} {e : SourceEntry Sig} (h : e.CheckedOn registry D NR) :
@@ -859,7 +865,7 @@ theorem SeedsCertified.unseeded {registry : GRuleRegistry Sig} [RegistryCarrier 
 
 /-- **The goal of an entry keeps every constraint of its start but the seeds**, which are formulas
 that are no atoms where no seed is one (`SourceEntry.seedsNoAtomB`). -/
-theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.keepsButFormulas_start
+theorem _root_.Tamalean.Engine.Refutation.Checker.SourceEntry.keepsButFormulas_start
     {e : SourceEntry Sig} (h : e.seedsNoAtomB = true) : KeepsButFormulas e.start e.goal := by
   intro d hd hk
   rcases List.mem_append.mp hd with hd | hd
@@ -871,7 +877,7 @@ theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.keepsButFormulas_sta
 /-- **What a case of an entry with seeds keeps of its leaf keeps every constraint of the leaf but
 the formulas other than atoms and the negated atoms** (`SourceEntry.unseed`): the seeds it leaves
 out too are formulas that are no atoms where no seed is one (`SourceEntry.seedsNoAtomB`). -/
-theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.keepsButFormulas_kept
+theorem _root_.Tamalean.Engine.Refutation.Checker.SourceEntry.keepsButFormulas_kept
     {e : SourceEntry Sig} (h : e.seedsNoAtomB = true) (leaf : Ctx Sig) :
     KeepsButFormulas leaf
       (leaf.filter fun c => c.keptInCase && !(e.seeds.map Constraint.formula).contains c) := by
@@ -892,7 +898,7 @@ of the invariant reads (`Invariant.of_keepsButFormulas`); in front, it has the a
 existentials and the conjunctions the leaf has not opened, which pass the shape tests as the
 leaf's formulas do and are of categories no other field constrains (`leafAtoms_passes`,
 `Invariant.append_atoms`). -/
-theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.invariant_unseed
+theorem _root_.Tamalean.Engine.Refutation.Checker.SourceEntry.invariant_unseed
     {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {e : SourceEntry Sig} (hs : e.seedsNoAtomB = true)
     {leaf : Ctx Sig} (h : Invariant registry leaf) : Invariant registry (e.unseed leaf) := by
@@ -1143,7 +1149,7 @@ the start occurring in its body, and the start's normal-form conditions as the c
 the table keeps an entry that fails, marked, and a completeness statement about the model takes
 the table of the entries that pass (`TableScope.of_scopeB`), with which the search solves the
 others' goals by the rules. -/
-@[expose] def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.scopeB (T : GTheory Sig)
+@[expose] def _root_.Tamalean.Engine.Refutation.Checker.SourceEntry.scopeB (T : GTheory Sig)
     (e : SourceEntry Sig) : Bool :=
   e.inScopeB && e.start.guardedExistentialsB T && e.start.decidedUniversalsB T &&
     e.start.guardsArgwiseB T && e.start.bindersOccurB && e.start.all (·.normalShapedB T)
@@ -1152,7 +1158,7 @@ others' goals by the rules. -/
 and sort conditions, the test is the one the scope asked before it admitted goals with normal-form
 conditions, of a start of formulas and sort conditions only.  So every entry that passed it before
 passes it. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.scopeB_of_formulasAndSortsB
+theorem _root_.Tamalean.Engine.Refutation.Checker.SourceEntry.scopeB_of_formulasAndSortsB
     (T : GTheory Sig) {e : SourceEntry Sig} (h : e.start.formulasAndSortsB = true) :
     e.scopeB T = (e.seedsNoAtomB && e.start.formulasAndSortsB && e.start.constructorOnlyB &&
       e.start.guardedUniversalsB && e.plan.dataPasses .noDestructor && e.recordsGoalStepB &&
@@ -1291,12 +1297,12 @@ structure SourcesCertified (registry : GRuleRegistry Sig) [RegistryCarrier regis
     (∃ e ∈ table, g = e.toGraphSource ∧ e.SeedsHoldOn registry NR) ∨ g.ExtendsOn registry NR
 
 /-- Replacing the graph sources twice is replacing them once. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.CriteriaData.withGraphSources_twice
+theorem _root_.Tamalean.Engine.Refutation.Checker.CriteriaData.withGraphSources_twice
     (D : CriteriaData Sig) (G G' : List (GraphSource Sig)) :
     (D.withGraphSources G).withGraphSources G' = D.withGraphSources G' := rfl
 
 /-- The criteria's own data have no graph source. -/
-theorem _root_.Tamalean.Core.RedundancyCriteria.checkerData_withGraphSources_nil
+theorem _root_.Tamalean.Metatheory.RedundancyCriteria.checkerData_withGraphSources_nil
     {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (R : RedundancyCriteria registry) [ReductionEvidence R] :
     R.checkerData.withGraphSources [] = R.checkerData := rfl
@@ -1344,7 +1350,7 @@ whose constructors have equations (`GFactPattern.frTakesAtom`).  Tamarin's wellf
 asks a fresh or a message variable (`freshFactArguments`, `Theory/Tools/Wellformedness.hs`); the
 proofs need less, a term every carrier reads as it stands, and over a carrier whose constructors
 have no equations nothing. -/
-@[expose] def _root_.Tamalean.Core.GRuleRegistry.frTakesAtomB (registry : GRuleRegistry Sig)
+@[expose] def _root_.Tamalean.Engine.GRuleRegistry.frTakesAtomB (registry : GRuleRegistry Sig)
     [RegistryCarrier registry] :
     Bool :=
   registry.theory.constructorStructural ||
@@ -1489,12 +1495,12 @@ variants or a group, as the carriers whose certificate the proofs give are
 (`CarrierCertificate.of_structural`, `GTheory.structural_of_scopeCarrierB`).  A model whose
 carrier fails it has completeness statements that take the carrier's certificate modulo its gaps
 (`CarrierGaps`), as WireGuard's do. -/
-@[expose] def _root_.Tamalean.Core.GTheory.scopeCarrierB (T : GTheory Sig) : Bool :=
+@[expose] def _root_.Tamalean.Engine.GTheory.scopeCarrierB (T : GTheory Sig) : Bool :=
   T.constructorStructural && T.variants.isEmpty && T.groups.isEmpty
 
 /-- **A carrier that passes the completeness scope's carrier test is structural, without a table
 of variants or a group** (`GTheory.scopeCarrierB`). -/
-theorem _root_.Tamalean.Core.GTheory.structural_of_scopeCarrierB {T : GTheory Sig}
+theorem _root_.Tamalean.Engine.GTheory.structural_of_scopeCarrierB {T : GTheory Sig}
     (h : T.scopeCarrierB = true) :
     T.constructorStructural = true ∧ T.variants = [] ∧ T.groups = [] := by
   simp only [GTheory.scopeCarrierB, Bool.and_eq_true, List.isEmpty_iff] at h
@@ -1731,6 +1737,16 @@ theorem ModelScope.premiseCasesFresh {registry : GRuleRegistry Sig} [RegistryCar
         g.RecordsGoalStep).action hp
   | .inr h => h.premiseCasesFresh
 
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **The invariant holds at every context the checker reaches**, on a model and a seed of the
 scope, whatever the criteria (`AnyCriteriaScope`), with evidence that every rule concluding a
 `KU` logs it, as the search's is on a model of the scope (`ModelScope.kuLogged`), where the
@@ -1756,6 +1772,16 @@ theorem Reached.invariant {registry : GRuleRegistry Sig} [RegistryCarrier regist
       S.seed.noDestructor S.seed.wellFormed S.seed.names S.seed.guarded
       S.seed.guardedExistentials S.seed.decidedUniversals S.seed.guardsArgwise
       S.seed.bindersOccur) h
+
+end Tamalean.Engine.Refutation.Search
+
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The search's moves supply no name with a prime at the contexts the checker reaches**, on a
 model and a seed of the scope, whatever the criteria (`SearchNamesUnprimed`): every such context
@@ -3942,6 +3968,16 @@ theorem BuiltFromSolved.violates {registry : GRuleRegistry Sig} [RegistryCarrier
   exact eval.seedNegation _ hB.validTrace
     ⟨tv', iv', π, hπ, fun c hc => have h := Ctx.mem_withoutLast.mp hc; hseed c h.1 h.2⟩
 
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **A solved leaf yields an attack, whatever the criteria on top of the built-in ones.**  At a leaf the search reaches
 from `ctx₀`, the seed of the negation of the lemma `φ`, and leaves open, and that passes the
 solved check, the construction builds a trace and its realization (`SolvedForm.build`,
@@ -3977,6 +4013,16 @@ theorem SearchReachable.attack_of_solved_anyCriteria {registry : GRuleRegistry S
   refine ⟨_, _, hb, hbr, ?_, _, hB.validTrace, C.builtRealized S hlem hB⟩
   simp [check, hreplay, hfresh, hB.violates C S hlem eval]
 
+end Tamalean.Engine.Refutation.Search
+
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **The built-in criteria's theory has no symbols**: their deduction takes no symbol for the theory's and
 none whose deconstruction does not follow itself, as on a model without theory symbols
 (`DeductionOrder.Requirements.ofEmpty`).  There `Witness.nonRedundantB` decides the built-in criteria
@@ -3988,6 +4034,16 @@ parameters now admit built-in criteria with theory symbols. -/
     {heads : List (TransparentHead registry)} (R : DeductionOrder.Requirements registry heads) :
     Prop :=
   R.deduction.deduction.inT = (fun _ => false) ∧ R.deduction.deduction.single = []
+
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A solved leaf yields an attack**, which the built-in criteria keep where their theory has no symbols.
 At a leaf the search reaches from `ctx₀`, the seed of the negation of the lemma `φ`, and leaves
@@ -4012,7 +4068,7 @@ theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig} [Registr
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
-    (C : CarrierCertificate registry) (S : Scope registry D ctx₀ heads R F)
+    (C : CarrierCertificate registry) (S : Search.Scope registry D ctx₀ heads R F)
     (hlem : LemmasHold registry lemmas)
     (eval : EvaluatorGap registry D lemmas ctx₀ φ)
     {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l)
@@ -4067,7 +4123,7 @@ theorem SearchReachable.not_holds_of_solved {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
-    (C : CarrierCertificate registry) (S : Scope registry D ctx₀ heads R F)
+    (C : CarrierCertificate registry) (S : Search.Scope registry D ctx₀ heads R F)
     (hlem : LemmasHold registry lemmas)
     (eval : EvaluatorGap registry D lemmas ctx₀ φ)
     {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l)
@@ -4080,6 +4136,16 @@ theorem SearchReachable.not_holds_of_solved {registry : GRuleRegistry Sig}
   exact Witness.not_holdsNonRedundant_of_check hc.1
     (Builtin.nonRedundant_of_nonRedundantB hT.1 hT.2 hs.transparent
       hs.kuUnique hs.kdUnique hs.freshNames hs.kdBeforeKu hc.2)
+
+end Tamalean.Engine.Refutation.Search
+
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Progress: every other open leaf has a move -/
 
@@ -5850,7 +5916,7 @@ theorem checkNodeEqReduction_of_twoRules {T : GTheory Sig} {next : Supply} {ctx 
     (hst : s ≠ t) (hn : Constraint.node s n ∈ ctx) (hn' : Constraint.node t n' ∈ ctx)
     (hne : n.rule ≠ n'.rule) : checkNodeEqReduction T next ctx s t = some [] := by
   have hp := mem_nodePairs_of_mem hst hn hn'
-  rw [slotClasses_readCtx] at hcls
+  rw [Search.slotClasses_readCtx] at hcls
   have hc : (decide (s = t) ||
       classRep (slotClasses ctx) s.val == classRep (slotClasses ctx) t.val) = true := by
     simp [hcls]
@@ -8995,6 +9061,17 @@ theorem trace_residual {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     hnames] at hnr
   cases hnr
 
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {sorted : List TermMetaId}
+
 /-- **Progress.**  At a leaf the search reaches from `ctx₀` and leaves open, that fails the
 solved check, `acceptedMoves` offers a move, which the search takes: the search is never stuck
 there.  So a leaf the search fails with is out of fuel, or solved, and then gives an attack
@@ -9068,7 +9145,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig} [Registr
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
-    (C : CarrierCertificate registry) (S : Scope registry D ctx₀ heads R F)
+    (C : CarrierCertificate registry) (S : Search.Scope registry D ctx₀ heads R F)
     {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l)
     (hopen : searchCloses registry D l.next l.ctx = false) {f : SolvedForm.Failure Sig}
     (hf : leafFailure registry D lemmas l = .ok (some f)) : HasMove registry D l := by
@@ -9187,6 +9264,17 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig} [Registr
       exact (trace_residual C.tables C.search C.generic C.names S ho hf).elim id
         fun h => C.trace S ho h hf
 
+end Tamalean.Engine.Refutation.Search
+
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {sorted : List TermMetaId}
+
 /-! ## Where the search ends -/
 
 /-- **An attack from the leaf**: the construction builds a trace and its realization from it
@@ -9223,7 +9311,7 @@ def AttackAtButLast (registry : GRuleRegistry Sig) [RegistryCarrier registry]
       CtxRealized registry dt l.ctx.withoutLast
 
 /-- **A context without a last position is itself without its last positions.** -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Ctx.withoutLast_eq_self {ctx : Ctx Sig}
+theorem _root_.Tamalean.Engine.Refutation.Checker.Ctx.withoutLast_eq_self {ctx : Ctx Sig}
     (h : ∀ s, Constraint.last s ∉ ctx) : ctx.withoutLast = ctx :=
   List.filter_eq_self.mpr fun c hc => by
     cases c with
@@ -9519,7 +9607,7 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   {H : List (NNFFormula Sig)}
 
 /-- Data with their own induction hypotheses are the data. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.CriteriaData.withHypotheses_self
+theorem _root_.Tamalean.Engine.Refutation.Checker.CriteriaData.withHypotheses_self
     (D : CriteriaData Sig) : D.withHypotheses D.hypotheses = D := by
   cases D; rfl
 
@@ -9714,7 +9802,7 @@ theorem mem_seedLemmas {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 /-- **The seed of a lemma has no last position**: it is the antecedent's observations and other
 conjuncts and the negated consequent (`Seed.seedOfParts`), or the lemma's negation as one formula.
 Only the step case of an induction has one. -/
-theorem _root_.Tamalean.Core.Refutation.Seed.isLast_of_mem_seedOf {φ : TraceFormula Sig}
+theorem _root_.Tamalean.Metatheory.Refutation.Seed.isLast_of_mem_seedOf {φ : TraceFormula Sig}
     {c : Constraint Sig} (h : c ∈ Seed.seedOf φ) : c.isLast = false := by
   unfold Seed.seedOf at h
   split at h
@@ -10127,7 +10215,7 @@ theorem CarrierCertificate.of_structural {registry : GRuleRegistry Sig} [Registr
     heads := .of_nil hT.2.1
     tabled := .of_nil hT.2.1 }
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search
 
 -- Dot notation on a pattern whose type reads as the general one (a constructor
 -- applied, a match) finds these definitions there too.

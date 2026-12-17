@@ -1,10 +1,10 @@
 module
 
-public import Tamalean.Theories.DHGroup.Heads
-public import Tamalean.Theories.DHGroup.DeductionClosure
-public import Tamalean.Core.Normalized.DeconChain
-public import Tamalean.Core.Proof.Constraints.ImpossibleChainSound
-import Tamalean.Theories.DHMonoid.NormalizeSpec
+public import Tamalean.Metatheory.Theories.DHGroup.Heads
+public import Tamalean.Metatheory.Theories.DHGroup.DeductionClosure
+public import Tamalean.Metatheory.Normalized.DeconChain
+public import Tamalean.Metatheory.Proof.Constraints.ImpossibleChainSound
+import Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
 
 /-!
 # Chains cannot extract an exponent
@@ -50,12 +50,16 @@ through the table of heads, whose open positions are the accessible ones
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.DHGroup
+namespace Tamalean.Metatheory.Theories.DHGroup
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
 open Tamalean.Spec.Theories.DHGroup
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Refutation.Checker
-open Tamalean.Core.DeconstructionFirst (destruction? destruction?_spec)
-open Tamalean.Theories.Xor (encode)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Engine.DeconstructionFirst (destruction?)
+open Tamalean.Metatheory.DeconstructionFirst (destruction?_spec)
+open Tamalean.Engine.Theories.Xor (encode)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -389,4 +393,4 @@ def chainHeads (hR : chainReadersB S registry C.normal.inT = true)
 
 end DeductionRequirements
 
-end Tamalean.Theories.DHGroup
+end Tamalean.Metatheory.Theories.DHGroup

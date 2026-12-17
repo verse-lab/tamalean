@@ -31,9 +31,9 @@ multiset, the persistent facts as a list read as a set.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Witness
+namespace Tamalean.Engine.Witness
 
-open Tamalean.Core TraceEval
+open Tamalean.Engine Tamalean.Engine.TraceEval
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -176,4 +176,4 @@ def check (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   (replayD registry w).isSome && freshUniqueB (labelsD registry w) &&
     satisfiesB registry.theory (labelsD registry w) φ
 
-end Tamalean.Core.Witness
+end Tamalean.Engine.Witness

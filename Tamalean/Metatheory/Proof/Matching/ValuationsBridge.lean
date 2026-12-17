@@ -1,6 +1,6 @@
 module
 
-import Tamalean.Core.Proof.Matching.Determinacy
+import Tamalean.Metatheory.Proof.Matching.Determinacy
 import Tamalean.Engine.Proof.Matching.MatchSound
 public import Tamalean.Engine.Proof.Matching.Match
 
@@ -31,7 +31,8 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature}
 
@@ -69,4 +70,4 @@ theorem factTarget_eval {σ : Bindings Sig} {qv val : Sig.TermValuation}
     tp.eval val = (tp.subst σ.toSubst).eval qv := by
   rw [GFactPattern.eval_subst]; exact GFactPattern.eval_congr tp hagree
 
-end Tamalean.Core
+end Tamalean.Metatheory

@@ -33,9 +33,9 @@ The frontend does not use the union yet: a model has at most one equational buil
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
-open Normalization
+open Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature}
 
@@ -59,4 +59,4 @@ def acJoin (A₁ A₂ : AC.ACSpec TSig)
   decls := A₁.decls ++ A₂.decls
   decls_nodup := List.pairwise_append.mpr ⟨A₁.decls_nodup, A₂.decls_nodup, h⟩
 
-end Tamalean.Core
+end Tamalean.Engine

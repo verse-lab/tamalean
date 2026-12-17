@@ -1,19 +1,19 @@
 module
 
-public import Tamalean.Core.Search.Invariant.Pieces
-public import Tamalean.Core.Search.Invariant.Shape
-public import Tamalean.Core.Search.Invariant.NodesOfRegistry
-public import Tamalean.Core.Search.Invariant.TakersCover
-public import Tamalean.Core.Search.Invariant.SidesRecorded
-public import Tamalean.Core.Search.Invariant.Unified
-public import Tamalean.Core.Search.Invariant.KULogged
-public import Tamalean.Core.Search.Invariant.NormalConditions
-public import Tamalean.Core.Search.Invariant.ChainStarts
-public import Tamalean.Core.Search.Invariant.ChainsAtKD
-public import Tamalean.Core.Search.Invariant.GuardedUniversals
-public import Tamalean.Core.Search.Invariant.DecidedFormulas
-public import Tamalean.Core.Search.Invariant.BindersOccur
-public import Tamalean.Core.Search.Invariant.Followed
+public import Tamalean.Metatheory.Search.Invariant.Pieces
+public import Tamalean.Metatheory.Search.Invariant.Shape
+public import Tamalean.Metatheory.Search.Invariant.NodesOfRegistry
+public import Tamalean.Metatheory.Search.Invariant.TakersCover
+public import Tamalean.Metatheory.Search.Invariant.SidesRecorded
+public import Tamalean.Metatheory.Search.Invariant.Unified
+public import Tamalean.Metatheory.Search.Invariant.KULogged
+public import Tamalean.Metatheory.Search.Invariant.NormalConditions
+public import Tamalean.Metatheory.Search.Invariant.ChainStarts
+public import Tamalean.Metatheory.Search.Invariant.ChainsAtKD
+public import Tamalean.Metatheory.Search.Invariant.GuardedUniversals
+public import Tamalean.Metatheory.Search.Invariant.DecidedFormulas
+public import Tamalean.Metatheory.Search.Invariant.BindersOccur
+public import Tamalean.Metatheory.Search.Invariant.Followed
 
 /-!
 # No invariant reads a formula of its context
@@ -39,9 +39,11 @@ negated (`SourceEntry.unseed`, `Constraint.keptInCase`); a seed is a formula tha
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {T : GTheory Sig}
 
@@ -306,4 +308,4 @@ theorem leafAtoms_passes {P : ShapeTest Sig} (has opened : NNFFormula Sig → Bo
         · simp at hd
       · exact leafAtoms_passes has opened cs _ (fun c hc => h c (List.mem_cons_of_mem _ hc)) d hd
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

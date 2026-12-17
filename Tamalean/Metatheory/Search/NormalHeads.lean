@@ -1,11 +1,11 @@
 module
 
-public import Tamalean.Core.Search.RenamedNormal
-public import Tamalean.Core.Search.SearchUnmarked
-public import Tamalean.Core.Search.Invariant.Replacements
-import Tamalean.Core.Search.Invariant.NormalConditions
-import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
-import Tamalean.Core.Proof.Sources.GraphSourcesSound
+public import Tamalean.Metatheory.Search.RenamedNormal
+public import Tamalean.Metatheory.Search.SearchUnmarked
+public import Tamalean.Metatheory.Search.Invariant.Replacements
+import Tamalean.Metatheory.Search.Invariant.NormalConditions
+import Tamalean.Metatheory.Proof.Checker.LeafPlanCheckerSound
+import Tamalean.Metatheory.Proof.Sources.GraphSourcesSound
 
 /-!
 # The normal-form conditions of a leaf the search reaches are at heads where the law holds
@@ -53,10 +53,12 @@ goal's (`SourceEntry.headsKept_of_checks`), by its certificate, for every table 
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.SolvedForm (NormalHeadsKept)
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.SolvedForm (NormalHeadsKept)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -483,6 +485,15 @@ theorem GTheory.TableHeadsKept.renamingKeeps {T : GTheory Sig} (hT : T.TableHead
   simp only [decide_eq_true_eq] at hpg
   exact hpg ▸ hf
 
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.SolvedForm (NormalHeadsKept)
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **An invariant that every piece, the substitution and the replacements keep, that is kept
 respelled, that every case of a premise source keeps, and that the normal-form condition of a
 construction node at a table's head keeps, holds at every leaf the search reaches from a seed it
@@ -547,6 +558,15 @@ theorem SearchReachable.normalHeadsKept {registry : GRuleRegistry Sig} [Registry
       | irreducible p => exact absurd hc (h₀ p).1
       | irreducibleAC p => exact absurd hc (h₀ p).2
       | _ => exact .inl trivial) hl)
+
+end Tamalean.Engine.Refutation.Search
+
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.SolvedForm (NormalHeadsKept)
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Along a plan the checker accepts
 
@@ -838,7 +858,7 @@ theorem SourceEntry.unseed_headKeptOr {T : GTheory Sig} {H : List (Bool × Sig.F
 
 /-- **A case of an entry is one of the leaves the plan checker returns for it, without the
 seeds** (`SourceEntry.unseed`). -/
-theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.exists_leafCtxs_of_mem_cases
+theorem _root_.Tamalean.Engine.Refutation.Checker.SourceEntry.exists_leafCtxs_of_mem_cases
     {e : SourceEntry Sig} {leaf : Ctx Sig} (h : leaf ∈ e.cases) :
     ∃ raw ∈ e.leafCtxs, leaf = e.unseed raw := by
   obtain ⟨⟨l, b⟩, hl, hlb⟩ := List.mem_filterMap.mp h
@@ -887,4 +907,4 @@ theorem SourceEntry.headsKept_of_checks {registry : GRuleRegistry Sig} [Registry
     exact .inl trivial
   · exact Constraint.headKeptOr_of_normalShapedB hc' (hstart c hc)
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

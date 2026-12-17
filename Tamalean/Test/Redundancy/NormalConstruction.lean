@@ -1,13 +1,13 @@
 module
 
 public import Tamalean.Test.Redundancy.Pairing
-public import Tamalean.Theories.DHGroup
-public import Tamalean.Theories.Xor
+public import Tamalean.Metatheory.Theories.DHGroup
+public import Tamalean.Metatheory.Theories.Xor
 meta import Tamalean.Test.Redundancy.Pairing
-meta import Tamalean.Theories.DHGroup
-meta import Tamalean.Theories.Xor
-import Tamalean.Theories
-meta import Tamalean.Theories
+meta import Tamalean.Metatheory.Theories.DHGroup
+meta import Tamalean.Metatheory.Theories.Xor
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Normal construction end to end
@@ -68,8 +68,9 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Redundancy.NormalConstruction
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-  Tamalean.Core.Refutation.Interactive
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+  Tamalean.Engine.Refutation.Interactive
 
 /-! ## The models -/
 
@@ -143,9 +144,9 @@ example (dt : GDetailedTrace S) :
         DeconstructionFirst (transparentTerm registry [registryPairingHead])
           registry.theory.argwise dt ∧
         freshNamesCriterion dt ∧
-        GroupSplit.criterion (Tamalean.Theories.DHGroup.splitGroups registry theorySymbols) dt ∧
+        GroupSplit.criterion (Tamalean.Metatheory.Theories.DHGroup.splitGroups registry theorySymbols) dt ∧
         ForbiddenDeconstruction.criterion
-          (Tamalean.Theories.DHGroup.forbiddenExp theorySymbols registryNormalDeduction.tests.inT)
+          (Tamalean.Metatheory.Theories.DHGroup.forbiddenExp theorySymbols registryNormalDeduction.tests.inT)
           dt :=
   Builtin.nonRedundant_iff
 
@@ -630,16 +631,16 @@ example : ReductionEvidence.transparent (R := HasRedundancyCriteria.criteria
 run_meta do
   for thm in [``DhCase.ku_pair_component, ``DhCase.ku_pair_component_fails, ``DhCase.eliminate_dt,
       ``XorCase.ku_pair_component, ``XorCase.ku_pair_component_fails, ``XorCase.eliminate_dt,
-      ``Tamalean.Core.normalEliminate_valid, ``Tamalean.Core.normalEliminate_criterion,
-      ``Tamalean.Core.kuFreeLabels_normalEliminate, ``Tamalean.Core.kdRoute_runs,
-      ``Tamalean.Core.kdRoute_none, ``Tamalean.Core.normalBlock_spec,
-      ``Tamalean.Core.RTheory.withDestructors_layerAtomsLaw,
-      ``Tamalean.Core.RTheory.withDestructors_offLayerRoots,
-      ``Tamalean.Core.GTheory.offLayerRoots_of_argwise,
-      ``Tamalean.Core.normalConstructionCriterion_pairingEliminate,
-      ``Tamalean.Core.transparentSplit_normal, ``Tamalean.Core.transparentSplit_of,
-      ``Tamalean.Core.Builtin.evidence_sound, ``Tamalean.Core.kuOffLayer,
-      ``Tamalean.Core.offLayerPattern_sound, ``Tamalean.Core.ForbiddenPattern.ofLoggedResolved,
+      ``Tamalean.Metatheory.normalEliminate_valid, ``Tamalean.Metatheory.normalEliminate_criterion,
+      ``Tamalean.Metatheory.kuFreeLabels_normalEliminate, ``Tamalean.Metatheory.kdRoute_runs,
+      ``Tamalean.Metatheory.kdRoute_none, ``Tamalean.Metatheory.normalBlock_spec,
+      ``Tamalean.Engine.RTheory.withDestructors_layerAtomsLaw,
+      ``Tamalean.Engine.RTheory.withDestructors_offLayerRoots,
+      ``Tamalean.Engine.GTheory.offLayerRoots_of_argwise,
+      ``Tamalean.Metatheory.normalConstructionCriterion_pairingEliminate,
+      ``Tamalean.Metatheory.transparentSplit_normal, ``Tamalean.Metatheory.transparentSplit_of,
+      ``Tamalean.Metatheory.Builtin.evidence_sound, ``Tamalean.Metatheory.kuOffLayer,
+      ``Tamalean.Metatheory.offLayerPattern_sound, ``Tamalean.Metatheory.ForbiddenPattern.ofLoggedResolved,
       ``DhCase.freshByExp_unrealized, ``XorCase.freshByXor_unrealized, ``dh_secret,
       ``xor_secret] do
     for ax in ← Lean.collectAxioms thm do
@@ -648,8 +649,8 @@ run_meta do
 
 #print axioms DhCase.ku_pair_component
 #print axioms XorCase.ku_pair_component
-#print axioms Tamalean.Core.normalEliminate_valid
-#print axioms Tamalean.Core.transparentSplit_normal
-#print axioms Tamalean.Core.kuOffLayer
+#print axioms Tamalean.Metatheory.normalEliminate_valid
+#print axioms Tamalean.Metatheory.transparentSplit_normal
+#print axioms Tamalean.Metatheory.kuOffLayer
 
 end Tamalean.Test.Redundancy.NormalConstruction

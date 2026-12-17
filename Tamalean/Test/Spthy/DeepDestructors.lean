@@ -1,11 +1,11 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Engine.Tactics.RefutationInteractive
-public import Tamalean.Core.Normalized.TraceReplay
-meta import Tamalean.Core
+public import Tamalean.Metatheory.Normalized.TraceReplay
+meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Core.Normalized.TraceReplay
+meta import Tamalean.Metatheory.Normalized.TraceReplay
 
 /-!
 # Deconstruction below the root
@@ -31,7 +31,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Spthy.DeepDestructors
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 tamarin_theory_file "spthy/deep.spthy"
 

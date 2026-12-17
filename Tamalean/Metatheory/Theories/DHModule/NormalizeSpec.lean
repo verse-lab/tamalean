@@ -1,12 +1,12 @@
 module
 
-public import Tamalean.Theories.DHModule.Steps
-import Tamalean.Theories.DHModule.Polynomial
-import Tamalean.Core.Theory.NormalizationSpecSound
+public import Tamalean.Metatheory.Theories.DHModule.Steps
+import Tamalean.Metatheory.Theories.DHModule.Polynomial
+import Tamalean.Metatheory.Theory.NormalizationSpecSound
 
 @[expose] public section
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Spec
 
 /-!
@@ -24,10 +24,11 @@ distinctness of the eight symbols alone.  The three conditions:
   `Polynomial.lean`, imported privately: it brings Mathlib's `MvPolynomial` notation).
 -/
 
-namespace Tamalean.Theories.DHModule
+namespace Tamalean.Metatheory.Theories.DHModule
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHModule
 
 open Tamalean.Spec.Theories.DHModule
-open Tamalean.Core.Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature}
 
@@ -52,4 +53,4 @@ theorem modNorm_idempotent (t : GTerm TSig) : modNorm S (modNorm S t) = modNorm 
 
 end Cert
 
-end Tamalean.Theories.DHModule
+end Tamalean.Metatheory.Theories.DHModule

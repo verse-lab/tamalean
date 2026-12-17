@@ -1,9 +1,9 @@
 module
 
 public import Tamalean.Engine.Theory.RTheory
-public import Tamalean.Core.Theory.ACNormalizeSpec
-public import Tamalean.Core.Theory.ClashGatedSound
-public import Tamalean.Core.Theory.TheorySound
+public import Tamalean.Metatheory.Theory.ACNormalizeSpec
+public import Tamalean.Metatheory.Theory.ClashGatedSound
+public import Tamalean.Metatheory.Theory.TheorySound
 
 /-!
 # Rewriting modulo AC: the proofs
@@ -16,9 +16,9 @@ The code they are about is in `RTheory.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
-
-open Tamalean.Core.Normalization
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 namespace RTheory
 
@@ -148,4 +148,4 @@ theorem ofRTheory_ofAC_normTerm (A : AC.ACSpec Sig.toGTermSignature) :
 
 end GTheory
 
-end Tamalean.Core
+end Tamalean.Engine

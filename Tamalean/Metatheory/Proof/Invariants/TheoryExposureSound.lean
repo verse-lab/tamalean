@@ -1,10 +1,10 @@
 module
 
 public import Tamalean.Engine.Proof.Invariants.TheoryExposure
-public import Tamalean.Core.Theory.LayerAtomsSound
-import Tamalean.Core.Proof.Invariants.InvariantCoverSound
-import Tamalean.Core.Proof.Invariants.ExposureCoverSound
-import Tamalean.Core.Theory.DestructorMatchSound
+public import Tamalean.Metatheory.Theory.LayerAtomsSound
+import Tamalean.Metatheory.Proof.Invariants.InvariantCoverSound
+import Tamalean.Metatheory.Proof.Invariants.ExposureCoverSound
+import Tamalean.Metatheory.Theory.DestructorMatchSound
 public import Mathlib.Data.Finset.Basic
 public import Mathlib.Data.List.GetD
 
@@ -46,9 +46,11 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Exposure
+namespace Tamalean.Metatheory.Exposure
+open Tamalean.Engine Tamalean.Engine.Exposure
 
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.InvariantCover
+open Tamalean.Metatheory Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+  Tamalean.Metatheory.InvariantCover Tamalean.Engine.InvariantCover
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -448,4 +450,4 @@ theorem argwiseExposure_groundArgwise :
 
 end Ground
 
-end Tamalean.Core.Exposure
+end Tamalean.Metatheory.Exposure

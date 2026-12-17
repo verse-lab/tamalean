@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Core.Normalized.Semantics
+public import Tamalean.Metatheory.Normalized.Semantics
 
 /-!
 # Logged before
@@ -17,7 +17,8 @@ by step when each step's needs are logged before it (`KUBefore.snoc`).
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -89,4 +90,4 @@ theorem iff_index : KUBefore need l ↔ ∀ (j : Nat) (hj : j < l.length) (e : S
 
 end KUBefore
 
-end Tamalean.Core
+end Tamalean.Metatheory

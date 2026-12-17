@@ -21,8 +21,8 @@ from a context, on any path and whatever its fuel, each as an open leaf records 
 its supply, its path's bookkeeping, and its path, from which the solved check recovers its
 certificate).  The statements on where the search ends, that a solved leaf yields an attack and
 that every other leaf it leaves open has a move, are over these leaves
-(`Tamalean/Core/Search/Completeness.lean`).  The leaves the search fails with are among them
-(`synthPlanE_leaves`, in `Tamalean/Core/Search/Driver.lean`).
+(`Tamalean/Metatheory/Search/Completeness.lean`).  The leaves the search fails with are among them
+(`synthPlanE_leaves`, in `Tamalean/Metatheory/Search/Driver.lean`).
 
 `Reached` is wider: the contexts that reductions the plan checker accepts reach from a seed, in
 any order, with any supply and any case (`checkReductionFromG`: the data's graph sources first at
@@ -49,9 +49,9 @@ action (`GRuleRegistry.attackerActionsAloneB`).
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -146,11 +146,11 @@ mutual
 /-- **The data of every reduction of the plan pass the test** (`Reduction.dataPasses`): at the
 scope's tests, a plan whose leaves the completeness statements are about
 (`checkLeafPlanFrom_reached`). -/
-def _root_.Tamalean.Core.Refutation.LeafPlan.dataPasses (P : ShapeTest Sig) : LeafPlan Sig → Bool
+def _root_.Tamalean.Engine.Refutation.LeafPlan.dataPasses (P : ShapeTest Sig) : LeafPlan Sig → Bool
   | .leaf _ => true
   | .reduce r ps => r.dataPasses P && LeafPlan.dataPassesList P ps
 /-- `LeafPlan.dataPasses` of every plan of the list. -/
-def _root_.Tamalean.Core.Refutation.LeafPlan.dataPassesList (P : ShapeTest Sig) :
+def _root_.Tamalean.Engine.Refutation.LeafPlan.dataPassesList (P : ShapeTest Sig) :
     List (LeafPlan Sig) → Bool
   | [] => true
   | p :: ps => p.dataPasses P && LeafPlan.dataPassesList P ps
@@ -159,24 +159,24 @@ end
 /-! ## The scope's checks on a context and a registry -/
 
 /-- The constraint is a formula. -/
-def _root_.Tamalean.Core.Refutation.Checker.Constraint.isFormula : Constraint Sig → Bool
+def _root_.Tamalean.Engine.Refutation.Checker.Constraint.isFormula : Constraint Sig → Bool
   | .formula _ => true
   | _ => false
 
 /-- **The context has no constraint but formulas**: the lemma's negation and the seeded lemmas,
 as `enterSeed` builds a seed.  So it has no node, no edge and no normal-form condition. -/
-def _root_.Tamalean.Core.Refutation.Checker.Ctx.formulasOnlyB (ctx : Ctx Sig) : Bool :=
+def _root_.Tamalean.Engine.Refutation.Checker.Ctx.formulasOnlyB (ctx : Ctx Sig) : Bool :=
   ctx.all Constraint.isFormula
 
 /-- The constraint is a formula or a sort condition. -/
-def _root_.Tamalean.Core.Refutation.Checker.Constraint.isFormulaOrSort : Constraint Sig → Bool
+def _root_.Tamalean.Engine.Refutation.Checker.Constraint.isFormulaOrSort : Constraint Sig → Bool
   | .formula _ | .termCondition _ => true
   | _ => false
 
 /-- **The context has no constraint but formulas and sort conditions**: the goal of a source
 table's entry, which for a fresh name is `KU(?0)` with `isFresh ?0`.  Like a context of formulas
 only, it has no node, no edge and no normal-form condition. -/
-def _root_.Tamalean.Core.Refutation.Checker.Ctx.formulasAndSortsB (ctx : Ctx Sig) : Bool :=
+def _root_.Tamalean.Engine.Refutation.Checker.Ctx.formulasAndSortsB (ctx : Ctx Sig) : Bool :=
   ctx.all Constraint.isFormulaOrSort
 
 /-- A context of formulas only has no constraint but formulas and sort conditions. -/
@@ -187,7 +187,7 @@ theorem formulasAndSortsB_of_formulasOnlyB {ctx : Ctx Sig} (h : ctx.formulasOnly
     cases c <;> simp_all [Constraint.isFormula, Constraint.isFormulaOrSort]
 
 /-- The constraint is a formula, a sort condition or a normal-form condition. -/
-def _root_.Tamalean.Core.Refutation.Checker.Constraint.isFormulaSortOrNormal :
+def _root_.Tamalean.Engine.Refutation.Checker.Constraint.isFormulaSortOrNormal :
     Constraint Sig → Bool
   | .formula _ | .termCondition _ | .irreducible _ | .irreducibleAC _ => true
   | _ => false
@@ -195,7 +195,7 @@ def _root_.Tamalean.Core.Refutation.Checker.Constraint.isFormulaSortOrNormal :
 /-- **The context has no constraint but formulas, sort conditions and normal-form conditions**:
 the goal of a source table's entry, `KU(exp(?0, ?1))` with `irreducible (exp(?0, ?1))` for an
 exponentiation.  It has no node, no edge and no chain. -/
-def _root_.Tamalean.Core.Refutation.Checker.Ctx.formulasSortsAndNormalB (ctx : Ctx Sig) : Bool :=
+def _root_.Tamalean.Engine.Refutation.Checker.Ctx.formulasSortsAndNormalB (ctx : Ctx Sig) : Bool :=
   ctx.all Constraint.isFormulaSortOrNormal
 
 /-- A context of formulas and sort conditions has no constraint but formulas, sort conditions and
@@ -208,25 +208,25 @@ theorem formulasSortsAndNormalB_of_formulasAndSortsB {ctx : Ctx Sig}
 
 /-- The constraint is a last position (`Constraint.last`), which only the step case of an
 induction has. -/
-def _root_.Tamalean.Core.Refutation.Checker.Constraint.isLast : Constraint Sig → Bool
+def _root_.Tamalean.Engine.Refutation.Checker.Constraint.isLast : Constraint Sig → Bool
   | .last _ => true
   | _ => false
 
 /-- **The context has no constraint but formulas and last positions**: the seed of a lemma, as
 `enterSeed` builds it, or the step case of an induction (`Induction.stepCases`), which has its
 last position next to its formulas.  So it has no node, no edge and no normal-form condition. -/
-def _root_.Tamalean.Core.Refutation.Checker.Ctx.formulasAndLastB (ctx : Ctx Sig) : Bool :=
+def _root_.Tamalean.Engine.Refutation.Checker.Ctx.formulasAndLastB (ctx : Ctx Sig) : Bool :=
   ctx.all fun c => c.isFormula || c.isLast
 
 /-- The constraint is a formula, a sort condition or a last position. -/
-def _root_.Tamalean.Core.Refutation.Checker.Constraint.isFormulaSortOrLast (c : Constraint Sig) :
+def _root_.Tamalean.Engine.Refutation.Checker.Constraint.isFormulaSortOrLast (c : Constraint Sig) :
     Bool :=
   c.isFormulaOrSort || c.isLast
 
 /-- **The context has no constraint but formulas, sort conditions and last positions**: a seed
 (`Ctx.formulasAndLastB`), or the goal of a source table's entry (`Ctx.formulasAndSortsB`).  It has
 no node, no edge, no chain and no normal-form condition. -/
-def _root_.Tamalean.Core.Refutation.Checker.Ctx.formulasSortsAndLastB (ctx : Ctx Sig) : Bool :=
+def _root_.Tamalean.Engine.Refutation.Checker.Ctx.formulasSortsAndLastB (ctx : Ctx Sig) : Bool :=
   ctx.all Constraint.isFormulaSortOrLast
 
 /-- A context of formulas only has no constraint but formulas and last positions. -/
@@ -253,10 +253,10 @@ theorem formulasSortsAndLastB_of_formulasAndLastB {ctx : Ctx Sig}
 /-- **The context without its last positions** (`Constraint.last`): what the trace read off a
 solved leaf realizes.  That trace need not end at the leaf's last position, and violates the
 lemma whatever its length. -/
-def _root_.Tamalean.Core.Refutation.Checker.Ctx.withoutLast (ctx : Ctx Sig) : Ctx Sig :=
+def _root_.Tamalean.Engine.Refutation.Checker.Ctx.withoutLast (ctx : Ctx Sig) : Ctx Sig :=
   ctx.filter fun c => !c.isLast
 
-theorem _root_.Tamalean.Core.Refutation.Checker.Ctx.mem_withoutLast {ctx : Ctx Sig}
+theorem _root_.Tamalean.Engine.Refutation.Checker.Ctx.mem_withoutLast {ctx : Ctx Sig}
     {c : Constraint Sig} : c ∈ ctx.withoutLast ↔ c ∈ ctx ∧ c.isLast = false := by
   simp [Ctx.withoutLast]
 
@@ -268,7 +268,7 @@ does.  So a case at an action
 goal adds the step that the goal lacks (`accept_solveAction_table`).  An entry of a source table
 of the scope is one, and so is every source whose cases keep the invariant
 (`GraphSource.KeepsInvariant`). -/
-structure _root_.Tamalean.Core.Refutation.Checker.GraphSource.RecordsGoalStep
+structure _root_.Tamalean.Engine.Refutation.Checker.GraphSource.RecordsGoalStep
     (g : Checker.GraphSource Sig) : Prop where
   /-- It is an action source: its goal starts with an action, and it solves no premise. -/
   action : g.premise = none
@@ -305,7 +305,7 @@ def universalsDecided : Bool → NNFFormula Sig → Bool
 /-- **Every universal of the context is one the check decides**, in every formula and every part
 of it: guarded by actions other than the built-in `Fresh`, or a statement that no step lies
 between two slots (`universalDecided`). -/
-def _root_.Tamalean.Core.Refutation.Checker.Ctx.guardedUniversalsB (ctx : Ctx Sig) : Bool :=
+def _root_.Tamalean.Engine.Refutation.Checker.Ctx.guardedUniversalsB (ctx : Ctx Sig) : Bool :=
   ctx.all fun c => match c with
     | .formula φ => universalsDecided false φ
     | _ => true
@@ -324,7 +324,7 @@ def existentialsDecided (T : GTheory Sig) : NNFFormula Sig → Bool
 
 /-- **Every existential of the context is one the witness evaluator decides**, with the theory
 `T`, in every formula and every part of it (`existentialsDecided`). -/
-def _root_.Tamalean.Core.Refutation.Checker.Ctx.guardedExistentialsB (T : GTheory Sig)
+def _root_.Tamalean.Engine.Refutation.Checker.Ctx.guardedExistentialsB (T : GTheory Sig)
     (ctx : Ctx Sig) : Bool :=
   ctx.all fun c => match c with
     | .formula φ => existentialsDecided T φ
@@ -345,7 +345,7 @@ def universalsEvaluated (T : GTheory Sig) : NNFFormula Sig → Bool
 
 /-- **Every universal of the context is one the witness evaluator decides**, with the theory
 `T`, in every formula and every part of it (`universalsEvaluated`). -/
-def _root_.Tamalean.Core.Refutation.Checker.Ctx.decidedUniversalsB (T : GTheory Sig)
+def _root_.Tamalean.Engine.Refutation.Checker.Ctx.decidedUniversalsB (T : GTheory Sig)
     (ctx : Ctx Sig) : Bool :=
   ctx.all fun c => match c with
     | .formula φ => universalsEvaluated T φ
@@ -454,7 +454,7 @@ in passes (`eqsArgwise`), each binder in the side the saturation matches to bind
 guard before it binds may sit anywhere: in `∀x y. ¬B(x) ∨ ¬C(y) ∨ ¬D(x*y) ∨ …` the guard `D(x*y)`
 binds nothing.  In `∀x y. ¬B(x*y) ∨ ¬C(x) ∨ ¬D(y) ∨ …` the guard `B(x*y)` binds `x` and `y` below
 a product, and the universal is outside. -/
-def _root_.Tamalean.Core.Refutation.Search.Guarded.argwiseB (arg : Sig.FunSym → Bool)
+def _root_.Tamalean.Engine.Refutation.Search.Guarded.argwiseB (arg : Sig.FunSym → Bool)
     (g : Guarded Sig) : Bool :=
   let r := actsArgwise arg g.xs g.guards []
   r.1 && eqsArgwise arg g.xs g.is (g.eqs.length + 1) g.eqs r.2 (g.guards.map (·.2))
@@ -477,7 +477,7 @@ carrier's (`argwiseGate`): a binder a guard is the first to bind sits there belo
 exponentiation, no inverse, no xor and no head of a ground equation.  Below such a symbol the
 saturation, which matches the guards one at a time, can bind it at another value than the one a
 later guard needs (`Guarded.argwiseB`). -/
-def _root_.Tamalean.Core.Refutation.Checker.Ctx.guardsArgwiseB (T : GTheory Sig)
+def _root_.Tamalean.Engine.Refutation.Checker.Ctx.guardsArgwiseB (T : GTheory Sig)
     (ctx : Ctx Sig) : Bool :=
   ctx.all fun c => match c with
     | .formula φ => guardsArgwiseIn (argwiseGate T) false φ
@@ -485,20 +485,20 @@ def _root_.Tamalean.Core.Refutation.Checker.Ctx.guardsArgwiseB (T : GTheory Sig)
 
 /-- **Every binder of the formula occurs free in its body**: the variable of each quantifier is a
 free variable of the quantifier's body. -/
-def _root_.Tamalean.Core.NNFFormula.bindersOccur : NNFFormula Sig → Bool
+def _root_.Tamalean.Engine.NNFFormula.bindersOccur : NNFFormula Sig → Bool
   | .tt | .ff | .atom _ _ => true
   | .and a b | .or a b => a.bindersOccur && b.bindersOccur
   | .allM _ x b | .exM _ x b => b.freeTermMetas.contains x && b.bindersOccur
   | .allT i b | .exT i b => b.freeTimeMetas.contains i && b.bindersOccur
 
 /-- The constraint is no formula, or a formula whose binders occur. -/
-def _root_.Tamalean.Core.Refutation.Checker.Constraint.bindersOK : Constraint Sig → Bool
+def _root_.Tamalean.Engine.Refutation.Checker.Constraint.bindersOK : Constraint Sig → Bool
   | .formula φ => φ.bindersOccur
   | _ => true
 
 /-- **Every binder of the context's formulas occurs in its body** (`NNFFormula.bindersOccur`).
 A guarded formula has this property: Tamarin asks every bound variable to occur in a guard. -/
-def _root_.Tamalean.Core.Refutation.Checker.Ctx.bindersOccurB (ctx : Ctx Sig) : Bool :=
+def _root_.Tamalean.Engine.Refutation.Checker.Ctx.bindersOccurB (ctx : Ctx Sig) : Bool :=
   ctx.all Constraint.bindersOK
 
 /-- **No public name of the context has a prime** (`unprimedName`), in any pattern of its
@@ -506,17 +506,17 @@ constraints (`SolvedForm.constraintArgs`, `ShapeTest.concrete` for `GTerm.unprim
 name of Tamarin has one: its lexer reads `'…'` up to the next prime or newline.  The construction
 gives the public variables a leaf leaves open names with primes (`SolvedForm.publicName`), so that
 these names are none the leaf mentions. -/
-def _root_.Tamalean.Core.Refutation.Checker.Ctx.unprimedNamesB (ctx : Ctx Sig) : Bool :=
+def _root_.Tamalean.Engine.Refutation.Checker.Ctx.unprimedNamesB (ctx : Ctx Sig) : Bool :=
   (ctx.flatMap SolvedForm.constraintArgs).all (GTermPattern.passes (.concrete GTerm.unprimed))
 
-/-- **The checks the scope asks of a seed** (`SeedScope`, in `Core/Search/Completeness.lean`), as
+/-- **The checks the scope asks of a seed** (`SeedScope`, in `Metatheory/Search/Completeness.lean`), as
 one Boolean the kernel evaluates: among them, that no public name of the seed has a prime
 (`Ctx.unprimedNamesB`), so that the names the construction gives open public variables are none
 of the lemma's, and that every application of it is at its symbol's arity (`Ctx.wellFormedB`).
 The statements ask them of the seed in normal form, which the search starts from
 (`SeedScope.of_seedScopeB`); `certify` evaluates them there before it searches, and warns where
 one fails (`Search.scopeMessages`). -/
-def _root_.Tamalean.Core.Refutation.Checker.Ctx.seedScopeB (T : GTheory Sig)
+def _root_.Tamalean.Engine.Refutation.Checker.Ctx.seedScopeB (T : GTheory Sig)
     (ctx : Ctx Sig) : Bool :=
   ctx.formulasAndLastB && ctx.constructorOnlyB && ctx.guardedUniversalsB &&
     ctx.guardedExistentialsB T && ctx.decidedUniversalsB T && ctx.guardsArgwiseB T &&
@@ -526,7 +526,7 @@ def _root_.Tamalean.Core.Refutation.Checker.Ctx.seedScopeB (T : GTheory Sig)
 actions and conclusions (`SolvedForm.ruleArgs`, `ShapeTest.concrete` for `GTerm.unprimed`), as no
 quoted name of Tamarin has: so the names the construction gives the public variables a leaf
 leaves open (`SolvedForm.publicName`) are none the rules mention. -/
-def _root_.Tamalean.Core.GRuleRegistry.unprimedNamesB (registry : GRuleRegistry Sig)
+def _root_.Tamalean.Engine.GRuleRegistry.unprimedNamesB (registry : GRuleRegistry Sig)
     [RegistryCarrier registry] : Bool :=
   (registry.rules.flatMap SolvedForm.ruleArgs).all (GTermPattern.passes (.concrete GTerm.unprimed))
 
@@ -535,7 +535,7 @@ reserved names make it: no protocol rule may log `K` or `KU`
 (`GProtocolRule.actionsProtocolOnly`), and each of the attacker's rules logs one action.  So a
 step at a class of a solved leaf without a node, whose action the leaf observes as a `KU` or a
 `K`, logs that action alone. -/
-def _root_.Tamalean.Core.GRuleRegistry.attackerActionsAloneB (registry : GRuleRegistry Sig)
+def _root_.Tamalean.Engine.GRuleRegistry.attackerActionsAloneB (registry : GRuleRegistry Sig)
     [RegistryCarrier registry] :
     Bool :=
   registry.rules.all fun lr => lr.rule.actions.all fun ap => match ap with
@@ -547,7 +547,7 @@ def _root_.Tamalean.Core.GRuleRegistry.attackerActionsAloneB (registry : GRuleRe
 substitution into a node's instance then rewrites its side conditions as the sort conditions the
 context records of them.  Every protocol rule has it by its validity
 (`GProtocolRule.sidesOnVariables`), so an attacker rule is the only one that can fail it. -/
-def _root_.Tamalean.Core.GRuleRegistry.sidesOnVariablesB (registry : GRuleRegistry Sig)
+def _root_.Tamalean.Engine.GRuleRegistry.sidesOnVariablesB (registry : GRuleRegistry Sig)
     [RegistryCarrier registry] : Bool :=
   registry.rules.all fun lr => lr.rule.sideConditions.all GTermCondition.onVariable
 
@@ -556,7 +556,7 @@ def _root_.Tamalean.Core.GRuleRegistry.sidesOnVariablesB (registry : GRuleRegist
 a chain, `stepRecord`) and `coerce` (`coerceAtSlot`); and also the construction rule `ku_f` of
 every constructor `f` (`AttackerRules.kuApplyRules`), whose node a graph source's case may
 record.  Every registry the frontend builds has them. -/
-def _root_.Tamalean.Core.GRuleRegistry.attackerRulesB (registry : GRuleRegistry Sig)
+def _root_.Tamalean.Engine.GRuleRegistry.attackerRulesB (registry : GRuleRegistry Sig)
     [RegistryCarrier registry] : Bool :=
   decide (TextbookAttacker.fr Sig ∈ registry.rules)
     && decide (AttackerRules.isend Sig ∈ registry.rules)
@@ -566,9 +566,9 @@ def _root_.Tamalean.Core.GRuleRegistry.attackerRulesB (registry : GRuleRegistry 
 
 /-- **The registry has the attacker's rules that derive a name**: `pub`, for a public name, and
 `gen_fresh`, for a fresh one. -/
-def _root_.Tamalean.Core.GRuleRegistry.nameRulesB (registry : GRuleRegistry Sig)
+def _root_.Tamalean.Engine.GRuleRegistry.nameRulesB (registry : GRuleRegistry Sig)
     [RegistryCarrier registry] : Bool :=
   decide (AttackerRules.pub Sig ∈ registry.rules) &&
     decide (AttackerRules.genFresh Sig ∈ registry.rules)
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Engine.Refutation.Search

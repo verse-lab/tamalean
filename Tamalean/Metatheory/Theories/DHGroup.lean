@@ -1,29 +1,29 @@
 module
 
 public import Tamalean.Engine.Theory.DHGroupNormalize
-public import Tamalean.Theories.DHGroup.Signed
-public import Tamalean.Theories.DHGroup.NormalizeSpec
-public import Tamalean.Theories.DHGroup.Theory
-public import Tamalean.Theories.DHGroup.Conservative
-public import Tamalean.Theories.DHGroup.Composable
-public import Tamalean.Theories.DHGroup.RenamingKeeps
-public import Tamalean.Theories.DHGroup.FreshSubterm
-public import Tamalean.Theories.DHGroup.Atoms
-public import Tamalean.Theories.DHGroup.Leaves
-public import Tamalean.Theories.DHGroup.Swap
-public import Tamalean.Theories.DHGroup.Factors
-public import Tamalean.Theories.DHGroup.MultRestricted
-public import Tamalean.Theories.DHGroup.FactorInvariant
-public import Tamalean.Theories.DHGroup.Deduction
-public import Tamalean.Theories.DHGroup.DeductionClosure
-public import Tamalean.Theories.DHGroup.DeductionPatterns
-public import Tamalean.Theories.DHGroup.NormalDeduction
-public import Tamalean.Theories.DHGroup.DeductionOrder
-public import Tamalean.Theories.DHGroup.ProductSplit
-public import Tamalean.Theories.DHGroup.ForbiddenExp
-public import Tamalean.Theories.DHGroup.FreshNames
-public import Tamalean.Theories.DHGroup.Heads
-public import Tamalean.Theories.DHGroup.Chains
-public import Tamalean.Theories.DHGroup.Weight
+public import Tamalean.Metatheory.Theories.DHGroup.Signed
+public import Tamalean.Metatheory.Theories.DHGroup.NormalizeSpec
+public import Tamalean.Metatheory.Theories.DHGroup.Theory
+public import Tamalean.Metatheory.Theories.DHGroup.Conservative
+public import Tamalean.Metatheory.Theories.DHGroup.Composable
+public import Tamalean.Metatheory.Theories.DHGroup.RenamingKeeps
+public import Tamalean.Metatheory.Theories.DHGroup.FreshSubterm
+public import Tamalean.Metatheory.Theories.DHGroup.Atoms
+public import Tamalean.Metatheory.Theories.DHGroup.Leaves
+public import Tamalean.Metatheory.Theories.DHGroup.Swap
+public import Tamalean.Metatheory.Theories.DHGroup.Factors
+public import Tamalean.Metatheory.Theories.DHGroup.MultRestricted
+public import Tamalean.Metatheory.Theories.DHGroup.FactorInvariant
+public import Tamalean.Metatheory.Theories.DHGroup.Deduction
+public import Tamalean.Metatheory.Theories.DHGroup.DeductionClosure
+public import Tamalean.Metatheory.Theories.DHGroup.DeductionPatterns
+public import Tamalean.Metatheory.Theories.DHGroup.NormalDeduction
+public import Tamalean.Metatheory.Theories.DHGroup.DeductionOrder
+public import Tamalean.Metatheory.Theories.DHGroup.ProductSplit
+public import Tamalean.Metatheory.Theories.DHGroup.ForbiddenExp
+public import Tamalean.Metatheory.Theories.DHGroup.FreshNames
+public import Tamalean.Metatheory.Theories.DHGroup.Heads
+public import Tamalean.Metatheory.Theories.DHGroup.Chains
+public import Tamalean.Metatheory.Theories.DHGroup.Weight
 
 public section

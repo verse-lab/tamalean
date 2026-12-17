@@ -1,13 +1,13 @@
 module
 
-public import Tamalean.Core.Search.LaidCriteria
-public import Tamalean.Core.Search.RenamingKeeps
-import Tamalean.Core.Search.VariableCarry
-import Tamalean.Core.Theory.FreshSubstSound
-import Tamalean.Core.Normalized.WellFormed
-import Tamalean.Core.Normalized.ConstructorLaws
-public import Tamalean.Core.Normalized.ConstraintNormalSound
-import Tamalean.Core.Proof.Checker.RedundancyPairingSound
+public import Tamalean.Metatheory.Search.LaidCriteria
+public import Tamalean.Metatheory.Search.RenamingKeeps
+import Tamalean.Metatheory.Search.VariableCarry
+import Tamalean.Metatheory.Theory.FreshSubstSound
+import Tamalean.Metatheory.Normalized.WellFormed
+import Tamalean.Metatheory.Normalized.ConstructorLaws
+public import Tamalean.Metatheory.Normalized.ConstraintNormalSound
+import Tamalean.Metatheory.Proof.Checker.RedundancyPairingSound
 
 /-!
 # A `coerce` premise keeps its head on the trace read off a leaf
@@ -48,9 +48,11 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Normalization
+namespace Tamalean.Metatheory.Normalization
+open Tamalean.Engine Tamalean.Engine.Normalization
 
-open Tamalean.Core.Refutation.SolvedForm (termConsts termConsts_func)
+open Tamalean.Engine.Refutation.SolvedForm (termConsts)
+open Tamalean.Metatheory.Refutation.SolvedForm (termConsts_func)
 
 variable {TSig : GTermSignature} [Destructors TSig]
 
@@ -165,12 +167,15 @@ theorem exists_of_fresh_subterm_substFresh {σ : Nat → GTerm TSig}
       obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hy
       exact ih a ha hs
 
-end Tamalean.Core.Normalization
+end Tamalean.Metatheory.Normalization
 
-namespace Tamalean.Core.Refutation.SolvedForm
+namespace Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.SolvedForm
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -389,4 +394,4 @@ theorem SolvedLaid.not_collapsed {registry : GRuleRegistry Sig} [RegistryCarrier
       rw [resolveN_eq_subst, GTermPattern.subst_const] at hrs
       simp at hrs
 
-end Tamalean.Core.Refutation.SolvedForm
+end Tamalean.Metatheory.Refutation.SolvedForm

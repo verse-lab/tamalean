@@ -1,21 +1,21 @@
 module
 
-import Tamalean.Core.Normalized.ConstraintNormalSound
-import Tamalean.Core.Search.FreshMoves
-import Tamalean.Core.Theory.FreshSubstSound
-import Tamalean.Core.Search.Invariant.Unifiers
+import Tamalean.Metatheory.Normalized.ConstraintNormalSound
+import Tamalean.Metatheory.Search.FreshMoves
+import Tamalean.Metatheory.Theory.FreshSubstSound
+import Tamalean.Metatheory.Search.Invariant.Unifiers
 public import Tamalean.Engine.Search.Driver
-public import Tamalean.Core.Search.Resolution
-import Tamalean.Core.Proof.Checker.DefVariantsSound
-import Tamalean.Core.Proof.Constraints.AtomDistinctSound
-import Tamalean.Core.Proof.Constraints.OccursCheckSound
-import Tamalean.Core.Search.AttackerMoves
-import Tamalean.Core.Search.FormulaMoves
-import Tamalean.Core.Search.GoalReader
-import Tamalean.Core.Search.GraphProgress
-import Tamalean.Core.Search.Invariant.Shape
-import Tamalean.Core.Normalized.NodeNormalSound
-import Tamalean.Core.Search.ReachedSound
+public import Tamalean.Metatheory.Search.Resolution
+import Tamalean.Metatheory.Proof.Checker.DefVariantsSound
+import Tamalean.Metatheory.Proof.Constraints.AtomDistinctSound
+import Tamalean.Metatheory.Proof.Constraints.OccursCheckSound
+import Tamalean.Metatheory.Search.AttackerMoves
+import Tamalean.Metatheory.Search.FormulaMoves
+import Tamalean.Metatheory.Search.GoalReader
+import Tamalean.Metatheory.Search.GraphProgress
+import Tamalean.Metatheory.Search.Invariant.Shape
+import Tamalean.Metatheory.Normalized.NodeNormalSound
+import Tamalean.Metatheory.Search.ReachedSound
 public import Mathlib.Data.Finset.Basic
 public import Mathlib.Data.List.GetD
 
@@ -73,10 +73,13 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open AttackerMoves FormulaMoves
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search.AttackerMoves
+  Tamalean.Metatheory.Refutation.Search.FormulaMoves
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -1190,4 +1193,4 @@ theorem not_equation_of_noMove {registry : GRuleRegistry Sig} [RegistryCarrier r
     rw [(occursPair_of_unread hargwise hsh hin hm' hR hne).1] at ho
     cases ho
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

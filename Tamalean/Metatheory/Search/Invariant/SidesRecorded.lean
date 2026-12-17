@@ -1,17 +1,17 @@
 module
 
-import Tamalean.Core.Proof.Checker.RenameSound
-import Tamalean.Core.Search.Invariant.NodesOfRegistry
-public import Tamalean.Core.Search.Invariant.Pieces
-public import Tamalean.Core.Search.Invariant.Unifiers
-public import Tamalean.Core.Normalized.NodeSound
+import Tamalean.Metatheory.Proof.Checker.RenameSound
+import Tamalean.Metatheory.Search.Invariant.NodesOfRegistry
+public import Tamalean.Metatheory.Search.Invariant.Pieces
+public import Tamalean.Metatheory.Search.Invariant.Unifiers
+public import Tamalean.Metatheory.Normalized.NodeSound
 public import Tamalean.Engine.Search.SolvedCheck
-import Tamalean.Core.Proof.Constraints.ConstraintSound
-import Tamalean.Core.Proof.Constraints.ExpandSound
-import Tamalean.Core.Search.Invariant.Decompositions
-import Tamalean.Core.Search.Invariant.Shape
-import Tamalean.Core.Search.Invariant.Unified
-import Tamalean.Core.Search.SolvedFormSound
+import Tamalean.Metatheory.Proof.Constraints.ConstraintSound
+import Tamalean.Metatheory.Proof.Constraints.ExpandSound
+import Tamalean.Metatheory.Search.Invariant.Decompositions
+import Tamalean.Metatheory.Search.Invariant.Shape
+import Tamalean.Metatheory.Search.Invariant.Unified
+import Tamalean.Metatheory.Search.SolvedFormSound
 
 /-!
 # Every side condition of a node of a context the checker reaches is recorded
@@ -49,9 +49,11 @@ its side conditions next to it, as written (`NodeSidesWritten`).
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -519,4 +521,4 @@ theorem sidesRecorded_replaces (registry : GRuleRegistry Sig) [RegistryCarrier r
         · exact ⟨q, List.mem_append_right _ (List.mem_filter.mpr ⟨hq, hk⟩),
             fun θ hθ => hu θ (hf.solves θ hθ)⟩⟩
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

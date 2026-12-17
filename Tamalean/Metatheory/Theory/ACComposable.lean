@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core.Theory.DestructorLayerSound
-import Tamalean.Core.Theory.SpineSubterm
+public import Tamalean.Metatheory.Theory.DestructorLayerSound
+import Tamalean.Metatheory.Theory.SpineSubterm
 
 /-!
 # The AC engine is composable
@@ -15,9 +15,11 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.AC
+namespace Tamalean.Metatheory.AC
+open Tamalean.Engine Tamalean.Engine.AC
 
-open Normalization Spine Sorted
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization Tamalean.Metatheory.Spine
+  Tamalean.Engine.Spine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
 
 variable {TSig : GTermSignature}
 
@@ -130,4 +132,4 @@ theorem ofAC_composable (A : ACSpec TSig) : (RTheory.ofAC A).Composable where
   alien_subterm := ofAC_alien_subterm A
   equations_inTheory := ofAC_equations_inTheory A
 
-end Tamalean.Core.AC
+end Tamalean.Metatheory.AC

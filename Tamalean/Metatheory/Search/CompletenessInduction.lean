@@ -1,11 +1,11 @@
 module
 
-public import Tamalean.Core.Search.Completeness
-public import Tamalean.Core.Search.InductionStepSound
-import Tamalean.Core.Search.GuardedSeed
-public import Tamalean.Core.Normalized.WitnessSound
-import Tamalean.Core.Proof.Checker.RedundancyPrefixClosed
-import Tamalean.Core.Textbook.DestructorConstructions.Bridge
+public import Tamalean.Metatheory.Search.Completeness
+public import Tamalean.Metatheory.Search.InductionStepSound
+import Tamalean.Metatheory.Search.GuardedSeed
+public import Tamalean.Metatheory.Normalized.WitnessSound
+import Tamalean.Metatheory.Proof.Checker.RedundancyPrefixClosed
+import Tamalean.Metatheory.Textbook.DestructorConstructions.Bridge
 
 /-!
 # The completeness statement for a lemma proved by induction
@@ -35,10 +35,14 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Witness Tamalean.Core.Refutation.Induction Tamalean.Core.Refutation.Seed
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Witness Tamalean.Engine.Witness Tamalean.Metatheory.Refutation.Induction
+  Tamalean.Engine.Refutation.Induction Tamalean.Metatheory.Refutation.Seed
+  Tamalean.Engine.Refutation.Seed
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -385,4 +389,4 @@ theorem certify_proves_lemma_cases {registry : GRuleRegistry Sig} [RegistryCarri
   exact (TextbookAttacker.holdsUnder_iff Rs hφ).mpr
     (((Builtin.criteria registry heads B F).holds_iff hb).mpr (hplans h))
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

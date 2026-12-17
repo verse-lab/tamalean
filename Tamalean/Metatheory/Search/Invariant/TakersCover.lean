@@ -1,8 +1,8 @@
 module
 
-import Tamalean.Core.Search.Invariant.NodesOfRegistry
-public import Tamalean.Core.Search.Invariant.Pieces
-import Tamalean.Core.Normalized.NodeSound
+import Tamalean.Metatheory.Search.Invariant.NodesOfRegistry
+public import Tamalean.Metatheory.Search.Invariant.Pieces
+import Tamalean.Metatheory.Normalized.NodeSound
 
 /-!
 # Every node covers its rule's parameters
@@ -33,9 +33,11 @@ named.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -157,4 +159,4 @@ theorem takersCover_replaces (registry : GRuleRegistry Sig) [RegistryCarrier reg
     (takersCoverInv (Sig := Sig)).Replaces registry :=
   LocalInv.replaces_of_frame registry ⟨rfl, rfl, rfl⟩ fun h _ => h
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

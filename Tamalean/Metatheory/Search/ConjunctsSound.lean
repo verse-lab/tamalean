@@ -1,9 +1,9 @@
 module
 
 public import Tamalean.Engine.Search.Seed
-public import Tamalean.Core.Search.SeedSound
-public import Tamalean.Core.NonRedundant.Restrictions
-public import Tamalean.Core.Normalized.ModuloTheorySound
+public import Tamalean.Metatheory.Search.SeedSound
+public import Tamalean.Metatheory.NonRedundant.Restrictions
+public import Tamalean.Metatheory.Normalized.ModuloTheorySound
 
 /-!
 # A lemma from formulas that imply it, its conjuncts among them
@@ -21,9 +21,11 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Induction
+namespace Tamalean.Metatheory.Refutation.Induction
+open Tamalean.Engine Tamalean.Engine.Refutation
 
-open Tamalean.Core Refutation.Checker Refutation.Seed
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+  Tamalean.Metatheory.Refutation.Seed Tamalean.Engine.Refutation.Seed
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -85,4 +87,4 @@ theorem moduloHoldsUnder_of_implies {registry : GRuleRegistry Sig} [RegistryCarr
       ((ModuloTheory.holds_iff registry _).trans (TraceFormula.holdsUnder_iff Rs χ).symm)
   exact (hu φ).mpr (holdsUnder_of_implies h fun ψ hψ => (hu ψ).mp (hs ψ hψ))
 
-end Tamalean.Core.Refutation.Induction
+end Tamalean.Metatheory.Refutation.Induction

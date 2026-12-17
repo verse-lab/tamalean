@@ -1,12 +1,12 @@
 module
 
-public import Tamalean.Core.Search.FormulasHold
-public import Tamalean.Core.Search.Invariant.NormalConditions
-public import Tamalean.Core.Search.RenamingKeeps
-import Tamalean.Core.Search.EncodedMatch
-import Tamalean.Core.Theory.FreshSubstSound
-import Tamalean.Core.Search.Invariant.Shape
-import Tamalean.Core.Proof.Constraints.IrreducibleSound
+public import Tamalean.Metatheory.Search.FormulasHold
+public import Tamalean.Metatheory.Search.Invariant.NormalConditions
+public import Tamalean.Metatheory.Search.RenamingKeeps
+import Tamalean.Metatheory.Search.EncodedMatch
+import Tamalean.Metatheory.Theory.FreshSubstSound
+import Tamalean.Metatheory.Search.Invariant.Shape
+import Tamalean.Metatheory.Proof.Constraints.IrreducibleSound
 
 /-!
 # The normal-form conditions of a solved leaf on the built trace
@@ -40,15 +40,17 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **At a symbol at which the carrier is argument-wise, renaming keeps a normal application**:
 the normal form of an application there is the application to its arguments' normal forms. -/
-theorem _root_.Tamalean.Core.Normalization.RenamingKeeps.of_argwise (T : GTheory Sig) {f : Sig.FunSym}
+theorem _root_.Tamalean.Metatheory.Normalization.RenamingKeeps.of_argwise (T : GTheory Sig) {f : Sig.FunSym}
     (hf : T.argwise f = true) : Normalization.RenamingKeeps T.normTerm id f := by
   intro σ _ _ us _ _ _
   rw [T.argwise_sound f hf, List.map_map]
@@ -71,12 +73,15 @@ theorem eval_normTerm_of_evalNormal (T : GTheory Sig) (θ : Sig.TermValuation) :
       congr 1
       exact List.map_congr_left fun a ha => ih a ha (h.2 a ha)
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search
 
-namespace Tamalean.Core.Refutation.SolvedForm
+namespace Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.SolvedForm
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -330,4 +335,4 @@ theorem SolvedPre.holdsB_irreducibleAC (h : SolvedPre registry X cert)
 
 end Realization
 
-end Tamalean.Core.Refutation.SolvedForm
+end Tamalean.Metatheory.Refutation.SolvedForm

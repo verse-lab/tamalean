@@ -50,11 +50,11 @@ public meta section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Leaf
+namespace Tamalean.Engine.Refutation.Leaf
 
 open Lean Lean.Meta Lean.Elab Lean.Elab.Tactic
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Interactive
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Engine.Refutation.Interactive
 
 /-! ## What the prelude evaluates once
 
@@ -120,17 +120,17 @@ def registryFacts (sig registry : Expr) (criteria? : Option Expr) :
       mkApp6 (mkConst ``RegistryEvidence.frFromFresh_sound) sig D registry C E pf)
   -- the criteria's evidence
   if let some R := criteria? then
-    let ev ← synthInstance (← mkAppM `Tamalean.Core.Refutation.Checker.ReductionEvidence #[R])
+    let ev ← synthInstance (← mkAppM `Tamalean.Metatheory.Refutation.Checker.ReductionEvidence #[R])
     let evs ← synthInstance
-      (← mkAppOptM `Tamalean.Core.Refutation.Checker.ReductionEvidenceSound
+      (← mkAppOptM `Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound
         #[none, none, none, none, some R, some ev])
     for (flag, sound, name) in
-        [(`Tamalean.Core.Refutation.Checker.ReductionEvidence.kuUnique,
-            `Tamalean.Core.Refutation.Checker.ReductionEvidenceSound.kuUnique_sound, `hkuUnique),
-          (`Tamalean.Core.Refutation.Checker.ReductionEvidence.kdUnique,
-            `Tamalean.Core.Refutation.Checker.ReductionEvidenceSound.kdUnique_sound, `hkdUnique),
-          (`Tamalean.Core.Refutation.Checker.ReductionEvidence.kdBeforeKu,
-            `Tamalean.Core.Refutation.Checker.ReductionEvidenceSound.kdBeforeKu_sound,
+        [(`Tamalean.Metatheory.Refutation.Checker.ReductionEvidence.kuUnique,
+            `Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound.kuUnique_sound, `hkuUnique),
+          (`Tamalean.Metatheory.Refutation.Checker.ReductionEvidence.kdUnique,
+            `Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound.kdUnique_sound, `hkdUnique),
+          (`Tamalean.Metatheory.Refutation.Checker.ReductionEvidence.kdBeforeKu,
+            `Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound.kdBeforeKu_sound,
             `hkdBeforeKu)] do
       let flagE ← mkAppOptM flag #[none, none, none, none, some R, some ev]
       if let some (true, _, hflag) ← boolFact flagE then
@@ -184,15 +184,15 @@ conjunct (so that a class among them is a local instance, which `grind`'s AC mod
 `grind` attributes of its lemma sets, and those of its lemmas on degrees. -/
 def theoryFacts (sig registry : Expr) :
     MetaM (Array (Name × Expr × Expr) × Array String × Array String) := do
-  let cls := `Tamalean.Core.Refutation.Leaf.LeafTheory
+  let cls := `Tamalean.Metatheory.Refutation.Leaf.LeafTheory
   unless (← getEnv).contains cls do return (#[], #[], #[])
   let C ← carrierE registry
   let D ← destructorsE registry
   let some inst ← synthInstance? (mkApp4 (mkConst cls) sig D registry C) | return (#[], #[], #[])
-  let fact ← kernelWhnf (mkApp5 (mkConst `Tamalean.Core.Refutation.Leaf.LeafTheory.fact)
+  let fact ← kernelWhnf (mkApp5 (mkConst `Tamalean.Metatheory.Refutation.Leaf.LeafTheory.fact)
     sig D registry C inst)
   let proof :=
-    mkApp5 (mkConst `Tamalean.Core.Refutation.Leaf.LeafTheory.proof) sig D registry C inst
+    mkApp5 (mkConst `Tamalean.Metatheory.Refutation.Leaf.LeafTheory.proof) sig D registry C inst
   let conj ← splitAnd fact (← mkExpectedTypeHint proof fact)
   let facts := conj.mapIdx fun k (ty, pf) => (Name.mkSimple s!"htheory{k}", ty, pf)
   let names := fun (field : Name) => do
@@ -203,8 +203,8 @@ def theoryFacts (sig registry : Expr) :
       | _ => throwError
           "realize: an attribute of the registry's `LeafTheory` is no string{indentExpr a}"
     return attrs
-  return (facts, ← names `Tamalean.Core.Refutation.Leaf.LeafTheory.attrs,
-    ← names `Tamalean.Core.Refutation.Leaf.LeafTheory.groupAttrs)
+  return (facts, ← names `Tamalean.Metatheory.Refutation.Leaf.LeafTheory.attrs,
+    ← names `Tamalean.Metatheory.Refutation.Leaf.LeafTheory.groupAttrs)
 
 /-! ## The prelude -/
 
@@ -360,7 +360,7 @@ private def bAtom (b : Builder) (env : Env) (a : Expr) : MetaM Expr := do
   let a ← literal a
   match_expr a with
   | FormulaAtom.action _ A i =>
-      return mkApp5 (mkConst `Tamalean.Core.GDetailedTrace.actionAtIdx) b.sig b.inst b.dt
+      return mkApp5 (mkConst `Tamalean.Metatheory.GDetailedTrace.actionAtIdx) b.sig b.inst b.dt
         (← bAction b env A) (← bTime b env i)
   | FormulaAtom.tLt _ i j => mkAppM ``LT.lt #[← bTime b env i, ← bTime b env j]
   | FormulaAtom.tEq _ i j => mkEq (← bTime b env i) (← bTime b env j)
@@ -428,7 +428,7 @@ private def bConstraint (b : Builder) (c : Expr) : MetaM Expr := do
   | Constraint.node sig slot n =>
       let n ← literal n
       match_expr n with
-      | Tamalean.Core.Refutation.Checker.Node.mk _ rule inst =>
+      | Tamalean.Engine.Refutation.Checker.Node.mk _ rule inst =>
           unless (← b.rules.get).contains rule do b.rules.modify (·.push rule)
           let params ← peelList (mkApp2 (mkConst ``GProtocolRule.params) sig
             (mkApp2 (mkConst ``GLawfulProtocolRule.rule) sig rule))
@@ -443,7 +443,7 @@ private def bConstraint (b : Builder) (c : Expr) : MetaM Expr := do
               else mkApp3 (mkConst ``GTerm.metaVar) (tsigOf sig) (mkConst ``TermMetaId) x
             vals := vals.push (mkApp4 (mkConst ``Prod.mk [0, 0]) (mkConst ``TermMetaId) termTy x
               (← bTerm b env pat))
-          return mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.NodeAt)
+          return mkAppN (mkConst `Tamalean.Metatheory.Refutation.Leaf.NodeAt)
             #[b.sig, b.inst, b.theory, b.dt, rule, ← mkListLit pairTy vals.toList,
               ← bTime b env slot]
       | _ => throwError "realize: expected a literal node{indentExpr n}"
@@ -451,13 +451,13 @@ private def bConstraint (b : Builder) (c : Expr) : MetaM Expr := do
       let s ← bTime b env s
       let t ← bTime b env t
       return mkAnd (← mkAppM ``LT.lt #[s, t])
-        (mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.EdgeAt)
+        (mkAppN (mkConst `Tamalean.Metatheory.Refutation.Leaf.EdgeAt)
           #[b.sig, b.inst, b.dt, b.pi, s, k, t, l])
   | Constraint.chain _ s k t l =>
       let s ← bTime b env s
       let t ← bTime b env t
       return mkAnd (← mkAppM ``LT.lt #[s, t])
-        (mkAppN (mkConst `Tamalean.Core.DeconPath) #[b.sig, b.inst, b.dt, b.pi, s, k, t, l])
+        (mkAppN (mkConst `Tamalean.Metatheory.DeconPath) #[b.sig, b.inst, b.dt, b.pi, s, k, t, l])
   | Constraint.irreducible _ p =>
       -- the instance of `p` under the normal forms is its own normal form
       let t ← bEval b p
@@ -479,23 +479,23 @@ private def bLoose (b : Builder) (l : Expr) : MetaM Expr := do
   let env : Env := {}
   let l ← literal l
   let args := l.getAppArgs
-  if l.isAppOfArity `Tamalean.Core.Refutation.Leaf.Loose.rule 3 then
+  if l.isAppOfArity `Tamalean.Metatheory.Refutation.Leaf.Loose.rule 3 then
     let rule := args[1]!
     unless (← b.rules.get).contains rule do b.rules.modify (·.push rule)
-    return mkApp5 (mkConst `Tamalean.Core.Refutation.Leaf.RuleAt) b.sig b.inst b.dt rule
+    return mkApp5 (mkConst `Tamalean.Metatheory.Refutation.Leaf.RuleAt) b.sig b.inst b.dt rule
       (← bTime b env args[2]!)
-  else if l.isAppOfArity `Tamalean.Core.Refutation.Leaf.Loose.state 3 then
-    return mkApp7 (mkConst `Tamalean.Core.Refutation.Leaf.InState) b.sig b.inst b.registry b.carrier
+  else if l.isAppOfArity `Tamalean.Metatheory.Refutation.Leaf.Loose.state 3 then
+    return mkApp7 (mkConst `Tamalean.Metatheory.Refutation.Leaf.InState) b.sig b.inst b.registry b.carrier
       b.dt (← bFact b env args[1]!) (← bTime b env args[2]!)
-  else if l.isAppOfArity `Tamalean.Core.Refutation.Leaf.Loose.prem 3 then
-    return mkApp5 (mkConst `Tamalean.Core.Refutation.Leaf.PremAt) b.sig b.inst b.dt
+  else if l.isAppOfArity `Tamalean.Metatheory.Refutation.Leaf.Loose.prem 3 then
+    return mkApp5 (mkConst `Tamalean.Metatheory.Refutation.Leaf.PremAt) b.sig b.inst b.dt
       (← bFact b env args[1]!) (← bTime b env args[2]!)
-  else if l.isAppOfArity `Tamalean.Core.Refutation.Leaf.Loose.fresh 3 then
-    return mkApp5 (mkConst `Tamalean.Core.Refutation.Leaf.LinPremAt) b.sig b.inst b.dt
+  else if l.isAppOfArity `Tamalean.Metatheory.Refutation.Leaf.Loose.fresh 3 then
+    return mkApp5 (mkConst `Tamalean.Metatheory.Refutation.Leaf.LinPremAt) b.sig b.inst b.dt
       (mkApp3 (mkConst ``GFact.Fr) args[0]! groundE (← bTerm b env args[1]!))
       (← bTime b env args[2]!)
-  else if l.isAppOfArity `Tamalean.Core.Refutation.Leaf.Loose.conc 3 then
-    return mkApp5 (mkConst `Tamalean.Core.Refutation.Leaf.ConcAt) b.sig b.inst b.dt
+  else if l.isAppOfArity `Tamalean.Metatheory.Refutation.Leaf.Loose.conc 3 then
+    return mkApp5 (mkConst `Tamalean.Metatheory.Refutation.Leaf.ConcAt) b.sig b.inst b.dt
       (← bFact b env args[1]!) (← bTime b env args[2]!)
   else throwError "realize: expected a literal fact of a step{indentExpr l}"
 
@@ -503,8 +503,8 @@ private def bLoose (b : Builder) (l : Expr) : MetaM Expr := do
 node's step (`bLoose`). -/
 private def bItem (b : Builder) (x : Expr) : MetaM Expr := do
   let x ← literal x
-  if x.isAppOfArity `Tamalean.Core.Refutation.Leaf.Item.con 2 then bConstraint b x.appArg!
-  else if x.isAppOfArity `Tamalean.Core.Refutation.Leaf.Item.loose 2 then bLoose b x.appArg!
+  if x.isAppOfArity `Tamalean.Metatheory.Refutation.Leaf.Item.con 2 then bConstraint b x.appArg!
+  else if x.isAppOfArity `Tamalean.Metatheory.Refutation.Leaf.Item.loose 2 then bLoose b x.appArg!
   else throwError "realize: expected a literal item{indentExpr x}"
 
 /-- The two slots of an adjacency `∀ k, ¬(#a < k) ∨ ¬(k < #b)` (`Constraint.adjacent`). -/
@@ -561,7 +561,7 @@ private def recordOf (cache : Cache) (sig c : Expr) : MetaM (Array Expr) := do
   if let some r := (← cache.records.get).get? c then return r
   let r ← match_expr c with
     | Constraint.node _ slot n =>
-        let facts ← peelList (mkApp3 (mkConst `Tamalean.Core.Refutation.Leaf.looseOf) sig n slot)
+        let facts ← peelList (mkApp3 (mkConst `Tamalean.Metatheory.Refutation.Leaf.looseOf) sig n slot)
         let lr? ← match_expr (← literal n) with
           | Node.mk _ lr _ => pure (some lr)
           | _ => pure none
@@ -569,13 +569,13 @@ private def recordOf (cache : Cache) (sig c : Expr) : MetaM (Array Expr) := do
           let d ← kernelWhnf d
           let d ← match lr? with
             | some lr =>
-                if d.isAppOfArity `Tamalean.Core.Refutation.Leaf.Loose.rule 3 then
-                  pure (mkApp3 (mkConst `Tamalean.Core.Refutation.Leaf.Loose.rule) sig lr
+                if d.isAppOfArity `Tamalean.Metatheory.Refutation.Leaf.Loose.rule 3 then
+                  pure (mkApp3 (mkConst `Tamalean.Metatheory.Refutation.Leaf.Loose.rule) sig lr
                     (← kernelNormalize d.appArg!))
                 else kernelNormalize d
             | none => kernelNormalize d
-          return mkApp2 (mkConst `Tamalean.Core.Refutation.Leaf.Item.loose) sig d
-    | _ => pure #[mkApp2 (mkConst `Tamalean.Core.Refutation.Leaf.Item.con) sig c]
+          return mkApp2 (mkConst `Tamalean.Metatheory.Refutation.Leaf.Item.loose) sig d
+    | _ => pure #[mkApp2 (mkConst `Tamalean.Metatheory.Refutation.Leaf.Item.con) sig c]
   cache.records.modify (·.insert c r)
   return r
 
@@ -600,10 +600,10 @@ private def withoutSolved (g : MVarId) : MetaM MVarId := g.withContext do
   if keep.all id then return g
   let (sub, hsub) ← sublistE (mkApp (mkConst ``Constraint) sig) cons keep
   let realized := fun (l : Expr) =>
-    mkAppN (mkConst `Tamalean.Core.Refutation.Checker.CtxRealized) #[sig, D, registry, C, dt, l]
+    mkAppN (mkConst `Tamalean.Metatheory.Refutation.Checker.CtxRealized) #[sig, D, registry, C, dt, l]
   let m ← mkFreshExprSyntheticOpaqueMVar (← mkArrow (realized sub) (mkConst ``False))
   g.assign (← withLocalDeclD `h (realized lit) fun h => do
-    mkLambdaFVars #[h] (mkApp m (mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.ctxRealized_sublist)
+    mkLambdaFVars #[h] (mkApp m (mkAppN (mkConst `Tamalean.Metatheory.Refutation.Leaf.ctxRealized_sublist)
       #[sig, D, registry, C, dt, sub, lit, hsub, h])))
   return m.mvarId!
 
@@ -636,7 +636,7 @@ partial def realizeLeaf (cache : Cache) (g : MVarId) : MetaM MVarId := g.withCon
   let cons ← peelList lit
   -- a leaf with nodes, on a valid trace: its items
   let hasNode ← cons.anyM fun c => return (← literal c).isAppOf ``Constraint.node
-  let htr? ← if hasNode then traceHypOf? `Tamalean.Core.GRuleRegistry.DetailedTraces
+  let htr? ← if hasNode then traceHypOf? `Tamalean.Engine.GRuleRegistry.DetailedTraces
     else pure none
   -- the items, literal: every node as the facts of its step, computed once per cache, and every
   -- edge and every chain followed by the ordering of its two slots; or the constraints
@@ -648,37 +648,37 @@ partial def realizeLeaf (cache : Cache) (g : MVarId) : MetaM MVarId := g.withCon
         else if c'.isAppOfArity ``Constraint.edge 5
             || c'.isAppOfArity ``Constraint.chain 5 then
           let args := c'.getAppArgs
-          let con := fun c => mkApp2 (mkConst `Tamalean.Core.Refutation.Leaf.Item.con) sig c
+          let con := fun c => mkApp2 (mkConst `Tamalean.Metatheory.Refutation.Leaf.Item.con) sig c
           pure #[con c, con (mkApp3 (mkConst ``Constraint.ltIdx) sig args[1]! args[3]!)]
-        else pure #[mkApp2 (mkConst `Tamalean.Core.Refutation.Leaf.Item.con) sig c])
+        else pure #[mkApp2 (mkConst `Tamalean.Metatheory.Refutation.Leaf.Item.con) sig c])
   else
     elems := cons
   -- `ctxRealized_elim` (or `itemsRealized_elim`), with its hypothesis as the new goal
   let valTy := mkApp (mkConst ``GTermSignature.TermValuation) (tsigOf sig)
   let natE := mkConst ``Nat
   let piTy ← mkArrow natE (← mkArrow natE (← mkAppM ``Option #[← mkAppM ``Prod #[natE, natE]]))
-  let itemsLit ← mkListLit (mkApp (mkConst `Tamalean.Core.Refutation.Leaf.Item) sig) elems.toList
+  let itemsLit ← mkListLit (mkApp (mkConst `Tamalean.Metatheory.Refutation.Leaf.Item) sig) elems.toList
   let mTy ← withLocalDeclD `nv valTy fun nv =>
     withLocalDeclD `iv (mkConst ``TimeValuation) fun iv =>
     withLocalDeclD `π piTy fun π => do
       let hnvTy ← withLocalDeclD `x (mkConst ``TermMetaId) fun x => do
         let nx := mkApp nv x
         mkForallFVars #[x] (← mkEq (mkApp4 (mkConst ``GTheory.normTerm) sig D theory nx) nx)
-      let hπTy := mkApp4 (mkConst `Tamalean.Core.Providers) sig D dt π
+      let hπTy := mkApp4 (mkConst `Tamalean.Metatheory.Providers) sig D dt π
       let imp := if htr?.isSome then
-          mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.ItemImp)
+          mkAppN (mkConst `Tamalean.Metatheory.Refutation.Leaf.ItemImp)
             #[sig, D, registry, C, dt, nv, iv, π, mkConst ``False, itemsLit]
         else
-          mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.RealImp)
+          mkAppN (mkConst `Tamalean.Metatheory.Refutation.Leaf.RealImp)
             #[sig, D, registry, C, dt, nv, iv, π, mkConst ``False, lit]
       mkForallFVars #[nv, iv, π] (← mkArrow hπTy (← mkArrow hnvTy imp))
   let m ← mkFreshExprSyntheticOpaqueMVar mTy
   match htr? with
   | some htr =>
-      g.assign (mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.itemsRealized_elim)
+      g.assign (mkAppN (mkConst `Tamalean.Metatheory.Refutation.Leaf.itemsRealized_elim)
         #[sig, D, registry, C, dt, htr, lit, m])
   | none =>
-      g.assign (mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.ctxRealized_elim)
+      g.assign (mkAppN (mkConst `Tamalean.Metatheory.Refutation.Leaf.ctxRealized_elim)
         #[sig, D, registry, C, dt, lit, m])
   let (fvs, g1) ← m.mvarId!.introN 5 [`nv, `iv, `π, `hπ, `hnv]
   g1.withContext do
@@ -696,7 +696,7 @@ partial def realizeLeaf (cache : Cache) (g : MVarId) : MetaM MVarId := g.withCon
     let consAt : Array (Option Expr) ← elems.mapM fun x => do
       if htr?.isNone then return some x
       let x ← literal x
-      return if x.isAppOfArity `Tamalean.Core.Refutation.Leaf.Item.con 2 then some x.appArg! else none
+      return if x.isAppOfArity `Tamalean.Metatheory.Refutation.Leaf.Item.con 2 then some x.appArg! else none
     let target ← props.foldrM (fun p acc => mkArrow p acc) (mkConst ``False)
     let g2 ← g1.replaceTargetDefEq target
     let names := (List.range props.size).map fun k => Name.mkSimple s!"h{k}"
@@ -725,7 +725,7 @@ partial def realizeLeaf (cache : Cache) (g : MVarId) : MetaM MVarId := g.withCon
         let ia := mkApp b.iv a
         let ib := mkApp b.iv b'
         let ty ← mkAppM ``LE.le #[ib, ← mkAppM ``HAdd.hAdd #[ia, mkNatLit 1]]
-        let pf ← g.withContext <| mkAppOptM `Tamalean.Core.Refutation.Leaf.adjacent_le
+        let pf ← g.withContext <| mkAppOptM `Tamalean.Metatheory.Refutation.Leaf.adjacent_le
           #[some ia, some ib, some (.fvar h)]
         g ← g.withContext <| assertIntro g (Name.mkSimple s!"hadj{k}") ty pf
     -- the facts every leaf of the registry gets
@@ -808,9 +808,9 @@ def closeRealized (g : MVarId) (extra : Array String := #[]) :
 /-- The trace's hypotheses of a leaf goal, by the head of their type: `DetailedTraces`,
 `FreshUnique`, and `NonRedundant` on a leaf over non-redundant traces. -/
 private def traceHypNames : List (Name × Name) :=
-  [(`Tamalean.Core.GRuleRegistry.DetailedTraces, `htr),
-    (`Tamalean.Core.GDetailedTrace.FreshUnique, `hfu),
-    (`Tamalean.Core.RedundancyCriteria.NonRedundant, `hnonredundant)]
+  [(`Tamalean.Engine.GRuleRegistry.DetailedTraces, `htr),
+    (`Tamalean.Metatheory.GDetailedTrace.FreshUnique, `hfu),
+    (`Tamalean.Metatheory.RedundancyCriteria.NonRedundant, `hnonredundant)]
 
 /-- The trace's hypotheses of a leaf goal (`traceHypNames`). -/
 private def traceHyps (g : MVarId) : MetaM (Array (FVarId × Name)) := g.withContext do
@@ -856,7 +856,7 @@ def realizedAttrs (g : MVarId) : MetaM (Array String) := g.withContext do
   for d in ← getLCtx do
     if d.isImplementationDetail then continue
     let ty ← instantiateMVars d.type
-    if ty.isAppOfArity `Tamalean.Core.GRuleRegistry.DetailedTraces 5 then
+    if ty.isAppOfArity `Tamalean.Engine.GRuleRegistry.DetailedTraces 5 then
       return (← theoryFacts (ty.getArg! 0) (ty.getArg! 2)).2.1
   return #[]
 
@@ -977,4 +977,4 @@ elab_rules : tactic
       | .closed => replaceMainGoal []
       | .failed realized _ => throwError openLeafError "grind_leaf" "this leaf" realized
 
-end Tamalean.Core.Refutation.Leaf
+end Tamalean.Engine.Refutation.Leaf

@@ -17,7 +17,8 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
 variable {Sig : GProtocolSignature}
 
@@ -26,6 +27,11 @@ theorem _root_.Tamalean.Spec.GActionPattern.sameHead_subst
     (θ : TermMetaId → Sig.GTermPattern)
     (G A : GActionPattern Sig) : (G.subst θ).sameHead A = G.sameHead A := by
   cases G <;> cases A <;> rfl
+
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+variable {Sig : GProtocolSignature}
 
 /-- The universal as matched has the universal's slot binders. -/
 theorem Guarded.toMatch_is (modE : Bool) (k : Nat) (g : Guarded Sig) :
@@ -86,6 +92,12 @@ theorem Guarded.tEq_mem_toMatch_eqs {modE : Bool} {k : Nat} {g : Guarded Sig}
   · exact List.mem_map.mpr ⟨_, h, rfl⟩
   · exact h
 
+end Tamalean.Engine.Refutation.Search
+
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
+variable {Sig : GProtocolSignature}
+
 /-- Where nothing is renamed, the bindings read back are those of the binders. -/
 theorem bindingsBack_false (k : Nat) (xs : List TermMetaId) :
     bindingsBack (Sig := Sig) false k xs = fun σ => σ.filter fun b => xs.contains b.1 :=
@@ -101,4 +113,4 @@ theorem mem_bindingsBack {modE : Bool} {k : Nat} {xs : List TermMetaId} {σ : Bi
     exact ⟨b', (List.mem_filter.mp hb').1, rfl⟩
   · exact ⟨b, (List.mem_filter.mp hb).1, rfl⟩
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

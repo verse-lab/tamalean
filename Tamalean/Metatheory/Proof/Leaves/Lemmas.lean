@@ -1,13 +1,13 @@
 module
 
-public import Tamalean.Core.Proof.Leaves.Realize
-import Tamalean.Core.Proof.Leaves.Attr
-import Tamalean.Core.Proof.Leaves.Theory
-import Tamalean.Core.Proof.Leaves.ACOp
-public import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
-import Tamalean.Core.Normalized.DestructorFreeSound
-import Tamalean.Core.Normalized.FreshnessSound
-import Tamalean.Core.Normalized.Origination
+public import Tamalean.Metatheory.Proof.Leaves.Realize
+import Tamalean.Metatheory.Proof.Leaves.Attr
+import Tamalean.Metatheory.Proof.Leaves.Theory
+import Tamalean.Metatheory.Proof.Leaves.ACOp
+public import Tamalean.Metatheory.Proof.Checker.RedundancyCheckerSound
+import Tamalean.Metatheory.Normalized.DestructorFreeSound
+import Tamalean.Metatheory.Normalized.FreshnessSound
+import Tamalean.Metatheory.Normalized.Origination
 
 /-!
 # The translation lemmas of the leaf tactics
@@ -64,7 +64,7 @@ Contradictions that need the equations of a theory (two normal forms equal, or d
 algebra of Diffie–Hellman, such as `(g^x)^y` against `(g^y)^x`) are not among them: beyond these
 laws, `grind` sees `T.normTerm` as an uninterpreted function.  A theory states them in a lemma
 set of its own, which a model hands to the leaf tactics with a `LeafTheory` instance
-(`Theory.lean`; the Diffie–Hellman group's is `Theories/DHGroup/Leaves.lean`), and an AC symbol
+(`Theory.lean`; the Diffie–Hellman group's is `Metatheory/Theories/DHGroup/Leaves.lean`), and an AC symbol
 goes to `grind`'s AC module through its normal form (`ACOp.lean`).
 -/
 
@@ -72,9 +72,10 @@ goes to `grind`'s AC module through its normal form (`ACOp.lean`).
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Leaf
+namespace Tamalean.Metatheory.Refutation.Leaf
+open Tamalean.Engine Tamalean.Engine.Refutation
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -446,4 +447,4 @@ grind_pattern [tamalean_leaf] size_arg2_2 => GTerm.func f [a, b]
 
 end Sizes
 
-end Tamalean.Core.Refutation.Leaf
+end Tamalean.Metatheory.Refutation.Leaf

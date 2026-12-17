@@ -4,16 +4,16 @@ public import Tamalean.Test.Spthy.DHExponent
 public import Tamalean.Examples.Minimal.Pattern
 public import Tamalean.Engine.Tactics.LeafAutomation
 public import Tamalean.Engine.Search.SolvedCheck
-public import Tamalean.Core.Proof.Constraints.SortedClashSound
+public import Tamalean.Metatheory.Proof.Constraints.SortedClashSound
 public import Tamalean.Test.Reuse.Lemmas
 meta import Tamalean.Test.Spthy.DHExponent
 meta import Tamalean.Examples.Minimal.Pattern
 meta import Tamalean.Engine.Tactics.LeafAutomation
 meta import Tamalean.Engine.Search.SolvedCheck
-meta import Tamalean.Core.Proof.Constraints.SortedClashSound
+meta import Tamalean.Metatheory.Proof.Constraints.SortedClashSound
 meta import Tamalean.Test.Reuse.Lemmas
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # The variants of a term whose normal form a constraint asks for
@@ -45,8 +45,9 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Checker.DefVariants
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
 open Tamalean.Test.Spthy.DHExponent
 open Tamalean.Test.Reuse.Lemmas (guardPlanSteps)
 
@@ -438,7 +439,7 @@ example : Lemmas.exponent_secret := by
 /-! ## The axioms -/
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkDefVariantsReduction_sound' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Checker.checkDefVariantsReduction_sound' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -446,7 +447,7 @@ info: 'Tamalean.Core.Refutation.Checker.checkDefVariantsReduction_sound' depends
 #print axioms checkDefVariantsReduction_sound
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkSortVariantsReduction_sound' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Checker.checkSortVariantsReduction_sound' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/

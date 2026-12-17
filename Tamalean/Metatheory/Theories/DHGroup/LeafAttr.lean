@@ -12,7 +12,7 @@ second only for a leaf the search judged closed by the degrees of the group of e
 
 public section
 
-namespace Tamalean.Theories.DHGroup
+namespace Tamalean.Metatheory.Theories.DHGroup
 
 /-- The Diffie–Hellman group's lemmas for the leaf tactics: the tower law, an `exp` node over an
 atom, and the coefficients of the exponent group. -/
@@ -21,4 +21,4 @@ register_grind_attr tamalean_dh
 /-- The degrees of the group of exponents, of all atoms and at a head. -/
 register_grind_attr tamalean_dh_degree
 
-end Tamalean.Theories.DHGroup
+end Tamalean.Metatheory.Theories.DHGroup

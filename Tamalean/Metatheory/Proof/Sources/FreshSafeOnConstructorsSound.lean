@@ -1,10 +1,10 @@
 module
 
 public import Tamalean.Engine.Proof.Sources.FreshSafeOnConstructors
-import Tamalean.Core.Theory.RTheoryFreshSound
-import Tamalean.Core.Normalized.ConstructorLaws
-import Tamalean.Core.Proof.Sources.AtomicSourcesSound
-public import Tamalean.Core.Normalized.DestructorFreeSound
+import Tamalean.Metatheory.Theory.RTheoryFreshSound
+import Tamalean.Metatheory.Normalized.ConstructorLaws
+import Tamalean.Metatheory.Proof.Sources.AtomicSourcesSound
+public import Tamalean.Metatheory.Normalized.DestructorFreeSound
 public import Mathlib.Data.List.GetD
 
 /-!
@@ -18,11 +18,18 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Tamalean.Core.Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 /-! ## §1 The predicate and its two providers -/
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 namespace GTheory
 
@@ -122,4 +129,4 @@ theorem freshSafeOnConstructors_of_ofAC_destructors {registry : GRuleRegistry Si
 
 end GRuleRegistry
 
-end Tamalean.Core
+end Tamalean.Engine

@@ -1,13 +1,13 @@
 module
 
 public import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
-import Tamalean.Core.Normalized.StandardRegistrySound
-import Tamalean.Core.Proof.Sources.TraceFacts
+import Tamalean.Metatheory.Normalized.StandardRegistrySound
+import Tamalean.Metatheory.Proof.Sources.TraceFacts
 import Tamalean.Engine.Proof.Checker.RefutationChecker
-import Tamalean.Core.Proof.Sources.Deduction
-import Tamalean.Core.Normalized.FreshnessSound
-public import Tamalean.Core.Theory.DestructorLayerSound
-public import Tamalean.Core.Normalized.Semantics
+import Tamalean.Metatheory.Proof.Sources.Deduction
+import Tamalean.Metatheory.Normalized.FreshnessSound
+public import Tamalean.Metatheory.Theory.DestructorLayerSound
+public import Tamalean.Metatheory.Normalized.Semantics
 public import Tamalean.Engine.Normalized.StandardRegistry
 public import Mathlib.Data.List.GetD
 
@@ -71,9 +71,10 @@ The definitions it is about are in `KnowledgeInvariant.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.KnowledgeInvariant
+namespace Tamalean.Metatheory.KnowledgeInvariant
+open Tamalean.Engine Tamalean.Engine.KnowledgeInvariant
 
-open Tamalean.Core Tamalean.Core.StandardRegistry
+open Tamalean.Metatheory Tamalean.Metatheory.StandardRegistry Tamalean.Engine.StandardRegistry
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -98,6 +99,13 @@ def KnownAt (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   KUAt registry dt p t ∨ KDAt registry dt p t
 
 /-! ## The registry split -/
+
+end Tamalean.Metatheory.KnowledgeInvariant
+
+namespace Tamalean.Engine.KnowledgeInvariant
+open Tamalean.Metatheory Tamalean.Metatheory.KnowledgeInvariant
+open Tamalean.Metatheory Tamalean.Metatheory.StandardRegistry Tamalean.Engine.StandardRegistry
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace ProtocolSplit
 
@@ -138,6 +146,13 @@ theorem action_shape (hs : ProtocolSplit registry axioms ps thys unions)
   | Fresh _ | K _ | KU _ => simp at hcheck
 
 end ProtocolSplit
+
+end Tamalean.Engine.KnowledgeInvariant
+
+namespace Tamalean.Metatheory.KnowledgeInvariant
+open Tamalean.Engine Tamalean.Engine.KnowledgeInvariant
+open Tamalean.Metatheory Tamalean.Metatheory.StandardRegistry Tamalean.Engine.StandardRegistry
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Evaluating one fact or action pattern -/
 
@@ -836,4 +851,4 @@ theorem withDestructors_alien_subterm {TSig : GTermSignature} (R : RTheory TSig)
   obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hc'
   exact ⟨a, ha, hsub⟩
 
-end Tamalean.Core.KnowledgeInvariant
+end Tamalean.Metatheory.KnowledgeInvariant

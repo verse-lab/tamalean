@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Theories.DHGroup.DeductionPatterns
-public import Tamalean.Core.Proof.Checker.RedundancyDeductionSimulation
+public import Tamalean.Metatheory.Theories.DHGroup.DeductionPatterns
+public import Tamalean.Metatheory.Proof.Checker.RedundancyDeductionSimulation
 
 /-!
 # Normal deduction under Diffie–Hellman: the elimination
@@ -52,10 +52,11 @@ tests of `DeductionPatterns.lean`, with deconstruction before construction on to
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.DHGroup
+namespace Tamalean.Metatheory.Theories.DHGroup
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
 open Tamalean.Spec.Theories.DHGroup
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -153,4 +154,4 @@ theorem normalConstruction_of_normalDeduction (htr : registry.DetailedTraces dt)
 
 end DeductionRequirements
 
-end Tamalean.Theories.DHGroup
+end Tamalean.Metatheory.Theories.DHGroup

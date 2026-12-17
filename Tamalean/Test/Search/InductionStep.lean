@@ -26,8 +26,9 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Search.InductionStep
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Induction
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Induction Tamalean.Engine.Refutation.Induction
 open Tamalean.Test.Tactics.TraceInduction.InductionExample
 
 /-! ## What the induction takes -/
@@ -102,7 +103,7 @@ example : underOthers [startsOnce] alwaysStartsFormula = alwaysStartsFormula := 
 /-! ## Axioms -/
 
 /--
-info: 'Tamalean.Core.Refutation.Induction.holdsNonRedundant_of_stepCases' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Induction.holdsNonRedundant_of_stepCases' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -110,7 +111,7 @@ info: 'Tamalean.Core.Refutation.Induction.holdsNonRedundant_of_stepCases' depend
 #print axioms holdsNonRedundant_of_stepCases
 
 /--
-info: 'Tamalean.Core.Refutation.Induction.holds_of_stepCases' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Induction.holds_of_stepCases' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms holds_of_stepCases

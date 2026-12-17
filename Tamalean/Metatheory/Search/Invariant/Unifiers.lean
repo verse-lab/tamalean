@@ -1,13 +1,13 @@
 module
 
-import Tamalean.Core.Search.Invariant.GuardedUniversals
-public import Tamalean.Core.Normalized.DestructorFreeSound
-public import Tamalean.Core.Proof.Checker.InstantiateSound
+import Tamalean.Metatheory.Search.Invariant.GuardedUniversals
+public import Tamalean.Metatheory.Normalized.DestructorFreeSound
+public import Tamalean.Metatheory.Proof.Checker.InstantiateSound
 public import Tamalean.Engine.Proof.Checker.KdChains
 public import Tamalean.Engine.Proof.Matching.MatchSound
-public import Tamalean.Core.Proof.Checker.SubstituteSlotSound
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import Tamalean.Core.Normalized.NodeSound
+public import Tamalean.Metatheory.Proof.Checker.SubstituteSlotSound
+import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+import Tamalean.Metatheory.Normalized.NodeSound
 public import Mathlib.Data.List.GetD
 
 /-!
@@ -64,7 +64,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 /-! ## Substitutions compose -/
 
@@ -365,9 +365,10 @@ end GActionPattern
 
 end Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -483,6 +484,13 @@ theorem _root_.Tamalean.Spec.GActionPattern.evalT_subst {T : GTheory Sig}
 
 /-! ## The nodes of an instance and of a substitution -/
 
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- A pattern of a rule, under the node of an instance of the rule, is the pattern under the
 instance. -/
 theorem Node.subst_ofSubst {lr : GLawfulProtocolRule Sig} {θ : TermMetaId → Sig.GTermPattern}
@@ -583,11 +591,13 @@ theorem Node.actions_rename (n : Node Sig) (σ : TermMetaId → Sig.GTermPattern
   simp only [Node.actions, List.map_map]
   exact List.map_congr_left fun A _ => (GActionPattern.subst_subst _ _ A).symm
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -1223,4 +1233,4 @@ theorem unifyPartsN_equates {T : GTheory Sig} {argwise : Sig.FunSym → Bool}
           | _ => exact hkeep (by simp [unifyPartsN, hab])
       | _ => exact hkeep (by simp [unifyPartsN, hab])
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

@@ -1,11 +1,11 @@
 module
 
 public import Tamalean.Test.Attacker.UnionGap
-public import Tamalean.Core.Proof.Invariants.FreshOrigin
+public import Tamalean.Metatheory.Proof.Invariants.FreshOrigin
 meta import Tamalean.Test.Attacker.UnionGap
-meta import Tamalean.Core.Proof.Invariants.FreshOrigin
-import Tamalean.Theories
-meta import Tamalean.Theories
+meta import Tamalean.Metatheory.Proof.Invariants.FreshOrigin
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Without the union deconstruction, `secret_s` is a theorem
@@ -33,7 +33,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Attacker.UnionGap.Before
 
-open Tamalean.Core Tamalean.Core.KnowledgeInvariant
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.KnowledgeInvariant
+  Tamalean.Engine.KnowledgeInvariant
 
 /-! ## The registry without the rule -/
 

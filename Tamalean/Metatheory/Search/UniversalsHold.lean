@@ -1,15 +1,15 @@
 module
 
-public import Tamalean.Core.Search.FormulasHold
-import Tamalean.Core.Search.SearchInstances
-public import Tamalean.Core.Search.Invariant.GuardedUniversals
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import Tamalean.Core.Proof.Constraints.TimeGuardSound
-import Tamalean.Core.Search.FormulaMoves
-import Tamalean.Core.Search.GoalReader
-import Tamalean.Core.Search.ReachedSound
-public import Tamalean.Core.Search.MatchModuloComplete
-public import Tamalean.Core.Search.MatchedForm
+public import Tamalean.Metatheory.Search.FormulasHold
+import Tamalean.Metatheory.Search.SearchInstances
+public import Tamalean.Metatheory.Search.Invariant.GuardedUniversals
+import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+import Tamalean.Metatheory.Proof.Constraints.TimeGuardSound
+import Tamalean.Metatheory.Search.FormulaMoves
+import Tamalean.Metatheory.Search.GoalReader
+import Tamalean.Metatheory.Search.ReachedSound
+public import Tamalean.Metatheory.Search.MatchModuloComplete
+public import Tamalean.Metatheory.Search.MatchedForm
 
 /-!
 # The universals of a solved leaf on the built trace
@@ -52,10 +52,13 @@ off a solved leaf gives (`SolvedBuilt.guardsObservedAt`, `GuardsObserved.lean`).
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.SolvedForm
+namespace Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.SolvedForm
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -1355,4 +1358,4 @@ theorem SolvedBuilt.evalT_universal (h : SolvedBuilt registry X cert)
 
 end Leaf
 
-end Tamalean.Core.Refutation.SolvedForm
+end Tamalean.Metatheory.Refutation.SolvedForm

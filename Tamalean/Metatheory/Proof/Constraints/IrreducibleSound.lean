@@ -1,13 +1,13 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.Irreducible
-import Tamalean.Core.Proof.Constraints.AtomDistinctSound
-import Tamalean.Core.Proof.Constraints.ConstraintSound
-public import Tamalean.Core.Proof.Constraints.Extending
-import Tamalean.Core.Theory.VariantsSound
-public import Tamalean.Core.Proof.Constraints.SortedClashSound
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import Tamalean.Core.Proof.Matching.UnifySound
+import Tamalean.Metatheory.Proof.Constraints.AtomDistinctSound
+import Tamalean.Metatheory.Proof.Constraints.ConstraintSound
+public import Tamalean.Metatheory.Proof.Constraints.Extending
+import Tamalean.Metatheory.Theory.VariantsSound
+public import Tamalean.Metatheory.Proof.Constraints.SortedClashSound
+import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+import Tamalean.Metatheory.Proof.Matching.UnifySound
 import Tamalean.Engine.Proof.Matching.MatchSound
 
 /-!
@@ -30,9 +30,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
@@ -805,4 +806,4 @@ theorem sortConds_atom (registry : GRuleRegistry Sig) [RegistryCarrier registry]
           exact .inr hcond
   | _ => simp at hdc
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

@@ -1,11 +1,11 @@
 module
 
 public import Tamalean.Engine.Theory.Theory
-import Tamalean.Core.Theory.ClashSound
-public import Tamalean.Core.Theory.ClashGatedSound
-public import Tamalean.Core.Theory.ACNormalizeSpec
-public import Tamalean.Core.Theory.NormalizationSpecSound
-public import Tamalean.Core.Theory.FreshSubstSound
+import Tamalean.Metatheory.Theory.ClashSound
+public import Tamalean.Metatheory.Theory.ClashGatedSound
+public import Tamalean.Metatheory.Theory.ACNormalizeSpec
+public import Tamalean.Metatheory.Theory.NormalizationSpecSound
+public import Tamalean.Metatheory.Theory.FreshSubstSound
 
 /-!
 # A protocol's equational theory: the proofs
@@ -21,7 +21,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! A universally sound fallback clash test.  Without any algebra-specific
@@ -35,11 +35,18 @@ theorem GTermPattern.clashNormalized_sound (nrm : GTerm TSig → GTerm TSig)
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The theory carrier -/
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The strong law implies the weak one. -/
 theorem NormFreshOccurs.of_not_fresh {TSig : GTermSignature} {nrm : GTerm TSig → GTerm TSig}
@@ -59,9 +66,10 @@ theorem AC.ACSpec.equations_freshFree {TSig : GTermSignature} (A : AC.ACSpec TSi
     List.mem_cons, List.not_mem_nil, or_false] at hd
   rcases hd with rfl | rfl <;> rfl
 
-end Tamalean.Core
+end Tamalean.Engine
 
-namespace Tamalean.Core.AC
+namespace Tamalean.Metatheory.AC
+open Tamalean.Engine Tamalean.Engine.AC
 
 variable {TSig : GTermSignature} [Destructors TSig]
 
@@ -76,10 +84,10 @@ theorem canon_of_subterm (A : ACSpec TSig) {u t : GTerm TSig} (hsub : u.IsSubter
 theorem acNorm_subtermNormal (A : ACSpec TSig) : SubtermNormal (acNorm A) :=
   fun _ _ ht hsub => canon_norm_eq A _ (canon_of_subterm A hsub (canon_of_isNormalized A ht))
 
-end Tamalean.Core.AC
+end Tamalean.Metatheory.AC
 
-namespace Tamalean.Core
-
+namespace Tamalean.Engine
+open Tamalean.Metatheory
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace GTheory
@@ -241,11 +249,11 @@ theorem GTheory.termEq_of_eq (T : GTheory Sig) {s t : Sig.GTerm} (h : s = t) :
     T.TermEq s t :=
   congrArg T.normTerm h
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Replacing a syntactic subpattern by a theory-equal one preserves normalized
@@ -301,8 +309,8 @@ theorem GActionPattern.evalT_replaceP (T : GTheory Sig)
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
-
+namespace Tamalean.Engine
+open Tamalean.Metatheory
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem GTheory.clashTermList_sound (T : GTheory Sig) :
@@ -352,11 +360,11 @@ theorem GTheory.clashAction_sound (T : GTheory Sig) {A B : GActionPattern Sig}
          · exact T.clashTermList_sound hcl tv tv' (by
              simpa [List.map_map, Function.comp_def] using hargs))
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The payoff of putting the normalizer at fact level**: under the free theory,

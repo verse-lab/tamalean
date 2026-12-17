@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Core.NonRedundant.DeconstructionFirst
+public import Tamalean.Metatheory.NonRedundant.DeconstructionFirst
 
 /-!
 # What the attacker knows in a state
@@ -19,9 +19,10 @@ the other way round, relates the two runs by what is known in their states, not 
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Tamalean.Core.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff)
+open Tamalean.Metatheory.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -58,4 +59,4 @@ theorem Known.normal {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   · simpa [GTheory.FactNormalized, GTheory.normFact_eq, GFact.mapTerms] using hn _ hu
   · simpa [GTheory.FactNormalized, GTheory.normFact_eq, GFact.mapTerms] using hn _ hu
 
-end Tamalean.Core
+end Tamalean.Metatheory

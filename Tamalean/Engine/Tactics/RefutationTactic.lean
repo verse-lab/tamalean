@@ -65,9 +65,9 @@ register_option tamalean.seedReport : Bool := {
     lemma (Seed.seedOf) does not give, with both seeds (diagnosis only)"
 }
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 open Lean Lean.Meta Lean.Elab.Tactic Lean.Elab.Term
 
 /-- **The registry's normalizer**, the instance of `RegistryCarrier registry` in scope: the
@@ -323,7 +323,7 @@ private def mkRealFn (registry dt qv iv π seed : Expr) (cons : Array Expr) (pfs
   let cTy ← inferType cons[0]!
   let pred ← withLocalDeclD `c cTy fun cVar => do
     mkLambdaFVars #[cVar]
-      (← mkAppM `Tamalean.Core.Refutation.Checker.Constraint.holds
+      (← mkAppM `Tamalean.Engine.Refutation.Checker.Constraint.holds
         #[registry, dt, qv, iv, π, cVar])
   -- fold from the right: nil, then `forall_mem_cons.mpr ⟨pfₖ, acc⟩`
   let nilPf ← mkAppOptM ``List.forall_mem_nil #[some cTy, some pred]
@@ -333,7 +333,7 @@ private def mkRealFn (registry dt qv iv π seed : Expr) (cons : Array Expr) (pfs
     let i := cons.size - 1 - k
     let c := cons[i]!
     -- coerce `pfs[i]` to the exact `holds` obligation for `c` (defeq)
-    let obl ← mkAppM `Tamalean.Core.Refutation.Checker.Constraint.holds
+    let obl ← mkAppM `Tamalean.Engine.Refutation.Checker.Constraint.holds
       #[registry, dt, qv, iv, π, c]
     let pf ← do
       let p := pfs[i]!
@@ -361,13 +361,13 @@ the lower-level syntactic trace query retained for hand-written propositions. -/
 private def actionAtIdxArgs? (registry dt e : Expr) : MetaM (Option (Expr × Expr)) := do
   let parse (e : Expr) : MetaM (Option (Expr × Expr)) := do
     match e.getAppFnArgs with
-    | (`Tamalean.Core.GRuleRegistry.actionAtIdx, args) =>
+    | (`Tamalean.Engine.GRuleRegistry.actionAtIdx, args) =>
         let reg := args[args.size - 5]!
         let trace := args[args.size - 3]!
         unless (← isDefEq reg registry) && (← isDefEq trace dt) do
           throwError "check: action belongs to an unexpected registry or trace{indentExpr e}"
         pure (some (args[args.size - 2]!, args[args.size - 1]!))
-    | (`Tamalean.Core.GDetailedTrace.actionAtIdx, args) =>
+    | (`Tamalean.Metatheory.GDetailedTrace.actionAtIdx, args) =>
         let trace := args[args.size - 3]!
         unless ← isDefEq trace dt do
           throwError "check: action belongs to an unexpected trace{indentExpr e}"
@@ -457,7 +457,7 @@ private partial def reflectFormula (sig tsig registry dt : Expr)
       else
         throwError "check: unsupported equality in trace formula (a message equality is \
           equality modulo the theory, `registry.theory.TermEq a b`){indentExpr e}"
-  | (`Tamalean.Core.GTheory.TermEq, #[_, _, theory, a, b]) =>
+  | (`Tamalean.Engine.GTheory.TermEq, #[_, _, theory, a, b]) =>
       unless ← isDefEq theory (← mkAppMI ``GRuleRegistry.theory #[registry]) do
         throwError "check: message equality modulo an unexpected theory{indentExpr e}"
       mkAppOptM ``TraceFormula.mEq #[some sig,
@@ -521,12 +521,12 @@ private def proveFormulaEvalIff (registry formula dt qv iv shallow : Expr) : Met
   let mv ← mkFreshExprMVar goalTy
   let (rem, _) ← Lean.Elab.runTactic mv.mvarId!
     (← `(tactic| simp [$(mkCIdent `Tamalean.Spec.TraceFormula.evalT):term,
-      $(mkCIdent `Tamalean.Core.FormulaAtom.evalT):term,
-      $(mkCIdent `Tamalean.Core.GRuleRegistry.actionAtIdx):term,
+      $(mkCIdent `Tamalean.Engine.FormulaAtom.evalT):term,
+      $(mkCIdent `Tamalean.Engine.GRuleRegistry.actionAtIdx):term,
       GActionPattern.evalT, GAction.eval,
       GTermPattern.evalT, GTerm.eval, VarSort.ok, TimeValuation.set,
       TermValuation.set, List.getD, Nat.not_lt,
-      $(mkCIdent `Tamalean.Core.GTheory.TermEq):term]))
+      $(mkCIdent `Tamalean.Engine.GTheory.TermEq):term]))
   unless rem.isEmpty do
     throwError "check: could not prove reflected formula equivalent to the goal\n{indentExpr goalTy}\n\
       remaining:{indentExpr (← rem[0]!.getType)}"
@@ -682,7 +682,7 @@ private def antecedentConstraints (sig tsig registry dt qv iv : Expr)
           #[theory, φ, mkConst ``Bool.true, dt, qv, iv],
         ← mkAppM ``Iff.mpr #[hIff, h]]
     let pf ← mkAppM ``Iff.mpr
-      #[← mkAppM `Tamalean.Core.Refutation.Checker.canonTEqAll_evalT #[theory, dt, nnf, qv, iv],
+      #[← mkAppM `Tamalean.Metatheory.Refutation.Checker.canonTEqAll_evalT #[theory, dt, nnf, qv, iv],
         hNnf]
     cons := cons.push
       (← mkAppOptM ``Constraint.formula #[some sig, some (← mkAppM ``canonTEqAll #[nnf])])
@@ -772,8 +772,8 @@ inductive PropertyStatement where
 (`model.Holds φ`, `model.Sat ψ`, which the tactics take through the model's bridge first), or
 nothing unfolds. -/
 partial def exposeStatement (e : Expr) : MetaM Expr := do
-  if [`Tamalean.Core.ModuloTheory.Holds, `Tamalean.Spec.TraceFormula.HoldsE,
-      `Tamalean.Spec.TraceFormula.Holds, `Tamalean.Core.ModuloTheory.HoldsNonRedundant,
+  if [`Tamalean.Engine.ModuloTheory.Holds, `Tamalean.Spec.TraceFormula.HoldsE,
+      `Tamalean.Spec.TraceFormula.Holds, `Tamalean.Engine.ModuloTheory.HoldsNonRedundant,
       `Tamalean.Spec.TraceFormula.HoldsNonRedundant, `Tamalean.Spec.Model.Holds,
       `Tamalean.Spec.Model.Sat].any
       e.isAppOf then
@@ -784,17 +784,17 @@ partial def exposeStatement (e : Expr) : MetaM Expr := do
 
 /-- The registry whose equations `E` is (`ModuloTheory.equations registry`), if it is one. -/
 private def registryOfEquations? (E : Expr) : Option Expr :=
-  if E.isAppOfArity ``Tamalean.Core.ModuloTheory.equations 4 then some E.getAppArgs[2]! else none
+  if E.isAppOfArity ``Tamalean.Engine.ModuloTheory.equations 4 then some E.getAppArgs[2]! else none
 
 /-- The criteria of a registry's `HasRedundancyCriteria` instance `inst`. -/
 private def criteriaOf (registry inst : Expr) : MetaM Expr :=
-  mkAppOptM `Tamalean.Core.HasRedundancyCriteria.criteria
+  mkAppOptM `Tamalean.Metatheory.HasRedundancyCriteria.criteria
     #[none, none, some registry, none, some inst]
 
 /-- The criteria a model declares (its registry's `HasRedundancyCriteria` instance), if it
 declares any. -/
 def modelCriteria? (registry : Expr) : MetaM (Option Expr) := do
-  let some inst ← synthInstance? (← mkAppMI `Tamalean.Core.HasRedundancyCriteria #[registry])
+  let some inst ← synthInstance? (← mkAppMI `Tamalean.Metatheory.HasRedundancyCriteria #[registry])
     | return none
   return some (← criteriaOf registry inst)
 
@@ -802,20 +802,20 @@ def modelCriteria? (registry : Expr) : MetaM (Option Expr) := do
 (`RedundancyCriteria.checkerData`), with their evidence, which instance search finds. -/
 def criteriaData (R : Expr) : MetaM Expr :=
   -- the evidence is the last argument: `mkAppOptM` synthesizes it
-  mkAppOptM `Tamalean.Core.RedundancyCriteria.checkerData #[none, none, none, none, some R, none]
+  mkAppOptM `Tamalean.Metatheory.RedundancyCriteria.checkerData #[none, none, none, none, some R, none]
 
 /-- Read a goal's statement. -/
 def readStatement (t : Expr) : MetaM PropertyStatement := do
   let t ← exposeStatement (← instantiateMVars t)
   let args := t.getAppArgs
   -- the arguments after the signature: its destructors (`Destructors`), then the registry
-  if t.isAppOfArity `Tamalean.Core.ModuloTheory.Holds 5 then
+  if t.isAppOfArity `Tamalean.Engine.ModuloTheory.Holds 5 then
     return .holds (some args[2]!) args[4]!
   if t.isAppOfArity `Tamalean.Spec.TraceFormula.HoldsE 4 then
     return .holds (registryOfEquations? args[2]!) args[3]!
   if t.isAppOfArity `Tamalean.Spec.TraceFormula.Holds 5 then
     return .holdsNormalized args[2]! args[4]!
-  if t.isAppOfArity `Tamalean.Core.ModuloTheory.HoldsNonRedundant 8 then
+  if t.isAppOfArity `Tamalean.Engine.ModuloTheory.HoldsNonRedundant 8 then
     return .holdsNonRedundant args[2]! (← criteriaOf args[2]! args[6]!) args[7]!
   if t.isAppOfArity `Tamalean.Spec.TraceFormula.HoldsNonRedundant 6 then
     return .holdsNonRedundant args[2]! args[4]! args[5]!
@@ -864,7 +864,7 @@ evidence the bridge takes, or why it does not apply: the registry has no `HasRed
 instance, or `φ` is not bridgeable.  The bridge is proved for all criteria, so the instance's
 criteria are not inspected.  Every entry of a lemma over every trace goes through it. -/
 def bridge? (registry φ : Expr) : MetaM (Except BridgeObstacle BridgeEvidence) := do
-  let some inst ← synthInstance? (← mkAppMI `Tamalean.Core.HasRedundancyCriteria #[registry])
+  let some inst ← synthInstance? (← mkAppMI `Tamalean.Metatheory.HasRedundancyCriteria #[registry])
     | return .error .noCriteria
   match ← bridgeableProof? φ with
   | .error why => return .error (.formula why)
@@ -903,12 +903,12 @@ private def replaceByMpr (g : MVarId) (h : Expr) : MetaM MVarId := do
 
 /-! ### Restrictions -/
 
-/-- The statements under restrictions (`Tamalean/Core/NonRedundant/Restrictions.lean`), each with
+/-- The statements under restrictions (`Tamalean/Metatheory/NonRedundant/Restrictions.lean`), each with
 the theorem that states it as the statement of one formula without them, and whether that formula
 is `restricted` (all-traces) rather than `admitted` (exists-trace). -/
 private def underStatements : List (Name × Name × Bool) :=
-  [(`Tamalean.Core.ModuloTheory.HoldsUnder, `Tamalean.Core.ModuloTheory.holdsUnder_iff, true),
-   (`Tamalean.Core.ModuloTheory.SatUnder, `Tamalean.Core.ModuloTheory.satUnder_iff, false),
+  [(`Tamalean.Engine.ModuloTheory.HoldsUnder, `Tamalean.Engine.ModuloTheory.holdsUnder_iff, true),
+   (`Tamalean.Engine.ModuloTheory.SatUnder, `Tamalean.Engine.ModuloTheory.satUnder_iff, false),
    (`Tamalean.Spec.TraceFormula.HoldsUnder,
     `Tamalean.Spec.TraceFormula.holdsUnder_iff, true),
    (`Tamalean.Spec.TraceFormula.SatUnder,
@@ -1059,7 +1059,7 @@ argument is the `ModuloTheory` instance of `base`), looking through reducible de
 `none`. -/
 def textbookRegistryBase? (registry : Expr) : MetaM (Option Expr) := do
   let r ← whnfR (← instantiateMVars registry)
-  if r.isAppOfArity `Tamalean.Core.GRuleRegistry.textbook 4 then
+  if r.isAppOfArity `Tamalean.Engine.GRuleRegistry.textbook 4 then
     return some r.appFn!.appArg!
   return none
 
@@ -1079,9 +1079,9 @@ def TextbookObstacle.why : TextbookObstacle → String
 /-- Why the model has no requirements for the bridge from its textbook attacker: the frontend's
 diagnostic (`TextbookDiagnostic`), or else that its registry has no instance. -/
 def missingTextbookRequirements (base : Expr) : MetaM String := do
-  if let some inst ← synthInstance? (← mkAppMI `Tamalean.Core.TextbookDiagnostic #[base]) then
+  if let some inst ← synthInstance? (← mkAppMI `Tamalean.Metatheory.TextbookDiagnostic #[base]) then
     if let some why ← kernelString?
-        (← mkAppOptM `Tamalean.Core.TextbookDiagnostic.why
+        (← mkAppOptM `Tamalean.Metatheory.TextbookDiagnostic.why
           #[none, none, some base, none, some inst]) then
       return why
   return "the model has no requirements for it (its registry has no `TextbookRequirements` \
@@ -1093,7 +1093,7 @@ def textbookRequirements? (base : Expr) : MetaM (Option Expr) := do
   -- the class's instance arguments come after the registry: `mkAppOptM` synthesizes them
   try
     synthInstance?
-      (← mkAppOptM `Tamalean.Core.TextbookRequirements #[none, none, some base, none, none, none])
+      (← mkAppOptM `Tamalean.Metatheory.TextbookRequirements #[none, none, some base, none, none, none])
   catch _ => return none
 
 /-- **The gate of the bridge from the textbook attacker to the split attacker's traces**, for a
@@ -1143,8 +1143,8 @@ def enterTextbook (tactic : String) (g : MVarId) : MetaM MVarId := do
   match ← textbookBridge? base φ with
   | .error o => throwError (textbookRejection tactic o)
   | .ok hφ =>
-      let thm := if normalized then `Tamalean.Core.TextbookAttacker.holdsNormalized_iff
-        else `Tamalean.Core.TextbookAttacker.holds_iff
+      let thm := if normalized then `Tamalean.Metatheory.TextbookAttacker.holdsNormalized_iff
+        else `Tamalean.Metatheory.TextbookAttacker.holds_iff
       replaceByMpr g
         (← mkAppOptM thm #[none, none, some base, none, none, none, some φ, none, some hφ])
 
@@ -1168,9 +1168,9 @@ non-redundant traces, with the data of no criteria, and read the sources certifi
 trace only (`isNoCriteria`). -/
 def enterOverNoCriteria (g : MVarId) (registry φ : Expr) (normalized : Bool) : MetaM MVarId := do
   let g ← if normalized then pure g else
-    replaceByMpr g (← mkAppOptM `Tamalean.Core.ModuloTheory.holds_iff
+    replaceByMpr g (← mkAppOptM `Tamalean.Engine.ModuloTheory.holds_iff
       #[none, none, some registry, none, none, none, some φ])
-  replaceByMpr g (← mkAppOptM `Tamalean.Core.RedundancyCriteria.holds_iff_none
+  replaceByMpr g (← mkAppOptM `Tamalean.Metatheory.RedundancyCriteria.holds_iff_none
     #[none, none, some registry, none, some φ])
 
 /-- The criteria `R` are no criteria (`RedundancyCriteria.none`): a goal over the traces they keep
@@ -1179,8 +1179,8 @@ tactics read only the graph sources certified over every trace there, as `certif
 does. -/
 def isNoCriteria (R : Expr) : MetaM Bool := do
   let R ← instantiateMVars R
-  return R.isAppOf `Tamalean.Core.RedundancyCriteria.none ||
-    (← whnfR R).isAppOf `Tamalean.Core.RedundancyCriteria.none
+  return R.isAppOf `Tamalean.Metatheory.RedundancyCriteria.none ||
+    (← whnfR R).isAppOf `Tamalean.Metatheory.RedundancyCriteria.none
 
 /-- A lemma over every trace of `registry`, with formula `φ`, to the checker's statement over
 non-redundant traces, as `entry` says (`AllTracesEntry`): through the bridge, whose theorem `iff`
@@ -1213,12 +1213,12 @@ private def nonRedundantTarget (tactic : String) (entry : AllTracesEntry) (g : M
       -- the bridge: `ModuloTheory.Holds registry φ ↔ φ.HoldsNonRedundant registry R`, with the
       -- evidence its gate produced
       acrossBridge tactic entry g registry φ false fun b =>
-        mkAppOptM `Tamalean.Core.ModuloTheory.holds_iff_holdsNonRedundant
+        mkAppOptM `Tamalean.Engine.ModuloTheory.holds_iff_holdsNonRedundant
           #[none, none, some registry, none, none, none, some b.inst, some φ, some b.hb]
   | .holdsNormalized registry φ => do
       -- the same bridge from the normalized statement: `φ.Holds registry ↔ …`
       acrossBridge tactic entry g registry φ true fun b =>
-        mkAppM `Tamalean.Core.RedundancyCriteria.holds_iff #[b.criteria, b.hb]
+        mkAppM `Tamalean.Metatheory.RedundancyCriteria.holds_iff #[b.criteria, b.hb]
   | .holdsNonRedundant registry R φ => do
       if entry == .force then
         throwError "{tactic} all_traces: this goal is stated over the traces some redundancy \
@@ -1253,7 +1253,7 @@ private def introValidTrace (g : MVarId) : MetaM MVarId := do
 /-- The proof of `registry.ValidTrace dt` from the trace hypotheses `htr` and `hfu`. -/
 def mkValidTrace (registry dt : Expr) (htr hfu : FVarId) : MetaM Expr := do
   mkExpectedTypeHint (← mkAppM ``And.intro #[.fvar htr, .fvar hfu])
-    (← mkAppM `Tamalean.Core.GRuleRegistry.ValidTrace #[registry, dt])
+    (← mkAppM `Tamalean.Engine.GRuleRegistry.ValidTrace #[registry, dt])
 
 /-- The types a formula is made of: the formula, its atoms, and their action and term patterns.
 The patterns are `GAction` and `GTerm` at the variable type `TermMetaId`; `GActionPattern` and
@@ -1320,8 +1320,8 @@ private def unfoldInterpreter (g : MVarId) : TacticM MVarId := do
         GTermPattern.eval_const, GTerm.eval_toPattern, GTermPattern.eval_func, List.map_cons,
         List.map_nil, VarSort.ok,
         TimeValuation.set, TermValuation.set, TraceFormula.dummyTV, TraceFormula.dummyIV,
-        $(mkCIdent `Tamalean.Core.GTheory.TermEq):term,
-        $(mkCIdent `Tamalean.Core.GRuleRegistry.actionAtIdx_eq):term,
+        $(mkCIdent `Tamalean.Engine.GTheory.TermEq):term,
+        $(mkCIdent `Tamalean.Engine.GRuleRegistry.actionAtIdx_eq):term,
         true_and, and_true, true_implies]))
     match gs with
     | [g'] => pure g'
@@ -1367,7 +1367,7 @@ def checkerGoal (tactic : String) (overEveryTrace : Bool) (g : MVarId)
   match ← readStatement (← g.getType) with
   | .holds (some _) _ =>
       let (gs, _) ← Lean.Elab.runTactic g
-        (← `(tactic| rw [$(mkCIdent `Tamalean.Core.ModuloTheory.holds_iff):term]))
+        (← `(tactic| rw [$(mkCIdent `Tamalean.Engine.ModuloTheory.holds_iff):term]))
       match gs with
       | [g'] => pure g'
       | _ => throwError "certify_all_traces: the modulo-E bridge did not leave a single goal"
@@ -1392,7 +1392,7 @@ of a goal entered over non-redundant traces. -/
 def nonRedundantHyp? (fvars : Array FVarId) : MetaM (Option (Expr × FVarId)) := do
   for f in fvars do
     let ty ← instantiateMVars (← f.getType)
-    if ty.isAppOfArity `Tamalean.Core.RedundancyCriteria.NonRedundant 6 then
+    if ty.isAppOfArity `Tamalean.Metatheory.RedundancyCriteria.NonRedundant 6 then
       return some (ty.getAppArgs[4]!, f)
   return none
 
@@ -1462,8 +1462,8 @@ def reflectSeed (tactic : String) (g2 : MVarId) (fvars : Array FVarId) (hAnd : F
   let mut hfu? : Option FVarId := none
   for f in fvars do
     match (← whnfR (← f.getType)).getAppFnArgs with
-    | (`Tamalean.Core.GRuleRegistry.DetailedTraces, _) => htr? := some f
-    | (`Tamalean.Core.GDetailedTrace.FreshUnique, _) => hfu? := some f
+    | (`Tamalean.Engine.GRuleRegistry.DetailedTraces, _) => htr? := some f
+    | (`Tamalean.Metatheory.GDetailedTrace.FreshUnique, _) => hfu? := some f
     | _ => pure ()
   let some htr := htr? | throwError "{tactic}: no `DetailedTraces` hypothesis in scope"
   let some hfu := hfu? | throwError "{tactic}: no `FreshUnique` hypothesis in scope"
@@ -1573,7 +1573,7 @@ def reflectSeed (tactic : String) (g2 : MVarId) (fvars : Array FVarId) (hAnd : F
         mkLambdaFVars #[π] (← mkRealFn registry dt qv iv π seed cons pfs)
       -- `CtxRealized.of_trace htr qv iv realFn : CtxRealized registry dt seed`, with a provider
       -- assignment of the trace (`providers_exist`)
-      let real ← mkAppOptM `Tamalean.Core.Refutation.Checker.CtxRealized.of_trace
+      let real ← mkAppOptM `Tamalean.Metatheory.Refutation.Checker.CtxRealized.of_trace
         #[some sig, none, some registry, none, some dt, some seed, some (.fvar htr), some qv, some iv,
           some realFn]
       let proof ← mkLambdaFVars #[hne] (← refute real)
@@ -1654,8 +1654,8 @@ def seedOfStatement? (t : Expr) : MetaM (Option (Expr × Expr × Option Expr × 
 negation normal form is closed, which the kernel checks by evaluation; `none` where the theorem is
 not in scope or `φ` is not closed. -/
 def seedOfEntry? (sig registry : Expr) (R? : Option Expr) (φ : Expr) : MetaM (Option Expr) := do
-  let thm := if R?.isSome then `Tamalean.Core.Refutation.Seed.holdsNonRedundant_of_seedOf
-    else `Tamalean.Core.Refutation.Seed.holds_of_seedOf
+  let thm := if R?.isSome then `Tamalean.Metatheory.Refutation.Seed.holdsNonRedundant_of_seedOf
+    else `Tamalean.Metatheory.Refutation.Seed.holds_of_seedOf
   unless (← getEnv).contains thm do return none
   let nnf ← mkAppOptM ``TraceFormula.toNNF #[some sig, some (mkConst ``Bool.true), some φ]
   let closed ← mkAppOptM ``NNFFormula.closed #[some sig, some nnf]
@@ -1679,7 +1679,7 @@ def enterBySeedOf (gc : MVarId) (nonRedundant : Bool) (entry registry seed : Exp
   let g ← if nonRedundant then pure (← g.intro `hnonredundant).2 else pure g
   g.withContext do
     let leafTy ← mkArrow
-      (← mkAppM `Tamalean.Core.Refutation.Checker.CtxRealized #[registry, .fvar fvars[0]!, seed])
+      (← mkAppM `Tamalean.Metatheory.Refutation.Checker.CtxRealized #[registry, .fvar fvars[0]!, seed])
       (mkConst ``False)
     g.replaceTargetDefEq leafTy
 
@@ -1688,7 +1688,7 @@ def enterBySeedOf (gc : MVarId) (nonRedundant : Bool) (entry registry seed : Exp
 restrictions): only then does `certify` enter a goal under restrictions with the hypothesis that
 they hold on its trace, so that the entry of every other goal is as it was. -/
 def hasRestrictedTable (registry : Expr) : MetaM Bool := do
-  let cls := `Tamalean.Core.Refutation.Checker.DefaultGraphSourcesUnderRestrictions
+  let cls := `Tamalean.Metatheory.Refutation.Checker.DefaultGraphSourcesUnderRestrictions
   unless (← getEnv).contains cls do return false
   try
     let ty ← mkAppOptM cls #[none, none, some registry, none]
@@ -1707,7 +1707,7 @@ def enterBySeedOfRestricted? (gc : MVarId) (registry : Expr) (R? : Option Expr)
     (restricted? : Option (Expr × List Expr × Expr)) (seed : Expr) : MetaM (Option MVarId) := do
   let some R := R? | return none
   let some (sig, Rs, φ) := restricted? | return none
-  let thm := `Tamalean.Core.Refutation.Seed.holdsNonRedundant_restricted_of_seedOf
+  let thm := `Tamalean.Metatheory.Refutation.Seed.holdsNonRedundant_restricted_of_seedOf
   unless (← getEnv).contains thm do return none
   unless ← hasRestrictedTable registry do return none
   let RsE ← mkListLit (mkApp (mkConst ``TraceFormula) sig) Rs
@@ -1731,7 +1731,7 @@ def enterBySeedOfRestricted? (gc : MVarId) (registry : Expr) (R? : Option Expr)
   let (_, g) ← g.intro `hrestrictions
   g.withContext do
     let leafTy ← mkArrow
-      (← mkAppM `Tamalean.Core.Refutation.Checker.CtxRealized #[registry, .fvar fvars[0]!, seed])
+      (← mkAppM `Tamalean.Metatheory.Refutation.Checker.CtxRealized #[registry, .fvar fvars[0]!, seed])
       (mkConst ``False)
     return some (← g.replaceTargetDefEq leafTy)
 
@@ -1784,7 +1784,7 @@ def enterSeed (tactic : String) (overEveryTrace : Bool := false)
         {indentExpr reflected}"
   let leaf ← g2.withContext do
     let leafTy ← mkArrow
-      (← mkAppM `Tamalean.Core.Refutation.Checker.CtxRealized #[s.registry, s.dt, reflected])
+      (← mkAppM `Tamalean.Metatheory.Refutation.Checker.CtxRealized #[s.registry, s.dt, reflected])
       (mkConst ``False)
     let leaf ← mkFreshExprSyntheticOpaqueMVar leafTy
     -- the goal's negation realizes the seed, which the leaf refutes
@@ -1796,7 +1796,7 @@ def enterSeed (tactic : String) (overEveryTrace : Bool := false)
 def enterSeedOverEveryTrace : Lean.Elab.Tactic.TacticM Unit :=
   enterSeed "certify_all_traces" (overEveryTrace := true)
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker
 
 /-! ## The goals the step tactics work on
 
@@ -1804,9 +1804,9 @@ end Tamalean.Core.Refutation.Checker
 `hnonredundant : R.NonRedundant dt` in scope; the step tactics, the leaf tactics and `certify`
 read them so. -/
 
-namespace Tamalean.Core.Refutation.Interactive
+namespace Tamalean.Engine.Refutation.Interactive
 
-open Lean Lean.Meta Tamalean.Core.Refutation.Checker
+open Lean Lean.Meta Tamalean.Engine.Refutation.Checker
 
 /-- The criteria `R` and the hypothesis `hnonredundant : R.NonRedundant dt` of an interactive
 goal: `refute_enter` enters every goal over non-redundant traces, and the step tactics check
@@ -1830,7 +1830,7 @@ def parseInteractiveGoal (g : MVarId) : MetaM (Expr × Expr × Expr × Expr) := 
     throwError "expected the goal's codomain to be `False`, got{indentExpr tgt}"
   -- `CtxRealized` is the proof library's, so it is named by its literal name
   let dom := (← whnfR dom).cleanupAnnotations
-  if dom.isAppOfArity `Tamalean.Core.Refutation.Checker.CtxRealized 6 then
+  if dom.isAppOfArity `Tamalean.Metatheory.Refutation.Checker.CtxRealized 6 then
     let args := dom.getAppArgs
     return (args[0]!, args[2]!, args[4]!, args[5]!)
   throwError "expected the goal's hypothesis to be `CtxRealized …`, got{indentExpr dom}"
@@ -1852,4 +1852,4 @@ def sublistE (cTy : Expr) (cs : List Expr) (keep : List Bool) : MetaM (Expr × E
     full := full'
   return (sub, pf)
 
-end Tamalean.Core.Refutation.Interactive
+end Tamalean.Engine.Refutation.Interactive

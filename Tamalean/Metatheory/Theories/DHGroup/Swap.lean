@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Theories.DHGroup.Composable
-public import Tamalean.Core.Textbook.DestructorConstructions.Requirements
-import Tamalean.Theories.DHMonoid.NormalizeSpec
-public import Tamalean.Core.Theory.LocalSwap
+public import Tamalean.Metatheory.Theories.DHGroup.Composable
+public import Tamalean.Metatheory.Textbook.DestructorConstructions.Requirements
+import Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
+public import Tamalean.Metatheory.Theory.LocalSwap
 
 /-!
 # The Diffie-Hellman group's law for the swap of the bridge to the split attacker with destructor
@@ -39,11 +39,14 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.DHGroup
+namespace Tamalean.Metatheory.Theories.DHGroup
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
 open Tamalean.Spec.Theories.DHGroup
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Sorted
-open Tamalean.Theories.DHMonoid (expTop expTop_one expTop_neutral expTop_exp expTop_other)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+open Tamalean.Engine.Theories.DHMonoid (expTop)
+open Tamalean.Metatheory.Theories.DHMonoid (expTop_one expTop_neutral expTop_exp expTop_other)
 
 namespace Swap
 
@@ -362,4 +365,4 @@ theorem Swap.destructorNormal_addGround
         (fun g hg => hβ g (by simpa using hg)) (by simpa using hf) args hargs)
   ⟨h.1, _, _, h.2⟩
 
-end Tamalean.Theories.DHGroup
+end Tamalean.Metatheory.Theories.DHGroup

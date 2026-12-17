@@ -1,9 +1,9 @@
 module
 
 public import Tamalean.Engine.Theory.XorShapes
-public import Tamalean.Theories.Xor.Leaves
-public import Tamalean.Core.Proof.Checker.RedundancyDeduction
-import Tamalean.Theories.Xor.Bag
+public import Tamalean.Metatheory.Theories.Xor.Leaves
+public import Tamalean.Metatheory.Proof.Checker.RedundancyDeduction
+import Tamalean.Metatheory.Theories.Xor.Bag
 
 /-!
 # Normal deduction under xor: the tests, and the normal forms they read
@@ -41,9 +41,11 @@ canonicalization is the AC engine at `⊕`): what a normal sum is (`xflat_xor_pe
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.Xor
+namespace Tamalean.Metatheory.Theories.Xor
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.Xor
 
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature} [Destructors TSig]
   {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
@@ -328,4 +330,4 @@ theorem onLayer_of_normalApp {T : GTheory Sig} {xr zr : Sig.FunSym}
     rw [hT.zero_normal]
     exact hok.zero
 
-end Tamalean.Theories.Xor
+end Tamalean.Metatheory.Theories.Xor

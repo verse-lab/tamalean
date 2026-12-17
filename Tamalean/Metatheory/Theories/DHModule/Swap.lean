@@ -1,10 +1,10 @@
 module
 
-public import Tamalean.Theories.DHModule.RTheory
-public import Tamalean.Theories.DHModule.Polynomial
-public import Tamalean.Core.Textbook.DestructorConstructions.Requirements
+public import Tamalean.Metatheory.Theories.DHModule.RTheory
+public import Tamalean.Metatheory.Theories.DHModule.Polynomial
+public import Tamalean.Metatheory.Textbook.DestructorConstructions.Requirements
 public import Mathlib.Algebra.MvPolynomial.Monad
-public import Tamalean.Core.Theory.LocalSwap
+public import Tamalean.Metatheory.Theory.LocalSwap
 
 /-!
 # The module's law for the swap of stuck terms
@@ -43,7 +43,7 @@ attacker's knowledge comes from is the model's normal-construction evidence
 
 Importing this module puts Mathlib's `MvPolynomial` notation in scope, as `Polynomial.lean` does,
 so nothing imports it publicly: `SwapLaw.lean` states the carrier's law, which needs none of the
-notation, and imports this module privately, and the root `Tamalean.Theories.DHModule` imports
+notation, and imports this module privately, and the root `Tamalean.Metatheory.Theories.DHModule` imports
 `SwapLaw.lean` publicly, so that the code the frontend emits in a model's file can name the law.
 -/
 
@@ -51,13 +51,17 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.DHModule
+namespace Tamalean.Metatheory.Theories.DHModule
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHModule
 
 open Tamalean.Spec.Theories.DHModule
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Sorted
-open Tamalean.Theories.Xor (xflat encode)
-open Tamalean.Theories.ExpRing (IsPoly den rmul)
-open Tamalean.Theories.DHGroup (gmul ginv IsGAtom)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+open Tamalean.Engine.Theories.Xor (xflat encode)
+open Tamalean.Metatheory.Theories.ExpRing (IsPoly den)
+open Tamalean.Engine.Theories.ExpRing (rmul)
+open Tamalean.Engine.Theories.DHGroup (gmul ginv)
+open Tamalean.Metatheory.Theories.DHGroup (IsGAtom)
 open MvPolynomial
 
 namespace Swap
@@ -396,4 +400,4 @@ theorem rtheory_swapAtEach {TSig : GTermSignature} [Destructors TSig] (S : Symbo
   intro N hN hT _ β hβ args hargs
   exact Swap.swap_theory hN hT hβ hf args hargs
 
-end Tamalean.Theories.DHModule
+end Tamalean.Metatheory.Theories.DHModule

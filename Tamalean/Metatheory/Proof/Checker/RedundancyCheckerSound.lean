@@ -2,23 +2,23 @@ module
 
 public import Tamalean.Engine.Proof.Checker.RedundancyPatterns
 public import Tamalean.Engine.Proof.Checker.RedundancyChecker
-import Tamalean.Core.Proof.Checker.RefutationCheckerSound
-public import Tamalean.Core.Proof.Sources.GraphSourcesSound
-import Tamalean.Core.NonRedundant.TraceSurgery
-public import Tamalean.Core.Theory.UnionNormalForm
-import Tamalean.Core.Normalized.Origination
-import Tamalean.Core.Proof.Constraints.IrreducibleSound
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import Tamalean.Core.Normalized.NodeNormalSound
-import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
-import Tamalean.Core.Proof.Checker.KdChainsSound
-import Tamalean.Core.Normalized.DeconChain
-import Tamalean.Core.Proof.Matching.UnifySound
-public import Tamalean.Core.Proof.Checker.NodeBindingSound
-import Tamalean.Core.Proof.Checker.NodeEqSound
+import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
+public import Tamalean.Metatheory.Proof.Sources.GraphSourcesSound
+import Tamalean.Metatheory.NonRedundant.TraceSurgery
+public import Tamalean.Metatheory.Theory.UnionNormalForm
+import Tamalean.Metatheory.Normalized.Origination
+import Tamalean.Metatheory.Proof.Constraints.IrreducibleSound
+import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+import Tamalean.Metatheory.Normalized.NodeNormalSound
+import Tamalean.Metatheory.Proof.Invariants.KnowledgeInvariantSound
+import Tamalean.Metatheory.Proof.Checker.KdChainsSound
+import Tamalean.Metatheory.Normalized.DeconChain
+import Tamalean.Metatheory.Proof.Matching.UnifySound
+public import Tamalean.Metatheory.Proof.Checker.NodeBindingSound
+import Tamalean.Metatheory.Proof.Checker.NodeEqSound
 public import Mathlib.Data.List.GetD
-public import Tamalean.Core.NonRedundant.GroupSplit
-import Tamalean.Core.Proof.Constraints.GroupSplitSound
+public import Tamalean.Metatheory.NonRedundant.GroupSplit
+import Tamalean.Metatheory.Proof.Constraints.GroupSplitSound
 
 /-!
 # The plan checker over non-redundant traces: the proofs
@@ -59,9 +59,10 @@ reduction is `checkReductionFromR`'s, which reads no graph source
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core Tamalean.Core.KnowledgeInvariant
+open Tamalean.Metatheory Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
@@ -341,7 +342,7 @@ instance ReductionEvidence.extend_sound {registry : GRuleRegistry Sig} [Registry
 forbidden patterns, the heads, the union symbols and the symbols of irreducible constructions
 (strictly, or up to the arrangement of AC factors) the evidence names, and the merges and the
 ordering it enables. -/
-def _root_.Tamalean.Core.RedundancyCriteria.checkerData {registry : GRuleRegistry Sig}
+def _root_.Tamalean.Metatheory.RedundancyCriteria.checkerData {registry : GRuleRegistry Sig}
     [RegistryCarrier registry]
     (R : RedundancyCriteria registry) [e : ReductionEvidence R] : CriteriaData Sig where
   -- boxed, so that the checks the search calls are the patterns' own (`PatternCheck`)
@@ -357,7 +358,7 @@ def _root_.Tamalean.Core.RedundancyCriteria.checkerData {registry : GRuleRegistr
   constructionNormalAC := e.constructionNormalAC
 
 /-- The checks of the checker's data are those of the criteria's patterns. -/
-theorem _root_.Tamalean.Core.RedundancyCriteria.checkerData_patterns
+theorem _root_.Tamalean.Metatheory.RedundancyCriteria.checkerData_patterns
     {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (R : RedundancyCriteria registry) [ReductionEvidence R] :
     R.checkerData.patterns = R.patterns.map (·.check) := by
@@ -1300,6 +1301,14 @@ theorem checkKuGroupReduction_sound (registry : GRuleRegistry Sig) [RegistryCarr
 
 /-! ## The merges of repeated knowledge -/
 
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-- An equality of slots holds when the slots are valued alike, in either orientation. -/
 theorem Constraint.eqIdx_holds {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {dt : GDetailedTrace Sig}
@@ -1307,6 +1316,14 @@ theorem Constraint.eqIdx_holds {registry : GRuleRegistry Sig} [RegistryCarrier r
     (Constraint.eqIdx i j : Constraint Sig).holds registry dt tv iv π := by
   unfold Constraint.eqIdx
   split <;> simp [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT, h]
+
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- **The merge of two logged `KU`, extending the valuation**, on the traces the evidence covers
 (`KUUnique`), for two loggings the context records under the reduction's pattern or under
@@ -2157,4 +2174,4 @@ theorem checkReductionFromG_sound (S : List (GraphSource Sig))
 
 end Sound
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

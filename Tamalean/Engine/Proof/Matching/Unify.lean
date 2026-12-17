@@ -31,7 +31,7 @@ The proofs about these definitions are in `UnifySound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {Sig : GProtocolSignature}
 
@@ -56,4 +56,4 @@ step's values `val` at the renamed fresh metas (`id + off ↦ val id`).  Below
 def freshVal (off : Nat) (qv val : Sig.TermValuation) : Sig.TermValuation :=
   fun m => if off ≤ m.val then val ⟨m.val - off⟩ else qv m
 
-end Tamalean.Core
+end Tamalean.Engine

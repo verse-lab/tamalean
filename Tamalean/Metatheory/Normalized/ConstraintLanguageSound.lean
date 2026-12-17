@@ -1,9 +1,9 @@
 module
 
 public import Tamalean.Engine.Normalized.ConstraintLanguage
-public import Tamalean.Core.Normalized.DeconChain
-public import Tamalean.Core.Normalized.TraceFormula
-public import Tamalean.Core.Normalized.Providers
+public import Tamalean.Metatheory.Normalized.DeconChain
+public import Tamalean.Metatheory.Normalized.TraceFormula
+public import Tamalean.Metatheory.Normalized.Providers
 
 /-!
 # What a constraint means on a trace
@@ -32,9 +32,10 @@ between two positions reads it at each of its links.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -93,6 +94,13 @@ theorem irreducibleAC_iff_of_acCanon_id {T : GTheory Sig} (hT : ∀ t, T.acCanon
 theorem irreducibleAC_free_iff (p : Sig.GTermPattern) (tv : Sig.TermValuation) :
     IrreducibleAC (GTheory.free Sig) p tv ↔ Irreducible (GTheory.free Sig) p tv :=
   irreducibleAC_iff_of_acCanon_id (fun _ => rfl) p tv
+
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace Constraint
 
@@ -163,6 +171,13 @@ theorem holds_congr (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 
 end Constraint
 
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- One valuation pair, with a provider assignment of the trace, realises every hypothesis in a
 branch context. -/
 def CtxRealized (registry : GRuleRegistry Sig) [RegistryCarrier registry] (dt : GDetailedTrace Sig)
@@ -182,4 +197,4 @@ theorem CtxRealized.of_trace {registry : GRuleRegistry Sig} [RegistryCarrier reg
   let ⟨π, hπ⟩ := providers_exist htr
   ⟨tv, iv, π, hπ, h π⟩
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

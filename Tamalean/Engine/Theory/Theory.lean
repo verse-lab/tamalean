@@ -61,7 +61,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! A universally sound fallback clash test.  Without any algebra-specific
@@ -78,7 +78,7 @@ def GTermPattern.clashNormalized (nrm : GTerm TSig → GTerm TSig) :
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -312,11 +312,11 @@ end GTheory
 
 /-! ## Normalized evaluation -/
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 def GFactPattern.evalT (T : GTheory Sig) (F : GFactPattern Sig) (tv : Sig.TermValuation) :
@@ -330,7 +330,7 @@ def GTermPattern.evalT (T : GTheory Sig) (p : Sig.GTermPattern)
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -354,7 +354,7 @@ def GTheory.clashAction (T : GTheory Sig) :
       decide (s ≠ t) || decide (as.length ≠ bs.length) || T.clashTermList as bs
   | _, _ => true
 
-end Tamalean.Core
+end Tamalean.Engine
 
 -- Dot notation on a pattern whose type reads as the general one (a constructor
 -- applied, a match) finds these definitions there too.

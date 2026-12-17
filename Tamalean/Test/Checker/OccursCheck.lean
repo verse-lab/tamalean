@@ -1,14 +1,14 @@
 module
 
-public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
-public import Tamalean.Core.Proof.Constraints.OccursCheckSound
-public import Tamalean.Core.Proof.Leaves.Lemmas
+public import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
+public import Tamalean.Metatheory.Proof.Constraints.OccursCheckSound
+public import Tamalean.Metatheory.Proof.Leaves.Lemmas
 public import Tamalean.Engine.Tactics.LeafAutomation
 public import Tamalean.Examples.Minimal.Pattern
 public import Tamalean.Test.Checker.OpenEquality
-meta import Tamalean.Core.Proof.Checker.RefutationCheckerSound
-meta import Tamalean.Core.Proof.Constraints.OccursCheckSound
-meta import Tamalean.Core.Proof.Leaves.Lemmas
+meta import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
+meta import Tamalean.Metatheory.Proof.Constraints.OccursCheckSound
+meta import Tamalean.Metatheory.Proof.Leaves.Lemmas
 meta import Tamalean.Engine.Tactics.LeafAutomation
 meta import Tamalean.Examples.Minimal.Pattern
 meta import Tamalean.Test.Checker.OpenEquality
@@ -34,7 +34,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Checker.OccursCheck
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 /-! ## A theory with destructors -/
 

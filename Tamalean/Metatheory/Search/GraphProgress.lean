@@ -1,16 +1,16 @@
 module
 
-import Tamalean.Core.Search.RealizationSound
-import Tamalean.Core.Normalized.NodeNormalSound
-import Tamalean.Core.Proof.Checker.NodeEqSound
-public import Tamalean.Core.Search.GoalReader
+import Tamalean.Metatheory.Search.RealizationSound
+import Tamalean.Metatheory.Normalized.NodeNormalSound
+import Tamalean.Metatheory.Proof.Checker.NodeEqSound
+public import Tamalean.Metatheory.Search.GoalReader
 public import Tamalean.Engine.Search.Driver
-public import Tamalean.Core.Search.Invariant.Unifiers
-import Tamalean.Core.Proof.Checker.RefutationCheckerSound
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import Tamalean.Core.Search.ReachedSound
-import Tamalean.Core.Normalized.ConstraintNormalSound
-public import Tamalean.Core.Search.SolvedFormSound
+public import Tamalean.Metatheory.Search.Invariant.Unifiers
+import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
+import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+import Tamalean.Metatheory.Search.ReachedSound
+import Tamalean.Metatheory.Normalized.ConstraintNormalSound
+public import Tamalean.Metatheory.Search.SolvedFormSound
 
 /-!
 # Progress at failures of the solved check
@@ -42,9 +42,11 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -110,12 +112,15 @@ theorem equated_of_toNormal_eqTerm (registry : GRuleRegistry Sig) [RegistryCarri
   · rfl
   · rw [equated_normNodeTerm, equated_normNodeTerm_right]
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search
 
-namespace Tamalean.Core.Refutation.SolvedForm
+namespace Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.SolvedForm
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -143,13 +148,13 @@ theorem orElse_eq_some_cases {α : Type} {o : Option α} {g : Unit → Option α
 
 theorem equationFailure_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {v : View Sig} {ctx : Ctx Sig}
-    {f : Failure Sig} (h : equationFailure registry v ctx = some f) : ∃ g, f = .equations g := by
+    {f : SolvedForm.Failure Sig} (h : equationFailure registry v ctx = some f) : ∃ g, f = .equations g := by
   unfold equationFailure at h
   obtain ⟨g, -, rfl⟩ := Option.map_eq_some_iff.mp h
   exact ⟨g, rfl⟩
 
 theorem classFailure_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {v : View Sig} {f : Failure Sig}
+    {v : View Sig} {f : SolvedForm.Failure Sig}
     (h : classFailure registry v = some f) :
     (∃ R R' s t, f = .graph (.twoRules R R' s t)) ∨ ∃ R s t, f = .graph (.twoInstances R s t) := by
   rw [classFailure_eq] at h
@@ -166,7 +171,7 @@ theorem classFailure_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier reg
       · cases hp
         exact .inr ⟨_, _, _, rfl⟩
 
-theorem layoutFailure_eq_some {v : View Sig} {ctx : Ctx Sig} {f : Failure Sig}
+theorem layoutFailure_eq_some {v : View Sig} {ctx : Ctx Sig} {f : SolvedForm.Failure Sig}
     (h : layoutFailure v ctx = some f) : ∃ i j, f = .graph (.notBefore i j) := by
   rw [layoutFailure_eq] at h
   obtain ⟨c, -, hc⟩ := List.exists_of_findSome?_eq_some h
@@ -177,7 +182,7 @@ theorem layoutFailure_eq_some {v : View Sig} {ctx : Ctx Sig} {f : Failure Sig}
       exact ⟨_, _, rfl⟩
   · cases hc
 
-theorem instanceFailure_eq_some {v : View Sig} {f : Failure Sig} (h : instanceFailure v = some f) :
+theorem instanceFailure_eq_some {v : View Sig} {f : SolvedForm.Failure Sig} (h : instanceFailure v = some f) :
     ∃ c, f = .equations (.sort c) := by
   unfold instanceFailure at h
   obtain ⟨⟨_, R, n⟩, -, h⟩ := List.exists_of_findSome?_eq_some h
@@ -189,7 +194,7 @@ theorem instanceFailure_eq_some {v : View Sig} {f : Failure Sig} (h : instanceFa
     exact ⟨_, rfl⟩
 
 theorem supplyFailure_eq_some {v : View Sig} {raw : Ctx Sig}
-    {f : Failure Sig} (h : supplyFailure v raw = some f) :
+    {f : SolvedForm.Failure Sig} (h : supplyFailure v raw = some f) :
     ∃ g, f = .goal (.premise g) := by
   rw [supplyFailure_eq] at h
   obtain ⟨g, -, rfl⟩ := Option.map_eq_some_iff.mp h
@@ -197,14 +202,14 @@ theorem supplyFailure_eq_some {v : View Sig} {raw : Ctx Sig}
 
 theorem actionFailure_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {v : View Sig} {ctx : Ctx Sig}
-    {f : Failure Sig} (h : actionFailure registry v ctx = some f) : ∃ g, f = .goal (.action g) := by
+    {f : SolvedForm.Failure Sig} (h : actionFailure registry v ctx = some f) : ∃ g, f = .goal (.action g) := by
   rw [actionFailure_eq] at h
   obtain ⟨g, -, rfl⟩ := Option.map_eq_some_iff.mp h
   exact ⟨g, rfl⟩
 
 theorem explainedFailure_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
-    {v : View Sig} {ctx : Ctx Sig} {cert : Certificate Sig} {f : Failure Sig}
+    {v : View Sig} {ctx : Ctx Sig} {cert : Certificate Sig} {f : SolvedForm.Failure Sig}
     (h : explainedFailure registry D v ctx cert = some f) : ∃ g, f = .goal (.attacker g) := by
   rw [explainedFailure_eq] at h
   obtain ⟨g, -, rfl⟩ := Option.map_eq_some_iff.mp h
@@ -212,7 +217,7 @@ theorem explainedFailure_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier
 
 theorem formulaFailure_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {lemmas : List (NNFFormula Sig)}
-    {ctx : Ctx Sig} {next : Supply} {f : Failure Sig}
+    {ctx : Ctx Sig} {next : Supply} {f : SolvedForm.Failure Sig}
     (h : formulaFailure registry lemmas ctx next = some f) : ∃ g, f = .goal (.formula g) := by
   rw [formulaFailure_eq] at h
   obtain ⟨g, -, rfl⟩ := Option.map_eq_some_iff.mp h
@@ -220,7 +225,7 @@ theorem formulaFailure_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier r
 
 theorem pairingFailure_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
-    {ctx : Ctx Sig} {r : Resolved Sig} {f : Failure Sig}
+    {ctx : Ctx Sig} {r : Resolved Sig} {f : SolvedForm.Failure Sig}
     (h : pairingFailure registry D ctx r = some f) : ∃ g, f = .normalForm g := by
   rw [pairingFailure_eq] at h
   split at h
@@ -230,7 +235,7 @@ theorem pairingFailure_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier r
 
 theorem mergeFailure_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
-    {v : View Sig} {ctx : Ctx Sig} {r : Resolved Sig} {f : Failure Sig}
+    {v : View Sig} {ctx : Ctx Sig} {r : Resolved Sig} {f : SolvedForm.Failure Sig}
     (h : mergeFailure registry D v ctx r = some f) : ∃ g, f = .normalForm g := by
   rw [mergeFailure_eq] at h
   obtain ⟨g, -, rfl⟩ := Option.map_eq_some_iff.mp h
@@ -238,7 +243,7 @@ theorem mergeFailure_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier reg
 
 theorem orderFailure_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
-    {v : View Sig} {ctx : Ctx Sig} {r : Resolved Sig} {f : Failure Sig}
+    {v : View Sig} {ctx : Ctx Sig} {r : Resolved Sig} {f : SolvedForm.Failure Sig}
     (h : orderFailure registry D v ctx r = some f) : ∃ g, f = .normalForm g := by
   rw [orderFailure_eq] at h
   split at h
@@ -252,7 +257,7 @@ kind of failure they report. -/
 theorem firstFailure_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
-    {f : Failure Sig} (h : firstFailure registry D lemmas ctx cert next = some f) :
+    {f : SolvedForm.Failure Sig} (h : firstFailure registry D lemmas ctx cert next = some f) :
     equationFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx))
         (readCtx ctx) = some f ∨
     (equationFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx))
@@ -307,7 +312,7 @@ theorem firstFailure_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier reg
 /-- **The failure of an open leaf is its first condition's**, with the certificate its path
 gives. -/
 theorem firstFailure_of_leafFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {f : Failure Sig}
+    {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {f : SolvedForm.Failure Sig}
     (h : leafFailure registry D lemmas l = .ok (some f)) :
     ∃ cert, certificate registry l = .ok cert ∧
       firstFailure registry D lemmas l.ctx cert l.next = some f := by
@@ -1182,10 +1187,10 @@ theorem openContra_of_negatedLogged {registry : GRuleRegistry Sig} [RegistryCarr
       (r, R', u, n') ∈ (View.of registry (readCtx l.ctx) (cert.withNodes l.ctx)).steps)
     simp only at hnn hR hru
     obtain ⟨M, hM, hnM⟩ := withNodes_node hcert hnn
-    have hRM : R' = M.rule := hR.trans (congrArg Node.rule hnM)
+    have hRM : R' = M.rule := hR.trans (congrArg SolvedForm.Node.rule hnM)
     subst hRM
     have hsub : P.subst n'.inst = P.subst M.σ := by
-      rw [congrArg Node.inst hnM]
+      rw [congrArg SolvedForm.Node.inst hnM]
       exact GActionPattern.subst_congr P fun m hm =>
         inst_of_paramPatterns (Node.mem_params_of_action (n := M) hP m hm)
     obtain ⟨B, hB, hAB⟩ := actionsObserved_of_actionsUnified (cert := cert.withNodes l.ctx)
@@ -1214,4 +1219,4 @@ theorem openContra_of_negatedLogged {registry : GRuleRegistry Sig} [RegistryCarr
       · cases hcB
     · cases hcB
 
-end Tamalean.Core.Refutation.SolvedForm
+end Tamalean.Metatheory.Refutation.SolvedForm

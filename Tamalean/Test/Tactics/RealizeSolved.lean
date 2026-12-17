@@ -32,7 +32,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Tactics.RealizeSolved
 
-open Tamalean.Core Tamalean.Core.Refutation.Interactive
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Refutation.Interactive
 open Tamalean.Examples.Minimal.MinimalPSK
 
 /-- Two time points of the attacker's knowledge of one term are ordered, over every trace. -/

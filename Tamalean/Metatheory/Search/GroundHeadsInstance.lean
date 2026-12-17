@@ -1,12 +1,12 @@
 module
 
-public import Tamalean.Core.Search.GroundProgress
-public import Tamalean.Core.Search.Completeness
-public import Tamalean.Core.Theory.DestructorLayerSound
-public import Tamalean.Core.Theory.Weight
-import Tamalean.Core.Theory.DestructorMatchSound
-import Tamalean.Core.Theory.Canon
-import Tamalean.Core.Theory.NormalizationSpecSound
+public import Tamalean.Metatheory.Search.GroundProgress
+public import Tamalean.Metatheory.Search.Completeness
+public import Tamalean.Metatheory.Theory.DestructorLayerSound
+public import Tamalean.Metatheory.Theory.Weight
+import Tamalean.Metatheory.Theory.DestructorMatchSound
+import Tamalean.Metatheory.Theory.Canon
+import Tamalean.Metatheory.Theory.NormalizationSpecSound
 
 /-!
 # The layer with ground equations has what the progress cases read
@@ -53,9 +53,11 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker Normalization
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -564,4 +566,4 @@ theorem GroundHeads.of_addGroundB_free (R : RTheory Sig.toGTermSignature)
   GroundHeads.of_addGroundB R D G hnd hcR hdR (NoHeavier.of_id hid) hDd hDg
     (fun f h => by rw [hop f] at h; cases h) hr
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

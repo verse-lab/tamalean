@@ -1,9 +1,9 @@
 module
 
 public import Tamalean.Examples.DH.Model
-public import Tamalean.Core.Normalized.QuotientTransfer
+public import Tamalean.Metatheory.Normalized.QuotientTransfer
 meta import Tamalean.Examples.DH.Model
-meta import Tamalean.Core.Normalized.QuotientTransfer
+meta import Tamalean.Metatheory.Normalized.QuotientTransfer
 
 /-!
 # The DH model modulo its equations, and its honest run
@@ -44,7 +44,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Examples.DH.Modulo
 
-open Tamalean.Core Tamalean.Examples.DH.Dh
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.DH.Dh
 
 /-! ## The equational theory the statements mention -/
 
@@ -182,8 +182,8 @@ model's destructor equations alone, as `rtheory` is the group with all of them, 
 among them.  The model declares no such theory; it is here to show what the ground equation
 adds. -/
 @[expose] def withoutGround : RTheory protocolSig.toGTermSignature :=
-  RTheory.withDestructors (Tamalean.Theories.DHGroup.rtheory theorySymbols) destructors
-    (Tamalean.Theories.DHGroup.rtheory_composable theorySymbols) ⟨by decide, by decide, by decide⟩
+  RTheory.withDestructors (Tamalean.Metatheory.Theories.DHGroup.rtheory theorySymbols) destructors
+    (Tamalean.Metatheory.Theories.DHGroup.rtheory_composable theorySymbols) ⟨by decide, by decide, by decide⟩
 
 /-- **The carrier without the ground equation is not faithful to `dhE` either**: it keeps the
 verify redex `verify(sign(~0, ~1), pk(~1))` apart from `true`.  So the model needs the ground

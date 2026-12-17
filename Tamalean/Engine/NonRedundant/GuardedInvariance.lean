@@ -46,7 +46,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Engine
 variable {Sig : GProtocolSignature}
 
 /-! ## The labels a bridgeable formula reads -/
@@ -73,7 +73,7 @@ def TraceFormula.mentionsKU : TraceFormula Sig → Bool
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {Sig : GProtocolSignature}
 
@@ -230,11 +230,11 @@ def safeIn (blockA : List TimeMetaId) : NNFFormula Sig → Bool
 
 end NNFFormula
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Engine
 variable {Sig : GProtocolSignature}
 
 /-- **The bridge's side condition**: `φ` mentions no `KU` action, and its negation normal form is
@@ -247,7 +247,7 @@ def TraceFormula.bridgeableB (φ : TraceFormula Sig) : Bool :=
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {Sig : GProtocolSignature}
 
@@ -263,7 +263,7 @@ def rank (l : List α) (k : Nat) : Nat := ((l.take k).filter p).length
 
 end GuardedInvariance
 
-open GuardedInvariance
+open Tamalean.Engine.GuardedInvariance
 
 /-! ## Formulas without `KU` atoms -/
 
@@ -283,4 +283,4 @@ def NNFFormula.kuFree : NNFFormula Sig → Bool
   | .and a b | .or a b => a.kuFree && b.kuFree
   | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => b.kuFree
 
-end Tamalean.Core
+end Tamalean.Engine

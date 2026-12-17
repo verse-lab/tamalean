@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core.ModuloE.QuotientSemantics
-public import Tamalean.Core.Normalized.TraceFormula
+public import Tamalean.Metatheory.ModuloE.QuotientSemantics
+public import Tamalean.Metatheory.Normalized.TraceFormula
 
 /-!
 # The quotient semantics is the normalized semantics — for a faithful normalizer
@@ -48,8 +48,9 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core Tamalean.Core.Normalization
-open Normalization
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 /-! ## A faithful normalizer decides the setoids -/
 
@@ -139,13 +140,22 @@ end FaithfulFacts
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {E : Equations Sig.toGTermSignature}
 
 /-! ## The class map and its retraction -/
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+  {E : Equations Sig.toGTermSignature}
 
 namespace GTheory
 
@@ -217,14 +227,22 @@ theorem map_mk_le_iff (hT : IsNormalizingFor E T.normTerm) {A B : Multiset (GFac
 
 end GTheory
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+  {E : Equations Sig.toGTermSignature}
+
 /-! ## Sorts and atoms -/
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Normalization
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {E : Equations Sig.toGTermSignature}
 
@@ -251,9 +269,10 @@ theorem VarSort.ok_normTerm {T : GTheory Sig}
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {E : Equations Sig.toGTermSignature}
 
@@ -262,12 +281,12 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 /-- Forget the theory of a normalized step, keeping rule and raw valuation. -/
 def GStep.toQ (st : GStep Sig) : QStep Sig := ⟨st.lawfulRule, st.valuation⟩
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Normalization
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {E : Equations Sig.toGTermSignature}
 
@@ -286,9 +305,10 @@ theorem QTrace.map_toG_toQ (T : GTheory Sig) (dt : QTrace Sig) :
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {E : Equations Sig.toGTermSignature}
 
@@ -335,12 +355,12 @@ theorem GStep.sideConditions_toQ (hT : IsNormalizingFor E T.normTerm) {st : GSte
   | isConst p => exact ⟨_, (T.equationalEq_normTerm hT _).symm, hc'⟩
 
 end StepTransfer
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Normalization
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {E : Equations Sig.toGTermSignature}
 section StepTransfer
@@ -377,9 +397,10 @@ theorem QStep.sideConditions_toG (hT : IsNormalizingFor E T.normTerm)
 end StepTransfer
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {E : Equations Sig.toGTermSignature}
 section StepTransfer
@@ -464,12 +485,12 @@ theorem GSteps.toQ (hT : IsNormalizingFor E R.theory.normTerm) {s₀ s : GState 
       rw [List.map_append]
       exact .ext ih (hlast.toQ hT)
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Normalization
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {E : Equations Sig.toGTermSignature}
 variable {R : GRuleRegistry Sig} [RegistryCarrier R]
@@ -564,14 +585,24 @@ theorem QSteps.toG (hT : IsNormalizingFor E R.theory.normTerm)
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {E : Equations Sig.toGTermSignature}
 variable {R : GRuleRegistry Sig} [RegistryCarrier R]
 
 /-! ## Traces -/
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+  {E : Equations Sig.toGTermSignature}
+variable {R : GRuleRegistry Sig} [RegistryCarrier R]
 
 /-- Every normalized trace is a trace modulo `E`. -/
 theorem GRuleRegistry.detailedTraces_toQ (hT : IsNormalizingFor E R.theory.normTerm)
@@ -582,12 +613,12 @@ theorem GRuleRegistry.detailedTraces_toQ (hT : IsNormalizingFor E R.theory.normT
   rw [← initialState_toQ]
   exact hs.toQ hT
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Normalization
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {E : Equations Sig.toGTermSignature}
 variable {R : GRuleRegistry Sig} [RegistryCarrier R]
@@ -605,9 +636,10 @@ theorem QTraces.toG (hT : IsNormalizingFor E R.theory.normTerm)
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {E : Equations Sig.toGTermSignature}
 variable {R : GRuleRegistry Sig} [RegistryCarrier R]
@@ -643,12 +675,12 @@ theorem GDetailedTrace.freshUniqueE_map_toQ (hT : IsNormalizingFor E T.normTerm)
   exact h (T.normTerm t) i j hi hj
 
 end TraceTransfer
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Normalization
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {E : Equations Sig.toGTermSignature}
 variable {R : GRuleRegistry Sig} [RegistryCarrier R]
@@ -679,21 +711,22 @@ theorem QTrace.freshUnique_map_toG (hT : IsNormalizingFor E T.normTerm)
 end TraceTransfer
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {E : Equations Sig.toGTermSignature}
 variable {R : GRuleRegistry Sig} [RegistryCarrier R]
 
 /-! ## Formulas -/
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Normalization
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {E : Equations Sig.toGTermSignature}
 variable {R : GRuleRegistry Sig} [RegistryCarrier R]
@@ -827,9 +860,10 @@ end Main
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {E : Equations Sig.toGTermSignature}
 variable {R : GRuleRegistry Sig} [RegistryCarrier R]
@@ -839,6 +873,15 @@ variable {R : GRuleRegistry Sig} [RegistryCarrier R]
 The tripwire: with no equations and the identity carrier, the transfer instantiates, so
 the checker's free-algebra semantics *is* the semantics modulo `[]`. -/
 
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+  {E : Equations Sig.toGTermSignature}
+variable {R : GRuleRegistry Sig} [RegistryCarrier R]
+
 /-- The free carrier's normalizer (the identity) is faithful to the empty theory. -/
 theorem GTheory.free_isNormalizingFor :
     IsNormalizingFor ([] : Equations Sig.toGTermSignature) (GTheory.free Sig).normTerm := by
@@ -846,12 +889,12 @@ theorem GTheory.free_isNormalizingFor :
   have h := isNormalizingFor (cert_free (TSig := Sig.toGTermSignature)) s t
   simpa [norm_freeNorm] using h
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Normalization
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {E : Equations Sig.toGTermSignature}
 variable {R : GRuleRegistry Sig} [RegistryCarrier R]
@@ -884,9 +927,10 @@ theorem TraceFormula.free_eval_iff_holdsE_nil (rules : List (GLawfulProtocolRule
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {E : Equations Sig.toGTermSignature}
 variable {R : GRuleRegistry Sig} [RegistryCarrier R]
@@ -896,6 +940,15 @@ variable {R : GRuleRegistry Sig} [RegistryCarrier R]
 Checker-side facts are often phrased with a raw witness (`registry.actionAtIdx dt a i`),
 while `evalT` stores normal forms in the valuation.  The two agree for every theory — only
 idempotence and `normFunc_congr` are used, not faithfulness. -/
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+  {E : Equations Sig.toGTermSignature}
+variable {R : GRuleRegistry Sig} [RegistryCarrier R]
 
 /-- Normalized evaluation does not care whether the valuation was normalized first. -/
 theorem GTheory.normTerm_eval_normTerm (T : GTheory Sig) (tv : Sig.TermValuation) :
@@ -911,12 +964,12 @@ theorem GTheory.normTerm_eval_normTerm (T : GTheory Sig) (tv : Sig.TermValuation
       rw [List.map_map, List.map_map]
       exact List.map_congr_left ih
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Normalization
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {E : Equations Sig.toGTermSignature}
 variable {R : GRuleRegistry Sig} [RegistryCarrier R]

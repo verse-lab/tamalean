@@ -1,6 +1,6 @@
 module
 
-import Tamalean.Core.Proof.Leaves.Realize
+import Tamalean.Metatheory.Proof.Leaves.Realize
 public import Tamalean.Engine.Normalized.Carrier
 public import Mathlib.Data.Finset.Basic
 
@@ -37,9 +37,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Leaf
+namespace Tamalean.Metatheory.Refutation.Leaf
+open Tamalean.Engine Tamalean.Engine.Refutation
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -56,4 +57,4 @@ class LeafTheory (registry : GRuleRegistry Sig) [RegistryCarrier registry] where
   leaf of a group conflict (`Checker.groupConflict`), or of a plan by hand. -/
   groupAttrs : List String := []
 
-end Tamalean.Core.Refutation.Leaf
+end Tamalean.Metatheory.Refutation.Leaf

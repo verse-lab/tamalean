@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Engine.Tactics.LeafAutomation
 public import Tamalean.Examples.Minimal.ExampleTraces
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Tactics.LeafAutomation
 meta import Tamalean.Examples.Minimal.ExampleTraces
 
@@ -33,7 +33,8 @@ kernel evaluates `NamedCloser.check`, and the refutation is `checkLeafPlan_sound
 
 public section
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
 open Tamalean.Examples.Minimal.Pattern
 open Tamalean.Spec

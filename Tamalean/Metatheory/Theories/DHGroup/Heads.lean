@@ -1,10 +1,10 @@
 module
 
 public import Tamalean.Engine.Theory.DHGroupShapes
-public import Tamalean.Theories.DHGroup.Factors
-public import Tamalean.Theories.DHGroup.Theory
-public import Tamalean.Core.Proof.Constraints.HeadsSound
-import Tamalean.Theories.DHMonoid.NormalizeSpec
+public import Tamalean.Metatheory.Theories.DHGroup.Factors
+public import Tamalean.Metatheory.Theories.DHGroup.Theory
+public import Tamalean.Metatheory.Proof.Constraints.HeadsSound
+import Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
 
 /-!
 # The heads of Diffie–Hellman normal forms
@@ -33,11 +33,13 @@ and its law, for every carrier the frontend builds over `diffie-hellman`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.DHGroup
+namespace Tamalean.Metatheory.Theories.DHGroup
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
 open Tamalean.Spec.Theories.DHGroup
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Sorted
-open Tamalean.Theories.Xor (encode)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+open Tamalean.Engine.Theories.Xor (encode)
 
 variable {TSig : GTermSignature} [Destructors TSig]
 
@@ -340,4 +342,4 @@ theorem headsLaw_withDestructors (S : Symbols Sig.toGTermSignature)
     (fun _ hf => (rtheory_overDH S).heads_opn hf)
     fun r hr _ => (rtheory_overDH S).heads_made (hd.head_opaque r hr))
 
-end Tamalean.Theories.DHGroup
+end Tamalean.Metatheory.Theories.DHGroup

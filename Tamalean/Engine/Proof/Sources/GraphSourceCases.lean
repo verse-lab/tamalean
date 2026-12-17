@@ -34,9 +34,9 @@ are in `ExposureCover.lean` and the theories' packages.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -88,4 +88,4 @@ def witnessCase (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (base : Nat) : Ctx Sig :=
   withExploit registry (nodeBody (Node.ofSubst R θ) s) base ++ [Constraint.ltIdx s ⟨0⟩]
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

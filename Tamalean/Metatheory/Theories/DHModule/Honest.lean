@@ -1,10 +1,10 @@
 module
 
-public import Tamalean.Theories.DHModule.Polynomial
-public import Tamalean.Theories.DHModule.RTheory
-public import Tamalean.Core.Proof.Invariants.InvariantCoverSound
-public import Tamalean.Core.Proof.Leaves.Realize
-public import Tamalean.Core.Theory.DestructorLayerSound
+public import Tamalean.Metatheory.Theories.DHModule.Polynomial
+public import Tamalean.Metatheory.Theories.DHModule.RTheory
+public import Tamalean.Metatheory.Proof.Invariants.InvariantCoverSound
+public import Tamalean.Metatheory.Proof.Leaves.Realize
+public import Tamalean.Metatheory.Theory.DestructorLayerSound
 public import Mathlib.Data.Finsupp.Weight
 
 /-!
@@ -40,13 +40,16 @@ that is the module with destructor and ground equations on top (`Carrier.ofWithD
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.DHModule.Honest
+namespace Tamalean.Metatheory.Theories.DHModule.Honest
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHModule
 
 open Tamalean.Spec.Theories.DHModule
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.InvariantCover MvPolynomial
-open Tamalean.Theories.DHModule
-open Tamalean.Theories.ExpRing (den IsPoly)
-open Tamalean.Theories.Xor (xflat)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization Tamalean.Metatheory.InvariantCover Tamalean.Engine.InvariantCover
+  MvPolynomial
+open Tamalean.Metatheory.Theories.DHModule
+open Tamalean.Metatheory.Theories.ExpRing (den IsPoly)
+open Tamalean.Engine.Theories.Xor (xflat)
 
 variable {TSig : GTermSignature}
 
@@ -760,4 +763,4 @@ theorem key_unknown (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     hcar.const, registry.theory.normTerm_idempotent, e₁] at hg
   exact not_good_key ha hb hg
 
-end Tamalean.Theories.DHModule.Honest
+end Tamalean.Metatheory.Theories.DHModule.Honest

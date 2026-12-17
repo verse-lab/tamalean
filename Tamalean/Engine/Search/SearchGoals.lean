@@ -55,7 +55,7 @@ move for a failing condition, and a report lists its other blocked goals.
 
 **The leaf a trace is built from** is the first leaf the search stops at for want of a move,
 not of fuel (`OpenLeaf.fuelOut`), whose trace is accepted: the search stops there
-(`certifyData`).  On a model and a seed of the scope of `Core/Search/Completeness.lean` the
+(`certifyData`).  On a model and a seed of the scope of `Metatheory/Search/Completeness.lean` the
 trace of every such leaf is an attack, so it is the first leaf with no move.  A leaf where the
 fuel ran out is not tried, and its report says that the search ran out of fuel.
 
@@ -88,10 +88,10 @@ were.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Graph (Printer stepText buildGraphWith renderText)
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Engine.Refutation.Graph (Printer stepText buildGraphWith renderText)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -1128,12 +1128,12 @@ def outlineData (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) : Option OutlineD :=
   encodeOutline registry D (outline registry D fuel ctx (Memo.ofLeaf ctx))
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Engine.Refutation.Search
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Witness
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -1149,7 +1149,7 @@ solved constraint system (`synthPlanUntil`).  The trace is returned, encoded; th
 it as a literal term and has the kernel evaluate the same Boolean.  A leaf whose trace that
 Boolean rejects, and a leaf where the fuel ran out, the search passes over.  Where it stops at no
 leaf, its answer is the plan search's (`synthPlanE`): the plan, or the report of its failure.  On
-a model and a seed of the scope of `Core/Search/Completeness.lean` the trace of every leaf the
+a model and a seed of the scope of `Metatheory/Search/Completeness.lean` the trace of every leaf the
 search stops at for want of a move is accepted, so the search stops at the first of them
 (`certifyData_first_stuck`, there); where it is not, the report is about the first such leaf and
 says why its trace fails. -/
@@ -1327,7 +1327,7 @@ move, not of fuel (`firstLeafStop`), as `certify`'s search stops at the first le
 accepted, and Tamarin's at its first solved constraint system.  No plan is lost there: the
 search answers the plan search's plan wherever that finds one, and stops only where the plan
 search fails, at a leaf where it fails too, since it takes one move at a leaf and fails where a
-case of it fails (`synthPlanUntil_firstLeafStop`, in `Core/Search/Driver.lean`).  The answer is
+case of it fails (`synthPlanUntil_firstLeafStop`, in `Metatheory/Search/Driver.lean`).  The answer is
 that plan, encoded as `certifyData` encodes it; or the report of the leaf the search stopped at,
 whatever its dead end, which says that the search stopped there (`stoppedNote`) and adds
 `probablyFalse` where that leaf is solved, or one the search is stuck at (`noTraceNote`); or,
@@ -1348,4 +1348,4 @@ def allTracesData (registry : GRuleRegistry Sig) [RegistryCarrier registry]
       .failure (failureReport registry D fuel raise probablyFalse []
         (pickFailure registry D (ReusableLemma.seededFormulas lemmas ctx) leaves))
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Engine.Refutation.Search

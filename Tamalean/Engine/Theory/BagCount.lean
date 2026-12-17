@@ -13,9 +13,9 @@ the elements of odd multiplicity.  The proofs about these definitions are in `Ba
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Sorted
+namespace Tamalean.Engine.Sorted
 
-open Tamalean.Core Tamalean.Core.TermOrder
+open Tamalean.Engine Tamalean.Engine.TermOrder
 
 variable {TSig : GTermSignature}
 
@@ -30,4 +30,4 @@ def cancelPairs : List (GTerm TSig) → List (GTerm TSig)
 /-- Sort, then cancel pairs: the canonical list of the elements of odd multiplicity. -/
 def parity (l : List (GTerm TSig)) : List (GTerm TSig) := cancelPairs (insertAll l [])
 
-end Tamalean.Core.Sorted
+end Tamalean.Engine.Sorted

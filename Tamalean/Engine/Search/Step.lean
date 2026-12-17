@@ -57,7 +57,7 @@ is the context's.  The search `certify` runs carries an index of the leaf (`Stat
 `LeafIndex.lean`), whose view looks up what the context's finds by a pass, and a table of the
 lineage chains of the facts it met (`LineageTable.lean`), which the collisions through a lineage
 look up instead of chasing; it answers what today's search answers (`goUntil_indexed`, in
-`Core/Search/Driver.lean`), because the index's view is the context's (`LeafIndex.view_build`) and
+`Metatheory/Search/Driver.lean`), because the index's view is the context's (`LeafIndex.view_build`) and
 a correct table's chains are the computed ones (`LineageTable.first_eq`).
 
 **The driver** (`goUntil`, `goUntilTree`, `goUntilTreeCases`) takes steps depth first: at a state
@@ -76,9 +76,9 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -687,7 +687,7 @@ where it is taken: `m`, then the rest of the round, then `k` (`roundFirst_eq`). 
     roundGo X ctx₀ k S done' live eqs next' ctx' (S.memo.substitutions + 1) (S.memo.freeRun + 1) ds
 
 /-- Whether the move is a substitution of a definition. -/
-@[expose] def _root_.Tamalean.Core.Refutation.Reduction.isSubstitute : Reduction Sig → Bool
+@[expose] def _root_.Tamalean.Engine.Refutation.Reduction.isSubstitute : Reduction Sig → Bool
   | .substitute _ _ _ => true
   | _ => false
 
@@ -1162,7 +1162,7 @@ leaf's trace is accepted (`SearchGoals.leafTake`), and a tactic that builds no t
 (`certify_all_traces`, and `certify` where it asks for no attack) takes the first leaf
 (`firstLeafStop`).  The plan search is the driver with a stop that never fires (`goGreedy`,
 `noStop`).  Where the driver stops nowhere, its answer is the plan search's, plan or leaves
-(`goUntil_eq`, in `Core/Search/Driver.lean`): a leaf it passes over, where the fuel ran out or one
+(`goUntil_eq`, in `Metatheory/Search/Driver.lean`): a leaf it passes over, where the fuel ran out or one
 `take` declines, is one of the plan search's leaves, in the same order. -/
 
 mutual
@@ -1350,7 +1350,7 @@ def synthPlan? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 /-- **The search `certify` and `certify_all_traces` run** (`goUntil`), over the state with the
 leaf's index (`StateSpec.indexed`), from the empty memo and the context's ceilings, as `synthPlanE`
 starts: the first leaf with no move that `take` takes, with what it gives; else `synthPlanE`'s
-answer (`synthPlanUntil_eq`, in `Core/Search/Driver.lean`, through `goUntil_indexed`: the index
+answer (`synthPlanUntil_eq`, in `Metatheory/Search/Driver.lean`, through `goUntil_indexed`: the index
 changes no answer). -/
 @[expose] def synthPlanUntil {α : Type} (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (take : OpenLeaf Sig → Option α) (fuel : Nat) (ctx : Ctx Sig) :
@@ -1360,4 +1360,4 @@ changes no answer). -/
   (goUntil X take none fuel S (decideStep X S)).map
     (·.1.map fun p => settleChain registry D (Supply.ofCtx ctx) ctx p.get)
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Engine.Refutation.Search

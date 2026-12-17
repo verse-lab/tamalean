@@ -1,17 +1,17 @@
 module
 
-public import Tamalean.Theories.DHModule.NormalizeSpec
-public import Tamalean.Core.Theory.DestructorLayerSound
-import Tamalean.Theories.DHGroup.Composable
-import Tamalean.Theories.DHMonoid.NormalizeSpec
-import Tamalean.Core.Theory.NormalizationSpecSound
-import Tamalean.Core.Theory.ACNormalizeSpec
-import Tamalean.Core.Theory.BagCountSound
-import Tamalean.Theories.DHModule.Polynomial
+public import Tamalean.Metatheory.Theories.DHModule.NormalizeSpec
+public import Tamalean.Metatheory.Theory.DestructorLayerSound
+import Tamalean.Metatheory.Theories.DHGroup.Composable
+import Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
+import Tamalean.Metatheory.Theory.NormalizationSpecSound
+import Tamalean.Metatheory.Theory.ACNormalizeSpec
+import Tamalean.Metatheory.Theory.BagCountSound
+import Tamalean.Metatheory.Theories.DHModule.Polynomial
 
 @[expose] public section
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Spec Tamalean.Spec.Theories
 
 /-!
@@ -38,13 +38,17 @@ splits no equation at `exp`, `add`, `mult` or `gmult`, and closes such equations
 normal forms once they are closed.
 -/
 
-namespace Tamalean.Theories.DHModule
+namespace Tamalean.Metatheory.Theories.DHModule
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHModule
 
 open Tamalean.Spec.Theories.DHModule
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Sorted
-open Tamalean.Theories.Xor (xflat encode)
-open Tamalean.Theories.DHGroup (SBag gflat gNF gmul ginv InBag)
-open Tamalean.Theories.ExpRing (IsPoly rmul)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+open Tamalean.Engine.Theories.Xor (xflat encode)
+open Tamalean.Engine.Theories.DHGroup (SBag gflat gNF gmul ginv)
+open Tamalean.Metatheory.Theories.DHGroup (InBag)
+open Tamalean.Metatheory.Theories.ExpRing (IsPoly)
+open Tamalean.Engine.Theories.ExpRing (rmul)
 
 variable {TSig : GTermSignature}
 
@@ -533,4 +537,4 @@ theorem rtheory_composable : (rtheory S).Composable where
 
 end RTheoryObligations
 
-end Tamalean.Theories.DHModule
+end Tamalean.Metatheory.Theories.DHModule

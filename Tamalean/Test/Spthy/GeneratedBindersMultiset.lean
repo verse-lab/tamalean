@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Core
-public import Tamalean.Theories.Multiset
-meta import Tamalean.Core
-meta import Tamalean.Theories.Multiset
+public import Tamalean.Metatheory
+public import Tamalean.Metatheory.Theories.Multiset
+meta import Tamalean.Metatheory
+meta import Tamalean.Metatheory.Theories.Multiset
 
 @[expose] public section
 
@@ -25,11 +25,11 @@ namespace Tamalean.Test.Spthy.GeneratedBindersMultiset
 
 /-! The declarations whose proofs bind such variables are there. -/
 
-example : Tamalean.Core.FreshNames.Requirements registry := registryFreshNames
-example : Tamalean.Core.Refutation.Search.SearchFacts registry := registry_searchFacts
+example : Tamalean.Metatheory.FreshNames.Requirements registry := registryFreshNames
+example : Tamalean.Metatheory.Refutation.Search.SearchFacts registry := registry_searchFacts
 example : registry.theory.FreshSafeOnConstructors := registry_freshSafeOnConstructors
-example : Tamalean.Core.DestructorConstructions.Requirements registry :=
+example : Tamalean.Metatheory.DestructorConstructions.Requirements registry :=
   registryDestructorConstructions
-example : Tamalean.Core.TextbookRequirements registry := registryTextbook
+example : Tamalean.Metatheory.TextbookRequirements registry := registryTextbook
 
 end Tamalean.Test.Spthy.GeneratedBindersMultiset

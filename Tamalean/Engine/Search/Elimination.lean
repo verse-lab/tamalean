@@ -33,10 +33,10 @@ This is display code, untrusted: the kernel checks whichever trace is reported.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Witness
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -139,4 +139,4 @@ def eliminateWitness {α : Type} (registry : GRuleRegistry Sig) [RegistryCarrier
             .rejected formulaFails why
       | _, _ => .unchanged
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Engine.Refutation.Search

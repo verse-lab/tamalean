@@ -1,7 +1,7 @@
 module
 
-import Tamalean.Core.Normalized.ModuloTheorySound
-public import Tamalean.Core.Normalized.RegistrySound
+import Tamalean.Metatheory.Normalized.ModuloTheorySound
+public import Tamalean.Metatheory.Normalized.RegistrySound
 public import Tamalean.Engine.Normalized.LawfulCarrier
 public import Mathlib.Data.Finset.Basic
 
@@ -13,7 +13,7 @@ destructors included (`c_sdec`, `c_fst`, …: `constructionRules` in
 `lib/theory/src/Theory/Tools/IntruderRules.hs`).  That attacker can therefore build an
 application of a destructor symbol that the destructor's equation does not reduce, such as
 `sdec(m, k)` for an `m` that is no encryption under `k`: a *stuck* term.  So can the textbook
-attacker, which applies every function symbol (`Tamalean/Core/Textbook/Registry.lean`).  The
+attacker, which applies every function symbol (`Tamalean/Metatheory/Textbook/Registry.lean`).  The
 default attacker (`defaultAttackerRules`) constructs at constructor symbols only
 (`AttackerRules.kuApplyRules`), so no term of its traces is stuck (`DestructorFree.lean`).
 
@@ -25,7 +25,7 @@ head a ground equation (`verify`) and the symbols of an equational builtin (`exp
 no destructor symbols and have their construction rules already; so the registry with destructor
 constructions of a registry built the standard way has a construction rule for every function symbol
 (`GRuleRegistry.kuApplyRule_mem_withDestructorConstructions`).  It is the internal step of the
-bridge from the textbook attacker to the registry (`Tamalean/Core/Textbook/Layers.lean`).
+bridge from the textbook attacker to the registry (`Tamalean/Metatheory/Textbook/Layers.lean`).
 
 It is a registry like any other, over the same theory: its traces are taken by the same semantics
 (`Semantics.lean`, and modulo the equations `QuotientSemantics.lean`), a destructor construction
@@ -47,9 +47,11 @@ to the registry, is in `Bridge.lean` (`ModuloTheory.holds_withDestructorConstruc
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 namespace AttackerRules
+open Tamalean.Engine.AttackerRules
 
 variable (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature]
 
@@ -102,6 +104,11 @@ theorem destructorConstruction_constructorOnly {d : Sig.FunSym}
   simp [destructorConstruction, kuApplyRule, GProtocolRule.constructorOnly, hd]
 
 end AttackerRules
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
 
 namespace GRuleRegistry
 
@@ -205,6 +212,11 @@ theorem kuApplyRule_mem_withDestructorConstructions
 
 end GRuleRegistry
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+
 /-! ## The equations the statements over the registry with destructor constructions are about
 
 The registry with destructor constructions has the registry's carrier, so its normalizer is
@@ -227,9 +239,15 @@ instance (registry : GRuleRegistry Sig) [RegistryCarrier registry] [ModuloTheory
   fresh_fixed := F.fresh_fixed
   const_fixed := F.const_fixed
 
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 @[simp] theorem ModuloTheory.equations_withDestructorConstructions
     (registry : GRuleRegistry Sig) [ModuloTheory registry] :
     ModuloTheory.equations registry.withDestructorConstructions =
       ModuloTheory.equations registry := rfl
 
-end Tamalean.Core
+end Tamalean.Engine

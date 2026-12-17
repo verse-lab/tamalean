@@ -1,15 +1,15 @@
 module
 
 public import Tamalean.Engine.Theory.ExpRingNormalize
-public import Tamalean.Theories.DHGroup.Signed
-public import Tamalean.Core.Theory.Canon
-public import Tamalean.Core.Theory.SortedInsertSound
-import Tamalean.Core.Theory.NormalizationSpecSound
-import Tamalean.Core.Theory.TermOrderSound
+public import Tamalean.Metatheory.Theories.DHGroup.Signed
+public import Tamalean.Metatheory.Theory.Canon
+public import Tamalean.Metatheory.Theory.SortedInsertSound
+import Tamalean.Metatheory.Theory.NormalizationSpecSound
+import Tamalean.Metatheory.Theory.TermOrderSound
 
 @[expose] public section
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Spec
 
 /-!
@@ -33,12 +33,13 @@ What the normal forms of `ExpRing.top` look like, and that `top` returns one
 
 namespace Tamalean.Spec.Theories.DHModule.ExpRing
 
-open Tamalean.Theories Tamalean.Theories.ExpRing
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
-open Tamalean.Theories.Xor (xflat encode)
-open Tamalean.Theories.DHGroup (SBag gadd gflat gNF gmul ginv genc gList nfPair cancelCommon
-  IsGAtom InBag Reduced)
-open Tamalean.Theories.DHMonoid (mulN)
+open Tamalean.Metatheory.Theories Tamalean.Engine.Theories Tamalean.Engine.Theories.ExpRing
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.Xor (xflat encode)
+open Tamalean.Engine.Theories.DHGroup (SBag gadd gflat gNF gmul ginv genc gList nfPair cancelCommon)
+open Tamalean.Metatheory.Theories.DHGroup (IsGAtom InBag Reduced)
+open Tamalean.Engine.Theories.DHMonoid (mulN)
 variable {TSig : GTermSignature}
 
 /-! ## §0  Distinctness -/
@@ -71,14 +72,16 @@ end Symbols
 
 end Tamalean.Spec.Theories.DHModule.ExpRing
 
-namespace Tamalean.Theories.ExpRing
+namespace Tamalean.Metatheory.Theories.ExpRing
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.ExpRing
 
 open Tamalean.Spec.Theories.DHModule.ExpRing
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
-open Tamalean.Theories.Xor (xflat encode)
-open Tamalean.Theories.DHGroup (SBag gadd gflat gNF gmul ginv genc gList nfPair cancelCommon
-  IsGAtom InBag Reduced)
-open Tamalean.Theories.DHMonoid (mulN)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.Xor (xflat encode)
+open Tamalean.Engine.Theories.DHGroup (SBag gadd gflat gNF gmul ginv genc gList nfPair cancelCommon)
+open Tamalean.Metatheory.Theories.DHGroup (IsGAtom InBag Reduced)
+open Tamalean.Engine.Theories.DHMonoid (mulN)
 variable {TSig : GTermSignature}
 
 /-! ## §1  The shape of `top` -/
@@ -595,4 +598,4 @@ theorem canon_norm (t : GTerm TSig) : Canon (top S) (norm (top S) t) :=
 
 end Poly
 
-end Tamalean.Theories.ExpRing
+end Tamalean.Metatheory.Theories.ExpRing

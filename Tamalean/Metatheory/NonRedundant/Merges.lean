@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core.NonRedundant.TraceSurgery
-import Tamalean.Core.Normalized.Origination
+public import Tamalean.Metatheory.NonRedundant.TraceSurgery
+import Tamalean.Metatheory.Normalized.Origination
 
 /-!
 # The merges: the attacker derives each piece of knowledge once
@@ -48,7 +48,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Knowledge facts, and the steps that derive them -/
@@ -71,7 +71,8 @@ theorem GFact.isPersistent_of_isKD {f : GFact Sig} (h : f.isKD = true) : f.isPer
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -260,6 +261,13 @@ actions and conclude no knowledge); a hand-built registry is checked as a model 
 registry the merges say exactly what Tamarin's N5↑ and N5↓ say: no two steps conclude one `KU`
 fact, and no two one `KD` fact (`kuMerged_iff`, `kdMerged_iff`). -/
 
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+attribute [local instance] Tamalean.Metatheory.instDecidableExistsAndMemMultisetOfDecidablePred_tamalean
+
 /-- Every rule that logs `KU p` derives `KU p` alone: its only conclusion is `KU p`, and it logs
 only `KU` actions. -/
 def GRuleRegistry.kuLogDerivesB (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Bool :=
@@ -283,6 +291,13 @@ abbrev GRuleRegistry.kuDerivesB (registry : GRuleRegistry Sig) [RegistryCarrier 
 /-- Every rule with a conclusion `KD p` derives it alone. -/
 abbrev GRuleRegistry.kdDerivesB (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Bool :=
   registry.derivesAloneB GFact.isKD
+
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+attribute [local instance] Tamalean.Metatheory.instDecidableExistsAndMemMultisetOfDecidablePred_tamalean
 
 section Unique
 
@@ -324,11 +339,11 @@ theorem GStep.derives_of_kuLogged (hB : registry.kuLogDerivesB = true) {st : GSt
         GAction.mapTerms] at hev
 
 end Unique
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 section Unique
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -346,7 +361,8 @@ theorem GFactPattern.evalT_isKD (T : GTheory Sig) (fp : GFactPattern Sig)
 end Unique
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 section Unique
@@ -454,4 +470,4 @@ theorem kdMerged_iff (hB : registry.kdDerivesB = true) {dt : GDetailedTrace Sig}
 
 end Unique
 
-end Tamalean.Core
+end Tamalean.Metatheory

@@ -18,7 +18,7 @@ The tests of normal deduction at the symbols of the DH group (`normalApp`, `admi
 `patternShape`, `unadmitted`, `cancels`, `cancelsTo`), the group's table of heads (`heads`) and
 the forbidden exponentiation (`forbiddenExpNode`, `forbiddenExpCheck`).  The search runs them at
 every node; they are here, in the precompiled engine, so that it runs them compiled.  What they
-say, and the criteria built from them, are in `Theories/DHGroup/Deduction.lean`,
+say, and the criteria built from them, are in `Metatheory/Theories/DHGroup/Deduction.lean`,
 `DeductionPatterns.lean`, `Heads.lean` and `ForbiddenExp.lean`.
 -/
 
@@ -26,11 +26,11 @@ say, and the criteria built from them, are in `Theories/DHGroup/Deduction.lean`,
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.DHGroup
+namespace Tamalean.Engine.Theories.DHGroup
 
 open Tamalean.Spec.Theories.DHGroup
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
-open Tamalean.Core.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Sorted Tamalean.Engine.Normalization
+open Tamalean.Engine.Refutation.Checker
 
 variable {TSig : GTermSignature} [Destructors TSig]
   {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
@@ -246,4 +246,4 @@ exponentiation (`forbiddenExpNode`). -/
     | .node _ n => forbiddenExpNode registry S inT ctx n
     | _ => false
 
-end Tamalean.Theories.DHGroup
+end Tamalean.Engine.Theories.DHGroup

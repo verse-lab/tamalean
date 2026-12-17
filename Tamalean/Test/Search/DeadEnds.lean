@@ -1,17 +1,17 @@
 module
 
 public import Tamalean.Test.Attacker.XorGap
-public import Tamalean.Theories.DHGroup
+public import Tamalean.Metatheory.Theories.DHGroup
 public import Tamalean.Examples.Minimal.Properties
 public import Tamalean.Engine.Tactics.RefutationInteractive
 public import Tamalean.Engine.Tactics.RefutationVisualize
 meta import Tamalean.Test.Attacker.XorGap
-meta import Tamalean.Theories.DHGroup
+meta import Tamalean.Metatheory.Theories.DHGroup
 meta import Tamalean.Examples.Minimal.Properties
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Engine.Tactics.RefutationVisualize
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Dead ends: what a failed search says
@@ -106,7 +106,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Search.DeadEnds
 
-open Tamalean.Core Tamalean.Examples.Minimal Tamalean.Test.Attacker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.Minimal Tamalean.Test.Attacker
 
 /-! ## An equation between sums, modulo xor
 
@@ -584,7 +584,7 @@ error: tamarin_theory: the built-in redundancy criteria do not apply to `registr
 #guard_msgs (substring := true) in
 tamarin_theory_file "../Spthy/spthy/chain_exp.spthy"
 
-#guard Tamalean.Theories.DHGroup.unrestrictedRules ChainExp.theorySymbols ChainExp.registry ==
+#guard Tamalean.Metatheory.Theories.DHGroup.unrestrictedRules ChainExp.theorySymbols ChainExp.registry ==
   ["Share"]
 
 /--

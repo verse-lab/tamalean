@@ -1,10 +1,10 @@
 module
 
-import Tamalean.Theories.DHGroup.DeductionOrder
-public import Tamalean.Theories.DHGroup.Composable
-public import Tamalean.Theories.DHGroup.DeductionClosure
-public import Tamalean.Core.Proof.Checker.RedundancyDeductionOrder
-import Tamalean.Theories.DHMonoid.NormalizeSpec
+import Tamalean.Metatheory.Theories.DHGroup.DeductionOrder
+public import Tamalean.Metatheory.Theories.DHGroup.Composable
+public import Tamalean.Metatheory.Theories.DHGroup.DeductionClosure
+public import Tamalean.Metatheory.Proof.Checker.RedundancyDeductionOrder
+import Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
 
 /-!
 # Fresh names under Diffie–Hellman
@@ -37,13 +37,16 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.DHGroup
+namespace Tamalean.Metatheory.Theories.DHGroup
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
 open Tamalean.Spec.Theories.DHGroup
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
-open Tamalean.Core.Refutation.Leaf (size_arg2_1 size_arg2_2)
-open Tamalean.Theories.Xor (encode)
-open Tamalean.Theories.DHMonoid (expTop expTop_one expTop_neutral expTop_exp expTop_other)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Metatheory.Refutation.Leaf (size_arg2_1 size_arg2_2)
+open Tamalean.Engine.Theories.Xor (encode)
+open Tamalean.Engine.Theories.DHMonoid (expTop)
+open Tamalean.Metatheory.Theories.DHMonoid (expTop_one expTop_neutral expTop_exp expTop_other)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -461,4 +464,4 @@ def freshOrder (F : FreshNames.Construction registry) :
 
 end DeductionRequirements
 
-end Tamalean.Theories.DHGroup
+end Tamalean.Metatheory.Theories.DHGroup

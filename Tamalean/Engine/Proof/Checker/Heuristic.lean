@@ -54,9 +54,9 @@ return one move each and are not ranked, as Tamarin's simplifier runs before its
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation
+namespace Tamalean.Engine.Refutation
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -281,4 +281,4 @@ def keyGE : List Int → List Int → Bool
   | a :: as, [] => a ≥ 0 && (a > 0 || keyGE as [])
   | a :: as, b :: bs => a ≥ b && (a > b || keyGE as bs)
 
-end Tamalean.Core.Refutation
+end Tamalean.Engine.Refutation

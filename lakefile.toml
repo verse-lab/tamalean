@@ -1,6 +1,6 @@
 name = "tamalean"
 version = "0.1.0"
-defaultTargets = ["Tamalean.Spec", "Tamalean.Engine", "Tamalean.Core", "Tamalean.Examples.Minimal", "Tamalean.Examples.DH", "Tamalean.Theories", "Tamalean.Examples.Xor", "Tamalean.Examples.DHModule", "Tamalean.Examples.Native"]
+defaultTargets = ["Tamalean", "Tamalean.Spec", "Tamalean.Engine", "Tamalean.Metatheory", "Tamalean.Examples.Minimal", "Tamalean.Examples.DH", "Tamalean.Examples.Xor", "Tamalean.Examples.DHModule", "Tamalean.Examples.Native"]
 testDriver = "Tamalean.Test"
 
 [[require]]
@@ -12,6 +12,11 @@ rev = "v4.37.0"
 # precompiled engine that is a requirement: Lake loads a library's shared library as a plugin
 # only if the library is named after its single root, and only a plugin is loaded after the
 # plugins it needs (ProofWidgets').
+
+# `import Tamalean`: the specification and the metatheory.  Every module is below `Tamalean`,
+# and Lake takes a module to be of the last library that has it, so this library stays first.
+[[lean_lib]]
+name = "Tamalean"
 
 # The trusted specification: the definitions a reader checks by hand to trust a theorem (the
 # syntax, the equations, the textbook attacker's rules, traces and what a lemma states).  It
@@ -40,12 +45,12 @@ precompileModules = true
 # `tamalean.searchCompiled`: a search that would call a function no precompiled module provides,
 # which Lean would interpret, is an error.
 #
-# The engine's, the proof library's and the theories' files take the destructors of a signature
+# The engine's and the metatheory's files take the destructors of a signature
 # (`Destructors`, `Tamalean/Engine/Syntax/Destructors.lean`) as a section variable, next to the
 # signature.  A theorem about terms alone does not use them, and the linter of unused section
 # variables would ask for an `omit` before each of some two thousand.  Such a theorem takes the
 # instance argument all the same, which costs nothing where it is used: every proof that uses it
-# has the destructors of its signature in scope.  So these three libraries turn the linter off.
+# has the destructors of its signature in scope.  So these two libraries turn the linter off.
 [[lean_lib]]
 name = "Tamalean.Engine"
 precompileModules = true
@@ -56,7 +61,7 @@ leanOptions = { weak.linter.unusedSectionVars = false }
 # engine's functions (`Tamalean/Engine/Tactics/SearchCompiled.lean` checks), so it is not
 # precompiled; a file that imports it loads the engine's native code.
 [[lean_lib]]
-name = "Tamalean.Core"
+name = "Tamalean.Metatheory"
 leanOptions = { weak.linter.unusedSectionVars = false }
 
 [[lean_lib]]
@@ -74,10 +79,6 @@ text = true
 name = "Tamalean.Examples.DH"
 leanOptions = { weak.tamalean.searchCompiled = true }
 needs = ["dh_spthy"]
-
-[[lean_lib]]
-name = "Tamalean.Theories"
-leanOptions = { weak.linter.unusedSectionVars = false }
 
 [[lean_lib]]
 name = "Tamalean.Examples.Xor"

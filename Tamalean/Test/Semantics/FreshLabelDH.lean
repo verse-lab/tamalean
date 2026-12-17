@@ -2,8 +2,8 @@ module
 
 public import Tamalean.Examples.DH.Model
 meta import Tamalean.Examples.DH.Model
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # `dh.spthy`: the built-in `Fresh` label of the `fr` rule
@@ -22,7 +22,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Semantics.FreshLabelDH
 
-open Tamalean.Core Tamalean.Examples.DH.Dh
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.DH.Dh
 
 /-- The model passes the registry check: only `fr` concludes `Fr` or logs the built-in
 `Fresh`. -/

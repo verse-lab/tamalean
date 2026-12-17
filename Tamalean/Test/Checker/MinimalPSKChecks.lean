@@ -19,9 +19,10 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Checker.MinimalPSKChecks
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Examples.Minimal.MinimalPSK
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker Tamalean.Examples.Minimal.MinimalPSK
   Tamalean.Examples.Minimal.Pattern
-open Tamalean.Core.Refutation.Interactive
+open Tamalean.Engine.Refutation.Interactive
 
 /-- `Running("R","I",⟨⟨I,R⟩,n⟩)` as a pattern, `I=?0, R=?1, n=?2`. -/
 private def runningQ : GActionPattern protocolSig :=

@@ -1,15 +1,15 @@
 module
 
 public import Tamalean.Examples.DH.Model
-public import Tamalean.Core.Proof.Constraints.ConstraintSound
-public import Tamalean.Core.Proof.Sources.TraceFacts
+public import Tamalean.Metatheory.Proof.Constraints.ConstraintSound
+public import Tamalean.Metatheory.Proof.Sources.TraceFacts
 public import Tamalean.Engine.Proof.Checker.RefutationChecker
 meta import Tamalean.Examples.DH.Model
-meta import Tamalean.Core.Proof.Constraints.ConstraintSound
-meta import Tamalean.Core.Proof.Sources.TraceFacts
+meta import Tamalean.Metatheory.Proof.Constraints.ConstraintSound
+meta import Tamalean.Metatheory.Proof.Sources.TraceFacts
 meta import Tamalean.Engine.Proof.Checker.RefutationChecker
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # DH normalization at every semantic boundary
@@ -28,7 +28,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Semantics.DHNormalization
 
-open Tamalean.Core Tamalean.Examples.DH.Dh
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.DH.Dh
 
 abbrev T := GTerm protocolSig.toGTermSignature
 
@@ -298,8 +298,8 @@ example : quantifiedEquality.evalT normalizationRegistry.theory
   decide
 
 private def observedConstraint :
-    Tamalean.Core.Refutation.Checker.Constraint protocolSig :=
-  Tamalean.Core.Refutation.Checker.Constraint.observed
+    Tamalean.Engine.Refutation.Checker.Constraint protocolSig :=
+  Tamalean.Engine.Refutation.Checker.Constraint.observed
     (.ProtoAction .Commit
       [roleI.toPattern, roleR.toPattern, noncanonicalKey.toPattern]) ⟨0⟩
 
@@ -309,8 +309,8 @@ example (π : Nat → Nat → Option (Nat × Nat)) : observedConstraint.holds no
   exact ⟨by decide, by decide⟩
 
 private def equalityConstraint :
-    Tamalean.Core.Refutation.Checker.Constraint protocolSig :=
-  Tamalean.Core.Refutation.Checker.Constraint.eqTerm
+    Tamalean.Engine.Refutation.Checker.Constraint protocolSig :=
+  Tamalean.Engine.Refutation.Checker.Constraint.eqTerm
     (noncanonicalKey.toPattern) (canonicalKey.toPattern)
 
 example (π : Nat → Nat → Option (Nat × Nat)) : equalityConstraint.holds normalizationRegistry

@@ -1,15 +1,15 @@
 module
 
 public import Tamalean.Engine.Search.InductionStep
-public import Tamalean.Core.Search.SeedSound
-public import Tamalean.Core.NonRedundant.Prefixes
-public import Tamalean.Core.NonRedundant.Restrictions
-public import Tamalean.Core.NonRedundant.GuardedInvarianceSound
-import Tamalean.Core.Normalized.FormulaInstSound
-import Tamalean.Core.Proof.Constraints.ConstraintSound
-import Tamalean.Core.Search.GuardedSeed
-import Tamalean.Core.Normalized.Origination
-import Tamalean.Core.Proof.Checker.InstantiateSound
+public import Tamalean.Metatheory.Search.SeedSound
+public import Tamalean.Metatheory.NonRedundant.Prefixes
+public import Tamalean.Metatheory.NonRedundant.Restrictions
+public import Tamalean.Metatheory.NonRedundant.GuardedInvarianceSound
+import Tamalean.Metatheory.Normalized.FormulaInstSound
+import Tamalean.Metatheory.Proof.Constraints.ConstraintSound
+import Tamalean.Metatheory.Search.GuardedSeed
+import Tamalean.Metatheory.Normalized.Origination
+import Tamalean.Metatheory.Proof.Checker.InstantiateSound
 
 /-!
 # Tamarin's induction: the proofs
@@ -35,9 +35,11 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Induction
+namespace Tamalean.Metatheory.Refutation.Induction
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Induction
 
-open Tamalean.Core Refutation.Checker Refutation.Seed
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+  Tamalean.Metatheory.Refutation.Seed Tamalean.Engine.Refutation.Seed
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -560,4 +562,4 @@ theorem holds_of_stepCases {registry : GRuleRegistry Sig} [RegistryCarrier regis
   exact h ctx hctx (dt.take k) (GRuleRegistry.detailedTraces_take htr k)
     (GDetailedTrace.freshUnique_take hfu k) hreal
 
-end Tamalean.Core.Refutation.Induction
+end Tamalean.Metatheory.Refutation.Induction

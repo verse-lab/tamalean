@@ -1,9 +1,9 @@
 module
 
 public import Tamalean.Engine.Normalized.LawfulCarrier
-import Tamalean.Core.Normalized.QuotientTransfer
-public import Tamalean.Core.Normalized.TraceFormula
-public import Tamalean.Core.ModuloE.QuotientSemantics
+import Tamalean.Metatheory.Normalized.QuotientTransfer
+public import Tamalean.Metatheory.Normalized.TraceFormula
+public import Tamalean.Metatheory.ModuloE.QuotientSemantics
 
 /-!
 # The equations a registry's theorems are about
@@ -22,7 +22,7 @@ decides the other, so
 states `TraceFormula.HoldsE rules (ModuloTheory.equations registry) φ` — a
 statement over `E`-classes in which no normalizer appears, with `rules` the rules of the model's
 textbook registry (`registry.textbook`, whose equations are the registry's) — and the tactics
-discharge it by the bridge to the registry's attacker (`Tamalean/Core/Textbook/Layers.lean`),
+discharge it by the bridge to the registry's attacker (`Tamalean/Metatheory/Textbook/Layers.lean`),
 which passes through `holds_iff_holdsE` and so consumes the `LawfulCarrier` instance.
 
 Without an instance there is no "modulo" statement to make: a protocol that registers none
@@ -36,10 +36,9 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
-
-open Normalization
-
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Fold a normalized action occurrence back into the registry-aware query — the shape the
@@ -111,4 +110,4 @@ theorem LawfulCarrier.ofFree (registry : GRuleRegistry Sig) [RegistryCarrier reg
   .ofCarrier registry _ hth (by rw [heq]; exact GTheory.free_isNormalizingFor) (fun _ => rfl)
     (fun _ => rfl)
 
-end Tamalean.Core
+end Tamalean.Engine

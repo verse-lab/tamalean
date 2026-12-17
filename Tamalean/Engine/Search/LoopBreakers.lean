@@ -26,9 +26,9 @@ solved in a case leads, by the relation, to every premise of its producer.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation
+namespace Tamalean.Engine.Refutation
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation.Checker Tamalean.Engine.Refutation.Search
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -164,4 +164,4 @@ def loopBreakers (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Lis
 
 end TamarinRanking
 
-end Tamalean.Core.Refutation
+end Tamalean.Engine.Refutation

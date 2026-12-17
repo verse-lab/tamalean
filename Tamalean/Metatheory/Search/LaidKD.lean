@@ -1,8 +1,8 @@
 module
 
-import Tamalean.Core.Search.SteplessSupplied
-import Tamalean.Core.Search.AttackerMoves
-public import Tamalean.Core.Search.LaidReplay
+import Tamalean.Metatheory.Search.SteplessSupplied
+import Tamalean.Metatheory.Search.AttackerMoves
+public import Tamalean.Metatheory.Search.LaidReplay
 
 /-!
 # The `KD` premises of a laid leaf's nodes are supplied
@@ -20,10 +20,13 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.SolvedForm
+namespace Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.SolvedForm
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -158,4 +161,4 @@ theorem SolvedLaid.kdSupplied (h : SolvedLaid registry X cert) (hu : EdgesUnifie
   rw [hnone] at hsome
   cases hsome
 
-end Tamalean.Core.Refutation.SolvedForm
+end Tamalean.Metatheory.Refutation.SolvedForm

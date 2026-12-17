@@ -19,9 +19,9 @@ The producer classification of a standard registry is in `StandardRegistrySound.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.StandardRegistry
+namespace Tamalean.Engine.StandardRegistry
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -59,7 +59,7 @@ every `unions`.
 
 Decidable for a concrete registry — `⟨by decide, _, _, _, rfl, by decide, by decide⟩`, or
 `by decide` outright. -/
-def _root_.Tamalean.Core.GRuleRegistry.StandardWith (registry : GRuleRegistry Sig)
+def _root_.Tamalean.Engine.GRuleRegistry.StandardWith (registry : GRuleRegistry Sig)
     [RegistryCarrier registry]
     (thys : List Sig.FunSym) (unions : List Sig.FunSym := []) : Prop :=
   registry.freshPayloadCheck = true ∧
@@ -81,8 +81,8 @@ symbols instead: over a theory, `KD x^y` can be *built* by `d_exp`.
 
 The conditions are **decidable** — `by decide` discharges `Standard` for any concrete
 registry of the `defaultAttackerRules ++ ps` shape. -/
-def _root_.Tamalean.Core.GRuleRegistry.Standard (registry : GRuleRegistry Sig)
+def _root_.Tamalean.Engine.GRuleRegistry.Standard (registry : GRuleRegistry Sig)
     [RegistryCarrier registry] : Prop :=
   registry.StandardWith []
 
-end Tamalean.Core.StandardRegistry
+end Tamalean.Engine.StandardRegistry

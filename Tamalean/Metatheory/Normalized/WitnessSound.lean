@@ -1,9 +1,9 @@
 module
 
 public import Tamalean.Engine.Normalized.Witness
-public import Tamalean.Core.Normalized.TraceEvalSound
-public import Tamalean.Core.Normalized.TraceReplay
-public import Tamalean.Core.Normalized.ModuloTheorySound
+public import Tamalean.Metatheory.Normalized.TraceEvalSound
+public import Tamalean.Metatheory.Normalized.TraceReplay
+public import Tamalean.Metatheory.Normalized.ModuloTheorySound
 
 /-!
 # Witness traces, checked by evaluation: soundness
@@ -28,9 +28,10 @@ semantics.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Witness
+namespace Tamalean.Metatheory.Witness
+open Tamalean.Engine Tamalean.Engine.Witness
 
-open Tamalean.Core TraceEval
+open Tamalean.Metatheory Tamalean.Metatheory.TraceEval Tamalean.Engine.TraceEval
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -49,8 +50,22 @@ def traceOfD (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 
 /-! ## Replay -/
 
+end Tamalean.Metatheory.Witness
+
+namespace Tamalean.Engine.Witness
+open Tamalean.Metatheory Tamalean.Metatheory.Witness
+open Tamalean.Metatheory Tamalean.Metatheory.TraceEval Tamalean.Engine.TraceEval
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- A list state as a state of the semantics. -/
 def StateD.toState (s : StateD Sig) : GState Sig := ⟨↑s.linear, s.persistent.toFinset⟩
+
+end Tamalean.Engine.Witness
+
+namespace Tamalean.Metatheory.Witness
+open Tamalean.Engine Tamalean.Engine.Witness
+open Tamalean.Metatheory Tamalean.Metatheory.TraceEval Tamalean.Engine.TraceEval
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem condB_iff (T : GTheory Sig) (ρ : Sig.TermValuation)
     (c : GTermCondition Sig.toGTermSignature) : condB T ρ c = true ↔ c.evalT T ρ := by
@@ -230,11 +245,12 @@ theorem not_holds_of_check {registry : GRuleRegistry Sig} [RegistryCarrier regis
     {w : List (StepD Sig)} (h : check registry φ.neg w = true) : ¬ φ.Holds registry :=
   TraceFormula.not_Holds_of_Sat_neg (sat_of_check h)
 
-end Tamalean.Core.Witness
+end Tamalean.Metatheory.Witness
 
-namespace Tamalean.Core.ModuloTheory
+namespace Tamalean.Engine.ModuloTheory
+open Tamalean.Metatheory
 
-open Tamalean.Core Witness
+open Tamalean.Engine Tamalean.Metatheory.Witness Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -250,4 +266,4 @@ theorem not_holds_of_witness {φ : TraceFormula Sig} {w : List (StepD Sig)}
     (h : check registry φ.neg w = true) : ¬ ModuloTheory.Holds registry φ :=
   fun hh => not_holds_of_check h ((ModuloTheory.holds_iff registry φ).mp hh)
 
-end Tamalean.Core.ModuloTheory
+end Tamalean.Engine.ModuloTheory

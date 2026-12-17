@@ -1,13 +1,13 @@
 module
 
 public import Tamalean.Engine.Theory.DHGroupNormalize
-public import Tamalean.Theories.DHGroup.NormalizeSpec
-public import Tamalean.Core.Theory.Weight
-import Tamalean.Theories.DHGroup.Signed
-import Tamalean.Theories.DHGroup.Conservative
-import Tamalean.Theories.DHGroup.Factors
-import Tamalean.Core.Theory.SortedInsertSound
-import Tamalean.Core.Theory.BagCountSound
+public import Tamalean.Metatheory.Theories.DHGroup.NormalizeSpec
+public import Tamalean.Metatheory.Theory.Weight
+import Tamalean.Metatheory.Theories.DHGroup.Signed
+import Tamalean.Metatheory.Theories.DHGroup.Conservative
+import Tamalean.Metatheory.Theories.DHGroup.Factors
+import Tamalean.Metatheory.Theory.SortedInsertSound
+import Tamalean.Metatheory.Theory.BagCountSound
 
 /-!
 # Diffie–Hellman's normalizing constructor makes no application heavier
@@ -30,11 +30,13 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.DHGroup
+namespace Tamalean.Metatheory.Theories.DHGroup
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
 open Tamalean.Spec.Theories.DHGroup
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
-open Tamalean.Theories.Xor (encode)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.Xor (encode)
 
 variable {TSig : GTermSignature} [Destructors TSig] {w : GTerm TSig → Nat}
 
@@ -289,4 +291,4 @@ theorem top_noHeavier (S : Symbols TSig) : NoHeavier (top S) := by
 theorem rtheory_noHeavier (S : Symbols TSig) : NoHeavier (rtheory S).top :=
   top_noHeavier S
 
-end Tamalean.Theories.DHGroup
+end Tamalean.Metatheory.Theories.DHGroup

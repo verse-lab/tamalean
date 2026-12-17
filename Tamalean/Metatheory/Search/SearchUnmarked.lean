@@ -1,11 +1,11 @@
 module
 
-import Tamalean.Core.Search.SearchConcrete
-import Tamalean.Core.Search.SearchInstances
-import Tamalean.Core.Search.AttackerMoves
-import Tamalean.Core.Search.FormulaMoves
-public import Tamalean.Core.Search.ReachedSound
-public import Tamalean.Core.Search.Invariant.Pieces
+import Tamalean.Metatheory.Search.SearchConcrete
+import Tamalean.Metatheory.Search.SearchInstances
+import Tamalean.Metatheory.Search.AttackerMoves
+import Tamalean.Metatheory.Search.FormulaMoves
+public import Tamalean.Metatheory.Search.ReachedSound
+public import Tamalean.Metatheory.Search.Invariant.Pieces
 
 /-!
 # The search marks no construction node irreducible, but in a plan that closes the leaf
@@ -26,15 +26,19 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace SearchUnmarked
 
-open FormulaMoves AttackerMoves SearchInstances
+open Tamalean.Metatheory.Refutation.Search.FormulaMoves
+  Tamalean.Metatheory.Refutation.Search.AttackerMoves
+  Tamalean.Metatheory.Refutation.Search.SearchInstances
 
 
 /-! ## The other generators -/
@@ -619,4 +623,4 @@ theorem unm_of_mem_acceptedMoves {registry : GRuleRegistry Sig} [RegistryCarrier
 
 end SearchUnmarked
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

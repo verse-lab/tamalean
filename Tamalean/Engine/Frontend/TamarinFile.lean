@@ -13,7 +13,7 @@ public meta import Tamalean.Engine.Tactics.Timing
 `tamarin_theory_file "path/to/model.spthy"` reads a Tamarin theory file, so that the Lean
 model *is* the file.  The path is relative to the directory of the Lean file containing the
 command.  The command emits everything `tamarin_theory NAME … end` emits for the same theory
-(the file's `theory NAME`), through the same elaborator (`Tamalean.Core.Frontend.elabTheory`),
+(the file's `theory NAME`), through the same elaborator (`Tamalean.Engine.Frontend.elabTheory`),
 and in addition one Lean statement per lemma, in `namespace NAME.Lemmas`:
 
 * an all-traces lemma `lemma l: "φ"` becomes `abbrev l : Prop := model.Holds φ'`, the
@@ -39,7 +39,7 @@ applies to every lemma, wherever it is in the file.
 the model (`NAME.model_holds_iff`, `NAME.model_sat_iff`, from `SplitAttacker.holds_iff`):
 for a closed formula, `model.Holds φ'` is `ModuloTheory.Holds registry.textbook φ'`, or
 `ModuloTheory.HoldsUnder registry.textbook restrictions φ'` in a theory with restrictions
-(`Tamalean/Core/NonRedundant/Restrictions.lean`), and `model.Sat` the same with `Sat`.  Each
+(`Tamalean/Metatheory/NonRedundant/Restrictions.lean`), and `model.Sat` the same with `Sat`.  Each
 tactic rewrites its goal with the bridge first (`ModelBridge.lean`), and a `with` clause its
 lemmas, then runs on that statement.  They prove a lemma under restrictions as the lemma of one
 formula, the restrictions' conjunction implying `φ'` (or conjoined with it).
@@ -57,12 +57,12 @@ theorem proves yet is an error.  Without a `with` clause no `[reuse]` lemma is r
 proved against the textbook attacker is taken through its model's bridge and seeded
 (`ReusableLemma.ofTextbook`); in a theory with restrictions, one proved under them is added to the
 goal's restrictions, which contain its own (`ReusableLemma.ofTextbookUnder`,
-`Tamalean/Core/NonRedundant/RestrictedReuse.lean`).
+`Tamalean/Metatheory/NonRedundant/RestrictedReuse.lean`).
 
 Both are **against the textbook attacker**, the attacker of the message deduction rules of
 Tamarin's publications, which applies every function symbol, destructors included
 (`registry.textbook`: the registry's protocol rules after the textbook attacker's rules,
-`Tamalean/Core/Textbook/Registry.lean`), and modulo the theory's equations.  The tactics search
+`Tamalean/Metatheory/Textbook/Registry.lean`), and modulo the theory's equations.  The tactics search
 and check against the registry's split attacker, over normal forms, and take a lemma there
 through the bridge (`TextbookAttacker.holds_iff`), which applies to a formula whose value a stuck
 term cannot change (`TraceFormula.stuckInvariantB`).  Of its conditions, the checks below leave
@@ -126,7 +126,7 @@ stand around the `.`), `<a, b, c>` tuples, the brace form `f{t⃗}u` of a binary
 symbol (`f(<t⃗>, u)`, or `f(t, u)` for one element, with `u` a term without infix operators:
 `senc{m}k ^ x` is `senc(m, k) ^ x`), the rule arrows `-->` and `--[ … ]->`, `let … in`
 blocks (applied as Tamarin applies them: a binding sees only the bindings before it,
-`Tamalean.Core.Frontend.LetMap`), special fact names in any capitalization (`OUT(t)` is
+`Tamalean.Engine.Frontend.LetMap`), special fact names in any capitalization (`OUT(t)` is
 `Out(t)`, `Ku(t) @ #i` is `KU(t) @ #i`), and `XOR` or `⊕` for xor.  It reads Tamalean's own
 builtin `diffie-hellman-additive` as `tamarin_theory` does, with `add(…)`, `neg(…)` and
 `gmult(…)` for the sum and the inverse of exponents and the product of group elements (the
@@ -178,7 +178,7 @@ names read under a restriction that mentions `KU` (see above).  A
 restriction gets the same checks, but for an action no rule has, which no trace has: its atoms are
 read as `F`, with an info message (Tamarin accepts it, with at most a warning).
 
-The rule checks are those of `tamarin_theory` (`Tamalean.Core.Frontend.elabTheory`), and its
+The rule checks are those of `tamarin_theory` (`Tamalean.Engine.Frontend.elabTheory`), and its
 warnings, as Tamarin's wellformedness check gives them (an `Fr` premise whose term is no variable;
 a variable of a rule's actions or conclusions that no premise binds, a public one excepted), are
 reported with the file's line and column.
@@ -207,9 +207,9 @@ public meta section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Frontend.Spthy
+namespace Tamalean.Engine.Frontend.Spthy
 
-open Lean Lean.Elab Lean.Elab.Command Tamalean.Core.Frontend
+open Lean Lean.Elab Lean.Elab.Command Tamalean.Engine.Frontend
 
 /-! ## Tokens -/
 
@@ -931,7 +931,7 @@ def restrVar (k : Nat) : String := s!"ρ{k}"
 
 /-- `t` with the rule's `let` bindings applied to the variables no quantifier of `φ` binds
 (`bound`), as Tamarin applies them to `φ`.  `lets` lists the bindings last first; the term of a
-binding sees only the bindings before it (`Tamalean.Core.Frontend.LetMap`). -/
+binding sees only the bindings before it (`Tamalean.Engine.Frontend.LetMap`). -/
 partial def expandLets (lets : List (String × Syntax)) (bound : List String) (t : Syntax) :
     Except String Syntax := do
   if t.getKind == ``varT then
@@ -2100,7 +2100,7 @@ def elabTheoryFileCore (stx : Syntax) : CommandElabM Unit := do
         catch ex => throw (← relocate rel cs cmd ex)
       unless defs.isEmpty do
         emitCmd s!"namespace {ctorId thy.name}"
-        emitCmd "open Tamalean.Core Tamalean.Spec"
+        emitCmd "open Tamalean.Metatheory Tamalean.Engine Tamalean.Spec"
       -- Tamarin's wellformedness check reports an unguarded lemma (`checkGuarded`,
       -- `lib/theory/src/Theory/Tools/Wellformedness.hs:1064–1069`, for every lemma and
       -- restriction, line 1085), and its proof search requires a guarded formula
@@ -2148,9 +2148,9 @@ def elabTheoryFileCore (stx : Syntax) : CommandElabM Unit := do
 
 @[command_elab theoryFileStx] def elabTheoryFile : CommandElab := fun stx => do
   -- the reader's outcome and time, under `tamalean.timing`
-  Tamalean.Timing.timedCommand "tamarin_theory_file" (⟨stx[1]⟩ : TSyntax `str).getString "read"
+  Tamalean.Engine.Timing.timedCommand "tamarin_theory_file" (⟨stx[1]⟩ : TSyntax `str).getString "read"
     "rejected" do
     elabTheoryFileCore stx
     return none
 
-end Tamalean.Core.Frontend.Spthy
+end Tamalean.Engine.Frontend.Spthy

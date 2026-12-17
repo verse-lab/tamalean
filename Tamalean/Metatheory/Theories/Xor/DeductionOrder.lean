@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Theories.Xor.NormalDeduction
-public import Tamalean.Core.Proof.Checker.RedundancyDeductionOrder
+public import Tamalean.Metatheory.Theories.Xor.NormalDeduction
+public import Tamalean.Metatheory.Proof.Checker.RedundancyDeductionOrder
 
 /-!
 # Deconstruction before construction under xor: the block
@@ -36,11 +36,13 @@ xor's (`⊕`), which the kernel decides.
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.Xor
+namespace Tamalean.Metatheory.Theories.Xor
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.Xor
 
-open Tamalean.Core Tamalean.Core.Normalization
-open Tamalean.Core.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff)
-open Tamalean.Core.DeductionOrder (Kept Grows GrowsBy kuFromKD kuFromKD_spec)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization
+open Tamalean.Metatheory.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff)
+open Tamalean.Metatheory.DeductionOrder (Kept Grows GrowsBy kuFromKD kuFromKD_spec)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -473,4 +475,4 @@ def order (hc : CommutativeDeconstruction.Requirements registry)
 
 end DeductionRequirements
 
-end Tamalean.Theories.Xor
+end Tamalean.Metatheory.Theories.Xor

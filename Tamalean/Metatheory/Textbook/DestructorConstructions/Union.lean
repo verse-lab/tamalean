@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core.Textbook.DestructorConstructions.Requirements
-public import Tamalean.Core.Theory.UnionNormalForm
-public import Tamalean.Core.Theory.LocalSwap
+public import Tamalean.Metatheory.Textbook.DestructorConstructions.Requirements
+public import Tamalean.Metatheory.Theory.UnionNormalForm
+public import Tamalean.Metatheory.Theory.LocalSwap
 
 /-!
 # Multiset union's law for the swap, and the carriers over it
@@ -31,9 +31,9 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
-
-open Normalization
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 namespace RTheory.UnionAt
 
@@ -148,8 +148,21 @@ theorem RTheory.ofAC_swapAtEach {TSig : GTermSignature} [Destructors TSig] (A : 
     (RTheory.ofAC A).SwapAtEach :=
   fun f hf => .inr (RTheory.ofAC_unionAt_of_not_opaque A f hf)
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+
 /-! ## The carriers over multiset union -/
 
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The theory's law at a carrier built from a rewrite theory with unions**: at each union
@@ -316,5 +329,4 @@ theorem GTheory.noCancel_withDestructors_theory (R : RTheory Sig.toGTermSignatur
   have h := GTheory.laws_withDestructors_theory R D hc hd hDd hRd hU
   ⟨_, _, h.2.1, h.2.2.1, h.2.2.2⟩
 
-
-end Tamalean.Core
+end Tamalean.Engine

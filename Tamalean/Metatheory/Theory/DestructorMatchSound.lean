@@ -13,8 +13,7 @@ The soundness and completeness of destructor matching.  The code they are about 
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
-
+namespace Tamalean.Engine
 variable {TSig : GTermSignature}
 
 namespace DBind
@@ -58,6 +57,12 @@ theorem Consistent.cons {σ : DBind TSig} {tv : TermValuation TSig} (h : (DBind.
   · rw [lookup?_cons_of_ne σ _ hyx] at hy; exact h y u hy
 
 end DBind
+
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {TSig : GTermSignature}
 
 /-! ## Soundness -/
 
@@ -213,4 +218,4 @@ theorem eval_subterm_of_mem_metas (tv : TermValuation TSig) :
       simp only [GTermPattern.eval_func]
       exact .func (List.mem_map_of_mem hp) (eval_subterm_of_mem_metas tv hx)
 
-end Tamalean.Core
+end Tamalean.Metatheory

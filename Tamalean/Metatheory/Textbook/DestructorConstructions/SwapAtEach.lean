@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core.Theory.LocalSwap
-public import Tamalean.Core.Textbook.DestructorConstructions.Union
+public import Tamalean.Metatheory.Theory.LocalSwap
+public import Tamalean.Metatheory.Textbook.DestructorConstructions.Union
 
 /-!
 # The swap's law and `DestructorNormal` of a layered theory, from its laws in local form
@@ -24,10 +24,9 @@ frontend still declares each builtin's own carrier law.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
-
-open Normalization
-
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The swap's law of the carrier of a destructor layer over any theory** whose symbols have
@@ -84,4 +83,4 @@ theorem GTheory.destructorNormal_of_swapAtEach (R : RTheory Sig.toGTermSignature
         | true => rw [hRd f h] at hf; cases hf)
       hDd hsw⟩
 
-end Tamalean.Core
+end Tamalean.Engine

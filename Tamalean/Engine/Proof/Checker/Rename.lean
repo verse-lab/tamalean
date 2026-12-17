@@ -36,9 +36,9 @@ The proofs are in `RenameSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -112,4 +112,4 @@ def useSubst (θ : TermMetaId → Sig.GTermPattern) (goal : List TermMetaId) (cU
 def useSlots (ς : TimeMetaId → TimeMetaId) (b sU : Nat) : TimeMetaId → TimeMetaId :=
   fun x => if x.val < b then ς x else ⟨x.val - b + sU⟩
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

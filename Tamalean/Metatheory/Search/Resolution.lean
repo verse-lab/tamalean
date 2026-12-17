@@ -24,9 +24,9 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -463,4 +463,4 @@ theorem resolveN_ctxDefs_resolveN (T : GTheory Sig) (ctx : Ctx Sig) (p : Sig.GTe
       resolveN (ctxDefs T ctx) ((ctxDefs T ctx).length + 1) p :=
   resolveN_resolveN (ctxDefs_acyclic T ctx) p
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

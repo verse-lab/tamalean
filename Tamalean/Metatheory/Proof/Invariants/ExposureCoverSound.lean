@@ -1,9 +1,9 @@
 module
 
 public import Tamalean.Engine.Proof.Invariants.ExposureCover
-import Tamalean.Core.Proof.Sources.AtomicSourcesSound
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-public import Tamalean.Core.Normalized.Semantics
+import Tamalean.Metatheory.Proof.Sources.AtomicSourcesSound
+import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+public import Tamalean.Metatheory.Normalized.Semantics
 public import Mathlib.Data.List.GetD
 
 /-!
@@ -23,9 +23,10 @@ sources' certificates are in `ExposureGraphSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Exposure
+namespace Tamalean.Metatheory.Exposure
+open Tamalean.Engine Tamalean.Engine.Exposure
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -91,6 +92,13 @@ theorem argwiseExposure_argwise (T : GTheory Sig) (opn : OpenTable Sig) :
 
 /-! ## The values of a target -/
 
+end Tamalean.Metatheory.Exposure
+
+namespace Tamalean.Engine.Exposure
+open Tamalean.Metatheory Tamalean.Metatheory.Exposure
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **What a target's values are**: a fresh name for a name, an application of the symbol for a
 head. -/
 def Target.Valued : Target Sig → Sig.GTerm → Prop
@@ -112,6 +120,13 @@ theorem Target.Valued.head {tgt : Target Sig} {V : Sig.GTerm} (h : tgt.Valued V)
   cases tgt with
   | name _ => obtain ⟨n, rfl⟩ := h; cases hV
   | head g => obtain ⟨us', rfl⟩ := h; cases hV; rfl
+
+end Tamalean.Engine.Exposure
+
+namespace Tamalean.Metatheory.Exposure
+open Tamalean.Engine Tamalean.Engine.Exposure
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The law at names -/
 
@@ -395,12 +410,26 @@ theorem mem_focusTerms_evalT (T : GTheory Sig) (P : List (Sig.FactSym × Nat))
 
 /-! ## The backward analysis -/
 
+end Tamalean.Metatheory.Exposure
+
+namespace Tamalean.Engine.Exposure
+open Tamalean.Metatheory Tamalean.Metatheory.Exposure
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- What a site says of a step's valuation: a metavariable site's value exposes `V`; an
 application site's value is `V`. -/
 def Site.Holds (T : GTheory Sig) (opn : OpenTable Sig) (V : Sig.GTerm) (ρ : Sig.TermValuation) :
     Site Sig → Prop
   | .mvar m => exposes opn V (T.normTerm (ρ m)) = true
   | .out q | .ku q => T.normTerm (q.eval ρ) = V
+
+end Tamalean.Engine.Exposure
+
+namespace Tamalean.Metatheory.Exposure
+open Tamalean.Engine Tamalean.Engine.Exposure
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- A step the backward analysis stops at: an instance of a site of the analysis. -/
 def TerminalStep (T : GTheory Sig) (argw : Sig.FunSym → Bool) (opn : OpenTable Sig)
@@ -617,7 +646,7 @@ theorem freshOthersHidden_head (registry : GRuleRegistry Sig) [RegistryCarrier r
 /-! ## The rule of the node the context records at a slot -/
 
 theorem ruleAtSlot?_mem {ctx : Ctx Sig} {slot : TimeMetaId} {R : GLawfulProtocolRule Sig}
-    (h : ruleAtSlot? ctx slot = some R) : ∃ n, Constraint.node slot n ∈ ctx ∧ n.rule = R := by
+    (h : Exposure.ruleAtSlot? ctx slot = some R) : ∃ n, Constraint.node slot n ∈ ctx ∧ n.rule = R := by
   have hmem := List.mem_of_mem_head? h
   rw [List.mem_filterMap] at hmem
   obtain ⟨c, hc, hcR⟩ := hmem
@@ -635,8 +664,13 @@ theorem ruleAtSlot?_mem {ctx : Ctx Sig} {slot : TimeMetaId} {R : GLawfulProtocol
 
 /-! ## The checks of a table -/
 
-section TableChecks
+end Tamalean.Metatheory.Exposure
 
+namespace Tamalean.Engine.Exposure
+open Tamalean.Metatheory Tamalean.Metatheory.Exposure
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+section TableChecks
 variable {argw : Sig.FunSym → Bool} {opn : OpenTable Sig} {unions : List Sig.FunSym}
   {rules : List (GLawfulProtocolRule Sig)}
 
@@ -665,6 +699,12 @@ theorem TableValid.of_tableValidAt {table : List (ExposureEntry Sig)}
           · exact ih h.2 e' he'
 
 end TableChecks
+end Tamalean.Engine.Exposure
+
+namespace Tamalean.Metatheory.Exposure
+open Tamalean.Engine Tamalean.Engine.Exposure
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## A name with no terminal site
 
@@ -726,4 +766,4 @@ theorem entry_secret (registry : GRuleRegistry Sig) [RegistryCarrier registry] (
   exact ⟨fun hK => key hK ⟨t, by simp [focusTerms], ht⟩,
     fun hK => key hK ⟨t, by simp [focusTerms], ht⟩⟩
 
-end Tamalean.Core.Exposure
+end Tamalean.Metatheory.Exposure

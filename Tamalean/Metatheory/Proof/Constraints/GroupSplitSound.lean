@@ -1,10 +1,10 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.GroupSplit
-public import Tamalean.Core.Proof.Constraints.GroupConflictSound
-public import Tamalean.Core.Theory.GroupAtoms
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import Tamalean.Core.Proof.Constraints.AtomDistinctSound
+public import Tamalean.Metatheory.Proof.Constraints.GroupConflictSound
+public import Tamalean.Metatheory.Theory.GroupAtoms
+import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+import Tamalean.Metatheory.Proof.Constraints.AtomDistinctSound
 
 /-!
 # The atoms the product split reads off a pattern: the proofs
@@ -28,9 +28,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -340,4 +341,4 @@ theorem patternAtoms_cover (registry : GRuleRegistry Sig) [RegistryCarrier regis
     · exact absurd ⟨q, hq', hc, he⟩ hno
     · simp [he]
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

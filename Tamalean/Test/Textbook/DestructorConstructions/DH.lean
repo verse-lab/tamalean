@@ -1,19 +1,19 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Test.Semantics.RenamingInvariance
 public import Tamalean.Test.Frontend.Builtins
 public import Tamalean.Test.Frontend.GroundEquations
-public import Tamalean.Theories.DHGroup
+public import Tamalean.Metatheory.Theories.DHGroup
 public import Tamalean.Examples.DH
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Test.Semantics.RenamingInvariance
 meta import Tamalean.Test.Frontend.Builtins
 meta import Tamalean.Test.Frontend.GroundEquations
-meta import Tamalean.Theories.DHGroup
+meta import Tamalean.Metatheory.Theories.DHGroup
 meta import Tamalean.Examples.DH
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # The bridge to the split attacker with destructor constructions over Diffie-Hellman
@@ -21,7 +21,7 @@ meta import Tamalean.Theories
 The group cancels (`(g^a)^(a⁻¹) = g`).  A model over Diffie-Hellman meets the bridge's requirements
 (`DestructorConstructions.Requirements`), with or without ground equations: its carrier reads the
 destructor equations and has the group's equations and the ground ones at constructors, whose
-normalization commutes with the swap (`Tamalean.Theories.DHGroup.Swap.destructorNormal`,
+normalization commutes with the swap (`Tamalean.Metatheory.Theories.DHGroup.Swap.destructorNormal`,
 `…_addGround`), and the attacker's knowledge comes from the normal-construction evidence the
 frontend emits (`DestructorConstructions.KUOrigin.of_normalConstruction`).  The Diffie-Hellman case
 study meets them, and `dh.spthy`'s `ni_agreement_init` holds against the split attacker with
@@ -34,7 +34,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Textbook.DestructorConstructions.DH
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 /-! ## Models over Diffie-Hellman
 
@@ -42,7 +42,7 @@ The group cancels (`(g^a)^(a⁻¹) = g`), as xor does, and where the attacker's 
 is the normal-construction evidence the frontend emits for the model: `d_exp` gives him the `KD`
 of what cancelled (`DestructorConstructions.KUOrigin.of_normalConstruction`).  The carrier reads
 the destructor equations, and its only equations at constructors are the group's and the ground
-ones (`Tamalean.Theories.DHGroup.Swap.destructorNormal`, `…destructorNormal_addGround`): a
+ones (`Tamalean.Metatheory.Theories.DHGroup.Swap.destructorNormal`, `…destructorNormal_addGround`): a
 canonical group expression is determined by the coefficients of its atoms, so normalizing at the
 group's symbols commutes with the swap. -/
 
@@ -53,7 +53,7 @@ def dhgRequirements :
     DestructorConstructions.Requirements Tamalean.Test.Frontend.Builtins.FbDHG.registry where
   destructors := Tamalean.Test.Frontend.Builtins.FbDHG.destructors
   ok := by decide +kernel
-  normal := Tamalean.Theories.DHGroup.Swap.destructorNormal _ _ _
+  normal := Tamalean.Metatheory.Theories.DHGroup.Swap.destructorNormal _ _ _
     (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)) (by decide)
   origin _ := DestructorConstructions.KUOrigin.of_normalConstruction
     Tamalean.Test.Frontend.Builtins.FbDHG.registryNormalConstruction
@@ -63,7 +63,7 @@ def grdhRequirements :
     DestructorConstructions.Requirements Tamalean.Test.Frontend.GroundEquations.GrDH.registry where
   destructors := Tamalean.Test.Frontend.GroundEquations.GrDH.destructors
   ok := by decide +kernel
-  normal := Tamalean.Theories.DHGroup.Swap.destructorNormal_addGround _ _
+  normal := Tamalean.Metatheory.Theories.DHGroup.Swap.destructorNormal_addGround _ _
     (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)) (by decide) _ _ _
     (by decide)
   origin _ := DestructorConstructions.KUOrigin.of_normalConstruction
@@ -75,7 +75,7 @@ Diffie-Hellman theory, with its signature check as a ground equation. -/
 def dhRequirements : DestructorConstructions.Requirements registry where
   destructors := destructors
   ok := by decide +kernel
-  normal := Tamalean.Theories.DHGroup.Swap.destructorNormal_addGround _ _
+  normal := Tamalean.Metatheory.Theories.DHGroup.Swap.destructorNormal_addGround _ _
     (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)) (by decide) _ _ _
     (by decide)
   origin _ := DestructorConstructions.KUOrigin.of_normalConstruction registryNormalConstruction

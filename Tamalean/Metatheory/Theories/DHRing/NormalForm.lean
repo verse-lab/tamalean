@@ -1,15 +1,15 @@
 module
 
 public import Tamalean.Engine.Theory.DHRingNormalize
-public import Tamalean.Theories.ExpRing.NormalForm
-public import Tamalean.Core.Theory.Canon
+public import Tamalean.Metatheory.Theories.ExpRing.NormalForm
+public import Tamalean.Metatheory.Theory.Canon
 public import Tamalean.Engine.Theory.Theory
-import Tamalean.Theories.ExpRing.RingLaws
-import Tamalean.Theories.DHMonoid.NormalizeSpec
+import Tamalean.Metatheory.Theories.ExpRing.RingLaws
+import Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
 
 @[expose] public section
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Spec
 
 /-!
@@ -33,10 +33,12 @@ arguments to a canonical result (`top_topCanon`), which gives `NormalizerCert.ou
 
 namespace Tamalean.Spec.Theories.DHModule.DHRing
 
-open Tamalean.Theories Tamalean.Theories.DHRing
-open Tamalean.Core Tamalean.Core.Normalization
-open Tamalean.Theories.ExpRing (IsPoly isPoly_gmul isPoly_ginv isPoly_rmul rmul)
-open Tamalean.Theories.DHGroup (gmul ginv)
+open Tamalean.Metatheory.Theories Tamalean.Engine.Theories Tamalean.Engine.Theories.DHRing
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization
+open Tamalean.Metatheory.Theories.ExpRing (IsPoly isPoly_gmul isPoly_ginv isPoly_rmul)
+open Tamalean.Engine.Theories.ExpRing (rmul)
+open Tamalean.Engine.Theories.DHGroup (gmul ginv)
 variable {TSig : GTermSignature}
 
 /-! ## §0  Distinctness -/
@@ -74,12 +76,15 @@ end Symbols
 
 end Tamalean.Spec.Theories.DHModule.DHRing
 
-namespace Tamalean.Theories.DHRing
+namespace Tamalean.Metatheory.Theories.DHRing
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHRing
 
 open Tamalean.Spec.Theories.DHModule.DHRing
-open Tamalean.Core Tamalean.Core.Normalization
-open Tamalean.Theories.ExpRing (IsPoly isPoly_gmul isPoly_ginv isPoly_rmul rmul)
-open Tamalean.Theories.DHGroup (gmul ginv)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization
+open Tamalean.Metatheory.Theories.ExpRing (IsPoly isPoly_gmul isPoly_ginv isPoly_rmul)
+open Tamalean.Engine.Theories.ExpRing (rmul)
+open Tamalean.Engine.Theories.DHGroup (gmul ginv)
 variable {TSig : GTermSignature}
 
 /-! ## §1  The shape of `top` -/
@@ -312,4 +317,4 @@ theorem top_subtermNormal : SubtermNormal (norm (top S)) :=
 
 end Canonical
 
-end Tamalean.Theories.DHRing
+end Tamalean.Metatheory.Theories.DHRing

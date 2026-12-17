@@ -6,34 +6,34 @@ public import Tamalean.Engine.Tactics.SourceTables
 public import Tamalean.Engine.Frontend.TamarinFile
 public import Tamalean.Engine.Frontend.CertifyTheory
 public import Tamalean.Engine.Frontend.DSL
-public import Tamalean.Core.ModuloE.QuotientSemantics
-public import Tamalean.Core.Normalized.Origination
-public import Tamalean.Core.Normalized.ModuloTheorySound
-public import Tamalean.Core.Normalized.RegistrySound
-public import Tamalean.Core.Normalized.WitnessSound
-public import Tamalean.Core.Normalized.ConstraintNormalSound
-public import Tamalean.Core.NonRedundant.Redundancy
-public import Tamalean.Core.NonRedundant.Restrictions
-public import Tamalean.Core.Proof.Sources.TraceFacts
+public import Tamalean.Metatheory.ModuloE.QuotientSemantics
+public import Tamalean.Metatheory.Normalized.Origination
+public import Tamalean.Metatheory.Normalized.ModuloTheorySound
+public import Tamalean.Metatheory.Normalized.RegistrySound
+public import Tamalean.Metatheory.Normalized.WitnessSound
+public import Tamalean.Metatheory.Normalized.ConstraintNormalSound
+public import Tamalean.Metatheory.NonRedundant.Redundancy
+public import Tamalean.Metatheory.NonRedundant.Restrictions
+public import Tamalean.Metatheory.Proof.Sources.TraceFacts
 public import Tamalean.Engine.Proof.Checker.RefutationChecker
-public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
-public import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
-public import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
-public import Tamalean.Core.Proof.Checker.LemmaReuseSound
-public import Tamalean.Core.Proof.Checker.RedundancyBuiltin
-public import Tamalean.Core.Proof.Checker.RedundancyCommutativeSound
-public import Tamalean.Core.Proof.Checker.RedundancyDeductionCriteria
-public import Tamalean.Core.Proof.Checker.RedundancyDeductionOrder
-public import Tamalean.Core.Proof.Checker.RedundancyUnion
-public import Tamalean.Core.Proof.Sources.SourceCasesSound
-public import Tamalean.Core.Proof.Sources.RestrictedSources
-public import Tamalean.Core.Search.SolvedFormSound
-public import Tamalean.Core.Proof.Leaves.Lemmas
-public import Tamalean.Core.Textbook.DestructorConstructions.Instance
-public import Tamalean.Core.Textbook.Layers
-public import Tamalean.Core.NonRedundant.RestrictedReuse
-public import Tamalean.Core.SplitAttacker.Model
-public import Tamalean.Core.SplitAttacker.Bridge
+public import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
+public import Tamalean.Metatheory.Proof.Checker.RedundancyCheckerSound
+public import Tamalean.Metatheory.Proof.Checker.LeafPlanCheckerSound
+public import Tamalean.Metatheory.Proof.Checker.LemmaReuseSound
+public import Tamalean.Metatheory.Proof.Checker.RedundancyBuiltin
+public import Tamalean.Metatheory.Proof.Checker.RedundancyCommutativeSound
+public import Tamalean.Metatheory.Proof.Checker.RedundancyDeductionCriteria
+public import Tamalean.Metatheory.Proof.Checker.RedundancyDeductionOrder
+public import Tamalean.Metatheory.Proof.Checker.RedundancyUnion
+public import Tamalean.Metatheory.Proof.Sources.SourceCasesSound
+public import Tamalean.Metatheory.Proof.Sources.RestrictedSources
+public import Tamalean.Metatheory.Search.SolvedFormSound
+public import Tamalean.Metatheory.Proof.Leaves.Lemmas
+public import Tamalean.Metatheory.Textbook.DestructorConstructions.Instance
+public import Tamalean.Metatheory.Textbook.Layers
+public import Tamalean.Metatheory.NonRedundant.RestrictedReuse
+public import Tamalean.Metatheory.SplitAttacker.Model
+public import Tamalean.Metatheory.SplitAttacker.Bridge
 import all Tamalean.Engine.Frontend.CertifyTheory
 import all Tamalean.Engine.Frontend.DSL
 import all Tamalean.Engine.Frontend.TamarinFile
@@ -53,135 +53,135 @@ meta import Tamalean.Engine.Tactics.SourceTables
 meta import Tamalean.Engine.Frontend.TamarinFile
 meta import Tamalean.Engine.Frontend.CertifyTheory
 meta import Tamalean.Engine.Frontend.DSL
-meta import Tamalean.Core.ModuloE.QuotientSemantics
-meta import Tamalean.Core.Normalized.Origination
-meta import Tamalean.Core.Normalized.ModuloTheorySound
-meta import Tamalean.Core.Normalized.RegistrySound
-meta import Tamalean.Core.Normalized.WitnessSound
-meta import Tamalean.Core.NonRedundant.Redundancy
-meta import Tamalean.Core.NonRedundant.Restrictions
-meta import Tamalean.Core.NonRedundant.RestrictedReuse
-meta import Tamalean.Core.Proof.Sources.TraceFacts
+meta import Tamalean.Metatheory.ModuloE.QuotientSemantics
+meta import Tamalean.Metatheory.Normalized.Origination
+meta import Tamalean.Metatheory.Normalized.ModuloTheorySound
+meta import Tamalean.Metatheory.Normalized.RegistrySound
+meta import Tamalean.Metatheory.Normalized.WitnessSound
+meta import Tamalean.Metatheory.NonRedundant.Redundancy
+meta import Tamalean.Metatheory.NonRedundant.Restrictions
+meta import Tamalean.Metatheory.NonRedundant.RestrictedReuse
+meta import Tamalean.Metatheory.Proof.Sources.TraceFacts
 meta import Tamalean.Engine.Proof.Checker.RefutationChecker
-meta import Tamalean.Core.Proof.Checker.RefutationCheckerSound
-meta import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
-meta import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
-meta import Tamalean.Core.Proof.Checker.LemmaReuseSound
-meta import Tamalean.Core.Proof.Checker.RedundancyBuiltin
-meta import Tamalean.Core.Proof.Checker.RedundancyCommutativeSound
-meta import Tamalean.Core.Proof.Checker.RedundancyDeductionCriteria
-meta import Tamalean.Core.Proof.Checker.RedundancyDeductionOrder
-meta import Tamalean.Core.Proof.Checker.RedundancyUnion
-meta import Tamalean.Core.Proof.Sources.SourceCasesSound
-meta import Tamalean.Core.Proof.Sources.RestrictedSources
-meta import Tamalean.Core.Search.SolvedFormSound
-meta import Tamalean.Core.Proof.Leaves.Lemmas
-meta import Tamalean.Core.Textbook.DestructorConstructions.Instance
-meta import Tamalean.Core.Textbook.Layers
-import Tamalean.Core.Proof.Checker.RenameSound
-import Tamalean.Core.Search.Invariant.GuardedUniversals
-import Tamalean.Core.Search.Invariant.SidesRecorded
-import Tamalean.Core.Search.Invariant.EvalGuardSim
-import Tamalean.Core.Search.Invariant.RenameSim
-import Tamalean.Core.Search.ReachedSound
-import Tamalean.Core.Search.Invariant.Decompositions
-import Tamalean.Core.Search.Invariant.NormalConditions
-import Tamalean.Core.Search.Invariant.NodesOfRegistry
-import Tamalean.Core.Textbook.DestructorConstructions.Bridge
-import Tamalean.Core.Textbook.DestructorConstructions.Simulation
-import Tamalean.Core.Search.SeedSound
-import Tamalean.Core.Search.ConjunctsSound
-import Tamalean.Core.Search.InductionStepSound
-import Tamalean.Core.NonRedundant.Prefixes
-import Tamalean.Core.Proof.Checker.DefVariantsSound
-import Tamalean.Core.Proof.Checker.KdChainsSound
-import Tamalean.Core.Proof.Checker.SubstituteSound
-import Tamalean.Core.Proof.Constraints.IrreducibleSound
-import Tamalean.Core.Proof.Checker.EdgesSound
-import Tamalean.Core.Proof.Uniqueness.LinearCollisionSound
-import Tamalean.Core.Proof.Checker.SolveForSound
-import Tamalean.Core.Normalized.ConstraintEvalSound
-import Tamalean.Core.Proof.Checker.NodeEqSound
-import Tamalean.Core.Proof.Checker.NodeBindingSound
-import Tamalean.Core.Proof.Constraints.AtomDistinctSound
-import Tamalean.Core.Proof.Constraints.FreshTwiceSound
-import Tamalean.Core.Proof.Constraints.TimeGuardSound
-import Tamalean.Core.Proof.Invariants.KnowledgeAtom
-import Tamalean.Core.Proof.Invariants.ExposureGraphSound
-import Tamalean.Core.Proof.Checker.ExploitSound
-import Tamalean.Core.Proof.Constraints.ClashCloserSound
-import Tamalean.Core.Proof.Constraints.SlotClassesSound
-import Tamalean.Core.Theory.FreshSubtermSound
-import Tamalean.Core.Normalized.QuotientTransfer
-import Tamalean.Core.Theory.DestructorConservativeSound
-import Tamalean.Core.Normalized.StandardRegistrySound
-import Tamalean.Core.Proof.Uniqueness.Lineage
-import Tamalean.Core.Theory.DestructorAlienHead
-import Tamalean.Core.Proof.Sources.Deduction
-import Tamalean.Core.Proof.Constraints.AtomPartitionSound
-import Tamalean.Core.Proof.Leaves.ACOp
-import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
-import Tamalean.Core.Proof.Matching.MatchDom
-import Tamalean.Core.Proof.Matching.ValuationsBridge
-import Tamalean.Core.Proof.Leaves.Theory
-import Tamalean.Core.Theory.VariantsSound
-import Tamalean.Core.Theory.SpineSubterm
-import Tamalean.Core.Theory.ClashSound
-import Tamalean.Core.Theory.DestructorMatchSound
-import Tamalean.Core.Proof.Matching.Determinacy
-import Tamalean.Core.Theory.TermOrderSound
-import Tamalean.Core.Proof.Leaves.Attr
-meta import Tamalean.Core.Proof.Checker.RenameSound
-meta import Tamalean.Core.Search.Invariant.GuardedUniversals
-meta import Tamalean.Core.Search.Invariant.SidesRecorded
-meta import Tamalean.Core.Search.Invariant.EvalGuardSim
-meta import Tamalean.Core.Search.Invariant.RenameSim
-meta import Tamalean.Core.Search.ReachedSound
-meta import Tamalean.Core.Search.Invariant.Decompositions
-meta import Tamalean.Core.Search.Invariant.NormalConditions
-meta import Tamalean.Core.Search.Invariant.NodesOfRegistry
-meta import Tamalean.Core.Textbook.DestructorConstructions.Bridge
-meta import Tamalean.Core.Textbook.DestructorConstructions.Simulation
-meta import Tamalean.Core.Search.SeedSound
-meta import Tamalean.Core.Search.ConjunctsSound
-meta import Tamalean.Core.Proof.Checker.DefVariantsSound
-meta import Tamalean.Core.Proof.Checker.KdChainsSound
-meta import Tamalean.Core.Proof.Checker.SubstituteSound
-meta import Tamalean.Core.Proof.Constraints.IrreducibleSound
-meta import Tamalean.Core.Proof.Checker.EdgesSound
-meta import Tamalean.Core.Proof.Uniqueness.LinearCollisionSound
-meta import Tamalean.Core.Proof.Checker.SolveForSound
-meta import Tamalean.Core.Normalized.ConstraintEvalSound
-meta import Tamalean.Core.Proof.Checker.NodeEqSound
-meta import Tamalean.Core.Proof.Checker.NodeBindingSound
-meta import Tamalean.Core.Proof.Constraints.AtomDistinctSound
-meta import Tamalean.Core.Proof.Constraints.FreshTwiceSound
-meta import Tamalean.Core.Proof.Constraints.TimeGuardSound
-meta import Tamalean.Core.Proof.Invariants.KnowledgeAtom
-meta import Tamalean.Core.Proof.Invariants.ExposureGraphSound
-meta import Tamalean.Core.Proof.Checker.ExploitSound
-meta import Tamalean.Core.Proof.Constraints.ClashCloserSound
-meta import Tamalean.Core.Proof.Constraints.SlotClassesSound
-meta import Tamalean.Core.Theory.FreshSubtermSound
-meta import Tamalean.Core.Normalized.QuotientTransfer
-meta import Tamalean.Core.Theory.DestructorConservativeSound
-meta import Tamalean.Core.Normalized.StandardRegistrySound
-meta import Tamalean.Core.Proof.Uniqueness.Lineage
-meta import Tamalean.Core.Theory.DestructorAlienHead
-meta import Tamalean.Core.Proof.Sources.Deduction
-meta import Tamalean.Core.Proof.Constraints.AtomPartitionSound
-meta import Tamalean.Core.Proof.Leaves.ACOp
-meta import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
-meta import Tamalean.Core.Proof.Matching.MatchDom
-meta import Tamalean.Core.Proof.Matching.ValuationsBridge
-meta import Tamalean.Core.Proof.Leaves.Theory
-meta import Tamalean.Core.Theory.VariantsSound
-meta import Tamalean.Core.Theory.SpineSubterm
-meta import Tamalean.Core.Theory.ClashSound
-meta import Tamalean.Core.Theory.DestructorMatchSound
-meta import Tamalean.Core.Proof.Matching.Determinacy
-meta import Tamalean.Core.Theory.TermOrderSound
-meta import Tamalean.Core.Proof.Leaves.Attr
+meta import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
+meta import Tamalean.Metatheory.Proof.Checker.RedundancyCheckerSound
+meta import Tamalean.Metatheory.Proof.Checker.LeafPlanCheckerSound
+meta import Tamalean.Metatheory.Proof.Checker.LemmaReuseSound
+meta import Tamalean.Metatheory.Proof.Checker.RedundancyBuiltin
+meta import Tamalean.Metatheory.Proof.Checker.RedundancyCommutativeSound
+meta import Tamalean.Metatheory.Proof.Checker.RedundancyDeductionCriteria
+meta import Tamalean.Metatheory.Proof.Checker.RedundancyDeductionOrder
+meta import Tamalean.Metatheory.Proof.Checker.RedundancyUnion
+meta import Tamalean.Metatheory.Proof.Sources.SourceCasesSound
+meta import Tamalean.Metatheory.Proof.Sources.RestrictedSources
+meta import Tamalean.Metatheory.Search.SolvedFormSound
+meta import Tamalean.Metatheory.Proof.Leaves.Lemmas
+meta import Tamalean.Metatheory.Textbook.DestructorConstructions.Instance
+meta import Tamalean.Metatheory.Textbook.Layers
+import Tamalean.Metatheory.Proof.Checker.RenameSound
+import Tamalean.Metatheory.Search.Invariant.GuardedUniversals
+import Tamalean.Metatheory.Search.Invariant.SidesRecorded
+import Tamalean.Metatheory.Search.Invariant.EvalGuardSim
+import Tamalean.Metatheory.Search.Invariant.RenameSim
+import Tamalean.Metatheory.Search.ReachedSound
+import Tamalean.Metatheory.Search.Invariant.Decompositions
+import Tamalean.Metatheory.Search.Invariant.NormalConditions
+import Tamalean.Metatheory.Search.Invariant.NodesOfRegistry
+import Tamalean.Metatheory.Textbook.DestructorConstructions.Bridge
+import Tamalean.Metatheory.Textbook.DestructorConstructions.Simulation
+import Tamalean.Metatheory.Search.SeedSound
+import Tamalean.Metatheory.Search.ConjunctsSound
+import Tamalean.Metatheory.Search.InductionStepSound
+import Tamalean.Metatheory.NonRedundant.Prefixes
+import Tamalean.Metatheory.Proof.Checker.DefVariantsSound
+import Tamalean.Metatheory.Proof.Checker.KdChainsSound
+import Tamalean.Metatheory.Proof.Checker.SubstituteSound
+import Tamalean.Metatheory.Proof.Constraints.IrreducibleSound
+import Tamalean.Metatheory.Proof.Checker.EdgesSound
+import Tamalean.Metatheory.Proof.Uniqueness.LinearCollisionSound
+import Tamalean.Metatheory.Proof.Checker.SolveForSound
+import Tamalean.Metatheory.Normalized.ConstraintEvalSound
+import Tamalean.Metatheory.Proof.Checker.NodeEqSound
+import Tamalean.Metatheory.Proof.Checker.NodeBindingSound
+import Tamalean.Metatheory.Proof.Constraints.AtomDistinctSound
+import Tamalean.Metatheory.Proof.Constraints.FreshTwiceSound
+import Tamalean.Metatheory.Proof.Constraints.TimeGuardSound
+import Tamalean.Metatheory.Proof.Invariants.KnowledgeAtom
+import Tamalean.Metatheory.Proof.Invariants.ExposureGraphSound
+import Tamalean.Metatheory.Proof.Checker.ExploitSound
+import Tamalean.Metatheory.Proof.Constraints.ClashCloserSound
+import Tamalean.Metatheory.Proof.Constraints.SlotClassesSound
+import Tamalean.Metatheory.Theory.FreshSubtermSound
+import Tamalean.Metatheory.Normalized.QuotientTransfer
+import Tamalean.Metatheory.Theory.DestructorConservativeSound
+import Tamalean.Metatheory.Normalized.StandardRegistrySound
+import Tamalean.Metatheory.Proof.Uniqueness.Lineage
+import Tamalean.Metatheory.Theory.DestructorAlienHead
+import Tamalean.Metatheory.Proof.Sources.Deduction
+import Tamalean.Metatheory.Proof.Constraints.AtomPartitionSound
+import Tamalean.Metatheory.Proof.Leaves.ACOp
+import Tamalean.Metatheory.Proof.Sources.ConsumeBridgeSound
+import Tamalean.Metatheory.Proof.Matching.MatchDom
+import Tamalean.Metatheory.Proof.Matching.ValuationsBridge
+import Tamalean.Metatheory.Proof.Leaves.Theory
+import Tamalean.Metatheory.Theory.VariantsSound
+import Tamalean.Metatheory.Theory.SpineSubterm
+import Tamalean.Metatheory.Theory.ClashSound
+import Tamalean.Metatheory.Theory.DestructorMatchSound
+import Tamalean.Metatheory.Proof.Matching.Determinacy
+import Tamalean.Metatheory.Theory.TermOrderSound
+import Tamalean.Metatheory.Proof.Leaves.Attr
+meta import Tamalean.Metatheory.Proof.Checker.RenameSound
+meta import Tamalean.Metatheory.Search.Invariant.GuardedUniversals
+meta import Tamalean.Metatheory.Search.Invariant.SidesRecorded
+meta import Tamalean.Metatheory.Search.Invariant.EvalGuardSim
+meta import Tamalean.Metatheory.Search.Invariant.RenameSim
+meta import Tamalean.Metatheory.Search.ReachedSound
+meta import Tamalean.Metatheory.Search.Invariant.Decompositions
+meta import Tamalean.Metatheory.Search.Invariant.NormalConditions
+meta import Tamalean.Metatheory.Search.Invariant.NodesOfRegistry
+meta import Tamalean.Metatheory.Textbook.DestructorConstructions.Bridge
+meta import Tamalean.Metatheory.Textbook.DestructorConstructions.Simulation
+meta import Tamalean.Metatheory.Search.SeedSound
+meta import Tamalean.Metatheory.Search.ConjunctsSound
+meta import Tamalean.Metatheory.Proof.Checker.DefVariantsSound
+meta import Tamalean.Metatheory.Proof.Checker.KdChainsSound
+meta import Tamalean.Metatheory.Proof.Checker.SubstituteSound
+meta import Tamalean.Metatheory.Proof.Constraints.IrreducibleSound
+meta import Tamalean.Metatheory.Proof.Checker.EdgesSound
+meta import Tamalean.Metatheory.Proof.Uniqueness.LinearCollisionSound
+meta import Tamalean.Metatheory.Proof.Checker.SolveForSound
+meta import Tamalean.Metatheory.Normalized.ConstraintEvalSound
+meta import Tamalean.Metatheory.Proof.Checker.NodeEqSound
+meta import Tamalean.Metatheory.Proof.Checker.NodeBindingSound
+meta import Tamalean.Metatheory.Proof.Constraints.AtomDistinctSound
+meta import Tamalean.Metatheory.Proof.Constraints.FreshTwiceSound
+meta import Tamalean.Metatheory.Proof.Constraints.TimeGuardSound
+meta import Tamalean.Metatheory.Proof.Invariants.KnowledgeAtom
+meta import Tamalean.Metatheory.Proof.Invariants.ExposureGraphSound
+meta import Tamalean.Metatheory.Proof.Checker.ExploitSound
+meta import Tamalean.Metatheory.Proof.Constraints.ClashCloserSound
+meta import Tamalean.Metatheory.Proof.Constraints.SlotClassesSound
+meta import Tamalean.Metatheory.Theory.FreshSubtermSound
+meta import Tamalean.Metatheory.Normalized.QuotientTransfer
+meta import Tamalean.Metatheory.Theory.DestructorConservativeSound
+meta import Tamalean.Metatheory.Normalized.StandardRegistrySound
+meta import Tamalean.Metatheory.Proof.Uniqueness.Lineage
+meta import Tamalean.Metatheory.Theory.DestructorAlienHead
+meta import Tamalean.Metatheory.Proof.Sources.Deduction
+meta import Tamalean.Metatheory.Proof.Constraints.AtomPartitionSound
+meta import Tamalean.Metatheory.Proof.Leaves.ACOp
+meta import Tamalean.Metatheory.Proof.Sources.ConsumeBridgeSound
+meta import Tamalean.Metatheory.Proof.Matching.MatchDom
+meta import Tamalean.Metatheory.Proof.Matching.ValuationsBridge
+meta import Tamalean.Metatheory.Proof.Leaves.Theory
+meta import Tamalean.Metatheory.Theory.VariantsSound
+meta import Tamalean.Metatheory.Theory.SpineSubterm
+meta import Tamalean.Metatheory.Theory.ClashSound
+meta import Tamalean.Metatheory.Theory.DestructorMatchSound
+meta import Tamalean.Metatheory.Proof.Matching.Determinacy
+meta import Tamalean.Metatheory.Theory.TermOrderSound
+meta import Tamalean.Metatheory.Proof.Leaves.Attr
 
 /-!
 # The proof library's constants that the tactics name
@@ -190,14 +190,14 @@ The tactics, the visualizer and the frontend build proofs and statements with co
 proof library, which their code does not import: the soundness theorems of the checkers, the
 semantics the statements are written in, the certificates of sources and lemmas.  They name these
 constants by unchecked name literals
-(`` `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound ``, and `mkCIdent` in a syntax
+(`` `Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound ``, and `mkCIdent` in a syntax
 quotation), which are resolved in the user's file, where both libraries are loaded.  A literal
 is not checked when its module is compiled, so this module checks them when the library is
 built:
 
 * every constant in `named` exists, with the kind the code expects (a theorem it applies, a
   definition it unfolds or builds, a class it synthesizes);
-* every name literal under `Tamalean.Core` or `Tamalean.Spec` in the code of the tactics, the
+* every name literal under `Tamalean.Engine`, `Tamalean.Metatheory` or `Tamalean.Spec` in the code of the tactics, the
   visualizer, the frontend and the search names a constant (or a namespace, which a syntax
   quotation records for its identifiers);
 * the `grind` attribute the leaf tactics call `grind` with (`tamalean_leaf`) is registered.
@@ -209,7 +209,8 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.EngineNames
+namespace Tamalean.Metatheory.EngineNames
+open Tamalean.Engine
 
 open Lean
 
@@ -230,148 +231,148 @@ def named : List (Name × Kind) := [
     (`Tamalean.Spec.Model.Holds, .definition),
     (`Tamalean.Spec.Model.Sat, .definition),
     (`Tamalean.Spec.DYModel.toModel, .definition),
-    (`Tamalean.Core.SplitAttacker.TakesUnionsApart, .definition),
-    (`Tamalean.Core.SplitAttacker.holds_iff, .theorem),
-    (`Tamalean.Core.SplitAttacker.sat_iff, .theorem),
-    (`Tamalean.Core.SplitAttacker.holds_iff_of_nil, .theorem),
-    (`Tamalean.Core.SplitAttacker.sat_iff_of_nil, .theorem),
-    (`Tamalean.Core.Builtin.criteria, .definition),
-    (`Tamalean.Core.Builtin.deductionCriteria, .definition),
-    (`Tamalean.Core.Builtin.deductionOrderCriteria, .definition),
-    (`Tamalean.Core.Builtin.nonRedundant_of_nonRedundantB, .theorem),
-    (`Tamalean.Core.Builtin.unionCriteria, .definition),
-    (`Tamalean.Core.CommutativeDeconstruction.Requirements, .inductive),
-    (`Tamalean.Core.CertifiedLemma, .inductive),
-    (`Tamalean.Core.CertifiedLemma.holds, .theorem),
-    (`Tamalean.Core.FormulaAtom.eval, .definition),
-    (`Tamalean.Core.FormulaAtom.evalT, .definition),
-    (`Tamalean.Core.GDetailedTrace.FreshUnique, .definition),
-    (`Tamalean.Core.GDetailedTrace.actionAtIdx, .definition),
-    (`Tamalean.Core.GRuleRegistry.DetailedTraces, .definition),
-    (`Tamalean.Core.GRuleRegistry.RestrictionsHold, .definition),
-    (`Tamalean.Core.GRuleRegistry.ValidTrace, .definition),
-    (`Tamalean.Core.GRuleRegistry.actionAtIdx, .definition),
-    (`Tamalean.Core.GRuleRegistry.actionAtIdx_eq, .theorem),
-    (`Tamalean.Core.GRuleRegistry.frFromFresh_of_B, .theorem),
-    (`Tamalean.Core.GRuleRegistry.textbook, .definition),
-    (`Tamalean.Core.GStep, .inductive),
-    (`Tamalean.Core.GStep.lawfulRule, .definition),
-    (`Tamalean.Core.GStep.valuation, .definition),
+    (`Tamalean.Metatheory.SplitAttacker.TakesUnionsApart, .definition),
+    (`Tamalean.Metatheory.SplitAttacker.holds_iff, .theorem),
+    (`Tamalean.Metatheory.SplitAttacker.sat_iff, .theorem),
+    (`Tamalean.Metatheory.SplitAttacker.holds_iff_of_nil, .theorem),
+    (`Tamalean.Metatheory.SplitAttacker.sat_iff_of_nil, .theorem),
+    (`Tamalean.Metatheory.Builtin.criteria, .definition),
+    (`Tamalean.Metatheory.Builtin.deductionCriteria, .definition),
+    (`Tamalean.Metatheory.Builtin.deductionOrderCriteria, .definition),
+    (`Tamalean.Metatheory.Builtin.nonRedundant_of_nonRedundantB, .theorem),
+    (`Tamalean.Metatheory.Builtin.unionCriteria, .definition),
+    (`Tamalean.Metatheory.CommutativeDeconstruction.Requirements, .inductive),
+    (`Tamalean.Metatheory.CertifiedLemma, .inductive),
+    (`Tamalean.Metatheory.CertifiedLemma.holds, .theorem),
+    (`Tamalean.Engine.FormulaAtom.eval, .definition),
+    (`Tamalean.Engine.FormulaAtom.evalT, .definition),
+    (`Tamalean.Metatheory.GDetailedTrace.FreshUnique, .definition),
+    (`Tamalean.Metatheory.GDetailedTrace.actionAtIdx, .definition),
+    (`Tamalean.Engine.GRuleRegistry.DetailedTraces, .definition),
+    (`Tamalean.Engine.GRuleRegistry.RestrictionsHold, .definition),
+    (`Tamalean.Engine.GRuleRegistry.ValidTrace, .definition),
+    (`Tamalean.Engine.GRuleRegistry.actionAtIdx, .definition),
+    (`Tamalean.Engine.GRuleRegistry.actionAtIdx_eq, .theorem),
+    (`Tamalean.Engine.GRuleRegistry.frFromFresh_of_B, .theorem),
+    (`Tamalean.Engine.GRuleRegistry.textbook, .definition),
+    (`Tamalean.Metatheory.GStep, .inductive),
+    (`Tamalean.Metatheory.GStep.lawfulRule, .definition),
+    (`Tamalean.Metatheory.GStep.valuation, .definition),
     (`Tamalean.Spec.GTermCondition.evalT, .definition),
-    (`Tamalean.Core.GTheory.TermEq, .definition),
-    (`Tamalean.Core.HasRedundancyCriteria, .inductive),
-    (`Tamalean.Core.HasRedundancyCriteria.criteria, .definition),
-    (`Tamalean.Core.ModuloTheory.Holds, .definition),
-    (`Tamalean.Core.ModuloTheory.HoldsNonRedundant, .definition),
-    (`Tamalean.Core.ModuloTheory.HoldsUnder, .definition),
-    (`Tamalean.Core.ModuloTheory.Sat, .definition),
-    (`Tamalean.Core.ModuloTheory.SatNonRedundant, .definition),
-    (`Tamalean.Core.ModuloTheory.SatUnder, .definition),
-    (`Tamalean.Core.ModuloTheory.holds_iff, .theorem),
-    (`Tamalean.Core.ModuloTheory.holds_iff_holdsNonRedundant, .theorem),
-    (`Tamalean.Core.ModuloTheory.holdsUnder_iff, .theorem),
-    (`Tamalean.Core.ModuloTheory.not_holds_of_witness, .theorem),
-    (`Tamalean.Core.ModuloTheory.sat_of_witness, .theorem),
-    (`Tamalean.Core.ModuloTheory.satUnder_iff, .theorem),
-    (`Tamalean.Core.NNFFormula.eval, .definition),
-    (`Tamalean.Core.NNFFormula.evalT, .definition),
-    (`Tamalean.Core.RedundancyCriteria.NonRedundant, .definition),
-    (`Tamalean.Core.RedundancyCriteria.NonRedundantUnder, .definition),
-    (`Tamalean.Core.RedundancyCriteria.NonRedundantUnder.nonRedundant, .theorem),
-    (`Tamalean.Core.RedundancyCriteria.NonRedundantUnder.of, .theorem),
-    (`Tamalean.Core.RedundancyCriteria.PrefixClosed, .inductive),
-    (`Tamalean.Core.RedundancyCriteria.checkerData, .definition),
-    (`Tamalean.Core.RedundancyCriteria.eliminate, .definition),
-    (`Tamalean.Core.RedundancyCriteria.holds_iff, .theorem),
-    (`Tamalean.Core.RedundancyCriteria.none, .definition),
-    (`Tamalean.Core.Refutation.Checker.Constraint.holds, .definition),
-    (`Tamalean.Core.Refutation.Checker.CtxRealized, .definition),
-    (`Tamalean.Core.Refutation.Checker.CtxRealized.of_trace, .theorem),
-    (`Tamalean.Core.Refutation.Checker.CtxRealized.toNormal, .theorem),
-    (`Tamalean.Core.Refutation.Checker.ReductionEvidence, .inductive),
-    (`Tamalean.Core.Refutation.Checker.ReductionEvidence.extend, .definition),
-    (`Tamalean.Core.Refutation.Checker.ReductionEvidence.extend_sound, .theorem),
-    (`Tamalean.Core.Refutation.Checker.ReductionEvidence.kdBeforeKu, .definition),
-    (`Tamalean.Core.Refutation.Checker.ReductionEvidence.kdUnique, .definition),
-    (`Tamalean.Core.Refutation.Checker.ReductionEvidence.kuUnique, .definition),
-    (`Tamalean.Core.Refutation.Checker.ReductionEvidenceSound, .inductive),
-    (`Tamalean.Core.Refutation.Checker.ReductionEvidenceSound.kdBeforeKu_sound, .theorem),
-    (`Tamalean.Core.Refutation.Checker.ReductionEvidenceSound.kdUnique_sound, .theorem),
-    (`Tamalean.Core.Refutation.Checker.ReductionEvidenceSound.kuUnique_sound, .theorem),
-    (`Tamalean.Core.Refutation.Checker.canonTEqAll_evalT, .theorem),
-    (`Tamalean.Core.Refutation.Checker.checkLeafPlan_sound, .theorem),
-    (`Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_all, .theorem),
-    (`Tamalean.Core.Refutation.Checker.checkLeafPlanPiece_sound, .theorem),
-    (`Tamalean.Core.Refutation.Checker.checkLeafPlanPiece_sound_all, .theorem),
-    (`Tamalean.Core.Refutation.Checker.checkLeafPlanPiece_sound_all_graph, .theorem),
-    (`Tamalean.Core.Refutation.Checker.checkLeafPlanPiece_sound_graph, .theorem),
-    (`Tamalean.Core.Refutation.Checker.checkLeafPlanPiece_sound_graphOn, .theorem),
-    (`Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_graphOn, .theorem),
-    (`Tamalean.Core.Refutation.Checker.DefaultGraphSourcesUnderRestrictions, .inductive),
-    (`Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOnUnder, .theorem),
-    (`Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesWithExtendOnUnder, .theorem),
-    (`Tamalean.Core.Refutation.Checker.GraphSource.extendsOn_under, .theorem),
-    (`Tamalean.Core.Refutation.Checker.checkReductionR_step, .theorem),
-    (`Tamalean.Core.Refutation.Checker.checkReductionG_step, .theorem),
-    (`Tamalean.Core.Refutation.Leaf.ConcAt, .definition),
-    (`Tamalean.Core.Refutation.Leaf.InState, .definition),
-    (`Tamalean.Core.Refutation.Leaf.LeafTheory, .inductive),
-    (`Tamalean.Core.Refutation.Leaf.LeafTheory.attrs, .definition),
-    (`Tamalean.Core.Refutation.Leaf.LeafTheory.fact, .definition),
-    (`Tamalean.Core.Refutation.Leaf.LeafTheory.proof, .theorem),
-    (`Tamalean.Core.Refutation.Leaf.LinPremAt, .definition),
-    (`Tamalean.Core.Refutation.Leaf.PremAt, .definition),
-    (`Tamalean.Core.Refutation.Leaf.RealImp, .definition),
-    (`Tamalean.Core.Refutation.Leaf.RuleAt, .definition),
-    (`Tamalean.Core.Refutation.Leaf.adjacent_le, .theorem),
-    (`Tamalean.Core.Refutation.Leaf.ctxRealized_elim, .theorem),
-    (`Tamalean.Core.Refutation.Leaf.ctxRealized_sublist, .theorem),
-    (`Tamalean.Core.Refutation.Induction.holdsNonRedundantUnder_of_implies, .theorem),
-    (`Tamalean.Core.Refutation.Induction.holdsNonRedundant_of_implies, .theorem),
-    (`Tamalean.Core.Refutation.Induction.holdsUnder_of_implies, .theorem),
-    (`Tamalean.Core.Refutation.Induction.holds_of_implies, .theorem),
-    (`Tamalean.Core.Refutation.Induction.implies_conjuncts, .theorem),
-    (`Tamalean.Core.Refutation.Induction.holdsNonRedundant_of_stepCases, .theorem),
-    (`Tamalean.Core.Refutation.Induction.holdsNonRedundant_of_stepCasesUnder, .theorem),
-    (`Tamalean.Core.Refutation.Induction.holds_of_stepCases, .theorem),
-    (`Tamalean.Core.Refutation.Induction.moduloHoldsUnder_of_implies, .theorem),
-    (`Tamalean.Core.Refutation.Induction.moduloHolds_of_implies, .theorem),
-    (`Tamalean.Core.Refutation.Seed.holdsNonRedundant_of_seedOf, .theorem),
-    (`Tamalean.Core.Refutation.Seed.holdsNonRedundant_restricted_of_seedOf, .theorem),
-    (`Tamalean.Core.Refutation.Seed.holds_of_seedOf, .theorem),
-    (`Tamalean.Core.ReusableLemma.Holds, .definition),
-    (`Tamalean.Core.ReusableLemma.ofHolds, .definition),
-    (`Tamalean.Core.ReusableLemma.ofTextbook, .definition),
-    (`Tamalean.Core.ReusableLemma.ofTextbook_holds, .theorem),
-    (`Tamalean.Core.ReusableLemma.ofTextbookUnder, .definition),
-    (`Tamalean.Core.ReusableLemma.ofTextbookUnder_holdsOnUnder, .theorem),
-    (`Tamalean.Core.ReusableLemma.ofHoldsUnder, .definition),
-    (`Tamalean.Core.ReusableLemma.ofHoldsUnder_holdsOnUnder, .theorem),
-    (`Tamalean.Core.ReusableLemma.ofHoldsUnderNormalized, .definition),
-    (`Tamalean.Core.ReusableLemma.ofHoldsUnderNormalized_holdsOnUnder, .theorem),
-    (`Tamalean.Core.ReusableLemma.ofHoldsNonRedundantUnder, .definition),
-    (`Tamalean.Core.ReusableLemma.ofHoldsNonRedundantUnder_holdsOnUnder, .theorem),
-    (`Tamalean.Core.ReusableLemma.HoldsOn.under, .theorem),
-    (`Tamalean.Core.ReusableLemma.ofHolds_holds, .theorem),
-    (`Tamalean.Core.ReusableLemma.ofModuloHolds, .definition),
-    (`Tamalean.Core.ReusableLemma.ofModuloHolds_holds, .theorem),
-    (`Tamalean.Core.ReusableLemma.seed, .theorem),
-    (`Tamalean.Core.ReusableLemma.seedOn, .theorem),
-    (`Tamalean.Core.ReusableLemma.HoldsOn, .definition),
-    (`Tamalean.Core.ReusableLemma.Holds.holdsOn, .theorem),
-    (`Tamalean.Core.ReusableLemma.ofHoldsNonRedundant, .definition),
-    (`Tamalean.Core.ReusableLemma.ofHoldsNonRedundant_holdsOn, .theorem),
-    (`Tamalean.Core.CertifiedLemmaOn, .inductive),
-    (`Tamalean.Core.CertifiedLemmaOn.holdsOn, .theorem),
-    (`Tamalean.Core.TextbookAttacker.holdsNormalized_iff, .theorem),
-    (`Tamalean.Core.TextbookAttacker.holds_iff, .theorem),
-    (`Tamalean.Core.TextbookAttacker.not_holdsNormalized_of_not_holds, .theorem),
-    (`Tamalean.Core.TextbookAttacker.not_holds_of_not_moduloHolds, .theorem),
-    (`Tamalean.Core.TextbookAttacker.satNormalized_of_sat, .theorem),
-    (`Tamalean.Core.TextbookAttacker.sat_of_moduloSat, .theorem),
-    (`Tamalean.Core.TextbookDiagnostic, .inductive),
-    (`Tamalean.Core.TextbookDiagnostic.why, .definition),
-    (`Tamalean.Core.TextbookRequirements, .inductive),
+    (`Tamalean.Engine.GTheory.TermEq, .definition),
+    (`Tamalean.Metatheory.HasRedundancyCriteria, .inductive),
+    (`Tamalean.Metatheory.HasRedundancyCriteria.criteria, .definition),
+    (`Tamalean.Engine.ModuloTheory.Holds, .definition),
+    (`Tamalean.Engine.ModuloTheory.HoldsNonRedundant, .definition),
+    (`Tamalean.Engine.ModuloTheory.HoldsUnder, .definition),
+    (`Tamalean.Engine.ModuloTheory.Sat, .definition),
+    (`Tamalean.Engine.ModuloTheory.SatNonRedundant, .definition),
+    (`Tamalean.Engine.ModuloTheory.SatUnder, .definition),
+    (`Tamalean.Engine.ModuloTheory.holds_iff, .theorem),
+    (`Tamalean.Engine.ModuloTheory.holds_iff_holdsNonRedundant, .theorem),
+    (`Tamalean.Engine.ModuloTheory.holdsUnder_iff, .theorem),
+    (`Tamalean.Engine.ModuloTheory.not_holds_of_witness, .theorem),
+    (`Tamalean.Engine.ModuloTheory.sat_of_witness, .theorem),
+    (`Tamalean.Engine.ModuloTheory.satUnder_iff, .theorem),
+    (`Tamalean.Engine.NNFFormula.eval, .definition),
+    (`Tamalean.Engine.NNFFormula.evalT, .definition),
+    (`Tamalean.Metatheory.RedundancyCriteria.NonRedundant, .definition),
+    (`Tamalean.Metatheory.RedundancyCriteria.NonRedundantUnder, .definition),
+    (`Tamalean.Metatheory.RedundancyCriteria.NonRedundantUnder.nonRedundant, .theorem),
+    (`Tamalean.Metatheory.RedundancyCriteria.NonRedundantUnder.of, .theorem),
+    (`Tamalean.Metatheory.RedundancyCriteria.PrefixClosed, .inductive),
+    (`Tamalean.Metatheory.RedundancyCriteria.checkerData, .definition),
+    (`Tamalean.Metatheory.RedundancyCriteria.eliminate, .definition),
+    (`Tamalean.Metatheory.RedundancyCriteria.holds_iff, .theorem),
+    (`Tamalean.Metatheory.RedundancyCriteria.none, .definition),
+    (`Tamalean.Engine.Refutation.Checker.Constraint.holds, .definition),
+    (`Tamalean.Metatheory.Refutation.Checker.CtxRealized, .definition),
+    (`Tamalean.Metatheory.Refutation.Checker.CtxRealized.of_trace, .theorem),
+    (`Tamalean.Metatheory.Refutation.Checker.CtxRealized.toNormal, .theorem),
+    (`Tamalean.Metatheory.Refutation.Checker.ReductionEvidence, .inductive),
+    (`Tamalean.Metatheory.Refutation.Checker.ReductionEvidence.extend, .definition),
+    (`Tamalean.Metatheory.Refutation.Checker.ReductionEvidence.extend_sound, .theorem),
+    (`Tamalean.Metatheory.Refutation.Checker.ReductionEvidence.kdBeforeKu, .definition),
+    (`Tamalean.Metatheory.Refutation.Checker.ReductionEvidence.kdUnique, .definition),
+    (`Tamalean.Metatheory.Refutation.Checker.ReductionEvidence.kuUnique, .definition),
+    (`Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound, .inductive),
+    (`Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound.kdBeforeKu_sound, .theorem),
+    (`Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound.kdUnique_sound, .theorem),
+    (`Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound.kuUnique_sound, .theorem),
+    (`Tamalean.Metatheory.Refutation.Checker.canonTEqAll_evalT, .theorem),
+    (`Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound, .theorem),
+    (`Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound_all, .theorem),
+    (`Tamalean.Metatheory.Refutation.Checker.checkLeafPlanPiece_sound, .theorem),
+    (`Tamalean.Metatheory.Refutation.Checker.checkLeafPlanPiece_sound_all, .theorem),
+    (`Tamalean.Metatheory.Refutation.Checker.checkLeafPlanPiece_sound_all_graph, .theorem),
+    (`Tamalean.Metatheory.Refutation.Checker.checkLeafPlanPiece_sound_graph, .theorem),
+    (`Tamalean.Metatheory.Refutation.Checker.checkLeafPlanPiece_sound_graphOn, .theorem),
+    (`Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound_graphOn, .theorem),
+    (`Tamalean.Metatheory.Refutation.Checker.DefaultGraphSourcesUnderRestrictions, .inductive),
+    (`Tamalean.Engine.Refutation.Checker.SourceEntry.graphSourcesExtendOnUnder, .theorem),
+    (`Tamalean.Engine.Refutation.Checker.SourceEntry.graphSourcesWithExtendOnUnder, .theorem),
+    (`Tamalean.Engine.Refutation.Checker.GraphSource.extendsOn_under, .theorem),
+    (`Tamalean.Metatheory.Refutation.Checker.checkReductionR_step, .theorem),
+    (`Tamalean.Metatheory.Refutation.Checker.checkReductionG_step, .theorem),
+    (`Tamalean.Metatheory.Refutation.Leaf.ConcAt, .definition),
+    (`Tamalean.Metatheory.Refutation.Leaf.InState, .definition),
+    (`Tamalean.Metatheory.Refutation.Leaf.LeafTheory, .inductive),
+    (`Tamalean.Metatheory.Refutation.Leaf.LeafTheory.attrs, .definition),
+    (`Tamalean.Metatheory.Refutation.Leaf.LeafTheory.fact, .definition),
+    (`Tamalean.Metatheory.Refutation.Leaf.LeafTheory.proof, .theorem),
+    (`Tamalean.Metatheory.Refutation.Leaf.LinPremAt, .definition),
+    (`Tamalean.Metatheory.Refutation.Leaf.PremAt, .definition),
+    (`Tamalean.Metatheory.Refutation.Leaf.RealImp, .definition),
+    (`Tamalean.Metatheory.Refutation.Leaf.RuleAt, .definition),
+    (`Tamalean.Metatheory.Refutation.Leaf.adjacent_le, .theorem),
+    (`Tamalean.Metatheory.Refutation.Leaf.ctxRealized_elim, .theorem),
+    (`Tamalean.Metatheory.Refutation.Leaf.ctxRealized_sublist, .theorem),
+    (`Tamalean.Metatheory.Refutation.Induction.holdsNonRedundantUnder_of_implies, .theorem),
+    (`Tamalean.Metatheory.Refutation.Induction.holdsNonRedundant_of_implies, .theorem),
+    (`Tamalean.Metatheory.Refutation.Induction.holdsUnder_of_implies, .theorem),
+    (`Tamalean.Metatheory.Refutation.Induction.holds_of_implies, .theorem),
+    (`Tamalean.Metatheory.Refutation.Induction.implies_conjuncts, .theorem),
+    (`Tamalean.Metatheory.Refutation.Induction.holdsNonRedundant_of_stepCases, .theorem),
+    (`Tamalean.Metatheory.Refutation.Induction.holdsNonRedundant_of_stepCasesUnder, .theorem),
+    (`Tamalean.Metatheory.Refutation.Induction.holds_of_stepCases, .theorem),
+    (`Tamalean.Metatheory.Refutation.Induction.moduloHoldsUnder_of_implies, .theorem),
+    (`Tamalean.Metatheory.Refutation.Induction.moduloHolds_of_implies, .theorem),
+    (`Tamalean.Metatheory.Refutation.Seed.holdsNonRedundant_of_seedOf, .theorem),
+    (`Tamalean.Metatheory.Refutation.Seed.holdsNonRedundant_restricted_of_seedOf, .theorem),
+    (`Tamalean.Metatheory.Refutation.Seed.holds_of_seedOf, .theorem),
+    (`Tamalean.Engine.ReusableLemma.Holds, .definition),
+    (`Tamalean.Engine.ReusableLemma.ofHolds, .definition),
+    (`Tamalean.Engine.ReusableLemma.ofTextbook, .definition),
+    (`Tamalean.Engine.ReusableLemma.ofTextbook_holds, .theorem),
+    (`Tamalean.Engine.ReusableLemma.ofTextbookUnder, .definition),
+    (`Tamalean.Engine.ReusableLemma.ofTextbookUnder_holdsOnUnder, .theorem),
+    (`Tamalean.Engine.ReusableLemma.ofHoldsUnder, .definition),
+    (`Tamalean.Engine.ReusableLemma.ofHoldsUnder_holdsOnUnder, .theorem),
+    (`Tamalean.Engine.ReusableLemma.ofHoldsUnderNormalized, .definition),
+    (`Tamalean.Engine.ReusableLemma.ofHoldsUnderNormalized_holdsOnUnder, .theorem),
+    (`Tamalean.Engine.ReusableLemma.ofHoldsNonRedundantUnder, .definition),
+    (`Tamalean.Engine.ReusableLemma.ofHoldsNonRedundantUnder_holdsOnUnder, .theorem),
+    (`Tamalean.Engine.ReusableLemma.HoldsOn.under, .theorem),
+    (`Tamalean.Engine.ReusableLemma.ofHolds_holds, .theorem),
+    (`Tamalean.Engine.ReusableLemma.ofModuloHolds, .definition),
+    (`Tamalean.Engine.ReusableLemma.ofModuloHolds_holds, .theorem),
+    (`Tamalean.Engine.ReusableLemma.seed, .theorem),
+    (`Tamalean.Engine.ReusableLemma.seedOn, .theorem),
+    (`Tamalean.Engine.ReusableLemma.HoldsOn, .definition),
+    (`Tamalean.Engine.ReusableLemma.Holds.holdsOn, .theorem),
+    (`Tamalean.Engine.ReusableLemma.ofHoldsNonRedundant, .definition),
+    (`Tamalean.Engine.ReusableLemma.ofHoldsNonRedundant_holdsOn, .theorem),
+    (`Tamalean.Metatheory.CertifiedLemmaOn, .inductive),
+    (`Tamalean.Metatheory.CertifiedLemmaOn.holdsOn, .theorem),
+    (`Tamalean.Metatheory.TextbookAttacker.holdsNormalized_iff, .theorem),
+    (`Tamalean.Metatheory.TextbookAttacker.holds_iff, .theorem),
+    (`Tamalean.Metatheory.TextbookAttacker.not_holdsNormalized_of_not_holds, .theorem),
+    (`Tamalean.Metatheory.TextbookAttacker.not_holds_of_not_moduloHolds, .theorem),
+    (`Tamalean.Metatheory.TextbookAttacker.satNormalized_of_sat, .theorem),
+    (`Tamalean.Metatheory.TextbookAttacker.sat_of_moduloSat, .theorem),
+    (`Tamalean.Metatheory.TextbookDiagnostic, .inductive),
+    (`Tamalean.Metatheory.TextbookDiagnostic.why, .definition),
+    (`Tamalean.Metatheory.TextbookRequirements, .inductive),
     (`Tamalean.Spec.TraceFormula.Holds, .definition),
     (`Tamalean.Spec.TraceFormula.HoldsE, .definition),
     (`Tamalean.Spec.TraceFormula.HoldsNonRedundant, .definition),
@@ -390,13 +391,13 @@ def named : List (Name × Kind) := [
     (`Tamalean.Spec.TraceFormula.satNonRedundantUnder_iff, .theorem),
     (`Tamalean.Spec.TraceFormula.satUnder_iff, .theorem),
     (`Tamalean.Spec.TraceFormula.toNNF_evalT, .theorem),
-    (`Tamalean.Core.Witness.not_holdsNonRedundant_of_check, .theorem),
-    (`Tamalean.Core.Witness.not_holdsNonRedundant_of_check_of_bridgeable, .theorem),
-    (`Tamalean.Core.Witness.not_holds_of_check, .theorem),
-    (`Tamalean.Core.Witness.satNonRedundant_of_check, .theorem),
-    (`Tamalean.Core.Witness.satNonRedundant_of_check_of_bridgeable, .theorem),
-    (`Tamalean.Core.Witness.sat_of_check, .theorem),
-    (`Tamalean.Core.Witness.traceOfD, .definition)]
+    (`Tamalean.Metatheory.Witness.not_holdsNonRedundant_of_check, .theorem),
+    (`Tamalean.Metatheory.Witness.not_holdsNonRedundant_of_check_of_bridgeable, .theorem),
+    (`Tamalean.Metatheory.Witness.not_holds_of_check, .theorem),
+    (`Tamalean.Metatheory.Witness.satNonRedundant_of_check, .theorem),
+    (`Tamalean.Metatheory.Witness.satNonRedundant_of_check_of_bridgeable, .theorem),
+    (`Tamalean.Metatheory.Witness.sat_of_check, .theorem),
+    (`Tamalean.Metatheory.Witness.traceOfD, .definition)]
 
 /-- The modules whose code names the proof library's constants by literal. -/
 def isMetaModule (m : Name) : Bool :=
@@ -464,10 +465,10 @@ run_meta do
         throwError "the value of `{c}` is not visible here: `import all` its module"
       continue
     for q in quotedNames v do
-      unless ((`Tamalean.Core).isPrefixOf q || (`Tamalean.Spec).isPrefixOf q) &&
+      unless ([`Tamalean.Engine, `Tamalean.Metatheory, `Tamalean.Spec].any (·.isPrefixOf q)) &&
           !q.hasMacroScopes do continue
       -- a quotation also records the namespaces its identifiers could denote
       unless env.contains q || env.isNamespace q do
         throwError "`{c}` names `{q}`, which does not exist"
 
-end Tamalean.Core.EngineNames
+end Tamalean.Metatheory.EngineNames

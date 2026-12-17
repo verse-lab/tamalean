@@ -126,7 +126,7 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation
+namespace Tamalean.Engine.Refutation
 
 variable {Sig : GProtocolSignature}
 
@@ -505,4 +505,4 @@ inductive LeafPlan (Sig : GProtocolSignature) : Type where
   | leaf (h : LeafHint)
   | reduce (r : Reduction Sig) (cases : List (LeafPlan Sig))
 
-end Tamalean.Core.Refutation
+end Tamalean.Engine.Refutation

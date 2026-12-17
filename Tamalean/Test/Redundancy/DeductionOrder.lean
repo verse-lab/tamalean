@@ -1,13 +1,13 @@
 module
 
-public import Tamalean.Theories.DHGroup.DeductionOrder
+public import Tamalean.Metatheory.Theories.DHGroup.DeductionOrder
 public import Tamalean.Examples.DH.Model
 public import Tamalean.Test.Spthy.DHExponent
-meta import Tamalean.Theories.DHGroup.DeductionOrder
+meta import Tamalean.Metatheory.Theories.DHGroup.DeductionOrder
 meta import Tamalean.Examples.DH.Model
 meta import Tamalean.Test.Spthy.DHExponent
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Deconstruction before construction under Diffie–Hellman, end to end
@@ -43,7 +43,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Redundancy.DeductionOrder
 
-open Tamalean.Core Tamalean.Core.Frontend Tamalean.Theories.DHGroup
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Frontend
+  Tamalean.Metatheory.Theories.DHGroup Tamalean.Engine.Theories.DHGroup
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
 def vals {S : GProtocolSignature} [Destructors S.toGTermSignature] (ts : List S.GTerm) : S.TermValuation :=
@@ -78,7 +79,7 @@ example : registryDeductionOrder =
     (registryNormalDeduction.order registryCommutative (by decide +kernel)
       [registryPairingHead]).withChains
       (registryNormalDeduction.chainHeads (by decide +kernel)
-        (Tamalean.Theories.DHGroup.headsLaw_withDestructors _ _ _ _)) :=
+        (Tamalean.Metatheory.Theories.DHGroup.headsLaw_withDestructors _ _ _ _)) :=
   rfl
 
 /-- **The traces the model's criteria keep**: those with normal deduction, and deconstruction
@@ -90,9 +91,9 @@ example (dt : GDetailedTrace S) :
         pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
         MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt ∧
         DeconstructionFirst transparent registry.theory.argwise dt ∧ freshNamesCriterion dt ∧
-        GroupSplit.criterion (Tamalean.Theories.DHGroup.splitGroups registry theorySymbols) dt ∧
+        GroupSplit.criterion (Tamalean.Metatheory.Theories.DHGroup.splitGroups registry theorySymbols) dt ∧
         ForbiddenDeconstruction.criterion
-          (Tamalean.Theories.DHGroup.forbiddenExp theorySymbols registryNormalDeduction.tests.inT)
+          (Tamalean.Metatheory.Theories.DHGroup.forbiddenExp theorySymbols registryNormalDeduction.tests.inT)
           dt :=
   Builtin.nonRedundant_iff
 
@@ -254,15 +255,15 @@ example : Refutation.Checker.ReductionEvidence.kdBeforeKu
 
 -- Lean's axioms only.
 run_meta do
-  for thm in [``Tamalean.Core.DeductionOrder.answer_spec,
-      ``Tamalean.Core.DeductionOrder.Requirements.simulate_spec,
-      ``Tamalean.Core.DeductionOrder.Requirements.eliminate_criterion,
-      ``Tamalean.Core.DeductionOrder.Requirements.eliminate_kept,
-      ``Tamalean.Core.DeductionOrder.kuFromKD_spec, ``Tamalean.Core.DeductionOrder.step,
-      ``Tamalean.Core.Builtin.deductionOrderCriteria,
-      ``Tamalean.Core.Builtin.deductionOrderEvidence_sound,
-      ``Tamalean.Theories.DHGroup.DeductionRequirements.orderClosure,
-      ``Tamalean.Theories.DHGroup.DeductionRequirements.order,
+  for thm in [``Tamalean.Metatheory.DeductionOrder.answer_spec,
+      ``Tamalean.Metatheory.DeductionOrder.Requirements.simulate_spec,
+      ``Tamalean.Metatheory.DeductionOrder.Requirements.eliminate_criterion,
+      ``Tamalean.Metatheory.DeductionOrder.Requirements.eliminate_kept,
+      ``Tamalean.Metatheory.DeductionOrder.kuFromKD_spec, ``Tamalean.Metatheory.DeductionOrder.step,
+      ``Tamalean.Metatheory.Builtin.deductionOrderCriteria,
+      ``Tamalean.Metatheory.Builtin.deductionOrderEvidence_sound,
+      ``Tamalean.Metatheory.Theories.DHGroup.DeductionRequirements.orderClosure,
+      ``Tamalean.Metatheory.Theories.DHGroup.DeductionRequirements.order,
       ``DhEcho.registryDeductionOrder, ``DhEchoSecret.registryDeductionOrder,
       ``Tamalean.Examples.DH.Dh.registryDeductionOrder,
       ``Tamalean.Test.Spthy.DHExponent.registryDeductionOrder,

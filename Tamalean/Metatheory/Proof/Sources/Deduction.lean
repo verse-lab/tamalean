@@ -1,11 +1,11 @@
 module
 
-import Tamalean.Core.Proof.Sources.TraceFacts
+import Tamalean.Metatheory.Proof.Sources.TraceFacts
 import Tamalean.Engine.Proof.Checker.RefutationChecker
-import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
-import Tamalean.Core.Normalized.FreshnessSound
+import Tamalean.Metatheory.Proof.Sources.ConsumeBridgeSound
+import Tamalean.Metatheory.Normalized.FreshnessSound
 public import Tamalean.Engine.Syntax.Attacker
-public import Tamalean.Core.Normalized.Semantics
+public import Tamalean.Metatheory.Normalized.Semantics
 public import Tamalean.Engine.Normalized.Freshness
 public import Mathlib.Data.List.GetD
 
@@ -30,7 +30,8 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -76,4 +77,4 @@ theorem AttackerRules.genFresh_consumes_fresh {dt : GDetailedTrace Sig} {p : Nat
     List.mem_singleton, GFactPattern.evalT, GTheory.normFact_eq,
     GFact.mapTerms, GFact.eval]
 
-end Tamalean.Core
+end Tamalean.Metatheory

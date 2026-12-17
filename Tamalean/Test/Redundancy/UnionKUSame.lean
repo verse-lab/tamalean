@@ -1,13 +1,13 @@
 module
 
-public import Tamalean.Core
-public import Tamalean.Theories.Multiset
+public import Tamalean.Metatheory
+public import Tamalean.Metatheory.Theories.Multiset
 public import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Core
-meta import Tamalean.Theories.Multiset
+meta import Tamalean.Metatheory
+meta import Tamalean.Metatheory.Theories.Multiset
 meta import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # A false `[reuse]` lemma on unions: the model of tamarin-prover #1009 and tamarin-rs #59
@@ -57,7 +57,7 @@ tamarin_theory_file "../Spthy/spthy/union_ku_same.spthy"
 
 namespace UnionKUSame
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 abbrev S := protocolSig
 abbrev Term := S.GTerm
@@ -314,14 +314,14 @@ run_cmd do
   let info := Lean.SourceInfo.fromRef (← Lean.getRef)
   for cmd in ["theorem UnionKUSame.Proofs.C_after_with_A : UnionKUSame.Lemmas.C_after := by\n  \
       certify with_nonredundant \
-      [Tamalean.Core.ReusableLemma.ofHoldsNonRedundant UnionKUSame.Proofs.A]",
+      [Tamalean.Engine.ReusableLemma.ofHoldsNonRedundant UnionKUSame.Proofs.A]",
     "theorem UnionKUSame.Proofs.B_after_with_A : UnionKUSame.Lemmas.B_after := by\n  \
       certify with_nonredundant \
-      [Tamalean.Core.ReusableLemma.ofHoldsNonRedundant UnionKUSame.Proofs.A]"] do
+      [Tamalean.Engine.ReusableLemma.ofHoldsNonRedundant UnionKUSame.Proofs.A]"] do
     match Lean.Parser.runParserCategory (← Lean.getEnv) `command cmd with
     | .error e => throwError "could not read the command\n{cmd}\nerror: {e}"
     | .ok stx =>
-      try Lean.Elab.Command.elabCommand (Tamalean.Core.Frontend.Spthy.withInfo info stx)
+      try Lean.Elab.Command.elabCommand (Tamalean.Engine.Frontend.Spthy.withInfo info stx)
       catch e => Lean.logError e.toMessageData
   let thm := proofs ++ `C_after_with_A
   let some c := (← Lean.getEnv).find? thm | throwError "`C_after_with_A` has no theorem"

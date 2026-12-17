@@ -60,7 +60,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Reuse.Lemmas
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.Interactive
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker Tamalean.Engine.Refutation.Interactive
 open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
   Tamalean.Examples.Minimal.Pattern
 open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty)

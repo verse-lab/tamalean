@@ -1,18 +1,18 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Engine.Tactics.RefutationInteractive
-public import Tamalean.Theories
-meta import Tamalean.Core
+public import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Signed Diffie–Hellman with addition in the exponent
 
 The protocol of `Examples/DH/dh.spthy` (signed Diffie–Hellman, from the artifact of Arquint et
 al., IEEE S&P 2023), over a richer equational theory, the builtin `diffie-hellman-additive`
-(`Tamalean.Theories.DHModule`): Diffie–Hellman with addition in the exponent (no Tamarin builtin)
+(`Tamalean.Metatheory.Theories.DHModule`): Diffie–Hellman with addition in the exponent (no Tamarin builtin)
 and a product of group elements, the module of group elements over the ring of exponents, without
 inverses of exponents.  Exponents form a commutative ring (`add`, `-`, `DH_zero`, `*`, `one`,
 integer coefficients), group elements multiply (`·`, with unit `DH_neutral`), and exponentiation
@@ -144,7 +144,7 @@ end
 
 namespace Dh
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 /-! ## The equational theory the statements mention -/
 
@@ -153,7 +153,7 @@ exponentiation's and the module's), the destructor equations and the ground equa
 abbrev dhmE : Equations protocolSig.toGTermSignature := rtheory.equations
 
 /-- They are the module's, then the model's own. -/
-example : dhmE = (Tamalean.Theories.DHModule.rtheory theorySymbols).equations ++
+example : dhmE = (Tamalean.Metatheory.Theories.DHModule.rtheory theorySymbols).equations ++
     equationRules.equations := rfl
 
 /-- **The registry's carrier is faithful to them**: two terms have the same normal form exactly

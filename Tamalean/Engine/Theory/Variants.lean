@@ -9,7 +9,7 @@ Tamarin replaces a rule whose terms can be rewritten by its *variants*: the fini
 an application `f(x₁, …, xₙ)` to normal forms normalizes, each with the shape its arguments have
 and the result.  Its condition N1 then keeps the rule instances that are normal forms.  For
 `fst`, an argument that is a pair `<a, b>` gives `a`, and otherwise `fst(x)` is a normal form;
-Diffie–Hellman's `exp` has five such cases (`Tamalean.Theories.DHGroup.expVariants`).
+Diffie–Hellman's `exp` has five such cases (`Tamalean.Metatheory.Theories.DHGroup.expVariants`).
 
 A **table of variants** states this for one symbol (`SymbolVariants`): a list of cases
 (`Variant`), each over metavariables of its own, with
@@ -50,7 +50,7 @@ in the engine, below the carrier, and a theory's table is in the theory's librar
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {TSig : GTermSignature}
 
@@ -188,4 +188,4 @@ def inTheory (isOpaque : TSig.FunSym → Bool) (V : SymbolVariants TSig) : Bool 
 
 end SymbolVariants
 
-end Tamalean.Core
+end Tamalean.Engine

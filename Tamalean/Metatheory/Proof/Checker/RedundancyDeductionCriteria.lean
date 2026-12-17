@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core.Proof.Checker.RedundancyDeductionSimulation
-public import Tamalean.Core.Proof.Checker.RedundancyCommutativeSound
+public import Tamalean.Metatheory.Proof.Checker.RedundancyDeductionSimulation
+public import Tamalean.Metatheory.Proof.Checker.RedundancyCommutativeSound
 
 /-!
 # Normal deduction among a model's criteria
@@ -37,7 +37,7 @@ redundancy criterion of a model, for a registry with its requirements
   the merges) and its certificate (`Builtin.deductionEvidence_sound`).
 
 Nothing here names a theory: Diffie–Hellman's instance is in
-`Tamalean/Theories/DHGroup/NormalDeduction.lean`.
+`Tamalean/Metatheory/Theories/DHGroup/NormalDeduction.lean`.
 
 A pattern rejects only what the criterion excludes under every valuation that realizes the
 context.  A pattern of a context stands for its instances' normal forms, and an application of a
@@ -49,10 +49,11 @@ what they can and accept nothing else.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Refutation.Checker
-open Tamalean.Core.KnowledgeInvariant
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -149,6 +150,7 @@ end Compose
 /-! ## The forbidden patterns -/
 
 namespace NormalDeduction
+open Tamalean.Engine.NormalDeduction
 
 theorem constructionRule?_eq_some {inT : Sig.FunSym → Bool} {r : GProtocolRule Sig}
     {g : Sig.FunSym} (h : constructionRule? inT r = some g) :
@@ -467,4 +469,4 @@ theorem Builtin.deductionEvidence_sound (registry : GRuleRegistry Sig) [Registry
   obtain ⟨h, hh, rfl⟩ := List.mem_map.mp hp
   exact transparentSplit_normal hr.normal (fun _ h => h.1.1.1.2) (fun _ h => h.1.1.1.1.1.2) hh
 
-end Tamalean.Core
+end Tamalean.Metatheory

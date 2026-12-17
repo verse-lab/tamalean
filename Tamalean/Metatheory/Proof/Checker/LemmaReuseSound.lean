@@ -1,10 +1,10 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.LemmaReuse
-import Tamalean.Core.Proof.Checker.InstantiateSound
-public import Tamalean.Core.Normalized.ModuloTheorySound
-public import Tamalean.Core.Normalized.ConstraintLanguageSound
-public import Tamalean.Core.NonRedundant.Redundancy
+import Tamalean.Metatheory.Proof.Checker.InstantiateSound
+public import Tamalean.Metatheory.Normalized.ModuloTheorySound
+public import Tamalean.Metatheory.Normalized.ConstraintLanguageSound
+public import Tamalean.Metatheory.NonRedundant.Redundancy
 
 /-!
 # Reusing proved lemmas: the proofs
@@ -27,10 +27,9 @@ those (`ReusableLemma.Holds.holdsOn`).
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
-
-open Refutation.Checker
-
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The certificate of a reusable lemma**: it holds on every valid trace. -/
@@ -39,6 +38,13 @@ def ReusableLemma.Holds {registry : GRuleRegistry Sig} [RegistryCarrier registry
   ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique →
     ∀ (tv : Sig.TermValuation) (iv : TimeValuation), L.formula.evalT registry.theory dt tv iv
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **A certificate for a lemma**, registered as an instance: the tactics seed a lemma only with a
 certificate.  A lemma made from its proof (by `ofHolds` or `ofModuloHolds`) needs none: the
 tactics unfold a lemma's definition to that constructor and take its certificate
@@ -46,6 +52,13 @@ tactics unfold a lemma's definition to that constructor and take its certificate
 class CertifiedLemma {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (L : ReusableLemma registry) : Prop where
   holds : L.Holds
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace ReusableLemma
 
@@ -144,6 +157,13 @@ theorem seedOn (L : ReusableLemma registry) {NR : GDetailedTrace Sig → Prop} (
 
 end ReusableLemma
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **A certificate for a lemma over the traces `NR` keeps**, registered as an instance, as
 `CertifiedLemma` is for a lemma over every trace.  A lemma made from its proof by
 `ofHoldsNonRedundant` needs none. -/
@@ -152,4 +172,4 @@ class CertifiedLemmaOn {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (L : ReusableLemma registry) : Prop where
   holdsOn : L.HoldsOn NR
 
-end Tamalean.Core
+end Tamalean.Metatheory

@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Theories.DHModule.Theory
-import Tamalean.Core
+public import Tamalean.Metatheory.Theories.DHModule.Theory
+import Tamalean.Metatheory
 
 /-!
 # The module, with a model's destructor equation on top
@@ -24,7 +24,9 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Theories.DHModuleLayer
 
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Theories.DHModule
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization Tamalean.Metatheory.Theories.DHModule
+  Tamalean.Engine.Theories.DHModule
 open Tamalean.Spec.Theories.DHModule
 
 inductive Fn where

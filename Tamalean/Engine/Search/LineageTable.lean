@@ -30,9 +30,9 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -290,4 +290,4 @@ theorem LineageTable.addCase_correct {tbl : LineageTable Sig} {registry : GRuleR
     (tbl.addCase registry substituted old r c).Correct registry :=
   addKeys_correct h _
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Engine.Refutation.Search

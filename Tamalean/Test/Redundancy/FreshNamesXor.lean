@@ -1,11 +1,11 @@
 module
 
 public import Tamalean.Test.Redundancy.Pairing
-public import Tamalean.Theories.Xor
+public import Tamalean.Metatheory.Theories.Xor
 meta import Tamalean.Test.Redundancy.Pairing
-meta import Tamalean.Theories.Xor
-import Tamalean.Theories
-meta import Tamalean.Theories
+meta import Tamalean.Metatheory.Theories.Xor
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Fresh names under xor, end to end
@@ -49,8 +49,10 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Redundancy.FreshNamesXor
 
-open Tamalean.Core Tamalean.Core.Frontend Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Theories.Xor
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Frontend Tamalean.Metatheory.Refutation
+  Tamalean.Engine.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Theories.Xor Tamalean.Engine.Theories.Xor
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
 def vals {S : GProtocolSignature} [Destructors S.toGTermSignature] (ts : List S.GTerm) : S.TermValuation :=
@@ -311,24 +313,24 @@ end Publish
 
 -- Lean's axioms only.
 run_meta do
-  for thm in [``Tamalean.Core.DeductionOrder.answer_spec,
-      ``Tamalean.Core.DeductionOrder.GrowsBy.of_extends_single,
-      ``Tamalean.Core.DeductionOrder.kdBySingle_iff,
-      ``Tamalean.Core.DeductionOrder.Requirements.simulate_spec,
-      ``Tamalean.Core.DeductionOrder.Requirements.eliminate_freshNames,
-      ``Tamalean.Core.DeductionOrder.freshStep,
-      ``Tamalean.Core.Builtin.criteria,
-      ``Tamalean.Core.Builtin.evidence_sound,
-      ``Tamalean.Theories.Xor.DeductionRequirements.kuOf_grows,
-      ``Tamalean.Theories.Xor.DeductionRequirements.sumBlockKU_spec,
-      ``Tamalean.Theories.Xor.DeductionRequirements.orderClosure,
-      ``Tamalean.Theories.Xor.DeductionRequirements.order,
-      ``Tamalean.Theories.Xor.DeductionCarrier.normalApp_of_normal,
-      ``Tamalean.Theories.Xor.xorTop_closed, ``Tamalean.Theories.Xor.xorTop_constructible,
-      ``Tamalean.Theories.Xor.xorTop_freshFree,
-      ``Tamalean.Theories.Xor.constructionLaws_withDestructors,
-      ``Tamalean.Theories.Xor.DeductionRequirements.canonical,
-      ``Tamalean.Theories.Xor.DeductionRequirements.freshOrder,
+  for thm in [``Tamalean.Metatheory.DeductionOrder.answer_spec,
+      ``Tamalean.Metatheory.DeductionOrder.GrowsBy.of_extends_single,
+      ``Tamalean.Metatheory.DeductionOrder.kdBySingle_iff,
+      ``Tamalean.Metatheory.DeductionOrder.Requirements.simulate_spec,
+      ``Tamalean.Metatheory.DeductionOrder.Requirements.eliminate_freshNames,
+      ``Tamalean.Metatheory.DeductionOrder.freshStep,
+      ``Tamalean.Metatheory.Builtin.criteria,
+      ``Tamalean.Metatheory.Builtin.evidence_sound,
+      ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.kuOf_grows,
+      ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.sumBlockKU_spec,
+      ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.orderClosure,
+      ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.order,
+      ``Tamalean.Metatheory.Theories.Xor.DeductionCarrier.normalApp_of_normal,
+      ``Tamalean.Metatheory.Theories.Xor.xorTop_closed, ``Tamalean.Metatheory.Theories.Xor.xorTop_constructible,
+      ``Tamalean.Metatheory.Theories.Xor.xorTop_freshFree,
+      ``Tamalean.Metatheory.Theories.Xor.constructionLaws_withDestructors,
+      ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.canonical,
+      ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.freshOrder,
       ``XorFresh.registryDeductionFresh, ``XorPublish.registryDeductionFresh,
       ``Fresh.eliminate_dxor, ``Fresh.recvConst_unrealized, ``Publish.ku_h_c] do
     for ax in ← Lean.collectAxioms thm do

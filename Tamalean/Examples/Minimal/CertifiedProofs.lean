@@ -55,7 +55,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Examples.Minimal.CertifiedProofs
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.Interactive
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker Tamalean.Engine.Refutation.Interactive
 open Tamalean.Examples.Minimal.MinimalPSK
 open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty nonceSecrecyWoHonestyProperty)
 

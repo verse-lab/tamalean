@@ -1,15 +1,15 @@
 module
 
-public import Tamalean.Theories.DHRing.Steps
-public import Tamalean.Theories.ExpRing.Polynomial
-import Tamalean.Theories.ExpRing.RingLaws
-import Tamalean.Theories.DHMonoid.NormalizeSpec
+public import Tamalean.Metatheory.Theories.DHRing.Steps
+public import Tamalean.Metatheory.Theories.ExpRing.Polynomial
+import Tamalean.Metatheory.Theories.ExpRing.RingLaws
+import Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
 import Mathlib.Tactic.Ring
-import Tamalean.Core.Theory.NormalizationSpecSound
+import Tamalean.Metatheory.Theory.NormalizationSpecSound
 
 @[expose] public section
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Spec Tamalean.Spec.Theories
 
 /-!
@@ -31,11 +31,13 @@ Importing this module puts Mathlib's `MvPolynomial` notation in scope, as `ExpRi
 does, so it is imported privately (`NormalizeSpec.lean`).
 -/
 
-namespace Tamalean.Theories.DHRing
+namespace Tamalean.Metatheory.Theories.DHRing
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHRing
 
 open Tamalean.Spec.Theories.DHModule.DHRing
-open Tamalean.Core Tamalean.Core.Normalization
-open Tamalean.Theories.ExpRing (IsPoly den)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization
+open Tamalean.Metatheory.Theories.ExpRing (IsPoly den)
 
 variable {TSig : GTermSignature}
 
@@ -78,11 +80,11 @@ private theorem acSpec₁_equations (f : TSig.FunSym) :
 
 /-- **The ring's equations agree** under this constructor. -/
 theorem ring_agree :
-    ∀ lhs rhs, (lhs, rhs) ∈ DHModule.ExpRing.eqs S.toRing →
+    ∀ lhs rhs, (lhs, rhs) ∈ ExpRing.eqs S.toRing →
       ∀ tv, norm (top S) (lhs.eval tv) = norm (top S) (rhs.eval tv) := by
   intro lhs rhs hmem tv
   refine ExpRing.den_injective (isPoly_norm S _) (isPoly_norm S _) ?_
-  rw [DHModule.ExpRing.eqs, acSpec₁_equations, acSpec₁_equations,
+  rw [ExpRing.eqs, acSpec₁_equations, acSpec₁_equations,
     DHModule.ExpRing.eqsWithoutAC] at hmem
   simp only [Spine.swapEq, List.cons_append, List.nil_append, List.mem_cons,
     Prod.mk.injEq, List.not_mem_nil, or_false] at hmem
@@ -151,4 +153,4 @@ theorem top_equations_agree :
 
 end Agree
 
-end Tamalean.Theories.DHRing
+end Tamalean.Metatheory.Theories.DHRing

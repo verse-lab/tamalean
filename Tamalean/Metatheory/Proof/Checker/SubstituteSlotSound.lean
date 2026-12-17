@@ -1,10 +1,10 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.SubstituteSlot
-public import Tamalean.Core.Proof.Constraints.Extending
-import Tamalean.Core.Proof.Checker.SubstituteSound
-import Tamalean.Core.Normalized.FormulaInstSound
-import Tamalean.Core.Proof.Checker.InstantiateSound
+public import Tamalean.Metatheory.Proof.Constraints.Extending
+import Tamalean.Metatheory.Proof.Checker.SubstituteSound
+import Tamalean.Metatheory.Normalized.FormulaInstSound
+import Tamalean.Metatheory.Proof.Checker.InstantiateSound
 
 /-!
 # Substituting a slot: the proof
@@ -25,9 +25,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
@@ -63,6 +64,14 @@ theorem renameSlotFormula_evalT (T : GTheory Sig) (dt : GDetailedTrace Sig) {s t
     exact (NNFFormula.evalT_normalizeTv T dt φ tv iv).symm
   · exact Iff.rfl
 
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-- **A constraint and its renaming mean the same** where `s` and `t` are one time point: the
 renaming of a slot reads `iv ∘ slotTo s t`, which is `iv`. -/
 theorem Constraint.holds_renameSlot (registry : GRuleRegistry Sig) [RegistryCarrier registry]
@@ -85,6 +94,14 @@ theorem Constraint.holds_renameSlot (registry : GRuleRegistry Sig) [RegistryCarr
   | last u =>
       show (Constraint.last u).holds registry dt tv (fun j => iv (slotTo s t j)) π ↔ _
       rw [slotTo_comp h]
+
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- The constraint as the case writes it is the constraint or its renaming. -/
 theorem renameSlotTagged_fst (s t : TimeMetaId) (c : Constraint Sig) :
@@ -192,6 +209,14 @@ theorem renameSlotFormula_of_not_mem {s t : TimeMetaId} {φ : NNFFormula Sig}
     exact absurd h'.1 h
   · rfl
 
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-- **A constraint that does not name `t` is renamed to itself.** -/
 theorem Constraint.renameSlot_of_not_mentions {s t : TimeMetaId} {c : Constraint Sig}
     (h : c.mentionsSlot t = false) : c.renameSlot s t = c := by
@@ -214,6 +239,14 @@ theorem Constraint.renameSlot_of_not_mentions {s t : TimeMetaId} {c : Constraint
         not_or] at hm
       simp only [Constraint.renameSlot, slotTo_of_ne (Ne.symm hm.1), slotTo_of_ne (Ne.symm hm.2)]
   | termCondition _ | irreducible _ | irreducibleAC _ => rfl
+
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- The map renames a constraint that is no equation of `s` and `t`. -/
 theorem slotMap_of_not_eq {s t : TimeMetaId} {c : Constraint Sig}
@@ -534,6 +567,14 @@ theorem substituteSlotCase_eq (s t : TimeMetaId) (ctx : Ctx Sig) :
   rw [hany]
   rfl
 
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-- **A constraint that names no `t` means the same once `t` has the time point of `s`.** -/
 theorem Constraint.holds_slotTo_of_not_mentions (registry : GRuleRegistry Sig)
     [RegistryCarrier registry] (dt : GDetailedTrace Sig) {s t : TimeMetaId} {c : Constraint Sig}
@@ -545,6 +586,14 @@ theorem Constraint.holds_slotTo_of_not_mentions (registry : GRuleRegistry Sig)
       rw [Constraint.mentionsSlot, List.contains_iff_mem.mpr hu] at h
       cases h
     rw [slotTo_of_ne hut]
+
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- **The equation of `s` and `t` holds once `t` has the time point of `s`.** -/
 theorem isSlotEquation_holds_slotTo (registry : GRuleRegistry Sig) [RegistryCarrier registry]
@@ -625,6 +674,14 @@ theorem substituteSlotCtx_iff (registry : GRuleRegistry Sig) [RegistryCarrier re
     obtain ⟨c, hc, rfl⟩ := mem_substituteSlotCtx.mp hx
     exact (holds_renameSlotTagged registry dt hiv c).mpr (h c hc)
 
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-- A metavariable of a renamed constraint is one of the constraint. -/
 theorem Constraint.mem_termMetas_renameSlot {s t : TimeMetaId} {c : Constraint Sig}
     {m : TermMetaId} (hm : m ∈ (c.renameSlot s t).termMetas) : m ∈ c.termMetas := by
@@ -674,6 +731,14 @@ theorem Constraint.mem_timeMetas_renameSlot {s t : TimeMetaId} {c : Constraint S
       · rcases hρ v with h | h <;> rw [h]
         · exact .inr rfl
         · exact .inl (.inr rfl)
+
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- **The case's supply bounds it**: it is the context's, and a renamed constraint has the
 metavariables of the constraint and its slots or `s`, a slot of the context's equation. -/
@@ -764,4 +829,4 @@ theorem substituteSlot_realizes (registry : GRuleRegistry Sig) [RegistryCarrier 
   exact (holds_renameSlotTagged (s := s) (t := t) registry dt hiv c).mp
     (hS _ (mem_substituteSlotCtx.mpr ⟨c, hc, rfl⟩) ((hQ c).mpr hq))
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

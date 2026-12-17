@@ -6,7 +6,7 @@ public import Tamalean.Spec.Model.Theories.Xor
 
 @[expose] public section
 
-open Tamalean.Core
+open Tamalean.Engine
 open Tamalean.Spec
 
 /-!
@@ -29,17 +29,17 @@ two arguments are already normal, `xorTop`
 3. rebuilds it as a left comb (`encode`), the empty list as `zero`.
 
 The comb is `Spine.rebuild`, the very shape `AC.acTop` produces for an AC symbol, so
-xor normal forms are AC-normal (`xorTop_acNormal` in `Theories/Xor/NormalizeSpec.lean`).
+xor normal forms are AC-normal (`xorTop_acNormal` in `Metatheory/Theories/Xor/NormalizeSpec.lean`).
 
 Structural recursion only: `xflat` recurses on the literal argument positions,
 `cancelPairs`/`insertAll` are structural — so the kernel evaluates `xorNorm` under
 `decide`.
 -/
 
-namespace Tamalean.Theories.Xor
+namespace Tamalean.Engine.Theories.Xor
 
 open Tamalean.Spec.Theories.Xor
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
+open Tamalean.Engine Tamalean.Engine.Sorted Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature}
 
@@ -104,4 +104,4 @@ def xorNorm (xr zr : TSig.FunSym) : GTerm TSig → GTerm TSig := norm (xorTop xr
 /-- Shape-preserving heads: everything but `xr`. -/
 @[simp, noinline] def shapeGate (xr : TSig.FunSym) (f : TSig.FunSym) : Bool := !decide (f = xr)
 
-end Tamalean.Theories.Xor
+end Tamalean.Engine.Theories.Xor

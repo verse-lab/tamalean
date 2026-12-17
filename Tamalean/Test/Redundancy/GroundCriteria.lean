@@ -4,8 +4,8 @@ public import Tamalean.Test.Redundancy.FreshNames
 public import Tamalean.Test.Frontend.Signature
 meta import Tamalean.Test.Redundancy.FreshNames
 meta import Tamalean.Test.Frontend.Signature
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Fresh names and deconstruction before construction over ground equations
@@ -49,8 +49,9 @@ checked here:
 
 @[expose] public section
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-  Tamalean.Core.Refutation.Interactive
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+  Tamalean.Engine.Refutation.Interactive
 open Tamalean.Spec
 
 namespace Tamalean.Test.Redundancy.GroundCriteria
@@ -441,19 +442,19 @@ end Repeat
 run_meta do
   for thm in [``Send.eliminate_dt, ``Send.coerceCtx_not_realized, ``Premise.no_KU_c,
       ``Premise.no_K_c,
-      ``Tamalean.Core.GTheory.ConstructionLaws.of_structural,
-      ``Tamalean.Core.RTheory.withDestructors_constructionLaws,
-      ``Tamalean.Core.GTheory.argwiseAt_sound,
-      ``Tamalean.Core.GTheory.KeepsArgwiseRoots.atGate,
+      ``Tamalean.Engine.GTheory.ConstructionLaws.of_structural,
+      ``Tamalean.Engine.RTheory.withDestructors_constructionLaws,
+      ``Tamalean.Engine.GTheory.argwiseAt_sound,
+      ``Tamalean.Engine.GTheory.KeepsArgwiseRoots.atGate,
       ``Tamalean.Spec.GTermPattern.argwiseMetas_subterm,
       ``Tamalean.Spec.GTermPattern.argwiseSubterms_subterm,
       ``Tamalean.Spec.GTermPattern.coveredBy_constructible,
-      ``Tamalean.Core.reachable_constructible,
-      ``Tamalean.Core.constructKU_runs, ``Tamalean.Core.dropped_spec,
-      ``Tamalean.Core.freshBlock_spec, ``Tamalean.Core.freshEliminate_valid,
-      ``Tamalean.Core.kdFresh,
-      ``Tamalean.Core.DeductionOrder.Requirements.eliminate_traces,
-      ``Tamalean.Core.DeductionOrder.Requirements.eliminate_criterion,
+      ``Tamalean.Metatheory.reachable_constructible,
+      ``Tamalean.Metatheory.constructKU_runs, ``Tamalean.Metatheory.dropped_spec,
+      ``Tamalean.Metatheory.freshBlock_spec, ``Tamalean.Metatheory.freshEliminate_valid,
+      ``Tamalean.Metatheory.kdFresh,
+      ``Tamalean.Metatheory.DeductionOrder.Requirements.eliminate_traces,
+      ``Tamalean.Metatheory.DeductionOrder.Requirements.eliminate_criterion,
       ``GroundRepeat.registryFreshNames] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
@@ -461,7 +462,7 @@ run_meta do
 
 #print axioms Send.eliminate_dt
 #print axioms Premise.no_K_c
-#print axioms Tamalean.Core.RTheory.withDestructors_constructionLaws
-#print axioms Tamalean.Core.reachable_constructible
+#print axioms Tamalean.Engine.RTheory.withDestructors_constructionLaws
+#print axioms Tamalean.Metatheory.reachable_constructible
 
 end Tamalean.Test.Redundancy.GroundCriteria

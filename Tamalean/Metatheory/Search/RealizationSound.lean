@@ -1,14 +1,14 @@
 module
 
-public import Tamalean.Core.Search.SolvedFormSound
-import Tamalean.Core.Normalized.NodeSound
-import Tamalean.Core.Normalized.NodeNormalSound
-import Tamalean.Core.Search.GoalReader
+public import Tamalean.Metatheory.Search.SolvedFormSound
+import Tamalean.Metatheory.Normalized.NodeSound
+import Tamalean.Metatheory.Normalized.NodeNormalSound
+import Tamalean.Metatheory.Search.GoalReader
 public import Tamalean.Engine.Search.SolvedCheck
-public import Tamalean.Core.Search.Invariant.Unifiers
-import Tamalean.Core.Normalized.ConstraintEvalSound
-import Tamalean.Core.Proof.Matching.UnifySound
-import Tamalean.Core.Search.Invariant.Shape
+public import Tamalean.Metatheory.Search.Invariant.Unifiers
+import Tamalean.Metatheory.Normalized.ConstraintEvalSound
+import Tamalean.Metatheory.Proof.Matching.UnifySound
+import Tamalean.Metatheory.Search.Invariant.Shape
 
 /-!
 # The realization of a solved leaf: what the layout and the solved check give
@@ -45,10 +45,13 @@ under the construction's valuation (`Constraint.holdsB`).
 public section
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.SolvedForm
+namespace Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.SolvedForm
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -349,8 +352,16 @@ theorem evalT_eq_of_actionArgEquations {T : GTheory Sig} {A B : GActionPattern S
     · cases h
 /-! ## The instances the solved check reads -/
 
-section View
+end Tamalean.Metatheory.Refutation.SolvedForm
 
+namespace Tamalean.Engine.Refutation.SolvedForm
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+section View
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- **Every node of the certificate is a step the check reads**, with the class of its slot. -/
@@ -372,6 +383,19 @@ theorem View.mem_nodes_of_mem_steps {ctx : Ctx Sig} {cert : Certificate Sig}
     Function.comp_def] at he
   obtain ⟨n, hn, rfl⟩ := he
   exact ⟨hn, rfl, rfl, rfl⟩
+
+end View
+end Tamalean.Engine.Refutation.SolvedForm
+
+namespace Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.SolvedForm
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+section View
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- Two elements at two positions of a list are an unordered pair of it, in one order. -/
 theorem mem_unorderedPairs_of_ne {α : Type} :
@@ -395,7 +419,7 @@ theorem mem_unorderedPairs_of_ne {α : Type} :
 /-- **Two steps the check reads in one class**, after the condition on classes: one rule, and
 one instance after the definitions, parameter by parameter, in one order of the two. -/
 theorem sameInstance_of_classFailure {v : View Sig} (h : classFailure registry v = none)
-    {x y : Nat × GLawfulProtocolRule Sig × TimeMetaId × Node Sig}
+    {x y : Nat × GLawfulProtocolRule Sig × TimeMetaId × SolvedForm.Node Sig}
     (hx : x ∈ v.steps) (hy : y ∈ v.steps) (hr : x.1 = y.1) :
     x.2.1 = y.2.1 ∧ (sameInstance registry v x.2.1 x.2.2.2 y.2.2.2 = true ∨
       sameInstance registry v y.2.1 y.2.2.2 x.2.2.2 = true) := by
@@ -405,7 +429,7 @@ theorem sameInstance_of_classFailure {v : View Sig} (h : classFailure registry v
   rw [classFailure_eq] at h
   simp only [Option.map_eq_none_iff] at h
   have hpairs := List.findSome?_eq_none_iff.mp h
-  have key : ∀ p q : Nat × GLawfulProtocolRule Sig × TimeMetaId × Node Sig,
+  have key : ∀ p q : Nat × GLawfulProtocolRule Sig × TimeMetaId × SolvedForm.Node Sig,
       (p, q) ∈ unorderedPairs v.steps → p.1 = q.1 →
         p.2.1 = q.2.1 ∧ sameInstance registry v p.2.1 p.2.2.2 q.2.2.2 = true := by
     rintro ⟨r₁, R₁, s₁, n₁⟩ ⟨r₂, R₂, s₂, n₂⟩ hp hpq
@@ -427,6 +451,19 @@ theorem sameInstance_of_classFailure {v : View Sig} (h : classFailure registry v
   · obtain ⟨hR, hs⟩ := key y x hp hr.symm
     exact ⟨hR.symm, .inr hs⟩
 
+
+end View
+end Tamalean.Metatheory.Refutation.SolvedForm
+
+namespace Tamalean.Engine.Refutation.SolvedForm
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+section View
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- **A step the check keeps for its class is a step of its view.** -/
 theorem View.mem_steps_of_mem_distinctSteps {v : View Sig}
@@ -462,6 +499,15 @@ theorem View.mem_steps_of_mem_distinctSteps {v : View Sig}
   exact ⟨y.1, key _ [] (fun _ h => h) nofun y hy⟩
 
 end View
+end Tamalean.Engine.Refutation.SolvedForm
+
+namespace Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.SolvedForm
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The instances of a leaf's certificate -/
 
@@ -480,10 +526,10 @@ theorem certificate_nodes {registry : GRuleRegistry Sig} [RegistryCarrier regist
 `paramPatterns` lists them. -/
 theorem inst_of_paramPatterns {s : TimeMetaId} {lr : GLawfulProtocolRule Sig}
     {σ : TermMetaId → Sig.GTermPattern} {x : TermMetaId} (hx : x ∈ lr.rule.params) :
-    (⟨s, lr, paramPatterns lr σ⟩ : Node Sig).inst x = σ x := by
+    (⟨s, lr, paramPatterns lr σ⟩ : SolvedForm.Node Sig).inst x = σ x := by
   have hlt : x.val < metaCeil (lr.rule.params ++ lr.rule.metas) :=
     metaCeil_gt (List.mem_append_left _ hx)
-  simp [Node.inst, paramPatterns, List.getD_eq_getElem?_getD, hlt]
+  simp [SolvedForm.Node.inst, paramPatterns, List.getD_eq_getElem?_getD, hlt]
 
 /-- **The values a step takes from an instance**, at a parameter of its rule, are the instance's
 there, evaluated. -/
@@ -498,7 +544,7 @@ theorem valuation_of_paramPatterns {i : Nat} {lr : GLawfulProtocolRule Sig}
 /-- **The instances of a leaf's certificate are its nodes'**, each the patterns of its rule's
 parameters (`paramPatterns`). -/
 theorem withNodes_node {cert : Certificate Sig} (hcert : cert.nodes = []) {X : Ctx Sig}
-    {a : Node Sig} (ha : a ∈ (cert.withNodes X).nodes) :
+    {a : SolvedForm.Node Sig} (ha : a ∈ (cert.withNodes X).nodes) :
     ∃ n, Constraint.node a.slot n ∈ X ∧ a = ⟨a.slot, n.rule, paramPatterns n.rule n.σ⟩ := by
   simp only [Certificate.withNodes, hcert, List.nil_append, List.mem_reverse,
     List.mem_filterMap] at ha
@@ -510,15 +556,15 @@ theorem withNodes_node {cert : Certificate Sig} (hcert : cert.nodes = []) {X : C
 /-- **A node of the leaf is an instance of its certificate.** -/
 theorem mem_withNodes_of_node {cert : Certificate Sig} {X : Ctx Sig} {t : TimeMetaId}
     {n : Checker.Node Sig} (h : Constraint.node t n ∈ X) :
-    (⟨t, n.rule, paramPatterns n.rule n.σ⟩ : Node Sig) ∈ (cert.withNodes X).nodes := by
+    (⟨t, n.rule, paramPatterns n.rule n.σ⟩ : SolvedForm.Node Sig) ∈ (cert.withNodes X).nodes := by
   simp only [Certificate.withNodes, List.mem_append, List.mem_reverse, List.mem_filterMap]
   exact .inr ⟨_, h, rfl⟩
 
 /-- The instance of a node that passes the scope's tests passes them, at every position. -/
 theorem inst_passes_of_node {t : TimeMetaId} {n : Checker.Node Sig}
     (h : n.passes ShapeTest.scope = true) (x : TermMetaId) :
-    ((⟨t, n.rule, paramPatterns n.rule n.σ⟩ : Node Sig).inst x).passes ShapeTest.scope = true := by
-  simp only [Node.inst, paramPatterns, List.getD_eq_getElem?_getD, List.getElem?_map]
+    ((⟨t, n.rule, paramPatterns n.rule n.σ⟩ : SolvedForm.Node Sig).inst x).passes ShapeTest.scope = true := by
+  simp only [SolvedForm.Node.inst, paramPatterns, List.getD_eq_getElem?_getD, List.getElem?_map]
   by_cases hlt : x.val < metaCeil (n.rule.rule.params ++ n.rule.rule.metas)
   · simp only [List.getElem?_range hlt, Option.map_some, Option.getD_some]
     exact Node.σ_passes h _
@@ -636,9 +682,9 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 /-- **The step at the position of a class is the class's step.** -/
 theorem laidTrace_getElem? {r : Nat} (hr : r ∈ laidOrder X) :
     (laidTrace registry X cert)[laidPos registry X cert r]? =
-      some (classStep registry X cert r) := by
+      some (SolvedForm.classStep registry X cert r) := by
   have h1 : laidTrace registry X cert =
-      prefixSteps registry X cert ++ (laidOrder X).map (classStep registry X cert) := rfl
+      prefixSteps registry X cert ++ (laidOrder X).map (SolvedForm.classStep registry X cert) := rfl
   rw [h1]
   unfold laidPos
   rw [List.getElem?_append_right (by omega), Nat.add_sub_cancel_left, List.getElem?_map,
@@ -648,8 +694,8 @@ theorem laidTrace_getElem? {r : Nat} (hr : r ∈ laidOrder X) :
 /-- The step at the position of a class, with its rule. -/
 theorem stepRuleAt?_laidPos {r : Nat} (hr : r ∈ laidOrder X) :
     stepRuleAt? registry (laidTrace registry X cert) (laidPos registry X cert r) =
-      registry.rules[(classStep registry X cert r).rule]?.map
-        (·, classStep registry X cert r) := by
+      registry.rules[(SolvedForm.classStep registry X cert r).rule]?.map
+        (·, SolvedForm.classStep registry X cert r) := by
   simp [stepRuleAt?, laidTrace_getElem? hr]
 
 /-- **Two classes have two positions.** -/
@@ -785,12 +831,12 @@ theorem logsB_loggingStep {copies : List (StepD Sig)} {taken : List Sig.GTerm} {
 
 /-- **The step of a class with a node** is the step of its first node. -/
 theorem classStep_node {X : Ctx Sig} {cert : Certificate Sig} {r : Nat}
-    {e : Nat × GLawfulProtocolRule Sig × TimeMetaId × Node Sig}
+    {e : Nat × GLawfulProtocolRule Sig × TimeMetaId × SolvedForm.Node Sig}
     (h : (leafView registry X cert).steps.find? (·.1 == r) = some e) :
-    classStep registry X cert r =
-      nodeStep registry (valuation registry X) e.2.1 e.2.2.2 := by
+    SolvedForm.classStep registry X cert r =
+      SolvedForm.nodeStep registry (valuation registry X) e.2.1 e.2.2.2 := by
   obtain ⟨r₀, R₀, s₀, n₀⟩ := e
-  unfold classStep classStepOf layoutData
+  unfold SolvedForm.classStep classStepOf layoutData
   simp only [h]
 
 /-- **The step of a class without a node that observes an action** logs it, if any step does
@@ -798,17 +844,17 @@ theorem classStep_node {X : Ctx Sig} {cert : Certificate Sig} {r : Nat}
 theorem classStep_action {X : Ctx Sig} {cert : Certificate Sig} {r : Nat}
     {A : GActionPattern Sig} (h : (leafView registry X cert).steps.find? (·.1 == r) = none)
     (hA : classAction? (readCtx X) (leafView registry X cert).cls r = some A) :
-    classStep registry X cert r = loggingStep registry (nodeSteps registry X cert)
+    SolvedForm.classStep registry X cert r = loggingStep registry (nodeSteps registry X cert)
       (nodeNames registry X cert) (A.evalT registry.theory (valuation registry X)) := by
-  unfold classStep classStepOf layoutData
+  unfold SolvedForm.classStep classStepOf layoutData
   simp only [h, hA, nodeSteps, nodeNames]
 
 /-- **The step of a class with neither a node nor an observed action** is the dummy `fr`. -/
 theorem classStep_dummy {X : Ctx Sig} {cert : Certificate Sig} {r : Nat}
     (h : (leafView registry X cert).steps.find? (·.1 == r) = none)
     (hA : classAction? (readCtx X) (leafView registry X cert).cls r = none) :
-    classStep registry X cert r = dummyStep registry (dummyBase registry X) r := by
-  unfold classStep classStepOf layoutData
+    SolvedForm.classStep registry X cert r = dummyStep registry (dummyBase registry X) r := by
+  unfold SolvedForm.classStep classStepOf layoutData
   simp only [h, hA, dummyBase]
 
 /-- **The first action a class observes** is the first the reader lists at a slot of it
@@ -918,12 +964,12 @@ variable (h : SolvedPre registry X cert)
 include h
 
 /-- An instance of the certificate is a node of the leaf. -/
-theorem node_of_mem {a : Node Sig} (ha : a ∈ (cert.withNodes X).nodes) :
+theorem node_of_mem {a : SolvedForm.Node Sig} (ha : a ∈ (cert.withNodes X).nodes) :
     ∃ n, Constraint.node a.slot n ∈ X ∧ a = ⟨a.slot, n.rule, paramPatterns n.rule n.σ⟩ :=
   withNodes_node h.nodes ha
 
 /-- The instance of a node of the certificate passes the scope's tests, at every position. -/
-theorem inst_passes {a : Node Sig} (ha : a ∈ (cert.withNodes X).nodes) (x : TermMetaId) :
+theorem inst_passes {a : SolvedForm.Node Sig} (ha : a ∈ (cert.withNodes X).nodes) (x : TermMetaId) :
     (a.inst x).passes ShapeTest.scope = true := by
   obtain ⟨n, hn, ha'⟩ := h.node_of_mem ha
   rw [ha']
@@ -931,7 +977,7 @@ theorem inst_passes {a : Node Sig} (ha : a ∈ (cert.withNodes X).nodes) (x : Te
 
 /-- **Two instances the check reads in one class have one rule, and parameters of one normal
 form** under the construction's valuation (the condition on classes and instances). -/
-theorem evalInst {e₁ e₂ : Nat × GLawfulProtocolRule Sig × TimeMetaId × Node Sig}
+theorem evalInst {e₁ e₂ : Nat × GLawfulProtocolRule Sig × TimeMetaId × SolvedForm.Node Sig}
     (h₁ : e₁ ∈ (leafView registry X cert).steps) (h₂ : e₂ ∈ (leafView registry X cert).steps)
     (hr : e₁.1 = e₂.1) :
     e₁.2.1 = e₂.2.1 ∧ ∀ x ∈ e₁.2.1.rule.params,
@@ -954,10 +1000,10 @@ include h
 
 /-- **The step at the position of a laid-out class** is the class's, of a rule of the registry. -/
 theorem stepAt {r : Nat} (hr : r ∈ laidOrder X) :
-    ∃ R, registry.rules[(classStep registry X cert r).rule]? = some R ∧
+    ∃ R, registry.rules[(SolvedForm.classStep registry X cert r).rule]? = some R ∧
       stepRuleAt? registry (laidTrace registry X cert) (laidPos registry X cert r) =
-        some (R, classStep registry X cert r) := by
-  have hmem : classStep registry X cert r ∈ laidTrace registry X cert :=
+        some (R, SolvedForm.classStep registry X cert r) := by
+  have hmem : SolvedForm.classStep registry X cert r ∈ laidTrace registry X cert :=
     List.mem_of_getElem? (laidTrace_getElem? hr)
   obtain ⟨R, hR⟩ := Option.isSome_iff_exists.mp (h.rules _ hmem)
   exact ⟨R, hR, by rw [stepRuleAt?_laidPos hr, hR]; rfl⟩
@@ -965,12 +1011,12 @@ theorem stepAt {r : Nat} (hr : r ∈ laidOrder X) :
 omit h in
 /-- **The step of the node of an instance of the certificate**: at a parameter of the node's rule,
 its value is the instance's pattern there under the valuation. -/
-theorem nodeStep_valuation {tv : Sig.TermValuation} {R : GLawfulProtocolRule Sig} {a : Node Sig}
+theorem nodeStep_valuation {tv : Sig.TermValuation} {R : GLawfulProtocolRule Sig} {a : SolvedForm.Node Sig}
     {n : Checker.Node Sig} (ha : a = ⟨a.slot, n.rule, paramPatterns n.rule n.σ⟩)
     {x : TermMetaId} (hx : x ∈ n.rule.rule.params) :
-    (nodeStep registry tv R a).valuation x = (a.inst x).eval tv := by
+    (SolvedForm.nodeStep registry tv R a).valuation x = (a.inst x).eval tv := by
   rw [ha]
-  unfold nodeStep
+  unfold SolvedForm.nodeStep
   rw [valuation_of_paramPatterns hx, inst_of_paramPatterns hx]
 
 /-- **The step at the time point of a slot where the check reads an instance**: of the instance's
@@ -978,7 +1024,7 @@ rule, and its values agree with the instance's at the rule's parameters, up to t
 class's step is the step of its first node (`classStep`), one rule instance with every other of
 the class (the condition on classes and instances). -/
 theorem stepOf {t : TimeMetaId} (ht : t ∈ X.flatMap Constraint.freeSlots)
-    {R : GLawfulProtocolRule Sig} {a : Node Sig}
+    {R : GLawfulProtocolRule Sig} {a : SolvedForm.Node Sig}
     (hst : (R, a) ∈ (leafView registry X cert).stepsAt t) :
     ∃ st, stepRuleAt? registry (laidTrace registry X cert)
         ((laidRealization registry X cert).iv t) = some (R, st) ∧
@@ -1007,8 +1053,8 @@ theorem stepOf {t : TimeMetaId} (ht : t ∈ X.flatMap Constraint.freeSlots)
   obtain ⟨r₀, R₀, s₀, n₀⟩ := e₀
   simp only at he₀r hRe hinst
   subst hRe
-  have hcs : classStep registry X cert r =
-      nodeStep registry (valuation registry X) R n₀ := classStep_node he₀
+  have hcs : SolvedForm.classStep registry X cert r =
+      SolvedForm.nodeStep registry (valuation registry X) R n₀ := classStep_node he₀
   have hmem : r ∈ laidOrder X := by
     rw [hr]
     exact rep_mem_laidOrder ht
@@ -1021,13 +1067,13 @@ theorem stepOf {t : TimeMetaId} (ht : t ∈ X.flatMap Constraint.freeSlots)
   obtain ⟨hn₀, hR₀, -, -⟩ := View.mem_nodes_of_mem_steps he₀m
   simp only at hn₀ hR₀
   obtain ⟨m, -, hm⟩ := h.node_of_mem hn₀
-  have hmr : R = m.rule := hR₀.trans (congrArg Node.rule hm)
+  have hmr : R = m.rule := hR₀.trans (congrArg SolvedForm.Node.rule hm)
   rw [hinst x hx, nodeStep_valuation hm (hmr ▸ hx)]
 
 /-- **An action an instance of a slot's class logs, as the check reads it** (`logsAction`), is
 logged by the step at the slot's time point. -/
 theorem action {t : TimeMetaId} (ht : t ∈ X.flatMap Constraint.freeSlots)
-    {R : GLawfulProtocolRule Sig} {a : Node Sig}
+    {R : GLawfulProtocolRule Sig} {a : SolvedForm.Node Sig}
     (hst : (R, a) ∈ (leafView registry X cert).stepsAt t) {A : GActionPattern Sig}
     (hlog : logsAction registry (leafView registry X cert) R a A = true) :
     ∃ st, stepRuleAt? registry (laidTrace registry X cert)
@@ -1068,7 +1114,7 @@ theorem holdsB_node {t : TimeMetaId} {n : Checker.Node Sig} (hc : Constraint.nod
       (laidRealization registry X cert).iv π = true := by
   have he := View.mem_steps_of_mem_nodes (registry := registry) (ctx := readCtx X)
     (mem_withNodes_of_node (cert := cert) hc)
-  have hst : (n.rule, (⟨t, n.rule, paramPatterns n.rule n.σ⟩ : Node Sig)) ∈
+  have hst : (n.rule, (⟨t, n.rule, paramPatterns n.rule n.σ⟩ : SolvedForm.Node Sig)) ∈
       (leafView registry X cert).stepsAt t :=
     List.mem_filterMap.mpr ⟨_, he, by simp [View.rep, View.of]⟩
   obtain ⟨st, hst', hagree⟩ := h.stepOf (List.mem_flatMap.mpr ⟨_, hc, by
@@ -1184,7 +1230,7 @@ theorem action_logged {A : GActionPattern Sig} {t : TimeMetaId}
         | cons B _ => exact ⟨B, rfl⟩
       have hBl : B ∈ loggedAt (leafView registry X cert) (readCtx X) t :=
         List.mem_of_head? hB
-      have hcs : classStep registry X cert (classRep (slotClasses (readCtx X)) t.val) =
+      have hcs : SolvedForm.classStep registry X cert (classRep (slotClasses (readCtx X)) t.val) =
           loggingStep registry (nodeSteps registry X cert) (nodeNames registry X cert)
             (B.evalT registry.theory (valuation registry X)) := by
         have hact : classAction? (readCtx X) (leafView registry X cert).cls
@@ -1236,7 +1282,7 @@ theorem stepOfNode {t : TimeMetaId} {n : Checker.Node Sig} (hc : Constraint.node
         registry.theory.normTerm ((n.σ x).eval (valuation registry X)) := by
   have he := View.mem_steps_of_mem_nodes (registry := registry) (ctx := readCtx X)
     (mem_withNodes_of_node (cert := cert) hc)
-  have hst : (n.rule, (⟨t, n.rule, paramPatterns n.rule n.σ⟩ : Node Sig)) ∈
+  have hst : (n.rule, (⟨t, n.rule, paramPatterns n.rule n.σ⟩ : SolvedForm.Node Sig)) ∈
       (leafView registry X cert).stepsAt t :=
     List.mem_filterMap.mpr ⟨_, he, by simp [View.rep, View.of]⟩
   obtain ⟨st, hst', hagree⟩ := h.stepOf (List.mem_flatMap.mpr ⟨_, hc, by
@@ -1295,4 +1341,4 @@ end SolvedLaid
 
 end Realization
 
-end Tamalean.Core.Refutation.SolvedForm
+end Tamalean.Metatheory.Refutation.SolvedForm

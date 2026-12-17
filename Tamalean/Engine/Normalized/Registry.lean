@@ -18,7 +18,7 @@ The proofs about these definitions are in `RegistrySound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 -- ============================================================================
 -- The registry
@@ -80,4 +80,4 @@ def noKB (registry : GRuleRegistry Sig) : Bool :=
 
 end GRuleRegistry
 
-end Tamalean.Core
+end Tamalean.Engine

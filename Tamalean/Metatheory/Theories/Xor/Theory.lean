@@ -1,27 +1,28 @@
 module
 
-public import Tamalean.Theories.Xor.NormalizeSpec
-import Tamalean.Core.Normalized.ModuloTheorySound
-import Tamalean.Core.Theory.RTheoryFreshSound
-public import Tamalean.Core.Theory.RTheorySound
+public import Tamalean.Metatheory.Theories.Xor.NormalizeSpec
+import Tamalean.Metatheory.Normalized.ModuloTheorySound
+import Tamalean.Metatheory.Theory.RTheoryFreshSound
+public import Tamalean.Metatheory.Theory.RTheorySound
 public import Tamalean.Engine.Normalized.LawfulCarrier
 public import Mathlib.Data.Finset.Basic
 
 public section
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Spec
 
 /-!
 # The xor theory carrier
 
-`Tamalean.Theories.Xor.theory Sig xr zr` is the engine's rewrite-modulo-AC carrier
+`Tamalean.Metatheory.Theories.Xor.theory Sig xr zr` is the engine's rewrite-modulo-AC carrier
 `GTheory.ofRTheory` at `rtheory xr zr`: `xr` associative-commutative, with unit `zr`
 and nilpotence.  Unit and nilpotence break the strong freshness law, so the carrier is
 not `freshSafe`.
 -/
 
-namespace Tamalean.Theories.Xor
+namespace Tamalean.Metatheory.Theories.Xor
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.Xor
 
 /-- **The xor theory** over the binary symbol `xr` and the constant `zr`. -/
 @[expose] def theory (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature]
@@ -44,4 +45,4 @@ theorem lawfulCarrier {Sig : GProtocolSignature} [Destructors Sig.toGTermSignatu
     (by rw [heq]; exact fun s t => (GTheory.ofRTheory_termEq_iff (rtheory xr zr) s t).symm)
     (fun _ => rfl) (fun _ => rfl)
 
-end Tamalean.Theories.Xor
+end Tamalean.Metatheory.Theories.Xor

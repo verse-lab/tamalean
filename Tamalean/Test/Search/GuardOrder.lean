@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core
-meta import Tamalean.Core
+public import Tamalean.Metatheory
+meta import Tamalean.Metatheory
 
 /-!
 # Equation guards in either order: the model of tamarin-prover #1010 and tamarin-rs #60

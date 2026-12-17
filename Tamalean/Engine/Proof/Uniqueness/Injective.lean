@@ -27,7 +27,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The first argument of a fact, or of a fact's pattern, of the protocol fact `f`. -/
@@ -43,7 +43,7 @@ def GFactPattern.isFactOf (f : Sig.FactSym) : GFactPattern Sig → Bool
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -83,7 +83,7 @@ def injectiveFactSyms (registry : GRuleRegistry Sig)
       | _ => none).eraseDups
   syms.filter (injectiveFactB registry)
 
-end Tamalean.Core
+end Tamalean.Engine
 
 -- Dot notation on a pattern whose type reads as the general one (a constructor
 -- applied, a match) finds these definitions there too.

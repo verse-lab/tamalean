@@ -1,8 +1,8 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.GroupAtoms
-import Tamalean.Core.Proof.Constraints.IrreducibleSound
-public import Tamalean.Core.Proof.Constraints.Extending
+import Tamalean.Metatheory.Proof.Constraints.IrreducibleSound
+public import Tamalean.Metatheory.Proof.Constraints.Extending
 
 /-!
 # Two atoms of an equation in a group, equal or apart: the proofs
@@ -26,9 +26,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
@@ -103,4 +104,4 @@ theorem checkSplitGroupAtomsReduction_sound (registry : GRuleRegistry Sig)
     ∃ c ∈ cases, CtxRealized registry dt c.2 :=
   realized_of_caseExtends hπ (splitGroupAtoms_extends registry hnext hred henv)
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

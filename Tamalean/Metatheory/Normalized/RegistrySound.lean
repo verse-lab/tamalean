@@ -2,7 +2,7 @@ module
 
 public import Tamalean.Engine.Normalized.Carrier
 public import Tamalean.Engine.Syntax.Attacker
-import Tamalean.Core.Theory.TheorySound
+import Tamalean.Metatheory.Theory.TheorySound
 public import Mathlib.Data.List.Basic
 
 /-!
@@ -21,7 +21,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 namespace GTermCondition
 
@@ -57,7 +57,8 @@ end GTermCondition
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
+open Tamalean.Metatheory
 
 namespace GRuleRegistry
 
@@ -91,6 +92,10 @@ theorem constructorOnly_of_flag {registry : GRuleRegistry Sig} [RegistryCarrier 
 
 end GRuleRegistry
 
+end Tamalean.Engine
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A registry built the standard way is constructor-only** as soon as the rules after the
@@ -141,4 +146,4 @@ theorem GRuleRegistry.noKB_of_default {registry : GRuleRegistry Sig} [RegistryCa
     rw [hproto lr h] at hv
     exact GProtocolRule.noKB_of_valid_protocol hv
 
-end Tamalean.Core
+end Tamalean.Engine

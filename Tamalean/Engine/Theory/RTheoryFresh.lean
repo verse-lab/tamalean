@@ -19,8 +19,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Tamalean.Core.Normalization
+open Tamalean.Engine
+open Tamalean.Engine.Normalization
 
 /-! ## Part 2 — deriving the hypothesis from a decidable syntactic test
 
@@ -40,16 +40,16 @@ def GTermPattern.neverFresh {TSig : GTermSignature} : GTermPattern TSig → Bool
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
-open Tamalean.Core.Normalization
+open Tamalean.Engine.Normalization
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core Tamalean.Core.Normalization
-open Tamalean.Core.Normalization
+open Tamalean.Engine Tamalean.Engine.Normalization
+open Tamalean.Engine.Normalization
 variable {TSig : GTermSignature}
 
 /-- **The decidable condition**: no equation of the theory has a side that can be a fresh
@@ -60,9 +60,9 @@ def Equations.noFreshCollapse (E : Equations TSig) : Bool :=
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
-open Tamalean.Core.Normalization
+open Tamalean.Engine.Normalization
 
 /-! ### The case the migration is for: AC builtins and no user equations
 
@@ -83,7 +83,7 @@ variable {TSig : GTermSignature}
 
 end NoUserEquations
 
-end Tamalean.Core
+end Tamalean.Engine
 
 -- Dot notation on a pattern whose type reads as the general one (a constructor
 -- applied, a match) finds these definitions there too.

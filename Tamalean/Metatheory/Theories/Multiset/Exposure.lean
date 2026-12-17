@@ -1,17 +1,17 @@
 module
 
-import Tamalean.Theories.Multiset.NormalForm
-import Tamalean.Core.Proof.Invariants.ACLayerAtoms
-import Tamalean.Core.Proof.Invariants.ExposureCoverSound
+import Tamalean.Metatheory.Theories.Multiset.NormalForm
+import Tamalean.Metatheory.Proof.Invariants.ACLayerAtoms
+import Tamalean.Metatheory.Proof.Invariants.ExposureCoverSound
 public import Tamalean.Engine.Proof.Invariants.TheoryExposure
-public import Tamalean.Core.Theory.UnionNormalForm
-public import Tamalean.Theories.Multiset.Attacker
-import Tamalean.Core.Proof.Invariants.TheoryExposureSound
+public import Tamalean.Metatheory.Theory.UnionNormalForm
+public import Tamalean.Metatheory.Theories.Multiset.Attacker
+import Tamalean.Metatheory.Proof.Invariants.TheoryExposureSound
 public import Mathlib.Data.List.GetD
 
 public section
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Spec
 
 /-!
@@ -40,9 +40,10 @@ argument-wise, which holds for every theory with a layer of equations
 (`Exposure.argwiseExposure_groundArgwise`).
 -/
 
-namespace Tamalean.Theories.Multiset
+namespace Tamalean.Metatheory.Theories.Multiset
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.Multiset
 
-open Exposure
+open Tamalean.Metatheory.Exposure Tamalean.Engine.Exposure
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] (mun : Sig.FunSym)
 
@@ -63,4 +64,4 @@ theorem unionExposure {mun : Sig.FunSym} {T : GTheory Sig} (hc : T.UnionCarrier 
     UnionExposure T (theoryOpen (RTheory.ofAC (AC.acSpec₁ mun)) D) (unions mun) :=
   hc.unionExposure fun i k => theoryOpen_of_inTheory _ D (unionAt mun).inTheory i k
 
-end Tamalean.Theories.Multiset
+end Tamalean.Metatheory.Theories.Multiset

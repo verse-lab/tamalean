@@ -1,11 +1,11 @@
 module
 
-public import Tamalean.Core.Search.Invariant.Respelled
-import Tamalean.Core.Search.Invariant.RenameSim
-import Tamalean.Core.Search.Invariant.InstanceSim
-import Tamalean.Core.Normalized.ConstraintNormalSound
-import Tamalean.Core.Proof.Checker.InstantiateSound
-import Tamalean.Core.Proof.Constraints.ExpandSound
+public import Tamalean.Metatheory.Search.Invariant.Respelled
+import Tamalean.Metatheory.Search.Invariant.RenameSim
+import Tamalean.Metatheory.Search.Invariant.InstanceSim
+import Tamalean.Metatheory.Normalized.ConstraintNormalSound
+import Tamalean.Metatheory.Proof.Checker.InstantiateSound
+import Tamalean.Metatheory.Proof.Constraints.ExpandSound
 
 /-!
 # Every universal of a context the checker reaches binds its binders at argument-wise positions
@@ -39,9 +39,11 @@ its binders at argument-wise positions (`argwiseB_of_guardsArgwiseIn`).
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -1304,4 +1306,4 @@ theorem argwiseB_of_guardsArgwiseIn {T : GTheory Sig} {X : Ctx Sig} (h : GuardsA
       exact hd.1
   | _ => simp [guardedOf, NNFFormula.peelAll, NNFFormula.peelAllAux] at hg
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

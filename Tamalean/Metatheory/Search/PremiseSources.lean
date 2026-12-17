@@ -1,14 +1,14 @@
 module
 
-public import Tamalean.Core.Search.Invariants
-public import Tamalean.Core.Search.Invariant.NoLast
-public import Tamalean.Core.Search.Invariant.Solved
-import Tamalean.Core.Proof.Checker.RenameSound
-import Tamalean.Core.Search.Invariant.Decompositions
-import Tamalean.Core.Search.Invariant.InstanceSim
-import Tamalean.Core.Search.CaseParts
-import Tamalean.Core.Proof.Sources.GraphSourcesSound
-import Tamalean.Core.Search.NormalHeads
+public import Tamalean.Metatheory.Search.Invariants
+public import Tamalean.Metatheory.Search.Invariant.NoLast
+public import Tamalean.Metatheory.Search.Invariant.Solved
+import Tamalean.Metatheory.Proof.Checker.RenameSound
+import Tamalean.Metatheory.Search.Invariant.Decompositions
+import Tamalean.Metatheory.Search.Invariant.InstanceSim
+import Tamalean.Metatheory.Search.CaseParts
+import Tamalean.Metatheory.Proof.Sources.GraphSourcesSound
+import Tamalean.Metatheory.Search.NormalHeads
 
 /-!
 # Premise sources keep the invariant
@@ -63,9 +63,11 @@ actions or side conditions, fails the check, and the graph scope does not admit 
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -81,7 +83,7 @@ theorem nodeBody_eq_cons_premiseRest (n : Node Sig) (s : TimeMetaId) :
 
 /-- **The body of a premise source's goal**: where the goal is a node, its side conditions and
 its actions at its slot (`premiseRest`); nothing otherwise. -/
-def _root_.Tamalean.Core.Refutation.Checker.GraphSource.premiseBody (g : GraphSource Sig) :
+def _root_.Tamalean.Engine.Refutation.Checker.GraphSource.premiseBody (g : GraphSource Sig) :
     Ctx Sig :=
   match g.goal with
   | [.node s n] => premiseRest n s
@@ -96,7 +98,7 @@ normal application under renaming (`GraphSource.HeadsKept`).  The counterpart of
 `GraphSource.KeepsInvariant` for an action source, whose goal keeps the invariant by itself.  An
 entry of a table of premise goals of the scope is one
 (`PremiseTableScope.premiseKeepsInvariant`). -/
-structure _root_.Tamalean.Core.Refutation.Checker.GraphSource.PremiseKeepsInvariant
+structure _root_.Tamalean.Engine.Refutation.Checker.GraphSource.PremiseKeepsInvariant
     (registry : GRuleRegistry Sig) [RegistryCarrier registry] (g : GraphSource Sig) : Prop where
   /-- It solves a premise. -/
   premise : g.premise ≠ none
@@ -121,7 +123,7 @@ goal behind them (`GraphSource.KeepsInvariant`), or a premise source whose cases
 goal's body behind them (`GraphSource.PremiseKeepsInvariant`); either brings the normal-form
 conditions of its cases at heads where the carrier keeps a normal application under renaming, over
 a carrier with the certificate's laws (`GraphSource.InScope.headsKept`). -/
-def _root_.Tamalean.Core.Refutation.Checker.GraphSource.InScope (registry : GRuleRegistry Sig)
+def _root_.Tamalean.Engine.Refutation.Checker.GraphSource.InScope (registry : GRuleRegistry Sig)
     [RegistryCarrier registry]
     (g : GraphSource Sig) : Prop :=
   g.KeepsInvariant registry ∨ g.PremiseKeepsInvariant registry
@@ -131,22 +133,22 @@ section InScope
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {g : GraphSource Sig}
 
 /-- An action source the scope admits keeps the invariant with its goal behind its cases. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.InScope.keepsInvariant
+theorem _root_.Tamalean.Engine.Refutation.Checker.GraphSource.InScope.keepsInvariant
     (h : g.InScope registry) (hp : g.premise = none) : g.KeepsInvariant registry :=
   Or.elim h id fun h => absurd hp h.premise
 
 /-- A premise source the scope admits keeps the invariant with its goal's body behind its cases. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.InScope.premiseKeepsInvariant
+theorem _root_.Tamalean.Engine.Refutation.Checker.GraphSource.InScope.premiseKeepsInvariant
     (h : g.InScope registry) (hp : g.premise ≠ none) : g.PremiseKeepsInvariant registry :=
   Or.elim h (fun h => absurd h.action hp) id
 
 /-- An action source the scope admits records a step at its goal's slot in every case. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.InScope.recordsGoalStep
+theorem _root_.Tamalean.Engine.Refutation.Checker.GraphSource.InScope.recordsGoalStep
     (h : g.InScope registry) (hp : g.premise = none) : g.RecordsGoalStep :=
   (h.keepsInvariant hp).toRecordsGoalStep
 
 /-- Every case of a premise source the scope admits has a node at a slot of its own. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.InScope.premiseCasesFresh
+theorem _root_.Tamalean.Engine.Refutation.Checker.GraphSource.InScope.premiseCasesFresh
     (h : g.InScope registry) : g.PremiseCasesFresh := fun hp =>
   (h.premiseKeepsInvariant hp).fresh hp
 
@@ -154,7 +156,7 @@ theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.InScope.premiseCases
 keeps a normal application under renaming, or at its goal's heads** (`GraphSource.HeadsKept`),
 over a carrier whose tables have their laws and the law at the heads of their normal-form
 patterns: an action source and a premise source alike. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.InScope.headsKept
+theorem _root_.Tamalean.Engine.Refutation.Checker.GraphSource.InScope.headsKept
     (h : g.InScope registry) (ht : TableLaws registry) (hT : registry.theory.TableHeadsKept) :
     g.HeadsKept registry.theory :=
   Or.elim h (fun h => h.headsKept ht hT) fun h => h.headsKept ht hT
@@ -757,6 +759,14 @@ theorem PremiseImported.invariant {registry : GRuleRegistry Sig} [RegistryCarrie
   exact .ofConjunction <| (Invariant.respells registry).respell (Respelled.case _ next _ ctx)
     (hU.invariant hL hctx).toConjunction
 
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **The invariant holds at every context the checker reaches** from a seed that keeps it, where
 every graph source of the data is one the scope admits (`GraphSource.InScope`): its action sources
 keep it with their goals behind their cases, as for `Reached.invariantOn`, and a case of its
@@ -783,6 +793,14 @@ theorem Reached.invariantInScope {registry : GRuleRegistry Sig} [RegistryCarrier
     (Invariant.respells registry)
     (fun hp hc => (hp.invariant hD (.ofConjunction hc)).toConjunction)
     hseed.toConjunction)
+
+end Tamalean.Engine.Refutation.Search
+
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## What the statements take of the contexts the checker reaches
 
@@ -913,7 +931,7 @@ theorem Invariant.premiseSeed {registry : GRuleRegistry Sig} [RegistryCarrier re
 
 /-- An open leaf of an entry without seeds is one of the leaves the plan checker returns for
 it. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.mem_leafCtxs_of_mem_cases
+theorem _root_.Tamalean.Engine.Refutation.Checker.SourceEntry.mem_leafCtxs_of_mem_cases
     {e : SourceEntry Sig} (h₀ : e.seeds = []) {leaf : Ctx Sig} (h : leaf ∈ e.cases) :
     leaf ∈ e.leafCtxs := by
   obtain ⟨⟨l, b⟩, hl, hlb⟩ := List.mem_filterMap.mp h
@@ -927,7 +945,7 @@ theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.mem_leafCtxs_of_mem_
 with a metavariable for each parameter of its rule (`Search.premiseGoal`), of a rule of the registry
 that has no `KU` premise and logs an action or neither reads nor concludes a `KD`, as every
 protocol rule does, so that the goal with its body keeps the invariant (`Invariant.premiseSeed`). -/
-def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.premiseGoalB
+def _root_.Tamalean.Engine.Refutation.Checker.SourceEntry.premiseGoalB
     (registry : GRuleRegistry Sig) [RegistryCarrier registry] (e : SourceEntry Sig) : Bool :=
   match e.goal with
   | [.node _ n] => decide (n.inst = (Node.ofSubst n.rule .metaVar).inst) &&
@@ -939,7 +957,7 @@ def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.premiseGoalB
 
 /-- **The body of a premise entry's goal**: the side conditions and actions of its node
 (`premiseRest`); nothing for another entry. -/
-def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.premiseBody (e : SourceEntry Sig) :
+def _root_.Tamalean.Engine.Refutation.Checker.SourceEntry.premiseBody (e : SourceEntry Sig) :
     Ctx Sig :=
   match e.goal with
   | [.node s n] => premiseRest n s
@@ -954,7 +972,7 @@ plan checker returns the entry's leaves with the goal's body behind them, from t
 body behind it** (`SourceEntry.premiseBody`), the kernel's verdict on the entry's plan a second
 time.  An entry whose plan substitutes into a metavariable of the goal's node, or reads its
 actions or side conditions, fails the last test, and the scope does not admit it. -/
-def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.premiseScopeB
+def _root_.Tamalean.Engine.Refutation.Checker.SourceEntry.premiseScopeB
     (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry] (D : CriteriaData Sig)
     (e : SourceEntry Sig) : Bool :=
@@ -988,7 +1006,7 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
 
 /-- **What the test of the scope says of an entry of a premise goal**, as Props. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.premiseScopeB_spec
+theorem _root_.Tamalean.Engine.Refutation.Checker.SourceEntry.premiseScopeB_spec
     {e : SourceEntry Sig} (h : e.premiseScopeB registry D = true) :
     e.seeds = [] ∧ e.premise?.isSome = true ∧ e.closed = [] ∧
       e.plan.dataPasses ShapeTest.scope = true ∧
@@ -1116,4 +1134,4 @@ theorem PremiseTableScope.casesNoLast (ht : PremiseTableScope registry D table)
 
 end PremiseTableScope
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

@@ -6,7 +6,7 @@ public import Tamalean.Spec.Model.Theories.DHModule
 
 @[expose] public section
 
-open Tamalean.Core
+open Tamalean.Engine
 open Tamalean.Spec
 
 /-!
@@ -54,15 +54,15 @@ node:
   layer (`DHRing.expTop`) applied to every factor of `b`, sorted and written back.
 
 Structural recursion only (`xflat`, `List.foldr`, `List.map`, `insertAll`, `norm`), so the kernel
-evaluates `modNorm` under `decide`.  The proofs are in `Tamalean/Theories/DHModule/`.
+evaluates `modNorm` under `decide`.  The proofs are in `Tamalean/Metatheory/Theories/DHModule/`.
 -/
 
-namespace Tamalean.Theories.DHModule
+namespace Tamalean.Engine.Theories.DHModule
 
 open Tamalean.Spec.Theories.DHModule
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
-open Tamalean.Theories.Xor (xflat encode)
-open Tamalean.Theories.DHGroup (gmul)
+open Tamalean.Engine Tamalean.Engine.Sorted Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.Xor (xflat encode)
+open Tamalean.Engine.Theories.DHGroup (gmul)
 
 variable {TSig : GTermSignature}
 
@@ -87,14 +87,14 @@ def acSpec (S : Symbols TSig) : AC.ACSpec TSig where
 theorem eqs_eq (S : Symbols TSig) :
     BuiltinTheory.equations S = (acSpec S).equations ++ eqsWithoutAC S := rfl
 
-end Tamalean.Theories.DHModule
+end Tamalean.Engine.Theories.DHModule
 
 namespace Tamalean.Spec.Theories.DHModule
 
-open Tamalean.Theories Tamalean.Theories.DHModule
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
-open Tamalean.Theories.Xor (xflat encode)
-open Tamalean.Theories.DHGroup (gmul)
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHModule
+open Tamalean.Engine Tamalean.Engine.Sorted Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.Xor (xflat encode)
+open Tamalean.Engine.Theories.DHGroup (gmul)
 variable {TSig : GTermSignature}
 
 /-- The exponent ring's five symbols. -/
@@ -102,12 +102,12 @@ abbrev Symbols.toRing (S : Symbols TSig) : ExpRing.Symbols TSig := S.toDHRing.to
 
 end Tamalean.Spec.Theories.DHModule
 
-namespace Tamalean.Theories.DHModule
+namespace Tamalean.Engine.Theories.DHModule
 
 open Tamalean.Spec.Theories.DHModule
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
-open Tamalean.Theories.Xor (xflat encode)
-open Tamalean.Theories.DHGroup (gmul)
+open Tamalean.Engine Tamalean.Engine.Sorted Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.Xor (xflat encode)
+open Tamalean.Engine.Theories.DHGroup (gmul)
 variable {TSig : GTermSignature}
 
 /-- The base of a factor: `b` for `exp(b, p)`, the term itself otherwise. -/
@@ -180,4 +180,4 @@ def addGroup (S : Symbols TSig) : SymbolGroup TSig := ⟨S.add, some S.neg, S.ze
 (`RTheory.torsionFree`). -/
 @[noinline] def torsionFreeGate (_ : SymbolGroup TSig) : Bool := true
 
-end Tamalean.Theories.DHModule
+end Tamalean.Engine.Theories.DHModule

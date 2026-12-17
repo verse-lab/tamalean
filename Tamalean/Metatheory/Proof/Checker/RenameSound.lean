@@ -1,12 +1,12 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.Rename
-import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
-public import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
+import Tamalean.Metatheory.Proof.Checker.LeafPlanCheckerSound
+public import Tamalean.Metatheory.Proof.Checker.RedundancyCheckerSound
 public import Tamalean.Engine.Proof.Checker.LeafPlanChecker
-import Tamalean.Core.Normalized.FormulaInstSound
-import Tamalean.Core.Normalized.NodeSound
-import Tamalean.Core.Proof.Constraints.IrreducibleSound
+import Tamalean.Metatheory.Normalized.FormulaInstSound
+import Tamalean.Metatheory.Normalized.NodeSound
+import Tamalean.Metatheory.Proof.Constraints.IrreducibleSound
 
 /-!
 # Renaming a leaf at a use: the proofs
@@ -37,9 +37,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
@@ -73,6 +74,14 @@ theorem irreducibleAC_subst_iff (T : GTheory Sig) {σ : TermMetaId → Sig.GTerm
   unfold IrreducibleAC
   rw [GTermPattern.eval_subst, GTermPattern.eval_congr p (tv₁ := fun m => (σ m).eval
     (fun x => T.normTerm (tv x))) (tv₂ := fun m => T.normTerm ((σ m).eval tv)) hval]
+
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- **The substitution lemma**: a constraint with its metavariables substituted by `σ` and its
 slots renamed by `ρ` holds under `tv`, `iv` exactly when the constraint holds under `σ`'s
@@ -113,10 +122,18 @@ theorem Constraint.rename_holds (registry : GRuleRegistry Sig) [RegistryCarrier 
       exact irreducibleAC_subst_iff registry.theory fun m hm => (hsafe m hm).elim (hknown m)
         fun h => Irreducible.of_evalNormal registry.theory h tv
 
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-! ## The goal's free metavariables -/
 
 /-- **A free metavariable of a formula is one of its metavariables.** -/
-theorem _root_.Tamalean.Core.NNFFormula.mem_termMetas_of_mem_freeTermMetas :
+theorem _root_.Tamalean.Engine.NNFFormula.mem_termMetas_of_mem_freeTermMetas :
     ∀ (φ : NNFFormula Sig) {m : TermMetaId}, m ∈ φ.freeTermMetas → m ∈ φ.termMetas
   | .tt, _, h | .ff, _, h => by simp [NNFFormula.freeTermMetas] at h
   | .atom b a, _, h => by
@@ -134,6 +151,14 @@ theorem _root_.Tamalean.Core.NNFFormula.mem_termMetas_of_mem_freeTermMetas :
   | .allT _ b, _, h | .exT _ b, _, h => by
       simpa [NNFFormula.termMetas, NNFFormula.toTrace, TraceFormula.termMetas] using
         b.mem_termMetas_of_mem_freeTermMetas (by simpa [NNFFormula.freeTermMetas] using h)
+
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- **A free metavariable of a constraint is one of its metavariables.** -/
 theorem Constraint.mem_termMetas_of_mem_freeMetas {c : Constraint Sig} {m : TermMetaId}
@@ -164,6 +189,14 @@ theorem Constraint.mem_freeMetas_of_mem_renamedMetas {c : Constraint Sig} {m : T
   | node => cases hn
   | irreducible => simp [Constraint.renamedMetas] at h
   | _ => exact ⟨h, fun _ h => by cases h⟩
+
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 theorem mem_goalMetas {goal : Ctx Sig} {m : TermMetaId} :
     m ∈ goalMetas goal ↔ (∃ c ∈ goal, m ∈ c.renamedMetas) ∧ m.val < ctxTermCeil goal := by
@@ -302,4 +335,4 @@ theorem checkLeafPlan_rename (registry : GRuleRegistry Sig) [RegistryCarrier reg
       (fun m hm _ => hknown m hm)
       (hsafe leaf hleaf)⟩
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

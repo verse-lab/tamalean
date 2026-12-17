@@ -1,16 +1,16 @@
 module
 
 public import Tamalean.Engine.Proof.Sources.GraphSourceCases
-import Tamalean.Core.Proof.Sources.SourceCasesSound
-import Tamalean.Core.Proof.Checker.ExploitSound
-import Tamalean.Core.Normalized.Origination
-import Tamalean.Core.Proof.Constraints.ConstraintSound
-import Tamalean.Core.Proof.Constraints.ExpandSound
-import Tamalean.Core.Proof.Constraints.Extending
-import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
-public import Tamalean.Core.Proof.Sources.GraphSourcesSound
-import Tamalean.Core.Proof.Checker.RenameSound
-import Tamalean.Core.Proof.Sources.TraceFacts
+import Tamalean.Metatheory.Proof.Sources.SourceCasesSound
+import Tamalean.Metatheory.Proof.Checker.ExploitSound
+import Tamalean.Metatheory.Normalized.Origination
+import Tamalean.Metatheory.Proof.Constraints.ConstraintSound
+import Tamalean.Metatheory.Proof.Constraints.ExpandSound
+import Tamalean.Metatheory.Proof.Constraints.Extending
+import Tamalean.Metatheory.Proof.Invariants.KnowledgeInvariantSound
+public import Tamalean.Metatheory.Proof.Sources.GraphSourcesSound
+import Tamalean.Metatheory.Proof.Checker.RenameSound
+import Tamalean.Metatheory.Proof.Sources.TraceFacts
 public import Mathlib.Data.List.GetD
 
 /-!
@@ -42,14 +42,23 @@ are about is in `GraphSourceCases.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core Tamalean.Core.KnowledgeInvariant
+open Tamalean.Metatheory Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## Covering on the goal's names -/
+
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- **A graph source covers its goal on the goal's names**, over the valid traces `NR` keeps:
 where it gives the cases `cs` at the use `u` in a context that holds under `tv`, `iv`, with a
@@ -118,6 +127,14 @@ theorem GraphSource.extendsOn_of_goalCoversOn {registry : GRuleRegistry Sig}
     exact List.mem_append_left _ (mem_map_filter_of_mem_filter_map
       (List.mem_filter.mpr ⟨hx₁, hx₂.1⟩))
   · exact List.mem_append_right _ hx
+
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## The slots of a node's body and of its exploitation -/
 
@@ -426,4 +443,4 @@ theorem witnessCase_slot (registry : GRuleRegistry Sig) [RegistryCarrier registr
     · exact .inl rfl
     · exact .inr (.inl rfl)
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

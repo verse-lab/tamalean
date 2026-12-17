@@ -1,11 +1,11 @@
 module
 
-public import Tamalean.Theories.DHGroup.Factors
-public import Tamalean.Theories.DHGroup.MultRestricted
-import Tamalean.Core.Normalized.DestructorFreeSound
-public import Tamalean.Core.NonRedundant.Known
-import Tamalean.Core.Proof.Sources.Deduction
-import Tamalean.Theories.DHMonoid.NormalizeSpec
+public import Tamalean.Metatheory.Theories.DHGroup.Factors
+public import Tamalean.Metatheory.Theories.DHGroup.MultRestricted
+import Tamalean.Metatheory.Normalized.DestructorFreeSound
+public import Tamalean.Metatheory.NonRedundant.Known
+import Tamalean.Metatheory.Proof.Sources.Deduction
+import Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
 
 /-!
 # The factor invariant: the attacker knows the factors of every exposed product
@@ -54,11 +54,13 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.DHGroup
+namespace Tamalean.Metatheory.Theories.DHGroup
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
 open Tamalean.Spec.Theories.DHGroup
-open Tamalean.Core Tamalean.Core.Normalization
-open Tamalean.Theories.DHMonoid (expTop_one)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization
+open Tamalean.Metatheory.Theories.DHMonoid (expTop_one)
 
 variable {TSig : GTermSignature} [Destructors TSig]
   {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
@@ -798,4 +800,4 @@ theorem factor_invariant_at {registry : GRuleRegistry Sig} [RegistryCarrier regi
   obtain ⟨s, s', hpre, hst⟩ := hsteps.decompose hi
   exact ⟨s, hpre, h.conclusion hst (h.invariant hpre).1 (h.invariant hpre).2⟩
 
-end Tamalean.Theories.DHGroup
+end Tamalean.Metatheory.Theories.DHGroup

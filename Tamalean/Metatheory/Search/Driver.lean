@@ -43,9 +43,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -395,6 +396,16 @@ theorem decideOpen_toStep {X : StateSpec registry D} {S : SearchState Sig X.T}
           obtain ⟨r, cases⟩ := m
           rfl
 
+end StepModel
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+section StepModel
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D : CriteriaData Sig}
+
 /-- **The move of the simplification tiers at a state is today's**, where the state has the
 invariant of its specification. -/
 theorem StateSpec.simplification?_fst (X : StateSpec registry D) (S : SearchState Sig X.T)
@@ -402,6 +413,16 @@ theorem StateSpec.simplification?_fst (X : StateSpec registry D) (S : SearchStat
     (X.simplification? S).map (·.1) = simplificationMove? registry D S.ctx S.memo S.next := by
   rw [X.simplification?_eq S h]
   exact simplificationRound?_fst ..
+
+end StepModel
+end Tamalean.Engine.Refutation.Search
+
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
+open Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+section StepModel
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D : CriteriaData Sig}
 
 /-- **What the step finds at a state is the model's step** (`searchStep`), where the state has the
 invariant of its specification. -/
@@ -481,6 +502,16 @@ theorem mem_acceptedMoves_of_unifyMove {X : StateSpec registry D} {S : SearchSta
     (D : CriteriaData Sig) {T : Type}
     (S : SearchState Sig T) (m : Reduction Sig × List (Supply × Ctx Sig)) : Prop :=
   m ∈ acceptedMoves registry D S.ctx S.memo S.next ∨ RoundMove registry S.next S.ctx m
+
+end StepModel
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+section StepModel
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D : CriteriaData Sig}
 
 /-- **A step's tree, as the search's model reads it**, at the state `S` where it stands: every
 open case is a state with the invariant, whose decision model's step there
@@ -593,6 +624,16 @@ theorem Steps.Sound.applyInRound {X : StateSpec registry D} {S : SearchState Sig
     exact .closed (by simp [searchStep, contradiction?, hc'])
   · exact h
 
+end StepModel
+end Tamalean.Engine.Refutation.Search
+
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
+open Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+section StepModel
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D : CriteriaData Sig}
+
 /-- **The rest of a round, then `k`, is a tree of the model** at a state with the invariant, where
 `k` gives one at every state with it, whatever the step's own equations: each substitution it
 takes is the substitution tier's move for an equation of its context (`RoundMove`). -/
@@ -699,7 +740,7 @@ end StepModel
 /-! ## The leaves the search fails with -/
 
 /-- The leaf as `SearchReachable` records it: no flag that says why the search stopped there. -/
-@[expose] def _root_.Tamalean.Core.Refutation.Search.OpenLeaf.reset (l : OpenLeaf Sig) : OpenLeaf Sig :=
+@[expose] def _root_.Tamalean.Engine.Refutation.Search.OpenLeaf.reset (l : OpenLeaf Sig) : OpenLeaf Sig :=
   { l with fuelOut := false, unexplored := false }
 
 /-- **The search has a move at the leaf, which costs fuel** (`Memo.freeStep`): where the search
@@ -1127,10 +1168,24 @@ theorem searchStep_of_step {registry : GRuleRegistry Sig} [RegistryCarrier regis
 
 /-! ## The leaves the search fails with are its model's -/
 
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- The leaf at `next`, `ctx`, `memo` whose path is `pre`, with no flag set. -/
 abbrev OpenLeaf.at (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig) (pre : List (PathStep Sig)) :
     OpenLeaf Sig :=
   { next, ctx, memo, fuelOut := false, path := pre }
+
+end Tamalean.Engine.Refutation.Search
+
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
+open Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The case of a move whose tree the search walks, at the index of a tree. -/
 theorem case_of_sub {α β : Type} {cases : List α} {subs : List β}
@@ -1784,8 +1839,13 @@ answer, plan or leaves (`goUntil_erase`, `goUntil_start`).  The search `certify`
 leaf's index (`StateSpec.indexed`, `synthPlanUntil`), and so answers what the search over today's
 state answers (`goUntil_indexed`). -/
 
-section Refines
+end Tamalean.Metatheory.Refutation.Search
 
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+section Refines
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D : CriteriaData Sig}
 
 /-- **The state with the fields of `X` dropped**: a state of today's search. -/
@@ -1821,6 +1881,16 @@ theorem Steps.Rel.bind {σ τ σ' τ' : Type} {R : σ → τ → Prop} {Q : σ' 
       obtain ⟨v', hv', rfl⟩ := Option.map_eq_some_iff.mp hu'
       exact ih i v v' hv hv'
 
+end Refines
+end Tamalean.Engine.Refutation.Search
+
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
+open Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+section Refines
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D : CriteriaData Sig}
+
 /-- **A state of `X` and today's state it refines**, with a value each: the same value, the same
 state but for the fields, and the invariant. -/
 @[expose] def Refines (X : StateSpec registry D) {α : Type} (p : α × SearchState Sig X.T)
@@ -1833,10 +1903,30 @@ refines, give related trees. -/
     (k' : Red Sig (StateSpec.none registry D).T α) : Prop :=
   ∀ S, X.Inv S → Steps.Rel (Refines X) (k S) (k' (X.toNone S))
 
+end Refines
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+section Refines
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D : CriteriaData Sig}
+
 /-- **Every update keeps the invariant of `X`**, whatever the move and the bookkeeping. -/
 @[expose] def StateSpec.KeepsInv (X : StateSpec registry D) : Prop :=
   ∀ (S : SearchState Sig X.T) (r : Reduction Sig) (memo : Memo Sig) (c : Supply × Ctx Sig)
     (memo' : Memo Sig), X.Inv S → X.Inv ⟨c.1, c.2, memo', X.update S r memo c⟩
+
+end Refines
+end Tamalean.Engine.Refutation.Search
+
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
+open Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+section Refines
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D : CriteriaData Sig}
 
 variable (X : StateSpec registry D) (hX : X.KeepsInv)
 include hX
@@ -2235,4 +2325,4 @@ theorem synthPlanUntil_firstLeafStop (registry : GRuleRegistry Sig) [RegistryCar
       simp only [firstTaken_firstLeafStop]
       cases ls.find? (!·.fuelOut) <;> rfl
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

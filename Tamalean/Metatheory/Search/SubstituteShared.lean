@@ -1,8 +1,8 @@
 module
 
 public import Tamalean.Engine.Search.RefutationSearch
-import Tamalean.Core.Proof.Checker.SubstituteSound
-import Tamalean.Core.Normalized.NodeNormalSound
+import Tamalean.Metatheory.Proof.Checker.SubstituteSound
+import Tamalean.Metatheory.Normalized.NodeNormalSound
 
 /-!
 # The substitution in one pass is the checker's
@@ -32,9 +32,11 @@ search takes the moves it took and the statements about them carry over by rewri
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -625,4 +627,4 @@ theorem substituteCase?_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier 
             rfl
       · simp [hb]
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

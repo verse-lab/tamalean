@@ -1,11 +1,11 @@
 module
 
-public import Tamalean.Theories.ExpRing.NormalForm
-import Tamalean.Theories.ExpRing.Polynomial
+public import Tamalean.Metatheory.Theories.ExpRing.NormalForm
+import Tamalean.Metatheory.Theories.ExpRing.Polynomial
 
 public section
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Spec
 
 /-!
@@ -23,10 +23,11 @@ own normal forms meet the ring's product (the tower law).
 `Polynomial.lean` is imported privately, as everywhere: its notation must not reach the models.
 -/
 
-namespace Tamalean.Theories.ExpRing
+namespace Tamalean.Metatheory.Theories.ExpRing
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.ExpRing
 
 open Tamalean.Spec.Theories.DHModule.ExpRing
-open Tamalean.Core.Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature} {S : Symbols TSig} {nm : NormConstructor TSig}
 
@@ -70,4 +71,4 @@ theorem rmul_ne_zero {a b : GTerm TSig} (ha : IsPoly S nm a) (hb : IsPoly S nm b
     (ha0 : a ≠ .func S.zero []) (hb0 : b ≠ .func S.zero []) : rmul S a b ≠ .func S.zero [] :=
   fun h => (rmul_eq_zero ha hb h).elim ha0 hb0
 
-end Tamalean.Theories.ExpRing
+end Tamalean.Metatheory.Theories.ExpRing

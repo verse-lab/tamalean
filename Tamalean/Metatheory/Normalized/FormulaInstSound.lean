@@ -1,8 +1,8 @@
 module
 
 public import Tamalean.Engine.Normalized.FormulaInst
-public import Tamalean.Core.Normalized.TraceFormula
-import Tamalean.Core.Normalized.DestructorFreeSound
+public import Tamalean.Metatheory.Normalized.TraceFormula
+import Tamalean.Metatheory.Normalized.DestructorFreeSound
 
 /-!
 # Instantiating formulas: the proofs
@@ -15,7 +15,8 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -30,6 +31,12 @@ theorem normTerm_set_comm (T : GTheory Sig) (tv : Sig.TermValuation)
   split
   · exact T.normTerm_idempotent t
   · rfl
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem FormulaAtom.evalT_normalizeTv (T : GTheory Sig) (dt : GDetailedTrace Sig)
     (tv : Sig.TermValuation) (iv : TimeValuation) (a : FormulaAtom Sig) :
@@ -416,6 +423,12 @@ theorem NNFFormula.exists_disjunct (T : GTheory Sig) (dt : GDetailedTrace Sig)
   | tt | ff | atom _ _ | and _ _ | allM _ _ _ | exM _ _ _ | allT _ _ | exT _ _ =>
       intro h; exact ⟨_, by simp [disjuncts], h⟩
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 theorem orList_evalT (T : GTheory Sig) (dt : GDetailedTrace Sig)
     (tv : Sig.TermValuation) (iv : TimeValuation) :
     ∀ ds : List (NNFFormula Sig), (∃ d ∈ ds, d.evalT T dt tv iv) → (orList ds).evalT T dt tv iv
@@ -428,6 +441,12 @@ theorem orList_evalT (T : GTheory Sig) (dt : GDetailedTrace Sig)
       · exact .inr (orList_evalT T dt tv iv (e :: ds) ⟨d', hd, h⟩)
 
 /-! ## Renaming by injective maps -/
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem FormulaAtom.evalT_mapVars (T : GTheory Sig) (dt : GDetailedTrace Sig)
     (f : TermMetaId → TermMetaId) (g : TimeMetaId → TimeMetaId)
@@ -445,11 +464,11 @@ theorem FormulaAtom.evalT_mapVars (T : GTheory Sig) (dt : GDetailedTrace Sig)
         GTermPattern.eval_metaVar]
       rfl
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem TermValuation.set_comp {f : TermMetaId → TermMetaId} (hf : Function.Injective f)
@@ -474,8 +493,8 @@ theorem TimeValuation.set_comp {g : TimeMetaId → TimeMetaId} (hg : Function.In
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
-
+namespace Tamalean.Engine
+open Tamalean.Metatheory
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Renaming by injective maps** changes a formula's meaning only through the valuations. -/
@@ -509,4 +528,4 @@ theorem NNFFormula.evalT_mapVars (T : GTheory Sig) (dt : GDetailedTrace Sig)
       refine exists_congr fun k => ?_
       rw [evalT_mapVars T dt hf hg body, TimeValuation.set_comp hg]
 
-end Tamalean.Core
+end Tamalean.Engine

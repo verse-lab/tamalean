@@ -1,16 +1,16 @@
 module
 
-public import Tamalean.Core
-public import Tamalean.Theories.DHGroup
-public import Tamalean.Theories.Xor
+public import Tamalean.Metatheory
+public import Tamalean.Metatheory.Theories.DHGroup
+public import Tamalean.Metatheory.Theories.Xor
 public import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Core
-meta import Tamalean.Theories.DHGroup
-meta import Tamalean.Theories.Xor
+meta import Tamalean.Metatheory
+meta import Tamalean.Metatheory.Theories.DHGroup
+meta import Tamalean.Metatheory.Theories.Xor
 meta import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Theories
-meta import Tamalean.Theories
-import Tamalean.Core.Proof.Constraints.GroupConflictSound
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
+import Tamalean.Metatheory.Proof.Constraints.GroupConflictSound
 
 /-!
 # Group terms against atoms
@@ -43,7 +43,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Search.GroupConflict
 
-open Tamalean.Core.Frontend
+open Tamalean.Engine.Frontend
 
 tamarin_theory Hashed
 
@@ -63,8 +63,9 @@ rule Send:
 
 end
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
 
 /-- What the leaf test closed before it read the degrees: the checker's closer and the sort
 conflict. -/
@@ -189,15 +190,15 @@ end Xor
 /-! The degree laws, for every carrier of the Diffie–Hellman group and every carrier with xor. -/
 
 /--
-info: 'Tamalean.Theories.DHGroup.DHCarrier.degreeLaw' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Theories.DHGroup.DHCarrier.degreeLaw' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Theories.DHGroup.DHCarrier.degreeLaw
+#print axioms Tamalean.Metatheory.Theories.DHGroup.DHCarrier.degreeLaw
 
 /--
-info: 'Tamalean.Theories.Xor.XorCarrier.degreeLaw' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Theories.Xor.XorCarrier.degreeLaw' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Theories.Xor.XorCarrier.degreeLaw
+#print axioms Tamalean.Metatheory.Theories.Xor.XorCarrier.degreeLaw
 
 end Tamalean.Test.Search.GroupConflict

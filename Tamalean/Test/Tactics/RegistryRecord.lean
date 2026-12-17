@@ -1,13 +1,13 @@
 module
 
-public import Tamalean.Core
-public import Tamalean.Theories.DHGroup
+public import Tamalean.Metatheory
+public import Tamalean.Metatheory.Theories.DHGroup
 public import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Core
-meta import Tamalean.Theories.DHGroup
+meta import Tamalean.Metatheory
+meta import Tamalean.Metatheory.Theories.DHGroup
 meta import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # The record of a registry
@@ -36,7 +36,7 @@ tamarin_theory_file "../Spthy/spthy/two_fresh.spthy"
 tamarin_theory_file "../Spthy/spthy/dh_exponent.spthy"
 
 open Lean Meta Elab Command
-open Tamalean.Core Tamalean.Core.Refutation.Interactive
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Refutation.Interactive
 
 /-- The record of the registry `e` in one line: the number of entries of each of its tables, and
 whether each table is, by the kernel, the list of the recorded entries; or that it has none. -/
@@ -98,11 +98,11 @@ criteria, in the same order. -/
 #guard_msgs in
 #eval show MetaM Unit from do
   let reg := mkConst ``DHExponent.registry
-  let sig := (← Tamalean.Core.Refutation.Checker.registrySigInst reg).1
+  let sig := (← Tamalean.Engine.Refutation.Checker.registrySigInst reg).1
   let some r ← registryRecord? reg | throwError "no record"
-  let some R ← Tamalean.Core.Refutation.Checker.modelCriteria? reg | throwError "no criteria"
-  let (tfacts, attrs, groupAttrs) ← Tamalean.Core.Refutation.Leaf.theoryFacts sig reg
-  let facts := (← Tamalean.Core.Refutation.Leaf.registryFacts sig reg (some R)) ++ tfacts
+  let some R ← Tamalean.Engine.Refutation.Checker.modelCriteria? reg | throwError "no criteria"
+  let (tfacts, attrs, groupAttrs) ← Tamalean.Engine.Refutation.Leaf.theoryFacts sig reg
+  let facts := (← Tamalean.Engine.Refutation.Leaf.registryFacts sig reg (some R)) ++ tfacts
   let same := r.factsKey == (← factsKey reg R) && r.attrs == attrs && r.groupAttrs == groupAttrs &&
     r.facts.size == facts.size &&
     (r.facts.zip facts).all fun ((n, ty, _), (n', ty', _)) => n == n' && ty == ty'
@@ -114,7 +114,7 @@ empty, so that the leaves compute their facts from the instance in scope. -/
 
 section
 local instance (priority := high) noLemmaSet :
-    Tamalean.Core.Refutation.Leaf.LeafTheory DHExponent.registry where
+    Tamalean.Metatheory.Refutation.Leaf.LeafTheory DHExponent.registry where
   fact := True
   proof := trivial
   attrs := []
@@ -123,7 +123,7 @@ local instance (priority := high) noLemmaSet :
 #guard_msgs in
 #eval show MetaM Unit from do
   let reg := mkConst ``DHExponent.registry
-  let some R ← Tamalean.Core.Refutation.Checker.modelCriteria? reg | throwError "no criteria"
+  let some R ← Tamalean.Engine.Refutation.Checker.modelCriteria? reg | throwError "no criteria"
   let cache ← leafCacheFor reg (some R)
   logInfo m!"the leaves start with the record's facts: {(← cache.facts.get).isSome}"
 end
@@ -132,7 +132,7 @@ end
 #guard_msgs in
 #eval show MetaM Unit from do
   let reg := mkConst ``DHExponent.registry
-  let some R ← Tamalean.Core.Refutation.Checker.modelCriteria? reg | throwError "no criteria"
+  let some R ← Tamalean.Engine.Refutation.Checker.modelCriteria? reg | throwError "no criteria"
   let cache ← leafCacheFor reg (some R)
   logInfo m!"the leaves start with the record's facts: {(← cache.facts.get).isSome}"
 

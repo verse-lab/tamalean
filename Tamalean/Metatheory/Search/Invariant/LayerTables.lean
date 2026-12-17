@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Core.Search.Invariant.Pieces
-public import Tamalean.Core.Theory.TableArgs
-public import Tamalean.Core.Theory.DestructorLayerSound
-import Tamalean.Core.Proof.Constraints.IrreducibleSound
+public import Tamalean.Metatheory.Search.Invariant.Pieces
+public import Tamalean.Metatheory.Theory.TableArgs
+public import Tamalean.Metatheory.Theory.DestructorLayerSound
+import Tamalean.Metatheory.Proof.Constraints.IrreducibleSound
 
 /-!
 # The argument patterns of a model's tables of variants, by construction
@@ -34,9 +34,11 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -182,4 +184,4 @@ theorem TablesArgsNormal.withDestructors {registry : GRuleRegistry Sig} [Registr
       simp only [hne, Bool.false_eq_true, ↓reduceIte]
       rfl
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

@@ -31,9 +31,9 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Graph
+namespace Tamalean.Engine.Refutation.Graph
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature}
 
@@ -483,4 +483,4 @@ def renderStep (ctx : Ctx Sig) : Reduction Sig × List (Supply × Ctx Sig) → S
       let (t, d) := stepText .plain ctx r
       (t, d ++ branchSuffix cs)
 
-end Tamalean.Core.Refutation.Graph
+end Tamalean.Engine.Refutation.Graph

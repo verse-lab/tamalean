@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Core.Theory.DestructorLayerSound
+public import Tamalean.Metatheory.Theory.DestructorLayerSound
 
 /-!
 # Root heads: when normalization never brings an argument-wise head to the root
@@ -38,10 +38,9 @@ Diffie-Hellman and xor fail it, as they should: `(<a, b>^x)^(x⁻¹) = <a, b>` a
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
-
-open Normalization
-
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The carrier brings no argument-wise head to the root**: normalizing an application of a
@@ -58,12 +57,26 @@ theorem GTheory.keepsArgwiseRoots_of_constructorStructural (T : GTheory Sig)
   rw [(T.constructorStructural_sound h).2.2 g hg vs] at heq
   injection heq
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- An application whose top shape is `g`'s is an application of `g`. -/
 private theorem head_of_topShape {t : Sig.GTerm} {g f : Sig.FunSym} {n : Nat}
     {bs : List Sig.GTerm} (hs : Spine.topShape t = some (g, n)) (ht : t = .func f bs) : g = f := by
   subst ht
   simp only [Spine.topShape, Option.some.injEq, Prod.mk.injEq] at hs
   exact hs.1.symm
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Every constructor of the signature is argument-wise or shape-safe** under `R`: decided
 once per model. -/
@@ -143,4 +156,4 @@ theorem RTheory.withDestructors_keepsArgwiseRoots (R : RTheory Sig.toGTermSignat
             rw [hrhs] at this
             cases this
 
-end Tamalean.Core
+end Tamalean.Engine

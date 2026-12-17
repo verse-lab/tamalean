@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Core.Normalized.Semantics
+public import Tamalean.Metatheory.Normalized.Semantics
 
 /-!
 # Checking a concrete trace by evaluation
@@ -27,7 +27,8 @@ A replay does not establish fresh-name uniqueness (`GDetailedTrace.FreshUnique`)
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -39,6 +40,12 @@ theorem GSteps.cons {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   induction hs with
   | refl => simpa using GSteps.ext (.refl s₀) h
   | ext _ hlast ih => rw [← List.cons_append]; exact .ext ih hlast
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace GRuleRegistry
 
@@ -120,4 +127,4 @@ theorem replay_traces {steps : List (GLawfulProtocolRule Sig × Sig.TermValuatio
 
 end GRuleRegistry
 
-end Tamalean.Core
+end Tamalean.Engine

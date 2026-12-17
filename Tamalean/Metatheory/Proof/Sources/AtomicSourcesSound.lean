@@ -1,12 +1,12 @@
 module
 
 public import Tamalean.Engine.Proof.Sources.AtomicSources
-import Tamalean.Core.Normalized.StandardRegistrySound
-import Tamalean.Core.Proof.Sources.TraceFacts
-public import Tamalean.Core.Normalized.FreshnessSound
-import Tamalean.Core.Proof.Sources.Deduction
-public import Tamalean.Core.Normalized.ConstraintLanguageSound
-import Tamalean.Core.Normalized.NodeSound
+import Tamalean.Metatheory.Normalized.StandardRegistrySound
+import Tamalean.Metatheory.Proof.Sources.TraceFacts
+public import Tamalean.Metatheory.Normalized.FreshnessSound
+import Tamalean.Metatheory.Proof.Sources.Deduction
+public import Tamalean.Metatheory.Normalized.ConstraintLanguageSound
+import Tamalean.Metatheory.Normalized.NodeSound
 
 /-!
 # The context guard of an honest fresh name: the proofs
@@ -19,9 +19,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.AtomicSources
+namespace Tamalean.Metatheory.AtomicSources
+open Tamalean.Engine Tamalean.Engine.AtomicSources
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
@@ -88,4 +89,4 @@ theorem honestFreshUse_of_slot {registry : GRuleRegistry Sig} [RegistryCarrier r
   rw [hruleEq]
   exact ne_genFresh_of_isGenFreshRule_false hgf
 
-end Tamalean.Core.AtomicSources
+end Tamalean.Metatheory.AtomicSources

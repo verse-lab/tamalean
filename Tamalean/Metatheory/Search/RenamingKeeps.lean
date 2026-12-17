@@ -1,10 +1,10 @@
 module
 
-public import Tamalean.Core.Search.Genericity
-public import Tamalean.Core.Theory.NamesKept
+public import Tamalean.Metatheory.Search.Genericity
+public import Tamalean.Metatheory.Theory.NamesKept
 public import Tamalean.Engine.Proof.Constraints.SortedClash
-import Tamalean.Core.Theory.DestructorMatchSound
-import Tamalean.Core.Theory.RTheorySound
+import Tamalean.Metatheory.Theory.DestructorMatchSound
+import Tamalean.Metatheory.Theory.RTheorySound
 
 /-!
 # Renaming keeps a normal application: the law, and where a rewrite theory has it
@@ -58,9 +58,11 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Normalization
+namespace Tamalean.Metatheory.Normalization
+open Tamalean.Engine Tamalean.Engine.Normalization
 
-open Tamalean.Core.Refutation.SolvedForm (termConsts termConsts_func)
+open Tamalean.Engine.Refutation.SolvedForm (termConsts)
+open Tamalean.Metatheory.Refutation.SolvedForm (termConsts_func)
 
 variable {TSig : GTermSignature} [Destructors TSig]
 
@@ -163,8 +165,14 @@ theorem mem_termConsts_iff {c : String} :
 
 /-! ## A faithful normalizer for equations that mention no name -/
 
-section Faithful
+end Tamalean.Metatheory.Normalization
 
+namespace Tamalean.Engine.Normalization
+open Tamalean.Metatheory Tamalean.Metatheory.Normalization
+open Tamalean.Engine.Refutation.SolvedForm (termConsts)
+open Tamalean.Metatheory.Refutation.SolvedForm (termConsts_func)
+variable {TSig : GTermSignature} [Destructors TSig]
+section Faithful
 variable {E : Equations TSig} {N : GTerm TSig → GTerm TSig}
 
 /-- **Equal normal forms stay equal under every renaming of atoms**, for a faithful normalizer of
@@ -201,13 +209,14 @@ theorem IsNormalizingFor.renamed_inj (h : IsNormalizingFor E N) (hE : E.nameFree
   rwa [unrename_substFresh hinj hatom s hs, unrename_substFresh hinj hatom t ht] at this
 
 end Faithful
+end Tamalean.Engine.Normalization
 
-end Tamalean.Core.Normalization
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-namespace Tamalean.Core
-
-open Normalization
-open Tamalean.Core.Refutation.SolvedForm (termConsts termConsts_func)
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Engine.Refutation.SolvedForm (termConsts)
+open Tamalean.Metatheory.Refutation.SolvedForm (termConsts_func)
 
 variable {TSig : GTermSignature} [Destructors TSig]
 
@@ -342,6 +351,20 @@ theorem destrNorm_substFresh (σ : Nat → GTerm TSig) (u : GTerm TSig) :
   RTheory.rNorm_freshSubstStable (RTheory.withDestructors R D hc hd) σ _ _
     (RTheory.rNorm_idempotent (RTheory.withDestructors R D hc hd) u).symm
 
+end Layer
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Engine.Refutation.SolvedForm (termConsts)
+open Tamalean.Metatheory.Refutation.SolvedForm (termConsts_func)
+variable {TSig : GTermSignature} [Destructors TSig]
+section Layer
+variable (R : RTheory TSig) (D : DestructorRules TSig) (hc : R.Composable)
+  (hd : D.DisjointFrom R)
+include hc hd
+
 /-- **At the head of a rule of the layer, renaming keeps a normal application**
 (`Normalization.RenamingKeeps` with the identity), over every composable rewrite theory with the
 layer of a model's equations, which mention no name, and none of whose ground right-hand sides is
@@ -377,11 +400,26 @@ theorem RTheory.withDestructors_renamingKeeps_rule
     hfix
 
 end Layer
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Engine.Refutation.SolvedForm (termConsts)
+open Tamalean.Metatheory.Refutation.SolvedForm (termConsts_func)
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-! ## The carrier's law at the heads of its tables -/
 
-section Carrier
+end Tamalean.Metatheory
 
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Engine.Refutation.SolvedForm (termConsts)
+open Tamalean.Metatheory.Refutation.SolvedForm (termConsts_func)
+variable {TSig : GTermSignature} [Destructors TSig]
+section Carrier
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The carrier keeps a normal application under renaming at the head of every normal-form
@@ -401,6 +439,17 @@ theorem GTheory.TableHeadsKept.of_nil {T : GTheory Sig} (h : T.variants = []) :
   rw [h] at hV
   cases hV
 
+end Carrier
+end Tamalean.Engine
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Engine.Refutation.SolvedForm (termConsts)
+open Tamalean.Metatheory.Refutation.SolvedForm (termConsts_func)
+variable {TSig : GTermSignature} [Destructors TSig]
+section Carrier
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable (R : RTheory Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
   (hc : R.Composable) (hd : D.DisjointFrom R)
 
@@ -504,12 +553,20 @@ theorem RTheory.withDestructors_tableHeadsKept_of_nil
     cases hV
 
 end Carrier
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Engine.Refutation.SolvedForm (termConsts)
+open Tamalean.Metatheory.Refutation.SolvedForm (termConsts_func)
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-! ## A constraint at a head where the law holds -/
 
 section Heads
 
-open Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -517,7 +574,7 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 application under renaming** (`Normalization.RenamingKeeps`): with the identity for
 `irreducible`, with the canonical arrangement of AC factors for `irreducibleAC`.  A normal-form
 condition on a name or a metavariable is none; every other constraint is one. -/
-@[expose] def _root_.Tamalean.Core.Refutation.Checker.Constraint.HeadKept (T : GTheory Sig) :
+@[expose] def _root_.Tamalean.Engine.Refutation.Checker.Constraint.HeadKept (T : GTheory Sig) :
     Constraint Sig → Prop
   | .irreducible (.func f _) => Normalization.RenamingKeeps T.normTerm id f
   | .irreducibleAC (.func f _) => Normalization.RenamingKeeps T.normTerm T.acCanon f
@@ -528,7 +585,7 @@ condition on a name or a metavariable is none; every other constraint is one. -/
 `irreducible (f(…))`, `true` and `f` for `irreducibleAC (f(…))`; none for every other
 constraint.  Whether a condition is at a head where the law holds (`Constraint.HeadKept`) reads
 only these. -/
-@[expose] def _root_.Tamalean.Core.Refutation.Checker.Constraint.normalHead? :
+@[expose] def _root_.Tamalean.Engine.Refutation.Checker.Constraint.normalHead? :
     Constraint Sig → Option (Bool × Sig.FunSym)
   | .irreducible (.func f _) => some (false, f)
   | .irreducibleAC (.func f _) => some (true, f)
@@ -536,7 +593,7 @@ only these. -/
 
 /-- **The kinds and heads of a context's normal-form conditions on applications**
 (`Constraint.normalHead?`). -/
-@[expose] def _root_.Tamalean.Core.Refutation.Checker.Ctx.normalHeads (ctx : Ctx Sig) :
+@[expose] def _root_.Tamalean.Engine.Refutation.Checker.Ctx.normalHeads (ctx : Ctx Sig) :
     List (Bool × Sig.FunSym) :=
   ctx.filterMap Constraint.normalHead?
 
@@ -544,7 +601,7 @@ only these. -/
 condition, a normal-form condition at a head where the carrier keeps a normal application under
 renaming (`Constraint.HeadKept`), or one whose kind and head are among `H`
 (`Constraint.normalHead?`).  With no heads, the law (`Search.Constraint.HeadKeptOr.nil`). -/
-@[expose] def _root_.Tamalean.Core.Refutation.Checker.Constraint.HeadKeptOr (T : GTheory Sig)
+@[expose] def _root_.Tamalean.Engine.Refutation.Checker.Constraint.HeadKeptOr (T : GTheory Sig)
     (H : List (Bool × Sig.FunSym)) (c : Constraint Sig) : Prop :=
   c.HeadKept T ∨ ∃ h ∈ H, c.normalHead? = some h
 
@@ -558,11 +615,11 @@ whatever the carrier.  The scope asks it of every graph source it admits, over a
 certificate's laws (`GraphSource.KeepsInvariant.headsKept`,
 `GraphSource.PremiseKeepsInvariant.headsKept`); an entry of a source table has it by its
 certificate (`Search.SourceEntry.headsKept_of_checks`). -/
-@[expose] def _root_.Tamalean.Core.Refutation.Checker.GraphSource.HeadsKept (T : GTheory Sig)
+@[expose] def _root_.Tamalean.Engine.Refutation.Checker.GraphSource.HeadsKept (T : GTheory Sig)
     (g : GraphSource Sig) : Prop :=
   ∀ u ctx cs, g.cases u ctx = some cs → ∀ leaf ∈ cs, ∀ c ∈ leaf,
     c.HeadKeptOr T g.goal.normalHeads
 
 end Heads
 
-end Tamalean.Core
+end Tamalean.Metatheory

@@ -26,7 +26,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Redundancy.NonRedundantWitness
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Core.Witness
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker Tamalean.Metatheory.Witness Tamalean.Engine.Witness
 open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
 open Tamalean.Examples.Minimal.ExampleTraces.HappyPath
 

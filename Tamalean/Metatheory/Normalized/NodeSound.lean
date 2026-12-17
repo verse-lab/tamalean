@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core.Normalized.ConstraintLanguageSound
-public import Tamalean.Core.Normalized.RegistrySound
-import Tamalean.Core.Normalized.Origination
+public import Tamalean.Metatheory.Normalized.ConstraintLanguageSound
+public import Tamalean.Metatheory.Normalized.RegistrySound
+import Tamalean.Metatheory.Normalized.Origination
 
 /-!
 # Nodes: the substitution lemma, node uniqueness, and the expansion
@@ -33,9 +33,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
@@ -96,6 +97,14 @@ theorem GActionPattern.evalT_congr_normal (T : GTheory Sig) {ρ₁ ρ₂ : Sig.T
 
 /-! ## The substitution lemma -/
 
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 namespace Node
 
 /-- A parameter is below the rule's ceiling (`Node.paramCeil`). -/
@@ -147,6 +156,14 @@ theorem mem_params_of_side {n : Node Sig} {c : GTermCondition Sig.toGTermSignatu
                    exact Or.inr ⟨c, hc, hx⟩)
 
 end Node
+
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- **The substitution lemma**, for a term: when the valuation `ρ` agrees with the node's instance
 at every parameter of its rule, up to the normalizer, a pattern of the rule, substituted by the
@@ -256,6 +273,14 @@ theorem node_unique {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   rw [← ha₁ x hx, ha₂ x (hr ▸ hx)]
 
 /-! ## The facts of a node's step -/
+
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- **A conclusion of a node is one of its step**: the conclusion of the node's rule, under the
 node's instance, whatever the rule.  Tamarin reads a node's conclusions off its rule instance. -/
@@ -372,6 +397,14 @@ theorem Ctx.expand_eq_flatMap {ctx : Ctx Sig} (h : ctx.any Constraint.isNode = t
   unfold Ctx.expand
   simp only [h, ↓reduceIte]
 
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-- **An edge orders its two steps.** -/
 theorem edge_lt {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {dt : GDetailedTrace Sig} {tv : Sig.TermValuation}
@@ -388,6 +421,14 @@ theorem chain_lt {registry : GRuleRegistry Sig} [RegistryCarrier registry] {dt :
     (Constraint.ltIdx s t : Constraint Sig).holds registry dt tv iv π := by
   simpa [Constraint.ltIdx, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] using
     DeconPath.lt h
+
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- **A realized context realizes its expansion**, under the same valuations: the ordering of
 every edge and every chain holds (`edge_lt`, `chain_lt`), and the expansion drops the nodes. -/
@@ -418,6 +459,14 @@ theorem Ctx.expand_holds {registry : GRuleRegistry Sig} [RegistryCarrier registr
       rw [List.mem_singleton.mp hc]
       exact henv _ hd
 
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-- A realized context has its expansion realized. -/
 theorem CtxRealized.expand {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {dt : GDetailedTrace Sig}
@@ -425,6 +474,14 @@ theorem CtxRealized.expand {registry : GRuleRegistry Sig} [RegistryCarrier regis
     CtxRealized registry dt ctx.expand :=
   let ⟨tv, iv, π, hπ, henv⟩ := h
   ⟨tv, iv, π, hπ, Ctx.expand_holds henv⟩
+
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- The expansion of a context without nodes is the context. -/
 theorem Ctx.expand_eq_self {ctx : Ctx Sig} (h : ∀ c ∈ ctx, c.isNode = false) :
@@ -437,4 +494,4 @@ theorem Ctx.expand_eq_self {ctx : Ctx Sig} (h : ∀ c ∈ ctx, c.isNode = false)
     cases hcn
   · rfl
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

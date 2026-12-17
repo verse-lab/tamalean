@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Core.Textbook.Simulation
-public import Tamalean.Core.Normalized.UnionDeconstruction
-import Tamalean.Core.NonRedundant.TraceSurgery
-import Tamalean.Core.Normalized.FreshnessSound
+public import Tamalean.Metatheory.Textbook.Simulation
+public import Tamalean.Metatheory.Normalized.UnionDeconstruction
+import Tamalean.Metatheory.NonRedundant.TraceSurgery
+import Tamalean.Metatheory.Normalized.FreshnessSound
 
 /-!
 # Taking a union apart, against the split attacker with destructor constructions
@@ -43,9 +43,12 @@ split attacker has its union deconstruction at each of them.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization DeconstructionFirst DestructorConstructions
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+  Tamalean.Metatheory.DeconstructionFirst Tamalean.Engine.DeconstructionFirst
+  Tamalean.Metatheory.DestructorConstructions
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -875,4 +878,4 @@ theorem simulate_textbook_of_laws {registry : GRuleRegistry Sig} [RegistryCarrie
 
 end TextbookAttacker
 
-end Tamalean.Core
+end Tamalean.Metatheory

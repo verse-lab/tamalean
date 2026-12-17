@@ -1,15 +1,15 @@
 module
 
-public import Tamalean.Core.Proof.Constraints.ClashCloserSound
-public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
-import Tamalean.Core.Theory.DestructorMatchSound
+public import Tamalean.Metatheory.Proof.Constraints.ClashCloserSound
+public import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
+import Tamalean.Metatheory.Theory.DestructorMatchSound
 import Tamalean.Engine.Proof.Matching.MatchSound
-import Tamalean.Core
+import Tamalean.Metatheory
 
 /-!
 # The theory-aware clash closer, on a one-symbol signature
 
-The evidence for `Tamalean/Core/Proof/Constraints/ClashCloserSound.lean`: on one binary symbol, the
+The evidence for `Tamalean/Metatheory/Proof/Constraints/ClashCloserSound.lean`: on one binary symbol, the
 clash closer follows the registry's theory rather than the syntax, alone and through `checkCloserT`
 and `checkPlan`.
 -/
@@ -20,7 +20,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Checker.ClashCloser
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 /-! ## Evidence: the closer reads the *theory*, not the syntax
 

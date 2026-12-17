@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core.Textbook.DestructorConstructions.Registry
-public import Tamalean.Core.Normalized.ModuloTheorySound
+public import Tamalean.Metatheory.Textbook.DestructorConstructions.Registry
+public import Tamalean.Metatheory.Normalized.ModuloTheorySound
 public import Tamalean.Spec.Model.Attacker
 
 /-!
@@ -85,7 +85,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 /-- **A fact of the attacker's knowledge**: `KU` or `KD`, and the textbook attacker's `K`. -/
 def GFact.isKnowledge {Sig : GProtocolSignature} : GFact Sig → Bool
@@ -94,7 +94,8 @@ def GFact.isKnowledge {Sig : GProtocolSignature} : GFact Sig → Bool
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 namespace TextbookAttacker
 
@@ -263,6 +264,11 @@ end TextbookAttacker
 
 /-! ## The textbook registry -/
 
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+
 namespace GRuleRegistry
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
@@ -331,6 +337,11 @@ theorem protocol_mem_textbook {lr : GLawfulProtocolRule Sig} (h : lr ∈ registr
 
 end GRuleRegistry
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+
 /-! ## The equations the textbook registry's statements are about -/
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
@@ -341,6 +352,12 @@ instance (registry : GRuleRegistry Sig) [M : ModuloTheory registry] :
   equations := M.equations
   unions := M.unions
 
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **The textbook registry's normalizer is the registry's.** -/
 instance GRuleRegistry.textbookCarrier (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [ModuloTheory registry] : RegistryCarrier registry.textbook :=
@@ -350,12 +367,24 @@ instance GRuleRegistry.textbookCarrier (registry : GRuleRegistry Sig) [RegistryC
     [RegistryCarrier registry] [ModuloTheory registry] :
     registry.textbook.theory = registry.theory := rfl
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **The textbook registry's normalizer decides its equations**, as the registry's does. -/
 instance (registry : GRuleRegistry Sig) [RegistryCarrier registry] [ModuloTheory registry]
     [F : LawfulCarrier registry] : LawfulCarrier registry.textbook where
   normalizing := F.normalizing
   fresh_fixed := F.fresh_fixed
   const_fixed := F.const_fixed
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 @[simp] theorem ModuloTheory.equations_textbook (registry : GRuleRegistry Sig)
     [ModuloTheory registry] :
@@ -379,4 +408,4 @@ theorem ModuloTheory.arity_of_mem_unionSymbols {registry : GRuleRegistry Sig}
   obtain ⟨S, -, rfl⟩ := ModuloTheory.mem_unionSymbols.mp hu
   simpa using S.arities
 
-end Tamalean.Core
+end Tamalean.Engine

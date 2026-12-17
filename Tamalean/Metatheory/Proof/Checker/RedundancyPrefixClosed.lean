@@ -1,11 +1,11 @@
 module
 
-public import Tamalean.Core.NonRedundant.Prefixes
-public import Tamalean.Core.Proof.Checker.RedundancyBuiltin
-public import Tamalean.Core.Proof.Checker.RedundancyCommutativeSound
-public import Tamalean.Core.Proof.Checker.RedundancyUnion
-public import Tamalean.Core.Proof.Checker.RedundancyDeductionCriteria
-public import Tamalean.Core.Proof.Checker.RedundancyForbidden
+public import Tamalean.Metatheory.NonRedundant.Prefixes
+public import Tamalean.Metatheory.Proof.Checker.RedundancyBuiltin
+public import Tamalean.Metatheory.Proof.Checker.RedundancyCommutativeSound
+public import Tamalean.Metatheory.Proof.Checker.RedundancyUnion
+public import Tamalean.Metatheory.Proof.Checker.RedundancyDeductionCriteria
+public import Tamalean.Metatheory.Proof.Checker.RedundancyForbidden
 
 /-!
 # The built-in criteria keep the prefixes of the traces they keep
@@ -26,7 +26,8 @@ induction over the traces they keep reads.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -108,4 +109,4 @@ instance {heads : List (TransparentHead registry)} {R : DeductionOrder.Requireme
   RedundancyCriteria.PrefixClosed.extend fun _ _ _ h n =>
     ForbiddenDeconstruction.criterion_take h n
 
-end Tamalean.Core
+end Tamalean.Metatheory

@@ -1,12 +1,12 @@
 module
 
-public import Tamalean.Core.Search.ReachedSound
-public import Tamalean.Core.Search.FormulaMoves
-import Tamalean.Core.Search.GoalReader
-import Tamalean.Core.Proof.Checker.KdChainsSound
-import Tamalean.Core.Normalized.NodeNormalSound
-import Tamalean.Core.Normalized.ConstraintNormalSound
-import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+public import Tamalean.Metatheory.Search.ReachedSound
+public import Tamalean.Metatheory.Search.FormulaMoves
+import Tamalean.Metatheory.Search.GoalReader
+import Tamalean.Metatheory.Proof.Checker.KdChainsSound
+import Tamalean.Metatheory.Normalized.NodeNormalSound
+import Tamalean.Metatheory.Normalized.ConstraintNormalSound
+import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
 
 /-!
 # Moves at a leaf whose goals are open: chains, chases of facts
@@ -65,18 +65,17 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace AttackerMoves
 
-open FormulaMoves (dck_of_mem_filterMap mem_of_mem_dedupFirstAux dck_of_substitutionMove?
-  dck_of_groupSolveMove? dck_of_mem_collisionMoves
-  dck_of_mem_eagerMoves dck_of_mem_equationMoves dck_of_saturationStep?
-  progresses_case progresses_filter)
+open Tamalean.Metatheory.Refutation.Search.FormulaMoves (dck_of_mem_filterMap mem_of_mem_dedupFirstAux dck_of_substitutionMove? dck_of_groupSolveMove? dck_of_mem_collisionMoves dck_of_mem_eagerMoves dck_of_mem_equationMoves dck_of_saturationStep? progresses_case progresses_filter)
 
 /-- Splits a hypothesis `h : (match … with …) = some r` down to its cases, and closes each:
 `none = some r` is absurd, and `some r' = some r` names a reduction other than an instance, which
@@ -876,7 +875,7 @@ theorem accept_of_progress {registry : GRuleRegistry Sig} [RegistryCarrier regis
 
 /-! ## The failure of the condition on attacker facts -/
 
-open SolvedForm in
+open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm in
 theorem firstOf_eq_some' {α : Type} :
     ∀ {ts : List (Unit → Option α)} {a : α}, firstOf ts = some a →
       ∃ t ∈ ts, t () = some a
@@ -896,7 +895,7 @@ theorem orElse_eq_some' {α : Type} {o : Option α} {f : Unit → Option α} {a 
   | none => exact .inr h
   | some b => exact .inl h
 
-open SolvedForm in
+open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm in
 /-- **A failure of the condition on attacker facts is the condition's own**: every other
 condition of the check fails with a failure of another kind. -/
 theorem explainedFailure_of_firstFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -949,7 +948,7 @@ theorem explainedFailure_of_firstFailure {registry : GRuleRegistry Sig} [Registr
   · obtain ⟨_, h'⟩ := traceFailure_eq_some htv
     cases h'
 
-open SolvedForm in
+open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm in
 /-- **An attacker fact the check reports at an open leaf is the condition's failure** on the
 leaf's expansion, with the certificate its path replays into. -/
 theorem explainedFailure_of_leafFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -967,7 +966,7 @@ theorem explainedFailure_of_leafFailure {registry : GRuleRegistry Sig} [Registry
       simp only [Except.map, Except.ok.injEq] at h
       exact ⟨cert, explainedFailure_of_firstFailure h⟩
 
-open SolvedForm in
+open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm in
 /-- **An open chain the check reports is a chain of the context that has not settled.** -/
 theorem chain_of_explainedFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
@@ -1484,7 +1483,7 @@ theorem headPosition_of_leafCloses {registry : GRuleRegistry Sig} [RegistryCarri
           | _ => cases hcv
   | _ => simp at hmem
 
-open SolvedForm in
+open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm in
 /-- **A failure of the condition on supplies is the condition's own**. -/
 theorem supplyFailure_of_firstFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
@@ -1536,7 +1535,7 @@ theorem supplyFailure_of_firstFailure {registry : GRuleRegistry Sig} [RegistryCa
   · obtain ⟨_, h'⟩ := traceFailure_eq_some htv
     cases h'
 
-open SolvedForm in
+open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm in
 /-- **A premise position the check reports unsupplied is the first the search reads so.** -/
 theorem head_unsupplied_of_leafFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
@@ -1665,7 +1664,7 @@ theorem mem_nodePremisePositions_of_hasPremise {ctx : Ctx Sig} {F : GFactPattern
 
 /-! ## A `KU` or a `KD` nothing explains -/
 
-open SolvedForm in
+open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm in
 /-- **What the check reports unexplained is a `KU` or a `KD`**: the condition on attacker facts
 reads those alone, an `In` and a logged `K` by the `KU` of their message. -/
 theorem unexplained_KU_or_KD {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -1871,4 +1870,4 @@ so (`kuPlaced_of_leafFailure`, in `Completeness.lean`). -/
 
 end AttackerMoves
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

@@ -1,8 +1,8 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.NodeBinding
-public import Tamalean.Core.Normalized.NodeSound
-public import Tamalean.Core.Proof.Matching.UnifySound
+public import Tamalean.Metatheory.Normalized.NodeSound
+public import Tamalean.Metatheory.Proof.Matching.UnifySound
 public import Tamalean.Engine.Proof.Matching.MatchSound
 
 /-!
@@ -41,8 +41,8 @@ The code they are about is in `NodeBinding.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
-
+namespace Tamalean.Engine
+open Tamalean.Metatheory
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Where an equation splits, the carrier normalizes argument-wise.** -/
@@ -54,12 +54,11 @@ theorem GTheory.splitsAt_sound (T : GTheory Sig) {f : Sig.FunSym} (h : T.splitsA
   · exact T.argwise_sound f h args
   · exact (T.constructorStructural_sound hcs).2.2 f hf args
 
-end Tamalean.Core
+end Tamalean.Engine
 
-namespace Tamalean.Core.Refutation.Checker
-
-open Tamalean.Core
-
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
@@ -85,6 +84,14 @@ theorem Unified.Holds.keep {T : GTheory Sig} {ρ v : Sig.TermValuation} {u : Uni
     rcases List.mem_cons.mp he with rfl | he
     · exact h
     · exact hu.2 e he⟩
+
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 mutual
 
@@ -215,6 +222,14 @@ theorem unifyAction_sound (T : GTheory Sig) (sorted : List TermMetaId)
 
 /-! ## The binding lemma -/
 
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-- **A parameter, replaced by what it is bound to or renamed above `off`, has the step's
 value**, up to the normalizer, under the valuation that extends `v` by `ρ` at the renamed
 parameters. -/
@@ -268,4 +283,4 @@ theorem Unified.equations_timeMetas {u : Unified Sig} {off : Nat} {c : Constrain
     simp [Constraint.eqTerm, Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
       FormulaAtom.toTrace, TraceFormula.timeMetas]
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

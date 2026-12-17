@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Normalized.TraceEval
-public import Tamalean.Core.Normalized.TraceFormula
+public import Tamalean.Metatheory.Normalized.TraceFormula
 
 /-!
 # Evaluating a formula on a concrete trace: soundness
@@ -28,9 +28,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.TraceEval
+namespace Tamalean.Metatheory.TraceEval
+open Tamalean.Engine Tamalean.Engine.TraceEval
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -239,6 +240,13 @@ theorem mem_cands_eqGuard (T : GTheory Sig) (dt : GDetailedTrace Sig) (x : TermM
           · simp [hpa, hpb, hfa] at hg
       | none => simp [hpa, hpb] at hg
 
+end Tamalean.Metatheory.TraceEval
+
+namespace Tamalean.Engine.TraceEval
+open Tamalean.Metatheory Tamalean.Metatheory.TraceEval
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- A guard admits the same values under two valuations that agree on the variables it reads. -/
 theorem Guard.cands_congr (T : GTheory Sig) (L : Labels Sig) :
     ∀ (g : Guard Sig) (tv tv' : Sig.TermValuation), (∀ z, g.reads z = true → tv z = tv' z) →
@@ -257,6 +265,13 @@ theorem Guard.cands_congr (T : GTheory Sig) (L : Labels Sig) :
       · simp [TermValuation.set, hzy]
       · simp only [TermValuation.set, hzy, ↓reduceIte]
         exact h z (by simp [Guard.reads, hz, Ne.symm hzy])
+
+end Tamalean.Engine.TraceEval
+
+namespace Tamalean.Metatheory.TraceEval
+open Tamalean.Engine Tamalean.Engine.TraceEval
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Through a variable bound inside**: when the guards `gs` admit `v` with `y` at `c`, and the
 guards `hs` of `y` admit `c`, then `gs` with `y` at each value `hs` admits admit `v`. -/
@@ -420,10 +435,24 @@ theorem mem_cands_of_negGuards (T : GTheory Sig) (dt : GDetailedTrace Sig) (x : 
 
 /-! ## Time points: the candidates are complete -/
 
+end Tamalean.Metatheory.TraceEval
+
+namespace Tamalean.Engine.TraceEval
+open Tamalean.Metatheory Tamalean.Metatheory.TraceEval
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- The guard admits the position `k`, on a trace of length `n`, with the time points at `iv`. -/
 def TimeGuard.Admits (n : Nat) (iv : TimeValuation) (k : Nat) : TimeGuard → Prop
   | .trace => k < n
   | .eq j => k = iv j
+
+end Tamalean.Engine.TraceEval
+
+namespace Tamalean.Metatheory.TraceEval
+open Tamalean.Engine Tamalean.Engine.TraceEval
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- A position a guard admits is among the candidates. -/
 theorem mem_timeCands {n : Nat} {iv : TimeValuation} {k : Nat} {gs : List TimeGuard}
@@ -792,4 +821,4 @@ theorem evalT_of_evalG (T : GTheory Sig) (dt : GDetailedTrace Sig) (φ : TraceFo
     ((evalG_sound T dt _ tv iv true h).mpr rfl)
   simpa using this
 
-end Tamalean.Core.TraceEval
+end Tamalean.Metatheory.TraceEval

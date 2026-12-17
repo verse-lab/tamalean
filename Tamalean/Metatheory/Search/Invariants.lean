@@ -1,25 +1,25 @@
 module
 
-public import Tamalean.Core.Search.Invariant.TakersCover
-public import Tamalean.Core.Search.Invariant.ChainsAtKD
-public import Tamalean.Core.Search.Invariant.DecidedFormulas
-public import Tamalean.Core.Search.Invariant.BindersOccur
-public import Tamalean.Core.Search.Invariant.KULogged
-public import Tamalean.Core.Search.Invariant.Followed
-import Tamalean.Core.Search.FormulaMoves
-public import Tamalean.Core.Search.Invariant.Unified
-public import Tamalean.Core.Search.Invariant.GuardedUniversals
-public import Tamalean.Core.Search.Invariant.GuardsArgwise
-public import Tamalean.Core.Search.Invariant.SidesRecorded
-public import Tamalean.Core.Search.Invariant.NormalConditions
-public import Tamalean.Core.Search.Invariant.NodesOfRegistry
-import Tamalean.Core.Normalized.ConstraintEvalSound
-import Tamalean.Core.Proof.Constraints.TimeGuardSound
-import Tamalean.Core.Search.Invariant.Decompositions
-public import Tamalean.Core.Search.Invariant.Replacements
-public import Tamalean.Core.Search.Invariant.FormulasAside
-public import Tamalean.Core.Search.Invariant.Respelled
-public import Tamalean.Core.Search.RenamingKeeps
+public import Tamalean.Metatheory.Search.Invariant.TakersCover
+public import Tamalean.Metatheory.Search.Invariant.ChainsAtKD
+public import Tamalean.Metatheory.Search.Invariant.DecidedFormulas
+public import Tamalean.Metatheory.Search.Invariant.BindersOccur
+public import Tamalean.Metatheory.Search.Invariant.KULogged
+public import Tamalean.Metatheory.Search.Invariant.Followed
+import Tamalean.Metatheory.Search.FormulaMoves
+public import Tamalean.Metatheory.Search.Invariant.Unified
+public import Tamalean.Metatheory.Search.Invariant.GuardedUniversals
+public import Tamalean.Metatheory.Search.Invariant.GuardsArgwise
+public import Tamalean.Metatheory.Search.Invariant.SidesRecorded
+public import Tamalean.Metatheory.Search.Invariant.NormalConditions
+public import Tamalean.Metatheory.Search.Invariant.NodesOfRegistry
+import Tamalean.Metatheory.Normalized.ConstraintEvalSound
+import Tamalean.Metatheory.Proof.Constraints.TimeGuardSound
+import Tamalean.Metatheory.Search.Invariant.Decompositions
+public import Tamalean.Metatheory.Search.Invariant.Replacements
+public import Tamalean.Metatheory.Search.Invariant.FormulasAside
+public import Tamalean.Metatheory.Search.Invariant.Respelled
+public import Tamalean.Metatheory.Search.RenamingKeeps
 
 /-!
 # The invariants of the contexts the checker reaches
@@ -74,9 +74,11 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -523,7 +525,7 @@ it once its goal is an action with formulas and sort conditions only
 (`GraphSource.KeepsInvariant.of_noCases`); and a source each of whose cases, with the goal behind it, is built of parts
 that fit has it (`GraphSource.KeepsInvariant.ofParts`, `CaseParts.lean`), as the exposure
 analysis (`Exposure.graphSource_keepsInvariant`). -/
-structure _root_.Tamalean.Core.Refutation.Checker.GraphSource.KeepsInvariant
+structure _root_.Tamalean.Engine.Refutation.Checker.GraphSource.KeepsInvariant
     (registry : GRuleRegistry Sig) [RegistryCarrier registry] (g : GraphSource Sig) : Prop
     extends g.RecordsGoalStep where
   /-- Every case, with the goal behind it, keeps the invariant. -/
@@ -544,7 +546,7 @@ structure _root_.Tamalean.Core.Refutation.Checker.GraphSource.KeepsInvariant
 /-- **A source that gives no case keeps the invariant**, where it is an action source whose goal
 has no constraint but formulas, sort conditions and normal-form conditions: there is no case to
 keep it, none to record a step, and none to bring a normal-form condition. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.KeepsInvariant.of_noCases
+theorem _root_.Tamalean.Engine.Refutation.Checker.GraphSource.KeepsInvariant.of_noCases
     {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {g : GraphSource Sig} (ha : g.premise = none)
     (hg : g.goal.formulasSortsAndNormalB = true)
@@ -564,11 +566,19 @@ theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.KeepsInvariant.of_no
 
 /-- **Graph sources whose cases keep the invariant keep each conjunct's**, in the form the
 framework reads (`LocalInv.OnSources`). -/
-theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.KeepsInvariant.onSources
+theorem _root_.Tamalean.Engine.Refutation.Checker.GraphSource.KeepsInvariant.onSources
     {registry : GRuleRegistry Sig} [RegistryCarrier registry] {sources : List (GraphSource Sig)}
     (h : ∀ g ∈ sources, g.KeepsInvariant registry) :
     (Invariant.conjunction registry).OnSources sources := fun g hg =>
   ⟨(h g hg).goal, fun u ctx cs hcs leaf hl => ((h g hg).keeps u ctx cs hcs leaf hl).toConjunction⟩
+
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The invariant holds at every context the checker reaches** from a seed that keeps it, with
 graph sources whose cases keep it: one run of the generic theorem on the conjunction
@@ -594,4 +604,4 @@ theorem Reached.invariantOn {registry : GRuleRegistry Sig} [RegistryCarrier regi
     (Invariant.rewrites registry) (Invariant.replaces registry) (Invariant.marks registry)
     (Invariant.respells registry) hseed.toConjunction)
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Engine.Refutation.Search

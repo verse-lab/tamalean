@@ -1,15 +1,15 @@
 module
 
 public import Tamalean.Engine.Proof.Uniqueness.LineageCheck
-public import Tamalean.Core.Proof.Matching.CertCheckSound
-import Tamalean.Core.Normalized.ConstructorLaws
-import Tamalean.Core.Proof.Uniqueness.Lineage
-import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
-public import Tamalean.Core.Normalized.DestructorFreeSound
-public import Tamalean.Core.Normalized.LinearitySound
-import Tamalean.Core.Normalized.Origination
-import Tamalean.Core.Proof.Matching.ValuationsBridge
-import Tamalean.Core.Theory.ClashSound
+public import Tamalean.Metatheory.Proof.Matching.CertCheckSound
+import Tamalean.Metatheory.Normalized.ConstructorLaws
+import Tamalean.Metatheory.Proof.Uniqueness.Lineage
+import Tamalean.Metatheory.Proof.Sources.ConsumeBridgeSound
+public import Tamalean.Metatheory.Normalized.DestructorFreeSound
+public import Tamalean.Metatheory.Normalized.LinearitySound
+import Tamalean.Metatheory.Normalized.Origination
+import Tamalean.Metatheory.Proof.Matching.ValuationsBridge
+import Tamalean.Metatheory.Theory.ClashSound
 
 /-!
 # Decidable lineage cover: per-step `linProduces ≤ linConsumes` from a registry check
@@ -43,8 +43,8 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
-
+namespace Tamalean.Engine
+open Tamalean.Metatheory
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem GRuleRegistry.grounded_of_groundedB {registry : GRuleRegistry Sig}
@@ -54,13 +54,19 @@ theorem GRuleRegistry.grounded_of_groundedB {registry : GRuleRegistry Sig}
   exact ⟨fun lr hlr => (List.all_eq_true.mp h.1) lr hlr,
     GRuleRegistry.constructorOnly_of_flag h.2⟩
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-! ### Evaluation transfers along a change of valuation the normalizer cannot see -/
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem GFactPattern.evalT_congr_normTerm (T : GTheory Sig) (F : GFactPattern Sig)
@@ -178,7 +184,8 @@ theorem GActionPattern.evalT_eq_eval_normTv (T : GTheory Sig)
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -506,4 +513,4 @@ theorem uniquelyProduced_link_check (registry : GRuleRegistry Sig) [RegistryCarr
   uniquelyProduced_link htr hprev fun _ra hra =>
     linProduces_le_linConsumes_of_lineageCover_mem registry hlinPrev hchk qv htr hra
 
-end Tamalean.Core
+end Tamalean.Metatheory

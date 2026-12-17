@@ -1,11 +1,11 @@
 module
 
-import Tamalean.Core.Search.Invariant.RenameSim
-public import Tamalean.Core.Search.Invariant.Shape
-import Tamalean.Core.Proof.Constraints.Extending
-public import Tamalean.Core.Search.Invariant.GuardSim
-public import Tamalean.Core.Normalized.DestructorFreeSound
-import Tamalean.Core.Search.Invariant.InstanceSim
+import Tamalean.Metatheory.Search.Invariant.RenameSim
+public import Tamalean.Metatheory.Search.Invariant.Shape
+import Tamalean.Metatheory.Proof.Constraints.Extending
+public import Tamalean.Metatheory.Search.Invariant.GuardSim
+public import Tamalean.Metatheory.Normalized.DestructorFreeSound
+import Tamalean.Metatheory.Search.Invariant.InstanceSim
 
 /-!
 # Every universal of a context the checker reaches is one the check decides
@@ -26,16 +26,18 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Contexts whose universals are decided -/
 
 /-- The constraint is no formula, or a formula whose universals the check decides. -/
-@[expose] def _root_.Tamalean.Core.Refutation.Checker.Constraint.guardOK : Constraint Sig → Bool
+@[expose] def _root_.Tamalean.Engine.Refutation.Checker.Constraint.guardOK : Constraint Sig → Bool
   | .formula φ => universalsDecided false φ
   | _ => true
 
@@ -258,4 +260,4 @@ theorem guarded_rewrites (registry : GRuleRegistry Sig) [RegistryCarrier registr
     (guardedInv (Sig := Sig)).RewritesWhere registry (shapeInv ShapeTest.scope) :=
   LocalInv.ofFormulas_rewritesWhere registry (fun hcf h => (universalsDecided_subst hcf false).trans h)
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core.Search.GuardsModuloDefs
-import Tamalean.Core.Proof.Matching.MatchDom
-import Tamalean.Core.Search.MatchModuloComplete
+public import Tamalean.Metatheory.Search.GuardsModuloDefs
+import Tamalean.Metatheory.Proof.Matching.MatchDom
+import Tamalean.Metatheory.Search.MatchModuloComplete
 
 /-!
 # The saturation's matches of the action guards over normal forms
@@ -31,10 +31,13 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.SolvedForm
+namespace Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.SolvedForm
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -1236,4 +1239,4 @@ theorem satRun_of_observedN {registry : GRuleRegistry Sig} [RegistryCarrier regi
           exact List.any_eq_true.mpr ⟨b, hsubf b hb, hbi⟩
         · exact hanyf p hp
 
-end Tamalean.Core.Refutation.SolvedForm
+end Tamalean.Metatheory.Refutation.SolvedForm

@@ -1,12 +1,12 @@
 module
 
-public import Tamalean.Theories.DHGroup.Theory
-import Tamalean.Theories.DHGroup.LeafAttr
-public import Tamalean.Core.Proof.Leaves.Lemmas
-public import Tamalean.Core.Theory.DestructorLayerSound
-public import Tamalean.Core.Proof.Leaves.ACOp
-public import Tamalean.Core.Proof.Leaves.Theory
-import Tamalean.Theories.DHMonoid.NormalizeSpec
+public import Tamalean.Metatheory.Theories.DHGroup.Theory
+import Tamalean.Metatheory.Theories.DHGroup.LeafAttr
+public import Tamalean.Metatheory.Proof.Leaves.Lemmas
+public import Tamalean.Metatheory.Theory.DestructorLayerSound
+public import Tamalean.Metatheory.Proof.Leaves.ACOp
+public import Tamalean.Metatheory.Proof.Leaves.Theory
+import Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
 
 /-!
 # The Diffie–Hellman group's lemmas for the leaf tactics
@@ -38,11 +38,14 @@ emits for a model; each lemma starts its pattern with the fact, so it fires only
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.DHGroup
+namespace Tamalean.Metatheory.Theories.DHGroup
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
 open Tamalean.Spec.Theories.DHGroup
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Refutation.Leaf
-open Tamalean.Theories.DHMonoid (expTop expTop_other expTop_one expTop_neutral expTop_exp)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization Tamalean.Metatheory.Refutation.Leaf
+open Tamalean.Engine.Theories.DHMonoid (expTop)
+open Tamalean.Metatheory.Theories.DHMonoid (expTop_other expTop_one expTop_neutral expTop_exp)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -638,4 +641,4 @@ grind_pattern [tamalean_dh] dh_tower_reducible =>
 
 end Lemmas
 
-end Tamalean.Theories.DHGroup
+end Tamalean.Metatheory.Theories.DHGroup

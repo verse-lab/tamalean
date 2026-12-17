@@ -1,8 +1,8 @@
 module
 
 public import Tamalean.Engine.Textbook.RenamingInvariance
-public import Tamalean.Core.NonRedundant.GuardedInvarianceSound
-public import Tamalean.Core.Normalized.DestructorFreeSound
+public import Tamalean.Metatheory.NonRedundant.GuardedInvarianceSound
+public import Tamalean.Metatheory.Normalized.DestructorFreeSound
 
 /-!
 # Formulas under a renaming of normal forms: the proofs
@@ -54,8 +54,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open GuardedInvariance
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.GuardedInvariance Tamalean.Engine.GuardedInvariance
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The concrete terms of a formula -/
@@ -125,12 +125,20 @@ formula to keep its value (`TraceFormula.evalT_congr_renaming`). -/
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open GuardedInvariance
+open Tamalean.Metatheory.GuardedInvariance Tamalean.Engine.GuardedInvariance
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The conditions on the negation normal form -/
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.GuardedInvariance Tamalean.Engine.GuardedInvariance
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace NNFFormula
 
@@ -150,12 +158,12 @@ def quantifiesPub : NNFFormula Sig → Bool
 
 end NNFFormula
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open GuardedInvariance
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.GuardedInvariance Tamalean.Engine.GuardedInvariance
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace TraceFormula
@@ -209,9 +217,10 @@ end TraceFormula
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open GuardedInvariance
+open Tamalean.Metatheory.GuardedInvariance Tamalean.Engine.GuardedInvariance
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Renamings of normal forms -/
@@ -489,6 +498,13 @@ end GDetailedTrace
 
 /-! ## The invariance -/
 
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.GuardedInvariance Tamalean.Engine.GuardedInvariance
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 namespace NNFFormula
 
 variable {T : GTheory Sig} {dt : GDetailedTrace Sig}
@@ -656,12 +672,12 @@ theorem evalT_congr_renaming (β : NormalRenaming T) {dt' : GDetailedTrace Sig}
 
 end NNFFormula
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open GuardedInvariance
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.GuardedInvariance Tamalean.Engine.GuardedInvariance
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A stuck-invariant formula has the same value on two traces whose labels correspond under a

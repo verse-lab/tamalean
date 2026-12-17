@@ -1,12 +1,12 @@
 module
 
-public import Tamalean.Core.Search.AttackerMoves
-import Tamalean.Core.Normalized.ConstraintNormalSound
-import Tamalean.Core.Search.GraphProgress
-public import Tamalean.Core.Proof.Constraints.TimeGuardSound
-import Tamalean.Core.Proof.Sources.SourceCasesSound
-import Tamalean.Core.Search.ReachedSound
-import Tamalean.Core.Search.RealizationSound
+public import Tamalean.Metatheory.Search.AttackerMoves
+import Tamalean.Metatheory.Normalized.ConstraintNormalSound
+import Tamalean.Metatheory.Search.GraphProgress
+public import Tamalean.Metatheory.Proof.Constraints.TimeGuardSound
+import Tamalean.Metatheory.Proof.Sources.SourceCasesSound
+import Tamalean.Metatheory.Search.ReachedSound
+import Tamalean.Metatheory.Search.RealizationSound
 
 /-!
 # Moves the search has at a leaf that is not solved
@@ -25,10 +25,13 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open AttackerMoves FormulaMoves
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search.AttackerMoves
+  Tamalean.Metatheory.Refutation.Search.FormulaMoves
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -462,7 +465,7 @@ goal is an action at a slot (`SourceEntry.goalAction?`), and every case contains
 slot.  Each case of a precomputed source of Tamarin has this property, because Tamarin solves the
 goal by a rule at that slot.  The test is decided once per entry, and the scope asks it of every
 entry of the table (`SourceEntry.inScopeB`). -/
-@[expose] def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.recordsGoalStepB (e : SourceEntry Sig) :
+@[expose] def _root_.Tamalean.Engine.Refutation.Checker.SourceEntry.recordsGoalStepB (e : SourceEntry Sig) :
     Bool :=
   match e.goalAction? with
   | some (_, s₀) => e.cases.all fun leaf => leaf.any fun c => match c with
@@ -473,7 +476,7 @@ entry of the table (`SourceEntry.inScopeB`). -/
 /-- **An entry whose goal has no constraint but formulas, sort conditions and normal-form
 conditions, and each of whose cases has a node at its goal's slot, is, as a graph source, an action
 source each of whose cases records a step at its goal's slot** (`GraphSource.RecordsGoalStep`). -/
-theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.recordsGoalStep {e : SourceEntry Sig}
+theorem _root_.Tamalean.Engine.Refutation.Checker.SourceEntry.recordsGoalStep {e : SourceEntry Sig}
     (hgoal : e.goal.formulasSortsAndNormalB = true) (hstep : e.recordsGoalStepB = true) :
     e.toGraphSource.RecordsGoalStep where
   action := rfl
@@ -629,7 +632,7 @@ theorem acceptedMoves_ne_nil_of_actionWithoutStep {registry : GRuleRegistry Sig}
 
 /-! ## Where the search reads a leaf as the check reads it -/
 
-open SolvedForm in
+open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm in
 /-- **The step of the class of `#s` the check reads is the search's** (`classNode?`), at a leaf
 whose certificate has no instances of its own, as a leaf's of the search
 (`certificate_nodes`): the first node of the leaf, in its order, at a slot of the class, with
@@ -652,7 +655,7 @@ theorem stepAt_eq_classNode {registry : GRuleRegistry Sig} [RegistryCarrier regi
           cases (classRep cls t.val == classRep cls s.val) <;> simp_all
       | _ => simpa only [List.filterMap_cons] using ih
 
-open SolvedForm in
+open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm in
 /-- **A chain the check reads as open, where the criteria order deconstruction before
 construction, the search does not read as waiting**: both read the `KD` conclusion of the step of
 the class of its start (`stepAt_eq_classNode`), under the step's instance, after the definitions,
@@ -707,7 +710,7 @@ theorem chainWaitsAt?_eq_none_of_chainSettled {registry : GRuleRegistry Sig}
               | _ => rfl
           | _ => rfl
 
-open SolvedForm in
+open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm in
 /-- **An open chain the check reports, the search does not read as waiting**, where the criteria
 order deconstruction before construction (`chainWaitsAt?_eq_none_of_chainSettled`), on the
 certificate the leaf's path gives, which has no instance of its own (`certificate_nodes`). -/
@@ -732,7 +735,7 @@ last tier, and the move for it is a move: the chase of the fact that the leaf pl
 whose cases progress where every case of the sources adds a fact or a step, the fact a logged
 `KU` comes from, or the origin of a logged `K`. -/
 
-open SolvedForm in
+open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm in
 /-- **The check's goal of an attacker fact that nothing explains is one the last tier reads**: the
 check reports the first goal of the reader (`explainedFailure`), and the last tier reads the
 reader with the same certificate (`explainMoves`). -/
@@ -839,4 +842,4 @@ theorem acceptedMoves_ne_nil_of_unexplainedKD {registry : GRuleRegistry Sig}
   unfold explainMoves
   exact List.mem_flatMap.mpr ⟨_, hg, hr⟩
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

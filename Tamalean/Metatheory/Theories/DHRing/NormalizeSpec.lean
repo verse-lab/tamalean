@@ -1,12 +1,12 @@
 module
 
-public import Tamalean.Theories.DHRing.Steps
-import Tamalean.Theories.DHRing.Polynomial
-import Tamalean.Core.Theory.NormalizationSpecSound
+public import Tamalean.Metatheory.Theories.DHRing.Steps
+import Tamalean.Metatheory.Theories.DHRing.Polynomial
+import Tamalean.Metatheory.Theory.NormalizationSpecSound
 
 @[expose] public section
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Spec
 
 /-!
@@ -24,10 +24,11 @@ symbols alone.  The three conditions:
   `Polynomial.lean`, imported privately: it brings Mathlib's `MvPolynomial` notation).
 -/
 
-namespace Tamalean.Theories.DHRing
+namespace Tamalean.Metatheory.Theories.DHRing
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHRing
 
 open Tamalean.Spec.Theories.DHModule.DHRing
-open Tamalean.Core.Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature}
 
@@ -52,4 +53,4 @@ theorem dhrNorm_idempotent (t : GTerm TSig) : dhrNorm S (dhrNorm S t) = dhrNorm 
 
 end Cert
 
-end Tamalean.Theories.DHRing
+end Tamalean.Metatheory.Theories.DHRing

@@ -1,10 +1,10 @@
 module
 
-import Tamalean.Theories.Xor.Theory
-public import Tamalean.Core.Theory.DestructorLayerSound
-import Tamalean.Core.Theory.SpineSubterm
-public import Tamalean.Theories.Xor.NormalizeSpec
-import Tamalean.Core.Theory.BagCountSound
+import Tamalean.Metatheory.Theories.Xor.Theory
+public import Tamalean.Metatheory.Theory.DestructorLayerSound
+import Tamalean.Metatheory.Theory.SpineSubterm
+public import Tamalean.Metatheory.Theories.Xor.NormalizeSpec
+import Tamalean.Metatheory.Theory.BagCountSound
 public import Mathlib.Data.Finset.Basic
 
 /-!
@@ -18,10 +18,13 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.Xor
+namespace Tamalean.Metatheory.Theories.Xor
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.Xor
 
 open Tamalean.Spec.Theories.Xor
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Sorted Tamalean.Core.Spine
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Spine Tamalean.Engine.Spine
 
 variable {TSig : GTermSignature} (xr zr : TSig.FunSym)
 
@@ -126,4 +129,4 @@ theorem rtheory_composable : (rtheory xr zr).Composable where
   alien_subterm := rtheory_alien_subterm xr zr
   equations_inTheory := rtheory_equations_inTheory xr zr
 
-end Tamalean.Theories.Xor
+end Tamalean.Metatheory.Theories.Xor

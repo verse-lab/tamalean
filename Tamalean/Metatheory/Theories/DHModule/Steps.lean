@@ -1,14 +1,14 @@
 module
 
-public import Tamalean.Theories.DHModule.NormalForm
-import Tamalean.Theories.DHRing.Steps
-import Tamalean.Theories.ExpRing.Steps
-import Tamalean.Core.Theory.BagCountSound
-import Tamalean.Core.ModuloE.EquationsSound
+public import Tamalean.Metatheory.Theories.DHModule.NormalForm
+import Tamalean.Metatheory.Theories.DHRing.Steps
+import Tamalean.Metatheory.Theories.ExpRing.Steps
+import Tamalean.Metatheory.Theory.BagCountSound
+import Tamalean.Metatheory.ModuloE.EquationsSound
 
 @[expose] public section
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Spec Tamalean.Spec.Theories
 
 /-!
@@ -28,12 +28,14 @@ module's (`dhrEqs_subset`).
   (`DHRing.eq_expTop`).
 -/
 
-namespace Tamalean.Theories.DHModule
+namespace Tamalean.Metatheory.Theories.DHModule
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHModule
 
 open Tamalean.Spec.Theories.DHModule
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
-open Tamalean.Theories.Xor (xflat encode)
-open Tamalean.Theories.DHGroup (gmul)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.Xor (xflat encode)
+open Tamalean.Engine.Theories.DHGroup (gmul)
 
 variable {TSig : GTermSignature}
 
@@ -220,4 +222,4 @@ theorem top_stays_equal : ∀ f args, EquationalEq (BuiltinTheory.equations S) (
 
 end Steps
 
-end Tamalean.Theories.DHModule
+end Tamalean.Metatheory.Theories.DHModule

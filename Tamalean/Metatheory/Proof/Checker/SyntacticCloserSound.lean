@@ -1,11 +1,11 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.RefutationChecker
-public import Tamalean.Core.Proof.Constraints.ExpandSound
-public import Tamalean.Core.Normalized.ConstructorLaws
-public import Tamalean.Core.Theory.TheorySound
+public import Tamalean.Metatheory.Proof.Constraints.ExpandSound
+public import Tamalean.Metatheory.Normalized.ConstructorLaws
+public import Tamalean.Metatheory.Theory.TheorySound
 import Tamalean.Engine.Proof.Matching.MatchSound
-import Tamalean.Core.Proof.Checker.NodeEqSound
+import Tamalean.Metatheory.Proof.Checker.NodeEqSound
 
 /-!
 # The syntactic closer: the proofs
@@ -22,9 +22,10 @@ context's source view, the expansion followed by the nodes, which is what the se
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -413,4 +414,4 @@ theorem checkCloser_contra_sound (registry : GRuleRegistry Sig) [RegistryCarrier
   checkCloserF_contra_sound' registry ctx true false (fun _ => hfs) (by simp)
     (by rw [checkCloserF_true]; exact hchk) hreal
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

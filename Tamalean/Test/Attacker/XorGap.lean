@@ -1,11 +1,11 @@
 module
 
-public import Tamalean.Core
-public import Tamalean.Theories.Xor
-meta import Tamalean.Core
-meta import Tamalean.Theories.Xor
-import Tamalean.Theories
-meta import Tamalean.Theories
+public import Tamalean.Metatheory
+public import Tamalean.Metatheory.Theories.Xor
+meta import Tamalean.Metatheory
+meta import Tamalean.Metatheory.Theories.Xor
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # The xor deconstruction gap: Tamarin's attack on `secret_s`
@@ -57,7 +57,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Attacker
 
-open Tamalean.Core.Frontend
+open Tamalean.Engine.Frontend
 
 tamarin_theory XorPairGap
 builtins: xor
@@ -73,7 +73,7 @@ end
 
 namespace XorPairGap
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 /-! ## The attacker has theory deconstruction for `xor` -/
 
@@ -114,11 +114,11 @@ namespace Sources
 
 source_table freshTable for registry goals [.metaVar ⟨0⟩]
 
-open Tamalean.Core.Refutation.Checker in
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker in
 /-- **The model's source**, the table's entry as a graph source. -/
 def graphSources : List (GraphSource protocolSig) := SourceEntry.graphSources freshTable
 
-open Tamalean.Core.Refutation.Checker in
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker in
 /-- **Its certificate over the traces the criteria keep**, the table's (`freshTable.checked`). -/
 instance : CertifiedGraphSourcesOn registry
     (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant graphSources :=

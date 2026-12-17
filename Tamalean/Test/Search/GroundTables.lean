@@ -1,6 +1,6 @@
 module
 
-import Tamalean.Core
+import Tamalean.Metatheory
 import Tamalean.Engine.Tactics.RefutationInteractive
 import Tamalean.Test.Checker.BoundAtomsNormal
 import Tamalean.Test.Frontend.GroundEquations
@@ -8,7 +8,7 @@ import Tamalean.Test.Frontend.Signature
 import Tamalean.Test.Textbook.DestructorConstructions.Bridge
 import Tamalean.Test.Redundancy.GroundCriteria
 import Tamalean.Test.Spthy.SpthyReader
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
@@ -56,7 +56,7 @@ over the model without it.  What is checked here:
   equational builtin has its table with its criteria and its table over every trace.
 -/
 
-open Tamalean.Core Tamalean.Core.Refutation
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
 open Tamalean.Spec
 
 namespace Tamalean.Test.Search.GroundTables
@@ -86,7 +86,7 @@ example : ModuloTheory.Holds registry
 
 section ByHand
 
-open SigAccept Checker
+open SigAccept Checker Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 /-- The carrier records one table, of `verify`'s two variants, for equations only. -/
 example : registry.theory.variants.map (fun V => (V.sym, V.cases.length, V.equationsOnly)) =
@@ -124,12 +124,12 @@ argument-wise at every symbol, the destructor equations are at destructors with 
 right-hand sides, and the ground rules pass the test `GroundHeads.rulesB`: `verify`'s rule is at
 `verify`'s arity, returns the nullary `true`, and names `k` only inside its argument patterns. -/
 
-open SigAccept Search in
+open SigAccept Search Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search in
 example : GroundHeads registry.theory groundRules fun _ => false :=
   GroundHeads.of_addGroundB_free _ _ _ _ _ _ (fun _ _ => rfl) (fun _ => rfl) (by decide) rfl
     (by decide)
 
-open SigAccept Search in
+open SigAccept Search Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search in
 /-- The frontend emits it (`emitGroundHeads`). -/
 example : GroundHeads registry.theory groundRules fun _ => false := registry_groundHeads
 
@@ -184,7 +184,8 @@ private meta def printTable {Sig : GProtocolSignature} [Destructors Sig.toGTermS
 
 section VerifyEntry
 
-open SigVerify Search Checker
+open SigVerify Search Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Checker Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 /-- `verify(?0, ?1, ?2)`, `sign(?0, ?1)` and `pk(?0)`. -/
 def verifyBare : protocolSig.GTermPattern :=

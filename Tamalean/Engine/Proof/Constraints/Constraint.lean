@@ -27,9 +27,9 @@ The proofs about these definitions are in `ConstraintSound.lean` and `Extending.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -80,4 +80,4 @@ instance (next : Supply) (ctx : Ctx Sig) : Decidable (next.Bounds ctx) :=
 def caseCtxs (cases : List (Supply × Ctx Sig)) : List (Ctx Sig) :=
   cases.map Prod.snd
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

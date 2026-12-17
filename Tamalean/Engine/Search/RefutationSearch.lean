@@ -99,9 +99,9 @@ and each of whose leaves is closed by the reflected closer of the test that judg
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -450,11 +450,11 @@ def dedupFirstAux [BEq α] (seen : List α) : List (α × β) → List (α × β
 def dedupFirst [BEq α] (l : List (α × β)) : List (α × β) :=
   dedupFirstAux [] l
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Engine.Refutation.Search
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -1474,7 +1474,7 @@ case equates the arguments of the one and the variant's result with the other.  
 reduction adds only patterns it reads off the context, the registry's rules, the carrier's tables
 of variants (whose cases `variants`, `defVariants` and `sortVariants` instantiate at new
 metavariables and at the context's patterns), its graph sources, and new names, and passes. -/
-def _root_.Tamalean.Core.Refutation.Reduction.dataPasses (P : ShapeTest Sig) :
+def _root_.Tamalean.Engine.Refutation.Reduction.dataPasses (P : ShapeTest Sig) :
     Reduction Sig → Bool
   | .instantiate _ σ _ => σ.all fun b => b.2.passes P
   | .solveFor _ _ _ t => t.passes P
@@ -1488,16 +1488,16 @@ on its own: they apply no destructor (`ShapeTest.noDestructor`) and every applic
 at its symbol's arity (`ShapeTest.wellFormed`).  The generators that supply data of their own
 skip any other (`saturationMove?`, `groupSolveMove?`, and the splits by
 variants: `variantEquationMoves`, `kuSplit?`). -/
-def _root_.Tamalean.Core.Refutation.Reduction.dataChecked (r : Reduction Sig) : Bool :=
+def _root_.Tamalean.Engine.Refutation.Reduction.dataChecked (r : Reduction Sig) : Bool :=
   r.dataPasses .noDestructor && r.dataPasses .wellFormed
 
 mutual
 /-- **The data of every reduction of the plan pass the test** (`Reduction.dataPasses`). -/
-def _root_.Tamalean.Core.Refutation.Plan.dataPasses (P : ShapeTest Sig) : Plan Sig → Bool
+def _root_.Tamalean.Engine.Refutation.Plan.dataPasses (P : ShapeTest Sig) : Plan Sig → Bool
   | .close _ => true
   | .reduce r ps => r.dataPasses P && Plan.dataPassesList P ps
 /-- `Plan.dataPasses` of every plan of the list. -/
-def _root_.Tamalean.Core.Refutation.Plan.dataPassesList (P : ShapeTest Sig) :
+def _root_.Tamalean.Engine.Refutation.Plan.dataPassesList (P : ShapeTest Sig) :
     List (Plan Sig) → Bool
   | [] => true
   | p :: ps => p.dataPasses P && Plan.dataPassesList P ps
@@ -4589,7 +4589,7 @@ patterns without `?x` are kept where the checker writes the constraint as it is 
 metavariables; and the case is not compared with the context.  Tamarin does the same when it
 applies a substitution (`applyVTerm`, whose `go` returns `Nothing` for an unchanged term,
 `lib/term/src/Term/Substitution/SubstVFree.hs:112-134`).  The pass is the checker's map, read
-back (`substCtxShared?_getD`, `Core/Search/SubstituteShared.lean`), so the search takes the moves
+back (`substCtxShared?_getD`, `Metatheory/Search/SubstituteShared.lean`), so the search takes the moves
 it took. -/
 
 mutual
@@ -4618,7 +4618,7 @@ node's instance and a normal-form condition change exactly where `?x` occurs in 
 not occur in `t`, and keep their patterns without `?x` (`substShared?`) where the checker needs no
 normal form of them; a formula is replaced as the checker replaces it (`substFormula?`), and
 compared with itself where it changes, since a formula may bind `?x`. -/
-def _root_.Tamalean.Core.Refutation.Checker.Constraint.substituteShared? (T : GTheory Sig)
+def _root_.Tamalean.Engine.Refutation.Checker.Constraint.substituteShared? (T : GTheory Sig)
     (x : TermMetaId) (t : Sig.GTermPattern) : Constraint Sig → Option (Constraint Sig)
   | .formula φ =>
       -- `?x` among the formula's metavariables, bound ones included (`φ.termMetas`), read without
@@ -5158,4 +5158,4 @@ structure OpenLeaf (Sig : GProtocolSignature) where
   path : List (PathStep Sig) := []
   unexplored : Bool := false
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Engine.Refutation.Search

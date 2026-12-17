@@ -38,9 +38,9 @@ The proofs about these definitions are in `InvariantCoverSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.InvariantCover
+namespace Tamalean.Engine.InvariantCover
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {A : Type}
 
@@ -143,7 +143,7 @@ end Fixpoint
 
 section Context
 
-open Tamalean.Core.Refutation.Checker
+open Tamalean.Engine.Refutation.Checker
 
 /-- `?m`'s `Fr` is consumed by a node at a slot where the context has a node of a rule named in
 `names`. -/
@@ -191,4 +191,4 @@ def destructorOpen (axs : List (GLawfulRewriteRule TSig)) : TSig.FunSym → Nat 
 
 end DestructorOpen
 
-end Tamalean.Core.InvariantCover
+end Tamalean.Engine.InvariantCover

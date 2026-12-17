@@ -1,8 +1,8 @@
 module
 
-import Tamalean.Theories.Xor.Composable
-public import Tamalean.Core.Theory.DestructorLayerSound
-public import Tamalean.Theories.Xor.NormalizeSpec
+import Tamalean.Metatheory.Theories.Xor.Composable
+public import Tamalean.Metatheory.Theory.DestructorLayerSound
+public import Tamalean.Metatheory.Theories.Xor.NormalizeSpec
 public import Mathlib.Data.Finset.Basic
 
 /-!
@@ -28,9 +28,12 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.Xor
+namespace Tamalean.Metatheory.Theories.Xor
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.Xor
 
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Sorted Tamalean.Core.Spine
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Spine Tamalean.Engine.Spine
 
 variable {TSig : GTermSignature} (xr zr : TSig.FunSym)
 
@@ -98,7 +101,7 @@ theorem Nm_eq_of_mem_iff {s t : GTerm TSig}
   apply Nm_eq_of_xflat_eq xr zr D hd
   have hs := canon_xflat _ (canon_Nm xr zr D hd s)
   have ht := canon_xflat _ (canon_Nm xr zr D hd t)
-  exact Tamalean.Core.Sorted.sorted_eq_of_perm hs.1 ht.1
+  exact Tamalean.Metatheory.Sorted.sorted_eq_of_perm hs.1 ht.1
     ((List.perm_ext_iff_of_nodup hs.2.1 ht.2.1).mpr h)
 
 include hd in
@@ -113,4 +116,4 @@ theorem Nm_eq_of_count_eq {s t : GTerm TSig}
 
 end Bag
 
-end Tamalean.Theories.Xor
+end Tamalean.Metatheory.Theories.Xor

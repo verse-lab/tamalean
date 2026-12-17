@@ -36,7 +36,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Engine
 variable {TSig : GTermSignature}
 
 namespace GTerm
@@ -131,7 +131,7 @@ end GTerm
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {TSig : GTermSignature}
 
@@ -167,11 +167,11 @@ def value (tv : TermValuation TSig) : OpenAtom → GTerm TSig
 
 end OpenAtom
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Engine
 variable {TSig : GTermSignature}
 
 namespace GTermPattern
@@ -224,15 +224,15 @@ end GTerm
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {TSig : GTermSignature}
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core Tamalean.Core.Normalization
+open Tamalean.Engine Tamalean.Engine.Normalization
 variable {TSig : GTermSignature}
 
 /-- No equation mentions a fresh atom.  Decided by evaluation. -/
@@ -241,7 +241,7 @@ def Equations.freshFree (E : Equations TSig) : Bool :=
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {TSig : GTermSignature}
 namespace Normalization
@@ -261,4 +261,4 @@ theorem freshSubstStable_id : FreshSubstStable (fun t : GTerm TSig => t) := by
 
 end Normalization
 
-end Tamalean.Core
+end Tamalean.Engine

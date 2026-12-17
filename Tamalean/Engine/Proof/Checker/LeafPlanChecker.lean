@@ -64,9 +64,9 @@ The proofs about these definitions are in `LeafPlanCheckerSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -80,7 +80,7 @@ say what stands at each position of a rule and which the expansion has no more; 
 for a fresh name taken twice (`freshTwiceClash`), which reads the nodes' `Fr`
 premises and the registry's evidence.  So the kernel's closer is, on every context, the test of
 the search that it names. -/
-def _root_.Tamalean.Core.Refutation.NamedCloser.check (registry : GRuleRegistry Sig)
+def _root_.Tamalean.Engine.Refutation.NamedCloser.check (registry : GRuleRegistry Sig)
     [RegistryCarrier registry]
     [RegistryEvidence registry] (D : CriteriaData Sig) (ctx : Ctx Sig) : NamedCloser → Bool
   | .syntactic =>
@@ -113,7 +113,7 @@ def _root_.Tamalean.Core.Refutation.NamedCloser.check (registry : GRuleRegistry 
 it realizes the context.  The closer for a fresh name taken twice reads the trace's validity, and a
 forbidden pattern reads the traces the criteria keep (`NamedCloser.check_sound`).  What `rclose`
 reads on a leaf stated without the trace's hypotheses (`NamedCloser.closes_anyTrace`). -/
-def _root_.Tamalean.Core.Refutation.NamedCloser.anyTrace : NamedCloser → Bool
+def _root_.Tamalean.Engine.Refutation.NamedCloser.anyTrace : NamedCloser → Bool
   | .freshTwice | .pattern _ => false
   | _ => true
 
@@ -125,18 +125,18 @@ def Ctx.atPositions (ctx : Ctx Sig) (keep : List Nat) : Ctx Sig :=
   keep.filterMap (ctx[·]?)
 
 /-- **The reduction marks a construction node irreducible** (`Reduction.constructionNormal`). -/
-def _root_.Tamalean.Core.Refutation.Reduction.marksConstruction : Reduction Sig → Bool
+def _root_.Tamalean.Engine.Refutation.Reduction.marksConstruction : Reduction Sig → Bool
   | .constructionNormal _ => true
   | _ => false
 
 mutual
 /-- **Every leaf of the plan is hinted to a reflected closer**: none is left to Lean's context. -/
-def _root_.Tamalean.Core.Refutation.LeafPlan.closesAll : LeafPlan Sig → Bool
+def _root_.Tamalean.Engine.Refutation.LeafPlan.closesAll : LeafPlan Sig → Bool
   | .leaf .lean => false
   | .leaf (.closer _ _) => true
   | .reduce _ ps => LeafPlan.closesAllList ps
 /-- `LeafPlan.closesAll` of every plan of the list. -/
-def _root_.Tamalean.Core.Refutation.LeafPlan.closesAllList : List (LeafPlan Sig) → Bool
+def _root_.Tamalean.Engine.Refutation.LeafPlan.closesAllList : List (LeafPlan Sig) → Bool
   | [] => true
   | p :: ps => p.closesAll && LeafPlan.closesAllList ps
 end
@@ -191,4 +191,4 @@ def SourceEntry.checks (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (e : SourceEntry Sig) : Bool :=
   decide (checkLeafPlan registry D e.start e.plan = some e.leafCtxs)
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

@@ -16,8 +16,7 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
-
+namespace Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The nesting of a formula**: of its connectives and quantifiers; `0` at an atom, `⊤` and `⊥`.
@@ -65,5 +64,4 @@ theorem NNFFormula.nesting_substApart (φ : NNFFormula Sig) (σ : TermMetaId →
   · exact nesting_subst φ σ ρ
   · rw [nesting_subst, nesting_mapVars]
 
-end Tamalean.Core
-
+end Tamalean.Engine

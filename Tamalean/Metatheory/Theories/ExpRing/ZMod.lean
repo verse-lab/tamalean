@@ -1,15 +1,15 @@
 module
 
-public import Tamalean.Theories.ExpRing.Polynomial
+public import Tamalean.Metatheory.Theories.ExpRing.Polynomial
 public import Mathlib.Data.ZMod.Basic
 import Mathlib.Algebra.Field.ZMod
 import Mathlib.Algebra.MvPolynomial.SchwartzZippel
 import Mathlib.Combinatorics.Nullstellensatz
-import Tamalean.Core.Theory.NormalizationSpecSound
+import Tamalean.Metatheory.Theory.NormalizationSpecSound
 
 @[expose] public section
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Spec
 
 /-!
@@ -57,16 +57,18 @@ statements are about all terms, untyped, with atoms as variables; nothing here c
 
 Importing this module puts Mathlib's `MvPolynomial` notation in scope, among it the token `~r`
 (`List.IsRotated`), which breaks a fresh name `~r…` in the embedded Tamarin syntax.  So the root
-`Tamalean.Theories.ExpRing` imports this module privately, as `NormalizeSpec.lean` does
+`Tamalean.Metatheory.Theories.ExpRing` imports this module privately, as `NormalizeSpec.lean` does
 `Polynomial.lean`.
 -/
 
-namespace Tamalean.Theories.ExpRing
+namespace Tamalean.Metatheory.Theories.ExpRing
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.ExpRing
 
 open Tamalean.Spec.Theories.DHModule.ExpRing
-open Tamalean.Core.Normalization
-open Tamalean.Theories.Xor (xflat)
-open Tamalean.Theories.DHGroup (SBag gflat gcoef InBag IsGAtom)
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.Xor (xflat)
+open Tamalean.Engine.Theories.DHGroup (SBag gflat)
+open Tamalean.Metatheory.Theories.DHGroup (gcoef InBag IsGAtom)
 open MvPolynomial
 
 variable {TSig : GTermSignature}
@@ -526,4 +528,4 @@ theorem card_collide_le {q : ℕ} [Fact q.Prime] {s t : GTerm TSig}
 
 end SchwartzZippel
 
-end Tamalean.Theories.ExpRing
+end Tamalean.Metatheory.Theories.ExpRing

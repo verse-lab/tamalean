@@ -40,7 +40,7 @@ namespace TamaleanGuards.DeclHash
 
 /-- The root modules of the libraries `lake build` builds, as in the axiom gate. -/
 def libRoots : Array Name :=
-  #[`Tamalean.Spec, `Tamalean.Engine, `Tamalean.Core, `Tamalean.Theories,
+  #[`Tamalean, `Tamalean.Spec, `Tamalean.Engine, `Tamalean.Metatheory,
     `Tamalean.Examples.Minimal, `Tamalean.Examples.DH, `Tamalean.Examples.Xor,
     `Tamalean.Examples.DHModule, `Tamalean.Examples.Native]
 

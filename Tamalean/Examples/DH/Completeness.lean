@@ -1,9 +1,9 @@
 module
 
 public import Tamalean.Examples.DH.Types
-public import Tamalean.Core.Search.CompletenessInduction
+public import Tamalean.Metatheory.Search.CompletenessInduction
 meta import Tamalean.Examples.DH.Types
-meta import Tamalean.Core.Search.CompletenessInduction
+meta import Tamalean.Metatheory.Search.CompletenessInduction
 
 /-!
 # Signed Diffie–Hellman in the completeness statements, modulo the carrier's gaps
@@ -61,8 +61,9 @@ open Tamalean.Spec
 
 namespace Tamalean.Examples.DH.Completeness
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-  Tamalean.Core.Refutation.Search Tamalean.Examples.DH.Dh
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+  Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search Tamalean.Examples.DH.Dh
 
 /-! ## The certificate of the carrier, modulo its gaps -/
 

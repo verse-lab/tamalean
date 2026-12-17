@@ -1,11 +1,11 @@
 module
 
 public import Tamalean.Engine.Proof.Uniqueness.LinearCollision
-import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
-public import Tamalean.Core.Proof.Uniqueness.LineageCheckSound
-public import Tamalean.Core.Normalized.FreshnessSound
-public import Tamalean.Core.Proof.Matching.UnifySound
-import Tamalean.Core.Theory.ClashSound
+import Tamalean.Metatheory.Proof.Sources.ConsumeBridgeSound
+public import Tamalean.Metatheory.Proof.Uniqueness.LineageCheckSound
+public import Tamalean.Metatheory.Normalized.FreshnessSound
+public import Tamalean.Metatheory.Proof.Matching.UnifySound
+import Tamalean.Metatheory.Theory.ClashSound
 
 /-!
 # Linear-fact collision: the proofs
@@ -18,7 +18,8 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -199,4 +200,4 @@ theorem chainConsumersCollide (registry : GRuleRegistry Sig) [RegistryCarrier re
     rw [hCxy] at hgx
     exact registry.linearCollision ⟨sf, hsteps⟩ (hCxy ▸ hprod) hx hy hgx hgy
 
-end Tamalean.Core
+end Tamalean.Metatheory

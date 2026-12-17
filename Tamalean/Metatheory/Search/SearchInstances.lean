@@ -1,12 +1,12 @@
 module
 
-import Tamalean.Core.Search.UnifiedFacts
-import Tamalean.Core.Search.OpeningMoves
-import Tamalean.Core.Search.ProgressMoves
+import Tamalean.Metatheory.Search.UnifiedFacts
+import Tamalean.Metatheory.Search.OpeningMoves
+import Tamalean.Metatheory.Search.ProgressMoves
 public import Tamalean.Engine.Search.Driver
-public import Tamalean.Core.Normalized.FormulaInstSound
-public import Tamalean.Core.Search.MatchedForm
-import Tamalean.Core.Search.GraphProgress
+public import Tamalean.Metatheory.Normalized.FormulaInstSound
+public import Tamalean.Metatheory.Search.MatchedForm
+import Tamalean.Metatheory.Search.GraphProgress
 public import Mathlib.Data.List.GetD
 
 /-!
@@ -25,10 +25,12 @@ covered.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.SolvedForm
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -207,9 +209,9 @@ proposes no instance but `⊥`'s, which binds nothing (`instanceOK_of_mem_ranked
 
 namespace SearchInstances
 
-open FormulaMoves (mem_of_mem_dedupFirstAux)
-open AttackerMoves (mem_of_mem_kuDiscipline mem_of_partition mem_of_mem_filterMap_searchAccept)
-open OpeningMoves (groupSolveMove?_eq_none variantEquationMoves_eq_nil evaluationMove?_eq_none)
+open Tamalean.Metatheory.Refutation.Search.FormulaMoves (mem_of_mem_dedupFirstAux)
+open Tamalean.Metatheory.Refutation.Search.AttackerMoves (mem_of_mem_kuDiscipline mem_of_partition mem_of_mem_filterMap_searchAccept)
+open Tamalean.Metatheory.Refutation.Search.OpeningMoves (groupSolveMove?_eq_none variantEquationMoves_eq_nil evaluationMove?_eq_none)
 
 /-- Splits a hypothesis `h : (match … with …) = some r` down to its cases, and closes each:
 `none = some r` is absurd, and `some r' = some r` names a reduction that is no instance. -/
@@ -1203,4 +1205,4 @@ theorem instanceOK_of_mem_rankedMoves {registry : GRuleRegistry Sig} [RegistryCa
 
 end SearchInstances
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

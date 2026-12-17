@@ -34,7 +34,7 @@ not seeded again (`seededIn`).  The step-by-step tactics seed nothing.
 
 A lemma proved under restrictions holds only on the traces they admit: it is not seeded, but
 added to the restrictions of a goal whose restrictions contain its own
-(`ReusableLemma.ofHoldsUnder`, `ofTextbookUnder`, `Core/NonRedundant/RestrictedReuse.lean`),
+(`ReusableLemma.ofHoldsUnder`, `ofTextbookUnder`, `Metatheory/NonRedundant/RestrictedReuse.lean`),
 by `certify` and `certify_all_traces` on the statement, before they enter it.
 
 The proofs about these definitions are in `LemmaReuseSound.lean`.
@@ -44,9 +44,9 @@ The proofs about these definitions are in `LemmaReuseSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
-open Refutation.Checker
+open Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -104,4 +104,4 @@ def seededFormulas (lemmas : List (ReusableLemma registry)) (ctx : Ctx Sig) :
 
 end ReusableLemma
 
-end Tamalean.Core
+end Tamalean.Engine

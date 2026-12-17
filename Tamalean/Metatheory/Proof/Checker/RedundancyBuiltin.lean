@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Core.Proof.Checker.RedundancyFreshSound
-public import Tamalean.Core.Proof.Checker.RedundancyNormal
-public import Tamalean.Core.NonRedundant.Merges
-public import Tamalean.Core.NonRedundant.DeconstructionFirst
+public import Tamalean.Metatheory.Proof.Checker.RedundancyFreshSound
+public import Tamalean.Metatheory.Proof.Checker.RedundancyNormal
+public import Tamalean.Metatheory.NonRedundant.Merges
+public import Tamalean.Metatheory.NonRedundant.DeconstructionFirst
 
 /-!
 # The built-in redundancy criteria: what they share
@@ -46,7 +46,8 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -64,4 +65,4 @@ structure MergeFacts (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
   ku : registry.kuLogDerivesB = true
   kd : registry.kdDerivesB = true
 
-end Tamalean.Core
+end Tamalean.Metatheory

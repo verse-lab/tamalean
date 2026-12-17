@@ -1,8 +1,8 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.OccursCheck
-public import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import Tamalean.Core.Proof.Constraints.IrreducibleSound
+public import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+import Tamalean.Metatheory.Proof.Constraints.IrreducibleSound
 
 /-!
 # The occurs check: the proofs
@@ -21,7 +21,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace GTermPattern
@@ -72,7 +72,8 @@ theorem GTerm.sizeOf_lt_of_mem_args {TSig : GTermSignature} {f : TSig.FunSym}
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -96,11 +97,11 @@ theorem HeadOverArgs.of_irrs {T : GTheory Sig} {tv : Sig.TermValuation}
     rfl
   · exact h _ (List.contains_iff_mem.mp hi) f args rfl
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Below the applications the closer looks inside, the normal form of a pattern's value has the
@@ -129,9 +130,10 @@ theorem GTermPattern.sizeOf_le_of_occursInside {T : GTheory Sig} {tv : Sig.TermV
 
 end Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -232,4 +234,4 @@ theorem occursClash_sound (registry : GRuleRegistry Sig) [RegistryCarrier regist
     ← resolveN_sound registry.theory tv hdefs _ p.2] at heq
   exact occursPairIn_sound (headOverArgs_irreducibleApps registry henv) hocc heq
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

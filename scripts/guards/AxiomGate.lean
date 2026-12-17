@@ -49,7 +49,7 @@ namespace TamaleanGuards.AxiomGate
 /-- The root modules of the libraries `lake build` builds (`defaultTargets` in
 `lakefile.toml`; `main` checks that none is left out). -/
 def libRoots : Array Name :=
-  #[`Tamalean.Spec, `Tamalean.Engine, `Tamalean.Core, `Tamalean.Theories,
+  #[`Tamalean, `Tamalean.Spec, `Tamalean.Engine, `Tamalean.Metatheory,
     `Tamalean.Examples.Minimal, `Tamalean.Examples.DH, `Tamalean.Examples.Xor,
     `Tamalean.Examples.DHModule, `Tamalean.Examples.Native]
 
@@ -68,8 +68,8 @@ def isTestModule (m : Name) : Bool := (`Tamalean.Test).isPrefixOf m
 /-- The axioms every proof may use. -/
 def allowed : NameSet := .ofList [``propext, ``Classical.choice, ``Quot.sound]
 
-/-- The module of every Lean file under `dir`, named as Lean names it (`Tamalean/Core/X.lean` is
-`Tamalean.Core.X`). -/
+/-- The module of every Lean file under `dir`, named as Lean names it (`Tamalean/Metatheory/X.lean` is
+`Tamalean.Metatheory.X`). -/
 def modulesUnder (dir : FilePath) : IO (Array Name) := do
   let mut mods := #[]
   for f in ← dir.walkDir do

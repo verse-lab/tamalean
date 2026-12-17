@@ -24,7 +24,7 @@ in `TraceFormula.lean`, and over `E`-classes of traces (`evalE`, `HoldsE`, `SatE
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 -- The specification decides only the equality of time point IDs.
 deriving instance Repr, Hashable, Ord for TimeMetaId
@@ -37,11 +37,11 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 -- Valuations
 -- ============================================================================
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Term metavariables occurring in a trace formula.  Bound variables are kept
@@ -65,7 +65,7 @@ def TraceFormula.timeMetas : TraceFormula Sig → List TimeMetaId
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -128,11 +128,11 @@ def NNFFormula.termMetas (phi : NNFFormula Sig) : List TermMetaId :=
 def NNFFormula.timeMetas (phi : NNFFormula Sig) : List TimeMetaId :=
   phi.toTrace.timeMetas
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Normalize `phi` under a polarity.  `positive = true` preserves `phi`; false
@@ -175,7 +175,7 @@ def TraceFormula.constructorOnly : TraceFormula Sig → Bool
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -186,11 +186,11 @@ def NNFFormula.constructorOnly : NNFFormula Sig → Bool
   | .and a b | .or a b => a.constructorOnly && b.constructorOnly
   | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => b.constructorOnly
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Every application of the formula is at its symbol's arity**: every action at its action's
@@ -205,7 +205,7 @@ def TraceFormula.wellFormed : TraceFormula Sig → Bool
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -220,11 +220,11 @@ def NNFFormula.wellFormed : NNFFormula Sig → Bool
 -- Closed formulas
 -- ============================================================================
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Dummy valuations for interpreting a *closed* formula (its value does not
@@ -235,7 +235,7 @@ def TraceFormula.dummyIV : TimeValuation := fun _ => 0
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -259,4 +259,4 @@ def remainingUnguarded {α : Type} [BEq α] : List α → List (List α × List 
         else ug
       remainingUnguarded ug eqs
 
-end Tamalean.Core
+end Tamalean.Engine

@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Test.Sources.SourceCases
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Test.Sources.SourceCases
 
 /-!
@@ -29,7 +29,8 @@ On `chain_wrapped.spthy`, with the entry of `KU(senc(?0, ?1))` and the using con
 
 public section
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 open Tamalean.Test.Sources.SourceCases.ChainWrapped
 open Tamalean.Spec
 
@@ -242,13 +243,15 @@ end Tamalean.Test.Sources.GraphSources
 /-! ## Axioms -/
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.SourceEntry.graphExtendsOn' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Engine.Refutation.Checker.SourceEntry.graphExtendsOn' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms SourceEntry.graphExtendsOn
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkReductionFromG_caseExtends' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Checker.checkReductionFromG_caseExtends' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -256,13 +259,15 @@ info: 'Tamalean.Core.Refutation.Checker.checkReductionFromG_caseExtends' depends
 #print axioms checkReductionFromG_caseExtends
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_graph' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound_graph' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms checkLeafPlan_sound_graph
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_all_graph' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound_all_graph' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -276,19 +281,21 @@ info: 'Tamalean.Test.Sources.GraphSources.wrapCtx_by_premise' depends on axioms:
 #print axioms Tamalean.Test.Sources.GraphSources.wrapCtx_by_premise
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkReductionFromG_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Checker.checkReductionFromG_sound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms checkReductionFromG_sound
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkReductionFromG_of_nil' depends on axioms: [propext, Classical.choice]
+info: 'Tamalean.Engine.Refutation.Checker.checkReductionFromG_of_nil' depends on axioms: [propext, Classical.choice]
 -/
 #guard_msgs in
 #print axioms checkReductionFromG_of_nil
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.SourceEntry.graphExtendsOn_all' depends on axioms: [propext,
+info: 'Tamalean.Engine.Refutation.Checker.SourceEntry.graphExtendsOn_all' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -296,7 +303,9 @@ info: 'Tamalean.Core.Refutation.Checker.SourceEntry.graphExtendsOn_all' depends 
 #print axioms SourceEntry.graphExtendsOn_all
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.graphPremiseCases?_extends' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Checker.graphPremiseCases?_extends' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms graphPremiseCases?_extends

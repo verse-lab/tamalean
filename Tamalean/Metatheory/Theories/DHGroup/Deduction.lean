@@ -1,10 +1,10 @@
 module
 
 public import Tamalean.Engine.Theory.DHGroupShapes
-import Tamalean.Theories.DHGroup.FactorInvariant
-public import Tamalean.Core.Proof.Checker.RedundancyDeduction
-public import Tamalean.Theories.DHGroup.Leaves
-import Tamalean.Theories.DHMonoid.NormalizeSpec
+import Tamalean.Metatheory.Theories.DHGroup.FactorInvariant
+public import Tamalean.Metatheory.Proof.Checker.RedundancyDeduction
+public import Tamalean.Metatheory.Theories.DHGroup.Leaves
+import Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
 
 /-!
 # Normal deduction under Diffie–Hellman: the tests, and the normal forms they read
@@ -40,12 +40,15 @@ numerator (`inv_numerator_nil`); what a normal application at each symbol is
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.DHGroup
+namespace Tamalean.Metatheory.Theories.DHGroup
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
 open Tamalean.Spec.Theories.DHGroup
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
-open Tamalean.Theories.Xor (encode)
-open Tamalean.Theories.DHMonoid (expTop expTop_other)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.Xor (encode)
+open Tamalean.Engine.Theories.DHMonoid (expTop)
+open Tamalean.Metatheory.Theories.DHMonoid (expTop_other)
 
 variable {TSig : GTermSignature} [Destructors TSig]
   {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
@@ -522,4 +525,4 @@ theorem onLayer_of_normalApp {T : GTheory Sig} {S : Symbols Sig.toGTermSignature
     rw [hT.neutral]
     exact hok.neutral
 
-end Tamalean.Theories.DHGroup
+end Tamalean.Metatheory.Theories.DHGroup

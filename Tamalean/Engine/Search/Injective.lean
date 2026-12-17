@@ -30,9 +30,9 @@ elsewhere the plan is not kept.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -124,4 +124,4 @@ def injectiveMonos (registry : GRuleRegistry Sig) [RegistryCarrier registry]
           else none
       | _, _ => none
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Engine.Refutation.Search

@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Core.Proof.Uniqueness.InjectiveSound
-import Tamalean.Core.Normalized.Origination
-import Tamalean.Core.Normalized.NodeSound
-import Tamalean.Core.Proof.Checker.NodeEqSound
+public import Tamalean.Metatheory.Proof.Uniqueness.InjectiveSound
+import Tamalean.Metatheory.Normalized.Origination
+import Tamalean.Metatheory.Normalized.NodeSound
+import Tamalean.Metatheory.Proof.Checker.NodeEqSound
 
 /-!
 # The monotonic positions of facts with injective instances: the proofs
@@ -25,7 +25,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Strict subterms -/
@@ -62,8 +62,8 @@ end GTerm.StrictSub
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
-
+namespace Tamalean.Engine
+open Tamalean.Metatheory
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- What a kind says of two values along the chain. -/
@@ -92,11 +92,11 @@ theorem MonoKind.Rel.eq_or_sub {k : MonoKind} (hk : k ≠ .constant) {a b : Sig.
   | increasing => exact h
   | strict => exact .inr h
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem GTermPattern.argwiseSubList_eq (T : GTheory Sig) (a : Sig.GTermPattern) :
@@ -131,8 +131,8 @@ decreasing_by
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
-
+namespace Tamalean.Engine
+open Tamalean.Metatheory
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The relation a kind asks of two patterns holds of their normal forms. -/
@@ -150,11 +150,11 @@ theorem MonoKind.rel_sound (T : GTheory Sig) (ρ : Sig.TermValuation) {k : MonoK
       · exact .inr (GTermPattern.argwiseSub_sound T ρ x y h)
   | strict => exact GTermPattern.argwiseSub_sound T ρ x y h
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem GFactPattern.argAt_evalT (T : GTheory Sig) (p : Nat) (P : GFactPattern Sig)
@@ -165,7 +165,8 @@ theorem GFactPattern.argAt_evalT (T : GTheory Sig) (p : Nat) (P : GFactPattern S
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -396,11 +397,12 @@ theorem injective_mono_premises {p : Nat} {k : MonoKind}
 
 end InjectiveFacts
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core Tamalean.Core.InjectiveFacts
+open Tamalean.Metatheory Tamalean.Metatheory.InjectiveFacts
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -512,5 +514,5 @@ theorem injectiveMono_extends (registry : GRuleRegistry Sig) [RegistryCarrier re
       (GTermPattern.argwiseSub_sound registry.theory tv s t hsub)
     simpa [Constraint.ltIdx, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] using hlt
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker
 

@@ -4,7 +4,7 @@ public import Tamalean.Engine.Search.MatchModulo
 public import Tamalean.Engine.Search.RefutationSearch
 public import Tamalean.Engine.Normalized.DestructorFree
 import Tamalean.Engine.Proof.Matching.MatchSound
-import Tamalean.Core.Search.Resolution
+import Tamalean.Metatheory.Search.Resolution
 
 /-!
 # Matching modulo AC finds the matchers at the seed's guards
@@ -38,9 +38,11 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -939,4 +941,4 @@ theorem findGuardMatch_isSome_of_mono {α β : Type}
             obtain ⟨hσ', hf⟩ := List.mem_filter.mp hσ'
             exact ⟨σ', List.mem_filter.mpr ⟨hm _ _ _ _ hσ', hf⟩, ih σ' _ hs⟩
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

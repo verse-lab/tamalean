@@ -63,9 +63,9 @@ The proofs about these definitions are in `RedundancyPairingSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
-open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
+open Tamalean.Engine.KnowledgeInvariant Tamalean.Engine.StandardRegistry
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -175,4 +175,4 @@ search records the premise of an attacker's step, not its conclusion). -/
 
 end Pattern
 
-end Tamalean.Core
+end Tamalean.Engine

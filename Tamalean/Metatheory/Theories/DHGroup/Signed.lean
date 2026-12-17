@@ -1,14 +1,14 @@
 module
 
 public import Tamalean.Engine.Theory.DHGroupNormalize
-public import Tamalean.Theories.ACU
+public import Tamalean.Metatheory.Theories.ACU
 public import Tamalean.Engine.Theory.Groups
-import Tamalean.Core.Theory.BagCountSound
-import Tamalean.Core.Theory.TermOrderSound
+import Tamalean.Metatheory.Theory.BagCountSound
+import Tamalean.Metatheory.Theory.TermOrderSound
 
 public section
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Spec
 
 /-!
@@ -35,10 +35,12 @@ symbols being distinct.
   bag (`eq_gNF_gflat`).  That is `NormalizerCert.stays_equal` for the group layer.
 -/
 
-namespace Tamalean.Theories.DHGroup
+namespace Tamalean.Metatheory.Theories.DHGroup
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
-open Tamalean.Theories.Xor (xflat encode)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.Xor (xflat encode)
 
 variable {TSig : GTermSignature}
 
@@ -816,4 +818,4 @@ end
 
 end Steps
 
-end Tamalean.Theories.DHGroup
+end Tamalean.Metatheory.Theories.DHGroup

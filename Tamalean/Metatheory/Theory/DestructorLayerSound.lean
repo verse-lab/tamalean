@@ -1,13 +1,13 @@
 module
 
 public import Tamalean.Engine.Theory.DestructorLayer
-public import Tamalean.Core.Theory.RTheorySound
-public import Tamalean.Core.Theory.Canon
-import Tamalean.Core.Theory.DestructorMatchSound
-public import Tamalean.Core.Theory.VariantsSound
-public import Tamalean.Core.Theory.GroupsSound
+public import Tamalean.Metatheory.Theory.RTheorySound
+public import Tamalean.Metatheory.Theory.Canon
+import Tamalean.Metatheory.Theory.DestructorMatchSound
+public import Tamalean.Metatheory.Theory.VariantsSound
+public import Tamalean.Metatheory.Theory.GroupsSound
 public import Mathlib.Tactic.Set
-import Tamalean.Core.ModuloE.EquationsSound
+import Tamalean.Metatheory.ModuloE.EquationsSound
 
 /-!
 # The destructor layer: the proofs
@@ -21,13 +21,21 @@ about is in `DestructorLayer.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature}
 
 /-! ## Destructor rules -/
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature}
 
 namespace DestructorRules
 
@@ -179,10 +187,22 @@ theorem isRhsHead_of_mem {r : GRewriteRule TSig} (hr : r ∈ G.rules) {c : TSig.
 
 end GroundRules
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature}
+
 /-! ## A model's equations in one layer -/
 
-section AddGround
+end Tamalean.Metatheory
 
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature}
+section AddGround
 variable (D : DestructorRules TSig) (G : GroundRules TSig)
   (h : (D.rules ++ G.rules).Pairwise (fun a b => a.head ≠ b.head))
 
@@ -207,6 +227,12 @@ theorem DestructorRules.addGround_groundRules (hD : D.groundRules = []) :
   rw [hD, hG, List.nil_append]
 
 end AddGround
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature}
 
 /-! ## Symbol discipline -/
 
@@ -256,6 +282,13 @@ theorem patAvoids_of_patInTheory {isOpaque heads : TSig.FunSym → Bool}
         Bool.not_true] at hp ⊢
       exact ⟨h f hp.1, patAvoidsList_iff.mpr fun q hq =>
         ih q hq (patInTheoryList_iff.mp hp.2 q hq)⟩
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature}
 
 /-- What the combination needs from the base theory `R`. -/
 structure RTheory.Composable (R : RTheory TSig) : Prop where
@@ -314,6 +347,13 @@ theorem GroundRules.ruleVariants_soundModulo {E : Equations TSig} {r : GRewriteR
   · simpa [GroundRules.ruleVariants] using EquationalEq.equation (hsub hr) σ
   · simp only [GroundRules.ruleVariants, GroundRules.bareApp, GTermPattern.eval_func]
     exact .refl _
+
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature}
 
 section Layer
 
@@ -961,7 +1001,7 @@ theorem destrTop_ruleVariants_rewrites {r : GRewriteRule TSig} (hr : r ∈ D.rul
 
 /-- **The combined rewrite theory**: `R`'s AC part, `R`'s rules together with the destructor
 equations, and the combined constructor — certified. -/
-def _root_.Tamalean.Core.RTheory.withDestructors : RTheory TSig where
+def _root_.Tamalean.Engine.RTheory.withDestructors : RTheory TSig where
   ac := R.ac
   rules := R.rules ++ D.equations
   top := destrTop R D
@@ -1012,7 +1052,7 @@ the layer keeps the theory's tables, whose equations it extends, and the table o
 head is sound modulo the rule's equation, one of the layer's (`GroundRules.ruleVariants_soundModulo`).
 So the tables of a model's carrier, `GTheory.ofRTheory` or `GTheory.ofRTheoryCS` of the layer, say
 what an application is under every normalizer that decides the layer's equations. -/
-theorem _root_.Tamalean.Core.RTheory.withDestructors_variants_soundModulo
+theorem _root_.Tamalean.Engine.RTheory.withDestructors_variants_soundModulo
     (hR : ∀ V ∈ R.variants, V.SoundModulo R.equations) :
     ∀ V ∈ (RTheory.withDestructors R D hc hd).variants ++
         (RTheory.withDestructors R D hc hd).topVariants,
@@ -1029,4 +1069,4 @@ theorem _root_.Tamalean.Core.RTheory.withDestructors_variants_soundModulo
 
 end Layer
 
-end Tamalean.Core
+end Tamalean.Metatheory

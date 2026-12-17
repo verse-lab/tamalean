@@ -1,8 +1,8 @@
 module
 
 public import Tamalean.Engine.Theory.FreshSubterm
-public import Tamalean.Core.Theory.DestructorLayerSound
-public import Tamalean.Core.Theory.ACComposable
+public import Tamalean.Metatheory.Theory.DestructorLayerSound
+public import Tamalean.Metatheory.Theory.ACComposable
 
 /-!
 # Normalization never invents a fresh atom — not even as a subterm
@@ -30,8 +30,8 @@ This module states that law as a standalone proposition about a normalizer (it i
 * through the destructor layer (`destrTop_normFreshSubterm`, `withDestructors_normFreshSubterm`),
   so every folded model — builtin plus its own destructor equations — gets it for free.
 
-The concrete theories (`Tamalean/Theories/DHGroup/FreshSubterm.lean`,
-`Tamalean/Theories/Xor/FreshSubterm.lean`) are instances of the generic theorem at their
+The concrete theories (`Tamalean/Metatheory/Theories/DHGroup/FreshSubterm.lean`,
+`Tamalean/Metatheory/Theories/Xor/FreshSubterm.lean`) are instances of the generic theorem at their
 `Composable` proofs.
 
 `NormFreshSubterm.subterm_of_norm` is its closed form: for a
@@ -46,8 +46,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Normalization
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- A fresh atom inside an application sits inside one of its arguments (`refl` is
@@ -60,12 +60,20 @@ theorem GTerm.IsSubterm.fresh_func {n : Nat} {f : TSig.FunSym} {args : List (GTe
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {TSig : GTermSignature} [Destructors TSig]
 
 /-! ## 1. Sanity: it is a generalization -/
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- The subterm law implies the weak law `NormFreshOccurs`. -/
 theorem NormFreshSubterm.normFreshOccurs {nrm : GTerm TSig → GTerm TSig}
@@ -109,6 +117,12 @@ theorem NormFreshSubterm.of_syntactic {nrm : GTerm TSig → GTerm TSig}
   obtain ⟨a, ha, hsub⟩ := GTerm.IsSubterm.fresh_func h
   exact ⟨a, ha, by rw [hid]; exact hsub⟩
 
+end Tamalean.Engine
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature} [Destructors TSig]
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The free theory** satisfies the subterm law — definitionally the identity case. -/
@@ -143,9 +157,25 @@ theorem RTheory.Composable.normFreshSubterm {R : RTheory TSig} (hc : R.Composabl
       obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hcm
       exact ⟨a, ha, hsub⟩
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature} [Destructors TSig]
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- The AC engine at **any** spec: one AC symbol, several, or none. -/
 theorem AC.acNorm_normFreshSubterm (A : AC.ACSpec TSig) : NormFreshSubterm (AC.acNorm A) :=
   (AC.ofAC_composable A).normFreshSubterm
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature} [Destructors TSig]
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem RTheory.ofAC_normFreshSubterm (A : AC.ACSpec TSig) :
     NormFreshSubterm (RTheory.ofAC A).rNorm :=
@@ -158,6 +188,14 @@ theorem GTheory.ofACSpec_normFreshSubterm (A : AC.ACSpec Sig.toGTermSignature) :
 theorem GTheory.ofRTheory_normFreshSubterm (R : RTheory Sig.toGTermSignature)
     (hc : R.Composable) : NormFreshSubterm (GTheory.ofRTheory R).normTerm :=
   hc.normFreshSubterm
+
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature} [Destructors TSig]
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## 4. The destructor layer
 
@@ -236,4 +274,4 @@ theorem withDestructors_ofAC_normFreshSubterm (A : AC.ACSpec TSig) (D : Destruct
     NormFreshSubterm (RTheory.withDestructors (RTheory.ofAC A) D (AC.ofAC_composable A) hd).rNorm :=
   withDestructors_normFreshSubterm _ _ _ _
 
-end Tamalean.Core
+end Tamalean.Metatheory

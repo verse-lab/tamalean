@@ -1,8 +1,8 @@
 module
 
-import Tamalean.Core.Normalized.NodeSound
-public import Tamalean.Core.Normalized.ConstraintLanguageSound
-import Tamalean.Core.Normalized.Origination
+import Tamalean.Metatheory.Normalized.NodeSound
+public import Tamalean.Metatheory.Normalized.ConstraintLanguageSound
+import Tamalean.Metatheory.Normalized.Origination
 
 /-!
 # A leaf's constraints as hypotheses
@@ -52,9 +52,10 @@ runs.  Nothing here depends on the plan or on the checker.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Leaf
+namespace Tamalean.Metatheory.Refutation.Leaf
+open Tamalean.Engine Tamalean.Engine.Refutation
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
@@ -565,4 +566,4 @@ theorem ctxRealized_sublist {registry : GRuleRegistry Sig} [RegistryCarrier regi
     CtxRealized registry dt ctx → CtxRealized registry dt sub :=
   fun ⟨tv, iv, π, hπ, hc⟩ => ⟨tv, iv, π, hπ, fun c hm => hc c (h.subset hm)⟩
 
-end Tamalean.Core.Refutation.Leaf
+end Tamalean.Metatheory.Refutation.Leaf

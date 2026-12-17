@@ -1,16 +1,16 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.KdChains
-import Tamalean.Core.Normalized.DeconChain
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
-import Tamalean.Core.Proof.Constraints.ExpandSound
-public import Tamalean.Core.Proof.Constraints.Extending
-import Tamalean.Core.Proof.Checker.ExploitSound
-public import Tamalean.Core.Proof.Checker.NodeBindingSound
-import Tamalean.Core.Proof.Checker.NodeEqSound
-import Tamalean.Core.Normalized.Origination
-import Tamalean.Core.Normalized.NodeNormalSound
+import Tamalean.Metatheory.Normalized.DeconChain
+import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+import Tamalean.Metatheory.Proof.Invariants.KnowledgeInvariantSound
+import Tamalean.Metatheory.Proof.Constraints.ExpandSound
+public import Tamalean.Metatheory.Proof.Constraints.Extending
+import Tamalean.Metatheory.Proof.Checker.ExploitSound
+public import Tamalean.Metatheory.Proof.Checker.NodeBindingSound
+import Tamalean.Metatheory.Proof.Checker.NodeEqSound
+import Tamalean.Metatheory.Normalized.Origination
+import Tamalean.Metatheory.Normalized.NodeNormalSound
 public import Mathlib.Data.List.GetD
 
 /-!
@@ -52,9 +52,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core Tamalean.Core.KnowledgeInvariant
+open Tamalean.Metatheory Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
@@ -543,4 +544,4 @@ theorem checkChainStepAtReduction_sound (registry : GRuleRegistry Sig) [Registry
   let ⟨_, _, _, hπ, henv⟩ := hreal
   realized_of_caseExtends hπ (chainStep_caseExtends registry htr hπ hnext hred henv)
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
@@ -30,7 +30,7 @@ tamarin_theory_file "spthy/digit_name.spthy"
 
 namespace DigitTheoryName
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 /-- The rule, with its name, and the function symbol, with its name. -/
 example : «5G_Digits».«5G_Start».rule.name = "5G_Start" := rfl

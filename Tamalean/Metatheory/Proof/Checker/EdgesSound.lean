@@ -1,9 +1,9 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.Edges
-import Tamalean.Core.Proof.Checker.NodeEqSound
-public import Tamalean.Core.Proof.Constraints.Extending
-import Tamalean.Core.Proof.Constraints.SlotClassesSound
+import Tamalean.Metatheory.Proof.Checker.NodeEqSound
+public import Tamalean.Metatheory.Proof.Constraints.Extending
+import Tamalean.Metatheory.Proof.Constraints.SlotClassesSound
 
 /-!
 # Soundness of edge uniqueness
@@ -21,9 +21,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
@@ -161,4 +162,4 @@ theorem edgeUnique_sound (registry : GRuleRegistry Sig) [RegistryCarrier registr
     ∃ c ∈ cases, CtxRealized registry dt c.2 :=
   realized_of_caseExtends hπ (edgeUnique_extends registry hnext hred hπ henv)
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

@@ -1,7 +1,7 @@
 module
 
-import Tamalean.Core.Search.SteplessSupplied
-public import Tamalean.Core.Search.GuardsMatch
+import Tamalean.Metatheory.Search.SteplessSupplied
+public import Tamalean.Metatheory.Search.GuardsMatch
 
 /-!
 # The trace read off a solved leaf logs a guard's action where the leaf observes it
@@ -34,10 +34,13 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.SolvedForm
+namespace Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.SolvedForm
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -262,4 +265,4 @@ theorem SolvedBuilt.guardsObservedAt (h : SolvedBuilt registry X cert)
 
 end Observed
 
-end Tamalean.Core.Refutation.SolvedForm
+end Tamalean.Metatheory.Refutation.SolvedForm

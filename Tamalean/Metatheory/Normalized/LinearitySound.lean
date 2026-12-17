@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Normalized.Linearity
-public import Tamalean.Core.Normalized.Semantics
+public import Tamalean.Metatheory.Normalized.Semantics
 public import Mathlib.Data.List.GetD
 
 /-!
@@ -30,7 +30,8 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -104,6 +105,12 @@ theorem GSteps.consumed_le {registry : GRuleRegistry Sig} [RegistryCarrier regis
     dt.consumed f ≤ Multiset.count f s0.linear + dt.produced f := by
   have := GSteps.linear_conservation f h; omega
 
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- Over a protocol trace (from the empty initial linear state), a linear fact is
 consumed no more often than it is produced. -/
 theorem GRuleRegistry.consumed_le_produced {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -112,6 +119,12 @@ theorem GRuleRegistry.consumed_le_produced {registry : GRuleRegistry Sig} [Regis
   obtain ⟨sf, hsteps⟩ := h
   have := GSteps.consumed_le hsteps f
   simpa using this
+
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 -- ============================================================================
 -- Two distinct consumers force consumption ≥ 2
@@ -234,6 +247,12 @@ theorem GDetailedTrace.exists_two_producers {dt : GDetailedTrace Sig} {f : GFact
   rw [List.getElem_map] at hpi hpj
   exact ⟨i, j, by simpa using hi, by simpa using hj, hij, hpi, hpj⟩
 
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **Linear-fact collision** (general `NonInjectiveFactInstance`).  A *uniquely
 produced* linear fact (`produced ≤ 1`) consumed by two steps forces them equal —
 independent of *how* uniqueness was established (`Fr` directly, or via a lineage
@@ -250,4 +269,4 @@ theorem GRuleRegistry.linearCollision {registry : GRuleRegistry Sig} [RegistryCa
   have := registry.consumed_le_produced htr L
   omega
 
-end Tamalean.Core
+end Tamalean.Engine

@@ -1,20 +1,20 @@
 module
 
-public import Tamalean.Core.Search.LaidReplay
-import Tamalean.Core.Search.GuardsMatch
-import Tamalean.Core.Search.ProgressMoves
-import Tamalean.Core.Search.EquationMoves
-public import Tamalean.Core.Search.FormulasHold
-public import Tamalean.Core.Search.Invariant.NodesOfRegistry
-import Tamalean.Core.Normalized.ConstraintEvalSound
-import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
-import Tamalean.Core.Search.ReachedSound
-import Tamalean.Core.Search.SolvedFormSound
-import Tamalean.Core.Normalized.NodeNormalSound
-import Tamalean.Core.Search.UnifiedFacts
-public import Tamalean.Core.Search.VariableCarry
-import Tamalean.Core.Search.EagerMoves
-import Tamalean.Core.Search.Invariant.GuardedUniversals
+public import Tamalean.Metatheory.Search.LaidReplay
+import Tamalean.Metatheory.Search.GuardsMatch
+import Tamalean.Metatheory.Search.ProgressMoves
+import Tamalean.Metatheory.Search.EquationMoves
+public import Tamalean.Metatheory.Search.FormulasHold
+public import Tamalean.Metatheory.Search.Invariant.NodesOfRegistry
+import Tamalean.Metatheory.Normalized.ConstraintEvalSound
+import Tamalean.Metatheory.Proof.Invariants.KnowledgeInvariantSound
+import Tamalean.Metatheory.Search.ReachedSound
+import Tamalean.Metatheory.Search.SolvedFormSound
+import Tamalean.Metatheory.Normalized.NodeNormalSound
+import Tamalean.Metatheory.Search.UnifiedFacts
+public import Tamalean.Metatheory.Search.VariableCarry
+import Tamalean.Metatheory.Search.EagerMoves
+import Tamalean.Metatheory.Search.Invariant.GuardedUniversals
 
 /-!
 # The classes of a solved leaf without a node
@@ -61,10 +61,13 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.SolvedForm
+namespace Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.SolvedForm
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -72,7 +75,7 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A carrier argument-wise at every constructor keeps the names**: it is the identity on terms
 without destructors (`normTerm_eq_of_constructorOnly`). -/
-theorem _root_.Tamalean.Core.GTheory.NamesKept.of_normArgwise {T : GTheory Sig}
+theorem _root_.Tamalean.Engine.GTheory.NamesKept.of_normArgwise {T : GTheory Sig}
     (hT : T.NormArgwiseOnConstructors) :
     T.NamesKept where
   fresh f args hco _ h := by
@@ -88,7 +91,7 @@ theorem _root_.Tamalean.Core.GTheory.NamesKept.of_normArgwise {T : GTheory Sig}
 
 /-- **A carrier argument-wise at every constructor has the construction laws**: it is the
 identity on terms without destructors. -/
-theorem _root_.Tamalean.Core.GTheory.ConstructionLaws.of_normArgwise {T : GTheory Sig}
+theorem _root_.Tamalean.Engine.GTheory.ConstructionLaws.of_normArgwise {T : GTheory Sig}
     (hT : T.NormArgwiseOnConstructors) : T.ConstructionLaws where
   constructible t hco hwf := by
     rw [Search.normTerm_eq_of_constructorOnly hT t hco]
@@ -583,10 +586,10 @@ theorem SolvedLaid.stepless_kuStep (h : SolvedLaid registry X cert)
       classRep (slotClasses (readCtx X)) s₀.val = r ∧
       (GActionPattern.KU u).evalT registry.theory (valuation registry X) = .KU t ∧
       (nodeNames registry X cert).contains t = false ∧
-      classStep registry X cert r = kuStep registry t := by
+      SolvedForm.classStep registry X cert r = SolvedForm.kuStep registry t := by
   obtain ⟨u, s₀, rfl, hs₀, hrep⟩ := h.stepless_action hnone hA
   have hcs := classStep_action hnone hA
-  have hrule : (registry.rules[(classStep registry X cert r).rule]?).isSome = true :=
+  have hrule : (registry.rules[(SolvedForm.classStep registry X cert r).rule]?).isSome = true :=
     h.rules _ (List.mem_of_getElem? (laidTrace_getElem? hr))
   rw [hcs] at hrule ⊢
   rcases loggingStep_cases registry (nodeSteps registry X cert) (nodeNames registry X cert)
@@ -603,16 +606,16 @@ theorem SolvedLaid.stepless_kuStep (h : SolvedLaid registry X cert)
     unfold logsB at hlog
     obtain ⟨R', hR'⟩ := Option.isSome_iff_exists.mp hrule
     rw [hR'] at hlog
-    have hRR : R' = e.2.1 := by simpa [nodeStep] using ruleIndex_spec hR'
+    have hRR : R' = e.2.1 := by simpa [SolvedForm.nodeStep] using ruleIndex_spec hR'
     subst hRR
     simp only [stepView, List.contains_iff_mem, List.mem_map] at hlog
     obtain ⟨B, hB, hBv⟩ := hlog
     obtain ⟨ha, hRa, -, -⟩ := View.mem_nodes_of_mem_steps he
     obtain ⟨m, hmX, hm'⟩ := h.node_of_mem ha
-    have hRm : e.2.1 = m.rule := hRa.trans (congrArg Node.rule hm')
+    have hRm : e.2.1 = m.rule := hRa.trans (congrArg SolvedForm.Node.rule hm')
     -- the node's action, under the leaf's valuation
     have hag : ∀ x ∈ m.rule.rule.params, registry.theory.normTerm
-        ((nodeStep registry (valuation registry X) e.2.1 e.2.2.2).valuation x) =
+        ((SolvedForm.nodeStep registry (valuation registry X) e.2.1 e.2.2.2).valuation x) =
           registry.theory.normTerm ((m.σ x).eval (valuation registry X)) := by
       intro x hx
       rw [nodeStep_valuation hm' hx, hm', inst_of_paramPatterns hx]
@@ -631,7 +634,7 @@ theorem SolvedLaid.stepless_kuStep (h : SolvedLaid registry X cert)
 whose `fr` step concludes its `Fr` before every class. -/
 theorem SolvedLaid.prefix_fr (h : SolvedLaid registry X cert) {r : Nat} (hr : r ∈ laidOrder X)
     (hnone : (leafView registry X cert).steps.find? (·.1 == r) = none) {n : Nat}
-    (hk : classStep registry X cert r = kuStep registry (.fresh n)) :
+    (hk : SolvedForm.classStep registry X cert r = SolvedForm.kuStep registry (.fresh n)) :
     ∃ p, p < (prefixSteps registry X cert).length ∧
       (traceOfD registry (laidTrace registry X cert)).conclusion? p 0 =
         some (.Fr (.fresh n)) := by
@@ -640,8 +643,8 @@ theorem SolvedLaid.prefix_fr (h : SolvedLaid registry X cert) {r : Nat} (hr : r 
     unfold ownNamesOf
     rw [mem_sortLE, List.mem_eraseDups]
     refine List.mem_filterMap.mpr ⟨r, List.mem_filter.mpr ⟨hr, by simp [layoutData, hnone]⟩, ?_⟩
-    have : classStepOf registry (layoutData registry X cert) r = kuStep registry (.fresh n) := hk
-    simp [this, kuStep]
+    have : classStepOf registry (layoutData registry X cert) r = SolvedForm.kuStep registry (.fresh n) := hk
+    simp [this, SolvedForm.kuStep]
   let p := (ownNamesOf registry (layoutData registry X cert)).idxOf n
   have hp : p < (prefixSteps registry X cert).length := by
     simpa [prefixSteps, prefixOf] using List.idxOf_lt_length_of_mem hn
@@ -669,7 +672,7 @@ theorem SolvedLaid.prefix_fr (h : SolvedLaid registry X cert) {r : Nat} (hr : r 
 step it is: none for a public name, the `Fr` of a fresh name, the `KU` of the arguments of an
 application. -/
 theorem SolvedLaid.kuStep_premise? (h : SolvedLaid registry X cert) {r : Nat}
-    (hr : r ∈ laidOrder X) {t : Sig.GTerm} (hk : classStep registry X cert r = kuStep registry t)
+    (hr : r ∈ laidOrder X) {t : Sig.GTerm} (hk : SolvedForm.classStep registry X cert r = SolvedForm.kuStep registry t)
     {l : Nat} {f : GFact Sig}
     (hf : (traceOfD registry (laidTrace registry X cert)).premise?
       (laidPos registry X cert r) l = some f) :
@@ -698,7 +701,7 @@ theorem SolvedLaid.kuStep_premise? (h : SolvedLaid registry X cert) {r : Nat}
           subst hf
           refine .inl ⟨n, rfl, rfl, ?_⟩
           simp [GFactPattern.evalT, GFact.eval, registry.theory.normFact_eq,
-            GFact.mapTerms, kuStep, StepD.valuation, hfr]
+            GFact.mapTerms, SolvedForm.kuStep, StepD.valuation, hfr]
       | succ l => simp at hf
   | func g args =>
       have := ruleIndex_spec hR
@@ -712,7 +715,7 @@ theorem SolvedLaid.kuStep_premise? (h : SolvedLaid registry X cert) {r : Nat}
         subst hf
         refine ⟨hl, ?_⟩
         simp [GFactPattern.evalT, GFact.eval, registry.theory.normFact_eq,
-          GFact.mapTerms, kuStep, StepD.valuation]
+          GFact.mapTerms, SolvedForm.kuStep, StepD.valuation]
       · rw [List.getElem?_eq_none (by simpa using hl)] at hf
         cases hf
 
@@ -862,7 +865,7 @@ theorem SolvedPre.not_concluded (h : SolvedPre registry X cert)
   obtain ⟨ha, hRa, -, -⟩ := View.mem_nodes_of_mem_steps hxs
   obtain ⟨m, hmX, hm'⟩ := h.node_of_mem ha
   simp only at ha hRa hm'
-  have hRm : x.2.1 = m.rule := hRa.trans (congrArg Node.rule hm')
+  have hRm : x.2.1 = m.rule := hRa.trans (congrArg SolvedForm.Node.rule hm')
   simp only [View.conclusions, List.contains_iff_mem, List.mem_map] at hxc
   obtain ⟨C, hC, hCe⟩ := hxc
   rw [hRm] at hC
@@ -1270,7 +1273,7 @@ theorem SolvedLaid.steplessSupplied (h : SolvedLaid registry X cert)
         classRep (slotClasses (readCtx X)) s₀.val = r ∧
         (GActionPattern.KU u).evalT registry.theory (valuation registry X) = .KU t ∧
         (nodeNames registry X cert).contains t = false ∧
-        classStep registry X cert r = kuStep registry t := by
+        SolvedForm.classStep registry X cert r = SolvedForm.kuStep registry t := by
     intro r hr hnone l f hf
     cases hA : classAction? (readCtx X) (leafView registry X cert).cls r with
     | none =>
@@ -1330,4 +1333,4 @@ theorem SolvedLaid.steplessSupplied (h : SolvedLaid registry X cert)
 
 end Stepless
 
-end Tamalean.Core.Refutation.SolvedForm
+end Tamalean.Metatheory.Refutation.SolvedForm

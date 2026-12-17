@@ -1,18 +1,18 @@
 module
 
-import Tamalean.Core.Search.Invariant.Decompositions
-import Tamalean.Core.Proof.Matching.MatchDom
-import Tamalean.Core.Proof.Checker.RefutationCheckerSound
-import Tamalean.Core.Proof.Checker.NodeEqSound
-public import Tamalean.Core.Proof.Constraints.ExpandSound
-public import Tamalean.Core.Search.Invariant.Pieces
-public import Tamalean.Core.Proof.Checker.InstantiateSound
-import Tamalean.Core.Proof.Checker.KdChainsSound
-import Tamalean.Core.Normalized.NodeNormalSound
-import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import Tamalean.Core.Proof.Sources.SourceCasesSound
-import Tamalean.Core.Theory.VariantsSound
+import Tamalean.Metatheory.Search.Invariant.Decompositions
+import Tamalean.Metatheory.Proof.Matching.MatchDom
+import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
+import Tamalean.Metatheory.Proof.Checker.NodeEqSound
+public import Tamalean.Metatheory.Proof.Constraints.ExpandSound
+public import Tamalean.Metatheory.Search.Invariant.Pieces
+public import Tamalean.Metatheory.Proof.Checker.InstantiateSound
+import Tamalean.Metatheory.Proof.Checker.KdChainsSound
+import Tamalean.Metatheory.Normalized.NodeNormalSound
+import Tamalean.Metatheory.Proof.Checker.RedundancyCheckerSound
+import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+import Tamalean.Metatheory.Proof.Sources.SourceCasesSound
+import Tamalean.Metatheory.Theory.VariantsSound
 
 /-!
 # Every context the checker reaches passes the shape tests of its seed
@@ -40,7 +40,8 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {P : ShapeTest Sig}
 
@@ -50,11 +51,11 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {P : Shap
 @[expose] def SubstPasses (P : ShapeTest Sig) (θ : TermMetaId → Sig.GTermPattern) : Prop :=
   ∀ m, (θ m).passes P = true
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {P : ShapeTest Sig}
 
 /-- **Substitution keeps the test** where the values it puts in pass: an application keeps its
@@ -196,11 +197,18 @@ theorem GActionPattern.replaceP_of_passes {src dst : Sig.GTermPattern}
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {P : ShapeTest Sig}
 
 /-! ## Formulas -/
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {P : ShapeTest Sig}
 
 theorem FormulaAtom.passes_subst {σ : TermMetaId → Sig.GTermPattern} (hσ : SubstPasses P σ)
     (ρ : TimeMetaId → TimeMetaId) (a : FormulaAtom Sig) (ha : a.toTrace.passes P = true) :
@@ -213,13 +221,25 @@ theorem FormulaAtom.passes_subst {σ : TermMetaId → Sig.GTermPattern} (hσ : S
         FormulaAtom.subst] at ha ⊢
       exact ⟨GTermPattern.passes_subst hσ a ha.1, GTermPattern.passes_subst hσ b ha.2⟩
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {P : ShapeTest Sig}
+
 theorem SubstPasses.shadowT {σ : TermMetaId → Sig.GTermPattern} (hσ : SubstPasses P σ)
     (x : TermMetaId) : SubstPasses P (shadowT σ x) := by
   intro y
-  unfold Core.shadowT
+  unfold Engine.shadowT
   split
   · rfl
   · exact hσ y
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {P : ShapeTest Sig}
 
 theorem NNFFormula.passes_subst :
     ∀ (φ : NNFFormula Sig) {σ : TermMetaId → Sig.GTermPattern} (ρ : TimeMetaId → TimeMetaId),
@@ -268,6 +288,12 @@ theorem Bindings.Passes.bind {σ σ' : Bindings Sig} {p : TermMetaId} {q : Sig.G
     · cases h; exact hσ
     · cases h
   · cases h; exact List.forall_mem_cons.mpr ⟨hq, hσ⟩
+
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {P : ShapeTest Sig}
 
 mutual
 
@@ -323,11 +349,12 @@ theorem matchActionPat_passes {A₀ A : GActionPattern Sig} {σ σ' : Bindings S
          · cases h)
       | cases h
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {P : ShapeTest Sig}
 
@@ -345,6 +372,13 @@ theorem fr_passes : (TextbookAttacker.fr Sig).rule.passes P = true := rfl
 theorem isend_passes : (AttackerRules.isend Sig).rule.passes P = true := rfl
 theorem irecv_passes : (AttackerRules.irecv Sig).rule.passes P = true := rfl
 theorem coerce_passes : (AttackerRules.coerce Sig).rule.passes P = true := rfl
+
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {P : ShapeTest Sig}
 
 theorem Node.passes_iff {n : Node Sig} :
     n.passes P = true ↔ n.rule.rule.passes P = true ∧ ∀ p ∈ n.inst, p.passes P = true := by
@@ -424,6 +458,13 @@ theorem Constraint.passes_eqTerm {a b : Sig.GTermPattern} :
 @[simp] theorem Constraint.passes_observed (A : GActionPattern Sig) (s : TimeMetaId) :
     (Constraint.observed A s).passes P = A.passes P := rfl
 
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {P : ShapeTest Sig}
+
 @[simp] theorem passes_nil : Passes P ([] : Ctx Sig) := nofun
 
 @[simp] theorem passes_cons {c : Constraint Sig} {X : Ctx Sig} :
@@ -437,9 +478,23 @@ theorem passes_map {α : Type} {f : α → Constraint Sig} {L : List α}
     (h : ∀ a ∈ L, (f a).passes P = true) : Passes P (L.map f) :=
   List.forall_mem_map.mpr h
 
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {P : ShapeTest Sig}
+
 theorem Passes.filter {X : Ctx Sig} (p : Constraint Sig → Bool) (h : Passes P X) :
     Passes P (X.filter p) :=
   fun c hc => h c (List.mem_of_mem_filter hc)
+
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {P : ShapeTest Sig}
 
 theorem passes_filterMap {α : Type} {f : α → Option (Constraint Sig)} {L : List α}
     (h : ∀ a ∈ L, ∀ c, f a = some c → c.passes P = true) : Passes P (L.filterMap f) := by
@@ -459,6 +514,13 @@ theorem passes_eqTerms {eqs : List (Sig.GTermPattern × Sig.GTermPattern)}
   passes_map fun e he => by
     simp only [Constraint.passes_eqTerm, Bool.and_eq_true]
     exact h e he
+
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {P : ShapeTest Sig}
 
 /-- **The expansion of a context that passes the test passes it**: it drops the nodes and adds
 orderings. -/
@@ -514,11 +576,13 @@ theorem Passes.observed {X : Ctx Sig} (h : Passes P X) {A : GActionPattern Sig} 
     (hm : Constraint.observed A s ∈ X) : A.passes P = true :=
   h _ hm
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {P : ShapeTest Sig}
 
@@ -639,12 +703,12 @@ theorem ctxDefs_passes (T : GTheory Sig) {ctx : Ctx Sig} (h : Passes P ctx) :
         _ (addDef_passes hacc (this e List.mem_cons_self))
 
 /-- The resolution of a pattern that passes the test, in a context that passes it, passes it. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Passes.resolveN (T : GTheory Sig) {ctx : Ctx Sig}
+theorem _root_.Tamalean.Engine.Refutation.Checker.Passes.resolveN (T : GTheory Sig) {ctx : Ctx Sig}
     (h : Passes P ctx) (n : Nat) {p : Sig.GTermPattern} (hp : p.passes P = true) :
     (Checker.resolveN (ctxDefs T ctx) n p).passes P = true :=
   (ctxDefs_passes T h).resolveN n p hp
 
-theorem _root_.Tamalean.Core.Refutation.Checker.Passes.afterDefs (T : GTheory Sig) {ctx : Ctx Sig} (h : Passes P ctx)
+theorem _root_.Tamalean.Engine.Refutation.Checker.Passes.afterDefs (T : GTheory Sig) {ctx : Ctx Sig} (h : Passes P ctx)
     {p : Sig.GTermPattern} (hp : p.passes P = true) : (afterDefs T ctx p).passes P = true :=
   h.resolveN T _ hp
 
@@ -1768,35 +1832,35 @@ theorem _root_.Tamalean.Spec.GTermPattern.wellFormed_of_scope {p : Sig.GTermPatt
   rw [GTermPattern.passes_scope, Bool.and_eq_true, Bool.and_eq_true] at h
   exact h.2.1
 
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.passes_scope (c : Constraint Sig) :
+theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.passes_scope (c : Constraint Sig) :
     c.passes ShapeTest.scope = (c.constructorOnly &&
       (c.wellFormed && c.passes (.concrete GTerm.unprimed))) := by
   simp only [ShapeTest.scope, Constraint.passes_inf, Constraint.passes_noDestructor,
     Constraint.passes_wellFormed]
 
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.constructorOnly_of_scope
+theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.constructorOnly_of_scope
     {c : Constraint Sig} (h : c.passes ShapeTest.scope = true) : c.constructorOnly = true := by
   rw [Constraint.passes_scope, Bool.and_eq_true] at h
   exact h.1
 
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.wellFormed_of_scope
+theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.wellFormed_of_scope
     {c : Constraint Sig} (h : c.passes ShapeTest.scope = true) : c.wellFormed = true := by
   rw [Constraint.passes_scope, Bool.and_eq_true, Bool.and_eq_true] at h
   exact h.2.1
 
 /-- **Every application of a context that passes the scope's tests is at its arity.** -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Passes.wellFormed {X : Ctx Sig}
+theorem _root_.Tamalean.Engine.Refutation.Checker.Passes.wellFormed {X : Ctx Sig}
     (h : Passes ShapeTest.scope X) : ∀ c ∈ X, c.wellFormed = true :=
   fun c hc => Constraint.wellFormed_of_scope (h c hc)
 
 /-- **A context that passes the scope's tests passes the test of destructors.** -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Passes.noDestructor {X : Ctx Sig}
+theorem _root_.Tamalean.Engine.Refutation.Checker.Passes.noDestructor {X : Ctx Sig}
     (h : Passes ShapeTest.scope X) : Passes .noDestructor X := fun c hc =>
   (Constraint.passes_noDestructor c).trans (Constraint.constructorOnly_of_scope (h c hc))
 
 /-- **The resolution of a pattern without destructors, in a context that passes the scope's
 tests, applies none**: the context's definitions apply none. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Passes.resolveN_constructorOnly (T : GTheory Sig)
+theorem _root_.Tamalean.Engine.Refutation.Checker.Passes.resolveN_constructorOnly (T : GTheory Sig)
     {ctx : Ctx Sig} (h : Passes ShapeTest.scope ctx) (n : Nat) {p : Sig.GTermPattern}
     (hp : p.constructorOnly = true) :
     (Checker.resolveN (ctxDefs T ctx) n p).constructorOnly = true := by
@@ -1812,13 +1876,13 @@ theorem _root_.Tamalean.Spec.GTermPattern.length_of_scope {f : Sig.FunSym}
   exact this.1
 
 /-- **A context that passes the scope's tests passes the test of arities.** -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Passes.wellFormedTest {X : Ctx Sig}
+theorem _root_.Tamalean.Engine.Refutation.Checker.Passes.wellFormedTest {X : Ctx Sig}
     (h : Passes ShapeTest.scope X) : Passes .wellFormed X := fun c hc =>
   (Constraint.passes_wellFormed c).trans (Constraint.wellFormed_of_scope (h c hc))
 
 /-- **The resolution of a well-formed pattern, in a context that passes the scope's tests, is
 well formed**: the context's definitions are. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Passes.resolveN_wellFormed (T : GTheory Sig)
+theorem _root_.Tamalean.Engine.Refutation.Checker.Passes.resolveN_wellFormed (T : GTheory Sig)
     {ctx : Ctx Sig} (h : Passes ShapeTest.scope ctx) (n : Nat) {p : Sig.GTermPattern}
     (hp : p.wellFormed = true) : (Checker.resolveN (ctxDefs T ctx) n p).wellFormed = true := by
   have := h.wellFormedTest.resolveN T n (p := p) ((GTermPattern.passes_wellFormed p).trans hp)
@@ -1826,7 +1890,7 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Passes.resolveN_wellFormed (T : 
 
 /-- **No public name of a context that passes the scope's tests has a prime**, as the test of
 the leaves `GTerm.unprimed` reads them. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Passes.unprimed {X : Ctx Sig}
+theorem _root_.Tamalean.Engine.Refutation.Checker.Passes.unprimed {X : Ctx Sig}
     (h : Passes ShapeTest.scope X) : Passes (.concrete GTerm.unprimed) X := fun c hc => by
   have := h c hc
   rw [Constraint.passes_scope, Bool.and_eq_true, Bool.and_eq_true] at this
@@ -1886,7 +1950,7 @@ theorem constraintArgs_passes_concrete {c : Constraint Sig}
 
 /-- **No public name of a context that passes the scope's tests has a prime**: it passes the
 scope's check of names (`Ctx.unprimedNamesB`). -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Passes.unprimedNamesB {X : Ctx Sig}
+theorem _root_.Tamalean.Engine.Refutation.Checker.Passes.unprimedNamesB {X : Ctx Sig}
     (h : Passes ShapeTest.scope X) : X.unprimedNamesB = true := by
   unfold Ctx.unprimedNamesB
   refine List.all_eq_true.mpr fun p hp => ?_
@@ -1970,4 +2034,4 @@ theorem shape_marks (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     (shapeInv ShapeTest.scope).Marks registry :=
   ⟨fun _ hd hI => constructionNormalAt?_passes (registry := registry) (fun c hc => hI c hc) hd⟩
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

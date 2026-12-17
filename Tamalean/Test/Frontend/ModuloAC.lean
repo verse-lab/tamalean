@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core
-meta import Tamalean.Core
+public import Tamalean.Metatheory
+meta import Tamalean.Metatheory
 
 /-!
 # `rule (modulo AC)` is an intruder rule in Tamarin
@@ -26,7 +26,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Frontend.ModuloAC
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 /--
 error: ../Spthy/spthy/err_modulo_ac.spthy:4:14: tamarin_theory_file: `rule (modulo AC)` declares an intruder rule in Tamarin, not a protocol rule: user-defined intruder rules are not supported (a protocol rule is `rule NAME:` or `rule (modulo E) NAME:`)

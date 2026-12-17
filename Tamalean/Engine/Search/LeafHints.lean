@@ -33,7 +33,7 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation
+namespace Tamalean.Engine.Refutation
 
 /-- The name of the reflected closer, as the checker calls the test. -/
 def NamedCloser.name : NamedCloser → String
@@ -58,11 +58,11 @@ def NamedCloser.name : NamedCloser → String
   | .atomConflict => "atomConflict"
   | .last => "lastClash"
 
-end Tamalean.Core.Refutation
+end Tamalean.Engine.Refutation
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -584,4 +584,4 @@ def leafPlanLeaves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
           | some ls => .ok ls
           | none => .error "a leaf could not be encoded"
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Engine.Refutation.Search

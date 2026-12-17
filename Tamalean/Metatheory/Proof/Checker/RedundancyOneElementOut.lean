@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core.Proof.Checker.RedundancyBuiltin
-public import Tamalean.Core.Normalized.UnionDeconstruction
-import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
+public import Tamalean.Metatheory.Proof.Checker.RedundancyBuiltin
+public import Tamalean.Metatheory.Normalized.UnionDeconstruction
+import Tamalean.Metatheory.Proof.Invariants.KnowledgeInvariantSound
 
 /-!
 # One element out: the union deconstruction concludes an element
@@ -14,7 +14,7 @@ is one instance of the union deconstruction per flattened argument,
 concludes one flattened argument of it.
 
 Tamalean's union deconstruction (`AttackerRules.kdUnionRule`) reads a union and concludes any
-non-empty proper sub-multiset of it (`Tamalean/Theories/Multiset/Attacker.lean`).  This file
+non-empty proper sub-multiset of it (`Tamalean/Metatheory/Theories/Multiset/Attacker.lean`).  This file
 states Tamarin's chain step as a redundancy criterion for a union symbol `u` of the model's
 carrier (`GTheory.UnionCarrier`), on top of pairing and the merges (`UnionElements.below`):
 
@@ -48,10 +48,12 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
-  Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+  Tamalean.Engine.StandardRegistry Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -1020,4 +1022,4 @@ theorem oneElementOut_iff {dt : GDetailedTrace Sig} :
 
 end Package
 
-end Tamalean.Core
+end Tamalean.Metatheory

@@ -1,10 +1,10 @@
 module
 
-import Tamalean.Theories.Xor.Atoms
-import Tamalean.Core.Proof.Invariants.TheoryExposureSound
+import Tamalean.Metatheory.Theories.Xor.Atoms
+import Tamalean.Metatheory.Proof.Invariants.TheoryExposureSound
 public import Tamalean.Engine.Proof.Invariants.TheoryExposure
-public import Tamalean.Core.Theory.LayerAtomsSound
-public import Tamalean.Theories.Xor.NormalizeSpec
+public import Tamalean.Metatheory.Theory.LayerAtomsSound
+public import Tamalean.Metatheory.Theories.Xor.NormalizeSpec
 public import Mathlib.Data.Finset.Basic
 public import Mathlib.Data.List.GetD
 
@@ -25,9 +25,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.Xor
+namespace Tamalean.Metatheory.Theories.Xor
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.Xor
 
-open Tamalean.Core Tamalean.Core.Exposure
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Exposure Tamalean.Engine.Exposure
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] (xr zr : Sig.FunSym)
 
@@ -44,4 +45,4 @@ theorem exposureLaw_withDestructors (D : DestructorRules Sig.toGTermSignature)
       (theoryOpen (rtheory xr zr) D) :=
   exposureLaw_theoryOpen (rtheory xr zr) D hc hd (rtheory_layerAtomsClosed xr zr)
 
-end Tamalean.Theories.Xor
+end Tamalean.Metatheory.Theories.Xor

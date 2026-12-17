@@ -23,7 +23,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Examples.DHModule.Exec
 
-open Tamalean.Core Tamalean.Examples.DHModule.Dh
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.DHModule.Dh
 
 abbrev Term := protocolSig.GTerm
 

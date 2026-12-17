@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Engine.Tactics.RefutationInteractive
 public import Tamalean.Examples.Minimal.MinimalPSK
 public import Tamalean.Examples.DH
@@ -10,7 +10,7 @@ public import Tamalean.Test.Sources.MultisetSources
 public import Tamalean.Test.Spthy.MinimalSpthy
 public import Tamalean.Test.Frontend.Builtins
 public import Tamalean.Test.Frontend.GroundEquations
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Examples.Minimal.MinimalPSK
 meta import Tamalean.Examples.DH
@@ -20,8 +20,8 @@ meta import Tamalean.Test.Sources.MultisetSources
 meta import Tamalean.Test.Spthy.MinimalSpthy
 meta import Tamalean.Test.Frontend.Builtins
 meta import Tamalean.Test.Frontend.GroundEquations
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 -- the bodies of the requirements the frontend proved, which a check below reads
 import all Tamalean.Examples.Minimal.MinimalPSK
 import all Tamalean.Examples.DH.Model
@@ -66,7 +66,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Textbook.Tactics
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.Interactive
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker Tamalean.Engine.Refutation.Interactive
 
 open Lean Meta in
 /-- The constants the proof of `thm` mentions, through the auxiliary declarations it made. -/

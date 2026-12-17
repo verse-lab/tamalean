@@ -104,9 +104,9 @@ source in `ExposureGraphSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Exposure
+namespace Tamalean.Engine.Exposure
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -680,4 +680,4 @@ def headGraphSource (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   goal := kuGoal e.target.goalTerm
   cases := fun _ _ => if !E.kuConcluded then none else some (entryCases registry collapse e)
 
-end Tamalean.Core.Exposure
+end Tamalean.Engine.Exposure

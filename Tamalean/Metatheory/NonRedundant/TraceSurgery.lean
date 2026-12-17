@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core.NonRedundant.Redundancy
-import Tamalean.Core.Normalized.Origination
-import Tamalean.Core.Normalized.TraceReplay
+public import Tamalean.Metatheory.NonRedundant.Redundancy
+import Tamalean.Metatheory.Normalized.Origination
+import Tamalean.Metatheory.Normalized.TraceReplay
 
 /-!
 # Trace surgery: the lemmas redundancy eliminations are proved with
@@ -47,7 +47,8 @@ first packages (pairing, fresh names, the merges) can reuse them.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -258,6 +259,16 @@ theorem GSteps.rewrite_le {s₀ s : GState Sig} {dt : GDetailedTrace Sig}
     ∃ t, GSteps registry s₀ (dt.rewrite f) t ∧ s.Le t :=
   GSteps.rewrite GState.Le hsim h (GState.Le.refl _)
 
+end Simulation
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+section Simulation
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {f : GDetailedTrace Sig → GStep Sig → GDetailedTrace Sig}
+
 /-- The simulation lemma for the traces of a registry. -/
 theorem GRuleRegistry.DetailedTraces.rewrite {dt : GDetailedTrace Sig}
     (hsim : ∀ pre st s s' t, pre ++ [st] <+: dt → GSteps registry initialState pre s →
@@ -268,6 +279,11 @@ theorem GRuleRegistry.DetailedTraces.rewrite {dt : GDetailedTrace Sig}
   ⟨t, ht⟩
 
 end Simulation
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Removal -/
 
@@ -322,6 +338,15 @@ theorem GSteps.filter {keep : GStep Sig → Bool} {s₀ s : GState Sig} {dt : GD
   have := GSteps.drop (keep := fun _ st => keep st) hdrop h
   rwa [GDetailedTrace.rewrite_filter] at this
 
+end Removal
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+section Removal
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+
 /-- **Removal of steps that conclude nothing** keeps a trace a trace
 of the registry. -/
 theorem GRuleRegistry.DetailedTraces.filter {keep : GStep Sig → Bool} {dt : GDetailedTrace Sig}
@@ -333,6 +358,11 @@ theorem GRuleRegistry.DetailedTraces.filter {keep : GStep Sig → Bool} {dt : GD
   ⟨t, ht⟩
 
 end Removal
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Insertion and replacement -/
 
@@ -479,6 +509,12 @@ theorem freshUnique_of_kuFreeLabels {dt dt' : GDetailedTrace Sig}
 
 end GDetailedTrace
 
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **Validity from the run alone**: a run of the registry with the `kuFreeLabels` of a valid
 trace is valid.  So an elimination's `valid` obligation is its run, once `labels` is proved. -/
 theorem GRuleRegistry.ValidTrace.of_kuFreeLabels {registry : GRuleRegistry Sig}
@@ -486,6 +522,12 @@ theorem GRuleRegistry.ValidTrace.of_kuFreeLabels {registry : GRuleRegistry Sig}
     {dt dt' : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (htr : registry.DetailedTraces dt')
     (h : dt'.kuFreeLabels = dt.kuFreeLabels) : registry.ValidTrace dt' :=
   ⟨htr, GDetailedTrace.freshUnique_of_kuFreeLabels h hv.2⟩
+
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Criterion shapes, and what each pass keeps -/
 
@@ -571,4 +613,4 @@ theorem ConclusionOnly.map {C : GDetailedTrace Sig → Prop} (hC : ConclusionOnl
   simp only [List.map_map]
   exact List.map_congr_left fun st hst => by simp [Function.comp, hg st hst]
 
-end Tamalean.Core
+end Tamalean.Metatheory

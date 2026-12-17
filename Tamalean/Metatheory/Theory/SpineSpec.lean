@@ -1,8 +1,8 @@
 module
 
 public import Tamalean.Engine.Theory.Spine
-import Tamalean.Core.Theory.NormalizationSpecSound
-import Tamalean.Core.Theory.SortedInsertSound
+import Tamalean.Metatheory.Theory.NormalizationSpecSound
+import Tamalean.Metatheory.Theory.SortedInsertSound
 public import Mathlib.Data.List.Basic
 
 /-!
@@ -24,9 +24,10 @@ keeps its historical binder name `exp` here.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Spine
+namespace Tamalean.Metatheory.Spine
+open Tamalean.Engine Tamalean.Engine.Spine
 
-open Tamalean.Core Tamalean.Core.Sorted
+open Tamalean.Metatheory Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
 
 variable {TSig : GTermSignature}
 
@@ -34,11 +35,13 @@ variable {TSig : GTermSignature}
 through. -/
 def IsApp (f : TSig.FunSym) (t : GTerm TSig) : Prop := ∃ a b, t = .func f [a, b]
 
-end Tamalean.Core.Spine
+end Tamalean.Metatheory.Spine
 
-namespace Tamalean.Core.Spine
+namespace Tamalean.Metatheory.Spine
+open Tamalean.Engine Tamalean.Engine.Spine
 
-open Tamalean.Core Tamalean.Core.TermOrder Tamalean.Core.Sorted Tamalean.Core.Normalization
+open Tamalean.Metatheory Tamalean.Engine.TermOrder Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature}
 
@@ -177,4 +180,4 @@ theorem not_expApp_func (exp f : TSig.FunSym) (args : List (GTerm TSig))
   · exact not_expApp_of_ne (fun hfe => h ⟨hfe, hlen⟩)
   · exact not_expApp_of_len hlen
 
-end Tamalean.Core.Spine
+end Tamalean.Metatheory.Spine

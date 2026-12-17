@@ -1,15 +1,15 @@
 module
 
-public import Tamalean.Core.Search.Invariant.SplitRecords
-import Tamalean.Core.Search.Resolution
-import Tamalean.Core.Search.OpeningMoves
-import Tamalean.Core.Search.Invariant.Unifiers
-import Tamalean.Core.Normalized.NodeNormalSound
-import Tamalean.Core.Normalized.ConstraintNormalSound
-import Tamalean.Core.Proof.Checker.SubstituteSound
-import Tamalean.Core.Proof.Checker.DefVariantsSound
-import Tamalean.Core.Proof.Checker.SolveForSound
-import Tamalean.Core.Proof.Checker.GroupMovesSound
+public import Tamalean.Metatheory.Search.Invariant.SplitRecords
+import Tamalean.Metatheory.Search.Resolution
+import Tamalean.Metatheory.Search.OpeningMoves
+import Tamalean.Metatheory.Search.Invariant.Unifiers
+import Tamalean.Metatheory.Normalized.NodeNormalSound
+import Tamalean.Metatheory.Normalized.ConstraintNormalSound
+import Tamalean.Metatheory.Proof.Checker.SubstituteSound
+import Tamalean.Metatheory.Proof.Checker.DefVariantsSound
+import Tamalean.Metatheory.Proof.Checker.SolveForSound
+import Tamalean.Metatheory.Proof.Checker.GroupMovesSound
 
 /-!
 # The substitution and the replacements keep the recorded splits
@@ -40,9 +40,11 @@ valuation, the old one's values under the substitution or implies it:
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -255,7 +257,7 @@ theorem freeMetas_of_mem_ctxEqPairs {T : GTheory Sig} {C : Ctx Sig}
       TraceFormula.termMetas, h]
 
 /-- A metavariable a constraint has free is one of its metavariables. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.mem_termMetas_of_mem_freeMetas
+theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.mem_termMetas_of_mem_freeMetas
     {c : Constraint Sig} {m : TermMetaId} (h : m ∈ c.freeMetas) : m ∈ c.termMetas := by
   cases c with
   | formula φ | solved φ => exact mem_termMetas_of_mem_free φ h
@@ -1086,6 +1088,14 @@ theorem SplitMoves.of_fresh {registry : GRuleRegistry Sig} [RegistryCarrier regi
   ⟨hfresh, fun hl ih hmove hc => SplitMoves.substitute_of_fresh hfresh hl ih hmove hc,
     fun hl ih hmove hc hrep => SplitMoves.replace_of_fresh ht hfresh hl ih hmove hc hrep⟩
 
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **Every recorded split holds at every leaf the search reaches, where no move brings in a
 metavariable of a recorded split that its context does not have free** (`SplitMoves.fresh`): the
 substitution and the replacements keep them (`SplitMoves.of_fresh`), and every other move by the
@@ -1100,4 +1110,4 @@ theorem SearchReachable.splitsHeld_of_fresh {registry : GRuleRegistry Sig}
     SplitsHeld registry.theory l.ctx l.memo.variantSplit :=
   hl.splitsHeld ht hs (SplitMoves.of_fresh ht hfresh)
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Engine.Refutation.Search

@@ -23,7 +23,7 @@ pattern, a fact, a formula or a rule has no public name with a prime when every 
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 /-! ## Public names without a prime -/
 
@@ -31,11 +31,11 @@ namespace Tamalean.Core
 construction gives an open public variable has one (`SolvedForm.publicName`). -/
 def unprimedName (c : String) : Bool := !c.toList.contains '\''
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Engine
 
 namespace GTerm
 

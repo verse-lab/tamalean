@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core
-meta import Tamalean.Core
+public import Tamalean.Metatheory
+meta import Tamalean.Metatheory
 
 /-!
 # Unbound variables of a rule get a warning
@@ -29,7 +29,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Frontend.UnboundVariables
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 /--
 warning: tamarin_theory: rule `Leak` has unbound variables: ~x (Tamarin's wellformedness check reports them: they occur in an action or a conclusion of the rule, and in none of its premises)

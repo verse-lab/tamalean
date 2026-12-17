@@ -14,9 +14,9 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.TermOrder
+namespace Tamalean.Metatheory.TermOrder
+open Tamalean.Engine Tamalean.Engine.TermOrder
 
-open Tamalean.Core
 
 variable {TSig : GTermSignature}
 
@@ -295,4 +295,4 @@ theorem le_trans {a b c : GTerm TSig} (h₁ : le a b = true) (h₂ : le b c = tr
 theorem le_trans' : ∀ a b c : GTerm TSig, le a b = true → le b c = true → le a c = true :=
   fun _ _ _ h₁ h₂ => le_trans h₁ h₂
 
-end Tamalean.Core.TermOrder
+end Tamalean.Metatheory.TermOrder

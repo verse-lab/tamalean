@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.RedundancyCommutative
-public import Tamalean.Core.Proof.Checker.RedundancyBuiltin
+public import Tamalean.Metatheory.Proof.Checker.RedundancyBuiltin
 
 /-!
 # Deconstruction at a commutative symbol: the proofs
@@ -21,7 +21,8 @@ earlier ones (`CommutativeDeconstruction.step`), which the set uses
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -55,6 +56,7 @@ theorem kdTheoryRule_zero_ne_one {g : Sig.FunSym} (hg : Sig.funArity g = 2) :
 end Rules
 
 namespace CommutativeDeconstruction
+open Tamalean.Engine.CommutativeDeconstruction
 
 /-! ## The criterion -/
 
@@ -364,6 +366,7 @@ end Keep
 /-! ## The package -/
 
 namespace CommutativeDeconstruction
+open Tamalean.Engine.CommutativeDeconstruction
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
@@ -393,4 +396,4 @@ def step (hr : Requirements registry) (Pre : GDetailedTrace Sig → Prop)
 
 end CommutativeDeconstruction
 
-end Tamalean.Core
+end Tamalean.Metatheory

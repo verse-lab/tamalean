@@ -1,15 +1,15 @@
 module
 
-public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
-import Tamalean.Core.Normalized.FreshnessSound
-import Tamalean.Core.Proof.Sources.TraceFacts
-import Tamalean.Core
+public import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
+import Tamalean.Metatheory.Normalized.FreshnessSound
+import Tamalean.Metatheory.Proof.Sources.TraceFacts
+import Tamalean.Metatheory
 
 /-!
 # The refutation checker: focused computations and tripwires
 
 Computations of the checker's reductions and closers on small inputs, and the tripwires that pin its
-definitions (`Tamalean/Core/Proof/Checker/RefutationCheckerSound.lean`).
+definitions (`Tamalean/Metatheory/Proof/Checker/RefutationCheckerSound.lean`).
 -/
 
 public section
@@ -18,7 +18,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Checker.RefutationChecker
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 example :

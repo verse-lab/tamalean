@@ -1,17 +1,17 @@
 module
 
-public import Tamalean.Core.Search.Invariant.Decompositions
-public import Tamalean.Core.Search.Invariant.Shape
-public import Tamalean.Core.Search.ReachedSound
-import Tamalean.Core.Proof.Checker.SolveForSound
-import Tamalean.Core.Proof.Checker.GroupMovesSound
-import Tamalean.Core.Proof.Checker.DefVariantsSound
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import Tamalean.Core.Proof.Constraints.IrreducibleSound
-import Tamalean.Core.Theory.GroupsSound
-import Tamalean.Core.Theory.VariantsSound
-import Tamalean.Core.Normalized.ConstraintNormalSound
-import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
+public import Tamalean.Metatheory.Search.Invariant.Decompositions
+public import Tamalean.Metatheory.Search.Invariant.Shape
+public import Tamalean.Metatheory.Search.ReachedSound
+import Tamalean.Metatheory.Proof.Checker.SolveForSound
+import Tamalean.Metatheory.Proof.Checker.GroupMovesSound
+import Tamalean.Metatheory.Proof.Checker.DefVariantsSound
+import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+import Tamalean.Metatheory.Proof.Constraints.IrreducibleSound
+import Tamalean.Metatheory.Theory.GroupsSound
+import Tamalean.Metatheory.Theory.VariantsSound
+import Tamalean.Metatheory.Normalized.ConstraintNormalSound
+import Tamalean.Metatheory.Proof.Checker.RedundancyCheckerSound
 
 /-!
 # The reductions of an equational theory that replace a constraint
@@ -51,9 +51,11 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -171,7 +173,7 @@ replacement that fits with what it adds as given fits with it in normal form
 (`ReplaceFits.map_toNormal`). -/
 
 /-- A constraint in normal form is a last position where the constraint is one. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.isLast_toNormal (T : GTheory Sig)
+theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.isLast_toNormal (T : GTheory Sig)
     (c : Constraint Sig) : (c.toNormal T).isLast = c.isLast := by
   unfold Constraint.toNormal
   split
@@ -179,7 +181,7 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.isLast_toNormal (T : 
   · cases c <;> rfl
 
 /-- A constraint in normal form has the constraint's category. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.cat_toNormal (T : GTheory Sig)
+theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.cat_toNormal (T : GTheory Sig)
     (c : Constraint Sig) : (c.toNormal T).cat = c.cat := by
   unfold Constraint.toNormal
   split
@@ -232,7 +234,7 @@ theorem DataPass.actionNormFree {P : ShapeTest Sig} (hdata : DataPass P) (T : GT
   | _ => exact hdata.normFree T bound h
 
 /-- A formula in normal form passes a test of the data where the formula does. -/
-theorem _root_.Tamalean.Core.NNFFormula.passes_toNormal {P : ShapeTest Sig} (hdata : DataPass P)
+theorem _root_.Tamalean.Engine.NNFFormula.passes_toNormal {P : ShapeTest Sig} (hdata : DataPass P)
     (T : GTheory Sig) :
     ∀ (φ : NNFFormula Sig) (bound : List TermMetaId), φ.passes P = true →
       (φ.toNormal T bound).passes P = true
@@ -258,7 +260,7 @@ theorem _root_.Tamalean.Core.NNFFormula.passes_toNormal {P : ShapeTest Sig} (hda
   | .allT _ f, bound, h | .exT _ f, bound, h => f.passes_toNormal hdata T bound h
 
 /-- **A constraint in normal form passes a test of the data where the constraint does.** -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.passes_toNormal {P : ShapeTest Sig}
+theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.passes_toNormal {P : ShapeTest Sig}
     (hdata : DataPass P) (T : GTheory Sig) {c : Constraint Sig} (h : c.passes P = true) :
     (c.toNormal T).passes P = true := by
   unfold Constraint.toNormal
@@ -1060,6 +1062,14 @@ theorem checkReductionFromG_decompositionP (registry : GRuleRegistry Sig) [Regis
   · exact fun c hc => .inr (graphPremiseCases?_imported hg c hc)
   · exact fun c hc => .inl (checkReductionFromR_decomposition registry ht hr h c hc)
 
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **An invariant that every piece, the substitution, the replacements and the marking keep, that
 is kept respelled, and that every case of a premise source keeps, holds of every context the
 checker reaches from a seed it holds of**, where the tables of variants have their laws
@@ -1101,4 +1111,4 @@ theorem Reached.holds {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   | step _ hd _ hcs hc ih =>
       exact checkReductionFromG_holds registry ht hD hk hr hp hm hn hd hcs _ hc ih
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Engine.Refutation.Search

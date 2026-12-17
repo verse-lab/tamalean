@@ -1,12 +1,12 @@
 module
 
 public import Tamalean.Engine.Proof.Invariants.InvariantCover
-import Tamalean.Core.Proof.Invariants.ExposureCoverSound
-import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
-public import Tamalean.Core.Normalized.ConstraintLanguageSound
-import Tamalean.Core.Normalized.FreshnessSound
-import Tamalean.Core.Normalized.NodeSound
-import Tamalean.Core.Normalized.Origination
+import Tamalean.Metatheory.Proof.Invariants.ExposureCoverSound
+import Tamalean.Metatheory.Proof.Invariants.KnowledgeInvariantSound
+public import Tamalean.Metatheory.Normalized.ConstraintLanguageSound
+import Tamalean.Metatheory.Normalized.FreshnessSound
+import Tamalean.Metatheory.Normalized.NodeSound
+import Tamalean.Metatheory.Normalized.Origination
 public import Mathlib.Data.List.GetD
 
 /-!
@@ -20,9 +20,10 @@ valid trace.  The code they are about is in `InvariantCover.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.InvariantCover
+namespace Tamalean.Metatheory.InvariantCover
+open Tamalean.Engine Tamalean.Engine.InvariantCover
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {A : Type}
 variable {π : Nat → Nat → Option (Nat × Nat)}
@@ -246,7 +247,7 @@ end Soundness
 
 section Context
 
-open Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 theorem ephSlotN_sound {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (hpayload : registry.freshPayloadCheck = true)
@@ -294,4 +295,4 @@ theorem ephSlotN_sound {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 end Context
 
-end Tamalean.Core.InvariantCover
+end Tamalean.Metatheory.InvariantCover

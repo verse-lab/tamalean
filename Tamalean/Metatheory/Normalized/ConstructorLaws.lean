@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core.Normalized.DestructorFreeSound
-import Tamalean.Core.Theory.DestructorConservativeSound
+public import Tamalean.Metatheory.Normalized.DestructorFreeSound
+import Tamalean.Metatheory.Theory.DestructorConservativeSound
 public import Tamalean.Engine.Theory.DestructorConservative
 
 @[expose] public section
@@ -10,7 +10,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {TSig : GTermSignature} [Destructors TSig]
 
@@ -47,12 +47,20 @@ theorem GTermPattern.evalT_eq_eval_of_constructorId (T : GTheory Sig)
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {TSig : GTermSignature} [Destructors TSig]
 
 /-! ### Fact and action levels: the carrier is the identity on constructor-only facts -/
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {TSig : GTermSignature} [Destructors TSig]
 
 theorem GTheory.normFact_eq_self_of_constructorId (T : GTheory Sig)
     (hid : ∀ t : Sig.GTerm, t.constructorOnly = true → T.normTerm t = t)
@@ -89,6 +97,13 @@ theorem DestructorRules.ruleFor_head {D : DestructorRules TSig} {f : TSig.FunSym
     {r : GRewriteRule TSig} (h : D.ruleFor f = some r) : r.head = f := by
   have := List.find?_some h
   simpa using this
+
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- **The bridge.**  Every destructor rule's head is a destructor — which is the first conjunct of
 `GRewriteRule.valid`, and holds by definition for a generated model, whose destructors are the
@@ -134,6 +149,13 @@ theorem destrFree_of_constructorOnly (D : DestructorRules TSig)
                    ihl (fun b hb => ih b (by simp [hb])) (fun b hb => hargs b (by simp [hb]))⟩
 
 /-! ## Carriers that satisfy the conditional law -/
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- The flag unpacks to the structural law. -/
 theorem GTheory.constructorStructural_spec (T : GTheory Sig)
@@ -190,4 +212,4 @@ theorem GTheory.ofRTheoryCS_structural (R : RTheory Sig.toGTermSignature) (hop) 
     (GTheory.ofRTheoryCS R hop).ConstructorStructural :=
   GTheory.constructorStructural_spec _ (GTheory.ofRTheoryCS_constructorStructural R hop)
 
-end Tamalean.Core
+end Tamalean.Engine

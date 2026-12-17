@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Theory.XorShapes
-public import Tamalean.Theories.Xor.DeductionClosure
+public import Tamalean.Metatheory.Theories.Xor.DeductionClosure
 
 /-!
 # Normal deduction under xor: the tests on patterns
@@ -36,13 +36,23 @@ or a term the context sorts as a fresh name or a public constant.
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.Xor
+namespace Tamalean.Metatheory.Theories.Xor
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.Xor
 
-open Tamalean.Core Tamalean.Core.Normalization
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## What the normal form of an instance of a pattern is known to be -/
+
+end Tamalean.Metatheory.Theories.Xor
+
+namespace Tamalean.Engine.Theories.Xor
+open Tamalean.Metatheory.Theories Tamalean.Metatheory.Theories.Xor
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- What a shape says of a term. -/
 @[no_expose] def AtomShape.Holds (inT : Sig.FunSym → Bool) (t : Sig.GTerm) : AtomShape Sig → Prop
@@ -51,6 +61,14 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   | .const c => t = .const c
   | .name => t.IsFresh ∨ t.IsConst
   | .unknown => True
+
+end Tamalean.Engine.Theories.Xor
+
+namespace Tamalean.Metatheory.Theories.Xor
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.Xor
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## What the tests say -/
 
@@ -290,4 +308,4 @@ def patterns : NormalDeduction.PatternTests registry C.tests where
 
 end DeductionRequirements
 
-end Tamalean.Theories.Xor
+end Tamalean.Metatheory.Theories.Xor

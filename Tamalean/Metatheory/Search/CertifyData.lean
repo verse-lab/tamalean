@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Core.Search.ReachedSound
-import Tamalean.Core.Search.Driver
+public import Tamalean.Metatheory.Search.ReachedSound
+import Tamalean.Metatheory.Search.Driver
 public import Tamalean.Engine.Search.SearchGoals
-import Tamalean.Core.Proof.Constraints.ConstraintSound
+import Tamalean.Metatheory.Proof.Constraints.ConstraintSound
 
 /-!
 # What `certify` takes from the search
@@ -76,10 +76,12 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Witness
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -1164,6 +1166,15 @@ theorem synthPlanE_leafPlanOf {registry : GRuleRegistry Sig} [RegistryCarrier re
 
 /-! ## The leaves of the plan are contexts the checker reaches -/
 
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Engine.Witness
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- A leaf recorded after others is one of them, or the new one. -/
 theorem LeafAcc.mem_add {acc : LeafAcc Sig} {h : LeafHint} {c : Option NamedCloser}
     {ctx : Ctx Sig} {x : Ctx Sig × LeafHint × Option NamedCloser}
@@ -1172,6 +1183,15 @@ theorem LeafAcc.mem_add {acc : LeafAcc Sig} {h : LeafHint} {c : Option NamedClos
   rcases hx with hx | rfl
   · exact .inl hx
   · exact .inr rfl
+
+end Tamalean.Engine.Refutation.Search
+
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Engine.Witness
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 mutual
 /-- **The leaves `leafPlanOf` records are contexts the checker reaches** (`Reached`), from a
@@ -1372,6 +1392,15 @@ theorem checkLeafPlanFrom_leaf_of_hint {registry : GRuleRegistry Sig} [RegistryC
   | lean => simp [checkLeafPlanFrom]
   | closer n keep => simp [checkLeafPlanFrom, leafHint_closer_check hh]
 
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Engine.Witness
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- Recording a leaf adds it to the leaves in Lean's context where it is hinted there. -/
 theorem LeafAcc.leanLeaves_add (acc : LeafAcc Sig) (h : LeafHint) (c : Option NamedCloser)
     (ctx : Ctx Sig) :
@@ -1384,6 +1413,15 @@ theorem LeafAcc.leanLeaves_tally (registry : GRuleRegistry Sig) [RegistryCarrier
     (acc : LeafAcc Sig) (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig)
     (cases : List (Plan Sig)) :
     (acc.tally registry D next ctx r cases).leanLeaves = acc.leanLeaves := rfl
+
+end Tamalean.Engine.Refutation.Search
+
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Engine.Witness
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A case the syntactic closer closes is a leaf of the converted plan**, hinted by the oracle,
 which the plan checker accepts with the leaf as an obligation where it is hinted to Lean's
@@ -1562,7 +1600,7 @@ statements here read the checks' own record.  The kernel checks a plan with the 
 (`RegistryEvidence`), whose Booleans are literals with the checks' values on every model the
 frontend builds (`RegistryEvidence.ofSplit`), so that it is the same record
 (`RegistryEvidence.ofSplit_eq_ofChecks`). -/
-theorem _root_.Tamalean.Core.RegistryEvidence.eq_ofChecks {registry : GRuleRegistry Sig}
+theorem _root_.Tamalean.Engine.RegistryEvidence.eq_ofChecks {registry : GRuleRegistry Sig}
     [RegistryCarrier registry]
     (E : RegistryEvidence registry) (hkd : E.kdFromOutputs = registry.kdFromOutputsB)
     (hku : E.kuLogged = registry.kuLoggedB) (hkc : E.kuConcluded = registry.kuConcludedB)
@@ -1581,6 +1619,15 @@ The conversion of a plan the search found records every leaf with the oracle's h
 (`leafHint_ne_lean`), so the converted plan hands no leaf to Lean's context
 (`leafPlanOf_leanLeaves_nil`). -/
 
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Engine.Witness
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- Recording a leaf with the oracle's hint keeps every recorded leaf hinted. -/
 theorem LeafAcc.mem_add_hinted {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
@@ -1592,6 +1639,15 @@ theorem LeafAcc.mem_add_hinted {registry : GRuleRegistry Sig} [RegistryCarrier r
   rcases hx with hx | rfl
   · exact .inl hx
   · exact .inr ⟨c, hh, rfl⟩
+
+end Tamalean.Engine.Refutation.Search
+
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Engine.Witness
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A case the syntactic closer closes is recorded with the oracle's hint**; the other cases as
 `ih` says. -/
@@ -1930,4 +1986,4 @@ theorem allTracesData_first_stuck {registry : GRuleRegistry Sig} [RegistryCarrie
   rw [synthPlanUntil_firstLeafStop, h]
   simp only [hl]
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

@@ -47,9 +47,9 @@ The proofs about these definitions are in `RTheorySound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
-open Tamalean.Core.Normalization
+open Tamalean.Engine.Normalization
 
 /-- **A rewrite theory modulo AC.**  One bottom-up normalizing constructor `top`,
 certified good for the AC equations together with the rules, whose normal forms are
@@ -147,4 +147,4 @@ def equations (R : RTheory TSig) : Equations TSig := R.ac.equations ++ R.rules
 
 end RTheory
 
-end Tamalean.Core
+end Tamalean.Engine

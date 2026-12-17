@@ -1,8 +1,8 @@
 module
 
-import Tamalean.Core.Normalized.ConstructorLaws
-public import Tamalean.Core.Normalized.DestructorFreeSound
-import Tamalean.Core.Normalized.Origination
+import Tamalean.Metatheory.Normalized.ConstructorLaws
+public import Tamalean.Metatheory.Normalized.DestructorFreeSound
+import Tamalean.Metatheory.Normalized.Origination
 
 /-!
 # Reachable terms are well-formed
@@ -39,7 +39,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
   [Destructors Sig.toGTermSignature]
 
@@ -147,7 +147,8 @@ def GAction.TermsWellFormed (a : GAction Sig) : Prop := ∀ t ∈ a.terms, t.wel
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
   [Destructors Sig.toGTermSignature]
@@ -348,4 +349,4 @@ theorem trace_wellFormed_of_structural (hstr : registry.theory.ConstructorStruct
 
 end Runs
 
-end Tamalean.Core
+end Tamalean.Metatheory

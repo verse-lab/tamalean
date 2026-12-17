@@ -1,11 +1,11 @@
 module
 
-public import Tamalean.Core
-public import Tamalean.Theories.DHGroup
-meta import Tamalean.Core
-meta import Tamalean.Theories.DHGroup
-import Tamalean.Theories
-meta import Tamalean.Theories
+public import Tamalean.Metatheory
+public import Tamalean.Metatheory.Theories.DHGroup
+meta import Tamalean.Metatheory
+meta import Tamalean.Metatheory.Theories.DHGroup
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # An atom over a bound variable, written in normal form around the variable
@@ -26,7 +26,8 @@ form (`GTermPattern.normFree`).  Here, by the kernel:
 
 @[expose] public section
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 open Tamalean.Spec
 
 namespace Tamalean.Test.Checker.BoundAtomsNormal

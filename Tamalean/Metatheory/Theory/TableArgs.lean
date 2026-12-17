@@ -35,8 +35,7 @@ module says what each part must have so that every such carrier has the law
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
-
+namespace Tamalean.Engine
 variable {TSig : GTermSignature}
 
 namespace RTheory
@@ -93,4 +92,4 @@ irreducible applications reads them exactly where this holds
 def DestructorRules.groundArgsB (D : DestructorRules TSig) : Bool :=
   D.groundRules.all fun r => r.args.all fun p => p.metas.isEmpty || patAvoids D.isRhsHead p
 
-end Tamalean.Core
+end Tamalean.Engine

@@ -1,14 +1,14 @@
 module
 
-import Tamalean.Core.Normalized.ConstraintNormalSound
-import Tamalean.Core.Search.EagerMoves
+import Tamalean.Metatheory.Normalized.ConstraintNormalSound
+import Tamalean.Metatheory.Search.EagerMoves
 public import Tamalean.Engine.Search.SolvedCheck
 public import Tamalean.Engine.Search.Driver
-import Tamalean.Core.Proof.Checker.NodeEqSound
-import Tamalean.Core.Search.AttackerMoves
-import Tamalean.Core.Search.GraphProgress
-import Tamalean.Core.Search.ReachedSound
-import Tamalean.Core.Search.RealizationSound
+import Tamalean.Metatheory.Proof.Checker.NodeEqSound
+import Tamalean.Metatheory.Search.AttackerMoves
+import Tamalean.Metatheory.Search.GraphProgress
+import Tamalean.Metatheory.Search.ReachedSound
+import Tamalean.Metatheory.Search.RealizationSound
 public import Mathlib.Data.Finset.Basic
 public import Mathlib.Data.List.GetD
 
@@ -30,10 +30,13 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open AttackerMoves FormulaMoves
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search.AttackerMoves
+  Tamalean.Metatheory.Refutation.Search.FormulaMoves
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -150,7 +153,7 @@ theorem collisionCases_edgeUnique {registry : GRuleRegistry Sig} [RegistryCarrie
     | nil => simp
     | cons c cs => simp [h]
 
-open SolvedForm in
+open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm in
 /-- **A pair of edges the check reports is one `edgeUniqueMoves` proposes**: the condition on
 supplies reports the pairs of that generator, on the leaf with its nodes. -/
 theorem mem_edgeUniqueMoves_of_leafFailure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -189,4 +192,4 @@ theorem acceptedMoves_ne_nil_of_sharedEdge {registry : GRuleRegistry Sig} [Regis
   exact SolvedForm.acceptedMoves_ne_nil_of_collision
     (by simp only [collisionMoves, List.mem_append, hmem, true_or, or_true]) hc
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

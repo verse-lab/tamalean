@@ -42,7 +42,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Examples.DH.Types
 
-open Tamalean.Core Tamalean.Examples.DH.Dh
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.DH.Dh
 
 /-- The formula of `lemma types [sources]`. -/
 abbrev typesFormula : TraceFormula protocolSig :=

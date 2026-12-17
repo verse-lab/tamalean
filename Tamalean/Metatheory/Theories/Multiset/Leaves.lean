@@ -1,12 +1,12 @@
 module
 
-import Tamalean.Theories.Multiset.NormalForm
-import Tamalean.Theories.Multiset.LeafAttr
-import Tamalean.Core.Proof.Leaves.Lemmas
-import Tamalean.Core.Theory.BagCountSound
-public import Tamalean.Core.Theory.UnionNormalForm
-public import Tamalean.Core.Proof.Leaves.ACOp
-public import Tamalean.Core.Proof.Leaves.Theory
+import Tamalean.Metatheory.Theories.Multiset.NormalForm
+import Tamalean.Metatheory.Theories.Multiset.LeafAttr
+import Tamalean.Metatheory.Proof.Leaves.Lemmas
+import Tamalean.Metatheory.Theory.BagCountSound
+public import Tamalean.Metatheory.Theory.UnionNormalForm
+public import Tamalean.Metatheory.Proof.Leaves.ACOp
+public import Tamalean.Metatheory.Proof.Leaves.Theory
 public import Mathlib.Data.List.GetD
 
 /-!
@@ -35,9 +35,11 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.Multiset
+namespace Tamalean.Metatheory.Theories.Multiset
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.Multiset
 
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Refutation.Leaf
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization Tamalean.Metatheory.Refutation.Leaf
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -231,4 +233,4 @@ grind_pattern [tamalean_mset] ms_size_pos => MsetCarrier T u, msize u t
 
 end Lemmas
 
-end Tamalean.Theories.Multiset
+end Tamalean.Metatheory.Theories.Multiset

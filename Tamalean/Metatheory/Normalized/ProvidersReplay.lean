@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core.Normalized.Providers
-public import Tamalean.Core.Normalized.WitnessSound
+public import Tamalean.Metatheory.Normalized.Providers
+public import Tamalean.Metatheory.Normalized.WitnessSound
 
 /-!
 # A witness with a provider assignment replays
@@ -24,9 +24,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Witness
+namespace Tamalean.Metatheory.Witness
+open Tamalean.Engine Tamalean.Engine.Witness
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -302,4 +303,4 @@ theorem replayD_isSome_of_providers {registry : GRuleRegistry Sig} [RegistryCarr
         · rw [hconc] at ha
           exact List.mem_append_right _ (List.mem_filter.mpr ⟨ha, by simpa using hpers⟩)
 
-end Tamalean.Core.Witness
+end Tamalean.Metatheory.Witness

@@ -26,9 +26,9 @@ well-founded recursion does not reduce in the kernel.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Spine
+namespace Tamalean.Engine.Spine
 
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
+open Tamalean.Engine Tamalean.Engine.Sorted Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature}
 
@@ -60,4 +60,4 @@ def topShape (t : GTerm TSig) : Option (TSig.FunSym × Nat) :=
   | .func f args => some (f, args.length)
   | _ => none
 
-end Tamalean.Core.Spine
+end Tamalean.Engine.Spine

@@ -1,13 +1,13 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Engine.Tactics.RefutationInteractive
 public import Tamalean.Engine.Tactics.SourceTables
-public import Tamalean.Theories
-meta import Tamalean.Core
+public import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Engine.Tactics.SourceTables
-meta import Tamalean.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Signed Diffie–Hellman, read from its `.spthy` file
@@ -31,7 +31,7 @@ command names the layer it is stated on, the model's non-redundant traces, Tamar
 
 * Tamarin's own Diffie–Hellman theory (`builtins: diffie-hellman`: AC multiplication of exponents
   with `inv`, `one` and `DH_neutral`, certified against Lankford's thirteen rules,
-  `Tamalean.Theories.DHGroup`);
+  `Tamalean.Metatheory.Theories.DHGroup`);
 * the six destructor equations `extract(sign(m, k)) = m` and `exᵢ(format(x1, …, x5)) = xᵢ`, and
   implicit pairing's two;
 * the ground equation `verify(sign(m, k), pk(k)) = true`, which the frontend handles as Tamarin

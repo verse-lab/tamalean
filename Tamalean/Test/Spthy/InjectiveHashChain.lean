@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
@@ -38,7 +38,8 @@ tamarin_theory_file "spthy/minimal_hashchain.spthy"
 
 namespace Minimal_HashChain
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Search
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
 
 -- `Loop` and `Gen` are the registry's injective facts, by Tamarin's check
 #guard (injectiveFactSyms registry).length == 2

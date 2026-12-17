@@ -26,7 +26,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Frontend.DSLArities
 
-open Tamalean.Core Tamalean.Test.Spthy.MinimalExample
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Test.Spthy.MinimalExample
 
 -- An action applied to one argument; `Secret` is ternary.
 /--

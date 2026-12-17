@@ -1,14 +1,14 @@
 module
 
-import Tamalean.Theories.Multiset.Attacker
-import Tamalean.Core.Proof.Checker.RedundancyUnion
-public import Tamalean.Core.Theory.UnionNormalForm
-public import Tamalean.Theories.Multiset.Theory
+import Tamalean.Metatheory.Theories.Multiset.Attacker
+import Tamalean.Metatheory.Proof.Checker.RedundancyUnion
+public import Tamalean.Metatheory.Theory.UnionNormalForm
+public import Tamalean.Metatheory.Theories.Multiset.Theory
 public import Mathlib.Data.List.GetD
 
 public section
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Spec
 
 /-!
@@ -19,10 +19,10 @@ its elements: a `KU` action of `m₁ ++ … ++ mₙ` gets the `KU` action of eve
 node (`insertAction`, `lib/theory/src/Theory/Constraint/Solver/Reduction.hs`), and the union's
 own `KU` is never solved by a rule instance.  The redundancy criterion that states it,
 `ElementsFirst mun` with its elimination (`unionElementsStep`, `Builtin.unionCriteria`, in
-`Tamalean/Core/Proof/Checker/RedundancyUnion.lean`), is the multiset builtin's own: the frontend
+`Tamalean/Metatheory/Proof/Checker/RedundancyUnion.lean`), is the multiset builtin's own: the frontend
 declares it for a model under `builtins: multiset`, on top of pairing, the merges and one element
 out, Tamarin's chain step at a union (`oneElementOutStep`, in
-`Tamalean/Core/Proof/Checker/RedundancyOneElementOut.lean`).
+`Tamalean/Metatheory/Proof/Checker/RedundancyOneElementOut.lean`).
 
 The criterion is about normal forms, and this file is what it reads of the multiset theory's:
 
@@ -38,7 +38,8 @@ The criterion is about normal forms, and this file is what it reads of the multi
   application normalizes to a union.
 -/
 
-namespace Tamalean.Theories.Multiset
+namespace Tamalean.Metatheory.Theories.Multiset
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.Multiset
 
 open Tamalean.Spec.Theories.Multiset
 
@@ -56,4 +57,4 @@ theorem unionCarrier {Sig : GProtocolSignature} [Destructors Sig.toGTermSignatur
     ((unionAt S.mun).carrier
       (RTheory.unionRoots _ (by simp [RTheory.rootsKeptB, RTheory.ofAC]) S.mun))
 
-end Tamalean.Theories.Multiset
+end Tamalean.Metatheory.Theories.Multiset

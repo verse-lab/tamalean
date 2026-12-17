@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core.Proof.Checker.RedundancyDeductionOrder
-public import Tamalean.Core.Proof.Checker.ProductSplit
-import Tamalean.Core.Proof.Invariants.KnowledgeAtom
+public import Tamalean.Metatheory.Proof.Checker.RedundancyDeductionOrder
+public import Tamalean.Metatheory.Proof.Checker.ProductSplit
+import Tamalean.Metatheory.Proof.Invariants.KnowledgeAtom
 
 /-!
 # The product split: the redundancy elimination
@@ -44,11 +44,12 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
-open Tamalean.Core.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff
-  kuConcludedIn_iff kdConcludedIn_iff)
+open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+  Tamalean.Engine.StandardRegistry
+open Tamalean.Metatheory.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff kuConcludedIn_iff kdConcludedIn_iff)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -770,4 +771,4 @@ theorem Builtin.splitEvidence_sound (registry : GRuleRegistry Sig) [RegistryCarr
     (fun g hg => (h.constructionNormal_sound g hg).weaken hn)
     (fun g hg => (h.constructionNormalAC_sound g hg).weaken hn)
 
-end Tamalean.Core
+end Tamalean.Metatheory

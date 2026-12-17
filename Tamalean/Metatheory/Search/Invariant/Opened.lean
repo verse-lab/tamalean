@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Core.Search.Invariant.Pieces
-import Tamalean.Core.Normalized.FormulaInstSound
-import Tamalean.Core.Normalized.TraceFormula
-import Tamalean.Core.Proof.Checker.SubstituteSound
+public import Tamalean.Metatheory.Search.Invariant.Pieces
+import Tamalean.Metatheory.Normalized.FormulaInstSound
+import Tamalean.Metatheory.Normalized.TraceFormula
+import Tamalean.Metatheory.Proof.Checker.SubstituteSound
 
 /-!
 # An opened existential
@@ -20,9 +20,11 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.SolvedForm
+namespace Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.SolvedForm
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -125,12 +127,14 @@ theorem evalT_exM_of_term_instance {x : TermMetaId} {t : Sig.GTermPattern}
 
 end Existentials
 
-end Tamalean.Core.Refutation.SolvedForm
+end Tamalean.Metatheory.Refutation.SolvedForm
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-  Tamalean.Core.Refutation.SolvedForm
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker Tamalean.Metatheory.Refutation.SolvedForm
+  Tamalean.Engine.Refutation.SolvedForm
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -184,4 +188,4 @@ theorem solvedBy_openAtoms {registry : GRuleRegistry Sig} [RegistryCarrier regis
   fun _ _ iv hf _ => ⟨iv p, evalT_of_conjSignedAtoms body atoms hatoms fun sa hsa =>
     evalT_atom_of_renameSlot (hf _ (hi sa hsa) (by simp [NNFFormula.nesting]))⟩
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

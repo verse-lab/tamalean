@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core.Proof.Invariants.KnowledgeAtom
-import Tamalean.Core.Theory.FreshSubtermSound
-import Tamalean.Core.Normalized.ArgwiseBound
+public import Tamalean.Metatheory.Proof.Invariants.KnowledgeAtom
+import Tamalean.Metatheory.Theory.FreshSubtermSound
+import Tamalean.Metatheory.Normalized.ArgwiseBound
 public import Tamalean.Engine.Theory.FreshSubterm
 public import Tamalean.Engine.Normalized.ArgwiseBound
 
@@ -22,7 +22,7 @@ of a rule's variables, `unboundCheck`, on its abstraction of the premises), over
 never invents a fresh atom as a subterm (`NormFreshSubterm`, proved once per builtin and lifted
 through the destructor layer in `FreshSubterm.lean`).  The proof is a state invariant along the
 trace: every fresh name of a reachable fact but its own `Fr` was drawn by an earlier step
-(`fresh_drawn`, `Core/Normalized/ArgwiseBound.lean`).  It asks nothing of the protocol, whose
+(`fresh_drawn`, `Metatheory/Normalized/ArgwiseBound.lean`).  It asks nothing of the protocol, whose
 outputs have their fresh names from their premises (`freshOriginOut_of_bound`, the obligation a
 knowledge induction over the receipt of an output reads), nor of the destructor axioms, whose
 destruction rules the check reads like every other rule.
@@ -34,9 +34,10 @@ Nothing in this file mentions a protocol or a theory.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.KnowledgeInvariant
+namespace Tamalean.Metatheory.KnowledgeInvariant
+open Tamalean.Engine Tamalean.Engine.KnowledgeInvariant
 
-open Tamalean.Core Tamalean.Core.StandardRegistry
+open Tamalean.Metatheory Tamalean.Engine.StandardRegistry
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -125,4 +126,4 @@ theorem not_subterm_before_consumed (hwf : registry.frFromFresh) (hfu : dt.Fresh
 
 end FreshOrigin
 
-end Tamalean.Core.KnowledgeInvariant
+end Tamalean.Metatheory.KnowledgeInvariant

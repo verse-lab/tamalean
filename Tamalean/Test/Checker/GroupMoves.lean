@@ -1,15 +1,15 @@
 module
 
-public import Tamalean.Core
-public import Tamalean.Theories.DHGroup
-public import Tamalean.Theories.Xor
+public import Tamalean.Metatheory
+public import Tamalean.Metatheory.Theories.DHGroup
+public import Tamalean.Metatheory.Theories.Xor
 public import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Core
-meta import Tamalean.Theories.DHGroup
-meta import Tamalean.Theories.Xor
+meta import Tamalean.Metatheory
+meta import Tamalean.Metatheory.Theories.DHGroup
+meta import Tamalean.Metatheory.Theories.Xor
 meta import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Torsion-free groups, the naming of a sorted group term, and linear moves
@@ -44,7 +44,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Checker.GroupMoves
 
-open Tamalean.Core.Frontend
+open Tamalean.Engine.Frontend
 
 tamarin_theory Keys
 
@@ -73,7 +73,8 @@ rule Init:
 
 end
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 /-! ## 1. The carrier's record -/
 
@@ -319,7 +320,7 @@ end Ranking
 /-! ## 5. Axioms -/
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.nameTerm_extends' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Checker.nameTerm_extends' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms nameTerm_extends

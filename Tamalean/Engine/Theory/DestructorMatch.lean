@@ -25,7 +25,7 @@ The proofs about these definitions are in `DestructorMatchSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {TSig : GTermSignature}
 
@@ -69,4 +69,4 @@ def dmatchList : List (GTermPattern TSig) → List (GTerm TSig) → DBind TSig �
 
 end
 
-end Tamalean.Core
+end Tamalean.Engine

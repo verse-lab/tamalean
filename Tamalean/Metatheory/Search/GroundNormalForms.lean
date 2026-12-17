@@ -1,12 +1,12 @@
 module
 
-public import Tamalean.Core.Search.GroundProgress
-public import Tamalean.Core.Search.Completeness
-import Tamalean.Core.Search.EncodedMatch
-import Tamalean.Core.Theory.FreshSubstSound
-import Tamalean.Core.Search.GraphProgress
-import Tamalean.Core.Search.Invariant.Unifiers
-import Tamalean.Core.Proof.Constraints.ExpandSound
+public import Tamalean.Metatheory.Search.GroundProgress
+public import Tamalean.Metatheory.Search.Completeness
+import Tamalean.Metatheory.Search.EncodedMatch
+import Tamalean.Metatheory.Theory.FreshSubstSound
+import Tamalean.Metatheory.Search.GraphProgress
+import Tamalean.Metatheory.Search.Invariant.Unifiers
+import Tamalean.Metatheory.Proof.Constraints.ExpandSound
 import Tamalean.Engine.Proof.Matching.MatchSound
 
 /-!
@@ -44,10 +44,12 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.SolvedForm
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -266,4 +268,4 @@ theorem groundNormal_of_failure {registry : GRuleRegistry Sig} [RegistryCarrier 
                 at hred
               exact hred (by rw [hnorm])
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

@@ -1,20 +1,20 @@
 module
 
-public import Tamalean.Theories.DHMonoid.NormalizeSpec
-import Tamalean.Core.Normalized.ModuloTheorySound
-public import Tamalean.Core.Theory.RTheorySound
+public import Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
+import Tamalean.Metatheory.Normalized.ModuloTheorySound
+public import Tamalean.Metatheory.Theory.RTheorySound
 public import Tamalean.Engine.Normalized.LawfulCarrier
 public import Mathlib.Data.Finset.Basic
 
 public section
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Spec
 
 /-!
 # The DH monoid theory carrier
 
-`Tamalean.Theories.DHMonoid.theory Sig syms` is the engine's rewrite-modulo-AC carrier
+`Tamalean.Metatheory.Theories.DHMonoid.theory Sig syms` is the engine's rewrite-modulo-AC carrier
 `GTheory.ofRTheory` at `rtheory syms`: `exp`, associative-commutative `mult` with unit
 `one`, and `DH-neutral` — the inverse-free fragment of Tamarin's DH theory
 (`Engine/Theory/DHMonoidNormalize.lean`).
@@ -25,9 +25,10 @@ equality with the equation closure `EquationalEq (eqs syms)`, by the certificate
 (`theory_not_freshSafe`, at `x := ~n`), so the carrier is not `freshSafe`.
 -/
 
-namespace Tamalean.Theories.DHMonoid
+namespace Tamalean.Metatheory.Theories.DHMonoid
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHMonoid
 
-open Tamalean.Core.Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -80,4 +81,4 @@ theorem lawfulCarrier (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   .ofCarrier registry _ hth (by rw [heq]; exact theory_isNormalizingFor syms)
     (fun _ => rfl) (fun _ => rfl)
 
-end Tamalean.Theories.DHMonoid
+end Tamalean.Metatheory.Theories.DHMonoid

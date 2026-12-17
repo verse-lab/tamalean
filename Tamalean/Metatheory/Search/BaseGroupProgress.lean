@@ -1,11 +1,11 @@
 module
 
-public import Tamalean.Core.Search.SortProgress
-public import Tamalean.Core.Search.GroundProgress
-import Tamalean.Core.Search.EquationMoves
-import Tamalean.Core.Proof.Checker.DefVariantsSound
-import Tamalean.Core.Search.VariableCarry
-import Tamalean.Core.Search.MatchModuloComplete
+public import Tamalean.Metatheory.Search.SortProgress
+public import Tamalean.Metatheory.Search.GroundProgress
+import Tamalean.Metatheory.Search.EquationMoves
+import Tamalean.Metatheory.Proof.Checker.DefVariantsSound
+import Tamalean.Metatheory.Search.VariableCarry
+import Tamalean.Metatheory.Search.MatchModuloComplete
 
 /-!
 # Progress at the heads of a base: equations in a group
@@ -55,9 +55,11 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -1185,4 +1187,4 @@ theorem groupLeft_of_occurs {registry : GRuleRegistry Sig} [RegistryCarrier regi
   · cases h; exact hmR
   · cases h; exact hmR
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

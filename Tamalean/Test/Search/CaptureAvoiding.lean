@@ -88,7 +88,7 @@ end CaptureInner
 
 namespace MinimalPSK
 
-open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.Minimal.MinimalPSK
 
 /-- False: a run that logs `Honest(A)`, then `Reveal(A)`. -/
 def honestThenReveal : Prop :=

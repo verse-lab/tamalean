@@ -19,9 +19,9 @@ normalizer's certificate along `registry.theory = T`, which is how a generated m
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
-open Normalization
+open Tamalean.Engine.Normalization
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -48,4 +48,4 @@ theorem LawfulCarrier.ofCarrier (registry : GRuleRegistry Sig) [RegistryCarrier 
   fresh_fixed := by rw [hth]; exact hfresh
   const_fixed := by rw [hth]; exact hconst
 
-end Tamalean.Core
+end Tamalean.Engine

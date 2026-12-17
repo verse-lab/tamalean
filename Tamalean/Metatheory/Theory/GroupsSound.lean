@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Theory.Groups
-import Tamalean.Core.ModuloE.EquationsSound
+import Tamalean.Metatheory.ModuloE.EquationsSound
 public import Tamalean.Engine.Theory.NormalizationSpec
 
 /-!
@@ -21,10 +21,8 @@ do not mention the group's symbols, which are the theory's (`SymbolGroup.inTheor
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
-
-open Normalization
-
+namespace Tamalean.Engine
+open Tamalean.Engine.Normalization
 variable {TSig : GTermSignature}
 
 namespace SymbolGroup
@@ -179,4 +177,4 @@ theorem inTheory_mono {o₁ o₂ : TSig.FunSym → Bool} (hmono : ∀ f, o₁ f 
 
 end SymbolGroup
 
-end Tamalean.Core
+end Tamalean.Engine

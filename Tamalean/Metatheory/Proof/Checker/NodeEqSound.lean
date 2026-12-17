@@ -1,9 +1,9 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.NodeEq
-import Tamalean.Core.Normalized.NodeSound
-import Tamalean.Core.Proof.Constraints.SlotClassesSound
-public import Tamalean.Core.Proof.Constraints.Extending
+import Tamalean.Metatheory.Normalized.NodeSound
+import Tamalean.Metatheory.Proof.Constraints.SlotClassesSound
+public import Tamalean.Metatheory.Proof.Constraints.Extending
 
 /-!
 # Two nodes at one time point: the proof
@@ -20,9 +20,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
@@ -158,4 +159,4 @@ theorem nodeEq_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     ∃ c ∈ cases, CtxRealized registry dt c.2 :=
   realized_of_caseExtends hπ (nodeEq_extends registry hnext hred henv)
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

@@ -40,7 +40,7 @@ solved check (`SolvedCheck.lean`) share:
 * **The classes of the slots** (`classReps`, the classes of the context's time equalities) and
   **their order** (`layoutOrder`): depth-first over the context's orderings, a linear extension
   of them when they have no cycle (`layoutOrder_follows`, in
-  `Tamalean/Core/Search/LayoutSound.lean`).
+  `Tamalean/Metatheory/Search/LayoutSound.lean`).
 
 Whether a leaf is *solved* is `SolvedCheck.lean`'s to say; what `certify` asks of the two, the
 search's plan, or an attack built from one of its open leaves, or the report of its failure, is
@@ -51,9 +51,9 @@ at the end of `SearchGoals.lean` (`certifyData`).
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Witness
+namespace Tamalean.Engine.Witness
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -182,12 +182,12 @@ def redundancy? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
       deconstruction comes before construction"
   | none => none
 
-end Tamalean.Core.Witness
+end Tamalean.Engine.Witness
 
-namespace Tamalean.Core.Refutation.SolvedForm
+namespace Tamalean.Engine.Refutation.SolvedForm
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Engine.Refutation.Search Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -339,7 +339,7 @@ def Node.inst (n : Node Sig) (m : TermMetaId) : Sig.GTermPattern :=
 /-- **The slots a constraint names**: the free slots of a formula (`NNFFormula.freeTimeMetas`), or
 of an opened existential's record, and the slots of a step, a fact, an edge or a chain.  The slots a
 formula binds are none. -/
-def _root_.Tamalean.Core.Refutation.Checker.Constraint.freeSlots : Constraint Sig → List TimeMetaId
+def _root_.Tamalean.Engine.Refutation.Checker.Constraint.freeSlots : Constraint Sig → List TimeMetaId
   | .formula φ | .solved φ => φ.freeTimeMetas
   | c => c.timeMetas
 
@@ -365,7 +365,7 @@ def visit (edges : List (Nat × Nat)) : Nat → Nat → List Nat → List Nat
 
 /-- **The order of the classes**: depth-first from those nothing comes after, least slot first,
 each after the classes the context orders before it.  A linear extension of the orderings when
-they have no cycle (`layoutOrder_follows`, in `Tamalean/Core/Search/LayoutSound.lean`). -/
+they have no cycle (`layoutOrder_follows`, in `Tamalean/Metatheory/Search/LayoutSound.lean`). -/
 def layoutOrder (reps : List Nat) (edges : List (Nat × Nat)) : List Nat :=
   let sinks := reps.filter fun r => !edges.any (·.1 == r)
   (sinks ++ reps).foldl (fun order r => visit edges (reps.length + 1) r order) []
@@ -387,4 +387,4 @@ def stepRuleAt? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 it. -/
 def ensureFuel : Nat := 64
 
-end Tamalean.Core.Refutation.SolvedForm
+end Tamalean.Engine.Refutation.SolvedForm

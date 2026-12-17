@@ -1,11 +1,11 @@
 module
 
 public import Tamalean.Engine.Proof.Matching.CertCheck
-import Tamalean.Core.Proof.Matching.ValuationsBridge
-import Tamalean.Core.Theory.ClashSound
-import Tamalean.Core.Normalized.Origination
-import Tamalean.Core.Proof.Matching.UnifySound
-public import Tamalean.Core.Theory.TheorySound
+import Tamalean.Metatheory.Proof.Matching.ValuationsBridge
+import Tamalean.Metatheory.Theory.ClashSound
+import Tamalean.Metatheory.Normalized.Origination
+import Tamalean.Metatheory.Proof.Matching.UnifySound
+public import Tamalean.Metatheory.Theory.TheorySound
 public import Mathlib.Data.Finset.Basic
 
 /-!
@@ -21,7 +21,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! #### The pattern-local class
@@ -91,7 +91,8 @@ end GTermPattern
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -100,6 +101,12 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 The carrier-side obligation, its trivial and per-theory instances, and the one law the
 soundness proofs consume: on the class, normalizing an instance is instantiating at the
 normalized valuation. -/
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Normalization is argument-wise at every symbol `argwise` admits.  The atom laws are not
 needed: the class decides them per pattern (`GTermPattern.concreteNormal`). -/
@@ -120,11 +127,11 @@ theorem GTheory.argwiseFuncs_self (T : GTheory Sig) : T.ArgwiseFuncs T.argwise :
 @[simp] theorem GTheory.free_argwise (f : Sig.FunSym) : (GTheory.free Sig).argwise f = true :=
   rfl
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The law.**  Normalizing an instance of a class pattern is instantiating at the
@@ -239,8 +246,8 @@ theorem GFactPattern.sameHead_of_evalT_eq (T : GTheory Sig) {F G : GFactPattern 
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
-
+namespace Tamalean.Engine
+open Tamalean.Metatheory
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- What the registry side of the action gate says about one rule action. -/
@@ -267,4 +274,4 @@ theorem GRuleRegistry.conclusionsArgwiseNormal_of_mem {registry : GRuleRegistry 
   have := h lr hlr fp hfp
   rwa [hhead, Bool.not_true, Bool.false_or] at this
 
-end Tamalean.Core
+end Tamalean.Engine

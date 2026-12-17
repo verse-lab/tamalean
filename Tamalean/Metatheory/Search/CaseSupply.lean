@@ -1,10 +1,10 @@
 module
 
 import Tamalean.Engine.Search.Reachable
-import Tamalean.Core.Proof.Checker.SubstituteSound
-import Tamalean.Core.Proof.Checker.SubstituteSlotSound
+import Tamalean.Metatheory.Proof.Checker.SubstituteSound
+import Tamalean.Metatheory.Proof.Checker.SubstituteSlotSound
 public import Tamalean.Engine.Proof.Checker.RedundancyChecker
-import Tamalean.Core.Proof.Constraints.IrreducibleSound
+import Tamalean.Metatheory.Proof.Constraints.IrreducibleSound
 public import Mathlib.Data.Finset.Basic
 
 /-!
@@ -27,7 +27,8 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -712,4 +713,4 @@ theorem checkReductionFromG_bounds (registry : GRuleRegistry Sig) [RegistryCarri
       simp only [checkReductionFromG] at h
       exact checkReductionFromR_bounds registry D hnext h
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

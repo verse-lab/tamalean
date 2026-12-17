@@ -1,12 +1,12 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.Substitute
-import Tamalean.Core.Proof.Constraints.IrreducibleSound
-import Tamalean.Core.Normalized.FormulaInstSound
-import Tamalean.Core.Normalized.NodeSound
-public import Tamalean.Core.Proof.Constraints.Extending
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import Tamalean.Core.Normalized.ConstraintNormalSound
+import Tamalean.Metatheory.Proof.Constraints.IrreducibleSound
+import Tamalean.Metatheory.Normalized.FormulaInstSound
+import Tamalean.Metatheory.Normalized.NodeSound
+public import Tamalean.Metatheory.Proof.Constraints.Extending
+import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+import Tamalean.Metatheory.Normalized.ConstraintNormalSound
 
 /-!
 # Substituting a definition: the proofs
@@ -50,9 +50,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
@@ -115,6 +116,14 @@ theorem substFormula_evalT (T : GTheory Sig) (dt : GDetailedTrace Sig) {tv : Sig
 
 /-! ## A node -/
 
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-- **A parameter of a node with `?x` replaced keeps its value**, up to the normalizer: its
 pattern has `?x` replaced, and a parameter beyond the instance stands for itself in both. -/
 theorem Node.subst_σ_eval (T : GTheory Sig) {tv : Sig.TermValuation} {x : TermMetaId}
@@ -125,6 +134,14 @@ theorem Node.subst_σ_eval (T : GTheory Sig) {tv : Sig.TermValuation} {x : TermM
   cases n.inst[m.val]? with
   | none => rfl
   | some p => exact subst_substAt_eval T h p
+
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- **A node with `?x` replaced in its instance holds exactly when it does**: the step fires the
 same rule, and agrees with the two instances at every parameter alike. -/
@@ -187,6 +204,14 @@ theorem irreducibleAC_subst (T : GTheory Sig) {tv : Sig.TermValuation} {x : Term
 
 /-! ## A constraint, and the reduction -/
 
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-- **A constraint with `?x` replaced by `t` holds exactly when it does**, under a valuation that
 gives `t` the value of `?x` up to the normalizer, with the same valuations and provider
 assignment. -/
@@ -224,6 +249,14 @@ theorem Constraint.substitute_definition (T : GTheory Sig) (x : TermMetaId)
       (Constraint.eqTerm t (.metaVar x)).substitute T x t = Constraint.eqTerm t (.metaVar x) := by
   constructor <;> simp [Constraint.substitute, Constraint.eqTerm, substFormula, definesAt]
 
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-! ## A constraint that does not mention `?x` -/
 
 /-- A substitution that keeps every metavariable of a pattern keeps the pattern. -/
@@ -257,7 +290,7 @@ theorem _root_.Tamalean.Spec.GActionPattern.subst_eq_self_of
 
 /-- **A substitution that keeps every metavariable of a formula, and every slot, keeps the
 formula**, under every binder. -/
-theorem _root_.Tamalean.Core.NNFFormula.subst_eq_self_of :
+theorem _root_.Tamalean.Engine.NNFFormula.subst_eq_self_of :
     ∀ (φ : NNFFormula Sig) (σ : TermMetaId → Sig.GTermPattern) (ρ : TimeMetaId → TimeMetaId),
       (∀ m ∈ φ.termMetas, σ m = .metaVar m) → (∀ j, ρ j = j) → φ.subst σ ρ = φ
   | .tt, _, _, _, _ | .ff, _, _, _, _ => rfl
@@ -303,6 +336,14 @@ theorem _root_.Tamalean.Core.NNFFormula.subst_eq_self_of :
         · rename_i hji; rw [hji]
         · exact hρ j
       simp only [NNFFormula.subst, b.subst_eq_self_of σ _ h hb]
+
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- **A constraint that does not mention `?x` is left as it is by the substitution.** -/
 theorem Constraint.substitute_of_not_mentions (T : GTheory Sig) {x : TermMetaId}
@@ -435,6 +476,14 @@ theorem Constraint.not_mem_termMetas_of_reads {x : TermMetaId} {c : Constraint S
       simp_all
   | _ => simp_all [Constraint.reads, Constraint.mentions, Constraint.termMetas]
 
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-- What the drop keeps is the context's. -/
 theorem mem_of_mem_dropDefinition {x : TermMetaId} {t : Sig.GTermPattern} {C : Ctx Sig}
     {c : Constraint Sig} (h : c ∈ dropDefinition x t C) : c ∈ C := by
@@ -530,6 +579,14 @@ theorem isSubstEquation_of_not_mentions {x : TermMetaId} {t : Sig.GTermPattern}
   rw [h1, h2]
   rfl
 
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-- **A constraint that does not mention `?x` reads it only beyond a node's instance.** -/
 theorem Constraint.reads_of_not_mentions {x : TermMetaId} {c : Constraint Sig}
     (h : c.mentions x = false) : c.reads x = c.readsBeyond x := by
@@ -561,6 +618,14 @@ theorem Constraint.substituteNormal_of_mentions (T : GTheory Sig) {x : TermMetaI
     c.substituteNormal T x t = c.substituteMentioned T x t := by
   unfold Constraint.substituteNormal Constraint.substituteMentioned
   simp [h]
+
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- **The one pass is the substituted context, the same without the defining equation, and the
 test of `dropDefinition` on it.** -/
@@ -904,6 +969,14 @@ theorem mem_metas_substAt {x y m : TermMetaId} {t : Sig.GTermPattern}
   · exact .inl h
   · exact .inr (by simpa using h)
 
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-- **A metavariable of a constraint with `?x` replaced is one of the constraint, or one of
 `t`.** -/
 theorem Constraint.mem_termMetas_substitute (T : GTheory Sig) {x : TermMetaId}
@@ -1021,6 +1094,14 @@ theorem Constraint.substituteNormal_ne {T : GTheory Sig} {x : TermMetaId} {t : S
     · exact hne h
     · exact hgone (Constraint.mem_termMetas_toNormal T (by rw [h]; exact hx))
 
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-- A metavariable of a pattern is below a supply raised above an equation of the pattern. -/
 theorem lt_over_eqTerm (next : Supply) (a : Sig.GTermPattern) {t : Sig.GTermPattern}
     {m : TermMetaId} (hm : m ∈ t.metas) :
@@ -1110,4 +1191,4 @@ theorem checkSubstituteReduction_sound (registry : GRuleRegistry Sig) [RegistryC
     ∃ c ∈ cases, CtxRealized registry dt c.2 :=
   realized_of_caseExtends hπ (substitute_extends registry hnext hred henv)
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

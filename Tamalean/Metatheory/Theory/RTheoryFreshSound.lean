@@ -1,8 +1,8 @@
 module
 
 public import Tamalean.Engine.Theory.RTheoryFresh
-public import Tamalean.Core.Theory.RTheorySound
-public import Tamalean.Core.Theory.ACComposable
+public import Tamalean.Metatheory.Theory.RTheorySound
+public import Tamalean.Metatheory.Theory.ACComposable
 public import Batteries.Tactic.Init
 
 /-!
@@ -32,11 +32,18 @@ The definitions it is about are in `RTheoryFresh.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Tamalean.Core.Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 /-! ## Part 1 — the strong-law variant of `ofRTheory` -/
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 namespace GTheory
 
@@ -117,6 +124,12 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 end GTheory
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+
 /-! ## Part 2 — deriving the hypothesis from a decidable syntactic test
 
 The normalizer is only constrained by its certificate, so nothing can be read off
@@ -126,12 +139,12 @@ equate a fresh atom with anything: the congruence rule only ever relates two
 `func`-headed terms, and the equation rule relates two instances that are, by the test,
 never fresh.  So the test is on the equations alone. -/
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Tamalean.Core.Normalization
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 theorem GTermPattern.neverFresh_sound {TSig : GTermSignature} {p : GTermPattern TSig}
     (h : p.neverFresh = true) (tv : TermValuation TSig) : ¬ (p.eval tv).IsFresh := by
@@ -142,16 +155,18 @@ theorem GTermPattern.neverFresh_sound {TSig : GTermSignature} {p : GTermPattern 
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Tamalean.Core.Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core Tamalean.Core.Normalization
-open Tamalean.Core.Normalization
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {TSig : GTermSignature} [Destructors TSig]
 
 @[simp] theorem Equations.noFreshCollapse_nil :
@@ -185,10 +200,12 @@ theorem EquationalEq.isFresh_iff {E : Equations TSig} (hE : E.noFreshCollapse = 
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Tamalean.Core.Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 namespace Normalization
+open Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature} [Destructors TSig]
 
@@ -207,8 +224,13 @@ end Normalization
 Every equation an `AC.ACSpec` denotes is an application on both sides, so the AC layer
 passes unconditionally. -/
 
-namespace AC
+end Tamalean.Metatheory
 
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+namespace AC
+open Tamalean.Metatheory.AC
 variable {TSig : GTermSignature} [Destructors TSig]
 
 theorem SpineDecl.equations_noFreshCollapse (d : SpineDecl TSig) :
@@ -226,6 +248,11 @@ theorem ACSpec.equations_noFreshCollapse (A : ACSpec TSig) :
   simpa using this
 
 end AC
+end Tamalean.Engine
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 namespace RTheory
 
@@ -281,14 +308,24 @@ theorem noFreshCollapse_eq_false (D : DestructorRules TSig) {r : GRewriteRule TS
 
 end DestructorRules
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+
 /-! ### The case the migration is for: AC builtins and no user equations
 
 A frontend model's theory is `R.withDestructors D` — the builtin's rules together with the
 model's own destructor equations.  The test is `List.all`, so it splits over the two, and a
 model that declares **no equations of its own** over an AC builtin passes by `rfl`. -/
 
-section NoUserEquations
+end Tamalean.Metatheory
 
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+section NoUserEquations
 variable {TSig : GTermSignature} [Destructors TSig]
 
 @[simp] theorem DestructorRules.empty_equations :
@@ -308,6 +345,11 @@ theorem RTheory.withDestructors_noFreshCollapse (R : RTheory TSig) (D : Destruct
   Equations.noFreshCollapse_append
 
 end NoUserEquations
+end Tamalean.Engine
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 namespace GTheory
 
@@ -322,4 +364,4 @@ def acBuiltinsOnly (A : AC.ACSpec Sig.toGTermSignature) : GTheory Sig :=
 
 end GTheory
 
-end Tamalean.Core
+end Tamalean.Engine

@@ -37,7 +37,7 @@ and `scalarEq a b k` as `k ()`; `implemented_by` only tells the compiler what to
 
 @[expose] public section
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 /-- The compiled `scalarEq`: two values with the same runtime representation are equal, two
 distinct scalars are different, and only otherwise is `k` asked. -/
@@ -74,4 +74,4 @@ For an enumeration's derived instance `d` only (see the module doc). -/
 @[reducible, implemented_by enumDecEqBoxImpl]
 def enumDecEqBox {α : Type} (d : DecidableEq α) : EqBox α := ⟨d⟩
 
-end Tamalean.Core
+end Tamalean.Engine

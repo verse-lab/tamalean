@@ -6,8 +6,8 @@ public import Tamalean.Test.Tactics.GrindLeaves
 meta import Tamalean.Examples.DH.Types
 meta import Tamalean.Test.Frontend.DHModel
 meta import Tamalean.Test.Tactics.GrindLeaves
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Diffie–Hellman: the leaves of a plan, where the search's oracle sends them
@@ -38,7 +38,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Tactics.GrindLeavesDH
 
-open Tamalean.Core Tamalean.Examples.DH Tamalean.Test.Frontend
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.DH Tamalean.Test.Frontend
 
 /-- `ni_agreement_init`, against the registry's attacker. -/
 theorem niAgreementInit : ModuloTheory.Holds Dh.registry DHModel.niAgreementInitFormula := by

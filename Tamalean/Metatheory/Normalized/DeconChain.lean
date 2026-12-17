@@ -3,8 +3,8 @@ module
 public import Tamalean.Engine.Syntax.Attacker
 public import Tamalean.Engine.Syntax.Deconstruction
 public import Tamalean.Engine.Normalized.RegistryEvidence
-import Tamalean.Core.Normalized.Origination
-public import Tamalean.Core.Normalized.Providers
+import Tamalean.Metatheory.Normalized.Origination
+public import Tamalean.Metatheory.Normalized.Providers
 
 /-!
 # Chains of deconstruction steps
@@ -34,13 +34,15 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The destruction shape of a rule -/
 
 namespace DeconstructionFirst
+open Tamalean.Engine.DeconstructionFirst
 
 theorem kdArg?_eq_some {P : GFactPattern Sig} {p : Sig.GTermPattern} :
     kdArg? P = some p ↔ P = .KD p := by
@@ -85,11 +87,11 @@ theorem destruction?_spec {r : GProtocolRule Sig} {c ρ : Sig.GTermPattern}
 
 end DeconstructionFirst
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- A fact pattern whose instance is a `KD` fact is a `KD` pattern, of a pattern with that
@@ -106,7 +108,8 @@ theorem GFactPattern.eq_KD_of_evalT {T : GTheory Sig} {F : GFactPattern Sig}
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -243,4 +246,4 @@ theorem deconPath_of_premise {registry : GRuleRegistry Sig} [RegistryCarrier reg
       obtain ⟨r, hr, hirr, hpath⟩ := ih i hij hpkd
       exact ⟨r, hr, hirr, hpath.snoc hpkd hi hdec hij hπik hc hp⟩
 
-end Tamalean.Core
+end Tamalean.Metatheory

@@ -28,9 +28,9 @@ sound on every trace (`nodeEq_sound`, in `NodeEqSound.lean`).
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -89,4 +89,4 @@ def checkNodeEqReduction (T : GTheory Sig) (next : Supply) (ctx : Ctx Sig) (s t 
     | ps => some (nodeEqBranches T ps next ctx)
   else none
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

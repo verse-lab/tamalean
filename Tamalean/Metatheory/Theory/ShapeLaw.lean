@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Core.Theory.DestructorLayerSound
-public import Tamalean.Core.Normalized.ConstructorLaws
+public import Tamalean.Metatheory.Theory.DestructorLayerSound
+public import Tamalean.Metatheory.Normalized.ConstructorLaws
 public import Tamalean.Engine.Syntax.Names
-import Tamalean.Core.Normalized.DestructorFreeSound
+import Tamalean.Metatheory.Normalized.DestructorFreeSound
 
 /-!
 # The shape law: normalization keeps the shape tests
@@ -47,8 +47,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Normalization
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {TSig : GTermSignature} [Destructors TSig]
 
 namespace GTerm
@@ -91,9 +91,10 @@ end GTerm
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- **The shape law, at one application**: every subterm of the normal form of an application of
@@ -123,6 +124,13 @@ theorem NormShapeStep.kept {nrm : GTerm TSig → GTerm TSig} (h : NormShapeStep 
       · exact hk
 
 /-! ## Composable rewrite theories -/
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- **A composable rewrite theory has the law at every application**, where its own symbols are
 no destructors: at a foreign symbol normalization is argument-wise, and at a symbol of the theory
@@ -154,14 +162,21 @@ theorem RTheory.Composable.normShapeStep {R : RTheory TSig} (hc : R.Composable)
         obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hcm
         exact .inl ⟨a, ha, hsub⟩
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature} [Destructors TSig]
+
 /-! ## The layer of the model's equations -/
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Normalization
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- **A ground right-hand side passes both tests**: a public name without a prime, or a nullary
@@ -174,9 +189,10 @@ constructor (Tamarin's `true`).  Decidable. -/
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {TSig : GTermSignature} [Destructors TSig]
 
 section Destructors
@@ -241,6 +257,14 @@ end Destructors
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature} [Destructors TSig]
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **The shape law of a carrier**: normalizing a term that applies no destructor and has no public
 name with a prime gives such a term, and the operations of its groups are no destructors.  With
 it the search's data pass the test of names where the context does (`SearchFacts.dataPass`): the
@@ -292,7 +316,7 @@ theorem RTheory.withDestructors_shapeLaw (R : RTheory Sig.toGTermSignature)
     (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).ShapeLaw :=
   .ofRTheory (destrTop_normShapeStep R D hc hd (hc.normShapeStep hth) hD) hg
 
-end Tamalean.Core
+end Tamalean.Engine
 
 -- Dot notation on a pattern whose type reads as the general one (a constructor
 -- applied, a match) finds these definitions there too.

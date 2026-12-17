@@ -12,7 +12,7 @@ only for a leaf the search judged closed by the degrees of the group of xor.
 
 public section
 
-namespace Tamalean.Theories.Xor
+namespace Tamalean.Metatheory.Theories.Xor
 
 /-- xor's lemmas for the leaf tactics: the multiplicity of a summand in an xor-sum is the sum of
 its multiplicities in the parts, modulo 2. -/
@@ -21,4 +21,4 @@ register_grind_attr tamalean_xor
 /-- The degrees of the group of xor, of all summands and at a head. -/
 register_grind_attr tamalean_xor_degree
 
-end Tamalean.Theories.Xor
+end Tamalean.Metatheory.Theories.Xor

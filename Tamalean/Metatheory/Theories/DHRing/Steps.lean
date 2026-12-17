@@ -1,13 +1,13 @@
 module
 
-public import Tamalean.Theories.DHRing.NormalForm
-import Tamalean.Theories.ExpRing.Steps
-import Tamalean.Theories.DHMonoid.NormalizeSpec
-import Tamalean.Core.ModuloE.EquationsSound
+public import Tamalean.Metatheory.Theories.DHRing.NormalForm
+import Tamalean.Metatheory.Theories.ExpRing.Steps
+import Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
+import Tamalean.Metatheory.ModuloE.EquationsSound
 
 @[expose] public section
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Spec Tamalean.Spec.Theories
 
 /-!
@@ -20,10 +20,12 @@ DH monoid's exponent layer, whose steps are the other three `exp` equations and 
 (`DHMonoid.expTop_stays_equal`).
 -/
 
-namespace Tamalean.Theories.DHRing
+namespace Tamalean.Metatheory.Theories.DHRing
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHRing
 
 open Tamalean.Spec.Theories.DHModule.DHRing
-open Tamalean.Core Tamalean.Core.Normalization
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature}
 
@@ -33,7 +35,7 @@ variable (S : Symbols TSig)
 
 /-- The ring's equations are among the theory's: AC for `add` and for `mult` are the two
 declarations of `acSpec S`, and the ring's four rules come first among the rules. -/
-theorem ringEqs_subset : DHModule.ExpRing.eqs S.toRing ⊆ eqs S := by
+theorem ringEqs_subset : ExpRing.eqs S.toRing ⊆ eqs S := by
   intro e he
   simp only [ExpRing.eqs_eq, AC.ACSpec.equations, AC.acSpec₁, List.flatMap_cons, List.flatMap_nil,
     List.append_nil, List.mem_append] at he
@@ -46,7 +48,7 @@ theorem ringEqs_subset : DHModule.ExpRing.eqs S.toRing ⊆ eqs S := by
 
 /-- Every equation of the theory is one of the ring's or one of exponentiation's. -/
 theorem mem_eqs {e : GTermPattern TSig × GTermPattern TSig} (h : e ∈ eqs S) :
-    e ∈ DHModule.ExpRing.eqs S.toRing ∨ e ∈ expRules S := by
+    e ∈ ExpRing.eqs S.toRing ∨ e ∈ expRules S := by
   simp only [eqs_eq, eqsWithoutAC, acSpec, AC.ACSpec.equations, List.flatMap_cons, List.flatMap_nil,
     List.append_nil, List.mem_append] at h
   simp only [ExpRing.eqs_eq, AC.ACSpec.equations, AC.acSpec₁, List.flatMap_cons, List.flatMap_nil,
@@ -109,4 +111,4 @@ theorem top_stays_equal : ∀ f args, EquationalEq (eqs S) (.func f args) (top S
 
 end Steps
 
-end Tamalean.Theories.DHRing
+end Tamalean.Metatheory.Theories.DHRing

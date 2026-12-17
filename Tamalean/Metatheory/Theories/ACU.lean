@@ -1,13 +1,13 @@
 module
 
 public import Tamalean.Engine.Theory.XorNormalize
-public import Tamalean.Core.Theory.ACNormalizeSpec
-import Tamalean.Core.ModuloE.EquationsSound
-import Tamalean.Core.Theory.BagCountSound
+public import Tamalean.Metatheory.Theory.ACNormalizeSpec
+import Tamalean.Metatheory.ModuloE.EquationsSound
+import Tamalean.Metatheory.Theory.BagCountSound
 
 @[expose] public section
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Spec
 
 /-!
@@ -38,10 +38,12 @@ This module is the part of their specifications that does not depend on which.
 here mentions nilpotence, `one`, or `exp`.
 -/
 
-namespace Tamalean.Theories.ACU
+namespace Tamalean.Metatheory.Theories.ACU
+open Tamalean.Engine.Theories
 
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
-open Tamalean.Theories.Xor (xflat encode)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.Xor (xflat encode)
 
 variable {TSig : GTermSignature}
 
@@ -391,4 +393,4 @@ theorem canon_ac {C : GTerm TSig → Prop}
 
 end ACBridge
 
-end Tamalean.Theories.ACU
+end Tamalean.Metatheory.Theories.ACU

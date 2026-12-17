@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Theories.Multiset.Theory
-public import Tamalean.Theories.Multiset.Attacker
-public import Tamalean.Theories.Multiset.NormalForm
-public import Tamalean.Theories.Multiset.Exposure
-public import Tamalean.Theories.Multiset.Leaves
+public import Tamalean.Metatheory.Theories.Multiset.Theory
+public import Tamalean.Metatheory.Theories.Multiset.Attacker
+public import Tamalean.Metatheory.Theories.Multiset.NormalForm
+public import Tamalean.Metatheory.Theories.Multiset.Exposure
+public import Tamalean.Metatheory.Theories.Multiset.Leaves
 
 public section

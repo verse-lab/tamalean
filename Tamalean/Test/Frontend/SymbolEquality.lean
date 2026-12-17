@@ -25,7 +25,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Frontend.SymbolEquality
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Examples.Minimal.MinimalPSK
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker Tamalean.Examples.Minimal.MinimalPSK
 
 /-! ## The kernel sees the derived instances -/
 
@@ -49,7 +50,7 @@ def agreeOn {α : Type} (deq inst : DecidableEq α) (xs : List α) : Bool :=
 
 /-! ## `certify`'s plan -/
 
-open Tamalean.Core.Refutation.Interactive in
+open Tamalean.Engine.Refutation.Interactive in
 set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 22 nodes, 6 leaves, all by a reflected closer: clashEquation ×1, openContra ×1, syntactic ×2, freshTwiceClash ×2, 1 eager splits, 0 merges, checked over non-redundant traces

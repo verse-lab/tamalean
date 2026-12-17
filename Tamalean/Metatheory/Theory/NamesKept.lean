@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core.Theory.FreshSubtermSound
-public import Tamalean.Core.Normalized.ConstructorLaws
+public import Tamalean.Metatheory.Theory.FreshSubtermSound
+public import Tamalean.Metatheory.Normalized.ConstructorLaws
 
 /-!
 # Normalization invents no name
@@ -29,9 +29,10 @@ It holds on
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature} [Destructors TSig]
 
@@ -41,12 +42,12 @@ def NormConstSubterm (nrm : GTerm TSig → GTerm TSig) : Prop :=
   ∀ f args c, (GTerm.const c).IsSubterm (nrm (.func f args)) →
     ∃ a ∈ args, (GTerm.const c).IsSubterm (nrm a)
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Normalization
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- A public name inside an application sits inside one of its arguments. -/
@@ -58,9 +59,10 @@ theorem GTerm.IsSubterm.const_func {c : String} {f : TSig.FunSym} {args : List (
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- **The closed form**: for a normalizer that fixes the atoms, a public name of `nrm t` is one of
@@ -77,6 +79,13 @@ theorem NormConstSubterm.subterm_of_norm {nrm : GTerm TSig → GTerm TSig}
       intro hs
       obtain ⟨a, ha, hsub⟩ := h f args c hs
       exact .func ha (ih a ha hsub)
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- **Every composable rewrite theory modulo AC never invents a public name**: at a symbol of the
 theory, an atom of the result is in an argument (`Composable.alien_subterm`), and at an opaque
@@ -106,6 +115,13 @@ def GRewriteRule.rhsNamed (r : GRewriteRule TSig) : Bool :=
   match r.rhs with
   | .const _ => true
   | _ => false
+
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature} [Destructors TSig]
 
 section Layer
 
@@ -188,6 +204,14 @@ end Layer
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature} [Destructors TSig]
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **Normalizing a term without destructors invents no name**: a fresh or a public name of the
 normal form of an application without destructors is one of the normal form of an argument. -/
 structure GTheory.NamesKept (T : GTheory Sig) : Prop where
@@ -262,4 +286,4 @@ theorem RTheory.withDestructors_namesKept (R : RTheory Sig.toGTermSignature)
   .ofRTheory (withDestructors_normFreshSubterm R D hc hd)
     (withDestructors_normConstSubterm R D hc hd hrhs)
 
-end Tamalean.Core
+end Tamalean.Engine

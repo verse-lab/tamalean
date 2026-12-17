@@ -25,7 +25,7 @@ The proofs about these definitions are in `ConsumeBridgeSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -70,4 +70,4 @@ def actionConsumesFactCheckCS (registry : GRuleRegistry Sig) [RegistryCarrier re
     (L : GFactPattern Sig) (off : Nat) (argwise : Sig.FunSym → Bool := registry.theory.argwise) : Bool :=
   certActionGate registry A argwise && actionConsumesScan registry A L off
 
-end Tamalean.Core
+end Tamalean.Engine

@@ -1,9 +1,9 @@
 module
 
-import Tamalean.Core.Textbook.DestructorConstructions.Simulation
-import Tamalean.Core.Textbook.DestructorConstructions.Inclusion
-public import Tamalean.Core.Textbook.DestructorConstructions.Requirements
-public import Tamalean.Core.Textbook.DestructorConstructions.Registry
+import Tamalean.Metatheory.Textbook.DestructorConstructions.Simulation
+import Tamalean.Metatheory.Textbook.DestructorConstructions.Inclusion
+public import Tamalean.Metatheory.Textbook.DestructorConstructions.Requirements
+public import Tamalean.Metatheory.Textbook.DestructorConstructions.Registry
 
 /-!
 # The bridge to the split attacker with destructor constructions
@@ -48,7 +48,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The concrete terms of a constructor-only formula -/
@@ -80,7 +80,8 @@ theorem TraceFormula.concretes_constructorOnly :
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -108,11 +109,11 @@ end DestructorConstructions
 
 /-! ## The bridge, over normalized traces -/
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace TraceFormula
@@ -154,11 +155,18 @@ end TraceFormula
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The bridge, modulo the equations -/
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace ModuloTheory
 
@@ -204,4 +212,4 @@ theorem not_holds_of_not_holds_withDestructorConstructions
 
 end ModuloTheory
 
-end Tamalean.Core
+end Tamalean.Engine

@@ -1,13 +1,13 @@
 module
 
-public import Tamalean.Core.Normalized.Semantics
-public import Tamalean.Core.ModuloE.QuotientSemantics
+public import Tamalean.Metatheory.Normalized.Semantics
+public import Tamalean.Metatheory.ModuloE.QuotientSemantics
 
 /-!
 # No `K` fact below the textbook attacker
 
 `K` (`GFact.K`) is the knowledge fact of the textbook attacker, the top layer
-(`Tamalean/Core/Textbook/`).  The split attacker of the layers below has `KU` and `KD` instead,
+(`Tamalean/Metatheory/Textbook/`).  The split attacker of the layers below has `KU` and `KD` instead,
 and the bridges map every `K` fact to a `KU` fact (`TextbookAttacker.toSplit`).  No rule of a
 registry below the top concludes `K` (`GRuleRegistry.noKB`): this is proved once for every
 registry the frontend builds (`GRuleRegistry.noKB_of_default`, from the split the frontend proves
@@ -30,8 +30,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Normalization
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Over normal forms -/
@@ -47,9 +47,10 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A state holds no `K` fact.** -/
@@ -92,20 +93,34 @@ theorem GSteps.noK {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   | refl => exact h₀
   | ext _ hlast ih => exact hlast.noK hK ih
 
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **A registry none of whose rules concludes `K` reaches no state with a `K` fact.** -/
 theorem GRuleRegistry.noK_of_reachable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (hK : registry.noKB = true) {s : GState Sig} {dt : GDetailedTrace Sig}
     (h : GSteps registry initialState dt s) : s.NoK :=
   h.noK hK initialState_noK
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-! ## Modulo the equations -/
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Normalization
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Facts equal modulo the equations are both `K` or both not. -/
@@ -122,17 +137,18 @@ def QFact.isK {E : Equations Sig.toGTermSignature} : QFact E → Bool :=
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Normalization
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A state modulo the equations holds no `K` fact.** -/
@@ -141,21 +157,22 @@ def QState.NoK {E : Equations Sig.toGTermSignature} (s : QState E) : Prop :=
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem qInitialState_noK {E : Equations Sig.toGTermSignature} :
     (qInitialState (Sig := Sig) E).NoK :=
   ⟨fun f hf => by simp [qInitialState] at hf, fun f hf => by simp [qInitialState] at hf⟩
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Normalization
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- A step of a rule that concludes no `K` concludes no `K` fact class. -/
@@ -192,9 +209,9 @@ theorem QSteps.noK {rules : List (GLawfulProtocolRule Sig)}
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
-
-open Normalization
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A registry none of whose rules concludes `K` reaches no state with a `K` fact modulo the
@@ -204,4 +221,4 @@ theorem GRuleRegistry.qNoK_of_reachable {registry : GRuleRegistry Sig} [Registry
     {dt : QTrace Sig} (h : QSteps registry.rules E (qInitialState E) dt s) : s.NoK :=
   h.noK hK qInitialState_noK
 
-end Tamalean.Core
+end Tamalean.Engine

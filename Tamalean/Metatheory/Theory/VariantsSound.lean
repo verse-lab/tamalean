@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Theory.Variants
-public import Tamalean.Core.Theory.Canon
+public import Tamalean.Metatheory.Theory.Canon
 
 /-!
 # The variants of a symbol through a layer
@@ -22,10 +22,9 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
-
-open Normalization
-
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {TSig : GTermSignature}
 
 namespace Variant
@@ -73,6 +72,13 @@ theorem Matches.congr {n₁ n₂ : GTerm TSig → GTerm TSig} {f : TSig.FunSym} 
 
 end Variant
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature}
+
 theorem patInTheoryList_iff {isOpaque : TSig.FunSym → Bool} :
     ∀ {ps : List (GTermPattern TSig)},
       patInTheoryList isOpaque ps = true ↔ ∀ p ∈ ps, patInTheory isOpaque p = true
@@ -87,6 +93,13 @@ theorem patInTheory_of_func {isOpaque : TSig.FunSym → Bool} {g : TSig.FunSym}
     ∀ q ∈ ps, patInTheory isOpaque q = true := by
   simp only [patInTheory, Bool.and_eq_true] at h
   exact patInTheoryList_iff.mp h.2
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature}
 
 namespace SymbolVariants
 
@@ -200,4 +213,4 @@ theorem SoundModulo.sound {E : Equations TSig} {nrm : GTerm TSig → GTerm TSig}
 
 end SymbolVariants
 
-end Tamalean.Core
+end Tamalean.Engine

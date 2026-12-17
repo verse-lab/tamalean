@@ -1,12 +1,12 @@
 module
 
-public import Tamalean.Core.Search.Invariant.Replacements
-import Tamalean.Core.Search.Invariant.Respelled
-import Tamalean.Core.Search.Invariant.Opened
-import Tamalean.Core.Proof.Checker.SubstituteSound
-import Tamalean.Core.Proof.Checker.DefVariantsSound
-import Tamalean.Core.Proof.Constraints.IrreducibleSound
-import Tamalean.Core.Normalized.ConstraintNormalSound
+public import Tamalean.Metatheory.Search.Invariant.Replacements
+import Tamalean.Metatheory.Search.Invariant.Respelled
+import Tamalean.Metatheory.Search.Invariant.Opened
+import Tamalean.Metatheory.Proof.Checker.SubstituteSound
+import Tamalean.Metatheory.Proof.Checker.DefVariantsSound
+import Tamalean.Metatheory.Proof.Constraints.IrreducibleSound
+import Tamalean.Metatheory.Normalized.ConstraintNormalSound
 
 /-!
 # The record of an opened existential stands for an instance
@@ -39,9 +39,11 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -93,7 +95,7 @@ theorem solved_keeps (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 /-! ## The substitution of a definition -/
 
 /-- A record is the substitute of a record of the existential before the substitution. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.substitute_eq_solved
+theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.substitute_eq_solved
     {T : GTheory Sig} {x : TermMetaId} {t : Sig.GTermPattern} {c : Constraint Sig}
     {φ' : NNFFormula Sig} (h : c.substitute T x t = .solved φ') :
     ∃ φ, c = .solved φ ∧ φ' = substFormula x t φ := by
@@ -356,6 +358,14 @@ theorem PremiseImported.holds_solvedInv {registry : GRuleRegistry Sig} [Registry
   · rw [he'] at he; cases he
   · cases hs.2
 
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **Every context the checker reaches from a seed without records keeps the invariant**, where
 the tables of variants have their laws, over every carrier. -/
 theorem Reached.holds_solvedInv {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -367,4 +377,4 @@ theorem Reached.holds_solvedInv {registry : GRuleRegistry Sig} [RegistryCarrier 
     (solved_replaces registry) (LocalInv.Marks.of_cats rfl) (solved_respells registry)
     (fun hp hI => hp.holds_solvedInv hI) (solvedInv_of_noSolved hseed)
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Engine.Refutation.Search

@@ -28,9 +28,10 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Tactics.InteractiveRefutation
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
-  Tamalean.Examples.Minimal.MinimalPSK Tamalean.Examples.Minimal.Pattern
-open Tamalean.Core.Refutation.Interactive
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker Tamalean.Examples.Minimal.MinimalPSK
+  Tamalean.Examples.Minimal.Pattern
+open Tamalean.Engine.Refutation.Interactive
 open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty)
 
 /-- `Register(a,b,n)` in the seed's binder-order numbering (`a=0,b=1,n=4`). -/

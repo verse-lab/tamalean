@@ -26,7 +26,7 @@ to its definition.  A registry with no equations uses the free normalizer
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -51,4 +51,4 @@ equations. -/
 @[reducible] def RegistryCarrier.free (registry : GRuleRegistry Sig) : RegistryCarrier registry :=
   ⟨GTheory.free Sig⟩
 
-end Tamalean.Core
+end Tamalean.Engine

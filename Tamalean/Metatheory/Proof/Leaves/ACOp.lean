@@ -1,9 +1,9 @@
 module
 
-import Tamalean.Core.Proof.Leaves.Attr
-import Tamalean.Core.Proof.Leaves.Realize
-import Tamalean.Core.Theory.ACNormalizeSpec
-public import Tamalean.Core.ModuloE.EquationsSound
+import Tamalean.Metatheory.Proof.Leaves.Attr
+import Tamalean.Metatheory.Proof.Leaves.Realize
+import Tamalean.Metatheory.Theory.ACNormalizeSpec
+public import Tamalean.Metatheory.ModuloE.EquationsSound
 public import Tamalean.Engine.Theory.ACNormalize
 public import Tamalean.Engine.Theory.Theory
 public import Mathlib.Data.Finset.Basic
@@ -28,9 +28,10 @@ A theory's `Leaf.LeafTheory` fact states `ACAt T f` and the two instances; the l
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Leaf
+namespace Tamalean.Metatheory.Refutation.Leaf
+open Tamalean.Engine Tamalean.Engine.Refutation
 
-open Tamalean.Core Tamalean.Core.Normalization
+open Tamalean.Metatheory Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -75,4 +76,4 @@ theorem opN_eq {T : GTheory Sig} {f : Sig.FunSym} (_h : ACAt T f) (a b : Sig.GTe
 
 grind_pattern [tamalean_ac] opN_eq => ACAt T f, T.normTerm (GTerm.func f [a, b])
 
-end Tamalean.Core.Refutation.Leaf
+end Tamalean.Metatheory.Refutation.Leaf

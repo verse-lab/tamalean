@@ -26,8 +26,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Tactics.CheckModes
 
-open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK Tamalean.Examples.Minimal.Pattern
-  Tamalean.Core.Refutation.Interactive
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.Minimal.MinimalPSK
+  Tamalean.Examples.Minimal.Pattern Tamalean.Engine.Refutation.Interactive
 open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty)
 
 /-! ## `"native"`

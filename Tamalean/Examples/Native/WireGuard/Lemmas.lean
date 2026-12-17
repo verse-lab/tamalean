@@ -51,7 +51,7 @@ set_option tamalean.check "native"
 
 namespace Tamalean.Examples.Native.WireGuard.Proofs
 
-open Tamalean.Core Tamalean.Examples.Native.WireGuard
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.Native.WireGuard
 
 /-- **`lemma loop_induction_resp [use_induction, reuse]`**: a responder's step of the transport
 loop comes after the responder received the first transport message of its session.  By Tamarin's

@@ -1,8 +1,8 @@
 module
 
 public import Tamalean.Engine.Theory.DestructorConservative
-public import Tamalean.Core.Theory.DestructorLayerSound
-import Tamalean.Core.Theory.ACComposable
+public import Tamalean.Metatheory.Theory.DestructorLayerSound
+import Tamalean.Metatheory.Theory.ACComposable
 
 /-!
 # L1: the destructor layer is conservative on destructor-free terms
@@ -31,9 +31,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature} [Destructors TSig]
 
@@ -130,18 +131,18 @@ section FactsActions
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 private theorem map_free_id (D : DestructorRules Sig.toGTermSignature)
-    {args : List Sig.GTerm} (h : args.all (Tamalean.Core.destrFree D) = true) :
+    {args : List Sig.GTerm} (h : args.all (Tamalean.Engine.destrFree D) = true) :
     args.map (norm (destrTop (freeBase Sig.toGTermSignature) D)) = args := by
   rw [List.all_eq_true] at h
   exact (List.map_congr_left fun a ha => destrTop_free_id D a (h a ha)).trans (List.map_id _)
 
 end FactsActions
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Normalization
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {TSig : GTermSignature} [Destructors TSig]
 section FactsActions
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
@@ -168,9 +169,10 @@ theorem GAction.mapTerms_free_id (D : DestructorRules Sig.toGTermSignature) (A :
 end FactsActions
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {TSig : GTermSignature} [Destructors TSig]
 section FactsActions
 
@@ -183,7 +185,7 @@ variable (D : DestructorRules Sig.toGTermSignature)
 
 /-- `normTerm` of the carrier built from the free base plus destructors is the identity on
 destructor-free terms. -/
-theorem ofRTheory_normTerm_free_id (t : Sig.GTerm) (ht : Tamalean.Core.destrFree D t = true) :
+theorem ofRTheory_normTerm_free_id (t : Sig.GTerm) (ht : Tamalean.Engine.destrFree D t = true) :
     (GTheory.ofRTheory
       (RTheory.withDestructors (freeBase Sig.toGTermSignature) D freeBase_composable hd)).normTerm t
       = t :=
@@ -203,4 +205,4 @@ theorem ofRTheory_normAction_free_id (A : GAction Sig) (hA : A.destrFree D = tru
 
 end FactsActions
 
-end Tamalean.Core
+end Tamalean.Metatheory

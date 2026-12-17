@@ -1,9 +1,9 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.Heads
-public import Tamalean.Core.Proof.Constraints.SortedClashSound
-public import Tamalean.Core.Theory.DestructorLayerSound
-public import Tamalean.Core.Theory.DestructorMatchSound
+public import Tamalean.Metatheory.Proof.Constraints.SortedClashSound
+public import Tamalean.Metatheory.Theory.DestructorLayerSound
+public import Tamalean.Metatheory.Theory.DestructorMatchSound
 
 /-!
 # The heads a normal form may have: the law and the proofs
@@ -32,10 +32,9 @@ Booleans that read it.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
-
-open Normalization
-
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {TSig : GTermSignature} [Destructors TSig]
 
 namespace HeadTable
@@ -196,9 +195,17 @@ theorem Closed.law {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 end HeadTable
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature} [Destructors TSig]
+
 /-! ## The Booleans -/
 
 namespace Refutation.Checker
+open Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   (T : GTheory Sig) (H : HeadTable Sig.toGTermSignature)
@@ -410,4 +417,4 @@ end Patterns
 
 end Refutation.Checker
 
-end Tamalean.Core
+end Tamalean.Metatheory

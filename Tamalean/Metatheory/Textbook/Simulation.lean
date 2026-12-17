@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Core.Textbook.Requirements
+public import Tamalean.Metatheory.Textbook.Requirements
 
 /-!
 # Simulating the textbook attacker with the split attacker with destructor constructions, and back
@@ -33,9 +33,12 @@ so the labels agree once `KU` actions and silent steps are dropped.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization DeconstructionFirst DestructorConstructions
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+  Tamalean.Metatheory.DeconstructionFirst Tamalean.Engine.DeconstructionFirst
+  Tamalean.Metatheory.DestructorConstructions
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -609,4 +612,4 @@ end ToTextbook
 
 end TextbookAttacker
 
-end Tamalean.Core
+end Tamalean.Metatheory

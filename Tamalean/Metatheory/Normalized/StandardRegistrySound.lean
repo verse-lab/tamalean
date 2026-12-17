@@ -1,8 +1,8 @@
 module
 
 public import Tamalean.Engine.Normalized.StandardRegistry
-import Tamalean.Core.Normalized.Origination
-public import Tamalean.Core.Normalized.Semantics
+import Tamalean.Metatheory.Normalized.Origination
+public import Tamalean.Metatheory.Normalized.Semantics
 
 /-!
 # Standard registries: the producer classification
@@ -16,9 +16,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.StandardRegistry
+namespace Tamalean.Metatheory.StandardRegistry
+open Tamalean.Engine Tamalean.Engine.StandardRegistry
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -88,4 +89,4 @@ theorem ku_producer_classification {registry : GRuleRegistry Sig} [RegistryCarri
       exact absurd (hr ▸ hfpmem) (by simp [AttackerRules.kdUnionRule])
   · exact absurd hfpmem (hnoKU _ hPs p)
 
-end Tamalean.Core.StandardRegistry
+end Tamalean.Metatheory.StandardRegistry

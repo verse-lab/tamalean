@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Core.NonRedundant.Redundancy
+public import Tamalean.Metatheory.NonRedundant.Redundancy
 
 /-!
 # Restrictions: the traces a model admits
@@ -48,8 +48,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Normalization
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The formulas -/
@@ -127,12 +127,20 @@ theorem TraceFormula.evalT_admitted (T : GTheory Sig) (dt : GDetailedTrace Sig)
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The admitted traces -/
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The normalized traces the registry admits under the restrictions `Rs`**: the valid traces
 on which every restriction holds. -/
@@ -186,14 +194,21 @@ theorem satUnder_iff (Rs : List (TraceFormula Sig)) (ψ : TraceFormula Sig) :
 
 end ModuloTheory
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-! ## Over normalized and non-redundant traces -/
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Normalization
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- `all-traces φ` over the normalized traces the restrictions `Rs` admit. -/
@@ -257,9 +272,9 @@ end Normalized
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
-
-open Normalization
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace ModuloTheory
@@ -282,4 +297,4 @@ abbrev SatNonRedundantUnder (registry : GRuleRegistry Sig) [RegistryCarrier regi
 
 end ModuloTheory
 
-end Tamalean.Core
+end Tamalean.Engine

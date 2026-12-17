@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Theory.NormalizationSpec
-import Tamalean.Core.ModuloE.EquationsSound
+import Tamalean.Metatheory.ModuloE.EquationsSound
 
 /-!
 # What a normalization function has to satisfy: the proofs
@@ -14,7 +14,8 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Normalization
+namespace Tamalean.Metatheory.Normalization
+open Tamalean.Engine Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature}
 
@@ -134,4 +135,4 @@ theorem cert_free : NormalizerCert ([] : Equations TSig) (freeNorm TSig) where
 
 end Free
 
-end Tamalean.Core.Normalization
+end Tamalean.Metatheory.Normalization

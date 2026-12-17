@@ -1,12 +1,12 @@
 module
 
 public import Tamalean.Engine.Search.RefutationSearch
-public import Tamalean.Core.Theory.GroupsSound
+public import Tamalean.Metatheory.Theory.GroupsSound
 public import Mathlib.Algebra.Group.Basic
 public import Mathlib.Algebra.BigOperators.Group.List.Basic
 public import Mathlib.Data.Quot
-import Tamalean.Core.Normalized.NodeNormalSound
-import Tamalean.Core.Proof.Constraints.AtomPartitionSound
+import Tamalean.Metatheory.Normalized.NodeNormalSound
+import Tamalean.Metatheory.Proof.Constraints.AtomPartitionSound
 
 /-!
 # The root of a linear equation in a group passes the step's comparison
@@ -32,9 +32,15 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 /-! ## The classes of terms with one normal form -/
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
 
 namespace SymbolGroup
 
@@ -73,11 +79,12 @@ abbrev classesGroup {nrm : GTerm TSig → GTerm TSig} {G : SymbolGroup TSig} (h 
 
 end SymbolGroup
 
-end Tamalean.Core
+end Tamalean.Engine
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -536,4 +543,4 @@ theorem linearMove_changeVar {sorted defined : TermMetaId → Bool} {l r : Sig.G
 
 end Root
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

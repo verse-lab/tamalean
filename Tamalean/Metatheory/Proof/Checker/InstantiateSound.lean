@@ -1,17 +1,17 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.Instantiate
-public import Tamalean.Core.Normalized.FormulaInstSound
-import Tamalean.Core.Proof.Constraints.ConstraintSound
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import Tamalean.Core.Proof.Constraints.TimeGuardSound
-import Tamalean.Core.Proof.Constraints.LastSound
-import Tamalean.Core.Proof.Constraints.ClashCloserSound
-public import Tamalean.Core.Proof.Constraints.Extending
-import Tamalean.Core.Proof.Constraints.AtomDistinctSound
-import Tamalean.Core.Proof.Constraints.SlotClassesSound
-import Tamalean.Core.Proof.Constraints.SortedClashSound
-import Tamalean.Core.Proof.Matching.UnifySound
+public import Tamalean.Metatheory.Normalized.FormulaInstSound
+import Tamalean.Metatheory.Proof.Constraints.ConstraintSound
+import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+import Tamalean.Metatheory.Proof.Constraints.TimeGuardSound
+import Tamalean.Metatheory.Proof.Constraints.LastSound
+import Tamalean.Metatheory.Proof.Constraints.ClashCloserSound
+public import Tamalean.Metatheory.Proof.Constraints.Extending
+import Tamalean.Metatheory.Proof.Constraints.AtomDistinctSound
+import Tamalean.Metatheory.Proof.Constraints.SlotClassesSound
+import Tamalean.Metatheory.Proof.Constraints.SortedClashSound
+import Tamalean.Metatheory.Proof.Matching.UnifySound
 
 /-!
 # Instantiating a universal of the context: the proofs
@@ -24,7 +24,8 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
@@ -45,6 +46,13 @@ theorem shiftT_injective (off : Nat) : Function.Injective (shiftT off) := by
   congr 1
   omega
 
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-- A closed formula means the same after a shift. -/
 theorem NNFFormula.evalT_shift_closed (T : GTheory Sig) (dt : GDetailedTrace Sig)
     {φ : NNFFormula Sig} (hc : φ.closed = true) (offM offT : Nat)
@@ -54,13 +62,20 @@ theorem NNFFormula.evalT_shift_closed (T : GTheory Sig) (dt : GDetailedTrace Sig
   simp only [NNFFormula.closed, Bool.and_eq_true, List.isEmpty_iff] at hc
   exact NNFFormula.evalT_congr_free T dt φ (by simp [hc.1]) (by simp [hc.2])
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-! ## Renaming binders apart -/
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
@@ -78,8 +93,8 @@ theorem GActionPattern.mem_metas_rename {f : TermMetaId → TermMetaId} {y : Ter
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
-
+namespace Tamalean.Engine
+open Tamalean.Metatheory
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
@@ -134,11 +149,11 @@ theorem NNFFormula.mem_timeMetas_mapVars {f : TermMetaId → TermMetaId}
       simpa only [NNFFormula.mapVars, NNFFormula.timeMetas, NNFFormula.toTrace,
         TraceFormula.timeMetas] using ih
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
@@ -163,7 +178,8 @@ theorem GActionPattern.metas_rename (f : TermMetaId → TermMetaId) (A : GAction
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
@@ -173,6 +189,13 @@ theorem filter_ne_map {α : Type} [DecidableEq α] {f : α → α} (hf : Functio
   rw [List.filter_map]
   congr 1
   exact List.filter_congr fun y _ => by simp [Function.comp, hf.ne_iff]
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- **The free variables of a formula renamed by an injective map are the renamed free
 variables.** -/
@@ -215,9 +238,23 @@ theorem FormulaAtom.mapVars_eq_subst (f : TermMetaId → TermMetaId) (g : TimeMe
     (a : FormulaAtom Sig) : a.mapVars f g = a.subst (fun m => .metaVar (f m)) g := by
   cases a <;> rfl
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 theorem shiftM_val (off : Nat) (x : TermMetaId) : (shiftM off x).val = x.val + off := rfl
 
 theorem shiftT_val (off : Nat) (i : TimeMetaId) : (shiftT off i).val = i.val + off := rfl
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- **A formula shifted above everything a substitution puts for its variables captures
 nothing**: its binders are from the shifts up, and what the substitution puts for each of its
@@ -275,6 +312,13 @@ theorem NNFFormula.captureFree_mapVars_shift {offM offT : Nat} (φ : NNFFormula 
         · rename_i h; exact .inr h.symm
         · exact hT j hj
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 theorem slotCeil_gt {is : List TimeMetaId} {i : TimeMetaId} (h : i ∈ is) :
     i.val < slotCeil is := by
   induction is with
@@ -293,6 +337,13 @@ theorem unshiftSubst_shiftM (off : Nat) (σ : TermMetaId → Sig.GTermPattern) (
 theorem unshiftSlots_shiftT (off : Nat) (ρ : TimeMetaId → TimeMetaId) (j : TimeMetaId) :
     unshiftSlots off ρ (shiftT off j) = ρ j := by
   simp [unshiftSlots, shiftT]
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- **The renamed formula captures nothing**: the shifts are above every variable of the formula
 and of what the substitution puts for them. -/
@@ -325,11 +376,11 @@ theorem NNFFormula.evalT_substApart (T : GTheory Sig) (dt : GDetailedTrace Sig)
     exact Iff.of_eq (congrArg₂ _ (funext fun y => by simp [unshiftSubst_shiftM])
       (funext fun j => by simp [unshiftSlots_shiftT]))
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
@@ -348,8 +399,8 @@ theorem GTermPattern.subst_metaVar_self {TSig : GTermSignature} :
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
-
+namespace Tamalean.Engine
+open Tamalean.Metatheory
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
@@ -451,9 +502,17 @@ theorem NNFFormula.mem_freeTimeMetas_substApart (σ : TermMetaId → Sig.GTermPa
   obtain ⟨a, ha, rfl⟩ := List.mem_map.mp ha'
   exact ⟨a, ha, (hρ' a).symm⟩
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-! ## The instantiation step -/
 
 namespace Refutation.Checker
+open Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
 theorem resolveAct_evalT (T : GTheory Sig) (tv : Sig.TermValuation)
     {defs : List (TermMetaId × Sig.GTermPattern)}
@@ -776,4 +835,4 @@ theorem openExistsGeneral_extends (registry : GRuleRegistry Sig) [RegistryCarrie
 
 end Refutation.Checker
 
-end Tamalean.Core
+end Tamalean.Metatheory

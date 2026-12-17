@@ -1,8 +1,8 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.SlotClasses
-import Tamalean.Core.Proof.Constraints.ConstraintSound
-public import Tamalean.Core.Normalized.ConstraintLanguageSound
+import Tamalean.Metatheory.Proof.Constraints.ConstraintSound
+public import Tamalean.Metatheory.Normalized.ConstraintLanguageSound
 
 /-!
 # The classes of slots: the proofs
@@ -18,9 +18,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
@@ -209,4 +210,4 @@ theorem slotEqClash_sound (registry : GRuleRegistry Sig) [RegistryCarrier regist
     exact hneg (ha.symm.trans hb)
   · simp at hcc
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

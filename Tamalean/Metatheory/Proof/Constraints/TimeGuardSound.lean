@@ -1,9 +1,9 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.TimeGuard
-import Tamalean.Core.Proof.Constraints.AtomDistinctSound
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-public import Tamalean.Core.Normalized.ConstraintLanguageSound
+import Tamalean.Metatheory.Proof.Constraints.AtomDistinctSound
+import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+public import Tamalean.Metatheory.Normalized.ConstraintLanguageSound
 
 /-!
 # The ordering of time points, read off a context: the proofs
@@ -17,9 +17,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
@@ -245,4 +246,4 @@ theorem adjacentClash_sound (registry : GRuleRegistry Sig) [RegistryCarrier regi
   · exact Nat.lt_irrefl _ (before_sound registry henv h)
   · exact Nat.lt_irrefl _ (before_sound registry henv h)
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

@@ -1,8 +1,8 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.AtomDistinct
-public import Tamalean.Core.Proof.Constraints.SortedClashSound
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+public import Tamalean.Metatheory.Proof.Constraints.SortedClashSound
+import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
 
 /-!
 # Equations distinct fresh names cannot satisfy: the proofs
@@ -15,9 +15,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
@@ -360,4 +361,4 @@ theorem atomDistinctClash_sound (registry : GRuleRegistry Sig) [RegistryCarrier 
           exact .inr hcond
     · simp at hdc
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

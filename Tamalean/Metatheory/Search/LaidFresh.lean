@@ -1,13 +1,13 @@
 module
 
-public import Tamalean.Core.Theory.NamesKept
-public import Tamalean.Core.Normalized.Constructible
-import Tamalean.Core.Search.SteplessSupplied
-public import Tamalean.Core.Search.FormulasHold
-public import Tamalean.Core.Search.Invariant.SidesRecorded
-import Tamalean.Core.Search.GoalReader
-import Tamalean.Core.Search.SolvedFormSound
-import Tamalean.Core.Normalized.ConstraintNormalSound
+public import Tamalean.Metatheory.Theory.NamesKept
+public import Tamalean.Metatheory.Normalized.Constructible
+import Tamalean.Metatheory.Search.SteplessSupplied
+public import Tamalean.Metatheory.Search.FormulasHold
+public import Tamalean.Metatheory.Search.Invariant.SidesRecorded
+import Tamalean.Metatheory.Search.GoalReader
+import Tamalean.Metatheory.Search.SolvedFormSound
+import Tamalean.Metatheory.Normalized.ConstraintNormalSound
 
 /-!
 # The trace read off a solved leaf generates each fresh name once
@@ -31,10 +31,13 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.SolvedForm
+namespace Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.SolvedForm
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -242,7 +245,7 @@ theorem SolvedLaid.ownName (h : SolvedLaid registry X cert) (hK : registry.theor
   simp only [Option.isNone_iff_eq_none] at hnone
   change r ∈ laidOrder X at hr
   change (leafView registry X cert).steps.find? (·.1 == r) = none at hnone
-  change (let st := classStep registry X cert r
+  change (let st := SolvedForm.classStep registry X cert r
     if st.rule == ruleIndex registry (decide <| · = AttackerRules.genFresh Sig) then
       match st.vals with
       | [.fresh n] => some n
@@ -253,7 +256,7 @@ theorem SolvedLaid.ownName (h : SolvedLaid registry X cert) (hK : registry.theor
   · rename_i hgen
     -- the step is of `gen_fresh`
     obtain ⟨R, hR, -⟩ := h.stepAt (cert := cert) hr
-    have hgen' : (classStep registry X cert r).rule =
+    have hgen' : (SolvedForm.classStep registry X cert r).rule =
         ruleIndex registry (decide <| · = AttackerRules.genFresh Sig) := by simpa using hgen
     have hRg : R = AttackerRules.genFresh Sig := by
       rw [hgen'] at hR
@@ -281,7 +284,7 @@ theorem SolvedLaid.ownName (h : SolvedLaid registry X cert) (hK : registry.theor
               rw [hRg] at this
               exact absurd (congrArg (·.rule.name) this) (by simp [AttackerRules.genFresh,
                 AttackerRules.pub])
-          | fresh n' => simpa [kuStep] using hrn
+          | fresh n' => simpa [SolvedForm.kuStep] using hrn
           | func f args =>
               have := ruleIndex_spec hR
               simp only [decide_eq_true_eq] at this
@@ -298,7 +301,7 @@ theorem SolvedLaid.ownName (h : SolvedLaid registry X cert) (hK : registry.theor
 
 /-- **A name a node's `fr` generates is the value of a pattern of the leaf.** -/
 theorem SolvedLaid.node_name (h : SolvedLaid registry X cert) {r : Nat}
-    {e : Nat × GLawfulProtocolRule Sig × TimeMetaId × Node Sig}
+    {e : Nat × GLawfulProtocolRule Sig × TimeMetaId × SolvedForm.Node Sig}
     (hf : (leafView registry X cert).steps.find? (·.1 == r) = some e)
     (hR : e.2.1 = TextbookAttacker.fr Sig) :
     e.2.2.2.inst GTermPattern.x_id ∈ X.flatMap constraintArgs := by
@@ -313,7 +316,7 @@ theorem SolvedLaid.node_name (h : SolvedLaid registry X cert) {r : Nat}
 /-- **A name the class's step generates at a class whose node is an `fr` is one no node's step
 avoids**: it is a name of `nodeNames`. -/
 theorem SolvedLaid.mem_nodeNames (h : SolvedLaid registry X cert) {r : Nat}
-    (hr : r ∈ laidOrder X) {e : Nat × GLawfulProtocolRule Sig × TimeMetaId × Node Sig}
+    (hr : r ∈ laidOrder X) {e : Nat × GLawfulProtocolRule Sig × TimeMetaId × SolvedForm.Node Sig}
     (hf : (leafView registry X cert).steps.find? (·.1 == r) = some e) {lab : List (GAction Sig)}
     (hlab : (labelsD registry (laidTrace registry X cert))[laidPos registry X cert r]? =
       some lab) {x : Sig.GTerm} (hx : GAction.Fresh x ∈ lab) :
@@ -321,7 +324,7 @@ theorem SolvedLaid.mem_nodeNames (h : SolvedLaid registry X cert) {r : Nat}
   obtain ⟨R, hR, hst⟩ := h.stepAt (cert := cert) hr
   rw [h.labels_getElem? hst] at hlab
   cases hlab
-  refine List.mem_flatMap.mpr ⟨classStep registry X cert r, ?_, ?_⟩
+  refine List.mem_flatMap.mpr ⟨SolvedForm.classStep registry X cert r, ?_, ?_⟩
   · rw [classStep_node hf]
     exact List.mem_map.mpr ⟨e, List.mem_of_find?_eq_some hf, rfl⟩
   · rw [hR]
@@ -337,7 +340,7 @@ theorem SolvedLaid.node_node (h : SolvedLaid registry X cert)
     (hfaith : OpenNamesFaithful registry X)
     (hfg : freshGoals (leafView registry X cert) = []) (hsides : SidesRecorded registry.theory X)
     {r r' : Nat}
-    {e e' : Nat × GLawfulProtocolRule Sig × TimeMetaId × Node Sig}
+    {e e' : Nat × GLawfulProtocolRule Sig × TimeMetaId × SolvedForm.Node Sig}
     (hf : (leafView registry X cert).steps.find? (·.1 == r) = some e)
     (hf' : (leafView registry X cert).steps.find? (·.1 == r') = some e')
     (hR : e.2.1 = TextbookAttacker.fr Sig) (hR' : e'.2.1 = TextbookAttacker.fr Sig)
@@ -361,7 +364,7 @@ theorem SolvedLaid.node_node (h : SolvedLaid registry X cert)
   rw [hR] at hRx hix
   rw [hR'] at hRx' hix'
   -- their `Fr` are of one term after the definitions
-  have hpat : ∀ {y : TimeMetaId × GLawfulProtocolRule Sig × Node Sig} {c : Nat},
+  have hpat : ∀ {y : TimeMetaId × GLawfulProtocolRule Sig × SolvedForm.Node Sig} {c : Nat},
       (c, y.2.1, y.1, y.2.2) ∈ (leafView registry X cert).steps →
       y.2.1 = TextbookAttacker.fr Sig →
       PatWithin (openBase registry X) (usedNames registry X)
@@ -372,7 +375,7 @@ theorem SolvedLaid.node_node (h : SolvedLaid registry X cert)
     obtain ⟨ha, hRa, -, -⟩ := View.mem_nodes_of_mem_steps hy
     obtain ⟨m, hmX, hm⟩ := h.node_of_mem ha
     have hmr : m.rule = TextbookAttacker.fr Sig :=
-      (congrArg Node.rule hm).symm.trans (hRa.symm.trans hy1)
+      (congrArg SolvedForm.Node.rule hm).symm.trans (hRa.symm.trans hy1)
     have hxm : GTermPattern.x_id ∈ m.rule.rule.params := by rw [hmr]; exact hxid
     -- the node's pattern of the name, a pattern of the leaf
     have hpw : PatWithin (openBase registry X) (usedNames registry X) (m.σ GTermPattern.x_id) :=
@@ -399,7 +402,7 @@ theorem SolvedLaid.node_node (h : SolvedLaid registry X cert)
     (h.res_openEq_of_evalT hfaith hw hc hw' hc' (by
       rw [← hix _ hxid, ← hix' _ hxid]; exact hv))
   -- their slots are of the two classes
-  have hcls : ∀ {y : TimeMetaId × GLawfulProtocolRule Sig × Node Sig} {c : Nat},
+  have hcls : ∀ {y : TimeMetaId × GLawfulProtocolRule Sig × SolvedForm.Node Sig} {c : Nat},
       (c, y.2.1, y.1, y.2.2) ∈ (leafView registry X cert).steps →
       classRep (slotClasses (readCtx X)) y.1.val = c := by
     intro y c hy
@@ -411,7 +414,7 @@ theorem SolvedLaid.node_node (h : SolvedLaid registry X cert)
   unfold freshGoals at hfg
   dsimp only at hfg
   generalize hG : List.flatMap _ (leafView registry X cert).distinctSteps = G at hfg
-  have hgen : ∀ {y : TimeMetaId × GLawfulProtocolRule Sig × Node Sig},
+  have hgen : ∀ {y : TimeMetaId × GLawfulProtocolRule Sig × SolvedForm.Node Sig},
       y ∈ (leafView registry X cert).distinctSteps → y.2.1 = TextbookAttacker.fr Sig →
       ((leafView registry X cert).res (y.2.2.inst GTermPattern.x_id), y.1) ∈ G := by
     intro y hy hy1
@@ -483,7 +486,7 @@ theorem SolvedLaid.freshUnique (h : SolvedLaid registry X cert) (hK : registry.t
   obtain ⟨lab', hlab', hx'⟩ := mem_freshOccs hb
   have hown := ownNamesOf_nodup (registry := registry) (layoutData registry X cert)
   -- a name of the attacker's own, against a node's and a dummy's
-  have own_node : ∀ (i n r : Nat) (e : Nat × GLawfulProtocolRule Sig × TimeMetaId × Node Sig)
+  have own_node : ∀ (i n r : Nat) (e : Nat × GLawfulProtocolRule Sig × TimeMetaId × SolvedForm.Node Sig)
       (lb : List (GAction Sig)), (ownNamesOf registry (layoutData registry X cert))[i]? = some n →
       r ∈ laidOrder X → (leafView registry X cert).steps.find? (·.1 == r) = some e →
       (labelsD registry (laidTrace registry X cert))[laidPos registry X cert r]? = some lb →
@@ -499,7 +502,7 @@ theorem SolvedLaid.freshUnique (h : SolvedLaid registry X cert) (hK : registry.t
     have := lt_dummyBase hp hpn
     omega
   -- a node's name against a dummy's
-  have node_dummy : ∀ (r : Nat) (e : Nat × GLawfulProtocolRule Sig × TimeMetaId × Node Sig)
+  have node_dummy : ∀ (r : Nat) (e : Nat × GLawfulProtocolRule Sig × TimeMetaId × SolvedForm.Node Sig)
       (r' : Nat), (leafView registry X cert).steps.find? (·.1 == r) = some e →
       e.2.1 = TextbookAttacker.fr Sig →
       registry.theory.normTerm ((e.2.2.2.inst GTermPattern.x_id).eval
@@ -542,4 +545,4 @@ theorem SolvedLaid.freshUnique (h : SolvedLaid registry X cert) (hK : registry.t
 
 end Fresh
 
-end Tamalean.Core.Refutation.SolvedForm
+end Tamalean.Metatheory.Refutation.SolvedForm

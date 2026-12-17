@@ -33,7 +33,7 @@ the checker over every trace, which has no criteria, needs them as much as the o
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -198,4 +198,4 @@ instance (priority := low) RegistryEvidence.ofChecks (registry : GRuleRegistry S
   frFromFresh_sound := GRuleRegistry.frFromFresh_of_B
   frOnlyFromFr_sound := GRuleRegistry.frOnlyFromFr_of_B
 
-end Tamalean.Core
+end Tamalean.Engine

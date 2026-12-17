@@ -1,12 +1,12 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.RedundancyPatterns
-public import Tamalean.Core.NonRedundant.Redundancy
-public import Tamalean.Core.Normalized.Origination
-public import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-public import Tamalean.Core.Normalized.NodeSound
-import Tamalean.Core.Proof.Checker.NodeEqSound
-import Tamalean.Core.Normalized.NodeNormalSound
+public import Tamalean.Metatheory.NonRedundant.Redundancy
+public import Tamalean.Metatheory.Normalized.Origination
+public import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+public import Tamalean.Metatheory.Normalized.NodeSound
+import Tamalean.Metatheory.Proof.Checker.NodeEqSound
+import Tamalean.Metatheory.Normalized.NodeNormalSound
 
 /-!
 # Forbidden patterns for the three criterion shapes
@@ -58,9 +58,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Refutation.Checker
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -68,6 +69,7 @@ variable {π : Nat → Nat → Option (Nat × Nat)}
   {NR : GDetailedTrace Sig → Prop}
 
 namespace ForbiddenPattern
+open Tamalean.Engine.ForbiddenPattern
 
 theorem mem_premisesIn {ctx : Ctx Sig} {j : TimeMetaId} {P : GFactPattern Sig}
     (h : P ∈ premisesIn (LeafView.of ctx) j) : ∃ n, Constraint.node j n ∈ ctx ∧ P ∈ n.premises := by
@@ -427,4 +429,4 @@ given the trace's validity gets it as part of the criteria. -/
 
 end ForbiddenPattern
 
-end Tamalean.Core
+end Tamalean.Metatheory

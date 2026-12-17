@@ -1,10 +1,10 @@
 module
 
-public import Tamalean.Core.Proof.Checker.RedundancyBuiltin
+public import Tamalean.Metatheory.Proof.Checker.RedundancyBuiltin
 public import Tamalean.Engine.Search.Reachable
 public import Tamalean.Engine.Normalized.RegistryEvidence
-import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
-import Tamalean.Core.Normalized.RegistrySound
+import Tamalean.Metatheory.Proof.Invariants.KnowledgeInvariantSound
+import Tamalean.Metatheory.Normalized.RegistrySound
 
 /-!
 # The facts about a registry the frontend builds, proved once
@@ -36,10 +36,9 @@ The frontend emits the split once per registry (`<registry>_split`), and these f
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
-
-open Tamalean.Core.KnowledgeInvariant
-
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace KnowledgeInvariant.ProtocolSplit
@@ -170,7 +169,7 @@ theorem _root_.Tamalean.Spec.GTermCondition.constructorOnly_of_onVariable
 
 /-- **Side conditions on variables apply no destructor**, on every registry:
 `GRuleRegistry.sidesOnVariablesB` gives `GRuleRegistry.sidesConstructorOnlyB`. -/
-theorem _root_.Tamalean.Core.GRuleRegistry.sidesConstructorOnlyB_of_sidesOnVariablesB
+theorem _root_.Tamalean.Engine.GRuleRegistry.sidesConstructorOnlyB_of_sidesOnVariablesB
     {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (h : registry.sidesOnVariablesB = true) :
     registry.sidesConstructorOnlyB = true :=
@@ -288,6 +287,13 @@ theorem kdDerivesB (hs : ProtocolSplit registry axioms ps thys unions) :
 
 end KnowledgeInvariant.ProtocolSplit
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-! ## The scope's facts -/
 
 /-- **The facts about a registry's rules that the completeness statements' scope asks**, the
@@ -336,6 +342,13 @@ theorem RegistryFacts.ofSplit {registry : GRuleRegistry Sig} [RegistryCarrier re
   actionsAlone := hs.attackerActionsAloneB
 
 /-! ## A transparent head's requirements -/
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **What is left of a transparent head's requirements on a split registry**
 (`TransparentHead.okB`), at a constructor `f` with its construction rule as the default attacker
@@ -405,6 +418,13 @@ theorem RegistryEvidence.ofSplit_eq_ofChecks {registry : GRuleRegistry Sig}
   subst hkd
   simp only [RegistryEvidence.ofSplit, RegistryEvidence.ofChecks, h1, h2, h3, h4, h5]
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **What the merges' evidence needs holds of every split registry** (`MergeFacts`): the
 attacker's rules derive the knowledge they log or conclude alone, and protocol rules log no `KU`
 and conclude no `KD`. -/
@@ -414,4 +434,4 @@ theorem MergeFacts.ofSplit {registry : GRuleRegistry Sig} [RegistryCarrier regis
     MergeFacts registry :=
   ⟨hs.kuLogDerivesB, hs.kdDerivesB⟩
 
-end Tamalean.Core
+end Tamalean.Metatheory

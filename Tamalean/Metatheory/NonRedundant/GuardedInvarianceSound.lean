@@ -1,8 +1,8 @@
 module
 
 public import Tamalean.Engine.NonRedundant.GuardedInvariance
-import Tamalean.Core.Normalized.FormulaInstSound
-public import Tamalean.Core.Normalized.TraceFormula
+import Tamalean.Metatheory.Normalized.FormulaInstSound
+public import Tamalean.Metatheory.Normalized.TraceFormula
 
 /-!
 # Guarded formulas cannot see `KU` actions or silent steps: the proofs
@@ -29,7 +29,8 @@ Tamarin's induction reads (`Prefixes.lean`).
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -43,6 +44,7 @@ def GDetailedTrace.kuFreeLabels (dt : GDetailedTrace Sig) : List (ActionLabel Si
 /-! ## Positions in order: ranks in a filtered list -/
 
 namespace GuardedInvariance
+open Tamalean.Engine.GuardedInvariance
 
 variable {α : Type _} (p : α → Bool)
 
@@ -112,7 +114,7 @@ theorem exists_rank_eq : ∀ {l : List α} {m : Nat}, m < (l.filter p).length �
 
 end GuardedInvariance
 
-open GuardedInvariance
+open Tamalean.Metatheory.GuardedInvariance Tamalean.Engine.GuardedInvariance
 
 /-! ## Tamarin's `remainingUnguarded` is sound -/
 
@@ -287,13 +289,13 @@ end GDetailedTrace
 
 /-! ## Formulas without `KU` atoms -/
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
-open GuardedInvariance
+open Tamalean.Metatheory.GuardedInvariance Tamalean.Engine.GuardedInvariance
 
 /-- An evaluated action pattern is a `KU` action exactly when the pattern is one. -/
 @[simp] theorem GActionPattern.evalT_isKU (T : GTheory Sig) (A : GActionPattern Sig)
@@ -316,10 +318,10 @@ theorem TraceFormula.kuFree_toNNF {φ : TraceFormula Sig} (h : φ.mentionsKU = f
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
-
+namespace Tamalean.Engine
+open Tamalean.Metatheory
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
-open GuardedInvariance
+open Tamalean.Metatheory.GuardedInvariance Tamalean.Engine.GuardedInvariance
 
 namespace NNFFormula
 
@@ -758,13 +760,13 @@ theorem evalT_congr_kuFreeLabels {dt' : GDetailedTrace Sig}
 
 end NNFFormula
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
-open GuardedInvariance
+open Tamalean.Metatheory.GuardedInvariance Tamalean.Engine.GuardedInvariance
 
 /-- **Tamarin's Lemma 19** (CSF'12, extended version, Lemma 19): a bridgeable formula has the
 same value on any two traces with the same labels once `KU` actions and silent steps are

@@ -35,7 +35,7 @@ well-formed schemas and never match anything.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 -- The specification does not decide the equality of facts and actions; the engine does.
 deriving instance DecidableEq for GFact
@@ -45,11 +45,11 @@ deriving instance DecidableEq for GAction
 -- Facts
 -- ============================================================================
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Engine
 
 namespace GFact
 

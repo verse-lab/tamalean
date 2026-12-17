@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Examples.Minimal.ExampleTraces
 public import Tamalean.Engine.Tactics.LeafAutomation
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Tactics.LeafAutomation
 
 /-!
@@ -31,7 +31,8 @@ with its rules for the nodes, each of the following is decided by the kernel:
 
 @[expose] public section
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
 open Tamalean.Examples.Minimal.Pattern
 open Tamalean.Spec
@@ -145,7 +146,7 @@ the trace (`Leaf.nodeAt_lt`), so a node after the last position is arithmetic. -
 example (dt : GDetailedTrace S) :
     CtxRealized registry dt [.last ⟨5⟩, .node ⟨1⟩ send, Constraint.ltIdx ⟨5⟩ ⟨1⟩] → False := by
   realize
-  have := Tamalean.Core.Refutation.Leaf.nodeAt_lt h1
+  have := Tamalean.Metatheory.Refutation.Leaf.nodeAt_lt h1
   omega
 
 end Tamalean.Test.Checker.Last

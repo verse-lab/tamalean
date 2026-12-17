@@ -49,9 +49,9 @@ lists, which a kernel evaluation reads as a literal term.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Witness
+namespace Tamalean.Engine.Witness
 
-open Tamalean.Core TraceEval Tamalean.Core.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.TraceEval Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -146,11 +146,11 @@ def pathB (registry : GRuleRegistry Sig) [RegistryCarrier registry] (w : List (S
               | none => false
         | _ => false
 
-end Tamalean.Core.Witness
+end Tamalean.Engine.Witness
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core Tamalean.Core.Witness
+open Tamalean.Engine Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -175,11 +175,11 @@ def Constraint.holdsB (registry : GRuleRegistry Sig) [RegistryCarrier registry]
         registry.theory.acCanon (p.eval fun x => registry.theory.normTerm (tv x)))
   | .last s => decide (iv s + 1 = (labelsD registry w).length)
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker
 
-namespace Tamalean.Core.Witness
+namespace Tamalean.Engine.Witness
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -218,4 +218,4 @@ def Realization.iv (r : Realization Sig) : TimeValuation :=
 def Realization.π (r : Realization Sig) : Nat → Nat → Option (Nat × Nat) :=
   fun j l => (r.providers.find? (·.1 == (j, l))).map (·.2)
 
-end Tamalean.Core.Witness
+end Tamalean.Engine.Witness

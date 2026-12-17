@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Core.Proof.Checker.RedundancyNormal
-public import Tamalean.Core.Proof.Checker.RedundancyFreshSound
-public import Tamalean.Core.NonRedundant.Known
-import Tamalean.Core.Proof.Sources.Deduction
+public import Tamalean.Metatheory.Proof.Checker.RedundancyNormal
+public import Tamalean.Metatheory.Proof.Checker.RedundancyFreshSound
+public import Tamalean.Metatheory.NonRedundant.Known
+import Tamalean.Metatheory.Proof.Sources.Deduction
 
 /-!
 # Normal deduction at a theory's symbols: the criterion, and what a theory supplies
@@ -57,11 +57,13 @@ patterns, in `RedundancyDeductionCriteria.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
-open Tamalean.Core.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff
-  kuConcludedIn_iff kdConcludedIn_iff destruction? readsKD coverRule? walkFuel)
+open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+  Tamalean.Engine.StandardRegistry
+open Tamalean.Metatheory.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff kuConcludedIn_iff kdConcludedIn_iff readsKD coverRule? walkFuel)
+open Tamalean.Engine.DeconstructionFirst (destruction?)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -726,21 +728,21 @@ theorem DerivedOnce.appendNew {acc : GDetailedTrace Sig} (h : DerivedOnce acc)
   | nil => exact h
   | append_singleton blk st ih =>
       rw [appendNew_snoc]
-      by_cases hr : rederives (Tamalean.Core.appendNew acc blk) st = true
+      by_cases hr : rederives (Tamalean.Metatheory.appendNew acc blk) st = true
       · rw [ite_eq_left hr]; exact ih
       · rw [ite_eq_right hr]
         simp only [rederives, Bool.or_eq_true, not_or, Bool.not_eq_true] at hr
         have key : ∀ P : GFact Sig → Bool,
-            mergeRedundant P (Tamalean.Core.appendNew acc blk) st = false →
-            MergedBy P (Tamalean.Core.appendNew acc blk) →
-            MergedBy P (Tamalean.Core.appendNew acc blk ++ [st]) := by
+            mergeRedundant P (Tamalean.Metatheory.appendNew acc blk) st = false →
+            MergedBy P (Tamalean.Metatheory.appendNew acc blk) →
+            MergedBy P (Tamalean.Metatheory.appendNew acc blk ++ [st]) := by
           intro P hP hm
           unfold MergedBy PairwiseOrdered
           rw [List.pairwise_append]
           refine ⟨hm, by simp, fun a ha b hb f hf hPf hd hfa => ?_⟩
           rw [List.mem_singleton] at hb
           subst hb
-          have : mergeRedundant P (Tamalean.Core.appendNew acc blk) b = true := by
+          have : mergeRedundant P (Tamalean.Metatheory.appendNew acc blk) b = true := by
             simp only [mergeRedundant, decide_eq_true_eq]
             exact ⟨f, hf, hPf, hd, a, ha, hfa⟩
           rw [hP] at this
@@ -945,6 +947,7 @@ structure TheoryClosure (registry : GRuleRegistry Sig) [RegistryCarrier registry
       Known t' (registry.theory.normTerm (.func g args))
 
 namespace NormalDeduction
+open Tamalean.Engine.NormalDeduction
 
 /-- **The walk down a destruction's carrier is closed**, from the `KD` premise `p` of a
 destruction with `KU` premises `keys` and conclusion `KD ρ`: `p` is an application of an
@@ -1107,7 +1110,7 @@ structure Requirements (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   onLayer : ∀ (g : Sig.FunSym) (args : List Sig.GTerm), deduction.inT g = true →
     args.length = Sig.funArity g → (∀ a ∈ args, registry.theory.normTerm a = a) →
     deduction.normalApp g args = true →
-    Tamalean.Core.onLayer deduction.inT (registry.theory.normTerm (.func g args)) = true
+    Tamalean.Engine.onLayer deduction.inT (registry.theory.normTerm (.func g args)) = true
   closure : TheoryClosure registry deduction
   commutative : ∀ g ∈ registry.theory.commutative, deduction.inT g = true →
     ∀ t keys, deduction.admits g 1 t keys = false
@@ -1183,4 +1186,4 @@ end Requirements
 
 end NormalDeduction
 
-end Tamalean.Core
+end Tamalean.Metatheory

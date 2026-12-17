@@ -1,19 +1,19 @@
 module
 
-import Tamalean.Core
+import Tamalean.Metatheory
 import Tamalean.Engine.Tactics.RefutationInteractive
 import Tamalean.Test.Spthy.MinimalSpthy
 import Tamalean.Examples.DH.Types
 import Tamalean.Test.Frontend.DHModel
 import Tamalean.Examples.Xor.Secrecy
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Test.Spthy.MinimalSpthy
 meta import Tamalean.Examples.DH.Types
 meta import Tamalean.Test.Frontend.DHModel
 meta import Tamalean.Examples.Xor.Secrecy
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Tamarin's smart ranking, step by step against Tamarin's proofs
@@ -101,7 +101,8 @@ case, is no open goal, as Tamarin's rule modulo AC names such an application by 
 variable until it splits the rule's variants; none of the eight plans changes.
 -/
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 open Tamalean.Spec
 
 namespace Tamalean.Test.Search.TamarinRanking

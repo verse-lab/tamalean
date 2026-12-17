@@ -53,8 +53,9 @@ command stopped at the default `maxHeartbeats`.
 
 @[expose] public section
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-  Tamalean.Core.Refutation.Search
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+  Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
 open Tamalean.Spec
 
 namespace Tamalean.Test.Sources.RefinedEntryNonRedundant
@@ -366,7 +367,7 @@ error: source_table: `typesNR` holds on the traces the criteria keep, and this t
 -/
 #guard_msgs in
 run_cmd do
-  Tamalean.Core.Refutation.Interactive.sourceTableCore (some `everyTrace) (some (← `(registry)))
+  Tamalean.Engine.Refutation.Interactive.sourceTableCore (some `everyTrace) (some (← `(registry)))
     true (goals? := some (← `(goals))) (theorems := #[Lean.mkIdent `typesNR])
 
 /-! ## `nonce_secrecy` -/

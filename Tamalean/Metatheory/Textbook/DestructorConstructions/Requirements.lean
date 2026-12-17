@@ -1,11 +1,11 @@
 module
 
-public import Tamalean.Core.Textbook.DestructorConstructions.Swap
-import Tamalean.Core.Textbook.DestructorConstructions.Registry
-public import Tamalean.Core.NonRedundant.DeconstructionFirst
-public import Tamalean.Core.Theory.DestructorLayerSound
-public import Tamalean.Core.Normalized.ConstructorLaws
-import Tamalean.Core.Theory.DestructorMatchSound
+public import Tamalean.Metatheory.Textbook.DestructorConstructions.Swap
+import Tamalean.Metatheory.Textbook.DestructorConstructions.Registry
+public import Tamalean.Metatheory.NonRedundant.DeconstructionFirst
+public import Tamalean.Metatheory.Theory.DestructorLayerSound
+public import Tamalean.Metatheory.Normalized.ConstructorLaws
+import Tamalean.Metatheory.Theory.DestructorMatchSound
 
 /-!
 # What the bridge to the split attacker with destructor constructions needs of a model
@@ -58,8 +58,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Normalization
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 section Avoid
 variable {TSig : GTermSignature} [Destructors TSig]
@@ -102,9 +102,10 @@ theorem GTermPattern.avoidsHeads_func {bad : TSig.FunSym → Bool} {f : TSig.Fun
 end Avoid
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 section Avoid
 
@@ -134,6 +135,13 @@ theorem patAvoids_of_patConstructor {isOp hasRule heads : TSig.FunSym → Bool}
           · rw [h'] at h; simp at h
 
 end Avoid
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem GroundRules.hasRule_eq_groundHead (G : GroundRules Sig.toGTermSignature) :
     G.hasRule = groundHead G.rules := by
@@ -180,6 +188,13 @@ def GTheory.NoCancel (T : GTheory Sig) : Prop :=
   ∃ (Th : Sig.FunSym → Bool) (G : List (GRewriteRule Sig.toGTermSignature)),
     T.SwapLaw Th G ∧ T.TheoryRoots Th ∧ ∀ f, Th f = true → T.argwise f = false
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **The destructor layer at a destructor head**, on arguments canonical for the base: the
 application itself, or the instance of an equation's right-hand side whose left-hand side the
 arguments match. -/
@@ -203,6 +218,13 @@ theorem destrTop_cases (R : RTheory Sig.toGTermSignature) (D : DestructorRules S
           right
           exact ⟨r, hrm, hhead, DBind.toVal σ,
             (dmatchList_sound hm σ (DBind.Extends.refl σ)).symm, destrTop_of_match R D hr hm⟩
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The carrier the frontend builds for a model without an equational builtin or ground
 equations** reads its destructor equations, and has no equation at constructors. -/
@@ -405,9 +427,16 @@ theorem GTheory.destructorNormal_withDestructors (R : RTheory Sig.toGTermSignatu
     (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).DestructorNormal D :=
   ⟨GTheory.dest_withDestructors R D hc hd hRd, hlaw⟩
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 namespace DestructorConstructions
 
-open DeconstructionFirst
+open Tamalean.Metatheory.DeconstructionFirst Tamalean.Engine.DeconstructionFirst
 
 /-! ## The requirements -/
 
@@ -692,7 +721,7 @@ theorem walkClosed_func {rules : List (GLawfulProtocolRule Sig)} {ρ p : Sig.GTe
 
 /-- **At an argument-wise constructor, a renaming goes down through the application**, at normal
 arguments. -/
-theorem _root_.Tamalean.Core.NormalRenaming.ren_argwise {T : GTheory Sig} (R : NormalRenaming T) {g : Sig.FunSym}
+theorem _root_.Tamalean.Metatheory.NormalRenaming.ren_argwise {T : GTheory Sig} (R : NormalRenaming T) {g : Sig.FunSym}
     (hg : Sig.isDestructor g = false) (hw : T.argwise g = true) {xs : List Sig.GTerm}
     (hxs : ∀ x ∈ xs, T.normTerm x = x) : R.ren (.func g xs) = .func g (xs.map R.ren) := by
   have hfunc := R.func g hg xs hxs
@@ -901,7 +930,7 @@ theorem walk (hr : Requirements registry) (hc : registry.theory.SwapLaw Th G)
 
 end DestructorConstructions
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 -- Dot notation on a pattern whose type reads as the general one (a constructor
 -- applied, a match) finds these definitions there too.

@@ -1,11 +1,11 @@
 module
 
-public import Tamalean.Core.Proof.Sources.SourceCasesSound
-public import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
-public import Tamalean.Core.NonRedundant.RestrictedReuse
-public import Tamalean.Core.Textbook.Layers
-public import Tamalean.Core.Search.SeedSound
-import Tamalean.Core.Normalized.FormulaInstSound
+public import Tamalean.Metatheory.Proof.Sources.SourceCasesSound
+public import Tamalean.Metatheory.Proof.Checker.LeafPlanCheckerSound
+public import Tamalean.Metatheory.NonRedundant.RestrictedReuse
+public import Tamalean.Metatheory.Textbook.Layers
+public import Tamalean.Metatheory.Search.SeedSound
+import Tamalean.Metatheory.Normalized.FormulaInstSound
 
 /-!
 # Source tables refined by lemmas under restrictions
@@ -42,11 +42,18 @@ the table.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The traces -/
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The restrictions `Rs` hold on the trace `dt`**: every formula of `Rs`, a closed trace
 formula, is true of it. -/
@@ -60,6 +67,12 @@ theorem GRuleRegistry.RestrictionsHold.mono {registry : GRuleRegistry Sig}
     (hin : TraceFormula.restrictionsIn Rs Rs' = true) (h : registry.RestrictionsHold Rs' dt) :
     registry.RestrictionsHold Rs dt :=
   fun r hr => h r (TraceFormula.mem_of_restrictionsIn hin r hr)
+
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The traces the criteria `R` keep on which the restrictions `Rs` hold**: the set a source
 table refined by lemmas under `Rs` is certified over. -/
@@ -84,6 +97,12 @@ theorem RedundancyCriteria.NonRedundantUnder.of {registry : GRuleRegistry Sig}
   ⟨hn, hr.mono hin⟩
 
 /-! ## The lemmas that refine such a table -/
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace ReusableLemma
 
@@ -183,9 +202,16 @@ theorem ofHoldsNonRedundantUnder_holdsOnUnder {R : RedundancyCriteria registry}
 
 end ReusableLemma
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-! ## The table as graph sources -/
 
 namespace Refutation.Checker
+open Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
 /-- **The graph sources of a registry under restrictions**, certified over the traces its criteria
 keep on which the restrictions hold (`CertifiedGraphSourcesOn` for
@@ -197,6 +223,15 @@ class DefaultGraphSourcesUnderRestrictions (registry : GRuleRegistry Sig)
     [RegistryCarrier registry] where
   restrictions : List (TraceFormula Sig)
   sources : List (GraphSource Sig)
+
+end Refutation.Checker
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+namespace Refutation.Checker
+open Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
 
 /-- **A table certified over the traces the criteria keep on which the restrictions `Rs` hold is
 certified as graph sources over them** (`SourceEntry.graphExtendsOnOn`). -/
@@ -233,10 +268,16 @@ theorem GraphSource.extendsOn_under {registry : GRuleRegistry Sig} [RegistryCarr
   fun g hg => GraphSource.ExtendsOn.weaken (h g hg) fun _ hn => hn.1
 
 end Refutation.Checker
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## A goal under restrictions, with them on its trace -/
 
 namespace Refutation.Seed
+open Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Seed
 
 /-- **A refutation of the seed, on traces where the restrictions hold, proves a closed lemma
 under them** over the traces the criteria `R` keep: how `certify` enters a goal under
@@ -259,4 +300,4 @@ theorem holdsNonRedundant_restricted_of_seedOf {registry : GRuleRegistry Sig}
 
 end Refutation.Seed
 
-end Tamalean.Core
+end Tamalean.Metatheory

@@ -38,9 +38,9 @@ are in `InductionStepSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Induction
+namespace Tamalean.Engine.Refutation.Induction
 
-open Tamalean.Core Refutation.Checker Refutation.Seed
+open Tamalean.Engine Tamalean.Engine.Refutation.Checker Tamalean.Engine.Refutation.Seed
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -190,4 +190,4 @@ def hypothesisFormulas (n : Nat) (ctx : Ctx Sig) : List (NNFFormula Sig) :=
     | .formula φ => some φ
     | _ => none
 
-end Tamalean.Core.Refutation.Induction
+end Tamalean.Engine.Refutation.Induction

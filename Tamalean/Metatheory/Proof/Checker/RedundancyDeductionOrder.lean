@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core.Proof.Checker.RedundancyDeductionCriteria
-public import Tamalean.Core.Proof.Constraints.ImpossibleChainSound
-public import Tamalean.Core.Proof.Checker.ProductSplit
+public import Tamalean.Metatheory.Proof.Checker.RedundancyDeductionCriteria
+public import Tamalean.Metatheory.Proof.Constraints.ImpossibleChainSound
+public import Tamalean.Metatheory.Proof.Checker.ProductSplit
 
 /-!
 # Deconstruction before construction with normal deduction: the elimination
@@ -76,12 +76,13 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
-open Tamalean.Core.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff
-  kuConcludedIn_iff kdConcludedIn_iff destruction? destruction?_spec readsKD readsKD_of_mem
-  concludesKU concludesKD walkFuel KUShape kuArg? kdArg? kuArg?_eq_some kdArg?_eq_some)
+open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+  Tamalean.Engine.StandardRegistry
+open Tamalean.Metatheory.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff kuConcludedIn_iff kdConcludedIn_iff destruction?_spec readsKD readsKD_of_mem concludesKU walkFuel KUShape kuArg?_eq_some kdArg?_eq_some)
+open Tamalean.Engine.DeconstructionFirst (destruction? concludesKD kuArg? kdArg?)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -216,7 +217,7 @@ theorem Kept.snoc_outside (hs : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.f
   h.snoc hout.normal (fun a _ => (hout.single hs a).2) hp hc hkd hfr
 
 /-- A step outside the theory is no deconstruction at a symbol of `single`. -/
-theorem _root_.Tamalean.Core.OutsideTheory.not_single (hs : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g)
+theorem _root_.Tamalean.Metatheory.OutsideTheory.not_single (hs : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g)
     {st : GStep Sig} (hout : OutsideTheory D st) : ¬ IsSingle D st := by
   rintro ⟨g, hg, hr⟩
   exact hout.2 g 0 (hs g hg).1 (hs g hg).2 hr
@@ -495,7 +496,7 @@ end
 end Derive
 
 /-- A step of pairing's derivation is no deconstruction at the second argument of a symbol. -/
-theorem _root_.Tamalean.Core.DerivedStep.firstArgument {st : GStep Sig}
+theorem _root_.Tamalean.Metatheory.DerivedStep.firstArgument {st : GStep Sig}
     (hd : DerivedStep registry heads st) (syms : List Sig.FunSym) :
     CommutativeDeconstruction.FirstArgument syms st := by
   intro f _ hr
@@ -2070,4 +2071,4 @@ theorem Builtin.freshOrderEvidence_sound (registry : GRuleRegistry Sig) [Registr
     (fun g hg => (h.constructionNormal_sound g hg).weaken hn)
     (fun g hg => (h.constructionNormalAC_sound g hg).weaken hn)
 
-end Tamalean.Core
+end Tamalean.Metatheory

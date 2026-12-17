@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Theories.Xor.DeductionOrder
-import Tamalean.Theories.Xor.Composable
-import Tamalean.Core.Theory.BagCountSound
+public import Tamalean.Metatheory.Theories.Xor.DeductionOrder
+import Tamalean.Metatheory.Theories.Xor.Composable
+import Tamalean.Metatheory.Theory.BagCountSound
 
 /-!
 # Fresh names under xor
@@ -31,9 +31,11 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.Xor
+namespace Tamalean.Metatheory.Theories.Xor
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.Xor
 
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Sorted
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -286,4 +288,4 @@ def freshOrder (F : FreshNames.Construction registry) :
 
 end DeductionRequirements
 
-end Tamalean.Theories.Xor
+end Tamalean.Metatheory.Theories.Xor

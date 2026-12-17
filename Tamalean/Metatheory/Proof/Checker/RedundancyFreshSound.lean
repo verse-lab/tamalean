@@ -1,8 +1,8 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.RedundancyFresh
-public import Tamalean.Core.Proof.Checker.RedundancyPairingSound
-public import Tamalean.Core.Normalized.Constructible
+public import Tamalean.Metatheory.Proof.Checker.RedundancyPairingSound
+public import Tamalean.Metatheory.Normalized.Constructible
 
 /-!
 # Fresh names: the proofs
@@ -22,8 +22,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Tamalean.Core.KnowledgeInvariant
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {TSig : GTermSignature}
   [Destructors TSig]
 
@@ -56,9 +56,10 @@ theorem GTermPattern.freshFree_eval {tv : TermValuation TSig} :
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Tamalean.Core.KnowledgeInvariant
+open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {TSig : GTermSignature}
   [Destructors TSig]
 
@@ -310,7 +311,7 @@ theorem kdClosed_spec {argwise : Sig.FunSym → Bool} {r : GProtocolRule Sig}
 
 end FreshNames
 
-open FreshNames
+open Tamalean.Metatheory.FreshNames
 
 /-! ## The construction of `KU t` from public names -/
 
@@ -1024,4 +1025,4 @@ laws, `laws`). -/
 
 end Pattern
 
-end Tamalean.Core
+end Tamalean.Metatheory

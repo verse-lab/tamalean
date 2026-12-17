@@ -1,11 +1,11 @@
 module
 
 public import Tamalean.Examples.DH.Modulo
-public import Tamalean.Core.Proof.Matching.Determinacy
+public import Tamalean.Metatheory.Proof.Matching.Determinacy
 meta import Tamalean.Examples.DH.Modulo
-meta import Tamalean.Core.Proof.Matching.Determinacy
-import Tamalean.Theories
-meta import Tamalean.Theories
+meta import Tamalean.Metatheory.Proof.Matching.Determinacy
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Normalizing the trace: what it buys, and what it does not
@@ -79,7 +79,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Theories.DHObstacles
 
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Examples.DH Tamalean.Examples.DH.Dh
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization Tamalean.Examples.DH Tamalean.Examples.DH.Dh
 
 /-- **The property normalizing the trace is after, proved.**  On normalized terms, syntactic
 equality *is* equality modulo all of `dh.spthy`'s equations — so a checker that only ever

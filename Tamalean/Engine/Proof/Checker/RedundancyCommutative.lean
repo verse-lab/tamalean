@@ -45,7 +45,7 @@ The proofs about these definitions are in `RedundancyCommutativeSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {Sig : GProtocolSignature}
 
@@ -58,4 +58,4 @@ argument of one of the symbols `syms`. -/
 
 end CommutativeDeconstruction
 
-end Tamalean.Core
+end Tamalean.Engine

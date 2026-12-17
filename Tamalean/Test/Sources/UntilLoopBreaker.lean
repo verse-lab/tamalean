@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Engine.Tactics.RefutationInteractive
 public import Tamalean.Engine.Search.SourceUnfold
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Engine.Search.SourceUnfold
 
@@ -35,8 +35,9 @@ On `two_producers.spthy`, the premise `St(k, x)` of the sending step has two pro
 
 namespace Tamalean.Test.Sources.UntilLoopBreaker
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-  Tamalean.Core.Refutation.Search
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+  Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
 open Tamalean.Spec
 
 -- the frontend's tables of these models, and their premise tables, until the loop breakers, the

@@ -1,15 +1,15 @@
 module
 
-public import Tamalean.Core.Search.EquationMoves
-public import Tamalean.Core.Theory.DestructorLayerSound
-import Tamalean.Core.Proof.Constraints.ExpandSound
-import Tamalean.Core.Proof.Checker.DefVariantsSound
-import Tamalean.Core.Search.FormulaMoves
-import Tamalean.Core.Search.AttackerMoves
-import Tamalean.Core.Proof.Matching.UnifySound
-import Tamalean.Core.Search.OccursStops
-import Tamalean.Core.Search.Invariant.Unifiers
-import Tamalean.Core.Proof.Constraints.AtomPartitionSound
+public import Tamalean.Metatheory.Search.EquationMoves
+public import Tamalean.Metatheory.Theory.DestructorLayerSound
+import Tamalean.Metatheory.Proof.Constraints.ExpandSound
+import Tamalean.Metatheory.Proof.Checker.DefVariantsSound
+import Tamalean.Metatheory.Search.FormulaMoves
+import Tamalean.Metatheory.Search.AttackerMoves
+import Tamalean.Metatheory.Proof.Matching.UnifySound
+import Tamalean.Metatheory.Search.OccursStops
+import Tamalean.Metatheory.Search.Invariant.Unifiers
+import Tamalean.Metatheory.Proof.Constraints.AtomPartitionSound
 
 /-!
 # Progress at the heads of ground equations
@@ -63,10 +63,14 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.SolvedForm FormulaMoves AttackerMoves
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm
+  Tamalean.Metatheory.Refutation.Search.FormulaMoves
+  Tamalean.Metatheory.Refutation.Search.AttackerMoves
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -1661,4 +1665,4 @@ theorem groundEquation_of_noMove {registry : GRuleRegistry Sig} [RegistryCarrier
         · rfl
         · exact absurd ⟨f, as, h, hf⟩ hB)
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

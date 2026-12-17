@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core.Proof.Constraints.GroupConflictSound
-import Tamalean.Core.Normalized.NodeNormalSound
+public import Tamalean.Metatheory.Proof.Constraints.GroupConflictSound
+import Tamalean.Metatheory.Normalized.NodeNormalSound
 import Tamalean.Engine.Proof.Matching.MatchSound
 
 /-!
@@ -37,9 +37,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -299,4 +300,4 @@ theorem irreducibleClash_sound (registry : GRuleRegistry Sig) [RegistryCarrier r
       rw [List.map_map]
       exact List.map_congr_left fun a _ => normTerm_eval_normPat registry.theory a tv
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

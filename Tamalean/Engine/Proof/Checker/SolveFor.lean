@@ -43,9 +43,9 @@ The proofs about these definitions are in `SolveForSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -70,4 +70,4 @@ def checkSolveForReduction (registry : GRuleRegistry Sig) [RegistryCarrier regis
       (ctx.filter (fun c => !isEquationOf l r c))]
   else none
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

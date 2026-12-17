@@ -1,9 +1,9 @@
 module
 
-import Tamalean.Core.Search.Invariant.GuardedUniversals
-public import Tamalean.Core.Search.Invariant.Shape
-public import Tamalean.Core.Search.Invariant.RenameSim
-import Tamalean.Core.Search.Invariant.InstanceSim
+import Tamalean.Metatheory.Search.Invariant.GuardedUniversals
+public import Tamalean.Metatheory.Search.Invariant.Shape
+public import Tamalean.Metatheory.Search.Invariant.RenameSim
+import Tamalean.Metatheory.Search.Invariant.InstanceSim
 
 /-!
 # Every binder of a context the checker reaches occurs in its body
@@ -38,9 +38,11 @@ The invariant is one of the framework's, an invariant of formulas (`bindersInv`,
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -257,4 +259,4 @@ theorem binders_rewrites (registry : GRuleRegistry Sig) [RegistryCarrier registr
     (bindersInv (Sig := Sig)).RewritesWhere registry (shapeInv ShapeTest.scope) :=
   LocalInv.ofFormulas_rewritesWhere registry (fun hcf h => (bindersOccur_subst hcf).trans h)
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

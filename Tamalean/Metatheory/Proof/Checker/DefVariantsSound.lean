@@ -1,11 +1,11 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.DefVariants
-import Tamalean.Core.Proof.Checker.SolveForSound
-public import Tamalean.Core.Proof.Constraints.Extending
-import Tamalean.Core.Proof.Constraints.IrreducibleSound
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import Tamalean.Core.Proof.Matching.UnifySound
+import Tamalean.Metatheory.Proof.Checker.SolveForSound
+public import Tamalean.Metatheory.Proof.Constraints.Extending
+import Tamalean.Metatheory.Proof.Constraints.IrreducibleSound
+import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+import Tamalean.Metatheory.Proof.Matching.UnifySound
 
 /-!
 # The variants of a term whose normal form a constraint asks for: the proofs
@@ -33,9 +33,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
@@ -304,4 +305,4 @@ theorem checkSortVariantsReduction_sound (registry : GRuleRegistry Sig) [Registr
     ∃ d ∈ cases, CtxRealized registry dt d.2 :=
   realized_of_caseExtends hπ (sortVariants_extends registry hnext hred henv)
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

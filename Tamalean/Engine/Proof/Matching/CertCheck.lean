@@ -23,7 +23,7 @@ The proofs about these definitions are in `CertCheckSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -94,11 +94,11 @@ def GRuleRegistry.groundedCert (registry : GRuleRegistry Sig) [RegistryCarrier r
 `argwise`; metavariables and atoms pass.  `concreteNormal` adds the atom side, decided on the
 carrier. -/
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace GTermPattern
@@ -206,7 +206,7 @@ end GAction
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -245,4 +245,4 @@ def certFactGate (registry : GRuleRegistry Sig) [RegistryCarrier registry] (F : 
     || (F.argwiseNormal registry.theory.normTerm argwise
           && registry.conclusionsArgwiseNormal argwise F)
 
-end Tamalean.Core
+end Tamalean.Engine

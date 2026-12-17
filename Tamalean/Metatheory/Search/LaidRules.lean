@@ -1,18 +1,18 @@
 module
 
-public import Tamalean.Core.Theory.NamesKept
-public import Tamalean.Core.Normalized.Constructible
-public import Tamalean.Core.Search.RealizationSound
-import Tamalean.Core.Search.LaidFresh
-public import Tamalean.Core.Search.Invariant.NodesOfRegistry
-public import Tamalean.Core.Search.FormulasHold
-public import Tamalean.Core.Search.Invariant.SidesRecorded
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import Tamalean.Core.Search.GoalReader
-import Tamalean.Core.Search.GuardsMatch
-import Tamalean.Core.Search.Invariant.Shape
-import Tamalean.Core.Search.LaidReplay
-import Tamalean.Core.Search.SteplessSupplied
+public import Tamalean.Metatheory.Theory.NamesKept
+public import Tamalean.Metatheory.Normalized.Constructible
+public import Tamalean.Metatheory.Search.RealizationSound
+import Tamalean.Metatheory.Search.LaidFresh
+public import Tamalean.Metatheory.Search.Invariant.NodesOfRegistry
+public import Tamalean.Metatheory.Search.FormulasHold
+public import Tamalean.Metatheory.Search.Invariant.SidesRecorded
+import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+import Tamalean.Metatheory.Search.GoalReader
+import Tamalean.Metatheory.Search.GuardsMatch
+import Tamalean.Metatheory.Search.Invariant.Shape
+import Tamalean.Metatheory.Search.LaidReplay
+import Tamalean.Metatheory.Search.SteplessSupplied
 
 /-!
 # The steps of the trace read off a leaf are of rules of the registry
@@ -37,10 +37,13 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.SolvedForm
+namespace Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.SolvedForm
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -83,10 +86,10 @@ theorem getD_find?_of_mem {α : Type} {L : List α} {p : α → Bool} {d x : α}
 and no copy's step generates it. -/
 theorem logsB_loggingStep_kuStep {copies : List (StepD Sig)} {taken : List Sig.GTerm}
     {t : Sig.GTerm} (ht : taken.contains t = false)
-    (hlog : logsB registry (kuStep registry t) (.KU t) = true) :
+    (hlog : logsB registry (SolvedForm.kuStep registry t) (.KU t) = true) :
     logsB registry (loggingStep registry copies taken (.KU t)) (.KU t) = true := by
   unfold loggingStep
-  refine getD_find?_of_mem (p := (logsB registry · (.KU t))) (x := kuStep registry t) ?_ hlog
+  refine getD_find?_of_mem (p := (logsB registry · (.KU t))) (x := SolvedForm.kuStep registry t) ?_ hlog
   have ht' : t ∉ taken := by simpa using ht
   simp [ht']
 
@@ -99,34 +102,34 @@ theorem logsB_kuStep (hatt : AttackerRulesIn registry) (hnames : registry.nameRu
     (ht : (∃ c, t = .const c) ∨ (∃ n, t = .fresh n) ∨
       ∃ f args, t = .func f args ∧ Sig.isDestructor f = false ∧
         args.length = Sig.funArity f ∧ registry.theory.normTerm (.func f args) = .func f args) :
-    logsB registry (kuStep registry t) (.KU t) = true := by
+    logsB registry (SolvedForm.kuStep registry t) (.KU t) = true := by
   obtain ⟨hpub, hgen⟩ : AttackerRules.pub Sig ∈ registry.rules ∧
       AttackerRules.genFresh Sig ∈ registry.rules := by
     simpa [GRuleRegistry.nameRulesB] using hnames
   obtain ⟨hfr, hco⟩ := registry.theory.atomsFixed
   rcases ht with ⟨c, rfl⟩ | ⟨n, rfl⟩ | ⟨f, args, rfl, hf, hlen, hnorm⟩
   · obtain ⟨R, hR⟩ := Option.isSome_iff_exists.mp
-      (show (registry.rules[(kuStep registry (.const c)).rule]?).isSome = true from
+      (show (registry.rules[(SolvedForm.kuStep registry (.const c)).rule]?).isSome = true from
         ruleIndex_isSome hpub (by simp))
     have hRp : R = AttackerRules.pub Sig := by simpa using ruleIndex_spec hR
     subst hRp
     unfold logsB
     rw [hR]
     have hact : (AttackerRules.pub Sig).rule.actions = [.KU GTermPattern.x] := rfl
-    simp [stepView, hact, kuStep, GActionPattern.evalT, GAction.eval,
+    simp [stepView, hact, SolvedForm.kuStep, GActionPattern.evalT, GAction.eval,
       registry.theory.normAction_eq, GAction.mapTerms, StepD.valuation, hco]
   · obtain ⟨R, hR⟩ := Option.isSome_iff_exists.mp
-      (show (registry.rules[(kuStep registry (.fresh n)).rule]?).isSome = true from
+      (show (registry.rules[(SolvedForm.kuStep registry (.fresh n)).rule]?).isSome = true from
         ruleIndex_isSome hgen (by simp))
     have hRg : R = AttackerRules.genFresh Sig := by simpa using ruleIndex_spec hR
     subst hRg
     unfold logsB
     rw [hR]
     have hact : (AttackerRules.genFresh Sig).rule.actions = [.KU GTermPattern.x] := rfl
-    simp [stepView, hact, kuStep, GActionPattern.evalT, GAction.eval,
+    simp [stepView, hact, SolvedForm.kuStep, GActionPattern.evalT, GAction.eval,
       registry.theory.normAction_eq, GAction.mapTerms, StepD.valuation, hfr]
   · obtain ⟨R, hR⟩ := Option.isSome_iff_exists.mp
-      (show (registry.rules[(kuStep registry (.func f args)).rule]?).isSome = true from
+      (show (registry.rules[(SolvedForm.kuStep registry (.func f args)).rule]?).isSome = true from
         ruleIndex_isSome (hatt.kuApply f hf) (by simp [AttackerRules.kuApplyLawful]))
     have hRf : R.rule = AttackerRules.kuApplyRule Sig f := by simpa using ruleIndex_spec hR
     unfold logsB
@@ -139,7 +142,7 @@ theorem logsB_kuStep (hatt : AttackerRulesIn registry) (hnames : registry.nameRu
       simp only [List.getElem_map, List.getElem_range]
       rw [List.getElem?_eq_getElem h₂, Option.getD_some]
     simp [stepView, hRf, AttackerRules.kuApplyRule, GActionPattern.evalT, GAction.eval,
-      registry.theory.normAction_eq, GAction.mapTerms, kuStep, StepD.valuation,
+      registry.theory.normAction_eq, GAction.mapTerms, SolvedForm.kuStep, StepD.valuation,
       Function.comp_def]
     rw [hargs, hnorm]
 
@@ -208,7 +211,7 @@ theorem SolvedPre.not_taken (h : SolvedPre registry X cert) (hK : registry.theor
       subst hAt
       -- the step is of the node's rule, an `fr`
       have hRmem : R ∈ registry.rules := List.mem_of_getElem? hR
-      have hRe : R = eR := by simpa [nodeStep] using ruleIndex_spec hR
+      have hRe : R = eR := by simpa [SolvedForm.nodeStep] using ruleIndex_spec hR
       have hA' := hA
       simp only [stepView, List.mem_map] at hA'
       obtain ⟨B, hB, hBe⟩ := hA'
@@ -436,4 +439,4 @@ theorem SolvedPre.rules_of (h : SolvedPre registry X cert) (hK : registry.theory
                 rw [← ht]
                 exact registry.theory.normTerm_idempotent _
 
-end Tamalean.Core.Refutation.SolvedForm
+end Tamalean.Metatheory.Refutation.SolvedForm

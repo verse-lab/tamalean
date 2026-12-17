@@ -19,7 +19,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Examples.Minimal.Pattern
 
-open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.Minimal.MinimalPSK
 
 /-- Protocol term patterns. -/
 abbrev TermPattern : Type := protocolSig.GTermPattern

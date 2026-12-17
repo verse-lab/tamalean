@@ -1,14 +1,14 @@
 module
 
 public import Tamalean.Engine.Theory.DHMonoidNormalize
-import Tamalean.Core.Theory.RTheorySound
+import Tamalean.Metatheory.Theory.RTheorySound
 public import Tamalean.Engine.Theory.RTheory
-public import Tamalean.Theories.ACU
-import Tamalean.Core.Theory.BagCountSound
+public import Tamalean.Metatheory.Theories.ACU
+import Tamalean.Metatheory.Theory.BagCountSound
 
 public section
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Spec
 
 /-!
@@ -39,14 +39,26 @@ The exponent layer (§3) is proved generically in the product `mul`, so the grou
 can reuse it with its own product.
 -/
 
-namespace Tamalean.Theories.DHMonoid
+namespace Tamalean.Metatheory.Theories.DHMonoid
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHMonoid
 
-open Tamalean.Theories Tamalean.Theories.DHMonoid
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
-open Tamalean.Theories.Xor (xflat encode)
+open Tamalean.Metatheory.Theories
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.Xor (xflat encode)
 variable {TSig : GTermSignature}
 
 /-! ## §0  Distinctness -/
+
+end Tamalean.Metatheory.Theories.DHMonoid
+
+namespace Tamalean.Engine.Theories.DHMonoid
+open Tamalean.Metatheory.Theories
+open Tamalean.Metatheory.Theories
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.Xor (xflat encode)
+variable {TSig : GTermSignature}
 
 namespace Symbols
 
@@ -68,12 +80,14 @@ theorem one_ne_neutral : S.one ≠ S.neutral := S.distinct'.2.2.2.2.2
 
 end Symbols
 
-end Tamalean.Theories.DHMonoid
+end Tamalean.Engine.Theories.DHMonoid
 
-namespace Tamalean.Theories.DHMonoid
+namespace Tamalean.Metatheory.Theories.DHMonoid
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHMonoid
 
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
-open Tamalean.Theories.Xor (xflat encode)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.Xor (xflat encode)
 variable {TSig : GTermSignature}
 
 /-! ## §1  The shape of `top` -/
@@ -834,4 +848,4 @@ theorem rtheory_equations : (rtheory S).equations = eqs S := rfl
 
 end RTheoryObligations
 
-end Tamalean.Theories.DHMonoid
+end Tamalean.Metatheory.Theories.DHMonoid

@@ -1,16 +1,16 @@
 module
 
-public import Tamalean.Core.Search.CollapsedPremise
-import Tamalean.Core.Search.LaidKD
-import Tamalean.Core.Search.LaidReplay
-import Tamalean.Core.Search.VariableWalk
-import Tamalean.Core.Search.SteplessSupplied
-import Tamalean.Core.Search.VariableCarry
-import Tamalean.Core.Search.EquationMoves
-import Tamalean.Core.Search.OrderMoves
-import Tamalean.Core.Search.EagerMoves
-import Tamalean.Core.Search.AttackerMoves
-import Tamalean.Core.Normalized.ConstraintNormalSound
+public import Tamalean.Metatheory.Search.CollapsedPremise
+import Tamalean.Metatheory.Search.LaidKD
+import Tamalean.Metatheory.Search.LaidReplay
+import Tamalean.Metatheory.Search.VariableWalk
+import Tamalean.Metatheory.Search.SteplessSupplied
+import Tamalean.Metatheory.Search.VariableCarry
+import Tamalean.Metatheory.Search.EquationMoves
+import Tamalean.Metatheory.Search.OrderMoves
+import Tamalean.Metatheory.Search.EagerMoves
+import Tamalean.Metatheory.Search.AttackerMoves
+import Tamalean.Metatheory.Normalized.ConstraintNormalSound
 
 /-!
 # Deconstruction before construction on the trace read off a leaf, over every carrier
@@ -52,7 +52,8 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Witness
+namespace Tamalean.Metatheory.Witness
+open Tamalean.Engine Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -66,12 +67,15 @@ which no gate and no transparent head exempts. -/
         decide (b.rule = AttackerRules.coerce Sig)
     | _ => true
 
-end Tamalean.Core.Witness
+end Tamalean.Metatheory.Witness
 
-namespace Tamalean.Core.Refutation.SolvedForm
+namespace Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.SolvedForm
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -422,4 +426,4 @@ theorem SolvedLaid.deconstructionFirst_of_names (h : SolvedLaid registry X cert)
             hen hmoves (Nat.ne_of_lt hij) hi hj hkd hku hfw htr)
         · exact .inr (.inl rfl)
 
-end Tamalean.Core.Refutation.SolvedForm
+end Tamalean.Metatheory.Refutation.SolvedForm

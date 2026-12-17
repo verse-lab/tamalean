@@ -1,12 +1,12 @@
 module
 
-public import Tamalean.Core.Theory.DestructorConservativeSound
-import Tamalean.Core
+public import Tamalean.Metatheory.Theory.DestructorConservativeSound
+import Tamalean.Metatheory
 
 /-!
 # Destructor-freeness reduces in the kernel
 
-A sanity check of `destrFree` (`Tamalean/Core/Theory/DestructorConservativeSound.lean`) on a tiny
+A sanity check of `destrFree` (`Tamalean/Metatheory/Theory/DestructorConservativeSound.lean`) on a tiny
 signature.
 -/
 
@@ -16,7 +16,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Theories.DestructorConservative
 
-open Tamalean.Core Tamalean.Core.Normalization
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization
 
 /-! ## Sanity: `destrFree` reduces in the kernel
 

@@ -1,11 +1,11 @@
 module
 
-public import Tamalean.Theories.ExpRing.NormalForm
-import Tamalean.Core.ModuloE.EquationsSound
+public import Tamalean.Metatheory.Theories.ExpRing.NormalForm
+import Tamalean.Metatheory.ModuloE.EquationsSound
 
 @[expose] public section
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Spec
 
 /-!
@@ -25,13 +25,16 @@ its result modulo `eqs S`, the axioms of a commutative ring.
   (`DHGroup.eq_senc_gNF`).
 -/
 
-namespace Tamalean.Theories.ExpRing
+namespace Tamalean.Metatheory.Theories.ExpRing
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.ExpRing
 
 open Tamalean.Spec.Theories.DHModule.ExpRing
-open Tamalean.Core Tamalean.Core.Normalization
-open Tamalean.Theories.Xor (encode)
-open Tamalean.Theories.DHGroup (SBag senc congr1)
-open Tamalean.Theories.DHMonoid (mulN)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.Xor (encode)
+open Tamalean.Engine.Theories.DHGroup (SBag)
+open Tamalean.Metatheory.Theories.DHGroup (senc congr1)
+open Tamalean.Engine.Theories.DHMonoid (mulN)
 
 variable {TSig : GTermSignature}
 
@@ -234,4 +237,4 @@ theorem top_stays_equal : ∀ f args, EquationalEq (eqs S) (.func f args) (top S
 
 end Steps
 
-end Tamalean.Theories.ExpRing
+end Tamalean.Metatheory.Theories.ExpRing

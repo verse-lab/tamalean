@@ -1,8 +1,8 @@
 module
 
 public import Tamalean.Engine.Proof.Matching.Unify
-import Tamalean.Core.Proof.Matching.MatchDom
-import Tamalean.Core.Proof.Matching.ValuationsBridge
+import Tamalean.Metatheory.Proof.Matching.MatchDom
+import Tamalean.Metatheory.Proof.Matching.ValuationsBridge
 
 /-!
 # Unification chasing: the proofs
@@ -15,7 +15,8 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature}
 
@@ -46,11 +47,11 @@ theorem freshVal_offset {off : Nat} {qv val : Sig.TermValuation} (id : TermMetaI
   have : id.val + off - off = id.val := by omega
   rw [this]
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature}
 
 /-- A fact pattern whose metas all lie below `off` evaluates the same under the
@@ -68,7 +69,8 @@ theorem GActionPattern.eval_freshVal {off : Nat} {qv val : Sig.TermValuation}
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature}
 
@@ -97,4 +99,4 @@ theorem toSubstOffset_eval (σ : Bindings Sig) (off : Nat)
     rw [h1, GTermPattern.eval_metaVar]
     exact freshVal_offset id
 
-end Tamalean.Core
+end Tamalean.Metatheory

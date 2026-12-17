@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Theories.DHGroup.Leaves
-import Tamalean.Core.Theory.BagCountSound
-import Tamalean.Core.Theory.DestructorMatchSound
-import Tamalean.Theories.DHMonoid.NormalizeSpec
+public import Tamalean.Metatheory.Theories.DHGroup.Leaves
+import Tamalean.Metatheory.Theory.BagCountSound
+import Tamalean.Metatheory.Theory.DestructorMatchSound
+import Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
 
 /-!
 # Accessible products: what normalization does to their factors
@@ -42,12 +42,15 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.DHGroup
+namespace Tamalean.Metatheory.Theories.DHGroup
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
 open Tamalean.Spec.Theories.DHGroup
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
-open Tamalean.Theories.Xor (encode)
-open Tamalean.Theories.DHMonoid (expTop expTop_one expTop_neutral expTop_exp expTop_other)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.Xor (encode)
+open Tamalean.Engine.Theories.DHMonoid (expTop)
+open Tamalean.Metatheory.Theories.DHMonoid (expTop_one expTop_neutral expTop_exp expTop_other)
 
 variable {TSig : GTermSignature} [Destructors TSig]
 
@@ -671,4 +674,4 @@ end DHCarrier
 
 end Carrier
 
-end Tamalean.Theories.DHGroup
+end Tamalean.Metatheory.Theories.DHGroup

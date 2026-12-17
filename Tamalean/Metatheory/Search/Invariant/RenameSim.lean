@@ -1,10 +1,10 @@
 module
 
-import Tamalean.Core.Search.Invariant.EvalGuardSim
-import Tamalean.Core.Proof.Checker.InstantiateSound
-public import Tamalean.Core.Search.Invariant.GuardSim
-public import Tamalean.Core.Normalized.TraceEvalDecided
-public import Tamalean.Core.Normalized.FormulaInstSound
+import Tamalean.Metatheory.Search.Invariant.EvalGuardSim
+import Tamalean.Metatheory.Proof.Checker.InstantiateSound
+public import Tamalean.Metatheory.Search.Invariant.GuardSim
+public import Tamalean.Metatheory.Normalized.TraceEvalDecided
+public import Tamalean.Metatheory.Normalized.FormulaInstSound
 
 /-!
 # What the check reads of a universal survives a renaming of its variables
@@ -22,9 +22,11 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -37,10 +39,32 @@ variable {f : TermMetaId → TermMetaId} {g : TimeMetaId → TimeMetaId}
     (q : GActionPattern Sig × TimeMetaId) : GActionPattern Sig × TimeMetaId :=
   (q.1.subst fun m => .metaVar (f m), g q.2)
 
+end
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+section
+variable {f : TermMetaId → TermMetaId} {g : TimeMetaId → TimeMetaId}
+
 /-- Rename the variables of a guarded universal. -/
 @[expose] def Guarded.mapVars (f : TermMetaId → TermMetaId) (g : TimeMetaId → TimeMetaId)
     (G : Guarded Sig) : Guarded Sig :=
   ⟨G.xs.map f, G.is.map g, G.guards.map (renameGuard f g), G.eqs.map (·.mapVars f g)⟩
+
+end
+end Tamalean.Engine.Refutation.Search
+
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+section
+variable {f : TermMetaId → TermMetaId} {g : TimeMetaId → TimeMetaId}
 
 theorem peelAllAux_mapVars :
     ∀ (φ : NNFFormula Sig) (X : List TermMetaId) (I : List TimeMetaId),
@@ -307,7 +331,7 @@ theorem universalsDecided_substApart (σ : TermMetaId → Sig.GTermPattern)
 
 /-! ## The witness evaluator's guards -/
 
-open Tamalean.Core.TraceEval
+open Tamalean.Metatheory.TraceEval Tamalean.Engine.TraceEval
 
 section
 
@@ -553,4 +577,4 @@ theorem decidesB_substApart (T : GTheory Sig) (σ : TermMetaId → Sig.GTermPatt
   obtain ⟨f, g, τ, ρ', hf, hg, he, hc, -⟩ := NNFFormula.substApart_eq σ ρ φ
   rw [he, decidesB_subst hc, decidesB_mapVars T hf hg]
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

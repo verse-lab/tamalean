@@ -1,11 +1,11 @@
 module
 
-public import Tamalean.Core.Proof.Checker.RedundancyDeduction
-public import Tamalean.Core.NonRedundant.GroupSplit
-import Tamalean.Core.Proof.Invariants.KnowledgeAtom
-import Tamalean.Core.Proof.Sources.Deduction
-import Tamalean.Core.Normalized.FreshnessSound
-import Tamalean.Core.Normalized.Origination
+public import Tamalean.Metatheory.Proof.Checker.RedundancyDeduction
+public import Tamalean.Metatheory.NonRedundant.GroupSplit
+import Tamalean.Metatheory.Proof.Invariants.KnowledgeAtom
+import Tamalean.Metatheory.Proof.Sources.Deduction
+import Tamalean.Metatheory.Normalized.FreshnessSound
+import Tamalean.Metatheory.Normalized.Origination
 
 /-!
 # The product split: the criterion
@@ -46,10 +46,12 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
-open Tamalean.Core.DeconstructionFirst (kuConcludedIn ku_mem_iff kuConcludedIn_iff)
+open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+  Tamalean.Engine.StandardRegistry
+open Tamalean.Metatheory.DeconstructionFirst (kuConcludedIn ku_mem_iff kuConcludedIn_iff)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -214,4 +216,4 @@ end Steps
 
 end GroupSplit
 
-end Tamalean.Core
+end Tamalean.Metatheory

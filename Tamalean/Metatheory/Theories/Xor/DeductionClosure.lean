@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Theories.Xor.Deduction
+public import Tamalean.Metatheory.Theories.Xor.Deduction
 
 /-!
 # Normal deduction under xor: the known terms are closed under `⊕`
@@ -46,11 +46,12 @@ recursions take their fuel from the run's length and the leaves' number.
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.Xor
+namespace Tamalean.Metatheory.Theories.Xor
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.Xor
 
-open Tamalean.Core Tamalean.Core.Normalization
-open Tamalean.Core.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff
-  concluded_of_mem)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization
+open Tamalean.Metatheory.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff concluded_of_mem)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -871,4 +872,4 @@ def closure : TheoryClosure registry C.tests where
 
 end DeductionRequirements
 
-end Tamalean.Theories.Xor
+end Tamalean.Metatheory.Theories.Xor

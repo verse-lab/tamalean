@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Theories.DHModule.RTheory
-public import Tamalean.Core.Textbook.DestructorConstructions.Requirements
+public import Tamalean.Metatheory.Theories.DHModule.RTheory
+public import Tamalean.Metatheory.Textbook.DestructorConstructions.Requirements
 -- Privately: it brings Mathlib's `MvPolynomial` notation (see the module).
-import Tamalean.Theories.DHModule.Swap
+import Tamalean.Metatheory.Theories.DHModule.Swap
 
 /-!
 # The module's carrier meets the law of the swap of stuck terms
@@ -25,10 +25,12 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.DHModule
+namespace Tamalean.Metatheory.Theories.DHModule
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHModule
 
 open Tamalean.Spec.Theories.DHModule
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Sorted
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
 
 /-! ## The carrier's law -/
 
@@ -110,4 +112,4 @@ theorem Swap.destructorNormal_addGround
         (fun g hg => hβ g (by simpa using hg)) (by simpa using hf) args hargs)
   ⟨h.1, _, _, h.2⟩
 
-end Tamalean.Theories.DHModule
+end Tamalean.Metatheory.Theories.DHModule

@@ -44,9 +44,9 @@ The proofs about these definitions are in `FreshSafeOnConstructorsSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
-open Tamalean.Core.Normalization
+open Tamalean.Engine.Normalization
 
 /-! ## §1 The predicate and its two providers -/
 
@@ -57,4 +57,4 @@ def GTheory.FreshSafeOnConstructors {Sig : GProtocolSignature} [Destructors Sig.
   ∀ f : Sig.FunSym, Sig.isDestructor f = false →
     ∀ args : List Sig.GTerm, ¬ (T.normTerm (.func f args)).IsFresh
 
-end Tamalean.Core
+end Tamalean.Engine

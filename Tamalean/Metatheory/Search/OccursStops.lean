@@ -17,9 +17,10 @@ only by membership.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature}
 
@@ -114,4 +115,4 @@ theorem passes_of_mem_occursTargetsOf {argwise : Sig.FunSym → Bool}
             ht).2.2.2 ha
       | fresh _ | const _ | func _ _ => simp [occursTargetsOf] at ht
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

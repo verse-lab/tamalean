@@ -47,7 +47,7 @@ what the search is given and what the term's code reaches. -/
 
 public section
 
-namespace Tamalean.Core.SearchCompiled
+namespace Tamalean.Engine.SearchCompiled
 
 open Lean Meta IR
 
@@ -464,4 +464,4 @@ def checkSearchCompiled (what : String) (e : Lean.Expr) : MetaM Unit := do
 
 initialize Lean.registerTraceClass `tamalean.searchCompiled
 
-end Tamalean.Core.SearchCompiled
+end Tamalean.Engine.SearchCompiled

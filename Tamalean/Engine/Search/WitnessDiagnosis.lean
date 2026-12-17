@@ -19,9 +19,9 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Witness
+namespace Tamalean.Engine.Witness
 
-open Tamalean.Core TraceEval
+open Tamalean.Engine Tamalean.Engine.TraceEval
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -188,4 +188,4 @@ fresh name generated twice, or why the evaluator does not find the formula true 
           | none => s!"the formula is outside the fragment the evaluator decides: \
               {(undecided registry.theory L ψ tv iv).getD (showF ψ)}"
 
-end Tamalean.Core.Witness
+end Tamalean.Engine.Witness

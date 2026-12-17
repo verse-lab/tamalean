@@ -1,9 +1,9 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.Constraint
-import Tamalean.Core.Normalized.ConstraintLanguageSound
-import Tamalean.Core.Proof.Matching.UnifySound
-import Tamalean.Core.Normalized.ConstraintNormalSound
+import Tamalean.Metatheory.Normalized.ConstraintLanguageSound
+import Tamalean.Metatheory.Proof.Matching.UnifySound
+import Tamalean.Metatheory.Normalized.ConstraintNormalSound
 public import Mathlib.Data.Finset.Basic
 
 /-!
@@ -24,9 +24,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -78,6 +79,13 @@ theorem ctxTermCeil_append (new ctx : Ctx Sig) :
 
 /-! ## The supply bounds its context -/
 
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- The ceilings of a context bound it. -/
 theorem Supply.ofCtx_bounds (ctx : Ctx Sig) : (Supply.ofCtx ctx).Bounds ctx :=
   ⟨Nat.le_refl _, Nat.le_refl _⟩
@@ -98,6 +106,13 @@ theorem Supply.Bounds.slot_lt {next : Supply} {ctx : Ctx Sig} (hnext : next.Boun
 theorem Supply.le_over (next : Supply) (new : Ctx Sig) :
     next.term ≤ (next.over new).term ∧ next.slot ≤ (next.over new).slot :=
   ⟨Nat.le_max_left _ _, Nat.le_max_left _ _⟩
+
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The constraints in normal form have the slots of the constraints.** -/
 theorem ctxSlotCeil_map_toNormal (T : GTheory Sig) (new : Ctx Sig) :
@@ -121,6 +136,13 @@ theorem ctxTermCeil_map_toNormal_le (T : GTheory Sig) (new : Ctx Sig) :
   obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
   exact le_ctxTermCeil_of_mem hc₀ (Constraint.mem_termMetas_toNormal T hm)
 
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **A case that adds constraints is bounded by its supply**, when the context is by its own:
 the supply is raised above the names of what the case adds, and their normal forms name no
 others. -/
@@ -143,5 +165,4 @@ theorem Supply.ofCtx_append (new ctx : Ctx Sig) :
   simp only [Supply.ofCtx, Supply.over, ctxTermCeil_append, ctxSlotCeil_append]
   rw [Nat.max_comm (ctxTermCeil new), Nat.max_comm (ctxSlotCeil new)]
 
-end Tamalean.Core.Refutation.Checker
-
+end Tamalean.Engine.Refutation.Checker

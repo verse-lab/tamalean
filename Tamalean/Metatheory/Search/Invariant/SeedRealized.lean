@@ -1,12 +1,12 @@
 module
 
-import Tamalean.Core.Search.Invariant.Decompositions
-import Tamalean.Core.Normalized.ConstraintNormalSound
-public import Tamalean.Core.Search.Invariant.Replacements
-public import Tamalean.Core.Proof.Checker.SubstituteSound
-public import Tamalean.Core.Search.Invariant.Pieces
-public import Tamalean.Core.Proof.Constraints.IrreducibleSound
-public import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Metatheory.Search.Invariant.Decompositions
+import Tamalean.Metatheory.Normalized.ConstraintNormalSound
+public import Tamalean.Metatheory.Search.Invariant.Replacements
+public import Tamalean.Metatheory.Proof.Checker.SubstituteSound
+public import Tamalean.Metatheory.Search.Invariant.Pieces
+public import Tamalean.Metatheory.Proof.Constraints.IrreducibleSound
+public import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
 
 /-!
 # A realization of a context the checker reaches realizes the seed
@@ -46,14 +46,16 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Substituting a definition makes no constraint a last position, and keeps one. -/
-@[simp] theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.isLast_substitute
+@[simp] theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.isLast_substitute
     (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) (c : Constraint Sig) :
     (c.substitute T x t).isLast = c.isLast := by
   cases c with
@@ -207,6 +209,14 @@ theorem CaseOf.realizes_all {registry : GRuleRegistry Sig} [RegistryCarrier regi
   · exact hrc h₀ fun d hd => hall d (List.mem_append_right _ hd)
   · exact ⟨tv, iv, fun d hd => hall d (List.mem_append_right _ hd)⟩
 
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **A realization of a context the checker reaches, its last positions aside, realizes the
 seed but its last positions**, under the same provider assignment, with the term valuation
 changed where a substitution dropped a definition and the time valuation where a renaming of a
@@ -255,4 +265,4 @@ theorem Reached.holds_seed {registry : GRuleRegistry Sig} [RegistryCarrier regis
         exact ih h'
       · exact ih fun d hd => hall d (h.mem hd)
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Engine.Refutation.Search

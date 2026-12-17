@@ -1,9 +1,9 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.Last
-public import Tamalean.Core.Normalized.ConstraintLanguageSound
-import Tamalean.Core.Proof.Constraints.TimeGuardSound
-import Tamalean.Core.Proof.Constraints.SlotClassesSound
+public import Tamalean.Metatheory.Normalized.ConstraintLanguageSound
+import Tamalean.Metatheory.Proof.Constraints.TimeGuardSound
+import Tamalean.Metatheory.Proof.Constraints.SlotClassesSound
 
 /-!
 # The last position of the trace: the proofs
@@ -20,9 +20,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
@@ -225,4 +226,4 @@ theorem lastClash_sound {dt : GDetailedTrace Sig} (ctx : Ctx Sig) (hchk : lastCl
 
 end
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

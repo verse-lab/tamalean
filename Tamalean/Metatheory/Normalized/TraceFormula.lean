@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Core.Normalized.Semantics
+public import Tamalean.Metatheory.Normalized.Semantics
 public import Tamalean.Engine.Syntax.Formula
 
 /-!
@@ -24,7 +24,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 -- ============================================================================
@@ -324,12 +324,19 @@ theorem TraceFormula.evalT_congr_iv (T : GTheory Sig) (dt : GDetailedTrace Sig)
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 -- ============================================================================
 -- Negation normal form
 -- ============================================================================
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 def FormulaAtom.eval (dt : GDetailedTrace Sig) (tv : Sig.TermValuation)
     (iv : TimeValuation) : FormulaAtom Sig → Prop
@@ -516,11 +523,11 @@ theorem NNFFormula.evalT_congr_iv (T : GTheory Sig) (phi : NNFFormula Sig)
   rw [phi.evalT_toTrace, phi.evalT_toTrace]
   exact phi.toTrace.evalT_congr_iv T dt tv h
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Normalization preserves the requested polarity. -/

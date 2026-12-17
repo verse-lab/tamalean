@@ -47,7 +47,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Search.LeafMoves
 
-open Tamalean.Core.Frontend
+open Tamalean.Engine.Frontend
 
 /-! A linear fact with a public name only: any number of `Start` steps conclude the same
 `St($A)`. -/
@@ -126,8 +126,10 @@ end
 
 end Tamalean.Test.Search.LeafMoves
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Refutation.Interactive
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Engine.Refutation.Interactive
 open Tamalean.Test.Reuse.Lemmas
 
 namespace Tamalean.Test.Search.LeafMoves

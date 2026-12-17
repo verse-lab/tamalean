@@ -1,15 +1,15 @@
 module
 
-public import Tamalean.Theories.DHGroup.FactorInvariant
+public import Tamalean.Metatheory.Theories.DHGroup.FactorInvariant
 public import Tamalean.Examples.DH.Model
 public import Tamalean.Test.Spthy.DHExponent
 public import Tamalean.Test.Spthy.DHExponentProduct
-meta import Tamalean.Theories.DHGroup.FactorInvariant
+meta import Tamalean.Metatheory.Theories.DHGroup.FactorInvariant
 meta import Tamalean.Examples.DH.Model
 meta import Tamalean.Test.Spthy.DHExponent
 meta import Tamalean.Test.Spthy.DHExponentProduct
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # The multiplication restriction and the factor invariant, end to end
@@ -48,7 +48,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Theories.DHFactorInvariant
 
-open Tamalean.Core Tamalean.Core.Frontend Tamalean.Theories.DHGroup
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Frontend
+  Tamalean.Metatheory.Theories.DHGroup Tamalean.Engine.Theories.DHGroup
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
 def vals {S : GProtocolSignature} [Destructors S.toGTermSignature] (ts : List S.GTerm) : S.TermValuation :=
@@ -757,17 +758,17 @@ end Positions
 
 -- Lean's axioms only.
 run_meta do
-  for thm in [``Tamalean.Theories.DHGroup.factor_invariant,
-      ``Tamalean.Theories.DHGroup.factor_invariant_at,
-      ``Tamalean.Theories.DHGroup.FactorRestricted.atoms_known,
-      ``Tamalean.Theories.DHGroup.FactorRestricted.factorsKnown,
-      ``Tamalean.Theories.DHGroup.FactorRestricted.invariant,
-      ``Tamalean.Theories.DHGroup.FactorCarrier.rule_afactor,
-      ``Tamalean.Theories.DHGroup.FactorCarrier.sameProduct_sound,
-      ``Tamalean.Theories.DHGroup.FactorCarrier.rooted_atoms,
-      ``Tamalean.Theories.DHGroup.FactorCarrier.withDestructors,
-      ``Tamalean.Theories.DHGroup.top_afactorsClosed,
-      ``Tamalean.Theories.DHGroup.DHCarrier.factor_cases,
+  for thm in [``Tamalean.Metatheory.Theories.DHGroup.factor_invariant,
+      ``Tamalean.Metatheory.Theories.DHGroup.factor_invariant_at,
+      ``Tamalean.Metatheory.Theories.DHGroup.FactorRestricted.atoms_known,
+      ``Tamalean.Metatheory.Theories.DHGroup.FactorRestricted.factorsKnown,
+      ``Tamalean.Metatheory.Theories.DHGroup.FactorRestricted.invariant,
+      ``Tamalean.Metatheory.Theories.DHGroup.FactorCarrier.rule_afactor,
+      ``Tamalean.Metatheory.Theories.DHGroup.FactorCarrier.sameProduct_sound,
+      ``Tamalean.Metatheory.Theories.DHGroup.FactorCarrier.rooted_atoms,
+      ``Tamalean.Metatheory.Theories.DHGroup.FactorCarrier.withDestructors,
+      ``Tamalean.Metatheory.Theories.DHGroup.top_afactorsClosed,
+      ``Tamalean.Metatheory.Theories.DHGroup.DHCarrier.factor_cases,
       ``dhExponent_restricted, ``dhExponentProduct_restricted, ``dh_restricted,
       ``dhFull_restricted, ``Divides.restricted, ``Leaks.restricted, ``Leaks.factors_known,
       ``Sends.restricted] do
@@ -776,9 +777,9 @@ run_meta do
         throwError "{thm} depends on the axiom {ax}"
 
 /--
-info: 'Tamalean.Theories.DHGroup.factor_invariant' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Theories.DHGroup.factor_invariant' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Theories.DHGroup.factor_invariant
+#print axioms Tamalean.Metatheory.Theories.DHGroup.factor_invariant
 
 end Tamalean.Test.Theories.DHFactorInvariant

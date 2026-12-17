@@ -1,11 +1,11 @@
 module
 
-public import Tamalean.Core.SplitAttacker.Model
-public import Tamalean.Core.NonRedundant.Restrictions
-public import Tamalean.Core.Textbook.Registry
-public import Tamalean.Core.Search.SeedSound
+public import Tamalean.Metatheory.SplitAttacker.Model
+public import Tamalean.Metatheory.NonRedundant.Restrictions
+public import Tamalean.Metatheory.Textbook.Registry
+public import Tamalean.Metatheory.Search.SeedSound
 public import Tamalean.Spec.Statements
-import all Tamalean.Core.Search.SeedSound
+import all Tamalean.Metatheory.Search.SeedSound
 
 /-!
 # From a model's split attacker to the model
@@ -34,7 +34,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec.TraceFormula
 
-open Tamalean.Core.Refutation.Seed (freeMetas freeTimes)
+open Tamalean.Metatheory.Refutation.Seed (freeMetas)
+open Tamalean.Engine.Refutation.Seed (freeTimes)
 
 variable {Sig : GProtocolSignature}
 
@@ -101,7 +102,8 @@ theorem evalE_congr_free {E : Equations Sig.toGTermSignature} (t : QTrace Sig) :
 
 end Tamalean.Spec.TraceFormula
 
-namespace Tamalean.Core.SplitAttacker
+namespace Tamalean.Metatheory.SplitAttacker
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -218,4 +220,4 @@ theorem sat_iff_of_nil (M : DYModel Sig) (hU : TakesUnionsApart M)
   simp only [List.not_mem_nil, false_imp_iff, imp_true_iff, and_true]
   exact ⟨fun ⟨dt, ⟨hq, hf⟩, he⟩ => ⟨dt, hq, hf, he⟩, fun ⟨dt, hq, hf, he⟩ => ⟨dt, ⟨hq, hf⟩, he⟩⟩
 
-end Tamalean.Core.SplitAttacker
+end Tamalean.Metatheory.SplitAttacker

@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Core.Proof.Checker.RedundancyForbidden
+public import Tamalean.Metatheory.Proof.Checker.RedundancyForbidden
 
 /-!
 # The criteria with normal deduction on a model without theory symbols
@@ -38,13 +38,21 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Tamalean.Core.KnowledgeInvariant
+open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The theory without symbols -/
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The theory without symbols**: no symbol is the theory's, and no deconstruction is declared
 not to follow itself.  Its tests are never read. -/
@@ -59,6 +67,13 @@ not to follow itself.  Its tests are never read. -/
 
 @[simp] theorem TheoryDeduction.empty_single :
     (TheoryDeduction.empty : TheoryDeduction Sig).single = [] := rfl
+
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Normal construction holds of every trace** where no symbol is the theory's. -/
 theorem normalConstructionCriterion_of_inT {inT : Sig.FunSym → Bool} (h : ∀ g, inT g = false)
@@ -100,6 +115,13 @@ pass**: its specification reads a theory symbol. -/
   singles := false
   spec _ _ _ _ _ hg := absurd hg (by simp)
 
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **Without theory symbols, keeping the other constructors' roots off the theory's layer is
 keeping argument-wise roots**: no term is on the empty layer. -/
 theorem GTheory.offLayerRoots_empty_iff (T : GTheory Sig) :
@@ -111,6 +133,13 @@ theorem GTheory.offLayerRoots_empty_iff (T : GTheory Sig) :
     refine ⟨?_, fun f hf bs heq => h g hg f hf vs bs heq⟩
     generalize T.normTerm (.func g vs) = t
     cases t <;> rfl
+
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Normal deduction's requirements for the theory without symbols**, from the registry's
 shape (`split`), normal construction's check of the registry (`ok`: `coerce` among its rules and
@@ -319,4 +348,4 @@ theorem Builtin.nonRedundant_iff_empty {registry : GRuleRegistry Sig} [RegistryC
       CommutativeDeconstruction.criterion_of_nil hcomm dt, hdf, hf, GroupSplit.criterion_nil dt,
       ForbiddenDeconstruction.criterion_of_false hforb dt⟩
 
-end Tamalean.Core
+end Tamalean.Metatheory

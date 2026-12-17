@@ -36,8 +36,10 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Search.NodeReaders
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Witness Tamalean.Core.Refutation.Graph
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness Tamalean.Engine.Refutation.Graph
 open Tamalean.Test.Search.LeafMoves.Twice
 
 abbrev S := protocolSig

@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Core.Normalized.DeconChain
-public import Tamalean.Core.NonRedundant.Merges
-public import Tamalean.Core.Normalized.Constructible
-public import Tamalean.Core.Normalized.FreshnessSound
+public import Tamalean.Metatheory.Normalized.DeconChain
+public import Tamalean.Metatheory.NonRedundant.Merges
+public import Tamalean.Metatheory.Normalized.Constructible
+public import Tamalean.Metatheory.Normalized.FreshnessSound
 
 /-!
 # Deconstruction before construction: Tamarin's normal-form condition N6
@@ -62,7 +62,8 @@ transparent or an application of a symbol outside the gate.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -108,11 +109,11 @@ theorem DeconstructionFirst.of_coerced {transparent : Sig.GTerm → Bool}
     DeconstructionFirst transparent argwise dt :=
   List.Pairwise.imp (fun ⟨h₁, h₂⟩ => ⟨h₁, fun t ha hb => (h₂ t ha hb).imp_right .inl⟩) h
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The term of a `KU` fact. -/
@@ -135,7 +136,8 @@ theorem GFact.kdTerm?_eq_some {f : GFact Sig} {t : Sig.GTerm} :
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -200,6 +202,7 @@ instance (transparent : Sig.GTerm → Bool) (argwise : Sig.FunSym → Bool) (dt 
 /-! ## What the check asks of the registry -/
 
 namespace DeconstructionFirst
+open Tamalean.Engine.DeconstructionFirst
 
 /-- The rule concludes a `KU` fact. -/
 def concludesKU (r : GProtocolRule Sig) : Bool := r.conclusions.any fun C => (kuArg? C).isSome
@@ -839,4 +842,4 @@ theorem MergedBy.of_map_sublist {P : GFact Sig → Bool} {dt dt' : GDetailedTrac
   rw [key] at h ⊢
   exact h.sublist hs
 
-end Tamalean.Core
+end Tamalean.Metatheory

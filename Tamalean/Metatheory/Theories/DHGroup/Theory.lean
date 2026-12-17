@@ -1,22 +1,22 @@
 module
 
-public import Tamalean.Theories.DHGroup.NormalizeSpec
-import Tamalean.Core.Normalized.ModuloTheorySound
-public import Tamalean.Core.Theory.RTheorySound
-public import Tamalean.Core.Theory.VariantsSound
+public import Tamalean.Metatheory.Theories.DHGroup.NormalizeSpec
+import Tamalean.Metatheory.Normalized.ModuloTheorySound
+public import Tamalean.Metatheory.Theory.RTheorySound
+public import Tamalean.Metatheory.Theory.VariantsSound
 public import Tamalean.Engine.Normalized.LawfulCarrier
-import Tamalean.Theories.DHMonoid.NormalizeSpec
+import Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
 public import Mathlib.Data.Finset.Basic
 
 public section
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Spec
 
 /-!
 # The DH group theory carrier
 
-`Tamalean.Theories.DHGroup.theory Sig syms` is the engine's rewrite-modulo-AC carrier
+`Tamalean.Metatheory.Theories.DHGroup.theory Sig syms` is the engine's rewrite-modulo-AC carrier
 `GTheory.ofRTheory` at `rtheory syms`: `exp`, associative-commutative `mult` with inverse
 `inv` and unit `one`, and `DH-neutral` — Tamarin's full `diffie-hellman` theory
 (`Engine/Theory/DHGroupNormalize.lean`: AC for `mult` and the thirteen rules).
@@ -28,10 +28,11 @@ strong freshness law (`theory_not_freshSafe`, at `x := ~n`), so the carrier is n
 `freshSafe`: only the weak law holds (`GTheory.normFreshOccurs`).
 -/
 
-namespace Tamalean.Theories.DHGroup
+namespace Tamalean.Metatheory.Theories.DHGroup
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
 open Tamalean.Spec.Theories.DHGroup
-open Tamalean.Core.Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -155,4 +156,4 @@ theorem lawfulCarrier (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   .ofCarrier registry _ hth (by rw [heq]; exact theory_isNormalizingFor syms)
     (fun _ => rfl) (fun _ => rfl)
 
-end Tamalean.Theories.DHGroup
+end Tamalean.Metatheory.Theories.DHGroup

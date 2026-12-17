@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Theory.LayerAtoms
-public import Tamalean.Core.Theory.DestructorLayerSound
+public import Tamalean.Metatheory.Theory.DestructorLayerSound
 
 /-!
 # Layer atoms: what a theory's normalizer can bring to the root
@@ -25,9 +25,9 @@ keeps its **position** (it stays reachable through theory symbols only), not mer
 presence (`LayerAtomsClosed.alien_subterm`).  The law survives a destructor layer unchanged
 (`destrTop_layerAtomsClosed`), since destructor heads are not layer symbols.
 
-Instances: `Tamalean.Theories.DHGroup.top_layerAtomsClosed`,
-`Tamalean.Theories.Xor.xorTop_layerAtomsClosed` and
-`Tamalean.Theories.DHModule.top_layerAtomsClosed`.
+Instances: `Tamalean.Metatheory.Theories.DHGroup.top_layerAtomsClosed`,
+`Tamalean.Metatheory.Theories.Xor.xorTop_layerAtomsClosed` and
+`Tamalean.Metatheory.Theories.DHModule.top_layerAtomsClosed`.
 
 The definitions it is about are in `LayerAtoms.lean`.
 -/
@@ -36,9 +36,10 @@ The definitions it is about are in `LayerAtoms.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Tamalean.Core.Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature}
 
@@ -190,4 +191,4 @@ theorem destrTop_layerAtomsClosed (R : RTheory TSig) (D : DestructorRules TSig)
 
 end Layer
 
-end Tamalean.Core
+end Tamalean.Metatheory

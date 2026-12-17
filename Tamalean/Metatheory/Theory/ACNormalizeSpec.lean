@@ -1,10 +1,10 @@
 module
 
 public import Tamalean.Engine.Theory.ACNormalize
-public import Tamalean.Core.Theory.SpineSpec
-public import Tamalean.Core.Theory.SortedInsertSound
-import Tamalean.Core.ModuloE.EquationsSound
-import Tamalean.Core.Theory.NormalizationSpecSound
+public import Tamalean.Metatheory.Theory.SpineSpec
+public import Tamalean.Metatheory.Theory.SortedInsertSound
+import Tamalean.Metatheory.ModuloE.EquationsSound
+import Tamalean.Metatheory.Theory.NormalizationSpecSound
 
 /-!
 # The AC engine, against the specification
@@ -36,9 +36,11 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.AC
+namespace Tamalean.Metatheory.AC
+open Tamalean.Engine Tamalean.Engine.AC
 
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
+open Tamalean.Metatheory Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature}
 
@@ -101,8 +103,24 @@ theorem swapEq_subset (A : ACSpec TSig) {d : SpineDecl TSig} (hd : d ∈ A.decls
 
 /-! ## The two specifications that matter -/
 
+end Tamalean.Metatheory.AC
+
+namespace Tamalean.Engine.AC
+open Tamalean.Metatheory Tamalean.Metatheory.AC
+open Tamalean.Metatheory Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature}
+
 @[simp] theorem ACSpec.empty_equations :
     (ACSpec.empty TSig).equations = ([] : Equations TSig) := rfl
+
+end Tamalean.Engine.AC
+
+namespace Tamalean.Metatheory.AC
+open Tamalean.Engine Tamalean.Engine.AC
+open Tamalean.Metatheory Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature}
 
 theorem acTop_empty : acTop (ACSpec.empty TSig) = freeNorm TSig := by
   funext f args; rfl
@@ -167,12 +185,14 @@ theorem acTop_ac (A : ACSpec TSig) {f : TSig.FunSym} {d : SpineDecl TSig}
   refine ⟨c, x, cs, hm, ?_⟩
   simp only [acTop, hd, hm]
 
-end Tamalean.Core.AC
+end Tamalean.Metatheory.AC
 
-namespace Tamalean.Core.AC
+namespace Tamalean.Metatheory.AC
+open Tamalean.Engine Tamalean.Engine.AC
 
 open Tamalean.Spec.Theories.AC
-open Tamalean.Core Tamalean.Core.TermOrder Tamalean.Core.Sorted Tamalean.Core.Normalization
+open Tamalean.Metatheory Tamalean.Engine.TermOrder Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature}
 
@@ -738,4 +758,4 @@ theorem acNorm_idempotent (A : ACSpec TSig) (t : GTerm TSig) :
     acNorm A (acNorm A t) = acNorm A t :=
   norm_idempotent (acTop_cert A).toSoundNormalizer t
 
-end Tamalean.Core.AC
+end Tamalean.Metatheory.AC

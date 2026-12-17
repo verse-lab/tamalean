@@ -33,9 +33,11 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Checker.LeafPlans
 
-open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK Tamalean.Examples.Minimal.Pattern
-open Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Interactive
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.Minimal.MinimalPSK
+  Tamalean.Examples.Minimal.Pattern
+open Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+open Tamalean.Engine.Refutation.Interactive
 
 /-! ## 1. What the checker returns for a leaf -/
 
@@ -151,13 +153,13 @@ example : model.Holds (tamarinFormula
 /-! ## 3. Axioms -/
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkLeafPlan_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms checkLeafPlan_sound
 
 /--
-info: 'Tamalean.Core.Refutation.Leaf.ctxRealized_sublist' depends on axioms: [propext, Classical.choice]
+info: 'Tamalean.Metatheory.Refutation.Leaf.ctxRealized_sublist' depends on axioms: [propext, Classical.choice]
 -/
 #guard_msgs in
 #print axioms Leaf.ctxRealized_sublist

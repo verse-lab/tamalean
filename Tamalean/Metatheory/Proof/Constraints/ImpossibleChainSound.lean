@@ -1,12 +1,12 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.ImpossibleChain
-public import Tamalean.Core.Proof.Constraints.HeadsSound
-public import Tamalean.Core.Normalized.DeconChain
-public import Tamalean.Core.NonRedundant.Redundancy
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import Tamalean.Core.Normalized.NodeSound
-import Tamalean.Core.Normalized.Origination
+public import Tamalean.Metatheory.Proof.Constraints.HeadsSound
+public import Tamalean.Metatheory.Normalized.DeconChain
+public import Tamalean.Metatheory.NonRedundant.Redundancy
+import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+import Tamalean.Metatheory.Normalized.NodeSound
+import Tamalean.Metatheory.Normalized.Origination
 
 /-!
 # A chain whose end its start cannot reach: the proofs
@@ -42,13 +42,23 @@ The code is in `ImpossibleChain.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Refutation.Checker DeconstructionFirst
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+  Tamalean.Metatheory.DeconstructionFirst Tamalean.Engine.DeconstructionFirst
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The chain law -/
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+  Tamalean.Metatheory.DeconstructionFirst Tamalean.Engine.DeconstructionFirst
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace HeadTable
 
@@ -79,9 +89,18 @@ theorem law_all (T : GTheory Sig) : (HeadTable.all Sig.toGTermSignature).Law T :
 
 end HeadTable
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+  Tamalean.Metatheory.DeconstructionFirst Tamalean.Engine.DeconstructionFirst
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-! ## Rules that conclude an open subterm -/
 
 namespace Refutation.Checker
+open Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
 variable {H : HeadTable Sig.toGTermSignature} {argwise : Sig.FunSym → Bool}
 
@@ -193,6 +212,7 @@ end Subterms
 /-! ## The closer -/
 
 namespace Refutation.Checker
+open Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
@@ -336,4 +356,4 @@ def ofSubterms (h : chainSubtermsB registry (HeadTable.all Sig.toGTermSignature)
 
 end ChainHeads
 
-end Tamalean.Core
+end Tamalean.Metatheory

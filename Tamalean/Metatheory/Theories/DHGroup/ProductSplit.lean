@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Theories.DHGroup.DeductionOrder
-public import Tamalean.Core.Proof.Checker.RedundancyProductSplit
-import Tamalean.Core.Theory.GroupsSound
+public import Tamalean.Metatheory.Theories.DHGroup.DeductionOrder
+public import Tamalean.Metatheory.Proof.Checker.RedundancyProductSplit
+import Tamalean.Metatheory.Theory.GroupsSound
 
 /-!
 # The product split under Diffie–Hellman
@@ -35,14 +35,16 @@ gets an empty split, which holds of every trace.
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.DHGroup
+namespace Tamalean.Metatheory.Theories.DHGroup
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
 open Tamalean.Spec.Theories.DHGroup
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
-open Tamalean.Core.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff
-  kuConcludedIn_iff kdConcludedIn_iff)
-open Tamalean.Core.DeductionOrder (Kept Grows)
-open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Metatheory.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff kuConcludedIn_iff kdConcludedIn_iff)
+open Tamalean.Metatheory.DeductionOrder (Kept Grows)
+open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
+  Tamalean.Engine.StandardRegistry
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -792,4 +794,4 @@ def splitClosure (heads : List (TransparentHead registry)) :
 
 end DeductionRequirements
 
-end Tamalean.Theories.DHGroup
+end Tamalean.Metatheory.Theories.DHGroup

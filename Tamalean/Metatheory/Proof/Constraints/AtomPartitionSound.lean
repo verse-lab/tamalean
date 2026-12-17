@@ -1,8 +1,8 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.AtomPartition
-import Tamalean.Core.Proof.Constraints.AtomDistinctSound
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Metatheory.Proof.Constraints.AtomDistinctSound
+import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
 public import Mathlib.Data.Finset.Basic
 
 /-!
@@ -16,9 +16,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -523,4 +524,4 @@ theorem fittingAssignments_sound (T : GTheory Sig) (tv : Sig.TermValuation)
       exact hne (hA2 a ha b hb hab)
   · simp at h
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

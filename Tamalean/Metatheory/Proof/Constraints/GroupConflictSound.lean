@@ -1,12 +1,12 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.GroupConflict
-public import Tamalean.Core.Proof.Constraints.IrreducibleSound
-public import Tamalean.Core.Proof.Constraints.OccursCheckSound
-import Tamalean.Core.Proof.Constraints.SortedClashSound
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import Tamalean.Core.Proof.Constraints.AtomDistinctSound
-import Tamalean.Core.Theory.GroupsSound
+public import Tamalean.Metatheory.Proof.Constraints.IrreducibleSound
+public import Tamalean.Metatheory.Proof.Constraints.OccursCheckSound
+import Tamalean.Metatheory.Proof.Constraints.SortedClashSound
+import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+import Tamalean.Metatheory.Proof.Constraints.AtomDistinctSound
+import Tamalean.Metatheory.Theory.GroupsSound
 
 /-!
 # A group term against atoms, by degrees: the proofs
@@ -36,9 +36,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -995,4 +996,4 @@ theorem atomConflict_sound (registry : GRuleRegistry Sig) [RegistryCarrier regis
     simp [hne]
   · exact insideAtom_coeff registry.theory hlawC (headOverArgs_irreducibleApps registry henv) hin
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

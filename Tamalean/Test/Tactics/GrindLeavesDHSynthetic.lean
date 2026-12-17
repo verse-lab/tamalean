@@ -2,8 +2,8 @@ module
 
 public import Tamalean.Examples.DH.Model
 meta import Tamalean.Examples.DH.Model
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Diffie–Hellman leaves the corpus does not have yet
@@ -13,7 +13,7 @@ drops: terms over distinct nonces whose normal forms differ by the independence 
 cancellation; three factors), stated over the DH model's carrier as the prelude of the leaf
 tactics states a realized leaf, with the facts of the model's `Leaf.LeafTheory` instance as
 hypotheses, and closed by `grind` with the translation lemmas and the DH group's lemma set
-(`Theories/DHGroup/Leaves.lean`).  The `fail_if_success` checks pin what each needs: the
+(`Metatheory/Theories/DHGroup/Leaves.lean`).  The `fail_if_success` checks pin what each needs: the
 coefficient map for terms that differ, the AC module for terms that are equal.
 -/
 
@@ -23,7 +23,9 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Tactics.GrindLeavesDHSynthetic
 
-open Tamalean.Core Tamalean.Examples.DH Tamalean.Theories.DHGroup Tamalean.Core.Refutation.Leaf
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.DH Tamalean.Metatheory.Theories.DHGroup
+  Tamalean.Engine.Theories.DHGroup Tamalean.Metatheory.Refutation.Leaf
+  Tamalean.Engine.Refutation.Leaf
 
 set_option linter.unusedVariables false
 
@@ -45,7 +47,7 @@ theorem distinct_nonces (nv : Dh.protocolSig.TermValuation) (hnv : ∀ x, N (nv 
     (h : N (.func Dh.Fun.exp [N (.func Dh.Fun.exp [.const "g", nv ⟨1⟩]), nv ⟨2⟩]) =
       N (.func Dh.Fun.exp [N (.func Dh.Fun.exp [.const "g", nv ⟨3⟩]), nv ⟨4⟩])) : False := by
   fail_if_success grind only [tamalean_leaf, tamalean_dh, tamalean_ac,
-    -Tamalean.Theories.DHGroup.dh_coef_seed_l, -Tamalean.Theories.DHGroup.dh_coef_seed_r]
+    -Tamalean.Metatheory.Theories.DHGroup.dh_coef_seed_l, -Tamalean.Metatheory.Theories.DHGroup.dh_coef_seed_r]
   grind only [tamalean_leaf, tamalean_dh, tamalean_ac]
 
 /-- `(g^x)^(y⁻¹) = g` with `x ≠ y`: the exponent's coefficient at `x` is 1. -/

@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core.Search.GroundProgress
-import Tamalean.Core.Proof.Checker.DefVariantsSound
-import Tamalean.Core.Search.Invariant.Shape
+public import Tamalean.Metatheory.Search.GroundProgress
+import Tamalean.Metatheory.Proof.Checker.DefVariantsSound
+import Tamalean.Metatheory.Search.Invariant.Shape
 
 /-!
 # Progress at the heads of a base: applications the leaf marks irreducible
@@ -37,10 +37,12 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.SolvedForm
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Engine.Refutation.SolvedForm
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -182,4 +184,4 @@ theorem baseMarkedSide {registry : GRuleRegistry Sig} [RegistryCarrier registry]
       (by rw [equated_comm]; exact hne) hcb hca hjb hia hl'.symm fun p q hp hq hs => ih p q hp hq ?_
     omega
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

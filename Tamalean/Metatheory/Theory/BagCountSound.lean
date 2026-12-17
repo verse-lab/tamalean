@@ -1,8 +1,8 @@
 module
 
 public import Tamalean.Engine.Theory.BagCount
-public import Tamalean.Core.Theory.SortedInsertSound
-import Tamalean.Core.Theory.TermOrderSound
+public import Tamalean.Metatheory.Theory.SortedInsertSound
+import Tamalean.Metatheory.Theory.TermOrderSound
 
 /-!
 # Bags as sorted lists: parity cancellation
@@ -24,9 +24,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Sorted
+namespace Tamalean.Metatheory.Sorted
+open Tamalean.Engine Tamalean.Engine.Sorted
 
-open Tamalean.Core Tamalean.Core.TermOrder
+open Tamalean.Metatheory Tamalean.Metatheory.TermOrder Tamalean.Engine.TermOrder
 
 variable {TSig : GTermSignature}
 
@@ -177,4 +178,4 @@ theorem parity_of_sorted_nodup {l : List (GTerm TSig)} (hs : Sorted l) (hn : l.N
     parity l = l := by
   rw [parity, insertAll_of_sorted hs, cancelPairs_of_nodup hn]
 
-end Tamalean.Core.Sorted
+end Tamalean.Metatheory.Sorted

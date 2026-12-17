@@ -1,12 +1,12 @@
 module
 
-public import Tamalean.Theories.ExpRing.Steps
-import Tamalean.Theories.ExpRing.Polynomial
-import Tamalean.Core.Theory.NormalizationSpecSound
+public import Tamalean.Metatheory.Theories.ExpRing.Steps
+import Tamalean.Metatheory.Theories.ExpRing.Polynomial
+import Tamalean.Metatheory.Theory.NormalizationSpecSound
 
 @[expose] public section
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Spec
 
 /-!
@@ -24,10 +24,11 @@ five symbols alone.  The three conditions:
   `Polynomial.lean`, imported privately: see there).
 -/
 
-namespace Tamalean.Theories.ExpRing
+namespace Tamalean.Metatheory.Theories.ExpRing
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.ExpRing
 
 open Tamalean.Spec.Theories.DHModule.ExpRing
-open Tamalean.Core.Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature}
 
@@ -52,4 +53,4 @@ theorem ringNorm_idempotent (t : GTerm TSig) : ringNorm S (ringNorm S t) = ringN
 
 end Cert
 
-end Tamalean.Theories.ExpRing
+end Tamalean.Metatheory.Theories.ExpRing

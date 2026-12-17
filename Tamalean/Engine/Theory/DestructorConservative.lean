@@ -15,9 +15,9 @@ rule.  The proofs about these definitions are in `DestructorConservativeSound.le
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
-open Normalization
+open Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature}
 
@@ -40,12 +40,12 @@ end
 
 /-! ## Facts and actions -/
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Normalization
+open Tamalean.Engine
+open Tamalean.Engine.Normalization
 variable {TSig : GTermSignature}
 
 section FactsActions
@@ -54,13 +54,13 @@ variable {Sig : GProtocolSignature}
 
 /-- Every term of the fact is destructor-free. -/
 def GFact.destrFree (D : DestructorRules Sig.toGTermSignature) : GFact Sig → Bool
-  | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => Tamalean.Core.destrFree D t
-  | .ProtoFact _ args => args.all (Tamalean.Core.destrFree D)
+  | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => Tamalean.Engine.destrFree D t
+  | .ProtoFact _ args => args.all (Tamalean.Engine.destrFree D)
 
 /-- Every term of the action is destructor-free. -/
 def GAction.destrFree (D : DestructorRules Sig.toGTermSignature) : GAction Sig → Bool
-  | .Fresh t | .K t | .KU t => Tamalean.Core.destrFree D t
-  | .ProtoAction _ args => args.all (Tamalean.Core.destrFree D)
+  | .Fresh t | .K t | .KU t => Tamalean.Engine.destrFree D t
+  | .ProtoAction _ args => args.all (Tamalean.Engine.destrFree D)
 
 end FactsActions
 

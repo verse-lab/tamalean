@@ -1,11 +1,11 @@
 module
 
-import Tamalean.Core.Search.ReachedSound
-public import Tamalean.Core.Search.Invariant.GuardedUniversals
-public import Tamalean.Core.Search.GoalReader
-import Tamalean.Core.Proof.Checker.RefutationCheckerSound
-import Tamalean.Core.Search.MatchModuloComplete
-public import Tamalean.Core.Normalized.ConstraintNormalSound
+import Tamalean.Metatheory.Search.ReachedSound
+public import Tamalean.Metatheory.Search.Invariant.GuardedUniversals
+public import Tamalean.Metatheory.Search.GoalReader
+import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
+import Tamalean.Metatheory.Search.MatchModuloComplete
+public import Tamalean.Metatheory.Normalized.ConstraintNormalSound
 
 /-!
 # The formula condition of the solved check, at a leaf of the search
@@ -54,10 +54,12 @@ leaf the search reaches, or that no such leaf fails so (`Completeness.lean`,
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.SolvedForm
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -1018,4 +1020,4 @@ theorem saturationMove?_isSome_of_uninstantiated {registry : GRuleRegistry Sig}
 
 end FormulaMoves
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

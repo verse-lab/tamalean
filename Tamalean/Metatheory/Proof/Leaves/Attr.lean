@@ -14,7 +14,7 @@ Mathlib's own `@[grind]` lemmas.
 
 public section
 
-namespace Tamalean.Core.Refutation.Leaf
+namespace Tamalean.Metatheory.Refutation.Leaf
 
 /-- The translation lemmas of the leaf tactics: facts about traces, stated over the predicates
 a realized leaf's hypotheses use (`Leaf.realC`). -/
@@ -24,4 +24,4 @@ register_grind_attr tamalean_leaf
 `opN_eq`, for a theory whose `LeafTheory` fact states `ACAt`. -/
 register_grind_attr tamalean_ac
 
-end Tamalean.Core.Refutation.Leaf
+end Tamalean.Metatheory.Refutation.Leaf

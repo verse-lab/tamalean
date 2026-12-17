@@ -1,11 +1,11 @@
 module
 
 import Tamalean.Engine.Proof.Sources.ConsumeBridge
-import Tamalean.Core.Proof.Matching.CertCheckSound
-import Tamalean.Core.Normalized.LinearitySound
+import Tamalean.Metatheory.Proof.Matching.CertCheckSound
+import Tamalean.Metatheory.Normalized.LinearitySound
 public import Tamalean.Engine.Proof.Matching.Unify
 public import Tamalean.Engine.Normalized.Linearity
-import Tamalean.Core.Proof.Matching.UnifySound
+import Tamalean.Metatheory.Proof.Matching.UnifySound
 public import Mathlib.Data.Finset.Basic
 public import Mathlib.Data.List.GetD
 
@@ -22,7 +22,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- Evaluating a fact pattern under a fresh-extended valuation, modulo the theory. -/

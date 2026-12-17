@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core.SplitAttacker.Model
-public import Tamalean.Core.NonRedundant.Redundancy
+public import Tamalean.Metatheory.SplitAttacker.Model
+public import Tamalean.Metatheory.NonRedundant.Redundancy
 
 /-!
 # Statements over a model's split attacker
@@ -22,7 +22,8 @@ A lemma restated on a lower layer is stated over these.  The model's own stateme
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.SplitAttacker
+namespace Tamalean.Metatheory.SplitAttacker
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] (M : DYModel Sig)
 
@@ -36,4 +37,4 @@ def HoldsNonRedundant [RegistryCarrier (registry M)] [LawfulCarrier (registry M)
     [HasRedundancyCriteria (registry M)] (φ : TraceFormula Sig) : Prop :=
   ModuloTheory.HoldsNonRedundant (registry M) φ
 
-end Tamalean.Core.SplitAttacker
+end Tamalean.Metatheory.SplitAttacker

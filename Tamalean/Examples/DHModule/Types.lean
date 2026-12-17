@@ -40,7 +40,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Examples.DHModule.Types
 
-open Tamalean.Core Tamalean.Examples.DHModule.Dh
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.DHModule.Dh
 
 /-- **`lemma types` of `dh.spthy`, over every trace, modulo the module and the model's
 equations**:

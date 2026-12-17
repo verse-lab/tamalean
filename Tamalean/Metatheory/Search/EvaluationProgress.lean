@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core.Search.AttackerMoves
-public import Tamalean.Core.Search.Resolution
+public import Tamalean.Metatheory.Search.AttackerMoves
+public import Tamalean.Metatheory.Search.Resolution
 
 /-!
 # The evaluation of a definition is a move
@@ -34,9 +34,11 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker AttackerMoves
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker Tamalean.Metatheory.Refutation.Search.AttackerMoves
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -242,4 +244,4 @@ theorem acceptedMoves_ne_nil_of_unevaluated {registry : GRuleRegistry Sig}
   obtain ⟨cs, hcs⟩ := Option.isSome_iff_exists.mp hc
   simp [prunedCases, checkReductionFrom, hcs] at hnone
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

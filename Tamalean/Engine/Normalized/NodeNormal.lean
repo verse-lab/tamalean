@@ -36,9 +36,9 @@ in normal form does not make their terms after the definitions normal.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -51,11 +51,11 @@ the whole term, and the normal form is its own normal form. -/
 def normPat (T : GTheory Sig) (p : Sig.GTermPattern) : Sig.GTermPattern :=
   GTermPattern.decode (T.normTerm p.encode)
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Engine.Refutation.Search
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -148,7 +148,7 @@ def actionsN (T : GTheory Sig) (n : Node Sig) : List (GActionPattern Sig) :=
 
 end Node
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker
 
 -- Dot notation on a pattern whose type reads as the general one (a constructor
 -- applied, a match) finds these definitions there too.

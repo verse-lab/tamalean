@@ -13,12 +13,12 @@ SPDX-License-Identifier: GPL-3.0
 -/
 module
 
-public import Tamalean.Core
-public import Tamalean.Theories.Xor
-meta import Tamalean.Core
-meta import Tamalean.Theories.Xor
-import Tamalean.Theories
-meta import Tamalean.Theories
+public import Tamalean.Metatheory
+public import Tamalean.Metatheory.Theories.Xor
+meta import Tamalean.Metatheory
+meta import Tamalean.Metatheory.Theories.Xor
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # LAK06: the model
@@ -40,7 +40,7 @@ same with the `[reuse]`/`[use_induction]` annotations deleted.  The four lemmas 
 
 ## The equational theory
 
-`builtins: xor` selects Tamarin's xor theory, `Tamalean.Theories.Xor`: `⊕` associative and
+`builtins: xor` selects Tamarin's xor theory, `Tamalean.Metatheory.Theories.Xor`: `⊕` associative and
 commutative, with unit `zero` and nilpotence `x ⊕ x = zero`.  The model's two pair
 projections are layered on top as destructor equations (`RTheory.withDestructors`), so the
 statements in `Properties.lean` are modulo exactly xor plus `fst`/`snd`.  The registry's
@@ -78,7 +78,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Examples.Xor
 
-open Tamalean.Core.Frontend
+open Tamalean.Engine.Frontend
 
 tamarin_theory LAK06
 
@@ -127,7 +127,7 @@ end
 
 namespace LAK06
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 /-! ## Pinning the generated model down -/
 

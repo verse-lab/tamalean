@@ -1,11 +1,11 @@
 module
 
 public import Tamalean.Examples.Xor.Carrier
-public import Tamalean.Theories.Xor.Exposure
+public import Tamalean.Metatheory.Theories.Xor.Exposure
 meta import Tamalean.Examples.Xor.Carrier
-meta import Tamalean.Theories.Xor.Exposure
-import Tamalean.Theories
-meta import Tamalean.Theories
+meta import Tamalean.Metatheory.Theories.Xor.Exposure
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # LAK06's carrier, for the generic exposure analysis
@@ -15,7 +15,7 @@ the rules alone, given which argument positions expose (`OpenTable`) and one law
 carrier (`ExposureLaw`: normalization never invents exposure).  For this model's carrier —
 Tamarin's xor theory with the two pair projections — both are generic: the table is
 `theoryOpen`, read off the theory and the destructor equations (both arguments of `xor`, both
-arguments of `pair`), and the law is `Tamalean.Theories.Xor.exposureLaw_withDestructors`, which
+arguments of `pair`), and the law is `Tamalean.Metatheory.Theories.Xor.exposureLaw_withDestructors`, which
 holds for xor with any destructors.  Every other position is closed; in particular `h` hides
 its argument, which is why the key `~k`, output only under `h`, stays secret.
 
@@ -39,7 +39,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Examples.Xor.LAK06.ExposureLaw
 
-open Tamalean.Core Tamalean.Core.Exposure
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Exposure Tamalean.Engine.Exposure
 open Tamalean.Examples.Xor Tamalean.Examples.Xor.LAK06
 
 /-- The open positions, read off the theory and the destructor equations: both arguments of
@@ -49,7 +49,7 @@ def xorOpen : OpenTable protocolSig := theoryOpen xorR destructors
 
 /-- **The carrier's exposure law**, the xor theory's (`Xor.exposureLaw_withDestructors`). -/
 theorem law : ExposureLaw registry.theory xorOpen :=
-  Tamalean.Theories.Xor.exposureLaw_withDestructors (Sig := protocolSig) Fun.xor Fun.zero
+  Tamalean.Metatheory.Theories.Xor.exposureLaw_withDestructors (Sig := protocolSig) Fun.xor Fun.zero
     destructors _ _
 
 theorem consts : ConstsFixed registry.theory :=

@@ -22,9 +22,9 @@ about these definitions are in `TheoryExposureSound.lean`, and those about the g
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Exposure
+namespace Tamalean.Engine.Exposure
 
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.InvariantCover
+open Tamalean.Engine Tamalean.Engine.Normalization Tamalean.Engine.InvariantCover
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -35,7 +35,7 @@ section Paths
 variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- The positions through which some destructor rule reaches its result. -/
-def _root_.Tamalean.Core.DestructorRules.openPositions (D : DestructorRules TSig) :
+def _root_.Tamalean.Engine.DestructorRules.openPositions (D : DestructorRules TSig) :
     List (TSig.FunSym × Nat × Nat) :=
   D.rules.flatMap ruleOpenPositions
 
@@ -97,4 +97,4 @@ def theoryHeadSources (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (table : List (ExposureEntry Sig)) : List (Refutation.Checker.GraphSource Sig) :=
   table.map (headGraphSource registry fun f => !groundArgwise R D registry.theory.argwise f)
 
-end Tamalean.Core.Exposure
+end Tamalean.Engine.Exposure

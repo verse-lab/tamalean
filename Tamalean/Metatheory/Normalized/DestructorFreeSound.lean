@@ -1,10 +1,10 @@
 module
 
 public import Tamalean.Engine.Normalized.DestructorFree
-import Tamalean.Core.Normalized.Origination
-public import Tamalean.Core.Theory.DestructorLayerSound
-import Tamalean.Core.Theory.ACComposable
-public import Tamalean.Core.Normalized.Semantics
+import Tamalean.Metatheory.Normalized.Origination
+public import Tamalean.Metatheory.Theory.DestructorLayerSound
+import Tamalean.Metatheory.Theory.ACComposable
+public import Tamalean.Metatheory.Normalized.Semantics
 
 /-!
 # Destructor-freeness: the proofs
@@ -22,7 +22,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
   [Destructors Sig.toGTermSignature]
 
@@ -55,7 +55,8 @@ occurs anywhere in it. -/
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
   [Destructors Sig.toGTermSignature]
@@ -63,11 +64,11 @@ variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
 instance (t : GTerm TSig) : Decidable t.DestructorFree :=
   inferInstanceAs (Decidable (t.constructorOnly = true))
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
   [Destructors Sig.toGTermSignature]
 
@@ -153,7 +154,7 @@ theorem GTermPattern.destructorFree_eval {tv : TermValuation TSig} :
         hm m (by simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨q, hq, hmq⟩)
 
 /-- A metavariable's value is a subterm of any instance of a pattern that mentions it.
-(The same statement as `Tamalean.Core.eval_subterm_of_mem_metas` in `DestructorMatch.lean`,
+(The same statement as `Tamalean.Metatheory.eval_subterm_of_mem_metas` in `DestructorMatch.lean`,
 reproved here so this file stands alone.) -/
 theorem GTermPattern.eval_subterm_of_mem_meta (tv : TermValuation TSig) :
     ∀ {p : GTermPattern TSig} {m : TermMetaId}, m ∈ p.metas → (tv m).IsSubterm (p.eval tv)
@@ -177,7 +178,8 @@ theorem GTermPattern.eval_subterm_of_mem_meta (tv : TermValuation TSig) :
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
   [Destructors Sig.toGTermSignature]
@@ -190,6 +192,13 @@ variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
 -- ============================================================================
 -- §4  What the equational theory has to respect
 -- ============================================================================
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
+  [Destructors Sig.toGTermSignature]
 
 /-- Normalization never *creates* a destructor occurrence. -/
 @[expose] def GTheory.PreservesDestructorFree (T : GTheory Sig) : Prop :=
@@ -290,15 +299,22 @@ theorem GTheory.free_constructorStructural : (GTheory.free Sig).ConstructorStruc
 theorem GTheory.free_reflectsAtMetas : (GTheory.free Sig).ReflectsDestructorFreeAtMetas :=
   GTheory.reflectsAtMetas_of_argwise _ GTheory.free_normArgwise
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
+  [Destructors Sig.toGTermSignature]
+
 -- ============================================================================
 -- §5  The WLOG lemma: normalizing the valuation first changes nothing
 -- ============================================================================
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
   [Destructors Sig.toGTermSignature]
 
@@ -375,8 +391,8 @@ end GProtocolRule
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
-
+namespace Tamalean.Engine
+open Tamalean.Metatheory
 variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
   [Destructors Sig.toGTermSignature]
 
@@ -390,9 +406,23 @@ the check the checker's gates evaluate. -/
     [RegistryCarrier registry] : Prop :=
   (∀ lawfulRule ∈ registry.rules, lawfulRule.rule.grounded = true) ∧ registry.ConstructorOnly
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
+  [Destructors Sig.toGTermSignature]
+
 instance (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Decidable registry.Grounded :=
   inferInstanceAs (Decidable ((∀ lr ∈ registry.rules, lr.rule.grounded = true) ∧
     registry.ConstructorOnly))
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
+  [Destructors Sig.toGTermSignature]
 
 /-- A rule of a grounded registry is variable-originating. -/
 theorem GRuleRegistry.Grounded.rule {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -413,15 +443,22 @@ theorem GRuleRegistry.Grounded.ruleConstructorOnly {registry : GRuleRegistry Sig
     lr.rule.constructorOnly = true :=
   h.2 lr hlr
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
+  [Destructors Sig.toGTermSignature]
+
 -- ============================================================================
 -- §7  One step, with the valuation normalized
 -- ============================================================================
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
   [Destructors Sig.toGTermSignature]
 
@@ -441,7 +478,8 @@ theorem GActionPattern.terms_evalT (T : GTheory Sig) (A : GActionPattern Sig)
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
   [Destructors Sig.toGTermSignature]
@@ -679,6 +717,13 @@ theorem trace_destructorFree_of_structural {registry : GRuleRegistry Sig} [Regis
     ∀ ra ∈ tr, ∀ a ∈ ra.label, ∀ t ∈ a.terms, t.DestructorFree :=
   trace_destructorFree hstr.preservesDestructorFree hstr.reflectsAtMetas hgr hpre
 
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
+  [Destructors Sig.toGTermSignature]
+
 /-- Trace-level form. -/
 theorem GRuleRegistry.detailedTrace_destructorFree {registry : GRuleRegistry Sig}
     [RegistryCarrier registry]
@@ -693,15 +738,22 @@ theorem GRuleRegistry.detailedTrace_destructorFree {registry : GRuleRegistry Sig
   exact ⟨trace_destructorFree hpres hrefl hgr hsteps,
     fun hprefix => reachable_destructorFree hpres hrefl hgr hprefix⟩
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
+  [Destructors Sig.toGTermSignature]
+
 -- ============================================================================
 -- §10  Discharging `Grounded`: the framework's own attacker rules
 -- ============================================================================
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
   [Destructors Sig.toGTermSignature]
 
@@ -758,12 +810,14 @@ theorem GTermPattern.metas_eq_nil_of_publicGround {p : GTermPattern TSig}
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
   [Destructors Sig.toGTermSignature]
 
 namespace AttackerRules
+open Tamalean.Engine.AttackerRules
 
 open Tamalean.Spec.TextbookAttacker (fr)
 
@@ -885,6 +939,13 @@ theorem defaultAttackerRules_grounded
 
 end AttackerRules
 
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
+  [Destructors Sig.toGTermSignature]
+
 /-- A registry built the standard way is grounded as soon as the protocol's own rules are
 variable-originating and constructor-only (a `decide` per protocol). -/
 theorem GRuleRegistry.grounded_of_default {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -899,4 +960,4 @@ theorem GRuleRegistry.grounded_of_default {registry : GRuleRegistry Sig} [Regist
   · exact AttackerRules.defaultAttackerRules_grounded Sig axioms thys unions lr h
   · exact hproto lr h
 
-end Tamalean.Core
+end Tamalean.Engine

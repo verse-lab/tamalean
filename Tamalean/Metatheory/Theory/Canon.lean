@@ -1,6 +1,6 @@
 module
 
-import Tamalean.Core.Theory.NormalizationSpecSound
+import Tamalean.Metatheory.Theory.NormalizationSpecSound
 public import Tamalean.Engine.Theory.NormalizationSpec
 
 /-!
@@ -27,7 +27,8 @@ generically in the constructor `nm`, together with what follows from it:
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Normalization
+namespace Tamalean.Metatheory.Normalization
+open Tamalean.Engine Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature}
 
@@ -135,4 +136,4 @@ theorem norm_eval_normTerm_valuation (hidem : ∀ t, norm nm (norm nm t) = norm 
       simp only [List.map_map, Function.comp_def]
       exact List.map_congr_left fun p _ => norm_eval_normTerm_valuation hidem tv p
 
-end Tamalean.Core.Normalization
+end Tamalean.Metatheory.Normalization

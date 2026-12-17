@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core.Search.Invariants
+public import Tamalean.Metatheory.Search.Invariants
 public import Tamalean.Engine.Proof.Sources.GraphSourceCases
-import Tamalean.Core.Search.Invariant.Decompositions
+import Tamalean.Metatheory.Search.Invariant.Decompositions
 
 /-!
 # The cases of a graph source built of parts keep the invariant
@@ -40,9 +40,11 @@ into it only at a use (`Piece.imported`).  The exposure analysis is one
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -349,7 +351,7 @@ conditions, on a registry with
 the hypotheses of `Invariant.ofParts`.  No part writes a normal-form condition
 (`CasePart.cat_of_mem`), so its cases bring none, whatever the carrier
 (`GraphSource.HeadsKept`). -/
-theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.KeepsInvariant.ofParts
+theorem _root_.Tamalean.Engine.Refutation.Checker.GraphSource.KeepsInvariant.ofParts
     {registry : GRuleRegistry Sig} [RegistryCarrier registry] [E : RegistryEvidence registry]
     (hrules : RulesPass ShapeTest.scope registry) (ha : registry.attackerRulesB = true)
     (hsv : registry.sidesOnVariablesB = true) (hku : E.kuLogged = true) {g : GraphSource Sig}
@@ -468,4 +470,4 @@ theorem witnessParts_fit {R : GLawfulProtocolRule Sig} (hR : R ∈ registry.rule
 
 end Fits
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

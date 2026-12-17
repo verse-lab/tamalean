@@ -1,9 +1,9 @@
 module
 
 public import Tamalean.Engine.Search.Guarded
-public import Tamalean.Core.Search.SeedSound
-public import Tamalean.Core.Search.CoveredSlots
-import Tamalean.Core.Search.GuardsMatch
+public import Tamalean.Metatheory.Search.SeedSound
+public import Tamalean.Metatheory.Search.CoveredSlots
+import Tamalean.Metatheory.Search.GuardsMatch
 
 /-!
 # The seed of a guarded lemma covers its slots
@@ -38,9 +38,11 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Seed
+namespace Tamalean.Metatheory.Refutation.Seed
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Seed
 
-open Tamalean.Core Refutation.Checker Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+  Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -584,14 +586,14 @@ theorem rooted_of_blockGuardedB {bs : List Binder} {hyp : TraceFormula Sig}
 quantifier inside it binds a slot of its own. -/
 theorem mem_freeTimes_reflectFormula : ∀ (c : TraceFormula Sig)
     (σ : List (TermMetaId × Sig.GTermPattern)) (ρ : List (TimeMetaId × TimeMetaId)) (m n : Nat)
-    (s : TimeMetaId), s ∈ freeTimes (reflectFormula σ ρ m n c) → ∃ i ∈ freeTimes c, s = slotOf ρ i
+    (s : TimeMetaId), s ∈ freeTimes (Seed.reflectFormula σ ρ m n c) → ∃ i ∈ freeTimes c, s = slotOf ρ i
   | .tt, _, _, _, _, _, h | .ff, _, _, _, _, _, h | .mEq _ _, _, _, _, _, _, h => by
-      simp [reflectFormula, freeTimes] at h
+      simp [Seed.reflectFormula, freeTimes] at h
   | .action _ i, _, _, _, _, s, h => by
-      simp only [reflectFormula, freeTimes, List.mem_singleton] at h
+      simp only [Seed.reflectFormula, freeTimes, List.mem_singleton] at h
       exact ⟨i, by simp [freeTimes], h⟩
   | .tLt i j, _, _, _, _, s, h | .tEq i j, _, _, _, _, s, h => by
-      simp only [reflectFormula, freeTimes, List.mem_cons, List.not_mem_nil, or_false] at h
+      simp only [Seed.reflectFormula, freeTimes, List.mem_cons, List.not_mem_nil, or_false] at h
       rcases h with rfl | rfl
       · exact ⟨i, by simp [freeTimes], rfl⟩
       · exact ⟨j, by simp [freeTimes], rfl⟩
@@ -599,17 +601,17 @@ theorem mem_freeTimes_reflectFormula : ∀ (c : TraceFormula Sig)
       obtain ⟨i, hi, rfl⟩ := mem_freeTimes_reflectFormula a σ ρ m n s h
       exact ⟨i, hi, rfl⟩
   | .and a b, σ, ρ, m, n, s, h | .or a b, σ, ρ, m, n, s, h | .imp a b, σ, ρ, m, n, s, h => by
-      simp only [reflectFormula, freeTimes, List.mem_append] at h ⊢
+      simp only [Seed.reflectFormula, freeTimes, List.mem_append] at h ⊢
       rcases h with h | h
       · obtain ⟨i, hi, rfl⟩ := mem_freeTimes_reflectFormula a σ ρ m n s h
         exact ⟨i, .inl hi, rfl⟩
       · obtain ⟨i, hi, rfl⟩ := mem_freeTimes_reflectFormula b σ ρ m n s h
         exact ⟨i, .inr hi, rfl⟩
   | .allM _ x b, σ, ρ, m, n, s, h | .exM _ x b, σ, ρ, m, n, s, h => by
-      simp only [reflectFormula, freeTimes] at h ⊢
+      simp only [Seed.reflectFormula, freeTimes] at h ⊢
       exact mem_freeTimes_reflectFormula b _ ρ (m + 1) n s h
   | .allT i b, σ, ρ, m, n, s, h | .exT i b, σ, ρ, m, n, s, h => by
-      simp only [reflectFormula, freeTimes, List.mem_filter, decide_eq_true_eq] at h ⊢
+      simp only [Seed.reflectFormula, freeTimes, List.mem_filter, decide_eq_true_eq] at h ⊢
       obtain ⟨i', hi', rfl⟩ := mem_freeTimes_reflectFormula b σ _ m (n + 1) s h.1
       by_cases hii : i' = i
       · subst hii
@@ -645,9 +647,9 @@ theorem seedOfParts_slotsCovered (bs : List Binder) (hyp conseq : TraceFormula S
   have hseed : seedOfParts bs hyp conseq =
       obs.map (fun o => Constraint.observed (renameAction σ o.1)
           (slotAt al slots (lastPos ts o.2))) ++
-        others.map (fun c => .formula (canonTEqAll ((reflectFormula σ ρ xs.length slots.length
+        others.map (fun c => .formula (canonTEqAll ((Seed.reflectFormula σ ρ xs.length slots.length
           c).toNNF true))) ++
-        [.formula ((reflectFormula σ ρ xs.length slots.length conseq).toNNF false)] := rfl
+        [.formula ((Seed.reflectFormula σ ρ xs.length slots.length conseq).toNNF false)] := rfl
   obtain ⟨-, -, -, -, hout, -⟩ :=
     solveTimeEqs_fold (Sig := Sig) ts obsPos rest ([], []) (goodSubst_nil _)
   -- the slot of a time point of the prefix is an observation's, which anchors it
@@ -665,7 +667,7 @@ theorem seedOfParts_slotsCovered (bs : List Binder) (hyp conseq : TraceFormula S
         (slotAt al slots (lastPos ts o.2))) ho)))).covered
   -- a free slot of a reflected conjunct or of the consequent is such a slot
   have hrefl : ∀ c : TraceFormula Sig, (∀ i ∈ freeTimes c, i ∈ ts) → ∀ b : Bool, ∀ s ∈
-      ((reflectFormula σ ρ xs.length slots.length c).toNNF b).freeTimeMetas,
+      ((Seed.reflectFormula σ ρ xs.length slots.length c).toNNF b).freeTimeMetas,
       Covered (seedOfParts bs hyp conseq) s := by
     intro c hc b s hs
     rw [freeTimeMetas_toNNF] at hs
@@ -782,7 +784,7 @@ theorem seedLemmas_eq {registry : GRuleRegistry Sig} [RegistryCarrier registry] 
 guarded lemma, before `certify` writes it in normal form: the seed of the lemma does
 (`seedOf_slotsCovered`), and the lemmas seeded into it are closed, so they have no free slot, and
 put constraints only in front, which keep every class. -/
-theorem _root_.Tamalean.Core.Refutation.Search.SlotsCovered.of_certifySeed
+theorem _root_.Tamalean.Metatheory.Refutation.Search.SlotsCovered.of_certifySeed
     {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {φ : TraceFormula Sig} {lemmas : List (ReusableLemma registry)}
     (hc : (φ.toNNF true).closed = true) (hg : φ.guardedB = true) :
@@ -801,4 +803,4 @@ theorem _root_.Tamalean.Core.Refutation.Search.SlotsCovered.of_certifySeed
     simp [hcl.2] at ht
   · exact (hseed ψ hψ ha s hs).append
 
-end Tamalean.Core.Refutation.Seed
+end Tamalean.Metatheory.Refutation.Seed

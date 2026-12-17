@@ -2,8 +2,8 @@ module
 
 public import Tamalean.Engine.Normalized.NodeNormal
 public import Tamalean.Engine.Proof.Constraints.OpenEquality
-public import Tamalean.Core.Normalized.DestructorFreeSound
-import Tamalean.Core.Theory.FreshSubstSound
+public import Tamalean.Metatheory.Normalized.DestructorFreeSound
+import Tamalean.Metatheory.Theory.FreshSubstSound
 
 /-!
 # A node's facts in normal form: the proofs
@@ -22,9 +22,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -364,6 +365,13 @@ theorem _root_.Tamalean.Spec.GFactPattern.normNode_eq_KD {T : GTheory Sig}
   cases F <;> simp [GFactPattern.normNode] at h
   exact ⟨_, rfl, h.symm⟩
 
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 namespace Node
 
 /-- A node's premise in normal form is the normal form of its premise. -/
@@ -401,6 +409,13 @@ theorem premiseN?_isSome {T : GTheory Sig} {n : Node Sig} {l : Nat} :
 
 end Node
 
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- The first node's conclusion read in normal form, from its conclusion. -/
 theorem bind_conclusionN?_of {T : GTheory Sig} {o : Option (Node Sig)} {k : Nat}
     {C : GFactPattern Sig} (h : o.bind (·.conclusion? k) = some C) :
@@ -415,4 +430,4 @@ theorem bind_premiseN?_of {T : GTheory Sig} {o : Option (Node Sig)} {l : Nat}
   obtain ⟨n, rfl, hn⟩ := Option.bind_eq_some_iff.mp h
   exact Node.premiseN?_of hn
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

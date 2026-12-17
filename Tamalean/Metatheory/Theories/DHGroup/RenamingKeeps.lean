@@ -1,10 +1,10 @@
 module
 
-public import Tamalean.Core.Search.RenamingKeeps
-public import Tamalean.Theories.DHGroup.Composable
-import Tamalean.Theories.DHGroup.Signed
-import Tamalean.Theories.DHMonoid.NormalizeSpec
-import Tamalean.Core.Theory.SortedInsertSound
+public import Tamalean.Metatheory.Search.RenamingKeeps
+public import Tamalean.Metatheory.Theories.DHGroup.Composable
+import Tamalean.Metatheory.Theories.DHGroup.Signed
+import Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
+import Tamalean.Metatheory.Theory.SortedInsertSound
 
 /-!
 # Diffie–Hellman keeps a normal exponentiation under renaming
@@ -39,11 +39,14 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.DHGroup
+namespace Tamalean.Metatheory.Theories.DHGroup
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
 open Tamalean.Spec.Theories.DHGroup
-open Tamalean.Core Tamalean.Core.Normalization
-open Tamalean.Core.Refutation.SolvedForm (termConsts termConsts_func)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization
+open Tamalean.Engine.Refutation.SolvedForm (termConsts)
+open Tamalean.Metatheory.Refutation.SolvedForm (termConsts_func)
 
 variable {TSig : GTermSignature} [Destructors TSig]
 
@@ -596,4 +599,4 @@ theorem withDestructors_tableHeadsTabled {Sig : GProtocolSignature} [Destructors
     rw [List.mem_singleton.mp hV]
     exact expVariants_selfHeaded S
 
-end Tamalean.Theories.DHGroup
+end Tamalean.Metatheory.Theories.DHGroup

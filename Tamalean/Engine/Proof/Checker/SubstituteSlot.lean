@@ -44,9 +44,9 @@ case takes no name, so its supply is the context's.  The proofs are in `Substitu
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature}
 
@@ -134,4 +134,4 @@ def checkSubstituteSlotReduction (next : Supply) (ctx : Ctx Sig) (s t : TimeMeta
     Option (List (Supply × Ctx Sig)) :=
   if ctx.any (isSlotEquation s t) then some [(next, substituteSlotCase s t ctx)] else none
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

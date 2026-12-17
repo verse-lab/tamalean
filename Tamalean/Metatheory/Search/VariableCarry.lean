@@ -1,11 +1,11 @@
 module
 
-public import Tamalean.Core.Theory.NamesKept
-public import Tamalean.Core.Normalized.NodeNormalSound
-public import Tamalean.Core.Normalized.Constructible
-public import Tamalean.Core.Search.GraphProgress
-public import Tamalean.Core.Search.EquationMoves
-public import Tamalean.Core.Search.MatchModuloShapes
+public import Tamalean.Metatheory.Theory.NamesKept
+public import Tamalean.Metatheory.Normalized.NodeNormalSound
+public import Tamalean.Metatheory.Normalized.Constructible
+public import Tamalean.Metatheory.Search.GraphProgress
+public import Tamalean.Metatheory.Search.EquationMoves
+public import Tamalean.Metatheory.Search.MatchModuloShapes
 
 /-!
 # The value of a variable in a normal form
@@ -38,9 +38,10 @@ What the walk needs of the carrier:
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -428,4 +429,4 @@ theorem CarriesF.of_evalT {T : GTheory Sig} {m : TermMetaId} {F G : GFactPattern
     Function.comp_apply] at this
   exact this
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

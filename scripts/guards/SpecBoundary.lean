@@ -31,7 +31,7 @@ the names it owns are declared there: every constant named `Tamalean.Spec.Model`
 `Tamalean.Spec.Model.…` (the model's functions and its statements; by its user name, so a
 private constant counts too) is declared
 in a module `Tamalean.Spec…`.  The check runs over the environment of `Tamalean.Spec`,
-`Tamalean.Engine` and `Tamalean.Core`, so a name added in any of them is seen (`--module M`
+`Tamalean.Engine` and `Tamalean.Metatheory`, so a name added in any of them is seen (`--module M`
 imports more).  Today no such constant exists, so the check passes vacuously; it is there so that
 the first one is declared in the specification.  `--owned NAME` adds a namespace to the owned
 ones.
@@ -70,7 +70,7 @@ def owned : Array Name := #[`Tamalean.Spec.Model]
 def modelFolder : Name := `Tamalean.Spec.Model
 
 /-- The modules imported for the names check. -/
-def modules : Array Name := #[`Tamalean.Spec, `Tamalean.Engine, `Tamalean.Core]
+def modules : Array Name := #[`Tamalean.Spec, `Tamalean.Engine, `Tamalean.Metatheory]
 
 /-- The module of every Lean file under `Tamalean/Spec/`, and `Tamalean.Spec`. -/
 def specModules : IO (Array Name) := do

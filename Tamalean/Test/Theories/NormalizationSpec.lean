@@ -1,13 +1,13 @@
 module
 
-public import Tamalean.Core.Theory.NormalizationSpecSound
-import Tamalean.Core
+public import Tamalean.Metatheory.Theory.NormalizationSpecSound
+import Tamalean.Metatheory
 
 /-!
 # Normalization specifications: the free theory
 
 Modulo the empty theory, equality modulo the equations is syntactic equality
-(`Tamalean/Core/Theory/NormalizationSpecSound.lean`).
+(`Tamalean/Metatheory/Theory/NormalizationSpecSound.lean`).
 -/
 
 public section
@@ -16,7 +16,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Theories.NormalizationSpec
 
-open Tamalean.Core Tamalean.Core.Normalization
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization
 variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- Modulo the empty theory, `≈` is `=`. -/

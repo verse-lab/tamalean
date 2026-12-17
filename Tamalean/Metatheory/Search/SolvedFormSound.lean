@@ -1,16 +1,16 @@
 module
 
 public import Tamalean.Engine.Search.SolvedForm
-public import Tamalean.Core.Normalized.WitnessSound
-import Tamalean.Core.Normalized.ConstraintEvalSound
-public import Tamalean.Core.Proof.Checker.RedundancyBuiltin
-public import Tamalean.Core.Proof.Checker.RedundancyDeductionOrderFree
-public import Tamalean.Core.Search.Invariant.Unifiers
+public import Tamalean.Metatheory.Normalized.WitnessSound
+import Tamalean.Metatheory.Normalized.ConstraintEvalSound
+public import Tamalean.Metatheory.Proof.Checker.RedundancyBuiltin
+public import Tamalean.Metatheory.Proof.Checker.RedundancyDeductionOrderFree
+public import Tamalean.Metatheory.Search.Invariant.Unifiers
 public import Tamalean.Engine.Search.SolvedCheck
-public import Tamalean.Core.Search.ReachedSound
-public import Tamalean.Core.Search.Genericity
-import Tamalean.Core.Search.Invariant.Shape
-import Tamalean.Core.Normalized.NodeNormalSound
+public import Tamalean.Metatheory.Search.ReachedSound
+public import Tamalean.Metatheory.Search.Genericity
+import Tamalean.Metatheory.Search.Invariant.Shape
+import Tamalean.Metatheory.Normalized.NodeNormalSound
 
 /-!
 # The redundancy criteria on a witness: soundness
@@ -48,7 +48,7 @@ five checks as hypotheses.  That the construction's result passes them on a leaf
 check accepts is not proved here.  The check's last condition decides that it replays, generates
 each fresh name once and passes the criteria (`SolvedForm.traceFailure`), and it realizes a solved
 leaf's constraints at its steps (`RealizationSound.lean`); `SearchReachable.attack_of_solved`
-(`Tamalean/Core/Search/Completeness.lean`) composes this with those, and with each other check of
+(`Tamalean/Metatheory/Search/Completeness.lean`) composes this with those, and with each other check of
 the trace built from a solved leaf, the providers read off its edges among them
 (`BuiltFromSolved.edgeProviders`), and `SearchReachable.attack_of_solved_anyCriteria` the same
 without the criteria's check.
@@ -71,9 +71,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Witness
+namespace Tamalean.Metatheory.Witness
+open Tamalean.Engine Tamalean.Engine.Witness
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -188,11 +189,13 @@ theorem pairwise_of_B {α β : Type} {rel : β → β → Bool} {R : α → α �
         List.mem_map, forall_exists_index, and_imp, forall_apply_eq_imp_iff₂] at h
       exact List.Pairwise.cons (fun b hb => hR a b (h.1 b hb)) (pairwise_of_B hR l h.2)
 
-end Tamalean.Core.Witness
+end Tamalean.Metatheory.Witness
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Tamalean.Core.Witness Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory.Witness Tamalean.Engine.Witness Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -357,12 +360,14 @@ theorem Builtin.realized_of_realizesB {heads : List (TransparentHead registry)}
 
 end Realized
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
-namespace Tamalean.Core.Refutation.SolvedForm
+namespace Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.SolvedForm
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -455,6 +460,15 @@ theorem TermFacts.of_structural {registry : GRuleRegistry Sig} [RegistryCarrier 
   argwise := hargwise
   generic := GTheory.generic_of_normArgwise (registry.theory.constructorStructural_sound hT).2.2
 
+end Tamalean.Metatheory.Refutation.SolvedForm
+
+namespace Tamalean.Engine.Refutation.SolvedForm
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- The view of a context reads terms under the registry's carrier. -/
 @[simp] theorem View.of_theory (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (ctx : Ctx Sig)
@@ -481,6 +495,15 @@ theorem View.normFact_of_constructorOnly {v : View Sig} (hT : v.theory.NormArgwi
     {F : GFactPattern Sig} (hF : (v.resFact F).constructorOnly = true) :
     v.normFact F = v.resFact F :=
   GFactPattern.normNode_of_constructorOnly hT hF
+
+end Tamalean.Engine.Refutation.SolvedForm
+
+namespace Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.SolvedForm
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **At a leaf that passes the condition on equations, the resolution solves the equations**,
 modulo the theory, for every carrier: under every valuation `θ`, resolving by the leaf's
@@ -549,4 +572,4 @@ theorem actionsObserved_of_actionsUnified {registry : GRuleRegistry Sig} [Regist
   simp only [View.resAct, resolveAct_eq_subst, GActionPattern.evalT_subst]
   exact hAB _ (unifies_resolve h θ)
 
-end Tamalean.Core.Refutation.SolvedForm
+end Tamalean.Metatheory.Refutation.SolvedForm

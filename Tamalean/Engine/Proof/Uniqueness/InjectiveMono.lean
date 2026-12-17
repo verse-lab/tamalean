@@ -27,7 +27,7 @@ only, not the components of a tuple inside an argument (Tamarin's `getPairTerms`
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -39,11 +39,11 @@ inductive MonoKind where
   | strict
   deriving DecidableEq, Repr, Inhabited
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 mutual
@@ -63,7 +63,7 @@ end
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -73,11 +73,11 @@ def MonoKind.rel (T : GTheory Sig) : MonoKind → Sig.GTermPattern → Sig.GTerm
   | .increasing, a, b => a == b || GTermPattern.argwiseSub T a b
   | .strict, a, b => GTermPattern.argwiseSub T a b
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The argument at position `p` of a protocol fact, or of a fact's pattern. -/
@@ -87,7 +87,7 @@ def GFact.argAt {V : Type} (p : Nat) : GFact Sig V → Option (GTerm Sig.toGTerm
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -105,7 +105,7 @@ def injectiveMonotoneB (registry : GRuleRegistry Sig) [RegistryCarrier registry]
             | some x, some y => b.rel registry.theory x y
             | _, _ => false
 
-end Tamalean.Core
+end Tamalean.Engine
 
 -- Dot notation on a pattern whose type reads as the general one (a constructor
 -- applied, a match) finds these definitions there too.

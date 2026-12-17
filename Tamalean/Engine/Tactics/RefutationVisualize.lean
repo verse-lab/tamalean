@@ -51,10 +51,10 @@ public meta section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Interactive.Visualize
+namespace Tamalean.Engine.Refutation.Interactive.Visualize
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Graph
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Engine.Refutation.Graph
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -265,11 +265,11 @@ def renderForWidget (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   let deadEnd := if steps.isEmpty then Search.nodeDeadEnd? registry D ctx else none
   (renderText g ++ renderStepsText steps deadEnd, renderSvg g none, steps)
 
-end Tamalean.Core.Refutation.Interactive.Visualize
+end Tamalean.Engine.Refutation.Interactive.Visualize
 
 /-! ## The tactic -/
 
-namespace Tamalean.Core.Refutation.Interactive
+namespace Tamalean.Engine.Refutation.Interactive
 
 open Lean Lean.Meta Lean.Elab.Tactic
 
@@ -359,7 +359,7 @@ elab_rules : tactic
   | `(tactic| steps? $[using $srcs]?) => stepsCore (srcs.map (·.raw))
 
 -- `steps?` is display-only by design.  The engine imports no Mathlib, so the root of the proof
--- library, `Tamalean/Core.lean`, exempts it from Mathlib's unused-tactic linter.
+-- library, `Tamalean/Metatheory.lean`, exempts it from Mathlib's unused-tactic linter.
 
 /-! ## The always-on panel
 
@@ -560,7 +560,7 @@ on (a thin alias for `show_panel_widgets [local TamarinPanel]`).  Put it once at
 the top of a file and every refutation goal in it displays the dependency graph
 plus clickable applicable steps, with no tactic calls in the proof scripts. -/
 macro "tamarin_panel" : command =>
-  `(show_panel_widgets [local Tamalean.Core.Refutation.Interactive.TamarinPanel])
+  `(show_panel_widgets [local Tamalean.Engine.Refutation.Interactive.TamarinPanel])
 
 /-- `visualize` — show the Tamarin-style panel (dependency graph + clickable
 applicable steps) for the current goal, anchored at this tactic.  It is the
@@ -605,4 +605,4 @@ elab_rules : tactic
 
 -- `visualize` is display-only by design (see `steps?` on Mathlib's unused-tactic linter).
 
-end Tamalean.Core.Refutation.Interactive
+end Tamalean.Engine.Refutation.Interactive

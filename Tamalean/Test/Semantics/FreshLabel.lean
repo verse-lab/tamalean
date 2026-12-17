@@ -33,7 +33,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Semantics.FreshLabel
 
-open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.Minimal.MinimalPSK
 
 /-! ## The rule -/
 

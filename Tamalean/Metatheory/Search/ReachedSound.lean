@@ -1,12 +1,12 @@
 module
 
 public import Tamalean.Engine.Search.Reachable
-public import Tamalean.Core.Search.Driver
+public import Tamalean.Metatheory.Search.Driver
 public import Tamalean.Engine.Proof.Checker.LeafPlanChecker
-public import Tamalean.Core.Search.CaseSupply
-import Tamalean.Core.Proof.Sources.SourceCasesSound
-import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
-import Tamalean.Core.Search.SubstituteShared
+public import Tamalean.Metatheory.Search.CaseSupply
+import Tamalean.Metatheory.Proof.Sources.SourceCasesSound
+import Tamalean.Metatheory.Proof.Checker.LeafPlanCheckerSound
+import Tamalean.Metatheory.Search.SubstituteShared
 public import Mathlib.Data.List.GetD
 
 /-!
@@ -38,9 +38,11 @@ and every case of a checked reduction is bounded by its supply (`checkReductionF
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -355,6 +357,14 @@ theorem substitutionFor?_pruned {registry : GRuleRegistry Sig} [RegistryCarrier 
       (substituteCase?_eq_some.mp hc).1, Option.map_some, filter_singleton_pruned]
   · cases h
 
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **A substitution of a round is checked**, with its pruned cases. -/
 theorem RoundMove.pruned {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {next : Supply}
@@ -382,6 +392,14 @@ theorem RoundMove.dataChecked {registry : GRuleRegistry Sig} [RegistryCarrier re
   obtain ⟨-, pos, he⟩ := substitutionFor?_pruned (D := {}) hx
   rw [he]
   rfl
+
+end Tamalean.Engine.Refutation.Search
+
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The substitution move is checked**, with its pruned case. -/
 theorem substitutionMove?_pruned {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -959,6 +977,14 @@ theorem dataChecked_of_mem_acceptedMoves {registry : GRuleRegistry Sig} [Registr
     m.1.dataPasses .noDestructor = true ∧ m.1.dataPasses .wellFormed = true :=
   Bool.and_eq_true_iff.mp (List.mem_filter.mp h).2
 
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **The search's supplies bound its leaves**: the root's are its ceilings, and every case of a
 move the search takes is bounded by its supply (`checkReductionFromG_bounds`), the pruning only
 dropping cases. -/
@@ -978,6 +1004,14 @@ theorem SearchReachable.bounds {registry : GRuleRegistry Sig} [RegistryCarrier r
       exact checkReductionFromG_bounds registry D ih hcs _
         (List.mem_filter.mp (List.mem_of_getElem? hk)).1
 
+end Tamalean.Engine.Refutation.Search
+
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **The search's moves supply no public name with a prime at the contexts the checker
 reaches** from `ctx₀` (`Reduction.dataPasses` at `ShapeTest.concrete GTerm.unprimed`), as they
 apply no destructor (`dataChecked_of_mem_acceptedMoves`): the search builds its data from the context, and
@@ -989,6 +1023,14 @@ def SearchNamesUnprimed (registry : GRuleRegistry Sig) [RegistryCarrier registry
     (m : Reduction Sig × List (Supply × Ctx Sig)), Reached registry D ctx₀ ctx →
       m ∈ acceptedMoves registry D ctx memo next →
         m.1.dataPasses (.concrete GTerm.unprimed) = true
+
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The leaves the search reaches are reached by the checker**, where its moves supply no name
 with a prime at the contexts the checker reaches (`SearchNamesUnprimed`): every move
@@ -1029,6 +1071,14 @@ theorem Reached.of_checkReductionR {registry : GRuleRegistry Sig} [RegistryCarri
   obtain ⟨c', hc', rfl⟩ := List.mem_map.mp hc
   rw [← checkReductionFromG_of_nil hS] at hcs
   exact .step hctx hr (Supply.ofCtx_bounds ctx) hcs hc'
+
+end Tamalean.Engine.Refutation.Search
+
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Action sources -/
 
@@ -1152,7 +1202,7 @@ theorem graphPremiseCases?_imported {registry : GRuleRegistry Sig} [RegistryCarr
 
 /-- **A use at a premise is of a premise source**: an action source has no premise goal
 (`GraphSource.goalPremise?`). -/
-theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.premise_ne_none_of_useAtPremise?
+theorem _root_.Tamalean.Engine.Refutation.Checker.GraphSource.premise_ne_none_of_useAtPremise?
     {g : GraphSource Sig} {n : Node Sig} {t : TimeMetaId} {l : Nat} {u : EntryUse Sig}
     (h : g.useAtPremise? n t l = some u) : g.premise ≠ none := by
   intro hp
@@ -1160,7 +1210,7 @@ theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.premise_ne_none_of_u
 
 /-- **A use at an action is of an action source**: a premise source has no action goal
 (`GraphSource.goalAction?`). -/
-theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.premise_eq_none_of_useAtAction?
+theorem _root_.Tamalean.Engine.Refutation.Checker.GraphSource.premise_eq_none_of_useAtAction?
     {g : GraphSource Sig} {A : GActionPattern Sig} {s : TimeMetaId} {u : EntryUse Sig}
     (h : g.useAtAction? A s = some u) : g.premise = none := by
   unfold GraphSource.useAtAction? at h
@@ -1177,7 +1227,7 @@ gives has a node at a slot from its goal's slot ceiling up, which a use moves ab
 context's supply (`GraphSource.renameAt`), so that the case adds a step the using context lacks,
 as each case of Tamarin's source of a protocol fact adds the step that concludes the fact.  An
 action source has it trivially. -/
-def _root_.Tamalean.Core.Refutation.Checker.GraphSource.PremiseCasesFresh (g : GraphSource Sig) :
+def _root_.Tamalean.Engine.Refutation.Checker.GraphSource.PremiseCasesFresh (g : GraphSource Sig) :
     Prop :=
   g.premise ≠ none → ∀ u ctx cs, g.cases u ctx = some cs → ∀ leaf ∈ cs,
     ∃ s n, Constraint.node s n ∈ leaf ∧ ctxSlotCeil g.goal ≤ s.val
@@ -1286,4 +1336,4 @@ theorem checkLeafPlan_reached {registry : GRuleRegistry Sig} [RegistryCarrier re
     ∀ c ∈ leaves, Reached registry D ctx₀ c :=
   checkLeafPlanFrom_reached p _ ctx₀ leaves hd (Supply.ofCtx_bounds ctx₀) h .seed
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

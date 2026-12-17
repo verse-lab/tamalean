@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Theories.DHGroup.Composable
-import Tamalean.Core.Theory.FreshSubtermSound
-public import Tamalean.Theories.DHGroup.Theory
+public import Tamalean.Metatheory.Theories.DHGroup.Composable
+import Tamalean.Metatheory.Theory.FreshSubtermSound
+public import Tamalean.Metatheory.Theories.DHGroup.Theory
 public import Tamalean.Engine.Theory.FreshSubterm
 
 /-!
@@ -23,10 +23,12 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.DHGroup
+namespace Tamalean.Metatheory.Theories.DHGroup
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
 open Tamalean.Spec.Theories.DHGroup
-open Tamalean.Core Tamalean.Core.Normalization
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig)
 
@@ -49,7 +51,7 @@ theorem fresh_subterm_of_dhgNorm {n : Nat} (t : GTerm TSig)
 theorem withDestructors_normFreshSubterm (D : DestructorRules TSig)
     (hd : D.DisjointFrom (rtheory S)) :
     NormFreshSubterm (RTheory.withDestructors (rtheory S) D (rtheory_composable S) hd).rNorm :=
-  Tamalean.Core.withDestructors_normFreshSubterm _ _ _ _
+  Tamalean.Metatheory.withDestructors_normFreshSubterm _ _ _ _
 
 /-! ## At the protocol carrier -/
 
@@ -59,4 +61,4 @@ theorem theory_normFreshSubterm (syms : Symbols Sig.toGTermSignature) :
     NormFreshSubterm (theory Sig syms).normTerm :=
   top_normFreshSubterm syms
 
-end Tamalean.Theories.DHGroup
+end Tamalean.Metatheory.Theories.DHGroup

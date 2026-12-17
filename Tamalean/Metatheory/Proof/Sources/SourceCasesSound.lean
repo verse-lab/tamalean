@@ -1,14 +1,14 @@
 module
 
 public import Tamalean.Engine.Proof.Sources.SourceCases
-import Tamalean.Core.Proof.Checker.RenameSound
-public import Tamalean.Core.Proof.Sources.GraphSourcesSound
-public import Tamalean.Core.Proof.Checker.LemmaReuseSound
-public import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
+import Tamalean.Metatheory.Proof.Checker.RenameSound
+public import Tamalean.Metatheory.Proof.Sources.GraphSourcesSound
+public import Tamalean.Metatheory.Proof.Checker.LemmaReuseSound
+public import Tamalean.Metatheory.Proof.Checker.RedundancyCheckerSound
 public import Tamalean.Engine.Proof.Checker.LeafPlanChecker
-import Tamalean.Core.Proof.Checker.InstantiateSound
-import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
-import Tamalean.Core.Proof.Constraints.IrreducibleSound
+import Tamalean.Metatheory.Proof.Checker.InstantiateSound
+import Tamalean.Metatheory.Proof.Checker.LeafPlanCheckerSound
+import Tamalean.Metatheory.Proof.Constraints.IrreducibleSound
 
 /-!
 # Source tables: the covering theorem
@@ -70,10 +70,9 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
-
-open Tamalean.Core
-
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
@@ -102,10 +101,18 @@ theorem SourceEntry.checks_eq {registry : GRuleRegistry Sig} [RegistryCarrier re
     checkLeafPlan registry D e.start e.plan = some e.leafCtxs :=
   of_decide_eq_true h
 
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-- **A seeded lemma that holds is a seed's certificate**: the lemma with its variables moved up
 (`ReusableLemma.seeded`) holds on every valid trace, under every valuation, as the lemma does
 (`NNFFormula.evalT_shift_closed`). -/
-theorem _root_.Tamalean.Core.ReusableLemma.seeded_holds {registry : GRuleRegistry Sig}
+theorem _root_.Tamalean.Engine.ReusableLemma.seeded_holds {registry : GRuleRegistry Sig}
     [RegistryCarrier registry]
     (L : ReusableLemma registry) (hL : L.Holds) (offM offT : Nat) {NR : GDetailedTrace Sig → Prop}
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (_ : NR dt)
@@ -118,7 +125,7 @@ theorem _root_.Tamalean.Core.ReusableLemma.seeded_holds {registry : GRuleRegistr
 (`ReusableLemma.HoldsOn`): an entry certified over those traces may seed a lemma proved over them
 only, such as a lemma about `KU` proved over the traces the criteria keep
 (`ReusableLemma.ofHoldsNonRedundant`). -/
-theorem _root_.Tamalean.Core.ReusableLemma.seeded_holdsOn {registry : GRuleRegistry Sig}
+theorem _root_.Tamalean.Engine.ReusableLemma.seeded_holdsOn {registry : GRuleRegistry Sig}
     [RegistryCarrier registry]
     (L : ReusableLemma registry) {NR : GDetailedTrace Sig → Prop} (hL : L.HoldsOn NR)
     (offM offT : Nat) {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt)
@@ -126,6 +133,14 @@ theorem _root_.Tamalean.Core.ReusableLemma.seeded_holdsOn {registry : GRuleRegis
     (L.seeded offM offT).evalT registry.theory dt tv iv :=
   (NNFFormula.evalT_shift_closed registry.theory dt L.closed offM offT tv iv).mpr
     (hL hv.1 hv.2 hn tv iv)
+
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- A leaf of an entry, without the seeds, is one of its cases, or it is one of its closed
 leaves. -/
@@ -149,6 +164,14 @@ theorem SourceEntry.start_holds {registry : GRuleRegistry Sig} [RegistryCarrier 
   · obtain ⟨φ, hφ, rfl⟩ := List.mem_map.mp hc
     exact hseeds φ hφ
   · exact hgoal c hc
+
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## A case of an entry with seeds holds where its leaf does
 
@@ -465,6 +488,14 @@ theorem leafAtoms_holds (registry : GRuleRegistry Sig) [RegistryCarrier registry
         ⟨Nat.le_trans hcs.1 h₁.1, Nat.le_trans hcs.2 h₁.2.1⟩
         (fun d hd => holds_of_agree hcs htv₁ hiv₁ hd (h d (List.mem_cons_of_mem _ hd)))
 
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-- **A case of an entry holds where its leaf does**, under valuations that agree with the leaf's
 below the names of the goal and of the leaf: without seeds the case is the leaf; with seeds it
 keeps constraints of the leaf, which hold as they do, and adds the atoms of the existentials and
@@ -542,6 +573,14 @@ theorem Constraint.foundAfterDefs_holds {registry : GRuleRegistry Sig} [Registry
       · cases hτ
   | _ => simp [Constraint.foundAfterDefs] at h
 
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-- **A goal at a use, from a test that finds it**: in a context that holds, where every constraint
 of the goal `goal` is safe to rename at the use `u` and, renamed, is found by a test `found` whose
 findings hold, or is a normal-form condition the context has after its definitions
@@ -589,6 +628,14 @@ theorem goal_holds_at_use_of_found {registry : GRuleRegistry Sig} [RegistryCarri
   · exact (Constraint.rename_holds registry dt tv iv (fun m hm => (hknown m hm).2) h.1).mp
       (hfound _ h.2)
   · exact Constraint.foundAfterDefs_holds henv h _
+
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- **The covering argument of an entry**: if the entry is certified with the criteria's data
 (`SourceEntry.CheckedOn`), for sources certified over the traces the criteria keep, in the
@@ -775,6 +822,14 @@ theorem SourceEntry.covers_realized (registry : GRuleRegistry Sig) [RegistryCarr
   realized_of_caseExtends hπ
     (SourceEntry.covers registry R he hv hn hπ hnext happ henv)
 
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-- **A table covers an action goal** over the valid traces a model's criteria keep: where a
 table whose entries are all certified gives cases for the goal (`tableCasesAt?`), in a context
 that holds and that its supply bounds, one of them is in the extending form
@@ -796,6 +851,14 @@ theorem tableCasesAt?_covers (registry : GRuleRegistry Sig) [RegistryCarrier reg
   exact SourceEntry.covers registry R (htable e he) hv hn hπ hnext hu henv
 
 /-! ## A table entry as a graph source -/
+
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- **No constraint of an expansion is a node**: a node is dropped, an edge or a chain read as
 itself and its ordering, every other constraint as itself; a context without a node is its own
@@ -1060,6 +1123,14 @@ theorem SourceEntry.useAtAction?_toGraphSource (e : SourceEntry Sig) (A : GActio
   | none => rfl
   | some p => rfl
 
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-- The first entry of a list that gives cases at an action goal, as graph sources and as
 entries, where no entry's goal has a node. -/
 theorem findSome?_toGraphSource {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -1106,4 +1177,4 @@ theorem graphActionCases?_graphSources {registry : GRuleRegistry Sig} [RegistryC
           (ctx := ctx) (s := s) (A := A) (e :: rest) hgoal
       · rfl
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

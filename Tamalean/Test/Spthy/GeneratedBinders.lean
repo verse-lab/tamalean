@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core
-meta import Tamalean.Core
+public import Tamalean.Metatheory
+meta import Tamalean.Metatheory
 
 @[expose] public section
 
@@ -27,9 +27,9 @@ namespace Tamalean.Test.Spthy.GeneratedBinders
 
 /-! The declarations whose proofs and computations bind such variables are there. -/
 
-example : Tamalean.Core.DestructorConstructions.Requirements registry :=
+example : Tamalean.Metatheory.DestructorConstructions.Requirements registry :=
   registryDestructorConstructions
-example : Tamalean.Core.Refutation.Search.SearchFacts registry := registry_searchFacts
-example : List (Tamalean.Core.Exposure.ExposureEntry protocolSig) := registry_headTable
+example : Tamalean.Metatheory.Refutation.Search.SearchFacts registry := registry_searchFacts
+example : List (Tamalean.Engine.Exposure.ExposureEntry protocolSig) := registry_headTable
 
 end Tamalean.Test.Spthy.GeneratedBinders

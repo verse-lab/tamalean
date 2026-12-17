@@ -1,8 +1,8 @@
 module
 
 public import Tamalean.Engine.Normalized.ConstraintNormal
-public import Tamalean.Core.Normalized.ConstraintLanguageSound
-public import Tamalean.Core.Normalized.NodeNormalSound
+public import Tamalean.Metatheory.Normalized.ConstraintLanguageSound
+public import Tamalean.Metatheory.Normalized.NodeNormalSound
 
 /-!
 # A constraint in normal form: the proofs
@@ -22,9 +22,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
@@ -277,7 +278,7 @@ theorem _root_.Tamalean.Spec.GActionPattern.normFree_of_constructorOnly {T : GTh
 /-! ## Holding together -/
 
 /-- **An atom in normal form holds exactly when it does.** -/
-theorem _root_.Tamalean.Core.FormulaAtom.evalT_toNormal (T : GTheory Sig)
+theorem _root_.Tamalean.Engine.FormulaAtom.evalT_toNormal (T : GTheory Sig)
     (dt : GDetailedTrace Sig) (bound : List TermMetaId) (tv : Sig.TermValuation)
     (iv : TimeValuation) (a : FormulaAtom Sig) :
     (a.toNormal T bound).evalT T dt tv iv ↔ a.evalT T dt tv iv := by
@@ -291,7 +292,7 @@ theorem _root_.Tamalean.Core.FormulaAtom.evalT_toNormal (T : GTheory Sig)
 
 /-- **A formula in normal form holds exactly when it does**, under every valuation, whatever
 the variables taken as bound. -/
-theorem _root_.Tamalean.Core.NNFFormula.evalT_toNormal (T : GTheory Sig)
+theorem _root_.Tamalean.Engine.NNFFormula.evalT_toNormal (T : GTheory Sig)
     (dt : GDetailedTrace Sig) :
     ∀ (φ : NNFFormula Sig) (bound : List TermMetaId) (tv : Sig.TermValuation)
       (iv : TimeValuation), (φ.toNormal T bound).evalT T dt tv iv ↔ φ.evalT T dt tv iv
@@ -309,6 +310,14 @@ theorem _root_.Tamalean.Core.NNFFormula.evalT_toNormal (T : GTheory Sig)
       exists_congr fun _ => and_congr_right fun _ => b.evalT_toNormal T dt (x :: bound) _ iv
   | .allT _ b, bound, tv, _ => forall_congr' fun _ => b.evalT_toNormal T dt bound tv _
   | .exT _ b, bound, tv, _ => exists_congr fun _ => b.evalT_toNormal T dt bound tv _
+
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- **A parameter of a node in normal form keeps its value**, up to the normalizer. -/
 theorem Node.toNormal_σ_eval (T : GTheory Sig) (tv : Sig.TermValuation) (n : Node Sig)
@@ -344,6 +353,14 @@ theorem Constraint.holds_toNormal (registry : GRuleRegistry Sig) [RegistryCarrie
     | irreducibleAC p => exact Iff.rfl
     | last s => exact Iff.rfl
 
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-- **A context is realized exactly when its normal form is.** -/
 theorem CtxRealized.toNormal_iff {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {dt : GDetailedTrace Sig}
@@ -365,6 +382,14 @@ theorem CtxRealized.toNormal {registry : GRuleRegistry Sig} [RegistryCarrier reg
 
 /-! ## Over a carrier whose constructors have no equations -/
 
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-- **Over a carrier whose constructors have no equations, a constraint is written as it is.** -/
 theorem Constraint.toNormal_of_structural {T : GTheory Sig} (h : T.constructorStructural = true)
     (c : Constraint Sig) : c.toNormal T = c := by
@@ -376,6 +401,14 @@ theorem Constraint.toNormal_of_argwiseOnly {T : GTheory Sig} {c : Constraint Sig
     (h : c.argwiseOnly T = true) : c.toNormal T = c := by
   simp [Constraint.toNormal, h]
 
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-- The constraints of a context, written as they are there. -/
 theorem map_toNormal_of_structural {T : GTheory Sig} (h : T.constructorStructural = true)
     (ctx : Ctx Sig) : ctx.map (Constraint.toNormal T) = ctx := by
@@ -383,6 +416,14 @@ theorem map_toNormal_of_structural {T : GTheory Sig} (h : T.constructorStructura
   exact List.map_congr_left fun c _ => Constraint.toNormal_of_structural h c
 
 /-! ## Constraints without terms -/
+
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- A time atom, an edge and a chain are written as they are. -/
 theorem Constraint.toNormal_tLt (T : GTheory Sig) (b : Bool) (i j : TimeMetaId) :
@@ -506,6 +547,14 @@ theorem Constraint.toNormal_eqTerm (T : GTheory Sig) (a b : Sig.GTermPattern) :
   · exact .inl rfl
   · right
     simp [Constraint.eqTerm, NNFFormula.toNormal, FormulaAtom.toNormal]
+
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- **A pattern without a destructor has a normal form as its instance under normal forms**
 (`evalNormal`), over a carrier argument-wise at every symbol that is no destructor. -/
@@ -640,6 +689,14 @@ theorem normNodeTerm_inst_of_normal {T : GTheory Sig} {s : TimeMetaId} {n : Node
       Option.some.injEq] at this
     exact this
 
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-- **An equation without destructors is written as it is**, over a carrier argument-wise at
 every symbol that is no destructor: every application in it is at such a symbol
 (`Constraint.toNormal_of_argwiseOnly`). -/
@@ -651,6 +708,14 @@ theorem Constraint.toNormal_eqTerm_of_constructorOnly {T : GTheory Sig}
     simp only [Constraint.eqTerm, Constraint.argwiseOnly, NNFFormula.argwiseOnly,
       Bool.and_eq_true]
     exact ⟨evalNormal_of_constructorOnly hargwise a ha, evalNormal_of_constructorOnly hargwise b hb⟩)
+
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## The names -/
 
@@ -666,7 +731,7 @@ theorem _root_.Tamalean.Spec.GActionPattern.mem_metas_normNode (T : GTheory Sig)
       exact ⟨t, ht, mem_metas_normNodeTerm T hm⟩
 
 /-- A metavariable of an atom in normal form is one of the atom. -/
-theorem _root_.Tamalean.Core.FormulaAtom.mem_termMetas_toNormal (T : GTheory Sig)
+theorem _root_.Tamalean.Engine.FormulaAtom.mem_termMetas_toNormal (T : GTheory Sig)
     (bound : List TermMetaId) {a : FormulaAtom Sig} {m : TermMetaId}
     (h : m ∈ (a.toNormal T bound).toTrace.termMetas) : m ∈ a.toTrace.termMetas := by
   cases a with
@@ -681,7 +746,7 @@ theorem _root_.Tamalean.Core.FormulaAtom.mem_termMetas_toNormal (T : GTheory Sig
   | tEq i j => exact h
 
 /-- A metavariable of a formula in normal form is one of the formula. -/
-theorem _root_.Tamalean.Core.NNFFormula.mem_termMetas_toNormal (T : GTheory Sig) :
+theorem _root_.Tamalean.Engine.NNFFormula.mem_termMetas_toNormal (T : GTheory Sig) :
     ∀ (φ : NNFFormula Sig) (bound : List TermMetaId) {m : TermMetaId},
       m ∈ (φ.toNormal T bound).termMetas → m ∈ φ.termMetas
   | .tt, _, _, h => h
@@ -702,7 +767,7 @@ theorem _root_.Tamalean.Core.NNFFormula.mem_termMetas_toNormal (T : GTheory Sig)
   | .exT _ b, bound, _, h => b.mem_termMetas_toNormal T bound h
 
 /-- The slots of a formula in normal form are the formula's. -/
-theorem _root_.Tamalean.Core.NNFFormula.timeMetas_toNormal (T : GTheory Sig) :
+theorem _root_.Tamalean.Engine.NNFFormula.timeMetas_toNormal (T : GTheory Sig) :
     ∀ (φ : NNFFormula Sig) (bound : List TermMetaId),
       (φ.toNormal T bound).timeMetas = φ.timeMetas
   | .tt, _ => rfl
@@ -725,6 +790,14 @@ theorem _root_.Tamalean.Core.NNFFormula.timeMetas_toNormal (T : GTheory Sig) :
   | .exM _ x b, bound => b.timeMetas_toNormal T (x :: bound)
   | .allT _ b, bound => b.timeMetas_toNormal T bound
   | .exT _ b, bound => b.timeMetas_toNormal T bound
+
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- **A metavariable of a constraint in normal form is one of the constraint.** -/
 theorem Constraint.mem_termMetas_toNormal (T : GTheory Sig) {c : Constraint Sig}
@@ -760,6 +833,14 @@ theorem Constraint.timeMetas_toNormal (T : GTheory Sig) (c : Constraint Sig) :
     | formula φ | solved φ => exact φ.timeMetas_toNormal T []
     | _ => rfl
 
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-! ## Without destructors, as written
 
 Over a carrier that normalizes an application of a constructor argument by argument, a term without
@@ -768,7 +849,7 @@ destructors is its own normal form. -/
 
 /-- **A formula without destructors is its own normal form**, over a carrier that normalizes an
 application of a constructor argument by argument. -/
-theorem _root_.Tamalean.Core.NNFFormula.toNormal_of_noDestructor {T : GTheory Sig}
+theorem _root_.Tamalean.Engine.NNFFormula.toNormal_of_noDestructor {T : GTheory Sig}
     (hT : T.NormArgwiseOnConstructors) :
     ∀ (φ : NNFFormula Sig) (bound : List TermMetaId), φ.passes .noDestructor = true →
       φ.toNormal T bound = φ
@@ -803,6 +884,14 @@ theorem _root_.Tamalean.Core.NNFFormula.toNormal_of_noDestructor {T : GTheory Si
   | .allT i f, bound, h => by simp only [NNFFormula.toNormal, f.toNormal_of_noDestructor hT bound h]
   | .exT i f, bound, h => by simp only [NNFFormula.toNormal, f.toNormal_of_noDestructor hT bound h]
 
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-- **A formula constraint without destructors is written as it is**, over a carrier that
 normalizes an application of a constructor argument by argument. -/
 theorem Constraint.toNormal_formula_of_noDestructor {T : GTheory Sig}
@@ -813,6 +902,14 @@ theorem Constraint.toNormal_formula_of_noDestructor {T : GTheory Sig}
   · rfl
   · dsimp only
     rw [φ.toNormal_of_noDestructor hT [] h]
+
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-! ## Written once, written for good
 
@@ -826,7 +923,7 @@ theorem _root_.Tamalean.Spec.GActionPattern.normNode_idem (T : GTheory Sig)
   cases A <;> simp [GActionPattern.normNode, normNodeTerm_idem, List.map_map, Function.comp_def]
 
 /-- **An atom in normal form is its own normal form.** -/
-theorem _root_.Tamalean.Core.FormulaAtom.toNormal_idem (T : GTheory Sig)
+theorem _root_.Tamalean.Engine.FormulaAtom.toNormal_idem (T : GTheory Sig)
     (bound : List TermMetaId) (a : FormulaAtom Sig) :
     (a.toNormal T bound).toNormal T bound = a.toNormal T bound := by
   cases a with
@@ -836,7 +933,7 @@ theorem _root_.Tamalean.Core.FormulaAtom.toNormal_idem (T : GTheory Sig)
   | tEq i j => rfl
 
 /-- **A formula in normal form is its own normal form.** -/
-theorem _root_.Tamalean.Core.NNFFormula.toNormal_idem (T : GTheory Sig) :
+theorem _root_.Tamalean.Engine.NNFFormula.toNormal_idem (T : GTheory Sig) :
     ∀ (φ : NNFFormula Sig) (bound : List TermMetaId),
       (φ.toNormal T bound).toNormal T bound = φ.toNormal T bound
   | .tt, _ => rfl
@@ -851,6 +948,14 @@ theorem _root_.Tamalean.Core.NNFFormula.toNormal_idem (T : GTheory Sig) :
   | .exM k x f, bound => by simp only [NNFFormula.toNormal, f.toNormal_idem T (x :: bound)]
   | .allT i f, bound => by simp only [NNFFormula.toNormal, f.toNormal_idem T bound]
   | .exT i f, bound => by simp only [NNFFormula.toNormal, f.toNormal_idem T bound]
+
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- **A constraint in normal form is its own normal form.** -/
 theorem Constraint.toNormal_idem (T : GTheory Sig) (c : Constraint Sig) :
@@ -933,12 +1038,28 @@ theorem Ctx.normal_toNormal (T : GTheory Sig) (ctx : Ctx Sig) : Ctx.Normal T (ct
 theorem Ctx.normal_of_structural {T : GTheory Sig} (h : T.constructorStructural = true)
     (ctx : Ctx Sig) : Ctx.Normal T ctx := fun c _ => Constraint.toNormal_of_structural h c
 
+end Tamalean.Engine.Refutation.Checker
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
 /-- The Boolean test of normal form (`ctxNormalB`) decides it. -/
 theorem ctxNormalB_iff (T : GTheory Sig) (ctx : Ctx Sig) :
     ctxNormalB T ctx = true ↔ Ctx.Normal T ctx := by
   simp [ctxNormalB, Ctx.Normal, List.all_eq_true]
 
 /-! ## A formula as given, or in normal form -/
+
+end Tamalean.Metatheory.Refutation.Checker
+
+namespace Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- A constraint of the context the context has, as given or in normal form. -/
 theorem Ctx.containsNormal_of_mem {T : GTheory Sig} {ctx : Ctx Sig} {c : Constraint Sig}
@@ -962,4 +1083,4 @@ theorem Ctx.mem_of_containsNormal {T : GTheory Sig} {ctx : Ctx Sig} {ψ : NNFFor
     · cases he
     · cases he
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

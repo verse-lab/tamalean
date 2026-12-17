@@ -1,247 +1,247 @@
 module
 
-public import Tamalean.Core.Search.Completeness
+public import Tamalean.Metatheory.Search.Completeness
 public import Tamalean.Examples.Minimal.Properties
 public import Tamalean.Test.Frontend.DHModel
 public import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Core.Search.Completeness
+meta import Tamalean.Metatheory.Search.Completeness
 meta import Tamalean.Examples.Minimal.Properties
 meta import Tamalean.Test.Frontend.DHModel
 meta import Tamalean.Engine.Tactics.RefutationInteractive
-import all Tamalean.Core
-import all Tamalean.Core.EngineNames
-import all Tamalean.Core.Textbook.DestructorConstructions.Bridge
-import all Tamalean.Core.Textbook.DestructorConstructions.Inclusion
-import all Tamalean.Core.Textbook.DestructorConstructions.Instance
-import all Tamalean.Core.Textbook.DestructorConstructions.Origin
-import all Tamalean.Core.Textbook.DestructorConstructions.Registry
-import all Tamalean.Core.Textbook.RenamingInvarianceSound
-import all Tamalean.Core.Textbook.DestructorConstructions.Requirements
-import all Tamalean.Core.Textbook.DestructorConstructions.Simulation
-import all Tamalean.Core.Textbook.DestructorConstructions.Swap
-import all Tamalean.Core.Textbook.DestructorConstructions.Union
-import all Tamalean.Core.ModuloE.EquationsSound
-import all Tamalean.Core.ModuloE.QuotientSemantics
-import all Tamalean.Core.NonRedundant.DeconstructionFirst
-import all Tamalean.Core.NonRedundant.GuardedInvarianceSound
-import all Tamalean.Core.NonRedundant.Known
-import all Tamalean.Core.NonRedundant.Merges
-import all Tamalean.Core.NonRedundant.Redundancy
-import all Tamalean.Core.NonRedundant.TraceSurgery
-import all Tamalean.Core.Normalized.ConstraintEvalSound
-import all Tamalean.Core.Normalized.ConstraintLanguageSound
-import all Tamalean.Core.Normalized.Constructible
-import all Tamalean.Core.Normalized.ConstructorLaws
-import all Tamalean.Core.Normalized.DeconChain
-import all Tamalean.Core.Normalized.DestructorFreeSound
-import all Tamalean.Core.Normalized.FormulaInstSound
-import all Tamalean.Core.Normalized.FreshnessSound
-import all Tamalean.Core.Normalized.LinearitySound
-import all Tamalean.Core.Normalized.ModuloTheorySound
-import all Tamalean.Core.Normalized.NodeSound
-import all Tamalean.Core.Normalized.Origination
-import all Tamalean.Core.Normalized.Providers
-import all Tamalean.Core.Normalized.ProvidersReplay
-import all Tamalean.Core.Normalized.QuotientTransfer
-import all Tamalean.Core.Normalized.RegistrySound
-import all Tamalean.Core.Normalized.Semantics
-import all Tamalean.Core.Normalized.StandardRegistrySound
-import all Tamalean.Core.Normalized.TraceEvalDecided
-import all Tamalean.Core.Normalized.TraceEvalSound
-import all Tamalean.Core.Normalized.TraceFormula
-import all Tamalean.Core.Normalized.TraceReplay
-import all Tamalean.Core.Normalized.UnionDeconstruction
-import all Tamalean.Core.Normalized.WellFormed
-import all Tamalean.Core.Normalized.WitnessSound
-import all Tamalean.Core.Proof.Checker.DefVariantsSound
-import all Tamalean.Core.Proof.Checker.EdgesSound
-import all Tamalean.Core.Proof.Checker.ExploitSound
-import all Tamalean.Core.Proof.Checker.InstantiateSound
-import all Tamalean.Core.Proof.Checker.KdChainsSound
-import all Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
-import all Tamalean.Core.Proof.Checker.LemmaReuseSound
-import all Tamalean.Core.Proof.Checker.NodeBindingSound
-import all Tamalean.Core.Proof.Checker.NodeEqSound
-import all Tamalean.Core.Proof.Checker.RedundancyBuiltin
-import all Tamalean.Core.Proof.Checker.RedundancyCheckerSound
-import all Tamalean.Core.Proof.Checker.RedundancyCommutativeSound
-import all Tamalean.Core.Proof.Checker.RedundancyDeduction
-import all Tamalean.Core.Proof.Checker.RedundancyDeductionCriteria
-import all Tamalean.Core.Proof.Checker.RedundancyDeductionOrder
-import all Tamalean.Core.Proof.Checker.RedundancyDeductionSimulation
-import all Tamalean.Core.Proof.Checker.RedundancyFreshSound
-import all Tamalean.Core.Proof.Checker.RedundancyNormal
-import all Tamalean.Core.Proof.Checker.RedundancyPairingSound
-import all Tamalean.Core.Proof.Checker.RedundancyPatternsSound
-import all Tamalean.Core.Proof.Checker.RedundancyUnion
-import all Tamalean.Core.Proof.Checker.RefutationCheckerSound
-import all Tamalean.Core.Proof.Checker.RenameSound
-import all Tamalean.Core.Proof.Checker.SolveForSound
-import all Tamalean.Core.Proof.Checker.SubstituteSound
-import all Tamalean.Core.Proof.Constraints.AtomDistinctSound
-import all Tamalean.Core.Proof.Constraints.AtomPartitionSound
-import all Tamalean.Core.Proof.Constraints.ClashCloserSound
-import all Tamalean.Core.Proof.Constraints.ConstraintSound
-import all Tamalean.Core.Proof.Constraints.ExpandSound
-import all Tamalean.Core.Proof.Constraints.Extending
-import all Tamalean.Core.Proof.Constraints.FreshTwiceSound
-import all Tamalean.Core.Proof.Constraints.HeadsSound
-import all Tamalean.Core.Proof.Constraints.IrreducibleSound
-import all Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import all Tamalean.Core.Proof.Constraints.SlotClassesSound
-import all Tamalean.Core.Proof.Constraints.SortedClashSound
-import all Tamalean.Core.Proof.Constraints.TimeGuardSound
-import all Tamalean.Core.Proof.Invariants.ACLayerAtoms
-import all Tamalean.Core.Proof.Invariants.ExposureCoverSound
-import all Tamalean.Core.Proof.Invariants.ExposureGraphSound
-import all Tamalean.Core.Proof.Invariants.FreshOrigin
-import all Tamalean.Core.Proof.Invariants.InvariantCoverSound
-import all Tamalean.Core.Proof.Invariants.KnowledgeAtom
-import all Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
-import all Tamalean.Core.Proof.Invariants.TheoryExposureSound
-import all Tamalean.Core.Proof.Leaves.ACOp
-import all Tamalean.Core.Proof.Leaves.Attr
-import all Tamalean.Core.Proof.Leaves.Lemmas
-import all Tamalean.Core.Proof.Leaves.Realize
-import all Tamalean.Core.Proof.Leaves.Theory
-import all Tamalean.Core.Proof.Matching.CertCheckSound
-import all Tamalean.Core.Proof.Matching.Determinacy
-import all Tamalean.Core.Proof.Matching.MatchDom
-import all Tamalean.Core.Proof.Matching.UnifySound
-import all Tamalean.Core.Proof.Matching.ValuationsBridge
-import all Tamalean.Core.Proof.Sources.AtomicSourcesSound
-import all Tamalean.Core.Proof.Sources.ConsumeBridgeSound
-import all Tamalean.Core.Proof.Sources.Deduction
-import all Tamalean.Core.Proof.Sources.FreshSafeOnConstructorsSound
-import all Tamalean.Core.Proof.Sources.GraphSourceCasesSound
-import all Tamalean.Core.Proof.Sources.GraphSourcesSound
-import all Tamalean.Core.Proof.Sources.SourceCasesSound
-import all Tamalean.Core.Proof.Sources.TraceFacts
-import all Tamalean.Core.Proof.Uniqueness.Lineage
-import all Tamalean.Core.Proof.Uniqueness.LineageCheckSound
-import all Tamalean.Core.Proof.Uniqueness.LinearCollisionSound
-import all Tamalean.Core.Search.AttackerMoves
-import all Tamalean.Core.Search.CaseSupply
-import all Tamalean.Core.Search.CertifyData
-import all Tamalean.Core.Search.Completeness
-import all Tamalean.Core.Search.CoveredSlots
-import all Tamalean.Core.Search.Driver
-import all Tamalean.Core.Search.EagerMoves
-import all Tamalean.Core.Search.EdgeMoves
-import all Tamalean.Core.Search.EquationMoves
-import all Tamalean.Core.Search.FormulaMoves
-import all Tamalean.Core.Search.FormulasHold
-import all Tamalean.Core.Search.FreshMoves
-import all Tamalean.Core.Search.GoalReader
-import all Tamalean.Core.Search.GraphProgress
-import all Tamalean.Core.Search.GuardedSeed
-import all Tamalean.Core.Search.GuardsMatch
-import all Tamalean.Core.Search.GuardsObserved
-import all Tamalean.Core.Search.Invariant.BindersOccur
-import all Tamalean.Core.Search.Invariant.ChainStarts
-import all Tamalean.Core.Search.Invariant.ChainsAtKD
-import all Tamalean.Core.Search.Invariant.DecidedFormulas
-import all Tamalean.Core.Search.Invariant.Decompositions
-import all Tamalean.Core.Search.Invariant.EvalGuardSim
-import all Tamalean.Core.Search.Invariant.Followed
-import all Tamalean.Core.Search.Invariant.GuardSim
-import all Tamalean.Core.Search.Invariant.GuardedUniversals
-import all Tamalean.Core.Search.Invariant.InstanceSim
-import all Tamalean.Core.Search.Invariant.KULogged
-import all Tamalean.Core.Search.Invariant.NormalConditions
-import all Tamalean.Core.Search.Invariant.NodesOfRegistry
-import all Tamalean.Core.Search.Invariant.Pieces
-import all Tamalean.Core.Search.Invariant.RenameSim
-import all Tamalean.Core.Search.Invariant.SeedRealized
-import all Tamalean.Core.Search.Invariant.Shape
-import all Tamalean.Core.Search.Invariant.SidesRecorded
-import all Tamalean.Core.Search.Invariant.TakersCover
-import all Tamalean.Core.Search.Invariant.Unified
-import all Tamalean.Core.Search.Invariant.Unifiers
-import all Tamalean.Core.Search.Invariants
-import all Tamalean.Core.Search.LaidCriteria
-import all Tamalean.Core.Search.LaidFresh
-import all Tamalean.Core.Search.LaidKD
-import all Tamalean.Core.Search.LaidReplay
-import all Tamalean.Core.Search.LaidRules
-import all Tamalean.Core.Search.LayoutSound
-import all Tamalean.Core.Search.OpeningMoves
-import all Tamalean.Core.Search.OrderMoves
-import all Tamalean.Core.Search.ProgressMoves
-import all Tamalean.Core.Search.ProvenanceMoves
-import all Tamalean.Core.Search.ReachedSound
-import all Tamalean.Core.Search.RealizationSound
-import all Tamalean.Core.Search.Resolution
-import all Tamalean.Core.Search.SearchConcrete
-import all Tamalean.Core.Search.SearchInstances
-import all Tamalean.Core.Search.SeedSound
-import all Tamalean.Core.Search.SolvedFormSound
-import all Tamalean.Core.Search.SteplessSupplied
-import all Tamalean.Core.Search.UnifiedFacts
-import all Tamalean.Core.Search.UniversalsHold
-import all Tamalean.Core.Search.VariableWalk
-import all Tamalean.Core.Theory.ACComposable
-import all Tamalean.Core.Theory.ACNormalizeSpec
-import all Tamalean.Core.Theory.BagCountSound
-import all Tamalean.Core.Theory.Canon
-import all Tamalean.Core.Theory.ClashGatedSound
-import all Tamalean.Core.Theory.ClashSound
-import all Tamalean.Core.Theory.DestructorAlienHead
-import all Tamalean.Core.Theory.DestructorConservativeSound
-import all Tamalean.Core.Theory.DestructorLayerSound
-import all Tamalean.Core.Theory.DestructorMatchSound
-import all Tamalean.Core.Theory.FreshSubstSound
-import all Tamalean.Core.Theory.FreshSubtermSound
-import all Tamalean.Core.Theory.GroupsSound
-import all Tamalean.Core.Theory.LayerAtomsSound
-import all Tamalean.Core.Theory.NormalizationSpecSound
-import all Tamalean.Core.Theory.RTheoryFreshSound
-import all Tamalean.Core.Theory.RTheorySound
-import all Tamalean.Core.Theory.RootHeads
-import all Tamalean.Core.Theory.SortedInsertSound
-import all Tamalean.Core.Theory.SpineSpec
-import all Tamalean.Core.Theory.SpineSubterm
-import all Tamalean.Core.Theory.TermOrderSound
-import all Tamalean.Core.Theory.TheorySound
-import all Tamalean.Core.Theory.UnionNormalForm
-import all Tamalean.Core.Theory.VariantsSound
+import all Tamalean.Metatheory
+import all Tamalean.Metatheory.EngineNames
+import all Tamalean.Metatheory.Textbook.DestructorConstructions.Bridge
+import all Tamalean.Metatheory.Textbook.DestructorConstructions.Inclusion
+import all Tamalean.Metatheory.Textbook.DestructorConstructions.Instance
+import all Tamalean.Metatheory.Textbook.DestructorConstructions.Origin
+import all Tamalean.Metatheory.Textbook.DestructorConstructions.Registry
+import all Tamalean.Metatheory.Textbook.RenamingInvarianceSound
+import all Tamalean.Metatheory.Textbook.DestructorConstructions.Requirements
+import all Tamalean.Metatheory.Textbook.DestructorConstructions.Simulation
+import all Tamalean.Metatheory.Textbook.DestructorConstructions.Swap
+import all Tamalean.Metatheory.Textbook.DestructorConstructions.Union
+import all Tamalean.Metatheory.ModuloE.EquationsSound
+import all Tamalean.Metatheory.ModuloE.QuotientSemantics
+import all Tamalean.Metatheory.NonRedundant.DeconstructionFirst
+import all Tamalean.Metatheory.NonRedundant.GuardedInvarianceSound
+import all Tamalean.Metatheory.NonRedundant.Known
+import all Tamalean.Metatheory.NonRedundant.Merges
+import all Tamalean.Metatheory.NonRedundant.Redundancy
+import all Tamalean.Metatheory.NonRedundant.TraceSurgery
+import all Tamalean.Metatheory.Normalized.ConstraintEvalSound
+import all Tamalean.Metatheory.Normalized.ConstraintLanguageSound
+import all Tamalean.Metatheory.Normalized.Constructible
+import all Tamalean.Metatheory.Normalized.ConstructorLaws
+import all Tamalean.Metatheory.Normalized.DeconChain
+import all Tamalean.Metatheory.Normalized.DestructorFreeSound
+import all Tamalean.Metatheory.Normalized.FormulaInstSound
+import all Tamalean.Metatheory.Normalized.FreshnessSound
+import all Tamalean.Metatheory.Normalized.LinearitySound
+import all Tamalean.Metatheory.Normalized.ModuloTheorySound
+import all Tamalean.Metatheory.Normalized.NodeSound
+import all Tamalean.Metatheory.Normalized.Origination
+import all Tamalean.Metatheory.Normalized.Providers
+import all Tamalean.Metatheory.Normalized.ProvidersReplay
+import all Tamalean.Metatheory.Normalized.QuotientTransfer
+import all Tamalean.Metatheory.Normalized.RegistrySound
+import all Tamalean.Metatheory.Normalized.Semantics
+import all Tamalean.Metatheory.Normalized.StandardRegistrySound
+import all Tamalean.Metatheory.Normalized.TraceEvalDecided
+import all Tamalean.Metatheory.Normalized.TraceEvalSound
+import all Tamalean.Metatheory.Normalized.TraceFormula
+import all Tamalean.Metatheory.Normalized.TraceReplay
+import all Tamalean.Metatheory.Normalized.UnionDeconstruction
+import all Tamalean.Metatheory.Normalized.WellFormed
+import all Tamalean.Metatheory.Normalized.WitnessSound
+import all Tamalean.Metatheory.Proof.Checker.DefVariantsSound
+import all Tamalean.Metatheory.Proof.Checker.EdgesSound
+import all Tamalean.Metatheory.Proof.Checker.ExploitSound
+import all Tamalean.Metatheory.Proof.Checker.InstantiateSound
+import all Tamalean.Metatheory.Proof.Checker.KdChainsSound
+import all Tamalean.Metatheory.Proof.Checker.LeafPlanCheckerSound
+import all Tamalean.Metatheory.Proof.Checker.LemmaReuseSound
+import all Tamalean.Metatheory.Proof.Checker.NodeBindingSound
+import all Tamalean.Metatheory.Proof.Checker.NodeEqSound
+import all Tamalean.Metatheory.Proof.Checker.RedundancyBuiltin
+import all Tamalean.Metatheory.Proof.Checker.RedundancyCheckerSound
+import all Tamalean.Metatheory.Proof.Checker.RedundancyCommutativeSound
+import all Tamalean.Metatheory.Proof.Checker.RedundancyDeduction
+import all Tamalean.Metatheory.Proof.Checker.RedundancyDeductionCriteria
+import all Tamalean.Metatheory.Proof.Checker.RedundancyDeductionOrder
+import all Tamalean.Metatheory.Proof.Checker.RedundancyDeductionSimulation
+import all Tamalean.Metatheory.Proof.Checker.RedundancyFreshSound
+import all Tamalean.Metatheory.Proof.Checker.RedundancyNormal
+import all Tamalean.Metatheory.Proof.Checker.RedundancyPairingSound
+import all Tamalean.Metatheory.Proof.Checker.RedundancyPatternsSound
+import all Tamalean.Metatheory.Proof.Checker.RedundancyUnion
+import all Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
+import all Tamalean.Metatheory.Proof.Checker.RenameSound
+import all Tamalean.Metatheory.Proof.Checker.SolveForSound
+import all Tamalean.Metatheory.Proof.Checker.SubstituteSound
+import all Tamalean.Metatheory.Proof.Constraints.AtomDistinctSound
+import all Tamalean.Metatheory.Proof.Constraints.AtomPartitionSound
+import all Tamalean.Metatheory.Proof.Constraints.ClashCloserSound
+import all Tamalean.Metatheory.Proof.Constraints.ConstraintSound
+import all Tamalean.Metatheory.Proof.Constraints.ExpandSound
+import all Tamalean.Metatheory.Proof.Constraints.Extending
+import all Tamalean.Metatheory.Proof.Constraints.FreshTwiceSound
+import all Tamalean.Metatheory.Proof.Constraints.HeadsSound
+import all Tamalean.Metatheory.Proof.Constraints.IrreducibleSound
+import all Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+import all Tamalean.Metatheory.Proof.Constraints.SlotClassesSound
+import all Tamalean.Metatheory.Proof.Constraints.SortedClashSound
+import all Tamalean.Metatheory.Proof.Constraints.TimeGuardSound
+import all Tamalean.Metatheory.Proof.Invariants.ACLayerAtoms
+import all Tamalean.Metatheory.Proof.Invariants.ExposureCoverSound
+import all Tamalean.Metatheory.Proof.Invariants.ExposureGraphSound
+import all Tamalean.Metatheory.Proof.Invariants.FreshOrigin
+import all Tamalean.Metatheory.Proof.Invariants.InvariantCoverSound
+import all Tamalean.Metatheory.Proof.Invariants.KnowledgeAtom
+import all Tamalean.Metatheory.Proof.Invariants.KnowledgeInvariantSound
+import all Tamalean.Metatheory.Proof.Invariants.TheoryExposureSound
+import all Tamalean.Metatheory.Proof.Leaves.ACOp
+import all Tamalean.Metatheory.Proof.Leaves.Attr
+import all Tamalean.Metatheory.Proof.Leaves.Lemmas
+import all Tamalean.Metatheory.Proof.Leaves.Realize
+import all Tamalean.Metatheory.Proof.Leaves.Theory
+import all Tamalean.Metatheory.Proof.Matching.CertCheckSound
+import all Tamalean.Metatheory.Proof.Matching.Determinacy
+import all Tamalean.Metatheory.Proof.Matching.MatchDom
+import all Tamalean.Metatheory.Proof.Matching.UnifySound
+import all Tamalean.Metatheory.Proof.Matching.ValuationsBridge
+import all Tamalean.Metatheory.Proof.Sources.AtomicSourcesSound
+import all Tamalean.Metatheory.Proof.Sources.ConsumeBridgeSound
+import all Tamalean.Metatheory.Proof.Sources.Deduction
+import all Tamalean.Metatheory.Proof.Sources.FreshSafeOnConstructorsSound
+import all Tamalean.Metatheory.Proof.Sources.GraphSourceCasesSound
+import all Tamalean.Metatheory.Proof.Sources.GraphSourcesSound
+import all Tamalean.Metatheory.Proof.Sources.SourceCasesSound
+import all Tamalean.Metatheory.Proof.Sources.TraceFacts
+import all Tamalean.Metatheory.Proof.Uniqueness.Lineage
+import all Tamalean.Metatheory.Proof.Uniqueness.LineageCheckSound
+import all Tamalean.Metatheory.Proof.Uniqueness.LinearCollisionSound
+import all Tamalean.Metatheory.Search.AttackerMoves
+import all Tamalean.Metatheory.Search.CaseSupply
+import all Tamalean.Metatheory.Search.CertifyData
+import all Tamalean.Metatheory.Search.Completeness
+import all Tamalean.Metatheory.Search.CoveredSlots
+import all Tamalean.Metatheory.Search.Driver
+import all Tamalean.Metatheory.Search.EagerMoves
+import all Tamalean.Metatheory.Search.EdgeMoves
+import all Tamalean.Metatheory.Search.EquationMoves
+import all Tamalean.Metatheory.Search.FormulaMoves
+import all Tamalean.Metatheory.Search.FormulasHold
+import all Tamalean.Metatheory.Search.FreshMoves
+import all Tamalean.Metatheory.Search.GoalReader
+import all Tamalean.Metatheory.Search.GraphProgress
+import all Tamalean.Metatheory.Search.GuardedSeed
+import all Tamalean.Metatheory.Search.GuardsMatch
+import all Tamalean.Metatheory.Search.GuardsObserved
+import all Tamalean.Metatheory.Search.Invariant.BindersOccur
+import all Tamalean.Metatheory.Search.Invariant.ChainStarts
+import all Tamalean.Metatheory.Search.Invariant.ChainsAtKD
+import all Tamalean.Metatheory.Search.Invariant.DecidedFormulas
+import all Tamalean.Metatheory.Search.Invariant.Decompositions
+import all Tamalean.Metatheory.Search.Invariant.EvalGuardSim
+import all Tamalean.Metatheory.Search.Invariant.Followed
+import all Tamalean.Metatheory.Search.Invariant.GuardSim
+import all Tamalean.Metatheory.Search.Invariant.GuardedUniversals
+import all Tamalean.Metatheory.Search.Invariant.InstanceSim
+import all Tamalean.Metatheory.Search.Invariant.KULogged
+import all Tamalean.Metatheory.Search.Invariant.NormalConditions
+import all Tamalean.Metatheory.Search.Invariant.NodesOfRegistry
+import all Tamalean.Metatheory.Search.Invariant.Pieces
+import all Tamalean.Metatheory.Search.Invariant.RenameSim
+import all Tamalean.Metatheory.Search.Invariant.SeedRealized
+import all Tamalean.Metatheory.Search.Invariant.Shape
+import all Tamalean.Metatheory.Search.Invariant.SidesRecorded
+import all Tamalean.Metatheory.Search.Invariant.TakersCover
+import all Tamalean.Metatheory.Search.Invariant.Unified
+import all Tamalean.Metatheory.Search.Invariant.Unifiers
+import all Tamalean.Metatheory.Search.Invariants
+import all Tamalean.Metatheory.Search.LaidCriteria
+import all Tamalean.Metatheory.Search.LaidFresh
+import all Tamalean.Metatheory.Search.LaidKD
+import all Tamalean.Metatheory.Search.LaidReplay
+import all Tamalean.Metatheory.Search.LaidRules
+import all Tamalean.Metatheory.Search.LayoutSound
+import all Tamalean.Metatheory.Search.OpeningMoves
+import all Tamalean.Metatheory.Search.OrderMoves
+import all Tamalean.Metatheory.Search.ProgressMoves
+import all Tamalean.Metatheory.Search.ProvenanceMoves
+import all Tamalean.Metatheory.Search.ReachedSound
+import all Tamalean.Metatheory.Search.RealizationSound
+import all Tamalean.Metatheory.Search.Resolution
+import all Tamalean.Metatheory.Search.SearchConcrete
+import all Tamalean.Metatheory.Search.SearchInstances
+import all Tamalean.Metatheory.Search.SeedSound
+import all Tamalean.Metatheory.Search.SolvedFormSound
+import all Tamalean.Metatheory.Search.SteplessSupplied
+import all Tamalean.Metatheory.Search.UnifiedFacts
+import all Tamalean.Metatheory.Search.UniversalsHold
+import all Tamalean.Metatheory.Search.VariableWalk
+import all Tamalean.Metatheory.Theory.ACComposable
+import all Tamalean.Metatheory.Theory.ACNormalizeSpec
+import all Tamalean.Metatheory.Theory.BagCountSound
+import all Tamalean.Metatheory.Theory.Canon
+import all Tamalean.Metatheory.Theory.ClashGatedSound
+import all Tamalean.Metatheory.Theory.ClashSound
+import all Tamalean.Metatheory.Theory.DestructorAlienHead
+import all Tamalean.Metatheory.Theory.DestructorConservativeSound
+import all Tamalean.Metatheory.Theory.DestructorLayerSound
+import all Tamalean.Metatheory.Theory.DestructorMatchSound
+import all Tamalean.Metatheory.Theory.FreshSubstSound
+import all Tamalean.Metatheory.Theory.FreshSubtermSound
+import all Tamalean.Metatheory.Theory.GroupsSound
+import all Tamalean.Metatheory.Theory.LayerAtomsSound
+import all Tamalean.Metatheory.Theory.NormalizationSpecSound
+import all Tamalean.Metatheory.Theory.RTheoryFreshSound
+import all Tamalean.Metatheory.Theory.RTheorySound
+import all Tamalean.Metatheory.Theory.RootHeads
+import all Tamalean.Metatheory.Theory.SortedInsertSound
+import all Tamalean.Metatheory.Theory.SpineSpec
+import all Tamalean.Metatheory.Theory.SpineSubterm
+import all Tamalean.Metatheory.Theory.TermOrderSound
+import all Tamalean.Metatheory.Theory.TheorySound
+import all Tamalean.Metatheory.Theory.UnionNormalForm
+import all Tamalean.Metatheory.Theory.VariantsSound
 import all Tamalean.Examples.DH.Model
 import all Tamalean.Examples.Minimal.MinimalPSK
 import all Tamalean.Examples.Minimal.Pattern
 import all Tamalean.Examples.Minimal.Properties
-import all Tamalean.Theories.ACU
-import all Tamalean.Theories.DHGroup
-import all Tamalean.Theories.DHGroup.Atoms
-import all Tamalean.Theories.DHGroup.Chains
-import all Tamalean.Theories.DHGroup.Composable
-import all Tamalean.Theories.DHGroup.Conservative
-import all Tamalean.Theories.DHGroup.Deduction
-import all Tamalean.Theories.DHGroup.DeductionClosure
-import all Tamalean.Theories.DHGroup.DeductionOrder
-import all Tamalean.Theories.DHGroup.DeductionPatterns
-import all Tamalean.Theories.DHGroup.FactorInvariant
-import all Tamalean.Theories.DHGroup.Factors
-import all Tamalean.Theories.DHGroup.FreshNames
-import all Tamalean.Theories.DHGroup.FreshSubterm
-import all Tamalean.Theories.DHGroup.Heads
-import all Tamalean.Theories.DHGroup.LeafAttr
-import all Tamalean.Theories.DHGroup.Leaves
-import all Tamalean.Theories.DHGroup.MultRestricted
-import all Tamalean.Theories.DHGroup.NormalDeduction
+import all Tamalean.Metatheory.Theories.ACU
+import all Tamalean.Metatheory.Theories.DHGroup
+import all Tamalean.Metatheory.Theories.DHGroup.Atoms
+import all Tamalean.Metatheory.Theories.DHGroup.Chains
+import all Tamalean.Metatheory.Theories.DHGroup.Composable
+import all Tamalean.Metatheory.Theories.DHGroup.Conservative
+import all Tamalean.Metatheory.Theories.DHGroup.Deduction
+import all Tamalean.Metatheory.Theories.DHGroup.DeductionClosure
+import all Tamalean.Metatheory.Theories.DHGroup.DeductionOrder
+import all Tamalean.Metatheory.Theories.DHGroup.DeductionPatterns
+import all Tamalean.Metatheory.Theories.DHGroup.FactorInvariant
+import all Tamalean.Metatheory.Theories.DHGroup.Factors
+import all Tamalean.Metatheory.Theories.DHGroup.FreshNames
+import all Tamalean.Metatheory.Theories.DHGroup.FreshSubterm
+import all Tamalean.Metatheory.Theories.DHGroup.Heads
+import all Tamalean.Metatheory.Theories.DHGroup.LeafAttr
+import all Tamalean.Metatheory.Theories.DHGroup.Leaves
+import all Tamalean.Metatheory.Theories.DHGroup.MultRestricted
+import all Tamalean.Metatheory.Theories.DHGroup.NormalDeduction
 import all Tamalean.Engine.Theory.DHGroupNormalize
-import all Tamalean.Theories.DHGroup.NormalizeSpec
-import all Tamalean.Theories.DHGroup.Signed
-import all Tamalean.Theories.DHGroup.Swap
-import all Tamalean.Theories.DHGroup.Theory
+import all Tamalean.Metatheory.Theories.DHGroup.NormalizeSpec
+import all Tamalean.Metatheory.Theories.DHGroup.Signed
+import all Tamalean.Metatheory.Theories.DHGroup.Swap
+import all Tamalean.Metatheory.Theories.DHGroup.Theory
 import all Tamalean.Engine.Theory.DHMonoidNormalize
-import all Tamalean.Theories.DHMonoid.NormalizeSpec
-import all Tamalean.Theories.DHMonoid.Theory
+import all Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
+import all Tamalean.Metatheory.Theories.DHMonoid.Theory
 import all Tamalean.Engine.Theory.XorNormalize
 
 /-!
 # The completeness statements and their gaps
 
-`Tamalean/Core/Search/Completeness.lean` states that a solved leaf of the search yields an attack
+`Tamalean/Metatheory/Search/Completeness.lean` states that a solved leaf of the search yields an attack
 (`SearchReachable.attack_of_solved`, and whatever the criteria,
 `SearchReachable.attack_of_solved_anyCriteria`), that every other leaf the search leaves open
 has a move (`SearchReachable.move_of_unsolved`), and so that the search is never stuck
@@ -313,10 +313,11 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Search.Completeness
 
-open Lean Tamalean.Core Tamalean.Core.Refutation.Search
+open Lean Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation.Search
+  Tamalean.Engine.Refutation.Search
 
 /--
-info: 'Tamalean.Core.Refutation.Search.SearchReachable.attack_of_solved' depends on axioms: [propext,
+info: 'Tamalean.Engine.Refutation.Search.SearchReachable.attack_of_solved' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -324,7 +325,7 @@ info: 'Tamalean.Core.Refutation.Search.SearchReachable.attack_of_solved' depends
 #print axioms SearchReachable.attack_of_solved
 
 /--
-info: 'Tamalean.Core.Refutation.Search.SearchReachable.not_holds_of_solved' depends on axioms: [propext,
+info: 'Tamalean.Engine.Refutation.Search.SearchReachable.not_holds_of_solved' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -332,7 +333,7 @@ info: 'Tamalean.Core.Refutation.Search.SearchReachable.not_holds_of_solved' depe
 #print axioms SearchReachable.not_holds_of_solved
 
 /--
-info: 'Tamalean.Core.Refutation.Search.SearchReachable.attack_of_solved_anyCriteria' depends on axioms: [propext,
+info: 'Tamalean.Engine.Refutation.Search.SearchReachable.attack_of_solved_anyCriteria' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -340,7 +341,7 @@ info: 'Tamalean.Core.Refutation.Search.SearchReachable.attack_of_solved_anyCrite
 #print axioms SearchReachable.attack_of_solved_anyCriteria
 
 /--
-info: 'Tamalean.Core.Refutation.Search.SearchReachable.not_holds_of_solved_anyCriteria' depends on axioms: [propext,
+info: 'Tamalean.Engine.Refutation.Search.SearchReachable.not_holds_of_solved_anyCriteria' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -348,7 +349,7 @@ info: 'Tamalean.Core.Refutation.Search.SearchReachable.not_holds_of_solved_anyCr
 #print axioms SearchReachable.not_holds_of_solved_anyCriteria
 
 /--
-info: 'Tamalean.Core.Witness.not_holdsNonRedundant_of_check_of_bridgeable' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Witness.not_holdsNonRedundant_of_check_of_bridgeable' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -356,7 +357,7 @@ info: 'Tamalean.Core.Witness.not_holdsNonRedundant_of_check_of_bridgeable' depen
 #print axioms Witness.not_holdsNonRedundant_of_check_of_bridgeable
 
 /--
-info: 'Tamalean.Core.Witness.satNonRedundant_of_check_of_bridgeable' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Witness.satNonRedundant_of_check_of_bridgeable' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -364,13 +365,15 @@ info: 'Tamalean.Core.Witness.satNonRedundant_of_check_of_bridgeable' depends on 
 #print axioms Witness.satNonRedundant_of_check_of_bridgeable
 
 /--
-info: 'Tamalean.Core.Witness.eliminate_of_check_of_bridgeable' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Witness.eliminate_of_check_of_bridgeable' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms Witness.eliminate_of_check_of_bridgeable
 
 /--
-info: 'Tamalean.Core.Refutation.Search.SearchReachable.move_of_unsolved' depends on axioms: [propext,
+info: 'Tamalean.Engine.Refutation.Search.SearchReachable.move_of_unsolved' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -378,133 +381,151 @@ info: 'Tamalean.Core.Refutation.Search.SearchReachable.move_of_unsolved' depends
 #print axioms SearchReachable.move_of_unsolved
 
 /--
-info: 'Tamalean.Core.Refutation.Search.synthPlanE_never_stuck' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.synthPlanE_never_stuck' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms synthPlanE_never_stuck
 
 /--
-info: 'Tamalean.Core.Refutation.Search.synthPlanE_leaves' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.synthPlanE_leaves' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms synthPlanE_leaves
 
 /--
-info: 'Tamalean.Core.Refutation.Search.synthPlanE_fuel_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.synthPlanE_fuel_le' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms synthPlanE_fuel_le
 
 /--
-info: 'Tamalean.Core.Refutation.Search.synthPlanE_more_fuel' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.synthPlanE_more_fuel' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms synthPlanE_more_fuel
 
 /--
-info: 'Tamalean.Core.Refutation.Search.certifyData_never_stuck' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.certifyData_never_stuck' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms certifyData_never_stuck
 
 /--
-info: 'Tamalean.Core.Refutation.Search.certify_never_stuck' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.certify_never_stuck' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms certify_never_stuck
 
 /--
-info: 'Tamalean.Core.Refutation.Search.certify_proves' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.certify_proves' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms certify_proves
 
 /--
-info: 'Tamalean.Core.Refutation.Search.certify_proves_lemma' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.certify_proves_lemma' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms certify_proves_lemma
 
 /--
-info: 'Tamalean.Core.Refutation.Search.certifyData_plan_refutes' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.certifyData_plan_refutes' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms certifyData_plan_refutes
 
 /--
-info: 'Tamalean.Core.Refutation.Search.allTracesData_plan_refutes' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.allTracesData_plan_refutes' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms allTracesData_plan_refutes
 
 /--
-info: 'Tamalean.Core.Refutation.Search.EvaluatorGap.of_certifySeed' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.EvaluatorGap.of_certifySeed' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms EvaluatorGap.of_certifySeed
 
 /--
-info: 'Tamalean.Core.Refutation.Seed.seedOf_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Seed.seedOf_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.Seed.seedOf_spec
+#print axioms Tamalean.Metatheory.Refutation.Seed.seedOf_spec
 
 /--
-info: 'Tamalean.Core.Refutation.Search.SlotsCovered.of_certifySeed' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.SlotsCovered.of_certifySeed' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms SlotsCovered.of_certifySeed
 
 /--
-info: 'Tamalean.Core.Refutation.Seed.seedOf_slotsCovered' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Seed.seedOf_slotsCovered' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.Seed.seedOf_slotsCovered
+#print axioms Tamalean.Metatheory.Refutation.Seed.seedOf_slotsCovered
 
 /--
-info: 'Tamalean.Core.Refutation.Seed.guardedB_simpGoal' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Seed.guardedB_simpGoal' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.Seed.guardedB_simpGoal
+#print axioms Tamalean.Metatheory.Refutation.Seed.guardedB_simpGoal
 
 /--
-info: 'Tamalean.Core.Refutation.Search.synthPlanE_leafPlanData' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.synthPlanE_leafPlanData' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms synthPlanE_leafPlanData
 
 /--
-info: 'Tamalean.Core.Refutation.Search.checkLeafPlan_leafPlanOf' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.checkLeafPlan_leafPlanOf' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms checkLeafPlan_leafPlanOf
 
 /--
-info: 'Tamalean.Core.Refutation.Search.leafPlanData_accepted' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.leafPlanData_accepted' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms leafPlanData_accepted
 
 /--
-info: 'Tamalean.Core.Refutation.Search.leafPlanOf_leanLeaves_nil' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.leafPlanOf_leanLeaves_nil' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms leafPlanOf_leanLeaves_nil
 
 /--
-info: 'Tamalean.Core.Refutation.Search.certifyData_trace' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.certifyData_trace' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms certifyData_trace
 
 /--
-info: 'Tamalean.Core.Refutation.Search.synthPlanUntil_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.synthPlanUntil_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms synthPlanUntil_eq
 
 /--
-info: 'Tamalean.Core.Refutation.Search.synthPlanUntil_firstLeafStop' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.synthPlanUntil_firstLeafStop' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -512,13 +533,13 @@ info: 'Tamalean.Core.Refutation.Search.synthPlanUntil_firstLeafStop' depends on 
 #print axioms synthPlanUntil_firstLeafStop
 
 /--
-info: 'Tamalean.Core.Refutation.Search.allTracesData_of_plan' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.allTracesData_of_plan' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms allTracesData_of_plan
 
 /--
-info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_eager' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.acceptedMoves_ne_nil_of_eager' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -526,7 +547,7 @@ info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_eager' depends on
 #print axioms acceptedMoves_ne_nil_of_eager
 
 /--
-info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_notBefore' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.acceptedMoves_ne_nil_of_notBefore' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -534,7 +555,7 @@ info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_notBefore' depend
 #print axioms acceptedMoves_ne_nil_of_notBefore
 
 /--
-info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_actionWithoutStep' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.acceptedMoves_ne_nil_of_actionWithoutStep' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -542,103 +563,113 @@ info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_actionWithoutStep
 #print axioms acceptedMoves_ne_nil_of_actionWithoutStep
 
 /--
-info: 'Tamalean.Core.Refutation.Search.accept_solveAction_table' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.accept_solveAction_table' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms accept_solveAction_table
 
 /--
-info: 'Tamalean.Core.Refutation.Search.hasMove_of_unsplit' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.hasMove_of_unsplit' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms hasMove_of_unsplit
 
 /--
-info: 'Tamalean.Core.Refutation.Search.hasMove_of_unmerged' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.hasMove_of_unmerged' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms hasMove_of_unmerged
 
 /--
-info: 'Tamalean.Core.Refutation.Search.hasMove_of_unordered' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.hasMove_of_unordered' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms hasMove_of_unordered
 
 /--
-info: 'Tamalean.Core.Refutation.Search.movesAt_unordered' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.movesAt_unordered' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms movesAt_unordered
 
 /--
-info: 'Tamalean.Core.Refutation.Search.movesAt_freshTwice' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.movesAt_freshTwice' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms movesAt_freshTwice
 
 /--
-info: 'Tamalean.Core.Refutation.Search.Reached.normal' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Engine.Refutation.Search.Reached.normal' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Reached.normal
 
 /--
-info: 'Tamalean.Core.Refutation.Search.movesAt_kdOfVariable' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.movesAt_kdOfVariable' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms movesAt_kdOfVariable
 
 /--
-info: 'Tamalean.Core.Refutation.Search.movesAt_unopened' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.movesAt_unopened' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms movesAt_unopened
 
 /--
-info: 'Tamalean.Core.Refutation.Search.leafCloses_of_kuBeforeKD' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.leafCloses_of_kuBeforeKD' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms leafCloses_of_kuBeforeKD
 
 /--
-info: 'Tamalean.Core.Refutation.Search.cyclicOrder_of_cycle' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.cyclicOrder_of_cycle' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms cyclicOrder_of_cycle
 
 /--
-info: 'Tamalean.Core.Refutation.Search.sort_of_firstFailure' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.sort_of_firstFailure' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms sort_of_firstFailure
 
 /--
-info: 'Tamalean.Core.Refutation.Search.sidesRecorded_of_eager' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.sidesRecorded_of_eager' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms sidesRecorded_of_eager
 
 /--
-info: 'Tamalean.Core.Refutation.Search.movesAt_sort_of_argwise' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.movesAt_sort_of_argwise' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms movesAt_sort_of_argwise
 
 /--
-info: 'Tamalean.Core.Refutation.Search.sort_residual' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.sort_residual' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms sort_residual
 
 /--
-info: 'Tamalean.Core.Refutation.Search.groupUnsolved_of_noMove' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.groupUnsolved_of_noMove' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms groupUnsolved_of_noMove
 
 /--
-info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_groupSolution' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.acceptedMoves_ne_nil_of_groupSolution' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -646,139 +677,163 @@ info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_groupSolution' de
 #print axioms acceptedMoves_ne_nil_of_groupSolution
 
 /--
-info: 'Tamalean.Core.Refutation.Search.openEq_divP_solution' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.openEq_divP_solution' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms openEq_divP_solution
 
 /--
-info: 'Tamalean.Core.Refutation.Search.leafCloses_of_sort' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.leafCloses_of_sort' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms leafCloses_of_sort
 
 /--
-info: 'Tamalean.Core.Refutation.Search.hasMove_of_freshTwice' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.hasMove_of_freshTwice' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms hasMove_of_freshTwice
 
 /--
-info: 'Tamalean.Core.Refutation.Search.hasMove_of_freshGenerated' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.hasMove_of_freshGenerated' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms hasMove_of_freshGenerated
 
 /--
-info: 'Tamalean.Core.Refutation.Search.freshTwice_takesOrGenerates' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.freshTwice_takesOrGenerates' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms freshTwice_takesOrGenerates
 
 /--
-info: 'Tamalean.Core.Refutation.Search.not_equation_of_noMove' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.not_equation_of_noMove' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms not_equation_of_noMove
 
 /--
-info: 'Tamalean.Core.Refutation.Search.occursPair_of_unread' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.occursPair_of_unread' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms occursPair_of_unread
 
 /--
-info: 'Tamalean.Core.Refutation.Search.resolved_of_eager' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.resolved_of_eager' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms resolved_of_eager
 
 /--
-info: 'Tamalean.Core.Refutation.Search.equation_of_noMove' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.equation_of_noMove' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms equation_of_noMove
 
 /--
-info: 'Tamalean.Core.Refutation.Search.resolved_or_sortedUnmet' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.resolved_or_sortedUnmet' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms resolved_or_sortedUnmet
 
 /--
-info: 'Tamalean.Core.Refutation.Search.equation_residual' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.equation_residual' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms equation_residual
 
 /--
-info: 'Tamalean.Core.Refutation.Search.groundEquation_of_noMove' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.groundEquation_of_noMove' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms groundEquation_of_noMove
 
 /--
-info: 'Tamalean.Core.Refutation.Search.groundEquation_of_failure' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.groundEquation_of_failure' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms groundEquation_of_failure
 
 /--
-info: 'Tamalean.Core.Refutation.Search.leafCloses_of_groundSort' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.leafCloses_of_groundSort' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms leafCloses_of_groundSort
 
 /--
-info: 'Tamalean.Core.Refutation.Search.groundNormal_of_failure' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.groundNormal_of_failure' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms groundNormal_of_failure
 
 /--
-info: 'Tamalean.Core.Refutation.Search.GroundHeads.of_addGround' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.GroundHeads.of_addGround' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms GroundHeads.of_addGround
 
 /--
-info: 'Tamalean.Core.Refutation.Search.hasMove_of_foreignAction' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.hasMove_of_foreignAction' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms hasMove_of_foreignAction
 
 /--
-info: 'Tamalean.Core.Refutation.Search.hasMove_of_twoRules' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.hasMove_of_twoRules' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms hasMove_of_twoRules
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.resolveN_ctxDefs_resolveN' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Checker.resolveN_ctxDefs_resolveN' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.Checker.resolveN_ctxDefs_resolveN
+#print axioms Tamalean.Metatheory.Refutation.Checker.resolveN_ctxDefs_resolveN
 
 /--
-info: 'Tamalean.Core.Refutation.Search.SearchReachable.reached' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Engine.Refutation.Search.SearchReachable.reached' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms SearchReachable.reached
 
 /--
-info: 'Tamalean.Core.Refutation.Search.checkLeafPlan_reached' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.checkLeafPlan_reached' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms checkLeafPlan_reached
 
 /--
-info: 'Tamalean.Core.Refutation.Search.leafFailure_ne_reducible' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.leafFailure_ne_reducible' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms leafFailure_ne_reducible
 
 /--
-info: 'Tamalean.Core.Refutation.Search.leafFailure_ne_unrecordedGuard' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.leafFailure_ne_unrecordedGuard' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -786,7 +841,7 @@ info: 'Tamalean.Core.Refutation.Search.leafFailure_ne_unrecordedGuard' depends o
 #print axioms leafFailure_ne_unrecordedGuard
 
 /--
-info: 'Tamalean.Core.Refutation.Search.FormulaMoves.acceptedMoves_ne_nil_of_saturation' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.FormulaMoves.acceptedMoves_ne_nil_of_saturation' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -794,7 +849,7 @@ info: 'Tamalean.Core.Refutation.Search.FormulaMoves.acceptedMoves_ne_nil_of_satu
 #print axioms FormulaMoves.acceptedMoves_ne_nil_of_saturation
 
 /--
-info: 'Tamalean.Core.Refutation.Search.FormulaMoves.saturationMove?_isSome_of_uninstantiated' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.FormulaMoves.saturationMove?_isSome_of_uninstantiated' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -802,7 +857,7 @@ info: 'Tamalean.Core.Refutation.Search.FormulaMoves.saturationMove?_isSome_of_un
 #print axioms FormulaMoves.saturationMove?_isSome_of_uninstantiated
 
 /--
-info: 'Tamalean.Core.Refutation.Search.FormulaMoves.acceptedMoves_ne_nil_of_unopened' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.FormulaMoves.acceptedMoves_ne_nil_of_unopened' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -810,7 +865,7 @@ info: 'Tamalean.Core.Refutation.Search.FormulaMoves.acceptedMoves_ne_nil_of_unop
 #print axioms FormulaMoves.acceptedMoves_ne_nil_of_unopened
 
 /--
-info: 'Tamalean.Core.Refutation.Search.FormulaMoves.acceptedMoves_ne_nil_of_falsum' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.FormulaMoves.acceptedMoves_ne_nil_of_falsum' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -818,7 +873,7 @@ info: 'Tamalean.Core.Refutation.Search.FormulaMoves.acceptedMoves_ne_nil_of_fals
 #print axioms FormulaMoves.acceptedMoves_ne_nil_of_falsum
 
 /--
-info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_unopened_msg' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.acceptedMoves_ne_nil_of_unopened_msg' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -826,7 +881,7 @@ info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_unopened_msg' dep
 #print axioms acceptedMoves_ne_nil_of_unopened_msg
 
 /--
-info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_not_openedIn_any' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.acceptedMoves_ne_nil_of_not_openedIn_any' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -834,7 +889,7 @@ info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_not_openedIn_any'
 #print axioms acceptedMoves_ne_nil_of_not_openedIn_any
 
 /--
-info: 'Tamalean.Core.Refutation.Search.not_unrestatedFresh_of_eager' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.not_unrestatedFresh_of_eager' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -842,21 +897,23 @@ info: 'Tamalean.Core.Refutation.Search.not_unrestatedFresh_of_eager' depends on 
 #print axioms not_unrestatedFresh_of_eager
 
 /--
-info: 'Tamalean.Core.Refutation.Search.substitutionMove?_isSome' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.substitutionMove?_isSome' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms substitutionMove?_isSome
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.evalT_exM_of_term_instance' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.evalT_exM_of_term_instance' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.evalT_exM_of_term_instance
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.evalT_exM_of_term_instance
 
 /--
-info: 'Tamalean.Core.Refutation.Search.checkReductionFromG_decomposition' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.checkReductionFromG_decomposition' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -864,19 +921,21 @@ info: 'Tamalean.Core.Refutation.Search.checkReductionFromG_decomposition' depend
 #print axioms checkReductionFromG_decomposition
 
 /--
-info: 'Tamalean.Core.Refutation.Search.Reached.holds' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Engine.Refutation.Search.Reached.holds' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Reached.holds
 
 /--
-info: 'Tamalean.Core.Refutation.Search.chainAtKD_of_leafCloses' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.chainAtKD_of_leafCloses' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms chainAtKD_of_leafCloses
 
 /--
-info: 'Tamalean.Core.Refutation.Search.SearchNames.dac_of_mem_acceptedMoves' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.SearchNames.dac_of_mem_acceptedMoves' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -884,7 +943,7 @@ info: 'Tamalean.Core.Refutation.Search.SearchNames.dac_of_mem_acceptedMoves' dep
 #print axioms SearchNames.dac_of_mem_acceptedMoves
 
 /--
-info: 'Tamalean.Core.Refutation.Search.SearchNamesUnprimed.of_scope' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.SearchNamesUnprimed.of_scope' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -892,7 +951,7 @@ info: 'Tamalean.Core.Refutation.Search.SearchNamesUnprimed.of_scope' depends on 
 #print axioms SearchNamesUnprimed.of_scope
 
 /--
-info: 'Tamalean.Core.Refutation.Search.SearchInstances.instanceOK_of_mem_rankedMoves' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.SearchInstances.instanceOK_of_mem_rankedMoves' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -900,139 +959,155 @@ info: 'Tamalean.Core.Refutation.Search.SearchInstances.instanceOK_of_mem_rankedM
 #print axioms SearchInstances.instanceOK_of_mem_rankedMoves
 
 /--
-info: 'Tamalean.Core.Refutation.Search.Reached.invariant' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Engine.Refutation.Search.Reached.invariant' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Reached.invariant
 
 /--
-info: 'Tamalean.Core.Refutation.Search.Reached.invariantOn' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Engine.Refutation.Search.Reached.invariantOn' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Reached.invariantOn
 
 /--
-info: 'Tamalean.Core.Refutation.Search.TableScope.invariant' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.TableScope.invariant' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms TableScope.invariant
 
 /--
-info: 'Tamalean.Core.Refutation.Search.Reached.holds_seed' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Engine.Refutation.Search.Reached.holds_seed' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Reached.holds_seed
 
 /--
-info: 'Tamalean.Core.Refutation.Search.TableScope.reached' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.TableScope.reached' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms TableScope.reached
 
 /--
-info: 'Tamalean.Core.Refutation.Search.eval_resolveN_of_unifies' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.eval_resolveN_of_unifies' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms eval_resolveN_of_unifies
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.edgesJoin_of_edgesUnified' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.edgesJoin_of_edgesUnified' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.edgesJoin_of_edgesUnified
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.edgesJoin_of_edgesUnified
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.actionsObserved_of_actionsUnified' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.actionsObserved_of_actionsUnified' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.actionsObserved_of_actionsUnified
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.actionsObserved_of_actionsUnified
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.trace_of_traceFailure' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.trace_of_traceFailure' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.trace_of_traceFailure
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.trace_of_traceFailure
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.traceFailure_of_firstFailure' depends on axioms: [propext, Classical.choice]
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.traceFailure_of_firstFailure' depends on axioms: [propext, Classical.choice]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.traceFailure_of_firstFailure
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.traceFailure_of_firstFailure
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.laidPos_inj' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.laidPos_inj' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.laidPos_inj
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.laidPos_inj
 
 /--
-info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.solvedBuilt' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.BuiltFromSolved.solvedBuilt' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms BuiltFromSolved.solvedBuilt
 
 /--
-info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.laid' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.BuiltFromSolved.laid' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms BuiltFromSolved.laid
 
 /--
-info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.timed' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.BuiltFromSolved.timed' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms BuiltFromSolved.timed
 
 /--
-info: 'Tamalean.Core.Refutation.Search.chainUnfolded_of_solved' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.chainUnfolded_of_solved' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms chainUnfolded_of_solved
 
 /--
-info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.edge_lt' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.BuiltFromSolved.edge_lt' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms BuiltFromSolved.edge_lt
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.laidRealization_iv' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.laidRealization_iv
-
-/--
-info: 'Tamalean.Core.Refutation.SolvedForm.laidRealization_iv_eq_iff' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.laidRealization_iv' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.laidRealization_iv_eq_iff
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.laidRealization_iv
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.layoutOrder_follows' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.laidRealization_iv_eq_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.layoutOrder_follows
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.laidRealization_iv_eq_iff
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.mem_layoutOrder' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.layoutOrder_follows' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.mem_layoutOrder
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.layoutOrder_follows
 
 /--
-info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.realized' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.mem_layoutOrder' depends on axioms: [propext, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.mem_layoutOrder
+
+/--
+info: 'Tamalean.Metatheory.Refutation.Search.BuiltFromSolved.realized' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms BuiltFromSolved.realized
 
 /--
-info: 'Tamalean.Core.Refutation.Search.CarrierCertificate.builtRealized' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.CarrierCertificate.builtRealized' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -1040,19 +1115,23 @@ info: 'Tamalean.Core.Refutation.Search.CarrierCertificate.builtRealized' depends
 #print axioms CarrierCertificate.builtRealized
 
 /--
-info: 'Tamalean.Core.Refutation.Search.RealizedResidual.or_apart' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.RealizedResidual.or_apart' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms RealizedResidual.or_apart
 
 /--
-info: 'Tamalean.Core.Refutation.Search.CriteriaScope.splitArgwise' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.CriteriaScope.splitArgwise' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms CriteriaScope.splitArgwise
 
 /--
-info: 'Tamalean.Core.Refutation.Search.CriteriaScope.not_realizedResidual' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.CriteriaScope.not_realizedResidual' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -1060,7 +1139,7 @@ info: 'Tamalean.Core.Refutation.Search.CriteriaScope.not_realizedResidual' depen
 #print axioms CriteriaScope.not_realizedResidual
 
 /--
-info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.holdsB_chain_of_edge' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.BuiltFromSolved.holdsB_chain_of_edge' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -1068,7 +1147,7 @@ info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.holdsB_chain_of_edge' dep
 #print axioms BuiltFromSolved.holdsB_chain_of_edge
 
 /--
-info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.deconKdAt?_of_unfolding' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.BuiltFromSolved.deconKdAt?_of_unfolding' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -1076,7 +1155,7 @@ info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.deconKdAt?_of_unfolding' 
 #print axioms BuiltFromSolved.deconKdAt?_of_unfolding
 
 /--
-info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.holdsB_chain' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.BuiltFromSolved.holdsB_chain' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -1084,35 +1163,39 @@ info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.holdsB_chain' depends on 
 #print axioms BuiltFromSolved.holdsB_chain
 
 /--
-info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.holdsB' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.BuiltFromSolved.holdsB' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms BuiltFromSolved.holdsB
 
 /--
-info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.edge_facts' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.BuiltFromSolved.edge_facts' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms BuiltFromSolved.edge_facts
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.acceptedMoves_ne_nil_of_twoInstances' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.acceptedMoves_ne_nil_of_twoInstances' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.acceptedMoves_ne_nil_of_twoInstances
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.acceptedMoves_ne_nil_of_twoInstances
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.leafFailure_ne_disequation' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.leafFailure_ne_disequation' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.leafFailure_ne_disequation
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.leafFailure_ne_disequation
 
 /--
-info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_sharedEdge' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.acceptedMoves_ne_nil_of_sharedEdge' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -1120,29 +1203,29 @@ info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_sharedEdge' depen
 #print axioms acceptedMoves_ne_nil_of_sharedEdge
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.openContra_of_negatedLogged' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.openContra_of_negatedLogged' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.openContra_of_negatedLogged
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.openContra_of_negatedLogged
 
 /--
-info: 'Tamalean.Core.Refutation.Search.SearchReachable.slotsCovered' depends on axioms: [propext,
+info: 'Tamalean.Engine.Refutation.Search.SearchReachable.slotsCovered' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.Search.SearchReachable.slotsCovered
+#print axioms Tamalean.Engine.Refutation.Search.SearchReachable.slotsCovered
 
 /--
-info: 'Tamalean.Core.Refutation.Search.SlotsCovered.anchored' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.SlotsCovered.anchored' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.Search.SlotsCovered.anchored
+#print axioms Tamalean.Metatheory.Refutation.Search.SlotsCovered.anchored
 
 /--
-info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_eq_rankedMoves' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.AttackerMoves.acceptedMoves_eq_rankedMoves' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -1150,7 +1233,7 @@ info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_eq_rankedMove
 #print axioms AttackerMoves.acceptedMoves_eq_rankedMoves
 
 /--
-info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_openChainAt' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_openChainAt' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -1158,7 +1241,7 @@ info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_ope
 #print axioms AttackerMoves.acceptedMoves_ne_nil_of_openChainAt
 
 /--
-info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_unsuppliedAt' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_unsuppliedAt' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -1166,7 +1249,7 @@ info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_uns
 #print axioms AttackerMoves.acceptedMoves_ne_nil_of_unsuppliedAt
 
 /--
-info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_supplyMoves' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_supplyMoves' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -1174,7 +1257,7 @@ info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_sup
 #print axioms AttackerMoves.acceptedMoves_ne_nil_of_supplyMoves
 
 /--
-info: 'Tamalean.Core.Refutation.Search.AttackerMoves.headPosition_of_leafCloses' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.AttackerMoves.headPosition_of_leafCloses' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -1182,7 +1265,7 @@ info: 'Tamalean.Core.Refutation.Search.AttackerMoves.headPosition_of_leafCloses'
 #print axioms AttackerMoves.headPosition_of_leafCloses
 
 /--
-info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_actionMoves' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_actionMoves' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -1190,7 +1273,7 @@ info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_act
 #print axioms AttackerMoves.acceptedMoves_ne_nil_of_actionMoves
 
 /--
-info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_explainMoves' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_explainMoves' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -1198,7 +1281,7 @@ info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_exp
 #print axioms AttackerMoves.acceptedMoves_ne_nil_of_explainMoves
 
 /--
-info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_unexplainedKD' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.acceptedMoves_ne_nil_of_unexplainedKD' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -1206,13 +1289,15 @@ info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_unexplainedKD' de
 #print axioms acceptedMoves_ne_nil_of_unexplainedKD
 
 /--
-info: 'Tamalean.Core.Refutation.Search.kdPlaced_of_leafFailure' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.kdPlaced_of_leafFailure' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms kdPlaced_of_leafFailure
 
 /--
-info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_unexplained' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.acceptedMoves_ne_nil_of_unexplained' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -1220,137 +1305,155 @@ info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_unexplained' depe
 #print axioms acceptedMoves_ne_nil_of_unexplained
 
 /--
-info: 'Tamalean.Core.Refutation.Search.kuPlaced_of_leafFailure' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.kuPlaced_of_leafFailure' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms kuPlaced_of_leafFailure
 
 /--
-info: 'Tamalean.Core.Refutation.Search.chainWaitsAt?_eq_none' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.chainWaitsAt?_eq_none' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms chainWaitsAt?_eq_none
 
 /--
-info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.holdsB_edge' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.BuiltFromSolved.holdsB_edge' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms BuiltFromSolved.holdsB_edge
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.SolvedLaid.holdsB_action' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.SolvedLaid.holdsB_action' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedLaid.holdsB_action
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.SolvedLaid.holdsB_action
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.SolvedLaid.replays_of' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedLaid.replays_of
-
-/--
-info: 'Tamalean.Core.Refutation.SolvedForm.SolvedLaid.kdSupplied' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedLaid.kdSupplied
-
-/--
-info: 'Tamalean.Core.Refutation.SolvedForm.SolvedPre.rules_of' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedPre.rules_of
-
-/--
-info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.edgeProviders' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.SolvedLaid.replays_of' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.Search.BuiltFromSolved.edgeProviders
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.SolvedLaid.replays_of
 
 /--
-info: 'Tamalean.Core.Refutation.Search.OpenReachable.nonRedundantB_eq_false' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.SolvedLaid.kdSupplied' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.Search.OpenReachable.nonRedundantB_eq_false
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.SolvedLaid.kdSupplied
 
 /--
-info: 'Tamalean.Core.Refutation.Search.trace_residual' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Tamalean.Core.Refutation.Search.trace_residual
-
-/--
-info: 'Tamalean.Core.Refutation.Search.OpenReachable.nonRedundantB_of_trace' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.SolvedPre.rules_of' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.Search.OpenReachable.nonRedundantB_of_trace
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.SolvedPre.rules_of
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.SolvedLaid.nonRedundantB_of' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.BuiltFromSolved.edgeProviders' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedLaid.nonRedundantB_of
+#print axioms Tamalean.Metatheory.Refutation.Search.BuiltFromSolved.edgeProviders
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.kd_reader_of_termFacts' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.kd_reader_of_termFacts
-
-/--
-info: 'Tamalean.Core.Refutation.SolvedForm.kd_alone_of_requirements' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.OpenReachable.nonRedundantB_eq_false' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.kd_alone_of_requirements
+#print axioms Tamalean.Metatheory.Refutation.Search.OpenReachable.nonRedundantB_eq_false
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.SolvedLaid.steplessSupplied' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.trace_residual' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Metatheory.Refutation.Search.trace_residual
+
+/--
+info: 'Tamalean.Metatheory.Refutation.Search.OpenReachable.nonRedundantB_of_trace' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedLaid.steplessSupplied
+#print axioms Tamalean.Metatheory.Refutation.Search.OpenReachable.nonRedundantB_of_trace
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.SolvedLaid.edgesProvided' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.SolvedLaid.nonRedundantB_of' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedLaid.edgesProvided
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.SolvedLaid.nonRedundantB_of
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.SolvedLaid.freshUnique' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.kd_reader_of_termFacts' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedLaid.freshUnique
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.kd_reader_of_termFacts
 
 /--
-info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.realizesB' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.kd_alone_of_requirements' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.kd_alone_of_requirements
+
+/--
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.SolvedLaid.steplessSupplied' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.SolvedLaid.steplessSupplied
+
+/--
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.SolvedLaid.edgesProvided' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.SolvedLaid.edgesProvided
+
+/--
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.SolvedLaid.freshUnique' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.SolvedLaid.freshUnique
+
+/--
+info: 'Tamalean.Metatheory.Refutation.Search.BuiltFromSolved.realizesB' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms BuiltFromSolved.realizesB
 
 /--
-info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.formulas' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.BuiltFromSolved.formulas' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms BuiltFromSolved.formulas
 
 /--
-info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.holdsB_equation' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.BuiltFromSolved.holdsB_equation' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -1358,167 +1461,189 @@ info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.holdsB_equation' depends 
 #print axioms BuiltFromSolved.holdsB_equation
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_formulas' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.SolvedBuilt.evalT_formulas' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_formulas
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.SolvedBuilt.evalT_formulas
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_universal' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.SolvedBuilt.evalT_universal' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_universal
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.SolvedBuilt.evalT_universal
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.evalT_guarded' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.evalT_guarded' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.evalT_guarded
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.evalT_guarded
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.usefulInstance_eq_false' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.usefulInstance_eq_false' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.usefulInstance_eq_false
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.usefulInstance_eq_false
 
 /--
-info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.matchRead' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.BuiltFromSolved.matchRead' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms BuiltFromSolved.matchRead
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.matchRead_of_guardsObserved' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.matchRead_of_guardsObserved' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.matchRead_of_guardsObserved
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.matchRead_of_guardsObserved
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.instanceRead_of_bindsAt' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.instanceRead_of_bindsAt
-
-/--
-info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.guardsObservedAt' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.instanceRead_of_bindsAt' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.guardsObservedAt
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.instanceRead_of_bindsAt
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.eq_of_eval_openNames' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.eq_of_eval_openNames
-
-/--
-info: 'Tamalean.Core.Refutation.SolvedForm.matchTermPat_of_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.matchTermPat_of_eval
-
-/--
-info: 'Tamalean.Core.Refutation.SolvedForm.realRun_of_observed' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.realRun_of_observed
-
-/--
-info: 'Tamalean.Core.Refutation.SolvedForm.mem_matchEqGuards_of_guardedOf' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.SolvedBuilt.guardsObservedAt' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.mem_matchEqGuards_of_guardedOf
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.SolvedBuilt.guardsObservedAt
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.mem_matchEqGuards_of_bind' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.eq_of_eval_openNames' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.mem_matchEqGuards_of_bind
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.eq_of_eval_openNames
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.eqsBind_of_guardedOf' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.eqsBind_of_guardedOf
-
-/--
-info: 'Tamalean.Core.Refutation.SolvedForm.binders_of_guardedOf' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.binders_of_guardedOf
-
-/--
-info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.noneBetween' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.noneBetween
-
-/--
-info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.ne_of_notTEq' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.matchTermPat_of_eval' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.ne_of_notTEq
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.matchTermPat_of_eval
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_disequation' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.realRun_of_observed' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_disequation
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.realRun_of_observed
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_notAction' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.mem_matchEqGuards_of_guardedOf' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_notAction
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.mem_matchEqGuards_of_guardedOf
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_notAction_stepless' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.mem_matchEqGuards_of_bind' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.evalT_notAction_stepless
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.mem_matchEqGuards_of_bind
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.openNamesFaithful_of_unprimedNamesB' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.eqsBind_of_guardedOf' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.openNamesFaithful_of_unprimedNamesB
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.eqsBind_of_guardedOf
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.publicName_injective' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.binders_of_guardedOf' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Refutation.SolvedForm.publicName_injective
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.binders_of_guardedOf
 
 /--
-info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.validTrace' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.SolvedBuilt.noneBetween' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.SolvedBuilt.noneBetween
+
+/--
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.SolvedBuilt.ne_of_notTEq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.SolvedBuilt.ne_of_notTEq
+
+/--
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.SolvedBuilt.evalT_disequation' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.SolvedBuilt.evalT_disequation
+
+/--
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.SolvedBuilt.evalT_notAction' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.SolvedBuilt.evalT_notAction
+
+/--
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.SolvedBuilt.evalT_notAction_stepless' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.SolvedBuilt.evalT_notAction_stepless
+
+/--
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.openNamesFaithful_of_unprimedNamesB' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.openNamesFaithful_of_unprimedNamesB
+
+/--
+info: 'Tamalean.Metatheory.Refutation.SolvedForm.publicName_injective' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Metatheory.Refutation.SolvedForm.publicName_injective
+
+/--
+info: 'Tamalean.Metatheory.Refutation.Search.BuiltFromSolved.validTrace' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms BuiltFromSolved.validTrace
 
 /--
-info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.evalT_formulas' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.BuiltFromSolved.evalT_formulas' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -1526,13 +1651,15 @@ info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.evalT_formulas' depends o
 #print axioms BuiltFromSolved.evalT_formulas
 
 /--
-info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.violates' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.BuiltFromSolved.violates' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms BuiltFromSolved.violates
 
 /--
-info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_backstop' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_backstop' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -1540,7 +1667,7 @@ info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_bac
 #print axioms AttackerMoves.acceptedMoves_ne_nil_of_backstop
 
 /--
-info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_backstopInstance' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_backstopInstance' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -1562,14 +1689,14 @@ abbrev D := builtinData registry [registryPairingHead] registry_mergeFacts regis
 (`HasRedundancyCriteria`), with the two tables as graph sources: the frontend makes the table of
 premise goals for every model, MinimalPSK's carrier in the scope among them. -/
 example : D = (HasRedundancyCriteria.criteria (registry := registry)).checkerData.withGraphSources
-    (Tamalean.Core.Refutation.Checker.SourceEntry.graphSources registry_sourceTable ++
-      Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesWithPremises
+    (Tamalean.Engine.Refutation.Checker.SourceEntry.graphSources registry_sourceTable ++
+      Tamalean.Engine.Refutation.Checker.SourceEntry.graphSourcesWithPremises
         registry_premiseTable) :=
   rfl
 
 /-- They are the graph sources the frontend registers for the model, which `certify` reads. -/
 example : D.graphSources =
-    Tamalean.Core.Refutation.Checker.DefaultGraphSourcesUnderCriteria.sources registry :=
+    Tamalean.Engine.Refutation.Checker.DefaultGraphSourcesUnderCriteria.sources registry :=
   rfl
 
 /-- MinimalPSK's evidence is the checks' own record, which the statements read: the frontend's
@@ -1603,20 +1730,20 @@ private theorem rulesPass : RulesPass ShapeTest.scope registry :=
 /-- The entries of the table of premise goals, certified as premise sources over the traces the
 criteria keep. -/
 private theorem premiseSources :
-    ∀ g ∈ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesWithPremises
+    ∀ g ∈ Tamalean.Engine.Refutation.Checker.SourceEntry.graphSourcesWithPremises
         registry_premiseTable,
       g.ExtendsOn registry (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant :=
-  evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesWithPremisesExtendOn
+  evidence_eq ▸ Tamalean.Engine.Refutation.Checker.SourceEntry.graphSourcesWithPremisesExtendOn
     registry _ registry_premiseTable.checked
 
 /-- The two tables as graph sources, certified over the traces the criteria keep. -/
 private theorem tableSources :
-    ∀ g ∈ Tamalean.Core.Refutation.Checker.SourceEntry.graphSources registry_sourceTable ++
-        Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesWithPremises
+    ∀ g ∈ Tamalean.Engine.Refutation.Checker.SourceEntry.graphSources registry_sourceTable ++
+        Tamalean.Engine.Refutation.Checker.SourceEntry.graphSourcesWithPremises
           registry_premiseTable,
       g.ExtendsOn registry (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant :=
-  Tamalean.Core.Refutation.Checker.GraphSource.extendsOn_append
-    (evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOn registry _
+  Tamalean.Engine.Refutation.Checker.GraphSource.extendsOn_append
+    (evidence_eq ▸ Tamalean.Engine.Refutation.Checker.SourceEntry.graphSourcesExtendOn registry _
       registry_sourceTable.checked) premiseSources
 
 /-- **MinimalPSK's model is in the scope**: a structural carrier without tables of variants,
@@ -1718,7 +1845,7 @@ example (fuel : Nat) := certify_proves_lemma registry_mergeFacts nonceSecrecySco
 /-- **The same in any order of the moves** (`certify … ranked_by h`, a model's
 `DefaultHeuristic`): the scope is stated on the data without the heuristic, which neither the
 plan checker nor the scope reads. -/
-example (h : Tamalean.Core.Refutation.Heuristic _) (fuel : Nat) :=
+example (h : Tamalean.Engine.Refutation.Heuristic _) (fuel : Nat) :=
   certify_proves_lemma registry_mergeFacts nonceSecrecyScope (by decide +kernel) (by simp)
     (heuristic := h) fuel "" true "attack" []
 
@@ -1772,8 +1899,8 @@ end MinimalPSK
 
 /-! ## The seed's part of the scope, decided on a lemma's seed -/
 
-open Lean Meta Elab Tactic Tamalean.Core.Refutation.Interactive
-  Tamalean.Core.Refutation.Checker in
+open Lean Meta Elab Tactic Tamalean.Engine.Refutation.Interactive
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker in
 /-- `seed_in_scope` reports, as an error, the checks the scope asks of the context of the
 current refutation goal (`Ctx.seedScopeB`, `SeedScope`): it has no constraint but formulas
 (`Ctx.formulasOnlyB`), applies no destructor (`Ctx.constructorOnlyB`),
@@ -1789,7 +1916,7 @@ elab "seed_in_scope" : tactic => do
     let formulas ← kernelWhnf (← mkAppM ``Ctx.formulasOnlyB #[ctx])
     let noDestructor ← kernelWhnf (← mkAppM ``Ctx.constructorOnlyB #[ctx])
     let guarded ← kernelWhnf (← mkAppM ``Ctx.guardedUniversalsB #[ctx])
-    let theory ← Tamalean.Core.Refutation.Checker.mkAppMI ``GRuleRegistry.theory #[registry]
+    let theory ← Tamalean.Engine.Refutation.Checker.mkAppMI ``GRuleRegistry.theory #[registry]
     let existentials ← kernelWhnf (← mkAppM ``Ctx.guardedExistentialsB #[theory, ctx])
     let universals ← kernelWhnf (← mkAppM ``Ctx.decidedUniversalsB #[theory, ctx])
     let binders ← kernelWhnf (← mkAppM ``Ctx.bindersOccurB #[ctx])
@@ -1807,7 +1934,7 @@ example : Tamalean.Examples.Minimal.Properties.nonceSecrecyProperty := by
 
 /-! ## Lemmas outside the scope -/
 
-open Tamalean.Core.Frontend
+open Tamalean.Engine.Frontend
 
 /-! One rule, whose two actions log the message it receives. -/
 tamarin_theory FstLemma
@@ -1944,7 +2071,7 @@ The true lemma `All a #i. A(a) @ #i ==> T`, over `FstLemma`, has the negation
 by the instance of `⊥` with no binding, which the checker accepts with no case
 (`FormulaMoves.acceptedMoves_ne_nil_of_falsum`). -/
 
-open Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 /-- The seed of `All a #i. A(a) @ #i ==> T`. -/
 private def falsumSeed : Ctx FstLemma.protocolSig :=
@@ -2196,7 +2323,8 @@ end
 
 section NegSlot
 
-open Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.Seed NegSlot
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+  Tamalean.Metatheory.Refutation.Seed Tamalean.Engine.Refutation.Seed NegSlot
 
 /-- `All #i #j. A()@#i & not (B()@#j) ==> F`. -/
 private def unguarded : TraceFormula protocolSig :=
@@ -2231,12 +2359,12 @@ private def timeEq : TraceFormula protocolSig :=
 
 #guard (timeEq.toNNF true).closed && timeEq.guardedB
 
-open Tamalean.Core.Refutation.Search in
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search in
 /-- The seed of `All #i #j. A()@#i & #i = #j ==> C()@#j` covers its slots, as the seed of every
 closed guarded lemma does. -/
 example : SlotsCovered (seedOf timeEq) := seedOf_slotsCovered (by decide +kernel) (by decide +kernel)
 
-open Tamalean.Core.Refutation.Search in
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search in
 /-- The seed of `All #i. A()@#i | B()@#i ==> C()@#i` covers its slot: the disjunction guards it,
 an action at `#0` on each side. -/
 example : SlotsCovered ([.formula (.or (.atom true (.action (.ProtoAction .A []) ⟨0⟩))
@@ -2252,7 +2380,7 @@ example : SlotsCovered ([.formula (.or (.atom true (.action (.ProtoAction .A [])
     simp [NNFFormula.freeTimeMetas, FormulaAtom.toTrace, TraceFormula.timeMetas] at hs <;>
     subst hs <;> exact hcov
 
-open Tamalean.Core.Refutation.Search in
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search in
 /-- The seed of `All #i #j. A()@#i & not (B()@#j) ==> F` does not cover its slot `#1`: no node,
 no observed action and no equation of slots puts it in a class with an action, and no formula of
 the seed guards it.  The statement about the lemma excludes the lemma (`LemmaScope.guarded`,
@@ -2320,8 +2448,9 @@ rule Accept:
   [ ]
 end
 
-open KnownLate Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-  Tamalean.Core.Refutation.SolvedForm
+open KnownLate Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+  Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm
 
 /-- The data `certify` runs with on the model: its criteria's, the built-in ones'. -/
 abbrev knownD := (HasRedundancyCriteria.criteria (registry := registry)).checkerData
@@ -2423,7 +2552,7 @@ meta def markedGaps : MetaM (List Name) := do
   let env ← getEnv
   let mut out := []
   for (n, _) in env.constants.toList do
-    if (`Tamalean.Core.Refutation.Search).isPrefixOf n then
+    if (`Tamalean.Metatheory.Refutation.Search).isPrefixOf n then
       if ((← findDocString? env n).getD "").startsWith "TODO (completeness gap):" then
         out := n :: out
   return (out.toArray.qsort (·.toString < ·.toString)).toList
@@ -2434,9 +2563,10 @@ takes as hypotheses (`CarrierGaps`): the statements take no other hypothesis on 
 the trace read off a leaf.  A change that discharges one deletes its field here. -/
 
 /--
-info: [`Tamalean.Core.Refutation.Search.CarrierGaps.equation, `Tamalean.Core.Refutation.Search.CarrierGaps.realized,
-  `Tamalean.Core.Refutation.Search.CarrierGaps.reducible, `Tamalean.Core.Refutation.Search.CarrierGaps.sort,
-  `Tamalean.Core.Refutation.Search.CarrierGaps.trace]
+info: [`Tamalean.Metatheory.Refutation.Search.CarrierGaps.equation,
+  `Tamalean.Metatheory.Refutation.Search.CarrierGaps.realized,
+  `Tamalean.Metatheory.Refutation.Search.CarrierGaps.reducible, `Tamalean.Metatheory.Refutation.Search.CarrierGaps.sort,
+  `Tamalean.Metatheory.Refutation.Search.CarrierGaps.trace]
 -/
 #guard_msgs in
 #eval markedGaps
@@ -2445,7 +2575,8 @@ info: [`Tamalean.Core.Refutation.Search.CarrierGaps.equation, `Tamalean.Core.Ref
 #guard_msgs in
 #eval markedFields ``CarrierGaps
 
-open Tamalean.Core.Witness Tamalean.Core.Refutation.Checker in
+open Tamalean.Metatheory.Witness Tamalean.Engine.Witness Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker in
 /-- **The gap `realized` as main stated it gives the narrowed one**: the narrowing adds only the
 premise `RealizedResidual`, and `BuiltFromSolved` reads neither `SolvedPre` nor `TermFacts`. -/
 example {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
@@ -2462,7 +2593,8 @@ example {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
       CtxRealized registry (traceOfD registry w) l.ctx.withoutLast :=
   fun S hlem hB _ => old S hlem hB
 
-open Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.SolvedForm in
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+  Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm in
 /-- **The gap `equation` as main stated it gives the narrowed one**: the narrowing adds only the
 premise `EquationResidual`. -/
 example {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
@@ -2480,7 +2612,8 @@ example {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 section SortAsMain
 
-open Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.SolvedForm
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+  Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -2569,7 +2702,8 @@ end SortAsMain
 
 section GroundAsMain
 
-open Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.SolvedForm
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+  Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -2991,8 +3125,10 @@ end GroundAsMain
 
 section TraceAsMain
 
-open Tamalean.Core.Witness Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-  Tamalean.Core.Refutation.SolvedForm
+open Tamalean.Metatheory.Witness Tamalean.Engine.Witness Tamalean.Metatheory.Refutation
+  Tamalean.Engine.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker Tamalean.Metatheory.Refutation.SolvedForm
+  Tamalean.Engine.Refutation.SolvedForm
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -3394,8 +3530,10 @@ example {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 end TraceAsMain
 
-open Tamalean.Core.Witness Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-  Tamalean.Core.Refutation.SolvedForm in
+open Tamalean.Metatheory.Witness Tamalean.Engine.Witness Tamalean.Metatheory.Refutation
+  Tamalean.Engine.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker Tamalean.Metatheory.Refutation.SolvedForm
+  Tamalean.Engine.Refutation.SolvedForm in
 /-- **The gap `trace` as main stated it gives the narrowed one**: main's residual cases, stated
 here as they were, were `facts`, a carrier without the construction's facts, and `rules`, a rule
 that fails deconstruction before construction's check of one rule
@@ -3429,7 +3567,8 @@ example {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 section ReducibleAsMain
 
-open Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.SolvedForm
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+  Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -3555,11 +3694,11 @@ meta def documentedFields (n : Name) : MetaM (Nat × Nat) := do
 
 /-- info: (3, 3) -/
 #guard_msgs in
-#eval documentedFields ``Tamalean.Core.Refutation.SolvedForm.TermFacts
+#eval documentedFields ``Tamalean.Metatheory.Refutation.SolvedForm.TermFacts
 
 /-! ## The axioms of the theorems on a model's tables as graph sources -/
 
-open Lean Tamalean.Core.Refutation.Checker in
+open Lean Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker in
 run_meta do
   for thm in [``SourceEntry.casesAt?_toGraphSource_eq, ``SourceEntry.useAtAction?_toGraphSource,
       ``findSome?_toGraphSource, ``graphActionCases?_graphSources,
@@ -3588,29 +3727,29 @@ run_meta do
       ``appliesSymbol_of_sortedDef, ``acceptedMoves_ne_nil_of_unequated,
       ``acceptedMoves_ne_nil_of_aligned, ``equationTier_of_rankedMoves,
       ``normNodeTerm_args_of_argwise, ``toNormal_eqTerm_arg,
-      ``Tamalean.Core.Refutation.SolvedForm.SolvedPre.holdsB_irreducible,
-      ``Tamalean.Core.Refutation.SolvedForm.SolvedPre.holdsB_irreducibleAC,
-      ``Tamalean.Core.Normalization.RenamingKeeps.of_argwise,
-      ``Tamalean.Core.Refutation.SolvedForm.SolvedPre.classRep_eq_of_ku,
-      ``Tamalean.Core.Refutation.SolvedForm.SolvedPre.args_logged,
-      ``Tamalean.Core.Refutation.SolvedForm.SolvedPre.not_concluded,
-      ``Tamalean.Core.GTheory.NamesKept.of_normArgwise,
-      ``Tamalean.Core.GTheory.ConstructionLaws.of_normArgwise,
-      ``Tamalean.Core.RTheory.withDestructors_renamingKeeps_rule,
-      ``Tamalean.Core.RTheory.withDestructors_tableHeadsKept,
-      ``Tamalean.Theories.DHGroup.withDestructors_renamingKeeps_exp,
-      ``Tamalean.Theories.DHGroup.withDestructors_tableHeadsKept,
-      ``Tamalean.Core.GTheory.TableHeadsTabled.of_selfHeaded,
-      ``Tamalean.Core.GroundRules.ruleVariants_selfHeaded,
-      ``Tamalean.Core.RTheory.withDestructors_tableHeadsTabled,
-      ``Tamalean.Theories.DHGroup.expVariants_selfHeaded,
-      ``Tamalean.Theories.DHGroup.withDestructors_tableHeadsTabled, ``reducible_residual,
+      ``Tamalean.Metatheory.Refutation.SolvedForm.SolvedPre.holdsB_irreducible,
+      ``Tamalean.Metatheory.Refutation.SolvedForm.SolvedPre.holdsB_irreducibleAC,
+      ``Tamalean.Metatheory.Normalization.RenamingKeeps.of_argwise,
+      ``Tamalean.Metatheory.Refutation.SolvedForm.SolvedPre.classRep_eq_of_ku,
+      ``Tamalean.Metatheory.Refutation.SolvedForm.SolvedPre.args_logged,
+      ``Tamalean.Metatheory.Refutation.SolvedForm.SolvedPre.not_concluded,
+      ``Tamalean.Engine.GTheory.NamesKept.of_normArgwise,
+      ``Tamalean.Engine.GTheory.ConstructionLaws.of_normArgwise,
+      ``Tamalean.Engine.RTheory.withDestructors_renamingKeeps_rule,
+      ``Tamalean.Engine.RTheory.withDestructors_tableHeadsKept,
+      ``Tamalean.Metatheory.Theories.DHGroup.withDestructors_renamingKeeps_exp,
+      ``Tamalean.Metatheory.Theories.DHGroup.withDestructors_tableHeadsKept,
+      ``Tamalean.Engine.GTheory.TableHeadsTabled.of_selfHeaded,
+      ``Tamalean.Engine.GroundRules.ruleVariants_selfHeaded,
+      ``Tamalean.Engine.RTheory.withDestructors_tableHeadsTabled,
+      ``Tamalean.Metatheory.Theories.DHGroup.expVariants_selfHeaded,
+      ``Tamalean.Metatheory.Theories.DHGroup.withDestructors_tableHeadsTabled, ``reducible_residual,
       ``SearchUnmarked.unm_of_mem_acceptedMoves, ``SearchReachable.holds,
       ``SearchReachable.normalHeadsKept, ``OpenReachable.normalHeadsKept,
       ``GraphSource.normalHead_found, ``checkLeafPlan_reachedUnmarked, ``ReachedUnmarked.holds,
       ``checkLeafPlan_normalHeads, ``SourceEntry.headsKept_of_checks, ``TableScope.headsKept,
       ``PremiseTableScope.headsKept, ``leafPlanOf_of_planChecksR,
-      ``Tamalean.Core.Refutation.Checker.GraphSource.InScope.headsKept,
+      ``Tamalean.Engine.Refutation.Checker.GraphSource.InScope.headsKept,
       ``SearchReachable.normalOrigins, ``OpenReachable.normalOrigins, ``normalOrigins_keeps,
       ``GraphSource.originIn_at_use, ``checkLeafPlan_normalOrigins,
       ``SourceEntry.not_bringsHead_of_checks, ``PremiseTableScope.not_bringsHead,
@@ -3618,20 +3757,20 @@ run_meta do
       ``sort_residual_of_unmet, ``noMove_not_pending, ``pending_of_defMeta,
       ``pending_of_unequated, ``sortMet_eq_false_of_appliesSymbol,
       ``irreducible_substituteNormal_ne, ``not_coerceCollapsed, ``trace_residual,
-      ``Tamalean.Core.Refutation.SolvedForm.normPat_func_of_eval,
-      ``Tamalean.Core.Refutation.SolvedForm.SolvedLaid.not_collapsed,
+      ``Tamalean.Metatheory.Refutation.SolvedForm.normPat_func_of_eval,
+      ``Tamalean.Metatheory.Refutation.SolvedForm.SolvedLaid.not_collapsed,
       ``param_resolved_of_eager, ``OpenReachable.kdMerged_of_trace,
-      ``Tamalean.Core.Refutation.SolvedForm.SolvedLaid.normRes_eq_of_kd,
-      ``Tamalean.Core.Refutation.SolvedForm.SolvedLaid.kdMerged,
+      ``Tamalean.Metatheory.Refutation.SolvedForm.SolvedLaid.normRes_eq_of_kd,
+      ``Tamalean.Metatheory.Refutation.SolvedForm.SolvedLaid.kdMerged,
       ``sortedResidual_or_substituted,
       ``substitutedResidual_of_reducible, ``CoveredModulo.substitutedResidual,
       ``tabled_of_sameValue, ``equation_residual,
       ``OpenReachable.kdFreshNamed_of_trace,
-      ``Tamalean.Core.Refutation.SolvedForm.normPat_freshFree_of_eval,
-      ``Tamalean.Core.Refutation.SolvedForm.SolvedLaid.kdFreshNamed,
+      ``Tamalean.Metatheory.Refutation.SolvedForm.normPat_freshFree_of_eval,
+      ``Tamalean.Metatheory.Refutation.SolvedForm.SolvedLaid.kdFreshNamed,
       ``acceptedMoves_ne_nil_of_linearMove, ``not_mem_metas_of_linearMove_root,
-      ``openEq_of_linearMove_root, ``Tamalean.Core.Refutation.Checker.changeVar_extends,
-      ``Tamalean.Core.Refutation.Checker.root_extends, ``root_replaced,
+      ``openEq_of_linearMove_root, ``Tamalean.Metatheory.Refutation.Checker.changeVar_extends,
+      ``Tamalean.Metatheory.Refutation.Checker.root_extends, ``root_replaced,
       ``changeVar_decomposition] do
     for ax in ← collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

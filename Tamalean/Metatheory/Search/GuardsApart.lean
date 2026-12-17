@@ -1,10 +1,10 @@
 module
 
-public import Tamalean.Core.Search.GuardsModuloDefs
-public import Tamalean.Core.Search.Invariant.RenameSim
-public import Tamalean.Core.Search.Invariant.GuardsArgwise
-import Tamalean.Core.Search.Invariant.Unifiers
-import Tamalean.Core.Search.SearchInstances
+public import Tamalean.Metatheory.Search.GuardsModuloDefs
+public import Tamalean.Metatheory.Search.Invariant.RenameSim
+public import Tamalean.Metatheory.Search.Invariant.GuardsArgwise
+import Tamalean.Metatheory.Search.Invariant.Unifiers
+import Tamalean.Metatheory.Search.SearchInstances
 
 /-!
 # A guarded universal with its binders renamed apart
@@ -33,10 +33,13 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.SolvedForm
+namespace Tamalean.Metatheory.Refutation.SolvedForm
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.SolvedForm
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -121,7 +124,7 @@ end Apart
 
 /-- **Every variable of the guarded universal is below `k`**: its binders, and the variables of its
 guards and equation guards. -/
-@[expose] def _root_.Tamalean.Core.Refutation.Search.Guarded.Below (k : Nat) (g : Guarded Sig) :
+@[expose] def _root_.Tamalean.Engine.Refutation.Search.Guarded.Below (k : Nat) (g : Guarded Sig) :
     Prop :=
   (∀ x ∈ g.xs, x.val < k) ∧ (∀ p ∈ g.guards, ∀ m ∈ p.1.metas, m.val < k) ∧
     ∀ e ∈ g.eqs, ∀ m ∈ e.toTrace.termMetas, m.val < k
@@ -382,4 +385,4 @@ theorem lookup_bindingsBack {k : Nat} {xs : List TermMetaId} (hxs : ∀ y ∈ xs
         simp only [List.filter_cons, hy, Bool.false_eq_true, ↓reduceIte, Bindings.lookup_cons,
           h2, ih]
 
-end Tamalean.Core.Refutation.SolvedForm
+end Tamalean.Metatheory.Refutation.SolvedForm

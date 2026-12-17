@@ -1,21 +1,21 @@
 module
 
-import Tamalean.Core.Search.ProvenanceMoves
-import Tamalean.Core.Search.ProgressMoves
-import Tamalean.Core.Search.UnifiedFacts
-import Tamalean.Core.Search.RealizationSound
-import Tamalean.Core.Search.LayoutSound
-public import Tamalean.Core.Search.Invariants
-public import Tamalean.Core.NonRedundant.DeconstructionFirst
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import Tamalean.Core.Search.EagerMoves
-import Tamalean.Core.Search.GraphProgress
-import Tamalean.Core.Search.OrderMoves
-import Tamalean.Core.Search.ReachedSound
-import Tamalean.Core.Search.Resolution
-public import Tamalean.Core.Search.SolvedFormSound
-public import Tamalean.Core.Search.VariableCarry
-import Tamalean.Core.Normalized.NodeNormalSound
+import Tamalean.Metatheory.Search.ProvenanceMoves
+import Tamalean.Metatheory.Search.ProgressMoves
+import Tamalean.Metatheory.Search.UnifiedFacts
+import Tamalean.Metatheory.Search.RealizationSound
+import Tamalean.Metatheory.Search.LayoutSound
+public import Tamalean.Metatheory.Search.Invariants
+public import Tamalean.Metatheory.NonRedundant.DeconstructionFirst
+import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+import Tamalean.Metatheory.Search.EagerMoves
+import Tamalean.Metatheory.Search.GraphProgress
+import Tamalean.Metatheory.Search.OrderMoves
+import Tamalean.Metatheory.Search.ReachedSound
+import Tamalean.Metatheory.Search.Resolution
+public import Tamalean.Metatheory.Search.SolvedFormSound
+public import Tamalean.Metatheory.Search.VariableCarry
+import Tamalean.Metatheory.Normalized.NodeNormalSound
 
 /-!
 # A `KD` of a message variable at a leaf where the moves that record its way are done
@@ -72,10 +72,12 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search.VariableWalk
+namespace Tamalean.Metatheory.Refutation.Search.VariableWalk
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.SolvedForm
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -614,7 +616,7 @@ theorem edge_of_byEdge {p : TimeMetaId} {N : Checker.Node Sig} {l : Nat} {F : GF
   rename_i s k t l'
   obtain ⟨ht, rfl⟩ := hct
   refine ⟨s, k, t, hc, ?_⟩
-  simp only [rep, slotClasses_readCtx]
+  simp only [rep, Search.slotClasses_readCtx]
   exact ht
 
 /-- **A `KU` logged at a class without a step is settled**, as the check reads it
@@ -1938,4 +1940,4 @@ theorem cyclicOrder_of_kdOfVariable {registry : GRuleRegistry Sig} [RegistryCarr
         provenance := hprov, acyclic := hc } hord).elim
   · rfl
 
-end Tamalean.Core.Refutation.Search.VariableWalk
+end Tamalean.Metatheory.Refutation.Search.VariableWalk

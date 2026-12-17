@@ -72,10 +72,11 @@ paper's definition, so that a product there exposes no factor.
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.DHGroup
+namespace Tamalean.Metatheory.Theories.DHGroup
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
 open Tamalean.Spec.Theories.DHGroup
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {TSig : GTermSignature} [Destructors TSig]
   {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
@@ -330,4 +331,4 @@ def unrestrictedRules (S : Symbols Sig.toGTermSignature) (registry : GRuleRegist
     List String :=
   (registry.rules.filter fun lr => !ruleRestricted S registry lr.rule).map (·.name)
 
-end Tamalean.Theories.DHGroup
+end Tamalean.Metatheory.Theories.DHGroup

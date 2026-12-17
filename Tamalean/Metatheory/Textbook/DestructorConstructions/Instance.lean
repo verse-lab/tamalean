@@ -1,14 +1,14 @@
 module
 
-import Tamalean.Core.Textbook.DestructorConstructions.Bridge
-public import Tamalean.Core.Proof.Checker.LemmaReuseSound
-public import Tamalean.Core.Textbook.DestructorConstructions.Requirements
-public import Tamalean.Core.Textbook.DestructorConstructions.Inclusion
+import Tamalean.Metatheory.Textbook.DestructorConstructions.Bridge
+public import Tamalean.Metatheory.Proof.Checker.LemmaReuseSound
+public import Tamalean.Metatheory.Textbook.DestructorConstructions.Requirements
+public import Tamalean.Metatheory.Textbook.DestructorConstructions.Inclusion
 
 /-!
 # The requirements of the swap of stuck terms, on a registry built the standard way
 
-The bridge from the textbook attacker (`Tamalean/Core/Textbook/Layers.lean`) passes through the
+The bridge from the textbook attacker (`Tamalean/Metatheory/Textbook/Layers.lean`) passes through the
 split attacker with a construction rule for every destructor
 (`GRuleRegistry.withDestructorConstructions`), which needs the model's
 `DestructorConstructions.Requirements` (`Bridge.lean`).  The frontend proves them for every model
@@ -27,13 +27,14 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace DestructorConstructions
 
-open DeconstructionFirst
+open Tamalean.Metatheory.DeconstructionFirst Tamalean.Engine.DeconstructionFirst
 
 /-! ## The check on a registry built the standard way
 
@@ -234,11 +235,11 @@ end DestructorConstructions
 What the tactics name when they refuse a lemma whose formula is not constructor-only
 (`TraceFormula.constructorOnly`).  Untrusted: no proof reads it. -/
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 mutual

@@ -32,9 +32,9 @@ has, since a variable shadowed inside its own block occurs nowhere and is unguar
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Seed
+namespace Tamalean.Engine.Refutation.Seed
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature}
 
@@ -115,4 +115,4 @@ def restGuardedB : TraceFormula Sig → Bool
 
 end
 
-end Tamalean.Core.Refutation.Seed
+end Tamalean.Engine.Refutation.Seed

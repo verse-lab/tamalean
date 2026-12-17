@@ -1,9 +1,9 @@
 module
 
 public import Tamalean.Engine.Syntax.Attacker
-import Tamalean.Core.Normalized.ModuloTheorySound
-import Tamalean.Core.Normalized.Origination
-public import Tamalean.Core.Normalized.Semantics
+import Tamalean.Metatheory.Normalized.ModuloTheorySound
+import Tamalean.Metatheory.Normalized.Origination
+public import Tamalean.Metatheory.Normalized.Semantics
 public import Tamalean.Engine.Normalized.LawfulCarrier
 
 /-!
@@ -27,7 +27,7 @@ read and conclude normal forms.  This file proves that it has every instance of 
 * `kdUnionStep_transition`: the step fires in every state that has its premise, in a registry
   that has the rule.
 
-`Tamalean/Theories/Multiset/Attacker.lean` instantiates it for multiset union: the one rule also
+`Tamalean/Metatheory/Theories/Multiset/Attacker.lean` instantiates it for multiset union: the one rule also
 takes the second argument out, and any regrouping of the union.
 -/
 
@@ -35,13 +35,15 @@ takes the second argument out, and any regrouping of the union.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace AttackerRules
+open Tamalean.Engine.AttackerRules
 
 /-- The valuation of a union deconstruction: `x`, the part it concludes, and `y`, the rest. -/
 def unionVal (x y : Sig.GTerm) : Sig.TermValuation :=
@@ -117,4 +119,4 @@ end Step
 
 end AttackerRules
 
-end Tamalean.Core
+end Tamalean.Metatheory

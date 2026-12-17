@@ -1,16 +1,16 @@
 module
 
 public import Tamalean.Engine.Theory.DHModuleNormalize
-public import Tamalean.Theories.DHRing.NormalForm
-public import Tamalean.Theories.ACU
-import Tamalean.Theories.ExpRing.RingLaws
-import Tamalean.Theories.DHMonoid.NormalizeSpec
-import Tamalean.Core.Theory.NormalizationSpecSound
-import Tamalean.Core.Theory.TermOrderSound
+public import Tamalean.Metatheory.Theories.DHRing.NormalForm
+public import Tamalean.Metatheory.Theories.ACU
+import Tamalean.Metatheory.Theories.ExpRing.RingLaws
+import Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
+import Tamalean.Metatheory.Theory.NormalizationSpecSound
+import Tamalean.Metatheory.Theory.TermOrderSound
 
 @[expose] public section
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Spec Tamalean.Spec.Theories
 
 /-!
@@ -34,11 +34,13 @@ arguments to a canonical result (`top_topCanon`), which gives `NormalizerCert.ou
 
 namespace Tamalean.Spec.Theories.DHModule
 
-open Tamalean.Theories Tamalean.Theories.DHModule
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
-open Tamalean.Theories.Xor (xflat encode)
-open Tamalean.Theories.ExpRing (IsPoly rmul)
-open Tamalean.Theories.DHGroup (gmul ginv)
+open Tamalean.Metatheory.Theories Tamalean.Engine.Theories Tamalean.Engine.Theories.DHModule
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.Xor (xflat encode)
+open Tamalean.Metatheory.Theories.ExpRing (IsPoly)
+open Tamalean.Engine.Theories.ExpRing (rmul)
+open Tamalean.Engine.Theories.DHGroup (gmul ginv)
 variable {TSig : GTermSignature}
 
 /-! ## §0  Distinctness -/
@@ -72,13 +74,16 @@ end Symbols
 
 end Tamalean.Spec.Theories.DHModule
 
-namespace Tamalean.Theories.DHModule
+namespace Tamalean.Metatheory.Theories.DHModule
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHModule
 
 open Tamalean.Spec.Theories.DHModule
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
-open Tamalean.Theories.Xor (xflat encode)
-open Tamalean.Theories.ExpRing (IsPoly rmul)
-open Tamalean.Theories.DHGroup (gmul ginv)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.Xor (xflat encode)
+open Tamalean.Metatheory.Theories.ExpRing (IsPoly)
+open Tamalean.Engine.Theories.ExpRing (rmul)
+open Tamalean.Engine.Theories.DHGroup (gmul ginv)
 variable {TSig : GTermSignature}
 
 /-! ## §1  The shape of `top` -/
@@ -579,4 +584,4 @@ theorem top_subtermNormal : SubtermNormal (norm (top S)) :=
 
 end Canonical
 
-end Tamalean.Theories.DHModule
+end Tamalean.Metatheory.Theories.DHModule

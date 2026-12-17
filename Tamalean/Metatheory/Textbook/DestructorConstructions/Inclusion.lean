@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core.Textbook.DestructorConstructions.Registry
-public import Tamalean.Core.Normalized.ModuloTheorySound
+public import Tamalean.Metatheory.Textbook.DestructorConstructions.Registry
+public import Tamalean.Metatheory.Normalized.ModuloTheorySound
 
 /-!
 # Every trace of a registry is a trace of its registry with destructor constructions
@@ -33,7 +33,8 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -61,6 +62,16 @@ theorem GSteps.mono_rules (hrules : ∀ lr ∈ registry.rules, lr ∈ registry'.
   | refl => exact .refl _
   | ext _ hlast ih => exact .ext ih (hlast.mono_rules hrules htheory)
 
+end Mono
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+section Mono
+variable {registry registry' : GRuleRegistry Sig}
+    [RegistryCarrier registry] [RegistryCarrier registry']
+
 /-- **A trace of a registry is a trace of every registry that has its rules and its theory.** -/
 theorem GRuleRegistry.DetailedTraces.mono_rules
     (hrules : ∀ lr ∈ registry.rules, lr ∈ registry'.rules)
@@ -70,11 +81,11 @@ theorem GRuleRegistry.DetailedTraces.mono_rules
   ⟨s, hs.mono_rules hrules htheory⟩
 
 end Mono
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 section Mono
 variable {registry registry' : GRuleRegistry Sig}
@@ -99,17 +110,18 @@ theorem TraceFormula.Sat.mono_rules (hrules : ∀ lr ∈ registry.rules, lr ∈ 
 end Mono
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The same modulo the equations -/
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 section MonoE
 variable {rules rules' : List (GLawfulProtocolRule Sig)} {E : Equations Sig.toGTermSignature}
@@ -134,7 +146,8 @@ theorem QTraces.mono_rules (hrules : ∀ lr ∈ rules, lr ∈ rules')
 end MonoE
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 section MonoE
@@ -142,11 +155,11 @@ section MonoE
 variable {rules rules' : List (GLawfulProtocolRule Sig)} {E : Equations Sig.toGTermSignature}
 
 end MonoE
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 section MonoE
 variable {rules rules' : List (GLawfulProtocolRule Sig)} {E : Equations Sig.toGTermSignature}
@@ -163,14 +176,19 @@ theorem TraceFormula.SatE.mono_rules (hrules : ∀ lr ∈ rules, lr ∈ rules')
 end MonoE
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The registry with destructor constructions -/
 
-section Full
+end Tamalean.Metatheory
 
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+section Full
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- **Every trace of a registry is a trace of its registry with destructor constructions.** -/
@@ -179,11 +197,11 @@ theorem GRuleRegistry.DetailedTraces.withDestructorConstructions {dt : GDetailed
   h.mono_rules (fun _ => registry.mem_withDestructorConstructions) rfl
 
 end Full
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 section Full
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -207,11 +225,10 @@ theorem TraceFormula.not_holds_withDestructorConstructions_of_not_holds {φ : Tr
 end Full
 end Tamalean.Spec
 
-namespace Tamalean.Core
-
+namespace Tamalean.Engine
+open Tamalean.Metatheory
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 section Full
-
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 namespace ModuloTheory
@@ -242,5 +259,4 @@ theorem not_holds_withDestructorConstructions_of_not_holds (h : ¬ Holds registr
 end ModuloTheory
 
 end Full
-
-end Tamalean.Core
+end Tamalean.Engine

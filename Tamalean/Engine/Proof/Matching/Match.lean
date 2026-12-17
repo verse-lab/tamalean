@@ -27,7 +27,7 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {Sig : GProtocolSignature}
 
@@ -102,4 +102,4 @@ structure Source (Sig : GProtocolSignature) where
   rule : GLawfulProtocolRule Sig
   bindings : Bindings Sig
 
-end Tamalean.Core
+end Tamalean.Engine

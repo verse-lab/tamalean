@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core.Search.Invariant.Replacements
-public import Tamalean.Core.Normalized.ConstraintNormalSound
-import Tamalean.Core.Proof.Checker.SubstituteSound
+public import Tamalean.Metatheory.Search.Invariant.Replacements
+public import Tamalean.Metatheory.Normalized.ConstraintNormalSound
+import Tamalean.Metatheory.Proof.Checker.SubstituteSound
 
 /-!
 # Every context the checker reaches is in normal form
@@ -50,14 +50,16 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- A case that puts constraints in front of a context in normal form is in normal form. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Ctx.Normal.case {T : GTheory Sig}
+theorem _root_.Tamalean.Engine.Refutation.Checker.Ctx.Normal.case {T : GTheory Sig}
     {ctx : Ctx Sig} (h : Ctx.Normal T ctx) (next : Supply) (X : Ctx Sig) :
     Ctx.Normal T (next.case T X ctx).2 :=
   (Ctx.normal_map_toNormal T X).append h
@@ -65,7 +67,7 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Ctx.Normal.case {T : GTheory Sig
 /-- **A constraint in normal form with `?x` replaced, as the checker writes it, is in normal
 form**: left as it is, written as the substitution gives it over a carrier whose constructors have
 no equations, or written in normal form. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.substituteNormal_normal
+theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.substituteNormal_normal
     {T : GTheory Sig} {c : Constraint Sig}
     (hc : c.toNormal T = c) (x : TermMetaId) (t : Sig.GTermPattern) :
     (c.substituteNormal T x t).toNormal T = c.substituteNormal T x t := by
@@ -90,7 +92,7 @@ theorem shadowT_metaVar (x : TermMetaId) :
   unfold shadowT
   split <;> simp_all
 
-theorem _root_.Tamalean.Core.FormulaAtom.toNormal_subst_metaVar (T : GTheory Sig)
+theorem _root_.Tamalean.Engine.FormulaAtom.toNormal_subst_metaVar (T : GTheory Sig)
     (bs : List TermMetaId) (ρ : TimeMetaId → TimeMetaId) (a : FormulaAtom Sig) :
     (a.subst (fun y => .metaVar y) ρ).toNormal T bs =
       (a.toNormal T bs).subst (fun y => .metaVar y) ρ := by
@@ -98,7 +100,7 @@ theorem _root_.Tamalean.Core.FormulaAtom.toNormal_subst_metaVar (T : GTheory Sig
     GTermPattern.subst_metaVar_self]
 
 /-- **The normal form of a formula with its slots renamed is the normal form renamed.** -/
-theorem _root_.Tamalean.Core.NNFFormula.toNormal_subst_metaVar (T : GTheory Sig) :
+theorem _root_.Tamalean.Engine.NNFFormula.toNormal_subst_metaVar (T : GTheory Sig) :
     ∀ (φ : NNFFormula Sig) (bs : List TermMetaId) (ρ : TimeMetaId → TimeMetaId),
       (φ.subst (fun y => .metaVar y) ρ).toNormal T bs =
         (φ.toNormal T bs).subst (fun y => .metaVar y) ρ
@@ -106,16 +108,16 @@ theorem _root_.Tamalean.Core.NNFFormula.toNormal_subst_metaVar (T : GTheory Sig)
   | .atom b a, bs, ρ => by
       simp only [NNFFormula.subst, NNFFormula.toNormal, FormulaAtom.toNormal_subst_metaVar]
   | .and l r, bs, ρ | .or l r, bs, ρ => by
-      simp only [NNFFormula.subst, NNFFormula.toNormal, NNFFormula.toNormal_subst_metaVar T l,
-        NNFFormula.toNormal_subst_metaVar T r]
+      simp only [NNFFormula.subst, NNFFormula.toNormal, Engine.NNFFormula.toNormal_subst_metaVar T l,
+        Engine.NNFFormula.toNormal_subst_metaVar T r]
   | .allM k x f, bs, ρ | .exM k x f, bs, ρ => by
       simp only [NNFFormula.subst, NNFFormula.toNormal, shadowT_metaVar,
-        NNFFormula.toNormal_subst_metaVar T f]
+        Engine.NNFFormula.toNormal_subst_metaVar T f]
   | .allT i f, bs, ρ | .exT i f, bs, ρ => by
-      simp only [NNFFormula.subst, NNFFormula.toNormal, NNFFormula.toNormal_subst_metaVar T f]
+      simp only [NNFFormula.subst, NNFFormula.toNormal, Engine.NNFFormula.toNormal_subst_metaVar T f]
 
 /-- **A formula with its slots renamed applies the symbols it applied.** -/
-theorem _root_.Tamalean.Core.NNFFormula.argwiseOnly_subst_metaVar (T : GTheory Sig) :
+theorem _root_.Tamalean.Engine.NNFFormula.argwiseOnly_subst_metaVar (T : GTheory Sig) :
     ∀ (φ : NNFFormula Sig) (ρ : TimeMetaId → TimeMetaId),
       (φ.subst (fun y => .metaVar y) ρ).argwiseOnly T = φ.argwiseOnly T
   | .tt, _ | .ff, _ => rfl
@@ -124,15 +126,15 @@ theorem _root_.Tamalean.Core.NNFFormula.argwiseOnly_subst_metaVar (T : GTheory S
         GActionPattern.subst_metaVar_id, GTermPattern.subst_metaVar_self]
   | .and l r, ρ | .or l r, ρ => by
       simp only [NNFFormula.subst, NNFFormula.argwiseOnly,
-        NNFFormula.argwiseOnly_subst_metaVar T l, NNFFormula.argwiseOnly_subst_metaVar T r]
+        Engine.NNFFormula.argwiseOnly_subst_metaVar T l, Engine.NNFFormula.argwiseOnly_subst_metaVar T r]
   | .allM k x f, ρ | .exM k x f, ρ => by
       simp only [NNFFormula.subst, NNFFormula.argwiseOnly, shadowT_metaVar,
-        NNFFormula.argwiseOnly_subst_metaVar T f]
+        Engine.NNFFormula.argwiseOnly_subst_metaVar T f]
   | .allT i f, ρ | .exT i f, ρ => by
-      simp only [NNFFormula.subst, NNFFormula.argwiseOnly, NNFFormula.argwiseOnly_subst_metaVar T f]
+      simp only [NNFFormula.subst, NNFFormula.argwiseOnly, Engine.NNFFormula.argwiseOnly_subst_metaVar T f]
 
 /-- **The renaming of a slot keeps a constraint in normal form**: it changes no term. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.toNormal_slotMap {T : GTheory Sig}
+theorem _root_.Tamalean.Engine.Refutation.Checker.Constraint.toNormal_slotMap {T : GTheory Sig}
     {s t : TimeMetaId} {d : Constraint Sig} (h : d.toNormal T = d) :
     (slotMap s t d).toNormal T = slotMap s t d := by
   cases d with
@@ -233,6 +235,14 @@ theorem PremiseImported.normal {registry : GRuleRegistry Sig} [RegistryCarrier r
   obtain ⟨g, -, n, t, l, u, cs, leaf, -, -, -, -, -, rfl⟩ := h
   exact hctx.case next _
 
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **Every context the checker reaches from a context in normal form is in normal form**: the
 contexts of a plan and of the search (`Reached`), where the tables of variants have their laws
 (`TableLaws`), over every carrier: every case of a reduction in the scope is one of the
@@ -250,4 +260,4 @@ theorem Reached.normal {registry : GRuleRegistry Sig} [RegistryCarrier registry]
       · exact h.normal ih
       · exact h.normal ih
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Engine.Refutation.Search

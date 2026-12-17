@@ -50,9 +50,9 @@ The proofs about these definitions are in `DestructorLayerSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
-open Normalization
+open Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature}
 
@@ -270,4 +270,4 @@ right-hand sides' heads (a ground result lies in no argument). -/
 
 end Layer
 
-end Tamalean.Core
+end Tamalean.Engine

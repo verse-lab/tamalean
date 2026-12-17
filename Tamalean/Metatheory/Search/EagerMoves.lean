@@ -1,14 +1,14 @@
 module
 
-import Tamalean.Core.Normalized.ConstraintNormalSound
-import Tamalean.Core.Search.ProgressMoves
-import Tamalean.Core.Search.Resolution
-import Tamalean.Core.NonRedundant.DeconstructionFirst
-public import Tamalean.Core.Search.FormulaMoves
-import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
-import Tamalean.Core.Search.GraphProgress
-import Tamalean.Core.Search.ReachedSound
-import Tamalean.Core.Normalized.NodeNormalSound
+import Tamalean.Metatheory.Normalized.ConstraintNormalSound
+import Tamalean.Metatheory.Search.ProgressMoves
+import Tamalean.Metatheory.Search.Resolution
+import Tamalean.Metatheory.NonRedundant.DeconstructionFirst
+public import Tamalean.Metatheory.Search.FormulaMoves
+import Tamalean.Metatheory.Proof.Checker.RedundancyCheckerSound
+import Tamalean.Metatheory.Search.GraphProgress
+import Tamalean.Metatheory.Search.ReachedSound
+import Tamalean.Metatheory.Normalized.NodeNormalSound
 
 /-!
 # The eager moves the search has at a leaf that is not solved
@@ -38,10 +38,13 @@ a step whatever the criteria.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open AttackerMoves FormulaMoves
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search.AttackerMoves
+  Tamalean.Metatheory.Refutation.Search.FormulaMoves
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -62,11 +65,31 @@ theorem mem_eagerMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-! ## The logged `KU` after the definitions -/
 
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search.AttackerMoves
+  Tamalean.Metatheory.Refutation.Search.FormulaMoves
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- The resolution the eager moves read: the definitions of the context's expansion. -/
 theorem Resolved.of_res (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig) :
     (Resolved.of registry (readCtx ctx)).res = resolveN (ctxDefs registry.theory (readCtx ctx))
       ((ctxDefs registry.theory (readCtx ctx)).length + 1) := by
   simp only [Resolved.of, SolvedForm.readCtx_idem]
+
+end Tamalean.Engine.Refutation.Search
+
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search.AttackerMoves
+  Tamalean.Metatheory.Refutation.Search.FormulaMoves
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A logged `KU` the eager moves read is one the expansion observes**, with what its pattern
 resolves to. -/
@@ -97,6 +120,16 @@ theorem mem_logged_of {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   simp only [Resolved.of, SolvedForm.readCtx_idem]
   exact List.mem_filterMap.mpr ⟨(.KU a, s), List.mem_filterMap.mpr ⟨_, h, rfl⟩, rfl⟩
 
+end Tamalean.Metatheory.Refutation.Search
+
+namespace Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search.AttackerMoves
+  Tamalean.Metatheory.Refutation.Search.FormulaMoves
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- What the merges read a term as: after the definitions, in normal form (`resolveNorm`). -/
 theorem Resolved.of_norm_res (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (ctx : Ctx Sig) (a : Sig.GTermPattern) :
@@ -121,6 +154,16 @@ theorem Resolved.of_loggedN_of_scope {registry : GRuleRegistry Sig} [RegistryCar
   dsimp only [id]
   rw [Resolved.of_norm_res, resolveNorm_of_constructorOnly hT
     (hsh.resolveN_constructorOnly registry.theory _ ha), ← Resolved.of_res]
+
+end Tamalean.Engine.Refutation.Search
+
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search.AttackerMoves
+  Tamalean.Metatheory.Refutation.Search.FormulaMoves
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A logged `KU` the merges read is one the expansion observes**, with what its pattern
 resolves to in normal form. -/
@@ -615,4 +658,4 @@ theorem exists_mergeMove_of_twoLoggings {registry : GRuleRegistry Sig} [Registry
   · exact absurd (by rw [SolvedForm.TimeMetaId.eq_of_val_eq heq]) hcls
   · exact aux h' h hlt (Ne.symm hcls)
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

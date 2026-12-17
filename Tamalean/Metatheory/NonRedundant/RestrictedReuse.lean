@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core.NonRedundant.Restrictions
-public import Tamalean.Core.Textbook.DestructorConstructions.Instance
-public import Tamalean.Core.Textbook.Registry
+public import Tamalean.Metatheory.NonRedundant.Restrictions
+public import Tamalean.Metatheory.Textbook.DestructorConstructions.Instance
+public import Tamalean.Metatheory.Textbook.Registry
 
 /-!
 # Reusing a lemma proved under restrictions
@@ -44,7 +44,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The containment of restrictions -/
@@ -60,11 +60,18 @@ theorem TraceFormula.mem_of_restrictionsIn {Rs Rs' : List (TraceFormula Sig)}
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The lemmas proved under restrictions, in a `with` clause -/
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace ReusableLemma
 
@@ -156,10 +163,20 @@ theorem not_holdsUnder_of_append (hg : ¬ HoldsUnder registry (Rs' ++ [ψ]) φ) 
 
 end ModuloTheory
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-! ## Over normalized traces and over the traces some criteria keep -/
 
-section Normalized
+end Tamalean.Metatheory
 
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+section Normalized
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [ModuloTheory registry]
     [LawfulCarrier registry]
   {Rs Rs' : List (TraceFormula Sig)} {ψ φ : TraceFormula Sig}
@@ -179,6 +196,17 @@ theorem ModuloTheory.HoldsUnder.on_admittedT (h : ModuloTheory.HoldsUnder regist
     ψ.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV :=
   h.normalized dt ⟨hd.1, fun r hr => hd.2 r (TraceFormula.mem_of_restrictionsIn hin r hr)⟩
 
+end Normalized
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+section Normalized
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [ModuloTheory registry]
+    [LawfulCarrier registry]
+  {Rs Rs' : List (TraceFormula Sig)} {ψ φ : TraceFormula Sig}
+
 omit [ModuloTheory registry] [LawfulCarrier registry] in
 /-- Restrictions `Rs'` and `ψ` admit a trace `Rs'` admits, where `ψ` holds. -/
 private theorem admitted_append {dt : GDetailedTrace Sig} (hd : registry.AdmittedTraces Rs' dt)
@@ -190,11 +218,11 @@ private theorem admitted_append {dt : GDetailedTrace Sig} (hd : registry.Admitte
   · rw [List.mem_singleton.mp hr]; exact hψ
 
 end Normalized
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 section Normalized
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [ModuloTheory registry]

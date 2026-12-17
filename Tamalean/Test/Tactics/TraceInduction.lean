@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
@@ -54,20 +54,21 @@ elab "prefix_closed" : tactic => do
   let g ← getMainGoal
   let ty ← instantiateMVars (← g.getType)
   let some R ← unfoldProjInst? ty.appArg! | throwError "not the criteria of a model"
-  let some inst ← Tamalean.Core.Refutation.Checker.findCertificate
-      ``Tamalean.Core.RedundancyCriteria.PrefixClosed R (fuel := 0)
+  let some inst ← Tamalean.Engine.Refutation.Checker.findCertificate
+      ``Tamalean.Metatheory.RedundancyCriteria.PrefixClosed R (fuel := 0)
     | throwError "no instance of `RedundancyCriteria.PrefixClosed` for{indentExpr R}"
   g.assign inst
 
 /-- A formula constraint that is a universal. -/
 def isUniversal {Sig : Tamalean.Spec.GProtocolSignature} :
-    Tamalean.Core.Refutation.Checker.Constraint Sig → Bool
+    Tamalean.Engine.Refutation.Checker.Constraint Sig → Bool
   | .formula (.allM ..) | .formula (.allT ..) => true
   | _ => false
 
 namespace InductionExample
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Search
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
 
 /-! ## The manual's example -/
 
@@ -266,18 +267,18 @@ private theorem rulesPass : RulesPass ShapeTest.scope registry :=
 /-- The entries of the table of premise goals, certified as premise sources over the traces the
 criteria keep. -/
 private theorem premiseSources :
-    ∀ g ∈ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesWithPremises registry_premiseTable,
+    ∀ g ∈ Tamalean.Engine.Refutation.Checker.SourceEntry.graphSourcesWithPremises registry_premiseTable,
       g.ExtendsOn registry (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant :=
-  evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesWithPremisesExtendOn registry _
+  evidence_eq ▸ Tamalean.Engine.Refutation.Checker.SourceEntry.graphSourcesWithPremisesExtendOn registry _
     registry_premiseTable.checked
 
 /-- The model's two tables as graph sources, certified over the traces the criteria keep. -/
 private theorem tableSources :
-    ∀ g ∈ Tamalean.Core.Refutation.Checker.SourceEntry.graphSources registry_sourceTable ++
-        Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesWithPremises registry_premiseTable,
+    ∀ g ∈ Tamalean.Engine.Refutation.Checker.SourceEntry.graphSources registry_sourceTable ++
+        Tamalean.Engine.Refutation.Checker.SourceEntry.graphSourcesWithPremises registry_premiseTable,
       g.ExtendsOn registry (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant :=
-  Tamalean.Core.Refutation.Checker.GraphSource.extendsOn_append
-    (evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOn registry _
+  Tamalean.Engine.Refutation.Checker.GraphSource.extendsOn_append
+    (evidence_eq ▸ Tamalean.Engine.Refutation.Checker.SourceEntry.graphSourcesExtendOn registry _
       registry_sourceTable.checked) premiseSources
 
 private theorem modelScope : ModelScope registry D :=
@@ -312,19 +313,21 @@ private theorem casesScope (Rs : List (TraceFormula protocolSig))
   cases := List.all_eq_true.mp hcases
   negationDecided := hneg
 
-example (h : Heuristic _) (H : Tamalean.Core.Refutation.Checker.Ctx _ → List (NNFFormula _)) (fuel : Nat) :=
+example (h : Heuristic _) (H : Tamalean.Engine.Refutation.Checker.Ctx _ → List (NNFFormula _)) (fuel : Nat) :=
   certify_never_stuck_cases
   (casesScope [] (by decide +kernel) (by decide +kernel) (by decide +kernel)) (by simp)
   HasRedundancyCriteria.criteria (hR := by prefix_closed)
   tableSources rfl h H fuel "" true "attack" []
 
 /--
-info: 'Tamalean.Core.Refutation.Search.certify_never_stuck_cases' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.certify_never_stuck_cases' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms certify_never_stuck_cases
 
-example (h : Heuristic _) (H : Tamalean.Core.Refutation.Checker.Ctx _ → List (NNFFormula _)) (fuel : Nat) :=
+example (h : Heuristic _) (H : Tamalean.Engine.Refutation.Checker.Ctx _ → List (NNFFormula _)) (fuel : Nat) :=
   certify_never_stuck_cases
   (casesScope [startsOnce] (by decide +kernel) (by decide +kernel) (by decide +kernel)) (by simp)
   HasRedundancyCriteria.criteria (hR := by prefix_closed)
@@ -340,7 +343,7 @@ it admits (`certify_proves_lemma_cases`), with no hypothesis left but the kernel
 the model's declarations: the scope of the step cases, the model's table and the table of its
 premise goals as its graph sources, and the lemma's bridges to the registry's attacker. -/
 
-example (h : Heuristic _) (H : Tamalean.Core.Refutation.Checker.Ctx _ → List (NNFFormula _)) (fuel : Nat) :=
+example (h : Heuristic _) (H : Tamalean.Engine.Refutation.Checker.Ctx _ → List (NNFFormula _)) (fuel : Nat) :=
   certify_proves_lemma_cases registry_mergeFacts
   (casesScope [] (by decide +kernel) (by decide +kernel) (by decide +kernel))
   ⟨registry_sourceTable, tableScope, .ofTables rfl (.unseeded rfl) premiseSources⟩
@@ -349,7 +352,7 @@ example (h : Heuristic _) (H : Tamalean.Core.Refutation.Checker.Ctx _ → List (
 
 /-- Plans for the step case of `AlwaysStarts` prove the lemma as the `.spthy` file states it, in
 any order of the moves and with the step case's induction hypotheses marked. -/
-example (h : Heuristic _) (H : Tamalean.Core.Refutation.Checker.Ctx _ → List (NNFFormula _))
+example (h : Heuristic _) (H : Tamalean.Engine.Refutation.Checker.Ctx _ → List (NNFFormula _))
     (fuel : Nat)
     (hplans : ∀ ctx ∈ Induction.stepCases [] alwaysStartsFormula, ∃ d,
       certifyData registry ((D.withHeuristic h).withHypotheses (H ctx)) [] fuel
@@ -365,7 +368,7 @@ example (h : Heuristic _) (H : Tamalean.Core.Refutation.Checker.Ctx _ → List (
       (by decide +kernel) (by simp)
       (heuristic := h) (hypotheses := H) fuel "" true "attack" []).1 hplans)
 
-example (h : Heuristic _) (H : Tamalean.Core.Refutation.Checker.Ctx _ → List (NNFFormula _)) (fuel : Nat) :=
+example (h : Heuristic _) (H : Tamalean.Engine.Refutation.Checker.Ctx _ → List (NNFFormula _)) (fuel : Nat) :=
   certify_proves_lemma_cases registry_mergeFacts
   (casesScope [startsOnce] (by decide +kernel) (by decide +kernel) (by decide +kernel))
   ⟨registry_sourceTable, tableScope, .ofTables rfl (.unseeded rfl) premiseSources⟩
@@ -373,7 +376,9 @@ example (h : Heuristic _) (H : Tamalean.Core.Refutation.Checker.Ctx _ → List (
   (heuristic := h) (hypotheses := H) fuel "" true "attack" []
 
 /--
-info: 'Tamalean.Core.Refutation.Search.certify_proves_lemma_cases' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.certify_proves_lemma_cases' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms certify_proves_lemma_cases
@@ -382,7 +387,8 @@ end InductionExample
 
 namespace InductionMutual
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Search
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
 
 /-! ## Mutual induction, and conjunctions without induction -/
 
@@ -494,18 +500,18 @@ private theorem rulesPass : RulesPass ShapeTest.scope registry :=
 /-- The entries of the table of premise goals, certified as premise sources over the traces the
 criteria keep. -/
 private theorem premiseSources :
-    ∀ g ∈ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesWithPremises registry_premiseTable,
+    ∀ g ∈ Tamalean.Engine.Refutation.Checker.SourceEntry.graphSourcesWithPremises registry_premiseTable,
       g.ExtendsOn registry (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant :=
-  evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesWithPremisesExtendOn registry _
+  evidence_eq ▸ Tamalean.Engine.Refutation.Checker.SourceEntry.graphSourcesWithPremisesExtendOn registry _
     registry_premiseTable.checked
 
 /-- The model's two tables as graph sources, certified over the traces the criteria keep. -/
 private theorem tableSources :
-    ∀ g ∈ Tamalean.Core.Refutation.Checker.SourceEntry.graphSources registry_sourceTable ++
-        Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesWithPremises registry_premiseTable,
+    ∀ g ∈ Tamalean.Engine.Refutation.Checker.SourceEntry.graphSources registry_sourceTable ++
+        Tamalean.Engine.Refutation.Checker.SourceEntry.graphSourcesWithPremises registry_premiseTable,
       g.ExtendsOn registry (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant :=
-  Tamalean.Core.Refutation.Checker.GraphSource.extendsOn_append
-    (evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOn registry _
+  Tamalean.Engine.Refutation.Checker.GraphSource.extendsOn_append
+    (evidence_eq ▸ Tamalean.Engine.Refutation.Checker.SourceEntry.graphSourcesExtendOn registry _
       registry_sourceTable.checked) premiseSources
 
 private theorem modelScope : ModelScope registry D :=
@@ -530,7 +536,7 @@ private theorem casesScope :
       registry.theory).seedScopeB registry.theory) = true by decide +kernel)
   negationDecided := by decide +kernel
 
-example (h : Heuristic _) (H : Tamalean.Core.Refutation.Checker.Ctx _ → List (NNFFormula _)) (fuel : Nat) :=
+example (h : Heuristic _) (H : Tamalean.Engine.Refutation.Checker.Ctx _ → List (NNFFormula _)) (fuel : Nat) :=
   certify_never_stuck_cases casesScope (by simp)
   HasRedundancyCriteria.criteria (hR := by prefix_closed)
   tableSources rfl h H fuel "" true "attack" []
@@ -539,7 +545,8 @@ end InductionMutual
 
 namespace NSLPK3
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Search
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
 
 /-! ## NSLPK3's `types`, over the non-redundant traces -/
 

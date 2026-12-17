@@ -1,8 +1,8 @@
 module
 
 public import Tamalean.Engine.Proof.Constraints.SortedClash
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-public import Tamalean.Core.Normalized.ConstraintLanguageSound
+import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+public import Tamalean.Metatheory.Normalized.ConstraintLanguageSound
 
 /-!
 # Terms that cannot have the required shape: the proofs
@@ -16,9 +16,10 @@ the test for a sort condition no term meets (`sortConflict_sound`).  The code th
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
@@ -503,4 +504,4 @@ theorem sortConflict_sound (registry : GRuleRegistry Sig) [RegistryCarrier regis
       · simp at hm
     · simp at hcc
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker

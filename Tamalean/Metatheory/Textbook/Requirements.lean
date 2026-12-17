@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core.Textbook.Registry
-public import Tamalean.Core.Textbook.DestructorConstructions.Requirements
-public import Tamalean.Core.Theory.UnionNormalForm
+public import Tamalean.Metatheory.Textbook.Registry
+public import Tamalean.Metatheory.Textbook.DestructorConstructions.Requirements
+public import Tamalean.Metatheory.Theory.UnionNormalForm
 
 /-!
 # What the bridge to the textbook attacker needs of a model
@@ -36,9 +36,10 @@ the union laws too (`TextbookAttacker.UnionLaws`, below).
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -496,4 +497,4 @@ end Blocks
 
 end TextbookAttacker
 
-end Tamalean.Core
+end Tamalean.Metatheory

@@ -46,9 +46,9 @@ The proofs about these definitions are in `GroupMovesSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -90,4 +90,4 @@ def checkRootReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     some [next.case T [Constraint.eqTerm a b] (ctx.filter (fun c => !isEquationOf l r c))]
   else none
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

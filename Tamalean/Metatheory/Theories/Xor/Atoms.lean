@@ -1,15 +1,15 @@
 module
 
-import Tamalean.Theories.Xor.Composable
-public import Tamalean.Core.Theory.LayerAtomsSound
-public import Tamalean.Theories.Xor.NormalizeSpec
-import Tamalean.Core.Theory.BagCountSound
+import Tamalean.Metatheory.Theories.Xor.Composable
+public import Tamalean.Metatheory.Theory.LayerAtomsSound
+public import Tamalean.Metatheory.Theories.Xor.NormalizeSpec
+import Tamalean.Metatheory.Theory.BagCountSound
 public import Mathlib.Data.Finset.Basic
 
 /-!
 # xor-layer atoms: normalization cancels them, never invents one
 
-The xor analogue of `Tamalean/Theories/DHGroup/Atoms.lean`, over the generic layer-atom
+The xor analogue of `Tamalean/Metatheory/Theories/DHGroup/Atoms.lean`, over the generic layer-atom
 machinery of `Tamalean.Engine.Theory.LayerAtoms` (`layerAtoms`, `LayerAtomsClosed`,
 `destrTop_layerAtomsClosed`, all generic in the layer).  Generic over the xor symbols `xr zr`
 and any destructor set `D` disjoint from xor: nothing here mentions a protocol.
@@ -30,16 +30,19 @@ not `xr`/`zr`.
   is the collapse case shared by construction at `xor`/`zero` and by the attacker's KD-side
   theory rules (Tamarin's `d_xor`).  Instance: "`H` is a subterm" for an off-layer `H`
   (`subterm_theory_head`).  Exposure goes through the generic law instead
-  (`Tamalean.Theories.Xor.Exposure`).
+  (`Tamalean.Metatheory.Theories.Xor.Exposure`).
 -/
 
 public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.Xor
+namespace Tamalean.Metatheory.Theories.Xor
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.Xor
 
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Sorted Tamalean.Core.Spine
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+  Tamalean.Metatheory.Spine Tamalean.Engine.Spine
 
 variable {TSig : GTermSignature} (xr zr : TSig.FunSym)
 
@@ -167,4 +170,4 @@ theorem mem_xorAtoms_of_mem_xflat {t e u : GTerm TSig} (he : e ∈ xflat xr zr t
     (hu : u ∈ xorAtoms xr zr e) : u ∈ xorAtoms xr zr t :=
   xorAtoms_of_mem_xflat t he hu
 
-end Tamalean.Theories.Xor
+end Tamalean.Metatheory.Theories.Xor

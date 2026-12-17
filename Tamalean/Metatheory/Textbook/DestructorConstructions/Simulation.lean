@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core.Textbook.DestructorConstructions.Requirements
-public import Tamalean.Core.Textbook.DestructorConstructions.Registry
+public import Tamalean.Metatheory.Textbook.DestructorConstructions.Requirements
+public import Tamalean.Metatheory.Textbook.DestructorConstructions.Registry
 
 /-!
 # Simulating the split attacker with destructor constructions with the registry's
@@ -44,8 +44,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open DeconstructionFirst
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.DeconstructionFirst Tamalean.Engine.DeconstructionFirst
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## Facts, actions and labels under a map of terms -/
@@ -60,9 +60,10 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open DeconstructionFirst
+open Tamalean.Metatheory.DeconstructionFirst Tamalean.Engine.DeconstructionFirst
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem filterLinear_map_mapTerms (g : Sig.GTerm → Sig.GTerm) (fs : Multiset (GFact Sig)) :
@@ -566,4 +567,4 @@ theorem simulate (hr : Requirements registry) (avoid : List Sig.GTerm)
 
 end DestructorConstructions
 
-end Tamalean.Core
+end Tamalean.Metatheory

@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Core.Theory.ShapeLaw
-public import Tamalean.Core.Search.Invariant.Shape
+public import Tamalean.Metatheory.Theory.ShapeLaw
+public import Tamalean.Metatheory.Search.Invariant.Shape
 public import Tamalean.Engine.Search.MatchModulo
-import Tamalean.Core.Search.Invariant.GuardedUniversals
+import Tamalean.Metatheory.Search.Invariant.GuardedUniversals
 
 /-!
 # What the normalizer and the matcher modulo the theory compute keeps two shape tests
@@ -24,19 +24,19 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
-
+namespace Tamalean.Engine
+open Tamalean.Metatheory
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The two tests the shape law keeps** (`GTheory.ShapeLaw`): no destructor, and no public name
 with a prime. -/
 abbrev ShapeTest.kept : ShapeTest Sig := ShapeTest.noDestructor.inf (.concrete GTerm.unprimed)
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- A pattern passes the two tests exactly where it applies no destructor and has no public name
@@ -47,9 +47,10 @@ theorem GTermPattern.passes_kept (p : Sig.GTermPattern) :
 
 end Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Metatheory.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -393,4 +394,4 @@ theorem matchActModE_kept {T : GTheory Sig} (hlaw : T.ShapeLaw) {acs : List Sig.
   exact matchModAC_kept _ x.1 x.2 σ (hN.2 _ (List.of_mem_zip hx).1)
     (hAn.2 _ (List.of_mem_zip hx).2) hσ
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Metatheory.Refutation.Search

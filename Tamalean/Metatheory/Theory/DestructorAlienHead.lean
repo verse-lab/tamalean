@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core.Theory.DestructorLayerSound
-import Tamalean.Core.Theory.ACComposable
+public import Tamalean.Metatheory.Theory.DestructorLayerSound
+import Tamalean.Metatheory.Theory.ACComposable
 
 /-!
 # L4: the alien-head law for the combined (builtin + destructors) carrier
@@ -11,9 +11,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Tamalean.Core.Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature} [Destructors TSig]
 
@@ -56,4 +57,4 @@ theorem withDestructors_theory_argwise
       .func g (args.map (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).normTerm) :=
   destrTop_argwise R D hc hd g hg args
 
-end Tamalean.Core
+end Tamalean.Metatheory

@@ -1,14 +1,14 @@
 module
 
-public import Tamalean.Core.Normalized.WellFormed
-public import Tamalean.Core.Theory.RootHeads
-public import Tamalean.Core.Theory.UnionNormalForm
+public import Tamalean.Metatheory.Normalized.WellFormed
+public import Tamalean.Metatheory.Theory.RootHeads
+public import Tamalean.Metatheory.Theory.UnionNormalForm
 public import Tamalean.Engine.Theory.FreshSubterm
 public import Tamalean.Engine.Normalized.ArgwiseBound
-import Tamalean.Core.Normalized.ConstructorLaws
-import Tamalean.Core.Normalized.Origination
-import Tamalean.Core.Theory.ACComposable
-import Tamalean.Core.Theory.FreshSubtermSound
+import Tamalean.Metatheory.Normalized.ConstructorLaws
+import Tamalean.Metatheory.Normalized.Origination
+import Tamalean.Metatheory.Theory.ACComposable
+import Tamalean.Metatheory.Theory.FreshSubtermSound
 
 /-!
 # Reachable terms are constructible, under a structural normalizer or with ground equations
@@ -66,14 +66,23 @@ stuck destructor application `fst('c')`, and no construction rule builds `fst('c
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature} [Destructors TSig]
   {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The gate -/
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature} [Destructors TSig]
+  {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace GTheory
 
@@ -122,14 +131,22 @@ theorem keptAt_cases {T : GTheory Sig} {union : Option Sig.FunSym} {f : Sig.FunS
 
 end GTheory
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature} [Destructors TSig]
+  {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-! ## A union, element by element -/
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Normalization
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
   [Destructors Sig.toGTermSignature]
 
@@ -145,9 +162,10 @@ theorem GTerm.freshFree_of_subterm {TSig : GTermSignature} {u t : GTerm TSig}
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
   [Destructors Sig.toGTermSignature]
 
@@ -177,6 +195,14 @@ theorem AC.of_bag {P : GTerm TSig → Prop} (u : TSig.FunSym)
           (h e (by simp))
       · exact h _ (by rw [AC.bag_of_not_app u happ]; simp)
 
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
+  [Destructors Sig.toGTermSignature]
+
 namespace GTheory.UnionGate
 
 variable {T : GTheory Sig} {u : Sig.FunSym} (hg : T.UnionGate u)
@@ -204,14 +230,22 @@ theorem constructible_func {a b : Sig.GTerm} (ha : a.constructorOnly = true ∧ 
 
 end GTheory.UnionGate
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
+  [Destructors Sig.toGTermSignature]
+
 /-! ## The metavariables a pattern keeps -/
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Normalization
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
   [Destructors Sig.toGTermSignature]
 
@@ -492,13 +526,22 @@ end GTerm
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
   [Destructors Sig.toGTermSignature]
 
 /-! ## The construction laws -/
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
+  [Destructors Sig.toGTermSignature]
 
 namespace GTheory
 
@@ -567,6 +610,14 @@ theorem rhsConstructorB_spec {D : DestructorRules Sig.toGTermSignature}
 
 end DestructorRules
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
+  [Destructors Sig.toGTermSignature]
+
 section Layer
 
 variable (R : RTheory Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
@@ -601,6 +652,18 @@ theorem canon_r_of_norm (args : List Sig.GTerm) :
   intro c hc'
   obtain ⟨a, _, rfl⟩ := List.mem_map.mp hc'
   exact canon_c_to_r R D hd (canon_norm (destrTop_topCanon R D hc hd) a)
+
+end Layer
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
+  [Destructors Sig.toGTermSignature]
+section Layer
+variable (R : RTheory Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
+  (hc : R.Composable) (hd : D.DisjointFrom R)
 
 /-- **The layer over a theory that is argument-wise at every constructor has the construction
 laws**, when its right-hand sides at constructors' heads are public constants or nullary
@@ -654,15 +717,22 @@ theorem RTheory.withDestructors_constructionLaws
           exact (DestructorRules.rhsConstructorB_spec hrhs hr hf τ).2.2
 
 end Layer
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
+  [Destructors Sig.toGTermSignature]
 
 /-! ## Reachable terms are constructible -/
 
-end Tamalean.Core
+end Tamalean.Metatheory
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Normalization
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
   [Destructors Sig.toGTermSignature]
 
@@ -700,9 +770,9 @@ end GProtocolRule
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
-
-open Normalization
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
   [Destructors Sig.toGTermSignature]
 
@@ -713,12 +783,12 @@ def GRuleRegistry.argwiseGroundedB (registry : GRuleRegistry Sig) [RegistryCarri
     (union : Option Sig.FunSym := none) : Bool :=
   registry.rules.all fun lr => lr.rule.argwiseGrounded (registry.theory.keptAt union)
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Normalization
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
   [Destructors Sig.toGTermSignature]
 
@@ -741,9 +811,9 @@ theorem GTerm.constructible_func {f : Sig.FunSym} {args : List Sig.GTerm}
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
-
-open Normalization
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
   [Destructors Sig.toGTermSignature]
 
@@ -856,12 +926,12 @@ theorem RTheory.withDestructors_constructionLaws_union (R : RTheory Sig.toGTermS
     obtain ⟨h1, h2, -⟩ := DestructorRules.rhsConstructorB_spec hrhs hr hf τ
     exact .inr ⟨h1, h2⟩
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Normalization
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
   [Destructors Sig.toGTermSignature]
 
@@ -908,9 +978,10 @@ theorem GTermPattern.coveredBy_constructible {T : GTheory Sig} (hlaws : T.Constr
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
   [Destructors Sig.toGTermSignature]
 
@@ -1017,4 +1088,4 @@ theorem GSteps.step_of_prefix {registry : GRuleRegistry Sig} [RegistryCarrier re
   · simpa using h₁
   · simpa using h₂
 
-end Tamalean.Core
+end Tamalean.Metatheory

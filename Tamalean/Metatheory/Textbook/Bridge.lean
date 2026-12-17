@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Core.Textbook.Unions
-public import Tamalean.Core.Textbook.DestructorConstructions.Bridge
-public import Tamalean.Core.NonRedundant.Restrictions
-import Tamalean.Core.NonRedundant.TraceSurgery
+public import Tamalean.Metatheory.Textbook.Unions
+public import Tamalean.Metatheory.Textbook.DestructorConstructions.Bridge
+public import Tamalean.Metatheory.NonRedundant.Restrictions
+import Tamalean.Metatheory.NonRedundant.TraceSurgery
 
 /-!
 # The bridge between the textbook attacker and the split attacker with destructor constructions
@@ -43,8 +43,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
-open Normalization
+open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The bridge, over normalized traces -/
@@ -104,12 +104,20 @@ end TraceFormula
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
-open Normalization
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## The bridge, modulo the equations -/
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace ModuloTheory
 
@@ -190,6 +198,13 @@ theorem sat_textbook_iff_registry
 
 end ModuloTheory
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 
 /-! ## Why the class has no `KU` action
 
@@ -202,7 +217,7 @@ namespace TextbookAttacker
 
 open Tamalean.Spec.TextbookAttacker
 open Tamalean.Spec.Theories.Multiset (takeApart)
-open DeconstructionFirst
+open Tamalean.Metatheory.DeconstructionFirst Tamalean.Engine.DeconstructionFirst
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [ModuloTheory registry]
     [LawfulCarrier registry]
@@ -282,6 +297,13 @@ theorem sat_kuFormula_withDestructorConstructions (hpub : AttackerRules.pub Sig 
 
 end TextbookAttacker
 
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
 /-- **The bridge fails for a formula with a `KU` action**: `Ex #i. KU(c) @ #i` has a witness against
 the split attacker with destructor constructions and none against the textbook attacker, for every
 model that meets the requirement. -/
@@ -297,4 +319,4 @@ theorem ModuloTheory.sat_kuFormula_textbook_ne {registry : GRuleRegistry Sig}
     (h.mpr (TextbookAttacker.sat_kuFormula_withDestructorConstructions hok.pub
       (LawfulCarrier.const_fixed (registry := registry) c)))
 
-end Tamalean.Core
+end Tamalean.Engine

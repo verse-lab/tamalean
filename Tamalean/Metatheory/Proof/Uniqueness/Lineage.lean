@@ -1,7 +1,7 @@
 module
 
-import Tamalean.Core.Normalized.FreshnessSound
-public import Tamalean.Core.Normalized.LinearitySound
+import Tamalean.Metatheory.Normalized.FreshnessSound
+public import Tamalean.Metatheory.Normalized.LinearitySound
 
 /-!
 # Lineage induction: uniqueness propagates up a linear-fact chain
@@ -24,7 +24,8 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Metatheory
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -41,4 +42,4 @@ theorem uniquelyProduced_link {registry : GRuleRegistry Sig} [RegistryCarrier re
   have h2 := registry.consumed_le_produced htr Lprev
   omega
 
-end Tamalean.Core
+end Tamalean.Metatheory

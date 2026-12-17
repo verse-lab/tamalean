@@ -1,17 +1,17 @@
 module
 
-public import Tamalean.Theories.DHGroup.FreshSubterm
-import Tamalean.Core.ModuloE.QuotientSemantics
-import Tamalean.Core.Normalized.Semantics
-import Tamalean.Core.Theory.DestructorMatchSound
+public import Tamalean.Metatheory.Theories.DHGroup.FreshSubterm
+import Tamalean.Metatheory.ModuloE.QuotientSemantics
+import Tamalean.Metatheory.Normalized.Semantics
+import Tamalean.Metatheory.Theory.DestructorMatchSound
 import Tamalean.Engine.Syntax.Formula
-import Tamalean.Core
-import Tamalean.Theories
+import Tamalean.Metatheory
+import Tamalean.Metatheory.Theories
 
 /-!
 # DH: the witness against the strong freshness law
 
-The witness of `Tamalean/Theories/DHGroup/FreshSubterm.lean` against the strong law is consistent
+The witness of `Tamalean/Metatheory/Theories/DHGroup/FreshSubterm.lean` against the strong law is consistent
 with the subterm law.
 -/
 
@@ -21,7 +21,9 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Theories.DHGroupFreshSubterm
 
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Theories.DHGroup
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization Tamalean.Metatheory.Theories.DHGroup
+  Tamalean.Engine.Theories.DHGroup
 open Tamalean.Spec.Theories.DHGroup
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 

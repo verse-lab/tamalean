@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Theories.DHModule.RTheory
-public import Tamalean.Core.Theory.LayerAtomsSound
-import Tamalean.Theories.DHMonoid.NormalizeSpec
-import Tamalean.Core.Theory.SortedInsertSound
+public import Tamalean.Metatheory.Theories.DHModule.RTheory
+public import Tamalean.Metatheory.Theory.LayerAtomsSound
+import Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
+import Tamalean.Metatheory.Theory.SortedInsertSound
 
 /-!
 # The module's layer atoms: normalization rearranges and cancels them, never invents one
@@ -37,13 +37,16 @@ The proof follows the normalizer's parts, each of which returns atoms of its inp
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.DHModule
+namespace Tamalean.Metatheory.Theories.DHModule
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHModule
 
 open Tamalean.Spec.Theories.DHModule
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Sorted
-open Tamalean.Theories.Xor (xflat encode)
-open Tamalean.Theories.DHGroup (SBag gflat gNF gmul ginv InBag)
-open Tamalean.Theories.ExpRing (rmul)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
+open Tamalean.Engine.Theories.Xor (xflat encode)
+open Tamalean.Engine.Theories.DHGroup (SBag gflat gNF gmul ginv)
+open Tamalean.Metatheory.Theories.DHGroup (InBag)
+open Tamalean.Engine.Theories.ExpRing (rmul)
 
 variable {TSig : GTermSignature}
 
@@ -397,4 +400,4 @@ theorem rtheory_layerAtomsClosed :
     LayerAtomsClosed (fun f => !(rtheory S).isOpaque f) (rtheory S).top :=
   top_layerAtomsClosed S
 
-end Tamalean.Theories.DHModule
+end Tamalean.Metatheory.Theories.DHModule

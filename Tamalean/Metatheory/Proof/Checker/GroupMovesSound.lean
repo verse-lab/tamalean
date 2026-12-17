@@ -1,13 +1,13 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.GroupMoves
-public import Tamalean.Core.Proof.Constraints.Extending
-import Tamalean.Core.Proof.Checker.SolveForSound
-import Tamalean.Core.Proof.Checker.DefVariantsSound
-import Tamalean.Core.Proof.Constraints.IrreducibleSound
-import Tamalean.Core.Theory.GroupsSound
-import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import Tamalean.Core.Normalized.ConstraintNormalSound
+public import Tamalean.Metatheory.Proof.Constraints.Extending
+import Tamalean.Metatheory.Proof.Checker.SolveForSound
+import Tamalean.Metatheory.Proof.Checker.DefVariantsSound
+import Tamalean.Metatheory.Proof.Constraints.IrreducibleSound
+import Tamalean.Metatheory.Theory.GroupsSound
+import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+import Tamalean.Metatheory.Normalized.ConstraintNormalSound
 
 /-!
 # The naming of a sorted group term, and linear moves in a group: the proofs
@@ -32,9 +32,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Metatheory
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 variable {π : Nat → Nat → Option (Nat × Nat)}
@@ -200,4 +201,4 @@ theorem root_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
         · exact (Constraint.holds_toNormal registry dt tv iv _).mp (hall _ List.mem_cons_self)
         · exact hall y (List.mem_cons_of_mem _ hy)⟩⟩
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Metatheory.Refutation.Checker
