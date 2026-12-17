@@ -13,8 +13,10 @@ rev = "v4.37.0"
 # only if the library is named after its single root, and only a plugin is loaded after the
 # plugins it needs (ProofWidgets').
 
-# `import Tamalean`: the specification and the metatheory.  Every module is below `Tamalean`,
-# and Lake takes a module to be of the last library that has it, so this library stays first.
+# `import Tamalean`: the specification and the metatheory.  Every module name starts with
+# `Tamalean`, so this library claims every module.  Lake builds a module with the settings of the
+# last library that claims it, so this library comes first and each module keeps its own library's
+# settings (the engine's precompilation, for example).
 [[lean_lib]]
 name = "Tamalean"
 
