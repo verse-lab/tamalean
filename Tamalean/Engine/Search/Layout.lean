@@ -46,10 +46,10 @@ check's last condition (`SolvedCheck.lean`) and by the witness check.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.SolvedForm
+namespace Tamalean.Engine.Refutation.SolvedForm
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Engine.Refutation.Search Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -283,4 +283,4 @@ def laidRealization : Realization Sig :=
 
 end Leaf
 
-end Tamalean.Core.Refutation.SolvedForm
+end Tamalean.Engine.Refutation.SolvedForm

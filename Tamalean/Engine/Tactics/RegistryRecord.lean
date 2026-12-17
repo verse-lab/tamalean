@@ -45,10 +45,10 @@ public meta section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Interactive
+namespace Tamalean.Engine.Refutation.Interactive
 
 open Lean Lean.Meta Lean.Elab Lean.Elab.Command
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation.Checker
 
 private unsafe def evalStringsImpl (e : Expr) : MetaM (List String) :=
   evalExpr (List String) (mkApp (mkConst ``List [Level.zero]) (mkConst ``String)) e
@@ -110,7 +110,7 @@ def registryRecord? (registry : Expr) : CoreM (Option RegistryRecord) := do
   | .const n _ => return records.find? n
   | _ =>
     -- `@SplitAttacker.registry sig inst model`, `inst` the destructors of `sig`
-    unless registry.isAppOfArity `Tamalean.Core.SplitAttacker.registry 3 do return none
+    unless registry.isAppOfArity `Tamalean.Metatheory.SplitAttacker.registry 3 do return none
     let env ← getEnv
     return records.foldl (init := none) fun found n r =>
       found <|> (if (env.find? n).bind (·.value?) == some registry then some r else none)
@@ -124,12 +124,12 @@ def factsKey (registry R : Expr) : MetaM (Array (Option Expr)) := do
   let inst? := fun (cls : Expr) => do
     try synthInstance? cls catch _ => pure none
   let E ← inst? (← mkAppMI ``RegistryEvidence #[registry])
-  let ev ← inst? (← mkAppM `Tamalean.Core.Refutation.Checker.ReductionEvidence #[R])
+  let ev ← inst? (← mkAppM `Tamalean.Metatheory.Refutation.Checker.ReductionEvidence #[R])
   let evs ← match ev with
-    | some ev => inst? (← mkAppOptM `Tamalean.Core.Refutation.Checker.ReductionEvidenceSound
+    | some ev => inst? (← mkAppOptM `Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound
         #[none, none, none, none, some R, some ev])
     | none => pure none
-  let leafTheory := `Tamalean.Core.Refutation.Leaf.LeafTheory
+  let leafTheory := `Tamalean.Metatheory.Refutation.Leaf.LeafTheory
   let lt ← if (← getEnv).contains leafTheory then
       inst? (mkApp4 (mkConst leafTheory) sig dInst registry (← carrierE registry))
     else pure none
@@ -197,4 +197,4 @@ elab_rules : command
       let r ← liftTermElabM <| recordRegistry n
       modifyEnv (registryRecordExt.addEntry · r)
 
-end Tamalean.Core.Refutation.Interactive
+end Tamalean.Engine.Refutation.Interactive

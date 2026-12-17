@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
@@ -29,7 +29,7 @@ tamarin_theory_file "../../../minimal.spthy"
 
 namespace MinimalExample
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 /-! ## The model -/
 
@@ -156,7 +156,7 @@ the initiator's registration and the responder's, which the search identifies.) 
 
 namespace MinimalExample
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 /-- The graph sources are the source tables, each followed by the table of premise goals, with
 the criteria and over every trace. -/

@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Test.Search.LeafMoves
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Test.Search.LeafMoves
 
 /-!
@@ -33,7 +33,9 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Checker.Edges
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker Tamalean.Core.Witness
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
 open Tamalean.Test.Search.LeafMoves.Twice
 
 abbrev S := protocolSig
@@ -121,19 +123,19 @@ example (dt : GDetailedTrace S) :
 /-! ## Axioms -/
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.solvePremise_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Checker.solvePremise_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms solvePremise_sound
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.edgeUnique_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Checker.edgeUnique_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms edgeUnique_sound
 
 /--
-info: 'Tamalean.Core.Refutation.Leaf.edgeAt_target_unique' depends on axioms: [propext, Classical.choice]
+info: 'Tamalean.Metatheory.Refutation.Leaf.edgeAt_target_unique' depends on axioms: [propext, Classical.choice]
 -/
 #guard_msgs in
 #print axioms Leaf.edgeAt_target_unique

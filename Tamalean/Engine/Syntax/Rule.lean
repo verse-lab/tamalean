@@ -10,7 +10,7 @@ A protocol *rule* is the parameterized description of one step kind: rule
 parameters, premises, actions, conclusions, and side conditions, all as
 patterns over the protocol's signature (`GProtocolRule`).  A *step* is then an
 instantiation of a rule inside a concrete trace (`GStep`, in
-`Tamalean.Core.Normalized.Semantics`).  The rule is the single source of truth — the
+`Tamalean.Metatheory.Normalized.Semantics`).  The rule is the single source of truth — the
 forward semantics, the backward-search sources, and their completeness lemmas
 are all derived from it (plan Steps 1e and 3).
 
@@ -52,7 +52,7 @@ applies a destructor symbol, as Tamarin's attacker may, is a lawful rule.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 -- The specification does not decide the equality of side conditions, nor print roles.
 deriving instance DecidableEq for GTermCondition
@@ -62,11 +62,11 @@ deriving instance Repr for RuleRole
 -- Side conditions
 -- ============================================================================
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Engine
 
 namespace GTermCondition
 
@@ -194,9 +194,9 @@ end Tamalean.Spec
 /-! Decidable equality of rules and lawful rules.  These two instances sit in namespace
 `Refutation.Checker`, where the constraint language first needed them, so they keep their names. -/
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature}
 
@@ -219,4 +219,4 @@ instance : DecidableEq (GLawfulProtocolRule Sig) := fun a b =>
   else
     isFalse (by intro hab; subst b; exact h ⟨rfl, rfl⟩)
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

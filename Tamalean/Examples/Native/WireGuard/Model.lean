@@ -1,13 +1,13 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Engine.Tactics.RefutationInteractive
 public import Tamalean.Engine.Tactics.SourceTables
-public import Tamalean.Theories
-meta import Tamalean.Core
+public import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Engine.Tactics.SourceTables
-meta import Tamalean.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # WireGuard's handshake and transport phase, read from its `.spthy` file
@@ -57,9 +57,9 @@ ground equation in one layer, that the completeness proofs read and that hold ov
 its tables of variants, exponentiation's and `verify`'s (`TableLaws`), the shape law
 (`SearchFacts`) and genericity.  The frontend emits them (`emitCarrierLaws`). -/
 
-example : Core.Refutation.Search.TableLaws WireGuard.registry := WireGuard.registry_tableLaws
-example : Core.Refutation.Search.SearchFacts WireGuard.registry := WireGuard.registry_searchFacts
-example : Core.Normalization.Generic WireGuard.registry.theory.normTerm :=
+example : Metatheory.Refutation.Search.TableLaws WireGuard.registry := WireGuard.registry_tableLaws
+example : Metatheory.Refutation.Search.SearchFacts WireGuard.registry := WireGuard.registry_searchFacts
+example : Metatheory.Normalization.Generic WireGuard.registry.theory.normTerm :=
   WireGuard.registry_generic
 
 /-! **The table of the model's premise goals is one of the completeness statements' scope**
@@ -75,8 +75,8 @@ Diffie–Hellman with the model's destructor equations and its ground equation (
 `Examples/Native/WireGuard/Completeness.lean`). -/
 
 theorem WireGuard.registry_premiseTableScope :
-    Core.Refutation.Search.PremiseTableScope WireGuard.registry
-      (Core.HasRedundancyCriteria.criteria (registry := WireGuard.registry)).checkerData
+    Metatheory.Refutation.Search.PremiseTableScope WireGuard.registry
+      (Metatheory.HasRedundancyCriteria.criteria (registry := WireGuard.registry)).checkerData
       WireGuard.registry_premiseTable :=
   ⟨WireGuard.registry_facts.kuLogged, rfl, by decide +kernel⟩
 

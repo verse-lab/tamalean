@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
@@ -33,7 +33,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Search.DeferredChases
 
-open Tamalean.Core Tamalean.Core.Frontend
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Frontend
 
 tamarin_theory KeyChain
 

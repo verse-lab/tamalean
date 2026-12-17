@@ -18,7 +18,7 @@ and constructor-only rules (`GRuleRegistry.groundedB`).  The proofs about these 
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -67,4 +67,4 @@ def lineageCoverCheck (registry : GRuleRegistry Sig) [RegistryCarrier registry]
            lr.rule.premises.any fun gp =>
              gp.metas.all (· ∈ fp.metas) && decide (gp.subst σ.toSubst = Lprev))
 
-end Tamalean.Core
+end Tamalean.Engine

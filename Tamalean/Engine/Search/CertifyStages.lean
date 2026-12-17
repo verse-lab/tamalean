@@ -16,16 +16,16 @@ settling that plan (`CertifyStaged.found`); and the plan with explicit leaves, e
 
 Run through, the stages give `certifyData`'s and `allTracesData`'s answer
 (`certifyStaged_finish`, `allTracesStaged_finish`), so the statements about those
-(`Core/Search/CertifyData.lean`, `Core/Search/Completeness.lean`) are about what the tactics run.
+(`Metatheory/Search/CertifyData.lean`, `Metatheory/Search/Completeness.lean`) are about what the tactics run.
 -/
 
 @[expose] public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -130,4 +130,4 @@ theorem allTracesStaged_finish (registry : GRuleRegistry Sig) [RegistryCarrier r
   generalize goUntil (registry := registry) _ _ _ _ _ _ = g
   rcases g with ⟨_, ⟨⟩⟩ | ⟨_ | p, _⟩ <;> rfl
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Engine.Refutation.Search

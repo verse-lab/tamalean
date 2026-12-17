@@ -38,9 +38,9 @@ the instantiation of a universal reads, is proved in `TimeGuardSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -148,4 +148,4 @@ slots the orderings reach only through an equality is not refuted. -/
 def adjacentClash (ctx : Ctx Sig) : Bool :=
   (adjEdges ctx).any fun e => before ctx e.1 e.1 || before ctx e.2 e.2
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

@@ -34,9 +34,11 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Checker.CheckVsCheckOpen
 
-open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK Tamalean.Examples.Minimal.Pattern
-open Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Interactive
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.Minimal.MinimalPSK
+  Tamalean.Examples.Minimal.Pattern
+open Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+open Tamalean.Engine.Refutation.Interactive
 
 /-!
 ## 0. A plan, by hand and by `check`

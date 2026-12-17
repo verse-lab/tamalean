@@ -2,8 +2,8 @@ module
 
 public import Tamalean.Examples.DH.Model
 meta import Tamalean.Examples.DH.Model
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # The DH model: the two roles' keys, raw and modulo DH
@@ -18,7 +18,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Theories.DHGroupKeys
 
-open Tamalean.Core Tamalean.Examples.DH.Dh
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.DH.Dh
 
 /-! ## Raw syntax, and equality modulo DH -/
 

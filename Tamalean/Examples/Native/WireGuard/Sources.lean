@@ -43,7 +43,7 @@ set_option tamalean.check "native"
 
 namespace Tamalean.Examples.Native.WireGuard
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 /-- The formula of `lemma sources [sources]`, conjunct by conjunct, grouped as the file's reader
 groups it (`&` to the left). -/

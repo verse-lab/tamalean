@@ -33,9 +33,9 @@ atom `0` times, so `?0·?1 = <?0, ?1>` and `inv(?0) = h(?0)` have no solution.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -214,4 +214,4 @@ def atomConflict (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx 
       (1 : Int) % (Int.gcd G.modulus
         (gcdList ((G.atomsP p).eraseDups.map fun v => patCoeff G v p)) : Int) != 0
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

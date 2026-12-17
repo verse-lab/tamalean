@@ -8,8 +8,8 @@ meta import Tamalean.Test.Spthy.DHExponent
 meta import Tamalean.Examples.Minimal.Pattern
 meta import Tamalean.Engine.Tactics.LeafAutomation
 meta import Tamalean.Engine.Search.SolvedCheck
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # The normal-form condition, the variants of a symbol, and decomposition
@@ -20,7 +20,7 @@ of `spthy/dh_exponent.spthy` (Tamarin's Diffie–Hellman theory under implicit p
 1. what `Constraint.irreducible p` means, decided on valuations (`Constraint.holdsB`): the
    instance of `p` under the normal forms of the values is a normal form;
 2. the split on the variants of a symbol (`Reduction.variants`), at Diffie–Hellman's table for
-   `exp` (`Tamalean.Theories.DHGroup.expVariants`): its five cases, the cases the sorts and the
+   `exp` (`Tamalean.Metatheory.Theories.DHGroup.expVariants`): its five cases, the cases the sorts and the
    heads leave out, the split of an application where it stands, and what it rejects;
 3. decomposition under irreducibility (`Reduction.irreducibleEq`): what it adds, through the
    context's definitions and the open comparison too, and what it rejects;
@@ -42,7 +42,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Checker.Irreducible
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 open Tamalean.Test.Spthy.DHExponent
 
 /-- A term pattern of the model. -/
@@ -475,7 +476,7 @@ variable they leave open: the trace the construction builds gives such names
 
 section Solved
 
-open Tamalean.Core.Refutation.SolvedForm
+open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm
 
 -- an exponentiation of two open variables is a normal form over names
 #guard (firstFailure registry {} [] [.irreducible (expP (mv 0) (mv 1))] {}).isNone
@@ -523,10 +524,10 @@ theorem fstVariants_cover : fstVariants.Cover registry.theory.normTerm := by
   have hx := hargs x (by simp)
   have hr : destructors.ruleFor .fst = some fstAxiom := rfl
   have hn : registry.theory.normTerm =
-      Normalization.norm (destrTop (Tamalean.Theories.DHGroup.rtheory theorySymbols) destructors) :=
+      Normalization.norm (destrTop (Tamalean.Metatheory.Theories.DHGroup.rtheory theorySymbols) destructors) :=
     rfl
   have happ : registry.theory.normTerm (.func .fst [x]) =
-      destrTop (Tamalean.Theories.DHGroup.rtheory theorySymbols) destructors .fst [x] := by
+      destrTop (Tamalean.Metatheory.Theories.DHGroup.rtheory theorySymbols) destructors .fst [x] := by
     rw [hn, Normalization.norm_func]
     rw [hn] at hx
     simp [hx]
@@ -556,7 +557,7 @@ theorem fstVariants_cover : fstVariants.Cover registry.theory.normTerm := by
       -- the application is irreducible
       have hirr : registry.theory.normTerm (.func .fst [x]) = .func .fst [x] := by
         rw [happ, destrTop_of_nomatch _ destructors hr hm]
-        exact Tamalean.Theories.DHGroup.top_id theorySymbols Fun.fst [x] (by simp)
+        exact Tamalean.Metatheory.Theories.DHGroup.top_id theorySymbols Fun.fst [x] (by simp)
           (by simp [theorySymbols])
       refine ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), fun _ => x,
         fun _ _ => hx, ?_⟩
@@ -569,7 +570,7 @@ theorem fstVariants_cover : fstVariants.Cover registry.theory.normTerm := by
 component (`destrTop_of_match`), which is not the application. -/
 theorem fstVariants_rewrites : fstVariants.Rewrites registry.theory.normTerm := by
   have hn : registry.theory.normTerm =
-      Normalization.norm (destrTop (Tamalean.Theories.DHGroup.rtheory theorySymbols) destructors) :=
+      Normalization.norm (destrTop (Tamalean.Metatheory.Theories.DHGroup.rtheory theorySymbols) destructors) :=
     rfl
   have hr : destructors.ruleFor .fst = some fstAxiom := rfl
   intro c hc hk σ _
@@ -738,7 +739,7 @@ arrangement (§11). -/
 
 section Constructions
 
-open Tamalean.Core.Refutation.Checker (Node)
+open Tamalean.Engine.Refutation.Checker (Node)
 
 /-- The construction rule `ku_g`, as a rule of the registry. -/
 def kuRule (f : protocolSig.FunSym) : GLawfulProtocolRule protocolSig :=
@@ -996,7 +997,7 @@ end Occurs
 /-! ## The axioms -/
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkVariantsReduction_sound' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Checker.checkVariantsReduction_sound' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -1004,7 +1005,7 @@ info: 'Tamalean.Core.Refutation.Checker.checkVariantsReduction_sound' depends on
 #print axioms checkVariantsReduction_sound
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkIrreducibleEqReduction_sound' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Checker.checkIrreducibleEqReduction_sound' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -1012,10 +1013,10 @@ info: 'Tamalean.Core.Refutation.Checker.checkIrreducibleEqReduction_sound' depen
 #print axioms checkIrreducibleEqReduction_sound
 
 /--
-info: 'Tamalean.Theories.DHGroup.top_expVariants' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Theories.DHGroup.top_expVariants' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Theories.DHGroup.top_expVariants
+#print axioms Tamalean.Metatheory.Theories.DHGroup.top_expVariants
 
 /--
 info: 'Tamalean.Test.Checker.Irreducible.fstVariants_cover' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -1024,37 +1025,43 @@ info: 'Tamalean.Test.Checker.Irreducible.fstVariants_cover' depends on axioms: [
 #print axioms fstVariants_cover
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.irreducibleHead_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Checker.irreducibleHead_sound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms irreducibleHead_sound
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.constructionNormal_extends' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Checker.constructionNormal_extends' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms constructionNormal_extends
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.SourceEntry.covers' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Engine.Refutation.Checker.SourceEntry.covers' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms SourceEntry.covers
 
 /--
-info: 'Tamalean.Theories.DHGroup.DHCarrier.normal_mult_acCanon' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Theories.DHGroup.DHCarrier.normal_mult_acCanon' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Theories.DHGroup.DHCarrier.normal_mult_acCanon
+#print axioms Tamalean.Metatheory.Theories.DHGroup.DHCarrier.normal_mult_acCanon
 
 /--
-info: 'Tamalean.Core.AC.acNorm_head' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.AC.acNorm_head' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.AC.acNorm_head
+#print axioms Tamalean.Metatheory.AC.acNorm_head
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.Irreducible.irreducibleAC' depends on axioms: [propext, Classical.choice]
+info: 'Tamalean.Metatheory.Refutation.Checker.Irreducible.irreducibleAC' depends on axioms: [propext, Classical.choice]
 -/
 #guard_msgs in
 #print axioms Irreducible.irreducibleAC

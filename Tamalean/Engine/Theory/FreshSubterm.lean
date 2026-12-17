@@ -16,9 +16,9 @@ form of one of its arguments.  The proofs about these definitions are in `FreshS
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
-open Normalization
+open Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature}
 
@@ -30,4 +30,4 @@ def NormFreshSubterm (nrm : GTerm TSig → GTerm TSig) : Prop :=
   ∀ f args n, (GTerm.fresh n).IsSubterm (nrm (.func f args)) →
     ∃ a ∈ args, (GTerm.fresh n).IsSubterm (nrm a)
 
-end Tamalean.Core
+end Tamalean.Engine

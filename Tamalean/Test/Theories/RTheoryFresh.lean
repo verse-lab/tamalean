@@ -1,12 +1,12 @@
 module
 
-public import Tamalean.Core.Theory.RTheoryFreshSound
-import Tamalean.Core
+public import Tamalean.Metatheory.Theory.RTheoryFreshSound
+import Tamalean.Metatheory
 
 /-!
 # The strong-law rewrite carrier: tripwires
 
-Definitional tripwires for `Tamalean/Core/Theory/RTheoryFreshSound.lean`, and two sanity checks of
+Definitional tripwires for `Tamalean/Metatheory/Theory/RTheoryFreshSound.lean`, and two sanity checks of
 the freshness test on a concrete signature.
 -/
 
@@ -16,10 +16,11 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Theories.RTheoryFresh
 
-open Tamalean.Core Tamalean.Core.Normalization
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization
 
 section
-open Tamalean.Core.GTheory
+open Tamalean.Engine.GTheory
 variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
   [Destructors Sig.toGTermSignature]
 

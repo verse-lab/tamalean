@@ -1,15 +1,15 @@
 module
 
-public import Tamalean.Core
-public import Tamalean.Theories.Xor
+public import Tamalean.Metatheory
+public import Tamalean.Metatheory.Theories.Xor
 public import Tamalean.Engine.Tactics.RefutationInteractive
 public import Tamalean.Test.Tactics.GrindLeaves
-meta import Tamalean.Core
-meta import Tamalean.Theories.Xor
+meta import Tamalean.Metatheory
+meta import Tamalean.Metatheory.Theories.Xor
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Test.Tactics.GrindLeaves
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Equations between sums, solved modulo xor
@@ -38,7 +38,7 @@ tamarin_theory_file "spthy/xor_pad.spthy"
 
 namespace XorPad
 
-open Tamalean.Core Tamalean.Core.Refutation
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
 
 /-- **What is decrypted was sent.** -/
 theorem received_sent : Lemmas.received_sent := by

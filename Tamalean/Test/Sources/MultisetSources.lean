@@ -1,15 +1,15 @@
 module
 
-public import Tamalean.Core
-public import Tamalean.Theories.Multiset
-public import Tamalean.Theories.Xor
+public import Tamalean.Metatheory
+public import Tamalean.Metatheory.Theories.Multiset
+public import Tamalean.Metatheory.Theories.Xor
 public import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Core
-meta import Tamalean.Theories.Multiset
-meta import Tamalean.Theories.Xor
+meta import Tamalean.Metatheory
+meta import Tamalean.Metatheory.Theories.Multiset
+meta import Tamalean.Metatheory.Theories.Xor
 meta import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # The default sources of a model over multiset union
@@ -19,7 +19,7 @@ The frontend gives a model under `builtins: multiset` the source of the exposure
 rule drew, the outputs through which the name can reach the attacker.  The analysis follows a
 name through every rule, the attacker's union deconstruction `[KD(x ++ y)] --> [KD(x)]`
 included, by the converse of the carrier's exposure law at the union
-(`Exposure.UnionExposure`, `Tamalean/Theories/Multiset/Exposure.lean`).
+(`Exposure.UnionExposure`, `Tamalean/Metatheory/Theories/Multiset/Exposure.lean`).
 
 The models are `spthy/multiset_secrecy.spthy` and `spthy/multiset_forward.spthy`, read as
 written.  `tamarin-prover` 1.10.0 on them:
@@ -62,7 +62,8 @@ tamarin_theory_file "../Spthy/spthy/multiset_secrecy.spthy"
 
 namespace MultisetSecrecy
 
-open Tamalean.Core Tamalean.Core.Exposure Tamalean.Core.Refutation.Interactive
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Exposure Tamalean.Engine.Exposure
+  Tamalean.Engine.Refutation.Interactive
 
 /-! ## What the frontend registers -/
 
@@ -171,7 +172,8 @@ tamarin_theory_file "../Spthy/spthy/multiset_forward.spthy"
 
 namespace MultisetForward
 
-open Tamalean.Core Tamalean.Core.Exposure Tamalean.Core.Refutation.Interactive
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Exposure Tamalean.Engine.Exposure
+  Tamalean.Engine.Refutation.Interactive
 
 /-- `Forward` is `[In(x ++ y)] --> [Out(x)]`.  With the model's union symbol, the `x` it sends is
 a site of what it received: a back-edge, as at the attacker's union deconstruction… -/
@@ -195,7 +197,7 @@ end MultisetForward
 
 namespace MultisetSecrecy
 
-open Tamalean.Core Tamalean.Core.Exposure
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Exposure Tamalean.Engine.Exposure
 
 /-- **Without the union symbol the check fails**, at the union deconstruction alone, for every
 rule that draws a name… -/
@@ -217,7 +219,7 @@ sources take for them (`UnionExposure`).  A symbol with cancellation has no such
 `~n ⊕ ~n` is `zero`, which exposes nothing, while `~n` exposes itself.
 -/
 
-open Tamalean.Core.Frontend in
+open Tamalean.Engine.Frontend in
 tamarin_theory XorNoUnion
 builtins: xor
 rule R:
@@ -228,11 +230,11 @@ end
 
 namespace XorNoUnion
 
-open Tamalean.Core Tamalean.Core.Exposure
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Exposure Tamalean.Engine.Exposure
 
 /-- The open positions of the model's carrier: both arguments of xor among them. -/
 def xorOpen : OpenTable protocolSig :=
-  theoryOpen (Tamalean.Theories.Xor.rtheory (TSig := protocolSig.toGTermSignature) Fun.xor
+  theoryOpen (Tamalean.Metatheory.Theories.Xor.rtheory (TSig := protocolSig.toGTermSignature) Fun.xor
     Fun.zero) destructors
 
 example : xorOpen Fun.xor 0 2 = true ∧ xorOpen Fun.xor 1 2 = true := by decide
@@ -259,7 +261,7 @@ not (the application itself).  So the analysis reads `verify` as argument-wise w
 closed (`Exposure.groundArgwise`, `Exposure.argwiseExposure_groundArgwise`), as it reads a
 constructor. -/
 
-open Tamalean.Core.Frontend in
+open Tamalean.Engine.Frontend in
 tamarin_theory GroundUnion
 builtins: multiset, signing
 rule S:
@@ -275,7 +277,8 @@ end
 
 namespace GroundUnion
 
-open Tamalean.Core Tamalean.Core.Exposure Tamalean.Core.Refutation.Interactive
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Exposure Tamalean.Engine.Exposure
+  Tamalean.Engine.Refutation.Interactive
 
 /-- The model has the source, with its certificate. -/
 example : Refutation.Checker.CertifiedGraphSources registry [registry_exposureGraphSource] :=
@@ -371,34 +374,34 @@ info: 'Tamalean.Test.Sources.GroundUnion.n_secret' depends on axioms: [propext, 
 #print axioms GroundUnion.n_secret
 
 /--
-info: 'Tamalean.Core.Exposure.argwiseExposure_groundArgwise' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Exposure.argwiseExposure_groundArgwise' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Exposure.argwiseExposure_groundArgwise
+#print axioms Tamalean.Metatheory.Exposure.argwiseExposure_groundArgwise
 
 /--
-info: 'Tamalean.Core.Exposure.strictSites_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Exposure.strictSites_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Exposure.strictSites_sound
+#print axioms Tamalean.Metatheory.Exposure.strictSites_sound
 
 /--
-info: 'Tamalean.Core.Exposure.graphSource_extendsOn' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Exposure.graphSource_extendsOn' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Exposure.graphSource_extendsOn
+#print axioms Tamalean.Metatheory.Exposure.graphSource_extendsOn
 
 /--
-info: 'Tamalean.Core.GTheory.UnionCarrier.unionExposure' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Engine.GTheory.UnionCarrier.unionExposure' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.GTheory.UnionCarrier.unionExposure
+#print axioms Tamalean.Engine.GTheory.UnionCarrier.unionExposure
 
 /--
-info: 'Tamalean.Theories.Multiset.unionExposure' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Theories.Multiset.unionExposure' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Theories.Multiset.unionExposure
+#print axioms Tamalean.Metatheory.Theories.Multiset.unionExposure
 
 /--
 info: 'Tamalean.Test.Sources.MultisetSecrecy.registry_exposureTable_valid' depends on axioms: [propext,

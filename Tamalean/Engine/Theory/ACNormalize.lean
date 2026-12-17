@@ -40,9 +40,9 @@ recursion does not reduce in the kernel.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.AC
+namespace Tamalean.Engine.AC
 
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
+open Tamalean.Engine Tamalean.Engine.Sorted Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature}
 
@@ -130,12 +130,12 @@ def ACSpec.empty (TSig : GTermSignature) : ACSpec TSig where
   decls := []
   decls_nodup := List.Pairwise.nil
 
-end Tamalean.Core.AC
+end Tamalean.Engine.AC
 
-namespace Tamalean.Theories.Multiset
+namespace Tamalean.Engine.Theories.Multiset
 
 open Tamalean.Spec.Theories.Multiset
-open Tamalean.Core
+open Tamalean.Engine
 
 /-- Two records are equal when their symbols are. -/
 instance {TSig : GTermSignature} : DecidableEq (Symbols TSig) := fun a b =>
@@ -144,11 +144,11 @@ instance {TSig : GTermSignature} : DecidableEq (Symbols TSig) := fun a b =>
   else
     isFalse fun e => h (e ▸ rfl)
 
-end Tamalean.Theories.Multiset
+end Tamalean.Engine.Theories.Multiset
 
-namespace Tamalean.Core.AC
+namespace Tamalean.Engine.AC
 
-open Tamalean.Core Tamalean.Core.TermOrder Tamalean.Core.Sorted Tamalean.Core.Normalization
+open Tamalean.Engine Tamalean.Engine.TermOrder Tamalean.Engine.Sorted Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature}
 
@@ -170,4 +170,4 @@ def comb (f : TSig.FunSym) : List (GTerm TSig) → GTerm TSig
   | [] => .func f []
   | c :: cs => Spine.rebuild f c cs
 
-end Tamalean.Core.AC
+end Tamalean.Engine.AC

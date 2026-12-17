@@ -21,7 +21,7 @@ abstraction keeps too (`GProtocolRule.argwiseBound`, `GTheory.keptAt`).  A varia
 and a fresh name, occur in a conclusion only inside such a subterm.  Then a fresh name of a fact a
 step concludes is one of a fact it consumes or reads, after normalization, and every fresh name of
 a reachable fact but its own `Fr` was drawn by an earlier step (`fresh_drawn`,
-`Core/Normalized/ArgwiseBound.lean`).  A fresh variable counts as no other: `[] --> [Out(~x)]`
+`Metatheory/Normalized/ArgwiseBound.lean`).  A fresh variable counts as no other: `[] --> [Out(~x)]`
 puts any name into the trace without its `Fr`.  The default attacker's rules pass the check but
 `fr`, whose conclusion `Fr(~x)` is the name's own resource; so do a model's destruction rules
 wherever the right-hand side of the equation sits below argument-wise symbols of the carrier.
@@ -34,14 +34,14 @@ it, which Tamarin rejects.  And a fresh name a premise keeps may recur in a conc
 The symbols at which normalization is known to be argument-wise (`GTheory.argwiseAt`), those
 the checks descend through (`GTheory.keptAt`), and the subterms a pattern keeps below them
 (`GTermPattern.argwiseSubterms`) are defined here, beside the check; their properties are in
-`Core/Normalized/Constructible.lean`.
+`Metatheory/Normalized/Constructible.lean`.
 -/
 
 @[expose] public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {TSig : GTermSignature} [Destructors TSig]
   {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
@@ -67,11 +67,11 @@ def keptAt (T : GTheory Sig) (union : Option Sig.FunSym) (f : Sig.FunSym) : Bool
 
 end GTheory
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Engine
 variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
   [Destructors Sig.toGTermSignature]
 
@@ -160,7 +160,7 @@ end GProtocolRule
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {TSig : GTermSignature} [Destructors TSig] {Sig : GProtocolSignature}
   [Destructors Sig.toGTermSignature]
@@ -174,4 +174,4 @@ def GRuleRegistry.argwiseBoundB (registry : GRuleRegistry Sig) [RegistryCarrier 
   registry.rules.all fun lr =>
     lr.rule.argwiseBound (registry.theory.keptAt union) || decide (lr = TextbookAttacker.fr Sig)
 
-end Tamalean.Core
+end Tamalean.Engine

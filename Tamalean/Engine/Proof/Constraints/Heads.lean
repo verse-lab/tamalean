@@ -23,7 +23,7 @@ A carrier's **table of heads** (`HeadTable`) says two things about its normalize
   `mult`, `inv` and `one`.
 
 Its law (`HeadTable.Law`, proved per carrier in `HeadsSound.lean` and for Diffie–Hellman in
-`Theories/DHGroup/Heads.lean`) is that at a symbol at which the carrier is not argument-wise, an
+`Metatheory/Theories/DHGroup/Heads.lean`) is that at a symbol at which the carrier is not argument-wise, an
 application at an open position of the normal form is made by the symbol, or sits at an open
 position of the normal form of an open argument.  At an argument-wise symbol the normal form is
 the symbol applied to the normal forms of the arguments (`GTheory.argwise`), and no table is
@@ -51,15 +51,15 @@ positions of the table.  The impossible-chain closer reads it for every deconstr
 registry (`chainSubtermsB`, `ImpossibleChain.lean`), and Diffie–Hellman's check of a registry
 for every destruction of the model (`DHGroup.chainReadersB`).
 
-The proofs are in `Core/Proof/Constraints/HeadsSound.lean`, and those about `openSubB` in
-`Core/Proof/Constraints/ImpossibleChainSound.lean`.
+The proofs are in `Metatheory/Proof/Constraints/HeadsSound.lean`, and those about `openSubB` in
+`Metatheory/Proof/Constraints/ImpossibleChainSound.lean`.
 -/
 
 @[expose] public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 /-- **A carrier's table of heads**: which arguments of an application are open, and which heads
 normalizing an application of a symbol may make. -/
@@ -76,11 +76,11 @@ def HeadTable.all (TSig : GTermSignature) : HeadTable TSig where
   opn _ _ _ := true
   made _ _ := true
 
-end Tamalean.Core
+end Tamalean.Engine
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -177,4 +177,4 @@ def openSubArgsB (ρ : Sig.GTermPattern) (f : Sig.FunSym) (n : Nat) :
 
 end
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

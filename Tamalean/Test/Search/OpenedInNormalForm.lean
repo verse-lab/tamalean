@@ -1,13 +1,13 @@
 module
 
-public import Tamalean.Core
-public import Tamalean.Theories.DHGroup
+public import Tamalean.Metatheory
+public import Tamalean.Metatheory.Theories.DHGroup
 public import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Core
-meta import Tamalean.Theories.DHGroup
+meta import Tamalean.Metatheory
+meta import Tamalean.Metatheory.Theories.DHGroup
 meta import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # The solved check reads an instance in normal form
@@ -38,7 +38,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Search.OpenedInNormalForm
 
-open Tamalean.Core.Frontend
+open Tamalean.Engine.Frontend
 
 tamarin_theory OpenedInDH
 
@@ -51,8 +51,9 @@ end
 
 namespace OpenedInDH
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
 
 abbrev S := protocolSig
 abbrev Pat := S.GTermPattern

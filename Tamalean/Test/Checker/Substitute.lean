@@ -1,19 +1,19 @@
 module
 
-public import Tamalean.Core
-public import Tamalean.Theories.DHGroup
+public import Tamalean.Metatheory
+public import Tamalean.Metatheory.Theories.DHGroup
 public import Tamalean.Examples.DH.Types
 public import Tamalean.Test.Frontend.DHModel
 public import Tamalean.Engine.Tactics.RefutationInteractive
 public import Tamalean.Test.Reuse.Lemmas
-meta import Tamalean.Core
-meta import Tamalean.Theories.DHGroup
+meta import Tamalean.Metatheory
+meta import Tamalean.Metatheory.Theories.DHGroup
 meta import Tamalean.Examples.DH.Types
 meta import Tamalean.Test.Frontend.DHModel
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Test.Reuse.Lemmas
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Substituting a definition
@@ -52,7 +52,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Checker.Substitute
 
-open Tamalean.Core.Frontend
+open Tamalean.Engine.Frontend
 
 tamarin_theory Relay
 
@@ -66,7 +66,8 @@ rule Recv:
 
 end
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 open Relay
 
 abbrev S := protocolSig
@@ -469,7 +470,7 @@ end EndToEnd
 /-! ## 6. Axioms -/
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkSubstituteReduction_sound' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Checker.checkSubstituteReduction_sound' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -477,7 +478,7 @@ info: 'Tamalean.Core.Refutation.Checker.checkSubstituteReduction_sound' depends 
 #print axioms checkSubstituteReduction_sound
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkSubstituteReduction_holds' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Checker.checkSubstituteReduction_holds' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -485,7 +486,7 @@ info: 'Tamalean.Core.Refutation.Checker.checkSubstituteReduction_holds' depends 
 #print axioms checkSubstituteReduction_holds
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkSubstituteReduction_realizes' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Checker.checkSubstituteReduction_realizes' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -493,7 +494,7 @@ info: 'Tamalean.Core.Refutation.Checker.checkSubstituteReduction_realizes' depen
 #print axioms checkSubstituteReduction_realizes
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.Constraint.substitute_holds' depends on axioms: [propext,
+info: 'Tamalean.Engine.Refutation.Checker.Constraint.substitute_holds' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/

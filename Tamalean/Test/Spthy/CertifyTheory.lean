@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core
-meta import Tamalean.Core
+public import Tamalean.Metatheory
+meta import Tamalean.Metatheory
 
 /-!
 # `certify_theory`: the lemmas of a `.spthy` file, proved as Tamarin proves the file

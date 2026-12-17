@@ -33,9 +33,9 @@ where `~z` is apart from both, with `~z` too.  The soundness is `splitPatternAto
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -88,4 +88,4 @@ def patternAtomsOk (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   let rirrs := (irreducibleApps ctx).map res
   (G.atomsP t).eraseDups.all (groupAtom T G sorted rirrs)
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

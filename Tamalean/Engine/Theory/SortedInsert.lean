@@ -23,9 +23,9 @@ The proofs about these definitions are in `SortedInsertSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Sorted
+namespace Tamalean.Engine.Sorted
 
-open Tamalean.Core Tamalean.Core.TermOrder
+open Tamalean.Engine Tamalean.Engine.TermOrder
 
 variable {TSig : GTermSignature}
 
@@ -41,4 +41,4 @@ def insertAll : List (GTerm TSig) → List (GTerm TSig) → List (GTerm TSig)
   | [], ys => ys
   | x :: xs, ys => insertAll xs (sortedInsert x ys)
 
-end Tamalean.Core.Sorted
+end Tamalean.Engine.Sorted

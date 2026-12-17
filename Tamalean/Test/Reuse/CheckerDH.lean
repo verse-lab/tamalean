@@ -1,17 +1,17 @@
 module
 
 public import Tamalean.Examples.DH.Model
-public import Tamalean.Core.Proof.Checker.LemmaReuseSound
-public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+public import Tamalean.Metatheory.Proof.Checker.LemmaReuseSound
+public import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
 public import Tamalean.Engine.Search.RefutationSearch
-public import Tamalean.Core
+public import Tamalean.Metatheory
 meta import Tamalean.Examples.DH.Model
-meta import Tamalean.Core.Proof.Checker.LemmaReuseSound
-meta import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+meta import Tamalean.Metatheory.Proof.Checker.LemmaReuseSound
+meta import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
 meta import Tamalean.Engine.Search.RefutationSearch
-meta import Tamalean.Core
-import Tamalean.Theories
-meta import Tamalean.Theories
+meta import Tamalean.Metatheory
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Reuse modulo the DH theory
@@ -40,7 +40,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Reuse.CheckerDH
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Examples.DH Tamalean.Examples.DH.Dh
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker Tamalean.Examples.DH Tamalean.Examples.DH.Dh
 
 abbrev S := protocolSig
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
@@ -69,7 +70,7 @@ example : (checkReduction registry (ctxD (neClause gxy gxx)) (.instantiate (neCl
 
 section Matching
 
-open Tamalean.Core.Refutation.Search
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
 
 private def g : S.GTermPattern := cst "g"
 private def mu (a b : S.GTermPattern) : S.GTermPattern := .func Fun.mult [a, b]

@@ -33,7 +33,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Semantics.ConstraintEval
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Core.Witness
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker Tamalean.Metatheory.Witness Tamalean.Engine.Witness
 open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
 open Tamalean.Examples.Minimal.Pattern Tamalean.Examples.Minimal.ExampleTraces.HappyPath
 
@@ -49,7 +50,7 @@ right after it (10), and `#5` a cut beyond the trace. -/
 def r : Realization S :=
   { terms := [(⟨0⟩, .fresh 0), (⟨1⟩, .fresh 3), (⟨2⟩, .fresh 1)]
     times := [(⟨0⟩, 1), (⟨1⟩, 7), (⟨2⟩, 8), (⟨3⟩, 9), (⟨4⟩, 10), (⟨5⟩, 40)]
-    providers := Tamalean.Core.Refutation.SolvedForm.readProviders registry happyRun [] }
+    providers := Tamalean.Engine.Refutation.SolvedForm.readProviders registry happyRun [] }
 
 /-- A constraint, decided on the happy path under the valuations above. -/
 abbrev holds (c : Constraint S) : Bool := c.holdsB registry happyRun r.tv r.iv r.π
@@ -130,21 +131,22 @@ example : ∃ dt, registry.ValidTrace dt ∧
 /-! ## Axioms -/
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.Constraint.holds_of_holdsB' depends on axioms: [propext,
-Classical.choice, Quot.sound]
+info: 'Tamalean.Engine.Refutation.Checker.Constraint.holds_of_holdsB' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms Constraint.holds_of_holdsB
 
 /--
-info: 'Tamalean.Core.Witness.ctxRealized_of_realizesB' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Witness.ctxRealized_of_realizesB' depends on axioms: [propext,
 Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms ctxRealized_of_realizesB
 
 /--
-info: 'Tamalean.Core.Builtin.realized_of_realizesB' depends on axioms: [propext, Classical.choice,
+info: 'Tamalean.Metatheory.Builtin.realized_of_realizesB' depends on axioms: [propext, Classical.choice,
 Quot.sound]
 -/
 #guard_msgs in

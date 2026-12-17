@@ -2,8 +2,8 @@ module
 
 public import Tamalean.Test.Redundancy.NormalConstruction
 meta import Tamalean.Test.Redundancy.NormalConstruction
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Deconstruction at a commutative symbol, end to end
@@ -44,7 +44,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Redundancy.CommutativeDeconstruction
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 tamarin_theory XorPairs
 builtins: xor
@@ -257,11 +258,11 @@ private def exp1Ctx : Ctx S :=
 
 /-- The pattern closes a context that names a step of `d_mult_1`; the rule at the exponent of
 `exp`, which is not commutative, stays. -/
-example : (Tamalean.Core.CommutativeDeconstruction.secondArgument (registry := registry) fun _ => True).check
+example : (Tamalean.Metatheory.CommutativeDeconstruction.secondArgument (registry := registry) fun _ => True).check
     (.of mult1Ctx) mult1Ctx = true := by
   decide +kernel
 
-example : (Tamalean.Core.CommutativeDeconstruction.secondArgument (registry := registry) fun _ => True).check
+example : (Tamalean.Metatheory.CommutativeDeconstruction.secondArgument (registry := registry) fun _ => True).check
     (.of exp1Ctx) exp1Ctx = false := by
   decide +kernel
 
@@ -343,18 +344,18 @@ end DhNormalCase
 -- Lean's axioms only.
 run_meta do
   for thm in [``XorCase.eliminate_dt, ``DhCase.eliminate_dt,
-      ``Tamalean.Core.CommutativeDeconstruction.eliminate_valid,
-      ``Tamalean.Core.CommutativeDeconstruction.eliminate_criterion,
-      ``Tamalean.Core.CommutativeDeconstruction.kuFreeLabels_eliminate,
-      ``Tamalean.Core.CommutativeDeconstruction.transition_commuteStep,
-      ``Tamalean.Core.keepsKU_of_map, ``Tamalean.Core.normalConstructionCriterion_map,
-      ``Tamalean.Core.pairingCriterion_map,
-      ``Tamalean.Core.RTheory.rNorm_comm] do
+      ``Tamalean.Metatheory.CommutativeDeconstruction.eliminate_valid,
+      ``Tamalean.Metatheory.CommutativeDeconstruction.eliminate_criterion,
+      ``Tamalean.Metatheory.CommutativeDeconstruction.kuFreeLabels_eliminate,
+      ``Tamalean.Metatheory.CommutativeDeconstruction.transition_commuteStep,
+      ``Tamalean.Metatheory.keepsKU_of_map, ``Tamalean.Metatheory.normalConstructionCriterion_map,
+      ``Tamalean.Metatheory.pairingCriterion_map,
+      ``Tamalean.Engine.RTheory.rNorm_comm] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 
-#print axioms Tamalean.Core.CommutativeDeconstruction.eliminate_valid
-#print axioms Tamalean.Core.pairingCriterion_map
+#print axioms Tamalean.Metatheory.CommutativeDeconstruction.eliminate_valid
+#print axioms Tamalean.Metatheory.pairingCriterion_map
 
 end Tamalean.Test.Redundancy.CommutativeDeconstruction

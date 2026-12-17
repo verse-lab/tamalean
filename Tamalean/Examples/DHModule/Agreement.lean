@@ -52,7 +52,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Examples.DHModule.Agreement
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Examples.DHModule.Dh
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker Tamalean.Examples.DHModule.Dh
 
 /-- **`lemma ni_agreement_init`, over every trace, modulo the module and the model's equations**:
 

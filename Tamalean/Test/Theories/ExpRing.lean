@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Theories.ExpRing
+public import Tamalean.Metatheory.Theories.ExpRing
 
 /-!
 # The exponent ring: identities and non-identities, checked by the kernel
@@ -16,7 +16,9 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Theories.ExpRing
 
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Theories.ExpRing
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization Tamalean.Metatheory.Theories.ExpRing
+  Tamalean.Engine.Theories.ExpRing
 open Tamalean.Spec.Theories.DHModule.ExpRing
 
 /-- The five symbols of the exponent ring, and a hash. -/

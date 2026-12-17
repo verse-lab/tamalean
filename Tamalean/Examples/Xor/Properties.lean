@@ -13,11 +13,11 @@ SPDX-License-Identifier: GPL-3.0
 module
 
 public import Tamalean.Examples.Xor.Model
-public import Tamalean.Core
+public import Tamalean.Metatheory
 meta import Tamalean.Examples.Xor.Model
-meta import Tamalean.Core
-import Tamalean.Theories
-meta import Tamalean.Theories
+meta import Tamalean.Metatheory
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # LAK06: the four upstream lemmas, stated
@@ -55,7 +55,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Examples.Xor.Properties
 
-open Tamalean.Core Tamalean.Examples.Xor.LAK06
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.Xor.LAK06
 
 /-! ## The xor step of the READER attack, on the generated rules -/
 

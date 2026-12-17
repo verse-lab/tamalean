@@ -6,8 +6,8 @@ public import Tamalean.Examples.Xor.AgreementTag
 meta import Tamalean.Examples.Xor.Traces
 meta import Tamalean.Examples.Xor.Secrecy
 meta import Tamalean.Examples.Xor.AgreementTag
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # The four lemmas of `LAK06.spthy`, settled as Tamarin settles them
@@ -15,7 +15,7 @@ meta import Tamalean.Theories
 Every `lemma` of the upstream theory `LAK06.spthy` (`tamarin-prover/examples/csf18-xor/`),
 each stated in `Properties.lean` in source order and settled here over the model of
 `Model.lean`: Tamarin's xor theory (`builtins: xor`: `⊕` AC with unit `zero` and
-nilpotence, `Tamalean.Theories.Xor`), together with the model's two pair projections.
+nilpotence, `Tamalean.Metatheory.Theories.Xor`), together with the model's two pair projections.
 
 | upstream lemma                      | Tamarin 1.10.0 | here                                     |
 |-------------------------------------|----------------|------------------------------------------|
@@ -43,7 +43,7 @@ entry of a fresh name in the model's source table (`LAK06.registry_sourceTable`,
 computes), is computed and checked over every rule
 of the registry, those included, for the traces the model's criteria keep.  The invariant proof
 of `noninjectiveagreementTAG` handles them in its theory-deconstruction case, by the same xor
-layer-atom law as construction at `xor` (`Tamalean.Theories.Xor.theory_head_closure`).
+layer-atom law as construction at `xor` (`Tamalean.Metatheory.Theories.Xor.theory_head_closure`).
 
 **Model fidelity.**  The model matches upstream up to the lexical deviations listed in
 `Model.lean`: `hashing` and Tamarin's built-in pairing are declared as `functions:` and
@@ -58,7 +58,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Examples.Xor.Lemmas
 
-open Tamalean.Core Tamalean.Examples.Xor
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.Xor
 
 /-- `lemma executable: exists-trace " (Ex #i. FinTag()@i) & (All x #i1 #i2. OnlyOnce(x)@i1 &
 OnlyOnce(x)@i2 ==> #i1 = #i2)"`, modulo the model's equations. -/

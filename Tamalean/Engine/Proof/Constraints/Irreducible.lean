@@ -17,7 +17,7 @@ a normal form only up to the arrangement of the factors of the theory's AC symbo
 N1 reads it (a product of two normal forms in which nothing cancels).  Two checked reductions read
 the first, the closer by heads reads both, and so does one test of the search.  None of them
 knows a theory: what a symbol's variants are is the carrier's table (`GTheory.variants`,
-`SymbolVariants`; Diffie–Hellman's `exp` has one, `Tamalean.Theories.DHGroup.expVariants`).
+`SymbolVariants`; Diffie–Hellman's `exp` has one, `Tamalean.Metatheory.Theories.DHGroup.expVariants`).
 
 * **The variants of an application** (`checkVariantsReduction`, the reduction `variants l r`).
   The equation between `l` and `r` of the context, whose side `l` resolves to `f(a₁, …, aₙ)`
@@ -74,9 +74,9 @@ The proofs about the two reductions and the closer are in `IrreducibleSound.lean
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -444,4 +444,4 @@ def variantSortClash (registry : GRuleRegistry Sig) [RegistryCarrier registry]
         | none => false
     | _ => false
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

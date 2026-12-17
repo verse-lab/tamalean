@@ -47,7 +47,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Reuse.SeededResult
 
-open Tamalean.Core Tamalean.Core.Refutation.Interactive
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Refutation.Interactive
 
 tamarin_theory_file "../Spthy/spthy/seeded_result.spthy"
 

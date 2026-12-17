@@ -25,7 +25,7 @@ meta def checkSaturate : CommandElabM Unit := do
   match Parser.runParserCategory (← getEnv) `tactic "saturate" with
   | .error e => throwError "`saturate` does not parse: {e}"
   | .ok stx =>
-    unless stx.getKind == `Tamalean.Core.Refutation.Interactive.saturateStx do
+    unless stx.getKind == `Tamalean.Engine.Refutation.Interactive.saturateStx do
       throwError "`saturate` parses as `{stx.getKind}`, not as the engine's tactic"
 
 end Tamalean.Test.Tactics.Priority

@@ -1,12 +1,12 @@
 module
 
-public import Tamalean.Core.Proof.Constraints.OpenEqualitySound
-import Tamalean.Core
+public import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+import Tamalean.Metatheory
 
 /-!
 # The open-equality closer, on a two-symbol signature
 
-The evidence for `Tamalean/Core/Proof/Constraints/OpenEqualitySound.lean`: the closer substitutes
+The evidence for `Tamalean/Metatheory/Proof/Constraints/OpenEqualitySound.lean`: the closer substitutes
 equations and reads the theory.
 -/
 
@@ -16,7 +16,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Checker.OpenEquality
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 /-! ## Evidence: the closer substitutes equations and reads the theory
 

@@ -1,21 +1,21 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Test.Textbook.DestructorConstructions.Bridge
 public import Tamalean.Test.Textbook.DestructorConstructions.DH
 public import Tamalean.Test.Textbook.DestructorConstructions.Xor
 public import Tamalean.Test.Textbook.DestructorConstructions.Multiset
 public import Tamalean.Test.Attacker.UnionGap
 public import Tamalean.Test.Redundancy.UnionElements
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Test.Textbook.DestructorConstructions.Bridge
 meta import Tamalean.Test.Textbook.DestructorConstructions.DH
 meta import Tamalean.Test.Textbook.DestructorConstructions.Xor
 meta import Tamalean.Test.Textbook.DestructorConstructions.Multiset
 meta import Tamalean.Test.Attacker.UnionGap
 meta import Tamalean.Test.Redundancy.UnionElements
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # The bridge to the textbook attacker
@@ -39,7 +39,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Textbook.Bridge
 
-open Tamalean.Core Tamalean.Examples.Minimal
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.Minimal
 
 /-! ## MinimalPSK -/
 
@@ -234,7 +234,7 @@ theorem msUnion : TextbookAttacker.UnionRequirements registry destructors where
     have h : ModuloTheory.unionSymbols registry = [Fun.mun] := by decide +kernel
     rw [h, List.mem_singleton] at hu
     subst hu
-    exact (RTheory.withDestructors_unionAt _ _ _ _ (Tamalean.Theories.Multiset.unionAt _)).carrier
+    exact (RTheory.withDestructors_unionAt _ _ _ _ (Tamalean.Metatheory.Theories.Multiset.unionAt _)).carrier
       (RTheory.unionRoots _ (by decide +kernel) _)
   noCancel := GTheory.noCancel_withDestructors_theory _ _ _ _ (by decide)
     (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
@@ -287,7 +287,7 @@ example : TextbookAttacker.UnionLaws MultisetForward.registry :=
         rw [h, List.mem_singleton] at hu
         subst hu
         exact (RTheory.withDestructors_unionAt _ _ _ _
-          (Tamalean.Theories.Multiset.unionAt _)).carrier
+          (Tamalean.Metatheory.Theories.Multiset.unionAt _)).carrier
           (RTheory.unionRoots _ (by decide +kernel) _)
       noCancel := GTheory.noCancel_withDestructors_theory _ _ _ _ (by decide)
         (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
@@ -334,7 +334,7 @@ end OtherUnions
 
 The textbook attacker takes the rule that takes a union apart from the model's theory alone.  The
 registry below has no rule at all, so no union deconstruction either, and its equations are those
-of the multiset theory over the union `mun` (`Tamalean.Theories.Multiset.moduloTheory`), which
+of the multiset theory over the union `mun` (`Tamalean.Metatheory.Theories.Multiset.moduloTheory`), which
 name `mun` as their union symbol.  The same signature with no equations gets no such rule. -/
 
 namespace HandBuilt
@@ -368,11 +368,11 @@ def theorySymbols : Tamalean.Spec.Theories.Multiset.Symbols sig.toGTermSignature
 def registry : GRuleRegistry sig where
   rules := []
 
-instance : ModuloTheory registry := Tamalean.Theories.Multiset.moduloTheory registry theorySymbols
+instance : ModuloTheory registry := Tamalean.Metatheory.Theories.Multiset.moduloTheory registry theorySymbols
 
-instance : RegistryCarrier registry := ⟨Tamalean.Theories.Multiset.theory sig theorySymbols⟩
+instance : RegistryCarrier registry := ⟨Tamalean.Metatheory.Theories.Multiset.theory sig theorySymbols⟩
 
-instance : LawfulCarrier registry := Tamalean.Theories.Multiset.lawfulCarrier registry rfl rfl
+instance : LawfulCarrier registry := Tamalean.Metatheory.Theories.Multiset.lawfulCarrier registry rfl rfl
 
 /-- **The textbook attacker takes the union apart**, at the symbol the theory names. -/
 example : Theories.Multiset.takeApart sig theorySymbols ∈ registry.textbook.rules :=

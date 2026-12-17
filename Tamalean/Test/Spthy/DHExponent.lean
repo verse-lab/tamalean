@@ -1,15 +1,15 @@
 module
 
-public import Tamalean.Core
-public import Tamalean.Theories.DHGroup
+public import Tamalean.Metatheory
+public import Tamalean.Metatheory.Theories.DHGroup
 public import Tamalean.Engine.Tactics.RefutationInteractive
 public import Tamalean.Test.Tactics.GrindLeaves
-meta import Tamalean.Core
-meta import Tamalean.Theories.DHGroup
+meta import Tamalean.Metatheory
+meta import Tamalean.Metatheory.Theories.DHGroup
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Test.Tactics.GrindLeaves
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # An equation between two exponentiations, solved modulo Diffie–Hellman
@@ -64,7 +64,8 @@ tamarin_theory_file "spthy/dh_exponent.spthy"
 
 namespace DHExponent
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 /-- The carrier keeps the table of variants of `exp`, through the destructor layer of implicit
 pairing: the split on the variants of an exponentiation applies. -/

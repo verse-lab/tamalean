@@ -80,9 +80,9 @@ The certificate of an entry (`SourceEntry.CheckedOn`) and the covering theorem
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -412,4 +412,4 @@ def tableCasesAt? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (A : GActionPattern Sig) : Option (List (Supply × Ctx Sig)) :=
   table.findSome? fun e => (e.useAt? A s).bind (e.casesAt? registry next ctx)
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

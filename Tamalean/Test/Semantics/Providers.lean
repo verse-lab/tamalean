@@ -1,18 +1,18 @@
 module
 
-public import Tamalean.Core.Normalized.Providers
-public import Tamalean.Core.Normalized.WitnessSound
+public import Tamalean.Metatheory.Normalized.Providers
+public import Tamalean.Metatheory.Normalized.WitnessSound
 public import Tamalean.Examples.Minimal.ExampleTraces
 public import Tamalean.Test.Search.LeafMoves
-meta import Tamalean.Core.Normalized.Providers
-meta import Tamalean.Core.Normalized.WitnessSound
+meta import Tamalean.Metatheory.Normalized.Providers
+meta import Tamalean.Metatheory.Normalized.WitnessSound
 meta import Tamalean.Examples.Minimal.ExampleTraces
 meta import Tamalean.Test.Search.LeafMoves
 
 /-!
 # The provider assignment of a trace
 
-`Providers dt π` (`Tamalean/Core/Normalized/Providers.lean`) gives every premise of a trace an
+`Providers dt π` (`Tamalean/Metatheory/Normalized/Providers.lean`) gives every premise of a trace an
 earlier conclusion with its fact, no linear conclusion twice.  Here, by `decide +kernel`:
 
 * MinimalPSK's 17-step happy path (`ExampleTraces.HappyPath`) with its providers written out,
@@ -33,7 +33,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Semantics.Providers
 
-open Tamalean.Core Tamalean.Core.Witness
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Witness Tamalean.Engine.Witness
 
 /-! ## The happy path -/
 

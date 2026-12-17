@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Engine.Tactics.RefutationInteractive
 public import Tamalean.Engine.Search.SourceUnfold
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Engine.Search.SourceUnfold
 
@@ -59,8 +59,9 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Sources.SourceUnfold
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-  Tamalean.Core.Refutation.Search
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+  Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
 
 tamarin_theory_file "../../../minimal.spthy"
 tamarin_theory_file "../Spthy/spthy/chain_wrapped.spthy"

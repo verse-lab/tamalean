@@ -2,12 +2,12 @@ module
 
 public import Tamalean.Examples.DH.Model
 public import Tamalean.Examples.DH.Modulo
-public import Tamalean.Core.Theory.DestructorLayerSound
+public import Tamalean.Metatheory.Theory.DestructorLayerSound
 meta import Tamalean.Examples.DH.Model
 meta import Tamalean.Examples.DH.Modulo
-meta import Tamalean.Core.Theory.DestructorLayerSound
-import Tamalean.Theories
-meta import Tamalean.Theories
+meta import Tamalean.Metatheory.Theory.DestructorLayerSound
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # A ground equation at the DH model: `verify(sign(m, k), pk(k)) = true`
@@ -40,7 +40,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Theories.DHGroundLayer
 
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Examples.DH Tamalean.Examples.DH.Dh
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization Tamalean.Examples.DH Tamalean.Examples.DH.Dh
 
 /-- The frontend's ground rule is `verify(sign(m, k), pk(k)) → true`, with `m = ?0`,
 `k = ?1`. -/
@@ -56,13 +57,13 @@ theorem groundRules_rules : groundRules.rules = [verifyGroundAxiom] := rfl
 argument patterns and right-hand sides are constructor patterns.  All three checks by
 `decide`. -/
 theorem equationRules_disjoint :
-    equationRules.DisjointFrom (Tamalean.Theories.DHGroup.rtheory theorySymbols) :=
+    equationRules.DisjointFrom (Tamalean.Metatheory.Theories.DHGroup.rtheory theorySymbols) :=
   ⟨by decide, by decide, by decide⟩
 
 /-- **The model's theory** is the group with the layer of all the model's equations. -/
 theorem rtheory_eq :
-    rtheory = RTheory.withDestructors (Tamalean.Theories.DHGroup.rtheory theorySymbols)
-      equationRules (Tamalean.Theories.DHGroup.rtheory_composable theorySymbols)
+    rtheory = RTheory.withDestructors (Tamalean.Metatheory.Theories.DHGroup.rtheory theorySymbols)
+      equationRules (Tamalean.Metatheory.Theories.DHGroup.rtheory_composable theorySymbols)
       equationRules_disjoint :=
   rfl
 
@@ -77,10 +78,10 @@ theorem rtheory_equations :
 /-- **The certificate** of the combined constructor, for the group's equations together with the
 destructor equations and the verify equation. -/
 theorem cert :
-    NormalizerCert ((Tamalean.Theories.DHGroup.rtheory theorySymbols).equations ++
+    NormalizerCert ((Tamalean.Metatheory.Theories.DHGroup.rtheory theorySymbols).equations ++
         equationRules.equations)
-      (destrTop (Tamalean.Theories.DHGroup.rtheory theorySymbols) equationRules) :=
-  destrTop_cert _ _ (Tamalean.Theories.DHGroup.rtheory_composable theorySymbols)
+      (destrTop (Tamalean.Metatheory.Theories.DHGroup.rtheory theorySymbols) equationRules) :=
+  destrTop_cert _ _ (Tamalean.Metatheory.Theories.DHGroup.rtheory_composable theorySymbols)
     equationRules_disjoint
 
 /-- **Faithfulness**: equal normal forms is equality modulo the full upstream theory. -/

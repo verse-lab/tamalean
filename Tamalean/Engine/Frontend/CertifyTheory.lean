@@ -53,7 +53,7 @@ guidance is given by editing the commands (`ranked_by h`).
 
 public meta section
 
-namespace Tamalean.Core.Frontend.Spthy
+namespace Tamalean.Engine.Frontend.Spthy
 
 open Lean Lean.Elab Lean.Elab.Command
 
@@ -136,7 +136,7 @@ elab_rules : command
       -- exactly those commands, each in turn; an error is logged, and the next one runs.  Under
       -- `tamalean.timing` they run one after the other (`Elab.async` off), so that each line
       -- gives the time of its command alone
-      let timed := match Tamalean.Timing.wanted (← getOptions) with
+      let timed := match Tamalean.Engine.Timing.wanted (← getOptions) with
         | .ok w => w.any
         | .error _ => false
       let info := SourceInfo.fromRef ref
@@ -148,4 +148,4 @@ elab_rules : command
             try elabCommand (withInfo info stx)
             catch e => logException e
 
-end Tamalean.Core.Frontend.Spthy
+end Tamalean.Engine.Frontend.Spthy

@@ -27,7 +27,8 @@ without the lemma.
 
 @[expose] public section
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 open Tamalean.Test.Sources.SeededEntry Tamalean.Test.Sources.SeededEntry.SeededGate
 open Tamalean.Spec
 

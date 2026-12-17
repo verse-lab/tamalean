@@ -29,9 +29,9 @@ parameter `⟨k⟩`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature}
 
@@ -100,4 +100,4 @@ def paramEquations (n₁ n₂ : Node Sig) : List (Sig.GTermPattern × Sig.GTermP
 
 end Node
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

@@ -1,11 +1,11 @@
 module
 
-public import Tamalean.Theories.Xor.NormalDeduction
+public import Tamalean.Metatheory.Theories.Xor.NormalDeduction
 public import Tamalean.Test.Redundancy.NormalConstruction
-meta import Tamalean.Theories.Xor.NormalDeduction
+meta import Tamalean.Metatheory.Theories.Xor.NormalDeduction
 meta import Tamalean.Test.Redundancy.NormalConstruction
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Normal deduction under xor, end to end
@@ -47,7 +47,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Redundancy.NormalDeductionXor
 
-open Tamalean.Core Tamalean.Core.Frontend Tamalean.Theories.Xor
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Frontend Tamalean.Metatheory.Theories.Xor
+  Tamalean.Engine.Theories.Xor
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
 def vals {S : GProtocolSignature} [Destructors S.toGTermSignature] (ts : List S.GTerm) : S.TermValuation :=
@@ -248,7 +249,8 @@ end Names
 
 namespace Patterns
 
-open XorNames Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open XorNames Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 abbrev S := protocolSig
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
@@ -456,16 +458,16 @@ end Chains
 
 -- Lean's axioms only.
 run_meta do
-  for thm in [``Tamalean.Theories.Xor.DeductionRequirements.closure,
-      ``Tamalean.Theories.Xor.DeductionRequirements.leaves_spec,
-      ``Tamalean.Theories.Xor.DeductionRequirements.sumBlock_spec,
-      ``Tamalean.Theories.Xor.DeductionRequirements.requirements,
-      ``Tamalean.Theories.Xor.DeductionRequirements.patterns,
-      ``Tamalean.Theories.Xor.DeductionRequirements.eliminate_valid,
-      ``Tamalean.Theories.Xor.DeductionRequirements.eliminate_criterion,
-      ``Tamalean.Theories.Xor.DeductionRequirements.kuFreeLabels_eliminate,
-      ``Tamalean.Theories.Xor.DeductionCarrier.normal_xor_acCanon,
-      ``Tamalean.Theories.Xor.deductionCarrier_withDestructors,
+  for thm in [``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.closure,
+      ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.leaves_spec,
+      ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.sumBlock_spec,
+      ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.requirements,
+      ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.patterns,
+      ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.eliminate_valid,
+      ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.eliminate_criterion,
+      ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.kuFreeLabels_eliminate,
+      ``Tamalean.Metatheory.Theories.Xor.DeductionCarrier.normal_xor_acCanon,
+      ``Tamalean.Metatheory.Theories.Xor.deductionCarrier_withDestructors,
       ``XorNames.registryNormalDeduction, ``XorHash.registryNormalDeduction,
       ``Names.twice_valid, ``Names.eliminate_twice, ``Patterns.twice_unrealized,
       ``Chains.name_secret] do

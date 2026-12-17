@@ -26,9 +26,9 @@ The proofs about these definitions are in `ConstraintLanguageSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -392,4 +392,4 @@ theorem Constraint.passes_inf {P Q : ShapeTest Sig} (c : Constraint Sig) :
   | node _ n => exact Node.passes_inf n
   | edge _ _ _ _ | chain _ _ _ _ | last _ => rfl
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

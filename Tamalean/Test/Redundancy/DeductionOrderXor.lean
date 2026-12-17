@@ -1,13 +1,13 @@
 module
 
 public import Tamalean.Test.Redundancy.Pairing
-public import Tamalean.Theories.Xor
+public import Tamalean.Metatheory.Theories.Xor
 public import Tamalean.Examples.Xor.Model
 meta import Tamalean.Test.Redundancy.Pairing
-meta import Tamalean.Theories.Xor
+meta import Tamalean.Metatheory.Theories.Xor
 meta import Tamalean.Examples.Xor.Model
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Deconstruction before construction under xor, end to end
@@ -41,7 +41,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Redundancy.DeductionOrderXor
 
-open Tamalean.Core Tamalean.Core.Frontend Tamalean.Theories.Xor
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Frontend Tamalean.Metatheory.Theories.Xor
+  Tamalean.Engine.Theories.Xor
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
 def vals {S : GProtocolSignature} [Destructors S.toGTermSignature] (ts : List S.GTerm) : S.TermValuation :=
@@ -198,14 +199,14 @@ example : Refutation.Checker.ReductionEvidence.kdBeforeKu
 
 -- Lean's axioms only.
 run_meta do
-  for thm in [``Tamalean.Core.DeductionOrder.answer_spec,
-      ``Tamalean.Core.DeductionOrder.Requirements.eliminate_criterion,
-      ``Tamalean.Core.DeductionOrder.Requirements.eliminate_kept,
-      ``Tamalean.Core.DeductionOrder.freshStep,
-      ``Tamalean.Core.Builtin.criteria,
-      ``Tamalean.Core.Builtin.evidence_sound,
-      ``Tamalean.Theories.Xor.DeductionRequirements.orderClosure,
-      ``Tamalean.Theories.Xor.DeductionRequirements.order,
+  for thm in [``Tamalean.Metatheory.DeductionOrder.answer_spec,
+      ``Tamalean.Metatheory.DeductionOrder.Requirements.eliminate_criterion,
+      ``Tamalean.Metatheory.DeductionOrder.Requirements.eliminate_kept,
+      ``Tamalean.Metatheory.DeductionOrder.freshStep,
+      ``Tamalean.Metatheory.Builtin.criteria,
+      ``Tamalean.Metatheory.Builtin.evidence_sound,
+      ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.orderClosure,
+      ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.order,
       ``XorOrder.registryDeductionOrder, ``XorOrder.registryDeductionFresh,
       ``XorWrapped.registryDeductionOrder,
       ``Tamalean.Examples.Xor.LAK06.registryDeductionOrder,

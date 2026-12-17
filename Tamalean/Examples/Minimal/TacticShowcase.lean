@@ -56,10 +56,11 @@ open Tamalean.Spec
 
 namespace Tamalean.Examples.Minimal.TacticShowcase
 
-open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.Minimal.MinimalPSK
 open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty)
-open Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Interactive
+open Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+open Tamalean.Engine.Refutation.Interactive
 
 /- Show the Tamarin-style graph panel for every goal in this file: put the cursor
 anywhere in a guided proof below and the infoview draws the dependency graph plus

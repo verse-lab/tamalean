@@ -106,7 +106,7 @@ The proofs about these definitions are in `RedundancyCheckerSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation
+namespace Tamalean.Engine.Refutation
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -123,11 +123,11 @@ def Reduction.needsNonRedundant : Reduction Sig → Bool
   | .constructionNormal _ | .chainStep _ _ _ _ | .solveAction _ _ | .solvePremise _ _ => true
   | _ => false
 
-end Tamalean.Core.Refutation
+end Tamalean.Engine.Refutation
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core Tamalean.Core.KnowledgeInvariant
+open Tamalean.Engine Tamalean.Engine.KnowledgeInvariant
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -873,7 +873,7 @@ the search marks a node only in a plan that closes the leaf (`constructionNormal
 
 /-- **The symbol heads a normal-form pattern of a case of one of the carrier's tables**:
 Diffie–Hellman's `exp`, whose cases say that `exp(?0, ?1)` is irreducible. -/
-def _root_.Tamalean.Core.GTheory.tableNormalHeadB (T : GTheory Sig) (f : Sig.FunSym) : Bool :=
+def _root_.Tamalean.Engine.GTheory.tableNormalHeadB (T : GTheory Sig) (f : Sig.FunSym) : Bool :=
   T.variants.any fun V => V.cases.any fun c => c.normal.any fun p => match p with
     | .func g _ => decide (g = f)
     | _ => false
@@ -1083,4 +1083,4 @@ def checkPlanR (registry : GRuleRegistry Sig) [RegistryCarrier registry] [Regist
     (D : CriteriaData Sig) (ctx : Ctx Sig) (plan : Plan Sig) : Bool :=
   checkPlanFromR registry D (Supply.ofCtx ctx) ctx plan
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

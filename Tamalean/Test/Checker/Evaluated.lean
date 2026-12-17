@@ -17,7 +17,7 @@ public section
 
 namespace Tamalean.Test.Checker.Evaluated
 
-open Tamalean.Core
+open Tamalean.Engine
 
 /-! ## The sort: `List.mergeSort`'s output, on the orders the engine sorts by -/
 

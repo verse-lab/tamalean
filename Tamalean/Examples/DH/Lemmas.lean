@@ -65,7 +65,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Examples.DH.Proofs
 
-open Tamalean.Core Tamalean.Examples.DH.Dh
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.DH.Dh
 
 /-- **`lemma exec: exists-trace`**, by a trace that `certify` builds and the kernel checks:
 

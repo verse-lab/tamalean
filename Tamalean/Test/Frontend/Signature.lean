@@ -1,11 +1,11 @@
 module
 
-public import Tamalean.Core
-public import Tamalean.Theories.DHGroup
-meta import Tamalean.Core
-meta import Tamalean.Theories.DHGroup
-import Tamalean.Theories
-meta import Tamalean.Theories
+public import Tamalean.Metatheory
+public import Tamalean.Metatheory.Theories.DHGroup
+meta import Tamalean.Metatheory
+meta import Tamalean.Metatheory.Theories.DHGroup
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Frontend: Tamarin's signature builtins, implicit pairing, declared symbols
@@ -29,7 +29,7 @@ conflicting arities, reserved names, facts used inconsistently.
 
 @[expose] public section
 
-open Tamalean.Core Tamalean.Core.Frontend
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Frontend
 open Tamalean.Spec
 
 namespace Tamalean.Test.Frontend.Signature

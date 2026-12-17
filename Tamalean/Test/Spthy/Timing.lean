@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core
-meta import Tamalean.Core
+public import Tamalean.Metatheory
+meta import Tamalean.Metatheory
 
 /-!
 # `tamalean.timing`: the outcome and the time of each command
@@ -110,7 +110,7 @@ message "no non-redundant trace satisfies the formula: … That says nothing abo
 starts as a verdict's and goes on: it is no verdict. -/
 
 section
-open Tamalean.Core.Refutation.Interactive
+open Tamalean.Engine.Refutation.Interactive
 
 #guard failureOutcome s!"certify: {Verdicts.noNonRedundantTraceSatisfies}" == "no trace"
 

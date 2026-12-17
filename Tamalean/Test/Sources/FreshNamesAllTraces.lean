@@ -54,10 +54,10 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Sources.FreshNamesAllTraces
 
-open Tamalean.Core Tamalean.Examples.DH.Dh
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.DH.Dh
 
 /-- Tamarin's Diffie–Hellman theory, before the model's equations are layered on. -/
-abbrev dhR : RTheory protocolSig.toGTermSignature := Tamalean.Theories.DHGroup.rtheory theorySymbols
+abbrev dhR : RTheory protocolSig.toGTermSignature := Tamalean.Metatheory.Theories.DHGroup.rtheory theorySymbols
 
 /-! ## The source of a fresh name
 
@@ -70,7 +70,8 @@ certificate is `graphSource_extendsOn_theoryNorm`, from the theory's layer-atom 
 
 section FreshSource
 
-open Tamalean.Core.Exposure Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory.Exposure Tamalean.Engine.Exposure Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 /-- **The analysis's result**, for each rule that draws a fresh name: the outputs through which the
 name can reach the attacker.  `Register_key`'s key only through `Corrupt_Ltk`'s output (`pk(~k)`
@@ -163,7 +164,8 @@ the positions the analysis followed (`registry_headTable_valid`), and the certif
 
 section HeadSources
 
-open Tamalean.Core.Exposure Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory.Exposure Tamalean.Engine.Exposure Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 /-- **The analysis's result**, per symbol: the attacker's construction of it, and the outputs
 through which an application of it can reach the attacker.  A signature is the one Alice or Bob
@@ -228,7 +230,7 @@ lemma's conclusion has. -/
 
 section Agreement
 
-open Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 /-- **`lemma ni_agreement_init`, over every trace**:
 
@@ -288,17 +290,19 @@ end Agreement
 
 /-! ## Axioms -/
 
-/-- info: 'Tamalean.Core.Exposure.graphSource_extendsOn_theoryOpen' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Tamalean.Metatheory.Exposure.graphSource_extendsOn_theoryOpen' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
 #guard_msgs in
-#print axioms Tamalean.Core.Exposure.graphSource_extendsOn_theoryOpen
+#print axioms Tamalean.Metatheory.Exposure.graphSource_extendsOn_theoryOpen
 
 /--
-info: 'Tamalean.Core.Exposure.headGraphSources_extendsOn_theoryNorm' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Exposure.headGraphSources_extendsOn_theoryNorm' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Core.Exposure.headGraphSources_extendsOn_theoryNorm
+#print axioms Tamalean.Metatheory.Exposure.headGraphSources_extendsOn_theoryNorm
 
 /-- info: 'Tamalean.Test.Sources.FreshNamesAllTraces.ni_agreement_init' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

@@ -1,13 +1,13 @@
 module
 
-public import Tamalean.Core
-public import Tamalean.Theories.DHGroup
+public import Tamalean.Metatheory
+public import Tamalean.Metatheory.Theories.DHGroup
 public import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Core
-meta import Tamalean.Theories.DHGroup
+meta import Tamalean.Metatheory
+meta import Tamalean.Metatheory.Theories.DHGroup
 meta import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Lemmas seeded into the search for a trace, over a model with ground equations
@@ -32,7 +32,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Reuse.LemmasGround
 
-open Tamalean.Core.Frontend
+open Tamalean.Engine.Frontend
 
 tamarin_theory GroundLemmas
 builtins: diffie-hellman
@@ -43,7 +43,7 @@ end
 
 namespace GroundLemmas
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 /-- `Ex k #i. Gen(k) @ #i`, with the constructors: `tamarinFormula` states all-traces lemmas. -/
 abbrev someKeyFormula : TraceFormula protocolSig :=

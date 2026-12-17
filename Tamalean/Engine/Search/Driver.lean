@@ -24,9 +24,9 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -839,7 +839,7 @@ def termView : Sig.GTermPattern → TermView
   | .func f args => .app (Sig.funName f) (args.attach.map fun ⟨a, _⟩ => termView a)
 
 /-- A term in Tamarin's syntax, roughly: `'c'` for a public name, `<a, b>` for a pair. -/
-partial def _root_.Tamalean.Core.Refutation.TermView.text : TermView → String
+partial def _root_.Tamalean.Engine.Refutation.TermView.text : TermView → String
   | .fresh n | .var n => n
   | .pub c => s!"'{c}'"
   | .app "pair" [a, b] => s!"<{a.text}, {b.text}>"
@@ -1776,7 +1776,7 @@ not close: the plan needs the substitution.  A plan that checks at `ctx` as it i
 as it is.  Below a substitution `substitute y u` that the plan keeps, `t` is spelled with `?y`
 replaced too.  Each step is taken at its context with the cases the search's judgement reads
 (`prunedCasesR`), so a plan returned is one that judgement accepts at `ctx` (`respell_checks`,
-in `Core/Search/CertifyData.lean`). -/
+in `Metatheory/Search/CertifyData.lean`). -/
 @[expose] def respell (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry]
     (D : CriteriaData Sig) (x : TermMetaId)
@@ -1860,7 +1860,7 @@ were probed while it was left out, so the chain can keep one of them that a test
 with the step present, would drop.  Where that walk fails anyway, each step is tested on its own,
 from the bottom (`chainSteps`).  The walks are the search's judgement
 (`planChecksR`), so the plan is one the search keeps either way (`settleChain_kept`, in
-`Core/Search/CertifyData.lean`), and the minimisation, the probes too, stays untrusted. -/
+`Metatheory/Search/CertifyData.lean`), and the minimisation, the probes too, stays untrusted. -/
 
 /-- **A plan the minimisation is deciding**: a plan in which a one-case step it leaves out is
 marked (`left r sub`), not taken: the steps of `sub` are spelled as the search found them after
@@ -1946,7 +1946,7 @@ the plan, each other step in the first spelling the judgement takes with as many
 draft has sub-drafts (`pendingStep`), each leaf closed by the closer that closed it in the found
 plan (`sameCloserCloses`).  `none` where a step is taken in no
 spelling, or a leaf does not close.  So a plan it returns is one that judgement
-accepts at `ctx` (`draftWalk_checks`, in `Core/Search/CertifyData.lean`). -/
+accepts at `ctx` (`draftWalk_checks`, in `Metatheory/Search/CertifyData.lean`). -/
 @[expose] def draftWalk (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry]
     (D : CriteriaData Sig) (pend : List (TermMetaId × Sig.GTermPattern)) (next : Supply)
@@ -2233,7 +2233,7 @@ chain being needed, each step probed from the bottom (`chainProbed`): the found 
 where the probes leave no step out, and else the chain without those the probes leave out, walked
 once from `ctx`, a step the walk fails for want of taken where it fails (`chainWalk`); else each
 step tested on its own (`chainSteps`).  A plan it returns is one the search keeps where
-the found plan is (`settleChain_kept`, in `Core/Search/CertifyData.lean`). -/
+the found plan is (`settleChain_kept`, in `Metatheory/Search/CertifyData.lean`). -/
 @[expose] def settleChain (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (next : Supply)
     (ctx : Ctx Sig) (p : FoundPlan Sig) : Plan Sig :=
@@ -2497,4 +2497,4 @@ occurrence of a name.  Otherwise the node stays a step, and its cases are checke
     Nat → Ctx Sig → Memo Sig → Outline Sig
   | fuel, ctx, memo => (outlineB registry D none fuel ctx memo).1
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Engine.Refutation.Search

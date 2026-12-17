@@ -17,7 +17,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Frontend.MinimalPSKSmoke
 
-open Tamalean.Core Tamalean.Core.Frontend Tamalean.Examples.Minimal
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Frontend Tamalean.Examples.Minimal
 open Tamalean.Examples.Minimal.MinimalPSK
 
 -- ============================================================================

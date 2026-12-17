@@ -1,13 +1,13 @@
 module
 
-public import Tamalean.Core
-public import Tamalean.Theories.Multiset
+public import Tamalean.Metatheory
+public import Tamalean.Metatheory.Theories.Multiset
 public import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Core
-meta import Tamalean.Theories.Multiset
+meta import Tamalean.Metatheory
+meta import Tamalean.Metatheory.Theories.Multiset
 meta import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # The union deconstruction gap, closed: Tamarin's attack on `secret_s`, kernel-checked
@@ -55,7 +55,7 @@ What is checked here:
   rule, as a pinned listing;
 * that the one rule takes every non-empty proper sub-multiset out of a union, as Tamarin's rule
   does modulo AC: the six of a three-element union, by evaluation, and the general statement
-  (`Tamalean.Theories.Multiset.kdUnionStep_submultiset`) at this model's equations;
+  (`Tamalean.Metatheory.Theories.Multiset.kdUnionStep_submultiset`) at this model's equations;
 * the attack, by hand and by `certify`, whose chain step at the union takes one element out, as
   Tamarin's does;
 * what a multiset model declares besides: its redundancy criteria, pairing, the merges and union
@@ -79,7 +79,7 @@ tamarin_theory_file "../Spthy/spthy/union_gap.spthy"
 
 namespace UnionGap
 
-open Tamalean.Core Tamalean.Core.Refutation.Interactive
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Refutation.Interactive
 
 /-! ## The attacker's rules -/
 
@@ -252,7 +252,7 @@ example {l xs ys : List Term} (hxs : xs ≠ []) (hys : ys ≠ []) (hperm : l.Per
         (AC.comb Fun.mun ys)).premise = {GFact.KD (N (AC.comb Fun.mun l))} ∧
       (AttackerRules.kdUnionStep registry Fun.mun rfl rfl (AC.comb Fun.mun xs)
         (AC.comb Fun.mun ys)).conclusion = {GFact.KD (N (AC.comb Fun.mun xs))} :=
-  Tamalean.Theories.Multiset.kdUnionStep_submultiset unionEquations hxs hys hperm
+  Tamalean.Metatheory.Theories.Multiset.kdUnionStep_submultiset unionEquations hxs hys hperm
 
 end Splits
 
@@ -382,7 +382,7 @@ example : KnowledgeInvariant.ProtocolSplit registry axioms [R] [] unionSymbols :
 
 `ExposureCover` derives where an honest name can reach the attacker, from the rules and two laws
 of the carrier, which the multiset theory's package states for it with any destructor equations
-(`Tamalean.Theories.Multiset.exposureLaw_withDestructors`, `unionExposure`).  It follows a name
+(`Tamalean.Metatheory.Theories.Multiset.exposureLaw_withDestructors`, `unionExposure`).  It follows a name
 from a rule's conclusion back into a premise through argument-wise heads and, for the union
 symbols it is given, through a union (`Exposure.strictSites`): what a sub-multiset exposes, the
 multiset exposes.  With the model's union symbol the `x` that `d_mun` concludes is a site of its
@@ -402,11 +402,11 @@ example : (unionOpen Fun.mun 0 2, unionOpen Fun.mun 1 2, unionOpen Fun.pair 0 2,
 /-- The carrier's two laws: normalizing never invents exposure, and a union exposes what a part
 of it exposes. -/
 example : Exposure.ExposureLaw registry.theory unionOpen :=
-  Tamalean.Theories.Multiset.exposureLaw_withDestructors (Sig := protocolSig) Fun.mun
+  Tamalean.Metatheory.Theories.Multiset.exposureLaw_withDestructors (Sig := protocolSig) Fun.mun
     destructors _ _
 
 example : Exposure.UnionExposure registry.theory unionOpen unionSymbols :=
-  Tamalean.Theories.Multiset.unionExposure registryUnionElements.carrier destructors
+  Tamalean.Metatheory.Theories.Multiset.unionExposure registryUnionElements.carrier destructors
 
 /-- `x ++ y`, the pattern of the premise of `d_mun`. -/
 private def unionPattern : protocolSig.GTermPattern :=
@@ -472,25 +472,27 @@ info: 'Tamalean.Test.Attacker.UnionGap.secret_s_false' depends on axioms: [prope
 #print axioms secret_s_false
 
 /--
-info: 'Tamalean.Core.AttackerRules.kdUnionStep_instance' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.AttackerRules.kdUnionStep_instance' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms AttackerRules.kdUnionStep_instance
 
 /--
-info: 'Tamalean.Core.AttackerRules.kdUnionStep_transition' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.AttackerRules.kdUnionStep_transition' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms AttackerRules.kdUnionStep_transition
 
 /--
-info: 'Tamalean.Theories.Multiset.kdUnionStep_submultiset' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Theories.Multiset.kdUnionStep_submultiset' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Theories.Multiset.kdUnionStep_submultiset
+#print axioms Tamalean.Metatheory.Theories.Multiset.kdUnionStep_submultiset
 
 /--
-info: 'Tamalean.Core.KnowledgeInvariant.knowledge_induction' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.KnowledgeInvariant.knowledge_induction' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms KnowledgeInvariant.knowledge_induction
@@ -503,7 +505,7 @@ A multiset model with a ground equation (`signing`'s `verify(sign(m, k), m, pk(k
 the union deconstruction, splits a logged pair, and a logged union, eagerly, and has the exposure
 analysis's source. -/
 
-open Tamalean.Core.Frontend in
+open Tamalean.Engine.Frontend in
 tamarin_theory UnionGround
 builtins: multiset, signing
 rule S:
@@ -514,7 +516,7 @@ end
 
 namespace UnionGround
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 example : registry.names =
     ["fr", "coerce", "pub", "gen_fresh", "isend", "irecv", "ku_mun", "ku_sign",

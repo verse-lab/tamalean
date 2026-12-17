@@ -8,10 +8,10 @@ meta import Tamalean.Examples.Xor.Model
 meta import Tamalean.Test.Reuse.LemmasXor
 meta import Tamalean.Test.Redundancy.NormalConstruction
 meta import Tamalean.Test.Tactics.GrindLeaves
-import Tamalean.Theories.Xor.LeafAttr
-import Tamalean.Theories
-meta import Tamalean.Theories.Xor.LeafAttr
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories.Xor.LeafAttr
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories.Xor.LeafAttr
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # xor: leaves in Lean's context
@@ -33,7 +33,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Tactics.GrindLeavesXor
 
-open Tamalean.Core Tamalean.Core.Refutation.Leaf Tamalean.Theories.Xor
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation.Leaf
+  Tamalean.Engine.Refutation.Leaf Tamalean.Metatheory.Theories.Xor Tamalean.Engine.Theories.Xor
 open Tamalean.Examples.Xor.LAK06
 
 set_option linter.unusedVariables false
@@ -93,7 +94,7 @@ theorem nilpotence (nv : protocolSig.TermValuation) (hnv : ∀ x, N (nv x) = nv 
     (hassoc : Std.Associative (opN registry.theory Fun.xor))
     (hcomm : Std.Commutative (opN registry.theory Fun.xor))
     (h : ¬ N (.func Fun.xor [N (.func Fun.xor [nv ⟨1⟩, nv ⟨2⟩]), nv ⟨2⟩]) = nv ⟨1⟩) : False := by
-  fail_if_success grind only [tamalean_leaf, tamalean_ac, -Tamalean.Theories.Xor.xor_xpoly]
+  fail_if_success grind only [tamalean_leaf, tamalean_ac, -Tamalean.Metatheory.Theories.Xor.xor_xpoly]
   grind only [tamalean_leaf, tamalean_xor, tamalean_ac]
 
 /-- `a ⊕ zero` and `a` are one sum, by the unit. -/

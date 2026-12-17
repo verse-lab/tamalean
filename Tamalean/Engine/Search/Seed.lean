@@ -11,7 +11,7 @@ by reflection (`reflectSeed`, in `RefutationTactic.lean`): it unfolds the interp
 with `simp`, introduces the lemma's universal prefix and its antecedent, and reads the propositions
 it gets back into formulas.  `seedOf φ` computes the same context from the formula `φ` alone, so
 that the statements about `certify` can start from the lemma and not from an arbitrary context
-(`Tamalean/Core/Search/SeedSound.lean` proves that a trace realizes `seedOf φ` exactly when it
+(`Tamalean/Metatheory/Search/SeedSound.lean` proves that a trace realizes `seedOf φ` exactly when it
 violates `φ`).
 
 `seedOf` follows the reflection step by step:
@@ -44,9 +44,9 @@ formula.  The reflection fails on such a goal, so `certify` never uses that seed
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Seed
+namespace Tamalean.Engine.Refutation.Seed
 
-open Tamalean.Core Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -326,4 +326,4 @@ def certifySeed {registry : GRuleRegistry Sig} [RegistryCarrier registry] (φ : 
     (lemmas : List (ReusableLemma registry)) : Ctx Sig :=
   seedLemmas lemmas (seedOf φ)
 
-end Tamalean.Core.Refutation.Seed
+end Tamalean.Engine.Refutation.Seed

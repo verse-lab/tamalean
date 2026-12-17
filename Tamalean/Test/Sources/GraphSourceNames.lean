@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Test.Sources.SourceCases
 public import Tamalean.Examples.DH.Types
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Test.Sources.SourceCases
 meta import Tamalean.Examples.DH.Types
 
@@ -36,7 +36,8 @@ Each by the kernel:
 
 @[expose] public section
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 open Tamalean.Spec
 
 namespace Tamalean.Test.Sources.GraphSourceNames

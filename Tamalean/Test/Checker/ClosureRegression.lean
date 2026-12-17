@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
-public import Tamalean.Core.Proof.Checker.SyntacticCloserSound
+public import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
+public import Tamalean.Metatheory.Proof.Checker.SyntacticCloserSound
 public import Tamalean.Engine.Search.LeafHints
-import Tamalean.Core
+import Tamalean.Metatheory
 
 /-!
 # Regression: why two closer disjuncts are gated by `freshSafe`
@@ -46,7 +46,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Checker.ClosureRegression
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Core.Normalization
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 /-- Two symbols: a constructor and its destructor. -/
 inductive Fun | sign | extract

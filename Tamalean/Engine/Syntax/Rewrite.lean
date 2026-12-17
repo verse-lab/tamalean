@@ -31,13 +31,13 @@ actions and conclusions of every protocol rule (`GProtocolRule.constructorOnly`,
 check where the frontend sets the registry's flag; rule validity admits them, as Tamarin does) and
 of the default attacker's rules.  A lemma is
 stated modulo the equations, over traces whose terms are equivalence classes
-(`Core/ModuloE/QuotientSemantics.lean`).  The proofs run over traces whose steps record their
-rule's instance in normal form (`GStep`, `Core/Normalized/Semantics.lean`), and in a registry
+(`Metatheory/ModuloE/QuotientSemantics.lean`).  The proofs run over traces whose steps record their
+rule's instance in normal form (`GStep`, `Metatheory/Normalized/Semantics.lean`), and in a registry
 whose every rule is constructor-only (`GRuleRegistry.constructorOnlyB`) a "stuck" term such as
 `fst(x)` for a non-pair `x` never occurs in such a trace.  The textbook attacker, against which
 lemmas are stated (`GRuleRegistry.textbook`, in the proof library), applies every function symbol,
 destructors included, and can build stuck terms; the bridge between the two attackers is
-`Core/Textbook/Layers.lean`.
+`Metatheory/Textbook/Layers.lean`.
 
 This is *not* a restriction on matching constructor structure: "accept only
 messages encrypted with the right key" is written as a constructor pattern in
@@ -56,7 +56,7 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 /-- One supported convergent rewrite rule `head(args) → rhs`.
 
@@ -118,4 +118,4 @@ structure GLawfulRewriteRule (TSig : GTermSignature) [Destructors TSig] where
   rule : GRewriteRule TSig
   valid : rule.valid = true := by rfl
 
-end Tamalean.Core
+end Tamalean.Engine

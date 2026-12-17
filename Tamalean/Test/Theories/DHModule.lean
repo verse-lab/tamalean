@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Theories.DHModule
+public import Tamalean.Metatheory.Theories.DHModule
 
 /-!
 # The module: identities and non-identities, checked by the kernel
@@ -17,9 +17,11 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Theories.DHModule
 
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Theories.DHModule
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization Tamalean.Metatheory.Theories.DHModule
+  Tamalean.Engine.Theories.DHModule
 open Tamalean.Spec.Theories.DHModule
-open Tamalean.Theories.DHRing (dhrNorm)
+open Tamalean.Engine.Theories.DHRing (dhrNorm)
 
 /-- The eight symbols, and a hash. -/
 inductive Fn where

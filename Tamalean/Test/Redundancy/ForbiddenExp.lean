@@ -1,11 +1,11 @@
 module
 
-public import Tamalean.Theories.DHGroup.ForbiddenExp
+public import Tamalean.Metatheory.Theories.DHGroup.ForbiddenExp
 public import Tamalean.Examples.DH.Model
-meta import Tamalean.Theories.DHGroup.ForbiddenExp
+meta import Tamalean.Metatheory.Theories.DHGroup.ForbiddenExp
 meta import Tamalean.Examples.DH.Model
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Forbidden exponentiation, end to end
@@ -29,7 +29,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Redundancy.ForbiddenExp
 
-open Tamalean.Core Tamalean.Core.Frontend Tamalean.Theories.DHGroup
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Frontend
+  Tamalean.Metatheory.Theories.DHGroup Tamalean.Engine.Theories.DHGroup
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
 def vals {S : GProtocolSignature} [Destructors S.toGTermSignature] (ts : List S.GTerm) : S.TermValuation :=
@@ -138,15 +139,15 @@ end Reveal
 
 -- Lean's axioms only.
 run_meta do
-  for thm in [``Tamalean.Core.DeductionOrder.forbiddenStep,
-      ``Tamalean.Core.DeductionOrder.SplitClosure.eliminate_noForbidden,
-      ``Tamalean.Core.DeductionOrder.Requirements.eliminate_noForbidden,
-      ``Tamalean.Core.Builtin.criteria, ``Tamalean.Core.Builtin.nonRedundant_iff,
-      ``Tamalean.Core.Builtin.evidence_sound,
-      ``Tamalean.Theories.DHGroup.DeductionRequirements.orderClosure,
-      ``Tamalean.Theories.DHGroup.DeductionRequirements.forbiddenExpPattern,
-      ``Tamalean.Theories.DHGroup.DeductionRequirements.order,
-      ``Tamalean.Core.Refutation.Checker.patternAtoms_cover,
+  for thm in [``Tamalean.Metatheory.DeductionOrder.forbiddenStep,
+      ``Tamalean.Metatheory.DeductionOrder.SplitClosure.eliminate_noForbidden,
+      ``Tamalean.Metatheory.DeductionOrder.Requirements.eliminate_noForbidden,
+      ``Tamalean.Metatheory.Builtin.criteria, ``Tamalean.Metatheory.Builtin.nonRedundant_iff,
+      ``Tamalean.Metatheory.Builtin.evidence_sound,
+      ``Tamalean.Metatheory.Theories.DHGroup.DeductionRequirements.orderClosure,
+      ``Tamalean.Metatheory.Theories.DHGroup.DeductionRequirements.forbiddenExpPattern,
+      ``Tamalean.Metatheory.Theories.DHGroup.DeductionRequirements.order,
+      ``Tamalean.Metatheory.Refutation.Checker.patternAtoms_cover,
       ``Reveal.eliminate_raised] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

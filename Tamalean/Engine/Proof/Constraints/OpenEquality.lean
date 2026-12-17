@@ -51,9 +51,9 @@ The proofs about these definitions are in `OpenEqualitySound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -366,4 +366,4 @@ def openContra (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : 
     let defs := ctxDefs registry.theory ctx
     openContraWith registry.theory defs (defs.length + 1) (sameSlot ctx) obs univ negs neqs
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

@@ -27,7 +27,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Engine.Tactics.ModelBridge
 
-open Lean Meta Elab Tactic Tamalean.Core.Refutation.Checker
+open Lean Meta Elab Tactic Tamalean.Engine.Refutation.Checker
 
 /-- A lemma of a model the frontend generated, read off a statement. -/
 structure ModelStatement where
@@ -47,9 +47,9 @@ the tactics read already (`PropertyStatement`'s, and those of the exists-trace a
 lemmas), which are no lemma of a model. -/
 private def stopHeads : List Name :=
   [``Not, `Tamalean.Spec.Model.Holds, `Tamalean.Spec.Model.Sat,
-    `Tamalean.Core.ModuloTheory.Holds, `Tamalean.Core.ModuloTheory.Sat,
-    `Tamalean.Core.ModuloTheory.HoldsUnder, `Tamalean.Core.ModuloTheory.SatUnder,
-    `Tamalean.Core.ModuloTheory.HoldsNonRedundant, `Tamalean.Spec.TraceFormula.HoldsE,
+    `Tamalean.Engine.ModuloTheory.Holds, `Tamalean.Engine.ModuloTheory.Sat,
+    `Tamalean.Engine.ModuloTheory.HoldsUnder, `Tamalean.Engine.ModuloTheory.SatUnder,
+    `Tamalean.Engine.ModuloTheory.HoldsNonRedundant, `Tamalean.Spec.TraceFormula.HoldsE,
     `Tamalean.Spec.TraceFormula.SatE, `Tamalean.Spec.TraceFormula.Holds,
     `Tamalean.Spec.TraceFormula.HoldsNonRedundant]
 

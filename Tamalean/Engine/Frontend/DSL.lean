@@ -34,7 +34,7 @@ states a lemma.  The tactics take it through the model's bridge (`NAME.model_hol
   publications: one knowledge fact `K`, and rules that receive and send messages, know public
   names and the fresh names drawn, apply any function symbol to known messages, destructors
   included, and take a union apart (`registry.textbook`, the registry's protocol rules after these
-  rules, `Tamalean/Core/Textbook/Registry.lean`).
+  rules, `Tamalean/Metatheory/Textbook/Registry.lean`).
 * **Modulo the equations**: the semantics quantifies over `E`-classes of traces
   (`QuotientSemantics.lean`); no normalizer occurs anywhere in it, so what the theorem says does
   not depend on how the theory is decided.  It needs a `ModuloTheory registry` instance, which
@@ -99,7 +99,7 @@ public meta section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 open Lean
 
@@ -577,4 +577,4 @@ expected type, `TraceFormula Sig`. -/
     return e
   | _ => throwUnsupportedSyntax
 
-end Tamalean.Core
+end Tamalean.Engine

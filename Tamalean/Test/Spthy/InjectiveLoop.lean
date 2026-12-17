@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
@@ -38,7 +38,8 @@ tamarin_theory_file "spthy/injective_loop.spthy"
 
 namespace InjectiveLoop
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Search
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
 
 -- `St` is the registry's one injective fact, by Tamarin's check
 #guard (injectiveFactSyms registry).length == 1

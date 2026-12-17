@@ -10,16 +10,16 @@ The tests of normal deduction at xor (`normalApp`, `admits`, `deduction`) and th
 patterns its forbidden patterns read (`AtomShape`, `atomShape`, `unadmitted`, `cancels`,
 `cancelsTo`).  The search runs them at every node; they are here, in the precompiled engine, so
 that it runs them compiled.  What they say, and the criteria built from them, are in
-`Theories/Xor/Deduction.lean` and `DeductionPatterns.lean`.
+`Metatheory/Theories/Xor/Deduction.lean` and `DeductionPatterns.lean`.
 -/
 
 @[expose] public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Theories.Xor
+namespace Tamalean.Engine.Theories.Xor
 
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
+open Tamalean.Engine Tamalean.Engine.Sorted Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature} [Destructors TSig]
   {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
@@ -157,4 +157,4 @@ theory's layer, and the pattern's instances are not. -/
 
 end Shapes
 
-end Tamalean.Theories.Xor
+end Tamalean.Engine.Theories.Xor

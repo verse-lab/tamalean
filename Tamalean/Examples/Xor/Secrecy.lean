@@ -2,16 +2,16 @@ module
 
 public import Tamalean.Examples.Xor.ExposureLaw
 public import Tamalean.Examples.Xor.Properties
-public import Tamalean.Core.Proof.Invariants.KnowledgeAtom
+public import Tamalean.Metatheory.Proof.Invariants.KnowledgeAtom
 public import Tamalean.Engine.Tactics.RefutationInteractive
-public import Tamalean.Theories.Xor.Atoms
+public import Tamalean.Metatheory.Theories.Xor.Atoms
 meta import Tamalean.Examples.Xor.ExposureLaw
 meta import Tamalean.Examples.Xor.Properties
-meta import Tamalean.Core.Proof.Invariants.KnowledgeAtom
+meta import Tamalean.Metatheory.Proof.Invariants.KnowledgeAtom
 meta import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Theories.Xor.Atoms
-import Tamalean.Theories
-meta import Tamalean.Theories
+meta import Tamalean.Metatheory.Theories.Xor.Atoms
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # LAK06: `helpingSecrecy`
@@ -22,7 +22,7 @@ meta import Tamalean.Theories
 
 `~k` occurs in honest outputs only under `h`: in `h(r0 ⊕ ~r1 ⊕ ~k)` and in
 `h(h(~r0 ⊕ r1 ⊕ ~k) ⊕ ~k ⊕ ~r0)`.  So the invariant cannot be "`~k` is not a subterm" (false:
-the outputs are public).  It is **exposure** (`Tamalean.Core.Exposure`): `~n` is exposed in `T`
+the outputs are public).  It is **exposure** (`Tamalean.Engine.Exposure`): `~n` is exposed in `T`
 when it is reachable from the root of `T` through open positions, here both arguments of
 `xor` and of `pair`, but not the argument of `h` (`ExposureLaw.xorOpen`).  The exposure
 analysis of the model's rules finds no output through which `~k` can reach the attacker
@@ -38,8 +38,9 @@ analysis of the model's rules finds no output through which `~k` can reach the a
 
 @[expose] public section
 
-open Tamalean.Core Tamalean.Core.KnowledgeInvariant Tamalean.Core.Normalization
-open Tamalean.Theories.Xor (xorLayer)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.KnowledgeInvariant
+  Tamalean.Engine.KnowledgeInvariant Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Metatheory.Theories.Xor (xorLayer)
 open Tamalean.Spec
 
 namespace Tamalean.Examples.Xor.LAK06
@@ -60,7 +61,7 @@ theorem Exposed.fresh {n : Nat} : Exposed n (.fresh n) := by
 
 /-- A summand of a term exposing `~n` exposes it in the term: the xor layer is open. -/
 theorem exposed_of_mem_xflat {n : Nat} {t e : Term}
-    (he : e ∈ Tamalean.Theories.Xor.xflat Fun.xor Fun.zero t) (hexp : Exposed n e) :
+    (he : e ∈ Tamalean.Engine.Theories.Xor.xflat Fun.xor Fun.zero t) (hexp : Exposed n e) :
     Exposed n t := by
   have hopn : ∀ f, xorL f = true → ∀ i k, ExposureLaw.xorOpen f i k = true :=
     fun f hf i k => by
@@ -68,7 +69,7 @@ theorem exposed_of_mem_xflat {n : Nat} {t e : Term}
       simp [ExposureLaw.xorOpen, Exposure.theoryOpen, hf]
   obtain ⟨w, hw, hew⟩ := (Exposure.exposes_iff_layerAtoms hopn e).mp hexp
   exact (Exposure.exposes_iff_layerAtoms hopn t).mpr
-    ⟨w, Tamalean.Theories.Xor.mem_xorAtoms_of_mem_xflat (TSig := protocolSig.toGTermSignature)
+    ⟨w, Tamalean.Metatheory.Theories.Xor.mem_xorAtoms_of_mem_xflat (TSig := protocolSig.toGTermSignature)
       Fun.xor Fun.zero he hw, hew⟩
 
 /-! ## `setup` steps -/

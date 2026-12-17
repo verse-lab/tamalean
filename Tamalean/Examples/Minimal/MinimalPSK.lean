@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core
-meta import Tamalean.Core
+public import Tamalean.Metatheory
+meta import Tamalean.Metatheory
 
 /-!
 # MinimalPSK, written in the Tamarin frontend
@@ -49,7 +49,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Examples.Minimal
 
-open Tamalean.Core.Frontend
+open Tamalean.Engine.Frontend
 
 tamarin_theory MinimalPSK
 
@@ -105,7 +105,7 @@ end
 
 namespace MinimalPSK
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 /-- Protocol terms. -/
 abbrev Term : Type := protocolSig.GTerm

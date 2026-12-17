@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Engine.Tactics.LeafAutomation
 public import Tamalean.Examples.Minimal.ExampleTraces
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Tactics.LeafAutomation
 meta import Tamalean.Examples.Minimal.ExampleTraces
 
@@ -39,7 +39,9 @@ by hand.  What is checked, each by the kernel:
 
 @[expose] public section
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker Tamalean.Core.Witness
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
 open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
 open Tamalean.Examples.Minimal.Pattern Tamalean.Examples.Minimal.ExampleTraces.HappyPath
 open Tamalean.Spec
@@ -79,7 +81,7 @@ attacker's `coerce` of the first message (step 9). -/
 def r : Realization S :=
   { terms := [(⟨0⟩, .fresh 0), (⟨1⟩, .fresh 3), (⟨2⟩, .fresh 1)]
     times := [(⟨0⟩, 1), (⟨1⟩, 7), (⟨2⟩, 8), (⟨3⟩, 9), (⟨4⟩, 10), (⟨5⟩, 40)]
-    providers := Tamalean.Core.Refutation.SolvedForm.readProviders registry happyRun [] }
+    providers := Tamalean.Engine.Refutation.SolvedForm.readProviders registry happyRun [] }
 
 abbrev holds (c : Constraint S) : Bool := c.holdsB registry happyRun r.tv r.iv r.π
 
@@ -249,25 +251,25 @@ example (dt : GDetailedTrace S) : CtxRealized registry dt [.node ⟨0⟩ registe
 /-! ## Axioms -/
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.node_fact' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Checker.node_fact' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms node_fact
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.node_unique' depends on axioms: [propext, Classical.choice]
+info: 'Tamalean.Metatheory.Refutation.Checker.node_unique' depends on axioms: [propext, Classical.choice]
 -/
 #guard_msgs in
 #print axioms node_unique
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.nodeEq_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Checker.nodeEq_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms nodeEq_sound
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.Ctx.expand_holds' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Engine.Refutation.Checker.Ctx.expand_holds' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Ctx.expand_holds

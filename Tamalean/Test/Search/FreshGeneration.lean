@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
@@ -44,7 +44,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Search.FreshGeneration
 
-open Tamalean.Core.Frontend
+open Tamalean.Engine.Frontend
 
 tamarin_theory GenOnce
 rule Use:
@@ -55,8 +55,9 @@ end
 
 namespace GenOnce
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
 
 /-! ## Lemmas that observe the built-in `Fresh` -/
 
@@ -197,19 +198,19 @@ info: 'Tamalean.Test.Search.FreshGeneration.GenOnce.generated_once' depends on a
 #print axioms generated_once
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.freshPairs_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Checker.freshPairs_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms freshPairs_sound
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.freshUnique_extends' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Checker.freshUnique_extends' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms freshUnique_extends
 
 /--
-info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_generated' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.acceptedMoves_ne_nil_of_generated' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/

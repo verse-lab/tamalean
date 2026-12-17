@@ -1,11 +1,11 @@
 module
 
-public import Tamalean.Core
-public import Tamalean.Theories
+public import Tamalean.Metatheory
+public import Tamalean.Metatheory.Theories
 public import Tamalean.Engine.Tactics.RefutationInteractive
 public import Tamalean.Engine.Tactics.SourceTables
-meta import Tamalean.Core
-meta import Tamalean.Theories
+meta import Tamalean.Metatheory
+meta import Tamalean.Metatheory.Theories
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Engine.Tactics.SourceTables
 
@@ -44,7 +44,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Checker.ImpossibleChain
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 mutual
 /-- The reflected closers a plan's leaves name, in the plan's order. -/
@@ -141,7 +142,7 @@ end
 
 namespace DH
 
-open ChainDH Tamalean.Theories.DHGroup
+open ChainDH Tamalean.Metatheory.Theories.DHGroup Tamalean.Engine.Theories.DHGroup
 
 abbrev S := protocolSig
 abbrev P := S.GTermPattern
@@ -206,16 +207,20 @@ example : ChainXor.registryDeductionOrder.chains.isSome = false ∧
 /-! ## Axioms -/
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.impossibleChain_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Checker.impossibleChain_sound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms impossibleChain_sound
 
 /--
-info: 'Tamalean.Theories.DHGroup.DeductionRequirements.chainLaw' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Theories.DHGroup.DeductionRequirements.chainLaw' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Theories.DHGroup.DeductionRequirements.chainLaw
+#print axioms Tamalean.Metatheory.Theories.DHGroup.DeductionRequirements.chainLaw
 
 /--
 info: 'Tamalean.Test.Checker.ImpossibleChain.Free.no_h' depends on axioms: [propext, Classical.choice, Quot.sound]

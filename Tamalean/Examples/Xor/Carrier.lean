@@ -1,13 +1,13 @@
 module
 
 public import Tamalean.Examples.Xor.Model
-public import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
-public import Tamalean.Core.Proof.Invariants.FreshOrigin
+public import Tamalean.Metatheory.Proof.Invariants.KnowledgeInvariantSound
+public import Tamalean.Metatheory.Proof.Invariants.FreshOrigin
 meta import Tamalean.Examples.Xor.Model
-meta import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
-meta import Tamalean.Core.Proof.Invariants.FreshOrigin
-import Tamalean.Theories
-meta import Tamalean.Theories
+meta import Tamalean.Metatheory.Proof.Invariants.KnowledgeInvariantSound
+meta import Tamalean.Metatheory.Proof.Invariants.FreshOrigin
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # LAK06: the registry and its carrier
@@ -34,7 +34,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Examples.Xor.LAK06
 
-open Tamalean.Core Tamalean.Core.KnowledgeInvariant Tamalean.Core.Normalization
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.KnowledgeInvariant
+  Tamalean.Engine.KnowledgeInvariant Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 
 /-! ## The registry is standard -/
 
@@ -54,11 +55,11 @@ abbrev nrm : Term → Term := registry.theory.normTerm
 
 /-- The base theory: Tamarin's xor, before the model's destructors are layered on. -/
 abbrev xorR : RTheory protocolSig.toGTermSignature :=
-  Tamalean.Theories.Xor.rtheory Fun.xor Fun.zero
+  Tamalean.Metatheory.Theories.Xor.rtheory Fun.xor Fun.zero
 
 theorem xor_disjoint : destructors.DisjointFrom xorR := ⟨by decide, by decide, by decide⟩
 
-theorem xorR_composable : xorR.Composable := _root_.Tamalean.Theories.Xor.rtheory_composable _ _
+theorem xorR_composable : xorR.Composable := _root_.Tamalean.Metatheory.Theories.Xor.rtheory_composable _ _
 
 /-- The attacker's theory-deconstruction rules sit at symbols of the xor theory. -/
 theorem builtin_theory {f : Fun} (hf : f ∈ builtinSymbols) : xorR.isOpaque f = false := by

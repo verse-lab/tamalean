@@ -1,13 +1,13 @@
 module
 
-public import Tamalean.Core
-public import Tamalean.Theories.DHGroup
+public import Tamalean.Metatheory
+public import Tamalean.Metatheory.Theories.DHGroup
 public import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Core
-meta import Tamalean.Theories.DHGroup
+meta import Tamalean.Metatheory
+meta import Tamalean.Metatheory.Theories.DHGroup
 meta import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # The table's `exp` entry at a named product
@@ -44,7 +44,8 @@ key and one shared key, by the kernel:
 
 @[expose] public section
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 open Tamalean.Spec
 
 namespace Tamalean.Test.Sources.NormalFormAfterDefinitions
@@ -168,7 +169,7 @@ example : ((checkReductionFromG registry D (Supply.ofCtx named) named
 /-! ## The axioms -/
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.Constraint.foundAfterDefs_holds' depends on axioms: [propext,
+info: 'Tamalean.Engine.Refutation.Checker.Constraint.foundAfterDefs_holds' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -176,7 +177,9 @@ info: 'Tamalean.Core.Refutation.Checker.Constraint.foundAfterDefs_holds' depends
 #print axioms Constraint.foundAfterDefs_holds
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.SourceEntry.graphExtendsOn' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Engine.Refutation.Checker.SourceEntry.graphExtendsOn' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms SourceEntry.graphExtendsOn

@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
@@ -36,7 +36,7 @@ tamarin_theory_file "spthy/reuse_unrestricted.spthy"
 
 namespace ReuseUnrestricted
 
-open Tamalean.Core Tamalean.Core.Refutation.Interactive
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Refutation.Interactive
 
 /-! The lists, as the reader emits them: `hide_lemma=loop_started`, `hide_lemma=ALL` and
 `[sources]` leave the helper out, and the `[sources]` helper is reused by the `[sources]` lemma

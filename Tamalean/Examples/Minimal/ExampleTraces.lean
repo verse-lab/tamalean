@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core.Normalized.Semantics
+public import Tamalean.Metatheory.Normalized.Semantics
 public import Tamalean.Examples.Minimal.Pattern
-meta import Tamalean.Core.Normalized.Semantics
+meta import Tamalean.Metatheory.Normalized.Semantics
 meta import Tamalean.Examples.Minimal.Pattern
 
 /-!
@@ -36,7 +36,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Examples.Minimal.ExampleTraces.HappyPath
 
-open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.Minimal.MinimalPSK
 
 def A : Term := .const "A"
 def B : Term := .const "B"

@@ -50,7 +50,7 @@ The proofs about these definitions are in `RedundancyPatternsSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
 /-- **A pattern's check in a box**: a value of a structure, not a function.  A module that reads
 the checks off patterns (`RedundancyCriteria.checkerData`, `ForbiddenPattern.any`) maps each to
@@ -69,11 +69,11 @@ structure PatternCheck (Sig : GProtocolSignature) where
 @[simp] theorem PatternCheck.runs_eq {Sig : GProtocolSignature} (cs : List (PatternCheck Sig)) :
     PatternCheck.runs cs = cs.map (·.run) := rfl
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
-open Refutation.Checker
+open Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -253,4 +253,4 @@ patterns. -/
 
 end ForbiddenPattern
 
-end Tamalean.Core
+end Tamalean.Engine

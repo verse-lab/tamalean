@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Engine.Tactics.SourceTables
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Tactics.SourceTables
 
 /-!
@@ -48,7 +48,8 @@ tamarin_theory_file "../Spthy/spthy/commitment_protocol.spthy"
 
 namespace commitment_example
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 theorem invariant_sources : Lemmas.invariant_sources := by
   certify by_induction 1000 with Lemmas.invariant_sources.reused ranked_by .induction

@@ -1,11 +1,11 @@
 module
 
-public import Tamalean.Core
-public import Tamalean.Theories.DHGroup
-meta import Tamalean.Core
-meta import Tamalean.Theories.DHGroup
-import Tamalean.Theories
-meta import Tamalean.Theories
+public import Tamalean.Metatheory
+public import Tamalean.Metatheory.Theories.DHGroup
+meta import Tamalean.Metatheory
+meta import Tamalean.Metatheory.Theories.DHGroup
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # A product in a lemma's conclusion: the model of tamarin-prover #1011 and tamarin-rs #61
@@ -46,7 +46,7 @@ tamarin_theory_file "../Spthy/spthy/mult_guard.spthy"
 
 namespace MultGuard
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 abbrev S := protocolSig
 

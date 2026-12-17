@@ -2,10 +2,10 @@ module
 
 public import Tamalean.Examples.Minimal.Properties
 public import Tamalean.Engine.Tactics.RefutationInteractive
-public import Tamalean.Core.Search.Completeness
+public import Tamalean.Metatheory.Search.Completeness
 meta import Tamalean.Examples.Minimal.Properties
 meta import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Core.Search.Completeness
+meta import Tamalean.Metatheory.Search.Completeness
 
 /-!
 # Leaves whose trace read off the graph is no trace
@@ -52,7 +52,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Search.ReadOffGaps
 
-open Tamalean.Core Tamalean.Core.Frontend
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Frontend
 
 tamarin_theory Recv
 functions: h/1
@@ -67,8 +67,11 @@ end
 
 end Tamalean.Test.Search.ReadOffGaps
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Refutation.SolvedForm Tamalean.Core.Witness
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness
 
 namespace Tamalean.Test.Search.ReadOffGaps
 

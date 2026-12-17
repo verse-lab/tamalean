@@ -1,15 +1,15 @@
 module
 
-public import Tamalean.Core
-public import Tamalean.Theories.DHGroup
+public import Tamalean.Metatheory
+public import Tamalean.Metatheory.Theories.DHGroup
 public import Tamalean.Engine.Tactics.RefutationInteractive
 public import Tamalean.Test.Tactics.GrindLeaves
-meta import Tamalean.Core
-meta import Tamalean.Theories.DHGroup
+meta import Tamalean.Metatheory
+meta import Tamalean.Metatheory.Theories.DHGroup
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Test.Tactics.GrindLeaves
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Equations between exponents with a product, solved modulo Diffie–Hellman
@@ -53,7 +53,7 @@ tamarin_theory_file "spthy/dh_exponent_product.spthy"
 
 namespace DHExponentProduct
 
-open Tamalean.Core Tamalean.Core.Refutation
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
 
 /-- **The model has normal deduction among its criteria**: the product of `Gen` sits under an
 exponent of its conclusion, which the multiplication restriction does not read.  Deconstruction

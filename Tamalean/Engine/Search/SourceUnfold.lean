@@ -136,10 +136,10 @@ public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Graph (Printer)
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Engine.Refutation.Graph (Printer)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -214,7 +214,7 @@ Tamarin), so over such a theory the chains of a table are those of the destructo
 source-table commands read it to decide whether a table is worth making
 (`Interactive.structuralOrGroundLayer`, the frontend's `emitSourceTables`); no certificate reads
 it. -/
-@[expose] def _root_.Tamalean.Core.GTheory.structuralOrGroundLayerB (T : GTheory Sig) : Bool :=
+@[expose] def _root_.Tamalean.Engine.GTheory.structuralOrGroundLayerB (T : GTheory Sig) : Bool :=
   T.constructorStructural || Sig.toGTermSignature.funSymbols.all fun f =>
     let n := Sig.toGTermSignature.funArity f
     Sig.toGTermSignature.isDestructor f || n == 0 || T.argwise f
@@ -995,4 +995,4 @@ precomputed source by the model's sources lemmas. -/
     Except String (List EntryData) :=
   unfoldSeededData registry D (tableGoals registry.theory D) lemmas fuel depth
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Engine.Refutation.Search

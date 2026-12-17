@@ -35,9 +35,9 @@ constraint does not (`ConstraintNormalSound.lean`).
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -76,7 +76,7 @@ def _root_.Tamalean.Spec.GActionPattern.normFree (T : GTheory Sig)
 subterms that mention no variable of `bound` in normal form (`GTermPattern.normFree`).  A term
 that mentions none is so in normal form (`normNodeTerm`); in one that mentions one, the variable
 stays where it is, so a guard keeps it. -/
-def _root_.Tamalean.Core.FormulaAtom.toNormal (T : GTheory Sig) (bound : List TermMetaId) :
+def _root_.Tamalean.Engine.FormulaAtom.toNormal (T : GTheory Sig) (bound : List TermMetaId) :
     FormulaAtom Sig → FormulaAtom Sig
   | .action A i => .action (A.normFree T bound) i
   | .mEq l r => .mEq (l.normFree T bound) (r.normFree T bound)
@@ -86,7 +86,7 @@ def _root_.Tamalean.Core.FormulaAtom.toNormal (T : GTheory Sig) (bound : List Te
 /-- **A formula in normal form**: every atom in normal form, but for the variables bound in scope
 (`bound`, extended at each message binder), which stay where they are, with the largest subterms
 that mention none in normal form (`FormulaAtom.toNormal`). -/
-def _root_.Tamalean.Core.NNFFormula.toNormal (T : GTheory Sig) (bound : List TermMetaId) :
+def _root_.Tamalean.Engine.NNFFormula.toNormal (T : GTheory Sig) (bound : List TermMetaId) :
     NNFFormula Sig → NNFFormula Sig
   | .tt => .tt
   | .ff => .ff
@@ -136,7 +136,7 @@ def _root_.Tamalean.Spec.GActionPattern.argwiseOnly (T : GTheory Sig) :
   | .ProtoAction _ args => evalNormalList T args
 
 /-- `evalNormal` of every term of the formula's atoms. -/
-def _root_.Tamalean.Core.NNFFormula.argwiseOnly (T : GTheory Sig) : NNFFormula Sig → Bool
+def _root_.Tamalean.Engine.NNFFormula.argwiseOnly (T : GTheory Sig) : NNFFormula Sig → Bool
   | .atom _ (.action A _) => A.argwiseOnly T
   | .atom _ (.mEq l r) => evalNormal T l && evalNormal T r
   | .and l r | .or l r => l.argwiseOnly T && r.argwiseOnly T
@@ -186,7 +186,7 @@ checker writes what a case adds (`Supply.case`) and what a substitution rewrites
 def Ctx.containsNormal (T : GTheory Sig) (ctx : Ctx Sig) (c : Constraint Sig) : Bool :=
   ctx.contains c || ctx.contains (c.toNormal T)
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker
 
 -- Dot notation on a pattern whose type reads as the general one (a constructor
 -- applied, a match) finds these definitions there too.

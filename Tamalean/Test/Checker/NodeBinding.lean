@@ -1,17 +1,17 @@
 module
 
 public import Tamalean.Examples.Minimal.MinimalPSK
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Engine.Search.RefutationSearch
 public import Tamalean.Examples.Minimal.Pattern
 public import Tamalean.Examples.DH.Model
 meta import Tamalean.Examples.Minimal.MinimalPSK
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Search.RefutationSearch
 meta import Tamalean.Examples.Minimal.Pattern
 meta import Tamalean.Examples.DH.Model
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Unifying a new node with its goal
@@ -49,7 +49,8 @@ which are evaluated:
 
 public section
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
 open Tamalean.Examples.Minimal.Pattern
 open Tamalean.Spec

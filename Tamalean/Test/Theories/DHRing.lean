@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Theories.DHRing
+public import Tamalean.Metatheory.Theories.DHRing
 
 /-!
 # Exponentiation over the exponent ring: identities and non-identities, checked by the kernel
@@ -17,7 +17,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Theories.DHRing
 
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Theories.DHRing
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization Tamalean.Metatheory.Theories.DHRing Tamalean.Engine.Theories.DHRing
 open Tamalean.Spec.Theories.DHModule.DHRing
 
 /-- The seven symbols, and a hash. -/

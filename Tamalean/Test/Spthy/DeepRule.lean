@@ -1,11 +1,11 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Engine.Tactics.RefutationInteractive
-public import Tamalean.Theories
-meta import Tamalean.Core
+public import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # A rule with deeply nested messages
@@ -30,7 +30,7 @@ tamarin_theory_file "spthy/arpki_reg_ver_a2.spthy"
 
 namespace ARPKIRegVerA2
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 /-- The rule is read, and its lawful form is the rule as written. -/
 example : Reg_Ver_A2.rule = Reg_Ver_A2Rule := rfl

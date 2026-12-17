@@ -158,9 +158,9 @@ keys are those of Tamarin's `s`, as above.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation
+namespace Tamalean.Engine.Refutation
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.Search
+open Tamalean.Engine Tamalean.Engine.Refutation.Checker Tamalean.Engine.Refutation.Search
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -572,7 +572,7 @@ first line whose pattern matches it, none where no line does; for every other le
 
 end TamarinRanking
 
-open TamarinRanking in
+open Tamalean.Engine.Refutation.TamarinRanking in
 /-- **Tamarin's smart ranking** (`--heuristic=s`, its default): each move keyed by whether its
 goal is open to Tamarin, and by the usefulness, the last-ness, the class and the age of the goal
 it answers, across the search's tiers.  With an `oracle`, Tamarin's `O`: the open goals the oracle ranks come first, by its priority, after the
@@ -735,4 +735,4 @@ def Heuristic.withSources (registry : GRuleRegistry Sig) [RegistryCarrier regist
 
 end Search
 
-end Tamalean.Core.Refutation
+end Tamalean.Engine.Refutation

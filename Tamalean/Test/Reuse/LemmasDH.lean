@@ -4,8 +4,8 @@ public import Tamalean.Examples.DH.Types
 public import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Examples.DH.Types
 meta import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Reusing a lemma modulo the DH theory
@@ -52,7 +52,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Reuse.LemmasDH
 
-open Tamalean.Core Tamalean.Examples.DH
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.DH
 
 section Formulas
 
@@ -98,7 +98,7 @@ def aliceKeySecrecy : ReusableLemma Dh.registry :=
 
 section TwoEntries
 
-open Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 /-- Two entries of the model's table refined by `types` (`Dh.registry_refinedTable`): those of a
 signature and of a fresh name. -/

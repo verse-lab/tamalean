@@ -1,13 +1,13 @@
 module
 
-public import Tamalean.Core
-public import Tamalean.Theories.DHGroup
+public import Tamalean.Metatheory
+public import Tamalean.Metatheory.Theories.DHGroup
 public import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Core
-meta import Tamalean.Theories.DHGroup
+meta import Tamalean.Metatheory
+meta import Tamalean.Metatheory.Theories.DHGroup
 meta import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Solving an equation in a group for a metavariable
@@ -46,7 +46,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Checker.SolveFor
 
-open Tamalean.Core.Frontend
+open Tamalean.Engine.Frontend
 
 tamarin_theory Keys
 
@@ -64,7 +64,8 @@ rule Recv:
 
 end
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 open Keys
 
 abbrev S := protocolSig
@@ -347,19 +348,21 @@ end Supply
 /-! ## 6. Axioms -/
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.solveFor_extends' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Checker.solveFor_extends' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms solveFor_extends
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkLeafPlan_extends_all' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Checker.checkLeafPlan_extends_all' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms checkLeafPlan_extends_all
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkSolveForReduction_sound' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Checker.checkSolveForReduction_sound' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -367,15 +370,17 @@ info: 'Tamalean.Core.Refutation.Checker.checkSolveForReduction_sound' depends on
 #print axioms checkSolveForReduction_sound
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkSolveForReduction_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Checker.checkSolveForReduction_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms checkSolveForReduction_iff
 
 /--
-info: 'Tamalean.Theories.DHGroup.expGroup_law' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Theories.DHGroup.expGroup_law' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Theories.DHGroup.expGroup_law
+#print axioms Tamalean.Metatheory.Theories.DHGroup.expGroup_law
 
 end Tamalean.Test.Checker.SolveFor

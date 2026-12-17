@@ -6,8 +6,8 @@ public import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Examples.Xor.ExposureLaw
 meta import Tamalean.Examples.Xor.Properties
 meta import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # LAK06: reusing a lemma modulo xor
@@ -44,7 +44,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Reuse.LemmasXor
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Examples.Xor Tamalean.Examples.Xor.LAK06
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker Tamalean.Examples.Xor Tamalean.Examples.Xor.LAK06
 
 /-- A key is created once. -/
 theorem create_unique : model.Holds (tamarinFormula
@@ -74,7 +75,7 @@ theorem create_unique_xor : model.Holds (tamarinFormula
 
 section Matching
 
-open Tamalean.Core.Refutation.Search
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
 
 abbrev S := protocolSig
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩

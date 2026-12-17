@@ -5,7 +5,7 @@ public import Tamalean.Spec.Model.Theories.DHModule
 
 @[expose] public section
 
-open Tamalean.Core
+open Tamalean.Engine
 open Tamalean.Spec
 
 /-!
@@ -51,21 +51,23 @@ zero divisors (`ExpRing.rmul_ne_zero`).  So the DH monoid's layer needs no branc
 reused unchanged; the DH monoid and the DH group are untouched.
 
 Structural recursion only, so the kernel evaluates `dhrNorm` under `decide`.  The proofs are in
-`Tamalean/Theories/DHRing/`.
+`Tamalean/Metatheory/Theories/DHRing/`.
 -/
 
-namespace Tamalean.Spec.Theories.DHModule.DHRing
+namespace Tamalean.Engine.Theories.DHRing
+
+open Tamalean.Spec.Theories Tamalean.Spec.Theories.DHModule.DHRing
 
 /-- **The theory**: AC for `add` and `mult`, then the eight rules. -/
 def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   AC.equations S.add ++ AC.equations S.mult ++ eqsWithoutAC S
 
-end Tamalean.Spec.Theories.DHModule.DHRing
+end Tamalean.Engine.Theories.DHRing
 
-namespace Tamalean.Theories.DHRing
+namespace Tamalean.Engine.Theories.DHRing
 
 open Tamalean.Spec.Theories.DHModule.DHRing
-open Tamalean.Core Tamalean.Core.Normalization
+open Tamalean.Engine Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature}
 
@@ -110,4 +112,4 @@ def dhrNorm (S : Symbols TSig) : GTerm TSig → GTerm TSig := norm (top S)
 @[noinline] def shapeGate (S : Symbols TSig) (f : TSig.FunSym) : Bool :=
   !decide (f = S.add) && !decide (f = S.neg) && !decide (f = S.mult) && !decide (f = S.exp)
 
-end Tamalean.Theories.DHRing
+end Tamalean.Engine.Theories.DHRing

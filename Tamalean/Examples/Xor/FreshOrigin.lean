@@ -1,11 +1,11 @@
 module
 
 public import Tamalean.Examples.Xor.Secrecy
-public import Tamalean.Core.Proof.Invariants.FreshOrigin
+public import Tamalean.Metatheory.Proof.Invariants.FreshOrigin
 meta import Tamalean.Examples.Xor.Secrecy
-meta import Tamalean.Core.Proof.Invariants.FreshOrigin
-import Tamalean.Theories
-meta import Tamalean.Theories
+meta import Tamalean.Metatheory.Proof.Invariants.FreshOrigin
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # LAK06: state provenance and the fresh-origin law
@@ -27,8 +27,9 @@ meta import Tamalean.Theories
 
 public section
 
-open Tamalean.Core Tamalean.Core.KnowledgeInvariant Tamalean.Core.Normalization
-open Tamalean.Theories.Xor (subterm_theory_head)
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.KnowledgeInvariant
+  Tamalean.Engine.KnowledgeInvariant Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+open Tamalean.Metatheory.Theories.Xor (subterm_theory_head)
 open Tamalean.Spec
 
 namespace Tamalean.Examples.Xor.LAK06

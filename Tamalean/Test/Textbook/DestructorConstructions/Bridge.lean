@@ -1,25 +1,25 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Examples.Minimal.CertifiedProofs
 public import Tamalean.Test.Semantics.RenamingInvariance
 public import Tamalean.Test.Textbook.DestructorConstructions.Registry
 public import Tamalean.Test.Frontend.Builtins
 public import Tamalean.Test.Frontend.GroundEquations
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Examples.Minimal.CertifiedProofs
 meta import Tamalean.Test.Semantics.RenamingInvariance
 meta import Tamalean.Test.Textbook.DestructorConstructions.Registry
 meta import Tamalean.Test.Frontend.Builtins
 meta import Tamalean.Test.Frontend.GroundEquations
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # The bridge to the split attacker with destructor constructions, on MinimalPSK, `minimal.spthy` and
 models with ground equations
 
-The bridge (`Tamalean/Core/Textbook/DestructorConstructions/Bridge.lean`): a lemma whose formula is
+The bridge (`Tamalean/Metatheory/Textbook/DestructorConstructions/Bridge.lean`): a lemma whose formula is
 stuck-invariant holds against the split attacker with destructor constructions, which also applies
 destructors, exactly when it holds against the registry's attacker, for a model meeting
 `DestructorConstructions.Requirements`.  What is checked here:
@@ -54,7 +54,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Textbook.DestructorConstructions.Bridge
 
-open Tamalean.Core Tamalean.Examples.Minimal
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.Minimal
 
 /-! ## MinimalPSK -/
 

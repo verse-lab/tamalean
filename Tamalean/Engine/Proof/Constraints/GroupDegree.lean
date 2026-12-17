@@ -17,9 +17,9 @@ applies (`degreePruned`).
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -86,4 +86,4 @@ def countAtom (T : GTheory Sig) (G : SymbolGroup Sig.toGTermSignature) (sorted :
     (rirrs : List Sig.GTermPattern) (p : Sig.GTermPattern) : Bool :=
   groupAtom T G sorted rirrs p || groundAtom T G p
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

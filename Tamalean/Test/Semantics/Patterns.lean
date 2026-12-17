@@ -17,7 +17,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Semantics.Patterns
 
-open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK Tamalean.Examples.Minimal.Pattern
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.Minimal.MinimalPSK
+  Tamalean.Examples.Minimal.Pattern
 
 private def nT : Term := .fresh 42
 private def pskT : Term := .fresh 7

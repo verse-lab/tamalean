@@ -52,9 +52,9 @@ public meta section
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Witness.Tactic
+namespace Tamalean.Engine.Witness.Tactic
 
-open Lean Meta Elab Tactic Tamalean.Core
+open Lean Meta Elab Tactic Tamalean.Engine
 
 /-- The goals `witness` proves. -/
 structure WitnessGoal where
@@ -89,11 +89,11 @@ private def registryOfRules? (rules E : Expr) : MetaM (Option (Expr × Expr)) :=
   return some (registry, inst)
 
 private def satHeads : List Name :=
-  [`Tamalean.Core.ModuloTheory.Sat, `Tamalean.Spec.TraceFormula.SatE,
+  [`Tamalean.Engine.ModuloTheory.Sat, `Tamalean.Spec.TraceFormula.SatE,
     `Tamalean.Spec.TraceFormula.Sat]
 
 private def holdsHeads : List Name :=
-  [`Tamalean.Core.ModuloTheory.Holds, `Tamalean.Spec.TraceFormula.HoldsE,
+  [`Tamalean.Engine.ModuloTheory.Holds, `Tamalean.Spec.TraceFormula.HoldsE,
     `Tamalean.Spec.TraceFormula.Holds]
 
 /-- Read an exists-trace statement, or an all-traces one, at the head of `e`. -/
@@ -123,10 +123,10 @@ def witnessGoal? (t : Expr) : MetaM (Option WitnessGoal) := do
   return some { registry, inst?, formula := φ, attack := false }
 
 private def satNonRedundantHeads : List Name :=
-  [`Tamalean.Core.ModuloTheory.SatNonRedundant, `Tamalean.Spec.TraceFormula.SatNonRedundant]
+  [`Tamalean.Engine.ModuloTheory.SatNonRedundant, `Tamalean.Spec.TraceFormula.SatNonRedundant]
 
 private def holdsNonRedundantHeads : List Name :=
-  [`Tamalean.Core.ModuloTheory.HoldsNonRedundant,
+  [`Tamalean.Engine.ModuloTheory.HoldsNonRedundant,
     `Tamalean.Spec.TraceFormula.HoldsNonRedundant]
 
 /-- Read a statement over non-redundant traces at the head of `e`: over the model's criteria
@@ -137,7 +137,7 @@ private def readNonRedundant? (heads : List Name) (e : Expr) :
   let e ← exposeAt heads e
   let args := e.getAppArgs
   if e.isAppOfArity heads[0]! 8 then
-    let R ← mkAppOptM `Tamalean.Core.HasRedundancyCriteria.criteria
+    let R ← mkAppOptM `Tamalean.Metatheory.HasRedundancyCriteria.criteria
       #[none, none, some args[2]!, some args[3]!, some args[6]!]
     return some (args[2]!, R, args[7]!)
   if e.isAppOfArity heads[1]! 6 then
@@ -190,16 +190,16 @@ criteria of a model's own. -/
 def builtinKeeps? (sig registry R : Expr) : MetaM (Except String (Expr → Expr)) := do
   -- the model's criteria are its instance's: unfold instances, and not the criteria's definitions
   let R' ← whnfI R
-  if R'.isAppOf `Tamalean.Core.Builtin.unionCriteria then
+  if R'.isAppOf `Tamalean.Metatheory.Builtin.unionCriteria then
     return .error "these criteria include union elements (a model over multiset union), which \
       that check does not decide"
   -- the criteria with normal deduction on a model without theory symbols: the check decides
   -- them, where the theory's symbols and its declared symbols are none
-  if R'.isAppOfArity `Tamalean.Core.Builtin.criteria 7 then
+  if R'.isAppOfArity `Tamalean.Metatheory.Builtin.criteria 7 then
     let args := R'.getAppArgs
     let D ← Refutation.Checker.criteriaData R
     let thm := mkAppN
-      (mkConst `Tamalean.Core.Builtin.nonRedundant_of_nonRedundantB)
+      (mkConst `Tamalean.Metatheory.Builtin.nonRedundant_of_nonRedundantB)
       #[sig, args[1]!, registry, args[3]!, args[4]!, args[5]!, args[6]!, D]
     if let .forallE _ _ premises _ ← inferType thm then
       if let some side ← rflPremises 7 premises then
@@ -208,8 +208,8 @@ def builtinKeeps? (sig registry R : Expr) : MetaM (Except String (Expr → Expr)
     -- the data are the criteria's own, so a premise fails because the theory has symbols
     return .error "these criteria include normal construction and normal deduction at the \
       symbols of a theory (a model over Diffie-Hellman or xor), which that check does not decide"
-  if R'.isAppOf `Tamalean.Core.Builtin.deductionCriteria ||
-      R'.isAppOf `Tamalean.Core.Builtin.deductionOrderCriteria then
+  if R'.isAppOf `Tamalean.Metatheory.Builtin.deductionCriteria ||
+      R'.isAppOf `Tamalean.Metatheory.Builtin.deductionOrderCriteria then
     return .error "these criteria include normal construction (a model over Diffie-Hellman or \
       xor)"
   return .error "these criteria are not the built-in ones"
@@ -254,10 +254,10 @@ def closeWithNonRedundantWitness (g : MVarId) (goal : WitnessGoal) (sig R w keep
   let C ← Refutation.Checker.carrierE goal.registry
   let D ← Refutation.Checker.destructorsE goal.registry
   let pf := if goal.attack then
-      mkAppN (mkConst `Tamalean.Core.Witness.not_holdsNonRedundant_of_check)
+      mkAppN (mkConst `Tamalean.Metatheory.Witness.not_holdsNonRedundant_of_check)
         #[sig, D, goal.registry, C, R, goal.formula.appArg!, w, hchk, keeps]
     else
-      mkAppN (mkConst `Tamalean.Core.Witness.satNonRedundant_of_check)
+      mkAppN (mkConst `Tamalean.Metatheory.Witness.satNonRedundant_of_check)
         #[sig, D, goal.registry, C, R, goal.formula, w, hchk, keeps]
   g.assign pf
 
@@ -272,10 +272,10 @@ def closeWithBridgedWitness (g : MVarId) (goal : WitnessGoal) (sig R w hb : Expr
   let C ← Refutation.Checker.carrierE goal.registry
   let D ← Refutation.Checker.destructorsE goal.registry
   let pf := if goal.attack then
-      mkAppN (mkConst `Tamalean.Core.Witness.not_holdsNonRedundant_of_check_of_bridgeable)
+      mkAppN (mkConst `Tamalean.Metatheory.Witness.not_holdsNonRedundant_of_check_of_bridgeable)
         #[sig, D, goal.registry, C, R, goal.formula.appArg!, w, hchk, hb]
     else
-      mkAppN (mkConst `Tamalean.Core.Witness.satNonRedundant_of_check_of_bridgeable)
+      mkAppN (mkConst `Tamalean.Metatheory.Witness.satNonRedundant_of_check_of_bridgeable)
         #[sig, D, goal.registry, C, R, goal.formula, w, hchk, hb]
   g.assign pf
 
@@ -297,19 +297,19 @@ def closeWithWitness (g : MVarId) (goal : WitnessGoal) (sig w : Expr) : MetaM Un
     | some inst =>
       -- the normalizer's faithfulness to the equations, which instance search finds
       let F ← synthInstance
-        (← Refutation.Checker.mkAppMI `Tamalean.Core.LawfulCarrier #[goal.registry])
+        (← Refutation.Checker.mkAppMI `Tamalean.Engine.LawfulCarrier #[goal.registry])
       pure <| if goal.attack then
-          mkAppN (mkConst `Tamalean.Core.ModuloTheory.not_holds_of_witness)
+          mkAppN (mkConst `Tamalean.Engine.ModuloTheory.not_holds_of_witness)
             #[sig, D, goal.registry, C, inst, F, goal.formula.appArg!, w, hchk]
         else
-          mkAppN (mkConst `Tamalean.Core.ModuloTheory.sat_of_witness)
+          mkAppN (mkConst `Tamalean.Engine.ModuloTheory.sat_of_witness)
             #[sig, D, goal.registry, C, inst, F, goal.formula, w, hchk]
     | none =>
       pure <| if goal.attack then
-          mkAppN (mkConst `Tamalean.Core.Witness.not_holds_of_check)
+          mkAppN (mkConst `Tamalean.Metatheory.Witness.not_holds_of_check)
             #[sig, D, goal.registry, C, goal.formula.appArg!, w, hchk]
         else
-          mkAppN (mkConst `Tamalean.Core.Witness.sat_of_check)
+          mkAppN (mkConst `Tamalean.Metatheory.Witness.sat_of_check)
             #[sig, D, goal.registry, C, goal.formula, w, hchk]
   g.assign pf
 
@@ -350,16 +350,16 @@ def textbookLift? (goal : WitnessGoal) :
     | .ok hb => pure hb
     | .error why => return some (.error (.formula why))
   let inst? ← goal.inst?.mapM fun _ => do
-    synthInstance (← mkAppM `Tamalean.Core.ModuloTheory #[base])
+    synthInstance (← mkAppM `Tamalean.Engine.ModuloTheory #[base])
   let (stmt, lift) ← match inst?.isSome, goal.attack with
-    | true, false => pure (← mkAppM `Tamalean.Core.ModuloTheory.Sat #[base, φ],
-        `Tamalean.Core.TextbookAttacker.sat_of_moduloSat)
-    | true, true => pure (mkNot (← mkAppM `Tamalean.Core.ModuloTheory.Holds #[base, φ]),
-        `Tamalean.Core.TextbookAttacker.not_holds_of_not_moduloHolds)
+    | true, false => pure (← mkAppM `Tamalean.Engine.ModuloTheory.Sat #[base, φ],
+        `Tamalean.Metatheory.TextbookAttacker.sat_of_moduloSat)
+    | true, true => pure (mkNot (← mkAppM `Tamalean.Engine.ModuloTheory.Holds #[base, φ]),
+        `Tamalean.Metatheory.TextbookAttacker.not_holds_of_not_moduloHolds)
     | false, false => pure (← mkAppM `Tamalean.Spec.TraceFormula.Sat #[base, φ],
-        `Tamalean.Core.TextbookAttacker.satNormalized_of_sat)
+        `Tamalean.Metatheory.TextbookAttacker.satNormalized_of_sat)
     | false, true => pure (mkNot (← mkAppM `Tamalean.Spec.TraceFormula.Holds #[base, φ]),
-        `Tamalean.Core.TextbookAttacker.not_holdsNormalized_of_not_holds)
+        `Tamalean.Metatheory.TextbookAttacker.not_holdsNormalized_of_not_holds)
   return some (.ok ({ goal with registry := base, inst? }, stmt, fun m => mkAppM lift #[hb, m]))
 
 /-- **Close the goal `g` against the textbook attacker by the one-way bridge**, applied to a new
@@ -433,4 +433,4 @@ syntax (name := witnessStx) "witness " term : tactic
       witnessCore w
   | _ => throwUnsupportedSyntax
 
-end Tamalean.Core.Witness.Tactic
+end Tamalean.Engine.Witness.Tactic

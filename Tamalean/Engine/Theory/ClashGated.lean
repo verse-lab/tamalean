@@ -42,7 +42,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Engine
 variable {TSig : GTermSignature}
 
 namespace GTermPattern
@@ -156,7 +156,7 @@ end GTerm
 
 end Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {TSig : GTermSignature}
 
@@ -170,4 +170,4 @@ def acClash (A : ACSpec TSig) : GTermPattern TSig → GTermPattern TSig → Bool
 
 end AC
 
-end Tamalean.Core
+end Tamalean.Engine

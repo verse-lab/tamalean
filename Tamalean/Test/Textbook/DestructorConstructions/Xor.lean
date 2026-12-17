@@ -1,21 +1,21 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Engine.Tactics.RefutationInteractive
 public import Tamalean.Test.Semantics.RenamingInvariance
 public import Tamalean.Test.Frontend.Builtins
 public import Tamalean.Test.Attacker.XorGap
-public import Tamalean.Theories.Xor
+public import Tamalean.Metatheory.Theories.Xor
 public import Tamalean.Examples.Xor
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Test.Semantics.RenamingInvariance
 meta import Tamalean.Test.Frontend.Builtins
 meta import Tamalean.Test.Attacker.XorGap
-meta import Tamalean.Theories.Xor
+meta import Tamalean.Metatheory.Theories.Xor
 meta import Tamalean.Examples.Xor
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # The bridge to the split attacker with destructor constructions over xor
@@ -23,7 +23,7 @@ meta import Tamalean.Theories
 xor cancels (`x ⊕ x = 0`), so the attacker can know a term without knowing its arguments or having
 received it.  A model over xor meets the bridge's requirements (`DestructorConstructions.Requirements`):
 its carrier reads the destructor equations and has xor's equations at constructors, whose
-normalization commutes with the swap (`Tamalean.Theories.Xor.Swap.destructorNormal`, and
+normalization commutes with the swap (`Tamalean.Metatheory.Theories.Xor.Swap.destructorNormal`, and
 `…_addGround` with ground equations), and the attacker's knowledge comes from the
 normal-construction evidence the frontend emits
 (`DestructorConstructions.KUOrigin.of_normalConstruction`).  The frontend's xor model, Tamarin's
@@ -38,7 +38,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Textbook.DestructorConstructions.Xor
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 /-! ## Models over xor
 
@@ -47,7 +47,7 @@ without knowing `m` and `k` or having received the encryption.  Where his knowle
 then the normal-construction evidence the frontend emits for the model: `d_xor` gives him the
 `KD` of the encryption (`DestructorConstructions.KUOrigin.of_normalConstruction`).  The carrier
 reads the destructor equations, and its only equations at constructors are xor's, which meet the
-swap's law (`Tamalean.Theories.Xor.Swap.destructorNormal`). -/
+swap's law (`Tamalean.Metatheory.Theories.Xor.Swap.destructorNormal`). -/
 
 section Xor
 
@@ -56,7 +56,7 @@ def xorRequirements :
     DestructorConstructions.Requirements Tamalean.Test.Frontend.Builtins.FbXor.registry where
   destructors := Tamalean.Test.Frontend.Builtins.FbXor.destructors
   ok := by decide +kernel
-  normal := Tamalean.Theories.Xor.Swap.destructorNormal _ _ _ _ rfl rfl (by decide)
+  normal := Tamalean.Metatheory.Theories.Xor.Swap.destructorNormal _ _ _ _ rfl rfl (by decide)
   origin _ := DestructorConstructions.KUOrigin.of_normalConstruction
     Tamalean.Test.Frontend.Builtins.FbXor.registryNormalConstruction
 
@@ -66,7 +66,7 @@ def pairGapRequirements :
     DestructorConstructions.Requirements Tamalean.Test.Attacker.XorPairGap.registry where
   destructors := Tamalean.Test.Attacker.XorPairGap.destructors
   ok := by decide +kernel
-  normal := Tamalean.Theories.Xor.Swap.destructorNormal _ _ _ _ rfl rfl (by decide)
+  normal := Tamalean.Metatheory.Theories.Xor.Swap.destructorNormal _ _ _ _ rfl rfl (by decide)
   origin _ := DestructorConstructions.KUOrigin.of_normalConstruction
     Tamalean.Test.Attacker.XorPairGap.registryNormalConstruction
 
@@ -77,7 +77,7 @@ normal-construction evidence. -/
 def lakRequirements : DestructorConstructions.Requirements registry where
   destructors := destructors
   ok := by decide +kernel
-  normal := Tamalean.Theories.Xor.Swap.destructorNormal _ _ _ _ rfl rfl (by decide)
+  normal := Tamalean.Metatheory.Theories.Xor.Swap.destructorNormal _ _ _ _ rfl rfl (by decide)
   origin _ := DestructorConstructions.KUOrigin.of_normalConstruction registryNormalConstruction
 
 /-- **LAK06's `noninjectiveagreementTAG` holds against the split attacker with destructor
@@ -106,7 +106,7 @@ end Xor
 
 `builtins: xor, signing`: the carrier is the layer of its destructor and ground equations over xor,
 and xor's law holds there too, since it is stated for every normalizer that is xor's at `⊕` and `0`
-(`Tamalean.Theories.Xor.Swap.destructorNormal_addGround`).  The model signs a sum, and accepts a
+(`Tamalean.Metatheory.Theories.Xor.Swap.destructorNormal_addGround`).  The model signs a sum, and accepts a
 message with the outcome of its signature check.  Normal deduction's carrier laws hold for xor with
 any layer of equations, the ground one among them (`Xor.deductionCarrier_withDestructors`,
 `Xor.constructionLaws_withDestructors`), so the model has the built-in criteria, its source table
@@ -133,7 +133,7 @@ and the knowledge's origin is the model's normal-construction evidence. -/
 def xorSigRequirements : DestructorConstructions.Requirements registry where
   destructors := destructors
   ok := by decide +kernel
-  normal := Tamalean.Theories.Xor.Swap.destructorNormal_addGround _ _ _ rfl rfl (by decide)
+  normal := Tamalean.Metatheory.Theories.Xor.Swap.destructorNormal_addGround _ _ _ rfl rfl (by decide)
     _ _ _ (by decide)
   origin _ := DestructorConstructions.KUOrigin.of_normalConstruction registryNormalConstruction
 

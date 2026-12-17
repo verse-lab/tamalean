@@ -56,9 +56,9 @@ The proofs about these definitions are in `SubstituteSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -245,4 +245,4 @@ def checkSubstituteReduction (registry : GRuleRegistry Sig) [RegistryCarrier reg
         ([Constraint.eqTerm (.metaVar x) t].map (Constraint.toNormal registry.theory)) ctx)]
   else none
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

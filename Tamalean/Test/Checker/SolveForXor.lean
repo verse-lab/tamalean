@@ -1,22 +1,22 @@
 module
 
-public import Tamalean.Core
-public import Tamalean.Theories.Xor
-public import Tamalean.Theories.Multiset
+public import Tamalean.Metatheory
+public import Tamalean.Metatheory.Theories.Xor
+public import Tamalean.Metatheory.Theories.Multiset
 public import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Core
-meta import Tamalean.Theories.Xor
-meta import Tamalean.Theories.Multiset
+meta import Tamalean.Metatheory
+meta import Tamalean.Metatheory.Theories.Xor
+meta import Tamalean.Metatheory.Theories.Multiset
 meta import Tamalean.Engine.Tactics.RefutationInteractive
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Solving an equation in the group of xor for a metavariable
 
 `Reduction.solveFor l r x t` (`Tamalean/Engine/Proof/Checker/SolveFor.lean`) is generic over the
 groups a carrier records, and xor's terms are one: `⊕`, with the unit `zero`, every element its
-own inverse (`Tamalean.Theories.Xor.xorGroup`).  So `?x · t⁻¹` and `l · r⁻¹` are the sums `?x ⊕ t`
+own inverse (`Tamalean.Metatheory.Theories.Xor.xorGroup`).  So `?x · t⁻¹` and `l · r⁻¹` are the sums `?x ⊕ t`
 and `l ⊕ r`, and a metavariable among the summands of an equation, an odd number of times and
 nowhere else, has one solution: the sum of the others.  `Test/Checker/SolveFor.lean` has the same
 under Diffie–Hellman.  On `Pads` below, a model over Tamarin's xor theory:
@@ -51,7 +51,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Checker.SolveForXor
 
-open Tamalean.Core.Frontend
+open Tamalean.Engine.Frontend
 
 tamarin_theory Pads
 
@@ -80,7 +80,8 @@ rule Put:
 
 end
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 open Pads
 
 abbrev S := protocolSig
@@ -116,7 +117,7 @@ example : HasRedundancyCriteria.criteria (registry := Signed.registry) =
     Builtin.criteria Signed.registry [Signed.registryPairingHead] Signed.registryDeductionOrder
       Signed.registryDeductionFresh := rfl
 
-example : Tamalean.Theories.Xor.DeductionRequirements Signed.registry .xor .zero :=
+example : Tamalean.Metatheory.Theories.Xor.DeductionRequirements Signed.registry .xor .zero :=
   Signed.registryNormalDeduction
 
 /-- Print a table: per entry its goal and one line per case. -/
@@ -427,9 +428,9 @@ end Proofs
 /-! ## 5. Axioms -/
 
 /--
-info: 'Tamalean.Theories.Xor.xorGroup_law' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Theories.Xor.xorGroup_law' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Theories.Xor.xorGroup_law
+#print axioms Tamalean.Metatheory.Theories.Xor.xorGroup_law
 
 end Tamalean.Test.Checker.SolveForXor

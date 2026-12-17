@@ -360,7 +360,7 @@ models are in the scope modulo their carrier's gaps (`CarrierGaps`); multiset mo
 
 ## 2. Default source analysis
 
-**Raw sources.** `rawSources F` (`Core/Proof/Sources/TraceFacts.lean`, read by hand proofs) is a
+**Raw sources.** `rawSources F` (`Metatheory/Proof/Sources/TraceFacts.lean`, read by hand proofs) is a
 proved, conservative over-approximation: every rule whose conclusion does not clash with `F` under
 the theory (`GTheory.clashFact`). It does no unifiability filtering, no recursive `KU`/`KD`
 saturation, no source-chain simplification, and no pruning by sorts, freshness or side conditions.
@@ -487,7 +487,7 @@ the elements of a known union are known before it, and the checker and the searc
   the search (§3.2). So `certify` finds Tamarin's attack on `secret_s` of `union_gap.spthy`.
 
 **The textbook attacker, the top layer.** Tamalean's semantics has three layers. At the top is the
-textbook attacker (`GRuleRegistry.textbook`, `Tamalean/Core/Textbook/`), the attacker of the
+textbook attacker (`GRuleRegistry.textbook`, `Tamalean/Metatheory/Textbook/`), the attacker of the
 message deduction rules `MD` of Tamarin's publications (Schmidt, Meier, Cremers, Basin, CSF 2012):
 one knowledge fact `K`, the rules that receive and send messages and know public and own fresh
 names, a rule that applies any function symbol to known messages, and over multiset union a rule
@@ -511,7 +511,7 @@ without an equational builtin, with ground equations, over Diffie-Hellman, over 
 multiset union and over the module meet it.
 The bridges from the top layer straight to the middle one and to the bottom one
 (`TextbookAttacker.holds_iff`, `TextbookAttacker.holds_iff_nonRedundant`,
-`Tamalean/Core/Textbook/Layers.lean`) compose these steps for the stuck-invariant formulas (below),
+`Tamalean/Metatheory/Textbook/Layers.lean`) compose these steps for the stuck-invariant formulas (below),
 and take the model's requirements from one instance, `TextbookRequirements`, which the frontend
 declares for every model that meets them (else a `TextbookDiagnostic` with the reason).
 
@@ -522,7 +522,7 @@ Tamalean's default attacker has none for a destructor, and every term of a trace
 destructor-free under the hypotheses of §7.1 (`Tamalean/Engine/Normalized/DestructorFree.lean`); a
 registry records that no rule applies a destructor in its flag `GRuleRegistry.constructorOnly`.
 The registry `GRuleRegistry.withDestructorConstructions`
-(`Tamalean/Core/Textbook/DestructorConstructions/`) adds the construction rule of every destructor,
+(`Tamalean/Metatheory/Textbook/DestructorConstructions/`) adds the construction rule of every destructor,
 so its attacker applies every function symbol and builds stuck terms
 (`Tamalean/Test/Textbook/DestructorConstructions/Registry.lean` sends `sdec('a', 'b')`). It has
 every trace of the registry. The step between the two proves that they have the same lemmas for
@@ -603,7 +603,7 @@ are one node (Tamarin's constraint rule DG4, `enforceNodeUniqueness`). Tamalean 
    `Fresh(…)` is a protocol action, as in Tamarin (`minimal.spthy`'s `Fresh(~n)` is read verbatim).
    Statements about it are written in Lean; renderings print it `FreshBuiltin(t)`.
 2. **Trace validity is stated on that label.** `GDetailedTrace.FreshUnique`
-   (`Tamalean/Core/Normalized/Semantics.lean`): two steps whose labels contain the same built-in
+   (`Tamalean/Metatheory/Normalized/Semantics.lean`): two steps whose labels contain the same built-in
    `Fresh t` are the same step. Tamarin's DG4 is `GDetailedTrace.FreshInstanceUnique`, a theorem
    here on every registry that passes the check below.
 
@@ -639,11 +639,11 @@ before step X" holds only if X cannot come before the consumer.
 Tamarin solves a `KD` premise by a chain goal: it adds a node that receives some output and a chain
 from its `KD` to the premise (`solvePremise`), then unfolds the chain one deconstruction rule at a
 time (`solveChain`, in Tamarin's `Goals.hs`). Both checkers have this mechanism, sound on every
-valid trace (`Tamalean/Core/Proof/Checker/KdChainsSound.lean`; `Tamalean/Test/Checker/Chains.lean`).
+valid trace (`Tamalean/Metatheory/Proof/Checker/KdChainsSound.lean`; `Tamalean/Test/Checker/Chains.lean`).
 
 - **The constraint** `Constraint.chain s k t l`: the `KD` conclusion `k` of `#s` reaches the `KD`
   premise `l` of `#t` through edges and deconstruction steps, along the trace's provider assignment
-  (`DeconPath`, `Tamalean/Core/Normalized/DeconChain.lean`).
+  (`DeconPath`, `Tamalean/Metatheory/Normalized/DeconChain.lean`).
 - **`solvePremise`** on a `KD` premise has one case, an `irecv` node and a chain from it to the
   premise, when only `irecv` and deconstruction rules conclude `KD` (`GRuleRegistry.kdFromOutputs`,
   true of every generated model); otherwise one case per rule that concludes `KD`.
@@ -1102,7 +1102,7 @@ kernel's check of `forward_secrecy`'s plan alone takes about an hour.
 ### 6.1 The completeness statements and their gaps
 
 `certify` ends in a proof the kernel checks, an attack the kernel checks, or out of fuel. The
-completeness statements in `Tamalean/Core/Search/Completeness.lean` prove this for every model,
+completeness statements in `Tamalean/Metatheory/Search/Completeness.lean` prove this for every model,
 seed and lemma of the scope below, whatever order a heuristic gives the moves (`ranked_by`, a
 model's `DefaultHeuristic`): the reachable leaves (`SearchReachable`) step by every move the search
 accepts, so a heuristic changes only the leaves reached, the plan's size and the fuel needed.
@@ -1124,7 +1124,7 @@ the non-redundant traces (`SearchReachable.not_holds_of_solved`).
 at leaves, each of which has a move that costs fuel or gives an attack. No bound withholds a
 move (§3.2; past a bound it goes to a later tier, `goalTiers`), and more fuel gives the same answer
 unless the search ran out (`synthPlanE_more_fuel`).
-`certifyData_never_stuck` (`Tamalean/Core/Search/CertifyData.lean`) states what `certify` gets: a
+`certifyData_never_stuck` (`Tamalean/Metatheory/Search/CertifyData.lean`) states what `certify` gets: a
 plan; a trace the kernel's Boolean accepts (`Search.Wanted.accepts`: the witness check, and the
 built-in criteria where the statement is over the traces they keep); or a failure only where every
 failing leaf ran out of fuel. The plan's minimisation stays untrusted, and the kernel's plan
@@ -1149,7 +1149,7 @@ checker accepts the plan with no obligation left in Lean's context (`leafPlanOf_
   built-in criteria's requirements, `TextbookRequirements`), which the frontend declares for
   every model that meets them. Graph sources other than the table must be certified over the
   traces the built-in criteria keep (`LemmaScope.sourcesCertified`).
-- Induction (`Tamalean/Core/Search/CompletenessInduction.lean`): `certify by_induction` refutes
+- Induction (`Tamalean/Metatheory/Search/CompletenessInduction.lean`): `certify by_induction` refutes
   Tamarin's step cases (§9). `certify_never_stuck_cases` states, for a lemma under restrictions
   whose step cases are in the scope (`CasesScope`), that plans for all step cases prove it over the
   traces `R` keeps, and that each search gives such a plan, an attack, or a failure only where the
@@ -1277,7 +1277,7 @@ default attacker plus protocol rules (`ProtocolSplit`). Every frontend registry 
 no frontend model over a structural carrier records a commutative symbol. `withLeak`, with the
 attacker rule `[KU x] --> [KD x]` (`Tamalean/Test/Checker/Chains.lean`), is outside the statements.
 
-**The invariant** (`Invariant`, in `Tamalean/Core/Search/Invariants.lean`) is what the solved
+**The invariant** (`Invariant`, in `Tamalean/Metatheory/Search/Invariants.lean`) is what the solved
 check rests on without testing it. It holds at every context the checker reaches from the seed
 (`Reached`), in any plan, written by hand or not, whose data (an instance's bindings, the term a
 group equation is solved for, the sides of a split by variants) pass the shape tests
@@ -1306,7 +1306,7 @@ in `Reached.invariant`; `Tamalean/Test/Search/Completeness.lean` pins their numb
 | `bindersOccur` | every binder of a formula occurs in its body | the seed and the table's starts |
 
 **What the statements take of the carrier: its certificate** (`CarrierCertificate`,
-`Core/Search/Completeness.lean`). The carrier is the term theory that normalizes the model's
+`Metatheory/Search/Completeness.lean`). The carrier is the term theory that normalizes the model's
 terms. The scope (`ModelScope`) asks nothing of it; the statements take the carrier's certificate
 beside the scope. The certificate holds six laws, which the frontend proves for every model it
 builds (`{registry}_tableLaws`, `{registry}_searchFacts`, `{registry}_generic`,
@@ -1369,8 +1369,8 @@ must prove it as an obligation of the scope (`GraphSource.HeadsKept`), since a c
 
 **What the proofs read of a structural carrier** (`CarrierFacts`). The proofs of the gaps read a
 structural carrier through three structures, one per field of `CarrierFacts`: `TableLaws`
-(`Core/Search/Invariant/Pieces.lean`), `SearchFacts` (`Core/Search/SearchConcrete.lean`) and
-`SolvedForm.TermFacts` (`Core/Search/SolvedFormSound.lean`); a structural carrier has all three
+(`Metatheory/Search/Invariant/Pieces.lean`), `SearchFacts` (`Metatheory/Search/SearchConcrete.lean`) and
+`SolvedForm.TermFacts` (`Metatheory/Search/SolvedFormSound.lean`); a structural carrier has all three
 (`CarrierFacts.of_structural`). The table has one row per field (`Test/Search/Completeness.lean`
 pins their number). The first five rows and genericity hold on every model the frontend builds;
 the other two fail over Diffie–Hellman: normalization does not commute with `exp`, and the
@@ -1391,7 +1391,7 @@ argument-wise gate refuses the group's symbols.
 solved leaf's graph and cannot fail: every class of slots gets one step at its own position. The
 solved check's last condition (`SolvedForm.traceFailure`) decides that this trace replays,
 generates each fresh name once, and meets the criteria. The trace realizes the leaf
-(`BuiltFromSolved.holdsB`, `Core/Search/RealizationSound.lean`): a class takes its first node's
+(`BuiltFromSolved.holdsB`, `Metatheory/Search/RealizationSound.lean`): a class takes its first node's
 step, or logs the `KU` it observes; the edges give the providers (`BuiltFromSolved.edgeProviders`);
 the layout follows every ordering, as `cyclicOrder` closes a leaf with a cycle; a negated action
 at a class with neither a node nor an observed action holds on the class's dummy `fr` step. A
@@ -1424,7 +1424,7 @@ occurs, except at the residual cases of the carrier gaps:
 | only the trace check | never with `TermFacts`; residual case: gap `trace` |
 
 **Ground equations.** Over a carrier with ground equations, the equation cases are stated through
-`GroundHeads` (`Core/Search/GroundProgress.lean`), which the frontend emits as
+`GroundHeads` (`Metatheory/Search/GroundProgress.lean`), which the frontend emits as
 `{registry}_groundHeads` for every model with ground equations over free constructors or
 Diffie–Hellman. It needs the base's law that normalization makes no application heavier
 (`Normalization.NoHeavier`), which xor and multiset union have no proof of. At a ground
@@ -1543,7 +1543,7 @@ a lemma states a property over `E`-classes (`model.Holds`, `ModuloTheory.Holds`)
 **Supported equational theories.** The frontend builds a model's theory and registers its
 `ModuloTheory`, `RegistryCarrier` and `LawfulCarrier` instances. The theory is the certified
 theory of the model's equational builtin, if any (Diffie-Hellman, xor, multiset union or the
-module of group elements over the ring of exponents, `Tamalean.Theories`; at most one per
+module of group elements over the ring of exponents, `Tamalean.Metatheory.Theories`; at most one per
 model), with the model's own equations in one layer on top (`RTheory.withDestructors`,
 `DestructorRules.addGround`).
 Each such equation is a *destructor axiom*, whose right-hand side is a variable that occurs in an
@@ -1599,8 +1599,8 @@ under the hypotheses above.
 
 ### 7.2 The exponent ring and the module against prime-order groups
 
-The ring of exponents (`Theories/ExpRing/`: `add`, `neg`, `zero`, `mult`, `one`) and the module of
-group elements over it (`Theories/DHModule/`: `exp`, `gmult` and `DH_neutral` on top of the ring)
+The ring of exponents (`Metatheory/Theories/ExpRing/`: `add`, `neg`, `zero`, `mult`, `one`) and the module of
+group elements over it (`Metatheory/Theories/DHModule/`: `exp`, `gmult` and `DH_neutral` on top of the ring)
 are read in the structure they model: exponents in `ZMod q`, and group elements in the cyclic group
 of order `q`, written additively, with `exp(g, x)` as `x • g`, `gmult` as `+` and `DH_neutral` as
 `0` (`ExpRing/ZMod.lean`, `DHModule/ZMod.lean`). An assignment gives a value to every atom: a name,
@@ -1640,7 +1640,7 @@ identities specific to one `q` would change a protocol's verdict is not proved.
 
 `diffie-hellman-additive` is Diffie–Hellman with addition in the exponent (no Tamarin builtin) and a
 product of group elements: the module of group elements over the ring of exponents, without inverses
-of exponents. `builtins: diffie-hellman-additive` selects it (`Tamalean.Theories.DHModule`, §7.2) in
+of exponents. `builtins: diffie-hellman-additive` selects it (`Tamalean.Metatheory.Theories.DHModule`, §7.2) in
 both front ends; the theory's Lean names name the algebra. It is not a Tamarin builtin: a `.spthy`
 file with it does not load in Tamarin. Its symbols are `add`, `neg`, `DH_zero`, `mult`, `one`, `exp`,
 `DH_neutral` and `gmult`, written `add(…)`, `-` (or `neg(…)`), `DH_zero`, `*`, `one` (or `1`), `^`,
@@ -1843,13 +1843,13 @@ non-trivial variant of the rule), and no deconstruction reads the `KD` an earlie
 concluded (Tamarin's `forbiddenEdge`). The elimination (`NormalDeduction.eliminate`) is the papers'
 induction (CSF'12 extended version, Lemma 1; CSF'18, Theorem 1).
 
-- *Diffie-Hellman* (`Theories/DHGroup/NormalDeduction.lean`): requirements
+- *Diffie-Hellman* (`Metatheory/Theories/DHGroup/NormalDeduction.lean`): requirements
   (`DHGroup.DeductionRequirements`) are normal construction's, the multiplication restriction, the
   five DH symbols, and every rule that reads `KD` is `coerce`, a theory
   deconstruction, or a destruction whose walk down its carrier is closed. The restriction is
   needed: after `Out(~a*~b)` and `Out(~b)` the attacker learns `~a` only by deconstructing the
   product (`Tamalean/Test/Redundancy/NormalDeduction.lean`).
-- *xor* (`Theories/Xor/NormalDeduction.lean`): `d_xor_0` steps are Tamarin's two xor
+- *xor* (`Metatheory/Theories/Xor/NormalDeduction.lean`): `d_xor_0` steps are Tamarin's two xor
   deconstruction rules in normal form (`[KD(x⊕y), KU(y)] --> [KD(x)]`,
   `[KD(x⊕y), KU(y⊕z)] --> [KD(x⊕z)]`). Requirements (`Xor.DeductionRequirements`): normal
   construction's, the carrier's laws (proved with destructor and ground equations), the symbols `⊕`

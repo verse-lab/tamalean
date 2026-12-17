@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core
-meta import Tamalean.Core
+public import Tamalean.Metatheory
+meta import Tamalean.Metatheory
 
 /-!
 # Every leaf of `certify`'s plans, closed in Lean's context: the harness
@@ -67,8 +67,10 @@ meta register_option tamalean.test.grindLeaves.fuel : Nat := {
 namespace Tamalean.Test.Tactics.GrindLeaves
 
 open Lean Meta Elab Tactic Command
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Interactive Tamalean.Core.Refutation.Leaf
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+open Tamalean.Engine.Refutation.Interactive Tamalean.Metatheory.Refutation.Leaf
+  Tamalean.Engine.Refutation.Leaf
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -134,7 +136,7 @@ meta def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : T
     let R? ← if overEveryTrace then pure none else pure (some (← recoverNonRedundantHyp).1)
     -- as `certify` runs the search: with the registry's graph sources where it has them
     let graph? ← graphSources? "#grind_leaves" registry R?
-    let noCriteria ← mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, none, some registry, none]
+    let noCriteria ← mkAppOptM `Tamalean.Metatheory.RedundancyCriteria.none #[none, none, some registry, none]
     let D ← withSearchOptions (← criteriaData (R?.getD noCriteria))
     let D ← match graph? with
       | some G => withGraphData D G
@@ -153,18 +155,18 @@ meta def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : T
     for (leaf, hint, closer) in data, k in [0:data.length] do
       let lit ← ctxLiteral "#grind_leaves" sig registry leaf
       let stmt ← withLocalDeclD `dt (← inferType dt) fun dt' => do
-        withLocalDeclD `htr (← mkAppM `Tamalean.Core.GRuleRegistry.DetailedTraces #[registry, dt'])
+        withLocalDeclD `htr (← mkAppM `Tamalean.Engine.GRuleRegistry.DetailedTraces #[registry, dt'])
           fun htr => do
-        withLocalDeclD `hfu (← mkAppM `Tamalean.Core.GDetailedTrace.FreshUnique #[dt'])
+        withLocalDeclD `hfu (← mkAppM `Tamalean.Metatheory.GDetailedTrace.FreshUnique #[dt'])
           fun hfu => do
           let body ← mkArrow
-            (← mkAppM `Tamalean.Core.Refutation.Checker.CtxRealized #[registry, dt', lit])
+            (← mkAppM `Tamalean.Metatheory.Refutation.Checker.CtxRealized #[registry, dt', lit])
             (mkConst ``False)
           match R? with
           | none => mkForallFVars #[dt', htr, hfu] body
           | some R =>
             withLocalDeclD `hnonredundant
-                (← mkAppM `Tamalean.Core.RedundancyCriteria.NonRedundant #[R, dt']) fun hn =>
+                (← mkAppM `Tamalean.Metatheory.RedundancyCriteria.NonRedundant #[R, dt']) fun hn =>
               mkForallFVars #[dt', htr, hfu, hn] body
       if stmt.hasFVar || stmt.hasExprMVar then
         throwError "#grind_leaves: {thm}: the statement of leaf {k} is not closed"

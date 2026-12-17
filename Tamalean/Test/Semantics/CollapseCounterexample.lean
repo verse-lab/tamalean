@@ -1,13 +1,13 @@
 module
 
-public import Tamalean.Core.Normalized.DestructorFreeSound
-import Tamalean.Core.Normalized.Origination
-import Tamalean.Core
+public import Tamalean.Metatheory.Normalized.DestructorFreeSound
+import Tamalean.Metatheory.Normalized.Origination
+import Tamalean.Metatheory
 
 /-!
 # Why some law about the normalizer is still needed
 
-A counterexample for `Tamalean/Core/Normalized/DestructorFreeSound.lean`.
+A counterexample for `Tamalean/Metatheory/Normalized/DestructorFreeSound.lean`.
 -/
 
 public section
@@ -16,7 +16,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Semantics.CollapseCounterexample
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 -- ============================================================================
 -- §12  Why *some* law about the normalizer is still needed

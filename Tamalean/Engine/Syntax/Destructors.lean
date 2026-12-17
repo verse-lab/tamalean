@@ -25,7 +25,7 @@ that a term whose signature is not known yet does not get the destructors of non
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 /-- **The destructors of a signature**, as the engine reads them.  A model's instance is the heads
 of its destructor equations (`DestructorRules.instDestructors`). -/
@@ -45,11 +45,11 @@ equations, such as one written by hand in a test, which declares it as its insta
 @[reducible] def Destructors.none (TSig : GTermSignature) : Destructors TSig :=
   ⟨fun _ => false⟩
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Engine
 
 /-- **The symbol is a destructor** (`Destructors`): `Sig.isDestructor f`, for a term, an action and
 a protocol signature alike. -/

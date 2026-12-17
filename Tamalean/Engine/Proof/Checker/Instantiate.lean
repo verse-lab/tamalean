@@ -38,7 +38,7 @@ The proofs about these definitions are in `InstantiateSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -208,4 +208,4 @@ def openExistsGeneral (T : GTheory Sig) (next : Supply) (ctx : Ctx Sig) (bound :
 
 end Refutation.Checker
 
-end Tamalean.Core
+end Tamalean.Engine

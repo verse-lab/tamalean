@@ -1,13 +1,13 @@
 module
 
 public import Tamalean.Examples.Minimal.MinimalPSK
-public import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+public import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
 public import Tamalean.Engine.Search.RefutationSearch
-public import Tamalean.Core
+public import Tamalean.Metatheory
 meta import Tamalean.Examples.Minimal.MinimalPSK
-meta import Tamalean.Core.Proof.Checker.RefutationCheckerSound
+meta import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
 meta import Tamalean.Engine.Search.RefutationSearch
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 
 /-!
 # An instance is taken once; its residual is simplified where it stands
@@ -33,8 +33,10 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Reuse.TakenOnce
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Examples.Minimal.MinimalPSK
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Examples.Minimal.MinimalPSK
 
 abbrev S := protocolSig
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩

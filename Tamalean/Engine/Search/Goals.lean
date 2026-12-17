@@ -74,10 +74,10 @@ agreement of the steps' records with their instances, and the trace read off the
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.SolvedForm
+namespace Tamalean.Engine.Refutation.SolvedForm
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+open Tamalean.Engine.Refutation.Search Tamalean.Engine.Witness
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -624,4 +624,4 @@ def openGoals (registry : GRuleRegistry Sig) [RegistryCarrier registry] (D : Cri
     formulaGoals registry lemmas ctx next ++ pairingGoals registry D ctx r ++
     mergeGoals registry D v raw r ++ orderGoals registry D v raw r
 
-end Tamalean.Core.Refutation.SolvedForm
+end Tamalean.Engine.Refutation.SolvedForm

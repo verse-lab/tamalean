@@ -40,7 +40,7 @@ further out, guards a variable, in either orientation and in any order of the qu
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.TraceEval
+namespace Tamalean.Engine.TraceEval
 
 /-- The labels of a concrete trace: for each step, its actions, normalized. -/
 abbrev Labels (Sig : GProtocolSignature) := List (List (GAction Sig))
@@ -393,7 +393,7 @@ def evalG (T : GTheory Sig) (L : Labels Sig) :
 
 /-- **Every quantifier of the formula has the guards the evaluator reads its candidates from**:
 positive ones for an existential, negative ones for a universal.  The evaluator decides such a
-formula under any valuations (`evalG_isSome`, in `Core/Normalized/TraceEvalDecided.lean`). -/
+formula under any valuations (`evalG_isSome`, in `Metatheory/Normalized/TraceEvalDecided.lean`). -/
 def decidesB (T : GTheory Sig) : NNFFormula Sig → Bool
   | .tt | .ff | .atom _ _ => true
   | .and a b | .or a b => decidesB T a && decidesB T b
@@ -402,4 +402,4 @@ def decidesB (T : GTheory Sig) : NNFFormula Sig → Bool
   | .exT i b => (posTimeGuards i [] b).isSome && decidesB T b
   | .allT i b => (negTimeGuards i [] b).isSome && decidesB T b
 
-end Tamalean.Core.TraceEval
+end Tamalean.Engine.TraceEval

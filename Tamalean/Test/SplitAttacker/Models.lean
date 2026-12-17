@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core.SplitAttacker.Statements
-public import Tamalean.Core.SplitAttacker.Bridge
-public import Tamalean.Core.SplitAttacker.Checks
+public import Tamalean.Metatheory.SplitAttacker.Statements
+public import Tamalean.Metatheory.SplitAttacker.Bridge
+public import Tamalean.Metatheory.SplitAttacker.Checks
 public import Tamalean.Examples.Minimal.MinimalPSK
 public import Tamalean.Examples.DH.Model
 public import Tamalean.Examples.Xor.Model
@@ -29,7 +29,7 @@ model with its own meaning, which the engine proves no lemma of.
 
 namespace Tamalean.Test.SplitAttacker
 
-open Tamalean.Core Tamalean.Spec
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Spec
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 

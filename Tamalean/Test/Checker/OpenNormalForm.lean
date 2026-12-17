@@ -1,13 +1,13 @@
 module
 
-public import Tamalean.Core
-public import Tamalean.Theories.DHGroup
-public import Tamalean.Theories.Xor
-meta import Tamalean.Core
-meta import Tamalean.Theories.DHGroup
-meta import Tamalean.Theories.Xor
-import Tamalean.Theories
-meta import Tamalean.Theories
+public import Tamalean.Metatheory
+public import Tamalean.Metatheory.Theories.DHGroup
+public import Tamalean.Metatheory.Theories.Xor
+meta import Tamalean.Metatheory
+meta import Tamalean.Metatheory.Theories.DHGroup
+meta import Tamalean.Metatheory.Theories.Xor
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # The open normal form of a term
@@ -43,7 +43,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Checker.OpenNormalForm
 
-open Tamalean.Core Tamalean.Core.Frontend Tamalean.Core.Refutation
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Frontend Tamalean.Metatheory.Refutation
+  Tamalean.Engine.Refutation
 
 tamarin_theory Keys
 
@@ -203,7 +204,7 @@ does not (`normAccepts`); else it keeps the term's head and reads its arguments 
 
 section Reading
 
-open Keys Tamalean.Core.Refutation.Checker
+open Keys Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
 
 def pairP (a b : Pat) : Pat := .func .pair [a, b]
 def fstP (a : Pat) : Pat := .func .fst [a]

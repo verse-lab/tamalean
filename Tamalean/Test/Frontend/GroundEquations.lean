@@ -1,11 +1,11 @@
 module
 
-public import Tamalean.Core
-public import Tamalean.Theories.DHGroup
-meta import Tamalean.Core
-meta import Tamalean.Theories.DHGroup
-import Tamalean.Theories
-meta import Tamalean.Theories
+public import Tamalean.Metatheory
+public import Tamalean.Metatheory.Theories.DHGroup
+meta import Tamalean.Metatheory
+meta import Tamalean.Metatheory.Theories.DHGroup
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Frontend: equations with a ground right-hand side
@@ -33,7 +33,7 @@ a ground one.
 
 @[expose] public section
 
-open Tamalean.Core Tamalean.Core.Frontend
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Frontend
 open Tamalean.Spec
 
 namespace Tamalean.Test.Frontend.GroundEquations
@@ -71,12 +71,12 @@ example : registry.theory.ShapeLaw :=
     (fun f hf => by cases f <;> first | rfl | (revert hf; decide)) (by decide) (by decide)
 /-- The laws of the carrier that the completeness proofs read, emitted by the frontend
 (`emitCarrierLaws`). -/
-example : Tamalean.Core.Refutation.Search.TableLaws registry := registry_tableLaws
-example : Tamalean.Core.Refutation.Search.SearchFacts registry := registry_searchFacts
+example : Tamalean.Metatheory.Refutation.Search.TableLaws registry := registry_tableLaws
+example : Tamalean.Metatheory.Refutation.Search.SearchFacts registry := registry_searchFacts
 example : Normalization.Generic registry.theory.normTerm := registry_generic
 /-- Over free constructors, the carrier has what the progress cases at `verify` and `true` read,
 with no heads of the base, emitted by the frontend (`emitGroundHeads`). -/
-example : Tamalean.Core.Refutation.Search.GroundHeads registry.theory groundRules fun _ => false :=
+example : Tamalean.Metatheory.Refutation.Search.GroundHeads registry.theory groundRules fun _ => false :=
   registry_groundHeads
 end GrPair
 
@@ -108,17 +108,17 @@ example : registry.theory.ShapeLaw :=
     (fun f hf => by cases f <;> first | rfl | (revert hf; decide)) (by decide) (by decide)
 /-- The laws of the carrier that the completeness proofs read, emitted by the frontend
 (`emitCarrierLaws`). -/
-example : Tamalean.Core.Refutation.Search.TableLaws registry := registry_tableLaws
-example : Tamalean.Core.Refutation.Search.SearchFacts registry := registry_searchFacts
+example : Tamalean.Metatheory.Refutation.Search.TableLaws registry := registry_tableLaws
+example : Tamalean.Metatheory.Refutation.Search.SearchFacts registry := registry_searchFacts
 example : Normalization.Generic registry.theory.normTerm := registry_generic
 /-- Over free constructors, the carrier has what the progress cases at `verify` and `true` read,
 with no heads of the base, emitted by the frontend (`emitGroundHeads`). -/
-example : Tamalean.Core.Refutation.Search.GroundHeads registry.theory groundRules fun _ => false :=
+example : Tamalean.Metatheory.Refutation.Search.GroundHeads registry.theory groundRules fun _ => false :=
   registry_groundHeads
 /-- The tables' argument patterns are as the closer of irreducible applications reads them, by
 construction (`TablesArgsNormal.withDestructors`): the base has no table, and the argument
 patterns of `verify(sign(m, k), pk(k)) = true` mention no `true`. -/
-example : Tamalean.Core.Refutation.Search.TablesArgsNormal registry :=
+example : Tamalean.Metatheory.Refutation.Search.TablesArgsNormal registry :=
   .withDestructors _ equationRules _ _ rfl rfl rfl (RTheory.caseArgs_of_nil _ rfl)
     (by decide +kernel)
 end GrDestr
@@ -150,21 +150,21 @@ example : registry.theory.ShapeLaw :=
     (fun f hf => by cases f <;> first | rfl | (revert hf; decide)) (by decide) (by decide)
 /-- The laws of the carrier that the completeness proofs read, emitted by the frontend
 (`emitCarrierLaws`). -/
-example : Tamalean.Core.Refutation.Search.TableLaws registry := registry_tableLaws
-example : Tamalean.Core.Refutation.Search.SearchFacts registry := registry_searchFacts
+example : Tamalean.Metatheory.Refutation.Search.TableLaws registry := registry_tableLaws
+example : Tamalean.Metatheory.Refutation.Search.SearchFacts registry := registry_searchFacts
 example : Normalization.Generic registry.theory.normTerm := registry_generic
 /-- The carrier has what the progress cases at `verify` and `true` read, with the builtin's
 symbols as the base's heads, emitted by the frontend (`emitGroundHeads`): the rule names `m` only
 inside `sign(m, k)`. -/
-example : Tamalean.Core.Refutation.Search.GroundHeads registry.theory groundRules
-    fun f => !(Tamalean.Theories.DHGroup.rtheory theorySymbols).isOpaque f :=
+example : Tamalean.Metatheory.Refutation.Search.GroundHeads registry.theory groundRules
+    fun f => !(Tamalean.Metatheory.Theories.DHGroup.rtheory theorySymbols).isOpaque f :=
   registry_groundHeads
 /-- The tables' argument patterns are as the closer of irreducible applications reads them, by
 construction (`TablesArgsNormal.withDestructors`): the cases of `exp`
 (`DHGroup.rtheory_caseArgs`), and those of `verify`. -/
-example : Tamalean.Core.Refutation.Search.TablesArgsNormal registry :=
+example : Tamalean.Metatheory.Refutation.Search.TablesArgsNormal registry :=
   .withDestructors _ equationRules _ _ rfl rfl rfl
-    (Tamalean.Theories.DHGroup.rtheory_caseArgs theorySymbols) (by decide +kernel)
+    (Tamalean.Metatheory.Theories.DHGroup.rtheory_caseArgs theorySymbols) (by decide +kernel)
 end GrDH
 
 /-! ## A ground equation whose argument mentions a ground right-hand side's head
@@ -186,7 +186,7 @@ namespace GrNested
 example : equationRules.groundArgsB = false := by decide +kernel
 /-- error: Unknown identifier `registry_tableLaws` -/
 #guard_msgs in
-example : Tamalean.Core.Refutation.Search.TableLaws registry := registry_tableLaws
+example : Tamalean.Metatheory.Refutation.Search.TableLaws registry := registry_tableLaws
 end GrNested
 
 /-! ## Rejection -/

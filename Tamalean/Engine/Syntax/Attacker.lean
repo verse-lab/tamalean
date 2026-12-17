@@ -56,7 +56,7 @@ The function-dependent capabilities are generic as well:
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 namespace AttackerRules
 
@@ -792,7 +792,7 @@ flattens and sorts, so `KD(a ++ b ++ c)` is the premise of the instance at `x :=
 `y := c` as much as of the one at `x := b`, `y := a ++ c`.  The one rule so concludes every
 non-empty proper sub-multiset of a deconstructed union, as Tamarin's does, and needs no twin for
 the second argument (`kdUnionStep_instance`, in
-`Tamalean/Core/Normalized/UnionDeconstruction.lean`: every instance of Tamarin's rule modulo the
+`Tamalean/Metatheory/Normalized/UnionDeconstruction.lean`: every instance of Tamarin's rule modulo the
 equations is a step of this one).
 
 **Why it is needed.**  A theory-deconstruction rule (`kdTheoryRule`) only *builds*
@@ -966,4 +966,4 @@ theorem defaultAttackerRules_noKB
 
 end AttackerRules
 
-end Tamalean.Core
+end Tamalean.Engine

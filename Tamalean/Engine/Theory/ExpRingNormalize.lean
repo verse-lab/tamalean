@@ -5,7 +5,7 @@ public import Tamalean.Spec.Model.Theories.DHModule
 
 @[expose] public section
 
-open Tamalean.Core
+open Tamalean.Engine
 open Tamalean.Spec
 
 /-!
@@ -49,23 +49,25 @@ One bottom-up normalizing constructor, `top`, as for the DH group:
 
 Structural recursion only (`gflat`, `List.flatMap`, `List.map`, `insertAll`, `cancelCommon`,
 `norm`), so the kernel evaluates `ringNorm` under `decide`.  The proofs are in
-`Tamalean/Theories/ExpRing/`.
+`Tamalean/Metatheory/Theories/ExpRing/`.
 -/
 
-namespace Tamalean.Spec.Theories.DHModule.ExpRing
+namespace Tamalean.Engine.Theories.ExpRing
+
+open Tamalean.Spec.Theories Tamalean.Spec.Theories.DHModule.ExpRing
 
 /-- **The exponent ring theory**: AC for `add`, AC for `mult`, then the four rules. -/
 def eqs {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   AC.equations S.add ++ AC.equations S.mult ++ eqsWithoutAC S
 
-end Tamalean.Spec.Theories.DHModule.ExpRing
+end Tamalean.Engine.Theories.ExpRing
 
-namespace Tamalean.Theories.ExpRing
+namespace Tamalean.Engine.Theories.ExpRing
 
 open Tamalean.Spec.Theories.DHModule.ExpRing
-open Tamalean.Core Tamalean.Core.Normalization
-open Tamalean.Theories.DHGroup (SBag gflat gNF gmul ginv)
-open Tamalean.Theories.DHMonoid (mulN)
+open Tamalean.Engine Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.DHGroup (SBag gflat gNF gmul ginv)
+open Tamalean.Engine.Theories.DHMonoid (mulN)
 
 variable {TSig : GTermSignature}
 
@@ -103,4 +105,4 @@ rewritten; everything else is `GTerm.func`. -/
 /-- **The normalizer.** -/
 def ringNorm (S : Symbols TSig) : GTerm TSig → GTerm TSig := norm (top S)
 
-end Tamalean.Theories.ExpRing
+end Tamalean.Engine.Theories.ExpRing

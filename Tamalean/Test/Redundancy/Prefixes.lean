@@ -8,7 +8,7 @@ meta import Tamalean.Test.Spthy.DHExponent
 /-!
 # Prefixes of a trace: what they keep
 
-What survives cutting a trace down to a prefix (`Tamalean/Core/NonRedundant/Prefixes.lean`), each
+What survives cutting a trace down to a prefix (`Tamalean/Metatheory/NonRedundant/Prefixes.lean`), each
 fact decided by the kernel, on the manual's `InductionExample` (`spthy/induction_example.spthy`):
 
 * **restrictions that hold on every prefix** (`NNFFormula.safeIn`): "a value starts once", whose
@@ -28,7 +28,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Redundancy.Prefixes
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Test.Tactics.TraceInduction.InductionExample
 
 /-! ## Restrictions that hold on every prefix -/
@@ -74,7 +74,7 @@ example : (HasRedundancyCriteria.criteria
 /-! ## Axioms -/
 
 /--
-info: 'Tamalean.Core.NNFFormula.evalT_take_of_safeIn' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Engine.NNFFormula.evalT_take_of_safeIn' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms NNFFormula.evalT_take_of_safeIn

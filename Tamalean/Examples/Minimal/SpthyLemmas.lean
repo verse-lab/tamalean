@@ -32,7 +32,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Examples.Minimal.SpthyLemmas
 
-open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.Minimal.MinimalPSK
   Tamalean.Examples.Minimal.Pattern
 open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty)
 

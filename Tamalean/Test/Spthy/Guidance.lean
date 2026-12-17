@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core
-meta import Tamalean.Core
+public import Tamalean.Metatheory
+meta import Tamalean.Metatheory
 
 /-!
 # The `.spthy` reader skips the guidance a model gives Tamarin's search
@@ -21,7 +21,7 @@ as in a file without guidance.
 
 namespace Tamalean.Test.Spthy.Guidance
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 /--
 info: spthy/guidance.spthy:13:1: tamarin_theory_file: the search does not follow Tamarin's search guidance, which the reader skips (`heuristic:`, `tactic:`, `heuristic=…` and the marks `[+]`, `[-]`): `certify` ranks by its `ranked_by` clause or by the model's `DefaultHeuristic`, so a search on this model is not at equal guidance with Tamarin's

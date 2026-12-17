@@ -23,7 +23,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Semantics.WitnessChecks
 
-open Tamalean.Core Tamalean.Core.TraceEval Tamalean.Core.Witness Tamalean.Examples.Minimal.MinimalPSK
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.TraceEval Tamalean.Engine.TraceEval
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness Tamalean.Examples.Minimal.MinimalPSK
   Tamalean.Examples.Minimal.ExampleTraces.HappyPath
 
 /-- The labels of the happy path. -/

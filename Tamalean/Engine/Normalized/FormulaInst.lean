@@ -24,7 +24,7 @@ The proofs about these definitions are in `FormulaInstSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {Sig : GProtocolSignature}
 
@@ -146,4 +146,4 @@ def NNFFormula.mapVars (f : TermMetaId → TermMetaId) (g : TimeMetaId → TimeM
   | .allT i body => .allT (g i) (body.mapVars f g)
   | .exT i body => .exT (g i) (body.mapVars f g)
 
-end Tamalean.Core
+end Tamalean.Engine

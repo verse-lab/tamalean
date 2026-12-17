@@ -43,9 +43,9 @@ two such slots (`refutedIn`).  The proofs about the classes and the closers are 
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature}
 
@@ -116,4 +116,4 @@ def slotEqClash (ctx : Ctx Sig) (cls : Nat → Nat := classRep (slotClasses ctx)
     | .formula (.atom false (.tEq a b)) => cls a.val == cls b.val
     | _ => false
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

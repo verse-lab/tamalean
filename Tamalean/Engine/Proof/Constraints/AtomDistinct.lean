@@ -32,9 +32,9 @@ The proofs about these definitions are in `AtomDistinctSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -112,4 +112,4 @@ def atomDistinctClash (registry : GRuleRegistry Sig) [RegistryCarrier registry]
       distinctClash registry.theory defs n fresh neqs ab.1 ab.2)
     || (sortConds ctx).any (openSortClash registry.theory defs n fresh neqs)
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

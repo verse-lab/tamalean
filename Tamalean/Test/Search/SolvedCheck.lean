@@ -22,8 +22,8 @@ meta import Tamalean.Test.Sources.MultisetSources
 meta import Tamalean.Test.Reuse.Lemmas
 meta import Tamalean.Examples.Minimal.Properties
 meta import Tamalean.Examples.Minimal.Pattern
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # The solved check
@@ -79,8 +79,10 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Search.SolvedCheck.Conditions
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Refutation.SolvedForm
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm
 open Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
 open Tamalean.Examples.Minimal.Pattern
 
@@ -460,7 +462,8 @@ proves by a trace, the lemma that its formula has no trace. -/
 
 namespace Tamalean.Test.Search.SolvedCheck.Minimal
 
-open Tamalean.Core Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.Minimal
+  Tamalean.Examples.Minimal.MinimalPSK
 
 /-! `Tamalean/Test/Search/AttackExtraction.lean`: the attacker knows a name he never sends; an
 initiator starts a run no responder commits to; nonce secrecy without its escape, every leaf of
@@ -687,16 +690,16 @@ limit (`DeadEndsXor.lean`). -/
 
 namespace Tamalean.Test.Search.SolvedCheck.Xor
 
-open Tamalean.Core Tamalean.Test.Attacker Tamalean.Examples.Xor
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Test.Attacker Tamalean.Examples.Xor
 
 local instance (priority := high) :
     Refutation.Checker.DefaultGraphSourcesUnderCriteria XorPairGap.registry := ⟨[]⟩
 
-open Refutation.Checker LAK06 in
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker LAK06 in
 local instance (priority := high) : DefaultGraphSourcesUnderCriteria registry :=
   ⟨SourceEntry.graphSources [registry_sourceTable.entry1]⟩
 
-open Refutation.Checker LAK06 in
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker LAK06 in
 local instance (priority := high) : CertifiedGraphSourcesOn registry
     (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant
     (SourceEntry.graphSources [registry_sourceTable.entry1]) :=
@@ -819,7 +822,7 @@ tables, where the search proves the lemma. -/
 
 namespace Tamalean.Test.Search.SolvedCheck.Raw
 
-open Tamalean.Core Tamalean.Test.Spthy
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Test.Spthy
 
 /--
 error: solved_table: the search finds a plan
@@ -842,7 +845,7 @@ attack Tamarin finds. -/
 
 namespace Tamalean.Test.Search.SolvedCheck.Multiset
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 /-! `secret_s` of the union gap, which Tamarin falsifies: the search's chain step at the union
 `~s ++ 'a'` takes one element out, as Tamarin's does, and the case that takes `~s` out ends at
@@ -924,7 +927,8 @@ search first completes one, and every solved leaf has a trace. -/
 
 namespace Tamalean.Test.Search.SolvedCheck.Sweep
 
-open Tamalean.Core Tamalean.Examples.Minimal Tamalean.Examples.Minimal.MinimalPSK
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.Minimal
+  Tamalean.Examples.Minimal.MinimalPSK
 open Tamalean.Examples.Minimal.Properties Tamalean.Test.Reuse.Lemmas
 
 set_option maxHeartbeats 2000000
@@ -1064,7 +1068,7 @@ a rule that accepts a hash of a pair.  The attacks decrypt, project and hash. -/
 
 namespace Tamalean.Test.Search.SolvedCheck
 
-open Tamalean.Core.Frontend
+open Tamalean.Engine.Frontend
 
 tamarin_theory Vault
 functions: h/1, senc/2, sdec/2, pair/2, fst/1, snd/1
@@ -1094,7 +1098,7 @@ end Tamalean.Test.Search.SolvedCheck
 
 namespace Tamalean.Test.Search.SolvedCheck.Vault
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 /-! The first component of the pair is not secret: the key leaks, and the attacker decrypts and
 projects.  Nor is the hash of the second, which he builds from it. -/
@@ -1200,7 +1204,7 @@ parameter by parameter (`nodeEq`), as Tamarin unifies them position by position.
 
 namespace Tamalean.Test.Search.SolvedCheck
 
-open Tamalean.Core.Frontend
+open Tamalean.Engine.Frontend
 
 tamarin_theory TwoIn
 rule R:
@@ -1213,7 +1217,7 @@ end Tamalean.Test.Search.SolvedCheck
 
 namespace Tamalean.Test.Search.SolvedCheck.TwoIn
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 /--
 error: 1 open leaf
@@ -1254,7 +1258,7 @@ leaf builds a trace that realizes it. -/
 
 namespace Tamalean.Test.Search.SolvedCheck
 
-open Tamalean.Core.Frontend
+open Tamalean.Engine.Frontend
 
 tamarin_theory EchoHash
 functions: h/1
@@ -1284,7 +1288,7 @@ end Tamalean.Test.Search.SolvedCheck
 
 namespace Tamalean.Test.Search.SolvedCheck.EchoHash
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 /--
 error: 2 open leaves
@@ -1310,7 +1314,7 @@ end Tamalean.Test.Search.SolvedCheck.EchoHash
 
 namespace Tamalean.Test.Search.SolvedCheck.EchoTwice
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 /--
 error: 4 open leaves

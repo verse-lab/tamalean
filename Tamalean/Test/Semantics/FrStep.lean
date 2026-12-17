@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core.Normalized.Semantics
+public import Tamalean.Metatheory.Normalized.Semantics
 public import Tamalean.Examples.Minimal.Pattern
-meta import Tamalean.Core.Normalized.Semantics
+meta import Tamalean.Metatheory.Normalized.Semantics
 meta import Tamalean.Examples.Minimal.Pattern
 
 /-!
@@ -21,7 +21,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Semantics.FrStep
 
-open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.Minimal.MinimalPSK
 
 /-- The `fr` step generating the fresh name `~0`. -/
 def frStep : GStep protocolSig :=

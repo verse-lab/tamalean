@@ -50,7 +50,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Engine
 
 namespace GTermPattern
 
@@ -104,9 +104,9 @@ end GTerm
 
 end Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -143,4 +143,4 @@ def occursClash (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx :
       occursPairIn registry.theory.argwise irrs (resolveN defs (defs.length + 1) p.1)
         (resolveN defs (defs.length + 1) p.2)
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

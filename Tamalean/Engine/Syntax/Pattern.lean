@@ -37,7 +37,7 @@ mutual-with-list-helper shape so that they compile structurally and reduce by
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 -- ============================================================================
 -- Meta variable IDs and valuations
@@ -71,11 +71,11 @@ instance instDecidableEqGActionPattern (Sig : GActionSignature) :
     DecidableEq (GActionPattern Sig) :=
   inferInstance
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Engine
 
 namespace GTerm
 

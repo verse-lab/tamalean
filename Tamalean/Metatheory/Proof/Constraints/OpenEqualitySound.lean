@@ -1,0 +1,379 @@
+module
+
+public import Tamalean.Engine.Proof.Constraints.OpenEquality
+import Tamalean.Metatheory.Proof.Constraints.SlotClassesSound
+public import Tamalean.Metatheory.Normalized.ConstraintLanguageSound
+
+/-!
+# Equalities between open terms: the proofs
+
+The soundness of the closer for an equality between open terms modulo the theory, with its examples.
+The code they are about is in `OpenEquality.lean`.
+-/
+
+public section
+
+open Tamalean.Spec
+
+namespace Tamalean.Metatheory.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
+
+open Tamalean.Metatheory
+
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {π : Nat → Nat → Option (Nat × Nat)}
+
+/-! ## Normalized evaluation is a congruence -/
+
+/-- Pointwise equal normal forms of the valuation give equal normal forms of the
+evaluated pattern. -/
+theorem normEval_congr (T : GTheory Sig) {tv₁ tv₂ : Sig.TermValuation} :
+    ∀ p : Sig.GTermPattern,
+      (∀ id ∈ p.metas, T.normTerm (tv₁ id) = T.normTerm (tv₂ id)) →
+        T.normTerm (p.eval tv₁) = T.normTerm (p.eval tv₂) := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar id =>
+      intro h
+      exact h id (by simp)
+  | fresh _ | const _ =>
+      intro _
+      rfl
+  | func f args ih =>
+      intro h
+      simp only [GTermPattern.eval_func]
+      apply T.normFunc_congr
+      simp only [List.map_map]
+      exact List.map_congr_left (fun q hq =>
+        ih q hq (fun id hid => h id (by
+          simp only [GTermPattern.metas_func, List.mem_flatMap]
+          exact ⟨q, hq, hid⟩)))
+
+/-! ## 1. Equations, split along argument-wise heads -/
+
+private theorem map_eq_zip {α β : Type _} (g : α → β) : ∀ {as bs : List α},
+    as.map g = bs.map g → ∀ {x y}, (x, y) ∈ as.zip bs → g x = g y
+  | [], _, _, _, _, hm => by simp at hm
+  | _ :: _, [], h, _, _, _ => by simp at h
+  | a :: as, b :: bs, h, x, y, hm => by
+      simp only [List.map_cons, List.cons.injEq] at h
+      simp only [List.zip_cons_cons, List.mem_cons, Prod.mk.injEq] at hm
+      rcases hm with ⟨rfl, rfl⟩ | hm
+      · exact h.1
+      · exact map_eq_zip g h.2 hm
+
+/-- Every split equation holds whenever the original does. -/
+theorem alignArgwise_sound (T : GTheory Sig) (tv : Sig.TermValuation) :
+    ∀ n (l r : Sig.GTermPattern), T.normTerm (l.eval tv) = T.normTerm (r.eval tv) →
+      ∀ p ∈ alignArgwise T.argwise n l r,
+        T.normTerm (p.1.eval tv) = T.normTerm (p.2.eval tv) := by
+  intro n
+  induction n with
+  | zero =>
+      intro l r h p hp
+      simp only [alignArgwise, List.mem_singleton] at hp
+      subst hp
+      exact h
+  | succ n ih =>
+      intro l r h p hp
+      simp only [alignArgwise, List.mem_cons] at hp
+      rcases hp with rfl | hp
+      · exact h
+      · split at hp
+        · rename_i f as g bs
+          split_ifs at hp with hc
+          · obtain ⟨rfl, hop, _⟩ := hc
+            rw [List.mem_flatMap] at hp
+            obtain ⟨⟨x, y⟩, hxy, hp⟩ := hp
+            apply ih x y _ p hp
+            simp only [GTermPattern.eval_func] at h
+            rw [T.argwise_sound f hop, T.argwise_sound f hop] at h
+            simp only [GTerm.func.injEq, true_and, List.map_map] at h
+            exact map_eq_zip _ h hxy
+          · simp at hp
+        · simp at hp
+
+theorem ctxEqPairs_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
+    {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∀ p ∈ ctxEqPairs registry.theory ctx,
+      registry.theory.normTerm (p.1.eval tv) = registry.theory.normTerm (p.2.eval tv) := by
+  intro p hp
+  simp only [ctxEqPairs, List.mem_flatMap] at hp
+  obtain ⟨c, hc, hp⟩ := hp
+  split at hp
+  · rename_i a b
+    have := henv _ hc
+    simp only [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT, GTheory.TermEq] at this
+    exact alignArgwise_sound registry.theory tv alignDepth a b this p hp
+  · simp at hp
+
+/-! ## 2. Definitions, and substituting them
+
+Each metavariable gets at most one definition.  Equations are read oldest first, so an
+equation added later never displaces a definition already in use: adding a constraint to a
+context can only add definitions.  An equation between two metavariables points the
+undefined one at the defined one, and a definition whose right-hand side, resolved with the
+definitions accepted so far, mentions the metavariable itself is skipped, so the accepted
+definitions never form a cycle and substituting them cannot blow up.  Skipping a
+definition is always sound: each accepted one still holds on its own.  (An equation skipped
+for that reason has no solution when the metavariable sits below argument-wise symbols only;
+the occurs check then closes the branch, `occursClash` in `OccursCheck.lean`.) -/
+
+variable {sorted : List TermMetaId}
+
+theorem orientWith_sound (T : GTheory Sig) (tv : Sig.TermValuation)
+    (defs : List (TermMetaId × Sig.GTermPattern)) {p : Sig.GTermPattern × Sig.GTermPattern}
+    (hp : T.normTerm (p.1.eval tv) = T.normTerm (p.2.eval tv))
+    {d : TermMetaId × Sig.GTermPattern} (hd : orientWith sorted defs p = some d) :
+    T.normTerm (tv d.1) = T.normTerm (d.2.eval tv) := by
+  obtain ⟨l, r⟩ := p
+  cases l with
+  | metaVar a =>
+      cases r with
+      | metaVar b =>
+          simp only [orientWith] at hd
+          split_ifs at hd <;>
+            first
+            | (simp at hd; done)
+            | (cases hd; simpa using hp)
+            | (cases hd; simpa using hp.symm)
+      | fresh _ | const _ => simp only [orientWith, Option.some.injEq] at hd; subst hd; simpa using hp
+      | func f as => simp only [orientWith, Option.some.injEq] at hd; subst hd; simpa using hp
+  | fresh _ | const _ =>
+      cases r with
+      | metaVar b =>
+          simp only [orientWith, Option.some.injEq] at hd; subst hd; simpa using hp.symm
+      | fresh _ | const _ => simp [orientWith] at hd
+      | func _ _ => simp [orientWith] at hd
+  | func f as =>
+      cases r with
+      | metaVar b =>
+          simp only [orientWith, Option.some.injEq] at hd; subst hd; simpa using hp.symm
+      | fresh _ | const _ => simp [orientWith] at hd
+      | func _ _ => simp [orientWith] at hd
+
+theorem addDef_sound (T : GTheory Sig) (tv : Sig.TermValuation)
+    {defs : List (TermMetaId × Sig.GTermPattern)}
+    (hdefs : ∀ d ∈ defs, T.normTerm (tv d.1) = T.normTerm (d.2.eval tv))
+    {p : Sig.GTermPattern × Sig.GTermPattern}
+    (hp : T.normTerm (p.1.eval tv) = T.normTerm (p.2.eval tv)) :
+    ∀ d ∈ addDef sorted defs p, T.normTerm (tv d.1) = T.normTerm (d.2.eval tv) := by
+  intro d hd
+  unfold addDef at hd
+  split at hd
+  · exact hdefs d hd
+  · rename_i d' hor
+    split_ifs at hd
+    · exact hdefs d hd
+    · rcases List.mem_cons.mp hd with rfl | hd
+      · exact orientWith_sound T tv defs hp hor
+      · exact hdefs d hd
+
+private theorem foldl_addDef_sound (T : GTheory Sig) (tv : Sig.TermValuation) :
+    ∀ (ps : List (Sig.GTermPattern × Sig.GTermPattern))
+      (defs : List (TermMetaId × Sig.GTermPattern)),
+      (∀ p ∈ ps, T.normTerm (p.1.eval tv) = T.normTerm (p.2.eval tv)) →
+      (∀ d ∈ defs, T.normTerm (tv d.1) = T.normTerm (d.2.eval tv)) →
+      ∀ d ∈ ps.foldl (addDef sorted) defs, T.normTerm (tv d.1) = T.normTerm (d.2.eval tv)
+  | [], _, _, hdefs => hdefs
+  | p :: ps, defs, hps, hdefs =>
+      foldl_addDef_sound T tv ps (addDef sorted defs p) (fun q hq => hps q (List.mem_cons_of_mem _ hq))
+        (addDef_sound T tv hdefs (hps p (List.mem_cons_self ..)))
+
+/-- **The definitions of a context hold where its equations do**, modulo the theory: they are
+read off its equations alone (`ctxEqPairs`). -/
+theorem ctxDefs_sound_of (T : GTheory Sig) (tv : Sig.TermValuation) {ctx : Ctx Sig}
+    (h : ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ ctx →
+      T.normTerm (a.eval tv) = T.normTerm (b.eval tv)) :
+    ∀ d ∈ ctxDefs T ctx, T.normTerm (tv d.1) = T.normTerm (d.2.eval tv) :=
+  ctxDefs_eq_foldl T ctx ▸ foldl_addDef_sound T tv _ [] (fun p hp => by
+    obtain ⟨c, hc, hp⟩ := List.mem_flatMap.mp (List.mem_reverse.mp hp)
+    split at hp
+    · exact alignArgwise_sound T tv alignDepth _ _ (h _ _ hc) p hp
+    · cases hp) (by simp)
+
+theorem ctxDefs_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
+    {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∀ d ∈ ctxDefs registry.theory ctx,
+      registry.theory.normTerm (tv d.1) = registry.theory.normTerm (d.2.eval tv) :=
+  ctxDefs_eq_foldl registry.theory ctx ▸ foldl_addDef_sound registry.theory tv _ []
+    (fun p hp => ctxEqPairs_sound registry henv p (List.mem_reverse.mp hp)) (by simp)
+
+/-- Substituting definitions that hold modulo the theory preserves normalized evaluation. -/
+theorem resolveN_sound (T : GTheory Sig) (tv : Sig.TermValuation)
+    {defs : List (TermMetaId × Sig.GTermPattern)}
+    (hdefs : ∀ d ∈ defs, T.normTerm (tv d.1) = T.normTerm (d.2.eval tv)) :
+    ∀ n (p : Sig.GTermPattern),
+      T.normTerm ((resolveN defs n p).eval tv) = T.normTerm (p.eval tv) := by
+  intro n
+  induction n with
+  | zero => intro p; rfl
+  | succ n ih =>
+      intro p
+      simp only [resolveN]
+      split
+      · rfl
+      rw [ih, GTermPattern.eval_subst]
+      apply normEval_congr
+      intro id _
+      unfold defsSubst
+      split
+      · rename_i d hfind
+        have hmem := List.mem_of_find?_eq_some hfind
+        have hid : d.1 = id := by simpa using List.find?_some hfind
+        rw [← hid]
+        exact (hdefs d hmem).symm
+      · rfl
+
+theorem closeUnderDefs_sound (T : GTheory Sig) (tv : Sig.TermValuation)
+    {defs : List (TermMetaId × Sig.GTermPattern)}
+    (hdefs : ∀ d ∈ defs, T.normTerm (tv d.1) = T.normTerm (d.2.eval tv)) (n : Nat)
+    (P : Sig.GTerm → Prop) (hP : ∀ a b, T.normTerm a = T.normTerm b → P a → P b)
+    {ms : List TermMetaId} (hms : ∀ m ∈ ms, P (tv m)) :
+    ∀ m ∈ closeUnderDefs defs n ms, P (tv m) := by
+  intro m hm
+  simp only [closeUnderDefs, List.mem_append, List.mem_filterMap] at hm
+  rcases hm with hm | ⟨m0, hm0, hres⟩
+  · exact hms m hm
+  · split at hres
+    · rename_i m' hr
+      cases hres
+      have h := resolveN_sound T tv hdefs n (.metaVar m0)
+      rw [hr] at h
+      simp only [GTermPattern.eval_metaVar] at h
+      exact hP _ _ h.symm (hms m0 hm0)
+    · simp at hres
+
+/-! ## 3. Comparing open terms modulo the theory -/
+
+/-- **Soundness.**  By the carrier's open-comparison law, patterns the test identifies have
+equal normalized evaluations at every valuation. -/
+theorem openEq_sound (T : GTheory Sig) {p q : Sig.GTermPattern}
+    (h : openEq T p q = true) (tv : Sig.TermValuation) :
+    T.normTerm (p.eval tv) = T.normTerm (q.eval tv) := by
+  simp only [openEq, decide_eq_true_eq] at h
+  have hp := GTermPattern.freshBelow_of_freshCeil_le p (Nat.le_max_left p.freshCeil q.freshCeil)
+  have hq := GTermPattern.freshBelow_of_freshCeil_le q (Nat.le_max_right p.freshCeil q.freshCeil)
+  have := T.freshSubstStable
+    (fun n => if max p.freshCeil q.freshCeil ≤ n then tv ⟨n - max p.freshCeil q.freshCeil⟩
+      else .fresh n) _ _ h
+  rwa [GTermPattern.encodeMetas_substFresh _ tv p hp,
+    GTermPattern.encodeMetas_substFresh _ tv q hq] at this
+
+/-! ## 4. Comparing actions -/
+
+private theorem map_eq_of_zip {α β : Type _} (f g : α → β) : ∀ {as bs : List α},
+    as.length = bs.length → (∀ ab ∈ as.zip bs, f ab.1 = g ab.2) → as.map f = bs.map g
+  | [], [], _, _ => rfl
+  | [], _ :: _, hl, _ => by simp at hl
+  | _ :: _, [], hl, _ => by simp at hl
+  | a :: as, b :: bs, hl, h => by
+      simp only [List.map_cons, List.cons.injEq]
+      exact ⟨h (a, b) (by simp), map_eq_of_zip f g (by simpa using hl)
+        (fun ab hab => h ab (by simp [hab]))⟩
+
+theorem actOpenEq_sound (T : GTheory Sig) (tv : Sig.TermValuation)
+    {defs : List (TermMetaId × Sig.GTermPattern)}
+    (hdefs : ∀ d ∈ defs, T.normTerm (tv d.1) = T.normTerm (d.2.eval tv)) {n : Nat}
+    {A B : GActionPattern Sig} (h : actOpenEq T defs n A B = true) :
+    A.evalT T tv = B.evalT T tv := by
+  have harg : ∀ {a b : Sig.GTermPattern},
+      openEq T (resolveN defs n a) (resolveN defs n b) = true →
+        T.normTerm (a.eval tv) = T.normTerm (b.eval tv) := by
+    intro a b hab
+    have := openEq_sound T hab tv
+    rwa [resolveN_sound T tv hdefs, resolveN_sound T tv hdefs] at this
+  unfold GActionPattern.evalT
+  rw [T.normAction_eq, T.normAction_eq]
+  cases A <;> cases B <;> simp only [actOpenEq, reduceCtorEq] at h
+  case Fresh.Fresh a b => simp [GAction.eval, GAction.mapTerms, harg h]
+  case K.K a b => simp [GAction.eval, GAction.mapTerms, harg h]
+  case KU.KU a b => simp [GAction.eval, GAction.mapTerms, harg h]
+  case ProtoAction.ProtoAction x as y bs =>
+    simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq, List.all_eq_true] at h
+    obtain ⟨⟨rfl, hlen⟩, hall⟩ := h
+    simp only [GAction.eval, GAction.mapTerms, List.map_map, GAction.ProtoAction.injEq,
+      true_and]
+    exact map_eq_of_zip _ _ hlen (fun ab hab => harg (hall ab hab))
+
+/-! ## 5. The closer
+
+The closer first collects the few constraints it can use: observed actions, time-universal
+negative actions, negated actions, and negated equations.  Only when some observed action
+meets a negative action with the same head, or a negated equation is present, does it
+read the context's equations and compare modulo the theory.  Leaves that cannot close this
+way (the common case during search) therefore cost four linear scans, not a pairwise one
+over the whole context. -/
+
+/-- **Soundness.**  A context the open-equality closer accepts has no realization. -/
+theorem openContra_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
+    (ctx : Ctx Sig) (hchk : openContra registry ctx = true)
+    (hreal : CtxRealized registry dt ctx) : False := by
+  obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
+  simp only [openContra, Bool.and_eq_true] at hchk
+  obtain ⟨-, hchk⟩ := hchk
+  have hdefs := ctxDefs_sound registry henv
+  simp only [openContraWith, Bool.or_eq_true, List.any_eq_true] at hchk
+  rcases hchk with
+    (⟨o, ho, Aneg, hAneg, hact⟩ | ⟨o, ho, ng, hng, hpair⟩) | ⟨ab, hab, heq⟩
+  · -- observed action against a time-universal negative action
+    simp only [obsActions, List.mem_filterMap] at ho
+    obtain ⟨c, hc, hco⟩ := ho
+    simp only [univNegActions, List.mem_filterMap] at hAneg
+    obtain ⟨d, hd, hdA⟩ := hAneg
+    split at hco
+    · rename_i A s
+      cases hco
+      split at hdA
+      · rename_i bound B slot
+        split_ifs at hdA with hslot
+        cases hdA
+        subst hslot
+        have hobs := henv _ hc
+        have hneg := henv _ hd
+        simp only [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] at hobs hneg
+        apply hneg (iv s)
+        rw [← actOpenEq_sound registry.theory tv hdefs hact]
+        simpa [TimeValuation.set] using hobs
+      · simp at hdA
+    · simp at hco
+  · -- an action and its negation at two slots of one class: one time point
+    simp only [Bool.and_eq_true] at hpair
+    obtain ⟨hslot, hact⟩ := hpair
+    simp only [obsActions, List.mem_filterMap] at ho
+    obtain ⟨c, hc, hco⟩ := ho
+    simp only [negActions, List.mem_filterMap] at hng
+    obtain ⟨d, hd, hdB⟩ := hng
+    split at hco
+    · rename_i A s
+      cases hco
+      split at hdB
+      · rename_i B s'
+        cases hdB
+        have hst := sameSlot_sound registry henv hslot
+        have hpos := henv _ hc
+        have hneg := henv _ hd
+        simp only [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] at hpos hneg
+        rw [← actOpenEq_sound registry.theory tv hdefs hact, ← hst] at hneg
+        exact hneg hpos
+      · simp at hdB
+    · simp at hco
+  · -- a negated equation between equal terms
+    simp only [negEqs, List.mem_filterMap] at hab
+    obtain ⟨c, hc, hcab⟩ := hab
+    split at hcab
+    · rename_i a b
+      cases hcab
+      have hneq := henv _ hc
+      simp only [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT, GTheory.TermEq] at hneq
+      apply hneq
+      have := openEq_sound registry.theory heq tv
+      rwa [resolveN_sound registry.theory tv hdefs, resolveN_sound registry.theory tv hdefs] at this
+    · simp at hcab
+
+end Tamalean.Metatheory.Refutation.Checker

@@ -50,9 +50,9 @@ The proofs are in `LastSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature}
 
@@ -145,4 +145,4 @@ theorem lastNotBefore_of_nil {ctx : Ctx Sig} (h : lastSlots ctx = []) (i j : Tim
 theorem lastClash_of_nil {ctx : Ctx Sig} (h : lastSlots ctx = []) : lastClash ctx = false := by
   simp [lastClash, h]
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

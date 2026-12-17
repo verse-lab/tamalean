@@ -24,7 +24,7 @@ completeness of the matcher is not required for proof-soundness.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {Sig : GProtocolSignature}
 
@@ -80,11 +80,11 @@ theorem bind_sub {p : TermMetaId} {q : Sig.GTermPattern} {σ σ' : Bindings Sig}
 
 end Bindings
 
-end Tamalean.Core
+end Tamalean.Engine
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Engine
 variable {Sig : GProtocolSignature}
 
 namespace GTermPattern

@@ -1,13 +1,13 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Examples.DH.Types
 public import Tamalean.Engine.Tactics.SourceTables
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Examples.DH.Types
 meta import Tamalean.Engine.Tactics.SourceTables
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Source tables: a partial deconstruction refined by a proved lemma
@@ -47,8 +47,9 @@ criteria have normal deduction, so that the chains of an entry end:
 
 @[expose] public section
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-  Tamalean.Core.Refutation.Search
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+  Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
 open Tamalean.Examples.DH Tamalean.Examples.DH.Dh
 open Tamalean.Spec
 

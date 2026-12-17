@@ -81,17 +81,17 @@ Surface conventions:
   - `revealing-signing` — `revealSign/2`, `revealVerify/3`, `getMessage/1`, `pk/1`, `true/0`;
     `revealVerify(revealSign(m, k), m, pk(k)) = true`, `getMessage(revealSign(m, k)) = m`.
   A symbol two builtins share (`pk`, `true`) is declared once.  The equational builtins
-  select a certified theory carrier from `Tamalean.Theories`:
-  - `diffie-hellman` — Tamarin's FULL DH theory, `Tamalean.Theories.DHGroup.theory`
+  select a certified theory carrier from `Tamalean.Metatheory.Theories`:
+  - `diffie-hellman` — Tamarin's FULL DH theory, `Tamalean.Metatheory.Theories.DHGroup.theory`
     (symbols `exp/2`, `mult/2`, `inv/1`, `one/0`, `DH_neutral/0`; surface `a ^ b`,
     `a * b`, `inv(a)`, `one` or the literal `1`, `DH_neutral`);
-  - `xor` — `Tamalean.Theories.Xor.theory` (`a ⊕ b`, `zero`; Tamarin's alternative
+  - `xor` — `Tamalean.Metatheory.Theories.Xor.theory` (`a ⊕ b`, `zero`; Tamarin's alternative
     spelling `XOR` is not supported here, since it would have to become a global Lean token,
     but the `.spthy` reader accepts it);
-  - `multiset` — `Tamalean.Theories.Multiset.theory` (`a + b`, or the printed form `a ++ b`);
+  - `multiset` — `Tamalean.Metatheory.Theories.Multiset.theory` (`a + b`, or the printed form `a ++ b`);
   - `diffie-hellman-additive` — Diffie–Hellman with addition in the exponent (no Tamarin builtin)
     and a product of group elements: the module of group elements over the ring of exponents,
-    without inverses of exponents, `Tamalean.Theories.DHModule.theory` (symbols `add/2`, `neg/1`,
+    without inverses of exponents, `Tamalean.Metatheory.Theories.DHModule.theory` (symbols `add/2`, `neg/1`,
     `DH_zero/0`, `mult/2`, `one/0`, `exp/2`, `DH_neutral/0`, `gmult/2`; surface `add(a, b)`, `-a` or
     `neg(a)`, `DH_zero`, `a * b`, `one` or `1`, `a ^ b`, `DH_neutral`,
     and `a · b` or `gmult(a, b)` for the product of group elements).  The addition of exponents
@@ -190,7 +190,7 @@ multiset theory's symbol is emitted as `theorySymbols` too
 symbols), and the model's `ModuloTheory` instance lists it as the union symbol of its equations,
 from which the textbook attacker takes the rule that takes a union apart.  The
 frontend only generates that text, so core does not import the theory library: a module using
-a builtin must itself import the theory module (`Tamalean.Theories.DHGroup`, `.DH`, `.Xor`,
+a builtin must itself import the theory module (`Tamalean.Metatheory.Theories.DHGroup`, `.DH`, `.Xor`,
 `.Multiset` or `.DHModule`).
 
 The Tamarin clause words `rule`, `builtins`, `functions`, and `equations` are parsed as
@@ -222,10 +222,10 @@ register_option tamalean.criteriaInfo : Bool := {
     that gets no fresh names, with the rules that fail their requirements"
 }
 
-namespace Tamalean.Core.Frontend
+namespace Tamalean.Engine.Frontend
 
 open Lean Lean.Parser Lean.Elab Lean.Elab.Command
-open Tamalean.Core.Refutation.Interactive (evalStrings)
+open Tamalean.Engine.Refutation.Interactive (evalStrings)
 
 /-! ## Surface grammar -/
 
@@ -654,14 +654,14 @@ def orderVars (bc : Std.HashSet String) (letMap : LetMap)
 /-! ## Code generation (returns Lean source text) -/
 
 /-- **The name of the builtin of the module of group elements over the ring of exponents**
-(`Tamalean.Theories.DHModule`), the one place it is spelled.  `diffie-hellman-additive` is
+(`Tamalean.Metatheory.Theories.DHModule`), the one place it is spelled.  `diffie-hellman-additive` is
 Diffie–Hellman with addition in the exponent (no Tamarin builtin) and a product of group elements:
 the module of group elements over the ring of exponents, without inverses of exponents.  The
 theory's Lean names (`DHModule`) name the algebra.  A model that names it is written for
 Tamalean, and a `.spthy` file with it does not load in Tamarin. -/
 def additiveBuiltin : String := "diffie-hellman-additive"
 
-/-- The module's eight symbols, in the order of its `Symbols` (`Tamalean.Theories.DHModule`), each
+/-- The module's eight symbols, in the order of its `Symbols` (`Tamalean.Metatheory.Theories.DHModule`), each
 with its arity: the ring of exponents (`add`, `neg`, `DH_zero`, `mult`, `one`), exponentiation
 (`exp`), the unit of group elements (`DH_neutral`) and their product (`gmult`). -/
 def moduleSymbols : List (String × Nat) :=
@@ -1107,9 +1107,9 @@ def genSig (t : Tables) : String :=
   "@[implicit_reducible] def protocolSig : GProtocolSignature where\n" ++
   "  FunSym := Fun\n" ++
   -- the symbols are enumerations, compared by compiled code (`enumDecEqBox`)
-  "  deqFun := (Tamalean.Core.enumDecEqBox inferInstance).eq\n" ++
-  "  deqFact := (Tamalean.Core.enumDecEqBox inferInstance).eq\n" ++
-  "  deqAction := (Tamalean.Core.enumDecEqBox inferInstance).eq\n" ++
+  "  deqFun := (Tamalean.Engine.enumDecEqBox inferInstance).eq\n" ++
+  "  deqFact := (Tamalean.Engine.enumDecEqBox inferInstance).eq\n" ++
+  "  deqAction := (Tamalean.Engine.enumDecEqBox inferInstance).eq\n" ++
   genClauses "funArity" t.funOrder (fun c => toString (t.funArity.getD c 0)) ++ "\n" ++
   genClauses "funName" t.funOrder (fun c => c.quote) ++ "\n" ++
   s!"  funSymbols := [{funSyms}]\n" ++
@@ -1193,12 +1193,12 @@ kind check `model_wellKinded`, that list and the model's have the same members, 
 for one is one for the other (`SplitAttacker.isNormalizingFor_equations`), whatever the
 order the model lists its equations in.  The statements read the first only. -/
 def emitModelTheory (carrier : String) : CommandElabM Unit := do
-  emitCmd ("instance : Tamalean.Core.ModuloTheory registry :=\n" ++
-    "  inferInstanceAs (Tamalean.Core.ModuloTheory (Tamalean.Core.SplitAttacker.registry model))")
-  emitCmd s!"instance : Tamalean.Core.RegistryCarrier registry :=\n  ⟨{carrier}⟩"
-  emitCmd ("instance : Tamalean.Core.LawfulCarrier registry := \
-    Tamalean.Core.LawfulCarrier.ofCarrier registry _ rfl \
-    (Tamalean.Core.SplitAttacker.isNormalizingFor_equations model model_wellKinded \
+  emitCmd ("instance : Tamalean.Engine.ModuloTheory registry :=\n" ++
+    "  inferInstanceAs (Tamalean.Engine.ModuloTheory (Tamalean.Metatheory.SplitAttacker.registry model))")
+  emitCmd s!"instance : Tamalean.Engine.RegistryCarrier registry :=\n  ⟨{carrier}⟩"
+  emitCmd ("instance : Tamalean.Engine.LawfulCarrier registry := \
+    Tamalean.Engine.LawfulCarrier.ofCarrier registry _ rfl \
+    (Tamalean.Metatheory.SplitAttacker.isNormalizingFor_equations model model_wellKinded \
       (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm)) \
     (fun _ => rfl) (fun _ => rfl)")
 
@@ -1267,20 +1267,20 @@ through `RTheory.ofAC`, whose normalizer is definitionally the `ofACSpec` one
 (`GTheory.ofRTheory_ofAC_normTerm`). -/
 def builtinRTheory : Option String → String × String
   | some "diffie-hellman" =>
-      ("Tamalean.Theories.DHGroup.rtheory theorySymbols",
-       "Tamalean.Theories.DHGroup.rtheory_composable theorySymbols")
+      ("Tamalean.Metatheory.Theories.DHGroup.rtheory theorySymbols",
+       "Tamalean.Metatheory.Theories.DHGroup.rtheory_composable theorySymbols")
   | some "xor" =>
-      -- `_root_`: a model block whose namespace shadows `Tamalean.Theories.Xor` (a workaround
+      -- `_root_`: a model block whose namespace shadows `Tamalean.Metatheory.Theories.Xor` (a workaround
       -- once needed when this name was emitted without its two explicit arguments) must not
       -- capture it.
-      ("_root_.Tamalean.Theories.Xor.rtheory .xor .zero",
-       "_root_.Tamalean.Theories.Xor.rtheory_composable _ _")
+      ("_root_.Tamalean.Metatheory.Theories.Xor.rtheory .xor .zero",
+       "_root_.Tamalean.Metatheory.Theories.Xor.rtheory_composable _ _")
   | some "multiset" =>
       ("RTheory.ofAC (AC.acSpec₁ .mun)", "AC.ofAC_composable _")
   | some b =>
       if b == additiveBuiltin then
-        ("Tamalean.Theories.DHModule.rtheory theorySymbols",
-         "Tamalean.Theories.DHModule.rtheory_composable theorySymbols")
+        ("Tamalean.Metatheory.Theories.DHModule.rtheory theorySymbols",
+         "Tamalean.Metatheory.Theories.DHModule.rtheory_composable theorySymbols")
       else ("RTheory.ofAC (AC.ACSpec.empty _)", "AC.ofAC_composable _")
   | none => ("RTheory.ofAC (AC.ACSpec.empty _)", "AC.ofAC_composable _")
 
@@ -1290,18 +1290,18 @@ without an equational builtin (the carrier `GTheory.ofRTheoryCS`), by the theory
 otherwise (`RTheory.keepsArgwiseRoots`), which the kernel accepts for multiset union and
 rejects for Diffie-Hellman and xor. -/
 def rootsProof (theory : Option String) (rtheory : String) : String :=
-  if theory.isNone then "Tamalean.Core.GTheory.keepsArgwiseRoots_of_constructorStructural _ rfl"
-  else s!"Tamalean.Core.RTheory.keepsArgwiseRoots {rtheory} (by decide +kernel)"
+  if theory.isNone then "Tamalean.Engine.GTheory.keepsArgwiseRoots_of_constructorStructural _ rfl"
+  else s!"Tamalean.Engine.RTheory.keepsArgwiseRoots {rtheory} (by decide +kernel)"
 
 /-- The theory whose constructions can cancel to a pair, for normal construction: the rewrite
 theory of the builtin and its layer-atom law, for `diffie-hellman` and `xor`. -/
 def normalTheory : Option String → Option (String × String)
   | some "diffie-hellman" =>
-      some ("Tamalean.Theories.DHGroup.rtheory theorySymbols",
-        "Tamalean.Theories.DHGroup.rtheory_layerAtomsClosed theorySymbols")
+      some ("Tamalean.Metatheory.Theories.DHGroup.rtheory theorySymbols",
+        "Tamalean.Metatheory.Theories.DHGroup.rtheory_layerAtomsClosed theorySymbols")
   | some "xor" =>
-      some ("_root_.Tamalean.Theories.Xor.rtheory (TSig := protocolSig.toGTermSignature) .xor .zero",
-        "_root_.Tamalean.Theories.Xor.rtheory_layerAtomsClosed (Sig := protocolSig) .xor .zero")
+      some ("_root_.Tamalean.Metatheory.Theories.Xor.rtheory (TSig := protocolSig.toGTermSignature) .xor .zero",
+        "_root_.Tamalean.Metatheory.Theories.Xor.rtheory_layerAtomsClosed (Sig := protocolSig) .xor .zero")
   | _ => none
 
 /-- The rules of the model's layer of equations: its destructor equations (`destructors`), and with
@@ -1313,12 +1313,12 @@ with its layer-atom law `law`: the theory symbols, the carrier's layer-atom law 
 it keeps the other constructors' roots off the layer, with ground equations in the layer too where
 `ground` (`normalProofs`). -/
 def normalProofsOf (base law : String) (ground : Bool) : String × String × String :=
-  (base, s!"Tamalean.Core.RTheory.withDestructors_layerAtomsLaw ({base}) {layerRules ground} _ _ \
+  (base, s!"Tamalean.Engine.RTheory.withDestructors_layerAtomsLaw ({base}) {layerRules ground} _ _ \
       ({law})",
     if ground then
-      s!"Tamalean.Core.RTheory.withDestructors_offLayerRoots ({base}) equationRules _ _ _ \
+      s!"Tamalean.Engine.RTheory.withDestructors_offLayerRoots ({base}) equationRules _ _ _ \
         (by decide +kernel)"
-    else "Tamalean.Core.GTheory.offLayerRoots_of_argwise _ _ (by decide +kernel)")
+    else "Tamalean.Engine.GTheory.offLayerRoots_of_argwise _ _ (by decide +kernel)")
 
 /-- What the requirements of normal construction are built from, for a model over
 Diffie-Hellman or xor: the theory symbols, the carrier's layer-atom law and the proof that it
@@ -1340,16 +1340,16 @@ def unionProofs (theory : Option String) (rtheory : String) (ground : Bool := fa
     Option (String × String) :=
   match theory with
   | some "multiset" =>
-      let layered := s!"Tamalean.Core.RTheory.withDestructors_unionAt _ {layerRules ground} _ _ \
-        (Tamalean.Theories.Multiset.unionAt _)"
+      let layered := s!"Tamalean.Engine.RTheory.withDestructors_unionAt _ {layerRules ground} _ _ \
+        (Tamalean.Metatheory.Theories.Multiset.unionAt _)"
       some ("Fun.mun",
         if ground then
           s!"({layered}).carrier\n      \
-            (Tamalean.Core.RTheory.withDestructors_unionRoots _ equationRules _ _ \
+            (Tamalean.Engine.RTheory.withDestructors_unionRoots _ equationRules _ _ \
             (by decide +kernel) _)"
         else
           s!"({layered}).carrier\n      \
-            (Tamalean.Core.RTheory.unionRoots {rtheory} (by decide +kernel) _)")
+            (Tamalean.Engine.RTheory.unionRoots {rtheory} (by decide +kernel) _)")
   | _ => none
 
 /-- **The model's bridges**, after its registry: the theorems that take a lemma of the model
@@ -1362,28 +1362,28 @@ restrictions are closed (by the kernel).  The tactics rewrite a lemma of the mod
 (`ModelBridge.lean`). -/
 def emitModelBridges (restricted : Bool) : CommandElabM Unit := do
   emitCmd ("theorem model_takesUnionsApart : " ++
-    "Tamalean.Core.SplitAttacker.TakesUnionsApart model := rfl")
+    "Tamalean.Metatheory.SplitAttacker.TakesUnionsApart model := rfl")
   let (holds, sat, bridge, hyp) := if restricted then
-      ("Tamalean.Core.ModuloTheory.HoldsUnder (Tamalean.Core.GRuleRegistry.textbook registry) \
+      ("Tamalean.Engine.ModuloTheory.HoldsUnder (Tamalean.Engine.GRuleRegistry.textbook registry) \
           restrictions",
-        "Tamalean.Core.ModuloTheory.SatUnder (Tamalean.Core.GRuleRegistry.textbook registry) \
+        "Tamalean.Engine.ModuloTheory.SatUnder (Tamalean.Engine.GRuleRegistry.textbook registry) \
           restrictions", "", "(by decide +kernel)")
-    else ("Tamalean.Core.ModuloTheory.Holds (Tamalean.Core.GRuleRegistry.textbook registry)",
-      "Tamalean.Core.ModuloTheory.Sat (Tamalean.Core.GRuleRegistry.textbook registry)",
+    else ("Tamalean.Engine.ModuloTheory.Holds (Tamalean.Engine.GRuleRegistry.textbook registry)",
+      "Tamalean.Engine.ModuloTheory.Sat (Tamalean.Engine.GRuleRegistry.textbook registry)",
       "_of_nil", "rfl")
   for (name, stmt, lhs, thm) in [("model_holds_iff", holds, "Holds", "holds_iff"),
       ("model_sat_iff", sat, "Sat", "sat_iff")] do
     emitCmd (s!"theorem {name} \{φ : Tamalean.Spec.TraceFormula protocolSig}\n" ++
       "    (hφ : (φ.toNNF true).closed = true) :\n" ++
       s!"    model.{lhs} φ ↔ {stmt} φ :=\n" ++
-      s!"  Tamalean.Core.SplitAttacker.{thm}{bridge} model model_takesUnionsApart {hyp} hφ")
+      s!"  Tamalean.Metatheory.SplitAttacker.{thm}{bridge} model model_takesUnionsApart {hyp} hφ")
 
 /-- The proof of the construction laws (`GTheory.ConstructionLaws`) that fresh names' requirements
 take, for a structural carrier: a model without an equational builtin or ground equations.  Over
 a builtin the carrier is
 not structural, the proof does not elaborate, and the model has no fresh names from it; a model
 over multiset union has them from `unionLaws`. -/
-def structuralLaws : String := "Tamalean.Core.GTheory.ConstructionLaws.of_structural _ rfl"
+def structuralLaws : String := "Tamalean.Engine.GTheory.ConstructionLaws.of_structural _ rfl"
 
 /-- The proof of the construction laws (`GTheory.ConstructionLaws`) that fresh names' requirements
 take, for the carrier of a model over multiset union, from the union's law `gate`
@@ -1396,11 +1396,11 @@ def unionLaws (ground : Bool) (gate : String) : String :=
   let opacity := "(by intro _gen.f hf hfu; cases _gen.f <;> first | rfl | exact absurd hf \
     (by decide) | exact absurd rfl hfu)"
   if ground then
-    s!"Tamalean.Core.RTheory.withDestructors_constructionLaws_union _ equationRules _ _ {gate}\n" ++
+    s!"Tamalean.Engine.RTheory.withDestructors_constructionLaws_union _ equationRules _ _ {gate}\n" ++
       s!"    {opacity} (by decide)"
   else
-    s!"Tamalean.Core.GTheory.ConstructionLaws.of_union_argwise {gate}\n" ++
-      s!"    (Tamalean.Core.withDestructors_theory_normFreshSubterm _ _ _ _) {opacity}"
+    s!"Tamalean.Engine.GTheory.ConstructionLaws.of_union_argwise {gate}\n" ++
+      s!"    (Tamalean.Metatheory.withDestructors_theory_normFreshSubterm _ _ _ _) {opacity}"
 
 /-- Elaborate a term the frontend generated, in the model's namespace. -/
 private def elabGenerated (src : String) : TermElabM Expr := do
@@ -1446,14 +1446,14 @@ def builtinWhy (registry roots laws : String) : CommandElabM String := do
     catch _ => pure []
   let quoted (rs : List String) := ", ".intercalate (rs.map fun r => s!"`{r}`")
   let ok ← liftTermElabM do kernelBool? (← elabGenerated
-    s!"Tamalean.Core.NormalConstruction.okB {registry} (fun _ => false)")
+    s!"Tamalean.Metatheory.NormalConstruction.okB {registry} (fun _ => false)")
   unless ok == some true do
     return "normal construction's check: the registry has no `coerce`, or a rule other than `fr` \
       concludes `Fr`"
   unless ← tryEmitCmd s!"example : ({registry}).theory.KeepsArgwiseRoots :=\n  {roots}" do
     return "the carrier's law that keeps argument-wise roots, which the frontend could not prove"
   let readers ← names s!"({registry}.rules.filter fun lr => \
-    !Tamalean.Core.NormalDeduction.readerOkB {registry} (fun _ => false) lr).map (·.name)"
+    !Tamalean.Metatheory.NormalDeduction.readerOkB {registry} (fun _ => false) lr).map (·.name)"
   unless readers.isEmpty do
     return s!"normal deduction's requirements: these of its rules read `KD` in a way the \
       criterion's elimination does not cover: {quoted readers}"
@@ -1474,9 +1474,9 @@ def emitNormalConstruction (registry : String) (proofs : String × String × Str
     CommandElabM Bool :=
   let (base, layer, offLayer) := proofs
   tryEmitCmd (s!"set_option Elab.async false in\n" ++
-    s!"def {registry}NormalConstruction : Tamalean.Core.NormalConstruction.Requirements \
+    s!"def {registry}NormalConstruction : Tamalean.Metatheory.NormalConstruction.Requirements \
       {registry} :=\n" ++
-    s!"  ⟨Tamalean.Core.RTheory.theorySymbol ({base}), ⟨_, _, _, {registry}_split⟩,\n" ++
+    s!"  ⟨Tamalean.Engine.RTheory.theorySymbol ({base}), ⟨_, _, _, {registry}_split⟩,\n" ++
     s!"    by decide +kernel,\n    {layer},\n    {offLayer}⟩")
 
 /-- **The model's redundancy criteria** (`HasRedundancyCriteria`): the one set of built-in
@@ -1535,11 +1535,11 @@ def emitRedundancyCriteria (registry : String) (roots : String)
     (laws : String := structuralLaws) (ground : Bool := false) :
     CommandElabM Bool := do
   let head := s!"{registry}PairingHead"
-  emitCmd (s!"def {head} : Tamalean.Core.TransparentHead {registry} :=\n" ++
+  emitCmd (s!"def {head} : Tamalean.Engine.TransparentHead {registry} :=\n" ++
     "  ⟨.pair, [AttackerRules.kdApply protocolSig ⟨fstAxiom, rfl⟩, " ++
       "AttackerRules.kdApply protocolSig ⟨sndAxiom, rfl⟩],\n" ++
-    "    Tamalean.Core.AttackerRules.kuApply protocolSig .pair (by decide),\n" ++
-    s!"    Tamalean.Core.TransparentHead.okB_of_split {registry}_split (by decide +kernel)⟩")
+    "    Tamalean.Engine.AttackerRules.kuApply protocolSig .pair (by decide),\n" ++
+    s!"    Tamalean.Engine.TransparentHead.okB_of_split {registry}_split (by decide +kernel)⟩")
   let split := s!"⟨_, _, _, {registry}_split⟩"
   -- Each requirement is tried once its carrier's law elaborates: a model over an equational
   -- builtin fails the law at once, and does not wait for the kernel's check of its rules.
@@ -1548,23 +1548,23 @@ def emitRedundancyCriteria (registry : String) (roots : String)
     else pure false
   let freshName := s!"{registry}FreshNames"
   let fresh ← lawThen laws "ConstructionLaws"
-    (s!"def {freshName} : Tamalean.Core.FreshNames.Requirements {registry} :=\n" ++
+    (s!"def {freshName} : Tamalean.Metatheory.FreshNames.Requirements {registry} :=\n" ++
       s!"  .ofCheck (by decide +kernel) ({laws})")
   let orderName := s!"{registry}DeconstructionFirst"
   let order ← lawThen roots "KeepsArgwiseRoots"
-    (s!"def {orderName} : Tamalean.Core.DeconstructionFirst.Requirements {registry} :=\n" ++
+    (s!"def {orderName} : Tamalean.Metatheory.DeconstructionFirst.Requirements {registry} :=\n" ++
       s!"  ⟨by decide +kernel, {roots}⟩")
   let normalName := s!"{registry}NormalConstruction"
   let normal ← match normal? with
     | some proofs => emitNormalConstruction registry proofs
     | none => pure false
   let merges := s!"{registry}_mergeFacts"
-  emitCmd s!"theorem {merges} : Tamalean.Core.MergeFacts {registry} := .ofSplit {registry}_split"
+  emitCmd s!"theorem {merges} : Tamalean.Metatheory.MergeFacts {registry} := .ofSplit {registry}_split"
   let facts := s!"{registry}_splitFacts"
   -- Elaborated synchronously, so that a failed `decide` is caught here rather than reported later.
   -- A model with normal construction fails it (its theory cancels), and does not try.
   let splits ← if normal then pure false else tryEmitCmd (s!"set_option Elab.async false in\n" ++
-    s!"theorem {facts} : Tamalean.Core.SplitFacts {registry} :=\n" ++
+    s!"theorem {facts} : Tamalean.Metatheory.SplitFacts {registry} :=\n" ++
     s!"  ⟨⟨_, _, _, _, {registry}_split⟩, by decide +kernel,\n" ++
     s!"    {roots}⟩")
   -- One element out and union elements sit on pairing and the merges alone, which is what a model
@@ -1575,7 +1575,7 @@ def emitRedundancyCriteria (registry : String) (roots : String)
         if splits && !fresh && !order then
           tryEmitCmd (s!"set_option Elab.async false in\n" ++
             s!"theorem {unionName} :\n" ++
-            s!"    Tamalean.Core.UnionElements.Requirements {registry} [{head}] {u} :=\n" ++
+            s!"    Tamalean.Metatheory.UnionElements.Requirements {registry} [{head}] {u} :=\n" ++
             s!"  ⟨{facts}, by decide, by decide, by decide +kernel, by decide +kernel, " ++
             s!"by decide,\n    {carrier}, by decide +kernel, by decide +kernel⟩")
         else pure false
@@ -1590,7 +1590,7 @@ def emitRedundancyCriteria (registry : String) (roots : String)
               s!"  ⟨{carrier}, by decide, by decide⟩") then
             let laws := unionLaws ground gate
             let ok ← lawThen laws "ConstructionLaws" (s!"set_option Elab.async false in\n" ++
-              s!"def {freshName} : Tamalean.Core.FreshNames.Requirements {registry} :=\n" ++
+              s!"def {freshName} : Tamalean.Metatheory.FreshNames.Requirements {registry} :=\n" ++
               s!"  .ofUnion {u} (by decide +kernel)\n    ({laws})\n    {gate}")
             if !ok && tamalean.criteriaInfo.get (← getOptions) then
               let rules : List String ← do
@@ -1616,7 +1616,7 @@ def emitRedundancyCriteria (registry : String) (roots : String)
   let commName := s!"{registry}Commutative"
   let comm ← if normal && !union then
       tryEmitCmd (s!"set_option Elab.async false in\n" ++
-        s!"theorem {commName} : Tamalean.Core.CommutativeDeconstruction.Requirements {registry} :=\n" ++
+        s!"theorem {commName} : Tamalean.Metatheory.CommutativeDeconstruction.Requirements {registry} :=\n" ++
         "  ⟨by decide +kernel⟩")
     else pure false
   -- Without theory symbols, the built-in criteria with the theory that has none: the checks
@@ -1629,8 +1629,8 @@ def emitRedundancyCriteria (registry : String) (roots : String)
   -- impossible-chain closer; without, where it does not.
   let emptyCmd (chains : Bool) : String :=
     s!"set_option Elab.async false in\n" ++
-      s!"def {requirementsName} : Tamalean.Core.DeductionOrder.Requirements {registry} [{head}] :=\n" ++
-      s!"  (Tamalean.Core.DeductionOrder.Requirements.ofEmpty _ {split}\n" ++
+      s!"def {requirementsName} : Tamalean.Metatheory.DeductionOrder.Requirements {registry} [{head}] :=\n" ++
+      s!"  (Tamalean.Metatheory.DeductionOrder.Requirements.ofEmpty _ {split}\n" ++
       s!"    (by decide +kernel) ({roots}) (by decide +kernel) " ++
       s!"(by decide +kernel))" ++
       (if chains then "\n    |>.withChains (.ofSubterms (by decide +kernel))" else "")
@@ -1640,7 +1640,7 @@ def emitRedundancyCriteria (registry : String) (roots : String)
         else lawThen roots "KeepsArgwiseRoots" (emptyCmd false)
       if reqs then
         lawThen laws "ConstructionLaws" (s!"set_option Elab.async false in\n" ++
-          s!"def {constructName} : Tamalean.Core.FreshNames.Construction {registry} :=\n" ++
+          s!"def {constructName} : Tamalean.Metatheory.FreshNames.Construction {registry} :=\n" ++
           s!"  .ofCheck (by decide +kernel) ({laws})")
       else pure false
     else pure false
@@ -1654,9 +1654,9 @@ def emitRedundancyCriteria (registry : String) (roots : String)
           are one element out and union elements{if unionFresh then " with fresh names" else ""}, \
           pairing and the merges, not the built-in ones, until deconstruction before construction \
           is proved under a union"
-        pure (.ok (s!"Tamalean.Core.Builtin.unionCriteria {unionArgs}{unionFreshOpt}",
-          s!"Tamalean.Core.Builtin.unionEvidence {unionArgs} {merges}{unionFreshOpt}",
-          s!"Tamalean.Core.Builtin.unionEvidence_sound {unionArgs} {merges}{unionFreshOpt}"))
+        pure (.ok (s!"Tamalean.Metatheory.Builtin.unionCriteria {unionArgs}{unionFreshOpt}",
+          s!"Tamalean.Metatheory.Builtin.unionEvidence {unionArgs} {merges}{unionFreshOpt}",
+          s!"Tamalean.Metatheory.Builtin.unionEvidence_sound {unionArgs} {merges}{unionFreshOpt}"))
       else pure (.error "the requirements of one element out and union elements, which the \
         frontend could not prove")
     else if normal?.isSome then
@@ -1673,9 +1673,9 @@ def emitRedundancyCriteria (registry : String) (roots : String)
     else if builtin then
       let args := s!"{registry} [{head}] {requirementsName} (.ofConstruction {constructName})"
       let eargs := s!"{registry} [{head}] {merges} {requirementsName} (.ofConstruction {constructName})"
-      pure (.ok (s!"Tamalean.Core.Builtin.criteria {args}",
-        s!"Tamalean.Core.Builtin.evidence {eargs}",
-        s!"Tamalean.Core.Builtin.evidence_sound {eargs}"))
+      pure (.ok (s!"Tamalean.Metatheory.Builtin.criteria {args}",
+        s!"Tamalean.Metatheory.Builtin.evidence {eargs}",
+        s!"Tamalean.Metatheory.Builtin.evidence_sound {eargs}"))
     else pure (.error (← builtinWhy registry roots laws))
   match chosen with
   | .error why =>
@@ -1685,13 +1685,13 @@ def emitRedundancyCriteria (registry : String) (roots : String)
         over every trace."
       return false
   | .ok (criteria, evidence, sound) =>
-      emitCmd (s!"instance : Tamalean.Core.HasRedundancyCriteria {registry} where\n" ++
+      emitCmd (s!"instance : Tamalean.Metatheory.HasRedundancyCriteria {registry} where\n" ++
         s!"  criteria := {criteria}")
-      emitCmd ("instance : Tamalean.Core.Refutation.Checker.ReductionEvidence " ++
-        s!"(Tamalean.Core.HasRedundancyCriteria.criteria (registry := {registry})) :=\n  " ++
+      emitCmd ("instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidence " ++
+        s!"(Tamalean.Metatheory.HasRedundancyCriteria.criteria (registry := {registry})) :=\n  " ++
           evidence)
-      emitCmd ("instance : Tamalean.Core.Refutation.Checker.ReductionEvidenceSound " ++
-        s!"(Tamalean.Core.HasRedundancyCriteria.criteria (registry := {registry})) :=\n  " ++
+      emitCmd ("instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound " ++
+        s!"(Tamalean.Metatheory.HasRedundancyCriteria.criteria (registry := {registry})) :=\n  " ++
           sound)
       return true
 
@@ -1748,19 +1748,19 @@ requirements read the split too (`emitRedundancyCriteria`). -/
 def emitRegistryFacts (registry ps thys unions : String) : CommandElabM Unit := do
   let split := s!"{registry}_split"
   emitCmd (s!"theorem {split} :\n" ++
-    s!"    Tamalean.Core.KnowledgeInvariant.ProtocolSplit {registry} axioms [{ps}] {thys}\n" ++
-    s!"      {unions} :=\n  Tamalean.Core.SplitAttacker.protocolSplit model (by decide +kernel)")
-  emitCmd (s!"theorem {registry}_facts : Tamalean.Core.RegistryFacts {registry} :=\n" ++
+    s!"    Tamalean.Engine.KnowledgeInvariant.ProtocolSplit {registry} axioms [{ps}] {thys}\n" ++
+    s!"      {unions} :=\n  Tamalean.Metatheory.SplitAttacker.protocolSplit model (by decide +kernel)")
+  emitCmd (s!"theorem {registry}_facts : Tamalean.Metatheory.RegistryFacts {registry} :=\n" ++
     s!"  .ofSplit {split}")
   let kd? ← liftTermElabM do kernelBool? (← elabGenerated s!"{registry}.kdFromOutputsB")
   let (kd, hkd) := match kd? with
     | some b => (toString b, "(by decide +kernel)")
     | none => (s!"{registry}.kdFromOutputsB", "rfl")
-  emitCmd (s!"instance {registry}Evidence : Tamalean.Core.RegistryEvidence {registry} :=\n" ++
-    s!"  Tamalean.Core.RegistryEvidence.ofSplit {split} {kd} {hkd}")
+  emitCmd (s!"instance {registry}Evidence : Tamalean.Engine.RegistryEvidence {registry} :=\n" ++
+    s!"  Tamalean.Engine.RegistryEvidence.ofSplit {split} {kd} {hkd}")
   emitCmd (s!"theorem {registry}Evidence_eq :\n" ++
-    s!"    {registry}Evidence = Tamalean.Core.RegistryEvidence.ofChecks {registry} :=\n" ++
-    s!"  Tamalean.Core.RegistryEvidence.ofSplit_eq_ofChecks {split} _ _")
+    s!"    {registry}Evidence = Tamalean.Engine.RegistryEvidence.ofChecks {registry} :=\n" ++
+    s!"  Tamalean.Engine.RegistryEvidence.ofSplit_eq_ofChecks {split} _ _")
 
 /-- The proof that the carrier of a model over Diffie-Hellman has the accessible-factor law
 (`DHGroup.FactorCarrier`), which the requirements of normal deduction take: for the builtin's
@@ -1768,7 +1768,7 @@ rewrite theory with the model's equations, its ground ones among them for the re
 model that has some.  No other builtin has normal deduction. -/
 def deductionCarrier (theory : Option String) : Option String :=
   match theory with
-  | some "diffie-hellman" => some "Tamalean.Theories.DHGroup.FactorCarrier.withDestructors _ _ _ _"
+  | some "diffie-hellman" => some "Tamalean.Metatheory.Theories.DHGroup.FactorCarrier.withDestructors _ _ _ _"
   | _ => none
 
 /-- The proof that the carrier of a model over Diffie-Hellman has the law of the DH table of
@@ -1776,7 +1776,7 @@ heads (`HeadTable.Law`), which the impossible-chain closer takes
 (`DHGroup.DeductionRequirements.chainHeads`): for the builtin's rewrite theory with the model's
 destructor equations, its ground equations among them (`DHGroup.headsLaw_withDestructors`). -/
 def deductionHeadsLaw (_ground : Bool) : String :=
-  "Tamalean.Theories.DHGroup.headsLaw_withDestructors _ _ _ _"
+  "Tamalean.Metatheory.Theories.DHGroup.headsLaw_withDestructors _ _ _ _"
 
 /-- The proof of the construction laws (`GTheory.ConstructionLaws`) of the carrier of a model over
 Diffie-Hellman, which fresh names under deconstruction before construction take: the group with
@@ -1784,7 +1784,7 @@ the model's equations (`DHGroup.constructionLaws_withDestructors`), its ground o
 the registry of a model that has some.  The kernel checks the five symbols of the group and
 that the right-hand sides at constructors are ground (`DestructorRules.rhsConstructorB`). -/
 def deductionFreshLaws : String :=
-  "Tamalean.Theories.DHGroup.constructionLaws_withDestructors _ (by decide) _ _ (by decide)"
+  "Tamalean.Metatheory.Theories.DHGroup.constructionLaws_withDestructors _ (by decide) _ _ (by decide)"
 
 /-- **Fresh names' requirements for a model with normal deduction**, on top of the requirements
 of deconstruction before construction `orderName`, whose first pass builds a term without a fresh
@@ -1801,9 +1801,9 @@ def emitDeductionFresh (registry orderName laws freshOf : String) :
   let fresh ← do
     if ← tryEmitCmd s!"example : ({registry}).theory.ConstructionLaws :=\n  {laws}" then
       if ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
-          s!"def {constructName} : Tamalean.Core.FreshNames.Construction {registry} :=\n" ++
+          s!"def {constructName} : Tamalean.Metatheory.FreshNames.Construction {registry} :=\n" ++
           s!"  .ofCheck (by decide +kernel) ({laws})") then
-        tryEmitCmd (s!"def {freshName} : Tamalean.Core.DeductionOrder.FreshRequirements " ++
+        tryEmitCmd (s!"def {freshName} : Tamalean.Metatheory.DeductionOrder.FreshRequirements " ++
           s!"{registry} {orderName}.deduction.deduction :=\n  {freshOf} {constructName}")
       else pure false
     else pure false
@@ -1835,8 +1835,8 @@ def emitXorNormalDeduction (registry : String) (ground : Bool) (head merges norm
     String) : CommandElabM (Except String (String × String × String)) := do
   let name := s!"{registry}NormalDeduction"
   let ok ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
-    s!"def {name} : Tamalean.Theories.Xor.DeductionRequirements {registry} .xor .zero :=\n" ++
-    s!"  ⟨{normalName}, Tamalean.Theories.Xor.deductionCarrier_withDestructors _ _ " ++
+    s!"def {name} : Tamalean.Metatheory.Theories.Xor.DeductionRequirements {registry} .xor .zero :=\n" ++
+    s!"  ⟨{normalName}, Tamalean.Metatheory.Theories.Xor.deductionCarrier_withDestructors _ _ " ++
     s!"{layerRules ground} _ _,\n    by decide +kernel, by decide +kernel⟩")
   if ok then
     let args := s!"{registry} [{head}]"
@@ -1844,29 +1844,29 @@ def emitXorNormalDeduction (registry : String) (ground : Bool) (head merges norm
     -- commutative symbols are xor's, the kernel decides here
     let orderName := s!"{registry}DeductionOrder"
     let order ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
-      s!"def {orderName} : Tamalean.Core.DeductionOrder.Requirements {args} :=\n" ++
+      s!"def {orderName} : Tamalean.Metatheory.DeductionOrder.Requirements {args} :=\n" ++
       s!"  {name}.order [{head}] {commName} (by decide +kernel)")
     unless order do
       return .error "deconstruction before construction's requirements: the carrier's \
         commutative symbols are not xor's"
     -- fresh names in the same criterion, once the carrier's laws elaborate
     match ← emitDeductionFresh registry orderName
-        "Tamalean.Theories.Xor.constructionLaws_withDestructors (by decide) _ _ _ (by decide)"
+        "Tamalean.Metatheory.Theories.Xor.constructionLaws_withDestructors (by decide) _ _ _ (by decide)"
         s!"{name}.freshOrder" with
     | .error why => return .error why
     | .ok () =>
         let fargs := s!"{orderName} {registry}DeductionFresh"
-        return .ok (s!"Tamalean.Core.Builtin.criteria {args} {fargs}",
-          s!"Tamalean.Core.Builtin.evidence {args} {merges} {fargs}",
-          s!"Tamalean.Core.Builtin.evidence_sound {args} {merges} {fargs}")
+        return .ok (s!"Tamalean.Metatheory.Builtin.criteria {args} {fargs}",
+          s!"Tamalean.Metatheory.Builtin.evidence {args} {merges} {fargs}",
+          s!"Tamalean.Metatheory.Builtin.evidence_sound {args} {merges} {fargs}")
   let names (src : String) : CommandElabM (List String) := do
     try liftTermElabM do evalStrings (← elabGenerated src)
     catch _ => pure []
   let quoted (rs : List String) := ", ".intercalate (rs.map fun r => s!"`{r}`")
-  let symbols ← names s!"if Tamalean.Theories.Xor.symbolsOkB (Sig := protocolSig) .xor .zero \
+  let symbols ← names s!"if Tamalean.Metatheory.Theories.Xor.symbolsOkB (Sig := protocolSig) .xor .zero \
     {normalName}.inT then [] else [\"symbols\"]"
   let readers ← names s!"({registry}.rules.filter fun lr => \
-    !Tamalean.Core.NormalDeduction.readerOkB {registry} {normalName}.inT lr).map (·.name)"
+    !Tamalean.Metatheory.NormalDeduction.readerOkB {registry} {normalName}.inT lr).map (·.name)"
   return .error <|
     if !symbols.isEmpty then "normal deduction's requirements: the symbols of its theory are not \
       `⊕` and `zero` alone"
@@ -1908,7 +1908,7 @@ def emitNormalDeduction (registry : String) (theory : Option String) (ground : B
     | return .error "normal deduction's requirements: its theory has no normal deduction"
   let name := s!"{registry}NormalDeduction"
   let ok ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
-    s!"def {name} : Tamalean.Theories.DHGroup.DeductionRequirements {registry} theorySymbols :=\n" ++
+    s!"def {name} : Tamalean.Metatheory.Theories.DHGroup.DeductionRequirements {registry} theorySymbols :=\n" ++
     s!"  ⟨{normalName}, ⟨{carrier}, by decide +kernel⟩, by decide +kernel, by decide +kernel⟩")
   if ok then
     let args := s!"{registry} [{head}]"
@@ -1917,7 +1917,7 @@ def emitNormalDeduction (registry : String) (theory : Option String) (ground : B
     -- check, for the impossible-chain closer; without, where it does not
     let orderCmd (chains : Bool) : String :=
       s!"set_option Elab.async false in\n" ++
-        s!"def {orderName} : Tamalean.Core.DeductionOrder.Requirements {args} :=\n" ++
+        s!"def {orderName} : Tamalean.Metatheory.DeductionOrder.Requirements {args} :=\n" ++
         s!"  ({name}.order {commName} (by decide +kernel) [{head}])" ++
         (if chains then s!".withChains\n    ({name}.chainHeads (by decide +kernel) " ++
           s!"({deductionHeadsLaw ground}))" else "")
@@ -1932,19 +1932,19 @@ def emitNormalDeduction (registry : String) (theory : Option String) (ground : B
     | .error why => return .error why
     | .ok () =>
         let fargs := s!"{orderName} {registry}DeductionFresh"
-        return .ok (s!"Tamalean.Core.Builtin.criteria {args} {fargs}",
-          s!"Tamalean.Core.Builtin.evidence {args} {merges} {fargs}",
-          s!"Tamalean.Core.Builtin.evidence_sound {args} {merges} {fargs}")
+        return .ok (s!"Tamalean.Metatheory.Builtin.criteria {args} {fargs}",
+          s!"Tamalean.Metatheory.Builtin.evidence {args} {merges} {fargs}",
+          s!"Tamalean.Metatheory.Builtin.evidence_sound {args} {merges} {fargs}")
   let names (src : String) : CommandElabM (List String) := do
     try liftTermElabM do evalStrings (← elabGenerated src)
     catch _ => pure []
   let quoted (rs : List String) := ", ".intercalate (rs.map fun r => s!"`{r}`")
   let unrestricted ← names
-    s!"Tamalean.Theories.DHGroup.unrestrictedRules theorySymbols {registry}"
-  let symbols ← names s!"if Tamalean.Theories.DHGroup.symbolsOkB theorySymbols \
+    s!"Tamalean.Metatheory.Theories.DHGroup.unrestrictedRules theorySymbols {registry}"
+  let symbols ← names s!"if Tamalean.Metatheory.Theories.DHGroup.symbolsOkB theorySymbols \
     {normalName}.inT then [] else [\"symbols\"]"
   let readers ← names s!"({registry}.rules.filter fun lr => \
-    !Tamalean.Core.NormalDeduction.readerOkB {registry} {normalName}.inT lr).map (·.name)"
+    !Tamalean.Metatheory.NormalDeduction.readerOkB {registry} {normalName}.inT lr).map (·.name)"
   return .error <|
     if !unrestricted.isEmpty then
       s!"normal deduction's requirements: these of its rules fail the multiplication \
@@ -1974,21 +1974,21 @@ def emitLeafTheory (theory : Option String) (registry : String) (ground : Bool :
     CommandElabM Unit := do
   match theory with
   | some "diffie-hellman" =>
-      let over := s!"(Tamalean.Theories.DHGroup.OverDH.withDestructors \
-        (Tamalean.Theories.DHGroup.rtheory_overDH theorySymbols) {layerRules ground} _ _)"
-      emitCmd (s!"instance : Tamalean.Core.Refutation.Leaf.LeafTheory {registry} :=\n" ++
-        s!"  Tamalean.Theories.DHGroup.leafTheory {registry} .exp .mult .inv .one .DH_neutral\n" ++
-        s!"    (Tamalean.Theories.DHGroup.OverDH.dhCarrier {over})")
+      let over := s!"(Tamalean.Metatheory.Theories.DHGroup.OverDH.withDestructors \
+        (Tamalean.Metatheory.Theories.DHGroup.rtheory_overDH theorySymbols) {layerRules ground} _ _)"
+      emitCmd (s!"instance : Tamalean.Metatheory.Refutation.Leaf.LeafTheory {registry} :=\n" ++
+        s!"  Tamalean.Metatheory.Theories.DHGroup.leafTheory {registry} .exp .mult .inv .one .DH_neutral\n" ++
+        s!"    (Tamalean.Metatheory.Theories.DHGroup.OverDH.dhCarrier {over})")
   | some "multiset" =>
-      let unionAt := s!"(Tamalean.Core.RTheory.withDestructors_unionAt _ {layerRules ground} _ _ \
-        (Tamalean.Theories.Multiset.unionAt _))"
-      emitCmd (s!"instance : Tamalean.Core.Refutation.Leaf.LeafTheory {registry} :=\n" ++
-        s!"  Tamalean.Theories.Multiset.leafTheory {registry} .mun\n" ++
-        s!"    (Tamalean.Theories.Multiset.msetCarrier {unionAt})")
+      let unionAt := s!"(Tamalean.Engine.RTheory.withDestructors_unionAt _ {layerRules ground} _ _ \
+        (Tamalean.Metatheory.Theories.Multiset.unionAt _))"
+      emitCmd (s!"instance : Tamalean.Metatheory.Refutation.Leaf.LeafTheory {registry} :=\n" ++
+        s!"  Tamalean.Metatheory.Theories.Multiset.leafTheory {registry} .mun\n" ++
+        s!"    (Tamalean.Metatheory.Theories.Multiset.msetCarrier {unionAt})")
   | some "xor" =>
-      emitCmd (s!"instance : Tamalean.Core.Refutation.Leaf.LeafTheory {registry} :=\n" ++
-        s!"  Tamalean.Theories.Xor.leafTheory {registry} .xor .zero\n" ++
-        s!"    (Tamalean.Theories.Xor.xorCarrier_withDestructors _ _ {layerRules ground} _ _)")
+      emitCmd (s!"instance : Tamalean.Metatheory.Refutation.Leaf.LeafTheory {registry} :=\n" ++
+        s!"  Tamalean.Metatheory.Theories.Xor.leafTheory {registry} .xor .zero\n" ++
+        s!"    (Tamalean.Metatheory.Theories.Xor.xorCarrier_withDestructors _ _ {layerRules ground} _ _)")
   | _ => pure ()
 
 /-- **The laws of a model's carrier that hold whatever its builtin**, as theorems the
@@ -2035,18 +2035,18 @@ def emitCarrierLaws (registry : String) (theory : Option String) (layer : String
   let (base, _) := builtinRTheory theory
   let base := s!"({base} : RTheory protocolSig.toGTermSignature)"
   let baseTables := match theory with
-    | some "diffie-hellman" => "Tamalean.Theories.DHGroup.rtheory_variants_soundModulo theorySymbols"
-    | _ => "Tamalean.Core.RTheory.variants_soundModulo_of_nil _ rfl"
+    | some "diffie-hellman" => "Tamalean.Metatheory.Theories.DHGroup.rtheory_variants_soundModulo theorySymbols"
+    | _ => "Tamalean.Engine.RTheory.variants_soundModulo_of_nil _ rfl"
   let baseArgs := match theory with
-    | some "diffie-hellman" => "Tamalean.Theories.DHGroup.rtheory_caseArgs theorySymbols"
-    | _ => "Tamalean.Core.RTheory.caseArgs_of_nil _ rfl"
+    | some "diffie-hellman" => "Tamalean.Metatheory.Theories.DHGroup.rtheory_caseArgs theorySymbols"
+    | _ => "Tamalean.Engine.RTheory.caseArgs_of_nil _ rfl"
   let tableLaws (argsNormal : String) := s!"set_option Elab.async false in
 " ++
-    s!"theorem {registry}_tableLaws : Tamalean.Core.Refutation.Search.TableLaws {registry} :=
+    s!"theorem {registry}_tableLaws : Tamalean.Metatheory.Refutation.Search.TableLaws {registry} :=
 " ++
-    s!"  .of_soundModulo _ (Tamalean.Core.LawfulCarrier.normalizing (registry := {registry}))
+    s!"  .of_soundModulo _ (Tamalean.Engine.LawfulCarrier.normalizing (registry := {registry}))
 " ++
-    s!"    (Tamalean.Core.RTheory.withDestructors_variants_soundModulo ({base}) {layer} _ _
+    s!"    (Tamalean.Engine.RTheory.withDestructors_variants_soundModulo ({base}) {layer} _ _
 " ++
     s!"      ({baseTables}))
 " ++
@@ -2054,17 +2054,17 @@ def emitCarrierLaws (registry : String) (theory : Option String) (layer : String
 " ++
     s!"    ({argsNormal})"
   unless ← tryEmitCmd (tableLaws <|
-      s!"Tamalean.Core.Refutation.Search.TablesArgsNormal.withDestructors ({base}) {layer} _ _
+      s!"Tamalean.Metatheory.Refutation.Search.TablesArgsNormal.withDestructors ({base}) {layer} _ _
 " ++
       s!"      rfl rfl rfl ({baseArgs}) (by decide +kernel)") do
     discard <| tryEmitCmd (tableLaws
-      "Tamalean.Core.Refutation.Search.TablesArgsNormal.of_decide (by decide +kernel)")
+      "Tamalean.Metatheory.Refutation.Search.TablesArgsNormal.of_decide (by decide +kernel)")
   let searchFacts := s!"set_option Elab.async false in
 " ++
-    s!"theorem {registry}_searchFacts : Tamalean.Core.Refutation.Search.SearchFacts {registry} :=
+    s!"theorem {registry}_searchFacts : Tamalean.Metatheory.Refutation.Search.SearchFacts {registry} :=
 "
   unless ← tryEmitCmd (searchFacts ++
-      s!"  ⟨Tamalean.Core.RTheory.withDestructors_shapeLaw ({base}) {layer} _ _
+      s!"  ⟨Tamalean.Engine.RTheory.withDestructors_shapeLaw ({base}) {layer} _ _
 " ++
       "    (fun _gen.f hf => by cases _gen.f <;> first | rfl | (revert hf; decide)) (by decide)
 " ++
@@ -2074,27 +2074,27 @@ def emitCarrierLaws (registry : String) (theory : Option String) (layer : String
 " ++
     s!"theorem {registry}_generic :
 " ++
-    s!"    Tamalean.Core.Normalization.Generic ({registry}).theory.normTerm :=
+    s!"    Tamalean.Metatheory.Normalization.Generic ({registry}).theory.normTerm :=
 " ++
-    s!"  Tamalean.Core.ModuloTheory.generic {registry} (by decide +kernel)")
+    s!"  Tamalean.Engine.ModuloTheory.generic {registry} (by decide +kernel)")
   let namesKept := s!"set_option Elab.async false in
 " ++
-    s!"theorem {registry}_namesKept : Tamalean.Core.GTheory.NamesKept ({registry}).theory :=
+    s!"theorem {registry}_namesKept : Tamalean.Engine.GTheory.NamesKept ({registry}).theory :=
 "
   unless ← tryEmitCmd (namesKept ++
-      s!"  Tamalean.Core.RTheory.withDestructors_namesKept ({base}) {layer} _ _ (by decide)") do
+      s!"  Tamalean.Engine.RTheory.withDestructors_namesKept ({base}) {layer} _ _ (by decide)") do
     discard <| tryEmitCmd (namesKept ++ "  .of_structural rfl")
   let tableHeads := s!"set_option Elab.async false in
 " ++
-    s!"theorem {registry}_tableHeads : Tamalean.Core.GTheory.TableHeadsKept ({registry}).theory :=
+    s!"theorem {registry}_tableHeads : Tamalean.Engine.GTheory.TableHeadsKept ({registry}).theory :=
 "
   let tableHeadsProof := match theory with
     | some "diffie-hellman" =>
-        s!"  Tamalean.Theories.DHGroup.withDestructors_tableHeadsKept theorySymbols {layer} _ _
+        s!"  Tamalean.Metatheory.Theories.DHGroup.withDestructors_tableHeadsKept theorySymbols {layer} _ _
 " ++
         "    (by decide +kernel) (by decide)"
     | _ =>
-        s!"  Tamalean.Core.RTheory.withDestructors_tableHeadsKept_of_nil ({base}) {layer} _ _
+        s!"  Tamalean.Engine.RTheory.withDestructors_tableHeadsKept_of_nil ({base}) {layer} _ _
 " ++
         "    (by decide +kernel) (by decide) rfl"
   unless ← tryEmitCmd (tableHeads ++ tableHeadsProof) do
@@ -2103,13 +2103,13 @@ def emitCarrierLaws (registry : String) (theory : Option String) (layer : String
 " ++
     s!"theorem {registry}_tableHeadsTabled :
 " ++
-    s!"    Tamalean.Core.GTheory.TableHeadsTabled ({registry}).theory :=
+    s!"    Tamalean.Engine.GTheory.TableHeadsTabled ({registry}).theory :=
 "
   let tabledProof := match theory with
     | some "diffie-hellman" =>
-        s!"  Tamalean.Theories.DHGroup.withDestructors_tableHeadsTabled theorySymbols {layer} _ _"
+        s!"  Tamalean.Metatheory.Theories.DHGroup.withDestructors_tableHeadsTabled theorySymbols {layer} _ _"
     | _ =>
-        s!"  Tamalean.Core.RTheory.withDestructors_tableHeadsTabled_of_nil ({base}) {layer} _ _ rfl"
+        s!"  Tamalean.Engine.RTheory.withDestructors_tableHeadsTabled_of_nil ({base}) {layer} _ _ rfl"
   unless ← tryEmitCmd (tabled ++ tabledProof) do
     discard <| tryEmitCmd (tabled ++ "  .of_nil rfl")
 
@@ -2130,21 +2130,21 @@ def emitGroundHeads (theory : Option String) : CommandElabM Unit := do
 " ++
     s!"theorem registry_groundHeads :
 " ++
-    s!"    Tamalean.Core.Refutation.Search.GroundHeads registry.theory groundRules {heads} :=
+    s!"    Tamalean.Metatheory.Refutation.Search.GroundHeads registry.theory groundRules {heads} :=
 "
   match theory with
   | none =>
       discard <| tryEmitCmd (stmt "fun _ => false" ++
-        "  Tamalean.Core.Refutation.Search.GroundHeads.of_addGroundB_free _ destructors groundRules
+        "  Tamalean.Metatheory.Refutation.Search.GroundHeads.of_addGroundB_free _ destructors groundRules
 " ++
         "    _ _ _ (fun _ _ => rfl) (fun _ => rfl) (by decide +kernel) (by decide +kernel)
 " ++
         "    (by decide +kernel)")
   | some "diffie-hellman" =>
       discard <| tryEmitCmd (stmt s!"fun _gen.f => !{base}.isOpaque _gen.f" ++
-        "  Tamalean.Core.Refutation.Search.GroundHeads.of_addGroundB _ destructors groundRules
+        "  Tamalean.Metatheory.Refutation.Search.GroundHeads.of_addGroundB _ destructors groundRules
 " ++
-        "    _ _ _ (Tamalean.Theories.DHGroup.rtheory_noHeavier theorySymbols) (by decide +kernel)
+        "    _ _ _ (Tamalean.Metatheory.Theories.DHGroup.rtheory_noHeavier theorySymbols) (by decide +kernel)
 " ++
         "    (by decide +kernel) (fun _ h => by simp [h]) (by decide +kernel)")
   | _ => pure ()
@@ -2206,14 +2206,15 @@ them. -/
 def emitSourceTables (registry : String) (underCriteria := true)
     (deduction := false) (exposure : List (String × String) := []) : CommandElabM Unit := do
   let env ← getEnv
-  let ns := "Tamalean.Core.Refutation.Checker"
+  let ns := "Tamalean.Engine.Refutation.Checker"
+  let nsMeta := "Tamalean.Metatheory.Refutation.Checker"
   -- the model's graph sources over every trace, each part with its certificate
   let mut allTraces : List (String × String) := []
-  if env.contains `Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOn &&
-      env.contains `Tamalean.Core.Refutation.Interactive.sourceTableStx then
+  if env.contains `Tamalean.Engine.Refutation.Checker.SourceEntry.graphSourcesExtendOn &&
+      env.contains `Tamalean.Engine.Refutation.Interactive.sourceTableStx then
     let layer ← liftTermElabM do
       kernelBool? (← elabGenerated
-        s!"Tamalean.Core.GTheory.structuralOrGroundLayerB {registry}.theory")
+        s!"Tamalean.Engine.GTheory.structuralOrGroundLayerB {registry}.theory")
     let layer := layer == some true
     -- a source table and a table of premise goals, as graph sources of their goals' kinds
     let sources (T TP : String) :=
@@ -2222,12 +2223,12 @@ def emitSourceTables (registry : String) (underCriteria := true)
     if underCriteria && (layer || deduction) then
       let T := s!"{registry}_sourceTable"
       let TP := s!"{registry}_premiseTable"
-      let R := s!"(Tamalean.Core.HasRedundancyCriteria.criteria (registry := {registry}))"
+      let R := s!"(Tamalean.Metatheory.HasRedundancyCriteria.criteria (registry := {registry}))"
       emitCmd s!"source_table {T} for {registry}"
       emitCmd s!"source_table {TP} for {registry} premises"
       emitCmd (s!"instance (priority := mid) : {ns}.DefaultGraphSourcesUnderCriteria {registry} :=\n" ++
         s!"  ⟨{sources T TP}⟩")
-      emitCmd (s!"instance : {ns}.CertifiedGraphSourcesOn {registry} {R}.NonRedundant\n" ++
+      emitCmd (s!"instance : {nsMeta}.CertifiedGraphSourcesOn {registry} {R}.NonRedundant\n" ++
         s!"    {sources T TP} :=\n" ++
         s!"  ⟨{ns}.GraphSource.extendsOn_append\n" ++
         s!"    ({ns}.SourceEntry.graphSourcesExtendOn {registry} {R} {T}.checked)\n" ++
@@ -2252,7 +2253,7 @@ def emitSourceTables (registry : String) (underCriteria := true)
           some (s!"{s} ++ ({s'})", s!"{ns}.GraphSource.extendsOn_append\n  ({p})\n  ({p'})")
     | return
   emitCmd s!"instance (priority := mid) : {ns}.DefaultGraphSources {registry} :=\n  ⟨{S}⟩"
-  emitCmd s!"instance : {ns}.CertifiedGraphSources {registry}\n    ({S}) :=\n  ⟨{h}⟩"
+  emitCmd s!"instance : {nsMeta}.CertifiedGraphSources {registry}\n    ({S}) :=\n  ⟨{h}⟩"
 
 /-! ## The default sources of a model over multiset union -/
 
@@ -2283,7 +2284,7 @@ def entrySrc {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
     let rule := match s.2 with
       | .ku (.func f _) =>
           if s.1 = AttackerRules.kuApplyLawful Sig f then
-            s!"(Tamalean.Core.AttackerRules.kuApplyLawful protocolSig .{ctorId (Sig.funName f)})"
+            s!"(Tamalean.Engine.AttackerRules.kuApplyLawful protocolSig .{ctorId (Sig.funName f)})"
           else ctorId s.1.rule.name
       | _ => ctorId s.1.rule.name
     s!"({rule}, {place})"
@@ -2319,7 +2320,7 @@ Returns the table's name; `none` where the analysis has no entry or the check do
 elaborate. -/
 def emitExposureTable (registry analysis : String) (call : Option String := none)
     (kind := "exposure") : CommandElabM (Option String) := do
-  let ns := "Tamalean.Core.Exposure"
+  let ns := "Tamalean.Engine.Exposure"
   let call := call.getD s!"{ns}.exposureAnalysis {analysis}"
   -- Untrusted data: an entry or a list of positions that is not the analysis's makes the kernel
   -- check below fail.
@@ -2328,7 +2329,7 @@ def emitExposureTable (registry analysis : String) (call : Option String := none
       liftTermElabM do
         pairsOf <$> evalStrings (← elabGenerated
           (s!"(({call}).flatMap (fun e => " ++
-            "[Tamalean.Core.Frontend.entrySrc e.1, Tamalean.Core.Frontend.followedSrc e.2]) : " ++
+            "[Tamalean.Engine.Frontend.entrySrc e.1, Tamalean.Engine.Frontend.followedSrc e.2]) : " ++
             "List String)"))
     catch _ => pure []
   if entries.isEmpty then return none
@@ -2352,12 +2353,12 @@ equational builtin (`AC.ofAC_layerAtomsClosed`), each as `builtinRTheory` writes
 `multiset` gets the analysis with its union instead (`exposureProofs`). -/
 def exposureTheory : Option String → Option (String × String)
   | none => some ("RTheory.ofAC (AC.ACSpec.empty _)",
-      "Tamalean.Core.AC.ofAC_layerAtomsClosed (AC.ACSpec.empty _)")
+      "Tamalean.Metatheory.AC.ofAC_layerAtomsClosed (AC.ACSpec.empty _)")
   | some "multiset" => none
   | theory =>
       if theory == some additiveBuiltin then
-        some ("Tamalean.Theories.DHModule.rtheory theorySymbols",
-          "Tamalean.Theories.DHModule.rtheory_layerAtomsClosed theorySymbols")
+        some ("Tamalean.Metatheory.Theories.DHModule.rtheory theorySymbols",
+          "Tamalean.Metatheory.Theories.DHModule.rtheory_layerAtomsClosed theorySymbols")
       else normalTheory theory
 
 /-- What the exposure analysis of a model over an equational builtin with a union is built from:
@@ -2372,10 +2373,10 @@ def exposureProofs (theory : Option String) (layer : String) :
   match theory with
   | some "multiset" =>
       some ("RTheory.ofAC (AC.acSpec₁ Fun.mun)",
-        s!"Tamalean.Theories.Multiset.exposureLaw_withDestructors (Sig := protocolSig) Fun.mun\n    \
+        s!"Tamalean.Metatheory.Theories.Multiset.exposureLaw_withDestructors (Sig := protocolSig) Fun.mun\n    \
           {layer} _ _",
         fun carrier =>
-          s!"Tamalean.Theories.Multiset.unionExposure\n    ({carrier})\n    {layer}")
+          s!"Tamalean.Metatheory.Theories.Multiset.unionExposure\n    ({carrier})\n    {layer}")
   | _ => none
 
 /-- **The graph source of a model over multiset union** (`DefaultGraphSources`): the exposure
@@ -2406,7 +2407,8 @@ def emitExposureSources (registry unions : String)
     (proofs : String × String × (String → String)) (carrier : String)
     (layer : String := layerRules false) : CommandElabM Unit := do
   let (base, law, unionLaw) := proofs
-  let ns := "Tamalean.Core.Exposure"
+  let ns := "Tamalean.Engine.Exposure"
+  let nsMeta := "Tamalean.Metatheory.Exposure"
   let opn := s!"{registry}_exposureOpen"
   let argw := s!"{registry}_exposureArgwise"
   emitCmd (s!"def {opn} : {ns}.OpenTable protocolSig :=\n" ++
@@ -2416,13 +2418,13 @@ def emitExposureSources (registry unions : String)
   let stated : List (String × String × String) :=
     [("exposureLaw", s!"{ns}.ExposureLaw {registry}.theory {opn}", law),
      ("argwiseExposure", s!"{ns}.ArgwiseExposure {registry}.theory {argw} {opn}",
-        s!"{ns}.argwiseExposure_groundArgwise _ {layer} _ _"),
+        s!"{nsMeta}.argwiseExposure_groundArgwise _ {layer} _ _"),
      ("unionExposure", s!"{ns}.UnionExposure {registry}.theory {opn} {unions}", unionLaw carrier),
      ("constsFixed", s!"{ns}.ConstsFixed {registry}.theory",
         s!"fun c => {registry}.theory.atomsFixed.2 c"),
      ("freshPayload", s!"{registry}.freshPayloadCheck = true", "by decide"),
      ("frFromFresh", s!"{registry}.frFromFresh",
-        "Tamalean.Core.GRuleRegistry.frFromFresh_of_B (by decide)")]
+        "Tamalean.Engine.GRuleRegistry.frFromFresh_of_B (by decide)")]
   for (name, statement, proof) in stated do
     unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
         s!"theorem {registry}_{name} : {statement} :=\n  {proof}") do
@@ -2435,24 +2437,25 @@ def emitExposureSources (registry unions : String)
   let fresh := s!"{registry}_freshSafeOnConstructors"
   unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
       s!"theorem {fresh} : {registry}.theory.FreshSafeOnConstructors :=\n" ++
-      "  Tamalean.Core.GRuleRegistry.freshSafeOnConstructors_of_ofAC_destructors rfl\n" ++
+      "  Tamalean.Engine.GRuleRegistry.freshSafeOnConstructors_of_ofAC_destructors rfl\n" ++
       "    (fun _gen.f => by cases _gen.f <;> decide)") do
     return
   let graph := s!"{registry}_exposureGraphSource"
-  let ck := "Tamalean.Core.Refutation.Checker"
+  let ck := "Tamalean.Engine.Refutation.Checker"
+  let ckMeta := "Tamalean.Metatheory.Refutation.Checker"
   emitCmd (s!"def {graph} : {ck}.GraphSource protocolSig :=\n" ++
     s!"  {ns}.graphSource {registry} destructors.isDestructor {table}")
   unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
       s!"theorem {graph}_extendsOn : {graph}.ExtendsOn {registry} fun _ => True := by\n" ++
       s!"  intro _ hv hn\n" ++
-      s!"  exact {ns}.graphSource_extendsOn {registry} {opn} {registry}_exposureLaw " ++
+      s!"  exact {nsMeta}.graphSource_extendsOn {registry} {opn} {registry}_exposureLaw " ++
       s!"{registry}_argwiseExposure " ++
       s!"{registry}_unionExposure {registry}_constsFixed {registry}_freshPayload " ++
-      s!"{registry}_frFromFresh ({ns}.collapseLaw_of_freshSafeOnConstructors {fresh}) " ++
+      s!"{registry}_frFromFresh ({nsMeta}.collapseLaw_of_freshSafeOnConstructors {fresh}) " ++
       s!"{table}_valid (fun _ => True) hv hn") do
     return
   emitCmd (s!"instance (priority := mid) : {ck}.DefaultGraphSources {registry} := ⟨[{graph}]⟩")
-  emitCmd (s!"instance : {ck}.CertifiedGraphSources {registry} [{graph}] :=\n" ++
+  emitCmd (s!"instance : {ckMeta}.CertifiedGraphSources {registry} [{graph}] :=\n" ++
     s!"  ⟨by simp only [List.mem_singleton, forall_eq]; intro _ hv hn; " ++
     s!"exact {graph}_extendsOn hv hn⟩")
 
@@ -2488,9 +2491,10 @@ with (`emitSourceTables`); none where a declaration does not elaborate or the an
 entry. -/
 def emitTheoryExposureSource (registry base law layer : String) :
     CommandElabM (List (String × String)) := do
-  unless (← getEnv).contains `Tamalean.Core.Exposure.headGraphSources_extendsOn_theoryNorm do
+  unless (← getEnv).contains `Tamalean.Metatheory.Exposure.headGraphSources_extendsOn_theoryNorm do
     return []
-  let ns := "Tamalean.Core.Exposure"
+  let ns := "Tamalean.Engine.Exposure"
+  let nsMeta := "Tamalean.Metatheory.Exposure"
   let opn := s!"{registry}_exposureOpen"
   let argw := s!"{registry}_exposureArgwise"
   unless ← tryEmitCmd (s!"def {opn} : {ns}.OpenTable protocolSig :=\n" ++
@@ -2499,7 +2503,7 @@ def emitTheoryExposureSource (registry base law layer : String) :
   unless ← tryEmitCmd (s!"def {argw} : protocolSig.FunSym → Bool :=\n" ++
       s!"  {ns}.groundArgwise ({base}) {layer} {registry}.theory.argwise") do
     return []
-  let ck := "Tamalean.Core.Refutation.Checker"
+  let ck := "Tamalean.Engine.Refutation.Checker"
   let mut parts : List (String × String) := []
   -- the source of fresh names
   if let some table ← emitExposureTable registry s!"{argw} {opn} [] {registry}.rules" then
@@ -2509,14 +2513,14 @@ def emitTheoryExposureSource (registry base law layer : String) :
     if ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
         s!"theorem {graph}_extendsOn : {graph}.ExtendsOn {registry} fun _ => True := by\n" ++
         s!"  intro _ hv hn\n" ++
-        s!"  exact {ns}.graphSource_extendsOn_theoryNorm {registry} ({base}) {layer} _ _ " ++
+        s!"  exact {nsMeta}.graphSource_extendsOn_theoryNorm {registry} ({base}) {layer} _ _ " ++
         "rfl rfl\n" ++
-        s!"    ({law}) (by decide) (Tamalean.Core.GRuleRegistry.frFromFresh_of_B (by decide))\n" ++
+        s!"    ({law}) (by decide) (Tamalean.Engine.GRuleRegistry.frFromFresh_of_B (by decide))\n" ++
         s!"    {table}_valid (fun _ => True) hv hn") then
       parts := parts ++ [(s!"[{graph}]", s!"List.forall_mem_singleton.mpr {graph}_extendsOn")]
   -- the sources of the protocol symbols at which the carrier is argument-wise, of at least one
   -- argument, but `pair` (Tamarin's `absMsgFacts`, which leaves out its implicit `pair`)
-  let keep := s!"fun _gen.f => Tamalean.Core.destrOpaque ({base}) {layer} _gen.f && " ++
+  let keep := s!"fun _gen.f => Tamalean.Engine.destrOpaque ({base}) {layer} _gen.f && " ++
     "protocolSig.funArity _gen.f != 0 && protocolSig.funName _gen.f != \"pair\""
   if let some heads ← emitExposureTable registry s!"{argw} {opn} [] {registry}.rules"
       (call := s!"{ns}.headAnalysis {argw} {opn} [] {registry}.rules ({keep})") (kind := "head")
@@ -2524,14 +2528,14 @@ def emitTheoryExposureSource (registry base law layer : String) :
     let sources := s!"{registry}_headSources"
     if ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
         s!"theorem {heads}_argwise : " ++
-        s!"{ns}.headsArgwiseB (Tamalean.Core.destrOpaque ({base}) {layer}) {heads} = true := " ++
+        s!"{ns}.headsArgwiseB (Tamalean.Engine.destrOpaque ({base}) {layer}) {heads} = true := " ++
         "by decide") then
       emitCmd (s!"def {sources} : List ({ck}.GraphSource protocolSig) :=\n" ++
         s!"  {ns}.theoryHeadSources {registry} ({base}) {layer} {heads}")
       if ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
           s!"theorem {sources}_extendsOn :\n" ++
           s!"    ∀ g ∈ {sources}, g.ExtendsOn {registry} fun _ => True :=\n" ++
-          s!"  {ns}.headGraphSources_extendsOn_theoryNorm {registry} ({base}) {layer} _ _ " ++
+          s!"  {nsMeta}.headGraphSources_extendsOn_theoryNorm {registry} ({base}) {layer} _ _ " ++
           "rfl rfl\n" ++
           s!"    ({law}) (by decide) {heads}_argwise {heads}_valid _") then
         parts := parts ++ [(sources, s!"{sources}_extendsOn")]
@@ -2543,7 +2547,7 @@ def emitTheoryExposureSource (registry base law layer : String) :
 register the reason as the registry's `TextbookDiagnostic`, which the tactics' refusal of a lemma
 stated against its textbook attacker repeats. -/
 def noTextbook (registry why : String) : CommandElabM Unit :=
-  emitCmd s!"instance : Tamalean.Core.TextbookDiagnostic {registry} := ⟨{why.quote}⟩"
+  emitCmd s!"instance : Tamalean.Metatheory.TextbookDiagnostic {registry} := ⟨{why.quote}⟩"
 
 /-- The opacity proof the frontend's carriers take (every destructor symbol is opaque to the
 base theory, or every symbol of the theory is no destructor), by cases on the symbols. -/
@@ -2563,18 +2567,18 @@ knowledge comes from (`DestructorConstructions.KUOrigin`), for a model over the 
   normal-construction evidence (`KUOrigin.of_normalConstruction`, `{registry}NormalConstruction`),
   which the frontend declares with the redundancy criteria, and for a model over the module, which
   has none, on its own (`emitTextbook`); the laws are the theory's
-  (`Tamalean.Theories.Xor.Swap.destructorNormal`, `Tamalean.Theories.DHGroup.Swap.destructorNormal`,
-  `Tamalean.Theories.DHModule.Swap.destructorNormal`, and their `…_addGround` for a layer with
+  (`Tamalean.Metatheory.Theories.Xor.Swap.destructorNormal`, `Tamalean.Metatheory.Theories.DHGroup.Swap.destructorNormal`,
+  `Tamalean.Metatheory.Theories.DHModule.Swap.destructorNormal`, and their `…_addGround` for a layer with
   ground equations too).
 * An equational builtin the bridge has no law for: the reason, as an error. -/
 def destructorLawProofs (theory : Option String) (ground : Bool) (registry : String) :
     Except String (String × String) :=
   let roots (normal noCancel args : String) : Except String (String × String) :=
-    .ok (s!"Tamalean.Core.GTheory.{normal} {args}",
-      s!"fun hok => Tamalean.Core.DestructorConstructions.KUOrigin.of_roots hok\n" ++
-        s!"    (Tamalean.Core.GTheory.{noCancel} {args})")
+    .ok (s!"Tamalean.Engine.GTheory.{normal} {args}",
+      s!"fun hok => Tamalean.Metatheory.DestructorConstructions.KUOrigin.of_roots hok\n" ++
+        s!"    (Tamalean.Engine.GTheory.{noCancel} {args})")
   let cancel (normal : String) : Except String (String × String) :=
-    .ok (normal, "fun _ => Tamalean.Core.DestructorConstructions.KUOrigin.of_normalConstruction " ++
+    .ok (normal, "fun _ => Tamalean.Metatheory.DestructorConstructions.KUOrigin.of_normalConstruction " ++
       s!"{registry}NormalConstruction")
   let groundArgs := "_ _ _ _ _ _ (by decide) (by decide)"
   match theory, ground with
@@ -2589,22 +2593,22 @@ def destructorLawProofs (theory : Option String) (ground : Bool) (registry : Str
       roots "destructorNormal_addGround_theory" "noCancel_addGround_theory"
         s!"{groundArgs}\n    {opacityProof}\n    (RTheory.ofAC_unionAt_of_not_opaque _)"
   | some "xor", false =>
-      cancel "_root_.Tamalean.Theories.Xor.Swap.destructorNormal _ _ _ _ rfl rfl (by decide)"
+      cancel "_root_.Tamalean.Metatheory.Theories.Xor.Swap.destructorNormal _ _ _ _ rfl rfl (by decide)"
   | some "diffie-hellman", false =>
-      cancel ("Tamalean.Theories.DHGroup.Swap.destructorNormal _ _ _\n" ++
+      cancel ("Tamalean.Metatheory.Theories.DHGroup.Swap.destructorNormal _ _ _\n" ++
         s!"    {opacityProof} (by decide)")
   | some "diffie-hellman", true =>
-      cancel ("Tamalean.Theories.DHGroup.Swap.destructorNormal_addGround _ _\n" ++
+      cancel ("Tamalean.Metatheory.Theories.DHGroup.Swap.destructorNormal_addGround _ _\n" ++
         s!"    {opacityProof} (by decide) _ _ _ (by decide)")
   | some "xor", true =>
-      cancel ("_root_.Tamalean.Theories.Xor.Swap.destructorNormal_addGround _ _ _ rfl rfl " ++
+      cancel ("_root_.Tamalean.Metatheory.Theories.Xor.Swap.destructorNormal_addGround _ _ _ rfl rfl " ++
         "(by decide)\n    _ _ _ (by decide)")
   | some other, ground =>
       if other == additiveBuiltin then
         cancel (if ground then
-            "Tamalean.Theories.DHModule.Swap.destructorNormal_addGround _ _\n" ++
+            "Tamalean.Metatheory.Theories.DHModule.Swap.destructorNormal_addGround _ _\n" ++
               s!"    {opacityProof} (by decide) _ _ _ (by decide)"
-          else "Tamalean.Theories.DHModule.Swap.destructorNormal _ _ _\n" ++
+          else "Tamalean.Metatheory.Theories.DHModule.Swap.destructorNormal _ _ _\n" ++
               s!"    {opacityProof} (by decide)")
       else .error s!"the swap of stuck terms has no law for the equational builtin `{other}`"
 
@@ -2635,13 +2639,13 @@ def emitDestructorConstructions (registry : String) (theory : Option String) (gr
   let name := s!"{registry}DestructorConstructions"
   -- the check: read off the registry's shape with what is left of it decided by the kernel, or,
   -- should that not elaborate, the whole of it decided by the kernel
-  let okProofs := ["Tamalean.Core.DestructorConstructions.okB_of_default rfl rfl (by decide +kernel)",
+  let okProofs := ["Tamalean.Metatheory.DestructorConstructions.okB_of_default rfl rfl (by decide +kernel)",
     "by decide +kernel"]
   let mut ok := false
   for okProof in okProofs do
     unless ok do
       ok ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
-        s!"def {name} : Tamalean.Core.DestructorConstructions.Requirements {registry} where\n" ++
+        s!"def {name} : Tamalean.Metatheory.DestructorConstructions.Requirements {registry} where\n" ++
         "  destructors := destructors\n" ++
         s!"  ok := {okProof}\n" ++
         s!"  normal := {normal}\n" ++
@@ -2650,7 +2654,7 @@ def emitDestructorConstructions (registry : String) (theory : Option String) (gr
   let failed : List String ← do
     try
       liftTermElabM do
-        evalStrings (← elabGenerated s!"((Tamalean.Core.DestructorConstructions.checks \
+        evalStrings (← elabGenerated s!"((Tamalean.Metatheory.DestructorConstructions.checks \
           {registry} destructors).filter (!·.2)).map (·.1)")
     catch _ => pure []
   return some (if failed.isEmpty then
@@ -2664,9 +2668,9 @@ gives it to the origin of the attacker's knowledge; `none` for another theory. -
 def unionNoCancelProof (theory : Option String) (ground : Bool) : Option String :=
   let groundArgs := "_ _ _ _ _ _ (by decide) (by decide)"
   match theory, ground with
-  | some "multiset", false => some ("Tamalean.Core.GTheory.noCancel_withDestructors_theory \
+  | some "multiset", false => some ("Tamalean.Engine.GTheory.noCancel_withDestructors_theory \
       _ _ _ _ (by decide) " ++ opacityProof ++ " (RTheory.ofAC_unionAt_of_not_opaque _)")
-  | some "multiset", true => some (s!"Tamalean.Core.GTheory.noCancel_addGround_theory \
+  | some "multiset", true => some (s!"Tamalean.Engine.GTheory.noCancel_addGround_theory \
       {groundArgs} " ++ opacityProof ++ " (RTheory.ofAC_unionAt_of_not_opaque _)")
   | _, _ => none
 
@@ -2696,7 +2700,7 @@ def emitTextbook (registry : String) (theory : Option String) (ground : Bool) :
         let carrier := " ".intercalate ((carrier.splitOn "\n").map (·.trimAscii.toString))
         pure (s!"Or.inr ⟨destructors, by decide +kernel,\n" ++
           s!"    {registry}DestructorConstructions.normal,\n" ++
-          s!"    fun _ hu => by rw [show Tamalean.Core.ModuloTheory.unionSymbols {registry} = \
+          s!"    fun _ hu => by rw [show Tamalean.Engine.ModuloTheory.unionSymbols {registry} = \
             [{head}] by decide +kernel, List.mem_singleton] at hu; subst hu; exact {carrier},\n" ++
           s!"    {noCancel}⟩")
     | some "multiset", _, _ =>
@@ -2704,8 +2708,8 @@ def emitTextbook (registry : String) (theory : Option String) (ground : Bool) :
         return
     | _, _, _ => pure "Or.inl (by decide +kernel)"
   let ok ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
-    s!"instance {registry}Textbook : Tamalean.Core.TextbookRequirements {registry} where\n" ++
-    "  ok := Tamalean.Core.SplitAttacker.okB_registry model\n" ++
+    s!"instance {registry}Textbook : Tamalean.Metatheory.TextbookRequirements {registry} where\n" ++
+    "  ok := Tamalean.Metatheory.SplitAttacker.okB_registry model\n" ++
     s!"  unions := {unions}\n" ++
     s!"  requirements := {registry}DestructorConstructions")
   unless ok do
@@ -2737,7 +2741,7 @@ def emitModel (theory : Option String) (equations : Array String) (ruleNames : S
     "  userEquations := [" ++ ", ".intercalate equations.toList ++ "]\n" ++
     s!"  protocolRules := [{ruleNames}]" ++
     (if restricted then "\n  restrictions := restrictions" else ""))
-  emitCmd ("theorem model_wellKinded : Tamalean.Core.SplitAttacker.wellKinded model = true := " ++
+  emitCmd ("theorem model_wellKinded : Tamalean.Metatheory.SplitAttacker.wellKinded model = true := " ++
     "by decide +kernel")
 
 /-- The proof of the construction laws (`GTheory.ConstructionLaws`) that fresh names'
@@ -2747,7 +2751,7 @@ at constructors are public constants or nullary constructors
 (`RTheory.withDestructors_constructionLaws`).  Over a builtin the base is not argument-wise at the
 builtin's symbols, the proof does not elaborate, and the model has no fresh names. -/
 def groundLaws : String :=
-  "Tamalean.Core.RTheory.withDestructors_constructionLaws _ equationRules _ _\n" ++
+  "Tamalean.Engine.RTheory.withDestructors_constructionLaws _ equationRules _ _\n" ++
     s!"    {opacityProof} (by decide)"
 
 /-- **A model with ground equations.**  The theory is the builtin with all the model's equations
@@ -2775,7 +2779,7 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
     s!"  RTheory.withDestructors ({base}) equationRules ({composable}) \
       ⟨by decide, by decide, by decide⟩")
   emitCmd ("abbrev registry : GRuleRegistry protocolSig := " ++
-    "Tamalean.Core.SplitAttacker.registry model")
+    "Tamalean.Metatheory.SplitAttacker.registry model")
   emitModelTheory "GTheory.ofRTheory rtheory"
   let thys := theorySymbolsName tables
   let unions := unionSymbolsName tables
@@ -2788,7 +2792,7 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
   -- what the progress cases at the ground equations' heads read of the carrier
   emitGroundHeads tables.theory
   let criteria ← emitCriteriaOrWhy "registry" tables.theory <| emitRedundancyCriteria "registry"
-    "Tamalean.Core.RTheory.withDestructors_keepsArgwiseRoots _ equationRules _ _ \
+    "Tamalean.Engine.RTheory.withDestructors_keepsArgwiseRoots _ equationRules _ _ \
       (by decide +kernel)" (normalProofs tables.theory (ground := true))
     (unionProofs tables.theory "rtheory" (ground := true))
     (emitNormalDeduction "registry" tables.theory (ground := true)) groundLaws (ground := true)
@@ -2930,7 +2934,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
   let ((ruleDefs, axiomDefs, groundDefs, written), tables) ←
     try gen.run { warnAt } catch ex => throw (← relocate ex)
   emitCmd s!"namespace {nm}"
-  emitCmd "open Tamalean.Core Tamalean.Spec"
+  emitCmd "open Tamalean.Metatheory Tamalean.Engine Tamalean.Spec"
   emitCmd s!"inductive Fun {sanitizeCtors tables.funOrder} deriving DecidableEq"
   emitCmd s!"inductive Fact {sanitizeCtors tables.factOrder} deriving DecidableEq"
   emitCmd s!"inductive Action {sanitizeCtors tables.actOrder} deriving DecidableEq"
@@ -3013,7 +3017,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
     if tables.theory.isNone then s!"GTheory.ofRTheoryCS rtheory\n    {opacityProof}"
     else "GTheory.ofRTheory rtheory"
   emitCmd ("abbrev registry : GRuleRegistry protocolSig := " ++
-    "Tamalean.Core.SplitAttacker.registry model")
+    "Tamalean.Metatheory.SplitAttacker.registry model")
   -- What this model's theorems are about: the equations.  The model's bridges take a lemma to
   -- `ModuloTheory.Holds registry.textbook φ`, whose instance is this one's (the textbook registry
   -- has the registry's equations), so without it there is no statement.
@@ -3055,4 +3059,4 @@ elab_rules : command
   | `(command| tamarin_theory $nm:ident $items:tamitem* end) => do
       discard <| elabTheory nm.getId (items.map (·.raw))
 
-end Tamalean.Core.Frontend
+end Tamalean.Engine.Frontend

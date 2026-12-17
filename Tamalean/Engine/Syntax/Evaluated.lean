@@ -23,7 +23,7 @@ results:
 
 @[expose] public section
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 /-! ## Sorting -/
 
@@ -121,4 +121,4 @@ instance : Std.LawfulEqCmp strCmp where
   eq_of_compare h :=
     compareOfLessAndEq_eq_eq Std.le_refl Std.not_le |>.mp (strCmp_eq _ _ ▸ h)
 
-end Tamalean.Core
+end Tamalean.Engine

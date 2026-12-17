@@ -66,9 +66,9 @@ too long or too deep to be matched.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.Refutation.Search
+namespace Tamalean.Engine.Refutation.Search
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -233,4 +233,4 @@ def sameBindingsModE (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPatt
     | some q => decide (p = q) || openEq T (resolveN defs n p) (resolveN defs n q)
     | none => false
 
-end Tamalean.Core.Refutation.Search
+end Tamalean.Engine.Refutation.Search

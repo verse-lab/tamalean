@@ -2,8 +2,8 @@ module
 
 public import Tamalean.Examples.Xor.Lemmas
 meta import Tamalean.Examples.Xor.Lemmas
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # What `certify` says on a false lemma modulo xor
@@ -18,9 +18,9 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Search.DeadEndsXor
 
-open Tamalean.Core Tamalean.Examples.Xor
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.Xor
 
-open Refutation.Checker LAK06 in
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker LAK06 in
 /-- The model's sources the report below is about: its table's entry of a fresh name alone
 (`LAK06.registry_sourceTable.entry1`).  With the whole table, the entry of `KU(h(?0))` too, the
 failing search below takes about three minutes before its report: out of fuel, with 1,024 other
@@ -28,7 +28,7 @@ open leaves. -/
 local instance (priority := high) : DefaultGraphSourcesUnderCriteria registry :=
   ⟨SourceEntry.graphSources [registry_sourceTable.entry1]⟩
 
-open Refutation.Checker LAK06 in
+open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker LAK06 in
 local instance (priority := high) : CertifiedGraphSourcesOn registry
     (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant
     (SourceEntry.graphSources [registry_sourceTable.entry1]) :=

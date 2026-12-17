@@ -2,8 +2,8 @@ module
 
 public import Tamalean.Examples.DH.Model
 meta import Tamalean.Examples.DH.Model
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # Diffie–Hellman: a tower of exponentiations over a name is apart from other heads
@@ -36,7 +36,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Theories.DHTowerClash
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Examples.DH
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker Tamalean.Examples.DH
 
 abbrev G := Dh.protocolSig
 abbrev P := G.GTermPattern
@@ -107,9 +108,9 @@ info: 'Tamalean.Spec.GTermPattern.towerApart_sound' depends on axioms: [propext,
 #print axioms GTermPattern.towerApart_sound
 
 /--
-info: 'Tamalean.Theories.DHGroup.top_towerTop' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Theories.DHGroup.top_towerTop' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Theories.DHGroup.top_towerTop
+#print axioms Tamalean.Metatheory.Theories.DHGroup.top_towerTop
 
 end Tamalean.Test.Theories.DHTowerClash

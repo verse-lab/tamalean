@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core.Proof.Constraints.TimeGuardSound
+public import Tamalean.Metatheory.Proof.Constraints.TimeGuardSound
 public import Tamalean.Test.Checker.OpenEquality
-import Tamalean.Core
+import Tamalean.Metatheory
 
 /-!
 # The time-guard closer: regression examples
@@ -18,7 +18,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Checker.TimeGuard
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation.Checker
+  Tamalean.Engine.Refutation.Checker
 
 /-! ## Regression examples -/
 

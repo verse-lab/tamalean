@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core
-meta import Tamalean.Core
+public import Tamalean.Metatheory
+meta import Tamalean.Metatheory
 
 /-!
 # Sort markers in equations are errors
@@ -22,7 +22,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Frontend.EquationSorts
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 /--
 error: ../Spthy/spthy/err_eq_sort.spthy:4:16: tamarin_theory: `$x` in an equation: sorted equation variables are not supported.  Tamarin applies the equation only where `x` is a public name, but Tamalean's equations carry no sorts, so it would hold for every message in its place

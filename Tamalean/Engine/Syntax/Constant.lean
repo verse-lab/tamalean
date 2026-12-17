@@ -14,7 +14,7 @@ these are the engine's, which it runs compiled.
 
 @[expose] public section
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 /-- The test no value passes. -/
 @[noinline] def constFalse {α : Sort _} (_ : α) : Bool := false
@@ -50,4 +50,4 @@ namespace Tamalean.Core
 @[simp] theorem constTrue₄_apply {α β γ δ : Sort _} (a : α) (b : β) (c : γ) (d : δ) :
     constTrue₄ a b c d = true := rfl
 
-end Tamalean.Core
+end Tamalean.Engine

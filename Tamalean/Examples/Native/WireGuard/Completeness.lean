@@ -1,9 +1,9 @@
 module
 
 public import Tamalean.Examples.Native.WireGuard.Lemmas
-public import Tamalean.Core.Search.CompletenessInduction
+public import Tamalean.Metatheory.Search.CompletenessInduction
 meta import Tamalean.Examples.Native.WireGuard.Lemmas
-meta import Tamalean.Core.Search.CompletenessInduction
+meta import Tamalean.Metatheory.Search.CompletenessInduction
 
 /-!
 # WireGuard in the completeness statements, modulo the carrier's gaps
@@ -55,8 +55,10 @@ open Tamalean.Spec
 
 namespace Tamalean.Examples.Native.WireGuard.Completeness
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-  Tamalean.Core.Refutation.Search Tamalean.Examples.Native.WireGuard
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+  Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Examples.Native.WireGuard
 
 /-! ## The certificate of WireGuard's carrier, modulo its gaps -/
 

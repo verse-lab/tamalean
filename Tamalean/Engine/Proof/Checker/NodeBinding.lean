@@ -49,7 +49,7 @@ The proofs about these definitions are in `NodeBindingSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -59,11 +59,11 @@ constructors (`constructorStructural`) and `f` is not a destructor. -/
 def GTheory.splitsAt (T : GTheory Sig) (f : Sig.FunSym) : Bool :=
   T.argwise f || (T.constructorStructural && !Sig.isDestructor f)
 
-end Tamalean.Core
+end Tamalean.Engine
 
-namespace Tamalean.Core.Refutation.Checker
+namespace Tamalean.Engine.Refutation.Checker
 
-open Tamalean.Core
+open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -146,4 +146,4 @@ def Unified.equations (u : Unified Sig) (off : Nat) : Ctx Sig :=
     let l := e.1.subst (u.1.toSubstOffset off)
     if l = e.2 then none else some (Constraint.eqTerm l e.2)
 
-end Tamalean.Core.Refutation.Checker
+end Tamalean.Engine.Refutation.Checker

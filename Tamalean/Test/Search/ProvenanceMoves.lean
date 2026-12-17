@@ -1,11 +1,11 @@
 module
 
-public import Tamalean.Core.Search.ProvenanceMoves
-public import Tamalean.Core.Search.VariableWalk
+public import Tamalean.Metatheory.Search.ProvenanceMoves
+public import Tamalean.Metatheory.Search.VariableWalk
 public import Tamalean.Examples.Minimal.Properties
 public import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Core.Search.ProvenanceMoves
-meta import Tamalean.Core.Search.VariableWalk
+meta import Tamalean.Metatheory.Search.ProvenanceMoves
+meta import Tamalean.Metatheory.Search.VariableWalk
 meta import Tamalean.Examples.Minimal.Properties
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 
@@ -43,7 +43,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Search.ProvenanceMoves
 
-open Tamalean.Core Tamalean.Core.Frontend
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Frontend
 
 -- An echo that stores what it receives, moves it to another persistent fact, and sends it.
 tamarin_theory StoreEcho
@@ -85,9 +85,11 @@ end
 
 end Tamalean.Test.Search.ProvenanceMoves
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Refutation.SolvedForm
-open Tamalean.Core.Refutation.Search.FormulaMoves Tamalean.Core.Refutation.Interactive
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.SolvedForm
+open Tamalean.Metatheory.Refutation.Search.FormulaMoves Tamalean.Engine.Refutation.Interactive
 
 namespace Tamalean.Test.Search.ProvenanceMoves
 
@@ -288,13 +290,15 @@ end Proofs
 /-! ## Axioms -/
 
 /--
-info: 'Tamalean.Core.Refutation.Search.accept_of_provenanceMoves' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Refutation.Search.accept_of_provenanceMoves' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms accept_of_provenanceMoves
 
 /--
-info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_provenanceMoves_ne_nil' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.acceptedMoves_ne_nil_of_provenanceMoves_ne_nil' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -302,7 +306,7 @@ info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_provenanceMoves_n
 #print axioms acceptedMoves_ne_nil_of_provenanceMoves_ne_nil
 
 /--
-info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_provenanceMoves' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_provenanceMoves' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -311,7 +315,7 @@ info: 'Tamalean.Core.Refutation.Search.AttackerMoves.acceptedMoves_ne_nil_of_pro
 
 -- where the moves are done, the walk closes the leaf
 /--
-info: 'Tamalean.Core.Refutation.Search.VariableWalk.cyclicOrder_of_kdOfVariable' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Refutation.Search.VariableWalk.cyclicOrder_of_kdOfVariable' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/

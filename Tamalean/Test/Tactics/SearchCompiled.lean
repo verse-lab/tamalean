@@ -29,7 +29,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Tactics.SearchCompiled
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
   Tamalean.Examples.Minimal.MinimalPSK
 
 /-! ## A function of this file is interpreted -/
@@ -85,7 +86,7 @@ its library: `Tamalean.Engine`, and no other. -/
   unless libs.any (·.1 == "Tamalean.Engine") do
     throw <| .userError "lakefile.toml: no library Tamalean.Engine"
   for (name, pre) in libs do
-    let native := Tamalean.Core.SearchCompiled.isNativeModule name.toName
+    let native := Tamalean.Engine.SearchCompiled.isNativeModule name.toName
     unless native == pre do
       throw <| .userError s!"lakefile.toml: the library {name} {if pre then "is" else "is not"} \
         precompiled, but `SearchCompiled.nativeRoots` counts its code as \

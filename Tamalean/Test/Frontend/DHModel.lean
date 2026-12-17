@@ -6,8 +6,8 @@ public import Tamalean.Examples.DH.Types
 meta import Tamalean.Examples.DH.Model
 meta import Tamalean.Examples.DH.Modulo
 meta import Tamalean.Examples.DH.Types
-import Tamalean.Theories.DHGroup.LeafAttr
-meta import Tamalean.Theories.DHGroup.LeafAttr
+import Tamalean.Metatheory.Theories.DHGroup.LeafAttr
+meta import Tamalean.Metatheory.Theories.DHGroup.LeafAttr
 
 /-!
 # The DH model, pinned down
@@ -25,7 +25,8 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Frontend.DHModel
 
-open Tamalean.Core Tamalean.Core.Frontend Tamalean.Examples.DH Tamalean.Examples.DH.Dh
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.Frontend Tamalean.Examples.DH
+  Tamalean.Examples.DH.Dh
 
 /- The whole translated model is a lawful registry using the DH theory. -/
 example : registry.rules = defaultAttackerRules protocolSig axioms builtinSymbols ++
@@ -38,7 +39,7 @@ example : builtinSymbols = [Fun.exp, Fun.mult, Fun.inv, Fun.one, Fun.DH_neutral]
 the destructor equations and the ground verify equation (`equationRules`).  So `E` is the union of
 the three. -/
 example : registry.theory = GTheory.ofRTheory rtheory := rfl
-example : rtheory.equations = (Tamalean.Theories.DHGroup.rtheory theorySymbols).equations ++
+example : rtheory.equations = (Tamalean.Metatheory.Theories.DHGroup.rtheory theorySymbols).equations ++
     destructors.equations ++ groundRules.equations := by
   erw [rtheory, withDestructors_equations, equationRules, DestructorRules.addGround_equations,
     List.append_assoc]
@@ -65,12 +66,12 @@ example : ex5Axiom.valid = true := rfl
 
 /- The leaf tactics get the DH group's lemma set: the carrier is a carrier of the DH group through
 the layer of the model's equations, the ground one among them. -/
-example : (inferInstance : Tamalean.Core.Refutation.Leaf.LeafTheory registry).fact =
-    (Tamalean.Theories.DHGroup.DHCarrier registry.theory Fun.exp Fun.mult Fun.inv Fun.one
-        Fun.DH_neutral ∧ Tamalean.Core.Refutation.Leaf.ACAt registry.theory Fun.mult ∧
-      Std.Associative (Tamalean.Core.Refutation.Leaf.opN registry.theory Fun.mult) ∧
-      Std.Commutative (Tamalean.Core.Refutation.Leaf.opN registry.theory Fun.mult)) := rfl
-example : (inferInstance : Tamalean.Core.Refutation.Leaf.LeafTheory registry).attrs =
+example : (inferInstance : Tamalean.Metatheory.Refutation.Leaf.LeafTheory registry).fact =
+    (Tamalean.Metatheory.Theories.DHGroup.DHCarrier registry.theory Fun.exp Fun.mult Fun.inv Fun.one
+        Fun.DH_neutral ∧ Tamalean.Metatheory.Refutation.Leaf.ACAt registry.theory Fun.mult ∧
+      Std.Associative (Tamalean.Metatheory.Refutation.Leaf.opN registry.theory Fun.mult) ∧
+      Std.Commutative (Tamalean.Metatheory.Refutation.Leaf.opN registry.theory Fun.mult)) := rfl
+example : (inferInstance : Tamalean.Metatheory.Refutation.Leaf.LeafTheory registry).attrs =
     ["tamalean_dh", "tamalean_ac"] := rfl
 
 /-! ## The equations the statements are modulo
@@ -80,7 +81,7 @@ example : (inferInstance : Tamalean.Core.Refutation.Leaf.LeafTheory registry).at
 open Tamalean.Examples.DH.Modulo
 
 /-- The builtin half of `dhE` is Tamarin's own DH theory. -/
-example : (Tamalean.Theories.DHGroup.rtheory theorySymbols).equations
+example : (Tamalean.Metatheory.Theories.DHGroup.rtheory theorySymbols).equations
     = BuiltinTheory.equations dhSyms := rfl
 
 /-- `dhE` is exactly the equations the registry's statements are about (its theory is
@@ -116,7 +117,7 @@ parser does, and the formulas here write the parentheses out. -/
 
 section Formulas
 
-open Tamalean.Core.Frontend
+open Tamalean.Engine.Frontend
 
 /-- The formula of `lemma ni_agreement_init`. -/
 abbrev niAgreementInitFormula : TraceFormula protocolSig :=

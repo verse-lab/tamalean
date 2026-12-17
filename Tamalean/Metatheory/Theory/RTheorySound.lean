@@ -1,0 +1,151 @@
+module
+
+public import Tamalean.Engine.Theory.RTheory
+public import Tamalean.Metatheory.Theory.ACNormalizeSpec
+public import Tamalean.Metatheory.Theory.ClashGatedSound
+public import Tamalean.Metatheory.Theory.TheorySound
+
+/-!
+# Rewriting modulo AC: the proofs
+
+A rewrite theory modulo AC as a theory carrier (`GTheory.ofRTheory`, `RTheory.ofAC`), with its laws.
+The code they are about is in `RTheory.lean`.
+-/
+
+@[expose] public section
+
+open Tamalean.Spec
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+
+namespace RTheory
+
+variable {TSig : GTermSignature} [Destructors TSig]
+
+theorem rNorm_idempotent (R : RTheory TSig) (t : GTerm TSig) :
+    R.rNorm (R.rNorm t) = R.rNorm t :=
+  norm_idempotent R.cert.toSoundNormalizer t
+
+/-- **The payoff.**  Equal normal forms is equality modulo the whole theory. -/
+theorem rNorm_isNormalizingFor (R : RTheory TSig) :
+    IsNormalizingFor R.equations R.rNorm :=
+  isNormalizingFor R.cert
+
+/-- Normal forms are fixed points of the AC normalizer. -/
+theorem rNorm_ac (R : RTheory TSig) (t : GTerm TSig) :
+    AC.acNorm R.ac (R.rNorm t) = R.rNorm t :=
+  R.acNormal t
+
+theorem rNorm_func_congr (R : RTheory TSig) (f : TSig.FunSym) (as bs : List (GTerm TSig))
+    (h : as.map R.rNorm = bs.map R.rNorm) : R.rNorm (.func f as) = R.rNorm (.func f bs) :=
+  norm_func_congr R.top f as bs h
+
+/-- No equation of the theory mentions a fresh name: the AC layer's never do, the rules' by
+`rules_freshFree`. -/
+theorem equations_freshFree (R : RTheory TSig) : R.equations.freshFree = true := by
+  rw [RTheory.equations, Equations.freshFree_append, R.ac.equations_freshFree, R.rules_freshFree]
+  rfl
+
+/-- **The open-comparison law**: the normalizer is faithful for fresh-free equations. -/
+theorem rNorm_freshSubstStable (R : RTheory TSig) : FreshSubstStable R.rNorm :=
+  R.rNorm_isNormalizingFor.freshSubstStable R.equations_freshFree
+
+/-- **The tower law** of every tower head, for the theory's normalizer. -/
+theorem rNorm_towerLaw (R : RTheory TSig) (f : TSig.FunSym) (h : R.towerHead f = true) :
+    GTermPattern.TowerLaw R.rNorm f :=
+  GTermPattern.towerLaw_of_top (R.towerHead_sound f h).2
+
+theorem rNorm_atomsFixed (R : RTheory TSig) :
+    (∀ n, R.rNorm (.fresh n) = .fresh n) ∧ ∀ c, R.rNorm (.const c) = .const c :=
+  ⟨fun n => by simp [RTheory.rNorm], fun c => by simp [RTheory.rNorm]⟩
+
+/-- **The degenerate instance**: pure AC, no rules.  Its normalizer is `AC.acNorm A`. -/
+def ofAC (A : AC.ACSpec TSig) : RTheory TSig where
+  ac := A
+  rules := []
+  top := AC.acTop A
+  cert := by rw [List.append_nil]; exact AC.acTop_cert A
+  rules_freshFree := rfl
+  fresh_occurs := .of_not_fresh (AC.acNorm_not_fresh A)
+  acNormal := AC.acNorm_idempotent A
+  subtermNormal := AC.acNorm_subtermNormal A
+  isOpaque := A.undeclared
+  shapeSafe := constTrue
+  gated := AC.acGatedShape A
+  acInTheory d hd := by simp [AC.declFor_of_mem A hd]
+
+theorem ofAC_rNorm (A : AC.ACSpec TSig) : (ofAC A).rNorm = AC.acNorm A := rfl
+
+/-- **A symbol the theory declares associative-commutative is commutative**: the normalizer
+agrees on both sides of the commutativity equation, which is one of the theory's. -/
+theorem rNorm_comm (R : RTheory TSig) {f : TSig.FunSym} (hf : f ∈ R.ac.decls.map (·.head))
+    (x y : GTerm TSig) : R.rNorm (.func f [x, y]) = R.rNorm (.func f [y, x]) := by
+  obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hf
+  have := R.cert.equations_agree _ _ (List.mem_append_left _ (AC.commEq_mem R.ac hd))
+    (fun id => if id.val = 0 then x else y)
+  show norm R.top _ = norm R.top _
+  simpa using this
+
+end RTheory
+
+namespace GTheory
+
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
+/-- **A rewrite theory modulo AC as a theory carrier.**  `freshSafe := false`: a theory
+with rules (unit, nilpotence, destructors) only satisfies the weak freshness law.  The
+clash test is the gated one, with the theory's own gates and tower heads. -/
+def ofRTheory (R : RTheory Sig.toGTermSignature) : GTheory Sig where
+  normTerm := R.rNorm
+  normFact := GFact.mapTerms R.rNorm
+  normAction := GAction.mapTerms R.rNorm
+  normTerm_idempotent := R.rNorm_idempotent
+  normFreshOccurs := R.fresh_occurs
+  freshSafe := false
+  normFunc_congr := R.rNorm_func_congr
+  normFact_eq := fun _ => rfl
+  normAction_eq := fun _ => rfl
+  argwise := R.isOpaque
+  argwise_sound := R.gated.argwise
+  clashTerm := GTermPattern.clashGated R.rNorm R.isOpaque R.shapeSafe R.towerHead
+  clashTerm_sound := GTermPattern.clashGated_sound R.gated R.rNorm_towerLaw
+  freshSubstStable := R.rNorm_freshSubstStable
+  atomsFixed := R.rNorm_atomsFixed
+  subtermNormal := R.subtermNormal
+  acCanon := AC.acNorm R.ac
+  acCanon_law := ⟨AC.acNorm_head R.ac, R.rNorm_ac⟩
+  alienOpaque := R.alienOpaque
+  alienOpaque_sound := by
+    intro f args hf g bs h hg
+    simp only [RTheory.alienOpaque] at hf hg
+    cases hA : R.alienHead
+    · simp [hA] at hf
+    · simp only [hA, Bool.not_true, Bool.false_or] at hf hg
+      exact R.alienHead_sound hA f args hf g bs h hg
+  variants := R.variants ++ R.topVariants
+  variants_sound := fun V h => (List.mem_append.mp h).elim
+    (fun h => ⟨(R.variants_sound V h).1, (R.variants_sound V h).2.2.2⟩) (R.topVariants_sound V)
+  groups := R.groups
+  groups_sound := fun G h => ⟨(R.groups_sound G h).1, (R.groups_sound G h).2.1⟩
+  torsionFree := R.torsionFree
+  torsionFree_sound := R.torsionFree_sound
+  commutative := R.ac.decls.map (·.head)
+  commutative_sound := fun _ hf => R.rNorm_comm hf
+
+theorem ofRTheory_freshSafe (R : RTheory Sig.toGTermSignature) :
+    (ofRTheory R).freshSafe = false := rfl
+
+/-- The carrier represents precisely the equation closure of the whole theory. -/
+theorem ofRTheory_termEq_iff (R : RTheory Sig.toGTermSignature) (s t : Sig.GTerm) :
+    (ofRTheory R).TermEq s t ↔ EquationalEq R.equations s t :=
+  (R.rNorm_isNormalizingFor s t).symm
+
+/-- **Tripwire**: with no rules, the rewrite layer is the AC carrier — definitionally. -/
+theorem ofRTheory_ofAC_normTerm (A : AC.ACSpec Sig.toGTermSignature) :
+    (ofRTheory (RTheory.ofAC A)).normTerm = (ofACSpec A).normTerm := rfl
+
+end GTheory
+
+end Tamalean.Engine

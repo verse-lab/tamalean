@@ -59,7 +59,7 @@ is in the theory's library.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {TSig : GTermSignature}
 
@@ -179,4 +179,4 @@ def inTheory (isOpaque : TSig.FunSym → Bool) (G : SymbolGroup TSig) : Bool :=
 
 end SymbolGroup
 
-end Tamalean.Core
+end Tamalean.Engine

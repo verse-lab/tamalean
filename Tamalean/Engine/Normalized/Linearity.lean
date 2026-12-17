@@ -16,7 +16,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Spec
 
-open Tamalean.Core
+open Tamalean.Engine
 variable {Sig : GProtocolSignature}
 
 /-- A fact pattern whose head is a linear fact (`In`/`Out`/`Fr`, or a

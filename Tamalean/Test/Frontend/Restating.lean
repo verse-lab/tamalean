@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
@@ -40,7 +40,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Frontend.Restating
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 open Lean Elab Command in
 /-- `#apply_suggestions cmd` — elaborate the command `cmd`, which must fail with suggestions,

@@ -1,6 +1,6 @@
 module
 
-import Tamalean.Theories.DHModule.ZMod
+import Tamalean.Metatheory.Theories.DHModule.ZMod
 import all Tamalean.Test.Theories.DHModule
 import Mathlib.FieldTheory.Finite.Basic
 import Mathlib.Tactic.LinearCombination
@@ -28,7 +28,9 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Theories.DHModuleZMod
 
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Theories.DHModule
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
+  Tamalean.Engine.Normalization Tamalean.Metatheory.Theories.DHModule
+  Tamalean.Engine.Theories.DHModule
 open Tamalean.Spec.Theories.DHModule
 open Tamalean.Test.Theories.DHModule (T syms x y r c g add mul exp gm schnorr
   not_eqs_of_norm)

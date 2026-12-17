@@ -2,14 +2,14 @@ module
 
 public import Tamalean.Engine.Tactics.RefutationInteractive
 public import Tamalean.Engine.Search.SolvedCheck
-public import Tamalean.Core.Normalized.Providers
-public import Tamalean.Core.Normalized.WitnessSound
+public import Tamalean.Metatheory.Normalized.Providers
+public import Tamalean.Metatheory.Normalized.WitnessSound
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Engine.Search.SolvedCheck
-meta import Tamalean.Core.Normalized.Providers
-meta import Tamalean.Core.Normalized.WitnessSound
-import Tamalean.Core
-meta import Tamalean.Core
+meta import Tamalean.Metatheory.Normalized.Providers
+meta import Tamalean.Metatheory.Normalized.WitnessSound
+import Tamalean.Metatheory
+meta import Tamalean.Metatheory
 
 /-!
 # The solved check against the trace builder: the harness
@@ -21,7 +21,7 @@ graph (`SolvedForm.build`).  What is proved of that is its last step
 (`Builtin.realized_of_realizesB`): a trace that passes the checks below realizes its leaf; the
 solved check decides that the trace replays, generates each fresh name once and is
 non-redundant (`SolvedForm.traceFailure`).  That it passes the other checks on every solved leaf
-is proved from the gaps `Tamalean/Core/Search/Completeness.lean` states.  This module confronts
+is proved from the gaps `Tamalean/Metatheory/Search/Completeness.lean` states.  This module confronts
 the two on a leaf: `solved_table` runs the search of `certify` on a lemma and prints, for every
 leaf it leaves open,
 
@@ -56,8 +56,11 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Search.SolvedCheck
 
-open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Core.Refutation.Search Tamalean.Core.Witness Tamalean.Core.TraceEval
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+open Tamalean.Metatheory.Refutation.Search Tamalean.Engine.Refutation.Search
+  Tamalean.Metatheory.Witness Tamalean.Engine.Witness Tamalean.Metatheory.TraceEval
+  Tamalean.Engine.TraceEval
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -156,7 +159,7 @@ meta def planChecks (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   | .ok plan => checkPlanR registry D ctx plan
   | .error _ => false
 
-open Lean Meta Elab Tactic Tamalean.Core.Refutation.Interactive
+open Lean Meta Elab Tactic Tamalean.Engine.Witness.Tactic Tamalean.Engine.Refutation.Interactive
 
 meta unsafe def evalRowsImpl (e : Expr) : MetaM (Option (List Row)) := do
   evalExpr (Option (List Row)) (← mkAppM ``Option #[← mkAppM ``List #[mkConst ``Row]]) e

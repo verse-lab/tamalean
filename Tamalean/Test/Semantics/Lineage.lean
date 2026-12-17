@@ -1,14 +1,14 @@
 module
 
-public import Tamalean.Core.Proof.Uniqueness.Lineage
-import Tamalean.Core.Normalized.FreshnessSound
+public import Tamalean.Metatheory.Proof.Uniqueness.Lineage
+import Tamalean.Metatheory.Normalized.FreshnessSound
 import Tamalean.Engine.Normalized.Freshness
-import Tamalean.Core
+import Tamalean.Metatheory
 
 /-!
 # Lineage: validation at depth 2
 
-The induction of `Tamalean/Core/Proof/Uniqueness/Lineage.lean` composes end to end from the real
+The induction of `Tamalean/Metatheory/Proof/Uniqueness/Lineage.lean` composes end to end from the real
 `Fr` base.
 -/
 
@@ -18,7 +18,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Semantics.Lineage
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **Validation (depth 2).**  The induction composes end-to-end from the real

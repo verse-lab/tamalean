@@ -6,7 +6,7 @@ public import Tamalean.Spec.Model.Theories.DHGroup
 
 @[expose] public section
 
-open Tamalean.Core
+open Tamalean.Engine
 open Tamalean.Spec
 
 /-!
@@ -65,11 +65,11 @@ Structural recursion only (`gflat`, `cancelCommon`, `insertAll`, `sortedInsert`,
 `norm`), so the kernel evaluates `dhgNorm` under `decide`.
 -/
 
-namespace Tamalean.Theories.DHGroup
+namespace Tamalean.Engine.Theories.DHGroup
 
 open Tamalean.Spec.Theories.DHGroup
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
-open Tamalean.Theories.Xor (encode)
+open Tamalean.Engine Tamalean.Engine.Sorted Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.Xor (encode)
 
 variable {TSig : GTermSignature}
 
@@ -77,13 +77,13 @@ variable {TSig : GTermSignature}
 theorem eqs_eq (S : Symbols TSig) :
     BuiltinTheory.equations S = (AC.acSpec₁ S.mult).equations ++ eqsWithoutAC S := rfl
 
-end Tamalean.Theories.DHGroup
+end Tamalean.Engine.Theories.DHGroup
 
 namespace Tamalean.Spec.Theories.DHGroup
 
-open Tamalean.Theories Tamalean.Theories.DHGroup
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
-open Tamalean.Theories.Xor (encode)
+open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
+open Tamalean.Engine Tamalean.Engine.Sorted Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.Xor (encode)
 variable {TSig : GTermSignature}
 
 /-- The DH monoid's four symbols, inside a DH group signature. -/
@@ -97,11 +97,11 @@ def Symbols.toMonoid (S : Symbols TSig) : DHMonoid.Symbols TSig where
 
 end Tamalean.Spec.Theories.DHGroup
 
-namespace Tamalean.Theories.DHGroup
+namespace Tamalean.Engine.Theories.DHGroup
 
 open Tamalean.Spec.Theories.DHGroup
-open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
-open Tamalean.Theories.Xor (encode)
+open Tamalean.Engine Tamalean.Engine.Sorted Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.Xor (encode)
 variable {TSig : GTermSignature}
 
 /-! ## The group layer -/
@@ -194,4 +194,4 @@ def dhgNorm (S : Symbols TSig) : GTerm TSig → GTerm TSig := norm (top S)
 (`RTheory.torsionFree`). -/
 @[noinline] def torsionFreeGate (_ : SymbolGroup TSig) : Bool := true
 
-end Tamalean.Theories.DHGroup
+end Tamalean.Engine.Theories.DHGroup

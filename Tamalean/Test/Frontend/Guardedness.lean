@@ -24,7 +24,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Frontend.Guardedness
 
-open Tamalean.Core Tamalean.Test.Spthy.MinimalExample
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Test.Spthy.MinimalExample
 
 /-! ## The property DSL -/
 

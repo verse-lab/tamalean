@@ -26,9 +26,9 @@ The proofs about these definitions are in `AtomicSourcesSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core.AtomicSources
+namespace Tamalean.Engine.AtomicSources
 
-open Tamalean.Core Tamalean.Core.Refutation.Checker
+open Tamalean.Engine Tamalean.Engine.Refutation.Checker
 
 variable {Sig : GProtocolSignature}
 
@@ -52,4 +52,4 @@ def honestFreshSlot? (t : Sig.GTermPattern) (ctx : Ctx Sig) : Option TimeMetaId 
         else none
     | _ => []).head?
 
-end Tamalean.Core.AtomicSources
+end Tamalean.Engine.AtomicSources

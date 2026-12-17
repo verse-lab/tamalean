@@ -83,7 +83,7 @@ The proofs about these definitions are in `RedundancyFreshSound.lean`.
 
 open Tamalean.Spec
 
-namespace Tamalean.Core
+namespace Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -117,4 +117,4 @@ search's contexts does, and on such terms the carrier's normalization is the ide
         q.freshFree && q.constructorOnly && q.metas.all isPub
     | _ => false
 
-end Tamalean.Core
+end Tamalean.Engine

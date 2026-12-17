@@ -1,13 +1,13 @@
 module
 
-public import Tamalean.Core
+public import Tamalean.Metatheory
 public import Tamalean.Test.Semantics.RenamingInvariance
 public import Tamalean.Test.Sources.MultisetSources
-meta import Tamalean.Core
+meta import Tamalean.Metatheory
 meta import Tamalean.Test.Semantics.RenamingInvariance
 meta import Tamalean.Test.Sources.MultisetSources
-import Tamalean.Theories
-meta import Tamalean.Theories
+import Tamalean.Metatheory.Theories
+meta import Tamalean.Metatheory.Theories
 
 /-!
 # The bridge to the split attacker with destructor constructions over multiset union
@@ -28,7 +28,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Test.Textbook.DestructorConstructions.Multiset
 
-open Tamalean.Core
+open Tamalean.Metatheory Tamalean.Engine
 
 /-! ## A model over multiset union
 
