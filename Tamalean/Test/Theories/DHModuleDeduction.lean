@@ -1,0 +1,72 @@
+module
+
+public import Tamalean.Metatheory
+public import Tamalean.Examples.DHModule.Model
+
+/-!
+# The built-in criteria over the module, on the module's case study
+
+Signed Diffie–Hellman over `diffie-hellman-additive` (`Tamalean/Examples/DHModule/Model.lean`)
+passes the checks of the criteria over the module (`DHModule.DeductionRequirements`), which the
+kernel decides, and its carrier has the construction laws, so that, modulo the two gaps
+(`DHModule.ClosureGap`, `DHModule.OrderGap`), its lemmas over every trace may be proved over the
+traces the criteria keep.
+-/
+
+public section
+
+open Tamalean.Spec
+
+namespace Tamalean.Test.Theories.DHModuleDeduction
+
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Theories.DHModule
+open Tamalean.Examples.DHModule.Dh
+
+/-- The registry's pairing head, as the frontend declares it for a model with criteria. -/
+def head : TransparentHead registry :=
+  ⟨.pair, [AttackerRules.kdApply protocolSig ⟨fstAxiom, rfl⟩,
+      AttackerRules.kdApply protocolSig ⟨sndAxiom, rfl⟩],
+    AttackerRules.kuApply protocolSig .pair (by decide),
+    TransparentHead.okB_of_split registry_split (by decide +kernel)⟩
+
+/-- **The case study passes the checks** of the criteria over the module. -/
+def requirements : DeductionRequirements registry theorySymbols :=
+  ⟨registryNormalConstruction, by decide +kernel, by decide +kernel, ⟨by decide +kernel⟩,
+    by decide +kernel, by decide +kernel⟩
+
+/-- **The case study's carrier has the construction laws** (Gap 3, closed). -/
+theorem constructionLaws : registry.theory.ConstructionLaws :=
+  constructionLaws_withDestructors theorySymbols (by decide) equationRules _ (by decide)
+
+/-- Modulo the gaps, a bridgeable lemma of the case study holds on every trace exactly when it
+holds on the traces the criteria keep. -/
+example (h₁ : ClosureGap registry requirements.tests)
+    (h₂ : OrderGap registry requirements.tests [head]) {φ : TraceFormula protocolSig}
+    (hb : φ.bridgeableB = true) :
+    φ.Holds registry ↔
+      φ.HoldsNonRedundant registry (requirements.criteria h₁ h₂ constructionLaws) :=
+  requirements.holds_iff h₁ h₂ constructionLaws hb
+
+/--
+info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.holds_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms DeductionRequirements.holds_iff
+
+/--
+info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.holds_of_holdsNonRedundant' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms DeductionRequirements.holds_of_holdsNonRedundant
+
+/--
+info: 'Tamalean.Test.Theories.DHModuleDeduction.constructionLaws' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms constructionLaws
+
+end Tamalean.Test.Theories.DHModuleDeduction
