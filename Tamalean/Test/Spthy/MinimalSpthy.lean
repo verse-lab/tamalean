@@ -162,7 +162,10 @@ open Tamalean.Metatheory Tamalean.Engine
 the criteria and over every trace. -/
 example : (Refutation.Checker.DefaultGraphSourcesUnderCriteria.sources (registry := registry)) =
     Refutation.Checker.SourceEntry.graphSources registry_sourceTable ++
-      Refutation.Checker.SourceEntry.graphSourcesWithPremises registry_premiseTable := rfl
+      Refutation.Checker.SourceEntry.graphSourcesWithPremises registry_premiseTable := by
+  rw [← Refutation.Checker.SourceEntry.graphSourcesD_map_eq registry_sourceTable_data_eq,
+    ← Refutation.Checker.SourceEntry.graphSourcesD_true_eq registry_premiseTable_data_eq]
+  rfl
 
 /-- Over every trace the two tables are followed by the exposure analysis, the source of a fresh
 name that a protocol rule drew, and the sources of the protocol symbols at which the carrier is
@@ -171,7 +174,10 @@ the empty one among them. -/
 example : (Refutation.Checker.DefaultGraphSources.sources (registry := registry)) =
     (Refutation.Checker.SourceEntry.graphSources registry_sourceTableAll ++
       Refutation.Checker.SourceEntry.graphSourcesWithPremises registry_premiseTableAll) ++
-      (registry_exposureGraphSource :: registry_headSources) := rfl
+      (registry_exposureGraphSource :: registry_headSources) := by
+  rw [← Refutation.Checker.SourceEntry.graphSourcesD_map_eq registry_sourceTableAll_data_eq,
+    ← Refutation.Checker.SourceEntry.graphSourcesD_true_eq registry_premiseTableAll_data_eq]
+  rfl
 
 theorem runningImpliesFreshLemma : Lemmas.runningImpliesFreshLemma := by
   certify

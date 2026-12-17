@@ -27,6 +27,7 @@ public import Tamalean.Metatheory.Proof.Checker.RedundancyDeductionOrder
 public import Tamalean.Metatheory.Proof.Checker.RedundancyUnion
 public import Tamalean.Metatheory.Proof.Sources.SourceCasesSound
 public import Tamalean.Metatheory.Proof.Sources.RestrictedSources
+public import Tamalean.Metatheory.Proof.Sources.CaseDataSound
 public import Tamalean.Metatheory.Search.SolvedFormSound
 public import Tamalean.Metatheory.Proof.Leaves.Lemmas
 public import Tamalean.Metatheory.Textbook.DestructorConstructions.Instance

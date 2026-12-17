@@ -57,6 +57,7 @@ public import Tamalean.Engine.Proof.Invariants.ExposureCover
 public import Tamalean.Engine.Proof.Invariants.InvariantCover
 public import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
 public import Tamalean.Engine.Proof.Invariants.TheoryExposure
+public import Tamalean.Engine.Proof.Invariants.ExposureData
 public import Tamalean.Engine.Proof.Matching.CertCheck
 public import Tamalean.Engine.Proof.Matching.Match
 public import Tamalean.Engine.Proof.Matching.MatchSound
@@ -65,6 +66,7 @@ public import Tamalean.Engine.Proof.Sources.AtomicSources
 public import Tamalean.Engine.Proof.Sources.ConsumeBridge
 public import Tamalean.Engine.Proof.Sources.FreshSafeOnConstructors
 public import Tamalean.Engine.Proof.Sources.GraphSources
+public import Tamalean.Engine.Proof.Sources.CaseRead
 public import Tamalean.Engine.Proof.Sources.GraphSourceCases
 public import Tamalean.Engine.Proof.Sources.SourceCases
 public import Tamalean.Engine.Proof.Uniqueness.LineageCheck

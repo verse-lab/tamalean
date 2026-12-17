@@ -75,14 +75,20 @@ example : DefaultGraphSourcesUnderRestrictions.restrictions (registry := registr
 
 /-- Its sources are the refined table, then the frontend's table of premise goals. -/
 example : DefaultGraphSourcesUnderRestrictions.sources (registry := registry) =
-    SourceEntry.graphSourcesWith registry_refinedTable registry_refinedTable_cases ++
-      SourceEntry.graphSourcesWithPremises registry_premiseTable := rfl
+    SourceEntry.graphSourcesD false registry_refinedTable registry_refinedTable_cases
+        registry_refinedTable_data registry_refinedTable_data_eq ++
+      SourceEntry.graphSourcesD true registry_premiseTable
+        (List.map SourceEntry.cases registry_premiseTable)
+        registry_premiseTable_data registry_premiseTable_data_eq := rfl
 
 /-- Their certificate is over the traces the criteria keep on which the restrictions hold. -/
 example : CertifiedGraphSourcesOn registry
     (criteria.NonRedundantUnder registry_refinedTable.restrictions)
-    (SourceEntry.graphSourcesWith registry_refinedTable registry_refinedTable_cases ++
-      SourceEntry.graphSourcesWithPremises registry_premiseTable) := inferInstance
+    (SourceEntry.graphSourcesD false registry_refinedTable registry_refinedTable_cases
+        registry_refinedTable_data registry_refinedTable_data_eq ++
+      SourceEntry.graphSourcesD true registry_premiseTable
+        (List.map SourceEntry.cases registry_premiseTable)
+        registry_premiseTable_data registry_premiseTable_data_eq) := inferInstance
 
 -- It is not registered as the model's sources for its criteria: those are the model's table.
 #guard (DefaultGraphSourcesUnderCriteria.sources (registry := registry)).length ==

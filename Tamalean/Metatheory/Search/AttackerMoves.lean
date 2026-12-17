@@ -1181,28 +1181,11 @@ theorem graphPremiseCases?_progress {registry : GRuleRegistry Sig} [RegistryCarr
     simp only [useSlots, Nat.not_lt.mpr hle, ↓reduceIte]
     omega
   refine progresses_of_fresh hb (k := g.renameAt next u (.node s m))
-    (List.mem_filter.mpr ⟨List.mem_map_of_mem hm, ?_⟩)
+    (GraphSource.mem_kept_map _ hm (fun hd => ?_) rfl)
     (d := useSlots u.slotOf (ctxSlotCeil g.goal) next.slot s)
     (by simp [GraphSource.renameAt, Constraint.rename, Constraint.timeMetas]) hslot
-  -- no constraint of the goal is renamed to it: the goal's slots go below the supply
-  cases hin : (g.goal.map (g.renameAt next u)).contains (g.renameAt next u (.node s m))
-  · rfl
-  · exfalso
-    obtain ⟨d, hd, hde⟩ := List.mem_map.mp (List.contains_iff_mem.mp hin)
-    have hde' : d.rename (useSubst u.termOf (goalMetas g.goal) next.term)
-        (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot) =
-        .node (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot s)
-          (Node.ofSubst m.rule fun x => (m.σ x).subst
-            (useSubst u.termOf (goalMetas g.goal) next.term)) := hde
-    obtain ⟨s₁, n₁, rfl, hs₁, -⟩ := Constraint.rename_eq_node hde'
-    have hlt : s₁.val < ctxSlotCeil g.goal :=
-      slot_lt_ctxSlotCeil hd (by simp [Constraint.timeMetas])
-    have hu' := hbelow.2 s₁.val hlt
-    have hs₂ : useSlots u.slotOf (ctxSlotCeil g.goal) next.slot s₁ = u.slotOf s₁ := by
-      simp [useSlots, hlt]
-    rw [hs₂] at hs₁
-    rw [hs₁] at hu'
-    exact absurd hu' (Nat.not_lt.mpr hslot)
+  -- the node is none of the goal's: its slot is not below the goal's ceiling
+  exact absurd (slot_lt_ctxSlotCeil hd (by simp [Constraint.timeMetas])) (Nat.not_lt.mpr hle)
 
 /-- **The search accepts a solution of a premise the plain checker gives cases of**, from a supply
 that bounds the context: those of a premise source, where one applies, which progress

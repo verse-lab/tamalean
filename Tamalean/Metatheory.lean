@@ -218,6 +218,8 @@ public import Tamalean.Metatheory.Theory.RTheorySound
 public import Tamalean.Metatheory.Normalized.Semantics
 public import Tamalean.Metatheory.Theory.SortedInsertSound
 public import Tamalean.Metatheory.Proof.Sources.GraphSourcesSound
+public import Tamalean.Metatheory.Proof.Sources.CaseSupplySound
+public import Tamalean.Metatheory.Proof.Sources.CaseDataSound
 public import Tamalean.Metatheory.Proof.Sources.GraphSourceCasesSound
 public import Tamalean.Metatheory.Proof.Sources.GraphSourceNames
 public import Tamalean.Metatheory.Search.GraphSourceNamesScope

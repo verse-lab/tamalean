@@ -602,6 +602,52 @@ private def emitTableCases (registry T : Name) : CommandElabM (Option (Name × N
                           value := ← mkEqRefl (mkConst tc) })
     return some (tc, tcEq)
 
+/-- **Data of cases, written out**: `N_data`, the value of `spec` (a list of lists of `CaseData`)
+as literals, computed by the compiled code (`Search.encodeCaseData`), and `N_data_eq : N_data =
+spec`, which the kernel checks by evaluation, once.  Graph sources that read the data
+(`SourceEntry.graphSourcesD`, `Exposure.graphSourceD`, `Exposure.headSourcesD`) read literals
+where the kernel would otherwise compute them from every leaf in every declaration that reads the
+sources.  Written once for a name: a second call reads the first's.  `none` where a case does not
+encode. -/
+private def emitCaseData (registry N : Name) (spec : Expr) : CommandElabM (Option (Name × Name)) :=
+  liftTermElabM do
+    let td := N.appendAfter "_data"
+    let tdEq := N.appendAfter "_data_eq"
+    if (← getEnv).contains tdEq then return some (td, tdEq)
+    let regE := mkConst registry
+    let .app (.app (.const ``GRuleRegistry _) sig) _ ← whnfR (← inferType regE) | return none
+    let cdTy ← mkAppM ``List #[mkConst ``ConstraintD]
+    let rowTy ← mkAppM ``Prod #[cdTy, ← mkAppM ``Prod #[cdTy,
+      ← mkAppM ``Prod #[mkConst ``Nat, mkConst ``Nat]]]
+    let dataTy ← mkAppM ``Option #[← mkAppM ``List #[← mkAppM ``List #[rowTy]]]
+    let some data ← evalData (Option (List (List (List ConstraintD × List ConstraintD × Nat × Nat))))
+      dataTy (← mkAppM ``Search.encodeCaseData #[regE, spec]) | return none
+    let sc ← mkSymCtx "source_table" sig regE
+    let cTy := mkApp (mkConst ``Constraint) sig
+    let dTy := mkApp (mkConst ``CaseData) sig
+    let mut entries := #[]
+    for e in data do
+      let mut ds := #[]
+      for (k, a, tc, slc) in e do
+        let kE := listE cTy (← k.mapM fun x => constraintE sc regE x)
+        let aE := listE cTy (← a.mapM fun x => constraintE sc regE x)
+        ds := ds.push (mkAppN (mkConst ``CaseData.mk) #[sig, kE, aE, mkNatLit tc, mkNatLit slc])
+      entries := entries.push (listE dTy ds.toList)
+    let dsTy ← mkAppM ``List #[dTy]
+    addAndCompileCut td (← mkAppM ``List #[dsTy]) (listE dsTy entries.toList)
+    withOptions (fun o => Elab.async.set o false) <|
+      addDecl (.thmDecl { name := tdEq, levelParams := [], type := ← mkEq (mkConst td) spec
+                          value := ← mkEqRefl (mkConst td) })
+    return some (td, tdEq)
+
+/-- **The data of a table's cases, written out** (`emitCaseData`): for the table `T` of
+`registry`, whose cases are `cases` (an expression: the literal `T_cases` of a table with seeds,
+or `T.map SourceEntry.cases`), `T_data`, the data of each case of each entry (`CaseData.of`), and
+`T_data_eq : T_data = SourceEntry.caseDataOf T cases`.  The registered sources read the data
+(`SourceEntry.graphSourcesD`). -/
+private def emitTableData (registry T : Name) (cases : Expr) : CommandElabM (Option (Name × Name)) :=
+  do emitCaseData registry T (← liftTermElabM (mkAppM ``SourceEntry.caseDataOf #[mkConst T, cases]))
+
 /-- **Register a table as the model's sources** for the traces its criteria keep, which `certify`,
 the step tactics and the search for a trace read (`DefaultGraphSourcesUnderCriteria`, at the
 default priority, above the frontend's `mid`), with its certificate over those traces
@@ -638,23 +684,60 @@ private def registerTable (registry T : Name) (overEveryTrace : Bool := false)
   let Rs := s!"{t}.restrictions"
   let TP := registry.appendAfter (if overEveryTrace then "_premiseTableAll" else "_premiseTable")
   -- a table with seeds as graph sources with its entries' cases written out (`emitTableCases`)
-  let (src, srcCert) ← match ← emitTableCases registry T with
-    | some (tc, tcEq) =>
+  -- the cases of a table, `T.map SourceEntry.cases`
+  let casesOfTable (T : Name) : MetaM Expr := do
+    let .app (.app (.const ``GRuleRegistry _) sig) D ← whnfR (← inferType (mkConst registry))
+      | throwError "source_table: no registry"
+    pure (mkAppN (mkConst ``List.map [0, 0]) #[mkApp (mkConst ``SourceEntry) sig,
+      mkApp (mkConst ``List [0]) (mkApp (mkConst ``Ctx) sig),
+      mkApp2 (mkConst ``SourceEntry.cases) sig D, mkConst T])
+  let tcs ← emitTableCases registry T
+  -- the data of the table's cases written out (`emitTableData`), read by the checker
+  let tdata ← emitTableData registry T (← match tcs with
+    | some (tc, _) => pure (mkConst tc)
+    | none => liftTermElabM (casesOfTable T))
+  let (src, srcCert) ← match tcs, tdata with
+    | some (tc, tcEq), some (td, tdEq) =>
+        pure (s!"{ns}.SourceEntry.graphSourcesD false {t} _root_.{tc} _root_.{td} _root_.{tdEq}",
+          s!"{ns}.SourceEntry.graphSourcesD_extendsOn_with (" ++
+          (if underRestrictions then
+            s!"{ns}.SourceEntry.graphSourcesWithExtendOnUnder {reg} {R} {Rs} {t}.checked \
+              _root_.{tcEq}"
+          else s!"{ns}.SourceEntry.graphSourcesWithExtendOn {reg} {R} {t}.checked _root_.{tcEq}")
+          ++ ")")
+    | none, some (td, tdEq) =>
+        pure (s!"{ns}.SourceEntry.graphSourcesD false {t} (List.map {ns}.SourceEntry.cases {t}) \
+            _root_.{td} _root_.{tdEq}",
+          s!"{ns}.SourceEntry.graphSourcesD_extendsOn_with (" ++
+          (if underRestrictions then
+            s!"{ns}.SourceEntry.graphSourcesWithExtendOnUnder {reg} {R} {Rs} {t}.checked rfl"
+          else s!"{ns}.SourceEntry.graphSourcesWithExtendOn {reg} {R} {t}.checked rfl")
+          ++ ")")
+    | some (tc, tcEq), none =>
         pure (s!"{ns}.SourceEntry.graphSourcesWith {t} _root_.{tc}",
           if underRestrictions then
             s!"{ns}.SourceEntry.graphSourcesWithExtendOnUnder {reg} {R} {Rs} {t}.checked \
               _root_.{tcEq}"
           else s!"{ns}.SourceEntry.graphSourcesWithExtendOn {reg} {R} {t}.checked _root_.{tcEq}")
-    | none =>
+    | none, none =>
         pure (s!"{ns}.SourceEntry.graphSources {t}",
           if underRestrictions then
             s!"{ns}.SourceEntry.graphSourcesExtendOnUnder {reg} {R} {Rs} {t}.checked"
           else s!"{ns}.SourceEntry.graphSourcesExtendOn {reg} {R} {t}.checked")
+  let tpdata ← if (← getEnv).contains TP then
+      emitTableData registry TP (← liftTermElabM (casesOfTable TP))
+    else pure none
   let (S, cert) :=
     if (← getEnv).contains TP then
       let tp := s!"_root_.{TP}"
-      let premCert := s!"{ns}.SourceEntry.graphSourcesWithPremisesExtendOn {reg} {R} {tp}.checked"
-      (s!"({src} ++ {ns}.SourceEntry.graphSourcesWithPremises {tp})",
+      let premCert0 := s!"{ns}.SourceEntry.graphSourcesWithPremisesExtendOn {reg} {R} {tp}.checked"
+      let (premSrc, premCert) := match tpdata with
+        | some (td, tdEq) =>
+            (s!"{ns}.SourceEntry.graphSourcesD true {tp} (List.map {ns}.SourceEntry.cases {tp}) \
+                _root_.{td} _root_.{tdEq}",
+              s!"{ns}.SourceEntry.graphSourcesD_extendsOn_premises ({premCert0})")
+        | none => (s!"{ns}.SourceEntry.graphSourcesWithPremises {tp}", premCert0)
+      (s!"({src} ++ {premSrc})",
         s!"{ns}.GraphSource.extendsOn_append\n" ++
         s!"    ({srcCert})\n" ++
         (if underRestrictions then s!"    ({ns}.GraphSource.extendsOn_under ({premCert}) {Rs})"
@@ -1011,6 +1094,22 @@ its table of premise goals.  The table is `<registry>_refinedTableAll`, or `T` w
 as `source_table_all_traces` is: over every trace no criterion ends their chains. -/
 syntax (name := sourceTableAllTracesWithStx)
   "source_table_all_traces " (ident)? " with " "[" term,* "]" : command
+
+/-- `source_case_data N for registry := spec` — the data of cases `spec`, a list of lists of
+`CaseData` of `registry`'s signature, written out as `N_data`, with `N_data_eq : N_data = spec`,
+which the kernel checks once (`emitCaseData`).  The frontend writes the data of the model's tables
+and of its exposure analysis so, and registers graph sources that read them
+(`SourceEntry.graphSourcesD`, `Exposure.theoryGraphSourceD`, `Exposure.theoryHeadSourcesD`). -/
+syntax (name := sourceCaseDataStx) "source_case_data " ident " for " ident " := " term : command
+
+elab_rules : command
+  | `(command| source_case_data $N:ident for $registry:ident := $spec) => do
+      let r ← liftCoreM <| realizeGlobalConstNoOverloadWithInfo registry
+      let specE ← liftTermElabM do
+        let e ← Term.elabTerm spec none
+        Term.synthesizeSyntheticMVarsNoPostponing
+        instantiateMVars e
+      discard <| emitCaseData r ((← getCurrNamespace) ++ N.getId) specE
 
 /-- A `source_table` command, timed where `tamalean.timing` asks for it (`Timing.timedCommand`):
 `made` or `failed`, and the table's name, which `name` gives until the command knows it. -/

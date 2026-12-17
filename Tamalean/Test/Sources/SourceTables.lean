@@ -405,7 +405,10 @@ KU(~?0): 1 case
 its premise goals, the model being outside the completeness scope by its carrier. -/
 example : DefaultGraphSourcesUnderCriteria.sources (registry := registry) =
     SourceEntry.graphSources registry_sourceTable ++
-      SourceEntry.graphSourcesWithPremises registry_premiseTable := rfl
+      SourceEntry.graphSourcesWithPremises registry_premiseTable := by
+  rw [← SourceEntry.graphSourcesD_map_eq registry_sourceTable_data_eq,
+    ← SourceEntry.graphSourcesD_true_eq registry_premiseTable_data_eq]
+  rfl
 
 -- So the entry of `exp` is not marked outside the scope in its documentation.
 open Lean Elab Command in
@@ -429,21 +432,29 @@ source_table with [no_other_base]
 /-- The line registers the refined table in place of the frontend's, followed by the frontend's
 table of premise goals, with their certificate over the traces the criteria keep. -/
 example : DefaultGraphSourcesUnderCriteria.sources (registry := registry) =
-    SourceEntry.graphSourcesWith registry_refinedTable registry_refinedTable_cases ++
-      SourceEntry.graphSourcesWithPremises registry_premiseTable := rfl
+    SourceEntry.graphSourcesD false registry_refinedTable registry_refinedTable_cases
+        registry_refinedTable_data registry_refinedTable_data_eq ++
+      SourceEntry.graphSourcesD true registry_premiseTable
+        (List.map SourceEntry.cases registry_premiseTable)
+        registry_premiseTable_data registry_premiseTable_data_eq := rfl
 
 /-- The cases the line writes out are the entries' own (`registry_refinedTable_cases_eq`, which the
 kernel checks once), so the sources it registers are the refined table's graph sources. -/
 theorem registeredSources : DefaultGraphSourcesUnderCriteria.sources (registry := registry) =
     SourceEntry.graphSources registry_refinedTable ++
       SourceEntry.graphSourcesWithPremises registry_premiseTable := by
-  rw [← SourceEntry.graphSourcesWith_eq registry_refinedTable_cases_eq]
+  rw [← SourceEntry.graphSourcesWith_eq registry_refinedTable_cases_eq,
+    ← SourceEntry.graphSourcesD_false_eq registry_refinedTable_data_eq,
+    ← SourceEntry.graphSourcesD_true_eq registry_premiseTable_data_eq]
   rfl
 
 example : CertifiedGraphSourcesOn registry
     (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant
-    (SourceEntry.graphSourcesWith registry_refinedTable registry_refinedTable_cases ++
-      SourceEntry.graphSourcesWithPremises registry_premiseTable) :=
+    (SourceEntry.graphSourcesD false registry_refinedTable registry_refinedTable_cases
+        registry_refinedTable_data registry_refinedTable_data_eq ++
+      SourceEntry.graphSourcesD true registry_premiseTable
+        (List.map SourceEntry.cases registry_premiseTable)
+        registry_premiseTable_data registry_premiseTable_data_eq) :=
   inferInstance
 
 -- Every entry of the refined table has the lemma seeded in front.

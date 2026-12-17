@@ -187,22 +187,13 @@ theorem normalConditions_keeps (registry : GRuleRegistry Sig) [RegistryCarrier r
   case imported g n u leaf =>
     intro next ctx _ hf hctx _ _ d hd
     obtain ⟨rfl, hg, cs, hcs, hleaf, happ, -⟩ := hf
-    have hdf := List.mem_filter.mp hd
-    obtain ⟨d₀, hd₀, rfl⟩ := List.mem_map.mp hdf.1
+    obtain ⟨d₀, hd₀k, rfl⟩ := List.mem_map.mp hd
+    have hd₀ := GraphSource.mem_of_mem_kept hd₀k
     have h₀ : d₀.normalShapedB registry.theory = true :=
       (ht g hg).2 _ _ cs hcs leaf hleaf d₀ (List.mem_append_left _ hd₀)
-    simp only [GraphSource.appliesAt, GraphSource.casesSafe, Bool.and_eq_true,
-      List.all_eq_true] at happ
-    have hs := happ.2 leaf hleaf d₀ hd₀
-    -- the case leaves out the goal's own constraints, which the check at the use does not ask
-    have hng : g.goal.contains d₀ = false := by
-      cases hc : g.goal.contains d₀ with
-      | false => rfl
-      | true =>
-          have h₁ := hdf.2
-          rw [List.contains_iff_mem.mpr (List.mem_map_of_mem (List.contains_iff_mem.mp hc))] at h₁
-          cases h₁
-    rw [hng, Bool.false_or] at hs
+    simp only [GraphSource.appliesAt, Bool.and_eq_true] at happ
+    -- the check at the use says it of what the case adds
+    have hs := GraphSource.renameSafe_of_casesSafe happ.2 hleaf hd₀k
     -- the use's pattern for a metavariable under a condition of the goal that the using context
     -- has as written has normal-form instances
     have hknown : ∀ m ∈ knownMetasAt g.goal ctx u.termOf,

@@ -305,7 +305,7 @@ theorem caseAt_freeMetas (T : GTheory Sig) (g : GraphSource Sig) (next : Supply)
   simp only [caseAt, Supply.case, List.mem_append, List.mem_map] at hd
   rcases hd with ⟨d₀, hd₀, rfl⟩ | hd
   · have hy₀ := Constraint.mem_freeMetas_toNormal T hy
-    obtain ⟨c, -, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hd₀).1
+    obtain ⟨c, -, rfl⟩ := hd₀
     unfold GraphSource.renameAt at hy₀
     obtain ⟨m, -, hym⟩ := Constraint.mem_freeMetas_rename hy₀
     by_cases hg : m ∈ goalMetas g.goal
