@@ -40,6 +40,8 @@ import all Tamalean.Engine.Frontend.CertifyTheory
 import all Tamalean.Engine.Frontend.DSL
 import all Tamalean.Engine.Frontend.TamarinFile
 import all Tamalean.Engine.Frontend.TamarinFrontend
+import all Tamalean.Engine.Tactics.KernelForm
+import all Tamalean.Engine.Tactics.KernelFormUsing
 import all Tamalean.Engine.Tactics.LeafAutomation
 import all Tamalean.Engine.Tactics.ModelBridge
 import all Tamalean.Engine.Tactics.RefutationInteractive

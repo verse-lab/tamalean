@@ -14,6 +14,9 @@ public import Tamalean.Engine.Search.ScopeWarning
 public import Tamalean.Engine.Tactics.SearchCompiled
 public import Tamalean.Engine.Search.CertifyStages
 public import Tamalean.Engine.Tactics.Timing
+public import Tamalean.Engine.Tactics.KernelFormUsing
+public import Tamalean.Engine.Proof.Checker.LeafPlanKernelForm
+public import Tamalean.Engine.Proof.Checker.LeafPlanKernelFormUsing
 public import Lean.Meta.Native
 public import Lean.Compiler.Options
 public meta import Tamalean.Engine.Tactics.LeafAutomation
@@ -29,6 +32,7 @@ public meta import Tamalean.Engine.Search.ScopeWarning
 public meta import Tamalean.Engine.Tactics.SearchCompiled
 public meta import Tamalean.Engine.Search.CertifyStages
 public meta import Tamalean.Engine.Tactics.Timing
+public meta import Tamalean.Engine.Tactics.KernelFormUsing
 
 /-!
 # Interactive refutation tactics — the plan as a tactic language
@@ -232,6 +236,22 @@ register_option tamalean.kernelPieceNodes : Nat := {
   defValue := 200
   descr := "the kernel checks a plan the tactics close a goal with in pieces of at most this many \
     nodes, one auxiliary theorem each, when it has more (0: every plan whole)"
+}
+
+/-- **Which form of the plan checker the kernel evaluates**: `"off"`, the checker's own
+definitions; `"plain"`, its kernel form (`kernel_form`, `Tactics/KernelForm.lean`: the copy of
+`checkLeafPlan` and of everything it reaches with the auxiliary definitions of matches and of
+structural recursion evaluated away, definitionally the checker); `"twins"`, its kernel form
+calling the twins written for the kernel (`kernel_form … using`, `Tactics/KernelFormUsing.lean`:
+the loops of the core library by the recursor, substitution and equality of patterns).  With a
+form, the tactics state the kernel's evaluation on the copy and turn its result into the
+checker's by the copy's equation, a theorem.  What is proved is the same for every value;
+`"twins"`, the fastest, is the default. -/
+register_option tamalean.kernelForm : String := {
+  defValue := "twins"
+  descr := "the form of the plan checker the kernel evaluates: \"off\" (the checker's own \
+    definitions), \"plain\" (its kernel form) or \"twins\" (default; its kernel form calling \
+    the twins)"
 }
 
 /-- Where `tamalean.kernelPieceNodes` asks for pieces but the plan is checked whole, because the
@@ -1722,6 +1742,27 @@ private partial def cutPlan (cuts : Std.HashSet (Array Nat)) (path : Array Nat) 
           leaves := leaves ++ ls
       return (.reduce r subs.toList, leaves)
 
+/-- **`f args = rhs` by the kernel's evaluation**, `f` one of `checkLeafPlanFrom`,
+`checkLeafPlan` and `checkFramedFrom` (the roots of the kernel forms, `LeafPlanKernelForm.lean`):
+of `f` itself (`Eq.refl rhs`), or, with `tamalean.kernelForm`, of the form of `f` the option
+names, turned into the equation of `f` by the form's equation. -/
+def evalEqProofOn (f : Name) (args : Array Expr) (rhs : Expr) : MetaM Expr := do
+  let lhs := mkAppN (mkConst f) args
+  let names? ← match tamalean.kernelForm.get (← getOptions) with
+    | "off" => pure none
+    | "plain" => pure (some (Tamalean.Engine.KernelForm.kfName f, Tamalean.Engine.KernelForm.kfEqName f))
+    | "twins" => pure (some (Tamalean.Engine.KernelForm.kfuName f, Tamalean.Engine.KernelForm.kfuEqName f))
+    | v => throwError "tamalean.kernelForm: \"off\", \"plain\" or \"twins\" expected, not {repr v}"
+  let some (form, eq) := names?
+    | return ← mkExpectedTypeHint (← mkEqRefl rhs) (← mkEq lhs rhs)
+  let h ← mkExpectedTypeHint (← mkEqRefl rhs) (← mkEq (mkAppN (mkConst form) args) rhs)
+  mkEqTrans (← mkEqSymm (mkAppN (mkConst eq) args)) h
+
+/-- **`f args = rhs` by the kernel's evaluation** (`evalEqProofOn`), the arguments `sig inst
+registry C E …` (`inst` the destructors of `sig`). -/
+def evalEqProof (f : Name) (args : Array Expr) (rhs : Expr) : MetaM Expr := do
+  evalEqProofOn f args rhs
+
 /-- **A piece's auxiliary theorem**: the supply `next` bounds the context `ctx`, and
 `checkLeafPlanFrom` accepts `plan` from them, with the leaves `leaves`, both by evaluation, which
 the kernel performs when the theorem is added, in a declaration of its own. -/
@@ -1736,7 +1777,9 @@ private def pieceTheorem (sig registry : Expr) (A : CheckerArgs) (next ctx plan 
   let checks ← mkEq lhs rhs
   let inst ← synthInstance (mkApp (mkConst ``Decidable) bounds)
   let hbounds := mkApp3 (mkConst ``of_decide_eq_true) bounds inst (← mkEqRefl (mkConst ``true))
-  let value := mkApp4 (mkConst ``And.intro) bounds checks hbounds (← mkEqRefl rhs)
+  let hchecks ← evalEqProof ``checkLeafPlanFrom
+    #[sig, ← destructorsE registry, registry, A.C, A.E, A.D, next, ctx, plan] rhs
+  let value := mkApp4 (mkConst ``And.intro) bounds checks hbounds hchecks
   Leaf.mkAuxTheoremOwnBudget (mkAnd bounds checks) value (kind? := `_kernel_piece)
 
 /-- **The time of closing a goal with a plan**, in milliseconds (`tamalean.timePhases`):
@@ -1867,7 +1910,9 @@ private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu 
   let lhs := mkAppN (mkConst ``checkLeafPlan) #[sig, dI, registry, A.C, A.E, A.D, ctx, planExpr]
   let rhs := mkApp2 (mkConst ``Option.some [Level.zero]) (mkApp (mkConst ``List [Level.zero]) ctxTy)
     leavesE
-  let mut hchk ← mkExpectedTypeHint (← mkEqRefl rhs) (← mkEq lhs rhs)
+  -- under "native" compiled code decides the equation, and no kernel form is built
+  let mut hchk ← if native then pure (mkConst ``True.intro)
+    else evalEqProof ``checkLeafPlan #[sig, dI, registry, A.C, A.E, A.D, ctx, planExpr] rhs
   if native then
     -- compiled code decides the same equation
     let t₀ ← IO.monoMsNow
