@@ -178,6 +178,7 @@ public import Tamalean.Metatheory.Proof.Checker.RedundancyPrefixClosed
 public import Tamalean.Metatheory.NonRedundant.Prefixes
 public import Tamalean.Metatheory.Proof.Checker.RedundancyCheckerSound
 public import Tamalean.Metatheory.Proof.Checker.LeafPlanCheckerSound
+public import Tamalean.Metatheory.Proof.Checker.FramedSound
 public import Tamalean.Metatheory.Proof.Checker.RedundancyCommutativeSound
 public import Tamalean.Metatheory.Proof.Checker.RedundancyDeduction
 public import Tamalean.Metatheory.Proof.Checker.RedundancyDeductionCriteria

@@ -26,6 +26,7 @@ public import Tamalean.Engine.Normalized.Witness
 public import Tamalean.Engine.Proof.Checker.Instantiate
 public import Tamalean.Engine.Proof.Checker.KdChains
 public import Tamalean.Engine.Proof.Checker.LeafPlanChecker
+public import Tamalean.Engine.Proof.Checker.Framed
 public import Tamalean.Engine.Proof.Checker.LemmaReuse
 public import Tamalean.Engine.Proof.Checker.NodeEq
 public import Tamalean.Engine.Proof.Checker.LeafView

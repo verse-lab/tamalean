@@ -19,6 +19,7 @@ public import Tamalean.Engine.Proof.Checker.RefutationChecker
 public import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
 public import Tamalean.Metatheory.Proof.Checker.RedundancyCheckerSound
 public import Tamalean.Metatheory.Proof.Checker.LeafPlanCheckerSound
+public import Tamalean.Metatheory.Proof.Checker.FramedSound
 public import Tamalean.Metatheory.Proof.Checker.LemmaReuseSound
 public import Tamalean.Metatheory.Proof.Checker.RedundancyBuiltin
 public import Tamalean.Metatheory.Proof.Checker.RedundancyCommutativeSound
@@ -67,6 +68,7 @@ meta import Tamalean.Engine.Proof.Checker.RefutationChecker
 meta import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
 meta import Tamalean.Metatheory.Proof.Checker.RedundancyCheckerSound
 meta import Tamalean.Metatheory.Proof.Checker.LeafPlanCheckerSound
+meta import Tamalean.Metatheory.Proof.Checker.FramedSound
 meta import Tamalean.Metatheory.Proof.Checker.LemmaReuseSound
 meta import Tamalean.Metatheory.Proof.Checker.RedundancyBuiltin
 meta import Tamalean.Metatheory.Proof.Checker.RedundancyCommutativeSound
