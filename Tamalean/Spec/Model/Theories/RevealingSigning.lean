@@ -36,8 +36,7 @@ structure Symbols (TSig : GTermSignature) where
 `getMessage`, the shared `pk` and `true`, the equations
 `revealVerify(revealSign(x, y), x, pk(y)) = true` and `getMessage(revealSign(x, y)) = x`, and no
 attacker rule. -/
-instance builtinTheory : BuiltinTheory Symbols where
-  kind := .revealingSigning
+instance builtinTheory : EquationalTheory Symbols where
   symbols S := [S.revealSign, S.revealVerify, S.getMessage]
   sharedSymbols S := [S.pk, S.true]
   equations S :=

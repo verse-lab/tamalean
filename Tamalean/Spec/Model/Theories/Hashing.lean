@@ -21,8 +21,7 @@ structure Symbols (TSig : GTermSignature) where
   arities : [h].map TSig.funArity = [1]
 
 /-- **The builtin `hashing`**: its symbol, no equation, and no attacker rule. -/
-instance builtinTheory : BuiltinTheory Symbols where
-  kind := .hashing
+instance builtinTheory : EquationalTheory Symbols where
   symbols S := [S.h]
   -- none: a hash has no equation
   equations _ := []

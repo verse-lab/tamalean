@@ -27,8 +27,7 @@ structure Symbols (TSig : GTermSignature) where
 
 /-- **The builtin `symmetric-encryption`**: its two symbols, the equation
 `sdec(senc(x, y), y) = x`, and no attacker rule. -/
-instance builtinTheory : BuiltinTheory Symbols where
-  kind := .symmetricEncryption
+instance builtinTheory : EquationalTheory Symbols where
   symbols S := [S.senc, S.sdec]
   equations S :=
     [ -- sdec(senc(x, y), y) = x

@@ -11,7 +11,7 @@ The rules of the textbook attacker over one knowledge fact `K`:
 receive every sent message (`recv`), send every known message (`send`), know every public
 name (`pub`) and every fresh name drawn (`fresh`), and apply any function symbol to known
 messages (`apply`).  Each builtin of the model brings its own attacker rules
-(`attackerRules`, from its theory's `BuiltinTheory`). Currently, only the multiset
+(`attackerRules`, from its theory's `EquationalTheory`). Currently, only the multiset
 builtin contributes such a rule (`Theories.Multiset.takeApart`).  The textbook attacker's
 rules (`TextbookAttacker.rules`) are all of them, at the model's builtins.
 

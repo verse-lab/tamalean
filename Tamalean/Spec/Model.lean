@@ -63,13 +63,11 @@ namespace Tamalean.Spec
 
 /-- **A model**: its builtins, its equations as written, its attacker's rules, its protocol rules
 and its restrictions, over the signature `Sig`.  The protocol rules are of protocol role
-(`protocol`, decided when the model is defined), no builtin kind is named twice, no symbol
-belongs to two builtins, and no symbol a builtin shares is another's own. -/
+(`protocol`, decided when the model is defined), no symbol belongs to two builtins, and no symbol
+a builtin shares is another's own. -/
 structure Model (Sig : GProtocolSignature) where
   /-- the builtins -/
   builtins : List (Model.Builtin Sig.toGTermSignature) := []
-  /-- no kind of builtin is named twice -/
-  builtins_nodup : (builtins.map (·.theory.kind)).Nodup := by decide
   /-- no symbol belongs to two builtins, or plays two roles in one -/
   symbols_nodup : (builtins.flatMap fun b => b.theory.symbols b.S).Nodup := by decide
   /-- a shared symbol is no builtin's own symbol -/

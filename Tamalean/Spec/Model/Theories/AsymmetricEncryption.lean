@@ -30,8 +30,7 @@ structure Symbols (TSig : GTermSignature) where
 
 /-- **The builtin `asymmetric-encryption`**: its own symbols `aenc` and `adec`, the shared `pk`,
 the equation `adec(aenc(x, pk(y)), y) = x`, and no attacker rule. -/
-instance builtinTheory : BuiltinTheory Symbols where
-  kind := .asymmetricEncryption
+instance builtinTheory : EquationalTheory Symbols where
   symbols S := [S.aenc, S.adec]
   sharedSymbols S := [S.pk]
   equations S :=
