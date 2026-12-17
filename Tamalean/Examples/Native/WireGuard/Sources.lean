@@ -29,9 +29,8 @@ search is the same, and the proof is the same soundness theorem, applied to the 
 that compiled code computes, so `sources` rests on Lean's compiler besides the kernel, and so does
 everything that cites it, the refined table's certificate and the lemmas proved over the table.
 So the example is under `Tamalean/Examples/Native/`, the folder of every proof that rests on the
-compiler.  The option reaches the tactics' checks only: the kernel checks the refined table's
-entries (`source_table` proves each entry's check by reflexivity, whatever the option says) and
-decides the `example`s below.
+compiler.  The option reaches the tactics' checks and `source_table`'s: compiled code checks the
+plan of each entry of the refined table too.  The kernel decides the `example`s below.
 -/
 
 open Tamalean.Spec
