@@ -147,6 +147,7 @@ public import Tamalean.Test.Spthy.SpthyReader
 public import Tamalean.Test.Spthy.Timing
 public import Tamalean.Test.Spthy.XorPad
 public import Tamalean.Test.Tactics.CheckModes
+public import Tamalean.Test.Tactics.EditedModel
 public import Tamalean.Test.Tactics.GrindLeaves
 public import Tamalean.Test.Tactics.GrindLeavesDH
 public import Tamalean.Test.Tactics.GrindLeavesMinimal

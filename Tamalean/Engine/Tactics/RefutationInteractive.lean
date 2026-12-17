@@ -2696,6 +2696,11 @@ structure SearchRun where
   fallback? : Option String := none
   deriving Inhabited
 
+/-- The milliseconds of the searches run since `withTiming` last started a command, failed
+searches included (`runStages`), which the line of `tamalean.timing` reports with
+`tamalean.timePhases`: a failed search logs no phases. -/
+initialize searchMsRef : IO.Ref Nat ← IO.mkRef 0
+
 /-- `f ()`, computed when the action runs and before the actions after it: the timers of
 `runStages` read the clock between the stages, and a stage the compiler moved past that would be
 counted in the next. -/
@@ -2710,6 +2715,7 @@ private def runStages (search : Unit → Search.CertifyStaged) (throughPlan : Bo
   let t₀ ← IO.monoMsNow
   let staged ← forceStage search
   let t₁ ← IO.monoMsNow
+  searchMsRef.modify (· + (t₁ - t₀))
   match staged with
   | .answered d => return { answer? := some d, searchMs := t₁ - t₀ }
   | .found settle =>
@@ -2723,13 +2729,60 @@ private def runStages (search : Unit → Search.CertifyStaged) (throughPlan : Bo
       return { answer? := some d, searchMs := t₁ - t₀, settleMs := t₂ - t₁, encodeMs := t₃ - t₂
                nodes := settled.nodes, framed?, fallback? }
 
+/-- **The settlings the searches were given, evaluated** (`evalSettlerImpl`), by their term, with
+the declarations of the current file the term reaches as they were when it was compiled
+(`SearchCompiled.localDeps`): a settling such as `fun D => Search.sliceSettled registry D`,
+compiled for `evalExpr`, is specialized by the code generator to the model's instances
+(`RegistryEvidence`), which takes about half a second; it is compiled once per process and model,
+and each goal's search is given the value.  An entry is used only while those declarations are
+unchanged (`SearchCompiled.localDepsCurrent`): in the language server a file's process outlives
+its edits, and a model edited in the file of its goals is compiled again.  Goals elaborated at
+once (`Elab.async`) share it; an entry is written whole, and two goals may both compile it. -/
+initialize settlerCache : IO.Ref (Std.HashMap Expr (SearchCompiled.LocalDeps × NonScalar)) ←
+  IO.mkRef {}
+
+/-- **The settling `s`, a closed term, evaluated**: the declaration the model's `record_registry`
+compiled for it (`registeredSettler?`), evaluated with no compilation; else compiled once per
+process while the declarations it reaches are unchanged (`settlerCache`). -/
+private unsafe def evalSettlerImpl (s : Expr) : MetaM NonScalar := do
+  if let some n ← registeredSettler? s then
+    -- its code, from the model's module (or this file), which the interpreter runs as it runs the
+    -- model's code the search is given; where it cannot, the term is compiled as below
+    match (← getEnv).evalConst NonScalar (← getOptions) n (checkMeta := false) with
+    | .ok v =>
+        trace[tamalean.settler] "the settling compiled where the model is registered: \
+          {.ofConstName n}"
+        return v
+    | .error e =>
+        trace[tamalean.settler] "the settling compiled where the model is registered, \
+          {.ofConstName n}, cannot be run here: {e}"
+  let env ← getEnv
+  if let some (deps, v) := (← settlerCache.get)[s]? then
+    if SearchCompiled.localDepsCurrent env deps then
+      trace[tamalean.settler] "the settling compiled earlier in this process"
+      return v
+    trace[tamalean.settler] "the settling compiled earlier in this process is out of date: \
+      a declaration it reaches has changed"
+  trace[tamalean.settler] "the settling compiled now"
+  let v ← evalExpr NonScalar (← inferType s) s
+  settlerCache.modify (·.insert s (SearchCompiled.localDeps env s, v))
+  return v
+
+initialize Lean.registerTraceClass `tamalean.settler
+
 private unsafe def evalCertifyTaskImpl (f : Expr) (fuel : Nat) (throughPlan : Bool)
-    (prio : Task.Priority := .default) : MetaM (Task SearchRun) := do
+    (prio : Task.Priority := .default) (settler? : Option Expr := none) :
+    MetaM (Task SearchRun) := do
   -- the search as a function of its fuel, which the compiled code runs when it is applied, on a
-  -- thread of its own: Lean counts heartbeats per thread
-  let f ← evalExpr (Nat → Search.CertifyStaged)
-    (← mkArrow (mkConst ``Nat) (mkConst ``Search.CertifyStaged))
-    (← SearchCompiled.boxSymbols f)
+  -- thread of its own: Lean counts heartbeats per thread; with a settling, the search is a
+  -- function of the settling first, which is given the settling evaluated once per file
+  let natTo := ← mkArrow (mkConst ``Nat) (mkConst ``Search.CertifyStaged)
+  let f ← SearchCompiled.boxSymbols f
+  let f : Nat → Search.CertifyStaged ← if let some s := settler? then do
+      let sv ← evalSettlerImpl s
+      let h ← evalExpr (NonScalar → Nat → Search.CertifyStaged) (← mkArrow (← inferType s) natTo) f
+      pure (h sv)
+    else evalExpr (Nat → Search.CertifyStaged) natTo f
   BaseIO.asTask (prio := prio) (runStages (fun _ => f fuel) throughPlan)
 
 /-- **The search, with no heartbeat limit, started**: the search `f`, evaluated compiled at the
@@ -2742,14 +2795,15 @@ for a trace: over every trace, where no criterion closes a case, a failing searc
 minute, and a search of a large model, such as WireGuard's step cases, minutes. -/
 @[implemented_by evalCertifyTaskImpl]
 private def evalCertifyTask (_f : Expr) (_fuel : Nat) (_throughPlan : Bool)
-    (_prio : Task.Priority := .default) : MetaM (Task SearchRun) :=
+    (_prio : Task.Priority := .default) (_settler? : Option Expr := none) :
+    MetaM (Task SearchRun) :=
   return .pure { answer? := some (.failure "not evaluated"), searchMs := 0 }
 
 /-- **The search, with no heartbeat limit** (`evalCertifyTask`), on a dedicated thread, waited
 for. -/
-private def evalCertifyUnlimited (f : Expr) (fuel : Nat) (throughPlan : Bool := true) :
-    MetaM SearchRun := do
-  IO.wait (← evalCertifyTask f fuel throughPlan .dedicated)
+private def evalCertifyUnlimited (f : Expr) (fuel : Nat) (throughPlan : Bool := true)
+    (settler? : Option Expr := none) : MetaM SearchRun := do
+  IO.wait (← evalCertifyTask f fuel throughPlan .dedicated settler?)
 
 /-- **A search, prepared** (`certifyCurrentLeafPrepare`): the leaf `goal` it starts from, the
 search as a closed term, a function of the fuel to its stages (`Search.CertifyStaged`), the fuel,
@@ -2758,6 +2812,9 @@ of the proof of the leaf once the search has answered, which runs with `goal` as
 structure PreparedSearch where
   goal : MVarId
   search : Expr
+  /-- The settling the search is given, a closed term, evaluated once per file
+  (`settlerCache`); `search` is then a function of it first, and then of the fuel. -/
+  settler? : Option Expr := none
   fuel : Nat
   throughPlan : Bool := true
   finish : SearchRun → TacticM Unit
@@ -2765,13 +2822,13 @@ structure PreparedSearch where
 /-- The prepared search started as a task of Lean's thread pool (`evalCertifyTask`). -/
 private def PreparedSearch.start (p : PreparedSearch) : TacticM (Task SearchRun) := do
   profileitM Exception "tamalean search" (← getOptions) do
-    p.goal.withContext (evalCertifyTask p.search p.fuel p.throughPlan)
+    p.goal.withContext (evalCertifyTask p.search p.fuel p.throughPlan .default p.settler?)
 
 /-- The prepared search run at once, on a dedicated thread (`evalCertifyUnlimited`), and then the
 rest of the proof of its leaf, the main goal. -/
 def PreparedSearch.run (p : PreparedSearch) : TacticM Unit := do
   let answer ← profileitM Exception "tamalean search" (← getOptions) do
-    p.goal.withContext (evalCertifyUnlimited p.search p.fuel p.throughPlan)
+    p.goal.withContext (evalCertifyUnlimited p.search p.fuel p.throughPlan p.settler?)
   p.finish answer
 
 /-- A witness the search returns, rebuilt as a literal term. -/
@@ -3309,6 +3366,12 @@ private def certifyCurrentLeafPrepare (tacticName failureHint : String)
       else pure settleWith
     let settled? ← if settleWith.isEmpty then pure none
       else some <$> mkAppM settleWith.toName #[registry, D]
+    -- the settling as a function of the criteria data, which is evaluated once per file
+    -- (`settlerCache`): compiled with the goal's search, the code generator would specialize it
+    -- to the model's instances for every goal
+    let settler? ← if settleWith.isEmpty then pure none else some <$> do
+      withLocalDeclD `D (← inferType D) fun x => do
+        mkLambdaFVars #[x] (← mkAppM settleWith.toName #[registry, x])
     let searchWith := fun (settled? : Option Expr) (fuelE : Expr) =>
       match settled? with
       | none =>
@@ -3323,6 +3386,12 @@ private def certifyCurrentLeafPrepare (tacticName failureHint : String)
             #[settled, registry, D, lemmasExpr, fuelE, ctx, raise, want, toExpr probablyFalse]
     let search := searchWith settled?
     let f ← withLocalDeclD `fuel (mkConst ``Nat) fun x => do mkLambdaFVars #[x] (← search x)
+    -- what is evaluated: with a settling, the search as a function of it, then of the fuel
+    let fEval ← match settler? with
+      | none => pure f
+      | some s => withLocalDeclD `settle (← inferType s) fun sv =>
+          withLocalDeclD `fuel (mkConst ``Nat) fun x => do
+            mkLambdaFVars #[sv, x] (← searchWith (some (mkApp sv D)) x)
     -- with `tamalean.searchCompiled`, an error where the search would run interpreted code
     profileitM Exception "tamalean searchCompiled" opts <|
       Tamalean.Engine.SearchCompiled.checkSearchCompiled tacticName f
@@ -3357,7 +3426,7 @@ private def certifyCurrentLeafPrepare (tacticName failureHint : String)
           if tamalean.certifyTrace.get (← getOptions) then
             let lines := "\n".intercalate d.trace.get
             logInfo m!"{tacticName}: the plan in Tamarin's proof syntax:\n{lines}"
-    return { goal := g, search := f, fuel, throughPlan, finish }
+    return { goal := g, search := fEval, settler?, fuel, throughPlan, finish }
 
 /-- `certifyCurrentLeafPrepare`, and the search and the rest run at once. -/
 private def certifyCurrentLeafCore (tacticName failureHint : String)
@@ -4714,10 +4783,14 @@ def withTiming (command : String) (k : TacticM Unit) : TacticM Unit := do
   let lemma? := timingLemma? ty
   Tamalean.Engine.Timing.reportStart w command name lemma?
   let n₀ := (← getThe Core.State).messages.unreported.size
+  searchMsRef.set 0
   let t₀ ← IO.monoMsNow
   let line (outcome : String) (message? : Option String) : TacticM Unit := do
     let ms := (← IO.monoMsNow) - t₀
-    Tamalean.Engine.Timing.report w { command, name, lemma?, outcome, ms, message? } (logInfo ·)
+    let searchMs? ← if tamalean.timePhases.get (← getOptions) then some <$> searchMsRef.get
+      else pure none
+    Tamalean.Engine.Timing.report w { command, name, lemma?, outcome, ms, message?, searchMs? }
+      (logInfo ·)
   -- the first error `k` logged without throwing it, if any
   let firstError : TacticM (Option MessageData) := do
     let new := (← getThe Core.State).messages.unreported.toList.drop n₀

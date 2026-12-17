@@ -715,7 +715,13 @@ that is the `KU` of an application `f(…)` (`tableGoals`, Tamarin's `KU` goals 
 sources), the cases of the graph source of the criteria's data `D` whose goal it is, the model's
 table; where `D` has none and the carrier is a destructor layer over free constructors, the
 cases of the entry the unfolding computes for it (`unfoldEntry`), as the frontend computes a
-model's table (`source_table`); else none. -/
+model's table (`source_table`); else none.
+
+The tactics apply it in the term they compile for `evalExpr` for every goal: `@[nospecialize]`
+and `@[noinline]` keep the code generator from copying it there, specialized to the model's
+`RegistryEvidence` instance, where it would be compiled again for every goal and interpreted, over
+every goal of the model's table. -/
+@[nospecialize, noinline]
 def Heuristic.withSources (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry]
     (D : CriteriaData Sig) (h : Heuristic Sig) : Heuristic Sig :=
