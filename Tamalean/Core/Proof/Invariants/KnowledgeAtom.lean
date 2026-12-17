@@ -88,14 +88,13 @@ theorem ku_action_concluded (hs : ProtocolSplit registry axioms ps thys unions)
     (hp : GActionPattern.KU p ∈ lr.rule.actions) : GFactPattern.KU p ∈ lr.rule.conclusions := by
   rcases rule_cases hs hmem with
     hb | ⟨f, _, hku⟩ | ⟨ax, _, hkd⟩ | ⟨f, _, _, i, _, hkdt⟩ | ⟨u, _, _, _, hkdu⟩ | hps
-  · rcases hb with h | h | h | h | h | h | h <;> subst h
+  · rcases hb with h | h | h | h | h | h <;> subst h
     · simp [TextbookAttacker.fr] at hp
     · simpa [AttackerRules.coerce] using hp
     · simpa [AttackerRules.pub] using hp
     · simpa [AttackerRules.genFresh] using hp
     · simp [AttackerRules.isend] at hp
     · simp [AttackerRules.irecv] at hp
-    · simp [AttackerRules.iequality] at hp
   · rw [hku] at hp ⊢
     simpa [AttackerRules.kuApplyRule] using hp
   · rw [AttackerRules.kdRulesOf_actions Sig hkd] at hp

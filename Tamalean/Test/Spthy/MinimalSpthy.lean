@@ -40,7 +40,7 @@ example : protocolSig.funSymbols.map protocolSig.funName =
 /-- The registry: the attacker (construction for `senc`, `h`, `pair`; deconstruction for
 `sdec`, `fst`, `snd`), then the file's eight rules in file order. -/
 example : registry.names =
-    ["fr", "coerce", "pub", "gen_fresh", "isend", "irecv", "iequality",
+    ["fr", "coerce", "pub", "gen_fresh", "isend", "irecv",
      "ku_senc", "ku_h", "ku_pair", "kd_sdec", "kd_fst", "kd_snd",
      "Register_psk", "Reveal_psk", "Init_A", "Init_B", "I_1_send", "R_1_receive", "B_2_send",
      "A_2_receive"] := rfl

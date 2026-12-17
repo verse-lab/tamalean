@@ -21,13 +21,13 @@ carrier (`GTheory.UnionCarrier`), on top of pairing and the merges (`UnionElemen
 * **The criterion** (`OneElementOut u`): every step of the union deconstruction at `u` concludes
   an element of the union it reads, never a union (`concludesUnion`).
 * **The redundancy elimination** (`oneOutEliminate`).  A step that concludes a union `z` from a
-  union `w` is answered by its readers, and only `coerce`, `iequality` and the union
+  union `w` is answered by its readers, and only `coerce` and the union
   deconstruction read `KD` of a union (`unionReaderOkB`).  The pass (`oneOutInsert`) replaces the
   step by the steps that take each element of `z` out of `w` itself (`takeOutStep`, by the
   carrier's law `GTheory.UnionCarrier.takeOut`).  A union deconstruction that reads `z` concludes
   an element of `z`, which is then known already, or a union of such elements: it goes.  A
   `coerce` of `z` becomes the construction of `z` from its elements (`unionBuild`), each element's
-  `KU` derived from its `KD` without coercing a pair; and an `iequality` on `z` goes.  The pass
+  `KU` derived from its `KD` without coercing a pair.  The pass
   logs only `KU` actions in place of what it removes, and the merges run again after it.
 * **Composition**: the pass coerces no pair, and the merges run last, so pairing and the merges
   hold after it.  Union elements' elimination, which runs after it, takes the elements of a union
@@ -57,13 +57,13 @@ variable {Sig : GProtocolSignature}
 
 /-! ## What the criteria of a union ask of a registry -/
 
-/-- **A rule reads `KD` of a union only where `coerce`, `iequality` and the union deconstruction
+/-- **A rule reads `KD` of a union only where `coerce` and the union deconstruction
 at `u` read it**: each `KD` premise of any other rule is an atom or an application of a
 constructor other than `u`, whose instances normalize to no union (`GTheory.UnionRoots`).  The
 default attacker's destruction rules read applications of the constructors their equations take
 apart, and protocol rules read no `KD`. -/
 @[expose] def unionReaderOkB (u : Sig.FunSym) (lr : GLawfulProtocolRule Sig) : Bool :=
-  decide (lr = AttackerRules.coerce Sig) || decide (lr = AttackerRules.iequality Sig) ||
+  decide (lr = AttackerRules.coerce Sig) ||
     decide (lr.rule = AttackerRules.kdUnionRule Sig u) ||
     lr.rule.premises.all fun
       | .KD (.metaVar _) => false
@@ -75,7 +75,7 @@ the union symbol `u`, decided once per model: what eager splitting of the heads 
 (`SplitFacts`: the default attacker followed by protocol rules, `Fr` facts that hold fresh names,
 a normalizer that brings no argument-wise head to the root), `u` a binary constructor with its
 union deconstruction and its construction rule, `coerce`, no transparent head at `u`, the
-carrier's law for `u` (`GTheory.UnionCarrier`), and the check that only `coerce`, `iequality`
+carrier's law for `u` (`GTheory.UnionCarrier`), and the check that only `coerce`
 and the union deconstruction read `KD` of a union (`unionReaderOkB`).  The frontend declares it
 for a model over multiset union. -/
 structure UnionElements.Requirements (registry : GRuleRegistry Sig) [RegistryCarrier registry]
@@ -158,19 +158,6 @@ theorem coerce_ne_kdUnion (u : Sig.FunSym) :
   intro h
   have := congrArg (·.conclusions) h
   simp [AttackerRules.coerce, AttackerRules.kdUnionRule] at this
-
-/-- `iequality` is not the union deconstruction: it concludes nothing. -/
-theorem iequality_ne_kdUnion (u : Sig.FunSym) :
-    (AttackerRules.iequality Sig).rule ≠ AttackerRules.kdUnionRule Sig u := by
-  intro h
-  have := congrArg (·.conclusions) h
-  simp [AttackerRules.iequality, AttackerRules.kdUnionRule] at this
-
-/-- `iequality` is not `coerce`: it concludes nothing. -/
-theorem iequality_ne_coerce : AttackerRules.iequality Sig ≠ AttackerRules.coerce Sig := by
-  intro h
-  have := congrArg (·.rule.conclusions) h
-  simp [AttackerRules.iequality, AttackerRules.coerce] at this
 
 /-- A construction rule is not the union deconstruction: it concludes a `KU` fact. -/
 theorem kuApplyRule_ne_kdUnion (f u : Sig.FunSym) :
@@ -286,17 +273,16 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   (req : UnionElements.Requirements registry heads u)
 include req
 
-/-- **Only `coerce`, `iequality` and the union deconstruction read `KD` of a union**: a step of
+/-- **Only `coerce` and the union deconstruction read `KD` of a union**: a step of
 any other rule of the registry reads `KD` of no union. -/
 theorem kdPremise_not_union {st : GStep Sig} (hmem : st.lawfulRule ∈ registry.rules)
     (hth : st.theory = registry.theory)
     (hco : st.lawfulRule ≠ AttackerRules.coerce Sig)
-    (hie : st.lawfulRule ≠ AttackerRules.iequality Sig)
     (hd : st.lawfulRule.rule ≠ AttackerRules.kdUnionRule Sig u) {x : Sig.GTerm}
     (hx : GFact.KD x ∈ st.premise) : isUnion u x = false := by
   have hok : unionReaderOkB u st.lawfulRule = true :=
     List.all_eq_true.mp req.readers _ hmem
-  simp only [unionReaderOkB, hco, hie, hd, decide_false, Bool.false_or,
+  simp only [unionReaderOkB, hco, hd, decide_false, Bool.false_or,
     List.all_eq_true] at hok
   obtain ⟨P, hP, hev⟩ := GStep.mem_premise.mp hx
   have hokP := hok P hP
@@ -532,10 +518,9 @@ theorem keptKD_append (u : Sig.FunSym) (pre : GDetailedTrace Sig) (st : GStep Si
       (keptKD u pre x || (!concludesUnion u st && decide (GFact.KD x ∈ st.conclusion))) := by
   simp [keptKD, List.any_append]
 
-/-- The step reads `KD` of a term with `coerce` or `iequality`. -/
+/-- The step reads `KD` of a term with `coerce`. -/
 @[expose] def readsAsCoerce (st : GStep Sig) : Bool :=
-  decide (st.lawfulRule = AttackerRules.coerce Sig) ||
-    decide (st.lawfulRule = AttackerRules.iequality Sig)
+  decide (st.lawfulRule = AttackerRules.coerce Sig)
 
 section Insert
 
@@ -549,7 +534,7 @@ variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 * a union deconstruction that reads a union whose `KD` the pass drops: nothing, since what it
   concludes is an element of that union, or a union of such elements, all known;
 * a `coerce` of a union whose `KD` the pass drops: the union's construction from its elements
-  (`unionBuild`); an `iequality` on one: nothing;
+  (`unionBuild`);
 * any other step: itself. -/
 @[expose] def oneOutBlock (pre : GDetailedTrace Sig) (st : GStep Sig) : GDetailedTrace Sig :=
   if st.lawfulRule.rule = AttackerRules.kdUnionRule Sig u then
@@ -559,8 +544,7 @@ variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
       else [st]
     else []
   else if readsAsCoerce st && isUnion u (coerceTerm st) && !keptKD u pre (coerceTerm st) then
-    if st.lawfulRule = AttackerRules.coerce Sig then unionBuild registry heads u hu (coerceTerm st)
-    else []
+    unionBuild registry heads u hu (coerceTerm st)
   else [st]
 
 /-- **The pass of one element out**: every step becomes its block (`oneOutBlock`). -/
@@ -573,28 +557,6 @@ of `KD` facts again, which drop what the pass derives a second time. -/
   mergeEliminate GFact.isKD (mergeEliminate GFact.isKU (oneOutInsert registry heads u hu har dt))
 
 end Insert
-
-/-! ### `iequality` -/
-
-section IEquality
-
-variable {st : GStep Sig} (hi : st.lawfulRule = AttackerRules.iequality Sig)
-include hi
-
-theorem iequality_mem_premise_iff {f : GFact Sig} :
-    f ∈ st.premise ↔ f = GFact.KU (coerceTerm st) ∨ f = GFact.KD (coerceTerm st) := by
-  rw [GStep.premise, hi]
-  simp [AttackerRules.iequality, GTermPattern.x, GTermPattern.x_id, coerceTerm]
-
-theorem iequality_conclusion : st.conclusion = 0 := by
-  rw [GStep.conclusion, hi]
-  simp [AttackerRules.iequality]
-
-theorem iequality_label : st.label = 0 := by
-  rw [GStep.label, hi]
-  simp [AttackerRules.iequality]
-
-end IEquality
 
 /-! ### The pass runs -/
 
@@ -823,68 +785,40 @@ theorem oneOutBlock_spec {pre : GDetailedTrace Sig} {st : GStep Sig} {s s' t : G
         !keptKD u pre (coerceTerm st)) = true
     · simp only [Bool.and_eq_true, Bool.not_eq_true'] at hdrop
       obtain ⟨⟨hrc, hzu⟩, hk0⟩ := hdrop
-      have hrc' : st.lawfulRule = AttackerRules.coerce Sig ∨
-          st.lawfulRule = AttackerRules.iequality Sig := by
+      have hc : st.lawfulRule = AttackerRules.coerce Sig := by
         simpa [readsAsCoerce] using hrc
       -- `KD z` is a premise
-      have hzKD : GFact.KD (coerceTerm st) ∈ s.persistent := by
-        refine hst.persistent_of_premise ?_ rfl
-        rcases hrc' with hc | hi
-        · exact coerce_mem_premise hc
-        · exact (iequality_mem_premise_iff hi).mpr (.inr rfl)
+      have hzKD : GFact.KD (coerceTerm st) ∈ s.persistent :=
+        hst.persistent_of_premise (coerce_mem_premise hc) rfl
       obtain ⟨-, hel⟩ := hinv.dropped _ hzKD hk0
-      by_cases hc : st.lawfulRule = AttackerRules.coerce Sig
-      · -- a `coerce` of a dropped union: its construction from its elements
-        have hblock : oneOutBlock registry heads u req.isConstructor req.binary pre st =
-            unionBuild registry heads u req.isConstructor (coerceTerm st) := by
-          simp [oneOutBlock, hc, hzu, hk0, readsAsCoerce, coerce_ne_kdUnion]
-        rw [hblock]
-        obtain ⟨t', g, le, hKU⟩ := unionBuild_runs req _ hz hzu t hel
-        have hlin : s'.linear = s.linear :=
-          hst.linear_eq (Multiset.filter_eq_nil.mpr fun f hf => by
-              rw [coerce_mem_premise_iff hc] at hf; subst hf; simp)
-            (Multiset.filter_eq_nil.mpr fun f hf => by
-              rw [coerce_mem_conclusion hc] at hf; subst hf; simp)
-        refine ⟨t', g, ⟨?_, ?_, ?_, ?_⟩⟩
-        · rw [hlin]; exact le_trans hinv.linear le.1
-        · intro f hf hfk
-          rcases hst.persistent_cases hf with hf | ⟨hf, -⟩
-          · exact le.2 (hinv.nonKD f hf hfk)
-          · rw [coerce_mem_conclusion hc] at hf; subst hf; exact hKU
-        · intro x hx
-          rw [keptKD_append, hcu, Bool.or_eq_true] at hx
-          rcases hx with hx | hx
-          · exact le.2 (hinv.kept x hx)
-          · simp [coerce_mem_conclusion hc] at hx
-        · intro x hx hkx
-          rw [keptKD_append, hcu, Bool.or_eq_false_iff] at hkx
-          rcases hst.persistent_cases hx with hx | ⟨hx, -⟩
-          · obtain ⟨h₁, h₂⟩ := hinv.dropped x hx hkx.1
-            exact ⟨h₁, fun e he => le.2 (h₂ e he)⟩
-          · simp [coerce_mem_conclusion hc] at hx
-      · -- an `iequality` on a dropped union: nothing
-        have hi : st.lawfulRule = AttackerRules.iequality Sig := hrc'.resolve_left hc
-        have hblock : oneOutBlock registry heads u req.isConstructor req.binary pre st = [] := by
-          simp [oneOutBlock, hzu, hk0, readsAsCoerce, hi, iequality_ne_kdUnion, iequality_ne_coerce]
-        rw [hblock]
-        have hlin : s'.linear = s.linear :=
-          hst.linear_eq (Multiset.filter_eq_nil.mpr fun f hf => by
-              rcases (iequality_mem_premise_iff hi).mp hf with rfl | rfl <;> simp)
-            (by rw [iequality_conclusion hi]; simp [filterLinear])
-        refine ⟨t, .refl t, ⟨?_, ?_, ?_, ?_⟩⟩
-        · rw [hlin]; exact hinv.linear
-        · intro f hf hfk
-          rcases hst.persistent_cases hf with hf | ⟨hf, -⟩
-          · exact hinv.nonKD f hf hfk
-          · rw [iequality_conclusion hi] at hf; cases hf
-        · intro x hx
-          rw [keptKD_append, hcu, iequality_conclusion hi] at hx
-          simpa using hinv.kept x (by simpa using hx)
-        · intro x hx hkx
-          rw [keptKD_append, hcu, iequality_conclusion hi] at hkx
-          rcases hst.persistent_cases hx with hx | ⟨hx, -⟩
-          · exact hinv.dropped x hx (by simpa using hkx)
-          · rw [iequality_conclusion hi] at hx; cases hx
+      -- a `coerce` of a dropped union: its construction from its elements
+      have hblock : oneOutBlock registry heads u req.isConstructor req.binary pre st =
+          unionBuild registry heads u req.isConstructor (coerceTerm st) := by
+        simp [oneOutBlock, hc, hzu, hk0, readsAsCoerce, coerce_ne_kdUnion]
+      rw [hblock]
+      obtain ⟨t', g, le, hKU⟩ := unionBuild_runs req _ hz hzu t hel
+      have hlin : s'.linear = s.linear :=
+        hst.linear_eq (Multiset.filter_eq_nil.mpr fun f hf => by
+            rw [coerce_mem_premise_iff hc] at hf; subst hf; simp)
+          (Multiset.filter_eq_nil.mpr fun f hf => by
+            rw [coerce_mem_conclusion hc] at hf; subst hf; simp)
+      refine ⟨t', g, ⟨?_, ?_, ?_, ?_⟩⟩
+      · rw [hlin]; exact le_trans hinv.linear le.1
+      · intro f hf hfk
+        rcases hst.persistent_cases hf with hf | ⟨hf, -⟩
+        · exact le.2 (hinv.nonKD f hf hfk)
+        · rw [coerce_mem_conclusion hc] at hf; subst hf; exact hKU
+      · intro x hx
+        rw [keptKD_append, hcu, Bool.or_eq_true] at hx
+        rcases hx with hx | hx
+        · exact le.2 (hinv.kept x hx)
+        · simp [coerce_mem_conclusion hc] at hx
+      · intro x hx hkx
+        rw [keptKD_append, hcu, Bool.or_eq_false_iff] at hkx
+        rcases hst.persistent_cases hx with hx | ⟨hx, -⟩
+        · obtain ⟨h₁, h₂⟩ := hinv.dropped x hx hkx.1
+          exact ⟨h₁, fun e he => le.2 (h₂ e he)⟩
+        · simp [coerce_mem_conclusion hc] at hx
     · -- the step itself
       have hblock : oneOutBlock registry heads u req.isConstructor req.binary pre st = [st] := by
         simp only [Bool.not_eq_true] at hdrop
@@ -892,14 +826,11 @@ theorem oneOutBlock_spec {pre : GDetailedTrace Sig} {st : GStep Sig} {s s' t : G
       rw [hblock]
       obtain ⟨t', htr, hinv'⟩ := hinv.keep hst hcu fun x hx => by
         by_cases hrc : readsAsCoerce st = true
-        · -- `coerce` or `iequality` reads `KD z`
+        · -- `coerce` reads `KD z`
           have hx' : x = coerceTerm st := by
-            have hrc' : st.lawfulRule = AttackerRules.coerce Sig ∨
-                st.lawfulRule = AttackerRules.iequality Sig := by
+            have hc : st.lawfulRule = AttackerRules.coerce Sig := by
               simpa [readsAsCoerce] using hrc
-            rcases hrc' with hc | hi
-            · simpa using (coerce_mem_premise_iff hc).mp hx
-            · simpa using (iequality_mem_premise_iff hi).mp hx
+            simpa using (coerce_mem_premise_iff hc).mp hx
           subst hx'
           simp only [hrc, Bool.true_and, Bool.and_eq_true, Bool.not_eq_true',
             not_and, Bool.not_eq_false] at hdrop
@@ -910,10 +841,9 @@ theorem oneOutBlock_spec {pre : GDetailedTrace Sig} {st : GStep Sig} {s s' t : G
               | true => exact .inl rfl
               | false => exact absurd (hdrop hzu) (by simp [hk])
         · -- another reader reads `KD` of no union
-          have hrc' : st.lawfulRule ≠ AttackerRules.coerce Sig ∧
-              st.lawfulRule ≠ AttackerRules.iequality Sig := by
+          have hc : st.lawfulRule ≠ AttackerRules.coerce Sig := by
             simpa [readsAsCoerce] using hrc
-          exact .inr (kdPremise_not_union req hmem hth hrc'.1 hrc'.2 hd hx)
+          exact .inr (kdPremise_not_union req hmem hth hc hd hx)
       exact ⟨t', GSteps.single htr, hinv'⟩
 
 /-- **The pass keeps a trace a trace of the registry.** -/
@@ -973,10 +903,9 @@ theorem oneOutBlock_cases {pre : GDetailedTrace Sig} {st : GStep Sig}
     · simp [hk] at hst'
   · simp only [hd, ↓reduceIte] at hst'
     split at hst'
-    · split at hst'
-      · rename_i hc
-        exact .inr (.inr ⟨hc, unionBuild_steps req _ hz st' hst'⟩)
-      · cases hst'
+    · rename_i hc
+      simp only [readsAsCoerce, Bool.and_eq_true, decide_eq_true_eq] at hc
+      exact .inr (.inr ⟨hc.1.1, unionBuild_steps req _ hz st' hst'⟩)
     · exact .inl ⟨List.mem_singleton.mp hst', concludesUnion_of_ne hd⟩
 
 /-- **The pass establishes the criterion.** -/
@@ -1027,11 +956,9 @@ theorem kuFreeLabels_oneOutInsert {dt : GDetailedTrace Sig} (htr : registry.Deta
       · rw [kdUnion_label hd]; intro a ha; cases ha
       · by_cases hc : st.lawfulRule = AttackerRules.coerce Sig
         · exact coerce_label_isKU hc
-        · by_cases hi : st.lawfulRule = AttackerRules.iequality Sig
-          · rw [iequality_label hi]; intro a ha; cases ha
-          · exfalso
-            apply hkept
-            simp [oneOutBlock, hd, hc, hi, readsAsCoerce]
+        · exfalso
+          apply hkept
+          simp [oneOutBlock, hd, hc, readsAsCoerce]
     rw [GDetailedTrace.kuFreeLabels_singleton_eq_nil hsilent]
     refine kuFreeLabels_of_isKU fun st' hst' => ?_
     rcases oneOutBlock_cases req hth hst' with ⟨rfl, -⟩ | ⟨-, e, -, rfl⟩ | ⟨-, hd | ⟨args, rfl⟩⟩

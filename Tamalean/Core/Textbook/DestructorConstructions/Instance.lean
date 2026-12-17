@@ -58,9 +58,9 @@ theorem kuRuleOkB_of_default (axioms : List (GLawfulRewriteRule Sig.toGTermSigna
   simp only [defaultAttackerRules, List.mem_append, List.mem_cons, List.not_mem_nil,
     or_false] at hlr
   rcases hlr with (((hlr | hlr) | hlr) | hlr) | hlr
-  · rcases hlr with h | h | h | h | h | h | h <;> subst h <;>
+  · rcases hlr with h | h | h | h | h | h <;> subst h <;>
       simp [kuRuleOkB, concludesKU, kuArg?, TextbookAttacker.fr, AttackerRules.isend,
-        AttackerRules.irecv, AttackerRules.iequality]
+        AttackerRules.irecv]
   · rw [AttackerRules.kuApplyRules, List.mem_map] at hlr
     obtain ⟨⟨f, hf⟩, -, rfl⟩ := hlr
     have hnd : Sig.isDestructor f = false := by simpa using (List.mem_filter.mp hf).2
@@ -85,10 +85,10 @@ theorem sideConditionsConstructorOnly_of_default
   simp only [defaultAttackerRules, List.mem_append, List.mem_cons, List.not_mem_nil,
     or_false] at hlr
   rcases hlr with (((hlr | hlr) | hlr) | hlr) | hlr
-  · rcases hlr with h | h | h | h | h | h | h <;> subst h <;>
+  · rcases hlr with h | h | h | h | h | h <;> subst h <;>
       simp [sideConditionsConstructorOnly, TextbookAttacker.fr, AttackerRules.coerce,
         AttackerRules.pub, AttackerRules.genFresh, AttackerRules.isend, AttackerRules.irecv,
-        AttackerRules.iequality, GTermCondition.pattern, GTermPattern.x]
+        GTermCondition.pattern, GTermPattern.x]
   · rw [AttackerRules.kuApplyRules, List.mem_map] at hlr
     obtain ⟨⟨f, -⟩, -, rfl⟩ := hlr
     simp [sideConditionsConstructorOnly, AttackerRules.kuApplyRule]
@@ -134,9 +134,9 @@ theorem freshPayloadCheck_of_default {registry : GRuleRegistry Sig} [RegistryCar
   · simp only [defaultAttackerRules, List.mem_append, List.mem_cons, List.not_mem_nil,
       or_false] at hlr
     rcases hlr with (((hlr | hlr) | hlr) | hlr) | hlr
-    · rcases hlr with h | h | h | h | h | h | h <;> subst h <;>
+    · rcases hlr with h | h | h | h | h | h <;> subst h <;>
         simp [TextbookAttacker.fr, AttackerRules.coerce, AttackerRules.pub, AttackerRules.genFresh,
-          AttackerRules.isend, AttackerRules.irecv, AttackerRules.iequality]
+          AttackerRules.isend, AttackerRules.irecv]
     · rw [AttackerRules.kuApplyRules, List.mem_map] at hlr
       obtain ⟨⟨f, -⟩, -, rfl⟩ := hlr
       simp [AttackerRules.kuApplyRule]

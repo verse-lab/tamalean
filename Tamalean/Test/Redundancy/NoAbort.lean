@@ -1,11 +1,9 @@
 module
 
-public import Tamalean.Examples.Minimal.MinimalPSK
 public import Tamalean.Core.NonRedundant.TraceSurgery
 public import Tamalean.Core.Proof.Checker.RedundancyPatternsSound
 public import Tamalean.Engine.Tactics.RefutationInteractive
 public import Tamalean.Core
-meta import Tamalean.Examples.Minimal.MinimalPSK
 meta import Tamalean.Core.NonRedundant.TraceSurgery
 meta import Tamalean.Core.Proof.Checker.RedundancyPatternsSound
 meta import Tamalean.Engine.Tactics.RefutationInteractive
@@ -207,16 +205,14 @@ import all Tamalean.Core.Theory.TermOrderSound
 import all Tamalean.Core.Theory.TheorySound
 import all Tamalean.Core.Theory.UnionNormalForm
 import all Tamalean.Core.Theory.VariantsSound
-import all Tamalean.Examples.Minimal.MinimalPSK
 
 /-!
-# A redundancy criterion end to end: no equality checks
+# A redundancy criterion end to end: no aborts
 
-The template for a criterion a model's author adds, a custom theory's say.  The attacker's
-equality check `iequality` (`[KU x, KD x] --> []`) matters only for observational equivalence:
-Tamarin adds it in diff mode alone.  So a trace-mode proof search may ignore traces that use it:
-`noIEquality` is the criterion "no step fires `iequality`", and its redundancy elimination drops
-those steps.
+The template for a criterion a model's author adds, a custom theory's say.  In the model below a
+session may be given up: `abort` (`[Session(n)] --> []`) concludes and logs nothing, so no trace
+property depends on it, and a proof search may ignore traces that use it: `noAbort` is the
+criterion "no step fires `abort`", and its redundancy elimination drops those steps.
 
 What its author proves is about traces only, from `TraceSurgery`:
 * the step concludes nothing, so dropping it keeps a run a run
@@ -225,86 +221,107 @@ What its author proves is about traces only, from `TraceSurgery`:
   with them fresh-name uniqueness (`GRuleRegistry.ValidTrace.of_kuFreeLabels`);
 * the elimination is a filter, so it establishes the criterion (`StepLocal.filter`) and keeps
   every earlier criterion that survives dropping steps;
-* a context with an equality check (a node of `iequality`) is a forbidden pattern
+* a context with an abort (a node of `abort`) is a forbidden pattern
   (`ForbiddenPattern.ofStep`), which the checker over non-redundant traces closes.
 
 No formula appears: the bridge to the traces the criterion keeps is proved once, for every
 criteria (`RedundancyCriteria.holds_iff`).
 
-What is checked here, on MinimalPSK:
-* the elimination on a concrete trace with an equality check, by `decide`: the check is gone, the
+What is checked here:
+* the elimination on a concrete trace with an abort, by `decide`: the abort is gone, the
   other steps are unchanged and still replay, the labels are the same, and the result meets the
   criterion while the input does not;
 * the model declaring the criterion on top of its built-in criteria (pairing, fresh names, the
   merges and deconstruction before construction), the composition obligation discharged because
   the built-in criteria survive dropping steps, and a bridgeable lemma refuted over the traces
   without coerced pairs, deconstructed messages without fresh names, repeated derivations,
-  deconstruction after construction and equality checks, through the bridge for all criteria;
-* a witness with an equality check turned into a non-redundant one by the elimination
+  deconstruction after construction and aborts, through the bridge for all criteria;
+* a witness with an abort turned into a non-redundant one by the elimination
   (`RedundancyCriteria.eliminate_witness`), the step a completeness argument over non-redundant
   traces takes to reach every trace;
 * the criterion's pattern closing a leaf that the checker over every trace cannot close.
 -/
 
-public section
+@[expose] public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Test.Redundancy.NoIEquality
+namespace Tamalean.Test.Redundancy.NoAbort
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-open Tamalean.Examples.Minimal.MinimalPSK
 
 /- The criterion is this file's: the shape of its forbidden pattern is a function of this file,
 which no library precompiles, so the searches here run it interpreted, which the check of the
 test library refuses (`tamalean.searchCompiled`). -/
 set_option tamalean.searchCompiled false
 
+-- A session is started, then finished or given up.
+tamarin_theory Sessions
+
+rule start:
+  [ Fr(~n) ]
+  --[ Start(~n) ]->
+  [ Session(~n) ]
+
+rule finish:
+  [ Session(n) ]
+  --[ Finish(n) ]->
+  [ Out(n) ]
+
+rule abort:
+  [ Session(n) ]
+  -->
+  [ ]
+
+end
+
+open Sessions
+
+abbrev S := protocolSig
+
 section Criterion
 
-variable {Sig : GProtocolSignature}
+/-- The step fires `abort`. -/
+def FiresAbort (st : GStep S) : Prop := st.lawfulRule = abort
 
-/-- The step fires the attacker's equality check. -/
-def FiresIEquality (st : GStep Sig) : Prop := st.lawfulRule = AttackerRules.iequality Sig
-
-/-- An equality check concludes nothing. -/
-theorem not_mem_conclusion {st : GStep Sig} (h : FiresIEquality st) (f : GFact Sig) :
+/-- An abort concludes nothing. -/
+theorem not_mem_conclusion {st : GStep S} (h : FiresAbort st) (f : GFact S) :
     f ∉ st.conclusion := by
-  simp [FiresIEquality] at h
-  simp [GStep.conclusion, h, AttackerRules.iequality]
+  simp [FiresAbort] at h
+  simp [GStep.conclusion, h, abort, abortRule]
 
-/-- An equality check logs nothing. -/
-theorem not_mem_label {st : GStep Sig} (h : FiresIEquality st) (a : GAction Sig) :
+/-- An abort logs nothing. -/
+theorem not_mem_label {st : GStep S} (h : FiresAbort st) (a : GAction S) :
     a ∉ st.label := by
-  simp [FiresIEquality] at h
-  simp [GStep.label, h, AttackerRules.iequality]
+  simp [FiresAbort] at h
+  simp [GStep.label, h, abort, abortRule]
 
-/-- **The criterion "no equality checks"**, on top of earlier criteria `Pre` that survive dropping
+/-- **The criterion "no aborts"**, on top of earlier criteria `Pre` that survive dropping
 steps. -/
-def noIEquality (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (Pre : GDetailedTrace Sig → Prop)
-    (hPre : ∀ dt dt', List.Sublist dt' dt → Pre dt → Pre dt') : RedundancyStep registry Pre where
-  criterion := StepLocal fun st => ¬ FiresIEquality st
-  eliminate := List.filter fun st => st.lawfulRule != AttackerRules.iequality Sig
+def noAbort (Pre : GDetailedTrace S → Prop)
+    (hPre : ∀ dt dt', List.Sublist dt' dt → Pre dt → Pre dt') :
+    RedundancyStep registry Pre where
+  criterion := StepLocal fun st => ¬ FiresAbort st
+  eliminate := List.filter fun st => st.lawfulRule != abort
   labels dt _ _ := GDetailedTrace.kuFreeLabels_filter fun st _ hk a ha =>
-    absurd ha (not_mem_label (by simpa [FiresIEquality] using hk) a)
+    absurd ha (not_mem_label (by simpa [FiresAbort] using hk) a)
   valid dt hv _ := hv.of_kuFreeLabels
-    (hv.1.filter fun st _ hk f => not_mem_conclusion (by simpa [FiresIEquality] using hk) f)
+    (hv.1.filter fun st _ hk f => not_mem_conclusion (by simpa [FiresAbort] using hk) f)
     (GDetailedTrace.kuFreeLabels_filter fun st _ hk a ha =>
-      absurd ha (not_mem_label (by simpa [FiresIEquality] using hk) a))
+      absurd ha (not_mem_label (by simpa [FiresAbort] using hk) a))
   establishes dt _ _ st hst := by
-    simpa [FiresIEquality] using StepLocal.filter _ dt st hst
+    simpa [FiresAbort] using StepLocal.filter _ dt st hst
   preserves dt _ hpre := hPre _ _ List.filter_sublist hpre
-  patterns := [ForbiddenPattern.ofStep "iequality" (fun r _ _ => r == AttackerRules.iequality Sig)
+  patterns := [ForbiddenPattern.ofStep "abort" (fun r _ _ => r == abort)
     fun hn st hst _ _ _ _ hbad hm => hn.2 st hst (hm.1.trans (by simpa using hbad))]
 
 end Criterion
 
-/-- MinimalPSK's criteria survive dropping steps: as a model without theory symbols, they keep
+/-- The model's criteria survive dropping steps: as a model without theory symbols, they keep
 the traces with pairing, the merges, deconstruction before construction and fresh names
 (`Builtin.nonRedundant_iff_empty`), each a condition on single steps or on
 ordered pairs of steps. -/
-theorem declared_sublist {dt dt' : GDetailedTrace protocolSig} (hs : dt'.Sublist dt)
+theorem declared_sublist {dt dt' : GDetailedTrace S} (hs : dt'.Sublist dt)
     (h : (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt) :
     (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt' := by
   obtain ⟨hp, hku, hkd, hdf, hf⟩ :=
@@ -313,55 +330,52 @@ theorem declared_sublist {dt dt' : GDetailedTrace protocolSig} (hs : dt'.Sublist
     ⟨StepLocal.sublist hp hs, MergedBy.sublist hku hs, MergedBy.sublist hkd hs,
       PairwiseOrdered.sublist hdf hs, StepLocal.sublist hf hs⟩
 
-/-- MinimalPSK's criteria with the template: those the model declares, then no equality checks,
+/-- The model's criteria with the template: those the model declares, then no aborts,
 on top of them (`declared_sublist`). -/
 def criteria : RedundancyCriteria registry :=
   (HasRedundancyCriteria.criteria (registry := registry)).extend
-    (noIEquality registry _ fun _ _ hs h => declared_sublist hs h)
+    (noAbort _ fun _ _ hs h => declared_sublist hs h)
 
-/-- The traces they keep: those the built-in criteria keep, without an equality check. -/
-example (dt : GDetailedTrace protocolSig) :
+/-- The traces they keep: those the built-in criteria keep, without an abort. -/
+example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔ (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt
-      ∧ StepLocal (fun st => ¬ FiresIEquality st) dt := Iff.rfl
+      ∧ StepLocal (fun st => ¬ FiresAbort st) dt := Iff.rfl
 
 /-! ## The elimination on a concrete trace -/
 
-abbrev S := protocolSig
-
-private def A : Term := .const "A"
-private def B : Term := .const "B"
-private def psk : Term := .fresh 0
+private def n₀ : S.GTerm := .fresh 0
+private def n₁ : S.GTerm := .fresh 1
 
 /-- A positional valuation, in the frontend's first-occurrence order of a rule's variables. -/
-private def vals (ts : List Term) : S.TermValuation := fun id => ts.getD id.val (.const "undef")
+private def vals (ts : List S.GTerm) : S.TermValuation := fun id => ts.getD id.val (.const "undef")
 
-/-- A key registered and revealed; the attacker receives it, coerces it, checks it against itself
-and sends it. -/
-private def withCheck : List (GLawfulProtocolRule S × S.TermValuation) :=
-  [(TextbookAttacker.fr S, vals [psk]),
-   (registerPsk, vals [psk, A, B]),
-   (revealPsk, vals [A, B, psk]),
-   (AttackerRules.irecv S, vals [psk]),
-   (AttackerRules.coerce S, vals [psk]),
-   (AttackerRules.iequality S, vals [psk]),
-   (AttackerRules.isend S, vals [psk])]
+/-- A session started and given up; a second one started and finished, and the attacker
+receives its nonce. -/
+private def withAbort : List (GLawfulProtocolRule S × S.TermValuation) :=
+  [(TextbookAttacker.fr S, vals [n₀]),
+   (start, vals [n₀]),
+   (abort, vals [n₀]),
+   (TextbookAttacker.fr S, vals [n₁]),
+   (start, vals [n₁]),
+   (finish, vals [n₁]),
+   (AttackerRules.irecv S, vals [n₁])]
 
-/-- The same run without the check. -/
-private def withoutCheck : List (GLawfulProtocolRule S × S.TermValuation) :=
-  withCheck.filter fun r => r.1 != AttackerRules.iequality S
+/-- The same run without the abort. -/
+private def withoutAbort : List (GLawfulProtocolRule S × S.TermValuation) :=
+  withAbort.filter fun r => r.1 != abort
 
-private def dt : GDetailedTrace S := registry.traceOf withCheck
+private def dt : GDetailedTrace S := registry.traceOf withAbort
 
-/-- The run is a run of MinimalPSK… -/
-example : (registry.replay withCheck).isSome = true := by decide
+/-- The run is a run of the model… -/
+example : (registry.replay withAbort).isSome = true := by decide
 
-/-- …and it is not non-redundant: it checks an equality. -/
-example : ¬ StepLocal (fun st => ¬ FiresIEquality st) dt := by
-  unfold StepLocal FiresIEquality; decide
+/-- …and it is not non-redundant: it aborts a session. -/
+example : ¬ StepLocal (fun st => ¬ FiresAbort st) dt := by
+  unfold StepLocal FiresAbort; decide
 
-/-- **The elimination drops the check**, and keeps the other steps in order… -/
+/-- **The elimination drops the abort**, and keeps the other steps in order… -/
 example : (criteria.eliminate dt).map (·.lawfulRule) =
-    (registry.traceOf withoutCheck).map (·.lawfulRule) := by decide
+    (registry.traceOf withoutAbort).map (·.lawfulRule) := by decide
 
 example : (criteria.eliminate dt).length = 6 := by decide
 
@@ -372,8 +386,8 @@ example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = tr
 example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide
 
 /-- …and meet the criterion. -/
-example : StepLocal (fun st => ¬ FiresIEquality st) (criteria.eliminate dt) := by
-  unfold StepLocal FiresIEquality; decide
+example : StepLocal (fun st => ¬ FiresAbort st) (criteria.eliminate dt) := by
+  unfold StepLocal FiresAbort; decide
 
 /-- The same, from the elimination's specification. -/
 example : criteria.NonRedundant (criteria.eliminate dt) :=
@@ -386,91 +400,87 @@ section Declared
 
 local instance (priority := high) declared : HasRedundancyCriteria registry := ⟨criteria⟩
 
-/-- **A bridgeable lemma, refuted over the traces without equality checks**: the tactics cross the
+/-- **A bridgeable lemma, refuted over the traces without aborts**: the tactics cross the
 bridge for these criteria, whose elimination changes traces. -/
-theorem running_implies_fresh :
+theorem finish_implies_start :
     model.Holds (tamarinFormula
-      All I R n #i.
-      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j) := by
+      All n #i. Finish(n) @ #i ==> Ex #j. Start(n) @ #j) := by
   refute_enter
   have _hn : criteria.NonRedundant _ := hnonredundant
   certify_leaf
 
 /-- The same by `certify`, which crosses the same bridge and has its plan checked over the same
 traces. -/
-theorem running_implies_fresh_certify :
+theorem finish_implies_start_certify :
     model.Holds (tamarinFormula
-      All I R n #i.
-      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j) := by
+      All n #i. Finish(n) @ #i ==> Ex #j. Start(n) @ #j) := by
   certify
 
-/-- A hand-written statement over the traces without equality checks… -/
-theorem running_implies_fresh_nonRedundant :
+/-- A hand-written statement over the traces without aborts… -/
+theorem finish_implies_start_nonRedundant :
     ModuloTheory.HoldsNonRedundant registry
-      (tamarinFormula All I R n #i.
-        Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j) := by
+      (tamarinFormula All n #i. Finish(n) @ #i ==> Ex #j. Start(n) @ #j) := by
   refute_enter
   certify_leaf
 
 /-- …carried over every trace by the bridge, in term mode. -/
-example : (tamarinFormula All I R n #i.
-      Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j : TraceFormula S).Holds
-    registry :=
-  (criteria.holds_iff (by decide)).mpr running_implies_fresh_nonRedundant
+example : (tamarinFormula All n #i. Finish(n) @ #i ==> Ex #j. Start(n) @ #j :
+      TraceFormula S).Holds registry :=
+  (criteria.holds_iff (by decide)).mpr finish_implies_start_nonRedundant
 
 end Declared
 
 /-! ## A witness becomes a non-redundant witness -/
 
-/-- `∃ A #i. Reveal(A) @ #i`, as an exists-trace lemma states it. -/
-private def someReveal : TraceFormula S :=
-  .exM .msg ⟨0⟩ (.exT ⟨0⟩ (.action (.ProtoAction .Reveal [.metaVar ⟨0⟩]) ⟨0⟩))
+/-- `∃ n #i. Start(n) @ #i`, as an exists-trace lemma states it. -/
+private def someStart : TraceFormula S :=
+  .exM .msg ⟨0⟩ (.exT ⟨0⟩ (.action (.ProtoAction .Start [.metaVar ⟨0⟩]) ⟨0⟩))
 
-example : someReveal.bridgeableB = true := by decide
+example : someStart.bridgeableB = true := by decide
 
 private theorem dt_valid : registry.ValidTrace dt :=
   ⟨GRuleRegistry.replay_traces (by decide), GDetailedTrace.freshUnique_of_occ (by decide)⟩
 
-private theorem dt_reveals :
-    someReveal.evalT registry.theory dt (TraceFormula.dummyTV S) TraceFormula.dummyIV :=
-  ⟨A, trivial, 2, by simp only [TraceFormula.evalT, GDetailedTrace.actionAtIdx]; decide⟩
+private theorem dt_starts :
+    someStart.evalT registry.theory dt (TraceFormula.dummyTV S) TraceFormula.dummyIV :=
+  ⟨n₀, trivial, 1, by simp only [TraceFormula.evalT, GDetailedTrace.actionAtIdx]; decide⟩
 
 /-- **The witness, run through the elimination**, is a non-redundant witness. -/
-example : someReveal.SatNonRedundant registry criteria :=
-  let ⟨hv, hn, hφ⟩ := criteria.eliminate_witness (by decide) dt_valid dt_reveals
+example : someStart.SatNonRedundant registry criteria :=
+  let ⟨hv, hn, hφ⟩ := criteria.eliminate_witness (by decide) dt_valid dt_starts
   ⟨_, hv, hn, hφ⟩
 
 /-- The same through the bridge for witnesses. -/
-example : someReveal.SatNonRedundant registry criteria :=
-  (criteria.sat_iff (by decide)).mp ⟨dt, dt_valid.1, dt_valid.2, dt_reveals⟩
+example : someStart.SatNonRedundant registry criteria :=
+  (criteria.sat_iff (by decide)).mp ⟨dt, dt_valid.1, dt_valid.2, dt_starts⟩
 
 /-! ## The criterion's pattern closes a leaf -/
 
-/-- A leaf whose context has an equality check. -/
-def checkCtx : Ctx S :=
-  [.node ⟨0⟩ (Node.ofSubst (AttackerRules.iequality S) fun m => .metaVar m)]
+/-- A leaf whose context has an abort. -/
+def abortCtx : Ctx S :=
+  [.node ⟨0⟩ (Node.ofSubst abort fun m => .metaVar m)]
 
 /-- The search over every trace cannot close it… -/
-example : checkPlan registry checkCtx (.close .contra) = false := by decide
+example : checkPlan registry abortCtx (.close .contra) = false := by decide
 
-/-- …the search over the traces without equality checks can, by the criterion's pattern. -/
-example : checkPlanR registry criteria.checkerData checkCtx (.close .contra) = true := by
+/-- …the search over the traces without aborts can, by the criterion's pattern. -/
+example : checkPlanR registry criteria.checkerData abortCtx (.close .contra) = true := by
   decide
 
 example : criteria.patterns.map (·.name) = ["kuOffLayer", "kdUnadmittedRule",
     "kdUnadmittedPremise", "kdTwice", "kuCancels", "illegalCoerce", "kdSecondArgument", "kdFresh",
-    "impossibleChain", "iequality"] := rfl
+    "impossibleChain", "abort"] := rfl
 
 /-- The plan checker closes it by that pattern, the reflected closer the leaf's hint names. -/
-example : checkLeafPlan registry criteria.checkerData checkCtx (.leaf (.closer (.pattern 9) [0])) =
+example : checkLeafPlan registry criteria.checkerData abortCtx (.leaf (.closer (.pattern 9) [0])) =
     some [] := by
   decide
 
-/-- So no trace without equality checks realizes the context. -/
-theorem checkCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
-    (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt checkCtx :=
+/-- So no trace without aborts realizes the context. -/
+theorem abortCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
+    (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt abortCtx :=
   checkLeafPlan_sound registry criteria hv hn
-    (.leaf (.closer (.pattern 9) [0])) checkCtx [] (by decide) (by simp)
+    (.leaf (.closer (.pattern 9) [0])) abortCtx [] (by decide) (by simp)
 
 /-! ## Which proofs go through the bridge -/
 
@@ -489,26 +499,26 @@ private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
   go thm {}
 
 run_meta do
-  let consts ← proofConstants ``running_implies_fresh
+  let consts ← proofConstants ``finish_implies_start
   for c in [``Tamalean.Core.TextbookAttacker.holds_iff,
       ``Tamalean.Core.RedundancyCriteria.holds_iff,
       ``criteria, ``checkLeafPlan_sound_graph] do
-    unless consts.contains c do throwError "the proof of running_implies_fresh does not mention {c}"
-  let consts ← proofConstants ``running_implies_fresh_certify
+    unless consts.contains c do throwError "the proof of finish_implies_start does not mention {c}"
+  let consts ← proofConstants ``finish_implies_start_certify
   for c in [``Tamalean.Core.TextbookAttacker.holds_iff,
       ``Tamalean.Core.RedundancyCriteria.holds_iff,
       ``declared, ``checkLeafPlan_sound_graph] do
     unless consts.contains c do
-      throwError "the proof of running_implies_fresh_certify does not mention {c}"
+      throwError "the proof of finish_implies_start_certify does not mention {c}"
 
 -- Lean's axioms only.
 run_meta do
-  for thm in [``running_implies_fresh, ``running_implies_fresh_certify,
-      ``running_implies_fresh_nonRedundant, ``dt_valid, ``dt_reveals, ``checkCtx_not_realized] do
+  for thm in [``finish_implies_start, ``finish_implies_start_certify,
+      ``finish_implies_start_nonRedundant, ``dt_valid, ``dt_starts, ``abortCtx_not_realized] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
 
-#print axioms running_implies_fresh
+#print axioms finish_implies_start
 
-end Tamalean.Test.Redundancy.NoIEquality
+end Tamalean.Test.Redundancy.NoAbort

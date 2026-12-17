@@ -49,7 +49,7 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-! ## The kinds of rule -/
 
-/-- **A rule of a split registry is of one of four kinds**: one of the seven fixed attacker rules,
+/-- **A rule of a split registry is of one of four kinds**: one of the six fixed attacker rules,
 a construction rule (`AttackerRules.kuApplyRule`), a rule that concludes one `KD` and logs nothing
 under no side condition (a deconstruction rule of the attacker: of an equation, of a theory symbol
 or of a union), or a protocol rule. -/
@@ -57,7 +57,7 @@ theorem rule_kinds (hs : ProtocolSplit registry axioms ps thys unions)
     {lr : GLawfulProtocolRule Sig} (hmem : lr ∈ registry.rules) :
     (lr = TextbookAttacker.fr Sig ∨ lr = AttackerRules.coerce Sig ∨ lr = AttackerRules.pub Sig ∨
       lr = AttackerRules.genFresh Sig ∨ lr = AttackerRules.isend Sig ∨
-      lr = AttackerRules.irecv Sig ∨ lr = AttackerRules.iequality Sig) ∨
+      lr = AttackerRules.irecv Sig) ∨
     (∃ f, lr.rule = AttackerRules.kuApplyRule Sig f) ∨
     (lr.rule.actions = [] ∧ lr.rule.sideConditions = [] ∧
       ∃ q, lr.rule.conclusions = [.KD q]) ∨
@@ -80,8 +80,8 @@ theorem rule_kinds (hs : ProtocolSplit registry axioms ps thys unions)
 theorem all_rules (hs : ProtocolSplit registry axioms ps thys unions)
     {p : GLawfulProtocolRule Sig → Bool}
     (hbase : ∀ lr ∈ [TextbookAttacker.fr Sig, AttackerRules.coerce Sig, AttackerRules.pub Sig,
-      AttackerRules.genFresh Sig, AttackerRules.isend Sig, AttackerRules.irecv Sig,
-      AttackerRules.iequality Sig], p lr = true)
+      AttackerRules.genFresh Sig, AttackerRules.isend Sig, AttackerRules.irecv Sig],
+      p lr = true)
     (hku : ∀ lr f, lr.rule = AttackerRules.kuApplyRule Sig f → p lr = true)
     (hkd : ∀ lr q, lr.rule.actions = [] → lr.rule.sideConditions = [] →
       lr.rule.conclusions = [.KD q] → p lr = true)
@@ -151,7 +151,7 @@ theorem sidesOnVariablesB (hs : ProtocolSplit registry axioms ps thys unions) :
     registry.sidesOnVariablesB = true :=
   hs.all_rules
     (by simp [TextbookAttacker.fr, AttackerRules.coerce, AttackerRules.pub, AttackerRules.genFresh,
-      AttackerRules.isend, AttackerRules.irecv, AttackerRules.iequality, GTermPattern.x,
+      AttackerRules.isend, AttackerRules.irecv, GTermPattern.x,
       GTermCondition.onVariable])
     (fun lr f hf => by simp [hf, AttackerRules.kuApplyRule])
     (fun lr q _ hsc _ => by simp [hsc])
@@ -200,7 +200,7 @@ theorem kuLoggedB (hs : ProtocolSplit registry axioms ps thys unions) :
     registry.kuLoggedB = true :=
   hs.all_rules
     (by simp [TextbookAttacker.fr, AttackerRules.coerce, AttackerRules.pub, AttackerRules.genFresh,
-      AttackerRules.isend, AttackerRules.irecv, AttackerRules.iequality])
+      AttackerRules.isend, AttackerRules.irecv])
     (fun lr f hf => by simp [hf, AttackerRules.kuApplyRule])
     (fun lr q _ _ hc => by simp [hc])
     (fun lr hp => hs.conclusions_all hp (fun _ => rfl) (fun _ _ => rfl))
@@ -211,7 +211,7 @@ theorem kuConcludedB (hs : ProtocolSplit registry axioms ps thys unions) :
     registry.kuConcludedB = true :=
   hs.all_rules
     (by simp [TextbookAttacker.fr, AttackerRules.coerce, AttackerRules.pub, AttackerRules.genFresh,
-      AttackerRules.isend, AttackerRules.irecv, AttackerRules.iequality])
+      AttackerRules.isend, AttackerRules.irecv])
     (fun lr f hf => by simp [hf, AttackerRules.kuApplyRule])
     (fun lr q ha _ _ => by simp [ha])
     (fun lr hp => hs.actions_all hp (fun _ _ => rfl))
@@ -222,7 +222,7 @@ theorem inOnlyFromSendB (hs : ProtocolSplit registry axioms ps thys unions) :
     registry.inOnlyFromSendB = true :=
   hs.all_rules
     (by simp [TextbookAttacker.fr, AttackerRules.coerce, AttackerRules.pub, AttackerRules.genFresh,
-      AttackerRules.isend, AttackerRules.irecv, AttackerRules.iequality])
+      AttackerRules.isend, AttackerRules.irecv])
     (fun lr f hf => by simp [hf, AttackerRules.kuApplyRule])
     (fun lr q _ _ hc => by simp [hc])
     (fun lr hp => hs.conclusions_all hp (fun _ => rfl) (fun _ _ => rfl))
@@ -233,7 +233,7 @@ theorem frOnlyFromFrB (hs : ProtocolSplit registry axioms ps thys unions) :
     registry.frOnlyFromFrB = true :=
   hs.all_rules
     (by simp [TextbookAttacker.fr, AttackerRules.coerce, AttackerRules.pub, AttackerRules.genFresh,
-      AttackerRules.isend, AttackerRules.irecv, AttackerRules.iequality])
+      AttackerRules.isend, AttackerRules.irecv])
     (fun lr f hf => by simp [hf, AttackerRules.kuApplyRule])
     (fun lr q _ _ hc => by simp [hc])
     (fun lr hp => hs.conclusions_all hp (fun _ => rfl) (fun _ _ => rfl))
@@ -244,8 +244,7 @@ theorem frFromFreshB (hs : ProtocolSplit registry axioms ps thys unions) :
     registry.frFromFreshB = true :=
   hs.all_rules
     (by simp [TextbookAttacker.fr, AttackerRules.coerce, AttackerRules.pub, AttackerRules.genFresh,
-      AttackerRules.isend, AttackerRules.irecv, AttackerRules.iequality,
-      GProtocolRule.isFrShapeB])
+      AttackerRules.isend, AttackerRules.irecv, GProtocolRule.isFrShapeB])
     (fun lr f hf => by simp [hf, AttackerRules.kuApplyRule])
     (fun lr q ha _ hc => by simp [ha, hc])
     (fun lr hp => by
@@ -259,7 +258,7 @@ theorem attackerActionsAloneB (hs : ProtocolSplit registry axioms ps thys unions
     registry.attackerActionsAloneB = true :=
   hs.all_rules
     (by simp [TextbookAttacker.fr, AttackerRules.coerce, AttackerRules.pub, AttackerRules.genFresh,
-      AttackerRules.isend, AttackerRules.irecv, AttackerRules.iequality])
+      AttackerRules.isend, AttackerRules.irecv])
     (fun lr f hf => by simp [hf, AttackerRules.kuApplyRule])
     (fun lr q ha _ _ => by simp [ha])
     (fun lr hp => hs.actions_all hp (fun _ _ => rfl))
@@ -270,7 +269,7 @@ theorem kuLogDerivesB (hs : ProtocolSplit registry axioms ps thys unions) :
     registry.kuLogDerivesB = true :=
   hs.all_rules
     (by simp [TextbookAttacker.fr, AttackerRules.coerce, AttackerRules.pub, AttackerRules.genFresh,
-      AttackerRules.isend, AttackerRules.irecv, AttackerRules.iequality, GAction.isKU])
+      AttackerRules.isend, AttackerRules.irecv, GAction.isKU])
     (fun lr f hf => by simp [hf, AttackerRules.kuApplyRule, GAction.isKU])
     (fun lr q ha _ _ => by simp [ha])
     (fun lr hp => hs.actions_all hp (fun _ _ => rfl))
@@ -281,7 +280,7 @@ theorem kdDerivesB (hs : ProtocolSplit registry axioms ps thys unions) :
     registry.kdDerivesB = true :=
   hs.all_rules
     (by simp [TextbookAttacker.fr, AttackerRules.coerce, AttackerRules.pub, AttackerRules.genFresh,
-      AttackerRules.isend, AttackerRules.irecv, AttackerRules.iequality, GFact.isKD])
+      AttackerRules.isend, AttackerRules.irecv, GFact.isKD])
     (fun lr f hf => by simp [hf, AttackerRules.kuApplyRule, GFact.isKD])
     (fun lr q ha _ hc => by simp [ha, hc, GFact.isKD])
     (fun lr hp => hs.conclusions_all hp (fun _ => rfl) (fun _ _ => rfl))

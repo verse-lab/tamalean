@@ -110,7 +110,7 @@ example (dt : GDetailedTrace S) :
 
 /-- The requirements, decided once by the kernel when the model was read: the default attacker
 with `coerce`, the union deconstruction and the construction rule at the union, the carrier's law
-for the union, and the check that only `coerce`, `iequality` and the union deconstruction read
+for the union, and the check that only `coerce` and the union deconstruction read
 `KD` of a union. -/
 example : UnionElements.Requirements registry [registryPairingHead] Fun.mun :=
   registryUnionElements

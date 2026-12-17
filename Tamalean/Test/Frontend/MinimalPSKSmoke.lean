@@ -70,7 +70,7 @@ example : (GAction.ProtoAction .Finish [] : GAction protocolSig).toString = "Fin
 declared constructors, destruction steps derived from the `equations:`) followed by the
 protocol's own steps, in source order. -/
 example : registry.names =
-    ["fr", "coerce", "pub", "gen_fresh", "isend", "irecv", "iequality",
+    ["fr", "coerce", "pub", "gen_fresh", "isend", "irecv",
      "ku_h", "ku_senc", "ku_pair", "kd_fst", "kd_snd", "kd_sdec",
      "registerPsk", "revealPsk", "initA", "initB", "i1Send", "r1Receive",
      "b2Send", "a2Receive"] := rfl
@@ -84,8 +84,7 @@ deconstruction existed, so every stored plan over this registry reads the same r
 example : registry.rules =
     [TextbookAttacker.fr protocolSig, AttackerRules.coerce protocolSig,
      AttackerRules.pub protocolSig, AttackerRules.genFresh protocolSig,
-     AttackerRules.isend protocolSig, AttackerRules.irecv protocolSig,
-     AttackerRules.iequality protocolSig]
+     AttackerRules.isend protocolSig, AttackerRules.irecv protocolSig]
       ++ AttackerRules.kuApplyRules protocolSig
       ++ AttackerRules.kdApplyRules protocolSig axioms ++ protocolRules := rfl
 

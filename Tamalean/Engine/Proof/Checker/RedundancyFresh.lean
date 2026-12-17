@@ -23,7 +23,7 @@ concludes `KD t` for a term `t` without a fresh name.
     names (`constructKU`: `pub` for the constants, `ku_f` for the applications, the
     transparent constructors' among them), whose last step logs the replaced `KU t`;
   - every other step that reads or concludes `KD` of a term without fresh names is removed:
-    `irecv` of such a message, `iequality` on one, and every destruction step with such a
+    `irecv` of such a message, and every destruction step with such a
     `KD` premise, whose conclusion, a subterm of it, has no fresh name either (the
     closure).
   The steps removed conclude only deconstruction knowledge without fresh names, which no

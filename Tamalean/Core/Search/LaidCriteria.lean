@@ -46,7 +46,7 @@ laws wherever it holds there (`SolvedLaid.deconstructionFirst_of_names`, `LaidDe
 That the trace replays and generates each fresh name once reads none of them
 (`OpenReachable.nonRedundantB_eq_false`).  Of the model's rules they read what normal deduction's
 requirements, part of the scope's criteria, say (`NormalDeduction.Requirements`): its registry is
-split, and the rules that read `KD` are `coerce`, the equality check, the destructions and the
+split, and the rules that read `KD` are `coerce`, the destructions and the
 deconstruction rules of the theory's symbols (`kd_alone_of_requirements`, `kd_reader_of_termFacts`);
 with the construction's facts the theory has no symbol.
 
@@ -444,7 +444,7 @@ theorem kd_alone_of_requirements (hND : NormalDeduction.Requirements registry)
   have hq' : lr.rule.conclusions = [.KD q] := hq
   exact ⟨hact, by rw [hq']; rfl⟩
 
-/-- **A rule that reads `KD` is `coerce`, the equality check, or a destruction that concludes its
+/-- **A rule that reads `KD` is `coerce` or a destruction that concludes its
 own `KD` premise or whose `KD` premise is an application**, in a registry with normal deduction's
 requirements, over a carrier with the construction's facts: such a rule is one of these or a
 deconstruction rule of a symbol of the theory (`NormalDeduction.Requirements.reader`), and the
@@ -456,13 +456,12 @@ theorem kd_reader_of_termFacts (hT : TermFacts registry)
     (hND : NormalDeduction.Requirements registry)
     {lr : GLawfulProtocolRule Sig} (hmem : lr ∈ registry.rules)
     (hrd : DeconstructionFirst.readsKD lr.rule = true) :
-    lr = AttackerRules.coerce Sig ∨ lr = AttackerRules.iequality Sig ∨
+    lr = AttackerRules.coerce Sig ∨
       ∃ c keys ρ, DeconstructionFirst.destruction? lr.rule = some (c, keys, ρ) ∧
         (c = ρ ∨ ∃ g cs, c = .func g cs) := by
-  rcases hND.reader hmem hrd with h | h | ⟨c, keys, ρ, hd, hc⟩
+  rcases hND.reader hmem hrd with h | ⟨c, keys, ρ, hd, hc⟩
   · exact .inl h
-  · exact .inr (.inl h)
-  · refine .inr (.inr ⟨c, keys, ρ, hd, ?_⟩)
+  · refine .inr ⟨c, keys, ρ, hd, ?_⟩
     rcases hc with hc | hc | hc
     · exact .inl hc
     · exfalso
@@ -1344,11 +1343,10 @@ theorem eval_subst_func {σ : TermMetaId → Sig.GTermPattern} {tv : Sig.TermVal
 observes the `KU` of the name at a slot laid out at a position whose step is no `coerce`, no node
 reads the `KD`: the node is a `coerce`, whose `KU` the merges put in the class of that slot
 (`SolvedPre.classRep_eq_of_ku`), or a destruction that concludes its own `KD` premise, which logs
-nothing, so an edge leaves it (`Followed`) into a later node's `KD` premise; the equality check
-concludes nothing, so no edge leaves it.  These are the readers of a `KD` of a name that normal
-deduction's requirements leave over a carrier with the construction's facts
-(`kd_reader_of_termFacts`): a destruction whose `KD` premise is an application reads an
-application.  By induction on the distance to the end of the trace. -/
+nothing, so an edge leaves it (`Followed`) into a later node's `KD` premise.  These are the
+readers of a `KD` of a name that normal deduction's requirements leave over a carrier with the
+construction's facts (`kd_reader_of_termFacts`): a destruction whose `KD` premise is an
+application reads an application.  By induction on the distance to the end of the trace. -/
 theorem SolvedLaid.forward (h : SolvedLaid registry X cert) (hT : TermFacts registry)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
@@ -1380,8 +1378,7 @@ theorem SolvedLaid.forward (h : SolvedLaid registry X cert) (hT : TermFacts regi
       subst hP₀e
       have hreads : DeconstructionFirst.readsKD n₂.rule.rule = true :=
         List.any_eq_true.mpr ⟨_, List.mem_of_getElem? hP₀, rfl⟩
-      rcases kd_reader_of_termFacts hT hND hmem hreads with hrc | hrq |
-          ⟨c, keys, ρ, hdes, hcρ⟩
+      rcases kd_reader_of_termFacts hT hND hmem hreads with hrc | ⟨c, keys, ρ, hdes, hcρ⟩
       · -- a `coerce`: its `KU` is in the class of the slot, whose step is no `coerce`
         have hw₀ : w₀ = GTermPattern.x := by
           rw [hrc] at hP₀
@@ -1412,10 +1409,6 @@ theorem SolvedLaid.forward (h : SolvedLaid registry X cert) (hT : TermFacts regi
         | _ =>
             simp [GAction.subst, GActionPattern.evalT, GAction.eval,
               registry.theory.normAction_eq, GAction.mapTerms] at hev
-      · -- the equality check concludes nothing, so no edge leaves it
-        obtain ⟨k, d', l', he⟩ := edge_of_followed hfo hun hn₂ (by rw [hrq]; rfl) hreads
-        have := h.edge_conclusion_isSome hu he hst₂
-        simp [conclusionsOf, hrq, AttackerRules.iequality] at this
       · -- a destruction of a carrier that is no application concludes the `KD`, and an edge
         -- leaves it
         obtain ⟨hact, hconc, hkd⟩ := VariableWalk.destruction?_spec hdes

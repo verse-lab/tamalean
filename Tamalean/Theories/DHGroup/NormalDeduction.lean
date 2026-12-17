@@ -34,7 +34,7 @@ The requirements, and how each is decided for a model:
 * `factors`: the multiplication restriction on every rule (`multRestrictedB`, the kernel) and
   the carrier's accessible-factor law (`FactorCarrier.withDestructors`);
 * `symbols`: the theory symbols are the five of the DH group, with their arities (the kernel);
-* `readers`: every rule that reads `KD` is `coerce`, the equality check, a deconstruction rule
+* `readers`: every rule that reads `KD` is `coerce`, a deconstruction rule
   of a theory symbol, or a destruction whose walk down its carrier is closed
   (`NormalDeduction.walkOk`, the kernel): the symbols on the way to the conclusion's term are
   argument-wise, and the registry has the deconstruction rule of every level.  The rules the

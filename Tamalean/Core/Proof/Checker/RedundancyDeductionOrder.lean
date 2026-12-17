@@ -33,7 +33,7 @@ has, generic in what the theory supplies (`OrderClosure`):
 * **the answer of a step** (`answerWith`), appended without what would be derived twice:
   - nothing for a step that logs only `KU` and whose `KU` conclusions the run has as `KU`, its
     `KD` conclusions as `KU` or `KD` (`skippableKU`): this drops `KD t` after `KU t`, and the
-    `coerce` and the equality check that read it;
+    `coerce` that reads it;
   - the theory's block (`OrderClosure`) for a deconstruction at a theory symbol whose `KD`
     premise the run has only as `KU`, or where a deconstruction at that symbol of the run
     concluded it (`kdBySingle`), which only a theory whose blocks deconstruct (`singles`, xor's)
@@ -1375,9 +1375,8 @@ theorem answer_spec {fresh : Bool} (hF : fresh = true → FreshFacts registry hr
             have hlab : ∀ a ∈ st.label, a.isKU = true := by
               intro a ha'; rw [GStep.label, hact] at ha'; simp at ha'
             rcases hr.reader hmem (readsKD_of_mem hcprem) with
-              hco | hie | ⟨c', keys', ρ', hd', hwalk⟩
+              hco | ⟨c', keys', ρ', hd', hwalk⟩
             · rw [hco] at hd; simp [destruction?, AttackerRules.coerce] at hd
-            · rw [hie] at hd; simp [destruction?, AttackerRules.iequality] at hd
             · rw [hd] at hd'
               obtain ⟨rfl, rfl, rfl⟩ : c = c' ∧ keys = keys' ∧ ρ = ρ' := by simpa using hd'
               rcases hwalk with rfl | hdec | hwalk
@@ -1463,16 +1462,12 @@ theorem answer_spec {fresh : Bool} (hF : fresh = true → FreshFacts registry hr
       | none =>
           -- any other step: the step itself; a `KD` it reads is a `coerce`'s, which the run has
           refine keepSt hns hfr (fun u hu => ?_) hkdFirst (fun h => absurd h (notSingle htd))
-          rcases hr.reader hmem (readsKD_of_mem hu) with hco | hie | ⟨c, keys, ρ, hd', -⟩
+          rcases hr.reader hmem (readsKD_of_mem hu) with hco | ⟨c, keys, ρ, hd', -⟩
           · rw [coerce_mem_premise_iff hco, GFact.KD.injEq] at hu
             subst hu
             rcases ha.2.2 _ (hst.persistent_premise (coerce_mem_premise hco) rfl) with h | h
             · exact h
             · exact absurd h (hkuNew _ (by rw [coerce_mem_conclusion hco]))
-          · exfalso
-            refine hskip ((skippableKU_iff hth).mpr ⟨fun a ha' => ?_, fun f hf => ?_⟩)
-            · rw [GStep.label, hie] at ha'; simp [AttackerRules.iequality] at ha'
-            · rw [GStep.conclusion, hie] at hf; simp [AttackerRules.iequality] at hf
           · rw [hd] at hd'; cases hd'
 
 end Answer

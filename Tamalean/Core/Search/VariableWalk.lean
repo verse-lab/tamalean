@@ -1184,7 +1184,7 @@ edge into it, or a chain into it waits at a variable (`chain_ends`, `false_of_wa
 into it comes from a node that concludes the `KD` of the variable modulo the theory, before which
 the walk logs the variable's `KU` (`false_of_recorded`).  Where a node at that slot reads the `KD`
 of the variable, the argument goes on there, at an earlier class.  What reads the `KD` (a
-`coerce`, the equality check, a destruction, a theory's deconstruction) does not matter. -/
+`coerce`, a destruction, a theory's deconstruction) does not matter. -/
 theorem false_of_kdPremise : ∀ (n : Nat) {p : TimeMetaId} {N : Checker.Node Sig} {l : Nat}
     {w : Sig.GTermPattern} {m : TermMetaId}, pos X (rep X p) < n →
     (∀ m' ∈ goalVars registry D X, ∀ q, pos X (rep X q) < pos X (rep X p) →

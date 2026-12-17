@@ -13,7 +13,7 @@ function symbol, destructors included, with terms taken modulo the model's equat
 Tamarin's, with deliberate differences: the attacker's `fr` logs a built-in `Fresh` action, and
 freshness is stated on it
 ([§3.1](#31-deliberate-differences-from-tamarin-fr-logs-an-action-freshness-is-stated-on-it));
-every model has the equality check `iequality`; and time points range over the natural numbers.
+and time points range over the natural numbers.
 The `.spthy` reader states no lemma that mentions `KU` or `KD` against the textbook attacker: the
 command names the layer of each, the non-redundant traces (`restating_non_redundant [l]`) or every
 trace of the registry's attacker (`restating [l]`), and a lemma it does not name is an error
@@ -434,7 +434,7 @@ Limits of the tables:
 
 **The attacker's rules** (`Tamalean/Engine/Syntax/Attacker.lean`) are `fr` (§3.1), `pub`,
 `gen_fresh` (the attacker's own fresh values), `irecv` and `isend` (the network), `coerce` (`KD` to
-`KU`), the equality check `iequality` (it concludes and logs nothing), a construction rule per
+`KU`), a construction rule per
 constructor (`AttackerRules.kuApplyRules`), and, from the model's equations, destructor rules
 (`AttackerRules.kdApplyRules`), Tamarin's theory-deconstruction rules (`d_exp`, `d_xor`) for the
 symbols of Diffie-Hellman and xor (`AttackerRules.kdTheoryRule`), and the union deconstruction for
@@ -461,7 +461,7 @@ remain, which do not change those messages or actions either:
 `c_union: [KU(x), KU(y)] --[KU(x ++ y)]-> [KU(x ++ y)]`. Tamalean has the same two (`d_mun` and the
 construction rule `ku_mun`) and, as Tamarin, no theory-deconstruction rule at the union. So a
 multiset model's attacker rules are Tamarin's, rule for rule, up to the differences of every model:
-no construction rule for a destructor (below), `fr`'s action (§3.1), and `iequality`
+no construction rule for a destructor (below) and `fr`'s action (§3.1)
 (`Tamalean/Test/Attacker/UnionGap.lean` pins the list). Tamarin's solver does not apply `c_union`
 in trace mode: it reads the `KU` of a union as the `KU` of its elements, added at earlier nodes.
 Tamalean states this as the redundancy criterion *union elements* (§8): on non-redundant traces
@@ -1832,7 +1832,7 @@ induction (CSF'12 extended version, Lemma 1; CSF'18, Theorem 1).
 
 - *Diffie-Hellman* (`Theories/DHGroup/NormalDeduction.lean`): requirements
   (`DHGroup.DeductionRequirements`) are normal construction's, the multiplication restriction, the
-  five DH symbols, and every rule that reads `KD` is `coerce`, the equality check, a theory
+  five DH symbols, and every rule that reads `KD` is `coerce`, a theory
   deconstruction, or a destruction whose walk down its carrier is closed. The restriction is
   needed: after `Out(~a*~b)` and `Out(~b)` the attacker learns `~a` only by deconstructing the
   product (`Tamalean/Test/Redundancy/NormalDeduction.lean`).
@@ -1872,7 +1872,7 @@ of each flattened argument earlier (`Tamalean/Test/Spthy/spthy/union_elements.sp
 (`ElementsFirst`): a step that logs `KU` of a union comes after steps that log the `KU` of each
 element; like Tamarin, it allows a `coerce` of a union whose elements are known. Requirements
 (`UnionElements.Requirements`): pairing's, a binary union constructor with its deconstruction and
-construction rules, only `coerce`, `iequality` and the union deconstruction read `KD` of a union,
+construction rules, only `coerce` and the union deconstruction read `KD` of a union,
 and the carrier law `GTheory.UnionCarrier`. No forbidden pattern; its evidence splits a union.
 **One element out** (`RedundancyOneElementOut.lean`, `OneElementOut`) is Tamarin's chain step at a
 union (`mkDUnionRule`): every union deconstruction concludes an element, never a union.
@@ -1907,8 +1907,8 @@ a theorem over the traces it keeps holds on more traces. It asks what the checke
 `exploitUniqueMsgOrder` and `illegalCoerce`).
 
 - *Without an equational builtin*: requirements `DeconstructionFirst.okB` (fresh names from `fr`,
-  the merges', only the usual attacker rules conclude `KU`, and every rule reading `KD` is the
-  equality check, `coerce`, or a destruction whose walk down its equation is closed and
+  the merges', only the usual attacker rules conclude `KU`, and every rule reading `KD` is
+  `coerce` or a destruction whose walk down its equation is closed and
   argument-wise) and `GTheory.KeepsArgwiseRoots`.
 - *Under Diffie-Hellman or xor* (`RedundancyDeductionOrder.lean`): one criterion with fresh names
   (`DeductionOrder.freshStep`); requirements (`DeductionOrder.FreshRequirements`): normal
@@ -1925,7 +1925,7 @@ argument of the construction that built the union); and Tamarin's chain conditio
 **A model's own criteria.** A model may add criteria (`RedundancyCriteria.extend` with a
 `RedundancyStep`), proving only trace-level facts: the elimination keeps the trace valid,
 establishes the criterion, keeps the earlier ones and the labels that are not `KU` actions
-(generic lemmas in `TraceSurgery.lean`; example `Tamalean/Test/Redundancy/NoIEquality.lean`). **The
+(generic lemmas in `TraceSurgery.lean`; example `Tamalean/Test/Redundancy/NoAbort.lean`). **The
 soundness of a lemma over every trace never depends on the criteria**; they only affect search.
 
 **Patterns and evidence in the checker.** The checker over non-redundant traces (`checkPlanR`)

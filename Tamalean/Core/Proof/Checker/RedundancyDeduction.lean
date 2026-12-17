@@ -1011,14 +1011,13 @@ theorem walkOk_succ {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     · cases h
   · cases h
 
-/-- **What the criterion needs of a rule that reads `KD`**: it is `coerce`, the equality check,
+/-- **What the criterion needs of a rule that reads `KD`**: it is `coerce`,
 a destruction that concludes its own `KD` premise (which the criterion's elimination keeps where
 the run has the premise as `KD`, and skips where it has it as `KU`: the conclusion is then known),
 a deconstruction rule of a theory symbol, or a destruction whose walk is closed. -/
 def readerOkB (registry : GRuleRegistry Sig) [RegistryCarrier registry] (inT : Sig.FunSym → Bool)
     (lr : GLawfulProtocolRule Sig) : Bool :=
   !readsKD lr.rule || decide (lr = AttackerRules.coerce Sig) ||
-    decide (lr = AttackerRules.iequality Sig) ||
     match destruction? lr.rule with
     | some (c, keys, ρ) =>
         decide (c = ρ) || (theoryDeconstruction? inT lr.rule).isSome ||
@@ -1078,7 +1077,7 @@ def PatternTests.none (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 * the theory's tests (`deduction`), whose symbols are normal construction's;
 * normal construction's requirements for those symbols (`split`, `ok`, `layer`, `roots`:
   `NormalConstruction.Requirements`, as `normal`);
-* every rule that reads `KD` is `coerce`, the equality check, a deconstruction rule of a theory
+* every rule that reads `KD` is `coerce`, a deconstruction rule of a theory
   symbol or a destruction whose walk is closed (`readers`, `walkOk`, decided by the kernel);
 * a symbol whose deconstruction does not follow itself is a theory symbol with an argument
   (`single`, decided by the kernel);
@@ -1140,22 +1139,21 @@ theorem single_spec {g : Sig.FunSym} (hg : g ∈ hr.deduction.single) :
     hr.deduction.inT g = true ∧ 0 < Sig.funArity g := by
   simpa using List.all_eq_true.mp hr.single g hg
 
-/-- **A rule that reads `KD`** is `coerce`, the equality check, a destruction that concludes its
+/-- **A rule that reads `KD`** is `coerce`, a destruction that concludes its
 own `KD` premise, a deconstruction rule of a theory symbol, or a destruction whose walk is
 closed. -/
 theorem reader {lr : GLawfulProtocolRule Sig} (hmem : lr ∈ registry.rules)
     (hrd : readsKD lr.rule = true) :
-    lr = AttackerRules.coerce Sig ∨ lr = AttackerRules.iequality Sig ∨
+    lr = AttackerRules.coerce Sig ∨
       ∃ c keys ρ, destruction? lr.rule = some (c, keys, ρ) ∧
         (c = ρ ∨ (theoryDeconstruction? hr.deduction.inT lr.rule).isSome = true ∨
           walkOk registry hr.deduction.inT ρ walkFuel c keys = true) := by
   have h := List.all_eq_true.mp hr.readers lr hmem
   simp only [readerOkB, Bool.or_eq_true, Bool.not_eq_true', decide_eq_true_eq] at h
-  rcases h with ((h | h) | h) | h
+  rcases h with (h | h) | h
   · rw [h] at hrd; cases hrd
   · exact .inl h
-  · exact .inr (.inl h)
-  · refine .inr (.inr ?_)
+  · refine .inr ?_
     split at h
     · rename_i c keys ρ hd
       exact ⟨c, keys, ρ, hd, by simpa [or_assoc] using h⟩

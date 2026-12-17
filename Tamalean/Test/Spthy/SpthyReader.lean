@@ -64,7 +64,7 @@ example : protocolSig.funSymbols.map protocolSig.funName =
 
 /-- Two ground equations, in the one layer of the model's equations. -/
 example : groundRules.rules.map (·.head) = [.verify, .revealVerify] := rfl
-example : registry.names.drop 22 = ["Register", "Send", "Receive"] := rfl
+example : registry.names.drop 21 = ["Register", "Send", "Receive"] := rfl
 
 /-- `Send`'s `let` block is inlined: `c = aenc(senc(m, ~k), pk(ltkB))` with `m = <'msg', ~n>`. -/
 example : SendRule.conclusions =
@@ -222,9 +222,9 @@ example : protocolSig.funSymbols.map protocolSig.funName =
 
 /-- The protocol rules are `minimal.spthy`'s, rule by rule: same premises, actions,
 conclusions and side conditions. -/
-example : (registry.rules.drop 13).map (fun r => (toString r.rule,
+example : (registry.rules.drop 12).map (fun r => (toString r.rule,
       r.rule.sideConditions.map toString)) =
-    (Tamalean.Test.Spthy.MinimalExample.registry.rules.drop 13).map (fun r =>
+    (Tamalean.Test.Spthy.MinimalExample.registry.rules.drop 12).map (fun r =>
       (toString r.rule, r.rule.sideConditions.map toString)) := by decide +kernel
 
 /-- The printed formulas (Unicode, fully parenthesized) read to the same statements. -/

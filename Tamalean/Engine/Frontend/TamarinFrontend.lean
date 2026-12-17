@@ -1509,7 +1509,7 @@ Returns whether the model has criteria.
 * **Over multiset union, the one exception**: one element out and union elements
   (`{registry}UnionElements`, from `union?`), Tamarin's chain step at a union and its condition on
   the `KU` of a union, on pairing and the merges (`Builtin.unionCriteria`; the requirements include
-  the check that only `coerce`, `iequality` and the union deconstruction read `KD` of a union, and
+  the check that only `coerce` and the union deconstruction read `KD` of a union, and
   the construction rule at the union), with fresh names on top where the model passes their
   requirements
   with the check reading the union element by element (`{registry}FreshNames`,

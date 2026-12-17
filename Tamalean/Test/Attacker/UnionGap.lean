@@ -98,11 +98,10 @@ example : registry.rules =
 construction rules `c_pair`, `coerce`, `pub`, `fresh` and `c_union` are `ku_pair`, `coerce`,
 `pub`, `gen_fresh` and `ku_mun`, and its deconstruction rules `d_0_fst`, `d_0_snd` and `d_union`
 are `kd_fst`, `kd_snd` and `d_mun`.  Tamalean's attacker has no construction rule for a
-destructor (Tamarin's `c_fst`, `c_snd`).  The other four are not in Tamarin's message theory:
-its fresh rule and its two network rules, and the equality check, which Tamarin has in its
-equivalence mode only and which concludes and logs nothing. -/
+destructor (Tamarin's `c_fst`, `c_snd`).  The other three are not in Tamarin's message theory:
+its fresh rule and its two network rules. -/
 example : (registry.rules.filter (·.role == .attacker)).map (·.name) =
-    ["fr", "coerce", "pub", "gen_fresh", "isend", "irecv", "iequality",
+    ["fr", "coerce", "pub", "gen_fresh", "isend", "irecv",
      "ku_mun", "ku_pair", "kd_fst", "kd_snd", "d_mun"] := by decide
 
 /-- **The attacker's rules, rule for rule.**  Tamarin's message theory for the file
@@ -126,7 +125,6 @@ example : (registry.rules.filter (·.role == .attacker)).map (toString ·.rule) 
      "gen_fresh: [Fr(?0)] --[KU(?0)]-> [KU(?0)]",
      "isend: [KU(?0)] --[K(?0)]-> [In(?0)]",
      "irecv: [Out(?0)] --[]-> [KD(?0)]",
-     "iequality: [KU(?0), KD(?0)] --[]-> []",
      "ku_mun: [KU(?0), KU(?1)] --[KU(mun(?0, ?1))]-> [KU(mun(?0, ?1))]",
      "ku_pair: [KU(?0), KU(?1)] --[KU(pair(?0, ?1))]-> [KU(pair(?0, ?1))]",
      "kd_fst: [KD(pair(?0, ?1))] --[]-> [KD(?0)]",
@@ -136,7 +134,7 @@ example : (registry.rules.filter (·.role == .attacker)).map (toString ·.rule) 
 example : (registry.rules.filter (·.role == .attacker)).map
       (fun r => (r.name, r.rule.sideConditions.map toString)) =
     [("fr", ["isFresh(?0)"]), ("coerce", []), ("pub", ["isConst(?0)"]), ("gen_fresh", []),
-     ("isend", []), ("irecv", []), ("iequality", []), ("ku_mun", []), ("ku_pair", []),
+     ("isend", []), ("irecv", []), ("ku_mun", []), ("ku_pair", []),
      ("kd_fst", []), ("kd_snd", []), ("d_mun", [])] := by decide +kernel
 
 /-- Does the pattern apply the union symbol? -/
@@ -299,7 +297,7 @@ theorem secret_s_attack : ¬ Lemmas.secret_s := by
 
 /--
 error: witness: the trace is no attack: step 3 (coerce) cannot fire: its premise KD(~0) is not in the state
-Read as a trace of the textbook attacker instead of one of the registry's split attacker, it is none either: step 1 names rule 12, and the registry has 11 rules
+Read as a trace of the textbook attacker instead of one of the registry's split attacker, it is none either: step 1 names rule 11, and the registry has 11 rules
 -/
 #guard_msgs in
 example : ¬ Lemmas.secret_s := by
@@ -519,7 +517,7 @@ namespace UnionGround
 open Tamalean.Core
 
 example : registry.names =
-    ["fr", "coerce", "pub", "gen_fresh", "isend", "irecv", "iequality", "ku_mun", "ku_sign",
+    ["fr", "coerce", "pub", "gen_fresh", "isend", "irecv", "ku_mun", "ku_sign",
      "ku_verify", "ku_pk", "ku_true", "ku_pair", "kd_fst", "kd_snd", "d_mun", "S"] := rfl
 
 example : Refutation.Checker.ReductionEvidence.transparent

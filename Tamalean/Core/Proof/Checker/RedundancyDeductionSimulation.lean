@@ -23,7 +23,7 @@ criterion concludes; its counterpart has `KU(~h^~y)`.
   built so far.  Each step is answered by a block (`answer`), appended without the steps that
   would derive known knowledge again (`appendNew`):
   - a step whose conclusions are known knowledge and that logs only `KU` (`skippable`: a
-    `coerce`, an equality check, any derivation of what is known): nothing;
+    `coerce`, any derivation of what is known): nothing;
   - a construction or a deconstruction at a theory symbol, at any argument, admitted or not:
     the theory's closure (`TheoryClosure`), whose arguments are known in the new run;
   - a destruction (`[KD c, KU k₁, …] --> [KD ρ]`) whose carrier the new run has as `KD`: the
@@ -673,9 +673,8 @@ theorem answer_spec (hacc : GSteps registry initialState acc t)
               refine ha.2.2 _ (.inl (hst.persistent_premise ?_ rfl))
               exact GStep.mem_premise.mpr ⟨_, hkeys k hk', by rw [hth, evalT_KU]⟩
             rcases hr.reader hst.rule_mem (readsKD_of_mem hcprem) with
-              hco | hie | ⟨c', keys', ρ', hd', hwalk⟩
+              hco | ⟨c', keys', ρ', hd', hwalk⟩
             · rw [hco] at hd; simp [destruction?, AttackerRules.coerce] at hd
-            · rw [hie] at hd; simp [destruction?, AttackerRules.iequality] at hd
             · rw [hd] at hd'
               obtain ⟨rfl, rfl, rfl⟩ : c = c' ∧ keys = keys' ∧ ρ = ρ' := by simpa using hd'
               rcases hwalk with rfl | hdec | hwalk
@@ -764,16 +763,12 @@ theorem answer_spec (hacc : GSteps registry initialState acc t)
           simp only []
           refine sameStep_spec hr hacc hcrit hst ha hout fun u hu => ?_
           exfalso
-          rcases hr.reader hst.rule_mem (readsKD_of_mem hu) with hco | hie | ⟨c, keys, ρ, hd', -⟩
+          rcases hr.reader hst.rule_mem (readsKD_of_mem hu) with hco | ⟨c, keys, ρ, hd', -⟩
           · -- a `coerce` concludes what it reads: it would have been left out
             refine hskip ((skippable_iff hth).mpr ⟨coerce_label_isKU hco, fun f hf => ?_⟩)
             rw [coerce_mem_conclusion hco] at hf
             refine ⟨_, .inl hf, (known_iff hacc).mp (ha.2.2 _ (.inr ?_))⟩
             exact hst.persistent_premise (coerce_mem_premise hco) rfl
-          · -- an equality check concludes nothing: it would have been left out
-            refine hskip ((skippable_iff hth).mpr ⟨fun a ha' => ?_, fun f hf => ?_⟩)
-            · rw [GStep.label, hie] at ha'; simp [AttackerRules.iequality] at ha'
-            · rw [GStep.conclusion, hie] at hf; simp [AttackerRules.iequality] at hf
           · rw [hd] at hd'; cases hd'
 
 end Spec
