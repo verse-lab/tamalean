@@ -10,11 +10,12 @@ A model names a set of builtins, each at most once, like Tamarin's `builtins:`: 
 ones (Diffie–Hellman, its additive form, xor, multiset), the subterm-convergent ones (`hashing`,
 `symmetric-encryption`, `asymmetric-encryption`, `signing`, `revealing-signing`) and pairing.
 Some builtins share a symbol (`pk`, `true`), as in Tamarin: a model with `signing` and
-`asymmetric-encryption` has one `pk` (`BuiltinTheory.sharedSymbols`).
+`asymmetric-encryption` has one `pk` (`EquationalTheory.sharedSymbols`).
 
-A builtin is represented by a `BuiltinTheory` instance that stores a builtin's
-symbols, equations, and attacker rules.  Each builtin's theory implements it in its own file,
-under `Tamalean/Spec/Model/Theories/`; a model names a builtin by its symbols (`Model.Builtin`).
+A builtin is represented by a `BuiltinTheory` instance: an equational theory
+(`EquationalTheory`: its symbols, equations and attacker rules) and its kind.  Each builtin's
+theory implements it in its own file, under `Tamalean/Spec/Model/Theories/`; a model names a
+builtin by its symbols (`Model.Builtin`).
 -/
 
 @[expose] public section
@@ -35,22 +36,25 @@ inductive Model.BuiltinKind where
   | pairing
   deriving DecidableEq
 
-/-- **What a builtin brings to a model**, implemented by the symbols of its theory:
-its symbols, its equations and its attacker rules.  Like Tamarin, certain builtins cannot be
-expressed by equations alone and, thus, a builtin can also contribute attacker rules
+/-- **What a theory brings to a model**, implemented by the symbols of the theory:
+its symbols, its equations and its attacker rules.  Like Tamarin, certain theories cannot be
+expressed by equations alone and, thus, a theory can also contribute attacker rules
 (see `Theories.Multiset.takeApart`). -/
-class BuiltinTheory (Symbols : GTermSignature → Type) where
+class EquationalTheory (Symbols : GTermSignature → Type) where
+  /-- the theory's own symbols -/
+  symbols {TSig : GTermSignature} : Symbols TSig → List TSig.FunSym
+  /-- the symbols the theory may share with other theories; none by default -/
+  sharedSymbols {TSig : GTermSignature} : Symbols TSig → List TSig.FunSym := fun _ => []
+  /-- the theory's equations -/
+  equations {TSig : GTermSignature} : Symbols TSig → Equations TSig
+  /-- the attacker rules the theory brings; none by default -/
+  attackerRules {Sig : GProtocolSignature} :
+    Symbols Sig.toGTermSignature → List (GLawfulProtocolRule Sig) := fun _ => []
+
+/-- **A builtin's theory**: an equational theory and the builtin's kind. -/
+class BuiltinTheory (Symbols : GTermSignature → Type) extends EquationalTheory Symbols where
   /-- the builtin's kind -/
   kind : Model.BuiltinKind
-  /-- the builtin's own symbols -/
-  symbols {TSig : GTermSignature} : Symbols TSig → List TSig.FunSym
-  /-- the symbols the builtin may share with other builtins; none by default -/
-  sharedSymbols {TSig : GTermSignature} : Symbols TSig → List TSig.FunSym := fun _ => []
-  /-- the builtin's equations -/
-  equations {TSig : GTermSignature} : Symbols TSig → Equations TSig
-  /-- the attacker rules the builtin brings -/
-  attackerRules {Sig : GProtocolSignature} :
-    Symbols Sig.toGTermSignature → List (GLawfulProtocolRule Sig)
 
 /-- **A builtin of a model**: maps the symbols of a builtin theory to the model's function
 symbols (`S`). The builtin theory (`theory`) then provides meaning for these symbols. -/

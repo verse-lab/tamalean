@@ -113,7 +113,7 @@ def apply (Sig : GProtocolSignature) (f : Sig.FunSym) : GLawfulProtocolRule Sig 
   { rule := applyRule Sig f, role := .attacker, valid := applyRule_valid Sig f }
 
 /-- All textbook attacker's rules incl. applying each function symbol and the attacker rules of
-each of the model's builtins (`BuiltinTheory.attackerRules`). -/
+each of the model's builtins (`EquationalTheory.attackerRules`). -/
 def rules (Sig : GProtocolSignature) (builtins : List (Model.Builtin Sig.toGTermSignature)) :
     List (GLawfulProtocolRule Sig) :=
   [fr Sig, recv Sig, send Sig, pub Sig, fresh Sig] ++ Sig.funSymbols.map (apply Sig) ++

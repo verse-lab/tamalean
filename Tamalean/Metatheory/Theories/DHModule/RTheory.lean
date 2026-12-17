@@ -500,7 +500,7 @@ def rtheory (S : Symbols TSig) : RTheory TSig where
 
 theorem rtheory_rNorm : (rtheory S).rNorm = modNorm S := rfl
 
-theorem rtheory_equations : (rtheory S).equations = BuiltinTheory.equations S := rfl
+theorem rtheory_equations : (rtheory S).equations = EquationalTheory.equations S := rfl
 
 theorem rtheory_equations_inTheory :
     ∀ e ∈ (rtheory S).equations,

@@ -39,13 +39,13 @@ variable (S : Symbols TSig)
 /-- **`top` is a certified normalizing constructor for the module**: sound and faithful to AC for
 `add`, `mult` and `gmult`, the ring's four rules, the four rules of exponentiation and the module's
 three, from the distinctness of the eight symbols alone. -/
-theorem top_cert : NormalizerCert (BuiltinTheory.equations S) (top S) where
+theorem top_cert : NormalizerCert (EquationalTheory.equations S) (top S) where
   equations_agree := top_equations_agree S
   stays_equal := top_stays_equal S
   output_normal := top_output_normal S
 
 /-- **Equality of normal forms is equality modulo the theory.** -/
-theorem modNorm_isNormalizingFor : IsNormalizingFor (BuiltinTheory.equations S) (modNorm S) :=
+theorem modNorm_isNormalizingFor : IsNormalizingFor (EquationalTheory.equations S) (modNorm S) :=
   isNormalizingFor (top_cert S)
 
 theorem modNorm_idempotent (t : GTerm TSig) : modNorm S (modNorm S t) = modNorm S t :=

@@ -58,8 +58,8 @@ abbrev xorEqs (xr zr : TSig.FunSym) : Equations TSig :=
   Tamalean.Spec.Theories.AC.equations xr ++ xorRules xr zr
 
 /-- At the symbols of the theory, the engine's xor equations are the theory's
-(`BuiltinTheory.equations S`). -/
-theorem eqs_eq_xorEqs (S : Symbols TSig) : BuiltinTheory.equations S = xorEqs S.xor S.zero := rfl
+(`EquationalTheory.equations S`). -/
+theorem eqs_eq_xorEqs (S : Symbols TSig) : EquationalTheory.equations S = xorEqs S.xor S.zero := rfl
 
 /-- At the symbols of the theory, the engine's xor equations besides AC are the theory's
 (`Theories.Xor.eqsWithoutAC`). -/

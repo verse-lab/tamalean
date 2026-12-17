@@ -50,11 +50,11 @@ theorem theory_freshSafe (syms : Symbols Sig.toGTermSignature) :
 /-- **The carrier represents precisely the equation closure** of the DH group:
 equality of normal forms is equality modulo AC and the thirteen rules. -/
 theorem theory_termEq_iff (syms : Symbols Sig.toGTermSignature) (s t : Sig.GTerm) :
-    (theory Sig syms).TermEq s t ↔ EquationalEq (BuiltinTheory.equations syms) s t :=
+    (theory Sig syms).TermEq s t ↔ EquationalEq (EquationalTheory.equations syms) s t :=
   GTheory.ofRTheory_termEq_iff _ s t
 
 theorem theory_isNormalizingFor (syms : Symbols Sig.toGTermSignature) :
-    IsNormalizingFor (BuiltinTheory.equations syms) (theory Sig syms).normTerm :=
+    IsNormalizingFor (EquationalTheory.equations syms) (theory Sig syms).normTerm :=
   dhgNorm_isNormalizingFor syms
 
 /-- The witness against the strong freshness law: `exp(~n, one)` normalizes to `~n`. -/
@@ -80,7 +80,7 @@ application is itself.  Each step reads the side equation modulo the extension, 
 stays sound under a layer of the model's own equations
 (`RTheory.withDestructors_variants_soundModulo`). -/
 theorem expVariants_soundModulo (syms : Symbols Sig.toGTermSignature) :
-    (expVariants syms).SoundModulo (BuiltinTheory.equations syms) := by
+    (expVariants syms).SoundModulo (EquationalTheory.equations syms) := by
   intro E hsub
   have rule : ∀ {lhs rhs : GTermPattern Sig.toGTermSignature}, (lhs, rhs) ∈ eqsWithoutAC syms →
       (lhs, rhs) ∈ E := fun h => hsub (List.mem_append_right _ h)
@@ -146,12 +146,12 @@ theorem theory_variants_sound (syms : Symbols Sig.toGTermSignature) :
 /-- Tamarin's full DH theory, as a `ModuloTheory`: its equations. -/
 @[instance_reducible] def moduloTheory (registry : GRuleRegistry Sig)
     (syms : Symbols Sig.toGTermSignature) : ModuloTheory registry where
-  equations := BuiltinTheory.equations syms
+  equations := EquationalTheory.equations syms
 
 /-- Its normalizer decides its equations. -/
 theorem lawfulCarrier (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [ModuloTheory registry] {syms : Symbols Sig.toGTermSignature}
-    (heq : ModuloTheory.equations registry = BuiltinTheory.equations syms)
+    (heq : ModuloTheory.equations registry = EquationalTheory.equations syms)
     (hth : registry.theory = theory Sig syms) : LawfulCarrier registry :=
   .ofCarrier registry _ hth (by rw [heq]; exact theory_isNormalizingFor syms)
     (fun _ => rfl) (fun _ => rfl)

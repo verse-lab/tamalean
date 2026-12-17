@@ -58,7 +58,7 @@ structure DHCarrier (T : GTheory Sig) (exp mult inv one neutral : Sig.FunSym) : 
   distinct : [exp, mult, inv, one, neutral].Nodup
   arities : [exp, mult, inv, one, neutral].map Sig.toGTermSignature.funArity = [2, 2, 1, 0, 0]
   sound : ∀ s t : Sig.GTerm,
-    EquationalEq (BuiltinTheory.equations (Symbols.mk exp mult inv one neutral distinct arities))
+    EquationalEq (EquationalTheory.equations (Symbols.mk exp mult inv one neutral distinct arities))
       s t →
       T.normTerm s = T.normTerm t
   top : ∀ (f : Sig.FunSym) (args : List Sig.GTerm), (f = exp ∨ f = mult ∨ f = inv) →
@@ -117,7 +117,7 @@ variable {TSig : GTermSignature} [Destructors TSig]
 `one` and `DH-neutral` are symbols of its theory too, and normal forms; and its AC part is the DH
 group's, `mult` (`ac`). -/
 structure OverDH (R : RTheory TSig) (S : Symbols TSig) : Prop where
-  equations : BuiltinTheory.equations S ⊆ R.equations
+  equations : EquationalTheory.equations S ⊆ R.equations
   top : ∀ f args, (f = S.exp ∨ f = S.mult ∨ f = S.inv) → R.top f args = top S f args
   inTheory : ∀ f, (f = S.exp ∨ f = S.mult ∨ f = S.inv) → R.isOpaque f = false
   consts : ∀ f, (f = S.one ∨ f = S.neutral) → R.top f [] = .func f [] ∧ R.isOpaque f = false

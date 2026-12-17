@@ -605,7 +605,7 @@ theorem expTop_tower_canon {X Y Z : GTerm TSig} (hX : Canon S X) (hY : Canon S Y
 
 /-- **`NormalizerCert.equations_agree`**: every one of the fifteen equations. -/
 theorem top_equations_agree :
-    ∀ lhs rhs, (lhs, rhs) ∈ BuiltinTheory.equations S →
+    ∀ lhs rhs, (lhs, rhs) ∈ EquationalTheory.equations S →
       ∀ tv, norm (top S) (lhs.eval tv) = norm (top S) (rhs.eval tv) := by
   intro lhs rhs hmem tv
   have hc : ∀ i, Canon S (norm (top S) (tv i)) := fun i => canon_norm S _
@@ -656,12 +656,12 @@ variable (S : Symbols TSig)
 
 private theorem eq_rule {lhs rhs : GTermPattern TSig} (h : (lhs, rhs) ∈ eqsWithoutAC S)
     (tv : TermValuation TSig) :
-    EquationalEq (BuiltinTheory.equations S) (lhs.eval tv) (rhs.eval tv) :=
+    EquationalEq (EquationalTheory.equations S) (lhs.eval tv) (rhs.eval tv) :=
   .equation (List.mem_append_right _ h) tv
 
 /-- The DH group theory contains AC for `mult`, the unit law, and the four group laws
 the group layer uses (rules 8, 4, 13, 5). -/
-theorem hasGroup : HasGroup (BuiltinTheory.equations S) S.mult S.inv S.one where
+theorem hasGroup : HasGroup (EquationalTheory.equations S) S.mult S.inv S.one where
   acu := { ac := List.subset_append_left _ _,
            unit := List.mem_append_right _ (by simp [eqsWithoutAC, ACU.unitEq]) }
   inv_right x := by
@@ -681,18 +681,18 @@ theorem hasGroup : HasGroup (BuiltinTheory.equations S) S.mult S.inv S.one where
       (by simp [eqsWithoutAC]) (fun _ => .func S.one [])
 
 theorem eq_exp_one (x : GTerm TSig) :
-    EquationalEq (BuiltinTheory.equations S) (.func S.exp [x, .func S.one []]) x := by
+    EquationalEq (EquationalTheory.equations S) (.func S.exp [x, .func S.one []]) x := by
   simpa using eq_rule S (lhs := .func S.exp [.metaVar ⟨0⟩, .func S.one []])
     (rhs := .metaVar ⟨0⟩) (by simp [eqsWithoutAC]) (fun _ => x)
 
 theorem eq_exp_neutral (x : GTerm TSig) :
-    EquationalEq (BuiltinTheory.equations S) (.func S.exp [.func S.neutral [], x])
+    EquationalEq (EquationalTheory.equations S) (.func S.exp [.func S.neutral [], x])
       (.func S.neutral []) := by
   simpa using eq_rule S (lhs := .func S.exp [.func S.neutral [], .metaVar ⟨0⟩])
     (rhs := .func S.neutral []) (by simp [eqsWithoutAC]) (fun _ => x)
 
 theorem eq_exp_exp (x y z : GTerm TSig) :
-    EquationalEq (BuiltinTheory.equations S) (.func S.exp [.func S.exp [x, y], z])
+    EquationalEq (EquationalTheory.equations S) (.func S.exp [.func S.exp [x, y], z])
       (.func S.exp [x, .func S.mult [y, z]]) := by
   simpa using eq_rule S
     (lhs := .func S.exp [.func S.exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨2⟩])
@@ -700,7 +700,7 @@ theorem eq_exp_exp (x y z : GTerm TSig) :
     (by simp [eqsWithoutAC]) (fun id => if id.val = 0 then x else if id.val = 1 then y else z)
 
 /-- **`NormalizerCert.stays_equal`**. -/
-theorem top_stays_equal : ∀ f args, EquationalEq (BuiltinTheory.equations S) (.func f args)
+theorem top_stays_equal : ∀ f args, EquationalEq (EquationalTheory.equations S) (.func f args)
     (top S f args) := by
   intro f args
   by_cases h : (f = S.mult ∨ f = S.exp) ∧ args.length = 2
@@ -729,12 +729,12 @@ variable (S : Symbols TSig)
 /-- **`top` is a certified normalizing constructor for the DH group**: sound *and*
 faithful to AC and all thirteen rules, from the distinctness of the five symbols
 alone. -/
-theorem top_cert : NormalizerCert (BuiltinTheory.equations S) (top S) where
+theorem top_cert : NormalizerCert (EquationalTheory.equations S) (top S) where
   equations_agree := top_equations_agree S
   stays_equal := top_stays_equal S
   output_normal := top_output_normal S
 
-theorem dhgNorm_isNormalizingFor : IsNormalizingFor (BuiltinTheory.equations S) (dhgNorm S) :=
+theorem dhgNorm_isNormalizingFor : IsNormalizingFor (EquationalTheory.equations S) (dhgNorm S) :=
   isNormalizingFor (top_cert S)
 
 theorem dhgNorm_idempotent (t : GTerm TSig) : dhgNorm S (dhgNorm S t) = dhgNorm S t :=
@@ -1210,7 +1210,7 @@ def rtheory (S : Symbols TSig) : RTheory TSig where
 
 theorem rtheory_rNorm : (rtheory S).rNorm = dhgNorm S := rfl
 
-theorem rtheory_equations : (rtheory S).equations = BuiltinTheory.equations S := rfl
+theorem rtheory_equations : (rtheory S).equations = EquationalTheory.equations S := rfl
 
 end RTheoryObligations
 

@@ -46,7 +46,7 @@ variable {TSig : GTermSignature} [Destructors TSig]
 
 /-- The DH monoid's equation list is a sub-list of the DH group's. -/
 theorem monoid_eqs_subset (S : Symbols TSig) :
-    DHMonoid.eqs S.toMonoid ⊆ BuiltinTheory.equations S := by
+    DHMonoid.eqs S.toMonoid ⊆ EquationalTheory.equations S := by
   intro e he
   simp only [DHMonoid.eqs, List.mem_append] at he
   change e ∈ Tamalean.Spec.Theories.AC.equations S.mult ++ eqsWithoutAC S
@@ -61,7 +61,7 @@ theorem monoid_eqs_subset (S : Symbols TSig) :
 /-- **Every DH monoid equality is a DH group equality.** -/
 theorem equationalEq_of_monoid (S : Symbols TSig) {s t : GTerm TSig}
     (h : EquationalEq (DHMonoid.eqs S.toMonoid) s t) :
-    EquationalEq (BuiltinTheory.equations S) s t :=
+    EquationalEq (EquationalTheory.equations S) s t :=
   h.mono (monoid_eqs_subset S)
 
 /-! ## Inverse-free terms -/
@@ -329,7 +329,7 @@ end Coincide
 thirteen rules) is exactly equality modulo the DH monoid (AC and rules 1, 2, 3, 9). -/
 theorem conservative (S : Symbols TSig) {s t : GTerm TSig} (hs : InvFree S.inv s)
     (ht : InvFree S.inv t) :
-    EquationalEq (BuiltinTheory.equations S) s t ↔ EquationalEq (DHMonoid.eqs S.toMonoid) s t := by
+    EquationalEq (EquationalTheory.equations S) s t ↔ EquationalEq (DHMonoid.eqs S.toMonoid) s t := by
   rw [dhgNorm_isNormalizingFor S s t, DHMonoid.dhmNorm_isNormalizingFor S.toMonoid s t,
     (dhgNorm_eq_dhmNorm S s hs).1, (dhgNorm_eq_dhmNorm S t ht).1]
 
