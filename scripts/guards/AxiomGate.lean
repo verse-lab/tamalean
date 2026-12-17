@@ -51,7 +51,7 @@ namespace TamaleanGuards.AxiomGate
 def libRoots : Array Name :=
   #[`Tamalean, `Tamalean.Spec, `Tamalean.Engine, `Tamalean.Metatheory,
     `Tamalean.Examples.Minimal, `Tamalean.Examples.DH, `Tamalean.Examples.Xor,
-    `Tamalean.Examples.DHModule, `Tamalean.Examples.Native]
+    `Tamalean.Examples.DHModule, `Tamalean.Examples.UserTheory, `Tamalean.Examples.Native]
 
 /-- The `defaultTargets` of `lakefile.toml`: the quoted names from the line that starts with
 `defaultTargets` to the first `]`.  A library is named after its root module. -/
