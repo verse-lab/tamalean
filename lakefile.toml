@@ -1,6 +1,6 @@
 name = "tamalean"
 version = "0.1.0"
-defaultTargets = ["Tamalean", "Tamalean.Spec", "Tamalean.Engine", "Tamalean.Metatheory", "Tamalean.Examples.Minimal", "Tamalean.Examples.DH", "Tamalean.Examples.Xor", "Tamalean.Examples.DHModule", "Tamalean.Examples.UserTheory", "Tamalean.Examples.Native"]
+defaultTargets = ["Tamalean", "Tamalean.Spec", "Tamalean.Engine", "Tamalean.Metatheory", "Tamalean.Examples.Minimal", "Tamalean.Examples.DH", "Tamalean.Examples.Xor", "Tamalean.Examples.DHModule", "Tamalean.Examples.UserTheory", "Tamalean.Examples.HEncMonoid", "Tamalean.Examples.Native"]
 testDriver = "Tamalean.Test"
 
 [[require]]
@@ -104,6 +104,19 @@ text = true
 name = "Tamalean.Examples.UserTheory"
 leanOptions = { weak.tamalean.searchCompiled = true }
 needs = ["comb_key_spthy"]
+
+# A theory of the example's own, additively homomorphic encryption, with its normalizer and proofs,
+# added to the model that the reader reads from `henc_tally.spthy`
+# (`Tamalean/Examples/HEncMonoid/Model.lean`).  Its normalizer is this library's code, which the
+# search runs interpreted, so the library does not set `tamalean.searchCompiled`.
+[[input_file]]
+name = "henc_tally_spthy"
+path = "Tamalean/Examples/HEncMonoid/henc_tally.spthy"
+text = true
+
+[[lean_lib]]
+name = "Tamalean.Examples.HEncMonoid"
+needs = ["henc_tally_spthy"]
 
 # Every proof that rests on Lean's compiler, whose plans compiled code checks (the check mode
 # "native"): the one folder where that mode is used, and whose declarations alone may depend on the
