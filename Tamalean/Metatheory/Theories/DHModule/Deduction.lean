@@ -46,8 +46,10 @@ over a commutative ring and a module over it, of xor's closure (`Xor.DeductionCl
 sum of a term's leaves) and of the DH group's (`DHGroup.DeductionClosure`).  `ClosureGap`
 follows from its core (`closureGap_of_core`): the closure is proved for a normal application and
 for one with an argument an admitted deconstruction may read as `KD` (`UsableKD`), whatever the
-tests; `ClosureCore` is the rest.  The carrier's construction laws, which the criteria take
-too, are proved (`constructionLaws_withDestructors`, `Construction.lean`).
+tests; `ClosureCore` is the rest.  Likewise `OrderGap` follows from its core
+(`orderGap_of_core`): it is proved where the deconstruction may be taken as it is
+(`OrderUsable`), and `OrderCore` is the rest.  The carrier's construction laws, which the
+criteria take too, are proved (`constructionLaws_withDestructors`, `Construction.lean`).
 -/
 
 @[expose] public section
@@ -327,6 +329,180 @@ theorem closureGap_of_core (hn : NormalConstruction.Requirements registry)
 
 end Core
 
+/-! ### Gap 2, reduced to its core
+
+Gap 2 is proved, for any tests, where the step may be taken as it is (`OrderUsable`): the run
+concluded `KD` of its premise, no deconstruction at its symbol concluded it (at a symbol of
+`single` and the first position), and, with fresh names, what it concludes has one.  The block is
+the deconstruction, then the derivation of `KU` from `KD` (`DeductionOrder.kuFromKD`).  What is
+left is the core (`OrderCore`, `orderGap_of_core`). -/
+
+section OrderCore
+
+open Tamalean.Metatheory.DeconstructionFirst (kdConcludedIn kd_mem_iff kuConcludedIn ku_mem_iff)
+
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry] (D : TheoryDeduction Sig)
+  (heads : List (TransparentHead registry))
+
+/-- **The deconstruction `st` at `g` and `i` may be taken as it is** after `acc`. -/
+def OrderUsable (fresh : Bool) (acc : GDetailedTrace Sig) (st : GStep Sig) (g : Sig.FunSym)
+    (i : Nat) : Prop :=
+  kdConcludedIn acc (registry.theory.normTerm (st.valuation ⟨i⟩)) = true ∧
+    (g ∈ D.single → i = 0 → ∀ a ∈ acc, a.lawfulRule.rule = AttackerRules.kdTheoryRule Sig g 0 →
+      GFact.KD (registry.theory.normTerm (st.valuation ⟨0⟩)) ∉ a.conclusion) ∧
+    (fresh = true →
+      (registry.theory.normTerm (.func g (constructionArgs st.valuation g))).freshFree = false)
+
+/-- **The core of Gap 2**: its closure for a deconstruction that may not be taken as it is.  (The
+block depends on the run alone, which determines the state it ends in.) -/
+def OrderCore : Prop :=
+  ∀ (fresh : Bool) (acc : GDetailedTrace Sig) (st : GStep Sig),
+    ∃ blk : GDetailedTrace Sig, ∀ {t : GState Sig} {g : Sig.FunSym} {i : Nat},
+      (fresh = true → DeductionOrder.FreshFacts registry D) →
+      GSteps registry initialState acc t → DeductionOrder.Kept registry D heads fresh acc →
+      DerivedOnce acc → st.theory = registry.theory → D.inT g = true → i < Sig.funArity g →
+      st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig g i → AdmittedDeconstruction D st →
+      (∀ k < Sig.funArity g, k ≠ i →
+        GFact.KU (registry.theory.normTerm (st.valuation ⟨k⟩)) ∈ t.persistent) →
+      Known t (registry.theory.normTerm (st.valuation ⟨i⟩)) →
+      ¬ Known t (registry.theory.normTerm (.func g (constructionArgs st.valuation g))) →
+      ¬ OrderUsable registry D fresh acc st g i →
+      ∃ t', DeductionOrder.GrowsBy registry D heads true fresh acc t blk t' ∧
+        GFact.KU (registry.theory.normTerm (.func g (constructionArgs st.valuation g))) ∈
+          t'.persistent
+
+/-- The normalized arguments of a step at `g`. -/
+def stepArgs (st : GStep Sig) (g : Sig.FunSym) : List Sig.GTerm :=
+  (constructionArgs st.valuation g).map registry.theory.normTerm
+
+variable {registry D heads}
+
+/-- The blocks of the proved case and of the core. -/
+noncomputable def orderCoreBlock (hcore : OrderCore registry D heads) (fresh : Bool)
+    (acc : GDetailedTrace Sig) (st : GStep Sig) : GDetailedTrace Sig :=
+  open Classical in
+  if h : ∃ gi : Sig.FunSym × Nat, Sig.isDestructor gi.1 = false ∧ gi.2 < Sig.funArity gi.1 ∧
+      st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig gi.1 gi.2 ∧
+      OrderUsable registry D fresh acc st gi.1 gi.2 then
+    [deconstructionStep registry h.choose.1 h.choose.2 h.choose_spec.1
+        (stepArgs registry st h.choose.1)] ++
+      DeductionOrder.kuFromKD registry heads fresh
+        (acc ++ [deconstructionStep registry h.choose.1 h.choose.2 h.choose_spec.1
+          (stepArgs registry st h.choose.1)])
+        (registry.theory.normTerm (.func h.choose.1 (stepArgs registry st h.choose.1)))
+  else (hcore fresh acc st).choose
+
+/-- **Gap 2 from its core**: the proved case and the core give the closure. -/
+theorem orderGap_of_core (hn : NormalConstruction.Requirements registry) (hD : D.inT = hn.inT)
+    (hs : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g)
+    (hcomm : ∀ g ∈ registry.theory.commutative, D.inT g = true →
+      ∀ t keys, D.admits g 1 t keys = false)
+    (hcore : OrderCore registry D heads) : OrderGap registry D heads := by
+  refine ⟨orderCoreBlock hcore, ?_⟩
+  intro fresh acc t st g i hF hacc hk honce hth hg hi hrule hadm hkeys hprem hnk
+  have hidem := registry.theory.normTerm_idempotent
+  have hna : ∀ g, D.inT g = true → registry.theory.argwise g = false :=
+    fun g h => hn.not_argwise (hD ▸ h)
+  -- the deconstruction itself, at any pair that is the step's
+  have key : ∀ (g' : Sig.FunSym) (i' : Nat) (hgd' : Sig.isDestructor g' = false),
+      i' < Sig.funArity g' → st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig g' i' →
+      OrderUsable registry D fresh acc st g' i' →
+      ∃ t', DeductionOrder.GrowsBy registry D heads true fresh acc t
+        ([deconstructionStep registry g' i' hgd' (stepArgs registry st g')] ++
+          DeductionOrder.kuFromKD registry heads fresh
+            (acc ++ [deconstructionStep registry g' i' hgd' (stepArgs registry st g')])
+            (registry.theory.normTerm (.func g' (stepArgs registry st g')))) t' ∧
+        GFact.KU (registry.theory.normTerm (.func g (constructionArgs st.valuation g))) ∈
+          t'.persistent := by
+    intro g' i' hgd' hi' hrule' hU
+    obtain ⟨rfl, rfl⟩ := kdTheoryRule_inj hi' (hrule'.symm.trans hrule)
+    obtain ⟨hkd, hsing, hfr⟩ := hU
+    have hlen : (stepArgs registry st g').length = Sig.funArity g' := by
+      simp [stepArgs, constructionArgs]
+    have hval : ∀ k < Sig.funArity g', argVal (stepArgs registry st g') ⟨k⟩ =
+        registry.theory.normTerm (st.valuation ⟨k⟩) := fun k hk => by
+      rw [argVal_lt (hlen ▸ hk)]
+      simp [stepArgs, constructionArgs]
+    have hnorm : registry.theory.normTerm (.func g' (stepArgs registry st g')) =
+        registry.theory.normTerm (.func g' (constructionArgs st.valuation g')) :=
+      registry.theory.normFunc_congr g' _ _
+        (by simp [stepArgs, List.map_map, Function.comp_def, hidem])
+    have hKD : GFact.KD (registry.theory.normTerm (st.valuation ⟨i'⟩)) ∈ t.persistent :=
+      (kd_mem_iff hacc).mpr hkd
+    have ha := hadm g' i' hg hi' hrule
+    rw [hth] at ha
+    -- the step
+    obtain ⟨t₁, he, hres⟩ := Extends.deconstruction (D := D)
+      (hn.kdTheory_mem (hD ▸ hg) hgd' hi') hk.deduction hlen hi' (t := t)
+      (fun k hk' => by
+        have hk'' : k < Sig.funArity g' := hlen ▸ hk'
+        rw [← argVal_lt hk', hval k hk'', hidem]
+        split
+        · subst k; exact hKD
+        · exact hkeys k hk'' (by assumption))
+      (by
+        have hks : ((List.range (Sig.funArity g')).erase i').map
+            (fun k => registry.theory.normTerm (argVal (stepArgs registry st g') ⟨k⟩)) =
+            ((List.range (Sig.funArity g')).erase i').map
+              (fun k => registry.theory.normTerm (st.valuation ⟨k⟩)) :=
+          List.map_congr_left fun k hk => by
+            rw [hval k (List.mem_range.mp (List.mem_of_mem_erase hk)), hidem]
+        rw [hks, hval i' hi', hidem]
+        exact ha)
+      (fun hs' h0 a ha' hra => by
+        subst h0
+        rw [hval 0 hi', hidem]
+        exact hsing hs' rfl a ha' hra)
+    have hconc : ∀ u, GFact.KD u ∈ (deconstructionStep registry g' i' hgd'
+        (stepArgs registry st g')).conclusion →
+        u = registry.theory.normTerm (.func g' (constructionArgs st.valuation g')) := by
+      intro u hu
+      rw [deconstruction_mem_conclusion
+        (st := deconstructionStep registry g' i' hgd' (stepArgs registry st g')) (g := g')
+        (i := i') rfl] at hu
+      simp only [GFact.KD.injEq] at hu
+      rw [hu]
+      change registry.theory.normTerm (.func g' (constructionArgs (argVal _) g')) = _
+      rw [constructionArgs_argVal hlen, hnorm]
+    have g₁ := DeductionOrder.GrowsBy.of_extends_single hk he
+      (fun h => absurd (congrArg GLawfulProtocolRule.rule h).symm coerce_ne_kdTheoryRule)
+      (fun f hf heq => by
+        obtain ⟨rfl, h1⟩ := kdTheoryRule_inj hi' heq
+        subst h1
+        rw [hcomm g' hf hg] at ha
+        cases ha)
+      (fun u hu => by
+        rw [hconc u hu]
+        cases hku : kuConcludedIn acc
+            (registry.theory.normTerm (.func g' (constructionArgs st.valuation g')))
+        · rfl
+        · exact absurd (.inl ((ku_mem_iff hacc).mpr hku)) hnk)
+      (fun hf u hu => by rw [hconc u hu]; exact hfr hf)
+    obtain ⟨t₂, g₂, hKU⟩ := DeductionOrder.kuFromKD_spec hs hna hn.coerce_mem hF _ _ t₁
+      (g₁.steps hacc) g₁.kept (hidem _) hres
+    refine ⟨t₂, g₁.trans (g₂.toBy true), ?_⟩
+    rwa [hnorm] at hKU
+  unfold orderCoreBlock
+  by_cases hU : OrderUsable registry D fresh acc st g i
+  · have hex : ∃ gi : Sig.FunSym × Nat, Sig.isDestructor gi.1 = false ∧
+        gi.2 < Sig.funArity gi.1 ∧ st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig gi.1 gi.2 ∧
+        OrderUsable registry D fresh acc st gi.1 gi.2 :=
+      ⟨(g, i), hn.not_destructor (hD ▸ hg), hi, hrule, hU⟩
+    rw [dite_eq_left hex]
+    exact key _ _ hex.choose_spec.1 hex.choose_spec.2.1 hex.choose_spec.2.2.1
+      hex.choose_spec.2.2.2
+  · have hex : ¬ ∃ gi : Sig.FunSym × Nat, Sig.isDestructor gi.1 = false ∧
+        gi.2 < Sig.funArity gi.1 ∧ st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig gi.1 gi.2 ∧
+        OrderUsable registry D fresh acc st gi.1 gi.2 := by
+      rintro ⟨⟨g', i'⟩, -, hi', hrule', hU'⟩
+      obtain ⟨rfl, rfl⟩ := kdTheoryRule_inj hi' (hrule'.symm.trans hrule)
+      exact hU hU'
+    rw [dite_eq_right hex]
+    exact (hcore fresh acc st).choose_spec hF hacc hk honce hth hg hi hrule hadm hkeys hprem hnk
+      hU
+
+end OrderCore
+
 /-! ## The requirements -/
 
 /-- **What the criteria need of a registry over the module, but the gaps**: normal
@@ -465,6 +641,17 @@ theorem holds_iff_core (h₁ : ClosureCore registry C.tests) (h₂ : OrderGap re
     φ.Holds registry ↔
       φ.HoldsNonRedundant registry (C.criteria (closureGap_of_core C.normal rfl h₁) h₂ h₃) :=
   C.holds_iff _ h₂ h₃ hb
+
+/-- **The criteria are a sound optimization, modulo the cores of the two gaps.** -/
+theorem holds_iff_cores (h₁ : ClosureCore registry C.tests) (h₂ : OrderCore registry C.tests heads)
+    (h₃ : registry.theory.ConstructionLaws) {φ : TraceFormula Sig} (hb : φ.bridgeableB = true) :
+    φ.Holds registry ↔ φ.HoldsNonRedundant registry
+      (C.criteria (closureGap_of_core C.normal rfl h₁)
+        (orderGap_of_core C.normal rfl
+          (fun g hg => (by simpa using List.all_eq_true.mp C.single g hg :
+            C.normal.inT g = true ∧ 0 < Sig.funArity g))
+          (fun _ hg _ t keys => admits_one_comm hg t keys) h₂) h₃) :=
+  C.holds_iff _ _ h₃ hb
 
 end DeductionRequirements
 

@@ -56,6 +56,18 @@ example (h₁ : ClosureCore registry requirements.tests)
         constructionLaws) :=
   requirements.holds_iff_core h₁ h₂ constructionLaws hb
 
+/-- The same, with both gaps narrowed to their cores. -/
+example (h₁ : ClosureCore registry requirements.tests)
+    (h₂ : OrderCore registry requirements.tests [head]) {φ : TraceFormula protocolSig}
+    (hb : φ.bridgeableB = true) :=
+  requirements.holds_iff_cores h₁ h₂ constructionLaws hb
+
+/--
+info: 'Tamalean.Metatheory.Theories.DHModule.orderGap_of_core' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms orderGap_of_core
+
 /--
 info: 'Tamalean.Metatheory.Theories.DHModule.closureGap_of_core' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
