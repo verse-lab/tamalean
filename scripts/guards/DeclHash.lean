@@ -81,10 +81,12 @@ partial def canonExpr (env : Environment) (memo : IO.Ref (Std.HashMap Name UInt6
     if isMatcher c then
       helpers := helpers.insert c (Name.mkSimple s!"match#{← helperHash env memo c}")
   let helpers' := helpers
-  return e.replace fun
+  -- a projection's structure too (`replace` does not enter what it returns)
+  let rec go (e : Expr) : Expr := e.replace fun
     | .const n ls => some (.const (helpers'.getD n (canon n)) ls)
-    | .proj s i b => some (.proj (canon s) i b)
+    | .proj s i b => some (.proj (canon s) i (go b))
     | _ => none
+  return go e
 where
   helperHash (env : Environment) (memo : IO.Ref (Std.HashMap Name UInt64)) (n : Name) :
       IO UInt64 := do
