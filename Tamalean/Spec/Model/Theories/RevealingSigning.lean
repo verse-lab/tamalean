@@ -6,7 +6,7 @@ public import Tamalean.Spec.Model.Builtin
 # Revealing signing
 
 The builtin `revealing-signing`: its symbols (`Theories.RevealingSigning.Symbols`) and its theory
-(`Theories.RevealingSigning.builtinTheory`).  A signature reveals its message (`getMessage`).
+(`Theories.RevealingSigning.theory`).  A signature reveals its message (`getMessage`).
 The public key `pk` and the constant `true` are shared, as in `signing`.
 -/
 

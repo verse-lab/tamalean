@@ -7,7 +7,7 @@ public import Tamalean.Spec.Model.Theories.AC
 # The equations of the Diffie–Hellman module
 
 The symbols of the theory (`Theories.DHModule.Symbols`) and its equations
-(`Theories.DHModule.builtinTheory`).
+(`Theories.DHModule.theory`).
 
 The module's equations are built in three layers, each with its symbols and its rules besides
 AC: the commutative ring of exponents (`DHModule.ExpRing`), exponentiation over that ring
@@ -44,7 +44,7 @@ structure Symbols (TSig : GTermSignature) where
   arities : [add, neg, zero, mult, one].map TSig.funArity = [2, 1, 0, 2, 0]
 
 /-- The four rules of a commutative ring besides AC.
-Only part of a theory: the module's equations (`DHModule.builtinTheory`) add AC. -/
+Only part of a theory: the module's equations (`DHModule.theory`) add AC. -/
 def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   [ -- x + zero = x
     (.func S.add [x, .func S.zero []], x),
@@ -105,7 +105,7 @@ def expRules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
     (.func S.exp [x, .func S.zero []], .func S.neutral []) ]
 
 /-- The rules besides AC: the ring's four, then exponentiation's four.
-Only part of a theory: the module's equations (`DHModule.builtinTheory`) add AC. -/
+Only part of a theory: the module's equations (`DHModule.theory`) add AC. -/
 def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   ExpRing.eqsWithoutAC S.toRing ++ expRules S
 
@@ -160,7 +160,7 @@ def modRules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
     (.func S.gmult [x, .func S.neutral []], x) ]
 
 /-- The rules besides AC: those of exponentiation over the ring, then the module's three.
-Only part of the theory: the theory (`builtinTheory`) adds AC. -/
+Only part of the theory: the theory (`theory`) adds AC. -/
 def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   DHRing.eqsWithoutAC S.toDHRing ++ modRules S
 

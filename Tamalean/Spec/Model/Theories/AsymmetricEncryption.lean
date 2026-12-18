@@ -6,7 +6,7 @@ public import Tamalean.Spec.Model.Builtin
 # Asymmetric encryption
 
 The builtin `asymmetric-encryption`: its symbols (`Theories.AsymmetricEncryption.Symbols`) and
-its theory (`Theories.AsymmetricEncryption.builtinTheory`).  The public key `pk` is shared: the
+its theory (`Theories.AsymmetricEncryption.theory`).  The public key `pk` is shared: the
 signing builtins have it too, and a model with several of them has one `pk`, as in Tamarin.
 -/
 

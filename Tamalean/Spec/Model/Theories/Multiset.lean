@@ -8,7 +8,7 @@ public import Tamalean.Spec.Model.Proofs.Theories.Multiset
 # The equations of multisets
 
 The symbol of the theory, multiset union (`Theories.Multiset.Symbols`), and its equations
-(`Theories.Multiset.builtinTheory`): union is associative and commutative, and nothing else.
+(`Theories.Multiset.theory`): union is associative and commutative, and nothing else.
 Taking a union apart is stated as an attacker rule (`takeApart`).
 -/
 
@@ -30,7 +30,7 @@ structure Symbols (TSig : GTermSignature) where
 /-- `[K(x ++ y)] --> [K(x)]`: the rule that takes a multiset union apart.
 Commutativity ensures that the attacker also learns `y`. Since this operation
 can only be expressed as a rule and not as an equation, the multiset builtin
-brings this rule as its own attacker rule (`builtinTheory`). -/
+brings this rule as its own attacker rule (`theory`). -/
 def takeApart (Sig : GProtocolSignature) (S : Symbols Sig.toGTermSignature) :
     GLawfulProtocolRule Sig where
   rule :=

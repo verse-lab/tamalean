@@ -6,7 +6,7 @@ public import Tamalean.Spec.Model.Builtin
 # Symmetric encryption
 
 The builtin `symmetric-encryption`: its symbols (`Theories.SymmetricEncryption.Symbols`) and its
-theory (`Theories.SymmetricEncryption.builtinTheory`).
+theory (`Theories.SymmetricEncryption.theory`).
 -/
 
 @[expose] public section

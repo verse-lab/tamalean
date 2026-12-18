@@ -6,7 +6,7 @@ public import Tamalean.Spec.Model.Builtin
 # Hashing
 
 The builtin `hashing`: its symbol (`Theories.Hashing.Symbols`) and its theory
-(`Theories.Hashing.builtinTheory`).  It has no equation: a hash is a free symbol.
+(`Theories.Hashing.theory`).  It has no equation: a hash is a free symbol.
 -/
 
 @[expose] public section

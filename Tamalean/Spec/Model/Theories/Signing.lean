@@ -6,7 +6,7 @@ public import Tamalean.Spec.Model.Builtin
 # Signing
 
 The builtin `signing`: its symbols (`Theories.Signing.Symbols`) and its theory
-(`Theories.Signing.builtinTheory`).  The public key `pk` and the constant `true` are shared: a
+(`Theories.Signing.theory`).  The public key `pk` and the constant `true` are shared: a
 model with asymmetric encryption or revealing signing too has one `pk` and one `true`, as in
 Tamarin.
 -/
