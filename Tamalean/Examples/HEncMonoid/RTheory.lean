@@ -16,6 +16,9 @@ composability with a model's destructor equations (`rtheory_composable`).
   seven, that is headed by none of them is a subterm of an argument.  It gives the weak freshness
   law (`top_fresh_occurs`).
 
+* **The heads kept** (`keepGate`): `henc` and `pk` keep their shape, so an application of either
+  normalizes to an application of it, never to a name.
+
 No tables of variants, no groups and no tower head: the defaults.
 -/
 
@@ -138,6 +141,16 @@ theorem gate_hadd : opaqueGate S S.hadd = false := by simp [opaqueGate]
 theorem gate_hunit : opaqueGate S S.hunit = false := by simp [opaqueGate]
 theorem gate_padd : opaqueGate S S.padd = false := by simp [opaqueGate]
 theorem gate_pzero : opaqueGate S S.pzero = false := by simp [opaqueGate]
+
+theorem shape_henc : shapeGate S S.henc = true := by
+  have h := S.distinct
+  simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or] at h
+  simp [shapeGate, h.1.2.2.2.2.1, h.1.2.2.1, h.1.1]
+
+theorem shape_pk : shapeGate S S.pk = true := by
+  have h := S.distinct
+  simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or] at h
+  simp [shapeGate, h.2.2.1.2.2.1, h.2.2.1.1, Ne.symm h.2.1.1]
 
 /-- An alien subterm of a sum of plaintexts is a subterm of a summand. -/
 theorem alien_subterm_mulN {m k u : GTerm TSig} (halien : Alien S u)
@@ -283,7 +296,7 @@ theorem top_fresh_occurs : NormFreshOccurs (norm (top S)) := by
 /-! ## The rewrite theory -/
 
 /-- **The theory as a rewrite theory modulo AC**: AC for `padd` and `hadd`, the four other
-equations, the certified constructor and the alien-head law. -/
+equations, the certified constructor, the heads kept and the alien-head law. -/
 def rtheory : RTheory TSig where
   ac := acSpec S
   rules := rules S
@@ -301,6 +314,12 @@ def rtheory : RTheory TSig where
     rcases hd with rfl | rfl
     · exact gate_padd
     · exact gate_hadd
+  keepsHead := keepGate S
+  keepsHead_sound f h := by
+    simp only [keepGate, Bool.or_eq_true, decide_eq_true_eq] at h
+    rcases h with rfl | rfl
+    · exact ⟨gate_henc, keepsHead_of_gated (gatedShape S) shape_henc⟩
+    · exact ⟨gate_pk, keepsHead_of_gated (gatedShape S) shape_pk⟩
   alienHead := true
   alienHead_sound _ := top_opaque_occurs S
 

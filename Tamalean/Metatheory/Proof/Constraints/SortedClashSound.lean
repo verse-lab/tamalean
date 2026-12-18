@@ -375,14 +375,30 @@ theorem atomMetas_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry
     exact .inr this
   · simp at hcm
 
+/-- An application whose head the carrier keeps normalizes to an application of that head. -/
+theorem headKept_sound (T : GTheory Sig) (tv : Sig.TermValuation) {f : Sig.FunSym}
+    {args : List Sig.GTermPattern} (h : headKept T f args = true) :
+    ∃ bs, T.normTerm ((GTermPattern.func f args).eval tv) = .func f bs := by
+  rw [GTermPattern.eval_func]
+  simp only [headKept, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at h
+  rcases h with h | ⟨hk, hl⟩
+  · exact ⟨_, T.argwise_sound f h _⟩
+  · exact T.keepsHead_sound f hk _ (by simpa using hl)
+
+/-- A head the carrier does not keep is not argument-wise. -/
+theorem argwise_of_headKept {T : GTheory Sig} {f : Sig.FunSym} {args : List Sig.GTermPattern}
+    (h : headKept T f args = false) : T.argwise f = false := by
+  simp only [headKept, Bool.or_eq_false_iff] at h
+  exact h.1
+
 theorem neverAtom_sound (T : GTheory Sig) (tv : Sig.TermValuation) {p : Sig.GTermPattern}
     (h : neverAtom T p = true) : ¬ IsAtomNorm T (p.eval tv) := by
   cases p with
   | metaVar _ | fresh _ | const _ => simp [neverAtom] at h
   | func f args =>
-      simp only [neverAtom] at h
       intro hat
-      exact hat.not_func (by rw [GTermPattern.eval_func, T.argwise_sound f h])
+      obtain ⟨_, hbs⟩ := headKept_sound T tv h
+      exact hat.not_func hbs
 
 theorem rigidHead_sound (T : GTheory Sig) (tv : Sig.TermValuation) {p : Sig.GTermPattern}
     {g : Sig.FunSym} (h : rigidHead T p = some g) :
@@ -394,7 +410,7 @@ theorem rigidHead_sound (T : GTheory Sig) (tv : Sig.TermValuation) {p : Sig.GTer
       split_ifs at h with hf
       injection h with h
       subst h
-      exact ⟨_, by rw [GTermPattern.eval_func, T.argwise_sound _ hf]⟩
+      exact headKept_sound T tv hf
 
 theorem headClash_sound (T : GTheory Sig) {atoms : List TermMetaId} {tv : Sig.TermValuation}
     (hat : ∀ m ∈ atoms, IsAtomNorm T (tv m)) {a b : Sig.GTermPattern}

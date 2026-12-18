@@ -91,6 +91,10 @@ def heNorm (S : Symbols TSig) : GTerm TSig → GTerm TSig := norm (top S)
 @[noinline] def shapeGate (S : Symbols TSig) (f : TSig.FunSym) : Bool :=
   !decide (f = S.padd) && !decide (f = S.hadd) && !decide (f = S.hdec)
 
+/-- Heads kept: `henc` and `pk`, at which the theory only normalizes the arguments. -/
+@[noinline] def keepGate (S : Symbols TSig) (f : TSig.FunSym) : Bool :=
+  decide (f = S.henc) || decide (f = S.pk)
+
 theorem padd_ne_hadd (S : Symbols TSig) : S.padd ≠ S.hadd := by
   have h := S.distinct
   simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or] at h

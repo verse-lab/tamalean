@@ -4712,14 +4712,14 @@ def otherSortName (T : GTheory Sig) (c : GTermCondition Sig.toGTermSignature) (t
   | _, _ => false
 
 /-- **A sort condition whose term the search's closers do not judge**: after the leaf's
-definitions, an application of a head the carrier does not normalize argument-wise, a
-destructor's say. -/
+definitions, an application of a head the carrier does not keep (`headKept`), a destructor's
+say. -/
 @[expose] def SortUndecided (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (ctx : Ctx Sig)
     (c : GTermCondition Sig.toGTermSignature) : Prop :=
   match resolveN (ctxDefs registry.theory (readCtx ctx))
       ((ctxDefs registry.theory (readCtx ctx)).length + 1) (condPattern c) with
-  | .func f _ => registry.theory.argwise f = false
+  | .func f as => headKept registry.theory f as = false
   | .metaVar _ | .fresh _ | .const _ => False
 
 /-- The definitions the check reads are its context's. -/
@@ -4850,7 +4850,7 @@ theorem leafCloses_of_sort {registry : GRuleRegistry Sig} [RegistryCarrier regis
       simp only [condPattern] at hu hclosed
       have hsc : ∀ f as, resolveN (ctxDefs registry.theory (readCtx ctx))
           ((ctxDefs registry.theory (readCtx ctx)).length + 1) p = .func f as →
-          registry.theory.argwise f = true → leafCloses registry ctx = true := fun f as hq ha =>
+          headKept registry.theory f as = true → leafCloses registry ctx = true := fun f as hq ha =>
         leafCloses_of_sortedClash (sortedClash_of_neverAtom hc (by simpa [condPattern, hq,
           neverAtom] using ha))
       generalize hq : resolveN (ctxDefs registry.theory (readCtx ctx))
@@ -4869,7 +4869,7 @@ theorem leafCloses_of_sort {registry : GRuleRegistry Sig} [RegistryCarrier regis
       simp only [condPattern] at hu hclosed
       have hsc : ∀ f as, resolveN (ctxDefs registry.theory (readCtx ctx))
           ((ctxDefs registry.theory (readCtx ctx)).length + 1) p = .func f as →
-          registry.theory.argwise f = true → leafCloses registry ctx = true := fun f as hq ha =>
+          headKept registry.theory f as = true → leafCloses registry ctx = true := fun f as hq ha =>
         leafCloses_of_sortedClash (sortedClash_of_neverAtom hc (by simpa [condPattern, hq,
           neverAtom] using ha))
       have hpm := hpub p
@@ -4909,8 +4909,7 @@ theorem not_sortUndecided {registry : GRuleRegistry Sig} [RegistryCarrier regist
   | func f as =>
       rw [GTermPattern.constructorOnly_func, Bool.and_eq_true] at hco
       simp only at hu
-      rw [hargwise f (by simpa using hco.1)] at hu
-      cases hu
+      simp [headKept, hargwise f (by simpa using hco.1)] at hu
 
 /-- **Every sort condition of the leaf that the closers by argument-wise heads do not judge is
 closed by another closer**: over a carrier argument-wise at every constructor there is none
@@ -7862,7 +7861,8 @@ theorem sort_residual_of_unmet {registry : GRuleRegistry Sig} [RegistryCarrier r
           hunm hm).elim
       by_cases hg : registry.theory.groups.any (·.headed (condPattern c)) = true
       · exact (acceptedMoves_ne_nil_of_nameTerm hb hc0 hg hm).elim
-      refine .otherHead c h as hq has hcon hwf.1 hu (by simpa using hs) ?_ hvh'
+      refine .otherHead c h as hq has hcon hwf.1 (argwise_of_headKept hu) (by simpa using hs) ?_
+        hvh'
       rw [hp] at hg
       simpa [hhead _ h as ps] using hg
   | metaVar x =>
@@ -7917,7 +7917,8 @@ theorem sort_residual_of_unmet {registry : GRuleRegistry Sig} [RegistryCarrier r
           | isConst p => simp only [condPattern] at hp; subst hp; rfl
         exact .groupDefined c x h bs hp hd' hg
           (groupUnsolved_of_noMove hsearch hL hK hb hsh hn hm hxa h bs hd' hg)
-      refine .otherHead c h as hq has hcon hwf.1 hu (by simpa using hs) ?_ hvh'
+      refine .otherHead c h as hq has hcon hwf.1 (argwise_of_headKept hu) (by simpa using hs) ?_
+        hvh'
       simpa [hhead _ h as bs] using hg
 
 /-- **A sort condition an open leaf fails is a residual case, or the leaf has a move**

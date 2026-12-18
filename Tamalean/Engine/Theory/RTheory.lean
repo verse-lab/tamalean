@@ -27,7 +27,8 @@ What a theory has to supply beyond `NormalizerCert`:
 * `gated` — which heads keep their shape, and which are argument-wise, under `norm top`,
   so the checker's clash test is sound (`ClashGated.lean`); and optionally `towerHead`, the
   symbols of the theory whose towers over an atom stay in the tower (`TowerTop`), which the clash
-  test reads too;
+  test reads too, and `keepsHead`, the symbols of the theory at which normalization keeps
+  the head (`KeepsHead`), which the leaf closer reads;
 * `subtermNormal` — a subterm of a normal form is a normal form, which every theory proves
   from its constructor's `TopCanon` (`Normalization.isNormalized_of_subterm`), and which the
   layer of a model's equations keeps.
@@ -87,6 +88,13 @@ structure RTheory (TSig : GTermSignature) where
   towerHead : TSig.FunSym → Bool := constFalse
   towerHead_sound :
       ∀ f, towerHead f = true → isOpaque f = false ∧ GTermPattern.TowerTop top f := by
+    intro f h
+    simp at h
+  /-- symbols of the theory at which normalization keeps the head (`KeepsHead`), which the leaf
+  closer reads (`GTheory.keepsHead`): Diffie–Hellman's `exp` does not, `x^1` being `x`, while an
+  associative-commutative symbol without a unit does -/
+  keepsHead : TSig.FunSym → Bool := constFalse
+  keepsHead_sound : ∀ f, keepsHead f = true → isOpaque f = false ∧ KeepsHead (norm top) f := by
     intro f h
     simp at h
   /-- whether the alien-head law is known: a symbol of the theory yields an opaque-headed

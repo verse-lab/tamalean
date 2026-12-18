@@ -683,7 +683,8 @@ theorem shape_of_undecomposed {registry : GRuleRegistry Sig} [RegistryCarrier re
       | const d => exact .inr ⟨.inl ⟨n, rfl⟩, .inr ⟨d, rfl⟩⟩
       | func g bs =>
           exfalso
-          simp [HeadsClash, headClash, rigidHead, mayBeHeaded, hsides g bs (.inr rfl)] at hc
+          simp [HeadsClash, headClash, rigidHead, headKept, mayBeHeaded,
+            hsides g bs (.inr rfl)] at hc
   | const c =>
       cases q with
       | metaVar m =>
@@ -692,14 +693,16 @@ theorem shape_of_undecomposed {registry : GRuleRegistry Sig} [RegistryCarrier re
       | const d => exact .inr ⟨.inr ⟨c, rfl⟩, .inr ⟨d, rfl⟩⟩
       | func g bs =>
           exfalso
-          simp [HeadsClash, headClash, rigidHead, mayBeHeaded, hsides g bs (.inr rfl)] at hc
+          simp [HeadsClash, headClash, rigidHead, headKept, mayBeHeaded,
+            hsides g bs (.inr rfl)] at hc
   | func f as =>
       cases q with
       | metaVar m =>
           exact absurd rfl ((hdr (by simpa [checkDecomposeTermEqReduction] using hcs)).2 m)
       | fresh _ | const _ =>
           exfalso
-          simp [HeadsClash, headClash, rigidHead, mayBeHeaded, hsides f as (.inl rfl)] at hc
+          simp [HeadsClash, headClash, rigidHead, headKept, mayBeHeaded,
+            hsides f as (.inl rfl)] at hc
       | func g bs =>
           by_cases hfg : f = g
           · subst hfg
@@ -708,8 +711,8 @@ theorem shape_of_undecomposed {registry : GRuleRegistry Sig} [RegistryCarrier re
               simp [sharpTermGate, headArgwise, hsides f as (.inl rfl)]
             simp [checkDecomposeTermEqReduction, hgate, hpc, hl] at hcs
           · exfalso
-            simp [HeadsClash, headClash, rigidHead, mayBeHeaded, hsides f as (.inl rfl),
-              hsides g bs (.inr rfl), Ne.symm hfg] at hc
+            simp [HeadsClash, headClash, rigidHead, headKept, mayBeHeaded,
+              hsides f as (.inl rfl), hsides g bs (.inr rfl), Ne.symm hfg] at hc
 
 /-- **The search proposes the decomposition of an equation of the leaf that fails**, where the
 sides after the definitions are two applications of one head and arity, or one of them a
