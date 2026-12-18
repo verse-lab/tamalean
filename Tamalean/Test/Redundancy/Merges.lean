@@ -476,7 +476,7 @@ theorem distinctCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTra
   obtain ⟨htr, hfu⟩ := hv
   intro hreal; revert hreal
   -- the merge's one case is closed in Lean's context at once: `#0 = #1` against `#0 ≠ #1`
-  rstep (.kuUnique x ⟨0⟩ ⟨1⟩)
+  rstep_raw (.kuUnique x ⟨0⟩ ⟨1⟩)
 
 /-- Over every trace no plan of this shape checks. -/
 example : checkPlan registry distinctCtx (.reduce (.kuUnique x ⟨0⟩ ⟨1⟩) []) = false := by
@@ -547,7 +547,7 @@ theorem kuDefCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace 
     ¬ CtxRealized registry dt (Constraint.neIdx ⟨0⟩ ⟨1⟩ :: kuDefCtx) := by
   obtain ⟨htr, hfu⟩ := hv
   intro hreal; revert hreal
-  rstep (.kuUnique x ⟨0⟩ ⟨1⟩)
+  rstep_raw (.kuUnique x ⟨0⟩ ⟨1⟩)
 
 /-- Two steps that conclude `KD(?0)` and `KD(h(?1))`, with `?0 = h(?1)`. -/
 private def kdDefCtx : Ctx S :=
@@ -578,13 +578,17 @@ theorem ku_once :
       (tamarinFormula All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j) := by
   certify
 
-/-- The search's plan is the merge, alone. -/
+/--
+trace: [tamalean.step] refute_enter: KU(?0) logged at #0 and #1: one step, #0 = #1 — closes this case
+-/
+#guard_msgs in
+set_option trace.tamalean.step true in
+/-- The search's plan is the merge, alone, which `refute_enter` takes as the search's first
+simplification. -/
 example :
     ModuloTheory.HoldsNonRedundant registry
       (tamarinFormula All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j) := by
   refute_enter
-  guard_plan_exactly "kuUnique"
-  certify_leaf
 
 /-!
 Over every trace the lemma is false: the attacker may build a term twice, a public name with two

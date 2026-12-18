@@ -100,7 +100,7 @@ example : Lemmas.AlwaysStarts := by
 
 -- without the induction, the search follows `A(x)` back through ever earlier steps of `again`
 /--
-error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase A 1`
+error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase A #26`
 -/
 #guard_msgs (substring := true) in
 example : Lemmas.AlwaysStarts := by

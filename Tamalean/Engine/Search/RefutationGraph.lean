@@ -316,9 +316,9 @@ outgoing edges, then the global notes. -/
 
 /-! ## Rendering a reduction as the tactic that selects it
 
-Each reduction is rendered back into the *named tactic* that selects exactly it (`chase Psk 2`,
-`origin Secret`, `collide 7`, …), replicating the candidate enumeration and 1-based indexing of
-`pickMatch`, so the printed text can be pasted verbatim. -/
+Each reduction is rendered back into the *named tactic* that selects exactly it (`chase Psk`,
+`origin Secret #2`, `collide 7`, …), naming a goal as `pickMatch` reads it, so the printed text can
+be pasted verbatim. -/
 
 /-- Spell a head as a Lean identifier: a name the parser cannot read as an
 identifier (spaces, `.`, a leading digit — `Sig.factName` is an arbitrary
@@ -327,7 +327,7 @@ string) is `«…»`-quoted, exactly as `Name.mkSimple` round-trips it. -/
   let ok := fun (c : Char) => c.isAlphanum || c == '_' || c == '\'' || c == '!' || c == '?'
   if s.isEmpty || s.front.isDigit || !s.all ok then "«" ++ s ++ "»" else s
 
-/-- Candidate occurrences of facts for `chase <head> <n>`, in context order — mirrors `ctxFacts`
+/-- Candidate occurrences of facts for `chase <head>`, in context order — mirrors `ctxFacts`
 + `pickMatch`, which select by the registry's own name, exactly: the premises of the context's
 nodes, in the state at their slots, as the search and the step tactics read them. -/
 @[expose] def occurrenceCandidates (ctx : Ctx Sig) (head : String) :
@@ -353,13 +353,25 @@ nodes, in the state at their slots, as the search and the step tactics read them
         if headOfStr (toString A) == head then some (A, s) else none
     | _ => none
 
-/-- The 1-based disambiguation index the named tactic needs (empty when the
-name alone is unambiguous). -/
-@[expose] def idxSuffix [BEq α] (cands : List α) (x : α) : String :=
-  if cands.length ≤ 1 then ""
-  else match cands.findIdx? (· == x) with
-    | some i => s!" {i + 1}"
-    | none => ""
+/-- **What names the goal of the action `A` at `s` among the observations `cands` of its head**,
+as the named tactic reads it: nothing where it is the only one; else its time point, `#s`, and
+where several are at `s`, its 1-based place among them. -/
+@[expose] def slotSuffix (cands : List (GActionPattern Sig × TimeMetaId)) (A : GActionPattern Sig)
+    (s : TimeMetaId) : String :=
+  if cands.length ≤ 1 then "" else
+  let here := cands.filter (·.2 == s)
+  if here.length ≤ 1 then s!" #{s.val}" else
+  match here.findIdx? (·.1 == A) with
+  | some i => s!" #{s.val} {i + 1}"
+  | none => s!" #{s.val}"
+
+/-- **What names the premise `l` of the step at `t` among the occurrences `cands` of its head**:
+nothing where it is the only one; else the step's time point, `#t`, and where the step has several,
+the premise's position, Tamarin's `▶l`. -/
+@[expose] def premiseSuffix (cands : List (GFactPattern Sig × TimeMetaId)) (t : TimeMetaId)
+    (l : Nat) : String :=
+  if cands.length ≤ 1 then "" else
+  if (cands.filter (·.2 == t)).length ≤ 1 then s!" #{t.val}" else s!" #{t.val} {l}"
 
 /-- What a step with the successor cases `cs` does to the goal. -/
 def branchSuffix {α : Type} (cs : List α) : String :=
@@ -390,7 +402,7 @@ the head move for bare `chase`, or swept by `saturate`). -/
         ("", s!"{pr.act A} at #{s.val} is an action of the step there")
       else
         let head := headOfStr (toString A)
-        (s!"origin {identOf head}{idxSuffix (observationCandidates ctx head) (A, s)}",
+        (s!"origin {identOf head}{slotSuffix (observationCandidates ctx head) A s}",
          s!"the step that emitted {pr.act A}")
   | .splitEq a b => ("", s!"case split on {pr.pat (.metaVar a)} = {pr.pat (.metaVar b)}")
   | .consumerCollide n _ _ =>
@@ -437,9 +449,9 @@ the head move for bare `chase`, or swept by `saturate`). -/
           | _ => none).head?) with
       | some F =>
           let head := headOfStr (toString F)
-          let at_ := if frontSlot? F ctx == some t then "" else s!" at #{t.val}"
-          (s!"chase {identOf head}{idxSuffix (occurrenceCandidates ctx head) (F, t)}",
-           s!"case-split the sources of {pr.fact F}{at_}")
+          let sfx := premiseSuffix (occurrenceCandidates ctx head) t l
+          let at_ := if !sfx.isEmpty || frontSlot? F ctx == some t then "" else s!" at #{t.val}"
+          (s!"chase {identOf head}{sfx}", s!"case-split the sources of {pr.fact F}{at_}")
       | none => ("", s!"case-split the sources of premise {l} of #{t.val}")
   | .edgeUnique (s, k, t, l) (s', k', t', l') =>
       ("", s!"the edges #{s.val}.{k} → #{t.val}.{l} and #{s'.val}.{k'} → #{t'.val}.{l'} are one \

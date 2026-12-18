@@ -395,33 +395,23 @@ abbrev gotKey : TraceFormula S :=
   tamarinFormula All X #i. Got(X) @ #i ==> Ex x #j. Sent(x) @ #j & X = exp("g", x)
 
 /-! **Step by step.**  After the premise `Msg(?0)` is solved the context has the definition
-`'g'^?3 = ?0`, and the applicable step is its substitution, which bare `chase` takes; the kernel
-re-derives it (`checkReductionR_step`).  It replaces `?0` under the binders of the negated goal
-too, `∀ x #j. ¬Sent(x) @ #j ∨ ?0 ≠ 'g'^x`, whose instance at the `Send` step then closes the
-goal. -/
+`'g'^?3 = ?0`, which the step's simplification substitutes; the kernel checks it with the step.  It
+replaces `?0` under the binders of the negated goal too, `∀ x #j. ¬Sent(x) @ #j ∨ ?0 ≠ 'g'^x`,
+whose instance at the `Send` step then closes the goal.  The trace names both. -/
 
 /--
-info: applicable steps (bare `chase` applies the first):
-  1. `chase` — substitute exp($g, ?3) for ?0, which the context defines so
+trace: [tamalean.step] origin Got: the step that emitted Got(?0)
 ---
-info: Applicable steps:
-  [apply] chase -- substitute exp($g, ?3) for ?0, which the context defines so
----
-info: applicable steps (bare `chase` applies the first):
-  1. `chase` — instantiate (∀?1. (∀#1. (¬Sent(?1) @ #1 ∨ exp($g, ?3) ≠ exp($g, ?1)))) with ?1 ↦ ?3, #1 ↦ #2 — closes this goal
----
-info: Applicable steps:
-  [apply] chase -- instantiate (∀?1. (∀#1. (¬Sent(?1) @ #1 ∨ exp($g, ?3) ≠ exp($g, ?1)))) with ?1 ↦ ?3, #1 ↦ #2 — closes this goal
+trace: [tamalean.step] chase Msg: case-split the sources of Msg(?0), then:
+    substitute exp($g, ?3) for ?0, which the context defines so
+    instantiate (∀?1. (∀#1. (¬Sent(?1) @ #1 ∨ exp($g, ?3) ≠ exp($g, ?1)))) with ?1 ↦ ?3, #1 ↦ #2 — closes this case
 -/
 #guard_msgs in
+set_option trace.tamalean.step true in
 example : ModuloTheory.Holds registry gotKey := by
   refute_enter
   origin Got
   chase Msg
-  steps?
-  chase
-  steps?
-  chase
 
 example : ModuloTheory.Holds registry gotKey := by
   certify
@@ -460,7 +450,7 @@ example : ModuloTheory.Holds Dh.registry DHModel.forwardSecrecyFormula := by
 
 set_option tamalean.certifySubstitution false in
 /--
-error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase Out 1` — case-split the sources of Out(?57)
+error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase Out #63` — case-split the sources of Out(?57)
 -/
 #guard_msgs (substring := true) in
 example : ModuloTheory.Holds Dh.registry DHModel.forwardSecrecyFormula := by

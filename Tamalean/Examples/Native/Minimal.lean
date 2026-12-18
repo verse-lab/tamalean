@@ -59,16 +59,15 @@ theorem registerUnique :
   refute
 
 set_option tamalean.check "native" in
-/-- A nonce is registered once, by step tactics: compiled code computes each step's cases, and
-checks the steps and the closer of the case the last one closes at once. -/
+/-- A nonce is registered once, by step tactics: compiled code checks each step, its move and the
+search's simplification after it, which closes the goal at the second. -/
 theorem registerUniqueSteps :
     model.Holds (tamarinFormula
       All a b c d n #i #j.
         Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
   refute_enter
-  origin Register 2
-  origin Register 2
-  collide 4
+  origin Register #1
+  origin Register #0
 
 set_option tamalean.check "native" in
 /-- A run can finish: the trace `certify` builds, checked by compiled code. -/

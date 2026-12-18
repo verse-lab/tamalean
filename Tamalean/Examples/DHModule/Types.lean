@@ -28,10 +28,10 @@ The proof is entered by `refute_enter` and the step tactics, and no helper lemma
   first disjunct; Bob's output, whose `OUT_BOB` is the second; Alice's output, of the other
   format.
 
-`rclose` closes every leaf.  `certify_all_traces` does not find this proof: it follows the
-attacker's knowledge of Bob's key before its knowledge of the message, and over every trace a
-chain of the theory's deconstructions (`d_add_0`) from a public key never ends, with or without
-`by_induction`.
+Each step closes the cases its simplification refutes, and the last ones leave none open.
+`certify_all_traces` does not find this proof: it follows the attacker's knowledge of Bob's key
+before its knowledge of the message, and over every trace a chain of the theory's deconstructions
+(`d_add_0`) from a public key never ends, with or without `by_induction`.
 -/
 
 @[expose] public section
@@ -53,12 +53,9 @@ theorem types : Lemmas.types := by
   refute_enter
   origin IN_ALICE
   chase
-  chase
   chase KU
-  all_goals (try rclose)
-  all_goals (chase; chase)
-  all_goals chase KU 1
-  all_goals rclose
+  · chase KU #5 0
+  · chase KU #10 0
 
 /-- info: 'Tamalean.Examples.DHModule.Types.types' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

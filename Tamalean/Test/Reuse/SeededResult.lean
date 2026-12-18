@@ -63,12 +63,15 @@ def distinctL : ReusableLemma registry :=
 
 /--
 error: certify_leaf: this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
-path from the goal (2 steps):
-  1. open the witness of (∃#0. P($a) @ #0) → P($a) @ #1
-  2. `origin P` — the step that emitted P($a) → R at #1
+path from the goal (3 steps):
+  1. open the witness of (∃#0. P($a) @ #0) → P($a) @ #2
+  2. `origin P #1` — the step that emitted P($a) → R at #1
+  3. `origin P #2` — the step that emitted P($a) → R at #2
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #1  R
+    actions:  P($a)
+■ #2  R
     actions:  P($a)
 constraints: $a ≠ $b; (∃#0. P($a) @ #0); (∀?0. (∀#0. (¬P(?0) @ #0 ∨ ?0 ≠ $b)))
 (continue by hand from this leaf with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)

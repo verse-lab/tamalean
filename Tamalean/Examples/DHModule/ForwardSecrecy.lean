@@ -104,8 +104,8 @@ theorem honest_key_secret : honestKeyFormula.Holds registry := by
   refute_enter
   origin IN_ALICE
   origin OUT_BOB
-  origin K 3
-  iterate 15 chase
+  origin K #2
+  iterate 8 chase
   realize
   apply key_unknown registry carrier rfl table_valid payload frFromFresh htr hfu
   case hk => dsimp only [theorySymbols]; with_reducible assumption
