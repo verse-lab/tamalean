@@ -8,11 +8,12 @@ public import Tamalean.Engine.Theory.FreshSubst
 # What a theory described per symbol proves
 
 A theory supplies its equations `E` (the specification's `EquationalTheory`, unchanged), a
-normalizer described per symbol (`PerSymbol`), its equations besides AC (`rules`), and these facts
-(`PerSymbol.Laws`), each with its meaning:
+normalizer described per symbol (`PerSymbol`, a map from a symbol to how it is treated, read by
+`PerSymbol.lookup`: the order of its entries does not matter, `lookup_eq_of_perm`), its equations
+besides AC (`rules`), and these facts (`PerSymbol.Laws`), each with its meaning:
 
-* the equations are AC for the AC symbols, then the rules, which mention no fresh name and, like
-  AC, only the theory's symbols (`equations`, `rules_freshFree`, `inTheory`);
+* the equations are, in any order, AC for the AC symbols and the rules, which mention no fresh name
+  and, like AC, only the theory's symbols (`equations`, `rules_freshFree`, `inTheory`);
 * per symbol (`SymbolLaws`): an AC symbol's unit is a kept symbol, with the unit law among the
   equations, and its merge satisfies `MergeLaws` and merges normal atoms into a normal atom; a
   rule at the root equals the application it rewrites, returns a normal form on normal arguments,
@@ -64,16 +65,16 @@ def SymbolLaws (f : TSig.FunSym) : SymbolNorm TSig → Prop
   | .root r => RootLaws P E f r
 
 /-- **What a theory described per symbol proves**: `P` normalizes for the equations `E`, AC for
-its AC symbols followed by `rules`. -/
+its AC symbols and `rules`. -/
 structure Laws (rules : Equations TSig) : Prop where
-  /-- the equations are AC for the AC symbols, then the rules -/
-  equations : E = P.acSpec.equations ++ rules
+  /-- the equations are, in any order, AC for the AC symbols and the rules -/
+  equations : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ rules
   /-- no rule mentions a fresh name -/
   rules_freshFree : Equations.freshFree rules = true
   /-- the equations mention the theory's symbols only -/
   inTheory : ∀ e ∈ E, patInTheory P.isOpaque e.1 = true ∧ patInTheory P.isOpaque e.2 = true
   /-- each symbol's normalization has the laws of its kind -/
-  symbols : ∀ f k, (f, k) ∈ P.entries → SymbolLaws P E f k
+  symbols : ∀ f k, P.lookup f = some k → SymbolLaws P E f k
   /-- both sides of each rule have one normal form, on normal values -/
   rules_agree : ∀ e ∈ rules, ∀ σ : TermValuation TSig, (∀ x, Canon P.top (σ x)) →
     norm P.top (e.1.eval σ) = norm P.top (e.2.eval σ)
@@ -107,6 +108,17 @@ theorem lookup_of_mem {f : TSig.FunSym} {k : SymbolNorm TSig} (h : (f, k) ∈ P.
     P.lookup f = some k :=
   lookup_of_mem_aux P.entries P.nodup h
 
+/-- **The order of the entries does not matter**: tables with the same entries look up alike. -/
+theorem lookup_eq_of_perm {Q : PerSymbol TSig} (hp : P.entries.Perm Q.entries) :
+    P.lookup = Q.lookup := by
+  funext f
+  cases hl : Q.lookup f with
+  | some k => exact lookup_of_mem (hp.mem_iff.mpr (mem_of_lookup hl))
+  | none =>
+      cases hP : P.lookup f with
+      | none => rfl
+      | some k => cases (lookup_of_mem (P := Q) (hp.mem_iff.mp (mem_of_lookup hP))).symm.trans hl
+
 theorem isOpaque_iff {f : TSig.FunSym} : P.isOpaque f = true ↔ P.lookup f = none := by
   unfold PerSymbol.isOpaque PerSymbol.lookup
   simp only [Bool.not_eq_eq_eq_not, Bool.not_true, List.any_eq_false, beq_iff_eq,
@@ -121,6 +133,14 @@ theorem isOpaque_of_mem {f : TSig.FunSym} {k : SymbolNorm TSig} (h : (f, k) ∈ 
 theorem layer_of_mem {f : TSig.FunSym} {k : SymbolNorm TSig} (h : (f, k) ∈ P.entries) :
     layer P f = true := by
   simp [layer, isOpaque_of_mem h]
+
+theorem isOpaque_of_lookup {f : TSig.FunSym} {k : SymbolNorm TSig} (h : P.lookup f = some k) :
+    P.isOpaque f = false :=
+  isOpaque_of_mem (mem_of_lookup h)
+
+theorem layer_of_lookup {f : TSig.FunSym} {k : SymbolNorm TSig} (h : P.lookup f = some k) :
+    layer P f = true :=
+  layer_of_mem (mem_of_lookup h)
 
 theorem lookup_of_layer {f : TSig.FunSym} (h : layer P f = true) :
     ∃ k, P.lookup f = some k := by
@@ -214,7 +234,7 @@ theorem layerAtoms_mulN (hop : P.lookup op = some (.ac u none)) {a b v : GTerm T
     (h : v ∈ layerAtoms (layer P) (mulN op u a b)) :
     v ∈ layerAtoms (layer P) a ∨ v ∈ layerAtoms (layer P) b := by
   rw [mulN_eq_sum] at h
-  exact layerAtoms_sum (layer_of_mem (mem_of_lookup hop)) (layer_of_mem (mem_of_lookup hu))
+  exact layerAtoms_sum (layer_of_lookup hop) (layer_of_lookup hu)
     (noKeys_laws (E := [])) h
 
 end AC

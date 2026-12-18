@@ -6,7 +6,9 @@ public import Tamalean.Engine.Theory.ACNormalize
 /-!
 # A normalizer described per symbol
 
-A theory's normalizer, given symbol by symbol (`PerSymbol`).  Each symbol of the theory is
+A theory's normalizer, given symbol by symbol (`PerSymbol`): a map from each symbol of the theory
+to how normalization treats it, read by `PerSymbol.lookup`, whose entries may come in any order.
+Each symbol of the theory is
 
 * **kept** (`SymbolNorm.kept`): normalization leaves its applications as they are;
 * **associative and commutative with a unit** (`SymbolNorm.ac`): the atoms of both arguments,
@@ -97,8 +99,8 @@ def acUnit? : SymbolNorm TSig → Option TSig.FunSym
 
 end SymbolNorm
 
-/-- **A normalizer described per symbol**: the theory's symbols, distinct, each with how
-normalization treats it. -/
+/-- **A normalizer described per symbol**: a map from the theory's symbols to how normalization
+treats each, by its entries, in any order, of distinct symbols. -/
 structure PerSymbol (TSig : GTermSignature) where
   /-- each symbol of the theory, with how normalization treats it -/
   entries : List (TSig.FunSym × SymbolNorm TSig)

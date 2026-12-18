@@ -53,9 +53,8 @@ def hdecRule (S : Symbols TSig) : List (GTerm TSig) → Option (GTerm TSig)
 /-- **The normalizer, per symbol.** -/
 def perSymbol (S : Symbols TSig) : PerSymbol TSig where
   entries := [(S.henc, .kept), (S.hdec, .root (hdecRule S)), (S.pk, .kept),
-    (S.padd, .ac S.pzero none), (S.pzero, .kept), (S.hadd, .ac S.hunit (some (encMerge S))),
-    (S.hunit, .kept)]
-  nodup := ((List.perm_append_comm (l₁ := [S.hadd, S.hunit]) (l₂ := [S.padd, S.pzero])).cons _
-    |>.cons _ |>.cons _).nodup_iff.mp S.distinct
+    (S.hadd, .ac S.hunit (some (encMerge S))), (S.hunit, .kept), (S.padd, .ac S.pzero none),
+    (S.pzero, .kept)]
+  nodup := S.distinct
 
 end Tamalean.Examples.HEncMonoid.HEnc

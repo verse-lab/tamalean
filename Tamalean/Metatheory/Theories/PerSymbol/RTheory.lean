@@ -31,7 +31,7 @@ variable {TSig : GTermSignature} {P : PerSymbol TSig} {E : Equations TSig}
 
 section AC
 
-variable {f u : TSig.FunSym} {m : Option (Merge TSig)} (hf : (f, .ac u m) ∈ P.entries)
+variable {f u : TSig.FunSym} {m : Option (Merge TSig)} (hf : P.lookup f = some (.ac u m))
 
 include h hf
 
@@ -39,7 +39,7 @@ theorem ac_unit : P.top u [] = .func u [] :=
   top_kept (h.symbols f _ hf).1 []
 
 theorem ac_top (a b : GTerm TSig) : P.top f [a, b] = (acMerge m).sum f u a b :=
-  top_ac (lookup_of_mem hf) a b
+  top_ac hf a b
 
 theorem ac_merge : MergeLaws (acMerge m) E f u (layer P) := (h.symbols f _ hf).2.2.1
 
@@ -49,9 +49,8 @@ theorem ac_canon : ∀ g g' k, Canon P.top g → Canon P.top g' → Mergeable (a
 
 theorem ac_hasACU : ACU.HasACU E f u where
   ac e he := by
-    rw [h.equations]
-    refine List.mem_append_left _ (List.mem_flatMap.mpr ⟨⟨f⟩, ?_, he⟩)
-    exact List.mem_filterMap.mpr ⟨(f, .ac u m), hf, rfl⟩
+    refine (h.equations e).mpr (List.mem_append_left _ (List.mem_flatMap.mpr ⟨⟨f⟩, ?_, he⟩))
+    exact List.mem_filterMap.mpr ⟨(f, .ac u m), mem_of_lookup hf, rfl⟩
   unit := (h.symbols f _ hf).2.1
 
 theorem canon_ac_top {a b : GTerm TSig} (ha : Canon P.top a) (hb : Canon P.top b) :
@@ -61,13 +60,13 @@ theorem canon_ac_top {a b : GTerm TSig} (ha : Canon P.top a) (hb : Canon P.top b
 
 end AC
 
-/-- An AC entry, from an AC declaration of the theory. -/
+/-- An AC symbol, from an AC declaration of the theory. -/
 theorem acDecl_entry {d : AC.SpineDecl TSig} (hd : d ∈ P.acDecls) :
-    ∃ u m, (d.head, SymbolNorm.ac u m) ∈ P.entries := by
+    ∃ u m, P.lookup d.head = some (.ac u m) := by
   obtain ⟨⟨f, k⟩, hk, he⟩ := List.mem_filterMap.mp hd
   obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.mp he
   cases k with
-  | ac u' m => exact ⟨u', m, hk⟩
+  | ac u' m => exact ⟨u', m, lookup_of_mem hk⟩
   | kept => cases hu
   | root _ => cases hu
 
@@ -83,14 +82,14 @@ theorem topCanon : TopCanon P.top := by
   cases hl : P.lookup f with
   | none => exact hfunc (top_of_isOpaque (isOpaque_iff.mpr hl) args)
   | some k =>
-      have hk := h.symbols f k (mem_of_lookup hl)
+      have hk := h.symbols f k hl
       cases k with
       | kept => exact hfunc (top_kept hl args)
       | ac u m =>
           by_cases hlen : args.length = 2
           · match args, hlen, hargs with
             | [a, b], _, hargs =>
-                exact canon_ac_top h (mem_of_lookup hl) (hargs a (by simp)) (hargs b (by simp))
+                exact canon_ac_top h hl (hargs a (by simp)) (hargs b (by simp))
           · exact hfunc (top_ac_of_length hl hlen)
       | root r =>
           cases hr : r args with
@@ -109,15 +108,15 @@ theorem stays_equal (f : TSig.FunSym) (args : List (GTerm TSig)) :
   cases hl : P.lookup f with
   | none => rw [top_of_isOpaque (isOpaque_iff.mpr hl)]; exact .refl _
   | some k =>
-      have hk := h.symbols f k (mem_of_lookup hl)
+      have hk := h.symbols f k hl
       cases k with
       | kept => rw [top_kept hl]; exact .refl _
       | ac u m =>
           by_cases hlen : args.length = 2
           · match args, hlen with
             | [a, b], _ =>
-                rw [ac_top h (mem_of_lookup hl)]
-                exact eq_sum (ac_hasACU h (mem_of_lookup hl)) (ac_merge h (mem_of_lookup hl)) a b
+                rw [ac_top h hl]
+                exact eq_sum (ac_hasACU h hl) (ac_merge h hl) a b
           · rw [top_ac_of_length hl hlen]; exact .refl _
       | root r =>
           rw [top_root hl]
@@ -134,8 +133,7 @@ theorem equations_agree :
     norm_idempotent_of_topCanon (topCanon h)
   rw [norm_eval_normTerm_valuation hidem tv lhs, norm_eval_normTerm_valuation hidem tv rhs]
   have hc : ∀ x, Canon P.top (norm P.top (tv x)) := fun x => canon_norm' h _
-  rw [h.equations] at hmem
-  rcases List.mem_append.mp hmem with hac | hr
+  rcases List.mem_append.mp ((h.equations _).mp hmem) with hac | hr
   · obtain ⟨d, hd, he⟩ := List.mem_flatMap.mp hac
     obtain ⟨u, m, hf⟩ := acDecl_entry hd
     have hop := ac_top h hf
@@ -231,7 +229,7 @@ argument. -/
 theorem layerAtomsClosed : LayerAtomsClosed (layer P) P.top := by
   intro f hf args v hv
   obtain ⟨k, hl⟩ := lookup_of_layer hf
-  have hk := h.symbols f k (mem_of_lookup hl)
+  have hk := h.symbols f k hl
   have hfunc : P.top f args = .func f args → ∃ a ∈ args, v ∈ layerAtoms (layer P) a :=
     fun he => (mem_layerAtoms_func_in hf).mp (he ▸ hv)
   cases k with
@@ -240,10 +238,9 @@ theorem layerAtomsClosed : LayerAtomsClosed (layer P) P.top := by
       by_cases hlen : args.length = 2
       · match args, hlen with
         | [a, b], _ =>
-            have hm := mem_of_lookup hl
-            rw [ac_top h hm] at hv
-            rcases layerAtoms_sum hf (layer_of_mem (mem_of_lookup (h.symbols f _ hm).1))
-              (ac_merge h hm) hv with h' | h'
+            rw [ac_top h hl] at hv
+            rcases layerAtoms_sum hf (layer_of_lookup (h.symbols f _ hl).1) (ac_merge h hl) hv
+              with h' | h'
             · exact ⟨a, by simp, h'⟩
             · exact ⟨b, by simp, h'⟩
       · exact hfunc (top_ac_of_length hl hlen)
@@ -291,7 +288,7 @@ def rtheory (P : PerSymbol TSig) (E rules : Equations TSig) (h : Laws P E rules)
   ac := P.acSpec
   rules := rules
   top := P.top
-  cert := h.equations ▸ cert h
+  cert := Join.cert_of_mem_iff (cert h) fun e => (h.equations e).symm
   rules_freshFree := h.rules_freshFree
   fresh_occurs := fresh_occurs h
   acNormal := acNormal h
@@ -303,7 +300,7 @@ def rtheory (P : PerSymbol TSig) (E rules : Equations TSig) (h : Laws P E rules)
   keepsArgs_sound _ h := NormConstructor.keepsArgs fun args _ => top_of_keepsArgs h args
   acInTheory d hd := by
     obtain ⟨u, m, hf⟩ := acDecl_entry hd
-    exact isOpaque_of_mem hf
+    exact isOpaque_of_lookup hf
   alienHead := true
   alienHead_sound _ := by
     intro f args hf g bs he hg
@@ -315,13 +312,14 @@ def rtheory (P : PerSymbol TSig) (E rules : Equations TSig) (h : Laws P E rules)
     obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hcm
     exact ⟨a, ha, hsub⟩
 
-theorem rtheory_equations : (rtheory P E rules h).equations = E := h.equations.symm
+theorem rtheory_equations : ∀ e, e ∈ (rtheory P E rules h).equations ↔ e ∈ E :=
+  fun e => (h.equations e).symm
 
 /-- **The theory is composable** with a model's destructor equations. -/
 theorem composable : (rtheory P E rules h).Composable where
   topCanon := topCanon h
   alien_subterm := alien_subterm h
-  equations_inTheory e he := h.inTheory e (rtheory_equations h ▸ he)
+  equations_inTheory e he := h.inTheory e ((rtheory_equations h e).mp he)
 
 end Tamalean.Metatheory.Theories.PerSymbol
 
@@ -330,7 +328,7 @@ namespace Tamalean.Metatheory.Theories.NormalizedEquationalTheory
 open PerSymbol
 
 /-- **A theory described per symbol, with the laws the frontend reads**: the normalizer `P S`
-for the equations, AC followed by `rules S`, from `PerSymbol.Laws`. -/
+for the equations, AC and `rules S`, from `PerSymbol.Laws`. -/
 @[instance_reducible] def ofPerSymbol {Symbols : GTermSignature → Type} [T : EquationalTheory Symbols]
     (P : ∀ {TSig : GTermSignature}, Symbols TSig → PerSymbol TSig)
     (rules : ∀ {TSig : GTermSignature}, Symbols TSig → Equations TSig)

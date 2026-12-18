@@ -33,9 +33,9 @@ class NormalizedEquationalTheory (Symbols : GTermSignature → Type) extends Equ
     where
   /-- the theory as a rewrite theory modulo AC, with its certified normalizer -/
   rtheory {TSig : GTermSignature} [Destructors TSig] : Symbols TSig → RTheory TSig
-  /-- the normalizer is for the theory's equations -/
+  /-- the normalizer is for the theory's equations: both lists have the same members -/
   rtheory_equations {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig) :
-    (rtheory S).equations = equations S
+    ∀ e, e ∈ (rtheory S).equations ↔ e ∈ equations S
   /-- a model's destructor equations go on top of it (`RTheory.withDestructors`) -/
   composable {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig) :
     (rtheory S).Composable
@@ -58,6 +58,13 @@ namespace NormalizedEquationalTheory
 
 variable {Symbols : GTermSignature → Type} [NormalizedEquationalTheory Symbols]
   {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
+/-- The rewrite theory's equations, in its order, have the members of the equations of a model
+whose builtin is the theory (`SplitAttacker.isNormalizingFor_equations` reads it). -/
+theorem mem_builtin_equations {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig) (e) :
+    e ∈ (rtheory S).equations ↔
+      e ∈ [(⟨S⟩ : Model.Builtin TSig)].flatMap fun b => b.theory.equations b.S := by
+  simp [rtheory_equations]
 
 /-- **The carrier of a model over the theory with ground equations** (the layer of its destructor
 equations `D` and its ground equations `G` on the theory) reads its destructor equations

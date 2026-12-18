@@ -210,7 +210,11 @@ theorem hdec_laws : RootLaws (perSymbol S) (EquationalTheory.equations S) S.hdec
 /-- **The normalizer's laws**, from which `NormalizedEquationalTheory.ofPerSymbol` derives the
 rest. -/
 theorem laws : Laws (perSymbol S) (EquationalTheory.equations S) (rules S) where
-  equations := rfl
+  equations e := by
+    show e ∈ Theories.AC.equations S.padd ++ Theories.AC.equations S.hadd ++ rules S ↔
+      e ∈ Theories.AC.equations S.hadd ++ Theories.AC.equations S.padd ++ rules S
+    simp only [List.mem_append]
+    tauto
   rules_freshFree := rfl
   inTheory e he := by
     simp only [EquationalTheory.equations, Theories.AC.equations, rules, List.cons_append,
@@ -218,16 +222,17 @@ theorem laws : Laws (perSymbol S) (EquationalTheory.equations S) (rules S) where
     rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
       simp [patInTheory, patInTheoryList, PerSymbol.isOpaque, perSymbol]
   symbols f k h := by
+    have h := mem_of_lookup h
     simp only [perSymbol, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at h
     rcases h with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
       ⟨rfl, rfl⟩
     · trivial
     · exact hdec_laws S
     · trivial
+    · exact ⟨lookup_hunit S, (hasACU_hadd S).unit, encMerge_laws S, encMerge_canon S⟩
+    · trivial
     · exact ⟨lookup_pzero S, (hasACU_padd S).unit, noKeys_laws,
         fun g g' _ _ _ hm => absurd hm (not_mergeable_noKeys g g')⟩
-    · trivial
-    · exact ⟨lookup_hunit S, (hasACU_hadd S).unit, encMerge_laws S, encMerge_canon S⟩
     · trivial
   rules_agree e he σ hσ := by
     simp only [rules, List.mem_cons, List.not_mem_nil, or_false] at he

@@ -7,8 +7,9 @@ public import Tamalean.Metatheory.Theory.JoinLaws
 # Two theories described per symbol, combined
 
 Two tables with no symbol in common unite into one table (`union`), whose normalizer is the join
-of the two theories (`top_union`).  The join has the laws the frontend reads, from each theory's
-facts per symbol, with no proof of its own (`join_laws`).
+of the two theories (`top_union`).  The join's equations are the two theories', up to order
+(`join_equations`), and it has the laws the frontend reads, from each theory's facts per symbol,
+with no proof of its own (`join_laws`).
 -/
 
 @[expose] public section
@@ -76,6 +77,15 @@ theorem top_union :
               rcases List.mem_append.mp (mem_of_lookup hl) with hm | hm
               · cases (lookup_of_mem hm).symm.trans hl₁
               · cases (lookup_of_mem hm).symm.trans hl₂
+
+/-- **The join's equations** are, up to order, the two theories'. -/
+theorem join_equations (e) :
+    e ∈ (RTheory.join (rtheory P₁ E₁ rules₁ h₁) (rtheory P₂ E₂ rules₂ h₂)
+      (disjoint h₁ h₂ hn) (composable h₁) (composable h₂)).equations ↔ e ∈ E₁ ++ E₂ := by
+  rw [List.mem_append, ← rtheory_equations h₁ e, ← rtheory_equations h₂ e]
+  simp only [RTheory.equations, RTheory.join, acJoin, AC.ACSpec.equations, List.flatMap_append,
+    List.mem_append]
+  tauto
 
 /-- **The join's laws**, from each theory's facts per symbol: composable, the swap law and the
 layer-atom law. -/
