@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Metatheory.Theories.DHGroup.Signed
+public import Tamalean.Metatheory.Theories.PerSymbol.Group
 import Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
 public import Tamalean.Metatheory.Theory.VariantsSound
 public import Tamalean.Engine.Theory.RTheory
@@ -15,33 +16,21 @@ open Tamalean.Spec
 /-!
 # The DH group, against the specification
 
-`top_cert : NormalizerCert (eqs S) (top S)` — faithfulness included, over the whole
-equation list (AC for `mult` and Tamarin's thirteen rules), from the distinctness of the
-five symbols alone — and with it the three extra obligations of an `RTheory`: the weak
-freshness law (`top_fresh_occurs`), AC-normal output (`top_acNormal`), and sound clash
-gates (`gatedShape`).  `rtheory S` packages them.
+The facts about the DH group's normalizer `top` that its table (`DHGroup/PerSymbol.lean`) does not
+prove generically: those of exponentiation, and the search's tables.
 
-* **Canonical forms** (`Canon`: every node a fixed point of `top`).  A canonical term is
-  the Lankford normal form of its own signed bag, and that bag is reduced (sorted, no
-  atom on both sides) and made of canonical group atoms (`canon_gflat`).  Conversely the
-  Lankford normal form of every reduced bag of canonical atoms is canonical
-  (`canon_genc`, by induction along the comb: each partial comb is itself the normal
-  form of a reduced bag, so `gmul` fixes it).  A canonical `exp` node is
-  `exp(b, e)` with `b` canonical, not an `exp` node, not `DH-neutral`, and `e`
-  canonical, not `one` (`canon_exp`).
-* **Canonical extensionality** (`canon_ext_coef`): two canonical terms with the same
-  integer coefficient for every atom are equal — immediate from the above, because a
-  reduced bag is determined by its coefficients (`Reduced.ext`).
-* **`equations_agree`** — every group equation (the two AC equations and rules 4–13)
-  by `canon_ext_coef`: both sides are canonical, and their coefficients agree by linear
-  arithmetic (`coef_gmul`, `coef_ginv`, `coef_one`; closed by `omega`).  The three `exp`
-  rules through the DH monoid's generic exponent layer: `expTop_tower` needs the group
-  product to be associative (on all terms, `gmul_assoc`) with `one` as a two-sided unit
-  on canonical terms — its `m = one` branch is live here.
-* **`stays_equal`** — `Signed` §5 for the group layer (`eq_gmul`, `eq_ginv`, from the
-  four group laws `HasGroup` that rules 4, 5, 8, 13 supply, plus AC and rule 9), one
-  rule instance per `expTop` branch for the exponent layer.
-* **`output_normal`** — `top` maps canonical arguments to canonical terms (`canon_top`).
+* **Canonical forms** (`Canon`: every node a fixed point of `top`, the generic
+  `Normalization.Canon`).  The group layer's are the table's group kind's
+  (`PerSymbol.canon_gmul`, `PerSymbol.canon_ext_coef`, …).  A canonical `exp` node is
+  `exp(b, e)` with `b` canonical, not an `exp` node, not `DH-neutral`, and `e` canonical, not
+  `one` (`canon_exp`); the exponent layer maps canonical arguments to canonical terms
+  (`canon_expTop`).
+* **The tower rule on normal forms** (`expTop_tower_canon`): the group product is associative
+  (on all terms, `gmul_assoc`) with `one` as a two-sided unit on canonical terms.
+* **The exponent layer's steps** (`eq_exp_one`, `eq_exp_neutral`, `eq_exp_exp`), and the group
+  laws (`hasGroup`).
+* **The variants of exponentiation**, **the group of exponents** and **the tower head**, which
+  the search reads (`expVariants`, `expGroup`, `top_towerTop`).
 -/
 
 namespace Tamalean.Spec.Theories.DHGroup
@@ -135,324 +124,47 @@ end Shape
 
 /-! ## §2  Canonical terms -/
 
-mutual
-
 /-- `t` is built entirely out of `top`-fixed applications. -/
-def Canon (S : Symbols TSig) : GTerm TSig → Prop
-  | .fresh _ => True
-  | .const _ => True
-  | .func f args => CanonList S args ∧ top S f args = .func f args
-
-/-- `Canon` on every element of a list. -/
-def CanonList (S : Symbols TSig) : List (GTerm TSig) → Prop
-  | [] => True
-  | t :: ts => Canon S t ∧ CanonList S ts
-
-end
+abbrev Canon (S : Symbols TSig) : GTerm TSig → Prop := Normalization.Canon (top S)
 
 section Canonical
 
 variable (S : Symbols TSig)
 
-theorem canonList_iff (l : List (GTerm TSig)) :
-    CanonList S l ↔ ∀ a ∈ l, Canon S a := by
-  induction l with
-  | nil => simp [CanonList]
-  | cons t ts ih => simp [CanonList, ih]
-
 theorem canon_func (f : TSig.FunSym) (args : List (GTerm TSig)) :
-    Canon S (.func f args) ↔ ((∀ a ∈ args, Canon S a) ∧ top S f args = .func f args) := by
-  show (CanonList S args ∧ _) ↔ _
-  rw [canonList_iff]
+    Canon S (.func f args) ↔ ((∀ a ∈ args, Canon S a) ∧ top S f args = .func f args) :=
+  Normalization.canon_func
 
 /-- Canonical terms are fixed points of the normalizer. -/
-theorem canon_norm_eq : ∀ t : GTerm TSig, Canon S t → norm (top S) t = t := by
-  intro t
-  induction t using GTerm.inductionOn with
-  | fresh n => intro _; rfl
-  | const s => intro _; rfl
-  | func f args ih =>
-      intro h
-      rw [canon_func] at h
-      rw [norm_func]
-      have hmap : args.map (norm (top S)) = args := by
-        have hc := List.map_congr_left (l := args) (f := norm (top S)) (g := id)
-          (fun a ha => ih a ha (h.1 a ha))
-        simpa using hc
-      rw [hmap]
-      exact h.2
+theorem canon_norm_eq (t : GTerm TSig) (h : Canon S t) : norm (top S) t = t :=
+  Normalization.canon_norm_eq h
 
-theorem canon_one : Canon S (.func S.one []) := by
-  rw [canon_func]; exact ⟨by simp, rfl⟩
+theorem canon_one : Canon S (.func S.one []) := (canon_func S _ _).mpr ⟨by simp, rfl⟩
 
-theorem canon_neutral : Canon S (.func S.neutral []) := by
-  rw [canon_func]; exact ⟨by simp, rfl⟩
+theorem canon_neutral : Canon S (.func S.neutral []) := (canon_func S _ _).mpr ⟨by simp, rfl⟩
 
-/-- A signed bag of canonical group atoms. -/
-@[no_expose] def CanonBag (X : SBag TSig) : Prop :=
-  ∀ v, InBag v X → Canon S v ∧ IsGAtom S.mult S.inv S.one v
+/-! The group layer's canonical terms are the group kind's (`PerSymbol/Group.lean`). -/
 
-variable {S}
-
-theorem CanonBag.atoms {X : SBag TSig} (h : CanonBag S X) :
-    ∀ v, InBag v X → IsGAtom S.mult S.inv S.one v :=
-  fun v hv => (h v hv).2
-
-theorem CanonBag.left {X : SBag TSig} (h : CanonBag S X) :
-    ∀ v ∈ X.1, Canon S v ∧ IsGAtom S.mult S.inv S.one v :=
-  fun v hv => h v (Or.inl hv)
-
-theorem CanonBag.right {X : SBag TSig} (h : CanonBag S X) :
-    ∀ v ∈ X.2, Canon S v ∧ IsGAtom S.mult S.inv S.one v :=
-  fun v hv => h v (Or.inr hv)
-
-theorem CanonBag.nfPair {X : SBag TSig} (h : CanonBag S X) : CanonBag S (nfPair X) :=
-  fun v hv => h v (mem_nfPair hv)
-
-theorem CanonBag.gadd {X Y : SBag TSig} (hX : CanonBag S X) (hY : CanonBag S Y) :
-    CanonBag S (gadd X Y) := by
-  intro v hv
-  rcases inBag_gadd hv with h | h
-  · exact hX v h
-  · exact hY v h
-
-theorem CanonBag.swap {X : SBag TSig} (hX : CanonBag S X) : CanonBag S X.swap :=
-  fun v hv => hX v (Or.symm hv)
-
-variable (S)
-
-/-- **The comb criterion**: the comb of a sorted list of canonical group atoms is
-canonical. -/
-theorem canon_encode : ∀ {P : List (GTerm TSig)}, Sorted P →
-    (∀ v ∈ P, Canon S v ∧ IsGAtom S.mult S.inv S.one v) → Canon S (encode S.mult S.one P)
-  | [], _, _ => canon_one S
-  | c :: cs, hs, hl => by
-      have key : ∀ m : List (GTerm TSig), Sorted (c :: m) →
-          (∀ v ∈ c :: m, Canon S v ∧ IsGAtom S.mult S.inv S.one v) →
-          Canon S (Spine.rebuild S.mult c m) := by
-        intro m
-        induction m using Spine.snocRec with
-        | nil => intro _ hm; exact (hm c (by simp)).1
-        | snoc m a ih =>
-            intro hs hm
-            have hs' := (sorted_append_one (l := c :: m) (a := a)).mp hs
-            have hsub : (c :: m).Sublist (c :: (m ++ [a])) :=
-              (List.sublist_append_left m [a]).cons_cons c
-            have hm' : ∀ v ∈ c :: m, Canon S v ∧ IsGAtom S.mult S.inv S.one v :=
-              fun v hv => hm v (hsub.subset hv)
-            have hR : Canon S (Spine.rebuild S.mult c m) := ih hs'.1 hm'
-            have hca := hm a (by simp)
-            rw [Spine.rebuild_append_one, canon_func]
-            refine ⟨?_, ?_⟩
-            · intro q hq
-              rcases List.mem_cons.mp hq with h' | h'
-              · rw [h']; exact hR
-              · rw [List.mem_singleton.mp h']; exact hca.1
-            · rw [top_mult]
-              calc gmul S.mult S.inv S.one (Spine.rebuild S.mult c m) a
-                  = gNF S.mult S.inv S.one ((c :: m) ++ [a], []) := by
-                    rw [gmul, show Spine.rebuild S.mult c m =
-                        genc S.mult S.inv S.one (c :: m) [] from rfl,
-                      gflat_genc (fun v hv => (hm' v hv).2) (by simp), gflat_atom hca.2]
-                    simp [DHGroup.gadd]
-                _ = genc S.mult S.inv S.one ((c :: m) ++ [a]) [] :=
-                    gNF_of_reduced (reduced_of_sorted_nil (by rw [List.cons_append]; exact hs))
-                _ = GTerm.func S.mult [Spine.rebuild S.mult c m, a] := by
-                    rw [genc_def, gList_nil]
-                    exact encode_append_one (by simp) a
-      exact key cs hs hl
-
-/-- The inverse element `inv(comb Q)` of a nonempty sorted list of canonical atoms is
-canonical, and its signed bag is `([], Q)`. -/
-theorem canon_invComb {q : GTerm TSig} {qs : List (GTerm TSig)} (hs : Sorted (q :: qs))
-    (hl : ∀ v ∈ q :: qs, Canon S v ∧ IsGAtom S.mult S.inv S.one v) :
-    Canon S (.func S.inv [encode S.mult S.one (q :: qs)]) ∧
-      gflat S.mult S.inv S.one (.func S.inv [encode S.mult S.one (q :: qs)]) = ([], q :: qs) := by
-  have hg : gflat S.mult S.inv S.one (.func S.inv [encode S.mult S.one (q :: qs)]) =
-      ([], q :: qs) := by
-    rw [gflat_inv, gflat_encode_atoms (fun v hv => (hl v hv).2)]; rfl
-  refine ⟨?_, hg⟩
-  rw [canon_func]
-  refine ⟨?_, ?_⟩
-  · intro a ha
-    rw [List.mem_singleton.mp ha]
-    exact canon_encode S hs hl
-  · rw [top_inv, ginv, gflat_encode_atoms (fun v hv => (hl v hv).2)]
-    have hr : Reduced (([], q :: qs) : SBag TSig) :=
-      { sorted₁ := sorted_nil, sorted₂ := hs, disjoint := fun _ => Or.inl rfl }
-    show gNF S.mult S.inv S.one ([], q :: qs) = _
-    rw [gNF_of_reduced hr]
-    rfl
-
-/-- **The Lankford criterion**: the Lankford normal form of a reduced bag of canonical
-group atoms is canonical.  Induction along the numerator comb: every partial comb is
-itself the normal form of a reduced bag, so `gmul` fixes each `mult` node. -/
-theorem canon_genc {P Q : List (GTerm TSig)} (hr : Reduced (P, Q)) (hc : CanonBag S (P, Q)) :
-    Canon S (genc S.mult S.inv S.one P Q) := by
-  match Q, hr, hc with
-  | [], hr, hc => exact canon_encode S hr.sorted₁ hc.left
-  | q :: qs, hr, hc =>
-      obtain ⟨hi, hgi⟩ := canon_invComb S hr.sorted₂ hc.right
-      have key : ∀ P : List (GTerm TSig), Reduced (P, q :: qs) → CanonBag S (P, q :: qs) →
-          Canon S (genc S.mult S.inv S.one P (q :: qs)) := by
-        intro P
-        induction P using Spine.snocRec with
-        | nil => intro _ _; exact hi
-        | snoc m a ih =>
-            intro hr hc
-            have hs := (sorted_append_one (l := m) (a := a)).mp hr.sorted₁
-            have hr' : Reduced ((m, q :: qs) : SBag TSig) :=
-              { sorted₁ := hs.1, sorted₂ := hr.sorted₂,
-                disjoint := fun x => by
-                  have := hr.disjoint x
-                  simp only [List.count_append] at this
-                  simp only
-                  omega }
-            have hc' : CanonBag S ((m, q :: qs) : SBag TSig) := by
-              intro v hv
-              rcases hv with hv | hv
-              · exact hc v (Or.inl (List.mem_append_left _ hv))
-              · exact hc v (Or.inr hv)
-            have hca : Canon S a ∧ IsGAtom S.mult S.inv S.one a := hc a (Or.inl (by simp))
-            have hPat : ∀ v ∈ m ++ [a], IsGAtom S.mult S.inv S.one v :=
-              fun v hv => (hc v (Or.inl hv)).2
-            have hQat : ∀ v ∈ q :: qs, IsGAtom S.mult S.inv S.one v :=
-              fun v hv => (hc v (Or.inr hv)).2
-            -- the product of the numerator bag `(m ++ [a], Q)` is this very normal form
-            have hprod : gNF S.mult S.inv S.one (m ++ [a], q :: qs) =
-                genc S.mult S.inv S.one (m ++ [a]) (q :: qs) := gNF_of_reduced hr
-            rw [genc_def, gList_cons]
-            by_cases hle : TermOrder.le (.func S.inv [encode S.mult S.one (q :: qs)]) a = true
-            · -- the inverse element sorts before `a`: the last node multiplies by `a`
-              rw [sortedInsert_append_of_le hle, encode_append_one (sortedInsert_ne_nil _ _),
-                canon_func]
-              have hIH := ih hr' hc'
-              rw [genc_def, gList_cons] at hIH
-              refine ⟨?_, ?_⟩
-              · intro u hu
-                rcases List.mem_cons.mp hu with h' | h'
-                · rw [h']; exact hIH
-                · rw [List.mem_singleton.mp h']; exact hca.1
-              · rw [top_mult, ← gList_cons, ← genc_def, gmul,
-                  gflat_genc (fun v hv => hPat v (List.mem_append_left _ hv)) hQat,
-                  gflat_atom hca.2]
-                have hadd : DHGroup.gadd ((m, q :: qs) : SBag TSig) ([a], []) =
-                    (m ++ [a], q :: qs) := by simp [DHGroup.gadd]
-                rw [hadd, hprod, genc_def, gList_cons, sortedInsert_append_of_le hle,
-                  encode_append_one (sortedInsert_ne_nil _ _)]
-                rfl
-            · -- the inverse element sorts last: the last node multiplies by it
-              have hgt : ∀ y ∈ m ++ [a],
-                  TermOrder.le (.func S.inv [encode S.mult S.one (q :: qs)]) y = false := by
-                intro y hy
-                by_contra hy'
-                have hy'' : TermOrder.le (.func S.inv [encode S.mult S.one (q :: qs)]) y = true := by
-                  simpa using hy'
-                have hya : TermOrder.le y a = true := by
-                  rcases List.mem_append.mp hy with h' | h'
-                  · exact hs.2 y h'
-                  · rw [List.mem_singleton.mp h']; exact TermOrder.le_refl a
-                exact hle (TermOrder.le_trans hy'' hya)
-              rw [sortedInsert_of_forall_not_le hgt, encode_append_one (by simp), canon_func]
-              have hN : Canon S (encode S.mult S.one (m ++ [a])) :=
-                canon_encode S hr.sorted₁ (fun v hv => hc v (Or.inl hv))
-              refine ⟨?_, ?_⟩
-              · intro u hu
-                rcases List.mem_cons.mp hu with h' | h'
-                · rw [h']; exact hN
-                · rw [List.mem_singleton.mp h']; exact hi
-              · rw [top_mult, gmul, gflat_encode_atoms hPat, hgi]
-                have hadd : DHGroup.gadd ((m ++ [a], []) : SBag TSig) ([], q :: qs) =
-                    (m ++ [a], q :: qs) := by simp [DHGroup.gadd]
-                rw [hadd, hprod, genc_def, gList_cons, sortedInsert_of_forall_not_le hgt,
-                  encode_append_one (by simp)]
-      exact key P hr hc
-
-/-- The normal form of a bag of canonical atoms is canonical. -/
-theorem canon_gNF {X : SBag TSig} (hX : CanonBag S X) : Canon S (gNF S.mult S.inv S.one X) := by
-  rw [gNF_def]
-  exact canon_genc S (reduced_nfPair X) hX.nfPair
-
-/-- **The group invariant**: a canonical term's signed bag holds canonical group atoms,
-is reduced, and encodes the term. -/
-theorem canon_gflat : ∀ t : GTerm TSig, Canon S t →
-    CanonBag S (gflat S.mult S.inv S.one t) ∧ Reduced (gflat S.mult S.inv S.one t) ∧
-      genc S.mult S.inv S.one (gflat S.mult S.inv S.one t).1
-        (gflat S.mult S.inv S.one t).2 = t := by
-  intro t
-  induction t using gInduction (mult := S.mult) (inv := S.inv) (one := S.one) with
-  | mul a b iha ihb =>
-      intro h
-      have hargs := ((canon_func S _ _).mp h).1
-      have hfix : gmul S.mult S.inv S.one a b = .func S.mult [a, b] := by
-        rw [← top_mult S a b]; exact ((canon_func S _ _).mp h).2
-      have ha := iha (hargs a (by simp))
-      have hb := ihb (hargs b (by simp))
-      have e : gflat S.mult S.inv S.one (.func S.mult [a, b]) =
-          nfPair (DHGroup.gadd (gflat S.mult S.inv S.one a) (gflat S.mult S.inv S.one b)) := by
-        conv_lhs => rw [← hfix]
-        exact gflat_gNF (atoms_gadd_gflat a b)
-      rw [e]
-      exact ⟨(ha.1.gadd hb.1).nfPair, reduced_nfPair _, hfix⟩
-  | neg a iha =>
-      intro h
-      have hargs := ((canon_func S _ _).mp h).1
-      have hfix : ginv S.mult S.inv S.one a = .func S.inv [a] := by
-        rw [← top_inv S a]; exact ((canon_func S _ _).mp h).2
-      have ha := iha (hargs a (by simp))
-      have e : gflat S.mult S.inv S.one (.func S.inv [a]) =
-          nfPair (gflat S.mult S.inv S.one a).swap := by
-        conv_lhs => rw [← hfix]
-        exact gflat_gNF (atoms_swap_gflat a)
-      rw [e]
-      exact ⟨ha.1.swap.nfPair, reduced_nfPair _, hfix⟩
-  | unit =>
-      intro _
-      rw [gflat_one]
-      exact ⟨fun v hv => by simp [InBag] at hv,
-        { sorted₁ := sorted_nil, sorted₂ := sorted_nil, disjoint := fun _ => Or.inl rfl }, rfl⟩
-  | atom t ht =>
-      intro h
-      rw [gflat_atom ht]
-      refine ⟨?_, ?_, rfl⟩
-      · intro v hv
-        rcases hv with hv | hv
-        · rw [List.mem_singleton.mp hv]; exact ⟨h, ht⟩
-        · simp at hv
-      · exact { sorted₁ := by simp [Sorted], sorted₂ := sorted_nil,
-                disjoint := fun _ => Or.inr rfl }
-
-/-- A canonical term is the normal form of its own signed bag. -/
-theorem gNF_gflat_of_canon {t : GTerm TSig} (h : Canon S t) :
-    gNF S.mult S.inv S.one (gflat S.mult S.inv S.one t) = t := by
-  rw [gNF_of_reduced (canon_gflat S t h).2.1]
-  exact (canon_gflat S t h).2.2
-
-/-- **Canonical extensionality**: two canonical terms with the same integer coefficient
-for every atom are equal. -/
+/-- **Canonical extensionality**: two canonical terms with the same integer coefficient for
+every atom are equal. -/
 theorem canon_ext_coef {s t : GTerm TSig} (hs : Canon S s) (ht : Canon S t)
-    (h : ∀ x, coef S.mult S.inv S.one x s = coef S.mult S.inv S.one x t) : s = t := by
-  obtain ⟨_, hrs, hes⟩ := canon_gflat S s hs
-  obtain ⟨_, hrt, het⟩ := canon_gflat S t ht
-  rw [← hes, ← het, hrs.ext hrt h]
+    (h : ∀ x, coef S.mult S.inv S.one x s = coef S.mult S.inv S.one x t) : s = t :=
+  PerSymbol.canon_ext_coef (top_mult S) (top_inv S) hs ht h
 
-/-- Products of canonical terms are canonical. -/
 theorem canon_gmul {a b : GTerm TSig} (ha : Canon S a) (hb : Canon S b) :
     Canon S (gmul S.mult S.inv S.one a b) :=
-  canon_gNF S ((canon_gflat S a ha).1.gadd (canon_gflat S b hb).1)
+  PerSymbol.canon_gmul (top_mult S) (top_inv S) (top_nil S S.one) ha hb
 
-/-- Inverses of canonical terms are canonical. -/
 theorem canon_ginv {a : GTerm TSig} (ha : Canon S a) : Canon S (ginv S.mult S.inv S.one a) :=
-  canon_gNF S (canon_gflat S a ha).1.swap
+  PerSymbol.canon_ginv (top_mult S) (top_inv S) (top_nil S S.one) ha
 
-/-- `one` is a two-sided unit of `gmul` on canonical terms. -/
 theorem gmul_one_left_of_canon {a : GTerm TSig} (ha : Canon S a) :
-    gmul S.mult S.inv S.one (.func S.one []) a = a := by
-  rw [gmul_one_left, gNF_gflat_of_canon S ha]
+    gmul S.mult S.inv S.one (.func S.one []) a = a :=
+  PerSymbol.gmul_one_left_of_canon (top_mult S) (top_inv S) ha
 
 theorem gmul_one_right_of_canon {a : GTerm TSig} (ha : Canon S a) :
-    gmul S.mult S.inv S.one a (.func S.one []) = a := by
-  rw [gmul_one_right, gNF_gflat_of_canon S ha]
+    gmul S.mult S.inv S.one a (.func S.one []) = a :=
+  PerSymbol.gmul_one_right_of_canon (top_mult S) (top_inv S) ha
 
 private theorem sizeOf_lt_of_mem {f : TSig.FunSym} {args : List (GTerm TSig)} {a : GTerm TSig}
     (h : a ∈ args) : sizeOf a < sizeOf (GTerm.func f args) := by
@@ -575,17 +287,11 @@ theorem top_output_normal :
 
 end Canonical
 
-/-! ## §3  `NormalizerCert.equations_agree` -/
+/-! ## §3  The tower rule -/
 
 section Agree
 
 variable (S : Symbols TSig)
-
-private theorem acSpec₁_equations (f : TSig.FunSym) :
-    Theories.AC.equations f =
-      Spine.swapEq f ++
-        [((GTermPattern.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩] : GTermPattern TSig),
-          (GTermPattern.func f [.metaVar ⟨1⟩, .metaVar ⟨0⟩] : GTermPattern TSig))] := rfl
 
 /-- **The tower rule on normal forms**, the group instance of the monoid's generic
 `expTop_tower`: the product is associative on all terms and has `one` as a two-sided
@@ -603,52 +309,9 @@ theorem expTop_tower_canon {X Y Z : GTerm TSig} (hX : Canon S X) (hY : Canon S Y
   obtain ⟨_, hE, hE1, hX'n, hX'a⟩ := (canon_exp S).mp hX
   exact ⟨hE, hE1, hX'n, hX'a⟩
 
-/-- **`NormalizerCert.equations_agree`**: every one of the fifteen equations. -/
-theorem top_equations_agree :
-    ∀ lhs rhs, (lhs, rhs) ∈ EquationalTheory.equations S →
-      ∀ tv, norm (top S) (lhs.eval tv) = norm (top S) (rhs.eval tv) := by
-  intro lhs rhs hmem tv
-  have hc : ∀ i, Canon S (norm (top S) (tv i)) := fun i => canon_norm S _
-  change (lhs, rhs) ∈ Tamalean.Spec.Theories.AC.equations S.mult ++ eqsWithoutAC S at hmem
-  rw [acSpec₁_equations, eqsWithoutAC] at hmem
-  simp only [Spine.swapEq, List.cons_append, List.nil_append, List.mem_cons,
-    Prod.mk.injEq, List.not_mem_nil, or_false] at hmem
-  rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | hgrp
-  · -- the AC reordering equation `mult(mult(x, y), z) = mult(mult(x, z), y)`
-    refine canon_ext_coef S (canon_norm S _) (canon_norm S _) (fun x => ?_)
-    simp only [GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons,
-      List.map_nil, norm_func, top_mult, coef_gmul]
-    omega
-  · -- commutativity
-    refine canon_ext_coef S (canon_norm S _) (canon_norm S _) (fun x => ?_)
-    simp only [GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons,
-      List.map_nil, norm_func, top_mult, coef_gmul]
-    omega
-  · -- 1. `exp(x, one) = x`
-    simp only [GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons,
-      List.map_nil, norm_func, top_exp, top_nil]
-    exact expTop_one _
-  · -- 2. `exp(DH-neutral, x) = DH-neutral`
-    simp only [GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons,
-      List.map_nil, norm_func, top_exp, top_nil]
-    by_cases h : norm (top S) (tv ⟨0⟩) = .func S.one []
-    · rw [h, expTop_one]
-    · exact expTop_neutral h
-  · -- 3. `exp(exp(x, y), z) = exp(x, mult(y, z))`
-    simp only [GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons,
-      List.map_nil, norm_func, top_exp, top_mult]
-    exact expTop_tower_canon S (hc _) (hc _) (hc _)
-  · -- 4.–13. the ten group rules: both sides canonical, with equal coefficients
-    rcases hgrp with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
-      ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
-    · refine canon_ext_coef S (canon_norm S _) (canon_norm S _) (fun x => ?_)
-      simp only [GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons,
-        List.map_nil, norm_func, top_mult, top_inv, top_nil, coef_gmul, coef_ginv, coef_one]
-      omega
-
 end Agree
 
-/-! ## §4  `NormalizerCert.stays_equal` -/
+/-! ## §4  The steps -/
 
 section Steps
 
@@ -661,24 +324,10 @@ private theorem eq_rule {lhs rhs : GTermPattern TSig} (h : (lhs, rhs) ∈ eqsWit
 
 /-- The DH group theory contains AC for `mult`, the unit law, and the four group laws
 the group layer uses (rules 8, 4, 13, 5). -/
-theorem hasGroup : HasGroup (EquationalTheory.equations S) S.mult S.inv S.one where
-  acu := { ac := List.subset_append_left _ _,
-           unit := List.mem_append_right _ (by simp [eqsWithoutAC, ACU.unitEq]) }
-  inv_right x := by
-    simpa using eq_rule S
-      (lhs := .func S.mult [.metaVar ⟨0⟩, .func S.inv [.metaVar ⟨0⟩]])
-      (rhs := .func S.one []) (by simp [eqsWithoutAC]) (fun _ => x)
-  inv_inv x := by
-    simpa using eq_rule S (lhs := .func S.inv [.func S.inv [.metaVar ⟨0⟩]])
-      (rhs := .metaVar ⟨0⟩) (by simp [eqsWithoutAC]) (fun _ => x)
-  inv_mult x y := by
-    simpa using eq_rule S
-      (lhs := .func S.mult [.func S.inv [.metaVar ⟨0⟩], .func S.inv [.metaVar ⟨1⟩]])
-      (rhs := .func S.inv [.func S.mult [.metaVar ⟨0⟩, .metaVar ⟨1⟩]]) (by simp [eqsWithoutAC])
-      (fun id => if id.val = 0 then x else y)
-  inv_one := by
-    simpa using eq_rule S (lhs := .func S.inv [.func S.one []]) (rhs := .func S.one [])
-      (by simp [eqsWithoutAC]) (fun _ => .func S.one [])
+theorem hasGroup : HasGroup (EquationalTheory.equations S) S.mult S.inv S.one :=
+  PerSymbol.hasGroup_of_mem (List.subset_append_left _ _) fun _ he =>
+    List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+      (List.mem_cons_of_mem _ he)))
 
 theorem eq_exp_one (x : GTerm TSig) :
     EquationalEq (EquationalTheory.equations S) (.func S.exp [x, .func S.one []]) x := by
@@ -699,136 +348,13 @@ theorem eq_exp_exp (x y z : GTerm TSig) :
     (rhs := .func S.exp [.metaVar ⟨0⟩, .func S.mult [.metaVar ⟨1⟩, .metaVar ⟨2⟩]])
     (by simp [eqsWithoutAC]) (fun id => if id.val = 0 then x else if id.val = 1 then y else z)
 
-/-- **`NormalizerCert.stays_equal`**. -/
-theorem top_stays_equal : ∀ f args, EquationalEq (EquationalTheory.equations S) (.func f args)
-    (top S f args) := by
-  intro f args
-  by_cases h : (f = S.mult ∨ f = S.exp) ∧ args.length = 2
-  · obtain ⟨hf, hl⟩ := h
-    match args, hl with
-    | [a, b], _ =>
-        rcases hf with rfl | rfl
-        · rw [top_mult]; exact eq_gmul (hasGroup S) a b
-        · rw [top_exp]
-          exact DHMonoid.expTop_stays_equal (eq_exp_one S) (eq_exp_neutral S) (eq_exp_exp S)
-            (eq_gmul (hasGroup S)) a b
-  · by_cases h' : f = S.inv ∧ args.length = 1
-    · obtain ⟨rfl, hl⟩ := h'
-      match args, hl with
-      | [a], _ => rw [top_inv]; exact eq_ginv (hasGroup S) a
-    · rw [top_id S f args h h']; exact .refl _
-
 end Steps
 
-/-! ## §5  The obligation, discharged -/
-
-section Cert
-
-variable (S : Symbols TSig)
-
-/-- **`top` is a certified normalizing constructor for the DH group**: sound *and*
-faithful to AC and all thirteen rules, from the distinctness of the five symbols
-alone. -/
-theorem top_cert : NormalizerCert (EquationalTheory.equations S) (top S) where
-  equations_agree := top_equations_agree S
-  stays_equal := top_stays_equal S
-  output_normal := top_output_normal S
-
-theorem dhgNorm_isNormalizingFor : IsNormalizingFor (EquationalTheory.equations S) (dhgNorm S) :=
-  isNormalizingFor (top_cert S)
-
-theorem dhgNorm_idempotent (t : GTerm TSig) : dhgNorm S (dhgNorm S t) = dhgNorm S t :=
-  norm_idempotent (top_cert S).toSoundNormalizer t
-
-end Cert
-
-/-! ## §6  The `RTheory` obligations -/
+/-! ## §5  The search's tables -/
 
 section RTheoryObligations
 
 variable (S : Symbols TSig)
-
-/-- `top` may expose a fresh atom of an argument, never invent one. -/
-theorem top_fresh {f : TSig.FunSym} {args : List (GTerm TSig)} {n : Nat}
-    (h : top S f args = .fresh n) : ∃ a ∈ args, (GTerm.fresh n).IsSubterm a := by
-  by_cases hf : (f = S.mult ∨ f = S.exp) ∧ args.length = 2
-  · obtain ⟨hf, hl⟩ := hf
-    match args, hl with
-    | [a, b], _ =>
-        rcases hf with rfl | rfl
-        · rw [top_mult, gmul] at h
-          have hm := gNF_eq_fresh h
-          rcases List.mem_append.mp hm with h' | h'
-          · exact ⟨a, by simp, (gflat_atoms a _ (Or.inl h')).2⟩
-          · exact ⟨b, by simp, (gflat_atoms b _ (Or.inl h')).2⟩
-        · rw [top_exp] at h
-          exact ⟨a, by simp, DHMonoid.expTop_fresh h⟩
-  · by_cases hf' : f = S.inv ∧ args.length = 1
-    · obtain ⟨rfl, hl⟩ := hf'
-      match args, hl with
-      | [a], _ =>
-          rw [top_inv, ginv] at h
-          exact ⟨a, by simp, (gflat_atoms a _ (Or.inr (gNF_eq_fresh h))).2⟩
-    · rw [top_id S f args hf hf'] at h; cases h
-
-/-- **The weak freshness law.**  (The strong one fails: `exp(~n, one)` normalizes to
-`~n`, and so does `mult(~n, mult(~m, inv(~m)))`.) -/
-theorem top_fresh_occurs : NormFreshOccurs (norm (top S)) := by
-  intro f args n h
-  rw [norm_func] at h
-  obtain ⟨a', ha', hsub⟩ := top_fresh S h
-  obtain ⟨a, ha, rfl⟩ := List.mem_map.mp ha'
-  exact ⟨a, ha, hsub⟩
-
-/-- DH-group-canonical terms are AC-canonical for `mult`: a canonical term is the comb
-of the sorted list `gList` of its `mult`-atoms. -/
-theorem canon_ac (t : GTerm TSig) (h : Canon S t) : AC.Canon (AC.acSpec₁ S.mult) t := by
-  refine (ACU.canon_ac (op := S.mult) (u := S.one) (C := Canon S)
-    (fun f args hc => ((canon_func S f args).mp hc).1) ?_ ?_ t h).1
-  · intro t ht
-    obtain ⟨hcb, hr, he⟩ := canon_gflat S t ht
-    rw [← he, xflat_genc (fun v hv => (hcb.left v hv).2)]
-    exact gList_sorted hr.sorted₁ _
-  · intro t ht
-    obtain ⟨hcb, _, he⟩ := canon_gflat S t ht
-    rw [← he, xflat_genc (fun v hv => (hcb.left v hv).2)]
-    rfl
-
-/-- **Only AC reaches the solver**: DH group normal forms are AC-normal. -/
-theorem top_acNormal (t : GTerm TSig) :
-    norm (AC.acTop (AC.acSpec₁ S.mult)) (norm (top S) t) = norm (top S) t :=
-  AC.canon_norm_eq _ _ (canon_ac S _ (canon_norm S t))
-
-/-- `top_acNormal`, in the AC engine's vocabulary. -/
-theorem dhgNorm_ac (t : GTerm TSig) :
-    AC.acNorm (AC.acSpec₁ S.mult) (dhgNorm S t) = dhgNorm S t :=
-  top_acNormal S t
-
-private theorem top_id_of_ne {f : TSig.FunSym} (he : f ≠ S.exp) (hm : f ≠ S.mult)
-    (hi : f ≠ S.inv) (args : List (GTerm TSig)) : top S f args = .func f args :=
-  top_id S f args (fun h => h.1.elim hm he) (fun h => hi h.1)
-
-/-- The DH group's clash gates are sound. -/
-theorem gatedShape : GTermPattern.GatedShape (norm (top S)) (opaqueGate S) (shapeGate S) where
-  fresh _ := rfl
-  const _ := rfl
-  shape f hf args := by
-    have hf' : f ≠ S.exp ∧ f ≠ S.mult ∧ f ≠ S.inv := by
-      simp only [shapeGate, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true,
-        decide_eq_false_iff_not] at hf
-      exact ⟨hf.1.1, hf.1.2, hf.2⟩
-    rw [norm_func, top_id_of_ne S hf'.1 hf'.2.1 hf'.2.2]
-    simp [Spine.topShape]
-  argwise f hf args := by
-    have hf' : f ≠ S.exp ∧ f ≠ S.mult ∧ f ≠ S.inv := by
-      simp only [opaqueGate, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true,
-        decide_eq_false_iff_not] at hf
-      exact ⟨hf.1.1.1.1, hf.1.1.1.2, hf.1.1.2⟩
-    rw [norm_func, top_id_of_ne S hf'.1 hf'.2.1 hf'.2.2]
-  opaque_shape f hf := by
-    simp only [opaqueGate, shapeGate, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true,
-      decide_eq_false_iff_not] at hf ⊢
-    exact ⟨⟨hf.1.1.1.1, hf.1.1.1.2⟩, hf.1.1.2⟩
 
 /-- `norm (top S)` at a binary `exp` node of two normal forms is the exponent layer. -/
 private theorem norm_exp_of_normal {b e : GTerm TSig} (hb : norm (top S) b = b)
@@ -1164,54 +690,6 @@ theorem top_towerTop : GTermPattern.TowerTop (top S) S.exp := by
       split
       · exact .inl rfl
       · exact .inr ⟨_, rfl⟩
-
-/-- **The DH group as a rewrite theory modulo AC.**  It records the variants of exponentiation
-(`RTheory.variants`, `expVariants`), with their covering and rewriting laws, and the group of
-exponents (`RTheory.groups`, `expGroup`), with its law and its degree law, and its tower head
-`exp` (`top_towerTop`). -/
-def rtheory (S : Symbols TSig) : RTheory TSig where
-  ac := AC.acSpec₁ S.mult
-  rules := eqsWithoutAC S
-  top := top S
-  cert := top_cert S
-  rules_freshFree := rfl
-  fresh_occurs := top_fresh_occurs S
-  acNormal := top_acNormal S
-  subtermNormal := top_subtermNormal S
-  isOpaque := opaqueGate S
-  shapeSafe := shapeGate S
-  gated := gatedShape S
-  acInTheory d hd := by
-    obtain rfl : d = ⟨S.mult⟩ := List.mem_singleton.mp hd
-    simp [opaqueGate]
-  towerHead := towerGate S
-  towerHead_sound f h := by
-    obtain rfl : f = S.exp := by simpa [towerGate] using h
-    exact ⟨by simp [opaqueGate], top_towerTop S⟩
-  variants := [expVariants S]
-  variants_sound _ h := by
-    rw [List.mem_singleton] at h
-    subst h
-    exact ⟨SymbolVariants.CoverIn.cover (top_expVariants S) (normalClosed S _), top_expVariants S,
-      by simp [SymbolVariants.inTheory, expVariants, variantUnitExponent, variantNeutralBase,
-        variantCollapse, variantTower, variantIrreducible, Variant.patterns, mv, patInTheory,
-        patInTheoryList, opaqueGate], expVariants_rewrites S⟩
-  groups := [expGroup S]
-  groups_sound _ h := by
-    rw [List.mem_singleton] at h
-    subst h
-    exact ⟨expGroup_law S, expGroup_degreeLaw S,
-      by simp [SymbolGroup.inTheory, expGroup, opaqueGate]⟩
-  torsionFree := torsionFreeGate
-  torsionFree_sound _ h _ := by
-    rw [List.mem_singleton] at h
-    subst h
-    exact expGroup_torsionFree S
-
-theorem rtheory_rNorm : (rtheory S).rNorm = dhgNorm S := rfl
-
-theorem rtheory_equations : (rtheory S).equations = EquationalTheory.equations S := rfl
-
 end RTheoryObligations
 
 end Tamalean.Metatheory.Theories.DHGroup

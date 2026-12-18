@@ -4,13 +4,11 @@ public import Tamalean.Metatheory.Theory.JoinSound
 public import Tamalean.Metatheory.Theory.ACComposable
 public import Tamalean.Metatheory.Theories.Xor.Composable
 public import Tamalean.Metatheory.Theories.DHGroup.Composable
-public import Tamalean.Metatheory.Theories.DHGroup.Swap
 public import Tamalean.Metatheory.Textbook.DestructorConstructions.SwapAtEach
 public import Tamalean.Metatheory.Theory.JoinLaws
 public import Tamalean.Metatheory.Theory.FreshSubstSound
 public import Tamalean.Metatheory.Theories.DHModule.Swap
 public import Tamalean.Metatheory.Theories.Xor.Atoms
-public import Tamalean.Metatheory.Theories.DHGroup.Atoms
 public import Tamalean.Metatheory.Proof.Invariants.ACLayerAtoms
 
 /-!
@@ -251,9 +249,8 @@ theorem sdec_across : EquationalEq R3.equations
 
 /-! ## The swap's theory law of the three-builtin model, from each theory's law
 
-Each theory states its law once, in local form, next to the theory (`DHGroup.rtheory_swapAtEach`,
-`RTheory.ofAC_swapAtEach`), or has it as a composable theory (xor,
-`RTheory.Composable.swapAtEach`).  The union carries it
+Each theory states its law once, in local form, next to the theory (`RTheory.ofAC_swapAtEach`),
+or has it as a composable theory (xor and Diffie–Hellman, `RTheory.Composable.swapAtEach`).  The union carries it
 (`Join.swapAtEach`), and so does the destructor layer (`RTheory.withDestructors_swap`,
 `RTheory.withDestructors_unionAt`).  Nothing below is proved per symbol. -/
 
@@ -262,7 +259,7 @@ theorem DXM_composable : DXM.Composable :=
 
 theorem DXM_swapAtEach : DXM.SwapAtEach :=
   Join.swapAtEach D_XM_disjoint D_composable XM_composable
-    (Tamalean.Metatheory.Theories.DHGroup.rtheory_swapAtEach dh)
+    (Tamalean.Metatheory.Theories.DHGroup.rtheory_composable dh).swapAtEach
     (Join.swapAtEach XM_disjoint X_composable M_composable
       (Tamalean.Metatheory.Theories.Xor.rtheory_composable _ _).swapAtEach
       (RTheory.ofAC_swapAtEach _))

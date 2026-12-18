@@ -17,8 +17,10 @@ besides AC (`rules`), and these facts (`PerSymbol.Laws`), each with its meaning:
 * per symbol (`SymbolLaws`): an AC symbol's unit is a symbol of the theory whose constant
   normalization leaves alone, with the unit law among the equations, and its merge satisfies
   `MergeLaws` and merges normal atoms into a normal atom; an AC-only symbol needs nothing beyond
-  its AC equations; a rule at the root equals the application it rewrites, returns a normal form
-  on normal arguments, and brings in no layer atom that is not one of an argument's;
+  its AC equations; a group's product has its inverse and a kept unit in the table, and the
+  group's equations among the theory's; a rule at the root equals the application it rewrites,
+  returns a normal form on normal arguments, and brings in no layer atom that is not one of an
+  argument's;
 * both sides of each rule have one normal form, on normal values (`rules_agree`).
 
 Everything else an `RTheory` and `NormalizedEquationalTheory` ask is derived (`PerSymbol.rtheory`,
@@ -68,6 +70,11 @@ def SymbolLaws (f : TSig.FunSym) : SymbolNorm TSig → Prop
       ∀ g g' h, Canon P.top g → Canon P.top g' → Mergeable (acMerge P u m) g g' →
         (acMerge P u m).combine g g' = some h → Canon P.top h
   | .acOnly => True
+  | .group i u =>
+      -- its inverse and unit are the table's, and its equations among the theory's
+      P.lookup i = some (.inverse f u) ∧ P.lookup u = some .kept ∧
+        ∀ e ∈ SymbolNorm.groupEquations f i u, e ∈ E
+  | .inverse m u => P.lookup m = some (.group f u)
   | .root r => RootLaws P E f (r.rewrite f)
 
 /-- **What a theory described per symbol proves**: `P` normalizes for the equations `E`, AC for
@@ -193,6 +200,31 @@ theorem top_ac_of_length {f u : TSig.FunSym} {m : Option (MergeForm TSig)}
 theorem top_acOnly {f : TSig.FunSym} (h : P.lookup f = some .acOnly) (args : List (GTerm TSig)) :
     P.top f args = AC.acTop (AC.acSpec₁ f) f args := by
   rw [top_of_lookup h]; rfl
+
+/-- At a group's product, `top` is the group product on two arguments. -/
+theorem top_group {f i u : TSig.FunSym} (h : P.lookup f = some (.group i u)) (a b : GTerm TSig) :
+    P.top f [a, b] = Theories.DHGroup.gmul f i u a b := by
+  rw [top_of_lookup h]; rfl
+
+theorem top_group_of_length {f i u : TSig.FunSym} (h : P.lookup f = some (.group i u))
+    {args : List (GTerm TSig)} (hl : args.length ≠ 2) : P.top f args = .func f args := by
+  rw [top_of_lookup h]
+  match args, hl with
+  | [], _ => rfl
+  | [_], _ => rfl
+  | _ :: _ :: _ :: _, _ => rfl
+
+/-- At a group's inverse, `top` is the group inverse on one argument. -/
+theorem top_inverse {f m u : TSig.FunSym} (h : P.lookup f = some (.inverse m u))
+    (a : GTerm TSig) : P.top f [a] = Theories.DHGroup.ginv m f u a := by
+  rw [top_of_lookup h]; rfl
+
+theorem top_inverse_of_length {f m u : TSig.FunSym} (h : P.lookup f = some (.inverse m u))
+    {args : List (GTerm TSig)} (hl : args.length ≠ 1) : P.top f args = .func f args := by
+  rw [top_of_lookup h]
+  match args, hl with
+  | [], _ => rfl
+  | _ :: _ :: _, _ => rfl
 
 /-- At a symbol with a rule at the root, `top` is the rule, or `GTerm.func` when it does not
 apply. -/
