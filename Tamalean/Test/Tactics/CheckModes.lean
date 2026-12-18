@@ -93,22 +93,17 @@ example : nonceSecrecyProperty := by
 
 #guard_msgs in
 set_option tamalean.check "framed" in
-set_option tamalean.settle "off" in
-set_option tamalean.settleWith "Tamalean.Engine.Refutation.Search.sliceSettled" in
-/-- Full nonce secrecy, the plan as found settled by its read trace (`Search.sliceSettled`), its
-pieces handed to the framed check. -/
-example : nonceSecrecyProperty := by
-  unfold nonceSecrecyProperty
-  certify
-
-#guard_msgs in
-set_option tamalean.check "framed" in
 set_option tamalean.settle "slice" in
 /-- Full nonce secrecy, the plan as found settled by its read trace (`tamalean.settle "slice"`,
 `Search.sliceSettled`), its pieces handed to the framed check. -/
-example : nonceSecrecyProperty := by
+theorem nonceSecrecy_sliced : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
   certify
+
+-- the axioms of an ordinary proof
+/-- info: 'Tamalean.Test.Tactics.CheckModes.nonceSecrecy_sliced' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms nonceSecrecy_sliced
 
 #guard_msgs in
 set_option tamalean.settle "slice" in
@@ -148,17 +143,19 @@ end SliceFile
 A settling that proposes a framed answer takes it through a guard (`Search.guardedSettling`,
 `Engine/Search/FramedGuard.lean`): compiled code runs the framed checker on every piece, and the
 answer is the framed one only where every piece's equation holds, and else the search's own
-settling's, whose acceptance is proved (`Metatheory/Search/FramedAccept.lean`).  Here a settling for the
-test proposes the read trace's framed answer with every frame replaced by `lean`, which the framed
-checker accepts only with the piece's start as its one leaf: the guard fails, the trace says so,
-and the lemma is proved by the plan of the search's own settling (under `tamalean.settle "off"`, as
-`tamalean.settle "slice"` runs the search, the plan as found), which comes with no pieces and so is
-checked as under `"kernel"`. -/
+settling's, whose acceptance is proved (`guardedSettling_cases`,
+`Metatheory/Search/FramedAccept.lean`).  Here, at the level of the functions, the guarded settling
+is given the read trace's framed answer with every frame replaced by `lean`, which the framed
+checker accepts only with the piece's start as its one leaf: it answers with the search's own
+settling's plan, with no pieces, and says why; given the read trace's answer as it is
+(`Search.sliceSettled`), it answers with the slice and its pieces.  The search runs from the
+leaf `refute_enter` leaves, with the data the step tactics read there (`stepData`) under the
+defaults, under which the search's own settling hands up the plan as found. -/
 
 open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
   Tamalean.Engine.Refutation.Checker in
-/-- The read trace's framed answer (`Search.sliceFramer`), every frame replaced by `lean`, guarded.
-Defined here, so interpreted: the examples that settle with it lift `tamalean.searchCompiled`. -/
+/-- The read trace's framed answer (`Search.sliceFramer`), every frame replaced by `lean`,
+guarded. -/
 def corruptSliceSettled {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
     (registry : GRuleRegistry Sig)
     [RegistryCarrier registry] [RegistryEvidence registry] (D : CriteriaData Sig) :
@@ -166,24 +163,50 @@ def corruptSliceSettled {Sig : GProtocolSignature} [Destructors Sig.toGTermSigna
   guardedSettling (fun ctx p => (sliceFramer 4 sliceSettledBound registry D ctx p).map fun c =>
     { c with pieces := c.pieces.map fun pc => { pc with frame := .lean } }) registry D
 
+open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Search
+  Tamalean.Engine.Refutation.Checker in
+/-- **What the settling `s` makes of the plan the search finds at `ctx`**, against the search's
+own settling (`certifyStaged`): the nodes of the plan it answers with, whether that is the plan of
+the search's own settling, whether it comes with pieces, and why the framed answer was not taken. -/
+def guardOutcome {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+    (registry : GRuleRegistry Sig) [RegistryCarrier registry] [RegistryEvidence registry]
+    (D : CriteriaData Sig) (s : Settling Sig) (fuel : Nat) (ctx : Ctx Sig) : String :=
+  match certifyStagedWith s registry D [] fuel ctx "" none [],
+      certifyStaged registry D [] fuel ctx "" none [] with
+  | .found settle, .found own =>
+      let (a, b) := (settle (), own ())
+      match a.encode (), b.encode () with
+      | .plan d, .plan e =>
+          s!"a plan of {d.nodes} nodes, the search's own settling's: \
+            {reprStr d.plan == reprStr e.plan}; pieces: {(a.framed ()).isSome}; not taken: \
+            {(a.fallback ()).getD "-"}"
+      | _, _ => "no plan encoded"
+  | _, _ => "no plan found"
+
 /--
-trace: [tamalean.kernelPieces] certify: the framed answer the settling proposed is not taken (the framed check of the piece at [] fails); the plan is the search's own settling's
-[tamalean.kernelPieces] certify: no frame for the plan of 84 nodes (its settling gave no pieces); the kernel checks it without
-[tamalean.kernelPieces] certify: tamalean.check "framed": the plan of 84 nodes is checked as under "kernel" (no framed checker imported, or no frame)
+info: the read trace's answer, every frame `lean`: a plan of 84 nodes, the search's own settling's: true; pieces: false; not taken: the framed check of the piece at [] fails
+---
+info: the read trace's answer: a plan of 48 nodes, the search's own settling's: false; pieces: true; not taken: -
 -/
 #guard_msgs in
-set_option trace.tamalean.kernelPieces true in
-set_option tamalean.check "framed" in
-set_option tamalean.settle "off" in
-set_option tamalean.settleWith "Tamalean.Test.Tactics.CheckModes.corruptSliceSettled" in
-set_option tamalean.searchCompiled false in
-/-- Full nonce secrecy, the framed answer proposed failing the guard: proved by the plan of the
-search's own settling. -/
-theorem nonceSecrecy_guardFails : nonceSecrecyProperty := by
+set_option linter.unusedTactic false in
+open Lean Meta Elab Tactic in
+example : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
-  certify
+  refute_enter
+  run_tac do
+    let g ← getMainGoal
+    g.withContext do
+      let (_, registry, _, ctx) ← parseInteractiveGoal g
+      let ⟨D, _⟩ ← stepData "guardOutcome" registry
+      for (what, s) in [("the read trace's answer, every frame `lean`", ``corruptSliceSettled),
+          ("the read trace's answer", sliceSettledName)] do
+        let e ← instantiateMVars (← mkAppM ``guardOutcome
+          #[registry, D, ← mkAppM s #[registry, D], mkNatLit 26, ctx])
+        logInfo m!"{what}: {← unsafe evalExpr String (mkConst ``String) e}"
+  certify_leaf
 
--- the plan the search's own settling gives under `tamalean.settle "off"` (below): the plan as found
+-- the plan the search's own settling gives under `tamalean.settle "off"`: the plan as found
 /--
 info: certify: plan of 84 nodes, 14 leaves, all by a reflected closer: freshTwiceClash ×10, syntactic ×3, clashEquation ×1, 1 eager splits, 1 merges, checked over non-redundant traces
 ---
@@ -192,32 +215,12 @@ info: certify: census: substitute 23, substituteSlot 16, freshUnique 10, solveAc
 #guard_msgs in
 set_option tamalean.check "framed" in
 set_option tamalean.settle "off" in
-set_option tamalean.settleWith "Tamalean.Test.Tactics.CheckModes.corruptSliceSettled" in
-set_option tamalean.searchCompiled false in
 set_option tamalean.certifyStats true in
 example : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
   certify
 
-/--
-info: certify: plan of 84 nodes, 14 leaves, all by a reflected closer: freshTwiceClash ×10, syntactic ×3, clashEquation ×1, 1 eager splits, 1 merges, checked over non-redundant traces
----
-info: certify: census: substitute 23, substituteSlot 16, freshUnique 10, solveAction 8, nodeEq 6, solvePremise 2, decomposeFormula 1, edgeUnique 1, kuImplicit 1, kuUnique 1, openExistsAction 1; 10 substitute steps right after a source case or table entry; 61 nodes below a fresh name's source, 0 of them below a freshUnique at its case
--/
-#guard_msgs in
-set_option tamalean.check "framed" in
-set_option tamalean.settle "off" in
-set_option tamalean.certifyStats true in
-example : nonceSecrecyProperty := by
-  unfold nonceSecrecyProperty
-  certify
-
--- the axioms of an ordinary proof
-/-- info: 'Tamalean.Test.Tactics.CheckModes.nonceSecrecy_guardFails' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms nonceSecrecy_guardFails
-
-/-- error: tamalean.settle: no value "slices"; the values are "slice" (the default), "auto", "on" and "off" -/
+/-- error: tamalean.settle: no value "slices"; the values are "slice" (the default), "auto" and "off" -/
 #guard_msgs in
 set_option tamalean.settle "slices" in
 example : nonceSecrecyProperty := by

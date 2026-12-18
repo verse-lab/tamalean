@@ -354,7 +354,7 @@ structure SliceAcc where
   afterSource : Nat := 0
 
 /-- **What the slice walks**: a plan as found (`found`), whose leaves the walk hints as it meets
-them (`leafHintFast`, as `leafPlanOfFast` hints them), so that each step runs once on its real
+them (`leafHintFast`, the hints `leafPlanOf` gives), so that each step runs once on its real
 context for the hints and the slice together; or a plan with explicit, hinted leaves (`hinted`). -/
 inductive SliceIn (Sig : GProtocolSignature) where
   | found (p : Plan Sig)
@@ -697,29 +697,17 @@ def slicePiecesData (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   (slicePiecesDataIn registry D bound drop ctx (.hinted plan)).map
     fun (lpD, out, stats, line, nodes, _) => (lpD, out, stats, line, nodes)
 
-/-- **The plan as found, not settled, with its leaves hinted by `leafPlanDataFast`**: a settling
-(`tamalean.settleWith`) for `tamalean.settle "off"`, for measurements.  It gives no pieces, so
-the framed check takes a plan it settles as under "kernel". -/
-def foundPlanFast (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (D : CriteriaData Sig) : Settling Sig := fun ctx p =>
-  let plan := p.get.toPlan
-  { nodes := planSize plan
-    encode := fun _ =>
-      match leafPlanDataFast registry D ctx plan with
-      | .ok d => .plan d
-      | .error e => .failure s!"the found plan: {e}" }
-
-
 /-! ### The slice as the settling
 
-`sliceSettled` slices the plan as found where the search settles it (`tamalean.settleWith`, with
-`tamalean.settle "off"`): one walk hints its leaves as it meets them and slices it
-(`sliceCandidateIn` on the plan as found: each step runs once on its real context), the frame is
-laid out, and the slice and its pieces are proposed to the guard (`guardedSettling`): where it
-passes, the settled plan handed on is the slice, and its pieces are handed to the framed check as
-the settled plan's `framed`, so the tactic does not compute them again from the plan rebuilt as a
-term, which it would compile for `evalExpr`: a plan of tens of thousands of nodes as found is too
-deep for the code generator.  Where it fails, the answer is the search's own settling's. -/
+`sliceSettled` slices the plan as found where the search settles it (`tamalean.settle "slice"`,
+under which the search hands up the plan as found): one walk hints its leaves as it meets them and
+slices it (`sliceCandidateIn` on the plan as found: each step runs once on its real context), the
+frame is laid out, and the slice and its pieces are proposed to the guard (`guardedSettling`):
+where it passes, the settled plan handed on is the slice, and its pieces are handed to the framed
+check as the settled plan's `framed`, so the tactic does not compute them again from the plan
+rebuilt as a term, which it would compile for `evalExpr`: a plan of tens of thousands of nodes as
+found is too deep for the code generator.  Where it fails, the answer is the search's own
+settling's. -/
 
 /-- The bound of the pieces `sliceSettled` cuts a plan into (`tamalean.kernelPieceNodes`'s
 default; the framed check uses the pieces as they are). -/
@@ -766,21 +754,15 @@ def sliceSettledAt (level : Nat) (registry : GRuleRegistry Sig) [RegistryCarrier
     [RegistryEvidence registry] (D : CriteriaData Sig) : Settling Sig :=
   guardedSettling (sliceFramer level sliceSettledBound registry D) registry D
 
-/-- **The plan as found, settled by its read trace** (`tamalean.settle "slice"`, or
-`tamalean.settleWith` with `tamalean.settle "off"`, under `tamalean.check "framed"`): hinted,
-sliced at level 4 (respelling included) while its frame is computed, the pieces handed to the
-framed check of the goal.  Only for `"framed"`: the plain checker need not accept the slice; the
-tactic uses it under no other mode.  The tactic evaluates it once per file and model
-(`settlerCache`): the code generator specializes it to the model's `RegistryEvidence` instance,
-which runs faster than this module's generic code on large plans, and takes about half a second. -/
+/-- **The plan as found, settled by its read trace** (`tamalean.settle "slice"`, under
+`tamalean.check "framed"`): hinted, sliced at level 4 (respelling included) while its frame is
+computed, the pieces handed to the framed check of the goal.  Only for `"framed"`: the plain
+checker need not accept the slice; the tactic uses it under no other mode.  The tactic evaluates
+it once per file and model (`settlerCache`): the code generator specializes it to the model's
+`RegistryEvidence` instance, which runs faster than this module's generic code on large plans, and
+takes about half a second. -/
 def sliceSettled (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry] (D : CriteriaData Sig) : Settling Sig :=
   sliceSettledAt 4 registry D
-
-/-- `sliceSettled` without respelling (`sliceFrom` at level 3): substitutions whose readers below
-read what they wrote are kept.  For comparisons. -/
-def sliceSettled3 (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    [RegistryEvidence registry] (D : CriteriaData Sig) : Settling Sig :=
-  sliceSettledAt 3 registry D
 
 end Tamalean.Engine.Refutation.Search

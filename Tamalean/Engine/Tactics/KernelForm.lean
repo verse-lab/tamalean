@@ -33,6 +33,35 @@ The definitions under `Nat` are never copied: the kernel computes `Nat.add`, `Na
 
 public meta section
 
+/-- **The kernel evaluates what was precomputed for it**, `true` by default: where the tactics and
+commands have the kernel check an equation by evaluation, it evaluates the kernel forms of the
+checker's definitions (the copies `kernel_form … using` and `kernel_form_more` made, calling the
+twins) in place of the definitions, and the literal `kernel_registry` wrote of the model's registry
+in place of the registry, and the result becomes one about the originals by their proved
+equations.  It switches:
+
+* the plan checks of the tactics (`Interactive.evalEqProof`): a plan checked in the goal's
+  declaration, the pieces of `tamalean.check "kernel"` and those of `"framed"`;
+* the plan checks of a source table's entries (`source_table`);
+* the equations of a table's case data and cases (`…_data_eq`, `…_cases_eq`, which
+  `source_case_data` and `source_table` prove), and the goals of `kernel_form_decide` (the exposure
+  tables' `…_valid`, as the frontend states them), which with `false` it proves by
+  `decide +kernel`.
+
+`false`: the kernel evaluates the checker's own definitions on the model's own registry, as it
+did before the kernel forms and the literal were made.  What is proved is the same.  It does not
+switch what is made for the kernel: `kernel_form`, `kernel_form_more`, `kernel_registry` and
+`source_case_data`, which the library and the frontend run for every model, make their copies and
+literals either way; nor compiled code (`tamalean.check "native"`), which runs the definitions
+themselves. -/
+register_option tamalean.kernelPrecompute : Bool := {
+  defValue := true
+  descr := "the kernel evaluates the kernel forms of the checker and the literal of the model's \
+    registry where it checks a plan, a table's entries, its case data or an exposure table \
+    (default true; false: the definitions themselves on the registry itself; the copies and the \
+    literal are made either way)"
+}
+
 namespace Tamalean.Engine.KernelForm
 
 open Lean Elab Command Meta

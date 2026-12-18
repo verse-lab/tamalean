@@ -18,14 +18,16 @@ the plan's pieces with their frames (`Search.framePiecesData`): for each piece i
 context it starts from (the constraints of the context the plan reaches there that the plan below
 reads), its frame, and the pieces cut out of it.  Each piece is an auxiliary theorem, which the
 kernel checks when it is added: the supply bounds the start, and `checkFramedFrom` accepts the
-sub-plan there with the frame, with the starts of the pieces cut out of it as its leaves.  With
-`tamalean.kernelForm`, the kernel evaluates the kernel form of `checkFramedFrom` that the option
-names (`evalEqProof`), as under `"kernel"`.  The
+sub-plan there with the frame, with the starts of the pieces cut out of it as its leaves.  The
+kernel evaluates the kernel form of `checkFramedFrom` (`evalEqProof`; not with
+`tamalean.kernelPrecompute false`), as under `"kernel"`.  The
 goal is closed through `checkFramedPiece_sound` and its forms (`FramedSound.lean`), which the
 file that sets the mode imports with the proof library.
 
 The pieces are of at most `tamalean.kernelPieceNodes` nodes, as under `"kernel"`.  Where compiled
-code gives no pieces the tactic checks the plan as under `"kernel"`.
+code gives no pieces the tactic checks the plan as under `"kernel"`: the pieces come with the
+settling by the plan's read trace (`tamalean.settle "slice"`), and a plan settled otherwise
+(`"auto"`, `"off"`, or the guard's fallback) has none.
 -/
 
 public meta section

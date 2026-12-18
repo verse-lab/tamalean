@@ -149,15 +149,17 @@ def kernelFormOf (e : Expr) : MetaM (Option (Expr × Expr)) := do
 /-- `kernel_form_decide` proves an equation `a = b` whose `b` is a value (`… = true`) by the
 kernel's evaluation of the kernel form of `a` (`kernelFormOf`: its constants' copies, the
 registry's literal, the core twins), turned into the equation about `a` by the copies' proved
-equations; where `a` has nothing to replace, or the goal is no equation, `decide +kernel`.  The
-frontend states the exposure tables' checks with it (`emitExposureTable`). -/
+equations; where `a` has nothing to replace, or the goal is no equation, `decide +kernel`, and so
+with `tamalean.kernelPrecompute false`.  The frontend states the exposure tables' checks with it
+(`emitExposureTable`). -/
 syntax (name := kernelFormDecide) "kernel_form_decide" : tactic
 
 open Lean.Elab.Tactic in
 @[tactic kernelFormDecide] def evalKernelFormDecide : Tactic := fun _ => withMainContext do
   let g ← getMainGoal
   let ty ← instantiateMVars (← g.getType)
-  if let some (_, a, b) := ty.eq? then
+  let precompute := tamalean.kernelPrecompute.get (← getOptions)
+  if let (some (_, a, b), true) := (ty.eq?, precompute) then
     if !a.hasFVar && !a.hasMVar then
       if let some (a', h) ← kernelFormOf a then
         let h₁ ← mkExpectedTypeHint (← mkEqRefl b) (← mkEq a' b)

@@ -204,13 +204,6 @@ needs to use it. -/
 def sliceSettledConst : Name := `Tamalean.Engine.Refutation.Search.sliceSettled
 def framedSoundConst : Name := `Tamalean.Metatheory.Refutation.Checker.checkFramedPiece_sound
 
-register_option tamalean.settlerAtRegistration : Bool := {
-  defValue := true
-  descr := "record_registry declares and compiles the settling the tactics give the searches over \
-    the registry under `tamalean.settle \"slice\"` (`r.sliceSettler`), so that a file's first goal \
-    over the model does not compile it"
-}
-
 /-- The declaration `record_registry r` compiles the default settling of `r` under. -/
 def settlerDeclName (registry : Name) : Name := registry ++ `sliceSettler
 
@@ -226,7 +219,6 @@ and the declaration is not there yet; nothing where the term cannot be built (an
 missing), declared or compiled. -/
 def recordSettler (registry : Name) : MetaM Unit := do
   let env ← getEnv
-  unless tamalean.settlerAtRegistration.get (← getOptions) do return
   unless env.contains sliceSettledConst && env.contains framedSoundConst do return
   let name := settlerDeclName registry
   if env.contains name then return

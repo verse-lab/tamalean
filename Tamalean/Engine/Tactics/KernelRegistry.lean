@@ -24,22 +24,15 @@ plan costs.
 * `r.kernelLit_eq : r.kernelLit = r`, by `rfl`: the kernel checks it once, by evaluating `r`.
 
 Nothing is trusted: a wrong literal would not type check, or its equation would not hold.  The
-tactics then check a plan on the literal (`Interactive.evalEqProof`, with `tamalean.kernelRegistry`,
-on by default), with the model's normalizer and evidence carried along the equation, and turn the
-verdict into the checker's on `r` by `checkLeafPlanFrom_along` and its companions
-(`Proof/Checker/RegistryAlong.lean`), without evaluating `r`.  The frontend writes the line for
-every model it reads, after the model's instances; a model written by hand may write it too.
+tactics then check a plan on the literal (`Interactive.evalEqProof`, unless
+`tamalean.kernelPrecompute` is off), with the model's normalizer and evidence carried along the
+equation, and turn the verdict into the checker's on `r` by `checkLeafPlanFrom_along` and its
+companions (`Proof/Checker/RegistryAlong.lean`), without evaluating `r`.  The frontend writes the
+line for every model it reads, after the model's instances; a model written by hand may write it
+too.  The command writes the literal under either value of the option.
 -/
 
 public meta section
-
-/-- **The plan checks read the model's registry as a literal** where `kernel_registry` wrote one
-(`Interactive.evalEqProof`); `false`: on the registry as it is defined, as before. -/
-register_option tamalean.kernelRegistry : Bool := {
-  defValue := true
-  descr := "the kernel checks plans on the literal of the model's registry that kernel_registry \
-    wrote, where there is one (default true)"
-}
 
 namespace Tamalean.Engine.KernelRegistry
 

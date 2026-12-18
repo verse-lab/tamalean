@@ -26,9 +26,9 @@ context, and the `CtxRealized` realisation).
 `Seed.seedOf φ`, which the kernel evaluates, with the theorem that a trace realizes it where it
 violates the lemma (`Seed.holdsNonRedundant_of_seedOf`, `Seed.holds_of_seedOf`).  A lemma that is
 not closed, or whose seed the kernel does not evaluate, is reflected, and so is every goal with
-`tamalean.enterReflect` or `tamalean.seedReport`: the reflection refuses a goal of a shape the
-tactics do not read, and the tactic keeps the reflected seed and its realization where the two
-seeds differ (`tamalean.seedReport` reports it).
+`tamalean.seedReport`: the reflection refuses a goal of a shape the tactics do not read, and the
+tactic keeps the reflected seed and its realization where the two seeds differ
+(`tamalean.seedReport` reports it).
 
 It is built **MetaM-native**: the seed `Ctx`, the `iv : TimeValuation`, the `CtxRealized` witness
 (via `List.forall_mem_cons`), the `not_exists` transport and the `Classical.byContradiction`
@@ -65,18 +65,6 @@ register_option tamalean.seedReport : Bool := {
   defValue := false
   descr := "certify and certify_all_traces log each goal whose reflected seed the seed of its \
     lemma (Seed.seedOf) does not give, with both seeds (diagnosis only)"
-}
-
-/-- **Reflect the goal before entering it by the seed of its lemma**, off by default: `certify`
-and `certify_all_traces` enter a closed lemma by `Seed.seedOf φ` (`enterSeed`), whose literal the
-kernel checks; with this option they reflect the goal first too, as they did before, which refuses
-a goal of a shape the reflection does not read and keeps the reflected seed where the two differ.
-The reflection runs `simp` on the goal, a fixed cost of every goal.  `tamalean.seedReport`
-reflects too. -/
-register_option tamalean.enterReflect : Bool := {
-  defValue := false
-  descr := "certify and certify_all_traces reflect a closed lemma's goal before entering it by \
-    the seed of its lemma, and keep the reflected seed where the two differ (as before; slower)"
 }
 
 namespace Tamalean.Engine.Refutation.Checker
@@ -1757,8 +1745,9 @@ is checked: the seed is the goal, which a plan closes (`checkLeafPlan_sound`, or
 
 The seed is the seed of the lemma, `Seed.seedOf φ`, as the kernel evaluates it, and the entry is
 the theorem that a trace realizes it where it violates the lemma (`Seed.holdsNonRedundant_of_seedOf`,
-`Seed.holds_of_seedOf`).  The goal is still entered and reflected first (`reflectSeed`), which
-refuses a goal of a shape the tactics do not read, as before, and the two seeds are compared: they
+`Seed.holds_of_seedOf`).  A lemma that is not closed, or whose seed the kernel does not evaluate,
+and every goal under `tamalean.seedReport`, is entered and reflected first (`reflectSeed`), which
+refuses a goal of a shape the tactics do not read, and the two seeds are compared: they
 are one up to how their type parameters are written, and the goal keeps the reflected literal.
 Where the two seeds differ, or the lemma is not closed, the tactic keeps the reflected seed and its
 own proof of the entry, and `tamalean.seedReport` reports a difference.
@@ -1774,9 +1763,8 @@ def enterSeed (tactic : String) (overEveryTrace : Bool := false)
   let nonRedundant := !overEveryTrace
   let ofLemma? ← seedOfStatement? (← gc.getType)
   -- a closed lemma is entered by the seed of its lemma, which the kernel checks, without
-  -- reflecting the goal first (`tamalean.enterReflect`)
-  let opts ← getOptions
-  unless tamalean.enterReflect.get opts || tamalean.seedReport.get opts do
+  -- reflecting the goal first (except under `tamalean.seedReport`, which compares the two)
+  unless tamalean.seedReport.get (← getOptions) do
     if let some (sig, registry, R?, φ, seed) := ofLemma? then
       if let some entry ← seedOfEntry? sig registry R? φ then
         if let some g ← enterBySeedOfRestricted? gc registry R? restricted? seed then

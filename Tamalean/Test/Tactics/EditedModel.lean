@@ -21,12 +21,13 @@ from the environment before them (`elabFresh`), as the server elaborates them af
 model `Edited` is `spthy/edited_v1.spthy`, then `spthy/edited_v2.spthy` (the same two rules in the
 other order), then the first again, each with a goal over it.
 
-* Under the defaults, `record_registry` compiles the model's settling where the model is
-  registered (`recordSettler`), as part of the environment, which an edit rolls back with the
-  model: every goal is proved.
-* Without it (`tamalean.settlerAtRegistration false`), the goal compiles the settling once per
-  process (`settlerCache`), and an entry is taken only while the declarations of the file it
-  reaches are unchanged: the edited model's goal compiles its own.
+* `record_registry` compiles the model's settling where the model is registered
+  (`recordSettler`), as part of the environment, which an edit rolls back with the model: every
+  goal is proved.
+* Where registration declares no settling (here the file has taken its name first, so
+  `recordSettler` leaves it), the goal compiles the settling once per process (`settlerCache`),
+  and an entry is taken only while the declarations of the file it reaches are unchanged: the
+  edited model's goal compiles its own.
 * The walk's findings below a function of this file follow its edits (`walkMemo`).
 -/
 
@@ -35,14 +36,16 @@ open Lean Elab Command
 namespace Tamalean.Test.Tactics.EditedModel
 
 /-- The model `spthy/{v}.spthy`, elaborated from the environment as it is now, under the options
-`opts` (a `set_option … in` prefix), with a goal over it; whether the goal was proved. -/
-meta def modelAndGoal (v : String) (opts : String := "") : CommandElabM Unit := do
+`opts` (a `set_option … in` prefix), with a goal over it, after the commands `before`; whether the
+goal was proved. -/
+meta def modelAndGoal (v : String) (opts : String := "") (before : List String := []) :
+    CommandElabM Unit := do
   let env ← getEnv
   let saved := (← get).messages
   modify fun s => { s with messages := {} }
   let mut proved := false
   try
-    for c in [s!"{opts}tamarin_theory_file \"../Spthy/spthy/{v}.spthy\"",
+    for c in before ++ [s!"{opts}tamarin_theory_file \"../Spthy/spthy/{v}.spthy\"",
         s!"{opts}theorem Edited.secret_proved : Edited.Lemmas.secret := by certify"] do
       match Parser.runParserCategory (← getEnv) `command c with
       | .ok stx => elabCommand stx
@@ -90,8 +93,9 @@ run_cmd do
   for v in ["edited_v1", "edited_v2"] do
     modelAndGoal v "set_option trace.tamalean.settler true in "
 
-/-! Without the settling compiled where the model is registered, each goal compiles it, once per
-process while the model is unchanged. -/
+/-! Where the model's registration declares no settling, here because the file has a theorem of
+its name, `Edited.registry.sliceSettler`, before the model, each goal compiles it, once per process
+while the model is unchanged. -/
 
 /--
 trace: [tamalean.settler] no declaration Edited.registry.sliceSettler
@@ -115,8 +119,8 @@ info: edited_v1: proved
 set_option Elab.async false in
 run_cmd do
   for v in ["edited_v1", "edited_v2", "edited_v1"] do
-    modelAndGoal v "set_option tamalean.settlerAtRegistration false in \
-      set_option trace.tamalean.settler true in "
+    modelAndGoal v "set_option trace.tamalean.settler true in "
+      ["theorem Edited.registry.sliceSettler : True := trivial"]
 
 /-! The walk of `tamalean.searchCompiled` (`interpretedSearch`) over a search given the function
 `Edited.step` of this file, declared three times from the same environment: as native code

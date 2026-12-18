@@ -140,14 +140,18 @@ part of the work by changing one option (`tamalean.timePhases` logs the time of 
 * `"framed"` (the default): as `"kernel"`, but the kernel runs each reduction of the plan on the
   constraints a frame names (`checkFramedFrom`, `FramedCheck.lean`), which compiled code computes
   and the kernel never trusts: a wrong frame only makes the check fail.  Each piece is an
-  auxiliary theorem.  A plan of one leaf, a plan with a leaf in Lean's context, a plan with no
-  frame, and a file that does not import the framed checker and its soundness are checked as
-  under `"kernel"`, which the trace class `tamalean.kernelPieces` reports.  A source table's
-  entries are always checked by `checkLeafPlan` (they need its `marksConstruction` guard).
-  Trusted: the same as `"kernel"`.
-* `"kernel"`: the search settles its plan (`CriteriaData.settle`), and the kernel checks it, in
-  pieces where it is large (`tamalean.kernelPieceNodes`), and checks a trace by evaluation.
-  Trusted: Lean's kernel, with the axioms `propext`, `Classical.choice` and `Quot.sound`.
+  auxiliary theorem.  The frames come only with the settling by the plan's read trace,
+  `tamalean.settle "slice"` (the default), which computes them with the plan: with
+  `tamalean.settle "auto"` or `"off"` the plan comes without frames, and `"framed"` checks it as
+  `"kernel"` does, with `checkLeafPlan`.  A plan of one leaf, a plan with a leaf in Lean's
+  context, a plan with no frame, and a file that does not import the framed checker and its
+  soundness are checked as under `"kernel"`, which the trace class `tamalean.kernelPieces`
+  reports.  A source table's entries are always checked by `checkLeafPlan` (they need its
+  `marksConstruction` guard).  Trusted: the same as `"kernel"`.
+* `"kernel"`: the search settles its plan (`CriteriaData.settle`; not with `tamalean.settle
+  "off"`), and the kernel checks it, in pieces where it is large (`tamalean.kernelPieceNodes`),
+  and checks a trace by evaluation.  Trusted: Lean's kernel, with the axioms `propext`,
+  `Classical.choice` and `Quot.sound`.
 * `"native"`: the search hands up its plan as it found it, not settled, and compiled code checks
   the whole plan at once, as `native_decide` does (`Lean.Meta.nativeEqTrue`): the proof is the
   same soundness theorem applied to the checker's result, which an axiom records.  A trace is
@@ -171,8 +175,9 @@ Lean's context is a theorem the kernel checks. -/
 register_option tamalean.check : String := {
   defValue := "framed"
   descr := "who checks the search's answer: \"framed\" (default: the kernel, each reduction run \
-    on the constraints a frame names; with `Tamalean.Engine.Tactics.FramedCheck` imported, as \
-    \"kernel\" otherwise), \"kernel\" (the kernel, each reduction on the whole context), \
+    on the constraints a frame names; with `Tamalean.Engine.Tactics.FramedCheck` imported and \
+    tamalean.settle \"slice\", which gives the frames; as \"kernel\" otherwise), \"kernel\" (the \
+    kernel, each reduction on the whole context), \
     \"native\" (compiled code, as native_decide; trusts the compiler too; the plan is not \
     settled) or \"none\" (no check: the goal is closed with sorry); for measurements"
 }
@@ -251,20 +256,6 @@ register_option tamalean.kernelPieceNodes : Nat := {
     nodes, one auxiliary theorem each, when it has more (0: every plan whole)"
 }
 
-/-- **Which form of the plan checker the kernel evaluates**: `"off"`, the checker's own
-definitions; `"twins"`, its kernel form (`kernel_form … using`, `Tactics/KernelFormUsing.lean`:
-the copy of `checkLeafPlan` and of everything it reaches with the auxiliary definitions of
-matches and of structural recursion evaluated away, calling the twins written for the kernel:
-the loops of the core library by the recursor, substitution and equality of patterns).  With the
-form, the tactics state the kernel's evaluation on the copy and turn its result into the
-checker's by the copy's equation, a theorem.  What is proved is the same for both values;
-`"twins"`, the faster, is the default. -/
-register_option tamalean.kernelForm : String := {
-  defValue := "twins"
-  descr := "the form of the plan checker the kernel evaluates: \"off\" (the checker's own \
-    definitions) or \"twins\" (default; its kernel form calling the twins)"
-}
-
 /-- Where `tamalean.kernelPieceNodes` asks for pieces but the plan is checked whole, because the
 search cannot compute the contexts its pieces start from. -/
 initialize Lean.registerTraceClass `tamalean.kernelPieces
@@ -308,34 +299,26 @@ def recoverTraceHyps : TacticM (FVarId × FVarId) := do
     throwError "no `DetailedTraces` hypothesis in scope — is this a refutation goal produced by `refute_enter`?"
   let some hfu := hfu? | throwError "no `FreshUnique` hypothesis in scope"
   return (htr, hfu)
-/-- **When the search settles its plan**: `"slice"` (the default), under `tamalean.check
+
+/-- **How the search settles its plan**: `"slice"` (the default), under `tamalean.check
 "framed"`, by the plan's read trace in place of the search's own settling (`Search.sliceSettled`,
-which needs `Tamalean.Engine.Tactics.FramedCheck` imported, as `"framed"` does), and otherwise as
-`"auto"`; `"auto"`, where the kernel checks the plan (`tamalean.check "kernel"` or `"framed"`), by
-the search's own settling; `"on"`, in every mode that checks it, so that settling and encoding
-can be timed with compiled code checking the plan; `"off"`, never: the kernel then checks the
-plan as the search found it.  `"on"` and `"off"` are for measurements: what settling costs, and
-what it saves the kernel. -/
+which needs `Tamalean.Engine.Tactics.FramedCheck` imported, as `"framed"` does), which computes
+the plan's frames with it, and otherwise as `"auto"`; `"auto"`, where the kernel checks the plan
+(`tamalean.check "kernel"` or `"framed"`), by the search's own settling; `"off"`, never: the
+kernel then checks the plan as the search found it, which is for measurements (what settling
+saves the kernel).  Under `"native"` and `"none"` the plan is settled under no value.
+
+Only `"slice"` gives `tamalean.check "framed"` its frames.  With `"auto"` or `"off"` the plan
+comes without them and is checked as under `"kernel"`, by `checkLeafPlan`: `"framed"` with
+`"auto"` is the standard check of the plan the search settled, not the framed check of it. -/
 register_option tamalean.settle : String := {
   defValue := "slice"
-  descr := "when the search settles its plan: \"slice\" (default: under tamalean.check \
-    \"framed\", by the plan's read trace, Search.sliceSettled; otherwise as \"auto\"), \"auto\" \
-    (where the kernel checks the plan, by the search's own settling), \"on\" or \"off\" \
-    (measurements only)"
+  descr := "how the search settles its plan: \"slice\" (default: under tamalean.check \
+    \"framed\", by the plan's read trace, Search.sliceSettled, which gives the framed check its \
+    frames; otherwise as \"auto\"), \"auto\" (where the kernel checks the plan, by the search's \
+    own settling; under \"framed\" the plan then has no frames and is checked as under \
+    \"kernel\") or \"off\" (not settled, and checked as under \"kernel\"; measurements only)"
 }
-
-/-- **Another settling of the plan the search found**, by name, empty by default: a constant of
-type `∀ {Sig} (registry : GRuleRegistry Sig) [RegistryCarrier registry], CriteriaData Sig →
-Search.Settling Sig`, which `certify`, `certify_all_traces` and `certify_leaf` run in place of
-the search's own (`Search.settledPlan`; `Search.certifyStagedWith`).  It is given the search's
-copy of the criteria data, without settling where `tamalean.settle` says so.  The plan it
-returns is checked as any other.  For measurements and for settlings being developed. -/
-register_option tamalean.settleWith : String := {
-  defValue := ""
-  descr := "the name of a function that settles and encodes the found plan in place of \
-    Search.settledPlan (measurements only)"
-}
-
 
 /-- The search's copy of the criteria data `D`: the search substitutes a context's definitions as
 soon as it has them, for every model (`CriteriaData.eagerSubstitution`), unless
@@ -348,10 +331,6 @@ def withSearchOptions (D : Expr) : MetaM Expr := do
 `Tamalean/Engine/Search/SliceSettle.lean`, which the file imports with the framed check (this
 module does not import it; `Metatheory/EngineNames.lean` checks the name). -/
 def sliceSettledName : Name := `Tamalean.Engine.Refutation.Search.sliceSettled
-
-/-- The settlings by the plan's read trace, used under `tamalean.check "framed"` only. -/
-def sliceSettlings : List Name :=
-  [sliceSettledName, `Tamalean.Engine.Refutation.Search.sliceSettled3]
 
 /-- **Who checks the search's answer** (`tamalean.check`). -/
 inductive CheckMode where
@@ -392,10 +371,9 @@ def withSearchData (D : Expr) : MetaM Expr := do
     | "auto" => pure (← checkMode).byKernel
     -- under `"framed"` the read trace settles the plan as found (`sliceSettledName`)
     | "slice" => pure ((← checkMode).byKernel && (← checkMode) != .framed)
-    | "on" => pure true
     | "off" => pure false
     | other => throwError "tamalean.settle: no value \"{other}\"; the values are \"slice\" (the \
-        default), \"auto\", \"on\" and \"off\""
+        default), \"auto\" and \"off\""
   if settles then pure D else mkAppM ``CriteriaData.withoutSettling #[D]
 
 /-- **The proof by `sorry` of the goal `g`** (`tamalean.check "none"`): a `sorry` Lean reports, so
@@ -1810,16 +1788,13 @@ private partial def cutPlan (cuts : Std.HashSet (Array Nat)) (path : Array Nat) 
 
 /-- **`f args = rhs` by the kernel's evaluation**, `f` one of `checkLeafPlanFrom`,
 `checkLeafPlan` and `checkFramedFrom` (the roots of the kernel form,
-`LeafPlanKernelFormUsing.lean`): of `f` itself (`Eq.refl rhs`), or, with `tamalean.kernelForm`,
-of the form of `f` the option names, turned into the equation of `f` by the form's equation. -/
+`LeafPlanKernelFormUsing.lean`): of the kernel form of `f`, turned into the equation of `f` by the
+form's equation, or, with `tamalean.kernelPrecompute false`, of `f` itself (`Eq.refl rhs`). -/
 def evalEqProofOn (f : Name) (args : Array Expr) (rhs : Expr) : MetaM Expr := do
   let lhs := mkAppN (mkConst f) args
-  let names? ← match tamalean.kernelForm.get (← getOptions) with
-    | "off" => pure none
-    | "twins" => pure (some (Tamalean.Engine.KernelForm.kfuName f, Tamalean.Engine.KernelForm.kfuEqName f))
-    | v => throwError "tamalean.kernelForm: \"off\" or \"twins\" expected, not {repr v}"
-  let some (form, eq) := names?
-    | return ← mkExpectedTypeHint (← mkEqRefl rhs) (← mkEq lhs rhs)
+  unless tamalean.kernelPrecompute.get (← getOptions) do
+    return ← mkExpectedTypeHint (← mkEqRefl rhs) (← mkEq lhs rhs)
+  let (form, eq) := (Tamalean.Engine.KernelForm.kfuName f, Tamalean.Engine.KernelForm.kfuEqName f)
   let h ← mkExpectedTypeHint (← mkEqRefl rhs) (← mkEq (mkAppN (mkConst form) args) rhs)
   mkEqTrans (← mkEqSymm (mkAppN (mkConst eq) args)) h
 
@@ -1833,12 +1808,12 @@ def alongThm? (f : Name) : Option Name :=
 
 /-- **`f args = rhs` by the kernel's evaluation** (`evalEqProofOn`), the arguments `sig inst
 registry C E …` (`inst` the destructors of `sig`).  Where the registry is a constant that
-`kernel_registry` wrote as a literal (`tamalean.kernelRegistry`), the kernel evaluates `f` on the
-literal, with the normalizer and the evidence carried along the literal's equation, and the
-verdict becomes `f`'s on the registry by `checkLeafPlanFrom_along` (or its companion), without the
-kernel evaluating the registry. -/
+`kernel_registry` wrote as a literal, the kernel evaluates `f` on the literal, with the normalizer
+and the evidence carried along the literal's equation, and the verdict becomes `f`'s on the
+registry by `checkLeafPlanFrom_along` (or its companion), without the kernel evaluating the
+registry; not with `tamalean.kernelPrecompute false`. -/
 def evalEqProof (f : Name) (args : Array Expr) (rhs : Expr) : MetaM Expr := do
-  if tamalean.kernelRegistry.get (← getOptions) && args.size ≥ 5 then
+  if tamalean.kernelPrecompute.get (← getOptions) && args.size ≥ 5 then
     if let (some along, .const r []) := (alongThm? f, args[2]!) then
       if (← getEnv).contains (Tamalean.Engine.KernelRegistry.litEqName r) then
         let (sig, dI, reg, C, E) := (args[0]!, args[1]!, args[2]!, args[3]!, args[4]!)
@@ -3343,32 +3318,25 @@ private def certifyCurrentLeafPrepare (tacticName failureHint : String)
     -- in stages (`Search.CertifyStaged`), which run through give `Search.allTracesData`'s and
     -- `Search.certifyData`'s answers (`Search.allTracesStaged_finish`,
     -- `Search.certifyStaged_finish`)
-    -- with another settling of the found plan where `tamalean.settleWith` names one
-    let settleWith := tamalean.settleWith.get (← getOptions)
-    let framedMode := (← checkMode) == .framed
-    -- `tamalean.settle "slice"` under `"framed"`: the read trace's settling, unless one is named;
-    -- the read trace's settlings, whose plans only the framed checker need accept, under no
-    -- other mode (the search's own settling in their place)
+    -- `tamalean.settle "slice"` under `"framed"`: the found plan settled by its read trace
+    -- (`Search.certifyStagedWith`), whose plans only the framed checker need accept; under no
+    -- other mode (the search's own settling in its place)
     -- a framed answer goes only to the framed check: where the file lacks its soundness, which
     -- the framed check needs (`framedProof`), the search's own settling in its place
     let framedSound := (← getEnv).contains `Tamalean.Metatheory.Refutation.Checker.checkFramedPiece_sound
-    let settleWith ← if settleWith.isEmpty && tamalean.settle.get (← getOptions) == "slice" &&
-        framedMode then do
+    let slice ← if tamalean.settle.get (← getOptions) == "slice" && (← checkMode) == .framed then do
         unless (← getEnv).contains sliceSettledName do
           throwError "{tacticName}: tamalean.settle \"slice\" needs \
             `import Tamalean.Engine.Tactics.FramedCheck`"
-        pure (if framedSound then sliceSettledName.toString else "")
-      else if (!framedMode || !framedSound) && sliceSettlings.contains settleWith.toName then
-        pure ""
-      else pure settleWith
-    let settled? ← if settleWith.isEmpty then pure none
-      else some <$> mkAppM settleWith.toName #[registry, D]
+        pure framedSound
+      else pure false
+    let settled? ← if slice then some <$> mkAppM sliceSettledName #[registry, D] else pure none
     -- the settling as a function of the criteria data, which is evaluated once per file
     -- (`settlerCache`): compiled with the goal's search, the code generator would specialize it
     -- to the model's instances for every goal
-    let settler? ← if settleWith.isEmpty then pure none else some <$> do
+    let settler? ← if !slice then pure none else some <$> do
       withLocalDeclD `D (← inferType D) fun x => do
-        mkLambdaFVars #[x] (← mkAppM settleWith.toName #[registry, x])
+        mkLambdaFVars #[x] (← mkAppM sliceSettledName #[registry, x])
     let searchWith := fun (settled? : Option Expr) (fuelE : Expr) =>
       match settled? with
       | none =>

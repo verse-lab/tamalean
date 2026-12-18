@@ -152,18 +152,6 @@ register_option tamalean.sourceTableFuel : Nat := {
     only the steps that cost no fuel)"
 }
 
-/-- **The plan nodes the kernel checks in one declaration** when a table is emitted: the plan checks
-of consecutive entries are one theorem, the conjunction of their equations, up to this many plan
-nodes (an entry larger than that alone), and each entry's `_checks` is a projection of it.  The
-kernel evaluates in each declaration what every entry's check reads of the model (its registry's
-rules, its normalizer, its criteria), so a declaration per entry pays it once per entry: 0.3 s on
-WireGuard, more than a short entry's own plan costs.  `0`: one declaration per entry, as before. -/
-register_option tamalean.sourceTableBatchNodes : Nat := {
-  defValue := 600
-  descr := "the plan nodes of consecutive source-table entries the kernel checks in one \
-    declaration (default 600; 0: one declaration per entry)"
-}
-
 /-- **The premise depth** when a table is computed.  Default `0`: the unfolding does as Tamarin's
 precomputation of its sources (`solveAllSafeGoals`, `Theory/Constraint/Solver/Sources.hs`): it
 solves every protocol-fact premise of every protocol step of a case that is no loop breaker,
@@ -183,6 +171,17 @@ namespace Tamalean.Engine.Refutation.Interactive
 
 open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 open Lean Lean.Meta Lean.Elab Lean.Elab.Command Lean.Elab.Tactic
+
+/-- **The plan nodes the kernel checks in one declaration** when a table is emitted: the plan checks
+of consecutive entries are one theorem, the conjunction of their equations, up to this many plan
+nodes (an entry larger than that alone), and each entry's `_checks` is a projection of it.  The
+kernel evaluates in each declaration what every entry's check reads of the model (its registry's
+rules, its normalizer, its criteria), so a declaration per entry pays it once per entry: 0.3 s on
+WireGuard, more than a short entry's own plan costs.  The kernel also keeps what it evaluates
+until the end of the declaration, so a batch's memory grows with its plans: WireGuard's whole `KU`
+table in one declaration took 41 s instead of 51 s, but peaked at 10.1 GB.
+Hence a bound on a batch's plan nodes, not one declaration per table. -/
+def sourceTableBatchNodes : Nat := 600
 
 private unsafe def evalDataImpl (α : Type) [Inhabited α] (ty e : Expr) : MetaM α := do
   evalExpr α ty (← SearchCompiled.boxSymbols e)
@@ -366,7 +365,7 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
     (mkAppN (mkConst ``SourceEntry.mk) #[sig, goalE, planE, leavesE, guardE, seedsE])
   let entry := mkConst name
   -- the plan checker's verdict, on the literal start, plan and leaves: the kernel evaluates it,
-  -- or the kernel form `tamalean.kernelForm` names (`evalEqProof`); never `checkFramedFrom`,
+  -- or its kernel form (`evalEqProof`, `tamalean.kernelPrecompute`); never `checkFramedFrom`,
   -- which omits the `marksConstruction` guard an entry's certificate needs
   -- (`checkLeafPlan_reachedUnmarked`)
   let args := #[sig, T.inst, T.registry, T.A.C, T.A.E, T.A.D, startE, planE]
@@ -439,7 +438,7 @@ private def finishAlone (p : PendingEntry) : TermElabM EntryStats := do
 
 /-- **The kernel checks the plans of the entries `ps` in one declaration** `name`: the conjunction
 of their plan checks, proved by the kernel's evaluation of each, so that what every check reads of
-the model is evaluated once (`tamalean.sourceTableBatchNodes`).  Each entry's `_checks` is then
+the model is evaluated once (`sourceTableBatchNodes`).  Each entry's `_checks` is then
 the projection of the conjunction, and its certificate follows.  Where the kernel rejects the
 conjunction, each entry is checked alone, which names the entry it rejects. -/
 private def finishBatch (name : Name) (ps : Array PendingEntry) : TermElabM (Array EntryStats) := do
@@ -650,13 +649,13 @@ private def theoremLemmas (theorems : Array Syntax) (registry? : Option Expr)
   return (registry?, lemmas)
 
 /-- **`e = lit` by the kernel's evaluation of `e`**, `lit` a literal the compiled code wrote: where
-`tamalean.kernelForm` asks for a kernel form and `e` has constants with copies or core twins
+`tamalean.kernelPrecompute` is on and `e` has constants with copies or core twins
 (`KernelForm.kernelFormOf`: the copies of `SourceEntry.caseDataOf` and `SourceEntry.cases`,
 `CaseDataKernelForm.lean`), the kernel evaluates the copy `e'`, and `e' = e` turns its verdict into
 one about `e`; otherwise `e` itself (`Eq.refl lit`).  On WireGuard the equation of the source
 table's case data took the kernel 7.5 s on `e` and 1.4 s on its copy. -/
 private def evalEqByKernelForm (e lit : Expr) : MetaM Expr := do
-  let some (e', h) ← (if tamalean.kernelForm.get (← getOptions) == "off" then pure none
+  let some (e', h) ← (if !tamalean.kernelPrecompute.get (← getOptions) then pure none
       else Tamalean.Engine.KernelForm.kernelFormOf e)
     | mkExpectedTypeHint (← mkEqRefl lit) (← mkEq e lit)
   -- `h : e' = e`; the kernel evaluates `e'` against the literal
@@ -1034,7 +1033,6 @@ def sourceTableMade (name? : Option Name) (registryStx? : Option Syntax) (overEv
     -- that is not: its certificate makes it a sound source all the same
     let scopeB := "Tamalean.Engine.Refutation.Checker.SourceEntry.scopeB".toName
     let checkScope := (← getEnv).contains scopeB
-    let budget := tamalean.sourceTableBatchNodes.get (← getOptions)
     let mut pending : Array (PendingEntry × Bool) := #[]
     let mut pendingNodes := 0
     let mut batches := 0
@@ -1064,19 +1062,16 @@ def sourceTableMade (name? : Option Name) (registryStx? : Option Syntax) (overEv
             premise goals as a premise source where `SourceEntry.premiseScopeB` holds" else
             "a completeness statement about the model takes the table of its entries in the \
             scope"}."
-      -- the plan checks of consecutive entries, up to `tamalean.sourceTableBatchNodes` plan
-      -- nodes, in one declaration (`finishBatch`)
-      if budget == 0 then
-        stats := stats.push { (← finishAlone p) with inScope }
-      else
-        if !pending.isEmpty && pendingNodes + p.nodes > budget then
-          stats := stats ++ (← finishBatch (name ++ Name.mkSimple s!"checks{batches}")
-            (pending.map (·.1))).zipWith (fun st (_, b) => { st with inScope := b }) pending
-          batches := batches + 1
-          pending := #[]
-          pendingNodes := 0
-        pending := pending.push (p, inScope)
-        pendingNodes := pendingNodes + p.nodes
+      -- the plan checks of consecutive entries, up to `sourceTableBatchNodes` plan nodes, in one
+      -- declaration (`finishBatch`)
+      if !pending.isEmpty && pendingNodes + p.nodes > sourceTableBatchNodes then
+        stats := stats ++ (← finishBatch (name ++ Name.mkSimple s!"checks{batches}")
+          (pending.map (·.1))).zipWith (fun st (_, b) => { st with inScope := b }) pending
+        batches := batches + 1
+        pending := #[]
+        pendingNodes := 0
+      pending := pending.push (p, inScope)
+      pendingNodes := pendingNodes + p.nodes
     unless pending.isEmpty do
       stats := stats ++ (← finishBatch (name ++ Name.mkSimple s!"checks{batches}")
         (pending.map (·.1))).zipWith (fun st (_, b) => { st with inScope := b }) pending

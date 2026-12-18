@@ -8,9 +8,9 @@ public import Tamalean.Engine.Search.CertifyStages
 `certifyStaged` and `allTracesStaged` settle the plan the search found with `settledPlan`: the
 search's own settling, chain by chain (`settleChain`).  The stages here are the same but for that
 one stage, which is a parameter: another way to settle and encode the found plan, which the
-tactics select by an option (`tamalean.settleWith`), for measurements and for settlings that are
-being developed.  With `settledPlan` they are `certifyStaged` and `allTracesStaged`
-(`certifyStagedWith_settledPlan`, `allTracesStagedWith_settledPlan`).
+tactics give under `tamalean.settle "slice"`: the settling by the plan's read trace
+(`sliceSettled`, `SliceSettle.lean`).  With `settledPlan` they are `certifyStaged` and
+`allTracesStaged` (`certifyStagedWith_settledPlan`, `allTracesStagedWith_settledPlan`).
 -/
 
 @[expose] public section
