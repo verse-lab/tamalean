@@ -1,19 +1,25 @@
 module
 
+public import Tamalean.Spec.Model.Signature
+
 /-!
-# Symbol equality that runs compiled
+# Symbol equality that runs compiled, for the search
 
 A model the frontend generates declares its symbols as enumerations (`inductive Fun | … deriving
-DecidableEq`) in the user's file.  That file is not precompiled, so the derived instances run in
-Lean's interpreter, and the compiled search, which compares two symbols at almost every step,
-would call them through an interpreter stub each time (on a large model, more than half of
-`certify`'s time).
+DecidableEq`) in the user's file, and its signature takes the derived instances.  That file is not
+precompiled, so the derived instances run in Lean's interpreter, and the compiled search, which
+compares two symbols at almost every step, would call them through an interpreter stub each time
+(on a large model, more than half of `certify`'s time).
 
-`enumDecEqBox d` is `⟨d⟩` to the kernel and to every proof.  Its compiled implementation, from
-the engine's precompiled library, puts a compiled closure in the box, which compares the two
-values' runtime representations and asks `d` only when they do not settle it.  The model reads
-the closure out of the box (`(enumDecEqBox inferInstance).eq`), so the closure the search calls
-is the compiled one; built in the model's file, it would run interpreted.
+So the search runs over a copy of the signature, `enumBoxed Sig`, whose equalities are
+`enumDecEqBox d`.  `enumDecEqBox d` is `⟨d⟩` to the kernel, so the copy is `Sig` itself (`rfl`).
+Its compiled implementation, from the engine's precompiled library, puts a compiled closure in the
+box, which compares the two values' runtime representations and asks `d` only when they do not
+settle it.  The search tactics evaluate the search with the copy in place of the signature
+(`SearchCompiled.boxSymbols`), so the closure the search calls is the compiled one.  The search's
+answers are data (plans, traces), which the checker checks over the model's own signature: no
+check runs this code, whether the kernel's or compiled code's (`tamalean.check "native"`;
+`scripts/guards/AxiomGate.lean` checks).
 
 **Why the compiled closure computes what `d` does, on an enumeration.**  Where its type is a
 parameter, as it is in the search, compiled code stores a value of an enumeration (an inductive
@@ -26,10 +32,10 @@ value).  So the compiled search computes the Lean functions the completeness sta
 about, only faster.
 
 The second rule holds for enumerations only: on a quotient, or any type whose equality is not
-that of its representation, two distinct scalars may be equal.  So the frontend applies it to the
-symbol types it generates, which are always enumerations.  The one other caller compares two
-lists (`Search.LeafIndex.after`), whose only scalar is the empty list, so that two distinct
-scalars never meet there.
+that of its representation, two distinct scalars may be equal.  So the search tactics use the copy
+of a signature whose symbol types are enumerations only.  The one other caller compares two lists
+(`Search.LeafIndex.after`), whose only scalar is the empty list, so that two distinct scalars
+never meet there.
 
 No axiom and no proof depends on the compiled code: the kernel reads `enumDecEqBox d` as `⟨d⟩`
 and `scalarEq a b k` as `k ()`; `implemented_by` only tells the compiler what to run.
@@ -59,9 +65,9 @@ def scalarDecEq {α : Type} (d : DecidableEq α) : DecidableEq α := fun a b =>
   | true => .isTrue (of_decide_eq_true (inst := d a b) h)
   | false => .isFalse (of_decide_eq_false (inst := d a b) h)
 
-/-- A decision procedure in a box.  The box is not a function, so the interpreter, evaluating a
-model's signature, takes the box the compiled `enumDecEqBox` returns as it is, with the compiled
-closure in it, instead of building a closure of its own. -/
+/-- A decision procedure in a box.  The box is not a function, so interpreted code takes the box
+the compiled `enumDecEqBox` returns as it is, with the compiled closure in it, instead of building
+a closure of its own. -/
 structure EqBox (α : Type) where
   eq : DecidableEq α
 
@@ -73,5 +79,15 @@ structure EqBox (α : Type) where
 For an enumeration's derived instance `d` only (see the module doc). -/
 @[reducible, implemented_by enumDecEqBoxImpl]
 def enumDecEqBox {α : Type} (d : DecidableEq α) : EqBox α := ⟨d⟩
+
+/-- **The signature `Sig`, its symbols compared by compiled closures**: each equality boxed
+(`enumDecEqBox`), so that the kernel reads it as `Sig`.  For a signature whose symbol types are
+enumerations only (see the module doc); the search tactics run the search over it
+(`SearchCompiled.boxSymbols`). -/
+def enumBoxed (Sig : Tamalean.Spec.GProtocolSignature) : Tamalean.Spec.GProtocolSignature :=
+  { Sig with
+    deqFun := (enumDecEqBox Sig.deqFun).eq
+    deqFact := (enumDecEqBox Sig.deqFact).eq
+    deqAction := (enumDecEqBox Sig.deqAction).eq }
 
 end Tamalean.Engine

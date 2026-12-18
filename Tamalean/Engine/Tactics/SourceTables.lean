@@ -170,8 +170,8 @@ namespace Tamalean.Engine.Refutation.Interactive
 open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
 open Lean Lean.Meta Lean.Elab Lean.Elab.Command Lean.Elab.Tactic
 
-private unsafe def evalDataImpl (α : Type) [Inhabited α] (ty e : Expr) : MetaM α :=
-  evalExpr α ty e
+private unsafe def evalDataImpl (α : Type) [Inhabited α] (ty e : Expr) : MetaM α := do
+  evalExpr α ty (← SearchCompiled.boxSymbols e)
 
 /-- **The commands' bridge to the compiled search**: the value of `e`, of type `ty` (the expression
 of `α`), computed by the compiled code (`evalExpr`).  Untrusted: the commands only read the data

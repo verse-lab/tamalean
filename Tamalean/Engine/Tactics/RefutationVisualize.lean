@@ -274,7 +274,8 @@ namespace Tamalean.Engine.Refutation.Interactive
 open Lean Lean.Meta Lean.Elab.Tactic
 
 private unsafe def evalStringPairImpl (e : Expr) : MetaM (String × String) := do
-  evalExpr (String × String) (← mkAppM ``Prod #[mkConst ``String, mkConst ``String]) e
+  evalExpr (String × String) (← mkAppM ``Prod #[mkConst ``String, mkConst ``String])
+    (← SearchCompiled.boxSymbols e)
 
 @[implemented_by evalStringPairImpl]
 private def evalStringPair (_e : Expr) : MetaM (String × String) :=
@@ -291,14 +292,14 @@ private def guardClosed (tac what : String) (e : Expr) : TacticM Unit := do
 private unsafe def evalStepsImpl (e : Expr) : MetaM (List (String × String)) := do
   let strTy := mkConst ``String
   evalExpr (List (String × String))
-    (← mkAppM ``List #[← mkAppM ``Prod #[strTy, strTy]]) e
+    (← mkAppM ``List #[← mkAppM ``Prod #[strTy, strTy]]) (← SearchCompiled.boxSymbols e)
 
 @[implemented_by evalStepsImpl]
 private def evalSteps (_e : Expr) : MetaM (List (String × String)) :=
   return []
 
 private unsafe def evalDeadEndImpl (e : Expr) : MetaM (Option String) := do
-  evalExpr (Option String) (← mkAppM ``Option #[mkConst ``String]) e
+  evalExpr (Option String) (← mkAppM ``Option #[mkConst ``String]) (← SearchCompiled.boxSymbols e)
 
 @[implemented_by evalDeadEndImpl]
 private def evalDeadEnd (_e : Expr) : MetaM (Option String) :=
@@ -374,7 +375,7 @@ private unsafe def evalWidgetDataImpl (e : Expr) :
   let strTy := mkConst ``String
   let pairTy ← mkAppM ``Prod #[strTy, strTy]
   let ty ← mkAppM ``Prod #[strTy, ← mkAppM ``Prod #[strTy, ← mkAppM ``List #[pairTy]]]
-  evalExpr (String × String × List (String × String)) ty e
+  evalExpr (String × String × List (String × String)) ty (← SearchCompiled.boxSymbols e)
 
 @[implemented_by evalWidgetDataImpl]
 private def evalWidgetData (_e : Expr) :

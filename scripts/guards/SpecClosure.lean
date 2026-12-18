@@ -17,8 +17,7 @@ depends on:
 * those in the value of every definition, but a proof's or a `Decidable` instance's (a proof
   cannot change what a proposition means, and any two decisions of one proposition agree), and
   but those in an argument of type `Decidable …` inside a value, for the same reason (a model's
-  signature takes its symbols' decidable equality, which the frontend builds with the engine's
-  `enumDecEqBox` so that compiled code compares symbols fast);
+  signature takes its symbols' decidable equality);
 * the constructors of every inductive type, those of a proposition too.
 
 It prints the constants of `Tamalean` it reaches outside `Tamalean/Spec/`, by module, and their
