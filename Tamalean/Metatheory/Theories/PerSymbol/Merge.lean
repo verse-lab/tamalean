@@ -216,11 +216,12 @@ section Den
 
 variable (M) in
 /-- `v` itself if it has the key `k`. -/
-def valAt (k v : GTerm TSig) : Option (GTerm TSig) := if M.key v = some k then some v else none
+def valAt (k : List (GTerm TSig)) (v : GTerm TSig) : Option (GTerm TSig) :=
+  if M.key v = some k then some v else none
 
 variable (M) in
 /-- The merge of the list's atoms with the key `k`. -/
-def encAt (k : GTerm TSig) : List (GTerm TSig) → Option (GTerm TSig)
+def encAt (k : List (GTerm TSig)) : List (GTerm TSig) → Option (GTerm TSig)
   | [] => none
   | v :: vs => oplus M (valAt M k v) (encAt k vs)
 
@@ -239,7 +240,8 @@ variable {E : Equations TSig} {op u : TSig.FunSym} {inT : TSig.FunSym → Bool}
 
 variable (M) in
 /-- A value with the key `k`, or none. -/
-def KeyVal (k : GTerm TSig) (o : Option (GTerm TSig)) : Prop := ∀ v, o = some v → M.key v = some k
+def KeyVal (k : List (GTerm TSig)) (o : Option (GTerm TSig)) : Prop :=
+  ∀ v, o = some v → M.key v = some k
 
 @[simp] theorem oplus_none_left (o : Option (GTerm TSig)) : oplus M none o = o := rfl
 
@@ -247,7 +249,7 @@ def KeyVal (k : GTerm TSig) (o : Option (GTerm TSig)) : Prop := ∀ v, o = some 
   cases o <;> rfl
 
 include hM in
-theorem keyVal_oplus {k : GTerm TSig} {o p : Option (GTerm TSig)} (ho : KeyVal M k o)
+theorem keyVal_oplus {k : List (GTerm TSig)} {o p : Option (GTerm TSig)} (ho : KeyVal M k o)
     (hp : KeyVal M k p) : KeyVal M k (oplus M o p) := by
   match o, p with
   | none, _ => exact hp
@@ -256,7 +258,7 @@ theorem keyVal_oplus {k : GTerm TSig} {o p : Option (GTerm TSig)} (ho : KeyVal M
       intro v hv
       exact hM.key_combine a b v k (ho a rfl) (hp b rfl) hv
 
-theorem keyVal_valAt (k v : GTerm TSig) : KeyVal M k (valAt M k v) := by
+theorem keyVal_valAt (k : List (GTerm TSig)) (v : GTerm TSig) : KeyVal M k (valAt M k v) := by
   intro w hw
   unfold valAt at hw
   split at hw
@@ -264,12 +266,12 @@ theorem keyVal_valAt (k v : GTerm TSig) : KeyVal M k (valAt M k v) := by
   · cases hw
 
 include hM in
-theorem keyVal_encAt (k : GTerm TSig) : ∀ L : List (GTerm TSig), KeyVal M k (encAt M k L)
+theorem keyVal_encAt (k : List (GTerm TSig)) : ∀ L : List (GTerm TSig), KeyVal M k (encAt M k L)
   | [] => fun _ h => by cases h
   | v :: vs => keyVal_oplus hM (keyVal_valAt k v) (keyVal_encAt k vs)
 
 include hM in
-theorem oplus_comm {k : GTerm TSig} {o p : Option (GTerm TSig)} (ho : KeyVal M k o)
+theorem oplus_comm {k : List (GTerm TSig)} {o p : Option (GTerm TSig)} (ho : KeyVal M k o)
     (hp : KeyVal M k p) : oplus M o p = oplus M p o := by
   match o, p with
   | none, _ => simp
@@ -277,7 +279,7 @@ theorem oplus_comm {k : GTerm TSig} {o p : Option (GTerm TSig)} (ho : KeyVal M k
   | some a, some b => exact hM.comm a b ⟨k, ho a rfl, hp b rfl⟩
 
 include hM in
-theorem oplus_assoc {k : GTerm TSig} {o p q : Option (GTerm TSig)} (ho : KeyVal M k o)
+theorem oplus_assoc {k : List (GTerm TSig)} {o p q : Option (GTerm TSig)} (ho : KeyVal M k o)
     (hp : KeyVal M k p) (hq : KeyVal M k q) :
     oplus M (oplus M o p) q = oplus M o (oplus M p q) := by
   match o, p, q with
@@ -287,18 +289,18 @@ theorem oplus_assoc {k : GTerm TSig} {o p q : Option (GTerm TSig)} (ho : KeyVal 
   | some a, some b, some c => exact hM.assoc a b c k (ho a rfl) (hp b rfl) (hq c rfl)
 
 include hM in
-theorem oplus_left_comm {k : GTerm TSig} {o p q : Option (GTerm TSig)} (ho : KeyVal M k o)
+theorem oplus_left_comm {k : List (GTerm TSig)} {o p q : Option (GTerm TSig)} (ho : KeyVal M k o)
     (hp : KeyVal M k p) (hq : KeyVal M k q) :
     oplus M o (oplus M p q) = oplus M p (oplus M o q) := by
   rw [← oplus_assoc hM ho hp hq, oplus_comm hM ho hp, oplus_assoc hM hp ho hq]
 
-@[simp] theorem encAt_nil (k : GTerm TSig) : encAt M k [] = none := rfl
+@[simp] theorem encAt_nil (k : List (GTerm TSig)) : encAt M k [] = none := rfl
 
-@[simp] theorem encAt_cons (k v : GTerm TSig) (vs : List (GTerm TSig)) :
+@[simp] theorem encAt_cons (k : List (GTerm TSig)) (v : GTerm TSig) (vs : List (GTerm TSig)) :
     encAt M k (v :: vs) = oplus M (valAt M k v) (encAt M k vs) := rfl
 
 include hM in
-theorem encAt_append (k : GTerm TSig) (L L' : List (GTerm TSig)) :
+theorem encAt_append (k : List (GTerm TSig)) (L L' : List (GTerm TSig)) :
     encAt M k (L ++ L') = oplus M (encAt M k L) (encAt M k L') := by
   induction L with
   | nil => rfl
@@ -307,7 +309,7 @@ theorem encAt_append (k : GTerm TSig) (L L' : List (GTerm TSig)) :
         oplus_assoc hM (keyVal_valAt k v) (keyVal_encAt hM k vs) (keyVal_encAt hM k L')]
 
 include hM in
-theorem encAt_perm (k : GTerm TSig) {L L' : List (GTerm TSig)} (hp : L.Perm L') :
+theorem encAt_perm (k : List (GTerm TSig)) {L L' : List (GTerm TSig)} (hp : L.Perm L') :
     encAt M k L = encAt M k L' := by
   induction hp with
   | nil => rfl
@@ -398,7 +400,7 @@ theorem denEq_foldr (R : List (GTerm TSig)) :
       exact List.Perm.append_left R (List.perm_append_comm (l₁ := L) (l₂ := [b]))
 
 /-- Without an atom of the key `k`, there is no merge under it. -/
-theorem encAt_of_forall {k : GTerm TSig} :
+theorem encAt_of_forall {k : List (GTerm TSig)} :
     ∀ {L : List (GTerm TSig)}, (∀ v ∈ L, valAt M k v = none) → encAt M k L = none
   | [], _ => rfl
   | v :: vs, h => by
@@ -407,7 +409,7 @@ theorem encAt_of_forall {k : GTerm TSig} :
 
 /-- In a list without two atoms of one key, an atom with a key is there once exactly when it is
 the list's merge under its key, and never more. -/
-theorem count_keyed {k v : GTerm TSig} (hv : M.key v = some k) :
+theorem count_keyed {k : List (GTerm TSig)} {v : GTerm TSig} (hv : M.key v = some k) :
     ∀ {L : List (GTerm TSig)}, NoMerge M L →
       L.count v = if encAt M k L = some v then 1 else 0
   | [], _ => by simp

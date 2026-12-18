@@ -29,20 +29,20 @@ variable {TSig : GTermSignature} {P : PerSymbol TSig} {E : Equations TSig}
 
 section AC
 
-variable {f u : TSig.FunSym} {m : Option (Merge TSig)} (hf : P.lookup f = some (.ac u m))
+variable {f u : TSig.FunSym} {m : Option (MergeForm TSig)} (hf : P.lookup f = some (.ac u m))
 
 include h hf
 
 theorem ac_unit : P.top u [] = .func u [] :=
   top_kept (h.symbols f _ hf).1 []
 
-theorem ac_top (a b : GTerm TSig) : P.top f [a, b] = (acMerge m).sum f u a b :=
+theorem ac_top (a b : GTerm TSig) : P.top f [a, b] = (acMerge P u m).sum f u a b :=
   top_ac hf a b
 
-theorem ac_merge : MergeLaws (acMerge m) E f u (layer P) := (h.symbols f _ hf).2.2.1
+theorem ac_merge : MergeLaws (acMerge P u m) E f u (layer P) := (h.symbols f _ hf).2.2.1
 
-theorem ac_canon : ∀ g g' k, Canon P.top g → Canon P.top g' → Mergeable (acMerge m) g g' →
-    (acMerge m).combine g g' = some k → Canon P.top k :=
+theorem ac_canon : ∀ g g' k, Canon P.top g → Canon P.top g' → Mergeable (acMerge P u m) g g' →
+    (acMerge P u m).combine g g' = some k → Canon P.top k :=
   (h.symbols f _ hf).2.2.2
 
 theorem ac_hasACU : ACU.HasACU E f u where
@@ -90,7 +90,7 @@ theorem topCanon : TopCanon P.top := by
                 exact canon_ac_top h hl (hargs a (by simp)) (hargs b (by simp))
           · exact hfunc (top_ac_of_length hl hlen)
       | root r =>
-          cases hr : r args with
+          cases hr : r.rewrite f args with
           | none => exact hfunc (by rw [top_root hl, hr]; rfl)
           | some t => rw [top_root hl, hr]; exact hk.normal args t hargs hr
 
@@ -118,7 +118,7 @@ theorem stays_equal (f : TSig.FunSym) (args : List (GTerm TSig)) :
           · rw [top_ac_of_length hl hlen]; exact .refl _
       | root r =>
           rw [top_root hl]
-          cases hr : r args with
+          cases hr : r.rewrite f args with
           | none => exact .refl _
           | some t => exact hk.equal args t hr
 
@@ -243,7 +243,7 @@ theorem layerAtomsClosed : LayerAtomsClosed (layer P) P.top := by
             · exact ⟨b, by simp, h'⟩
       · exact hfunc (top_ac_of_length hl hlen)
   | root r =>
-      cases hr : r args with
+      cases hr : r.rewrite f args with
       | none => exact hfunc (by rw [top_root hl, hr]; rfl)
       | some t =>
           rw [top_root hl, hr] at hv

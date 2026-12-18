@@ -50,8 +50,23 @@ theorem disjoint : (rtheory P₁ E₁ rules₁ h₁).Disjoint (rtheory P₂ E₂
     · exact .inr rfl
   · exact .inl rfl
 
-/-- **The union's normalizer is the join's.** -/
-theorem top_union :
+/-- A table's symbols are normalized alike in the union, without merges. -/
+theorem baseTop_union_left {f : TSig.FunSym} {k : SymbolNorm TSig} (hk : (f, k) ∈ P₁.entries) :
+    (union P₁ P₂ hn).baseTop f = P₁.baseTop f := by
+  funext args
+  rw [baseTop_of_lookup (lookup_of_mem (P := union P₁ P₂ hn) (List.mem_append_left _ hk)),
+    baseTop_of_lookup (lookup_of_mem hk)]
+
+theorem baseTop_union_right {f : TSig.FunSym} {k : SymbolNorm TSig} (hk : (f, k) ∈ P₂.entries) :
+    (union P₁ P₂ hn).baseTop f = P₂.baseTop f := by
+  funext args
+  rw [baseTop_of_lookup (lookup_of_mem (P := union P₁ P₂ hn) (List.mem_append_right _ hk)),
+    baseTop_of_lookup (lookup_of_mem hk)]
+
+/-- **The union's normalizer is the join's**, for tables of primitives, whose merges normalize by
+their own table's symbols. -/
+theorem top_union (hr₁ : ∀ e ∈ P₁.entries, Recognized P₁ e.1 e.2)
+    (hr₂ : ∀ e ∈ P₂.entries, Recognized P₂ e.1 e.2) :
     (union P₁ P₂ hn).top = joinTop (rtheory P₁ E₁ rules₁ h₁) (rtheory P₂ E₂ rules₂ h₂) := by
   funext f args
   show _ = if P₁.isOpaque f = false then P₁.top f args
@@ -60,7 +75,8 @@ theorem top_union :
   | some k =>
       have hm : (f, k) ∈ (union P₁ P₂ hn).entries := List.mem_append_left _ (mem_of_lookup hl₁)
       rw [top_of_lookup (lookup_of_mem hm), ite_eq_left (isOpaque_of_mem (mem_of_lookup hl₁)),
-        top_of_lookup hl₁]
+        top_of_lookup hl₁, apply_base_congr (hr₁ _ (mem_of_lookup hl₁))
+          fun g _ hg => baseTop_union_left hn hg]
   | none =>
       rw [ite_eq_right (by simp [isOpaque_iff.mpr hl₁])]
       cases hl₂ : P₂.lookup f with
@@ -68,7 +84,8 @@ theorem top_union :
           have hm : (f, k) ∈ (union P₁ P₂ hn).entries :=
             List.mem_append_right _ (mem_of_lookup hl₂)
           rw [top_of_lookup (lookup_of_mem hm), ite_eq_left (isOpaque_of_mem (mem_of_lookup hl₂)),
-            top_of_lookup hl₂]
+            top_of_lookup hl₂, apply_base_congr (hr₂ _ (mem_of_lookup hl₂))
+              fun g _ hg => baseTop_union_right hn hg]
       | none =>
           rw [ite_eq_right (by simp [isOpaque_iff.mpr hl₂])]
           cases hl : (union P₁ P₂ hn).lookup f with

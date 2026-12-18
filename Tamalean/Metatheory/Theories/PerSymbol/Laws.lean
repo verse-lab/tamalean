@@ -21,7 +21,8 @@ besides AC (`rules`), and these facts (`PerSymbol.Laws`), each with its meaning:
 * both sides of each rule have one normal form, on normal values (`rules_agree`).
 
 Everything else an `RTheory` and `NormalizedEquationalTheory` ask is derived (`PerSymbol.rtheory`,
-`NormalizedEquationalTheory.ofPerSymbol`).  This module also has the facts about `PerSymbol.top` a
+`NormalizedEquationalTheory.ofPerSymbol`).  For a table of the builder's primitives, so are these
+facts (`Laws.ofShapes`, in `Shapes.lean`).  This module also has the facts about `PerSymbol.top` a
 theory's proofs read: how it treats each symbol, by the symbol's entry.
 -/
 
@@ -39,8 +40,10 @@ variable {TSig : GTermSignature} (P : PerSymbol TSig) (E : Equations TSig)
 /-- The layer of the theory: its symbols. -/
 abbrev layer (f : TSig.FunSym) : Bool := !P.isOpaque f
 
-/-- The merge of an AC symbol; without one, no atom has a key. -/
-abbrev acMerge (m : Option (Merge TSig)) : Merge TSig := m.getD noKeys
+/-- The merge of an AC symbol with unit `u`, its results normalized without merges; without one,
+no atom has a key. -/
+abbrev acMerge (u : TSig.FunSym) (m : Option (MergeForm TSig)) : Merge TSig :=
+  (m.map (·.toMerge P.baseTop u)).getD noKeys
 
 /-- **What a rule at the root `f` satisfies.** -/
 structure RootLaws (f : TSig.FunSym) (r : List (GTerm TSig) → Option (GTerm TSig)) : Prop where
@@ -59,10 +62,10 @@ def SymbolLaws (f : TSig.FunSym) : SymbolNorm TSig → Prop
       -- the unit is a kept symbol of the theory, with the unit law among the equations
       P.lookup u = some .kept ∧ ACU.unitEq f u ∈ E ∧
       -- the merge has its laws, and merges normal atoms into a normal atom
-      MergeLaws (acMerge m) E f u (layer P) ∧
-      ∀ g g' h, Canon P.top g → Canon P.top g' → Mergeable (acMerge m) g g' →
-        (acMerge m).combine g g' = some h → Canon P.top h
-  | .root r => RootLaws P E f r
+      MergeLaws (acMerge P u m) E f u (layer P) ∧
+      ∀ g g' h, Canon P.top g → Canon P.top g' → Mergeable (acMerge P u m) g g' →
+        (acMerge P u m).combine g g' = some h → Canon P.top h
+  | .root r => RootLaws P E f (r.rewrite f)
 
 /-- **What a theory described per symbol proves**: `P` normalizes for the equations `E`, AC for
 its AC symbols and `rules`. -/
@@ -149,7 +152,7 @@ theorem lookup_of_layer {f : TSig.FunSym} (h : layer P f = true) :
   | some k => exact ⟨k, rfl⟩
 
 theorem top_of_lookup {f : TSig.FunSym} {k : SymbolNorm TSig} (h : P.lookup f = some k)
-    (args : List (GTerm TSig)) : P.top f args = k.apply f args := by
+    (args : List (GTerm TSig)) : P.top f args = k.apply P.baseTop f args := by
   unfold PerSymbol.top; rw [h]
 
 theorem top_of_isOpaque {f : TSig.FunSym} (h : P.isOpaque f = true) (args : List (GTerm TSig)) :
@@ -162,8 +165,8 @@ theorem top_kept {f : TSig.FunSym} (h : P.lookup f = some .kept) (args : List (G
   rw [top_of_lookup h]; rfl
 
 /-- At an AC symbol, `top` is the sum. -/
-theorem top_ac {f u : TSig.FunSym} {m : Option (Merge TSig)} (h : P.lookup f = some (.ac u m))
-    (a b : GTerm TSig) : P.top f [a, b] = (acMerge m).sum f u a b := by
+theorem top_ac {f u : TSig.FunSym} {m : Option (MergeForm TSig)} (h : P.lookup f = some (.ac u m))
+    (a b : GTerm TSig) : P.top f [a, b] = (acMerge P u m).sum f u a b := by
   rw [top_of_lookup h]
   cases m with
   | none => exact mulN_eq_sum a b
@@ -174,7 +177,7 @@ theorem top_mulN {f u : TSig.FunSym} (h : P.lookup f = some (.ac u none)) (a b :
     P.top f [a, b] = mulN f u a b := by
   rw [top_of_lookup h]; rfl
 
-theorem top_ac_of_length {f u : TSig.FunSym} {m : Option (Merge TSig)}
+theorem top_ac_of_length {f u : TSig.FunSym} {m : Option (MergeForm TSig)}
     (h : P.lookup f = some (.ac u m)) {args : List (GTerm TSig)} (hl : args.length ≠ 2) :
     P.top f args = .func f args := by
   rw [top_of_lookup h]
@@ -185,9 +188,9 @@ theorem top_ac_of_length {f u : TSig.FunSym} {m : Option (Merge TSig)}
 
 /-- At a symbol with a rule at the root, `top` is the rule, or `GTerm.func` when it does not
 apply. -/
-theorem top_root {f : TSig.FunSym} {r : List (GTerm TSig) → Option (GTerm TSig)}
+theorem top_root {f : TSig.FunSym} {r : RootForm TSig}
     (h : P.lookup f = some (.root r)) (args : List (GTerm TSig)) :
-    P.top f args = (r args).getD (.func f args) := by
+    P.top f args = (r.rewrite f args).getD (.func f args) := by
   rw [top_of_lookup h]; rfl
 
 /-- A kept symbol's application over canonical arguments is canonical. -/
@@ -197,7 +200,7 @@ theorem canon_kept {f : TSig.FunSym} (h : P.lookup f = some .kept) {args : List 
 
 /-- An application of a symbol that is not AC, to some arguments, is an atom of every AC symbol
 `op`. -/
-theorem isAtom_of_lookup {f op u : TSig.FunSym} {m : Option (Merge TSig)}
+theorem isAtom_of_lookup {f op u : TSig.FunSym} {m : Option (MergeForm TSig)}
     (hop : P.lookup op = some (.ac u m)) {k : SymbolNorm TSig} (hf : P.lookup f = some k)
     (hk : k.acUnit? = none) {args : List (GTerm TSig)} (hargs : args ≠ []) :
     ACU.IsAtom op u (.func f args) := by
@@ -208,14 +211,14 @@ theorem isAtom_of_lookup {f op u : TSig.FunSym} {m : Option (Merge TSig)}
 
 section AC
 
-variable {op u : TSig.FunSym} {m : Option (Merge TSig)} (hop : P.lookup op = some (.ac u m))
+variable {op u : TSig.FunSym} {m : Option (MergeForm TSig)} (hop : P.lookup op = some (.ac u m))
   (hu : P.lookup u = some .kept)
 
 include hop hu in
 /-- `u` is a unit of `op` on canonical terms. -/
-theorem ac_unit_right (hM : MergeLaws (acMerge m) E op u (layer P))
-    (hcanon : ∀ g g' h, Canon P.top g → Canon P.top g' → Mergeable (acMerge m) g g' →
-      (acMerge m).combine g g' = some h → Canon P.top h)
+theorem ac_unit_right (hM : MergeLaws (acMerge P u m) E op u (layer P))
+    (hcanon : ∀ g g' h, Canon P.top g → Canon P.top g' → Mergeable (acMerge P u m) g g' →
+      (acMerge P u m).combine g g' = some h → Canon P.top h)
     {a : GTerm TSig} (ha : Canon P.top a) : P.top op [a, .func u []] = a := by
   rw [top_ac hop]
   exact sum_unit (top_ac hop) hM hcanon ha
