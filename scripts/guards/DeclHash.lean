@@ -43,7 +43,7 @@ def libRoots : Array Name :=
   #[`Tamalean, `Tamalean.Spec, `Tamalean.Engine, `Tamalean.Metatheory,
     `Tamalean.Examples.Minimal, `Tamalean.Examples.DH, `Tamalean.Examples.Xor,
     `Tamalean.Examples.DHModule, `Tamalean.Examples.UserTheory, `Tamalean.Examples.HEncMonoid,
-    `Tamalean.Examples.Native]
+    `Tamalean.Examples.HEncGroup, `Tamalean.Examples.Native]
 
 /-- The module of every Lean file under `dir`, as the axiom gate finds them. -/
 def modulesUnder (dir : FilePath) : IO (Array Name) := do
