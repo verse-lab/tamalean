@@ -16,16 +16,14 @@ take from a theory (`ClosureGap`, `OrderGap`), besides the carrier's constructio
 it holds on the traces the criteria keep (`DeductionRequirements.holds_iff`).  The traces kept
 do not depend on how the gaps are closed (`DeductionRequirements.criteriaWith_nonRedundant`).
 
-**The tests** (`deduction`), at the module's eight symbols, read normal forms through their
-layer atoms (`layerAtoms`), the alien subterms the normalizer rearranges but never invents
-(`top_layerAtomsClosed`):
+**The tests** (`deduction`), at the module's eight symbols:
 
-* **a normal application** (`normalApp`) concludes a term on the layer whose layer atoms are its
-  arguments', with their multiplicities: nothing cancels (`x + -x`, `x^DH_zero`), nothing is
-  duplicated (`x * (y + z)`, `(x · y)^z`), and the result is no alien (`x * one`).  An exponent
-  tower that merges (`(g^x)^y`) is one: it loses no atom;
-* **an admitted deconstruction** (`admits`) reads `KD` of an application of a module symbol, and
-  concludes an application that is not normal; none at the second argument of a commutative
+* **a normal application** (`normalApp`) is its own normal form up to the arrangement of the
+  arguments of an associative-commutative symbol (`GTheory.acCanon`): Tamarin's normal-form
+  condition N1 on constructions.  Nothing cancels (`x + -x`), distributes (`x * (y + z)`) or
+  merges (`(g^x)^y`); a term known only by construction is so its last construction;
+* **an admitted deconstruction** (`admits`) reads `KD` of a term on the layer, and concludes an
+  application that is not normal; none at the second argument of a commutative
   symbol (the commutative criterion's);
 * **no deconstruction at the first argument of `add`, `mult`, `exp` or `gmult` reads what another
   at that symbol concluded** (`single`): two in a row are one, with the product (or sum) of their
@@ -68,11 +66,10 @@ section Tests
 
 variable (T : GTheory Sig) (inT : Sig.FunSym → Bool)
 
-/-- **A normal application**: the normal form of `g(args)` is on the layer, and its layer atoms
-are those of the arguments, with their multiplicities. -/
+/-- **A normal application** (Tamarin's N1): the normal form of `g(args)` is its canonical
+arrangement. -/
 def normalApp (g : Sig.FunSym) (args : List Sig.GTerm) : Bool :=
-  onLayer inT (T.normTerm (.func g args)) &&
-    (layerAtoms inT (T.normTerm (.func g args))).isPerm (args.flatMap (layerAtoms inT))
+  decide (T.normTerm (.func g args) = T.acCanon (.func g args))
 
 /-- The arguments of a deconstruction at position `i`: `t` there, the keys around it. -/
 def argsAt (i : Nat) (t : Sig.GTerm) (keys : List Sig.GTerm) : List Sig.GTerm :=
@@ -81,7 +78,7 @@ def argsAt (i : Nat) (t : Sig.GTerm) (keys : List Sig.GTerm) : List Sig.GTerm :=
 /-- **An admitted deconstruction**: it reads `KD` of an application of a theory symbol, not at
 the second argument of a commutative symbol, and the application it concludes is not normal. -/
 def admits (g : Sig.FunSym) (i : Nat) (t : Sig.GTerm) (keys : List Sig.GTerm) : Bool :=
-  onLayer inT t && !(i == 1 && decide (g ∈ T.commutative)) && !normalApp T inT g (argsAt i t keys)
+  onLayer inT t && !(i == 1 && decide (g ∈ T.commutative)) && !normalApp T g (argsAt i t keys)
 
 /-- The symbols whose deconstruction at the first argument does not follow itself. -/
 def single (S : Symbols Sig.toGTermSignature) : List Sig.FunSym := [S.add, S.mult, S.exp, S.gmult]
@@ -89,7 +86,7 @@ def single (S : Symbols Sig.toGTermSignature) : List Sig.FunSym := [S.add, S.mul
 /-- **The module's normal deduction.** -/
 def deduction (S : Symbols Sig.toGTermSignature) : TheoryDeduction Sig where
   inT := inT
-  normalApp := normalApp T inT
+  normalApp := normalApp T
   admits := admits T inT
   single := single S
 
@@ -99,19 +96,23 @@ section Laws
 
 variable {T : GTheory Sig} {inT : Sig.FunSym → Bool}
 
-/-- A normal application concludes a term on the layer. -/
-theorem onLayer_of_normalApp {g : Sig.FunSym} {args : List Sig.GTerm}
-    (h : normalApp T inT g args = true) : onLayer inT (T.normTerm (.func g args)) = true := by
-  simp only [normalApp, Bool.and_eq_true] at h
-  exact h.1
+/-- A normal application at a theory symbol concludes a term on the layer: the canonical
+arrangement keeps the root (`ACCanonical.head`). -/
+theorem onLayer_of_normalApp {g : Sig.FunSym} {args : List Sig.GTerm} (hg : inT g = true)
+    (h : normalApp T g args = true) : onLayer inT (T.normTerm (.func g args)) = true := by
+  simp only [normalApp, decide_eq_true_eq] at h
+  obtain ⟨bs, hbs⟩ := T.acCanon_law.head g args
+  rw [h, hbs]
+  simpa [onLayer] using hg
 
-/-- An application of a theory symbol that is its own normal form is normal. -/
-theorem normalApp_of_normal {g : Sig.FunSym} {args : List Sig.GTerm} (hg : inT g = true)
-    (h : T.normTerm (.func g args) = .func g args) : normalApp T inT g args = true := by
-  simp only [normalApp, h, Bool.and_eq_true]
-  refine ⟨by simp [onLayer, hg], ?_⟩
-  rw [layerAtoms_func_in hg]
-  exact List.isPerm_iff.mpr (List.Perm.refl _)
+/-- An application that is its own normal form is normal: a normal form is its own canonical
+arrangement (`ACCanonical.normal`). -/
+theorem normalApp_of_normal {g : Sig.FunSym} {args : List Sig.GTerm}
+    (h : T.normTerm (.func g args) = .func g args) : normalApp T g args = true := by
+  have hc := T.acCanon_law.normal (.func g args)
+  rw [h] at hc
+  simp only [normalApp, decide_eq_true_eq]
+  rw [h, hc]
 
 /-- No deconstruction is admitted at the second argument of a commutative symbol. -/
 theorem admits_one_comm {g : Sig.FunSym} (hg : g ∈ T.commutative) (t : Sig.GTerm)
@@ -538,7 +539,7 @@ def requirements (tc : TheoryClosure registry C.tests) : NormalDeduction.Require
   roots := C.normal.roots
   readers := C.readers
   single := C.single
-  onLayer _ _ _ _ _ h := onLayer_of_normalApp h
+  onLayer _ _ hg _ _ h := onLayer_of_normalApp hg h
   closure := tc
   commutative _ hg _ t keys := admits_one_comm hg t keys
   patterns := patterns registry C.normal S
@@ -556,7 +557,7 @@ def order (tc : TheoryClosure registry C.tests)
 def fresh (laws : registry.theory.ConstructionLaws) :
     DeductionOrder.FreshRequirements registry C.tests where
   construction := .ofCheck C.construction laws
-  canonical _ _ hg h := normalApp_of_normal hg h
+  canonical _ _ _ h := normalApp_of_normal h
 
 /-- **The built-in criteria over the module**, with the closures `tc`, `oc` and the laws. -/
 def criteriaWith (tc : TheoryClosure registry C.tests)

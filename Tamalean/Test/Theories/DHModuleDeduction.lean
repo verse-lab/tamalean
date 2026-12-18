@@ -62,6 +62,27 @@ example (h₁ : ClosureCore registry requirements.tests)
     (hb : φ.bridgeableB = true) :=
   requirements.holds_iff_cores h₁ h₂ constructionLaws hb
 
+/-! Normal constructions are Tamarin's (N1): the application is its own normal form up to the
+arrangement of an AC symbol's arguments.  `(x + y) * (x - y)` normalizes to `x*x - y*y`, so it is
+no normal construction, and a sum known only by construction is one its last construction at
+`add` built. -/
+
+section Hidden
+
+private abbrev x : protocolSig.GTerm := .fresh 0
+private abbrev y : protocolSig.GTerm := .fresh 1
+
+example : normalApp registry.theory theorySymbols.mult
+    [registry.theory.normTerm (.func theorySymbols.add [x, y]),
+      registry.theory.normTerm (.func theorySymbols.add [x, .func theorySymbols.neg [y]])] =
+      false := by
+  decide +kernel
+
+example : normalApp registry.theory theorySymbols.add [y, x] = true := by
+  decide +kernel
+
+end Hidden
+
 /--
 info: 'Tamalean.Metatheory.Theories.DHModule.orderGap_of_core' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
