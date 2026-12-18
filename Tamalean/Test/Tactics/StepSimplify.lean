@@ -16,6 +16,9 @@ it until a bare `chase` had taken the simplification.
 `tally.spthy`: after `origin Tally`, the step substitutes the ballots the tally read, and the
 listing shows the origins of both `Cast` actions, each named by its time point.  The proof is one
 step per action.  `trace.tamalean.step` names what each step simplified.
+
+Solving `Cast` at #1 adds the actions of its step, that `Cast` among them, so the context records it
+twice.  The step tactics take it as one candidate, so every candidate has a name of its own.
 -/
 
 @[expose] public section
@@ -67,5 +70,21 @@ theorem tally_integrity : Tally.Lemmas.tally_integrity := by
   steps?
   origin Cast #1
   origin Cast #2
+
+/--
+error: origin Cast: 2 candidates — name one by its time point:
+  `origin Cast #1` — GAction.ProtoAction Tally.Action.Cast
+  [GTerm.func Tally.Fun.pk [GTerm.metaVar { val := 6 }], GTerm.metaVar { val := 4 },
+    GTerm.func Tally.Fun.aenc [GTerm.metaVar { val := 4 }, GTerm.func Tally.Fun.pk [GTerm.metaVar { val := 6 }]]] @ #1
+  `origin Cast #2` — GAction.ProtoAction Tally.Action.Cast
+  [GTerm.func Tally.Fun.pk [GTerm.metaVar { val := 6 }], GTerm.metaVar { val := 5 },
+    GTerm.func Tally.Fun.aenc [GTerm.metaVar { val := 8 }, GTerm.func Tally.Fun.pk [GTerm.metaVar { val := 6 }]]] @ #2
+-/
+#guard_msgs in
+example : Tally.Lemmas.tally_integrity := by
+  refute_enter
+  origin Tally
+  origin Cast #1
+  origin Cast
 
 end Tamalean.Test.Tactics.StepSimplify

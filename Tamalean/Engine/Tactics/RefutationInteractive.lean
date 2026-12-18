@@ -2467,10 +2467,13 @@ private def ctxObserved (ctx : Expr) : MetaM (Array Occurrence) := do
 /-- Select the entry named exactly `target`, at the time point `at?` names, and there by its
 premise position (`byPos`) or its 1-based place among those at that point.  A miss lists the
 names the context *does* offer (there is exactly one spelling per symbol — the registry's),
-ambiguity lists the candidates, each named as the tactic reads it. -/
+ambiguity lists the candidates, each named as the tactic reads it.  An entry the context records
+twice (an action its step's solution added again) is one candidate. -/
 private def pickMatch (what : String) (target : Name) (at? : Option (Nat × Option Nat))
     (byPos : Bool) (entries : Array Occurrence) : TacticM Occurrence := do
-  let named := entries.filter (·.name == target)
+  let named := (entries.filter (·.name == target)).foldl (init := #[]) fun acc o =>
+    if acc.any (fun p => p.pat == o.pat && p.time == o.time && p.pos == o.pos) then acc
+    else acc.push o
   if named.isEmpty then
     let avail := (entries.map (·.name)).toList.eraseDups
     if avail.isEmpty then

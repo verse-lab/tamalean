@@ -42,7 +42,6 @@ theorem key_secret_A : Lemmas.key_secret_A := by
   chase
   origin KeyA
   chase
-  chase
   origin K
   chase StA
   chase ToA
@@ -68,7 +67,6 @@ theorem key_secret_B : Lemmas.key_secret_B := by
   refute_enter
   chase
   origin KeyB
-  chase
   chase
   origin K
   chase ToB
