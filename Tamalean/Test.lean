@@ -46,6 +46,7 @@ public import Tamalean.Test.Frontend.Signature
 public import Tamalean.Test.Frontend.SpecialFacts
 public import Tamalean.Test.Frontend.SymbolEquality
 public import Tamalean.Test.Frontend.UnboundVariables
+public import Tamalean.Test.Frontend.WithTheories
 public import Tamalean.Test.Frontend.XorModel
 public import Tamalean.Test.Textbook.DestructorConstructions.Registry
 public import Tamalean.Test.Textbook.DestructorConstructions.Bridge

@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Examples.HEncMonoid.Model
+public import Tamalean.Examples.HEncMonoid.Theory
 
 /-!
 # The normalizer of homomorphic encryption
