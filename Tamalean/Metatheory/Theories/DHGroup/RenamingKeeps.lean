@@ -346,7 +346,6 @@ theorem renamed_kinds : ∀ (n : Nat) (b : GTerm TSig), sizeOf b ≤ n →
     match args, hl, hargs, hfix, hsub, hcl, hb with
     | [c, d], _, hargs, hfix, hsub, hcl, hb =>
     have hcanon : Canon S (.func S.exp [c, d]) := by
-      rw [canon_iff]
       exact canon_c_to_r _ D hd ((isNormalized_iff_canon (destrTop_topCanon _ D hc hd) _).mp hb)
     obtain ⟨-, -, hd1, hcn, hca⟩ := (canon_exp S).mp hcanon
     have hcl' : ∀ u ∈ [c, d], ∀ k c', σ k = .const c' → c' ∉ termConsts u :=

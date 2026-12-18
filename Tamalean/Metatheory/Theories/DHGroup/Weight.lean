@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Theory.DHGroupNormalize
-public import Tamalean.Metatheory.Theories.DHGroup.NormalizeSpec
+public import Tamalean.Metatheory.Theories.DHGroup.PerSymbol
 public import Tamalean.Metatheory.Theory.Weight
 import Tamalean.Metatheory.Theories.DHGroup.Signed
 import Tamalean.Metatheory.Theories.DHGroup.Conservative
