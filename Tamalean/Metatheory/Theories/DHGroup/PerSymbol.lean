@@ -8,17 +8,14 @@ public import Tamalean.Metatheory.Theory.VariantsSound
 # The DH group, described per symbol
 
 `perSymbol S`: `mult` is an abelian group's product with the inverse `inv` and the unit `one`
-(`SymbolNorm.group`, Lankford normal forms); `exp` has a rule at the root, the DH monoid's
-exponent layer over the group product (`expRule`, a function: the tower rule rewrites to an
-`exp` node that the rule reads again); `one` and `DH-neutral` are kept.
+(`SymbolNorm.group`, Lankford normal forms); `exp` is the group's action on bases with the
+absorbing base `DH-neutral` (`RootForm.action`); `one` and `DH-neutral` are kept.
 
-The group's facts are the group kind's.  Exponentiation's are its own (`expLaws`): the rule
-stays equal by rules 1 to 3, returns normal forms (`canon_expTop`), and brings in no layer atom
-(`layerAtoms_expTop`); and rules 1 to 3 have one normal form on both sides (`laws`).  The
-engine's own normalizer `top S` is the table's on every term (`top_eq`), and its gates and AC
-declaration are the table's, so the rewrite theory (`rtheory`) takes its laws from the table, and
-adds the tables the search reads: the variants of exponentiation, the group of exponents and the
-tower head.
+The group's facts are the group kind's, exponentiation's the action's (`rootLaws_action`,
+`agree_action`).  The engine's own normalizer `top S` is the table's on every term (`top_eq`), and
+its gates and AC declaration are the table's, so the rewrite theory (`rtheory`) takes its laws
+from the table, and adds the tables the search reads: the variants of exponentiation, the group
+of exponents and the tower head.
 -/
 
 @[expose] public section
@@ -35,21 +32,17 @@ open Tamalean.Metatheory.Theories.DHMonoid (expTop_one expTop_neutral expTop_exp
 
 variable {TSig : GTermSignature} (S : Symbols TSig)
 
-/-- Exponentiation at the root: the DH monoid's exponent layer over the group product. -/
-def expRule (args : List (GTerm TSig)) : Option (GTerm TSig) :=
-  match args with
-  | [b, e] => some (expTop S.exp S.one S.neutral (gmul S.mult S.inv S.one) b e)
-  | _ => none
-
 /-- **The DH group, described per symbol.** -/
 def perSymbol : PerSymbol TSig where
-  entries := [(S.exp, .root (.fn (expRule S))), (S.mult, .group S.inv S.one none),
+  entries := [(S.exp, .root (.action (.group S.mult S.inv S.one) S.neutral none)),
+    (S.mult, .group S.inv S.one none),
     (S.inv, .inverse S.mult S.one), (S.one, .kept), (S.neutral, .kept)]
   nodup := S.distinct
 
 /-! ## The table -/
 
-theorem lookup_exp : (perSymbol S).lookup S.exp = some (.root (.fn (expRule S))) :=
+theorem lookup_exp :
+    (perSymbol S).lookup S.exp = some (.root (.action (.group S.mult S.inv S.one) S.neutral none)) :=
   lookup_of_mem (by simp [perSymbol])
 
 theorem lookup_mult : (perSymbol S).lookup S.mult = some (.group S.inv S.one none) :=
@@ -89,7 +82,7 @@ theorem top_eq : top S = (perSymbol S).top := by
   · subst he
     rw [top_root (lookup_exp S)]
     match args with
-    | [b, e] => rw [top_exp]; rfl
+    | [b, e] => rw [top_exp]; exact (actionTop_none (X := .group S.mult S.inv S.one) rfl).symm
     | [] => rfl
     | [a] => rw [top_id S _ _ (by simp) (by simp [S.exp_ne_inv])]; rfl
     | _ :: _ :: _ :: _ => rfl
@@ -120,73 +113,6 @@ theorem top_eq : top S = (perSymbol S).top := by
   rw [← isOpaque_eq]
   simp [opaqueGate, he, hm, hi, ho, hn]
 
-/-! ## Exponentiation -/
-
-/-- **The exponent layer never brings in a layer atom**: it returns its base (`exp(b, one) = b`,
-and `exp(exp(b', e'), e) = b'` when the exponents cancel), `DH-neutral`, or an `exp` node over the
-base (or the base's base) and a product of exponents. -/
-theorem layerAtoms_expTop {inT : TSig.FunSym → Bool} (hexp : inT S.exp = true)
-    (hmT : inT S.mult = true) (hiT : inT S.inv = true) (hoT : inT S.one = true)
-    (hnT : inT S.neutral = true) {b e u : GTerm TSig}
-    (h : u ∈ layerAtoms inT (expTop S.exp S.one S.neutral (gmul S.mult S.inv S.one) b e)) :
-    u ∈ layerAtoms inT b ∨ u ∈ layerAtoms inT e := by
-  by_cases he : e = .func S.one []
-  · subst he; rw [expTop_one] at h; exact Or.inl h
-  by_cases hb : b = .func S.neutral []
-  · subst hb; rw [expTop_neutral he, layerAtoms_func_in hnT] at h; simp at h
-  by_cases hna : Spine.IsApp S.exp b
-  · obtain ⟨b', e', rfl⟩ := hna
-    have hlift : ∀ w, (w ∈ layerAtoms inT b' ∨ w ∈ layerAtoms inT e') →
-        w ∈ layerAtoms inT (.func S.exp [b', e']) := by
-      intro w hw
-      refine (mem_layerAtoms_func_in hexp).mpr ?_
-      rcases hw with hw | hw
-      · exact ⟨b', by simp, hw⟩
-      · exact ⟨e', by simp, hw⟩
-    rw [expTop_exp he] at h
-    split at h
-    · exact Or.inl (hlift u (Or.inl h))
-    · obtain ⟨x, hx, hu⟩ := (mem_layerAtoms_func_in hexp).mp h
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-      rcases hx with rfl | rfl
-      · exact Or.inl (hlift u (Or.inl hu))
-      · rcases layerAtoms_gmul hmT hiT hoT hu with h' | h'
-        · exact Or.inl (hlift u (Or.inr h'))
-        · exact Or.inr h'
-  · rw [expTop_other he hb hna] at h
-    obtain ⟨x, hx, hu⟩ := (mem_layerAtoms_func_in hexp).mp h
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-    rcases hx with rfl | rfl
-    · exact Or.inl hu
-    · exact Or.inr hu
-
-/-- **Exponentiation's facts as a rule at the root**: it stays equal by rules 1 to 3, returns
-normal forms on normal arguments, and brings in no layer atom. -/
-theorem expLaws : RootLaws (perSymbol S) (EquationalTheory.equations S) S.exp
-    ((RootForm.fn (expRule S)).rewrite S.exp) where
-  equal args t h := by
-    match args, h with
-    | [b, e], h =>
-        cases h
-        exact DHMonoid.expTop_stays_equal (eq_exp_one S) (eq_exp_neutral S) (eq_exp_exp S)
-          (eq_gmul (hasGroup S)) b e
-  normal args t hargs h := by
-    match args, h with
-    | [b, e], h =>
-        cases h
-        rw [← top_eq] at hargs ⊢
-        exact canon_expTop S (hargs b (by simp)) (hargs e (by simp))
-  layer args t h v hv := by
-    match args, h with
-    | [b, e], h =>
-        cases h
-        have hl : ∀ {g k}, (perSymbol S).lookup g = some k → layer (perSymbol S) g = true :=
-          fun h => layer_of_lookup h
-        rcases layerAtoms_expTop S (hl (lookup_exp S)) (hl (lookup_mult S)) (hl (lookup_inv S))
-            (hl (lookup_one S)) (hl (lookup_neutral S)) hv with h' | h'
-        · exact ⟨b, by simp, h'⟩
-        · exact ⟨e, by simp, h'⟩
-
 /-! ## The facts per symbol -/
 
 /-- The group's axioms are among the DH group's rules 4 to 13 (Lankford's). -/
@@ -195,12 +121,27 @@ theorem groupEquations_sub :
   fun _ he => List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
     (List.mem_cons_of_mem _ (groupEquations_sub_lankford he))))
 
+/-- Exponentiation's equations are the DH group's rules 1 to 3. -/
+theorem actionEquations_sub :
+    ∀ e ∈ actionEquations S.exp (.group S.mult S.inv S.one) S.neutral none,
+      e ∈ EquationalTheory.equations S := fun e he => by
+  simp only [actionEquations, Exponents.one, Exponents.mult, List.append_nil, List.mem_cons,
+    List.not_mem_nil, or_false] at he
+  rcases he with rfl | rfl | rfl <;>
+    exact List.mem_append_right _ (by simp [eqsWithoutAC])
+
+/-- The group's product has what exponentiation needs. -/
+theorem expsLaws : ExpsLaws (perSymbol S) (EquationalTheory.equations S)
+    (.group S.mult S.inv S.one) :=
+  expsLaws_group (lookup_mult S) (lookup_inv S) (lookup_one S) (hasGroup S)
+
 theorem symbolLaws (f : TSig.FunSym) (k : SymbolNorm TSig) (hl : (perSymbol S).lookup f = some k) :
     SymbolLaws (perSymbol S) (EquationalTheory.equations S) f k := by
   have hm := mem_of_lookup hl
   simp only [perSymbol, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hm
   rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-  · exact expLaws S
+  · exact rootLaws_action (lookup_exp S) (expsLaws S) (lookup_neutral S) (by simp)
+      (actionEqs_of_mem (actionEquations_sub S)) (by simp)
   · exact ⟨lookup_inv S, lookup_one S, groupEquations_sub S, noKeys_laws, negLaws_noKeys⟩
   · exact ⟨none, lookup_mult S⟩
   · trivial
@@ -234,25 +175,18 @@ theorem laws : Laws (perSymbol S) (EquationalTheory.equations S) (eqsWithoutAC S
         simp [patInTheory, patInTheoryList, hexp, hmul, hinv, hone, hneu]
   symbols := symbolLaws S
   rules_agree e he σ hσ := by
-    rw [← top_eq] at hσ ⊢
     rcases List.mem_cons.mp he with rfl | he
-    · -- 1. `exp(x, one) = x`
-      simp only [GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons, List.map_nil,
-        norm_func, canon_norm_eq S _ (hσ _), top_exp, top_nil]
-      exact expTop_one _
+    · -- 1. to 3., exponentiation's
+      exact agree_action (lookup_exp S) (expsLaws S) (lookup_neutral S) (by simp)
+        (by simp [actionEquations, Exponents.one]) σ hσ
     rcases List.mem_cons.mp he with rfl | he
-    · -- 2. `exp(DH-neutral, x) = DH-neutral`
-      simp only [GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons, List.map_nil,
-        norm_func, canon_norm_eq S _ (hσ _), top_exp, top_nil]
-      by_cases h : σ ⟨0⟩ = .func S.one []
-      · rw [h, expTop_one]
-      · exact expTop_neutral h
+    · exact agree_action (lookup_exp S) (expsLaws S) (lookup_neutral S) (by simp)
+        (by simp [actionEquations]) σ hσ
     rcases List.mem_cons.mp he with rfl | he
-    · -- 3. `exp(exp(x, y), z) = exp(x, mult(y, z))`
-      simp only [GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons, List.map_nil,
-        norm_func, canon_norm_eq S _ (hσ _), top_exp, top_mult]
-      exact expTop_tower_canon S (hσ _) (hσ _) (hσ _)
+    · exact agree_action (lookup_exp S) (expsLaws S) (lookup_neutral S) (by simp)
+        (by simp [actionEquations, Exponents.mult]) σ hσ
     · -- 4. to 13., the group's
+      rw [← top_eq] at hσ ⊢
       exact agree_group (top_mult S) (top_inv S) (top_nil S S.one) (top_topCanon S) he σ
 
 /-! ## The certificate and the rewrite theory -/
