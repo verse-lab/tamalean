@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Examples.HEncMonoid.Registry
-meta import Tamalean.Examples.HEncMonoid.Registry
+public import Tamalean.Examples.HEncMonoid.Model
+meta import Tamalean.Examples.HEncMonoid.Model
 
 /-!
 # The lemmas of `henc_tally.spthy`, modulo the theory
@@ -31,7 +31,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Examples.HEncMonoid
 
-open Tamalean.Metatheory Tamalean.Engine Patched
+open Tamalean.Metatheory Tamalean.Engine HEncTally
 
 abbrev Term := HEncTally.protocolSig.GTerm
 
