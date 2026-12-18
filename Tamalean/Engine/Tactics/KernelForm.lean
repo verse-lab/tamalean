@@ -14,13 +14,14 @@ unfolds a matcher and `casesOn`.  The same function with those auxiliary definit
 simplified away is one application of the recursor whose cases are the function's own, and the
 kernel evaluates it in a fraction of the steps.
 
-`kernel_form f g …` makes that copy of `f`, `g`, … and of every definition they reach
-(`KernelForm.kfName`): each copy's body is the original's, **partially evaluated by the kernel's
-own rules** (`KernelForm.pe`): the auxiliary definitions unfolded (matchers, `casesOn`, `brecOn`,
-the functionals `._f`), beta, the recursor applied to a constructor, a projection of a
-constructor.  So a copy is definitionally its original, and the command proves it for each root,
-by `rfl` (`kfName f ++ eq`): the kernel checks every copy as it checks any definition, and the
-equation.  Nothing is trusted: a wrong copy would not type check, or the equation would not hold.
+Here is that simplification: a body **partially evaluated by the kernel's own rules**
+(`KernelForm.pe`): the auxiliary definitions unfolded (matchers, `casesOn`, `brecOn`, the
+functionals `._f`), beta, the recursor applied to a constructor, a projection of a constructor,
+which is definitionally the body.  `kernel_form f g … using thm …` (`KernelFormUsing.lean`)
+copies `f`, `g`, … and every definition they reach with their bodies so simplified, calling the
+twins written for the kernel, and proves each copy equal to its original; `kernel_form_more`
+(`KernelFormMore.lean`) copies what has no copy yet.  Nothing is trusted: the kernel checks every
+copy as it checks any definition, and every equation.
 
 The copies are for the kernel only.  They apply recursors, which compiled code cannot run, and are
 not compiled; a tactic states the kernel's evaluation on the copy and turns the result into the
@@ -123,70 +124,5 @@ constant visited: whether a copy of it differs from it. -/
 structure Walk where
   dep : Std.HashMap Name Bool := {}
   order : Array Name := #[]
-
-/-- **Whether the kernel form of `c` differs from `c`**: `c` is a definition that uses an auxiliary
-definition, or a definition whose form differs.  Such a definition is put in `Walk.order`, after
-those it uses. -/
-partial def visit (env : Environment) (c : Name) : StateM Walk Bool := do
-  if let some b := (← get).dep[c]? then return b
-  if auxiliary env c then
-    -- its body goes into the copies of its callers: what it uses is copied
-    modify fun s => { s with dep := s.dep.insert c true }
-    if let some (.defnInfo d) := env.find? c then
-      for u in d.value.getUsedConstants do
-        discard <| visit env u
-    return true
-  match (if c.getRoot != `Nat then env.find? c else none) with
-  | some (.defnInfo d) =>
-      modify fun s => { s with dep := s.dep.insert c false }
-      if d.safety != .safe then return false
-      let mut b := false
-      for u in d.value.getUsedConstants ++ d.type.getUsedConstants do
-        if (← visit env u) then b := true
-      modify fun s => { s with dep := s.dep.insert c b, order := if b then s.order.push c else s.order }
-      return b
-  | _ =>
-      modify fun s => { s with dep := s.dep.insert c false }
-      return false
-
-/-- **The name of the kernel form of `c`**: one component under `Tamalean.Engine.KF`, so that the copy of
-a private definition has a name of its own too. -/
-def kfName (c : Name) : Name := (`Tamalean.Engine.KF).str c.toString
-
-/-- The name of the equation of the kernel form of the root `c` with `c`. -/
-def kfEqName (c : Name) : Name := (kfName c).str "eq"
-
-/-- `kernel_form f g …`: the kernel forms of `f`, `g`, … and of every definition they reach
-(`kfName`), each checked by the kernel, and for each root the equation
-`∀ xs, kfName f xs = f xs`, by `rfl` (`kfEqName`). -/
-elab "kernel_form " ids:ident+ : command => liftTermElabM do
-  let env ← getEnv
-  let roots ← ids.mapM fun i => realizeGlobalConstNoOverloadWithInfo i
-  let (_, st) := (roots.forM fun c => discard <| visit env c).run {}
-  let cone : Std.HashSet Name := st.order.foldl (fun s c => s.insert c) {}
-  let ren := fun (e : Expr) => e.replace fun e => match e with
-    | .const n ls => if cone.contains n then some (.const (kfName n) ls) else none
-    | _ => none
-  let mut cache : Std.HashMap Expr Expr := {}
-  for d in st.order do
-    let some (.defnInfo di) := env.find? d | continue
-    let (v, cache') := (pe env di.value).run cache
-    cache := cache'
-    let value := ren v
-    let decl := Declaration.defnDecl {
-      name := kfName d, levelParams := di.levelParams, type := ren di.type, value,
-      hints := .regular (getMaxHeight (← getEnv) value + 1), safety := .safe, all := [kfName d] }
-    withExporting <| addDecl decl (forceExpose := true)
-  for c in roots do
-    unless cone.contains c do
-      throwError "kernel_form: `{c}` is its own kernel form"
-    let ci ← getConstInfo c
-    let us := ci.levelParams.map mkLevelParam
-    let (type, value) ← forallTelescope ci.type fun xs _ => do
-      let a := mkAppN (mkConst (kfName c) us) xs
-      let b := mkAppN (mkConst c us) xs
-      return (← mkForallFVars xs (← mkEq a b), ← mkLambdaFVars xs (← mkEqRefl b))
-    withExporting <| addDecl (.thmDecl {
-      name := kfEqName c, levelParams := ci.levelParams, type, value })
 
 end Tamalean.Engine.KernelForm

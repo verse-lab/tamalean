@@ -16,7 +16,6 @@ public import Tamalean.Engine.Search.CertifyStages
 public import Tamalean.Engine.Search.SettleWith
 public import Tamalean.Engine.Tactics.Timing
 public import Tamalean.Engine.Tactics.KernelFormUsing
-public import Tamalean.Engine.Proof.Checker.LeafPlanKernelForm
 public import Tamalean.Engine.Proof.Checker.LeafPlanKernelFormUsing
 public import Tamalean.Engine.Tactics.KernelRegistry
 public import Lean.Meta.Native
@@ -130,13 +129,13 @@ public meta section
 
 open Tamalean.Spec
 
-/-- **Who checks the search's answer**: `"kernel"` (the default), `"native"` or `"none"`.  It
-applies where a goal is closed by what the search found: `certify` (with `by_induction`, with
-`with [...]`, and the trace of an exists-trace lemma), `certify_all_traces`, `certify_leaf`, and
-the plans of `close_suffix`, `saturate`, `refute`, `chase` when it closes the leaf, and `rclose`.
-The search is the same in every mode; the modes are there to measure each part of the work by
-changing one option (`tamalean.timePhases` logs the time of each), and `"native"` to prove what
-the kernel takes too long to check.
+/-- **Who checks the search's answer**: `"framed"` (the default), `"kernel"`, `"native"` or
+`"none"`.  It applies where a goal is closed by what the search found: `certify` (with
+`by_induction`, with `with [...]`, and the trace of an exists-trace lemma), `certify_all_traces`,
+`certify_leaf`, and the plans of `close_suffix`, `saturate`, `refute`, `chase` when it closes the
+leaf, and `rclose`.  The search is the same in every mode; the modes are there to measure each
+part of the work by changing one option (`tamalean.timePhases` logs the time of each), and
+`"native"` to prove what the kernel takes too long to check.
 
 * `"framed"` (the default): as `"kernel"`, but the kernel runs each reduction of the plan on the
   constraints a frame names (`checkFramedFrom`, `FramedCheck.lean`), which compiled code computes
@@ -253,19 +252,17 @@ register_option tamalean.kernelPieceNodes : Nat := {
 }
 
 /-- **Which form of the plan checker the kernel evaluates**: `"off"`, the checker's own
-definitions; `"plain"`, its kernel form (`kernel_form`, `Tactics/KernelForm.lean`: the copy of
-`checkLeafPlan` and of everything it reaches with the auxiliary definitions of matches and of
-structural recursion evaluated away, definitionally the checker); `"twins"`, its kernel form
-calling the twins written for the kernel (`kernel_form … using`, `Tactics/KernelFormUsing.lean`:
-the loops of the core library by the recursor, substitution and equality of patterns).  With a
+definitions; `"twins"`, its kernel form (`kernel_form … using`, `Tactics/KernelFormUsing.lean`:
+the copy of `checkLeafPlan` and of everything it reaches with the auxiliary definitions of
+matches and of structural recursion evaluated away, calling the twins written for the kernel:
+the loops of the core library by the recursor, substitution and equality of patterns).  With the
 form, the tactics state the kernel's evaluation on the copy and turn its result into the
-checker's by the copy's equation, a theorem.  What is proved is the same for every value;
-`"twins"`, the fastest, is the default. -/
+checker's by the copy's equation, a theorem.  What is proved is the same for both values;
+`"twins"`, the faster, is the default. -/
 register_option tamalean.kernelForm : String := {
   defValue := "twins"
   descr := "the form of the plan checker the kernel evaluates: \"off\" (the checker's own \
-    definitions), \"plain\" (its kernel form) or \"twins\" (default; its kernel form calling \
-    the twins)"
+    definitions) or \"twins\" (default; its kernel form calling the twins)"
 }
 
 /-- Where `tamalean.kernelPieceNodes` asks for pieces but the plan is checked whole, because the
@@ -349,7 +346,7 @@ def withSearchOptions (D : Expr) : MetaM Expr := do
 
 /-- The settling by the plan's read trace (`tamalean.settle "slice"`), defined in
 `Tamalean/Engine/Search/SliceSettle.lean`, which the file imports with the framed check (this
-module does not import it; `Core/EngineNames.lean` checks the name). -/
+module does not import it; `Metatheory/EngineNames.lean` checks the name). -/
 def sliceSettledName : Name := `Tamalean.Engine.Refutation.Search.sliceSettled
 
 /-- The settlings by the plan's read trace, used under `tamalean.check "framed"` only. -/
@@ -393,7 +390,7 @@ def withSearchData (D : Expr) : MetaM Expr := do
   let D ← withSearchOptions D
   let settles ← match tamalean.settle.get (← getOptions) with
     | "auto" => pure (← checkMode).byKernel
-    -- under `"framed"` the read trace settles the plan as found (`settleWithName`)
+    -- under `"framed"` the read trace settles the plan as found (`sliceSettledName`)
     | "slice" => pure ((← checkMode).byKernel && (← checkMode) != .framed)
     | "on" => pure true
     | "off" => pure false
@@ -1812,16 +1809,15 @@ private partial def cutPlan (cuts : Std.HashSet (Array Nat)) (path : Array Nat) 
       return (.reduce r subs.toList, leaves)
 
 /-- **`f args = rhs` by the kernel's evaluation**, `f` one of `checkLeafPlanFrom`,
-`checkLeafPlan` and `checkFramedFrom` (the roots of the kernel forms, `LeafPlanKernelForm.lean`):
-of `f` itself (`Eq.refl rhs`), or, with `tamalean.kernelForm`, of the form of `f` the option
-names, turned into the equation of `f` by the form's equation. -/
+`checkLeafPlan` and `checkFramedFrom` (the roots of the kernel form,
+`LeafPlanKernelFormUsing.lean`): of `f` itself (`Eq.refl rhs`), or, with `tamalean.kernelForm`,
+of the form of `f` the option names, turned into the equation of `f` by the form's equation. -/
 def evalEqProofOn (f : Name) (args : Array Expr) (rhs : Expr) : MetaM Expr := do
   let lhs := mkAppN (mkConst f) args
   let names? ← match tamalean.kernelForm.get (← getOptions) with
     | "off" => pure none
-    | "plain" => pure (some (Tamalean.Engine.KernelForm.kfName f, Tamalean.Engine.KernelForm.kfEqName f))
     | "twins" => pure (some (Tamalean.Engine.KernelForm.kfuName f, Tamalean.Engine.KernelForm.kfuEqName f))
-    | v => throwError "tamalean.kernelForm: \"off\", \"plain\" or \"twins\" expected, not {repr v}"
+    | v => throwError "tamalean.kernelForm: \"off\" or \"twins\" expected, not {repr v}"
   let some (form, eq) := names?
     | return ← mkExpectedTypeHint (← mkEqRefl rhs) (← mkEq lhs rhs)
   let h ← mkExpectedTypeHint (← mkEqRefl rhs) (← mkEq (mkAppN (mkConst form) args) rhs)

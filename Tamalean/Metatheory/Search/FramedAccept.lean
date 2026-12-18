@@ -38,8 +38,8 @@ This module proves what that gives, about the guard alone:
 What is claimed is that the answer is accepted, not that the framed answer is the one taken: where
 the guard fails the answer is the search's own settling's, with nothing lost but speed.  As on the
 old path, the rebuilding of the data as the terms the kernel checks is the tactic's, and the
-kernel's resources are outside the statements.  The kernel forms of `checkFramedFrom`
-(`tamalean.kernelForm`) are equal to it by proved equations, and a registry written as a literal
+kernel's resources are outside the statements.  The kernel form of `checkFramedFrom`
+(`tamalean.kernelForm`) is equal to it by a proved equation, and a registry written as a literal
 is equal to the registry by `rfl` (`checkFramedFrom_along`), so the equations transfer to what the
 kernel evaluates.
 -/

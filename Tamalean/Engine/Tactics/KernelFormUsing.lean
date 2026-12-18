@@ -8,8 +8,8 @@ public meta import Tamalean.Engine.Tactics.KernelForm
 /-!
 # Kernel forms with twins: `kernel_form … using …`
 
-`kernel_form f` (`KernelForm.lean`) copies `f` and what it reaches with each body partially
-evaluated, which is definitionally the original.  A function written anew for the kernel (a twin:
+A body partially evaluated by the kernel's own rules (`KernelForm.pe`, `KernelForm.lean`) is
+definitionally the original.  A function written anew for the kernel (a twin:
 a loop by the recursor in place of one compiled from structural recursion, a `Bool` equality in
 place of a derived `DecidableEq`) is equal to its original by a theorem, not by definition.
 
@@ -40,7 +40,9 @@ def kfuEqcName (c : Name) : Name := (kfuName c).str "eqc"
 /-- The name of the equation of the copy of the root `c` with `c`, argument by argument. -/
 def kfuEqName (c : Name) : Name := (kfuName c).str "eq"
 
-/-- `visit`, with the constants `repl` replaced: a definition that uses one has a copy. -/
+/-- **Whether the copy of `c` differs from `c`**: `c` has a twin (`repl`), or is a definition that
+uses an auxiliary definition, a constant with a twin, or a definition whose copy differs.  Such a
+definition is put in `Walk.order`, after those it uses. -/
 partial def visitU (env : Environment) (repl : Std.HashMap Name (Name × Name)) (c : Name) :
     StateM Walk Bool := do
   if repl.contains c then return true

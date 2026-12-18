@@ -112,6 +112,7 @@ example : nonceSecrecyProperty := by
 
 #guard_msgs in
 set_option tamalean.settle "slice" in
+set_option tamalean.check "kernel" in
 /-- `tamalean.settle "slice"` where the kernel checks the plan without a frame: settled as under
 `"auto"`. -/
 example : nonceSecrecyProperty := by

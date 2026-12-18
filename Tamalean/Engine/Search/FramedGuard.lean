@@ -20,10 +20,10 @@ So the answer the tactic takes is **guarded**: the compiled code proposes a fram
 framed checker on every piece from what the tactic will hand the kernel, with the bounds of its
 supply and how the pieces fit together.  The framed answer is returned only where the guard
 passes (`framedPieces?`, `framedAnswer`); elsewhere `guardedSettling` returns the answer of the
-search's own settling (`settledPlan`), whose acceptance is proved (`Core/Search/CertifyData.lean`).
-That the returned answer is accepted is then a theorem about the guard alone
-(`Core/Search/FramedAccept.lean`), whatever code proposed the candidate.  Only the speed of the
-fallback is not guaranteed.
+search's own settling (`settledPlan`), whose acceptance is proved
+(`Metatheory/Search/CertifyData.lean`).  That the returned answer is accepted is then a theorem
+about the guard alone (`Metatheory/Search/FramedAccept.lean`), whatever code proposed the
+candidate.  Only the speed of the fallback is not guaranteed.
 -/
 
 @[expose] public section
