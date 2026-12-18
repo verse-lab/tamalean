@@ -189,6 +189,7 @@ public import Tamalean.Metatheory.Proof.Checker.RedundancyDeductionOrderFree
 public import Tamalean.Metatheory.Proof.Checker.RedundancyDeductionSimulation
 public import Tamalean.Metatheory.Proof.Checker.RedundancyFreshSound
 public import Tamalean.Metatheory.Proof.Checker.RedundancyNormal
+public import Tamalean.Metatheory.Proof.Checker.RedundancyNormalLayers
 public import Tamalean.Metatheory.Proof.Checker.RedundancyOneElementOut
 public import Tamalean.Metatheory.Proof.Checker.RedundancyPairingSound
 public import Tamalean.Metatheory.Proof.Checker.RedundancyPatternsSound
