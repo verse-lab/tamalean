@@ -16,7 +16,7 @@ For `vote_cancelled`, it reaches the tally's equation `hdec(hadd(henc(~v, hpk(~s
 pzero` with `c2` open: the carrier has no tables of variants at the theory's symbols, so the search
 splits no equation at them and never makes `c2` the inverse ballot.
 
-`tally_integrity` needs no step by hand, as over the monoid.  `vote_secrecy` is not proved here.
+`tally_integrity` needs no step by hand, as over the monoid.
 -/
 
 @[expose] public section
