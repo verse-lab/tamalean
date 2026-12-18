@@ -507,8 +507,8 @@ structure Tables where
   /-- the builtins named in `builtins:` lines, in order -/
   builtins : Array String := #[]
   /-- the (at most one) EQUATIONAL builtin: `diffie-hellman`, `xor`, `multiset`,
-  `diffie-hellman-additive` or `additive-homomorphic-encryption` (`homomorphicBuiltin`), or a
-  theory the model supplies (`suppliedTheory`) -/
+  `diffie-hellman-additive` or `additive-homomorphic-encryption`, or a theory the model supplies
+  (`suppliedTheory`) -/
   theory : Option String := none
   /-- the theory the model supplies, where `theory` is `suppliedTheory` -/
   supplied : Option SuppliedInfo := none
@@ -707,11 +707,8 @@ def moduleSymbols : List (String × Nat) :=
   [("add", 2), ("neg", 1), ("DH_zero", 0), ("mult", 2), ("one", 0), ("exp", 2), ("DH_neutral", 0),
     ("gmult", 2)]
 
-/-- **The name of the builtin of additively homomorphic encryption**
-(`Tamalean.Metatheory.Theories.AdditiveHomomorphicEncryption`), no Tamarin builtin. -/
-def homomorphicBuiltin : String := "additive-homomorphic-encryption"
-
-/-- Its nine symbols, in the order of its `Symbols`
+/-- **The nine symbols of `additive-homomorphic-encryption`**, additively homomorphic encryption
+(no Tamarin builtin), in the order of its `Symbols`
 (`Tamalean.Spec.Theories.AdditiveHomomorphicEncryption`), each with its arity: encryption,
 decryption, the public key, then the groups of ciphertexts and of plaintexts. -/
 def homomorphicSymbols : List (String × Nat) :=
@@ -792,7 +789,7 @@ def rejectBuiltinInEquation (stx : Syntax) : GenM Unit := do
     -- builtin's theory, which needs them over symbols outside it (`RDisjoint`,
     -- `RTheory.withDestructors`).
     for (b, syms, base) in [("diffie-hellman-additive", moduleSymbols, "the module"),
-        (homomorphicBuiltin, homomorphicSymbols, "its theory")] do
+        ("additive-homomorphic-encryption", homomorphicSymbols, "its theory")] do
       if theory == some b && (syms.map (·.1)).contains f then
         throwErrorAt n[0] "tamarin_theory: `{f}` in an equation: it is a symbol of `builtins: \
           {b}`, and the model's equations are layered on {base}, over symbols outside it"
@@ -1223,8 +1220,8 @@ def equationalBuiltin : String → Option (List (String × Nat) × List String)
   | "xor" => some ([("xor", 2), ("zero", 0)], ["zero"])
   | "multiset" => some ([("mun", 2)], [])
   | "diffie-hellman-additive" => some (moduleSymbols, ["DH_zero", "one", "DH_neutral"])
-  | name => if name == homomorphicBuiltin then some (homomorphicSymbols, ["hzero", "pzero"])
-      else none
+  | "additive-homomorphic-encryption" => some (homomorphicSymbols, ["hzero", "pzero"])
+  | _ => none
 
 /-- The *union* symbols of an equational builtin: associative and commutative, with no further
 equation.  The attacker takes such a symbol's applications apart by Tamarin's `d_union`
@@ -1302,7 +1299,7 @@ def pairingEquations : List String := ["fst(<x, y>) = x", "snd(<x, y>) = y"]
 /-- The builtin names this frontend accepts, for error messages. -/
 def supportedBuiltins : String :=
   "hashing, symmetric-encryption, asymmetric-encryption, signing, revealing-signing, \
-    diffie-hellman, xor, multiset, diffie-hellman-additive, " ++ homomorphicBuiltin
+    diffie-hellman, xor, multiset, diffie-hellman-additive, additive-homomorphic-encryption"
 
 /-- Forget a syntax tree's source positions (for syntax parsed from generated text, whose
 positions would otherwise be read against the file being elaborated). -/
@@ -1339,7 +1336,7 @@ def builtinRTheory : Option String → String × String
       if b == "diffie-hellman-additive" then
         ("Tamalean.Metatheory.Theories.DHModule.rtheory theorySymbols",
          "Tamalean.Metatheory.Theories.DHModule.rtheory_composable theorySymbols")
-      else if b == homomorphicBuiltin then
+      else if b == "additive-homomorphic-encryption" then
         ("Tamalean.Metatheory.Theories.AdditiveHomomorphicEncryption.rtheory theorySymbols",
          "Tamalean.Metatheory.Theories.AdditiveHomomorphicEncryption.rtheory_composable \
           theorySymbols")
@@ -1778,7 +1775,8 @@ def noCriteriaWhy (registry : String) (theory : Option String) : Option String :
       no equation at them, and compares normal forms once both sides are closed."
   if theory == some "diffie-hellman-additive" then
     some (why "diffie-hellman-additive" "the module's symbols")
-  else if theory == some homomorphicBuiltin then some (why homomorphicBuiltin "the theory's symbols")
+  else if theory == some "additive-homomorphic-encryption" then
+    some (why "additive-homomorphic-encryption" "the theory's symbols")
   else if theory == some suppliedTheory then
     some s!"tamarin_theory: `{registry}` is over a theory the model supplies (`with_theories`), \
       for which no redundancy criteria are proved: it is declared without criteria, so `certify` \
@@ -2445,7 +2443,7 @@ def exposureTheory : Option String → Option (String × String)
       if theory == some "diffie-hellman-additive" then
         some ("Tamalean.Metatheory.Theories.DHModule.rtheory theorySymbols",
           "Tamalean.Metatheory.Theories.DHModule.rtheory_layerAtomsClosed theorySymbols")
-      else if theory == some homomorphicBuiltin then
+      else if theory == some "additive-homomorphic-encryption" then
         some ("Tamalean.Metatheory.Theories.AdditiveHomomorphicEncryption.rtheory theorySymbols",
           "Tamalean.Metatheory.Theories.AdditiveHomomorphicEncryption.rtheory_layerAtomsClosed \
             theorySymbols")
@@ -2699,7 +2697,7 @@ def destructorLawProofs (theory : Option String) (ground : Bool) (registry : Str
   | some other, ground =>
       let ns :=
         if other == "diffie-hellman-additive" then some "Tamalean.Metatheory.Theories.DHModule"
-        else if other == homomorphicBuiltin then
+        else if other == "additive-homomorphic-encryption" then
           some "Tamalean.Metatheory.Theories.AdditiveHomomorphicEncryption"
         else none
       match ns with
@@ -2737,7 +2735,7 @@ def emitDestructorConstructions (registry : String) (theory : Option String) (gr
         | .error why => some why
         | .ok _ => some "no proofs")
   let cancels := theory == some "xor" || theory == some "diffie-hellman" ||
-    theory == some "diffie-hellman-additive" || theory == some homomorphicBuiltin ||
+    theory == some "diffie-hellman-additive" || theory == some "additive-homomorphic-encryption" ||
     theory == some suppliedTheory
   let evidence := s!"{registry}NormalConstruction"
   if cancels && !(← getEnv).contains ((← getCurrNamespace) ++ evidence.toName) then
@@ -2798,8 +2796,8 @@ attacker's knowledge reads it, so it is declared here, on its own, from the theo
 (`emitNormalConstruction`, `normalProofsOf`). -/
 def emitTextbook (registry : String) (theory : Option String) (ground : Bool) :
     CommandElabM Unit := do
-  if theory == some "diffie-hellman-additive" || theory == some homomorphicBuiltin ||
-      theory == some suppliedTheory then
+  if theory == some "diffie-hellman-additive" ||
+      theory == some "additive-homomorphic-encryption" || theory == some suppliedTheory then
     if let some (base, law) := exposureTheory theory then
       discard <| emitNormalConstruction registry (normalProofsOf base law ground)
   if let some why ← emitDestructorConstructions registry theory ground then
@@ -2845,8 +2843,8 @@ def emitModel (theory : Option String) (equations : Array String) (ruleNames : S
     (restricted : Bool) (builtin : String := "⟨theorySymbols⟩") : CommandElabM Unit := do
   let builtins := match theory with
     | some b =>
-        if ["diffie-hellman", "xor", "multiset", "diffie-hellman-additive", homomorphicBuiltin,
-            suppliedTheory].contains b then
+        if ["diffie-hellman", "xor", "multiset", "diffie-hellman-additive",
+            "additive-homomorphic-encryption", suppliedTheory].contains b then
           s!"[{builtin}]"
         else "[]"
     | none => "[]"
@@ -3191,7 +3189,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
       protocolSig.toGTermSignature :=\n  ⟨" ++
       ", ".intercalate (moduleSymbols.map fun (f, _) => s!".{ctorId f}") ++
       ", by decide, by decide⟩")
-  if tables.theory == some homomorphicBuiltin then
+  if tables.theory == some "additive-homomorphic-encryption" then
     emitCmd ("def theorySymbols : Tamalean.Spec.Theories.AdditiveHomomorphicEncryption.Symbols \
       protocolSig.toGTermSignature :=\n  ⟨" ++
       ", ".intercalate (homomorphicSymbols.map fun (f, _) => s!".{ctorId f}") ++
