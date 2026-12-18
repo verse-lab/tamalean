@@ -9,7 +9,6 @@ public import Tamalean.Engine.Theory.Spine
 public import Tamalean.Engine.Theory.NormalizationSpec
 public import Tamalean.Engine.Normalized.DestructorFree
 public import Tamalean.Engine.Theory.DestructorConservative
-public import Tamalean.Engine.Syntax.EnumDecEq
 public import Tamalean.Engine.Proof.Invariants.TheoryExposure
 public import Tamalean.Engine.Tactics.RegistryRecord
 public meta import Tamalean.Engine.Normalized.Carrier
@@ -1106,10 +1105,10 @@ def genSig (t : Tables) : String :=
   let funSyms := String.intercalate ", " (t.funOrder.toList.map (fun c => s!".{ctorId c}"))
   "@[implicit_reducible] def protocolSig : GProtocolSignature where\n" ++
   "  FunSym := Fun\n" ++
-  -- the symbols are enumerations, compared by compiled code (`enumDecEqBox`)
-  "  deqFun := (Tamalean.Engine.enumDecEqBox inferInstance).eq\n" ++
-  "  deqFact := (Tamalean.Engine.enumDecEqBox inferInstance).eq\n" ++
-  "  deqAction := (Tamalean.Engine.enumDecEqBox inferInstance).eq\n" ++
+  -- the derived instances; the search compares the symbols over a copy (`enumBoxed`)
+  "  deqFun := inferInstance\n" ++
+  "  deqFact := inferInstance\n" ++
+  "  deqAction := inferInstance\n" ++
   genClauses "funArity" t.funOrder (fun c => toString (t.funArity.getD c 0)) ++ "\n" ++
   genClauses "funName" t.funOrder (fun c => c.quote) ++ "\n" ++
   s!"  funSymbols := [{funSyms}]\n" ++

@@ -20,6 +20,8 @@ WireGuard example's among them, may also depend on the axioms `native_decide` ad
 of that folder (`nativeAxiomOk`).  Every other declaration may not, so a theorem elsewhere that
 uses a theorem of the folder fails the gate.
 
+It also fails when a check reaches an `implemented_by` of ours (`reachedImplementations`).
+
 It reads the axioms off the declarations' types and values, along the edges `#print axioms`
 follows, and does not trust the axiom lists Lean records in the `.olean` files: those leave out
 some of the axioms a walk finds (`propext` for some declarations, which is no disallowed
@@ -185,6 +187,41 @@ def describe (ax : Name) : String :=
     s!"{ax} (`native_decide`, `tamalean.check \"native\"`)"
   else ax.toString
 
+/-! ## No check reaches an `implemented_by` of ours -/
+
+/-- What compiled code runs for `roots`: the definitions their values reach, and what the compiler
+runs in place of one (`implemented_by`, `@[csimp]`, a `partial def`'s recursive body). -/
+def compiledClosure (env : Environment) (roots : Array Name) : NameSet := Id.run do
+  let csimp := (Compiler.CSimp.ext.getState env).map
+  let mut todo := roots
+  let mut seen : NameSet := {}
+  while h : todo.size > 0 do
+    let n := todo[todo.size - 1]
+    todo := todo.pop
+    if seen.contains n then continue
+    seen := seen.insert n
+    match env.find? n with
+    | some (.defnInfo v) => todo := todo ++ v.value.getUsedConstants
+    | some (.opaqueInfo v) => todo := todo ++ v.value.getUsedConstants
+    | _ => pure ()
+    if let some g := Compiler.getImplementedBy? env n then todo := todo.push g
+    let body := Compiler.mkUnsafeRecName n
+    if env.contains body then todo := todo.push body
+    if let some e := csimp.find? n then todo := todo.push e.toDeclName
+  return seen
+
+/-- No check may reach an `implemented_by` of ours: the ones the native axioms reach. -/
+def reachedImplementations (env : Environment) : Array Name :=
+  let roots := env.constants.toList.toArray.flatMap fun (n, ci) =>
+    if ci.isAxiom && isNativeAxiom n then ci.type.getUsedConstants else #[]
+  -- `extern` counts too; Lean's `T.ctorIdx` of a type of ours runs Lean's `T.ctorIdx._impl`
+  let ctorIdx := fun n => (isCtorIdxCore? env n).isSome &&
+    Compiler.getImplementedBy? env n == some (.str n "_impl")
+  ((compiledClosure env roots).toArray.filter fun n =>
+    (moduleOf env n).any (·.getRoot == `Tamalean) &&
+      (isExtern env n || ((Compiler.getImplementedBy? env n).isSome && !ctorIdx n))).qsort
+    Name.lt
+
 /-- Without arguments, the gate imports what `lake build` and `lake test` build.  With arguments,
 it imports the modules they name instead: the nightly build runs it so over the WireGuard example,
 which neither `lake build` nor `lake test` builds.  The rule is the same. -/
@@ -220,13 +257,20 @@ def main (args : List String) : IO UInt32 := do
     for (n, s) in bad.extract 0 100 do
       IO.println s!"  {n}: {", ".intercalate (s.map describe)}"
     if bad.size > 100 then IO.println s!"  … and {bad.size - 100} more"
+  let impls := reachedImplementations env
+  unless impls.isEmpty do
+    failed := true
+    IO.println s!"axiom gate: checks reach {impls.size} implementation(s) of ours, which no \
+      proof is about:"
+    for n in impls do
+      IO.println s!"  {n} ↦ {(Compiler.getImplementedBy? env n).getD `extern}"
   if failed then return 1
   let ms := (← IO.monoMsNow) - start
   let mods := env.header.moduleNames.filter (·.getRoot == `Tamalean)
   IO.println s!"axiom gate: the {ours.length} declarations of the {mods.size} modules under \
     Tamalean/ depend on propext, Classical.choice and Quot.sound at most, but {native.length} \
-    under Tamalean/Examples/Native/, which also depend on the axioms native_decide added there \
-    ({ms / 1000}.{(ms % 1000) / 100} s)"
+    under Tamalean/Examples/Native/, which also depend on the axioms native_decide added there; \
+    no check reaches an implemented_by of ours ({ms / 1000}.{(ms % 1000) / 100} s)"
   return 0
 
 end TamaleanGuards.AxiomGate

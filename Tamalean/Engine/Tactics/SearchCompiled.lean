@@ -5,6 +5,7 @@ public import Lean.Meta.WHNF
 public import Lean.Meta.InferType
 public import Lean.Compiler.IR.CompilerM
 import Lean.Compiler.Options
+public import Tamalean.Engine.Syntax.EnumDecEq
 
 /-!
 # The search runs no interpreted code
@@ -275,9 +276,10 @@ structure Found where
 /-- The types of a model's signature.  Its functions (a symbol's arity, name, kind, equality)
 are the model's own: a model the frontend generates declares its symbols as enumerations in its
 own file, with these functions over them, which no library precompiles.  The search reads them
-seldom, and equality, which it reads at almost every step, through a compiled closure
-(`enumDecEqBox`).  They are reported apart, and `tamalean.searchCompiled` lets them run
-interpreted: compiling them needs the symbols as data, which changes what a model's users write. -/
+seldom, and equality, which it reads at almost every step, over a copy of the signature whose
+equalities are compiled (`boxSymbols`).  They are reported apart, and `tamalean.searchCompiled`
+lets them run interpreted: compiling them needs the symbols as data, which changes what a model's
+users write. -/
 def signatureTypes : List Name :=
   [`Tamalean.Spec.GProtocolSignature, `Tamalean.Spec.GActionSignature,
     `Tamalean.Spec.GFactSignature, `Tamalean.Spec.GTermSignature]
@@ -463,5 +465,73 @@ def checkSearchCompiled (what : String) (e : Lean.Expr) : MetaM Unit := do
       which Lean interprets (`tamalean.searchCompiled`):{MessageData.joinSep lines ""}"
 
 initialize Lean.registerTraceClass `tamalean.searchCompiled
+
+/-! ## The search compares symbols by compiled code
+
+The search tactics evaluate the search over a copy of the model's signature whose equalities are
+compiled (`enumBoxed`; `EnumDecEq.lean` says why), and rebuild over it the model's values that may
+hold functions built from the signature, such as its carrier and its criteria.  Data, such as the
+registry and the source tables, is kept. -/
+
+/-- The type `ty` is an enumeration, or has no constructor: compiled code stores its values as
+scalars (`EnumDecEq.lean`). -/
+def enumOrEmpty (ty : Lean.Expr) : MetaM Bool := do
+  let .const T [] ← whnf ty | return false
+  if ← isEnumType T then return true
+  match (← getEnv).find? T with
+  | some (.inductInfo v) => return v.ctors.isEmpty && v.numParams == 0 && v.numIndices == 0
+  | _ => return false
+
+/-- `c` is a signature whose symbol types are enumerations, or empty. -/
+def enumSignature (c : Name) : MetaM Bool := do
+  let some ci := (← getEnv).find? c | return false
+  unless ci.type.isConstOf ``Tamalean.Spec.GProtocolSignature do return false
+  let act := mkApp (mkConst ``Tamalean.Spec.GProtocolSignature.toGActionSignature) (mkConst c)
+  let tsig := mkApp (mkConst ``Tamalean.Spec.GActionSignature.toGTermSignature) act
+  #[mkApp (mkConst ``Tamalean.Spec.GTermSignature.FunSym) tsig,
+    mkApp (mkConst ``Tamalean.Spec.GActionSignature.ActionSym) act,
+    mkApp (mkConst ``Tamalean.Spec.GProtocolSignature.FactSym) (mkConst c)].allM enumOrEmpty
+
+/-- The value of `c` if the search rebuilds it over the copy: a definition of a file that is not
+precompiled, of a structure that may hold functions (`holds` caches `mayHoldFunctions`). -/
+def rebuiltValue? (holds : IO.Ref (Std.HashMap Lean.Expr Bool)) (c : Name) (ls : List Level) :
+    MetaM (Option Lean.Expr) := do
+  let env ← getEnv
+  if isNative env c then return none
+  let some (.defnInfo v) := env.find? c | return none
+  let .const S _ := (← whnf v.type).getAppFn | return none
+  unless isStructure env S do return none
+  let (b, cache) ← (mayHoldFunctions v.type).run (← holds.get)
+  holds.set cache
+  return if b then some (v.value.instantiateLevelParams v.levelParams ls) else none
+
+/-- **The search's term over the copy of its signature**: `e` with each signature whose symbol
+types are enumerations replaced by `enumBoxed` of it, and the values the model built functions of
+from it rebuilt (`rebuiltValue?`).  The kernel reads the result as `e`. -/
+partial def boxSymbols (e : Lean.Expr) : MetaM Lean.Expr := do
+  let sigs ← IO.mkRef ({} : Std.HashMap Name Bool)
+  let isSig (c : Name) : MetaM Bool := do
+    if let some b := (← sigs.get)[c]? then return b
+    let b ← enumSignature c
+    sigs.modify (·.insert c b)
+    return b
+  unless ← e.getUsedConstants.anyM isSig do return e
+  let values ← IO.mkRef ({} : Std.HashMap Lean.Expr Lean.Expr)
+  let holds ← IO.mkRef ({} : Std.HashMap Lean.Expr Bool)
+  let rec go (e : Lean.Expr) : MetaM Lean.Expr :=
+    Core.transform e (pre := fun
+      | sub@(.const c ls) => do
+          if ← isSig c then return .done (mkApp (mkConst ``Tamalean.Engine.enumBoxed) sub)
+          if let some r := (← values.get)[sub]? then return .done r
+          -- a value that mentions no signature of the copy stays as it is
+          let r ← match ← rebuiltValue? holds c ls with
+            | some v => do
+                let v' ← go v
+                pure (if v' == v then sub else v')
+            | none => pure sub
+          values.modify (·.insert sub r)
+          return .done r
+      | _ => return .continue)
+  go e
 
 end Tamalean.Engine.SearchCompiled

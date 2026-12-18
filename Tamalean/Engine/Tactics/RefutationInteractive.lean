@@ -482,7 +482,8 @@ private def evalBool (_e : Expr) : MetaM Bool := return false
 
 private unsafe def evalLeafPlanImpl (e : Expr) : MetaM (Except String Search.LeafPlanData) := do
   evalExpr (Except String Search.LeafPlanData)
-    (← mkAppM ``Except #[mkConst ``String, mkConst ``Search.LeafPlanData]) e
+    (← mkAppM ``Except #[mkConst ``String, mkConst ``Search.LeafPlanData])
+    (← SearchCompiled.boxSymbols e)
 
 @[implemented_by evalLeafPlanImpl]
 private def evalLeafPlan (_e : Expr) : MetaM (Except String Search.LeafPlanData) :=
@@ -2000,7 +2001,8 @@ nothing the search computes is evaluated by the kernel, and none of it enters th
 
 private unsafe def evalNodeStepImpl (e : Expr) : MetaM (Except String Search.NodeStep) := do
   evalExpr (Except String Search.NodeStep)
-    (← mkAppM ``Except #[mkConst ``String, mkConst ``Search.NodeStep]) e
+    (← mkAppM ``Except #[mkConst ``String, mkConst ``Search.NodeStep])
+    (← SearchCompiled.boxSymbols e)
 
 @[implemented_by evalNodeStepImpl]
 private def evalNodeStep (_e : Expr) : MetaM (Except String Search.NodeStep) :=
@@ -2009,21 +2011,23 @@ private def evalNodeStep (_e : Expr) : MetaM (Except String Search.NodeStep) :=
 private unsafe def evalClosingImpl (e : Expr) :
     MetaM (Except String (Option Search.LeafPlanData)) := do
   evalExpr (Except String (Option Search.LeafPlanData))
-    (← mkAppM ``Except #[mkConst ``String, ← mkAppM ``Option #[mkConst ``Search.LeafPlanData]]) e
+    (← mkAppM ``Except #[mkConst ``String, ← mkAppM ``Option #[mkConst ``Search.LeafPlanData]])
+    (← SearchCompiled.boxSymbols e)
 
 @[implemented_by evalClosingImpl]
 private def evalClosing (_e : Expr) : MetaM (Except String (Option Search.LeafPlanData)) :=
   return .error "not evaluated"
 
 private unsafe def evalOutlineImpl (e : Expr) : MetaM (Option Search.OutlineD) := do
-  evalExpr (Option Search.OutlineD) (← mkAppM ``Option #[mkConst ``Search.OutlineD]) e
+  evalExpr (Option Search.OutlineD) (← mkAppM ``Option #[mkConst ``Search.OutlineD])
+    (← SearchCompiled.boxSymbols e)
 
 @[implemented_by evalOutlineImpl]
 private def evalOutline (_e : Expr) : MetaM (Option Search.OutlineD) :=
   return none
 
-private unsafe def evalReportImpl (e : Expr) : MetaM String :=
-  evalExpr String (mkConst ``String) e
+private unsafe def evalReportImpl (e : Expr) : MetaM String := do
+  evalExpr String (mkConst ``String) (← SearchCompiled.boxSymbols e)
 
 @[implemented_by evalReportImpl]
 private def evalReport (_e : Expr) : MetaM String :=
@@ -2534,7 +2538,8 @@ private unsafe def evalCertifyTaskImpl (f : Expr) (fuel : Nat) (throughPlan : Bo
   -- the search as a function of its fuel, which the compiled code runs when it is applied, on a
   -- thread of its own: Lean counts heartbeats per thread
   let f ← evalExpr (Nat → Search.CertifyStaged)
-    (← mkArrow (mkConst ``Nat) (mkConst ``Search.CertifyStaged)) f
+    (← mkArrow (mkConst ``Nat) (mkConst ``Search.CertifyStaged))
+    (← SearchCompiled.boxSymbols f)
   BaseIO.asTask (prio := prio) (runStages (fun _ => f fuel) throughPlan)
 
 /-- **The search, with no heartbeat limit, started**: the search `f`, evaluated compiled at the
