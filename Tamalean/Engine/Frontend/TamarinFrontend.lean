@@ -98,7 +98,7 @@ Surface conventions:
     which cannot be combined with this builtin.  `·` is no Tamarin token, so the product of group
     elements cannot be read as anything Tamarin writes.  `-` is prefix only, and
     binds tighter than `*` and looser than `^`; Lean reads `--` as a comment, so a double negation
-    is written `-(-a)`.  The name of the builtin is `additiveBuiltin`, its one spelling.
+    is written `-(-a)`.
   Infix precedence follows Tamarin 1.10, tightest first: `^` > `*` (and `·`) > `⊕` > `+`/`++`, all
   left-associative (`'g'^x^y` is `('g'^x)^y`).  An infix operator without its builtin, the
   function-call spelling of a builtin's infix symbol (`exp(a, b)`), more than one
@@ -500,7 +500,7 @@ structure Tables where
   /-- the builtins named in `builtins:` lines, in order -/
   builtins : Array String := #[]
   /-- the (at most one) EQUATIONAL builtin: `diffie-hellman`, `xor`, `multiset` or
-  `diffie-hellman-additive` (`additiveBuiltin`), or a theory the model supplies
+  `diffie-hellman-additive`, or a theory the model supplies
   (`suppliedTheory`) -/
   theory : Option String := none
   /-- the theory the model supplies, where `theory` is `suppliedTheory` -/
@@ -681,14 +681,6 @@ def orderVars (bc : Std.HashSet String) (letMap : LetMap)
 
 /-! ## Code generation (returns Lean source text) -/
 
-/-- **The name of the builtin of the module of group elements over the ring of exponents**
-(`Tamalean.Metatheory.Theories.DHModule`), the one place it is spelled.  `diffie-hellman-additive` is
-Diffie–Hellman with addition in the exponent (no Tamarin builtin) and a product of group elements:
-the module of group elements over the ring of exponents, without inverses of exponents.  The
-theory's Lean names (`DHModule`) name the algebra.  A model that names it is written for
-Tamalean, and a `.spthy` file with it does not load in Tamarin. -/
-def additiveBuiltin : String := "diffie-hellman-additive"
-
 /-- **The theory a model supplies itself** (`with_theories`), as `Tables.theory` names it; no
 builtin has this name.  Generated code reads it through its `NormalizedEquationalTheory`
 instance. -/
@@ -697,7 +689,11 @@ def suppliedTheory : String := "with_theories"
 /-- The class of a theory a model supplies, as generated code names it. -/
 def suppliedClass : String := "Tamalean.Metatheory.Theories.NormalizedEquationalTheory"
 
-/-- The module's eight symbols, in the order of its `Symbols` (`Tamalean.Metatheory.Theories.DHModule`), each
+/-- **The eight symbols of `diffie-hellman-additive`**: Diffie–Hellman with addition in the
+exponent (no Tamarin builtin) and a product of group elements, the module of group elements over
+the ring of exponents, without inverses of exponents.  The theory's Lean names (`DHModule`) name
+the algebra.  A model that names it is written for Tamalean, and a `.spthy` file with it does not
+load in Tamarin.  In the order of its `Symbols` (`Tamalean.Metatheory.Theories.DHModule`), each
 with its arity: the ring of exponents (`add`, `neg`, `DH_zero`, `mult`, `one`), exponentiation
 (`exp`), the unit of group elements (`DH_neutral`) and their product (`gmult`). -/
 def moduleSymbols : List (String × Nat) :=
@@ -708,10 +704,10 @@ def moduleSymbols : List (String × Nat) :=
 are exponentiation and the product of exponents under both Diffie–Hellman builtins.  `+` is
 multiset union only: the module's addition has no infix operator, and is written `add(a, b)`. -/
 def infixInfo (k : SyntaxNodeKind) : String × String × List String :=
-  if k == ``expT then ("exp", "^", ["diffie-hellman", additiveBuiltin])
-  else if k == ``multT then ("mult", "*", ["diffie-hellman", additiveBuiltin])
+  if k == ``expT then ("exp", "^", ["diffie-hellman", "diffie-hellman-additive"])
+  else if k == ``multT then ("mult", "*", ["diffie-hellman", "diffie-hellman-additive"])
   else if k == ``xorT then ("xor", "⊕", ["xor"])
-  else if k == ``gmultT then ("gmult", "·", [additiveBuiltin])
+  else if k == ``gmultT then ("gmult", "·", ["diffie-hellman-additive"])
   else ("mun", "+", ["multiset"])
 
 /-- Under an equational builtin, its binary symbols that Tamarin writes infix are written infix
@@ -725,8 +721,8 @@ def infixOnly (theory : Option String) (f : String) : Option String :=
   | some "diffie-hellman", "mult" => some "*"
   | some "xor", "xor" => some "⊕"
   | some "multiset", "mun" => some "+"
-  | some b, "exp" => if b == additiveBuiltin then some "^" else none
-  | some b, "mult" => if b == additiveBuiltin then some "*" else none
+  | some b, "exp" => if b == "diffie-hellman-additive" then some "^" else none
+  | some b, "mult" => if b == "diffie-hellman-additive" then some "*" else none
   | _, _ => none
 
 /-- Collect every node of a given kind in a syntax tree (used to find `let` binds). -/
@@ -776,10 +772,10 @@ def rejectBuiltinInEquation (stx : Syntax) : GenM Unit := do
         builtins, which Tamarin rejects in an equation"
     -- The module's symbols: the model's equations are layered on the module, which needs them
     -- over symbols outside it (`RDisjoint`, `RTheory.withDestructors`).
-    if theory == some additiveBuiltin && (moduleSymbols.map (·.1)).contains f then
+    if theory == some "diffie-hellman-additive" && (moduleSymbols.map (·.1)).contains f then
       throwErrorAt n[0] "tamarin_theory: `{f}` in an equation: it is a symbol of `builtins: \
-        {additiveBuiltin}`, and the model's equations are layered on the module, over symbols \
-        outside it"
+        diffie-hellman-additive`, and the model's equations are layered on the module, over \
+        symbols outside it"
     if let some info := (← get).supplied then
       if info.symbolFields.any (·.toString (escape := false) == f) then
         throwErrorAt n[0] "tamarin_theory: `{f}` in an equation: it is a symbol of the theory \
@@ -858,22 +854,22 @@ partial def genTerm (letMap : LetMap) (vars : Std.HashMap String Nat)
   | ``expT | ``multT | ``xorT | ``munT | ``munT' | ``gmultT =>
       let (sym, op, need) := infixInfo stx.getKind
       unless need.contains ((← get).theory.getD "") do
-        if sym == "mun" && (← get).theory == some additiveBuiltin then
+        if sym == "mun" && (← get).theory == some "diffie-hellman-additive" then
           throwErrorAt stx[1] "tamarin_theory: infix `{op}` is multiset union and needs \
-            `builtins: multiset`; under `builtins: {additiveBuiltin}` the addition of exponents is \
-            written `add(a, b)`"
+            `builtins: multiset`; under `builtins: diffie-hellman-additive` the addition of \
+            exponents is written `add(a, b)`"
         throwErrorAt stx[1] "tamarin_theory: infix `{op}` needs `builtins: {" or ".intercalate need}`"
       return s!".func .{sym} [{← genTerm letMap vars stx[0]}, {← genTerm letMap vars stx[2]}]"
   | ``negT =>
-      unless (← get).theory == some additiveBuiltin do
-        throwErrorAt stx[0] "tamarin_theory: prefix `-` needs `builtins: {additiveBuiltin}`"
+      unless (← get).theory == some "diffie-hellman-additive" do
+        throwErrorAt stx[0] "tamarin_theory: prefix `-` needs `builtins: diffie-hellman-additive`"
       return s!".func .neg [{← genTerm letMap vars stx[1]}]"
   | ``numT =>
       let theory := (← get).theory
       unless stx[0].isNatLit? == some 1 &&
-          (theory == some "diffie-hellman" || theory == some additiveBuiltin) do
+          (theory == some "diffie-hellman" || theory == some "diffie-hellman-additive") do
         throwErrorAt stx "tamarin_theory: the only numeral is `1`, the unit `one` of \
-          `builtins: diffie-hellman` and `builtins: {additiveBuiltin}`"
+          `builtins: diffie-hellman` and `builtins: diffie-hellman-additive`"
       return ".func .one []"
   | ``parenT => genTerm letMap vars stx[1]
   | ``letT =>   -- `let x = t in body`: bind `x → t` and generate the body
@@ -1206,8 +1202,8 @@ def equationalBuiltin : String → Option (List (String × Nat) × List String)
             ["one", "DH_neutral"])
   | "xor" => some ([("xor", 2), ("zero", 0)], ["zero"])
   | "multiset" => some ([("mun", 2)], [])
-  | name => if name == additiveBuiltin then some (moduleSymbols, ["DH_zero", "one", "DH_neutral"])
-      else none
+  | "diffie-hellman-additive" => some (moduleSymbols, ["DH_zero", "one", "DH_neutral"])
+  | _ => none
 
 /-- The *union* symbols of an equational builtin: associative and commutative, with no further
 equation.  The attacker takes such a symbol's applications apart by Tamarin's `d_union`
@@ -1285,7 +1281,7 @@ def pairingEquations : List String := ["fst(<x, y>) = x", "snd(<x, y>) = y"]
 /-- The builtin names this frontend accepts, for error messages. -/
 def supportedBuiltins : String :=
   "hashing, symmetric-encryption, asymmetric-encryption, signing, revealing-signing, \
-    diffie-hellman, xor, multiset, " ++ additiveBuiltin
+    diffie-hellman, xor, multiset, diffie-hellman-additive"
 
 /-- Forget a syntax tree's source positions (for syntax parsed from generated text, whose
 positions would otherwise be read against the file being elaborated). -/
@@ -1319,7 +1315,7 @@ def builtinRTheory : Option String → String × String
   | some "multiset" =>
       ("RTheory.ofAC (AC.acSpec₁ .mun)", "AC.ofAC_composable _")
   | some b =>
-      if b == additiveBuiltin then
+      if b == "diffie-hellman-additive" then
         ("Tamalean.Metatheory.Theories.DHModule.rtheory theorySymbols",
          "Tamalean.Metatheory.Theories.DHModule.rtheory_composable theorySymbols")
       else if b == suppliedTheory then
@@ -1748,12 +1744,12 @@ error.  The model's lemmas are proved over every trace.  The info also says what
 carrier lacks for the search: tables of variants at its symbols
 (`DHModule.rtheory_variants_soundModulo` holds for the empty list). -/
 def noCriteriaWhy (registry : String) (theory : Option String) : Option String :=
-  if theory == some additiveBuiltin then
-    some s!"tamarin_theory: `{registry}` is over `{additiveBuiltin}`, for which no redundancy \
-      criteria are proved: it is declared without criteria, so `certify` refuses its lemmas, and \
-      `certify_all_traces` proves them over every trace, with the sources of the exposure \
-      analysis.  Its carrier has no tables of variants at the module's symbols: the search splits \
-      no equation at them, and compares normal forms once both sides are closed."
+  if theory == some "diffie-hellman-additive" then
+    some s!"tamarin_theory: `{registry}` is over `diffie-hellman-additive`, for which no \
+      redundancy criteria are proved: it is declared without criteria, so `certify` refuses its \
+      lemmas, and `certify_all_traces` proves them over every trace, with the sources of the \
+      exposure analysis.  Its carrier has no tables of variants at the module's symbols: the \
+      search splits no equation at them, and compares normal forms once both sides are closed."
   else if theory == some suppliedTheory then
     some s!"tamarin_theory: `{registry}` is over a theory the model supplies (`with_theories`), \
       for which no redundancy criteria are proved: it is declared without criteria, so `certify` \
@@ -2416,7 +2412,7 @@ def exposureTheory : Option String → Option (String × String)
       "Tamalean.Metatheory.AC.ofAC_layerAtomsClosed (AC.ACSpec.empty _)")
   | some "multiset" => none
   | theory =>
-      if theory == some additiveBuiltin then
+      if theory == some "diffie-hellman-additive" then
         some ("Tamalean.Metatheory.Theories.DHModule.rtheory theorySymbols",
           "Tamalean.Metatheory.Theories.DHModule.rtheory_layerAtomsClosed theorySymbols")
       else if theory == some suppliedTheory then
@@ -2667,7 +2663,7 @@ def destructorLawProofs (theory : Option String) (ground : Bool) (registry : Str
       cancel ("_root_.Tamalean.Metatheory.Theories.Xor.Swap.destructorNormal_addGround _ _ _ rfl rfl " ++
         "(by decide)\n    _ _ _ (by decide)")
   | some other, ground =>
-      if other == additiveBuiltin then
+      if other == "diffie-hellman-additive" then
         cancel (if ground then
             "Tamalean.Metatheory.Theories.DHModule.Swap.destructorNormal_addGround _ _\n" ++
               s!"    {opacityProof} (by decide) _ _ _ (by decide)"
@@ -2700,7 +2696,7 @@ def emitDestructorConstructions (registry : String) (theory : Option String) (gr
         | .error why => some why
         | .ok _ => some "no proofs")
   let cancels := theory == some "xor" || theory == some "diffie-hellman" ||
-    theory == some additiveBuiltin || theory == some suppliedTheory
+    theory == some "diffie-hellman-additive" || theory == some suppliedTheory
   let evidence := s!"{registry}NormalConstruction"
   if cancels && !(← getEnv).contains ((← getCurrNamespace) ++ evidence.toName) then
     let what := if theory == some suppliedTheory then "a theory it supplies"
@@ -2759,7 +2755,7 @@ evidence comes with them; the origin of the attacker's knowledge reads it, so it
 on its own, from the module's layer-atom law (`emitNormalConstruction`, `normalProofsOf`). -/
 def emitTextbook (registry : String) (theory : Option String) (ground : Bool) :
     CommandElabM Unit := do
-  if theory == some additiveBuiltin || theory == some suppliedTheory then
+  if theory == some "diffie-hellman-additive" || theory == some suppliedTheory then
     if let some (base, law) := exposureTheory theory then
       discard <| emitNormalConstruction registry (normalProofsOf base law ground)
   if let some why ← emitDestructorConstructions registry theory ground then
@@ -2805,7 +2801,8 @@ def emitModel (theory : Option String) (equations : Array String) (ruleNames : S
     (restricted : Bool) (builtin : String := "⟨theorySymbols⟩") : CommandElabM Unit := do
   let builtins := match theory with
     | some b =>
-        if ["diffie-hellman", "xor", "multiset", additiveBuiltin, suppliedTheory].contains b then
+        if ["diffie-hellman", "xor", "multiset", "diffie-hellman-additive", suppliedTheory].contains
+            b then
           s!"[{builtin}]"
         else "[]"
     | none => "[]"
@@ -3145,7 +3142,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
     emitCmd "def theorySymbols : Tamalean.Spec.Theories.DHGroup.Symbols \
       protocolSig.toGTermSignature := \
       ⟨.exp, .mult, .inv, .one, .DH_neutral, by decide, by decide⟩"
-  if tables.theory == some additiveBuiltin then
+  if tables.theory == some "diffie-hellman-additive" then
     emitCmd ("def theorySymbols : Tamalean.Spec.Theories.DHModule.Symbols \
       protocolSig.toGTermSignature :=\n  ⟨" ++
       ", ".intercalate (moduleSymbols.map fun (f, _) => s!".{ctorId f}") ++
