@@ -204,8 +204,9 @@ end Agree
 
 variable (P) in
 /-- **What a primitive needs**, as memberships in the table: an AC symbol's unit is kept; a
-linear merge's `g` is kept, of an arity past `i`, and its `h` is AC without a merge or a group;
-rules at the root are simple.
+linear merge's `g` is kept, of an arity past `i`, and its `h` is AC without a merge or a group; a
+ring's sum is a group and its unit kept, its symbols distinct at a ring's arities; rules at the
+root are simple.
 A merge or a root given by a general rule or a function is no primitive: it has laws of its own. -/
 def Recognized (f : TSig.FunSym) : SymbolNorm TSig → Prop
   | .kept => True
@@ -218,6 +219,8 @@ def Recognized (f : TSig.FunSym) : SymbolNorm TSig → Prop
   | .acOnly => True
   | .group i u => (i, .inverse f u) ∈ P.entries ∧ (u, .kept) ∈ P.entries
   | .inverse m u => (m, .group f u) ∈ P.entries
+  | .ring a n z o => (a, .group n z) ∈ P.entries ∧ (o, .kept) ∈ P.entries ∧
+      [a, n, z, f, o].Nodup ∧ [a, n, z, f, o].map TSig.funArity = [2, 1, 0, 2, 0]
   | .root (.rules rs) => SimpleRules P f rs
   | .root (.fn _) => False
 
@@ -232,7 +235,8 @@ theorem apply_base_congr {f : TSig.FunSym} {k : SymbolNorm TSig} (hr : Recognize
   | .ac u none, _ => rcases args with _ | ⟨_, _ | ⟨_, _ | _⟩⟩ <;> rfl
   | .ac u (some .cancel), _ => rcases args with _ | ⟨_, _ | ⟨_, _ | _⟩⟩ <;> rfl
   | .acOnly, _ => rfl
-  | .group _ _, _ | .inverse _ _, _ => rcases args with _ | ⟨_, _ | ⟨_, _ | _⟩⟩ <;> rfl
+  | .group _ _, _ | .inverse _ _, _ | .ring _ _ _ _, _ =>
+      rcases args with _ | ⟨_, _ | ⟨_, _ | _⟩⟩ <;> rfl
   | .ac u (some (.linear g n i h one)), ⟨_, hg, _, _, e, hh⟩ =>
       obtain ⟨_, hh⟩ : ∃ k', (h, k') ∈ P.entries := hh.elim (fun h => ⟨_, h⟩) fun ⟨_, h⟩ => ⟨_, h⟩
       rcases args with _ | ⟨_, _ | ⟨_, _ | _⟩⟩ <;>
@@ -308,7 +312,7 @@ theorem Laws.ofShapes (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ P.equ
     | some .cancel, hr => exact hr
   -- a linear merge's sum
   have hsum : ∀ {h e}, ((h, .ac e none) ∈ P.entries ∨ ∃ i', (h, .group i' e) ∈ P.entries) →
-      SumLaws P E h e ∧ ∀ a b, P.top h [a, b] = P.baseTop h [a, b] := by
+      SumLaws P E (Canon P.top) h e ∧ ∀ a b, P.top h [a, b] = P.baseTop h [a, b] := by
     rintro h e (hh | ⟨i', hh⟩)
     · have hl := lookup_of_mem hh
       refine ⟨sumLaws_ac hl (lookup_of_mem (hunit hh)) (hA hh), fun a b => ?_⟩
@@ -342,6 +346,8 @@ theorem Laws.ofShapes (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ P.equ
     | .ac u m, _ => exact ⟨unit_of_kept (lookup_of_mem (hunit hk)), (hA hk).unit, hac hk⟩
     | .group i u, hr => exact ⟨lookup_of_mem hr.1, lookup_of_mem hr.2, hEq _ _ hk⟩
     | .inverse m u, hr => exact lookup_of_mem hr
+    | .ring a n z o, hr =>
+        exact ⟨lookup_of_mem hr.1, lookup_of_mem hr.2.1, hr.2.2.1, hr.2.2.2, hEq _ _ hk⟩
     | .root (.rules rs), hr =>
         exact rootLaws_of_simple hr fun e he => hEq _ _ hk e (by simpa [SymbolNorm.equations])
   refine ⟨fun e => hE e, ?_, fun e he => ?_, hsym, fun e he σ hσ => ?_⟩
@@ -355,6 +361,10 @@ theorem Laws.ofShapes (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ P.equ
     | .inverse _ _, _ => cases he
     | .group i u, _ =>
         simp only [SymbolNorm.equations, SymbolNorm.groupEquations, List.mem_cons,
+          List.not_mem_nil, or_false] at he
+        rcases he with rfl | rfl <;> rfl
+    | .ring a n z o, _ =>
+        simp only [SymbolNorm.equations, SymbolNorm.ringEquations, List.mem_cons,
           List.not_mem_nil, or_false] at he
         rcases he with rfl | rfl <;> rfl
     | .ac u m, hr =>
@@ -380,7 +390,8 @@ theorem Laws.ofShapes (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ P.equ
     rcases List.mem_append.mp ((hE e).mp he) with hac' | ht
     · obtain ⟨d, hd, he⟩ := List.mem_flatMap.mp hac'
       have ho : P.isOpaque d.head = false := by
-        obtain ⟨u, m, hf⟩ | hf | ⟨i, u, hf⟩ := acDecl_entry hd <;> exact isOpaque_of_lookup hf
+        obtain ⟨u, m, hf⟩ | hf | ⟨i, u, hf⟩ | ⟨a, n, z, o, hf⟩ := acDecl_entry hd <;>
+          exact isOpaque_of_lookup hf
       simp only [AC.SpineDecl.equations, Spine.swapEq, List.cons_append, List.nil_append,
         List.mem_cons, List.not_mem_nil, or_false] at he
       rcases he with rfl | rfl <;> simp [patInTheory, patInTheoryList, ho]
@@ -398,6 +409,13 @@ theorem Laws.ofShapes (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ P.equ
             List.not_mem_nil, or_false] at he
           rcases he with rfl | rfl <;>
             simp [SymbolNorm.unitEquation, patInTheory, patInTheoryList, hf, hi, hu]
+      | .ring a n z o, hr =>
+          have ha := isOpaque_of_mem hr.1
+          have ho := isOpaque_of_mem hr.2.1
+          simp only [SymbolNorm.equations, SymbolNorm.ringEquations, List.mem_cons,
+            List.not_mem_nil, or_false] at he
+          rcases he with rfl | rfl <;>
+            simp [SymbolNorm.unitEquation, patInTheory, patInTheoryList, hf, ha, ho]
       | .ac u m, hr =>
           have hu := isOpaque_of_mem (hunit hk)
           simp only [SymbolNorm.equations, List.mem_cons] at he
@@ -432,6 +450,9 @@ theorem Laws.ofShapes (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ P.equ
         exact agree_group (top_group (lookup_of_mem hk)) (top_inverse (lookup_of_mem hr.1))
           (top_kept (lookup_of_mem hr.2) []) (topCanon_of_symbols hsym)
           (groupEquations_sub_lankford he) σ
+    | .ring a n z o, _ =>
+        obtain ⟨_, _, hR⟩ := ringOps_of_symbols hsym (lookup_of_mem hk)
+        exact agree_ring hR he σ hσ
     | .ac u m, hr =>
         have hop := lookup_of_mem hk
         have hu := top_kept (lookup_of_mem (hunit hk)) []
