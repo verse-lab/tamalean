@@ -133,7 +133,8 @@ blocks (applied as Tamarin applies them: a binding sees only the bindings before
 `Out(t)`, `Ku(t) @ #i` is `KU(t) @ #i`), and `XOR` or `⊕` for xor.  It reads Tamalean's own
 builtin `diffie-hellman-additive` as `tamarin_theory` does, with `add(…)`, `neg(…)` and
 `gmult(…)` for the sum and the inverse of exponents and the product of group elements (the
-reader has no `-` and no `·`, and `+` stays multiset union); Tamarin does not load such a file.
+reader has no `-` and no `·`, and `+` stays multiset union), and `additive-homomorphic-encryption`
+with its symbols as applications; Tamarin does not load such a file.
 The accepted items are `builtins:`, `functions:`, `equations:`, `rule` (also `rule (modulo E)`,
 as `tamarin-prover` saves a protocol rule), `lemma`, `restriction` and `axiom` (Tamarin's
 retired spelling of `restriction`, with an info message, as Tamarin warns), and

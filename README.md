@@ -60,7 +60,8 @@ rev = "main"
 ```
 
 Then `import Tamalean`, which brings the front ends, the tactics and the equational builtins
-(`diffie-hellman`, `xor`, `multiset` and `diffie-hellman-additive`). In a file of Lean's module
+(`diffie-hellman`, `xor`, `multiset`, `diffie-hellman-additive` and
+`additive-homomorphic-encryption`). In a file of Lean's module
 system (one that starts with `module`), also `meta import` it, as the files under
 `Tamalean/Examples` do: the front ends and `certify` run the model's definitions while Lean
 elaborates the file.
@@ -130,6 +131,14 @@ not load in Tamarin. No redundancy criteria are proved for it: a model over it i
 them, which the frontend says in an info, and its lemmas are stated against the textbook
 attacker, as every model's are, and proved over every trace by `certify_all_traces`
 ([LIMITATIONS.md, §7.3](LIMITATIONS.md#73-the-module-as-a-builtin)).
+
+**Additively homomorphic encryption.** Both front ends also know
+`builtins: additive-homomorphic-encryption` (no Tamarin builtin): public-key encryption
+`henc(m, hpk(k))` with decryption `hdec`, whose ciphertexts (`hadd`, `hneg`, `hzero`) and plaintexts
+(`padd`, `pneg`, `pzero`) form abelian groups, with `hadd(henc(x, k), henc(y, k)) = henc(padd(x, y), k)`.
+Its symbols are written as applications. A model over it is treated as one over
+`diffie-hellman-additive`: no redundancy criteria, lemmas over every trace by `certify_all_traces`
+([LIMITATIONS.md, §7.4](LIMITATIONS.md#74-additively-homomorphic-encryption-as-a-builtin)).
 
 **What the front ends reject.** Both front ends report an error at the place it occurs, and never
 skip a part of a model silently. They reject a lemma or restriction that is not guarded as Tamarin
@@ -475,7 +484,7 @@ The tests under `Tamalean/Test` hold many more small models, most of them `.spth
 | `Tamalean/Spec/` | the trusted specification: the definitions a user checks by hand to trust a theorem (what a protocol, the textbook attacker, a trace modulo the equations and a lemma's statement are) |
 | `Tamalean/Engine/` | everything the search, the checker and the tactics run, compiled to native code: the syntax, the normalizers, the plan checker, the search, the tactics and the front ends |
 | `Tamalean/Metatheory/` | why the engine is right: the bridges between the textbook attacker, every trace and the non-redundant traces, the soundness of the checker and of the sources, and the completeness statements |
-| `Tamalean/Metatheory/Theories/` | the certified equational theories: those of the builtins, Diffie–Hellman (`DHGroup`, on top of `DHMonoid`), xor (`Xor`) and multiset union (`Multiset`), the commutative ring of exponents (`ExpRing`: `+`, `neg`, `zero`, `*`, `one`), exponentiation over that ring (`DHRing`: `exp` and `DH_neutral` with the ring's exponents), and the module over it (`DHModule`: a product of group elements `gmult`, with `g^(x+y) = g^x · g^y`), with the ring's reading in every commutative ring (sound, and against `ZMod q` faithful for all primes, or for one prime under a coefficient and degree bound) and the module's in every module over one (sound, and against the cyclic group `ZMod q` faithful in the same two forms); the module is the builtin `diffie-hellman-additive`, and no builtin uses the ring or exponentiation over it alone |
+| `Tamalean/Metatheory/Theories/` | the certified equational theories: those of the builtins, Diffie–Hellman (`DHGroup`, on top of `DHMonoid`), xor (`Xor`) and multiset union (`Multiset`), the commutative ring of exponents (`ExpRing`: `+`, `neg`, `zero`, `*`, `one`), exponentiation over that ring (`DHRing`: `exp` and `DH_neutral` with the ring's exponents), and the module over it (`DHModule`: a product of group elements `gmult`, with `g^(x+y) = g^x · g^y`), additively homomorphic encryption (`AdditiveHomomorphicEncryption`), with the ring's reading in every commutative ring (sound, and against `ZMod q` faithful for all primes, or for one prime under a coefficient and degree bound) and the module's in every module over one (sound, and against the cyclic group `ZMod q` faithful in the same two forms); the module is the builtin `diffie-hellman-additive`, and no builtin uses the ring or exponentiation over it alone |
 | `Tamalean/Examples/` | the examples above; `Native/` holds every proof whose plan or trace compiled code checks (`tamalean.check "native"`): three on MinimalPSK, and the WireGuard example |
 | `Tamalean/Test/` | the tests, one folder per area (`Frontend`, `Spthy`, `Checker`, `Search`, `Tactics`, …) |
 | `scripts/` | the checks CI runs besides the build: every Lean file is built, the axiom check, that the trusted specification imports only Lean, Mathlib and itself, what it reaches (`SpecClosure.lean`) |
