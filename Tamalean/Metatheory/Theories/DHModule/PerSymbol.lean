@@ -92,7 +92,8 @@ def expRule (args : List (GTerm TSig)) : Option (GTerm TSig) :=
 def perSymbol : PerSymbol TSig where
   entries := [(S.add, .group S.neg S.zero none), (S.neg, .inverse S.add S.zero),
     (S.zero, .kept), (S.mult, .ring S.add S.neg S.zero S.one), (S.one, .kept),
-    (S.exp, .root (.fn (expRule S))), (S.neutral, .kept), (S.gmult, .ac S.neutral (some (.linear S.exp 2 1 S.add (some S.one))))]
+    (S.exp, .root (.fn (expRule S))), (S.neutral, .kept),
+    (S.gmult, .ac S.neutral (some (.linear S.exp 2 1 S.add (some S.one))))]
   nodup := S.distinct
 
 /-! ## The table -/
