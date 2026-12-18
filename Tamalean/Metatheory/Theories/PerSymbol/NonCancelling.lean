@@ -1,0 +1,751 @@
+module
+
+public import Tamalean.Metatheory.Theories.PerSymbol.Shapes
+public import Tamalean.Metatheory.Theories.PerSymbol.Linear
+public import Tamalean.Metatheory.Theories.NonCancelling
+public import Tamalean.Metatheory.Normalized.Constructible
+public import Tamalean.Metatheory.Theory.FreshSubtermSound
+import Tamalean.Metatheory.Theory.ACComposable
+import Tamalean.Metatheory.Theory.ACNormalizeSpec
+
+/-!
+# A theory described per symbol that cancels at most to an argument
+
+The built-in criteria over a theory whose normal forms leave its layer only as one of the
+arguments (`Theories.NonCancelling`) need two facts of the model's carrier: that law
+(`GTheory.OffLayerArgument`) and the construction laws (`GTheory.ConstructionLaws`).  Both follow
+from the theory's table, entry by entry (`NonCancelling`):
+
+* **a kept symbol**: its application is its own normal form;
+* **an associative and commutative symbol**: a sum is an application of the symbol, its unit, an
+  atom it merged, or the one atom of a summand whose other summand is the unit, which is that
+  summand (`sum_offLayer`), when the merge never cancels and merges onto the layer.  Without a
+  unit, the sum is an application of the symbol;
+* **a rule at the root**: its result is an application of a symbol of the theory or one of the
+  arguments.  So `hdec(henc(m, pk(s)), s) ⇒ m` is no such rule: decryption extracts.
+
+For the construction laws, the merges and rules keep every property closed under subterms and
+the theory's applications (`SymbolKeeps`).  The builder's primitives that are such are decided
+per entry by the kernel (`nonCancellingB`, `nonCancelling_of_check`): kept symbols, and associative
+and commutative ones without a merge, with a linear merge `f(g(…x…), g(…y…)) ⇒ g(…h(x, y)…)`
+into a kept `g` whose `h` does not cancel, or without a unit.  A group, its inverse and a ring's
+product cancel.  The check reads each entry and the entries it names, so a union of two such
+tables is decided the same way, with no proof of its own.
+-/
+
+@[expose] public section
+
+open Tamalean.Spec
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
+/-- **A carrier has the construction laws** when it never invents a fresh name and normalizes an
+application of a constructor, at its arity, to normal constructible terms to a constructible
+term. -/
+theorem GTheory.ConstructionLaws.of_constructors {T : GTheory Sig}
+    (hfresh : NormFreshSubterm T.normTerm)
+    (hcons : ∀ f, Sig.isDestructor f = false → ∀ args : List Sig.GTerm,
+      args.length = Sig.funArity f → (∀ a ∈ args, T.normTerm a = a ∧ a.Constructible) →
+        (T.normTerm (.func f args)).Constructible) :
+    T.ConstructionLaws where
+  constructible t := by
+    induction t using GTerm.inductionOn with
+    | fresh n => intro hco hwf; rw [T.atomsFixed.1]; exact ⟨hco, hwf⟩
+    | const c => intro hco hwf; rw [T.atomsFixed.2]; exact ⟨hco, hwf⟩
+    | func f args ih =>
+        intro hco hwf
+        rw [GTerm.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at hco
+        rw [GTerm.wellFormed_func, Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at hwf
+        have hf : Sig.isDestructor f = false := by simpa using hco.1
+        have hcongr : T.normTerm (.func f args) = T.normTerm (.func f (args.map T.normTerm)) :=
+          T.normFunc_congr f _ _ (by
+            rw [List.map_map]
+            exact List.map_congr_left fun a _ => (T.normTerm_idempotent a).symm)
+        rw [hcongr]
+        refine hcons f hf _ (by simpa using hwf.1) fun b hb => ?_
+        obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hb
+        exact ⟨T.normTerm_idempotent a, ih a ha (hco.2 a ha) (hwf.2 a ha)⟩
+  freshFree _ _ hff := GTheory.freshFree_normTerm hfresh hff
+
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory.Theories.PerSymbol
+
+open Tamalean.Engine Tamalean.Metatheory
+open Tamalean.Engine.Normalization Tamalean.Metatheory.Normalization
+open Tamalean.Engine.Sorted Tamalean.Metatheory.Sorted
+open Tamalean.Engine.Theories.Xor (xflat encode)
+
+variable {TSig : GTermSignature}
+
+/-- `t` is an application of a symbol of `inT`. -/
+def headIn (inT : TSig.FunSym → Bool) : GTerm TSig → Bool
+  | .func f _ => inT f
+  | _ => false
+
+/-! ## What an entry satisfies -/
+
+section Entries
+
+variable (P : PerSymbol TSig)
+
+/-- **An entry cancels at most to an argument**: a merge never cancels and merges into an
+application of a symbol of the theory; a rule at the root yields one, or one of the arguments. -/
+def SymbolNonCancelling (f : TSig.FunSym) : SymbolNorm TSig → Prop
+  | .kept => True
+  | .ac u m => ∀ g g', CanonAtom P.top f u g → CanonAtom P.top f u g' →
+      Mergeable (acMerge P u m) g g' →
+      ∃ h, (acMerge P u m).combine g g' = some h ∧ headIn (layer P) h = true
+  | .acOnly => True
+  | .root r => ∀ args t, (∀ a ∈ args, Canon P.top a) → r.rewrite f args = some t →
+      headIn (layer P) t = true ∨ t ∈ args
+  | .group _ _ _ | .inverse _ _ | .ring _ _ _ _ => False
+
+/-- **A property closed under subterms and under the applications of the theory's symbols at
+their arities.** -/
+structure Closed (Q : GTerm TSig → Prop) : Prop where
+  sub : ∀ {u t : GTerm TSig}, u.IsSubterm t → Q t → Q u
+  app : ∀ f, P.isOpaque f = false → ∀ args : List (GTerm TSig), args.length = TSig.funArity f →
+    (∀ a ∈ args, Q a) → Q (.func f args)
+
+variable {P} in
+/-- A closed property holds of a binary symbol's application to two terms with it. -/
+theorem Closed.app₂ {Q : GTerm TSig → Prop} (hQ : Closed P Q) {f : TSig.FunSym}
+    (hf : P.isOpaque f = false) (h2 : TSig.funArity f = 2) (x y : GTerm TSig) (hx : Q x)
+    (hy : Q y) : Q (.func f [x, y]) :=
+  hQ.app f hf [x, y] (by simp [h2]) fun z hz => by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hz
+    rcases hz with rfl | rfl
+    · exact hx
+    · exact hy
+
+/-- **An entry keeps every closed property**: an associative and commutative symbol is binary,
+with a constant for its unit, and what a merge or a rule yields from terms with the property has
+it. -/
+def SymbolKeeps (f : TSig.FunSym) : SymbolNorm TSig → Prop
+  | .kept => True
+  | .ac u m => TSig.funArity f = 2 ∧ TSig.funArity u = 0 ∧
+      ∀ Q, Closed P Q → ∀ g g' h, Q g → Q g' → Mergeable (acMerge P u m) g g' →
+        (acMerge P u m).combine g g' = some h → Q h
+  | .acOnly => TSig.funArity f = 2
+  | .root r => ∀ Q, Closed P Q → ∀ args t, (∀ a ∈ args, Q a) → r.rewrite f args = some t → Q t
+  | .group _ _ _ | .inverse _ _ | .ring _ _ _ _ => False
+
+/-- **What a table that cancels at most to an argument satisfies**, entry by entry. -/
+structure NonCancelling : Prop where
+  symbols : ∀ f k, P.lookup f = some k → SymbolNonCancelling P f k
+  keeps : ∀ f k, P.lookup f = some k → SymbolKeeps P f k
+
+/-- `g` is a kept symbol of the table. -/
+def keptAt (g : TSig.FunSym) : Bool :=
+  match P.lookup g with
+  | some .kept => true
+  | _ => false
+
+variable {P} in
+theorem lookup_of_keptAt {g : TSig.FunSym} (h : keptAt P g = true) : P.lookup g = some .kept := by
+  unfold keptAt at h
+  split at h
+  · assumption
+  · cases h
+
+/-- **The primitives that cancel at most to an argument**, decided per entry: a kept symbol; an
+associative and commutative symbol, binary with a constant unit, without a merge or with a linear
+merge `f(g(…x…), g(…y…)) ⇒ g(…h(x, y)…)` whose `g` is kept (so no rule of `g` reaches the unit)
+and has no `g(t, one) = t`, and whose `h` is associative and commutative without a merge (so it
+does not cancel); an associative and commutative symbol without a unit.  A group, its inverse
+and a ring's product cancel, and a rule at the root is decided by its own proof. -/
+def entryOkB (f : TSig.FunSym) : SymbolNorm TSig → Bool
+  | .kept => true
+  | .ac u none => decide (TSig.funArity f = 2) && decide (TSig.funArity u = 0)
+  | .ac u (some (.linear g n i h none)) =>
+      decide (TSig.funArity f = 2) && decide (TSig.funArity u = 0) &&
+        keptAt P g && decide (TSig.funArity g = n) && decide (i < n) &&
+        match P.lookup h with
+        | some (.ac u' none) => decide (TSig.funArity h = 2) && decide (TSig.funArity u' = 0)
+        | _ => false
+  | .acOnly => decide (TSig.funArity f = 2)
+  | _ => false
+
+/-- Every entry is such a primitive: decided by the kernel per theory. -/
+def nonCancellingB : Bool := P.entries.all fun e => entryOkB P e.1 e.2
+
+/-! ## The check composes -/
+
+variable {P} in
+/-- **The check reads an entry and the entries it names**: an entry it accepts in a table it
+accepts in every table with more entries. -/
+theorem entryOkB_mono {Q : PerSymbol TSig} (hsub : ∀ e ∈ P.entries, e ∈ Q.entries)
+    {f : TSig.FunSym} {k : SymbolNorm TSig} (h : entryOkB P f k = true) : entryOkB Q f k = true := by
+  have hl : ∀ {g k'}, P.lookup g = some k' → Q.lookup g = some k' := fun hg =>
+    lookup_of_mem (hsub _ (mem_of_lookup hg))
+  cases k with
+  | kept => rfl
+  | acOnly => simpa [entryOkB] using h
+  | root r => simp [entryOkB] at h
+  | ac u m =>
+      rcases m with _ | (⟨g, n, i, hh, _ | o⟩ | _ | R | M)
+      · simpa [entryOkB] using h
+      · simp only [entryOkB, Bool.and_eq_true] at h ⊢
+        obtain ⟨⟨⟨⟨hfu, hg⟩, hgn⟩, hin⟩, hm⟩ := h
+        refine ⟨⟨⟨⟨hfu, ?_⟩, hgn⟩, hin⟩, ?_⟩
+        · unfold keptAt
+          rw [hl (lookup_of_keptAt hg)]
+        · split at hm
+          · next u' hhl => rw [hl hhl]; exact hm
+          · cases hm
+      · simp [entryOkB] at h
+      · simp [entryOkB] at h
+      · simp [entryOkB] at h
+      · simp [entryOkB] at h
+  | group _ _ _ | inverse _ _ | ring _ _ _ _ => simp [entryOkB] at h
+
+/-- **Two tables the check accepts make one it accepts**: a table whose entries are theirs, as
+the union of two theories with disjoint symbols has. -/
+theorem nonCancellingB_append {P₁ P₂ Q : PerSymbol TSig}
+    (hQ : Q.entries = P₁.entries ++ P₂.entries) (h₁ : nonCancellingB P₁ = true)
+    (h₂ : nonCancellingB P₂ = true) : nonCancellingB Q = true := by
+  refine List.all_eq_true.mpr fun e he => ?_
+  rw [hQ] at he
+  rcases List.mem_append.mp he with he | he
+  · exact entryOkB_mono (fun e' he' => hQ ▸ List.mem_append_left _ he')
+      (List.all_eq_true.mp h₁ e he)
+  · exact entryOkB_mono (fun e' he' => hQ ▸ List.mem_append_right _ he')
+      (List.all_eq_true.mp h₂ e he)
+
+end Entries
+
+/-! ## A sum leaves the layer only as a summand -/
+
+section Sum
+
+variable {M : Merge TSig} {E : Equations TSig} {op u : TSig.FunSym} {inT : TSig.FunSym → Bool}
+
+/-- An encoding with two atoms or more is an application of the symbol. -/
+theorem headIn_encode (hop : inT op = true) (hu : inT u = true) :
+    ∀ l : List (GTerm TSig), headIn inT (encode op u l) = false → ∃ x, l = [x] := by
+  intro l h
+  rcases l with _ | ⟨x, _ | ⟨y, ys⟩⟩
+  · simp [encode, Tamalean.Engine.Theories.Xor.zeroT, headIn, hu] at h
+  · exact ⟨x, rfl⟩
+  · exfalso
+    have : ∀ (zs : List (GTerm TSig)) (b : GTerm TSig), headIn inT b = true →
+        headIn inT (Spine.rebuild op b zs) = true := by
+      intro zs
+      induction zs with
+      | nil => intro b hb; exact hb
+      | cons z zs ih =>
+          intro b _
+          exact ih _ (by simp [headIn, hop])
+    have h' := this ys (.func op [x, y]) (by simp [headIn, hop])
+    have he : encode op u (x :: y :: ys) = Spine.rebuild op (.func op [x, y]) ys := rfl
+    rw [he, h'] at h
+    cases h
+
+/-- **Inserting atoms whose merges never cancel and stay on the layer**: when every atom of the
+result is off the layer, nothing merged, and the result has an atom for each one inserted. -/
+theorem length_foldr_ins {P : GTerm TSig → Prop} (hnc : ∀ g g', P g → P g' → Mergeable M g g' →
+      ∃ h, M.combine g g' = some h ∧ headIn inT h = true)
+    (hP : ∀ g g' h, P g → P g' → Mergeable M g g' → M.combine g g' = some h → P h)
+    {R : List (GTerm TSig)} (hR : ∀ v ∈ R, P v) :
+    ∀ {L : List (GTerm TSig)}, (∀ v ∈ L, P v) →
+      (∀ v ∈ L.foldr M.ins R, headIn inT v = false) →
+        (L.foldr M.ins R).length = R.length + L.length
+  | [], _, _ => rfl
+  | b :: L, hL, hoff => by
+      rw [List.foldr_cons] at hoff ⊢
+      have hR' := forall_foldr_ins (P := P) hP hR (L := L) fun w hw => hL w (by simp [hw])
+      rcases ins_cases (M := M) b (L.foldr M.ins R) with ⟨l₁, g, l₂, hRe, -, hm, hi⟩ | ⟨-, hi⟩
+      · exfalso
+        obtain ⟨h, hc, hh⟩ := hnc g b (hR' g (by rw [hRe]; simp)) (hL b (by simp)) hm
+        have := hoff h (by rw [hi, hc]; simp)
+        rw [hh] at this
+        cases this
+      · rw [hi] at hoff ⊢
+        have ih := length_foldr_ins hnc hP hR (L := L) (fun w hw => hL w (by simp [hw]))
+          (fun v hv => hoff v (List.mem_append_left _ hv))
+        simp [ih, Nat.add_assoc]
+
+variable {nm : NormConstructor TSig}
+
+/-- **A sum off the layer is a summand**, for a merge that never cancels and merges into the
+layer, and a unit on the layer. -/
+theorem sum_offLayer (hop' : ∀ a b, nm op [a, b] = M.sum op u a b)
+    (hM : MergeLaws M E op u inT (CanonAtom nm op u))
+    (hnc : ∀ g g', CanonAtom nm op u g → CanonAtom nm op u g' → Mergeable M g g' →
+      ∃ h, M.combine g g' = some h ∧ headIn inT h = true)
+    (hop : inT op = true) (hu : inT u = true)
+    {a b : GTerm TSig} (ha : Canon nm a) (hb : Canon nm b)
+    (h : headIn inT (M.sum op u a b) = false) : M.sum op u a b = a ∨ M.sum op u a b = b := by
+  obtain ⟨x, hx⟩ := headIn_encode hop hu
+    (insertAll ((xflat op u a ++ xflat op u b).foldr M.ins []) []) h
+  have hperm := perm_insertAll_nil ((xflat op u a ++ xflat op u b).foldr M.ins [])
+  rw [hx] at hperm
+  have hL : (xflat op u a ++ xflat op u b).foldr M.ins [] = [x] :=
+    List.perm_singleton.mp hperm.symm
+  have hsum : M.sum op u a b = x := by
+    change encode op u (insertAll _ []) = x
+    rw [hx]; rfl
+  have hxoff : headIn inT x = false := by rw [← hsum]; exact h
+  have hall := canon_xflat_pair hop' hM ha hb
+  have hlen := length_foldr_ins (P := CanonAtom nm op u) (inT := inT) hnc
+    (fun g f _ hg hf hm hc => hM.closed g f _ hg hf hm hc) (R := []) (by simp) hall
+    (by rw [hL]; simpa using hxoff)
+  rw [hL] at hlen
+  have hl : (xflat op u a).length + (xflat op u b).length = 1 := by
+    simp only [List.length_singleton, List.length_nil, List.length_append, Nat.zero_add] at hlen
+    omega
+  cases hea : xflat op u a with
+  | nil =>
+      rw [hea] at hl hL
+      obtain ⟨y, hy⟩ := List.length_eq_one_iff.mp (by simpa using hl)
+      rw [hy] at hL
+      have hyx : y = x := by simpa [Merge.ins] using hL
+      right
+      rw [hsum, ← encode_xflat hop' hM b hb, hy, hyx]
+      rfl
+  | cons y ys =>
+      rw [hea] at hl hL
+      have hys : ys = [] :=
+        List.eq_nil_of_length_eq_zero (by simp only [List.length_cons] at hl; omega)
+      have hb0 : xflat op u b = [] :=
+        List.eq_nil_of_length_eq_zero (by simp only [List.length_cons] at hl; omega)
+      rw [hys, hb0] at hL
+      have hyx : y = x := by simpa [Merge.ins] using hL
+      left
+      rw [hsum, ← encode_xflat hop' hM a ha, hea, hys, hyx]
+      rfl
+
+end Sum
+
+/-! ## Closed properties -/
+
+section ClosedProperties
+
+variable {Q : GTerm TSig → Prop}
+
+/-- A comb of terms with a closed property has it. -/
+theorem rebuild_closed {op : TSig.FunSym} (hop : ∀ a b, Q a → Q b → Q (.func op [a, b])) :
+    ∀ (zs : List (GTerm TSig)) (b : GTerm TSig), Q b → (∀ z ∈ zs, Q z) →
+      Q (Spine.rebuild op b zs)
+  | [], _, hb, _ => hb
+  | z :: zs, b, hb, hz =>
+      rebuild_closed hop zs (.func op [b, z]) (hop b z hb (hz z (by simp)))
+        fun w hw => hz w (by simp [hw])
+
+theorem encode_closed {op u : TSig.FunSym}
+    (hu : Q (.func u [])) (hop : ∀ a b, Q a → Q b → Q (.func op [a, b])) :
+    ∀ L : List (GTerm TSig), (∀ c ∈ L, Q c) → Q (encode op u L)
+  | [], _ => hu
+  | c :: cs, hL =>
+      rebuild_closed hop cs c (hL c (by simp)) fun w hw => hL w (by simp [hw])
+
+/-- **A sum keeps a closed property** that its merges keep. -/
+theorem sum_closed {M : Merge TSig} {op u : TSig.FunSym}
+    (hsub : ∀ {v t : GTerm TSig}, v.IsSubterm t → Q t → Q v)
+    (hu : Q (.func u [])) (hop : ∀ a b, Q a → Q b → Q (.func op [a, b]))
+    (hmerge : ∀ g g' h, Q g → Q g' → Mergeable M g g' → M.combine g g' = some h → Q h)
+    {a b : GTerm TSig} (ha : Q a) (hb : Q b) : Q (M.sum op u a b) := by
+  show Q (encode op u (insertAll ((xflat op u a ++ xflat op u b).foldr M.ins []) []))
+  refine encode_closed hu hop _ fun v hv => ?_
+  rcases mem_insertAll.mp hv with hv | hv
+  · exact forall_foldr_ins (P := Q) hmerge (R := []) (by simp)
+      (L := xflat op u a ++ xflat op u b) (fun w hw => (List.mem_append.mp hw).elim
+        (fun hw => hsub (ACU.isSubterm_of_mem_xflat hw) ha)
+        (fun hw => hsub (ACU.isSubterm_of_mem_xflat hw) hb)) v hv
+  · simp at hv
+
+theorem headIn_rebuild {inT : TSig.FunSym → Bool} {op : TSig.FunSym} (hop : inT op = true) :
+    ∀ (zs : List (GTerm TSig)) (b : GTerm TSig), headIn inT b = true →
+      headIn inT (Spine.rebuild op b zs) = true
+  | [], _, hb => hb
+  | z :: zs, b, _ => headIn_rebuild hop zs (.func op [b, z]) (by simp [headIn, hop])
+
+end ClosedProperties
+
+/-! ## The primitives that cancel at most to an argument -/
+
+section Check
+
+variable {P : PerSymbol TSig} {E rules : Equations TSig} (h : Laws P E rules)
+include h
+
+/-- A sum without a merge keeps a closed property. -/
+theorem mulN_closed {Q : GTerm TSig → Prop} (hQ : Closed P Q) {op u : TSig.FunSym}
+    (hop : P.lookup op = some (.ac u none)) (h2 : TSig.funArity op = 2)
+    (h0 : TSig.funArity u = 0) {a b : GTerm TSig} (ha : Q a) (hb : Q b) :
+    Q (Tamalean.Engine.Theories.DHMonoid.mulN op u a b) := by
+  rw [mulN_eq_sum]
+  have huo : P.isOpaque u = false := by
+    simpa [layer] using (h.symbols op _ hop).1.2
+  exact sum_closed hQ.sub (hQ.app u huo [] (by simp [h0]) (by simp))
+    (hQ.app₂ (isOpaque_of_lookup hop) h2)
+    (fun g g' _ _ _ hm => absurd hm (not_mergeable_noKeys g g')) ha hb
+
+/-- **The primitives the kernel's check accepts cancel at most to an argument.** -/
+theorem nonCancelling_of_check (hc : nonCancellingB P = true) : NonCancelling P := by
+  have hok : ∀ f k, P.lookup f = some k → entryOkB P f k = true := fun f k hk =>
+    List.all_eq_true.mp hc (f, k) (mem_of_lookup hk)
+  refine ⟨fun f k hk => ?_, fun f k hk => ?_⟩
+  · have e := hok f k hk
+    cases k with
+    | kept => trivial
+    | acOnly => trivial
+    | root r => simp [entryOkB] at e
+    | ac u m =>
+        rcases m with _ | (⟨g, n, i, hh, _ | o⟩ | _ | R | M)
+        · exact fun a b _ _ hm => absurd hm (not_mergeable_noKeys a b)
+        · simp only [entryOkB, Bool.and_eq_true, decide_eq_true_eq] at e
+          obtain ⟨⟨⟨⟨-, hg⟩, -⟩, -⟩, hm⟩ := e
+          replace hg := lookup_of_keptAt hg
+          split at hm
+          · next u' hhl =>
+              intro a b _ _ hab
+              change Mergeable (Merge.linear P.baseTop u g n i hh none) a b at hab
+              obtain ⟨k, va, vb, ha, hb⟩ := linear_mergeable.mp hab
+              refine ⟨_, (linear_combine ha hb).trans (linBuild_some.mpr ⟨rfl, ?_⟩), ?_⟩
+              · rw [baseTop_of_lookup hg]
+                intro he
+                injection he with _ hargs
+                exact argPut_ne_nil hargs
+              · rw [baseTop_of_lookup hg]
+                simp [SymbolNorm.withoutMerge, SymbolNorm.apply, headIn, layer_of_lookup hg]
+          · cases hm
+        · simp [entryOkB] at e
+        · simp [entryOkB] at e
+        · simp [entryOkB] at e
+        · simp [entryOkB] at e
+    | group _ _ _ | inverse _ _ | ring _ _ _ _ => simp [entryOkB] at e
+  · have e := hok f k hk
+    cases k with
+    | kept => trivial
+    | acOnly => show TSig.funArity f = 2; simpa [entryOkB] using e
+    | root r => simp [entryOkB] at e
+    | ac u m =>
+        rcases m with _ | (⟨g, n, i, hh, _ | o⟩ | _ | R | M)
+        · simp only [entryOkB, Bool.and_eq_true, decide_eq_true_eq] at e
+          exact ⟨e.1, e.2, fun _ _ g g' _ _ _ hm => absurd hm (not_mergeable_noKeys g g')⟩
+        · simp only [entryOkB, Bool.and_eq_true, decide_eq_true_eq] at e
+          obtain ⟨⟨⟨⟨⟨hf2, hu0⟩, hg⟩, hgn⟩, hin⟩, hm⟩ := e
+          replace hg := lookup_of_keptAt hg
+          split at hm
+          · next u' hhl =>
+              simp only [Bool.and_eq_true, decide_eq_true_eq] at hm
+              refine ⟨hf2, hu0, fun Q hQ a b r ha hb hab hc => ?_⟩
+              change Mergeable (Merge.linear P.baseTop u g n i hh none) a b at hab
+              obtain ⟨k, va, vb, hsa, hsb⟩ := linear_mergeable.mp hab
+              change (Merge.linear P.baseTop u g n i hh none).combine a b = some r at hc
+              rw [linear_combine hsa hsb] at hc
+              obtain ⟨rfl, -⟩ := linBuild_some.mp hc
+              rcases linSplit_cases hsa with ⟨rfl, hka⟩ | ⟨-, -, o, ho, -⟩
+              · rcases linSplit_cases hsb with ⟨rfl, -⟩ | ⟨-, -, o, ho, -⟩
+                · have hsubA : ∀ w ∈ argPut i va k, Q w := fun w hw =>
+                    hQ.sub (.func hw (.refl _)) ha
+                  have hsubB : ∀ w ∈ argPut i vb k, Q w := fun w hw =>
+                    hQ.sub (.func hw (.refl _)) hb
+                  rw [baseTop_of_lookup hg, baseTop_of_lookup hhl]
+                  refine hQ.app g (isOpaque_of_lookup hg) _ ?_ fun w hw => ?_
+                  · rw [hgn, ← hka]
+                    exact (argPut_of_argSplit (argSplit_argPut _ (by omega))).2.symm
+                  · rcases mem_argPut.mp hw with rfl | hw
+                    · exact mulN_closed h hQ hhl hm.1 hm.2
+                        (hsubA _ (mem_argPut.mpr (.inl rfl))) (hsubB _ (mem_argPut.mpr (.inl rfl)))
+                    · exact hsubA _ (mem_argPut.mpr (.inr hw))
+                · cases ho
+              · cases ho
+          · cases hm
+        · simp [entryOkB] at e
+        · simp [entryOkB] at e
+        · simp [entryOkB] at e
+        · simp [entryOkB] at e
+    | group _ _ _ | inverse _ _ | ring _ _ _ _ => simp [entryOkB] at e
+
+end Check
+
+theorem acSpec₁_declFor (f : TSig.FunSym) : (AC.acSpec₁ f).declFor f = some ⟨f⟩ := by
+  rw [AC.declFor_acSpec₁]; simp
+
+/-! ## The table's normalizing constructor -/
+
+section Top
+
+variable {P : PerSymbol TSig} {E rules : Equations TSig} (h : Laws P E rules)
+  (hn : NonCancelling P)
+include h hn
+
+/-- **The table's normalizing constructor leaves the layer only as an argument.** -/
+theorem top_offLayer {f : TSig.FunSym} (hf : layer P f = true) {args : List (GTerm TSig)}
+    (hargs : ∀ a ∈ args, Canon P.top a) (hoff : headIn (layer P) (P.top f args) = false) :
+    P.top f args ∈ args := by
+  obtain ⟨k, hk⟩ := lookup_of_layer hf
+  have hsym := hn.symbols f k hk
+  cases k with
+  | kept => rw [top_kept hk] at hoff; simp [headIn, hf] at hoff
+  | root r =>
+      rw [top_root hk] at hoff ⊢
+      cases hr : r.rewrite f args with
+      | none => rw [hr] at hoff; simp [headIn, hf] at hoff
+      | some t =>
+          rw [hr] at hoff
+          simp only [Option.getD_some] at hoff ⊢
+          rcases hsym args t hargs hr with ht | ht
+          · rw [ht] at hoff; cases hoff
+          · exact ht
+  | ac u m =>
+      rcases args with _ | ⟨a, _ | ⟨b, _ | ⟨c, rest⟩⟩⟩
+      · rw [top_ac_of_length hk (by simp)] at hoff; simp [headIn, hf] at hoff
+      · rw [top_ac_of_length hk (by simp)] at hoff; simp [headIn, hf] at hoff
+      · rw [top_ac hk] at hoff ⊢
+        rcases sum_offLayer (ac_top h hk) (ac_merge h hk) hsym hf
+            (h.symbols f _ hk).1.2 (hargs a (by simp)) (hargs b (by simp)) hoff with he | he
+        · rw [he]; simp
+        · rw [he]; simp
+      · rw [top_ac_of_length hk (by simp)] at hoff; simp [headIn, hf] at hoff
+  | group _ _ _ | inverse _ _ | ring _ _ _ _ => exact hsym.elim
+  | acOnly =>
+      exfalso
+      rw [top_acOnly hk] at hoff
+      rcases args with _ | ⟨a, _ | ⟨b, _ | ⟨c, rest⟩⟩⟩
+      · rw [AC.acTop_len _ _ _ (by simp)] at hoff; simp [headIn, hf] at hoff
+      · rw [AC.acTop_len _ _ _ (by simp)] at hoff; simp [headIn, hf] at hoff
+      · obtain ⟨c, x, cs, -, he⟩ :=
+          AC.acTop_ac (f := f) (d := ⟨f⟩) (AC.acSpec₁ f) (acSpec₁_declFor f) a b
+        have hr : Spine.rebuild f c (x :: cs) = Spine.rebuild f (.func f [c, x]) cs := rfl
+        rw [he, hr, headIn_rebuild hf cs _ (by simp [headIn, hf])] at hoff
+        cases hoff
+      · rw [AC.acTop_len _ _ _ (by simp)] at hoff; simp [headIn, hf] at hoff
+
+/-- **The table's normalizing constructor keeps every closed property**, from an application with
+it. -/
+theorem top_closed {Q : GTerm TSig → Prop} (hQ : Closed P Q) (f : TSig.FunSym)
+    (args : List (GTerm TSig)) (hargs : ∀ a ∈ args, Q a) (hdef : Q (.func f args)) :
+    Q (P.top f args) := by
+  cases hk : P.lookup f with
+  | none => rw [top_of_isOpaque (isOpaque_iff.mpr hk)]; exact hdef
+  | some k =>
+      have hkeep := hn.keeps f k hk
+      have hfo : P.isOpaque f = false := isOpaque_of_lookup hk
+      cases k with
+      | kept => rw [top_kept hk]; exact hdef
+      | group _ _ _ | inverse _ _ | ring _ _ _ _ => exact hkeep.elim
+      | root r =>
+          rw [top_root hk]
+          cases hr : r.rewrite f args with
+          | none => exact hdef
+          | some t => exact hkeep Q hQ args t hargs hr
+      | ac u m =>
+          obtain ⟨hf2, hu0, hmerge⟩ := hkeep
+          have happ := hQ.app₂ hfo hf2
+          have huo : P.isOpaque u = false := by simpa [layer] using (h.symbols f _ hk).1.2
+          rcases args with _ | ⟨a, _ | ⟨b, _ | ⟨c, rest⟩⟩⟩
+          · rw [top_ac_of_length hk (by simp)]; exact hdef
+          · rw [top_ac_of_length hk (by simp)]; exact hdef
+          · rw [top_ac hk]
+            exact sum_closed hQ.sub (hQ.app u huo [] (by simp [hu0]) (by simp)) happ
+              (hmerge Q hQ) (hargs a (by simp)) (hargs b (by simp))
+          · rw [top_ac_of_length hk (by simp)]; exact hdef
+      | acOnly =>
+          have happ := hQ.app₂ hfo hkeep
+          rw [top_acOnly hk]
+          rcases args with _ | ⟨a, _ | ⟨b, _ | ⟨c, rest⟩⟩⟩
+          · rw [AC.acTop_len _ _ _ (by simp)]; exact hdef
+          · rw [AC.acTop_len _ _ _ (by simp)]; exact hdef
+          · obtain ⟨c, x, cs, hm, he⟩ :=
+              AC.acTop_ac (f := f) (d := ⟨f⟩) (AC.acSpec₁ f) (acSpec₁_declFor f) a b
+            have hel : ∀ e ∈ c :: x :: cs, Q e := by
+              intro e he'
+              rw [← hm] at he'
+              rcases mem_insertAll.mp he' with he' | he'
+              · rcases List.mem_append.mp he' with he' | he'
+                · exact hQ.sub (AC.bag_subterm f a e he') (hargs a (by simp))
+                · exact hQ.sub (AC.bag_subterm f b e he') (hargs b (by simp))
+              · simp at he'
+            rw [he]
+            exact rebuild_closed happ (x :: cs) c (hel c (by simp))
+              fun w hw => hel w (by simp [hw])
+          · rw [AC.acTop_len _ _ _ (by simp)]; exact hdef
+
+end Top
+
+/-! ## The carrier of a model -/
+
+section Model
+
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+  {P : PerSymbol Sig.toGTermSignature} {E rules : Equations Sig.toGTermSignature}
+  (h : Laws P E rules) (D : DestructorRules Sig.toGTermSignature)
+  (hc : (rtheory P E rules h).Composable) (hd : D.DisjointFrom (rtheory P E rules h))
+
+include hd in
+/-- At a symbol of the theory the layer of a model's equations is the table's normalizing
+constructor. -/
+theorem destrTop_layer {f : Sig.FunSym} (hf : P.isOpaque f = false) (args : List Sig.GTerm) :
+    destrTop (rtheory P E rules h) D f args = P.top f args := by
+  have hnone : D.ruleFor f = none := by
+    cases hr : D.ruleFor f with
+    | none => rfl
+    | some r =>
+        obtain ⟨hrm, rfl⟩ := D.ruleFor_some hr
+        have := hd.head_opaque r hrm
+        change P.isOpaque r.head = true at this
+        rw [hf] at this
+        cases this
+  exact destrTop_of_none _ D hnone args
+
+/-- An argument normal in the model's carrier is canonical for the table. -/
+theorem canon_of_normal {a : Sig.GTerm}
+    (ha : (GTheory.ofRTheory (RTheory.withDestructors (rtheory P E rules h) D hc hd)).normTerm a
+      = a) : Canon P.top a := by
+  have hcan := canon_norm (destrTop_topCanon (rtheory P E rules h) D hc hd) a
+  have : norm (destrTop (rtheory P E rules h) D) a = a := ha
+  rw [this] at hcan
+  exact canon_c_to_r (rtheory P E rules h) D hd hcan
+
+/-- **The carrier of a model over the theory leaves the layer only as an argument**, with any
+layer of equations on it. -/
+theorem offLayerArgument_withDestructors (hn : NonCancelling P) :
+    (GTheory.ofRTheory (RTheory.withDestructors (rtheory P E rules h) D hc hd)).OffLayerArgument
+      (RTheory.theorySymbol (rtheory P E rules h)) := by
+  intro f hf args hargs hoff
+  have hf' : P.isOpaque f = false := by
+    simpa [RTheory.theorySymbol, rtheory] using hf
+  have hmap : args.map (norm (destrTop (rtheory P E rules h) D)) = args :=
+    (List.map_congr_left hargs).trans (List.map_id _)
+  have heq : (GTheory.ofRTheory (RTheory.withDestructors (rtheory P E rules h) D hc hd)).normTerm
+      (.func f args) = P.top f args := by
+    change norm (destrTop (rtheory P E rules h) D) (.func f args) = _
+    rw [norm_func, hmap, destrTop_layer h D hd hf' args]
+  have hlayer : ∀ t : Sig.GTerm, onLayer (RTheory.theorySymbol (rtheory P E rules h)) t =
+      headIn (layer P) t := by
+    intro t; cases t <;> rfl
+  rw [heq] at hoff ⊢
+  exact top_offLayer h hn (by simpa [layer] using hf')
+    (fun a ha => canon_of_normal h D hc hd (hargs a ha)) (by rw [← hlayer]; exact hoff)
+
+/-- **The carrier of a model over the theory has the construction laws**, with any layer of
+equations whose right-hand sides at constructors' heads are public constants or nullary
+constructors, when the theory's symbols are constructors. -/
+theorem constructionLaws_withDestructors (hn : NonCancelling P)
+    (hconsT : ∀ g, P.isOpaque g = false → Sig.isDestructor g = false)
+    (hrhs : D.rhsConstructorB = true) :
+    (GTheory.ofRTheory (RTheory.withDestructors (rtheory P E rules h) D hc hd)).ConstructionLaws := by
+  refine .of_constructors (withDestructors_theory_normFreshSubterm _ D hc hd)
+    fun f hf args hlen hargs => ?_
+  have hmap : args.map (norm (destrTop (rtheory P E rules h) D)) = args :=
+    (List.map_congr_left fun a ha => (hargs a ha).1).trans (List.map_id _)
+  change (norm (destrTop (rtheory P E rules h) D) (.func f args)).Constructible
+  rw [norm_func, hmap]
+  have hdef : (GTerm.func f args).Constructible :=
+    GTerm.constructible_func hf hlen fun a ha => (hargs a ha).2
+  cases hop : P.isOpaque f with
+  | false =>
+      rw [destrTop_layer h D hd hop args]
+      exact top_closed h hn ⟨fun hs ht => ht.of_subterm hs,
+        fun g hg bs hbs hb => GTerm.constructible_func (hconsT g hg) hbs hb⟩ f args
+        (fun a ha => (hargs a ha).2) hdef
+  | true =>
+      have hcanon : ∀ c ∈ args, Canon (rtheory P E rules h).top c := fun c hcm =>
+        canon_of_normal h D hc hd (hargs c hcm).1
+      rcases destrTop_opaque_cases (rtheory P E rules h) D hop hcanon with
+        he | ⟨r, hr, rfl, τ, he⟩
+      · rw [he]; exact hdef
+      · rw [he]
+        obtain ⟨h1, h2, -⟩ := DestructorRules.rhsConstructorB_spec hrhs hr hf τ
+        exact ⟨h1, h2⟩
+
+end Model
+
+end Tamalean.Metatheory.Theories.PerSymbol
+
+namespace Tamalean.Metatheory.Theories
+
+open Tamalean.Engine Tamalean.Metatheory
+
+/-- **A theory whose normal forms leave its layer only as one of the arguments**, with what the
+built-in criteria need of the carrier of a model over it, with any layer of the model's equations:
+that law (`offLayer`), and the construction laws (`constructionLaws`) when the theory's symbols
+are constructors and the layer's right-hand sides at constructors' heads are public constants or
+nullary constructors, which the kernel decides per model.  A theory described per symbol has it
+from its table (`ofPerSymbol`, `ofCheck`, `ofTable`). -/
+class NonCancellingTheory (Symbols : GTermSignature → Type)
+    [T : NormalizedEquationalTheory Symbols] : Prop where
+  offLayer {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+    (S : Symbols Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
+    (hd : D.DisjointFrom (T.rtheory S)) :
+    (GTheory.ofRTheory (RTheory.withDestructors (T.rtheory S) D (T.composable S) hd)).OffLayerArgument
+      (RTheory.theorySymbol (T.rtheory S))
+  constructionLaws {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+    (S : Symbols Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
+    (hd : D.DisjointFrom (T.rtheory S)) :
+    Sig.funSymbols.all (fun f => (T.rtheory S).isOpaque f || !Sig.isDestructor f) = true →
+    D.rhsConstructorB = true →
+    (GTheory.ofRTheory (RTheory.withDestructors (T.rtheory S) D (T.composable S) hd)).ConstructionLaws
+
+/-- **A theory whose rewrite theory is a table's, and the table cancels at most to an
+argument**, for any `NormalizedEquationalTheory` instance whose rewrite theory is the table's
+(`hr`), such as one that also names a union for the leaf tactics. -/
+theorem NonCancellingTheory.ofTable {Symbols : GTermSignature → Type}
+    [T : NormalizedEquationalTheory Symbols]
+    (P : ∀ {TSig : GTermSignature}, Symbols TSig → PerSymbol TSig)
+    (rules : ∀ {TSig : GTermSignature}, Symbols TSig → Equations TSig)
+    (h : ∀ {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig),
+      PerSymbol.Laws (P S) (T.equations S) (rules S))
+    (hn : ∀ {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig),
+      PerSymbol.NonCancelling (P S))
+    (hr : ∀ {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig),
+      T.rtheory S = PerSymbol.rtheory (P S) _ (rules S) (h S)) :
+    NonCancellingTheory Symbols where
+  offLayer {Sig} _ S D hd := by
+    have key : ∀ (R : RTheory Sig.toGTermSignature),
+        R = PerSymbol.rtheory (P S) _ (rules S) (h S) → ∀ (hc : R.Composable)
+        (hd : D.DisjointFrom R),
+        (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).OffLayerArgument
+          (RTheory.theorySymbol R) := by
+      intro R hR hc hd
+      subst hR
+      exact PerSymbol.offLayerArgument_withDestructors (h S) D hc hd (hn S)
+    exact key _ (hr S) _ hd
+  constructionLaws {Sig} _ S D hd hb hrhs := by
+    have key : ∀ (R : RTheory Sig.toGTermSignature),
+        R = PerSymbol.rtheory (P S) _ (rules S) (h S) → ∀ (hc : R.Composable)
+        (hd : D.DisjointFrom R),
+        Sig.funSymbols.all (fun f => R.isOpaque f || !Sig.isDestructor f) = true →
+        (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).ConstructionLaws := by
+      intro R hR hc hd hb
+      subst hR
+      refine PerSymbol.constructionLaws_withDestructors (h S) D hc hd (hn S) (fun g hg => ?_) hrhs
+      have := List.all_eq_true.mp hb g (GTermSignature.funSymbols_complete _ g)
+      change ((P S).isOpaque g || _) = true at this
+      simpa [hg] using this
+    exact key _ (hr S) _ hd hb
+
+/-- **A theory described per symbol whose table cancels at most to an argument.** -/
+theorem NonCancellingTheory.ofPerSymbol {Symbols : GTermSignature → Type}
+    [EquationalTheory Symbols]
+    (P : ∀ {TSig : GTermSignature}, Symbols TSig → PerSymbol TSig)
+    (rules : ∀ {TSig : GTermSignature}, Symbols TSig → Equations TSig)
+    (h : ∀ {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig),
+      PerSymbol.Laws (P S) (EquationalTheory.equations S) (rules S))
+    (hn : ∀ {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig),
+      PerSymbol.NonCancelling (P S)) :
+    @NonCancellingTheory Symbols (NormalizedEquationalTheory.ofPerSymbol P rules h) :=
+  @NonCancellingTheory.ofTable Symbols (NormalizedEquationalTheory.ofPerSymbol P rules h) P rules
+    h hn fun _ => rfl
+
+/-- **A theory described per symbol whose entries the kernel's check accepts**
+(`PerSymbol.nonCancellingB`): kept symbols, and associative and commutative ones without a merge,
+with a linear merge into a kept symbol, or without a unit. -/
+theorem NonCancellingTheory.ofCheck {Symbols : GTermSignature → Type}
+    [EquationalTheory Symbols]
+    (P : ∀ {TSig : GTermSignature}, Symbols TSig → PerSymbol TSig)
+    (rules : ∀ {TSig : GTermSignature}, Symbols TSig → Equations TSig)
+    (h : ∀ {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig),
+      PerSymbol.Laws (P S) (EquationalTheory.equations S) (rules S))
+    (hc : ∀ {TSig : GTermSignature} (S : Symbols TSig), PerSymbol.nonCancellingB (P S) = true) :
+    @NonCancellingTheory Symbols (NormalizedEquationalTheory.ofPerSymbol P rules h) :=
+  .ofPerSymbol P rules h fun S => PerSymbol.nonCancelling_of_check (h S) (hc S)
+
+end Tamalean.Metatheory.Theories

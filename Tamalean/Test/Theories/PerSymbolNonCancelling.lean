@@ -1,0 +1,65 @@
+module
+
+public import Tamalean.Metatheory.Theories.PerSymbol
+public import Tamalean.Metatheory.Theories.PerSymbol.NonCancelling
+
+/-!
+# A theory described per symbol that cancels at most to an argument
+
+`MSum`: a sum `msum`, associative and commutative with no unit, and a kept tag `tag`.  Its table cancels at most to an argument, which the kernel decides entry by entry
+(`nonCancellingB_perSymbol`): a sum stays a sum.  So it is a `NonCancellingTheory`, and a model over it gets the built-in
+criteria (`Test/Frontend/NonCancellingCriteria.lean`).
+-/
+
+@[expose] public section
+
+open Tamalean.Spec Tamalean.Engine Tamalean.Metatheory
+
+namespace Tamalean.Test.Theories.PerSymbolNonCancelling
+
+namespace MSum
+
+open Tamalean.Engine.Normalization Tamalean.Metatheory.Normalization
+  Tamalean.Metatheory.Theories Tamalean.Metatheory.Theories.PerSymbol
+
+variable {TSig : GTermSignature}
+
+/-- The two symbols, their distinctness and their arities. -/
+structure Symbols (TSig : GTermSignature) where
+  /-- the sum, binary, associative and commutative -/
+  msum : TSig.FunSym
+  /-- a tag, unary -/
+  tag : TSig.FunSym
+  distinct : [msum, tag].Nodup
+  arities : [msum, tag].map TSig.funArity = [2, 1]
+
+instance theory : EquationalTheory Symbols where
+  symbols S := [S.msum, S.tag]
+  equations S := Theories.AC.equations S.msum
+
+/-- **The normalizer, per symbol.** -/
+def perSymbol (S : Symbols TSig) : PerSymbol TSig where
+  entries := [(S.msum, .acOnly), (S.tag, .kept)]
+  nodup := S.distinct
+
+variable (S : Symbols TSig)
+
+theorem laws : Laws (perSymbol S) (EquationalTheory.equations S) (perSymbol S).equations := by
+  per_symbol_laws [perSymbol]
+
+/-- **The table cancels at most to an argument**, by the kernel's check of its entries. -/
+theorem nonCancellingB_perSymbol : nonCancellingB (perSymbol S) = true := by
+  have ha := S.arities
+  simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at ha
+  simp [nonCancellingB, entryOkB, perSymbol, ha.1]
+
+/-- The theory with its normalizer described per symbol. -/
+instance normalized : NormalizedEquationalTheory Symbols :=
+  NormalizedEquationalTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws
+
+instance : NonCancellingTheory Symbols :=
+  NonCancellingTheory.ofCheck perSymbol (perSymbol · |>.equations) laws nonCancellingB_perSymbol
+
+end MSum
+
+end Tamalean.Test.Theories.PerSymbolNonCancelling
