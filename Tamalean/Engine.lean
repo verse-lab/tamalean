@@ -135,6 +135,7 @@ public import Tamalean.Engine.Tactics.KernelRegistry
 public import Tamalean.Engine.Tactics.SourceTables
 public import Tamalean.Engine.Tactics.WitnessTactic
 public import Tamalean.Engine.Theory.ACNormalize
+public import Tamalean.Engine.Theory.AdditiveHomomorphicEncryption
 public import Tamalean.Engine.Theory.BagCount
 public import Tamalean.Engine.Theory.Clash
 public import Tamalean.Engine.Theory.ClashGated

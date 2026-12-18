@@ -306,7 +306,7 @@ end
 
 -- The builtin is named `diffie-hellman-additive`; the old name is not read.
 /--
-error: tamarin_theory: unsupported builtin `diffie-hellman-module` (supported: hashing, symmetric-encryption, asymmetric-encryption, signing, revealing-signing, diffie-hellman, xor, multiset, diffie-hellman-additive)
+error: tamarin_theory: unsupported builtin `diffie-hellman-module` (supported: hashing, symmetric-encryption, asymmetric-encryption, signing, revealing-signing, diffie-hellman, xor, multiset, diffie-hellman-additive, additive-homomorphic-encryption)
 -/
 #guard_msgs in
 tamarin_theory FbErrName
