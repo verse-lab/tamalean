@@ -13,9 +13,9 @@ subtraction.
     hadd(henc(x, k), henc(y, k)) = henc(padd(x, y), k)      hdec(henc(x, pk(y)), y) = x
     padd(x, pzero) = x                                      hadd(x, hunit) = x
 
-Tamarin cannot state it (an operator homomorphic over an associative and commutative one has no
-finite variants), and the engine has no builtin for it: its normalizer and proofs are in this
-folder (`Normalize.lean` and the files after it).
+It is outside the equations Tamarin supports, which must have finite variants (an operator
+homomorphic over an associative and commutative one has none), and the engine has no builtin for
+it: its normalizer and proofs are in this folder (`Normalize.lean` and the files after it).
 
 This file is the theory's data, which the model's statements read; `Model.lean` supplies it, with
 its normalizer and laws, to the model the reader reads from `henc_tally.spthy`.

@@ -2,10 +2,10 @@
    it and posts the ballot; the tallier adds two posted ballots homomorphically and decrypts only
    the sum.  `Corrupt` leaks the tallier's secret key.
 
-   The file declares the theory's symbols as free functions: Tamarin's `equations:` cannot make
-   `hadd` and `padd` associative and commutative, nor state the homomorphism
-   `hadd(henc(x, k), henc(y, k)) = henc(padd(x, y), k)`.  `Tamalean/Examples/HEncMonoid/Model.lean`
-   adds that theory to the model the reader produces. */
+   The file declares the theory's symbols as free functions.  The homomorphism
+   `hadd(henc(x, k), henc(y, k)) = henc(padd(x, y), k)` is outside the equations Tamarin supports:
+   over the associative and commutative `hadd` and `padd` it has no finite variants.
+   `Tamalean/Examples/HEncMonoid/Model.lean` adds that theory to the model the reader produces. */
 theory HEncTally
 begin
 
