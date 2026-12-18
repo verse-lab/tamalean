@@ -62,4 +62,32 @@ instance : NonCancellingTheory Symbols :=
 
 end MSum
 
+
+/-! ## Two non-cancelling theories' closures compose -/
+
+namespace Union
+
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Theories.NonCancelling
+
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+  {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+
+/-- The closures of two theories that cancel at most to an argument, with disjoint symbols, are
+the closures of their union. -/
+example (hn₁ hn₂ : NormalConstruction.Requirements registry)
+    (h₁ : registry.theory.OffLayerArgument hn₁.inT) (h₂ : registry.theory.OffLayerArgument hn₂.inT)
+    (heads : List (TransparentHead registry))
+    (hdisj : ∀ g, hn₁.inT g = true → hn₂.inT g = false) :
+    TheoryClosure registry
+        ((deduction registry.theory hn₁.inT).union (deduction registry.theory hn₂.inT)) ×
+      DeductionOrder.OrderClosure registry
+        ((deduction registry.theory hn₁.inT).union (deduction registry.theory hn₂.inT)) heads :=
+  ⟨(localClosure hn₁ h₁).union (localClosure hn₂ h₂) hdisj (by simp [deduction])
+      (by simp [deduction]),
+    (localOrderClosure registry.theory hn₁.inT heads).union
+      (localOrderClosure registry.theory hn₂.inT heads) hdisj (by simp [deduction])
+      (by simp [deduction])⟩
+
+end Union
+
 end Tamalean.Test.Theories.PerSymbolNonCancelling
