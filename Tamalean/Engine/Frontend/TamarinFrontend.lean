@@ -120,10 +120,14 @@ Surface conventions:
   attacker, as every model's are;
 * **a theory the model supplies**, `tamarin_theory NAME with_theories [T] … end`: `T` is a
   `NormalizedEquationalTheory` instance, the model declares `T`'s symbols in `functions:`, and the
-  model's builtins hold `T`'s data.  The model gets what a model over `diffie-hellman-additive`
-  gets, from `T`'s laws (`suppliedTheory`), and multiset's facts for the leaf tactics at `T`'s
-  union, if any (`leafUnion?`).  One such theory and no equational builtin with it; `T` has no
-  union symbols or attacker rules yet;
+  model's builtins hold `T`'s data.  The model gets `T`'s carrier with the model's destructor and
+  ground equations on top, the theory-deconstruction rules for `T`'s symbols, the exposure
+  analysis's sources over every trace (from `T`'s layer-atom law), and the bridge from the textbook
+  attacker (with `T`'s swap law); at the associative and commutative symbol `T` names for the leaf
+  tactics (`leafUnion?`), if any, the leaf tactics' facts for it.  It gets no redundancy criteria
+  (an info says so), so `certify_all_traces` proves its lemmas over every trace; no source table;
+  and no tables of variants.  Not supported yet: a second theory or an equational builtin beside
+  `T`, and a `T` with `unionSymbols` or attacker rules;
 * `functions: f/1, g/2` declares symbols (and fixes their order); `equations: d(c(x)) = x`
   declares destructor axioms — the framework represents exactly the subterm-convergent
   ones, and a non-representable equation is a hard error rather than a silent drop.
