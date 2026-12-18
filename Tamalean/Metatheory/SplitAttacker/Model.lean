@@ -26,9 +26,9 @@ attacker's destruction rules; the ground ones give none, as in Tamarin (`destruc
 the two kinds; a model decides it per model.
 
 **The builtins.**  A builtin's symbols (`b.theory.symbols b.S`) get the theory deconstructions
-(`Builtin.theorySymbols b`), except the multiset builtin's, which is a union symbol (`b.theory.kind`).  The split attacker
-takes a union apart with its own rule (`AttackerRules.kdUnionRule`), not with the builtin's
-attacker rule.
+(`Builtin.theorySymbols b`), except its union symbols (`b.theory.unionSymbols b.S`, the multiset
+builtin's).  The split attacker takes a union apart with its own rule
+(`AttackerRules.kdUnionRule`), not with the builtin's attacker rule.
 
 The search reads the generated registry, so this file belongs with the engine's compiled code
 (`Tamalean/Engine/SplitAttacker/`).  It sits here for now: the proof that the registry's rules
@@ -93,14 +93,13 @@ namespace Builtin
 variable {TSig : GTermSignature}
 
 /-- The symbols of a builtin that get the theory deconstructions (`d_exp`, `d_xor`), in the
-frontend's order (plans name rules by position): its theory's symbols, except under the multiset
-builtin, whose symbol is a union symbol. -/
+frontend's order (plans name rules by position): its theory's symbols but its union symbols. -/
 def theorySymbols (b : Model.Builtin TSig) : List TSig.FunSym :=
-  if b.theory.kind = .multiset then [] else b.theory.symbols b.S
+  (b.theory.symbols b.S).removeAll (b.theory.unionSymbols b.S)
 
-/-- The union symbols of a builtin: the multiset builtin's symbol, none for the others. -/
+/-- The union symbols of a builtin: its theory's (the multiset builtin's symbol). -/
 def unionSymbols (b : Model.Builtin TSig) : List TSig.FunSym :=
-  if b.theory.kind = .multiset then b.theory.symbols b.S else []
+  b.theory.unionSymbols b.S
 
 end Builtin
 
@@ -117,7 +116,7 @@ variable (M : DYModel Sig)
 /-- The symbols that get the theory deconstructions: the builtins'. -/
 def theorySymbols : List Sig.FunSym := M.builtins.flatMap Builtin.theorySymbols
 
-/-- **The unions the attacker takes apart**: the multiset builtin's symbol, as the symbols of
+/-- **The unions the attacker takes apart**: the builtins' union symbols, as the symbols of
 the multiset theory (`ModuloTheory.unions`). -/
 def unions : List (Theories.Multiset.Symbols Sig.toGTermSignature) :=
   (M.builtins.flatMap Builtin.unionSymbols).filterMap multisetSymbols?

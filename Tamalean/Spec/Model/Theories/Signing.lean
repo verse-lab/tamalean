@@ -6,7 +6,7 @@ public import Tamalean.Spec.Model.Builtin
 # Signing
 
 The builtin `signing`: its symbols (`Theories.Signing.Symbols`) and its theory
-(`Theories.Signing.builtinTheory`).  The public key `pk` and the constant `true` are shared: a
+(`Theories.Signing.theory`).  The public key `pk` and the constant `true` are shared: a
 model with asymmetric encryption or revealing signing too has one `pk` and one `true`, as in
 Tamarin.
 -/
@@ -32,8 +32,7 @@ structure Symbols (TSig : GTermSignature) where
 
 /-- **The builtin `signing`**: its own symbols `sign` and `verify`, the shared `pk` and `true`,
 the equation `verify(sign(x, y), x, pk(y)) = true`, and no attacker rule. -/
-instance builtinTheory : BuiltinTheory Symbols where
-  kind := .signing
+instance theory : EquationalTheory Symbols where
   symbols S := [S.sign, S.verify]
   sharedSymbols S := [S.pk, S.true]
   equations S :=

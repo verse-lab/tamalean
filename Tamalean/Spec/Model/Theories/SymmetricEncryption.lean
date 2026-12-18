@@ -6,7 +6,7 @@ public import Tamalean.Spec.Model.Builtin
 # Symmetric encryption
 
 The builtin `symmetric-encryption`: its symbols (`Theories.SymmetricEncryption.Symbols`) and its
-theory (`Theories.SymmetricEncryption.builtinTheory`).
+theory (`Theories.SymmetricEncryption.theory`).
 -/
 
 @[expose] public section
@@ -27,8 +27,7 @@ structure Symbols (TSig : GTermSignature) where
 
 /-- **The builtin `symmetric-encryption`**: its two symbols, the equation
 `sdec(senc(x, y), y) = x`, and no attacker rule. -/
-instance builtinTheory : BuiltinTheory Symbols where
-  kind := .symmetricEncryption
+instance theory : EquationalTheory Symbols where
   symbols S := [S.senc, S.sdec]
   equations S :=
     [ -- sdec(senc(x, y), y) = x

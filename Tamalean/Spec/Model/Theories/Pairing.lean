@@ -6,7 +6,7 @@ public import Tamalean.Spec.Model.Builtin
 # Pairing
 
 Pairing as a builtin: its symbols (`Theories.Pairing.Symbols`) and its theory
-(`Theories.Pairing.builtinTheory`).  Tamarin has no `pairing` to name in `builtins:`; every
+(`Theories.Pairing.theory`).  Tamarin has no `pairing` to name in `builtins:`; every
 signature starts from it.  Here a model names it like any other builtin.
 -/
 
@@ -29,8 +29,7 @@ structure Symbols (TSig : GTermSignature) where
 
 /-- **Pairing**: its three symbols, the equations `fst(<x, y>) = x` and `snd(<x, y>) = y`, and no
 attacker rule. -/
-instance builtinTheory : BuiltinTheory Symbols where
-  kind := .pairing
+instance theory : EquationalTheory Symbols where
   symbols S := [S.pair, S.fst, S.snd]
   equations S :=
     [ -- fst(<x, y>) = x

@@ -6,7 +6,7 @@ public import Tamalean.Spec.Model.Theories.AC
 /-!
 # The equations of exclusive or
 
-The symbols of the theory (`Theories.Xor.Symbols`) and its equations (`Theories.Xor.builtinTheory`).
+The symbols of the theory (`Theories.Xor.Symbols`) and its equations (`Theories.Xor.theory`).
 -/
 
 @[expose] public section
@@ -27,7 +27,7 @@ structure Symbols (TSig : GTermSignature) where
   arities : [xor, zero].map TSig.funArity = [2, 0]
 
 /-- The xor equations besides AC: `x ⊕ 0 = x` and `x ⊕ x = 0`.
-Only part of the theory: the theory (`builtinTheory`) adds AC. -/
+Only part of the theory: the theory (`theory`) adds AC. -/
 def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
   [ -- x ⊕ zero = x
     (.func S.xor [x, .func S.zero []], x),
@@ -35,8 +35,7 @@ def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
     (.func S.xor [x, x], .func S.zero []) ]
 
 /-- **The xor builtin**: its two symbols, its equations, and no attacker rule. -/
-instance builtinTheory : BuiltinTheory Symbols where
-  kind := .xor
+instance theory : EquationalTheory Symbols where
   symbols S := [S.xor, S.zero]
   -- (x ⊕ y) ⊕ z = (x ⊕ z) ⊕ y and x ⊕ y = y ⊕ x (`AC.equations`), then the two above
   equations S := AC.equations S.xor ++ eqsWithoutAC S

@@ -31,7 +31,7 @@ as a left-nested binary one, which is immaterial because AC is part of the theor
     12. mult(mult(x, inv(y)), inv(z)) = mult(x, inv(mult(y, z)))
     13. mult(inv(x), inv(y)) = inv(mult(x, y))
 
-`BuiltinTheory.equations S` is AC for `mult` (the engine's one-declaration spec `AC.acSpec₁ mult`)
+`EquationalTheory.equations S` is AC for `mult` (the engine's one-declaration spec `AC.acSpec₁ mult`)
 followed by exactly these thirteen, in this order.  Rules 1, 2, 3 and 9 are written with the very
 patterns of the DH monoid (`DHMonoid.eqsWithoutAC`), so the monoid theory is literally a
 sub-list (`DHGroup/Conservative.lean`).
@@ -75,7 +75,7 @@ variable {TSig : GTermSignature}
 
 /-- The theory's equations in the form of the engine's AC declarations. -/
 theorem eqs_eq (S : Symbols TSig) :
-    BuiltinTheory.equations S = (AC.acSpec₁ S.mult).equations ++ eqsWithoutAC S := rfl
+    EquationalTheory.equations S = (AC.acSpec₁ S.mult).equations ++ eqsWithoutAC S := rfl
 
 end Tamalean.Engine.Theories.DHGroup
 

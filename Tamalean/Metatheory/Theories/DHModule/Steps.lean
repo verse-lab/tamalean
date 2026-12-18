@@ -45,7 +45,7 @@ variable (S : Symbols TSig)
 
 /-- The equations of exponentiation over the ring are among the module's: AC for `add` and `mult`
 are the first two declarations of `acSpec S`, and its rules come first among the rules. -/
-theorem dhrEqs_subset : DHRing.eqs S.toDHRing ⊆ BuiltinTheory.equations S := by
+theorem dhrEqs_subset : DHRing.eqs S.toDHRing ⊆ EquationalTheory.equations S := by
   intro e he
   simp only [DHRing.eqs_eq, DHRing.acSpec, AC.ACSpec.equations, List.flatMap_cons, List.flatMap_nil,
     List.append_nil, List.mem_append] at he
@@ -57,11 +57,11 @@ theorem dhrEqs_subset : DHRing.eqs S.toDHRing ⊆ BuiltinTheory.equations S := b
   · exact Or.inr (Or.inl he)
 
 /-- The exponent ring's equations are among the module's. -/
-theorem ringEqs_subset : ExpRing.eqs S.toRing ⊆ BuiltinTheory.equations S :=
+theorem ringEqs_subset : ExpRing.eqs S.toRing ⊆ EquationalTheory.equations S :=
   fun _ he => dhrEqs_subset S (DHRing.ringEqs_subset S.toDHRing he)
 
 /-- The module contains AC for `gmult` with unit `DH-neutral`. -/
-theorem hasACU_gmult : ACU.HasACU (BuiltinTheory.equations S) S.gmult S.neutral where
+theorem hasACU_gmult : ACU.HasACU (EquationalTheory.equations S) S.gmult S.neutral where
   ac := fun e he => by
     simp only [AC.acSpec₁, AC.ACSpec.equations, List.flatMap_cons, List.flatMap_nil,
       List.append_nil] at he
@@ -72,12 +72,12 @@ theorem hasACU_gmult : ACU.HasACU (BuiltinTheory.equations S) S.gmult S.neutral 
 
 private theorem eq_modRule {lhs rhs : GTermPattern TSig} (h : (lhs, rhs) ∈ modRules S)
     (tv : TermValuation TSig) :
-    EquationalEq (BuiltinTheory.equations S) (lhs.eval tv) (rhs.eval tv) :=
+    EquationalEq (EquationalTheory.equations S) (lhs.eval tv) (rhs.eval tv) :=
   .equation (List.mem_append_right _ (List.mem_append_right _ h)) tv
 
 /-- `exp(gmult(x, y), z) = gmult(exp(x, z), exp(y, z))`. -/
 theorem eq_exp_gmult (x y z : GTerm TSig) :
-    EquationalEq (BuiltinTheory.equations S) (.func S.exp [.func S.gmult [x, y], z])
+    EquationalEq (EquationalTheory.equations S) (.func S.exp [.func S.gmult [x, y], z])
       (.func S.gmult [.func S.exp [x, z], .func S.exp [y, z]]) := by
   simpa using eq_modRule S
     (lhs := .func S.exp [.func S.gmult [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨2⟩])
@@ -87,7 +87,7 @@ theorem eq_exp_gmult (x y z : GTerm TSig) :
 
 /-- `gmult(exp(x, y), exp(x, z)) = exp(x, y + z)`. -/
 theorem eq_gmult_exp (x y z : GTerm TSig) :
-    EquationalEq (BuiltinTheory.equations S)
+    EquationalEq (EquationalTheory.equations S)
       (.func S.gmult [.func S.exp [x, y], .func S.exp [x, z]])
       (.func S.exp [x, .func S.add [y, z]]) := by
   simpa using eq_modRule S
@@ -96,28 +96,28 @@ theorem eq_gmult_exp (x y z : GTerm TSig) :
     (rhs := .func S.exp [.metaVar ⟨0⟩, .func S.add [.metaVar ⟨1⟩, .metaVar ⟨2⟩]])
     (by simp [modRules]) (fun id => if id.val = 0 then x else if id.val = 1 then y else z)
 
-theorem eq_exp_one (x : GTerm TSig) : EquationalEq (BuiltinTheory.equations S)
+theorem eq_exp_one (x : GTerm TSig) : EquationalEq (EquationalTheory.equations S)
     (.func S.exp [x, .func S.one []]) x :=
   (DHRing.eq_exp_one S.toDHRing x).mono (dhrEqs_subset S)
 
 theorem eq_exp_zero (x : GTerm TSig) :
-    EquationalEq (BuiltinTheory.equations S) (.func S.exp [x, .func S.zero []])
+    EquationalEq (EquationalTheory.equations S) (.func S.exp [x, .func S.zero []])
       (.func S.neutral []) :=
   (DHRing.eq_exp_zero S.toDHRing x).mono (dhrEqs_subset S)
 
 theorem eq_exp_neutral (x : GTerm TSig) :
-    EquationalEq (BuiltinTheory.equations S) (.func S.exp [.func S.neutral [], x])
+    EquationalEq (EquationalTheory.equations S) (.func S.exp [.func S.neutral [], x])
       (.func S.neutral []) :=
   (DHRing.eq_exp_neutral S.toDHRing x).mono (dhrEqs_subset S)
 
 /-- An `add` node equals the ring's sum. -/
 theorem eq_add (a b : GTerm TSig) :
-    EquationalEq (BuiltinTheory.equations S) (.func S.add [a, b]) (gmul S.add S.neg S.zero a b) :=
+    EquationalEq (EquationalTheory.equations S) (.func S.add [a, b]) (gmul S.add S.neg S.zero a b) :=
   (DHGroup.eq_gmul (ExpRing.hasGroup S.toRing) a b).mono (ringEqs_subset S)
 
 /-- A factor is the exponentiation of its base by its exponent. -/
 theorem eq_factor (t : GTerm TSig) :
-    EquationalEq (BuiltinTheory.equations S) t (.func S.exp [fbase S.exp t, fexp S.exp S.one t]) :=
+    EquationalEq (EquationalTheory.equations S) t (.func S.exp [fbase S.exp t, fexp S.exp S.one t]) :=
       by
   by_cases h : Spine.IsApp S.exp t
   · obtain ⟨b, p, rfl⟩ := h
@@ -127,14 +127,14 @@ theorem eq_factor (t : GTerm TSig) :
     exact (eq_exp_one S t).symm
 
 theorem eq_mkF (b p : GTerm TSig) :
-    EquationalEq (BuiltinTheory.equations S) (.func S.exp [b, p]) (mkF S.exp S.one b p) := by
+    EquationalEq (EquationalTheory.equations S) (.func S.exp [b, p]) (mkF S.exp S.one b p) := by
   unfold mkF; split
   · rename_i h; subst h; exact eq_exp_one S b
   · exact .refl _
 
 /-- **Inserting a factor is a product**: `gmult(f, comb L)` equals the comb of `ins f L`. -/
 theorem eq_ins (f : GTerm TSig) : ∀ L : List (GTerm TSig),
-    EquationalEq (BuiltinTheory.equations S) (.func S.gmult [f, encode S.gmult S.neutral L])
+    EquationalEq (EquationalTheory.equations S) (.func S.gmult [f, encode S.gmult S.neutral L])
       (encode S.gmult S.neutral (ins S f L))
   | [] => ACU.eq_unit (hasACU_gmult S) f
   | g :: gs => by
@@ -144,7 +144,7 @@ theorem eq_ins (f : GTerm TSig) : ∀ L : List (GTerm TSig),
       by_cases hb : fbase S.exp f = fbase S.exp g
       · simp only [ins, ite_eq_left hb]
         -- the two factors merge: `gmult(exp(B, p), exp(B, q)) = exp(B, p + q)`
-        have hm : EquationalEq (BuiltinTheory.equations S) (.func S.gmult [f, g])
+        have hm : EquationalEq (EquationalTheory.equations S) (.func S.gmult [f, g])
             (.func S.exp [fbase S.exp g, gmul S.add S.neg S.zero (fexp S.exp S.one f)
               (fexp S.exp S.one g)]) := by
           refine (ACU.congr2 S.gmult (eq_factor S f) (eq_factor S g)).trans ?_
@@ -164,7 +164,7 @@ theorem eq_ins (f : GTerm TSig) : ∀ L : List (GTerm TSig),
 
 /-- Merging a list of factors into another is a product. -/
 theorem eq_foldr (L : List (GTerm TSig)) : ∀ M : List (GTerm TSig),
-    EquationalEq (BuiltinTheory.equations S)
+    EquationalEq (EquationalTheory.equations S)
       (.func S.gmult [encode S.gmult S.neutral L, encode S.gmult S.neutral M])
       (encode S.gmult S.neutral (M.foldr (ins S) L))
   | [] => ACU.eq_unit (hasACU_gmult S) _
@@ -178,14 +178,14 @@ theorem eq_foldr (L : List (GTerm TSig)) : ∀ M : List (GTerm TSig),
 
 /-- **A `gmult` node equals the product `gmultTop` computes.** -/
 theorem eq_gmultTop (a b : GTerm TSig) :
-    EquationalEq (BuiltinTheory.equations S) (.func S.gmult [a, b]) (gmultTop S a b) := by
+    EquationalEq (EquationalTheory.equations S) (.func S.gmult [a, b]) (gmultTop S a b) := by
   have hA := hasACU_gmult S
   refine (ACU.congr2 S.gmult (ACU.eq_encode_xflat hA a) (ACU.eq_encode_xflat hA b)).trans ?_
   exact (eq_foldr S _ _).trans (ACU.eq_encode_perm hA (perm_insertAll_nil _).symm)
 
 /-- **The exponent distributes over a comb of factors.** -/
 theorem eq_exp_encode (e : GTerm TSig) : ∀ L : List (GTerm TSig),
-    EquationalEq (BuiltinTheory.equations S) (.func S.exp [encode S.gmult S.neutral L, e])
+    EquationalEq (EquationalTheory.equations S) (.func S.exp [encode S.gmult S.neutral L, e])
       (encode S.gmult S.neutral (L.map fun c => DHRing.expTop S.toDHRing c e))
   | [] => eq_exp_neutral S e
   | c :: cs => by
@@ -198,7 +198,7 @@ theorem eq_exp_encode (e : GTerm TSig) : ∀ L : List (GTerm TSig),
 
 /-- **An `exp` node equals the scalar action `expTop` computes.** -/
 theorem eq_expTop (b e : GTerm TSig) :
-    EquationalEq (BuiltinTheory.equations S) (.func S.exp [b, e]) (expTop S b e) := by
+    EquationalEq (EquationalTheory.equations S) (.func S.exp [b, e]) (expTop S b e) := by
   have hA := hasACU_gmult S
   by_cases h0 : e = .func S.zero []
   · rw [expTop, ite_eq_left h0, h0]; exact eq_exp_zero S b
@@ -207,7 +207,7 @@ theorem eq_expTop (b e : GTerm TSig) :
   exact (eq_exp_encode S e _).trans (ACU.eq_encode_perm hA (perm_insertAll_nil _).symm)
 
 /-- **`NormalizerCert.stays_equal`**. -/
-theorem top_stays_equal : ∀ f args, EquationalEq (BuiltinTheory.equations S) (.func f args)
+theorem top_stays_equal : ∀ f args, EquationalEq (EquationalTheory.equations S) (.func f args)
     (top S f args) := by
   intro f args
   by_cases hx : (f = S.gmult ∨ f = S.exp) ∧ args.length = 2

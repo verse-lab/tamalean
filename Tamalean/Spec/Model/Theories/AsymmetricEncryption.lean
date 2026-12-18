@@ -6,7 +6,7 @@ public import Tamalean.Spec.Model.Builtin
 # Asymmetric encryption
 
 The builtin `asymmetric-encryption`: its symbols (`Theories.AsymmetricEncryption.Symbols`) and
-its theory (`Theories.AsymmetricEncryption.builtinTheory`).  The public key `pk` is shared: the
+its theory (`Theories.AsymmetricEncryption.theory`).  The public key `pk` is shared: the
 signing builtins have it too, and a model with several of them has one `pk`, as in Tamarin.
 -/
 
@@ -30,8 +30,7 @@ structure Symbols (TSig : GTermSignature) where
 
 /-- **The builtin `asymmetric-encryption`**: its own symbols `aenc` and `adec`, the shared `pk`,
 the equation `adec(aenc(x, pk(y)), y) = x`, and no attacker rule. -/
-instance builtinTheory : BuiltinTheory Symbols where
-  kind := .asymmetricEncryption
+instance theory : EquationalTheory Symbols where
   symbols S := [S.aenc, S.adec]
   sharedSymbols S := [S.pk]
   equations S :=

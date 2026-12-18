@@ -6,7 +6,7 @@ public import Tamalean.Spec.Model
 # Hashing, the encryptions, the signings and pairing as builtins
 
 A model with `builtins: asymmetric-encryption, signing` and pairing, built by hand: one `pk`,
-shared by both builtins, as in Tamarin.  Its three conditions on builtins hold by `decide`, and
+shared by both builtins, as in Tamarin.  Its two conditions on builtins hold by `decide`, and
 its equations are the four Tamarin gives.  A model with both signings and asymmetric encryption
 is accepted too.  A model where signing's `pk` is played by hashing's `h` fails
 `shared_unowned`.
@@ -67,7 +67,7 @@ def pairingSymbols : Theories.Pairing.Symbols sig.toGTermSignature :=
   ⟨.pair, .fst, .snd, rfl⟩
 
 /-- **`builtins: asymmetric-encryption, signing`, with pairing.**  `pk` plays a role in both
-builtins; the three conditions on builtins hold by `decide` (their defaults). -/
+builtins; the two conditions on builtins hold by `decide` (their defaults). -/
 def model : DYModel sig where
   builtins := [⟨asymSymbols⟩, ⟨signingSymbols⟩, ⟨pairingSymbols⟩]
   userEquations := []
@@ -97,9 +97,8 @@ def signingWithH : Theories.Signing.Symbols sig.toGTermSignature :=
 def hBuiltins : List (Model.Builtin sig.toGTermSignature) :=
   [⟨hashingSymbols⟩, ⟨signingWithH⟩]
 
-/-- The other two conditions hold for these builtins. -/
-example : (hBuiltins.map (·.theory.kind)).Nodup ∧
-    (hBuiltins.flatMap fun b => b.theory.symbols b.S).Nodup := by decide
+/-- The other condition holds for these builtins. -/
+example : (hBuiltins.flatMap fun b => b.theory.symbols b.S).Nodup := by decide
 
 /-- **`shared_unowned` rejects them**: `h` is hashing's own symbol, and signing shares it. -/
 example : ¬ ∀ f ∈ hBuiltins.flatMap (fun b => b.theory.sharedSymbols b.S),

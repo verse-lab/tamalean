@@ -11,7 +11,7 @@ meta import Tamalean.Metatheory.Normalized.QuotientTransfer
 `Model.lean` reads every equation of `dh.spthy`:
 
 * Tamarin's `diffie-hellman` builtin: AC multiplication of exponents together with
-  Lankford's thirteen rules (`BuiltinTheory.equations` of `Tamalean.Spec.Theories.DHGroup.Symbols`);
+  Lankford's thirteen rules (`EquationalTheory.equations` of `Tamalean.Spec.Theories.DHGroup.Symbols`);
 * the six destructor equations `extract(sign(m, k)) = m` and `exᵢ(format(…)) = xᵢ`, and implicit
   pairing's two;
 * the ground equation `verify(sign(m, k), pk(k)) = true`.
@@ -63,7 +63,7 @@ abbrev dhE : Equations protocolSig.toGTermSignature :=
 /-- `dhE` is Tamarin's own DH theory, the model's six destructor equations, and the ground
 equation. -/
 theorem dhE_eq :
-    dhE = BuiltinTheory.equations dhSyms ++ destructors.equations ++
+    dhE = EquationalTheory.equations dhSyms ++ destructors.equations ++
       groundRules.equations := by
   show rtheory.equations = _
   rw [List.append_assoc]
