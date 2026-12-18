@@ -75,7 +75,7 @@ theorem top_union (hr₁ : ∀ e ∈ P₁.entries, Recognized P₁ e.1 e.2)
   | some k =>
       have hm : (f, k) ∈ (union P₁ P₂ hn).entries := List.mem_append_left _ (mem_of_lookup hl₁)
       rw [top_of_lookup (lookup_of_mem hm), ite_eq_left (isOpaque_of_mem (mem_of_lookup hl₁)),
-        top_of_lookup hl₁, apply_base_congr (hr₁ _ (mem_of_lookup hl₁))
+        top_of_lookup hl₁, apply_base_congr hr₁ (mem_of_lookup hl₁)
           fun g _ hg => ⟨baseTop_union_left hn hg,
             lookup_of_mem (P := union P₁ P₂ hn) (List.mem_append_left _ hg), lookup_of_mem hg⟩]
   | none =>
@@ -85,7 +85,7 @@ theorem top_union (hr₁ : ∀ e ∈ P₁.entries, Recognized P₁ e.1 e.2)
           have hm : (f, k) ∈ (union P₁ P₂ hn).entries :=
             List.mem_append_right _ (mem_of_lookup hl₂)
           rw [top_of_lookup (lookup_of_mem hm), ite_eq_left (isOpaque_of_mem (mem_of_lookup hl₂)),
-            top_of_lookup hl₂, apply_base_congr (hr₂ _ (mem_of_lookup hl₂))
+            top_of_lookup hl₂, apply_base_congr hr₂ (mem_of_lookup hl₂)
               fun g _ hg => ⟨baseTop_union_right hn hg,
                 lookup_of_mem (P := union P₁ P₂ hn) (List.mem_append_right _ hg),
                 lookup_of_mem hg⟩]

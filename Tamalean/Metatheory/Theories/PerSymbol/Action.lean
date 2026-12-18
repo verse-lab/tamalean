@@ -187,7 +187,8 @@ theorem ring_dist (hR : RingOps (ringSyms hd har) P.top) {x' y' w : GTerm TSig}
   have py := ExpRing.isPoly_of_canon hR hy
   have pw := ExpRing.isPoly_of_canon hR hw
   let S := ringSyms hd har
-  show gmul S.add S.neg S.zero (rmul S x' w) (rmul S y' w) = rmul S (gmul S.add S.neg S.zero x' y') w
+  show gmul S.add S.neg S.zero (rmul S x' w) (rmul S y' w) =
+    rmul S (gmul S.add S.neg S.zero x' y') w
   refine ExpRing.den_injective
     (ExpRing.isPoly_gmul (ExpRing.isPoly_rmul px pw) (ExpRing.isPoly_rmul py pw))
     (ExpRing.isPoly_rmul (ExpRing.isPoly_gmul px py) pw) ?_
@@ -950,7 +951,8 @@ theorem actionTop_dist {m : Option (MergeForm TSig)} (hm : OverEntry P f X n g m
       (noMerge_perm (perm_insertAll_nil _).symm (List.pairwise_map.mpr
         (hS.2.2.imp_of_mem fun hx hy hxy hm' => hxy (by
           obtain ⟨k, h1, h2⟩ := hm'
-          exact ⟨k, (hkey _ (hSQ _ hx)).symm.trans h1, (hkey _ (hSQ _ hy)).symm.trans h2⟩)))) ?_).symm
+          exact ⟨k, (hkey _ (hSQ _ hx)).symm.trans h1,
+            (hkey _ (hSQ _ hy)).symm.trans h2⟩)))) ?_).symm
     refine (DenEq.of_perm hM (perm_insertAll_nil _) fun v hv =>
       hmS v ((perm_insertAll_nil _).subset hv)).trans ?_
     refine (denEq_map hM hkey hcomb hSQ hab (denEq_sum hM hab)).trans ?_
@@ -992,7 +994,9 @@ theorem linearLaws_action (hA : ActionEqs E X n f (some g)) (hG : ACU.HasACU E g
   equal args := by
     rw [← top_eq_baseTop_root hf]
     match args with
-    | [b, e] => rw [top_action hf]; exact eq_actionTop hA hX (fun g' hg' => by cases hg'; exact hG) b e
+    | [b, e] =>
+        rw [top_action hf]
+        exact eq_actionTop hA hX (fun g' hg' => by cases hg'; exact hG) b e
     | [] | [_] | _ :: _ :: _ :: _ => rw [top_action_of_length hf (by simp)]; exact .refl _
   atoms args v hv := by
     rw [← top_eq_baseTop_root hf] at hv
