@@ -396,7 +396,10 @@ the head move for bare `chase`, or swept by `saturate`). -/
   | .consumerCollide n _ _ =>
       ("", s!"two consumers of one linear fact down to Fr({pr.pat n}) coincide")
   | .splitAtoms l r =>
-      ("", s!"split {pr.pat l} = {pr.pat r} on the ways to identify its nonces")
+      if (l.metas ++ r.metas).all fun m =>
+          ctx.expand.contains (.termCondition (.isFresh (.metaVar m))) then
+        ("", s!"split {pr.pat l} = {pr.pat r} on the ways to identify its nonces")
+      else ("", s!"split {pr.pat l} = {pr.pat r} on the distributions of its elements at a union")
   | .instantiate φ σ ρ =>
       let bs := σ.map (fun (m, p) => s!"?{m.val} ↦ {pr.pat p}")
         ++ ρ.map (fun (i, s) => s!"#{i.val} ↦ #{s.val}")
