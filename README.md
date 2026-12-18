@@ -383,7 +383,7 @@ The option `tamalean.check` says who checks the plan or the trace that the searc
 | Value | What happens | What the proof trusts |
 |---|---|---|
 | `"kernel"` (default) | the search drops the steps of the plan that the rest of it does not need, and the kernel checks the plan, in pieces where it is large, and the trace | the Lean kernel and its axioms |
-| `"native"` | compiled code checks the plan, as the search found it, and the trace, as `native_decide` does | also the Lean compiler, through the axiom `native_decide` adds for each use, which `#print axioms` lists |
+| `"native"` | compiled code checks the plan and the trace, as `native_decide` does: under `tamalean.settle "slice"` the settled plan in pieces with their frames, under `"off"` the plan as the search found it | also the Lean compiler, through the axiom `native_decide` adds for each use, which `#print axioms` lists |
 | `"none"` | nothing checks them: the goal is closed with `sorry`, and Lean warns that the declaration uses `sorry` | nothing: it proves nothing |
 
 The option applies wherever a goal is closed by what the search found: `certify`,

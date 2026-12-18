@@ -150,11 +150,14 @@ search alone; `tamalean.timePhases` logs the time of each part).
   table's entries are always checked by `checkLeafPlan` (they need its `marksConstruction`
   guard).  Trusted: Lean's kernel, with the axioms `propext`, `Classical.choice` and
   `Quot.sound`.
-* `"native"`: the search hands up its plan as it found it, not settled, and compiled code checks
-  the whole plan at once, as `native_decide` does (`Lean.Meta.nativeEqTrue`): the proof is the
-  same soundness theorem applied to the checker's result, which an axiom records.  A trace is
-  checked so too.  Trusted besides: Lean's compiler, and the axiom `native_decide` adds for each
-  use (`…._native.native_decide.ax_…`, the counterpart of `Lean.ofReduceBool` in earlier Lean).
+* `"native"`: under `tamalean.settle "slice"` (the default) the plan is settled by its read
+  trace, and compiled code checks its pieces with their frames (`checkFramedFrom`); under
+  `"auto"` or `"off"`, or where the settling gives no pieces, the search hands up its plan as it
+  found it, not settled, and compiled code checks the whole plan at once.  Either way it checks
+  as `native_decide` does (`Lean.Meta.nativeEqTrue`): the proof is the same soundness theorem
+  applied to the checker's result, which an axiom records.  A trace is checked so too.  Trusted
+  besides: Lean's compiler, and the axiom `native_decide` adds for each use
+  (`…._native.native_decide.ax_…`, the counterpart of `Lean.ofReduceBool` in earlier Lean).
   It logs no warning: setting the option says that the user trusts the compiler, and
   `#print axioms` shows the axiom.
 * `"none"`: the search runs, its plan neither settled nor encoded, and where it finds a plan or a
@@ -301,13 +304,16 @@ default) settles the plan as found by its read trace (`Search.sliceSettled`, whi
 checks it with them (`checkFramedFrom`); `"auto"`, the search's own settling, and the kernel
 checks the plan on the whole context (`checkLeafPlan`); `"off"`, no
 settling, the plan as found checked as under `"auto"`, which is for measurements (what settling
-saves the kernel).  Under `"native"` and `"none"` the plan is settled under no value. -/
+saves the kernel).  Under `"native"`, `"slice"` settles the plan so too, and compiled code checks
+it with its frames; `"auto"` and `"off"` hand up the plan as found.  Under `"none"` the plan is
+settled under no value. -/
 register_option tamalean.settle : String := {
   defValue := "slice"
   descr := "how the kernel's proof of a plan is built under tamalean.check \"kernel\": \"slice\" \
     (default: settled by the plan's read trace, Search.sliceSettled, and checked with the frames \
     it gives), \"auto\" (the search's own settling, checked on the whole context) or \"off\" (not \
-    settled, checked as under \"auto\"; measurements only)"
+    settled, checked as under \"auto\"; measurements only); under tamalean.check \"native\", \
+    \"slice\" settles so too, and the others hand up the plan as found"
 }
 
 /-- The search's copy of the criteria data `D`: the search substitutes a context's definitions as
@@ -839,6 +845,12 @@ where
           { name, levelParams := [], type, value := e, hints := .abbrev, safety := .safe }
     finally IO.setNumHeartbeats heartbeats
     return mkConst name
+
+/-- `cutDeep` of every term of `es`, with one cache, so that a subterm they share is cut once;
+with the terms, the number of definitions. -/
+def cutDeepAll (es : Array Expr) (depth : Nat := 32) : MetaM (Array Expr × Nat) := do
+  let (rs, (_, n)) ← (es.mapM fun e => (·.1) <$> cutDeep.go depth e).run ({}, 0)
+  return (rs, n)
 
 /-- **`pf` with its checks by evaluation made by compiled code** (`tamalean.check "native"`):
 each argument `Eq.refl true` of an application in `pf`, a proof of `b = true` that the kernel
@@ -1857,7 +1869,7 @@ and the milliseconds of the kernel's checks; `none` where it finds no frame. -/
 @[expose] def FramedProof : Type :=
   SymCtx → (sig registry dt ctx hv : Expr) → Option (Expr × FVarId) → Option Expr →
     CheckerArgs → Search.LeafPlanData → Option Search.SliceHanded → Option (Expr × Expr) →
-    Option (Expr × Expr) → TacticM (Option (Expr × Nat))
+    Option (Expr × Expr) → (native : Bool) → TacticM (Option (Expr × Nat))
 
 /-- The implementation of the framed check, where one is registered
 (`Tamalean.Engine.Tactics.FramedCheck` registers its own). -/
@@ -1903,7 +1915,8 @@ private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu 
       if data.nodes > 1 then
         fellBack := some "no framed checker imported, or no frame"
         if let some f ← framedProofRef.get then
-          if let some r ← f sc sig registry dt ctx hv criteria? evs? A data handed? graph? graphOn? then
+          if let some r ← f sc sig registry dt ctx hv criteria? evs? A data handed? graph? graphOn?
+              native then
             return r
     if let some why := fellBack then
       trace[tamalean.kernelPieces] "{sc.tacticName}: the plan of {data.nodes} nodes is checked \
@@ -2126,7 +2139,7 @@ def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr
   let leavesMs := (← IO.monoMsNow) - tl₀
   let (proof, checkMs) ← leafPlanProofOf sc sig registry dt ctx htr hfu criteria? A data obs
     (native := mode == .native) graphArgs? (graph?.bind fun G => G.hnr?.map (G.NR, ·))
-    (framed := mode == .kernel) (handed? := handed?)
+    (framed := mode == .kernel || (mode == .native && handed?.isSome)) (handed? := handed?)
   g.assign proof
   let totalMs := (← IO.monoMsNow) - t₀
   return ({ data with provedWide },
@@ -3304,13 +3317,15 @@ private def certifyCurrentLeafPrepare (tacticName failureHint : String)
     -- in stages (`Search.CertifyStaged`), which run through give `Search.allTracesData`'s and
     -- `Search.certifyData`'s answers (`Search.allTracesStaged_finish`,
     -- `Search.certifyStaged_finish`)
-    -- `tamalean.settle "slice"` under `"kernel"`: the found plan settled by its read trace
+    -- `tamalean.settle "slice"` under `"kernel"` or `"native"`: the found plan settled by its
+    -- read trace
     -- (`Search.certifyStagedWith`), whose plans only the framed checker need accept; under no
     -- other mode (the search's own settling in its place)
     -- a framed answer goes only to the framed check: where the file lacks its soundness, which
     -- the framed check needs (`framedProof`), the search's own settling in its place
     let framedSound := (← getEnv).contains `Tamalean.Metatheory.Refutation.Checker.checkFramedPiece_sound
-    let slice ← if tamalean.settle.get (← getOptions) == "slice" && (← checkMode) == .kernel then do
+    let slice ← if tamalean.settle.get (← getOptions) == "slice" &&
+        ((← checkMode) == .kernel || (← checkMode) == .native) then do
         unless (← getEnv).contains sliceSettledName do
           throwError "{tacticName}: tamalean.settle \"slice\" needs \
             `import Tamalean.Engine.Tactics.FramedCheck`"

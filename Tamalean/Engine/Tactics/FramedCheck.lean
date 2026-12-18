@@ -68,9 +68,65 @@ private def framedPieceTheorem (sig registry : Expr) (A : CheckerArgs)
   let value := mkApp4 (mkConst ``And.intro) bounds checks hbounds hchecks
   Leaf.mkAuxTheoremOwnBudget (mkAnd bounds checks) value (kind? := `_framed_piece)
 
-/-- **The proof of a goal by a plan checked with a frame** (`FramedProof`). -/
+/-- What a piece's theorem states (`framedPieceTheorem`), with its decision procedure. -/
+private def framedPieceProp (sig registry : Expr) (A : CheckerArgs)
+    (next ctx frame plan leaves : Expr) : MetaM (Expr × Expr) := do
+  let ctxTy := mkApp (mkConst ``Ctx) sig
+  let dI ← destructorsE registry
+  let bounds := mkApp3 (mkConst ``Supply.Bounds) sig next ctx
+  let lhs := mkAppN (mkConst ``checkFramedFrom)
+    #[sig, dI, registry, A.C, A.E, A.D, next, ctx, frame, plan]
+  let rhs := mkApp2 (mkConst ``Option.some [Level.zero]) (mkApp (mkConst ``List [Level.zero]) ctxTy)
+    leaves
+  let checks ← mkEq lhs rhs
+  let ib ← synthInstance (mkApp (mkConst ``Decidable) bounds)
+  let ic ← synthInstance (mkApp (mkConst ``Decidable) checks)
+  return (mkAnd bounds checks, mkApp4 (mkConst ``instDecidableAnd) bounds checks ib ic)
+
+/-- The conjunction of `ps[lo:hi]` (`hi > lo`), balanced, with its decision procedure. -/
+private partial def andTree (ps : Array (Expr × Expr)) (lo hi : Nat) : Expr × Expr :=
+  if hi ≤ lo + 1 then ps[lo]! else
+  let mid := (lo + hi) / 2
+  let (p, ip) := andTree ps lo mid
+  let (q, iq) := andTree ps mid hi
+  (mkAnd p q, mkApp4 (mkConst ``instDecidableAnd) p q ip iq)
+
+/-- From `h`, a proof of `andTree ps lo hi`, the proof of each of `ps[lo:hi]`, in order. -/
+private partial def andProjs (ps : Array (Expr × Expr)) (lo hi : Nat) (h : Expr)
+    (acc : Array Expr) : Array Expr :=
+  if hi ≤ lo + 1 then acc.push h else
+  let mid := (lo + hi) / 2
+  let p := (andTree ps lo mid).1
+  let q := (andTree ps mid hi).1
+  let acc := andProjs ps lo mid (mkApp3 (mkConst ``And.left) p q h) acc
+  andProjs ps mid hi (mkApp3 (mkConst ``And.right) p q h) acc
+
+/-- How many pieces' statements one `native_decide` decides (`nativePieceProofs`): the compiler
+nests the decision of a conjunction as deep as its conjuncts are many. -/
+private def nativePiecesAtOnce : Nat := 8
+
+/-- **The pieces' statements proved by compiled code** (`tamalean.check "native"`): for every
+`nativePiecesAtOnce` of them, one `native_decide` of their conjunction, in an auxiliary theorem,
+and each statement by projection from it.  With the proofs, the milliseconds of compiled code's
+checks. -/
+private def nativePieceProofs (ps : Array (Expr × Expr)) : MetaM (Array Expr × Nat) := do
+  let t₀ ← IO.monoMsNow
+  let mut proofs := #[]
+  for lo in [0:ps.size:nativePiecesAtOnce] do
+    let chunk := ps.extract lo (lo + nativePiecesAtOnce)
+    let (conj, inst) := andTree chunk 0 chunk.size
+    let h ← nativeTrue "the plan's pieces (`checkFramedFrom`)"
+      (mkApp2 (mkConst ``Decidable.decide) conj inst)
+    let hAll ← Leaf.mkAuxTheoremOwnBudget conj
+      (mkApp3 (mkConst ``of_decide_eq_true) conj inst h) (kind? := `_framed_native)
+    proofs := andProjs chunk 0 chunk.size hAll proofs
+  return (proofs, (← IO.monoMsNow) - t₀)
+
+/-- **The proof of a goal by a plan checked with a frame** (`FramedProof`); with `native`, the
+pieces' checks made by compiled code (`nativePieceProofs`), the plans, the contexts and the frames
+cut into definitions of bounded depth (`cutDeepAll`). -/
 def framedProof : FramedProof :=
-  fun sc sig registry dt ctx hv criteria? evs? A data handed? graph? graphOn? => do
+  fun sc sig registry dt ctx hv criteria? evs? A data handed? graph? graphOn? native => do
   -- the proof names the soundness of the framed checker: without it, the standard check
   unless (← getEnv).contains `Tamalean.Metatheory.Refutation.Checker.checkFramedPiece_sound do
     return none
@@ -133,8 +189,38 @@ def framedProof : FramedProof :=
                 | none => []
               stack := subs.foldl (fun st d => if seen.contains d then st else (d, false) :: st)
                 ((path, true) :: stack)
-  -- each piece in that order: its theorem, and the proof that no valuation realizes its start
+  -- under "native": every piece's statement, its terms cut with one cache, decided by compiled
+  -- code (`nativePieceProofs`)
   let mut checkMs := 0
+  let mut nativeThm : Std.HashMap (List Nat) Expr := {}
+  if native then
+    let t₀ ← IO.monoMsNow
+    let mut terms : Array Expr := #[]
+    let mut ps : Array (List Nat) := #[]
+    for path in order do
+      if alias.contains path then continue
+      let some (_, _, _, frame, subs, _, _) := byPath[path]?
+        | throwError "{sc.tacticName}: no piece at a position the plan's pieces name"
+      let some sub := subPlanE? planE path
+        | throwError "{sc.tacticName}: no sub-plan at the position of a piece"
+      terms := terms ++ #[sub, starts[path]!, listE ctxTy (subs.map (starts[·]!)), toExpr frame]
+      ps := ps.push path
+    let (cut, n) ← cutDeepAll terms
+    let mut props : Array (Expr × Expr) := #[]
+    for path in ps, i in [0:ps.size] do
+      let some (_, (a, b), _, _, _, _, _) := byPath[path]?
+        | throwError "{sc.tacticName}: no piece at a position the plan's pieces name"
+      let next := mkApp2 (mkConst ``Supply.mk) (mkNatLit a) (mkNatLit b)
+      -- the plan, the start, the leaves and the frame, each cut
+      props := props.push (← framedPieceProp sig registry A next cut[4 * i + 1]! cut[4 * i + 3]!
+        cut[4 * i]! cut[4 * i + 2]!)
+    let (proofs, ms) ← nativePieceProofs props
+    for path in ps, pf in proofs do
+      nativeThm := nativeThm.insert path pf
+    checkMs := (← IO.monoMsNow) - t₀
+    trace[tamalean.kernelPieces] "{sc.tacticName}: compiled code checks the {ps.size} pieces of \
+      the plan of {data.nodes} nodes, its terms in {n} definitions, in {ms} ms"
+  -- each piece in that order: its theorem, and the proof that no valuation realizes its start
   let mut pieceMs : Array Nat := #[]
   let mut closed : Std.HashMap (List Nat) Expr := {}
   for path in order do
@@ -151,7 +237,9 @@ def framedProof : FramedProof :=
     let leavesE := listE ctxTy leaves.toList
     let frameE := toExpr frame
     let t ← IO.monoMsNow
-    let thm ← framedPieceTheorem sig registry A next start frameE sub leavesE
+    let thm ← match nativeThm[path]? with
+      | some pf => pure pf
+      | none => framedPieceTheorem sig registry A next start frameE sub leavesE
     checkMs := checkMs + ((← IO.monoMsNow) - t)
     pieceMs := pieceMs.push ((← IO.monoMsNow) - t)
     let hleaves ← mkMemForall registry dt sig leaves (subs.toArray.map (closed[·]!))

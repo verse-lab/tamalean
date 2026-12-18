@@ -14,7 +14,7 @@ meta import Tamalean.Engine.Tactics.FramedCheck
 `set_option tamalean.check` says who checks what the search found, where a tactic closes a goal by
 it (`certify`, `certify_all_traces`, `certify_leaf`, and the plans of `close_suffix`, `saturate`,
 `refute`, `chase` and `rclose`): `"kernel"`, the default, the kernel; `"native"`, compiled code,
-as `native_decide` does, the plan not settled, so the proof relies on the Lean compiler;
+as `native_decide` does, so the proof relies on the Lean compiler;
 `"none"`, nobody: the goal is closed with `sorry`, so the declaration warns that it uses `sorry`.
 
 Under `"kernel"`, `tamalean.settle` says how the proof is built: `"slice"`, the default, has the
