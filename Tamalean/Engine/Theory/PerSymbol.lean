@@ -23,7 +23,9 @@ Each symbol of the theory is
 
 Where patterns cannot say it, a merge or a rule at the root is a function (`MergeForm.fn`,
 `RootForm.fn`).  Matching is syntactic (`matchPat`).  An entry stands for equations besides AC
-(`SymbolNorm.equations`; the table's, `PerSymbol.equations`).
+(`SymbolNorm.equations`; the table's, `PerSymbol.equations`).  `PerSymbol.ofEquations` reads a
+table off a theory's equations, each oriented left to right, and lists those of no recognized
+shape: a symbol is AC with its unit and merge, has rules at the root, or is kept.
 
 `PerSymbol.top` is the normalizing constructor.  The proofs that it is certified and has the laws
 `NormalizedEquationalTheory` asks are in `Tamalean/Metatheory/Theories/PerSymbol/`.
@@ -349,5 +351,60 @@ def acSpec : AC.ACSpec TSig where
   decls_nodup := acDecls_pairwise P.entries P.nodup
 
 end PerSymbol
+
+/-! ## Reading a table off the equations -/
+
+/-- **A table read off a theory's equations**, with the equations it does not stand for. -/
+structure FromEquations (TSig : GTermSignature) where
+  /-- the table -/
+  table : PerSymbol TSig
+  /-- the equations neither AC for the table's AC symbols nor one the table stands for -/
+  unrecognized : Equations TSig
+
+namespace FromEquations
+
+variable (E : Equations TSig)
+
+/-- `u` when the unit law `f(x, u) = x` is among the equations. -/
+def unit? (f : TSig.FunSym) : Option TSig.FunSym :=
+  E.findSome? fun e =>
+    match e.1 with
+    | .func _ [_, .func u []] => if e = SymbolNorm.unitEquation f u then some u else none
+    | _ => none
+
+/-- The merge at the AC symbol `f` with unit `u`, by the first equation `f(p₁, p₂) = r` that is
+`hom`'s or `cancel`'s, or else has `p₁` and `p₂` no variables (a rule). -/
+def merge? (f u : TSig.FunSym) : Option (MergeForm TSig) :=
+  E.findSome? fun e =>
+    match e with
+    | (.func f' [l@(.func g [_, _]), r@(.func _ [_, _])], res@(.func _ [.func h [_, _], _])) =>
+        if (MergeForm.hom g h).equation f u = some e then some (.hom g h)
+        else if f' = f then some (.rule ⟨l, r, res⟩) else none
+    | (.func _ [.metaVar _, .metaVar _], .func _ []) =>
+        if MergeForm.cancel.equation f u = some e then some .cancel else none
+    | (.func f' [l@(.func _ _), r@(.func _ _)], res) =>
+        if f' = f then some (.rule ⟨l, r, res⟩) else none
+    | _ => none
+
+/-- **The entry of `f`**: AC, with its unit and merge, when AC for `f` and a unit law are among
+the equations; rules at the root, the equations whose left side `f` heads, when there are some;
+kept otherwise. -/
+def entry (f : TSig.FunSym) : SymbolNorm TSig :=
+  match (if (AC.SpineDecl.equations ⟨f⟩).all (· ∈ E) then unit? E f else none) with
+  | some u => .ac u (merge? E f u)
+  | none =>
+      match E.filter fun e => match e.1 with | .func g _ => decide (g = f) | _ => false with
+      | [] => .kept
+      | rs => .root (.rules rs)
+
+end FromEquations
+
+/-- **The table of the symbols `syms` read off the equations `E`**, each oriented left to right
+(`FromEquations.entry`), and the equations of no recognized shape. -/
+def PerSymbol.ofEquations (syms : List TSig.FunSym) (h : syms.Nodup) (E : Equations TSig) :
+    FromEquations TSig :=
+  let P : PerSymbol TSig := ⟨syms.map fun f => (f, FromEquations.entry E f), by
+    simpa [List.map_map, Function.comp_def] using h⟩
+  ⟨P, E.filter fun e => !decide (e ∈ P.acSpec.equations ++ P.equations)⟩
 
 end Tamalean.Engine
