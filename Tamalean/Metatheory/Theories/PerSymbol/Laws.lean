@@ -80,7 +80,7 @@ structure Laws (rules : Equations TSig) : Prop where
 
 /-! ## How `PerSymbol.top` treats a symbol -/
 
-variable {P}
+variable {P} {E}
 
 theorem mem_of_lookup {f : TSig.FunSym} {k : SymbolNorm TSig} (h : P.lookup f = some k) :
     (f, k) ∈ P.entries := by
@@ -149,6 +149,11 @@ theorem top_ac {f u : TSig.FunSym} {m : Option (Merge TSig)} (h : P.lookup f = s
   | none => exact mulN_eq_sum a b
   | some M => rfl
 
+/-- At an AC symbol without a merge, `top` is `mulN`. -/
+theorem top_mulN {f u : TSig.FunSym} (h : P.lookup f = some (.ac u none)) (a b : GTerm TSig) :
+    P.top f [a, b] = mulN f u a b := by
+  rw [top_of_lookup h]; rfl
+
 theorem top_ac_of_length {f u : TSig.FunSym} {m : Option (Merge TSig)}
     (h : P.lookup f = some (.ac u m)) {args : List (GTerm TSig)} (hl : args.length ≠ 2) :
     P.top f args = .func f args := by
@@ -178,5 +183,40 @@ theorem isAtom_of_lookup {f op u : TSig.FunSym} {m : Option (Merge TSig)}
     ACU.IsAtom op u (.func f args) := by
   refine ACU.isAtom_func (fun h => ?_) (fun h => hargs h.2)
   rw [h.1, hop] at hf; cases hf; cases hk
+
+/-! ## An AC symbol, from its own entry -/
+
+section AC
+
+variable {op u : TSig.FunSym} {m : Option (Merge TSig)} (hop : P.lookup op = some (.ac u m))
+  (hu : P.lookup u = some .kept)
+
+include hop hu in
+/-- `u` is a unit of `op` on canonical terms. -/
+theorem ac_unit_right (hM : MergeLaws (acMerge m) E op u (layer P))
+    (hcanon : ∀ g g' h, Canon P.top g → Canon P.top g' → Mergeable (acMerge m) g g' →
+      (acMerge m).combine g g' = some h → Canon P.top h)
+    {a : GTerm TSig} (ha : Canon P.top a) : P.top op [a, .func u []] = a := by
+  rw [top_ac hop]
+  exact sum_unit (top_ac hop) hM hcanon ha
+
+include hu in
+/-- Sums of canonical terms at an AC symbol without a merge are canonical. -/
+theorem canon_mulN (hop : P.lookup op = some (.ac u none)) {a b : GTerm TSig}
+    (ha : Canon P.top a) (hb : Canon P.top b) : Canon P.top (mulN op u a b) := by
+  rw [mulN_eq_sum]
+  exact canon_sum (top_ac hop) (top_kept hu []) (noKeys_laws (E := []) (inT := layer P))
+    (fun g g' _ _ _ hm => absurd hm (not_mergeable_noKeys g g')) ha hb
+
+include hu in
+/-- A layer atom of a sum without a merge is one of a summand. -/
+theorem layerAtoms_mulN (hop : P.lookup op = some (.ac u none)) {a b v : GTerm TSig}
+    (h : v ∈ layerAtoms (layer P) (mulN op u a b)) :
+    v ∈ layerAtoms (layer P) a ∨ v ∈ layerAtoms (layer P) b := by
+  rw [mulN_eq_sum] at h
+  exact layerAtoms_sum (layer_of_mem (mem_of_lookup hop)) (layer_of_mem (mem_of_lookup hu))
+    (noKeys_laws (E := [])) h
+
+end AC
 
 end Tamalean.Metatheory.Theories.PerSymbol

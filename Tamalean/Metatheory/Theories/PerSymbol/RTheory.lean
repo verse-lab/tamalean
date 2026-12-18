@@ -10,7 +10,9 @@ public import Tamalean.Metatheory.Theory.JoinSound
 From `PerSymbol.Laws` alone: `PerSymbol.top` is canonical on canonical arguments
 (`topCanon`), certified (`cert`), has the layer-atom law (`layerAtomsClosed`) and is composable
 (`composable`), so it has the swap law (`RTheory.Composable.swapAtEach`).  `PerSymbol.rtheory` is
-the rewrite theory, and `NormalizedEquationalTheory.ofPerSymbol` the theory the frontend reads.
+the rewrite theory, whose kept symbols keep their arguments (`RTheory.keepsArgs`: the search
+splits an equation of two of their applications), and `NormalizedEquationalTheory.ofPerSymbol`
+the theory the frontend reads.
 -/
 
 @[expose] public section
@@ -274,6 +276,15 @@ theorem fresh_occurs : NormFreshOccurs (norm P.top) := by
 
 /-! ## The rewrite theory -/
 
+/-- A kept symbol's application is its own normal form. -/
+theorem top_of_keepsArgs {P : PerSymbol TSig} {f : TSig.FunSym} (h : P.keepsArgs f = true)
+    (args : List (GTerm TSig)) : P.top f args = .func f args := by
+  obtain ⟨⟨g, k⟩, hm, he⟩ := List.any_eq_true.mp h
+  simp only [Bool.and_eq_true, beq_iff_eq] at he
+  obtain ⟨rfl, hk⟩ := he
+  cases k <;> simp at hk
+  exact top_kept (lookup_of_mem hm) args
+
 /-- **The theory as a rewrite theory modulo AC.** -/
 def rtheory (P : PerSymbol TSig) (E rules : Equations TSig) (h : Laws P E rules) :
     RTheory TSig where
@@ -288,6 +299,8 @@ def rtheory (P : PerSymbol TSig) (E rules : Equations TSig) (h : Laws P E rules)
   isOpaque := P.isOpaque
   shapeSafe := P.shapeSafe
   gated := gatedShape
+  keepsArgs := P.keepsArgs
+  keepsArgs_sound _ h := NormConstructor.keepsArgs fun args _ => top_of_keepsArgs h args
   acInTheory d hd := by
     obtain ⟨u, m, hf⟩ := acDecl_entry hd
     exact isOpaque_of_mem hf

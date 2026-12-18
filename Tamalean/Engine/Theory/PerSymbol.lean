@@ -126,6 +126,10 @@ def lookup (f : TSig.FunSym) : Option (SymbolNorm TSig) :=
 @[noinline] def shapeSafe (f : TSig.FunSym) : Bool :=
   !P.entries.any fun e => e.1 == f && !e.2.isKept
 
+/-- Heads that keep their arguments: the kept symbols. -/
+@[noinline] def keepsArgs (f : TSig.FunSym) : Bool :=
+  P.entries.any fun e => e.1 == f && e.2 matches .kept
+
 /-- The AC symbols. -/
 def acDecls : List (AC.SpineDecl TSig) :=
   P.entries.filterMap fun e => e.2.acUnit?.map fun _ => ⟨e.1⟩

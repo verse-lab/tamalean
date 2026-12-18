@@ -21,15 +21,11 @@ open Tamalean.Spec
 
 namespace Tamalean.Examples.HEncMonoid
 
-open Tamalean.Metatheory Tamalean.Engine in
-/-- The theory with its normalizer (`HEnc.top_cert`) and the laws the frontend reads. -/
-instance HEnc.normalized : Theories.NormalizedEquationalTheory HEnc.Symbols where
-  toEquationalTheory := HEnc.theory
-  rtheory S := HEnc.rtheory S
-  rtheory_equations S := HEnc.rtheory_equations S
-  composable S := HEnc.rtheory_composable S
-  layerAtomsClosed S := HEnc.rtheory_layerAtomsClosed S
-  swapAtEach S := HEnc.rtheory_swapAtEach S
+open Tamalean.Metatheory in
+/-- The theory with its normalizer described per symbol (`HEnc.perSymbol`) and the laws the
+frontend reads, derived from `HEnc.laws`. -/
+instance HEnc.normalized : Theories.NormalizedEquationalTheory HEnc.Symbols :=
+  Theories.NormalizedEquationalTheory.ofPerSymbol HEnc.perSymbol HEnc.rules HEnc.laws
 
 tamarin_theory_file "henc_tally.spthy" with_theories [HEnc.normalized]
 
