@@ -537,6 +537,21 @@ theorem composable : (rtheory P E rules h).Composable where
   alien_subterm := alien_subterm h
   equations_inTheory e he := h.inTheory e ((rtheory_equations h e).mp he)
 
+/-- **An AC-only symbol is a union** of the theory, which the leaf tactics read
+(`NormalizedEquationalTheory.leafUnion?`). -/
+theorem unionAt_acOnly [Destructors TSig] {f : TSig.FunSym} (hf : P.lookup f = some .acOnly) :
+    (rtheory P E rules h).UnionAt f where
+  decl := ⟨⟨f⟩, AC.declFor_of_mem P.acSpec
+    (List.mem_filterMap.mpr ⟨(f, .acOnly), mem_of_lookup hf, rfl⟩)⟩
+  inTheory := isOpaque_of_lookup hf
+  top args := by
+    show P.top f args = AC.acTop P.acSpec f args
+    have hd : P.acSpec.declFor f = some ⟨f⟩ := AC.declFor_of_mem P.acSpec
+      (List.mem_filterMap.mpr ⟨(f, .acOnly), mem_of_lookup hf, rfl⟩)
+    rw [top_acOnly hf]
+    exact Join.acTop_congr (by simp [AC.declFor_acSpec₁, hd]) args
+  topCanon := topCanon h
+
 /-! ## Run by the engine's own code -/
 
 section With
