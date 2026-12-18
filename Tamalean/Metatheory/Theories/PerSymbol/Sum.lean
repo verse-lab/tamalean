@@ -32,53 +32,80 @@ open Tamalean.Engine.Theories.Xor (xflat encode)
 open Tamalean.Engine.Theories.DHMonoid (mulN)
 
 variable {TSig : GTermSignature} {M : Merge TSig} {E : Equations TSig} {op u : TSig.FunSym}
-  {inT : TSig.FunSym → Bool}
+  {inT : TSig.FunSym → Bool} {Q : GTerm TSig → Prop}
 
-/-! ## The atoms of a sum -/
+/-! ## The atoms of a sum
 
-theorem atom_ins (hM : MergeLaws M E op u inT) {f : GTerm TSig} (hf : ACU.IsAtom op u f)
-    {R : List (GTerm TSig)} (hR : ∀ v ∈ R, ACU.IsAtom op u v) :
-    ∀ v ∈ M.ins f R, ACU.IsAtom op u v :=
-  forall_ins (fun g f _ _ _ hm hc => hM.atom g f _ hm hc) hf hR
+On summands whose atoms are of `Q`, the atoms the merge's laws are about. -/
 
+section Atoms
+
+variable (hM : MergeLaws M E op u inT Q) {a b : GTerm TSig}
+  (hQ : ∀ v ∈ xflat op u a ++ xflat op u b, Q v)
+
+include hM hQ in
+/-- The atoms of both summands, inserted one by one, are atoms of `op` and of `Q`. -/
+theorem atoms_foldr_ins :
+    ∀ v ∈ (xflat op u a ++ xflat op u b).foldr M.ins [], ACU.IsAtom op u v ∧ Q v :=
+  forall_foldr_ins (P := fun v => ACU.IsAtom op u v ∧ Q v)
+    (fun g f _ hg hf hm hc => ⟨hM.atom g f _ hg.2 hf.2 hm hc, hM.closed g f _ hg.2 hf.2 hm hc⟩)
+    (by simp) fun w hw => ⟨by
+      rcases List.mem_append.mp hw with hw | hw <;> exact ACU.isAtom_of_mem_xflat hw, hQ w hw⟩
+
+include hM hQ in
 /-- The atoms of a sum: the atoms of both summands, inserted one by one, sorted. -/
-theorem xflat_sum (hM : MergeLaws M E op u inT) (a b : GTerm TSig) :
+theorem xflat_sum :
     xflat op u (M.sum op u a b) =
       insertAll ((xflat op u a ++ xflat op u b).foldr M.ins []) [] := by
   refine ACU.xflat_encode fun v hv => ?_
   rcases mem_insertAll.mp hv with h | h
-  · refine forall_foldr_ins (P := ACU.IsAtom op u) (fun g f _ _ _ hm hc => hM.atom g f _ hm hc)
-      (by simp) (fun w hw => ?_) v h
-    rcases List.mem_append.mp hw with hw | hw <;> exact ACU.isAtom_of_mem_xflat hw
+  · exact (atoms_foldr_ins hM hQ v h).1
   · simp at h
 
+include hM hQ in
+/-- A sum's atoms are of `Q`. -/
+theorem forall_xflat_sum : ∀ v ∈ xflat op u (M.sum op u a b), Q v := by
+  rw [xflat_sum hM hQ]
+  intro v hv
+  rcases mem_insertAll.mp hv with h | h
+  · exact (atoms_foldr_ins hM hQ v h).2
+  · simp at h
+
+include hM hQ in
 /-- A sum's atoms are sorted, none two of one key. -/
-theorem sorted_xflat_sum (hM : MergeLaws M E op u inT) (a b : GTerm TSig) :
+theorem sorted_xflat_sum :
     Sorted (xflat op u (M.sum op u a b)) ∧ NoMerge M (xflat op u (M.sum op u a b)) := by
-  rw [xflat_sum hM]
+  rw [xflat_sum hM hQ]
   exact ⟨insertAll_sorted _ sorted_nil,
-    noMerge_perm (perm_insertAll_nil _).symm (noMerge_foldr hM (by simp [NoMerge]) _)⟩
+    noMerge_perm (perm_insertAll_nil _).symm (noMerge_foldr hM (by simp) (by simp [NoMerge]) hQ)⟩
 
-theorem encode_xflat_sum (hM : MergeLaws M E op u inT) (a b : GTerm TSig) :
-    encode op u (xflat op u (M.sum op u a b)) = M.sum op u a b := by
-  rw [xflat_sum hM]; rfl
+include hM hQ in
+theorem encode_xflat_sum : encode op u (xflat op u (M.sum op u a b)) = M.sum op u a b := by
+  rw [xflat_sum hM hQ]; rfl
 
+include hM hQ in
 /-- The atoms of a sum add up to the atoms of both summands. -/
-theorem denEq_sum (hM : MergeLaws M E op u inT) (a b : GTerm TSig) :
-    DenEq M (xflat op u (M.sum op u a b)) (xflat op u a ++ xflat op u b) := by
-  rw [xflat_sum hM]
-  have h := denEq_foldr hM [] (xflat op u a ++ xflat op u b)
+theorem denEq_sum : DenEq M (xflat op u (M.sum op u a b)) (xflat op u a ++ xflat op u b) := by
+  rw [xflat_sum hM hQ]
+  have h := denEq_foldr hM (R := []) (by simp) hQ
   rw [List.nil_append] at h
-  exact (DenEq.of_perm hM (perm_insertAll_nil _)).trans h
+  refine (DenEq.of_perm hM (perm_insertAll_nil _) fun v hv => ?_).trans h
+  rcases mem_insertAll.mp hv with h' | h'
+  · exact (atoms_foldr_ins hM hQ v h').2
+  · simp at h'
+
+end Atoms
 
 /-! ## Canonical sums -/
+
+/-- A canonical atom of `op`: what a merge's laws are about, for the sum at `op`. -/
+abbrev CanonAtom (nm : NormConstructor TSig) (op u : TSig.FunSym) (t : GTerm TSig) : Prop :=
+  Canon nm t ∧ ACU.IsAtom op u t
 
 section Canonical
 
 variable {nm : NormConstructor TSig} (hop : ∀ a b, nm op [a, b] = M.sum op u a b)
-  (hu : nm u [] = .func u []) (hM : MergeLaws M E op u inT)
-  (hcanon : ∀ g f h, Canon nm g → Canon nm f → Mergeable M g f → M.combine g f = some h →
-    Canon nm h)
+  (hu : nm u [] = .func u []) (hM : MergeLaws M E op u inT (CanonAtom nm op u))
 
 include hu in
 theorem canon_unit : Canon nm (.func u []) := canon_func.mpr ⟨by simp, hu⟩
@@ -89,7 +116,7 @@ theorem eq_sum_of_canon {a b : GTerm TSig} (h : Canon nm (.func op [a, b])) :
     GTerm.func op [a, b] = M.sum op u a b := by
   rw [← hop a b]; exact (canon_func.mp h).2.symm
 
-include hop hM hcanon in
+include hop hM in
 /-- **A canonical term's atoms at `op`** are sorted and canonical, and none two have one key. -/
 theorem canon_xflat : ∀ t : GTerm TSig, Canon nm t →
     Sorted (xflat op u t) ∧ (∀ v ∈ xflat op u t, Canon nm v) ∧ NoMerge M (xflat op u t) := by
@@ -107,16 +134,24 @@ theorem canon_xflat : ∀ t : GTerm TSig, Canon nm t →
       intro h
       have ha := iha (canon_args h a (by simp))
       have hb := ihb (canon_args h b (by simp))
+      have hQ : ∀ v ∈ xflat op u a ++ xflat op u b, CanonAtom nm op u v := fun v hv =>
+        ⟨(List.forall_mem_append.mpr ⟨ha.2.1, hb.2.1⟩) v hv, by
+          rcases List.mem_append.mp hv with hv | hv <;> exact ACU.isAtom_of_mem_xflat hv⟩
       rw [eq_sum_of_canon hop h]
-      refine ⟨(sorted_xflat_sum hM a b).1, fun v hv => ?_, (sorted_xflat_sum hM a b).2⟩
-      rw [xflat_sum hM] at hv
-      rcases mem_insertAll.mp hv with h' | h'
-      · refine forall_foldr_ins (P := Canon nm) (fun g f _ hg hf hm hc => hcanon g f _ hg hf hm hc)
-          (by simp) (fun w hw => ?_) v h'
-        rcases List.mem_append.mp hw with hw | hw
-        · exact ha.2.1 w hw
-        · exact hb.2.1 w hw
-      · simp at h'
+      exact ⟨(sorted_xflat_sum hM hQ).1, fun v hv => (forall_xflat_sum hM hQ v hv).1,
+        (sorted_xflat_sum hM hQ).2⟩
+
+include hop hM in
+/-- The atoms of a canonical term are canonical atoms. -/
+theorem canonAtom_xflat {a : GTerm TSig} (ha : Canon nm a) :
+    ∀ v ∈ xflat op u a, CanonAtom nm op u v :=
+  fun v hv => ⟨(canon_xflat hop hM a ha).2.1 v hv, ACU.isAtom_of_mem_xflat hv⟩
+
+include hop hM in
+/-- The atoms of two canonical terms are canonical atoms. -/
+theorem canon_xflat_pair {a b : GTerm TSig} (ha : Canon nm a) (hb : Canon nm b) :
+    ∀ v ∈ xflat op u a ++ xflat op u b, CanonAtom nm op u v :=
+  List.forall_mem_append.mpr ⟨canonAtom_xflat hop hM ha, canonAtom_xflat hop hM hb⟩
 
 include hop hM in
 /-- A canonical term is the encoding of its atoms at `op`. -/
@@ -127,7 +162,10 @@ theorem encode_xflat : ∀ t : GTerm TSig, Canon nm t → encode op u (xflat op 
   | const s => intro _; rw [ACU.xflat_atom (ACU.isAtom_const s)]; rfl
   | unit => intro _; rw [ACU.xflat_unit]; rfl
   | other f args _ hat => intro _; rw [ACU.xflat_atom hat]; rfl
-  | app a b _ _ => intro h; rw [eq_sum_of_canon hop h, encode_xflat_sum hM]
+  | app a b _ _ =>
+      intro h
+      rw [eq_sum_of_canon hop h, encode_xflat_sum hM
+        (canon_xflat_pair hop hM (canon_args h a (by simp)) (canon_args h b (by simp)))]
 
 include hop hu in
 /-- The encoding of a sorted list of canonical atoms, none two of one key, is canonical. -/
@@ -166,29 +204,23 @@ theorem canon_encode : ∀ {l : List (GTerm TSig)}, Sorted l →
               rfl
       exact key cs hs hl hn
 
-include hop hu hM hcanon in
+include hop hu hM in
 /-- **Sums of canonical terms are canonical.** -/
 theorem canon_sum {a b : GTerm TSig} (ha : Canon nm a) (hb : Canon nm b) :
     Canon nm (M.sum op u a b) := by
-  have hxa := canon_xflat hop hM hcanon a ha
-  have hxb := canon_xflat hop hM hcanon b hb
-  rw [← encode_xflat_sum hM]
-  refine canon_encode hop hu (sorted_xflat_sum hM a b).1 (fun v hv => ?_)
-    (sorted_xflat_sum hM a b).2
-  rw [xflat_sum hM] at hv
+  have hQ := canon_xflat_pair hop hM ha hb
+  rw [← encode_xflat_sum hM hQ]
+  refine canon_encode hop hu (sorted_xflat_sum hM hQ).1 (fun v hv => ?_)
+    (sorted_xflat_sum hM hQ).2
+  rw [xflat_sum hM hQ] at hv
   rcases mem_insertAll.mp hv with h | h
-  · refine forall_foldr_ins (P := fun v => Canon nm v ∧ ACU.IsAtom op u v)
-      (fun g f _ hg hf hm hc => ⟨hcanon g f _ hg.1 hf.1 hm hc, hM.atom g f _ hm hc⟩)
-      (by simp) (fun w hw => ?_) v h
-    rcases List.mem_append.mp hw with hw | hw
-    · exact ⟨hxa.2.1 w hw, ACU.isAtom_of_mem_xflat hw⟩
-    · exact ⟨hxb.2.1 w hw, ACU.isAtom_of_mem_xflat hw⟩
+  · exact (atoms_foldr_ins hM hQ v h).2
   · simp at h
 
-include hop hM hcanon in
+include hop hM in
 /-- `u` is a unit of the sum on canonical terms. -/
 theorem sum_unit {a : GTerm TSig} (ha : Canon nm a) : M.sum op u a (.func u []) = a := by
-  have hx := canon_xflat hop hM hcanon a ha
+  have hx := canon_xflat hop hM a ha
   unfold Merge.sum
   rw [ACU.xflat_unit, List.append_nil, insertAll_canon (foldr_ins_perm hx.2.2),
     insertAll_of_sorted hx.1, encode_xflat hop hM a ha]
@@ -199,30 +231,40 @@ end Canonical
 
 section Faithful
 
-variable (hM : MergeLaws M E op u inT)
+variable (hM : MergeLaws M E op u inT Q)
 
 include hM in
 /-- **A sum is determined by what its atoms add up to.** -/
-theorem sum_eq {a b c d : GTerm TSig}
+theorem sum_eq {a b c d : GTerm TSig} (hab : ∀ v ∈ xflat op u a ++ xflat op u b, Q v)
+    (hcd : ∀ v ∈ xflat op u c ++ xflat op u d, Q v)
     (h : DenEq M (xflat op u a ++ xflat op u b) (xflat op u c ++ xflat op u d)) :
     M.sum op u a b = M.sum op u c d := by
-  rw [← encode_xflat_sum hM a b, ← encode_xflat_sum hM c d,
-    eq_of_denEq (sorted_xflat_sum hM a b).1 (sorted_xflat_sum hM c d).1
-      (sorted_xflat_sum hM a b).2 (sorted_xflat_sum hM c d).2
-      (((denEq_sum hM a b).trans h).trans (denEq_sum hM c d).symm)]
+  rw [← encode_xflat_sum hM hab, ← encode_xflat_sum hM hcd,
+    eq_of_denEq (sorted_xflat_sum hM hab).1 (sorted_xflat_sum hM hcd).1
+      (sorted_xflat_sum hM hab).2 (sorted_xflat_sum hM hcd).2
+      (((denEq_sum hM hab).trans h).trans (denEq_sum hM hcd).symm)]
 
-include hM in
-theorem sum_comm (a b : GTerm TSig) : M.sum op u a b = M.sum op u b a :=
-  sum_eq hM (DenEq.of_perm hM List.perm_append_comm)
+variable {a b c : GTerm TSig} (ha : ∀ v ∈ xflat op u a, Q v) (hb : ∀ v ∈ xflat op u b, Q v)
+  (hc : ∀ v ∈ xflat op u c, Q v)
 
-include hM in
+include hM ha hb in
+theorem sum_comm : M.sum op u a b = M.sum op u b a :=
+  sum_eq hM (List.forall_mem_append.mpr ⟨ha, hb⟩) (List.forall_mem_append.mpr ⟨hb, ha⟩)
+    (DenEq.of_perm hM List.perm_append_comm (List.forall_mem_append.mpr ⟨ha, hb⟩))
+
+include hM ha hb hc in
 /-- The reordering equation. -/
-theorem sum_swap (a b c : GTerm TSig) :
-    M.sum op u (M.sum op u a b) c = M.sum op u (M.sum op u a c) b := by
-  refine sum_eq hM ?_
-  refine (DenEq.append hM (denEq_sum hM a b) (DenEq.refl _)).trans ?_
-  refine DenEq.trans ?_ (DenEq.append hM (denEq_sum hM a c) (DenEq.refl _)).symm
-  refine DenEq.of_perm hM ?_
+theorem sum_swap : M.sum op u (M.sum op u a b) c = M.sum op u (M.sum op u a c) b := by
+  have hab := List.forall_mem_append.mpr ⟨ha, hb⟩
+  have hac := List.forall_mem_append.mpr ⟨ha, hc⟩
+  have hsab := forall_xflat_sum hM hab
+  have hsac := forall_xflat_sum hM hac
+  refine sum_eq hM (List.forall_mem_append.mpr ⟨hsab, hc⟩)
+    (List.forall_mem_append.mpr ⟨hsac, hb⟩) ?_
+  refine (DenEq.append hM hsab hab hc hc (denEq_sum hM hab) (DenEq.refl _)).trans ?_
+  refine DenEq.trans ?_
+    (DenEq.append hM hsac hac hb hb (denEq_sum hM hac) (DenEq.refl _)).symm
+  refine DenEq.of_perm hM ?_ (List.forall_mem_append.mpr ⟨hab, hc⟩)
   simp only [List.append_assoc]
   exact List.Perm.append_left _ List.perm_append_comm
 
@@ -241,7 +283,7 @@ theorem sum_pair {g f : GTerm TSig} (hg : ACU.IsAtom op u g) (hf : ACU.IsAtom op
 
 section Steps
 
-variable (hA : ACU.HasACU E op u) (hM : MergeLaws M E op u inT)
+variable (hA : ACU.HasACU E op u) (hM : MergeLaws M E op u inT Q)
 
 include hA hM in
 /-- **Inserting an atom is derivable.** -/
@@ -350,7 +392,7 @@ theorem layerAtoms_of_mem_xflat :
       · exact ⟨a, by simp, iha h hv⟩
       · exact ⟨b, by simp, ihb h hv⟩
 
-theorem layerAtoms_ins (hM : MergeLaws M E op u inT) {f v : GTerm TSig} :
+theorem layerAtoms_ins (hM : MergeLaws M E op u inT Q) {f v : GTerm TSig} :
     ∀ {L : List (GTerm TSig)} {w : GTerm TSig}, w ∈ M.ins f L → v ∈ layerAtoms inT w →
       v ∈ layerAtoms inT f ∨ ∃ x ∈ L, v ∈ layerAtoms inT x := by
   intro L w hw hv
@@ -373,7 +415,7 @@ theorem layerAtoms_ins (hM : MergeLaws M E op u inT) {f v : GTerm TSig} :
     · exact Or.inr ⟨w, hw, hv⟩
     · rw [List.mem_singleton.mp hw] at hv; exact Or.inl hv
 
-theorem layerAtoms_foldr (hM : MergeLaws M E op u inT) {v : GTerm TSig} (L : List (GTerm TSig)) :
+theorem layerAtoms_foldr (hM : MergeLaws M E op u inT Q) {v : GTerm TSig} (L : List (GTerm TSig)) :
     ∀ {N : List (GTerm TSig)} {w : GTerm TSig}, w ∈ N.foldr M.ins L → v ∈ layerAtoms inT w →
       (∃ x ∈ L, v ∈ layerAtoms inT x) ∨ ∃ x ∈ N, v ∈ layerAtoms inT x
   | [], w, hw, hv => Or.inl ⟨w, hw, hv⟩
@@ -387,7 +429,7 @@ theorem layerAtoms_foldr (hM : MergeLaws M E op u inT) {v : GTerm TSig} (L : Lis
 
 include hop hun in
 /-- **A layer atom of a sum is a layer atom of a summand.** -/
-theorem layerAtoms_sum (hM : MergeLaws M E op u inT) {a b v : GTerm TSig}
+theorem layerAtoms_sum (hM : MergeLaws M E op u inT Q) {a b v : GTerm TSig}
     (h : v ∈ layerAtoms inT (M.sum op u a b)) :
     v ∈ layerAtoms inT a ∨ v ∈ layerAtoms inT b := by
   obtain ⟨e, he, hv⟩ := layerAtoms_encode hop hun _ v h
@@ -412,12 +454,13 @@ theorem not_mergeable_noKeys (g f : GTerm TSig) : ¬ Mergeable (noKeys (TSig := 
   rintro ⟨k, h, -⟩; cases h
 
 /-- Without keys, nothing merges. -/
-theorem noKeys_laws : MergeLaws (noKeys (TSig := TSig)) E op u inT where
+theorem noKeys_laws : MergeLaws (noKeys (TSig := TSig)) E op u inT Q where
   equal g f h := absurd h (not_mergeable_noKeys g f)
-  key_combine _ _ _ _ h := by cases h
-  comm g f h := absurd h (not_mergeable_noKeys g f)
-  assoc _ _ _ _ h := by cases h
-  atom g f _ h := absurd h (not_mergeable_noKeys g f)
+  closed g f _ _ _ h := absurd h (not_mergeable_noKeys g f)
+  key_combine _ _ _ _ _ _ h := by cases h
+  comm g f _ _ h := absurd h (not_mergeable_noKeys g f)
+  assoc _ _ _ _ _ _ _ h := by cases h
+  atom g f _ _ _ h := absurd h (not_mergeable_noKeys g f)
   layer g f _ h := absurd h (not_mergeable_noKeys g f)
 
 theorem foldr_ins_noKeys (R : List (GTerm TSig)) :
