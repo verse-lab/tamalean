@@ -590,13 +590,14 @@ theorem firstArg_isSome {inT : Sig.FunSym → Bool} {w : Sig.GTerm} {σ : Sig.Te
   rw [firstArg, List.find?_isSome]
   exact ⟨k, hk, by simpa using hw⟩
 
-include hn
-
-/-- **A route runs**: from any state with the persistent facts of the state the steps before
+/-- **A route runs**, given the deconstruction rules of the layer's symbols: from any state with the persistent facts of the state the steps before
 reach, it ends with `KD u`, only adding facts. -/
-theorem kdRoute_runs {w : Sig.GTerm} {pre : GDetailedTrace Sig} {s : GState Sig}
+theorem kdRoute_runs_of {inT : Sig.FunSym → Bool}
+    (hmem : ∀ {g : Sig.FunSym}, inT g = true → ∀ (hgd : Sig.isDestructor g = false) {i : Nat},
+      i < Sig.funArity g → AttackerRules.kdTheory Sig g i hgd ∈ registry.rules)
+    {w : Sig.GTerm} {pre : GDetailedTrace Sig} {s : GState Sig}
     (hpre : GSteps registry initialState pre s) :
-    ∀ {u : Sig.GTerm} {D : GDetailedTrace Sig}, kdRoute registry hn.inT w pre u = some D →
+    ∀ {u : Sig.GTerm} {D : GDetailedTrace Sig}, kdRoute registry inT w pre u = some D →
       ∀ t : GState Sig, s.persistent ⊆ t.persistent →
         ∃ t', GSteps registry t D t' ∧ t.Le t' ∧ GFact.KD u ∈ t'.persistent := by
   induction pre using List.reverseRecOn generalizing s with
@@ -631,7 +632,7 @@ theorem kdRoute_runs {w : Sig.GTerm} {pre : GDetailedTrace Sig} {s : GState Sig}
                 -- the deconstruction fires
                 obtain ⟨t₂, g₂, le₂, hc₂⟩ := fire_available registry
                   (st := kdTheoryStep registry g i hgd ra.valuation)
-                  (hn.kdTheory_mem hgT hgd hik) rfl
+                  (hmem hgT hgd hik) rfl
                   (by simp [kdTheoryStep, AttackerRules.kdTheory, AttackerRules.kdTheoryRule])
                   kdTheoryStep_noLinear
                   (by
@@ -652,13 +653,20 @@ theorem kdRoute_runs {w : Sig.GTerm} {pre : GDetailedTrace Sig} {s : GState Sig}
           · cases h
       · exact ih hdt h t hsub₁
 
-/-- **Without a route, the layer atom is known**: when the steps before give no route to
+/-- **Without a route, the layer atom is known**, on steps before whose constructions off the
+layer conclude terms off it: when the steps before give no route to
 `KD u`, the attacker knows `KU w` for every layer atom `w` of `u`. -/
-theorem kdRoute_none {w : Sig.GTerm} {pre : GDetailedTrace Sig}
-    {s : GState Sig} (hpre : GSteps registry initialState pre s) :
-    ∀ {u : Sig.GTerm}, GFact.KU u ∈ s.persistent → w ∈ layerAtoms hn.inT u →
-      kdRoute registry hn.inT w pre u = none → GFact.KU w ∈ s.persistent := by
-  obtain ⟨axioms, ps, thys, hs⟩ := hn.split
+theorem kdRoute_none_of {inT : Sig.FunSym → Bool}
+    {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)}
+    {ps : List (GLawfulProtocolRule Sig)} {thys unions : List Sig.FunSym}
+    (hs : ProtocolSplit registry axioms ps thys unions) (hpay : registry.freshPayloadCheck = true)
+    (hlayer : registry.theory.LayerAtomsLaw inT) {w : Sig.GTerm} {pre : GDetailedTrace Sig}
+    {s : GState Sig} (hpre : GSteps registry initialState pre s)
+    (hroots : ∀ st ∈ pre, ∀ g, Sig.isDestructor g = false → inT g = false →
+      st.lawfulRule.rule = AttackerRules.kuApplyRule Sig g →
+      onLayer inT (registry.theory.normTerm (.func g (constructionArgs st.valuation g))) = false) :
+    ∀ {u : Sig.GTerm}, GFact.KU u ∈ s.persistent → w ∈ layerAtoms inT u →
+      kdRoute registry inT w pre u = none → GFact.KU w ∈ s.persistent := by
   induction pre using List.reverseRecOn generalizing s with
   | nil => intro u hu; rw [hpre.nil_inv] at hu; simp at hu
   | append_singleton dt ra ih =>
@@ -669,7 +677,7 @@ theorem kdRoute_none {w : Sig.GTerm} {pre : GDetailedTrace Sig}
       by_cases hc : GFact.KU u ∈ ra.conclusion
       · -- the step concluded `KU u`: how?
         -- `u` off the layer is its own layer atom, and known
-        have offLayer : onLayer hn.inT u = false → GFact.KU w ∈ s.persistent := by
+        have offLayer : onLayer inT u = false → GFact.KU w ∈ s.persistent := by
           intro hu'
           rw [layerAtoms_of_onLayer hu', List.mem_singleton] at hwu
           rw [hwu]; exact hu
@@ -688,20 +696,20 @@ theorem kdRoute_none {w : Sig.GTerm} {pre : GDetailedTrace Sig}
           refine offLayer ?_
           have hFr := AttackerRules.genFresh_consumes_fresh (dt := [ra]) (p := 0) (by simp) hgf hc
           have hFrs : GFact.Fr u ∈ s₁ := hra.premise_avail _ (Multiset.mem_of_mem_filter hFr)
-          have := reachable_Fr_isFresh registry hn.payload (dt := dt) (i := dt.length)
+          have := reachable_Fr_isFresh registry hpay (dt := dt) (i := dt.length)
             (by rwa [List.take_length]) hFrs
           rcases u with e | _ | _ | ⟨_, _⟩
           · exact e.elim
           · rfl
           · simp [GTerm.IsFresh] at this
           · simp [GTerm.IsFresh] at this
-        · cases hgT : hn.inT g with
+        · cases hgT : inT g with
           | false =>
               -- a construction off the theory: its root stays off the layer
               refine offLayer ?_
               rw [construction_mem_conclusion hr, hth, GFact.KU.injEq] at hc
               subst hc
-              exact (hn.roots g hgd hgT _).1
+              exact hroots ra (by simp) g hgd hgT hr
           | true =>
               -- a construction at a theory symbol: the layer atom is in an argument
               have hco : ra.lawfulRule ≠ AttackerRules.coerce Sig := by
@@ -711,19 +719,39 @@ theorem kdRoute_none {w : Sig.GTerm} {pre : GDetailedTrace Sig}
               rw [construction_mem_conclusion hr, hth, GFact.KU.injEq] at hc
               subst hc
               obtain ⟨i, hi⟩ := Option.isSome_iff_exists.mp
-                (firstArg_isSome (registry := registry) (hn.layer g hgT _ w hwu))
+                (firstArg_isSome (registry := registry) (hlayer g hgT _ w hwu))
               simp only [hi, Option.map_eq_none_iff] at h
               obtain ⟨hik, hwi⟩ := firstArg_spec hi
               have hKUi : GFact.KU (registry.theory.normTerm (ra.valuation ⟨i⟩)) ∈ s₁.persistent := by
                 have := construction_mem_premise hr hik
                 rw [hth] at this
                 exact hra.persistent_premise this rfl
-              exact hra.persistent_subset (ih hdt hKUi hwi h)
+              exact hra.persistent_subset (ih hdt (fun st h => hroots st (List.mem_append_left _ h)) hKUi hwi h)
       · simp only [kdRouteRev] at h
         simp only [hc, ↓reduceIte] at h
         rcases hra.persistent_origin hu with hu₁ | hu₁
-        · exact hra.persistent_subset (ih hdt hu₁ hwu h)
+        · exact hra.persistent_subset (ih hdt (fun st h => hroots st (List.mem_append_left _ h)) hu₁ hwu h)
         · exact absurd hu₁ hc
+
+include hn
+
+/-- **A route runs**: from any state with the persistent facts of the state the steps before
+reach, it ends with `KD u`, only adding facts. -/
+theorem kdRoute_runs {w : Sig.GTerm} {pre : GDetailedTrace Sig} {s : GState Sig}
+    (hpre : GSteps registry initialState pre s) :
+    ∀ {u : Sig.GTerm} {D : GDetailedTrace Sig}, kdRoute registry hn.inT w pre u = some D →
+      ∀ t : GState Sig, s.persistent ⊆ t.persistent →
+        ∃ t', GSteps registry t D t' ∧ t.Le t' ∧ GFact.KD u ∈ t'.persistent :=
+  kdRoute_runs_of (fun hgT hgd _ hi => hn.kdTheory_mem hgT hgd hi) hpre
+
+/-- **Without a route, the layer atom is known**: when the steps before give no route to
+`KD u`, the attacker knows `KU w` for every layer atom `w` of `u`. -/
+theorem kdRoute_none {w : Sig.GTerm} {pre : GDetailedTrace Sig}
+    {s : GState Sig} (hpre : GSteps registry initialState pre s) :
+    ∀ {u : Sig.GTerm}, GFact.KU u ∈ s.persistent → w ∈ layerAtoms hn.inT u →
+      kdRoute registry hn.inT w pre u = none → GFact.KU w ∈ s.persistent :=
+  let ⟨_, _, _, hs⟩ := hn.split
+  kdRoute_none_of hs hn.payload hn.layer hpre fun _ _ g hgd hgT _ => (hn.roots g hgd hgT _).1
 
 end RouteSpec
 
@@ -802,17 +830,24 @@ theorem normalBlock_cases (pre : GDetailedTrace Sig) (st : GStep Sig) :
                   exact .inr ⟨D, by rfl, by simp [normalBlock, hgc, hl, hgd, hi, hD]⟩
         · left; simp [normalBlock, hgc, hl, hgd]
 
-variable (hn : NormalConstruction.Requirements registry)
-include hn
-
-/-- **The block simulates its step**: from any state offering at least what the step starts
+/-- **The block simulates its step**, given the facts its route reads: from any state offering at least what the step starts
 from, it runs to a state offering at least what the step leads to. -/
-theorem normalBlock_spec {pre : GDetailedTrace Sig} {st : GStep Sig} {s s' t : GState Sig}
-    (hpre : GSteps registry initialState pre s) (hst : GTransition registry s st s')
-    (hle : s.Le t) :
-    ∃ t', GSteps registry t (normalBlock registry hn.inT pre st) t' ∧ s'.Le t' := by
+theorem normalBlock_spec_of {inT : Sig.FunSym → Bool}
+    {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
+    {thys unions : List Sig.FunSym} (hs : ProtocolSplit registry axioms ps thys unions)
+    (hpay : registry.freshPayloadCheck = true) (hco : AttackerRules.coerce Sig ∈ registry.rules)
+    (hmem : ∀ {g : Sig.FunSym}, inT g = true → ∀ (hgd : Sig.isDestructor g = false) {i : Nat},
+      i < Sig.funArity g → AttackerRules.kdTheory Sig g i hgd ∈ registry.rules)
+    (hlayer : registry.theory.LayerAtomsLaw inT)
+    {pre : GDetailedTrace Sig} {st : GStep Sig} {s s' t : GState Sig}
+    (hpre : GSteps registry initialState pre s)
+    (hroots : ∀ st ∈ pre, ∀ g, Sig.isDestructor g = false → inT g = false →
+      st.lawfulRule.rule = AttackerRules.kuApplyRule Sig g →
+      onLayer inT (registry.theory.normTerm (.func g (constructionArgs st.valuation g))) = false)
+    (hst : GTransition registry s st s') (hle : s.Le t) :
+    ∃ t', GSteps registry t (normalBlock registry inT pre st) t' ∧ s'.Le t' := by
   rcases normalBlock_cases (registry := registry)
-      hn.inT pre st with hb | ⟨g, hgc, hl, hgd, i, hi, hcase⟩
+      inT pre st with hb | ⟨g, hgc, hl, hgd, i, hi, hcase⟩
   · rw [hb]
     obtain ⟨t', g', le'⟩ := hst.mono hle
     exact ⟨t', GSteps.single g', le'⟩
@@ -829,15 +864,15 @@ theorem normalBlock_spec {pre : GDetailedTrace Sig} {st : GStep Sig} {s s' t : G
     rcases hcase with ⟨hD, hb⟩ | ⟨D, hD, hb⟩
     · -- nothing: `KU w` is known
       rw [hb]
-      have hKUw := kdRoute_none hn hpre hKUi hwi hD
+      have hKUw := kdRoute_none_of hs hpay hlayer hpre hroots hKUi hwi hD
       refine ⟨t, .refl t, (hst.le_of_concluded fun f hf => ?_).trans hle⟩
       rw [hconc f hf]
       exact ⟨rfl, hKUw⟩
     · -- the route, the deconstruction and `coerce w`
       rw [hb]
-      obtain ⟨t₁, g₁, le₁, hKD⟩ := kdRoute_runs hn hpre hD t hle.2
+      obtain ⟨t₁, g₁, le₁, hKD⟩ := kdRoute_runs_of hmem hpre hD t hle.2
       obtain ⟨t₂, g₂, le₂, hc₂⟩ := fire_available registry
-        (st := kdTheoryStep registry g i hgd st.valuation) (hn.kdTheory_mem hgT hgd hik) rfl
+        (st := kdTheoryStep registry g i hgd st.valuation) (hmem hgT hgd hik) rfl
         (by simp [kdTheoryStep, AttackerRules.kdTheory, AttackerRules.kdTheoryRule])
         kdTheoryStep_noLinear
         (by
@@ -851,7 +886,7 @@ theorem normalBlock_spec {pre : GDetailedTrace Sig} {st : GStep Sig} {s s' t : G
       have hKDw : GFact.KD w ∈ t₂.persistent := hc₂ _ (kdTheoryStep_conclusion.mpr rfl) rfl
       have hnorm : registry.theory.normTerm w = w := registry.theory.normTerm_idempotent _
       obtain ⟨t₃, g₃, le₃, hc₃⟩ := fire_available registry (st := coerceStep registry w)
-        hn.coerce_mem rfl rfl
+        hco rfl rfl
         (by
           apply Multiset.filter_eq_nil.mpr
           intro f hf
@@ -877,7 +912,7 @@ theorem normalBlock_spec {pre : GDetailedTrace Sig} {st : GStep Sig} {s s' t : G
       · intro st' hst'
         simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hst'
         rcases hst' with hst' | rfl | rfl
-        · obtain ⟨g', i', hg', σ', rfl⟩ := kdRouteRev_steps registry hn.inT w _ _ _ hD st' hst'
+        · obtain ⟨g', i', hg', σ', rfl⟩ := kdRouteRev_steps registry inT w _ _ _ hD st' hst'
           exact kdTheoryStep_noLinear
         · exact kdTheoryStep_noLinear
         · apply Multiset.filter_eq_nil.mpr
@@ -889,6 +924,19 @@ theorem normalBlock_spec {pre : GDetailedTrace Sig} {st : GStep Sig} {s s' t : G
           simp [evalT_KD]
       · rw [hconc f hf]
         exact ⟨rfl, hKUw⟩
+
+variable (hn : NormalConstruction.Requirements registry)
+include hn
+
+/-- **The block simulates its step**: from any state offering at least what the step starts
+from, it runs to a state offering at least what the step leads to. -/
+theorem normalBlock_spec {pre : GDetailedTrace Sig} {st : GStep Sig} {s s' t : GState Sig}
+    (hpre : GSteps registry initialState pre s) (hst : GTransition registry s st s')
+    (hle : s.Le t) :
+    ∃ t', GSteps registry t (normalBlock registry hn.inT pre st) t' ∧ s'.Le t' :=
+  let ⟨_, _, _, hs⟩ := hn.split
+  normalBlock_spec_of hs hn.payload hn.coerce_mem (fun hgT hgd _ hi => hn.kdTheory_mem hgT hgd hi)
+    hn.layer hpre (fun _ _ g hgd hgT _ => (hn.roots g hgd hgT _).1) hst hle
 
 omit hn in
 /-- A list of steps that log only `KU` actions adds nothing to `kuFreeLabels`. -/
@@ -935,36 +983,46 @@ theorem normalEliminate_valid {dt : GDetailedTrace Sig} (hv : registry.ValidTrac
     registry.ValidTrace (normalEliminate registry hn.inT dt) :=
   hv.of_kuFreeLabels (normalEliminate_traces hn hv.1) (kuFreeLabels_normalEliminate hn dt)
 
-/-- A step the elimination keeps is a normal construction. -/
-theorem normalConstruction_of_kept {pre : GDetailedTrace Sig} {st : GStep Sig}
-    (hth : st.theory = registry.theory) (hb : normalBlock registry hn.inT pre st = [st]) :
-    NormalConstruction hn.inT st := by
+omit hn in
+/-- A step the elimination keeps is a normal construction, given the layer-atom law. -/
+theorem normalConstruction_of_kept_of {inT : Sig.FunSym → Bool}
+    (hlayer : registry.theory.LayerAtomsLaw inT)
+    (hnd : ∀ {g : Sig.FunSym}, inT g = true → Sig.isDestructor g = false)
+    {pre : GDetailedTrace Sig} {st : GStep Sig}
+    (hth : st.theory = registry.theory) (hb : normalBlock registry inT pre st = [st]) :
+    NormalConstruction inT st := by
   intro g hgT hr t ht
   have hgc := theoryConstruction?_eq_some.mpr ⟨hgT, hr⟩
   rw [construction_mem_conclusion hr, hth, GFact.KU.injEq] at ht
   subst ht
   by_contra hl
   simp only [Bool.not_eq_true] at hl
-  have hgd := hn.not_destructor hgT
+  have hgd := hnd hgT
   have hw : registry.theory.normTerm (.func g (constructionArgs st.valuation g)) ∈
-      layerAtoms hn.inT (registry.theory.normTerm (.func g (constructionArgs st.valuation g))) := by
+      layerAtoms inT (registry.theory.normTerm (.func g (constructionArgs st.valuation g))) := by
     rw [layerAtoms_of_onLayer hl]; exact List.mem_singleton_self _
   obtain ⟨i, hi⟩ := Option.isSome_iff_exists.mp
-    (firstArg_isSome (registry := registry) (hn.layer g hgT _ _ hw))
-  cases hD : kdRoute registry hn.inT
+    (firstArg_isSome (registry := registry) (hlayer g hgT _ _ hw))
+  cases hD : kdRoute registry inT
       (registry.theory.normTerm (.func g (constructionArgs st.valuation g))) pre
       (registry.theory.normTerm (st.valuation ⟨i⟩)) with
   | none =>
-      have : normalBlock registry hn.inT pre st = [] := by
+      have : normalBlock registry inT pre st = [] := by
         simp [normalBlock, hgc, hl, hgd, hi, hD]
       rw [this] at hb; cases hb
   | some D =>
-      have : normalBlock registry hn.inT pre st = D ++ [kdTheoryStep registry g i hgd st.valuation,
+      have : normalBlock registry inT pre st = D ++ [kdTheoryStep registry g i hgd st.valuation,
           coerceStep registry (registry.theory.normTerm (.func g (constructionArgs st.valuation g)))] := by
         simp [normalBlock, hgc, hl, hgd, hi, hD]
       rw [this] at hb
       have := congrArg List.length hb
       simp at this
+
+/-- A step the elimination keeps is a normal construction. -/
+theorem normalConstruction_of_kept {pre : GDetailedTrace Sig} {st : GStep Sig}
+    (hth : st.theory = registry.theory) (hb : normalBlock registry hn.inT pre st = [st]) :
+    NormalConstruction hn.inT st :=
+  normalConstruction_of_kept_of hn.layer hn.not_destructor hth hb
 
 /-- **Every step of the elimination's result is a normal construction.** -/
 theorem normalEliminate_criterion {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) :
@@ -1011,13 +1069,13 @@ theorem theoryConstructionRule_spec {r : GLawfulProtocolRule Sig}
 
 /-- A pattern `offLayerPattern` accepts is valued off the layer, under a test `sorted` of terms
 valued as fresh names or public constants. -/
-theorem offLayerPattern_sound {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    (hn : NormalConstruction.Requirements registry) {tv : Sig.TermValuation}
+theorem offLayerPattern_sound_of {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {inT : Sig.FunSym → Bool} (hroots : registry.theory.OffLayerRoots inT) {tv : Sig.TermValuation}
     {sorted : Sig.GTermPattern → Bool}
     (hsorted : ∀ p, sorted p = true → (registry.theory.normTerm (p.eval tv)).IsFresh ∨
       (registry.theory.normTerm (p.eval tv)).IsConst)
-    {p : Sig.GTermPattern} (h : offLayerPattern hn.inT registry.theory sorted p = true) :
-    onLayer hn.inT (registry.theory.normTerm (p.eval tv)) = false := by
+    {p : Sig.GTermPattern} (h : offLayerPattern inT registry.theory sorted p = true) :
+    onLayer inT (registry.theory.normTerm (p.eval tv)) = false := by
   simp only [offLayerPattern, Bool.or_eq_true] at h
   rcases h with h | h
   · cases hN : registry.theory.normTerm (p.eval tv) with
@@ -1031,9 +1089,38 @@ theorem offLayerPattern_sound {registry : GRuleRegistry Sig} [RegistryCarrier re
   · cases p with
     | func f as =>
         simp only [Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at h
-        exact (hn.roots f h.1 h.2 _).1
+        exact (hroots f h.1 h.2 _).1
     | fresh _ | const _ => simpa using h
     | metaVar _ => simp at h
+
+/-- **The forbidden pattern `kuOffLayer`**: a context that names a step of the construction rule
+of a symbol of the theory and logs at its slot the `KU` of a term off the theory's layer
+(`offLayerPattern`), read after the context's definitions, or of a term that one of its
+equations equates with such a term.  A construction logs the `KU` of the term it concludes, which
+is on the layer on every trace the criterion keeps. -/
+def kuOffLayerOf {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {inT : Sig.FunSym → Bool} (hroots : registry.theory.OffLayerRoots inT)
+    (Pre : GDetailedTrace Sig → Prop) :
+    ForbiddenPattern registry fun dt => Pre dt ∧ normalConstructionCriterion inT dt :=
+  ForbiddenPattern.ofLoggedResolved "kuOffLayer" (theoryConstructionRule inT)
+    (offLayerPattern inT registry.theory)
+    fun h st hst tv _ _ hsorted hrule hbad hlog => by
+      obtain ⟨g, hg, hr⟩ := theoryConstructionRule_spec hrule
+      have hon := h.2 st hst g hg hr _ ((construction_mem_conclusion hr).mpr rfl)
+      rw [construction_mem_label hr, GAction.KU.injEq] at hlog
+      rw [← hlog, offLayerPattern_sound_of hroots hsorted hbad] at hon
+      cases hon
+
+/-- A pattern `offLayerPattern` accepts is valued off the layer, under a test `sorted` of terms
+valued as fresh names or public constants. -/
+theorem offLayerPattern_sound {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (hn : NormalConstruction.Requirements registry) {tv : Sig.TermValuation}
+    {sorted : Sig.GTermPattern → Bool}
+    (hsorted : ∀ p, sorted p = true → (registry.theory.normTerm (p.eval tv)).IsFresh ∨
+      (registry.theory.normTerm (p.eval tv)).IsConst)
+    {p : Sig.GTermPattern} (h : offLayerPattern hn.inT registry.theory sorted p = true) :
+    onLayer hn.inT (registry.theory.normTerm (p.eval tv)) = false :=
+  offLayerPattern_sound_of hn.roots hsorted h
 
 /-- **The forbidden pattern `kuOffLayer`**: a context that names a step of the construction rule
 of a symbol of the theory and logs at its slot the `KU` of a term off the theory's layer
@@ -1052,6 +1139,7 @@ def kuOffLayer {registry : GRuleRegistry Sig} [RegistryCarrier registry]
       rw [construction_mem_label hr, GAction.KU.injEq] at hlog
       rw [← hlog, offLayerPattern_sound hn hsorted hbad] at hon
       cases hon
+
 
 end Pattern
 
