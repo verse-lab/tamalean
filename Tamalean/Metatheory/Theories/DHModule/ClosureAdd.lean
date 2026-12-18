@@ -25,11 +25,12 @@ no atoms of the sum (`sweight`, `kidx`), and one more with such an element of si
   sign flipped and its positive atoms added), its negation, and the comb of that with the
   positive atoms, which are elements. A list of atoms is built so too (`atomsCloses`).
 
-* The negation of an element with sign `-`, known earlier, replaces it.
+* An element with sign `-` whose negation is a sum of at most two terms the run knew earlier is
+  replaced by them.
 
 What is left (`AddBase`) is a list of atoms and readable terms with sign `-`, one of which has a
 negative atom and a negation that may not be read (the run has `KD` of the negation from a
-deconstruction at `add`) and that the run first knew after the term
+deconstruction at `add`) and that is no sum of at most two terms the run knew before the term
 (`DeductionRequirements.closureCoreSwap_of_base`).
 -/
 
@@ -556,7 +557,8 @@ variable (registry) (D : TheoryDeduction Sig) (S : Symbols Sig.toGTermSignature)
 /-- **What is left of the closure at `add`**: the sum of a list of known normal forms, each an
 atom of the sum or, with sign `-`, a readable term, one of which has a negative atom and a
 negation that may not be read (`NegReadable`: in practice, the run has `KD` of the negation
-from a deconstruction at `add`) and that the run did not know before the term. -/
+from a deconstruction at `add`) and that is no sum of at most two terms the run knew before the
+term. -/
 def AddBase : Prop :=
   ∀ {acc : GDetailedTrace Sig} {t : GState Sig} (L : List (Bool × Sig.GTerm)),
     GSteps registry initialState acc t → normalDeduction D acc → DerivedOnce acc →
@@ -564,8 +566,9 @@ def AddBase : Prop :=
       (IsGAtom S.add S.neg S.zero e.2 ∨ e.1 = false ∧ Readable S acc e.2)) →
     (∃ c, (false, c) ∈ L ∧ ¬ IsGAtom S.add S.neg S.zero c ∧
       (gflat S.add S.neg S.zero c).2 ≠ [] ∧ ¬ NegReadable registry D S acc c ∧
-      (Known t (registry.theory.normTerm (.func S.neg [c])) →
-        kidx acc c ≤ kidx acc (registry.theory.normTerm (.func S.neg [c])))) →
+      ¬ ∃ P : List (Bool × Sig.GTerm), P.length ≤ 2 ∧
+        (∀ p ∈ P, registry.theory.normTerm p.2 = p.2 ∧ Known t p.2 ∧ kidx acc p.2 < kidx acc c) ∧
+        ∀ x, (P.map (scoef S x)).sum = - coef S.add S.neg S.zero x c) →
     SumCloses registry D S acc t L
 
 open Classical in
@@ -987,7 +990,8 @@ list's measure (`smeasure`), over runs that go on.
 
 * An element that is no atom and not readable with sign `-` is replaced by its parts (`parts`),
   or, readable with sign `+`, read last (`readLast`).
-* An element `c` with sign `-` whose negation the run knew earlier is replaced by `-c`.
+* An element `c` with sign `-` whose negation is a sum of at most two terms the run knew
+  earlier is replaced by them.
 * A readable element `c` with sign `-` whose negation may be read (`NegReadable`) is negated by
   `d_neg_0`, unless the run has `KD` of the negation already; `-c` is then read last, or, an
   atom, replaces `c`.
@@ -1029,46 +1033,34 @@ theorem sumCloses (hbase : AddBase registry C.tests S) :
       · exact ⟨_, he, h, hat⟩
     have hm' : m = 2 * sweight S acc L + 1 := by rw [← hm, smeasure_of_neg hNC]
     by_cases hE : ∃ c, (false, c) ∈ L ∧ ¬ IsGAtom S.add S.neg S.zero c ∧
-        Known t (registry.theory.normTerm (.func S.neg [c])) ∧
-        kidx acc (registry.theory.normTerm (.func S.neg [c])) < kidx acc c
-    · -- the negation of an element with sign `-`, known earlier, replaces it
-      obtain ⟨c, he, hat, hk', hlt⟩ := hE
-      obtain ⟨hcn, -⟩ : registry.theory.normTerm c = c ∧ Known t c := hL _ he
+        ∃ P : List (Bool × Sig.GTerm), P.length ≤ 2 ∧
+          (∀ p ∈ P, registry.theory.normTerm p.2 = p.2 ∧ Known t p.2 ∧
+            kidx acc p.2 < kidx acc c) ∧
+          ∀ x, (P.map (scoef S x)).sum = - coef S.add S.neg S.zero x c
+    · -- the negation of an element with sign `-` is a sum of terms known earlier
+      obtain ⟨c, he, hat, P, hPl, hP, hPc⟩ := hE
       have hperm : L.Perm ((false, c) :: L.erase (false, c)) := List.perm_cons_erase he
       have hrest : ∀ x ∈ L.erase (false, c), registry.theory.normTerm x.2 = x.2 ∧ Known t x.2 :=
         fun x hx => hL x (List.mem_of_mem_erase hx)
       have hwL : sweight S acc L = 3 ^ kidx acc c + sweight S acc (L.erase (false, c)) := by
         unfold sweight
         rw [perm_sum_nat hperm, List.map_cons, List.sum_cons, eweight_of_not hat]
-      have hw' : 3 ^ kidx acc (registry.theory.normTerm (.func S.neg [c])) * 3 ≤
-          3 ^ kidx acc c := by
-        rw [← Nat.pow_succ]
-        exact Nat.pow_le_pow_right (by decide) hlt
-      have he' := eweight_le (S := S) acc (true, registry.theory.normTerm (.func S.neg [c]))
-      have h3 := three_pow_pos (kidx acc (registry.theory.normTerm (.func S.neg [c])))
-      obtain ⟨blk, t', he₁, hk₁⟩ :=
-        ihw ((true, registry.theory.normTerm (.func S.neg [c])) :: L.erase (false, c))
-          (by
-            unfold sweight at hwL ⊢
-            rw [List.map_cons, List.sum_cons]
-            dsimp only at he'
-            omega)
-          (by
-            intro x hx
-            rcases List.mem_cons.mp hx with h | hx
-            · rw [h]
-              exact ⟨hidem _, hk'⟩
-            · exact hrest x hx)
+      obtain ⟨blk, t', he₁, hk₁⟩ := ihw (P ++ L.erase (false, c))
+        (by
+          have := sweight_parts (S := S) hPl (fun p hp => (hP p hp).2.2)
+          rw [sweight_append]
+          omega)
+        (by
+          intro x hx
+          rcases List.mem_append.mp hx with hx | hx
+          · exact ⟨(hP x hx).1, (hP x hx).2.1⟩
+          · exact hrest x hx)
       refine ⟨blk, t', he₁, ?_⟩
-      have hsv : sval S L =
-          sval S ((true, registry.theory.normTerm (.func S.neg [c])) :: L.erase (false, c)) := by
-        rw [sval_perm hperm]
-        refine sval_congr fun x => ?_
-        simp only [List.map_cons, List.sum_cons]
-        congr 1
-        simp [scoef, coef_neg hmod hcn]
-      rw [hsv]
-      exact hk₁
+      rw [sval_perm hperm, sval_congr (L' := P ++ L.erase (false, c))]
+      · exact hk₁
+      intro x
+      rw [List.map_cons, List.sum_cons, List.map_append, List.sum_append, hPc]
+      simp [scoef]
     by_cases hR : ∃ c, (false, c) ∈ L ∧ ¬ IsGAtom S.add S.neg S.zero c ∧
         NegReadable registry C.tests S acc c
     · -- the negation of a readable element with sign `-` may be read
@@ -1272,8 +1264,7 @@ theorem sumCloses (hbase : AddBase registry C.tests S) :
     push Not at hpos
     obtain ⟨c, he, hat, hc2⟩ := hpos
     exact hbase L hacc hnd honce (fun e he => ⟨(hL e he).1, (hL e he).2, hB e he⟩)
-      ⟨c, he, hat, hc2, fun h => hR ⟨c, he, hat, h⟩,
-        fun hk' => Nat.le_of_not_lt fun hlt => hE ⟨c, he, hat, hk', hlt⟩⟩
+      ⟨c, he, hat, hc2, fun h => hR ⟨c, he, hat, h⟩, fun hP => hE ⟨c, he, hat, hP⟩⟩
   -- an element that is no atom and not readable with sign `-`
   push Not at hB
   obtain ⟨⟨s, c⟩, he, hat, hrd⟩ := hB
