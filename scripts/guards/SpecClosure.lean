@@ -52,8 +52,9 @@ model's module, say, to see what the lemma reaches.
 names instead: every statement a module declares in a namespace `….Lemmas` as a definition of
 `model.Holds φ` or `model.Sat ψ` (each lemma `NAME.Lemmas.l` the `.spthy` reader states against
 the textbook attacker).  Each lemma is a root on its own, and its closure may reach the
-specification and the module that declares it, where its model is, and nothing else of
-`Tamalean`.  The script prints each lemma that reaches further, with what it reaches and the
+specification, the module that declares it, where its model is, and the modules of the
+`EquationalTheory` instances it reaches (a theory the model supplies, `with_theories`), and nothing
+else of `Tamalean`.  The script prints each lemma that reaches further, with what it reaches and the
 constants it leaves through, and fails (exit code 1) if there is one or if a module has no such
 lemma (unless `--allow-empty`).  `scripts/guards/spec-closure-lemmas` runs it over the examples'
 `.spthy` theories.
@@ -232,11 +233,19 @@ def lemmasMain (mods : Array Name) (allowEmpty : Bool) : IO UInt32 := do
       total := total + 1
       let (reached, _) ← (closure #[l]).run' {} {} |>.toIO
         { fileName := "<SpecClosure>", fileMap := default, maxHeartbeats := 0 } { env }
+      -- the modules of the theories' data the lemma reads (not of a class's projection to it)
+      let mut theories : NameSet := {}
+      for n in reached do
+        if let (some ci, some mn) := (env.find? n, moduleOf env n) then
+          if ci.type.getForallBody.isAppOf `Tamalean.Spec.EquationalTheory &&
+              !env.isProjectionFn n then
+            theories := theories.insert mn
+      let inside := fun (mn : Name) => specFolder.isPrefixOf mn || mn == m || theories.contains mn
       let mut outside : NameSet := {}
       for n in reached do
         let some mn := moduleOf env n | continue
         unless mn.getRoot == `Tamalean do continue
-        if specFolder.isPrefixOf mn || mn == m then continue
+        if inside mn then continue
         outside := outside.insert (owner n)
       unless outside.isEmpty do
         bad := bad + 1
@@ -244,7 +253,7 @@ def lemmasMain (mods : Array Name) (allowEmpty : Bool) : IO UInt32 := do
         -- where the closure leaves: a reached constant of the specification or the module that
         -- names one outside them
         let isOut := fun (n : Name) => match moduleOf env n with
-          | some mn => mn.getRoot == `Tamalean && !specFolder.isPrefixOf mn && mn != m
+          | some mn => mn.getRoot == `Tamalean && !inside mn
           | none => false
         let mut via : NameSet := {}
         for n in reached do
@@ -252,12 +261,12 @@ def lemmasMain (mods : Array Name) (allowEmpty : Bool) : IO UInt32 := do
           let (es, _) ← (edges n).run' {} {} |>.toIO
             { fileName := "<SpecClosure>", fileMap := default, maxHeartbeats := 0 } { env }
           if es.any isOut then via := via.insert (owner n)
-        IO.println s!"{l} ({m}) reaches {names.size} declarations outside Tamalean/Spec/ and its \
-          module: {", ".intercalate (names.toList.map toString)}; through \
+        IO.println s!"{l} ({m}) reaches {names.size} declarations outside Tamalean/Spec/, its \
+          module and its theories': {", ".intercalate (names.toList.map toString)}; through \
           {", ".intercalate ((via.toArray.qsort Name.lt).toList.map toString)}"
   let ms := (← IO.monoMsNow) - start
   IO.println s!"spec closure: {total} lemmas of models in {mods.size} modules, {bad} reaching \
-    outside Tamalean/Spec/ and their module; {empty} modules without a lemma \
+    outside Tamalean/Spec/, their module and their theories'; {empty} modules without a lemma \
     ({ms / 1000}.{(ms % 1000) / 100} s)"
   return if bad > 0 || (empty > 0 && !allowEmpty) || mods.isEmpty then 1 else 0
 

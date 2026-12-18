@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Check that every lemma the `.spthy` reader states against the textbook attacker means nothing
-# outside the specification and its model's module (`SpecClosure.lean --lemmas`).
+# outside the specification, its model's module and its theories' (`SpecClosure.lean --lemmas`).
 #
 #   scripts/guards/spec-closure-lemmas [--tests]
 #
