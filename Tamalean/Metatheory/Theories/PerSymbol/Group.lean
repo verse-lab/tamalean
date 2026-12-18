@@ -6,6 +6,7 @@ public import Tamalean.Metatheory.Theory.Canon
 public import Tamalean.Metatheory.Theory.LayerAtomsSound
 public import Tamalean.Metatheory.Theory.SpineSpec
 public import Tamalean.Metatheory.Theory.SortedInsertSound
+public import Tamalean.Metatheory.Theory.BagCountSound
 import Tamalean.Metatheory.Theory.TermOrderSound
 
 /-!
@@ -78,92 +79,135 @@ end CanonBag
 
 section Canonical
 
-variable (hm : ∀ a b, nm mult [a, b] = gmul mult inv one a b)
-  (hi : ∀ a, nm inv [a] = ginv mult inv one a) (ho : nm one [] = .func one [])
+/-- A set of signed bags closed under dropping atoms on either side, in any order. -/
+def SubClosed (G : SBag TSig → Prop) : Prop :=
+  ∀ X Y : SBag TSig, G X → (∃ l : List (GTerm TSig), l.Perm Y.1 ∧ l.Sublist X.1) →
+    (∃ l : List (GTerm TSig), l.Perm Y.2 ∧ l.Sublist X.2) → G Y
+
+theorem cancelCommon_sublist : ∀ P Q : List (GTerm TSig),
+    (cancelCommon P Q).1.Sublist P ∧ (cancelCommon P Q).2.Sublist Q
+  | [], Q => ⟨List.nil_sublist _, List.Sublist.refl Q⟩
+  | p :: ps, Q => by
+      by_cases hp : p ∈ Q
+      · simp only [cancelCommon, ite_eq_left hp]
+        have ih := cancelCommon_sublist ps (Q.erase p)
+        exact ⟨ih.1.cons p, ih.2.trans (List.erase_sublist)⟩
+      · simp only [cancelCommon, ite_eq_right hp]
+        have ih := cancelCommon_sublist ps Q
+        exact ⟨ih.1.cons_cons p, ih.2⟩
+
+theorem SubClosed.nfPair {G : SBag TSig → Prop} (hG : SubClosed G) {X : SBag TSig} (h : G X) :
+    G (Engine.Theories.DHGroup.nfPair X) :=
+  hG X _ h ⟨_, (Sorted.perm_insertAll_nil _).symm, (cancelCommon_sublist X.1 X.2).1⟩
+    ⟨_, (Sorted.perm_insertAll_nil _).symm, (cancelCommon_sublist X.1 X.2).2⟩
+
+theorem SubClosed.sub {G : SBag TSig → Prop} (hG : SubClosed G) {X Y : SBag TSig} (h : G X)
+    (h₁ : Y.1.Sublist X.1) (h₂ : Y.2.Sublist X.2) : G Y :=
+  hG X Y h ⟨_, .refl _, h₁⟩ ⟨_, .refl _, h₂⟩
+
+theorem subClosed_true : SubClosed (TSig := TSig) fun _ => True := fun _ _ _ _ _ => trivial
+
+/-! The canonical forms of a normalizing constructor that computes the group on the bags of `G`
+(`hmG`, `hiG`), and on two canonical terms the normal form of some canonical bag of `G` (`hmul`,
+`hinv`); without a merge, every bag. -/
+
+variable {G : SBag TSig → Prop} (hG : SubClosed G)
+  (hmG : ∀ a b, G (gadd (gflat mult inv one a) (gflat mult inv one b)) →
+    nm mult [a, b] = gmul mult inv one a b)
+  (hiG : ∀ a, G (gflat mult inv one a).swap → nm inv [a] = ginv mult inv one a)
+  (hGq : ∀ Q, G ([], Q) → G (Q, []))
+  (ho : nm one [] = .func one [])
 
 include ho in
 theorem canon_groupUnit : Canon nm (.func one [] : GTerm TSig) := canon_func.mpr ⟨by simp, ho⟩
 
-include hm ho in
+include hG hmG ho in
 /-- **The comb criterion**: the comb of a sorted list of canonical group atoms is canonical. -/
-theorem canon_groupEncode : ∀ {P : List (GTerm TSig)}, Sorted P →
-    (∀ v ∈ P, Canon nm v ∧ IsGAtom mult inv one v) → Canon nm (encode mult one P)
-  | [], _, _ => canon_groupUnit ho
-  | c :: cs, hs, hl => by
+theorem canon_groupEncodeG : ∀ {P : List (GTerm TSig)}, Sorted P →
+    (∀ v ∈ P, Canon nm v ∧ IsGAtom mult inv one v) → G (P, []) → Canon nm (encode mult one P)
+  | [], _, _, _ => canon_groupUnit ho
+  | c :: cs, hs, hl, hgd => by
       have key : ∀ m : List (GTerm TSig), Sorted (c :: m) →
-          (∀ v ∈ c :: m, Canon nm v ∧ IsGAtom mult inv one v) →
+          (∀ v ∈ c :: m, Canon nm v ∧ IsGAtom mult inv one v) → G (c :: m, []) →
           Canon nm (Spine.rebuild mult c m) := by
         intro m
         induction m using Spine.snocRec with
-        | nil => intro _ hm; exact (hm c (by simp)).1
+        | nil => intro _ hm _; exact (hm c (by simp)).1
         | snoc m a ih =>
-            intro hs hm'
+            intro hs hm' hg
             have hs' := (sorted_append_one (l := c :: m) (a := a)).mp hs
             have hsub : (c :: m).Sublist (c :: (m ++ [a])) :=
               (List.sublist_append_left m [a]).cons_cons c
             have hm'' : ∀ v ∈ c :: m, Canon nm v ∧ IsGAtom mult inv one v :=
               fun v hv => hm' v (hsub.subset hv)
-            have hR : Canon nm (Spine.rebuild mult c m) := ih hs'.1 hm''
+            have hR : Canon nm (Spine.rebuild mult c m) :=
+              ih hs'.1 hm'' (hG.sub hg hsub (List.Sublist.refl _))
             have hca := hm' a (by simp)
+            have hbag : gadd (gflat mult inv one (Spine.rebuild mult c m)) (gflat mult inv one a) =
+                ((c :: m) ++ [a], []) := by
+              rw [show Spine.rebuild mult c m = genc mult inv one (c :: m) [] from rfl,
+                gflat_genc (fun v hv => (hm'' v hv).2) (by simp), gflat_atom hca.2]
+              simp [Engine.Theories.DHGroup.gadd]
             rw [Spine.rebuild_append_one, canon_func]
             refine ⟨?_, ?_⟩
             · intro q hq
               rcases List.mem_cons.mp hq with h' | h'
               · rw [h']; exact hR
               · rw [List.mem_singleton.mp h']; exact hca.1
-            · rw [hm]
+            · rw [hmG _ _ (by rw [hbag, List.cons_append]; exact hg)]
               calc gmul mult inv one (Spine.rebuild mult c m) a
-                  = gNF mult inv one ((c :: m) ++ [a], []) := by
-                    rw [gmul, show Spine.rebuild mult c m =
-                        genc mult inv one (c :: m) [] from rfl,
-                      gflat_genc (fun v hv => (hm'' v hv).2) (by simp), gflat_atom hca.2]
-                    simp [Engine.Theories.DHGroup.gadd]
+                  = gNF mult inv one ((c :: m) ++ [a], []) := by rw [gmul, hbag]
                 _ = genc mult inv one ((c :: m) ++ [a]) [] :=
                     gNF_of_reduced (reduced_of_sorted_nil (by rw [List.cons_append]; exact hs))
                 _ = GTerm.func mult [Spine.rebuild mult c m, a] := by
                     rw [genc_def, gList_nil]
                     exact encode_append_one (by simp) a
-      exact key cs hs hl
+      exact key cs hs hl hgd
 
-include hm hi ho in
+include hG hmG hiG hGq ho in
 /-- The inverse element `inv(comb Q)` of a nonempty sorted list of canonical atoms is canonical,
 and its signed bag is `([], Q)`. -/
-theorem canon_invComb {q : GTerm TSig} {qs : List (GTerm TSig)} (hs : Sorted (q :: qs))
-    (hl : ∀ v ∈ q :: qs, Canon nm v ∧ IsGAtom mult inv one v) :
+theorem canon_invCombG {q : GTerm TSig} {qs : List (GTerm TSig)} (hs : Sorted (q :: qs))
+    (hl : ∀ v ∈ q :: qs, Canon nm v ∧ IsGAtom mult inv one v) (hgd : G ([], q :: qs)) :
     Canon nm (.func inv [encode mult one (q :: qs)]) ∧
       gflat mult inv one (.func inv [encode mult one (q :: qs)]) = ([], q :: qs) := by
+  have hf : gflat mult inv one (encode mult one (q :: qs)) = (q :: qs, []) :=
+    gflat_encode_atoms (fun v hv => (hl v hv).2)
   have hg : gflat mult inv one (.func inv [encode mult one (q :: qs)]) = ([], q :: qs) := by
-    rw [gflat_inv, gflat_encode_atoms (fun v hv => (hl v hv).2)]; rfl
+    rw [gflat_inv, hf]; rfl
   refine ⟨?_, hg⟩
   rw [canon_func]
   refine ⟨?_, ?_⟩
   · intro a ha
     rw [List.mem_singleton.mp ha]
-    exact canon_groupEncode hm ho hs hl
-  · rw [hi, ginv, gflat_encode_atoms (fun v hv => (hl v hv).2)]
+    exact canon_groupEncodeG hG hmG ho hs hl (hGq _ hgd)
+  · rw [hiG _ (by rw [hf]; exact hgd), ginv, hf]
     have hr : Reduced (([], q :: qs) : SBag TSig) :=
       { sorted₁ := sorted_nil, sorted₂ := hs, disjoint := fun _ => Or.inl rfl }
     show gNF mult inv one ([], q :: qs) = _
     rw [gNF_of_reduced hr]
     rfl
 
-include hm hi ho in
-/-- **The Lankford criterion**: the Lankford normal form of a reduced bag of canonical group
-atoms is canonical.  Induction along the numerator comb: every partial comb is itself the normal
-form of a reduced bag, so `gmul` fixes each `mult` node. -/
-theorem canon_genc {P Q : List (GTerm TSig)} (hr : Reduced (P, Q))
-    (hc : CanonBag nm mult inv one (P, Q)) : Canon nm (genc mult inv one P Q) := by
-  match Q, hr, hc with
-  | [], hr, hc => exact canon_groupEncode hm ho hr.sorted₁ hc.left
-  | q :: qs, hr, hc =>
-      obtain ⟨hinv, hgi⟩ := canon_invComb hm hi ho hr.sorted₂ hc.right
+include hG hmG hiG hGq ho in
+/-- **The Lankford criterion**: the Lankford normal form of a reduced bag of `G` of canonical
+group atoms is canonical.  Induction along the numerator comb: every partial comb is itself the
+normal form of a reduced bag, so `gmul` fixes each `mult` node. -/
+theorem canon_gencG {P Q : List (GTerm TSig)} (hr : Reduced (P, Q))
+    (hc : CanonBag nm mult inv one (P, Q)) (hgd : G (P, Q)) :
+    Canon nm (genc mult inv one P Q) := by
+  match Q, hr, hc, hgd with
+  | [], hr, hc, hgd => exact canon_groupEncodeG hG hmG ho hr.sorted₁ hc.left hgd
+  | q :: qs, hr, hc, hgd =>
+      obtain ⟨hinv, hgi⟩ := canon_invCombG hG hmG hiG hGq ho hr.sorted₂ hc.right
+        (hG.sub hgd (List.nil_sublist _) (List.Sublist.refl _))
       have key : ∀ P : List (GTerm TSig), Reduced (P, q :: qs) →
-          CanonBag nm mult inv one (P, q :: qs) → Canon nm (genc mult inv one P (q :: qs)) := by
+          CanonBag nm mult inv one (P, q :: qs) → G (P, q :: qs) →
+          Canon nm (genc mult inv one P (q :: qs)) := by
         intro P
         induction P using Spine.snocRec with
-        | nil => intro _ _; exact hinv
+        | nil => intro _ _ _; exact hinv
         | snoc m a ih =>
-            intro hr hc
+            intro hr hc hgd
             have hs := (sorted_append_one (l := m) (a := a)).mp hr.sorted₁
             have hr' : Reduced ((m, q :: qs) : SBag TSig) :=
               { sorted₁ := hs.1, sorted₂ := hr.sorted₂,
@@ -177,6 +221,8 @@ theorem canon_genc {P Q : List (GTerm TSig)} (hr : Reduced (P, Q))
               rcases hv with hv | hv
               · exact hc v (Or.inl (List.mem_append_left _ hv))
               · exact hc v (Or.inr hv)
+            have hg' : G (m, q :: qs) :=
+              hG.sub hgd (List.sublist_append_left m [a]) (List.Sublist.refl _)
             have hca : Canon nm a ∧ IsGAtom mult inv one a := hc a (Or.inl (by simp))
             have hPat : ∀ v ∈ m ++ [a], IsGAtom mult inv one v :=
               fun v hv => (hc v (Or.inl hv)).2
@@ -190,19 +236,20 @@ theorem canon_genc {P Q : List (GTerm TSig)} (hr : Reduced (P, Q))
             · -- the inverse element sorts before `a`: the last node multiplies by `a`
               rw [sortedInsert_append_of_le hle, encode_append_one (sortedInsert_ne_nil _ _),
                 canon_func]
-              have hIH := ih hr' hc'
+              have hIH := ih hr' hc' hg'
               rw [genc_def, gList_cons] at hIH
+              have hadd : gadd (gflat mult inv one (genc mult inv one m (q :: qs)))
+                  (gflat mult inv one a) = (m ++ [a], q :: qs) := by
+                rw [gflat_genc (fun v hv => hPat v (List.mem_append_left _ hv)) hQat,
+                  gflat_atom hca.2]
+                simp [Engine.Theories.DHGroup.gadd]
               refine ⟨?_, ?_⟩
               · intro u hu
                 rcases List.mem_cons.mp hu with h' | h'
                 · rw [h']; exact hIH
                 · rw [List.mem_singleton.mp h']; exact hca.1
-              · rw [hm, ← gList_cons, ← genc_def, gmul,
-                  gflat_genc (fun v hv => hPat v (List.mem_append_left _ hv)) hQat,
-                  gflat_atom hca.2]
-                have hadd : Engine.Theories.DHGroup.gadd ((m, q :: qs) : SBag TSig) ([a], []) =
-                    (m ++ [a], q :: qs) := by simp [Engine.Theories.DHGroup.gadd]
-                rw [hadd, hprod, genc_def, gList_cons, sortedInsert_append_of_le hle,
+              · rw [← gList_cons, ← genc_def, hmG _ _ (by rw [hadd]; exact hgd), gmul, hadd,
+                  hprod, genc_def, gList_cons, sortedInsert_append_of_le hle,
                   encode_append_one (sortedInsert_ne_nil _ _)]
                 rfl
             · -- the inverse element sorts last: the last node multiplies by it
@@ -219,75 +266,165 @@ theorem canon_genc {P Q : List (GTerm TSig)} (hr : Reduced (P, Q))
                 exact hle (TermOrder.le_trans hy'' hya)
               rw [sortedInsert_of_forall_not_le hgt, encode_append_one (by simp), canon_func]
               have hN : Canon nm (encode mult one (m ++ [a])) :=
-                canon_groupEncode hm ho hr.sorted₁ (fun v hv => hc v (Or.inl hv))
+                canon_groupEncodeG hG hmG ho hr.sorted₁ (fun v hv => hc v (Or.inl hv))
+                  (hG.sub hgd (List.Sublist.refl _) (List.nil_sublist _))
+              have hadd : gadd (gflat mult inv one (encode mult one (m ++ [a])))
+                  (gflat mult inv one (.func inv [encode mult one (q :: qs)])) =
+                    (m ++ [a], q :: qs) := by
+                rw [gflat_encode_atoms hPat, hgi]
+                simp [Engine.Theories.DHGroup.gadd]
               refine ⟨?_, ?_⟩
               · intro u hu
                 rcases List.mem_cons.mp hu with h' | h'
                 · rw [h']; exact hN
                 · rw [List.mem_singleton.mp h']; exact hinv
-              · rw [hm, gmul, gflat_encode_atoms hPat, hgi]
-                have hadd : Engine.Theories.DHGroup.gadd ((m ++ [a], []) : SBag TSig)
-                    ([], q :: qs) = (m ++ [a], q :: qs) := by
-                  simp [Engine.Theories.DHGroup.gadd]
-                rw [hadd, hprod, genc_def, gList_cons, sortedInsert_of_forall_not_le hgt,
-                  encode_append_one (by simp)]
-      exact key P hr hc
+              · rw [hmG _ _ (by rw [hadd]; exact hgd), gmul, hadd, hprod, genc_def, gList_cons,
+                  sortedInsert_of_forall_not_le hgt, encode_append_one (by simp)]
+      exact key P hr hc hgd
 
-include hm hi ho in
-/-- The normal form of a bag of canonical atoms is canonical. -/
-theorem canon_gNF {X : SBag TSig} (hX : CanonBag nm mult inv one X) :
+include hG hmG hiG hGq ho in
+/-- The normal form of a bag of `G` of canonical atoms is canonical. -/
+theorem canon_gNFG {X : SBag TSig} (hX : CanonBag nm mult inv one X) (hgd : G X) :
     Canon nm (gNF mult inv one X) := by
   rw [gNF_def]
-  exact canon_genc hm hi ho (reduced_nfPair X) hX.nfPair
+  exact canon_gencG hG hmG hiG hGq ho (reduced_nfPair X) hX.nfPair (hG.nfPair hgd)
 
-include hm hi in
+variable (hmul : ∀ a b, CanonBag nm mult inv one (gflat mult inv one a) →
+    CanonBag nm mult inv one (gflat mult inv one b) → G (gflat mult inv one a) →
+    G (gflat mult inv one b) →
+    ∃ Y, nm mult [a, b] = gNF mult inv one Y ∧ CanonBag nm mult inv one Y ∧ G Y)
+  (hinv : ∀ a, CanonBag nm mult inv one (gflat mult inv one a) → G (gflat mult inv one a) →
+    ∃ Y, nm inv [a] = gNF mult inv one Y ∧ CanonBag nm mult inv one Y ∧ G Y)
+  (hG1 : ∀ t, G ([t], []))
+
+include hG hmul hinv hG1 in
 /-- **The group invariant**: a canonical term's signed bag holds canonical group atoms, is
-reduced, and encodes the term. -/
-theorem canon_gflat : ∀ t : GTerm TSig, Canon nm t →
+reduced and of `G`, and encodes the term. -/
+theorem canon_gflatG : ∀ t : GTerm TSig, Canon nm t →
     CanonBag nm mult inv one (gflat mult inv one t) ∧ Reduced (gflat mult inv one t) ∧
+      G (gflat mult inv one t) ∧
       genc mult inv one (gflat mult inv one t).1 (gflat mult inv one t).2 = t := by
   intro t
   induction t using gInduction (mult := mult) (inv := inv) (one := one) with
   | mul a b iha ihb =>
       intro h
       have hargs := (canon_func.mp h).1
-      have hfix : gmul mult inv one a b = .func mult [a, b] := by
-        rw [← hm a b]; exact (canon_func.mp h).2
       have ha := iha (hargs a (by simp))
       have hb := ihb (hargs b (by simp))
-      have e : gflat mult inv one (.func mult [a, b]) = Engine.Theories.DHGroup.nfPair
-          (Engine.Theories.DHGroup.gadd (gflat mult inv one a) (gflat mult inv one b)) := by
-        conv_lhs => rw [← hfix]
-        exact gflat_gNF (atoms_gadd_gflat a b)
+      obtain ⟨Y, hY, hYc, hYg⟩ := hmul a b ha.1 hb.1 ha.2.2.1 hb.2.2.1
+      have hfix : gNF mult inv one Y = .func mult [a, b] := by
+        rw [← hY]; exact (canon_func.mp h).2
+      have e : gflat mult inv one (.func mult [a, b]) = Engine.Theories.DHGroup.nfPair Y := by
+        rw [← hfix]
+        exact gflat_gNF fun v hv => (hYc v hv).2
       rw [e]
-      exact ⟨(ha.1.gadd hb.1).nfPair, reduced_nfPair _, hfix⟩
+      exact ⟨hYc.nfPair, reduced_nfPair _, hG.nfPair hYg, hfix⟩
   | neg a iha =>
       intro h
       have hargs := (canon_func.mp h).1
-      have hfix : ginv mult inv one a = .func inv [a] := by
-        rw [← hi a]; exact (canon_func.mp h).2
       have ha := iha (hargs a (by simp))
-      have e : gflat mult inv one (.func inv [a]) =
-          Engine.Theories.DHGroup.nfPair (gflat mult inv one a).swap := by
-        conv_lhs => rw [← hfix]
-        exact gflat_gNF (atoms_swap_gflat a)
+      obtain ⟨Y, hY, hYc, hYg⟩ := hinv a ha.1 ha.2.2.1
+      have hfix : gNF mult inv one Y = .func inv [a] := by
+        rw [← hY]; exact (canon_func.mp h).2
+      have e : gflat mult inv one (.func inv [a]) = Engine.Theories.DHGroup.nfPair Y := by
+        rw [← hfix]
+        exact gflat_gNF fun v hv => (hYc v hv).2
       rw [e]
-      exact ⟨ha.1.swap.nfPair, reduced_nfPair _, hfix⟩
+      exact ⟨hYc.nfPair, reduced_nfPair _, hG.nfPair hYg, hfix⟩
   | unit =>
       intro _
       rw [gflat_one]
       exact ⟨fun v hv => by simp [InBag] at hv,
-        { sorted₁ := sorted_nil, sorted₂ := sorted_nil, disjoint := fun _ => Or.inl rfl }, rfl⟩
+        { sorted₁ := sorted_nil, sorted₂ := sorted_nil, disjoint := fun _ => Or.inl rfl },
+        hG.sub (hG1 (.const "")) (List.nil_sublist _) (List.nil_sublist _), rfl⟩
   | atom t ht =>
       intro h
       rw [gflat_atom ht]
-      refine ⟨?_, ?_, rfl⟩
+      refine ⟨?_, ?_, hG1 t, rfl⟩
       · intro v hv
         rcases hv with hv | hv
         · rw [List.mem_singleton.mp hv]; exact ⟨h, ht⟩
         · simp at hv
       · exact { sorted₁ := by simp [Sorted], sorted₂ := sorted_nil,
                 disjoint := fun _ => Or.inr rfl }
+
+include hG hmul hinv hG1 in
+/-- A canonical term is the normal form of its own signed bag. -/
+theorem gNF_gflat_of_canonG {t : GTerm TSig} (h : Canon nm t) :
+    gNF mult inv one (gflat mult inv one t) = t := by
+  obtain ⟨-, hr, -, he⟩ := canon_gflatG hG hmul hinv hG1 t h
+  rw [gNF_of_reduced hr, he]
+
+include hG hmG hiG hGq ho hmul hinv hG1 in
+/-- Products of canonical terms are canonical. -/
+theorem canon_mulG {a b : GTerm TSig} (ha : Canon nm a) (hb : Canon nm b) :
+    Canon nm (nm mult [a, b]) := by
+  obtain ⟨ha₁, -, ha₂, -⟩ := canon_gflatG hG hmul hinv hG1 a ha
+  obtain ⟨hb₁, -, hb₂, -⟩ := canon_gflatG hG hmul hinv hG1 b hb
+  obtain ⟨Y, hY, hYc, hYg⟩ := hmul a b ha₁ hb₁ ha₂ hb₂
+  rw [hY]
+  exact canon_gNFG hG hmG hiG hGq ho hYc hYg
+
+include hG hmG hiG hGq ho hmul hinv hG1 in
+/-- Inverses of canonical terms are canonical. -/
+theorem canon_invG {a : GTerm TSig} (ha : Canon nm a) : Canon nm (nm inv [a]) := by
+  obtain ⟨ha₁, -, ha₂, -⟩ := canon_gflatG hG hmul hinv hG1 a ha
+  obtain ⟨Y, hY, hYc, hYg⟩ := hinv a ha₁ ha₂
+  rw [hY]
+  exact canon_gNFG hG hmG hiG hGq ho hYc hYg
+
+include hG hmul hinv hG1 in
+/-- Canonical terms are AC-canonical for `mult`: a canonical term is the comb of the sorted list
+`gList` of its `mult`-atoms. -/
+theorem group_acCanonG (t : GTerm TSig) (h : Canon nm t) :
+    AC.Canon (AC.acSpec₁ mult) t := by
+  refine (ACU.canon_ac (op := mult) (u := one) (C := Canon nm)
+    (fun _ _ hc => canon_args hc) ?_ ?_ t h).1
+  · intro t ht
+    obtain ⟨hcb, hr, -, he⟩ := canon_gflatG hG hmul hinv hG1 t ht
+    rw [← he, xflat_genc (fun v hv => (hcb.left v hv).2)]
+    exact gList_sorted hr.sorted₁ _
+  · intro t ht
+    obtain ⟨hcb, _, -, he⟩ := canon_gflatG hG hmul hinv hG1 t ht
+    rw [← he, xflat_genc (fun v hv => (hcb.left v hv).2)]
+    rfl
+
+end Canonical
+
+/-! ### Without a merge: every bag -/
+
+section Plain
+
+variable (hm : ∀ a b, nm mult [a, b] = gmul mult inv one a b)
+  (hi : ∀ a, nm inv [a] = ginv mult inv one a) (ho : nm one [] = .func one [])
+
+include ho hm in
+theorem canon_groupEncode {P : List (GTerm TSig)} (hs : Sorted P)
+    (hl : ∀ v ∈ P, Canon nm v ∧ IsGAtom mult inv one v) : Canon nm (encode mult one P) :=
+  canon_groupEncodeG subClosed_true (fun a b _ => hm a b) ho hs hl trivial
+
+include hm hi ho in
+theorem canon_genc {P Q : List (GTerm TSig)} (hr : Reduced (P, Q))
+    (hc : CanonBag nm mult inv one (P, Q)) : Canon nm (genc mult inv one P Q) :=
+  canon_gencG subClosed_true (fun a b _ => hm a b) (fun a _ => hi a) (fun _ _ => trivial) ho hr hc
+    trivial
+
+include hm hi ho in
+/-- The normal form of a bag of canonical atoms is canonical. -/
+theorem canon_gNF {X : SBag TSig} (hX : CanonBag nm mult inv one X) :
+    Canon nm (gNF mult inv one X) :=
+  canon_gNFG subClosed_true (fun a b _ => hm a b) (fun a _ => hi a) (fun _ _ => trivial) ho hX
+    trivial
+
+include hm hi in
+/-- **The group invariant**: a canonical term's signed bag holds canonical group atoms, is
+reduced, and encodes the term. -/
+theorem canon_gflat (t : GTerm TSig) (h : Canon nm t) :
+    CanonBag nm mult inv one (gflat mult inv one t) ∧ Reduced (gflat mult inv one t) ∧
+      genc mult inv one (gflat mult inv one t).1 (gflat mult inv one t).2 = t :=
+  have H := canon_gflatG subClosed_true (fun a b ha hb _ _ => ⟨_, hm a b, ha.gadd hb, trivial⟩)
+    (fun a ha _ => ⟨_, hi a, ha.swap, trivial⟩) (fun _ => trivial) t h
+  ⟨H.1, H.2.1, H.2.2.2⟩
 
 include hm hi in
 /-- A canonical term is the normal form of its own signed bag. -/
@@ -328,22 +465,12 @@ theorem gmul_one_right_of_canon {a : GTerm TSig} (ha : Canon nm a) :
   rw [gmul_one_right, gNF_gflat_of_canon hm hi ha]
 
 include hm hi in
-/-- Canonical terms are AC-canonical for `mult`: a canonical term is the comb of the sorted list
-`gList` of its `mult`-atoms. -/
-theorem group_acCanon (t : GTerm TSig) (h : Canon nm t) :
-    AC.Canon (AC.acSpec₁ mult) t := by
-  refine (ACU.canon_ac (op := mult) (u := one) (C := Canon nm)
-    (fun _ _ hc => canon_args hc) ?_ ?_ t h).1
-  · intro t ht
-    obtain ⟨hcb, hr, he⟩ := canon_gflat hm hi t ht
-    rw [← he, xflat_genc (fun v hv => (hcb.left v hv).2)]
-    exact gList_sorted hr.sorted₁ _
-  · intro t ht
-    obtain ⟨hcb, _, he⟩ := canon_gflat hm hi t ht
-    rw [← he, xflat_genc (fun v hv => (hcb.left v hv).2)]
-    rfl
+/-- Canonical terms are AC-canonical for `mult`. -/
+theorem group_acCanon (t : GTerm TSig) (h : Canon nm t) : AC.Canon (AC.acSpec₁ mult) t :=
+  group_acCanonG subClosed_true (fun a b ha hb _ _ => ⟨_, hm a b, ha.gadd hb, trivial⟩)
+    (fun a ha _ => ⟨_, hi a, ha.swap, trivial⟩) (fun _ => trivial) t h
 
-end Canonical
+end Plain
 
 /-! ## Layer atoms -/
 

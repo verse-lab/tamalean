@@ -255,6 +255,15 @@ theorem rewriteBy_some {t r' : GTerm TSig} :
           obtain ⟨e, he, b, hb, rfl⟩ := rewriteBy_some h
           exact ⟨e, by simp [he], b, hb, rfl⟩
 
+/-- **What rules make of a term equals it**, when each rule holds modulo the equations. -/
+theorem rewriteBy_equal {E : Equations TSig} {t r' : GTerm TSig}
+    {rs : List (GTermPattern TSig × GTermPattern TSig)}
+    (hE : ∀ e ∈ rs, ∀ σ : TermValuation TSig, EquationalEq E (e.1.eval σ) (e.2.eval σ))
+    (h : rewriteBy t rs = some r') : EquationalEq E t r' := by
+  obtain ⟨e, he, b, hb, rfl⟩ := rewriteBy_some h
+  have := hE e he b.val
+  rwa [(matchPat_sound _ _ [] b hb).2.2] at this
+
 /-- **Of rules whose left sides clash pairwise, an instance of one's left side is rewritten by
 that one.** -/
 theorem rewriteBy_eval {l r : GTermPattern TSig} (σ : TermValuation TSig)
