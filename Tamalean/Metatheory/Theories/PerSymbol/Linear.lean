@@ -423,15 +423,14 @@ theorem sumLaws_ac (hh : P.lookup h = some (.ac e none)) (he : P.lookup e = some
   · rw [hb, mulN_eq_sum]; exact eq_sum hA (noKeys_laws (inT := layer P) (Q := fun _ => True)) a b
   · rw [hb] at hv; exact layerAtoms_mulN (layer_of_lookup he) hh hv
 
-/-- **A group is a sum of values.** -/
-theorem sumLaws_group {i' : TSig.FunSym} (hh : P.lookup h = some (.group i' e))
-    (hi : P.lookup i' = some (.inverse h e)) (he : P.lookup e = some .kept)
-    (hG : HasGroup E h i' e) : SumLaws P E (Canon P.top) h e := by
+/-- **A group is a sum of values**, on the normal forms of any `nm` that computes it. -/
+theorem sumLaws_groupOf {i' : TSig.FunSym} {nm : NormConstructor TSig}
+    (hh : P.lookup h = some (.group i' e)) (hi : P.lookup i' = some (.inverse h e))
+    (he : P.lookup e = some .kept) (hG : HasGroup E h i' e)
+    (hm : ∀ a b, nm h [a, b] = gmul h i' e a b) (hinv : ∀ a, nm i' [a] = ginv h i' e a)
+    (ho : nm e [] = .func e []) : SumLaws P E (Canon nm) h e := by
   have hb : ∀ a b, P.baseTop h [a, b] = gmul h i' e a b := fun a b => by
     rw [baseTop_of_lookup hh]; rfl
-  have hm := top_group hh
-  have hinv := top_inverse hi
-  have ho := top_kept he []
   refine ⟨canon_groupUnit ho, fun a b ha hb' => ?_, fun a b ha hb' => ?_,
     fun a b c ha hb' hc => ?_, fun a ha => ?_, fun a b => ?_, fun a b v hv => ?_⟩
   · rw [hb]; exact canon_gmul hm hinv ho ha hb'
@@ -449,6 +448,11 @@ theorem sumLaws_group {i' : TSig.FunSym} (hh : P.lookup h = some (.group i' e))
   · rw [hb]; exact DHGroup.eq_gmul hG a b
   · rw [hb] at hv
     exact layerAtoms_gmul (layer_of_lookup hh) (layer_of_lookup hi) (layer_of_lookup he) hv
+
+theorem sumLaws_group {i' : TSig.FunSym} (hh : P.lookup h = some (.group i' e))
+    (hi : P.lookup i' = some (.inverse h e)) (he : P.lookup e = some .kept)
+    (hG : HasGroup E h i' e) : SumLaws P E (Canon P.top) h e :=
+  sumLaws_groupOf hh hi he hG (top_group hh) (top_inverse hi) (top_kept he [])
 
 /-- **A kept `g` builds atoms at every key.** -/
 theorem buildsAtoms_kept {m : Option (MergeForm TSig)} (hf : P.lookup f = some (.ac u m))
@@ -473,8 +477,8 @@ theorem linearLaws_kept {m : Option (MergeForm TSig)} (hf : P.lookup f = some (.
   have hb : ∀ args, P.baseTop g args = .func g args := fun args => by
     rw [baseTop_of_lookup hg]; rfl
   refine ⟨hS, fun _ h => canon_args h, hlin, (fun _ h => nomatch h), (fun _ h => nomatch h),
-    (fun _ h => nomatch h), fun args => (hb args).symm ▸ .refl _, fun args v hv => ?_, layer_of_lookup hg,
-    fun a k v _ hs => ?_, fun a k v s ha hs hsc => ?_⟩
+    (fun _ h => nomatch h), fun args => (hb args).symm ▸ .refl _, fun args v hv => ?_,
+    layer_of_lookup hg, fun a k v _ hs => ?_, fun a k v s ha hs hsc => ?_⟩
   · rw [hb] at hv; exact (mem_layerAtoms_func_in (layer_of_lookup hg)).mp hv
   · rcases linSplit_cases hs with ⟨rfl, -⟩ | ⟨-, -, o, ho, -⟩
     · exact hb _

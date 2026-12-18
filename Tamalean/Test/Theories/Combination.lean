@@ -7,7 +7,7 @@ public import Tamalean.Metatheory.Theories.DHGroup.Composable
 public import Tamalean.Metatheory.Textbook.DestructorConstructions.SwapAtEach
 public import Tamalean.Metatheory.Theory.JoinLaws
 public import Tamalean.Metatheory.Theory.FreshSubstSound
-public import Tamalean.Metatheory.Theories.DHModule.Swap
+public import Tamalean.Metatheory.Theories.DHModule.RTheory
 public import Tamalean.Metatheory.Theories.Xor.Atoms
 public import Tamalean.Metatheory.Proof.Invariants.ACLayerAtoms
 
@@ -250,9 +250,9 @@ theorem sdec_across : EquationalEq R3.equations
 /-! ## The swap's theory law of the three-builtin model, from each theory's law
 
 Each theory states its law once, in local form, next to the theory (`RTheory.ofAC_swapAtEach`),
-or has it as a composable theory (xor and Diffie–Hellman, `RTheory.Composable.swapAtEach`).  The union carries it
-(`Join.swapAtEach`), and so does the destructor layer (`RTheory.withDestructors_swap`,
-`RTheory.withDestructors_unionAt`).  Nothing below is proved per symbol. -/
+or has it as a composable theory (xor and Diffie–Hellman, `RTheory.Composable.swapAtEach`).  The
+union carries it (`Join.swapAtEach`), and so does the destructor layer
+(`RTheory.withDestructors_swap`, `RTheory.withDestructors_unionAt`).  Nothing below is proved per symbol. -/
 
 theorem DXM_composable : DXM.Composable :=
   Join.join_composable D_XM_disjoint D_composable XM_composable
@@ -347,15 +347,15 @@ example (xr zr mun : Sig.FunSym)
     (Join.swapAtEach hd _ _ (Tamalean.Metatheory.Theories.Xor.rtheory_composable xr zr).swapAtEach
       (RTheory.ofAC_swapAtEach _))
 
-/-- The module of group elements with xor: the module's law in local form composes like the
-others. -/
+/-- The module of group elements with xor: the module's law, from its composability, composes like
+the others. -/
 example (S : Tamalean.Spec.Theories.DHModule.Symbols Sig.toGTermSignature)
     (xr zr : Sig.FunSym)
     (hd : (Tamalean.Metatheory.Theories.DHModule.rtheory S).Disjoint
       (Tamalean.Metatheory.Theories.Xor.rtheory xr zr)) :
     (RTheory.join _ _ hd (Tamalean.Metatheory.Theories.DHModule.rtheory_composable S)
       (Tamalean.Metatheory.Theories.Xor.rtheory_composable xr zr)).SwapAtEach :=
-  Join.swapAtEach hd _ _ (Tamalean.Metatheory.Theories.DHModule.rtheory_swapAtEach S)
+  Join.swapAtEach hd _ _ (Tamalean.Metatheory.Theories.DHModule.rtheory_composable S).swapAtEach
     (Tamalean.Metatheory.Theories.Xor.rtheory_composable xr zr).swapAtEach
 
 end Generic
