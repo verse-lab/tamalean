@@ -349,6 +349,8 @@ def Recognized (f : TSig.FunSym) : SymbolNorm TSig → Prop
   | .ac u (some .cancel) => (u, .kept) ∈ P.entries
   | .ac _ (some (.rule _)) | .ac _ (some (.fn _)) => False
   | .acOnly => True
+  | .group i u => (i, .inverse f u) ∈ P.entries ∧ (u, .kept) ∈ P.entries
+  | .inverse m u => (m, .group f u) ∈ P.entries
   | .root (.rules rs) => SimpleRules P f rs
   | .root (.fn _) => False
 
@@ -363,6 +365,7 @@ theorem apply_base_congr {f : TSig.FunSym} {k : SymbolNorm TSig} (hr : Recognize
   | .ac u none, _ => rcases args with _ | ⟨_, _ | ⟨_, _ | _⟩⟩ <;> rfl
   | .ac u (some .cancel), _ => rcases args with _ | ⟨_, _ | ⟨_, _ | _⟩⟩ <;> rfl
   | .acOnly, _ => rfl
+  | .group _ _, _ | .inverse _ _, _ => rcases args with _ | ⟨_, _ | ⟨_, _ | _⟩⟩ <;> rfl
   | .ac u (some (.hom g h)), ⟨_, hg, u', hh⟩ =>
       rcases args with _ | ⟨_, _ | ⟨_, _ | _⟩⟩ <;>
         simp only [SymbolNorm.apply, MergeForm.toMerge, Merge.hom, hb _ _ hg, hb _ _ hh]
@@ -435,7 +438,21 @@ theorem Laws.ofShapes (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ P.equ
     | some .cancel, _ =>
         exact ⟨cancel_laws (hEq _ _ hk _ (by simp [SymbolNorm.equations, MergeForm.equation])),
           cancel_canon⟩
-  refine ⟨fun e => hE e, ?_, fun e he => ?_, fun f k hl => ?_, fun e he σ hσ => ?_⟩
+  -- each symbol's laws
+  have hsym : ∀ f k, P.lookup f = some k → SymbolLaws P E f k := by
+    intro f k hl
+    have hk := mem_of_lookup hl
+    have hr := hs _ _ hk
+    match k, hr with
+    | .kept, _ => trivial
+    | .acOnly, _ => trivial
+    | .ac u m, _ =>
+        exact ⟨unit_of_kept (lookup_of_mem (hunit hk)), (hA hk).unit, (hac hk).1, (hac hk).2⟩
+    | .group i u, hr => exact ⟨lookup_of_mem hr.1, lookup_of_mem hr.2, hEq _ _ hk⟩
+    | .inverse m u, hr => exact lookup_of_mem hr
+    | .root (.rules rs), hr =>
+        exact rootLaws_of_simple hr fun e he => hEq _ _ hk e (by simpa [SymbolNorm.equations])
+  refine ⟨fun e => hE e, ?_, fun e he => ?_, hsym, fun e he σ hσ => ?_⟩
   · -- no rule mentions a fresh name
     refine List.all_eq_true.mpr fun e he => ?_
     obtain ⟨f, k, hk, he⟩ := mem_equations.mp he
@@ -443,6 +460,11 @@ theorem Laws.ofShapes (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ P.equ
     match k, hr with
     | .kept, _ => cases he
     | .acOnly, _ => cases he
+    | .inverse _ _, _ => cases he
+    | .group i u, _ =>
+        simp only [SymbolNorm.equations, SymbolNorm.groupEquations, List.mem_cons,
+          List.not_mem_nil, or_false] at he
+        rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
     | .ac u m, hr =>
         simp only [SymbolNorm.equations, List.mem_cons] at he
         rcases he with rfl | he
@@ -461,7 +483,7 @@ theorem Laws.ofShapes (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ P.equ
     rcases List.mem_append.mp ((hE e).mp he) with hac' | ht
     · obtain ⟨d, hd, he⟩ := List.mem_flatMap.mp hac'
       have ho : P.isOpaque d.head = false := by
-        obtain ⟨u, m, hf⟩ | hf := acDecl_entry hd <;> exact isOpaque_of_lookup hf
+        obtain ⟨u, m, hf⟩ | hf | ⟨i, u, hf⟩ := acDecl_entry hd <;> exact isOpaque_of_lookup hf
       simp only [AC.SpineDecl.equations, Spine.swapEq, List.cons_append, List.nil_append,
         List.mem_cons, List.not_mem_nil, or_false] at he
       rcases he with rfl | rfl <;> simp [patInTheory, patInTheoryList, ho]
@@ -471,6 +493,14 @@ theorem Laws.ofShapes (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ P.equ
       match k, hr with
       | .kept, _ => cases he
       | .acOnly, _ => cases he
+      | .inverse _ _, _ => cases he
+      | .group i u, hr =>
+          have hi := isOpaque_of_mem hr.1
+          have hu := isOpaque_of_mem hr.2
+          simp only [SymbolNorm.equations, SymbolNorm.groupEquations, List.mem_cons,
+            List.not_mem_nil, or_false] at he
+          rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+            simp [patInTheory, patInTheoryList, hf, hi, hu]
       | .ac u m, hr =>
           have hu := isOpaque_of_mem (hunit hk)
           simp only [SymbolNorm.equations, List.mem_cons] at he
@@ -485,22 +515,16 @@ theorem Laws.ofShapes (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ P.equ
                 simp [MergeForm.equation] at he; subst he
                 simp [patInTheory, patInTheoryList, hf, hu]
       | .root (.rules rs), hr => exact simpleRule_inTheory hf (hr.1 e he)
-  · -- each symbol's laws
-    have hk := mem_of_lookup hl
-    have hr := hs _ _ hk
-    match k, hr with
-    | .kept, _ => trivial
-    | .acOnly, _ => trivial
-    | .ac u m, _ =>
-        exact ⟨unit_of_kept (lookup_of_mem (hunit hk)), (hA hk).unit, (hac hk).1, (hac hk).2⟩
-    | .root (.rules rs), hr =>
-        exact rootLaws_of_simple hr fun e he => hEq _ _ hk e (by simpa [SymbolNorm.equations])
   · -- both sides of each equation have one normal form
     obtain ⟨f, k, hk, he⟩ := mem_equations.mp he
     have hr := hs _ _ hk
     match k, hr with
     | .kept, _ => cases he
     | .acOnly, _ => cases he
+    | .inverse _ _, _ => cases he
+    | .group i u, hr =>
+        exact agree_group (top_group (lookup_of_mem hk)) (top_inverse (lookup_of_mem hr.1))
+          (top_kept (lookup_of_mem hr.2) []) (topCanon_of_symbols hsym) he σ
     | .ac u m, hr =>
         have hop := lookup_of_mem hk
         simp only [SymbolNorm.equations, List.mem_cons] at he

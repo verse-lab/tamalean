@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Engine.Theory.DHMonoidNormalize
+public import Tamalean.Engine.Theory.DHGroupNormalize
 public import Tamalean.Engine.Theory.ACNormalize
 
 /-!
@@ -20,6 +20,9 @@ Each symbol of the theory is
   normalized, and cancel when that is the unit;
 * **associative and commutative only** (`SymbolNorm.acOnly`): no unit and no merge, the atoms of
   both arguments, sorted, as AC normalization (`AC.acTop`);
+* **an abelian group's product** (`SymbolNorm.group`), with its **inverse**
+  (`SymbolNorm.inverse`): Lankford normal forms, as Tamarin's Diffie–Hellman exponents
+  (`DHGroup.gmul`, `DHGroup.ginv`);
 * **with rules at the root** (`SymbolNorm.root`): oriented equations, the first whose left side
   matches the application on its normal arguments rewrites it (`RootForm.rules`).
 
@@ -243,6 +246,10 @@ inductive SymbolNorm (TSig : GTermSignature) where
   | ac (unit : TSig.FunSym) (merge : Option (MergeForm TSig))
   /-- associative and commutative, with no unit and no merge -/
   | acOnly
+  /-- an abelian group's product, with its inverse `inv` and unit `unit` -/
+  | group (inv unit : TSig.FunSym)
+  /-- the inverse of the abelian group whose product is `mult` -/
+  | inverse (mult unit : TSig.FunSym)
   /-- rewritten at the root by `rule` on the normal arguments, when it applies -/
   | root (rule : RootForm TSig)
 
@@ -257,6 +264,10 @@ def apply (base : NormConstructor TSig) : SymbolNorm TSig → TSig.FunSym → Li
   | .ac u (some m), f, [a, b] => (m.toMerge base u).sum f u a b
   | .ac _ _, f, args => .func f args
   | .acOnly, f, args => AC.acTop (AC.acSpec₁ f) f args
+  | .group i u, f, [a, b] => Theories.DHGroup.gmul f i u a b
+  | .group _ _, f, args => .func f args
+  | .inverse m u, f, [a] => Theories.DHGroup.ginv m f u a
+  | .inverse _ _, f, args => .func f args
   | .root r, f, args => (r.rewrite f args).getD (.func f args)
 
 /-- Without its merge. -/
@@ -271,7 +282,7 @@ def keepsShape : SymbolNorm TSig → Bool
 
 /-- Whether the symbol is associative and commutative. -/
 def isAC : SymbolNorm TSig → Bool
-  | .ac _ _ | .acOnly => true
+  | .ac _ _ | .acOnly | .group _ _ => true
   | _ => false
 
 /-- The unit, for an AC symbol. -/
@@ -283,11 +294,27 @@ def acUnit? : SymbolNorm TSig → Option TSig.FunSym
 def unitEquation (f u : TSig.FunSym) : GTermPattern TSig × GTermPattern TSig :=
   (.func f [x, .func u []], x)
 
+/-- An abelian group's equations besides AC, Lankford's presentation (Tamarin's Diffie–Hellman
+rules 4 to 13), for the product `f`, the inverse `i` and the unit `u`. -/
+def groupEquations (f i u : TSig.FunSym) : Equations TSig :=
+  [ (.func i [.func i [x]], x),
+    (.func i [.func u []], .func u []),
+    (.func i [.func f [x, .func i [y]]], .func f [y, .func i [x]]),
+    (.func f [.func f [x, y], .func i [x]], y),
+    (.func f [x, .func i [x]], .func u []),
+    (.func f [x, .func u []], x),
+    (.func f [.func f [x, y], .func i [.func f [x, z]]], .func f [y, .func i [z]]),
+    (.func f [x, .func i [.func f [x, y]]], .func i [y]),
+    (.func f [.func f [x, .func i [y]], .func i [z]], .func f [x, .func i [.func f [y, z]]]),
+    (.func f [.func i [x], .func i [y]], .func i [.func f [x, y]]) ]
+
 /-- The equations besides AC that the symbol `f`'s entry stands for. -/
 def equations (f : TSig.FunSym) : SymbolNorm TSig → Equations TSig
   | .kept => []
   | .ac u m => unitEquation f u :: ((m.bind (·.equation f u)).toList)
   | .acOnly => []
+  | .group i u => groupEquations f i u
+  | .inverse _ _ => []
   | .root (.rules rs) => rs
   | .root (.fn _) => []
 
