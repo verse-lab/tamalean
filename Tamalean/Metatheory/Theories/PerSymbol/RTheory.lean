@@ -144,20 +144,35 @@ end ACOnly
 
 include h in
 /-- A group's laws, from its equations among the theory's. -/
-theorem group_hasGroup {f i u : TSig.FunSym} (hf : P.lookup f = some (.group i u)) :
-    DHGroup.HasGroup E f i u :=
-  hasGroup_of_mem (acSpec₁_sub h hf rfl) (h.symbols f _ hf).2.2
+theorem group_hasGroup {f i u : TSig.FunSym} {m : Option (MergeForm TSig)}
+    (hf : P.lookup f = some (.group i u m)) : DHGroup.HasGroup E f i u :=
+  hasGroup_of_mem (acSpec₁_sub h hf rfl) (h.symbols f _ hf).2.2.1
+
+/-- **A group's equations have one normal form on both sides**, on normal values. -/
+theorem agree_groupEquations (hs : ∀ f k, P.lookup f = some k → SymbolLaws P E f k)
+    {f i u : TSig.FunSym} {m : Option (MergeForm TSig)} (hf : P.lookup f = some (.group i u m))
+    {e : GTermPattern TSig × GTermPattern TSig} (he : e ∈ SymbolNorm.groupEquations f i u)
+    (σ : TermValuation TSig) (hσ : ∀ x, Canon P.top (σ x)) :
+    norm P.top (e.1.eval σ) = norm P.top (e.2.eval σ) := by
+  obtain ⟨hi, hu, -, hM, hN⟩ := hs f _ hf
+  simp only [SymbolNorm.groupEquations, SymbolNorm.unitEquation, List.mem_cons, List.not_mem_nil,
+    or_false] at he
+  rcases he with rfl | rfl <;>
+    simp only [GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons, List.map_nil,
+      norm_func, canon_norm_eq (hσ _), top_kept hu]
+  · exact mulM_unit _ _ (top_groupM hf) (top_inverseM hi hf) hM hN (hσ _)
+  · exact mulM_inv _ _ (top_groupM hf) (top_inverseM hi hf) hM hN (hσ _)
 
 /-- An AC symbol, from an AC declaration of the theory. -/
 theorem acDecl_entry {d : AC.SpineDecl TSig} (hd : d ∈ P.acDecls) :
     (∃ u m, P.lookup d.head = some (.ac u m)) ∨ P.lookup d.head = some .acOnly ∨
-      (∃ i u, P.lookup d.head = some (.group i u)) ∨
+      (∃ i u m, P.lookup d.head = some (.group i u m)) ∨
         ∃ a n z o, P.lookup d.head = some (.ring a n z o) := by
   obtain ⟨⟨f, k⟩, hk, he⟩ := List.mem_filterMap.mp hd
   cases k with
   | ac u' m => cases he; exact .inl ⟨u', m, lookup_of_mem hk⟩
   | acOnly => cases he; exact .inr (.inl (lookup_of_mem hk))
-  | group i u => cases he; exact .inr (.inr (.inl ⟨i, u, lookup_of_mem hk⟩))
+  | group i u m => cases he; exact .inr (.inr (.inl ⟨i, u, m, lookup_of_mem hk⟩))
   | ring a n z o => cases he; exact .inr (.inr (.inr ⟨a, n, z, o, lookup_of_mem hk⟩))
   | kept | inverse _ _ | root _ => cases he
 
@@ -178,7 +193,7 @@ theorem ring_eqs_sub {f a n z o : TSig.FunSym} (hf : P.lookup f = some (.ring a 
     (hd : [a, n, z, f, o].Nodup) (har : [a, n, z, f, o].map TSig.funArity = [2, 1, 0, 2, 0]) :
     Engine.Theories.ExpRing.eqs (ringSyms hd har) ⊆ E := by
   obtain ⟨ha, -, -, -, hE⟩ := h.symbols f _ hf
-  obtain ⟨-, -, hG⟩ := h.symbols a _ ha
+  obtain ⟨-, -, hG, -⟩ := h.symbols a _ ha
   rw [Engine.Theories.ExpRing.eqs_eq]
   intro e he
   simp only [List.mem_append] at he
@@ -216,21 +231,21 @@ theorem topCanon_of_symbols (hs : ∀ f k, P.lookup f = some k → SymbolLaws P 
                 rw [top_ac hl]
                 exact canon_sum (top_ac hl) hk.1.1 hk.2.2 (hargs a (by simp)) (hargs b (by simp))
           · exact hfunc (top_ac_of_length hl hlen)
-      | group i u =>
+      | group i u m =>
+          obtain ⟨hi, hu, -, hM, hN⟩ := hk
           by_cases hlen : args.length = 2
           · match args, hlen, hargs with
             | [a, b], _, hargs =>
-                rw [top_group hl]
-                exact canon_gmul (top_group hl) (top_inverse hk.1) (top_kept hk.2.1 [])
+                exact canon_mulM _ _ (top_groupM hl) (top_inverseM hi hl) (top_kept hu []) hM hN
                   (hargs a (by simp)) (hargs b (by simp))
           · exact hfunc (top_group_of_length hl hlen)
       | inverse m u =>
-          have hm := hs m _ hk
+          obtain ⟨mg, hk⟩ := hk
+          obtain ⟨-, hu, -, hM, hN⟩ := hs m _ hk
           by_cases hlen : args.length = 1
           · match args, hlen, hargs with
             | [a], _, hargs =>
-                rw [top_inverse hl]
-                exact canon_ginv (top_group hk) (top_inverse hl) (top_kept hm.2.1 [])
+                exact canon_invM _ _ (top_groupM hk) (top_inverseM hl hk) (top_kept hu []) hM hN
                   (hargs a (by simp))
           · exact hfunc (top_inverse_of_length hl hlen)
       | acOnly =>
@@ -281,15 +296,20 @@ theorem stays_equal (f : TSig.FunSym) (args : List (GTerm TSig)) :
       | acOnly =>
           rw [top_acOnly hl]
           exact EquationalEq.mono (acSpec₁_sub h hl rfl) (AC.acTop_stays_equal _ f args)
-      | group i u =>
+      | group i u m =>
+          obtain ⟨-, -, -, hM, hN⟩ := hk
           by_cases hlen : args.length = 2
           · match args, hlen with
-            | [a, b], _ => rw [top_group hl]; exact DHGroup.eq_gmul (group_hasGroup h hl) a b
+            | [a, b], _ =>
+                rw [top_groupM hl]; exact eq_gmulM _ _ hM hN (group_hasGroup h hl) a b
           · rw [top_group_of_length hl hlen]; exact .refl _
       | inverse m u =>
+          obtain ⟨mg, hk⟩ := hk
+          obtain ⟨-, -, -, hM, hN⟩ := h.symbols m _ hk
           by_cases hlen : args.length = 1
           · match args, hlen with
-            | [a], _ => rw [top_inverse hl]; exact DHGroup.eq_ginv (group_hasGroup h hk) a
+            | [a], _ =>
+                rw [top_inverseM hl hk]; exact eq_ginvM _ _ hM hN (group_hasGroup h hk) a
           · rw [top_inverse_of_length hl hlen]; exact .refl _
       | ring a n z o =>
           by_cases hlen : args.length = 2
@@ -315,7 +335,7 @@ theorem equations_agree :
   have hc : ∀ x, Canon P.top (norm P.top (tv x)) := fun x => canon_norm' h _
   rcases List.mem_append.mp ((h.equations _).mp hmem) with hac | hr
   · obtain ⟨d, hd, he⟩ := List.mem_flatMap.mp hac
-    rcases acDecl_entry hd with ⟨u, m, hf⟩ | hf | ⟨i, u, hf⟩ | ⟨a, n, z, o, hf⟩
+    rcases acDecl_entry hd with ⟨u, m, hf⟩ | hf | ⟨i, u, m, hf⟩ | ⟨a, n, z, o, hf⟩
     · have hop := ac_top h hf
       have hM := ac_merge h hf
       simp only [AC.SpineDecl.equations, Spine.swapEq, List.cons_append, List.nil_append,
@@ -339,7 +359,15 @@ theorem equations_agree :
         simp only [AC.acNorm, GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons,
           List.map_nil, norm_func, canon_norm_eq (hc _), hcA, top_acOnly hf] at hA ⊢ <;>
         exact hA
-    · exact agree_groupAC (top_group hf) (top_inverse (h.symbols _ _ hf).1) (topCanon h) he _
+    · obtain ⟨hi, hu, -, hM, hN⟩ := h.symbols _ _ hf
+      simp only [AC.SpineDecl.equations, Spine.swapEq, List.cons_append, List.nil_append,
+        List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at he
+      rcases he with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
+        simp only [GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons, List.map_nil,
+          norm_func, canon_norm_eq (hc _)]
+      · exact mulM_swap _ _ (top_groupM hf) (top_inverseM hi hf) (top_kept hu []) hM hN
+          (hc _) (hc _) (hc _)
+      · exact mulM_comm _ _ (top_groupM hf) (top_inverseM hi hf) hM hN (hc _) (hc _)
     · obtain ⟨_, _, hR⟩ := ringOps_of_symbols h.symbols hf
       exact agree_ringAC hR he _ hc
   · exact h.rules_agree _ hr _ hc
@@ -377,14 +405,15 @@ include h in
 theorem acNormal (t : GTerm TSig) :
     norm (AC.acTop P.acSpec) (norm P.top t) = norm P.top t := by
   refine AC.canon_norm_eq _ _ (acCanon_of_decls _ _ fun d hd => ?_)
-  rcases acDecl_entry hd with ⟨u, m, hf⟩ | hf | ⟨i, u, hf⟩ | ⟨a, n, z, o, hf⟩
+  rcases acDecl_entry hd with ⟨u, m, hf⟩ | hf | ⟨i, u, m, hf⟩ | ⟨a, n, z, o, hf⟩
   · have hop := ac_top h hf
     have hM := ac_merge h hf
     exact (ACU.canon_ac (op := d.head) (u := u) (fun _ _ hc => canon_args hc)
       (fun t ht => (canon_xflat hop hM t ht).1) (encode_xflat hop hM) _
       (canon_norm' h t)).1
   · exact acCanon_of_canon hf _ (canon_norm' h t)
-  · exact group_acCanon (top_group hf) (top_inverse (h.symbols _ _ hf).1) _ (canon_norm' h t)
+  · obtain ⟨hi, -, -, hM, hN⟩ := h.symbols _ _ hf
+    exact acCanon_mulM _ _ (top_groupM hf) (top_inverseM hi hf) hM hN _ (canon_norm' h t)
   · obtain ⟨_, _, hR⟩ := ringOps_of_symbols h.symbols hf
     exact ring_acCanon hR _ (canon_norm' h t)
 
@@ -399,7 +428,7 @@ theorem topShape_of_shapeSafe {f : TSig.FunSym} (hs : P.shapeSafe f = true)
       cases k with
       | kept => rw [top_kept hl args]; rfl
       | acOnly => rw [top_acOnly hl]; exact AC.topShape_acTop _ _ _
-      | ac _ _ | group _ _ | inverse _ _ | ring _ _ _ _ | root _ =>
+      | ac _ _ | group _ _ _ | inverse _ _ | ring _ _ _ _ | root _ =>
           exfalso
           simp only [PerSymbol.shapeSafe, Bool.not_eq_eq_eq_not, Bool.not_true, List.any_eq_false,
             Bool.and_eq_true, beq_iff_eq, not_and] at hs
@@ -452,23 +481,26 @@ theorem layerAtomsClosed : LayerAtomsClosed (layer P) P.top := by
   | acOnly =>
       rw [top_acOnly hl] at hv
       exact AC.layerAtoms_acTop _ hf args hv
-  | group i u =>
+  | group i u m =>
+      obtain ⟨hi, hu, -, hM, hN⟩ := id hk
       by_cases hlen : args.length = 2
       · match args, hlen with
         | [a, b], _ =>
-            rw [top_group hl] at hv
-            rcases layerAtoms_gmul hf (layer_of_lookup hk.1) (layer_of_lookup hk.2.1) hv
+            rw [top_groupM hl] at hv
+            rcases layerAtoms_gmulM _ _ hM hN hf (layer_of_lookup hi) (layer_of_lookup hu) hv
               with h' | h'
             · exact ⟨a, by simp, h'⟩
             · exact ⟨b, by simp, h'⟩
       · exact hfunc (top_group_of_length hl hlen)
   | inverse m u =>
+      obtain ⟨mg, hk⟩ := id hk
+      obtain ⟨-, hu, -, hM, hN⟩ := h.symbols m _ hk
       by_cases hlen : args.length = 1
       · match args, hlen with
         | [a], _ =>
-            rw [top_inverse hl] at hv
-            exact ⟨a, by simp, layerAtoms_ginv (layer_of_lookup hk) hf
-              (layer_of_lookup (h.symbols m _ hk).2.1) hv⟩
+            rw [top_inverseM hl hk] at hv
+            exact ⟨a, by simp, layerAtoms_ginvM _ _ hM hN (layer_of_lookup hk) hf
+              (layer_of_lookup hu) hv⟩
       · exact hfunc (top_inverse_of_length hl hlen)
   | ring a' n z o =>
       by_cases hlen : args.length = 2
@@ -557,7 +589,7 @@ def rtheory (P : PerSymbol TSig) (E rules : Equations TSig) (h : Laws P E rules)
   unions := P.unions
   unions_sound _ hu := union_of_mem hu
   acInTheory d hd := by
-    obtain ⟨u, m, hf⟩ | hf | ⟨i, u, hf⟩ | ⟨a, n, z, o, hf⟩ := acDecl_entry hd <;>
+    obtain ⟨u, m, hf⟩ | hf | ⟨i, u, m, hf⟩ | ⟨a, n, z, o, hf⟩ := acDecl_entry hd <;>
       exact isOpaque_of_lookup hf
   alienHead := true
   alienHead_sound _ := by

@@ -54,11 +54,12 @@ variable {f a n z o : TSig.FunSym} {hd : [a, n, z, f, o].Nodup}
   {har : [a, n, z, f, o].map TSig.funArity = [2, 1, 0, 2, 0]}
 
 /-- `top` computes the ring's operations. -/
-theorem ringOps (hf : P.lookup f = some (.ring a n z o)) (ha : P.lookup a = some (.group n z))
-    (hn : P.lookup n = some (.inverse a z)) (hz : P.lookup z = some .kept)
-    (ho : P.lookup o = some .kept) : RingOps (ringSyms hd har) P.top where
+theorem ringOps (hf : P.lookup f = some (.ring a n z o))
+    (ha : P.lookup a = some (.group n z none)) (hn : P.lookup n = some (.inverse a z))
+    (hz : P.lookup z = some .kept) (ho : P.lookup o = some .kept) :
+    RingOps (ringSyms hd har) P.top where
   add := top_group ha
-  neg := top_inverse hn
+  neg := top_inverse hn ha
   mult := top_ring hf
   zero := top_kept hz []
   one := top_kept ho []

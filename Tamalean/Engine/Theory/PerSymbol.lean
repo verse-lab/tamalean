@@ -22,7 +22,8 @@ Each symbol of the theory is
   both arguments, sorted, as AC normalization (`AC.acTop`);
 * **an abelian group's product** (`SymbolNorm.group`), with its **inverse**
   (`SymbolNorm.inverse`): Lankford normal forms, as Tamarin's Diffie–Hellman exponents
-  (`DHGroup.gmul`, `DHGroup.ginv`);
+  (`DHGroup.gmul`, `DHGroup.ginv`); with a **merge**, the atoms with a key are kept positive, an
+  inverse one negated (`MergeForm.neg`), and merged as at an AC symbol (`Merge.gmul`);
 * **a commutative ring's product** (`SymbolNorm.ring`), over an abelian group's entry: integer
   polynomials, every monomial of one factor times every monomial of the other, as the exponent
   ring of `diffie-hellman-additive` (`ExpRing.rmul`);
@@ -243,6 +244,39 @@ def MergeForm.toMerge (base : NormConstructor TSig) (u : TSig.FunSym) : MergeFor
   | .rule R => R.toMerge base u
   | .fn M => M
 
+/-- **The negation of an atom with a key**, at a group with unit `u`: for a linear merge, `g` at
+the key and the value's inverse by `inv?`, the inverse of `h`'s group, normalized by `base` (none
+when that is `u`); for a cancelling merge, the atom itself. -/
+def MergeForm.neg (inv? : TSig.FunSym → Option TSig.FunSym) (base : NormConstructor TSig)
+    (u : TSig.FunSym) : MergeForm TSig → GTerm TSig → Option (GTerm TSig)
+  | .linear g n i h one, t =>
+      match linSplit g n i one t, inv? h with
+      | some (k, v), some hi => linBuild base u g i k (base hi [v])
+      | _, _ => none
+  | .cancel, t => some t
+  | .rule _, _ | .fn _, _ => none
+
+open Theories.DHGroup (SBag gadd gflat gNF) in
+/-- A signed bag with the atoms with a key positive and merged: those of the denominator negated
+by `neg` into the numerator (dropped at none), then the numerator's merged (`Merge.ins`). -/
+def Merge.gpre (M : Merge TSig) (neg : GTerm TSig → Option (GTerm TSig)) (X : SBag TSig) :
+    SBag TSig :=
+  ((X.1 ++ (X.2.filter fun v => (M.key v).isSome).filterMap neg).foldr M.ins [],
+    X.2.filter fun v => (M.key v).isNone)
+
+open Theories.DHGroup (SBag gadd gflat gNF) in
+/-- **An abelian group's product with a merge**: the Lankford normal form of the two signed bags
+(`DHGroup.gmul`), the atoms with a key positive and merged (`Merge.gpre`). -/
+def Merge.gmul (M : Merge TSig) (neg : GTerm TSig → Option (GTerm TSig))
+    (mult inv one : TSig.FunSym) (a b : GTerm TSig) : GTerm TSig :=
+  gNF mult inv one (M.gpre neg (gadd (gflat mult inv one a) (gflat mult inv one b)))
+
+open Theories.DHGroup (SBag gadd gflat gNF) in
+/-- **Its inverse**: the swapped signed bag, the atoms with a key positive and merged. -/
+def Merge.ginv (M : Merge TSig) (neg : GTerm TSig → Option (GTerm TSig))
+    (mult inv one : TSig.FunSym) (a : GTerm TSig) : GTerm TSig :=
+  gNF mult inv one (M.gpre neg (gflat mult inv one a).swap)
+
 /-- The arguments of a linear equation's `g`: `v` at `i`, the key's variables (from the third on)
 elsewhere. -/
 def linPats (n i : Nat) (v : GTermPattern TSig) : List (GTermPattern TSig) :=
@@ -287,8 +321,8 @@ inductive SymbolNorm (TSig : GTermSignature) where
   | ac (unit : TSig.FunSym) (merge : Option (MergeForm TSig))
   /-- associative and commutative, with no unit and no merge -/
   | acOnly
-  /-- an abelian group's product, with its inverse `inv` and unit `unit` -/
-  | group (inv unit : TSig.FunSym)
+  /-- an abelian group's product, with its inverse `inv` and unit `unit`, and an optional merge -/
+  | group (inv unit : TSig.FunSym) (merge : Option (MergeForm TSig))
   /-- the inverse of the abelian group whose product is `mult` -/
   | inverse (mult unit : TSig.FunSym)
   /-- a commutative ring's product with the unit `one`, distributing over the abelian group `add`
@@ -299,18 +333,28 @@ inductive SymbolNorm (TSig : GTermSignature) where
 
 namespace SymbolNorm
 
-/-- The normal form of `f(args)`, for normal `args`, at a symbol treated as `k`, a merge's result
-normalized by `base`. -/
-def apply (base : NormConstructor TSig) : SymbolNorm TSig → TSig.FunSym → List (GTerm TSig) →
-    GTerm TSig
+/-- The inverse of a group's product, by the entries `look`. -/
+def invOf (look : TSig.FunSym → Option (SymbolNorm TSig)) (h : TSig.FunSym) : Option TSig.FunSym :=
+  match look h with
+  | some (.group i _ _) => some i
+  | _ => none
+
+/-- The normal form of `f(args)`, for normal `args`, at a symbol treated as `k`, with the entries
+`look`, a merge's result normalized by `base`. -/
+def apply (look : TSig.FunSym → Option (SymbolNorm TSig)) (base : NormConstructor TSig) :
+    SymbolNorm TSig → TSig.FunSym → List (GTerm TSig) → GTerm TSig
   | .kept, f, args => .func f args
   | .ac u none, f, [a, b] => mulN f u a b
   | .ac u (some m), f, [a, b] => (m.toMerge base u).sum f u a b
   | .ac _ _, f, args => .func f args
   | .acOnly, f, args => AC.acTop (AC.acSpec₁ f) f args
-  | .group i u, f, [a, b] => Theories.DHGroup.gmul f i u a b
-  | .group _ _, f, args => .func f args
-  | .inverse m u, f, [a] => Theories.DHGroup.ginv m f u a
+  | .group i u none, f, [a, b] => Theories.DHGroup.gmul f i u a b
+  | .group i u (some m), f, [a, b] => (m.toMerge base u).gmul (m.neg (invOf look) base u) f i u a b
+  | .group _ _ _, f, args => .func f args
+  | .inverse m u, f, [a] =>
+      match look m with
+      | some (.group _ _ (some mf)) => (mf.toMerge base u).ginv (mf.neg (invOf look) base u) m f u a
+      | _ => Theories.DHGroup.ginv m f u a
   | .inverse _ _, f, args => .func f args
   | .ring a n z o, f, [x, y] =>
       Theories.DHGroup.gNF a n z (Theories.ExpRing.bagMul f o
@@ -321,6 +365,7 @@ def apply (base : NormConstructor TSig) : SymbolNorm TSig → TSig.FunSym → Li
 /-- Without its merge. -/
 def withoutMerge : SymbolNorm TSig → SymbolNorm TSig
   | .ac u _ => .ac u none
+  | .group i u _ => .group i u none
   | k => k
 
 /-- Whether normalization keeps the head and the arity of its applications. -/
@@ -330,7 +375,7 @@ def keepsShape : SymbolNorm TSig → Bool
 
 /-- Whether the symbol is associative and commutative. -/
 def isAC : SymbolNorm TSig → Bool
-  | .ac _ _ | .acOnly | .group _ _ | .ring _ _ _ _ => true
+  | .ac _ _ | .acOnly | .group _ _ _ | .ring _ _ _ _ => true
   | _ => false
 
 /-- The unit, for an AC symbol. -/
@@ -357,7 +402,7 @@ def equations (f : TSig.FunSym) : SymbolNorm TSig → Equations TSig
   | .kept => []
   | .ac u m => unitEquation f u :: ((m.bind (·.equation f u)).toList)
   | .acOnly => []
-  | .group i u => groupEquations f i u
+  | .group i u m => groupEquations f i u ++ (m.bind (·.equation f u)).toList
   | .inverse _ _ => []
   | .ring a _ _ o => ringEquations f a o
   | .root (.rules rs) => rs
@@ -384,13 +429,14 @@ def lookup (f : TSig.FunSym) : Option (SymbolNorm TSig) :=
 /-- **The normalizing constructor without merges**, by which a merge's result is normalized. -/
 @[noinline] def baseTop : NormConstructor TSig := fun f args =>
   match P.lookup f with
-  | some k => k.withoutMerge.apply (fun g bs => .func g bs) f args
+  | some k => k.withoutMerge.apply (fun g => (P.lookup g).map (·.withoutMerge))
+      (fun g bs => .func g bs) f args
   | none => .func f args
 
 /-- **The normalizing constructor.** -/
 @[noinline] def top : NormConstructor TSig := fun f args =>
   match P.lookup f with
-  | some k => k.apply P.baseTop f args
+  | some k => k.apply P.lookup P.baseTop f args
   | none => .func f args
 
 /-- Argument-wise heads: every symbol outside the theory. -/

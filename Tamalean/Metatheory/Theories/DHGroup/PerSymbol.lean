@@ -43,7 +43,7 @@ def expRule (args : List (GTerm TSig)) : Option (GTerm TSig) :=
 
 /-- **The DH group, described per symbol.** -/
 def perSymbol : PerSymbol TSig where
-  entries := [(S.exp, .root (.fn (expRule S))), (S.mult, .group S.inv S.one),
+  entries := [(S.exp, .root (.fn (expRule S))), (S.mult, .group S.inv S.one none),
     (S.inv, .inverse S.mult S.one), (S.one, .kept), (S.neutral, .kept)]
   nodup := S.distinct
 
@@ -52,7 +52,7 @@ def perSymbol : PerSymbol TSig where
 theorem lookup_exp : (perSymbol S).lookup S.exp = some (.root (.fn (expRule S))) :=
   lookup_of_mem (by simp [perSymbol])
 
-theorem lookup_mult : (perSymbol S).lookup S.mult = some (.group S.inv S.one) :=
+theorem lookup_mult : (perSymbol S).lookup S.mult = some (.group S.inv S.one none) :=
   lookup_of_mem (by simp [perSymbol])
 
 theorem lookup_inv : (perSymbol S).lookup S.inv = some (.inverse S.mult S.one) :=
@@ -105,7 +105,7 @@ theorem top_eq : top S = (perSymbol S).top := by
   by_cases hi : f = S.inv
   · subst hi
     match args with
-    | [a] => rw [top_inv, top_inverse (lookup_inv S)]
+    | [a] => rw [top_inv, top_inverse (lookup_inv S) (lookup_mult S)]
     | [] => rw [top_inverse_of_length (lookup_inv S) (by simp)]; rfl
     | [a, b] =>
         rw [top_inverse_of_length (lookup_inv S) (by simp),
@@ -201,8 +201,8 @@ theorem symbolLaws (f : TSig.FunSym) (k : SymbolNorm TSig) (hl : (perSymbol S).l
   simp only [perSymbol, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hm
   rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
   · exact expLaws S
-  · exact ⟨lookup_inv S, lookup_one S, groupEquations_sub S⟩
-  · exact lookup_mult S
+  · exact ⟨lookup_inv S, lookup_one S, groupEquations_sub S, noKeys_laws, negLaws_noKeys⟩
+  · exact ⟨none, lookup_mult S⟩
   · trivial
   · trivial
 
