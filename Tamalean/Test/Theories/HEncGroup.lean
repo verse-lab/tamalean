@@ -169,7 +169,7 @@ theorem eq_linear (k : List (GTerm TSig)) (a b : GTerm TSig) (hk : k.length + 1 
     EquationalEq (EquationalTheory.equations S)
       (.func S.hadd [.func S.henc (argPut 0 a k), .func S.henc (argPut 0 b k)])
       (.func S.henc (argPut 0 (.func S.padd [a, b]) k)) :=
-  linear_of_mem (mem_eqs S (by simp [eqsWithoutAC, linPats, argPut])) k a b hk
+  linear_of_mem (mem_eqs S (by simp [eqsWithoutAC, linPats, linKey, argPut])) k a b hk
 
 /-- `henc(pzero, k) = hzero`. -/
 theorem eq_henc_unit (k : List (GTerm TSig)) (hk : k.length + 1 = 2) :
