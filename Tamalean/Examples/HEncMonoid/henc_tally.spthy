@@ -44,6 +44,12 @@ lemma tally_integrity:
      Tally(pkT, c1, c2, t) @ #i & Cast(pkT, v1, c1) @ #j & Cast(pkT, v2, c2) @ #k
        ==> t = padd(v1, v2)"
 
+/* A cast ballot tallied with any other ballot never yields the empty sum: no ballot cancels a
+   vote. */
+lemma vote_counted:
+  "All pkT c1 c2 t v #i #j. Tally(pkT, c1, c2, t) @ #i & Cast(pkT, v, c1) @ #j
+     ==> not (t = pzero)"
+
 /* A vote stays secret unless the tallier it was cast for is corrupted. */
 lemma vote_secrecy:
   "All pkT v c #i. Cast(pkT, v, c) @ #i
