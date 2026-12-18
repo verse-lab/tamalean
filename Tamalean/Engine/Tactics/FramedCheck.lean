@@ -8,25 +8,25 @@ public meta import Tamalean.Engine.Search.FramePieces
 public meta import Tamalean.Engine.Search.SliceSettle
 
 /-!
-# `tamalean.check "framed"`: the kernel checks a plan with a frame
+# The framed check: the kernel checks a plan with a frame
 
-The implementation of the check mode `"framed"` (`framedProofRef`, `RefutationInteractive.lean`):
-a file that imports this module can set `set_option tamalean.check "framed"`.
+The framed check of `tamalean.check "kernel"` under `tamalean.settle "slice"`, the defaults
+(`framedProofRef`, `RefutationInteractive.lean`): a file that imports this module has it.
 
-`framedProof` rebuilds the plan as a literal term, as `"kernel"` does, and asks compiled code for
-the plan's pieces with their frames (`Search.framePiecesData`): for each piece its supply, the
-context it starts from (the constraints of the context the plan reaches there that the plan below
-reads), its frame, and the pieces cut out of it.  Each piece is an auxiliary theorem, which the
-kernel checks when it is added: the supply bounds the start, and `checkFramedFrom` accepts the
-sub-plan there with the frame, with the starts of the pieces cut out of it as its leaves.  The
-kernel evaluates the kernel form of `checkFramedFrom` (`evalEqProof`; not with
-`tamalean.kernelPrecompute false`), as under `"kernel"`.  The
-goal is closed through `checkFramedPiece_sound` and its forms (`FramedSound.lean`), which the
-file that sets the mode imports with the proof library.
+`framedProof` rebuilds the plan as a literal term, as the standard check does, and asks compiled
+code for the plan's pieces with their frames (`Search.framePiecesData`): for each piece its
+supply, the context it starts from (the constraints of the context the plan reaches there that the
+plan below reads), its frame, and the pieces cut out of it.  Each piece is an auxiliary theorem,
+which the kernel checks when it is added: the supply bounds the start, and `checkFramedFrom`
+accepts the sub-plan there with the frame, with the starts of the pieces cut out of it as its
+leaves.  The kernel evaluates the kernel form of `checkFramedFrom` (`evalEqProof`; not with
+`tamalean.kernelPrecompute false`), as the standard check does.  The goal is closed through
+`checkFramedPiece_sound` and its forms (`FramedSound.lean`), which the file imports with the proof
+library.
 
-The pieces are of at most `tamalean.kernelPieceNodes` nodes, as under `"kernel"`.  Where compiled
-code gives no pieces the tactic checks the plan as under `"kernel"`: the pieces come with the
-settling by the plan's read trace (`tamalean.settle "slice"`), and a plan settled otherwise
+The pieces are of at most `tamalean.kernelPieceNodes` nodes, as the standard check's.  Where
+compiled code gives no pieces the tactic checks the plan by `checkLeafPlan`: the pieces come with
+the settling by the plan's read trace (`tamalean.settle "slice"`), and a plan settled otherwise
 (`"auto"`, `"off"`, or the guard's fallback) has none.
 -/
 
@@ -71,7 +71,7 @@ private def framedPieceTheorem (sig registry : Expr) (A : CheckerArgs)
 /-- **The proof of a goal by a plan checked with a frame** (`FramedProof`). -/
 def framedProof : FramedProof :=
   fun sc sig registry dt ctx hv criteria? evs? A data handed? graph? graphOn? => do
-  -- the proof names the soundness of the framed checker: without it, as under "kernel"
+  -- the proof names the soundness of the framed checker: without it, the standard check
   unless (← getEnv).contains `Tamalean.Metatheory.Refutation.Checker.checkFramedPiece_sound do
     return none
   let dI ← destructorsE registry
@@ -80,7 +80,7 @@ def framedProof : FramedProof :=
   -- the pieces the settling computed with this goal's plan, guarded (`Search.sliceSettled`,
   -- `Search.guardedSettling`), which the search's own evaluation returns with the plan; a plan
   -- the settling gave without them (the search's own settling, where the guard falls back or
-  -- under another `tamalean.settle`) is checked as under "kernel"
+  -- under another `tamalean.settle`) is checked by `checkLeafPlan`
   let some (pieces, stats, line, nodes) :=
       handed?.filter fun (_, _, _, nodes) => nodes == data.nodes
     | trace[tamalean.kernelPieces] "{sc.tacticName}: no frame for the plan of {data.nodes} \

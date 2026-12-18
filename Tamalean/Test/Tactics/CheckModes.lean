@@ -13,15 +13,17 @@ meta import Tamalean.Engine.Tactics.FramedCheck
 
 `set_option tamalean.check` says who checks what the search found, where a tactic closes a goal by
 it (`certify`, `certify_all_traces`, `certify_leaf`, and the plans of `close_suffix`, `saturate`,
-`refute`, `chase` and `rclose`): `"framed"`, the default, the kernel, each reduction of the plan
-run on the constraints a frame names (`Tamalean/Engine/Tactics/FramedCheck.lean`, which the file
-imports with the theorems of `FramedSound.lean`; a plan of one leaf, a plan with a leaf left to
-Lean's context, a plan whose settling gave no pieces (any `tamalean.settle` but `"slice"`, and
-the guard's fallback), and a file without those imports are checked as under `"kernel"`, which
-the trace class `tamalean.kernelPieces` reports); `"kernel"`, the kernel, each
-reduction on the whole context; `"native"`, compiled code, as `native_decide` does, the plan not
-settled, so the proof relies on the Lean compiler; `"none"`,
-nobody: the goal is closed with `sorry`, so the declaration warns that it uses `sorry`.
+`refute`, `chase` and `rclose`): `"kernel"`, the default, the kernel; `"native"`, compiled code,
+as `native_decide` does, the plan not settled, so the proof relies on the Lean compiler;
+`"none"`, nobody: the goal is closed with `sorry`, so the declaration warns that it uses `sorry`.
+
+Under `"kernel"`, `tamalean.settle` says how the proof is built: `"slice"`, the default, has the
+kernel run each reduction of the plan on the constraints a frame names
+(`Tamalean/Engine/Tactics/FramedCheck.lean`, which the file imports with the theorems of
+`FramedSound.lean`); `"auto"` and `"off"` have it run each reduction on the whole context.  A plan
+of one leaf, a plan with a leaf left to Lean's context, a plan whose settling gave no pieces (the
+guard's fallback), and a file without those imports are checked on the whole context too, which
+the trace class `tamalean.kernelPieces` reports.
 
 The theorems that use `"native"` are in `Tamalean/Examples/Native/`, whose declarations alone may
 depend on the axioms it adds (`scripts/guards/AxiomGate.lean`).  This is the one file that sets
@@ -82,17 +84,16 @@ example :
       (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := by
   certify
 
-/-! ## `"framed"` -/
+/-! ## `"kernel"` -/
 
 #guard_msgs in
-set_option tamalean.check "framed" in
+set_option tamalean.check "kernel" in
 /-- Full nonce secrecy, the plan checked by the kernel with a frame (`checkFramedFrom`). -/
 example : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
   certify
 
 #guard_msgs in
-set_option tamalean.check "framed" in
 set_option tamalean.settle "slice" in
 /-- Full nonce secrecy, the plan as found settled by its read trace (`tamalean.settle "slice"`,
 `Search.sliceSettled`), its pieces handed to the framed check. -/
@@ -106,10 +107,9 @@ theorem nonceSecrecy_sliced : nonceSecrecyProperty := by
 #print axioms nonceSecrecy_sliced
 
 #guard_msgs in
-set_option tamalean.settle "slice" in
-set_option tamalean.check "kernel" in
-/-- `tamalean.settle "slice"` where the kernel checks the plan without a frame: settled as under
-`"auto"`. -/
+set_option tamalean.settle "auto" in
+/-- `tamalean.settle "auto"`: the search's own settling, and the kernel checks the plan without a
+frame (`checkLeafPlan`). -/
 example : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
   certify
@@ -118,7 +118,6 @@ example : nonceSecrecyProperty := by
 takes the pieces of its own plan only. -/
 section SliceFile
 set_option tamalean.settle "slice"
-set_option tamalean.check "framed"
 
 #guard_msgs in
 example : nonceSecrecyProperty := by
@@ -126,7 +125,7 @@ example : nonceSecrecyProperty := by
   certify
 
 #guard_msgs in
-set_option tamalean.check "kernel" in
+set_option tamalean.settle "auto" in
 example : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
   certify
@@ -213,7 +212,6 @@ info: certify: plan of 84 nodes, 14 leaves, all by a reflected closer: freshTwic
 info: certify: census: substitute 23, substituteSlot 16, freshUnique 10, solveAction 8, nodeEq 6, solvePremise 2, decomposeFormula 1, edgeUnique 1, kuImplicit 1, kuUnique 1, openExistsAction 1; 10 substitute steps right after a source case or table entry; 61 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
-set_option tamalean.check "framed" in
 set_option tamalean.settle "off" in
 set_option tamalean.certifyStats true in
 example : nonceSecrecyProperty := by
@@ -230,7 +228,7 @@ example : nonceSecrecyProperty := by
 /-! ## Any other value -/
 
 /--
-error: tamalean.check: no mode "kernels"; the modes are "framed" (the default), "kernel", "native" and "none"
+error: tamalean.check: no mode "kernels"; the modes are "kernel" (the default), "native" and "none"
 -/
 #guard_msgs in
 set_option tamalean.check "kernels" in

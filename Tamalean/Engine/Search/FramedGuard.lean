@@ -6,7 +6,7 @@ public import Tamalean.Engine.Search.SettleWith
 /-!
 # The framed answer, guarded
 
-Under `tamalean.check "framed"` the kernel checks a plan in **pieces**, each with a frame: for a
+Under `tamalean.settle "slice"` the kernel checks a plan in **pieces**, each with a frame: for a
 piece at a position of the plan, an auxiliary theorem
 `Supply.Bounds next start ∧ checkFramedFrom registry D next start frame sub = some leaves`, where
 `sub` is the plan's sub-plan at that position, `start` the context the piece starts from (the

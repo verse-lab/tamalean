@@ -187,7 +187,7 @@ def leafCacheFor (registry : Expr) (R? : Option Expr) : MetaM Leaf.Cache := do
 
 /-! ## The default settling, compiled where the model is registered
 
-Under the defaults (`tamalean.check "framed"`, `tamalean.settle "slice"`) the search of a goal over
+Under the defaults (`tamalean.check "kernel"`, `tamalean.settle "slice"`) the search of a goal over
 a registry `r` is given the settling `fun D => Search.sliceSettled r D`, a closed term, which the
 tactic evaluates (`Interactive.evalSettlerImpl`).  Compiled for `evalExpr`, it is specialized by
 the code generator to the model's `RegistryEvidence` instance, which takes from a third of a second

@@ -217,7 +217,7 @@ end
 keeps: if a supply bounds a context and `checkFramedFrom` accepts a plan with a frame from them
 with the obligations `leaves`, and no valuation realizes an obligation on a valid trace the
 criteria keep that `NR` keeps, then none realizes the context.  What the tactics close a goal
-with under `tamalean.check "framed"`, as `checkLeafPlanPiece_sound_graphOn` under `"kernel"`. -/
+with under `tamalean.settle "slice"`, as `checkLeafPlanPiece_sound_graphOn` under `"auto"`. -/
 theorem checkFramedPiece_sound_graphOn {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
     (hn : R.NonRedundant dt) (hnr : NR dt)
     (f : Frame) (plan : LeafPlan Sig) (next : Supply) (ctx : Ctx Sig) (leaves : List (Ctx Sig))

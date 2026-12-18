@@ -106,7 +106,7 @@ private meta partial def proofConstants (thm : Lean.Name) : Lean.MetaM Lean.Name
 
 open Lean in
 /-- A soundness theorem of the plan checker, with its forms for a plan checked in pieces with a
-frame (`tamalean.check "framed"`, `checkFramedPiece_sound…`): a proof names one or the other. -/
+frame (`tamalean.settle "slice"`, `checkFramedPiece_sound…`): a proof names one or the other. -/
 private meta def withFramed (c : Name) : List Name :=
   let f := (c.toString.replace "checkLeafPlanPiece_sound" "checkFramedPiece_sound").replace
     "checkLeafPlan_sound" "checkFramedPiece_sound"

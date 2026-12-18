@@ -41,7 +41,7 @@ in place of the registry, and the result becomes one about the originals by thei
 equations.  It switches:
 
 * the plan checks of the tactics (`Interactive.evalEqProof`): a plan checked in the goal's
-  declaration, the pieces of `tamalean.check "kernel"` and those of `"framed"`;
+  declaration, and its pieces, with frames or without;
 * the plan checks of a source table's entries (`source_table`);
 * the equations of a table's case data and cases (`…_data_eq`, `…_cases_eq`, which
   `source_case_data` and `source_table` prove), and the goals of `kernel_form_decide` (the exposure

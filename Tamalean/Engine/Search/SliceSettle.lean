@@ -9,8 +9,8 @@ public import Tamalean.Engine.Search.FramedGuard
 /-!
 # Settling by the read trace: the found plan sliced while its frame is computed
 
-Untrusted compiled code, for the check mode `"framed"`.  `chooseFrom` (`FramePieces.lean`) walks a
-plan from the leaves up and knows, at each reduction, which constraints of each case the plan
+Untrusted compiled code, for the framed check (`tamalean.settle "slice"`).  `chooseFrom`
+(`FramePieces.lean`) walks a plan from the leaves up and knows, at each reduction, which constraints of each case the plan
 below **needs**: those a reduction or a closer below reads, traced back through the cases.  A
 step with one case none of whose needed constraints is one the step wrote (each is the very
 constraint of the step's own context, `CaseInfo.aligned`), and that leaves the supply as it was,
@@ -755,9 +755,9 @@ def sliceSettledAt (level : Nat) (registry : GRuleRegistry Sig) [RegistryCarrier
   guardedSettling (sliceFramer level sliceSettledBound registry D) registry D
 
 /-- **The plan as found, settled by its read trace** (`tamalean.settle "slice"`, under
-`tamalean.check "framed"`): hinted, sliced at level 4 (respelling included) while its frame is
-computed, the pieces handed to the framed check of the goal.  Only for `"framed"`: the plain
-checker need not accept the slice; the tactic uses it under no other mode.  The tactic evaluates
+`tamalean.check "kernel"`): hinted, sliced at level 4 (respelling included) while its frame is
+computed, the pieces handed to the framed check of the goal.  Only for the framed check: the plain
+checker need not accept the slice; the tactic uses it nowhere else.  The tactic evaluates
 it once per file and model (`settlerCache`): the code generator specializes it to the model's
 `RegistryEvidence` instance, which runs faster than this module's generic code on large plans, and
 takes about half a second. -/

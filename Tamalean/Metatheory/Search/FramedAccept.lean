@@ -8,7 +8,7 @@ public import Tamalean.Engine.Search.SliceSettle
 /-!
 # The framed answer is accepted
 
-Under `tamalean.check "framed"` the tactic hands the kernel, for each piece of a plan, the
+Under `tamalean.settle "slice"` the tactic hands the kernel, for each piece of a plan, the
 equation `Supply.Bounds next start ∧ checkFramedFrom registry D next start frame sub = some leaves`
 (`framedPieceTheorem`, `Tactics/FramedCheck.lean`): `sub` the plan's sub-plan at the piece's
 position, `start` the goal's context at the root and the piece's own start elsewhere, `leaves` the

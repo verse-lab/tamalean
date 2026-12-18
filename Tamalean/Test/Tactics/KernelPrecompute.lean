@@ -18,8 +18,8 @@ the model's own registry; the copies and the literal are made all the same.
 Here the model of `minimal.spthy` is read with the option off, so that the frontend's tables
 (`source_table`, under the criteria and over every trace, with their premise tables), their case
 data (`source_case_data`) and the checks of the exposure tables (`kernel_form_decide`, which then
-runs `decide +kernel`) are proved so, and one lemma is proved under `tamalean.check "framed"` (the
-default, with the frames of `tamalean.settle "slice"`) and under `"kernel"`.  None of these proofs
+runs `decide +kernel`) are proved so, and one lemma is proved with the frames of
+`tamalean.settle "slice"` (the default) and without them, under `"auto"`.  None of these proofs
 reaches a copy, a twin or the registry's literal; the same lemma proved with the option on reaches
 the copy of the framed checker and the literal.
 -/
@@ -81,7 +81,7 @@ tamarin_theory_file "../../../minimal.spthy"
 theorem nonce_secrecy_framed : MinimalExample.Lemmas.nonce_secrecy := by
   certify
 
-set_option tamalean.check "kernel" in
+set_option tamalean.settle "auto" in
 /-- `nonce_secrecy`, the plan checked without frames. -/
 theorem nonce_secrecy_kernel : MinimalExample.Lemmas.nonce_secrecy := by
   certify
