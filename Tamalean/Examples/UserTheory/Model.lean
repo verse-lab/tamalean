@@ -9,8 +9,8 @@ meta import Tamalean.Engine.Tactics.RefutationInteractive
 # A theory of one's own, supplied to the model the reader reads
 
 The theory (`Comb.theory`): one binary symbol `comb`, associative and commutative, and nothing
-else.  Tamarin's `equations:` cannot state it, since an associative and commutative symbol is no
-subterm-convergent rewrite rule.
+else.  Tamarin's development version declares such a symbol with `functions: comb/2 [AC]`; release
+1.12.0 cannot, and the reader does not read `[AC]` yet.
 
 `comb_key.spthy` declares `comb` as a free function.  `with_theories [Comb.normalized]` makes it the
 theory's symbol: the reader puts the theory among the model's builtins, and the frontend emits for

@@ -1,8 +1,9 @@
 /* Two parties agree on a key `comb(na, nb)` built from one fresh value each, sent to each other
    over private channels.  Each writes its own value first, so the two keys are equal only if
-   `comb` is commutative.  The file declares `comb` as a free function: Tamarin's `equations:`
-   cannot make a symbol associative and commutative.  `Tamalean/Examples/UserTheory/Model.lean`
-   adds that theory to the model the reader produces. */
+   `comb` is commutative.  The file declares `comb` as a free function, since the reader does not
+   read Tamarin's `[AC]` attribute yet (`functions: comb/2 [AC]`, in Tamarin's development version,
+   not in release 1.12.0).  `Tamalean/Examples/UserTheory/Model.lean` adds that theory to the model
+   the reader produces. */
 theory CombKey
 begin
 
