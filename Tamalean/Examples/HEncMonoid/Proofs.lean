@@ -22,12 +22,6 @@ of a ballot the attacker posts is outside its premise.
 `vote_counted` is proved by step tactics.  The search binds the tally's first ballot to the cast
 one and reaches the equation `hdec(hadd(c2, henc(~v, pk(~s))), ~s) = pzero`, for which it has no
 move; `tally_ne_pzero` refutes it in Lean's context (`HEnc.hdec_sum_ne_pzero`).
-
-`vote_secrecy` is not proved here.  `certify_all_traces` stops at a leaf where a step of a chain
-through the theory's deconstructions makes a vote's fresh name a ciphertext, which the leaf's
-check does not refute.  A proof would close the attacker's knowledge of a vote in Lean's context
-by a forward invariant of the theory: every term the attacker knows holds the vote only under
-encryption with the uncorrupted tallier's key.
 -/
 
 @[expose] public section
