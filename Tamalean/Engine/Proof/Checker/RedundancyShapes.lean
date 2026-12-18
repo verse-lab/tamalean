@@ -131,4 +131,11 @@ the definitions, are those of no normal application. -/
 
 end NormalDeduction
 
+/-- **A normal application at a theory that cancels at most to an argument**: one whose normal
+form under the carrier `T` is on the layer of `inT`.  Here, in the precompiled engine, so that the
+search runs it compiled. -/
+@[noinline] def nonCancellingNormalApp (T : GTheory Sig) (inT : Sig.FunSym → Bool) (g : Sig.FunSym)
+    (args : List Sig.GTerm) : Bool :=
+  onLayer inT (T.normTerm (.func g args))
+
 end Tamalean.Engine
