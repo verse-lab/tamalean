@@ -109,8 +109,8 @@ theorem eq_nil (a : GTerm TSig) :
   simpa using h
 
 /-- **Merging is cancelling**: two equal atoms add up to `zr`. -/
-theorem merge_laws : MergeLaws (Merge.cancel (TSig := TSig)) (xorEqs xr zr) xr zr
-    (layer (perSymbol xr zr)) :=
+theorem merge_laws {Q : GTerm TSig → Prop} :
+    MergeLaws (Merge.cancel (TSig := TSig)) (xorEqs xr zr) xr zr (layer (perSymbol xr zr)) Q :=
   cancel_laws (by simp [xorEqs, xorRules])
 
 /-- **The sum is the parity of the atoms**, on every pair of terms. -/
@@ -119,13 +119,14 @@ theorem sum_eq_parity (a b : GTerm TSig) :
       encode xr zr (parity (xflat xr zr a ++ xflat xr zr b)) := by
   unfold Merge.sum
   congr 1
-  have hM := merge_laws xr zr
-  have hd := denEq_foldr hM [] (xflat xr zr a ++ xflat xr zr b)
+  have hM := merge_laws xr zr (Q := fun _ => True)
+  have hT : ∀ L : List (GTerm TSig), ∀ v ∈ L, True := fun _ _ _ => trivial
+  have hd := denEq_foldr hM (hT []) (L := xflat xr zr a ++ xflat xr zr b) (hT _)
   rw [List.nil_append] at hd
   exact eq_of_denEq (insertAll_sorted _ sorted_nil) (parity_sorted _)
-    (noMerge_perm (perm_insertAll_nil _).symm (noMerge_foldr hM (by simp [NoMerge]) _))
+    (noMerge_perm (perm_insertAll_nil _).symm (noMerge_foldr hM (hT []) (by simp [NoMerge]) (hT _)))
     (noMerge_iff.mpr (parity_nodup _))
-    (((DenEq.of_perm hM (perm_insertAll_nil _)).trans hd).trans (denEq_parity _).symm)
+    (((DenEq.of_perm hM (perm_insertAll_nil _) (hT _)).trans hd).trans (denEq_parity _).symm)
 
 theorem parity_double (L : List (GTerm TSig)) : parity (L ++ L) = [] := by
   refine List.eq_nil_iff_forall_not_mem.mpr fun v hv => ?_
@@ -149,8 +150,7 @@ theorem laws : Laws (perSymbol xr zr) (xorEqs xr zr) (xorRules xr zr) where
     · obtain ⟨h₁, h₂⟩ := Prod.mk.inj h
       subst f k
       exact ⟨⟨top_zr xr zr, layer_zr xr zr⟩,
-        List.mem_append_right _ (by simp [ACU.unitEq, xorRules]), merge_laws xr zr,
-        fun _ _ _ _ _ _ h => by cases h⟩
+        List.mem_append_right _ (by simp [ACU.unitEq, xorRules]), merge_laws xr zr⟩
     · split at h
       · simp at h
       · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (List.mem_singleton.mp h)
@@ -160,8 +160,7 @@ theorem laws : Laws (perSymbol xr zr) (xorEqs xr zr) (xorRules xr zr) where
     rcases he with rfl | rfl <;>
       simp only [GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons, List.map_nil,
         norm_func, canon_norm_eq (hσ _), top_zr]
-    · exact ac_unit_right (lookup_xr xr zr) (merge_laws xr zr)
-        (fun _ _ _ _ _ _ h => by cases h) (hσ _)
+    · exact ac_unit_right (lookup_xr xr zr) (merge_laws xr zr) (hσ _)
     · rw [top_ac (lookup_xr xr zr)]
       show (Merge.cancel (TSig := TSig)).sum xr zr _ _ = _
       rw [sum_eq_parity, parity_double]
