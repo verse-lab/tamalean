@@ -49,11 +49,12 @@ def perSymbol {TSig : GTermSignature} (S : Symbols TSig) : PerSymbol TSig where
 
 open Tamalean.Metatheory Tamalean.Metatheory.Theories.PerSymbol in
 /-- The theory with its table's normalizer and the laws the frontend reads, from the table's
-(`NormalizedEquationalTheory.ofPerSymbol`); `comb` is a union, so the leaf tactics read multiset
-union's facts at it. -/
+(`NormalizedEquationalTheory.ofPerSymbol`); its data is `theory`, which the model's statements
+read.  `comb` is a union, so the leaf tactics read multiset union's facts at it. -/
 instance normalized : Theories.NormalizedEquationalTheory Symbols :=
   { Theories.NormalizedEquationalTheory.ofPerSymbol perSymbol (perSymbol · |>.equations)
       (fun S => by per_symbol_laws [perSymbol, theory]) with
+    toEquationalTheory := theory
     leafUnion? S := some S.comb
     leafUnion_unionAt S _ h := by
       cases h
