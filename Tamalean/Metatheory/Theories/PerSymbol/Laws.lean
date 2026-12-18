@@ -1,0 +1,182 @@
+module
+
+public import Tamalean.Metatheory.Theories.PerSymbol.Sum
+public import Tamalean.Engine.Theory.Variants
+public import Tamalean.Engine.Theory.FreshSubst
+
+/-!
+# What a theory described per symbol proves
+
+A theory supplies its equations `E` (the specification's `EquationalTheory`, unchanged), a
+normalizer described per symbol (`PerSymbol`), its equations besides AC (`rules`), and these facts
+(`PerSymbol.Laws`), each with its meaning:
+
+* the equations are AC for the AC symbols, then the rules, which mention no fresh name and, like
+  AC, only the theory's symbols (`equations`, `rules_freshFree`, `inTheory`);
+* per symbol (`SymbolLaws`): an AC symbol's unit is a kept symbol, with the unit law among the
+  equations, and its merge satisfies `MergeLaws` and merges normal atoms into a normal atom; a
+  rule at the root equals the application it rewrites, returns a normal form on normal arguments,
+  and brings in no layer atom that is not one of an argument's;
+* both sides of each rule have one normal form, on normal values (`rules_agree`).
+
+Everything else an `RTheory` and `NormalizedEquationalTheory` ask is derived (`PerSymbol.rtheory`,
+`NormalizedEquationalTheory.ofPerSymbol`).  This module also has the facts about `PerSymbol.top` a
+theory's proofs read: how it treats each symbol, by the symbol's entry.
+-/
+
+@[expose] public section
+
+open Tamalean.Spec Tamalean.Engine Tamalean.Metatheory
+
+namespace Tamalean.Metatheory.Theories.PerSymbol
+
+open Tamalean.Engine.Normalization Tamalean.Metatheory.Normalization
+open Tamalean.Engine.Theories.DHMonoid (mulN)
+
+variable {TSig : GTermSignature} (P : PerSymbol TSig) (E : Equations TSig)
+
+/-- The layer of the theory: its symbols. -/
+abbrev layer (f : TSig.FunSym) : Bool := !P.isOpaque f
+
+/-- The merge of an AC symbol; without one, no atom has a key. -/
+abbrev acMerge (m : Option (Merge TSig)) : Merge TSig := m.getD noKeys
+
+/-- **What a rule at the root `f` satisfies.** -/
+structure RootLaws (f : TSig.FunSym) (r : List (GTerm TSig) → Option (GTerm TSig)) : Prop where
+  /-- the rule's result equals the application it rewrites -/
+  equal : ∀ args t, r args = some t → EquationalEq E (.func f args) t
+  /-- on normal arguments, the rule returns a normal form -/
+  normal : ∀ args t, (∀ a ∈ args, Canon P.top a) → r args = some t → Canon P.top t
+  /-- every layer atom of the result is a layer atom of an argument -/
+  layer : ∀ args t, r args = some t →
+    ∀ v ∈ layerAtoms (layer P) t, ∃ a ∈ args, v ∈ layerAtoms (layer P) a
+
+/-- **What a symbol's normalization satisfies**, by how it is treated. -/
+def SymbolLaws (f : TSig.FunSym) : SymbolNorm TSig → Prop
+  | .kept => True
+  | .ac u m =>
+      -- the unit is a kept symbol of the theory, with the unit law among the equations
+      P.lookup u = some .kept ∧ ACU.unitEq f u ∈ E ∧
+      -- the merge has its laws, and merges normal atoms into a normal atom
+      MergeLaws (acMerge m) E f u (layer P) ∧
+      ∀ g g' h, Canon P.top g → Canon P.top g' → Mergeable (acMerge m) g g' →
+        (acMerge m).combine g g' = some h → Canon P.top h
+  | .root r => RootLaws P E f r
+
+/-- **What a theory described per symbol proves**: `P` normalizes for the equations `E`, AC for
+its AC symbols followed by `rules`. -/
+structure Laws (rules : Equations TSig) : Prop where
+  /-- the equations are AC for the AC symbols, then the rules -/
+  equations : E = P.acSpec.equations ++ rules
+  /-- no rule mentions a fresh name -/
+  rules_freshFree : Equations.freshFree rules = true
+  /-- the equations mention the theory's symbols only -/
+  inTheory : ∀ e ∈ E, patInTheory P.isOpaque e.1 = true ∧ patInTheory P.isOpaque e.2 = true
+  /-- each symbol's normalization has the laws of its kind -/
+  symbols : ∀ f k, (f, k) ∈ P.entries → SymbolLaws P E f k
+  /-- both sides of each rule have one normal form, on normal values -/
+  rules_agree : ∀ e ∈ rules, ∀ σ : TermValuation TSig, (∀ x, Canon P.top (σ x)) →
+    norm P.top (e.1.eval σ) = norm P.top (e.2.eval σ)
+
+/-! ## How `PerSymbol.top` treats a symbol -/
+
+variable {P}
+
+theorem mem_of_lookup {f : TSig.FunSym} {k : SymbolNorm TSig} (h : P.lookup f = some k) :
+    (f, k) ∈ P.entries := by
+  unfold PerSymbol.lookup at h
+  obtain ⟨e, he, rfl⟩ := Option.map_eq_some_iff.mp h
+  have hf : e.1 = f := by simpa using List.find?_some he
+  rw [← hf]
+  exact List.mem_of_find?_eq_some he
+
+private theorem lookup_of_mem_aux {f : TSig.FunSym} {k : SymbolNorm TSig} :
+    ∀ (es : List (TSig.FunSym × SymbolNorm TSig)), (es.map (·.1)).Nodup → (f, k) ∈ es →
+      ((es.find? fun e => decide (e.1 = f)).map (·.2)) = some k
+  | [], _, h => by simp at h
+  | e :: es, hn, h => by
+      rw [List.map_cons, List.nodup_cons] at hn
+      rcases List.mem_cons.mp h with rfl | h
+      · simp
+      · have hne : e.1 ≠ f := fun he => hn.1 (he ▸ List.mem_map_of_mem (f := (·.1)) h)
+        rw [List.find?_cons, decide_eq_false hne]
+        exact lookup_of_mem_aux es hn.2 h
+
+/-- **A symbol's entry is how `P` treats it**, the symbols being distinct. -/
+theorem lookup_of_mem {f : TSig.FunSym} {k : SymbolNorm TSig} (h : (f, k) ∈ P.entries) :
+    P.lookup f = some k :=
+  lookup_of_mem_aux P.entries P.nodup h
+
+theorem isOpaque_iff {f : TSig.FunSym} : P.isOpaque f = true ↔ P.lookup f = none := by
+  unfold PerSymbol.isOpaque PerSymbol.lookup
+  simp only [Bool.not_eq_eq_eq_not, Bool.not_true, List.any_eq_false, beq_iff_eq,
+    Option.map_eq_none_iff, List.find?_eq_none, decide_eq_true_eq]
+
+theorem isOpaque_of_mem {f : TSig.FunSym} {k : SymbolNorm TSig} (h : (f, k) ∈ P.entries) :
+    P.isOpaque f = false := by
+  cases hf : P.isOpaque f
+  · rfl
+  · cases (lookup_of_mem h).symm.trans (isOpaque_iff.mp hf)
+
+theorem layer_of_mem {f : TSig.FunSym} {k : SymbolNorm TSig} (h : (f, k) ∈ P.entries) :
+    layer P f = true := by
+  simp [layer, isOpaque_of_mem h]
+
+theorem lookup_of_layer {f : TSig.FunSym} (h : layer P f = true) :
+    ∃ k, P.lookup f = some k := by
+  cases hl : P.lookup f with
+  | none => simp [layer, isOpaque_iff.mpr hl] at h
+  | some k => exact ⟨k, rfl⟩
+
+theorem top_of_lookup {f : TSig.FunSym} {k : SymbolNorm TSig} (h : P.lookup f = some k)
+    (args : List (GTerm TSig)) : P.top f args = k.apply f args := by
+  unfold PerSymbol.top; rw [h]
+
+theorem top_of_isOpaque {f : TSig.FunSym} (h : P.isOpaque f = true) (args : List (GTerm TSig)) :
+    P.top f args = .func f args := by
+  unfold PerSymbol.top; rw [isOpaque_iff.mp h]
+
+/-- At a kept symbol, `top` is `GTerm.func`. -/
+theorem top_kept {f : TSig.FunSym} (h : P.lookup f = some .kept) (args : List (GTerm TSig)) :
+    P.top f args = .func f args := by
+  rw [top_of_lookup h]; rfl
+
+/-- At an AC symbol, `top` is the sum. -/
+theorem top_ac {f u : TSig.FunSym} {m : Option (Merge TSig)} (h : P.lookup f = some (.ac u m))
+    (a b : GTerm TSig) : P.top f [a, b] = (acMerge m).sum f u a b := by
+  rw [top_of_lookup h]
+  cases m with
+  | none => exact mulN_eq_sum a b
+  | some M => rfl
+
+theorem top_ac_of_length {f u : TSig.FunSym} {m : Option (Merge TSig)}
+    (h : P.lookup f = some (.ac u m)) {args : List (GTerm TSig)} (hl : args.length ≠ 2) :
+    P.top f args = .func f args := by
+  rw [top_of_lookup h]
+  match args, hl with
+  | [], _ => cases m <;> rfl
+  | [_], _ => cases m <;> rfl
+  | _ :: _ :: _ :: _, _ => cases m <;> rfl
+
+/-- At a symbol with a rule at the root, `top` is the rule, or `GTerm.func` when it does not
+apply. -/
+theorem top_root {f : TSig.FunSym} {r : List (GTerm TSig) → Option (GTerm TSig)}
+    (h : P.lookup f = some (.root r)) (args : List (GTerm TSig)) :
+    P.top f args = (r args).getD (.func f args) := by
+  rw [top_of_lookup h]; rfl
+
+/-- A kept symbol's application over canonical arguments is canonical. -/
+theorem canon_kept {f : TSig.FunSym} (h : P.lookup f = some .kept) {args : List (GTerm TSig)}
+    (hargs : ∀ a ∈ args, Canon P.top a) : Canon P.top (.func f args) :=
+  canon_func.mpr ⟨hargs, top_kept h args⟩
+
+/-- An application of a symbol that is not AC, to some arguments, is an atom of every AC symbol
+`op`. -/
+theorem isAtom_of_lookup {f op u : TSig.FunSym} {m : Option (Merge TSig)}
+    (hop : P.lookup op = some (.ac u m)) {k : SymbolNorm TSig} (hf : P.lookup f = some k)
+    (hk : k.acUnit? = none) {args : List (GTerm TSig)} (hargs : args ≠ []) :
+    ACU.IsAtom op u (.func f args) := by
+  refine ACU.isAtom_func (fun h => ?_) (fun h => hargs h.2)
+  rw [h.1, hop] at hf; cases hf; cases hk
+
+end Tamalean.Metatheory.Theories.PerSymbol
