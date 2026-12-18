@@ -44,6 +44,7 @@ section Layer
 
 variable {inT : TSig.FunSym → Bool}
 
+omit [Destructors TSig] in
 /-- Through a layer symbol, the layer atoms of a rebuilt spine are those of its base and of its
 list. -/
 theorem layerAtoms_rebuild {f : TSig.FunSym} (hf : inT f = true) :
@@ -55,6 +56,7 @@ theorem layerAtoms_rebuild {f : TSig.FunSym} (hf : inT f = true) :
       rw [Spine.rebuild_cons, layerAtoms_rebuild hf es, layerAtoms_func_in hf]
       simp
 
+omit [Destructors TSig] in
 /-- Through a layer symbol, a term's layer atoms are those of the elements of its bag. -/
 theorem mem_layerAtoms_bag {f : TSig.FunSym} (hf : inT f = true) (t u : GTerm TSig) :
     u ∈ layerAtoms inT t ↔ ∃ x ∈ bag f t, u ∈ layerAtoms inT x := by
@@ -62,43 +64,48 @@ theorem mem_layerAtoms_bag {f : TSig.FunSym} (hf : inT f = true) (t u : GTerm TS
   rw [layerAtoms_rebuild hf, List.mem_append, List.mem_flatMap]
   simp [bag]
 
+omit [Destructors TSig] in
+/-- **Through a layer symbol, AC normalization never invents a layer atom**: every layer atom of
+its result is one of an argument. -/
+theorem layerAtoms_acTop (A : ACSpec TSig) {f : TSig.FunSym} (hf : inT f = true)
+    (args : List (GTerm TSig)) {u : GTerm TSig} (hu : u ∈ layerAtoms inT (acTop A f args)) :
+    ∃ a ∈ args, u ∈ layerAtoms inT a := by
+  cases hd : A.declFor f with
+  | none =>
+      rw [acTop_none A f args hd] at hu
+      exact (mem_layerAtoms_func_in hf).mp hu
+  | some d =>
+      by_cases hlen : args.length = 2
+      · match args, hlen with
+        | [b, e], _ =>
+            obtain ⟨c, x, cs, hm, htop⟩ := acTop_ac A hd b e
+            rw [htop, layerAtoms_rebuild hf] at hu
+            -- every element of the rebuilt spine comes from one of the two bags
+            have hbag' : ∀ y ∈ c :: x :: cs, y ∈ bag f b ++ bag f e := by
+              intro y hy
+              rw [← hm] at hy
+              simpa using (Sorted.mem_insertAll (xs := bag f b ++ bag f e) (ys := [])).mp hy
+            have hfrom : ∀ y ∈ c :: x :: cs, u ∈ layerAtoms inT y →
+                ∃ a ∈ [b, e], u ∈ layerAtoms inT a := by
+              intro y hy huy
+              rcases List.mem_append.mp (hbag' y hy) with hyb | hye
+              · exact ⟨b, by simp, (mem_layerAtoms_bag hf b u).mpr ⟨y, hyb, huy⟩⟩
+              · exact ⟨e, by simp, (mem_layerAtoms_bag hf e u).mpr ⟨y, hye, huy⟩⟩
+            rcases List.mem_append.mp hu with hu | hu
+            · exact hfrom c (by simp) hu
+            · obtain ⟨y, hy, huy⟩ := List.mem_flatMap.mp hu
+              exact hfrom y (List.mem_cons_of_mem _ hy) huy
+      · rw [acTop_len A f args hlen] at hu
+        exact (mem_layerAtoms_func_in hf).mp hu
+
 end Layer
 
 /-- **The layer-atom law of every AC theory**, read with the theory's own gate: at a declared
 symbol, every layer atom of the normalizing constructor's result is a layer atom of one of its
 arguments. -/
 theorem ofAC_layerAtomsClosed (A : ACSpec TSig) :
-    LayerAtomsClosed (fun f => !(RTheory.ofAC A).isOpaque f) (RTheory.ofAC A).top := by
-  intro f hf args u hu
-  have hf' : (A.declFor f).isNone = false := by simpa [RTheory.ofAC] using hf
-  obtain ⟨d, hd⟩ : ∃ d, A.declFor f = some d := by
-    cases h : A.declFor f with
-    | none => rw [h] at hf'; cases hf'
-    | some d => exact ⟨d, rfl⟩
-  change u ∈ layerAtoms _ (acTop A f args) at hu
-  by_cases hlen : args.length = 2
-  · match args, hlen with
-    | [b, e], _ =>
-        obtain ⟨c, x, cs, hm, htop⟩ := acTop_ac A hd b e
-        rw [htop, layerAtoms_rebuild hf] at hu
-        -- every element of the rebuilt spine comes from one of the two bags
-        have hbag' : ∀ y ∈ c :: x :: cs, y ∈ bag f b ++ bag f e := by
-          intro y hy
-          rw [← hm] at hy
-          simpa using (Sorted.mem_insertAll (xs := bag f b ++ bag f e) (ys := [])).mp hy
-        have hfrom : ∀ y ∈ c :: x :: cs,
-            u ∈ layerAtoms (fun f => !(RTheory.ofAC A).isOpaque f) y →
-            ∃ a ∈ [b, e], u ∈ layerAtoms (fun f => !(RTheory.ofAC A).isOpaque f) a := by
-          intro y hy huy
-          rcases List.mem_append.mp (hbag' y hy) with hyb | hye
-          · exact ⟨b, by simp, (mem_layerAtoms_bag hf b u).mpr ⟨y, hyb, huy⟩⟩
-          · exact ⟨e, by simp, (mem_layerAtoms_bag hf e u).mpr ⟨y, hye, huy⟩⟩
-        rcases List.mem_append.mp hu with hu | hu
-        · exact hfrom c (by simp) hu
-        · obtain ⟨y, hy, huy⟩ := List.mem_flatMap.mp hu
-          exact hfrom y (List.mem_cons_of_mem _ hy) huy
-  · rw [acTop_len A f args hlen] at hu
-    exact (mem_layerAtoms_func_in hf).mp hu
+    LayerAtomsClosed (fun f => !(RTheory.ofAC A).isOpaque f) (RTheory.ofAC A).top :=
+  fun _ hf args _ hu => layerAtoms_acTop A hf args hu
 
 /-- **The exposure law of every AC theory with destructors `D`**, for the table
 `theoryOpen (RTheory.ofAC A) D`: every argument of a declared symbol, and the positions the

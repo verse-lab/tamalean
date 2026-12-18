@@ -23,9 +23,9 @@ meta import Tamalean.Metatheory.Theories
 xor cancels (`x ⊕ x = 0`), so the attacker can know a term without knowing its arguments or having
 received it.  A model over xor meets the bridge's requirements (`DestructorConstructions.Requirements`):
 its carrier reads the destructor equations and has xor's equations at constructors, whose
-normalization commutes with the swap (`Tamalean.Metatheory.Theories.Xor.Swap.destructorNormal`, and
-`…_addGround` with ground equations), and the attacker's knowledge comes from the
-normal-construction evidence the frontend emits
+normalization commutes with the swap (`GTheory.destructorNormal_of_swapAtEach`, and
+`…_addGround_of_swapAtEach` with ground equations, from xor's swap law), and the attacker's
+knowledge comes from the normal-construction evidence the frontend emits
 (`DestructorConstructions.KUOrigin.of_normalConstruction`).  The frontend's xor model, Tamarin's
 model of the xor deconstruction gap, the LAK06 case study and a model with
 `builtins: xor, signing` meet them, and LAK06's `noninjectiveagreementTAG` and a lemma of the
@@ -47,7 +47,7 @@ without knowing `m` and `k` or having received the encryption.  Where his knowle
 then the normal-construction evidence the frontend emits for the model: `d_xor` gives him the
 `KD` of the encryption (`DestructorConstructions.KUOrigin.of_normalConstruction`).  The carrier
 reads the destructor equations, and its only equations at constructors are xor's, which meet the
-swap's law (`Tamalean.Metatheory.Theories.Xor.Swap.destructorNormal`). -/
+swap's law (`GTheory.destructorNormal_of_swapAtEach`). -/
 
 section Xor
 
@@ -56,7 +56,9 @@ def xorRequirements :
     DestructorConstructions.Requirements Tamalean.Test.Frontend.Builtins.FbXor.registry where
   destructors := Tamalean.Test.Frontend.Builtins.FbXor.destructors
   ok := by decide +kernel
-  normal := Tamalean.Metatheory.Theories.Xor.Swap.destructorNormal _ _ _ _ rfl rfl (by decide)
+  normal := GTheory.destructorNormal_of_swapAtEach _ _ _ _
+    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)) (by decide)
+    (Tamalean.Metatheory.Theories.Xor.rtheory_composable _ _).swapAtEach
   origin _ := DestructorConstructions.KUOrigin.of_normalConstruction
     Tamalean.Test.Frontend.Builtins.FbXor.registryNormalConstruction
 
@@ -66,7 +68,9 @@ def pairGapRequirements :
     DestructorConstructions.Requirements Tamalean.Test.Attacker.XorPairGap.registry where
   destructors := Tamalean.Test.Attacker.XorPairGap.destructors
   ok := by decide +kernel
-  normal := Tamalean.Metatheory.Theories.Xor.Swap.destructorNormal _ _ _ _ rfl rfl (by decide)
+  normal := GTheory.destructorNormal_of_swapAtEach _ _ _ _
+    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)) (by decide)
+    (Tamalean.Metatheory.Theories.Xor.rtheory_composable _ _).swapAtEach
   origin _ := DestructorConstructions.KUOrigin.of_normalConstruction
     Tamalean.Test.Attacker.XorPairGap.registryNormalConstruction
 
@@ -77,7 +81,9 @@ normal-construction evidence. -/
 def lakRequirements : DestructorConstructions.Requirements registry where
   destructors := destructors
   ok := by decide +kernel
-  normal := Tamalean.Metatheory.Theories.Xor.Swap.destructorNormal _ _ _ _ rfl rfl (by decide)
+  normal := GTheory.destructorNormal_of_swapAtEach _ _ _ _
+    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)) (by decide)
+    (Tamalean.Metatheory.Theories.Xor.rtheory_composable _ _).swapAtEach
   origin _ := DestructorConstructions.KUOrigin.of_normalConstruction registryNormalConstruction
 
 /-- **LAK06's `noninjectiveagreementTAG` holds against the split attacker with destructor
@@ -106,7 +112,7 @@ end Xor
 
 `builtins: xor, signing`: the carrier is the layer of its destructor and ground equations over xor,
 and xor's law holds there too, since it is stated for every normalizer that is xor's at `⊕` and `0`
-(`Tamalean.Metatheory.Theories.Xor.Swap.destructorNormal_addGround`).  The model signs a sum, and accepts a
+(`GTheory.destructorNormal_addGround_of_swapAtEach`).  The model signs a sum, and accepts a
 message with the outcome of its signature check.  Normal deduction's carrier laws hold for xor with
 any layer of equations, the ground one among them (`Xor.deductionCarrier_withDestructors`,
 `Xor.constructionLaws_withDestructors`), so the model has the built-in criteria, its source table
@@ -133,8 +139,9 @@ and the knowledge's origin is the model's normal-construction evidence. -/
 def xorSigRequirements : DestructorConstructions.Requirements registry where
   destructors := destructors
   ok := by decide +kernel
-  normal := Tamalean.Metatheory.Theories.Xor.Swap.destructorNormal_addGround _ _ _ rfl rfl (by decide)
-    _ _ _ (by decide)
+  normal := GTheory.destructorNormal_addGround_of_swapAtEach _ _ _ _ _ _
+    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)) (by decide) (by decide)
+    (Tamalean.Metatheory.Theories.Xor.rtheory_composable _ _).swapAtEach
   origin _ := DestructorConstructions.KUOrigin.of_normalConstruction registryNormalConstruction
 
 /-- Each key is generated once, stated explicitly over the registry's attacker, for the bridge

@@ -2693,9 +2693,10 @@ knowledge comes from (`DestructorConstructions.KUOrigin`), for a model over the 
   normal-construction evidence (`KUOrigin.of_normalConstruction`, `{registry}NormalConstruction`),
   which the frontend declares with the redundancy criteria, and for a model over the module, which
   has none, on its own (`emitTextbook`); the laws are the theory's
-  (`Tamalean.Metatheory.Theories.Xor.Swap.destructorNormal`, `Tamalean.Metatheory.Theories.DHGroup.Swap.destructorNormal`,
-  `Tamalean.Metatheory.Theories.DHModule.Swap.destructorNormal`, and their `…_addGround` for a layer with
-  ground equations too).
+  (`Tamalean.Metatheory.Theories.DHGroup.Swap.destructorNormal`,
+  `Tamalean.Metatheory.Theories.DHModule.Swap.destructorNormal`, and their `…_addGround` for a layer
+  with ground equations too), and over xor the generic ones from its swap law
+  (`GTheory.destructorNormal_of_swapAtEach`, `…_addGround_of_swapAtEach`).
 * An equational builtin the bridge has no law for: the reason, as an error. -/
 def destructorLawProofs (theory : Option String) (ground : Bool) (registry : String) :
     Except String (String × String) :=
@@ -2707,6 +2708,7 @@ def destructorLawProofs (theory : Option String) (ground : Bool) (registry : Str
     .ok (normal, "fun _ => Tamalean.Metatheory.DestructorConstructions.KUOrigin.of_normalConstruction " ++
       s!"{registry}NormalConstruction")
   let groundArgs := "_ _ _ _ _ _ (by decide) (by decide)"
+  let xorSwap := "(_root_.Tamalean.Metatheory.Theories.Xor.rtheory_composable _ _).swapAtEach"
   match theory, ground with
   | none, false => roots "destructorNormal_ofRTheoryCS" "noCancel_ofRTheoryCS"
       s!"_ _ _\n    {opacityProof}"
@@ -2719,7 +2721,8 @@ def destructorLawProofs (theory : Option String) (ground : Bool) (registry : Str
       roots "destructorNormal_addGround_theory" "noCancel_addGround_theory"
         s!"{groundArgs}\n    {opacityProof}\n    (RTheory.ofAC_unionAt_of_not_opaque _)"
   | some "xor", false =>
-      cancel "_root_.Tamalean.Metatheory.Theories.Xor.Swap.destructorNormal _ _ _ _ rfl rfl (by decide)"
+      cancel ("Tamalean.Engine.GTheory.destructorNormal_of_swapAtEach _ _ _ _\n" ++
+        s!"    {opacityProof} (by decide) {xorSwap}")
   | some "diffie-hellman", false =>
       cancel ("Tamalean.Metatheory.Theories.DHGroup.Swap.destructorNormal _ _ _\n" ++
         s!"    {opacityProof} (by decide)")
@@ -2727,8 +2730,8 @@ def destructorLawProofs (theory : Option String) (ground : Bool) (registry : Str
       cancel ("Tamalean.Metatheory.Theories.DHGroup.Swap.destructorNormal_addGround _ _\n" ++
         s!"    {opacityProof} (by decide) _ _ _ (by decide)")
   | some "xor", true =>
-      cancel ("_root_.Tamalean.Metatheory.Theories.Xor.Swap.destructorNormal_addGround _ _ _ rfl rfl " ++
-        "(by decide)\n    _ _ _ (by decide)")
+      cancel ("Tamalean.Engine.GTheory.destructorNormal_addGround_of_swapAtEach _ _ _ _ _ _\n" ++
+        s!"    {opacityProof} (by decide) (by decide) {xorSwap}")
   | some other, ground =>
       if other == "diffie-hellman-additive" then
         cancel (if ground then
