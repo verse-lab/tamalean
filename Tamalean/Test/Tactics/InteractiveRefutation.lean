@@ -10,8 +10,8 @@ meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 The first theorems re-prove a property that `Tamalean/Test/Checker/CheckVsCheckOpen.lean` proves with a
 whole-plan `check`, but build the refutation **one reduction at a time** with
-`refute_enter` / `rstep` / `rclose`.  The interactive script is the `Plan` literal
-read as a tactic sequence: each `.reduce r [cases]` becomes `rstep r` (one subgoal
+`refute_enter` / `rstep_raw` / `rclose`.  The interactive script is the `Plan` literal
+read as a tactic sequence: each `.reduce r [cases]` becomes `rstep_raw r` (one subgoal
 per case), each `.close .contra` becomes `rclose`.
 
 Note on metavariable numbering: with no plan to name the observation patterns,
@@ -46,10 +46,28 @@ theorem register_fresh_unique_interactive :
       All a b c d n #i #j.
         Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
   refute_enter
+  rstep_raw (.solveAction ⟨0⟩ obsAB)
+  rstep_raw (.solveAction ⟨1⟩ obsCD)
+  rstep_raw (.freshUnique (mv 4))
+  -- the search judges `freshUnique`'s only case closed, so the step closes it in Lean's context
+
+/--
+trace: [tamalean.step] rstep (.solveAction ⟨0⟩ obsAB): the step that emitted Register(?0, ?1, ?4)
+---
+trace: [tamalean.step] rstep (.solveAction ⟨1⟩ obsCD): the step that emitted Register(?2, ?3, ?4), then:
+    the steps that take Fr(?4) coincide, and so do those that generate it — closes this case
+-/
+#guard_msgs in
+set_option trace.tamalean.step true in
+/-- `rstep` is one step of the search: the second `solveAction`'s simplification takes the
+collision of the fresh `n` itself, which closes the case. -/
+theorem register_fresh_unique_rstep :
+    model.Holds (tamarinFormula
+      All a b c d n #i #j.
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
+  refute_enter
   rstep (.solveAction ⟨0⟩ obsAB)
   rstep (.solveAction ⟨1⟩ obsCD)
-  rstep (.freshUnique (mv 4))
-  -- the search judges `freshUnique`'s only case closed, so the step closes it in Lean's context
 
 -- The same lemma, fully automatic: `refute` greedily chases and closes, the
 -- interactive analogue of the plan search.  No reduction is named by hand.
@@ -90,9 +108,9 @@ The same proofs in the protocol's own vocabulary: `origin <action>` and
 `Sig.actionName` for protocol symbols (`Running`, `Psk`, `St_R_1`), the builtin's
 own name otherwise (`In`, `Out`, `Fr`, `KU`, `KD`) — which is exactly what the
 goal, `visualize`, `steps?` and the graph panel print.  `collide <n>` is
-`freshUnique` on `?n`; ambiguity is an error listing the candidates with 1-based
-indices, and a miss lists the names the context does offer.  Every step still
-runs through the verified `checkReductionR_step` — the names only *select*, they
+`freshUnique` on `?n`; ambiguity is an error listing the candidates by their time
+points, and a miss lists the names the context does offer.  Every step still
+runs through the verified checker — the names only *select*, they
 never trust. -/
 
 /-- The reachability lemma, step by step, no constructor syntax: find the `Running`
@@ -108,14 +126,15 @@ theorem running_implies_fresh_named :
 
 /-- The collision lemma with the named collider: the two `solveAction` steps still
 name their patterns (they introduce facts, so there is nothing in the context
-to select yet), then `collide 4` is `freshUnique` on the shared nonce `?4`. -/
+to select yet), alone (`rstep_raw`: with its simplification, the second step takes the collision
+itself), then `collide 4` is `freshUnique` on the shared nonce `?4`. -/
 theorem register_fresh_unique_named :
     model.Holds (tamarinFormula
       All a b c d n #i #j.
         Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
   refute_enter
-  rstep (.solveAction ⟨0⟩ obsAB)
-  rstep (.solveAction ⟨1⟩ obsCD)
+  rstep_raw (.solveAction ⟨0⟩ obsAB)
+  rstep_raw (.solveAction ⟨1⟩ obsCD)
   collide 4
 
 /-- **Regression**: a step tactic applied in a multi-goal state (no `·` focus)

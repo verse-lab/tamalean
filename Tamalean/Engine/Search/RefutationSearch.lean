@@ -71,7 +71,7 @@ The solver contributes only *choice*:
   once: a failure is reported, never retried with another configuration.  The tactics run it
   compiled, in the elaborator, emitting a minimal plan (`synthPlanE`) that the kernel checks, and
   `certify` stops it at the first leaf with no move whose trace is accepted (`synthPlanUntil`);
-  the step tactics ask it for one step (`nodeStep`) or for a refutation with open leaves
+  the step tactics ask it for one step (`tacticStep`) or for a refutation with open leaves
   (`outline`).
 
 The search runs over the traces a model's redundancy criteria keep: every tactic but
@@ -81,8 +81,8 @@ trace), and uses of it the heads to split eagerly, the merges the evidence enabl
 forbidden patterns' checks: `synthPlanE` closes a leaf one of them matches (`patternCloses`), as
 Tamarin's solver rejects a constraint system with a forbidden `KD` (`hasForbiddenKD`), and checks
 its plans as `checkPlanR` does (`planChecksR`).  With the empty data a plan neither splits nor
-merges and closes no leaf by a pattern, so it is one `checkPlan` accepts.  The step tactics' search (`nodeStep`,
-`outline`) closes leaves by the checker's closer only.
+merges and closes no leaf by a pattern, so it is one `checkPlan` accepts.  The search's outline
+(`outline`) closes leaves by the checker's closer only.
 
 **Nodes.**  The search reads a step's rule, premises and conclusions off its node, and the rest of
 a context through its expansion (`readCtx`, `Ctx.expand`), where a node's actions and side

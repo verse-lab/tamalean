@@ -145,7 +145,7 @@ reports the first leaf in the search's order, out of fuel.  Finding the attack n
 to handle xor as Tamarin does; this pins what `certify` does. -/
 
 /--
-error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase Out 1` — case-split the sources of Out(?35)
+error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase Out #64` — case-split the sources of Out(?35)
   raise it (`certify 52`) or continue by hand
   the leaf is not solved: supplies: no edge ends at the premise Out(?35) (position 0) of the step at #64
 path from the goal (41 steps):
@@ -156,40 +156,40 @@ path from the goal (41 steps):
   5. substitute xor(~?8, pair(~?6, ~?7)) for ?5, which the context defines so
   6. solve xor(xor(~?8, xor(xor(~?0, ~?8), pair(~?6, ~?7))), pair(~?6, ~?7)) = ~?0 for ?10: ?10 = xor(xor(~?0, ~?8), pair(~?6, ~?7))
   7. substitute xor(xor(~?0, ~?8), pair(~?6, ~?7)) for ?10, which the context defines so
-  8. `origin KU 1` — the step that emitted KU(xor(xor(~?0, ~?8), pair(~?6, ~?7))) → case 1 of 6: coerce at #19
-  9. `chase KD 1` — case-split the sources of KD(xor(xor(~?0, ~?8), pair(~?6, ~?7))) → irecv at #20
-  10. `chase Out 1` — case-split the sources of Out(xor(~?14, pair(~?12, ~?13))) → case 1 of 2: R at #21
+  8. `origin KU #19` — the step that emitted KU(xor(xor(~?0, ~?8), pair(~?6, ~?7))) → case 1 of 6: coerce at #19
+  9. `chase KD #19` — case-split the sources of KD(xor(xor(~?0, ~?8), pair(~?6, ~?7))) → irecv at #20
+  10. `chase Out #20` — case-split the sources of Out(xor(~?14, pair(~?12, ~?13))) → case 1 of 2: R at #21
   11. substitute xor(~?14, pair(~?12, ~?13)) for ?11, which the context defines so
   12. the chain (#20, 0) ~~> (#19, 0) ends there, or takes a deconstruction step → case 4 of 5: d_xor_0 at #27
   13. the chain (#27, 0) ~~> (#19, 0) ends there, or takes a deconstruction step → case 1 of 5
   14. solve xor(xor(~?14, xor(xor(xor(xor(~?0, ~?8), ~?14), pair(~?6, ~?7)), pair(~?12, ~?13))), pair(~?12, ~?13)) = xor(xor(~?0, ~?8), pair(~?6, ~?7)) for ?16: ?16 = xor(xor(xor(xor(~?0, ~?8), ~?14), pair(~?6, ~?7)), pair(~?12, ~?13))
   15. substitute xor(xor(xor(xor(~?0, ~?8), ~?14), pair(~?6, ~?7)), pair(~?12, ~?13)) for ?16, which the context defines so
-  16. `origin KU 1` — the step that emitted KU(xor(xor(xor(xor(~?0, ~?8), ~?14), pair(~?6, ~?7)), pair(~?12, ~?13))) → case 1 of 6: coerce at #30
-  17. `chase KD 1` — case-split the sources of KD(xor(xor(xor(xor(~?0, ~?8), ~?14), pair(~?6, ~?7)), pair(~?12, ~?13))) → irecv at #31
-  18. `chase Out 1` — case-split the sources of Out(xor(~?20, pair(~?18, ~?19))) → case 1 of 2: R at #32
+  16. `origin KU #30` — the step that emitted KU(xor(xor(xor(xor(~?0, ~?8), ~?14), pair(~?6, ~?7)), pair(~?12, ~?13))) → case 1 of 6: coerce at #30
+  17. `chase KD #30` — case-split the sources of KD(xor(xor(xor(xor(~?0, ~?8), ~?14), pair(~?6, ~?7)), pair(~?12, ~?13))) → irecv at #31
+  18. `chase Out #31` — case-split the sources of Out(xor(~?20, pair(~?18, ~?19))) → case 1 of 2: R at #32
   19. substitute xor(~?20, pair(~?18, ~?19)) for ?17, which the context defines so
   20. the chain (#31, 0) ~~> (#30, 0) ends there, or takes a deconstruction step → case 4 of 5: d_xor_0 at #38
   21. the chain (#38, 0) ~~> (#30, 0) ends there, or takes a deconstruction step → case 1 of 5
   22. solve xor(xor(~?20, xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19))), pair(~?18, ~?19)) = xor(xor(xor(xor(~?0, ~?8), ~?14), pair(~?6, ~?7)), pair(~?12, ~?13)) for ?22: ?22 = xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19))
   23. substitute xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)) for ?22, which the context defines so
-  24. `origin KU 1` — the step that emitted KU(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19))) → case 1 of 6: coerce at #41
-  25. `chase KD 1` — case-split the sources of KD(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19))) → irecv at #42
-  26. `chase Out 1` — case-split the sources of Out(xor(~?26, pair(~?24, ~?25))) → case 1 of 2: R at #43
+  24. `origin KU #41` — the step that emitted KU(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19))) → case 1 of 6: coerce at #41
+  25. `chase KD #41` — case-split the sources of KD(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19))) → irecv at #42
+  26. `chase Out #42` — case-split the sources of Out(xor(~?26, pair(~?24, ~?25))) → case 1 of 2: R at #43
   27. substitute xor(~?26, pair(~?24, ~?25)) for ?23, which the context defines so
   28. the chain (#42, 0) ~~> (#41, 0) ends there, or takes a deconstruction step → case 4 of 5: d_xor_0 at #49
   29. the chain (#49, 0) ~~> (#41, 0) ends there, or takes a deconstruction step → case 1 of 5
   30. solve xor(xor(~?26, xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), ~?26), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25))), pair(~?24, ~?25)) = xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)) for ?28: ?28 = xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), ~?26), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25))
   31. substitute xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), ~?26), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25)) for ?28, which the context defines so
-  32. `origin KU 1` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), ~?26), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25))) → case 1 of 6: coerce at #52
-  33. `chase KD 1` — case-split the sources of KD(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), ~?26), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25))) → irecv at #53
-  34. `chase Out 1` — case-split the sources of Out(xor(~?32, pair(~?30, ~?31))) → case 1 of 2: R at #54
+  32. `origin KU #52` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), ~?26), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25))) → case 1 of 6: coerce at #52
+  33. `chase KD #52` — case-split the sources of KD(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), ~?26), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25))) → irecv at #53
+  34. `chase Out #53` — case-split the sources of Out(xor(~?32, pair(~?30, ~?31))) → case 1 of 2: R at #54
   35. substitute xor(~?32, pair(~?30, ~?31)) for ?29, which the context defines so
   36. the chain (#53, 0) ~~> (#52, 0) ends there, or takes a deconstruction step → case 4 of 5: d_xor_0 at #60
   37. the chain (#60, 0) ~~> (#52, 0) ends there, or takes a deconstruction step → case 1 of 5
   38. solve xor(xor(~?32, xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), ~?26), ~?32), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25)), pair(~?30, ~?31))), pair(~?30, ~?31)) = xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), ~?26), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25)) for ?34: ?34 = xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), ~?26), ~?32), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25)), pair(~?30, ~?31))
   39. substitute xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), ~?26), ~?32), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25)), pair(~?30, ~?31)) for ?34, which the context defines so
-  40. `origin KU 1` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), ~?26), ~?32), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25)), pair(~?30, ~?31))) → case 1 of 6: coerce at #63
-  41. `chase KD 1` — case-split the sources of KD(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), ~?26), ~?32), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25)), pair(~?30, ~?31))) → irecv at #64
+  40. `origin KU #63` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), ~?26), ~?32), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25)), pair(~?30, ~?31))) → case 1 of 6: coerce at #63
+  41. `chase KD #63` — case-split the sources of KD(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), ~?26), ~?32), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25)), pair(~?30, ~?31))) → irecv at #64
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #3  fr
@@ -336,16 +336,16 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     actions:  K(~?0)
 constraints: (#64, 0) ~~> (#63, 0); (#60, 0) ~~> (#52, 0); (#53, 0) ~~> (#52, 0); (#49, 0) ~~> (#41, 0); (#42, 0) ~~> (#41, 0); (#38, 0) ~~> (#30, 0); (#31, 0) ~~> (#30, 0); (#27, 0) ~~> (#19, 0); (#20, 0) ~~> (#19, 0); (#16, 0) ~~> (#8, 0); (#9, 0) ~~> (#8, 0); (∃#1. K(~?0) @ #1)
 82 other open leaves, in the search's order:
-  - out of fuel: this path used up its fuel; the search's next move there: `chase KD 1` — case-split the sources of KD(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), ~?26), ~?32), ?35), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25)), pair(~?30, ~?31)))
-  - out of fuel: this path used up its fuel; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), ~?26), ~?32), $?37), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25)), pair(~?30, ~?31)))
-  - out of fuel: this path used up its fuel; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), ~?26), ~?32), ~?37), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25)), pair(~?30, ~?31)))
-  - out of fuel: this path used up its fuel; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), ~?26), ~?32), ?35), ?37), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25)), pair(~?30, ~?31)))
-  - out of fuel: this path used up its fuel; the search's next move there: `origin KU 5` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), ~?26), ~?32), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25)), pair(~?30, ~?31)), pair(?37, ?38)))
-  - out of fuel: this path used up its fuel; the search's next move there: `chase Out 1` — case-split the sources of Out(?37)
-  - out of fuel: this path used up its fuel; the search's next move there: `chase Out 1` — case-split the sources of Out(?38)
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `chase KD 3` — case-split the sources of KD(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), ~?26), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25)))
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(~?32, ?37), pair(~?30, ~?31)), pair(?35, ?36)))
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 1` — the step that emitted KU(xor(xor(~?32, pair(~?30, ~?31)), pair(?35, ?36)))
+  - out of fuel: this path used up its fuel; the search's next move there: `chase KD #66` — case-split the sources of KD(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), ~?26), ~?32), ?35), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25)), pair(~?30, ~?31)))
+  - out of fuel: this path used up its fuel; the search's next move there: `origin KU #64` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), ~?26), ~?32), $?37), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25)), pair(~?30, ~?31)))
+  - out of fuel: this path used up its fuel; the search's next move there: `origin KU #64` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), ~?26), ~?32), ~?37), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25)), pair(~?30, ~?31)))
+  - out of fuel: this path used up its fuel; the search's next move there: `origin KU #69` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), ~?26), ~?32), ?35), ?37), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25)), pair(~?30, ~?31)))
+  - out of fuel: this path used up its fuel; the search's next move there: `origin KU #64` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), ~?26), ~?32), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25)), pair(~?30, ~?31)), pair(?37, ?38)))
+  - out of fuel: this path used up its fuel; the search's next move there: `chase Out #65` — case-split the sources of Out(?37)
+  - out of fuel: this path used up its fuel; the search's next move there: `chase Out #65` — case-split the sources of Out(?38)
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `chase KD #52` — case-split the sources of KD(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), ~?26), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25)))
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU #67` — the step that emitted KU(xor(xor(xor(~?32, ?37), pair(~?30, ~?31)), pair(?35, ?36)))
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU #63` — the step that emitted KU(xor(xor(~?32, pair(~?30, ~?31)), pair(?35, ?36)))
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#53, 0) ~~> (#52, 0) ends there, or takes a deconstruction step
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: case split on ~?0 = ~?8
   … and 70 more

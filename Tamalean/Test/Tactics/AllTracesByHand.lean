@@ -264,7 +264,7 @@ criteria only are refused).  What is checked here, each proof kernel-checked:
 * `refute_enter all_traces` on a lemma the bridge takes, and its refusal of a statement over
   non-redundant traces;
 * `dh.spthy`'s model against the registry's attacker: the entry, the steps `steps?` lists, a
-  leaf that the steps after it close modulo the Diffie–Hellman theory (`refute`), and a lemma
+  leaf that a step's simplification closes modulo the Diffie–Hellman theory, and a lemma
   proved under the criteria through the bridge, seeded with `with` where its own search over every
   trace does not end;
 * lemmas seeded into a leaf over every trace: those that hold on every trace (`reuse`,
@@ -449,9 +449,9 @@ through `d_exp` from a received `pk(~k)` has no end there, which the criteria's 
 cuts).  The lemma below needs no deconstruction: Bob sends his half-key `'g'^~y` from one step
 only.  Two steps that send it have equal half-keys; modulo the theory, `'g'^~y₁ = 'g'^~y₂` makes
 the two nonces one, and the two steps consume one `Fr` fact, so they are one step.  The search's
-closers do not decide the leaf where the two half-keys are equated; the steps after it do
-(`refute`): they split `'g'^~y₁ = 'g'^~y₂` on the ways to identify its nonces and substitute the
-one for the other, and the closers close every case. -/
+closers do not decide the leaf where the two half-keys are equated; the simplification of the step
+that equates them does: it splits `'g'^~y₁ = 'g'^~y₂` on the ways to identify its nonces,
+substitutes the one for the other, and collides the two steps that take it. -/
 
 section DH
 
@@ -469,22 +469,20 @@ info: refute_enter: entered over every trace (`all_traces`): the step tactics wo
 no redundancy criteria and the sources certified over every trace.
 ---
 info: applicable steps (bare `chase` applies the first):
-  1. `origin OUT_BOB 2` — the step that emitted OUT_BOB(format($0, ?4, ?5, ?6, ?3))
-  2. `origin OUT_BOB 1` — the step that emitted OUT_BOB(format($0, ?0, ?1, ?2, ?3))
+  1. `origin OUT_BOB #1` — the step that emitted OUT_BOB(format($0, ?4, ?5, ?6, ?3))
+  2. `origin OUT_BOB #0` — the step that emitted OUT_BOB(format($0, ?0, ?1, ?2, ?3))
 ---
 info: Applicable steps:
-  [apply] origin OUT_BOB 2 -- the step that emitted OUT_BOB(format($0, ?4, ?5, ?6, ?3))
-  [apply] origin OUT_BOB 1 -- the step that emitted OUT_BOB(format($0, ?0, ?1, ?2, ?3))
+  [apply] origin OUT_BOB #1 -- the step that emitted OUT_BOB(format($0, ?4, ?5, ?6, ?3))
+  [apply] origin OUT_BOB #0 -- the step that emitted OUT_BOB(format($0, ?0, ?1, ?2, ?3))
 -/
 #guard_msgs in
-/-- By the steps, the last leaf closed by the steps the search takes there (`refute`). -/
+/-- By the steps: the second's simplification closes the leaf. -/
 theorem half_key_once : ModuloTheory.Holds Dh.registry halfKeyOnce := by
   refute_enter all_traces
   steps?
-  origin OUT_BOB 1
-  chase   -- the half-key is `'g'^~y`
-  chase   -- the other sending step
-  refute
+  origin OUT_BOB #0
+  origin OUT_BOB #1 -- the other sending step: one nonce, so one step
 
 /-- `certify_all_traces` proves it too. -/
 theorem half_key_once_certified : ModuloTheory.Holds Dh.registry halfKeyOnce := by

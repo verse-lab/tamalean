@@ -1043,35 +1043,80 @@ leaf. -/
   "the search stopped here, at the first leaf with no move left: no plan closes the goal then, \
 and the search does not explore the cases after this leaf"
 
-/-- One node action of the greedy search, encoded. -/
-inductive NodeStep where
-  /-- The leaf closes at once, by this plan (`closingPlan?`), with explicit leaves. -/
+mutual
+/-- **A step's tree as a plan**: a case it leaves open is a leaf no closer closes, a goal of the
+step tactic (`leafPlanData` with open leaves). -/
+def Steps.toPlan {σ : Type} : Steps Sig σ → Plan Sig
+  | .open _ => .close .contra
+  | .closed p => p
+  | .reduce _ _ r _ subs => .reduce r (Steps.toPlanList subs)
+/-- `Steps.toPlan` on each tree of the list. -/
+def Steps.toPlanList {σ : Type} : List (Steps Sig σ) → List (Plan Sig)
+  | [] => []
+  | t :: ts => t.toPlan :: Steps.toPlanList ts
+end
+
+mutual
+/-- **What a step's tree took**, a line each, indented by `pre`: each reduction as the listing
+describes it (`stepText`), the cases of one with several in turn. -/
+def Steps.lines {σ : Type} (pre : String) : Steps Sig σ → List String
+  | .open _ => []
+  | .closed _ => [pre ++ "closed by the contradiction test"]
+  | .reduce _ ctx r _ subs =>
+      (pre ++ (stepText .plain ctx r).2 ++ if subs.isEmpty then " — closes this case" else "")
+        :: Steps.linesList pre (subs.length > 1) 1 subs
+/-- `Steps.lines` on the cases of a reduction, each under its number where there are several. -/
+def Steps.linesList {σ : Type} (pre : String) (many : Bool) (i : Nat) :
+    List (Steps Sig σ) → List String
+  | [] => []
+  | t :: ts =>
+      let ls := t.lines (if many then pre ++ "  " else pre)
+      (if many && !ls.isEmpty then (pre ++ s!"case {i}:") :: ls else ls)
+        ++ Steps.linesList pre many (i + 1) ts
+end
+
+/-- What a step tactic does at a leaf, encoded. -/
+inductive TacticStep where
+  /-- The leaf closes at once, by this plan, with explicit leaves. -/
   | closes (plan : LeafPlanData)
-  /-- The first accepted move. -/
-  | move (r : Checker.RedD)
+  /-- The step, a plan whose leaves in Lean's context are the cases it leaves open, with its move
+  and what it took after it (`Steps.lines`). -/
+  | step (plan : LeafPlanData) (simplified : List String)
   /-- No move is accepted; `report` says why (`nodeFailure`). -/
   | stuck (report : String)
+  /-- Nothing to simplify. -/
+  | unchanged
   deriving Inhabited
 
-/-- What bare `chase` does at `ctx`: what the greedy search does at its root, from the context's
-ceilings and the memo the leaf carries (`Memo.ofLeaf`) — close the leaf if it closes at once, else
-take the first accepted move. -/
-def nodeStep (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (D : CriteriaData Sig) (ctx : Ctx Sig) :
-    Except String NodeStep :=
-  let next := Supply.ofCtx ctx
-  match closingPlan? registry D next ctx with
-  | some p =>
-      match leafPlanData registry D ctx p with
-      | .ok d => .ok (.closes d)
-      | .error e => .error s!"the closing plan: {e}"
+/-- **What a step tactic does at `ctx`**: one step of the search (`insertMove`), from the context's
+ceilings and the memo the leaf carries (`Memo.ofLeaf`): the move `r?`, with its cases as the
+checker gives them, else the search's decision there (`decideStep`), each followed by the
+simplification of every case; with `simplifyOnly`, the search's decision only where it closes the
+leaf or simplifies it. -/
+def tacticStep (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig) (r? : Option (Reduction Sig))
+    (simplifyOnly : Bool := false) : Except String TacticStep :=
+  let X := StateSpec.indexed registry D
+  let S := X.start (Supply.ofCtx ctx) ctx (Memo.ofLeaf ctx)
+  let take := fun (t : Steps Sig (Decision Sig × SearchState Sig X.T)) =>
+    match leafPlanData registry D ctx t.toPlan (openLeaves := true) with
+    | .ok d => .ok (.step d (t.lines ""))
+    | .error e => .error s!"the step: {e}"
+  match r? with
+  | some r =>
+      match prunedCasesR registry D S.next ctx r with
+      | some cases => take (insertMove X S r cases [])
+      | none => .error "this reduction does not apply to the current context"
   | none =>
-      match pickedMove? registry D ctx (Memo.ofLeaf ctx) next with
-      | some (r, _) =>
-          match Checker.encRed registry r with
-          | some d => .ok (.move d)
-          | none => .error "the chosen move could not be encoded"
-      | none => .ok (.stuck ((nodeFailure registry D ctx).render registry D))
+      match decideStep X S with
+      | .closes p =>
+          match leafPlanData registry D ctx p with
+          | .ok d => .ok (.closes d)
+          | .error e => .error s!"the closing plan: {e}"
+      | .simplification r cases rest => take (insertMove X S r cases rest)
+      | .goal r cases => if simplifyOnly then .ok .unchanged else take (insertMove X S r cases [])
+      | .stuck => if simplifyOnly then .ok .unchanged
+          else .ok (.stuck ((nodeFailure registry D ctx).render registry D))
 
 /-- Where the search stands at `ctx`, which the closing suffix does not close: the move it would
 take next, or, when there is none, the dead end. -/

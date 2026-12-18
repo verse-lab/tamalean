@@ -361,15 +361,23 @@ example :
         Sent(a, b) @ #k & KU(mun(mun(a, b), "c")) @ #i ==> Ex #j. KU(a) @ #j & #j < #i) := by
   certify
 
-/-- The same proof, step by step. -/
+/- The same proof, step by step: the origin of `Sent`, whose simplification takes the split and
+the instance. -/
+/--
+trace: [tamalean.step] refute_enter: split KU(mun(mun(?0, ?1), $c)) at #1 into its components' KU, earlier
+---
+trace: [tamalean.step] origin Sent: the step that emitted Sent(?0, ?1), then:
+    split KU(mun(mun(?0, ?1), $c)) at #1 into its components' KU, earlier
+    closed by the contradiction test
+-/
+#guard_msgs in
+set_option trace.tamalean.step true in
 example :
     ModuloTheory.HoldsNonRedundant registry
       (tamarinFormula All a b #k #i.
         Sent(a, b) @ #k & KU(mun(mun(a, b), "c")) @ #i ==> Ex #j. KU(a) @ #j & #j < #i) := by
   refute_enter
   origin Sent
-  rstep (.kuImplicit unionPat ⟨1⟩)
-  certify_leaf
 
 /-- The formula of `public_element_before_union`. -/
 private def publicFormula : TraceFormula S :=

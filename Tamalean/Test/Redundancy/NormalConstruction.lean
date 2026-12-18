@@ -267,10 +267,13 @@ contradicts the negated consequent: a plan of one step, as for MinimalPSK (`Pair
 theorem ku_pair_component : ModuloTheory.HoldsNonRedundant registry kuPair := by
   certify
 
+/--
+trace: [tamalean.step] refute_enter: split KU(pair($1, ?0)) at #0 into its components' KU, earlier — closes this case
+-/
+#guard_msgs in
+set_option trace.tamalean.step true in
 example : ModuloTheory.HoldsNonRedundant registry kuPair := by
   refute_enter
-  guard_plan_exactly "kuImplicit"
-  certify_leaf
 
 /-- **Over every trace the lemma is false**: on the concrete trace the attacker logs
 `KU(<'1', ~n>)` at `#8`, and `KU(~n)` nowhere. -/
@@ -492,10 +495,13 @@ abbrev kuPair : TraceFormula S :=
 theorem ku_pair_component : ModuloTheory.HoldsNonRedundant registry kuPair := by
   certify
 
+/--
+trace: [tamalean.step] refute_enter: split KU(pair($1, ?0)) at #0 into its components' KU, earlier — closes this case
+-/
+#guard_msgs in
+set_option trace.tamalean.step true in
 example : ModuloTheory.HoldsNonRedundant registry kuPair := by
   refute_enter
-  guard_plan_exactly "kuImplicit"
-  certify_leaf
 
 /-- **Over every trace the lemma is false**: the attacker logs `KU(<'1', ~n>)` at `#7`, and
 `KU(~n)` nowhere. -/

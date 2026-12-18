@@ -55,7 +55,7 @@ theorem trichotomy_split : ModuloTheory.Holds registry trichotomyFormula := by
   rw [ModuloTheory.holds_iff, RedundancyCriteria.holds_iff_none]
   refute_enter
   chase
-  rstep (.splitNotBefore ⟨0⟩ ⟨2⟩)
+  rstep_raw (.splitNotBefore ⟨0⟩ ⟨2⟩)
 
 /--
 info: 'Tamalean.Test.Tactics.RealizeSolved.trichotomy_realize' depends on axioms: [propext, Classical.choice, Quot.sound]

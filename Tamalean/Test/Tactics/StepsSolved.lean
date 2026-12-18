@@ -81,13 +81,13 @@ info: Applicable steps:
 info: applicable steps (bare `chase` applies the first):
   1. `chase` — case split on #2 ≮ #0: #2 = #0, or #0 < #2 — closes this goal
   2. (unnamed — bare `chase` applies it when first) — case split on #0 ≮ #2: #0 = #2, or #2 < #0 — closes this goal
-  3. `origin Reveal 2` — the step that emitted Reveal(?0) — splits this goal into 2
-  4. `origin Reveal 1` — the step that emitted Reveal(?0) — splits this goal into 2
+  3. `origin Reveal #0` — the step that emitted Reveal(?0) — splits this goal into 2
+  4. `origin Reveal #2` — the step that emitted Reveal(?0) — splits this goal into 2
 ---
 info: Applicable steps:
   [apply] chase -- case split on #2 ≮ #0: #2 = #0, or #0 < #2 — closes this goal
-  [apply] origin Reveal 2 -- the step that emitted Reveal(?0) — splits this goal into 2
-  [apply] origin Reveal 1 -- the step that emitted Reveal(?0) — splits this goal into 2
+  [apply] origin Reveal #0 -- the step that emitted Reveal(?0) — splits this goal into 2
+  [apply] origin Reveal #2 -- the step that emitted Reveal(?0) — splits this goal into 2
 -/
 #guard_msgs in
 example : model.Holds (tamarinFormula
