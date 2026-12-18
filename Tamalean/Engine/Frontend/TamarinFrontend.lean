@@ -125,9 +125,12 @@ Surface conventions:
   ground equations on top, the theory-deconstruction rules for `T`'s symbols, the exposure
   analysis's sources over every trace (from `T`'s layer-atom law), and the bridge from the textbook
   attacker (with `T`'s swap law); at the associative and commutative symbol `T` names for the leaf
-  tactics (`leafUnion?`), if any, the leaf tactics' facts for it.  It gets no redundancy criteria
-  (an info says so), so `certify_all_traces` proves its lemmas over every trace; no source table;
-  and no tables of variants.  Not supported yet: a second theory or an equational builtin beside
+  tactics (`leafUnion?`), if any, the leaf tactics' facts for it.  Where `T` cancels at most to an
+  argument (a `NonCancellingTheory` instance, which a table of kept and associative and
+  commutative entries with merges that never cancel has), it gets the built-in redundancy
+  criteria, with no deconstruction at `T`'s symbols admitted; otherwise none (an info says so),
+  and `certify_all_traces` proves its lemmas over every trace.  It gets no source table, and no
+  tables of variants.  Not supported yet: a second theory or an equational builtin beside
   `T`, and a `T` with `unionSymbols` or attacker rules;
 * `functions: f/1, g/2` declares symbols (and fixes their order); `equations: d(c(x)) = x`
   declares destructor axioms — the framework represents exactly the subterm-convergent
@@ -689,6 +692,10 @@ def suppliedTheory : String := "with_theories"
 
 /-- The class of a theory a model supplies, as generated code names it. -/
 def suppliedClass : String := "Tamalean.Metatheory.Theories.NormalizedEquationalTheory"
+
+/-- The class of a supplied theory whose normal forms leave its layer only as an argument, which
+gives a model over it the built-in criteria (`emitNonCancellingCriteria`). -/
+def nonCancellingClass : String := "Tamalean.Metatheory.Theories.NonCancellingTheory"
 
 /-- **The eight symbols of `diffie-hellman-additive`**: Diffie–Hellman with addition in the
 exponent (no Tamarin builtin) and a product of group elements, the module of group elements over
@@ -1525,6 +1532,15 @@ def emitNormalConstruction (registry : String) (proofs : String × String × Str
     s!"  ⟨Tamalean.Engine.RTheory.theorySymbol ({base}), ⟨_, _, _, {registry}_split⟩,\n" ++
     s!"    by decide +kernel,\n    {layer},\n    {offLayer}⟩")
 
+/-- The pairing head of the registry (`{registry}PairingHead`): the pair, with its two projections,
+whose rules the kernel checks against the registry's split. -/
+def pairingHeadCmd (registry : String) : String :=
+  s!"def {registry}PairingHead : Tamalean.Engine.TransparentHead {registry} :=\n" ++
+    "  ⟨.pair, [AttackerRules.kdApply protocolSig ⟨fstAxiom, rfl⟩, " ++
+      "AttackerRules.kdApply protocolSig ⟨sndAxiom, rfl⟩],\n" ++
+    "    Tamalean.Engine.AttackerRules.kuApply protocolSig .pair (by decide),\n" ++
+    s!"    Tamalean.Engine.TransparentHead.okB_of_split {registry}_split (by decide +kernel)⟩"
+
 /-- **The model's redundancy criteria** (`HasRedundancyCriteria`): the one set of built-in
 criteria every model gets (`Builtin.criteria`), which affect proof search
 only, with the model's theory: normal construction, normal deduction, pairing, the merges, the
@@ -1581,11 +1597,7 @@ def emitRedundancyCriteria (registry : String) (roots : String)
     (laws : String := structuralLaws) (ground : Bool := false) :
     CommandElabM Bool := do
   let head := s!"{registry}PairingHead"
-  emitCmd (s!"def {head} : Tamalean.Engine.TransparentHead {registry} :=\n" ++
-    "  ⟨.pair, [AttackerRules.kdApply protocolSig ⟨fstAxiom, rfl⟩, " ++
-      "AttackerRules.kdApply protocolSig ⟨sndAxiom, rfl⟩],\n" ++
-    "    Tamalean.Engine.AttackerRules.kuApply protocolSig .pair (by decide),\n" ++
-    s!"    Tamalean.Engine.TransparentHead.okB_of_split {registry}_split (by decide +kernel)⟩")
+  emitCmd (pairingHeadCmd registry)
   let split := s!"⟨_, _, _, {registry}_split⟩"
   -- Each requirement is tried once its carrier's law elaborates: a model over an equational
   -- builtin fails the law at once, and does not wait for the kernel's check of its rules.
@@ -1764,10 +1776,55 @@ def noCriteriaWhy (registry : String) (theory : Option String) : Option String :
       the sources of the exposure analysis."
   else none
 
+/-- **The built-in criteria over a theory the model supplies whose normal forms leave its layer
+only as an argument** (`NonCancellingTheory`, `Theories.NonCancelling.Requirements`): normal
+construction from the theory's layer-atom law, the theory's two laws for the model's layer of
+equations (`ground`: with its ground equations), and the checks the kernel decides here.  `false`
+where the theory has no instance or the model fails a check. -/
+def emitNonCancellingCriteria (registry : String) (ground : Bool) : CommandElabM Bool := do
+  let layer := layerRules ground
+  let offLayer := s!"{nonCancellingClass}.offLayer theorySymbols {layer} _"
+  unless ← tryEmitCmd (s!"example : ({registry}).theory.OffLayerArgument\n" ++
+      s!"    (Tamalean.Engine.RTheory.theorySymbol ({suppliedClass}.rtheory theorySymbols)) :=\n" ++
+      s!"  {offLayer}") do return false
+  let laws := s!"{nonCancellingClass}.constructionLaws theorySymbols {layer} _ (by decide +kernel) \
+    (by decide)"
+  unless ← tryEmitCmd s!"example : ({registry}).theory.ConstructionLaws :=\n  {laws}" do
+    return false
+  let base := s!"{suppliedClass}.rtheory theorySymbols"
+  let law := s!"{suppliedClass}.layerAtomsClosed theorySymbols"
+  unless ← emitNormalConstruction registry (normalProofsOf base law ground) do return false
+  let commName := s!"{registry}Commutative"
+  unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
+      s!"theorem {commName} : Tamalean.Metatheory.CommutativeDeconstruction.Requirements {registry} :=\n" ++
+      "  ⟨by decide +kernel⟩") do return false
+  let name := s!"{registry}NonCancelling"
+  unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
+      s!"def {name} : Tamalean.Metatheory.Theories.NonCancelling.Requirements {registry} :=\n" ++
+      s!"  ⟨{registry}NormalConstruction, {offLayer}, by decide +kernel, {commName},\n" ++
+      "    by decide +kernel, by decide +kernel⟩") do return false
+  emitCmd (pairingHeadCmd registry)
+  let merges := s!"{registry}_mergeFacts"
+  emitCmd s!"theorem {merges} : Tamalean.Metatheory.MergeFacts {registry} := .ofSplit {registry}_split"
+  let args := s!"[{registry}PairingHead] ({laws})"
+  emitCmd (s!"instance : Tamalean.Metatheory.HasRedundancyCriteria {registry} where\n" ++
+    s!"  criteria := {name}.criteria {args}")
+  emitCmd ("instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidence " ++
+    s!"(Tamalean.Metatheory.HasRedundancyCriteria.criteria (registry := {registry})) :=\n  " ++
+      s!"{name}.evidence [{registry}PairingHead] {merges} ({laws})")
+  emitCmd ("instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound " ++
+    s!"(Tamalean.Metatheory.HasRedundancyCriteria.criteria (registry := {registry})) :=\n  " ++
+      s!"{name}.evidence_sound [{registry}PairingHead] {merges} ({laws})")
+  return true
+
 /-- **The model's redundancy criteria, or why it has none by design** (`noCriteriaWhy`, logged as
-an info): `emitRedundancyCriteria`'s result, `false` for a model without criteria. -/
+an info): `emitRedundancyCriteria`'s result, `false` for a model without criteria.  A model over a
+theory it supplies gets the built-in criteria where the theory cancels at most to an argument
+(`emitNonCancellingCriteria`). -/
 def emitCriteriaOrWhy (registry : String) (theory : Option String)
-    (emit : CommandElabM Bool) : CommandElabM Bool := do
+    (emit : CommandElabM Bool) (ground : Bool := false) : CommandElabM Bool := do
+  if theory == some suppliedTheory then
+    if ← emitNonCancellingCriteria registry ground then return true
   if let some why := noCriteriaWhy registry theory then
     logInfo m!"{why}"
     return false
@@ -2755,7 +2812,8 @@ def emitTextbook (registry : String) (theory : Option String) (ground : Bool) :
     CommandElabM Unit := do
   if theory == some "diffie-hellman-additive" || theory == some suppliedTheory then
     if let some (base, law) := exposureTheory theory then
-      discard <| emitNormalConstruction registry (normalProofsOf base law ground)
+      unless (← getEnv).contains ((← getCurrNamespace) ++ s!"{registry}NormalConstruction".toName) do
+        discard <| emitNormalConstruction registry (normalProofsOf base law ground)
   if let some why ← emitDestructorConstructions registry theory ground then
     noTextbook registry s!"the bridge's swap of stuck terms has no requirements: {why}"
     return
@@ -2859,7 +2917,8 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
   emitCarrierLaws "registry" tables.theory (layerRules true)
   -- what the progress cases at the ground equations' heads read of the carrier
   emitGroundHeads tables.theory
-  let criteria ← emitCriteriaOrWhy "registry" tables.theory <| emitRedundancyCriteria "registry"
+  let criteria ← emitCriteriaOrWhy "registry" tables.theory (ground := true) <|
+    emitRedundancyCriteria "registry"
     "Tamalean.Engine.RTheory.withDestructors_keepsArgwiseRoots _ equationRules _ _ \
       (by decide +kernel)" (normalProofs tables.theory (ground := true))
     (unionProofs tables.theory "rtheory" (ground := true))
