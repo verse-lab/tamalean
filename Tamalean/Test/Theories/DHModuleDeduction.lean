@@ -95,6 +95,23 @@ info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.closureCoreSw
 #guard_msgs in
 #print axioms DeductionRequirements.closureCoreSwap_of_at
 
+/-- The same, with the closure at `add` reduced to its base (`AddBase`). -/
+example (hbase : AddBase registry requirements.tests theorySymbols)
+    (h₁ : ClosureCoreSwapAt registry requirements.tests
+      fun g => g ≠ theorySymbols.add ∧ g ≠ theorySymbols.neg ∧ g ≠ theorySymbols.zero)
+    (h₂ : OrderCore registry requirements.tests [head]) {φ : TraceFormula protocolSig}
+    (hb : φ.bridgeableB = true) :=
+  requirements.holds_iff_cores_add moduleCarrier (by decide +kernel) [head] hbase h₁ h₂
+    constructionLaws hb
+
+/--
+info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.closureCoreSwap_of_base' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms DeductionRequirements.closureCoreSwap_of_base
+
 /-! Normal constructions are Tamarin's (N1): the application is its own normal form up to the
 arrangement of an AC symbol's arguments.  `(x + y) * (x - y)` normalizes to `x*x - y*y`, so it is
 no normal construction, and a sum known only by construction is one its last construction at
