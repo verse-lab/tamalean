@@ -44,7 +44,7 @@ def takeApart (Sig : GProtocolSignature) (S : Symbols Sig.toGTermSignature) :
 
 /-- **The multiset builtin**: its symbol, its equations, and the rule that takes a union apart,
 whose symbol is a union symbol. -/
-instance builtinTheory : EquationalTheory Symbols where
+instance theory : EquationalTheory Symbols where
   symbols S := [S.mun]
   -- (x ++ y) ++ z = (x ++ z) ++ y and x ++ y = y ++ x (`AC.equations`)
   equations S := AC.equations S.mun

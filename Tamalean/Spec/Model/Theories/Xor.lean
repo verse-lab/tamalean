@@ -35,7 +35,7 @@ def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
     (.func S.xor [x, x], .func S.zero []) ]
 
 /-- **The xor builtin**: its two symbols, its equations, and no attacker rule. -/
-instance builtinTheory : EquationalTheory Symbols where
+instance theory : EquationalTheory Symbols where
   symbols S := [S.xor, S.zero]
   -- (x ⊕ y) ⊕ z = (x ⊕ z) ⊕ y and x ⊕ y = y ⊕ x (`AC.equations`), then the two above
   equations S := AC.equations S.xor ++ eqsWithoutAC S

@@ -29,7 +29,7 @@ structure Symbols (TSig : GTermSignature) where
 
 /-- **Pairing**: its three symbols, the equations `fst(<x, y>) = x` and `snd(<x, y>) = y`, and no
 attacker rule. -/
-instance builtinTheory : EquationalTheory Symbols where
+instance theory : EquationalTheory Symbols where
   symbols S := [S.pair, S.fst, S.snd]
   equations S :=
     [ -- fst(<x, y>) = x

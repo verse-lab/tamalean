@@ -67,7 +67,7 @@ def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
     (.func S.mult [.func S.inv [x], .func S.inv [y]], .func S.inv [.func S.mult [x, y]]) ]
 
 /-- **The builtin `diffie-hellman`**: its five symbols, its equations, and no attacker rule. -/
-instance builtinTheory : EquationalTheory Symbols where
+instance theory : EquationalTheory Symbols where
   symbols S := [S.exp, S.mult, S.inv, S.one, S.neutral]
   -- mult(mult(x, y), z) = mult(mult(x, z), y) and mult(x, y) = mult(y, x) (`AC.equations`),
   -- then the thirteen rules above

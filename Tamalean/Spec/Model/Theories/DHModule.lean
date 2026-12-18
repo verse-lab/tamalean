@@ -166,7 +166,7 @@ def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
 
 /-- **The builtin `diffie-hellman-additive`**: its eight symbols, its equations, and no attacker
 rule. -/
-instance builtinTheory : EquationalTheory Symbols where
+instance theory : EquationalTheory Symbols where
   symbols S := [S.add, S.neg, S.zero, S.mult, S.one, S.exp, S.neutral, S.gmult]
   -- (x + y) + z = (x + z) + y and x + y = y + x (`AC.equations`),
   -- (x * y) * z = (x * z) * y and x * y = y * x,

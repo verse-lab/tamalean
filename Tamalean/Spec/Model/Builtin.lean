@@ -35,8 +35,8 @@ class EquationalTheory (Symbols : GTermSignature → Type) where
   /-- the attacker rules the theory brings; none by default -/
   attackerRules {Sig : GProtocolSignature} :
     Symbols Sig.toGTermSignature → List (GLawfulProtocolRule Sig) := fun _ => []
-  /-- the theory's own symbols that the attacker takes apart, by the theory's attacker rules
-  (`Theories.Multiset.takeApart`), rather than deconstructs; none by default -/
+  /-- the theory's own symbols that the attacker takes apart, by the theory's attacker rules,
+  rather than deconstructs; none by default -/
   unionSymbols {TSig : GTermSignature} : Symbols TSig → List TSig.FunSym := fun _ => []
 
 /-- **A builtin of a model**: maps the symbols of a builtin theory to the model's function

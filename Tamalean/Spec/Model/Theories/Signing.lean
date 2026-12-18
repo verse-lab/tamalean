@@ -32,7 +32,7 @@ structure Symbols (TSig : GTermSignature) where
 
 /-- **The builtin `signing`**: its own symbols `sign` and `verify`, the shared `pk` and `true`,
 the equation `verify(sign(x, y), x, pk(y)) = true`, and no attacker rule. -/
-instance builtinTheory : EquationalTheory Symbols where
+instance theory : EquationalTheory Symbols where
   symbols S := [S.sign, S.verify]
   sharedSymbols S := [S.pk, S.true]
   equations S :=
