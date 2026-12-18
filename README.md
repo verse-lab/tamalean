@@ -442,7 +442,8 @@ A theorem rests on the Lean kernel and its three axioms (`propext`, `Classical.c
 `Quot.sound`); CI checks with `scripts/guards/AxiomGate.lean` that no declaration of the
 libraries, the examples and the tests uses another, except those under
 `Tamalean/Examples/Native/`, which may also use the axioms of `"native"` (above) and so rest on
-the Lean compiler too. The WireGuard example, which is there, is checked when CI builds it, once a
+the Lean compiler too, and that no check reaches an `implemented_by` of ours. The WireGuard
+example, which is there, is checked when CI builds it, once a
 night. It also rests on the definitions it is stated with: the trace semantics,
 the attacker's rules and each builtin's equations, which no theorem relates to Tamarin's own code.
 For a model read by a front end, the translation of the model into Lean is trusted too: the kernel
