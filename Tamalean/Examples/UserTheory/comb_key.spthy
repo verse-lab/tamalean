@@ -34,7 +34,7 @@ lemma same_key: exists-trace
   "Ex key #i #j. KeyA(key) @ #i & KeyB(key) @ #j"
 
 /* A's key stays secret unless a value is revealed. */
-lemma key_secret:
+lemma key_secret_A:
   "All key #i. KeyA(key) @ #i ==> (not (Ex #j. K(key) @ #j)) | (Ex n #r. Reveal(n) @ #r)"
 
 /* B's key stays secret unless a value is revealed. */

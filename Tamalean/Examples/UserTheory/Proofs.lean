@@ -8,9 +8,9 @@ meta import Tamalean.Examples.UserTheory.Model
 # The lemmas of `comb_key.spthy`, modulo the theory of `comb`
 
 The model has no redundancy criteria (none of the built-in ones covers a commutative symbol), so
-`same_key` is proved by a trace, and `key_secret` and `key_secret_B` over every trace.
+`same_key` is proved by a trace, and `key_secret_A` and `key_secret_B` over every trace.
 
-`key_secret` follows `certify_all_traces` up to the step where the attacker knows the key
+`key_secret_A` follows `certify_all_traces` up to the step where the attacker knows the key
 `comb(~na, ~nb)`, and closes its cases by hand.  Two of them sort `comb(…)` as a name, which
 `grind_leaf` refutes with the union's lemmas.  In the construction from `KU(x)` and `KU(y)`, with
 `comb(x, y) = comb(~na, ~nb)`, the search has no move: it splits an equation of `comb` only when
@@ -33,11 +33,11 @@ open Tamalean.Metatheory Tamalean.Engine CombKey
 theorem same_key : Lemmas.same_key := by
   certify
 
-/-- **`lemma key_secret`**, over every trace:
+/-- **`lemma key_secret_A`**, over every trace:
 
     All key #i. KeyA(key) @ #i ==> (not (Ex #j. K(key) @ #j)) | (Ex n #r. Reveal(n) @ #r)
 -/
-theorem key_secret : Lemmas.key_secret := by
+theorem key_secret_A : Lemmas.key_secret_A := by
   refute_enter
   chase
   origin KeyA
@@ -89,9 +89,9 @@ theorem key_secret_B : Lemmas.key_secret_B := by
 #guard_msgs in
 #print axioms same_key
 
-/-- info: 'Tamalean.Examples.UserTheory.key_secret' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Tamalean.Examples.UserTheory.key_secret_A' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms key_secret
+#print axioms key_secret_A
 
 /-- info: 'Tamalean.Examples.UserTheory.key_secret_B' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
