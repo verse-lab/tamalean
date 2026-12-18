@@ -7,6 +7,7 @@ public import Tamalean.Metatheory.Theories.DHMonoid
 public import Tamalean.Metatheory.Theories.DHRing
 public import Tamalean.Metatheory.Theories.ExpRing
 public import Tamalean.Metatheory.Theories.Multiset
+public import Tamalean.Metatheory.Theories.NormalizedEquationalTheory
 public import Tamalean.Metatheory.Theories.Xor
 public import Tamalean.Metatheory.Proof.Checker.RedundancyUnion
 public import Tamalean.Metatheory.Proof.Sources.SourceCasesSound
