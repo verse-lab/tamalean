@@ -2,8 +2,10 @@ module
 
 public import Tamalean.Engine.Tactics.LeafAutomation
 public import Tamalean.Engine.Search.PlanEncoding
+public import Tamalean.Engine.Tactics.SearchCompiled
 public meta import Tamalean.Engine.Tactics.LeafAutomation
 public meta import Tamalean.Engine.Search.PlanEncoding
+public meta import Tamalean.Engine.Tactics.SearchCompiled
 
 /-!
 # What `certify` evaluates once per model
@@ -194,7 +196,8 @@ to a second: in every file that proves something about the model, at its first g
 module, which a file that imports the model then evaluates with no compilation
 (`registeredSettler?`).  It is the same closed term: the tactic takes the declaration only where
 its value is the term it would compile, up to unfolding reducible declarations (a generated
-model's `registry` is an abbreviation), and compiles the term itself otherwise. -/
+model's `registry` is an abbreviation), and compiles the term itself otherwise.  Both are the
+term over the copy of the signature the search runs over (`SearchCompiled.boxSymbols`). -/
 
 /-- The slice settling (`Search.sliceSettled`) and the framed check's soundness, which the tactic
 needs to use it. -/
@@ -235,6 +238,7 @@ def recordSettler (registry : Name) : MetaM Unit := do
     catch _ => pure none) | return
   let s ← instantiateMVars s
   if s.hasMVar || s.hasFVar then return
+  let s ← SearchCompiled.boxSymbols s
   let type ← inferType s
   let decl := Declaration.defnDecl
     { name := name, levelParams := [], type := type, value := s, hints := .abbrev,
@@ -267,6 +271,7 @@ def registeredSettler? (s : Expr) : MetaM (Option Name) := do
   let some (.defnInfo v) := (← getEnv).find? name | do
     trace[tamalean.settler] "no declaration {name}"
     return none
+  let s ← SearchCompiled.boxSymbols s
   if v.value == s then return some name
   if ← withNewMCtxDepth (withReducible (isDefEq v.value s)) then return some name
   trace[tamalean.settler] "{name} is{indentExpr v.value}\nnot the settling{indentExpr s}"

@@ -2740,9 +2740,10 @@ once (`Elab.async`) share it; an entry is written whole, and two goals may both 
 initialize settlerCache : IO.Ref (Std.HashMap Expr (SearchCompiled.LocalDeps × NonScalar)) ←
   IO.mkRef {}
 
-/-- **The settling `s`, a closed term, evaluated**: the declaration the model's `record_registry`
-compiled for it (`registeredSettler?`), evaluated with no compilation; else compiled once per
-process while the declarations it reaches are unchanged (`settlerCache`). -/
+/-- **The settling `s`, a closed term, evaluated** over the copy of the signature the search runs
+over (`SearchCompiled.boxSymbols`): the declaration the model's `record_registry` compiled for it
+(`registeredSettler?`), evaluated with no compilation; else compiled once per process while the
+declarations it reaches are unchanged (`settlerCache`). -/
 private unsafe def evalSettlerImpl (s : Expr) : MetaM NonScalar := do
   if let some n ← registeredSettler? s then
     -- its code, from the model's module (or this file), which the interpreter runs as it runs the
@@ -2763,7 +2764,8 @@ private unsafe def evalSettlerImpl (s : Expr) : MetaM NonScalar := do
     trace[tamalean.settler] "the settling compiled earlier in this process is out of date: \
       a declaration it reaches has changed"
   trace[tamalean.settler] "the settling compiled now"
-  let v ← evalExpr NonScalar (← inferType s) s
+  let sb ← SearchCompiled.boxSymbols s
+  let v ← evalExpr NonScalar (← inferType sb) sb
   settlerCache.modify (·.insert s (SearchCompiled.localDeps env s, v))
   return v
 

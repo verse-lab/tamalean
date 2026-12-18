@@ -5,6 +5,7 @@ public import Lean.Meta.WHNF
 public import Lean.Meta.InferType
 public import Lean.Compiler.IR.CompilerM
 import Lean.Compiler.Options
+import Lean.Compiler.NoncomputableAttr
 public import Lean.Compiler.ImplementedByAttr
 public import Tamalean.Engine.Syntax.EnumDecEq
 
@@ -432,6 +433,14 @@ initialize walkMemo : IO.Ref (Std.HashMap (Lean.Expr × Option Name × Bool) Wal
 the rest of the process. -/
 initialize mayHoldMemo : IO.Ref (Std.HashMap Lean.Expr Bool) ← IO.mkRef {}
 
+/-- Of the answers `cache` of `mayHoldFunctions`, keep those for types of imported constants only
+(`onlyImported`) that the memo read before (`old`) lacks. -/
+def keepMayHold (old cache : Std.HashMap Lean.Expr Bool) : MetaM Unit := do
+  let env ← getEnv
+  let new := cache.fold (init := #[]) fun acc ty b =>
+    if old.contains ty || !onlyImported env ty then acc else acc.push (ty, b)
+  unless new.isEmpty do mayHoldMemo.modify fun m => new.foldl (fun m (ty, b) => m.insert ty b) m
+
 /-- What the walk found below the closed value `key.1`, remembered, if the declarations it reaches
 are still what they were. -/
 def walkMemoFind? (key : Lean.Expr × Option Name × Bool) : WalkM (Option (Array Found)) := do
@@ -564,11 +573,7 @@ def interpretedSearch (e : Lean.Expr) : MetaM (Array Found) := do
   let e ← instantiateMVars e
   let old ← mayHoldMemo.get
   let (((), st), cache) ← ((e.getAppArgs.forM fun a => walkValue a none).run {}).run old
-  -- the answers for types of imported constants only are kept (`onlyImported`)
-  let env ← getEnv
-  let new := cache.fold (init := #[]) fun acc ty b =>
-    if old.contains ty || !onlyImported env ty then acc else acc.push (ty, b)
-  unless new.isEmpty do mayHoldMemo.modify fun m => new.foldl (fun m (ty, b) => m.insert ty b) m
+  keepMayHold old cache
   st.found.mapM fun f => do
     let some d := f.decl | return f
     let some ci := (← getEnv).find? d | return f
@@ -660,11 +665,12 @@ def enumSignature (c : Name) : MetaM Bool := do
     mkApp (mkConst ``Tamalean.Spec.GProtocolSignature.FactSym) (mkConst c)].allM enumOrEmpty
 
 /-- The value of `c` if the search rebuilds it over the copy: a definition of a file that is not
-precompiled, of a structure that may hold functions (`holds` caches `mayHoldFunctions`). -/
+precompiled, of a structure that may hold functions (`holds` caches `mayHoldFunctions`).  Not a
+`noncomputable` one: the copy compiles only what the term does. -/
 def rebuiltValue? (holds : IO.Ref (Std.HashMap Lean.Expr Bool)) (c : Name) (ls : List Level) :
     MetaM (Option Lean.Expr) := do
   let env ← getEnv
-  if isNative env c then return none
+  if isNative env c || isNoncomputable env c then return none
   let some (.defnInfo v) := env.find? c | return none
   let .const S _ := (← whnf v.type).getAppFn | return none
   unless isStructure env S do return none
@@ -684,7 +690,8 @@ partial def boxSymbols (e : Lean.Expr) : MetaM Lean.Expr := do
     return b
   unless ← e.getUsedConstants.anyM isSig do return e
   let values ← IO.mkRef ({} : Std.HashMap Lean.Expr Lean.Expr)
-  let holds ← IO.mkRef ({} : Std.HashMap Lean.Expr Bool)
+  let old ← mayHoldMemo.get
+  let holds ← IO.mkRef old
   let rec go (e : Lean.Expr) : MetaM Lean.Expr :=
     Core.transform e (pre := fun
       | sub@(.const c ls) => do
@@ -699,6 +706,8 @@ partial def boxSymbols (e : Lean.Expr) : MetaM Lean.Expr := do
           values.modify (·.insert sub r)
           return .done r
       | _ => return .continue)
-  go e
+  let r ← go e
+  keepMayHold old (← holds.get)
+  return r
 
 end Tamalean.Engine.SearchCompiled
