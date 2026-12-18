@@ -25,7 +25,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Examples.UserTheory
 
-open Tamalean.Metatheory Tamalean.Engine Patched
+open Tamalean.Metatheory Tamalean.Engine CombKey
 
 /-- **`lemma same_key: exists-trace`**: both parties end with the key, `comb(~na, ~nb)` and
 `comb(~nb, ~na)`, one term modulo the theory. -/

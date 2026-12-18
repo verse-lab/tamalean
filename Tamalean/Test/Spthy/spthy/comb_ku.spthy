@@ -1,0 +1,17 @@
+/* `comb` as a free function, which `with_theories` makes associative and commutative
+   (`Tamalean/Test/Frontend/WithTheories.lean`).  The rule's action has `comb(~a, ~b)` and its
+   output `comb(~b, ~a)`: the attacker deduces the first only modulo commutativity. */
+theory CombKU
+begin
+
+functions: comb/2
+
+rule Publish:
+  [ Fr(~a), Fr(~b) ]
+--[ Pub(comb(~a, ~b)) ]->
+  [ Out(comb(~b, ~a)) ]
+
+lemma seen: exists-trace
+  "Ex t #i #j. Pub(t) @ #i & KU(t) @ #j"
+
+end
