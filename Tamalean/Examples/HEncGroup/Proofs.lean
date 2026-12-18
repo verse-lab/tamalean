@@ -18,7 +18,7 @@ on `hdec`'s table of variants, and reaches `hadd(c2, henc(~v, hpk(~s))) = hzero`
 the carrier records no group at `hadd`, whose sum merges the ciphertexts under one key, so the
 search never makes `c2` the inverse ballot.
 
-`tally_integrity` needs no step by hand, as over the monoid.  `vote_secrecy` is not proved here.
+`tally_integrity` needs no step by hand, as over the monoid.
 -/
 
 @[expose] public section
