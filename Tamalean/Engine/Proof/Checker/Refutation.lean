@@ -177,10 +177,14 @@ inductive Reduction (Sig : GProtocolSignature) where
   `Fr nPat` coincide (`chainConsumersCollide`), read off two premises of nodes taken from the
   state that are instances of the chain top agreeing below `off` — *adds* their `eqIdx`. -/
   | consumerCollide (nPat : Sig.GTermPattern) (chain : List (GFactPattern Sig)) (off : Nat)
-  /-- Split the equation `l = r` of the context, whose metavariables all denote fresh names,
-  on the ways to identify them: one case per identification under which the two sides are
-  equal modulo the theory (none: the equation is contradictory).  Each case adds the
-  identifying equations and the distinctness of the classes (`fittingAssignments_sound`). -/
+  /-- Split the equation `l = r` of the context on its solutions modulo the theory.  Where its
+  metavariables all denote fresh names, on the ways to identify them: one case per identification
+  under which the two sides are equal modulo the theory (none: the equation is contradictory),
+  each adding the identifying equations and the distinctness of the classes
+  (`fittingAssignments_sound`).  Otherwise, where one side is an application of a union the carrier
+  records (`GTheory.unions`) and the other's parts at it are one element each, on the ways to
+  distribute those over the parts of the first, each adding the equations of the parts with their
+  shares (`unionSplit_complete`). -/
   | splitAtoms (l r : Sig.GTermPattern)
   /-- Instantiate the leading universals of the context formula `φ` (a seeded lemma, or any
   universal of the context) at the bindings `σ`/`ρ`, drop the disjuncts the context refutes,

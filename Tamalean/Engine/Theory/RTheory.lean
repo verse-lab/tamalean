@@ -127,6 +127,14 @@ structure RTheory (TSig : GTermSignature) where
   torsionFree_sound : ∀ G ∈ groups, torsionFree G = true → G.TorsionFree (norm top) := by
     intro _ _ h
     simp at h
+  /-- the unions: symbols the theory declares associative-commutative, of the theory, at which it
+  normalizes as the AC engine does (no rule of its own), as multiset union; the carrier's
+  (`GTheory.unions`) -/
+  unions : List TSig.FunSym := []
+  unions_sound : ∀ u ∈ unions, (ac.declFor u).isSome = true ∧ isOpaque u = false ∧
+      ∀ args : List (GTerm TSig), top u args = AC.acTop ac u args := by
+    intro _ h
+    cases h
 
 namespace RTheory
 

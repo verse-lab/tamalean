@@ -3,13 +3,15 @@ module
 public import Tamalean.Engine.Proof.Constraints.AtomPartition
 import Tamalean.Metatheory.Proof.Constraints.AtomDistinctSound
 import Tamalean.Metatheory.Proof.Constraints.OpenEqualitySound
+import Tamalean.Metatheory.Theory.ACNormalizeSpec
 public import Mathlib.Data.Finset.Basic
 
 /-!
 # Splitting an equation over nonces: the proofs
 
-That the enumeration of the ways to identify nonces is sound and complete.  The code they are about
-is in `AtomPartition.lean`.
+That the enumeration of the ways to identify nonces is sound and complete, and that the
+distributions of a union's elements cover every valuation (`unionSplit_complete`).  The code they
+are about is in `AtomPartition.lean`.
 -/
 
 public section
@@ -523,5 +525,269 @@ theorem fittingAssignments_sound (T : GTheory Sig) (tv : Sig.TermValuation)
     · intro a ha b hb hne hab
       exact hne (hA2 a ha b hb hab)
   · simp at h
+
+/-! ## Distributing a union -/
+
+section Distributions
+
+variable {α β : Type}
+
+theorem mem_sublistSplits_of_perm [DecidableEq β] (v : α → β) :
+    ∀ {l : List α} {P Q : List β}, (P ++ Q).Perm (l.map v) →
+      ∃ sr ∈ sublistSplits l, P.Perm (sr.1.map v) ∧ Q.Perm (sr.2.map v)
+  | [], P, Q, h => by
+      obtain ⟨rfl, rfl⟩ := List.append_eq_nil_iff.mp (List.perm_nil.mp h)
+      exact ⟨([], []), by simp [sublistSplits], .refl _, .refl _⟩
+  | a :: l, P, Q, h => by
+      have hmem : v a ∈ P ++ Q := h.symm.subset (by simp)
+      rcases List.mem_append.mp hmem with hP | hQ
+      · have hP' := List.perm_cons_erase hP
+        have h' : (P.erase (v a) ++ Q).Perm (l.map v) :=
+          (((hP'.append_right Q).symm.trans h)).cons_inv
+        obtain ⟨sr, hsr, h₁, h₂⟩ := mem_sublistSplits_of_perm v h'
+        exact ⟨(a :: sr.1, sr.2), List.mem_flatMap.mpr ⟨sr, hsr, by simp⟩,
+          hP'.trans (h₁.cons _), h₂⟩
+      · have hQ' := List.perm_cons_erase hQ
+        have h' : (P ++ Q.erase (v a)).Perm (l.map v) :=
+          ((List.perm_middle.symm.trans (hQ'.append_left P).symm).trans h).cons_inv
+        obtain ⟨sr, hsr, h₁, h₂⟩ := mem_sublistSplits_of_perm v h'
+        exact ⟨(sr.1, a :: sr.2), List.mem_flatMap.mpr ⟨sr, hsr, by simp⟩,
+          h₁, hQ'.trans (h₂.cons _)⟩
+
+theorem mem_of_mem_sublistSplits : ∀ {l : List α} {sr : List α × List α},
+    sr ∈ sublistSplits l → (∀ x ∈ sr.1, x ∈ l) ∧ ∀ x ∈ sr.2, x ∈ l
+  | [], sr, h => by simp [sublistSplits] at h; subst h; simp
+  | a :: l, sr, h => by
+      obtain ⟨sr', hsr', h⟩ := List.mem_flatMap.mp h
+      have ih := mem_of_mem_sublistSplits hsr'
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+      rcases h with rfl | rfl
+      · exact ⟨by simpa using fun x hx => .inr (ih.1 x hx),
+          fun x hx => .tail _ (ih.2 x hx)⟩
+      · exact ⟨fun x hx => .tail _ (ih.1 x hx),
+          by simpa using fun x hx => .inr (ih.2 x hx)⟩
+
+/-- **The distribution a valuation induces is enumerated**: lists of elements, none empty, that
+together are the values of `l` are the values of the parts of one distribution of `l`. -/
+theorem mem_distributions_of_perm [DecidableEq β] (v : α → β) :
+    ∀ {L : List (List β)} {l : List α}, (∀ B ∈ L, B ≠ []) → L.flatten.Perm (l.map v) →
+      ∃ d ∈ distributions L.length l, List.Forall₂ (fun B s => B.Perm (s.map v)) L d
+  | [], l, _, h => by
+      have : l = [] := List.map_eq_nil_iff.mp (List.perm_nil.mp h.symm)
+      subst this
+      exact ⟨[], by simp [distributions], .nil⟩
+  | B :: L, l, hne, h => by
+      obtain ⟨sr, hsr, h₁, h₂⟩ := mem_sublistSplits_of_perm v (P := B) (Q := L.flatten)
+        (by simpa using h)
+      obtain ⟨d, hd, hF⟩ := mem_distributions_of_perm v
+        (fun B' h' => hne B' (List.mem_cons_of_mem _ h')) h₂
+      have hs : sr.1 ≠ [] := by
+        rintro hs
+        rw [hs] at h₁
+        exact hne B List.mem_cons_self (List.perm_nil.mp h₁)
+      refine ⟨sr.1 :: d, List.mem_flatMap.mpr ⟨sr, hsr, ?_⟩, .cons h₁ hF⟩
+      simp [hs, List.isEmpty_iff, hd]
+
+theorem mem_of_mem_distributions : ∀ {n : Nat} {l : List α} {d : List (List α)},
+    d ∈ distributions n l → ∀ s ∈ d, ∀ x ∈ s, x ∈ l
+  | 0, l, d, h => by
+      simp only [distributions] at h
+      split at h
+      · simp at h; subst h; simp
+      · simp at h
+  | n + 1, l, d, h => by
+      obtain ⟨sr, hsr, h⟩ := List.mem_flatMap.mp h
+      split at h
+      · simp at h
+      · obtain ⟨d', hd', rfl⟩ := List.mem_map.mp h
+        have hl := mem_of_mem_sublistSplits hsr
+        intro s hs x hx
+        rcases List.mem_cons.mp hs with rfl | hs
+        · exact hl.1 x hx
+        · exact hl.2 x (mem_of_mem_distributions hd' s hs x hx)
+
+theorem ne_nil_of_mem_distributions : ∀ {n : Nat} {l : List α} {d : List (List α)},
+    d ∈ distributions n l → ∀ s ∈ d, s ≠ []
+  | 0, l, d, h => by
+      simp only [distributions] at h
+      split at h
+      · simp at h; subst h; simp
+      · simp at h
+  | n + 1, l, d, h => by
+      obtain ⟨sr, -, h⟩ := List.mem_flatMap.mp h
+      split at h
+      · simp at h
+      · rename_i hs
+        obtain ⟨d', hd', rfl⟩ := List.mem_map.mp h
+        intro s hs'
+        rcases List.mem_cons.mp hs' with rfl | hs'
+        · simpa [List.isEmpty_iff] using hs
+        · exact ne_nil_of_mem_distributions hd' s hs'
+
+theorem Forall₂.mem_zip {γ : Type} {R : α → γ → Prop} :
+    ∀ {as : List α} {cs : List γ}, List.Forall₂ R as cs → ∀ p ∈ as.zip cs, R p.1 p.2
+  | _, _, .nil => by simp
+  | _, _, .cons h hs => by
+      intro p hp
+      rcases List.mem_cons.mp hp with rfl | hp
+      · exact h
+      · exact Forall₂.mem_zip hs p hp
+
+end Distributions
+
+section Unions
+
+variable (T : GTheory Sig) {u : Sig.FunSym} (tv : Sig.TermValuation)
+
+theorem bag_ne_nil (t : Sig.GTerm) : AC.bag u t ≠ [] := by simp [AC.bag]
+
+/-- **The elements of a pattern's value are those of its parts' values.** -/
+theorem bag_unionParts (hu : AC.UnionLaw T.normTerm u) : ∀ p : Sig.GTermPattern,
+    (AC.bag u (T.normTerm (p.eval tv))).Perm
+      ((unionParts u p).flatMap fun q => AC.bag u (T.normTerm (q.eval tv)))
+  | .func f [a, b] => by
+      by_cases hf : f = u
+      · simp only [unionParts, hf, ↓reduceIte, List.flatMap_append, GTermPattern.eval_func,
+          List.map_cons, List.map_nil]
+        exact (hu.bag_perm _ _).trans ((bag_unionParts hu a).append (bag_unionParts hu b))
+      · simp [unionParts, hf]
+  | .metaVar _ | .fresh _ | .const _ | .func _ [] | .func _ [_] | .func _ (_ :: _ :: _ :: _) => by
+      simp [unionParts]
+
+/-- **The elements of a union of patterns' value are those of the patterns' values.** -/
+theorem bag_unionOf (hu : AC.UnionLaw T.normTerm u) :
+    ∀ {s : List Sig.GTermPattern}, s ≠ [] →
+      (AC.bag u (T.normTerm ((unionOf u s).eval tv))).Perm
+        (s.flatMap fun q => AC.bag u (T.normTerm (q.eval tv)))
+  | [], h => absurd rfl h
+  | [p], _ => by simp [unionOf]
+  | p :: q :: ps, _ => by
+      rw [show unionOf u (p :: q :: ps) = .func u [p, unionOf u (q :: ps)] from rfl,
+        GTermPattern.eval_func, List.flatMap_cons]
+      exact (hu.bag_perm _ _).trans ((List.Perm.refl _).append (bag_unionOf hu (by simp)))
+
+variable {T tv}
+
+/-- **A part that is one element is its value's one element.** -/
+theorem bag_of_unionAtom {fresh : List TermMetaId}
+    (hfresh : ∀ m ∈ fresh, ∃ k, T.normTerm (tv m) = .fresh k) {p : Sig.GTermPattern}
+    (h : unionAtom T fresh u p = true) :
+    AC.bag u (T.normTerm (p.eval tv)) = [T.normTerm (p.eval tv)] := by
+  apply AC.bag_of_not_app
+  rintro ⟨a, b, hab⟩
+  cases p with
+  | metaVar m =>
+      obtain ⟨k, hk⟩ := hfresh m (by simpa [unionAtom] using h)
+      simp [hk] at hab
+  | fresh n => simp [T.atomsFixed.1 n] at hab
+  | const c => simp [T.atomsFixed.2 c] at hab
+  | func f args =>
+      simp only [unionAtom, Bool.and_eq_true, bne_iff_ne, ne_eq] at h
+      rw [GTermPattern.eval_func, T.argwise_sound f h.2] at hab
+      injection hab with hf
+      exact h.1 hf
+
+theorem flatMap_bag_of_unionAtom {fresh : List TermMetaId}
+    (hfresh : ∀ m ∈ fresh, ∃ k, T.normTerm (tv m) = .fresh k) :
+    ∀ {s : List Sig.GTermPattern}, (∀ q ∈ s, unionAtom T fresh u q = true) →
+      (s.flatMap fun q => AC.bag u (T.normTerm (q.eval tv))) = s.map fun q => T.normTerm (q.eval tv)
+  | [], _ => rfl
+  | q :: s, h => by
+      rw [List.flatMap_cons, List.map_cons, bag_of_unionAtom hfresh (h q List.mem_cons_self),
+        flatMap_bag_of_unionAtom hfresh (fun q' hq' => h q' (List.mem_cons_of_mem _ hq'))]
+      rfl
+
+/-- **The distributions cover every valuation**: where `l = r` holds at a union `u`, the parts of
+`r` one element each, the equations of one case of `unionCases` hold. -/
+theorem unionCases_complete (hu : AC.UnionLaw T.normTerm u) {fresh : List TermMetaId}
+    (hfresh : ∀ m ∈ fresh, ∃ k, T.normTerm (tv m) = .fresh k) {l r : Sig.GTermPattern}
+    (hr : (unionParts u r).all (unionAtom T fresh u) = true)
+    (heq : T.normTerm (l.eval tv) = T.normTerm (r.eval tv)) :
+    ∃ E ∈ unionCases T fresh u l r, ∀ e ∈ E, T.normTerm (e.1.eval tv) = T.normTerm (e.2.eval tv) := by
+  set nv : Sig.GTermPattern → Sig.GTerm := fun q => T.normTerm (q.eval tv) with hnv
+  set ls := unionParts u l
+  set rs := unionParts u r
+  have hatoms : ∀ q ∈ rs, unionAtom T fresh u q = true := List.all_eq_true.mp hr
+  have hperm : ((ls.map fun q => AC.bag u (nv q)).flatten).Perm (rs.map nv) := by
+    have hl := bag_unionParts T tv hu l
+    have hr' := bag_unionParts T tv hu r
+    rw [flatMap_bag_of_unionAtom hfresh hatoms] at hr'
+    rw [← List.flatMap_def]
+    exact hl.symm.trans (heq ▸ hr')
+  obtain ⟨d, hd, hF⟩ := mem_distributions_of_perm nv
+    (by simpa using fun q _ => bag_ne_nil (u := u) (nv q)) hperm
+  rw [List.length_map] at hd
+  have hF' : List.Forall₂ (fun o s => (AC.bag u (nv o)).Perm (s.map nv)) ls d :=
+    List.forall₂_map_left_iff.mp hF
+  have hzip := Forall₂.mem_zip hF'
+  have hsub : ∀ pd ∈ ls.zip d, ∀ q ∈ pd.2, unionAtom T fresh u q = true :=
+    fun pd hpd q hq => hatoms q (mem_of_mem_distributions hd pd.2 (List.of_mem_zip hpd).2 q hq)
+  refine ⟨(ls.zip d).map fun pd => (pd.1, unionOf u pd.2), ?_, ?_⟩
+  · refine List.mem_eraseDups.mpr (List.mem_map.mpr ⟨d, List.mem_filter.mpr ⟨hd, ?_⟩, rfl⟩)
+    refine List.all_eq_true.mpr fun pd hpd => ?_
+    by_cases ha : unionAtom T fresh u pd.1 = true
+    · have := (hzip pd hpd).length_eq
+      rw [bag_of_unionAtom hfresh ha, List.length_map] at this
+      simp [ha, ← this]
+    · simp [ha]
+  · intro e he
+    obtain ⟨pd, hpd, rfl⟩ := List.mem_map.mp he
+    have hne : pd.2 ≠ [] := by
+      rintro h
+      have := (hzip pd hpd).length_eq
+      rw [h] at this
+      exact bag_ne_nil (u := u) (nv pd.1) (List.length_eq_zero_iff.mp this)
+    have hs := bag_unionOf T tv hu hne
+    rw [flatMap_bag_of_unionAtom hfresh (hsub pd hpd)] at hs
+    exact hu.eq_of_perm _ _ (T.normTerm_idempotent _) (T.normTerm_idempotent _)
+      ((hzip pd hpd).trans hs.symm)
+
+theorem unionSideAt?_spec {fresh : List TermMetaId} {l r l₀ r₀ : Sig.GTermPattern}
+    (h : unionSideAt? T fresh l r = some (u, l₀, r₀)) :
+    u ∈ T.unions ∧ (unionParts u r₀).all (unionAtom T fresh u) = true ∧
+      Sig.isDestructor u = false ∧ Sig.funArity u = 2 ∧ l₀ = l ∧ r₀ = r := by
+  unfold unionSideAt? at h
+  split at h
+  · split_ifs at h with hc
+    simp only [Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl, rfl⟩ := h
+    simp only [Bool.and_eq_true, List.contains_iff_mem, Bool.not_eq_true', beq_iff_eq] at hc
+    exact ⟨hc.1.1.1, hc.2, hc.1.1.2, hc.1.2, rfl, rfl⟩
+  · cases h
+
+/-- **What the split at a union reads**: `u` is a union of the carrier, no destructor and binary,
+the side distributed has parts that are one element each, and the two sides are those of the
+equation, in either order. -/
+theorem unionSide?_spec {fresh : List TermMetaId} {l r l₀ r₀ : Sig.GTermPattern}
+    (h : unionSide? T fresh l r = some (u, l₀, r₀)) :
+    u ∈ T.unions ∧ (unionParts u r₀).all (unionAtom T fresh u) = true ∧
+      Sig.isDestructor u = false ∧ Sig.funArity u = 2 ∧
+      (l₀ = l ∧ r₀ = r ∨ l₀ = r ∧ r₀ = l) := by
+  unfold unionSide? at h
+  cases ha : unionSideAt? T fresh l r with
+  | some x =>
+      rw [ha] at h
+      cases h
+      obtain ⟨hu, hat, hd, hn, rfl, rfl⟩ := unionSideAt?_spec ha
+      exact ⟨hu, hat, hd, hn, .inl ⟨rfl, rfl⟩⟩
+  | none =>
+      rw [ha] at h
+      obtain ⟨hu, hat, hd, hn, rfl, rfl⟩ := unionSideAt?_spec h
+      exact ⟨hu, hat, hd, hn, .inr ⟨rfl, rfl⟩⟩
+
+/-- **The split at a union covers every valuation** (`unionSplit`): where `l = r` holds, the
+equations of one of its cases hold. -/
+theorem unionSplit_complete {fresh : List TermMetaId}
+    (hfresh : ∀ m ∈ fresh, ∃ k, T.normTerm (tv m) = .fresh k) {l r : Sig.GTermPattern}
+    (heq : T.normTerm (l.eval tv) = T.normTerm (r.eval tv))
+    {Es : List (List (Sig.GTermPattern × Sig.GTermPattern))}
+    (h : unionSplit T fresh l r = some Es) :
+    ∃ E ∈ Es, ∀ e ∈ E, T.normTerm (e.1.eval tv) = T.normTerm (e.2.eval tv) := by
+  obtain ⟨⟨u, l₀, r₀⟩, hside, rfl⟩ := Option.map_eq_some_iff.mp h
+  obtain ⟨hu, hat, -, -, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩ := unionSide?_spec hside
+  · exact unionCases_complete (T.unions_sound u hu) hfresh hat heq
+  · exact unionCases_complete (T.unions_sound u hu) hfresh hat heq.symm
+
+end Unions
 
 end Tamalean.Metatheory.Refutation.Checker

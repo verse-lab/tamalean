@@ -212,26 +212,41 @@ theorem splitAtoms_decomposition {l r : Sig.GTermPattern}
     ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkSplitAtomsReduction at h
   split at h
-  · obtain ⟨As, -, rfl⟩ := Option.map_eq_some_iff.mp h
-    intro c hc
-    obtain ⟨A, -, rfl⟩ := List.mem_map.mp hc
-    unfold assignmentBranch
-    refine Decomposed.single
-      [.eqs true ((A.filter fun p => decide (p.1 ≠ p.2)).map
-          fun p => (.metaVar p.1, .metaVar p.2)),
-        .eqs false ((repsOf A).flatMap fun a =>
-          ((repsOf A).filter fun b => decide (a.val < b.val)).map
-            fun b => (.metaVar a, .metaVar b))] ?_ ?_ _ List.mem_cons_self
-    · simp [Piece.denote, Function.comp_def, List.map_flatMap, Constraint.eqTerm]
-    · simp only [List.mem_cons, List.not_mem_nil, or_false]
-      rintro p (rfl | rfl)
-      · refine .names fun e he => ?_
-        obtain ⟨⟨x, y⟩, -, rfl⟩ := List.mem_map.mp he
-        exact ⟨⟨x, rfl⟩, y, rfl⟩
-      · refine .names fun e he => ?_
-        obtain ⟨x, -, he⟩ := List.mem_flatMap.mp he
-        obtain ⟨y, -, rfl⟩ := List.mem_map.mp he
-        exact ⟨⟨x, rfl⟩, y, rfl⟩
+  · rename_i hmem
+    dsimp only at h
+    split at h
+    · rename_i As _
+      simp only [Option.some.injEq] at h
+      subst h
+      intro c hc
+      obtain ⟨A, -, rfl⟩ := List.mem_map.mp hc
+      unfold assignmentBranch
+      refine Decomposed.single
+        [.eqs true ((A.filter fun p => decide (p.1 ≠ p.2)).map
+            fun p => (.metaVar p.1, .metaVar p.2)),
+          .eqs false ((repsOf A).flatMap fun a =>
+            ((repsOf A).filter fun b => decide (a.val < b.val)).map
+              fun b => (.metaVar a, .metaVar b))] ?_ ?_ _ List.mem_cons_self
+      · simp [Piece.denote, Function.comp_def, List.map_flatMap, Constraint.eqTerm]
+      · simp only [List.mem_cons, List.not_mem_nil, or_false]
+        rintro p (rfl | rfl)
+        · refine .names fun e he => ?_
+          obtain ⟨⟨x, y⟩, -, rfl⟩ := List.mem_map.mp he
+          exact ⟨⟨x, rfl⟩, y, rfl⟩
+        · refine .names fun e he => ?_
+          obtain ⟨x, -, he⟩ := List.mem_flatMap.mp he
+          obtain ⟨y, -, rfl⟩ := List.mem_map.mp he
+          exact ⟨⟨x, rfl⟩, y, rfl⟩
+    · obtain ⟨Es, hEs, rfl⟩ := Option.map_eq_some_iff.mp h
+      simp only [List.any_eq_true, decide_eq_true_eq] at hmem
+      obtain ⟨_, hp, rfl⟩ := hmem
+      intro c hc
+      obtain ⟨E, hE, rfl⟩ := List.mem_map.mp hc
+      refine Decomposed.single [.eqs true E] ?_ ?_ _ List.mem_cons_self
+      · simp [Piece.denote, Constraint.eqTerm]
+      · simp only [List.mem_cons, List.not_mem_nil, or_false]
+        rintro p rfl
+        exact EqsFrom.union hp hEs hE
   · cases h
 
 /-- **The equations of two atoms identified are pairs of patterns**: the atoms' own equation,

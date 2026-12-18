@@ -798,8 +798,9 @@ theorem splitEq_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry
     simpa [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT, GTheory.TermEq] using hab
 
 /-- **`splitAtoms`, extending the valuation**: the valuation identifies the nonces of `l = r` in
-one of the fitting ways (`fittingAssignments_sound`); that case's equations and distinctness
-atoms hold under it. -/
+one of the fitting ways (`fittingAssignments_sound`), and that case's equations and distinctness
+atoms hold under it; or, at a union, it distributes the elements of one side over the parts of the
+other in one of the enumerated ways (`unionSplit_complete`), whose equations hold under it. -/
 theorem splitAtoms_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} {l r : Sig.GTermPattern} {cases : List (Supply × Ctx Sig)}
@@ -814,33 +815,37 @@ theorem splitAtoms_extends (registry : GRuleRegistry Sig) [RegistryCarrier regis
   have hdefs := ctxDefs_sound registry henv
   set defs := ctxDefs registry.theory ctx
   set n := defs.length + 1
-  cases hfa : fittingAssignments registry.theory defs n (negEqs ctx)
-      (freshMetasR defs n ctx.expand)
-      (resolveN defs n l) (resolveN defs n r) with
-  | none => rw [hfa] at hred; simp at hred
-  | some As =>
-      rw [hfa] at hred
-      simp only [Option.map_some, Option.some.injEq] at hred
-      subst hred
-      simp only [List.any_eq_true, decide_eq_true_eq] at hmem
-      obtain ⟨p, hp, rfl⟩ := hmem
-      have hpair := ctxEqPairs_sound registry henv _ hp
-      obtain ⟨A, hA, hApairs, hAreps⟩ := fittingAssignments_sound registry.theory tv hdefs n
-        (negEqs_sound registry henv) (freshMetasR_sound registry hview hdefs n)
-        (by rw [resolveN_sound registry.theory tv hdefs n,
-              resolveN_sound registry.theory tv hdefs n]
-            exact hpair) hfa
-      refine ⟨assignmentBranch registry.theory next ctx A, List.mem_map_of_mem hA,
-        .append hnext henv fun c hc => ?_⟩
-      simp only [List.mem_append, List.mem_map, List.mem_filter, List.mem_flatMap,
-        ] at hc
-      rcases hc with ⟨q, ⟨hq, -⟩, rfl⟩ | ⟨a, ha, b, ⟨hb, hlt⟩, rfl⟩
-      · simpa [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
-          GTheory.TermEq] using hApairs q hq
-      · have hne : a ≠ b := by
-          intro h; subst h; simp at hlt
-        have := hAreps a (mem_repsOf.mp ha) b (mem_repsOf.mp hb) hne
-        simpa [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT, GTheory.TermEq] using this
+  simp only [List.any_eq_true, decide_eq_true_eq] at hmem
+  obtain ⟨p, hp, rfl⟩ := hmem
+  have hpair := ctxEqPairs_sound registry henv _ hp
+  have hres : registry.theory.normTerm ((resolveN defs n l).eval tv) =
+      registry.theory.normTerm ((resolveN defs n r).eval tv) := by
+    rw [resolveN_sound registry.theory tv hdefs n, resolveN_sound registry.theory tv hdefs n]
+    exact hpair
+  have hfresh := freshMetasR_sound registry hview hdefs n
+  split at hred
+  · rename_i As hfa
+    simp only [Option.some.injEq] at hred
+    subst hred
+    obtain ⟨A, hA, hApairs, hAreps⟩ := fittingAssignments_sound registry.theory tv hdefs n
+      (negEqs_sound registry henv) hfresh hres hfa
+    refine ⟨assignmentBranch registry.theory next ctx A, List.mem_map_of_mem hA,
+      .append hnext henv fun c hc => ?_⟩
+    simp only [List.mem_append, List.mem_map, List.mem_filter, List.mem_flatMap,
+      ] at hc
+    rcases hc with ⟨q, ⟨hq, -⟩, rfl⟩ | ⟨a, ha, b, ⟨hb, hlt⟩, rfl⟩
+    · simpa [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
+        GTheory.TermEq] using hApairs q hq
+    · have hne : a ≠ b := by
+        intro h; subst h; simp at hlt
+      have := hAreps a (mem_repsOf.mp ha) b (mem_repsOf.mp hb) hne
+      simpa [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT, GTheory.TermEq] using this
+  · obtain ⟨Es, hEs, rfl⟩ := Option.map_eq_some_iff.mp hred
+    obtain ⟨E, hE, hEeq⟩ := unionSplit_complete hfresh hres hEs
+    refine ⟨_, List.mem_map_of_mem hE, .append hnext henv fun c hc => ?_⟩
+    obtain ⟨e, he, rfl⟩ := List.mem_map.mp hc
+    simpa [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
+      GTheory.TermEq] using hEeq e he
 
 /-- **`splitNotBefore`, extending the valuation**: two time points one of which is not before the
 other are one, or in the other order; not one where the context records nodes of different rules

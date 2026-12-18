@@ -1645,12 +1645,19 @@ theorem splitAtoms_plain {l r : Sig.GTermPattern}
     AddsPlain registry.theory ctx cases := by
   unfold checkSplitAtomsReduction at h
   split at h
-  · obtain ⟨As, -, rfl⟩ := Option.map_eq_some_iff.mp h
-    intro c hc
-    obtain ⟨A, -, rfl⟩ := List.mem_map.mp hc
-    refine ⟨_, rfl, ?_⟩
-    simp only [plainIn_append]
-    exact ⟨by simp, plainIn_flatMap fun _ _ => by simp⟩
+  · dsimp only at h
+    split at h
+    · simp only [Option.some.injEq] at h
+      subst h
+      intro c hc
+      obtain ⟨A, -, rfl⟩ := List.mem_map.mp hc
+      refine ⟨_, rfl, ?_⟩
+      simp only [plainIn_append]
+      exact ⟨by simp, plainIn_flatMap fun _ _ => by simp⟩
+    · obtain ⟨Es, -, rfl⟩ := Option.map_eq_some_iff.mp h
+      intro c hc
+      obtain ⟨E, -, rfl⟩ := List.mem_map.mp hc
+      exact ⟨_, rfl, by simp⟩
   · cases h
 
 theorem openExistsAction_plain {φ : NNFFormula Sig}

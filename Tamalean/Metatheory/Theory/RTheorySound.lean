@@ -76,6 +76,31 @@ theorem rNorm_atomsFixed (R : RTheory TSig) :
     (∀ n, R.rNorm (.fresh n) = .fresh n) ∧ ∀ c, R.rNorm (.const c) = .const c :=
   ⟨fun n => by simp [RTheory.rNorm], fun c => by simp [RTheory.rNorm]⟩
 
+/-- **A union of the theory is a union of its normalizer** (`AC.UnionLaw`): there the normalizer
+is the AC engine's, which merges the sorted elements of the arguments' normal forms, and a normal
+form is the comb over its sorted elements. -/
+theorem unionLaw (R : RTheory TSig) {u : TSig.FunSym} (hu : u ∈ R.unions) :
+    AC.UnionLaw R.rNorm u := by
+  obtain ⟨hdecl, -, htop⟩ := R.unions_sound u hu
+  obtain ⟨d, hd⟩ := Option.isSome_iff_exists.mp hdecl
+  have canon : ∀ t, AC.Canon R.ac (norm R.top t) := fun t =>
+    AC.canon_of_isNormalized R.ac (R.acNormal t)
+  refine ⟨fun x y => ?_, fun t t' hn hn' hp => ?_⟩
+  · show (AC.bag u (norm R.top (.func u [x, y]))).Perm
+      (AC.bag u (norm R.top x) ++ AC.bag u (norm R.top y))
+    rw [norm_func, htop]
+    simp only [List.map_cons, List.map_nil]
+    rw [AC.bag_acTop_ac R.ac hd (canon x) (canon y)]
+    simpa using Sorted.insertAll_perm (AC.bag u (norm R.top x) ++ AC.bag u (norm R.top y)) []
+  · have hc : AC.Canon R.ac t := by rw [← hn]; exact canon t
+    have hc' : AC.Canon R.ac t' := by rw [← hn']; exact canon t'
+    have hbag : AC.bag u t = AC.bag u t' :=
+      Sorted.sorted_eq_of_perm (AC.canon_bag_ac R.ac hd t hc).1 (AC.canon_bag_ac R.ac hd t' hc').1
+        hp
+    have h₁ : AC.comb u (AC.bag u t) = t := Spine.rebuild_spineOf u t
+    have h₂ : AC.comb u (AC.bag u t') = t' := Spine.rebuild_spineOf u t'
+    rw [← h₁, ← h₂, hbag]
+
 /-- **The degenerate instance**: pure AC, no rules.  Its normalizer is `AC.acNorm A`. -/
 def ofAC (A : AC.ACSpec TSig) : RTheory TSig where
   ac := A
@@ -90,6 +115,10 @@ def ofAC (A : AC.ACSpec TSig) : RTheory TSig where
   shapeSafe := constTrue
   gated := AC.acGatedShape A
   acInTheory d hd := by simp [AC.declFor_of_mem A hd]
+  unions := A.decls.map (·.head)
+  unions_sound u hu := by
+    obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hu
+    exact ⟨by simp [AC.declFor_of_mem A hd], by simp [AC.declFor_of_mem A hd], fun _ => rfl⟩
 
 theorem ofAC_rNorm (A : AC.ACSpec TSig) : (ofAC A).rNorm = AC.acNorm A := rfl
 
@@ -151,6 +180,8 @@ def ofRTheory (R : RTheory Sig.toGTermSignature) : GTheory Sig where
   torsionFree_sound := R.torsionFree_sound
   commutative := R.ac.decls.map (·.head)
   commutative_sound := fun _ hf => R.rNorm_comm hf
+  unions := R.unions
+  unions_sound := fun _ hu => R.unionLaw hu
 
 theorem ofRTheory_freshSafe (R : RTheory Sig.toGTermSignature) :
     (ofRTheory R).freshSafe = false := rfl
