@@ -12,6 +12,7 @@ public import Tamalean.Metatheory.Theories.DHModule.Deduction
 public import Tamalean.Metatheory.Theories.DHModule.Group
 public import Tamalean.Metatheory.Theories.DHModule.ClosureNeg
 public import Tamalean.Metatheory.Theories.DHModule.ClosureAdd
+public import Tamalean.Metatheory.Theories.DHModule.OrderFresh
 -- Privately: it brings Mathlib's `MvPolynomial` notation, and among it the token `~r`, which would
 -- break a fresh name `~r…` in the embedded Tamarin syntax of every model (see the module).
 import Tamalean.Metatheory.Theories.DHModule.ZMod
