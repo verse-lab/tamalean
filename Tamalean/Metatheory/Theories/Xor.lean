@@ -8,7 +8,6 @@ public import Tamalean.Metatheory.Theories.Xor.FreshSubterm
 public import Tamalean.Metatheory.Theories.Xor.Atoms
 public import Tamalean.Metatheory.Theories.Xor.Bag
 public import Tamalean.Metatheory.Theories.Xor.Exposure
-public import Tamalean.Metatheory.Theories.Xor.Swap
 public import Tamalean.Metatheory.Theories.Xor.Leaves
 public import Tamalean.Metatheory.Theories.Xor.Deduction
 public import Tamalean.Metatheory.Theories.Xor.DeductionClosure
