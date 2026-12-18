@@ -332,19 +332,10 @@ def acUnit? : SymbolNorm TSig → Option TSig.FunSym
 def unitEquation (f u : TSig.FunSym) : GTermPattern TSig × GTermPattern TSig :=
   (.func f [x, .func u []], x)
 
-/-- An abelian group's equations besides AC, Lankford's presentation (Tamarin's Diffie–Hellman
-rules 4 to 13), for the product `f`, the inverse `i` and the unit `u`. -/
+/-- An abelian group's axioms besides AC, for the product `f`, the inverse `i` and the unit `u`:
+`f(x, u) = x` and `f(x, i(x)) = u`. -/
 def groupEquations (f i u : TSig.FunSym) : Equations TSig :=
-  [ (.func i [.func i [x]], x),
-    (.func i [.func u []], .func u []),
-    (.func i [.func f [x, .func i [y]]], .func f [y, .func i [x]]),
-    (.func f [.func f [x, y], .func i [x]], y),
-    (.func f [x, .func i [x]], .func u []),
-    (.func f [x, .func u []], x),
-    (.func f [.func f [x, y], .func i [.func f [x, z]]], .func f [y, .func i [z]]),
-    (.func f [x, .func i [.func f [x, y]]], .func i [y]),
-    (.func f [.func f [x, .func i [y]], .func i [z]], .func f [x, .func i [.func f [y, z]]]),
-    (.func f [.func i [x], .func i [y]], .func i [.func f [x, y]]) ]
+  [unitEquation f u, (.func f [x, .func i [x]], .func u [])]
 
 /-- The equations besides AC that the symbol `f`'s entry stands for. -/
 def equations (f : TSig.FunSym) : SymbolNorm TSig → Equations TSig

@@ -356,7 +356,7 @@ theorem Laws.ofShapes (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ P.equ
     | .group i u, _ =>
         simp only [SymbolNorm.equations, SymbolNorm.groupEquations, List.mem_cons,
           List.not_mem_nil, or_false] at he
-        rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+        rcases he with rfl | rfl <;> rfl
     | .ac u m, hr =>
         simp only [SymbolNorm.equations, List.mem_cons] at he
         rcases he with rfl | he
@@ -396,8 +396,8 @@ theorem Laws.ofShapes (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ P.equ
           have hu := isOpaque_of_mem hr.2
           simp only [SymbolNorm.equations, SymbolNorm.groupEquations, List.mem_cons,
             List.not_mem_nil, or_false] at he
-          rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-            simp [patInTheory, patInTheoryList, hf, hi, hu]
+          rcases he with rfl | rfl <;>
+            simp [SymbolNorm.unitEquation, patInTheory, patInTheoryList, hf, hi, hu]
       | .ac u m, hr =>
           have hu := isOpaque_of_mem (hunit hk)
           simp only [SymbolNorm.equations, List.mem_cons] at he
@@ -430,7 +430,8 @@ theorem Laws.ofShapes (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ P.equ
     | .inverse _ _, _ => cases he
     | .group i u, hr =>
         exact agree_group (top_group (lookup_of_mem hk)) (top_inverse (lookup_of_mem hr.1))
-          (top_kept (lookup_of_mem hr.2) []) (topCanon_of_symbols hsym) he σ
+          (top_kept (lookup_of_mem hr.2) []) (topCanon_of_symbols hsym)
+          (groupEquations_sub_lankford he) σ
     | .ac u m, hr =>
         have hop := lookup_of_mem hk
         have hu := top_kept (lookup_of_mem (hunit hk)) []

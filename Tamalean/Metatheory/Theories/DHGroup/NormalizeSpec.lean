@@ -327,7 +327,7 @@ the group layer uses (rules 8, 4, 13, 5). -/
 theorem hasGroup : HasGroup (EquationalTheory.equations S) S.mult S.inv S.one :=
   PerSymbol.hasGroup_of_mem (List.subset_append_left _ _) fun _ he =>
     List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
-      (List.mem_cons_of_mem _ he)))
+      (List.mem_cons_of_mem _ (PerSymbol.groupEquations_sub_lankford he))))
 
 theorem eq_exp_one (x : GTerm TSig) :
     EquationalEq (EquationalTheory.equations S) (.func S.exp [x, .func S.one []]) x := by
