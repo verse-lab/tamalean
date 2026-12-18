@@ -4,7 +4,6 @@ public import Tamalean.Metatheory.Theory.JoinSound
 public import Tamalean.Metatheory.Theory.ACComposable
 public import Tamalean.Metatheory.Theories.Xor.Composable
 public import Tamalean.Metatheory.Theories.DHGroup.Composable
-public import Tamalean.Metatheory.Theories.Xor.Swap
 public import Tamalean.Metatheory.Theories.DHGroup.Swap
 public import Tamalean.Metatheory.Textbook.DestructorConstructions.SwapAtEach
 public import Tamalean.Metatheory.Theory.JoinLaws
@@ -252,8 +251,9 @@ theorem sdec_across : EquationalEq R3.equations
 
 /-! ## The swap's theory law of the three-builtin model, from each theory's law
 
-Each theory states its law once, in local form, next to the theory (`Xor.rtheory_swapAtEach`,
-`DHGroup.rtheory_swapAtEach`, `RTheory.ofAC_swapAtEach`).  The union carries it
+Each theory states its law once, in local form, next to the theory (`DHGroup.rtheory_swapAtEach`,
+`RTheory.ofAC_swapAtEach`), or has it as a composable theory (xor,
+`RTheory.Composable.swapAtEach`).  The union carries it
 (`Join.swapAtEach`), and so does the destructor layer (`RTheory.withDestructors_swap`,
 `RTheory.withDestructors_unionAt`).  Nothing below is proved per symbol. -/
 
@@ -264,7 +264,8 @@ theorem DXM_swapAtEach : DXM.SwapAtEach :=
   Join.swapAtEach D_XM_disjoint D_composable XM_composable
     (Tamalean.Metatheory.Theories.DHGroup.rtheory_swapAtEach dh)
     (Join.swapAtEach XM_disjoint X_composable M_composable
-      (Tamalean.Metatheory.Theories.Xor.rtheory_swapAtEach _ _) (RTheory.ofAC_swapAtEach _))
+      (Tamalean.Metatheory.Theories.Xor.rtheory_composable _ _).swapAtEach
+      (RTheory.ofAC_swapAtEach _))
 
 /-- **The swap's theory law at every symbol of the three builtins**, for the model's normalizer
 (the field `GTheory.SwapLaw.theory` at the carrier of `R3`, whose theory is `DXM`'s symbols). -/
@@ -346,7 +347,7 @@ example (xr zr mun : Sig.FunSym)
       (Join.join_composable hd (Tamalean.Metatheory.Theories.Xor.rtheory_composable xr zr)
         (AC.ofAC_composable _)) hD)).DestructorNormal D :=
   GTheory.destructorNormal_of_swapAtEach _ D _ hD hRd hDd
-    (Join.swapAtEach hd _ _ (Tamalean.Metatheory.Theories.Xor.rtheory_swapAtEach xr zr)
+    (Join.swapAtEach hd _ _ (Tamalean.Metatheory.Theories.Xor.rtheory_composable xr zr).swapAtEach
       (RTheory.ofAC_swapAtEach _))
 
 /-- The module of group elements with xor: the module's law in local form composes like the
@@ -358,7 +359,7 @@ example (S : Tamalean.Spec.Theories.DHModule.Symbols Sig.toGTermSignature)
     (RTheory.join _ _ hd (Tamalean.Metatheory.Theories.DHModule.rtheory_composable S)
       (Tamalean.Metatheory.Theories.Xor.rtheory_composable xr zr)).SwapAtEach :=
   Join.swapAtEach hd _ _ (Tamalean.Metatheory.Theories.DHModule.rtheory_swapAtEach S)
-    (Tamalean.Metatheory.Theories.Xor.rtheory_swapAtEach xr zr)
+    (Tamalean.Metatheory.Theories.Xor.rtheory_composable xr zr).swapAtEach
 
 end Generic
 

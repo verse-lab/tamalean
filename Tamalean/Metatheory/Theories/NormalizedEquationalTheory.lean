@@ -78,15 +78,7 @@ theorem destructorNormal_addGround (S : Symbols Sig.toGTermSignature)
     (hshape : G.rules.all GRewriteRule.groundShapeB = true) :
     (GTheory.ofRTheory (RTheory.withDestructors (rtheory S) (D.addGround G h) hc hd)).DestructorNormal
       D :=
-  have hl := GTheory.swapLaw_addGround (rtheory S) D G h hc hd hDd hshape hRd
-    fun f hf β hβ args hargs => by
-      have hf' : (rtheory S).isOpaque f = false := by simpa using hf
-      have hβ' : ∀ g, (rtheory S).isOpaque g = false → ∀ args,
-          β (.func g args) = .func g (args.map β) := fun g hg => hβ g (by simp [hg])
-      rcases swapAtEach S f hf' with hs | hu
-      · exact RTheory.withDestructors_swap _ _ hc hd hs β hβ' args hargs
-      · exact (RTheory.withDestructors_unionAt _ _ hc hd hu).swap_theory (hβ' f hf') args hargs
-  ⟨hl.1, _, _, hl.2⟩
+  GTheory.destructorNormal_addGround_of_swapAtEach _ D G h hc hd hRd hDd hshape (swapAtEach S)
 
 end NormalizedEquationalTheory
 

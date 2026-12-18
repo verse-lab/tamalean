@@ -135,7 +135,7 @@ theorem hom_laws (hA : ACU.HasACU E h u') (he : homEq f g h ∈ E) :
     obtain ⟨a, ha, hva⟩ := (mem_layerAtoms_func_in hl).mp hv
     simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
     rcases ha with rfl | rfl
-    · rcases layerAtoms_mulN hu' hh hva with h' | h'
+    · rcases layerAtoms_mulN (layer_of_lookup hu') hh hva with h' | h'
       · exact Or.inl ((mem_layerAtoms_func_in hl).mpr ⟨m, by simp, h'⟩)
       · exact Or.inr ((mem_layerAtoms_func_in hl).mpr ⟨m', by simp, h'⟩)
     · exact Or.inl ((mem_layerAtoms_func_in hl).mpr ⟨_, by simp, hva⟩)
@@ -152,7 +152,7 @@ theorem hom_canon : ∀ a b c, Canon P.top a → Canon P.top b →
   refine canon_kept hg fun a ha' => ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at ha'
   rcases ha' with rfl | rfl
-  · exact canon_mulN hu' hh (canon_args ha _ (by simp)) (canon_args hb _ (by simp))
+  · exact canon_mulN (top_kept hu' []) hh (canon_args ha _ (by simp)) (canon_args hb _ (by simp))
   · exact canon_args ha _ (by simp)
 
 end Hom
@@ -201,10 +201,9 @@ theorem denEq_double (hM : MergeLaws (Merge.cancel (TSig := TSig)) E f u inT)
   cases encAt Merge.cancel k L <;> rfl
 
 /-- **A term cancels with itself.** -/
-theorem sum_self {nm : NormConstructor TSig} (hop : ∀ a b, nm f [a, b] = Merge.cancel.sum f u a b)
-    (hu : nm u [] = .func u []) (hM : MergeLaws (Merge.cancel (TSig := TSig)) E f u inT)
-    {a : GTerm TSig} (ha : Canon nm a) : Merge.cancel.sum f u a a = .func u [] := by
-  have := sum_eq (b := a) (d := .func u []) hop hM cancel_canon ha (canon_unit hu)
+theorem sum_self (hM : MergeLaws (Merge.cancel (TSig := TSig)) E f u inT) (a : GTerm TSig) :
+    Merge.cancel.sum f u a a = .func u [] := by
+  have := sum_eq hM (a := a) (b := a) (c := .func u []) (d := .func u [])
     (by rw [ACU.xflat_unit]; exact denEq_double hM _)
   rw [this, Merge.sum, ACU.xflat_unit]
   rfl
@@ -298,15 +297,15 @@ variable {f u : TSig.FunSym}
 
 /-- The unit law, on normal values. -/
 theorem agree_unit {m : Option (MergeForm TSig)} (hop : P.lookup f = some (.ac u m))
-    (hu : P.lookup u = some .kept) (hM : MergeLaws (acMerge P u m) E f u (layer P))
+    (hu : P.top u [] = .func u []) (hM : MergeLaws (acMerge P u m) E f u (layer P))
     (hcanon : ∀ g g' h, Canon P.top g → Canon P.top g' → Mergeable (acMerge P u m) g g' →
       (acMerge P u m).combine g g' = some h → Canon P.top h)
     (σ : TermValuation TSig) (hσ : ∀ x, Canon P.top (σ x)) :
     norm P.top ((SymbolNorm.unitEquation f u).1.eval σ) =
       norm P.top ((SymbolNorm.unitEquation f u).2.eval σ) := by
   simp only [SymbolNorm.unitEquation, GTermPattern.eval_func, GTermPattern.eval_metaVar,
-    List.map_cons, List.map_nil, norm_func, canon_norm_eq (hσ _), top_kept hu]
-  exact ac_unit_right hop hu hM hcanon (hσ _)
+    List.map_cons, List.map_nil, norm_func, canon_norm_eq (hσ _), hu]
+  exact ac_unit_right hop hM hcanon (hσ _)
 
 /-- The homomorphic equation, on normal values: both sides are one `g`-atom. -/
 theorem agree_hom {g h u' : TSig.FunSym} (hop : P.lookup f = some (.ac u (some (.hom g h))))
@@ -319,19 +318,20 @@ theorem agree_hom {g h u' : TSig.FunSym} (hop : P.lookup f = some (.ac u (some (
     norm_func, canon_norm_eq (hσ _), top_kept hg, top_mulN hh]
   rw [top_ac hop]
   show (Merge.hom P.baseTop u g h).sum f u _ _ = _
-  rw [sum_pair (hat _ _) (hat _ _) (hom_mergeable.mpr ⟨_, _, _, rfl, rfl⟩), hom_combine hg hh]
+  rw [sum_pair (hat _ _) (hat _ _) (hom_mergeable.mpr ⟨_, _, _, rfl, rfl⟩), hom_combine hg hh,
+    DHMonoid.mulN_comm]
   rfl
 
 /-- Cancelling, on normal values: a term with itself is the unit. -/
 theorem agree_cancel (hop : P.lookup f = some (.ac u (some .cancel)))
-    (hu : P.lookup u = some .kept) (hM : MergeLaws (Merge.cancel (TSig := TSig)) E f u (layer P))
+    (hu : P.top u [] = .func u []) (hM : MergeLaws (Merge.cancel (TSig := TSig)) E f u (layer P))
     (σ : TermValuation TSig) (hσ : ∀ x, Canon P.top (σ x)) :
     norm P.top ((GTerm.func f [x, x] : GTermPattern TSig).eval σ) =
       norm P.top ((GTerm.func u [] : GTermPattern TSig).eval σ) := by
   simp only [GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons, List.map_nil,
-    norm_func, canon_norm_eq (hσ _), top_kept hu]
+    norm_func, canon_norm_eq (hσ _), hu]
   rw [top_ac hop]
-  exact sum_self (top_ac hop) (top_kept hu []) hM (hσ _)
+  exact sum_self hM _
 
 end Agree
 
@@ -348,6 +348,7 @@ def Recognized (f : TSig.FunSym) : SymbolNorm TSig → Prop
       (u, .kept) ∈ P.entries ∧ (g, .kept) ∈ P.entries ∧ ∃ u', (h, .ac u' none) ∈ P.entries
   | .ac u (some .cancel) => (u, .kept) ∈ P.entries
   | .ac _ (some (.rule _)) | .ac _ (some (.fn _)) => False
+  | .acOnly => True
   | .root (.rules rs) => SimpleRules P f rs
   | .root (.fn _) => False
 
@@ -361,6 +362,7 @@ theorem apply_base_congr {f : TSig.FunSym} {k : SymbolNorm TSig} (hr : Recognize
   | .kept, _ => rfl
   | .ac u none, _ => rcases args with _ | ⟨_, _ | ⟨_, _ | _⟩⟩ <;> rfl
   | .ac u (some .cancel), _ => rcases args with _ | ⟨_, _ | ⟨_, _ | _⟩⟩ <;> rfl
+  | .acOnly, _ => rfl
   | .ac u (some (.hom g h)), ⟨_, hg, u', hh⟩ =>
       rcases args with _ | ⟨_, _ | ⟨_, _ | _⟩⟩ <;>
         simp only [SymbolNorm.apply, MergeForm.toMerge, Merge.hom, hb _ _ hg, hb _ _ hh]
@@ -440,6 +442,7 @@ theorem Laws.ofShapes (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ P.equ
     have hr := hs _ _ hk
     match k, hr with
     | .kept, _ => cases he
+    | .acOnly, _ => cases he
     | .ac u m, hr =>
         simp only [SymbolNorm.equations, List.mem_cons] at he
         rcases he with rfl | he
@@ -457,8 +460,8 @@ theorem Laws.ofShapes (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ P.equ
   · -- the equations mention the theory's symbols only
     rcases List.mem_append.mp ((hE e).mp he) with hac' | ht
     · obtain ⟨d, hd, he⟩ := List.mem_flatMap.mp hac'
-      obtain ⟨u, m, hf⟩ := acDecl_entry hd
-      have ho := isOpaque_of_lookup hf
+      have ho : P.isOpaque d.head = false := by
+        obtain ⟨u, m, hf⟩ | hf := acDecl_entry hd <;> exact isOpaque_of_lookup hf
       simp only [AC.SpineDecl.equations, Spine.swapEq, List.cons_append, List.nil_append,
         List.mem_cons, List.not_mem_nil, or_false] at he
       rcases he with rfl | rfl <;> simp [patInTheory, patInTheoryList, ho]
@@ -467,6 +470,7 @@ theorem Laws.ofShapes (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ P.equ
       have hr := hs _ _ hk
       match k, hr with
       | .kept, _ => cases he
+      | .acOnly, _ => cases he
       | .ac u m, hr =>
           have hu := isOpaque_of_mem (hunit hk)
           simp only [SymbolNorm.equations, List.mem_cons] at he
@@ -486,8 +490,9 @@ theorem Laws.ofShapes (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ P.equ
     have hr := hs _ _ hk
     match k, hr with
     | .kept, _ => trivial
+    | .acOnly, _ => trivial
     | .ac u m, _ =>
-        exact ⟨lookup_of_mem (hunit hk), (hA hk).unit, (hac hk).1, (hac hk).2⟩
+        exact ⟨unit_of_kept (lookup_of_mem (hunit hk)), (hA hk).unit, (hac hk).1, (hac hk).2⟩
     | .root (.rules rs), hr =>
         exact rootLaws_of_simple hr fun e he => hEq _ _ hk e (by simpa [SymbolNorm.equations])
   · -- both sides of each equation have one normal form
@@ -495,11 +500,12 @@ theorem Laws.ofShapes (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ P.equ
     have hr := hs _ _ hk
     match k, hr with
     | .kept, _ => cases he
+    | .acOnly, _ => cases he
     | .ac u m, hr =>
         have hop := lookup_of_mem hk
         simp only [SymbolNorm.equations, List.mem_cons] at he
         rcases he with rfl | he
-        · exact agree_unit hop (lookup_of_mem (hunit hk)) (hac hk).1 (hac hk).2 σ hσ
+        · exact agree_unit hop (top_kept (lookup_of_mem (hunit hk)) []) (hac hk).1 (hac hk).2 σ hσ
         · match m, hr with
           | none, _ => cases he
           | some (.hom g h), ⟨_, hg, u', hh⟩ =>
@@ -507,7 +513,7 @@ theorem Laws.ofShapes (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ P.equ
               exact agree_hom hop (lookup_of_mem hg) (lookup_of_mem hh) σ hσ
           | some .cancel, _ =>
               simp [MergeForm.equation] at he; subst he
-              exact agree_cancel hop (lookup_of_mem (hunit hk)) (hac hk).1 σ hσ
+              exact agree_cancel hop (top_kept (lookup_of_mem (hunit hk)) []) (hac hk).1 σ hσ
     | .root (.rules rs), hr => exact agree_root (lookup_of_mem hk) hr he σ hσ
 
 /-- **The laws of a table of primitives**, written out: `Laws.ofShapes`, its two facts by `simp`
@@ -521,10 +527,11 @@ macro_rules
           simp only [$defs,*, EquationalTheory.equations, PerSymbol.equations, PerSymbol.acSpec,
             PerSymbol.acDecls, AC.ACSpec.equations, AC.SpineDecl.equations, Spine.swapEq,
             Tamalean.Spec.Theories.AC.equations, SymbolNorm.equations, SymbolNorm.unitEquation,
-            MergeForm.equation, SymbolNorm.acUnit?, List.filterMap_cons, List.filterMap_nil,
-            List.flatMap_cons, List.flatMap_nil, Option.map_some, Option.map_none, Option.bind_some,
+            MergeForm.equation, SymbolNorm.isAC, Bool.false_eq_true, reduceIte, List.filterMap_cons,
+            List.filterMap_nil, List.flatMap_cons, List.flatMap_nil, Option.map_some,
+            Option.map_none, Option.bind_some,
             Option.bind_none, Option.toList_some, Option.toList_none, List.mem_cons,
-            List.not_mem_nil, or_false, List.nil_append, List.append_nil, List.cons_append]
+            List.not_mem_nil, or_false, List.nil_append, List.append_nil, List.cons_append] <;>
           tauto)
         (by simp [$defs,*, Recognized, SimpleRules, SimpleRule, KeptPat, KeptPats]))
 

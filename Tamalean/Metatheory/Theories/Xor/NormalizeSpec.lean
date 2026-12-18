@@ -3,6 +3,7 @@ module
 public import Tamalean.Metatheory.Theories.ACU
 import Tamalean.Metatheory.Theory.RTheorySound
 public import Tamalean.Engine.Theory.RTheory
+public import Tamalean.Metatheory.Theories.Xor.PerSymbol
 import Tamalean.Metatheory.Theory.BagCountSound
 import Mathlib.Data.List.Dedup
 import Mathlib.Data.List.Nodup
@@ -15,28 +16,16 @@ open Tamalean.Spec
 /-!
 # xor, against the specification
 
-`xorTop_cert : NormalizerCert (xorEqs xr zr) (xorTop xr zr)` — and with it the three extra
-obligations of an `RTheory`: the weak freshness law (`xorTop_fresh_occurs`), AC-normal
-output (`xorTop_acNormal`), and sound clash gates (`xorGatedShape`).  `rtheory xr zr`
-packages them, with the group of xor (`xorGroup`: `⊕`, every element its own inverse, `zero`)
-and its law (`xorGroup_law`), by which the plan checker solves an equation between sums for a
-metavariable (`Reduction.solveFor`).
+xor's laws come from its table (`Xor.PerSymbol`): `rtheory xr zr` is the table's rewrite theory
+(`PerSymbol.rtheoryWith`) with the engine's normalizing constructor `xorTop`, gates and AC
+declaration, which are the table's.  It adds the group of xor (`xorGroup`: `⊕`, every element its
+own inverse, `zero`) and its law (`xorGroup_law`), by which the plan checker solves an equation
+between sums for a metavariable (`Reduction.solveFor`).
 
-* **`output_normal`** — the canonical terms (`Canon`: every node a fixed point of `xorTop`)
-  are exactly those whose `xr`-atom lists are sorted, duplicate-free, `zero`-free, and
-  made of canonical non-`xr` atoms (`canon_xflat`, `canon_encode`).
-* **`equations_agree`** — on canonical arguments `xorTop` is a function of the parity vector
-  of the combined atom list (`xorTop_congr`, via `Sorted.parity_eq`), and every xor
-  equation preserves parity vectors (`count_xflat_xorTop`).
-* **`stays_equal`** — `t ≈ encode (xflat t)` (flattening, by the AC steps of
-  `ACNormalizeSpec` §B′ lifted with `EquationalEq.mono`), `encode` is invariant under
-  permutation (`AC.eq_comb_perm`) and under deleting an equal pair
-  (`encode (x :: x :: l) ≈ encode l`, nilpotence and unit).
-
-The parts that do not mention nilpotence — the atom/`xflat`/`encode` algebra of §1, the
-AC-and-unit steps of §5, `encode_eq_fresh` and `canon_ac` of §7 — are xor's instance of
-the shared AC-with-unit layer `Tamalean.Metatheory.Theories.ACU` (also used by the DH monoid); the
-statements stay here in xor's vocabulary, the proofs are there.
+What stays here is the algebra the other xor files use: atoms (`xflat`, `encode`), the shape of
+`xorTop`, the canonical terms (`Canon`: sorted, duplicate-free, `zero`-free atom lists of canonical
+non-`xr` atoms), and the parity counts of a sum's atoms (`count_xflat_xorTop`).  The atom algebra
+is xor's instance of the shared AC-with-unit layer `Tamalean.Metatheory.Theories.ACU`.
 -/
 
 namespace Tamalean.Metatheory.Theories.Xor
@@ -293,29 +282,7 @@ theorem canon_norm (t : GTerm TSig) : Canon xr zr (norm (xorTop xr zr) t) := by
       obtain ⟨q, hq, rfl⟩ := List.mem_map.mp ha
       exact ih q hq
 
-theorem canon_of_isNormalized {t : GTerm TSig} (h : IsNormalized (xorTop xr zr) t) :
-    Canon xr zr t :=
-  h ▸ canon_norm t
-
-/-- A subterm of a canonical term is canonical. -/
-theorem canon_of_subterm {u t : GTerm TSig} (hsub : u.IsSubterm t) (ht : Canon xr zr t) :
-    Canon xr zr u := by
-  induction hsub with
-  | refl => exact ht
-  | func ha _ ih => exact ih (((canon_func _ _).mp ht).1 _ ha)
-
-/-- **The subterm law of xor**: a subterm of a normal form is a normal form. -/
-theorem xorTop_subtermNormal : SubtermNormal (norm (xorTop xr zr)) :=
-  fun _ _ ht hsub => canon_norm_eq _ (canon_of_subterm hsub (canon_of_isNormalized ht))
-
-/-- **`NormalizerCert.output_normal`**. -/
-theorem xorTop_output_normal :
-    ∀ f args, (∀ a ∈ args, IsNormalized (xorTop xr zr) a) →
-      IsNormalized (xorTop xr zr) (xorTop xr zr f args) := by
-  intro f args h
-  exact canon_norm_eq _ (canon_xorTop f args (fun a ha => canon_of_isNormalized (h a ha)))
-
-/-! ## §4  `NormalizerCert.equations_agree`: parity vectors -/
+/-! ## §4  Parity counts -/
 
 /-- On canonical arguments, the atom list of `xorTop`'s value has the parity counts of
 the two argument atom lists. -/
@@ -331,69 +298,7 @@ theorem count_xflat_xorTop {b e : GTerm TSig} (hb : Canon xr zr b) (he : Canon x
   rw [xorTop_xr, xflat_encode (fun u hu => ((canonAtoms_parity hmem).2.2 u hu).2),
     count_parity, List.count_append]
 
-/-- `xorTop` depends on its arguments only through the parity vector of their
-combined atom list. -/
-theorem xorTop_congr {b e b' e' : GTerm TSig}
-    (h : ∀ x, (List.count x (xflat xr zr b) + List.count x (xflat xr zr e)) % 2 =
-      (List.count x (xflat xr zr b') + List.count x (xflat xr zr e')) % 2) :
-    xorTop xr zr xr [b, e] = xorTop xr zr xr [b', e'] := by
-  rw [xorTop_xr, xorTop_xr, parity_eq (l₁ := xflat xr zr b ++ xflat xr zr e)]
-  intro x
-  rw [List.count_append, List.count_append]
-  exact h x
-
-private theorem acSpec₁_equations (f : TSig.FunSym) :
-    Theories.AC.equations f =
-      Spine.swapEq f ++
-        [((GTermPattern.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩] : GTermPattern TSig),
-          (GTermPattern.func f [.metaVar ⟨1⟩, .metaVar ⟨0⟩] : GTermPattern TSig))] := rfl
-
-/-- **`NormalizerCert.equations_agree`**. -/
-theorem xorTop_equations_agree :
-    ∀ lhs rhs, (lhs, rhs) ∈ xorEqs xr zr →
-      ∀ tv, norm (xorTop xr zr) (lhs.eval tv) = norm (xorTop xr zr) (rhs.eval tv) := by
-  intro lhs rhs hmem tv
-  have hc : ∀ i, Canon xr zr (norm (xorTop xr zr) (tv i)) := fun i => canon_norm _
-  rw [xorEqs, acSpec₁_equations, xorRules] at hmem
-  simp only [Spine.swapEq, List.cons_append, List.nil_append, List.mem_cons,
-    Prod.mk.injEq, List.not_mem_nil, or_false] at hmem
-  rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-  · -- the reordering equation
-    simp only [GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons,
-      List.map_nil, norm_func]
-    apply xorTop_congr
-    intro x
-    rw [count_xflat_xorTop (hc _) (hc _), count_xflat_xorTop (hc _) (hc _)]
-    omega
-  · -- commutativity
-    simp only [GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons,
-      List.map_nil, norm_func]
-    apply xorTop_congr
-    intro x
-    omega
-  · -- unit
-    simp only [GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons,
-      List.map_nil, norm_func]
-    have hz : xorTop xr zr zr [] = zeroT zr := rfl
-    rw [hz, xorTop_xr, xflat_zero, List.append_nil,
-      parity_of_sorted_nodup (canon_xflat _ (hc _)).1 (canon_xflat _ (hc _)).2.1,
-      encode_xflat _ (hc _)]
-  · -- nilpotence
-    simp only [GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons,
-      List.map_nil, norm_func]
-    have hz : xorTop xr zr zr [] = zeroT zr := rfl
-    rw [hz, xorTop_xr]
-    have hp : parity (xflat xr zr (norm (xorTop xr zr) (tv ⟨0⟩)) ++
-        xflat xr zr (norm (xorTop xr zr) (tv ⟨0⟩))) = parity [] := by
-      apply parity_eq
-      intro x
-      rw [List.count_append]
-      simp only [List.count_nil]
-      omega
-    rw [hp]
-    rfl
-
-/-! ## §5  `NormalizerCert.stays_equal`: the equational steps -/
+/-! ## §5  The equational steps of the group law -/
 
 section Steps
 
@@ -416,152 +321,22 @@ theorem eq_unit (a : GTerm TSig) : EquationalEq (xorEqs xr zr) (.func xr [a, zer
 theorem eq_unit_left (a : GTerm TSig) : EquationalEq (xorEqs xr zr) (.func xr [zeroT zr, a]) a :=
   ACU.eq_unit_left xorEqs_hasACU a
 
-theorem eq_nil (a : GTerm TSig) : EquationalEq (xorEqs xr zr) (.func xr [a, a]) (zeroT zr) := by
-  have h := EquationalEq.equation (E := xorEqs xr zr)
-    (lhs := (.func xr [.metaVar ⟨0⟩, .metaVar ⟨0⟩] : GTermPattern TSig))
-    (rhs := .func zr []) (by simp [xorEqs, xorRules]) (fun _ => a)
-  simpa [zeroT] using h
-
 private theorem congr2 {a a' b b' : GTerm TSig} (ha : EquationalEq (xorEqs xr zr) a a')
     (hb : EquationalEq (xorEqs xr zr) b b') : EquationalEq (xorEqs xr zr) (.func xr [a, b]) (.func xr [a', b']) :=
   ACU.congr2 xr ha hb
 
-/-- Consing onto an encoding is one `xr` application. -/
-theorem eq_encode_cons (x : GTerm TSig) (l : List (GTerm TSig)) :
-    EquationalEq (xorEqs xr zr) (encode xr zr (x :: l)) (.func xr [x, encode xr zr l]) :=
-  ACU.eq_encode_cons xorEqs_hasACU x l
-
-/-- Two encodings, combined, encode the concatenation. -/
-theorem eq_encode_append (l m : List (GTerm TSig)) :
-    EquationalEq (xorEqs xr zr) (.func xr [encode xr zr l, encode xr zr m]) (encode xr zr (l ++ m)) :=
-  ACU.eq_encode_append xorEqs_hasACU l m
-
-/-- **Flattening is derivable**: every term equals the encoding of its atom list. -/
-theorem eq_encode_xflat : ∀ t : GTerm TSig, EquationalEq (xorEqs xr zr) t (encode xr zr (xflat xr zr t)) :=
-  ACU.eq_encode_xflat xorEqs_hasACU
-
-/-- Permuting the atoms is derivable (AC). -/
-theorem eq_encode_perm {l m : List (GTerm TSig)} (h : l.Perm m) :
-    EquationalEq (xorEqs xr zr) (encode xr zr l) (encode xr zr m) :=
-  ACU.eq_encode_perm xorEqs_hasACU h
-
-/-- Deleting an equal pair is derivable (nilpotence, unit). -/
-theorem eq_encode_cancel2 (x : GTerm TSig) (l : List (GTerm TSig)) :
-    EquationalEq (xorEqs xr zr) (encode xr zr (x :: x :: l)) (encode xr zr l) := by
-  refine (eq_encode_cons x (x :: l)).trans ?_
-  refine (congr2 (.refl x) (eq_encode_cons x l)).trans ?_
-  refine (eq_assoc' x x _).trans ?_
-  refine (congr2 (eq_nil x) (.refl _)).trans ?_
-  exact eq_unit_left _
-
-theorem eq_encode_cancelPairs :
-    ∀ l : List (GTerm TSig), EquationalEq (xorEqs xr zr) (encode xr zr l) (encode xr zr (cancelPairs l)) := by
-  intro l
-  induction l using cancelPairs_induction with
-  | nil => exact .refl _
-  | single x => exact .refl _
-  | step x y rest ih₁ ih₂ =>
-      rw [cancelPairs_cons_cons]
-      split
-      · rename_i hxy
-        subst hxy
-        exact (eq_encode_cancel2 x rest).trans ih₁
-      · exact (eq_encode_cons x (y :: rest)).trans
-          ((congr2 (.refl x) ih₂).trans (eq_encode_cons x _).symm)
-
-theorem eq_encode_parity (l : List (GTerm TSig)) :
-    EquationalEq (xorEqs xr zr) (encode xr zr l) (encode xr zr (parity l)) :=
-  (eq_encode_perm (perm_insertAll_nil l).symm).trans (eq_encode_cancelPairs _)
-
 end Steps
 
-/-- **`NormalizerCert.stays_equal`**. -/
-theorem xorTop_stays_equal :
-    ∀ f args, EquationalEq (xorEqs xr zr) (.func f args) (xorTop xr zr f args) := by
-  intro f args
-  by_cases h : f = xr ∧ args.length = 2
-  · obtain ⟨hfx, hl⟩ := h
-    subst f
-    match args, hl with
-    | [a, b], _ =>
-        rw [xorTop_xr]
-        refine (eq_encode_xflat _).trans ?_
-        rw [xflat_xr]
-        exact eq_encode_parity _
-  · rw [xorTop_id f args h]; exact .refl _
-
-/-! ## §6  The obligation, discharged -/
-
-/-- **`xorTop` is a good normalizing constructor for the xor theory.** -/
-theorem xorTop_cert : NormalizerCert (xorEqs xr zr) (xorTop xr zr) where
-  equations_agree := xorTop_equations_agree
-  stays_equal := xorTop_stays_equal
-  output_normal := xorTop_output_normal
-
-theorem xorNorm_isNormalizingFor : IsNormalizingFor (xorEqs xr zr) (xorNorm xr zr) :=
-  isNormalizingFor xorTop_cert
-
-theorem xorNorm_idempotent (t : GTerm TSig) : xorNorm xr zr (xorNorm xr zr t) = xorNorm xr zr t :=
-  norm_idempotent xorTop_cert.toSoundNormalizer t
-
-/-! ## §7  The `RTheory` obligations -/
-
-/-- An encoding that is a fresh name is a singleton. -/
-theorem encode_eq_fresh {l : List (GTerm TSig)} {n : Nat}
-    (h : encode xr zr l = .fresh n) : l = [.fresh n] :=
-  ACU.encode_eq_fresh h
-
-/-- **The weak freshness law**: `xorTop` may expose a fresh atom of an argument, never
-invent one. -/
-theorem xorTop_fresh {f : TSig.FunSym} {args : List (GTerm TSig)} {n : Nat}
-    (h : xorTop xr zr f args = .fresh n) : ∃ a ∈ args, (GTerm.fresh n).IsSubterm a := by
-  by_cases hf : f = xr ∧ args.length = 2
-  · obtain ⟨hfx, hl⟩ := hf
-    subst f
-    match args, hl with
-    | [a, b], _ =>
-        rw [xorTop_xr] at h
-        have hl := encode_eq_fresh h
-        have hm : GTerm.fresh n ∈ xflat xr zr a ++ xflat xr zr b :=
-          mem_of_mem_parity (by rw [hl]; simp)
-        rcases List.mem_append.mp hm with h' | h'
-        · exact ⟨a, by simp, isSubterm_of_mem_xflat h'⟩
-        · exact ⟨b, by simp, isSubterm_of_mem_xflat h'⟩
-  · rw [xorTop_id f args hf] at h; cases h
-
-theorem xorTop_fresh_occurs : NormFreshOccurs (norm (xorTop xr zr)) := by
-  intro f args n h
-  rw [norm_func] at h
-  obtain ⟨a', ha', hsub⟩ := xorTop_fresh h
-  obtain ⟨a, ha, rfl⟩ := List.mem_map.mp ha'
-  exact ⟨a, ha, hsub⟩
+/-- xor's normalizer is sound and complete for the xor theory, by its table. -/
+theorem xorNorm_isNormalizingFor : IsNormalizingFor (xorEqs xr zr) (xorNorm xr zr) := by
+  have h := isNormalizingFor (PerSymbol.cert (laws xr zr))
+  rwa [← top_eq] at h
 
 /-- xor-canonical terms (and their atoms) are AC-canonical. -/
 theorem canon_ac : ∀ t : GTerm TSig, Canon xr zr t →
     AC.Canon (AC.acSpec₁ xr) t ∧ ∀ u ∈ xflat xr zr t, AC.Canon (AC.acSpec₁ xr) u :=
   ACU.canon_ac (fun f args h => ((canon_func f args).mp h).1)
     (fun t h => (canon_xflat t h).1) encode_xflat
-
-/-- **Only AC reaches the solver**: xor normal forms are AC-normal. -/
-theorem xorTop_acNormal (t : GTerm TSig) :
-    norm (AC.acTop (AC.acSpec₁ xr)) (norm (xorTop xr zr) t) = norm (xorTop xr zr) t :=
-  AC.canon_norm_eq _ _ (canon_ac _ (canon_norm t)).1
-
-/-- xor's clash gates: argument-wise away from `xr` and `zr`, shape-preserving away
-from `xr`. -/
-theorem xorGatedShape :
-    GTermPattern.GatedShape (norm (xorTop xr zr))
-      (fun f => !decide (f = xr) && !decide (f = zr)) (fun f => !decide (f = xr)) where
-  fresh _ := rfl
-  const _ := rfl
-  shape f hf args := by
-    have hf' : f ≠ xr := by simpa using hf
-    rw [norm_func, xorTop_id f _ (fun h => hf' h.1)]
-    simp [Spine.topShape]
-  argwise f hf args := by
-    have hf' : f ≠ xr := by simp at hf; exact hf.1
-    rw [norm_func, xorTop_id f _ (fun h => hf' h.1)]
-  opaque_shape f hf := by simp at hf ⊢; exact hf.1
 
 /-! ### The group of xor -/
 
@@ -573,9 +348,9 @@ def xorGroup : SymbolGroup TSig := ⟨xr, none, zr⟩
 and `a`, of `zero ⊕ a` and `a`, of `a ⊕ b` and `b ⊕ a`, and of `(a ⊕ b) ⊕ c` and `a ⊕ (b ⊕ c)`
 agree, by the equations (nilpotence, associativity, the unit, commutativity). -/
 theorem xorGroup_law : (xorGroup xr zr).Law (norm (xorTop xr zr)) where
-  inv_right a := (xorNorm_isNormalizingFor _ _).mp (eq_nil a)
+  inv_right a := (xorNorm_isNormalizingFor _ _).mp (eq_nil xr zr a)
   cancel a b := (xorNorm_isNormalizingFor _ _).mp
-    (((eq_assoc' a b b).symm.trans (congr2 (.refl a) (eq_nil b))).trans (eq_unit a))
+    (((eq_assoc' a b b).symm.trans (congr2 (.refl a) (eq_nil xr zr b))).trans (eq_unit a))
   unit_left a := (xorNorm_isNormalizingFor _ _).mp (eq_unit_left a)
   comm a b := (xorNorm_isNormalizingFor _ _).mp (eq_comm' a b)
   assoc a b c := (xorNorm_isNormalizingFor _ _).mp (eq_assoc' a b c).symm
@@ -702,28 +477,20 @@ theorem xorGroup_degreeLaw : (xorGroup xr zr).DegreeLaw (norm (xorTop xr zr)) :=
     (by rw [norm_func]; simp [xorTop])
 
 variable (xr zr) in
-/-- **xor as a rewrite theory modulo AC.**  It records the group of xor (`RTheory.groups`,
-`xorGroup`), with its law. -/
-def rtheory : RTheory TSig where
-  ac := AC.acSpec₁ xr
-  rules := xorRules xr zr
-  top := xorTop xr zr
-  cert := xorTop_cert
-  rules_freshFree := rfl
-  fresh_occurs := xorTop_fresh_occurs
-  acNormal := xorTop_acNormal
-  subtermNormal := xorTop_subtermNormal
-  isOpaque := opaqueGate xr zr
-  shapeSafe := shapeGate xr
-  gated := xorGatedShape
-  acInTheory d hd := by
-    obtain rfl : d = ⟨xr⟩ := List.mem_singleton.mp hd
-    simp [opaqueGate]
-  groups := [xorGroup xr zr]
-  groups_sound _ h := by
-    rw [List.mem_singleton] at h
-    subst h
-    exact ⟨xorGroup_law, xorGroup_degreeLaw, by simp [SymbolGroup.inTheory, xorGroup]⟩
+/-- **xor as a rewrite theory modulo AC**, from its table.  It records the group of xor
+(`RTheory.groups`, `xorGroup`), with its law. -/
+def rtheory : RTheory TSig :=
+  { PerSymbol.rtheoryWith (laws xr zr) (AC.acSpec₁ xr) (acSpec_eq xr zr) (xorTop xr zr)
+      (top_eq xr zr) (opaqueGate xr zr) (isOpaque_eq xr zr).symm (shapeGate xr)
+      (shapeSafe_eq xr zr).symm with
+    groups := [xorGroup xr zr]
+    groups_sound _ h := by
+      rw [List.mem_singleton] at h
+      subst h
+      exact ⟨xorGroup_law, xorGroup_degreeLaw,
+        by simp [SymbolGroup.inTheory, xorGroup, PerSymbol.rtheoryWith, opaqueGate]⟩
+    torsionFree := constFalse
+    torsionFree_sound _ _ h := by simp at h }
 
 theorem rtheory_rNorm (xr zr : TSig.FunSym) : (rtheory xr zr).rNorm = xorNorm (TSig := TSig) xr zr := rfl
 
