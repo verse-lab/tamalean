@@ -25,7 +25,8 @@ open Tamalean.Metatheory in
 /-- The theory with its normalizer described per symbol (`HEnc.perSymbol`) and the laws the
 frontend reads, derived from `HEnc.laws`. -/
 instance HEnc.normalized : Theories.NormalizedEquationalTheory HEnc.Symbols :=
-  Theories.NormalizedEquationalTheory.ofPerSymbol HEnc.perSymbol HEnc.rules HEnc.laws
+  Theories.NormalizedEquationalTheory.ofPerSymbol HEnc.perSymbol (HEnc.perSymbol · |>.equations)
+    HEnc.laws
 
 tamarin_theory_file "henc_tally.spthy" with_theories [HEnc.normalized]
 
