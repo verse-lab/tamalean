@@ -281,17 +281,21 @@ def Merge.ginv (M : Merge TSig) (neg : GTerm TSig → Option (GTerm TSig))
     (mult inv one : TSig.FunSym) (a : GTerm TSig) : GTerm TSig :=
   gNF mult inv one (M.gpre neg (gflat mult inv one a).swap)
 
-/-- The arguments of a linear equation's `g`: `v` at `i`, the key's variables (from the third on)
-elsewhere. -/
+/-- The variable of a linear equation's `j`-th key argument: the variables are numbered in the
+order of `g`'s arguments, the two values at `i` taking `⟨i⟩` and `⟨i + 1⟩`. -/
+def linKey (i j : Nat) : TermMetaId := if j < i then ⟨j⟩ else ⟨j + 2⟩
+
+/-- The arguments of a linear equation's `g`: `v` at `i`, the key's variables elsewhere. -/
 def linPats (n i : Nat) (v : GTermPattern TSig) : List (GTermPattern TSig) :=
-  argPut i v ((List.range (n - 1)).map fun j => .metaVar ⟨j + 2⟩)
+  argPut i v ((List.range (n - 1)).map fun j => .metaVar (linKey i j))
 
 /-- The equation the merge at `f` with unit `u` stands for, if it has one. -/
 def MergeForm.equation (f u : TSig.FunSym) : MergeForm TSig →
     Option (GTermPattern TSig × GTermPattern TSig)
   | .linear g n i h _ =>
-      some (.func f [.func g (linPats n i x), .func g (linPats n i y)],
-        .func g (linPats n i (.func h [x, y])))
+      some (.func f [.func g (linPats n i (.metaVar ⟨i⟩)),
+          .func g (linPats n i (.metaVar ⟨i + 1⟩))],
+        .func g (linPats n i (.func h [.metaVar ⟨i⟩, .metaVar ⟨i + 1⟩])))
   | .cancel => some (.func f [x, x], .func u [])
   | .rule R => some (.func f [R.left, R.right], R.result)
   | .fn _ => none
