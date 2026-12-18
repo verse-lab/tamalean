@@ -43,9 +43,9 @@ the heads of ground equations answer where no side is at a head of the base they
   of the two sides (`openEq_iff_offset`): under the open-comparison law, renaming the encoding's
   names keeps two normal forms equal (`normEval_of_normEncode`, which `openEq_sound` is at one
   offset).
-* **`equated` is a congruence at a head the carrier normalizes argument-wise** (`equated_func`):
-  the encodings of the two applications, at an offset above both, normalize to the applications
-  of the arguments' normal forms, each at that same offset.
+* **`equated` is a congruence at every head** (`equated_func_congr`): normalizing the encodings
+  of the two applications, at an offset above both, reads the normal forms of the arguments only,
+  each at that same offset.
 * **The definitions read every equation of a metavariable they can**
   (`mem_metas_of_ctxEqPairs`): where `?m` and the metavariables of `R` have no definition, the
   equation of `?m` with `R` was read as one, but for the occurs check (`addDef`), so `R`
@@ -157,16 +157,13 @@ theorem map_eq_map_of_zip {α β : Type} {g : α → β} :
       exact ⟨h (a, b) (by simp), map_eq_map_of_zip (by simpa using hl)
         fun x hx => h x (by simp [hx])⟩
 
-/-- **`equated` is a congruence at a head `f` the carrier normalizes argument-wise**: two
-applications of `f` of one arity whose arguments are `equated` one by one are.  Where every pair
-is one term after the definitions, so are the applications; else the encodings of the
-applications at an offset above both normalize to the applications of the arguments' normal
-forms, at that same offset, which `openEq` does not depend on (`openEq_iff_offset`). -/
-theorem equated_func {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {defs : List (TermMetaId × Sig.GTermPattern)}
-    {f : Sig.FunSym}
-    (hf : ∀ args : List Sig.GTerm,
-      registry.theory.normTerm (.func f args) = .func f (args.map registry.theory.normTerm))
+/-- **`equated` is a congruence at every head**: two applications of one head and arity whose
+arguments are `equated` one by one are.  Where every pair is one term after the definitions, so
+are the applications; else the encodings of the applications at an offset above both normalize
+alike, since normalizing an application reads the normal forms of its arguments only
+(`GTheory.normFunc_congr`), and `openEq` does not depend on the offset (`openEq_iff_offset`). -/
+theorem equated_func_congr {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {defs : List (TermMetaId × Sig.GTermPattern)} (f : Sig.FunSym)
     {as bs : List Sig.GTermPattern} (hl : as.length = bs.length)
     (h : ∀ x ∈ as.zip bs, equated registry defs (defs.length + 1) x.1 x.2 = true) :
     equated registry defs (defs.length + 1) (.func f as) (.func f bs) = true := by
@@ -176,7 +173,6 @@ theorem equated_func {registry : GRuleRegistry Sig} [RegistryCarrier registry]
       resolveN defs (defs.length + 1) x.1 = resolveN defs (defs.length + 1) x.2
   · exact .inl (by rw [map_eq_map_of_zip hl hall])
   refine .inr ?_
-  -- the encodings at an offset above both applications
   generalize hoff : max (GTermPattern.func f (as.map (resolveN defs (defs.length + 1)))).freshCeil
     (GTermPattern.func f (bs.map (resolveN defs (defs.length + 1)))).freshCeil = off
   have hle : ∀ {cs : List Sig.GTermPattern} {c : Sig.GTermPattern}, c ∈ cs →
@@ -184,8 +180,9 @@ theorem equated_func {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     Nat.le_trans (GTermPattern.freshCeil_le_of_mem hc) h
   rw [openEq_iff_offset registry.theory (hoff ▸ Nat.le_max_left _ _)
     (hoff ▸ Nat.le_max_right _ _)]
-  simp only [GTermPattern.encodeMetas_func, hf, List.map_map]
-  congr 1
+  simp only [GTermPattern.encodeMetas_func, List.map_map]
+  apply registry.theory.normFunc_congr
+  rw [List.map_map, List.map_map]
   have key : ∀ x ∈ as.zip bs,
       (registry.theory.normTerm ∘ GTermPattern.encodeMetas off ∘
         resolveN defs (defs.length + 1)) x.1 =
@@ -202,18 +199,16 @@ theorem equated_func {registry : GRuleRegistry Sig} [RegistryCarrier registry]
           (hoff ▸ Nat.le_max_right _ _)
   exact map_eq_map_of_zip hl key
 
-/-- **Two applications of a head the carrier normalizes argument-wise that are not `equated` have
-a pair of arguments that is not.** -/
+/-- **Two applications of one head that are not `equated` have a pair of arguments that is
+not.** -/
 theorem exists_not_equated_of_func {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {defs : List (TermMetaId × Sig.GTermPattern)} {f : Sig.FunSym}
-    (hf : ∀ args : List Sig.GTerm,
-      registry.theory.normTerm (.func f args) = .func f (args.map registry.theory.normTerm))
     {as bs : List Sig.GTermPattern} (hl : as.length = bs.length)
     (h : equated registry defs (defs.length + 1) (.func f as) (.func f bs) = false) :
     ∃ x ∈ as.zip bs, equated registry defs (defs.length + 1) x.1 x.2 = false := by
   by_contra hno
   simp only [not_exists, not_and, Bool.not_eq_false] at hno
-  rw [equated_func hf hl hno] at h
+  rw [equated_func_congr f hl hno] at h
   cases h
 
 /-! ## The definitions read every equation of a metavariable they can
@@ -534,21 +529,6 @@ theorem leafCloses_of_names {registry : GRuleRegistry Sig} [RegistryCarrier regi
         pairwiseDistinct, hfr, hcn, hpq]
   rw [leafCloses_eq]
   simp [hc]
-
-/-- The checker's gate for decomposing an equation of two applications asks that the carrier
-normalize argument-wise at their head. -/
-theorem argwise_of_sharpTermGate {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {f : Sig.FunSym}
-    {as : List Sig.GTermPattern} (h : sharpTermGate registry (.func f as) = true) :
-    ∀ args : List Sig.GTerm,
-      registry.theory.normTerm (.func f args) = .func f (args.map registry.theory.normTerm) := by
-  unfold sharpTermGate at h
-  rcases Bool.or_eq_true_iff.mp h with h | h
-  · obtain ⟨hs, hco⟩ := Bool.and_eq_true_iff.mp h
-    rw [GTermPattern.constructorOnly_func] at hco
-    have hd : Sig.isDestructor f = false := by simpa using (Bool.and_eq_true_iff.mp hco).1
-    exact (registry.theory.constructorStructural_sound hs).2.2 f hd
-  · exact registry.theory.argwise_sound f h
 
 /-- **The cases the checker gives the decomposition of an equation**: the equations of the
 arguments of two applications of one head and arity, as recorded or as resolved, where the
@@ -1017,7 +997,7 @@ theorem equation_of_noMove {registry : GRuleRegistry Sig} [RegistryCarrier regis
     have hall := mem_readCtx_of_noMove hm hr hcs fun k hk => by
       obtain ⟨e, -, rfl⟩ := List.mem_map.mp hk
       rfl
-    obtain ⟨x, hx, hxne⟩ := exists_not_equated_of_func (argwise_of_sharpTermGate hg) hl hne
+    obtain ⟨x, hx, hxne⟩ := exists_not_equated_of_func hl hne
     have hpq := hsc hp
     obtain ⟨a', b', hin', heq', hsa, hsb⟩ := eqTerm_of_toNormal_mem hsize
       (hargs (GTermPattern.constructorOnly_of_scope hpq.1) _ (List.of_mem_zip hx).1)
@@ -1052,7 +1032,7 @@ theorem equation_of_noMove {registry : GRuleRegistry Sig} [RegistryCarrier regis
     have hne' := equated_resolveN (registry := registry) (ctx := readCtx ctx) p q
     simp only [resolvedIn] at hpf hqf
     rw [hpf, hqf, hne] at hne'
-    obtain ⟨x, hx, hxne⟩ := exists_not_equated_of_func (argwise_of_sharpTermGate hg) hl hne'
+    obtain ⟨x, hx, hxne⟩ := exists_not_equated_of_func hl hne'
     -- the arguments of a resolved application resolve to themselves
     have hfixa : ∀ {cs : List Sig.GTermPattern}, resolvedIn registry ctx (.func f cs) = .func f cs →
         ∀ c ∈ cs, resolvedIn registry ctx c = c := by

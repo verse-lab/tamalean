@@ -459,48 +459,6 @@ theorem leafCloses_of_irreducibleSide {registry : GRuleRegistry Sig} [RegistryCa
 
 /-! ## Two irreducible applications of one head -/
 
-/-- **`equated` is a congruence at every head**: two applications of one head and arity whose
-arguments are `equated` one by one are.  Where every pair is one term after the definitions, so
-are the applications; else the encodings of the applications at an offset above both normalize
-alike, since normalizing an application reads the normal forms of its arguments only
-(`GTheory.normFunc_congr`), and `openEq` does not depend on the offset (`openEq_iff_offset`). -/
-theorem equated_func_congr {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    {defs : List (TermMetaId × Sig.GTermPattern)} (f : Sig.FunSym)
-    {as bs : List Sig.GTermPattern} (hl : as.length = bs.length)
-    (h : ∀ x ∈ as.zip bs, equated registry defs (defs.length + 1) x.1 x.2 = true) :
-    equated registry defs (defs.length + 1) (.func f as) (.func f bs) = true := by
-  simp only [equated, Bool.or_eq_true, beq_iff_eq] at h ⊢
-  rw [resolveN_func_map _, resolveN_func_map _]
-  by_cases hall : ∀ x ∈ as.zip bs,
-      resolveN defs (defs.length + 1) x.1 = resolveN defs (defs.length + 1) x.2
-  · exact .inl (by rw [map_eq_map_of_zip hl hall])
-  refine .inr ?_
-  generalize hoff : max (GTermPattern.func f (as.map (resolveN defs (defs.length + 1)))).freshCeil
-    (GTermPattern.func f (bs.map (resolveN defs (defs.length + 1)))).freshCeil = off
-  have hle : ∀ {cs : List Sig.GTermPattern} {c : Sig.GTermPattern}, c ∈ cs →
-      (GTermPattern.func f cs).freshCeil ≤ off → c.freshCeil ≤ off := fun hc h =>
-    Nat.le_trans (GTermPattern.freshCeil_le_of_mem hc) h
-  rw [openEq_iff_offset registry.theory (hoff ▸ Nat.le_max_left _ _)
-    (hoff ▸ Nat.le_max_right _ _)]
-  simp only [GTermPattern.encodeMetas_func, List.map_map]
-  apply registry.theory.normFunc_congr
-  rw [List.map_map, List.map_map]
-  have key : ∀ x ∈ as.zip bs,
-      (registry.theory.normTerm ∘ GTermPattern.encodeMetas off ∘
-        resolveN defs (defs.length + 1)) x.1 =
-      (registry.theory.normTerm ∘ GTermPattern.encodeMetas off ∘
-        resolveN defs (defs.length + 1)) x.2 := by
-    intro x hx
-    simp only [Function.comp_apply]
-    rcases h x hx with he | ho
-    · rw [he]
-    · refine (openEq_iff_offset registry.theory ?_ ?_).mp ho
-      · exact hle (List.mem_map.mpr ⟨x.1, (List.of_mem_zip hx).1, rfl⟩)
-          (hoff ▸ Nat.le_max_left _ _)
-      · exact hle (List.mem_map.mpr ⟨x.2, (List.of_mem_zip hx).2, rfl⟩)
-          (hoff ▸ Nat.le_max_right _ _)
-  exact map_eq_map_of_zip hl key
-
 /-- **The search proposes the decomposition of an equation that fails whose sides two irreducible
 applications of one symbol and arity denote** (`irreducibleEq`), the ones it finds
 (`irreducibleCover`). -/

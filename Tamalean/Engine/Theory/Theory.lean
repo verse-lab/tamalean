@@ -48,8 +48,9 @@ argument is unsound for non-trivial theories, so what relies on it reads
 `constructorStructural` and `argwise` to decide where it *is* sound: the gates of the
 certificate checks (`CertCheck.lean`), the decomposition of an equation (`sharpTermGate`),
 and the unification of a new node with its goal, which decomposes an equation of two
-applications only at such a symbol (`GTheory.splitsAt`, `NodeBinding.lean`) and binds a
-rule's parameter under every theory.  Theory-aware reductions use normalized evaluation,
+applications only at such a symbol (`GTheory.splitsAt`, `NodeBinding.lean`), or at a symbol that
+keeps its arguments at the declared arity (`keepsArgs`, `GTheory.splitsArgs`), and binds a rule's
+parameter under every theory.  Theory-aware reductions use normalized evaluation,
 normalized argument equations, and `clashTerm` instead.
 
 The proofs about these definitions are in `TheorySound.lean`.
@@ -120,6 +121,17 @@ def SubtermNormal {TSig : GTermSignature} (nrm : GTerm TSig → GTerm TSig) : Pr
 arity is an application of `f`.  So it is never a name, nor an application of another symbol. -/
 def KeepsHead {TSig : GTermSignature} (nrm : GTerm TSig → GTerm TSig) (f : TSig.FunSym) : Prop :=
   ∀ args : List (GTerm TSig), args.length = TSig.funArity f → ∃ bs, nrm (.func f args) = .func f bs
+
+/-- **`f` keeps its arguments under `nrm`**: the normal form of an application of `f` at its
+declared arity is `f` applied to the normal forms of the arguments.  So two such applications are
+equal modulo `nrm` exactly when their arguments are (`KeepsArgs.keepsHead`: it keeps the head). -/
+def KeepsArgs {TSig : GTermSignature} (nrm : GTerm TSig → GTerm TSig) (f : TSig.FunSym) : Prop :=
+  ∀ args : List (GTerm TSig), args.length = TSig.funArity f →
+    nrm (.func f args) = .func f (args.map nrm)
+
+theorem KeepsArgs.keepsHead {TSig : GTermSignature} {nrm : GTerm TSig → GTerm TSig}
+    {f : TSig.FunSym} (h : KeepsArgs nrm f) : KeepsHead nrm f :=
+  fun args hl => ⟨_, h args hl⟩
 
 /-- **The laws of an AC canonicalization** `ac` of the normalizer `nrm`: the part of the
 normalizer that flattens and sorts the applications of the theory's associative-commutative
@@ -208,6 +220,14 @@ structure GTheory (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature] 
   (`Refutation.Checker.sortedClash`).  Defaults to none, which asks the carrier for nothing. -/
   keepsHead : Sig.FunSym → Bool := constFalse
   keepsHead_sound : ∀ f, keepsHead f = true → KeepsHead normTerm f := by
+    intro f h
+    simp at h
+  /-- **The arguments kept.**  Symbols at which normalization is argument-wise at the declared
+  arity (`KeepsArgs`), though they are symbols of the theory, which `argwise` does not admit.  With
+  it, the checker splits an equation of two such applications into the equations of their
+  arguments (`GTheory.splitsArgs`).  Defaults to none, which asks the carrier for nothing. -/
+  keepsArgs : Sig.FunSym → Bool := constFalse
+  keepsArgs_sound : ∀ f, keepsArgs f = true → KeepsArgs normTerm f := by
     intro f h
     simp at h
   /-- Algebra-aware term non-coincidence.  A user-supplied normalizer gets the
@@ -320,6 +340,20 @@ def free (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature] : GTheory
 
 /-- The theory satisfies the strong freshness law. -/
 def FreshSafe (T : GTheory Sig) : Prop := NormFuncNotFresh T.normTerm
+
+/-- **Normalization is argument-wise at `f` applied to `n` arguments**: at every arity
+(`argwise`), or at the declared one, which `n` is (`keepsArgs`).  An equation of two such
+applications splits into the equations of their arguments. -/
+def splitsArgs (T : GTheory Sig) (f : Sig.FunSym) (n : Nat) : Bool :=
+  T.argwise f || (T.keepsArgs f && n == Sig.funArity f)
+
+theorem splitsArgs_sound (T : GTheory Sig) {f : Sig.FunSym} {args : List Sig.GTerm}
+    (h : T.splitsArgs f args.length = true) :
+    T.normTerm (.func f args) = .func f (args.map T.normTerm) := by
+  simp only [splitsArgs, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at h
+  rcases h with h | ⟨h, hl⟩
+  · exact T.argwise_sound f h args
+  · exact T.keepsArgs_sound f h args hl
 
 end GTheory
 

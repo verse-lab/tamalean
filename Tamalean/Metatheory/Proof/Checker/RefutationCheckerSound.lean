@@ -360,42 +360,49 @@ variable {π : Nat → Nat → Option (Nat × Nat)}
 theorem sharpTermGate_argwise_along {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {argwise : Sig.FunSym → Bool} (hfun : registry.theory.ArgwiseFuncs argwise)
     {f : Sig.FunSym} {as : List Sig.GTermPattern}
-    (hgate : sharpTermGate registry (.func f as) argwise = true) (args : List Sig.GTerm) :
+    (hgate : sharpTermGate registry (.func f as) argwise = true) {args : List Sig.GTerm}
+    (hl : args.length = as.length) :
     registry.theory.normTerm (.func f args)
       = .func f (args.map registry.theory.normTerm) := by
-  rw [sharpTermGate, Bool.or_eq_true, Bool.and_eq_true] at hgate
-  rcases hgate with ⟨hcs, hco⟩ | hf
+  rw [sharpTermGate, Bool.or_eq_true, Bool.or_eq_true, Bool.and_eq_true] at hgate
+  rcases hgate with (⟨hcs, hco⟩ | hf) | hk
   · have hstr := registry.theory.constructorStructural_spec hcs
     have hf : Sig.isDestructor f = false := by
       rw [GTermPattern.constructorOnly_func, Bool.and_eq_true] at hco
       simpa using hco.1
     exact hstr.argwise f hf args
   · exact hfun f hf args
+  · refine registry.theory.splitsArgs_sound ?_
+    simp only [headKeepsArgs, Bool.and_eq_true, beq_iff_eq] at hk
+    simp [GTheory.splitsArgs, hk.1, hl, hk.2]
 
 /-- **Decomposition.**  Under the gate, an equality of two same-headed instances modulo
 the theory is an argument-wise equality modulo the theory. -/
 theorem sharpTermGate_decompose_along {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {argwise : Sig.FunSym → Bool} (hfun : registry.theory.ArgwiseFuncs argwise)
     {f : Sig.FunSym} {as bs : List Sig.GTermPattern}
-    (hgate : sharpTermGate registry (.func f as) argwise = true) (tv : Sig.TermValuation)
+    (hgate : sharpTermGate registry (.func f as) argwise = true) (hl : as.length = bs.length)
+    (tv : Sig.TermValuation)
     (heq : registry.theory.TermEq ((GTermPattern.func f as).eval tv)
       ((GTermPattern.func f bs).eval tv)) :
     as.map (fun q => registry.theory.normTerm (q.eval tv))
       = bs.map (fun q => registry.theory.normTerm (q.eval tv)) := by
   unfold GTheory.TermEq at heq
   rw [GTermPattern.eval_func, GTermPattern.eval_func,
-    sharpTermGate_argwise_along hfun hgate, sharpTermGate_argwise_along hfun hgate] at heq
+    sharpTermGate_argwise_along hfun hgate (List.length_map _),
+    sharpTermGate_argwise_along hfun hgate (by rw [List.length_map, hl])] at heq
   injection heq with _hf heq'
   simpa [List.map_map, Function.comp_def] using heq'
 
 theorem sharpTermGate_decompose {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {f : Sig.FunSym} {as bs : List Sig.GTermPattern}
-    (hgate : sharpTermGate registry (.func f as) = true) (tv : Sig.TermValuation)
+    (hgate : sharpTermGate registry (.func f as) = true) (hl : as.length = bs.length)
+    (tv : Sig.TermValuation)
     (heq : registry.theory.TermEq ((GTermPattern.func f as).eval tv)
       ((GTermPattern.func f bs).eval tv)) :
     as.map (fun q => registry.theory.normTerm (q.eval tv))
       = bs.map (fun q => registry.theory.normTerm (q.eval tv)) :=
-  sharpTermGate_decompose_along registry.theory.argwiseFuncs_self hgate tv heq
+  sharpTermGate_decompose_along registry.theory.argwiseFuncs_self hgate hl tv heq
 
 /-- Two lists that two maps send to one list agree, pair by pair, under the two maps. -/
 private theorem zip_apply_eq_of_map_eq {α β : Type _} (h₁ h₂ : α → β) :
@@ -1228,8 +1235,8 @@ theorem decomposeResolved_extends (registry : GRuleRegistry Sig) [RegistryCarrie
     simp only [Option.some.injEq] at hred
     subst hred
     simp only [Bool.and_eq_true, decide_eq_true_eq] at hgate
-    obtain ⟨hgate, rfl, _hlen⟩ := hgate
-    have hargs := sharpTermGate_decompose hgate tv heq
+    obtain ⟨hgate, rfl, hlen⟩ := hgate
+    have hargs := sharpTermGate_decompose hgate hlen tv heq
     refine ⟨_, List.mem_singleton_self _, .append hnext henv fun c hc => ?_⟩
     obtain ⟨e, hemem, rfl⟩ := List.mem_map.mp hc
     simp only [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT]
@@ -1275,8 +1282,8 @@ theorem decomposeTermEq_extends (registry : GRuleRegistry Sig) [RegistryCarrier 
     subst hred
     simp only [Bool.and_eq_true] at hcond
     obtain ⟨hgate, hcontains⟩ := hcond
-    obtain ⟨rfl, _hlen⟩ := hfg
-    have hargs := sharpTermGate_decompose hgate tv (eqTerm_mem_sound registry henv hcontains)
+    obtain ⟨rfl, hlen⟩ := hfg
+    have hargs := sharpTermGate_decompose hgate hlen tv (eqTerm_mem_sound registry henv hcontains)
     refine ⟨_, List.mem_singleton_self _, .append hnext henv fun c hc => ?_⟩
     obtain ⟨e, hemem, rfl⟩ := List.mem_map.mp hc
     simp only [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT]

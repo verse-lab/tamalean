@@ -97,7 +97,7 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 The equation of two applications of one symbol is the equations of their arguments where the
 carrier normalizes argument-wise at that symbol.  `decomposeTermEq` asks it of the equation it
 decomposes (`sharpTermGate`); the reductions that add a node ask it of every symbol at which they
-decompose the equation of the node's pattern with its goal (`GTheory.splitsAt`, in `unifyTerm`,
+decompose the equation of the node's pattern with its goal (`GTheory.splitsPair`, in `unifyTerm`,
 `NodeBinding.lean`).  Neither asks anything of the patterns as wholes, nor of the registry. -/
 
 /-- The head symbol of a pattern is one `argwise` admits.  A metavariable or a name has no
@@ -106,14 +106,21 @@ def headArgwise (argwise : Sig.FunSym → Bool) : Sig.GTermPattern → Bool
   | .func f _ => argwise f
   | _ => false
 
+/-- The head symbol of a pattern keeps its arguments at the pattern's arity
+(`GTheory.keepsArgs`, at the declared arity). -/
+def headKeepsArgs (T : GTheory Sig) : Sig.GTermPattern → Bool
+  | .func f as => T.keepsArgs f && as.length == Sig.funArity f
+  | _ => false
+
 /-- The sharp-branch gate for decomposing a term equation: normalization must be
-argument-wise at the common head symbol.  The pattern-local disjunct asks exactly that —
-`argwise` at the head — since the decomposition (`sharpTermGate_decompose`) reads nothing
-else; the two sides share the head by the reduction's own check. -/
+argument-wise at the common head symbol.  The pattern-local disjuncts ask exactly that —
+`argwise` at the head, or `keepsArgs` at the declared arity — since the decomposition
+(`sharpTermGate_decompose`) reads nothing else; the two sides share the head and the arity by the
+reduction's own check. -/
 def sharpTermGate (registry : GRuleRegistry Sig) [RegistryCarrier registry] (lhs : Sig.GTermPattern)
     (argwise : Sig.FunSym → Bool := registry.theory.argwise) : Bool :=
   (registry.theory.constructorStructural && lhs.constructorOnly)
-    || headArgwise argwise lhs
+    || headArgwise argwise lhs || headKeepsArgs registry.theory lhs
 
 /-!
 ## The **structural** checker: recursion on the `Plan` tree

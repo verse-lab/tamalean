@@ -254,6 +254,19 @@ theorem shape_left {f : TSig.FunSym} (hf : R₁.isOpaque f = false) (hs : R₁.s
   rw [norm_func, hmap, List.length_map] at this
   rw [happ, this]
 
+/-- A symbol of the left component that keeps its arguments keeps them in the union. -/
+theorem keepsArgs_left {f : TSig.FunSym} (h : R₁.keepsArgs f = true) (hf : R₁.isOpaque f = false) :
+    Engine.KeepsArgs (norm (joinTop R₁ R₂)) f := by
+  have hk := R₁.keepsArgs_sound f h
+  intro args hl
+  obtain ⟨happ, hcs⟩ := app_left hd hc₁ hc₂ hf args
+  have hmap : (args.map (norm (joinTop R₁ R₂))).map (norm R₁.top) =
+      args.map (norm (joinTop R₁ R₂)) :=
+    (List.map_congr_left fun c h' => canon_norm_eq (hcs c h')).trans (List.map_id _)
+  have hk' := hk (args.map (norm (joinTop R₁ R₂))) (by rw [List.length_map, hl])
+  rw [norm_func, hmap] at hk'
+  rw [happ, hk']
+
 omit hd hc₁ hc₂ in
 theorem tower_left {f : TSig.FunSym} (h : R₁.towerHead f = true) :
     joinOpaque R₁ R₂ f = false ∧ GTermPattern.TowerTop (joinTop R₁ R₂) f := by
@@ -499,6 +512,15 @@ def RTheory.join (R₁ R₂ : RTheory TSig) (hd : R₁.Disjoint R₂) (hc₁ : R
     · exact tower_left h
     · rw [top_comm R₁ R₂ hd, opaque_comm R₁ R₂]
       exact tower_left h
+  keepsArgs := joinKeptArgs R₁ R₂
+  keepsArgs_sound := by
+    intro f h
+    simp only [joinKeptArgs, RTheory.keptArgs, Bool.or_eq_true, Bool.and_eq_true,
+      Bool.not_eq_true'] at h
+    rcases h with h | h
+    · exact keepsArgs_left hd hc₁ hc₂ h.1 h.2
+    · rw [top_comm R₁ R₂ hd]
+      exact keepsArgs_left (disjoint_comm R₁ R₂ hd) hc₂ hc₁ h.1 h.2
   alienHead := R₁.alienHead && R₂.alienHead
   alienHead_sound := by
     intro _ f args hf g bs h hg

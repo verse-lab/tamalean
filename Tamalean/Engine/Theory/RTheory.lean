@@ -27,7 +27,8 @@ What a theory has to supply beyond `NormalizerCert`:
 * `gated` — which heads keep their shape, and which are argument-wise, under `norm top`,
   so the checker's clash test is sound (`ClashGated.lean`); and optionally `towerHead`, the
   symbols of the theory whose towers over an atom stay in the tower (`TowerTop`), which the clash
-  test reads too;
+  test reads too, and `keepsArgs`, the symbols of the theory at which normalization is
+  argument-wise at the declared arity (`KeepsArgs`), whose equations the checker splits;
 * `subtermNormal` — a subterm of a normal form is a normal form, which every theory proves
   from its constructor's `TopCanon` (`Normalization.isNormalized_of_subterm`), and which the
   layer of a model's equations keeps.
@@ -89,6 +90,15 @@ structure RTheory (TSig : GTermSignature) where
       ∀ f, towerHead f = true → isOpaque f = false ∧ GTermPattern.TowerTop top f := by
     intro f h
     simp at h
+  /-- symbols at which normalization is argument-wise at the declared arity (`KeepsArgs`), whose
+  equations the checker splits (`GTheory.keepsArgs`): homomorphic encryption's `henc`, which no rule
+  rewrites on normal arguments.  Kept apart from `isOpaque`, which also says that a symbol is not
+  the theory's; like `shapeSafe`, it may admit opaque symbols, which a layer of further equations
+  or a union drops -/
+  keepsArgs : TSig.FunSym → Bool := constFalse
+  keepsArgs_sound : ∀ f, keepsArgs f = true → KeepsArgs (norm top) f := by
+    intro f h
+    simp at h
   /-- whether the alien-head law is known: a symbol of the theory yields an opaque-headed
   result only by exposing a subterm of an argument -/
   alienHead : Bool := false
@@ -141,6 +151,10 @@ def rNorm (R : RTheory TSig) : GTerm TSig → GTerm TSig := norm R.top
 /-- The heads whose results expose no alien subterm: every head when the alien-head law is not
 known, else the argument-wise ones (`GTheory.alienOpaque`). -/
 @[noinline] def alienOpaque (R : RTheory TSig) (f : TSig.FunSym) : Bool := !R.alienHead || R.isOpaque f
+
+/-- The arguments kept at the symbols of the theory: what a layer of further equations keeps. -/
+@[noinline] def keptArgs (R : RTheory TSig) (f : TSig.FunSym) : Bool :=
+  R.keepsArgs f && !R.isOpaque f
 
 /-- The whole theory: AC equations and rules. -/
 def equations (R : RTheory TSig) : Equations TSig := R.ac.equations ++ R.rules
