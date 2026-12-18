@@ -189,11 +189,11 @@ theorem expLaws : RootLaws (perSymbol S) (EquationalTheory.equations S) S.exp
 
 /-! ## The facts per symbol -/
 
-/-- The group's equations are the DH group's rules 4 to 13. -/
+/-- The group's axioms are among the DH group's rules 4 to 13 (Lankford's). -/
 theorem groupEquations_sub :
     ∀ e ∈ SymbolNorm.groupEquations S.mult S.inv S.one, e ∈ EquationalTheory.equations S :=
   fun _ he => List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
-    (List.mem_cons_of_mem _ he)))
+    (List.mem_cons_of_mem _ (groupEquations_sub_lankford he))))
 
 theorem symbolLaws (f : TSig.FunSym) (k : SymbolNorm TSig) (hl : (perSymbol S).lookup f = some k) :
     SymbolLaws (perSymbol S) (EquationalTheory.equations S) f k := by

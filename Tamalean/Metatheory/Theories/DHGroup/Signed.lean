@@ -681,6 +681,32 @@ theorem congr1 (f : TSig.FunSym) {a a' : GTerm TSig} (ha : EquationalEq E a a') 
     EquationalEq E (.func f [a]) (.func f [a']) :=
   .congr (.cons ha .nil)
 
+/-- **The group laws from the axioms**: AC with a unit and `x·x⁻¹ = 1`. -/
+theorem HasGroup.ofAxioms (hA : ACU.HasACU E mult one)
+    (hinv : ∀ x, EquationalEq E (.func mult [x, .func inv [x]]) (.func one [])) :
+    HasGroup E mult inv one where
+  acu := hA
+  inv_right := hinv
+  inv_inv x := by
+    -- `x⁻¹⁻¹ = x⁻¹⁻¹·(x·x⁻¹) = x·(x⁻¹·x⁻¹⁻¹) = x`
+    refine (ACU.eq_unit hA _).symm.trans ?_
+    refine (ACU.congr2 mult (.refl _) (hinv x).symm).trans ?_
+    refine (ACU.eq_comm hA _ _).trans ?_
+    refine (ACU.eq_assoc hA _ _ _).symm.trans ?_
+    refine (ACU.congr2 mult (.refl _) (hinv _)).trans ?_
+    exact ACU.eq_unit hA x
+  inv_mult x y := by
+    -- `x⁻¹·y⁻¹ = ((x⁻¹·y⁻¹)·(x·y))·(x·y)⁻¹ = ((x·x⁻¹)·(y·y⁻¹))·(x·y)⁻¹ = (x·y)⁻¹`
+    refine (ACU.eq_unit hA _).symm.trans ?_
+    refine (ACU.congr2 mult (.refl _) (hinv (.func mult [x, y])).symm).trans ?_
+    refine (ACU.eq_assoc hA _ _ _).trans ?_
+    refine (ACU.congr2 mult ((ACU.eq_middle_four hA _ _ _ _).trans
+      (ACU.congr2 mult ((ACU.eq_comm hA _ _).trans (hinv x))
+        ((ACU.eq_comm hA _ _).trans (hinv y)))) (.refl _)).trans ?_
+    refine (ACU.congr2 mult (ACU.eq_unit hA _) (.refl _)).trans ?_
+    exact ACU.eq_unit_left hA _
+  inv_one := (ACU.eq_unit_left hA _).symm.trans (hinv _)
+
 variable (mult inv one) in
 /-- The unnormalized **signed encoding** of a bag: `mult(comb P, inv(comb Q))`. -/
 @[expose] def senc (X : SBag TSig) : GTerm TSig :=
@@ -690,22 +716,11 @@ section
 variable (h : HasGroup E mult inv one)
 include h
 
-/-- Rearranging four factors: `(a·b)·(c·d) = (a·c)·(b·d)`. -/
-theorem eq_middle_four (a b c d : GTerm TSig) :
-    EquationalEq E (.func mult [.func mult [a, b], .func mult [c, d]])
-      (.func mult [.func mult [a, c], .func mult [b, d]]) := by
-  have hA := h.acu
-  refine (ACU.eq_assoc hA a b _).symm.trans ?_
-  refine (ACU.congr2 mult (.refl a) ?_).trans (ACU.eq_assoc hA a c _)
-  refine (ACU.eq_assoc hA b c d).trans ?_
-  refine (ACU.congr2 mult (ACU.eq_comm hA b c) (.refl d)).trans ?_
-  exact (ACU.eq_assoc hA c b d).symm
-
 /-- Products of signed encodings add their bags. -/
 theorem eq_senc_gadd (X Y : SBag TSig) :
     EquationalEq E (.func mult [senc mult inv one X, senc mult inv one Y])
       (senc mult inv one (gadd X Y)) := by
-  refine (eq_middle_four h _ _ _ _).trans ?_
+  refine (ACU.eq_middle_four h.acu _ _ _ _).trans ?_
   refine ACU.congr2 mult (ACU.eq_encode_append h.acu X.1 Y.1) ?_
   refine (h.inv_mult _ _).trans ?_
   exact congr1 inv (ACU.eq_encode_append h.acu X.2 Y.2)
@@ -760,7 +775,7 @@ theorem eq_senc_cancel : ∀ P Q : List (GTerm TSig),
           (.func mult [encode mult one ps, .func inv [encode mult one (Q.erase p)]])
         refine (ACU.congr2 mult (ACU.eq_encode_cons h.acu p ps) (congr1 inv hQ)).trans ?_
         refine (ACU.congr2 mult (.refl _) (h.inv_mult _ _).symm).trans ?_
-        refine (eq_middle_four h _ _ _ _).trans ?_
+        refine (ACU.eq_middle_four h.acu _ _ _ _).trans ?_
         refine (ACU.congr2 mult (h.inv_right p) (.refl _)).trans ?_
         exact ACU.eq_unit_left h.acu _
       · simp only [cancelCommon, ite_eq_right hp]
