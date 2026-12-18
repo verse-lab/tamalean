@@ -62,7 +62,8 @@ theorem nfPair {X : SBag TSig} (h : CanonBag nm mult inv one X) :
   fun v hv => h v (mem_nfPair hv)
 
 theorem gadd {X Y : SBag TSig} (hX : CanonBag nm mult inv one X)
-    (hY : CanonBag nm mult inv one Y) : CanonBag nm mult inv one (Engine.Theories.DHGroup.gadd X Y) := by
+    (hY : CanonBag nm mult inv one Y) :
+    CanonBag nm mult inv one (Engine.Theories.DHGroup.gadd X Y) := by
   intro v hv
   rcases inBag_gadd hv with h | h
   · exact hX v h
@@ -224,8 +225,9 @@ theorem canon_genc {P Q : List (GTerm TSig)} (hr : Reduced (P, Q))
                 · rw [h']; exact hN
                 · rw [List.mem_singleton.mp h']; exact hinv
               · rw [hm, gmul, gflat_encode_atoms hPat, hgi]
-                have hadd : Engine.Theories.DHGroup.gadd ((m ++ [a], []) : SBag TSig) ([], q :: qs) =
-                    (m ++ [a], q :: qs) := by simp [Engine.Theories.DHGroup.gadd]
+                have hadd : Engine.Theories.DHGroup.gadd ((m ++ [a], []) : SBag TSig)
+                    ([], q :: qs) = (m ++ [a], q :: qs) := by
+                  simp [Engine.Theories.DHGroup.gadd]
                 rw [hadd, hprod, genc_def, gList_cons, sortedInsert_of_forall_not_le hgt,
                   encode_append_one (by simp)]
       exact key P hr hc
@@ -252,8 +254,8 @@ theorem canon_gflat : ∀ t : GTerm TSig, Canon nm t →
         rw [← hm a b]; exact (canon_func.mp h).2
       have ha := iha (hargs a (by simp))
       have hb := ihb (hargs b (by simp))
-      have e : gflat mult inv one (.func mult [a, b]) =
-          Engine.Theories.DHGroup.nfPair (Engine.Theories.DHGroup.gadd (gflat mult inv one a) (gflat mult inv one b)) := by
+      have e : gflat mult inv one (.func mult [a, b]) = Engine.Theories.DHGroup.nfPair
+          (Engine.Theories.DHGroup.gadd (gflat mult inv one a) (gflat mult inv one b)) := by
         conv_lhs => rw [← hfix]
         exact gflat_gNF (atoms_gadd_gflat a b)
       rw [e]
