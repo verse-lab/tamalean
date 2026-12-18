@@ -35,6 +35,9 @@ In a theory with restrictions, the model holds them (`NAME.restrictions`, each a
 `NAME.Restrictions.r`), and its traces are those they admit, as in Tamarin.  Every restriction
 applies to every lemma, wherever it is in the file.
 
+`with_theories [T]` after the path supplies a theory, as on `tamarin_theory`: the file declares
+`T`'s symbols as free functions, and the model has `T` among its builtins.
+
 **The tactics** prove a lemma of the model through its bridge, which the frontend emits next to
 the model (`NAME.model_holds_iff`, `NAME.model_sat_iff`, from `SplitAttacker.holds_iff`):
 for a closed formula, `model.Holds φ'` is `ModuloTheory.Holds registry.textbook φ'`, or
@@ -1823,7 +1826,8 @@ def lemmaIdent (env : Environment) (name : String) : String :=
 
 /-- **The command rewritten** with its clauses (`clauses`, in their order, each with the names it
 keeps), and the names `add` appended to the clause of `target`, or in a clause of its own after
-them where the command has none.  `lit` is the path's string literal as written. -/
+them where the command has none.  `lit` is the path's string literal as written, with the
+command's `with_theories` clause. -/
 def rewriteCommand (env : Environment) (lit : String) (clauses : Array (Restated × Array String))
     (target : Restated) (add : Array String) : String := Id.run do
   let render (layer : Restated) (names : Array String) : String :=
@@ -1932,17 +1936,24 @@ initialize theoryInfoExt :
       mods.foldl (fun m rs => rs.foldl (fun m r => m.insert r.name r) m) {}
   }
 
-/-- `tamarin_theory_file "model.spthy" [restating [l, …]] [restating_non_redundant [l, …]]` —
-the theory in a Tamarin file, read with Tamarin's syntax; the path is relative to the directory
-of the Lean file.  A lemma on `KU` or `KD` is stated only on the layer a clause names (in either
-order, each optional).  See the module documentation. -/
+/-- `tamarin_theory_file "model.spthy" [with_theories [T, …]] [restating [l, …]]
+[restating_non_redundant [l, …]]` — the theory in a Tamarin file, read with Tamarin's syntax;
+the path is relative to the directory of the Lean file.  `with_theories` adds the theories the
+model supplies (`NormalizedEquationalTheory` instances).  A lemma on `KU` or `KD` is stated only
+on the layer a clause names (the clauses in any order, each optional).  See the module
+documentation. -/
 syntax (name := theoryFileStx) "tamarin_theory_file " str
-  (restatingClause <|> restatingNonRedundantClause)* : command
+  (withTheoriesClause <|> restatingClause <|> restatingNonRedundantClause)* : command
 
 /-- The command's work (`elabTheoryFile`, which times it under `tamalean.timing`). -/
 def elabTheoryFileCore (stx : Syntax) : CommandElabM Unit := do
       let p : TSyntax `str := ⟨stx[1]⟩
-      let clauses : Array ClauseRead := stx[2].getArgs.map fun c =>
+      let (withs, restating) := stx[2].getArgs.partition (·.getKind == ``withTheoriesClause)
+      if let some c := withs[1]? then
+        throwErrorAt c "tamarin_theory_file: a second `with_theories` clause; name its theories \
+          in the first"
+      let theories := (withs.map (·[2].getSepArgs)).flatten
+      let clauses : Array ClauseRead := restating.map fun c =>
         { layer := if c.getKind == ``restatingNonRedundantClause then .nonRedundant
             else .everyTrace
           stx := c, names := c[2].getSepArgs }
@@ -1958,7 +1969,9 @@ def elabTheoryFileCore (stx : Syntax) : CommandElabM Unit := do
         | .error (pos, msg) => throwError "{rel}:{showPos cs pos}: tamarin_theory_file: {msg}"
       let cmd ← getRef
       -- the layer of each lemma on `KU` or `KD`, which a clause must name
-      let layers ← checkRestated rel cs cmd p.raw[0].getAtomVal clauses thy.lemmas
+      let withText := if withs.isEmpty then "" else
+        s!" with_theories [{", ".intercalate (theories.toList.map (·.getId.toString))}]"
+      let layers ← checkRestated rel cs cmd (p.raw[0].getAtomVal ++ withText) clauses thy.lemmas
       let at_ (p : Nat) : String := s!"{rel}:{showPos cs p}: tamarin_theory_file"
       for (p, msg) in thy.notes do logInfo m!"{at_ p}: {msg}"
       -- the model's guidance for Tamarin's search, which the reader skipped: one message, at the
@@ -2021,6 +2034,7 @@ def elabTheoryFileCore (stx : Syntax) : CommandElabM Unit := do
         return true
       let tables ← withRef .missing <|
         elabTheory (.mkSimple thy.name) thy.items (relocate rel cs cmd) warnAt emitRestrictions
+          theories
       let restricted := !thy.restrictions.isEmpty
       let names := ", ".intercalate (thy.restrictions.toList.map (s!"`{·.name}`"))
       -- each lemma: the formula Tamarin's guardedness check reads, the statement's formula,
