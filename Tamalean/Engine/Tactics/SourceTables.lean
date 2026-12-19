@@ -50,7 +50,8 @@ command rebuilds each entry as a literal term and emits:
 * `T.entry<k>_checks`, the plan checker's verdict `checkLeafPlan … = some leaves` on the literal
   start (the entry's seeds, if it has any, in front of its goal), plan and leaves, proved by
   reflexivity: the kernel evaluates the checker, and with it the reflected closer of every leaf
-  a test of the search closes, on the constraints the search names;
+  a test of the search closes, on the constraints the search names; under `tamalean.check
+  "native"` compiled code evaluates it instead, and under `"none"` it is `sorry`;
 * `T.entry<k>_closed<j>`, one theorem per closed leaf in Lean's context, one only a test of a
   theory with a table of variants or a group closes, which has no reflected closer: no valuation
   realizes it on a valid trace (one the criteria keep), proved in Lean's context as `certify`
@@ -132,13 +133,13 @@ open Tamalean.Spec
 
 /-- **Measurements**, off by default: with `set_option tamalean.sourceTableStats true`, the
 commands that emit a source table log, per entry, its cases, its closed leaves proved and those
-emitted open, the kernel's time for the plan check and the time of the closed leaves' proofs, and
+emitted open, the time of the plan check and the time of the closed leaves' proofs, and
 the command's total.  The kernel then checks every declaration before the next is made
 (`Elab.async` off inside the command), so the times include its checks of the leaves' theorems. -/
 register_option tamalean.sourceTableStats : Bool := {
   defValue := false
   descr := "`source_table` logs, per entry, its cases and closed leaves and the time of the \
-    kernel's plan check and of the closed leaves' proofs (measurements only)"
+    plan check and of the closed leaves' proofs (measurements only)"
 }
 
 /-- **The fuel of the search that drops a branch** when a table is computed
@@ -270,7 +271,7 @@ private structure EntryStats where
   /-- The leaves emitted open, each with its position among the entry's leaves and the test that
   judged it closed. -/
   opened : List (Nat × String)
-  kernelMs : Nat
+  checkMs : Nat
   leavesMs : Nat
   /-- Whether the kernel decided the entry is in the scope (`SourceEntry.scopeB`). -/
   inScope : Bool := true
@@ -278,7 +279,7 @@ private structure EntryStats where
 /-- **Emit one entry** `d` of a table as `name` (`T.entry<k>`), with its certificate
 `name_checked`: the closed leaves first, each a theorem `name_closed<j>` or, where Lean's
 automation does not close it, emitted open; then the entry, the plan checker's verdict on it from
-its seeds and its goal (`name_checks`, which the kernel evaluates), and the certificate from
+its seeds and its goal (`name_checks`, checked as `tamalean.check` says), and the certificate from
 these.  `seedsHold` has, for each seed of the entry in its order, a proof that it holds on every
 valid trace of the certificate's set, under every valuation (`SourceEntry.CheckedOn.seedsHold`):
 the theorem of the lemma seeded (`ReusableLemma.seeded_holds`). -/
@@ -331,19 +332,31 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
   addAndCompileCut name entryTy
     (mkAppN (mkConst ``SourceEntry.mk) #[sig, goalE, planE, leavesE, guardE, seedsE])
   let entry := mkConst name
-  -- the plan checker's verdict, on the literal start, plan and leaves: the kernel evaluates it
+  -- the plan checker's verdict, on the literal start, plan and leaves
   let lhs := mkAppN (mkConst ``checkLeafPlan)
     #[sig, T.inst, T.registry, T.A.C, T.A.E, T.A.D, startE, planE]
   let rhs := mkApp2 (mkConst ``Option.some [0]) (mkApp (mkConst ``List [0]) ctxTy)
     (listE ctxTy (leaves.toList.map (·.1)))
   let checks := suffixed "_checks"
+  let mode ← checkMode
   let t₂ ← IO.monoMsNow
   try
+    let (type, value) ← match mode with
+      | .kernel => pure (← mkEq lhs rhs, ← mkEqRefl rhs)
+      | _ =>
+          let chk := mkAppN (mkConst ``SourceEntry.checks)
+            #[sig, T.inst, T.registry, T.A.C, T.A.E, T.A.D, entry]
+          let h ← if mode == .native then nativeTrue s!"the plan of the entry of {d.text}" chk
+            else mkLabeledSorry (← mkEq chk (mkConst ``Bool.true)) (synthetic := false)
+                   (unique := true)
+          let value := mkAppN (mkConst `Tamalean.Engine.Refutation.Checker.SourceEntry.checks_eq)
+            #[sig, T.inst, T.registry, T.A.C, T.A.E, T.A.D, entry, h]
+          pure (← inferType value, value)
     withOptions (fun o => Elab.async.set (maxHeartbeats.set o 0) false) <|
-      addDecl (.thmDecl { name := checks, levelParams := [], type := ← mkEq lhs rhs
-                          value := ← mkEqRefl rhs })
+      addDecl (.thmDecl { name := checks, levelParams := [], type, value })
   catch e =>
-    throwError "source_table: the kernel does not confirm the plan of the entry of {d.text} \
+    let who := if mode == .native then "compiled code" else "the kernel"
+    throwError "source_table: {who} does not confirm the plan of the entry of {d.text} \
       (`checkLeafPlan` does not return the leaves the unfolding gives); this is a bug of the \
       unfolding\n{e.toMessageData}"
   let t₃ ← IO.monoMsNow
@@ -385,7 +398,7 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
   return { text := d.text, nodes := d.nodes
            cases := (leaves.filter (!·.2)).size - opened.size
            proved := closedThms.size, opened := opened.toList
-           kernelMs := t₃ - t₂, leavesMs := t₁ - t₀ }
+           checkMs := t₃ - t₂, leavesMs := t₁ - t₀ }
 
 /-- Whether the commands make a table for `registry`: its theory is a destructor layer over free
 constructors, or one with ground equations (`GTheory.structuralOrGroundLayerB`, evaluated by the
@@ -910,14 +923,14 @@ def sourceTableMade (name? : Option Name) (registryStx? : Option Syntax) (overEv
     let lines := stats.toList.map fun s =>
       s!"  {s.text}: plan of {s.nodes} nodes, {Search.plural s.cases "case" "cases"}, \
         {s.proved} closed leaves proved in {s.leavesMs} ms, {s.opened.length} emitted open, \
-        plan checked by the kernel in {s.kernelMs} ms" ++
+        plan checked in {s.checkMs} ms" ++
         (if s.inScope then "" else ", outside the scope")
     let sum := fun (f : EntryStats → Nat) => stats.foldl (fun n s => n + f s) 0
     logInfo m!"source_table: {Search.plural stats.size "entry" "entries"}, \
       {sum (·.cases)} cases, {sum (·.proved)} closed leaves proved, \
       {sum (·.opened.length)} emitted open, over \
       {if overEveryTrace then "every trace" else "non-redundant traces"}; the unfolding \
-      {unfoldMs} ms, the kernel's plan checks {sum (·.kernelMs)} ms, the closed leaves \
+      {unfoldMs} ms, the plan checks {sum (·.checkMs)} ms, the closed leaves \
       {sum (·.leavesMs)} ms, the command {t₁ - t₀} ms\n{"\n".intercalate lines}"
   if register then
     if let some r := registryName? then

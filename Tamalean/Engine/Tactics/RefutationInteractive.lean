@@ -126,6 +126,10 @@ open Tamalean.Spec
 applies where a goal is closed by what the search found: `certify` (with `by_induction`, with
 `with [...]`, and the trace of an exists-trace lemma), `certify_all_traces`, `certify_leaf`, and
 the plans of `close_suffix`, `saturate`, `refute`, `chase` when it closes the leaf, and `rclose`.
+It applies to each step of the step tactics too (`rstep`, `chase`, `origin`, `collide`, `refute`):
+outside `"kernel"` compiled code computes the step's cases, and the step and the closers of its
+cases are checked by compiled code (`"native"`) or `sorry` (`"none"`); and to the check of each
+entry's plan in the tables `source_table` emits.
 The search is the same in every mode; the modes are there to measure each part of the work by
 changing one option (`tamalean.timePhases` logs the time of each), and `"native"` to prove what
 the kernel takes too long to check.
@@ -150,9 +154,10 @@ on the compiler: its examples on MinimalPSK, and every proof of the WireGuard ex
 about an hour.  Only that folder's declarations may depend on the axioms it adds
 (`scripts/guards/AxiomGate.lean`); `"none"` is used only in its test
 (`Test/Tactics/CheckModes.lean`).  CI rejects either option elsewhere.
-`check <plan>`, `check_open_partial`, `refute_enter` and a step tactic's single reduction are
-checked by the kernel in every mode, and so are the tables `source_table` emits; a leaf closed in
-Lean's context is a theorem the kernel checks. -/
+`check <plan>`, `check_open_partial`, `refute_enter`, `witness` and `rclose` on a leaf without the
+trace's hypotheses are checked by the kernel in every mode, and so are the cases `source_table`
+writes out for a table with seeds (`T_cases_eq`); a leaf closed in Lean's context is a theorem the
+kernel checks. -/
 register_option tamalean.check : String := {
   defValue := "kernel"
   descr := "who checks the search's answer: \"kernel\" (default; trusts the kernel), \"native\" \
@@ -1489,17 +1494,47 @@ inductive CaseOutcome where
   that closer on the constraints the search names: it is a goal. -/
   | gap (g : MVarId)
 
+/-- The cases of a step, encoded, for compiled code (`tamalean.check` not `"kernel"`). -/
+def stepCasesD {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+    (registry : GRuleRegistry Sig) [RegistryCarrier registry] (cases : Option (List (Ctx Sig))) :
+    Option (List (List ConstraintD)) :=
+  cases.bind (·.mapM (encodeCtx registry))
+
+private unsafe def evalStepCasesImpl (e : Expr) : MetaM (Option (List (List ConstraintD))) := do
+  evalExpr (Option (List (List ConstraintD)))
+    (← mkAppM ``Option #[← mkAppM ``List #[← mkAppM ``List #[mkConst ``ConstraintD]]]) e
+
+@[implemented_by evalStepCasesImpl]
+private def evalStepCases (_e : Expr) : MetaM (Option (List (List ConstraintD))) := return none
+
+/-- `chk = true` by the kernel (`"kernel"`), compiled code (`"native"`) or `sorry` (`"none"`);
+`none` where the kernel or compiled code rejects it. -/
+private def stepCheck (mode : CheckMode) (chk : Expr) : MetaM (Option Expr) := do
+  let tru := mkConst ``Bool.true
+  match mode with
+  | .kernel =>
+      if (← kernelAccepts chk).1 then
+        return some (← mkExpectedTypeHint (← mkEqRefl tru) (← mkEq chk tru))
+      return none
+  | .native =>
+      match ← nativeEqTrue `native_decide chk with
+      | .success prf => return some prf
+      | .notTrue => return none
+  | .unchecked =>
+      return some (← mkLabeledSorry (← mkEq chk tru) (synthetic := false) (unique := true))
+
 /-- Apply one reduction `rExpr` to leaf `g : CtxRealized registry dt ctx → False`, with every
 case of it as a goal `CtxRealized registry dt caseᵢ → False`, in its order.  A case the search
 judges closed by the syntactic closer (`Search.prunedCase`, the cases a plan of the search has no
 sub-plan for) is closed at once by the reflected closer the oracle hints it to, the syntactic one,
-on the constraints the search names (`Search.leafHint`, `NamedCloser.closes`), which the kernel
-evaluates; the others are left.  Assumes it runs inside `g.withContext`.  Fails if the reduction
-does not apply.  This is the verified core of `rstep`.
+on the constraints the search names (`Search.leafHint`, `NamedCloser.closes`); the others are
+left.  Assumes it runs inside `g.withContext`.  Fails if the reduction does not apply.  This is
+the verified core of `rstep`.
 
 The reduction is checked over non-redundant traces, with `checkReductionR`, through
 `checkReductionR_step`, or, where the registry has graph sources (`L`), with them first, as
-`certify`'s plans are (`checkReductionG`, `checkReductionG_step`). -/
+`certify`'s plans are (`checkReductionG`, `checkReductionG_step`).  The step and the closers are
+checked by the kernel, compiled code or `sorry`, as `tamalean.check` says. -/
 def applyReductionCore (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVarId)
     (rExpr : Expr) (L : LeafData) : TacticM (Array CaseOutcome) := do
   let (R, hn) ← recoverNonRedundantHyp
@@ -1512,15 +1547,29 @@ def applyReductionCore (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVar
     | none => mkAppM ``checkReductionR #[registry, A.D, ctx, rExpr]
     | some (D, _) =>
         pure (mkAppN (mkConst ``checkReductionG) #[sig, dI, registry, A.C, A.E, D, ctx, rExpr])
-  let scrutV ← kernelWhnf scrut
-  let ctxsExpr ← match_expr scrutV with
-    | Option.some _ l => pure l
-    | Option.none _ =>
-        throwError "this reduction does not apply to the current context{indentExpr rExpr}"
-    | _ => throwError "reduction evaluation got stuck at{indentExpr scrutV}"
-  let litCtxs ← ((← peelList ctxsExpr).mapM (literalCtx sig) : MetaM (Array Expr))
+  let mode ← checkMode
+  let notApplies := m!"this reduction does not apply to the current context{indentExpr rExpr}"
+  -- the cases: by the kernel, or, outside `"kernel"`, by compiled code
+  let litCtxs ← if mode == .kernel then
+      let scrutV ← kernelWhnf scrut
+      let ctxsExpr ← match_expr scrutV with
+        | Option.some _ l => pure l
+        | Option.none _ => throwError notApplies
+        | _ => throwError "reduction evaluation got stuck at{indentExpr scrutV}"
+      ((← peelList ctxsExpr).mapM (literalCtx sig) : MetaM (Array Expr))
+    else
+      let some cs ← evalStepCases (mkAppN (mkConst ``stepCasesD) #[sig, dI, registry, A.C, scrut])
+        | throwError notApplies
+      let sc ← mkSymCtx "step" sig registry
+      let cTy ← mkAppM ``Constraint #[sig]
+      cs.toArray.mapM fun c => do
+        mkListLit cTy (← c.mapM fun x => (constraintE sc registry x : MetaM Expr))
   let litList ← mkListLit (← mkAppM ``Ctx #[sig]) litCtxs.toList
-  let hred ← unlimited <| mkDecideProof (← mkEq scrut (← mkAppM ``Option.some #[litList]))
+  let eqn ← mkEq scrut (← mkAppM ``Option.some #[litList])
+  let hred ← match mode with
+    | .kernel => unlimited <| mkDecideProof eqn
+    | .native => do mkAppM ``of_decide_eq_true #[← nativeTrue "a step's cases" (← mkDecide eqn)]
+    | .unchecked => mkLabeledSorry eqn (synthetic := false) (unique := true)
   let hv ← mkValidTrace registry dt htr hfu
   let contra ← mkAppOptM ``Plan.close #[some sig, some (mkConst ``Closer.contra)]
   let mut outcomes : Array CaseOutcome := #[]
@@ -1531,7 +1580,7 @@ def applyReductionCore (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVar
         (mkConst ``False))
     pfs := pfs.push m
     -- compiled: the search's judgement, and the oracle's hint, the closer and the positions of
-    -- the constraints it needs; the kernel evaluates that closer on them
+    -- the constraints it needs; `stepCheck` checks that closer on them
     unless ← evalBool (← mkAppM ``Search.prunedCase #[registry, lit]) do
       outcomes := outcomes.push (.goal m.mvarId!)
       continue
@@ -1541,9 +1590,7 @@ def applyReductionCore (g : MVarId) (sig registry dt ctx : Expr) (htr hfu : FVar
         let cE := namedCloserE c
         let chk := mkAppN (mkConst ``NamedCloser.check) #[sig, dI, registry, A.C, A.E, A.D,
           mkAppN (mkConst ``Ctx.atPositions) #[sig, lit, positionsE keep], cE]
-        if (← kernelAccepts chk).1 then
-          let tru := mkConst ``Bool.true
-          let hchk ← mkExpectedTypeHint (← mkEqRefl tru) (← mkEq chk tru)
+        if let some hchk ← stepCheck mode chk then
           m.mvarId!.assign (mkAppN (mkConst `Tamalean.Engine.Refutation.NamedCloser.closes)
             #[sig, dI, registry, A.C, A.E, R, A.ev, dt, hv, .fvar hn, cE, positionsE keep, lit,
               hchk])
@@ -2187,7 +2234,7 @@ def handPlanCheckCore (mode : HandPlanMode) (tactic : String) (usingStx? : Optio
 
 Each asks the search, compiled, what to do at the current leaf (`Search.nodeStep`,
 `Search.closingPlanData`, `Search.outlineData`) and puts only its answer into the proof: a
-literal reduction, re-derived by the kernel through `checkReductionR_step`, or a literal
+literal reduction, re-derived through `checkReductionR_step`, or a literal
 plan with an explicit leaf for every case, checked through `checkLeafPlan_sound`, whose leaves
 hinted to Lean's context are closed there (`closeWithLeafPlan`). -/
 

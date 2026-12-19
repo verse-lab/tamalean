@@ -10,14 +10,16 @@ meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 `set_option tamalean.check` says who checks what the search found, where a tactic closes a goal by
 it (`certify`, `certify_all_traces`, `certify_leaf`, and the plans of `close_suffix`, `saturate`,
-`refute`, `chase` and `rclose`): `"kernel"`, the default; `"native"`, compiled code, as
+`refute`, `chase` and `rclose`), and who checks each step of a step tactic and each entry's plan of
+a table `source_table` emits: `"kernel"`, the default; `"native"`, compiled code, as
 `native_decide` does, the plan not settled, so the proof relies on the Lean compiler; `"none"`,
-nobody: the goal is closed with `sorry`, so the declaration warns that it uses `sorry`.
+nobody: the goal is closed with `sorry`, and a step's check and an entry's are `sorry`, so the
+declaration warns that it uses `sorry`.
 
 The theorems that use `"native"` are in `Tamalean/Examples/Native/`, whose declarations alone may
 depend on the axioms it adds (`scripts/guards/AxiomGate.lean`).  This is the one file that sets
-the option to `"none"` (CI rejects it elsewhere), and only in `example`s, so no theorem depends on
-`sorry`.
+the option to `"none"` (CI rejects it elsewhere), and only in `example`s and in a table it does not
+keep, so no declaration depends on `sorry`.
 -/
 
 public section
@@ -72,6 +74,31 @@ example :
     ModuloTheory.Sat registry.textbook
       (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := by
   certify
+
+/--
+warning: declaration uses `sorry`
+-/
+#guard_msgs in
+set_option tamalean.check "none" in
+/-- A nonce is registered once, by step tactics: nobody checks the steps, nor the closer of the
+case the last one closes at once. -/
+example :
+    model.Holds (tamarinFormula
+      All a b c d n #i #j.
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
+  refute_enter
+  origin Register 2
+  origin Register 2
+  collide 4
+
+-- The table of `KU(h(?0))`, its entry's plan checked by nobody; the table is not kept.
+/--
+warning: declaration uses `sorry`
+-/
+#guard_msgs in
+set_option tamalean.check "none" in
+run_cmd Lean.withoutModifyingEnv do
+  Lean.Elab.Command.elabCommand (← `(command| source_table T for registry goals [hashP (mv 0)]))
 
 /-! ## Any other value -/
 

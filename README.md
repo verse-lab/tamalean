@@ -387,8 +387,10 @@ The option `tamalean.check` says who checks the plan or the trace that the searc
 | `"none"` | nothing checks them: the goal is closed with `sorry`, and Lean warns that the declaration uses `sorry` | nothing: it proves nothing |
 
 The option applies wherever a goal is closed by what the search found: `certify`,
-`certify_all_traces`, `certify_leaf`, and the steps that close a leaf by a search. A plan written
-by hand (`check`) and a single step are checked by the kernel in every mode. The modes let one
+`certify_all_traces`, `certify_leaf`, and the steps that close a leaf by a search. It also applies
+to each step of the step tactics (`rstep`, `chase`, `origin`, `collide`, `refute`) and to each
+entry's plan in the tables `source_table` emits. A plan written by hand (`check`,
+`check_open_partial`), `refute_enter` and `witness` are checked by the kernel in every mode. The modes let one
 measure each part of the work: with `set_option tamalean.timePhases true`, `certify` logs the
 milliseconds of the search, of preparing the plan (dropping steps, encoding, rebuilding it as
 terms) and of the check. The theorems that use `"native"` are in `Tamalean/Examples/Native/`, and
@@ -476,7 +478,7 @@ The tests under `Tamalean/Test` hold many more small models, most of them `.spth
 | `Tamalean/Engine/` | everything the search, the checker and the tactics run, compiled to native code: the syntax, the normalizers, the plan checker, the search, the tactics and the front ends |
 | `Tamalean/Metatheory/` | why the engine is right: the bridges between the textbook attacker, every trace and the non-redundant traces, the soundness of the checker and of the sources, and the completeness statements |
 | `Tamalean/Metatheory/Theories/` | the certified equational theories: those of the builtins, Diffie–Hellman (`DHGroup`, on top of `DHMonoid`), xor (`Xor`) and multiset union (`Multiset`), the commutative ring of exponents (`ExpRing`: `+`, `neg`, `zero`, `*`, `one`), exponentiation over that ring (`DHRing`: `exp` and `DH_neutral` with the ring's exponents), and the module over it (`DHModule`: a product of group elements `gmult`, with `g^(x+y) = g^x · g^y`), with the ring's reading in every commutative ring (sound, and against `ZMod q` faithful for all primes, or for one prime under a coefficient and degree bound) and the module's in every module over one (sound, and against the cyclic group `ZMod q` faithful in the same two forms); the module is the builtin `diffie-hellman-additive`, and no builtin uses the ring or exponentiation over it alone |
-| `Tamalean/Examples/` | the examples above; `Native/` holds every proof whose plan or trace compiled code checks (`tamalean.check "native"`): three on MinimalPSK, and the WireGuard example |
+| `Tamalean/Examples/` | the examples above; `Native/` holds every proof whose plan or trace compiled code checks (`tamalean.check "native"`): four on MinimalPSK, and the WireGuard example |
 | `Tamalean/Test/` | the tests, one folder per area (`Frontend`, `Spthy`, `Checker`, `Search`, `Tactics`, …) |
 | `scripts/` | the checks CI runs besides the build: every Lean file is built, the axiom check, that the trusted specification imports only Lean, Mathlib and itself, what it reaches (`SpecClosure.lean`) |
 
