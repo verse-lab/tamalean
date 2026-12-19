@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Examples.HEncMonoid.Model
 meta import Tamalean.Examples.HEncMonoid.Model
+public import Tamalean.Examples.HEncMonoid.Secrecy
 
 /-!
 # The lemmas of `henc_tally.spthy`, modulo the theory
@@ -18,11 +19,11 @@ ciphertexts, and the normal form of `hdec(hadd(henc(~v1, pk(~k)), henc(~v2, pk(~
 `padd(~v1, ~v2)`.  It says what the tally computes from two ballots cast under its key; a tally
 of a ballot the attacker posts is outside its premise.
 
-`vote_secrecy` is not proved here.  `certify_all_traces` stops at a leaf where a step of a chain
-through the theory's deconstructions makes a vote's fresh name a ciphertext, which the leaf's
-check does not refute.  A proof would close the attacker's knowledge of a vote in Lean's context
-by a forward invariant of the theory: every term the attacker knows holds the vote only under
-encryption with the uncorrupted tallier's key.
+`vote_secrecy` is proved by a forward invariant (`Secrecy.lean`).  `certify_all_traces` stops at
+a leaf where a step of a chain through the theory's deconstructions makes a vote's fresh name a
+ciphertext, which the leaf's check does not refute.  The invariant closes the attacker's knowledge
+of a vote in Lean's context: every term the attacker knows holds an honest vote only under
+encryption with the key of a tallier that is never corrupted.
 -/
 
 @[expose] public section
@@ -70,6 +71,13 @@ theorem tally_executable : Lemmas.tally_executable := by
 theorem tally_integrity : Lemmas.tally_integrity := by
   certify_all_traces
 
+/-- **`lemma vote_secrecy`**, over every trace:
+
+    All pkT v c #i. Cast(pkT, v, c) @ #i
+      ==> (not (Ex #j. K(v) @ #j)) | (Ex #r. Corrupt(pkT) @ #r)
+-/
+theorem vote_secrecy : Lemmas.vote_secrecy := HEncTally.Secrecy.vote_secrecy
+
 /-- info: 'Tamalean.Examples.HEncMonoid.tally_executable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms tally_executable
@@ -77,5 +85,9 @@ theorem tally_integrity : Lemmas.tally_integrity := by
 /-- info: 'Tamalean.Examples.HEncMonoid.tally_integrity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms tally_integrity
+
+/-- info: 'Tamalean.Examples.HEncMonoid.vote_secrecy' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms vote_secrecy
 
 end Tamalean.Examples.HEncMonoid
