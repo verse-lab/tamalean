@@ -187,7 +187,9 @@ def fittingAssignments (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPa
 /-! ## Distributing a union
 
 An equation `u(x, y) = u(~a, ~b)` at a union `u` the carrier records (`GTheory.unions`), whose
-side `u(~a, ~b)` has parts that are one element each under every valuation (`unionAtom`), holds
+side `u(~a, ~b)` has parts that are one element each under every valuation of the context
+(`unionAtom`: names, metavariables sorted fresh or public, applications of argument-wise symbols),
+holds
 exactly when the elements `~a`, `~b` are distributed over the parts `x`, `y` of the other side,
 each part taking at least one: `x = ~a ∧ y = ~b` or `x = ~b ∧ y = ~a`.  Tamarin finds them as the
 unifiers modulo AC.  Each case equates every part with the union of its share (`unionCases`); the
@@ -207,11 +209,11 @@ def unionOf (u : Sig.FunSym) : List Sig.GTermPattern → Sig.GTermPattern
   | p :: ps => .func u [p, unionOf u ps]
 
 /-- **A part that is one element at `u`** under every valuation that gives the metavariables
-`fresh` fresh names: a name, such a metavariable, or an application of another symbol at which the
-carrier normalizes argument-wise. -/
-def unionAtom (T : GTheory Sig) (fresh : List TermMetaId) (u : Sig.FunSym) :
+`fresh` fresh names and those of `pub` public names: a name, such a metavariable, or an application
+of another symbol at which the carrier normalizes argument-wise. -/
+def unionAtom (T : GTheory Sig) (fresh pub : List TermMetaId) (u : Sig.FunSym) :
     Sig.GTermPattern → Bool
-  | .metaVar m => fresh.contains m
+  | .metaVar m => fresh.contains m || pub.contains m
   | .fresh _ | .const _ => true
   | .func f _ => f != u && T.argwise f
 
@@ -234,34 +236,34 @@ end Distributions
 
 /-- **`l = r` split at a union**: `l` an application of `u` to two arguments, `u` a union of the
 carrier, no destructor and binary, and the parts of `r` one element each (`unionAtom`). -/
-def unionSideAt? (T : GTheory Sig) (fresh : List TermMetaId) (l r : Sig.GTermPattern) :
+def unionSideAt? (T : GTheory Sig) (fresh pub : List TermMetaId) (l r : Sig.GTermPattern) :
     Option (Sig.FunSym × Sig.GTermPattern × Sig.GTermPattern) :=
   match l with
   | .func u [_, _] =>
       if T.unions.contains u && !Sig.isDestructor u && Sig.funArity u == 2
-          && (unionParts u r).all (unionAtom T fresh u) then some (u, l, r)
+          && (unionParts u r).all (unionAtom T fresh pub u) then some (u, l, r)
       else none
   | _ => none
 
 /-- **The union an equation is split at**, with the side split and the side distributed over it,
 in either orientation (`unionSideAt?`). -/
-def unionSide? (T : GTheory Sig) (fresh : List TermMetaId) (l r : Sig.GTermPattern) :
+def unionSide? (T : GTheory Sig) (fresh pub : List TermMetaId) (l r : Sig.GTermPattern) :
     Option (Sig.FunSym × Sig.GTermPattern × Sig.GTermPattern) :=
-  (unionSideAt? T fresh l r).orElse fun _ => unionSideAt? T fresh r l
+  (unionSideAt? T fresh pub l r).orElse fun _ => unionSideAt? T fresh pub r l
 
 /-- **The cases of `l = r` at the union `u`**, `r`'s parts one element each: one per way to
 distribute the parts of `r` over those of `l` (`distributions`), a part of `l` that is one element
 taking one, each with the equations of the parts of `l` with the unions of their shares. -/
-def unionCases (T : GTheory Sig) (fresh : List TermMetaId) (u : Sig.FunSym)
+def unionCases (T : GTheory Sig) (fresh pub : List TermMetaId) (u : Sig.FunSym)
     (l r : Sig.GTermPattern) : List (List (Sig.GTermPattern × Sig.GTermPattern)) :=
   let ls := unionParts u l
   (((distributions ls.length (unionParts u r)).filter fun d =>
-      (ls.zip d).all fun pd => !unionAtom T fresh u pd.1 || pd.2.length == 1).map
+      (ls.zip d).all fun pd => !unionAtom T fresh pub u pd.1 || pd.2.length == 1).map
     fun d => (ls.zip d).map fun pd => (pd.1, unionOf u pd.2)).eraseDups
 
 /-- **The split of `l = r` at a union** (`unionSide?`, `unionCases`), if it has one. -/
-def unionSplit (T : GTheory Sig) (fresh : List TermMetaId) (l r : Sig.GTermPattern) :
+def unionSplit (T : GTheory Sig) (fresh pub : List TermMetaId) (l r : Sig.GTermPattern) :
     Option (List (List (Sig.GTermPattern × Sig.GTermPattern))) :=
-  (unionSide? T fresh l r).map fun (u, l, r) => unionCases T fresh u l r
+  (unionSide? T fresh pub l r).map fun (u, l, r) => unionCases T fresh pub u l r
 
 end Tamalean.Engine.Refutation.Checker

@@ -16,8 +16,9 @@ engine's theory records every symbol it declares, `RTheory.unions`), the split o
 3. a part of the open side that is one element takes one element: `mun(~4, ?1) = mun(~2, ~3)`
    has two cases;
 4. no case where the open side has more parts than the other has elements: `mun(?0, ?1) = ~2`;
-5. the split does not apply where the other side has a metavariable that is not sorted fresh, or
-   over a carrier that records no union;
+5. a metavariable sorted public is one element too: `mun(?0, ?1) = mun(~2, $7)` has two cases;
+   the split does not apply where the other side has a metavariable that is sorted neither fresh
+   nor public, or over a carrier that records no union;
 6. the checker's cases on a context with the equation: one per distribution, with its equations;
 7. the sort closers refute a binary union sorted as a name (`neverAtom`), not another application
    of the union's symbol.
@@ -42,33 +43,40 @@ example : T.unions = [.mun] := rfl
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
 private def mun (a b : Pat) : Pat := .func .mun [a, b]
 private def fresh : List TermMetaId := [⟨2⟩, ⟨3⟩, ⟨4⟩, ⟨5⟩]
+private def pub : List TermMetaId := [⟨7⟩]
 
 /- 1. Two parts, two elements, either orientation. -/
-#guard (unionSplit T fresh (mun (mv 0) (mv 1)) (mun (mv 2) (mv 3))).map (·.length) == some 2
-#guard ((unionSplit T fresh (mun (mv 0) (mv 1)) (mun (mv 2) (mv 3))).getD []).contains
+#guard (unionSplit T fresh pub (mun (mv 0) (mv 1)) (mun (mv 2) (mv 3))).map (·.length) == some 2
+#guard ((unionSplit T fresh pub (mun (mv 0) (mv 1)) (mun (mv 2) (mv 3))).getD []).contains
   [(mv 0, mv 2), (mv 1, mv 3)]
-#guard ((unionSplit T fresh (mun (mv 0) (mv 1)) (mun (mv 2) (mv 3))).getD []).contains
+#guard ((unionSplit T fresh pub (mun (mv 0) (mv 1)) (mun (mv 2) (mv 3))).getD []).contains
   [(mv 0, mv 3), (mv 1, mv 2)]
-#guard unionSplit T fresh (mun (mv 2) (mv 3)) (mun (mv 0) (mv 1)) ==
-  unionSplit T fresh (mun (mv 0) (mv 1)) (mun (mv 2) (mv 3))
+#guard unionSplit T fresh pub (mun (mv 2) (mv 3)) (mun (mv 0) (mv 1)) ==
+  unionSplit T fresh pub (mun (mv 0) (mv 1)) (mun (mv 2) (mv 3))
 
 /- 2. Three elements over two parts. -/
-#guard (unionSplit T fresh (mun (mv 0) (mv 1)) (mun (mv 2) (mun (mv 3) (mv 4)))).map (·.length) ==
-  some 6
-#guard ((unionSplit T fresh (mun (mv 0) (mv 1)) (mun (mv 2) (mun (mv 3) (mv 4)))).getD []).contains
+#guard (unionSplit T fresh pub (mun (mv 0) (mv 1)) (mun (mv 2) (mun (mv 3) (mv 4)))).map
+  (·.length) == some 6
+#guard ((unionSplit T fresh pub (mun (mv 0) (mv 1)) (mun (mv 2) (mun (mv 3) (mv 4)))).getD []).contains
   [(mv 0, mun (mv 2) (mv 3)), (mv 1, mv 4)]
 
 /- 3. A part that is one element takes one. -/
-#guard (unionSplit T fresh (mun (mv 4) (mv 1)) (mun (mv 2) (mv 3))).map (·.length) == some 2
-#guard (unionSplit T fresh (mun (mv 4) (mv 1)) (mun (mv 2) (mun (mv 3) (mv 5)))).map (·.length) ==
+#guard (unionSplit T fresh pub (mun (mv 4) (mv 1)) (mun (mv 2) (mv 3))).map (·.length) == some 2
+#guard (unionSplit T fresh pub (mun (mv 4) (mv 1)) (mun (mv 2) (mun (mv 3) (mv 5)))).map (·.length) ==
   some 3
 
 /- 4. More parts than elements: no case. -/
-#guard unionSplit T fresh (mun (mv 0) (mv 1)) (mv 2) == some []
+#guard unionSplit T fresh pub (mun (mv 0) (mv 1)) (mv 2) == some []
 
-/- 5. Not split: a metavariable not sorted fresh on the other side, or no union recorded. -/
-#guard unionSplit T fresh (mun (mv 0) (mv 1)) (mun (mv 2) (mv 6)) == none
-#guard unionSplit (GTheory.free S) fresh (mun (mv 0) (mv 1)) (mun (mv 2) (mv 3)) == none
+/- 5. A metavariable sorted public is one element; not split: a metavariable not sorted, or no
+union recorded. -/
+#guard ((unionSplit T fresh pub (mun (mv 0) (mv 1)) (mun (mv 2) (mv 7))).getD []).contains
+  [(mv 0, mv 2), (mv 1, mv 7)]
+#guard ((unionSplit T fresh pub (mun (mv 0) (mv 1)) (mun (mv 2) (mv 7))).getD []).contains
+  [(mv 0, mv 7), (mv 1, mv 2)]
+#guard (unionSplit T fresh pub (mun (mv 0) (mv 1)) (mun (mv 2) (mv 7))).map (·.length) == some 2
+#guard unionSplit T fresh pub (mun (mv 0) (mv 1)) (mun (mv 2) (mv 6)) == none
+#guard unionSplit (GTheory.free S) fresh pub (mun (mv 0) (mv 1)) (mun (mv 2) (mv 3)) == none
 
 /- 6. The checker's cases. -/
 private def ctx : Ctx S :=
@@ -85,6 +93,21 @@ private def checkerCases : List (Ctx S) :=
   c.contains (Constraint.eqTerm (mv 0) (mv 2)) && c.contains (Constraint.eqTerm (mv 1) (mv 3))
 #guard checkerCases.any fun c =>
   c.contains (Constraint.eqTerm (mv 0) (mv 3)) && c.contains (Constraint.eqTerm (mv 1) (mv 2))
+
+/- …and with a metavariable sorted public, `mun(?0, ?1) = mun(~2, $7)`. -/
+private def ctxPub : Ctx S :=
+  [Constraint.eqTerm (mun (mv 0) (mv 1)) (mun (mv 2) (mv 7)),
+    .termCondition (.isFresh (mv 2)), .termCondition (.isConst (mv 7))]
+
+private def checkerCasesPub : List (Ctx S) :=
+  ((checkSplitAtomsReduction registry (Supply.ofCtx ctxPub) ctxPub
+    (mun (mv 0) (mv 1)) (mun (mv 2) (mv 7))).getD []).map (·.2)
+
+#guard checkerCasesPub.length == 2
+#guard checkerCasesPub.any fun c =>
+  c.contains (Constraint.eqTerm (mv 0) (mv 2)) && c.contains (Constraint.eqTerm (mv 1) (mv 7))
+#guard checkerCasesPub.any fun c =>
+  c.contains (Constraint.eqTerm (mv 0) (mv 7)) && c.contains (Constraint.eqTerm (mv 1) (mv 2))
 
 /- 7. A union is never a name. -/
 #guard neverAtom T (mun (mv 0) (mv 1))

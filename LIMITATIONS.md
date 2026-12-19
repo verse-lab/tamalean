@@ -167,7 +167,8 @@ records a variant table for `exp` only, and two groups: the Diffie–Hellman exp
 group, and its equations are not solved so. An equation at a union the carrier records
 (`GTheory.unions`, an associative and commutative symbol with no further equation) is split by
 `splitAtoms` on the ways to distribute the elements of one side over the parts of the other, where
-that side's parts are names, metavariables sorted fresh, or applications of argument-wise symbols:
+that side's parts are names, metavariables sorted fresh or public, or applications of argument-wise
+symbols:
 `comb(?x, ?y) = comb(~a, ~b)` gives `?x = ~a ∧ ?y = ~b` and `?x = ~b ∧ ?y = ~a`. It does not apply
 where both sides have other metavariables. The AC engine's rewrite theory records every symbol it
 declares as a union (`RTheory.unions`), and the layer of a model's equations keeps them: multiset

@@ -841,7 +841,8 @@ theorem splitAtoms_extends (registry : GRuleRegistry Sig) [RegistryCarrier regis
       have := hAreps a (mem_repsOf.mp ha) b (mem_repsOf.mp hb) hne
       simpa [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT, GTheory.TermEq] using this
   · obtain ⟨Es, hEs, rfl⟩ := Option.map_eq_some_iff.mp hred
-    obtain ⟨E, hE, hEeq⟩ := unionSplit_complete hfresh hres hEs
+    obtain ⟨E, hE, hEeq⟩ :=
+      unionSplit_complete hfresh (pubMetasR_sound registry hview hdefs n) hres hEs
     refine ⟨_, List.mem_map_of_mem hE, .append hnext henv fun c hc => ?_⟩
     obtain ⟨e, he, rfl⟩ := List.mem_map.mp hc
     simpa [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,

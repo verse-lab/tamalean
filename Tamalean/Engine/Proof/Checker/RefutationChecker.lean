@@ -534,7 +534,8 @@ def checkSplitAtomsReduction (registry : GRuleRegistry Sig) [RegistryCarrier reg
     match fittingAssignments registry.theory defs n (negEqs ctx) fresh
       (resolveN defs n l) (resolveN defs n r) with
     | some As => some (As.map (assignmentBranch registry.theory next ctx))
-    | none => (unionSplit registry.theory fresh (resolveN defs n l) (resolveN defs n r)).map
+    | none => (unionSplit registry.theory fresh (pubMetasR defs n ctx.expand)
+        (resolveN defs n l) (resolveN defs n r)).map
         (·.map fun E => next.case registry.theory (E.map fun e => Constraint.eqTerm e.1 e.2) ctx)
   else none
 

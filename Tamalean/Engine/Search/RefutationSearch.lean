@@ -3377,7 +3377,7 @@ def splitAtomsMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     !openEq registry.theory l' r' &&
       (!(!(ms.all (fresh.contains ·)) || decide (maxSplitAtoms < ms.length)
           || l'.freshCeil != 0 || r'.freshCeil != 0)
-        || match unionSide? registry.theory fresh l' r' with
+        || match unionSide? registry.theory fresh (pubMetasR defs n ctx) l' r' with
           | some (u, _, r) => decide ((unionParts u r).length ≤ maxSplitAtoms)
           | none => false)
   eqs.eraseDups.map fun (l, r) => .splitAtoms l r

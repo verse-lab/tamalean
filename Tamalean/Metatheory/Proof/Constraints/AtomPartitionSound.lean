@@ -669,16 +669,21 @@ theorem bag_unionOf (hu : AC.UnionLaw T.normTerm u) :
 variable {T tv}
 
 /-- **A part that is one element is its value's one element.** -/
-theorem bag_of_unionAtom {fresh : List TermMetaId}
-    (hfresh : ∀ m ∈ fresh, ∃ k, T.normTerm (tv m) = .fresh k) {p : Sig.GTermPattern}
-    (h : unionAtom T fresh u p = true) :
+theorem bag_of_unionAtom {fresh pub : List TermMetaId}
+    (hfresh : ∀ m ∈ fresh, ∃ k, T.normTerm (tv m) = .fresh k)
+    (hpub : ∀ m ∈ pub, ∃ c, T.normTerm (tv m) = .const c) {p : Sig.GTermPattern}
+    (h : unionAtom T fresh pub u p = true) :
     AC.bag u (T.normTerm (p.eval tv)) = [T.normTerm (p.eval tv)] := by
   apply AC.bag_of_not_app
   rintro ⟨a, b, hab⟩
   cases p with
   | metaVar m =>
-      obtain ⟨k, hk⟩ := hfresh m (by simpa [unionAtom] using h)
-      simp [hk] at hab
+      simp only [unionAtom, Bool.or_eq_true, List.contains_iff_mem] at h
+      rcases h with h | h
+      · obtain ⟨k, hk⟩ := hfresh m h
+        simp [hk] at hab
+      · obtain ⟨c, hc⟩ := hpub m h
+        simp [hc] at hab
   | fresh n => simp [T.atomsFixed.1 n] at hab
   | const c => simp [T.atomsFixed.2 c] at hab
   | func f args =>
@@ -687,31 +692,33 @@ theorem bag_of_unionAtom {fresh : List TermMetaId}
       injection hab with hf
       exact h.1 hf
 
-theorem flatMap_bag_of_unionAtom {fresh : List TermMetaId}
-    (hfresh : ∀ m ∈ fresh, ∃ k, T.normTerm (tv m) = .fresh k) :
-    ∀ {s : List Sig.GTermPattern}, (∀ q ∈ s, unionAtom T fresh u q = true) →
+theorem flatMap_bag_of_unionAtom {fresh pub : List TermMetaId}
+    (hfresh : ∀ m ∈ fresh, ∃ k, T.normTerm (tv m) = .fresh k)
+    (hpub : ∀ m ∈ pub, ∃ c, T.normTerm (tv m) = .const c) :
+    ∀ {s : List Sig.GTermPattern}, (∀ q ∈ s, unionAtom T fresh pub u q = true) →
       (s.flatMap fun q => AC.bag u (T.normTerm (q.eval tv))) = s.map fun q => T.normTerm (q.eval tv)
   | [], _ => rfl
   | q :: s, h => by
-      rw [List.flatMap_cons, List.map_cons, bag_of_unionAtom hfresh (h q List.mem_cons_self),
-        flatMap_bag_of_unionAtom hfresh (fun q' hq' => h q' (List.mem_cons_of_mem _ hq'))]
+      rw [List.flatMap_cons, List.map_cons, bag_of_unionAtom hfresh hpub (h q List.mem_cons_self),
+        flatMap_bag_of_unionAtom hfresh hpub (fun q' hq' => h q' (List.mem_cons_of_mem _ hq'))]
       rfl
 
 /-- **The distributions cover every valuation**: where `l = r` holds at a union `u`, the parts of
 `r` one element each, the equations of one case of `unionCases` hold. -/
-theorem unionCases_complete (hu : AC.UnionLaw T.normTerm u) {fresh : List TermMetaId}
-    (hfresh : ∀ m ∈ fresh, ∃ k, T.normTerm (tv m) = .fresh k) {l r : Sig.GTermPattern}
-    (hr : (unionParts u r).all (unionAtom T fresh u) = true)
+theorem unionCases_complete (hu : AC.UnionLaw T.normTerm u) {fresh pub : List TermMetaId}
+    (hfresh : ∀ m ∈ fresh, ∃ k, T.normTerm (tv m) = .fresh k)
+    (hpub : ∀ m ∈ pub, ∃ c, T.normTerm (tv m) = .const c) {l r : Sig.GTermPattern}
+    (hr : (unionParts u r).all (unionAtom T fresh pub u) = true)
     (heq : T.normTerm (l.eval tv) = T.normTerm (r.eval tv)) :
-    ∃ E ∈ unionCases T fresh u l r, ∀ e ∈ E, T.normTerm (e.1.eval tv) = T.normTerm (e.2.eval tv) := by
+    ∃ E ∈ unionCases T fresh pub u l r, ∀ e ∈ E, T.normTerm (e.1.eval tv) = T.normTerm (e.2.eval tv) := by
   set nv : Sig.GTermPattern → Sig.GTerm := fun q => T.normTerm (q.eval tv) with hnv
   set ls := unionParts u l
   set rs := unionParts u r
-  have hatoms : ∀ q ∈ rs, unionAtom T fresh u q = true := List.all_eq_true.mp hr
+  have hatoms : ∀ q ∈ rs, unionAtom T fresh pub u q = true := List.all_eq_true.mp hr
   have hperm : ((ls.map fun q => AC.bag u (nv q)).flatten).Perm (rs.map nv) := by
     have hl := bag_unionParts T tv hu l
     have hr' := bag_unionParts T tv hu r
-    rw [flatMap_bag_of_unionAtom hfresh hatoms] at hr'
+    rw [flatMap_bag_of_unionAtom hfresh hpub hatoms] at hr'
     rw [← List.flatMap_def]
     exact hl.symm.trans (heq ▸ hr')
   obtain ⟨d, hd, hF⟩ := mem_distributions_of_perm nv
@@ -720,14 +727,14 @@ theorem unionCases_complete (hu : AC.UnionLaw T.normTerm u) {fresh : List TermMe
   have hF' : List.Forall₂ (fun o s => (AC.bag u (nv o)).Perm (s.map nv)) ls d :=
     List.forall₂_map_left_iff.mp hF
   have hzip := Forall₂.mem_zip hF'
-  have hsub : ∀ pd ∈ ls.zip d, ∀ q ∈ pd.2, unionAtom T fresh u q = true :=
+  have hsub : ∀ pd ∈ ls.zip d, ∀ q ∈ pd.2, unionAtom T fresh pub u q = true :=
     fun pd hpd q hq => hatoms q (mem_of_mem_distributions hd pd.2 (List.of_mem_zip hpd).2 q hq)
   refine ⟨(ls.zip d).map fun pd => (pd.1, unionOf u pd.2), ?_, ?_⟩
   · refine List.mem_eraseDups.mpr (List.mem_map.mpr ⟨d, List.mem_filter.mpr ⟨hd, ?_⟩, rfl⟩)
     refine List.all_eq_true.mpr fun pd hpd => ?_
-    by_cases ha : unionAtom T fresh u pd.1 = true
+    by_cases ha : unionAtom T fresh pub u pd.1 = true
     · have := (hzip pd hpd).length_eq
-      rw [bag_of_unionAtom hfresh ha, List.length_map] at this
+      rw [bag_of_unionAtom hfresh hpub ha, List.length_map] at this
       simp [ha, ← this]
     · simp [ha]
   · intro e he
@@ -738,13 +745,13 @@ theorem unionCases_complete (hu : AC.UnionLaw T.normTerm u) {fresh : List TermMe
       rw [h] at this
       exact bag_ne_nil (u := u) (nv pd.1) (List.length_eq_zero_iff.mp this)
     have hs := bag_unionOf T tv hu hne
-    rw [flatMap_bag_of_unionAtom hfresh (hsub pd hpd)] at hs
+    rw [flatMap_bag_of_unionAtom hfresh hpub (hsub pd hpd)] at hs
     exact hu.eq_of_perm _ _ (T.normTerm_idempotent _) (T.normTerm_idempotent _)
       ((hzip pd hpd).trans hs.symm)
 
-theorem unionSideAt?_spec {fresh : List TermMetaId} {l r l₀ r₀ : Sig.GTermPattern}
-    (h : unionSideAt? T fresh l r = some (u, l₀, r₀)) :
-    u ∈ T.unions ∧ (unionParts u r₀).all (unionAtom T fresh u) = true ∧
+theorem unionSideAt?_spec {fresh pub : List TermMetaId} {l r l₀ r₀ : Sig.GTermPattern}
+    (h : unionSideAt? T fresh pub l r = some (u, l₀, r₀)) :
+    u ∈ T.unions ∧ (unionParts u r₀).all (unionAtom T fresh pub u) = true ∧
       Sig.isDestructor u = false ∧ Sig.funArity u = 2 ∧ l₀ = l ∧ r₀ = r := by
   unfold unionSideAt? at h
   split at h
@@ -758,13 +765,13 @@ theorem unionSideAt?_spec {fresh : List TermMetaId} {l r l₀ r₀ : Sig.GTermPa
 /-- **What the split at a union reads**: `u` is a union of the carrier, no destructor and binary,
 the side distributed has parts that are one element each, and the two sides are those of the
 equation, in either order. -/
-theorem unionSide?_spec {fresh : List TermMetaId} {l r l₀ r₀ : Sig.GTermPattern}
-    (h : unionSide? T fresh l r = some (u, l₀, r₀)) :
-    u ∈ T.unions ∧ (unionParts u r₀).all (unionAtom T fresh u) = true ∧
+theorem unionSide?_spec {fresh pub : List TermMetaId} {l r l₀ r₀ : Sig.GTermPattern}
+    (h : unionSide? T fresh pub l r = some (u, l₀, r₀)) :
+    u ∈ T.unions ∧ (unionParts u r₀).all (unionAtom T fresh pub u) = true ∧
       Sig.isDestructor u = false ∧ Sig.funArity u = 2 ∧
       (l₀ = l ∧ r₀ = r ∨ l₀ = r ∧ r₀ = l) := by
   unfold unionSide? at h
-  cases ha : unionSideAt? T fresh l r with
+  cases ha : unionSideAt? T fresh pub l r with
   | some x =>
       rw [ha] at h
       cases h
@@ -777,16 +784,17 @@ theorem unionSide?_spec {fresh : List TermMetaId} {l r l₀ r₀ : Sig.GTermPatt
 
 /-- **The split at a union covers every valuation** (`unionSplit`): where `l = r` holds, the
 equations of one of its cases hold. -/
-theorem unionSplit_complete {fresh : List TermMetaId}
-    (hfresh : ∀ m ∈ fresh, ∃ k, T.normTerm (tv m) = .fresh k) {l r : Sig.GTermPattern}
+theorem unionSplit_complete {fresh pub : List TermMetaId}
+    (hfresh : ∀ m ∈ fresh, ∃ k, T.normTerm (tv m) = .fresh k)
+    (hpub : ∀ m ∈ pub, ∃ c, T.normTerm (tv m) = .const c) {l r : Sig.GTermPattern}
     (heq : T.normTerm (l.eval tv) = T.normTerm (r.eval tv))
     {Es : List (List (Sig.GTermPattern × Sig.GTermPattern))}
-    (h : unionSplit T fresh l r = some Es) :
+    (h : unionSplit T fresh pub l r = some Es) :
     ∃ E ∈ Es, ∀ e ∈ E, T.normTerm (e.1.eval tv) = T.normTerm (e.2.eval tv) := by
   obtain ⟨⟨u, l₀, r₀⟩, hside, rfl⟩ := Option.map_eq_some_iff.mp h
   obtain ⟨hu, hat, -, -, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩ := unionSide?_spec hside
-  · exact unionCases_complete (T.unions_sound u hu) hfresh hat heq
-  · exact unionCases_complete (T.unions_sound u hu) hfresh hat heq.symm
+  · exact unionCases_complete (T.unions_sound u hu) hfresh hpub hat heq
+  · exact unionCases_complete (T.unions_sound u hu) hfresh hpub hat heq.symm
 
 end Unions
 
