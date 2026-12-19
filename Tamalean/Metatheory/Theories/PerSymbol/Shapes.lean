@@ -14,7 +14,8 @@ facts that are memberships in the table (`Recognized`):
 * **A linear merge** (`MergeForm.linear g n i h one`, `linear_laws`):
   `f(g(…x…), g(…y…)) = g(…h(x, y)…)`, with `g` kept and `h` AC without a merge or a group, or `g`
   an action whose ring's sum is `h` (`linearLaws_action`).
-* **Cancelling equal atoms** (`MergeForm.cancel`, `cancel_laws`): `f(x, x) = u`.
+* **Cancelling equal atoms** (`MergeForm.cancel`, `cancel_laws`): `f(x, x) = u`, with `u` kept or
+  `f` itself.
 * **A group**, its inverse kept in the table, without a merge or with a linear merge at a group's
   sum, `g` with the unit rule (`unitRule`, `linear_groupLaws`, `linear_negLaws`); **an inverse**;
   **a ring's product** over a group.
@@ -351,7 +352,8 @@ def ExpsEntry : Exponents TSig → Prop
   | .ring a ng z m o => (m, .ring a ng z o) ∈ P.entries
 
 variable (P) in
-/-- **What a primitive needs**, as memberships in the table: an AC symbol's unit is kept; a linear
+/-- **What a primitive needs**, as memberships in the table: an AC symbol's unit is kept, or with
+cancelling is the symbol itself (xor's symbols are read at any arity); a linear
 merge's `g` is kept, of an arity past `i`, with `h` AC without a merge or a group, or is an action
 over the ring whose sum is `h`, in its exponent; a group's linear merge has a group as `h`, and
 `g` with the unit rule (`unitRule`); an inverse's group is in the table; a ring's sum is a group
@@ -371,7 +373,7 @@ def Recognized (f : TSig.FunSym) : SymbolNorm TSig → Prop
           ∃ e, (h, .ac e none) ∈ P.entries ∨ ∃ i', (h, .group i' e none) ∈ P.entries) ∨
         ∃ ng z m o, (g, .root (.action (.ring h ng z m o) u (some f))) ∈ P.entries ∧ n = 2 ∧
           i = 1 ∧ one = some o)
-  | .ac u (some .cancel) => (u, .kept) ∈ P.entries
+  | .ac u (some .cancel) => (u, .kept) ∈ P.entries ∨ u = f
   | .ac _ (some (.rule _)) | .ac _ (some (.fn _)) => False
   | .acOnly => True
   | .group i u none => (i, .inverse f u) ∈ P.entries ∧ (u, .kept) ∈ P.entries
@@ -555,13 +557,21 @@ theorem Laws.ofShapes {rules : Equations TSig} (extra : Equations TSig)
   have hG : ∀ {f i u m}, (f, SymbolNorm.group i u m) ∈ P.entries → DHGroup.HasGroup E f i u :=
     fun hk => hasGroup_of_mem (hAC hk rfl) fun e he =>
       hEq _ _ hk (by simp) e (List.mem_append_left _ he)
-  have hunit : ∀ {f u m}, (f, SymbolNorm.ac u m) ∈ P.entries → (u, .kept) ∈ P.entries := by
+  -- an AC symbol's unit is a constant of the theory, kept or the symbol itself
+  have hunit : ∀ {f u m}, (f, SymbolNorm.ac u m) ∈ P.entries →
+      (P.top u [] = .func u [] ∧ layer P u = true) ∧ P.isOpaque u = false := by
     intro f u m hk
-    have hr := hs _ _ hk
-    match m, hr with
-    | none, hr => exact hr
-    | some (.linear _ _ _ _ _), hr => exact hr.1
-    | some .cancel, hr => exact hr
+    have hkept : (u, .kept) ∈ P.entries →
+        (P.top u [] = .func u [] ∧ layer P u = true) ∧ P.isOpaque u = false := fun h =>
+      ⟨unit_of_kept (lookup_of_mem h), isOpaque_of_mem h⟩
+    match m, hs _ _ hk with
+    | none, hr => exact hkept hr
+    | some (.linear _ _ _ _ _), hr => exact hkept hr.1
+    | some .cancel, hr =>
+        rcases hr with hr | rfl
+        · exact hkept hr
+        · exact ⟨⟨by rw [top_of_lookup (lookup_of_mem hk)]; rfl, layer_of_mem hk⟩,
+            isOpaque_of_mem hk⟩
   have hlook : ∀ {f k}, (f, k) ∈ P.entries → P.lookup f = some k := lookup_of_mem
   have hne : ∀ {f g k k'}, (f, k) ∈ P.entries → (g, k') ∈ P.entries → k ≠ k' → f ≠ g :=
     fun hf hg hk hfg => hk (Option.some.inj ((hlook hf).symm.trans (hfg ▸ hlook hg)))
@@ -593,7 +603,7 @@ theorem Laws.ofShapes {rules : Equations TSig} (extra : Equations TSig)
       SumLaws P E (Canon P.top) h e ∧ ∀ a b, P.top h [a, b] = P.baseTop h [a, b] := by
     rintro h e (hh | ⟨i', hh⟩)
     · have hl := hlook hh
-      refine ⟨sumLaws_ac hl (hlook (hunit hh)) (hA hh), fun a b => ?_⟩
+      refine ⟨sumLaws_ac hl (hlook (hs _ _ hh)) (hA hh), fun a b => ?_⟩
       rw [top_mulN hl, baseTop_of_lookup hl]; rfl
     · have hl := hlook hh
       have hr := hs _ _ hh
@@ -698,7 +708,7 @@ theorem Laws.ofShapes {rules : Equations TSig} (extra : Equations TSig)
     match k, hs _ _ hk with
     | .kept, _ => trivial
     | .acOnly, _ => trivial
-    | .ac u m, _ => exact ⟨unit_of_kept (hlook (hunit hk)), (hA hk).unit, hac hk⟩
+    | .ac u m, _ => exact ⟨(hunit hk).1, (hA hk).unit, hac hk⟩
     | .group iv u m, hr =>
         have hiu : (iv, SymbolNorm.inverse f u) ∈ P.entries ∧ (u, SymbolNorm.kept) ∈ P.entries := by
           match m, hr with
@@ -766,7 +776,7 @@ theorem Laws.ofShapes {rules : Equations TSig} (extra : Equations TSig)
           SymbolNorm.unitEquation, List.mem_cons, List.not_mem_nil, or_false] at he
         rcases he with rfl | rfl <;> simp [patInTheory, patInTheoryList, hf, ha, ho]
     | .ac u m, hr =>
-        have hu := hop (hunit hk)
+        have hu := (hunit hk).2
         simp only [agreeing, SymbolNorm.equations, List.mem_cons] at he
         rcases he with rfl | he
         · simp [SymbolNorm.unitEquation, patInTheory, patInTheoryList, hf, hu]
@@ -855,7 +865,7 @@ theorem Laws.ofShapes {rules : Equations TSig} (extra : Equations TSig)
         exact agree_ring hR he σ hσ
     | .ac u m, hr =>
         have hl := hlook hk
-        have hu := top_kept (hlook (hunit hk)) []
+        have hu := (hunit hk).1.1
         simp only [agreeing, SymbolNorm.equations, List.mem_cons] at he
         rcases he with rfl | he
         · exact agree_unit hl hu (hac hk) σ hσ
