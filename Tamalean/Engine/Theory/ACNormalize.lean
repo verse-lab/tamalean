@@ -95,10 +95,6 @@ def ACSpec.declFor (A : ACSpec TSig) (f : TSig.FunSym) : Option (SpineDecl TSig)
 /-- `f` is no symbol the spec declares associative-commutative. -/
 @[simp, noinline] def ACSpec.undeclared (A : ACSpec TSig) (f : TSig.FunSym) : Bool := (A.declFor f).isNone
 
-/-- `f` is a symbol the spec declares associative-commutative. -/
-@[simp, noinline] def ACSpec.declared (A : ACSpec TSig) (f : TSig.FunSym) : Bool :=
-  (A.declFor f).isSome
-
 /-! ## The normalizer -/
 
 /-- The whole argument bag of `t` at `f`: the spine's base followed by its list.  For

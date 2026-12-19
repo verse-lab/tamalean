@@ -589,7 +589,7 @@ local instance (priority := high) : DefaultGraphSourcesUnderCriteria XorSecret.r
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 14 nodes, 8 leaves, all by a reflected closer: sortConflict ×1, freshTwiceClash ×1, irreducibleHead ×1, forbidden pattern 0 ×2, atomDistinctClash ×2, sortedClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 14 nodes, 8 leaves, all by a reflected closer: sortConflict ×1, freshTwiceClash ×1, irreducibleHead ×1, forbidden pattern 0 ×2, sortedClash ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: solveAction 3, solvePremise 2, openExistsAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
@@ -600,7 +600,7 @@ theorem dh_secret : ModuloTheory.Holds DhSecret.registry
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 11 nodes, 5 leaves, all by a reflected closer: sortConflict ×1, freshTwiceClash ×1, forbidden pattern 0 ×1, atomDistinctClash ×1, sortedClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 11 nodes, 5 leaves, all by a reflected closer: sortConflict ×1, freshTwiceClash ×1, forbidden pattern 0 ×1, sortedClash ×2, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: solveAction 3, solvePremise 2, openExistsAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/

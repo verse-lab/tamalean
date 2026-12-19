@@ -19,7 +19,7 @@ ciphertexts, and the normal form of `hdec(hadd(henc(~v1, pk(~k)), henc(~v2, pk(~
 of a ballot the attacker posts is outside its premise.
 
 `vote_secrecy` is not proved here.  The leaf check refutes a vote's fresh name that is a ciphertext
-(`henc` keeps its head, `RTheory.keepsHead`), but `certify_all_traces` stops at a leaf where the
+(`henc` is shape-safe, so it keeps its head), but `certify_all_traces` stops at a leaf where the
 attacker constructs the vote as a decryption `hdec(?7, ?8)`, which may be a name.  A proof would
 close the attacker's knowledge of a vote in Lean's context by a forward invariant of the theory:
 every term the attacker knows holds the vote only under encryption with the uncorrupted tallier's

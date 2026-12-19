@@ -59,7 +59,7 @@ theorem rNorm_towerLaw (R : RTheory TSig) (f : TSig.FunSym) (h : R.towerHead f =
 
 omit [Destructors TSig] in
 /-- **A shape-safe symbol keeps its head** (`KeepsHead`): its normal forms keep the top shape. -/
-theorem _root_.Tamalean.Engine.keepsHead_of_gated {N : GTerm TSig → GTerm TSig}
+theorem _root_.Tamalean.Spec.GTermPattern.GatedShape.keepsHead {N : GTerm TSig → GTerm TSig}
     {isOpaque shapeSafe : TSig.FunSym → Bool} (hN : GTermPattern.GatedShape N isOpaque shapeSafe)
     {f : TSig.FunSym} (hs : shapeSafe f = true) : KeepsHead N f := by
   intro args _
@@ -76,9 +76,7 @@ theorem rNorm_atomsFixed (R : RTheory TSig) :
     (∀ n, R.rNorm (.fresh n) = .fresh n) ∧ ∀ c, R.rNorm (.const c) = .const c :=
   ⟨fun n => by simp [RTheory.rNorm], fun c => by simp [RTheory.rNorm]⟩
 
-/-- **The degenerate instance**: pure AC, no rules.  Its normalizer is `AC.acNorm A`.  Every AC
-head keeps its head: with no unit, a flattened sum of two or more summands stays a sum
-(`AC.topShape_acNorm`). -/
+/-- **The degenerate instance**: pure AC, no rules.  Its normalizer is `AC.acNorm A`. -/
 def ofAC (A : AC.ACSpec TSig) : RTheory TSig where
   ac := A
   rules := []
@@ -92,9 +90,6 @@ def ofAC (A : AC.ACSpec TSig) : RTheory TSig where
   shapeSafe := constTrue
   gated := AC.acGatedShape A
   acInTheory d hd := by simp [AC.declFor_of_mem A hd]
-  keepsHead := A.declared
-  keepsHead_sound f h := ⟨by cases hd : A.declFor f <;> simp_all,
-    keepsHead_of_gated (AC.acGatedShape A) rfl⟩
 
 theorem ofAC_rNorm (A : AC.ACSpec TSig) : (ofAC A).rNorm = AC.acNorm A := rfl
 
@@ -116,8 +111,8 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A rewrite theory modulo AC as a theory carrier.**  `freshSafe := false`: a theory
 with rules (unit, nilpotence, destructors) only satisfies the weak freshness law.  The
-clash test is the gated one, with the theory's own gates and tower heads; the heads kept are the
-theory's (`RTheory.keepsHead`). -/
+clash test is the gated one, with the theory's own gates and tower heads; the heads kept are its
+shape-safe ones (`GatedShape.keepsHead`). -/
 def ofRTheory (R : RTheory Sig.toGTermSignature) : GTheory Sig where
   normTerm := R.rNorm
   normFact := GFact.mapTerms R.rNorm
@@ -137,8 +132,8 @@ def ofRTheory (R : RTheory Sig.toGTermSignature) : GTheory Sig where
   subtermNormal := R.subtermNormal
   acCanon := AC.acNorm R.ac
   acCanon_law := ⟨AC.acNorm_head R.ac, R.rNorm_ac⟩
-  keepsHead := R.keepsHead
-  keepsHead_sound f h := (R.keepsHead_sound f h).2
+  keepsHead := R.shapeSafe
+  keepsHead_sound _ h := R.gated.keepsHead h
   alienOpaque := R.alienOpaque
   alienOpaque_sound := by
     intro f args hf g bs h hg

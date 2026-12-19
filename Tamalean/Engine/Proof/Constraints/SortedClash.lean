@@ -14,9 +14,9 @@ atom, so "fresh ≠ function" is switched off carrier-wide).
 `sortedClash` closes them with three per-symbol facts the carrier certifies:
 
 * **kept heads**: at a symbol with `GTheory.argwise f`, the normal form of `f(…)` is `f` applied
-  to the normalized arguments, and at a symbol with `GTheory.keepsHead f` (the homomorphic
-  encryption `henc`, an associative-commutative symbol without a unit) it is an application of
-  `f` — never an atom, and never another head;
+  to the normalized arguments, and at a symbol with `GTheory.keepsHead f` (a rewrite theory's
+  shape-safe symbols, as the homomorphic encryption `henc` or an associative-commutative symbol
+  without a unit) it is an application of `f` — never an atom, and never another head;
 * **the alien-head law** (`GTheory.alienOpaque_sound`): at a symbol of the theory, a
   foreign-headed normal form is a subterm of some normalized argument.  So a theory term
   whose arguments are atoms can never normalize to `sign(…)`;

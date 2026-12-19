@@ -883,24 +883,6 @@ theorem destrTop_towerHead (f : TSig.FunSym) (h : R.towerHead f = true) :
   simp only [destrTop, ruleFor_of_inTheory R D hd hop]
   exact ht a ha w e
 
-/-- **The layer keeps the heads kept**: a symbol of the theory has no destructor rule, so the layer
-normalizes an application of it as `R` does at the layer's normal forms (`destrTop_app`). -/
-theorem destrTop_keepsHead (f : TSig.FunSym) (h : R.keepsHead f = true) :
-    destrOpaque R D f = false ∧ Engine.KeepsHead (norm (destrTop R D)) f := by
-  obtain ⟨hop, hk⟩ := R.keepsHead_sound f h
-  refine ⟨by simp [destrOpaque, hop], fun args hl => ?_⟩
-  have hidem : ∀ a ∈ args.map (norm (destrTop R D)), norm (destrTop R D) a = a := by
-    intro a ha
-    obtain ⟨b, -, rfl⟩ := List.mem_map.mp ha
-    exact destrTop_idem R D hc hd b
-  have happ : norm (destrTop R D) (.func f args) =
-      norm (destrTop R D) (.func f (args.map (norm (destrTop R D)))) := by
-    rw [norm_func, norm_func, List.map_map]
-    congr 1
-    exact List.map_congr_left fun a _ => (destrTop_idem R D hc hd a).symm
-  rw [happ, destrTop_app R D hc hd hop _ hidem]
-  exact hk _ (by rw [List.length_map, hl])
-
 /-- **The layer keeps the torsion-freeness of a group** whose operation and unit have no
 destructor rule: a normal form of the layer is canonical for `R` (`canon_c_to_r`), and on the
 group's symbols the layer normalizes as `R` does, so a power's normal form in the layer is `R`'s
@@ -1039,8 +1021,6 @@ def _root_.Tamalean.Engine.RTheory.withDestructors : RTheory TSig where
   acInTheory d hd' := by simp [destrOpaque, R.acInTheory d hd']
   towerHead := R.towerHead
   towerHead_sound := destrTop_towerHead R D hd
-  keepsHead := R.keepsHead
-  keepsHead_sound := destrTop_keepsHead R D hc hd
   -- the law holds of every layer (`destrTop_opaque_occurs`); the carrier records it for a layer
   -- without ground rules only, as the carriers did when the ground rules had a layer of their own
   alienHead := D.groundRules.isEmpty

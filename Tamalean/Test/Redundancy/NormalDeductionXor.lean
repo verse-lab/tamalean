@@ -434,7 +434,7 @@ local instance (priority := high) :
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 16 nodes, 9 leaves, all by a reflected closer: sortedClash ×3, forbidden pattern 2 ×1, forbidden pattern 1 ×1, sortConflict ×1, freshTwiceClash ×1, forbidden pattern 0 ×1, atomDistinctClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 16 nodes, 9 leaves, all by a reflected closer: sortedClash ×4, forbidden pattern 2 ×1, forbidden pattern 1 ×1, sortConflict ×1, freshTwiceClash ×1, forbidden pattern 0 ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: solveAction 3, solvePremise 2, chainStep 1, openExistsAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/

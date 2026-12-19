@@ -6,12 +6,12 @@ public import Tamalean.Examples.UserTheory.Model
 /-!
 # Theory symbols whose application keeps its head
 
-A theory can declare symbols at which normalization keeps the head (`RTheory.keepsHead`): the
-normal form of `f(t₁, …, tₙ)`, at the declared arity, is an application of `f`.  The homomorphic
-tally declares `henc` and `pk`, whose rules only normalize their arguments, and pure AC without a
-unit (`RTheory.ofAC`) its associative-commutative symbols, as the comb example's `comb`.  The
-model's carrier keeps the declaration (`GTheory.keepsHead`), and the leaf closer reads it
-(`Refutation.Checker.sortedClash`).
+A rewrite theory's shape-safe symbols (`RTheory.shapeSafe`, proved by its `gated`) keep their head:
+the normal form of `f(t₁, …, tₙ)` is an application of `f` (`GatedShape.keepsHead`).  The model's
+carrier takes them as its heads kept (`GTheory.keepsHead`), and the leaf closer reads them
+(`Refutation.Checker.sortedClash`) at the declared arity.  Of the homomorphic tally's symbols, all but
+`padd`, `hadd` and `hdec` are; in pure AC without a unit (`RTheory.ofAC`), as the comb example's,
+every symbol is.
 
 What is checked here, by the kernel:
 
@@ -41,9 +41,11 @@ abbrev P := protocolSig.GTermPattern
 private def mv (n : Nat) : P := .metaVar ⟨n⟩
 private def ballot : P := .func .henc [mv 0, .func .pk [mv 1]]
 
-/-- The carrier keeps the theory's declaration: `henc` and `pk`, not `hdec`. -/
+/-- The carrier keeps `henc`, `pk` and the units, not `hdec` nor the sums. -/
 example : registry.theory.keepsHead .henc = true ∧ registry.theory.keepsHead .pk = true ∧
-    registry.theory.keepsHead .hdec = false ∧ registry.theory.argwise .henc = false := by
+    registry.theory.keepsHead .pzero = true ∧ registry.theory.keepsHead .hunit = true ∧
+    registry.theory.keepsHead .hdec = false ∧ registry.theory.keepsHead .hadd = false ∧
+    registry.theory.keepsHead .padd = false ∧ registry.theory.argwise .henc = false := by
   decide +kernel
 
 /-- **A ballot sorted as a public name**: the leaf is closed. -/
