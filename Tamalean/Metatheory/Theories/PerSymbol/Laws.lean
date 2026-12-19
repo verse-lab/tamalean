@@ -34,6 +34,7 @@ namespace Tamalean.Metatheory.Theories.PerSymbol
 
 open Tamalean.Engine.Normalization Tamalean.Metatheory.Normalization
 open Tamalean.Engine.Theories.DHMonoid (mulN)
+open Tamalean.Engine.Theories.Xor (xflat)
 
 variable {TSig : GTermSignature} (P : PerSymbol TSig) (E : Equations TSig)
 
@@ -239,6 +240,14 @@ theorem layerAtoms_mulN (hop : P.lookup op = some (.ac u none)) {a b v : GTerm T
   rw [mulN_eq_sum] at h
   exact layerAtoms_sum (layer_of_lookup hop) (layer_of_lookup hu)
     (noKeys_laws (E := [])) h
+
+/-- **A sum without a merge keeps every summand**: it is the unit only where neither summand has
+an atom. -/
+theorem xflat_nil_of_top_mulN (hop : P.lookup op = some (.ac u none)) {a b : GTerm TSig}
+    (h : P.top op [a, b] = .func u []) : xflat op u a = [] ∧ xflat op u b = [] := by
+  have hx := congrArg (xflat op u) h
+  rw [top_mulN hop, mulN, ACU.xflat_encode_insertAll, ACU.xflat_unit] at hx
+  exact List.append_eq_nil_iff.mp (hx ▸ Sorted.perm_insertAll_nil _).symm.eq_nil
 
 end AC
 
