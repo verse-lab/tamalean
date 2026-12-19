@@ -14,6 +14,8 @@ associative and commutative `comb` of `Tamalean/Examples/UserTheory/Model.lean`:
   that needs `comb`'s commutativity (`comb_ku.spthy`);
 * the inline command with the clause, whose carrier has the theory, with the bridge from the
   textbook attacker, also over ground equations;
+* the built-in criteria, which the comb's models get, since it cancels at most to an argument
+  (`Comb.nonCancelling`), also over ground equations;
 * the errors: a constant that is no such instance, or not the one Lean finds, two theories, a
   symbol the model does not declare, the theory with an equational builtin.
 -/
@@ -29,13 +31,14 @@ open Tamalean.Examples.UserTheory (Comb.Symbols Comb.normalized Comb.theory)
 
 /-! ## `restating` on a `KU` lemma -/
 
-/--
-info: tamarin_theory: `registry` is over a theory the model supplies (`with_theories`), for which no redundancy criteria are proved: it is declared without criteria, so `certify` refuses its all-traces lemmas, and `certify_all_traces` proves them over every trace, with the sources of the exposure analysis.
--/
 #guard_msgs in
 tamarin_theory_file "../Spthy/spthy/comb_ku.spthy" with_theories [Comb.normalized] restating [seen]
 
 example : ∃ φ, CombKU.Lemmas.seen = ModuloTheory.Sat CombKU.registry φ := ⟨_, rfl⟩
+
+/-- The comb cancels at most to an argument (`Comb.nonCancelling`), so the model gets the built-in
+criteria. -/
+example : HasRedundancyCriteria CombKU.registry := inferInstance
 
 /-- The attacker receives `comb(~b, ~a)`, which is `comb(~a, ~b)`. -/
 theorem seen : CombKU.Lemmas.seen := by
@@ -43,9 +46,6 @@ theorem seen : CombKU.Lemmas.seen := by
 
 /-! ## The inline command -/
 
-/--
-info: tamarin_theory: `registry` is over a theory the model supplies (`with_theories`), for which no redundancy criteria are proved: it is declared without criteria, so `certify` refuses its all-traces lemmas, and `certify_all_traces` proves them over every trace, with the sources of the exposure analysis.
--/
 #guard_msgs in
 tamarin_theory CombInline with_theories [Comb.normalized]
 functions: comb/2
@@ -65,9 +65,6 @@ example : TextbookRequirements CombInline.registry := inferInstance
 `signing`'s equation is ground: the swap law of the layer with it is
 `NormalizedEquationalTheory.destructorNormal_addGround`. -/
 
-/--
-info: tamarin_theory: `registry` is over a theory the model supplies (`with_theories`), for which no redundancy criteria are proved: it is declared without criteria, so `certify` refuses its all-traces lemmas, and `certify_all_traces` proves them over every trace, with the sources of the exposure analysis.
--/
 #guard_msgs in
 tamarin_theory CombSigned with_theories [Comb.normalized]
 builtins: signing
@@ -76,6 +73,8 @@ rule A: [Fr(~x), Fr(~y)] --> [Out(sign(comb(~x, ~y), ~x))]
 end
 
 example : TextbookRequirements CombSigned.registry := inferInstance
+
+example : HasRedundancyCriteria CombSigned.registry := inferInstance
 
 /-! ## Rejections -/
 
