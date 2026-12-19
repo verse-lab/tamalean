@@ -28,7 +28,11 @@ Each symbol of the theory is
   polynomials, every monomial of one factor times every monomial of the other, as the exponent
   ring of `diffie-hellman-additive` (`ExpRing.rmul`);
 * **with rules at the root** (`SymbolNorm.root`): oriented equations, the first whose left side
-  matches the application on its normal arguments rewrites it (`RootForm.rules`).
+  matches the application on its normal arguments rewrites it (`RootForm.rules`);
+* **an action of exponents** (`RootForm.action`), at a binary root: `f(x, one) ⇒ x` and
+  `f(f(x, y), z) ⇒ f(x, y·z)`, the product a group's or a ring's entry (`Exponents`), with an
+  absorbing base `n`, `f(n, x) ⇒ n`, and at a ring's zero `f(x, zero) ⇒ n`; optionally distributing
+  over an AC symbol with the unit `n` (`actionTop`), as Diffie–Hellman's exponentiation.
 
 Where patterns cannot say it, a merge or a rule at the root is a function (`MergeForm.fn`,
 `RootForm.fn`).  Matching is syntactic (`matchPat`).  An entry stands for equations besides AC
@@ -292,12 +296,58 @@ def MergeForm.equation (f u : TSig.FunSym) : MergeForm TSig →
   | .rule R => some (.func f [R.left, R.right], R.result)
   | .fn _ => none
 
+/-- **The exponents of an action**: an abelian group's product, or a commutative ring's. -/
+inductive Exponents (TSig : GTermSignature) where
+  /-- the product `mult` of an abelian group with the inverse `inv` and the unit `one` -/
+  | group (mult inv one : TSig.FunSym)
+  /-- the product `mult` with the unit `one` of a commutative ring over the abelian group `add`
+  with the inverse `neg` and the unit `zero` -/
+  | ring (add neg zero mult one : TSig.FunSym)
+
+namespace Exponents
+
+/-- The product. -/
+def mult : Exponents TSig → TSig.FunSym
+  | .group m _ _ | .ring _ _ _ m _ => m
+
+/-- The product's unit. -/
+def one : Exponents TSig → TSig.FunSym
+  | .group _ _ o | .ring _ _ _ _ o => o
+
+/-- The product of two normal forms, as the product's entry computes it. -/
+def mul : Exponents TSig → GTerm TSig → GTerm TSig → GTerm TSig
+  | .group m i o, a, b => Theories.DHGroup.gmul m i o a b
+  | .ring a n z m o, x, y => Theories.DHGroup.gNF a n z (Theories.ExpRing.bagMul m o
+      (Theories.DHGroup.gflat a n z x) (Theories.DHGroup.gflat a n z y))
+
+/-- Whether `e` is a ring's zero. -/
+def isZero : Exponents TSig → GTerm TSig → Bool
+  | .group _ _ _, _ => false
+  | .ring _ _ z _ _, e => decide (e = .func z [])
+
+end Exponents
+
+/-- **An action of the exponents `X` at `f`**, with the absorbing base `n`, and distributing over
+the AC symbol `over` with the unit `n` when given: `f(x, one) ⇒ x`, `f(n, x) ⇒ n` and
+`f(f(x, y), z) ⇒ f(x, y·z)` (the DH monoid's exponent layer over `X.mul`, `DHMonoid.expTop`); at
+a ring's zero, `n`; with `over`, the layer at each atom of the base at `over`, sorted. -/
+def actionTop (X : Exponents TSig) (n : TSig.FunSym) (over : Option TSig.FunSym) (f : TSig.FunSym)
+    (b e : GTerm TSig) : GTerm TSig :=
+  if X.isZero e then .func n []
+  else
+    match over with
+    | none => Theories.DHMonoid.expTop f X.one n X.mul b e
+    | some g => encode g n (insertAll ((xflat g n b).map fun c =>
+        Theories.DHMonoid.expTop f X.one n X.mul c e) [])
+
 /-- **How a symbol with rules at the root rewrites.** -/
 inductive RootForm (TSig : GTermSignature) where
   /-- by oriented equations: the first whose left side matches -/
   | rules (rs : List (GTermPattern TSig × GTermPattern TSig))
   /-- by a function, where equations cannot say it -/
   | fn (rule : List (GTerm TSig) → Option (GTerm TSig))
+  /-- as an action of the exponents `X`, with the absorbing base `n` (`actionTop`) -/
+  | action (X : Exponents TSig) (n : TSig.FunSym) (over : Option TSig.FunSym)
 
 /-- The first of the rules whose left side matches `t`, at the matched values. -/
 def rewriteBy (t : GTerm TSig) : List (GTermPattern TSig × GTermPattern TSig) → Option (GTerm TSig)
@@ -312,6 +362,30 @@ def RootForm.rewrite (f : TSig.FunSym) (args : List (GTerm TSig)) :
     RootForm TSig → Option (GTerm TSig)
   | .rules rs => rewriteBy (.func f args) rs
   | .fn rule => rule args
+  | .action X n over =>
+      match args with
+      | [b, e] => some (actionTop X n over f b e)
+      | _ => none
+
+/-- The equations an action at `f` stands for: `f(x, one) = x`, `f(n, x) = n`,
+`f(f(x, y), z) = f(x, mult(y, z))`; at a ring's zero, `f(x, zero) = n`; with `over`,
+`f(over(x, y), z) = over(f(x, z), f(y, z))`. -/
+def actionEquations (f : TSig.FunSym) (X : Exponents TSig) (n : TSig.FunSym)
+    (over : Option TSig.FunSym) : Equations TSig :=
+  [(.func f [x, .func X.one []], x), (.func f [.func n [], x], .func n []),
+    (.func f [.func f [x, y], z], .func f [x, .func X.mult [y, z]])] ++
+  (match X with
+    | .ring _ _ zero _ _ => [(.func f [x, .func zero []], .func n [])]
+    | .group _ _ _ => []) ++
+  (match over with
+    | some g => [(.func f [.func g [x, y], z], .func g [.func f [x, z], .func f [y, z]])]
+    | none => [])
+
+/-- The equations the rules at the root of `f` stand for. -/
+def RootForm.equations (f : TSig.FunSym) : RootForm TSig → Equations TSig
+  | .rules rs => rs
+  | .fn _ => []
+  | .action X n over => actionEquations f X n over
 
 /-- **How normalization treats a symbol of the theory.** -/
 inductive SymbolNorm (TSig : GTermSignature) where
@@ -405,8 +479,7 @@ def equations (f : TSig.FunSym) : SymbolNorm TSig → Equations TSig
   | .group i u m => groupEquations f i u ++ (m.bind (·.equation f u)).toList
   | .inverse _ _ => []
   | .ring a _ _ o => ringEquations f a o
-  | .root (.rules rs) => rs
-  | .root (.fn _) => []
+  | .root r => r.equations f
 
 end SymbolNorm
 
