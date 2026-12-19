@@ -171,8 +171,8 @@ that side's parts are names, metavariables sorted fresh or public, or applicatio
 symbols:
 `comb(?x, ?y) = comb(~a, ~b)` gives `?x = ~a ∧ ?y = ~b` and `?x = ~b ∧ ?y = ~a`. It does not apply
 where both sides have other metavariables. The AC engine's rewrite theory records every symbol it
-declares as a union (`RTheory.unions`), and the layer of a model's equations keeps them: multiset
-union, and the `comb` of `Tamalean/Examples/UserTheory`.
+declares as a union (`RTheory.unions`), and the layer of a model's equations and the union of two
+theories (`RTheory.join`) keep them: multiset union, and the `comb` of `Tamalean/Examples/UserTheory`.
 
 | Reduction | What it does | Example |
 |---|---|---|

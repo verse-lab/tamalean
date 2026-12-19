@@ -400,6 +400,14 @@ theorem cert_of_mem_iff {E E' : Equations TSig} {nm : NormConstructor TSig}
   output_normal := h.output_normal
   equations_agree l r hm := h.equations_agree l r ((hE _).mp hm)
 
+theorem declFor_acJoin {A₁ A₂ : AC.ACSpec TSig}
+    {h : ∀ d₁ ∈ A₁.decls, ∀ d₂ ∈ A₂.decls, d₁.head ≠ d₂.head} {f : TSig.FunSym}
+    (hf : (A₁.declFor f).isSome = true ∨ (A₂.declFor f).isSome = true) :
+    ((acJoin A₁ A₂ h).declFor f).isSome = true := by
+  simp only [AC.ACSpec.declFor, acJoin, List.find?_append, Option.isSome_or,
+    Bool.or_eq_true] at hf ⊢
+  exact hf
+
 theorem acHeads_ne (hd : R₁.Disjoint R₂) :
     ∀ d₁ ∈ R₁.ac.decls, ∀ d₂ ∈ R₂.ac.decls, d₁.head ≠ d₂.head := by
   intro d₁ h₁ d₂ h₂ heq
@@ -520,6 +528,18 @@ def RTheory.join (R₁ R₂ : RTheory TSig) (hd : R₁.Disjoint R₂) (hc₁ : R
     obtain ⟨c, hcm, hc⟩ := key
     obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hcm
     exact ⟨a, ha, hc⟩
+  unions := R₁.unions ++ R₂.unions
+  unions_sound u hu := by
+    rcases List.mem_append.mp hu with hu | hu
+    · obtain ⟨hdecl, hin, htop⟩ := R₁.unions_sound u hu
+      have hj := declFor_acJoin (h := acHeads_ne hd) (.inl hdecl)
+      exact ⟨hj, by simp [joinOpaque, hin], fun args => (top_of_left R₁ R₂ hin args).trans
+        ((htop args).trans (acTop_congr (by rw [hdecl, hj]) args))⟩
+    · obtain ⟨hdecl, hin, htop⟩ := R₂.unions_sound u hu
+      have h₁ : R₁.isOpaque u = true := (hd u).resolve_right (by simp [hin])
+      have hj := declFor_acJoin (h := acHeads_ne hd) (.inr hdecl)
+      exact ⟨hj, by simp [joinOpaque, hin], fun args => (top_of_right R₁ R₂ h₁ hin args).trans
+        ((htop args).trans (acTop_congr (by rw [hdecl, hj]) args))⟩
   variants := R₁.variants ++ R₂.variants
   variants_sound := by
     intro V hV

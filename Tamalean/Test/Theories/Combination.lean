@@ -187,6 +187,10 @@ theorem D_XM_disjoint : D.Disjoint XM := by intro f; cases f <;> decide
 /-- Diffie–Hellman, xor and multiset union. -/
 abbrev DXM : RTheory sig := RTheory.join D XM D_XM_disjoint D_composable XM_composable
 
+/-- The union keeps multiset union's union (`RTheory.unions`), at which its carrier splits
+equations. -/
+example : XM.unions = [.mun] ∧ DXM.unions = [.mun] := ⟨rfl, rfl⟩
+
 def sdecRule : GRewriteRule sig :=
   { head := .sdec, args := [.func .senc [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨1⟩],
     rhs := .metaVar ⟨0⟩ }
