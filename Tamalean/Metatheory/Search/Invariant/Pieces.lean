@@ -366,6 +366,14 @@ inductive EqsFrom (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx
       (Constraint.eqTerm l r ∈ ctx ∨ Constraint.eqTerm r l ∈ ctx) →
       EqsFrom registry ctx true
         [(afterDefs registry.theory ctx l, afterDefs registry.theory ctx r)]
+  /-- The equations of a case of the split of the context's equation `l = r`, after its
+  definitions, at a union (`splitAtoms`, `unionSplit`). -/
+  | union {l r : Sig.GTermPattern} {fresh pub : List TermMetaId}
+      {Es : List (List (Sig.GTermPattern × Sig.GTermPattern))}
+      {E : List (Sig.GTermPattern × Sig.GTermPattern)} :
+      (l, r) ∈ ctxEqPairs registry.theory ctx →
+      unionSplit registry.theory fresh pub (afterDefs registry.theory ctx l)
+        (afterDefs registry.theory ctx r) = some Es → E ∈ Es → EqsFrom registry ctx true E
   /-- Pairs of metavariables (`splitEq`, `splitAtoms`). -/
   | names {b : Bool} {E : List (Sig.GTermPattern × Sig.GTermPattern)} :
       (∀ e ∈ E, (∃ x, e.1 = .metaVar x) ∧ ∃ y, e.2 = .metaVar y) → EqsFrom registry ctx b E

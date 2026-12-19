@@ -211,10 +211,17 @@ theorem splitAtoms_cases {l r : Sig.GTermPattern}
     CasesOf registry.theory next ctx cases := by
   unfold checkSplitAtomsReduction at h
   split at h
-  · obtain ⟨As, -, rfl⟩ := Option.map_eq_some_iff.mp h
-    intro c hc
-    obtain ⟨A, -, rfl⟩ := List.mem_map.mp hc
-    exact ⟨_, rfl⟩
+  · dsimp only at h
+    split at h
+    · simp only [Option.some.injEq] at h
+      subst h
+      intro c hc
+      obtain ⟨A, -, rfl⟩ := List.mem_map.mp hc
+      exact ⟨_, rfl⟩
+    · obtain ⟨Es, -, rfl⟩ := Option.map_eq_some_iff.mp h
+      intro c hc
+      obtain ⟨E, -, rfl⟩ := List.mem_map.mp hc
+      exact ⟨_, rfl⟩
   · cases h
 
 theorem instantiate_cases {φ : NNFFormula Sig} {σ : Bindings Sig}

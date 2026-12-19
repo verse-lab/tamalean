@@ -3,6 +3,7 @@ module
 import Tamalean.Metatheory.Search.Invariant.Decompositions
 import Tamalean.Metatheory.Proof.Matching.MatchDom
 import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
+import Tamalean.Metatheory.Proof.Constraints.AtomPartitionSound
 import Tamalean.Metatheory.Proof.Checker.NodeEqSound
 public import Tamalean.Metatheory.Proof.Constraints.ExpandSound
 public import Tamalean.Metatheory.Search.Invariant.Pieces
@@ -1497,6 +1498,34 @@ theorem GFactPattern.argAt_passes {F : GFactPattern Sig} (h : F.passes P = true)
       exact h.2 _ (List.mem_of_getElem? hs)
   | _ => simp [GFact.argAt] at hs
 
+/-- The parts of a pattern at a union pass the test where the pattern does. -/
+theorem unionParts_passes {u : Sig.FunSym} : ∀ {p : Sig.GTermPattern}, p.passes P = true →
+    ∀ q ∈ unionParts u p, q.passes P = true
+  | .func f [a, b], h => by
+      by_cases hf : f = u
+      · simp only [unionParts, hf, ↓reduceIte, List.mem_append]
+        rintro q (hq | hq)
+        · exact unionParts_passes (GTermPattern.args_passes h a (by simp)) q hq
+        · exact unionParts_passes (GTermPattern.args_passes h b (by simp)) q hq
+      · simp only [unionParts, hf, ↓reduceIte, List.mem_singleton]
+        rintro q rfl; exact h
+  | .metaVar _, h | .fresh _, h | .const _, h | .func _ [], h | .func _ [_], h
+  | .func _ (_ :: _ :: _ :: _), h => by
+      simp only [unionParts, List.mem_singleton]
+      rintro q rfl; exact h
+
+/-- A union of patterns that pass the test passes it, where the union's applications do. -/
+theorem unionOf_passes {u : Sig.FunSym} (happ : P.app u 2 = true) :
+    ∀ {s : List Sig.GTermPattern}, s ≠ [] → (∀ q ∈ s, q.passes P = true) →
+      (unionOf u s).passes P = true
+  | [], h, _ => absurd rfl h
+  | [p], _, h => h p List.mem_cons_self
+  | p :: q :: ps, _, h => by
+      rw [show unionOf u (p :: q :: ps) = .func u [p, unionOf u (q :: ps)] from rfl]
+      have hq := unionOf_passes happ (s := q :: ps) (by simp)
+        fun x hx => h x (List.mem_cons_of_mem _ hx)
+      simp [GTermPattern.passes_func, happ, h p List.mem_cons_self, hq]
+
 omit [RegistryEvidence registry] in
 /-- **Equations whose pairs come from the context pass the test**: arguments of the two sides of
 an equation, of two actions, of two normal-form conditions, parameters of two nodes, parts of the
@@ -1605,6 +1634,25 @@ theorem EqsFrom.passes (hdata : DataPass P) (hctx : Passes P ctx) (htab : Tables
       have h := hdata _ hd
       simp only [Reduction.dataPasses, Bool.and_eq_true] at h
       simp [GTermPattern.passes_func, h.1, h.2]
+  | union hp hEs hE =>
+      obtain ⟨⟨u, l₀, r₀⟩, hside, rfl⟩ := Option.map_eq_some_iff.mp hEs
+      obtain ⟨-, -, hd, hn, hlr⟩ := unionSide?_spec hside
+      have hb := ctxEqPairs_passes registry.theory hctx _ hp
+      have hl := hctx.afterDefs registry.theory hb.1
+      have hr := hctx.afterDefs registry.theory hb.2
+      have h₀ : l₀.passes P = true ∧ r₀.passes P = true := by
+        rcases hlr with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+        · exact ⟨hl, hr⟩
+        · exact ⟨hr, hl⟩
+      have happ := DataPass.app hdata hd hn.symm
+      obtain ⟨d, hd', rfl⟩ := List.mem_map.mp (List.mem_eraseDups.mp hE)
+      have hd'' := (List.mem_filter.mp hd').1
+      intro e he
+      obtain ⟨pd, hpd, rfl⟩ := List.mem_map.mp he
+      exact ⟨unionParts_passes h₀.1 _ (List.of_mem_zip hpd).1,
+        unionOf_passes happ (ne_nil_of_mem_distributions hd'' _ (List.of_mem_zip hpd).2)
+          fun q hq => unionParts_passes h₀.2 _
+            (mem_of_mem_distributions hd'' _ (List.of_mem_zip hpd).2 q hq)⟩
 
 omit [RegistryEvidence registry] in
 /-- **The unification a step of a rule that passes the test makes with its goal finds patterns

@@ -3360,8 +3360,9 @@ beyond this the binary `splitEq` takes over). -/
 def maxSplitAtoms : Nat := 6
 
 /-- `splitAtoms l r` for each equation of the context whose sides, after substituting the
-definitions, are over fresh-sorted metavariables only (at most `maxSplitAtoms`) and still
-differ under the open comparison. -/
+definitions, still differ under the open comparison and are over fresh-sorted metavariables only
+(at most `maxSplitAtoms`), or are split at a union with at most `maxSplitAtoms` elements on the
+side that is distributed (`unionSide?`). -/
 def splitAtomsMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (ctx : Ctx Sig) : List (Reduction Sig) :=
   let ctx := readCtx ctx
@@ -3373,8 +3374,12 @@ def splitAtomsMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     let l' := resolveN defs n l
     let r' := resolveN defs n r
     let ms := (l'.metas ++ r'.metas).eraseDups
-    !(openEq registry.theory l' r' || !(ms.all (fresh.contains ·))
-        || decide (maxSplitAtoms < ms.length) || l'.freshCeil != 0 || r'.freshCeil != 0)
+    !openEq registry.theory l' r' &&
+      (!(!(ms.all (fresh.contains ·)) || decide (maxSplitAtoms < ms.length)
+          || l'.freshCeil != 0 || r'.freshCeil != 0)
+        || match unionSide? registry.theory fresh (pubMetasR defs n ctx) l' r' with
+          | some (u, _, r) => decide ((unionParts u r).length ≤ maxSplitAtoms)
+          | none => false)
   eqs.eraseDups.map fun (l, r) => .splitAtoms l r
 
 /-- The **chase** moves, in priority order.  **The ranking is this

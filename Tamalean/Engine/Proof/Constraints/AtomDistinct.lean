@@ -52,6 +52,17 @@ def freshMetasR (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) (ctx : 
     List TermMetaId :=
   closeUnderDefs defs n (freshMetas ctx)
 
+/-- Metavariables the context pins to a public name. -/
+def pubMetas (ctx : Ctx Sig) : List TermMetaId :=
+  ctx.filterMap fun c => match c with
+    | .termCondition (.isConst (.metaVar m)) => some m
+    | _ => none
+
+/-- `pubMetas`, closed under the context's definitions (`closeUnderDefs`). -/
+def pubMetasR (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) (ctx : Ctx Sig) :
+    List TermMetaId :=
+  closeUnderDefs defs n (pubMetas ctx)
+
 /-- A negated equation of the context whose two sides resolve to `?a` and `?b`. -/
 def knownDistinct (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
     (neqs : List (Sig.GTermPattern × Sig.GTermPattern)) (a b : TermMetaId) : Bool :=

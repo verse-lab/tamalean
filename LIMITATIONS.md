@@ -168,7 +168,15 @@ unification algorithm, solve an equation with an application of a symbol that ha
 or an equation in a group the carrier records (`Engine/Proof/Checker/SolveFor.lean`). The frontend
 records a variant table for `exp` only, and two groups: the Diffie–Hellman exponents (`mult`,
 `inv`, `one`) and the xor sums (`⊕`, `zero`). Multiset union, with no inverses and no unit, is no
-group, and its equations are not solved so.
+group, and its equations are not solved so. An equation at a union the carrier records
+(`GTheory.unions`, an associative and commutative symbol with no further equation) is split by
+`splitAtoms` on the ways to distribute the elements of one side over the parts of the other, where
+that side's parts are names, metavariables sorted fresh or public, or applications of argument-wise
+symbols:
+`comb(?x, ?y) = comb(~a, ~b)` gives `?x = ~a ∧ ?y = ~b` and `?x = ~b ∧ ?y = ~a`. It does not apply
+where both sides have other metavariables. The AC engine's rewrite theory records every symbol it
+declares as a union (`RTheory.unions`), and the layer of a model's equations and the union of two
+theories (`RTheory.join`) keep them: multiset union, and the `comb` of `Tamalean/Examples/UserTheory`.
 
 | Reduction | What it does | Example |
 |---|---|---|

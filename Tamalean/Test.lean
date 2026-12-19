@@ -29,6 +29,7 @@ public import Tamalean.Test.Checker.GroupAtoms
 public import Tamalean.Test.Checker.GroupOccurs
 public import Tamalean.Test.Checker.Substitute
 public import Tamalean.Test.Checker.TimeGuard
+public import Tamalean.Test.Checker.UnionSplit
 public import Tamalean.Test.DSL.Equalities
 public import Tamalean.Test.Frontend.Builtins
 public import Tamalean.Test.Frontend.DHModel

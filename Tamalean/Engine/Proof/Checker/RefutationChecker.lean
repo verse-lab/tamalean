@@ -527,17 +527,23 @@ def assignmentBranch (T : GTheory Sig) (next : Supply) (ctx : Ctx Sig)
         Constraint.formula (.atom false (.mEq (.metaVar a) (.metaVar b)))))
     ctx
 
-/-- The `splitAtoms l r` reduction: one case per identification of the nonces of the
-context's equation `l = r` (after substituting the definitions) that fits it. -/
+/-- The `splitAtoms l r` reduction on the context's equation `l = r` (after substituting the
+definitions): one case per identification of its nonces that fits it, where its metavariables are
+all fresh names; otherwise, at a union, one case per distribution of the elements of one side over
+the parts of the other (`unionSplit`), with its equations. -/
 def checkSplitAtomsReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (next : Supply) (ctx : Ctx Sig)
     (l r : Sig.GTermPattern) : Option (List (Supply × Ctx Sig)) :=
   if (ctxEqPairs registry.theory ctx).any (fun p => decide (p = (l, r))) then
     let defs := ctxDefs registry.theory ctx
     let n := defs.length + 1
-    (fittingAssignments registry.theory defs n (negEqs ctx) (freshMetasR defs n ctx.expand)
-      (resolveN defs n l) (resolveN defs n r)).map
-        (·.map (assignmentBranch registry.theory next ctx))
+    let fresh := freshMetasR defs n ctx.expand
+    match fittingAssignments registry.theory defs n (negEqs ctx) fresh
+      (resolveN defs n l) (resolveN defs n r) with
+    | some As => some (As.map (assignmentBranch registry.theory next ctx))
+    | none => (unionSplit registry.theory fresh (pubMetasR defs n ctx.expand)
+        (resolveN defs n l) (resolveN defs n r)).map
+        (·.map fun E => next.case registry.theory (E.map fun e => Constraint.eqTerm e.1 e.2) ctx)
   else none
 
 /-- The rule of the first node the context records at `slot`. -/

@@ -1062,6 +1062,11 @@ def _root_.Tamalean.Engine.RTheory.withDestructors : RTheory TSig where
   torsionFree_sound G hG h := by
     simp only [destrTorsionFree, Bool.and_eq_true, Option.isNone_iff_eq_none] at h
     exact destrTop_torsionFree R D hc hd (R.torsionFree_sound G hG h.1.1) h.1.2 h.2
+  unions := R.unions
+  unions_sound u hu := by
+    obtain ⟨hdecl, hin, htop⟩ := R.unions_sound u hu
+    exact ⟨hdecl, by simp [destrOpaque, hin], fun args =>
+      (destrTop_of_none R D (ruleFor_of_inTheory R D hd hin) args).trans (htop args)⟩
 
 theorem withDestructors_equations :
     (RTheory.withDestructors R D hc hd).equations = R.equations ++ D.equations := by

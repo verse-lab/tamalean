@@ -3,7 +3,7 @@ module
 public import Tamalean.Engine.Theory.Clash
 public import Tamalean.Engine.Syntax.Constant
 import Tamalean.Engine.Theory.ClashGated
-import Tamalean.Engine.Theory.ACNormalize
+public import Tamalean.Engine.Theory.ACNormalize
 import Tamalean.Engine.Theory.NormalizationSpec
 public import Tamalean.Engine.Theory.FreshSubst
 public import Tamalean.Engine.Theory.Variants
@@ -319,6 +319,16 @@ structure GTheory (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature] 
   commutative_sound : ∀ f ∈ commutative, ∀ a b : Sig.GTerm,
       normTerm (.func f [a, b]) = normTerm (.func f [b, a]) := by
     intro f h
+    cases h
+  /-- **The unions.**  Associative-commutative symbols without a further equation (multiset union,
+  a model's own AC symbol), at which the elements of a normal form, with their multiplicities, are
+  those of its parts' and determine it (`AC.UnionLaw`).  The checker splits an equation of a union
+  on the ways to distribute the elements of the other side over its parts
+  (`Reduction.splitAtoms`).  A rewrite theory's carrier has the theory's (`RTheory.unions`).
+  Defaults to none, which asks the carrier for nothing. -/
+  unions : List Sig.FunSym := []
+  unions_sound : ∀ u ∈ unions, AC.UnionLaw normTerm u := by
+    intro u h
     cases h
 
 namespace GTheory
