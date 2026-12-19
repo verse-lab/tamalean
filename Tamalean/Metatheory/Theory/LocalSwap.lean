@@ -97,6 +97,12 @@ theorem RTheory.withDestructors_swap (R : RTheory TSig) (D : DestructorRules TSi
 
 /-! ## The law from the certificate -/
 
+end Tamalean.Engine
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature}
+
 section Abstraction
 
 variable (n : GTerm TSig → GTerm TSig) (th : TSig.FunSym → Bool) {isOpaque : TSig.FunSym → Bool}
@@ -189,6 +195,13 @@ theorem abstr_eq {n : GTerm TSig → GTerm TSig} {th : TSig.FunSym → Bool}
       exact .equation hmem _
   | nil => exact .nil
   | cons _ _ ih₁ ih₂ => exact .cons ih₁ ih₂
+
+end Tamalean.Metatheory
+
+namespace Tamalean.Engine
+open Tamalean.Metatheory
+open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
+variable {TSig : GTermSignature}
 
 /-- **The swap law at a symbol of the theory, from the certificate**, for a theory whose equations
 mention its symbols only. -/
