@@ -594,15 +594,15 @@ against `#i ≠ #j`.  With fuel 5 the search runs out before the second premise:
 solved (supplies), and its next move is that premise's edge. -/
 
 /--
-error: certify: out of fuel: this path used up the fuel bound of 5 proof steps; the search's next move there: `chase St 1` — case-split the sources of St($?0)
+error: certify: out of fuel: this path used up the fuel bound of 5 proof steps; the search's next move there: `chase St #0` — case-split the sources of St($?0)
   raise it (`certify 10`) or continue by hand
   the leaf is not solved: supplies: no edge ends at the premise St($?0) (position 0) of the step at #0
 path from the goal (12 steps):
   1. decompose (#0 ≠ #1 ∧ (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))))
   2. `origin Started` — the step that emitted Started(~?1) → Start at #2
-  3. `origin Used 2` — the step that emitted Used($?0) → Use at #1
-  4. `origin Used 2` — the step that emitted Used($?0) → Use at #0
-  5. `chase St 2` — case-split the sources of St($?0) at #1 → Start at #5
+  3. `origin Used #1` — the step that emitted Used($?0) → Use at #1
+  4. `origin Used #0` — the step that emitted Used($?0) → Use at #0
+  5. `chase St #1` — case-split the sources of St($?0) → Start at #5
   6. instantiate (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))) with ?2 ↦ ~?1, #3 ↦ #5 → #2 = #5
   7. #2 and #5 are one step: its nodes have one rule, and equal parameters
   8. substitute $?0 for ?4, which the context defines so

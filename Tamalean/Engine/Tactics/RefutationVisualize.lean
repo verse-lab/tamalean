@@ -25,7 +25,7 @@ selects it.
 
 Three ways to see it:
 
-* `tamarin_panel` (a `show_panel_widgets [local TamarinPanel]` alias) — the
+* `tamarin_panel` (`show_panel_widgets [local TamarinPanel]`, with `trace.tamalean.step` on) — the
   panel appears for **every goal**, no tactic calls in the script, and each
   applicable step is a **link that inserts that tactic** into the proof.  It
   renders on demand in the language server, so it costs nothing at build time.
@@ -212,21 +212,26 @@ def renderSvg (g : Graph) (steps? : Option (List (String × String))) : String :
 
 /-! ## Applicable steps (Tamarin's proof-method list)
 
-`Search.acceptedMoves` is already Tamarin's "applicable proof methods" list in
-automation order — bare `chase` and the synthesizer always apply its head.  Here
-each accepted move is rendered back into the *named tactic* that selects exactly
-it (`renderStep`: `chase Psk 2`, `origin Secret`, `collide 7`, …), so the printed
-text can be pasted (or clicked, via `steps?`) verbatim. -/
+The goal moves the search takes, in its heuristic's order, are Tamarin's "applicable proof
+methods" — bare `chase` and the synthesizer apply the first.  Here each is rendered back into the
+*named tactic* that selects exactly it (`renderStep`: `chase Psk`, `origin Secret #2`, `collide 7`,
+…), so the printed text can be pasted (or clicked, via `steps?`) verbatim. -/
 
-/-- Tamarin's applicable-steps list at `ctx`: every accepted move, in the order
-the automation tries them, from the memo the leaf carries (`Search.Memo.ofLeaf`), as bare
-`chase` reads it: an existential the leaf records as opened is not offered again.  The head
-entry is what bare `chase` (and the synthesizer) would apply; unnamed head moves are labelled
-`chase` itself. -/
+/-- Tamarin's applicable-steps list at `ctx`, from the memo the leaf carries
+(`Search.Memo.ofLeaf`), as bare `chase` reads it: the move of the simplification tiers where one
+is pending (a step leaves none that costs no fuel), then every goal move the search takes, group
+by group, each in the heuristic's order, so that an open goal stays listed until it is solved.
+The head entry is what bare `chase` applies; an unnamed head move is labelled `chase` itself. -/
 def nextSteps (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) : List (String × String) :=
-  match (Search.pickedMoves registry D ctx (Search.Memo.ofLeaf ctx) (Supply.ofCtx ctx)).map
-      (renderStep ctx) with
+  let memo := Search.Memo.ofLeaf ctx
+  let next := Supply.ofCtx ctx
+  let goals := Search.firstOfEach ((Search.goalGroups registry D ctx memo next).flatMap fun t =>
+    t.get.filterMap Search.GoalMove.taken)
+  let moves := match Search.simplificationMove? registry D ctx memo next with
+    | some m => if m.1.dataChecked then m :: goals.filter (·.1 != m.1) else goals
+    | none => goals
+  match moves.map (renderStep ctx) with
   | [] => []
   | (t, d) :: rest => (if t.isEmpty then "chase" else t, d) :: rest
 
@@ -305,9 +310,9 @@ private unsafe def evalDeadEndImpl (e : Expr) : MetaM (Option String) := do
 private def evalDeadEnd (_e : Expr) : MetaM (Option String) :=
   return none
 
-/-- `steps?` — Tamarin's applicable-proof-methods list for the current context:
-every accepted move, in the order the automation tries them (bare `chase`
-applies the first).  Each named step is offered as a clickable "try this"
+/-- `steps?` — Tamarin's applicable-proof-methods list for the current context
+(`nextSteps`): a pending simplification, then every goal move the search takes, in the order it
+tries them (bare `chase` applies the first).  Each named step is offered as a clickable "try this"
 suggestion that replaces the `steps?` call; unnamed entries are the ones a
 bare `chase` (head position) or `saturate` performs. -/
 def stepsCore (usingStx? : Option Syntax) : TacticM Unit := do
@@ -557,11 +562,14 @@ def TamarinPanel : Component TamarinPanelProps :=
 end Panel
 
 /-- `tamarin_panel` — show the Tamarin-style graph panel for every goal from here
-on (a thin alias for `show_panel_widgets [local TamarinPanel]`).  Put it once at
-the top of a file and every refutation goal in it displays the dependency graph
-plus clickable applicable steps, with no tactic calls in the proof scripts. -/
-macro "tamarin_panel" : command =>
-  `(show_panel_widgets [local Tamalean.Engine.Refutation.Interactive.TamarinPanel])
+on (`show_panel_widgets [local TamarinPanel]`), and what each step tactic simplified
+(`trace.tamalean.step`).  Put it once at the top of a file and every refutation goal in it
+displays the dependency graph plus clickable applicable steps, with no tactic calls in the proof
+scripts. -/
+elab "tamarin_panel" : command => do
+  Lean.Elab.Command.elabCommand
+    (← `(show_panel_widgets [local Tamalean.Engine.Refutation.Interactive.TamarinPanel]))
+  Lean.Elab.Command.elabCommand (← `(set_option trace.tamalean.step true))
 
 /-- `visualize` — show the Tamarin-style panel (dependency graph + clickable
 applicable steps) for the current goal, anchored at this tactic.  It is the

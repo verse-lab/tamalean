@@ -108,21 +108,16 @@ of `x` as written (`GTermPattern.normFree`); the checker writes its instance in 
 theorem key_unit_exists : Lemmas.key_unit_exists := by
   certify
 
-/-! `refute_enter` leaves the seed in normal form, `Key(?0, 'g'^?0) @ #0` with the negated
-consequent, which one instantiation closes. -/
+/-! `refute_enter` reads the seed in normal form, `Key(?0, 'g'^?0) @ #0` with the negated
+consequent, and its simplification takes the one instantiation that closes it. -/
 
 /--
-info: applicable steps (bare `chase` applies the first):
-  1. `chase` — instantiate (∀#1. (¬Key(?0, exp($g, ?0)) @ #1 ∨ #1 ≠ #0)) with #1 ↦ #0 — closes this goal
----
-info: Applicable steps:
-  [apply] chase -- instantiate (∀#1. (¬Key(?0, exp($g, ?0)) @ #1 ∨ #1 ≠ #0)) with #1 ↦ #0 — closes this goal
+trace: [tamalean.step] refute_enter: instantiate (∀#1. (¬Key(?0, exp($g, ?0)) @ #1 ∨ #1 ≠ #0)) with #1 ↦ #0 — closes this case
 -/
 #guard_msgs in
+set_option trace.tamalean.step true in
 example : Lemmas.key_unit := by
   refute_enter
-  steps?
-  chase
 
 /-! ## A product against the carrier's order -/
 

@@ -41,14 +41,19 @@ every reduction (`checkLeafPlan`, `checkReductionR_step`): the kernel runs the r
 leaf names, on the constraints it names, and a leaf no reflected closer closes (one of a plan by
 hand) is closed in Lean's context.
 
-## Basic tactics (one reduction ↦ one tactic)
+## Basic tactics (one step of the search ↦ one tactic)
+
+A step tactic is one step of the search, Tamarin's `solve g <* simplifySystem`: its move, then the
+search's simplification of every case (`Search.tacticStep`, `stepCore`), checked by the kernel as
+one plan whose open leaves are the new goals (`leafPlanProof`).
 
 * `refute_enter [using S]` — reflect a `model.Holds φ` goal into its seed
-  constraint context and hand it back as `⊢ CtxRealized registry dt ctx → False`
-  (`handPlanCore`, with the plan of one leaf).
+  constraint context, simplify it as the search simplifies its root, and hand it back as
+  `⊢ CtxRealized registry dt ctx → False` (`handPlanCore`, with the plan of one leaf).
   The goal is entered over non-redundant traces, with `hnonredundant` in scope, which every
   tactic below needs.
-* `rstep r [using S]` — apply one `Reduction`, every case explicit: a case the search's
+* `rstep r [using S]` — the reduction `r`, then the search's simplification.
+* `rstep_raw r [using S]` — apply one `Reduction` alone, every case explicit: a case the search's
   syntactic closer closes is closed at once by that reflected closer, and every other is a
   subgoal; backed by the verified `checkReductionR_step`.
 * `rclose [using S]` — close the current leaf if a closer of the search closes it, as a plan of
@@ -67,9 +72,9 @@ the search gives comes with an explicit leaf for every case, each hinted (`LeafP
 `Search.leafHint`): the kernel checks it with `checkLeafPlan`, and the leaves hinted to Lean's
 context are closed there (`closeWithLeafPlan`).
 
-* `chase [using S]` — one greedy node action: close if possible (directly or via
-  the saturation suffix), else apply the first accepted chase move; a stuck node
-  reports its dead end (`Search.nodeFailure`).
+* `chase [using S]` — one step of the search: close the leaf if the contradiction test closes
+  it, else its move and its simplification; a stuck node reports its dead end
+  (`Search.nodeFailure`).
 * `close_suffix [using S]` (or `saturate`) — run the saturation suffix
   (`tryCloseSuffixMin`) and close if it reaches a contradiction.
 * `refute [using S]` — run the greedy driver to completion; leaves genuinely stuck leaves
@@ -109,10 +114,10 @@ context are closed there (`closeWithLeafPlan`).
   search is the one the part has alone, so the plans, the messages and the first error are the
   same whatever the number of threads.
 
-All soundness rests on verified lemmas: `checkReductionR_step` for a step, `checkLeafPlan_sound`
-for a plan, `checkLeafPlan_sound_all` over every trace, and `checkLeafPlanPiece_sound` for a
-piece of a large plan the kernel checks in a declaration of its own
-(`tamalean.kernelPieceNodes`).  The search (`RefutationSearch`) stays untrusted — it only
+All soundness rests on verified lemmas: `checkReductionR_step` for one reduction (`rstep_raw`),
+`checkLeafPlan_sound` for a plan or a step, `checkLeafPlan_sound_all` over every trace, and
+`checkLeafPlanPiece_sound` for a piece of a large plan the kernel checks in a declaration of its
+own (`tamalean.kernelPieceNodes`).  The search (`RefutationSearch`) stays untrusted — it only
 *chooses* moves and hints, running compiled in the elaborator, and none of its code appears in a
 proof: every applied step is re-checked by the kernel, and every leaf closed in Lean's context is
 a theorem the kernel checks.
@@ -150,8 +155,8 @@ on the compiler: its examples on MinimalPSK, and every proof of the WireGuard ex
 about an hour.  Only that folder's declarations may depend on the axioms it adds
 (`scripts/guards/AxiomGate.lean`); `"none"` is used only in its test
 (`Test/Tactics/CheckModes.lean`).  CI rejects either option elsewhere.
-`check <plan>`, `check_open_partial`, `refute_enter` and a step tactic's single reduction are
-checked by the kernel in every mode, and so are the tables `source_table` emits; a leaf closed in
+`check <plan>`, `check_open_partial`, `refute_enter` and a step tactic's step are checked by the
+kernel in every mode, and so are the tables `source_table` emits; a leaf closed in
 Lean's context is a theorem the kernel checks. -/
 register_option tamalean.check : String := {
   defValue := "kernel"
@@ -237,6 +242,10 @@ register_option tamalean.kernelPieceNodes : Nat := {
 /-- Where `tamalean.kernelPieceNodes` asks for pieces but the plan is checked whole, because the
 search cannot compute the contexts its pieces start from. -/
 initialize Lean.registerTraceClass `tamalean.kernelPieces
+
+/-- What a step tactic took after its move: the search's simplification of each case
+(`Search.Steps.lines`).  `tamarin_panel` turns it on. -/
+initialize Lean.registerTraceClass `tamalean.step
 
 /-- **How many searches `certify` and `certify_all_traces` run at once** for the parts of a goal
 that each have a search of their own: the step cases of `by_induction`, and the conjuncts of a
@@ -1495,7 +1504,7 @@ judges closed by the syntactic closer (`Search.prunedCase`, the cases a plan of 
 sub-plan for) is closed at once by the reflected closer the oracle hints it to, the syntactic one,
 on the constraints the search names (`Search.leafHint`, `NamedCloser.closes`), which the kernel
 evaluates; the others are left.  Assumes it runs inside `g.withContext`.  Fails if the reduction
-does not apply.  This is the verified core of `rstep`.
+does not apply.  This is the verified core of `rstep_raw` and of `refute`'s steps.
 
 The reduction is checked over non-redundant traces, with `checkReductionR`, through
 `checkReductionR_step`, or, where the registry has graph sources (`L`), with them first, as
@@ -1999,13 +2008,13 @@ def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr
 The search's answers come back through `evalExpr`, which runs the engine's compiled code:
 nothing the search computes is evaluated by the kernel, and none of it enters the proof. -/
 
-private unsafe def evalNodeStepImpl (e : Expr) : MetaM (Except String Search.NodeStep) := do
-  evalExpr (Except String Search.NodeStep)
-    (← mkAppM ``Except #[mkConst ``String, mkConst ``Search.NodeStep])
+private unsafe def evalTacticStepImpl (e : Expr) : MetaM (Except String Search.TacticStep) := do
+  evalExpr (Except String Search.TacticStep)
+    (← mkAppM ``Except #[mkConst ``String, mkConst ``Search.TacticStep])
     (← SearchCompiled.boxSymbols e)
 
-@[implemented_by evalNodeStepImpl]
-private def evalNodeStep (_e : Expr) : MetaM (Except String Search.NodeStep) :=
+@[implemented_by evalTacticStepImpl]
+private def evalTacticStep (_e : Expr) : MetaM (Except String Search.TacticStep) :=
   return .error "not evaluated"
 
 private unsafe def evalClosingImpl (e : Expr) :
@@ -2035,19 +2044,66 @@ private def evalReport (_e : Expr) : MetaM String :=
 
 /-! ## Basic per-step tactics -/
 
-/-- Apply one reduction step, leaving one subgoal per successor case. -/
+/-- **One step of the search at the current leaf** (`Search.tacticStep`): the move `rExpr?`, else
+the search's decision there (bare `chase`), followed by the search's simplification of every
+case; with `simplifyOnly`, the simplification only.  The kernel checks the step as one plan
+(`leafPlanProof`), whose open leaves are the new goals; a leaf that closes at once is closed
+(`closeWithLeafPlan`).  `trace.tamalean.step` lists what the step took after its move. -/
+def stepCore (tactic : String) (rExpr? : Option Expr) (usingStx? : Option Syntax)
+    (simplifyOnly : Bool := false) : TacticM Unit := do
+  let g ← getMainGoal
+  g.withContext do
+    let (sig, registry, dt, ctx) ← parseInteractiveGoal g
+    let (htr, hfu) ← recoverTraceHyps
+    let L ← stepData tactic registry (← elabUsing sig usingStx?)
+    let redTy ← mkAppM ``Reduction #[sig]
+    let r? ← match rExpr? with
+      | some r => mkAppOptM ``Option.some #[redTy, r]
+      | none => mkAppOptM ``Option.none #[redTy]
+    match ← evalTacticStep
+        (← mkAppM ``Search.tacticStep #[registry, L.D, ctx, r?, toExpr simplifyOnly]) with
+    | .error msg => throwError "{tactic}: {msg}"
+    | .ok (.closes d) =>
+        discard <| closeWithLeafPlan tactic g sig registry dt ctx htr hfu d (graph? := L.graph?)
+        trace[tamalean.step] "{← getRef}: the leaf closes"
+        replaceMainGoal []
+    | .ok (.step d lines) =>
+        let (proof, goals) ← leafPlanProof tactic sig registry dt ctx htr hfu
+          (some (← recoverNonRedundantHyp)) d L.graph?
+        g.assign proof
+        -- the move, then what the step took after it
+        if let move :: rest := lines then
+          let after := if rest.isEmpty then "" else ", then:" ++ String.join (rest.map ("\n" ++ ·))
+          trace[tamalean.step] "{← getRef}: {move}{after}"
+        replaceMainGoal (goals.map (·.goal)).toList
+    | .ok (.stuck report) => throwError "{tactic}: {report}"
+    | .ok .unchanged => pure ()
+
+/-- The reduction `rStx` names, elaborated in the current goal, for `tactic`. -/
+private def elabReduction (tactic : String) (rStx : Syntax) : TacticM Expr := do
+  let g ← getMainGoal
+  g.withContext do
+    let (sig, _, _, _) ← parseInteractiveGoal g
+    let rExpr ← instantiateMVars
+      (← Lean.Elab.Tactic.elabTerm rStx (some (← mkAppM ``Reduction #[sig])))
+    if rExpr.hasExprMVar then
+      throwError "{tactic}: the reduction must be fully determined (no holes){indentExpr rExpr}"
+    return rExpr
+
+/-- `rstep r`: the reduction `r`, then the search's simplification (`stepCore`). -/
 def rstepCore (rStx : Syntax) (usingStx? : Option Syntax) : TacticM Unit := do
+  stepCore "rstep" (some (← elabReduction "rstep" rStx)) usingStx?
+
+/-- `rstep_raw r`: the reduction `r` alone, one subgoal per case (`applyReductionCore`). -/
+def rstepRawCore (rStx : Syntax) (usingStx? : Option Syntax) : TacticM Unit := do
+  let rExpr ← elabReduction "rstep_raw" rStx
   let g ← getMainGoal
   g.withContext do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
     let using? ← elabUsing sig usingStx?
-    let mut rExpr ← Lean.Elab.Tactic.elabTerm rStx (some (← mkAppM ``Reduction #[sig]))
-    rExpr ← instantiateMVars rExpr
-    if rExpr.hasExprMVar then
-      throwError "rstep: the reduction must be fully determined (no holes){indentExpr rExpr}"
     replaceMainGoal (CaseOutcome.goals (← applyReductionCore g sig registry dt ctx htr hfu
-      rExpr (← stepData "rstep" registry using?)))
+      rExpr (← stepData "rstep_raw" registry using?)))
 
 /-- **Close a leaf stated without the trace's hypotheses** `g : CtxRealized registry dt ctx →
 False` by a reflected closer that is sound on every trace (`NamedCloser.anyTrace`): the first, in
@@ -2147,11 +2203,20 @@ non-redundant traces, with the hypothesis `hnonredundant`.  A seed the search ju
 closed at once, by the reflected closer of the test that closes it; otherwise it is the goal.  A
 lemma over every trace that the bridge does not take there is refused, as `tactic`'s goal, or, as
 `entry` says (`AllTracesEntry`; `refute_enter` passes `.fallback`, `refute_enter all_traces`
-`.force`), entered over every trace, as one over the traces no criteria keep. -/
+`.force`), entered over every trace, as one over the traces no criteria keep.  With `simplify`, the
+seed is then simplified as the search simplifies its root. -/
 def refuteEnterCore (usingStx? : Option Syntax) (tactic : String := "refute_enter")
-    (entry : AllTracesEntry := .refuse) : TacticM Unit := do
+    (entry : AllTracesEntry := .refuse) (simplify := true) : TacticM Unit := do
   let goals ← handPlanCore tactic usingStx? none entry
-  setGoals (goals.map (·.goal)).toList
+  unless simplify do
+    setGoals (goals.map (·.goal)).toList
+    return
+  let mut left : List MVarId := []
+  for lg in goals do
+    setGoals [lg.goal]
+    stepCore tactic none usingStx? (simplifyOnly := true)
+    left := left ++ (← getGoals)
+  setGoals left
 
 /-- How a plan given by hand is checked: `check` (every leaf must be one the search judges closed)
 or `check_open_partial` (a leaf no closer closes, nor Lean's automation, is handed back,
@@ -2185,32 +2250,16 @@ def handPlanCheckCore (mode : HandPlanMode) (tactic : String) (usingStx? : Optio
 
 /-! ## Greedy combinators
 
-Each asks the search, compiled, what to do at the current leaf (`Search.nodeStep`,
+Each asks the search, compiled, what to do at the current leaf (`Search.tacticStep`,
 `Search.closingPlanData`, `Search.outlineData`) and puts only its answer into the proof: a
 literal reduction, re-derived by the kernel through `checkReductionR_step`, or a literal
 plan with an explicit leaf for every case, checked through `checkLeafPlan_sound`, whose leaves
 hinted to Lean's context are closed there (`closeWithLeafPlan`). -/
 
-/-- One greedy step from the live goal, leaving successor branches as goals: close the leaf if
-it closes at once (directly or by the closing suffix), else take the first accepted move. -/
-def chaseCore (usingStx? : Option Syntax) : TacticM Unit := do
-  let g ← getMainGoal
-  g.withContext do
-    let (sig, registry, dt, ctx) ← parseInteractiveGoal g
-    let (htr, hfu) ← recoverTraceHyps
-    let sc ← mkSymCtx "chase" sig registry
-    let L ← stepData "chase" registry (← elabUsing sig usingStx?)
-    match ← evalNodeStep
-        (← mkAppM ``Search.nodeStep #[registry, L.D, ctx]) with
-    | .error msg => throwError "chase: {msg}"
-    | .ok (.closes d) =>
-        discard <| closeWithLeafPlan "chase" g sig registry dt ctx htr hfu d
-          (graph? := L.graph?)
-        replaceMainGoal []
-    | .ok (.move r) =>
-        replaceMainGoal (CaseOutcome.goals
-          (← applyReductionCore g sig registry dt ctx htr hfu (← redE sc r) L))
-    | .ok (.stuck report) => throwError "chase: {report}"
+/-- One step of the search from the live goal (`stepCore`): close the leaf if the contradiction
+test closes it, else take the search's move and simplify its cases. -/
+def chaseCore (usingStx? : Option Syntax) : TacticM Unit :=
+  stepCore "chase" none usingStx?
 
 /-- Run the saturation suffix and close the leaf if it reaches a contradiction. -/
 def closeSuffixCore (usingStx? : Option Syntax) : TacticM Unit := do
@@ -2297,9 +2346,9 @@ name for `In`/`Out`/`Fr`/`KU`/`KD`/`K`, and `FreshBuiltin` for the built-in `Fre
 (`Fresh` is a protocol action's name) — which is exactly the spelling
 every rendering prints (the goal, `visualize`, `steps?`, the graph panel).  There
 is no second spelling: the Lean constructor identifier (`Fact.St_R_1`) names the
-symbol when you *write* rules, not when you drive a proof.  Ambiguity is an error
-listing the candidates; disambiguate with a 1-based occurrence index
-(`chase Psk 2`). -/
+symbol when you *write* rules, not when you drive a proof.  Where a name is not enough, a goal is
+named by its time point, as Tamarin names it: `origin Cast #2`, and `chase In #3 1` for the premise
+at position 1 of the step at `#3` (Tamarin's `▶1`); ambiguity is an error listing the candidates. -/
 
 private unsafe def evalStringCompiledImpl (e : Expr) : MetaM (Option String) := do
   try return some (← evalExpr String (mkConst ``String) e)
@@ -2361,22 +2410,42 @@ private def readConstraints (ctx : Expr) : MetaM (Array Expr) := do
     peelList (← mkAppM ``Ctx.expand #[ctx])
   else return cs
 
+/-- A fact or an action of the context a named step takes: its head's name, the pattern, its time
+point as a term and as a number, and, for a premise, its position in its step. -/
+private structure Occurrence where
+  name : Name
+  pat : Expr
+  slot : Expr
+  time : Nat
+  pos : Nat := 0
+
+/-- The number of a time point `TimeMetaId.mk n`, normalized. -/
+private def timeOf (slot : Expr) : MetaM Nat := do
+  match_expr slot with
+  | TimeMetaId.mk n =>
+      match (← instantiateMVars n).nat? <|> n.rawNatLit? with
+      | some k => return k
+      | none => throwError "not a numeral time point{indentExpr slot}"
+  | _ => throwError "not a time point{indentExpr slot}"
+
 /-- Every premise of a node of the literal context, in the state at the node's slot, with its
 head name, in the context's order and the rules'. -/
-private def ctxFacts (ctx : Expr) : MetaM (Array (Name × Expr × Expr)) := do
+private def ctxFacts (ctx : Expr) : MetaM (Array Occurrence) := do
   let mut out := #[]
   for c in ← peelList ctx do
     match_expr (← kernelWhnf c) with
     | Constraint.node sig slot n =>
         let slot ← kernelNormalize slot
-        for F in ← peelList (mkApp2 (mkConst ``Node.premises) sig n) do
+        let time ← timeOf slot
+        let Fs ← peelList (mkApp2 (mkConst ``Node.premises) sig n)
+        for F in Fs, pos in [0:Fs.size] do
           let F ← kernelNormalize F
-          if let some nm ← factHeadName F then out := out.push (nm, F, slot)
+          if let some name ← factHeadName F then out := out.push { name, pat := F, slot, time, pos }
     | _ => pure ()
   return out
 
 /-- Every observed action of the literal context's expansion, with its head name. -/
-private def ctxObserved (ctx : Expr) : MetaM (Array (Name × Expr × Expr)) := do
+private def ctxObserved (ctx : Expr) : MetaM (Array Occurrence) := do
   let mut out := #[]
   for c in ← readConstraints ctx do
     match_expr (← whnf c) with
@@ -2387,38 +2456,55 @@ private def ctxObserved (ctx : Expr) : MetaM (Array (Name × Expr × Expr)) := d
               match_expr (← whnf atom) with
               | FormulaAtom.action _ A slot =>
                   let A ← kernelNormalize A
-                  if let some n ← actionHeadName A then
-                    out := out.push (n, A, ← kernelNormalize slot)
+                  if let some name ← actionHeadName A then
+                    let slot ← kernelNormalize slot
+                    out := out.push { name, pat := A, slot, time := ← timeOf slot }
               | _ => pure ()
         | _ => pure ()
     | _ => pure ()
   return out
 
-/-- Select the entries named exactly `target`, by the optional 1-based index.
-A miss lists the names the context *does* offer (there is exactly one spelling
-per symbol — the registry's), ambiguity lists the candidates. -/
-private def pickMatch (what : String) (target : Name) (idx? : Option Nat)
-    (entries : Array (Name × Expr × Expr)) : TacticM (Expr × Expr) := do
-  let ms := (entries.filter (fun m => m.1 == target)).map (·.2)
-  if ms.isEmpty then
-    let avail := (entries.map (·.1)).toList.eraseDups
+/-- Select the entry named exactly `target`, at the time point `at?` names, and there by its
+premise position (`byPos`) or its 1-based place among those at that point.  A miss lists the
+names the context *does* offer (there is exactly one spelling per symbol — the registry's),
+ambiguity lists the candidates, each named as the tactic reads it.  An entry the context records
+twice (an action its step's solution added again) is one candidate. -/
+private def pickMatch (what : String) (target : Name) (at? : Option (Nat × Option Nat))
+    (byPos : Bool) (entries : Array Occurrence) : TacticM Occurrence := do
+  let named := (entries.filter (·.name == target)).foldl (init := #[]) fun acc o =>
+    if acc.any (fun p => p.pat == o.pat && p.time == o.time && p.pos == o.pos) then acc
+    else acc.push o
+  if named.isEmpty then
+    let avail := (entries.map (·.name)).toList.eraseDups
     if avail.isEmpty then
       throwError "{what} {target}: the context offers nothing to {what}"
     throwError m!"{what} {target}: nothing named `{target}` in the context — \
 available: {MessageData.joinSep (avail.map (m!"`{·}`")) ", "}"
-  match idx? with
+  let atTime := fun (t : Nat) => named.filter (·.time == t)
+  -- how the tactic names an occurrence: its time point, and its position where it shares it
+  let nameOf := fun (o : Occurrence) =>
+    let here := atTime o.time
+    let k := if byPos then o.pos else ((here.findIdx? (·.pat == o.pat)).getD 0) + 1
+    if here.size ≤ 1 then s!"{what} {target} #{o.time}" else s!"{what} {target} #{o.time} {k}"
+  let ambiguous : Array Occurrence → TacticM Occurrence := fun ms => do
+    let listing ← ms.toList.mapM fun o => return m!"\n  `{nameOf o}` — {o.pat} @ #{o.time}"
+    throwError m!"{what} {target}: {ms.size} candidates — name one by its time point:\
+      {MessageData.joinSep listing ""}"
+  match at? with
   | none =>
-      if h : ms.size = 1 then return ms[0]
-      else
-        let listing ← ms.toList.mapM fun (F, s) => do
-          return m!"\n  {F} @ {s}"
-        throwError m!"{what} {target}: {ms.size} candidates — pick one with \
-`{what} {target} <n>` (1-based):{MessageData.joinSep listing ""}"
-  | some n =>
-      if n == 0 then
-        throwError "{what} {target}: indices are 1-based (1–{ms.size})"
-      if h : n - 1 < ms.size then return ms[n - 1]
-      else throwError "{what} {target}: index {n} out of range (1–{ms.size})"
+      if h : named.size = 1 then return named[0] else ambiguous named
+  | some (t, k?) =>
+      let here := atTime t
+      if here.isEmpty then
+        throwError "{what} {target} #{t}: nothing named `{target}` at #{t}"
+      match k? with
+      | none => if h : here.size = 1 then return here[0] else ambiguous here
+      | some k =>
+          let pick? := if byPos then here.find? (·.pos == k)
+            else if k == 0 then none else here[k - 1]?
+          match pick? with
+          | some o => return o
+          | none => ambiguous here
 
 /-- **The chase of the occurrence `F` at `slot` of a literal context by position**
 (`Search.chaseByPosition?`, decided by the kernel's evaluation). -/
@@ -2428,54 +2514,47 @@ private def chaseByPositionE (registry ctx F slot : Expr) : MetaM (Option Expr) 
   | Option.some _ r => return some r
   | _ => return none
 
-/-- Targeted `chase`: on the context fact named `f`, the move that solves it by position, as the
-search does (`chaseByPositionE`): a `KU` premise by the origin of its logging, any other premise of
-a node by its solution at an open position.  Any other fact is an error, which says so and points
-to `steps?`. -/
-def chaseNamedCore (fStx : Ident) (idx? : Option Nat) (usingStx? : Option Syntax) :
+/-- Targeted `chase`: on the context fact named `f`, at the time point `at?` names, the move that
+solves it by position, as the search does (`chaseByPositionE`): a `KU` premise by the origin of its
+logging, any other premise of a node by its solution at an open position; then the search's
+simplification (`stepCore`).  Any other fact is an error, which says so and points to `steps?`. -/
+def chaseNamedCore (fStx : Ident) (at? : Option (Nat × Option Nat)) (usingStx? : Option Syntax) :
     TacticM Unit := do
   let g ← getMainGoal
-  g.withContext do
-    let (sig, registry, dt, ctx) ← parseInteractiveGoal g
-    let (htr, hfu) ← recoverTraceHyps
-    let (F, slot) ← pickMatch "chase" fStx.getId idx? (← ctxFacts ctx)
-    let some rExpr ← chaseByPositionE registry ctx F slot
-      | throwError "chase {fStx.getId}: nothing solves {F} at {slot} by position: `chase F` \
-          solves a `KU` premise of a step by the origin of its logging before the step, and any \
-          other premise of a step at an open position, by the step or the chain that supplies \
-          it; this occurrence is neither (its step may already have its supplier).  `steps?` \
-          lists the steps that apply here."
-    replaceMainGoal (CaseOutcome.goals
-      (← applyReductionCore g sig registry dt ctx htr hfu rExpr
-        (← stepData "chase" registry (← elabUsing sig usingStx?))))
+  let rExpr ← g.withContext do
+    let (_, registry, _, ctx) ← parseInteractiveGoal g
+    let o ← pickMatch "chase" fStx.getId at? true (← ctxFacts ctx)
+    let some rExpr ← chaseByPositionE registry ctx o.pat o.slot
+      | throwError "chase {fStx.getId}: nothing solves {o.pat} at #{o.time} by position: \
+          `chase F` solves a `KU` premise of a step by the origin of its logging before the \
+          step, and any other premise of a step at an open position, by the step or the chain \
+          that supplies it; this occurrence is neither (its step may already have its \
+          supplier).  `steps?` lists the steps that apply here."
+    pure rExpr
+  stepCore "chase" (some rExpr) usingStx?
 
-/-- Targeted `origin`: `solveAction` on the observed action named `a`, at its slot. -/
-def originNamedCore (aStx : Ident) (idx? : Option Nat) (usingStx? : Option Syntax) :
+/-- Targeted `origin`: `solveAction` on the observed action named `a`, at the time point `at?`
+names, then the search's simplification (`stepCore`). -/
+def originNamedCore (aStx : Ident) (at? : Option (Nat × Option Nat)) (usingStx? : Option Syntax) :
     TacticM Unit := do
   let g ← getMainGoal
-  g.withContext do
-    let (sig, registry, dt, ctx) ← parseInteractiveGoal g
-    let (htr, hfu) ← recoverTraceHyps
-    let (A, slot) ← pickMatch "origin" aStx.getId idx? (← ctxObserved ctx)
-    let rExpr := mkAppN (mkConst ``Reduction.solveAction) #[sig, slot, A]
-    replaceMainGoal (CaseOutcome.goals
-      (← applyReductionCore g sig registry dt ctx htr hfu rExpr
-        (← stepData "origin" registry (← elabUsing sig usingStx?))))
+  let rExpr ← g.withContext do
+    let (sig, _, _, ctx) ← parseInteractiveGoal g
+    let o ← pickMatch "origin" aStx.getId at? false (← ctxObserved ctx)
+    pure (mkAppN (mkConst ``Reduction.solveAction) #[sig, o.slot, o.pat])
+  stepCore "origin" (some rExpr) usingStx?
 
-/-- `collide n`: `freshUnique` on the metavariable `?n`. -/
+/-- `collide n`: `freshUnique` on the metavariable `?n`, then the search's simplification. -/
 def collideCore (n : Nat) (usingStx? : Option Syntax) : TacticM Unit := do
   let g ← getMainGoal
-  g.withContext do
-    let (sig, registry, dt, ctx) ← parseInteractiveGoal g
-    let (htr, hfu) ← recoverTraceHyps
+  let rExpr ← g.withContext do
+    let (sig, _, _, _) ← parseInteractiveGoal g
     let idE ← mkAppM ``TermMetaId.mk #[mkNatLit n]
     let actionSig ← mkAppM ``GProtocolSignature.toGActionSignature #[sig]
     let tsig ← mkAppM ``GActionSignature.toGTermSignature #[actionSig]
     let tE ← mkAppOptM ``GTerm.metaVar #[some tsig, some (mkConst ``TermMetaId), some idE]
-    let rExpr ← mkAppM ``Reduction.freshUnique #[tE]
-    replaceMainGoal (CaseOutcome.goals
-      (← applyReductionCore g sig registry dt ctx htr hfu rExpr
-        (← stepData "collide" registry (← elabUsing sig usingStx?))))
+    mkAppM ``Reduction.freshUnique #[tE]
+  stepCore "collide" (some rExpr) usingStx?
 
 /-! ## `certify` — synthesize in the elaborator, verify in the kernel
 
@@ -3847,22 +3926,18 @@ def onEachStepCaseSearched (tactic : String) (gs : List MVarId)
 
 /-- **`refute_enter by_induction`**: enter the goal by the step cases of its lemma
 (`enterStepCases`), over non-redundant traces, a goal each, in normal form
-(`normalizeLeafGoal`), as `certify by_induction` searches from them; a step case the search judges
-closed is closed at once (`rcloseCore`), as `refute_enter` closes a seed. -/
+(`normalizeLeafGoal`), as `certify by_induction` searches from them; each step case simplified, or
+closed, as `refute_enter` simplifies a seed (`stepCore`). -/
 def refuteEnterInductionCore (usingStx? : Option Syntax) (entry : AllTracesEntry := .refuse) :
     TacticM Unit := do
   let inp ← readStepCases "refute_enter" (← getMainGoal)
   let gs ← enterStepCases "refute_enter" inp (entry := entry)
-  let mut left : Array MVarId := #[]
+  let mut left : List MVarId := []
   for g in gs do
-    let g ← normalizeLeafGoal g
-    setGoals [g]
-    let saved ← saveState
-    try rcloseCore usingStx?
-    catch _ =>
-      saved.restore
-      left := left.push g
-  setGoals left.toList
+    setGoals [← normalizeLeafGoal g]
+    stepCore "refute_enter" none usingStx? (simplifyOnly := true)
+    left := left ++ (← getGoals)
+  setGoals left
 
 /-- **Enter the goal by `k`, part by part**: each conjunct of a lemma that is a conjunction at the
 top (`conjunctGoals?`), or the goal itself. -/
@@ -4240,17 +4315,23 @@ added to the restrictions of `certify`'s and `certify_all_traces`'s statement in
 `with_nonredundant lemmas` (lemmas that hold on the traces the criteria keep only, seeded into a
 refutation over them, `ReusableLemma.seedOn`).  `with_nonredundant` and `ranked_by` are
 keywords, as `with` is, so the term of the clause before them ends there.  A fact,
-action or metavariable a step names, and its 1-based index, are `colGt`-guarded (like core's
+action or metavariable a step names, and its time point, are `colGt`-guarded (like core's
 `intro`): a following line's tactic is never mistaken for an argument. -/
 
 def rawOf (s? : Option (TSyntax `term)) : Option Syntax := s?.map (·.raw)
 
 def fuelOf (fuel? : Option (TSyntax `num)) : Nat := (fuel?.map (·.getNat)).getD 26
 
+/-- The time point `#t` of a named step, with the number after it. -/
+def atOf (t? : Option (TSyntax `num)) (k? : Option (Option (TSyntax `num))) :
+    Option (Nat × Option Nat) :=
+  t?.map fun t => (t.getNat, k?.bind (·.map (·.getNat)))
+
 /-- `refute_enter [all_traces] [by_induction] [using S]` — reflect a `model.Holds φ` goal, or a
 statement over non-redundant traces, into its seed constraint context, in normal form
-(`Ctx.toNormal`), leaving the goal `CtxRealized registry dt ctx → False` for the step tactics,
-over non-redundant traces (`hnonredundant` is in scope).  A lemma over every trace that the bridge
+(`Ctx.toNormal`), simplified as the search simplifies its root, leaving the goal
+`CtxRealized registry dt ctx → False` for the step tactics, over non-redundant traces
+(`hnonredundant` is in scope).  A lemma over every trace that the bridge
 does not take there (the model has no criteria, or the formula mentions `KU`, say) is entered over
 every trace, as a lemma over the traces no criteria keep (`RedundancyCriteria.holds_iff_none`),
 and an info line says so; with `all_traces`, every lemma over every trace is entered so.  The
@@ -4279,9 +4360,13 @@ own tactics, realized: the goal `False`, with the leaf's constraints as hypothes
 states them) and `hnonredundant` in scope.  Sources as for `check`. -/
 syntax (name := checkOpenPartialStx) "check_open_partial " term (" using " term)? : tactic
 
-/-- `rstep r [using S]` — apply the reduction `r`: a case the search's syntactic closer closes
-is closed at once by that reflected closer, and every other case is a goal. -/
+/-- `rstep r [using S]` — one step of the search with the move `r`: the reduction `r`, then the
+search's simplification of every case; the cases it leaves open are the goals. -/
 syntax (name := rstepStx) "rstep " term (" using " term)? : tactic
+
+/-- `rstep_raw r [using S]` — apply the reduction `r` alone: a case the search's syntactic closer
+closes is closed at once by that reflected closer, and every other case is a goal. -/
+syntax (name := rstepRawStx) "rstep_raw " term (" using " term)? : tactic
 
 /-- `rclose [using S]` — close the leaf if a closer of the search closes it: by the reflected
 closer of the test that closes it, or in Lean's context where only a test of a theory does.  On a
@@ -4290,20 +4375,24 @@ by a closer sound on every trace (`NamedCloser.closes_anyTrace`). -/
 syntax (name := rcloseStx) "rclose" (" using " term)? : tactic
 
 /-- `chase [using S]` — the search's next step at this leaf: close it if it closes at once,
-else take the first accepted move.  `chase F [n] [using S]` — find where the fact named `F`
-(the `n`-th such fact, when there are several) came from, by position, as the search does: a `KU`
-premise by the origin of its logging (`solveAction`), any other premise of a step by its solution
-(`solvePremise`).  A fact that is neither is an error. -/
+else take the first accepted move.  `chase F [#t [i]] [using S]` — find where the fact named `F`
+came from (the premise of the step at `#t`, at position `i` where it has several, Tamarin's
+`▶i`), by position, as the search does: a `KU` premise by the origin of its logging
+(`solveAction`), any other premise of a step by its solution (`solvePremise`).  A fact that is
+neither is an error.  Each is one step of the search: the move, then the search's simplification
+of every case. -/
 syntax (name := chaseStx)
-  "chase" (ppSpace colGt ident (ppSpace colGt num)?)? (" using " term)? : tactic
+  "chase" (ppSpace colGt ident (ppSpace colGt "#" num (ppSpace colGt num)?)?)?
+    (" using " term)? : tactic
 
-/-- `origin A [n] [using S]` — find the step that emitted the observed action named `A` (the
-`n`-th such action, when there are several) (`solveAction`). -/
+/-- `origin A [#t [k]] [using S]` — find the step that emitted the observed action named `A`
+(the one at `#t`, the `k`-th there where it has several) (`solveAction`), then the search's
+simplification. -/
 syntax (name := originStx)
-  "origin " colGt ident (ppSpace colGt num)? (" using " term)? : tactic
+  "origin " colGt ident (ppSpace colGt "#" num (ppSpace colGt num)?)? (" using " term)? : tactic
 
 /-- `collide n [using S]` — the steps that consume `Fr(?n)` are one step, and so are the steps
-of `fr` that generate `?n` (`freshUnique`). -/
+of `fr` that generate `?n` (`freshUnique`); then the search's simplification. -/
 syntax (name := collideStx) "collide " colGt num (" using " term)? : tactic
 
 /-- `close_suffix [using S]` — close the leaf by the saturation suffix. -/
@@ -4521,18 +4610,21 @@ elab_rules : tactic
   | `(tactic| rstep $r $[using $srcs]?) => do
       bridgeGoal "rstep"
       rstepCore r (rawOf srcs)
+  | `(tactic| rstep_raw $r $[using $srcs]?) => do
+      bridgeGoal "rstep_raw"
+      rstepRawCore r (rawOf srcs)
   | `(tactic| rclose $[using $srcs]?) => do
       bridgeGoal "rclose"
       rcloseCore (rawOf srcs)
   | `(tactic| chase $[using $srcs]?) => do
       bridgeGoal "chase"
       chaseCore (rawOf srcs)
-  | `(tactic| chase $f:ident $[$n:num]? $[using $srcs]?) => do
+  | `(tactic| chase $f:ident $[# $t:num $[$i:num]?]? $[using $srcs]?) => do
       bridgeGoal "chase"
-      chaseNamedCore f (n.map (·.getNat)) (rawOf srcs)
-  | `(tactic| origin $a:ident $[$n:num]? $[using $srcs]?) => do
+      chaseNamedCore f (atOf t i) (rawOf srcs)
+  | `(tactic| origin $a:ident $[# $t:num $[$k:num]?]? $[using $srcs]?) => do
       bridgeGoal "origin"
-      originNamedCore a (n.map (·.getNat)) (rawOf srcs)
+      originNamedCore a (atOf t k) (rawOf srcs)
   | `(tactic| collide $n:num $[using $srcs]?) => do
       bridgeGoal "collide"
       collideCore n.getNat (rawOf srcs)

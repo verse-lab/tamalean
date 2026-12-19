@@ -314,17 +314,18 @@ end TheoryCommandsRestricted.Proofs
 
 ## Proving lemmas interactively
 
-The step tactics build a proof one step at a time. Each step is a reduction of the verified
-checker, so a step tactic adds nothing to what the proof trusts.
+The step tactics build a proof one step at a time. Each is one step of the search: its move, then
+the search's simplification of every case, so that what is left is a choice. Each reduction is one
+of the verified checker, so a step tactic adds nothing to what the proof trusts.
 
 | Tactic | What it does |
 |---|---|
-| `refute_enter` | turns the goal into its refutation: the lemma's negation as constraints (`by_induction`: its step cases) |
-| `chase` | takes the search's next step; `chase F [n]` solves the premise named `F` (the `n`-th one) |
-| `origin A [n]` | finds the step that logged the action named `A` |
+| `refute_enter` | turns the goal into its refutation: the lemma's negation as constraints, simplified (`by_induction`: its step cases) |
+| `chase` | takes the search's next step; `chase F [#t [l]]` solves the premise named `F` (of the step at `#t`, its `l`-th) |
+| `origin A [#t]` | finds the step that logged the action named `A` (at `#t`) |
 | `collide n` | identifies the steps that consume `Fr(?n)`, and the steps of `fr` that generate `?n` |
 | `saturate`, `close_suffix` | closes the leaf if the search's saturation steps reach a contradiction |
-| `rstep r`, `rclose` | applies the reduction `r`; closes the leaf by a closer |
+| `rstep r`, `rstep_raw r`, `rclose` | applies the reduction `r`, then the simplification (`rstep_raw`: `r` alone); closes the leaf by a closer |
 | `refute [fuel]` | runs the search from this leaf and leaves the leaves it cannot close |
 | `certify_leaf` | finishes the leaf as `certify` finishes a lemma |
 | `visualize`, `steps?` | show the leaf's constraint graph, and every applicable step as a clickable suggestion |
@@ -332,7 +333,7 @@ checker, so a step tactic adds nothing to what the proof trusts.
 | `witness w` | proves an exists-trace lemma, or an attack, by a trace written by hand |
 
 The command `tamarin_panel` shows the graph and the applicable steps for every goal of a file in
-the infoview. A short session on MinimalPSK's nonce secrecy
+the infoview, and what each step simplified (`trace.tamalean.step`). A short session on MinimalPSK's nonce secrecy
 (`Tamalean/Examples/Minimal/TacticShowcase.lean`):
 
 ```lean
@@ -346,34 +347,29 @@ theorem nonce_secrecy_guided : nonceSecrecyProperty := by
   · -- responder (`b2Send`)
     chase St_R_1  -- its state came from `r1Receive`, whose setup came from `initB`, whose key
                   -- came from `registerPsk`: one case of the table of premise goals
-    origin KU 1
+    origin KU #8  -- the step closes the case of a responder's output
     · certify_leaf -- an initiator's output
-    · certify_leaf -- a responder's output
-    · -- the attacker built it: it knows the key
-      chase        -- split the pair's knowledge into its components'
-      certify_leaf
+    · certify_leaf -- the attacker built it, and the step split the pair: it knows the key
   · -- initiator (`a2Receive`)
     certify_leaf
 ```
 
-Where a name is ambiguous, the tactic fails and lists the candidates; an index picks one
-(`origin KU 1` above).
+Where a name is ambiguous, the tactic fails and lists the candidates, each named by its time point
+(`origin KU #8` above).
 
 **By hand over every trace.** A lemma the bridge to the non-redundant traces does not take (it
 mentions `KU`, or the model has no redundancy criteria) is entered by `refute_enter` over every
 trace, which it says in an info line; `refute_enter all_traces` does so for any lemma over every
 trace. The steps then work without criteria, read only the sources certified over every trace, and
 seed only lemmas that hold on every trace. A leaf the search's closers do not decide is closed by
-the steps the search takes there (`refute`; `Tamalean/Test/Tactics/AllTracesByHand.lean`, on
+the simplification of the step that follows (`Tamalean/Test/Tactics/AllTracesByHand.lean`, on
 `dh.spthy`):
 
 ```lean
 theorem half_key_once : ModuloTheory.Holds Dh.registry halfKeyOnce := by
   refute_enter all_traces
-  origin OUT_BOB 1
-  chase        -- the half-key is `'g'^~y`
-  chase        -- the other step that sends it
-  refute       -- `'g'^~y₁ = 'g'^~y₂`: one nonce, so one step
+  origin OUT_BOB #0
+  origin OUT_BOB #1 -- `'g'^~y₁ = 'g'^~y₂`: one nonce, so one step
 ```
 
 ## Configuring plan checking

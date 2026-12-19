@@ -452,7 +452,7 @@ theorem builtCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace 
   obtain ⟨htr, hfu⟩ := hv
   intro hreal; revert hreal
   -- the one case names two rules at `#0`, and is closed in Lean's context at once
-  rstep (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩)
+  rstep_raw (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩)
 
 /-- **The search's ordering move**: with `KU(senc(?0, ?1))` logged at `#0` by no known step and
 `KD(senc(?0, ?1))` in the state at `#1`, the search orders the two (and takes it first and alone,
@@ -534,7 +534,7 @@ theorem orderDefCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTra
       (builtStep :: orderDefCtx) := by
   obtain ⟨htr, hfu⟩ := hv
   intro hreal; revert hreal
-  rstep (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩)
+  rstep_raw (.kdBeforeKu cPat ⟨1⟩ ⟨0⟩)
 
 /-! ## A `KD` in a state: the `coerce`
 

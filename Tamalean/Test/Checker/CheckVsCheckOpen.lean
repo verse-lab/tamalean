@@ -284,8 +284,9 @@ theorem register_fresh_unique_hatch :
 /-!
 ## 3. The same refutation by steps
 
-The refutation of §2 by the step tactics: the plan's reductions one by one, then the step that
-splits the disjunction, whose one open case `rclose` closes by a closer.
+The refutation of §2 by the step tactics: the plan's reductions one by one, each alone
+(`rstep_raw`), then the step that splits the disjunction, whose one open case `rclose` closes by a
+closer.
 
 **Info view:** identical to `check` from the outside — the goal closes with no residual goals.
 -/
@@ -295,11 +296,11 @@ theorem commit_after_running :
         Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j & Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
           ==> not (#i < #j) & not (#i = #j)) := by
   refute_enter
-  rstep (.solveAction ⟨0⟩ runningQ)
-  rstep (.solveAction ⟨1⟩ commitQA)
-  rstep (.solvePremise ⟨1⟩ 0)
-  rstep (.freshUnique (mv 2))
-  rstep (.decomposeFormula beforeOrAt)
+  rstep_raw (.solveAction ⟨0⟩ runningQ)
+  rstep_raw (.solveAction ⟨1⟩ commitQA)
+  rstep_raw (.solvePremise ⟨1⟩ 0)
+  rstep_raw (.freshUnique (mv 2))
+  rstep_raw (.decomposeFormula beforeOrAt)
   rclose
 
 /-!
@@ -326,10 +327,10 @@ goal in the info view:
 
 * after `refute_enter` — `⊢ CtxRealized … [Register…@0, Register…@1, ¬(#0 = #1)] → False`
   (the two antecedent observations and the negated consequent, reflected as a `Ctx`);
-* after the first `rstep (.solveAction …)` — the step of the first `Register`'s emitter
+* after the first `rstep_raw (.solveAction …)` — the step of the first `Register`'s emitter
   (`registerPsk`), whose premise is `Fr n`, is prepended to the context;
 * after the second — the same for the other `Register`;
-* after `rstep (.freshUnique …)` — the two fresh premises coincide, adding `#0 = #1` against
+* after `rstep_raw (.freshUnique …)` — the two fresh premises coincide, adding `#0 = #1` against
   `¬(#0 = #1)`: the search judges the one case closed, and the step closes it by the syntactic
   closer at once; goal solved.
 
@@ -339,9 +340,9 @@ theorem register_collision_interactive :
       All a b c d n #i #j.
         Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
   refute_enter
-  rstep (.solveAction ⟨0⟩ iobsAB)
-  rstep (.solveAction ⟨1⟩ iobsCD)
-  rstep (.freshUnique (mv 4))
+  rstep_raw (.solveAction ⟨0⟩ iobsAB)
+  rstep_raw (.solveAction ⟨1⟩ iobsCD)
+  rstep_raw (.freshUnique (mv 4))
   -- the step closes the proof: its only case is closed in Lean's context at once
 
 /-- **The step by its name.**  After the two `solveAction` steps the leaf holds both
@@ -352,8 +353,8 @@ theorem register_collision_collide :
       All a b c d n #i #j.
         Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
   refute_enter
-  rstep (.solveAction ⟨0⟩ iobsAB)
-  rstep (.solveAction ⟨1⟩ iobsCD)
+  rstep_raw (.solveAction ⟨0⟩ iobsAB)
+  rstep_raw (.solveAction ⟨1⟩ iobsCD)
   collide 4
 
 /-- **The same leaf by hand.**  `realize` states its constraints as hypotheses (put the cursor
@@ -365,8 +366,8 @@ theorem register_collision_realize :
       All a b c d n #i #j.
         Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
   refute_enter
-  rstep (.solveAction ⟨0⟩ iobsAB)
-  rstep (.solveAction ⟨1⟩ iobsCD)
+  rstep_raw (.solveAction ⟨0⟩ iobsAB)
+  rstep_raw (.solveAction ⟨1⟩ iobsCD)
   realize
   exact h30 (Leaf.linPrem_fr_unique hff htr hfu h16 h2)
 

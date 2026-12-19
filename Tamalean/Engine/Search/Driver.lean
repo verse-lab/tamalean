@@ -1020,8 +1020,7 @@ where
 /-- **The moves the search may take, in the heuristic's order**: the move of the simplification
 tiers, else the goal moves the search takes (`GoalMove.taken`), group by group, each group in the
 heuristic's order (`goalGroups`), each move once: the moves of `acceptedMoves`, with the cases of
-each, the listing of `steps?` and `visualize`.  The search computes the first only
-(`pickedMove?`). -/
+each.  The search computes the first only (`pickedMove?`). -/
 def pickedMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply := Supply.ofCtx ctx) :
     List (Reduction Sig × List (Supply × Ctx Sig)) :=
@@ -2402,7 +2401,7 @@ proof, rebuilt as a literal term: a reduction, which the kernel re-derives with
 `checkReductionR_step`, or a plan, which it checks, with an explicit leaf for every case,
 with `checkLeafPlan_sound` (`LeafHints`).  The answers are encoded (`Checker.RedD`,
 `Search.LeafPlanData`) in `LeafHints` (`closingPlanData`) and, with the reports of their dead ends,
-in `SearchGoals` (`nodeStep`, `outlineData`, `certifyData`). -/
+in `SearchGoals` (`tacticStep`, `outlineData`, `certifyData`). -/
 
 /-- The plan that closes the leaf `ctx`, whose supply is `next`, at once, if there is one: the
 checker's leaf closer, or else the closing suffix, chosen with the criteria's data `D`. -/
