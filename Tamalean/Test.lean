@@ -69,6 +69,7 @@ public import Tamalean.Test.Redundancy.NoAbort
 public import Tamalean.Test.Redundancy.NodeReaders
 public import Tamalean.Test.Redundancy.NonRedundantTraces
 public import Tamalean.Test.Redundancy.NormalConstruction
+public import Tamalean.Test.Redundancy.NormalConstructionLayers
 public import Tamalean.Test.Redundancy.NormalDeduction
 public import Tamalean.Test.Redundancy.NormalDeductionXor
 public import Tamalean.Test.Redundancy.Pairing
