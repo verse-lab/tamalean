@@ -1,0 +1,353 @@
+module
+
+public import Tamalean.Engine.Theory.DHMonoidNormalize
+public import Tamalean.Engine.Theory.ACNormalize
+
+/-!
+# A normalizer described per symbol
+
+A theory's normalizer, given symbol by symbol (`PerSymbol`): a map from each symbol of the theory
+to how normalization treats it, read by `PerSymbol.lookup`, whose entries may come in any order.
+Each symbol of the theory is
+
+* **kept** (`SymbolNorm.kept`): normalization leaves its applications as they are;
+* **associative and commutative with a unit** (`SymbolNorm.ac`): the atoms of both arguments,
+  sorted, as the DH monoid's `mulN`; with a **merge**, each atom is first merged into the first one
+  with its key, into one atom or none (`Merge.sum`).  The merges: `f(g(x, k), g(y, k)) ⇒
+  g(h(x, y), k)` (`MergeForm.hom g h`), `f(x, x) ⇒ u` (`MergeForm.cancel`), and a rule
+  `left, right ⇒ result` (`MergeRule`), for which the theory proves the laws: two atoms that match
+  `left` and `right` with one value for the variables the two share (their key) become `result`,
+  normalized, and cancel when that is the unit;
+* **with rules at the root** (`SymbolNorm.root`): oriented equations, the first whose left side
+  matches the application on its normal arguments rewrites it (`RootForm.rules`).
+
+Where patterns cannot say it, a merge or a rule at the root is a function (`MergeForm.fn`,
+`RootForm.fn`).  Matching is syntactic (`matchPat`).  An entry stands for equations besides AC
+(`SymbolNorm.equations`; the table's, `PerSymbol.equations`).
+
+`PerSymbol.top` is the normalizing constructor.  The proofs that it is certified and has the laws
+`NormalizedEquationalTheory` asks are in `Tamalean/Metatheory/Theories/PerSymbol/`.
+-/
+
+@[expose] public section
+
+open Tamalean.Spec
+
+namespace Tamalean.Engine
+
+open Tamalean.Engine.Sorted Tamalean.Engine.Normalization
+open Tamalean.Engine.Theories.Xor (xflat encode)
+open Tamalean.Engine.Theories.DHMonoid (mulN)
+open GTermPattern (x y z)
+
+variable {TSig : GTermSignature}
+
+/-! ## Matching -/
+
+/-- Values of pattern variables. -/
+abbrev Binding (TSig : GTermSignature) := List (TermMetaId × GTerm TSig)
+
+/-- The valuation of a binding (an unbound variable is the constant `""`). -/
+def Binding.val (b : Binding TSig) : TermValuation TSig := fun x => (b.lookup x).getD (.const "")
+
+mutual
+
+/-- **Syntactic matching**: `b` extended so that `p` at its values is `t`, if there is one. -/
+def matchPat : GTermPattern TSig → GTerm TSig → Binding TSig → Option (Binding TSig)
+  | .metaVar x, t, b =>
+      match b.lookup x with
+      | some s => if s = t then some b else none
+      | none => some ((x, t) :: b)
+  | .fresh n, t, b => if t = .fresh n then some b else none
+  | .const s, t, b => if t = .const s then some b else none
+  | .func f ps, .func g ts, b => if f = g then matchPats ps ts b else none
+  | .func _ _, _, _ => none
+
+/-- `matchPat`, argument by argument. -/
+def matchPats : List (GTermPattern TSig) → List (GTerm TSig) → Binding TSig →
+    Option (Binding TSig)
+  | [], [], b => some b
+  | p :: ps, t :: ts, b =>
+      match matchPat p t b with
+      | some b' => matchPats ps ts b'
+      | none => none
+  | _, _, _ => none
+
+end
+
+mutual
+
+/-- `p` at the values of `b`, normalized at `p`'s own nodes by `top`. -/
+def evalWith (top : NormConstructor TSig) (b : Binding TSig) : GTermPattern TSig → GTerm TSig
+  | .metaVar x => b.val x
+  | .fresh n => .fresh n
+  | .const s => .const s
+  | .func f ps => top f (evalWithList top b ps)
+
+/-- `evalWith`, argument by argument. -/
+def evalWithList (top : NormConstructor TSig) (b : Binding TSig) :
+    List (GTermPattern TSig) → List (GTerm TSig)
+  | [] => []
+  | p :: ps => evalWith top b p :: evalWithList top b ps
+
+end
+
+/-! ## Merges -/
+
+/-- **A merge of two atoms of an AC symbol**: two atoms with one key become one atom, or none. -/
+structure Merge (TSig : GTermSignature) where
+  /-- the key of an atom that merges, `none` for one that does not -/
+  key : GTerm TSig → Option (List (GTerm TSig))
+  /-- two atoms with one key, merged: one atom, or `none` when they cancel -/
+  combine : GTerm TSig → GTerm TSig → Option (GTerm TSig)
+
+namespace Merge
+
+variable (M : Merge TSig)
+
+/-- `g` and `f` have one key. -/
+def mergeable (g f : GTerm TSig) : Bool :=
+  match M.key g with
+  | some k => decide (M.key f = some k)
+  | none => false
+
+/-- **Insert an atom** into a list of atoms: merged into the first atom with its key, appended
+when there is none. -/
+def ins (f : GTerm TSig) : List (GTerm TSig) → List (GTerm TSig)
+  | [] => [f]
+  | g :: gs =>
+      if M.mergeable g f then
+        match M.combine g f with
+        | some h => h :: gs
+        | none => gs
+      else g :: ins f gs
+
+/-- **The sum** at the AC symbol `op` with unit `u`: the atoms of `b` inserted into those of `a`,
+sorted and written back. -/
+def sum (op u : TSig.FunSym) (a b : GTerm TSig) : GTerm TSig :=
+  encode op u (insertAll ((xflat op u b).foldr M.ins (xflat op u a)) [])
+
+end Merge
+
+/-- **A merge as a rule** `left, right ⇒ result`. -/
+structure MergeRule (TSig : GTermSignature) where
+  /-- the first atom -/
+  left : GTermPattern TSig
+  /-- the second atom -/
+  right : GTermPattern TSig
+  /-- what the two become -/
+  result : GTermPattern TSig
+
+namespace MergeRule
+
+variable (R : MergeRule TSig)
+
+/-- The variables both atoms have. -/
+def shared : List TermMetaId := R.left.metas.filter fun x => decide (x ∈ R.right.metas)
+
+/-- The key of an atom that matches `left`: the values of the shared variables. -/
+def key (t : GTerm TSig) : Option (List (GTerm TSig)) :=
+  (matchPat R.left t []).map fun b => R.shared.map b.val
+
+/-- `g` and `f` merged: `result` at the values that match them to `left` and `right`, normalized
+by `base`; none when that is the unit `u`. -/
+def combine (base : NormConstructor TSig) (u : TSig.FunSym) (g f : GTerm TSig) :
+    Option (GTerm TSig) :=
+  match matchPat R.left g [] with
+  | none => none
+  | some b =>
+      match matchPat R.right f b with
+      | none => none
+      | some b' =>
+          let r := evalWith base b' R.result
+          if r = .func u [] then none else some r
+
+/-- The merge, with results normalized by `base` and the unit `u`. -/
+def toMerge (base : NormConstructor TSig) (u : TSig.FunSym) : Merge TSig :=
+  ⟨R.key, R.combine base u⟩
+
+end MergeRule
+
+/-- **The homomorphic merge** at the AC symbol with unit `u`: `f(g(x, k), g(y, k)) ⇒ g(h(x, y), k)`,
+two `g`-atoms under one key `k` become one, with their first arguments added by `h`; normalized
+by `base`, none when that is `u`. -/
+def Merge.hom (base : NormConstructor TSig) (u g h : TSig.FunSym) : Merge TSig where
+  key
+    | .func g' [_, k] => if g' = g then some [k] else none
+    | _ => none
+  combine
+    | .func _ [m, k], .func _ [m', _] =>
+        let r := base g [base h [m, m'], k]
+        if r = .func u [] then none else some r
+    | _, _ => none
+
+/-- **Cancelling equal atoms**: `f(x, x) ⇒ u`, every atom its own key, two of one key none. -/
+def Merge.cancel : Merge TSig := ⟨fun t => some [t], fun _ _ => none⟩
+
+/-- **How two atoms of an AC symbol merge.** -/
+inductive MergeForm (TSig : GTermSignature) where
+  /-- `f(g(x, k), g(y, k)) ⇒ g(h(x, y), k)` (`Merge.hom`) -/
+  | hom (g h : TSig.FunSym)
+  /-- `f(x, x) ⇒ u` (`Merge.cancel`) -/
+  | cancel
+  /-- by a rule, with a proof of its own -/
+  | rule (R : MergeRule TSig)
+  /-- by functions, where a rule cannot say it -/
+  | fn (M : Merge TSig)
+
+/-- The merge, with results normalized by `base` and the unit `u`. -/
+def MergeForm.toMerge (base : NormConstructor TSig) (u : TSig.FunSym) : MergeForm TSig → Merge TSig
+  | .hom g h => Merge.hom base u g h
+  | .cancel => Merge.cancel
+  | .rule R => R.toMerge base u
+  | .fn M => M
+
+/-- The equation the merge at `f` with unit `u` stands for, if it has one. -/
+def MergeForm.equation (f u : TSig.FunSym) : MergeForm TSig →
+    Option (GTermPattern TSig × GTermPattern TSig)
+  | .hom g h => some (.func f [.func g [x, z], .func g [y, z]], .func g [.func h [x, y], z])
+  | .cancel => some (.func f [x, x], .func u [])
+  | .rule R => some (.func f [R.left, R.right], R.result)
+  | .fn _ => none
+
+/-- **How a symbol with rules at the root rewrites.** -/
+inductive RootForm (TSig : GTermSignature) where
+  /-- by oriented equations: the first whose left side matches -/
+  | rules (rs : List (GTermPattern TSig × GTermPattern TSig))
+  /-- by a function, where equations cannot say it -/
+  | fn (rule : List (GTerm TSig) → Option (GTerm TSig))
+
+/-- The first of the rules whose left side matches `t`, at the matched values. -/
+def rewriteBy (t : GTerm TSig) : List (GTermPattern TSig × GTermPattern TSig) → Option (GTerm TSig)
+  | [] => none
+  | (l, r) :: rs =>
+      match matchPat l t [] with
+      | some b => some (r.eval b.val)
+      | none => rewriteBy t rs
+
+/-- What the rules make of `f(args)`, if anything. -/
+def RootForm.rewrite (f : TSig.FunSym) (args : List (GTerm TSig)) :
+    RootForm TSig → Option (GTerm TSig)
+  | .rules rs => rewriteBy (.func f args) rs
+  | .fn rule => rule args
+
+/-- **How normalization treats a symbol of the theory.** -/
+inductive SymbolNorm (TSig : GTermSignature) where
+  /-- left as it is -/
+  | kept
+  /-- associative and commutative with the unit `unit`, with an optional merge -/
+  | ac (unit : TSig.FunSym) (merge : Option (MergeForm TSig))
+  /-- rewritten at the root by `rule` on the normal arguments, when it applies -/
+  | root (rule : RootForm TSig)
+
+namespace SymbolNorm
+
+/-- The normal form of `f(args)`, for normal `args`, at a symbol treated as `k`, a merge's result
+normalized by `base`. -/
+def apply (base : NormConstructor TSig) : SymbolNorm TSig → TSig.FunSym → List (GTerm TSig) →
+    GTerm TSig
+  | .kept, f, args => .func f args
+  | .ac u none, f, [a, b] => mulN f u a b
+  | .ac u (some m), f, [a, b] => (m.toMerge base u).sum f u a b
+  | .ac _ _, f, args => .func f args
+  | .root r, f, args => (r.rewrite f args).getD (.func f args)
+
+/-- Without its merge. -/
+def withoutMerge : SymbolNorm TSig → SymbolNorm TSig
+  | .ac u _ => .ac u none
+  | k => k
+
+/-- Whether the symbol is kept. -/
+def isKept : SymbolNorm TSig → Bool
+  | .kept => true
+  | _ => false
+
+/-- The unit, for an AC symbol. -/
+def acUnit? : SymbolNorm TSig → Option TSig.FunSym
+  | .ac u _ => some u
+  | _ => none
+
+/-- The unit law `f(x, u) = x`. -/
+def unitEquation (f u : TSig.FunSym) : GTermPattern TSig × GTermPattern TSig :=
+  (.func f [x, .func u []], x)
+
+/-- The equations besides AC that the symbol `f`'s entry stands for. -/
+def equations (f : TSig.FunSym) : SymbolNorm TSig → Equations TSig
+  | .kept => []
+  | .ac u m => unitEquation f u :: ((m.bind (·.equation f u)).toList)
+  | .root (.rules rs) => rs
+  | .root (.fn _) => []
+
+end SymbolNorm
+
+/-- **A normalizer described per symbol**: a map from the theory's symbols to how normalization
+treats each, by its entries, in any order, of distinct symbols. -/
+structure PerSymbol (TSig : GTermSignature) where
+  /-- each symbol of the theory, with how normalization treats it -/
+  entries : List (TSig.FunSym × SymbolNorm TSig)
+  /-- the symbols are distinct -/
+  nodup : (entries.map (·.1)).Nodup
+
+namespace PerSymbol
+
+variable (P : PerSymbol TSig)
+
+/-- How normalization treats `f`, `none` for a symbol outside the theory. -/
+def lookup (f : TSig.FunSym) : Option (SymbolNorm TSig) :=
+  (P.entries.find? fun e => decide (e.1 = f)).map (·.2)
+
+/-- **The normalizing constructor without merges**, by which a merge's result is normalized. -/
+@[noinline] def baseTop : NormConstructor TSig := fun f args =>
+  match P.lookup f with
+  | some k => k.withoutMerge.apply (fun g bs => .func g bs) f args
+  | none => .func f args
+
+/-- **The normalizing constructor.** -/
+@[noinline] def top : NormConstructor TSig := fun f args =>
+  match P.lookup f with
+  | some k => k.apply P.baseTop f args
+  | none => .func f args
+
+/-- Argument-wise heads: every symbol outside the theory. -/
+@[noinline] def isOpaque (f : TSig.FunSym) : Bool := !P.entries.any fun e => e.1 == f
+
+/-- Shape-preserving heads: every symbol but those of the theory that are not kept. -/
+@[noinline] def shapeSafe (f : TSig.FunSym) : Bool :=
+  !P.entries.any fun e => e.1 == f && !e.2.isKept
+
+/-- The AC symbols. -/
+def acDecls : List (AC.SpineDecl TSig) :=
+  P.entries.filterMap fun e => e.2.acUnit?.map fun _ => ⟨e.1⟩
+
+theorem acDecls_pairwise :
+    ∀ (es : List (TSig.FunSym × SymbolNorm TSig)), (es.map (·.1)).Nodup →
+      (es.filterMap fun e => e.2.acUnit?.map fun _ => (⟨e.1⟩ : AC.SpineDecl TSig)).Pairwise
+        fun a b => a.head ≠ b.head
+  | [], _ => .nil
+  | e :: es, h => by
+      rw [List.map_cons, List.nodup_cons] at h
+      have ih := acDecls_pairwise es h.2
+      have hne : ∀ d ∈ es.filterMap (fun e => e.2.acUnit?.map fun _ => (⟨e.1⟩ : AC.SpineDecl TSig)),
+          e.1 ≠ d.head := by
+        intro d hd heq
+        obtain ⟨e', he', hd'⟩ := List.mem_filterMap.mp hd
+        obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.mp hd'
+        exact h.1 (heq ▸ List.mem_map_of_mem he')
+      rw [List.filterMap_cons]
+      split
+      · exact ih
+      · next d hd =>
+          obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.mp hd
+          exact List.pairwise_cons.mpr ⟨hne, ih⟩
+
+/-- **The equations besides AC that the table stands for**, entry by entry. -/
+def equations : Equations TSig := P.entries.flatMap fun e => e.2.equations e.1
+
+/-- **AC for the AC symbols**, as the engine's AC declarations. -/
+def acSpec : AC.ACSpec TSig where
+  decls := P.acDecls
+  decls_nodup := acDecls_pairwise P.entries P.nodup
+
+end PerSymbol
+
+end Tamalean.Engine

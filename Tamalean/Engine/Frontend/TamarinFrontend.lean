@@ -1224,18 +1224,24 @@ its own as written, and its builtins' union symbols), the instance of `RegistryC
 (the normalizer `carrier` the prover computes with), and the instance of `LawfulCarrier registry`
 (the proof that the normalizer decides exactly the equations, transported along
 `registry.theory = carrier` by `rfl`).  The certificate is over the normalizer's rewrite theory
-`rtheory`, whose list is the model's destructor equations then its ground ones; given the
-kind check `model_wellKinded`, that list and the model's have the same members, and a normalizer
-for one is one for the other (`SplitAttacker.isNormalizingFor_equations`), whatever the
-order the model lists its equations in.  The statements read the first only. -/
-def emitModelTheory (carrier : String) : CommandElabM Unit := do
+`rtheory`, whose list is the base theory's equations (`base`), then the model's destructor
+equations, then its ground ones; given the kind check `model_wellKinded`, that list and the
+model's have the same members, and a normalizer for one is one for the other
+(`SplitAttacker.isNormalizingFor_equations`), whatever the order the model lists its equations
+in.  That the base theory's equations are the builtins' is `fun _ => .rfl` for Tamalean's, whose
+lists are the builtins' own, and `NormalizedEquationalTheory.mem_builtin_equations`, up to order,
+for a theory the model supplies.  The statements read the model's only. -/
+def emitModelTheory (carrier : String) (theory : Option String) : CommandElabM Unit := do
+  let baseMem := if theory == some suppliedTheory then
+      s!"{suppliedClass}.mem_builtin_equations theorySymbols"
+    else "fun _ => .rfl"
   emitCmd ("instance : Tamalean.Engine.ModuloTheory registry :=\n" ++
     "  inferInstanceAs (Tamalean.Engine.ModuloTheory (Tamalean.Metatheory.SplitAttacker.registry model))")
   emitCmd s!"instance : Tamalean.Engine.RegistryCarrier registry :=\n  ⟨{carrier}⟩"
   emitCmd ("instance : Tamalean.Engine.LawfulCarrier registry := \
     Tamalean.Engine.LawfulCarrier.ofCarrier registry _ rfl \
     (Tamalean.Metatheory.SplitAttacker.isNormalizingFor_equations model model_wellKinded \
-      (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm)) \
+      " ++ s!"({baseMem}) " ++ "(fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm)) \
     (fun _ => rfl) (fun _ => rfl)")
 
 /-- The symbols of an equational builtin that get the theory-deconstruction rules
@@ -2850,7 +2856,7 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
       ⟨by decide, by decide, by decide⟩")
   emitCmd ("abbrev registry : GRuleRegistry protocolSig := " ++
     "Tamalean.Metatheory.SplitAttacker.registry model")
-  emitModelTheory "GTheory.ofRTheory rtheory"
+  emitModelTheory "GTheory.ofRTheory rtheory" tables.theory
   let thys := theorySymbolsName tables
   let unions := unionSymbolsName tables
   -- the facts about the registry's rules, proved once from its shape
@@ -3189,7 +3195,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
   -- `ModuloTheory.Holds registry.textbook φ`, whose instance is this one's (the textbook registry
   -- has the registry's equations), so without it there is no statement.
   -- Beside them, the normalizer the prover uses, and the proof that it decides the equations.
-  emitModelTheory carrier
+  emitModelTheory carrier tables.theory
   -- The facts about its rules that the proofs read, proved once from its shape.
   emitRegistryFacts "registry" ruleNames (theorySymbolsName tables) (unionSymbolsName tables)
   -- The theory's facts for the leaf tactics.

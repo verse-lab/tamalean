@@ -45,7 +45,7 @@ proves, and its laws; `comb` is a union, so the leaf tactics read multiset union
 instance normalized : Theories.NormalizedEquationalTheory Symbols where
   toEquationalTheory := theory
   rtheory S := RTheory.ofAC (AC.acSpec₁ S.comb)
-  rtheory_equations _ := rfl
+  rtheory_equations _ _ := .rfl
   composable _ := AC.ofAC_composable _
   layerAtomsClosed _ := AC.ofAC_layerAtomsClosed _
   swapAtEach _ := RTheory.ofAC_swapAtEach _
