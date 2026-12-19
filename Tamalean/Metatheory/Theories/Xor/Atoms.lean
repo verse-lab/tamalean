@@ -18,12 +18,11 @@ The **xor layer** is `{xr, zr}`, exactly the heads at which `rtheory` is not arg
 The layer atoms of a term are the maximal subterms reachable through `xr`/`zr` whose head is
 not `xr`/`zr`.
 
-* `xorTop_layerAtomsClosed`: **xor normalization never invents a layer atom.**  At `xr` the
-  result is the comb of `parity (xflat a ++ xflat b)`, a sub-multiset of the arguments'
-  summands (`mem_of_mem_parity`), and every summand's layer atoms are layer atoms of the term
-  it was flattened from (`xorAtoms_of_mem_xflat`).  Cancellation removes atoms; it never
-  creates one.  The law passes through the destructor layer unchanged
-  (`withDestructors_xorAtomsClosed`, via `destrTop_layerAtomsClosed`).
+* `xorTop_layerAtomsClosed`: **xor normalization never invents a layer atom**, by its table
+  (`PerSymbol.layerAtomsClosed`): cancellation removes atoms; it never creates one.  The law
+  passes through the destructor layer unchanged (`withDestructors_xorAtomsClosed`, via
+  `destrTop_layerAtomsClosed`).  A summand's layer atoms are layer atoms of the term it was
+  flattened from (`xorAtoms_of_mem_xflat`).
 * `theory_head_closure` is the form a knowledge invariant consumes.  Take a predicate `P` that
   is **transparent through the xor layer** (`P T ↔ ∃ w ∈ layerAtoms T, P w`).  If `P` holds of
   the normal form at an xor symbol, it holds of the normal form of one of the arguments.  This
@@ -62,35 +61,6 @@ abbrev xorAtoms : GTerm TSig → List (GTerm TSig) := layerAtoms (xorLayer xr zr
 
 variable {xr zr}
 
-/-- The atoms of an `xr`-comb are the atoms of its base and elements. -/
-theorem xorAtoms_rebuild : ∀ (es : List (GTerm TSig)) (base u : GTerm TSig),
-    u ∈ xorAtoms xr zr (rebuild xr base es) →
-      u ∈ xorAtoms xr zr base ∨ ∃ e ∈ es, u ∈ xorAtoms xr zr e
-  | [], base, u, h => Or.inl (by simpa [rebuild] using h)
-  | e :: es, base, u, h => by
-      rw [rebuild_cons] at h
-      rcases xorAtoms_rebuild es _ u h with h' | ⟨e', he', hu⟩
-      · obtain ⟨a, ha, hu⟩ := (mem_layerAtoms_func_in (xorLayer_xr xr zr)).mp h'
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
-        rcases ha with rfl | rfl
-        · exact Or.inl hu
-        · exact Or.inr ⟨a, by simp, hu⟩
-      · exact Or.inr ⟨e', by simp [he'], hu⟩
-
-/-- The atoms of an encoding are the atoms of its elements. -/
-theorem xorAtoms_encode (l : List (GTerm TSig)) (u : GTerm TSig)
-    (h : u ∈ xorAtoms xr zr (encode xr zr l)) : ∃ e ∈ l, u ∈ xorAtoms xr zr e := by
-  match l with
-  | [] =>
-      simp only [encode, zeroT, xorAtoms] at h
-      rw [layerAtoms_func_in (xorLayer_zr xr zr)] at h
-      simp at h
-  | c :: cs =>
-      simp only [encode] at h
-      rcases xorAtoms_rebuild cs c u h with h' | ⟨e, he, hu⟩
-      · exact ⟨c, by simp, h'⟩
-      · exact ⟨e, by simp [he], hu⟩
-
 /-- **A summand's layer atoms are layer atoms of the term it was flattened from.** -/
 theorem xorAtoms_of_mem_xflat : ∀ (t : GTerm TSig) {e u : GTerm TSig},
     e ∈ xflat xr zr t → u ∈ xorAtoms xr zr e → u ∈ xorAtoms xr zr t := by
@@ -113,21 +83,12 @@ theorem xorAtoms_of_mem_xflat : ∀ (t : GTerm TSig) {e u : GTerm TSig},
       rw [xflat_atom hat, List.mem_singleton] at he
       subst he; exact hu
 
-/-- **The layer-atom law for xor**: at `xr` or `zr`, every layer atom of `xorTop f args` is a
-layer atom of some argument. -/
-theorem xorTop_layerAtomsClosed : LayerAtomsClosed (xorLayer xr zr) (xorTop xr zr) := by
-  intro f hf args u hu
-  by_cases h : f = xr ∧ args.length = 2
-  · obtain ⟨rfl, hl⟩ := h
-    match args, hl with
-    | [a, b], _ =>
-        rw [xorTop_xr] at hu
-        obtain ⟨e, he, hue⟩ := xorAtoms_encode _ u hu
-        rcases List.mem_append.mp (mem_of_mem_parity he) with h' | h'
-        · exact ⟨a, by simp, xorAtoms_of_mem_xflat a h' hue⟩
-        · exact ⟨b, by simp, xorAtoms_of_mem_xflat b h' hue⟩
-  · rw [xorTop_id f args h] at hu
-    exact (mem_layerAtoms_func_in hf).mp hu
+/-- **The layer-atom law for xor**, by its table: at `xr` or `zr`, every layer atom of
+`xorTop f args` is a layer atom of some argument. -/
+theorem xorTop_layerAtomsClosed : LayerAtomsClosed (xorLayer xr zr) (xorTop xr zr) :=
+  PerSymbol.rtheoryWith_layerAtomsClosed (laws xr zr) (AC.acSpec₁ xr) (acSpec_eq xr zr)
+    (xorTop xr zr) (top_eq xr zr) (opaqueGate xr zr) (isOpaque_eq xr zr).symm (shapeGate xr)
+    (shapeSafe_eq xr zr).symm
 
 variable (xr zr)
 

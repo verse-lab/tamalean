@@ -174,6 +174,17 @@ theorem noMerge_foldr (hM : MergeLaws M E op u inT) {R : List (GTerm TSig)} (hR 
   | [] => hR
   | b :: L => by rw [List.foldr_cons]; exact noMerge_ins hM b (noMerge_foldr hM hR L)
 
+/-- Inserting atoms none two of which merge keeps them all. -/
+theorem foldr_ins_perm : ∀ {L : List (GTerm TSig)}, NoMerge M L → (L.foldr M.ins []).Perm L
+  | [], _ => .nil
+  | b :: L, hn => by
+      unfold NoMerge at hn
+      rw [List.pairwise_cons] at hn
+      have ih := foldr_ins_perm hn.2
+      rw [List.foldr_cons, ins_of_forall fun v hv h => hn.1 v (ih.mem_iff.mp hv)
+        (mergeable_comm.mp h)]
+      exact (ih.append_right [b]).trans (List.perm_append_singleton b L)
+
 /-- A property of atoms that merging keeps holds of every atom of an insertion. -/
 theorem forall_ins {P : GTerm TSig → Prop}
     (hmerge : ∀ g f h, P g → P f → Mergeable M g f → M.combine g f = some h → P h)

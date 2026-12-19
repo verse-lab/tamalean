@@ -12,12 +12,14 @@ Each symbol of the theory is
 
 * **kept** (`SymbolNorm.kept`): normalization leaves its applications as they are;
 * **associative and commutative with a unit** (`SymbolNorm.ac`): the atoms of both arguments,
-  sorted, as the DH monoid's `mulN`; with a **merge**, each atom is first merged into the first one
-  with its key, into one atom or none (`Merge.sum`).  The merges: `f(g(x, k), g(y, k)) ⇒
+  sorted, as the DH monoid's `mulN`; with a **merge**, each atom is first merged into an atom with
+  its key, into one atom or none (`Merge.sum`).  The merges: `f(g(x, k), g(y, k)) ⇒
   g(h(x, y), k)` (`MergeForm.hom g h`), `f(x, x) ⇒ u` (`MergeForm.cancel`), and a rule
   `left, right ⇒ result` (`MergeRule`), for which the theory proves the laws: two atoms that match
   `left` and `right` with one value for the variables the two share (their key) become `result`,
   normalized, and cancel when that is the unit;
+* **associative and commutative only** (`SymbolNorm.acOnly`): no unit and no merge, the atoms of
+  both arguments, sorted, as AC normalization (`AC.acTop`);
 * **with rules at the root** (`SymbolNorm.root`): oriented equations, the first whose left side
   matches the application on its normal arguments rewrites it (`RootForm.rules`).
 
@@ -124,10 +126,10 @@ def ins (f : GTerm TSig) : List (GTerm TSig) → List (GTerm TSig)
         | none => gs
       else g :: ins f gs
 
-/-- **The sum** at the AC symbol `op` with unit `u`: the atoms of `b` inserted into those of `a`,
-sorted and written back. -/
+/-- **The sum** at the AC symbol `op` with unit `u`: the atoms of both summands inserted one by
+one, sorted and written back. -/
 def sum (op u : TSig.FunSym) (a b : GTerm TSig) : GTerm TSig :=
-  encode op u (insertAll ((xflat op u b).foldr M.ins (xflat op u a)) [])
+  encode op u (insertAll ((xflat op u a ++ xflat op u b).foldr M.ins []) [])
 
 end Merge
 
@@ -239,6 +241,8 @@ inductive SymbolNorm (TSig : GTermSignature) where
   | kept
   /-- associative and commutative with the unit `unit`, with an optional merge -/
   | ac (unit : TSig.FunSym) (merge : Option (MergeForm TSig))
+  /-- associative and commutative, with no unit and no merge -/
+  | acOnly
   /-- rewritten at the root by `rule` on the normal arguments, when it applies -/
   | root (rule : RootForm TSig)
 
@@ -252,6 +256,7 @@ def apply (base : NormConstructor TSig) : SymbolNorm TSig → TSig.FunSym → Li
   | .ac u none, f, [a, b] => mulN f u a b
   | .ac u (some m), f, [a, b] => (m.toMerge base u).sum f u a b
   | .ac _ _, f, args => .func f args
+  | .acOnly, f, args => AC.acTop (AC.acSpec₁ f) f args
   | .root r, f, args => (r.rewrite f args).getD (.func f args)
 
 /-- Without its merge. -/
@@ -259,9 +264,14 @@ def withoutMerge : SymbolNorm TSig → SymbolNorm TSig
   | .ac u _ => .ac u none
   | k => k
 
-/-- Whether the symbol is kept. -/
-def isKept : SymbolNorm TSig → Bool
-  | .kept => true
+/-- Whether normalization keeps the head and the arity of its applications. -/
+def keepsShape : SymbolNorm TSig → Bool
+  | .kept | .acOnly => true
+  | _ => false
+
+/-- Whether the symbol is associative and commutative. -/
+def isAC : SymbolNorm TSig → Bool
+  | .ac _ _ | .acOnly => true
   | _ => false
 
 /-- The unit, for an AC symbol. -/
@@ -277,6 +287,7 @@ def unitEquation (f u : TSig.FunSym) : GTermPattern TSig × GTermPattern TSig :=
 def equations (f : TSig.FunSym) : SymbolNorm TSig → Equations TSig
   | .kept => []
   | .ac u m => unitEquation f u :: ((m.bind (·.equation f u)).toList)
+  | .acOnly => []
   | .root (.rules rs) => rs
   | .root (.fn _) => []
 
@@ -313,34 +324,37 @@ def lookup (f : TSig.FunSym) : Option (SymbolNorm TSig) :=
 /-- Argument-wise heads: every symbol outside the theory. -/
 @[noinline] def isOpaque (f : TSig.FunSym) : Bool := !P.entries.any fun e => e.1 == f
 
-/-- Shape-preserving heads: every symbol but those of the theory that are not kept. -/
+/-- Shape-preserving heads: every symbol but those of the theory whose normalization may change
+the head or the arity. -/
 @[noinline] def shapeSafe (f : TSig.FunSym) : Bool :=
-  !P.entries.any fun e => e.1 == f && !e.2.isKept
+  !P.entries.any fun e => e.1 == f && !e.2.keepsShape
 
 /-- The AC symbols. -/
 def acDecls : List (AC.SpineDecl TSig) :=
-  P.entries.filterMap fun e => e.2.acUnit?.map fun _ => ⟨e.1⟩
+  P.entries.filterMap fun e => if e.2.isAC then some ⟨e.1⟩ else none
 
 theorem acDecls_pairwise :
     ∀ (es : List (TSig.FunSym × SymbolNorm TSig)), (es.map (·.1)).Nodup →
-      (es.filterMap fun e => e.2.acUnit?.map fun _ => (⟨e.1⟩ : AC.SpineDecl TSig)).Pairwise
+      (es.filterMap fun e => if e.2.isAC then some (⟨e.1⟩ : AC.SpineDecl TSig) else none).Pairwise
         fun a b => a.head ≠ b.head
   | [], _ => .nil
   | e :: es, h => by
       rw [List.map_cons, List.nodup_cons] at h
       have ih := acDecls_pairwise es h.2
-      have hne : ∀ d ∈ es.filterMap (fun e => e.2.acUnit?.map fun _ => (⟨e.1⟩ : AC.SpineDecl TSig)),
-          e.1 ≠ d.head := by
+      have hne : ∀ d ∈ es.filterMap
+          (fun e => if e.2.isAC then some (⟨e.1⟩ : AC.SpineDecl TSig) else none), e.1 ≠ d.head := by
         intro d hd heq
         obtain ⟨e', he', hd'⟩ := List.mem_filterMap.mp hd
-        obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.mp hd'
-        exact h.1 (heq ▸ List.mem_map_of_mem he')
+        split at hd'
+        · cases hd'; exact h.1 (heq ▸ List.mem_map_of_mem he')
+        · cases hd'
       rw [List.filterMap_cons]
       split
       · exact ih
-      · next d hd =>
-          obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.mp hd
-          exact List.pairwise_cons.mpr ⟨hne, ih⟩
+      · next b hb =>
+          split at hb
+          · cases hb; exact List.pairwise_cons.mpr ⟨hne, ih⟩
+          · cases hb
 
 /-- **The equations besides AC that the table stands for**, entry by entry. -/
 def equations : Equations TSig := P.entries.flatMap fun e => e.2.equations e.1
@@ -386,16 +400,18 @@ def merge? (f u : TSig.FunSym) : Option (MergeForm TSig) :=
         if f' = f then some (.rule ⟨l, r, res⟩) else none
     | _ => none
 
-/-- **The entry of `f`**: AC, with its unit and merge, when AC for `f` and a unit law are among
-the equations; rules at the root, the equations whose left side `f` heads, when there are some;
+/-- **The entry of `f`**: AC when AC for `f` is among the equations, with its unit and merge when
+a unit law is; rules at the root, the equations whose left side `f` heads, when there are some;
 kept otherwise. -/
 def entry (f : TSig.FunSym) : SymbolNorm TSig :=
-  match (if (AC.SpineDecl.equations ⟨f⟩).all (· ∈ E) then unit? E f else none) with
-  | some u => .ac u (merge? E f u)
-  | none =>
-      match E.filter fun e => match e.1 with | .func g _ => decide (g = f) | _ => false with
-      | [] => .kept
-      | rs => .root (.rules rs)
+  if (AC.SpineDecl.equations ⟨f⟩).all (· ∈ E) then
+    match unit? E f with
+    | some u => .ac u (merge? E f u)
+    | none => .acOnly
+  else
+    match E.filter fun e => match e.1 with | .func g _ => decide (g = f) | _ => false with
+    | [] => .kept
+    | rs => .root (.rules rs)
 
 end FromEquations
 
