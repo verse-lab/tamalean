@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Engine.Theory.DHGroupNormalize
+public import Tamalean.Engine.Theory.ExpRingNormalize
 public import Tamalean.Engine.Theory.ACNormalize
 
 /-!
@@ -23,6 +23,9 @@ Each symbol of the theory is
 * **an abelian group's product** (`SymbolNorm.group`), with its **inverse**
   (`SymbolNorm.inverse`): Lankford normal forms, as Tamarin's Diffie–Hellman exponents
   (`DHGroup.gmul`, `DHGroup.ginv`);
+* **a commutative ring's product** (`SymbolNorm.ring`), over an abelian group's entry: integer
+  polynomials, every monomial of one factor times every monomial of the other, as the exponent
+  ring of `diffie-hellman-additive` (`ExpRing.rmul`);
 * **with rules at the root** (`SymbolNorm.root`): oriented equations, the first whose left side
   matches the application on its normal arguments rewrites it (`RootForm.rules`).
 
@@ -288,6 +291,9 @@ inductive SymbolNorm (TSig : GTermSignature) where
   | group (inv unit : TSig.FunSym)
   /-- the inverse of the abelian group whose product is `mult` -/
   | inverse (mult unit : TSig.FunSym)
+  /-- a commutative ring's product with the unit `one`, distributing over the abelian group `add`
+  with the inverse `neg` and the unit `zero` -/
+  | ring (add neg zero one : TSig.FunSym)
   /-- rewritten at the root by `rule` on the normal arguments, when it applies -/
   | root (rule : RootForm TSig)
 
@@ -306,6 +312,10 @@ def apply (base : NormConstructor TSig) : SymbolNorm TSig → TSig.FunSym → Li
   | .group _ _, f, args => .func f args
   | .inverse m u, f, [a] => Theories.DHGroup.ginv m f u a
   | .inverse _ _, f, args => .func f args
+  | .ring a n z o, f, [x, y] =>
+      Theories.DHGroup.gNF a n z (Theories.ExpRing.bagMul f o
+        (Theories.DHGroup.gflat a n z x) (Theories.DHGroup.gflat a n z y))
+  | .ring _ _ _ _, f, args => .func f args
   | .root r, f, args => (r.rewrite f args).getD (.func f args)
 
 /-- Without its merge. -/
@@ -320,7 +330,7 @@ def keepsShape : SymbolNorm TSig → Bool
 
 /-- Whether the symbol is associative and commutative. -/
 def isAC : SymbolNorm TSig → Bool
-  | .ac _ _ | .acOnly | .group _ _ => true
+  | .ac _ _ | .acOnly | .group _ _ | .ring _ _ _ _ => true
   | _ => false
 
 /-- The unit, for an AC symbol. -/
@@ -337,6 +347,11 @@ def unitEquation (f u : TSig.FunSym) : GTermPattern TSig × GTermPattern TSig :=
 def groupEquations (f i u : TSig.FunSym) : Equations TSig :=
   [unitEquation f u, (.func f [x, .func i [x]], .func u [])]
 
+/-- A commutative ring's equations for its product `f` with the unit `o` besides AC and its sum's:
+`f(x, o) = x` and `f(x, a(y, z)) = a(f(x, y), f(x, z))`. -/
+def ringEquations (f a o : TSig.FunSym) : Equations TSig :=
+  [unitEquation f o, (.func f [x, .func a [y, z]], .func a [.func f [x, y], .func f [x, z]])]
+
 /-- The equations besides AC that the symbol `f`'s entry stands for. -/
 def equations (f : TSig.FunSym) : SymbolNorm TSig → Equations TSig
   | .kept => []
@@ -344,6 +359,7 @@ def equations (f : TSig.FunSym) : SymbolNorm TSig → Equations TSig
   | .acOnly => []
   | .group i u => groupEquations f i u
   | .inverse _ _ => []
+  | .ring a _ _ o => ringEquations f a o
   | .root (.rules rs) => rs
   | .root (.fn _) => []
 

@@ -197,17 +197,18 @@ theorem congr_argPut {TSig : GTermSignature} {E : Equations TSig} {a a' : GTerm 
 /-! ## What the merge needs -/
 
 variable {TSig : GTermSignature} (P : PerSymbol TSig) (E : Equations TSig)
+  (C : GTerm TSig → Prop)
 
-/-- **What a linear merge needs of the sum `h` of values**: on normal forms, `h`'s normalization is
-commutative and associative with the unit `e`, and normal; it equals `h`'s application and brings
-in no layer atom. -/
+/-- **What a linear merge needs of the sum `h` of values**, on the values `C` calls normal: `h`'s
+normalization is commutative and associative with the unit `e`, and normal; it equals `h`'s
+application and brings in no layer atom. -/
 structure SumLaws (h e : TSig.FunSym) : Prop where
-  unit_canon : Canon P.top (.func e [])
-  canon : ∀ a b, Canon P.top a → Canon P.top b → Canon P.top (P.baseTop h [a, b])
-  comm : ∀ a b, Canon P.top a → Canon P.top b → P.baseTop h [a, b] = P.baseTop h [b, a]
-  assoc : ∀ a b c, Canon P.top a → Canon P.top b → Canon P.top c →
+  unit_canon : C (.func e [])
+  canon : ∀ a b, C a → C b → C (P.baseTop h [a, b])
+  comm : ∀ a b, C a → C b → P.baseTop h [a, b] = P.baseTop h [b, a]
+  assoc : ∀ a b c, C a → C b → C c →
     P.baseTop h [P.baseTop h [a, b], c] = P.baseTop h [a, P.baseTop h [b, c]]
-  unit : ∀ a, Canon P.top a → P.baseTop h [.func e [], a] = a
+  unit : ∀ a, C a → P.baseTop h [.func e [], a] = a
   equal : ∀ a b, EquationalEq E (.func h [a, b]) (P.baseTop h [a, b])
   atoms : ∀ a b v, v ∈ layerAtoms (layer P) (P.baseTop h [a, b]) →
     v ∈ layerAtoms (layer P) a ∨ v ∈ layerAtoms (layer P) b
@@ -215,27 +216,29 @@ structure SumLaws (h e : TSig.FunSym) : Prop where
 /-- **What a linear merge at `f` with unit `u` needs of `g`**, linear in the `i`-th of its `n`
 arguments over the sum `h` with unit `e`: `g` is linear, and with `one`, an atom stands for `g` at
 it and `one`; `g`'s normalization equals its application and brings in no layer atom; a normal
-atom is `g`'s normal form at its key and value, and at its key and a normal value, `g`'s normal
-form is `u` only at `e`, and otherwise a normal atom with that key and value. -/
+`g`-application has normal arguments; a normal atom is `g`'s normal form at its key and value, and
+at its key and a normal value, `g`'s normal form is `u` only at `e`, and otherwise a normal atom
+with that key and value. -/
 structure LinearLaws (f u g : TSig.FunSym) (n i : Nat) (h e : TSig.FunSym)
     (one : Option TSig.FunSym) : Prop where
-  sum : SumLaws P E h e
+  sum : SumLaws P E C h e
+  sub : ∀ args, C (.func g args) → ∀ a ∈ args, C a
   linear : ∀ k a b, k.length + 1 = n →
     EquationalEq E (.func f [.func g (argPut i a k), .func g (argPut i b k)])
       (.func g (argPut i (.func h [a, b]) k))
   one_eq : ∀ o, one = some o → ∀ t, EquationalEq E t (.func g (argPut i (.func o []) [t]))
-  one_canon : ∀ o, one = some o → Canon P.top (.func o [])
+  one_canon : ∀ o, one = some o → C (.func o [])
   one_layer : ∀ o, one = some o → layer P o = true
   equal : ∀ args, EquationalEq E (.func g args) (P.baseTop g args)
   atoms : ∀ args v, v ∈ layerAtoms (layer P) (P.baseTop g args) →
     ∃ a ∈ args, v ∈ layerAtoms (layer P) a
   g_layer : layer P g = true
-  readback : ∀ a k v, CanonAtom P.top f u a → linSplit g n i one a = some (k, v) →
+  readback : ∀ a k v, (C a ∧ ACU.IsAtom f u a) → linSplit g n i one a = some (k, v) →
     P.baseTop g (argPut i v k) = a
-  build : ∀ a k v s, CanonAtom P.top f u a → linSplit g n i one a = some (k, v) →
-    Canon P.top s → (P.baseTop g (argPut i s k) = .func u [] → s = .func e []) ∧
+  build : ∀ a k v s, (C a ∧ ACU.IsAtom f u a) → linSplit g n i one a = some (k, v) →
+    C s → (P.baseTop g (argPut i s k) = .func u [] → s = .func e []) ∧
       (P.baseTop g (argPut i s k) ≠ .func u [] →
-        CanonAtom P.top f u (P.baseTop g (argPut i s k)) ∧
+        (C (P.baseTop g (argPut i s k)) ∧ ACU.IsAtom f u (P.baseTop g (argPut i s k))) ∧
           linSplit g n i one (P.baseTop g (argPut i s k)) = some (k, s))
 
 /-- **`g`'s normal forms at every normal key** of length `n - 1` and normal value: `u` only at
@@ -248,20 +251,20 @@ def BuildsAtoms (f u g : TSig.FunSym) (n i : Nat) (e : TSig.FunSym) (one : Optio
         CanonAtom P.top f u (P.baseTop g (argPut i s k)) ∧
           linSplit g n i one (P.baseTop g (argPut i s k)) = some (k, s))
 
-variable {P E}
+variable {P E C}
 
 namespace LinearLaws
 
 variable {f u g h e : TSig.FunSym} {n i : Nat} {one : Option TSig.FunSym}
-  (hL : LinearLaws P E f u g n i h e one)
+  (hL : LinearLaws P E C f u g n i h e one)
 include hL
 
 theorem split_canon {a : GTerm TSig} {k : List (GTerm TSig)} {v : GTerm TSig}
-    (ha : Canon P.top a) (hs : linSplit g n i one a = some (k, v)) :
-    (∀ w ∈ k, Canon P.top w) ∧ Canon P.top v := by
+    (ha : C a) (hs : linSplit g n i one a = some (k, v)) :
+    (∀ w ∈ k, C w) ∧ C v := by
   rcases linSplit_cases hs with ⟨rfl, -⟩ | ⟨-, rfl, o, ho, rfl⟩
-  · exact ⟨fun w hw => canon_args ha w (mem_argPut.mpr (Or.inr hw)),
-      canon_args ha v (mem_argPut.mpr (Or.inl rfl))⟩
+  · exact ⟨fun w hw => hL.sub _ ha w (mem_argPut.mpr (Or.inr hw)),
+      hL.sub _ ha v (mem_argPut.mpr (Or.inl rfl))⟩
   · exact ⟨fun w hw => by rw [List.mem_singleton.mp hw]; exact ha, hL.one_canon o ho⟩
 
 theorem split_eq {a : GTerm TSig} {k : List (GTerm TSig)} {v : GTerm TSig}
@@ -283,21 +286,21 @@ theorem split_layer {a : GTerm TSig} {k : List (GTerm TSig)} {v : GTerm TSig}
 
 /-- A normal atom is its own merge with nothing: `g`'s normal form at its key and value. -/
 theorem build_self {a : GTerm TSig} {k : List (GTerm TSig)} {v : GTerm TSig}
-    (ha : CanonAtom P.top f u a) (hs : linSplit g n i one a = some (k, v)) :
+    (ha : (C a ∧ ACU.IsAtom f u a)) (hs : linSplit g n i one a = some (k, v)) :
     linBuild P.baseTop u g i k v = some a := by
   rw [linBuild_some, hL.readback a k v ha hs]
   exact ⟨rfl, fun h => ha.2.2 (h ▸ rfl)⟩
 
 /-- A merge of values at the key of a normal atom: a normal atom with that key, or none at `e`. -/
 theorem build_some {a : GTerm TSig} {k : List (GTerm TSig)} {v s r : GTerm TSig}
-    (ha : CanonAtom P.top f u a) (hs : linSplit g n i one a = some (k, v)) (hsc : Canon P.top s)
+    (ha : (C a ∧ ACU.IsAtom f u a)) (hs : linSplit g n i one a = some (k, v)) (hsc : C s)
     (hr : linBuild P.baseTop u g i k s = some r) :
-    CanonAtom P.top f u r ∧ linSplit g n i one r = some (k, s) := by
+    (C r ∧ ACU.IsAtom f u r) ∧ linSplit g n i one r = some (k, s) := by
   obtain ⟨rfl, hne⟩ := linBuild_some.mp hr
   exact (hL.build a k v s ha hs hsc).2 hne
 
 theorem build_none {a : GTerm TSig} {k : List (GTerm TSig)} {v s : GTerm TSig}
-    (ha : CanonAtom P.top f u a) (hs : linSplit g n i one a = some (k, v)) (hsc : Canon P.top s)
+    (ha : (C a ∧ ACU.IsAtom f u a)) (hs : linSplit g n i one a = some (k, v)) (hsc : C s)
     (hr : linBuild P.baseTop u g i k s = none) : s = .func e [] :=
   (hL.build a k v s ha hs hsc).1 (linBuild_none.mp hr)
 
@@ -310,8 +313,9 @@ section Laws
 variable {f u g h e : TSig.FunSym} {n i : Nat} {one : Option TSig.FunSym}
 
 /-- **A linear merge has the laws of a merge** on normal atoms. -/
-theorem linear_laws (hL : LinearLaws P E f u g n i h e one) :
-    MergeLaws (Merge.linear P.baseTop u g n i h one) E f u (layer P) (CanonAtom P.top f u) where
+theorem linear_laws (hL : LinearLaws P E C f u g n i h e one) :
+    MergeLaws (Merge.linear P.baseTop u g n i h one) E f u (layer P)
+      (fun a => C a ∧ ACU.IsAtom f u a) where
   equal a b hab := by
     obtain ⟨k, va, vb, ha, hb⟩ := linear_mergeable.mp hab
     rw [linear_combine ha hb, linBuild_getD]
@@ -405,7 +409,7 @@ variable {f u g h e : TSig.FunSym} {n i : Nat}
 
 /-- **An AC symbol with a unit and no merge is a sum of values.** -/
 theorem sumLaws_ac (hh : P.lookup h = some (.ac e none)) (he : P.lookup e = some .kept)
-    (hA : ACU.HasACU E h e) : SumLaws P E h e := by
+    (hA : ACU.HasACU E h e) : SumLaws P E (Canon P.top) h e := by
   have hb : ∀ a b, P.baseTop h [a, b] = mulN h e a b := fun a b => by
     rw [baseTop_of_lookup hh]; rfl
   have hu := top_kept he []
@@ -419,15 +423,14 @@ theorem sumLaws_ac (hh : P.lookup h = some (.ac e none)) (he : P.lookup e = some
   · rw [hb, mulN_eq_sum]; exact eq_sum hA (noKeys_laws (inT := layer P) (Q := fun _ => True)) a b
   · rw [hb] at hv; exact layerAtoms_mulN (layer_of_lookup he) hh hv
 
-/-- **A group is a sum of values.** -/
-theorem sumLaws_group {i' : TSig.FunSym} (hh : P.lookup h = some (.group i' e))
-    (hi : P.lookup i' = some (.inverse h e)) (he : P.lookup e = some .kept)
-    (hG : HasGroup E h i' e) : SumLaws P E h e := by
+/-- **A group is a sum of values**, on the normal forms of any `nm` that computes it. -/
+theorem sumLaws_groupOf {i' : TSig.FunSym} {nm : NormConstructor TSig}
+    (hh : P.lookup h = some (.group i' e)) (hi : P.lookup i' = some (.inverse h e))
+    (he : P.lookup e = some .kept) (hG : HasGroup E h i' e)
+    (hm : ∀ a b, nm h [a, b] = gmul h i' e a b) (hinv : ∀ a, nm i' [a] = ginv h i' e a)
+    (ho : nm e [] = .func e []) : SumLaws P E (Canon nm) h e := by
   have hb : ∀ a b, P.baseTop h [a, b] = gmul h i' e a b := fun a b => by
     rw [baseTop_of_lookup hh]; rfl
-  have hm := top_group hh
-  have hinv := top_inverse hi
-  have ho := top_kept he []
   refine ⟨canon_groupUnit ho, fun a b ha hb' => ?_, fun a b ha hb' => ?_,
     fun a b c ha hb' hc => ?_, fun a ha => ?_, fun a b => ?_, fun a b v hv => ?_⟩
   · rw [hb]; exact canon_gmul hm hinv ho ha hb'
@@ -446,6 +449,11 @@ theorem sumLaws_group {i' : TSig.FunSym} (hh : P.lookup h = some (.group i' e))
   · rw [hb] at hv
     exact layerAtoms_gmul (layer_of_lookup hh) (layer_of_lookup hi) (layer_of_lookup he) hv
 
+theorem sumLaws_group {i' : TSig.FunSym} (hh : P.lookup h = some (.group i' e))
+    (hi : P.lookup i' = some (.inverse h e)) (he : P.lookup e = some .kept)
+    (hG : HasGroup E h i' e) : SumLaws P E (Canon P.top) h e :=
+  sumLaws_groupOf hh hi he hG (top_group hh) (top_inverse hi) (top_kept he [])
+
 /-- **A kept `g` builds atoms at every key.** -/
 theorem buildsAtoms_kept {m : Option (MergeForm TSig)} (hf : P.lookup f = some (.ac u m))
     (hg : P.lookup g = some .kept) (hi : i < n) {e : TSig.FunSym} {one : Option TSig.FunSym} :
@@ -461,16 +469,16 @@ theorem buildsAtoms_kept {m : Option (MergeForm TSig)} (hf : P.lookup f = some (
 
 /-- **A kept `g` has what a linear merge needs**, without `one`. -/
 theorem linearLaws_kept {m : Option (MergeForm TSig)} (hf : P.lookup f = some (.ac u m))
-    (hg : P.lookup g = some .kept) (hi : i < n) (hS : SumLaws P E h e)
+    (hg : P.lookup g = some .kept) (hi : i < n) (hS : SumLaws P E (Canon P.top) h e)
     (hlin : ∀ k a b, k.length + 1 = n →
       EquationalEq E (.func f [.func g (argPut i a k), .func g (argPut i b k)])
         (.func g (argPut i (.func h [a, b]) k))) :
-    LinearLaws P E f u g n i h e none := by
+    LinearLaws P E (Canon P.top) f u g n i h e none := by
   have hb : ∀ args, P.baseTop g args = .func g args := fun args => by
     rw [baseTop_of_lookup hg]; rfl
-  refine ⟨hS, hlin, (fun _ h => nomatch h), (fun _ h => nomatch h), (fun _ h => nomatch h),
-    fun args => (hb args).symm ▸ .refl _, fun args v hv => ?_, layer_of_lookup hg,
-    fun a k v _ hs => ?_, fun a k v s ha hs hsc => ?_⟩
+  refine ⟨hS, fun _ h => canon_args h, hlin, (fun _ h => nomatch h), (fun _ h => nomatch h),
+    (fun _ h => nomatch h), fun args => (hb args).symm ▸ .refl _, fun args v hv => ?_,
+    layer_of_lookup hg, fun a k v _ hs => ?_, fun a k v s ha hs hsc => ?_⟩
   · rw [hb] at hv; exact (mem_layerAtoms_func_in (layer_of_lookup hg)).mp hv
   · rcases linSplit_cases hs with ⟨rfl, -⟩ | ⟨-, -, o, ho, -⟩
     · exact hb _
@@ -511,7 +519,8 @@ theorem linear_of_mem
 
 /-- **Both sides of the linear equation have one normal form**, on normal values. -/
 theorem agree_linear (hop : P.lookup f = some (.ac u (some (.linear g n i h one))))
-    (hL : LinearLaws P E f u g n i h e one) (hB : BuildsAtoms P f u g n i e one) (hi : i < n)
+    (hL : LinearLaws P E (Canon P.top) f u g n i h e one) (hB : BuildsAtoms P f u g n i e one)
+    (hi : i < n)
     (hu : P.top u [] = .func u [])
     (hg : ∀ args, P.top g args = P.baseTop g args) (hh : ∀ a b, P.top h [a, b] = P.baseTop h [a, b])
     (σ : TermValuation TSig) (hσ : ∀ v, Canon P.top (σ v)) :

@@ -9,11 +9,8 @@ public import Tamalean.Examples.DHModule.Model
 Signed Diffie–Hellman over `diffie-hellman-additive` (`Tamalean/Examples/DHModule/Model.lean`):
 its carrier, the layer of its destructor equations and its ground equation over the module, reads
 its destructor equations, and its only equations at constructors are the module's and the ground
-one (`Tamalean.Metatheory.Theories.DHModule.Swap.destructorNormal_addGround`), with the arguments the frontend
-gives the Diffie–Hellman group's law (`destructorLawProofs`).
-
-The law is public (`SwapLaw.lean`); its proof's `Swap.lean`, which brings Mathlib's
-`MvPolynomial` notation, is imported by no model.
+one (`GTheory.destructorNormal_addGround_of_swapAtEach`, from the module's swap law as a
+composable theory), with the arguments the frontend gives (`destructorLawProofs`).
 -/
 
 public section
@@ -29,8 +26,8 @@ open Tamalean.Examples.DHModule.Dh in
 law the swap of stuck terms, the internal step of the bridge from the textbook attacker, takes as
 `DestructorConstructions.Requirements.normal`. -/
 example : registry.theory.DestructorNormal destructors :=
-  Tamalean.Metatheory.Theories.DHModule.Swap.destructorNormal_addGround _ _
-    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)) (by decide) _ _ _
-    (by decide)
+  GTheory.destructorNormal_addGround_of_swapAtEach _ _ _ _ _ _
+    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)) (by decide) (by decide)
+    (Tamalean.Metatheory.Theories.DHModule.rtheory_composable _).swapAtEach
 
 end Tamalean.Test.Theories.DHModuleSwap

@@ -114,8 +114,9 @@ Surface conventions:
   trace by `certify_all_traces`; no source table (the chains of the theory's deconstructions do not
   end over every trace); no tables of variants at the module's symbols (the carrier records none,
   so the search compares normal forms once they are closed); and no facts for the leaf tactics.
-  It gets the bridge from the textbook attacker, with the module's law of the swap of stuck terms
-  (`DHModule.Swap.destructorNormal`) and normal construction's requirements, which the frontend
+  It gets the bridge from the textbook attacker, with the generic law of the swap of stuck terms
+  of a composable theory (`GTheory.destructorNormal_of_swapAtEach`) and normal construction's
+  requirements, which the frontend
   declares for the bridge alone (`emitTextbook`), so its lemmas are stated against the textbook
   attacker, as every model's are;
 * **a theory the model supplies**, `tamarin_theory NAME with_theories [T] … end`: `T` is a
@@ -2631,10 +2632,8 @@ knowledge comes from (`DestructorConstructions.KUOrigin`), for a model over the 
 * Over xor, Diffie-Hellman or the module the theory cancels, and the origin is the model's
   normal-construction evidence (`KUOrigin.of_normalConstruction`, `{registry}NormalConstruction`),
   which the frontend declares with the redundancy criteria, and for a model over the module, which
-  has none, on its own (`emitTextbook`); the laws are the module's
-  (`Tamalean.Metatheory.Theories.DHModule.Swap.destructorNormal`, and its `…_addGround` for a layer
-  with ground equations too), and over xor and Diffie-Hellman the generic ones from the theory's
-  swap law (`GTheory.destructorNormal_of_swapAtEach`, `…_addGround_of_swapAtEach`).
+  has none, on its own (`emitTextbook`); the laws are the generic ones from the theory's swap law
+  (`GTheory.destructorNormal_of_swapAtEach`, `…_addGround_of_swapAtEach`).
 * An equational builtin the bridge has no law for: the reason, as an error. -/
 def destructorLawProofs (theory : Option String) (ground : Bool) (registry : String) :
     Except String (String × String) :=
@@ -2665,14 +2664,10 @@ def destructorLawProofs (theory : Option String) (ground : Bool) (registry : Str
   | some "xor", ground => swapAt "_root_.Tamalean.Metatheory.Theories.Xor.rtheory_composable _ _" ground
   | some "diffie-hellman", ground =>
       swapAt "_root_.Tamalean.Metatheory.Theories.DHGroup.rtheory_composable _" ground
+  | some "diffie-hellman-additive", ground =>
+      swapAt "_root_.Tamalean.Metatheory.Theories.DHModule.rtheory_composable _" ground
   | some other, ground =>
-      if other == "diffie-hellman-additive" then
-        cancel (if ground then
-            "Tamalean.Metatheory.Theories.DHModule.Swap.destructorNormal_addGround _ _\n" ++
-              s!"    {opacityProof} (by decide) _ _ _ (by decide)"
-          else "Tamalean.Metatheory.Theories.DHModule.Swap.destructorNormal _ _ _\n" ++
-              s!"    {opacityProof} (by decide)")
-      else if other == suppliedTheory then
+      if other == suppliedTheory then
         cancel (if ground then
             s!"{suppliedClass}.destructorNormal_addGround theorySymbols destructors groundRules \
               _ _ _\n    {opacityProof} (by decide) (by decide)"
