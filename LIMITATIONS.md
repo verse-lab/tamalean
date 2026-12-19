@@ -731,10 +731,11 @@ The reductions and closers cover only part of the checker's formula language. **
 - complementary signed atoms, compared as they stand; an observed action against `∀ #i. ¬A@i`,
   `∀ X. ∀ #i. ¬A(X)@i` or `∀ X. ∀ #r. ¬P(X)@r ∨ ¬Q(X)@i`; two nodes of distinct rules at one slot;
 - modulo the theory, after the context's equations are substituted: `openContra`; `sortedClash` (a
-  head the normal forms rule out: `verify(…)` is never a signature); `atomDistinctClash` (two
-  different names, as Tamarin's unification fails on them, or ground terms with different normal
-  forms); `sortConflict`; and over a table of variants or a group, `irreducibleClash`,
-  `groupConflict` and `atomConflict` (§1.2);
+  head the normal forms rule out: `verify(…)` is never a signature, and an application of a symbol
+  whose head the theory keeps, a shape-safe one as `henc(…)` or an AC symbol's, never a name);
+  `atomDistinctClash` (two different names, as Tamarin's unification fails on them, or ground terms
+  with different normal forms); `sortConflict`; and over a table of variants or a group,
+  `irreducibleClash`, `groupConflict` and `atomConflict` (§1.2);
 - the occurs check `occursClash`: `?x = t` with `?x` strictly inside `t`, only where every symbol on
   the path normalizes argument-wise (`GTheory.argwise`) or is an application the context says is
   irreducible (elsewhere it declines: `?x = sdec(senc(?x, k), k)` holds for every `?x`). It is

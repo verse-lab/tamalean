@@ -107,8 +107,7 @@ theorem leafCloses_of_groundSortUndecided {registry : GRuleRegistry Sig} [Regist
       · -- a right-hand-side head: a constant, whose normal form is an application
         have hrhs : G.isRhsHead f = true := by
           cases h : G.isRhsHead f
-          · rw [hG.argwise f hco.1 hr h (by simpa using hB)] at hu
-            cases hu
+          · simp [headKept, hG.argwise f hco.1 hr h (by simpa using hB)] at hu
           · rfl
         obtain ⟨h0, -, hn⟩ := hG.rhsHead f hrhs
         have has : as = [] := List.eq_nil_of_length_eq_zero (hwf.1.trans h0)

@@ -13,9 +13,10 @@ atom, so "fresh ≠ function" is switched off carrier-wide).
 
 `sortedClash` closes them with three per-symbol facts the carrier certifies:
 
-* **argument-wise heads keep their head**: at a symbol with `GTheory.argwise f`, the normal
-  form of `f(…)` is `f` applied to the normalized arguments — never an atom, and never
-  another head;
+* **kept heads**: at a symbol with `GTheory.argwise f`, the normal form of `f(…)` is `f` applied
+  to the normalized arguments, and at a symbol with `GTheory.keepsHead f` (a rewrite theory's
+  shape-safe symbols, as the homomorphic encryption `henc` or an associative-commutative symbol
+  without a unit) it is an application of `f` — never an atom, and never another head;
 * **the alien-head law** (`GTheory.alienOpaque_sound`): at a symbol of the theory, a
   foreign-headed normal form is a subterm of some normalized argument.  So a theory term
   whose arguments are atoms can never normalize to `sign(…)`;
@@ -33,7 +34,7 @@ Two shapes close a branch:
 
 * a sort condition `isFresh p` / `isConst p` whose (resolved) `p` can never be an atom;
 * a positive equation, after splitting along argument-wise heads, one of whose (resolved)
-  sides has an argument-wise head that the other side can never have.
+  sides has a kept head that the other side can never have.
 
 Next to it, `sortConflict` closes a branch on a sort condition no term meets: one term sorted
 both fresh and public, or a closed term sorted as the other kind of name than its normal form.
@@ -208,18 +209,23 @@ def sortConds (ctx : Ctx Sig) : List (GTermCondition Sig.toGTermSignature) :=
 def condPattern : GTermCondition Sig.toGTermSignature → Sig.GTermPattern
   | .isFresh p | .isConst p => p
 
-/-- A pattern whose normal form can never be an atom: an application at an argument-wise
-head. -/
+/-- **The carrier keeps the head of `f(args)`**: it normalizes argument-wise at `f`, or keeps the
+head there at the declared arity (`GTheory.keepsHead`). -/
+def headKept (T : GTheory Sig) (f : Sig.FunSym) (args : List Sig.GTermPattern) : Bool :=
+  T.argwise f || (T.keepsHead f && args.length == Sig.funArity f)
+
+/-- A pattern whose normal form can never be an atom: an application whose head the carrier
+keeps (`headKept`). -/
 def neverAtom (T : GTheory Sig) : Sig.GTermPattern → Bool
-  | .func f _ => T.argwise f
+  | .func f args => headKept T f args
   | .metaVar _ | .fresh _ | .const _ => false
 
-/-- The argument-wise head of a pattern, if it has one. -/
+/-- The head of a pattern, if the carrier keeps it (`headKept`). -/
 def rigidHead (T : GTheory Sig) : Sig.GTermPattern → Option Sig.FunSym
-  | .func f _ => if T.argwise f then some f else none
+  | .func f args => if headKept T f args then some f else none
   | _ => none
 
-/-- One side has an argument-wise head the other side can never have. -/
+/-- One side has a head the carrier keeps, which the other side can never have. -/
 def headClash (T : GTheory Sig) (atoms : List TermMetaId) (a b : Sig.GTermPattern) : Bool :=
   match rigidHead T a with
   | some g => !mayBeHeaded T atoms g b

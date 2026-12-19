@@ -170,6 +170,7 @@ public import Tamalean.Test.Theories.DHObstacles
 public import Tamalean.Test.Theories.DHTowerClash
 public import Tamalean.Test.Theories.DestructorConservative
 public import Tamalean.Test.Theories.ExpRing
+public import Tamalean.Test.Theories.KeptHeads
 public import Tamalean.Test.Theories.DHRing
 public import Tamalean.Test.Theories.DHModule
 public import Tamalean.Test.Theories.DHModuleLayer

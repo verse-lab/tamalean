@@ -57,6 +57,21 @@ theorem rNorm_towerLaw (R : RTheory TSig) (f : TSig.FunSym) (h : R.towerHead f =
     GTermPattern.TowerLaw R.rNorm f :=
   GTermPattern.towerLaw_of_top (R.towerHead_sound f h).2
 
+omit [Destructors TSig] in
+/-- **A shape-safe symbol keeps its head** (`KeepsHead`): its normal forms keep the top shape. -/
+theorem _root_.Tamalean.Spec.GTermPattern.GatedShape.keepsHead {N : GTerm TSig → GTerm TSig}
+    {isOpaque shapeSafe : TSig.FunSym → Bool} (hN : GTermPattern.GatedShape N isOpaque shapeSafe)
+    {f : TSig.FunSym} (hs : shapeSafe f = true) : KeepsHead N f := by
+  intro args _
+  have h := hN.shape f hs args
+  revert h
+  cases N (.func f args) with
+  | func g bs =>
+      intro h
+      simp only [Spine.topShape, Option.some.injEq, Prod.mk.injEq] at h
+      exact ⟨bs, by rw [h.1]⟩
+  | _ => simp [Spine.topShape]
+
 theorem rNorm_atomsFixed (R : RTheory TSig) :
     (∀ n, R.rNorm (.fresh n) = .fresh n) ∧ ∀ c, R.rNorm (.const c) = .const c :=
   ⟨fun n => by simp [RTheory.rNorm], fun c => by simp [RTheory.rNorm]⟩
@@ -96,7 +111,8 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **A rewrite theory modulo AC as a theory carrier.**  `freshSafe := false`: a theory
 with rules (unit, nilpotence, destructors) only satisfies the weak freshness law.  The
-clash test is the gated one, with the theory's own gates and tower heads. -/
+clash test is the gated one, with the theory's own gates and tower heads; the heads kept are its
+shape-safe ones (`GatedShape.keepsHead`). -/
 def ofRTheory (R : RTheory Sig.toGTermSignature) : GTheory Sig where
   normTerm := R.rNorm
   normFact := GFact.mapTerms R.rNorm
@@ -116,6 +132,8 @@ def ofRTheory (R : RTheory Sig.toGTermSignature) : GTheory Sig where
   subtermNormal := R.subtermNormal
   acCanon := AC.acNorm R.ac
   acCanon_law := ⟨AC.acNorm_head R.ac, R.rNorm_ac⟩
+  keepsHead := R.shapeSafe
+  keepsHead_sound _ h := R.gated.keepsHead h
   alienOpaque := R.alienOpaque
   alienOpaque_sound := by
     intro f args hf g bs h hg

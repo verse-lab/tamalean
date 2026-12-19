@@ -94,7 +94,7 @@ names, so that two steps take one fresh name: the plan hints them to the closer 
 (`freshTwiceClash`).  The leaf tactics do not close two of its leaves. -/
 
 /--
-info: no_name: 2 leaves; 2 by a reflected closer (atomDistinctClash ×1, groupConflict ×1), all closed by the leaf tactics too
+info: no_name: 2 leaves; 2 by a reflected closer (sortedClash ×1, groupConflict ×1), all closed by the leaf tactics too
 no_hash: 0 leaves, all in Lean's context and closed
 no_hash_odd: 0 leaves, all in Lean's context and closed
 read_mixed: 4 leaves; 4 by a reflected closer (freshTwiceClash ×2, openContra ×1, atomDistinctClash ×1), the leaf tactics close 2, not 1 (openContra), 3 (atomDistinctClash)

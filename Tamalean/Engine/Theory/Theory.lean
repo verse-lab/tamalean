@@ -116,6 +116,11 @@ arguments to a canonical result has it (`Normalization.isNormalized_of_subterm`,
 def SubtermNormal {TSig : GTermSignature} (nrm : GTerm TSig → GTerm TSig) : Prop :=
   ∀ t u : GTerm TSig, nrm t = t → u.IsSubterm t → nrm u = u
 
+/-- **`f` keeps its head under `nrm`**: the normal form of an application of `f` at its declared
+arity is an application of `f`.  So it is never a name, nor an application of another symbol. -/
+def KeepsHead {TSig : GTermSignature} (nrm : GTerm TSig → GTerm TSig) (f : TSig.FunSym) : Prop :=
+  ∀ args : List (GTerm TSig), args.length = TSig.funArity f → ∃ bs, nrm (.func f args) = .func f bs
+
 /-- **The laws of an AC canonicalization** `ac` of the normalizer `nrm`: the part of the
 normalizer that flattens and sorts the applications of the theory's associative-commutative
 symbols, and rewrites nothing else (`AC.acNorm` of the theory's AC declarations).
@@ -195,6 +200,14 @@ structure GTheory (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature] 
   argwise : Sig.FunSym → Bool := constFalse
   argwise_sound : ∀ f : Sig.FunSym, argwise f = true → ∀ args : List Sig.GTerm,
       normTerm (.func f args) = .func f (args.map normTerm) := by
+    intro f h
+    simp at h
+  /-- **The heads kept.**  Symbols at which normalization keeps the head (`KeepsHead`), as an
+  application of a theory symbol whose rules only normalize its arguments does.  With it, the
+  checker rules out that such an application is a name, or equals a term that is never headed so
+  (`Refutation.Checker.sortedClash`).  Defaults to none, which asks the carrier for nothing. -/
+  keepsHead : Sig.FunSym → Bool := constFalse
+  keepsHead_sound : ∀ f, keepsHead f = true → KeepsHead normTerm f := by
     intro f h
     simp at h
   /-- Algebra-aware term non-coincidence.  A user-supplied normalizer gets the
