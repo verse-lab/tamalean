@@ -9,7 +9,7 @@ public import Tamalean.Engine.Theory.XorNormalize
 
 `perSymbol xr zr`: `xr` is associative and commutative with the unit `zr`, and two equal atoms
 cancel (`MergeForm.cancel`); `zr` is kept.
-The facts per symbol (`laws`) come from the rules `x ⊕ 0 = x` and `x ⊕ x = 0`.  The engine's own
+The facts per symbol (`laws`) are the table's (`per_symbol_laws`).  The engine's own
 normalizing constructor `xorTop` is the table's at every application (`top_eq`), and its gates
 and AC declaration are the table's (`isOpaque_eq`, `shapeSafe_eq`, `acSpec_eq`).
 -/
@@ -53,14 +53,6 @@ theorem acSpec_eq : AC.acSpec₁ xr = (perSymbol xr zr).acSpec := by
   unfold PerSymbol.acSpec AC.acSpec₁ PerSymbol.acDecls perSymbol
   congr 1
   split <;> rfl
-
-theorem top_zr : (perSymbol xr zr).top zr [] = .func zr [] := by
-  by_cases h : xr = zr
-  · subst h; rw [top_of_lookup (lookup_xr xr xr)]; rfl
-  · exact top_kept (lookup_of_mem (by simp [perSymbol, h])) []
-
-theorem layer_zr : layer (perSymbol xr zr) zr = true := by
-  simp [layer, isOpaque_eq]
 
 /-! ## Equal atoms cancel -/
 
@@ -128,43 +120,9 @@ theorem sum_eq_parity (a b : GTerm TSig) :
     (noMerge_iff.mpr (parity_nodup _))
     (((DenEq.of_perm hM (perm_insertAll_nil _) (hT _)).trans hd).trans (denEq_parity _).symm)
 
-theorem parity_double (L : List (GTerm TSig)) : parity (L ++ L) = [] := by
-  refine List.eq_nil_iff_forall_not_mem.mpr fun v hv => ?_
-  have := List.count_pos_iff.mpr hv
-  rw [count_parity, List.count_append] at this
-  omega
-
-/-- **xor's facts per symbol.** -/
-theorem laws : Laws (perSymbol xr zr) (xorEqs xr zr) (xorRules xr zr) where
-  equations e := by rw [← acSpec_eq]; exact .rfl
-  rules_freshFree := rfl
-  inTheory e he := by
-    rw [isOpaque_eq]
-    simp only [xorEqs, xorRules, Tamalean.Spec.Theories.AC.equations, List.cons_append,
-      List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at he
-    rcases he with rfl | rfl | rfl | rfl <;> simp [patInTheory, patInTheoryList]
-  symbols f k hl := by
-    have hm := mem_of_lookup hl
-    simp only [perSymbol, List.mem_cons] at hm
-    rcases hm with h | h
-    · obtain ⟨h₁, h₂⟩ := Prod.mk.inj h
-      subst f k
-      exact ⟨⟨top_zr xr zr, layer_zr xr zr⟩,
-        List.mem_append_right _ (by simp [ACU.unitEq, xorRules]), merge_laws xr zr⟩
-    · split at h
-      · simp at h
-      · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (List.mem_singleton.mp h)
-        trivial
-  rules_agree e he σ hσ := by
-    simp only [xorRules, List.mem_cons, List.not_mem_nil, or_false] at he
-    rcases he with rfl | rfl <;>
-      simp only [GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons, List.map_nil,
-        norm_func, canon_norm_eq (hσ _), top_zr]
-    · exact ac_unit_right (lookup_xr xr zr) (merge_laws xr zr) (hσ _)
-    · rw [top_ac (lookup_xr xr zr)]
-      show (Merge.cancel (TSig := TSig)).sum xr zr _ _ = _
-      rw [sum_eq_parity, parity_double]
-      rfl
+/-- **xor's facts per symbol**, from its table. -/
+theorem laws : Laws (perSymbol xr zr) (xorEqs xr zr) (xorRules xr zr) := by
+  per_symbol_laws [perSymbol]
 
 /-! ## The engine's normalizer is the table's -/
 
