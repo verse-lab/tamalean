@@ -9,8 +9,8 @@ public import Tamalean.Examples.HEncMonoid.Theory
 
     henc, pk, hunit, pzero: kept
     padd: ac pzero
-    hadd: ac hunit, hom henc padd     hadd(henc(x, k), henc(y, k)) ⇒ henc(padd(x, y), k)
-    hdec: rule                        hdec(henc(x, pk(y)), y) ⇒ x
+    hadd: ac hunit, linear henc 0 padd  hadd(henc(x, k), henc(y, k)) ⇒ henc(padd(x, y), k)
+    hdec: rule                         hdec(henc(x, pk(y)), y) ⇒ x
 
 A ciphertext under the plaintext `pzero` stays: `henc(pzero, k)` is not `hunit`.  The engine's
 `PerSymbol.top` is the normalizing constructor.  Structural recursion only, so the kernel evaluates
@@ -31,7 +31,7 @@ variable {TSig : GTermSignature}
 def perSymbol (S : Symbols TSig) : PerSymbol TSig where
   entries := [(S.henc, .kept),
     (S.hdec, .root (.rules [(.func S.hdec [.func S.henc [x, .func S.pk [y]], y], x)])),
-    (S.pk, .kept), (S.hadd, .ac S.hunit (some (.hom S.henc S.padd))), (S.hunit, .kept),
+    (S.pk, .kept), (S.hadd, .ac S.hunit (some (.linear S.henc 2 0 S.padd none))), (S.hunit, .kept),
     (S.padd, .ac S.pzero none), (S.pzero, .kept)]
   nodup := S.distinct
 

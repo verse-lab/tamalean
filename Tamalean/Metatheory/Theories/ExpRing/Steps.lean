@@ -38,17 +38,6 @@ open Tamalean.Engine.Theories.DHMonoid (mulN)
 
 variable {TSig : GTermSignature}
 
-/-- `(a ∘ b) ∘ (c ∘ d) = (a ∘ c) ∘ (b ∘ d)` for an AC symbol `∘`. -/
-theorem eq_middle_four {E : Equations TSig} {op u : TSig.FunSym} (h : ACU.HasACU E op u)
-    (a b c d : GTerm TSig) :
-    EquationalEq E (.func op [.func op [a, b], .func op [c, d]])
-      (.func op [.func op [a, c], .func op [b, d]]) := by
-  refine (ACU.eq_assoc h a b _).symm.trans ?_
-  refine (ACU.congr2 op (.refl a) ?_).trans (ACU.eq_assoc h a c _)
-  refine (ACU.eq_assoc h b c d).trans ?_
-  refine (ACU.congr2 op (ACU.eq_comm h b c) (.refl d)).trans ?_
-  exact (ACU.eq_assoc h c b d).symm
-
 section Steps
 
 variable (S : Symbols TSig)
@@ -83,42 +72,9 @@ theorem eq_distrib (x y z : GTerm TSig) :
       .func S.mult [.metaVar ⟨0⟩, .metaVar ⟨2⟩]])
     (by simp [eqsWithoutAC]) (fun id => if id.val = 0 then x else if id.val = 1 then y else z)
 
-/-! ### The group laws, derived -/
-
-theorem eq_neg_zero : EquationalEq (eqs S) (.func S.neg [.func S.zero []]) (.func S.zero []) :=
-  (ACU.eq_unit_left (hasACU_add S) _).symm.trans (eq_add_neg S _)
-
-theorem eq_neg_neg (x : GTerm TSig) : EquationalEq (eqs S) (.func S.neg [.func S.neg [x]]) x := by
-  have hA := hasACU_add S
-  -- `--x = --x + (x + -x) = x + (-x + --x) = x`
-  refine (ACU.eq_unit hA _).symm.trans ?_
-  refine (ACU.congr2 S.add (.refl _) (eq_add_neg S x).symm).trans ?_
-  refine (ACU.eq_comm hA _ _).trans ?_
-  refine (ACU.eq_assoc hA _ _ _).symm.trans ?_
-  refine (ACU.congr2 S.add (.refl _) (eq_add_neg S _)).trans ?_
-  exact ACU.eq_unit hA x
-
-theorem eq_neg_add (x y : GTerm TSig) :
-    EquationalEq (eqs S) (.func S.add [.func S.neg [x], .func S.neg [y]])
-      (.func S.neg [.func S.add [x, y]]) := by
-  have hA := hasACU_add S
-  -- `-x + -y = ((-x + -y) + (x + y)) + -(x + y) = ((x + -x) + (y + -y)) + -(x + y) = -(x + y)`
-  refine (ACU.eq_unit hA _).symm.trans ?_
-  refine (ACU.congr2 S.add (.refl _) (eq_add_neg S (.func S.add [x, y])).symm).trans ?_
-  refine (ACU.eq_assoc hA _ _ _).trans ?_
-  refine (ACU.congr2 S.add ((eq_middle_four hA _ _ _ _).trans
-    (ACU.congr2 S.add ((ACU.eq_comm hA _ _).trans (eq_add_neg S x))
-      ((ACU.eq_comm hA _ _).trans (eq_add_neg S y)))) (.refl _)).trans ?_
-  refine (ACU.congr2 S.add (ACU.eq_unit hA _) (.refl _)).trans ?_
-  exact ACU.eq_unit_left hA _
-
 /-- **The ring's additive part is an abelian group** in the sense of DH-group's signed bags. -/
-theorem hasGroup : DHGroup.HasGroup (eqs S) S.add S.neg S.zero where
-  acu := hasACU_add S
-  inv_right := eq_add_neg S
-  inv_inv := eq_neg_neg S
-  inv_mult := eq_neg_add S
-  inv_one := eq_neg_zero S
+theorem hasGroup : DHGroup.HasGroup (eqs S) S.add S.neg S.zero :=
+  .ofAxioms (hasACU_add S) (eq_add_neg S)
 
 /-! ### The product, derived laws -/
 
@@ -200,16 +156,16 @@ theorem eq_mult_senc (X Y : SBag TSig) :
   refine (ACU.congr2 S.add (eq_distrib_left S _ _ _) (eq_distrib_left S _ _ _)).trans ?_
   refine (ACU.congr2 S.add (ACU.congr2 S.add (.refl _) (eq_neg_mult S _ _))
     (ACU.congr2 S.add (eq_mult_neg S _ _) ((eq_neg_mult S _ _).trans
-      ((congr1 S.neg (eq_mult_neg S _ _)).trans (eq_neg_neg S _))))).trans ?_
+      ((congr1 S.neg (eq_mult_neg S _ _)).trans ((hasGroup S).inv_inv _))))).trans ?_
   refine (ACU.congr2 S.add
     (ACU.congr2 S.add (eq_mult_encode S _ _) (congr1 S.neg (eq_mult_encode S _ _)))
     (ACU.congr2 S.add (congr1 S.neg (eq_mult_encode S _ _)) (eq_mult_encode S _ _))).trans ?_
   -- the right-hand side, written as `(AC + BD) + (-(AD) + -(BC))`
   refine .trans ?_ (ACU.congr2 S.add (ACU.eq_encode_append hA _ _)
     (congr1 S.neg (ACU.eq_encode_append hA _ _)))
-  refine .trans ?_ (ACU.congr2 S.add (.refl _) (eq_neg_add S _ _))
+  refine .trans ?_ (ACU.congr2 S.add (.refl _) ((hasGroup S).inv_mult _ _))
   refine (ACU.congr2 S.add (.refl _) (ACU.eq_comm hA _ _)).trans ?_
-  refine (eq_middle_four hA _ _ _ _).trans ?_
+  refine (ACU.eq_middle_four hA _ _ _ _).trans ?_
   exact ACU.congr2 S.add (.refl _) (ACU.eq_comm hA _ _)
 
 /-- A `mult` node equals the product `rmul` computes. -/

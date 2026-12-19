@@ -16,11 +16,10 @@ besides AC (`rules`), and these facts (`PerSymbol.Laws`), each with its meaning:
   and, like AC, only the theory's symbols (`equations`, `rules_freshFree`, `inTheory`);
 * per symbol (`SymbolLaws`): an AC symbol's unit is a symbol of the theory whose constant
   normalization leaves alone, with the unit law among the equations, and its merge satisfies
-  `MergeLaws` and merges normal atoms into a normal atom; an AC-only symbol needs nothing beyond
-  its AC equations; a group's product has its inverse and a kept unit in the table, and the
-  group's equations among the theory's; a rule at the root equals the application it rewrites,
-  returns a normal form on normal arguments, and brings in no layer atom that is not one of an
-  argument's;
+  `MergeLaws` on normal atoms; an AC-only symbol needs nothing beyond its AC equations; a group's
+  product has its inverse and a kept unit in the table, and the group's equations among the
+  theory's; a rule at the root equals the application it rewrites, returns a normal form on normal
+  arguments, and brings in no layer atom that is not one of an argument's;
 * both sides of each rule have one normal form, on normal values (`rules_agree`).
 
 Everything else an `RTheory` and `NormalizedEquationalTheory` ask is derived (`PerSymbol.rtheory`,
@@ -65,10 +64,8 @@ def SymbolLaws (f : TSig.FunSym) : SymbolNorm TSig → Prop
       -- the unit is a symbol of the theory whose constant normalization leaves alone, with the
       -- unit law among the equations
       (P.top u [] = .func u [] ∧ layer P u = true) ∧ ACU.unitEq f u ∈ E ∧
-      -- the merge has its laws, and merges normal atoms into a normal atom
-      MergeLaws (acMerge P u m) E f u (layer P) ∧
-      ∀ g g' h, Canon P.top g → Canon P.top g' → Mergeable (acMerge P u m) g g' →
-        (acMerge P u m).combine g g' = some h → Canon P.top h
+      -- the merge has its laws on normal atoms
+      MergeLaws (acMerge P u m) E f u (layer P) (CanonAtom P.top f u)
   | .acOnly => True
   | .group i u =>
       -- its inverse and unit are the table's, and its equations among the theory's
@@ -160,6 +157,11 @@ theorem lookup_of_layer {f : TSig.FunSym} (h : layer P f = true) :
   cases hl : P.lookup f with
   | none => simp [layer, isOpaque_iff.mpr hl] at h
   | some k => exact ⟨k, rfl⟩
+
+theorem baseTop_of_lookup {f : TSig.FunSym} {k : SymbolNorm TSig} (hl : P.lookup f = some k)
+    (args : List (GTerm TSig)) :
+    P.baseTop f args = k.withoutMerge.apply (fun g bs => .func g bs) f args := by
+  unfold PerSymbol.baseTop; rw [hl]
 
 theorem top_of_lookup {f : TSig.FunSym} {k : SymbolNorm TSig} (h : P.lookup f = some k)
     (args : List (GTerm TSig)) : P.top f args = k.apply P.baseTop f args := by
@@ -260,20 +262,17 @@ theorem unit_of_kept (h : P.lookup u = some .kept) : P.top u [] = .func u [] ∧
 
 include hop in
 /-- `u` is a unit of `op` on canonical terms. -/
-theorem ac_unit_right (hM : MergeLaws (acMerge P u m) E op u (layer P))
-    (hcanon : ∀ g g' h, Canon P.top g → Canon P.top g' → Mergeable (acMerge P u m) g g' →
-      (acMerge P u m).combine g g' = some h → Canon P.top h)
+theorem ac_unit_right (hM : MergeLaws (acMerge P u m) E op u (layer P) (CanonAtom P.top op u))
     {a : GTerm TSig} (ha : Canon P.top a) : P.top op [a, .func u []] = a := by
   rw [top_ac hop]
-  exact sum_unit (top_ac hop) hM hcanon ha
+  exact sum_unit (top_ac hop) hM ha
 
 include hu in
 /-- Sums of canonical terms at an AC symbol without a merge are canonical. -/
 theorem canon_mulN (hop : P.lookup op = some (.ac u none)) {a b : GTerm TSig}
     (ha : Canon P.top a) (hb : Canon P.top b) : Canon P.top (mulN op u a b) := by
   rw [mulN_eq_sum]
-  exact canon_sum (top_ac hop) hu (noKeys_laws (E := []) (inT := layer P))
-    (fun g g' _ _ _ hm => absurd hm (not_mergeable_noKeys g g')) ha hb
+  exact canon_sum (top_ac hop) hu (noKeys_laws (E := []) (inT := layer P)) ha hb
 
 include hun in
 /-- A layer atom of a sum without a merge is one of a summand. -/
@@ -282,7 +281,7 @@ theorem layerAtoms_mulN (hop : P.lookup op = some (.ac u none)) {a b v : GTerm T
     v ∈ layerAtoms (layer P) a ∨ v ∈ layerAtoms (layer P) b := by
   rw [mulN_eq_sum] at h
   exact layerAtoms_sum (layer_of_lookup hop) hun
-    (noKeys_laws (E := [])) h
+    (noKeys_laws (E := []) (Q := fun _ => True)) h
 
 end AC
 

@@ -13,8 +13,8 @@ Each symbol of the theory is
 * **kept** (`SymbolNorm.kept`): normalization leaves its applications as they are;
 * **associative and commutative with a unit** (`SymbolNorm.ac`): the atoms of both arguments,
   sorted, as the DH monoid's `mulN`; with a **merge**, each atom is first merged into an atom with
-  its key, into one atom or none (`Merge.sum`).  The merges: `f(g(x, k), g(y, k)) ⇒
-  g(h(x, y), k)` (`MergeForm.hom g h`), `f(x, x) ⇒ u` (`MergeForm.cancel`), and a rule
+  its key, into one atom or none (`Merge.sum`).  The merges: `f(g(…x…), g(…y…)) ⇒ g(…h(x, y)…)`,
+  `g` linear in one argument (`MergeForm.linear`), `f(x, x) ⇒ u` (`MergeForm.cancel`), and a rule
   `left, right ⇒ result` (`MergeRule`), for which the theory proves the laws: two atoms that match
   `left` and `right` with one value for the variables the two share (their key) become `result`,
   normalized, and cancel when that is the unit;
@@ -175,17 +175,47 @@ def toMerge (base : NormConstructor TSig) (u : TSig.FunSym) : Merge TSig :=
 
 end MergeRule
 
-/-- **The homomorphic merge** at the AC symbol with unit `u`: `f(g(x, k), g(y, k)) ⇒ g(h(x, y), k)`,
-two `g`-atoms under one key `k` become one, with their first arguments added by `h`; normalized
-by `base`, none when that is `u`. -/
-def Merge.hom (base : NormConstructor TSig) (u g h : TSig.FunSym) : Merge TSig where
-  key
-    | .func g' [_, k] => if g' = g then some [k] else none
-    | _ => none
-  combine
-    | .func _ [m, k], .func _ [m', _] =>
-        let r := base g [base h [m, m'], k]
-        if r = .func u [] then none else some r
+/-- A list without its `i`-th element, and that element. -/
+def argSplit {α : Type} : Nat → List α → Option (List α × α)
+  | _, [] => none
+  | 0, a :: as => some (as, a)
+  | i + 1, a :: as => (argSplit i as).map fun p => (a :: p.1, p.2)
+
+/-- `v` put at position `i` of a list (at its end past it). -/
+def argPut {α : Type} : Nat → α → List α → List α
+  | 0, v, as => v :: as
+  | _ + 1, v, [] => [v]
+  | i + 1, v, a :: as => a :: argPut i v as
+
+/-- The arguments of a `g`-application of arity `n` without the `i`-th, and that one. -/
+def gSplit (g : TSig.FunSym) (n i : Nat) : GTerm TSig → Option (List (GTerm TSig) × GTerm TSig)
+  | .func g' args => if g' = g ∧ args.length = n then argSplit i args else none
+  | _ => none
+
+/-- The key and the value of an atom for a merge linear in the `i`-th of the `n` arguments of `g`:
+its other arguments and its `i`-th (`gSplit`).  With `one` and `n = 2`, an atom `t` of another
+shape has the key `[t]` and the value `one`: it stands for `g` at `t` and `one`. -/
+def linSplit (g : TSig.FunSym) (n i : Nat) (one : Option TSig.FunSym) (t : GTerm TSig) :
+    Option (List (GTerm TSig) × GTerm TSig) :=
+  match gSplit g n i t with
+  | some p => some p
+  | none => if n = 2 then one.map fun o => ([t], .func o []) else none
+
+/-- `g` at the key `k` and the value `s`, normalized by `base`; none when that is `u`. -/
+def linBuild (base : NormConstructor TSig) (u g : TSig.FunSym) (i : Nat) (k : List (GTerm TSig))
+    (s : GTerm TSig) : Option (GTerm TSig) :=
+  let r := base g (argPut i s k)
+  if r = .func u [] then none else some r
+
+/-- **A linear merge** at the AC symbol with unit `u`: `f(g(…x…), g(…y…)) ⇒ g(…h(x, y)…)`.  Two
+atoms with one key (`linSplit`) become `g` at the key and the sum by `h` of their values,
+normalized by `base`: `g`'s entry decides what that is, and none when it is `u` (`linBuild`). -/
+def Merge.linear (base : NormConstructor TSig) (u g : TSig.FunSym) (n i : Nat) (h : TSig.FunSym)
+    (one : Option TSig.FunSym) : Merge TSig where
+  key t := (linSplit g n i one t).map (·.1)
+  combine a b :=
+    match linSplit g n i one a, linSplit g n i one b with
+    | some (k, va), some (_, vb) => linBuild base u g i k (base h [va, vb])
     | _, _ => none
 
 /-- **Cancelling equal atoms**: `f(x, x) ⇒ u`, every atom its own key, two of one key none. -/
@@ -193,8 +223,9 @@ def Merge.cancel : Merge TSig := ⟨fun t => some [t], fun _ _ => none⟩
 
 /-- **How two atoms of an AC symbol merge.** -/
 inductive MergeForm (TSig : GTermSignature) where
-  /-- `f(g(x, k), g(y, k)) ⇒ g(h(x, y), k)` (`Merge.hom`) -/
-  | hom (g h : TSig.FunSym)
+  /-- `f(g(…x…), g(…y…)) ⇒ g(…h(x, y)…)`, `g` of arity `n` linear in its `i`-th argument, with
+  `g(t, one) = t` when `one` is given (`Merge.linear`) -/
+  | linear (g : TSig.FunSym) (n i : Nat) (h : TSig.FunSym) (one : Option TSig.FunSym)
   /-- `f(x, x) ⇒ u` (`Merge.cancel`) -/
   | cancel
   /-- by a rule, with a proof of its own -/
@@ -204,15 +235,22 @@ inductive MergeForm (TSig : GTermSignature) where
 
 /-- The merge, with results normalized by `base` and the unit `u`. -/
 def MergeForm.toMerge (base : NormConstructor TSig) (u : TSig.FunSym) : MergeForm TSig → Merge TSig
-  | .hom g h => Merge.hom base u g h
+  | .linear g n i h one => Merge.linear base u g n i h one
   | .cancel => Merge.cancel
   | .rule R => R.toMerge base u
   | .fn M => M
 
+/-- The arguments of a linear equation's `g`: `v` at `i`, the key's variables (from the third on)
+elsewhere. -/
+def linPats (n i : Nat) (v : GTermPattern TSig) : List (GTermPattern TSig) :=
+  argPut i v ((List.range (n - 1)).map fun j => .metaVar ⟨j + 2⟩)
+
 /-- The equation the merge at `f` with unit `u` stands for, if it has one. -/
 def MergeForm.equation (f u : TSig.FunSym) : MergeForm TSig →
     Option (GTermPattern TSig × GTermPattern TSig)
-  | .hom g h => some (.func f [.func g [x, z], .func g [y, z]], .func g [.func h [x, y], z])
+  | .linear g n i h _ =>
+      some (.func f [.func g (linPats n i x), .func g (linPats n i y)],
+        .func g (linPats n i (.func h [x, y])))
   | .cancel => some (.func f [x, x], .func u [])
   | .rule R => some (.func f [R.left, R.right], R.result)
   | .fn _ => none
@@ -294,19 +332,10 @@ def acUnit? : SymbolNorm TSig → Option TSig.FunSym
 def unitEquation (f u : TSig.FunSym) : GTermPattern TSig × GTermPattern TSig :=
   (.func f [x, .func u []], x)
 
-/-- An abelian group's equations besides AC, Lankford's presentation (Tamarin's Diffie–Hellman
-rules 4 to 13), for the product `f`, the inverse `i` and the unit `u`. -/
+/-- An abelian group's axioms besides AC, for the product `f`, the inverse `i` and the unit `u`:
+`f(x, u) = x` and `f(x, i(x)) = u`. -/
 def groupEquations (f i u : TSig.FunSym) : Equations TSig :=
-  [ (.func i [.func i [x]], x),
-    (.func i [.func u []], .func u []),
-    (.func i [.func f [x, .func i [y]]], .func f [y, .func i [x]]),
-    (.func f [.func f [x, y], .func i [x]], y),
-    (.func f [x, .func i [x]], .func u []),
-    (.func f [x, .func u []], x),
-    (.func f [.func f [x, y], .func i [.func f [x, z]]], .func f [y, .func i [z]]),
-    (.func f [x, .func i [.func f [x, y]]], .func i [y]),
-    (.func f [.func f [x, .func i [y]], .func i [z]], .func f [x, .func i [.func f [y, z]]]),
-    (.func f [.func i [x], .func i [y]], .func i [.func f [x, y]]) ]
+  [unitEquation f u, (.func f [x, .func i [x]], .func u [])]
 
 /-- The equations besides AC that the symbol `f`'s entry stands for. -/
 def equations (f : TSig.FunSym) : SymbolNorm TSig → Equations TSig
@@ -414,12 +443,13 @@ def unit? (f : TSig.FunSym) : Option TSig.FunSym :=
     | _ => none
 
 /-- The merge at the AC symbol `f` with unit `u`, by the first equation `f(p₁, p₂) = r` that is
-`hom`'s or `cancel`'s, or else has `p₁` and `p₂` no variables (a rule). -/
+a linear one in the first argument of a binary symbol or `cancel`'s, or else has `p₁` and `p₂` no
+variables (a rule). -/
 def merge? (f u : TSig.FunSym) : Option (MergeForm TSig) :=
   E.findSome? fun e =>
     match e with
     | (.func f' [l@(.func g [_, _]), r@(.func _ [_, _])], res@(.func _ [.func h [_, _], _])) =>
-        if (MergeForm.hom g h).equation f u = some e then some (.hom g h)
+        if (MergeForm.linear g 2 0 h none).equation f u = some e then some (.linear g 2 0 h none)
         else if f' = f then some (.rule ⟨l, r, res⟩) else none
     | (.func _ [.metaVar _, .metaVar _], .func _ []) =>
         if MergeForm.cancel.equation f u = some e then some .cancel else none
