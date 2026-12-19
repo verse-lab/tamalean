@@ -1,5 +1,6 @@
 module
 
+public import Tamalean.Metatheory.Theories.AC
 public import Tamalean.Metatheory.Theories.ACU
 public import Tamalean.Metatheory.Theories.DHGroup
 public import Tamalean.Metatheory.Theories.DHModule
