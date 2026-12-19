@@ -30,4 +30,13 @@ instance HEnc.normalized : Theories.NormalizedEquationalTheory HEnc.Symbols :=
 
 tamarin_theory_file "henc_tally.spthy" with_theories [HEnc.normalized]
 
+open Tamalean.Engine in
+/-- At the model's signature, the table is the one read off the theory's equations, which are all
+of a recognized shape. -/
+example :
+    let R := PerSymbol.ofEquations (EquationalTheory.symbols HEncTally.theorySymbols)
+      HEncTally.theorySymbols.distinct (EquationalTheory.equations HEncTally.theorySymbols)
+    R.table.entries = (HEnc.perSymbol HEncTally.theorySymbols).entries ∧ R.unrecognized = [] :=
+  ⟨rfl, rfl⟩
+
 end Tamalean.Examples.HEncMonoid
