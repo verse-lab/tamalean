@@ -21,8 +21,8 @@ meta import Tamalean.Metatheory.Theories
 The group cancels (`(g^a)^(a⁻¹) = g`).  A model over Diffie-Hellman meets the bridge's requirements
 (`DestructorConstructions.Requirements`), with or without ground equations: its carrier reads the
 destructor equations and has the group's equations and the ground ones at constructors, whose
-normalization commutes with the swap (`Tamalean.Metatheory.Theories.DHGroup.Swap.destructorNormal`,
-`…_addGround`), and the attacker's knowledge comes from the normal-construction evidence the
+normalization commutes with the swap (`GTheory.destructorNormal_of_swapAtEach`,
+`…_addGround_of_swapAtEach`, from the group's swap law), and the attacker's knowledge comes from the normal-construction evidence the
 frontend emits (`DestructorConstructions.KUOrigin.of_normalConstruction`).  The Diffie-Hellman case
 study meets them, and `dh.spthy`'s `ni_agreement_init` holds against the split attacker with
 destructor constructions.
@@ -42,9 +42,8 @@ The group cancels (`(g^a)^(a⁻¹) = g`), as xor does, and where the attacker's 
 is the normal-construction evidence the frontend emits for the model: `d_exp` gives him the `KD`
 of what cancelled (`DestructorConstructions.KUOrigin.of_normalConstruction`).  The carrier reads
 the destructor equations, and its only equations at constructors are the group's and the ground
-ones (`Tamalean.Metatheory.Theories.DHGroup.Swap.destructorNormal`, `…destructorNormal_addGround`): a
-canonical group expression is determined by the coefficients of its atoms, so normalizing at the
-group's symbols commutes with the swap. -/
+ones (`GTheory.destructorNormal_of_swapAtEach`, `…_addGround_of_swapAtEach`): normalizing at
+the group's symbols commutes with the swap. -/
 
 section DH
 
@@ -53,8 +52,9 @@ def dhgRequirements :
     DestructorConstructions.Requirements Tamalean.Test.Frontend.Builtins.FbDHG.registry where
   destructors := Tamalean.Test.Frontend.Builtins.FbDHG.destructors
   ok := by decide +kernel
-  normal := Tamalean.Metatheory.Theories.DHGroup.Swap.destructorNormal _ _ _
+  normal := GTheory.destructorNormal_of_swapAtEach _ _ _ _
     (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)) (by decide)
+    (Tamalean.Metatheory.Theories.DHGroup.rtheory_composable _).swapAtEach
   origin _ := DestructorConstructions.KUOrigin.of_normalConstruction
     Tamalean.Test.Frontend.Builtins.FbDHG.registryNormalConstruction
 
@@ -63,9 +63,9 @@ def grdhRequirements :
     DestructorConstructions.Requirements Tamalean.Test.Frontend.GroundEquations.GrDH.registry where
   destructors := Tamalean.Test.Frontend.GroundEquations.GrDH.destructors
   ok := by decide +kernel
-  normal := Tamalean.Metatheory.Theories.DHGroup.Swap.destructorNormal_addGround _ _
-    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)) (by decide) _ _ _
-    (by decide)
+  normal := GTheory.destructorNormal_addGround_of_swapAtEach _ _ _ _ _ _
+    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)) (by decide) (by decide)
+    (Tamalean.Metatheory.Theories.DHGroup.rtheory_composable _).swapAtEach
   origin _ := DestructorConstructions.KUOrigin.of_normalConstruction
     Tamalean.Test.Frontend.GroundEquations.GrDH.registryNormalConstruction
 
@@ -75,9 +75,9 @@ Diffie-Hellman theory, with its signature check as a ground equation. -/
 def dhRequirements : DestructorConstructions.Requirements registry where
   destructors := destructors
   ok := by decide +kernel
-  normal := Tamalean.Metatheory.Theories.DHGroup.Swap.destructorNormal_addGround _ _
-    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)) (by decide) _ _ _
-    (by decide)
+  normal := GTheory.destructorNormal_addGround_of_swapAtEach _ _ _ _ _ _
+    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)) (by decide) (by decide)
+    (Tamalean.Metatheory.Theories.DHGroup.rtheory_composable _).swapAtEach
   origin _ := DestructorConstructions.KUOrigin.of_normalConstruction registryNormalConstruction
 
 /-- **`dh.spthy`'s `ni_agreement_init` holds against the split attacker with destructor

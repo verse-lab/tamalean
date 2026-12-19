@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Metatheory.Theories.PerSymbol.Laws
+public import Tamalean.Metatheory.Theories.PerSymbol.Group
 public import Tamalean.Metatheory.Theories.NormalizedEquationalTheory
 public import Tamalean.Metatheory.Theory.JoinSound
 public import Tamalean.Metatheory.Proof.Invariants.ACLayerAtoms
@@ -138,21 +139,30 @@ theorem canon_acOnly_top {a b : GTerm TSig} (ha : Canon P.top a) (hb : Canon P.t
 
 end ACOnly
 
+/-! ## An abelian group -/
+
+include h in
+/-- A group's laws, from its equations among the theory's. -/
+theorem group_hasGroup {f i u : TSig.FunSym} (hf : P.lookup f = some (.group i u)) :
+    DHGroup.HasGroup E f i u :=
+  hasGroup_of_mem (acSpec₁_sub h hf rfl) (h.symbols f _ hf).2.2
+
 /-- An AC symbol, from an AC declaration of the theory. -/
 theorem acDecl_entry {d : AC.SpineDecl TSig} (hd : d ∈ P.acDecls) :
-    (∃ u m, P.lookup d.head = some (.ac u m)) ∨ P.lookup d.head = some .acOnly := by
+    (∃ u m, P.lookup d.head = some (.ac u m)) ∨ P.lookup d.head = some .acOnly ∨
+      ∃ i u, P.lookup d.head = some (.group i u) := by
   obtain ⟨⟨f, k⟩, hk, he⟩ := List.mem_filterMap.mp hd
   cases k with
   | ac u' m => cases he; exact .inl ⟨u', m, lookup_of_mem hk⟩
-  | acOnly => cases he; exact .inr (lookup_of_mem hk)
-  | kept => cases he
-  | root _ => cases he
+  | acOnly => cases he; exact .inr (.inl (lookup_of_mem hk))
+  | group i u => cases he; exact .inr (.inr ⟨i, u, lookup_of_mem hk⟩)
+  | kept | inverse _ _ | root _ => cases he
 
 /-! ## Canonical -/
 
-include h in
-/-- **`top` maps canonical arguments to canonical results.** -/
-theorem topCanon : TopCanon P.top := by
+/-- **`top` maps canonical arguments to canonical results**, from the facts per symbol alone. -/
+theorem topCanon_of_symbols (hs : ∀ f k, P.lookup f = some k → SymbolLaws P E f k) :
+    TopCanon P.top := by
   intro f args hargs
   rw [canonList_iff] at hargs
   have hfunc : P.top f args = .func f args → Canon P.top (P.top f args) := fun he => by
@@ -160,15 +170,34 @@ theorem topCanon : TopCanon P.top := by
   cases hl : P.lookup f with
   | none => exact hfunc (top_of_isOpaque (isOpaque_iff.mpr hl) args)
   | some k =>
-      have hk := h.symbols f k hl
+      have hk := hs f k hl
       cases k with
       | kept => exact hfunc (top_kept hl args)
       | ac u m =>
           by_cases hlen : args.length = 2
           · match args, hlen, hargs with
             | [a, b], _, hargs =>
-                exact canon_ac_top h hl (hargs a (by simp)) (hargs b (by simp))
+                rw [top_ac hl]
+                exact canon_sum (top_ac hl) hk.1.1 hk.2.2.1 hk.2.2.2 (hargs a (by simp))
+                  (hargs b (by simp))
           · exact hfunc (top_ac_of_length hl hlen)
+      | group i u =>
+          by_cases hlen : args.length = 2
+          · match args, hlen, hargs with
+            | [a, b], _, hargs =>
+                rw [top_group hl]
+                exact canon_gmul (top_group hl) (top_inverse hk.1) (top_kept hk.2.1 [])
+                  (hargs a (by simp)) (hargs b (by simp))
+          · exact hfunc (top_group_of_length hl hlen)
+      | inverse m u =>
+          have hm := hs m _ hk
+          by_cases hlen : args.length = 1
+          · match args, hlen, hargs with
+            | [a], _, hargs =>
+                rw [top_inverse hl]
+                exact canon_ginv (top_group hk) (top_inverse hl) (top_kept hm.2.1 [])
+                  (hargs a (by simp))
+          · exact hfunc (top_inverse_of_length hl hlen)
       | acOnly =>
           by_cases hlen : args.length = 2
           · match args, hlen, hargs with
@@ -180,6 +209,10 @@ theorem topCanon : TopCanon P.top := by
           cases hr : r.rewrite f args with
           | none => exact hfunc (by rw [top_root hl, hr]; rfl)
           | some t => rw [top_root hl, hr]; exact hk.normal args t hargs hr
+
+include h in
+/-- **`top` maps canonical arguments to canonical results.** -/
+theorem topCanon : TopCanon P.top := topCanon_of_symbols h.symbols
 
 include h in
 theorem canon_norm' (t : GTerm TSig) : Canon P.top (norm P.top t) := canon_norm (topCanon h) t
@@ -206,6 +239,16 @@ theorem stays_equal (f : TSig.FunSym) (args : List (GTerm TSig)) :
       | acOnly =>
           rw [top_acOnly hl]
           exact EquationalEq.mono (acSpec₁_sub h hl rfl) (AC.acTop_stays_equal _ f args)
+      | group i u =>
+          by_cases hlen : args.length = 2
+          · match args, hlen with
+            | [a, b], _ => rw [top_group hl]; exact DHGroup.eq_gmul (group_hasGroup h hl) a b
+          · rw [top_group_of_length hl hlen]; exact .refl _
+      | inverse m u =>
+          by_cases hlen : args.length = 1
+          · match args, hlen with
+            | [a], _ => rw [top_inverse hl]; exact DHGroup.eq_ginv (group_hasGroup h hk) a
+          · rw [top_inverse_of_length hl hlen]; exact .refl _
       | root r =>
           rw [top_root hl]
           cases hr : r.rewrite f args with
@@ -223,7 +266,7 @@ theorem equations_agree :
   have hc : ∀ x, Canon P.top (norm P.top (tv x)) := fun x => canon_norm' h _
   rcases List.mem_append.mp ((h.equations _).mp hmem) with hac | hr
   · obtain ⟨d, hd, he⟩ := List.mem_flatMap.mp hac
-    rcases acDecl_entry hd with ⟨u, m, hf⟩ | hf
+    rcases acDecl_entry hd with ⟨u, m, hf⟩ | hf | ⟨i, u, hf⟩
     · have hop := ac_top h hf
       have hM := ac_merge h hf
       simp only [AC.SpineDecl.equations, Spine.swapEq, List.cons_append, List.nil_append,
@@ -244,6 +287,7 @@ theorem equations_agree :
         simp only [AC.acNorm, GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons,
           List.map_nil, norm_func, canon_norm_eq (hc _), hcA, top_acOnly hf] at hA ⊢ <;>
         exact hA
+    · exact agree_groupAC (top_group hf) (top_inverse (h.symbols _ _ hf).1) (topCanon h) he _
   · exact h.rules_agree _ hr _ hc
 
 include h in
@@ -279,13 +323,14 @@ include h in
 theorem acNormal (t : GTerm TSig) :
     norm (AC.acTop P.acSpec) (norm P.top t) = norm P.top t := by
   refine AC.canon_norm_eq _ _ (acCanon_of_decls _ _ fun d hd => ?_)
-  rcases acDecl_entry hd with ⟨u, m, hf⟩ | hf
+  rcases acDecl_entry hd with ⟨u, m, hf⟩ | hf | ⟨i, u, hf⟩
   · have hop := ac_top h hf
     have hM := ac_merge h hf
     exact (ACU.canon_ac (op := d.head) (u := u) (fun _ _ hc => canon_args hc)
       (fun t ht => (canon_xflat hop hM (ac_canon h hf) t ht).1) (encode_xflat hop hM) _
       (canon_norm' h t)).1
   · exact acCanon_of_canon hf _ (canon_norm' h t)
+  · exact group_acCanon (top_group hf) (top_inverse (h.symbols _ _ hf).1) _ (canon_norm' h t)
 
 /-! ## The clash gates -/
 
@@ -298,7 +343,7 @@ theorem topShape_of_shapeSafe {f : TSig.FunSym} (hs : P.shapeSafe f = true)
       cases k with
       | kept => rw [top_kept hl args]; rfl
       | acOnly => rw [top_acOnly hl]; exact AC.topShape_acTop _ _ _
-      | ac u m | root r =>
+      | ac _ _ | group _ _ | inverse _ _ | root _ =>
           exfalso
           simp only [PerSymbol.shapeSafe, Bool.not_eq_eq_eq_not, Bool.not_true, List.any_eq_false,
             Bool.and_eq_true, beq_iff_eq, not_and] at hs
@@ -351,6 +396,24 @@ theorem layerAtomsClosed : LayerAtomsClosed (layer P) P.top := by
   | acOnly =>
       rw [top_acOnly hl] at hv
       exact AC.layerAtoms_acTop _ hf args hv
+  | group i u =>
+      by_cases hlen : args.length = 2
+      · match args, hlen with
+        | [a, b], _ =>
+            rw [top_group hl] at hv
+            rcases layerAtoms_gmul hf (layer_of_lookup hk.1) (layer_of_lookup hk.2.1) hv
+              with h' | h'
+            · exact ⟨a, by simp, h'⟩
+            · exact ⟨b, by simp, h'⟩
+      · exact hfunc (top_group_of_length hl hlen)
+  | inverse m u =>
+      by_cases hlen : args.length = 1
+      · match args, hlen with
+        | [a], _ =>
+            rw [top_inverse hl] at hv
+            exact ⟨a, by simp, layerAtoms_ginv (layer_of_lookup hk) hf
+              (layer_of_lookup (h.symbols m _ hk).2.1) hv⟩
+      · exact hfunc (top_inverse_of_length hl hlen)
 
 include h in
 theorem alien_subterm : ∀ f, P.isOpaque f = false → ∀ (args : List (GTerm TSig)) (v : GTerm TSig),
@@ -389,7 +452,7 @@ def rtheory (P : PerSymbol TSig) (E rules : Equations TSig) (h : Laws P E rules)
   shapeSafe := P.shapeSafe
   gated := gatedShape
   acInTheory d hd := by
-    obtain ⟨u, m, hf⟩ | hf := acDecl_entry hd <;> exact isOpaque_of_lookup hf
+    obtain ⟨u, m, hf⟩ | hf | ⟨i, u, hf⟩ := acDecl_entry hd <;> exact isOpaque_of_lookup hf
   alienHead := true
   alienHead_sound _ := by
     intro f args hf g bs he hg
