@@ -137,7 +137,7 @@ theorem chainsAtKD_keeps (registry : GRuleRegistry Sig) [RegistryCarrier registr
     obtain ⟨rfl, hg, cs, hcs, hleaf, -⟩ := hf
     obtain ⟨hgoal, hleaves⟩ := ht g hg
     subst he
-    obtain ⟨d, hd, hde⟩ := List.mem_map.mp (List.mem_filter.mp hc).1
+    obtain ⟨d, hd, hde⟩ := GraphSource.exists_of_mem_kept_map hc
     obtain ⟨s₀, t₀, rfl, rfl, rfl⟩ := Constraint.rename_eq_chain hde
     obtain ⟨⟨n, hn, hk⟩, m, hm, hl⟩ :=
       hleaves _ _ cs hcs leaf hleaf _ (List.mem_append_left _ hd) s₀ k t₀ l rfl

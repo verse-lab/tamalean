@@ -727,6 +727,14 @@ private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
     return acc
   go thm {}
 
+open Lean in
+/-- A soundness theorem of the plan checker, with its forms for a plan checked in pieces with a
+frame (`tamalean.settle "slice"`, `checkFramedPiece_sound…`): a proof names one or the other. -/
+private meta def withFramed (c : Name) : List Name :=
+  let f := (c.toString.replace "checkLeafPlanPiece_sound" "checkFramedPiece_sound").replace
+    "checkLeafPlan_sound" "checkFramedPiece_sound"
+  [c, f.toName, (f ++ "On").toName]
+
 -- The checker over non-redundant traces with graph sources, with the certificate over the
 -- criteria's traces for the source of the `using` clause, part by part of an appended list;
 -- never the checker over every trace.
@@ -735,10 +743,11 @@ run_meta do
     let consts ← proofConstants thm
     unless consts.contains ``CertifiedGraphSourcesOn.extendsOnOn do
       throwError "the proof of {thm} does not mention CertifiedGraphSourcesOn.extendsOnOn"
-    unless consts.contains ``checkLeafPlan_sound_graph || consts.contains ``checkReductionG_step do
+    unless (withFramed ``checkLeafPlan_sound_graph).any consts.contains ||
+        consts.contains ``checkReductionG_step do
       throwError "the proof of {thm} does not go through the checker over non-redundant traces"
-    if consts.contains ``checkLeafPlan_sound_all_graph || consts.contains ``checkLeafPlan_sound_all
-    then
+    if (withFramed ``checkLeafPlan_sound_all_graph ++ withFramed ``checkLeafPlan_sound_all).any
+        consts.contains then
       throwError "the proof of {thm} goes through the checker over every trace"
 
 run_meta do

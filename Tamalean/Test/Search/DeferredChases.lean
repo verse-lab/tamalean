@@ -70,9 +70,9 @@ end
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 14 nodes, 7 leaves, all by a reflected closer: freshTwiceClash ×7, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 22 nodes, 7 leaves, all by a reflected closer: freshTwiceClash ×7, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 5, openExistsAction 1, solvePremise 1; 0 substitute steps right after a source case or table entry; 9 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: substituteSlot 10, substitute 7, freshUnique 5, solveAction 5, nodeEq 3, openExistsAction 1, solvePremise 1; 4 substitute steps right after a source case or table entry; 34 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 open KeyChain in
@@ -84,7 +84,7 @@ theorem keyChain_secret :
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 7 nodes, 2 leaves, all by a reflected closer: freshTwiceClash ×2, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 6 nodes, 2 leaves, all by a reflected closer: freshTwiceClash ×2, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: solveAction 3, solvePremise 2; 0 substitute steps right after a source case or table entry; 2 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/

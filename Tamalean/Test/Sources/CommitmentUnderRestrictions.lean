@@ -24,12 +24,13 @@ before it (`Lemmas.l.reused`), each with the harness's fuel, 1000.
   registers the refined table as the model's sources under them.
 * **The `[reuse]` lemmas** `commit_unique`, `token_compromise_source` and `force_nonce_ordering`
   are under the same restrictions, so `certify` reads the refined table for each. With it,
-  `force_nonce_ordering`'s plan has 222 nodes and 97 leaves, the same as with the model's
-  unrefined table: the unfolding, which solves every premise up to the loop breakers, splits the
-  state premise `St_I(…)` of `I_1` on its two producers, `BindState_Init` and `I_completed`.
-  With the premise depth 4 (`tamalean.sourceTableDepth`) the plan has 189 nodes and 77 leaves with
-  the refined table, and 247 nodes and 99 leaves with the unrefined one. The other two have the
-  same plan either way.
+  `force_nonce_ordering`'s plan, as the search settles it, has 222 nodes and 97 leaves, the same
+  as with the model's unrefined table (155 nodes and 58 leaves as the read trace slices it,
+  `tamalean.settle "slice"`, the default): the unfolding, which solves every premise up to the
+  loop breakers, splits the state premise `St_I(…)` of `I_1` on its two producers,
+  `BindState_Init` and `I_completed`. With the premise depth 4 (`tamalean.sourceTableDepth`) the
+  plan as the search settles it has 189 nodes and 77 leaves with the refined table, and 247 nodes
+  and 99 leaves with the unrefined one. The other two have the same plan either way.
 
 The later lemmas are left out. `matching_detects_prior_misuse` is proved with the table too, in
 about 9 minutes (5,410 nodes; without the table 6,473 nodes, in about 11 minutes): too long for a
@@ -68,11 +69,9 @@ theorem token_compromise_source : Lemmas.token_compromise_source := by
 set_option Elab.async false in
 set_option tamalean.certifyStats true in
 /--
-info: certify: the kernel checks the plan of 222 nodes in 2 pieces: 89 nodes in the goal's declaration, [134] in auxiliary theorems
+info: certify: plan of 155 nodes, 58 leaves, all by a reflected closer: freshTwiceClash ×21, orderClash ×18, clashEquation ×12, irreducibleHead ×7, 24 eager splits, 0 merges, checked over non-redundant traces, with the sources under the restrictions of the trace
 ---
-info: certify: plan of 222 nodes, 97 leaves, all by a reflected closer: freshTwiceClash ×33, orderClash ×26, clashEquation ×28, irreducibleHead ×10, 25 eager splits, 1 merges, checked over non-redundant traces, with the sources under the restrictions of the trace
----
-info: certify: census: freshUnique 26, kuImplicit 25, solveAction 23, substitute 18, instantiate 10, variants 10, openExistsMsg 4, solvePremise 4, openExistsFormula 2, kuUnique 1, splitNotBefore 1, substituteSlot 1; 6 substitute steps right after a source case or table entry; 77 nodes below a fresh name's source, 44 of them below a freshUnique at its case
+info: certify: census: substitute 194, instantiate 51, kuImplicit 40, freshUnique 26, solveAction 23, substituteSlot 20, kuUnique 19, kdBeforeKu 10, variants 10, decomposeFormula 9, openExistsMsg 4, solvePremise 4, openExistsFormula 2, splitNotBefore 1; 147 substitute steps right after a source case or table entry; 165 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 theorem force_nonce_ordering : Lemmas.force_nonce_ordering := by

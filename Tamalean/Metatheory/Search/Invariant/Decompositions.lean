@@ -986,7 +986,7 @@ theorem graphActionCases?_decomposition {sources : List (GraphSource Sig)} {s : 
   split at h
   · obtain ⟨g, hg, hcs⟩ := List.exists_of_findSome?_eq_some h
     obtain ⟨u, hu, hcu⟩ := Option.bind_eq_some_iff.mp hcs
-    unfold GraphSource.casesAt? at hcu
+    rw [GraphSource.casesAt?_eq] at hcu
     split at hcu
     · rename_i cs hcases
       split at hcu
@@ -994,8 +994,10 @@ theorem graphActionCases?_decomposition {sources : List (GraphSource Sig)} {s : 
         cases hcu
         intro c hc
         obtain ⟨leaf, hleaf, rfl⟩ := List.mem_map.mp hc
-        exact Decomposed.one (.imported g next u leaf) rfl
+        -- the case's context is the piece's in front of the context; its supply is the source's
+        obtain ⟨ps, hc', hfit⟩ := Decomposed.one (.imported g next u leaf) rfl
           ⟨rfl, hg, cs, hcases, hleaf, happ, A, s, hu⟩ _ List.mem_cons_self
+        exact ⟨ps, hc', hfit⟩
       · cases hcu
     · cases hcu
   · cases h

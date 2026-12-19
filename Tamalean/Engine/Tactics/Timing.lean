@@ -86,6 +86,9 @@ structure Line where
   outcome : String
   ms : Nat
   message? : Option String := none
+  /-- The milliseconds of the searches the command ran, where it reports them
+  (`tamalean.timePhases`): the part of `ms` that is search, failed searches included. -/
+  searchMs? : Option Nat := none
   deriving Inhabited
 
 /-- The line for a person. -/
@@ -101,6 +104,7 @@ def Line.json (l : Line) : String :=
     [("command", toJson l.command), ("name", toJson l.name)] ++
     (match l.lemma? with | some x => [("lemma", toJson x)] | none => []) ++
     [("outcome", toJson l.outcome), ("ms", toJson l.ms)] ++
+    (match l.searchMs? with | some n => [("search_ms", toJson n)] | none => []) ++
     (match l.message? with | some m => [("message", toJson m)] | none => [])).compress
 
 /-- The line that a command starts, for the file: in the form `form`. -/

@@ -130,14 +130,35 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
       case 1/3 Register_psk+fr+Init_A+I_1_send+irecv+coerce
         [substitute]
         [substitute]
+        [substitute]
+        [freshUnique]
+        [nodeEq]
+        [substitute]
+        [substitute]
+        [substituteSlot]
+        [substituteSlot]
         solve( !KU( ~?15 ) @ #3 )
           case 1/3 Register_psk+fr+Reveal_psk+irecv+coerce
             by contradiction
           case 2/3 kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
             [substitute]
+            [substitute]
             [freshUnique]
             [nodeEq]
             [substitute]
+            [substitute]
+            [substitute]
+            [substitute]
+            [freshUnique]
+            [freshUnique]
+            [edgeUnique]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
             solve( !KU( ~?7 ) @ #34 )
               case 1/3 Register_psk+fr+Reveal_psk+irecv+coerce
                 [substitute]
@@ -155,6 +176,8 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
         by contradiction
       case 3/3 ku_senc
         [kuImplicit]
+        [kuUnique]
+        [substituteSlot]
         solve( !KU( ~?7 ) @ #15 )
           case 1/3 Register_psk+fr+Reveal_psk+irecv+coerce
             [substitute]
@@ -173,9 +196,21 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
         by contradiction
       case 2/3 kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
         [substitute]
+        [substitute]
         [freshUnique]
         [nodeEq]
         [substitute]
+        [substitute]
+        [substitute]
+        [substitute]
+        [freshUnique]
+        [freshUnique]
+        [substituteSlot]
+        [substituteSlot]
+        [substituteSlot]
+        [substituteSlot]
+        [substituteSlot]
+        [substituteSlot]
         solve( !KU( ~?7 ) @ #28 )
           case 1/3 Register_psk+fr+Reveal_psk+irecv+coerce
             [substitute]
@@ -202,6 +237,8 @@ solve( Running( ?0, ?1, <?2, <?3, ?4>> ) @ #0 )
   case 1/2 I_1_send+fr
     by contradiction
   case 2/2 B_2_send
+    [substitute]
+    [substitute]
     solve( St_R_1( ?3, ~?7, ?2, ?9, ?4 ) ▶0 #0 )
     solve( !KU( senc(<'1', ?4>, ~?9) ) @ #6 )
       case 1/3 Register_psk+fr+Init_A+I_1_send+irecv+coerce
@@ -237,6 +274,8 @@ solve( !KU( senc(<'2', h(~?2)>, ~?7) ) @ #5 )
     by contradiction
   case 2/3 Register_psk+fr+Init_B+R_1_receive+isend+B_2_send+irecv+coerce
     [substitute]
+    [substitute]
+    [substitute]
     [freshUnique]
     [nodeEq]
     by contradiction
@@ -270,6 +309,8 @@ solve( (φ)  ∥ (ψ) )
       case 1/3 Register_psk+fr+Init_A+I_1_send+irecv+coerce
         by contradiction
       case 2/3 Register_psk+fr+Init_B+R_1_receive+isend+B_2_send+irecv+coerce
+        [substitute]
+        [substitute]
         [substitute]
         [freshUnique]
         [nodeEq]
@@ -309,6 +350,7 @@ info: certify: the plan in Tamarin's proof syntax:
 [decomposeFormula]
 [decomposeFormula]
 solve( Commit( 'I', 'R', <?0, <?1, ?2>> ) @ #0 )
+[substitute]
 solve( St_Alice_1( ?3, ?0, ?1, ?6, ?7, ?8 ) ▶0 #0 )
 solve( !KU( sign(format('0', $?1, $?0, exp('g', ~?8), ?9), ~?7) ) @ #5 )
   case 1/3 Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
@@ -318,6 +360,7 @@ solve( !KU( sign(format('0', $?1, $?0, exp('g', ~?8), ?9), ~?7) ) @ #5 )
   case 3/3 ku_sign
     solve( !KU( ~?7 ) @ #20 )
       case 1/2 Register_key+fr+Corrupt_Ltk+irecv+coerce
+        [substitute]
         [freshUnique]
         [nodeEq]
         by contradiction
@@ -334,6 +377,7 @@ info: certify: the plan in Tamarin's proof syntax:
 [decomposeFormula]
 [decomposeFormula]
 solve( Commit( 'R', 'I', <?0, <?1, ?2>> ) @ #0 )
+[substitute]
 solve( St_Bob_1( ?3, ?1, ?0, ?6, ?7, ?8, ?9 ) ▶0 #0 )
 solve( !KU( sign(format('1', $?0, $?1, exp('g', ~?8), ?9), ~?7) ) @ #5 )
   case 1/3 Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
@@ -343,6 +387,7 @@ solve( !KU( sign(format('1', $?0, $?1, exp('g', ~?8), ?9), ~?7) ) @ #5 )
   case 3/3 ku_sign
     solve( !KU( ~?7 ) @ #23 )
       case 1/2 Register_key+fr+Corrupt_Ltk+irecv+coerce
+        [substitute]
         [freshUnique]
         [nodeEq]
         by contradiction
@@ -372,16 +417,46 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
         by contradiction
       case 2/3 Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
         [substitute]
+        [substitute]
+        [substitute]
+        [substitute]
+        [substitute]
+        [substitute]
+        [freshUnique]
+        [substituteSlot]
+        [substituteSlot]
         [variants]
+        [variants]
+        [substitute]
         solve( !KU( exp('g', mult(~?8, ~?20)) ) @ #3 )
           case 1/9 Register_key+fr+Alice_init+Alice_send+irecv+coerce
             by contradiction
           case 2/9 d_exp_0+Register_key+fr+Alice_init+Alice_send+irecv+coerce
             [substitute]
+            [substitute]
             [solveFor]
             [substitute]
             [splitEq]
             [substitute]
+            [freshUnique]
+            [nodeEq]
+            [substitute]
+            [substitute]
+            [substitute]
+            [substitute]
+            [substitute]
+            [freshUnique]
+            [freshUnique]
+            [freshUnique]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [kdBeforeKu]
             solve( !KU( ~?20 ) @ #50 )
               case 1/2 Register_key+fr+Corrupt_Ltk+irecv+coerce
                 by contradiction
@@ -391,11 +466,59 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
             by contradiction
           case 4/9 d_exp_0+Register_key+fr+Bob_init+Bob_recvAndSend+isend+kd_ex4+kd_extract+Alice_init+Alice_send+Alice_recvAndSend+irecv+coerce
             [substitute]
+            [substitute]
+            [substitute]
             [solveFor]
             [substitute]
             [splitEq]
             [splitEq]
             [substitute]
+            [freshUnique]
+            [nodeEq]
+            [substitute]
+            [substitute]
+            [substitute]
+            [substitute]
+            [substitute]
+            [freshUnique]
+            [freshUnique]
+            [freshUnique]
+            [edgeUnique]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [splitAtoms]
+            [substitute]
+            [freshUnique]
+            [consumerCollide]
+            [nodeEq]
+            [substitute]
+            [substitute]
+            [substitute]
+            [freshUnique]
+            [freshUnique]
+            [freshUnique]
+            [edgeUnique]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [kuUnique]
+            [substituteSlot]
+            [kuUnique]
+            [substituteSlot]
             solve( !KU( ~?8 ) @ #70 )
               case 1/2 Register_key+fr+Corrupt_Ltk+irecv+coerce
                 by contradiction
@@ -405,23 +528,52 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
             by contradiction
           case 6/9 d_exp_0+kd_ex5+kd_extract+Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
             [substitute]
+            [substitute]
             [solveFor]
             by contradiction
           case 7/9 kd_ex5+kd_extract+Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
             by contradiction
           case 8/9 d_exp_0+kd_ex5+kd_extract+Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
             [substitute]
+            [substitute]
             [solveFor]
             [substitute]
             [splitEq]
             [splitEq]
             [substitute]
+            [freshUnique]
+            [nodeEq]
+            [substitute]
+            [substitute]
+            [substitute]
+            [substitute]
+            [substitute]
+            [substitute]
+            [freshUnique]
+            [freshUnique]
+            [freshUnique]
+            [edgeUnique]
+            [edgeUnique]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [kuUnique]
+            [substituteSlot]
             solve( !KU( ~?8 ) @ #55 )
               case 1/2 Register_key+fr+Corrupt_Ltk+irecv+coerce
                 by contradiction
               case 2/2 gen_fresh+fr
                 by contradiction
           case 9/9 ku_exp
+            [substitute]
+            [substitute]
             [kuImplicit]
             solve( !KU( ~?20 ) @ #40 )
               case 1/2 Register_key+fr+Corrupt_Ltk+irecv+coerce
@@ -431,6 +583,7 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
       case 3/3 ku_sign
         solve( !KU( ~?7 ) @ #22 )
           case 1/2 Register_key+fr+Corrupt_Ltk+irecv+coerce
+            [substitute]
             [freshUnique]
             [nodeEq]
             by contradiction
@@ -442,23 +595,81 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
     solve( !KU( sign(format('1', $?0, $?1, exp('g', ~?8), ?9), ~?7) ) @ #7 )
       case 1/3 Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
         [substitute]
+        [substitute]
+        [substitute]
+        [substitute]
+        [substitute]
+        [substitute]
+        [freshUnique]
+        [substituteSlot]
+        [substituteSlot]
         [variants]
-        solve( !KU( sign(format('0', $?17, $?16, exp('g', ~?20), ?21), ~?19) ) @ #28 )
+        [variants]
+        [substitute]
+        solve( !KU( sign(format('0', $?1, $?0, exp('g', ~?20), exp('g', ~?8)), ~?19) ) @ #28 )
           case 1/3 Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
             by contradiction
           case 2/3 Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
+            [substitute]
+            [substitute]
+            [substitute]
+            [substitute]
+            [substitute]
             [freshUnique]
+            [substituteSlot]
+            [substituteSlot]
             [kuUnique]
+            [substituteSlot]
+            [splitAtoms]
+            [substitute]
+            [freshUnique]
+            [nodeEq]
+            [substitute]
+            [substitute]
+            [substitute]
+            [freshUnique]
+            [freshUnique]
+            [freshUnique]
+            [edgeUnique]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
+            [substituteSlot]
             solve( !KU( exp('g', mult(~?8, ~?20)) ) @ #3 )
               case 1/9 Register_key+fr+Alice_init+Alice_send+irecv+coerce
                 by contradiction
               case 2/9 d_exp_0+Register_key+fr+Alice_init+Alice_send+irecv+coerce
+                [substitute]
                 [substitute]
                 [solveFor]
                 [substitute]
                 [splitEq]
                 [splitEq]
                 [substitute]
+                [freshUnique]
+                [nodeEq]
+                [substitute]
+                [substitute]
+                [substitute]
+                [substitute]
+                [substitute]
+                [freshUnique]
+                [freshUnique]
+                [freshUnique]
+                [substituteSlot]
+                [substituteSlot]
+                [substituteSlot]
+                [substituteSlot]
+                [substituteSlot]
+                [substituteSlot]
+                [substituteSlot]
+                [substituteSlot]
+                [kdBeforeKu]
                 solve( !KU( ~?8 ) @ #71 )
                   case 1/2 Register_key+fr+Corrupt_Ltk+irecv+coerce
                     by contradiction
@@ -468,10 +679,60 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
                 by contradiction
               case 4/9 d_exp_0+Register_key+fr+Bob_init+Bob_recvAndSend+isend+kd_ex4+kd_extract+Alice_init+Alice_send+Alice_recvAndSend+irecv+coerce
                 [substitute]
+                [substitute]
+                [substitute]
                 [solveFor]
                 [substitute]
                 [splitEq]
                 [substitute]
+                [freshUnique]
+                [nodeEq]
+                [substitute]
+                [substitute]
+                [substitute]
+                [substitute]
+                [substitute]
+                [freshUnique]
+                [freshUnique]
+                [freshUnique]
+                [edgeUnique]
+                [substituteSlot]
+                [substituteSlot]
+                [substituteSlot]
+                [substituteSlot]
+                [substituteSlot]
+                [substituteSlot]
+                [substituteSlot]
+                [splitAtoms]
+                [substitute]
+                [freshUnique]
+                [consumerCollide]
+                [nodeEq]
+                [substitute]
+                [substitute]
+                [substitute]
+                [freshUnique]
+                [freshUnique]
+                [freshUnique]
+                [edgeUnique]
+                [edgeUnique]
+                [substituteSlot]
+                [substituteSlot]
+                [substituteSlot]
+                [substituteSlot]
+                [substituteSlot]
+                [substituteSlot]
+                [substituteSlot]
+                [substituteSlot]
+                [substituteSlot]
+                [substituteSlot]
+                [substituteSlot]
+                [substituteSlot]
+                [substituteSlot]
+                [kuUnique]
+                [substituteSlot]
+                [kuUnique]
+                [substituteSlot]
                 solve( !KU( ~?20 ) @ #91 )
                   case 1/2 Register_key+fr+Corrupt_Ltk+irecv+coerce
                     by contradiction
@@ -481,22 +742,51 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
                 by contradiction
               case 6/9 d_exp_0+kd_ex5+kd_extract+Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
                 [substitute]
+                [substitute]
                 [solveFor]
                 by contradiction
               case 7/9 kd_ex5+kd_extract+Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
                 by contradiction
               case 8/9 d_exp_0+kd_ex5+kd_extract+Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
                 [substitute]
+                [substitute]
                 [solveFor]
                 [substitute]
                 [splitEq]
                 [substitute]
+                [freshUnique]
+                [nodeEq]
+                [substitute]
+                [substitute]
+                [substitute]
+                [substitute]
+                [substitute]
+                [substitute]
+                [freshUnique]
+                [freshUnique]
+                [freshUnique]
+                [edgeUnique]
+                [edgeUnique]
+                [substituteSlot]
+                [substituteSlot]
+                [substituteSlot]
+                [substituteSlot]
+                [substituteSlot]
+                [substituteSlot]
+                [substituteSlot]
+                [substituteSlot]
+                [substituteSlot]
+                [substituteSlot]
+                [kuUnique]
+                [substituteSlot]
                 solve( !KU( ~?20 ) @ #76 )
                   case 1/2 Register_key+fr+Corrupt_Ltk+irecv+coerce
                     by contradiction
                   case 2/2 gen_fresh+fr
                     by contradiction
               case 9/9 ku_exp
+                [substitute]
+                [substitute]
                 [kuImplicit]
                 solve( !KU( ~?20 ) @ #61 )
                   case 1/2 Register_key+fr+Corrupt_Ltk+irecv+coerce
@@ -506,6 +796,7 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
           case 3/3 ku_sign
             solve( !KU( ~?19 ) @ #43 )
               case 1/2 Register_key+fr+Corrupt_Ltk+irecv+coerce
+                [substitute]
                 [freshUnique]
                 [nodeEq]
                 by contradiction
@@ -516,6 +807,7 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
       case 3/3 ku_sign
         solve( !KU( ~?7 ) @ #25 )
           case 1/2 Register_key+fr+Corrupt_Ltk+irecv+coerce
+            [substitute]
             [freshUnique]
             [nodeEq]
             by contradiction

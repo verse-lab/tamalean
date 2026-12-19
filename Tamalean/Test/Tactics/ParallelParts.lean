@@ -408,9 +408,9 @@ abbrev backBefore : TraceFormula protocolSig :=
 -- by induction, the second step case is false: its search reports an attack, after the first is
 -- proved
 /--
-info: certify: plan of 23 nodes, 5 leaves, all by a reflected closer: syntactic ×5, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 13 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: instantiate 4, openExistsFormula 4, solvePremise 4, decomposeFormula 2, solveAction 2, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: instantiate 6, openExistsFormula 4, solvePremise 4, decomposeFormula 2, solveAction 2, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 ---
 error: certify by_induction: step case 2 of 2:
 certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
@@ -426,9 +426,9 @@ example : ModuloTheory.Holds registry.textbook (.and startsA backBefore) := by
   certify by_induction
 
 /--
-info: certify: plan of 23 nodes, 5 leaves, all by a reflected closer: syntactic ×5, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 13 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: instantiate 4, openExistsFormula 4, solvePremise 4, decomposeFormula 2, solveAction 2, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: instantiate 6, openExistsFormula 4, solvePremise 4, decomposeFormula 2, solveAction 2, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 ---
 error: certify by_induction: step case 2 of 2:
 certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma

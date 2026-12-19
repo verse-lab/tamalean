@@ -27,14 +27,15 @@ formulas would have the search instantiate and split them again.
 **Compiled code checks the proofs** (`set_option tamalean.check "native"`, for the whole file, as
 in `Sources.lean`).  The kernel's check of `forward_secrecy`'s plan alone takes about an hour and
 8 GB on a laptop, too long for CI.  So compiled code checks every plan here, and the trace of
-`first_message_exec`: the search is the one the kernel mode runs, its plan is not settled, and the
-proof is the same soundness theorem, applied to the checker's result that compiled code computes.
+`first_message_exec`: the search is the one the kernel mode runs, its plan is settled by its read
+trace and checked in pieces with their frames (`tamalean.settle "slice"`), and the proof is the
+same soundness theorem, applied to the checker's result that compiled code computes.
 Each theorem rests on Lean's compiler besides the kernel, through the axiom `native_decide` adds
 for each check, which `#print axioms` lists.  That is why the example is under
 `Tamalean/Examples/Native/`, the folder of every proof that rests on the compiler, whose
 declarations alone the axiom gate lets depend on such axioms (`scripts/guards/AxiomGate.lean`).
-`forward_secrecy`'s plan has about 25,000 nodes, which compiled code takes in as some 2,000
-definitions of bounded depth (`cutDeep`).
+`forward_secrecy`'s plan has about 25,000 nodes as found and about 6,900 settled, in 40 pieces,
+which compiled code takes in as some 500 definitions of bounded depth (`cutDeepAll`).
 
 Tamarin proves the three security lemmas in 89, 108 and 670 steps; `certify`'s plans of
 `auth_resp` and `auth_init`, settled as the kernel mode settles them, have 576 and 528 nodes.  A

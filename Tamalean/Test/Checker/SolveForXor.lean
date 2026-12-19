@@ -153,7 +153,10 @@ KU(~?0): 1 case
 premise goals. -/
 example : DefaultGraphSourcesUnderCriteria.sources (registry := Signed.registry) =
     SourceEntry.graphSources Signed.registry_sourceTable ++
-      SourceEntry.graphSourcesWithPremises Signed.registry_premiseTable := rfl
+      SourceEntry.graphSourcesWithPremises Signed.registry_premiseTable := by
+  rw [← SourceEntry.graphSourcesD_map_eq Signed.registry_sourceTable_data_eq,
+    ← SourceEntry.graphSourcesD_true_eq Signed.registry_premiseTable_data_eq]
+  rfl
 
 /-- A carrier over multiset union records no group: a union has neither inverses nor a unit. -/
 example : Bags.registry.theory.groups.length = 0 := by decide +kernel

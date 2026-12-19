@@ -16,9 +16,10 @@ checker's result that compiled code computes, so each theorem also depends on th
 this folder, and no others, depend on such axioms (`scripts/guards/AxiomGate.lean`), and CI
 rejects the option elsewhere.
 
-This file exercises the option on MinimalPSK: a plan `certify` finds, the closing plan of a step
-tactic, and the trace of an exists-trace lemma.  It is in the library `Tamalean.Examples.Native`,
-which `lake build` builds, so every pull request does.  The folder's other proofs are the WireGuard
+This file exercises the option on MinimalPSK: a plan `certify` finds, settled by its read trace
+and checked in pieces with their frames (`tamalean.settle "slice"`, the default) or as found
+(`"off"`), the closing plan of a step tactic, and the trace of an exists-trace lemma.  It is in
+the library `Tamalean.Examples.Native`, which `lake build` builds, so every pull request does.  The folder's other proofs are the WireGuard
 example's (`WireGuard/`), all of which compiled code checks: a library of its own,
 `Tamalean.Examples.Native.WireGuard`, which only the nightly build builds.
 -/
@@ -36,6 +37,13 @@ open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty)
 set_option tamalean.check "native" in
 /-- Full nonce secrecy, the plan `certify` finds checked by compiled code. -/
 theorem nonceSecrecy : nonceSecrecyProperty := by
+  unfold nonceSecrecyProperty
+  certify
+
+set_option tamalean.check "native" in
+set_option tamalean.settle "off" in
+/-- Full nonce secrecy, the plan `certify` finds checked whole and as found by compiled code. -/
+theorem nonceSecrecy_asFound : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
   certify
 

@@ -48,7 +48,7 @@ set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 12 nodes, 3 leaves, all by a reflected closer: timeGuardClash ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1, splitNotBefore 1, substitute 1, substituteSlot 1; 1 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 theorem loop_start : Lemmas.Loop_Start := by
@@ -59,9 +59,9 @@ def loopStart : ReusableLemma registry := ReusableLemma.ofTextbook
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 51 nodes, 12 leaves, all by a reflected closer: syntactic ×6, cyclicOrder ×4, orderClash ×2, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 56 nodes, 12 leaves, all by a reflected closer: syntactic ×6, cyclicOrder ×4, orderClash ×2, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: instantiate 7, solvePremise 6, freshUnique 5, injectiveEdge 4, solveAction 4, substituteSlot 3, edgeUnique 2, nodeEq 2, openExistsFormula 2, splitNotBefore 2, substitute 2; 1 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: substitute 13, substituteSlot 13, instantiate 10, solvePremise 6, edgeUnique 5, freshUnique 5, injectiveEdge 4, solveAction 4, kuUnique 3, nodeEq 2, openExistsFormula 2, splitNotBefore 2; 11 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 theorem loop_success_ord : Lemmas.Loop_Success_ord := by
@@ -72,9 +72,9 @@ def loopSuccessOrd : ReusableLemma registry := ReusableLemma.ofTextbook
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 15 nodes, 3 leaves, all by a reflected closer: openContra ×1, syntactic ×2, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 12 nodes, 3 leaves, all by a reflected closer: openContra ×1, syntactic ×2, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: instantiate 3, openExistsFormula 3, solveAction 2, decomposeFormula 1, solvePremise 1, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: instantiate 4, openExistsFormula 4, solveAction 2, substituteSlot 2, chainUnique 1, decomposeFormula 1, solvePremise 1, splitNotBefore 1, substitute 1; 1 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 theorem loop_charn : Lemmas.Loop_charn := by
@@ -82,11 +82,11 @@ theorem loop_charn : Lemmas.Loop_charn := by
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: the kernel checks the plan of 332 nodes in 2 pieces: 170 nodes in the goal's declaration, [163] in auxiliary theorems
+info: certify: the kernel checks the plan of 234 nodes in 2 pieces of [120, 115] nodes
 ---
-info: certify: plan of 332 nodes, 125 leaves, all by a reflected closer: openContra ×22, syntactic ×37, orderClash ×38, cyclicOrder ×28, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 234 nodes, 81 leaves, all by a reflected closer: openContra ×14, syntactic ×25, orderClash ×22, cyclicOrder ×20, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: instantiate 31, openExistsFormula 31, solvePremise 24, decomposeFormula 22, injectiveEdge 22, splitNotBefore 18, substitute 18, nodeEq 16, substituteSlot 8, chainUnique 6, freshUnique 6, solveAction 5; 18 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: substituteSlot 65, openExistsFormula 37, substitute 34, instantiate 33, solvePremise 24, decomposeFormula 22, injectiveEdge 22, splitNotBefore 18, nodeEq 16, chainUnique 15, edgeUnique 12, freshUnique 12, kuUnique 12, solveAction 5; 34 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 theorem helper_loop_and_success : Lemmas.Helper_Loop_and_success := by
@@ -97,9 +97,9 @@ def helperLoop : ReusableLemma registry := ReusableLemma.ofTextbook
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 31 nodes, 8 leaves, all by a reflected closer: cyclicOrder ×3, syntactic ×3, openContra ×1, orderClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 33 nodes, 8 leaves, all by a reflected closer: cyclicOrder ×3, syntactic ×3, openContra ×1, orderClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: instantiate 4, solveAction 4, freshUnique 2, injectiveEdge 2, nodeEq 2, openExistsFormula 2, solvePremise 2, decomposeFormula 1, openExistsAction 1, splitNotBefore 1, substitute 1, substituteSlot 1; 1 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: substituteSlot 8, substitute 5, instantiate 4, solveAction 4, nodeEq 3, edgeUnique 2, freshUnique 2, injectiveEdge 2, kuUnique 2, openExistsFormula 2, solvePremise 2, decomposeFormula 1, openExistsAction 1, splitNotBefore 1; 3 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 theorem loop_and_success : Lemmas.Loop_and_success := by
@@ -107,9 +107,9 @@ theorem loop_and_success : Lemmas.Loop_and_success := by
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 60 nodes, 14 leaves, all by a reflected closer: openContra ×6, occursClash ×1, syntactic ×7, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 61 nodes, 14 leaves, all by a reflected closer: openContra ×6, occursClash ×1, syntactic ×7, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: instantiate 8, solvePremise 8, openExistsFormula 6, solveAction 6, decomposeFormula 4, splitNotBefore 4, substitute 4, substituteSlot 4, openExistsAction 2; 4 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: instantiate 16, openExistsFormula 10, solvePremise 8, substitute 8, substituteSlot 8, solveAction 6, chainUnique 4, decomposeFormula 4, openExistsAction 4, splitNotBefore 4; 8 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 theorem helper_success_charn : Lemmas.Helper_Success_charn := by
@@ -121,9 +121,9 @@ def helperSuccess : ReusableLemma registry := ReusableLemma.ofTextbook
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 15 nodes, 4 leaves, all by a reflected closer: syntactic ×4, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 13 nodes, 4 leaves, all by a reflected closer: syntactic ×4, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solvePremise 3, instantiate 2, solveAction 2, substitute 2, openExistsAction 1, openExistsFormula 1; 2 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: solvePremise 3, substitute 3, instantiate 2, solveAction 2, openExistsAction 1, openExistsFormula 1; 3 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 theorem success_charn : Lemmas.Success_charn := by

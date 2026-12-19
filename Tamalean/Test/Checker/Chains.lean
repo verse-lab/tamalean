@@ -919,7 +919,7 @@ set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 19 nodes, 10 leaves, all by a reflected closer: freshTwiceClash ×2, syntactic ×6, cyclicOrder ×1, sortConflict ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 3, chainStep 2, solvePremise 2, kdBeforeKu 1, openExistsAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: solveAction 3, chainStep 2, solvePremise 2, kdBeforeKu 1, openExistsAction 1, substitute 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **Without the table** the attacker's `KU(~s)` has no source, so the search solves it by the
@@ -1105,7 +1105,7 @@ set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 21 nodes, 5 leaves, all by a reflected closer: freshTwiceClash ×4, openContra ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: substitute 5, solveAction 4, freshUnique 2, nodeEq 2, decomposeFormula 1, openExistsAction 1, solvePremise 1; 4 substitute steps right after a source case or table entry; 14 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: substitute 7, solveAction 4, substituteSlot 4, freshUnique 3, nodeEq 2, decomposeFormula 1, openExistsAction 1, solvePremise 1; 5 substitute steps right after a source case or table entry; 21 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **`certify` proves `secret`**, with the model's source table: the entries of a fresh name and
@@ -1123,7 +1123,7 @@ set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 59 nodes, 29 leaves, all by a reflected closer: syntactic ×22, freshTwiceClash ×4, openContra ×1, sortConflict ×2, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: chainStep 8, solvePremise 7, substitute 5, solveAction 4, freshUnique 2, nodeEq 2, decomposeFormula 1, openExistsAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: substitute 11, chainStep 8, solvePremise 7, solveAction 4, freshUnique 2, nodeEq 2, substituteSlot 2, decomposeFormula 1, openExistsAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **Without the table**, by the rules and by chains, with a second chain for the attacker's
@@ -1446,6 +1446,14 @@ private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
     return acc
   go thm {}
 
+open Lean in
+/-- A soundness theorem of the plan checker, with its forms for a plan checked in pieces with a
+frame (`tamalean.settle "slice"`, `checkFramedPiece_sound…`): a proof names one or the other. -/
+private meta def withFramed (c : Name) : List Name :=
+  let f := (c.toString.replace "checkLeafPlanPiece_sound" "checkFramedPiece_sound").replace
+    "checkLeafPlan_sound" "checkFramedPiece_sound"
+  [c, f.toName, (f ++ "On").toName]
+
 -- The two proofs of `secret` by `certify` go through the soundness of the checker over
 -- non-redundant traces, with the model's graph sources; the two by `check` without the
 -- table, an empty list of graph sources, through the one without graph sources; and the proof of
@@ -1453,17 +1461,17 @@ private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
 run_meta do
   for thm in [``ChainWrapped.secret_certified, ``ChainAenc.secret_certified] do
     let consts ← proofConstants thm
-    unless consts.contains ``checkLeafPlan_sound_graph do
+    unless (withFramed ``checkLeafPlan_sound_graph).any consts.contains do
       throwError "the proof of {thm} does not mention checkLeafPlan_sound_graph"
   for thm in [``ChainWrapped.secret, ``ChainAenc.secret] do
     let consts ← proofConstants thm
-    unless consts.contains ``checkLeafPlan_sound do
+    unless (withFramed ``checkLeafPlan_sound).any consts.contains do
       throwError "the proof of {thm} does not mention checkLeafPlan_sound"
   let consts ← proofConstants ``ChainOrigin.got_origin
-  unless consts.contains ``checkLeafPlan_sound_all do
+  unless (withFramed ``checkLeafPlan_sound_all).any consts.contains do
     throwError "the proof of got_origin does not mention checkLeafPlan_sound_all"
   for c in [``checkLeafPlan_sound, ``ModuloTheory.holds_iff_holdsNonRedundant] do
-    if consts.contains c then
+    if (withFramed c).any consts.contains then
       throwError "the proof of got_origin mentions {c}"
 
 -- Lean's axioms only.

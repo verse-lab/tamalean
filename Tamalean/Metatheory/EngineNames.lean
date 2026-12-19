@@ -19,6 +19,7 @@ public import Tamalean.Engine.Proof.Checker.RefutationChecker
 public import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
 public import Tamalean.Metatheory.Proof.Checker.RedundancyCheckerSound
 public import Tamalean.Metatheory.Proof.Checker.LeafPlanCheckerSound
+public import Tamalean.Metatheory.Proof.Checker.FramedSound
 public import Tamalean.Metatheory.Proof.Checker.LemmaReuseSound
 public import Tamalean.Metatheory.Proof.Checker.RedundancyBuiltin
 public import Tamalean.Metatheory.Proof.Checker.RedundancyCommutativeSound
@@ -27,6 +28,7 @@ public import Tamalean.Metatheory.Proof.Checker.RedundancyDeductionOrder
 public import Tamalean.Metatheory.Proof.Checker.RedundancyUnion
 public import Tamalean.Metatheory.Proof.Sources.SourceCasesSound
 public import Tamalean.Metatheory.Proof.Sources.RestrictedSources
+public import Tamalean.Metatheory.Proof.Sources.CaseDataSound
 public import Tamalean.Metatheory.Search.SolvedFormSound
 public import Tamalean.Metatheory.Proof.Leaves.Lemmas
 public import Tamalean.Metatheory.Textbook.DestructorConstructions.Instance
@@ -38,6 +40,13 @@ import all Tamalean.Engine.Frontend.CertifyTheory
 import all Tamalean.Engine.Frontend.DSL
 import all Tamalean.Engine.Frontend.TamarinFile
 import all Tamalean.Engine.Frontend.TamarinFrontend
+import all Tamalean.Engine.Tactics.KernelForm
+import all Tamalean.Engine.Tactics.KernelFormUsing
+import all Tamalean.Engine.Tactics.KernelFormMore
+import all Tamalean.Engine.Tactics.KernelRegistry
+public import Tamalean.Engine.Tactics.FramedCheck
+import all Tamalean.Engine.Tactics.FramedCheck
+import all Tamalean.Engine.Search.SliceSettle
 import all Tamalean.Engine.Tactics.LeafAutomation
 import all Tamalean.Engine.Tactics.ModelBridge
 import all Tamalean.Engine.Tactics.RefutationInteractive
@@ -66,6 +75,7 @@ meta import Tamalean.Engine.Proof.Checker.RefutationChecker
 meta import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
 meta import Tamalean.Metatheory.Proof.Checker.RedundancyCheckerSound
 meta import Tamalean.Metatheory.Proof.Checker.LeafPlanCheckerSound
+meta import Tamalean.Metatheory.Proof.Checker.FramedSound
 meta import Tamalean.Metatheory.Proof.Checker.LemmaReuseSound
 meta import Tamalean.Metatheory.Proof.Checker.RedundancyBuiltin
 meta import Tamalean.Metatheory.Proof.Checker.RedundancyCommutativeSound

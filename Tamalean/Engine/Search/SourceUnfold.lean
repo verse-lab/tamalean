@@ -943,6 +943,16 @@ kernel would otherwise compute in every declaration that reads them (`graphSourc
   if table.all (·.seeds.isEmpty) then none
   else table.mapM fun e => e.cases.mapM (Checker.encodeCtx registry)
 
+/-- **Data of cases, encoded** (`Checker.CaseData`: what each case adds, what the check at a use
+asks, the two ceilings), for each list of them, or `none` if one does not encode.  What
+`source_case_data` writes out as literals. -/
+@[expose] def encodeCaseData (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (datas : List (List (Checker.CaseData Sig))) :
+    Option (List (List (List Checker.ConstraintD × List Checker.ConstraintD × Nat × Nat))) :=
+  datas.mapM fun ds => ds.mapM fun d => do
+    pure (← Checker.encodeCtx registry d.kept, ← Checker.encodeCtx registry d.asked,
+      d.termCeil, d.slotCeil)
+
 /-- **A model's table for the elaborator** (`unfoldTable`, encoded), or why there is none. -/
 @[expose] def unfoldTableData (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (fuel : Nat := 0)

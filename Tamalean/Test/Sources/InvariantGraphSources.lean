@@ -147,13 +147,18 @@ model being outside the completeness scope by its carrier, the table of its prem
 (`LAK06.registry_premiseTable`), with their certificate over the traces the criteria keep. -/
 example : DefaultGraphSourcesUnderCriteria.sources (registry := registry) =
     SourceEntry.graphSources registry_sourceTable ++
-      SourceEntry.graphSourcesWithPremises registry_premiseTable := rfl
+      SourceEntry.graphSourcesWithPremises registry_premiseTable := by
+  rw [← SourceEntry.graphSourcesD_map_eq registry_sourceTable_data_eq,
+    ← SourceEntry.graphSourcesD_true_eq registry_premiseTable_data_eq]
+  rfl
 
 example : CertifiedGraphSourcesOn registry
     (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant
     (SourceEntry.graphSources registry_sourceTable ++
-      SourceEntry.graphSourcesWithPremises registry_premiseTable) :=
-  inferInstance
+      SourceEntry.graphSourcesWithPremises registry_premiseTable) := by
+  rw [← SourceEntry.graphSourcesD_map_eq registry_sourceTable_data_eq,
+    ← SourceEntry.graphSourcesD_true_eq registry_premiseTable_data_eq]
+  exact inferInstance
 
 -- The table has the entries of `KU(h(?0))` and of a fresh name, both in the scope.
 #guard registry_sourceTable.length == 2 && registry_sourceTable.all SourceEntry.inScopeB

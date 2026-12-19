@@ -785,6 +785,14 @@ private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
     return acc
   go thm {}
 
+open Lean in
+/-- A soundness theorem of the plan checker, with its forms for a plan checked in pieces with a
+frame (`tamalean.settle "slice"`, `checkFramedPiece_sound…`): a proof names one or the other. -/
+private meta def withFramed (c : Name) : List Name :=
+  let f := (c.toString.replace "checkLeafPlanPiece_sound" "checkFramedPiece_sound").replace
+    "checkLeafPlan_sound" "checkFramedPiece_sound"
+  [c, f.toName, (f ++ "On").toName]
+
 open Lean Meta in
 /-- Fail unless the proof of `thm` mentions `c` exactly when `expected`. -/
 private meta def expectMention (thm c : Name) (expected : Bool) : MetaM Unit := do
@@ -798,7 +806,7 @@ open Lean Meta in
 `expected`. -/
 private meta def expectSound (thm c : Name) (expected : Bool) : MetaM Unit := do
   let consts ← proofConstants thm
-  let found := consts.contains c || consts.contains (c.appendAfter "_graph")
+  let found := (withFramed c ++ withFramed (c.appendAfter "_graph")).any consts.contains
   unless found == expected do
     throwError "the proof of {thm} {if found then "mentions" else "does not mention"} {c}"
 

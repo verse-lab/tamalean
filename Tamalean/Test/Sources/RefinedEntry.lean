@@ -220,19 +220,27 @@ example : Dh.registry_refinedTable.map (·.scopeB registry.theory) =
 /-- The sources the line registers for the traces the criteria keep: the refined table, then the
 table of the model's premise goals, with their certificate over those traces. -/
 example : DefaultGraphSourcesUnderCriteria.sources (registry := registry) =
-    SourceEntry.graphSourcesWith Dh.registry_refinedTable Dh.registry_refinedTable_cases ++
-      SourceEntry.graphSourcesWithPremises Dh.registry_premiseTable := rfl
+    SourceEntry.graphSourcesD false Dh.registry_refinedTable Dh.registry_refinedTable_cases
+        Dh.registry_refinedTable_data Dh.registry_refinedTable_data_eq ++
+      SourceEntry.graphSourcesD true Dh.registry_premiseTable
+        (List.map SourceEntry.cases Dh.registry_premiseTable)
+        Dh.registry_premiseTable_data Dh.registry_premiseTable_data_eq := rfl
 
 /-- The cases the line writes out are the entries' own (`registry_refinedTable_cases_eq`, which the
 kernel checks once), so the sources it registers are the refined table's graph sources. -/
 theorem registeredSources : DefaultGraphSourcesUnderCriteria.sources (registry := registry) =
     SourceEntry.graphSources Dh.registry_refinedTable ++
       SourceEntry.graphSourcesWithPremises Dh.registry_premiseTable := by
-  rw [← SourceEntry.graphSourcesWith_eq Dh.registry_refinedTable_cases_eq]
+  rw [← SourceEntry.graphSourcesWith_eq Dh.registry_refinedTable_cases_eq,
+    ← SourceEntry.graphSourcesD_false_eq Dh.registry_refinedTable_data_eq,
+    ← SourceEntry.graphSourcesD_true_eq Dh.registry_premiseTable_data_eq]
   rfl
 
 example : CertifiedGraphSourcesOn registry criteria.NonRedundant
-    (SourceEntry.graphSourcesWith Dh.registry_refinedTable Dh.registry_refinedTable_cases ++
-      SourceEntry.graphSourcesWithPremises Dh.registry_premiseTable) := inferInstance
+    (SourceEntry.graphSourcesD false Dh.registry_refinedTable Dh.registry_refinedTable_cases
+        Dh.registry_refinedTable_data Dh.registry_refinedTable_data_eq ++
+      SourceEntry.graphSourcesD true Dh.registry_premiseTable
+        (List.map SourceEntry.cases Dh.registry_premiseTable)
+        Dh.registry_premiseTable_data Dh.registry_premiseTable_data_eq) := inferInstance
 
 end Tamalean.Test.Sources.RefinedEntry

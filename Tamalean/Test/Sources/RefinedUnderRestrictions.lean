@@ -75,14 +75,20 @@ example : DefaultGraphSourcesUnderRestrictions.restrictions (registry := registr
 
 /-- Its sources are the refined table, then the frontend's table of premise goals. -/
 example : DefaultGraphSourcesUnderRestrictions.sources (registry := registry) =
-    SourceEntry.graphSourcesWith registry_refinedTable registry_refinedTable_cases ++
-      SourceEntry.graphSourcesWithPremises registry_premiseTable := rfl
+    SourceEntry.graphSourcesD false registry_refinedTable registry_refinedTable_cases
+        registry_refinedTable_data registry_refinedTable_data_eq ++
+      SourceEntry.graphSourcesD true registry_premiseTable
+        (List.map SourceEntry.cases registry_premiseTable)
+        registry_premiseTable_data registry_premiseTable_data_eq := rfl
 
 /-- Their certificate is over the traces the criteria keep on which the restrictions hold. -/
 example : CertifiedGraphSourcesOn registry
     (criteria.NonRedundantUnder registry_refinedTable.restrictions)
-    (SourceEntry.graphSourcesWith registry_refinedTable registry_refinedTable_cases ++
-      SourceEntry.graphSourcesWithPremises registry_premiseTable) := inferInstance
+    (SourceEntry.graphSourcesD false registry_refinedTable registry_refinedTable_cases
+        registry_refinedTable_data registry_refinedTable_data_eq ++
+      SourceEntry.graphSourcesD true registry_premiseTable
+        (List.map SourceEntry.cases registry_premiseTable)
+        registry_premiseTable_data registry_premiseTable_data_eq) := inferInstance
 
 -- It is not registered as the model's sources for its criteria: those are the model's table.
 #guard (DefaultGraphSourcesUnderCriteria.sources (registry := registry)).length ==
@@ -136,11 +142,11 @@ theorem revealed_none :
 set_option Elab.async false in
 set_option tamalean.certifyStats true in
 /--
-info: certify: the kernel checks the plan of 485 nodes in 3 pieces: 186 nodes in the goal's declaration, [191, 110] in auxiliary theorems
+info: certify: the kernel checks the plan of 320 nodes in 2 pieces of [185, 136] nodes
 ---
-info: certify: plan of 485 nodes, 242 leaves, all by a reflected closer: clashEquation ×8, syntactic ×41, freshTwiceClash ×172, openContra ×21, 9 eager splits, 0 merges, checked over non-redundant traces, with the sources under the restrictions of the trace
+info: certify: plan of 320 nodes, 142 leaves, all by a reflected closer: clashEquation ×6, syntactic ×24, freshTwiceClash ×98, openContra ×14, 6 eager splits, 0 merges, checked over non-redundant traces, with the sources under the restrictions of the trace
 ---
-info: certify: census: substitute 87, freshUnique 47, nodeEq 47, solveAction 43, kuImplicit 9, decomposeFormula 3, openExistsMsg 3, chainUnique 1, openExistsAction 1, openExistsFormula 1, solvePremise 1; 70 substitute steps right after a source case or table entry; 414 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: substitute 259, substituteSlot 206, freshUnique 109, nodeEq 70, solveAction 43, kuUnique 15, edgeUnique 14, kdBeforeKu 9, kuImplicit 9, decomposeFormula 3, openExistsMsg 3, chainUnique 1, openExistsAction 1, openExistsFormula 1, solvePremise 1; 135 substitute steps right after a source case or table entry; 872 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 theorem nonce_secrecy : Lemmas.nonce_secrecy := by

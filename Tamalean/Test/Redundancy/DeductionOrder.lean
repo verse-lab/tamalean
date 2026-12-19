@@ -226,7 +226,7 @@ set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 47 nodes, 35 leaves, all by a reflected closer: atomDistinctClash ×1, variantSortClash ×1, forbidden pattern 3 ×1, forbidden pattern 1 ×12, forbidden pattern 2 ×6, cyclicOrder ×2, sortedClash ×6, freshTwiceClash ×2, sortConflict ×1, irreducibleHead ×1, forbidden pattern 0 ×2, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: chainStep 4, solveAction 3, kdBeforeKu 2, solvePremise 2, openExistsAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: chainStep 4, solveAction 3, kdBeforeKu 2, solvePremise 2, substitute 2, openExistsAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **The secrecy of a name the attacker sees only under `'g'^·`**, with protocols that echo

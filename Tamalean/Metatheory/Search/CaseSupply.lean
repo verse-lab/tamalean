@@ -1,5 +1,6 @@
 module
 
+import Tamalean.Metatheory.Proof.Sources.CaseSupplySound
 import Tamalean.Engine.Search.Reachable
 import Tamalean.Metatheory.Proof.Checker.SubstituteSound
 import Tamalean.Metatheory.Proof.Checker.SubstituteSlotSound
@@ -631,50 +632,60 @@ theorem checkReductionFromR_bounds (registry : GRuleRegistry Sig) [RegistryCarri
       simp only [checkReductionFromR] at h
       exact checkReductionFrom_bounds registry hnext h
 
-/-- The cases a list of graph sources gives at an action are cases of the context. -/
-theorem graphActionCases?_cases (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+/-- The cases a list of graph sources gives at an action are bounded by their supplies, where the
+context's supply bounds the context: each has the supply its source gives it
+(`GraphSource.caseAt_bounds`). -/
+theorem graphActionCases?_bounded (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry]
     {S : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {s : TimeMetaId}
     {A : GActionPattern Sig} {cases : List (Supply × Ctx Sig)}
+    (hnext : next.Bounds ctx)
     (h : graphActionCases? registry S next ctx s A = some cases) :
-    CasesOf registry.theory next ctx cases := by
+    CasesBounded cases := by
   unfold graphActionCases? at h
   split at h
   · cases h
   split at h
   · obtain ⟨g, -, hcs⟩ := List.exists_of_findSome?_eq_some h
     obtain ⟨u, -, hu⟩ := Option.bind_eq_some_iff.mp hcs
-    unfold GraphSource.casesAt? at hu
+    rw [GraphSource.casesAt?_eq] at hu
     split at hu
     · split at hu
-      · cases hu
+      · rename_i happ
+        cases hu
         intro c hc
         obtain ⟨leaf, -, rfl⟩ := List.mem_map.mp hc
-        exact ⟨_, rfl⟩
+        simp only [GraphSource.appliesAt, Bool.and_eq_true] at happ
+        exact GraphSource.caseAt_bounds hnext happ.1.2 _ leaf
       · cases hu
     · cases hu
   · cases h
 
-/-- The cases a list of graph sources gives at a premise are cases of the context. -/
-theorem graphPremiseCases?_cases (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+/-- The cases a list of graph sources gives at a premise are bounded by their supplies, where the
+context's supply bounds the context: each has the supply its source gives it
+(`GraphSource.caseAt_bounds`). -/
+theorem graphPremiseCases?_bounded (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry]
     {S : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {t : TimeMetaId} {l : Nat}
     {cases : List (Supply × Ctx Sig)}
+    (hnext : next.Bounds ctx)
     (h : graphPremiseCases? registry S next ctx t l = some cases) :
-    CasesOf registry.theory next ctx cases := by
+    CasesBounded cases := by
   unfold graphPremiseCases? at h
   split at h
   · cases h
   split at h
   · obtain ⟨g, -, hcs⟩ := List.exists_of_findSome?_eq_some h
     obtain ⟨u, -, hu⟩ := Option.bind_eq_some_iff.mp hcs
-    unfold GraphSource.casesAt? at hu
+    rw [GraphSource.casesAt?_eq] at hu
     split at hu
     · split at hu
-      · cases hu
+      · rename_i happ
+        cases hu
         intro c hc
         obtain ⟨leaf, -, rfl⟩ := List.mem_map.mp hc
-        exact ⟨_, rfl⟩
+        simp only [GraphSource.appliesAt, Bool.and_eq_true] at happ
+        exact GraphSource.caseAt_bounds hnext happ.1.2 _ leaf
       · cases hu
     · cases hu
   · cases h
@@ -698,7 +709,7 @@ theorem checkReductionFromG_bounds (registry : GRuleRegistry Sig) [RegistryCarri
       | some x =>
           simp only [hg, Option.orElse_some, Option.some.injEq] at h
           subst h
-          exact (graphActionCases?_cases registry hg).bounded hnext
+          exact graphActionCases?_bounded registry hnext hg
   | solvePremise t l =>
       simp only [checkReductionFromG] at h
       cases hg : graphPremiseCases? registry D.graphSources next ctx t l with
@@ -708,7 +719,7 @@ theorem checkReductionFromG_bounds (registry : GRuleRegistry Sig) [RegistryCarri
       | some x =>
           simp only [hg, Option.orElse_some, Option.some.injEq] at h
           subst h
-          exact (graphPremiseCases?_cases registry hg).bounded hnext
+          exact graphPremiseCases?_bounded registry hnext hg
   | _ =>
       simp only [checkReductionFromG] at h
       exact checkReductionFromR_bounds registry D hnext h

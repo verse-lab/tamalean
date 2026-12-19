@@ -149,11 +149,13 @@ public import Tamalean.Test.Spthy.SpthyReader
 public import Tamalean.Test.Spthy.Timing
 public import Tamalean.Test.Spthy.XorPad
 public import Tamalean.Test.Tactics.CheckModes
+public import Tamalean.Test.Tactics.EditedModel
 public import Tamalean.Test.Tactics.GrindLeaves
 public import Tamalean.Test.Tactics.GrindLeavesDH
 public import Tamalean.Test.Tactics.GrindLeavesMinimal
 public import Tamalean.Test.Tactics.InteractiveRefutation
 public import Tamalean.Test.Tactics.KernelPieces
+public import Tamalean.Test.Tactics.KernelPrecompute
 public import Tamalean.Test.Tactics.ParallelParts
 public import Tamalean.Test.Tactics.RealizeSolved
 public import Tamalean.Test.Tactics.StepsSolved

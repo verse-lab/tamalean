@@ -73,7 +73,7 @@ end
 /--
 info: certify: plan of 12 nodes, 3 leaves, all by a reflected closer: freshTwiceClash ×2, irreducibleHead ×1, 1 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 3, substitute 2, instantiate 1, kuImplicit 1, solvePremise 1, variants 1; 0 substitute steps right after a source case or table entry; 2 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: substitute 5, solveAction 3, substituteSlot 3, freshUnique 1, instantiate 1, kdBeforeKu 1, kuImplicit 1, kuUnique 1, solvePremise 1, variants 1; 3 substitute steps right after a source case or table entry; 2 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 set_option tamalean.certifyStats true in
@@ -271,7 +271,7 @@ over its arguments' normal forms (`occursClash`). -/
 /--
 info: certify: plan of 4 nodes, 2 leaves, all by a reflected closer: openContra ×1, occursClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 1, variants 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: kuImplicit 1, solveAction 1, solvePremise 1, variants 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 set_option tamalean.certifyStats true in

@@ -410,7 +410,7 @@ theorem normalHeads_keeps (registry : GRuleRegistry Sig) [RegistryCarrier regist
   case imported g n u leaf =>
     intro next ctx _ hf hctx _ _ d hd
     obtain ⟨rfl, hg, cs, hcs, hleaf, happ, -⟩ := hf
-    obtain ⟨d₀, hd₀, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hd).1
+    obtain ⟨d₀, hd₀, rfl⟩ := GraphSource.exists_of_mem_kept_map hd
     simp only [GraphSource.appliesAt, Bool.and_eq_true] at happ
     exact GraphSource.headKeptOr_at_use happ.1.1 hctx _ _ (hsrc g hg _ _ cs hcs leaf hleaf d₀ hd₀)
   all_goals exact Piece.keeps_of_framed registry sources rfl
@@ -467,7 +467,7 @@ theorem PremiseImported.normalHeads {registry : GRuleRegistry Sig} [RegistryCarr
   simp only [GraphSource.caseAt]
   refine (normalHeads_respells registry.theory H).respell (Respelled.case _ next _ ctx)
     ((normalHeadsInv _ H).holds_append hctx fun d hd => ?_)
-  obtain ⟨d₀, hd₀, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hd).1
+  obtain ⟨d₀, hd₀, rfl⟩ := GraphSource.exists_of_mem_kept_map hd
   simp only [GraphSource.appliesAt, Bool.and_eq_true] at happ
   exact GraphSource.headKeptOr_at_use happ.1.1 hctx _ _ (hsrc g hg _ _ cs hcs leaf hleaf d₀ hd₀)
 

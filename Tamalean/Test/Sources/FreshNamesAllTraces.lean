@@ -105,8 +105,10 @@ that can log the name (a `coerce`, or a construction of a symbol at which a norm
 name) with a terminal site of the rule's entry before it. -/
 abbrev freshSource : GraphSource protocolSig := registry_exposureGraphSource
 
-/-- It is the source of the open table of the theory and the model's equations. -/
-example : freshSource = theoryGraphSource registry dhR equationRules table := rfl
+/-- It is the source of the open table of the theory and the model's equations, with the data of
+its cases written out (`registry_exposureTable_data`). -/
+example : freshSource = theoryGraphSourceD registry dhR equationRules registry_exposureTable
+    registry_exposureTable_data registry_exposureTable_data_eq := rfl
 
 
 /-! ### Its cases -/
@@ -181,7 +183,8 @@ example : registry_headTable.map (fun e => (e.target.head?, e.sites.map (·.1.ru
 
 /-- The sources are the analysis's, one per entry, with the heads of ground equations as the
 symbols that do not collapse. -/
-example : registry_headSources = theoryHeadSources registry dhR equationRules registry_headTable :=
+example : registry_headSources = theoryHeadSourcesD registry dhR equationRules registry_headTable
+    registry_headTable_data registry_headTable_data_eq :=
   rfl
 
 /-- They are the model's graph sources over every trace, after the source of fresh names, which

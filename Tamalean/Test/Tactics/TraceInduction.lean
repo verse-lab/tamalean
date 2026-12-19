@@ -573,7 +573,8 @@ hypothesis is a disjunction, split right after the chain goals, and the `OUT_I_1
 branch adds is an action, solved before the session's own `KU` goals.  The instance also leaves
 `#t ≮ L`, the hypothesis's `last(#t)`, which makes `#t` the last position in one move with one
 case, as Tamarin identifies `#t` with the last position (`insertLast`,
-`lib/theory/src/Theory/Constraint/Solver/Reduction.hs:406-411`): plans of 36 and 38 nodes, as
+`lib/theory/src/Theory/Constraint/Solver/Reduction.hs:406-411`): plans of 36 and 38 nodes as the
+search settles them (34 and 35 as the read trace slices them, the default), as
 Tamarin's treatment of the hypothesis within the search's own order
 (`ranked_by Heuristic.induction`) gives too.  In the search's own order
 (`ranked_by Heuristic.searchOrder`) it follows the earlier sessions' `KU` goals instead, and gives
@@ -591,13 +592,13 @@ info: 'Tamalean.Test.Tactics.TraceInduction.NSLPK3.typesNR' depends on axioms: [
 -- `!Pk` premise solved: one `solvePremise` fewer than by the rules
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 36 nodes, 10 leaves, all by a reflected closer: timeGuardClash ×4, clashEquation ×2, cyclicOrder ×2, forbidden pattern 8 ×2, 2 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 34 nodes, 10 leaves, all by a reflected closer: timeGuardClash ×4, clashEquation ×2, cyclicOrder ×2, forbidden pattern 8 ×2, 2 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: openExistsFormula 6, decomposeFormula 5, solveAction 4, instantiate 3, kdBeforeKu 2, kuImplicit 2, solvePremise 2, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: substitute 7, openExistsFormula 6, decomposeFormula 5, solveAction 4, instantiate 3, kdBeforeKu 2, kuImplicit 2, solvePremise 2, splitNotBefore 1, substituteSlot 1; 6 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 ---
-info: certify: plan of 38 nodes, 10 leaves, all by a reflected closer: clashEquation ×2, timeGuardClash ×4, cyclicOrder ×2, forbidden pattern 8 ×2, 3 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 35 nodes, 10 leaves, all by a reflected closer: clashEquation ×2, timeGuardClash ×4, cyclicOrder ×2, forbidden pattern 8 ×2, 3 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: openExistsFormula 6, decomposeFormula 5, solveAction 4, instantiate 3, kuImplicit 3, solvePremise 3, kdBeforeKu 2, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: substitute 8, openExistsFormula 6, decomposeFormula 5, solveAction 4, instantiate 3, kuImplicit 3, solvePremise 3, kdBeforeKu 2, splitNotBefore 1, substituteSlot 1; 7 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant registry types := by

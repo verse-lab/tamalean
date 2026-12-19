@@ -26,9 +26,12 @@ public import Tamalean.Engine.Normalized.Witness
 public import Tamalean.Engine.Proof.Checker.Instantiate
 public import Tamalean.Engine.Proof.Checker.KdChains
 public import Tamalean.Engine.Proof.Checker.LeafPlanChecker
+public import Tamalean.Engine.Proof.Checker.Framed
+public import Tamalean.Engine.Proof.Checker.RegistryAlong
 public import Tamalean.Engine.Proof.Checker.LemmaReuse
 public import Tamalean.Engine.Proof.Checker.NodeEq
 public import Tamalean.Engine.Proof.Checker.LeafView
+public import Tamalean.Engine.Proof.Checker.LeafPlanParent
 public import Tamalean.Engine.Proof.Checker.Edges
 public import Tamalean.Engine.Proof.Checker.Exploit
 public import Tamalean.Engine.Proof.Checker.RedundancyChecker
@@ -40,6 +43,7 @@ public import Tamalean.Engine.Proof.Checker.RedundancyShapes
 public import Tamalean.Engine.Proof.Checker.Refutation
 public import Tamalean.Engine.Proof.Checker.RefutationChecker
 public import Tamalean.Engine.Proof.Checker.SubstituteSlot
+public import Tamalean.Engine.Proof.Checker.SubstituteAt
 public import Tamalean.Engine.Proof.Constraints.AtomDistinct
 public import Tamalean.Engine.Proof.Constraints.AtomPartition
 public import Tamalean.Engine.Proof.Constraints.ClashCloser
@@ -52,11 +56,16 @@ public import Tamalean.Engine.Proof.Constraints.OpenEquality
 public import Tamalean.Engine.Proof.Constraints.SlotClasses
 public import Tamalean.Engine.Proof.Constraints.SortedClash
 public import Tamalean.Engine.Proof.Constraints.TimeGuard
+public import Tamalean.Engine.Proof.Constraints.TimeGuardWitness
+public import Tamalean.Engine.Proof.Constraints.TimeGuardLazy
+public import Tamalean.Engine.Proof.Constraints.FreshTwiceWitness
+public import Tamalean.Engine.Proof.Constraints.RuleIndex
 public import Tamalean.Engine.Proof.Constraints.Last
 public import Tamalean.Engine.Proof.Invariants.ExposureCover
 public import Tamalean.Engine.Proof.Invariants.InvariantCover
 public import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
 public import Tamalean.Engine.Proof.Invariants.TheoryExposure
+public import Tamalean.Engine.Proof.Invariants.ExposureData
 public import Tamalean.Engine.Proof.Matching.CertCheck
 public import Tamalean.Engine.Proof.Matching.Match
 public import Tamalean.Engine.Proof.Matching.MatchSound
@@ -65,6 +74,7 @@ public import Tamalean.Engine.Proof.Sources.AtomicSources
 public import Tamalean.Engine.Proof.Sources.ConsumeBridge
 public import Tamalean.Engine.Proof.Sources.FreshSafeOnConstructors
 public import Tamalean.Engine.Proof.Sources.GraphSources
+public import Tamalean.Engine.Proof.Sources.CaseRead
 public import Tamalean.Engine.Proof.Sources.GraphSourceCases
 public import Tamalean.Engine.Proof.Sources.SourceCases
 public import Tamalean.Engine.Proof.Uniqueness.LineageCheck
@@ -78,6 +88,8 @@ public import Tamalean.Engine.Search.Elimination
 public import Tamalean.Engine.Search.Goals
 public import Tamalean.Engine.Search.Injective
 public import Tamalean.Engine.Search.LeafHints
+public import Tamalean.Engine.Search.Framing
+public import Tamalean.Engine.Search.FramePieces
 public import Tamalean.Engine.Search.MatchModulo
 public import Tamalean.Engine.Search.PlanEncoding
 public import Tamalean.Engine.Search.Reachable
@@ -85,6 +97,9 @@ public import Tamalean.Engine.Search.RefutationGraph
 public import Tamalean.Engine.Search.RefutationSearch
 public import Tamalean.Engine.Search.SearchGoals
 public import Tamalean.Engine.Search.CertifyStages
+public import Tamalean.Engine.Search.SettleWith
+public import Tamalean.Engine.Search.FrameSlice
+public import Tamalean.Engine.Search.LeafHintsFast
 public import Tamalean.Engine.Search.ScopeWarning
 public import Tamalean.Engine.Search.Seed
 public import Tamalean.Engine.Search.Guarded
@@ -111,10 +126,12 @@ public import Tamalean.Engine.Syntax.Term
 public import Tamalean.Engine.Tactics.LeafAutomation
 public import Tamalean.Engine.Tactics.ModelBridge
 public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Engine.Tactics.FramedCheck
 public import Tamalean.Engine.Tactics.SearchCompiled
 public import Tamalean.Engine.Tactics.RefutationTactic
 public import Tamalean.Engine.Tactics.RefutationVisualize
 public import Tamalean.Engine.Tactics.RegistryRecord
+public import Tamalean.Engine.Tactics.KernelRegistry
 public import Tamalean.Engine.Tactics.SourceTables
 public import Tamalean.Engine.Tactics.WitnessTactic
 public import Tamalean.Engine.Theory.ACNormalize

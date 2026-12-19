@@ -104,6 +104,14 @@ private meta partial def proofConstants (thm : Lean.Name) : Lean.MetaM Lean.Name
     return acc
   go thm {}
 
+open Lean in
+/-- A soundness theorem of the plan checker, with its forms for a plan checked in pieces with a
+frame (`tamalean.settle "slice"`, `checkFramedPiece_sound…`): a proof names one or the other. -/
+private meta def withFramed (c : Name) : List Name :=
+  let f := (c.toString.replace "checkLeafPlanPiece_sound" "checkFramedPiece_sound").replace
+    "checkLeafPlan_sound" "checkFramedPiece_sound"
+  [c, f.toName, (f ++ "On").toName]
+
 -- Each proof has its pieces, closed by the theorems for a piece, all four forms: with graph
 -- sources over non-redundant traces and over every trace, and without graph sources over
 -- non-redundant traces and over every trace.
@@ -115,9 +123,10 @@ run_meta do
       (``one_recipient_rules, ``Refutation.Checker.checkLeafPlanPiece_sound),
       (``one_recipient_every_trace, ``Refutation.Checker.checkLeafPlanPiece_sound_all)] do
     let consts ← proofConstants thm
-    unless consts.contains closer do
+    unless (withFramed closer).any consts.contains do
       throwError "the proof of {thm} does not mention {closer}"
-    unless consts.toList.any fun c => (c.toString.splitOn "_kernel_piece").length > 1 do
+    unless consts.toList.any fun c => (c.toString.splitOn "_kernel_piece").length > 1 ||
+        (c.toString.splitOn "_framed_piece").length > 1 do
       throwError "the proof of {thm} has no piece"
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

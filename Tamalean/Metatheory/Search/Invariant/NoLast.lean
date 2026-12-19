@@ -84,7 +84,7 @@ theorem noLast_keeps (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   case imported g n u leaf =>
     intro _ _ _ hf _ _ _ c hc
     obtain ⟨-, hg, cs, hcs, hleaf, -⟩ := hf
-    obtain ⟨d, hd, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hc).1
+    obtain ⟨d, hd, rfl⟩ := GraphSource.exists_of_mem_kept_map hc
     refine (Constraint.isLast_rename _ _ d).trans ?_
     cases d with
     | last s => exact absurd hd (ht g hg _ _ cs hcs leaf hleaf s)
@@ -141,7 +141,7 @@ theorem PremiseImported.noLast {registry : GRuleRegistry Sig} [RegistryCarrier r
   simp only [GraphSource.caseAt]
   refine (noLast_respells registry.theory).respell (Respelled.case _ next _ ctx)
     (noLastInv.holds_append hctx fun d hd => ?_)
-  obtain ⟨d₀, hd₀, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hd).1
+  obtain ⟨d₀, hd₀, rfl⟩ := GraphSource.exists_of_mem_kept_map hd
   show (d₀.rename _ _).isLast = false
   rw [Constraint.isLast_rename]
   cases d₀ with

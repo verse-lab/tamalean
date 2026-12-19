@@ -59,18 +59,8 @@ theorem node_mem_import (registry : GRuleRegistry Sig) [RegistryCarrier registry
     rcases List.mem_append.mp hn with hn | hn
     · exact hn
     · simpa [Constraint.isFormulaSortOrNormal] using List.all_eq_true.mp hgoal _ hn
-  refine List.mem_filter.mpr ⟨List.mem_map_of_mem hn', ?_⟩
-  have hno : (g.goal.map (g.renameAt next u)).contains (g.renameAt next u (.node s n)) = false := by
-    rw [Bool.eq_false_iff]
-    intro hc
-    obtain ⟨d, hd, hde⟩ := List.mem_map.mp (List.contains_iff_mem.mp hc)
-    have hf := List.all_eq_true.mp hgoal d hd
-    cases d with
-    | formula φ | termCondition _ | irreducible _ | irreducibleAC _ =>
-      simp [GraphSource.renameAt, Constraint.rename] at hde
-    | _ => simp [Constraint.isFormulaSortOrNormal] at hf
-  rw [hno]
-  rfl
+  refine GraphSource.mem_kept_map _ hn' (fun hg => ?_) rfl
+  simpa [Constraint.isFormulaSortOrNormal] using List.all_eq_true.mp hgoal _ hg
 
 /-! ## Contexts whose chains start at the steps that conclude a `KD` -/
 
@@ -125,7 +115,7 @@ theorem chainStarts_keeps (registry : GRuleRegistry Sig) [RegistryCarrier regist
     obtain ⟨rfl, hg, cs, hcs, hleaf, -⟩ := hf
     obtain ⟨hgoal, hleaves⟩ := ht g hg
     subst he
-    obtain ⟨d, hd, hde⟩ := List.mem_map.mp (List.mem_filter.mp hc).1
+    obtain ⟨d, hd, hde⟩ := GraphSource.exists_of_mem_kept_map hc
     obtain ⟨s₀, t₀, rfl, rfl, rfl⟩ := Constraint.rename_eq_chain hde
     obtain ⟨m, hm, hr⟩ := hleaves _ _ cs hcs leaf hleaf _ (List.mem_append_left _ hd) s₀ k t₀ l rfl
     exact ⟨_, hsub (node_mem_import registry hgoal _ u hm), hr⟩

@@ -122,7 +122,7 @@ theorem followed_keeps (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     rintro _ _ _ hf _ _ hp c hc s n₁ rfl ha hkd
     obtain ⟨-, hg, cs, hcs, hleaf, -⟩ := hf
     obtain ⟨hgoal, hleaves⟩ := ht g hg
-    obtain ⟨d, hd, hde⟩ := List.mem_map.mp (List.mem_filter.mp hc).1
+    obtain ⟨d, hd, hde⟩ := GraphSource.exists_of_mem_kept_map hc
     obtain ⟨s₀, n₀, rfl, rfl, rfl⟩ := Constraint.rename_eq_node hde
     obtain ⟨k, t, l, h | h⟩ :=
       hleaves _ _ cs hcs leaf hleaf _ (List.mem_append_left _ hd) s₀ n₀ rfl ha hkd
