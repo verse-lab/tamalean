@@ -1195,7 +1195,7 @@ theorem unifyFact_equates {T : GTheory Sig} {sorted : List TermMetaId} {F P : GF
 /-- **The equations between the parts of two patterns make them one**, modulo the theory,
 where they are solved: the converse of `unifyPartsN`, which keeps an equation whole wherever it
 does not split it.  Normalization is a congruence (`GTheory.normFunc_congr`). -/
-theorem unifyPartsN_equates {T : GTheory Sig} {argwise : Sig.FunSym → Bool}
+theorem unifyPartsN_equates {T : GTheory Sig} {argwise : Sig.FunSym → Nat → Bool}
     {θ : Sig.TermValuation} :
     ∀ (n : Nat) (a b : Sig.GTermPattern),
       (∀ e ∈ unifyPartsN argwise n a b, e.1.evalT T θ = e.2.evalT T θ) → a.evalT T θ = b.evalT T θ
@@ -1213,11 +1213,12 @@ theorem unifyPartsN_equates {T : GTheory Sig} {argwise : Sig.FunSym → Bool}
       | func f as =>
           cases b with
           | func g bs =>
-              by_cases hc : f = g ∧ argwise f = true ∧ as.length = bs.length
+              by_cases hc : f = g ∧ argwise f as.length = true ∧ as.length = bs.length
               · obtain ⟨rfl, haw, hlen⟩ := hc
                 have hparts : unifyPartsN argwise (n + 1) (.func f as) (.func f bs) =
                     (as.zip bs).flatMap fun p => unifyPartsN argwise n p.1 p.2 := by
-                  simp only [unifyPartsN, hab, ↓reduceIte, haw, hlen, and_self]
+                  have haw' : argwise f bs.length = true := hlen ▸ haw
+                  simp only [unifyPartsN, hab, ↓reduceIte, haw', hlen, and_self]
                 rw [hparts] at h
                 simp only [GTermPattern.evalT, GTermPattern.eval_func]
                 refine T.normFunc_congr f _ _ ?_

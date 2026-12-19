@@ -931,7 +931,7 @@ theorem FormulaAtom.renameSlot_passes (src dst : TimeMetaId) (a : FormulaAtom Si
     (a.renameSlot src dst).toTrace.passes P = a.toTrace.passes P := by
   cases a <;> rfl
 
-theorem unifyPartsN_passes (argwise : Sig.FunSym → Bool) :
+theorem unifyPartsN_passes (argwise : Sig.FunSym → Nat → Bool) :
     ∀ (n : Nat) (l r : Sig.GTermPattern), l.passes P = true → r.passes P = true →
       ∀ e ∈ unifyPartsN argwise n l r, e.1.passes P = true ∧ e.2.passes P = true
   | 0, l, r, hl, hr, e, he => by
@@ -964,7 +964,7 @@ theorem unifyParts_passes (T : GTheory Sig) {l r : Sig.GTermPattern}
   split at h
   · cases h
   · cases h
-    exact unifyPartsN_passes T.argwise _ l r hl hr
+    exact unifyPartsN_passes T.splitsArgs _ l r hl hr
 
 /-- A pattern the context logs `KU` of at `#j`, after its definitions, passes the test. -/
 theorem logsKUAfter_passes (T : GTheory Sig) {X : Ctx Sig} (hX : Passes P X)

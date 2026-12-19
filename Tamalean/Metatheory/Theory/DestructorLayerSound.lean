@@ -883,6 +883,26 @@ theorem destrTop_towerHead (f : TSig.FunSym) (h : R.towerHead f = true) :
   simp only [destrTop, ruleFor_of_inTheory R D hd hop]
   exact ht a ha w e
 
+/-- **The layer keeps the arguments kept at the symbols of the theory**: at the layer's normal
+forms it normalizes an application of one as `R` does (`destrTop_app`), and they are `R`'s. -/
+theorem destrTop_keepsArgs (f : TSig.FunSym) (h : R.keepsArgs f = true)
+    (hop : R.isOpaque f = false) : Engine.KeepsArgs (norm (destrTop R D)) f := by
+  have hk := R.keepsArgs_sound f h
+  intro args hl
+  have hidem : ∀ a ∈ args.map (norm (destrTop R D)), norm (destrTop R D) a = a := by
+    intro a ha
+    obtain ⟨b, -, rfl⟩ := List.mem_map.mp ha
+    exact destrTop_idem R D hc hd b
+  have hR : (args.map (norm (destrTop R D))).map (norm R.top) = args.map (norm (destrTop R D)) :=
+    (List.map_congr_left fun a ha => destrTop_normal R D hc hd a (hidem a ha)).trans
+      (List.map_id _)
+  have happ : norm (destrTop R D) (.func f args) =
+      norm (destrTop R D) (.func f (args.map (norm (destrTop R D)))) := by
+    rw [norm_func, norm_func, List.map_map]
+    congr 1
+    exact List.map_congr_left fun a _ => (destrTop_idem R D hc hd a).symm
+  rw [happ, destrTop_app R D hc hd hop _ hidem, hk _ (by rw [List.length_map, hl]), hR]
+
 /-- **The layer keeps the torsion-freeness of a group** whose operation and unit have no
 destructor rule: a normal form of the layer is canonical for `R` (`canon_c_to_r`), and on the
 group's symbols the layer normalizes as `R` does, so a power's normal form in the layer is `R`'s
@@ -1021,6 +1041,10 @@ def _root_.Tamalean.Engine.RTheory.withDestructors : RTheory TSig where
   acInTheory d hd' := by simp [destrOpaque, R.acInTheory d hd']
   towerHead := R.towerHead
   towerHead_sound := destrTop_towerHead R D hd
+  keepsArgs := R.keptArgs
+  keepsArgs_sound f h := by
+    simp only [RTheory.keptArgs, Bool.and_eq_true, Bool.not_eq_true'] at h
+    exact destrTop_keepsArgs R D hc hd f h.1 h.2
   -- the law holds of every layer (`destrTop_opaque_occurs`); the carrier records it for a layer
   -- without ground rules only, as the carriers did when the ground rules had a layer of their own
   alienHead := D.groundRules.isEmpty

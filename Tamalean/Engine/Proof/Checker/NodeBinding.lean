@@ -26,7 +26,8 @@ it is valid for every carrier, in three kinds of step:
   here the closers decide it, and the ones that compare a name with a term modulo the theory
   read a sorted metavariable and its equation, not a sort condition on an application.
 * **Decomposition.**  The equation of two applications of one symbol is the equations of their
-  arguments only where the carrier normalizes argument-wise at that symbol (`GTheory.splitsAt`).
+  arguments only where the carrier normalizes argument-wise at that symbol (`GTheory.splitsAt`), or
+  keeps its arguments at the arity both applications have (`GTheory.splitsPair`).
   Modulo Diffie-Hellman, `exp(?y, ?z) = exp('g', ~a)` does not give `?y = 'g'`: such an equation
   is kept whole, and binds nothing.
 * **Clash.**  A parameter bound to one pattern and facing another the theory tells apart from it
@@ -59,6 +60,11 @@ constructors (`constructorStructural`) and `f` is not a destructor. -/
 def GTheory.splitsAt (T : GTheory Sig) (f : Sig.FunSym) : Bool :=
   T.argwise f || (T.constructorStructural && !Sig.isDestructor f)
 
+/-- **An equation of `f(xs)` and `f(ys)` is the equations of their arguments**: the carrier splits
+at `f` (`splitsAt`), or keeps the arguments of `f` at the arity both have (`GTheory.splitsArgs`). -/
+def GTheory.splitsPair (T : GTheory Sig) (f : Sig.FunSym) (m n : Nat) : Bool :=
+  T.splitsAt f || (T.splitsArgs f m && T.splitsArgs f n)
+
 end Tamalean.Engine
 
 namespace Tamalean.Engine.Refutation.Checker
@@ -90,8 +96,8 @@ when the two cannot be equal.  A parameter is bound to the pattern it faces, unl
 the rule's parameters with a sort (`sorted`) and faces an application, which is kept as an
 equation; one already bound must be bound to that pattern, or the two patterns are kept as an
 equation, unless the theory tells them apart.  Two applications of one symbol the carrier
-normalizes argument-wise at are unified argument by argument.  Any other pair is kept as an
-equation. -/
+normalizes argument-wise at (`GTheory.splitsPair`) are unified argument by argument.  Any other
+pair is kept as an equation. -/
 def unifyTerm (T : GTheory Sig) (sorted : List TermMetaId) :
     Sig.GTermPattern → Sig.GTermPattern → Unified Sig → Option (Unified Sig)
   | .metaVar x, q, u =>
@@ -106,7 +112,7 @@ def unifyTerm (T : GTheory Sig) (sorted : List TermMetaId) :
   | .fresh n, .fresh m, u => if n = m then some u else some (u.1, (.fresh n, .fresh m) :: u.2)
   | .const c, .const d, u => if c = d then some u else some (u.1, (.const c, .const d) :: u.2)
   | .func f xs, .func g ys, u =>
-      if f = g ∧ T.splitsAt f = true then unifyTermList T sorted xs ys u
+      if f = g ∧ T.splitsPair f xs.length ys.length = true then unifyTermList T sorted xs ys u
       else some (u.1, (.func f xs, .func g ys) :: u.2)
   | l, r, u => some (u.1, (l, r) :: u.2)
 

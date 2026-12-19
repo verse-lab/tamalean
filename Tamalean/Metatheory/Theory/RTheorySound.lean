@@ -72,6 +72,16 @@ theorem _root_.Tamalean.Spec.GTermPattern.GatedShape.keepsHead {N : GTerm TSig �
       exact ⟨bs, by rw [h.1]⟩
   | _ => simp [Spine.topShape]
 
+omit [Destructors TSig] in
+/-- **A symbol the constructor leaves applied to its arguments keeps them** (`KeepsArgs`): the
+normalizer is bottom-up (`norm_func`).  So a theory declares `keepsArgs` at a symbol none of whose
+rules has it at the root. -/
+theorem _root_.Tamalean.Engine.Normalization.NormConstructor.keepsArgs {top : NormConstructor TSig}
+    {f : TSig.FunSym}
+    (h : ∀ args : List (GTerm TSig), args.length = TSig.funArity f → top f args = .func f args) :
+    KeepsArgs (norm top) f := fun args hl => by
+  rw [norm_func, h _ (by rw [List.length_map, hl])]
+
 theorem rNorm_atomsFixed (R : RTheory TSig) :
     (∀ n, R.rNorm (.fresh n) = .fresh n) ∧ ∀ c, R.rNorm (.const c) = .const c :=
   ⟨fun n => by simp [RTheory.rNorm], fun c => by simp [RTheory.rNorm]⟩
@@ -112,7 +122,8 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 /-- **A rewrite theory modulo AC as a theory carrier.**  `freshSafe := false`: a theory
 with rules (unit, nilpotence, destructors) only satisfies the weak freshness law.  The
 clash test is the gated one, with the theory's own gates and tower heads; the heads kept are its
-shape-safe ones (`GatedShape.keepsHead`). -/
+shape-safe ones (`GatedShape.keepsHead`), and the arguments kept are the theory's
+(`RTheory.keepsArgs`). -/
 def ofRTheory (R : RTheory Sig.toGTermSignature) : GTheory Sig where
   normTerm := R.rNorm
   normFact := GFact.mapTerms R.rNorm
@@ -134,6 +145,8 @@ def ofRTheory (R : RTheory Sig.toGTermSignature) : GTheory Sig where
   acCanon_law := ⟨AC.acNorm_head R.ac, R.rNorm_ac⟩
   keepsHead := R.shapeSafe
   keepsHead_sound _ h := R.gated.keepsHead h
+  keepsArgs := R.keepsArgs
+  keepsArgs_sound := R.keepsArgs_sound
   alienOpaque := R.alienOpaque
   alienOpaque_sound := by
     intro f args hf g bs h hg

@@ -103,8 +103,8 @@ example (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (h : registry.theory = GTheory.free Sig) :
     registry.theory.splitsAt f = true ∧ sharpTermGate registry (.func f as) = true := by
   refine ⟨by rw [h]; rfl, ?_⟩
-  rw [sharpTermGate, Bool.or_eq_true]
-  exact Or.inr (by rw [headArgwise, h]; rfl)
+  rw [sharpTermGate, Bool.or_eq_true, Bool.or_eq_true]
+  exact Or.inl (Or.inr (by rw [headArgwise, h]; rfl))
 
 /-! Focused computations of a step's node, the origin of an action at a slot without one
 (`actionOriginBranches`, as `solveAction` takes it): the step is a node at the action's slot, with

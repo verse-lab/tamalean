@@ -147,8 +147,12 @@ by contrast, is modulo the theory (end of this section).
 `solvePremise`, `chainStep`) unifies the rule's pattern with the goal, as Tamarin does when it
 inserts a node (`Engine/Proof/Checker/NodeBinding.lean`). A rule parameter that faces a pattern is
 bound to it; an equation between two applications of one symbol is decomposed only where the
-carrier normalizes argument-wise at that symbol (`GTheory.splitsAt`); every other pair stays an
-equation of the case, which the closers decide modulo the theory. It differs from Tamarin's:
+carrier normalizes argument-wise at that symbol (`GTheory.splitsAt`), or at a symbol of the theory
+that keeps its arguments at the declared arity (`GTheory.keepsArgs`: the tally's `henc` and `pk`,
+among others); every other pair stays an equation of the case, which the closers decide modulo the
+theory. The same holds of the equation with which a chain ends (`unifyParts`) and of `decomposeTermEq`; the
+closers' own split of the context's equations (`alignArgwise`) reads `GTheory.argwise` only. It
+differs from Tamarin's:
 
 - not modulo the theory: under Diffie–Hellman `exp(?y, ?z) = exp('g', ~a)` stays whole and does
   not give `?y = 'g'`; the closers or the moves below handle it;
@@ -1068,7 +1072,8 @@ failures, and moves reach a few more (above). A leaf with another one and no mov
   In the scope of §6.1 the search records where the variable comes from (`provenanceMoves`) and the
   cycle closer ends the leaf; a rule that binds an output variable in no premise leaves it stuck;
 - an equation between applications of a symbol not normalized argument-wise (Diffie–Hellman
-  exponentiation, xor) that neither the open comparison, a split on fresh names, the moves of §1.2
+  exponentiation, xor; not the symbols of a theory that keep their arguments, `GTheory.keepsArgs`)
+  that neither the open comparison, a split on fresh names, the moves of §1.2
   nor the atom conflict settles.
 
 **Exists-trace lemmas and `witness`.** An exists-trace lemma (`Sat`) or the negation of an

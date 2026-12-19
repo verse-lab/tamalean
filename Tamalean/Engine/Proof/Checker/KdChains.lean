@@ -71,17 +71,17 @@ def stepRecord (lr : GLawfulProtocolRule Sig) (σ : TermMetaId → Sig.GTermPatt
 /-! ## The equation of two patterns -/
 
 /-- The equations between parts that `l = r` comes to below the symbols at which the carrier
-normalizes argument-wise, to depth `n`: two applications of one such symbol are equal exactly
-when their arguments are, an equation of a term with itself is dropped, and any other equation
-is kept whole. -/
-def unifyPartsN (argwise : Sig.FunSym → Bool) :
+normalizes argument-wise, at the arity of the application (`GTheory.splitsArgs`), to depth `n`:
+two applications of one such symbol are equal exactly when their arguments are, an equation of a
+term with itself is dropped, and any other equation is kept whole. -/
+def unifyPartsN (argwise : Sig.FunSym → Nat → Bool) :
     Nat → Sig.GTermPattern → Sig.GTermPattern → List (Sig.GTermPattern × Sig.GTermPattern)
   | 0, l, r => if l = r then [] else [(l, r)]
   | n + 1, l, r =>
       if l = r then [] else
       match l, r with
       | .func f as, .func g bs =>
-          if f = g ∧ argwise f = true ∧ as.length = bs.length then
+          if f = g ∧ argwise f as.length = true ∧ as.length = bs.length then
             (as.zip bs).flatMap fun p => unifyPartsN argwise n p.1 p.2
           else [(l, r)]
       | _, _ => [(l, r)]
@@ -94,7 +94,7 @@ metavariables on either side.  Tamarin unifies the two facts of an edge (`insert
 without a substitution: it keeps the equations, as every reduction does. -/
 def unifyParts (T : GTheory Sig) (l r : Sig.GTermPattern) :
     Option (List (Sig.GTermPattern × Sig.GTermPattern)) :=
-  if T.clashTerm l r then none else some (unifyPartsN T.argwise alignDepth l r)
+  if T.clashTerm l r then none else some (unifyPartsN T.splitsArgs alignDepth l r)
 
 /-! ## Chains by positions -/
 

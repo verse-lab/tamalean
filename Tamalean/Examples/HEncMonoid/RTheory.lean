@@ -16,6 +16,10 @@ composability with a model's destructor equations (`rtheory_composable`).
   seven, that is headed by none of them is a subterm of an argument.  It gives the weak freshness
   law (`top_fresh_occurs`).
 
+* **The arguments kept** (`shapeGate`): no rule has a shape-safe symbol at the root, so an
+  application of one normalizes to it applied to the normal forms of the arguments, and an
+  equation of two such applications splits into the arguments' equations.
+
 No tables of variants, no groups and no tower head: the defaults.
 -/
 
@@ -94,7 +98,7 @@ theorem top_acNormal (t : GTerm TSig) :
 
 /-! ## The clash gates -/
 
-private theorem top_of_shapeGate {f : TSig.FunSym} (hf : shapeGate S f = true)
+theorem top_of_shapeGate {f : TSig.FunSym} (hf : shapeGate S f = true)
     (args : List (GTerm TSig)) : top S f args = .func f args := by
   simp only [shapeGate, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true,
     decide_eq_false_iff_not] at hf
@@ -283,7 +287,7 @@ theorem top_fresh_occurs : NormFreshOccurs (norm (top S)) := by
 /-! ## The rewrite theory -/
 
 /-- **The theory as a rewrite theory modulo AC**: AC for `padd` and `hadd`, the four other
-equations, the certified constructor and the alien-head law. -/
+equations, the certified constructor, the arguments kept and the alien-head law. -/
 def rtheory : RTheory TSig where
   ac := acSpec S
   rules := rules S
@@ -301,6 +305,8 @@ def rtheory : RTheory TSig where
     rcases hd with rfl | rfl
     · exact gate_padd
     · exact gate_hadd
+  keepsArgs := shapeGate S
+  keepsArgs_sound _ h := NormConstructor.keepsArgs fun args _ => top_of_shapeGate S h args
   alienHead := true
   alienHead_sound _ := top_opaque_occurs S
 

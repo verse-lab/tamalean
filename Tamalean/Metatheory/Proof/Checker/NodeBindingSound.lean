@@ -22,7 +22,7 @@ up to the normalizer.  The three kinds of step need:
   parameter with a sort that faces an application keeps that equation instead, which holds for
   the same reason;
 * *decomposition*: that the carrier normalizes argument-wise at the symbol
-  (`GTheory.splitsAt_sound`), so that two equal normal forms have equal arguments;
+  (`GTheory.splitsPair_sound`), so that two equal normal forms have equal arguments;
 * *clash*: the theory's own test (`GTheory.clashTerm_sound`), on two patterns of the goal that
   one parameter's value equals.
 
@@ -53,6 +53,16 @@ theorem GTheory.splitsAt_sound (T : GTheory Sig) {f : Sig.FunSym} (h : T.splitsA
   rcases h with h | ⟨hcs, hf⟩
   · exact T.argwise_sound f h args
   · exact (T.constructorStructural_sound hcs).2.2 f hf args
+
+/-- **Where an equation of two applications splits, the carrier normalizes both argument-wise.** -/
+theorem GTheory.splitsPair_sound (T : GTheory Sig) {f : Sig.FunSym} {xs ys : List Sig.GTerm}
+    (h : T.splitsPair f xs.length ys.length = true) :
+    T.normTerm (.func f xs) = .func f (xs.map T.normTerm) ∧
+      T.normTerm (.func f ys) = .func f (ys.map T.normTerm) := by
+  simp only [GTheory.splitsPair, Bool.or_eq_true, Bool.and_eq_true] at h
+  rcases h with h | ⟨hx, hy⟩
+  · exact ⟨T.splitsAt_sound h xs, T.splitsAt_sound h ys⟩
+  · exact ⟨T.splitsArgs_sound hx, T.splitsArgs_sound hy⟩
 
 end Tamalean.Engine
 
@@ -141,12 +151,14 @@ theorem unifyTerm_sound (T : GTheory Sig) (sorted : List TermMetaId)
       · exact ⟨u, by simp only [unifyTerm, he, ↓reduceIte], hu⟩
       · exact ⟨_, by simp only [unifyTerm, he, ↓reduceIte], hu.keep h⟩
   | .func f xs, .func g ys, u, hu, h => by
-      by_cases hc : f = g ∧ T.splitsAt f = true
+      by_cases hc : f = g ∧ T.splitsPair f xs.length ys.length = true
       · obtain ⟨rfl, hs⟩ := hc
+        have hs' : T.splitsPair f (xs.map (·.eval ρ)).length (ys.map (·.eval v)).length = true := by
+          simpa only [List.length_map] using hs
         have hargs : xs.map (fun p => T.normTerm (p.eval ρ)) =
             ys.map (fun q => T.normTerm (q.eval v)) := by
-          rw [GTermPattern.eval_func, GTermPattern.eval_func, T.splitsAt_sound hs,
-            T.splitsAt_sound hs] at h
+          rw [GTermPattern.eval_func, GTermPattern.eval_func, (T.splitsPair_sound hs').1,
+            (T.splitsPair_sound hs').2] at h
           simpa [List.map_map, Function.comp_def] using (GTerm.func.inj h).2
         obtain ⟨u', hu', hh⟩ := unifyTermList_sound T sorted ρ v xs ys u hu hargs
         exact ⟨u', by simp only [unifyTerm, hs, and_self, ↓reduceIte, hu'], hh⟩
