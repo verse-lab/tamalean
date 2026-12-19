@@ -448,7 +448,8 @@ theorem Laws.ofShapes (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ P.equ
                 obtain ⟨_, hh⟩ : ∃ k', (h, k') ∈ P.entries :=
                   hh.elim (fun h => ⟨_, h⟩) fun ⟨_, h⟩ => ⟨_, h⟩
                 have hg' := isOpaque_of_mem hg
-                have hxy : ∀ p ∈ [(x : GTermPattern TSig), y], patInTheory P.isOpaque p = true := by
+                have hxy : ∀ p ∈ [(.metaVar ⟨i⟩ : GTermPattern TSig), .metaVar ⟨i + 1⟩],
+                    patInTheory P.isOpaque p = true := by
                   simp only [List.mem_cons, List.not_mem_nil, or_false]
                   rintro p (rfl | rfl) <;> rfl
                 simp [MergeForm.equation] at he; subst he
