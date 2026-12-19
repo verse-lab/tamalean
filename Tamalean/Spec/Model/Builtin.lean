@@ -7,8 +7,9 @@ public import Tamalean.Spec.Model.Equations
 # The builtins
 
 A model names a set of builtins, like Tamarin's `builtins:`: the equational
-ones (Diffie–Hellman, its additive form, xor, multiset), the subterm-convergent ones (`hashing`,
-`symmetric-encryption`, `asymmetric-encryption`, `signing`, `revealing-signing`) and pairing.
+ones (Diffie–Hellman, its additive form, xor, multiset, additively homomorphic encryption), the
+subterm-convergent ones (`hashing`, `symmetric-encryption`, `asymmetric-encryption`, `signing`,
+`revealing-signing`) and pairing.
 Some builtins share a symbol (`pk`, `true`), as in Tamarin: a model with `signing` and
 `asymmetric-encryption` has one `pk` (`EquationalTheory.sharedSymbols`).
 

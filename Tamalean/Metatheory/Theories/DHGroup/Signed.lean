@@ -26,7 +26,8 @@ symbols being distinct.
 * §3 — **cancellation and the canonical pair**: the count laws of `cancelCommon`, and
   `nfPair` depends on its input only through the integer coefficients
   `gcoef x X = count x X.1 − count x X.2` (`nfPair_congr`).  A reduced pair (sorted,
-  no atom on both sides) is its own canonical pair (`nfPair_of_reduced`).
+  no atom on both sides) is its own canonical pair (`nfPair_of_reduced`).  A signed sum over a
+  bag is kept by `nfPair` (`ssum_nfPair`).
 * §4 — **coefficients of terms**: `coef x t := gcoef x (gflat t)` is additive under
   `gmul`, negated by `ginv`, zero at `one` (`coef_gmul`, `coef_ginv`, `coef_one`); hence
   `gmul` is associative and commutative on *all* terms (`gmul_assoc`, `gmul_comm`).
@@ -449,6 +450,60 @@ theorem reduced_of_sorted_nil {P : List (GTerm TSig)} (hP : Sorted P) : Reduced 
   disjoint _ := Or.inr rfl
 
 end Cancel
+
+/-! ## Signed sums read only the coefficients -/
+
+section SignedSum
+
+theorem perm_sum_int {l₁ l₂ : List Int} (h : l₁.Perm l₂) : l₁.sum = l₂.sum := by
+  induction h with
+  | nil => rfl
+  | cons _ _ ih => simp only [List.sum_cons, ih]
+  | swap => simp only [List.sum_cons]; omega
+  | trans _ _ ih₁ ih₂ => rw [ih₁, ih₂]
+
+/-- The signed sum of `F` over a signed bag: over the numerator, minus over the denominator. -/
+@[expose] def ssum (F : GTerm TSig → Int) (X : SBag TSig) : Int := (X.1.map F).sum - (X.2.map F).sum
+
+theorem ssum_gadd (F : GTerm TSig → Int) (X Y : SBag TSig) :
+    ssum F (gadd X Y) = ssum F X + ssum F Y := by
+  simp only [ssum, gadd_fst, gadd_snd, List.map_append, List.sum_append]
+  omega
+
+theorem ssum_swap (F : GTerm TSig → Int) (X : SBag TSig) : ssum F X.swap = - ssum F X := by
+  simp only [ssum, Prod.fst_swap, Prod.snd_swap]
+  omega
+
+theorem ssum_zero (X : SBag TSig) : ssum (fun _ => (0 : Int)) X = 0 := by
+  simp [ssum]
+
+theorem ssum_cancelCommon (F : GTerm TSig → Int) :
+    ∀ P Q : List (GTerm TSig), ssum F (cancelCommon P Q) = ssum F (P, Q)
+  | [], qs => by simp [cancelCommon, ssum]
+  | p :: ps, qs => by
+      by_cases hp : p ∈ qs
+      · have ih := ssum_cancelCommon F ps (qs.erase p)
+        have hs : (qs.map F).sum = F p + ((qs.erase p).map F).sum := by
+          rw [perm_sum_int ((List.perm_cons_erase hp).map F)]
+          simp
+        simp only [cancelCommon, hp, ↓reduceIte]
+        rw [ih]
+        simp only [ssum, List.map_cons, List.sum_cons] at hs ⊢
+        omega
+      · have ih := ssum_cancelCommon F ps qs
+        simp only [cancelCommon, hp, ↓reduceIte]
+        simp only [ssum, List.map_cons, List.sum_cons] at ih ⊢
+        omega
+
+/-- **Cancelling and sorting keep a signed sum.** -/
+theorem ssum_nfPair (F : GTerm TSig → Int) (X : SBag TSig) : ssum F (nfPair X) = ssum F X := by
+  have h1 := perm_sum_int ((perm_insertAll_nil (cancelCommon X.1 X.2).1).map F)
+  have h2 := perm_sum_int ((perm_insertAll_nil (cancelCommon X.1 X.2).2).map F)
+  have h := ssum_cancelCommon F X.1 X.2
+  simp only [ssum, nfPair] at h ⊢
+  rw [h1, h2, h]
+
+end SignedSum
 
 /-! ## §4  Coefficients of terms -/
 

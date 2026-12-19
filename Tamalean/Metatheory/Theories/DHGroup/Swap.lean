@@ -52,54 +52,6 @@ namespace Swap
 
 variable {TSig : GTermSignature} [Destructors TSig]
 
-/-! ## Signed sums read only the coefficients -/
-
-theorem perm_sum_int {l₁ l₂ : List Int} (h : l₁.Perm l₂) : l₁.sum = l₂.sum := by
-  induction h with
-  | nil => rfl
-  | cons _ _ ih => simp only [List.sum_cons, ih]
-  | swap => simp only [List.sum_cons]; omega
-  | trans _ _ ih₁ ih₂ => rw [ih₁, ih₂]
-
-/-- The signed sum of `F` over a signed bag: over the numerator, minus over the denominator. -/
-def ssum (F : GTerm TSig → Int) (X : SBag TSig) : Int := (X.1.map F).sum - (X.2.map F).sum
-
-theorem ssum_gadd (F : GTerm TSig → Int) (X Y : SBag TSig) :
-    ssum F (gadd X Y) = ssum F X + ssum F Y := by
-  simp only [ssum, gadd_fst, gadd_snd, List.map_append, List.sum_append]
-  omega
-
-theorem ssum_swap (F : GTerm TSig → Int) (X : SBag TSig) : ssum F X.swap = - ssum F X := by
-  simp only [ssum, Prod.fst_swap, Prod.snd_swap]
-  omega
-
-theorem ssum_cancelCommon (F : GTerm TSig → Int) :
-    ∀ P Q : List (GTerm TSig), ssum F (cancelCommon P Q) = ssum F (P, Q)
-  | [], qs => by simp [cancelCommon, ssum]
-  | p :: ps, qs => by
-      by_cases hp : p ∈ qs
-      · have ih := ssum_cancelCommon F ps (qs.erase p)
-        have hs : (qs.map F).sum = F p + ((qs.erase p).map F).sum := by
-          rw [perm_sum_int ((List.perm_cons_erase hp).map F)]
-          simp
-        simp only [cancelCommon, hp, ↓reduceIte]
-        rw [ih]
-        simp only [ssum, List.map_cons, List.sum_cons] at hs ⊢
-        omega
-      · have ih := ssum_cancelCommon F ps qs
-        simp only [cancelCommon, hp, ↓reduceIte]
-        simp only [ssum, List.map_cons, List.sum_cons] at ih ⊢
-        omega
-
-/-- **Cancelling and sorting keep a signed sum.** -/
-theorem ssum_nfPair (F : GTerm TSig → Int) (X : SBag TSig) : ssum F (nfPair X) = ssum F X := by
-  have h1 := perm_sum_int ((insertAll_perm (cancelCommon X.1 X.2).1 []).map F)
-  have h2 := perm_sum_int ((insertAll_perm (cancelCommon X.1 X.2).2 []).map F)
-  have h := ssum_cancelCommon F X.1 X.2
-  simp only [List.append_nil] at h1 h2
-  simp only [ssum, nfPair] at h ⊢
-  rw [h1, h2, h]
-
 /-! ## The combined normalizer -/
 
 variable (S : Symbols TSig) (D : DestructorRules TSig) (hd : D.DisjointFrom (rtheory S))
