@@ -13,17 +13,18 @@ import Tamalean.Metatheory.Theories.DHModule.Polynomial
 (`SymbolNorm.group`); `mult` is a commutative ring's product over it with the unit `one`
 (`SymbolNorm.ring`); `gmult` is associative and commutative with the unit `DH-neutral` and the
 merge linear in `exp`'s second argument over `add`, `gmult(exp(x, y), exp(x, z)) ⇒ exp(x, y + z)`,
-an atom `b` of another shape standing for `exp(b, one)` (`MergeForm.linear`); `exp` has a rule at
-the root, the scalar action (`expRule`); `zero`, `one` and `DH-neutral` are kept.  When the sum of
-two exponents is `zero`, `exp`'s rule makes the merge `DH-neutral`, and the sum drops it.
+an atom `b` of another shape standing for `exp(b, one)` (`MergeForm.linear`); `exp` is the ring's
+action on bases, distributing over `gmult` (`RootForm.action`); `zero`, `one` and `DH-neutral` are
+kept.  When the sum of two exponents is `zero`, the action makes the merge `DH-neutral`, and the
+sum drops it.
 
 The engine's `top S` is the table's on normal arguments (`top_eq_of_canon`).  At `gmult` the engine
 inserts the factors of one argument into those of the other, and the table inserts all of them
 into none; both are sorted lists of factors over distinct bases with the same sums of exponents,
-so they are equal.  Hence both have the same normal forms (`canon_iff`) and normalize alike
-(`norm_eq`), and the table's laws (`laws`) are the module's: exponentiation's from the module's
-steps, normal forms and layer atoms, and both sides of each rule have one normal form by the
-module's agreement.
+so they are equal (`gmultTop_eq`, by the merge's laws on the engine's normal forms,
+`linearLaws`).  Hence both have the same normal forms (`canon_iff`) and normalize alike
+(`norm_eq`).  The table's laws (`laws`) are its primitives', the action's and the merge's
+(`linearLaws_table`), and both sides of each rule have one normal form by the module's agreement.
 -/
 
 @[expose] public section
@@ -82,17 +83,14 @@ end Agree
 
 variable (S : Symbols TSig)
 
-/-- The scalar action at the root. -/
-def expRule (args : List (GTerm TSig)) : Option (GTerm TSig) :=
-  match args with
-  | [b, e] => some (expTop S b e)
-  | _ => none
+/-- The exponents of the scalar action: the exponent ring. -/
+abbrev exps : Exponents TSig := .ring S.add S.neg S.zero S.mult S.one
 
 /-- **The module, described per symbol.** -/
 def perSymbol : PerSymbol TSig where
   entries := [(S.add, .group S.neg S.zero none), (S.neg, .inverse S.add S.zero),
     (S.zero, .kept), (S.mult, .ring S.add S.neg S.zero S.one), (S.one, .kept),
-    (S.exp, .root (.fn (expRule S))), (S.neutral, .kept),
+    (S.exp, .root (.action (exps S) S.neutral (some S.gmult))), (S.neutral, .kept),
     (S.gmult, .ac S.neutral (some (.linear S.exp 2 1 S.add (some S.one))))]
   nodup := S.distinct
 
@@ -113,7 +111,8 @@ theorem lookup_mult : (perSymbol S).lookup S.mult = some (.ring S.add S.neg S.ze
 theorem lookup_one : (perSymbol S).lookup S.one = some .kept :=
   lookup_of_mem (by simp [perSymbol])
 
-theorem lookup_exp : (perSymbol S).lookup S.exp = some (.root (.fn (expRule S))) :=
+theorem lookup_exp :
+    (perSymbol S).lookup S.exp = some (.root (.action (exps S) S.neutral (some S.gmult))) :=
   lookup_of_mem (by simp [perSymbol])
 
 theorem lookup_neutral : (perSymbol S).lookup S.neutral = some .kept :=
@@ -141,12 +140,22 @@ theorem baseTop_add (a b : GTerm TSig) :
     (perSymbol S).baseTop S.add [a, b] = gmul S.add S.neg S.zero a b := by
   rw [baseTop_of_lookup (lookup_add S)]; rfl
 
+/-- The action is the engine's scalar action. -/
+theorem actionTop_eq (b e : GTerm TSig) :
+    actionTop (exps S) S.neutral (some S.gmult) S.exp b e = expTop S b e := by
+  unfold actionTop expTop
+  by_cases h0 : e = .func S.zero []
+  · simp [Exponents.isZero, h0]
+  · simp only [Exponents.isZero, h0, decide_false, Bool.false_eq_true, ite_false]
+    congr 2
+    exact List.map_congr_left fun c _ => by simp [DHRing.expTop, h0]; rfl
+
 /-- At `exp`, the table is the engine on every term. -/
 theorem baseTop_exp (args : List (GTerm TSig)) :
     (perSymbol S).baseTop S.exp args = top S S.exp args := by
   rw [baseTop_of_lookup (lookup_exp S)]
   match args with
-  | [b, e] => exact (top_exp S b e).symm
+  | [b, e] => rw [top_exp]; exact actionTop_eq S b e
   | [] => rfl
   | [a] =>
       refine (top_id S _ _ (by simp) fun h => ?_).symm
@@ -397,29 +406,43 @@ theorem norm_eq (t : GTerm TSig) : norm (top S) t = norm (perSymbol S).top t :=
 
 /-! ## The facts per symbol -/
 
-/-- **Exponentiation's facts as a rule at the root**, from the module's. -/
-theorem expLaws : RootLaws (perSymbol S) (EquationalTheory.equations S) S.exp
-    ((RootForm.fn (expRule S)).rewrite S.exp) where
-  equal args t h := by
-    match args, h with
-    | [b, e], h =>
-        cases h
-        have h' := top_stays_equal S S.exp [b, e]
-        rwa [top_exp] at h'
-  normal args t hargs h := by
-    match args, h with
-    | [b, e], h =>
-        cases h
-        rw [← canon_eq] at hargs ⊢
-        have h' := top_topCanon S S.exp [b, e] (canonList_iff.mpr hargs)
-        rwa [top_exp] at h'
-  layer args t h v hv := by
-    match args, h with
-    | [b, e], h =>
-        cases h
-        rw [layer_eq] at hv ⊢
-        exact top_layerAtomsClosed S S.exp (by simp [modLayer, opaqueGate]) [b, e] v
-          (by rw [top_exp]; exact hv)
+/-- The ring's product has what the scalar action needs. -/
+theorem expsLaws : ExpsLaws (perSymbol S) (EquationalTheory.equations S) (exps S) :=
+  expsLaws_ring (hd := S.toRing.distinct) (har := S.toRing.arities) (lookup_mult S)
+    (PerSymbol.ringOps (lookup_mult S) (lookup_add S) (lookup_neg S) (lookup_zero S) (lookup_one S))
+    (ringEqs_subset S) (lookup_add S) (lookup_neg S) (lookup_zero S) (lookup_one S)
+
+/-- Exponentiation's equations are the module's: exponentiation's four, and its distributing
+over `gmult`. -/
+theorem actionEquations_sub :
+    ∀ e ∈ actionEquations S.exp (exps S) S.neutral (some S.gmult), e ∈ EquationalTheory.equations S := by
+  intro e he
+  simp only [actionEquations, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at he
+  rcases he with ((rfl | rfl | rfl) | rfl) | rfl <;>
+    simp [EquationalTheory.equations, eqsWithoutAC, DHRing.eqsWithoutAC, DHRing.expRules,
+      modRules, Exponents.one, Exponents.mult]
+
+/-- `add` is a group of normal forms. -/
+theorem sumLaws_add : SumLaws (perSymbol S) (EquationalTheory.equations S)
+    (Canon (perSymbol S).top) S.add S.zero :=
+  sumLaws_group (lookup_add S) (lookup_neg S) (lookup_zero S)
+    (hasGroup_of_mem (fun _ he => ringEqs_subset S ((ExpRing.hasACU_add S.toRing).ac he))
+      fun _ he => ringEqs_subset S (by
+        simp only [SymbolNorm.groupEquations, SymbolNorm.unitEquation, List.mem_cons,
+          List.not_mem_nil, or_false] at he
+        rcases he with rfl | rfl <;> simp [ExpRing.eqs, ExpRing.eqsWithoutAC]))
+
+theorem gmult_ne_exp : ∀ g, some S.gmult = some g → g ≠ S.exp := by
+  rintro g ⟨⟩ h
+  have hd := S.distinct; rw [h] at hd; simp at hd
+
+/-- **The merge at `gmult` has what a linear merge needs**, as the action's. -/
+theorem linearLaws_table : LinearLaws (perSymbol S) (EquationalTheory.equations S)
+    (Canon (perSymbol S).top) S.gmult S.neutral S.exp 2 1 S.add S.zero (some S.one) :=
+  linearLaws_action (lookup_exp S) (expsLaws S) (lookup_neutral S) (gmult_ne_exp S)
+    (lookup_gmult S) (sumLaws_add S) (by simp [Exponents.isZero])
+    (actionEqs_of_mem (actionEquations_sub S)) (hasACU_gmult S)
+    fun k a b hk => match k, hk with | [c], _ => eq_gmult_exp S c a b
 
 theorem symbolLaws (f : TSig.FunSym) (k : SymbolNorm TSig) (hl : (perSymbol S).lookup f = some k) :
     SymbolLaws (perSymbol S) (EquationalTheory.equations S) f k := by
@@ -440,12 +463,13 @@ theorem symbolLaws (f : TSig.FunSym) (k : SymbolNorm TSig) (hl : (perSymbol S).l
       List.not_mem_nil, or_false] at he
     rcases he with rfl | rfl <;> simp [ExpRing.eqs, ExpRing.eqsWithoutAC]
   · trivial
-  · exact expLaws S
+  · exact rootLaws_action (lookup_exp S) (expsLaws S) (lookup_neutral S)
+      (fun g hg => by
+        cases hg
+        exact ⟨_, ⟨lookup_gmult S, Or.inr ⟨S.add, rfl⟩⟩, linear_laws (linearLaws_table S)⟩)
+      (actionEqs_of_mem (actionEquations_sub S)) (fun g hg => by cases hg; exact hasACU_gmult S)
   · trivial
-  · refine ⟨unit_of_kept (lookup_neutral S), (hasACU_gmult S).unit, ?_⟩
-    have hL := linearLaws S
-    rw [canon_eq] at hL
-    exact linear_laws hL
+  · exact ⟨unit_of_kept (lookup_neutral S), (hasACU_gmult S).unit, linear_laws (linearLaws_table S)⟩
 
 /-- **The module's facts per symbol.** -/
 theorem laws : Laws (perSymbol S) (EquationalTheory.equations S) (eqsWithoutAC S) where
