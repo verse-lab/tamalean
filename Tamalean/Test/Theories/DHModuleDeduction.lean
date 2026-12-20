@@ -156,6 +156,34 @@ info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.closureCoreSw
 #guard_msgs in
 #print axioms DeductionRequirements.closureCoreSwap_of_add
 
+/-- **The case study's carrier computes the module.** -/
+theorem fullCarrier : FullCarrier registry.theory theorySymbols :=
+  ⟨Tamalean.Examples.DHModule.Dh.rtheory, rfl,
+    (rtheory_overAll theorySymbols).withDestructors _ _ _⟩
+
+/-- No core outside the module: its theory's symbols are the module's. -/
+theorem outside : ClosureCoreSwapAt registry requirements.tests
+    fun g => ¬ ModSym theorySymbols g :=
+  requirements.closureCoreSwapAt_outside fun g hg => by
+    cases g <;> first | rfl | exact absurd (by simp [ModSym, RingSym, theorySymbols]) hg
+
+/-- The same, with the closures at `mult` and `exp` proved from the cores at `add` and `gmult`. -/
+example (hadd : ClosureCoreSwapAt registry requirements.tests (· = theorySymbols.add))
+    (hgm : ClosureCoreSwapAt registry requirements.tests (· = theorySymbols.gmult))
+    (h₂ : OrderCoreRest registry requirements.tests [head]) {φ : TraceFormula protocolSig}
+    (hb : φ.bridgeableB = true) :=
+  requirements.holds_iff_exp fullCarrier (fun _ h => by
+      rcases h with rfl | rfl | rfl | rfl | rfl <;> decide +kernel)
+    (by decide +kernel) [head] hadd hgm outside h₂ constructionLaws hb
+
+/--
+info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.closureCoreSwap_of_add_gmult' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms DeductionRequirements.closureCoreSwap_of_add_gmult
+
 /-! Normal constructions are Tamarin's (N1): the application is its own normal form up to the
 arrangement of an AC symbol's arguments.  `(x + y) * (x - y)` normalizes to `x*x - y*y`, so it is
 no normal construction, and a sum known only by construction is one its last construction at
