@@ -18,10 +18,11 @@ rejects the option elsewhere.
 
 This file exercises the option on MinimalPSK: a plan `certify` finds, settled by its read trace
 and checked in pieces with their frames (`tamalean.settle "slice"`, the default) or as found
-(`"off"`), the closing plan of a step tactic, and the trace of an exists-trace lemma.  It is in
-the library `Tamalean.Examples.Native`, which `lake build` builds, so every pull request does.  The folder's other proofs are the WireGuard
-example's (`WireGuard/`), all of which compiled code checks: a library of its own,
-`Tamalean.Examples.Native.WireGuard`, which only the nightly build builds.
+(`"off"`), the closing plan of a step tactic, the steps of step tactics, and the trace of an
+exists-trace lemma.  It is in the library `Tamalean.Examples.Native`, which `lake build` builds, so
+every pull request does.  The folder's other proofs are the WireGuard example's (`WireGuard/`), all
+of which compiled code checks: a library of its own, `Tamalean.Examples.Native.WireGuard`, which
+only the nightly build builds.
 -/
 
 public section
@@ -56,6 +57,18 @@ theorem registerUnique :
         Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
   refute_enter
   refute
+
+set_option tamalean.check "native" in
+/-- A nonce is registered once, by step tactics: compiled code computes each step's cases, and
+checks the steps and the closer of the case the last one closes at once. -/
+theorem registerUniqueSteps :
+    model.Holds (tamarinFormula
+      All a b c d n #i #j.
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
+  refute_enter
+  origin Register 2
+  origin Register 2
+  collide 4
 
 set_option tamalean.check "native" in
 /-- A run can finish: the trace `certify` builds, checked by compiled code. -/
