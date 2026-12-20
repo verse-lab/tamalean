@@ -350,6 +350,57 @@ theorem noCancelM_iff' {a b : Sig.GTerm} (ha : T.normTerm a = a) :
     · simp only [not_exists, not_not] at hb
       exact ⟨y, by rw [hb y, Int.add_zero]; exact hy⟩
 
+/-- **A normal form whose coefficients are all at one key is the atom with it.** -/
+theorem eq_atom_of_block {a : Sig.GTerm} (ha : T.normTerm a = a) (hau : a ≠ .func u [])
+    {k : List Sig.GTerm}
+    (hblk : ∀ x, coefM op i u C n j h hi e x a ≠ 0 → ∃ y, x = .inr (k, y)) :
+    keyOf C n j a = some k := by
+  obtain ⟨hred, henc⟩ := hM.canon ha
+  -- no atom without a key, and no denominator
+  have hunk : ∀ v, InBag v (gflat op i u a) → keyOf C n j v ≠ none := by
+    intro v hv hk
+    have hne : coefM op i u C n j h hi e (.inl v) a ≠ 0 := by
+      simp only [coefM, hk, Option.isNone_none, ↓reduceIte, gcoefT_eq]
+      exact reduced_gcoef_ne_zero hred (by
+        rcases hv with hv | hv
+        · exact List.mem_append_left _ hv
+        · exact List.mem_append_right _ hv)
+    obtain ⟨y, hy⟩ := hblk _ hne
+    cases hy
+  have h2 : (gflat op i u a).2 = [] := List.eq_nil_iff_forall_not_mem.mpr fun v hv =>
+    hunk v (.inr hv) (hM.denom ha v hv)
+  -- every atom has the key `k`
+  have hkey : ∀ w ∈ (gflat op i u a).1, keyOf C n j w = some k := by
+    intro w hw
+    obtain ⟨k', hk'⟩ := Option.ne_none_iff_exists'.mp (hunk w (.inl hw))
+    obtain ⟨hl, hne⟩ := hM.keyed ha w hw k' hk'
+    obtain ⟨y, hy⟩ : ∃ y, coef h hi e y (valOf C n j w) ≠ 0 := by
+      by_contra hno
+      simp only [not_exists, not_not] at hno
+      exact hne (hl.eq_one hno)
+    have hc : coefM op i u C n j h hi e (.inr (k', y)) a ≠ 0 := by
+      simp only [coefM, hM.atomAt_eq ha hw hk', gcoefT_eq]
+      exact hy
+    obtain ⟨y', hy'⟩ := hblk _ hc
+    simp only [Sum.inr.injEq, Prod.mk.injEq] at hy'
+    rw [hk', hy'.1]
+  -- so one atom, which is `a`
+  have hone := hM.oneKey ha k
+  rw [List.filter_eq_self.mpr fun w hw => by simp [hkey w hw]] at hone
+  match h1 : (gflat op i u a).1, hone with
+  | [], _ =>
+      exfalso
+      apply hau
+      rw [← henc, h1, h2]
+      rfl
+  | [w], _ =>
+      have : a = w := by
+        rw [← henc, h1, h2]
+        rfl
+      rw [this]
+      exact hkey w (by rw [h1]; exact List.mem_singleton_self w)
+  | _ :: _ :: _, hle => simp at hle
+
 theorem coefM_one (x : MIdx Sig.toGTermSignature) :
     coefM op i u C n j h hi e x (.func u []) = 0 := by
   rcases x with x | ⟨k, y⟩
