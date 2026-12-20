@@ -1,0 +1,19 @@
+/*
+  A model edited in the file of its goal, before the edit: two rules
+  (Tamalean/Test/Tactics/EditedModel.lean).
+*/
+theory Edited
+begin
+
+builtins: hashing
+
+rule Start:
+  [ Fr(~a), Fr(~b) ] --[ Secret(~a) ]-> [ Out(~b), St(~a, ~b) ]
+
+rule Reply:
+  [ St(a, b), In(b) ] --[ Done(a) ]-> [ Out(h(b)) ]
+
+lemma secret:
+  "All a #i. Secret(a) @ i ==> not (Ex #j. K(a) @ j)"
+
+end

@@ -45,6 +45,11 @@ public import Tamalean.Metatheory.Theory.NamesKept
 public import Tamalean.Metatheory.Proof.Constraints.FreshTwiceSound
 public import Tamalean.Metatheory.Proof.Constraints.HeadsSound
 public import Tamalean.Metatheory.Proof.Constraints.ImpossibleChainSound
+public import Tamalean.Metatheory.Proof.Constraints.FreshTwiceWitnessSound
+public import Tamalean.Metatheory.Proof.Constraints.TimeGuardWitnessSound
+public import Tamalean.Metatheory.Proof.Constraints.TimeGuardLazySound
+public import Tamalean.Metatheory.Proof.Constraints.RuleIndexSound
+public import Tamalean.Metatheory.Proof.Constraints.ParentKept
 public import Tamalean.Metatheory.NonRedundant.GuardedInvarianceSound
 public import Tamalean.Metatheory.Proof.Uniqueness.Lineage
 public import Tamalean.Metatheory.Proof.Uniqueness.LineageCheckSound
@@ -144,6 +149,8 @@ public import Tamalean.Metatheory.Search.CertifyData
 public import Tamalean.Metatheory.Search.AttackerMoves
 public import Tamalean.Metatheory.Search.CollapsedPremise
 public import Tamalean.Metatheory.Search.Completeness
+public import Tamalean.Metatheory.Search.FramedAccept
+public import Tamalean.Metatheory.Search.FramedCompleteness
 public import Tamalean.Metatheory.Search.CompletenessInduction
 public import Tamalean.Metatheory.Search.EncodedMatch
 public import Tamalean.Metatheory.Search.RenamedNormal
@@ -178,6 +185,7 @@ public import Tamalean.Metatheory.Proof.Checker.RedundancyPrefixClosed
 public import Tamalean.Metatheory.NonRedundant.Prefixes
 public import Tamalean.Metatheory.Proof.Checker.RedundancyCheckerSound
 public import Tamalean.Metatheory.Proof.Checker.LeafPlanCheckerSound
+public import Tamalean.Metatheory.Proof.Checker.FramedSound
 public import Tamalean.Metatheory.Proof.Checker.RedundancyCommutativeSound
 public import Tamalean.Metatheory.Proof.Checker.RedundancyDeduction
 public import Tamalean.Metatheory.Proof.Checker.RedundancyDeductionCriteria
@@ -198,6 +206,8 @@ public import Tamalean.Metatheory.Proof.Checker.RefutationCheckerSound
 public import Tamalean.Metatheory.Proof.Checker.SyntacticCloserSound
 public import Tamalean.Metatheory.Proof.Checker.RenameSound
 public import Tamalean.Metatheory.Proof.Checker.SubstituteSlotSound
+public import Tamalean.Metatheory.Proof.Checker.SubstituteAtSound
+public import Tamalean.Metatheory.Proof.Checker.LeafPlanParentSound
 public import Tamalean.Metatheory.Proof.Leaves.Lemmas
 public import Tamalean.Metatheory.Normalized.RegistrySound
 public import Tamalean.Metatheory.Textbook.RenamingInvarianceSound
@@ -219,6 +229,8 @@ public import Tamalean.Metatheory.Theory.RTheorySound
 public import Tamalean.Metatheory.Normalized.Semantics
 public import Tamalean.Metatheory.Theory.SortedInsertSound
 public import Tamalean.Metatheory.Proof.Sources.GraphSourcesSound
+public import Tamalean.Metatheory.Proof.Sources.CaseSupplySound
+public import Tamalean.Metatheory.Proof.Sources.CaseDataSound
 public import Tamalean.Metatheory.Proof.Sources.GraphSourceCasesSound
 public import Tamalean.Metatheory.Proof.Sources.GraphSourceNames
 public import Tamalean.Metatheory.Search.GraphSourceNamesScope

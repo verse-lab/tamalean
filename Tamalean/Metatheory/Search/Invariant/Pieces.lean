@@ -270,9 +270,7 @@ def Piece.denote (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   | .coerce t j => [.node j (Node.ofSubst (AttackerRules.coerce Sig) fun _ => t)]
   | .edge s k t l => [.edge s k t l]
   | .chain d t l => [.chain d 0 t l]
-  | .imported g next u leaf =>
-      (leaf.map (g.renameAt next u)).filter fun c =>
-        !(g.goal.map (g.renameAt next u)).contains c && !c.isSolved
+  | .imported g next u leaf => (g.kept leaf).map (g.renameAt next u)
   | .solved φ => [.solved φ]
   | .normal c => [c]
 
@@ -827,9 +825,9 @@ theorem Piece.node_mem_imported (registry : GRuleRegistry Sig) [RegistryCarrier 
     {g : GraphSource Sig} {next : Supply} {u : EntryUse Sig} {leaf : Ctx Sig} {s : TimeMetaId}
     {n : Node Sig} (h : Constraint.node s n ∈ (Piece.imported g next u leaf).denote registry) :
     ∃ s₀ n₀ θ, Constraint.node s₀ n₀ ∈ leaf ∧ n = Node.ofSubst n₀.rule θ := by
-  obtain ⟨c, hc, hce⟩ := List.mem_map.mp (List.mem_filter.mp h).1
+  obtain ⟨c, hc, hce⟩ := List.mem_map.mp h
   obtain ⟨s₀, n₀, rfl, -, rfl⟩ := Constraint.rename_eq_node hce
-  exact ⟨s₀, n₀, _, hc, rfl⟩
+  exact ⟨s₀, n₀, _, (List.mem_filter.mp hc).1, rfl⟩
 
 /-! ## The obligations of an invariant -/
 
@@ -886,12 +884,15 @@ theorem LocalInv.OnSources.right {I J : LocalInv Sig} {sources : List (GraphSour
 
 /-! ## A case of pieces -/
 
-/-- **A case built of pieces**: the pieces `ps` in front of the context, each fitting, with the
-supply raised above them (`Supply.case`, which writes them in normal form). -/
+/-- **A case built of pieces**: its context is the pieces `ps` in front of the context, each
+fitting, written in normal form (`Supply.case`).  Its supply is the one `Supply.case` raises above
+the pieces, or the one a graph source gives its case (`GraphSource.caseSupply`): the invariants
+read the context. -/
 def Decomposed (registry : GRuleRegistry Sig) [RegistryCarrier registry] [RegistryEvidence registry]
     (sources : List (GraphSource Sig)) (next : Supply) (ctx : Ctx Sig) (c : Supply × Ctx Sig) :
     Prop :=
-  ∃ ps : List (Piece Sig), c = next.case registry.theory (ps.flatMap (·.denote registry)) ctx ∧
+  ∃ ps : List (Piece Sig),
+    c.2 = (next.case registry.theory (ps.flatMap (·.denote registry)) ctx).2 ∧
     ∀ p ∈ ps, p.Fits registry sources next ctx (ps.flatMap (·.denote registry) ++ ctx)
 
 theorem Decomposed.case {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -1011,7 +1012,8 @@ theorem Decomposed.holds {registry : GRuleRegistry Sig} [RegistryCarrier registr
     {next : Supply} {ctx : Ctx Sig}
     {c : Supply × Ctx Sig} (hd : Decomposed registry sources next ctx c) (h : I.Holds ctx) :
     I.Holds c.2 := by
-  obtain ⟨ps, rfl, hfit⟩ := hd
+  obtain ⟨ps, hc, hfit⟩ := hd
+  rw [hc]
   refine hn.respell (Respelled.case _ next _ ctx) (I.holds_append h fun d hd => ?_)
   obtain ⟨p, hp, hdp⟩ := List.mem_flatMap.mp hd
   exact hk p (hfit p hp) h (fun e he => List.mem_append_right _ he)
@@ -1544,17 +1546,10 @@ theorem LocalInv.ofFormulas_keeps (registry : GRuleRegistry Sig) [RegistryCarrie
     exact hinst hψ (h _ hφ φ rfl)
   case imported g n u leaf =>
     rintro _ _ _ ⟨rfl, hg, cs, hcs, hleaf, happ, -⟩ _ _ _ c hc χ hχ
-    obtain ⟨d, hd, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hc).1
+    obtain ⟨d, hdk, rfl⟩ := List.mem_map.mp hc
+    have hd := (List.mem_filter.mp hdk).1
     simp only [GraphSource.appliesAt, Bool.and_eq_true] at happ
-    have hs := List.all_eq_true.mp (List.all_eq_true.mp happ.2 leaf hleaf) d hd
-    -- the case keeps no constraint of the goal, renamed, so `d` is none of the goal's
-    have hdg : g.goal.contains d = false := by
-      cases h' : g.goal.contains d
-      · rfl
-      · have h'' := (List.mem_filter.mp hc).2
-        rw [List.contains_iff_mem.mpr (List.mem_map_of_mem (List.contains_iff_mem.mp h'))] at h''
-        cases h''
-    rw [hdg, Bool.false_or] at hs
+    have hs := GraphSource.renameSafe_of_casesSafe happ.2 hleaf hdk
     cases d with
     | formula φ =>
         simp only [GraphSource.renameAt, Constraint.rename, Constraint.formula.injEq] at hχ

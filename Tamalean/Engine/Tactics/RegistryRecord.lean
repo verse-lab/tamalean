@@ -2,8 +2,10 @@ module
 
 public import Tamalean.Engine.Tactics.LeafAutomation
 public import Tamalean.Engine.Search.PlanEncoding
+public import Tamalean.Engine.Tactics.SearchCompiled
 public meta import Tamalean.Engine.Tactics.LeafAutomation
 public meta import Tamalean.Engine.Search.PlanEncoding
+public meta import Tamalean.Engine.Tactics.SearchCompiled
 
 /-!
 # What `certify` evaluates once per model
@@ -183,12 +185,97 @@ def leafCacheFor (registry : Expr) (R? : Option Expr) : MetaM Leaf.Cache := do
     cache.groupAttrs.set r.groupAttrs
   return cache
 
+/-! ## The default settling, compiled where the model is registered
+
+Under the defaults (`tamalean.check "kernel"`, `tamalean.settle "slice"`) the search of a goal over
+a registry `r` is given the settling `fun D => Search.sliceSettled r D`, a closed term, which the
+tactic evaluates (`Interactive.evalSettlerImpl`).  Compiled for `evalExpr`, it is specialized by
+the code generator to the model's `RegistryEvidence` instance, which takes from a third of a second
+to a second: in every file that proves something about the model, at its first goal.
+`record_registry` declares that term as `r.sliceSettler` and compiles it, once, in the model's
+module, which a file that imports the model then evaluates with no compilation
+(`registeredSettler?`).  It is the same closed term: the tactic takes the declaration only where
+its value is the term it would compile, up to unfolding reducible declarations (a generated
+model's `registry` is an abbreviation), and compiles the term itself otherwise.  Both are the
+term over the copy of the signature the search runs over (`SearchCompiled.boxSymbols`). -/
+
+/-- The slice settling (`Search.sliceSettled`) and the framed check's soundness, which the tactic
+needs to use it. -/
+def sliceSettledConst : Name := `Tamalean.Engine.Refutation.Search.sliceSettled
+def framedSoundConst : Name := `Tamalean.Metatheory.Refutation.Checker.checkFramedPiece_sound
+
+/-- The declaration `record_registry r` compiles the default settling of `r` under. -/
+def settlerDeclName (registry : Name) : Name := registry ++ `sliceSettler
+
+/-- **The settling the tactic gives a search over `registry` with the criteria data of type
+`Dty`**: `fun D => Search.sliceSettled registry D`, its instances synthesized, built as the tactic
+builds it (`certifyCurrentLeafPrepare`). -/
+def sliceSettlerTerm (registry Dty : Expr) : MetaM Expr :=
+  withLocalDeclD `D Dty fun x => do mkLambdaFVars #[x] (← mkAppM sliceSettledConst #[registry, x])
+
+/-- **Declare and compile the default settling of `registry`** (`sliceSettlerTerm`) as
+`settlerDeclName registry`, where the slice settling and the framed check's soundness are imported
+and the declaration is not there yet; nothing where the term cannot be built (an instance
+missing), declared or compiled. -/
+def recordSettler (registry : Name) : MetaM Unit := do
+  let env ← getEnv
+  unless env.contains sliceSettledConst && env.contains framedSoundConst do return
+  let name := settlerDeclName registry
+  if env.contains name then return
+  let regE := mkConst registry
+  let ty ← whnfR (← inferType regE)
+  -- `@GRuleRegistry sig inst`, the signature and its destructors
+  unless ty.isAppOfArity ``GRuleRegistry 2 do return
+  let some s ← (try some <$> sliceSettlerTerm regE (← mkAppM ``CriteriaData #[ty.appFn!.appArg!])
+    catch _ => pure none) | return
+  let s ← instantiateMVars s
+  if s.hasMVar || s.hasFVar then return
+  let s ← SearchCompiled.boxSymbols s
+  let type ← inferType s
+  let decl := Declaration.defnDecl
+    { name := name, levelParams := [], type := type, value := s, hints := .abbrev,
+      safety := .safe }
+  -- public, so that a module that imports the model finds it, as it finds the registry.  Where it
+  -- cannot be declared or compiled (a registry written by hand whose settling reaches a private
+  -- instance, say), nothing is declared and the goals compile the settling as before: recording
+  -- never makes a model fail.  Added and compiled at once (not `Elab.async`, under which the
+  -- kernel's and the compiler's errors would be reported later, as the command's), and the
+  -- environment as it was where either fails (the kernel adds a declaration that fails as an
+  -- axiom).
+  let env ← getEnv
+  try
+    withOptions (Elab.async.set · false) <| withExporting <| addAndCompile decl
+  catch e =>
+    setEnv env
+    trace[tamalean.settler] "{name} is not declared: {e.toMessageData}"
+
+/-- **The compiled settling of the model for the settling `s`** the tactic would evaluate: the
+declaration `record_registry` made for the registry `s` settles (`recordSettler`), where its value
+is `s`, or `s` up to unfolding reducible declarations. -/
+def registeredSettler? (s : Expr) : MetaM (Option Name) := do
+  let .lam _ _ body _ := s | return none
+  -- `@Search.sliceSettled Sig inst registry carrier evidence D`: the registry is the third
+  unless body.isAppOfArity sliceSettledConst 6 do return none
+  let some r ← registryRecord? (body.getArg! 2) | do
+    trace[tamalean.settler] "no record for the registry {body.getArg! 2}"
+    return none
+  let name := settlerDeclName r.registry
+  let some (.defnInfo v) := (← getEnv).find? name | do
+    trace[tamalean.settler] "no declaration {name}"
+    return none
+  let s ← SearchCompiled.boxSymbols s
+  if v.value == s then return some name
+  if ← withNewMCtxDepth (withReducible (isDefEq v.value s)) then return some name
+  trace[tamalean.settler] "{name} is{indentExpr v.value}\nnot the settling{indentExpr s}"
+  return none
+
 /-- `record_registry r` — evaluate the symbol tables of the registry `r` and the facts every leaf
 over its criteria gets, and store them in the environment, so that `certify` and the step
 tactics do not evaluate them again for each goal about `r` (`recordRegistry`).  The
 `tamarin_theory` frontend records every registry it defines; a registry written by hand can be
 recorded with this command, after its instances (`HasRedundancyCriteria`, `RegistryEvidence`,
-`Leaf.LeafTheory`).  A registry that is recorded again gets the new record. -/
+`Leaf.LeafTheory`).  A registry that is recorded again gets the new record.  The command also
+declares and compiles the registry's default settling (`recordSettler`). -/
 syntax (name := recordRegistryStx) "record_registry " ident : command
 
 elab_rules : command
@@ -196,5 +283,6 @@ elab_rules : command
       let n ← liftCoreM <| realizeGlobalConstNoOverloadWithInfo id
       let r ← liftTermElabM <| recordRegistry n
       modifyEnv (registryRecordExt.addEntry · r)
+      liftTermElabM <| recordSettler n
 
 end Tamalean.Engine.Refutation.Interactive

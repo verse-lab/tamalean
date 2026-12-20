@@ -24,7 +24,7 @@ last position (`lastClash`), or at the edge's end; that last case is dropped bec
 there has the edge's `St(~id)` as its other premise, which the step at the edge's end cannot take
 beside the edge's (`injectiveEndApartB`).  Without the drop the search solves the remaining
 premises and closes each case by the two edges out of the one conclusion of the `Create`
-(`edgeUnique`): 33 nodes instead of 27.
+(`edgeUnique`): 33 nodes instead of 27, as the search settles its plans.
 
 The last section reads the cases of the step on contexts written by hand, one for each kind of
 node at `#j`: the case `#j = #t` is dropped exactly where the node there has a second premise
@@ -50,9 +50,9 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 28 nodes, 2 leaves, all by a reflected closer: cyclicOrder ×1, lastClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 24 nodes, 2 leaves, all by a reflected closer: cyclicOrder ×1, lastClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: instantiate 6, solvePremise 5, substituteSlot 4, freshUnique 3, solveAction 3, splitNotBefore 2, decomposeFormula 1, edgeUnique 1, injectiveEdge 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: instantiate 6, substituteSlot 6, solvePremise 5, freshUnique 3, solveAction 3, splitNotBefore 2, decomposeFormula 1, edgeUnique 1, injectiveEdge 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 theorem one_use : Lemmas.one_use := by

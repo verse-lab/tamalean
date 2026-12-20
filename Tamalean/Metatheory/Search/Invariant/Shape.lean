@@ -1794,10 +1794,11 @@ theorem Piece.passes_denote (hrules : RulesPass P registry) (hdata : DataPass P)
   | imported g n u leaf =>
       obtain ⟨rfl, hg, cs, hcs, hleaf, happ, A, s, hu⟩ := hf
       have hθ := useAt_passes hctx happ hu
-      refine (passes_map fun d hd => ?_).filter _
+      refine passes_map fun d hd => ?_
       unfold GraphSource.renameAt
       refine Constraint.passes_rename (fun m => ?_) _ d
-        ((ht g hg).2 _ _ cs hcs leaf hleaf d (List.mem_append_left _ hd))
+        ((ht g hg).2 _ _ cs hcs leaf hleaf d
+          (List.mem_append_left _ (GraphSource.mem_of_mem_kept hd)))
       unfold useSubst
       split
       · exact hθ m

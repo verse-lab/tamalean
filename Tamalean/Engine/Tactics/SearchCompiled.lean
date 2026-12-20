@@ -5,6 +5,8 @@ public import Lean.Meta.WHNF
 public import Lean.Meta.InferType
 public import Lean.Compiler.IR.CompilerM
 import Lean.Compiler.Options
+import Lean.Compiler.NoncomputableAttr
+public import Lean.Compiler.ImplementedByAttr
 public import Tamalean.Engine.Syntax.EnumDecEq
 
 /-!
@@ -72,10 +74,14 @@ def isNativeModule (m : Name) : Bool :=
 /-- The IR of `n`, as the interpreter finds it: the full IR a `meta import` or `import all`
 provides, else the module's exported IR, else that of the current file. -/
 def interpDecl? (env : Environment) (n : Name) : Option Decl :=
+  -- a module's entries are sorted by `Name.quickLt` (`declMapExt`'s export), so they are searched
+  -- as the interpreter searches them, by bisection: a scan of a large model's module took
+  -- milliseconds a lookup
+  let find := fun (ds : Array Decl) =>
+    ds.binSearch (Decl.extern n #[] default default) fun a b => Name.quickLt a.name b.name
   match env.getModuleIdxFor? n with
   | some idx =>
-      (declMapExt.getModuleIREntries env idx).find? (·.name == n) <|>
-      (declMapExt.getModuleEntries env idx).find? (·.name == n)
+      find (declMapExt.getModuleIREntries env idx) <|> find (declMapExt.getModuleEntries env idx)
   | none => (declMapExt.getState env).find? n
 
 /-- The declarations `b` calls (`false`) and those it closes over, building a closure that may be
@@ -318,10 +324,128 @@ partial def underProj : Lean.Expr → Lean.Expr
   | .proj _ _ s => underProj s
   | e => if e.getAppFn.isProj then underProj e.getAppFn else e
 
-/-- The walk's state: the values read, what it found, how many values it read, and the answers
-of `mayHoldFunctions`. -/
-abbrev WalkM := StateT (Std.HashSet Lean.Expr × Array Found × Nat) <|
-  StateT (Std.HashMap Lean.Expr Bool) MetaM
+/-! ## What a closed value means in this file
+
+A cache kept for the rest of the process (the walk's findings below a value, the settlings the
+tactics evaluate) is keyed by a closed term, whose constants mean the same for the whole process
+when they are imported: the modules a file imports do not change while it is elaborated.  The
+declarations of the current file do: in the language server a file's process outlives its edits,
+and a declaration edited above a goal is elaborated again.  So an entry records the declarations
+of the current file its term reaches (`localDeps`), as they were, and is used only while each is
+still the same (`localDepsCurrent`). -/
+
+/-- Declarations of the current file, by name, as an entry of a cache saw them. -/
+abbrev LocalDeps := Array (Name × ConstantInfo)
+
+/-- The constants a declaration names in its type and value, its constructors or its type, and the
+implementation it is compiled from (`getImplementedBy?`, a `partial def`'s `_unsafe_rec`). -/
+def declRefs (env : Environment) (n : Name) (ci : ConstantInfo) : Array Name := Id.run do
+  let mut next := ci.type.getUsedConstants
+  if let some v := ci.value? (allowOpaque := true) then next := next ++ v.getUsedConstants
+  match ci with
+  | .inductInfo v => next := next ++ v.ctors.toArray ++ v.all.toArray
+  | .ctorInfo v => next := next.push v.induct
+  | _ => pure ()
+  if let some impl := Compiler.getImplementedBy? env n then next := next.push impl
+  return next.push (n ++ `_unsafe_rec)
+
+/-- **The declarations of the current file `e` reaches**, and those they reach in turn
+(`declRefs`), with what each is now.  `extra` are more names to start from.  Imported declarations
+are left out: they mean the same for the whole process; so are theorems: neither compiled code nor
+the walk reads a proof, and the proof of a theorem being elaborated may not be there yet.  `refs`
+keeps `declRefs` of the declarations met, for the next call in the same environment. -/
+def localDepsWith (env : Environment) (e : Lean.Expr) (extra : Array Name)
+    (refs : NameMap (Array Name)) : LocalDeps × NameMap (Array Name) := Id.run do
+  let isLocal := fun (n : Name) => (env.getModuleIdxFor? n).isNone
+  let mut refs := refs
+  let mut todo : Array Name := (e.getUsedConstants ++ extra).filter isLocal
+  let mut seen : NameSet := {}
+  let mut out : LocalDeps := #[]
+  while h : todo.size > 0 do
+    let n := todo[todo.size - 1]
+    todo := todo.pop
+    if seen.contains n then continue
+    seen := seen.insert n
+    let some ac := env.findAsync? n | continue
+    if ac.kind == .thm then continue
+    let ci := ac.toConstantInfo
+    out := out.push (n, ci)
+    let next ← match refs.find? n with
+      | some r => pure r
+      | none =>
+          let r := (declRefs env n ci).filter isLocal
+          refs := refs.insert n r
+          pure r
+    todo := todo ++ next.filter (!seen.contains ·)
+  return (out, refs)
+
+/-- `localDepsWith`, on its own. -/
+def localDeps (env : Environment) (e : Lean.Expr) (extra : Array Name := #[]) : LocalDeps :=
+  (localDepsWith env e extra {}).1
+
+/-- Every declaration of `deps` is still what it was (`localDeps`). -/
+def localDepsCurrent (env : Environment) (deps : LocalDeps) : Bool :=
+  deps.all fun (n, ci) => match env.findAsync? n with
+    | some ac => ac.kind != .thm && ac.toConstantInfo == ci
+    | none => false
+
+/-- `e` reaches no declaration of the current file: only imported constants, which mean the same
+for the whole process. -/
+def onlyImported (env : Environment) (e : Lean.Expr) : Bool :=
+  (e.find? fun c => c.isConst && (env.getModuleIdxFor? c.constName!).isNone).isNone
+
+/-- The walk's state: the values read (`seen`), what it found, how many values it read, the values
+it is reading, each with its depth from 1 (`path`: a value met again below itself is a cycle,
+which the walk of that value completes), and the least depth of a value on the path that the walk
+below the current value met again, `0` where it passed over a value it does not know the findings
+of (`low`): the walk of a value is complete, and remembered (`walkMemo`), where `low` is at least
+its own depth.  Each walk has its own: several goals may be elaborated at once (`Elab.async`). -/
+structure WalkState where
+  seen : Std.HashSet Lean.Expr := {}
+  found : Array Found := #[]
+  n : Nat := 0
+  path : Std.HashMap Lean.Expr Nat := {}
+  low : Nat := 1000000000
+  /-- `declRefs` of the current file's declarations met (`localDepsWith`). -/
+  refs : NameMap (Array Name) := {}
+
+/-- The walk, with the answers of `mayHoldFunctions`. -/
+abbrev WalkM := StateT WalkState <| StateT (Std.HashMap Lean.Expr Bool) MetaM
+
+/-- What the walk found below a closed value, and the declarations of the current file the value
+reaches, as they were then (`localDeps`). -/
+structure WalkMemo where
+  deps : LocalDeps
+  found : Array Found
+
+/-- **What the walk found below a value, kept for the rest of the process** (`walkValue`): the
+searches of a file's goals are given the same registry, criteria data and sources, which the walk
+would otherwise read again for every goal.  Keyed by the value, the declaration whose code it is
+and whether it is the signature's.  An entry is kept only where the walk below the value was
+complete: no value below it passed over as read already, and the bound on the values read not
+reached (`WalkState.low`); it is used only while the declarations of the current file the value
+reaches are what they were (`localDepsCurrent`).  Walks running at once share it: each entry is
+written whole, and two walks that write the same key write the same findings. -/
+initialize walkMemo : IO.Ref (Std.HashMap (Lean.Expr × Option Name × Bool) WalkMemo) ←
+  IO.mkRef {}
+
+/-- The answers of `mayHoldFunctions` for closed types made of imported constants only, kept for
+the rest of the process. -/
+initialize mayHoldMemo : IO.Ref (Std.HashMap Lean.Expr Bool) ← IO.mkRef {}
+
+/-- Of the answers `cache` of `mayHoldFunctions`, keep those for types of imported constants only
+(`onlyImported`) that the memo read before (`old`) lacks. -/
+def keepMayHold (old cache : Std.HashMap Lean.Expr Bool) : MetaM Unit := do
+  let env ← getEnv
+  let new := cache.fold (init := #[]) fun acc ty b =>
+    if old.contains ty || !onlyImported env ty then acc else acc.push (ty, b)
+  unless new.isEmpty do mayHoldMemo.modify fun m => new.foldl (fun m (ty, b) => m.insert ty b) m
+
+/-- What the walk found below the closed value `key.1`, remembered, if the declarations it reaches
+are still what they were. -/
+def walkMemoFind? (key : Lean.Expr × Option Name × Bool) : WalkM (Option (Array Found)) := do
+  let some m := (← walkMemo.get)[key]? | return none
+  return if localDepsCurrent (← getEnv) m.deps then some m.found else none
 
 mutual
 
@@ -331,9 +455,46 @@ reduces to (`reduceTracking`), or for a structure off its projections.  A value 
 builds holds the functions of its arguments. -/
 partial def walkValue (e : Lean.Expr) (origin : Option Name) (sig := false) :
     WalkM Unit := do
-  let (seen, found, n) ← get
-  if seen.contains e || n > 20000 then return
-  set (seen.insert e, found, n + 1)
+  let s ← get
+  -- a value is read once for each declaration whose code it is, and for the signature or not
+  let seenKey := Lean.mkMData ((KVMap.empty.insert `searchCompiled.seen
+    (.ofName (origin.getD .anonymous))).insert `searchCompiled.sig (.ofBool sig)) e
+  if s.seen.contains seenKey || s.n > 20000 then
+    -- a value read already in this walk, whose walk was complete: what it found, again, so that
+    -- the walk of the values above it stays complete; otherwise they are not remembered
+    if s.n ≤ 20000 && !e.hasFVar && !e.hasMVar then
+      if let some fs ← walkMemoFind? (e, origin, sig) then
+        modify fun s => { s with found := s.found ++ fs }
+        return
+      -- a value the walk is reading, met again below itself: a cycle, complete at that value
+      if let some d := s.path[seenKey]? then
+        modify fun s => { s with low := min s.low d }
+        return
+    modify fun s => { s with low := 0 }
+    return
+  -- a closed value walked before: what was found below it (`walkMemo`)
+  let memo := !e.hasFVar && !e.hasMVar
+  let key := (e, origin, sig)
+  if memo then
+    if let some fs ← walkMemoFind? key then
+      modify fun s => { s with seen := s.seen.insert seenKey, found := s.found ++ fs, n := s.n + 1 }
+      return
+  let d := s.path.size + 1
+  let low₀ := s.low
+  let start := s.found.size
+  set { s with seen := s.seen.insert seenKey, n := s.n + 1, path := s.path.insert seenKey d,
+               low := d + 1 }
+  walkValueRead e origin sig
+  let s ← get
+  set { s with path := s.path.erase seenKey, low := min low₀ s.low }
+  if memo && s.low ≥ d then
+    let (deps, refs) := localDepsWith (← getEnv) e origin.toArray s.refs
+    modify fun s => { s with refs }
+    walkMemo.modify (·.insert key { deps, found := s.found.extract start s.found.size })
+
+/-- `walkValue` on a value not read before. -/
+partial def walkValueRead (e : Lean.Expr) (origin : Option Name) (sig : Bool) :
+    WalkM Unit := do
   let ty ← whnf (← inferType e)
   unless ← (mayHoldFunctions ty : StateT _ MetaM Bool) do return
   let sig := sig || ty.getAppFn.constName?.any signatureTypes.contains
@@ -364,10 +525,10 @@ partial def walkStuck (e : Lean.Expr) (origin : Option Name) (sig : Bool) :
         for a in e.getAppArgs do walkValue a origin sig
       else
         let what := m!"{MessageData.ofConstName c} (its code could not be read further)"
-        modify fun (s, f, n) => (s, f.push ⟨what, some c, sig⟩, n)
+        modify fun s => { s with found := s.found.push ⟨what, some c, sig⟩ }
   | .fvar _ | .bvar _ | .mvar _ => return
   | _ =>
-      modify fun (s, f, n) => (s, f.push ⟨m!"{e}", origin, sig⟩, n)
+      modify fun s => { s with found := s.found.push ⟨m!"{e}", origin, sig⟩ }
 
 /-- A function the search may call: reduced (`reduceTracking`), a lambda is code of the
 declaration it was unfolded from, which is not native; an application of a native function is
@@ -383,10 +544,10 @@ partial def functionLeaf (e : Lean.Expr) (origin : Option Name) (sig : Bool) :
       if !isNative (← getEnv) d then
         let what := m!"{e}, a lambda of {MessageData.ofConstName d}'s code applied to arguments, \
           which the compiler may eta-expand into a closure of its own"
-        modify fun (s, f, n) => (s, f.push ⟨what, some d, sig⟩, n)
+        modify fun s => { s with found := s.found.push ⟨what, some d, sig⟩ }
   let (e', o) ← reduceTracking e origin
   if e'.isLambda then
-    modify fun (s, f, n) => (s, f.push ⟨m!"{e'}", o, sig⟩, n)
+    modify fun s => { s with found := s.found.push ⟨m!"{e'}", o, sig⟩ }
   else
     -- a native function applied to arguments, as the declaration `o` builds it: the closure is
     -- native only if `o`'s compiled code builds a closure of the function; where it builds none,
@@ -400,7 +561,7 @@ partial def functionLeaf (e : Lean.Expr) (origin : Option Name) (sig : Bool) :
           !cs.any (g.isPrefixOf ·) then
         let what := m!"{e'}, which {MessageData.ofConstName d}'s compiled code builds no \
           closure of: the compiler inlined {MessageData.ofConstName g}"
-        modify fun (s, f, n) => (s, f.push ⟨what, some d, sig⟩, n)
+        modify fun s => { s with found := s.found.push ⟨what, some d, sig⟩ }
     walkStuck e' o sig
 
 end
@@ -410,9 +571,10 @@ arguments hold run that is not native (`walkValue`).  Code of a model's signatur
 is read or built from a signature (`signatureTypes`), is marked so. -/
 def interpretedSearch (e : Lean.Expr) : MetaM (Array Found) := do
   let e ← instantiateMVars e
-  let (((), (_, found, _)), _) ←
-    ((e.getAppArgs.forM fun a => walkValue a none).run ({}, #[], 0)).run {}
-  found.mapM fun f => do
+  let old ← mayHoldMemo.get
+  let (((), st), cache) ← ((e.getAppArgs.forM fun a => walkValue a none).run {}).run old
+  keepMayHold old cache
+  st.found.mapM fun f => do
     let some d := f.decl | return f
     let some ci := (← getEnv).find? d | return f
     let sig ← forallTelescope ci.type fun _ ty => do
@@ -438,7 +600,17 @@ def checkSearchCompiled (what : String) (e : Lean.Expr) : MetaM Unit := do
       | some d => MessageData.ofConstName d
       | none => m!"the term"
     m!"\n  {decl} ({mod?.map toString |>.getD "this file"}): {f.what}"
-  let lines := found.toList.map line
+  -- a value found again through `walkMemo` is listed once
+  let lines ← if found.isEmpty then pure [] else do
+    let mut seen : Std.HashSet String := {}
+    let mut out := #[]
+    for f in found do
+      let l := line f
+      let k ← l.toString
+      unless seen.contains k do
+        seen := seen.insert k
+        out := out.push l
+    pure out.toList
   if traced then
     let mut code : Std.HashSet Name := {}
     for f in all do
@@ -493,11 +665,12 @@ def enumSignature (c : Name) : MetaM Bool := do
     mkApp (mkConst ``Tamalean.Spec.GProtocolSignature.FactSym) (mkConst c)].allM enumOrEmpty
 
 /-- The value of `c` if the search rebuilds it over the copy: a definition of a file that is not
-precompiled, of a structure that may hold functions (`holds` caches `mayHoldFunctions`). -/
+precompiled, of a structure that may hold functions (`holds` caches `mayHoldFunctions`).  Not a
+`noncomputable` one: the copy compiles only what the term does. -/
 def rebuiltValue? (holds : IO.Ref (Std.HashMap Lean.Expr Bool)) (c : Name) (ls : List Level) :
     MetaM (Option Lean.Expr) := do
   let env ← getEnv
-  if isNative env c then return none
+  if isNative env c || isNoncomputable env c then return none
   let some (.defnInfo v) := env.find? c | return none
   let .const S _ := (← whnf v.type).getAppFn | return none
   unless isStructure env S do return none
@@ -517,7 +690,8 @@ partial def boxSymbols (e : Lean.Expr) : MetaM Lean.Expr := do
     return b
   unless ← e.getUsedConstants.anyM isSig do return e
   let values ← IO.mkRef ({} : Std.HashMap Lean.Expr Lean.Expr)
-  let holds ← IO.mkRef ({} : Std.HashMap Lean.Expr Bool)
+  let old ← mayHoldMemo.get
+  let holds ← IO.mkRef old
   let rec go (e : Lean.Expr) : MetaM Lean.Expr :=
     Core.transform e (pre := fun
       | sub@(.const c ls) => do
@@ -532,6 +706,8 @@ partial def boxSymbols (e : Lean.Expr) : MetaM Lean.Expr := do
           values.modify (·.insert sub r)
           return .done r
       | _ => return .continue)
-  go e
+  let r ← go e
+  keepMayHold old (← holds.get)
+  return r
 
 end Tamalean.Engine.SearchCompiled

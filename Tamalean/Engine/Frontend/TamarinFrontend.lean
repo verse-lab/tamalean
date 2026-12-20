@@ -11,6 +11,8 @@ public import Tamalean.Engine.Normalized.DestructorFree
 public import Tamalean.Engine.Theory.DestructorConservative
 public import Tamalean.Engine.Proof.Invariants.TheoryExposure
 public import Tamalean.Engine.Tactics.RegistryRecord
+public import Tamalean.Engine.Tactics.KernelRegistry
+public import Tamalean.Engine.Proof.Invariants.ExposureKernelForm
 public meta import Tamalean.Engine.Normalized.Carrier
 public meta import Tamalean.Engine.Syntax.Attacker
 public meta import Tamalean.Engine.Normalized.LawfulCarrier
@@ -22,6 +24,7 @@ public meta import Tamalean.Engine.Normalized.DestructorFree
 public meta import Tamalean.Engine.Theory.DestructorConservative
 public meta import Tamalean.Engine.Proof.Invariants.TheoryExposure
 public meta import Tamalean.Engine.Tactics.RegistryRecord
+public meta import Tamalean.Engine.Tactics.KernelRegistry
 
 /-!
 # Embedded Tamarin frontend: `tamarin_theory … end`
@@ -1237,6 +1240,10 @@ def emitModelTheory (carrier : String) : CommandElabM Unit := do
     (Tamalean.Metatheory.SplitAttacker.isNormalizingFor_equations model model_wellKinded \
       (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm)) \
     (fun _ => rfl) (fun _ => rfl)")
+  -- the registry as a literal, which the kernel's plan checks read in place of the computation
+  -- of the attacker's rules (`kernel_registry`, `Tactics/KernelRegistry.lean`); where it fails,
+  -- the checks read the registry as it is defined
+  discard <| tryEmitCmd "kernel_registry registry"
 
 /-- The symbols of an equational builtin that get the theory-deconstruction rules
 `[KD xᵢ, KU xⱼ (j ≠ i)] --> [KD f(x₁, …, xₙ)]` (`AttackerRules.kdTheoryRule`): every symbol of a
@@ -2209,7 +2216,8 @@ def emitGroundHeads (theory : Option String) : CommandElabM Unit := do
 over every trace, a source table and a table of premise goals each (`source_table`,
 `source_table … premises`, `source_table_all_traces`, `source_table_all_traces … premises`), each
 pair registered as graph sources of their goals' kinds (`SourceEntry.graphSources` followed by
-`SourceEntry.graphSourcesWithPremises`) with its certificate: `DefaultGraphSourcesUnderCriteria`
+`SourceEntry.graphSourcesWithPremises`; with the data of their cases written out by
+`source_case_data`, which the checker reads, `SourceEntry.graphSourcesD`) with its certificate: `DefaultGraphSourcesUnderCriteria`
 with `CertifiedGraphSourcesOn` and `DefaultGraphSources` with `CertifiedGraphSources`, from the
 entries' certificates (`SourceEntry.graphSourcesExtendOn`,
 `SourceEntry.graphSourcesWithPremisesExtendOn`, and their counterparts over every trace).  Every
@@ -2275,6 +2283,22 @@ def emitSourceTables (registry : String) (underCriteria := true)
     -- a source table and a table of premise goals, as graph sources of their goals' kinds
     let sources (T TP : String) :=
       s!"({ns}.SourceEntry.graphSources {T} ++ {ns}.SourceEntry.graphSourcesWithPremises {TP})"
+    -- the data of the two tables' cases written out (`source_case_data`), where the proof library
+    -- is loaded and they encode: the sources then read them (`SourceEntry.graphSourcesD`)
+    let withData (T TP : String) : CommandElabM Bool := do
+      unless (← getEnv).contains
+          `Tamalean.Engine.Refutation.Checker.SourceEntry.graphSourcesD_extendsOn_of do
+        return false
+      let mut ok := true
+      for X in [T, TP] do
+        ok := ok && (← tryEmitCmd (s!"source_case_data {X} for {registry} :=\n" ++
+          s!"  {ns}.SourceEntry.caseDataOf {X} (List.map {ns}.SourceEntry.cases {X})"))
+        ok := ok && (← getEnv).contains ((← getCurrNamespace) ++ (X ++ "_data_eq").toName)
+      return ok
+    let sourcesD (T TP : String) :=
+      s!"({ns}.SourceEntry.graphSourcesD false {T} (List.map {ns}.SourceEntry.cases {T}) " ++
+      s!"{T}_data {T}_data_eq ++\n    {ns}.SourceEntry.graphSourcesD true {TP} " ++
+      s!"(List.map {ns}.SourceEntry.cases {TP}) {TP}_data {TP}_data_eq)"
     -- the pair under the model's criteria, where it has criteria
     if underCriteria && (layer || deduction) then
       let T := s!"{registry}_sourceTable"
@@ -2282,13 +2306,19 @@ def emitSourceTables (registry : String) (underCriteria := true)
       let R := s!"(Tamalean.Metatheory.HasRedundancyCriteria.criteria (registry := {registry}))"
       emitCmd s!"source_table {T} for {registry}"
       emitCmd s!"source_table {TP} for {registry} premises"
+      let data ← withData T TP
+      let S := if data then sourcesD T TP else sources T TP
+      let wrap (c : String) (premises : Bool) : String :=
+        if !data then c
+        else if premises then s!"{ns}.SourceEntry.graphSourcesD_extendsOn_premises ({c})"
+        else s!"{ns}.SourceEntry.graphSourcesD_extendsOn_of ({c})"
       emitCmd (s!"instance (priority := mid) : {ns}.DefaultGraphSourcesUnderCriteria {registry} :=\n" ++
-        s!"  ⟨{sources T TP}⟩")
+        s!"  ⟨{S}⟩")
       emitCmd (s!"instance : {nsMeta}.CertifiedGraphSourcesOn {registry} {R}.NonRedundant\n" ++
-        s!"    {sources T TP} :=\n" ++
+        s!"    {S} :=\n" ++
         s!"  ⟨{ns}.GraphSource.extendsOn_append\n" ++
-        s!"    ({ns}.SourceEntry.graphSourcesExtendOn {registry} {R} {T}.checked)\n" ++
-        s!"    ({ns}.SourceEntry.graphSourcesWithPremisesExtendOn {registry} {R} {TP}.checked)⟩")
+        s!"    ({wrap s!"{ns}.SourceEntry.graphSourcesExtendOn {registry} {R} {T}.checked" false})\n" ++
+        s!"    ({wrap s!"{ns}.SourceEntry.graphSourcesWithPremisesExtendOn {registry} {R} {TP}.checked" true})⟩")
     -- the pair over every trace, over a destructor layer over free constructors only (with ground
     -- equations or without)
     if layer then
@@ -2296,10 +2326,15 @@ def emitSourceTables (registry : String) (underCriteria := true)
       let TP := s!"{registry}_premiseTableAll"
       emitCmd s!"source_table_all_traces {T} for {registry}"
       emitCmd s!"source_table_all_traces {TP} for {registry} premises"
-      allTraces := [(sources T TP,
+      let data ← withData T TP
+      let wrap (c : String) (premises : Bool) : String :=
+        if !data then c
+        else if premises then s!"{ns}.SourceEntry.graphSourcesD_extendsOn_premises ({c})"
+        else s!"{ns}.SourceEntry.graphSourcesD_extendsOn_of ({c})"
+      allTraces := [(if data then sourcesD T TP else sources T TP,
         s!"{ns}.GraphSource.extendsOn_append\n" ++
-        s!"    ({ns}.SourceEntry.graphSourcesExtendOn_all {registry} {T}.checked)\n" ++
-        s!"    ({ns}.SourceEntry.graphSourcesWithPremisesExtendOn_all {registry} {TP}.checked)")]
+        s!"    ({wrap s!"{ns}.SourceEntry.graphSourcesExtendOn_all {registry} {T}.checked" false})\n" ++
+        s!"    ({wrap s!"{ns}.SourceEntry.graphSourcesWithPremisesExtendOn_all {registry} {TP}.checked" true})")]
   -- the sources of fresh names and of protocol symbols over every trace, after the tables
   allTraces := allTraces ++ exposure
   -- the parts in order, `S₁ ++ (S₂ ++ …)`, with their certificates
@@ -2395,9 +2430,14 @@ def emitExposureTable (registry analysis : String) (call : Option String := none
     ",\n   ".intercalate (entries.map (·.1)) ++ "]")
   emitCmd (s!"def {followed} : List (List (protocolSig.FactSym × Nat)) :=\n  [" ++
     ",\n   ".intercalate (entries.map (·.2)) ++ "]")
+  -- the check by the kernel form of `Exposure.tableValidAt` where it was made
+  -- (`ExposureKernelForm.lean`), on the registry's literal
+  let byKernel := if (← getEnv).contains
+      (((`Tamalean.Engine.KFU).str (``Tamalean.Engine.Exposure.tableValidAt).toString).str "eqc") then
+      "kernel_form_decide" else "decide +kernel"
   unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
       s!"theorem {table}_valid : {ns}.TableValid {analysis} {table} :=\n" ++
-      s!"  {ns}.TableValid.of_tableValidAt (Ps := {followed}) (by decide +kernel)") do
+      s!"  {ns}.TableValid.of_tableValidAt (Ps := {followed}) (by {byKernel})") do
     return none
   return some table
 
@@ -2532,6 +2572,8 @@ attacker.  Its open table is `theoryOpen` of the theory `base` and the model's l
   applications, `KU(f(?0, …, ?k-1))`, from the table of symbols.  A signature `sign(m, k)` has as
   sites the rules that output one and the attacker's construction.
 
+Each source reads the data of its cases, written out with the table (`source_case_data`,
+`Exposure.theoryGraphSourceD`, `Exposure.theoryHeadSourcesD`), where the proof library is loaded.
 Each table is the analysis's result, computed with the compiled code and emitted as data with the
 positions it followed, which the kernel checks in `<registry>_<kind>Table_valid`
 (`emitExposureTable`), so the data is untrusted; that the table of symbols lists only symbols at
@@ -2565,17 +2607,29 @@ def emitTheoryExposureSource (registry base law layer : String) :
   let ck := "Tamalean.Engine.Refutation.Checker"
   let mut parts : List (String × String) := []
   -- the source of fresh names
+  -- the data of the cases of a table of the analysis written out (`source_case_data`), where the
+  -- proof library is loaded and they encode: the sources then read them
+  let withData (table spec : String) : CommandElabM Bool := do
+    unless (← getEnv).contains `Tamalean.Metatheory.Refutation.Checker.Exposure.headSourcesD_extendsOn do
+      return false
+    let ok ← tryEmitCmd s!"source_case_data {table} for {registry} :=\n  {spec}"
+    return ok && (← getEnv).contains ((← getCurrNamespace) ++ (table ++ "_data_eq").toName)
   if let some table ← emitExposureTable registry s!"{argw} {opn} [] {registry}.rules" then
     let graph := s!"{registry}_exposureGraphSource"
+    let data ← withData table s!"{ns}.theoryNameData {registry} ({base}) {layer} {table}"
     emitCmd (s!"def {graph} : {ck}.GraphSource protocolSig :=\n" ++
-      s!"  {ns}.theoryGraphSource {registry} ({base}) {layer} {table}")
+      (if data then
+        s!"  {ns}.theoryGraphSourceD {registry} ({base}) {layer} {table} {table}_data {table}_data_eq"
+      else s!"  {ns}.theoryGraphSource {registry} ({base}) {layer} {table}"))
     if ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
-        s!"theorem {graph}_extendsOn : {graph}.ExtendsOn {registry} fun _ => True := by\n" ++
+        s!"theorem {graph}_extendsOn : {graph}.ExtendsOn {registry} fun _ => True :=\n" ++
+        s!"  {ck}.GraphSource.ExtendsOn.congr " ++
+        s!"(g := {ns}.theoryGraphSource {registry} ({base}) {layer} {table}) (by\n" ++
         s!"  intro _ hv hn\n" ++
         s!"  exact {nsMeta}.graphSource_extendsOn_theoryNorm {registry} ({base}) {layer} _ _ " ++
         "rfl rfl\n" ++
         s!"    ({law}) (by decide) (Tamalean.Engine.GRuleRegistry.frFromFresh_of_B (by decide))\n" ++
-        s!"    {table}_valid (fun _ => True) hv hn") then
+        s!"    {table}_valid (fun _ => True) hv hn) rfl rfl") then
       parts := parts ++ [(s!"[{graph}]", s!"List.forall_mem_singleton.mpr {graph}_extendsOn")]
   -- the sources of the protocol symbols at which the carrier is argument-wise, of at least one
   -- argument, but `pair` (Tamarin's `absMsgFacts`, which leaves out its implicit `pair`)
@@ -2589,14 +2643,21 @@ def emitTheoryExposureSource (registry base law layer : String) :
         s!"theorem {heads}_argwise : " ++
         s!"{ns}.headsArgwiseB (Tamalean.Engine.destrOpaque ({base}) {layer}) {heads} = true := " ++
         "by decide") then
+      let data ← withData heads s!"{ns}.theoryHeadData {registry} ({base}) {layer} {heads}"
       emitCmd (s!"def {sources} : List ({ck}.GraphSource protocolSig) :=\n" ++
-        s!"  {ns}.theoryHeadSources {registry} ({base}) {layer} {heads}")
+        (if data then
+          s!"  {ns}.theoryHeadSourcesD {registry} ({base}) {layer} {heads} {heads}_data " ++
+            s!"{heads}_data_eq"
+        else s!"  {ns}.theoryHeadSources {registry} ({base}) {layer} {heads}"))
+      let cert := s!"{nsMeta}.headGraphSources_extendsOn_theoryNorm {registry} ({base}) {layer} _ _ " ++
+          "rfl rfl\n" ++
+          s!"    ({law}) (by decide) {heads}_argwise {heads}_valid _"
       if ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
           s!"theorem {sources}_extendsOn :\n" ++
           s!"    ∀ g ∈ {sources}, g.ExtendsOn {registry} fun _ => True :=\n" ++
-          s!"  {nsMeta}.headGraphSources_extendsOn_theoryNorm {registry} ({base}) {layer} _ _ " ++
-          "rfl rfl\n" ++
-          s!"    ({law}) (by decide) {heads}_argwise {heads}_valid _") then
+          (if data then
+            s!"  Tamalean.Metatheory.Refutation.Checker.Exposure.headSourcesD_extendsOn ({cert})"
+          else s!"  {cert}")) then
         parts := parts ++ [(sources, s!"{sources}_extendsOn")]
   return parts
 

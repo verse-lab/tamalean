@@ -1,5 +1,6 @@
 module
 
+import Tamalean.Metatheory.Proof.Sources.CaseSupplySound
 public import Tamalean.Engine.Proof.Sources.GraphSourceCases
 import Tamalean.Metatheory.Proof.Sources.SourceCasesSound
 import Tamalean.Metatheory.Proof.Checker.ExploitSound
@@ -104,29 +105,24 @@ theorem GraphSource.extendsOn_of_goalCoversOn {registry : GRuleRegistry Sig}
       ∀ y ∈ (u.termOf m).metas, y.val < next.term := fun m hm y hy => hbelow.1 m.val hm y hy
   have hς : ∀ x : TimeMetaId, x.val < ctxSlotCeil g.goal → (u.slotOf x).val < next.slot :=
     fun x hx => hbelow.2 x.val hx
-  -- the case leaves out the goal's constraints, renamed; the others are safe to rename
-  have hsafe' : ∀ d ∈ c.filter (fun d => !g.goal.contains d), d.renameSafe registry.theory
+  -- what the case adds is a part of the leaf, safe to rename
+  have hsafe' : ∀ d ∈ g.kept c, d.renameSafe registry.theory
       (useSubst u.termOf (goalMetas g.goal) next.term)
       (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot)
-      (knownMetasAt g.goal ctx u.termOf) = true := fun d hd => by
-    obtain ⟨hd, hng⟩ := List.mem_filter.mp hd
-    have h := List.all_eq_true.mp (List.all_eq_true.mp hsafe c hc) d hd
-    have hng' : d ∉ g.goal := by simpa using hng
-    simpa [hng'] using h
+      (knownMetasAt g.goal ctx u.termOf) = true := fun d hd =>
+    GraphSource.renameSafe_of_casesSafe hsafe hc hd
   -- the case, renamed, holds together with the using context
   obtain ⟨tvU, ivU, htvU, hivU, hall⟩ :=
     leaf_rename_holds henv hnext.1 hnext.2 (fun m hm => hθ m (lt_ctxTermCeil_of_mem_goalMetas hm))
       hς (fun m hm => htv m (lt_ctxTermCeil_of_mem_goalMetas hm)) hiv
       (fun d hd => hholds d (List.mem_filter.mp hd).1)
       (fun m hm _ => (hknown m hm).2) hsafe'
-  refine ⟨c, hc, CaseExtends.of_agree hnext ⟨tvU, ivU, htvU, hivU, fun x hx => hall x ?_⟩⟩
-  rcases List.mem_append.mp hx with hx | hx
-  · -- a record of an opened existential stays behind: the case is a part of the renamed leaf
-    obtain ⟨hx₁, hx₂⟩ := List.mem_filter.mp hx
-    simp only [Bool.and_eq_true] at hx₂
-    exact List.mem_append_left _ (mem_map_filter_of_mem_filter_map
-      (List.mem_filter.mpr ⟨hx₁, hx₂.1⟩))
-  · exact List.mem_append_right _ hx
+  -- the source's supply for the case is above the names of the renamed constraints
+  have hle := Supply.over_rename_le (leaf := g.kept c)
+    (fun m hm => hθ m (lt_ctxTermCeil_of_mem_goalMetas hm))
+    (fun m hm => lt_ctxTermCeil_of_mem_goalMetas hm) hς
+  exact ⟨c, hc, (CaseExtends.of_agree hnext
+    ⟨tvU, ivU, htvU, hivU, fun x hx => hall x hx⟩).raise hle.1 hle.2⟩
 
 end Tamalean.Engine.Refutation.Checker
 

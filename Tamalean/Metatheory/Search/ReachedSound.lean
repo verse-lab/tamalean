@@ -1187,7 +1187,7 @@ theorem graphPremiseCases?_imported {registry : GRuleRegistry Sig} [RegistryCarr
   · rename_i n hn
     obtain ⟨g, hg, hcs⟩ := List.exists_of_findSome?_eq_some h
     obtain ⟨u, hu, hcu⟩ := Option.bind_eq_some_iff.mp hcs
-    unfold GraphSource.casesAt? at hcu
+    rw [GraphSource.casesAt?_eq] at hcu
     split at hcu
     · rename_i cs hcases
       split at hcu

@@ -291,18 +291,53 @@ def renameAt (e : SourceEntry Sig) (next : Supply) (u : EntryUse Sig) :
   Constraint.rename (useSubst u.termOf (goalMetas e.goal) next.term)
     (useSlots u.slotOf (ctxSlotCeil e.goal) next.slot)
 
-/-- **A case at a use**: the case's constraints, renamed (`renameAt`), but those that are the
-goal's, in front of the context, with the supply raised above them (`Supply.case`).  The goal's
-own constraints are in the context already (`goalAt`), so a case adds what a reduction would have
-added there: its nodes, edges, chains, equations and actions.  The comparison is with the goal's
-few constraints, renamed, and not with the context: the kernel decides each such comparison,
-and between nodes it compares their rules.  A record of an existential the leaf opened
-(`Constraint.solved`) stays behind: it was opened at the leaf's names, and the using context
-opens an existential it imports itself. -/
+/-- **What a case adds, of a leaf**: the leaf's constraints but those that are the goal's and the
+records of the existentials the leaf opened (`Constraint.solved`).  The goal's own constraints are
+in the using context already (`goalAt`), so a case adds what a reduction would have added there:
+its nodes, edges, chains, equations and actions.  A record of an opened existential stays behind:
+it was opened at the leaf's names, and the using context opens an existential it imports itself.
+The comparison is with the goal's few constraints as the entry has them, before any renaming: it
+depends on the entry alone, and the kernel decides it once for a leaf, not at every use. -/
+def kept (e : SourceEntry Sig) (leaf : Ctx Sig) : Ctx Sig :=
+  leaf.filter fun c => !e.goal.contains c && !c.isSolved
+
+/-- **What the check of a case at a use reads** (`casesSafe`): of what the case adds (`kept`),
+the constraints a renaming can be unsafe for (`Constraint.asksSafe`): the formulas that are no
+atoms and the normal-form conditions.  It is read off the entry alone, once for a leaf. -/
+def asked (e : SourceEntry Sig) (leaf : Ctx Sig) : Ctx Sig :=
+  (e.kept leaf).filter Constraint.asksSafe
+
+/-- **The ceiling of the local metavariables of what a case adds** (`kept`): of those that are
+none of the goal's (`goalMetas`), which the renaming at a use moves up by the supply
+(`useSubst`).  It is read off the entry alone. -/
+def localTermCeil (e : SourceEntry Sig) (leaf : Ctx Sig) : Nat :=
+  metaCeil (((e.kept leaf).flatMap Constraint.termMetas).filter fun m =>
+    !(goalMetas e.goal).contains m)
+
+/-- **The supply of a case at a use**, in a context whose supply is `next`: above every name of
+the case, and read off the entry alone, where the ceilings of the renamed constraints would be
+a scan of all of them, with every substitution done, at every use.  The renaming at the use
+(`renameAt`) gives a name of the goal the use's, which is below `next` (`useBelow`), moves every
+other metavariable up by `next.term`, so below `next.term` plus the ceiling of those
+(`localTermCeil`), and moves a local slot, from the goal's slot ceiling up, to `next.slot` and
+up; a variable that a binder of a formula shadows stays, below the goal's ceiling or among the
+local ones, and a slot so below the case's slot ceiling.  Where the supply is above the entry's
+own names, as it is in a plan, this is the supply raised above the renamed constraints
+(`Supply.over`). -/
+def caseSupply (e : SourceEntry Sig) (next : Supply) (leaf : Ctx Sig) : Supply :=
+  ⟨max (next.term + e.localTermCeil leaf) (ctxTermCeil e.goal),
+    max (next.slot + (ctxSlotCeil (e.kept leaf) - ctxSlotCeil e.goal))
+      (ctxSlotCeil (e.kept leaf))⟩
+
+/-- **A case at a use**: what the case adds (`kept`), renamed (`renameAt`), in front of the
+context, each in normal form (`Supply.case`), with the supply above them that the entry gives
+(`caseSupply`).  The constraints are chosen before the renaming, so the `k`-th constraint of the
+case is read without renaming and comparing the others; a constraint that becomes one of the
+goal's only through the renaming (the use may give two metavariables of the goal one pattern)
+stays, a copy of one the using context has. -/
 def caseAt (T : GTheory Sig) (e : SourceEntry Sig) (next : Supply) (ctx : Ctx Sig)
     (u : EntryUse Sig) (leaf : Ctx Sig) : Supply × Ctx Sig :=
-  let goal := e.goal.map (e.renameAt next u)
-  next.case T ((leaf.map (e.renameAt next u)).filter fun c => !goal.contains c && !c.isSolved) ctx
+  (e.caseSupply next leaf, (next.case T ((e.kept leaf).map (e.renameAt next u)) ctx).2)
 
 /-- **The metavariables of the goal under its normal-form conditions**: those of each pattern
 the goal says is irreducible (`KU(exp(?0, ?1))` with `irreducible (exp(?0, ?1))`: `?0` and
@@ -348,15 +383,30 @@ def useBelow (e : SourceEntry Sig) (next : Supply) (u : EntryUse Sig) : Bool :=
 `ctx`: no binder of a case's formula captures a variable of a use's pattern, and the substitutes
 under a normal-form condition have normal-form instances, by their shape or because the goal's
 own normal-form conditions, which the context has as written, are on their metavariables
-(`knownMetas`).  A constraint of the goal itself is not asked: the case leaves it out
-(`caseAt`). -/
+(`knownMetas`).  It is asked of what a case adds (`kept`): a constraint of the goal itself and a
+record of an opened existential are not asked, the case leaving them out (`caseAt`); and of that,
+of the constraints a renaming can be unsafe for (`asked`), which says it of all
+(`renameSafe_of_casesSafe`). -/
 def casesSafe (T : GTheory Sig) (e : SourceEntry Sig) (next : Supply) (ctx : Ctx Sig)
     (u : EntryUse Sig) : Bool :=
   let known := knownMetasAt e.goal ctx u.termOf
-  e.cases.all fun leaf => leaf.all fun c =>
-    e.goal.contains c ||
-      c.renameSafe T (useSubst u.termOf (goalMetas e.goal) next.term)
-        (useSlots u.slotOf (ctxSlotCeil e.goal) next.slot) known
+  e.cases.all fun leaf => (e.asked leaf).all fun c =>
+    c.renameSafe T (useSubst u.termOf (goalMetas e.goal) next.term)
+      (useSlots u.slotOf (ctxSlotCeil e.goal) next.slot) known
+
+/-- **Where the check of the cases holds, the renaming is safe for everything a case adds**
+(`kept`): for what the check reads (`asked`) by the check, and for the rest by its kind
+(`Constraint.renameSafe_of_asksSafe_eq_false`). -/
+theorem renameSafe_of_casesSafe {T : GTheory Sig} {e : SourceEntry Sig} {next : Supply}
+    {ctx : Ctx Sig} {u : EntryUse Sig} 
+    (h : e.casesSafe T next ctx u = true) {leaf : Ctx Sig} (hl : leaf ∈ e.cases)
+    {c : Constraint Sig} (hc : c ∈ e.kept leaf) :
+    c.renameSafe T (useSubst u.termOf (goalMetas e.goal) next.term)
+      (useSlots u.slotOf (ctxSlotCeil e.goal) next.slot)
+      (knownMetasAt e.goal ctx u.termOf) = true := by
+  cases ha : c.asksSafe
+  · exact Constraint.renameSafe_of_asksSafe_eq_false ha
+  · exact List.all_eq_true.mp (List.all_eq_true.mp h leaf hl) c (List.mem_filter.mpr ⟨hc, ha⟩)
 
 /-- **The entry applies at the use** in the context `ctx`, whose supply is `next`: the goal
 occurs there, the use is below the supply, the renaming is safe for every case, and the entry's

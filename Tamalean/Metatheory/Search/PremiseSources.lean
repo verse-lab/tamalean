@@ -251,22 +251,17 @@ theorem renameAt_mem_premiseImport (hg0 : g.goal = [.node s₀ (Node.ofSubst lr 
     (hgoalAt : g.goalAt registry ctx u = true) {c : Constraint Sig} (hc : c ∈ leaf)
     (hs : c.isSolved = false := by rfl) :
     g.renameAt next u c ∈ (Piece.imported g next u leaf).denote registry ++ ctx := by
-  have hs' : (g.renameAt next u c).isSolved = false := by
-    cases c <;> simp_all [GraphSource.renameAt, Constraint.rename, Constraint.isSolved]
-  cases hin : (g.goal.map (g.renameAt next u)).contains (g.renameAt next u c)
-  · exact List.mem_append_left _
-      (List.mem_filter.mpr ⟨List.mem_map_of_mem hc, by rw [hin, hs']; rfl⟩)
-  · rw [hg0] at hin
-    simp only [List.map_cons, List.map_nil, List.contains_cons, List.contains_nil, Bool.or_false,
-      beq_iff_eq] at hin
-    exact List.mem_append_right _ (hin ▸ renameAt_premiseGoal_mem hg0 hgoalAt)
+  by_cases hin : c ∈ g.goal
+  · rw [hg0, List.mem_singleton] at hin
+    subst hin
+    exact List.mem_append_right _ (renameAt_premiseGoal_mem hg0 hgoalAt)
+  · exact List.mem_append_left _ (GraphSource.mem_kept_map _ hc hin hs)
 
 /-- **A constraint of the case is a constraint of the leaf, renamed.** -/
 theorem mem_premiseImport {d : Constraint Sig}
     (hd : d ∈ (Piece.imported g next u leaf).denote registry) :
     ∃ c ∈ leaf, g.renameAt next u c = d := by
-  obtain ⟨c, hc, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hd).1
-  exact ⟨c, hc, rfl⟩
+  exact GraphSource.exists_of_mem_kept_map hd
 
 /-- **A constraint of the goal's body**: a side condition of the node, or an action of it
 observed at its slot. -/
@@ -324,9 +319,9 @@ structure PremiseUse (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   goal : g.goal = [.node s₀ (Node.ofSubst lr .metaVar)]
   /-- The goal occurs in the context at the use. -/
   goalAt : g.goalAt registry ctx u = true
-  /-- The renaming at the use means what it says for every constraint of the leaf but the
-  goal's own. -/
-  safe : ∀ c ∈ leaf, (g.goal.contains c || c.renameSafe registry.theory
+  /-- The renaming at the use means what it says for every constraint the case adds
+  (`GraphSource.kept`). -/
+  safe : ∀ c ∈ g.kept leaf, (g.goal.contains c || c.renameSafe registry.theory
     (useSubst u.termOf (goalMetas g.goal) next.term)
     (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot) (knownMetasAt g.goal ctx u.termOf)) = true
   /-- The use's patterns pass the shape tests of the scope. -/
@@ -569,9 +564,10 @@ theorem normalConditions
     NormalConditions registry.theory ((Piece.imported g next u leaf).denote registry ++ ctx) := by
   intro d hd
   rcases List.mem_append.mp hd with hd | hd
-  · obtain ⟨c, hc, rfl⟩ := mem_premiseImport hd
+  · obtain ⟨c, hck, rfl⟩ := List.mem_map.mp hd
+    have hc := GraphSource.mem_of_mem_kept hck
     have h₀ := hL c (List.mem_append_left _ hc)
-    have hs := h.safe c hc
+    have hs := h.safe c hck
     have hknown : knownMetasAt g.goal ctx u.termOf = [] := by
       rw [h.goal]
       simp [knownMetasAt, irreducibles]
@@ -659,12 +655,13 @@ theorem ofFormulas {ok : NNFFormula Sig → Bool} {hatom : ∀ b a, ok (.atom b 
       ((Piece.imported g next u leaf).denote registry ++ ctx) := by
   intro d hd φ hφ
   rcases List.mem_append.mp hd with hd | hd
-  · obtain ⟨c, hc, rfl⟩ := mem_premiseImport hd
+  · obtain ⟨c, hck, rfl⟩ := List.mem_map.mp hd
+    have hc := GraphSource.mem_of_mem_kept hck
     cases c with
     | formula ψ =>
         simp only [GraphSource.renameAt, Constraint.rename, Constraint.formula.injEq] at hφ
         subst hφ
-        have hs := h.safe _ hc
+        have hs := h.safe _ hck
         rw [show g.goal.contains (.formula ψ) = false by rw [h.goal]; simp, Bool.false_or] at hs
         simp only [Constraint.renameSafe] at hs
         exact hsubst hs (hL _ (List.mem_append_left _ hc) ψ rfl)
@@ -751,7 +748,8 @@ theorem PremiseImported.invariant {registry : GRuleRegistry Sig} [RegistryCarrie
   have hU : PremiseUse registry g next ctx u leaf s₀ lr :=
     { goal := hg0
       goalAt := happ.1.1
-      safe := fun c hc => List.all_eq_true.mp (List.all_eq_true.mp happ.2 leaf hleaf) c hc
+      safe := fun c hc => by
+        rw [GraphSource.renameSafe_of_casesSafe happ.2 hleaf hc, Bool.or_true]
       passes := useAtPremise?_passes hctx.shape hn hu }
   have hL := hP.keeps u ctx cs hcs leaf hleaf
   rw [premiseBody_eq hg0] at hL

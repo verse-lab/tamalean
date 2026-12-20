@@ -1107,6 +1107,8 @@ expect concrete, reducible list or tree syntax, not an opaque definition.
 None of these is a soundness gap: an accepted plan is lifted to a kernel-checked proof. The option
 `tamalean.check` sets who checks the search's answer: `"kernel"` (default), `"native"` (compiled
 code, as `native_decide`, trusting the Lean compiler) or `"none"` (the goal is closed with `sorry`).
+Under `"kernel"`, `tamalean.settle` sets how the proof is built: `"slice"` (default) with frames
+(`checkFramedFrom`), `"auto"` without (`checkLeafPlan`); the guarantee is the same.
 The modes measure each part of the work, with `tamalean.timePhases`. CI rejects `"native"` outside
 `Tamalean/Examples/Native/` and `"none"` outside the option's own test, and any declaration whose
 proof depends on `sorry`, or on the compiler outside that folder. The folder holds the option's

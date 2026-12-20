@@ -58,37 +58,6 @@ theorem GraphSource.found_of_goalAt {registry : GRuleRegistry Sig} [RegistryCarr
   rw [Constraint.foundAfterDefs_eq_false hn, Bool.or_false, Bool.and_eq_true] at h'
   exact h'
 
-end Tamalean.Engine.Refutation.Checker
-
-namespace Tamalean.Metatheory.Refutation.Checker
-open Tamalean.Engine Tamalean.Engine.Refutation Tamalean.Engine.Refutation.Checker
-open Tamalean.Metatheory
-variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
-variable {π : Nat → Nat → Option (Nat × Nat)}
-
-/-- **The constraints of a leaf that a case at a use keeps are the leaf's without the goal's**,
-renamed: a constraint of the goal, renamed, is one the case leaves out (`GraphSource.caseAt`,
-`SourceEntry.caseAt`). -/
-theorem mem_map_filter_of_mem_filter_map {goal leaf : Ctx Sig}
-    {ren : Constraint Sig → Constraint Sig} {x : Constraint Sig}
-    (hx : x ∈ (leaf.map ren).filter fun c => !(goal.map ren).contains c) :
-    x ∈ (leaf.filter fun c => !goal.contains c).map ren := by
-  obtain ⟨hx, hnot⟩ := List.mem_filter.mp hx
-  obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hx
-  refine List.mem_map_of_mem (List.mem_filter.mpr ⟨hd, ?_⟩)
-  cases hg : goal.contains d
-  · rfl
-  · rw [List.contains_iff_mem.mpr (List.mem_map_of_mem (List.contains_iff_mem.mp hg))] at hnot
-    cases hnot
-
-end Tamalean.Metatheory.Refutation.Checker
-
-namespace Tamalean.Engine.Refutation.Checker
-open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refutation.Checker
-open Tamalean.Metatheory
-variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
-variable {π : Nat → Nat → Option (Nat × Nat)}
-
 /-- **The certificate of a graph source** over the valid traces `NR` keeps: where the source gives
 the cases `cs` at the use `u` in a context that its supply `next` bounds, and the check at the use
 holds (`GraphSource.appliesAt`), from valuations under which the context holds, with a provider
@@ -125,7 +94,7 @@ theorem GraphSource.ExtendsOn.covers {registry : GRuleRegistry Sig} [RegistryCar
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
-  unfold GraphSource.casesAt? at hc
+  rw [GraphSource.casesAt?_eq] at hc
   split at hc
   · rename_i cs hcs
     split at hc

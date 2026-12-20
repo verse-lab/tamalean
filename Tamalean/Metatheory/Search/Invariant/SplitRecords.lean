@@ -721,14 +721,17 @@ theorem splitsHeld_case {registry : GRuleRegistry Sig} [RegistryCarrier registry
   have kept : (∀ x t pos, r ≠ .substitute x t pos) → (∀ s t, r ≠ .substituteSlot s t) →
       SplitsHeld registry.theory c.2 l.memo.variantSplit := fun hsub hslot => by
     rcases checkReductionFromG_kept registry ht hds hcs hsub hslot c hc' with
-      ⟨ps, rfl, -⟩ | ⟨hrep, -⟩ | ⟨hm, -⟩ | ⟨g, -, n, t, l', u, cs'', leaf, -, -, -, -, -, rfl⟩ |
+      ⟨ps, hps, -⟩ | ⟨hrep, -⟩ | ⟨hm, -⟩ | ⟨g, -, n, t, l', u, cs'', leaf, -, -, -, -, -, rfl⟩ |
       ⟨c₀, ⟨ps, hc₀, -⟩, syms, s, g, args, -, -, hcm⟩
-    · exact ih.of_case hk
+    · rw [hps] at hk ⊢
+      exact ih.of_case hk
     · exact H.replace hl ih hmove hc hrep
     · rw [hu] at hm
       cases hm
-    · exact ih.of_case hk
-    · subst hc₀
+    · exact ih.of_case (next := l.next) hk
+    · obtain ⟨n₀, C₀⟩ := c₀
+      dsimp only at hc₀
+      subst hc₀
       rw [hcm] at hk ⊢
       exact ih.of_subset (fun _ h => List.mem_append_right _ (List.mem_append_right _ h)) hk
   have hR : (∀ s A, r ≠ .solveAction s A) → (∀ t i, r ≠ .solvePremise t i) →

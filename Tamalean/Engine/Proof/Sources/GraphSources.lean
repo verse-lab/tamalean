@@ -80,6 +80,28 @@ open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
+/-- **What a use reads of a case of a source**, read off the source alone (`CaseData.of`): what
+the case adds (`kept`), of that the constraints the check at a use asks about (`asked`), the
+ceiling of its local metavariables (`termCeil`) and its slot ceiling (`slotCeil`).  A registered
+table gives them as literal data (`SourceEntry.graphSourcesD`), so that the kernel reads them at
+a use instead of computing them from the leaf in every declaration that uses the source. -/
+structure CaseData (Sig : GProtocolSignature) where
+  kept : Ctx Sig
+  asked : Ctx Sig
+  termCeil : Nat
+  slotCeil : Nat
+
+/-- **The data of a case that adds `kept`**, for the goal `goal` (`CaseData`). -/
+def CaseData.ofKept (goal kept : Ctx Sig) : CaseData Sig :=
+  ⟨kept, kept.filter Constraint.asksSafe,
+    metaCeil ((kept.flatMap Constraint.termMetas).filter fun m => !(goalMetas goal).contains m),
+    ctxSlotCeil kept⟩
+
+/-- **The data of the case of the leaf `leaf`**, for the goal `goal`: what it adds is the leaf's
+constraints but the goal's and the records of opened existentials (`GraphSource.kept`). -/
+def CaseData.of (goal leaf : Ctx Sig) : CaseData Sig :=
+  CaseData.ofKept goal (leaf.filter fun c => !goal.contains c && !c.isSolved)
+
 /-- **A graph source**: a goal, where the source applies, and its cases at a use. -/
 structure GraphSource (Sig : GProtocolSignature) where
   /-- The goal: an action logged at a slot, or a node at a slot, first; then the conditions a use
@@ -91,6 +113,14 @@ structure GraphSource (Sig : GProtocolSignature) where
   /-- The cases at a use in a using context, each a fragment of a context over the goal's names
   and local names from the goal's ceilings up; `none` where the source declines. -/
   cases : EntryUse Sig → Ctx Sig → Option (List (Ctx Sig))
+  /-- **What the checker reads of the cases at a use** (`CaseData`, `casesAt?`): computed from
+  the cases by default, and literal data where a table is registered
+  (`SourceEntry.graphSourcesD`). -/
+  prepared : EntryUse Sig → Ctx Sig → Option (List (CaseData Sig)) :=
+    fun u ctx => (cases u ctx).map (List.map (CaseData.of goal))
+  /-- The data are those of the cases. -/
+  prepared_eq : ∀ u ctx, prepared u ctx = (cases u ctx).map (List.map (CaseData.of goal)) := by
+    intros; rfl
 
 /-- **A constraint of a goal is found in the using context**: a node among the context's nodes,
 any other in the context's expansion, as `Constraint.foundIn` finds it there.  The expansion has
@@ -144,14 +174,77 @@ def renameAt (g : GraphSource Sig) (next : Supply) (u : EntryUse Sig) :
   Constraint.rename (useSubst u.termOf (goalMetas g.goal) next.term)
     (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot)
 
-/-- **A case at a use**: the case's constraints, renamed (`renameAt`), but those that are the
-goal's, in front of the context, with the supply raised above them (`Supply.case`), as for an
-entry (`SourceEntry.caseAt`).  A record of an existential the leaf opened (`Constraint.solved`)
-stays behind, as for an entry. -/
+/-- **What a case adds, of a leaf**: the leaf's constraints but those that are the goal's, which
+the using context has (`goalAt`), and the records of the existentials the leaf opened
+(`Constraint.solved`), as for an entry (`SourceEntry.kept`).  It is read off the source alone,
+before any renaming: the kernel decides it once for a leaf, not at every use. -/
+def kept (g : GraphSource Sig) (leaf : Ctx Sig) : Ctx Sig :=
+  leaf.filter fun c => !g.goal.contains c && !c.isSolved
+
+/-- **What a case adds of a leaf** (`kept`): the leaf's constraints that are none of
+the goal's and no record of an opened existential. -/
+theorem mem_kept {g : GraphSource Sig} {leaf : Ctx Sig} {c : Constraint Sig} :
+    c ∈ g.kept leaf ↔ c ∈ leaf ∧ c ∉ g.goal ∧ c.isSolved = false := by
+  simp [kept, List.mem_filter]
+
+/-- What a case adds of a leaf is a part of the leaf. -/
+theorem mem_of_mem_kept {g : GraphSource Sig} {leaf : Ctx Sig} {c : Constraint Sig}
+    (h : c ∈ g.kept leaf) : c ∈ leaf :=
+  (List.mem_filter.mp h).1
+
+/-- **A constraint a case adds at a use is one of the leaf's, renamed**: the form in which the
+proofs about a case read its constraints. -/
+theorem exists_of_mem_kept_map {g : GraphSource Sig} {leaf : Ctx Sig}
+    {ren : Constraint Sig → Constraint Sig} {d : Constraint Sig}
+    (h : d ∈ (g.kept leaf).map ren) : ∃ c, c ∈ leaf ∧ ren c = d := by
+  obtain ⟨c, hc, rfl⟩ := List.mem_map.mp h
+  exact ⟨c, (List.mem_filter.mp hc).1, rfl⟩
+
+/-- **A constraint of a leaf that is none of the goal's and no record of an opened existential is
+in the case, renamed.** -/
+theorem mem_kept_map {g : GraphSource Sig} {leaf : Ctx Sig}
+    (ren : Constraint Sig → Constraint Sig) {c : Constraint Sig}
+    (hc : c ∈ leaf) (hg : c ∉ g.goal) (hs : c.isSolved = false) :
+    ren c ∈ (g.kept leaf).map ren :=
+  List.mem_map_of_mem (mem_kept.mpr ⟨hc, hg, hs⟩)
+
+/-- **What the check of a case at a use reads** (`casesSafe`): of what the case adds (`kept`),
+the constraints a renaming can be unsafe for (`Constraint.asksSafe`): the formulas that are no
+atoms and the normal-form conditions.  It is read off the source alone, once for a leaf. -/
+def asked (g : GraphSource Sig) (leaf : Ctx Sig) : Ctx Sig :=
+  (g.kept leaf).filter Constraint.asksSafe
+
+/-- **The ceiling of the local metavariables of what a case adds** (`kept`): of those that are
+none of the goal's (`goalMetas`), which the renaming at a use moves up by the supply
+(`useSubst`).  It is read off the source alone. -/
+def localTermCeil (g : GraphSource Sig) (leaf : Ctx Sig) : Nat :=
+  metaCeil (((g.kept leaf).flatMap Constraint.termMetas).filter fun m =>
+    !(goalMetas g.goal).contains m)
+
+/-- **The supply of a case at a use**, in a context whose supply is `next`: above every name of
+the case, and read off the source alone, where the ceilings of the renamed constraints would be
+a scan of all of them, with every substitution done, at every use.  The renaming at the use
+(`renameAt`) gives a name of the goal the use's, which is below `next` (`useBelow`), moves every
+other metavariable up by `next.term`, so below `next.term` plus the ceiling of those
+(`localTermCeil`), and moves a local slot, from the goal's slot ceiling up, to `next.slot` and
+up; a variable that a binder of a formula shadows stays, below the goal's ceiling or among the
+local ones, and a slot so below the case's slot ceiling.  Where the supply is above the source's
+own names, as it is in a plan, this is the supply raised above the renamed constraints
+(`Supply.over`). -/
+def caseSupply (g : GraphSource Sig) (next : Supply) (leaf : Ctx Sig) : Supply :=
+  ⟨max (next.term + g.localTermCeil leaf) (ctxTermCeil g.goal),
+    max (next.slot + (ctxSlotCeil (g.kept leaf) - ctxSlotCeil g.goal))
+      (ctxSlotCeil (g.kept leaf))⟩
+
+/-- **A case at a use**: what the case adds (`kept`: its constraints but the goal's and the
+records of opened existentials), renamed (`renameAt`), in front of the context, each in normal
+form (`Supply.case`), with the supply above them that the source gives (`caseSupply`), as for an
+entry (`SourceEntry.caseAt`).  The constraints are chosen before the renaming, so the case's
+`k`-th constraint is read without renaming the others; a constraint that becomes one of the goal's
+only through the renaming stays, a copy of one the using context has. -/
 def caseAt (T : GTheory Sig) (g : GraphSource Sig) (next : Supply) (ctx : Ctx Sig)
     (u : EntryUse Sig) (leaf : Ctx Sig) : Supply × Ctx Sig :=
-  let goal := g.goal.map (g.renameAt next u)
-  next.case T ((leaf.map (g.renameAt next u)).filter fun c => !goal.contains c && !c.isSolved) ctx
+  (g.caseSupply next leaf, (next.case T ((g.kept leaf).map (g.renameAt next u)) ctx).2)
 
 /-- **The metavariables of the goal under its normal-form conditions**, as for an entry
 (`SourceEntry.normalMetas`): the use's pattern for each of them has a normal-form instance where
@@ -187,15 +280,30 @@ def useBelow (g : GraphSource Sig) (next : Supply) (u : EntryUse Sig) : Bool :=
     && (List.range (ctxSlotCeil g.goal)).all fun x => decide ((u.slotOf ⟨x⟩).val < next.slot)
 
 /-- **The renaming at the use is safe for every case `cs`** (`Constraint.renameSafe`) in the
-context `ctx`, as for an entry (`SourceEntry.casesSafe`): a constraint of the goal itself, which
-the case leaves out (`caseAt`), is not asked. -/
+context `ctx`, as for an entry (`SourceEntry.casesSafe`): it is asked of what a case adds
+(`kept`), not of a constraint of the goal itself or a record of an opened existential, which the
+case leaves out (`caseAt`); and of that, of the constraints a renaming can be unsafe for (`asked`),
+which says it of all (`renameSafe_of_casesSafe`). -/
 def casesSafe (T : GTheory Sig) (g : GraphSource Sig) (next : Supply) (ctx : Ctx Sig)
     (u : EntryUse Sig) (cs : List (Ctx Sig)) : Bool :=
   let known := knownMetasAt g.goal ctx u.termOf
-  cs.all fun leaf => leaf.all fun c =>
-    g.goal.contains c ||
-      c.renameSafe T (useSubst u.termOf (goalMetas g.goal) next.term)
-        (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot) known
+  cs.all fun leaf => (g.asked leaf).all fun c =>
+    c.renameSafe T (useSubst u.termOf (goalMetas g.goal) next.term)
+      (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot) known
+
+/-- **Where the check of the cases holds, the renaming is safe for everything a case adds**
+(`kept`): for what the check reads (`asked`) by the check, and for the rest by its kind
+(`Constraint.renameSafe_of_asksSafe_eq_false`). -/
+theorem renameSafe_of_casesSafe {T : GTheory Sig} {g : GraphSource Sig} {next : Supply}
+    {ctx : Ctx Sig} {u : EntryUse Sig} {cs : List (Ctx Sig)}
+    (h : g.casesSafe T next ctx u cs = true) {leaf : Ctx Sig} (hl : leaf ∈ cs)
+    {c : Constraint Sig} (hc : c ∈ g.kept leaf) :
+    c.renameSafe T (useSubst u.termOf (goalMetas g.goal) next.term)
+      (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot)
+      (knownMetasAt g.goal ctx u.termOf) = true := by
+  cases ha : c.asksSafe
+  · exact Constraint.renameSafe_of_asksSafe_eq_false ha
+  · exact List.all_eq_true.mp (List.all_eq_true.mp h leaf hl) c (List.mem_filter.mpr ⟨hc, ha⟩)
 
 /-- **The check at a use** of the source in the context `ctx`, whose supply is `next`, for the
 cases `cs` it gives there: the goal occurs, the use is below the supply, and the renaming is safe
@@ -206,18 +314,72 @@ def appliesAt (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (next : Supply) (ctx : Ctx Sig) (u : EntryUse Sig) (cs : List (Ctx Sig)) : Bool :=
   g.goalAt registry ctx u && g.useBelow next u && g.casesSafe registry.theory next ctx u cs
 
+/-- **The data of a leaf are what the source reads off it**: what it adds, what the check asks,
+and the ceilings. -/
+theorem caseData_kept (g : GraphSource Sig) (leaf : Ctx Sig) :
+    (CaseData.of g.goal leaf).kept = g.kept leaf := rfl
+
+/-- **The check of the cases at a use, on their data** (`casesSafe`, reading `CaseData.asked`). -/
+def casesSafeD (T : GTheory Sig) (g : GraphSource Sig) (next : Supply) (ctx : Ctx Sig)
+    (u : EntryUse Sig) (ds : List (CaseData Sig)) : Bool :=
+  let known := knownMetasAt g.goal ctx u.termOf
+  ds.all fun d => d.asked.all fun c =>
+    c.renameSafe T (useSubst u.termOf (goalMetas g.goal) next.term)
+      (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot) known
+
+/-- **A case at a use, from its data** (`caseAt`, reading `CaseData.kept` and the ceilings). -/
+def caseAtD (T : GTheory Sig) (g : GraphSource Sig) (next : Supply) (ctx : Ctx Sig)
+    (u : EntryUse Sig) (d : CaseData Sig) : Supply × Ctx Sig :=
+  (⟨max (next.term + d.termCeil) (ctxTermCeil g.goal),
+      max (next.slot + (d.slotCeil - ctxSlotCeil g.goal)) d.slotCeil⟩,
+    (next.case T (d.kept.map (g.renameAt next u)) ctx).2)
+
+/-- A case at a use from the data of its leaf is the case at the use of the leaf. -/
+theorem caseAtD_of (T : GTheory Sig) (g : GraphSource Sig) (next : Supply) (ctx : Ctx Sig)
+    (u : EntryUse Sig) (leaf : Ctx Sig) :
+    g.caseAtD T next ctx u (CaseData.of g.goal leaf) = g.caseAt T next ctx u leaf := rfl
+
+/-- The check of the cases on the data of their leaves is the check of the cases. -/
+theorem casesSafeD_map (T : GTheory Sig) (g : GraphSource Sig) (next : Supply) (ctx : Ctx Sig)
+    (u : EntryUse Sig) (cs : List (Ctx Sig)) :
+    g.casesSafeD T next ctx u (cs.map (CaseData.of g.goal)) = g.casesSafe T next ctx u cs := by
+  simp only [casesSafeD, casesSafe, List.all_map]
+  rfl
+
 /-- **The cases of the source at a use**: each case the source gives at the use (`cases`), at the
 use (`caseAt`), in the source's order, where the check at the use holds (`appliesAt`); `none`
-where the source declines or the check fails. -/
+where the source declines or the check fails.  The kernel reads what it needs of each case from
+the source's data (`prepared`, `caseAtD`, `casesSafeD`), which are those of the cases
+(`casesAt?_eq`). -/
 def casesAt? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry] (g : GraphSource Sig)
     (next : Supply) (ctx : Ctx Sig) (u : EntryUse Sig) : Option (List (Supply × Ctx Sig)) :=
-  match g.cases u ctx with
-  | some cs =>
-      if g.appliesAt registry next ctx u cs then
-        some (cs.map (g.caseAt registry.theory next ctx u))
+  match g.prepared u ctx with
+  | some ds =>
+      if g.goalAt registry ctx u && g.useBelow next u &&
+          g.casesSafeD registry.theory next ctx u ds then
+        some (ds.map (g.caseAtD registry.theory next ctx u))
       else none
   | none => none
+
+/-- **The cases of the source at a use, as the cases give them**: the form the proofs read. -/
+theorem casesAt?_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry] (g : GraphSource Sig)
+    (next : Supply) (ctx : Ctx Sig) (u : EntryUse Sig) :
+    g.casesAt? registry next ctx u =
+      match g.cases u ctx with
+      | some cs =>
+          if g.appliesAt registry next ctx u cs then
+            some (cs.map (g.caseAt registry.theory next ctx u))
+          else none
+      | none => none := by
+  unfold casesAt?
+  rw [g.prepared_eq]
+  cases g.cases u ctx with
+  | none => rfl
+  | some cs =>
+      simp only [Option.map_some, casesSafeD_map, List.map_map, appliesAt]
+      rfl
 
 end GraphSource
 
@@ -324,6 +486,117 @@ theorem SourceEntry.graphSourcesWith_eq {table : List (SourceEntry Sig)}
   induction table with
   | nil => rfl
   | cons e t ih => exact congrArg (e.toGraphSource :: ·) ih
+
+/-! ## A table with the data of its cases given -/
+
+/-- **A table entry as a graph source of the premise `premise`, with its cases and their data
+given** (`cs`, `ds`): as `toGraphSourceWith`, but the checker reads the data `ds` of the cases
+(`GraphSource.prepared`), which a registered table gives as literal data, equal to the data of
+the cases (`CaseData.of`).  The data depend on the entry alone, and the kernel would compute them
+from every leaf in every declaration that reads the source; written out, they are computed once,
+where the table is registered. -/
+def SourceEntry.toGraphSourceD (e : SourceEntry Sig) (premise : Option Nat) (cs : List (Ctx Sig))
+    (ds : List (CaseData Sig)) (h : ds = cs.map (CaseData.of e.goal)) : GraphSource Sig where
+  goal := e.goal
+  premise := premise
+  cases := fun u ctx => if e.guard u.termOf ctx then some cs else none
+  prepared := fun u ctx => if e.guard u.termOf ctx then some ds else none
+  prepared_eq := by
+    intro u ctx
+    subst h
+    split <;> rfl
+
+/-- **The data of a table's cases**: for each entry, the data of each of its cases (`cases`, in
+the table's order; `CaseData.of`). -/
+def SourceEntry.caseDataOf (table : List (SourceEntry Sig)) (cases : List (List (Ctx Sig))) :
+    List (List (CaseData Sig)) :=
+  List.zipWith (fun e cs => cs.map (CaseData.of e.goal)) table cases
+
+/-- **A table as graph sources, with its entries' cases and the data of those given** (`cases`,
+`datas`, in the table's order, with the equation that the data are those of the cases): each
+entry as a graph source with its cases and their data (`SourceEntry.toGraphSourceD`), at the
+premise its plan solves first (`SourceEntry.premise?`) where `premises`, as
+`graphSourcesWithPremises`, and as an action source otherwise, as `graphSourcesWith`. -/
+def SourceEntry.graphSourcesD (premises : Bool) : (table : List (SourceEntry Sig)) →
+    (cases : List (List (Ctx Sig))) → (datas : List (List (CaseData Sig))) →
+    datas = SourceEntry.caseDataOf table cases → List (GraphSource Sig)
+  | e :: es, cs :: css, ds :: dss, h =>
+      e.toGraphSourceD (if premises then e.premise? else none) cs ds (List.cons.inj h).1 ::
+        SourceEntry.graphSourcesD premises es css dss (List.cons.inj h).2
+  | _, _, _, _ => []
+
+/-- **A source of a table with its data given is an entry with its cases**: its goal, premise
+and cases are those of an entry of the table, with the cases given for it. -/
+theorem SourceEntry.mem_graphSourcesD {premises : Bool} {table : List (SourceEntry Sig)}
+    {cases : List (List (Ctx Sig))} {datas : List (List (CaseData Sig))}
+    {h : datas = SourceEntry.caseDataOf table cases} {g : GraphSource Sig}
+    (hg : g ∈ SourceEntry.graphSourcesD premises table cases datas h) :
+    ∃ e cs, (e, cs) ∈ table.zip cases ∧ g.goal = e.goal ∧
+      g.premise = (if premises then e.premise? else none) ∧
+      g.cases = fun u ctx => if e.guard u.termOf ctx then some cs else none := by
+  induction table generalizing cases datas with
+  | nil => cases hg
+  | cons e es ih =>
+      match cases, datas, h, hg with
+      | cs :: css, ds :: dss, h, hg =>
+          rcases List.mem_cons.mp hg with rfl | hg
+          · exact ⟨e, cs, List.mem_cons_self .., rfl, rfl, rfl⟩
+          · obtain ⟨e', cs', hm, h1, h2, h3⟩ := ih hg
+            exact ⟨e', cs', List.mem_cons_of_mem _ hm, h1, h2, h3⟩
+
+/-- **An entry as a graph source with its data given is the entry as a graph source with its
+cases given**: the data are those of the cases. -/
+theorem SourceEntry.toGraphSourceD_eq (e : SourceEntry Sig) (premise : Option Nat)
+    (cs : List (Ctx Sig)) (ds : List (CaseData Sig)) (h : ds = cs.map (CaseData.of e.goal)) :
+    e.toGraphSourceD premise cs ds h =
+      { goal := e.goal, premise := premise
+        cases := fun u ctx => if e.guard u.termOf ctx then some cs else none } := by
+  subst h
+  simp only [toGraphSourceD, GraphSource.mk.injEq, true_and]
+  funext u ctx
+  split <;> rfl
+
+/-- **A table's action sources with their data given are its action sources with its cases
+given** (`graphSourcesWith`). -/
+theorem SourceEntry.graphSourcesD_false_eq {table : List (SourceEntry Sig)}
+    {cases : List (List (Ctx Sig))} {datas : List (List (CaseData Sig))}
+    (h : datas = SourceEntry.caseDataOf table cases) :
+    SourceEntry.graphSourcesD false table cases datas h =
+      SourceEntry.graphSourcesWith table cases := by
+  induction table generalizing cases datas with
+  | nil => rfl
+  | cons e es ih =>
+      match cases, datas, h with
+      | [], _, _ => rfl
+      | cs :: css, ds :: dss, h =>
+          simp only [graphSourcesD, graphSourcesWith, List.zip_cons_cons, List.map_cons,
+            Bool.false_eq_true, ↓reduceIte, toGraphSourceD_eq]
+          exact congrArg _ (ih _)
+
+/-- **A table's action sources with their data given are its action sources**
+(`graphSources`), with the entries' own cases. -/
+theorem SourceEntry.graphSourcesD_map_eq {table : List (SourceEntry Sig)}
+    {datas : List (List (CaseData Sig))}
+    (h : datas = SourceEntry.caseDataOf table (table.map SourceEntry.cases)) :
+    SourceEntry.graphSourcesD false table (table.map SourceEntry.cases) datas h =
+      SourceEntry.graphSources table :=
+  (SourceEntry.graphSourcesD_false_eq h).trans (SourceEntry.graphSourcesWith_eq rfl)
+
+/-- **A table's sources of their goals' kinds with their data given are its sources of their
+goals' kinds** (`graphSourcesWithPremises`), with the entries' own cases. -/
+theorem SourceEntry.graphSourcesD_true_eq {table : List (SourceEntry Sig)}
+    {datas : List (List (CaseData Sig))}
+    (h : datas = SourceEntry.caseDataOf table (table.map SourceEntry.cases)) :
+    SourceEntry.graphSourcesD true table (table.map SourceEntry.cases) datas h =
+      SourceEntry.graphSourcesWithPremises table := by
+  induction table generalizing datas with
+  | nil => rfl
+  | cons e es ih =>
+      match datas, h with
+      | ds :: dss, h =>
+          simp only [graphSourcesD, graphSourcesWithPremises, List.map_cons, ↓reduceIte,
+            toGraphSourceD_eq]
+          exact congrArg _ (ih _)
 
 /-! ## A model's graph sources -/
 

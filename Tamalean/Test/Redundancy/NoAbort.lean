@@ -499,17 +499,26 @@ private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
     return acc
   go thm {}
 
+open Lean in
+/-- A soundness theorem of the plan checker, with its forms for a plan checked in pieces with a
+frame (`tamalean.settle "slice"`, `checkFramedPiece_sound…`): a proof names one or the other. -/
+private meta def withFramed (c : Name) : List Name :=
+  let f := (c.toString.replace "checkLeafPlanPiece_sound" "checkFramedPiece_sound").replace
+    "checkLeafPlan_sound" "checkFramedPiece_sound"
+  [c, f.toName, (f ++ "On").toName]
+
 run_meta do
   let consts ← proofConstants ``finish_implies_start
   for c in [``Tamalean.Metatheory.TextbookAttacker.holds_iff,
       ``Tamalean.Metatheory.RedundancyCriteria.holds_iff,
       ``criteria, ``checkLeafPlan_sound_graph] do
-    unless consts.contains c do throwError "the proof of finish_implies_start does not mention {c}"
+    unless (withFramed c).any consts.contains do
+      throwError "the proof of finish_implies_start does not mention {c}"
   let consts ← proofConstants ``finish_implies_start_certify
   for c in [``Tamalean.Metatheory.TextbookAttacker.holds_iff,
       ``Tamalean.Metatheory.RedundancyCriteria.holds_iff,
       ``declared, ``checkLeafPlan_sound_graph] do
-    unless consts.contains c do
+    unless (withFramed c).any consts.contains do
       throwError "the proof of finish_implies_start_certify does not mention {c}"
 
 -- Lean's axioms only.

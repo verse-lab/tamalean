@@ -1696,7 +1696,13 @@ example : D = (HasRedundancyCriteria.criteria (registry := registry)).checkerDat
 
 /-- They are the graph sources the frontend registers for the model, which `certify` reads. -/
 example : D.graphSources =
-    Tamalean.Engine.Refutation.Checker.DefaultGraphSourcesUnderCriteria.sources registry :=
+    Tamalean.Engine.Refutation.Checker.DefaultGraphSourcesUnderCriteria.sources registry := by
+  show Tamalean.Engine.Refutation.Checker.SourceEntry.graphSources registry_sourceTable ++
+      Tamalean.Engine.Refutation.Checker.SourceEntry.graphSourcesWithPremises registry_premiseTable = _
+  rw [← Tamalean.Engine.Refutation.Checker.SourceEntry.graphSourcesD_map_eq
+      registry_sourceTable_data_eq,
+    ← Tamalean.Engine.Refutation.Checker.SourceEntry.graphSourcesD_true_eq
+      registry_premiseTable_data_eq]
   rfl
 
 /-- MinimalPSK's evidence is the checks' own record, which the statements read: the frontend's

@@ -810,7 +810,7 @@ theorem graphActionApplies_eq (registry : GRuleRegistry Sig) [RegistryCarrier re
         | none => rfl
         | some u =>
             simp only [Option.bind_some]
-            unfold GraphSource.casesAt?
+            rw [GraphSource.casesAt?_eq]
             cases g.cases u ctx with
             | none => rfl
             | some cs =>
@@ -859,7 +859,7 @@ theorem graphPremiseApplies_eq (registry : GRuleRegistry Sig) [RegistryCarrier r
           | none => rfl
           | some u =>
               simp only [Option.bind_some]
-              unfold GraphSource.casesAt?
+              rw [GraphSource.casesAt?_eq]
               cases g.cases u ctx with
               | none => rfl
               | some cs =>
