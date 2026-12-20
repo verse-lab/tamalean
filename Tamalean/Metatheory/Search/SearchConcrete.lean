@@ -1121,6 +1121,8 @@ theorem dac_of_mem_rankedMoves {registry : GRuleRegistry Sig} [RegistryCarrier r
       (fun _ hm => by obtain ⟨_, _, h1, -⟩ := substituteSlotMove?_spec hm; rw [h1]; rfl)
       (fun _ _ hr hm => by rw [searchAccept_fst hm]; exact dac_of_mem_eagerMoves hr)
       (fun _ _ hr _ => dac_of_mem_equationMoves hr)
+      (fun _ _ hr hm => by
+        rw [searchAccept_fst hm]; exact dac_of_mem_formulaMoves (List.mem_filter.mp hr).1)
       (fun _ _ hr _ => dac_of_saturationStep? hlaw hd hr) hm'
   · refine of_mem_acrossTierMoves
       (Q := fun m => m.1.dataPasses (.concrete GTerm.unprimed) = true) ?_

@@ -537,7 +537,7 @@ example : ModuloTheory.Sat registry
 
 /-! ## A witness the search does not reach
 
-When the search gives no trace, its report says why.  Here the fuel bound of 3 stops the search
+When the search gives no trace, its report says why.  Here the fuel bound of 2 stops the search
 for `minimal.spthy`'s `executable` before the attacker's knowledge of the reply the initiator
 receives is explained (the initiator's state, its setup and its key are one case of the table of
 premise goals): every leaf ran out of fuel, so no trace is built from any, and the report says
@@ -545,8 +545,8 @@ that the search ran out of fuel. -/
 
 /--
 error: certify: no witness trace: the search for a proof of the formula's negation failed and gave no trace.  Its report:
-out of fuel: this path used up the fuel bound of 3 proof steps; the search's next move there: `origin KU` — the step that emitted KU(senc(pair($2, h(~?4)), ~?3))
-  raise it (`certify 6`) or continue by hand
+out of fuel: this path used up the fuel bound of 2 proof steps; the search's next move there: `origin KU` — the step that emitted KU(senc(pair($2, h(~?4)), ~?3))
+  raise it (`certify 4`) or continue by hand
   the leaf is not solved: attacker facts: nothing explains KU(senc(pair($2, h(~?4)), ~?3)), needed at #4: no step of the leaf concludes it, and no source case solved it
 path from the goal (3 steps):
   1. open the witness of (∃#0. Finish() @ #0) → Finish() @ #1
@@ -588,7 +588,7 @@ constraints: (∃#0. Finish() @ #0); ⊤
 -/
 #guard_msgs in
 example : ModuloTheory.Sat registry (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := by
-  certify 3
+  certify 2
 
 /-! ## Two steps that take one fresh name
 

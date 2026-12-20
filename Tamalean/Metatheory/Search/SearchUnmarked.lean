@@ -598,7 +598,10 @@ theorem unm_of_mem_rankedMoves {registry : GRuleRegistry Sig} [RegistryCarrier r
       (fun _ hm => unm_of_roundMove hm) (fun _ _ hr _ => unm_of_mem_collisionMoves hr)
       (fun _ hm => by obtain ⟨_, _, h1, -⟩ := substituteSlotMove?_spec hm; rw [h1]; rfl)
       (fun _ _ hr hm => by rw [searchAccept_fst hm]; exact unm_of_mem_eagerMoves hr)
-      (fun _ _ hr _ => unm_of_mem_equationMoves hr) (fun _ _ hr _ => unm_of_saturationStep? hr) hm'
+      (fun _ _ hr _ => unm_of_mem_equationMoves hr)
+      (fun _ _ hr hm => by
+        rw [searchAccept_fst hm]; exact unm_of_mem_formulaMoves (List.mem_filter.mp hr).1)
+      (fun _ _ hr _ => unm_of_saturationStep? hr) hm'
   · refine of_mem_acrossTierMoves (Q := fun m => m.1.marksConstruction = false) ?_
       (fun _ hm => unm_of_nameTermMove? hm) (fun _ hm => unm_of_evaluationMove? hm)
       (fun _ _ hr _ => unm_of_saturationStep? hr) h

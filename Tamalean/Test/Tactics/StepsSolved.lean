@@ -72,11 +72,9 @@ actions: the same leaf, where `origin Reveal` is listed too. -/
 /--
 info: applicable steps (bare `chase` applies the first):
   1. `chase` — open (∃#1. (Reveal(?0) @ #1 ∧ ((#0 ≠ #1 ∧ #0 ≮ #1) ∧ #1 ≮ #0)))
-  2. `origin Reveal` — the step that emitted Reveal(?0) — splits this goal into 2
 ---
 info: Applicable steps:
   [apply] chase -- open (∃#1. (Reveal(?0) @ #1 ∧ ((#0 ≠ #1 ∧ #0 ≮ #1) ∧ #1 ≮ #0)))
-  [apply] origin Reveal -- the step that emitted Reveal(?0) — splits this goal into 2
 ---
 info: applicable steps (bare `chase` applies the first):
   1. `chase` — case split on #2 ≮ #0: #2 = #0, or #0 < #2 — closes this goal

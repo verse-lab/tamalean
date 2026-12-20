@@ -53,7 +53,7 @@ This file has
 * **the same on searches cut short** (`solved_sweep`): a search stopped at every fuel value
   leaves open the leaves of a search in progress.  On a lemma that holds, none of them is
   solved; on a false one, the solved ones are those with a trace, but for leaves of the two
-  searches above, and for one leaf of a secrecy search cut at fuel 7 that has a trace and that
+  searches above, and for one leaf of a secrecy search cut at fuel 6 that has a trace and that
   the check rejects: a `KD` premise of a step there has no edge or chain into it yet, and the
   check asks for one, as Tamarin asks for its chain;
 * **a model of its own** (`Vault`), whose attacks need a decryption, a projection and a hash:
@@ -531,8 +531,8 @@ example : ModuloTheory.HoldsNonRedundant registry
     (.neg (.exM .msg ⟨0⟩ (.exT ⟨0⟩ (.action (.ProtoAction .Fresh [.metaVar ⟨0⟩]) ⟨0⟩)))) := by
   solved_table
 
-/-! `Tamalean/Test/Search/DeadEnds.lean` and `AttackExtraction.lean`: out of fuel after three
-steps. -/
+/-! `Tamalean/Test/Search/DeadEnds.lean` and `AttackExtraction.lean`: out of fuel at fuel 2, after
+three steps, the first free. -/
 
 /--
 error: 1 open leaf
@@ -547,7 +547,7 @@ example :
           ==> ((Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
                 & (All #ii. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #ii ==> #i = #ii))
             | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i)) := by
-  solved_table 3
+  solved_table 2
 
 /--
 error: 1 open leaf
@@ -557,7 +557,7 @@ every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; l
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant registry
     (.neg (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩))) := by
-  solved_table 3
+  solved_table 2
 
 end Tamalean.Test.Search.SolvedCheck.Minimal
 
@@ -590,12 +590,12 @@ single `Start`, two `Use` steps would consume the one `St` it concludes.  No fre
 identifies the two `Use` steps.  Each `St` premise is solved by an edge from a `Start`
 (`solvePremise`), the lemma's restriction identifies the two `Start` steps, and the two edges
 out of the one linear conclusion go to one premise (`edgeUnique`): the two `Use` steps are one,
-against `#i ≠ #j`.  With fuel 5 the search runs out before the second premise: the leaf is not
+against `#i ≠ #j`.  With fuel 4 the search runs out before the second premise: the leaf is not
 solved (supplies), and its next move is that premise's edge. -/
 
 /--
-error: certify: out of fuel: this path used up the fuel bound of 5 proof steps; the search's next move there: `chase St 1` — case-split the sources of St($?0)
-  raise it (`certify 10`) or continue by hand
+error: certify: out of fuel: this path used up the fuel bound of 4 proof steps; the search's next move there: `chase St 1` — case-split the sources of St($?0)
+  raise it (`certify 8`) or continue by hand
   the leaf is not solved: supplies: no edge ends at the premise St($?0) (position 0) of the step at #0
 path from the goal (12 steps):
   1. decompose (#0 ≠ #1 ∧ (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))))
@@ -632,7 +632,7 @@ constraints: (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))); #0 ≠ #1
 example : model.Holds
     (tamarinFormula All x n #i #j #k. Used(x) @ #i & Used(x) @ #j & Started(n) @ #k
       ==> (#i = #j) | (Ex m #l. Started(m) @ #l & not (#l = #k))) := by
-  certify 5
+  certify 4
 
 /-- With the default fuel the search finds the plan. -/
 example : model.Holds
@@ -716,15 +716,15 @@ section Raw
 
 /--
 error: 24 open leaves
-  1. not solved (attacker facts: the chain from conclusion 0 at #49 to premise 0 at #41 is open: it has not ended, and it was not unfolded), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  2. not solved (attacker facts: the chain from conclusion 0 at #45 to premise 0 at #44 is open: it has not ended, and it was not unfolded), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  3. not solved (attacker facts: the chain from conclusion 0 at #45 to premise 0 at #44 is open: it has not ended, and it was not unfolded), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  4. not solved (supplies: no edge ends at the premise Out(?25) (position 0) of the step at #45), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  5. not solved (attacker facts: nothing explains KD(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), $?24), ?25), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18))), needed at #47: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  6. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), $?24), $?27), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18))), needed at #42: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  7. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), $?24), ~?27), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18))), needed at #42: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  8. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), $?24), ?25), ?27), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18))), needed at #47: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  9. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), $?24), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(?27, ?28))), needed at #42: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  1. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24))), needed at #49: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  2. not solved (attacker facts: nothing explains KU(xor(xor(~?25, pair(~?23, ~?24)), pair(?28, ?29))), needed at #49: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  3. not solved (attacker facts: nothing explains KU(xor(xor(~?25, pair(~?23, ~?24)), pair(?28, ?29))), needed at #49: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  4. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?27), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?25, ~?26))), needed at #41: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  5. not solved (attacker facts: the chain from conclusion 0 at #52 to premise 0 at #44 is open: it has not ended, and it was not unfolded), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  6. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?24), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18))), needed at #41: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  7. not solved (attacker facts: the chain from conclusion 0 at #45 to premise 0 at #42 is open: it has not ended, and it was not unfolded), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  8. not solved (attacker facts: the chain from conclusion 0 at #45 to premise 0 at #42 is open: it has not ended, and it was not unfolded), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  9. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), $?24), ?25), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18))), needed at #42: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
   10. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?24), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18))), needed at #41: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
   11. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ?22), ?24), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18))), needed at #44: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
   12. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(?24, ?25))), needed at #41: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
@@ -761,8 +761,8 @@ open, two of them solved, each with an attack; over its graph sources since it s
 the attack is expected back once the search handles xor as Tamarin does (`XorGap.lean`). -/
 
 /--
-error:   fuel 18: 71 open, 0 solved, 0 with a trace, 0 of them rejected
-in all: 71 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+error:   fuel 18: 65 open, 0 solved, 0 with a trace, 0 of them rejected
+in all: 65 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -850,7 +850,7 @@ open Tamalean.Metatheory Tamalean.Engine
 /-! `secret_s` of the union gap, which Tamarin falsifies: the search's chain step at the union
 `~s ++ 'a'` takes one element out, as Tamarin's does, and the case that takes `~s` out ends at
 the attacker's `coerce`: one leaf, solved, whose trace is the attack, as in
-`Tamalean/Test/Attacker/UnionGap.lean`.  From fuel 8 on the search reaches it. -/
+`Tamalean/Test/Attacker/UnionGap.lean`.  From fuel 7 on the search reaches it. -/
 
 /--
 error: 1 open leaf
@@ -863,9 +863,9 @@ example : Tamalean.Test.Attacker.UnionGap.Lemmas.secret_s := by
   solved_table
 
 /--
-error:   fuel 0 to 7: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 8 to 26: 1 open, 1 solved, 1 with a trace, 0 of them rejected
-in all: 27 open leaves, 19 solved, 19 with a trace, 0 of them rejected by the check
+error:   fuel 0 to 6: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 7 to 26: 1 open, 1 solved, 1 with a trace, 0 of them rejected
+in all: 27 open leaves, 20 solved, 20 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -904,9 +904,9 @@ example : Tamalean.Test.Sources.MultisetSecrecy.Lemmas.secret_s := by
   solved_table
 
 /--
-error:   fuel 0 to 3: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 4 to 26: the search finds a plan
-in all: 4 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+error:   fuel 0 to 2: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 3 to 26: the search finds a plan
+in all: 3 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -934,12 +934,12 @@ open Tamalean.Examples.Minimal.Properties Tamalean.Test.Reuse.Lemmas
 set_option maxHeartbeats 2000000
 
 /--
-error:   fuel 0 to 3: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 4 to 5: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 6: 3 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 7: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 8 to 26: the search finds a plan
-in all: 12 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+error:   fuel 0 to 1: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 2 to 3: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 4: 3 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 5: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 6 to 26: the search finds a plan
+in all: 10 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -948,9 +948,9 @@ example : nonceSecrecyProperty := by
   solved_sweep 0 26
 
 /--
-error:   fuel 0 to 4: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 5 to 26: the search finds a plan
-in all: 5 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+error:   fuel 0: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 1 to 26: the search finds a plan
+in all: 1 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -959,11 +959,9 @@ example : nonceSecrecyProperty := by
   solved_sweep 0 26 with [secrecyKU]
 
 /--
-error:   fuel 0 to 1: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 2: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 3 to 5: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 6 to 26: the search finds a plan
-in all: 7 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+error:   fuel 0 to 4: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 5 to 26: the search finds a plan
+in all: 5 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -977,16 +975,16 @@ example :
   solved_sweep 0 26
 
 /--
-error:   fuel 0 to 2: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 3 to 4: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 5: 3 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 6: 3 open, 1 solved, 1 with a trace, 0 of them rejected
-  fuel 7: 4 open, 2 solved, 3 with a trace, 1 of them rejected
-  fuel 8: 5 open, 3 solved, 3 with a trace, 0 of them rejected
-  fuel 9: 7 open, 3 solved, 3 with a trace, 0 of them rejected
-  fuel 10 to 11: 6 open, 5 solved, 5 with a trace, 0 of them rejected
-  fuel 12 to 26: 5 open, 5 solved, 5 with a trace, 0 of them rejected
-in all: 116 open leaves, 94 solved, 95 with a trace, 1 of them rejected by the check
+error:   fuel 0 to 1: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 2 to 3: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 4: 3 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 5: 3 open, 1 solved, 1 with a trace, 0 of them rejected
+  fuel 6: 4 open, 2 solved, 3 with a trace, 1 of them rejected
+  fuel 7: 5 open, 3 solved, 3 with a trace, 0 of them rejected
+  fuel 8: 7 open, 3 solved, 3 with a trace, 0 of them rejected
+  fuel 9 to 10: 6 open, 5 solved, 5 with a trace, 0 of them rejected
+  fuel 11 to 26: 5 open, 5 solved, 5 with a trace, 0 of them rejected
+in all: 120 open leaves, 99 solved, 100 with a trace, 1 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -995,14 +993,14 @@ example : model.Holds
   solved_sweep 0 26
 
 /--
-error:   fuel 0 to 3: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 4: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 5: 3 open, 1 solved, 1 with a trace, 0 of them rejected
-  fuel 6: 4 open, 1 solved, 1 with a trace, 0 of them rejected
-  fuel 7: 3 open, 2 solved, 2 with a trace, 0 of them rejected
-  fuel 8: 4 open, 2 solved, 2 with a trace, 0 of them rejected
-  fuel 9 to 26: 3 open, 3 solved, 3 with a trace, 0 of them rejected
-in all: 74 open leaves, 60 solved, 60 with a trace, 0 of them rejected by the check
+error:   fuel 0 to 2: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 3: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 4: 3 open, 1 solved, 1 with a trace, 0 of them rejected
+  fuel 5: 4 open, 1 solved, 1 with a trace, 0 of them rejected
+  fuel 6: 3 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 7: 4 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 8 to 26: 3 open, 3 solved, 3 with a trace, 0 of them rejected
+in all: 76 open leaves, 63 solved, 63 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -1032,11 +1030,11 @@ example : ModuloTheory.HoldsNonRedundant registry
   solved_sweep 0 26
 
 /--
-error:   fuel 0 to 1: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 2: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 3: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 4 to 26: the search finds a plan
-in all: 5 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+error:   fuel 0: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 1: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 2: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 3 to 26: the search finds a plan
+in all: 4 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -1113,9 +1111,9 @@ example : model.Holds (tamarinFormula All m n #i. Sent(m, n) @ #i ==> not (Ex #j
   solved_table
 
 /--
-error:   fuel 0 to 6: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 7 to 26: 1 open, 1 solved, 1 with a trace, 0 of them rejected
-in all: 27 open leaves, 20 solved, 20 with a trace, 0 of them rejected by the check
+error:   fuel 0 to 5: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 6 to 26: 1 open, 1 solved, 1 with a trace, 0 of them rejected
+in all: 27 open leaves, 21 solved, 21 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -1139,9 +1137,9 @@ example : model.Holds
 /-! With the escape the lemma holds, and no leaf of a search cut short is solved. -/
 
 /--
-error:   fuel 0 to 6: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 7 to 26: the search finds a plan
-in all: 7 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+error:   fuel 0 to 4: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 5 to 26: the search finds a plan
+in all: 5 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in

@@ -75,7 +75,7 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 namespace AttackerMoves
 
-open Tamalean.Metatheory.Refutation.Search.FormulaMoves (dck_of_mem_filterMap mem_of_mem_dedupFirstAux dck_of_substitutionMove? dck_of_groupSolveMove? dck_of_mem_collisionMoves dck_of_mem_eagerMoves dck_of_mem_equationMoves dck_of_saturationStep? progresses_case progresses_filter)
+open Tamalean.Metatheory.Refutation.Search.FormulaMoves (dck_of_mem_filterMap dck_of_mem_formulaMoves mem_of_mem_dedupFirstAux dck_of_substitutionMove? dck_of_groupSolveMove? dck_of_mem_collisionMoves dck_of_mem_eagerMoves dck_of_mem_equationMoves dck_of_saturationStep? progresses_case progresses_filter)
 
 /-- Splits a hypothesis `h : (match … with …) = some r` down to its cases, and closes each:
 `none = some r` is absurd, and `some r' = some r` names a reduction other than an instance, which
@@ -211,15 +211,6 @@ theorem dck_of_mem_chainMoves {registry : GRuleRegistry Sig} [RegistryCarrier re
     r.dataChecked = true := by
   unfold chainMoves at h
   exact dck_of_mem_filterMap (fun _ _ h => by dco_cases h) h
-
-theorem dck_of_mem_formulaMoves {T : GTheory Sig} {ctx : Ctx Sig} {memo : Memo Sig}
-    {r : Reduction Sig} (h : r ∈ formulaMoves T ctx memo) : r.dataChecked = true := by
-  rw [formulaMoves_eq] at h
-  refine dck_of_mem_filterMap (fun φ r h => ?_) h
-  have ho := Option.join_eq_some_iff.mp h
-  unfold formulaMove? at ho
-  dsimp only at ho
-  dco_cases ho
 
 theorem dck_of_mem_actionOriginMoves {settled : Sig.GTermPattern → TimeMetaId → Bool}
     {ctx : Ctx Sig} {kdF : Sig.GTermPattern → Bool}
@@ -645,7 +636,10 @@ theorem dck_of_mem_rankedMoves {registry : GRuleRegistry Sig} [RegistryCarrier r
       (fun _ hm => hm.dataChecked) (fun _ _ hr _ => dck_of_mem_collisionMoves hr)
       (fun _ hm => by obtain ⟨_, _, h1, -⟩ := substituteSlotMove?_spec hm; rw [h1]; rfl)
       (fun _ _ hr hm => by rw [searchAccept_fst hm]; exact dck_of_mem_eagerMoves hr)
-      (fun _ _ hr _ => dck_of_mem_equationMoves hr) (fun _ _ hr _ => dck_of_saturationStep? hr) hm'
+      (fun _ _ hr _ => dck_of_mem_equationMoves hr)
+      (fun _ _ hr hm => by
+        rw [searchAccept_fst hm]; exact dck_of_mem_formulaMoves (List.mem_filter.mp hr).1)
+      (fun _ _ hr _ => dck_of_saturationStep? hr) hm'
   · refine of_mem_acrossTierMoves (Q := fun m => m.1.dataChecked = true) ?_
       (fun _ hm => dck_of_nameTermMove? hm) (fun _ hm => dck_of_evaluationMove? hm)
       (fun _ _ hr _ => dck_of_saturationStep? hr) h

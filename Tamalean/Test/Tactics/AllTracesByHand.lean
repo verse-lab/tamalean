@@ -329,11 +329,9 @@ and the sources certified over every trace.
 ---
 info: applicable steps (bare `chase` applies the first):
   1. `chase` — decompose ((∀#1. ¬KU(?0) @ #1) ∧ (∀?1. (∀?2. (∀#1. ¬Running($R, $I, pair(pair(?1, ?2), ?0)) @ #1))))
-  2. `origin KU` — the step that emitted KU(pair($1, ?0)) — splits this goal into 3
 ---
 info: Applicable steps:
   [apply] chase -- decompose ((∀#1. ¬KU(?0) @ #1) ∧ (∀?1. (∀?2. (∀#1. ¬Running($R, $I, pair(pair(?1, ?2), ?0)) @ #1))))
-  [apply] origin KU -- the step that emitted KU(pair($1, ?0)) — splits this goal into 3
 -/
 #guard_msgs in
 /-- The attacker who knows `⟨'1', x⟩` knows `x`, or `x` is a responder's nonce: by the steps,
@@ -503,11 +501,9 @@ no redundancy criteria and the sources certified over every trace.
 ---
 info: applicable steps (bare `chase` applies the first):
   1. `chase` — decompose (((∀#1. ¬Running($I, $R, pair(?0, pair(?1, ?2))) @ #1) ∧ (∀#1. ¬Corrupt(?0) @ #1)) ∧ (∀#1. ¬Corrupt(?1) @ #1))
-  2. `origin Commit` — the step that emitted Commit($I, $R, pair(?0, pair(?1, ?2)))
 ---
 info: Applicable steps:
   [apply] chase -- decompose (((∀#1. ¬Running($I, $R, pair(?0, pair(?1, ?2))) @ #1) ∧ (∀#1. ¬Corrupt(?0) @ #1)) ∧ (∀#1. ¬Corrupt(?1) @ #1))
-  [apply] origin Commit -- the step that emitted Commit($I, $R, pair(?0, pair(?1, ?2)))
 -/
 #guard_msgs in
 /-- `ni_agreement_init` over every trace: the entry and the steps it offers.  Its search does not

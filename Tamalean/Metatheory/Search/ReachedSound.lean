@@ -647,7 +647,8 @@ property of the move of each tier: the substitution, the solution in a group, a 
 round (`RoundMove`, which the substitution of a group's solution the definitions skip is), a
 collision the search takes with its cases (`collisionCases`), the substitution of a slot, an eager
 move the search accepts (`searchAccept`), a move on the goal's equations with its checked cases,
-kept where they progress or where there are none, and an instance with its checked cases. -/
+kept where they progress or where there are none, a formula move of the simplification the
+search accepts, and an instance with its checked cases. -/
 theorem of_simplificationMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
@@ -663,6 +664,8 @@ theorem of_simplificationMove? {registry : GRuleRegistry Sig} [RegistryCarrier r
       searchAccept registry D next ctx r = some m → Q m)
     (heq : ∀ r cs, r ∈ equationMoves registry ctx →
       prunedCases registry next ctx r = some cs → Q (r, cs))
+    (hform : ∀ r m, r ∈ formulaInsertMoves registry.theory ctx memo →
+      searchAccept registry D next ctx r = some m → Q m)
     (hsat : ∀ r cs, saturationStep? registry ctx memo next = some r →
       prunedCases registry next ctx r = some cs → Q (r, cs))
     {m : Reduction Sig × List (Supply × Ctx Sig)}
@@ -711,6 +714,11 @@ theorem of_simplificationMove? {registry : GRuleRegistry Sig} [RegistryCarrier r
         exact heq r _ hr (by assumption)
       · cases hr'
     · cases hr'
+  split at h
+  · rename_i m' hm'
+    cases h
+    obtain ⟨r, hr, hr'⟩ := List.exists_of_findSome?_eq_some hm'
+    exact hform r _ hr hr'
   · obtain ⟨r, hr, hr'⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hr'
     exact hsat r cs hr hcs
@@ -718,8 +726,8 @@ theorem of_simplificationMove? {registry : GRuleRegistry Sig} [RegistryCarrier r
 /-- **Where the simplification tiers have no move, none of them has one**: no substitution, no
 solution in a group, no collision the search takes (`collisionCases`), no eager move it accepts
 (`searchAccept`), no move on the goal's equations whose checked cases are none or progress, and
-no instance with checked cases; no substitution of a slot, and no substitution of a group's
-solution the definitions skip. -/
+no instance with checked cases; no substitution of a slot, no substitution of a group's
+solution the definitions skip, and no formula move of the simplification it accepts. -/
 theorem simplificationMove?_eq_none {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
@@ -734,7 +742,9 @@ theorem simplificationMove?_eq_none {registry : GRuleRegistry Sig} [RegistryCarr
       ((saturationStep? registry ctx memo next).bind fun r =>
         (prunedCases registry next ctx r).map fun ctxs => (r, ctxs)) = none ∧
       substituteSlotMove? registry ctx next = none ∧
-      skippedSolutionMove? registry ctx next = none := by
+      skippedSolutionMove? registry ctx next = none ∧
+      (∀ r ∈ formulaInsertMoves registry.theory ctx memo,
+        searchAccept registry D next ctx r = none) := by
   unfold simplificationMove? at h
   split at h
   · cases h
@@ -760,7 +770,11 @@ theorem simplificationMove?_eq_none {registry : GRuleRegistry Sig} [RegistryCarr
   split at h
   · cases h
   rename_i heq
-  refine ⟨hsub, hgroup, fun r hr => ?_, fun r hr => ?_, fun r hr cs hcs => ?_, h, hslot, hskip⟩
+  split at h
+  · cases h
+  rename_i hform
+  refine ⟨hsub, hgroup, fun r hr => ?_, fun r hr => ?_, fun r hr cs hcs => ?_, h, hslot, hskip,
+    fun r hr => List.findSome?_eq_none_iff.mp hform r hr⟩
   · have := List.findSome?_eq_none_iff.mp hcol r hr
     cases hc : collisionCases registry D next ctx r (readCtx ctx) with
     | none => rfl
@@ -896,7 +910,7 @@ theorem mem_acceptedMoves_pruned {registry : GRuleRegistry Sig} [RegistryCarrier
       (fun _ hm => substitutionMove?_pruned hm) (fun _ hm => groupSolveMove?_pruned hm)
       (fun _ hm => hm.pruned) (fun _ _ _ hcs => collisionCases_pruned hcs) (fun _ hm => substituteSlotMove?_pruned hm)
       (fun _ _ _ hm => searchAccept_pruned hm)
-      (fun r _ hmem hcs => ?_)
+      (fun r _ hmem hcs => ?_) (fun _ _ _ hm => searchAccept_pruned hm)
       (fun _ _ hr hcs => prunedCasesR_of_prunedCases (ne_solveAction_of_saturationStep? hr)
         (ne_solvePremise_of_saturationStep? hr) (ne_chainStep_of_saturationStep? hr) hcs) hm'
     exact prunedCasesR_of_prunedCases (ne_solveAction_of_mem_equationMoves hmem)

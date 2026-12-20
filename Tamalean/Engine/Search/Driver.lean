@@ -744,6 +744,11 @@ The collisions read the view of the leaf `v` and the lineage chains `first`. -/
       | none => none with
   | some m => some m
   | none =>
+  -- then a conjunction split or an existential opened, and alone: Tamarin does both when it
+  -- inserts a formula (`insertFormula`); a disjunction stays a goal
+  match (formulaInsertMoves registry.theory ctx memo).findSome? (searchAccept registry D next ctx) with
+  | some m => some m
+  | none =>
   -- a matching universal, and alone: instantiation does not branch (Tamarin's simplifier)
   (saturationStep? registry ctx memo next).bind fun r =>
     (prunedCases registry next ctx r).map fun ctxs => (r, ctxs)
@@ -756,7 +761,9 @@ group's solution the definitions skip (`skippedSolutionMove?`); then a collision
 a merge identified with another (`substituteSlotMove?`); then a merge or an eager split
 the criteria's data `D` enables (`eagerMoves`); then, before the first step, a move that applies
 the goal's equations, and past it the decomposition of an equation between pairs that hides a
-definition (`equationMoves`); then an instance of a guarded universal (`saturationStep?`).  Each
+definition (`equationMoves`); then the split of a conjunction or the opening of an existential
+the search accepts (`formulaInsertMoves`); then an instance of a guarded universal
+(`saturationStep?`).  Each
 tier takes the first move it accepts, alone, as Tamarin's simplifier runs before its heuristic. -/
 @[expose] def simplificationMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
@@ -1332,6 +1339,10 @@ such steps in a row (`Memo.freeRun`). -/
   -- and the root of an equation in a group (`nameTermMove?`): it replaces an equation of the
   -- context by its root, and adds no metavariable.  A change of variables adds one, and costs fuel
   | .root _ _ _ _ _ => true
+  -- and the split of a conjunction and the opening of an existential (`formulaInsertMoves`):
+  -- each adds the parts of a formula the context has, and opens it once
+  | .decomposeFormula (.and _ _) | .openExistsAction _ | .openExistsFormula _
+  | .openExistsMsg _ => true
   | _ => false
 
 /-- **The path's bookkeeping after the move `r`** at `ctx`, whose supply is `next`: what the move
