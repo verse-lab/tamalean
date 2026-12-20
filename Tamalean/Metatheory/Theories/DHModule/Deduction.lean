@@ -259,73 +259,273 @@ theorem argVal_lt {args : List Sig.GTerm} {k : Nat} (hk : k < args.length) :
     argVal args ⟨k⟩ = args[k] := by
   simp [argVal, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk]
 
-/-- The blocks of the two proved cases and of the core. -/
-noncomputable def coreBlock (hcore : ClosureCore registry D) (acc : GDetailedTrace Sig)
-    (g : Sig.FunSym) (args : List Sig.GTerm) : GDetailedTrace Sig :=
-  open Classical in
-  if hg : Sig.isDestructor g = false then
-    if D.normalApp g args = true then
-      args.flatMap (coerceTo registry acc) ++ [kuStep registry g hg args]
-    else if h : ∃ i, UsableKD registry D acc g args i then
-      args.flatMap (coerceTo registry acc) ++ [deconstructionStep registry g h.choose hg args]
-    else (hcore acc g args).choose
-  else []
+variable (registry D)
+
+/-- **The second argument of a commutative symbol may be read as `KD`**: the application of
+`g` to the arguments swapped has a usable first argument. -/
+def SwapUsable (acc : GDetailedTrace Sig) (g : Sig.FunSym) (args : List Sig.GTerm) : Prop :=
+  g ∈ registry.theory.commutative ∧ ∃ a b, args = [a, b] ∧ UsableKD registry D acc g [b, a] 0
+
+/-- **The core of Gap 1 without the swapped case, at the symbols of `P`**: as `ClosureCore`,
+where no argument may be read as `KD` even after swapping the arguments of a commutative
+symbol. -/
+def ClosureCoreSwapAt (P : Sig.FunSym → Prop) : Prop :=
+  ∀ (acc : GDetailedTrace Sig) (g : Sig.FunSym) (args : List Sig.GTerm), P g →
+    ∃ blk : GDetailedTrace Sig, ∀ {t : GState Sig}, GSteps registry initialState acc t →
+      normalDeduction D acc → DerivedOnce acc → D.inT g = true →
+      args.length = Sig.funArity g →
+      (∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a) →
+      ¬ Known t (registry.theory.normTerm (.func g args)) →
+      D.normalApp g args = false → (∀ i, ¬ UsableKD registry D acc g args i) →
+      ¬ SwapUsable registry D acc g args →
+      ∃ t', Extends registry D acc t blk t' ∧
+        Known t' (registry.theory.normTerm (.func g args))
+
+/-- **The core of Gap 1 without the swapped case**, at every symbol. -/
+abbrev ClosureCoreSwap : Prop := ClosureCoreSwapAt registry D fun _ => True
+
+variable {registry D}
+
+/-! #### Runs are deterministic, so a block is chosen state by state -/
+
+/-- The state after a transition. -/
+theorem transition_eq_next {s t : GState Sig} {st : GStep Sig}
+    (h : GTransition registry s st t) :
+    t = ⟨s.linear - filterLinear st.premise + filterLinear st.conclusion,
+      s.persistent ∪ filterPersistent st.conclusion⟩ := by
+  cases h
+  simp only [Multiset.add_sub_cancel_right]
+
+/-- **Runs are deterministic**: a run from a state ends in one state. -/
+theorem steps_functional {s : GState Sig} :
+    ∀ {dt : GDetailedTrace Sig} {t t' : GState Sig},
+      GSteps registry s dt t → GSteps registry s dt t' → t = t' := by
+  intro dt
+  induction dt using List.reverseRecOn with
+  | nil => intro t t' h h'; rw [h.nil_inv, h'.nil_inv]
+  | append_singleton dt st ih =>
+      intro t t' h h'
+      obtain ⟨u, hu, hut⟩ := h.snoc_inv
+      obtain ⟨u', hu', hut'⟩ := h'.snoc_inv
+      obtain rfl := ih hu hu'
+      rw [transition_eq_next hut, transition_eq_next hut']
+
+/-- A run split in two: its first part runs to some state, from which the second runs. -/
+theorem steps_split {s : GState Sig} (dt₁ : GDetailedTrace Sig) :
+    ∀ {dt₂ : GDetailedTrace Sig} {u : GState Sig}, GSteps registry s (dt₁ ++ dt₂) u →
+      ∃ m, GSteps registry s dt₁ m ∧ GSteps registry m dt₂ u := by
+  intro dt₂
+  induction dt₂ using List.reverseRecOn with
+  | nil => intro u h; exact ⟨u, by simpa using h, .refl u⟩
+  | append_singleton dt₂ st ih =>
+      intro u h
+      rw [← List.append_assoc] at h
+      obtain ⟨v, hv, hvu⟩ := h.snoc_inv
+      obtain ⟨m, hm, hmv⟩ := ih hv
+      exact ⟨m, hm, .ext hmv hvu⟩
+
+variable (registry D) in
+/-- **A block extends the run `acc`, which ends in `t`, to one that knows `g(args)↓`.** -/
+def Closes (acc : GDetailedTrace Sig) (t : GState Sig) (g : Sig.FunSym)
+    (args : List Sig.GTerm) : Prop :=
+  ∃ blk t', Extends registry D acc t blk t' ∧
+    Known t' (registry.theory.normTerm (.func g args))
+
+/-- **A block for each state the run ends in, under hypotheses `H` on it, is a block for the
+run.** -/
+theorem exists_block_of {acc : GDetailedTrace Sig} {g : Sig.FunSym} {args : List Sig.GTerm}
+    {H : GState Sig → Prop}
+    (h : ∀ t, GSteps registry initialState acc t → H t → Closes registry D acc t g args) :
+    ∃ blk, ∀ t, GSteps registry initialState acc t → H t →
+      ∃ t', Extends registry D acc t blk t' ∧
+        Known t' (registry.theory.normTerm (.func g args)) := by
+  by_cases hex : ∃ t, GSteps registry initialState acc t ∧ H t
+  · obtain ⟨t, ht, hH⟩ := hex
+    obtain ⟨blk, t', he, hk⟩ := h t ht hH
+    refine ⟨blk, fun t₁ ht₁ _ => ?_⟩
+    obtain rfl := steps_functional ht ht₁
+    exact ⟨t', he, hk⟩
+  · exact ⟨[], fun t ht hH => absurd ⟨t, ht, hH⟩ hex⟩
+
+/-- A known application closes with no block. -/
+theorem closes_of_known {acc : GDetailedTrace Sig} {t : GState Sig} {g : Sig.FunSym}
+    {args : List Sig.GTerm} (hnd : normalDeduction D acc)
+    (h : Known t (registry.theory.normTerm (.func g args))) : Closes registry D acc t g args :=
+  ⟨[], t, Extends.refl hnd t, h⟩
+
+/-- A `coerce` is no deconstruction at a theory symbol: a block of `coerce`s after the run adds
+none whose `KD` a deconstruction at a symbol of `single` would read. -/
+private theorem not_kdTheory_of_coerceTo {cur : GDetailedTrace Sig} {vs : List Sig.GTerm}
+    {x : GStep Sig} {g : Sig.FunSym} {i : Nat} (hx : x ∈ vs.flatMap (coerceTo registry cur))
+    (hr : x.lawfulRule.rule = AttackerRules.kdTheoryRule Sig g i) : False := by
+  obtain ⟨v, -, hv⟩ := List.mem_flatMap.mp hx
+  unfold coerceTo at hv
+  split at hv
+  · cases hv
+  · rw [List.mem_singleton] at hv
+    subst hv
+    exact coerce_ne_kdTheoryRule hr
+
+section Cases
+
+variable (hn : NormalConstruction.Requirements registry) (hD : D.inT = hn.inT)
+  {acc : GDetailedTrace Sig} {t : GState Sig} {g : Sig.FunSym} {args : List Sig.GTerm}
+  (hacc : GSteps registry initialState acc t) (hnd : normalDeduction D acc) (hg : D.inT g = true)
+  (hlen : args.length = Sig.funArity g)
+  (hargs : ∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a)
+include hn hD hacc hnd hg hlen hargs
+
+/-- **A normal application closes**: a `coerce` of each argument, then the construction. -/
+theorem closes_of_normal (hN : D.normalApp g args = true) : Closes registry D acc t g args := by
+  have hgd := hn.not_destructor (hD ▸ hg)
+  have hnorm : ∀ v ∈ args, registry.theory.normTerm v = v := fun v hv => (hargs v hv).1
+  obtain ⟨t₁, h₁, hKU⟩ := coerceAll_extends (D := D) hn.coerce_mem hacc args
+    (fun v hv => (hargs v hv).2) hnd (fun _ h => h)
+  obtain ⟨_, _, _, hs⟩ := hn.split
+  obtain ⟨t₂, h₂, hres⟩ := Extends.construction (D := D) (kuApply_mem_of_split hs hgd)
+    h₁.criterion hlen (t := t₁) (fun a ha => by rw [hnorm a ha]; exact hKU a ha)
+    (fun _ => by
+      rw [show args.map registry.theory.normTerm = args from
+        (List.map_congr_left hnorm).trans (List.map_id args)]
+      exact hN)
+  exact ⟨_, t₂, h₁.trans h₂, .inl hres⟩
+
+/-- **An application with an argument an admitted deconstruction may read is derived as `KD`**:
+a `coerce` of each argument, then the deconstruction, the block's one deconstruction at a theory
+symbol. -/
+theorem usable_block {i : Nat} (hU : UsableKD registry D acc g args i) :
+    ∃ blk t', Extends registry D acc t blk t' ∧
+      GFact.KD (registry.theory.normTerm (.func g args)) ∈ t'.persistent ∧
+      ∀ st ∈ blk, ∀ g' i', st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig g' i' → g' = g := by
+  have hgT : hn.inT g = true := hD ▸ hg
+  have hgd := hn.not_destructor hgT
+  have hnorm : ∀ v ∈ args, registry.theory.normTerm v = v := fun v hv => (hargs v hv).1
+  obtain ⟨t₁, h₁, hKU⟩ := coerceAll_extends (D := D) hn.coerce_mem hacc args
+    (fun v hv => (hargs v hv).2) hnd (fun _ h => h)
+  obtain ⟨hi, hkd, hadm, hsingle⟩ := hU
+  have hiL : i < args.length := hlen ▸ hi
+  have hKD : GFact.KD (argVal args ⟨i⟩) ∈ t.persistent := (kd_mem_iff hacc).mpr hkd
+  rw [argVal_lt hiL] at hKD
+  obtain ⟨t₂, h₂, hres⟩ := Extends.deconstruction (D := D)
+    (hn.kdTheory_mem hgT hgd hi) h₁.criterion hlen hi (t := t₁)
+    (fun k hk => by
+      rw [hnorm _ (List.getElem_mem hk)]
+      split
+      · subst k; exact h₁.le.2 hKD
+      · exact hKU _ (List.getElem_mem hk))
+    hadm (fun hs h0 a ha hr => by
+      rcases List.mem_append.mp ha with ha | ha
+      · exact hsingle hs h0 a ha hr
+      · exact (not_kdTheory_of_coerceTo ha hr).elim)
+  refine ⟨_, t₂, h₁.trans h₂, hres, fun st hst g' i' hr => ?_⟩
+  rcases List.mem_append.mp hst with hst | hst
+  · exact (not_kdTheory_of_coerceTo hst hr).elim
+  · rw [List.mem_singleton.mp hst] at hr
+    exact (kdTheoryRule_inj hi hr).1.symm
+
+/-- **An application with an argument an admitted deconstruction may read closes**: a `coerce`
+of each argument, then the deconstruction. -/
+theorem closes_of_usable {i : Nat} (hU : UsableKD registry D acc g args i) :
+    Closes registry D acc t g args := by
+  obtain ⟨blk, t', he, hk, -⟩ := usable_block hn hD hacc hnd hg hlen hargs hU
+  exact ⟨blk, t', he, .inr hk⟩
+
+/-- **The swapped case closes**: the deconstruction at the first argument of the swapped
+application, whose normal form is the application's. -/
+theorem closes_of_swap (hS : SwapUsable registry D acc g args) :
+    Closes registry D acc t g args := by
+  have hgT : hn.inT g = true := hD ▸ hg
+  have hgd := hn.not_destructor hgT
+  obtain ⟨hcomm, a, b, rfl, hi, hkd, hadm, hsing⟩ := hS
+  have ha := hargs a (by simp)
+  have hb := hargs b (by simp)
+  obtain ⟨t₁, h₁, hKU⟩ := coerceAll_extends (D := D) hn.coerce_mem hacc [a, b]
+    (fun v hv => (hargs v hv).2) hnd (fun _ h => h)
+  have hKDb : GFact.KD b ∈ t.persistent := (kd_mem_iff hacc).mpr hkd
+  obtain ⟨t₂, h₂, hres⟩ := Extends.deconstruction (D := D) (args := [b, a])
+    (hn.kdTheory_mem hgT hgd hi) h₁.criterion (by simpa using hlen) hi (t := t₁)
+    (fun k hk => by
+      have hk2 : k = 0 ∨ k = 1 := by simp at hk; omega
+      rcases hk2 with rfl | rfl
+      · simpa [hb.1] using h₁.le.2 hKDb
+      · simpa [ha.1] using hKU a (by simp))
+    hadm
+    (fun hs h0 x hx hr => by
+      rcases List.mem_append.mp hx with hx | hx
+      · exact hsing hs h0 x hx hr
+      · exact (not_kdTheory_of_coerceTo hx hr).elim)
+  refine ⟨_, t₂, h₁.trans h₂, .inr ?_⟩
+  rwa [registry.theory.commutative_sound g hcomm b a] at hres
+
+/-- **The closure from its core**, at one application. -/
+theorem closes_of_core (honce : DerivedOnce acc) (hcore : ClosureCore registry D) :
+    Closes registry D acc t g args := by
+  by_cases hk : Known t (registry.theory.normTerm (.func g args))
+  · exact closes_of_known hnd hk
+  by_cases hN : D.normalApp g args = true
+  · exact closes_of_normal hn hD hacc hnd hg hlen hargs hN
+  by_cases hU : ∃ i, UsableKD registry D acc g args i
+  · obtain ⟨i, hi⟩ := hU
+    exact closes_of_usable hn hD hacc hnd hg hlen hargs hi
+  obtain ⟨blk, hb⟩ := hcore acc g args
+  obtain ⟨t', he, hk'⟩ := hb hacc hnd honce hg hlen hargs hk (Bool.eq_false_iff.mpr hN)
+    (fun i hi => hU ⟨i, hi⟩)
+  exact ⟨blk, t', he, hk'⟩
+
+/-- **The closure from its core without the swapped case, at the symbols of `P`**, at one
+application at such a symbol. -/
+theorem closes_of_coreSwapAt (honce : DerivedOnce acc) {P : Sig.FunSym → Prop}
+    (hcore : ClosureCoreSwapAt registry D P) (hP : P g) : Closes registry D acc t g args := by
+  by_cases hk : Known t (registry.theory.normTerm (.func g args))
+  · exact closes_of_known hnd hk
+  by_cases hN : D.normalApp g args = true
+  · exact closes_of_normal hn hD hacc hnd hg hlen hargs hN
+  by_cases hU : ∃ i, UsableKD registry D acc g args i
+  · obtain ⟨i, hi⟩ := hU
+    exact closes_of_usable hn hD hacc hnd hg hlen hargs hi
+  by_cases hS : SwapUsable registry D acc g args
+  · exact closes_of_swap hn hD hacc hnd hg hlen hargs hS
+  obtain ⟨blk, hb⟩ := hcore acc g args hP
+  obtain ⟨t', he, hk'⟩ := hb hacc hnd honce hg hlen hargs hk (Bool.eq_false_iff.mpr hN)
+    (fun i hi => hU ⟨i, hi⟩) hS
+  exact ⟨blk, t', he, hk'⟩
+
+end Cases
 
 /-- **Gap 1 from its core**: the two proved cases and the core give the closure. -/
 theorem closureGap_of_core (hn : NormalConstruction.Requirements registry)
     (hD : D.inT = hn.inT) (hcore : ClosureCore registry D) : ClosureGap registry D := by
-  refine ⟨⟨coreBlock hcore, ?_⟩⟩
+  have h : ∀ acc g args, ∃ blk, ∀ t, GSteps registry initialState acc t →
+      (normalDeduction D acc ∧ DerivedOnce acc ∧ D.inT g = true ∧
+        args.length = Sig.funArity g ∧
+        (∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a) ∧
+        ¬ Known t (registry.theory.normTerm (.func g args))) →
+      ∃ t', Extends registry D acc t blk t' ∧
+        Known t' (registry.theory.normTerm (.func g args)) :=
+    fun _ _ _ => exists_block_of fun _ hacc ⟨hnd, honce, hg, hlen, hargs, _⟩ =>
+      closes_of_core hn hD hacc hnd hg hlen hargs honce hcore
+  refine ⟨⟨fun acc g args => (h acc g args).choose, ?_⟩⟩
   intro acc t g args hacc hnd honce hg hlen hargs hnk
-  have hgT : hn.inT g = true := hD ▸ hg
-  have hgd := hn.not_destructor hgT
-  have hco := hn.coerce_mem
-  have hknown : ∀ v ∈ args, Known t v := fun v hv => (hargs v hv).2
-  have hnorm : ∀ v ∈ args, registry.theory.normTerm v = v := fun v hv => (hargs v hv).1
-  obtain ⟨t₁, h₁, hKU⟩ := coerceAll_extends (D := D) hco hacc args hknown hnd (fun _ h => h)
-  unfold coreBlock
-  rw [dite_eq_left hgd]
-  by_cases hN : D.normalApp g args = true
-  · -- a normal application: the construction
-    rw [ite_eq_left hN]
-    obtain ⟨_, _, _, hs⟩ := hn.split
-    obtain ⟨t₂, h₂, hres⟩ := Extends.construction (D := D) (kuApply_mem_of_split hs hgd)
-      h₁.criterion hlen (t := t₁) (fun a ha => by rw [hnorm a ha]; exact hKU a ha)
-      (fun _ => by
-        rw [show args.map registry.theory.normTerm = args from
-          (List.map_congr_left hnorm).trans (List.map_id args)]
-        exact hN)
-    exact ⟨t₂, h₁.trans h₂, .inl hres⟩
-  rw [ite_eq_right hN]
-  by_cases hU : ∃ i, UsableKD registry D acc g args i
-  · -- an argument an admitted deconstruction may read: the deconstruction
-    rw [dite_eq_left hU]
-    obtain ⟨hi, hkd, hadm, hsingle⟩ := hU.choose_spec
-    have hiL : hU.choose < args.length := hlen ▸ hi
-    have hKD : GFact.KD (argVal args ⟨hU.choose⟩) ∈ t.persistent := (kd_mem_iff hacc).mpr hkd
-    rw [argVal_lt hiL] at hKD
-    obtain ⟨t₂, h₂, hres⟩ := Extends.deconstruction (D := D)
-      (hn.kdTheory_mem hgT hgd hi) h₁.criterion hlen hi (t := t₁)
-      (fun k hk => by
-        rw [hnorm _ (List.getElem_mem hk)]
-        split
-        · subst k; exact h₁.le.2 hKD
-        · exact hKU _ (List.getElem_mem hk))
-      hadm (fun hs h0 a ha hr => by
-        rcases List.mem_append.mp ha with ha | ha
-        · exact hsingle hs h0 a ha hr
-        · exfalso
-          obtain ⟨v, -, hv⟩ := List.mem_flatMap.mp ha
-          unfold coerceTo at hv
-          split at hv
-          · cases hv
-          · rw [List.mem_singleton] at hv
-            subst hv
-            exact coerce_ne_kdTheoryRule hr)
-    exact ⟨t₂, h₁.trans h₂, .inr hres⟩
-  · -- the core
-    rw [dite_eq_right hU]
-    exact (hcore acc g args).choose_spec hacc hnd honce hg hlen hargs hnk
-      (Bool.eq_false_iff.mpr hN) (fun i hi => hU ⟨i, hi⟩)
+  exact (h acc g args).choose_spec t hacc ⟨hnd, honce, hg, hlen, hargs, hnk⟩
+
+/-- **`ClosureCore` without the swapped case**, which closes as the swapped application. -/
+theorem closureCore_of_swap (hn : NormalConstruction.Requirements registry)
+    (hD : D.inT = hn.inT) (hcore : ClosureCoreSwap registry D) : ClosureCore registry D := by
+  intro acc g args
+  obtain ⟨blk, hb⟩ := exists_block_of (registry := registry) (D := D) (acc := acc) (g := g)
+    (args := args) (H := fun t => normalDeduction D acc ∧ DerivedOnce acc ∧ D.inT g = true ∧
+      args.length = Sig.funArity g ∧
+      (∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a) ∧
+      ¬ Known t (registry.theory.normTerm (.func g args)) ∧ D.normalApp g args = false ∧
+      ∀ i, ¬ UsableKD registry D acc g args i)
+    (fun _ hacc ⟨hnd, honce, hg, hlen, hargs, hnk, hN, hU⟩ => by
+      by_cases hS : SwapUsable registry D acc g args
+      · exact closes_of_swap hn hD hacc hnd hg hlen hargs hS
+      · obtain ⟨blk, hb⟩ := hcore acc g args trivial
+        obtain ⟨t', he, hk⟩ := hb hacc hnd honce hg hlen hargs hnk hN hU hS
+        exact ⟨blk, t', he, hk⟩)
+  exact ⟨blk, fun hacc hnd honce hg hlen hargs hnk hN hU =>
+    hb _ hacc ⟨hnd, honce, hg, hlen, hargs, hnk, hN, hU⟩⟩
 
 end Core
 
@@ -641,6 +841,19 @@ theorem holds_iff_core (h₁ : ClosureCore registry C.tests) (h₂ : OrderGap re
     φ.Holds registry ↔
       φ.HoldsNonRedundant registry (C.criteria (closureGap_of_core C.normal rfl h₁) h₂ h₃) :=
   C.holds_iff _ h₂ h₃ hb
+
+/-- **The criteria are a sound optimization, modulo the cores of the two gaps**, Gap 1's without
+its swapped case. -/
+theorem holds_iff_cores_swap (h₁ : ClosureCoreSwap registry C.tests)
+    (h₂ : OrderCore registry C.tests heads) (h₃ : registry.theory.ConstructionLaws)
+    {φ : TraceFormula Sig} (hb : φ.bridgeableB = true) :
+    φ.Holds registry ↔ φ.HoldsNonRedundant registry
+      (C.criteria (closureGap_of_core C.normal rfl (closureCore_of_swap C.normal rfl h₁))
+        (orderGap_of_core C.normal rfl
+          (fun g hg => (by simpa using List.all_eq_true.mp C.single g hg :
+            C.normal.inT g = true ∧ 0 < Sig.funArity g))
+          (fun _ hg _ t keys => admits_one_comm hg t keys) h₂) h₃) :=
+  C.holds_iff _ _ h₃ hb
 
 /-- **The criteria are a sound optimization, modulo the cores of the two gaps.** -/
 theorem holds_iff_cores (h₁ : ClosureCore registry C.tests) (h₂ : OrderCore registry C.tests heads)
