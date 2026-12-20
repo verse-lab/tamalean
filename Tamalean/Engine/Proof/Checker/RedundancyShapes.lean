@@ -46,6 +46,25 @@ structure TheoryDeduction (Sig : GProtocolSignature) where
   /-- The symbols whose deconstruction does not follow itself. -/
   single : List Sig.FunSym
 
+omit [Destructors Sig.toGTermSignature] in
+/-- The symbols of two theories. -/
+@[noinline] def TheoryDeduction.unionInT (in₁ in₂ : Sig.FunSym → Bool) (g : Sig.FunSym) : Bool :=
+  in₁ g || in₂ g
+
+omit [Destructors Sig.toGTermSignature] in
+/-- **Dispatch on the owner**: at a symbol of `in₁` the first, elsewhere the second. -/
+@[noinline] def TheoryDeduction.dispatch {α : Type} (in₁ : Sig.FunSym → Bool) (a b : Sig.FunSym → α)
+    (g : Sig.FunSym) : α :=
+  if in₁ g then a g else b g
+
+omit [Destructors Sig.toGTermSignature] in
+/-- **The union of two theories' tests**: each symbol's tests are its owner's. -/
+def TheoryDeduction.union (D₁ D₂ : TheoryDeduction Sig) : TheoryDeduction Sig where
+  inT := TheoryDeduction.unionInT D₁.inT D₂.inT
+  normalApp := TheoryDeduction.dispatch D₁.inT D₁.normalApp D₂.normalApp
+  admits := TheoryDeduction.dispatch D₁.inT D₁.admits D₂.admits
+  single := D₁.single ++ D₂.single
+
 section Shapes
 
 variable (inT : Sig.FunSym → Bool)
