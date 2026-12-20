@@ -1,9 +1,10 @@
 module
 
-public import Tamalean.Metatheory.Proof.Checker.RedundancyDeductionOrder
+public import Tamalean.Metatheory.Proof.Checker.RedundancyForbidden
+public import Tamalean.Metatheory.Theory.JoinLaws
 
 /-!
-# Slices: a theory's closures stated locally, and the union of theories
+# Slices: a theory's evidence stated locally, and the union of theories
 
 Normal deduction is one criterion, generic in one theory's tests (`TheoryDeduction`) and in the
 two closures the theory proves (`TheoryClosure`, `DeductionOrder.OrderClosure`).  For a model over
@@ -13,15 +14,21 @@ theory's tests that agree with its own at its own symbols (`TheoryDeduction.Agre
 other steps land off its layer (`TheoryDeduction.LandsOff`), since then its blocks keep the other
 theories' restrictions too, which read only steps at the other theories' symbols.  This file has
 
-* agreement at a theory's symbols, which the union has with each of the two
-  (`AgreesOn.union_left`, `AgreesOn.union_right`); in the union, the other theory's normal
-  applications land on its own layer, so off this one (`LandsOff.union_left`);
+* the union of two theories' tests, and agreement at a theory's symbols, which the union has with
+  each of the two (`AgreesOn.union_left`, `AgreesOn.union_right`); in the union, the other
+  theory's normal applications land on its own layer, so off this one (`LandsOff.union_left`);
 * a theory's closures stated locally (`LocalClosure`, `LocalOrderClosure`), each of which is its
   closure for its own tests where the other constructors keep their roots off its layer
   (`toClosure`, `toOrderClosure`);
 * **the union of two local closures**, again local (`LocalClosure.union`,
   `LocalOrderClosure.union`), and of two theories' pattern tests (`PatternTests.union`), with
-  nothing proved per pair of theories.
+  nothing proved per pair of theories;
+* **a slice** (`Slice`): one theory's tests, their laws, its local closures and pattern tests; a
+  theory without an order closure has `none`.  Two slices with disjoint symbols unite into one
+  (`Slice.union`), and the layer-atom law of the union of their layers follows from each layer's
+  (`GTheory.LayerAtomsLaw.union`);
+* **the criteria of a slice**: with an order closure, the built-in criteria (`Slice.criteria`);
+  without, those up to deconstruction at a commutative symbol (`Slice.deductionCriteria`).
 
 The order closures here are those of theories whose blocks never deconstruct at a symbol of
 `single` and that forbid nothing (`singles = false`, `forbidden` constantly false).
@@ -206,11 +213,74 @@ end TheoryDeduction
 
 end Tamalean.Engine
 
+namespace Tamalean.Engine
+
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
+open Tamalean.Metatheory in
+/-- **The layer-atom law of the union of two layers**, from each layer's: a layer atom of the
+union is reached through a layer atom of the first layer, at whose symbols the first law
+applies. -/
+theorem GTheory.LayerAtomsLaw.union {T : GTheory Sig} {in₁ in₂ : Sig.FunSym → Bool}
+    (h₁ : T.LayerAtomsLaw in₁) (h₂ : T.LayerAtomsLaw in₂) :
+    T.LayerAtomsLaw (TheoryDeduction.unionInT in₁ in₂) := by
+  have key : ∀ {inT : Sig.FunSym → Bool}, T.LayerAtomsLaw inT →
+      (∀ g, inT g = true → TheoryDeduction.unionInT in₁ in₂ g = true) → ∀ g, inT g = true →
+      ∀ (vs : List Sig.GTerm) (w : Sig.GTerm),
+        w ∈ layerAtoms (TheoryDeduction.unionInT in₁ in₂) (T.normTerm (.func g vs)) →
+        ∃ v ∈ vs, w ∈ layerAtoms (TheoryDeduction.unionInT in₁ in₂) (T.normTerm v) := by
+    intro inT h hle g hg vs w hw
+    rw [mem_layerAtoms_split hle] at hw
+    obtain ⟨u, hu, hwu⟩ := hw
+    obtain ⟨v, hv, huv⟩ := h g hg vs u hu
+    exact ⟨v, hv, (mem_layerAtoms_split hle _).mpr ⟨u, huv, hwu⟩⟩
+  intro g hg
+  cases hg₁ : in₁ g with
+  | true => exact key h₁ (fun f hf => by simp [TheoryDeduction.unionInT, hf]) g hg₁
+  | false =>
+      have hg₂ : in₂ g = true := by simpa [TheoryDeduction.unionInT, hg₁] using hg
+      exact key h₂ (fun f hf => by simp [TheoryDeduction.unionInT, hf]) g hg₂
+
+end Tamalean.Engine
+
 namespace Tamalean.Metatheory
 open Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+
+/-! ## What normal construction's check gives -/
+
+namespace NormalConstruction
+
+variable {inT : Sig.FunSym → Bool} (h : okB registry inT = true)
+include h
+
+theorem okB_parts : AttackerRules.coerce Sig ∈ registry.rules ∧
+    registry.freshPayloadCheck = true ∧ ∀ g, symbolOkB registry inT g = true := by
+  simp only [okB, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at h
+  exact ⟨h.1.1, h.1.2, fun g => h.2 g (Sig.funSymbols_complete g)⟩
+
+/-- A symbol of the check is a constructor. -/
+theorem okB_not_destructor {g : Sig.FunSym} (hg : inT g = true) : Sig.isDestructor g = false := by
+  have h' := (okB_parts h).2.2 g
+  unfold symbolOkB at h'
+  split at h'
+  · simp [hg] at h'
+  · assumption
+
+/-- The registry has the deconstruction rule of a symbol of the check at each position. -/
+theorem okB_kdTheory_mem {g : Sig.FunSym} (hg : inT g = true) (hgd : Sig.isDestructor g = false)
+    {i : Nat} (hi : i < Sig.funArity g) : AttackerRules.kdTheory Sig g i hgd ∈ registry.rules := by
+  have h' := (okB_parts h).2.2 g
+  unfold symbolOkB at h'
+  split at h'
+  · simp [hg] at h'
+  · simp only [hg, ↓reduceIte, Bool.and_eq_true, List.all_eq_true, List.mem_range,
+      decide_eq_true_eq] at h'
+    exact h'.2 i hi
+
+end NormalConstruction
 
 /-! ## Normal deduction's closure, locally -/
 
@@ -379,5 +449,159 @@ def NormalDeduction.PatternTests.union {D₁ D₂ : TheoryDeduction Sig}
       simp only [TheoryDeduction.union, TheoryDeduction.dispatch, h1, Bool.false_eq_true,
           ↓reduceIte] at hn
       exact P₂.cancelsTo_sound hs h args hlen hargs hn
+
+/-! ## Slices -/
+
+/-- **A theory's slice**: its tests, whose normal applications land on its layer (`onLayer`),
+the symbols of `single` with an argument, no deconstruction admitted at the second argument of
+a commutative symbol (`commutative`), an application that is its own normal form is normal
+(`canonical`), its local closure, its pattern tests, and its local order closure, `none` for a
+theory without one. -/
+structure Slice (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (heads : List (TransparentHead registry)) : Type where
+  tests : TheoryDeduction Sig
+  onLayer : tests.NormalOnLayer registry.theory
+  single : ∀ g ∈ tests.single, tests.inT g = true ∧ 0 < Sig.funArity g
+  commutative : ∀ g ∈ registry.theory.commutative, tests.inT g = true →
+    ∀ t keys, tests.admits g 1 t keys = false
+  canonical : ∀ (g : Sig.FunSym) (args : List Sig.GTerm), tests.inT g = true →
+    registry.theory.normTerm (.func g args) = .func g args → tests.normalApp g args = true
+  closure : LocalClosure registry tests
+  patterns : NormalDeduction.PatternTests registry tests
+  order : Option (LocalOrderClosure registry tests heads)
+
+namespace Slice
+open Tamalean.Engine.KnowledgeInvariant
+
+variable {heads : List (TransparentHead registry)}
+
+/-- **The union of two slices with disjoint symbols**: the order closure is the union's when
+both have one. -/
+def union (S₁ S₂ : Slice registry heads)
+    (hdisj : ∀ g, S₁.tests.inT g = true → S₂.tests.inT g = false) : Slice registry heads where
+  tests := S₁.tests.union S₂.tests
+  onLayer := S₁.onLayer.union S₂.onLayer
+  single g hg := by
+    rcases List.mem_append.mp hg with h | h
+    · obtain ⟨h₁, h₂⟩ := S₁.single g h
+      exact ⟨by simp [TheoryDeduction.union, TheoryDeduction.unionInT, h₁], h₂⟩
+    · obtain ⟨h₁, h₂⟩ := S₂.single g h
+      exact ⟨by simp [TheoryDeduction.union, TheoryDeduction.unionInT, h₁], h₂⟩
+  commutative g hg hT t keys := by
+    by_cases h1 : S₁.tests.inT g = true
+    · simp only [TheoryDeduction.union, TheoryDeduction.dispatch, h1, ↓reduceIte]
+      exact S₁.commutative g hg h1 t keys
+    · have h2 : S₂.tests.inT g = true := by simpa [TheoryDeduction.union, TheoryDeduction.unionInT,
+        TheoryDeduction.dispatch, h1] using hT
+      simp only [TheoryDeduction.union, TheoryDeduction.dispatch, h1, Bool.false_eq_true,
+          ↓reduceIte]
+      exact S₂.commutative g hg h2 t keys
+  canonical g args hT h := by
+    by_cases h1 : S₁.tests.inT g = true
+    · simp only [TheoryDeduction.union, TheoryDeduction.dispatch, h1, ↓reduceIte]
+      exact S₁.canonical g args h1 h
+    · have h2 : S₂.tests.inT g = true := by simpa [TheoryDeduction.union, TheoryDeduction.unionInT,
+        TheoryDeduction.dispatch, h1] using hT
+      simp only [TheoryDeduction.union, TheoryDeduction.dispatch, h1, Bool.false_eq_true,
+          ↓reduceIte]
+      exact S₂.canonical g args h2 h
+  closure := S₁.closure.union S₂.closure hdisj (fun g h => (S₁.single g h).1)
+    (fun g h => (S₂.single g h).1) S₁.onLayer S₂.onLayer
+  patterns := S₁.patterns.union S₂.patterns
+  order := match S₁.order, S₂.order with
+    | some c₁, some c₂ => some (c₁.union c₂ hdisj (fun g h => (S₁.single g h).1)
+        (fun g h => (S₂.single g h).1) S₁.onLayer S₂.onLayer)
+    | _, _ => none
+
+/-- **What the criteria need of the registry beyond the slice**, for the slice's symbols `inT`:
+the registry's shape, normal construction's check (`okB`), the carrier's layer-atom law and the
+other constructors' roots off the layer, the rules that read `KD` (`readers`), and the commutative
+criterion's requirements. -/
+structure Facts (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (inT : Sig.FunSym → Bool) : Prop where
+  split : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys
+  ok : NormalConstruction.okB registry inT = true
+  layer : registry.theory.LayerAtomsLaw inT
+  roots : registry.theory.OffLayerRoots inT
+  readers : registry.rules.all (NormalDeduction.readerOkB registry inT) = true
+  commutative : CommutativeDeconstruction.Requirements registry
+
+variable (S : Slice registry heads) (F : Facts registry S.tests.inT)
+
+/-- **Normal deduction's requirements**, from the slice. -/
+def requirements (S : Slice registry heads) (F : Facts registry S.tests.inT) :
+    NormalDeduction.Requirements registry where
+  deduction := S.tests
+  split := F.split
+  ok := F.ok
+  layer := F.layer
+  roots := F.roots
+  readers := F.readers
+  single := List.all_eq_true.mpr fun g hg => by
+    obtain ⟨h₁, h₂⟩ := S.single g hg
+    simp [h₁, h₂]
+  onLayer := S.onLayer
+  closure := S.closure.toClosure fun g hgd hgT args => (F.roots g hgd hgT args).1
+  commutative := S.commutative
+  patterns := S.patterns
+
+/-- **The criteria up to deconstruction at a commutative symbol**: normal construction, normal
+deduction, pairing, the merges, and deconstruction at the first argument of a commutative
+symbol.  What a slice without an order closure gets. -/
+def deductionCriteria (S : Slice registry heads) (F : Facts registry S.tests.inT) :
+    RedundancyCriteria registry :=
+  Builtin.deductionCriteria registry heads (S.requirements F) F.commutative
+
+/-- The checker's evidence for them. -/
+@[instance_reducible]
+def deductionEvidence (S : Slice registry heads) (F : Facts registry S.tests.inT)
+    (hm : MergeFacts registry) : Refutation.Checker.ReductionEvidence (S.deductionCriteria F) :=
+  Builtin.deductionEvidence registry heads hm (S.requirements F) F.commutative
+
+theorem deductionEvidence_sound (hm : MergeFacts registry) :
+    @Refutation.Checker.ReductionEvidenceSound Sig _ registry _
+      (S.deductionCriteria F) (S.deductionEvidence F hm) :=
+  Builtin.deductionEvidence_sound registry heads hm (S.requirements F) F.commutative
+
+/-- **Deconstruction before construction's requirements**, from the slice and its order closure
+`c`, where every commutative symbol is the slice's (`hcT`). -/
+def orderRequirements (S : Slice registry heads) (F : Facts registry S.tests.inT)
+    (c : LocalOrderClosure registry S.tests heads)
+    (hcT : registry.theory.commutative.all S.tests.inT = true) :
+    DeductionOrder.Requirements registry heads where
+  deduction := S.requirements F
+  commutative := F.commutative
+  commutativeTheory := hcT
+  closure := c.toOrderClosure fun g hgd hgT args => (F.roots g hgd hgT args).1
+
+/-- **Fresh names' requirements**, from the slice and fresh names' construction check. -/
+def fresh (S : Slice registry heads) (construction : FreshNames.Construction registry) :
+    DeductionOrder.FreshRequirements registry S.tests :=
+  ⟨construction, S.canonical⟩
+
+/-- **The built-in criteria**, from a slice with an order closure. -/
+def criteria (S : Slice registry heads) (F : Facts registry S.tests.inT)
+    (c : LocalOrderClosure registry S.tests heads)
+    (hcT : registry.theory.commutative.all S.tests.inT = true)
+    (construction : FreshNames.Construction registry) : RedundancyCriteria registry :=
+  Builtin.criteria registry heads (S.orderRequirements F c hcT) (S.fresh construction)
+
+/-- The checker's evidence for them. -/
+@[instance_reducible]
+def evidence (S : Slice registry heads) (F : Facts registry S.tests.inT)
+    (c : LocalOrderClosure registry S.tests heads)
+    (hcT : registry.theory.commutative.all S.tests.inT = true)
+    (construction : FreshNames.Construction registry) (hm : MergeFacts registry) :
+    Refutation.Checker.ReductionEvidence (S.criteria F c hcT construction) :=
+  Builtin.evidence registry heads hm (S.orderRequirements F c hcT) (S.fresh construction)
+
+theorem evidence_sound (c : LocalOrderClosure registry S.tests heads)
+    (hcT : registry.theory.commutative.all S.tests.inT = true)
+    (construction : FreshNames.Construction registry) (hm : MergeFacts registry) :
+    @Refutation.Checker.ReductionEvidenceSound Sig _ registry _
+      (S.criteria F c hcT construction) (S.evidence F c hcT construction hm) :=
+  Builtin.evidence_sound registry heads hm (S.orderRequirements F c hcT) (S.fresh construction)
+
+end Slice
 
 end Tamalean.Metatheory

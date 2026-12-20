@@ -27,9 +27,9 @@ the closure of normal deduction is the construction from the arguments when the 
 normal, and otherwise its normal form is a known argument; the closure of deconstruction before
 construction is never asked for, since no deconstruction is admitted.  Both are local
 (`localClosure`, `localOrderClosure`): they hold for any tests that agree with the theory's at its
-symbols, so they compose with another theory's by `LocalClosure.union`.  The criteria
-(`Requirements.criteria`) are sound with no hypothesis (`Requirements.holds_iff`), given the
-carrier's construction laws.
+symbols, so the theory's slice (`slice`) composes with another theory's (`Slice.union`).  The
+criteria (`Requirements.criteria`) are sound with no hypothesis (`Requirements.holds_iff`), given
+the carrier's construction laws.
 -/
 
 @[expose] public section
@@ -166,6 +166,26 @@ def orderClosure (T : GTheory Sig) (inT : Sig.FunSym → Bool)
   spec := by
     intro _ _ _ _ g i _ _ _ _ _ hg hi hrule hadm
     exact absurd (hadm g i hg hi hrule) Bool.false_ne_true
+
+/-- **The theory's slice**, for a model over several theories: its symbols `inT` are
+constructors, decided with normal construction's check of them (`okB`), and the carrier's law
+holds for them. -/
+def slice (inT : Sig.FunSym → Bool) (hok : NormalConstruction.okB registry inT = true)
+    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+    (hoff : registry.theory.OffLayerArgument inT) (heads : List (TransparentHead registry)) :
+    Slice registry heads where
+  tests := deduction registry.theory inT
+  onLayer _ _ _ _ _ h := h
+  single g hg := absurd hg List.not_mem_nil
+  commutative _ _ _ _ _ := rfl
+  canonical g _ hg h := by
+    change onLayer _ _ = true
+    rw [h]
+    exact hg
+  closure := localClosure inT (NormalConstruction.okB_parts hok).1 hsplit
+    (fun _ h => NormalConstruction.okB_not_destructor hok h) hoff
+  patterns := patterns registry inT
+  order := some (localOrderClosure registry.theory inT heads)
 
 end Closures
 
