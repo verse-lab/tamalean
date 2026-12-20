@@ -193,6 +193,79 @@ theorem coef_neg {a : Sig.GTerm} (ha : T.normTerm a = a) (x : Sig.GTerm) :
     coef S.add S.neg S.zero x (T.normTerm (.func S.neg [a])) = - coef S.add S.neg S.zero x a := by
   rw [hmod.normTerm_neg, ha, DHGroup.coef_ginv]
 
+/-- `neg` is no symbol the canonical arrangement reorders. -/
+theorem acCanon_neg {a : Sig.GTerm} (ha : T.normTerm a = a) :
+    T.acCanon (.func S.neg [a]) = .func S.neg [a] := by
+  have ha' := T.acCanon_law.normal a
+  rw [ha] at ha'
+  obtain ⟨R, rfl, -⟩ := hmod
+  show AC.acNorm R.ac _ = _
+  rw [AC.acNorm_func_id R.ac S.neg [a] (.inr (by simp))]
+  simp only [List.map_cons, List.map_nil]
+  rw [show AC.acNorm R.ac a = a from ha']
+
+omit hmod in
+/-- A comb of two terms or more is a sum. -/
+theorem encode_ne_neg {L : List Sig.GTerm} (hL : 2 ≤ L.length) (bs : List Sig.GTerm) :
+    Tamalean.Engine.Theories.Xor.encode S.add S.zero L ≠ .func S.neg bs := by
+  obtain ⟨L', z, rfl⟩ : ∃ L' z, L = L' ++ [z] :=
+    ⟨L.dropLast, L.getLast (List.ne_nil_of_length_pos (by omega)),
+      (List.dropLast_append_getLast _).symm⟩
+  have hL' : L' ≠ [] := by
+    rintro rfl
+    simp at hL
+  rw [DHGroup.encode_append_one hL']
+  intro h
+  exact (DeductionRequirements.symbols_ne S).1 (GTerm.func.inj h).1
+
+/-- **A term whose negation is its own normal form has no negative atom**: a normal form headed
+by `neg` is the negation of the comb of its negative atoms. -/
+theorem pure_of_negNormal {a : Sig.GTerm} (ha : T.normTerm a = a)
+    (hn : T.normTerm (.func S.neg [a]) = .func S.neg [a]) :
+    (gflat S.add S.neg S.zero a).2 = [] := by
+  have hat : ∀ v, DHGroup.InBag v (gflat S.add S.neg S.zero a) →
+      IsGAtom S.add S.neg S.zero v := fun v hv => DHGroup.isGAtom_of_inBag hv
+  -- the bag of a normal form is its canonical pair
+  have hred : nfPair (gflat S.add S.neg S.zero a) = gflat S.add S.neg S.zero a := by
+    have h1 := DHGroup.gflat_gNF hat
+    rw [hmod.gNF_gflat ha] at h1
+    exact h1.symm
+  rw [hmod.normTerm_neg, ha, ginv, DHGroup.gNF_def, DHGroup.genc_def] at hn
+  -- the comb is a single negation, so the negation has no positive atom
+  have hP : (nfPair (gflat S.add S.neg S.zero a).swap).1 = [] := by
+    generalize hPQ : nfPair (gflat S.add S.neg S.zero a).swap = X at hn
+    obtain ⟨P, Q⟩ := X
+    have hPat : ∀ v ∈ P, IsGAtom S.add S.neg S.zero v := fun v hv => by
+      have h := DHGroup.mem_nfPair (X := (gflat S.add S.neg S.zero a).swap) (v := v)
+        (by rw [hPQ]; exact Or.inl hv)
+      exact hat v (Or.symm h)
+    dsimp only at hn ⊢
+    cases Q with
+    | nil =>
+        rw [DHGroup.gList_nil] at hn
+        match P, hPat, hn with
+        | [], _, hn =>
+            exact absurd (GTerm.func.inj hn).1 (DeductionRequirements.symbols_ne S).2.2.symm
+        | [x], hPat, hn => exact absurd hn ((hPat x (by simp)).2.1 a)
+        | _ :: _ :: _, _, hn => exact absurd hn (encode_ne_neg (by simp) _)
+    | cons q qs =>
+        rw [DHGroup.gList_cons] at hn
+        cases P with
+        | nil => rfl
+        | cons x P =>
+            refine absurd hn (encode_ne_neg ?_ _)
+            rw [(Tamalean.Metatheory.Sorted.perm_sortedInsert _ _).length_eq]
+            simp
+  -- a negative atom would be a positive one of the negation
+  refine List.eq_nil_iff_forall_not_mem.mpr fun x hx => ?_
+  have h1 := (DHGroup.count_nfPair x (gflat S.add S.neg S.zero a).swap).1
+  rw [hP] at h1
+  have hd := (DHGroup.reduced_nfPair (gflat S.add S.neg S.zero a)).disjoint x
+  rw [hred] at hd
+  have := List.count_pos_iff.mpr hx
+  simp only [List.count_nil, Prod.fst_swap, Prod.snd_swap] at h1
+  omega
+
 end Sums
 
 /-! ## When the run first knew a term -/
@@ -341,7 +414,9 @@ variable (C : DeductionRequirements registry S) (hmod : ModuleCarrier registry.t
 include hmod hsyms in
 /-- **The parts of a known term**: an atom of the sum, a readable term, or at most two signed
 terms the run knew earlier, with its coefficients: the arguments of the first step that knew
-it, a construction at `add`, `neg` or `zero`, or a deconstruction at `add` or `neg`. -/
+it, a construction at `add`, `neg` or `zero`, or a deconstruction at `add` or `neg`.  A part
+with sign `-` is the argument of a normal construction at `neg`, or of a `d_neg_0` that
+concluded the term. -/
 theorem parts {acc : GDetailedTrace Sig} {t : GState Sig}
     (hacc : GSteps registry initialState acc t) (hnd : normalDeduction C.tests acc)
     {u : Sig.GTerm} (hk : Known t u) :
@@ -349,7 +424,11 @@ theorem parts {acc : GDetailedTrace Sig} {t : GState Sig}
       ∃ P : List (Bool × Sig.GTerm), P.length ≤ 2 ∧
         (∀ p ∈ P, registry.theory.normTerm p.2 = p.2 ∧ Known t p.2 ∧
           kidx acc p.2 < kidx acc u) ∧
-        ∀ x, (P.map (scoef S x)).sum = coef S.add S.neg S.zero x u := by
+        (∀ x, (P.map (scoef S x)).sum = coef S.add S.neg S.zero x u) ∧
+        ((∀ p ∈ P, p.1 = true ∨
+            registry.theory.normTerm (.func S.neg [p.2]) = .func S.neg [p.2]) ∨
+          ∃ st ∈ acc, GFact.KD u ∈ st.conclusion ∧
+            st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig S.neg 0) := by
   obtain ⟨har, hneg, hzer⟩ := DeductionRequirements.arities S
   have hidem := registry.theory.normTerm_idempotent
   obtain ⟨axioms, ps, thys, hs⟩ := C.normal.split
@@ -375,7 +454,8 @@ theorem parts {acc : GDetailedTrace Sig} {t : GState Sig}
       ∃ P : List (Bool × Sig.GTerm), P.length ≤ 2 ∧
         (∀ p ∈ P, registry.theory.normTerm p.2 = p.2 ∧ Known t p.2 ∧
           kidx acc p.2 < kidx acc u) ∧
-        ∀ x, (P.map (scoef S x)).sum = coef S.add S.neg S.zero x u := by
+        (∀ x, (P.map (scoef S x)).sum = coef S.add S.neg S.zero x u) ∧
+        ∀ p ∈ P, p.1 = true ∨ args' = [p.2] := by
     intro args' hnorm hpk h
     rcases h with ⟨hl, hu⟩ | ⟨hl, hu⟩
     · obtain ⟨b₁, b₂, rfl⟩ := List.length_eq_two.mp hl
@@ -383,7 +463,7 @@ theorem parts {acc : GDetailedTrace Sig} {t : GState Sig}
       have h₂ := hpk 1 (by simp)
       have hb₁ := hnorm b₁ (by simp)
       have hb₂ := hnorm b₂ (by simp)
-      refine ⟨[(true, b₁), (true, b₂)], by simp, ?_, fun x => ?_⟩
+      refine ⟨[(true, b₁), (true, b₂)], by simp, ?_, fun x => ?_, fun p hp => .inl ?_⟩
       · intro p hp
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
         rcases hp with rfl | rfl
@@ -391,16 +471,21 @@ theorem parts {acc : GDetailedTrace Sig} {t : GState Sig}
         · exact ⟨hb₂, by simpa using h₂⟩
       · rw [hu, coef_add hmod hb₁ hb₂]
         simp [scoef]
+      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+        rcases hp with rfl | rfl <;> rfl
     · obtain ⟨b, rfl⟩ := List.length_eq_one_iff.mp hl
       have h₁ := hpk 0 (by simp)
       have hb := hnorm b (by simp)
-      refine ⟨[(false, b)], by simp, ?_, fun x => ?_⟩
+      refine ⟨[(false, b)], by simp, ?_, fun x => ?_, fun p hp => .inr ?_⟩
       · intro p hp
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
         subst hp
         exact ⟨hb, by simpa using h₁⟩
       · rw [hu, coef_neg hmod hb]
         simp [scoef]
+      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+        subst hp
+        rfl
   rcases hc with hKU | hKD
   · rcases ku_producer hs hT.rule_mem hKU with hco | hp | hgf | ⟨g, hgd, hr⟩
     · -- a `coerce` reads `KD u`, which the run knew before
@@ -460,14 +545,22 @@ theorem parts {acc : GDetailedTrace Sig} {t : GState Sig}
             simpa [deduction, normalApp, hargs'] using h
           by_cases hga : g = S.add
           · subst hga
-            exact .inr (.inr (hsum args' hnorm' hpk (.inl ⟨hlen'.trans har, hua⟩)))
+            obtain ⟨P, hPl, hP, hPc, hPs⟩ := hsum args' hnorm' hpk (.inl ⟨hlen'.trans har, hua⟩)
+            refine .inr (.inr ⟨P, hPl, hP, hPc, .inl fun p hp => (hPs p hp).imp_right fun h => ?_⟩)
+            have := hlen'.trans har
+            rw [h] at this
+            simp at this
           by_cases hgn : g = S.neg
           · subst hgn
-            exact .inr (.inr (hsum args' hnorm' hpk (.inr ⟨hlen'.trans hneg, hua⟩)))
+            obtain ⟨P, hPl, hP, hPc, hPs⟩ := hsum args' hnorm' hpk (.inr ⟨hlen'.trans hneg, hua⟩)
+            refine .inr (.inr ⟨P, hPl, hP, hPc, .inl fun p hp => (hPs p hp).imp_right fun h => ?_⟩)
+            rw [h] at hN1
+            have hpn : registry.theory.normTerm p.2 = p.2 := hnorm' p.2 (by simp [h])
+            rw [hN1, acCanon_neg hmod hpn]
           by_cases hgz : g = S.zero
           · subst hgz
             have hnil : args' = [] := List.length_eq_zero_iff.mp (hlen'.trans hzer)
-            refine .inr (.inr ⟨[], by simp, by simp, fun x => ?_⟩)
+            refine .inr (.inr ⟨[], by simp, by simp, fun x => ?_, .inl (by simp)⟩)
             rw [hua, hnil, hmod.normTerm_zero, DHGroup.coef_one]
             rfl
           left
@@ -502,10 +595,15 @@ theorem parts {acc : GDetailedTrace Sig} {t : GState Sig}
     by_cases hra : ∃ i, acc[j].lawfulRule.rule = AttackerRules.kdTheoryRule Sig S.add i
     · obtain ⟨i, hr⟩ := hra
       obtain ⟨args', hnorm', hpk, hl, hu⟩ := hdec hr
-      exact .inr (.inr (hsum args' hnorm' hpk (.inl ⟨hl.trans har, hu⟩)))
+      obtain ⟨P, hPl, hP, hPc, hPs⟩ := hsum args' hnorm' hpk (.inl ⟨hl.trans har, hu⟩)
+      refine .inr (.inr ⟨P, hPl, hP, hPc, .inl fun p hp => (hPs p hp).imp_right fun h => ?_⟩)
+      have := hl.trans har
+      rw [h] at this
+      simp at this
     by_cases hrn : acc[j].lawfulRule.rule = AttackerRules.kdTheoryRule Sig S.neg 0
     · obtain ⟨args', hnorm', hpk, hl, hu⟩ := hdec hrn
-      exact .inr (.inr (hsum args' hnorm' hpk (.inr ⟨hl.trans hneg, hu⟩)))
+      obtain ⟨P, hPl, hP, hPc, -⟩ := hsum args' hnorm' hpk (.inr ⟨hl.trans hneg, hu⟩)
+      exact .inr (.inr ⟨P, hPl, hP, hPc, .inr ⟨acc[j], hst, hKD, hrn⟩⟩)
     exact .inr (.inl ⟨acc[j], hst, hKD, fun i h => hra ⟨i, h⟩, hrn⟩)
 
 end Parts
@@ -1298,7 +1396,7 @@ theorem sumCloses {M : Mode registry C.tests} (hbase : AddBaseM M S) (hblk : Add
     rw [hsv, ← normTerm_add_sval hmod hcn hrestn]
     exact hk₂
   -- otherwise `c` is replaced by its parts
-  rcases parts C hmod hsyms hacc (M.deduction hnd) hck with h | h | ⟨P, hPl, hP, hPc⟩
+  rcases parts C hmod hsyms hacc (M.deduction hnd) hck with h | h | ⟨P, hPl, hP, hPc, -⟩
   · exact absurd h hat
   · exact absurd h hR
   have hw : sweight S acc ((P.map fun p => (s == p.1, p.2)) ++ L.erase (s, c)) <
