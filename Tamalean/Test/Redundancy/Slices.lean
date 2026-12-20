@@ -9,8 +9,8 @@ meta import Tamalean.Test.Theories.SumTally
 # Criteria per theory: a non-cancelling theory next to an exempt one
 
 A model over `SumTally` (`Test/Theories/SumTally.lean`): a sum and a tag, which cancel at most to
-an argument, next to the homomorphic tally, which extracts a plaintext and has no criteria of its
-own.  The frontend declares it without criteria.  Here each theory gives its slice: the sum's
+an argument, next to the homomorphic tally, which extracts a plaintext.  The frontend declares it
+without criteria.  Here each theory gives its slice: the sum's
 (`NonCancelling.slice`), which admits no deconstruction at its symbols, and the tally's exempt
 slice (`Exempt.slice`), which supplies only its layer-atom law and admits every deconstruction at
 its symbols.  Their union (`Slice.union`) gives the model normal construction, normal deduction,

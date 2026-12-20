@@ -131,12 +131,15 @@ Surface conventions:
   tactics (`leafUnion?`), if any, the leaf tactics' facts for it.  Where `T` cancels at most to an
   argument (a `NonCancellingTheory` instance, which a table of kept and associative and
   commutative entries with merges that never cancel has), it gets the built-in redundancy
-  criteria, with no deconstruction at `T`'s symbols admitted; otherwise none (an info says so),
+  criteria, with no deconstruction at `T`'s symbols admitted; where `T`'s rule at one symbol
+  extracts an argument and its other entries cancel at most to one (an `ExtractingTheory`
+  instance, such as the homomorphic tally's), it gets them with that symbol's deconstruction
+  admitted where the rule fires; otherwise none (an info says so),
   and `certify_all_traces` proves its lemmas over every trace.  It gets no source table, and the
   tables of variants `T`'s rewrite theory records (for a theory described per symbol, at the symbols
   its table rewrites at the root by rules, `PerSymbol.variants`), without the theorems about them
-  that completeness reads (`emitCarrierLaws`).  Not supported yet: a second theory or an
-  equational builtin beside `T`, and a `T` with `unionSymbols` or attacker rules;
+  that completeness reads (`emitCarrierLaws`).  Not supported yet: a second theory or an equational
+  builtin beside `T`, and a `T` with `unionSymbols` or attacker rules;
 * `functions: f/1, g/2` declares symbols (and fixes their order); `equations: d(c(x)) = x`
   declares destructor axioms — the framework represents exactly the subterm-convergent
   ones, and a non-representable equation is a hard error rather than a silent drop.
@@ -701,6 +704,10 @@ def suppliedClass : String := "Tamalean.Metatheory.Theories.NormalizedEquational
 /-- The class of a supplied theory whose normal forms leave its layer only as an argument, which
 gives a model over it the built-in criteria (`emitNonCancellingCriteria`). -/
 def nonCancellingClass : String := "Tamalean.Metatheory.Theories.NonCancellingTheory"
+
+/-- The class of a supplied theory whose rule at one symbol extracts an argument, which gives a
+model over it the built-in criteria (`emitExtractingCriteria`). -/
+def extractingClass : String := "Tamalean.Metatheory.Theories.ExtractingTheory"
 
 /-- **The eight symbols of `diffie-hellman-additive`**: Diffie–Hellman with addition in the
 exponent (no Tamarin builtin) and a product of group elements, the module of group elements over
@@ -1826,14 +1833,57 @@ def emitNonCancellingCriteria (registry : String) (ground : Bool) : CommandElabM
       s!"{name}.evidence_sound [{registry}PairingHead] {merges} ({laws})")
   return true
 
+/-- **The built-in criteria over a theory the model supplies whose rule at one symbol extracts an
+argument** (`ExtractingTheory`, `Theories.Extracting.Requirements`), as
+`emitNonCancellingCriteria` emits them, with the theory's laws in place of the off-layer law.
+`false` where the theory has no instance or the model fails a check. -/
+def emitExtractingCriteria (registry : String) (ground : Bool) : CommandElabM Bool := do
+  let layer := layerRules ground
+  let laws := s!"{extractingClass}.laws theorySymbols {layer} _"
+  unless ← tryEmitCmd (s!"example : Tamalean.Metatheory.Theories.Extracting.Laws \
+      ({registry}).theory\n" ++
+      s!"    (Tamalean.Engine.RTheory.theorySymbol ({suppliedClass}.rtheory theorySymbols))\n" ++
+      s!"    ({extractingClass}.extractor theorySymbols) :=\n  {laws}") do return false
+  let cLaws := s!"{extractingClass}.constructionLaws theorySymbols {layer} _ (by decide +kernel) \
+    (by decide)"
+  unless ← tryEmitCmd s!"example : ({registry}).theory.ConstructionLaws :=\n  {cLaws}" do
+    return false
+  let base := s!"{suppliedClass}.rtheory theorySymbols"
+  let law := s!"{suppliedClass}.layerAtomsClosed theorySymbols"
+  unless ← emitNormalConstruction registry (normalProofsOf base law ground) do return false
+  let commName := s!"{registry}Commutative"
+  unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
+      s!"theorem {commName} : Tamalean.Metatheory.CommutativeDeconstruction.Requirements {registry} :=\n" ++
+      "  ⟨by decide +kernel⟩") do return false
+  let name := s!"{registry}Extracting"
+  unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
+      s!"def {name} : Tamalean.Metatheory.Theories.Extracting.Requirements {registry} :=\n" ++
+      s!"  ⟨{registry}NormalConstruction, _, {laws}, by decide +kernel, {commName},\n" ++
+      "    by decide +kernel, by decide +kernel⟩") do return false
+  emitCmd (pairingHeadCmd registry)
+  let merges := s!"{registry}_mergeFacts"
+  emitCmd s!"theorem {merges} : Tamalean.Metatheory.MergeFacts {registry} := .ofSplit {registry}_split"
+  let args := s!"[{registry}PairingHead] ({cLaws})"
+  emitCmd (s!"instance : Tamalean.Metatheory.HasRedundancyCriteria {registry} where\n" ++
+    s!"  criteria := {name}.criteria {args}")
+  emitCmd ("instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidence " ++
+    s!"(Tamalean.Metatheory.HasRedundancyCriteria.criteria (registry := {registry})) :=\n  " ++
+      s!"{name}.evidence [{registry}PairingHead] {merges} ({cLaws})")
+  emitCmd ("instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound " ++
+    s!"(Tamalean.Metatheory.HasRedundancyCriteria.criteria (registry := {registry})) :=\n  " ++
+      s!"{name}.evidence_sound [{registry}PairingHead] {merges} ({cLaws})")
+  return true
+
 /-- **The model's redundancy criteria, or why it has none by design** (`noCriteriaWhy`, logged as
 an info): `emitRedundancyCriteria`'s result, `false` for a model without criteria.  A model over a
 theory it supplies gets the built-in criteria where the theory cancels at most to an argument
-(`emitNonCancellingCriteria`). -/
+(`emitNonCancellingCriteria`) or its rule at one symbol extracts an argument
+(`emitExtractingCriteria`). -/
 def emitCriteriaOrWhy (registry : String) (theory : Option String)
     (emit : CommandElabM Bool) (ground : Bool := false) : CommandElabM Bool := do
   if theory == some suppliedTheory then
     if ← emitNonCancellingCriteria registry ground then return true
+    if ← emitExtractingCriteria registry ground then return true
   if let some why := noCriteriaWhy registry theory then
     logInfo m!"{why}"
     return false
