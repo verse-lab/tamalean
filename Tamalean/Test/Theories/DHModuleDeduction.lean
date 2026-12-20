@@ -10,8 +10,8 @@ Signed Diffie–Hellman over `diffie-hellman-additive` (`Tamalean/Examples/DHMod
 passes the checks of the criteria over the module (`DHModule.DeductionRequirements`), which the
 kernel decides, and its carrier has the construction laws, so that, modulo the two gaps
 (`DHModule.ClosureGap`, `DHModule.OrderGap`), its lemmas over every trace may be proved over the
-traces the criteria keep.  Both gaps reduce to the bases at `add` and `gmult`, under normal
-deduction and under what the first pass keeps (`holds_iff_bases`).
+traces the criteria keep.  Both gaps reduce to the base at `gmult`, under normal deduction and
+under what the first pass keeps (`holds_iff_bases`).
 -/
 
 public section
@@ -96,30 +96,28 @@ info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.closureCoreSw
 #guard_msgs in
 #print axioms DeductionRequirements.closureCoreSwap_of_at
 
-/-- The same, with the closure at `add` reduced to its base (`AddBase`). -/
-example (hbase : AddBase registry requirements.tests theorySymbols)
-    (h₁ : ClosureCoreSwapAt registry requirements.tests
+/-- The same, with the closure at `add`, `neg` and `zero` proved. -/
+example (h₁ : ClosureCoreSwapAt registry requirements.tests
       fun g => g ≠ theorySymbols.add ∧ g ≠ theorySymbols.neg ∧ g ≠ theorySymbols.zero)
     (h₂ : OrderCore registry requirements.tests [head]) {φ : TraceFormula protocolSig}
     (hb : φ.bridgeableB = true) :=
-  requirements.holds_iff_cores_add moduleCarrier (by decide +kernel) [head] hbase h₁ h₂
+  requirements.holds_iff_cores_add moduleCarrier (by decide +kernel) [head] h₁ h₂
     constructionLaws hb
 
 /--
-info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.closureCoreSwap_of_base' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.closureCoreSwap_of_others' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms DeductionRequirements.closureCoreSwap_of_base
+#print axioms DeductionRequirements.closureCoreSwap_of_others
 
 /-- The same, with Gap 2's core narrowed to conclusions with a fresh name (`OrderCoreRest`). -/
-example (hbase : AddBase registry requirements.tests theorySymbols)
-    (h₁ : ClosureCoreSwapAt registry requirements.tests
+example (h₁ : ClosureCoreSwapAt registry requirements.tests
       fun g => g ≠ theorySymbols.add ∧ g ≠ theorySymbols.neg ∧ g ≠ theorySymbols.zero)
     (h₂ : OrderCoreRest registry requirements.tests [head]) {φ : TraceFormula protocolSig}
     (hb : φ.bridgeableB = true) :=
-  requirements.holds_iff_rest moduleCarrier (by decide +kernel) [head] hbase h₁ h₂
+  requirements.holds_iff_rest moduleCarrier (by decide +kernel) [head] h₁ h₂
     constructionLaws hb
 
 /--
@@ -144,10 +142,9 @@ example (hadd : ClosureCoreSwapAt registry requirements.tests (· = theorySymbol
       rcases h with rfl | rfl | rfl | rfl | rfl <;> decide +kernel)
     [head] hadd h₁ h₂ constructionLaws hb
 
-/-- The core at `add` from its base. -/
-example (hbase : AddBase registry requirements.tests theorySymbols) :
-    ClosureCoreSwapAt registry requirements.tests (· = theorySymbols.add) :=
-  requirements.addCore_of_base ringCarrier (by decide +kernel) hbase
+/-- The core at `add`. -/
+example : ClosureCoreSwapAt registry requirements.tests (· = theorySymbols.add) :=
+  requirements.addCore ringCarrier (by decide +kernel)
 
 /--
 info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.closureCoreSwap_of_add' depends on axioms: [propext,
@@ -211,17 +208,16 @@ theorem modSyms (g : protocolSig.FunSym) (hg : requirements.normal.inT g = true)
   rw [this] at hg
   cases hg
 
-/-- **Modulo the bases alone**: `AddBase` and `GmultBase` under normal deduction, and the bases
-under what the first pass keeps, which give what is left of Gap 2. -/
-example (haddB : AddBase registry requirements.tests theorySymbols)
-    (hgmB : DeductionRequirements.GmultBase registry requirements)
+/-- **Modulo the bases alone**: `GmultBase` under normal deduction, and the bases under what
+the first pass keeps, which give what is left of Gap 2. -/
+example (hgmB : DeductionRequirements.GmultBase registry requirements)
     (hkept : ∀ (fresh : Bool)
       (hF : fresh = true → DeductionOrder.FreshFacts registry requirements.tests),
       requirements.Bases (requirements.kept [head] fresh hF))
     {φ : TraceFormula protocolSig} (hb : φ.bridgeableB = true) :=
   requirements.holds_iff_bases fullCarrier (fun _ h => by
       rcases h with rfl | rfl | rfl | rfl | rfl <;> decide +kernel)
-    (by decide +kernel) [head] haddB hgmB hkept modSyms constructionLaws hb
+    (by decide +kernel) [head] hgmB hkept modSyms constructionLaws hb
 
 /--
 info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.holds_iff_bases' depends on axioms: [propext,

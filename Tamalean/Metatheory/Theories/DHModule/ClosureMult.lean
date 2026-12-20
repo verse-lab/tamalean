@@ -984,10 +984,10 @@ theorem holds_iff_mult (heads : List (TransparentHead registry))
   C.holds_iff _ _ h₃ hb
 
 include hmod in
-/-- The core at `add` from its base (`AddBase`). -/
-theorem addCore_of_base
-    (hsyms : C.normal.inT S.add = true ∧ C.normal.inT S.neg = true ∧ C.normal.inT S.zero = true)
-    (hbase : AddBase registry C.tests S) : ClosureCoreSwapAt registry C.tests (· = S.add) := by
+/-- **The core at `add`.** -/
+theorem addCore
+    (hsyms : C.normal.inT S.add = true ∧ C.normal.inT S.neg = true ∧ C.normal.inT S.zero = true) :
+    ClosureCoreSwapAt registry C.tests (· = S.add) := by
   intro acc g args hg
   subst hg
   obtain ⟨blk, hb⟩ := exists_block_of (registry := registry) (D := C.tests) (acc := acc)
@@ -996,9 +996,7 @@ theorem addCore_of_base
       args.length = Sig.funArity S.add ∧
       ∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a)
     (fun _ hacc ⟨hnd, honce, hlen, hargs⟩ =>
-      C.addCloses hmod.toModule hsyms (M := Mode.plain C.normal rfl)
-        (addBaseM_plain C.normal rfl hbase) hacc hnd honce hlen
-        hargs)
+      C.addCloses hmod.toModule hsyms (M := Mode.plain C.normal rfl) hacc hnd honce hlen hargs)
   exact ⟨blk, fun hacc hnd honce _ hlen hargs _ _ _ _ => hb _ hacc ⟨hnd, honce, hlen, hargs⟩⟩
 
 end DeductionRequirements

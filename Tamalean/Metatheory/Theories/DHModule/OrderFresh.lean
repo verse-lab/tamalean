@@ -141,16 +141,15 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   (hsyms : C.normal.inT S.add = true ∧ C.normal.inT S.neg = true ∧ C.normal.inT S.zero = true)
 
 include hmod hsyms in
-/-- **The criteria are a sound optimization, modulo what is left**: the base at `add`, Gap 1's
-core at the symbols other than `add`, `neg` and `zero`, and what is left of Gap 2's core. -/
+/-- **The criteria are a sound optimization, modulo what is left**: Gap 1's core at the symbols
+other than `add`, `neg` and `zero`, and what is left of Gap 2's core. -/
 theorem holds_iff_rest (heads : List (TransparentHead registry))
-    (hbase : AddBase registry C.tests S)
     (h₁ : ClosureCoreSwapAt registry C.tests fun g => g ≠ S.add ∧ g ≠ S.neg ∧ g ≠ S.zero)
     (h₂ : OrderCoreRest registry C.tests heads) (h₃ : registry.theory.ConstructionLaws)
     {φ : TraceFormula Sig} (hb : φ.bridgeableB = true) :
     φ.Holds registry ↔ φ.HoldsNonRedundant registry
       (C.criteria (closureGap_of_core C.normal rfl
-          (closureCore_of_swap C.normal rfl (C.closureCoreSwap_of_base hmod hsyms hbase h₁)))
+          (closureCore_of_swap C.normal rfl (C.closureCoreSwap_of_others hmod hsyms h₁)))
         (orderGap_of_core C.normal rfl
           (fun g hg => (by simpa using List.all_eq_true.mp C.single g hg :
             C.normal.inT g = true ∧ 0 < Sig.funArity g))
