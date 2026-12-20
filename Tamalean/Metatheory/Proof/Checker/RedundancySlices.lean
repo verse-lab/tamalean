@@ -283,6 +283,16 @@ theorem okB_not_destructor {g : Sig.FunSym} (hg : inT g = true) : Sig.isDestruct
   · simp [hg] at h'
   · assumption
 
+/-- A symbol of the check is not argument-wise. -/
+theorem okB_not_argwise {g : Sig.FunSym} (hg : inT g = true) :
+    registry.theory.argwise g = false := by
+  have h' := (okB_parts h).2.2 g
+  unfold symbolOkB at h'
+  split at h'
+  · simp [hg] at h'
+  · simp only [hg, ↓reduceIte, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at h'
+    exact h'.1
+
 /-- The registry has the deconstruction rule of a symbol of the check at each position. -/
 theorem okB_kdTheory_mem {g : Sig.FunSym} (hg : inT g = true) (hgd : Sig.isDestructor g = false)
     {i : Nat} (hi : i < Sig.funArity g) : AttackerRules.kdTheory Sig g i hgd ∈ registry.rules := by
