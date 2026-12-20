@@ -31,8 +31,10 @@ variable {TSig : GTermSignature}
 def perSymbol (S : Symbols TSig) : SymbolNormalizer TSig where
   entries := [(S.henc, .kept),
     (S.hdec, .root (.rules [(.func S.hdec [.func S.henc [x, .func S.pk [y]], y], x)])),
-    (S.pk, .kept), (S.hadd, .ac S.hunit (some (.linear S.henc 2 0 S.padd none))), (S.hunit, .kept),
-    (S.padd, .ac S.pzero none), (S.pzero, .kept)]
+    (S.pk, .kept),
+    (S.hadd, .ac S.hunit (some (.linear (into := S.henc) (arity := 2) (pos := 0) (sum := S.padd)
+      (one := none)))),
+    (S.hunit, .kept), (S.padd, .ac S.pzero none), (S.pzero, .kept)]
   nodup := S.distinct
 
 end Tamalean.Examples.HEncMonoid.HEnc

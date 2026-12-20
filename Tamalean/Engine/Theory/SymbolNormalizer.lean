@@ -231,9 +231,10 @@ def Merge.cancel : Merge TSig := ⟨fun t => some [t], fun _ _ => none⟩
 
 /-- **How two atoms of an AC symbol merge.** -/
 inductive MergeForm (TSig : GTermSignature) where
-  /-- `f(g(…x…), g(…y…)) ⇒ g(…h(x, y)…)`, `g` of arity `n` linear in its `i`-th argument, with
-  `g(t, one) = t` when `one` is given (`Merge.linear`) -/
-  | linear (g : TSig.FunSym) (n i : Nat) (h : TSig.FunSym) (one : Option TSig.FunSym)
+  /-- `f(g(…x…), g(…y…)) ⇒ g(…h(x, y)…)`: `g` (`into`) of `arity` arguments linear in the one at
+  `pos`, the values summed by `h` (`sum`), with `g(t, one) = t` when `one` is given
+  (`Merge.linear`) -/
+  | linear (into : TSig.FunSym) (arity pos : Nat) (sum : TSig.FunSym) (one : Option TSig.FunSym)
   /-- `f(x, x) ⇒ u` (`Merge.cancel`) -/
   | cancel
   /-- by a rule, with a proof of its own -/
