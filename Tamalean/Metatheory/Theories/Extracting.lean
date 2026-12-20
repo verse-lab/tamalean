@@ -23,6 +23,10 @@ extracts from one of them, or a theory application of such parts.  For `hdec`, a
 `henc(m₂, k)` gives `padd(m₁, m₂)`.  Both closures follow that recursion back through the run
 (`extBlock`): where the run has the ciphertext as `KD`, `d`'s deconstruction; where it has it only
 as `KU`, the parts from the construction that made it, then their application.
+
+The search reads which patterns `d`'s deconstruction never fires on (`patterns`): a fresh or public
+name, an application of a constructor off the theory, or of a symbol of the laws' `stuck`.  A model
+gets the criteria from `Requirements`.
 -/
 
 @[expose] public section
@@ -81,10 +85,12 @@ end Routes
 /-- **The laws of a theory with a rule at `d` that extracts**, with the theory symbols `inT`:
 the other symbols cancel at most to an argument (`offLayer`); the rule fires only on a term on
 the layer (`fires_onLayer`), not on an application of `d` where it does not fire
-(`fires_not_d`); and where it fires on what a normal application at another symbol made, `route`
-says how that is made from the application's arguments (`route_ok`). -/
+(`fires_not_d`), nor on an application of a symbol of `stuck` (`stuck_spec`); and where it fires
+on what a normal application at another symbol made, `route` says how that is made from the
+application's arguments (`route_ok`). -/
 structure Laws (T : GTheory Sig) (inT : Sig.FunSym → Bool) (d : Sig.FunSym) where
   route : Sig.FunSym → List Sig.GTerm → List Sig.GTerm → Route Sig
+  stuck : Sig.FunSym → Bool
   inT_d : inT d = true
   arity_d : 0 < Sig.funArity d
   offLayer : ∀ g, inT g = true → g ≠ d → ∀ args : List Sig.GTerm,
@@ -94,6 +100,8 @@ structure Laws (T : GTheory Sig) (inT : Sig.FunSym → Bool) (d : Sig.FunSym) wh
     extractingFires T d (c :: keys) = true → onLayer inT c = true
   fires_not_d : ∀ args keys, (∀ a ∈ args, T.normTerm a = a) → (∀ k ∈ keys, T.normTerm k = k) →
     extractingFires T d args = false → extractingFires T d (.func d args :: keys) = false
+  stuck_spec : ∀ g, stuck g = true → ∀ args keys, (∀ k ∈ keys, T.normTerm k = k) →
+    extractingFires T d (T.normTerm (.func g args) :: keys) = false
   route_ok : ∀ g, inT g = true → g ≠ d → ∀ gargs : List Sig.GTerm,
     gargs.length = Sig.funArity g → (∀ a ∈ gargs, T.normTerm a = a) →
     onLayer inT (T.normTerm (.func g gargs)) = true → ∀ keys : List Sig.GTerm,
@@ -111,11 +119,13 @@ def deduction (T : GTheory Sig) (inT : Sig.FunSym → Bool) (d : Sig.FunSym) : T
   single := []
 
 /-- **The tests on the patterns of a context**: no deconstruction at a theory symbol has an
-admitted instance, but `d`'s at its first argument. -/
+admitted instance, but `d`'s at its first argument, and that one has none on a pattern the rule
+never fires on (`extractingUnadmitted`). -/
 def patterns (registry : GRuleRegistry Sig) [RegistryCarrier registry] (inT : Sig.FunSym → Bool)
-    (d : Sig.FunSym) : NormalDeduction.PatternTests registry (deduction registry.theory inT d) where
+    (d : Sig.FunSym) (L : Laws registry.theory inT d) (hroots : registry.theory.OffLayerRoots inT) :
+    NormalDeduction.PatternTests registry (deduction registry.theory inT d) where
   never := extractingNever d
-  unadmitted := constFalse₄
+  unadmitted := extractingUnadmitted inT L.stuck d
   cancels := constFalse₃
   cancelsTo := constFalse₃
   never_sound {g i} h _ _ := by
@@ -126,7 +136,37 @@ def patterns (registry : GRuleRegistry Sig) [RegistryCarrier registry] (inT : Si
     rcases h with h | h
     · exact .inl (.inl h)
     · exact .inl (.inr h)
-  unadmitted_sound _ h := absurd h Bool.false_ne_true
+  unadmitted_sound {g i sorted p tv} hsorted h keys := by
+    simp only [extractingUnadmitted, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq,
+      Bool.or_eq_true] at h
+    obtain ⟨⟨rfl, rfl⟩, h⟩ := h
+    have hkn : ∀ k ∈ keys.map registry.theory.normTerm, registry.theory.normTerm k = k := by
+      intro k hk
+      obtain ⟨k', -, rfl⟩ := List.mem_map.mp hk
+      exact registry.theory.normTerm_idempotent k'
+    have hcn := registry.theory.normTerm_idempotent (p.eval tv)
+    -- off the layer, the rule does not fire
+    have hoff : onLayer inT (registry.theory.normTerm (p.eval tv)) = false →
+        extractingFires registry.theory g (registry.theory.normTerm (p.eval tv) ::
+          keys.map registry.theory.normTerm) = false := fun ho => by
+      cases hf : extractingFires registry.theory g _
+      · rfl
+      · rw [L.fires_onLayer _ _ hcn hkn hf] at ho
+        cases ho
+    simp only [deduction, extractingAdmits, decide_true, beq_self_eq_true, Bool.true_and]
+    rcases h with hs | h
+    · apply hoff
+      rcases hsorted p hs with hf | hf <;>
+        · revert hf
+          cases registry.theory.normTerm (p.eval tv) <;> simp [GTerm.IsFresh, GTerm.IsConst, onLayer]
+    · cases p with
+      | func h ps =>
+          simp only [Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at h
+          rcases h with ⟨hd, hn⟩ | hs
+          · exact hoff (by rw [GTermPattern.eval_func]; exact (hroots h hd hn _).1)
+          · rw [GTermPattern.eval_func]
+            exact L.stuck_spec h hs _ _ hkn
+      | _ => cases h
   cancels_sound _ h := absurd h Bool.false_ne_true
   cancelsTo_sound _ h := absurd h Bool.false_ne_true
 
@@ -636,7 +676,7 @@ theorem deconstruction_extends (hok : NormalConstruction.okB registry inT = true
         rw [(hkeys _ (List.getElem_mem hk')).1]
         exact (hkeys _ (List.getElem_mem hk')).2
   · rw [← hlen, keys_argVal c keys registry.theory.normTerm, hkn, hD.admits d hdT]
-    simpa [deduction, extractingAdmits, argVal, hc] using hfire
+    simpa [deduction, extractingAdmits, argVal, hc, hkn] using hfire
   · intro hs
     have := (hD.single d hdT).mp hs
     cases this
@@ -869,7 +909,8 @@ def localOrderClosure (L : Laws registry.theory inT d) (hd : Sig.isDestructor d 
     · cases hs
     have h := hadm g i (hD.inT g hg) hi hrule
     rw [hD.admits g hg, hth] at h
-    simp only [deduction, extractingAdmits, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at h
+    simp only [deduction, extractingAdmits, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq,
+      List.map_map, Function.comp_def, registry.theory.normTerm_idempotent] at h
     obtain ⟨⟨rfl, rfl⟩, hfire⟩ := h
     have h0 := L.arity_d
     rw [extract_valuation registry.theory h0 st.valuation]
@@ -888,10 +929,12 @@ def localOrderClosure (L : Laws registry.theory inT d) (hd : Sig.isDestructor d 
       (by simp [List.length_erase_of_mem (List.mem_range.mpr h0)]; omega) (.inl hku) hfire
 
 /-- **The theory's slice**, for a model over several theories: its symbols `inT` are
-constructors, decided with normal construction's check of them (`okB`), and its laws hold. -/
+constructors, decided with normal construction's check of them (`okB`), its laws hold, and the
+carrier keeps the other constructors' roots off its layer. -/
 def slice (L : Laws registry.theory inT d) (hd : Sig.isDestructor d = false)
     (hok : NormalConstruction.okB registry inT = true)
     (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+    (hroots : registry.theory.OffLayerRoots inT)
     (heads : List (TransparentHead registry)) : Slice registry heads where
   tests := deduction registry.theory inT d
   onLayer g args hg _ _ h := by
@@ -912,9 +955,71 @@ def slice (L : Laws registry.theory inT d) (hd : Sig.isDestructor d = false)
       rw [h]
       exact hg
   closure := localClosure L hd hok hsplit
-  patterns := patterns registry inT d
+  patterns := patterns registry inT d L hroots
   order := some (localOrderClosure L hd hok hsplit heads)
 
 end Order
+
+/-! ## The requirements -/
+
+/-- **What the criteria need of a registry over a theory whose rule at `d` extracts**: normal
+construction's requirements (`normal`), the theory's laws for the carrier (`laws`), and the checks
+the kernel decides: every rule that reads `KD` is one the elimination covers (`readers`), the
+commutative criterion's requirements (`commutative`), whose symbols are theory symbols
+(`commutativeTheory`), and fresh names' check of the rules (`construction`). -/
+structure Requirements (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Type where
+  normal : NormalConstruction.Requirements registry
+  d : Sig.FunSym
+  laws : Laws registry.theory normal.inT d
+  readers : registry.rules.all (NormalDeduction.readerOkB registry normal.inT) = true
+  commutative : CommutativeDeconstruction.Requirements registry
+  commutativeTheory : registry.theory.commutative.all normal.inT = true
+  construction : FreshNames.constructOkB registry = true
+
+namespace Requirements
+
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+  (C : Requirements registry) (heads : List (TransparentHead registry))
+
+theorem hd : Sig.isDestructor C.d = false :=
+  NormalConstruction.okB_not_destructor C.normal.ok C.laws.inT_d
+
+/-- **The theory's slice.** -/
+def slice : Slice registry heads :=
+  Extracting.slice C.laws C.hd C.normal.ok C.normal.split C.normal.roots heads
+
+theorem facts : Slice.Facts registry (C.slice heads).tests.inT :=
+  ⟨C.normal.split, C.normal.ok, C.normal.layer, C.normal.roots, C.readers, C.commutative⟩
+
+/-- The order closure. -/
+def order : LocalOrderClosure registry (C.slice heads).tests heads :=
+  localOrderClosure C.laws C.hd C.normal.ok C.normal.split heads
+
+/-- **The built-in criteria over the theory.** -/
+def criteria (laws : registry.theory.ConstructionLaws) : RedundancyCriteria registry :=
+  (C.slice heads).criteria (C.facts heads) (C.order heads) C.commutativeTheory
+    (.ofCheck C.construction laws)
+
+/-- The checker's evidence for them. -/
+@[instance_reducible]
+def evidence (hm : MergeFacts registry) (laws : registry.theory.ConstructionLaws) :
+    Refutation.Checker.ReductionEvidence (C.criteria heads laws) :=
+  (C.slice heads).evidence (C.facts heads) (C.order heads) C.commutativeTheory
+    (.ofCheck C.construction laws) hm
+
+theorem evidence_sound (hm : MergeFacts registry) (laws : registry.theory.ConstructionLaws) :
+    @Refutation.Checker.ReductionEvidenceSound Sig _ registry _
+      (C.criteria heads laws) (C.evidence heads hm laws) :=
+  (C.slice heads).evidence_sound (C.facts heads) (C.order heads) C.commutativeTheory
+    (.ofCheck C.construction laws) hm
+
+/-- **The criteria are a sound optimization**: a bridgeable formula holds on every trace exactly
+when it holds on the traces the criteria keep. -/
+theorem holds_iff (laws : registry.theory.ConstructionLaws) {φ : TraceFormula Sig}
+    (hb : φ.bridgeableB = true) :
+    φ.Holds registry ↔ φ.HoldsNonRedundant registry (C.criteria heads laws) :=
+  RedundancyCriteria.holds_iff _ hb
+
+end Requirements
 
 end Tamalean.Metatheory.Theories.Extracting
