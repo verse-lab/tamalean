@@ -17,7 +17,7 @@ open Tamalean.Spec Tamalean.Engine Tamalean.Metatheory
 
 namespace Tamalean.Examples.HEncMonoid.HEnc
 
-open Tamalean.Metatheory.Theories Tamalean.Metatheory.Theories.PerSymbol
+open Tamalean.Metatheory.Theories Tamalean.Metatheory.Theories.SymbolNormalizer
 open Tamalean.Engine.Sorted (insertAll)
 open Tamalean.Engine.Theories.Xor (xflat)
 open Tamalean.Engine.Theories.DHMonoid (mulN)

@@ -1,15 +1,16 @@
 module
 
-public import Tamalean.Metatheory.Theories.PerSymbol.Laws
-public import Tamalean.Metatheory.Theories.PerSymbol.Match
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Laws
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Match
 public import Tamalean.Metatheory.Theory.VariantsSound
-public import Tamalean.Engine.Theory.PerSymbolVariants
+public import Tamalean.Engine.Theory.SymbolNormalizerVariants
 
 /-!
 # The laws of a table's variants at the root
 
-The tables of variants of a table's rules at the root (`PerSymbol.variants`) have the laws a rewrite
-theory records them with (`RTheory.variants`), for every table with its laws (`PerSymbol.Laws`):
+The tables of variants of a table's rules at the root (`SymbolNormalizer.variants`) have the laws a
+rewrite theory records them with (`RTheory.variants`), for every table with its laws
+(`LawfulSymbolNormalizer`):
 
 * the covering law in every closed set of normal forms (`variants_coverIn`): on normal arguments
   the first rule that matches gives the result, a normal form by the rule's law
@@ -26,11 +27,11 @@ theory records them with (`RTheory.variants`), for every table with its laws (`P
 
 open Tamalean.Spec Tamalean.Engine Tamalean.Metatheory
 
-namespace Tamalean.Metatheory.Theories.PerSymbol
+namespace Tamalean.Metatheory.Theories.SymbolNormalizer
 
 open Tamalean.Engine.Normalization Tamalean.Metatheory.Normalization
-open Tamalean.Engine.PerSymbol (apart apartList keptPat keptPatList keptBelow isApp firingRules
-  ruleOk rootRewritable ruleVariant argMetas keepVariant rootTable rootTable?)
+open Tamalean.Engine.SymbolNormalizer (apart apartList keptPat keptPatList keptBelow isApp
+  firingRules ruleOk rootRewritable ruleVariant argMetas keepVariant rootTable rootTable?)
 
 variable {TSig : GTermSignature}
 
@@ -64,7 +65,7 @@ theorem sizeOf_lt_eval_func (σ : TermValuation TSig) (g : TSig.FunSym)
   rw [GTermPattern.eval_func, GTerm.func.sizeOf_spec]
   omega
 
-/-- **Apart patterns have no common instance** (`PerSymbol.apart`). -/
+/-- **Apart patterns have no common instance** (`SymbolNormalizer.apart`). -/
 theorem apart_sound (σ : TermValuation TSig) :
     ∀ (p q : GTermPattern TSig), apart p q = true → p.eval σ ≠ q.eval σ := by
   intro p
@@ -136,7 +137,7 @@ where
 
 section Kept
 
-variable {P : PerSymbol TSig}
+variable {P : SymbolNormalizer TSig}
 
 theorem keptPatList_iff : ∀ {qs : List (GTermPattern TSig)},
     keptPatList P qs = true ↔ ∀ q ∈ qs, keptPat P q = true
@@ -231,12 +232,12 @@ theorem metas_argMetas {n : Nat} {m : TermMetaId} :
 
 /-! ## The laws -/
 
-variable {P : PerSymbol TSig} {E rules : Equations TSig} (h : Laws P E rules)
-  (ht : TopCanon P.top)
+variable {P : SymbolNormalizer TSig} {E rules : Equations TSig}
+  (h : LawfulSymbolNormalizer P E rules) (ht : TopCanon P.top)
 
-/-- What a table of `PerSymbol.variants` is: the table of a symbol's rules at the root, at its
-declared arity, which passes the checks. -/
-theorem mem_variants {V : SymbolVariants TSig} (hV : V ∈ PerSymbol.variants P) :
+/-- What a table of `SymbolNormalizer.variants` is: the table of a symbol's rules at the root, at
+its declared arity, which passes the checks. -/
+theorem mem_variants {V : SymbolVariants TSig} (hV : V ∈ SymbolNormalizer.variants P) :
     ∃ f rs, P.lookup f = some (.root (.rules rs)) ∧ V = rootTable P f (TSig.funArity f) rs ∧
       rs.all (fun e => isApp e.1) = true ∧
       (firingRules f (TSig.funArity f) rs).all (ruleOk P) = true ∧
@@ -274,7 +275,7 @@ include h ht in
 forms: the case of the first rule that matches, at the values of the match, or the case where
 none does, at the arguments. -/
 theorem variants_coverIn (inTh : TSig.FunSym → Bool) {V : SymbolVariants TSig}
-    (hV : V ∈ PerSymbol.variants P) : V.CoverIn (norm P.top) inTh := by
+    (hV : V ∈ SymbolNormalizer.variants P) : V.CoverIn (norm P.top) inTh := by
   obtain ⟨f, rs, hl, rfl, happ, hok, -⟩ := mem_variants hV
   intro Q hQ args hlen hargs
   have hnorm : ∀ a ∈ args, norm P.top a = a := fun a ha => hQ.normal a (hargs a ha)
@@ -360,7 +361,7 @@ include h ht in
 /-- **The rewriting law** of a table of a symbol's rules at the root: the arguments of a rule's
 case, normalized, are its patterns at normal values, so a rule matches, and the first one that
 does rewrites the application to its right side, apart from its left. -/
-theorem variants_rewrites {V : SymbolVariants TSig} (hV : V ∈ PerSymbol.variants P) :
+theorem variants_rewrites {V : SymbolVariants TSig} (hV : V ∈ SymbolNormalizer.variants P) :
     V.Rewrites (norm P.top) := by
   obtain ⟨f, rs, hl, rfl, happ, hok, -⟩ := mem_variants hV
   intro c hc hk σ hroot
@@ -428,8 +429,8 @@ theorem variants_rewrites {V : SymbolVariants TSig} (hV : V ∈ PerSymbol.varian
 
 include h ht in
 /-- **The laws a rewrite theory records its tables with** (`RTheory.variants`), for the tables of
-`PerSymbol.variants`. -/
-theorem variants_sound {V : SymbolVariants TSig} (hV : V ∈ PerSymbol.variants P) :
+`SymbolNormalizer.variants`. -/
+theorem variants_sound {V : SymbolVariants TSig} (hV : V ∈ SymbolNormalizer.variants P) :
     V.Cover (norm P.top) ∧ V.CoverIn (norm P.top) (fun f => !P.isOpaque f) ∧
       V.inTheory P.isOpaque = true ∧ V.Rewrites (norm P.top) :=
   ⟨(variants_coverIn h ht (fun f => !P.isOpaque f) hV).cover
@@ -437,4 +438,4 @@ theorem variants_sound {V : SymbolVariants TSig} (hV : V ∈ PerSymbol.variants 
     variants_coverIn h ht _ hV, (mem_variants hV).choose_spec.choose_spec.2.2.2.2,
     variants_rewrites h ht hV⟩
 
-end Tamalean.Metatheory.Theories.PerSymbol
+end Tamalean.Metatheory.Theories.SymbolNormalizer

@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Metatheory.SplitAttacker.Bridge
-public import Tamalean.Metatheory.Theories.DHGroup.PerSymbol
+public import Tamalean.Metatheory.Theories.DHGroup.SymbolNormalizer
 public import Tamalean.Metatheory.Theories.DHModule.RTheory
 public import Tamalean.Metatheory.Theory.ACComposable
 

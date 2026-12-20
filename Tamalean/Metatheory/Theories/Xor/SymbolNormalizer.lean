@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Metatheory.Theories.PerSymbol
+public import Tamalean.Metatheory.Theories.SymbolNormalizer
 public import Tamalean.Metatheory.Theory.BagCountSound
 public import Tamalean.Engine.Theory.XorNormalize
 
@@ -9,7 +9,7 @@ public import Tamalean.Engine.Theory.XorNormalize
 
 `perSymbol xr zr`: `xr` is associative and commutative with the unit `zr`, and two equal atoms
 cancel (`MergeForm.cancel`); `zr` is kept.
-The facts per symbol (`laws`) are the table's (`per_symbol_laws`).  The engine's own
+The facts per symbol (`laws`) are the table's (`symbol_normalizer_laws`).  The engine's own
 normalizing constructor `xorTop` is the table's at every application (`top_eq`), and its gates
 and AC declaration are the table's (`isOpaque_eq`, `shapeSafe_eq`, `acSpec_eq`).
 -/
@@ -22,35 +22,35 @@ namespace Tamalean.Metatheory.Theories.Xor
 
 open Tamalean.Engine.Theories.Xor Tamalean.Engine.Sorted Tamalean.Metatheory.Sorted
   Tamalean.Engine.Normalization Tamalean.Metatheory.Normalization
-  Tamalean.Metatheory.Theories.PerSymbol
+  Tamalean.Metatheory.Theories.SymbolNormalizer
 
 variable {TSig : GTermSignature} (xr zr : TSig.FunSym)
 
 /-- **xor, described per symbol.**  `zr` has an entry of its own unless it is `xr`. -/
-def perSymbol : PerSymbol TSig where
+def perSymbol : SymbolNormalizer TSig where
   entries := (xr, .ac zr (some .cancel)) :: if xr = zr then [] else [(zr, .kept)]
   nodup := by split <;> simp_all
 
 /-! ## The table -/
 
 theorem lookup_xr : (perSymbol xr zr).lookup xr = some (.ac zr (some .cancel)) := by
-  simp [PerSymbol.lookup, perSymbol]
+  simp [SymbolNormalizer.lookup, perSymbol]
 
 private theorem beq_eq (a b : TSig.FunSym) : (a == b) = decide (a = b) := by
   by_cases h : a = b <;> simp [h]
 
 theorem isOpaque_eq : (perSymbol xr zr).isOpaque = opaqueGate xr zr := by
   funext f
-  simp only [PerSymbol.isOpaque, perSymbol, opaqueGate]
+  simp only [SymbolNormalizer.isOpaque, perSymbol, opaqueGate]
   split <;> simp_all [eq_comm, beq_eq]
 
 theorem shapeSafe_eq : (perSymbol xr zr).shapeSafe = shapeGate xr := by
   funext f
-  simp only [PerSymbol.shapeSafe, perSymbol, shapeGate]
+  simp only [SymbolNormalizer.shapeSafe, perSymbol, shapeGate]
   split <;> simp_all [eq_comm, beq_eq, SymbolNorm.keepsShape]
 
 theorem acSpec_eq : AC.acSpec₁ xr = (perSymbol xr zr).acSpec := by
-  unfold PerSymbol.acSpec AC.acSpec₁ PerSymbol.acDecls perSymbol
+  unfold SymbolNormalizer.acSpec AC.acSpec₁ SymbolNormalizer.acDecls perSymbol
   congr 1
   split <;> rfl
 
@@ -121,8 +121,8 @@ theorem sum_eq_parity (a b : GTerm TSig) :
     (((DenEq.of_perm hM (perm_insertAll_nil _) (hT _)).trans hd).trans (denEq_parity _).symm)
 
 /-- **xor's facts per symbol**, from its table. -/
-theorem laws : Laws (perSymbol xr zr) (xorEqs xr zr) (xorRules xr zr) := by
-  per_symbol_laws [perSymbol]
+theorem laws : LawfulSymbolNormalizer (perSymbol xr zr) (xorEqs xr zr) (xorRules xr zr) := by
+  symbol_normalizer_laws [perSymbol]
 
 /-! ## The engine's normalizer is the table's -/
 

@@ -14,8 +14,8 @@ honest-fresh `KU` source cannot exist over xor.  What holds instead, and what fr
 an xor application occurred in a normalized argument.
 
 As for the DH group, there is no new per-theory argument: the parity list is a sublist of the
-arguments' flattened atoms — the alien-subterm law of xor's table (`PerSymbol.alien_subterm`) —
-and the generic `RTheory.Composable.normFreshSubterm` reads the law off it.
+arguments' flattened atoms — the alien-subterm law of xor's table (`SymbolNormalizer.alien_subterm`)
+— and the generic `RTheory.Composable.normFreshSubterm` reads the law off it.
 -/
 
 public section

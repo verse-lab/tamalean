@@ -2,19 +2,19 @@ module
 
 public import Tamalean.Metatheory.Theory.TableArgs
 import Tamalean.Metatheory.Theory.SpineSubterm
-public import Tamalean.Metatheory.Theories.DHGroup.PerSymbol
+public import Tamalean.Metatheory.Theories.DHGroup.SymbolNormalizer
 import Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
 public import Mathlib.Data.Finset.Basic
 
 /-!
 # Subterms of the DH group's normal forms, and its table of exponentiation
 
-The DH group is composable by its table (`DHGroup.rtheory_composable`, `DHGroup/PerSymbol.lean`).
-This file keeps what the table does not give: where the subterms of a group normal form come from
-(`subterm_gNF`, generic in the group's symbols, which the module reads), and that the table of
-exponentiation has its argument patterns as the closer of irreducible applications reads them over
-every layer (`rtheory_caseArgs`), so the carrier of every model over the group has the law where
-its ground equations do (`Search.TablesArgsNormal.withDestructors`).
+The DH group is composable by its table (`DHGroup.rtheory_composable`,
+`DHGroup/SymbolNormalizer.lean`).  This file keeps what the table does not give: where the subterms
+of a group normal form come from (`subterm_gNF`, generic in the group's symbols, which the module
+reads), and that the table of exponentiation has its argument patterns as the closer of irreducible
+applications reads them over every layer (`rtheory_caseArgs`), so the carrier of every model over
+the group has the law where its ground equations do (`Search.TablesArgsNormal.withDestructors`).
 -/
 
 public section

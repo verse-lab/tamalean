@@ -18,7 +18,7 @@ The layer atoms of a term are the maximal subterms reachable through `xr`/`zr` w
 not `xr`/`zr`.
 
 * `xorTop_layerAtomsClosed`: **xor normalization never invents a layer atom**, by its table
-  (`PerSymbol.layerAtomsClosed`): cancellation removes atoms; it never creates one.  The law
+  (`SymbolNormalizer.layerAtomsClosed`): cancellation removes atoms; it never creates one.  The law
   passes through the destructor layer unchanged (`withDestructors_xorAtomsClosed`, via
   `destrTop_layerAtomsClosed`).  A summand's layer atoms are layer atoms of the term it was
   flattened from (`xorAtoms_of_mem_xflat`).
@@ -85,7 +85,7 @@ theorem xorAtoms_of_mem_xflat : ∀ (t : GTerm TSig) {e u : GTerm TSig},
 /-- **The layer-atom law for xor**, by its table: at `xr` or `zr`, every layer atom of
 `xorTop f args` is a layer atom of some argument. -/
 theorem xorTop_layerAtomsClosed : LayerAtomsClosed (xorLayer xr zr) (xorTop xr zr) :=
-  PerSymbol.rtheoryWith_layerAtomsClosed (laws xr zr) (AC.acSpec₁ xr) (acSpec_eq xr zr)
+  SymbolNormalizer.rtheoryWith_layerAtomsClosed (laws xr zr) (AC.acSpec₁ xr) (acSpec_eq xr zr)
     (xorTop xr zr) (top_eq xr zr) (opaqueGate xr zr) (isOpaque_eq xr zr).symm (shapeGate xr)
     (shapeSafe_eq xr zr).symm
 

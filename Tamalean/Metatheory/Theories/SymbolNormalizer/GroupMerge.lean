@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Metatheory.Theories.PerSymbol.Group
-public import Tamalean.Metatheory.Theories.PerSymbol.Sum
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Group
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Sum
 
 /-!
 # An abelian group with a merge
@@ -27,7 +27,7 @@ Without keys, it is the group's product (`gmul_noKeys`).
 
 open Tamalean.Spec Tamalean.Engine Tamalean.Metatheory
 
-namespace Tamalean.Metatheory.Theories.PerSymbol
+namespace Tamalean.Metatheory.Theories.SymbolNormalizer
 
 open Tamalean.Engine.Theories.DHGroup Tamalean.Metatheory.Theories.DHGroup
 open Tamalean.Engine.Normalization Tamalean.Metatheory.Normalization
@@ -660,4 +660,4 @@ theorem gmulM_pair {a b : GTerm TSig} (ha : IsGAtom mult inv one a) (hb : IsGAto
       rw [Option.toList_some, gNF_of_reduced (reduced_of_sorted_nil (by simp [Sorted]))]
       rfl
 
-end Tamalean.Metatheory.Theories.PerSymbol
+end Tamalean.Metatheory.Theories.SymbolNormalizer
