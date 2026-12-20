@@ -127,6 +127,35 @@ info: 'Tamalean.Metatheory.Theories.DHModule.orderCore_of_rest' depends on axiom
 #guard_msgs in
 #print axioms orderCore_of_rest
 
+/-- **The case study's carrier computes the module's ring.** -/
+theorem ringCarrier : RingCarrier registry.theory theorySymbols :=
+  ⟨Tamalean.Examples.DHModule.Dh.rtheory, rfl,
+    (rtheory_overRing theorySymbols).withDestructors _ _ _⟩
+
+/-- The same, with the closure at `mult` proved from the core at `add`. -/
+example (hadd : ClosureCoreSwapAt registry requirements.tests (· = theorySymbols.add))
+    (h₁ : ClosureCoreSwapAt registry requirements.tests
+      fun g => g ≠ theorySymbols.add ∧ g ≠ theorySymbols.neg ∧ g ≠ theorySymbols.zero ∧
+        g ≠ theorySymbols.mult)
+    (h₂ : OrderCoreRest registry requirements.tests [head]) {φ : TraceFormula protocolSig}
+    (hb : φ.bridgeableB = true) :=
+  requirements.holds_iff_mult ringCarrier (fun _ h => by
+      rcases h with rfl | rfl | rfl | rfl | rfl <;> decide +kernel)
+    [head] hadd h₁ h₂ constructionLaws hb
+
+/-- The core at `add` from its base. -/
+example (hbase : AddBase registry requirements.tests theorySymbols) :
+    ClosureCoreSwapAt registry requirements.tests (· = theorySymbols.add) :=
+  requirements.addCore_of_base ringCarrier (by decide +kernel) hbase
+
+/--
+info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.closureCoreSwap_of_add' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms DeductionRequirements.closureCoreSwap_of_add
+
 /-! Normal constructions are Tamarin's (N1): the application is its own normal form up to the
 arrangement of an AC symbol's arguments.  `(x + y) * (x - y)` normalizes to `x*x - y*y`, so it is
 no normal construction, and a sum known only by construction is one its last construction at
