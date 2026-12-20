@@ -1,0 +1,17 @@
+/* The ciphertexts of additively homomorphic encryption over groups, as free functions, which
+   `with_theories` makes a table (`Tamalean/Test/Redundancy/HEncGroup.lean`).  Two votes are
+   published encrypted under one fresh key, which stays secret. */
+theory HEncGroupTable
+begin
+
+functions: henc/2, hadd/2, hneg/1, hzero/0, padd/2, pneg/1, pzero/0
+
+rule Ballot:
+  [ Fr(~k), Fr(~a), Fr(~b) ]
+--[ Secret(~k) ]->
+  [ Out(hadd(henc(~a, ~k), henc(~b, ~k))) ]
+
+lemma secret:
+  "All k #i. Secret(k) @ #i ==> not (Ex #j. K(k) @ #j)"
+
+end
