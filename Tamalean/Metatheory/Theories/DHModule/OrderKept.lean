@@ -21,9 +21,9 @@ Under `Mode.kept` a deconstruction concludes only a term the run has not as `KU`
 names, only one with a fresh name; one without is built from public names.
 
 The closures under a mode rest on its bases (`DeductionRequirements.Bases`): `AddBase` and
-`GmultBase` in the mode's form, and the case where `d_neg_0` may not conclude a negation under the
-mode (`AddBlockedM`), which the run already has as `KU` or, with fresh names, which has none.
-Normal deduction does not have it.
+`GmultBase` in the mode's form.  A negation or power the mode may not conclude the run already
+knows or builds from public names (`Mode.free`); the closures' measures make it replace the
+term it came from.
 `DeductionRequirements.holds_iff_bases` is soundness modulo `AddBase`, `GmultBase` and the bases
 under `DeductionRequirements.kept`, for a theory whose symbols are the module's.
 -/
@@ -54,7 +54,6 @@ def kept (heads : List (TransparentHead registry)) (fresh : Bool)
 /-- **The bases of the closures under the mode `M`.** -/
 structure Bases (M : Mode registry C.tests) : Prop where
   add : AddBaseM M S
-  addBlocked : AddBlockedM M S
   gmult : GmultBaseM registry C M
 
 variable (hmod : FullCarrier registry.theory S)
@@ -71,7 +70,7 @@ theorem closesAt_of_bases {M : Mode registry C.tests} (hB : C.Bases M) {g : Sig.
       C.normal.inT S.zero = true :=
     ⟨hring _ (.inl rfl), hring _ (.inr (.inl rfl)), hring _ (.inr (.inr (.inl rfl)))⟩
   have hadd : AddCloses registry C M := fun hacc hnd honce hlen hargs =>
-    C.addCloses hmod.toRing.toModule hsyms hB.add hB.addBlocked hacc hnd honce hlen hargs
+    C.addCloses hmod.toRing.toModule hsyms hB.add hacc hnd honce hlen hargs
   have hgm : ClosesAt registry C M S.gmult := C.gmultCloses hmod hring hgrp hadd hB.gmult
   obtain ⟨-, hneg, hzer⟩ := arities S
   obtain ⟨hxar, hnar, -⟩ := arities_exp S
