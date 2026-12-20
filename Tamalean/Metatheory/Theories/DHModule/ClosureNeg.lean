@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Metatheory.Theories.DHModule.Deduction
+public import Tamalean.Metatheory.Theories.DHModule.Mode
 public import Tamalean.Metatheory.Theories.DHModule.Group
 import Tamalean.Metatheory.Proof.Sources.Deduction
 
@@ -21,8 +21,10 @@ the swapped case (`ClosureCoreSwap`) holds at `neg` and `zero` once it holds at 
   when the run first knew the argument) combined by the closure at `add`; at any other symbol
   `a` is an atom of the sum, whose negation is normal.
 
-The blocks of the negations are filtered by `appendNew` (`Extends.filter`), so that the closure
-at `add` runs after a run that derives nothing twice.
+The blocks of the negations are filtered by `appendNew` (`Mode.filter`), so that the closure
+at `add` runs after a run that derives nothing twice.  `negCloses`, like the closures at `add`,
+`mult`, `exp` and `gmult`, holds under any `Mode`: normal deduction for Gap 1, and what the
+first pass keeps for Gap 2.
 -/
 
 @[expose] public section
@@ -44,41 +46,6 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 section Runs
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D : TheoryDeduction Sig}
-
-/-- A longer run knows what its prefix concluded. -/
-theorem knownIn_append {pre : GDetailedTrace Sig} {u : Sig.GTerm} (suf : GDetailedTrace Sig)
-    (h : knownIn pre u = true) : knownIn (pre ++ suf) u = true := by
-  simp only [knownIn, kuConcludedIn, kdConcludedIn, Bool.or_eq_true, List.any_append,
-    List.any_eq_true, Bool.or_eq_true] at h ⊢
-  rcases h with ⟨a, ha, h⟩ | ⟨a, ha, h⟩
-  · exact .inl (.inl ⟨a, ha, h⟩)
-  · exact .inr (.inl ⟨a, ha, h⟩)
-
-/-- **A block, filtered by `appendNew`**: a sublist of it that extends the run as the block
-does, to a state that offers at least as much, and with which the run derives nothing twice. -/
-theorem Extends.filter_sublist {acc blk : GDetailedTrace Sig} {t t' : GState Sig}
-    (hacc : GSteps registry initialState acc t) (honce : DerivedOnce acc)
-    (he : Extends registry D acc t blk t') :
-    ∃ blk' t'', Extends registry D acc t blk' t'' ∧ t'.Le t'' ∧
-      DerivedOnce (acc ++ blk') ∧ blk'.Sublist blk := by
-  obtain ⟨kept, hsub, heq⟩ := appendNew_eq acc blk
-  obtain ⟨u, hu, hle⟩ := appendNew_runs hacc he.run
-  rw [heq] at hu
-  obtain ⟨m, hm, hmu⟩ := steps_split acc hu
-  obtain rfl := steps_functional hacc hm
-  refine ⟨kept, u, ⟨hmu, he.le.trans hle,
-    he.criterion.sublist (List.Sublist.append_left hsub acc),
-    fun st hst => he.silent st (hsub.subset hst)⟩, hle, ?_, hsub⟩
-  rw [← heq]
-  exact honce.appendNew blk
-
-theorem Extends.filter {acc blk : GDetailedTrace Sig} {t t' : GState Sig}
-    (hacc : GSteps registry initialState acc t) (honce : DerivedOnce acc)
-    (he : Extends registry D acc t blk t') :
-    ∃ blk' t'', Extends registry D acc t blk' t'' ∧ t'.Le t'' ∧
-      DerivedOnce (acc ++ blk') := by
-  obtain ⟨blk', t'', he', hle, honce', -⟩ := Extends.filter_sublist hacc honce he
-  exact ⟨blk', t'', he', hle, honce'⟩
 
 /-- **The first construction of a term known only by construction**, on the layer: the run is a
 prefix, a construction at a theory symbol that concludes the term, and the rest; the prefix runs
@@ -182,16 +149,16 @@ theorem normalApp_neg_atom {a : Sig.GTerm} (ha : registry.theory.normTerm a = a)
 include hmod hsyms in
 /-- **The negation of a known term closes**, given the closure at `add`: by induction on when
 the run first knew the term. -/
-theorem negCloses
+theorem negCloses (M : Mode registry C.tests)
     (hadd : ∀ {acc : GDetailedTrace Sig} {t : GState Sig} {args : List Sig.GTerm},
-      GSteps registry initialState acc t → normalDeduction C.tests acc → DerivedOnce acc →
+      GSteps registry initialState acc t → M.Inv acc → DerivedOnce acc →
       args.length = Sig.funArity S.add →
       (∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a) →
-      Closes registry C.tests acc t S.add args) :
+      M.Closes acc t S.add args) :
     ∀ (n : Nat) {acc : GDetailedTrace Sig} {t : GState Sig} {a : Sig.GTerm},
       knownIn (acc.take n) a = true → GSteps registry initialState acc t →
-      normalDeduction C.tests acc → DerivedOnce acc → registry.theory.normTerm a = a →
-      Known t a → Closes registry C.tests acc t S.neg [a] := by
+      M.Inv acc → DerivedOnce acc → registry.theory.normTerm a = a →
+      Known t a → M.Closes acc t S.neg [a] := by
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>
@@ -203,9 +170,9 @@ theorem negCloses
   have hlen : [a].length = Sig.funArity S.neg := by simp [hneg]
   have hargs : ∀ x ∈ [a], registry.theory.normTerm x = x ∧ Known t x := by simpa using ⟨ha, hka⟩
   by_cases hk : Known t (registry.theory.normTerm (.func S.neg [a]))
-  · exact closes_of_known hnd hk
+  · exact Mode.closes_of_known hnd hk
   by_cases hN : C.tests.normalApp S.neg [a] = true
-  · exact closes_of_normal C.normal rfl hacc hnd hg hlen hargs hN
+  · exact Mode.closes_of_normal hacc hnd hg hlen hargs hN
   -- `a` is on the layer: an atom of the sum has a normal negation
   have hon : onLayer C.normal.inT a = true := by
     cases hl : onLayer C.normal.inT a
@@ -226,7 +193,7 @@ theorem negCloses
   by_cases hKD : GFact.KD a ∈ t.persistent
   · have hN' : normalApp registry.theory S.neg [a] = false := by
       simpa [deduction] using Bool.eq_false_iff.mpr hN
-    refine closes_of_usable C.normal rfl hacc hnd hg hlen hargs (i := 0)
+    refine Mode.closes_of_usable hacc hnd hg hlen hargs
       ⟨by rw [hneg]; exact Nat.one_pos, (kd_mem_iff hacc).mp hKD, ?_,
         fun hs => absurd hs (not_single S).1⟩
     simp [deduction, admits, argsAt, argVal, hneg, ha, hon, hN']
@@ -261,7 +228,7 @@ theorem negCloses
       (by simp [hargs', List.map_map, Function.comp_def, hidem])
   have hN1 :
       registry.theory.normTerm (.func g args') = registry.theory.acCanon (.func g args') := by
-    have h := (hnd.1 st hst).1 g hgT hr
+    have h := ((M.deduction hnd).1 st hst).1 g hgT hr
     rw [hth] at h
     simpa [deduction, normalApp, hargs'] using h
   have hlen' : args'.length = Sig.funArity g := by simp [hargs', constructionArgs]
@@ -287,7 +254,7 @@ theorem negCloses
   · -- `-zero` is `zero`, a normal application
     subst hgz
     have hnil : args' = [] := List.length_eq_zero_iff.mp (hlen'.trans hzer)
-    obtain ⟨blk, t', he, hk'⟩ := closes_of_normal (D := C.tests) (args := []) C.normal rfl hacc
+    obtain ⟨blk, t', he, hk'⟩ := Mode.closes_of_normal (args := []) hacc
       hnd hgT (by simp [hzer]) (by simp) (normalApp_of_normal hmod.normTerm_zero)
     refine ⟨blk, t', he, ?_⟩
     rw [hmod.normTerm_zero] at hk'
@@ -306,13 +273,13 @@ theorem negCloses
     -- `-b₁`
     obtain ⟨blk₁, t₁, he₁, hk₁⟩ := ih pre.length hpn (by rw [hpre_take]; exact hkp₁) hacc hnd
       honce hb₁n hkb₁
-    obtain ⟨blk₁', t₁', he₁', hle₁, honce₁⟩ := Extends.filter hacc honce he₁
+    obtain ⟨blk₁', t₁', he₁', hle₁, honce₁⟩ := M.filter hacc honce he₁
     have hacc₁ := he₁'.steps hacc
     -- `-b₂`
     obtain ⟨blk₂, t₂, he₂, hk₂⟩ := ih pre.length hpn
       (by rw [List.take_append_of_le_length hlenacc, hpre_take]; exact hkp₂) hacc₁
       he₁'.criterion honce₁ hb₂n (hkb₂.mono he₁'.le.2)
-    obtain ⟨blk₂', t₂', he₂', hle₂, honce₂⟩ := Extends.filter hacc₁ honce₁ he₂
+    obtain ⟨blk₂', t₂', he₂', hle₂, honce₂⟩ := M.filter hacc₁ honce₁ he₂
     -- `-b₁ + -b₂`
     obtain ⟨blk₃, t₃, he₃, hk₃⟩ := hadd (args := [registry.theory.normTerm (.func S.neg [b₁]),
         registry.theory.normTerm (.func S.neg [b₂])]) (he₂'.steps hacc₁) he₂'.criterion honce₂
@@ -358,7 +325,7 @@ theorem closureCoreSwap_of_at
       · obtain rfl : g = S.neg := not_not.mp h
         obtain ⟨a, rfl⟩ := List.length_eq_one_iff.mp (hlen.trans hneg)
         have ha := hargs a (by simp)
-        exact C.negCloses hmod hsyms hadd acc.length
+        exact C.negCloses hmod hsyms (Mode.plain C.normal rfl) hadd acc.length
           (by rw [List.take_length]; exact (known_iff hacc).mp ha.2) hacc hnd honce ha.1 ha.2
       · obtain rfl : g = S.zero := not_not.mp h
         obtain rfl := List.length_eq_zero_iff.mp (hlen.trans hzer)

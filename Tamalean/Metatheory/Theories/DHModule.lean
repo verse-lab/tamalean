@@ -10,6 +10,8 @@ public import Tamalean.Metatheory.Theories.DHModule.Atoms
 public import Tamalean.Metatheory.Theories.DHModule.Construction
 public import Tamalean.Metatheory.Theories.DHModule.Deduction
 public import Tamalean.Metatheory.Theories.DHModule.Group
+public import Tamalean.Metatheory.Theories.DHModule.Mode
+public import Tamalean.Metatheory.Theories.DHModule.ModeKept
 public import Tamalean.Metatheory.Theories.DHModule.ClosureNeg
 public import Tamalean.Metatheory.Theories.DHModule.ClosureAdd
 public import Tamalean.Metatheory.Theories.DHModule.OrderFresh

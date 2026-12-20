@@ -23,22 +23,26 @@ first knew the base `b`, as the closure at `neg` is (`negCloses`).
   earlier (`eparts`).  Then the target is `exp(x, p * e)` (the closure at `mult`, then at `exp` of
   `x`), or `gmult(exp(x, e), exp(y, e))` (the closure at `exp` of `x` and `y`, then at `gmult`).
 
-**`gmult`** (`prodPowCloses`), given the closure at `add` and its base (`GmultBase`): for a list of
-powers, by induction on twice its weight (`Σ 3^(when the run first knew it)` over the elements
-headed by `exp` or `gmult`) plus its length.
+**`gmult`** (`prodPowCloses`), given the closure at `add` and its base (`GmultBaseM`): for a list
+of powers with exponents known as `KU`, by induction on twice its weight (`Σ 3^(when the run
+first knew it)` over the elements headed by `exp` or `gmult`) plus its length.
 
 * A power of `DH-neutral`, or with exponent `zero`, is dropped.
 * An element the run has as `KD` from deconstructions at `exp` or `gmult` only is replaced by its
   parts (`eparts`): `gmult(x, y)` by the powers of `x` and `y`, `exp(x, p)` by the power of `x`
   with exponent `p * s` (the closure at `mult`).
 * Otherwise an element the run has as `KD` from another step has its power read last, when the
-  run has that power as `KD` from no deconstruction at `gmult`, or can derive it so (`d_exp_0`);
-  a power that is a base replaces the element, with exponent `one`.
+  run has that power as `KD` from no deconstruction at `gmult`, or can derive it so (`d_exp_0`,
+  where the mode may conclude it, `Mode.CanKD`); a power that is a base replaces the element,
+  with exponent `one`.
 * Powers of a base merge by the closure at `add`; powers of distinct bases are the comb of their
   factors.
 
-What is left is `GmultBase`: every element headed by `exp` or `gmult` has a power the run has as
-`KD` from a deconstruction at `gmult`, the counterpart of the closure at `add`'s base.
+What is left is `GmultBaseM`: every element headed by `exp` or `gmult` has a power the run has as
+`KD` from a deconstruction at `gmult`, or one the run has not as `KD` and the mode may not
+conclude.  The second case is empty under normal deduction, so there `GmultBase` gives it
+(`gmultBaseM_plain`); under what the first pass keeps it is a power the run already has as `KU`,
+or one without a fresh name.
 
 `DeductionRequirements.holds_iff_gmult` is soundness modulo the core at `add`, `GmultBase` and what
 is left of Gap 2.
@@ -562,28 +566,30 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 variable (registry) in
 /-- **The closure at `g`**, on every run that meets the criterion and derives nothing twice. -/
-def ClosesAt (g : Sig.FunSym) : Prop :=
+def ClosesAt (M : Mode registry C.tests) (g : Sig.FunSym) : Prop :=
   ∀ {acc : GDetailedTrace Sig} {t : GState Sig} {args : List Sig.GTerm},
-    GSteps registry initialState acc t → normalDeduction C.tests acc → DerivedOnce acc →
+    GSteps registry initialState acc t → M.Inv acc → DerivedOnce acc →
     args.length = Sig.funArity g →
     (∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a) →
-    Closes registry C.tests acc t g args
+    M.Closes acc t g args
 
 /-- The closure at a theory symbol from its core. -/
 theorem closesAt_of_core {g : Sig.FunSym} (hg : C.normal.inT g = true)
-    (hcore : ClosureCoreSwapAt registry C.tests (· = g)) : ClosesAt registry C g :=
+    (hcore : ClosureCoreSwapAt registry C.tests (· = g)) :
+    ClosesAt registry C (Mode.plain C.normal rfl) g :=
   fun hacc hnd honce hlen hargs =>
     closes_of_coreSwapAt C.normal rfl hacc hnd hg hlen hargs honce hcore rfl
 
 include hmod hring hgrp in
 /-- **The closure at `exp` of a known group element**, given the closures at `add` and `gmult`:
 by induction on when the run first knew the element. -/
-theorem expCloses (hadd : AddCloses registry C) (hgm : ClosesAt registry C S.gmult) :
+theorem expCloses {M : Mode registry C.tests} (hadd : AddCloses registry C M)
+    (hgm : ClosesAt registry C M S.gmult) :
     ∀ (n : Nat) {acc : GDetailedTrace Sig} {t : GState Sig} {b e : Sig.GTerm},
       knownIn (acc.take n) b = true → GSteps registry initialState acc t →
-      normalDeduction C.tests acc → DerivedOnce acc → registry.theory.normTerm b = b →
+      M.Inv acc → DerivedOnce acc → registry.theory.normTerm b = b →
       registry.theory.normTerm e = e → Known t b → Known t e →
-      Closes registry C.tests acc t S.exp [b, e] := by
+      M.Closes acc t S.exp [b, e] := by
   obtain ⟨hexp, hneu, hgmT⟩ := hgrp
   obtain ⟨hxar, hnar, hgar⟩ := arities_exp S
   obtain ⟨hmar, -⟩ := arities_mult S
@@ -601,8 +607,8 @@ theorem expCloses (hadd : AddCloses registry C) (hgm : ClosesAt registry C S.gmu
   have hlen : [b, e].length = Sig.funArity S.exp := by simp [hxar]
   -- a target that is `DH-neutral`
   have hneutral : registry.theory.normTerm (.func S.exp [b, e]) = .func S.neutral [] →
-      Closes registry C.tests acc t S.exp [b, e] := fun h => by
-    obtain ⟨blk, t', he', hk'⟩ := closes_of_normal (D := C.tests) (args := []) C.normal rfl hacc
+      M.Closes acc t S.exp [b, e] := fun h => by
+    obtain ⟨blk, t', he', hk'⟩ := Mode.closes_of_normal (M := M) (args := [])  hacc
       hnd hneu (by simp [hnar]) (by simp) (normalApp_of_normal hmod.normTerm_neutral)
     exact ⟨blk, t', he', by rw [h]; rwa [hmod.normTerm_neutral] at hk'⟩
   by_cases hb0 : b = .func S.neutral []
@@ -617,8 +623,8 @@ theorem expCloses (hadd : AddCloses registry C) (hgm : ClosesAt registry C S.gmu
     · have hT : registry.theory.normTerm (.func S.exp [b, e]) = b := by
         refine hmod.eq_of_gden (hidem _) hb ?_
         rw [hmod.gden_exp hb he, h1, den_one', one_smul]
-      exact closes_of_known hnd (by rw [hT]; exact hkb)
-    exact closes_of_normal C.normal rfl hacc hnd hexp hlen hargs
+      exact Mode.closes_of_known hnd (by rw [hT]; exact hkb)
+    exact Mode.closes_of_normal hacc hnd hexp hlen hargs
       (normalApp_of_normal (hmod.normTerm_exp_base hb he hbase.1 hbase.2 hb0 h0 h1))
   have hhead : Spine.IsApp S.exp b ∨ Spine.IsApp S.gmult b := by
     by_cases h : Spine.IsApp S.exp b
@@ -629,17 +635,17 @@ theorem expCloses (hadd : AddCloses registry C) (hgm : ClosesAt registry C S.gmu
   by_cases hR : ReadableAt S.exp acc b
   · -- read last
     obtain ⟨st, hst, hKD, hng⟩ := hR
-    exact C.readLastAt hexp hxar hacc hnd honce hb he hon hst hKD hng hkb hke
-  obtain ⟨g, args, hg, hl, hbu, hargs'⟩ := eparts C hexp hgmT hacc hnd hkb hhead
+    exact C.readLastAt hexp hxar hacc hnd honce hb he hon hst hKD (fun _ => hng 0) hkb hke
+  obtain ⟨g, args, hg, hl, hbu, hargs'⟩ := eparts C hexp hgmT hacc (M.deduction hnd) hkb hhead
     fun st hst hKD => by
       by_contra hno
       exact hR ⟨st, hst, hKD, fun i h => hno ⟨S.exp, i, .inl rfl, h⟩⟩
   have hkle : kidx acc b ≤ n := kidx_le hkn
   -- the closure at `exp` of a part, after any extension of the run
   have ihx : ∀ x, registry.theory.normTerm x = x → Known t x → kidx acc x < kidx acc b →
-      ∀ {blk t₁}, Extends registry C.tests acc t blk t₁ → DerivedOnce (acc ++ blk) →
+      ∀ {blk t₁}, M.Ext acc t blk t₁ → DerivedOnce (acc ++ blk) →
       ∀ {e'}, registry.theory.normTerm e' = e' → Known t₁ e' →
-      Closes registry C.tests (acc ++ blk) t₁ S.exp [x, e'] := by
+      M.Closes (acc ++ blk) t₁ S.exp [x, e'] := by
     intro x hx hkx hlt blk t₁ he₁ honce₁ e' he' hke'
     refine ih (kidx acc x) (by omega) ?_ (he₁.steps hacc) he₁.criterion honce₁ hx he'
       (hkx.mono he₁.le.2) hke'
@@ -658,7 +664,7 @@ theorem expCloses (hadd : AddCloses registry C) (hgm : ClosesAt registry C S.gmu
         rcases ha with rfl | rfl
         · exact ⟨hpn, hpk⟩
         · exact ⟨he, hke⟩)
-    obtain ⟨blk₁', t₁', he₁', hle₁, honce₁⟩ := Extends.filter hacc honce he₁
+    obtain ⟨blk₁', t₁', he₁', hle₁, honce₁⟩ := M.filter hacc honce he₁
     obtain ⟨blk₂, t₂, he₂, hk₂⟩ := ihx x hxn hxk hxlt he₁' honce₁ (hidem _) (hk₁.mono hle₁.2)
     refine ⟨blk₁' ++ blk₂, t₂, he₁'.trans he₂, ?_⟩
     have hT : registry.theory.normTerm (.func S.exp
@@ -672,12 +678,12 @@ theorem expCloses (hadd : AddCloses registry C) (hgm : ClosesAt registry C S.gmu
     obtain ⟨x, y, rfl⟩ := List.length_eq_two.mp (hl.trans hgar)
     obtain ⟨hxn, hxk, hxlt⟩ := hargs' x (by simp)
     obtain ⟨hyn, hyk, hylt⟩ := hargs' y (by simp)
-    obtain ⟨blk₁, t₁, he₁, hk₁⟩ := ihx x hxn hxk hxlt (Extends.refl hnd t) (by simpa using honce)
+    obtain ⟨blk₁, t₁, he₁, hk₁⟩ := ihx x hxn hxk hxlt (M.refl hnd t) (by simpa using honce)
       he hke
     rw [List.append_nil] at he₁
-    obtain ⟨blk₁', t₁', he₁', hle₁, honce₁⟩ := Extends.filter hacc honce he₁
+    obtain ⟨blk₁', t₁', he₁', hle₁, honce₁⟩ := M.filter hacc honce he₁
     obtain ⟨blk₂, t₂, he₂, hk₂⟩ := ihx y hyn hyk hylt he₁' honce₁ he (hke.mono he₁'.le.2)
-    obtain ⟨blk₂', t₂', he₂', hle₂, honce₂⟩ := Extends.filter (he₁'.steps hacc) honce₁ he₂
+    obtain ⟨blk₂', t₂', he₂', hle₂, honce₂⟩ := M.filter (he₁'.steps hacc) honce₁ he₂
     obtain ⟨blk₃, t₃, he₃, hk₃⟩ := hgm
       (args := [registry.theory.normTerm (.func S.exp [x, e]),
         registry.theory.normTerm (.func S.exp [y, e])])
@@ -700,7 +706,8 @@ theorem expCloses (hadd : AddCloses registry C) (hgm : ClosesAt registry C S.gmu
 
 include hmod hring hgrp in
 /-- **The core at `exp`**, given the closures at `add` and `gmult`. -/
-theorem closureCoreSwapAt_exp (hadd : AddCloses registry C) (hgm : ClosesAt registry C S.gmult) :
+theorem closureCoreSwapAt_exp (hadd : AddCloses registry C (Mode.plain C.normal rfl))
+    (hgm : ClosesAt registry C (Mode.plain C.normal rfl) S.gmult) :
     ClosureCoreSwapAt registry C.tests (· = S.exp) := by
   obtain ⟨hxar, -, -⟩ := arities_exp S
   intro acc g args hg
@@ -723,9 +730,9 @@ theorem closureCoreSwapAt_exp (hadd : AddCloses registry C) (hgm : ClosesAt regi
 include hmod hring hgrp in
 /-- `one` and `DH-neutral` are known after a construction. -/
 theorem constCloses {acc : GDetailedTrace Sig} {t : GState Sig}
-    (hacc : GSteps registry initialState acc t) (hnd : normalDeduction C.tests acc)
+    (hacc : GSteps registry initialState acc t) {M : Mode registry C.tests} (hnd : M.Inv acc)
     {g : Sig.FunSym} (hg : g = S.one ∨ g = S.neutral) :
-    ∃ blk t', Extends registry C.tests acc t blk t' ∧ Known t' (.func g []) := by
+    ∃ blk t', M.Ext acc t blk t' ∧ GFact.KU (.func g []) ∈ t'.persistent := by
   obtain ⟨-, hnar, -⟩ := arities_exp S
   obtain ⟨-, honear⟩ := arities_mult S
   have hn : registry.theory.normTerm (.func g []) = .func g [] := by
@@ -736,16 +743,17 @@ theorem constCloses {acc : GDetailedTrace Sig} {t : GState Sig}
     rcases hg with rfl | rfl
     · exact hring _ (.inr (.inr (.inr (.inr rfl))))
     · exact hgrp.2.1
-  obtain ⟨blk, t', he, hk⟩ := closes_of_normal (D := C.tests) (args := []) C.normal rfl hacc hnd
+  obtain ⟨blk, t', he, hk⟩ := M.construct (args := []) hacc hnd
     hT (by rcases hg with rfl | rfl <;> simp [honear, hnar]) (by simp) (normalApp_of_normal hn)
   exact ⟨blk, t', he, by rwa [hn] at hk⟩
 
 /-- **Terms each known after any extension of the run are known together** after one. -/
-theorem knowAll {acc : GDetailedTrace Sig} {t : GState Sig} (hnd : normalDeduction C.tests acc) :
-    ∀ xs : List Sig.GTerm, (∀ x ∈ xs, ∀ {blk t₁}, Extends registry C.tests acc t blk t₁ →
-      ∃ blk' t', Extends registry C.tests (acc ++ blk) t₁ blk' t' ∧ Known t' x) →
-    ∃ blk t', Extends registry C.tests acc t blk t' ∧ ∀ x ∈ xs, Known t' x
-  | [], _ => ⟨[], t, Extends.refl hnd t, fun _ h => absurd h List.not_mem_nil⟩
+theorem knowAll {acc : GDetailedTrace Sig} {t : GState Sig} {M : Mode registry C.tests}
+    (hnd : M.Inv acc) :
+    ∀ xs : List Sig.GTerm, (∀ x ∈ xs, ∀ {blk t₁}, M.Ext acc t blk t₁ →
+      ∃ blk' t', M.Ext (acc ++ blk) t₁ blk' t' ∧ Known t' x) →
+    ∃ blk t', M.Ext acc t blk t' ∧ ∀ x ∈ xs, Known t' x
+  | [], _ => ⟨[], t, M.refl hnd t, fun _ h => absurd h List.not_mem_nil⟩
   | x :: xs, hx => by
       obtain ⟨blk₁, t₁, he₁, hk₁⟩ := knowAll hnd xs (fun y hy => hx y (by simp [hy]))
       obtain ⟨blk₂, t₂, he₂, hk₂⟩ := hx x (by simp) he₁
@@ -771,17 +779,46 @@ def GmultBase : Prop :=
         ∃ i, st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig S.gmult i)) →
     ∃ blk t', Extends registry C.tests acc t blk t' ∧ Known t' (powVal registry.theory S L)
 
+variable (registry) in
+/-- **`GmultBase` under the mode `M`**, with exponents known as `KU`: an element headed by `exp`
+or `gmult` may also have a power the run has not as `KD` and a deconstruction may not conclude
+(`Mode.CanKD`).  Under `Mode.plain` it follows from `GmultBase` (`gmultBaseM_plain`). -/
+def GmultBaseM (M : Mode registry C.tests) : Prop :=
+  ∀ {acc : GDetailedTrace Sig} {t : GState Sig} {L : List (Sig.GTerm × Sig.GTerm)},
+    GSteps registry initialState acc t → M.Inv acc → DerivedOnce acc →
+    (∀ e ∈ L, registry.theory.normTerm e.1 = e.1 ∧ registry.theory.normTerm e.2 = e.2 ∧
+      Known t e.1 ∧ GFact.KU e.2 ∈ t.persistent ∧ e.1 ≠ .func S.neutral [] ∧
+      e.2 ≠ .func S.zero []) →
+    (∃ e ∈ L, IsGApp S e.1) →
+    (∀ e ∈ L, IsGApp S e.1 → ReadableGrp S acc e.1 ∧ (e.2 ≠ .func S.one [] ∧
+      ((∃ st ∈ acc, GFact.KD (registry.theory.normTerm (.func S.exp [e.1, e.2])) ∈ st.conclusion ∧
+          ∃ i, st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig S.gmult i) ∨
+        GFact.KD (registry.theory.normTerm (.func S.exp [e.1, e.2])) ∉ t.persistent ∧
+          ¬ M.CanKD t (registry.theory.normTerm (.func S.exp [e.1, e.2]))))) →
+    ∃ blk t', M.Ext acc t blk t' ∧ Known t' (powVal registry.theory S L)
+
+/-- `GmultBase` gives `GmultBaseM` under normal deduction. -/
+theorem gmultBaseM_plain (h : GmultBase registry C) :
+    GmultBaseM registry C (Mode.plain C.normal rfl) :=
+  fun hacc hnd honce hL hex hE =>
+    h hacc hnd honce
+      (fun e he => ⟨(hL e he).1, (hL e he).2.1, (hL e he).2.2.1, .inl (hL e he).2.2.2.1,
+        (hL e he).2.2.2.2⟩) hex
+      (fun e he hu => ⟨(hE e he hu).1, (hE e he hu).2.1,
+        (hE e he hu).2.2.resolve_right fun h => h.2 trivial⟩)
+
 open Tamalean.Engine.Theories.Xor (encode) in
 include hmod hring hgrp in
 /-- **The closure at `gmult` of a product of powers**, given the closure at `add` and its base:
 by induction on twice the list's weight plus its length. -/
-theorem prodPowCloses (hadd : AddCloses registry C) (hbase : GmultBase registry C) :
+theorem prodPowCloses {M : Mode registry C.tests} (hadd : AddCloses registry C M)
+    (hbase : GmultBaseM registry C M) :
     ∀ (n : Nat) {acc : GDetailedTrace Sig} {t : GState Sig} {L : List (Sig.GTerm × Sig.GTerm)},
       2 * gweight S acc L + L.length = n →
-      GSteps registry initialState acc t → normalDeduction C.tests acc → DerivedOnce acc →
+      GSteps registry initialState acc t → M.Inv acc → DerivedOnce acc →
       (∀ e ∈ L, registry.theory.normTerm e.1 = e.1 ∧ registry.theory.normTerm e.2 = e.2 ∧
-        Known t e.1 ∧ Known t e.2) →
-      ∃ blk t', Extends registry C.tests acc t blk t' ∧ Known t' (powVal registry.theory S L) := by
+        Known t e.1 ∧ GFact.KU e.2 ∈ t.persistent) →
+      ∃ blk t', M.Ext acc t blk t' ∧ Known t' (powVal registry.theory S L) := by
   have hgrp' := hgrp
   obtain ⟨hexp, -, hgmT⟩ := hgrp'
   obtain ⟨hxar, -, hgar⟩ := arities_exp S
@@ -800,17 +837,17 @@ theorem prodPowCloses (hadd : AddCloses registry C) (hbase : GmultBase registry 
   have hLn : ∀ e ∈ L, registry.theory.normTerm e.1 = e.1 ∧ registry.theory.normTerm e.2 = e.2 :=
     fun e he => ⟨(hL e he).1, (hL e he).2.1⟩
   have hperm : ∀ {L' : List (Sig.GTerm × Sig.GTerm)}, L.Perm L' →
-      (∃ blk t', Extends registry C.tests acc t blk t' ∧ Known t' (powVal registry.theory S L')) →
-      ∃ blk t', Extends registry C.tests acc t blk t' ∧ Known t' (powVal registry.theory S L) := by
+      (∃ blk t', M.Ext acc t blk t' ∧ Known t' (powVal registry.theory S L')) →
+      ∃ blk t', M.Ext acc t blk t' ∧ Known t' (powVal registry.theory S L) := by
     rintro L' hp ⟨blk, t', he, hk⟩
     exact ⟨blk, t', he, by rwa [hmod.powVal_perm hLn hp]⟩
   -- the powers after one of them, in a run that goes on
-  have hrest : ∀ e ∈ L, ∀ {blk t₁}, Extends registry C.tests acc t blk t₁ →
+  have hrest : ∀ e ∈ L, ∀ {blk t₁}, M.Ext acc t blk t₁ →
       ∀ x ∈ L.erase e, registry.theory.normTerm x.1 = x.1 ∧
-        registry.theory.normTerm x.2 = x.2 ∧ Known t₁ x.1 ∧ Known t₁ x.2 := by
+        registry.theory.normTerm x.2 = x.2 ∧ Known t₁ x.1 ∧ GFact.KU x.2 ∈ t₁.persistent := by
     intro e _ blk t₁ he₁ x hx
     obtain ⟨h1, h2, h3, h4⟩ := hL x (List.erase_subset hx)
-    exact ⟨h1, h2, h3.mono he₁.le.2, h4.mono he₁.le.2⟩
+    exact ⟨h1, h2, h3.mono he₁.le.2, he₁.le.2 h4⟩
   have hrestN : ∀ e ∈ L, ∀ x ∈ L.erase e,
       registry.theory.normTerm x.1 = x.1 ∧ registry.theory.normTerm x.2 = x.2 :=
     fun _ _ x hx => hLn x (List.erase_subset hx)
@@ -827,7 +864,7 @@ theorem prodPowCloses (hadd : AddCloses registry C) (hbase : GmultBase registry 
     obtain ⟨hw, hl⟩ := hmeas _ he
     refine hperm (List.perm_cons_erase he) ?_
     obtain ⟨blk, t', he', hk⟩ := ih _ (by omega) rfl hacc hnd honce
-      (hrest _ he (Extends.refl hnd t))
+      (hrest _ he (M.refl hnd t))
     refine ⟨blk, t', he', ?_⟩
     rwa [hmod.powVal_eq (hrestN _ he) (normal_cons (hLn _ he).1 (hLn _ he).2 (hrestN _ he)) (by
       rw [gsum_cons]
@@ -844,7 +881,7 @@ theorem prodPowCloses (hadd : AddCloses registry C) (hbase : GmultBase registry 
     obtain ⟨hw, hl⟩ := hmeas _ he
     rw [gw_of_app hu] at hw
     refine hperm (List.perm_cons_erase he) ?_
-    obtain ⟨g, args, hg, hlg, hbu, hargs'⟩ := eparts C hexp hgmT hacc hnd hku hu
+    obtain ⟨g, args, hg, hlg, hbu, hargs'⟩ := eparts C hexp hgmT hacc (M.deduction hnd) hku hu
       fun st hst hKD => by
         by_contra hno
         exact hnr ⟨st, hst, hKD, fun i h => hno ⟨S.gmult, i, .inr rfl, h⟩,
@@ -861,8 +898,10 @@ theorem prodPowCloses (hadd : AddCloses registry C) (hbase : GmultBase registry 
           simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
           rcases ha with rfl | rfl
           · exact ⟨hpn, hpk⟩
-          · exact ⟨hsn, hks⟩)
-      obtain ⟨blk₁', t₁', he₁', hle₁, honce₁⟩ := Extends.filter hacc honce he₁
+          · exact ⟨hsn, .inl hks⟩)
+      obtain ⟨blk₁', t₁', he₁', hle₁, honce₁⟩ := M.filter hacc honce he₁
+      obtain ⟨blk₁'', t₁'', he₁'', -, honce₁', hKU₁⟩ := M.ext_toKU hacc he₁' honce₁
+        (hk₁.mono hle₁.2)
       have h3 : 3 ^ kidx acc x < 3 ^ kidx acc u := Nat.pow_lt_pow_right (by norm_num) hxlt
       have hwx := gw_le (S := S) (acc := acc) x (registry.theory.normTerm (.func S.mult [p, s]))
       have hkn : ∀ y ∈ (x, registry.theory.normTerm (.func S.mult [p, s])) :: L.erase (u, s),
@@ -873,13 +912,13 @@ theorem prodPowCloses (hadd : AddCloses registry C) (hbase : GmultBase registry 
         · exact hrestK _ he y hy
       obtain ⟨blk₂, t₂, he₂, hk₂⟩ := ih _
         (by rw [gweight_append hkn, gweight_cons, List.length_cons]; omega) rfl
-        (he₁'.steps hacc) he₁'.criterion honce₁
+        (he₁''.steps hacc) he₁''.criterion honce₁'
         (by
           intro y hy
           rcases List.mem_cons.mp hy with rfl | hy
-          · exact ⟨hxn, hidem _, hxk.mono he₁'.le.2, hk₁.mono hle₁.2⟩
-          · exact hrest _ he he₁' y hy)
-      refine ⟨blk₁' ++ blk₂, t₂, he₁'.trans he₂, ?_⟩
+          · exact ⟨hxn, hidem _, hxk.mono he₁''.le.2, hKU₁⟩
+          · exact hrest _ he he₁'' y hy)
+      refine ⟨blk₁' ++ blk₁'' ++ blk₂, t₂, he₁''.trans he₂, ?_⟩
       rwa [hmod.powVal_eq (normal_cons hxn (hidem _) (hrestN _ he))
         (normal_cons hun hsn (hrestN _ he)) (by
           rw [gsum_cons, gsum_cons, hbu, hmod.gden_exp hxn hpn, hmod.den_mult hpn hsn, smul_smul,
@@ -906,7 +945,7 @@ theorem prodPowCloses (hadd : AddCloses registry C) (hbase : GmultBase registry 
           rcases hz with rfl | rfl | hz
           · exact ⟨hxn, hsn, hxk, hks⟩
           · exact ⟨hyn, hsn, hyk, hks⟩
-          · exact hrest _ he (Extends.refl hnd t) z hz)
+          · exact hrest _ he (M.refl hnd t) z hz)
       refine ⟨blk, t', he', ?_⟩
       rwa [hmod.powVal_eq (normal_cons hxn hsn (normal_cons hyn hsn (hrestN _ he)))
         (normal_cons hun hsn (hrestN _ he)) (by
@@ -914,18 +953,29 @@ theorem prodPowCloses (hadd : AddCloses registry C) (hbase : GmultBase registry 
             add_assoc])] at hk
   push Not at hB
   by_cases hC : ∃ e ∈ L, IsGApp S e.1
-  · by_cases hE : ∀ e ∈ L, IsGApp S e.1 → e.2 ≠ .func S.one [] ∧ ∃ st ∈ acc,
+  · by_cases hE : ∀ e ∈ L, IsGApp S e.1 → e.2 ≠ .func S.one [] ∧ ((∃ st ∈ acc,
         GFact.KD (registry.theory.normTerm (.func S.exp [e.1, e.2])) ∈ st.conclusion ∧
-          ∃ i, st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig S.gmult i
+          ∃ i, st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig S.gmult i) ∨
+        GFact.KD (registry.theory.normTerm (.func S.exp [e.1, e.2])) ∉ t.persistent ∧
+          ¬ M.CanKD t (registry.theory.normTerm (.func S.exp [e.1, e.2])))
     · exact hbase hacc hnd honce
         (fun e he => ⟨(hL e he).1, (hL e he).2.1, (hL e he).2.2.1, (hL e he).2.2.2, (hA e he).1,
           (hA e he).2⟩)
         hC (fun e he hu => ⟨hB e he hu, hE e he hu⟩)
-    push Not at hE
     -- a readable element whose power the run has as `KD` from no deconstruction at `gmult`, or
     -- can derive so: the power is read last
-    obtain ⟨⟨u, s⟩, he, hu, hw1⟩ := hE
-    dsimp only at hu hw1
+    obtain ⟨⟨u, s⟩, he, hu, hwE⟩ : ∃ e ∈ L, IsGApp S e.1 ∧ (e.2 ≠ .func S.one [] →
+        (∀ st ∈ acc, GFact.KD (registry.theory.normTerm (.func S.exp [e.1, e.2])) ∈
+          st.conclusion → ∀ i, st.lawfulRule.rule ≠ AttackerRules.kdTheoryRule Sig S.gmult i) ∧
+        (GFact.KD (registry.theory.normTerm (.func S.exp [e.1, e.2])) ∉ t.persistent →
+          M.CanKD t (registry.theory.normTerm (.func S.exp [e.1, e.2])))) := by
+      by_contra hno
+      refine hE fun e he hu => ?_
+      by_contra hne
+      exact hno ⟨e, he, hu, fun h1 => ⟨fun st hst hKD i hr => hne ⟨h1, .inl ⟨st, hst, hKD, i, hr⟩⟩,
+        fun hK => Classical.byContradiction fun hc => hne ⟨h1, .inr ⟨hK, hc⟩⟩⟩⟩
+    have hw1 := fun h => (hwE h).1
+    dsimp only at hu hwE hw1
     obtain ⟨hun, hsn, hku, hks⟩ := hL _ he
     dsimp only at hun hsn hku hks
     obtain ⟨st, hst, hKD, hng, hnx⟩ := hB _ he hu
@@ -938,55 +988,51 @@ theorem prodPowCloses (hadd : AddCloses registry C) (hbase : GmultBase registry 
     have hwu : gden S (registry.theory.normTerm (.func S.exp [u, s])) =
         den S.toRing s • gden S u := hmod.gden_exp hun hsn
     obtain ⟨blk₀, t₀, he₀, honce₀, stc, hstc, hKDc, hngc⟩ : ∃ blk₀ t₀,
-        Extends registry C.tests acc t blk₀ t₀ ∧ DerivedOnce (acc ++ blk₀) ∧
+        M.Ext acc t blk₀ t₀ ∧ DerivedOnce (acc ++ blk₀) ∧
         ∃ stc ∈ acc ++ blk₀,
           GFact.KD (registry.theory.normTerm (.func S.exp [u, s])) ∈ stc.conclusion ∧
           ∀ i, stc.lawfulRule.rule ≠ AttackerRules.kdTheoryRule Sig S.gmult i := by
       by_cases hs1 : s = .func S.one []
       · have hT : registry.theory.normTerm (.func S.exp [u, s]) = u :=
           hmod.eq_of_gden (hidem _) hun (by rw [hwu, hs1, den_one', one_smul])
-        exact ⟨[], t, Extends.refl hnd t, by simpa using honce, st, by simpa using hst,
+        exact ⟨[], t, M.refl hnd t, by simpa using honce, st, by simpa using hst,
           by rw [hT]; exact hKD, hng⟩
       by_cases hD1 : kdConcludedIn acc (registry.theory.normTerm (.func S.exp [u, s])) = true
       · obtain ⟨st', hst', hKD'⟩ : ∃ st' ∈ acc,
             GFact.KD (registry.theory.normTerm (.func S.exp [u, s])) ∈ st'.conclusion := by
           simpa [kdConcludedIn] using hD1
-        exact ⟨[], t, Extends.refl hnd t, by simpa using honce, st', by simpa using hst', hKD',
+        exact ⟨[], t, M.refl hnd t, by simpa using honce, st', by simpa using hst', hKD',
           hw1 hs1 st' hst' hKD'⟩
       -- `d_exp_0`, from `KD` of the element
       have hN' : normalApp registry.theory S.exp [u, s] = false := by
         simp only [normalApp, decide_eq_false_iff_not]
         rw [hmod.acCanon_exp hun hsn]
         exact fun h => hmod.exp_not_normal hu h
-      have hlen : [u, s].length = Sig.funArity S.exp := by simp [hxar]
-      have hargs : ∀ a ∈ [u, s], registry.theory.normTerm a = a ∧ Known t a := by
-        intro a ha
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
-        rcases ha with rfl | rfl
-        · exact ⟨hun, hku⟩
-        · exact ⟨hsn, hks⟩
       have hr2 : (List.range 2).erase 0 = [1] := by decide
-      obtain ⟨blk₀, t₀, he₀, hKD₀, hrules⟩ := usable_block (D := C.tests) C.normal rfl hacc hnd
-        hexp hlen hargs (i := 0)
-        ⟨by rw [hxar]; omega,
-          by
-            simp only [kdConcludedIn, List.any_eq_true, decide_eq_true_eq]
-            exact ⟨st, hst, by simpa [argVal] using hKD⟩,
-          by simp [deduction, admits, argsAt, argVal, hxar, hr2, hun, hsn, hon, hN'],
-          by
-            intro _ _ a ha hr hKDa
-            simp only [argVal_lt (show 0 < [u, s].length by simp), List.getElem_cons_zero,
-              hun] at hKDa
-            obtain rfl := kd_unique C.normal hacc honce ha hst hKDa hKD
-            exact hnx 0 hr⟩
-      obtain ⟨blk₀', t₀', he₀', hle₀, honce₀, hsub₀⟩ := Extends.filter_sublist hacc honce he₀
-      obtain ⟨stc, hstc, hKDc⟩ := step_of_kd_mem (he₀'.steps hacc) (hle₀.2 hKD₀)
-      refine ⟨blk₀', t₀', he₀', honce₀, stc, hstc, hKDc, fun i hr => ?_⟩
-      rcases List.mem_append.mp hstc with hstc | hstc
-      · exact hD1 (by
-          simp only [kdConcludedIn, List.any_eq_true, decide_eq_true_eq]
-          exact ⟨stc, hstc, hKDc⟩)
-      · exact S.gmult_ne_exp (hrules stc (hsub₀.subset hstc) _ _ hr)
+      have hK : GFact.KD (registry.theory.normTerm (.func S.exp [u, s])) ∉ t.persistent :=
+        fun h => hD1 ((kd_mem_iff hacc).mp h)
+      obtain ⟨st₀, t₀, he₀, hr₀, -, hc₀⟩ := M.dstep (args := [u, s]) hacc hnd hexp
+        (by simp [hxar]) (by rw [hxar]; omega)
+        (by
+          intro a ha
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+          rcases ha with rfl | rfl
+          exacts [hun, hsn])
+        (by simpa using hks) (by simpa [argVal] using kd_mem_of_step hacc hst hKD)
+        (by simp [deduction, admits, argsAt, argVal, hxar, hr2, hun, hsn, hon, hN'])
+        (by
+          intro _ a ha hr hKDa
+          simp only [argVal_lt (show 0 < [u, s].length by simp), List.getElem_cons_zero,
+            hun] at hKDa
+          obtain rfl := kd_unique C.normal hacc honce ha hst hKDa hKD
+          exact hnx 0 hr)
+        ((hwE hs1).2 hK)
+      refine ⟨[st₀], t₀, he₀, derivedOnce_snoc honce fun a ha f hf hfa => hK (by
+          rw [(hc₀ f).mp hf] at hfa
+          exact kd_mem_of_step hacc ha hfa),
+        st₀, List.mem_append_right _ (List.mem_singleton_self _), (hc₀ _).mpr rfl,
+        fun i hr => S.gmult_ne_exp (kdTheoryRule_inj (g := S.exp) (i := 0) (by rw [hxar]; omega)
+          (hr₀.symm.trans hr)).1.symm⟩
     have hacc₀ := he₀.steps hacc
     have hk₀ : Known t₀ (registry.theory.normTerm (.func S.exp [u, s])) :=
       .inr (kd_mem_of_step hacc₀ hstc hKDc)
@@ -995,11 +1041,11 @@ theorem prodPowCloses (hadd : AddCloses registry C) (hbase : GmultBase registry 
     · -- the rest, then the power read last
       obtain ⟨blk₁, t₁, he₁, hk₁⟩ := ih _ (by rw [gweight_append hkR]; omega) rfl hacc₀
         he₀.criterion honce₀ (hrest _ he he₀)
-      obtain ⟨blk₁', t₁', he₁', hle₁, honce₁⟩ := Extends.filter hacc₀ honce₀ he₁
+      obtain ⟨blk₁', t₁', he₁', hle₁, honce₁⟩ := M.filter hacc₀ honce₀ he₁
       have honw : onLayer C.normal.inT (registry.theory.normTerm (.func S.exp [u, s])) = true := by
         rcases hwg with ⟨x, y, hxy⟩ | ⟨x, y, hxy⟩ <;> rw [hxy] <;> simp [onLayer, hexp, hgmT]
       obtain ⟨blk₂, t₂, he₂, hk₂⟩ := C.readLastAt hgmT hgar (he₁'.steps hacc₀) he₁'.criterion
-        honce₁ (hidem _) (powVal_normal _ _ _) honw (List.mem_append_left _ hstc) hKDc hngc
+        honce₁ (hidem _) (powVal_normal _ _ _) honw (List.mem_append_left _ hstc) hKDc (fun _ => hngc 0)
         (hk₀.mono he₁'.le.2) (hk₁.mono hle₁.2)
       refine ⟨blk₀ ++ (blk₁' ++ blk₂), t₂, he₀.trans (he₁'.trans he₂), ?_⟩
       rwa [← hmod.powVal_eq_of (normal_cons hun hsn (hrestN _ he)) (hidem _) (by
@@ -1008,7 +1054,7 @@ theorem prodPowCloses (hadd : AddCloses registry C) (hbase : GmultBase registry 
     · -- the power is a base or `DH-neutral`: it replaces the element, with exponent `one`
       obtain ⟨blkO, tO, heO, hkO⟩ := C.constCloses hmod hring hgrp hacc₀ he₀.criterion
         (g := S.one) (.inl rfl)
-      obtain ⟨blkO', tO', heO', hleO, honceO⟩ := Extends.filter hacc₀ honce₀ heO
+      obtain ⟨blkO', tO', heO', hleO, honceO⟩ := M.filter hacc₀ honce₀ heO
       obtain ⟨blk₂, t₂, he₂, hk₂⟩ := ih _
         (by
           rw [gweight_cons, gw_of_not hwg, List.append_assoc, gweight_append hkR,
@@ -1020,7 +1066,7 @@ theorem prodPowCloses (hadd : AddCloses registry C) (hbase : GmultBase registry 
         (by
           intro y hy
           rcases List.mem_cons.mp hy with rfl | hy
-          · exact ⟨hidem _, hone, hk₀.mono heO'.le.2, hkO.mono hleO.2⟩
+          · exact ⟨hidem _, hone, hk₀.mono heO'.le.2, hleO.2 hkO⟩
           · exact hrest _ he (he₀.trans heO') y hy)
       refine ⟨blk₀ ++ (blkO' ++ blk₂), t₂, he₀.trans (heO'.trans he₂), ?_⟩
       rwa [hmod.powVal_eq (normal_cons (hidem _) hone (hrestN _ he))
@@ -1051,9 +1097,10 @@ theorem prodPowCloses (hadd : AddCloses registry C) (hbase : GmultBase registry 
         intro a ha
         simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
         rcases ha with rfl | rfl
-        · exact ⟨hsn, hks⟩
-        · exact ⟨hsn', hks'⟩)
-    obtain ⟨blk₁', t₁', he₁', hle₁, honce₁⟩ := Extends.filter hacc honce he₁
+        · exact ⟨hsn, .inl hks⟩
+        · exact ⟨hsn', .inl hks'⟩)
+    obtain ⟨blk₁', t₁', he₁', hle₁, honce₁⟩ := M.filter hacc honce he₁
+    obtain ⟨blk₁'', t₁'', he₁'', -, honce₁', hKU₁⟩ := M.ext_toKU hacc he₁' honce₁ (hk₁.mono hle₁.2)
     have hkn : ∀ y ∈ (b, registry.theory.normTerm (.func S.add [s, s'])) :: R,
         knownIn acc y.1 = true := by
       intro y hy
@@ -1068,14 +1115,14 @@ theorem prodPowCloses (hadd : AddCloses registry C) (hbase : GmultBase registry 
       simp
     obtain ⟨blk₂, t₂, he₂, hk₂⟩ := ih _
       (by rw [gweight_append hkn, gweight_cons, gw_of_not hbg, List.length_cons]; omega) rfl
-      (he₁'.steps hacc) he₁'.criterion honce₁
+      (he₁''.steps hacc) he₁''.criterion honce₁'
       (by
         intro y hy
         rcases List.mem_cons.mp hy with rfl | hy
-        · exact ⟨hbn, hidem _, hkb.mono he₁'.le.2, hk₁.mono hle₁.2⟩
+        · exact ⟨hbn, hidem _, hkb.mono he₁''.le.2, hKU₁⟩
         · obtain ⟨h1, h2, h3, h4⟩ := hL y (hRL y hy)
-          exact ⟨h1, h2, h3.mono he₁'.le.2, h4.mono he₁'.le.2⟩)
-    refine ⟨blk₁' ++ blk₂, t₂, he₁'.trans he₂, ?_⟩
+          exact ⟨h1, h2, h3.mono he₁''.le.2, he₁''.le.2 h4⟩)
+    refine ⟨blk₁' ++ blk₁'' ++ blk₂, t₂, he₁''.trans he₂, ?_⟩
     rwa [hmod.powVal_eq (normal_cons hbn (hidem _) hRn)
       (normal_cons hbn hsn (normal_cons hbn hsn' hRn)) (by
         rw [gsum_cons, gsum_cons, gsum_cons, hmod.den_add hsn hsn', add_smul, add_assoc])] at hk₂
@@ -1120,26 +1167,26 @@ theorem prodPowCloses (hadd : AddCloses registry C) (hbase : GmultBase registry 
     obtain ⟨blk, t', he, hk⟩ := C.constCloses hmod hring hgrp hacc hnd (g := S.neutral) (.inr rfl)
     refine ⟨blk, t', he, ?_⟩
     rw [hLs, hLs0]
-    exact hk
+    exact .inl hk
   obtain ⟨blk₁, t₁, he₁, hk₁⟩ := C.knowAll (t := t) hnd (L.map fun e => mkF S.exp S.one e.1 e.2) (by
     intro x hx blk t₁ he₁
     obtain ⟨e, he, rfl⟩ := List.mem_map.mp hx
     obtain ⟨hbn, hsn, hkb, hks⟩ := hL e he
     by_cases hs1 : e.2 = .func S.one []
-    · refine ⟨[], t₁, Extends.refl he₁.criterion t₁, ?_⟩
+    · refine ⟨[], t₁, M.refl he₁.criterion t₁, ?_⟩
       unfold mkF
       rw [ite_eq_left hs1]
       exact hkb.mono he₁.le.2
     · have hn := hmod.normTerm_exp_base hbn hsn (fun h => hC e he (.inr h))
         (fun h => hC e he (.inl h)) (hA e he).1 (hA e he).2 hs1
-      obtain ⟨blk', t', he', hk'⟩ := closes_of_normal (D := C.tests) (args := [e.1, e.2])
-        C.normal rfl (he₁.steps hacc) he₁.criterion hexp (by simp [hxar])
+      obtain ⟨blk', t', he', hk'⟩ := Mode.closes_of_normal (M := M) (args := [e.1, e.2])
+         (he₁.steps hacc) he₁.criterion hexp (by simp [hxar])
         (by
           intro a ha
           simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
           rcases ha with rfl | rfl
           · exact ⟨hbn, hkb.mono he₁.le.2⟩
-          · exact ⟨hsn, hks.mono he₁.le.2⟩)
+          · exact ⟨hsn, .inl (he₁.le.2 hks)⟩)
         (normalApp_of_normal hn)
       refine ⟨blk', t', he', ?_⟩
       unfold mkF
@@ -1158,8 +1205,8 @@ theorem prodPowCloses (hadd : AddCloses registry C) (hbase : GmultBase registry 
 include hmod hring hgrp in
 /-- **The closure at `gmult`**, given the closure at `add` and its base: the product of the two
 arguments with exponent `one`. -/
-theorem gmultCloses (hadd : AddCloses registry C) (hbase : GmultBase registry C) :
-    ClosesAt registry C S.gmult := by
+theorem gmultCloses {M : Mode registry C.tests} (hadd : AddCloses registry C M)
+    (hbase : GmultBaseM registry C M) : ClosesAt registry C M S.gmult := by
   intro acc t args hacc hnd honce hlen hargs
   obtain ⟨-, -, hgar⟩ := arities_exp S
   obtain ⟨a, b, rfl⟩ := List.length_eq_two.mp (hlen.trans hgar)
@@ -1167,7 +1214,7 @@ theorem gmultCloses (hadd : AddCloses registry C) (hbase : GmultBase registry C)
   obtain ⟨hb, hkb⟩ := hargs b (by simp)
   have hone := hmod.normTerm_one
   obtain ⟨blk₀, t₀, he₀, hk₀⟩ := C.constCloses hmod hring hgrp hacc hnd (g := S.one) (.inl rfl)
-  obtain ⟨blk₀', t₀', he₀', hle₀, honce₀⟩ := Extends.filter hacc honce he₀
+  obtain ⟨blk₀', t₀', he₀', hle₀, honce₀⟩ := M.filter hacc honce he₀
   obtain ⟨blk₁, t₁, he₁, hk₁⟩ := C.prodPowCloses hmod hring hgrp hadd hbase _
     (L := [(a, .func S.one []), (b, .func S.one [])]) rfl (he₀'.steps hacc) he₀'.criterion
     honce₀
@@ -1175,8 +1222,8 @@ theorem gmultCloses (hadd : AddCloses registry C) (hbase : GmultBase registry C)
       intro e he
       simp only [List.mem_cons, List.not_mem_nil, or_false] at he
       rcases he with rfl | rfl
-      · exact ⟨ha, hone, hka.mono he₀'.le.2, hk₀.mono hle₀.2⟩
-      · exact ⟨hb, hone, hkb.mono he₀'.le.2, hk₀.mono hle₀.2⟩)
+      · exact ⟨ha, hone, hka.mono he₀'.le.2, hle₀.2 hk₀⟩
+      · exact ⟨hb, hone, hkb.mono he₀'.le.2, hle₀.2 hk₀⟩)
   refine ⟨blk₀' ++ blk₁, t₁, he₀'.trans he₁, ?_⟩
   rwa [hmod.powVal_eq_of (normal_cons ha hone (normal_cons hb hone fun _ h => absurd h
       List.not_mem_nil)) (registry.theory.normTerm_idempotent _) (by
@@ -1185,7 +1232,8 @@ theorem gmultCloses (hadd : AddCloses registry C) (hbase : GmultBase registry C)
 
 include hmod hring hgrp in
 /-- **The core at `gmult`**, given the closure at `add` and its base. -/
-theorem closureCoreSwapAt_gmult (hadd : AddCloses registry C) (hbase : GmultBase registry C) :
+theorem closureCoreSwapAt_gmult (hadd : AddCloses registry C (Mode.plain C.normal rfl))
+    (hbase : GmultBase registry C) :
     ClosureCoreSwapAt registry C.tests (· = S.gmult) := by
   intro acc g args hg
   subst hg
@@ -1195,7 +1243,7 @@ theorem closureCoreSwapAt_gmult (hadd : AddCloses registry C) (hbase : GmultBase
       args.length = Sig.funArity S.gmult ∧
       ∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a)
     (fun _ hacc ⟨hnd, honce, hlen, hargs⟩ =>
-      C.gmultCloses hmod hring hgrp hadd hbase hacc hnd honce hlen hargs)
+      C.gmultCloses hmod hring hgrp hadd (C.gmultBaseM_plain hbase) hacc hnd honce hlen hargs)
   exact ⟨blk, fun hacc hnd honce _ hlen hargs _ _ _ _ => hb _ hacc ⟨hnd, honce, hlen, hargs⟩⟩
 
 /-- **No core at a nullary symbol that is its own normal form**: an application of it is
@@ -1229,8 +1277,8 @@ theorem closureCoreSwap_of_add_gmult (hadd : ClosureCoreSwapAt registry C.tests 
   have hsyms : C.normal.inT S.add = true ∧ C.normal.inT S.neg = true ∧
       C.normal.inT S.zero = true :=
     ⟨hring _ (.inl rfl), hring _ (.inr (.inl rfl)), hring _ (.inr (.inr (.inl rfl)))⟩
-  have hgmC : ClosesAt registry C S.gmult := C.closesAt_of_core hgrp.2.2 hgm
-  have haddC : AddCloses registry C := C.addCloses_of_core hsyms hadd
+  have hgmC : ClosesAt registry C (Mode.plain C.normal rfl) S.gmult := C.closesAt_of_core hgrp.2.2 hgm
+  have haddC : AddCloses registry C (Mode.plain C.normal rfl) := C.addCloses_of_core hsyms hadd
   obtain ⟨-, honear⟩ := arities_mult S
   obtain ⟨-, hnar, -⟩ := arities_exp S
   refine C.closureCoreSwap_of_add hmod.toRing hring hadd ?_

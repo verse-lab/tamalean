@@ -31,7 +31,9 @@ no atoms of the sum (`sweight`, `kidx`), and one more with such an element of si
 What is left (`AddBase`) is a list of atoms and readable terms with sign `-`, one of which has a
 negative atom and a negation that may not be read (the run has `KD` of the negation from a
 deconstruction at `add`) and that is no sum of at most two terms the run knew before the term
-(`DeductionRequirements.closureCoreSwap_of_base`).
+(`DeductionRequirements.closureCoreSwap_of_base`).  Under a mode (`Mode`) the base is `AddBaseM`,
+where a negation may also be one the mode may not conclude; under normal deduction it is
+`AddBase` (`addBaseM_plain`).
 -/
 
 @[expose] public section
@@ -274,33 +276,6 @@ theorem first_knowing {acc : GDetailedTrace Sig} {u : Sig.GTerm} (h : knownIn ac
     simp only [Bool.or_eq_false_iff] at hjk
     rw [hjk.1, hjk.2] at hk
     simpa using hk
-
-/-- **One step of a run that derives nothing twice concludes `KD u`.** -/
-theorem kd_unique (hn : NormalConstruction.Requirements registry) {acc : GDetailedTrace Sig}
-    {t : GState Sig} (hacc : GSteps registry initialState acc t) (honce : DerivedOnce acc)
-    {a b : GStep Sig} (ha : a ∈ acc) (hb : b ∈ acc) {u : Sig.GTerm}
-    (hua : GFact.KD u ∈ a.conclusion) (hub : GFact.KD u ∈ b.conclusion) : a = b := by
-  obtain ⟨axioms, ps, thys, hs⟩ := hn.split
-  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ha
-  obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hb
-  obtain rfl := kdConcluded_unique hs.kdDerivesB ⟨t, hacc⟩ honce.2 hi hj hua hub
-  rfl
-
-/-- A step of the run that concludes `KD u` makes it known. -/
-theorem kd_mem_of_step {acc : GDetailedTrace Sig} {t : GState Sig}
-    (hacc : GSteps registry initialState acc t) {st : GStep Sig} (hst : st ∈ acc)
-    {u : Sig.GTerm} (h : GFact.KD u ∈ st.conclusion) : GFact.KD u ∈ t.persistent :=
-  (kd_mem_iff hacc).mpr (by
-    simp only [kdConcludedIn, List.any_eq_true, decide_eq_true_eq]
-    exact ⟨st, hst, h⟩)
-
-/-- A known `KD u` was concluded by a step of the run. -/
-theorem step_of_kd_mem {acc : GDetailedTrace Sig} {t : GState Sig}
-    (hacc : GSteps registry initialState acc t) {u : Sig.GTerm}
-    (h : GFact.KD u ∈ t.persistent) : ∃ st ∈ acc, GFact.KD u ∈ st.conclusion := by
-  have h₀ := (kd_mem_iff hacc).mp h
-  simp only [kdConcludedIn, List.any_eq_true, decide_eq_true_eq] at h₀
-  exact h₀
 
 theorem kidx_le_length (acc : GDetailedTrace Sig) (u : Sig.GTerm) : kidx acc u ≤ acc.length :=
   (firstUpTo_spec _ _).1
@@ -571,6 +546,42 @@ def AddBase : Prop :=
         ∀ x, (P.map (scoef S x)).sum = - coef S.add S.neg S.zero x c) →
     SumCloses registry D S acc t L
 
+/-- `SumCloses` under the mode `M`. -/
+def SumClosesM {D : TheoryDeduction Sig} (M : Mode registry D) (S : Symbols Sig.toGTermSignature)
+    (acc : GDetailedTrace Sig) (t : GState Sig) (L : List (Bool × Sig.GTerm)) : Prop :=
+  ∃ blk t', M.Ext acc t blk t' ∧ Known t' (sval S L)
+
+/-- **`NegReadable` under the mode `M`**: and the deconstruction at `neg` may conclude the
+negation (`Mode.CanKD`), unless the run has its `KD`. -/
+def NegReadableM {D : TheoryDeduction Sig} (M : Mode registry D)
+    (S : Symbols Sig.toGTermSignature) (acc : GDetailedTrace Sig) (t : GState Sig)
+    (c : Sig.GTerm) : Prop :=
+  NegReadable registry D S acc c ∧
+    (GFact.KD (registry.theory.normTerm (.func S.neg [c])) ∉ t.persistent →
+      M.CanKD t (registry.theory.normTerm (.func S.neg [c])))
+
+/-- **`AddBase` under the mode `M`**, with `NegReadableM` for `NegReadable`: under
+`Mode.plain` it is `AddBase` (`addBaseM_plain`). -/
+def AddBaseM {D : TheoryDeduction Sig} (M : Mode registry D)
+    (S : Symbols Sig.toGTermSignature) : Prop :=
+  ∀ {acc : GDetailedTrace Sig} {t : GState Sig} (L : List (Bool × Sig.GTerm)),
+    GSteps registry initialState acc t → M.Inv acc → DerivedOnce acc →
+    (∀ e ∈ L, registry.theory.normTerm e.2 = e.2 ∧ Known t e.2 ∧
+      (IsGAtom S.add S.neg S.zero e.2 ∨ e.1 = false ∧ Readable S acc e.2)) →
+    (∃ c, (false, c) ∈ L ∧ ¬ IsGAtom S.add S.neg S.zero c ∧
+      (gflat S.add S.neg S.zero c).2 ≠ [] ∧ ¬ NegReadableM M S acc t c ∧
+      ¬ ∃ P : List (Bool × Sig.GTerm), P.length ≤ 2 ∧
+        (∀ p ∈ P, registry.theory.normTerm p.2 = p.2 ∧ Known t p.2 ∧ kidx acc p.2 < kidx acc c) ∧
+        ∀ x, (P.map (scoef S x)).sum = - coef S.add S.neg S.zero x c) →
+    SumClosesM M S acc t L
+
+/-- `AddBase` is `AddBaseM` under normal deduction. -/
+theorem addBaseM_plain {D : TheoryDeduction Sig} {S : Symbols Sig.toGTermSignature}
+    (hn : NormalConstruction.Requirements registry) (hD : D.inT = hn.inT)
+    (h : AddBase registry D S) : AddBaseM (Mode.plain hn hD) S :=
+  fun L hacc hnd honce hL ⟨c, hc, hat, hne, hnr, hP⟩ =>
+    h L hacc hnd honce hL ⟨c, hc, hat, hne, fun h' => hnr ⟨h', fun _ => trivial⟩, hP⟩
+
 open Classical in
 /-- The weight of a signed term: `3^(when the run first knew it)`, none for an atom of the sum. -/
 noncomputable def eweight (S : Symbols Sig.toGTermSignature) (acc : GDetailedTrace Sig)
@@ -806,11 +817,11 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 include hsyms in
 /-- **A normal comb of known terms closes**: one normal construction at `add` per element. -/
 theorem combCloses {acc : GDetailedTrace Sig} {t : GState Sig}
-    (hacc : GSteps registry initialState acc t) (hnd : normalDeduction C.tests acc) :
+    (hacc : GSteps registry initialState acc t) {M : Mode registry C.tests} (hnd : M.Inv acc) :
     ∀ xs : List Sig.GTerm, xs ≠ [] →
       registry.theory.normTerm (encode S.add S.zero xs) = encode S.add S.zero xs →
       (∀ x ∈ xs, Known t x) →
-      ∃ blk t', Extends registry C.tests acc t blk t' ∧ Known t' (encode S.add S.zero xs) := by
+      ∃ blk t', M.Ext acc t blk t' ∧ Known t' (encode S.add S.zero xs) := by
   obtain ⟨har, -, -⟩ := arities S
   intro xs
   induction xs using List.reverseRecOn with
@@ -819,7 +830,7 @@ theorem combCloses {acc : GDetailedTrace Sig} {t : GState Sig}
       intro _ hT hk
       by_cases hys : ys = []
       · subst hys
-        exact ⟨[], t, Extends.refl hnd t, by simpa [encode] using hk a (by simp)⟩
+        exact ⟨[], t, M.refl hnd t, by simpa [encode] using hk a (by simp)⟩
       rw [DHGroup.encode_append_one hys] at hT ⊢
       have hsub : ∀ u, u.IsSubterm (.func S.add [encode S.add S.zero ys, a]) →
           registry.theory.normTerm u = u :=
@@ -828,8 +839,8 @@ theorem combCloses {acc : GDetailedTrace Sig} {t : GState Sig}
       have ha := hsub a (.func (by simp) (.refl _))
       obtain ⟨blk₁, t₁, he₁, hk₁⟩ :=
         ih hys hys' (fun x hx => hk x (List.mem_append_left _ hx))
-      obtain ⟨blk₂, t₂, he₂, hk₂⟩ := closes_of_normal (D := C.tests)
-        (args := [encode S.add S.zero ys, a]) C.normal rfl (he₁.steps hacc) he₁.criterion
+      obtain ⟨blk₂, t₂, he₂, hk₂⟩ := Mode.closes_of_normal (M := M)
+        (args := [encode S.add S.zero ys, a]) (he₁.steps hacc) he₁.criterion
         hsyms.1 (by simp [har])
         (by
           intro x hx
@@ -845,19 +856,19 @@ include hmod hsyms in
 its negative part closes: the negation of that comb, then the comb of it with the positive atoms,
 each a normal construction. -/
 theorem lankfordCloses {acc : GDetailedTrace Sig} {t : GState Sig}
-    (hacc : GSteps registry initialState acc t) (hnd : normalDeduction C.tests acc)
+    (hacc : GSteps registry initialState acc t) {M : Mode registry C.tests} (hnd : M.Inv acc)
     (L : List (Bool × Sig.GTerm)) (hT : registry.theory.normTerm (sval S L) = sval S L)
     (hP : ∀ v ∈ (nfPair (sbag S L)).1, Known t v)
     (hN : (nfPair (sbag S L)).2 ≠ [] →
       registry.theory.normTerm (encode S.add S.zero (nfPair (sbag S L)).2) =
         encode S.add S.zero (nfPair (sbag S L)).2 →
-      ∃ blk t₁, Extends registry C.tests acc t blk t₁ ∧
+      ∃ blk t₁, M.Ext acc t blk t₁ ∧
         Known t₁ (encode S.add S.zero (nfPair (sbag S L)).2)) :
-    SumCloses registry C.tests S acc t L := by
+    SumClosesM M S acc t L := by
   obtain ⟨-, hneg, hzer⟩ := arities S
   have hsv : sval S L = encode S.add S.zero
       (gList S.add S.neg S.zero (nfPair (sbag S L)).1 (nfPair (sbag S L)).2) := rfl
-  unfold SumCloses
+  unfold SumClosesM
   rw [hsv] at hT ⊢
   revert hN
   revert hP
@@ -871,7 +882,7 @@ theorem lankfordCloses {acc : GDetailedTrace Sig} {t : GState Sig}
       rw [DHGroup.gList_nil] at hT ⊢
       by_cases hPe : P = []
       · subst hPe
-        obtain ⟨blk, t', he, hk⟩ := closes_of_normal (D := C.tests) (args := []) C.normal rfl
+        obtain ⟨blk, t', he, hk⟩ := Mode.closes_of_normal (M := M) (args := [])
           hacc hnd hsyms.2.2 (by simp [hzer]) (by simp) (normalApp_of_normal hmod.normTerm_zero)
         refine ⟨blk, t', he, ?_⟩
         rw [hmod.normTerm_zero] at hk
@@ -890,8 +901,8 @@ theorem lankfordCloses {acc : GDetailedTrace Sig} {t : GState Sig}
       -- the comb of the negative part
       obtain ⟨blk₁, t₁, he₁, hk₁⟩ := hN (by simp) hNn
       -- its negation
-      obtain ⟨blk₂, t₂, he₂, hk₂⟩ := closes_of_normal (D := C.tests)
-        (args := [encode S.add S.zero (q :: qs)]) C.normal rfl (he₁.steps hacc) he₁.criterion
+      obtain ⟨blk₂, t₂, he₂, hk₂⟩ := Mode.closes_of_normal (M := M)
+        (args := [encode S.add S.zero (q :: qs)]) (he₁.steps hacc) he₁.criterion
         hsyms.2.1 (by simp [hneg]) (by simpa using ⟨hNn, hk₁⟩) (normalApp_of_normal hxn)
       rw [hxn] at hk₂
       -- the comb of it with the positive atoms
@@ -908,11 +919,11 @@ include hmod hsyms in
 /-- **The sum of known atoms closes**: Lankford-wise, the comb of the negative atoms built from
 them (`combCloses`). -/
 theorem atomsCloses {acc : GDetailedTrace Sig} {t : GState Sig}
-    (hacc : GSteps registry initialState acc t) (hnd : normalDeduction C.tests acc)
+    (hacc : GSteps registry initialState acc t) {M : Mode registry C.tests} (hnd : M.Inv acc)
     (L : List (Bool × Sig.GTerm))
     (hL : ∀ e ∈ L, registry.theory.normTerm e.2 = e.2 ∧ Known t e.2 ∧
       IsGAtom S.add S.neg S.zero e.2) :
-    SumCloses registry C.tests S acc t L := by
+    SumClosesM M S acc t L := by
   -- the atoms of the normal form are the list's
   have hknown : ∀ v, DHGroup.InBag v (nfPair (sbag S L)) → Known t v := by
     intro v hv
@@ -931,36 +942,17 @@ include hsyms in
 its sum with a known normal form closes, by the construction at `add` or by the deconstruction
 that reads it. -/
 theorem readLast {acc : GDetailedTrace Sig} {t : GState Sig}
-    (hacc : GSteps registry initialState acc t) (hnd : normalDeduction C.tests acc)
+    (hacc : GSteps registry initialState acc t) {M : Mode registry C.tests} (hnd : M.Inv acc)
     (honce : DerivedOnce acc) {c r : Sig.GTerm} (hcn : registry.theory.normTerm c = c)
     (hrn : registry.theory.normTerm r = r) (hon : onLayer C.normal.inT c = true)
     {st : GStep Sig} (hst : st ∈ acc) (hKD : GFact.KD c ∈ st.conclusion)
     (hnadd : ∀ i, st.lawfulRule.rule ≠ AttackerRules.kdTheoryRule Sig S.add i)
-    (hck : Known t c) (hrk : Known t r) : Closes registry C.tests acc t S.add [c, r] := by
+    (hck : Known t c) (hrk : Known t r) : M.Closes acc t S.add [c, r] := by
   obtain ⟨har, -, -⟩ := arities S
-  have hargs : ∀ a ∈ [c, r], registry.theory.normTerm a = a ∧ Known t a := by
-    intro a ha
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
-    rcases ha with h | h <;> rw [h]
-    · exact ⟨hcn, hck⟩
-    · exact ⟨hrn, hrk⟩
-  have hlen : [c, r].length = Sig.funArity S.add := by simp [har]
-  by_cases hk : Known t (registry.theory.normTerm (.func S.add [c, r]))
-  · exact closes_of_known hnd hk
-  by_cases hN : C.tests.normalApp S.add [c, r] = true
-  · exact closes_of_normal C.normal rfl hacc hnd hsyms.1 hlen hargs hN
-  have hN' : normalApp registry.theory S.add [c, r] = false := by
-    simpa [deduction] using Bool.eq_false_iff.mpr hN
-  refine closes_of_usable C.normal rfl hacc hnd hsyms.1 hlen hargs (i := 0)
-    ⟨by rw [har]; omega, ?_, ?_, ?_⟩
-  · simp only [kdConcludedIn, List.any_eq_true, decide_eq_true_eq]
-    exact ⟨st, hst, by simpa [argVal] using hKD⟩
-  · have hr2 : (List.range 2).erase 0 = [1] := by decide
-    simp [deduction, admits, argsAt, argVal, har, hr2, hcn, hrn, hon, hN']
-  · intro _ _ a ha hr hKDa
-    simp only [argVal_lt (show 0 < [c, r].length by simp), List.getElem_cons_zero, hcn] at hKDa
-    obtain rfl := kd_unique C.normal hacc honce ha hst hKDa hKD
-    exact hnadd 0 hr
+  refine Mode.readLastAt C.normal hsyms.1 har hacc hnd honce hcn hrn (fun hN => ?_) hst hKD
+    (fun _ => hnadd 0) hck hrk
+  have hN' : normalApp registry.theory S.add [c, r] = false := by simpa [deduction] using hN
+  simp [deduction, admits, argsAt, hon, hN']
 
 /-- The deconstruction at `neg` of `c` concludes `KD` of its negation, and nothing else. -/
 theorem negStep_conclusion {hgd : Sig.isDestructor S.neg = false} {c : Sig.GTerm}
@@ -1000,12 +992,12 @@ list's measure (`smeasure`), over runs that go on.
   negative part is the sum of the list with every sign flipped and its positive atoms, which
   has no element of sign `-` that is no atom, so a smaller measure.
 * A list of atoms is built from them (`atomsCloses`). -/
-theorem sumCloses (hbase : AddBase registry C.tests S) :
+theorem sumCloses {M : Mode registry C.tests} (hbase : AddBaseM M S) :
     ∀ (m : Nat) {acc : GDetailedTrace Sig} {t : GState Sig} (L : List (Bool × Sig.GTerm)),
-      GSteps registry initialState acc t → normalDeduction C.tests acc → DerivedOnce acc →
+      GSteps registry initialState acc t → M.Inv acc → DerivedOnce acc →
       smeasure S acc L = m →
       (∀ e ∈ L, registry.theory.normTerm e.2 = e.2 ∧ Known t e.2) →
-      SumCloses registry C.tests S acc t L := by
+      SumClosesM M S acc t L := by
   obtain ⟨-, hneg, -⟩ := arities S
   have hidem := registry.theory.normTerm_idempotent
   intro m
@@ -1016,7 +1008,7 @@ theorem sumCloses (hbase : AddBase registry C.tests S) :
   -- a list of smaller weight closes
   have ihw : ∀ L' : List (Bool × Sig.GTerm), sweight S acc L' < sweight S acc L →
       (∀ e ∈ L', registry.theory.normTerm e.2 = e.2 ∧ Known t e.2) →
-      SumCloses registry C.tests S acc t L' := fun L' hw hL' =>
+      SumClosesM M S acc t L' := fun L' hw hL' =>
     ih (smeasure S acc L')
       (by have := smeasure_le (S := S) acc L'; have := smeasure_ge (S := S) acc L; omega)
       L' hacc hnd honce rfl hL'
@@ -1062,9 +1054,9 @@ theorem sumCloses (hbase : AddBase registry C.tests S) :
       rw [List.map_cons, List.sum_cons, List.map_append, List.sum_append, hPc]
       simp [scoef]
     by_cases hR : ∃ c, (false, c) ∈ L ∧ ¬ IsGAtom S.add S.neg S.zero c ∧
-        NegReadable registry C.tests S acc c
+        NegReadableM M S acc t c
     · -- the negation of a readable element with sign `-` may be read
-      obtain ⟨c, he, hat, hNr, hnb⟩ := hR
+      obtain ⟨c, he, hat, ⟨hNr, hnb⟩, hcan⟩ := hR
       obtain ⟨hcn, -⟩ : registry.theory.normTerm c = c ∧ Known t c := hL _ he
       have hRc : Readable S acc c := by
         rcases hB _ he with h | ⟨-, h⟩
@@ -1078,43 +1070,30 @@ theorem sumCloses (hbase : AddBase registry C.tests S) :
       have hc'n : registry.theory.normTerm c' = c' := hidem _
       -- a run that has `KD c'` from a step that is no deconstruction at `add`
       obtain ⟨blk₀, t₁, he₀, honce₁, st₁, hst₁, hKD₁, hnadd₁⟩ : ∃ blk₀ t₁,
-          Extends registry C.tests acc t blk₀ t₁ ∧ DerivedOnce (acc ++ blk₀) ∧
+          M.Ext acc t blk₀ t₁ ∧ DerivedOnce (acc ++ blk₀) ∧
           ∃ st₁ ∈ acc ++ blk₀, GFact.KD c' ∈ st₁.conclusion ∧
             ∀ i, st₁.lawfulRule.rule ≠ AttackerRules.kdTheoryRule Sig S.add i := by
         by_cases hK : GFact.KD c' ∈ t.persistent
         · obtain ⟨st₁, hst₁, hc₁⟩ := step_of_kd_mem hacc hK
-          exact ⟨[], t, Extends.refl hnd t, by simpa using honce, st₁,
+          exact ⟨[], t, M.refl hnd t, by simpa using honce, st₁,
             List.mem_append_left _ hst₁, hc₁, fun i hi => hnb ⟨st₁, hst₁, hc₁, i, hi⟩⟩
         · have hN' : normalApp registry.theory S.neg [c] = false := by
             simpa [deduction] using hNr
-          obtain ⟨t₁, he₀, -⟩ := Extends.deconstruction (D := C.tests) (args := [c]) (i := 0)
-            (C.normal.kdTheory_mem (i := 0) hsyms.2.1 hgd (by rw [hneg]; omega)) hnd
-            (by simp [hneg]) (by rw [hneg]; omega) (t := t)
-            (fun k hk => by
-              obtain rfl : k = 0 := by simpa using hk
-              simpa [hcn] using hKDct)
+          obtain ⟨st₀, t₁, he₀, hr₀, -, hc₀⟩ := M.dstep (args := [c]) hacc hnd hsyms.2.1
+            (by simp [hneg]) (by rw [hneg]; omega) (by simpa using hcn) (by simp)
+            (by simpa [argVal] using hKDct)
             (by simp [deduction, admits, argsAt, argVal, hneg, hcn, hon, hN'])
-            (fun hs => absurd hs (not_single S).1)
+            (fun hs => absurd hs (not_single S).1) (hcan hK)
           -- the step derives what the run did not conclude
-          have hnew : ∀ a ∈ acc, ∀ f ∈ (deconstructionStep registry S.neg 0 hgd [c]).conclusion,
-              f ∉ a.conclusion := by
+          have hnew : ∀ a ∈ acc, ∀ f ∈ st₀.conclusion, f ∉ a.conclusion := by
             intro a ha f hf hfa
-            rw [negStep_conclusion.mp hf] at hfa
+            rw [(hc₀ f).mp hf] at hfa
             exact hK (kd_mem_of_step hacc ha hfa)
-          refine ⟨[deconstructionStep registry S.neg 0 hgd [c]], t₁, he₀, ?_,
-            deconstructionStep registry S.neg 0 hgd [c],
-            List.mem_append_right _ (List.mem_singleton_self _), negStep_conclusion.mpr rfl,
-            fun i hi => (symbols_ne S).1
-              (kdTheoryRule_inj (g := S.neg) (i := 0) (by rw [hneg]; omega) hi).1.symm⟩
-          unfold DerivedOnce MergedBy PairwiseOrdered
-          exact ⟨List.pairwise_append.mpr ⟨honce.1, List.pairwise_singleton _ _,
-              fun a ha b hb f hf _ _ => by
-                rw [List.mem_singleton.mp hb] at hf
-                exact hnew a ha f hf⟩,
-            List.pairwise_append.mpr ⟨honce.2, List.pairwise_singleton _ _,
-              fun a ha b hb f hf _ _ => by
-                rw [List.mem_singleton.mp hb] at hf
-                exact hnew a ha f hf⟩⟩
+          refine ⟨[st₀], t₁, he₀, ?_, st₀, List.mem_append_right _ (List.mem_singleton_self _),
+            (hc₀ _).mpr rfl, fun i hi => (symbols_ne S).1
+              (kdTheoryRule_inj (g := S.neg) (i := 0) (by rw [hneg]; omega)
+                (hr₀.symm.trans hi)).1.symm⟩
+          exact derivedOnce_snoc honce hnew
       have hacc₁ := he₀.steps hacc
       have hnd₁ := he₀.criterion
       have hk₁ : Known t₁ c' := .inr (kd_mem_of_step hacc₁ hst₁ hKD₁)
@@ -1163,7 +1142,7 @@ theorem sumCloses (hbase : AddBase registry C.tests S) :
         obtain ⟨blk₁, t₂, he₁, hk₂⟩ := ih (smeasure S (acc ++ blk₀) (L.erase (false, c)))
           (by have := smeasure_le (S := S) (acc ++ blk₀) (L.erase (false, c)); omega)
           _ hacc₁ hnd₁ honce₁ rfl hrest₁
-        obtain ⟨blk₁', t₂', he₁', hle₁, honce₂⟩ := Extends.filter hacc₁ honce₁ he₁
+        obtain ⟨blk₁', t₂', he₁', hle₁, honce₂⟩ := M.filter hacc₁ honce₁ he₁
         obtain ⟨blk₂, t₃, he₂, hk₃⟩ := C.readLast hsyms (he₁'.steps hacc₁) he₁'.criterion
           honce₂ hc'n (sval_normal hmod hrestn) (onLayer_of_not_atom hsyms hc'at)
           (List.mem_append_left _ hst₁) hKD₁ hnadd₁ (hk₁.mono he₁'.le.2) (hk₂.mono hle₁.2)
@@ -1288,7 +1267,7 @@ theorem sumCloses (hbase : AddBase registry C.tests S) :
       · rfl
     obtain ⟨st, hst, hKD, hnadd, -⟩ := hR
     obtain ⟨blk₁, t₁, he₁, hk₁⟩ := ihw (L.erase (true, c)) (by omega) hrest
-    obtain ⟨blk₁', t₁', he₁', hle₁, honce₁⟩ := Extends.filter hacc honce he₁
+    obtain ⟨blk₁', t₁', he₁', hle₁, honce₁⟩ := M.filter hacc honce he₁
     obtain ⟨blk₂, t₂, he₂, hk₂⟩ := C.readLast hsyms (he₁'.steps hacc) he₁'.criterion honce₁
       hcn (sval_normal hmod hrestn) (onLayer_of_not_atom hsyms hat)
       (List.mem_append_left _ hst) hKD hnadd (hck.mono he₁'.le.2) (hk₁.mono hle₁.2)
@@ -1296,7 +1275,7 @@ theorem sumCloses (hbase : AddBase registry C.tests S) :
     rw [hsv, ← normTerm_add_sval hmod hcn hrestn]
     exact hk₂
   -- otherwise `c` is replaced by its parts
-  rcases parts C hmod hsyms hacc hnd hck with h | h | ⟨P, hPl, hP, hPc⟩
+  rcases parts C hmod hsyms hacc (M.deduction hnd) hck with h | h | ⟨P, hPl, hP, hPc⟩
   · exact absurd h hat
   · exact absurd h hR
   have hw : sweight S acc ((P.map fun p => (s == p.1, p.2)) ++ L.erase (s, c)) <
@@ -1319,12 +1298,12 @@ theorem sumCloses (hbase : AddBase registry C.tests S) :
 
 include hmod hsyms in
 /-- **The closure at `add`**, given its base. -/
-theorem addCloses (hbase : AddBase registry C.tests S) {acc : GDetailedTrace Sig}
+theorem addCloses {M : Mode registry C.tests} (hbase : AddBaseM M S) {acc : GDetailedTrace Sig}
     {t : GState Sig} {args : List Sig.GTerm} (hacc : GSteps registry initialState acc t)
-    (hnd : normalDeduction C.tests acc) (honce : DerivedOnce acc)
+    (hnd : M.Inv acc) (honce : DerivedOnce acc)
     (hlen : args.length = Sig.funArity S.add)
     (hargs : ∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a) :
-    Closes registry C.tests acc t S.add args := by
+    M.Closes acc t S.add args := by
   obtain ⟨har, -, -⟩ := arities S
   obtain ⟨p, q, rfl⟩ := List.length_eq_two.mp (hlen.trans har)
   have hp := hargs p (by simp)
@@ -1354,7 +1333,8 @@ theorem closureCoreSwap_of_base (hbase : AddBase registry C.tests S)
         args.length = Sig.funArity S.add ∧
         ∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a)
       (fun _ hacc ⟨hnd, honce, hlen, hargs⟩ =>
-        C.addCloses hmod hsyms hbase hacc hnd honce hlen hargs)
+        C.addCloses hmod hsyms (M := Mode.plain C.normal rfl)
+          (addBaseM_plain C.normal rfl hbase) hacc hnd honce hlen hargs)
     exact ⟨blk, fun hacc hnd honce _ hlen hargs _ _ _ _ => hb _ hacc ⟨hnd, honce, hlen, hargs⟩⟩
   · exact hcore acc g args ⟨hga, hg⟩
 

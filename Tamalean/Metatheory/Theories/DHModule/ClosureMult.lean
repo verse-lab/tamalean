@@ -566,49 +566,29 @@ theorem arities_mult (S : Symbols Sig.toGTermSignature) :
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   {S : Symbols Sig.toGTermSignature} (C : DeductionRequirements registry S)
 
-/-- **A term the run has as `KD` from a step that is no deconstruction at `g`, read last**: its
-application of the binary symbol `g` with a known normal form closes, by the construction or by
-the deconstruction that reads it. -/
+/-- **A term the run has as `KD` from a step that is no deconstruction at the first position of
+`g` (for `g` of `single`), read last**: its application of the binary symbol `g` with a known
+normal form closes, by the construction or by the deconstruction that reads it. -/
 theorem readLastAt {g : Sig.FunSym} (hg : C.normal.inT g = true) (har : Sig.funArity g = 2)
     {acc : GDetailedTrace Sig} {t : GState Sig}
-    (hacc : GSteps registry initialState acc t) (hnd : normalDeduction C.tests acc)
+    (hacc : GSteps registry initialState acc t) {M : Mode registry C.tests} (hnd : M.Inv acc)
     (honce : DerivedOnce acc) {c r : Sig.GTerm} (hcn : registry.theory.normTerm c = c)
     (hrn : registry.theory.normTerm r = r) (hon : onLayer C.normal.inT c = true)
     {st : GStep Sig} (hst : st ∈ acc) (hKD : GFact.KD c ∈ st.conclusion)
-    (hng : ∀ i, st.lawfulRule.rule ≠ AttackerRules.kdTheoryRule Sig g i)
-    (hck : Known t c) (hrk : Known t r) : Closes registry C.tests acc t g [c, r] := by
-  have hargs : ∀ a ∈ [c, r], registry.theory.normTerm a = a ∧ Known t a := by
-    intro a ha
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
-    rcases ha with h | h <;> rw [h]
-    · exact ⟨hcn, hck⟩
-    · exact ⟨hrn, hrk⟩
-  have hlen : [c, r].length = Sig.funArity g := by simp [har]
-  by_cases hk : Known t (registry.theory.normTerm (.func g [c, r]))
-  · exact closes_of_known hnd hk
-  by_cases hN : C.tests.normalApp g [c, r] = true
-  · exact closes_of_normal C.normal rfl hacc hnd hg hlen hargs hN
-  have hN' : normalApp registry.theory g [c, r] = false := by
-    simpa [deduction] using Bool.eq_false_iff.mpr hN
-  refine closes_of_usable C.normal rfl hacc hnd hg hlen hargs (i := 0)
-    ⟨by rw [har]; omega, ?_, ?_, ?_⟩
-  · simp only [kdConcludedIn, List.any_eq_true, decide_eq_true_eq]
-    exact ⟨st, hst, by simpa [argVal] using hKD⟩
-  · have hr2 : (List.range 2).erase 0 = [1] := by decide
-    simp [deduction, admits, argsAt, argVal, har, hr2, hcn, hrn, hon, hN']
-  · intro _ _ a ha hr hKDa
-    simp only [argVal_lt (show 0 < [c, r].length by simp), List.getElem_cons_zero, hcn] at hKDa
-    obtain rfl := kd_unique C.normal hacc honce ha hst hKDa hKD
-    exact hng 0 hr
+    (hng : g ∈ C.tests.single → st.lawfulRule.rule ≠ AttackerRules.kdTheoryRule Sig g 0)
+    (hck : Known t c) (hrk : Known t r) : M.Closes acc t g [c, r] := by
+  refine Mode.readLastAt C.normal hg har hacc hnd honce hcn hrn (fun hN => ?_) hst hKD hng hck hrk
+  have hN' : normalApp registry.theory g [c, r] = false := by simpa [deduction] using hN
+  simp [deduction, admits, argsAt, hon, hN']
 
 /-- **A normal comb of known terms closes**, at a binary symbol of the theory: one normal
 construction per element. -/
 theorem combClosesAt {g u : Sig.FunSym} (hg : C.normal.inT g = true) (har : Sig.funArity g = 2)
     {acc : GDetailedTrace Sig} {t : GState Sig}
-    (hacc : GSteps registry initialState acc t) (hnd : normalDeduction C.tests acc) :
+    (hacc : GSteps registry initialState acc t) {M : Mode registry C.tests} (hnd : M.Inv acc) :
     ∀ xs : List Sig.GTerm, xs ≠ [] →
       registry.theory.normTerm (encode g u xs) = encode g u xs → (∀ x ∈ xs, Known t x) →
-      ∃ blk t', Extends registry C.tests acc t blk t' ∧ Known t' (encode g u xs) := by
+      ∃ blk t', M.Ext acc t blk t' ∧ Known t' (encode g u xs) := by
   intro xs
   induction xs using List.reverseRecOn with
   | nil => intro h; exact absurd rfl h
@@ -616,7 +596,7 @@ theorem combClosesAt {g u : Sig.FunSym} (hg : C.normal.inT g = true) (har : Sig.
       intro _ hT hk
       by_cases hys : ys = []
       · subst hys
-        exact ⟨[], t, Extends.refl hnd t, by simpa [encode] using hk a (by simp)⟩
+        exact ⟨[], t, M.refl hnd t, by simpa [encode] using hk a (by simp)⟩
       rw [DHGroup.encode_append_one hys] at hT ⊢
       have hsub : ∀ v, v.IsSubterm (.func g [encode g u ys, a]) →
           registry.theory.normTerm v = v :=
@@ -625,8 +605,8 @@ theorem combClosesAt {g u : Sig.FunSym} (hg : C.normal.inT g = true) (har : Sig.
       have ha := hsub a (.func (by simp) (.refl _))
       obtain ⟨blk₁, t₁, he₁, hk₁⟩ :=
         ih hys hys' (fun x hx => hk x (List.mem_append_left _ hx))
-      obtain ⟨blk₂, t₂, he₂, hk₂⟩ := closes_of_normal (D := C.tests)
-        (args := [encode g u ys, a]) C.normal rfl (he₁.steps hacc) he₁.criterion
+      obtain ⟨blk₂, t₂, he₂, hk₂⟩ := Mode.closes_of_normal (M := M)
+        (args := [encode g u ys, a]) (he₁.steps hacc) he₁.criterion
         hg (by simp [har])
         (by
           intro x hx
@@ -642,31 +622,31 @@ variable (hmod : ModuleCarrier registry.theory S)
 
 variable (registry) in
 /-- **The closure at `add`**, on every run that meets the criterion and derives nothing twice. -/
-def AddCloses : Prop :=
+def AddCloses (M : Mode registry C.tests) : Prop :=
   ∀ {acc : GDetailedTrace Sig} {t : GState Sig} {args : List Sig.GTerm},
-    GSteps registry initialState acc t → normalDeduction C.tests acc → DerivedOnce acc →
+    GSteps registry initialState acc t → M.Inv acc → DerivedOnce acc →
     args.length = Sig.funArity S.add →
     (∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a) →
-    Closes registry C.tests acc t S.add args
+    M.Closes acc t S.add args
 
 include hsyms in
 /-- The closure at `add` from its core. -/
 theorem addCloses_of_core (hcore : ClosureCoreSwapAt registry C.tests (· = S.add)) :
-    AddCloses registry C :=
+    AddCloses registry C (Mode.plain C.normal rfl) :=
   fun hacc hnd honce hlen hargs =>
     closes_of_coreSwapAt C.normal rfl hacc hnd hsyms.1 hlen hargs honce hcore rfl
 
 include hmod hsyms in
 /-- **A signed sum of known normal forms closes**, given the closure at `add`: the sum of the
 rest, then the element or its negation (`negCloses`), then their sum. -/
-theorem sumCloses_of_add (hadd : AddCloses registry C) :
+theorem sumCloses_of_add {M : Mode registry C.tests} (hadd : AddCloses registry C M) :
     ∀ (L : List (Bool × Sig.GTerm)) {acc : GDetailedTrace Sig} {t : GState Sig},
-      GSteps registry initialState acc t → normalDeduction C.tests acc → DerivedOnce acc →
+      GSteps registry initialState acc t → M.Inv acc → DerivedOnce acc →
       (∀ e ∈ L, registry.theory.normTerm e.2 = e.2 ∧ Known t e.2) →
-      SumCloses registry C.tests S acc t L
+      SumClosesM M S acc t L
   | [], acc, t, hacc, hnd, _, _ => by
       obtain ⟨-, -, hzer⟩ := arities S
-      obtain ⟨blk, t', he, hk⟩ := closes_of_normal (D := C.tests) (args := []) C.normal rfl
+      obtain ⟨blk, t', he, hk⟩ := Mode.closes_of_normal (M := M) (args := [])
         hacc hnd hsyms.2.2 (by simp [hzer]) (by simp) (normalApp_of_normal hmod.normTerm_zero)
       refine ⟨blk, t', he, ?_⟩
       rw [hmod.normTerm_zero] at hk
@@ -679,22 +659,22 @@ theorem sumCloses_of_add (hadd : AddCloses registry C) :
       -- the sum of the rest
       obtain ⟨blk₁, t₁, he₁, hk₁⟩ := sumCloses_of_add hadd L hacc hnd honce
         (fun e he => hL e (by simp [he]))
-      obtain ⟨blk₁', t₁', he₁', hle₁, honce₁⟩ := Extends.filter hacc honce he₁
+      obtain ⟨blk₁', t₁', he₁', hle₁, honce₁⟩ := M.filter hacc honce he₁
       have hacc₁ := he₁'.steps hacc
       -- the element, or its negation
       obtain ⟨c', hc'n, hsv, blk₂, t₂, he₂, hk₂, honce₂⟩ : ∃ c',
           registry.theory.normTerm c' = c' ∧ sval S ((s, c) :: L) = sval S ((true, c') :: L) ∧
-          ∃ blk₂ t₂, Extends registry C.tests (acc ++ blk₁') t₁' blk₂ t₂ ∧ Known t₂ c' ∧
+          ∃ blk₂ t₂, M.Ext (acc ++ blk₁') t₁' blk₂ t₂ ∧ Known t₂ c' ∧
             DerivedOnce (acc ++ blk₁' ++ blk₂) := by
         cases s with
         | true =>
-            exact ⟨c, hcn, rfl, [], t₁', Extends.refl he₁'.criterion t₁',
+            exact ⟨c, hcn, rfl, [], t₁', M.refl he₁'.criterion t₁',
               hck.mono he₁'.le.2, by simpa using honce₁⟩
         | false =>
-            obtain ⟨blk, t₂, he, hk⟩ := C.negCloses hmod hsyms hadd (acc ++ blk₁').length
+            obtain ⟨blk, t₂, he, hk⟩ := C.negCloses hmod hsyms M hadd (acc ++ blk₁').length
               (by rw [List.take_length]; exact (known_iff hacc₁).mp (hck.mono he₁'.le.2))
               hacc₁ he₁'.criterion honce₁ hcn (hck.mono he₁'.le.2)
-            obtain ⟨blk', t₂', he', hle, honce'⟩ := Extends.filter hacc₁ honce₁ he
+            obtain ⟨blk', t₂', he', hle, honce'⟩ := M.filter hacc₁ honce₁ he
             refine ⟨_, hidem _, ?_, blk', t₂', he', hk.mono hle.2, honce'⟩
             refine sval_congr fun x => ?_
             simp only [List.map_cons, List.sum_cons]
@@ -738,11 +718,11 @@ induction on the product's weight (`pweight`), over runs that go on.
   and summed (`sumCloses_of_add`).
 * A factor readable at `mult` that is no ring atom is read last (`readLastAt`).
 * A product of ring atoms is their comb (`combClosesAt`). -/
-theorem prodCloses (hadd : AddCloses registry C) :
+theorem prodCloses {M : Mode registry C.tests} (hadd : AddCloses registry C M) :
     ∀ (m : Nat) {acc : GDetailedTrace Sig} {t : GState Sig} (F : List Sig.GTerm),
-      GSteps registry initialState acc t → normalDeduction C.tests acc → DerivedOnce acc →
+      GSteps registry initialState acc t → M.Inv acc → DerivedOnce acc →
       pweight S acc F = m → (∀ f ∈ F, registry.theory.normTerm f = f ∧ Known t f) →
-      ∃ blk t', Extends registry C.tests acc t blk t' ∧ Known t' (pval registry.theory S F) := by
+      ∃ blk t', M.Ext acc t blk t' ∧ Known t' (pval registry.theory S F) := by
   have hsyms : C.normal.inT S.add = true ∧ C.normal.inT S.neg = true ∧
       C.normal.inT S.zero = true :=
     ⟨hring _ (.inl rfl), hring _ (.inr (.inl rfl)), hring _ (.inr (.inr (.inl rfl)))⟩
@@ -758,10 +738,10 @@ theorem prodCloses (hadd : AddCloses registry C) :
   have hFn : ∀ f ∈ F, registry.theory.normTerm f = f := fun f hf => (hF f hf).1
   -- products of smaller weight close one after the other
   have ihw : ∀ (G : List (List Sig.GTerm)) {blk₀ : GDetailedTrace Sig} {t₀ : GState Sig},
-      Extends registry C.tests acc t blk₀ t₀ → DerivedOnce (acc ++ blk₀) →
+      M.Ext acc t blk₀ t₀ → DerivedOnce (acc ++ blk₀) →
       (∀ F' ∈ G, pweight S acc F' < m ∧
         ∀ f ∈ F', registry.theory.normTerm f = f ∧ Known t f) →
-      ∃ blk t', Extends registry C.tests acc t blk t' ∧ t₀.Le t' ∧ DerivedOnce (acc ++ blk) ∧
+      ∃ blk t', M.Ext acc t blk t' ∧ t₀.Le t' ∧ DerivedOnce (acc ++ blk) ∧
         ∀ F' ∈ G, Known t' (pval registry.theory S F') := by
     intro G
     induction G with
@@ -775,7 +755,7 @@ theorem prodCloses (hadd : AddCloses registry C) :
         obtain ⟨blk₁, t₁, he₁, hk₁⟩ := ih _ hw F' hacc₀ he₀.criterion honce₀
           (pweight_run_append blk₀ fun f hf => (known_iff hacc).mp (hF' f hf).2)
           (fun f hf => ⟨(hF' f hf).1, (hF' f hf).2.mono he₀.le.2⟩)
-        obtain ⟨blk₁', t₁', he₁', hle₁, honce₁⟩ := Extends.filter hacc₀ honce₀ he₁
+        obtain ⟨blk₁', t₁', he₁', hle₁, honce₁⟩ := M.filter hacc₀ honce₀ he₁
         obtain ⟨blk, t', he, hle, honce', hk⟩ := ihG (he₀.trans he₁')
           (by simpa [List.append_assoc] using honce₁) (fun F'' h => hG F'' (by simp [h]))
         refine ⟨blk, t', he, he₁'.le.trans hle, honce', fun F'' hF'' => ?_⟩
@@ -794,13 +774,13 @@ theorem prodCloses (hadd : AddCloses registry C) :
     have hprodF : (F.map (den S.toRing)).prod =
         den S.toRing c * ((F.erase c).map (den S.toRing)).prod := by
       rw [(hperm.map _).prod_eq, List.map_cons, List.prod_cons]
-    rcases mparts C hring hacc hnd hck with h | h | ⟨g, args, hgR, hlen, hc, hargs⟩
+    rcases mparts C hring hacc (M.deduction hnd) hck with h | h | ⟨g, args, hgR, hlen, hc, hargs⟩
     · exact absurd h hat
     · exact absurd h hrd
     have hargsn : ∀ a ∈ args, registry.theory.normTerm a = a := fun a ha => (hargs a ha).1
     -- a product: its arguments replace it
     have hprod : (args.map (den S.toRing)).prod = den S.toRing c → args.length ≤ 2 →
-        ∃ blk t', Extends registry C.tests acc t blk t' ∧
+        ∃ blk t', M.Ext acc t blk t' ∧
           Known t' (pval registry.theory S F) := by
       intro hd hl
       obtain ⟨blk, t', he, hk⟩ := ih (pweight S acc (args ++ F.erase c))
@@ -823,11 +803,11 @@ theorem prodCloses (hadd : AddCloses registry C) :
     -- a sum: one product per summand, then their sum
     have hsum : ∀ Q : List (Bool × Sig.GTerm), (∀ q ∈ Q, q.2 ∈ args) →
         (Q.map (RingCarrier.sden S)).sum = den S.toRing c →
-        ∃ blk t', Extends registry C.tests acc t blk t' ∧
+        ∃ blk t', M.Ext acc t blk t' ∧
           Known t' (pval registry.theory S F) := by
       intro Q hQ hd
       obtain ⟨blk, t', he, -, honce', hk⟩ := ihw (Q.map fun q => q.2 :: F.erase c)
-        (Extends.refl hnd t) (by simpa using honce)
+        (M.refl hnd t) (by simpa using honce)
         (by
           intro F' hF'
           obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hF'
@@ -905,10 +885,10 @@ theorem prodCloses (hadd : AddCloses registry C) :
       rw [← hm, pweight_erase acc hcF, fweight_of_not hat]
     have h3 := three_pow_pos (kidx acc c)
     obtain ⟨blk₁, t₁, he₁, hk₁⟩ := ih _ (by omega) (F.erase c) hacc hnd honce rfl hrest
-    obtain ⟨blk₁', t₁', he₁', hle₁, honce₁⟩ := Extends.filter hacc honce he₁
+    obtain ⟨blk₁', t₁', he₁', hle₁, honce₁⟩ := M.filter hacc honce he₁
     obtain ⟨blk₂, t₂, he₂, hk₂⟩ := C.readLastAt hmult hmar (he₁'.steps hacc) he₁'.criterion
       honce₁ hcn (pval_normal _ S _) (onLayer_of_not_ringAtom hring hat) (List.mem_append_left _ hst) hKD
-      hng (hck.mono he₁'.le.2) (hk₁.mono hle₁.2)
+      (fun _ => hng 0) (hck.mono he₁'.le.2) (hk₁.mono hle₁.2)
     refine ⟨blk₁' ++ blk₂, t₂, he₁'.trans he₂, ?_⟩
     rw [hmod.pval_eq_of_den hFn (hidem _)]
     · exact hk₂
@@ -918,7 +898,7 @@ theorem prodCloses (hadd : AddCloses registry C) :
   push Not at hB
   by_cases hF0 : F = []
   · subst hF0
-    obtain ⟨blk, t', he, hk⟩ := closes_of_normal (D := C.tests) (args := []) C.normal rfl
+    obtain ⟨blk, t', he, hk⟩ := Mode.closes_of_normal (M := M) (args := [])
       hacc hnd hone (by simp [honear]) (by simp) (normalApp_of_normal hmod.normTerm_one)
     exact ⟨blk, t', he, by rwa [pval_def]⟩
   obtain ⟨hp, hn⟩ := hmod.pval_atoms fun f hf => ⟨hFn f hf, hB f hf⟩
@@ -932,12 +912,12 @@ theorem prodCloses (hadd : AddCloses registry C) :
 
 include hmod hring in
 /-- **The closure at `mult`**, given the closure at `add`. -/
-theorem multCloses (hadd : AddCloses registry C) {acc : GDetailedTrace Sig} {t : GState Sig}
+theorem multCloses {M : Mode registry C.tests} (hadd : AddCloses registry C M) {acc : GDetailedTrace Sig} {t : GState Sig}
     {args : List Sig.GTerm} (hacc : GSteps registry initialState acc t)
-    (hnd : normalDeduction C.tests acc) (honce : DerivedOnce acc)
+    (hnd : M.Inv acc) (honce : DerivedOnce acc)
     (hlen : args.length = Sig.funArity S.mult)
     (hargs : ∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a) :
-    Closes registry C.tests acc t S.mult args := by
+    M.Closes acc t S.mult args := by
   obtain ⟨hmar, -⟩ := arities_mult S
   obtain ⟨a, b, rfl⟩ := List.length_eq_two.mp (hlen.trans hmar)
   have ha := (hargs a (by simp)).1
@@ -953,7 +933,7 @@ theorem multCloses (hadd : AddCloses registry C) {acc : GDetailedTrace Sig} {t :
 
 include hmod hring in
 /-- **The core at `mult`**, given the closure at `add`. -/
-theorem closureCoreSwapAt_mult (hadd : AddCloses registry C) :
+theorem closureCoreSwapAt_mult (hadd : AddCloses registry C (Mode.plain C.normal rfl)) :
     ClosureCoreSwapAt registry C.tests (· = S.mult) := by
   intro acc g args hg
   subst hg
@@ -1016,7 +996,8 @@ theorem addCore_of_base
       args.length = Sig.funArity S.add ∧
       ∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a)
     (fun _ hacc ⟨hnd, honce, hlen, hargs⟩ =>
-      C.addCloses hmod.toModule hsyms hbase hacc hnd honce hlen hargs)
+      C.addCloses hmod.toModule hsyms (M := Mode.plain C.normal rfl)
+        (addBaseM_plain C.normal rfl hbase) hacc hnd honce hlen hargs)
   exact ⟨blk, fun hacc hnd honce _ hlen hargs _ _ _ _ => hb _ hacc ⟨hnd, honce, hlen, hargs⟩⟩
 
 end DeductionRequirements
