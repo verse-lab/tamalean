@@ -62,6 +62,69 @@ example (h₁ : ClosureCore registry requirements.tests)
     (hb : φ.bridgeableB = true) :=
   requirements.holds_iff_cores h₁ h₂ constructionLaws hb
 
+/-- The same, with Gap 1's core without its swapped case. -/
+example (h₁ : ClosureCoreSwap registry requirements.tests)
+    (h₂ : OrderCore registry requirements.tests [head]) {φ : TraceFormula protocolSig}
+    (hb : φ.bridgeableB = true) :=
+  requirements.holds_iff_cores_swap h₁ h₂ constructionLaws hb
+
+/--
+info: 'Tamalean.Metatheory.Theories.DHModule.closureCore_of_swap' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms closureCore_of_swap
+
+/-- **The case study's carrier computes the module's additive group.** -/
+theorem moduleCarrier : ModuleCarrier registry.theory theorySymbols :=
+  ⟨Tamalean.Examples.DHModule.Dh.rtheory, rfl,
+    (rtheory_overModule theorySymbols).withDestructors _ _ _⟩
+
+/-- The same, with Gap 1's core at the symbols other than `neg` and `zero`. -/
+example (h₁ : ClosureCoreSwapAt registry requirements.tests
+      fun g => g ≠ theorySymbols.neg ∧ g ≠ theorySymbols.zero)
+    (h₂ : OrderCore registry requirements.tests [head]) {φ : TraceFormula protocolSig}
+    (hb : φ.bridgeableB = true) :=
+  requirements.holds_iff_cores_at moduleCarrier (by decide +kernel) [head] h₁ h₂
+    constructionLaws hb
+
+/--
+info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.closureCoreSwap_of_at' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms DeductionRequirements.closureCoreSwap_of_at
+
+/-- The same, with the closure at `add`, `neg` and `zero` proved. -/
+example (h₁ : ClosureCoreSwapAt registry requirements.tests
+      fun g => g ≠ theorySymbols.add ∧ g ≠ theorySymbols.neg ∧ g ≠ theorySymbols.zero)
+    (h₂ : OrderCore registry requirements.tests [head]) {φ : TraceFormula protocolSig}
+    (hb : φ.bridgeableB = true) :=
+  requirements.holds_iff_cores_add moduleCarrier (by decide +kernel) [head] h₁ h₂
+    constructionLaws hb
+
+/--
+info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.closureCoreSwap_of_others' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms DeductionRequirements.closureCoreSwap_of_others
+
+/-- The same, with Gap 2's core narrowed to conclusions with a fresh name (`OrderCoreRest`). -/
+example (h₁ : ClosureCoreSwapAt registry requirements.tests
+      fun g => g ≠ theorySymbols.add ∧ g ≠ theorySymbols.neg ∧ g ≠ theorySymbols.zero)
+    (h₂ : OrderCoreRest registry requirements.tests [head]) {φ : TraceFormula protocolSig}
+    (hb : φ.bridgeableB = true) :=
+  requirements.holds_iff_rest moduleCarrier (by decide +kernel) [head] h₁ h₂
+    constructionLaws hb
+
+/--
+info: 'Tamalean.Metatheory.Theories.DHModule.orderCore_of_rest' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms orderCore_of_rest
+
 /-! Normal constructions are Tamarin's (N1): the application is its own normal form up to the
 arrangement of an AC symbol's arguments.  `(x + y) * (x - y)` normalizes to `x*x - y*y`, so it is
 no normal construction, and a sum known only by construction is one its last construction at
