@@ -1,16 +1,16 @@
 module
 
-public import Tamalean.Test.Theories.PerSymbolNonCancelling
-public import Tamalean.Test.Theories.PerSymbolUnion
-public import Tamalean.Metatheory.Theories.PerSymbol.Cancel
+public import Tamalean.Test.Theories.SymbolNormalizerNonCancelling
+public import Tamalean.Test.Theories.SymbolNormalizerUnion
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Cancel
 public import Tamalean.Metatheory.Theories.Xor.Slice
 
 /-!
 # A table that cancels, alone and next to a sum
 
 `XorT`: xor written as a table, a cancelling entry `xx ↦ .ac zz (some .cancel)` and a kept unit.
-`SumXor`: the sum and tag of `MSum` (`PerSymbolNonCancelling.lean`) next to it, as one table, the
-union of the two (`PerSymbolUnion.union`).  Both supply their theory to a model with
+`SumXor`: the sum and tag of `MSum` (`SymbolNormalizerNonCancelling.lean`) next to it, as one table,
+the union of the two (`SymbolNormalizerUnion.union`).  Both supply their theory to a model with
 `with_theories`; the models are in `Test/Redundancy/Cancellation.lean`.  Each table's entries keep
 every closed property (`keepsB`), so the models' carriers have the construction laws; in the
 union, the sum's laws hold for its symbols (`sum_layer`, `sum_offLayer`) and xor's layer-atom law
@@ -24,8 +24,8 @@ open Tamalean.Spec Tamalean.Engine Tamalean.Metatheory
 namespace Tamalean.Test.Theories.SumXor
 
 open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization Tamalean.Metatheory.Theories
-  Tamalean.Metatheory.Theories.PerSymbol
-open Tamalean.Test.Theories.PerSymbolNonCancelling (MSum.Symbols MSum.perSymbol MSum.laws
+  Tamalean.Metatheory.Theories.SymbolNormalizer
+open Tamalean.Test.Theories.SymbolNormalizerNonCancelling (MSum.Symbols MSum.perSymbol MSum.laws
   MSum.nonCancellingB_perSymbol)
 open Tamalean.Engine.Theories.Xor (xorEqs xorRules xorSymbols)
 
@@ -49,16 +49,16 @@ instance theory : EquationalTheory Symbols where
     EquationalTheory.equations (⟨S.xx, S.zz, S.arities⟩ : Spec.Theories.Xor.Symbols _)
 
 /-- **The normalizer, per symbol.** -/
-def perSymbol (S : Symbols TSig) : PerSymbol TSig where
+def perSymbol (S : Symbols TSig) : SymbolNormalizer TSig where
   entries := [(S.xx, .ac S.zz (some .cancel)), (S.zz, .kept)]
   nodup := S.distinct
 
 theorem laws (S : Symbols TSig) :
-    Laws (perSymbol S) (EquationalTheory.equations S) (xorRules S.xx S.zz) := by
-  per_symbol_laws [perSymbol, Spec.Theories.Xor.eqsWithoutAC, xorEqs, xorRules]
+    LawfulSymbolNormalizer (perSymbol S) (EquationalTheory.equations S) (xorRules S.xx S.zz) := by
+  symbol_normalizer_laws [perSymbol, Spec.Theories.Xor.eqsWithoutAC, xorEqs, xorRules]
 
 instance normalized : NormalizedEquationalTheory Symbols :=
-  NormalizedEquationalTheory.ofPerSymbol perSymbol (fun S => xorRules S.xx S.zz) laws
+  NormalizedEquationalTheory.ofSymbolNormalizer laws
 
 end XorT
 
@@ -110,15 +110,15 @@ theorem nodup :
   S.distinct
 
 /-- **The normalizer**: the union of the two tables. -/
-def perSymbol : PerSymbol TSig :=
-  PerSymbolUnion.union (MSum.perSymbol S.sum) (XorT.perSymbol S.xor) (nodup S)
+def perSymbol : SymbolNormalizer TSig :=
+  SymbolNormalizerUnion.union (MSum.perSymbol S.sum) (XorT.perSymbol S.xor) (nodup S)
 
-theorem laws : Laws (perSymbol S) (EquationalTheory.equations S) (perSymbol S).equations := by
-  per_symbol_laws [perSymbol, PerSymbolUnion.union, MSum.perSymbol, XorT.perSymbol, Symbols.sum,
-    Symbols.xor, Spec.Theories.Xor.eqsWithoutAC, xorEqs, xorRules]
+theorem laws : LawfulSymbolNormalizer (perSymbol S) (EquationalTheory.equations S) := by
+  symbol_normalizer_laws [perSymbol, SymbolNormalizerUnion.union, MSum.perSymbol, XorT.perSymbol,
+    Symbols.sum, Symbols.xor, Spec.Theories.Xor.eqsWithoutAC, xorEqs, xorRules]
 
 instance normalized : NormalizedEquationalTheory Symbols :=
-  NormalizedEquationalTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws
+  NormalizedEquationalTheory.ofSymbolNormalizer laws
 
 /-! ## Each table's laws in the union -/
 
@@ -135,16 +135,16 @@ theorem inSum_iff {f : TSig.FunSym} :
 theorem top_eq : (perSymbol S).top =
     joinTop (rtheory (MSum.perSymbol S.sum) _ _ (MSum.laws S.sum))
       (rtheory (XorT.perSymbol S.xor) _ _ (XorT.laws S.xor)) :=
-  PerSymbolUnion.top_union (MSum.laws S.sum) (XorT.laws S.xor) (nodup S)
+  SymbolNormalizerUnion.top_union (MSum.laws S.sum) (XorT.laws S.xor) (nodup S)
     (by simp [MSum.perSymbol, Recognized]) (by simp [XorT.perSymbol, Recognized])
 
 theorem disjoint : (rtheory (MSum.perSymbol S.sum) _ _ (MSum.laws S.sum)).Disjoint
     (rtheory (XorT.perSymbol S.xor) _ _ (XorT.laws S.xor)) :=
-  PerSymbolUnion.disjoint (MSum.laws S.sum) (XorT.laws S.xor) (nodup S)
+  SymbolNormalizerUnion.disjoint (MSum.laws S.sum) (XorT.laws S.xor) (nodup S)
 
 theorem union_of_sum {f : TSig.FunSym} (hf : inSum S f = true) :
     (perSymbol S).isOpaque f = false := by
-  obtain ⟨k, hk⟩ := PerSymbolUnion.mem_of_not_isOpaque ((inSum_iff S).mp hf)
+  obtain ⟨k, hk⟩ := SymbolNormalizerUnion.mem_of_not_isOpaque ((inSum_iff S).mp hf)
   exact isOpaque_of_mem (P := perSymbol S) (List.mem_append_left _ hk)
 
 theorem top_sum {f : TSig.FunSym} (hf : inSum S f = true) (args : List (GTerm TSig)) :
@@ -163,11 +163,11 @@ theorem xor_iff {f : Sig.FunSym} :
     xorSymbols S.xx S.zz f = true ↔ (XorT.perSymbol S.xor).isOpaque f = false := by
   by_cases hx : f = S.xx
   · subst hx
-    simp [xorSymbols, PerSymbol.isOpaque, XorT.perSymbol, Symbols.xor]
+    simp [xorSymbols, SymbolNormalizer.isOpaque, XorT.perSymbol, Symbols.xor]
   · by_cases hz : f = S.zz
     · subst hz
-      simp [xorSymbols, PerSymbol.isOpaque, XorT.perSymbol, Symbols.xor]
-    · simp [xorSymbols, hx, hz, Ne.symm hx, Ne.symm hz, PerSymbol.isOpaque, XorT.perSymbol,
+      simp [xorSymbols, SymbolNormalizer.isOpaque, XorT.perSymbol, Symbols.xor]
+    · simp [xorSymbols, hx, hz, Ne.symm hx, Ne.symm hz, SymbolNormalizer.isOpaque, XorT.perSymbol,
         Symbols.xor]
 
 omit [Destructors Sig.toGTermSignature] in
@@ -205,7 +205,7 @@ theorem xor_layer :
           | false => rw [(xor_iff S).mpr h'] at h; cases h
         simp [layer, this]
   refine RTheory.withDestructors_layerAtomsLaw_of _ D _ hd (fun f hf => ?_) fun f hf args u hu => ?_
-  · obtain ⟨k, hk⟩ := PerSymbolUnion.mem_of_not_isOpaque ((xor_iff S).mp hf)
+  · obtain ⟨k, hk⟩ := SymbolNormalizerUnion.mem_of_not_isOpaque ((xor_iff S).mp hf)
     exact isOpaque_of_mem (P := perSymbol S) (List.mem_append_right _ hk)
   · change u ∈ layerAtoms _ ((perSymbol S).top f args) at hu
     rw [top_xor S hf, hlay] at hu

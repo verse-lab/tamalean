@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Metatheory.Theories.DHGroup.Signed
-public import Tamalean.Metatheory.Theories.PerSymbol.Group
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Group
 import Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
 public import Tamalean.Metatheory.Theory.VariantsSound
 public import Tamalean.Engine.Theory.RTheory
@@ -16,12 +16,12 @@ open Tamalean.Spec
 /-!
 # The DH group, against the specification
 
-The facts about the DH group's normalizer `top` that its table (`DHGroup/PerSymbol.lean`) does not
-prove generically: those of exponentiation, and the search's tables.
+The facts about the DH group's normalizer `top` that its table (`DHGroup/SymbolNormalizer.lean`)
+does not prove generically: those of exponentiation, and the search's tables.
 
 * **Canonical forms** (`Canon`: every node a fixed point of `top`, the generic
   `Normalization.Canon`).  The group layer's are the table's group kind's
-  (`PerSymbol.canon_gmul`, `PerSymbol.canon_ext_coef`, …).  A canonical `exp` node is
+  (`SymbolNormalizer.canon_gmul`, `SymbolNormalizer.canon_ext_coef`, …).  A canonical `exp` node is
   `exp(b, e)` with `b` canonical, not an `exp` node, not `DH-neutral`, and `e` canonical, not
   `one` (`canon_exp`); the exponent layer maps canonical arguments to canonical terms
   (`canon_expTop`).
@@ -143,28 +143,28 @@ theorem canon_one : Canon S (.func S.one []) := (canon_func S _ _).mpr ⟨by sim
 
 theorem canon_neutral : Canon S (.func S.neutral []) := (canon_func S _ _).mpr ⟨by simp, rfl⟩
 
-/-! The group layer's canonical terms are the group kind's (`PerSymbol/Group.lean`). -/
+/-! The group layer's canonical terms are the group kind's (`SymbolNormalizer/Group.lean`). -/
 
 /-- **Canonical extensionality**: two canonical terms with the same integer coefficient for
 every atom are equal. -/
 theorem canon_ext_coef {s t : GTerm TSig} (hs : Canon S s) (ht : Canon S t)
     (h : ∀ x, coef S.mult S.inv S.one x s = coef S.mult S.inv S.one x t) : s = t :=
-  PerSymbol.canon_ext_coef (top_mult S) (top_inv S) hs ht h
+  SymbolNormalizer.canon_ext_coef (top_mult S) (top_inv S) hs ht h
 
 theorem canon_gmul {a b : GTerm TSig} (ha : Canon S a) (hb : Canon S b) :
     Canon S (gmul S.mult S.inv S.one a b) :=
-  PerSymbol.canon_gmul (top_mult S) (top_inv S) (top_nil S S.one) ha hb
+  SymbolNormalizer.canon_gmul (top_mult S) (top_inv S) (top_nil S S.one) ha hb
 
 theorem canon_ginv {a : GTerm TSig} (ha : Canon S a) : Canon S (ginv S.mult S.inv S.one a) :=
-  PerSymbol.canon_ginv (top_mult S) (top_inv S) (top_nil S S.one) ha
+  SymbolNormalizer.canon_ginv (top_mult S) (top_inv S) (top_nil S S.one) ha
 
 theorem gmul_one_left_of_canon {a : GTerm TSig} (ha : Canon S a) :
     gmul S.mult S.inv S.one (.func S.one []) a = a :=
-  PerSymbol.gmul_one_left_of_canon (top_mult S) (top_inv S) ha
+  SymbolNormalizer.gmul_one_left_of_canon (top_mult S) (top_inv S) ha
 
 theorem gmul_one_right_of_canon {a : GTerm TSig} (ha : Canon S a) :
     gmul S.mult S.inv S.one a (.func S.one []) = a :=
-  PerSymbol.gmul_one_right_of_canon (top_mult S) (top_inv S) ha
+  SymbolNormalizer.gmul_one_right_of_canon (top_mult S) (top_inv S) ha
 
 private theorem sizeOf_lt_of_mem {f : TSig.FunSym} {args : List (GTerm TSig)} {a : GTerm TSig}
     (h : a ∈ args) : sizeOf a < sizeOf (GTerm.func f args) := by
@@ -325,9 +325,9 @@ private theorem eq_rule {lhs rhs : GTermPattern TSig} (h : (lhs, rhs) ∈ eqsWit
 /-- The DH group theory contains AC for `mult`, the unit law, and the four group laws
 the group layer uses (rules 8, 4, 13, 5). -/
 theorem hasGroup : HasGroup (EquationalTheory.equations S) S.mult S.inv S.one :=
-  PerSymbol.hasGroup_of_mem (List.subset_append_left _ _) fun _ he =>
+  SymbolNormalizer.hasGroup_of_mem (List.subset_append_left _ _) fun _ he =>
     List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
-      (List.mem_cons_of_mem _ (PerSymbol.groupEquations_sub_lankford he))))
+      (List.mem_cons_of_mem _ (SymbolNormalizer.groupEquations_sub_lankford he))))
 
 theorem eq_exp_one (x : GTerm TSig) :
     EquationalEq (EquationalTheory.equations S) (.func S.exp [x, .func S.one []]) x := by

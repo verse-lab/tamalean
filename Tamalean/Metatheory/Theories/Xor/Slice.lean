@@ -10,7 +10,7 @@ xor's evidence in local form (`Local`, `PatternLocal`) is a slice (`slice`): its
 symbols, its local closures, its tests on patterns, and its order closure, which deconstructs at
 `⊕`.  It composes with any other theory's slice (`Slice.union`).  What it reads of a registry is
 xor's carrier facts at its two symbols, which a model over a table with a cancelling entry has
-(`PerSymbol.cancelCarrier_withDestructors`), and checks the kernel decides
+(`SymbolNormalizer.cancelCarrier_withDestructors`), and checks the kernel decides
 (`PatternLocal.ofCheck`).
 -/
 

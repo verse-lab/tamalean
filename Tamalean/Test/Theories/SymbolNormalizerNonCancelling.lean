@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Metatheory.Theories.PerSymbol
-public import Tamalean.Metatheory.Theories.PerSymbol.NonCancelling
+public import Tamalean.Metatheory.Theories.SymbolNormalizer
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.NonCancelling
 
 /-!
 # A theory described per symbol that cancels at most to an argument
@@ -15,12 +15,12 @@ criteria (`Test/Frontend/NonCancellingCriteria.lean`).
 
 open Tamalean.Spec Tamalean.Engine Tamalean.Metatheory
 
-namespace Tamalean.Test.Theories.PerSymbolNonCancelling
+namespace Tamalean.Test.Theories.SymbolNormalizerNonCancelling
 
 namespace MSum
 
 open Tamalean.Engine.Normalization Tamalean.Metatheory.Normalization
-  Tamalean.Metatheory.Theories Tamalean.Metatheory.Theories.PerSymbol
+  Tamalean.Metatheory.Theories Tamalean.Metatheory.Theories.SymbolNormalizer
 
 variable {TSig : GTermSignature}
 
@@ -38,14 +38,14 @@ instance theory : EquationalTheory Symbols where
   equations S := Theories.AC.equations S.msum
 
 /-- **The normalizer, per symbol.** -/
-def perSymbol (S : Symbols TSig) : PerSymbol TSig where
+def perSymbol (S : Symbols TSig) : SymbolNormalizer TSig where
   entries := [(S.msum, .acOnly), (S.tag, .kept)]
   nodup := S.distinct
 
 variable (S : Symbols TSig)
 
-theorem laws : Laws (perSymbol S) (EquationalTheory.equations S) (perSymbol S).equations := by
-  per_symbol_laws [perSymbol]
+theorem laws : LawfulSymbolNormalizer (perSymbol S) (EquationalTheory.equations S) := by
+  symbol_normalizer_laws [perSymbol]
 
 /-- **The table cancels at most to an argument**, by the kernel's check of its entries. -/
 theorem nonCancellingB_perSymbol : nonCancellingB (perSymbol S) = true := by
@@ -55,10 +55,10 @@ theorem nonCancellingB_perSymbol : nonCancellingB (perSymbol S) = true := by
 
 /-- The theory with its normalizer described per symbol. -/
 instance normalized : NormalizedEquationalTheory Symbols :=
-  NormalizedEquationalTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws
+  NormalizedEquationalTheory.ofSymbolNormalizer laws
 
 instance : NonCancellingTheory Symbols :=
-  NonCancellingTheory.ofCheck perSymbol (perSymbol · |>.equations) laws nonCancellingB_perSymbol
+  NonCancellingTheory.ofCheck laws nonCancellingB_perSymbol
 
 end MSum
 
@@ -86,4 +86,4 @@ example (in₁ in₂ : Sig.FunSym → Bool) (hok₁ : NormalConstruction.okB reg
 
 end Union
 
-end Tamalean.Test.Theories.PerSymbolNonCancelling
+end Tamalean.Test.Theories.SymbolNormalizerNonCancelling

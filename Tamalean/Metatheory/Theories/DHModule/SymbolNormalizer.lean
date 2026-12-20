@@ -2,7 +2,7 @@ module
 
 public import Tamalean.Metatheory.Theories.DHModule.NormalizeSpec
 public import Tamalean.Metatheory.Theories.DHModule.Atoms
-public import Tamalean.Metatheory.Theories.PerSymbol
+public import Tamalean.Metatheory.Theories.SymbolNormalizer
 -- Privately: it brings Mathlib's `MvPolynomial` notation (see `NormalizeSpec`).
 import Tamalean.Metatheory.Theories.DHModule.Polynomial
 
@@ -23,8 +23,8 @@ inserts the factors of one argument into those of the other, and the table inser
 into none; both are sorted lists of factors over distinct bases with the same sums of exponents,
 so they are equal (`gmultTop_eq`, by the merge's laws on the engine's normal forms,
 `linearLaws`).  Hence both have the same normal forms (`canon_iff`) and normalize alike
-(`norm_eq`).  The table's laws (`laws`) are its primitives' (`per_symbol_laws`), with the ring's
-symbols distinct and their arities.
+(`norm_eq`).  The table's laws (`laws`) are its primitives' (`symbol_normalizer_laws`), with the
+ring's symbols distinct and their arities.
 -/
 
 @[expose] public section
@@ -35,7 +35,7 @@ namespace Tamalean.Metatheory.Theories.DHModule
 
 open Tamalean.Spec.Theories.DHModule Tamalean.Engine.Theories Tamalean.Engine.Theories.DHModule
 open Tamalean.Engine.Normalization Tamalean.Metatheory.Normalization
-  Tamalean.Metatheory.Theories.PerSymbol
+  Tamalean.Metatheory.Theories.SymbolNormalizer
 open Tamalean.Engine.Sorted Tamalean.Metatheory.Sorted
 open Tamalean.Engine.Theories.Xor (xflat encode)
 open Tamalean.Engine.Theories.DHGroup (gmul ginv)
@@ -87,7 +87,7 @@ variable (S : Symbols TSig)
 abbrev exps : Exponents TSig := .ring S.add S.neg S.zero S.mult S.one
 
 /-- **The module, described per symbol.** -/
-def perSymbol : PerSymbol TSig where
+def perSymbol : SymbolNormalizer TSig where
   entries := [(S.add, .group S.neg S.zero none), (S.neg, .inverse S.add S.zero),
     (S.zero, .kept), (S.mult, .ring S.add S.neg S.zero S.one), (S.one, .kept),
     (S.exp, .root (.action (exps S) S.neutral (some S.gmult))), (S.neutral, .kept),
@@ -127,7 +127,7 @@ private theorem beq_eq (a b : TSig.FunSym) : (a == b) = decide (a = b) := by
 
 theorem isOpaque_eq : opaqueGate S = (perSymbol S).isOpaque := by
   funext f
-  simp only [PerSymbol.isOpaque, perSymbol, opaqueGate, List.any_cons, List.any_nil,
+  simp only [SymbolNormalizer.isOpaque, perSymbol, opaqueGate, List.any_cons, List.any_nil,
     Bool.or_false, beq_eq, Bool.not_or]
   simp only [eq_comm (a := f), Bool.and_assoc]
 
@@ -193,7 +193,7 @@ theorem top_eq_off (f : TSig.FunSym) (args : List (GTerm TSig))
   by_cases hM : f = S.mult
   · subst hM
     match args with
-    | [a, b] => rw [top_mult, PerSymbol.top_ring (lookup_mult S)]; rfl
+    | [a, b] => rw [top_mult, SymbolNormalizer.top_ring (lookup_mult S)]; rfl
     | [] => rw [top_ring_of_length (lookup_mult S) (by simp)]; rfl
     | [a] =>
         rw [top_ring_of_length (lookup_mult S) (by simp),
@@ -407,8 +407,9 @@ theorem norm_eq (t : GTerm TSig) : norm (top S) t = norm (perSymbol S).top t :=
 /-! ## The facts per symbol -/
 
 /-- **The module's facts per symbol**, from its table. -/
-theorem laws : Laws (perSymbol S) (EquationalTheory.equations S) (eqsWithoutAC S) := by
-  per_symbol_laws [perSymbol, eqsWithoutAC, DHRing.eqsWithoutAC, DHRing.expRules, modRules,
+theorem laws :
+    LawfulSymbolNormalizer (perSymbol S) (EquationalTheory.equations S) (eqsWithoutAC S) := by
+  symbol_normalizer_laws [perSymbol, eqsWithoutAC, DHRing.eqsWithoutAC, DHRing.expRules, modRules,
     ExpRing.eqsWithoutAC, Symbols.toDHRing, DHRing.Symbols.toRing]
     using S.toRing.distinct, S.toRing.arities
 

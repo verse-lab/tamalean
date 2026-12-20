@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Metatheory.Theories.PerSymbol.GroupMerge
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.GroupMerge
 public import Tamalean.Engine.Theory.Variants
 public import Tamalean.Engine.Theory.FreshSubst
 
@@ -8,9 +8,9 @@ public import Tamalean.Engine.Theory.FreshSubst
 # What a theory described per symbol proves
 
 A theory supplies its equations `E` (the specification's `EquationalTheory`, unchanged), a
-normalizer described per symbol (`PerSymbol`, a map from a symbol to how it is treated, read by
-`PerSymbol.lookup`: the order of its entries does not matter, `lookup_eq_of_perm`), its equations
-besides AC (`rules`), and these facts (`PerSymbol.Laws`), each with its meaning:
+normalizer described per symbol (`SymbolNormalizer`, a map from a symbol to how it is treated, read
+by `SymbolNormalizer.lookup`: the order of its entries does not matter, `lookup_eq_of_perm`), its
+equations besides AC (`rules`), and these facts (`LawfulSymbolNormalizer`), each with its meaning:
 
 * the equations are, in any order, AC for the AC symbols and the rules, which mention no fresh name
   and, like AC, only the theory's symbols (`equations`, `rules_freshFree`, `inTheory`);
@@ -24,22 +24,23 @@ besides AC (`rules`), and these facts (`PerSymbol.Laws`), each with its meaning:
   normal form on normal arguments, and brings in no layer atom that is not one of an argument's;
 * both sides of each rule have one normal form, on normal values (`rules_agree`).
 
-Everything else an `RTheory` and `NormalizedEquationalTheory` ask is derived (`PerSymbol.rtheory`,
-`NormalizedEquationalTheory.ofPerSymbol`).  For a table of the builder's primitives, so are these
-facts (`Laws.ofShapes`, in `Shapes.lean`).  This module also has the facts about `PerSymbol.top` a
-theory's proofs read: how it treats each symbol, by the symbol's entry.
+Everything else an `RTheory` and `NormalizedEquationalTheory` ask is derived
+(`SymbolNormalizer.rtheory`, `NormalizedEquationalTheory.ofSymbolNormalizer`).  For a table of the
+builder's primitives, so are these facts (`LawfulSymbolNormalizer.ofShapes`, in `Shapes.lean`).
+This module also has the facts about `SymbolNormalizer.top` a theory's proofs read: how it treats
+each symbol, by the symbol's entry.
 -/
 
 @[expose] public section
 
 open Tamalean.Spec Tamalean.Engine Tamalean.Metatheory
 
-namespace Tamalean.Metatheory.Theories.PerSymbol
+namespace Tamalean.Metatheory.Theories.SymbolNormalizer
 
 open Tamalean.Engine.Normalization Tamalean.Metatheory.Normalization
 open Tamalean.Engine.Theories.DHMonoid (mulN)
 
-variable {TSig : GTermSignature} (P : PerSymbol TSig) (E : Equations TSig)
+variable {TSig : GTermSignature} (P : SymbolNormalizer TSig) (E : Equations TSig)
 
 /-- The layer of the theory: its symbols. -/
 abbrev layer (f : TSig.FunSym) : Bool := !P.isOpaque f
@@ -93,9 +94,18 @@ def SymbolLaws (f : TSig.FunSym) : SymbolNorm TSig → Prop
         ∀ e ∈ SymbolNorm.ringEquations f a o, e ∈ E
   | .root r => RootLaws P E f (r.rewrite f)
 
-/-- **What a theory described per symbol proves**: `P` normalizes for the equations `E`, AC for
-its AC symbols and `rules`. -/
-structure Laws (rules : Equations TSig) : Prop where
+end Tamalean.Metatheory.Theories.SymbolNormalizer
+
+namespace Tamalean.Metatheory.Theories
+
+open Tamalean.Engine.Normalization Tamalean.Metatheory.Normalization SymbolNormalizer
+
+variable {TSig : GTermSignature}
+
+/-- **A lawful normalizer described per symbol**: `P` normalizes for the equations `E`, AC for
+its AC symbols and `rules`, by default the equations the table stands for. -/
+structure LawfulSymbolNormalizer (P : SymbolNormalizer TSig) (E : Equations TSig)
+    (rules : Equations TSig := P.equations) : Prop where
   /-- the equations are, in any order, AC for the AC symbols and the rules -/
   equations : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ rules
   /-- no rule mentions a fresh name -/
@@ -108,13 +118,20 @@ structure Laws (rules : Equations TSig) : Prop where
   rules_agree : ∀ e ∈ rules, ∀ σ : TermValuation TSig, (∀ x, Canon P.top (σ x)) →
     norm P.top (e.1.eval σ) = norm P.top (e.2.eval σ)
 
-/-! ## How `PerSymbol.top` treats a symbol -/
+end Tamalean.Metatheory.Theories
 
-variable {P} {E}
+namespace Tamalean.Metatheory.Theories.SymbolNormalizer
+
+open Tamalean.Engine.Normalization Tamalean.Metatheory.Normalization
+open Tamalean.Engine.Theories.DHMonoid (mulN)
+
+variable {TSig : GTermSignature} {P : SymbolNormalizer TSig} {E : Equations TSig}
+
+/-! ## How `SymbolNormalizer.top` treats a symbol -/
 
 theorem mem_of_lookup {f : TSig.FunSym} {k : SymbolNorm TSig} (h : P.lookup f = some k) :
     (f, k) ∈ P.entries := by
-  unfold PerSymbol.lookup at h
+  unfold SymbolNormalizer.lookup at h
   obtain ⟨e, he, rfl⟩ := Option.map_eq_some_iff.mp h
   have hf : e.1 = f := by simpa using List.find?_some he
   rw [← hf]
@@ -138,7 +155,7 @@ theorem lookup_of_mem {f : TSig.FunSym} {k : SymbolNorm TSig} (h : (f, k) ∈ P.
   lookup_of_mem_aux P.entries P.nodup h
 
 /-- **The order of the entries does not matter**: tables with the same entries look up alike. -/
-theorem lookup_eq_of_perm {Q : PerSymbol TSig} (hp : P.entries.Perm Q.entries) :
+theorem lookup_eq_of_perm {Q : SymbolNormalizer TSig} (hp : P.entries.Perm Q.entries) :
     P.lookup = Q.lookup := by
   funext f
   cases hl : Q.lookup f with
@@ -149,7 +166,7 @@ theorem lookup_eq_of_perm {Q : PerSymbol TSig} (hp : P.entries.Perm Q.entries) :
       | some k => cases (lookup_of_mem (P := Q) (hp.mem_iff.mp (mem_of_lookup hP))).symm.trans hl
 
 theorem isOpaque_iff {f : TSig.FunSym} : P.isOpaque f = true ↔ P.lookup f = none := by
-  unfold PerSymbol.isOpaque PerSymbol.lookup
+  unfold SymbolNormalizer.isOpaque SymbolNormalizer.lookup
   simp only [Bool.not_eq_eq_eq_not, Bool.not_true, List.any_eq_false, beq_iff_eq,
     Option.map_eq_none_iff, List.find?_eq_none, decide_eq_true_eq]
 
@@ -180,7 +197,7 @@ theorem lookup_of_layer {f : TSig.FunSym} (h : layer P f = true) :
 theorem baseTop_of_lookup {f : TSig.FunSym} {k : SymbolNorm TSig} (hl : P.lookup f = some k)
     (args : List (GTerm TSig)) :
     P.baseTop f args = k.withoutMerge.apply (fun _ => none) (fun g bs => .func g bs) f args := by
-  unfold PerSymbol.baseTop
+  unfold SymbolNormalizer.baseTop
   rw [hl]
   cases k <;> rcases args with _ | ⟨a, _ | ⟨b, _ | _⟩⟩ <;> try rfl
   -- at an inverse: the group `baseTop` looks up has no merge, as with none
@@ -191,11 +208,11 @@ theorem baseTop_of_lookup {f : TSig.FunSym} {k : SymbolNorm TSig} (hl : P.lookup
 
 theorem top_of_lookup {f : TSig.FunSym} {k : SymbolNorm TSig} (h : P.lookup f = some k)
     (args : List (GTerm TSig)) : P.top f args = k.apply P.lookup P.baseTop f args := by
-  unfold PerSymbol.top; rw [h]
+  unfold SymbolNormalizer.top; rw [h]
 
 theorem top_of_isOpaque {f : TSig.FunSym} (h : P.isOpaque f = true) (args : List (GTerm TSig)) :
     P.top f args = .func f args := by
-  unfold PerSymbol.top; rw [isOpaque_iff.mp h]
+  unfold SymbolNormalizer.top; rw [isOpaque_iff.mp h]
 
 /-- At a kept symbol, `top` is `GTerm.func`. -/
 theorem top_kept {f : TSig.FunSym} (h : P.lookup f = some .kept) (args : List (GTerm TSig)) :
@@ -348,4 +365,4 @@ theorem layerAtoms_mulN (hop : P.lookup op = some (.ac u none)) {a b v : GTerm T
 
 end AC
 
-end Tamalean.Metatheory.Theories.PerSymbol
+end Tamalean.Metatheory.Theories.SymbolNormalizer

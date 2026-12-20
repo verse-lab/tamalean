@@ -43,31 +43,36 @@ instance theory : EquationalTheory Symbols where
 open Tamalean.Engine in
 /-- **The theory, described per symbol**: `comb` is associative and commutative, with no unit and
 nothing else (`SymbolNorm.acOnly`). -/
-def perSymbol {TSig : GTermSignature} (S : Symbols TSig) : PerSymbol TSig where
+def perSymbol {TSig : GTermSignature} (S : Symbols TSig) : SymbolNormalizer TSig where
   entries := [(S.comb, .acOnly)]
   nodup := by simp
 
-open Tamalean.Metatheory Tamalean.Metatheory.Theories.PerSymbol in
+open Tamalean.Metatheory.Theories in
+/-- **The table's laws.** -/
+theorem laws {TSig : GTermSignature} (S : Symbols TSig) :
+    LawfulSymbolNormalizer (perSymbol S) (EquationalTheory.equations S) := by
+  symbol_normalizer_laws [perSymbol, theory]
+
+open Tamalean.Metatheory Tamalean.Metatheory.Theories.SymbolNormalizer in
 /-- The theory with its table's normalizer and the laws the frontend reads, from the table's
-(`NormalizedEquationalTheory.ofPerSymbol`); its data is `theory`, which the model's statements
-read.  `comb` is a union, so the leaf tactics read multiset union's facts at it. -/
+(`NormalizedEquationalTheory.ofSymbolNormalizer`); its data is `theory`, which the model's
+statements read.  `comb` is a union, so the leaf tactics read multiset union's facts at it. -/
 instance normalized : Theories.NormalizedEquationalTheory Symbols :=
-  { Theories.NormalizedEquationalTheory.ofPerSymbol perSymbol (perSymbol · |>.equations)
-      (fun S => by per_symbol_laws [perSymbol, theory]) with
+  { Theories.NormalizedEquationalTheory.ofSymbolNormalizer laws with
     toEquationalTheory := theory
     leafUnion? S := some S.comb
     leafUnion_unionAt S _ h := by
       cases h
       exact unionAt_acOnly _ (lookup_of_mem (P := perSymbol S) (by simp [perSymbol])) }
 
-open Tamalean.Metatheory.Theories.PerSymbol in
+open Tamalean.Metatheory.Theories Tamalean.Metatheory.Theories.SymbolNormalizer in
 /-- **The theory cancels at most to an argument**: its one entry is AC without a unit, which the
 kernel's check accepts, so a model over it gets the built-in criteria. -/
 instance nonCancelling : Tamalean.Metatheory.Theories.NonCancellingTheory Symbols :=
   have laws {TSig : GTermSignature} [Engine.Destructors TSig] (S : Symbols TSig) :
-      Laws (perSymbol S) (theory.equations S) (perSymbol S).equations := by
-    per_symbol_laws [perSymbol, theory]
-  .ofTable (T := normalized) perSymbol (perSymbol · |>.equations) laws
+      LawfulSymbolNormalizer (perSymbol S) (theory.equations S) := by
+    symbol_normalizer_laws [perSymbol, theory]
+  .ofTable (T := normalized) laws
     (fun S => nonCancelling_of_check (laws S) (by
       have h := S.arities
       simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at h

@@ -10,6 +10,6 @@ public import Tamalean.Metatheory.Theories.DHModule.Atoms
 -- Privately: it brings Mathlib's `MvPolynomial` notation, and among it the token `~r`, which would
 -- break a fresh name `~r…` in the embedded Tamarin syntax of every model (see the module).
 import Tamalean.Metatheory.Theories.DHModule.ZMod
-public import Tamalean.Metatheory.Theories.DHModule.PerSymbol
+public import Tamalean.Metatheory.Theories.DHModule.SymbolNormalizer
 
 public section

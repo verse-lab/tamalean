@@ -10,11 +10,11 @@ meta import Tamalean.Engine.Tactics.RefutationInteractive
 /-!
 # Tables of variants from a theory's table
 
-A theory described per symbol (`PerSymbol`) gives each symbol it rewrites at the root by rules a
-table of variants (`PerSymbol.variants`): a case per rule and the case where none fires.  Its
-rewrite theory records them (`PerSymbol.rtheory`), so the search splits applications of those
-symbols as it splits Diffie–Hellman's exponentiation.  On a model over additively homomorphic
-encryption over groups (`Tamalean/Test/Theories/HEncGroup.lean`):
+A theory described per symbol (`SymbolNormalizer`) gives each symbol it rewrites at the root by
+rules a table of variants (`SymbolNormalizer.variants`): a case per rule and the case where none
+fires.  Its rewrite theory records them (`SymbolNormalizer.rtheory`), so the search splits
+applications of those symbols as it splits Diffie–Hellman's exponentiation.  On a model over
+additively homomorphic encryption over groups (`Tamalean/Test/Theories/HEncGroup.lean`):
 
 1. **the tables**: `henc`'s, with the case of `henc(pzero, z) ⇒ hzero`, and `hdec`'s, with the
    cases of its two rules; the groups `hadd` and `padd` get none;

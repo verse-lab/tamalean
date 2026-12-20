@@ -29,8 +29,8 @@ two arguments are already normal, `xorTop`
 3. rebuilds it as a left comb (`encode`), the empty list as `zero`.
 
 The comb is `Spine.rebuild`, the very shape `AC.acTop` produces for an AC symbol, so
-xor normal forms are AC-normal (`PerSymbol.acNormal`, for xor's table in
-`Metatheory/Theories/Xor/PerSymbol.lean`).
+xor normal forms are AC-normal (`SymbolNormalizer.acNormal`, for xor's table in
+`Metatheory/Theories/Xor/SymbolNormalizer.lean`).
 
 Structural recursion only: `xflat` recurses on the literal argument positions,
 `cancelPairs`/`insertAll` are structural — so the kernel evaluates `xorNorm` under

@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Metatheory.Theories.PerSymbol
+public import Tamalean.Metatheory.Theories.SymbolNormalizer
 
 /-!
 # Additively homomorphic encryption over groups, as a table
@@ -23,7 +23,7 @@ A sum of ciphertexts keeps one per key, positive: `hneg(henc(m, k))` is `henc(pn
 two rules besides the theory's equations hold: `henc(pzero, z) = hzero` is the group's unit rule
 (`UnitRuleOf`), and `hdec(hzero, y) = pzero` decryption's unit instance (`UnitInstance`).
 
-The laws (`laws`) are the table's (`per_symbol_laws`): nothing but the table is written.
+The laws (`laws`) are the table's (`symbol_normalizer_laws`): nothing but the table is written.
 -/
 
 @[expose] public section
@@ -32,8 +32,8 @@ open Tamalean.Spec Tamalean.Engine Tamalean.Metatheory
 
 namespace Tamalean.Test.Theories.HEncGroup
 
-open Tamalean.Engine.Normalization Tamalean.Metatheory.Normalization
-  Tamalean.Metatheory.Theories.PerSymbol
+open Tamalean.Engine.Normalization Tamalean.Metatheory.Normalization Tamalean.Metatheory.Theories
+  Tamalean.Metatheory.Theories.SymbolNormalizer
 open GTermPattern (x y z)
 
 /-- The nine symbols of the theory, their distinctness and their arities. -/
@@ -90,7 +90,7 @@ def decRules (S : Symbols TSig) : List (GTermPattern TSig × GTermPattern TSig) 
     (.func S.hdec [.func S.hzero [], y], .func S.pzero [])]
 
 /-- **The normalizer, per symbol.** -/
-def perSymbol (S : Symbols TSig) : PerSymbol TSig where
+def perSymbol (S : Symbols TSig) : SymbolNormalizer TSig where
   entries := [(S.henc, .root (.rules [(.func S.henc [.func S.pzero [], z], .func S.hzero [])])),
     (S.hdec, .root (.rules (decRules S))), (S.hpk, .kept),
     (S.hadd, .group S.hneg S.hzero (some (.linear S.henc 2 0 S.padd none))),
@@ -102,13 +102,13 @@ def perSymbol (S : Symbols TSig) : PerSymbol TSig where
 
 /-- **The normalizer's laws**, from the table alone. -/
 theorem laws (S : Symbols TSig) :
-    Laws (perSymbol S) (EquationalTheory.equations S) (eqsWithoutAC S) := by
-  per_symbol_laws [perSymbol, eqsWithoutAC, decRules]
+    LawfulSymbolNormalizer (perSymbol S) (EquationalTheory.equations S) (eqsWithoutAC S) := by
+  symbol_normalizer_laws [perSymbol, eqsWithoutAC, decRules]
 
 open Tamalean.Metatheory.Theories in
 /-- The theory with its normalizer, and the laws the frontend reads. -/
 instance normalized : NormalizedEquationalTheory Symbols :=
-  NormalizedEquationalTheory.ofPerSymbol perSymbol eqsWithoutAC laws
+  .ofSymbolNormalizer laws
 
 /-! ## Normal forms, checked by the kernel -/
 

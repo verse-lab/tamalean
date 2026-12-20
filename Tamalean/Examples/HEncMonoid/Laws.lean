@@ -1,16 +1,16 @@
 module
 
 public import Tamalean.Examples.HEncMonoid.Normalize
-public import Tamalean.Metatheory.Theories.PerSymbol.Extracting
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Extracting
 
 /-!
 # The laws of homomorphic encryption's normalizer
 
-The table is made of the builder's primitives only, so its laws are `Laws.ofShapes`
-(`per_symbol_laws`): the theory's equations are AC for `padd` and `hadd` and the four the table
-stands for, and each primitive's facts are memberships in the table.  The table passes the check
-that `hdec`'s rule extracts (`extractingB_perSymbol`), which gives a model over the theory the
-built-in redundancy criteria.
+The table is made of the builder's primitives only, so its laws are
+`LawfulSymbolNormalizer.ofShapes` (`symbol_normalizer_laws`): the theory's equations are AC for
+`padd` and `hadd` and the four the table stands for, and each primitive's facts are memberships in
+the table.  The table passes the check that `hdec`'s rule extracts (`extractingB_perSymbol`),
+which gives a model over the theory the built-in redundancy criteria.
 -/
 
 @[expose] public section
@@ -19,14 +19,14 @@ open Tamalean.Spec Tamalean.Engine Tamalean.Metatheory
 
 namespace Tamalean.Examples.HEncMonoid.HEnc
 
-open Tamalean.Metatheory.Theories.PerSymbol
+open Tamalean.Metatheory.Theories Tamalean.Metatheory.Theories.SymbolNormalizer
 
 variable {TSig : GTermSignature} (S : Symbols TSig)
 
-/-- **The normalizer's laws**, from which `NormalizedEquationalTheory.ofPerSymbol` derives the
-rest. -/
-theorem laws : Laws (perSymbol S) (EquationalTheory.equations S) (perSymbol S).equations := by
-  per_symbol_laws [rules, perSymbol]
+/-- **The normalizer's laws**, from which `NormalizedEquationalTheory.ofSymbolNormalizer` derives
+the rest. -/
+theorem laws : LawfulSymbolNormalizer (perSymbol S) (EquationalTheory.equations S) := by
+  symbol_normalizer_laws [rules, perSymbol]
 
 /-- **Decryption extracts, and the other entries cancel at most to an argument**: the table
 passes `extractingB`, for any symbols.  `hdec(henc(x, pk(y)), y) ⇒ x` at the kept `henc`, and
@@ -36,7 +36,7 @@ theorem extractingB_perSymbol : extractingB (perSymbol S) S.hdec = true := by
   have ha := S.arities
   simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or, List.map_cons,
     List.map_nil, List.cons.injEq] at hd ha
-  simp [extractingB, extractRule, extractParts, PerSymbol.lookup, perSymbol, sideOkB, entryOkB,
-    keptAt, linearAt, hd, ha, eq_comm]
+  simp [extractingB, extractRule, extractParts, SymbolNormalizer.lookup, perSymbol, sideOkB,
+    entryOkB, keptAt, linearAt, hd, ha, eq_comm]
 
 end Tamalean.Examples.HEncMonoid.HEnc

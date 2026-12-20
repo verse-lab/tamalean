@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Metatheory.Theories.DHGroup.PerSymbol
+public import Tamalean.Metatheory.Theories.DHGroup.SymbolNormalizer
 import Tamalean.Metatheory.Normalized.ModuloTheorySound
 public import Tamalean.Metatheory.Theory.RTheorySound
 public import Tamalean.Metatheory.Theory.VariantsSound

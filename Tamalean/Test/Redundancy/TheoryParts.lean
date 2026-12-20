@@ -16,9 +16,9 @@ meta import Tamalean.Test.Theories.HEncGroup
 /-!
 # Criteria per theory of a table
 
-Models over a theory whose normalizer is a union of tables, read as a table (`PerSymbolTheory`).
-The frontend groups the table's symbols into its theories and gives each the slice of the check
-the kernel decides for it:
+Models over a theory whose normalizer is a union of tables, read as a table
+(`SymbolNormalizerTheory`).  The frontend groups the table's symbols into its theories and gives
+each the slice of the check the kernel decides for it:
 
 * **the homomorphic tally next to a sum** (`sum_tally_parts.spthy`, `Test/Theories/SumTally.lean`):
   the sum's non-cancelling slice and the tally's extracting slice at `hdec`;
@@ -49,8 +49,8 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Theories
 /-! ## The tally next to a sum -/
 
 open Tamalean.Test.Theories.SumTally (normalized perSymbol laws Symbols) in
-instance : PerSymbolTheory Symbols :=
-  PerSymbolTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws
+instance : SymbolNormalizerTheory Symbols :=
+  SymbolNormalizerTheory.ofSymbolNormalizer laws
 
 #guard_msgs in
 tamarin_theory_file "../Spthy/spthy/sum_tally_parts.spthy"
@@ -87,8 +87,8 @@ end SumTallyParts
 /-! ## xor next to a sum -/
 
 open Tamalean.Test.Theories.SumXor (normalized perSymbol laws Symbols) in
-instance : PerSymbolTheory Symbols :=
-  PerSymbolTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws
+instance : SymbolNormalizerTheory Symbols :=
+  SymbolNormalizerTheory.ofSymbolNormalizer laws
 
 #guard_msgs in
 tamarin_theory_file "../Spthy/spthy/sum_xor.spthy"
@@ -116,8 +116,8 @@ end SumXor
 /-! ## A group next to a sum -/
 
 open Tamalean.Test.Theories.SumGroup (normalized perSymbol laws Symbols) in
-instance : PerSymbolTheory Symbols :=
-  PerSymbolTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws
+instance : SymbolNormalizerTheory Symbols :=
+  SymbolNormalizerTheory.ofSymbolNormalizer laws
 
 #guard_msgs in
 tamarin_theory_file "../Spthy/spthy/sum_group.spthy"
@@ -147,8 +147,8 @@ end SumGroup
 /-! ## An additive homomorphism next to a sum -/
 
 open Tamalean.Test.Theories.SumHom (normalized perSymbol laws Symbols) in
-instance : PerSymbolTheory Symbols :=
-  PerSymbolTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws
+instance : SymbolNormalizerTheory Symbols :=
+  SymbolNormalizerTheory.ofSymbolNormalizer laws
 
 /--
 info: tamarin_theory: `registry` is over a theory the model supplies whose theory at `henc`,
@@ -190,8 +190,8 @@ end SumHomParts
 /-! ## Homomorphic encryption over groups, one theory -/
 
 open Tamalean.Test.Theories.HEncGroup (normalized perSymbol eqsWithoutAC laws Symbols) in
-instance : PerSymbolTheory Symbols :=
-  PerSymbolTheory.ofPerSymbol perSymbol eqsWithoutAC laws
+instance : SymbolNormalizerTheory Symbols :=
+  SymbolNormalizerTheory.ofSymbolNormalizer laws
 
 /--
 info: tamarin_theory: `registry` is over a theory the model supplies whose theory at `henc`,

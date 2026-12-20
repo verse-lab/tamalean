@@ -12,16 +12,16 @@ Two models over theories they supply (`Test/Theories/SumGroup.lean`), which the 
 without criteria:
 
 * **over an abelian group written as a table** (`GrpT`): the table's group entry gives the carrier
-  the group's facts at its three symbols (`PerSymbol.groupCarrier_withDestructors`), and with the
-  checks the kernel decides, the group's slice (`Group.slice`);
+  the group's facts at its three symbols (`SymbolNormalizer.groupCarrier_withDestructors`), and with
+  the checks the kernel decides, the group's slice (`Group.slice`);
 * **over a sum next to it** (`SumGroup`): the sum's slice and the group's unite (`Slice.union`).
 
 Each gets the built-in criteria from its slices (`Slice.criteria`), with each theory's order
 closure and the checker's evidence.  Both carriers have the construction laws, since every entry
-of the tables keeps every closed property (`PerSymbol.keepsB`).  The kernel checks the group's
-tests on steps: a deconstruction at the product's second argument is ruled out, one that cancels
-part of a received product and keeps part of it is admitted, and so is the inverse of a received
-product.
+of the tables keeps every closed property (`SymbolNormalizer.keepsB`).  The kernel checks the
+group's tests on steps: a deconstruction at the product's second argument is ruled out, one that
+cancels part of a received product and keeps part of it is admitted, and so is the inverse of a
+received product.
 -/
 
 @[expose] public section
@@ -31,7 +31,7 @@ open Tamalean.Spec
 namespace Tamalean.Test.Redundancy.Groups
 
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.KnowledgeInvariant
-  Tamalean.Metatheory.Theories Tamalean.Metatheory.Theories.PerSymbol
+  Tamalean.Metatheory.Theories Tamalean.Metatheory.Theories.SymbolNormalizer
 open Tamalean.Engine.Theories.Group (groupSymbols deduction)
 open Tamalean.Test.Theories.SumGroup (GrpT.normalized GrpT.laws GrpT.perSymbol normalized laws
   perSymbol sumR sum_layer group_layer sum_offLayer)

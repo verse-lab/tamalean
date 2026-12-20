@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Engine.Theory.PerSymbol
+public import Tamalean.Engine.Theory.SymbolNormalizer
 public import Tamalean.Metatheory.Theories.DHGroup.Signed
 public import Tamalean.Metatheory.Theory.Canon
 public import Tamalean.Metatheory.Theory.LayerAtomsSound
@@ -31,7 +31,7 @@ The steps themselves, which do not depend on `nm`, are `DHGroup.Signed`'s.
 
 open Tamalean.Spec Tamalean.Engine Tamalean.Metatheory
 
-namespace Tamalean.Metatheory.Theories.PerSymbol
+namespace Tamalean.Metatheory.Theories.SymbolNormalizer
 
 open Tamalean.Engine.Theories.DHGroup Tamalean.Metatheory.Theories.DHGroup
 open Tamalean.Engine.Normalization Tamalean.Metatheory.Normalization
@@ -654,4 +654,4 @@ theorem agree_group {e : GTermPattern TSig × GTermPattern TSig}
 
 end Equations
 
-end Tamalean.Metatheory.Theories.PerSymbol
+end Tamalean.Metatheory.Theories.SymbolNormalizer

@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Engine.Theory.PerSymbol
+public import Tamalean.Engine.Theory.SymbolNormalizer
 public import Tamalean.Metatheory.Theories.ACU
 public import Tamalean.Metatheory.Theories.DHMonoid.NormalizeSpec
 public import Tamalean.Metatheory.Theory.Canon
@@ -33,7 +33,7 @@ The sum without a merge is the DH monoid's `mulN` (`mulN_eq_sum`).
 
 open Tamalean.Spec Tamalean.Engine Tamalean.Metatheory
 
-namespace Tamalean.Metatheory.Theories.PerSymbol
+namespace Tamalean.Metatheory.Theories.SymbolNormalizer
 
 open Tamalean.Engine.Sorted Tamalean.Metatheory.Sorted Tamalean.Engine.Normalization
   Tamalean.Metatheory.Normalization
@@ -509,4 +509,4 @@ theorem eq_of_denEq {L L' : List (GTerm TSig)} (hs : Sorted L) (hs' : Sorted L')
 
 end Den
 
-end Tamalean.Metatheory.Theories.PerSymbol
+end Tamalean.Metatheory.Theories.SymbolNormalizer

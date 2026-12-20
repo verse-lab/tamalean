@@ -3,7 +3,7 @@ module
 public import Tamalean.Metatheory.Theories.ACU
 import Tamalean.Metatheory.Theory.RTheorySound
 public import Tamalean.Engine.Theory.RTheory
-public import Tamalean.Metatheory.Theories.Xor.PerSymbol
+public import Tamalean.Metatheory.Theories.Xor.SymbolNormalizer
 import Tamalean.Metatheory.Theory.BagCountSound
 import Mathlib.Data.List.Dedup
 import Mathlib.Data.List.Nodup
@@ -16,10 +16,10 @@ open Tamalean.Spec
 /-!
 # xor, against the specification
 
-xor's laws come from its table (`Xor.PerSymbol`): `rtheory xr zr` is the table's rewrite theory
-(`PerSymbol.rtheoryWith`) with the engine's normalizing constructor `xorTop`, gates and AC
-declaration, which are the table's.  It adds the group of xor (`xorGroup`: `⊕`, every element its
-own inverse, `zero`) and its law (`xorGroup_law`), by which the plan checker solves an equation
+xor's laws come from its table (`Xor.SymbolNormalizer`): `rtheory xr zr` is the table's rewrite
+theory (`SymbolNormalizer.rtheoryWith`) with the engine's normalizing constructor `xorTop`, gates
+and AC declaration, which are the table's.  It adds the group of xor (`xorGroup`: `⊕`, every element
+its own inverse, `zero`) and its law (`xorGroup_law`), by which the plan checker solves an equation
 between sums for a metavariable (`Reduction.solveFor`).
 
 What stays here is the algebra the other xor files use: atoms (`xflat`, `encode`), the shape of
@@ -329,7 +329,7 @@ end Steps
 
 /-- xor's normalizer is sound and complete for the xor theory, by its table. -/
 theorem xorNorm_isNormalizingFor : IsNormalizingFor (xorEqs xr zr) (xorNorm xr zr) := by
-  have h := isNormalizingFor (PerSymbol.cert (laws xr zr))
+  have h := isNormalizingFor (SymbolNormalizer.cert (laws xr zr))
   rwa [← top_eq] at h
 
 /-- xor-canonical terms (and their atoms) are AC-canonical. -/
@@ -480,7 +480,7 @@ variable (xr zr) in
 /-- **xor as a rewrite theory modulo AC**, from its table.  It records the group of xor
 (`RTheory.groups`, `xorGroup`), with its law. -/
 def rtheory : RTheory TSig :=
-  { PerSymbol.rtheoryWith (laws xr zr) (AC.acSpec₁ xr) (acSpec_eq xr zr) (xorTop xr zr)
+  { SymbolNormalizer.rtheoryWith (laws xr zr) (AC.acSpec₁ xr) (acSpec_eq xr zr) (xorTop xr zr)
       (top_eq xr zr) (opaqueGate xr zr) (isOpaque_eq xr zr).symm (shapeGate xr)
       (shapeSafe_eq xr zr).symm with
     groups := [xorGroup xr zr]
@@ -488,7 +488,7 @@ def rtheory : RTheory TSig :=
       rw [List.mem_singleton] at h
       subst h
       exact ⟨xorGroup_law, xorGroup_degreeLaw,
-        by simp [SymbolGroup.inTheory, xorGroup, PerSymbol.rtheoryWith, opaqueGate]⟩
+        by simp [SymbolGroup.inTheory, xorGroup, SymbolNormalizer.rtheoryWith, opaqueGate]⟩
     torsionFree := constFalse
     torsionFree_sound _ _ h := by simp at h }
 

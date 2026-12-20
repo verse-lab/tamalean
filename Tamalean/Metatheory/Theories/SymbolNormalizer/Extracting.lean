@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Metatheory.Theories.PerSymbol.NonCancelling
-public import Tamalean.Metatheory.Theories.PerSymbol.Match
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.NonCancelling
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Match
 public import Tamalean.Metatheory.Theories.Extracting
 
 /-!
@@ -32,7 +32,7 @@ it extracts from the two atoms.  For the homomorphic tally, `henc(m, k)` gives `
 
 open Tamalean.Spec
 
-namespace Tamalean.Metatheory.Theories.PerSymbol
+namespace Tamalean.Metatheory.Theories.SymbolNormalizer
 
 open Tamalean.Engine Tamalean.Metatheory
 open Tamalean.Engine.Normalization Tamalean.Metatheory.Normalization
@@ -51,7 +51,7 @@ def extractParts (d : TSig.FunSym) :
   | _ => none
 
 /-- The rule at `d`, where `d`'s entry is one rule `d(C(ps), qs) ⇒ x`. -/
-def extractRule (P : PerSymbol TSig) (d : TSig.FunSym) :
+def extractRule (P : SymbolNormalizer TSig) (d : TSig.FunSym) :
     Option (TSig.FunSym × List (GTermPattern TSig) × List (GTermPattern TSig) × TermMetaId) :=
   match P.lookup d with
   | some (.root (.rules [e])) => extractParts d e
@@ -67,7 +67,7 @@ def linearAt (ps qs : List (GTermPattern TSig)) (i : Nat) : Bool :=
 /-- **An entry next to the rule `d(C(ps), qs) ⇒ x`**: one that cancels at most to an argument
 (`entryOkB`), whose unit, at an associative and commutative symbol, is not `C`, and whose linear
 merge into `C` is linear in the rule too (`linearAt`). -/
-def sideOkB (P : PerSymbol TSig) (C : TSig.FunSym) (ps qs : List (GTermPattern TSig))
+def sideOkB (P : SymbolNormalizer TSig) (C : TSig.FunSym) (ps qs : List (GTermPattern TSig))
     (f : TSig.FunSym) : SymbolNorm TSig → Bool
   | .ac u m => entryOkB P f (.ac u m) && !decide (u = C) &&
       match m with
@@ -78,7 +78,7 @@ def sideOkB (P : PerSymbol TSig) (C : TSig.FunSym) (ps qs : List (GTermPattern T
 /-- **The kernel's check of a table whose rule at `d` extracts**: `d`'s entry is one rule
 `d(C(ps), qs) ⇒ x`, with `x` one of `ps`, `C` kept and other than `d`, and every other entry is
 one next to the rule (`sideOkB`). -/
-def extractingB (P : PerSymbol TSig) (d : TSig.FunSym) : Bool :=
+def extractingB (P : SymbolNormalizer TSig) (d : TSig.FunSym) : Bool :=
   match extractRule P d with
   | some (C, ps, qs, x) =>
       !decide (C = d) && keptAt P C && decide (qs.length + 1 = TSig.funArity d) &&
@@ -87,8 +87,8 @@ def extractingB (P : PerSymbol TSig) (d : TSig.FunSym) : Bool :=
   | none => false
 
 /-- **What the check says of the table**, with the rule `d(C(ps), qs) ⇒ x`. -/
-structure Extractor (P : PerSymbol TSig) (d C : TSig.FunSym) (ps qs : List (GTermPattern TSig))
-    (x : TermMetaId) : Prop where
+structure Extractor (P : SymbolNormalizer TSig) (d C : TSig.FunSym)
+    (ps qs : List (GTermPattern TSig)) (x : TermMetaId) : Prop where
   lookup : P.lookup d = some (.root (.rules [(.func d (.func C ps :: qs), .metaVar x)]))
   ne : C ≠ d
   kept : P.lookup C = some .kept
@@ -110,7 +110,7 @@ theorem extractParts_some {d : TSig.FunSym} {e : GTermPattern TSig × GTermPatte
     · cases h
   · cases h
 
-theorem extractor_of_check {P : PerSymbol TSig} {d : TSig.FunSym} {C : TSig.FunSym}
+theorem extractor_of_check {P : SymbolNormalizer TSig} {d : TSig.FunSym} {C : TSig.FunSym}
     {ps qs : List (GTermPattern TSig)} {x : TermMetaId}
     (hr : extractRule P d = some (C, ps, qs, x)) (hc : extractingB P d = true) :
     Extractor P d C ps qs x := by
@@ -129,7 +129,7 @@ theorem extractor_of_check {P : PerSymbol TSig} {d : TSig.FunSym} {C : TSig.FunS
   · exact absurd h hfd
   · exact h
 
-theorem entryOkB_of_sideOkB {P : PerSymbol TSig} {C f : TSig.FunSym}
+theorem entryOkB_of_sideOkB {P : SymbolNormalizer TSig} {C f : TSig.FunSym}
     {ps qs : List (GTermPattern TSig)} {k : SymbolNorm TSig} (h : sideOkB P C ps qs f k = true) :
     entryOkB P f k = true := by
   cases k <;> simp_all [sideOkB]
@@ -282,16 +282,16 @@ end SumCases
 section Model
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
-  {P : PerSymbol Sig.toGTermSignature} {E rules : Equations Sig.toGTermSignature}
-  (h : Laws P E rules) {T : GTheory Sig} (hT : TableCarrier T P)
+  {P : SymbolNormalizer Sig.toGTermSignature} {E rules : Equations Sig.toGTermSignature}
+  (h : LawfulSymbolNormalizer P E rules) {T : GTheory Sig} (hT : TableCarrier T P)
   {d C : Sig.FunSym} {ps qs : List (GTermPattern Sig.toGTermSignature)} {x : TermMetaId}
 
 /-- **How what the rule at `d` extracts from `nf(g(gargs))` is made**: from the argument it is,
 if it is one; at `C`, the argument the rule extracts; at a symbol with a linear merge, at the
 position the rule extracts, the merge's sum of what it extracts from the two summands, and
 elsewhere what it extracts from the first. -/
-def tableRoute (nf : Sig.GTerm → Sig.GTerm) (P : PerSymbol Sig.toGTermSignature) (d g : Sig.FunSym)
-    (gargs _keys : List Sig.GTerm) : Extracting.Route Sig :=
+def tableRoute (nf : Sig.GTerm → Sig.GTerm) (P : SymbolNormalizer Sig.toGTermSignature)
+    (d g : Sig.FunSym) (gargs _keys : List Sig.GTerm) : Extracting.Route Sig :=
   if nf (.func g gargs) ∈ gargs then .part (.ext (gargs.idxOf (nf (.func g gargs))))
   else
     match extractRule P d with
@@ -674,8 +674,8 @@ end Model
 section Table
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
-  {P : PerSymbol Sig.toGTermSignature} {E rules : Equations Sig.toGTermSignature}
-  (h : Laws P E rules) (D : DestructorRules Sig.toGTermSignature)
+  {P : SymbolNormalizer Sig.toGTermSignature} {E rules : Equations Sig.toGTermSignature}
+  (h : LawfulSymbolNormalizer P E rules) (D : DestructorRules Sig.toGTermSignature)
   (hc : (rtheory P E rules h).Composable) (hd : D.DisjointFrom (rtheory P E rules h))
   {d : Sig.FunSym}
 
@@ -709,7 +709,7 @@ theorem extractingConstructionLaws (hx : extractingB P d = true)
 
 end Table
 
-end Tamalean.Metatheory.Theories.PerSymbol
+end Tamalean.Metatheory.Theories.SymbolNormalizer
 
 namespace Tamalean.Metatheory.Theories
 
@@ -739,21 +739,22 @@ class ExtractingTheory (Symbols : GTermSignature → Type)
     (GTheory.ofRTheory (RTheory.withDestructors (T.rtheory S) D (T.composable S) hd)).ConstructionLaws
 
 /-- **A theory described per symbol whose table the kernel's check accepts**
-(`PerSymbol.extractingB`): one rule at `d` that extracts an argument of a kept symbol, next to
-entries that cancel at most to an argument. -/
+(`SymbolNormalizer.extractingB`): one rule at `d` that extracts an argument of a kept symbol, next
+to entries that cancel at most to an argument. -/
 @[instance_reducible]
 def ExtractingTheory.ofCheck {Symbols : GTermSignature → Type} [EquationalTheory Symbols]
-    (P : ∀ {TSig : GTermSignature}, Symbols TSig → PerSymbol TSig)
-    (rules : ∀ {TSig : GTermSignature}, Symbols TSig → Equations TSig)
+    {P : ∀ {TSig : GTermSignature}, Symbols TSig → SymbolNormalizer TSig}
+    {rules : ∀ {TSig : GTermSignature}, Symbols TSig → Equations TSig}
     (h : ∀ {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig),
-      PerSymbol.Laws (P S) (EquationalTheory.equations S) (rules S))
+      LawfulSymbolNormalizer (P S) (EquationalTheory.equations S) (rules S))
     (d : ∀ {TSig : GTermSignature}, Symbols TSig → TSig.FunSym)
-    (hc : ∀ {TSig : GTermSignature} (S : Symbols TSig), PerSymbol.extractingB (P S) (d S) = true) :
-    @ExtractingTheory Symbols (NormalizedEquationalTheory.ofPerSymbol P rules h) :=
-  @ExtractingTheory.mk Symbols (NormalizedEquationalTheory.ofPerSymbol P rules h) d
-    (fun S D hd => PerSymbol.extractingLaws (h S) D _ hd (hc S))
+    (hc : ∀ {TSig : GTermSignature} (S : Symbols TSig),
+      SymbolNormalizer.extractingB (P S) (d S) = true) :
+    @ExtractingTheory Symbols (NormalizedEquationalTheory.ofSymbolNormalizer h) :=
+  @ExtractingTheory.mk Symbols (NormalizedEquationalTheory.ofSymbolNormalizer h) d
+    (fun S D hd => SymbolNormalizer.extractingLaws (h S) D _ hd (hc S))
     (fun {Sig} _ S D hd hb hrhs =>
-      PerSymbol.extractingConstructionLaws (h S) D _ hd (hc S) (fun g hg => by
+      SymbolNormalizer.extractingConstructionLaws (h S) D _ hd (hc S) (fun g hg => by
         have := List.all_eq_true.mp hb g (GTermSignature.funSymbols_complete _ g)
         change ((P S).isOpaque g || _) = true at this
         simpa [hg] using this) hrhs)

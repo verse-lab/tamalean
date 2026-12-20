@@ -8,8 +8,8 @@ public import Mathlib.Data.Finset.Basic
 # xor is composable
 
 `rtheory xr zr` satisfies the destructor layer's `Composable` obligations, by its table
-(`PerSymbol.rtheoryWith_composable`), so `builtins: xor` combines with a model's own destructor
-equations.
+(`SymbolNormalizer.rtheoryWith_composable`), so `builtins: xor` combines with a model's own
+destructor equations.
 -/
 
 public section
@@ -52,7 +52,7 @@ where
 
 /-- **xor is composable.** -/
 theorem rtheory_composable : (rtheory xr zr).Composable :=
-  have h := PerSymbol.rtheoryWith_composable (laws xr zr) (AC.acSpec₁ xr) (acSpec_eq xr zr)
+  have h := SymbolNormalizer.rtheoryWith_composable (laws xr zr) (AC.acSpec₁ xr) (acSpec_eq xr zr)
     (xorTop xr zr) (top_eq xr zr) (opaqueGate xr zr) (isOpaque_eq xr zr).symm (shapeGate xr)
     (shapeSafe_eq xr zr).symm
   ⟨h.topCanon, h.alien_subterm, h.equations_inTheory⟩

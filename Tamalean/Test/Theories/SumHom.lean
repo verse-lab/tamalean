@@ -1,12 +1,12 @@
 module
 
-public import Tamalean.Metatheory.Theories.PerSymbol
+public import Tamalean.Metatheory.Theories.SymbolNormalizer
 
 /-!
 # A sum next to an additive homomorphism
 
-`SumHom` has the sum and tag of `MSum` (`PerSymbolNonCancelling.lean`), which cancel at most to
-an argument, next to an encryption `henc` whose ciphertexts under one key add (`hadd`, unit
+`SumHom` has the sum and tag of `MSum` (`SymbolNormalizerNonCancelling.lean`), which cancel at most
+to an argument, next to an encryption `henc` whose ciphertexts under one key add (`hadd`, unit
 `hzero`) to the encryption of their plaintexts' sum, in an abelian group (`padd`, `pneg`,
 `pzero`), as one table of primitives.  Its equations are the table's, written out.
 -/
@@ -17,7 +17,7 @@ open Tamalean.Spec Tamalean.Engine Tamalean.Metatheory
 
 namespace Tamalean.Test.Theories.SumHom
 
-open Tamalean.Metatheory.Theories Tamalean.Metatheory.Theories.PerSymbol
+open Tamalean.Metatheory.Theories Tamalean.Metatheory.Theories.SymbolNormalizer
 open GTermPattern (x y z)
 
 variable {TSig : GTermSignature}
@@ -37,7 +37,7 @@ structure Symbols (TSig : GTermSignature) where
     [2, 1, 2, 2, 0, 2, 1, 0]
 
 /-- **The normalizer, per symbol**: `hadd(henc(x, k), henc(y, k)) = henc(padd(x, y), k)`. -/
-def perSymbol (S : Symbols TSig) : PerSymbol TSig where
+def perSymbol (S : Symbols TSig) : SymbolNormalizer TSig where
   entries := [(S.msum, .acOnly), (S.tag, .kept), (S.henc, .kept),
     (S.hadd, .ac S.hzero (some (.linear S.henc 2 0 S.padd none))), (S.hzero, .kept),
     (S.padd, .group S.pneg S.pzero none), (S.pneg, .inverse S.padd S.pzero), (S.pzero, .kept)]
@@ -56,12 +56,12 @@ instance theory : EquationalTheory Symbols where
       (.func S.padd [x, .func S.pneg [x]], .func S.pzero [])]
 
 theorem laws (S : Symbols TSig) :
-    Laws (perSymbol S) (EquationalTheory.equations S) (perSymbol S).equations := by
-  per_symbol_laws [perSymbol, GTermPattern.x, GTermPattern.y, GTermPattern.z,
+    LawfulSymbolNormalizer (perSymbol S) (EquationalTheory.equations S) := by
+  symbol_normalizer_laws [perSymbol, GTermPattern.x, GTermPattern.y, GTermPattern.z,
     GTermPattern.x_id, GTermPattern.y_id, GTermPattern.z_id, SymbolNorm.groupEquations, linPats,
     argPut]
 
 instance normalized : NormalizedEquationalTheory Symbols :=
-  NormalizedEquationalTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws
+  NormalizedEquationalTheory.ofSymbolNormalizer laws
 
 end Tamalean.Test.Theories.SumHom

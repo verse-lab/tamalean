@@ -1,14 +1,14 @@
 module
 
-public import Tamalean.Metatheory.Theories.Xor.PerSymbol
-public import Tamalean.Metatheory.Theories.PerSymbol.Union
+public import Tamalean.Metatheory.Theories.Xor.SymbolNormalizer
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Union
 
 /-!
 # xor as a table
 
 The xor builtin's theory with its table (`perSymbol`) as its normalizer: the theory a model unites
-with the tables of the theories it supplies (`PerSymbolTheory.Union`).  A model over xor alone
-keeps the engine's normalizer (`rtheory`).
+with the tables of the theories it supplies (`SymbolNormalizerTheory.Union`).  A model over xor
+alone keeps the engine's normalizer (`rtheory`).
 -/
 
 @[expose] public section
@@ -20,11 +20,11 @@ open Tamalean.Engine.Theories.Xor
 
 /-- **xor's theory with its table as its normalizer.** -/
 instance normalized : NormalizedEquationalTheory Tamalean.Spec.Theories.Xor.Symbols :=
-  NormalizedEquationalTheory.ofPerSymbol (Symbols := Tamalean.Spec.Theories.Xor.Symbols)
-    (fun S => perSymbol S.xor S.zero) (fun S => xorRules S.xor S.zero) fun S => laws S.xor S.zero
+  NormalizedEquationalTheory.ofSymbolNormalizer (Symbols := Tamalean.Spec.Theories.Xor.Symbols)
+    fun S => laws S.xor S.zero
 
-instance perSymbolTheory : PerSymbolTheory Tamalean.Spec.Theories.Xor.Symbols :=
-  PerSymbolTheory.ofPerSymbol (Symbols := Tamalean.Spec.Theories.Xor.Symbols)
-    (fun S => perSymbol S.xor S.zero) (fun S => xorRules S.xor S.zero) fun S => laws S.xor S.zero
+instance symbolNormalizerTheory : SymbolNormalizerTheory Tamalean.Spec.Theories.Xor.Symbols :=
+  SymbolNormalizerTheory.ofSymbolNormalizer (Symbols := Tamalean.Spec.Theories.Xor.Symbols)
+    fun S => laws S.xor S.zero
 
 end Tamalean.Metatheory.Theories.Xor

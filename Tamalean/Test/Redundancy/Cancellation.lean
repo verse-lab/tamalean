@@ -12,13 +12,13 @@ Two models over theories they supply (`Test/Theories/SumXor.lean`), which the fr
 without criteria:
 
 * **over xor written as a table** (`XorT`): the table's cancelling entry gives the carrier xor's
-  facts at its two symbols (`PerSymbol.cancelCarrier_withDestructors`), and with the checks the
-  kernel decides, xor's slice (`Xor.slice`), whose order closure gives the built-in criteria;
+  facts at its two symbols (`SymbolNormalizer.cancelCarrier_withDestructors`), and with the checks
+  the kernel decides, xor's slice (`Xor.slice`), whose order closure gives the built-in criteria;
 * **over a sum next to it** (`SumXor`): the sum's slice and xor's unite (`Slice.union`), each with
   its order closure, so the model gets the built-in criteria too.
 
 Both carriers have the construction laws, since every entry of the tables keeps every closed
-property (`PerSymbol.keepsB`).
+property (`SymbolNormalizer.keepsB`).
 -/
 
 @[expose] public section
@@ -28,7 +28,7 @@ open Tamalean.Spec
 namespace Tamalean.Test.Redundancy.Cancellation
 
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.KnowledgeInvariant
-  Tamalean.Metatheory.Theories Tamalean.Metatheory.Theories.PerSymbol
+  Tamalean.Metatheory.Theories Tamalean.Metatheory.Theories.SymbolNormalizer
 open Tamalean.Engine.Theories.Xor (xorSymbols)
 open Tamalean.Test.Theories.SumXor (XorT.normalized XorT.laws XorT.perSymbol normalized laws
   perSymbol sumR sum_layer xor_layer sum_offLayer)
@@ -152,10 +152,10 @@ abbrev inJ : protocolSig.FunSym → Bool :=
 /-- **xor's facts**, from the table's cancelling entry and the kernel's checks. -/
 theorem xorFacts : Xor.PatternLocal registry .xx .zz inJ :=
   .ofCheck (cancelCarrier_withDestructors (laws theorySymbols) destructors _ _
-      (by simp [perSymbol, Tamalean.Test.Theories.PerSymbolUnion.union,
+      (by simp [perSymbol, Tamalean.Test.Theories.SymbolNormalizerUnion.union,
         Tamalean.Test.Theories.SumXor.XorT.perSymbol, Tamalean.Test.Theories.SumXor.Symbols.xor,
         theorySymbols])
-      (by simp [perSymbol, Tamalean.Test.Theories.PerSymbolUnion.union,
+      (by simp [perSymbol, Tamalean.Test.Theories.SymbolNormalizerUnion.union,
         Tamalean.Test.Theories.SumXor.XorT.perSymbol, Tamalean.Test.Theories.SumXor.Symbols.xor,
         theorySymbols]))
     (by decide +kernel) ⟨_, _, _, registry_split⟩ rfl rfl

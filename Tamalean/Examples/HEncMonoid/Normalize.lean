@@ -13,8 +13,8 @@ public import Tamalean.Examples.HEncMonoid.Theory
     hdec: rule                         hdec(henc(x, pk(y)), y) ⇒ x
 
 A ciphertext under the plaintext `pzero` stays: `henc(pzero, k)` is not `hunit`.  The engine's
-`PerSymbol.top` is the normalizing constructor.  Structural recursion only, so the kernel evaluates
-it under `decide`.
+`SymbolNormalizer.top` is the normalizing constructor.  Structural recursion only, so the kernel
+evaluates it under `decide`.
 -/
 
 @[expose] public section
@@ -28,7 +28,7 @@ open GTermPattern (x y)
 variable {TSig : GTermSignature}
 
 /-- **The normalizer, per symbol.** -/
-def perSymbol (S : Symbols TSig) : PerSymbol TSig where
+def perSymbol (S : Symbols TSig) : SymbolNormalizer TSig where
   entries := [(S.henc, .kept),
     (S.hdec, .root (.rules [(.func S.hdec [.func S.henc [x, .func S.pk [y]], y], x)])),
     (S.pk, .kept), (S.hadd, .ac S.hunit (some (.linear S.henc 2 0 S.padd none))), (S.hunit, .kept),

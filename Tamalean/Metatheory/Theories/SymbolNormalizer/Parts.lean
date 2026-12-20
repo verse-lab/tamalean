@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Metatheory.Theories.PerSymbol.Extracting
-public import Tamalean.Metatheory.Theories.PerSymbol.Cancel
-public import Tamalean.Metatheory.Theories.PerSymbol.GroupEntry
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Extracting
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Cancel
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.GroupEntry
 
 /-!
 # The theories of a table
@@ -16,7 +16,7 @@ that normalizes the table's symbols by the table normalizes the part's by the pa
 normal forms off its layer only as an argument where it cancels at most to an argument, and the
 extracting laws where its rule at one symbol extracts.  Nothing is proved per pair of parts.
 
-A theory whose normalizer is a table's (`PerSymbolTheory`) has these laws in the carrier of a
+A theory whose normalizer is a table's (`SymbolNormalizerTheory`) has these laws in the carrier of a
 model over it, with xor's facts at a cancelling entry and the group's at a group entry.  The
 frontend reads its table at the model, groups the table's symbols by the entries that name each
 other (`entryNames`), and decides each group's checks.
@@ -26,7 +26,7 @@ other (`entryNames`), and decides each group's checks.
 
 open Tamalean.Spec
 
-namespace Tamalean.Metatheory.Theories.PerSymbol
+namespace Tamalean.Metatheory.Theories.SymbolNormalizer
 open Tamalean.Engine Tamalean.Metatheory Tamalean.Metatheory.Normalization
   Tamalean.Engine.Normalization
 
@@ -35,11 +35,11 @@ variable {TSig : GTermSignature}
 /-! ## A part of a table -/
 
 /-- **The part of a table at the symbols `sel`.** -/
-def restrict (P : PerSymbol TSig) (sel : TSig.FunSym → Bool) : PerSymbol TSig where
+def restrict (P : SymbolNormalizer TSig) (sel : TSig.FunSym → Bool) : SymbolNormalizer TSig where
   entries := P.entries.filter fun e => sel e.1
   nodup := P.nodup.sublist (List.filter_sublist.map _)
 
-variable {P : PerSymbol TSig} {sel : TSig.FunSym → Bool}
+variable {P : SymbolNormalizer TSig} {sel : TSig.FunSym → Bool}
 
 theorem mem_restrict {e : TSig.FunSym × SymbolNorm TSig} :
     e ∈ (restrict P sel).entries ↔ e ∈ P.entries ∧ sel e.1 = true := by
@@ -68,7 +68,7 @@ theorem layer_restrict {g : TSig.FunSym} (h : layer (restrict P sel) g = true) :
 /-! ## Primitives, decided -/
 
 /-- `KeptPat`, decided: variables under kept symbols. -/
-abbrev keptPatB (P : PerSymbol TSig) : GTermPattern TSig → Bool :=
+abbrev keptPatB (P : SymbolNormalizer TSig) : GTermPattern TSig → Bool :=
   patInTheory fun g => !keptAt P g
 
 theorem keptPat_of_check : ∀ p : GTermPattern TSig, keptPatB P p = true → KeptPat P p := by
@@ -84,7 +84,7 @@ theorem keptPat_of_check : ∀ p : GTermPattern TSig, keptPatB P p = true → Ke
         ih q hq (patInTheoryList_iff.mp h.2 q hq)⟩
 
 /-- `SimpleRule`, decided. -/
-def simpleRuleB (P : PerSymbol TSig) (f : TSig.FunSym)
+def simpleRuleB (P : SymbolNormalizer TSig) (f : TSig.FunSym)
     (e : GTermPattern TSig × GTermPattern TSig) : Bool :=
   (match e.1 with
     | .func g ps => decide (g = f) && patInTheoryList (fun g => !keptAt P g) ps
@@ -104,7 +104,7 @@ theorem simpleRule_of_check {f : TSig.FunSym} {e : GTermPattern TSig × GTermPat
         keptPat_of_check q (patInTheoryList_iff.mp hps q hq)⟩
 
 /-- `ExpsEntry`, decided. -/
-def expsEntryB (P : PerSymbol TSig) : Exponents TSig → Bool
+def expsEntryB (P : SymbolNormalizer TSig) : Exponents TSig → Bool
   | .group m i o =>
       match P.lookup m with
       | some (.group i' o' none) => decide (i' = i) && decide (o' = o)
@@ -137,7 +137,7 @@ theorem expsEntry_of_check {X : Exponents TSig} (h : expsEntryB P X = true) : Ex
 /-- `Recognized`, decided: what a primitive needs of the table, as lookups.  It leaves out a
 group's merge, a rule's unit instance and a merge in an action's exponent, so the frontend tries
 the merged and over slices for a part with them. -/
-def recognizedB (P : PerSymbol TSig) (f : TSig.FunSym) : SymbolNorm TSig → Bool
+def recognizedB (P : SymbolNormalizer TSig) (f : TSig.FunSym) : SymbolNorm TSig → Bool
   | .kept => true
   | .ac u none => keptAt P u
   | .ac u (some (.linear g n i h one)) =>
@@ -260,7 +260,7 @@ theorem equations_sub_tableAgreeing {e : GTermPattern TSig × GTermPattern TSig}
   | .ring _ _ _ _, he | .root _, he => exact he
 
 /-- **The kernel's check of a part**: each of its entries is a primitive of the part. -/
-def partOkB (P : PerSymbol TSig) (sel : TSig.FunSym → Bool) : Bool :=
+def partOkB (P : SymbolNormalizer TSig) (sel : TSig.FunSym → Bool) : Bool :=
   (restrict P sel).entries.all fun e => recognizedB (restrict P sel) e.1 e.2
 
 variable (hp : partOkB P sel = true)
@@ -272,9 +272,9 @@ theorem recognized_of_partOk :
 
 /-- **A part's laws**, for AC at its AC symbols and the equations its entries stand for. -/
 theorem partLaws :
-    Laws (restrict P sel) ((restrict P sel).acSpec.equations ++ (restrict P sel).equations)
-      (restrict P sel).equations :=
-  Laws.ofShapes [] (fun _ => Iff.rfl) (fun _ he => equations_sub_tableAgreeing he)
+    LawfulSymbolNormalizer (restrict P sel)
+      ((restrict P sel).acSpec.equations ++ (restrict P sel).equations) :=
+  LawfulSymbolNormalizer.ofShapes [] (fun _ => Iff.rfl) (fun _ he => equations_sub_tableAgreeing he)
     (fun e he _ hr => .inl (List.mem_flatMap.mpr ⟨e, he, hr⟩)) holds_nil
     (recognized_of_partOk hp)
 
@@ -324,7 +324,7 @@ omit hp
 section Carrier
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
-  {P : PerSymbol Sig.toGTermSignature} {sel : Sig.FunSym → Bool} {T : GTheory Sig}
+  {P : SymbolNormalizer Sig.toGTermSignature} {sel : Sig.FunSym → Bool} {T : GTheory Sig}
 
 /-- **A carrier that normalizes a table's symbols by it normalizes a part's by the part.** -/
 theorem TableCarrier.part (hT : TableCarrier T P) (hp : partOkB P sel = true) :
@@ -348,7 +348,7 @@ theorem TableCarrier.partOffLayer (hT : TableCarrier T P) (sel : Sig.FunSym → 
   (hT.part hp).offLayerArgument (partLaws hp) (nonCancelling_of_check (partLaws hp) hn)
 
 /-- A symbol of the table outside the part whose normal forms keep its head. -/
-def keepsHeadOutside (P : PerSymbol Sig.toGTermSignature) (sel : Sig.FunSym → Bool)
+def keepsHeadOutside (P : SymbolNormalizer Sig.toGTermSignature) (sel : Sig.FunSym → Bool)
     (g : Sig.FunSym) : Bool :=
   !sel g && !P.isOpaque g && P.shapeSafe g
 
@@ -437,38 +437,39 @@ def entryNames : SymbolNorm TSig → List TSig.FunSym
   | .root (.action (.ring a ng z m o) n over) => [a, ng, z, m, o, n] ++ over.toList
   | _ => []
 
-end Tamalean.Metatheory.Theories.PerSymbol
+end Tamalean.Metatheory.Theories.SymbolNormalizer
 
 namespace Tamalean.Metatheory.Theories
 
-open Tamalean.Engine Tamalean.Metatheory Tamalean.Metatheory.Theories.PerSymbol
+open Tamalean.Engine Tamalean.Metatheory Tamalean.Metatheory.Theories.SymbolNormalizer
 
 /-- **A theory whose normalizer is a table's**: the frontend reads the table at a model and gives
 each of its theories the slice the kernel's checks accept. -/
-class PerSymbolTheory (Symbols : GTermSignature → Type) [T : NormalizedEquationalTheory Symbols]
-    where
-  table {TSig : GTermSignature} : Symbols TSig → PerSymbol TSig
+class SymbolNormalizerTheory (Symbols : GTermSignature → Type)
+    [T : NormalizedEquationalTheory Symbols] where
+  table {TSig : GTermSignature} : Symbols TSig → SymbolNormalizer TSig
   rules {TSig : GTermSignature} : Symbols TSig → Equations TSig
   laws {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig) :
-    PerSymbol.Laws (table S) (T.equations S) (rules S)
+    LawfulSymbolNormalizer (table S) (T.equations S) (rules S)
   rtheory_eq {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig) :
-    T.rtheory S = PerSymbol.rtheory (table S) _ (rules S) (laws S)
+    T.rtheory S = SymbolNormalizer.rtheory (table S) _ (rules S) (laws S)
 
-/-- The table of a theory built from it (`NormalizedEquationalTheory.ofPerSymbol`). -/
+/-- The table of a theory built from it (`NormalizedEquationalTheory.ofSymbolNormalizer`). -/
 @[instance_reducible]
-def PerSymbolTheory.ofPerSymbol {Symbols : GTermSignature → Type} [EquationalTheory Symbols]
-    (P : ∀ {TSig : GTermSignature}, Symbols TSig → PerSymbol TSig)
-    (rules : ∀ {TSig : GTermSignature}, Symbols TSig → Equations TSig)
+def SymbolNormalizerTheory.ofSymbolNormalizer {Symbols : GTermSignature → Type}
+    [EquationalTheory Symbols]
+    {P : ∀ {TSig : GTermSignature}, Symbols TSig → SymbolNormalizer TSig}
+    {rules : ∀ {TSig : GTermSignature}, Symbols TSig → Equations TSig}
     (h : ∀ {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig),
-      PerSymbol.Laws (P S) (EquationalTheory.equations S) (rules S)) :
-    @PerSymbolTheory Symbols (NormalizedEquationalTheory.ofPerSymbol P rules h) :=
-  @PerSymbolTheory.mk Symbols (NormalizedEquationalTheory.ofPerSymbol P rules h) P rules h
+      LawfulSymbolNormalizer (P S) (EquationalTheory.equations S) (rules S)) :
+    @SymbolNormalizerTheory Symbols (NormalizedEquationalTheory.ofSymbolNormalizer h) :=
+  @SymbolNormalizerTheory.mk Symbols (NormalizedEquationalTheory.ofSymbolNormalizer h) P rules h
     fun _ => rfl
 
-namespace PerSymbolTheory
+namespace SymbolNormalizerTheory
 
 variable {Symbols : GTermSignature → Type} [T : NormalizedEquationalTheory Symbols]
-  [PerSymbolTheory Symbols] {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+  [SymbolNormalizerTheory Symbols] {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   (S : Symbols Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
   (hd : D.DisjointFrom (T.rtheory S))
 
@@ -479,12 +480,12 @@ abbrev carrier : GTheory Sig :=
 /-- A fact of the carrier of a model over the table is one of the carrier of a model over the
 theory. -/
 theorem of_table {Φ : GTheory Sig → Prop}
-    (h : ∀ (hc : (PerSymbol.rtheory (table S) _ (rules S) (laws S)).Composable)
-      (hd : D.DisjointFrom (PerSymbol.rtheory (table S) _ (rules S) (laws S))),
+    (h : ∀ (hc : (SymbolNormalizer.rtheory (table S) _ (rules S) (laws S)).Composable)
+      (hd : D.DisjointFrom (SymbolNormalizer.rtheory (table S) _ (rules S) (laws S))),
       Φ (GTheory.ofRTheory (RTheory.withDestructors _ D hc hd))) :
     Φ (carrier S D hd) := by
   have key : ∀ (R : RTheory Sig.toGTermSignature),
-      R = PerSymbol.rtheory (table S) _ (rules S) (laws S) → ∀ (hc : R.Composable)
+      R = SymbolNormalizer.rtheory (table S) _ (rules S) (laws S) → ∀ (hc : R.Composable)
       (hd : D.DisjointFrom R), Φ (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)) := by
     intro R hR hc hd
     subst hR
@@ -525,6 +526,6 @@ theorem constructionLaws (hk : keepsB (table S) = true)
         have := List.all_eq_true.mp hconsT g (GTermSignature.funSymbols_complete _ g)
         simpa [hg] using this) hrhs
 
-end PerSymbolTheory
+end SymbolNormalizerTheory
 
 end Tamalean.Metatheory.Theories

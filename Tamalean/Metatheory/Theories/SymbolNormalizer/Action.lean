@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Metatheory.Theories.PerSymbol.Ring
-public import Tamalean.Metatheory.Theories.PerSymbol.Linear
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Ring
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Linear
 public import Tamalean.Metatheory.Theories.ExpRing.RingLaws
 import Tamalean.Metatheory.Theories.ExpRing.Polynomial
 import Mathlib.Tactic.Ring
@@ -36,7 +36,7 @@ other than the second argument of a binary symbol; rules at the same root beside
 
 open Tamalean.Spec Tamalean.Engine Tamalean.Metatheory
 
-namespace Tamalean.Metatheory.Theories.PerSymbol
+namespace Tamalean.Metatheory.Theories.SymbolNormalizer
 
 open Tamalean.Engine.Normalization Tamalean.Metatheory.Normalization
 open Tamalean.Engine.Sorted Tamalean.Metatheory.Sorted
@@ -48,7 +48,7 @@ open Tamalean.Engine.Theories.ExpRing (rmul)
 open Tamalean.Metatheory.Theories.ExpRing (IsPoly RingOps)
 open GTermPattern (x y z)
 
-variable {TSig : GTermSignature} {P : PerSymbol TSig} {E : Equations TSig}
+variable {TSig : GTermSignature} {P : SymbolNormalizer TSig} {E : Equations TSig}
 
 private theorem sizeOf_lt_of_mem {f : TSig.FunSym} {args : List (GTerm TSig)} {a : GTerm TSig}
     (h : a ∈ args) : sizeOf a < sizeOf (GTerm.func f args) := by
@@ -1247,4 +1247,4 @@ theorem agree_action {X : Exponents TSig} {n f : TSig.FunSym} {over : Option TSi
     rw [top_ac hm.1, top_ac hm.1]
     exact actionTop_dist hf hX hn (over_ne hf hover') hover' hm hM hd (hσ _) (hσ _) (hσ _)
 
-end Tamalean.Metatheory.Theories.PerSymbol
+end Tamalean.Metatheory.Theories.SymbolNormalizer
