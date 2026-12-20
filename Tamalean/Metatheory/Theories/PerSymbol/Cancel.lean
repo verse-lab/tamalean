@@ -63,30 +63,91 @@ def cancelOkB (f : TSig.FunSym) : SymbolNorm TSig → Bool
   | .ac u (some .cancel) => decide (TSig.funArity f = 2) && decide (TSig.funArity u = 0)
   | _ => false
 
-/-- A group without a merge, binary with a unary inverse and a constant unit in the table, and
-its inverse, unary and named by its group. -/
+/-- A group's merge that keeps every closed property: none, or a merge linear over a group
+without a merge, with the unit rule at the merge's target (`MergeKeeps`). -/
+def mergeOkB (P : PerSymbol TSig) (u : TSig.FunSym) : Option (MergeForm TSig) → Bool
+  | none => true
+  | some (.linear g n j s none) =>
+      match P.lookup s, P.lookup g with
+      | some (.group si e none), some (.root (.rules [r])) =>
+          (match P.lookup si with
+            | some (.inverse s' e') => decide (s' = s) && decide (e' = e)
+            | _ => false) &&
+          keptAt P e && decide (r = unitRule g n j e u) && decide (TSig.funArity g = n) &&
+          decide (j < n) && decide (TSig.funArity s = 2) && decide (TSig.funArity si = 1) &&
+          decide (TSig.funArity e = 0)
+      | _, _ => false
+  | some _ => false
+
+/-- A group, binary with a unary inverse and a constant unit in the table, with a merge that keeps
+every closed property; and its inverse, unary and named by its group. -/
 def groupOkB (P : PerSymbol TSig) (f : TSig.FunSym) : SymbolNorm TSig → Bool
-  | .group i u none => decide (TSig.funArity f = 2) && decide (TSig.funArity i = 1) &&
-      decide (TSig.funArity u = 0) && !P.isOpaque i && !P.isOpaque u
+  | .group i u m => decide (TSig.funArity f = 2) && decide (TSig.funArity i = 1) &&
+      decide (TSig.funArity u = 0) && !P.isOpaque i && !P.isOpaque u && mergeOkB P u m
   | .inverse m u => decide (TSig.funArity f = 1) && decide (TSig.funArity m = 2) &&
       decide (TSig.funArity u = 0) && !P.isOpaque u &&
       match P.lookup m with
-      | some (.group f' u' none) => decide (f' = f) && decide (u' = u)
+      | some (.group f' u' mg) => decide (f' = f) && decide (u' = u) && mergeOkB P u mg
       | _ => false
   | _ => false
 
+/-- Rules at the root whose right sides are constants of the table. -/
+def rootConstOkB (P : PerSymbol TSig) : SymbolNorm TSig → Bool
+  | .root (.rules rs) => rs.all fun e =>
+      match e.2 with
+      | .func c [] => !P.isOpaque c && decide (TSig.funArity c = 0)
+      | _ => false
+  | _ => false
+
+theorem mergeKeeps_of_check {u : TSig.FunSym} :
+    ∀ {m : Option (MergeForm TSig)}, mergeOkB P u m = true → MergeKeeps P u m
+  | none, _ => trivial
+  | some (.linear g n j s none), hm => by
+      simp only [mergeOkB] at hm
+      split at hm
+      · next si e r hs hg =>
+          simp only [Bool.and_eq_true, decide_eq_true_eq] at hm
+          obtain ⟨⟨⟨⟨⟨⟨⟨hsi, he⟩, hr⟩, hgn⟩, hj⟩, hs2⟩, hsi1⟩, he0⟩ := hm
+          refine ⟨si, e, hs, ?_, lookup_of_keptAt he, by rw [hg, hr], hgn, hj, hs2, hsi1, he0⟩
+          split at hsi
+          · next s' e' hsi' =>
+              simp only [Bool.and_eq_true, decide_eq_true_eq] at hsi
+              rw [hsi', hsi.1, hsi.2]
+          · cases hsi
+      · cases hm
+  | some (.linear _ _ _ _ (some _)), hm => by simp [mergeOkB] at hm
+  | some .cancel, hm => by simp [mergeOkB] at hm
+  | some (.rule _), hm => by simp [mergeOkB] at hm
+  | some (.fn _), hm => by simp [mergeOkB] at hm
+
 /-- **The entries that keep every closed property**, decided per entry: those that cancel at most
-to an argument (`entryOkB`), a cancelling entry, whose merge combines nothing, a group without a
-merge and its inverse, whose normal forms are built from atoms of the arguments, and a rule that
-yields an argument's subterm (`projectsB`). -/
+to an argument (`entryOkB`), a cancelling entry, whose merge combines nothing, a group and its
+inverse, whose normal forms are built from atoms of the arguments and, with a linear merge, from
+the merge's target at a key and a value of the group it is linear over, a rule that yields an
+argument's subterm (`projectsB`), and rules at the root whose right sides are constants of the
+table. -/
 def keepsB (P : PerSymbol TSig) : Bool :=
   P.entries.all fun e =>
-    entryOkB P e.1 e.2 || cancelOkB e.1 e.2 || groupOkB P e.1 e.2 || projectsB e.1 e.2
+    entryOkB P e.1 e.2 || cancelOkB e.1 e.2 || groupOkB P e.1 e.2 || projectsB e.1 e.2 ||
+      rootConstOkB P e.2
 
 theorem keeps_of_check {E rules : Equations TSig} (h : Laws P E rules) (hc : keepsB P = true) :
     ∀ f k, P.lookup f = some k → SymbolKeeps P f k := by
   intro f k hk
   have e := List.all_eq_true.mp hc (f, k) (mem_of_lookup hk)
+  rcases Bool.or_eq_true_iff.mp e with e | e
+  swap
+  · match k, e with
+    | .root (.rules rs), e =>
+        intro Q hQ args t _ ht
+        obtain ⟨r, hr, b, -, rfl⟩ := rewriteBy_some ht
+        have hr' := List.all_eq_true.mp e r hr
+        split at hr'
+        · next c hc =>
+            simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq] at hr'
+            rw [hc]
+            exact hQ.app c hr'.1 [] (by simp [hr'.2]) (by simp)
+        · cases hr'
   rcases Bool.or_eq_true_iff.mp e with e | e
   swap
   · exact symbolKeeps_of_projectsB e
@@ -99,17 +160,18 @@ theorem keeps_of_check {E rules : Equations TSig} (h : Laws P E rules) (hc : kee
           exact ⟨e.1, e.2, fun _ _ _ _ _ _ _ _ hc => by
             simp [acMerge, MergeForm.toMerge, Merge.cancel] at hc⟩
   · match k, e with
-    | .group i u none, e =>
+    | .group i u m, e =>
         simp only [groupOkB, Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at e
-        exact ⟨e.1.1.1.1, e.1.1.1.2, e.1.1.2, e.1.2, e.2⟩
+        exact ⟨e.1.1.1.1.1, e.1.1.1.1.2, e.1.1.1.2, e.1.1.2, e.1.2, mergeKeeps_of_check e.2⟩
     | .inverse m u, e =>
         simp only [groupOkB, Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at e
         obtain ⟨⟨⟨⟨hf, hm⟩, hu⟩, huo⟩, hl⟩ := e
-        refine ⟨hf, hm, hu, ?_, huo⟩
+        refine ⟨hf, hm, hu, huo, ?_⟩
         split at hl
-        · next f' u' hml =>
+        · next f' u' mg hml =>
             simp only [Bool.and_eq_true, decide_eq_true_eq] at hl
-            rw [hml, hl.1, hl.2]
+            obtain ⟨⟨rfl, rfl⟩, hmg⟩ := hl
+            exact ⟨mg, hml, mergeKeeps_of_check hmg⟩
         · cases hl
 
 /-- **An entry that cancels equal summands at `op`, with `u` kept.** -/
