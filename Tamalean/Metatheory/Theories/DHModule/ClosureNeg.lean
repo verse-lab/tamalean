@@ -54,13 +54,13 @@ theorem knownIn_append {pre : GDetailedTrace Sig} {u : Sig.GTerm} (suf : GDetail
   · exact .inl (.inl ⟨a, ha, h⟩)
   · exact .inr (.inl ⟨a, ha, h⟩)
 
-/-- **A block, filtered by `appendNew`**: it extends the run as the block does, to a state that
-offers at least as much, and the run with it derives nothing twice. -/
-theorem Extends.filter {acc blk : GDetailedTrace Sig} {t t' : GState Sig}
+/-- **A block, filtered by `appendNew`**: a sublist of it that extends the run as the block
+does, to a state that offers at least as much, and with which the run derives nothing twice. -/
+theorem Extends.filter_sublist {acc blk : GDetailedTrace Sig} {t t' : GState Sig}
     (hacc : GSteps registry initialState acc t) (honce : DerivedOnce acc)
     (he : Extends registry D acc t blk t') :
     ∃ blk' t'', Extends registry D acc t blk' t'' ∧ t'.Le t'' ∧
-      DerivedOnce (acc ++ blk') := by
+      DerivedOnce (acc ++ blk') ∧ blk'.Sublist blk := by
   obtain ⟨kept, hsub, heq⟩ := appendNew_eq acc blk
   obtain ⟨u, hu, hle⟩ := appendNew_runs hacc he.run
   rw [heq] at hu
@@ -68,9 +68,17 @@ theorem Extends.filter {acc blk : GDetailedTrace Sig} {t t' : GState Sig}
   obtain rfl := steps_functional hacc hm
   refine ⟨kept, u, ⟨hmu, he.le.trans hle,
     he.criterion.sublist (List.Sublist.append_left hsub acc),
-    fun st hst => he.silent st (hsub.subset hst)⟩, hle, ?_⟩
+    fun st hst => he.silent st (hsub.subset hst)⟩, hle, ?_, hsub⟩
   rw [← heq]
   exact honce.appendNew blk
+
+theorem Extends.filter {acc blk : GDetailedTrace Sig} {t t' : GState Sig}
+    (hacc : GSteps registry initialState acc t) (honce : DerivedOnce acc)
+    (he : Extends registry D acc t blk t') :
+    ∃ blk' t'', Extends registry D acc t blk' t'' ∧ t'.Le t'' ∧
+      DerivedOnce (acc ++ blk') := by
+  obtain ⟨blk', t'', he', hle, honce', -⟩ := Extends.filter_sublist hacc honce he
+  exact ⟨blk', t'', he', hle, honce'⟩
 
 /-- **The first construction of a term known only by construction**, on the layer: the run is a
 prefix, a construction at a theory symbol that concludes the term, and the rest; the prefix runs

@@ -391,10 +391,13 @@ theorem closes_of_normal (hN : D.normalApp g args = true) : Closes registry D ac
       exact hN)
   exact ⟨_, t₂, h₁.trans h₂, .inl hres⟩
 
-/-- **An application with an argument an admitted deconstruction may read closes**: a `coerce`
-of each argument, then the deconstruction. -/
-theorem closes_of_usable {i : Nat} (hU : UsableKD registry D acc g args i) :
-    Closes registry D acc t g args := by
+/-- **An application with an argument an admitted deconstruction may read is derived as `KD`**:
+a `coerce` of each argument, then the deconstruction, the block's one deconstruction at a theory
+symbol. -/
+theorem usable_block {i : Nat} (hU : UsableKD registry D acc g args i) :
+    ∃ blk t', Extends registry D acc t blk t' ∧
+      GFact.KD (registry.theory.normTerm (.func g args)) ∈ t'.persistent ∧
+      ∀ st ∈ blk, ∀ g' i', st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig g' i' → g' = g := by
   have hgT : hn.inT g = true := hD ▸ hg
   have hgd := hn.not_destructor hgT
   have hnorm : ∀ v ∈ args, registry.theory.normTerm v = v := fun v hv => (hargs v hv).1
@@ -415,7 +418,18 @@ theorem closes_of_usable {i : Nat} (hU : UsableKD registry D acc g args i) :
       rcases List.mem_append.mp ha with ha | ha
       · exact hsingle hs h0 a ha hr
       · exact (not_kdTheory_of_coerceTo ha hr).elim)
-  exact ⟨_, t₂, h₁.trans h₂, .inr hres⟩
+  refine ⟨_, t₂, h₁.trans h₂, hres, fun st hst g' i' hr => ?_⟩
+  rcases List.mem_append.mp hst with hst | hst
+  · exact (not_kdTheory_of_coerceTo hst hr).elim
+  · rw [List.mem_singleton.mp hst] at hr
+    exact (kdTheoryRule_inj hi hr).1.symm
+
+/-- **An application with an argument an admitted deconstruction may read closes**: a `coerce`
+of each argument, then the deconstruction. -/
+theorem closes_of_usable {i : Nat} (hU : UsableKD registry D acc g args i) :
+    Closes registry D acc t g args := by
+  obtain ⟨blk, t', he, hk, -⟩ := usable_block hn hD hacc hnd hg hlen hargs hU
+  exact ⟨blk, t', he, .inr hk⟩
 
 /-- **The swapped case closes**: the deconstruction at the first argument of the swapped
 application, whose normal form is the application's. -/

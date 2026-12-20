@@ -184,6 +184,23 @@ info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.closureCoreSw
 #guard_msgs in
 #print axioms DeductionRequirements.closureCoreSwap_of_add_gmult
 
+/-- The same, with the closure at `gmult` proved from the core at `add` and its base. -/
+example (hadd : ClosureCoreSwapAt registry requirements.tests (· = theorySymbols.add))
+    (hbase : DeductionRequirements.GmultBase registry requirements)
+    (h₂ : OrderCoreRest registry requirements.tests [head]) {φ : TraceFormula protocolSig}
+    (hb : φ.bridgeableB = true) :=
+  requirements.holds_iff_gmult fullCarrier (fun _ h => by
+      rcases h with rfl | rfl | rfl | rfl | rfl <;> decide +kernel)
+    (by decide +kernel) [head] hadd hbase outside h₂ constructionLaws hb
+
+/--
+info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.closureCoreSwap_of_add_gmultBase' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms DeductionRequirements.closureCoreSwap_of_add_gmultBase
+
 /-! Normal constructions are Tamarin's (N1): the application is its own normal form up to the
 arrangement of an AC symbol's arguments.  `(x + y) * (x - y)` normalizes to `x*x - y*y`, so it is
 no normal construction, and a sum known only by construction is one its last construction at
