@@ -10,8 +10,8 @@ Signed Diffie–Hellman over `diffie-hellman-additive` (`Tamalean/Examples/DHMod
 passes the checks of the criteria over the module (`DHModule.DeductionRequirements`), which the
 kernel decides, and its carrier has the construction laws, so that, modulo the two gaps
 (`DHModule.ClosureGap`, `DHModule.OrderGap`), its lemmas over every trace may be proved over the
-traces the criteria keep.  Both gaps reduce to the base at `gmult`, under normal deduction and
-under what the first pass keeps (`holds_iff_bases`).
+traces the criteria keep.  Both gaps are proved for a theory whose symbols are the module's, so
+the case study's soundness has no hypothesis (`holds_iff_module`).
 -/
 
 public section
@@ -182,22 +182,21 @@ info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.closureCoreSw
 #guard_msgs in
 #print axioms DeductionRequirements.closureCoreSwap_of_add_gmult
 
-/-- The same, with the closure at `gmult` proved from the core at `add` and its base. -/
-example (hadd : ClosureCoreSwapAt registry requirements.tests (· = theorySymbols.add))
-    (hbase : DeductionRequirements.GmultBase registry requirements)
+/-- The same, with the cores at every symbol of the module proved. -/
+example (h₁ : ClosureCoreSwapAt registry requirements.tests fun g => ¬ ModSym theorySymbols g)
     (h₂ : OrderCoreRest registry requirements.tests [head]) {φ : TraceFormula protocolSig}
     (hb : φ.bridgeableB = true) :=
-  requirements.holds_iff_gmult fullCarrier (fun _ h => by
+  requirements.holds_iff_outside fullCarrier (fun _ h => by
       rcases h with rfl | rfl | rfl | rfl | rfl <;> decide +kernel)
-    (by decide +kernel) [head] hadd hbase outside h₂ constructionLaws hb
+    (by decide +kernel) [head] h₁ h₂ constructionLaws hb
 
 /--
-info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.closureCoreSwap_of_add_gmultBase' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.closureCoreSwap_of_outside' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms DeductionRequirements.closureCoreSwap_of_add_gmultBase
+#print axioms DeductionRequirements.closureCoreSwap_of_outside
 
 /-- The theory's symbols are the module's. -/
 theorem modSyms (g : protocolSig.FunSym) (hg : requirements.normal.inT g = true) :
@@ -208,24 +207,20 @@ theorem modSyms (g : protocolSig.FunSym) (hg : requirements.normal.inT g = true)
   rw [this] at hg
   cases hg
 
-/-- **Modulo the bases alone**: `GmultBase` under normal deduction, and the bases under what
-the first pass keeps, which give what is left of Gap 2. -/
-example (hgmB : DeductionRequirements.GmultBase registry requirements)
-    (hkept : ∀ (fresh : Bool)
-      (hF : fresh = true → DeductionOrder.FreshFacts registry requirements.tests),
-      requirements.Bases (requirements.kept [head] fresh hF))
-    {φ : TraceFormula protocolSig} (hb : φ.bridgeableB = true) :=
-  requirements.holds_iff_bases fullCarrier (fun _ h => by
+/-- **Soundness, with no gap left**: over the case study, a bridgeable lemma holds over every
+trace iff it holds over the traces the criteria keep. -/
+example {φ : TraceFormula protocolSig} (hb : φ.bridgeableB = true) :=
+  requirements.holds_iff_module fullCarrier (fun _ h => by
       rcases h with rfl | rfl | rfl | rfl | rfl <;> decide +kernel)
-    (by decide +kernel) [head] hgmB hkept modSyms constructionLaws hb
+    (by decide +kernel) [head] modSyms constructionLaws hb
 
 /--
-info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.holds_iff_bases' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.holds_iff_module' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms DeductionRequirements.holds_iff_bases
+#print axioms DeductionRequirements.holds_iff_module
 
 /-! Normal constructions are Tamarin's (N1): the application is its own normal form up to the
 arrangement of an AC symbol's arguments.  `(x + y) * (x - y)` normalizes to `x*x - y*y`, so it is

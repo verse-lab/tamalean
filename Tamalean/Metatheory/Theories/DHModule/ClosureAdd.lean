@@ -1427,7 +1427,7 @@ theorem sumCloses {M : Mode registry C.tests} :
       omega
 
 include hmod hsyms in
-/-- **The closure at `add`**, given its base. -/
+/-- **The closure at `add`.** -/
 theorem addCloses {M : Mode registry C.tests} {acc : GDetailedTrace Sig}
     {t : GState Sig} {args : List Sig.GTerm} (hacc : GSteps registry initialState acc t)
     (hnd : M.Inv acc) (honce : DerivedOnce acc)
