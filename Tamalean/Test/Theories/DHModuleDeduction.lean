@@ -10,7 +10,8 @@ Signed Diffie–Hellman over `diffie-hellman-additive` (`Tamalean/Examples/DHMod
 passes the checks of the criteria over the module (`DHModule.DeductionRequirements`), which the
 kernel decides, and its carrier has the construction laws, so that, modulo the two gaps
 (`DHModule.ClosureGap`, `DHModule.OrderGap`), its lemmas over every trace may be proved over the
-traces the criteria keep.
+traces the criteria keep.  Both gaps reduce to the bases at `add` and `gmult`, under normal
+deduction and under what the first pass keeps (`holds_iff_bases`).
 -/
 
 public section
@@ -200,6 +201,36 @@ info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.closureCoreSw
 -/
 #guard_msgs in
 #print axioms DeductionRequirements.closureCoreSwap_of_add_gmultBase
+
+/-- The theory's symbols are the module's. -/
+theorem modSyms (g : protocolSig.FunSym) (hg : requirements.normal.inT g = true) :
+    ModSym theorySymbols g := by
+  by_contra h
+  have : requirements.normal.inT g = false := by
+    cases g <;> first | rfl | exact absurd (by simp [ModSym, RingSym, theorySymbols]) h
+  rw [this] at hg
+  cases hg
+
+/-- **Modulo the bases alone**: `AddBase` and `GmultBase` under normal deduction, and their Kept
+forms under what the first pass keeps, which give what is left of Gap 2. -/
+example (haddB : AddBase registry requirements.tests theorySymbols)
+    (hgmB : DeductionRequirements.GmultBase registry requirements)
+    (hkept : ∀ (fresh : Bool)
+      (hF : fresh = true → DeductionOrder.FreshFacts registry requirements.tests),
+      AddBaseM (requirements.kept [head] fresh hF) theorySymbols ∧
+        DeductionRequirements.GmultBaseM registry requirements (requirements.kept [head] fresh hF))
+    {φ : TraceFormula protocolSig} (hb : φ.bridgeableB = true) :=
+  requirements.holds_iff_bases fullCarrier (fun _ h => by
+      rcases h with rfl | rfl | rfl | rfl | rfl <;> decide +kernel)
+    (by decide +kernel) [head] haddB hgmB hkept modSyms constructionLaws hb
+
+/--
+info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.holds_iff_bases' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms DeductionRequirements.holds_iff_bases
 
 /-! Normal constructions are Tamarin's (N1): the application is its own normal form up to the
 arrangement of an AC symbol's arguments.  `(x + y) * (x - y)` normalizes to `x*x - y*y`, so it is

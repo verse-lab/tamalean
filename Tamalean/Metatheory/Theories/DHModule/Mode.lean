@@ -73,6 +73,20 @@ theorem Extends.filter_sublist {acc blk : GDetailedTrace Sig} {t t' : GState Sig
     he.criterion.sublist (List.Sublist.append_left hsub acc),
     fun st hst => he.silent st (hsub.subset hst)⟩, hle, honce', hsub⟩
 
+/-- **A block for each state the run ends in, under hypotheses `H` on it, is a block for the
+run.** -/
+theorem exists_block_gen {acc : GDetailedTrace Sig} {H : GState Sig → Prop}
+    {P : GState Sig → GDetailedTrace Sig → GState Sig → Prop}
+    (h : ∀ t, GSteps registry initialState acc t → H t → ∃ blk t', P t blk t') :
+    ∃ blk, ∀ t, GSteps registry initialState acc t → H t → ∃ t', P t blk t' := by
+  by_cases hex : ∃ t, GSteps registry initialState acc t ∧ H t
+  · obtain ⟨t, ht, hH⟩ := hex
+    obtain ⟨blk, t', hP⟩ := h t ht hH
+    refine ⟨blk, fun t₁ ht₁ _ => ?_⟩
+    obtain rfl := steps_functional ht ht₁
+    exact ⟨t', hP⟩
+  · exact ⟨[], fun t ht hH => absurd ⟨t, ht, hH⟩ hex⟩
+
 /-- **One step of a run that derives nothing twice concludes `KD u`.** -/
 theorem kd_unique (hn : NormalConstruction.Requirements registry) {acc : GDetailedTrace Sig}
     {t : GState Sig} (hacc : GSteps registry initialState acc t) (honce : DerivedOnce acc)
