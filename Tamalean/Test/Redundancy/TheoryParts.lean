@@ -1,0 +1,136 @@
+module
+
+public import Tamalean
+public import Tamalean.Test.Theories.SumTally
+public import Tamalean.Test.Theories.SumXor
+public import Tamalean.Test.Theories.SumGroup
+meta import Tamalean
+meta import Tamalean.Test.Theories.SumTally
+meta import Tamalean.Test.Theories.SumXor
+meta import Tamalean.Test.Theories.SumGroup
+
+/-!
+# Criteria per theory of a table
+
+Three models over a theory whose normalizer is a union of tables, read as a table
+(`PerSymbolTheory`).  The frontend groups the table's symbols into its theories and gives each the
+slice of the check the kernel decides for it:
+
+* **the homomorphic tally next to a sum** (`sum_tally_parts.spthy`, `Test/Theories/SumTally.lean`):
+  the sum's non-cancelling slice and the tally's extracting slice at `hdec`;
+* **xor next to a sum** (`sum_xor.spthy`, `Test/Theories/SumXor.lean`): the sum's non-cancelling
+  slice and xor's, from the table's cancelling entry, also with `signing`'s ground equation;
+* **an abelian group next to a sum** (`sum_group.spthy`, `Test/Theories/SumGroup.lean`): the sum's
+  non-cancelling slice and the group's, from the table's group entry.
+
+Each slice has an order closure, so their union gives the model the full set of built-in criteria.
+`certify` proves the tally's lemmas over the traces they keep.
+-/
+
+@[expose] public section
+
+open Tamalean.Spec
+
+namespace Tamalean.Test.Redundancy.TheoryParts
+
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Theories
+
+/-! ## The tally next to a sum -/
+
+open Tamalean.Test.Theories.SumTally (normalized perSymbol laws Symbols) in
+instance : PerSymbolTheory Symbols :=
+  PerSymbolTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws
+
+#guard_msgs in
+tamarin_theory_file "../Spthy/spthy/sum_tally_parts.spthy"
+  with_theories [Tamalean.Test.Theories.SumTally.normalized]
+
+namespace SumTallyParts
+
+/-- The sum's theory and the tally's, each with its order closure. -/
+example : registryPart0 .msum ∧ registryPart0 .tag ∧ registryPart1 .hdec := by decide
+example : registrySlices.order.isSome := rfl
+
+/-- `d_msum_0` at a fresh name. -/
+def dmsum : GStep protocolSig :=
+  ⟨AttackerRules.kdTheory protocolSig .msum 0 (by decide), fun _ => .fresh 0, registry.theory⟩
+
+/-- **The sum keeps its restriction next to the tally**: no deconstruction at the sum. -/
+example : ¬ normalDeduction registrySlices.tests [dmsum] := by
+  intro h
+  have := (h.1 dmsum (by simp)).2 .msum 0 (by decide) (by decide) rfl
+  exact absurd this (by decide +kernel)
+
+/- The table's normalizer is a test theory's code, which no library precompiles, so the search runs
+it interpreted, which the check of the test library refuses (`tamalean.searchCompiled`). -/
+set_option tamalean.searchCompiled false in
+theorem tally_executable : Lemmas.tally_executable := by
+  certify
+
+set_option tamalean.searchCompiled false in
+theorem tally_integrity : Lemmas.tally_integrity := by
+  certify
+
+end SumTallyParts
+
+/-! ## xor next to a sum -/
+
+open Tamalean.Test.Theories.SumXor (normalized perSymbol laws Symbols) in
+instance : PerSymbolTheory Symbols :=
+  PerSymbolTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws
+
+#guard_msgs in
+tamarin_theory_file "../Spthy/spthy/sum_xor.spthy"
+  with_theories [Tamalean.Test.Theories.SumXor.normalized]
+
+#guard_msgs in
+tamarin_theory SumXorSigned with_theories [Tamalean.Test.Theories.SumXor.normalized]
+builtins: signing
+functions: msum/2, tag/1, xx/2, zz/0
+rule A: [Fr(~x), Fr(~y)] --> [Out(sign(msum(tag(~x), ~y), ~x)), Out(xx(~x, ~y))]
+end
+
+/-- With `signing`'s ground equation on top, the same two slices. -/
+example : SumXorSigned.registrySlices.order.isSome := rfl
+
+namespace SumXor
+
+/-- The sum's theory and xor's, each with its order closure. -/
+example : registryPart0 .msum ∧ registryPart0 .tag ∧ registryPart1 .xx ∧ registryPart1 .zz := by
+  decide
+example : registrySlices.order.isSome := rfl
+
+end SumXor
+
+/-! ## A group next to a sum -/
+
+open Tamalean.Test.Theories.SumGroup (normalized perSymbol laws Symbols) in
+instance : PerSymbolTheory Symbols :=
+  PerSymbolTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws
+
+#guard_msgs in
+tamarin_theory_file "../Spthy/spthy/sum_group.spthy"
+  with_theories [Tamalean.Test.Theories.SumGroup.normalized]
+
+namespace SumGroup
+
+/-- The sum's theory and the group's, each with its order closure. -/
+example : registryPart0 .msum ∧ registryPart0 .tag ∧ registryPart1 .gm ∧ registryPart1 .gi ∧
+    registryPart1 .gu := by
+  decide
+example : registrySlices.order.isSome := rfl
+
+/-- `d_gm_1` at a fresh name. -/
+def dgm₁ : GStep protocolSig :=
+  ⟨AttackerRules.kdTheory protocolSig .gm 1 (by decide), fun _ => .fresh 0, registry.theory⟩
+
+/-- **The group keeps its restriction next to the sum**: no deconstruction at the product's second
+argument. -/
+example : ¬ normalDeduction registrySlices.tests [dgm₁] := by
+  intro h
+  have := (h.1 dgm₁ (by simp)).2 .gm 1 (by decide) (by decide) rfl
+  exact absurd this (by decide +kernel)
+
+end SumGroup
+
+end Tamalean.Test.Redundancy.TheoryParts
