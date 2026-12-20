@@ -70,7 +70,7 @@ jobs:
           curl -sSfL https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Fetch the packages' sources
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: lake env true
       # A pull request starts from its own last build on the same main commit, else from main's
       # build of that commit; the merge queue from main's build of its base. Lake rebuilds what a
