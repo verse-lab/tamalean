@@ -81,6 +81,7 @@ public import Tamalean.Test.Redundancy.Cancellation
 public import Tamalean.Test.Redundancy.Groups
 public import Tamalean.Test.Redundancy.TheoryParts
 public import Tamalean.Test.Redundancy.TheoryUnion
+public import Tamalean.Test.Redundancy.HEncGroup
 public import Tamalean.Test.Redundancy.UnionElements
 public import Tamalean.Test.Redundancy.UnionKUSame
 public import Tamalean.Test.Reuse.Checker
@@ -200,6 +201,7 @@ public import Tamalean.Test.Theories.SumXor
 public import Tamalean.Test.Theories.SumGroup
 public import Tamalean.Test.Theories.SumHom
 public import Tamalean.Test.Theories.AddHom
+public import Tamalean.Test.Theories.HEncCipher
 public import Tamalean.Test.Theories.XorTheory
 public import Tamalean.Metatheory.Theories.Multiset.LeafAttr
 
