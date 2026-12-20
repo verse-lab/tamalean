@@ -357,14 +357,14 @@ one among them, so the context can record an observation twice. -/
 
 /-- **What names the goal of the action `A` at `s` among the observations `cands` of its head**,
 as the named tactic reads it: nothing where it is the only one; else its time point, `#s`, and
-where several are at `s`, its 1-based place among them. -/
+where several are at `s`, its place among them, counted from 0. -/
 @[expose] def slotSuffix (cands : List (GActionPattern Sig × TimeMetaId)) (A : GActionPattern Sig)
     (s : TimeMetaId) : String :=
   if cands.length ≤ 1 then "" else
   let here := cands.filter (·.2 == s)
   if here.length ≤ 1 then s!" #{s.val}" else
   match here.findIdx? (·.1 == A) with
-  | some i => s!" #{s.val} {i + 1}"
+  | some i => s!" #{s.val} {i}"
   | none => s!" #{s.val}"
 
 /-- **What names the premise `l` of the step at `t` among the occurrences `cands` of its head**:

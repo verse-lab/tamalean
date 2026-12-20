@@ -2669,7 +2669,7 @@ private def ctxObserved (ctx : Expr) : MetaM (Array Occurrence) := do
   return out
 
 /-- Select the entry named exactly `target`, at the time point `at?` names, and there by its
-premise position (`byPos`) or its 1-based place among those at that point.  A miss lists the
+premise position (`byPos`) or its place among those at that point, counted from 0.  A miss lists the
 names the context *does* offer (there is exactly one spelling per symbol — the registry's),
 ambiguity lists the candidates, each named as the tactic reads it.  An entry the context records
 twice (an action its step's solution added again) is one candidate. -/
@@ -2688,7 +2688,7 @@ available: {MessageData.joinSep (avail.map (m!"`{·}`")) ", "}"
   -- how the tactic names an occurrence: its time point, and its position where it shares it
   let nameOf := fun (o : Occurrence) =>
     let here := atTime o.time
-    let k := if byPos then o.pos else ((here.findIdx? (·.pat == o.pat)).getD 0) + 1
+    let k := if byPos then o.pos else (here.findIdx? (·.pat == o.pat)).getD 0
     if here.size ≤ 1 then s!"{what} {target} #{o.time}" else s!"{what} {target} #{o.time} {k}"
   let ambiguous : Array Occurrence → TacticM Occurrence := fun ms => do
     let listing ← ms.toList.mapM fun o => return m!"\n  `{nameOf o}` — {o.pat} @ #{o.time}"
@@ -2704,8 +2704,7 @@ available: {MessageData.joinSep (avail.map (m!"`{·}`")) ", "}"
       match k? with
       | none => if h : here.size = 1 then return here[0] else ambiguous here
       | some k =>
-          let pick? := if byPos then here.find? (·.pos == k)
-            else if k == 0 then none else here[k - 1]?
+          let pick? := if byPos then here.find? (·.pos == k) else here[k]?
           match pick? with
           | some o => return o
           | none => ambiguous here
@@ -4713,8 +4712,8 @@ syntax (name := chaseStx)
     (" using " term)? : tactic
 
 /-- `origin A [#t [k]] [using S]` — find the step that emitted the observed action named `A`
-(the one at `#t`, the `k`-th there where it has several) (`solveAction`), then the search's
-simplification. -/
+(the one at `#t`, there the one at place `k`, counted from 0 as `chase`'s positions are, where it
+has several) (`solveAction`), then the search's simplification. -/
 syntax (name := originStx)
   "origin " colGt ident (ppSpace colGt "#" num (ppSpace colGt num)?)? (" using " term)? : tactic
 

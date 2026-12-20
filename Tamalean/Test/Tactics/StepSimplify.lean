@@ -87,4 +87,12 @@ example : Tally.Lemmas.tally_integrity := by
   origin Cast #1
   origin Cast
 
+/-! Where one time point has several actions of one name, the listing names each by its place
+there, counted from 0 as `chase`'s positions are, and `origin A #t k` reads it so. -/
+def castAt (i : Nat) : GActionPattern Tally.protocolSig :=
+  .ProtoAction Tally.Action.Cast [.metaVar ⟨i⟩, .metaVar ⟨i⟩, .metaVar ⟨i⟩]
+
+#guard Refutation.Graph.slotSuffix [(castAt 1, ⟨2⟩), (castAt 3, ⟨2⟩)] (castAt 1) ⟨2⟩ = " #2 0"
+#guard Refutation.Graph.slotSuffix [(castAt 1, ⟨2⟩), (castAt 3, ⟨2⟩)] (castAt 3) ⟨2⟩ = " #2 1"
+
 end Tamalean.Test.Tactics.StepSimplify
