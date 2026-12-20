@@ -47,7 +47,10 @@ for one with an argument an admitted deconstruction may read as `KD` (`UsableKD`
 tests; `ClosureCore` is the rest.  Likewise `OrderGap` follows from its core
 (`orderGap_of_core`): it is proved where the deconstruction may be taken as it is
 (`OrderUsable`), and `OrderCore` is the rest.  The carrier's construction laws, which the
-criteria take too, are proved (`constructionLaws_withDestructors`, `Construction.lean`).
+criteria take too, are proved (`constructionLaws_withDestructors`, `Construction.lean`).  Both
+cores are proved for a theory whose symbols are the module's (the closures, `ClosureNeg.lean` to
+`ClosureExp.lean`, and `OrderKept.lean`), so the criteria are sound with no gap left
+(`DeductionRequirements.holds_iff_module`).
 -/
 
 @[expose] public section
