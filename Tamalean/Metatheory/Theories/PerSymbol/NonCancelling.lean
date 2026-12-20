@@ -25,12 +25,14 @@ from the theory's table, entry by entry (`NonCancelling`):
   arguments.  So `hdec(henc(m, pk(s)), s) ⇒ m` is no such rule: decryption extracts.
 
 For the construction laws, the merges and rules keep every property closed under subterms and
-the theory's applications (`SymbolKeeps`), and so do a group without a merge and its inverse,
-whose normal forms rebuild atoms of the arguments (`gNF_closed`); that alone gives them, for a
-table that cancels too (`constructionLaws_withDestructors_of_keeps`).  The builder's primitives that are such are decided
-per entry by the kernel (`nonCancellingB`, `nonCancelling_of_check`): kept symbols, and associative
-and commutative ones without a merge, with a linear merge `f(g(…x…), g(…y…)) ⇒ g(…h(x, y)…)`
-into a kept `g` whose `h` does not cancel, or without a unit.  A group, its inverse and a ring's
+the theory's applications (`SymbolKeeps`), and so do a group and its inverse, whose normal forms
+rebuild atoms of the arguments (`gNF_closed`), with a merge linear over another group: what it
+merges and negates is the merge's target at a key and a value of that group (`gpre_linear_closed`).
+That alone gives them, for a table that cancels too (`constructionLaws_withDestructors_of_keeps`).
+The builder's primitives that cancel at most to an argument are decided per entry by the kernel
+(`nonCancellingB`, `nonCancelling_of_check`): kept symbols, and associative and commutative ones
+without a merge, with a linear merge `f(g(…x…), g(…y…)) ⇒ g(…h(x, y)…)` into a kept `g` whose
+`h` does not cancel, or without a unit.  A group, its inverse and a ring's
 product cancel.  The check reads each entry and the entries it names, so a union of two such
 tables is decided the same way, with no proof of its own.
 -/
@@ -124,10 +126,20 @@ theorem Closed.app₂ {Q : GTerm TSig → Prop} (hQ : Closed P Q) {f : TSig.FunS
     · exact hx
     · exact hy
 
+/-- **A group's merge keeps every closed property**: none, or a merge linear in the `j`-th of
+`g`'s `n` arguments over a group `s` without a merge, with `g`'s rule at `s`'s unit. -/
+def MergeKeeps (u : TSig.FunSym) : Option (MergeForm TSig) → Prop
+  | none => True
+  | some (.linear g n j s none) => ∃ si e, P.lookup s = some (.group si e none) ∧
+      P.lookup si = some (.inverse s e) ∧ P.lookup e = some .kept ∧
+      P.lookup g = some (.root (.rules [unitRule g n j e u])) ∧ TSig.funArity g = n ∧ j < n ∧
+      TSig.funArity s = 2 ∧ TSig.funArity si = 1 ∧ TSig.funArity e = 0
+  | some _ => False
+
 /-- **An entry keeps every closed property**: an associative and commutative symbol is binary,
 with a constant for its unit, and what a merge or a rule yields from terms with the property has
-it; a group without a merge and its inverse have their three symbols in the table, at their
-arities. -/
+it; a group and its inverse have their three symbols in the table, at their arities, and a merge
+that keeps them (`MergeKeeps`). -/
 def SymbolKeeps (f : TSig.FunSym) : SymbolNorm TSig → Prop
   | .kept => True
   | .ac u m => TSig.funArity f = 2 ∧ TSig.funArity u = 0 ∧
@@ -135,11 +147,11 @@ def SymbolKeeps (f : TSig.FunSym) : SymbolNorm TSig → Prop
         (acMerge P u m).combine g g' = some h → Q h
   | .acOnly => TSig.funArity f = 2
   | .root r => ∀ Q, Closed P Q → ∀ args t, (∀ a ∈ args, Q a) → r.rewrite f args = some t → Q t
-  | .group i u none => TSig.funArity f = 2 ∧ TSig.funArity i = 1 ∧ TSig.funArity u = 0 ∧
-      P.isOpaque i = false ∧ P.isOpaque u = false
+  | .group i u m => TSig.funArity f = 2 ∧ TSig.funArity i = 1 ∧ TSig.funArity u = 0 ∧
+      P.isOpaque i = false ∧ P.isOpaque u = false ∧ MergeKeeps P u m
   | .inverse m u => TSig.funArity f = 1 ∧ TSig.funArity m = 2 ∧ TSig.funArity u = 0 ∧
-      P.lookup m = some (.group f u none) ∧ P.isOpaque u = false
-  | .group _ _ (some _) | .ring _ _ _ _ => False
+      P.isOpaque u = false ∧ ∃ mg, P.lookup m = some (.group f u mg) ∧ MergeKeeps P u mg
+  | .ring _ _ _ _ => False
 
 /-- **What a table that cancels at most to an argument satisfies**, entry by entry. -/
 structure NonCancelling : Prop where
@@ -386,6 +398,14 @@ theorem gNF_closed {mult inv one : TSig.FunSym}
     exact hsub (Theories.DHGroup.gflat_atoms a v hva).2 (hargs a ha)
   exact genc_closed hu hop hinv _ _ (fun v h => hv v (.inl h)) (fun v h => hv v (.inr h))
 
+/-- **A group's normal form of a bag of atoms with a closed property has it.** -/
+theorem gNF_closed' {mult inv one : TSig.FunSym} (hu : Q (.func one []))
+    (hop : ∀ a b, Q a → Q b → Q (.func mult [a, b])) (hinv : ∀ a, Q a → Q (.func inv [a]))
+    {X : Theories.DHGroup.SBag TSig} (hX : ∀ v, Theories.DHGroup.InBag v X → Q v) :
+    Q (Theories.DHGroup.gNF mult inv one X) :=
+  genc_closed hu hop hinv _ _ (fun v h => hX v (Theories.DHGroup.mem_nfPair (.inl h)))
+    (fun v h => hX v (Theories.DHGroup.mem_nfPair (.inr h)))
+
 /-- **A sum keeps a closed property** that its merges keep. -/
 theorem sum_closed {M : Merge TSig} {op u : TSig.FunSym}
     (hsub : ∀ {v t : GTerm TSig}, v.IsSubterm t → Q t → Q v)
@@ -542,6 +562,80 @@ variable {P : PerSymbol TSig} {E rules : Equations TSig} (h : Laws P E rules)
   (hkp : ∀ f k, P.lookup f = some k → SymbolKeeps P f k)
 include h hkp
 
+omit h hkp in
+/-- **A merge linear over a group keeps every closed property**: what it merges and negates is `g`
+at a key and a value of the group, both built from the atoms'. -/
+theorem gpre_linear_closed {Q : GTerm TSig → Prop} (hQ : Closed P Q) {u g s si e : TSig.FunSym}
+    {n j : Nat} (hs : P.lookup s = some (.group si e none))
+    (hsi : P.lookup si = some (.inverse s e))
+    (he : P.lookup e = some .kept) (hg : P.lookup g = some (.root (.rules [unitRule g n j e u])))
+    (hgn : TSig.funArity g = n) (hj : j < n) (hs2 : TSig.funArity s = 2)
+    (hsi1 : TSig.funArity si = 1) (he0 : TSig.funArity e = 0)
+    {X : Theories.DHGroup.SBag TSig} (hX : ∀ v, Theories.DHGroup.InBag v X → Q v) :
+    ∀ v, Theories.DHGroup.InBag v ((Merge.linear P.baseTop u g n j s none).gpre
+      (groupNeg P u (some (.linear g n j s none))) X) → Q v := by
+  have heQ : Q (.func e []) := hQ.app e (isOpaque_of_lookup he) [] (by simp [he0]) (by simp)
+  have hsQ := hQ.app₂ (isOpaque_of_lookup hs) hs2
+  have hsiQ : ∀ a, Q a → Q (.func si [a]) := fun a ha =>
+    hQ.app si (isOpaque_of_lookup hsi) [a] (by simp [hsi1]) (by simp [ha])
+  -- the group's sum and inverse of values with the property have it
+  have hsum : ∀ a b, Q a → Q b → Q (P.baseTop s [a, b]) := fun a b ha hb => by
+    rw [baseTop_of_lookup hs]
+    change Q (Theories.DHGroup.gmul s si e a b)
+    exact gNF_closed hQ.sub heQ hsQ hsiQ (args := [a, b]) (by simp [ha, hb]) fun v hv => by
+      rcases hv with hv | hv <;> rcases List.mem_append.mp hv with hv | hv
+      · exact ⟨a, by simp, .inl hv⟩
+      · exact ⟨b, by simp, .inl hv⟩
+      · exact ⟨a, by simp, .inr hv⟩
+      · exact ⟨b, by simp, .inr hv⟩
+  have hneg1 : ∀ a, Q a → Q (P.baseTop si [a]) := fun a ha => by
+    rw [baseTop_of_lookup hsi]
+    simp only [SymbolNorm.withoutMerge, SymbolNorm.apply]
+    exact gNF_closed hQ.sub heQ hsQ hsiQ (args := [a]) (by simp [ha]) fun v hv =>
+      ⟨a, by simp, hv.symm⟩
+  -- `g` at a key and a value with the property, other than the unit
+  have hbuild : ∀ (k : List (GTerm TSig)) (t r : GTerm TSig), (∀ w ∈ k, Q w) → Q t →
+      k.length + 1 = n → linBuild P.baseTop u g j k t = some r → Q r := fun k t r hk ht hl hr => by
+    obtain ⟨rfl, hne⟩ := linBuild_some.mp hr
+    rw [baseTop_unitRule hg hj hl] at hne ⊢
+    split_ifs at hne ⊢ with hte
+    · exact absurd rfl hne
+    · refine hQ.app g (isOpaque_of_lookup hg) _ ?_ fun w hw => ?_
+      · rw [hgn, ← hl]
+        exact (argPut_of_argSplit (argSplit_argPut (k := k) t (by omega))).2.symm
+      · rcases mem_argPut.mp hw with rfl | hw
+        · exact ht
+        · exact hk w hw
+  have hsplit : ∀ {w : GTerm TSig} {k : List (GTerm TSig)} {v : GTerm TSig}, Q w →
+      linSplit g n j none w = some (k, v) → (∀ x ∈ k, Q x) ∧ Q v ∧ k.length + 1 = n :=
+    fun {w k v} hw hsp => by
+      rcases linSplit_cases hsp with ⟨rfl, hl⟩ | ⟨-, -, o, ho, -⟩
+      · exact ⟨fun x hx => hQ.sub (.func (mem_argPut.mpr (Or.inr hx)) (.refl _)) hw,
+          hQ.sub (.func (mem_argPut.mpr (Or.inl rfl)) (.refl _)) hw, hl⟩
+      · cases ho
+  intro v hv
+  rcases hv with hv | hv
+  · refine forall_foldr_ins (P := Q) (fun g' f' r hg' hf' hm hr => ?_) (R := []) (by simp)
+      (fun w hw => ?_) v hv
+    · obtain ⟨k, va, vb, ha, hb⟩ := linear_mergeable.mp hm
+      rw [linear_combine ha hb] at hr
+      obtain ⟨hk, hva, hl⟩ := hsplit hg' ha
+      exact hbuild k _ r hk (hsum va vb hva (hsplit hf' hb).2.1) hl hr
+    · rcases List.mem_append.mp hw with hw | hw
+      · exact hX w (.inl hw)
+      · obtain ⟨w', hw', hn⟩ := List.mem_filterMap.mp hw
+        have hw'Q := hX w' (.inr (List.mem_filter.mp hw').1)
+        have hinvOf : SymbolNorm.invOf P.lookup s = some si := by simp [SymbolNorm.invOf, hs]
+        cases hsp : linSplit g n j none w' with
+        | none => simp [groupNeg, MergeForm.neg, hsp] at hn
+        | some p =>
+            obtain ⟨k, va⟩ := p
+            simp only [groupNeg, Option.map_some, Option.getD_some, MergeForm.neg, hsp,
+              hinvOf] at hn
+            obtain ⟨hk, hva, hl⟩ := hsplit hw'Q hsp
+            exact hbuild k _ w hk (hneg1 va hva) hl hn
+  · exact hX v (.inr (List.mem_filter.mp hv).1)
+
 /-- **The table's normalizing constructor keeps every closed property**, from an application with
 it, where every entry keeps them. -/
 theorem top_closed_of_keeps {Q : GTerm TSig → Prop} (hQ : Closed P Q) (f : TSig.FunSym)
@@ -556,32 +650,52 @@ theorem top_closed_of_keeps {Q : GTerm TSig → Prop} (hQ : Closed P Q) (f : TSi
       | kept => rw [top_kept hk]; exact hdef
       | ring _ _ _ _ => exact hkeep.elim
       | group i u m =>
-          cases m with
-          | some _ => exact hkeep.elim
-          | none =>
-              obtain ⟨hf2, hi1, hu0, hio, huo⟩ := hkeep
-              rcases args with _ | ⟨a, _ | ⟨b, _ | ⟨c, rest⟩⟩⟩
-              · rw [top_group_of_length hk (by simp)]; exact hdef
-              · rw [top_group_of_length hk (by simp)]; exact hdef
-              · rw [top_group hk]
-                exact gNF_closed hQ.sub (hQ.app u huo [] (by simp [hu0]) (by simp))
-                  (hQ.app₂ hfo hf2) (fun x hx => hQ.app i hio [x] (by simp [hi1]) (by simp [hx]))
-                  hargs fun v hv => by
-                    rcases hv with hv | hv <;> rcases List.mem_append.mp hv with hv | hv
-                    · exact ⟨a, by simp, .inl hv⟩
-                    · exact ⟨b, by simp, .inl hv⟩
-                    · exact ⟨a, by simp, .inr hv⟩
-                    · exact ⟨b, by simp, .inr hv⟩
-              · rw [top_group_of_length hk (by simp)]; exact hdef
+          obtain ⟨hf2, hi1, hu0, hio, huo, hmk⟩ := hkeep
+          have huQ : Q (.func u []) := hQ.app u huo [] (by simp [hu0]) (by simp)
+          have hiQ : ∀ x, Q x → Q (.func i [x]) := fun x hx =>
+            hQ.app i hio [x] (by simp [hi1]) (by simp [hx])
+          rcases args with _ | ⟨a, _ | ⟨b, _ | ⟨c, rest⟩⟩⟩
+          · rw [top_group_of_length hk (by simp)]; exact hdef
+          · rw [top_group_of_length hk (by simp)]; exact hdef
+          · have hab : ∀ v, Theories.DHGroup.InBag v
+                (Theories.DHGroup.gadd (Theories.DHGroup.gflat f i u a)
+                  (Theories.DHGroup.gflat f i u b)) → Q v := fun v hv => by
+              rcases hv with hv | hv <;> rcases List.mem_append.mp hv with hv | hv
+              · exact hQ.sub (Theories.DHGroup.gflat_atoms a v (.inl hv)).2 (hargs a (by simp))
+              · exact hQ.sub (Theories.DHGroup.gflat_atoms b v (.inl hv)).2 (hargs b (by simp))
+              · exact hQ.sub (Theories.DHGroup.gflat_atoms a v (.inr hv)).2 (hargs a (by simp))
+              · exact hQ.sub (Theories.DHGroup.gflat_atoms b v (.inr hv)).2 (hargs b (by simp))
+            cases m with
+            | none =>
+                rw [top_group hk]
+                exact gNF_closed' huQ (hQ.app₂ hfo hf2) hiQ hab
+            | some mf =>
+                rw [top_groupM hk]
+                match mf, hmk with
+                | .linear g n j s none, ⟨si, e, hs, hsi, he, hg, hgn, hj, hs2, hsi1, he0⟩ =>
+                    exact gNF_closed' huQ (hQ.app₂ hfo hf2) hiQ
+                      (gpre_linear_closed hQ hs hsi he hg hgn hj hs2 hsi1 he0 hab)
+          · rw [top_group_of_length hk (by simp)]; exact hdef
       | inverse m u =>
-          obtain ⟨hf1, hm2, hu0, hm, huo⟩ := hkeep
+          obtain ⟨hf1, hm2, hu0, huo, mg, hm, hmk⟩ := hkeep
+          have huQ : Q (.func u []) := hQ.app u huo [] (by simp [hu0]) (by simp)
+          have hmQ := hQ.app₂ (isOpaque_of_lookup hm) hm2
+          have hfQ : ∀ x, Q x → Q (.func f [x]) := fun x hx =>
+            hQ.app f hfo [x] (by simp [hf1]) (by simp [hx])
           rcases args with _ | ⟨a, _ | ⟨b, rest⟩⟩
           · rw [top_inverse_of_length hk (by simp)]; exact hdef
-          · rw [top_inverse hk hm]
-            exact gNF_closed hQ.sub (hQ.app u huo [] (by simp [hu0]) (by simp))
-              (hQ.app₂ (isOpaque_of_lookup hm) hm2)
-              (fun x hx => hQ.app f hfo [x] (by simp [hf1]) (by simp [hx]))
-              hargs fun v hv => ⟨a, by simp, hv.symm⟩
+          · have ha : ∀ v, Theories.DHGroup.InBag v (Theories.DHGroup.gflat m f u a).swap → Q v :=
+              fun v hv => hQ.sub (Theories.DHGroup.gflat_atoms a v hv.symm).2 (hargs a (by simp))
+            cases mg with
+            | none =>
+                rw [top_inverse hk hm]
+                exact gNF_closed' huQ hmQ hfQ ha
+            | some mf =>
+                rw [top_inverseM hk hm]
+                match mf, hmk with
+                | .linear g n j s none, ⟨si, e, hs, hsi, he, hg, hgn, hj, hs2, hsi1, he0⟩ =>
+                    exact gNF_closed' huQ hmQ hfQ
+                      (gpre_linear_closed hQ hs hsi he hg hgn hj hs2 hsi1 he0 ha)
           · rw [top_inverse_of_length hk (by simp)]; exact hdef
       | root r =>
           rw [top_root hk]
