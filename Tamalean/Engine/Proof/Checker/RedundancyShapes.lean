@@ -157,4 +157,10 @@ search runs it compiled. -/
     (args : List Sig.GTerm) : Bool :=
   onLayer inT (T.normTerm (.func g args))
 
+/-- **What a theory without criteria of its own admits**: every deconstruction at its symbols but
+at the second argument of a commutative symbol. -/
+@[noinline] def exemptAdmits (T : GTheory Sig) (g : Sig.FunSym) (i : Nat) (_ : Sig.GTerm)
+    (_ : List Sig.GTerm) : Bool :=
+  !(decide (g ∈ T.commutative) && i == 1)
+
 end Tamalean.Engine

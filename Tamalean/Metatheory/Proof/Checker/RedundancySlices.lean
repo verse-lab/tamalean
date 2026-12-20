@@ -241,6 +241,20 @@ theorem GTheory.LayerAtomsLaw.union {T : GTheory Sig} {in₁ in₂ : Sig.FunSym 
       have hg₂ : in₂ g = true := by simpa [TheoryDeduction.unionInT, hg₁] using hg
       exact key h₂ (fun f hf => by simp [TheoryDeduction.unionInT, hf]) g hg₂
 
+open Tamalean.Metatheory in
+/-- **The layer-atom law of a part of a theory's layer survives the model's destructors**, from
+the theory's law for that part. -/
+theorem RTheory.withDestructors_layerAtomsLaw_of (R : RTheory Sig.toGTermSignature)
+    (D : DestructorRules Sig.toGTermSignature) (hc : R.Composable) (hd : D.DisjointFrom R)
+    {inT : Sig.FunSym → Bool} (hle : ∀ f, inT f = true → R.isOpaque f = false)
+    (hR : LayerAtomsClosed inT R.top) :
+    (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).LayerAtomsLaw inT := by
+  have h : LayerAtomsClosed inT (destrTop R D) := by
+    intro f hf args u hu
+    rw [destrTop_of_none R D (ruleFor_of_inTheory R D hd (hle f hf))] at hu
+    exact hR f hf args u hu
+  exact fun _ hg vs _ hw => h.norm_func hg vs hw
+
 end Tamalean.Engine
 
 namespace Tamalean.Metatheory
