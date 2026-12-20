@@ -13,6 +13,7 @@ public import Tamalean.Metatheory.Theories.Extracting
 public import Tamalean.Metatheory.Theories.NormalizedEquationalTheory
 public import Tamalean.Metatheory.Theories.PerSymbol
 public import Tamalean.Metatheory.Theories.PerSymbol.NonCancelling
+public import Tamalean.Metatheory.Theories.PerSymbol.Extracting
 public import Tamalean.Metatheory.Theories.PerSymbol.Cancel
 public import Tamalean.Metatheory.Theories.Xor
 public import Tamalean.Metatheory.Proof.Checker.RedundancyUnion
