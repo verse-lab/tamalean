@@ -82,6 +82,7 @@ public import Tamalean.Test.Redundancy.Groups
 public import Tamalean.Test.Redundancy.TheoryParts
 public import Tamalean.Test.Redundancy.TheoryUnion
 public import Tamalean.Test.Redundancy.HEncGroup
+public import Tamalean.Test.Redundancy.HEncDec
 public import Tamalean.Test.Redundancy.UnionElements
 public import Tamalean.Test.Redundancy.UnionKUSame
 public import Tamalean.Test.Reuse.Checker
