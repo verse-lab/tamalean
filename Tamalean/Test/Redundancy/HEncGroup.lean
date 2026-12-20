@@ -18,9 +18,9 @@ groups: the plaintexts' (`padd`), a plain group, and the ciphertexts' (`hadd`), 
 * The ciphertexts' entry, with `henc`'s unit rule, gives it the merged group's facts at `hadd`,
   `hneg`, `hzero` and `henc` (`PerSymbol.mergedCarrier_withDestructors`), and the merged group's
   slice (`MergedLocal.slice`).
-* The two unite (`Slice.union`), each with its order closure.  The model gets normal construction,
-  normal deduction with each slice's tests, pairing, the merges and the commutative criterion
-  (`Slice.deductionCriteria`).
+* The two unite (`Slice.union`), each with its order closure, so the model gets the built-in
+  criteria; the carrier has the construction laws, since every entry of the table keeps every
+  closed property (`PerSymbol.keepsB`).
 
 The kernel checks the merged group's tests on steps: a deconstruction at the product's second
 argument is ruled out; one whose key removes a ciphertext's key and keeps another atom is admitted;
@@ -93,16 +93,39 @@ theorem facts : Slice.Facts registry slices.tests.inT where
   readers := by decide +kernel
   commutative := ⟨by decide +kernel⟩
 
+theorem consT : ∀ g, (perSymbol theorySymbols).isOpaque g = false →
+    protocolSig.isDestructor g = false := by
+  intro g hg
+  have := List.all_eq_true.mp (show protocolSig.funSymbols.all
+      (fun f => (perSymbol theorySymbols).isOpaque f || !protocolSig.isDestructor f) = true
+    by decide +kernel) g (GTermSignature.funSymbols_complete _ g)
+  simpa [hg] using this
+
+/-- The carrier's construction laws: every entry keeps every closed property. -/
+theorem constructionLaws : registry.theory.ConstructionLaws :=
+  constructionLaws_withDestructors_of_keeps (laws theorySymbols) destructors _ _
+    (keeps_of_check (laws theorySymbols) (by decide +kernel)) consT (by decide)
+
+/-- The union's order closure. -/
+def order : LocalOrderClosure registry slices.tests [pairingHead] :=
+  (plainFacts.loc.localOrderClosure [pairingHead]).union
+    (cipherFacts.loc.localOrderClosure [pairingHead]) disjoint
+    (fun g h => (plainSlice.single g h).1) (fun g h => (cipherSlice.single g h).1)
+    plainSlice.onLayer cipherSlice.onLayer
+
 instance : HasRedundancyCriteria registry where
-  criteria := slices.deductionCriteria facts
+  criteria := slices.criteria facts order (by decide +kernel)
+    (.ofCheck (by decide +kernel) constructionLaws)
 
 instance : Refutation.Checker.ReductionEvidence
     (HasRedundancyCriteria.criteria (registry := registry)) :=
-  slices.deductionEvidence facts (.ofSplit registry_split)
+  slices.evidence facts order (by decide +kernel) (.ofCheck (by decide +kernel) constructionLaws)
+    (.ofSplit registry_split)
 
 instance : Refutation.Checker.ReductionEvidenceSound
     (HasRedundancyCriteria.criteria (registry := registry)) :=
-  slices.deductionEvidence_sound facts (.ofSplit registry_split)
+  slices.evidence_sound facts order (by decide +kernel)
+    (.ofCheck (by decide +kernel) constructionLaws) (.ofSplit registry_split)
 
 /-! ## The tests on steps -/
 
