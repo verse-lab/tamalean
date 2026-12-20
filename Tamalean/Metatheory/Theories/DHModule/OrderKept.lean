@@ -20,9 +20,12 @@ concluded the premise and replaces the premise by its parts (`parts`, `mparts`, 
 Under `Mode.kept` a deconstruction concludes only a term the run has not as `KU`, and, with fresh
 names, only one with a fresh name; one without is built from public names.
 
-The closures under `Mode.kept` rest on the bases in their Kept forms (`AddBaseM`, `GmultBaseM`
-under `DeductionRequirements.kept`).  `DeductionRequirements.holds_iff_bases` is soundness modulo
-the bases alone, in both forms, for a theory whose symbols are the module's.
+The closures under a mode rest on its bases (`DeductionRequirements.Bases`): `AddBase` and
+`GmultBase` in the mode's form, and the cases where a deconstruction the closure takes may not
+conclude under the mode, a negation (`AddBlockedM`) or a power (`GmultBlockedM`) the run already
+has as `KU` or, with fresh names, one without a fresh name.  Normal deduction has neither.
+`DeductionRequirements.holds_iff_bases` is soundness modulo `AddBase`, `GmultBase` and the bases
+under `DeductionRequirements.kept`, for a theory whose symbols are the module's.
 -/
 
 @[expose] public section
@@ -48,6 +51,13 @@ def kept (heads : List (TransparentHead registry)) (fresh : Bool)
     (fun g hg => (by simpa using List.all_eq_true.mp C.single g hg :
       C.normal.inT g = true ∧ 0 < Sig.funArity g)) heads fresh hF
 
+/-- **The bases of the closures under the mode `M`.** -/
+structure Bases (M : Mode registry C.tests) : Prop where
+  add : AddBaseM M S
+  addBlocked : AddBlockedM M S
+  gmult : GmultBaseM registry C M
+  gmultBlocked : GmultBlockedM registry C M
+
 variable (hmod : FullCarrier registry.theory S)
   (hring : ∀ f, RingSym S f → C.normal.inT f = true)
   (hgrp : C.normal.inT S.exp = true ∧ C.normal.inT S.neutral = true ∧
@@ -55,15 +65,15 @@ variable (hmod : FullCarrier registry.theory S)
 
 include hmod hring hgrp in
 /-- **The closure at a symbol of the module with arguments**, under a mode, given the bases. -/
-theorem closesAt_of_bases {M : Mode registry C.tests} (haddB : AddBaseM M S)
-    (hgmB : GmultBaseM registry C M) {g : Sig.FunSym} (hg : ModSym S g)
+theorem closesAt_of_bases {M : Mode registry C.tests} (hB : C.Bases M) {g : Sig.FunSym}
+    (hg : ModSym S g)
     (hpos : 0 < Sig.funArity g) : ClosesAt registry C M g := by
   have hsyms : C.normal.inT S.add = true ∧ C.normal.inT S.neg = true ∧
       C.normal.inT S.zero = true :=
     ⟨hring _ (.inl rfl), hring _ (.inr (.inl rfl)), hring _ (.inr (.inr (.inl rfl)))⟩
   have hadd : AddCloses registry C M := fun hacc hnd honce hlen hargs =>
-    C.addCloses hmod.toRing.toModule hsyms haddB hacc hnd honce hlen hargs
-  have hgm : ClosesAt registry C M S.gmult := C.gmultCloses hmod hring hgrp hadd hgmB
+    C.addCloses hmod.toRing.toModule hsyms hB.add hB.addBlocked hacc hnd honce hlen hargs
+  have hgm : ClosesAt registry C M S.gmult := C.gmultCloses hmod hring hgrp hadd hB.gmult hB.gmultBlocked
   obtain ⟨-, hneg, hzer⟩ := arities S
   obtain ⟨hxar, hnar, -⟩ := arities_exp S
   obtain ⟨-, honear⟩ := arities_mult S
@@ -92,14 +102,13 @@ theory whose symbols are the module's: the closure at the step's symbol on its a
 theorem orderCoreRest_of_bases (heads : List (TransparentHead registry))
     (hsymsT : ∀ g, C.normal.inT g = true → ModSym S g)
     (hbases : ∀ (fresh : Bool) (hF : fresh = true → DeductionOrder.FreshFacts registry C.tests),
-      AddBaseM (C.kept heads fresh hF) S ∧ GmultBaseM registry C (C.kept heads fresh hF)) :
+      C.Bases (C.kept heads fresh hF)) :
     OrderCoreRest registry C.tests heads := by
   have hidem := registry.theory.normTerm_idempotent
   intro fresh acc st
   by_cases hFF : fresh = true → DeductionOrder.FreshFacts registry C.tests
   swap
   · exact ⟨[], fun hF => absurd hF hFF⟩
-  obtain ⟨haddB, hgmB⟩ := hbases fresh hFF
   -- a block for the state the run ends in
   obtain ⟨blk, hb⟩ := exists_block_gen (registry := registry) (acc := acc)
     (H := fun t => (C.kept heads fresh hFF).Inv acc ∧ DerivedOnce acc ∧
@@ -129,7 +138,7 @@ theorem orderCoreRest_of_bases (heads : List (TransparentHead registry))
         · subst hki
           exact hprem
         · exact .inl (hkeys k hk' hki)
-      obtain ⟨blk₁, t₁, he₁, hk₁⟩ := C.closesAt_of_bases hmod hring hgrp haddB hgmB
+      obtain ⟨blk₁, t₁, he₁, hk₁⟩ := C.closesAt_of_bases hmod hring hgrp (hbases fresh hFF)
         (hsymsT g hg) (by omega) hacc hk honce hlen hargs
       obtain ⟨blk₂, t₂, he₂, hKU, -⟩ := Mode.toKU _ (he₁.steps hacc) he₁.criterion hk₁
       refine ⟨blk₁ ++ blk₂, t₂, he₁.trans he₂, fun g' i' hi' hr' => ?_⟩
@@ -142,12 +151,12 @@ theorem orderCoreRest_of_bases (heads : List (TransparentHead registry))
 
 include hmod hring hgrp in
 /-- **The criteria are a sound optimization, modulo the bases**: `AddBase` and `GmultBase` under
-normal deduction, and their Kept forms under what the first pass keeps, for a theory whose
-symbols are the module's. -/
+normal deduction, and the bases under what the first pass keeps, for a theory whose symbols are
+the module's. -/
 theorem holds_iff_bases (heads : List (TransparentHead registry))
     (haddB : AddBase registry C.tests S) (hgmB : GmultBase registry C)
     (hkept : ∀ (fresh : Bool) (hF : fresh = true → DeductionOrder.FreshFacts registry C.tests),
-      AddBaseM (C.kept heads fresh hF) S ∧ GmultBaseM registry C (C.kept heads fresh hF))
+      C.Bases (C.kept heads fresh hF))
     (hsymsT : ∀ g, C.normal.inT g = true → ModSym S g)
     (h₃ : registry.theory.ConstructionLaws) {φ : TraceFormula Sig} (hb : φ.bridgeableB = true) :
     φ.Holds registry ↔ φ.HoldsNonRedundant registry

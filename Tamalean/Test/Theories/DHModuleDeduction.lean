@@ -211,14 +211,13 @@ theorem modSyms (g : protocolSig.FunSym) (hg : requirements.normal.inT g = true)
   rw [this] at hg
   cases hg
 
-/-- **Modulo the bases alone**: `AddBase` and `GmultBase` under normal deduction, and their Kept
-forms under what the first pass keeps, which give what is left of Gap 2. -/
+/-- **Modulo the bases alone**: `AddBase` and `GmultBase` under normal deduction, and the bases
+under what the first pass keeps, which give what is left of Gap 2. -/
 example (haddB : AddBase registry requirements.tests theorySymbols)
     (hgmB : DeductionRequirements.GmultBase registry requirements)
     (hkept : ∀ (fresh : Bool)
       (hF : fresh = true → DeductionOrder.FreshFacts registry requirements.tests),
-      AddBaseM (requirements.kept [head] fresh hF) theorySymbols ∧
-        DeductionRequirements.GmultBaseM registry requirements (requirements.kept [head] fresh hF))
+      requirements.Bases (requirements.kept [head] fresh hF))
     {φ : TraceFormula protocolSig} (hb : φ.bridgeableB = true) :=
   requirements.holds_iff_bases fullCarrier (fun _ h => by
       rcases h with rfl | rfl | rfl | rfl | rfl <;> decide +kernel)

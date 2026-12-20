@@ -32,8 +32,9 @@ What is left (`AddBase`) is a list of atoms and readable terms with sign `-`, on
 negative atom and a negation that may not be read (the run has `KD` of the negation from a
 deconstruction at `add`) and that is no sum of at most two terms the run knew before the term
 (`DeductionRequirements.closureCoreSwap_of_base`).  Under a mode (`Mode`) the base is `AddBaseM`,
-where a negation may also be one the mode may not conclude; under normal deduction it is
-`AddBase` (`addBaseM_plain`).
+which is `AddBase` under normal deduction (`addBaseM_plain`), and with it the case of a negation
+that may be read but that the mode may not conclude (`AddBlockedM`), which normal deduction does
+not have (`addBlockedM_plain`).
 -/
 
 @[expose] public section
@@ -551,17 +552,7 @@ def SumClosesM {D : TheoryDeduction Sig} (M : Mode registry D) (S : Symbols Sig.
     (acc : GDetailedTrace Sig) (t : GState Sig) (L : List (Bool × Sig.GTerm)) : Prop :=
   ∃ blk t', M.Ext acc t blk t' ∧ Known t' (sval S L)
 
-/-- **`NegReadable` under the mode `M`**: and the deconstruction at `neg` may conclude the
-negation (`Mode.CanKD`), unless the run has its `KD`. -/
-def NegReadableM {D : TheoryDeduction Sig} (M : Mode registry D)
-    (S : Symbols Sig.toGTermSignature) (acc : GDetailedTrace Sig) (t : GState Sig)
-    (c : Sig.GTerm) : Prop :=
-  NegReadable registry D S acc c ∧
-    (GFact.KD (registry.theory.normTerm (.func S.neg [c])) ∉ t.persistent →
-      M.CanKD t (registry.theory.normTerm (.func S.neg [c])))
-
-/-- **`AddBase` under the mode `M`**, with `NegReadableM` for `NegReadable`: under
-`Mode.plain` it is `AddBase` (`addBaseM_plain`). -/
+/-- **`AddBase` under the mode `M`**: under `Mode.plain` it is `AddBase` (`addBaseM_plain`). -/
 def AddBaseM {D : TheoryDeduction Sig} (M : Mode registry D)
     (S : Symbols Sig.toGTermSignature) : Prop :=
   ∀ {acc : GDetailedTrace Sig} {t : GState Sig} (L : List (Bool × Sig.GTerm)),
@@ -569,7 +560,24 @@ def AddBaseM {D : TheoryDeduction Sig} (M : Mode registry D)
     (∀ e ∈ L, registry.theory.normTerm e.2 = e.2 ∧ Known t e.2 ∧
       (IsGAtom S.add S.neg S.zero e.2 ∨ e.1 = false ∧ Readable S acc e.2)) →
     (∃ c, (false, c) ∈ L ∧ ¬ IsGAtom S.add S.neg S.zero c ∧
-      (gflat S.add S.neg S.zero c).2 ≠ [] ∧ ¬ NegReadableM M S acc t c ∧
+      (gflat S.add S.neg S.zero c).2 ≠ [] ∧ ¬ NegReadable registry D S acc c ∧
+      ¬ ∃ P : List (Bool × Sig.GTerm), P.length ≤ 2 ∧
+        (∀ p ∈ P, registry.theory.normTerm p.2 = p.2 ∧ Known t p.2 ∧ kidx acc p.2 < kidx acc c) ∧
+        ∀ x, (P.map (scoef S x)).sum = - coef S.add S.neg S.zero x c) →
+    SumClosesM M S acc t L
+
+/-- **A negation that may be read but that the mode `M` may not conclude** (`Mode.CanKD`): the
+run has no `KD` of it, and, under what the first pass keeps, has its `KU` or, with fresh names,
+it has none.  The other conditions are `AddBase`'s. -/
+def AddBlockedM {D : TheoryDeduction Sig} (M : Mode registry D)
+    (S : Symbols Sig.toGTermSignature) : Prop :=
+  ∀ {acc : GDetailedTrace Sig} {t : GState Sig} (L : List (Bool × Sig.GTerm)),
+    GSteps registry initialState acc t → M.Inv acc → DerivedOnce acc →
+    (∀ e ∈ L, registry.theory.normTerm e.2 = e.2 ∧ Known t e.2 ∧
+      (IsGAtom S.add S.neg S.zero e.2 ∨ e.1 = false ∧ Readable S acc e.2)) →
+    (∃ c, (false, c) ∈ L ∧ ¬ IsGAtom S.add S.neg S.zero c ∧ NegReadable registry D S acc c ∧
+      GFact.KD (registry.theory.normTerm (.func S.neg [c])) ∉ t.persistent ∧
+      ¬ M.CanKD t (registry.theory.normTerm (.func S.neg [c])) ∧
       ¬ ∃ P : List (Bool × Sig.GTerm), P.length ≤ 2 ∧
         (∀ p ∈ P, registry.theory.normTerm p.2 = p.2 ∧ Known t p.2 ∧ kidx acc p.2 < kidx acc c) ∧
         ∀ x, (P.map (scoef S x)).sum = - coef S.add S.neg S.zero x c) →
@@ -579,8 +587,13 @@ def AddBaseM {D : TheoryDeduction Sig} (M : Mode registry D)
 theorem addBaseM_plain {D : TheoryDeduction Sig} {S : Symbols Sig.toGTermSignature}
     (hn : NormalConstruction.Requirements registry) (hD : D.inT = hn.inT)
     (h : AddBase registry D S) : AddBaseM (Mode.plain hn hD) S :=
-  fun L hacc hnd honce hL ⟨c, hc, hat, hne, hnr, hP⟩ =>
-    h L hacc hnd honce hL ⟨c, hc, hat, hne, fun h' => hnr ⟨h', fun _ => trivial⟩, hP⟩
+  fun L hacc hnd honce hL hc => h L hacc hnd honce hL hc
+
+/-- Normal deduction blocks no negation. -/
+theorem addBlockedM_plain {D : TheoryDeduction Sig} {S : Symbols Sig.toGTermSignature}
+    (hn : NormalConstruction.Requirements registry) (hD : D.inT = hn.inT) :
+    AddBlockedM (Mode.plain hn hD) S :=
+  fun _ _ _ _ _ ⟨_, _, _, _, _, hc, _⟩ => (hc trivial).elim
 
 open Classical in
 /-- The weight of a signed term: `3^(when the run first knew it)`, none for an atom of the sum. -/
@@ -992,7 +1005,7 @@ list's measure (`smeasure`), over runs that go on.
   negative part is the sum of the list with every sign flipped and its positive atoms, which
   has no element of sign `-` that is no atom, so a smaller measure.
 * A list of atoms is built from them (`atomsCloses`). -/
-theorem sumCloses {M : Mode registry C.tests} (hbase : AddBaseM M S) :
+theorem sumCloses {M : Mode registry C.tests} (hbase : AddBaseM M S) (hblk : AddBlockedM M S) :
     ∀ (m : Nat) {acc : GDetailedTrace Sig} {t : GState Sig} (L : List (Bool × Sig.GTerm)),
       GSteps registry initialState acc t → M.Inv acc → DerivedOnce acc →
       smeasure S acc L = m →
@@ -1053,10 +1066,20 @@ theorem sumCloses {M : Mode registry C.tests} (hbase : AddBaseM M S) :
       intro x
       rw [List.map_cons, List.sum_cons, List.map_append, List.sum_append, hPc]
       simp [scoef]
+    by_cases hX : ∃ c, (false, c) ∈ L ∧ ¬ IsGAtom S.add S.neg S.zero c ∧
+        NegReadable registry C.tests S acc c ∧
+        GFact.KD (registry.theory.normTerm (.func S.neg [c])) ∉ t.persistent ∧
+        ¬ M.CanKD t (registry.theory.normTerm (.func S.neg [c]))
+    · obtain ⟨c, he, hat, hNr, hK, hc⟩ := hX
+      exact hblk L hacc hnd honce (fun e he => ⟨(hL e he).1, (hL e he).2, hB e he⟩)
+        ⟨c, he, hat, hNr, hK, hc, fun hP => hE ⟨c, he, hat, hP⟩⟩
     by_cases hR : ∃ c, (false, c) ∈ L ∧ ¬ IsGAtom S.add S.neg S.zero c ∧
-        NegReadableM M S acc t c
+        NegReadable registry C.tests S acc c
     · -- the negation of a readable element with sign `-` may be read
-      obtain ⟨c, he, hat, ⟨hNr, hnb⟩, hcan⟩ := hR
+      obtain ⟨c, he, hat, hNr, hnb⟩ := hR
+      have hcan : GFact.KD (registry.theory.normTerm (.func S.neg [c])) ∉ t.persistent →
+          M.CanKD t (registry.theory.normTerm (.func S.neg [c])) := fun hK =>
+        Classical.byContradiction fun hc => hX ⟨c, he, hat, ⟨hNr, hnb⟩, hK, hc⟩
       obtain ⟨hcn, -⟩ : registry.theory.normTerm c = c ∧ Known t c := hL _ he
       have hRc : Readable S acc c := by
         rcases hB _ he with h | ⟨-, h⟩
@@ -1298,7 +1321,8 @@ theorem sumCloses {M : Mode registry C.tests} (hbase : AddBaseM M S) :
 
 include hmod hsyms in
 /-- **The closure at `add`**, given its base. -/
-theorem addCloses {M : Mode registry C.tests} (hbase : AddBaseM M S) {acc : GDetailedTrace Sig}
+theorem addCloses {M : Mode registry C.tests} (hbase : AddBaseM M S) (hblk : AddBlockedM M S)
+    {acc : GDetailedTrace Sig}
     {t : GState Sig} {args : List Sig.GTerm} (hacc : GSteps registry initialState acc t)
     (hnd : M.Inv acc) (honce : DerivedOnce acc)
     (hlen : args.length = Sig.funArity S.add)
@@ -1308,7 +1332,7 @@ theorem addCloses {M : Mode registry C.tests} (hbase : AddBaseM M S) {acc : GDet
   obtain ⟨p, q, rfl⟩ := List.length_eq_two.mp (hlen.trans har)
   have hp := hargs p (by simp)
   have hq := hargs q (by simp)
-  obtain ⟨blk, t', he, hk⟩ := C.sumCloses hmod hsyms hbase _ [(true, p), (true, q)] hacc hnd
+  obtain ⟨blk, t', he, hk⟩ := C.sumCloses hmod hsyms hbase hblk _ [(true, p), (true, q)] hacc hnd
     honce rfl
     (by
       intro e he
@@ -1334,7 +1358,8 @@ theorem closureCoreSwap_of_base (hbase : AddBase registry C.tests S)
         ∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a)
       (fun _ hacc ⟨hnd, honce, hlen, hargs⟩ =>
         C.addCloses hmod hsyms (M := Mode.plain C.normal rfl)
-          (addBaseM_plain C.normal rfl hbase) hacc hnd honce hlen hargs)
+          (addBaseM_plain C.normal rfl hbase) (addBlockedM_plain C.normal rfl) hacc hnd honce
+          hlen hargs)
     exact ⟨blk, fun hacc hnd honce _ hlen hargs _ _ _ _ => hb _ hacc ⟨hnd, honce, hlen, hargs⟩⟩
   · exact hcore acc g args ⟨hga, hg⟩
 

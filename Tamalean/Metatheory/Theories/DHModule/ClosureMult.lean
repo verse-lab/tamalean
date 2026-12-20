@@ -997,7 +997,8 @@ theorem addCore_of_base
       ∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a)
     (fun _ hacc ⟨hnd, honce, hlen, hargs⟩ =>
       C.addCloses hmod.toModule hsyms (M := Mode.plain C.normal rfl)
-        (addBaseM_plain C.normal rfl hbase) hacc hnd honce hlen hargs)
+        (addBaseM_plain C.normal rfl hbase) (addBlockedM_plain C.normal rfl) hacc hnd honce hlen
+        hargs)
   exact ⟨blk, fun hacc hnd honce _ hlen hargs _ _ _ _ => hb _ hacc ⟨hnd, honce, hlen, hargs⟩⟩
 
 end DeductionRequirements

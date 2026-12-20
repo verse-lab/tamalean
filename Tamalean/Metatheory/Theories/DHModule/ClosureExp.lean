@@ -23,7 +23,8 @@ first knew the base `b`, as the closure at `neg` is (`negCloses`).
   earlier (`eparts`).  Then the target is `exp(x, p * e)` (the closure at `mult`, then at `exp` of
   `x`), or `gmult(exp(x, e), exp(y, e))` (the closure at `exp` of `x` and `y`, then at `gmult`).
 
-**`gmult`** (`prodPowCloses`), given the closure at `add` and its base (`GmultBaseM`): for a list
+**`gmult`** (`prodPowCloses`), given the closure at `add` and its bases (`GmultBaseM`,
+`GmultBlockedM`): for a list
 of powers with exponents known as `KU`, by induction on twice its weight (`Σ 3^(when the run
 first knew it)` over the elements headed by `exp` or `gmult`) plus its length.
 
@@ -39,9 +40,10 @@ first knew it)` over the elements headed by `exp` or `gmult`) plus its length.
   factors.
 
 What is left is `GmultBaseM`: every element headed by `exp` or `gmult` has a power the run has as
-`KD` from a deconstruction at `gmult`, or one the run has not as `KD` and the mode may not
-conclude.  The second case is empty under normal deduction, so there `GmultBase` gives it
-(`gmultBaseM_plain`); under what the first pass keeps it is a power the run already has as `KU`,
+`KD` from a deconstruction at `gmult`; under normal deduction it is `GmultBase`
+(`gmultBaseM_plain`).  Under a mode the closure also needs `GmultBlockedM`: an element has a power
+the run has not as `KD` and the mode may not conclude.  Normal deduction has no such power
+(`gmultBlockedM_plain`); under what the first pass keeps it is a power the run already has as `KU`,
 or one without a fresh name.
 
 `DeductionRequirements.holds_iff_gmult` is soundness modulo the core at `add`, `GmultBase` and what
@@ -780,9 +782,8 @@ def GmultBase : Prop :=
     ∃ blk t', Extends registry C.tests acc t blk t' ∧ Known t' (powVal registry.theory S L)
 
 variable (registry) in
-/-- **`GmultBase` under the mode `M`**, with exponents known as `KU`: an element headed by `exp`
-or `gmult` may also have a power the run has not as `KD` and a deconstruction may not conclude
-(`Mode.CanKD`).  Under `Mode.plain` it follows from `GmultBase` (`gmultBaseM_plain`). -/
+/-- **`GmultBase` under the mode `M`**, with exponents known as `KU`.  Under `Mode.plain` it follows
+from `GmultBase` (`gmultBaseM_plain`). -/
 def GmultBaseM (M : Mode registry C.tests) : Prop :=
   ∀ {acc : GDetailedTrace Sig} {t : GState Sig} {L : List (Sig.GTerm × Sig.GTerm)},
     GSteps registry initialState acc t → M.Inv acc → DerivedOnce acc →
@@ -791,10 +792,25 @@ def GmultBaseM (M : Mode registry C.tests) : Prop :=
       e.2 ≠ .func S.zero []) →
     (∃ e ∈ L, IsGApp S e.1) →
     (∀ e ∈ L, IsGApp S e.1 → ReadableGrp S acc e.1 ∧ (e.2 ≠ .func S.one [] ∧
-      ((∃ st ∈ acc, GFact.KD (registry.theory.normTerm (.func S.exp [e.1, e.2])) ∈ st.conclusion ∧
-          ∃ i, st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig S.gmult i) ∨
-        GFact.KD (registry.theory.normTerm (.func S.exp [e.1, e.2])) ∉ t.persistent ∧
-          ¬ M.CanKD t (registry.theory.normTerm (.func S.exp [e.1, e.2]))))) →
+      ∃ st ∈ acc, GFact.KD (registry.theory.normTerm (.func S.exp [e.1, e.2])) ∈ st.conclusion ∧
+        ∃ i, st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig S.gmult i)) →
+    ∃ blk t', M.Ext acc t blk t' ∧ Known t' (powVal registry.theory S L)
+
+variable (registry) in
+/-- **A power that the mode `M` may not conclude** (`Mode.CanKD`): an element headed by `exp` or
+`gmult`, with exponent other than `one`, whose power the run has not as `KD`; under what the first
+pass keeps, the run has its `KU` or, with fresh names, it has none.  The other conditions are
+`GmultBaseM`'s. -/
+def GmultBlockedM (M : Mode registry C.tests) : Prop :=
+  ∀ {acc : GDetailedTrace Sig} {t : GState Sig} {L : List (Sig.GTerm × Sig.GTerm)},
+    GSteps registry initialState acc t → M.Inv acc → DerivedOnce acc →
+    (∀ e ∈ L, registry.theory.normTerm e.1 = e.1 ∧ registry.theory.normTerm e.2 = e.2 ∧
+      Known t e.1 ∧ GFact.KU e.2 ∈ t.persistent ∧ e.1 ≠ .func S.neutral [] ∧
+      e.2 ≠ .func S.zero []) →
+    (∀ e ∈ L, IsGApp S e.1 → ReadableGrp S acc e.1) →
+    (∃ e ∈ L, IsGApp S e.1 ∧ e.2 ≠ .func S.one [] ∧
+      GFact.KD (registry.theory.normTerm (.func S.exp [e.1, e.2])) ∉ t.persistent ∧
+      ¬ M.CanKD t (registry.theory.normTerm (.func S.exp [e.1, e.2]))) →
     ∃ blk t', M.Ext acc t blk t' ∧ Known t' (powVal registry.theory S L)
 
 /-- `GmultBase` gives `GmultBaseM` under normal deduction. -/
@@ -803,16 +819,18 @@ theorem gmultBaseM_plain (h : GmultBase registry C) :
   fun hacc hnd honce hL hex hE =>
     h hacc hnd honce
       (fun e he => ⟨(hL e he).1, (hL e he).2.1, (hL e he).2.2.1, .inl (hL e he).2.2.2.1,
-        (hL e he).2.2.2.2⟩) hex
-      (fun e he hu => ⟨(hE e he hu).1, (hE e he hu).2.1,
-        (hE e he hu).2.2.resolve_right fun h => h.2 trivial⟩)
+        (hL e he).2.2.2.2⟩) hex hE
+
+/-- Normal deduction blocks no power. -/
+theorem gmultBlockedM_plain : GmultBlockedM registry C (Mode.plain C.normal rfl) :=
+  fun _ _ _ _ _ ⟨_, _, _, _, _, hc⟩ => (hc trivial).elim
 
 open Tamalean.Engine.Theories.Xor (encode) in
 include hmod hring hgrp in
 /-- **The closure at `gmult` of a product of powers**, given the closure at `add` and its base:
 by induction on twice the list's weight plus its length. -/
 theorem prodPowCloses {M : Mode registry C.tests} (hadd : AddCloses registry C M)
-    (hbase : GmultBaseM registry C M) :
+    (hbase : GmultBaseM registry C M) (hblk : GmultBlockedM registry C M) :
     ∀ (n : Nat) {acc : GDetailedTrace Sig} {t : GState Sig} {L : List (Sig.GTerm × Sig.GTerm)},
       2 * gweight S acc L + L.length = n →
       GSteps registry initialState acc t → M.Inv acc → DerivedOnce acc →
@@ -953,15 +971,18 @@ theorem prodPowCloses {M : Mode registry C.tests} (hadd : AddCloses registry C M
             add_assoc])] at hk
   push Not at hB
   by_cases hC : ∃ e ∈ L, IsGApp S e.1
-  · by_cases hE : ∀ e ∈ L, IsGApp S e.1 → e.2 ≠ .func S.one [] ∧ ((∃ st ∈ acc,
-        GFact.KD (registry.theory.normTerm (.func S.exp [e.1, e.2])) ∈ st.conclusion ∧
-          ∃ i, st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig S.gmult i) ∨
+  · have hL' : ∀ e ∈ L, registry.theory.normTerm e.1 = e.1 ∧ registry.theory.normTerm e.2 = e.2 ∧
+        Known t e.1 ∧ GFact.KU e.2 ∈ t.persistent ∧ e.1 ≠ .func S.neutral [] ∧
+        e.2 ≠ .func S.zero [] := fun e he =>
+      ⟨(hL e he).1, (hL e he).2.1, (hL e he).2.2.1, (hL e he).2.2.2, (hA e he).1, (hA e he).2⟩
+    by_cases hX : ∃ e ∈ L, IsGApp S e.1 ∧ e.2 ≠ .func S.one [] ∧
         GFact.KD (registry.theory.normTerm (.func S.exp [e.1, e.2])) ∉ t.persistent ∧
-          ¬ M.CanKD t (registry.theory.normTerm (.func S.exp [e.1, e.2])))
-    · exact hbase hacc hnd honce
-        (fun e he => ⟨(hL e he).1, (hL e he).2.1, (hL e he).2.2.1, (hL e he).2.2.2, (hA e he).1,
-          (hA e he).2⟩)
-        hC (fun e he hu => ⟨hB e he hu, hE e he hu⟩)
+        ¬ M.CanKD t (registry.theory.normTerm (.func S.exp [e.1, e.2]))
+    · exact hblk hacc hnd honce hL' hB hX
+    by_cases hE : ∀ e ∈ L, IsGApp S e.1 → e.2 ≠ .func S.one [] ∧ ∃ st ∈ acc,
+        GFact.KD (registry.theory.normTerm (.func S.exp [e.1, e.2])) ∈ st.conclusion ∧
+          ∃ i, st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig S.gmult i
+    · exact hbase hacc hnd honce hL' hC (fun e he hu => ⟨hB e he hu, hE e he hu⟩)
     -- a readable element whose power the run has as `KD` from no deconstruction at `gmult`, or
     -- can derive so: the power is read last
     obtain ⟨⟨u, s⟩, he, hu, hwE⟩ : ∃ e ∈ L, IsGApp S e.1 ∧ (e.2 ≠ .func S.one [] →
@@ -972,8 +993,8 @@ theorem prodPowCloses {M : Mode registry C.tests} (hadd : AddCloses registry C M
       by_contra hno
       refine hE fun e he hu => ?_
       by_contra hne
-      exact hno ⟨e, he, hu, fun h1 => ⟨fun st hst hKD i hr => hne ⟨h1, .inl ⟨st, hst, hKD, i, hr⟩⟩,
-        fun hK => Classical.byContradiction fun hc => hne ⟨h1, .inr ⟨hK, hc⟩⟩⟩⟩
+      exact hno ⟨e, he, hu, fun h1 => ⟨fun st hst hKD i hr => hne ⟨h1, st, hst, hKD, i, hr⟩,
+        fun hK => Classical.byContradiction fun hc => hX ⟨e, he, hu, h1, hK, hc⟩⟩⟩
     have hw1 := fun h => (hwE h).1
     dsimp only at hu hwE hw1
     obtain ⟨hun, hsn, hku, hks⟩ := hL _ he
@@ -1206,7 +1227,8 @@ include hmod hring hgrp in
 /-- **The closure at `gmult`**, given the closure at `add` and its base: the product of the two
 arguments with exponent `one`. -/
 theorem gmultCloses {M : Mode registry C.tests} (hadd : AddCloses registry C M)
-    (hbase : GmultBaseM registry C M) : ClosesAt registry C M S.gmult := by
+    (hbase : GmultBaseM registry C M) (hblk : GmultBlockedM registry C M) :
+    ClosesAt registry C M S.gmult := by
   intro acc t args hacc hnd honce hlen hargs
   obtain ⟨-, -, hgar⟩ := arities_exp S
   obtain ⟨a, b, rfl⟩ := List.length_eq_two.mp (hlen.trans hgar)
@@ -1215,7 +1237,7 @@ theorem gmultCloses {M : Mode registry C.tests} (hadd : AddCloses registry C M)
   have hone := hmod.normTerm_one
   obtain ⟨blk₀, t₀, he₀, hk₀⟩ := C.constCloses hmod hring hgrp hacc hnd (g := S.one) (.inl rfl)
   obtain ⟨blk₀', t₀', he₀', hle₀, honce₀⟩ := M.filter hacc honce he₀
-  obtain ⟨blk₁, t₁, he₁, hk₁⟩ := C.prodPowCloses hmod hring hgrp hadd hbase _
+  obtain ⟨blk₁, t₁, he₁, hk₁⟩ := C.prodPowCloses hmod hring hgrp hadd hbase hblk _
     (L := [(a, .func S.one []), (b, .func S.one [])]) rfl (he₀'.steps hacc) he₀'.criterion
     honce₀
     (by
@@ -1243,7 +1265,8 @@ theorem closureCoreSwapAt_gmult (hadd : AddCloses registry C (Mode.plain C.norma
       args.length = Sig.funArity S.gmult ∧
       ∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a)
     (fun _ hacc ⟨hnd, honce, hlen, hargs⟩ =>
-      C.gmultCloses hmod hring hgrp hadd (C.gmultBaseM_plain hbase) hacc hnd honce hlen hargs)
+      C.gmultCloses hmod hring hgrp hadd (C.gmultBaseM_plain hbase) C.gmultBlockedM_plain hacc hnd
+        honce hlen hargs)
   exact ⟨blk, fun hacc hnd honce _ hlen hargs _ _ _ _ => hb _ hacc ⟨hnd, honce, hlen, hargs⟩⟩
 
 /-- **No core at a nullary symbol that is its own normal form**: an application of it is
