@@ -124,10 +124,10 @@ local instance (priority := high) : DefaultGraphSourcesUnderCriteria Dh.registry
 
 -- Without `alice_key_secrecy`, `certify` fails on Bob's key with these two entries.
 /--
-error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase St_Alice_1 1` — case-split the sources of St_Alice_1(?50, ?51, ?52, ?53, ?54, ?55)
+error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase Setup_Alice 1` — case-split the sources of Setup_Alice(?50, ?51, ?52, ?53, ?54)
   raise it (`certify 52`) or continue by hand
-  the leaf is not solved: supplies: no edge ends at the premise St_Alice_1(?50, ?51, ?52, ?53, ?54, ?55) (position 0) of the step at #85
-path from the goal (75 steps):
+  the leaf is not solved: supplies: no edge ends at the premise Setup_Alice(?50, ?51, ?52, ?53, ?54) (position 0) of the step at #92
+path from the goal (76 steps):
   1. decompose ((∀#2. (¬Corrupt($?0) @ #2 ∨ #2 ≮ #0)) ∧ (∀#2. (¬Corrupt($?1) @ #2 ∨ #2 ≮ #0)))
   2. `origin K` — the step that emitted K(exp($g, mult(~?8, ~?20))) → isend at #1
   3. `origin Commit` — the step that emitted Commit($R, $I, pair($?0, pair($?1, exp($g, mult(~?8, ~?20))))) → Bob_recv at #0
@@ -199,10 +199,11 @@ path from the goal (75 steps):
   69. #72 = #83: rename #83 to #72, and keep one copy of what becomes one
   70. `origin KU 1` — the step that emitted KU(format($0, $?39, $?38, exp($g, ~?42), ?43)) → case 1 of 8: coerce at #75
   71. `chase KD 1` — case-split the sources of KD(format($0, $?39, $?38, exp($g, ~?42), ?43)) → irecv at #84
-  72. `chase Out 1` — case-split the sources of Out(sign(format($1, ?51, ?52, ?56, exp($g, ?55)), ?53)) → case 4 of 5: Alice_recvAndSend at #85
-  73. substitute sign(format($1, ?51, ?52, ?56, exp($g, ?55)), ?53) for ?49, which the context defines so
+  72. `chase Out 1` — case-split the sources of Out(sign(format($1, ?51, ?52, ?56, exp($g, ~?55)), ?53)) → case 4 of 5: Alice_recvAndSend at #85
+  73. substitute sign(format($1, ?51, ?52, ?56, exp($g, ~?55)), ?53) for ?49, which the context defines so
   74. the chain (#84, 0) ~~> (#75, 0) ends there, or takes a deconstruction step → case 1 of 6: kd_extract at #90
   75. the chain (#90, 0) ~~> (#75, 0) ends there, or takes a deconstruction step → case 2 of 10: kd_ex2 at #91
+  76. `chase St_Alice_1 1` — case-split the sources of St_Alice_1(?50, ?51, ?52, ?53, ?54, ~?55) → Alice_send at #92
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #11  fr
@@ -237,8 +238,11 @@ leaf (~?n is fresh, $?n public; definitions substituted):
 ■ #72  fr
     actions:  FreshBuiltin(~?41)
     ⤷ before #71  [Fr(~?41)]
-■ #89  KU(sign(format($0, ?52, ?51, exp($g, ?55), ?56), ?54))
-    ⤷ before #88  [KU(sign(format($0, ?52, ?51, exp($g, ?55), ?56), ?54))]
+■ #89  KU(sign(format($0, ?52, ?51, exp($g, ~?55), ?56), ?54))
+    ⤷ before #88  [KU(sign(format($0, ?52, ?51, exp($g, ~?55), ?56), ?54))]
+■ #95  fr
+    actions:  FreshBuiltin(~?55)
+    ⤷ before #92  [Fr(~?55)]
 ■ #13  isend
     consumes: KU(exp($g, ~?20))
     actions:  K(exp($g, ~?20))
@@ -259,9 +263,12 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     ⤷ before #81  [Sk($?39, ~?41)]
     ⤷ before #67  [Sk($?38, ~?40) ?, Pubk($?39, pk(~?41)) ?]
 ■ #88  isend
-    consumes: KU(sign(format($0, ?52, ?51, exp($g, ?55), ?56), ?54))
-    actions:  K(sign(format($0, ?52, ?51, exp($g, ?55), ?56), ?54))
-    ⤷ before #85  [In(sign(format($0, ?52, ?51, exp($g, ?55), ?56), ?54))]
+    consumes: KU(sign(format($0, ?52, ?51, exp($g, ~?55), ?56), ?54))
+    actions:  K(sign(format($0, ?52, ?51, exp($g, ~?55), ?56), ?54))
+    ⤷ before #85  [In(sign(format($0, ?52, ?51, exp($g, ~?55), ?56), ?54))]
+■ #92  Alice_send
+    consumes: Setup_Alice(?50, ?51, ?52, ?53, ?54), Fr(~?55)
+    ⤷ before #85  [St_Alice_1(?50, ?51, ?52, ?53, ?54, ~?55)]
 ■ #15  Bob_init
     consumes: Fr(~?3), Sk($?1, ~?6), Pubk($?0, pk(~?7))
     ⤷ before #8  [Setup_Bob(~?3, $?1, $?0, ~?6, ~?7)]
@@ -276,9 +283,9 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     actions:  Corrupt($?39)
     ⤷ before #80  [Out(~?41)]
 ■ #85  Alice_recvAndSend
-    consumes: St_Alice_1(?50, ?51, ?52, ?53, ?54, ?55), In(sign(format($0, ?52, ?51, exp($g, ?55), ?56), ?54))
-    actions:  IN_ALICE(?56, format($0, ?52, ?51, exp($g, ?55), ?56)), Secret(?51, ?52, exp(?56, ?55)), Running($R, $I, pair(?51, pair(?52, exp(?56, ?55)))), Commit($I, $R, pair(?51, pair(?52, exp(?56, ?55))))
-    ⤷ before #84  [Out(sign(format($1, ?51, ?52, ?56, exp($g, ?55)), ?53))]
+    consumes: St_Alice_1(?50, ?51, ?52, ?53, ?54, ~?55), In(sign(format($0, ?52, ?51, exp($g, ~?55), ?56), ?54))
+    actions:  IN_ALICE(?56, format($0, ?52, ?51, exp($g, ~?55), ?56)), Secret(?51, ?52, exp(?56, ~?55)), Running($R, $I, pair(?51, pair(?52, exp(?56, ~?55)))), Commit($I, $R, pair(?51, pair(?52, exp(?56, ~?55))))
+    ⤷ before #84  [Out(sign(format($1, ?51, ?52, ?56, exp($g, ~?55)), ?53))]
 ■ #8  Bob_recvAndSend
     consumes: Setup_Bob(~?3, $?1, $?0, ~?6, ~?7), Fr(~?8), In(exp($g, ~?20))
     actions:  OUT_BOB(format($0, $?1, $?0, exp($g, ~?20), exp($g, ~?8))), Running($I, $R, pair($?0, pair($?1, exp($g, mult(~?8, ~?20)))))
@@ -294,8 +301,8 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     consumes: Out(~?41)
     ⤷ before #77  [KD(~?41)]
 ■ #84  irecv
-    consumes: Out(sign(format($1, ?51, ?52, ?56, exp($g, ?55)), ?53))
-    ⤷ before #90  [KD(sign(format($1, ?51, ?52, ?56, exp($g, ?55)), ?53))]
+    consumes: Out(sign(format($1, ?51, ?52, ?56, exp($g, ~?55)), ?53))
+    ⤷ before #90  [KD(sign(format($1, ?51, ?52, ?56, exp($g, ~?55)), ?53))]
     ⤷ before #75  [KD(format($0, $?39, $?38, exp($g, ~?42), ?43)) ?]
 ■ #41  irecv
     consumes: Out(sign(format($0, $?1, $?0, exp($g, ~?20), exp($g, ~?8)), ~?6))
@@ -305,15 +312,15 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     actions:  KU(~?41)
     ⤷ before #60  [KU(format($0, $?39, $?38, exp($g, ~?42), ?43)) ?, KU(~?41) ?]
 ■ #90  kd_extract
-    consumes: KD(sign(format($1, ?51, ?52, ?56, exp($g, ?55)), ?53))
-    ⤷ before #91  [KD(format($1, ?51, ?52, ?56, exp($g, ?55)))]
+    consumes: KD(sign(format($1, ?51, ?52, ?56, exp($g, ~?55)), ?53))
+    ⤷ before #91  [KD(format($1, ?51, ?52, ?56, exp($g, ~?55)))]
     ⤷ before #75  [KD(format($0, $?39, $?38, exp($g, ~?42), ?43)) ?]
 ■ #28  coerce
     consumes: KD(sign(format($0, $?1, $?0, exp($g, ~?20), exp($g, ~?8)), ~?6))
     actions:  KU(sign(format($0, $?1, $?0, exp($g, ~?20), exp($g, ~?8)), ~?6))
     ⤷ before #27  [KU(sign(format($0, $?1, $?0, exp($g, ~?20), exp($g, ~?8)), ~?6))]
 ■ #91  kd_ex2
-    consumes: KD(format($1, ?51, ?52, ?56, exp($g, ?55)))
+    consumes: KD(format($1, ?51, ?52, ?56, exp($g, ~?55)))
     ⤷ before #75  [KD(format($0, $?39, $?38, exp($g, ~?42), ?43)) ?]
 ■ #27  isend
     consumes: KU(sign(format($0, $?1, $?0, exp($g, ~?20), exp($g, ~?8)), ~?6))
@@ -373,13 +380,13 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     actions:  K(exp($g, mult(~?8, ~?20)))
 constraints: (#91, 0) ~~> (#75, 0); (#90, 0) ~~> (#75, 0); (#84, 0) ~~> (#75, 0); (#80, 0) ~~> (#77, 0); (#62, 0) ~~> (#3, 0); (#61, 0) ~~> (#3, 0); (#55, 0) ~~> (#3, 0); (#41, 0) ~~> (#28, 0); irreducible exp($g, mult(~?8, ~?20)); (#23, 0) ~~> (#7, 0); (∀#2. (¬Corrupt($?0) @ #2 ∨ #2 ≮ #0)); (∀#2. (¬Corrupt($?1) @ #2 ∨ #2 ≮ #0))
 32 other open leaves, in the search's order:
-  - out of fuel: this path used up its fuel; the search's next move there: `chase St_Alice_1 1` — case-split the sources of St_Alice_1(?50, ?51, ?52, ?53, ?54, ?55)
-  - out of fuel: this path used up its fuel; the search's next move there: `chase St_Alice_1 1` — case-split the sources of St_Alice_1(?50, ?51, ?52, ?53, ?54, ?55)
-  - out of fuel: this path used up its fuel; the search's next move there: the chain (#62, 0) ~~> (#3, 0) ends there, or takes a deconstruction step
-  - out of fuel: this path used up its fuel; the search's next move there: `chase Setup_Bob 1` — case-split the sources of Setup_Bob(?50, ?51, ?52, ?53, ?54)
-  - out of fuel: this path used up its fuel; the search's next move there: `chase Setup_Bob 1` — case-split the sources of Setup_Bob(?50, ?51, ?52, ?53, ?54)
-  - out of fuel: this path used up its fuel; the search's next move there: the chain (#79, 0) ~~> (#55, 0) ends there, or takes a deconstruction step
-  - out of fuel: this path used up its fuel; the search's next move there: `chase St_Alice_1 1` — case-split the sources of St_Alice_1(?53, ?54, ?55, ?56, ?57, ?58)
+  - out of fuel: this path used up its fuel; the search's next move there: `chase Setup_Alice 1` — case-split the sources of Setup_Alice(?50, ?51, ?52, ?53, ?54)
+  - out of fuel: this path used up its fuel; the search's next move there: `chase Setup_Alice 1` — case-split the sources of Setup_Alice(?50, ?51, ?52, ?53, ?54)
+  - out of fuel: this path used up its fuel; the search's next move there: the chain (#93, 0) ~~> (#3, 0) ends there, or takes a deconstruction step
+  - out of fuel: this path used up its fuel; the search's next move there: `chase Sk 1` — case-split the sources of Sk(?51, ?53)
+  - out of fuel: this path used up its fuel; the search's next move there: `chase Sk 1` — case-split the sources of Sk(?51, ?53)
+  - out of fuel: this path used up its fuel; the search's next move there: `chase Setup_Alice 1` — case-split the sources of Setup_Alice(?53, ?54, ?55, ?56, ?57)
+  - out of fuel: this path used up its fuel; the search's next move there: `chase Setup_Alice 1` — case-split the sources of Setup_Alice(?53, ?54, ?55, ?56, ?57)
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#80, 0) ~~> (#55, 0) ends there, or takes a deconstruction step
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#74, 0) ~~> (#55, 0) ends there, or takes a deconstruction step
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: case split on ~?8 = ~?20

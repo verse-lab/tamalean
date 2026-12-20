@@ -119,10 +119,10 @@ local instance (priority := high) :
     Refutation.Checker.DefaultGraphSourcesUnderCriteria XorPairGap.registry := ⟨[]⟩
 
 /--
-error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: the chain (#53, 0) ~~> (#52, 0) ends there, or takes a deconstruction step
+error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: the chain (#60, 0) ~~> (#52, 0) ends there, or takes a deconstruction step
   raise it (`certify 52`) or continue by hand
-  the leaf is not solved: attacker facts: the chain from conclusion 0 at #53 to premise 0 at #52 is open: it has not ended, and it was not unfolded
-path from the goal (39 steps):
+  the leaf is not solved: attacker facts: the chain from conclusion 0 at #60 to premise 0 at #52 is open: it has not ended, and it was not unfolded
+path from the goal (40 steps):
   1. open the witness of (∃#1. K(~?0) @ #1) → K(~?0) @ #2
   2. `origin Secret` — the step that emitted Secret(~?0) → R at #0
   3. `origin K` — the step that emitted K(~?0) → isend at #2
@@ -162,6 +162,7 @@ path from the goal (39 steps):
   37. `chase KD 1` — case-split the sources of KD(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24))) → irecv at #53
   38. `chase Out 1` — case-split the sources of Out(xor(~?31, pair(~?29, ~?30))) → case 1 of 2: R at #54
   39. substitute xor(~?31, pair(~?29, ~?30)) for ?28, which the context defines so
+  40. the chain (#53, 0) ~~> (#52, 0) ends there, or takes a deconstruction step → case 4 of 5: d_xor_0 at #60
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #3  fr
@@ -218,6 +219,8 @@ leaf (~?n is fresh, $?n public; definitions substituted):
 ■ #59  fr
     actions:  FreshBuiltin(~?31)
     ⤷ before #54  [Fr(~?29) ?, Fr(~?30) ?, Fr(~?31) ?]
+■ #63  KU(?33)
+    ⤷ before #60  [KD(xor(~?31, pair(~?29, ~?30))) ?, KU(?33)]
 ■ #0  R
     consumes: Fr(~?0), Fr(~?2), Fr(~?3)
     actions:  Secret(~?0)
@@ -259,7 +262,11 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     ⤷ before #41  [KD(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18))) ?]
 ■ #53  irecv
     consumes: Out(xor(~?31, pair(~?29, ~?30)))
-    ⤷ before #52  [KD(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)))]
+    ⤷ before #60  [KD(xor(~?31, pair(~?29, ~?30))) ?]
+    ⤷ before #52  [KD(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24))) ?]
+■ #60  d_xor_0
+    consumes: KD(xor(~?31, pair(~?29, ~?30))), KU(?33)
+    ⤷ before #52  [KD(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24))) ?]
 ■ #52  coerce
     consumes: KD(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)))
     actions:  KU(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)))
@@ -295,21 +302,21 @@ leaf (~?n is fresh, $?n public; definitions substituted):
 ■ #2  isend
     consumes: KU(~?0)
     actions:  K(~?0)
-constraints: (#53, 0) ~~> (#52, 0); (#49, 0) ~~> (#41, 0); (#42, 0) ~~> (#41, 0); (#38, 0) ~~> (#30, 0); (#31, 0) ~~> (#30, 0); (#27, 0) ~~> (#19, 0); (#20, 0) ~~> (#19, 0); (#16, 0) ~~> (#8, 0); (#9, 0) ~~> (#8, 0); (∃#1. K(~?0) @ #1)
-25 other open leaves, in the search's order:
-  - out of fuel: this path used up its fuel; the search's next move there: the chain (#53, 0) ~~> (#52, 0) ends there, or takes a deconstruction step
-  - out of fuel: this path used up its fuel; the search's next move there: case split on ~?0 = ~?19
-  - out of fuel: this path used up its fuel; the search's next move there: `chase Out 1` — case-split the sources of Out(?30)
-  - out of fuel: this path used up its fuel; the search's next move there: `chase KD 1` — case-split the sources of KD(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), $?30), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)))
-  - out of fuel: this path used up its fuel; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), $?30), ?31), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)))
-  - out of fuel: this path used up its fuel; the search's next move there: `chase KD 1` — case-split the sources of KD(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), ~?30), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)))
-  - out of fuel: this path used up its fuel; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), ~?30), ?31), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)))
+constraints: (#60, 0) ~~> (#52, 0); (#53, 0) ~~> (#52, 0); (#49, 0) ~~> (#41, 0); (#42, 0) ~~> (#41, 0); (#38, 0) ~~> (#30, 0); (#31, 0) ~~> (#30, 0); (#27, 0) ~~> (#19, 0); (#20, 0) ~~> (#19, 0); (#16, 0) ~~> (#8, 0); (#9, 0) ~~> (#8, 0); (∃#1. K(~?0) @ #1)
+28 other open leaves, in the search's order:
+  - out of fuel: this path used up its fuel; the search's next move there: case split on ~?0 = ~?25
+  - out of fuel: this path used up its fuel; the search's next move there: the chain (#56, 0) ~~> (#55, 0) ends there, or takes a deconstruction step
+  - out of fuel: this path used up its fuel; the search's next move there: the chain (#56, 0) ~~> (#55, 0) ends there, or takes a deconstruction step
+  - out of fuel: this path used up its fuel; the search's next move there: `chase Out 1` — case-split the sources of Out(?31)
+  - out of fuel: this path used up its fuel; the search's next move there: `chase KD 1` — case-split the sources of KD(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), $?30), ?31), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)))
+  - out of fuel: this path used up its fuel; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), $?30), $?33), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)))
+  - out of fuel: this path used up its fuel; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), $?30), ~?33), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)))
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), $?30), ?31), ?33), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)))
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 5` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), $?30), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)), pair(?33, ?34)))
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), ~?30), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)))
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), ?28), ?30), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)))
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 5` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)), pair(?30, ?31)))
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 1` — the step that emitted KU(xor(xor(~?25, pair(~?23, ~?24)), pair(?28, ?29)))
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 1` — the step that emitted KU(xor(xor(~?25, pair(~?23, ~?24)), pair(?28, ?29)))
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#42, 0) ~~> (#41, 0) ends there, or takes a deconstruction step
-  … and 13 more
+  … and 16 more
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in
@@ -533,8 +540,8 @@ example : ModuloTheory.Holds registry
 /-! ## Out of fuel -/
 
 /--
-error: certify: out of fuel: this path used up the fuel bound of 3 proof steps; the search's next move there: `chase St_I_1` — case-split the sources of St_I_1(?0, ?5, ?1, ?7, ~?2)
-  raise it (`certify 6`) or continue by hand
+error: certify: out of fuel: this path used up the fuel bound of 2 proof steps; the search's next move there: `chase St_I_1` — case-split the sources of St_I_1(?0, ?5, ?1, ?7, ~?2)
+  raise it (`certify 4`) or continue by hand
   the leaf is not solved: supplies: no edge ends at the premise St_I_1(?0, ?5, ?1, ?7, ~?2) (position 0) of the step at #0
 path from the goal (3 steps):
   1. decompose (((∀#1. ¬Running($I, $R, pair(pair(?0, ?1), ~?2)) @ #1) ∨ (∃#1. (Commit($I, $R, pair(pair(?0, ?1), ~?2)) @ #1 ∧ #0 ≠ #1))) ∧ (∀?3. (∀#1. (¬Reveal(?3) @ #1 ∨ ¬Honest(?3) @ #0))))
@@ -563,7 +570,7 @@ example :
           ==> ((Ex #j. Running("I", "R", ⟨⟨A, B⟩, t⟩) @ #j)
                 & (All #ii. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #ii ==> #i = #ii))
             | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i)) := by
-  certify 3
+  certify 2
 
 /-! ## A chain past its bound, on a model outside the built-in criteria
 
@@ -605,7 +612,7 @@ example : XorPairGap.secret_s := by
   refute_enter
   close_suffix
 
-/-! `refute 16` leaves the branches it does not finish open.  Two of its plans have a leaf that
+/-! `refute 15` leaves the branches it does not finish open.  Two of its plans have a leaf that
 `grind` proves only from the few constraints the search's closing test needs, and not from the
 leaf's whole part: before the leaf tactics tried those first, both stayed open, as plans whose
 leaf is not proved.  `close_suffix` at the first open leaf names the move `refute` names there:
@@ -662,7 +669,7 @@ set_option maxHeartbeats 1000000 in
 example : XorPairGap.secret_s := by
   unfold XorPairGap.secret_s
   refute_enter
-  refute 16
+  refute 15
   close_suffix
 
 /-! At the goal's root, `KU(x) ⇒ K(x)` has no move: the attacker's knowledge of `x` is a trivial

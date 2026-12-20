@@ -61,7 +61,7 @@ set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 56 nodes, 12 leaves, all by a reflected closer: syntactic ×6, cyclicOrder ×4, orderClash ×2, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: substitute 13, substituteSlot 13, instantiate 10, solvePremise 6, edgeUnique 5, freshUnique 5, injectiveEdge 4, solveAction 4, kuUnique 3, nodeEq 2, openExistsFormula 2, splitNotBefore 2; 11 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: substituteSlot 16, substitute 13, instantiate 10, solvePremise 6, edgeUnique 5, freshUnique 5, openExistsFormula 5, injectiveEdge 4, solveAction 4, chainUnique 3, kuUnique 3, nodeEq 2, splitNotBefore 2; 11 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 theorem loop_success_ord : Lemmas.Loop_Success_ord := by
@@ -72,7 +72,7 @@ def loopSuccessOrd : ReusableLemma registry := ReusableLemma.ofTextbook
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 12 nodes, 3 leaves, all by a reflected closer: openContra ×1, syntactic ×2, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 15 nodes, 3 leaves, all by a reflected closer: openContra ×1, syntactic ×2, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: instantiate 4, openExistsFormula 4, solveAction 2, substituteSlot 2, chainUnique 1, decomposeFormula 1, solvePremise 1, splitNotBefore 1, substitute 1; 1 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/

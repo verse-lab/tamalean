@@ -928,7 +928,8 @@ the search appears in a proof.
 **Fuel and bounds.** The search is one greedy pass (`Search.synthPlanE`): at every node it takes the
 first move the checker accepts, with no backtracking and no retry. Its step is Tamarin's
 (`Engine/Search/Step.lean`): it solves one goal, then simplifies each case (collisions of fresh
-values, substitutions in rounds, the splits of the equations the step added), asks the leaf test
+values, substitutions in rounds, conjunctions split and existentials opened, the splits of the
+equations the step added), asks the leaf test
 before each move inside the step, and the whole contradiction test where the step ends. The fuel
 (26 by default; `certify 52` sets 52) bounds the steps along each path: a step whose goal costs
 fuel costs one unit, and no move inside it is charged. A path that runs out fails, and no attack
@@ -1031,6 +1032,9 @@ kernel's check of the trace `certify` builds makes an attack. Differences from T
   closers to decide, where Tamarin's sorted unification rejects it. The plan keeps a substitution
   only where a step needs it (`respell`). The collision through two observations of one action
   (`chainUnique`) is not proposed once a substitution puts a theory symbol inside the action.
+- **Formulas.** A conjunction is split and an existential opened inside the step that adds them
+  (`Search.formulaInsertMoves`), as Tamarin does where it inserts a formula (`insertFormula`); a
+  disjunction stays a goal.
 - **Normal forms.** The checker writes new and substituted constraints and the goal's seed in normal
   form (`Constraint.toNormal`, sound by `Constraint.holds_toNormal`). Left as written: normal-form
   conditions, terms that mention a bound variable, and a term whose normal form would apply a

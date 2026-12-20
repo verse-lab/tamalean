@@ -480,6 +480,19 @@ theorem checkReductionFrom_isSome_of_saturationMove? {registry : GRuleRegistry S
   simp only [checkReductionFrom]
   exact key ‹_›
 
+/-- The data of a formula move pass the search's tests: it carries a formula of the context. -/
+theorem dck_of_mem_formulaMoves {T : GTheory Sig} {ctx : Ctx Sig} {memo : Memo Sig}
+    {r : Reduction Sig} (h : r ∈ formulaMoves T ctx memo) : r.dataChecked = true := by
+  rw [formulaMoves_eq] at h
+  refine dck_of_mem_filterMap (fun φ r h => ?_) h
+  have ho := Option.join_eq_some_iff.mp h
+  unfold formulaMove? at ho
+  dsimp only at ho
+  repeat' (first
+    | (cases ho; done)
+    | (cases ho; rfl)
+    | split at ho)
+
 /-- The saturation step supplies no data that apply a destructor: an instance tests its bindings,
 and a simplification in place has none. -/
 theorem dck_of_saturationStep? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -552,8 +565,10 @@ theorem acceptedMoves_eq_nil {registry : GRuleRegistry Sig} [RegistryCarrier reg
       (fun _ hm => hm.dataChecked) (fun _ _ hr _ => dck_of_mem_collisionMoves hr)
       (fun _ hm => by obtain ⟨_, _, h1, -⟩ := substituteSlotMove?_spec hm; rw [h1]; rfl)
       (fun _ _ hr hm => by rw [searchAccept_fst hm]; exact dck_of_mem_eagerMoves hr)
-      (fun _ _ hr _ => dck_of_mem_equationMoves hr) (fun _ _ hr _ => dck_of_saturationStep? hr)
-      hm) (hall m (List.mem_singleton_self _))
+      (fun _ _ hr _ => dck_of_mem_equationMoves hr)
+      (fun _ _ hr hm => by
+        rw [searchAccept_fst hm]; exact dck_of_mem_formulaMoves (List.mem_filter.mp hr).1)
+      (fun _ _ hr _ => dck_of_saturationStep? hr) hm) (hall m (List.mem_singleton_self _))
   rename_i hs
   refine ⟨(simplificationMove?_eq_none hs).2.2.2.2.2.1, fun m hm => ?_⟩
   cases hd : m.1.dataChecked

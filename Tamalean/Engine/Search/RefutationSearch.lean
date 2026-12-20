@@ -1577,6 +1577,19 @@ theorem formulaMoves_eq (T : GTheory Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
       (formulaList (readCtx ctx)).filterMap fun phi => (formulaMove? T (readCtx ctx) memo phi).join :=
   rfl
 
+/-- **A formula move Tamarin takes where it inserts the formula** (`insertFormula`,
+`Theory/Constraint/Solver/Reduction.hs`): the split of a conjunction and the opening of an
+existential.  A disjunction stays a goal. -/
+def _root_.Tamalean.Engine.Refutation.Reduction.insertsFormula : Reduction Sig → Bool
+  | .decomposeFormula (.and _ _) | .openExistsAction _ | .openExistsFormula _
+  | .openExistsMsg _ => true
+  | _ => false
+
+/-- **The formula moves the simplification takes** (`Reduction.insertsFormula`), in context
+order. -/
+def formulaInsertMoves (T : GTheory Sig) (ctx : Ctx Sig) (memo : Memo Sig) : List (Reduction Sig) :=
+  (formulaMoves T ctx memo).filter (·.insertsFormula)
+
 /-- **A `⊥` of the context, closed**: its instance with no binding (`instantiate ⊥ [] []`), whose
 one disjunct the context refutes, so that the checker gives it no case.  Tamarin's solver closes
 such a system by the contradiction `FormulasFalse` (`Theory/Constraint/Solver/Contradictions.hs`);

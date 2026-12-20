@@ -1190,7 +1190,10 @@ theorem instanceOK_of_mem_rankedMoves {registry : GRuleRegistry Sig} [RegistryCa
       (fun _ hm => ia_of_roundMove hm) (fun _ _ hr _ => ia_of_mem_collisionMoves hr)
       (fun _ hm => by obtain ⟨_, _, h1, -⟩ := substituteSlotMove?_spec hm; rw [h1]; trivial)
       (fun _ _ hr hm => by rw [searchAccept_fst hm]; exact ia_of_mem_eagerMoves hr)
-      (fun _ _ hr _ => ia_of_mem_equationMoves hr) (fun _ _ hr _ => ia_of_saturationStep? hr) hm'
+      (fun _ _ hr _ => ia_of_mem_equationMoves hr)
+      (fun _ _ hr hm => by
+        rw [searchAccept_fst hm]; exact ia_of_mem_formulaMoves (List.mem_filter.mp hr).1)
+      (fun _ _ hr _ => ia_of_saturationStep? hr) hm'
   · refine of_mem_acrossTierMoves (Q := fun m => InstanceOK ctx m.1) ?_
       (fun _ hm => by rw [OpeningMoves.nameTermMove?_eq_none hg] at hm; cases hm)
       (fun _ hm => by rw [evaluationMove?_eq_none hv] at hm; cases hm)
