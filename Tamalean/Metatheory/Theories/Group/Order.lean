@@ -202,25 +202,27 @@ def sumBlockKU (fresh : Bool) : Nat → GDetailedTrace Sig → List (Bool × Sig
                       (gprod registry.theory op i u L)
                       (gprod registry.theory op i u (negL (L.erase e))) e.2
 
-/-- The signed leaves of the two premises of `d_op_0(x, k)`, read off the run `acc`. -/
-def orderLeaves (acc : GDetailedTrace Sig) (st : GStep Sig) : List (Bool × Sig.GTerm) :=
-  leaves registry.theory op i u acc (registry.theory.normTerm (st.valuation ⟨0⟩)) ++
-    leaves registry.theory op i u acc (registry.theory.normTerm (st.valuation ⟨1⟩))
+/-- **`KU` of the product of two known terms**, after the run `acc`: the signed product of their
+leaves, then its `KU`. -/
+def productKU (fresh : Bool) (acc : GDetailedTrace Sig) (a b : Sig.GTerm) : GDetailedTrace Sig :=
+  sumBlockKU registry heads K V D₀ fresh
+      (leaves registry.theory op i u acc a ++ leaves registry.theory op i u acc b).length acc
+      (leaves registry.theory op i u acc a ++ leaves registry.theory op i u acc b) ++
+    kuOf registry heads fresh
+      (acc ++ sumBlockKU registry heads K V D₀ fresh
+        (leaves registry.theory op i u acc a ++ leaves registry.theory op i u acc b).length acc
+        (leaves registry.theory op i u acc a ++ leaves registry.theory op i u acc b))
+      (gprod registry.theory op i u
+        (leaves registry.theory op i u acc a ++ leaves registry.theory op i u acc b))
 
-/-- **The block for `d_op_0(x, k)` and `d_inv_0(x)`**: the product of the leaves of `x` and `k`,
-then its `KU`; the inverse of `x`. -/
+/-- **The block for `d_op_0(x, k)` and `d_inv_0(x)`**: `KU` of the product of `x` and `k`; the
+inverse of `x`. -/
 def orderBlock (fresh : Bool) (acc : GDetailedTrace Sig) (st : GStep Sig) : GDetailedTrace Sig :=
   if st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig i 0 then
     invBlock registry heads K fresh acc (registry.theory.normTerm (st.valuation ⟨0⟩))
   else
-    sumBlockKU registry heads K V D₀ fresh
-        (orderLeaves registry (op := op) (i := i) (u := u) acc st).length
-        acc (orderLeaves registry (op := op) (i := i) (u := u) acc st) ++
-      kuOf registry heads fresh
-        (acc ++ sumBlockKU registry heads K V D₀ fresh
-          (orderLeaves registry (op := op) (i := i) (u := u) acc st).length acc
-          (orderLeaves registry (op := op) (i := i) (u := u) acc st))
-        (gprod registry.theory op i u (orderLeaves registry (op := op) (i := i) (u := u) acc st))
+    productKU registry heads K V D₀ fresh acc (registry.theory.normTerm (st.valuation ⟨0⟩))
+      (registry.theory.normTerm (st.valuation ⟨1⟩))
 
 end Blocks
 
@@ -825,6 +827,41 @@ theorem sumBlockKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn D₀)
           V.ext (hidem _) hw fun x => by rw [V.coef_inv (hidem _), V.coef_inv hw]; omega
         rwa [this] at hKU
 
+include C in
+/-- **`KU` of the product of two known terms** is made known by a block that keeps what the run
+keeps. -/
+theorem productKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn D₀)
+    (hl : D.LandsOff registry.theory D₀)
+    (hsing : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g)
+    (harg : ∀ g, D.inT g = true → registry.theory.argwise g = false) {fresh : Bool}
+    (hF : fresh = true → DeductionOrder.FreshFacts registry D) {acc : GDetailedTrace Sig}
+    {t : GState Sig} (hacc : GSteps registry initialState acc t)
+    (hk : Kept registry D heads fresh acc) {a b : Sig.GTerm}
+    (ha : registry.theory.normTerm a = a) (hb : registry.theory.normTerm b = b)
+    (hKa : Known t a) (hKb : Known t b) :
+    ∃ t', GrowsBy registry D heads false fresh acc t
+        (productKU registry heads C.constructors V D₀ fresh acc a b) t' ∧
+      GFact.KU (registry.theory.normTerm (.func op [a, b])) ∈ t'.persistent := by
+  obtain ⟨ca, la⟩ := C.leaves_spec hD hl hacc hk.deduction hKa
+  obtain ⟨cb, lb⟩ := C.leaves_spec hD hl hacc hk.deduction hKb
+  have hLleaf : ∀ e ∈ leaves registry.theory op i u acc a ++ leaves registry.theory op i u acc b,
+      Leaf registry op i u t e.2 := by
+    intro e he
+    rcases List.mem_append.mp he with he | he
+    · exact la e he
+    · exact lb e he
+  have hprod : gprod registry.theory op i u
+      (leaves registry.theory op i u acc a ++ leaves registry.theory op i u acc b) =
+      registry.theory.normTerm (.func op [a, b]) :=
+    V.ext (V.gprod_normal _) (registry.theory.normTerm_idempotent _) fun x => by
+      rw [V.coef_gprod (fun e he => (hLleaf e he).1) x, V.coef_mul ha hb, V.wcoef_append, ca, cb]
+  obtain ⟨t₁, g₁, hK⟩ := C.sumBlockKU_spec heads hD hl hsing harg hF _ _ (Nat.le_refl _) hacc
+    hk hLleaf
+  obtain ⟨t₂, g₂, hKU'⟩ := C.kuOf_grows heads hsing harg hF (g₁.steps hacc) g₁.kept hK
+  refine ⟨t₂, (g₁.trans g₂).toBy false, ?_⟩
+  rw [← hprod]
+  exact hKU'
+
 /-! ## The closure -/
 
 include C in
@@ -868,27 +905,7 @@ def localOrderClosure : LocalOrderClosure registry D₀ heads where
         refine registry.theory.normFunc_congr op _ _ ?_
         simp [constructionArgs, har, List.range_succ, hidem]
       rw [hr]
-      obtain ⟨ca, la⟩ := C.leaves_spec hD hl hacc honce hk.deduction hKx
-      obtain ⟨cb, lb⟩ := C.leaves_spec hD hl hacc honce hk.deduction hKk
-      have hLleaf : ∀ e ∈ orderLeaves registry (op := op) (i := i) (u := u) acc st,
-          Leaf registry op i u t e.2 := by
-        intro e he
-        rcases List.mem_append.mp he with he | he
-        · exact la e he
-        · exact lb e he
-      have hprod : gprod registry.theory op i u
-          (orderLeaves registry (op := op) (i := i) (u := u) acc st) =
-          registry.theory.normTerm (.func op [registry.theory.normTerm (st.valuation ⟨0⟩),
-            registry.theory.normTerm (st.valuation ⟨1⟩)]) :=
-        V.ext (V.gprod_normal _) (hidem _) fun x => by
-          rw [V.coef_gprod (fun e he => (hLleaf e he).1) x, V.coef_mul (hidem _) (hidem _),
-            orderLeaves, V.wcoef_append, ca, cb]
-      obtain ⟨t₁, g₁, hK⟩ := C.sumBlockKU_spec heads hD hl hsing harg hF _ _ (Nat.le_refl _) hacc
-        hk hLleaf
-      obtain ⟨t₂, g₂, hKU'⟩ := C.kuOf_grows heads hsing harg hF (g₁.steps hacc) g₁.kept hK
-      refine ⟨t₂, (g₁.trans g₂).toBy false, ?_⟩
-      rw [← hprod]
-      exact hKU'
+      exact C.productKU_spec heads hD hl hsing harg hF hacc hk (hidem _) (hidem _) hKx hKk
     · -- `d_inv_0(x)`: the inverse of `x`
       have har := C.arity_inv
       obtain rfl : idx = 0 := by rw [har] at hi; omega

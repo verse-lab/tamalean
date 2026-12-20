@@ -1,0 +1,89 @@
+module
+
+public import Tamalean.Metatheory.Proof.Checker.RedundancySlices
+public import Tamalean.Metatheory.Proof.Checker.RedundancyDeductionOrder
+
+/-!
+# A theory's closure on any run, for a slice above it
+
+A slice above others in a table, such as the rule `hdec` over the groups of homomorphic
+encryption, has to make known an application at a symbol below it, in the middle of its own
+block: `padd(m₁, m₂)` of the plaintexts it extracted.  The run there is the run so far followed by
+the block's earlier steps, so it may derive a fact twice, and the closures of `LocalClosure` and
+`LocalOrderClosure` do not apply.  `RunClosure` is what the slice below supplies instead: a block
+that makes the normal form of an application at its symbols to known terms known as `KU` after any
+run that meets normal deduction, and its version that keeps what the first pass keeps.  Two unite
+by the owner of the symbol (`RunClosure.union`).
+-/
+
+@[expose] public section
+
+open Tamalean.Spec
+
+namespace Tamalean.Metatheory
+open Tamalean.Engine Tamalean.Engine.KnowledgeInvariant
+open Tamalean.Metatheory.DeductionOrder (Kept GrowsBy)
+
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+
+/-- **A theory's closure on any run**, for tests that agree with `D₀` at its symbols and land off
+its layer elsewhere: `block` makes `KU` of the normal form of an application at a symbol of `D₀`
+to known terms, after a run that meets normal deduction; `kuBlock` does so after a run that keeps
+what the first pass keeps, keeping it too. -/
+structure RunClosure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D₀ : TheoryDeduction Sig) (heads : List (TransparentHead registry)) where
+  block : GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig
+  spec : ∀ {D : TheoryDeduction Sig}, D.AgreesOn D₀ → D.LandsOff registry.theory D₀ →
+    ∀ {acc : GDetailedTrace Sig} {t : GState Sig} {g : Sig.FunSym} {args : List Sig.GTerm},
+    GSteps registry initialState acc t → normalDeduction D acc → D₀.inT g = true →
+    args.length = Sig.funArity g → (∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a) →
+    ∃ t', Extends registry D acc t (block acc g args) t' ∧
+      GFact.KU (registry.theory.normTerm (.func g args)) ∈ t'.persistent
+  kuBlock : Bool → GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig
+  kuSpec : ∀ {D : TheoryDeduction Sig}, D.AgreesOn D₀ → D.LandsOff registry.theory D₀ →
+    (∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g) →
+    (∀ g, D.inT g = true → registry.theory.argwise g = false) →
+    ∀ {fresh : Bool} {acc : GDetailedTrace Sig} {t : GState Sig} {g : Sig.FunSym}
+      {args : List Sig.GTerm}, (fresh = true → DeductionOrder.FreshFacts registry D) →
+    GSteps registry initialState acc t → Kept registry D heads fresh acc → D₀.inT g = true →
+    args.length = Sig.funArity g → (∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a) →
+    ∃ t', GrowsBy registry D heads false fresh acc t (kuBlock fresh acc g args) t' ∧
+      GFact.KU (registry.theory.normTerm (.func g args)) ∈ t'.persistent
+
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+  {heads : List (TransparentHead registry)}
+
+/-- **The union of two theories' closures on any run**: an application is handed to the closure
+of the theory whose symbol it is at. -/
+def RunClosure.union {D₁ D₂ : TheoryDeduction Sig} (c₁ : RunClosure registry D₁ heads)
+    (c₂ : RunClosure registry D₂ heads) (hdisj : ∀ g, D₁.inT g = true → D₂.inT g = false)
+    (hs₁ : ∀ g ∈ D₁.single, D₁.inT g = true) (hs₂ : ∀ g ∈ D₂.single, D₂.inT g = true)
+    (on₁ : D₁.NormalOnLayer registry.theory) (on₂ : D₂.NormalOnLayer registry.theory) :
+    RunClosure registry (D₁.union D₂) heads where
+  block acc g args := if D₁.inT g then c₁.block acc g args else c₂.block acc g args
+  spec := by
+    intro D hD hl acc t g args hacc hnd hg hlen hargs
+    by_cases h1 : D₁.inT g = true
+    · rw [ite_eq_left h1]
+      exact c₁.spec (hD.trans (.union_left hdisj hs₂)) (hl.union_left hD hdisj on₂) hacc hnd
+        h1 hlen hargs
+    · rw [ite_eq_right h1]
+      have h2 : D₂.inT g = true := by simpa [TheoryDeduction.union, TheoryDeduction.unionInT,
+          TheoryDeduction.dispatch, h1] using hg
+      exact c₂.spec (hD.trans (.union_right hdisj hs₁)) (hl.union_right hD hdisj on₁) hacc hnd
+        h2 hlen hargs
+  kuBlock fresh acc g args :=
+    if D₁.inT g then c₁.kuBlock fresh acc g args else c₂.kuBlock fresh acc g args
+  kuSpec := by
+    intro D hD hl hsg hna fresh acc t g args hF hacc hk hg hlen hargs
+    by_cases h1 : D₁.inT g = true
+    · rw [ite_eq_left h1]
+      exact c₁.kuSpec (hD.trans (.union_left hdisj hs₂)) (hl.union_left hD hdisj on₂) hsg hna hF
+        hacc hk h1 hlen hargs
+    · rw [ite_eq_right h1]
+      have h2 : D₂.inT g = true := by simpa [TheoryDeduction.union, TheoryDeduction.unionInT,
+          TheoryDeduction.dispatch, h1] using hg
+      exact c₂.kuSpec (hD.trans (.union_right hdisj hs₁)) (hl.union_right hD hdisj on₁) hsg hna hF
+        hacc hk h2 hlen hargs
+
+end Tamalean.Metatheory

@@ -52,6 +52,10 @@ omit [Destructors Sig.toGTermSignature] in
   in₁ g || in₂ g
 
 omit [Destructors Sig.toGTermSignature] in
+/-- The one symbol `f`: the symbols of a theory of a single symbol. -/
+@[noinline] def symbolIs (f g : Sig.FunSym) : Bool := decide (g = f)
+
+omit [Destructors Sig.toGTermSignature] in
 /-- **Dispatch on the owner**: at a symbol of `in₁` the first, elsewhere the second. -/
 @[noinline] def TheoryDeduction.dispatch {α : Type} (in₁ : Sig.FunSym → Bool) (a b : Sig.FunSym → α)
     (g : Sig.FunSym) : α :=

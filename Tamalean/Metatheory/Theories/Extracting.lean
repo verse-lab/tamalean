@@ -22,7 +22,10 @@ extracts from one of them, or a theory application of such parts.  For `hdec`, a
 `henc(m, k)` built by `henc` gives `m`, and one merged by `hadd` from `henc(m₁, k)` and
 `henc(m₂, k)` gives `padd(m₁, m₂)`.  Both closures follow that recursion back through the run
 (`extBlock`): where the run has the ciphertext as `KD`, `d`'s deconstruction; where it has it only
-as `KU`, the parts from the construction that made it, then their application.
+as `KU`, the parts from the construction that made it, then their application by a block it is
+given, here the construction (`kuCons`).  The block's proofs read the theory only through where
+the rule fires (`Fires`), what the tests say at `d` (`AtD`) and the routes, so a slice of `d` over
+slices that cancel uses them too (`ExtractingOver.lean`).
 
 The search reads which patterns `d`'s deconstruction never fires on (`patterns`): a fresh or public
 name, an application of a constructor off the theory, or of a symbol of the laws' `stuck`.  A model
@@ -128,6 +131,40 @@ theorem onLayer_of_le {inT inJ : Sig.FunSym → Bool} (hJ : ∀ g, inT g = true 
       · simp [onLayer, hJ g hg] at h
   | _ => rfl
 
+/-- **Where the rule at `d` fires**, with the layer `inT` it reads: on a term on the layer only,
+and not on an application of `d` where it does not fire.  A theory's laws give it
+(`Laws.fires`); so does a slice for `d` over the slices below it. -/
+structure Fires (T : GTheory Sig) (inT : Sig.FunSym → Bool) (d : Sig.FunSym) : Prop where
+  inT_d : inT d = true
+  arity_d : 0 < Sig.funArity d
+  onLayer : ∀ c keys, T.normTerm c = c → (∀ k ∈ keys, T.normTerm k = k) →
+    extractingFires T d (c :: keys) = true → onLayer inT c = true
+  not_d : ∀ args keys, (∀ a ∈ args, T.normTerm a = a) → (∀ k ∈ keys, T.normTerm k = k) →
+    extractingFires T d args = false → extractingFires T d (.func d args :: keys) = false
+
+theorem Laws.fires {T : GTheory Sig} {inT : Sig.FunSym → Bool} {d : Sig.FunSym}
+    (L : Laws T inT d) : Fires T inT d :=
+  ⟨L.inT_d, L.arity_d, L.fires_onLayer, L.fires_not_d⟩
+
+/-- **What tests `D` say at `d`**: the layer's symbols are theirs, a normal application at `d` is
+one where the rule does not fire, `d`'s deconstruction is admitted where it fires, and `d` is not
+`single`. -/
+structure AtD (T : GTheory Sig) (inT : Sig.FunSym → Bool) (d : Sig.FunSym)
+    (D : TheoryDeduction Sig) : Prop where
+  inT : ∀ g, inT g = true → D.inT g = true
+  normalApp : ∀ args, D.normalApp d args = !extractingFires T d args
+  admits : ∀ i t keys, D.admits d i t keys = extractingAdmits T d d i t keys
+  single : d ∉ D.single
+
+/-- Tests that agree with the theory's say at `d` what its tests say. -/
+theorem AtD.of_agrees {T : GTheory Sig} {inT : Sig.FunSym → Bool} {d : Sig.FunSym}
+    (hdT : inT d = true) {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction T inT d)) :
+    AtD T inT d D where
+  inT g hg := hD.inT g hg
+  normalApp args := by rw [hD.normalApp d hdT]; simp [deduction, extractingNormalApp]
+  admits i t keys := by rw [hD.admits d hdT]; rfl
+  single h := by have := (hD.single d hdT).mp h; cases this
+
 /-- **The tests on the patterns of a context**: no deconstruction at a theory symbol has an
 admitted instance, but `d`'s at its first argument, and that one has none on a pattern the rule
 never fires on (`extractingUnadmitted`): a pattern at a constructor outside the model's theory
@@ -218,8 +255,8 @@ application at a theory symbol other than `d`, from arguments the run had as `KU
 `coerce` would have read its `KD`; a public or fresh name is off the layer, and so is what a
 normal application of another theory concludes (`TheoryDeduction.LandsOff`); at `d`, the rule
 does not fire on a normal application, and then not on the term. -/
-theorem producer_spec (L : Laws registry.theory inT d) {D : TheoryDeduction Sig}
-    (hD : D.AgreesOn (deduction registry.theory inT d))
+theorem producer_spec (F : Fires registry.theory inT d) {D : TheoryDeduction Sig}
+    (hA : AtD registry.theory inT d D)
     (hl : D.LandsOff registry.theory (deduction registry.theory inT d))
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
     {thys unions : List Sig.FunSym} (hs : ProtocolSplit registry axioms ps thys unions)
@@ -233,7 +270,8 @@ theorem producer_spec (L : Laws registry.theory inT d) {D : TheoryDeduction Sig}
       s₁.persistent ⊆ s.persistent ∧ normalDeduction D rest.reverse ∧
       inT g = true ∧ g ≠ d ∧ gargs.length = Sig.funArity g ∧
       (∀ a ∈ gargs, registry.theory.normTerm a = a ∧ GFact.KU a ∈ s₁.persistent) ∧
-      registry.theory.normTerm (.func g gargs) = c ∧ onLayer inT c = true := by
+      registry.theory.normTerm (.func g gargs) = c ∧ onLayer inT c = true ∧
+      D.normalApp g gargs = true := by
   intro pre
   induction pre using List.reverseRecOn with
   | nil => intro s hpre _ c hku; rw [hpre.nil_inv] at hku; simp at hku
@@ -242,7 +280,7 @@ theorem producer_spec (L : Laws registry.theory inT d) {D : TheoryDeduction Sig}
       obtain ⟨s₁, hdt, hra⟩ := hpre.snoc_inv
       have hth : ra.theory = registry.theory := hra.theory_eq
       have hc : registry.theory.normTerm c = c := Known.normal hpre (.inl hku)
-      have hon : onLayer inT c = true := L.fires_onLayer c keys hc hkeys hfire
+      have hon : onLayer inT c = true := F.onLayer c keys hc hkeys hfire
       have hnd₁ : normalDeduction D dt := hnd.sublist (List.sublist_append_left _ _)
       rw [producer_reverse_snoc]
       by_cases hcon : GFact.KU c ∈ ra.conclusion
@@ -292,23 +330,22 @@ theorem producer_spec (L : Laws registry.theory inT d) {D : TheoryDeduction Sig}
               rw [hon] at this
               cases this
           | true =>
-              have hDg : D.inT g = true := hD.inT g hgT
+              have hDg : D.inT g = true := hA.inT g hgT
               have hn := hnorm hDg
-              rw [hD.normalApp g hgT] at hn
               by_cases hgd' : g = d
               · exfalso
                 subst hgd'
-                simp only [deduction, extractingNormalApp, ↓reduceIte, Bool.not_eq_eq_eq_not,
-                  Bool.not_true] at hn
+                rw [hA.normalApp] at hn
+                simp only [Bool.not_eq_eq_eq_not, Bool.not_true] at hn
                 have he : registry.theory.normTerm (.func g gargs) = .func g gargs := by
                   simpa [extractingFires] using hn
                 rw [he] at hceq
                 subst hceq
-                rw [L.fires_not_d gargs keys hgn hkeys hn] at hfire
+                rw [F.not_d gargs keys hgn hkeys hn] at hfire
                 cases hfire
               · refine ⟨g, gargs, dt.reverse, s₁, ?_, by simp, by simpa using hdt,
                   hra.persistent_subset, by simpa using hnd₁, hgT, hgd', hlen, fun a ha => ⟨hgn a ha,
-                    ?_⟩, hceq, hon⟩
+                    ?_⟩, hceq, hon, hn⟩
                 · rw [theoryConstruction?_eq_some.mpr ⟨hgT, hr⟩]
                   rfl
                 · obtain ⟨b, hb, rfl⟩ := List.mem_map.mp ha
@@ -335,7 +372,8 @@ section Block
 variable (registry : GRuleRegistry Sig) [RegistryCarrier registry] (inT : Sig.FunSym → Bool)
   (d : Sig.FunSym) (hd : Sig.isDestructor d = false)
   (route : Sig.FunSym → List Sig.GTerm → List Sig.GTerm → Route Sig)
-  (ku : GDetailedTrace Sig → Sig.GTerm → GDetailedTrace Sig) (fresh : Bool)
+  (ku : GDetailedTrace Sig → Sig.GTerm → GDetailedTrace Sig)
+  (cb : GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig) (fresh : Bool)
 
 /-- `KU` of each of a list of known terms by `ku`, one after the other. -/
 def kuAll : GDetailedTrace Sig → List Sig.GTerm → GDetailedTrace Sig
@@ -372,7 +410,7 @@ def extHead (cur : GDetailedTrace Sig) (c : Sig.GTerm) (keys : List Sig.GTerm)
 /-- **The block that makes what the rule extracts from `c` with the keys known as `KU`**, after
 the run `cur`, with the fuel `n` and the steps `rev` (last first) before the one that made `c`:
 as `extHead`, and where the run has `c` only as `KU`, the parts of what made it (`producer`,
-`route`), then their application. -/
+`route`), then their application by `cb`. -/
 def extBlock : Nat → List (GStep Sig) → GDetailedTrace Sig → Sig.GTerm → List Sig.GTerm →
     GDetailedTrace Sig
   | 0, _, cur, c, keys => extHead registry d hd ku fresh cur c keys []
@@ -386,12 +424,15 @@ def extBlock : Nat → List (GStep Sig) → GDetailedTrace Sig → Sig.GTerm →
             | .part (.ext k) => extBlock n rest cur (gargs.getD k (.const "")) keys
             | .app h ps =>
                 partsBlock (fun cur' a => extBlock n rest cur' a keys) gargs cur ps ++
-                  if hh : Sig.isDestructor h = false then
-                    if onLayer inT (registry.theory.normTerm
-                        (.func h (ps.map (Part.value registry.theory d gargs keys)))) then
-                      [kuStep registry h hh (ps.map (Part.value registry.theory d gargs keys))]
-                    else []
-                  else []
+                  cb (cur ++ partsBlock (fun cur' a => extBlock n rest cur' a keys) gargs cur ps) h
+                    (ps.map (Part.value registry.theory d gargs keys))
+
+/-- An application at a theory symbol by its construction, where its normal form is on the layer;
+nothing otherwise, as for a theory that cancels at most to an argument. -/
+def kuCons (_ : GDetailedTrace Sig) (h : Sig.FunSym) (bs : List Sig.GTerm) : GDetailedTrace Sig :=
+  if hh : Sig.isDestructor h = false then
+    if onLayer inT (registry.theory.normTerm (.func h bs)) then [kuStep registry h hh bs] else []
+  else []
 
 end Block
 
@@ -406,9 +447,8 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {inT : Sig.Fu
 variable (registry inT d hd ku fresh) in
 /-- **What the block needs of a way of extending a run**: `P cur t blk t'` says that `blk`
 extends the run `cur`, which ends in `t`, to `t'`, keeping `Inv`; `ku` makes a known term known
-as `KU`; a construction at a theory symbol other than `d` whose normal form is on the layer, and
-`d`'s deconstruction where the rule fires and concludes what is not known (with `fresh`, a term
-with a fresh name), extend a run; with `fresh`, so does the construction from public names of
+as `KU`; `d`'s deconstruction where the rule fires and concludes what is not known (with `fresh`,
+a term with a fresh name), extend a run; with `fresh`, so does the construction from public names of
 what the rule extracts, where it has no fresh name. -/
 structure Moves (P : GDetailedTrace Sig → GState Sig → GDetailedTrace Sig → GState Sig → Prop)
     (Inv : GDetailedTrace Sig → Prop) : Prop where
@@ -419,13 +459,6 @@ structure Moves (P : GDetailedTrace Sig → GState Sig → GDetailedTrace Sig �
   inv : ∀ {cur b t t'}, P cur t b t' → Inv (cur ++ b)
   ku : ∀ {cur t v}, GSteps registry initialState cur t → Inv cur → Known t v →
     ∃ t', P cur t (ku cur v) t' ∧ GFact.KU v ∈ t'.persistent
-  construct : ∀ {cur t h} (hh : Sig.isDestructor h = false) {bs : List Sig.GTerm},
-    GSteps registry initialState cur t → Inv cur → inT h = true → h ≠ d →
-    bs.length = Sig.funArity h →
-    (∀ b ∈ bs, registry.theory.normTerm b = b ∧ GFact.KU b ∈ t.persistent) →
-    onLayer inT (registry.theory.normTerm (.func h bs)) = true →
-    ∃ t', P cur t [kuStep registry h hh bs] t' ∧
-      GFact.KU (registry.theory.normTerm (.func h bs)) ∈ t'.persistent
   deconstruct : ∀ {cur t c keys}, GSteps registry initialState cur t → Inv cur →
     GFact.KD c ∈ t.persistent → (∀ k ∈ keys, GFact.KU k ∈ t.persistent) →
     keys.length + 1 = Sig.funArity d → extractingFires registry.theory d (c :: keys) = true →
@@ -442,13 +475,13 @@ structure Moves (P : GDetailedTrace Sig → GState Sig → GDetailedTrace Sig �
 variable {P : GDetailedTrace Sig → GState Sig → GDetailedTrace Sig → GState Sig → Prop}
   {Inv : GDetailedTrace Sig → Prop}
 
-theorem Moves.steps (M : Moves registry inT d hd ku fresh P Inv) {cur b : GDetailedTrace Sig}
+theorem Moves.steps (M : Moves registry d hd ku fresh P Inv) {cur b : GDetailedTrace Sig}
     {t t' : GState Sig} (h : P cur t b t') (hcur : GSteps registry initialState cur t) :
     GSteps registry initialState (cur ++ b) t' :=
   hcur.append (M.run h)
 
 /-- **`KU` of known terms**, one after the other. -/
-theorem kuAll_spec (M : Moves registry inT d hd ku fresh P Inv) :
+theorem kuAll_spec (M : Moves registry d hd ku fresh P Inv) :
     ∀ (vs : List Sig.GTerm) {cur : GDetailedTrace Sig} {t : GState Sig},
     GSteps registry initialState cur t → Inv cur → (∀ v ∈ vs, Known t v) →
     ∃ t', P cur t (kuAll ku cur vs) t' ∧ ∀ v ∈ vs, GFact.KU v ∈ t'.persistent
@@ -464,7 +497,7 @@ theorem kuAll_spec (M : Moves registry inT d hd ku fresh P Inv) :
 
 /-- **The blocks of the parts**: after them, the value of every part is known as `KU`, where
 the arguments are, and each extracting part's block makes its value known. -/
-theorem partsBlock_spec (M : Moves registry inT d hd ku fresh P Inv)
+theorem partsBlock_spec (M : Moves registry d hd ku fresh P Inv)
     {ext : GDetailedTrace Sig → Sig.GTerm → GDetailedTrace Sig} {gargs keys : List Sig.GTerm}
     {t₀ : GState Sig} (hargs : ∀ a ∈ gargs, GFact.KU a ∈ t₀.persistent)
     (hext : ∀ k {cur t}, k < gargs.length →
@@ -501,7 +534,7 @@ theorem partsBlock_spec (M : Moves registry inT d hd ku fresh P Inv)
 
 /-- **What `extBlock` does before it reads the run makes what the rule extracts known**, given
 what `rec` does where the run has `c` only as `KU` and does not know what the rule extracts. -/
-theorem extHead_spec (M : Moves registry inT d hd ku fresh P Inv) {cur : GDetailedTrace Sig}
+theorem extHead_spec (M : Moves registry d hd ku fresh P Inv) {cur : GDetailedTrace Sig}
     {t : GState Sig} {c : Sig.GTerm} {keys : List Sig.GTerm} {rec : GDetailedTrace Sig}
     (hcur : GSteps registry initialState cur t) (hi : Inv cur) (hc : Known t c)
     (hkeys : ∀ k ∈ keys, Known t k) (hlen : keys.length + 1 = Sig.funArity d)
@@ -544,13 +577,28 @@ theorem extHead_spec (M : Moves registry inT d hd ku fresh P Inv) {cur : GDetail
 keeps `Inv`, where the keys are known and the run has `c` as `KD` or, before the steps `rev`,
 as `KU`; `rev` meets normal deduction under tests that agree with the theory's at its symbols and
 land off its layer elsewhere. -/
-theorem extBlock_spec (L : Laws registry.theory inT d) (M : Moves registry inT d hd ku fresh P Inv)
-    {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction registry.theory inT d))
+theorem extBlock_spec (F : Fires registry.theory inT d)
+    (M : Moves registry d hd ku fresh P Inv)
+    {D : TheoryDeduction Sig} (hA : AtD registry.theory inT d D)
     (hl : D.LandsOff registry.theory (deduction registry.theory inT d))
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
     {thys unions : List Sig.FunSym} (hs : ProtocolSplit registry axioms ps thys unions)
     (hpay : registry.freshPayloadCheck = true)
-    (hnd : ∀ g, inT g = true → Sig.isDestructor g = false) :
+    {route : Sig.FunSym → List Sig.GTerm → List Sig.GTerm → Route Sig}
+    (hroute : ∀ g gargs keys, inT g = true → g ≠ d → gargs.length = Sig.funArity g →
+      (∀ a ∈ gargs, registry.theory.normTerm a = a) → D.normalApp g gargs = true →
+      onLayer inT (registry.theory.normTerm (.func g gargs)) = true →
+      (∀ k ∈ keys, registry.theory.normTerm k = k) → keys.length + 1 = Sig.funArity d →
+      extractingFires registry.theory d (registry.theory.normTerm (.func g gargs) :: keys) = true →
+      (route g gargs keys).Ok registry.theory inT d gargs keys
+        (extract registry.theory d (registry.theory.normTerm (.func g gargs)) keys))
+    {cb : GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig}
+    (hcb : ∀ {cur : GDetailedTrace Sig} {t : GState Sig} {h : Sig.FunSym} {bs : List Sig.GTerm},
+      GSteps registry initialState cur t → Inv cur → inT h = true → h ≠ d →
+      bs.length = Sig.funArity h →
+      (∀ b ∈ bs, registry.theory.normTerm b = b ∧ GFact.KU b ∈ t.persistent) →
+      ∃ t', P cur t (cb cur h bs) t' ∧
+        GFact.KU (registry.theory.normTerm (.func h bs)) ∈ t'.persistent) :
     ∀ (n : Nat) (rev : List (GStep Sig)) {s₀ : GState Sig} {c : Sig.GTerm}
       {keys : List Sig.GTerm} {cur : GDetailedTrace Sig} {t : GState Sig},
     rev.length ≤ n → GSteps registry initialState rev.reverse s₀ → normalDeduction D rev.reverse →
@@ -558,7 +606,7 @@ theorem extBlock_spec (L : Laws registry.theory inT d) (M : Moves registry inT d
     (∀ k ∈ keys, Known t k) → keys.length + 1 = Sig.funArity d →
     (GFact.KU c ∈ s₀.persistent ∨ GFact.KD c ∈ t.persistent) →
     extractingFires registry.theory d (c :: keys) = true →
-    ∃ t', P cur t (extBlock registry inT d hd L.route ku fresh n rev cur c keys) t' ∧
+    ∃ t', P cur t (extBlock registry inT d hd route ku cb fresh n rev cur c keys) t' ∧
       GFact.KU (extract registry.theory d c keys) ∈ t'.persistent := by
   intro n
   induction n with
@@ -568,7 +616,7 @@ theorem extBlock_spec (L : Laws registry.theory inT d) (M : Moves registry inT d
       refine extHead_spec M hcur hi hkc hkeys hlen hfire fun hkd _ => ?_
       exfalso
       have hku : GFact.KU c ∈ s₀.persistent := hc.resolve_right hkd
-      obtain ⟨_, _, rest, _, -, hlt, -⟩ := producer_spec L hD hl hs hpay
+      obtain ⟨_, _, rest, _, -, hlt, -⟩ := producer_spec F hA hl hs hpay
         (fun k hk => Known.normal hcur (hkeys k hk)) hrev hndr hku (fun h => hkd (hsub h)) hfire
       simp at hlt
       omega
@@ -580,17 +628,17 @@ theorem extBlock_spec (L : Laws registry.theory inT d) (M : Moves registry inT d
       refine extHead_spec M hcur hi hkc hkeys hlen hfire fun hkd hnk => ?_
       have hku : GFact.KU c ∈ s₀.persistent := hc.resolve_right hkd
       obtain ⟨g, gargs, rest, s₁, hp, hlt, hrest, hsub₁, hndrest, hgT, hgd, hglen, hgargs, hceq,
-        hon⟩ := producer_spec L hD hl hs hpay hkn hrev hndr hku (fun h => hkd (hsub h)) hfire
+        hon, hgn⟩ := producer_spec F hA hl hs hpay hkn hrev hndr hku (fun h => hkd (hsub h)) hfire
       rw [List.reverse_reverse] at hp
       simp only [List.length_reverse] at hlt
       rw [hp]
       dsimp only
-      have hok := L.route_ok g hgT hgd gargs hglen (fun a ha => (hgargs a ha).1)
-        (by rw [hceq]; exact hon) keys hkn hlen (by rw [hceq]; exact hfire)
+      have hok := hroute g gargs keys hgT hgd hglen (fun a ha => (hgargs a ha).1) hgn
+        (by rw [hceq]; exact hon) hkn hlen (by rw [hceq]; exact hfire)
       rw [hceq] at hok
       have hgt : ∀ a ∈ gargs, GFact.KU a ∈ t.persistent := fun a ha =>
         hsub (hsub₁ (hgargs a ha).2)
-      generalize L.route g gargs keys = r at hok ⊢
+      generalize route g gargs keys = r at hok ⊢
       cases r with
       | part p =>
           cases p with
@@ -615,7 +663,8 @@ theorem extBlock_spec (L : Laws registry.theory inT d) (M : Moves registry inT d
           dsimp only
           obtain ⟨hhT, hhd, hqlen, hqok, hval⟩ := hok
           obtain ⟨t₁, h₁, hvals⟩ := partsBlock_spec M (t₀ := t)
-            (ext := fun cur' a => extBlock registry inT d hd L.route ku fresh n rest cur' a keys) hgt
+            (ext := fun cur' a => extBlock registry inT d hd route ku cb fresh n rest cur' a keys)
+            hgt
             (fun k cur' t' hk hf hcur' hi' hsub' => by
               refine ih rest (by omega) hrest hndrest (fun _ h => hsub' (hsub (hsub₁ h))) hcur' hi'
                 (fun k' hk' => (hkeys k' hk').mono hsub') hlen (.inl ?_) hf
@@ -629,22 +678,10 @@ theorem extBlock_spec (L : Laws registry.theory inT d) (M : Moves registry inT d
             intro b hb
             obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hb
             exact ⟨Known.normal hcur₁ (.inl (hvals q hq)), hvals q hq⟩
-          have hh := hnd h hhT
-          rw [dite_eq_left hh]
-          by_cases hon' : onLayer inT (registry.theory.normTerm
-              (.func h (qs.map (Part.value registry.theory d gargs keys)))) = true
-          · rw [ite_eq_left hon']
-            obtain ⟨t₂, h₂, hx⟩ := M.construct hh hcur₁ (M.inv h₁) hhT hhd (by simpa using hqlen)
-              hbs hon'
-            refine ⟨t₂, M.trans h₁ h₂, ?_⟩
-            rw [← hval]
-            exact hx
-          · rw [ite_eq_right hon', List.append_nil]
-            refine ⟨t₁, h₁, ?_⟩
-            have hm := L.offLayer h hhT hhd _ (fun b hb => (hbs b hb).1)
-              (by simpa using hon')
-            rw [← hval]
-            exact (hbs _ hm).2
+          obtain ⟨t₂, h₂, hx⟩ := hcb hcur₁ (M.inv h₁) hhT hhd (by simpa using hqlen) hbs
+          refine ⟨t₂, M.trans h₁ h₂, ?_⟩
+          rw [← hval]
+          exact hx
 
 end BlockSpec
 
@@ -666,10 +703,10 @@ theorem keys_argVal (c : Sig.GTerm) (keys : List Sig.GTerm) (f : Sig.GTerm → S
   simp [argVal, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa using h₂)]
 
 /-- **`d`'s deconstruction at the first argument is admitted where the rule fires**, by tests
-that agree with the theory's at `d`, and it is no `single` deconstruction. -/
+that say at `d` what the theory's say, and it is no `single` deconstruction. -/
 theorem deconstruction_extends (hok : NormalConstruction.okB registry inT = true)
     (hdT : inT d = true) (hd : Sig.isDestructor d = false) {D : TheoryDeduction Sig}
-    (hD : D.AgreesOn (deduction registry.theory inT d)) {cur : GDetailedTrace Sig}
+    (hA : AtD registry.theory inT d D) {cur : GDetailedTrace Sig}
     {t : GState Sig} (hi : normalDeduction D cur) {c : Sig.GTerm} {keys : List Sig.GTerm}
     (hc : registry.theory.normTerm c = c) (hKD : GFact.KD c ∈ t.persistent)
     (hkeys : ∀ k ∈ keys, registry.theory.normTerm k = k ∧ GFact.KU k ∈ t.persistent)
@@ -681,7 +718,7 @@ theorem deconstruction_extends (hok : NormalConstruction.okB registry inT = true
   have hkn : keys.map registry.theory.normTerm = keys :=
     (List.map_congr_left fun k hk => (hkeys k hk).1).trans (List.map_id _)
   refine Extends.deconstruction (NormalConstruction.okB_kdTheory_mem hok hdT hd h0) hi
-    (by simpa using hlen) h0 (fun k hk => ?_) ?_ ?_
+    (by simpa using hlen) h0 (fun k hk => ?_) ?_ fun hs => absurd hs hA.single
   · cases k with
     | zero => simpa [hc] using hKD
     | succ k =>
@@ -689,26 +726,42 @@ theorem deconstruction_extends (hok : NormalConstruction.okB registry inT = true
         have hk' : k < keys.length := by simpa using hk
         rw [(hkeys _ (List.getElem_mem hk')).1]
         exact (hkeys _ (List.getElem_mem hk')).2
-  · rw [← hlen, keys_argVal c keys registry.theory.normTerm, hkn, hD.admits d hdT]
-    simpa [deduction, extractingAdmits, argVal, hc, hkn] using hfire
-  · intro hs
-    have := (hD.single d hdT).mp hs
-    cases this
+  · rw [← hlen, keys_argVal c keys registry.theory.normTerm, hkn, hA.admits]
+    simpa [extractingAdmits, argVal, hc, hkn] using hfire
 
-/-- **The ways of normal deduction's closure**: blocks that extend a run under tests that agree
-with the theory's at its symbols, `coerce` for `KU` of a known term. -/
-theorem extendsMoves (L : Laws registry.theory inT d) (hd : Sig.isDestructor d = false)
-    (hok : NormalConstruction.okB registry inT = true)
-    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys) {D : TheoryDeduction Sig}
-    (hD : D.AgreesOn (deduction registry.theory inT d)) :
-    Moves registry inT d hd (coerceTo registry) false (Extends registry D) (normalDeduction D) where
+/-- **The ways of normal deduction's closure**: blocks that extend a run under tests that say at
+`d` what the theory's say, `coerce` for `KU` of a known term. -/
+theorem extendsMoves (hdT : inT d = true) (hd : Sig.isDestructor d = false)
+    (hok : NormalConstruction.okB registry inT = true) {D : TheoryDeduction Sig}
+    (hA : AtD registry.theory inT d D) :
+    Moves registry d hd (coerceTo registry) false (Extends registry D) (normalDeduction D) where
   refl hi := Extends.refl hi _
   trans h₁ h₂ := h₁.trans h₂
   run h := h.run
   le h := h.le
   inv h := h.criterion
   ku hcur hi hk := coerceTo_extends (NormalConstruction.okB_parts hok).1 hcur hk hi fun _ h => h
-  construct {cur t h} hh {bs} hcur hi hhT hhd hlen hbs hon := by
+  deconstruct hcur hi hKD hkeys hlen hfire _ _ :=
+    deconstruction_extends hok hdT hd hA hi (Known.normal hcur (.inr hKD)) hKD
+      (fun k hk => ⟨Known.normal hcur (.inl (hkeys k hk)), hkeys k hk⟩) hlen hfire
+  constructFresh h := absurd h Bool.false_ne_true
+
+/-- **An application at a theory symbol other than `d`** is made known as `KU` by `kuCons`: its
+construction where its normal form is on the layer, and otherwise it is an argument. -/
+theorem kuCons_extends (L : Laws registry.theory inT d)
+    (hok : NormalConstruction.okB registry inT = true)
+    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys) {D : TheoryDeduction Sig}
+    (hD : D.AgreesOn (deduction registry.theory inT d)) {cur : GDetailedTrace Sig}
+    {t : GState Sig} (hi : normalDeduction D cur) {h : Sig.FunSym} {bs : List Sig.GTerm}
+    (hhT : inT h = true) (hhd : h ≠ d) (hlen : bs.length = Sig.funArity h)
+    (hbs : ∀ b ∈ bs, registry.theory.normTerm b = b ∧ GFact.KU b ∈ t.persistent) :
+    ∃ t', Extends registry D cur t (kuCons registry inT cur h bs) t' ∧
+      GFact.KU (registry.theory.normTerm (.func h bs)) ∈ t'.persistent := by
+  have hh := NormalConstruction.okB_not_destructor hok hhT
+  unfold kuCons
+  rw [dite_eq_left hh]
+  by_cases hon : onLayer inT (registry.theory.normTerm (.func h bs)) = true
+  · rw [ite_eq_left hon]
     obtain ⟨_, _, _, hs⟩ := hsplit
     have hbn : bs.map registry.theory.normTerm = bs :=
       (List.map_congr_left fun b hb => (hbs b hb).1).trans (List.map_id _)
@@ -716,10 +769,21 @@ theorem extendsMoves (L : Laws registry.theory inT d) (hd : Sig.isDestructor d =
       (fun b hb => by rw [(hbs b hb).1]; exact (hbs b hb).2) fun _ => ?_
     rw [hbn, hD.normalApp h hhT]
     simpa [deduction, extractingNormalApp, hhd] using hon
-  deconstruct hcur hi hKD hkeys hlen hfire _ _ :=
-    deconstruction_extends hok L.inT_d hd hD hi (Known.normal hcur (.inr hKD)) hKD
-      (fun k hk => ⟨Known.normal hcur (.inl (hkeys k hk)), hkeys k hk⟩) hlen hfire
-  constructFresh h := absurd h Bool.false_ne_true
+  · rw [ite_eq_right hon]
+    have hm := L.offLayer h hhT hhd _ (fun b hb => (hbs b hb).1) (by simpa using hon)
+    exact ⟨t, Extends.refl hi t, (hbs _ hm).2⟩
+
+/-- `route_ok` read at a normal application of tests that agree with the theory's. -/
+theorem route_of_laws (L : Laws registry.theory inT d) {D : TheoryDeduction Sig} :
+    ∀ g gargs keys, inT g = true → g ≠ d → gargs.length = Sig.funArity g →
+      (∀ a ∈ gargs, registry.theory.normTerm a = a) → D.normalApp g gargs = true →
+      onLayer inT (registry.theory.normTerm (.func g gargs)) = true →
+      (∀ k ∈ keys, registry.theory.normTerm k = k) → keys.length + 1 = Sig.funArity d →
+      extractingFires registry.theory d (registry.theory.normTerm (.func g gargs) :: keys) = true →
+      (L.route g gargs keys).Ok registry.theory inT d gargs keys
+        (extract registry.theory d (registry.theory.normTerm (.func g gargs)) keys) :=
+  fun g gargs keys hgT hgd hlen hn _ hon hk hl hf =>
+    L.route_ok g hgT hgd gargs hlen hn hon keys hk hl hf
 
 /-- **The closure of normal deduction, locally**: at `d` where the rule fires, the block that
 makes what it extracts known (`extBlock`); otherwise, `coerce` the arguments where needed, then
@@ -731,7 +795,8 @@ def block (registry : GRuleRegistry Sig) [RegistryCarrier registry] (inT : Sig.F
   if decide (g = d) && extractingFires registry.theory d args then
     match args with
     | c :: keys =>
-        extBlock registry inT d hd route (coerceTo registry) false acc.length acc.reverse acc c keys
+        extBlock registry inT d hd route (coerceTo registry) (kuCons registry inT) false acc.length
+          acc.reverse acc c keys
     | [] => []
   else if hg : Sig.isDestructor g = false then
     args.flatMap (coerceTo registry acc) ++ [kuStep registry g hg args]
@@ -757,10 +822,12 @@ def localClosure (L : Laws registry.theory inT d) (hd : Sig.isDestructor d = fal
         | nil => have := L.arity_d; simp at hlen; omega
         | cons c keys => exact ⟨c, keys, rfl⟩
       dsimp only
-      have M := extendsMoves L hd hok hsplit hD
-      obtain ⟨_, _, _, hs⟩ := hsplit
-      obtain ⟨t', h, hx⟩ := extBlock_spec L M hD hl hs
-        (NormalConstruction.okB_parts hok).2.1 (fun _ h => NormalConstruction.okB_not_destructor hok h)
+      have hA := AtD.of_agrees L.inT_d hD
+      have M := extendsMoves L.inT_d hd hok hA
+      obtain ⟨_, _, _, hs⟩ := id hsplit
+      obtain ⟨t', h, hx⟩ := extBlock_spec L.fires M hA hl hs
+        (NormalConstruction.okB_parts hok).2.1 (route_of_laws L)
+        (fun _ hi hhT hhd hlen hbs => kuCons_extends L hok hsplit hD hi hhT hhd hlen hbs)
         acc.length acc.reverse (s₀ := t) (le_of_eq (by simp)) (by simpa using hacc)
         (by simpa using hnd) (fun _ h => h) hacc hnd (fun k hk => (hargs k (by simp [hk])).2)
         (by simpa using hlen) ((hargs c (by simp)).2) hfire
@@ -806,16 +873,16 @@ def kuOf (heads : List (TransparentHead registry)) (fresh : Bool) (cur : GDetail
   if kuConcludedIn cur u then [] else kuFromKD registry heads fresh cur u
 
 /-- **The ways of deconstruction before construction's closure**: blocks that grow the run
-without a deconstruction at a symbol of `single`, `kuOf` for `KU` of a known term. -/
-theorem growsMoves (L : Laws registry.theory inT d) (hd : Sig.isDestructor d = false)
+without a deconstruction at a symbol of `single`, `kuOf` for `KU` of a known term, under tests that
+say at `d` what the theory's say. -/
+theorem growsMoves (hdT : inT d = true) (h0 : 0 < Sig.funArity d) (hd : Sig.isDestructor d = false)
     (hok : NormalConstruction.okB registry inT = true)
-    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
     {heads : List (TransparentHead registry)} {D : TheoryDeduction Sig}
-    (hD : D.AgreesOn (deduction registry.theory inT d))
+    (hA : AtD registry.theory inT d D)
     (hs : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g)
     (hna : ∀ g, D.inT g = true → registry.theory.argwise g = false) {fresh : Bool}
     (hF : fresh = true → DeductionOrder.FreshFacts registry D) :
-    Moves registry inT d hd (kuOf registry heads fresh) fresh (GrowsBy registry D heads false fresh)
+    Moves registry d hd (kuOf registry heads fresh) fresh (GrowsBy registry D heads false fresh)
       (Kept registry D heads fresh) where
   refl hk := (Grows.refl hk _).toBy false
   trans h₁ h₂ := h₁.trans h₂
@@ -833,24 +900,12 @@ theorem growsMoves (L : Laws registry.theory inT d) (hd : Sig.isDestructor d = f
       obtain ⟨t', g, hKU⟩ := kuFromKD_spec hs hna (NormalConstruction.okB_parts hok).1 hF v cur t
         hcur hk (Known.normal hcur hv) hKD
       exact ⟨t', g.toBy false, hKU⟩
-  construct {cur t h} hh {bs} _ hk hhT hhd hlen hbs hon := by
-    obtain ⟨_, _, _, hsp⟩ := hsplit
-    have hbn : bs.map registry.theory.normTerm = bs :=
-      (List.map_congr_left fun b hb => (hbs b hb).1).trans (List.map_id _)
-    obtain ⟨t', e, hKU⟩ := Extends.construction (kuApply_mem_of_split hsp hh) hk.deduction hlen
-      (t := t) (fun b hb => by rw [(hbs b hb).1]; exact (hbs b hb).2) fun _ => by
-        rw [hbn, hD.normalApp h hhT]
-        simpa [deduction, extractingNormalApp, hhd] using hon
-    exact ⟨t', (Grows.of_extends hk e fun st hst => by
-      rw [List.mem_singleton.mp hst]
-      exact DeductionOrder.construction_plain (g := h) rfl).toBy false, hKU⟩
   deconstruct {cur t c keys} hcur hk hKD hkeys hlen hfire hnk hfr := by
-    obtain ⟨t', e, hx⟩ := deconstruction_extends hok L.inT_d hd hD hk.deduction
+    obtain ⟨t', e, hx⟩ := deconstruction_extends hok hdT hd hA hk.deduction
       (Known.normal hcur (.inr hKD)) hKD
       (fun k hk' => ⟨Known.normal hcur (.inl (hkeys k hk')), hkeys k hk'⟩) hlen hfire
     have hrule : (deconstructionStep registry d 0 hd (c :: keys)).lawfulRule.rule =
         AttackerRules.kdTheoryRule Sig d 0 := rfl
-    have h0 := L.arity_d
     have hval : ∀ v, GFact.KD v ∈ (deconstructionStep registry d 0 hd (c :: keys)).conclusion →
         v = extract registry.theory d c keys := by
       intro v hv
@@ -869,8 +924,7 @@ theorem growsMoves (L : Laws registry.theory inT d) (hd : Sig.isDestructor d = f
     · rw [hval v hv]
       exact hfr hf
     · obtain ⟨rfl, -⟩ := kdTheoryRule_inj h0 (hrule.symm.trans hg')
-      have := (hD.single _ L.inT_d).mp hg
-      cases this
+      exact hA.single hg
   constructFresh hf {cur t c keys} hcur hk hc hkeys hlen hff := by
     have hF' := hF hf
     have hcon : ∀ {u}, Known t u → u.Constructible := fun hu => by
@@ -885,6 +939,29 @@ theorem growsMoves (L : Laws registry.theory inT d) (hd : Sig.isDestructor d = f
     obtain ⟨t', g, hKU⟩ := Grows.ofConstruction hF' hk (registry.theory.normTerm_idempotent _) hff
       (hF'.laws.constructible _ happ.1 happ.2)
     exact ⟨t', g.toBy false, hKU⟩
+
+/-- **An application at a theory symbol other than `d`**, made known as `KU` by `kuCons`, grows
+the run. -/
+theorem kuCons_grows (L : Laws registry.theory inT d)
+    (hok : NormalConstruction.okB registry inT = true)
+    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+    {heads : List (TransparentHead registry)} {D : TheoryDeduction Sig}
+    (hD : D.AgreesOn (deduction registry.theory inT d)) {fresh : Bool}
+    {cur : GDetailedTrace Sig} {t : GState Sig} (hk : Kept registry D heads fresh cur)
+    {h : Sig.FunSym} {bs : List Sig.GTerm} (hhT : inT h = true) (hhd : h ≠ d)
+    (hlen : bs.length = Sig.funArity h)
+    (hbs : ∀ b ∈ bs, registry.theory.normTerm b = b ∧ GFact.KU b ∈ t.persistent) :
+    ∃ t', GrowsBy registry D heads false fresh cur t (kuCons registry inT cur h bs) t' ∧
+      GFact.KU (registry.theory.normTerm (.func h bs)) ∈ t'.persistent := by
+  obtain ⟨t', e, hKU⟩ := kuCons_extends L hok hsplit hD hk.deduction hhT hhd hlen hbs
+  refine ⟨t', (Grows.of_extends hk e fun st hst => ?_).toBy false, hKU⟩
+  unfold kuCons at hst
+  split at hst
+  · split at hst
+    · rw [List.mem_singleton.mp hst]
+      exact DeductionOrder.construction_plain (g := h) rfl
+    · cases hst
+  · cases hst
 
 /-- **What a deconstruction at the first argument concludes** is what the rule extracts from its
 argument with its keys, normalized. -/
@@ -903,7 +980,8 @@ def orderBlock (registry : GRuleRegistry Sig) [RegistryCarrier registry] (inT : 
     (route : Sig.FunSym → List Sig.GTerm → List Sig.GTerm → Route Sig)
     (heads : List (TransparentHead registry)) (fresh : Bool) (acc : GDetailedTrace Sig)
     (st : GStep Sig) : GDetailedTrace Sig :=
-  extBlock registry inT d hd route (kuOf registry heads fresh) fresh acc.length acc.reverse acc
+  extBlock registry inT d hd route (kuOf registry heads fresh) (kuCons registry inT) fresh
+    acc.length acc.reverse acc
     (registry.theory.normTerm (st.valuation ⟨0⟩))
     (((List.range (Sig.funArity d)).erase 0).map fun k => registry.theory.normTerm (st.valuation ⟨k⟩))
 
@@ -932,10 +1010,12 @@ def localOrderClosure (L : Laws registry.theory inT d) (hd : Sig.isDestructor d 
       fun hk' => by
         obtain ⟨hne, hr⟩ := List.nodup_range.mem_erase_iff.mp hk'
         exact ⟨List.mem_range.mp hr, hne⟩
-    have M := growsMoves L hd hok hsplit (heads := heads) hD hsg hna hF
-    obtain ⟨_, _, _, hs⟩ := hsplit
-    exact extBlock_spec L M hD hl hs (NormalConstruction.okB_parts hok).2.1
-      (fun _ h => NormalConstruction.okB_not_destructor hok h) acc.length acc.reverse
+    have hA := AtD.of_agrees L.inT_d hD
+    have M := growsMoves L.inT_d h0 hd hok (heads := heads) hA hsg hna hF
+    obtain ⟨_, _, _, hs⟩ := id hsplit
+    exact extBlock_spec L.fires M hA hl hs (NormalConstruction.okB_parts hok).2.1
+      (route_of_laws L) (fun _ hk' hhT hhd hlen hbs =>
+        kuCons_grows L hok hsplit hD hk' hhT hhd hlen hbs) acc.length acc.reverse
       (le_of_eq (by simp)) (by simpa using hacc) (by simpa using hk.deduction) (fun _ h => h) hacc
       hk (fun v hv => by
         obtain ⟨k, hk', rfl⟩ := List.mem_map.mp hv
