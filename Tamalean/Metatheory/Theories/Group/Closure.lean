@@ -3,6 +3,7 @@ module
 public import Tamalean.Metatheory.Theories.Group.View
 public import Tamalean.Metatheory.Theories.Xor.DeductionClosure
 import Mathlib.Tactic.Linarith
+import Tamalean.Metatheory.Proof.Sources.Deduction
 
 /-!
 # Normal deduction at a group: the known terms are closed under its symbols
@@ -220,10 +221,9 @@ structure OtherClosure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   block : GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig
   spec : ∀ {D : TheoryDeduction Sig}, D.AgreesOn D₀ → D.LandsOff registry.theory D₀ →
     ∀ {acc : GDetailedTrace Sig} {t : GState Sig} {g : Sig.FunSym} {args : List Sig.GTerm},
-    GSteps registry initialState acc t → normalDeduction D acc → DerivedOnce acc →
+    GSteps registry initialState acc t → normalDeduction D acc →
     D₀.inT g = true → groupSymbols op i u g = false → args.length = Sig.funArity g →
     (∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a) →
-    ¬ Known t (registry.theory.normTerm (.func g args)) →
     ∃ t', Extends registry D acc t (block acc g args) t' ∧
       Known t' (registry.theory.normTerm (.func g args))
 
@@ -234,7 +234,7 @@ def OtherClosure.none {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     OtherClosure registry D₀ op i u where
   block _ _ _ := []
   spec := by
-    intro _ _ _ _ _ _ _ _ _ _ hg hgX
+    intro _ _ _ _ _ _ _ _ _ hg hgX
     exact absurd (h _ hg) (by simp [hgX])
 
 namespace Local
@@ -321,17 +321,17 @@ each is a leaf of the run. -/
 theorem leavesAux_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn D₀)
     (hl : D.LandsOff registry.theory D₀) :
     ∀ (n : Nat) (dt : GDetailedTrace Sig) {t : GState Sig} (w : Sig.GTerm),
-    dt.length ≤ n → GSteps registry initialState dt t → DerivedOnce dt → normalDeduction D dt →
+    dt.length ≤ n → GSteps registry initialState dt t → normalDeduction D dt →
     Known t w →
     (∀ x, V.coef x w = V.wcoef x (leavesAux registry.theory op i u n dt w)) ∧
     ∀ e ∈ leavesAux registry.theory op i u n dt w, Leaf registry op i u t e.2
-  | 0, dt, t, w, hlen, hdt, _, _, hk => by
+  | 0, dt, t, w, hlen, hdt, _, hk => by
       obtain rfl : dt = [] := List.length_eq_zero_iff.mp (Nat.le_zero.mp hlen)
       exfalso
       rcases hk with hk | hk <;>
         · obtain ⟨c, hc, -⟩ := concluded_of_mem hdt (GState.mem_def.mpr (.inr hk))
           cases hc
-  | n + 1, dt, t, w, hlen, hdt, honce, hnd, hk => by
+  | n + 1, dt, t, w, hlen, hdt, hnd, hk => by
       have hw : registry.theory.normTerm w = w := Known.normal hdt hk
       have self : (GFact.KD w ∈ t.persistent ∨ IsGAtom op i u w) →
           (∀ x, V.coef x w = V.wcoef x [(true, w)]) ∧
@@ -364,30 +364,12 @@ theorem leavesAux_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn D₀)
           have hth : a.theory = registry.theory := htr.theory_eq
           have hlen' : pre.length ≤ n := by rw [hsplit] at hlen; simp at hlen; omega
           have hsub : List.Sublist pre dt := hsplit ▸ List.sublist_append_left _ _
-          have honce' : DerivedOnce pre := ⟨honce.1.sublist hsub, honce.2.sublist hsub⟩
           have hnd' : normalDeduction D pre := hnd.sublist hsub
           have lift : ∀ ℓ, Leaf registry op i u s₁ ℓ → Leaf registry op i u t ℓ := by
             intro ℓ ⟨h1, h2, h3⟩
             refine ⟨h1, h2.imp (fun h => persistentPrefix hpre hdt' h rfl)
               (fun h => persistentPrefix hpre hdt' h rfl), h3.imp_left fun h =>
                 persistentPrefix hpre hdt' h rfl⟩
-          -- a construction of the run concluding `KU w` after the first one derives it again
-          have twice : ∀ (g : Sig.FunSym),
-              a.lawfulRule.rule ≠ AttackerRules.kuApplyRule Sig g → ∀ st ∈ dt,
-              st.lawfulRule.rule = AttackerRules.kuApplyRule Sig g → GFact.KU w ∈ st.conclusion →
-              False := by
-            intro g hng st hst hrg hcst
-            have honce'' := honce
-            rw [hsplit] at hst honce''
-            rcases List.mem_append.mp hst with hst | hst
-            · exact hfirst st hst hcst
-            · rcases List.mem_cons.mp hst with rfl | hst
-              · exact hng hrg
-              · have hpair : MergedPair GFact.isKU a st := by
-                  have h1 := honce''.1
-                  unfold MergedBy PairwiseOrdered at h1
-                  exact (List.pairwise_cons.mp (List.pairwise_append.mp h1).2.1).1 st hst
-                exact hpair _ hcst rfl (derives_of_construction hrg hcst) hca
           split
           · -- `ku_op` concluded `KU w` first: the leaves of its two premises
             rename_i hr
@@ -397,8 +379,8 @@ theorem leavesAux_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn D₀)
             have hKU₁ := htr.persistent_premise
               (construction_mem_premise hr (k := 1) (by rw [har]; exact Nat.one_lt_two)) rfl
             rw [hth] at hKU₀ hKU₁
-            obtain ⟨c₀, l₀⟩ := leavesAux_spec hD hl n pre _ hlen' hpre honce' hnd' (.inl hKU₀)
-            obtain ⟨c₁, l₁⟩ := leavesAux_spec hD hl n pre _ hlen' hpre honce' hnd' (.inl hKU₁)
+            obtain ⟨c₀, l₀⟩ := leavesAux_spec hD hl n pre _ hlen' hpre hnd' (.inl hKU₀)
+            obtain ⟨c₁, l₁⟩ := leavesAux_spec hD hl n pre _ hlen' hpre hnd' (.inl hKU₁)
             have hweq : w = registry.theory.normTerm (.func op
                 [registry.theory.normTerm (a.valuation ⟨0⟩),
                   registry.theory.normTerm (a.valuation ⟨1⟩)]) := by
@@ -419,7 +401,7 @@ theorem leavesAux_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn D₀)
               have hKU₀ := htr.persistent_premise
                 (construction_mem_premise hr (k := 0) (by rw [har]; exact Nat.one_pos)) rfl
               rw [hth] at hKU₀
-              obtain ⟨c₀, l₀⟩ := leavesAux_spec hD hl n pre _ hlen' hpre honce' hnd' (.inl hKU₀)
+              obtain ⟨c₀, l₀⟩ := leavesAux_spec hD hl n pre _ hlen' hpre hnd' (.inl hKU₀)
               have hweq : w = registry.theory.normTerm (.func i
                   [registry.theory.normTerm (a.valuation ⟨0⟩)]) := by
                 rw [construction_mem_conclusion hr, hth, GFact.KU.injEq] at hca
@@ -433,25 +415,50 @@ theorem leavesAux_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn D₀)
             · -- another step concluded `KU w` first: an atom
               rename_i hr₁ hr₂
               refine self (.inr ?_)
-              rcases ku_only_cases_of C.split C.payload hdt hKU hKDn with
-                ⟨c, rfl⟩ | ⟨m, rfl⟩ | ⟨st, hst, g, hgd, hrg, hstT, hug, -⟩
-              · exact isGAtom_const c
-              · exact isGAtom_fresh m
-              · have hcst : GFact.KU w ∈ st.conclusion := by
-                  rw [construction_mem_conclusion hrg, hstT, hug]
+              obtain ⟨axioms, ps, thys, hs⟩ := C.split
+              rcases KnowledgeInvariant.ku_producer hs htr.rule_mem hca with
+                hco | hp | hgf | ⟨g, hgd, hrg⟩
+              · exfalso
+                rw [coerce_mem_conclusion hco, GFact.KU.injEq] at hca
+                subst hca
+                exact hKDn (persistentPrefix hpre hdt'
+                  (htr.persistent_premise (coerce_mem_premise hco) rfl) rfl)
+              · have := AttackerRules.pub_concludes_const (dt := [a]) (p := 0) (by simp) hp hca
+                  htr.side
+                rcases w with e | n' | c | ⟨f, args⟩
+                · exact e.elim
+                · simp [GTerm.IsConst] at this
+                · exact isGAtom_const c
+                · simp [GTerm.IsConst] at this
+              · have hFr := AttackerRules.genFresh_consumes_fresh (dt := [a]) (p := 0) (by simp) hgf
+                  hca
+                have hFrs : GFact.Fr w ∈ s₁ := htr.premise_avail _ (Multiset.mem_of_mem_filter hFr)
+                have := reachable_Fr_isFresh registry C.payload (dt := pre) (i := pre.length)
+                  (by rwa [List.take_length]) hFrs
+                rcases w with e | n' | c | ⟨f, args⟩
+                · exact e.elim
+                · exact isGAtom_fresh n'
+                · simp [GTerm.IsFresh] at this
+                · simp [GTerm.IsFresh] at this
+              · have ha : a ∈ dt := by
+                  rw [hsplit]; exact List.mem_append_right _ (List.mem_cons_self ..)
+                have hweq :
+                    w = registry.theory.normTerm (.func g (constructionArgs a.valuation g)) := by
+                  rw [construction_mem_conclusion hrg, hth, GFact.KU.injEq] at hca
+                  exact hca
                 cases hgX : groupSymbols op i u g with
                 | false =>
-                    rw [hug]
-                    exact C.atom_of_construction hD hl hdt hnd hst hgd hgX hrg
+                    rw [hweq]
+                    exact C.atom_of_construction hD hl hdt hnd ha hgd hgX hrg
                 | true =>
                     exfalso
                     simp only [groupSymbols, Bool.or_eq_true, decide_eq_true_eq] at hgX
                     rcases hgX with (rfl | rfl) | rfl
-                    · exact twice _ hr₁ st hst hrg hcst
-                    · exact twice _ hr₂ st hst hrg hcst
+                    · exact hr₁ hrg
+                    · exact hr₂ hrg
                     · apply hz
-                      rw [hug]
-                      have : constructionArgs st.valuation g = [] := by
+                      rw [hweq]
+                      have : constructionArgs a.valuation g = [] := by
                         simp [constructionArgs, C.arity_one]
                       rw [this, V.one]
 
@@ -459,11 +466,11 @@ include C in
 theorem leaves_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn D₀)
     (hl : D.LandsOff registry.theory D₀)
     {dt : GDetailedTrace Sig} {t : GState Sig} {w : Sig.GTerm}
-    (hdt : GSteps registry initialState dt t) (honce : DerivedOnce dt) (hnd : normalDeduction D dt)
+    (hdt : GSteps registry initialState dt t) (hnd : normalDeduction D dt)
     (hk : Known t w) :
     (∀ x, V.coef x w = V.wcoef x (leaves registry.theory op i u dt w)) ∧
     ∀ e ∈ leaves registry.theory op i u dt w, Leaf registry op i u t e.2 :=
-  C.leavesAux_spec hD hl dt.length dt w (Nat.le_refl _) hdt honce hnd hk
+  C.leavesAux_spec hD hl dt.length dt w (Nat.le_refl _) hdt hnd hk
 
 /-! ### The steps, and what each extends -/
 
@@ -741,32 +748,35 @@ theorem sumBlock_spec : ∀ (n : Nat) (L : List (Bool × Sig.GTerm)) {cur : GDet
 end Steps
 
 include C in
-/-- **The closure of the known terms under the symbols of the group, locally**: for any tests
-that agree with the tests at their symbols and land off their layer elsewhere, with a closure
-`rest` at the tests' other symbols. -/
-def localClosure (rest : OtherClosure registry D₀ op i u) : LocalClosure registry D₀ where
-  block acc g args :=
-    if groupSymbols op i u g then closureBlock registry C.constructors V D₀ acc g args
-    else rest.block acc g args
-  spec := by
-    intro D hD hl acc t g args hacc hcrit honce hgT hlen hargs hnew
+/-- **The closure at the tests' symbols**, on any run that meets normal deduction under tests that
+agree with them and land off their layer: the group's block at its symbols, `rest` at the others. -/
+theorem closureAt_spec (rest : OtherClosure registry D₀ op i u) {D : TheoryDeduction Sig}
+    (hD : D.AgreesOn D₀) (hl : D.LandsOff registry.theory D₀) {acc : GDetailedTrace Sig}
+    {t : GState Sig} {g : Sig.FunSym} {args : List Sig.GTerm}
+    (hacc : GSteps registry initialState acc t) (hcrit : normalDeduction D acc)
+    (hgT : D₀.inT g = true) (hlen : args.length = Sig.funArity g)
+    (hargs : ∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a) :
+    ∃ t', Extends registry D acc t
+        (if groupSymbols op i u g then closureBlock registry C.constructors V D₀ acc g args
+          else rest.block acc g args) t' ∧
+      Known t' (registry.theory.normTerm (.func g args)) := by
     have hidem := registry.theory.normTerm_idempotent
     by_cases hg : groupSymbols op i u g = true
     swap
     · rw [Bool.not_eq_true] at hg
       simp only [hg, Bool.false_eq_true, ↓reduceIte]
-      exact rest.spec hD hl hacc hcrit honce hgT hg hlen hargs hnew
+      exact rest.spec hD hl hacc hcrit hgT hg hlen hargs
     simp only [hg, ↓reduceIte]
     simp only [groupSymbols, Bool.or_eq_true, decide_eq_true_eq] at hg
     rcases hg with (hg | hg) | hg <;> subst g
     · rw [C.arity_op] at hlen
-      match args, hlen, hargs, hnew with
-      | [a, b], _, hargs, hnew =>
+      match args, hlen, hargs with
+      | [a, b], _, hargs =>
           simp only [closureBlock, ↓reduceIte]
           obtain ⟨ha, hKa⟩ := hargs a (by simp)
           obtain ⟨hb, hKb⟩ := hargs b (by simp)
-          obtain ⟨ca, la⟩ := C.leaves_spec hD hl hacc honce hcrit hKa
-          obtain ⟨cb, lb⟩ := C.leaves_spec hD hl hacc honce hcrit hKb
+          obtain ⟨ca, la⟩ := C.leaves_spec hD hl hacc hcrit hKa
+          obtain ⟨cb, lb⟩ := C.leaves_spec hD hl hacc hcrit hKb
           generalize hL : leaves registry.theory op i u acc a ++
             leaves registry.theory op i u acc b = L
           have hLleaf : ∀ e ∈ L, Leaf registry op i u t e.2 := by
@@ -783,11 +793,11 @@ def localClosure (rest : OtherClosure registry D₀ op i u) : LocalClosure regis
                 V.wcoef_append, ca, cb]
           rwa [this] at hK
     · rw [C.arity_inv] at hlen
-      match args, hlen, hargs, hnew with
-      | [a], _, hargs, hnew =>
+      match args, hlen, hargs with
+      | [a], _, hargs =>
           simp only [closureBlock, ↓reduceIte]
           obtain ⟨ha, hKa⟩ := hargs a (by simp)
-          obtain ⟨ca, la⟩ := C.leaves_spec hD hl hacc honce hcrit hKa
+          obtain ⟨ca, la⟩ := C.leaves_spec hD hl hacc hcrit hKa
           generalize hL : negL (leaves registry.theory op i u acc a) = L
           have hLleaf : ∀ e ∈ L, Leaf registry op i u t e.2 := by
             intro e he
@@ -806,6 +816,19 @@ def localClosure (rest : OtherClosure registry D₀ op i u) : LocalClosure regis
       simp only [closureBlock, ↓reduceIte]
       obtain ⟨t', ext, hK⟩ := C.kuOne_extends hD (t := t) hcrit
       exact ⟨t', ext, .inl (by rwa [V.one])⟩
+
+
+include C in
+/-- **The closure of the known terms under the symbols of the group, locally**: for any tests
+that agree with the tests at their symbols and land off their layer elsewhere, with a closure
+`rest` at the tests' other symbols. -/
+def localClosure (rest : OtherClosure registry D₀ op i u) : LocalClosure registry D₀ where
+  block acc g args :=
+    if groupSymbols op i u g then closureBlock registry C.constructors V D₀ acc g args
+    else rest.block acc g args
+  spec := by
+    intro D hD hl acc t g args hacc hcrit _ hgT hlen hargs _
+    exact C.closureAt_spec rest hD hl hacc hcrit hgT hlen hargs
 
 end Local
 

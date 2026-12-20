@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Metatheory.Theories.Group.Merged
 public import Tamalean.Metatheory.Theories.Group.Slice
+public import Tamalean.Metatheory.Theories.Group.Run
 public import Tamalean.Metatheory.Theories.NonCancelling
 import Mathlib.Tactic.Linarith
 
@@ -27,6 +28,9 @@ open Tamalean.Spec
 namespace Tamalean.Metatheory.Theories.Group
 open Tamalean.Engine Tamalean.Engine.Theories.Group Tamalean.Engine.Theories.DHGroup
   Tamalean.Metatheory.Theories.DHGroup Tamalean.Engine.KnowledgeInvariant
+open Tamalean.Metatheory.DeconstructionFirst (kuConcludedIn ku_mem_iff)
+open Tamalean.Metatheory.DeductionOrder (Kept Grows GrowsBy)
+open Tamalean.Metatheory.Theories.Xor (kuOf)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -277,6 +281,11 @@ end MergedCarrier
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {op i u C : Sig.FunSym}
   {n j : Nat} {h hi e : Sig.FunSym}
 
+/-- **The plain group's closure on any run.** -/
+def PlainLocal.runClosure (C : PlainLocal registry op i u)
+    (heads : List (TransparentHead registry)) : RunClosure registry (deduction op i u) heads :=
+  C.loc.runClosure heads (.none fun _ hg => hg) (.none fun _ hg => hg)
+
 /-- **What a merged group's slice reads of a registry**: the carrier's merged group, the group's
 facts through its view, and `C`: a constructor of arity `n`, other than the three symbols. -/
 structure MergedLocal (registry : GRuleRegistry Sig) [RegistryCarrier registry]
@@ -334,7 +343,7 @@ def cClosure : OtherClosure registry (deductionM op i u C n j h hi e) op i u whe
     if args.length = n ∧ args[j]? = some (.func e []) then [kuOne registry M.loc.constructors]
     else args.flatMap (coerceTo registry acc) ++ [kuStep registry C M.constructorC args]
   spec := by
-    intro D hD _ acc t g args hacc hnd _ hg hgX hlen hargs _
+    intro D hD _ acc t g args hacc hnd hg hgX hlen hargs
     have hgC : g = C := by
       simp only [deductionM, mergedSymbols, hgX, Bool.false_or, decide_eq_true_eq] at hg
       exact hg
@@ -361,6 +370,81 @@ def cClosure : OtherClosure registry (deductionM op i u C n j h hi e) op i u whe
           rw [hD.normalApp C hg, hmap]
           simp [deductionM, normalAppM, M.C_ne_op, M.C_ne_inv, hne])
       exact ⟨t₂, h₁.trans h₂, .inl hres⟩
+
+/-- `KU` of each of a list of known terms, one after the other. -/
+def kuOfAll (heads : List (TransparentHead registry)) (fresh : Bool) :
+    GDetailedTrace Sig → List Sig.GTerm → GDetailedTrace Sig
+  | _, [] => []
+  | cur, v :: vs => kuOf registry heads fresh cur v ++
+      kuOfAll heads fresh (cur ++ kuOf registry heads fresh cur v) vs
+
+include M in
+theorem kuOfAll_grows (heads : List (TransparentHead registry)) {D : TheoryDeduction Sig}
+    (hsing : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g)
+    (harg : ∀ g, D.inT g = true → registry.theory.argwise g = false) {fresh : Bool}
+    (hF : fresh = true → DeductionOrder.FreshFacts registry D) :
+    ∀ (vs : List Sig.GTerm) {cur : GDetailedTrace Sig} {t : GState Sig},
+    GSteps registry initialState cur t → Kept registry D heads fresh cur → (∀ v ∈ vs, Known t v) →
+    ∃ t', Grows registry D heads fresh cur t (kuOfAll heads fresh cur vs) t' ∧
+      ∀ v ∈ vs, GFact.KU v ∈ t'.persistent
+  | [], _, t, _, hk, _ => ⟨t, Grows.refl hk t, fun _ h => absurd h List.not_mem_nil⟩
+  | v :: vs, cur, t, hcur, hk, hK => by
+      obtain ⟨t₁, g₁, hv⟩ := M.loc.kuOf_grows heads hsing harg hF hcur hk (hK v (by simp))
+      obtain ⟨t₂, g₂, hvs⟩ := kuOfAll_grows heads hsing harg hF vs (g₁.steps hcur) g₁.kept
+        fun w hw => (hK w (by simp [hw])).mono g₁.le.2
+      refine ⟨t₂, g₁.trans g₂, fun w hw => ?_⟩
+      rcases List.mem_cons.mp hw with rfl | hw
+      · exact g₂.le.2 hv
+      · exact hvs w hw
+
+/-- **`KU` at `C`**: the unit where the value is `e`; otherwise `KU` of the arguments, then `C`'s
+construction. -/
+def cKUClosure (heads : List (TransparentHead registry)) :
+    OtherKUClosure registry (deductionM op i u C n j h hi e) op i u heads where
+  block fresh acc _ args :=
+    if args.length = n ∧ args[j]? = some (.func e []) then
+      (if kuConcludedIn acc (.func u []) then [] else [kuOne registry M.loc.constructors])
+    else kuOfAll heads fresh acc args ++ [kuStep registry C M.constructorC args]
+  spec := by
+    intro D hD hl hsg hna fresh acc t g args hF hacc hk hg hgX hlen hargs
+    have hgC : g = C := by
+      simp only [deductionM, mergedSymbols, hgX, Bool.false_or, decide_eq_true_eq] at hg
+      exact hg
+    subst g
+    have hl' : args.length = n := hlen.trans M.arity_C
+    have hargsN : ∀ a ∈ args, registry.theory.normTerm a = a := fun a ha => (hargs a ha).1
+    by_cases hf : args.length = n ∧ args[j]? = some (.func e [])
+    · rw [ite_eq_left hf, M.carrier.unit args hl' hargsN hf.2]
+      by_cases hku : kuConcludedIn acc (.func u []) = true
+      · rw [ite_eq_left hku]
+        exact ⟨t, (Grows.refl hk t).toBy false, (ku_mem_iff hacc).mpr hku⟩
+      · rw [ite_eq_right hku]
+        obtain ⟨t', ext, hKU⟩ := M.loc.kuOne_extends hD (t := t) hk.deduction
+        exact ⟨t', (Grows.of_extends hk ext fun st hst => by
+          rw [List.mem_singleton.mp hst]
+          exact DeductionOrder.construction_plain (g := u) rfl).toBy false, hKU⟩
+    · rw [ite_eq_right hf]
+      have hne : args[j]? ≠ some (.func e []) := fun h' => hf ⟨hl', h'⟩
+      obtain ⟨t₁, g₁, hKU⟩ := M.kuOfAll_grows heads hsg hna hF args hacc hk
+        fun v hv => (hargs v hv).2
+      obtain ⟨_, _, _, hs⟩ := M.loc.split
+      have hmap : args.map registry.theory.normTerm = args :=
+        (List.map_congr_left fun a ha => (hargs a ha).1).trans (List.map_id _)
+      obtain ⟨t₂, e₂, hres⟩ := Extends.construction (D := D)
+        (kuApply_mem_of_split hs M.constructorC) g₁.kept.deduction hlen (t := t₁)
+        (fun a ha => by rw [(hargs a ha).1]; exact hKU a ha)
+        (fun _ => by
+          rw [hD.normalApp C hg, hmap]
+          simp [deductionM, normalAppM, M.C_ne_op, M.C_ne_inv, hne])
+      have g₂ := Grows.of_extends g₁.kept e₂ fun st hst => by
+        rw [List.mem_singleton.mp hst]
+        exact DeductionOrder.construction_plain (g := C) rfl
+      exact ⟨t₂, (g₁.trans g₂).toBy false, hres⟩
+
+/-- **The merged group's closure on any run.** -/
+def runClosure (heads : List (TransparentHead registry)) :
+    RunClosure registry (deductionM op i u C n j h hi e) heads :=
+  M.loc.runClosure heads M.cClosure (M.cKUClosure heads)
 
 /-- **The tests on the patterns of a context**: the deconstruction rule at the second argument of
 the product has no admitted instance. -/
