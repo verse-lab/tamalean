@@ -84,6 +84,7 @@ section Blocks
 
 variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (heads : List (TransparentHead registry)) {op i u : Sig.FunSym} (K : Constructors op i u)
+    (V : GroupView registry.theory op i u) (D₀ : TheoryDeduction Sig)
 
 /-- **`KU` of the inverse of a known term `t`, after the run `cur`**, with the fuel `n`, reading
 how the run `dt` built `t`: nothing where the inverse is known; with `fresh`, the construction
@@ -175,16 +176,16 @@ def sumBlockKU (fresh : Bool) : Nat → GDetailedTrace Sig → List (Bool × Sig
       else if fresh && (gprod registry.theory op i u L).freshFree then
         constructKU registry (gprod registry.theory op i u L)
       else
-        match (gatoms op i u (gprod registry.theory op i u L)).head? with
+        match (V.supp (gprod registry.theory op i u L)).head? with
         | none => []
         | some σ =>
-            match L.find? (fun e => decide (0 < sgn e.1 * coef op i u σ e.2 *
-                coef op i u σ (gprod registry.theory op i u L))) with
+            match L.find? (fun e => decide (0 < sgn e.1 * V.coef σ e.2 *
+                V.coef σ (gprod registry.theory op i u L))) with
             | none => []
             | some e =>
                 if gprod registry.theory op i u (L.erase e) = .func u [] then
                   valueKU registry heads K fresh cur e
-                else if normalApp op i u op [gprod registry.theory op i u (L.erase e),
+                else if D₀.normalApp op [gprod registry.theory op i u (L.erase e),
                     value registry.theory i e] then
                   sumBlockKU fresh n cur (L.erase e) ++
                     opTail registry heads K fresh (cur ++ sumBlockKU fresh n cur (L.erase e))
@@ -212,10 +213,11 @@ def orderBlock (fresh : Bool) (acc : GDetailedTrace Sig) (st : GStep Sig) : GDet
   if st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig i 0 then
     invBlock registry heads K fresh acc (registry.theory.normTerm (st.valuation ⟨0⟩))
   else
-    sumBlockKU registry heads K fresh (orderLeaves registry (op := op) (i := i) (u := u) acc st).length
+    sumBlockKU registry heads K V D₀ fresh
+        (orderLeaves registry (op := op) (i := i) (u := u) acc st).length
         acc (orderLeaves registry (op := op) (i := i) (u := u) acc st) ++
       kuOf registry heads fresh
-        (acc ++ sumBlockKU registry heads K fresh
+        (acc ++ sumBlockKU registry heads K V D₀ fresh
           (orderLeaves registry (op := op) (i := i) (u := u) acc st).length acc
           (orderLeaves registry (op := op) (i := i) (u := u) acc st))
         (gprod registry.theory op i u (orderLeaves registry (op := op) (i := i) (u := u) acc st))
@@ -225,7 +227,8 @@ end Blocks
 namespace Local
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {op i u : Sig.FunSym}
-  (C : Local registry op i u) (heads : List (TransparentHead registry))
+  {V : GroupView registry.theory op i u} {D₀ : TheoryDeduction Sig} (C : Local registry op i u V D₀)
+  (heads : List (TransparentHead registry))
 
 /-! ## The steps, and what each keeps -/
 
@@ -270,9 +273,10 @@ theorem dInv_conclusion {t w : Sig.GTerm}
   change registry.theory.normTerm (.func i (constructionArgs (argVal [t]) i)) = _
   rw [constructionArgs_argVal (by simp [C.arity_inv])]
 
+include C in
 /-- **A deconstruction at the group's first argument that concludes `KD` only of a term the run
 does not know**, and with `fresh` of one with a fresh name, keeps what the run keeps. -/
-theorem kd_grows {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op i u)) {fresh : Bool}
+theorem kd_grows {D : TheoryDeduction Sig} (hD : D.AgreesOn D₀) {fresh : Bool}
     {cur : GDetailedTrace Sig} {t t' : GState Sig} {st : GStep Sig} {g : Sig.FunSym}
     {y : Sig.GTerm} (hcur : GSteps registry initialState cur t)
     (hk : Kept registry D heads fresh cur) (he : Extends registry D cur t [st] t')
@@ -292,7 +296,7 @@ theorem kd_grows {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op i u)) 
     (fun hf w hw => by rw [hconc w hw]; exact hfy hf)
     (fun ⟨g', hg', hr'⟩ => by
       obtain ⟨rfl, -⟩ := kdTheoryRule_inj hi (hr.symm.trans hr')
-      exact not_single hD hg hg')
+      exact C.not_single hD hg hg')
 
 /-! ## Constructible terms -/
 
@@ -353,15 +357,16 @@ theorem persistent_of_prefix {dt cur : GDetailedTrace Sig} (hp : dt <+: cur) {s 
 include C in
 /-- **The inverse of a known term is made known**, after a run that keeps what the first pass
 keeps, reading how a prefix of the run built the term. -/
-theorem invAux_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op i u))
-    (hl : D.LandsOff registry.theory (deduction op i u))
+theorem invAux_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn D₀)
+    (hl : D.LandsOff registry.theory D₀)
     (hsing : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g)
     (harg : ∀ g, D.inT g = true → registry.theory.argwise g = false) {fresh : Bool}
     (hF : fresh = true → DeductionOrder.FreshFacts registry D) :
     ∀ (n : Nat) (dt cur : GDetailedTrace Sig) {s tc : GState Sig} (t : Sig.GTerm),
     dt.length ≤ n → dt <+: cur → GSteps registry initialState dt s →
     GSteps registry initialState cur tc → Kept registry D heads fresh cur → Known s t →
-    ∃ t', Grows registry D heads fresh cur tc (invAux registry heads C.constructors fresh n dt cur t)
+    ∃ t', Grows registry D heads fresh cur tc
+      (invAux registry heads C.constructors fresh n dt cur t)
       t' ∧ GFact.KU (registry.theory.normTerm (.func i [t])) ∈ t'.persistent
   | 0, dt, cur, s, tc, t, hlen, _, hdt, _, _, hkt => by
       obtain rfl : dt = [] := List.length_eq_zero_iff.mp (Nat.le_zero.mp hlen)
@@ -370,7 +375,6 @@ theorem invAux_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op i u
         · obtain ⟨c, hc, -⟩ := concluded_of_mem hdt (GState.mem_def.mpr (.inr hkt))
           cases hc
   | n + 1, dt, cur, s, tc, t, hlen, hp, hdt, hcur, hk, hkt => by
-      have hT := C.carrier
       have hidem := registry.theory.normTerm_idempotent
       have hpf := fun w => persistent_of_prefix (w := w) hp hdt hcur
       have hkt' : Known tc t := hkt.imp (hpf t).1 (hpf t).2
@@ -395,8 +399,7 @@ theorem invAux_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op i u
       by_cases hat : isAtom op i u t = true
       · rw [ite_eq_left hat]
         obtain ⟨t₁, g₁, hKU⟩ := C.kuOf_grows heads hsing harg hF hcur hk hkt'
-        have hpos : normalApp op i u i [t] = true := by
-          simp [normalApp, positive, gflat_atom (isAtom_iff.mp hat)]
+        have hpos : D₀.normalApp i [t] = true := C.tests.normalApp_inv (isAtom_iff.mp hat)
         obtain ⟨t₂, e₂, hKU₂⟩ := C.kuInv_extends hD g₁.kept.deduction htn hKU hpos
         exact ⟨t₂, g₁.trans (Grows.of_extends g₁.kept e₂ fun st hst => by
           rw [List.mem_singleton.mp hst]
@@ -407,7 +410,7 @@ theorem invAux_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op i u
       · rw [ite_eq_left hkd]
         have hKD := (kd_mem_iff hcur).mpr hkd
         obtain ⟨t₁, e₁, hKD₁⟩ := C.dInv_extends hD hk.deduction htn hKD hna
-        have g₁ := kd_grows heads hD hcur hk e₁ (by simp [groupSymbols])
+        have g₁ := C.kd_grows heads hD hcur hk e₁ (by simp [groupSymbols])
           (by rw [C.arity_inv]; exact Nat.one_pos) rfl (fun w hw => C.dInv_conclusion hw) hkn' hfy
         obtain ⟨t₂, g₂, hKU⟩ := C.kuOf_grows heads hsing harg hF (g₁.steps hcur) g₁.kept
           (.inr hKD₁)
@@ -429,7 +432,7 @@ theorem invAux_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op i u
             | false =>
                 apply hna
                 rw [hug]
-                exact isGAtom_of_offLayer (offLayer_of_landsOff hl hdt hnd hst hgd hgX hrg)
+                exact C.atom_of_construction hD hl hdt hnd hst hgd hgX hrg
             | true =>
                 simp only [groupSymbols, Bool.or_eq_true, decide_eq_true_eq] at hgX
                 rcases hgX with (hgX | hgX) | hgX <;> subst g
@@ -444,8 +447,8 @@ theorem invAux_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op i u
                       rw [hug]
                       refine registry.theory.normFunc_congr i _ _ ?_
                       simp [constructionArgs, C.arity_inv, hidem]
-                    refine hT.ext hyn (hidem _) fun x => ?_
-                    rw [hT.coef_inv htn, ht', hT.coef_inv (hidem _)]
+                    refine V.ext hyn (hidem _) fun x => ?_
+                    rw [V.coef_inv htn, ht', V.coef_inv (hidem _)]
                     omega
                   rw [this]
                   exact .inl ((hpf _).1 hc)
@@ -455,10 +458,10 @@ theorem invAux_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op i u
                     rw [hug]
                     have : constructionArgs st.valuation u = [] := by
                       simp [constructionArgs, C.arity_one]
-                    rw [this, hT.one]
+                    rw [this, V.one]
                   have : registry.theory.normTerm (.func i [t]) = t :=
-                    hT.ext hyn htn fun x => by
-                      rw [hT.coef_inv htn, htu, coef_one]; omega
+                    V.ext hyn htn fun x => by
+                      rw [V.coef_inv htn, htu, V.coef_one]; omega
                   rw [this]
                   exact hkt'
       | some p =>
@@ -487,12 +490,14 @@ theorem invAux_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op i u
             refine registry.theory.normFunc_congr op _ _ ?_
             simp [constructionArgs, har, List.range_succ, hidem]
           -- the `ku_op` was a normal application
-          have hnApp : normalApp op i u op [a₀, a₁] = true := by
-            have ham : a ∈ cur := hp.subset (hsplit ▸ List.mem_append_right _ (List.mem_cons_self ..))
-            have h := (hk.deduction.1 a ham).1 op (hD.inT op (by simp [deduction, groupSymbols])) hr
-            rw [hD.normalApp op (by simp [deduction, groupSymbols]), hth] at h
-            simpa [deduction, constructionArgs, har, List.range_succ, ha₀, ha₁] using h
-          obtain ⟨hu₀, hu₁, hnc⟩ := normalApp_op_iff.mp hnApp
+          have hnApp : D₀.normalApp op [a₀, a₁] = true := by
+            have ham : a ∈ cur :=
+              hp.subset (hsplit ▸ List.mem_append_right _ (List.mem_cons_self ..))
+            have hopT := C.tests.inT op (by simp [groupSymbols])
+            have h := (hk.deduction.1 a ham).1 op (hD.inT op hopT) hr
+            rw [hD.normalApp op hopT, hth] at h
+            simpa [constructionArgs, har, List.range_succ, ha₀, ha₁] using h
+          obtain ⟨hu₀, hu₁, hnc⟩ := (C.tests.normalApp_op ha₀n ha₁n).mp hnApp
           -- the inverses of the two premises
           obtain ⟨t₁, g₁, hK₁⟩ := invAux_spec hD hl hsing harg hF n pre cur a₀ hlen' hpp hpre hcur
             hk (.inl hKU₀)
@@ -501,24 +506,18 @@ theorem invAux_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op i u
             (hpp.trans (List.prefix_append _ _)) hpre (g₁.steps hcur) g₁.kept (.inl hKU₁)
           have hi₀n := hidem (.func i [a₀])
           have hi₁n := hidem (.func i [a₁])
-          have hnApp' : normalApp op i u op [registry.theory.normTerm (.func i [a₀]),
+          have hnApp' : D₀.normalApp op [registry.theory.normTerm (.func i [a₀]),
               registry.theory.normTerm (.func i [a₁])] = true := by
-            refine normalApp_op_iff.mpr ⟨fun h => hu₀ ?_, fun h => hu₁ ?_, fun x hx => ?_⟩
-            · exact hT.eq_one ha₀n fun x => by
-                have := congrArg (coef op i u x) h
-                rw [hT.coef_inv ha₀n, coef_one] at this
+            refine (C.tests.normalApp_op hi₀n hi₁n).mpr ⟨fun h => hu₀ ?_, fun h => hu₁ ?_, ?_⟩
+            · exact V.eq_one ha₀n fun x => by
+                have := congrArg (V.coef x) h
+                rw [V.coef_inv ha₀n, V.coef_one] at this
                 omega
-            · exact hT.eq_one ha₁n fun x => by
-                have := congrArg (coef op i u x) h
-                rw [hT.coef_inv ha₁n, coef_one] at this
+            · exact V.eq_one ha₁n fun x => by
+                have := congrArg (V.coef x) h
+                rw [V.coef_inv ha₁n, V.coef_one] at this
                 omega
-            · rw [hT.coef_inv ha₀n, hT.coef_inv ha₁n]
-              have hx₀ : coef op i u x a₀ ≠ 0 := by
-                have := hT.coef_ne_zero hi₀n hx
-                rw [hT.coef_inv ha₀n] at this
-                omega
-              have := hnc x (hT.mem_gatoms hx₀)
-              linarith
+            · rw [V.noCancel_inv ha₀n ha₁n]; exact hnc
           obtain ⟨t₃, e₃, hKU₃⟩ := C.kuOp_extends hD g₂.kept.deduction hi₀n hi₁n
             (g₂.le.2 hK₁) hK₂ hnApp'
           have g₃ := Grows.of_extends g₂.kept e₃ fun st hst => by
@@ -528,9 +527,9 @@ theorem invAux_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op i u
           have : registry.theory.normTerm (.func i [t]) = registry.theory.normTerm
               (.func op [registry.theory.normTerm (.func i [a₀]),
                 registry.theory.normTerm (.func i [a₁])]) :=
-            hT.ext hyn (hidem _) fun x => by
-              rw [hT.coef_inv htn, hteq, hT.coef_mul ha₀n ha₁n, hT.coef_mul hi₀n hi₁n,
-                hT.coef_inv ha₀n, hT.coef_inv ha₁n]
+            V.ext hyn (hidem _) fun x => by
+              rw [V.coef_inv htn, hteq, V.coef_mul ha₀n ha₁n, V.coef_mul hi₀n hi₁n,
+                V.coef_inv ha₀n, V.coef_inv ha₁n]
               omega
           rw [this]
           exact hKU₃
@@ -539,8 +538,8 @@ theorem invAux_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op i u
 
 include C in
 /-- **A signed leaf's value is made known.** -/
-theorem valueKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op i u))
-    (hl : D.LandsOff registry.theory (deduction op i u))
+theorem valueKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn D₀)
+    (hl : D.LandsOff registry.theory D₀)
     (hsing : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g)
     (harg : ∀ g, D.inT g = true → registry.theory.argwise g = false) {fresh : Bool}
     (hF : fresh = true → DeductionOrder.FreshFacts registry D) {cur : GDetailedTrace Sig}
@@ -560,8 +559,8 @@ theorem valueKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op i 
 include C in
 /-- **The inverse of `ℓ · v'` is made known**, after a run that has `ℓ` as `KD`, knows `v'`, and
 where the key `v'` is admitted. -/
-theorem negFinish_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op i u))
-    (hl : D.LandsOff registry.theory (deduction op i u))
+theorem negFinish_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn D₀)
+    (hl : D.LandsOff registry.theory D₀)
     (hsing : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g)
     (harg : ∀ g, D.inT g = true → registry.theory.argwise g = false) {fresh : Bool}
     (hF : fresh = true → DeductionOrder.FreshFacts registry D) {cur : GDetailedTrace Sig}
@@ -569,11 +568,13 @@ theorem negFinish_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op 
     (hk : Kept registry D heads fresh cur) {y v' ℓ : Sig.GTerm}
     (hℓn : registry.theory.normTerm ℓ = ℓ) (hvn : registry.theory.normTerm v' = v')
     (hKDℓ : GFact.KD ℓ ∈ tc.persistent) (hKv : GFact.KU v' ∈ tc.persistent)
-    (hadm : admitsKey op i u ℓ v' = true) (hy : y = registry.theory.normTerm (.func op [ℓ, v'])) :
+    (hnc : V.noCancel ℓ v' = false) (hkp : V.keeps ℓ v' = true)
+    (hy : y = registry.theory.normTerm (.func op [ℓ, v'])) :
     ∃ t', Grows registry D heads fresh cur tc
         (negFinish registry heads C.constructors fresh cur y v' ℓ) t' ∧
       GFact.KU (registry.theory.normTerm (.func i [y])) ∈ t'.persistent := by
-  have hyn : registry.theory.normTerm y = y := by rw [hy]; exact registry.theory.normTerm_idempotent _
+  have hyn : registry.theory.normTerm y = y := by
+    rw [hy]; exact registry.theory.normTerm_idempotent _
   obtain ⟨t₁, g₁, hKy⟩ : ∃ t₁, Grows registry D heads fresh cur tc
       (negFirst registry C.constructors fresh cur y v' ℓ) t₁ ∧ Known t₁ y := by
     unfold negFirst
@@ -591,44 +592,21 @@ theorem negFinish_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op 
           (known_constructible hF' hcur (.inl hKv)))
       exact ⟨t₁, g₁, .inl hKU⟩
     rw [ite_eq_right hff]
-    obtain ⟨t₁, e₁, hKD⟩ := C.dOp_extends hD hk.deduction hℓn hvn hKDℓ hKv hadm
-    refine ⟨t₁, kd_grows heads hD hcur hk e₁ (by simp [groupSymbols])
+    obtain ⟨t₁, e₁, hKD⟩ := C.dOp_extends hD hk.deduction hℓn hvn hKDℓ hKv hnc hkp
+    refine ⟨t₁, C.kd_grows heads hD hcur hk e₁ (by simp [groupSymbols])
       (by rw [C.arity_op]; exact Nat.two_pos) rfl (fun w hw => (C.dOp_conclusion hw).trans hy.symm)
       (fun h => hkn ((known_iff hcur).mp h)) (fun hf => by simpa [hf] using hff), .inr (hy ▸ hKD)⟩
   obtain ⟨t₂, g₂, hKU⟩ := C.invAux_spec heads hD hl hsing harg hF _ _ _ y (Nat.le_refl _)
     (List.prefix_refl _) (g₁.steps hcur) (g₁.steps hcur) g₁.kept hKy
   exact ⟨t₂, g₁.trans g₂, hKU⟩
 
-/-- **A leaf where an atom cancels is no atom**: an atom's value has one atom, which would be both
-the atom that cancels and the one whose sign the leaf has. -/
-theorem not_atom_of_cancel {e : Bool × Sig.GTerm} {v w σ x : Sig.GTerm}
-    (hcount : ∀ y, coef op i u y w = coef op i u y v + sgn e.1 * coef op i u y e.2)
-    (hpe : 0 < sgn e.1 * coef op i u σ e.2 * coef op i u σ w)
-    (hxc : coef op i u x v * (sgn e.1 * coef op i u x e.2) < 0) : ¬ IsGAtom op i u e.2 := by
-  obtain ⟨b, ℓ⟩ := e
-  intro hat
-  have hc := coef_atom hat
-  have hxe : x = ℓ := by
-    by_contra hne
-    rw [hc x, ite_eq_right hne] at hxc
-    simp at hxc
-  have hσe : σ = ℓ := by
-    by_contra hne
-    rw [hc σ, ite_eq_right hne] at hpe
-    simp at hpe
-  have h1 := hcount ℓ
-  rw [hxe, hc ℓ, ite_eq_left rfl] at hxc
-  rw [hσe, hc ℓ, ite_eq_left rfl] at hpe
-  rw [hc ℓ, ite_eq_left rfl] at h1
-  cases b <;> simp [sgn] at hxc hpe h1 <;> omega
-
 /-! ## The signed product of a list of leaves -/
 
 include C in
 /-- **The signed product of a list of leaves is made known**, after a run that keeps what the
 first pass keeps and on which every term of the list is a leaf, by a block that keeps it too. -/
-theorem sumBlockKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op i u))
-    (hl : D.LandsOff registry.theory (deduction op i u))
+theorem sumBlockKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn D₀)
+    (hl : D.LandsOff registry.theory D₀)
     (hsing : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g)
     (harg : ∀ g, D.inT g = true → registry.theory.argwise g = false) {fresh : Bool}
     (hF : fresh = true → DeductionOrder.FreshFacts registry D) :
@@ -636,7 +614,7 @@ theorem sumBlockKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op
     L.length ≤ n → GSteps registry initialState cur tc → Kept registry D heads fresh cur →
     (∀ e ∈ L, Leaf registry op i u tc e.2) →
     ∃ t', Grows registry D heads fresh cur tc
-        (sumBlockKU registry heads C.constructors fresh n cur L) t' ∧
+        (sumBlockKU registry heads C.constructors V D₀ fresh n cur L) t' ∧
       Known t' (gprod registry.theory op i u L)
   | 0, L, cur, tc, hlen, hcur, hk, _ => by
       obtain rfl : L = [] := List.length_eq_zero_iff.mp (Nat.le_zero.mp hlen)
@@ -649,10 +627,9 @@ theorem sumBlockKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op
         rw [List.mem_singleton.mp hst]
         exact DeductionOrder.construction_plain (g := u) rfl
   | n + 1, L, cur, tc, hlen, hcur, hk, hL => by
-      have hT := C.carrier
       have hidem := registry.theory.normTerm_idempotent
       have hLn : ∀ e ∈ L, registry.theory.normTerm e.2 = e.2 := fun e he => (hL e he).1
-      have hw := hT.gprod_normal L
+      have hw := V.gprod_normal L
       simp only [sumBlockKU]
       split
       · rename_i hkn
@@ -680,25 +657,25 @@ theorem sumBlockKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op
         simpa [hf] using hff
       generalize hW : gprod registry.theory op i u L = w at *
       -- an atom of the product, and a leaf of its sign there
-      obtain ⟨σ, hσ⟩ : ∃ σ, (gatoms op i u w).head? = some σ := by
-        cases hh : gatoms op i u w with
-        | nil => exact absurd hh (hT.gatoms_ne_nil hw hz)
+      obtain ⟨σ, hσ⟩ : ∃ σ, (V.supp w).head? = some σ := by
+        cases hh : V.supp w with
+        | nil => exact absurd hh (V.supp_ne_nil hw hz)
         | cons c cs => exact ⟨c, rfl⟩
-      have hσw : coef op i u σ w ≠ 0 := hT.coef_ne_zero hw (List.mem_of_head? hσ)
-      have hcw : ∀ x, coef op i u x w = wcoef op i u x L := fun x => by
-        rw [← hW]; exact hT.coef_gprod hLn x
-      obtain ⟨e, heL, -⟩ : ∃ e, L.find? (fun e => decide (0 < sgn e.1 * coef op i u σ e.2 *
-          coef op i u σ w)) = some e ∧ True := by
-        cases hf : L.find? (fun e => decide (0 < sgn e.1 * coef op i u σ e.2 *
-            coef op i u σ w)) with
+      have hσw : V.coef σ w ≠ 0 := V.coef_ne_zero hw (List.mem_of_head? hσ)
+      have hcw : ∀ x, V.coef x w = V.wcoef x L := fun x => by
+        rw [← hW]; exact V.coef_gprod hLn x
+      obtain ⟨e, heL, -⟩ : ∃ e, L.find? (fun e => decide (0 < sgn e.1 * V.coef σ e.2 *
+          V.coef σ w)) = some e ∧ True := by
+        cases hf : L.find? (fun e => decide (0 < sgn e.1 * V.coef σ e.2 *
+            V.coef σ w)) with
         | some e => exact ⟨e, rfl, trivial⟩
         | none =>
             exfalso
-            obtain ⟨e', he', hp⟩ := exists_sign (hcw σ).symm hσw
+            obtain ⟨e', he', hp⟩ := V.exists_sign (hcw σ).symm hσw
             have := List.find?_eq_none.mp hf e' he'
             simp [hp] at this
       have heL' : e ∈ L := List.mem_of_find?_eq_some heL
-      have hpe : 0 < sgn e.1 * coef op i u σ e.2 * coef op i u σ w := by
+      have hpe : 0 < sgn e.1 * V.coef σ e.2 * V.coef σ w := by
         simpa using List.find?_some heL
       simp only [hσ, heL]
       generalize hL' : L.erase e = L' at *
@@ -711,25 +688,25 @@ theorem sumBlockKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op
       have hL'n : ∀ x ∈ L', registry.theory.normTerm x.2 = x.2 := fun x hx => hLn x (hL'sub x hx)
       have hleaf := hL e heL'
       have hℓn := hleaf.1
-      have hcm : ∀ x, coef op i u x (value registry.theory i e) = sgn e.1 * coef op i u x e.2 :=
-        fun x => hT.coef_value hℓn x
-      have hmn := hT.value_normal (e := e) hℓn
-      have hcount : ∀ x, coef op i u x w = coef op i u x (gprod registry.theory op i u L') +
-          sgn e.1 * coef op i u x e.2 := by
+      have hcm : ∀ x, V.coef x (value registry.theory i e) = sgn e.1 * V.coef x e.2 :=
+        fun x => V.coef_value hℓn x
+      have hmn := value_normal (i := i) (e := e) hℓn
+      have hcount : ∀ x, V.coef x w = V.coef x (gprod registry.theory op i u L') +
+          sgn e.1 * V.coef x e.2 := by
         intro x
-        rw [hcw x, wcoef_perm hperm, wcoef_cons, hT.coef_gprod hL'n x]
+        rw [hcw x, V.wcoef_perm _ hperm, V.wcoef_cons, V.coef_gprod hL'n x]
         omega
-      have hvn := hT.gprod_normal L'
+      have hvn := V.gprod_normal L'
       have hwvm : w = registry.theory.normTerm (.func op [gprod registry.theory op i u L',
           value registry.theory i e]) :=
-        hT.ext hw (hidem _) fun x => by rw [hcount x, hT.coef_mul hvn hmn, hcm x]
+        V.ext hw (hidem _) fun x => by rw [hcount x, V.coef_mul hvn hmn, hcm x]
       split
       · -- the other leaves' product is the unit: the product is the leaf's value
         rename_i hvu
         obtain ⟨t', g, hK⟩ := C.valueKU_spec heads hD hl hsing harg hF hcur hk hleaf
         refine ⟨t', g, ?_⟩
-        have : w = value registry.theory i e := hT.ext hw hmn fun x => by
-          rw [hcount x, hvu, coef_one, hcm x]; omega
+        have : w = value registry.theory i e := V.ext hw hmn fun x => by
+          rw [hcount x, hvu, V.coef_one, hcm x]; omega
         rw [this]; exact hK
       rename_i hvu
       split
@@ -750,50 +727,53 @@ theorem sumBlockKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op
           exact DeductionOrder.construction_plain (g := op) rfl
         exact ⟨t₆, g₁.trans (g₂.trans (g₃.trans (g₄.trans g₅))), .inl (hwvm ▸ hKU)⟩
       rename_i hnorm
-      -- an atom cancels
-      have hmσ : coef op i u σ (value registry.theory i e) ≠ 0 := by
+      -- something cancels
+      have hmσ : V.coef σ (value registry.theory i e) ≠ 0 := by
         rw [hcm]; intro h0; rw [h0] at hpe; simp at hpe
       have hmu : value registry.theory i e ≠ .func u [] := by
-        intro h; apply hmσ; rw [h, coef_one]
-      obtain ⟨x, hx, hxc⟩ : ∃ x ∈ gatoms op i u (gprod registry.theory op i u L'),
-          coef op i u x (gprod registry.theory op i u L') *
-            coef op i u x (value registry.theory i e) < 0 := by
-        by_contra hno
-        simp only [not_exists, not_and, not_lt] at hno
-        exact hnorm (normalApp_op_iff.mpr ⟨hvu, hmu, hno⟩)
-      rw [hcm] at hxc hmσ
-      have hna : ¬ IsGAtom op i u e.2 := not_atom_of_cancel hcount hpe hxc
+        intro h; apply hmσ; rw [h, V.coef_one]
+      have hnc :
+          V.noCancel (gprod registry.theory op i u L') (value registry.theory i e) = false := by
+        cases h : V.noCancel (gprod registry.theory op i u L') (value registry.theory i e) with
+        | false => rfl
+        | true => exact absurd ((C.tests.normalApp_op hvn hmn).mpr ⟨hvu, hmu, h⟩) hnorm
+      have hna : ¬ IsGAtom op i u e.2 := fun hat => by
+        have h := V.atom_noCancel hat hℓn hvn hw (fun x => by rw [hcount x]) hpe
+        rw [Prod.mk.eta, hnc] at h
+        cases h
+      rw [hcm] at hmσ
       have hKDℓ : GFact.KD e.2 ∈ tc.persistent := hleaf.2.2.resolve_right hna
-      have hxℓ : coef op i u x e.2 ≠ 0 := by intro h0; rw [h0] at hxc; simp at hxc
-      have hσℓ : coef op i u σ e.2 ≠ 0 := by intro h0; rw [h0] at hmσ; simp at hmσ
+      have hσℓ : V.coef σ e.2 ≠ 0 := by intro h0; rw [h0] at hmσ; simp at hmσ
       split
       · -- a leaf of positive sign: `d_op_0(ℓ, v)`, admitted
         rename_i hpos
         have hs : sgn e.1 = 1 := by simp [sgn, hpos]
-        rw [hs] at hcount hxc hpe
+        rw [hs] at hcount hpe
+        have hme : value registry.theory i e = e.2 := by simp [value, hpos]
         obtain ⟨t₂, g₁, hKv⟩ := sumBlockKU_spec hD hl hsing harg hF n L' hlen' hcur hk
           fun x hx => hL x (hL'sub x hx)
         have hcur₁ := g₁.steps hcur
         obtain ⟨t₃, g₂, hKUv⟩ := C.kuOf_grows heads hsing harg hF hcur₁ g₁.kept hKv
         have hcur₂ := g₂.steps hcur₁
         unfold posTail
-        by_cases hkn₃ : knownIn (cur ++ sumBlockKU registry heads C.constructors fresh n cur L' ++
-            kuOf registry heads fresh (cur ++ sumBlockKU registry heads C.constructors fresh n cur L')
+        by_cases hkn₃ : knownIn
+            (cur ++ sumBlockKU registry heads C.constructors V D₀ fresh n cur L' ++
+              kuOf registry heads fresh
+                (cur ++ sumBlockKU registry heads C.constructors V D₀ fresh n cur L')
               (gprod registry.theory op i u L')) w = true
         · rw [ite_eq_left hkn₃]
           refine ⟨t₃, ?_, (known_iff (by simpa [List.append_assoc] using hcur₂)).mpr ?_⟩
           · rw [List.append_nil]; exact g₁.trans g₂
           · simpa [List.append_assoc] using hkn₃
         rw [ite_eq_right hkn₃]
-        have hadm : admitsKey op i u e.2 (gprod registry.theory op i u L') = true :=
-          admitsKey_of (hT.mem_gatoms hxℓ) (by linarith) (hT.mem_gatoms hσℓ) hσℓ
-            (by have := hcount σ; omega)
         obtain ⟨t₄, e₃, hKD⟩ := C.dOp_extends hD g₂.kept.deduction hℓn hvn
-          ((g₁.le.trans g₂.le).2 hKDℓ) hKUv hadm
+          ((g₁.le.trans g₂.le).2 hKDℓ) hKUv
+          (by rw [V.noCancel_comm hℓn hvn, ← hme]; exact hnc)
+          (V.keeps_of hℓn hvn hσℓ (by have := hcount σ; omega))
         have hwmv : registry.theory.normTerm (.func op [e.2, gprod registry.theory op i u L']) =
-            w := (hT.ext hw (hidem _) fun x => by
-              rw [hcount x, hT.coef_mul hℓn hvn]; omega).symm
-        have g₃ := kd_grows heads hD (y := w) hcur₂ g₂.kept e₃ (by simp [groupSymbols])
+            w := (V.ext hw (hidem _) fun x => by
+              rw [hcount x, V.coef_mul hℓn hvn]; omega).symm
+        have g₃ := C.kd_grows heads hD (y := w) hcur₂ g₂.kept e₃ (by simp [groupSymbols])
           (by rw [C.arity_op]; exact Nat.two_pos) rfl
           (fun w' hw' => (C.dOp_conclusion hw').trans hwmv)
           (fun h => hkn₃ (by simpa [List.append_assoc] using (known_iff hcur₂).mp h)) hfw
@@ -801,7 +781,9 @@ theorem sumBlockKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op
       · -- a leaf of negative sign: the inverse of `ℓ · v⁻¹`
         rename_i hneg
         have hs : sgn e.1 = -1 := by simp [sgn, hneg]
-        rw [hs] at hcount hxc hpe
+        rw [hs] at hcount hpe
+        have hme : value registry.theory i e = registry.theory.normTerm (.func i [e.2]) := by
+          simp [value, hneg]
         have hnegn : ∀ x ∈ negL L', registry.theory.normTerm x.2 = x.2 := fun x hx => by
           obtain ⟨x', hx', rfl⟩ := List.mem_map.mp hx
           exact hL'n x' hx'
@@ -809,35 +791,38 @@ theorem sumBlockKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op
           (by simpa [negL] using hlen') hcur hk fun x hx => by
             obtain ⟨x', hx', rfl⟩ := List.mem_map.mp hx
             exact hL x' (hL'sub x' hx')
-        have hcv' : ∀ x, coef op i u x (gprod registry.theory op i u (negL L')) =
-            - coef op i u x (gprod registry.theory op i u L') := fun x => by
-          rw [hT.coef_gprod hnegn x, wcoef_negL, hT.coef_gprod hL'n x]
-        have hv'n := hT.gprod_normal (negL L')
+        have hcv' : ∀ x, V.coef x (gprod registry.theory op i u (negL L')) =
+            - V.coef x (gprod registry.theory op i u L') := fun x => by
+          rw [V.coef_gprod hnegn x, V.wcoef_negL, V.coef_gprod hL'n x]
+        have hv'n := V.gprod_normal (negL L')
         have hcur₁ := g₁.steps hcur
         obtain ⟨t₃, g₂, hKUv⟩ := C.kuOf_grows heads hsing harg hF hcur₁ g₁.kept hKv
         have hcur₂ := g₂.steps hcur₁
         unfold negTail
-        by_cases hkn₃ : knownIn (cur ++ sumBlockKU registry heads C.constructors fresh n cur
+        by_cases hkn₃ : knownIn (cur ++ sumBlockKU registry heads C.constructors V D₀ fresh n cur
             (negL L') ++ kuOf registry heads fresh
-              (cur ++ sumBlockKU registry heads C.constructors fresh n cur (negL L'))
+              (cur ++ sumBlockKU registry heads C.constructors V D₀ fresh n cur (negL L'))
               (gprod registry.theory op i u (negL L'))) w = true
         · rw [ite_eq_left hkn₃]
           refine ⟨t₃, ?_, (known_iff (by simpa [List.append_assoc] using hcur₂)).mpr ?_⟩
           · rw [List.append_nil]; exact g₁.trans g₂
           · simpa [List.append_assoc] using hkn₃
         rw [ite_eq_right hkn₃]
-        have hadm : admitsKey op i u e.2 (gprod registry.theory op i u (negL L')) = true :=
-          admitsKey_of (hT.mem_gatoms hxℓ) (by rw [hcv']; linarith) (hT.mem_gatoms hσℓ) hσℓ
-            (by rw [hcv']; have := hcount σ; omega)
+        have hvv : registry.theory.normTerm (.func i [gprod registry.theory op i u (negL L')]) =
+            gprod registry.theory op i u L' :=
+          V.ext (hidem _) hvn fun x => by rw [V.coef_inv hv'n, hcv']; omega
+        have hnc' : V.noCancel e.2 (gprod registry.theory op i u (negL L')) = false := by
+          rw [← V.noCancel_inv hℓn hv'n, hvv, ← hme, V.noCancel_comm hmn hvn]; exact hnc
+        have hkp := V.keeps_of hℓn hv'n hσℓ (by rw [hcv']; have := hcount σ; omega)
         have hy : registry.theory.normTerm (.func i [w]) = registry.theory.normTerm
             (.func op [e.2, gprod registry.theory op i u (negL L')]) :=
-          hT.ext (hidem _) (hidem _) fun x => by
-            rw [hT.coef_inv hw, hT.coef_mul hℓn hv'n, hcv', hcount x]; omega
+          V.ext (hidem _) (hidem _) fun x => by
+            rw [V.coef_inv hw, V.coef_mul hℓn hv'n, hcv', hcount x]; omega
         obtain ⟨t₄, g₃, hKU⟩ := C.negFinish_spec heads hD hl hsing harg hF hcur₂ g₂.kept hℓn hv'n
-          ((g₁.le.trans g₂.le).2 hKDℓ) hKUv hadm hy
+          ((g₁.le.trans g₂.le).2 hKDℓ) hKUv hnc' hkp hy
         refine ⟨t₄, g₁.trans (g₂.trans g₃), .inl ?_⟩
         have : registry.theory.normTerm (.func i [registry.theory.normTerm (.func i [w])]) = w :=
-          hT.ext (hidem _) hw fun x => by rw [hT.coef_inv (hidem _), hT.coef_inv hw]; omega
+          V.ext (hidem _) hw fun x => by rw [V.coef_inv (hidem _), V.coef_inv hw]; omega
         rwa [this] at hKU
 
 /-! ## The closure -/
@@ -846,24 +831,29 @@ include C in
 /-- **What a group supplies for deconstruction before construction**: the block for `d_op_0`
 and `d_inv_0` whose `KD` premise the run has only as `KU` (`orderBlock`).  It deconstructs at no
 symbol of `single`. -/
-def localOrderClosure : LocalOrderClosure registry (deduction op i u) heads where
-  block := orderBlock registry heads C.constructors
+def localOrderClosure : LocalOrderClosure registry D₀ heads where
+  block := orderBlock registry heads C.constructors V D₀
   singles := false
-  single_singles _ hg := absurd hg List.not_mem_nil
+  single_singles _ hg := by rw [C.tests.single] at hg; cases hg
   spec := by
     intro D hD hl hsing harg fresh acc t st g idx hF hacc hk honce hth hg hi hrule hadm hkeys hprem
       hnk
-    have hT := C.carrier
     have hidem := registry.theory.normTerm_idempotent
     obtain ⟨hKU, -⟩ := hprem.resolve_right fun h => Bool.false_ne_true h.1
     have ha := hadm g idx (hD.inT g hg) hi hrule
     rw [hth, hD.admits g hg] at ha
-    simp only [deduction, groupSymbols, Bool.or_eq_true, decide_eq_true_eq] at hg
-    rcases hg with (hg | hg) | hg <;> subst g
+    by_cases hgX : groupSymbols op i u g = true
+    swap
+    · rw [Bool.not_eq_true] at hgX
+      rw [C.tests.otherAdmits g idx _ _ hg hgX] at ha
+      cases ha
+    simp only [groupSymbols, Bool.or_eq_true, decide_eq_true_eq] at hgX
+    rcases hgX with (hgX | hgX) | hgX <;> subst g
     · -- `d_op_0(x, k)`: the product of the leaves of `x` and `k`
       have har := C.arity_op
       have hi0 : idx = 0 := by
-        simp only [deduction, admits, ↓reduceIte, Bool.and_eq_true, beq_iff_eq] at ha
+        rw [C.tests.admits_op] at ha
+        simp only [Bool.and_eq_true, beq_iff_eq] at ha
         exact ha.1
       subst idx
       have hne : st.lawfulRule.rule ≠ AttackerRules.kdTheoryRule Sig i 0 := fun h =>
@@ -878,8 +868,8 @@ def localOrderClosure : LocalOrderClosure registry (deduction op i u) heads wher
         refine registry.theory.normFunc_congr op _ _ ?_
         simp [constructionArgs, har, List.range_succ, hidem]
       rw [hr]
-      obtain ⟨ca, la⟩ := C.leaves_spec hl hacc honce hk.deduction hKx
-      obtain ⟨cb, lb⟩ := C.leaves_spec hl hacc honce hk.deduction hKk
+      obtain ⟨ca, la⟩ := C.leaves_spec hD hl hacc honce hk.deduction hKx
+      obtain ⟨cb, lb⟩ := C.leaves_spec hD hl hacc honce hk.deduction hKk
       have hLleaf : ∀ e ∈ orderLeaves registry (op := op) (i := i) (u := u) acc st,
           Leaf registry op i u t e.2 := by
         intro e he
@@ -890,9 +880,9 @@ def localOrderClosure : LocalOrderClosure registry (deduction op i u) heads wher
           (orderLeaves registry (op := op) (i := i) (u := u) acc st) =
           registry.theory.normTerm (.func op [registry.theory.normTerm (st.valuation ⟨0⟩),
             registry.theory.normTerm (st.valuation ⟨1⟩)]) :=
-        hT.ext (hT.gprod_normal _) (hidem _) fun x => by
-          rw [hT.coef_gprod (fun e he => (hLleaf e he).1) x, hT.coef_mul (hidem _) (hidem _),
-            orderLeaves, wcoef_append, ca, cb]
+        V.ext (V.gprod_normal _) (hidem _) fun x => by
+          rw [V.coef_gprod (fun e he => (hLleaf e he).1) x, V.coef_mul (hidem _) (hidem _),
+            orderLeaves, V.wcoef_append, ca, cb]
       obtain ⟨t₁, g₁, hK⟩ := C.sumBlockKU_spec heads hD hl hsing harg hF _ _ (Nat.le_refl _) hacc
         hk hLleaf
       obtain ⟨t₂, g₂, hKU'⟩ := C.kuOf_grows heads hsing harg hF (g₁.steps hacc) g₁.kept hK
