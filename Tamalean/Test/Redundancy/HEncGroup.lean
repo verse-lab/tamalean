@@ -1,0 +1,156 @@
+module
+
+public import Tamalean
+public import Tamalean.Test.Theories.HEncCipher
+meta import Tamalean
+meta import Tamalean.Test.Theories.HEncCipher
+
+/-!
+# Criteria from a table with a group whose atoms merge
+
+A model over the ciphertexts of additively homomorphic encryption over groups
+(`Test/Theories/HEncCipher.lean`), which the frontend declares without criteria.  Its table has two
+groups: the plaintexts' (`padd`), a plain group, and the ciphertexts' (`hadd`), whose atoms
+`henc(m, k)` with one key merge at the sum of their plaintexts.
+
+* The plaintexts' entry gives the carrier the group's facts at `padd`, `pneg`, `pzero`
+  (`PerSymbol.groupCarrier_withDestructors`), and the group's slice (`Group.slice`).
+* The ciphertexts' entry, with `henc`'s unit rule, gives it the merged group's facts at `hadd`,
+  `hneg`, `hzero` and `henc` (`PerSymbol.mergedCarrier_withDestructors`), and the merged group's
+  slice (`MergedLocal.slice`).
+* The two unite (`Slice.union`), each with its order closure.  The model gets normal construction,
+  normal deduction with each slice's tests, pairing, the merges and the commutative criterion
+  (`Slice.deductionCriteria`).
+
+The kernel checks the merged group's tests on steps: a deconstruction at the product's second
+argument is ruled out; one whose key removes a ciphertext's key and keeps another atom is admitted;
+one whose key only adds to a ciphertext's plaintext is not, since the product is a normal
+construction, as is one that cancels part of a plaintext; `henc` is a normal construction except
+at `pzero`.
+-/
+
+@[expose] public section
+
+open Tamalean.Spec
+
+namespace Tamalean.Test.Redundancy.HEncGroup
+
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.KnowledgeInvariant
+  Tamalean.Metatheory.Theories Tamalean.Metatheory.Theories.PerSymbol
+open Tamalean.Engine.Theories.Group (groupSymbols mergedSymbols deductionM)
+open Tamalean.Test.Theories.HEncCipher (normalized laws perSymbol)
+
+#guard_msgs (drop info) in
+tamarin_theory_file "../Spthy/spthy/henc_group.spthy" with_theories [normalized]
+
+namespace HEncGroupTable
+
+/-- The pair, with its two projections. -/
+def pairingHead : TransparentHead registry :=
+  ⟨.pair, [AttackerRules.kdApply protocolSig ⟨fstAxiom, rfl⟩,
+    AttackerRules.kdApply protocolSig ⟨sndAxiom, rfl⟩],
+    AttackerRules.kuApply protocolSig .pair (by decide),
+    TransparentHead.okB_of_split registry_split (by decide +kernel)⟩
+
+/-- **The plaintexts' group's facts**, from the table's entry and the kernel's checks. -/
+theorem plainFacts : Group.PlainLocal registry .padd .pneg .pzero :=
+  .ofCheck (groupCarrier_withDestructors (laws theorySymbols) destructors _ _ rfl rfl rfl)
+    (by decide +kernel) ⟨_, _, _, registry_split⟩ rfl rfl rfl
+
+/-- **The ciphertexts' merged group's facts**, from the table's entries and the kernel's checks. -/
+theorem cipherFacts : Group.MergedLocal registry .hadd .hneg .hzero .henc 2 0 .padd .pneg .pzero :=
+  .ofCheck (mergedCarrier_withDestructors (laws theorySymbols) destructors _ _ rfl rfl rfl rfl rfl
+      rfl (by decide))
+    (by decide +kernel) ⟨_, _, _, registry_split⟩ rfl rfl rfl rfl (fun h => by cases h)
+    (fun h => by cases h) (fun h => by cases h)
+
+/-- **The plaintexts' slice.** -/
+def plainSlice : Slice registry [pairingHead] := Group.slice plainFacts [pairingHead]
+
+/-- **The ciphertexts' slice.** -/
+def cipherSlice : Slice registry [pairingHead] := cipherFacts.slice [pairingHead]
+
+theorem disjoint : ∀ g, plainSlice.tests.inT g = true → cipherSlice.tests.inT g = false := by
+  intro g; cases g <;> decide
+
+/-- **The two slices together**, each with its order closure. -/
+def slices : Slice registry [pairingHead] := plainSlice.union cipherSlice disjoint
+
+/-- Both theories have an order closure, so the union has one. -/
+example : slices.order.isSome := rfl
+
+theorem facts : Slice.Facts registry slices.tests.inT where
+  split := ⟨_, _, _, registry_split⟩
+  ok := by decide +kernel
+  layer := by
+    have he : slices.tests.inT =
+        fun f => !(NormalizedEquationalTheory.rtheory theorySymbols).isOpaque f := by
+      funext f; cases f <;> rfl
+    rw [he]
+    exact RTheory.withDestructors_layerAtomsLaw _ destructors _ _
+      (NormalizedEquationalTheory.layerAtomsClosed theorySymbols)
+  roots := GTheory.offLayerRoots_of_argwise _ _ (by decide +kernel)
+  readers := by decide +kernel
+  commutative := ⟨by decide +kernel⟩
+
+instance : HasRedundancyCriteria registry where
+  criteria := slices.deductionCriteria facts
+
+instance : Refutation.Checker.ReductionEvidence
+    (HasRedundancyCriteria.criteria (registry := registry)) :=
+  slices.deductionEvidence facts (.ofSplit registry_split)
+
+instance : Refutation.Checker.ReductionEvidenceSound
+    (HasRedundancyCriteria.criteria (registry := registry)) :=
+  slices.deductionEvidence_sound facts (.ofSplit registry_split)
+
+/-! ## The tests on steps -/
+
+/-- `hadd` of two ciphertexts under the key `~k`. -/
+def ct (m : protocolSig.GTerm) : protocolSig.GTerm := .func .henc [m, .fresh 2]
+
+/-- A deconstruction at `hadd`'s argument `idx`, at the received term `t` and the key `k`. -/
+def dhadd (idx : Nat) (t k : protocolSig.GTerm) : GStep protocolSig :=
+  ⟨AttackerRules.kdTheory protocolSig .hadd idx (by decide +kernel),
+    fun x => [registry.theory.normTerm t, registry.theory.normTerm k].getD x.val (.const "undef"),
+    registry.theory⟩
+
+/-- `d_hadd_1`; `d_hadd_0` at `henc(~a, ~k) · ~c` with the key `henc(pneg(~a), ~k)`, and with the
+key `henc(~b, ~k)`. -/
+def d₁ : GStep protocolSig := dhadd 1 (.fresh 0) (.fresh 1)
+def dRemoves : GStep protocolSig :=
+  dhadd 0 (.func .hadd [ct (.fresh 0), .fresh 3]) (ct (.func .pneg [.fresh 0]))
+def dAdds : GStep protocolSig := dhadd 0 (.func .hadd [ct (.fresh 0), .fresh 3]) (ct (.fresh 1))
+
+/-- **The product's second argument**: no deconstruction there. -/
+example : ¬ normalDeduction slices.tests [d₁] := by
+  intro h
+  have := (h.1 d₁ (by simp)).2 .hadd 1 (by decide) (by decide +kernel) rfl
+  exact absurd this (by decide +kernel)
+
+/-- **A key that removes a ciphertext's key and keeps another atom is admitted**:
+`(henc(~a, ~k) · ~c) · henc(pneg(~a), ~k)`. -/
+example : normalDeduction slices.tests [dRemoves] := by
+  refine normalDeduction_singleton.mpr ⟨fun g _ hr => ?_, fun g i hg hi hr => ?_⟩
+  · exact absurd hr kdTheoryRule_ne_kuApplyRule
+  · obtain ⟨rfl, rfl⟩ := kdTheoryRule_inj hi hr.symm
+    decide +kernel
+
+/-- **A key that only adds to a ciphertext's plaintext is not admitted**: the product is a normal
+construction. -/
+example : ¬ normalDeduction slices.tests [dAdds] := by
+  intro h
+  have := (h.1 dAdds (by simp)).2 .hadd 0 (by decide) (by decide +kernel) rfl
+  exact absurd this (by decide +kernel)
+
+/-- **A product that cancels part of a plaintext is a normal construction**, and so is `henc`
+other than at `pzero`. -/
+example : slices.tests.normalApp .hadd
+      [ct (.func .padd [.fresh 0, .fresh 1]), ct (.func .pneg [.fresh 1])] = true ∧
+    slices.tests.normalApp .henc [.fresh 0, .fresh 2] = true ∧
+    slices.tests.normalApp .henc [.func .pzero [], .fresh 2] = false := by
+  decide +kernel
+
+end HEncGroupTable
+
+end Tamalean.Test.Redundancy.HEncGroup
