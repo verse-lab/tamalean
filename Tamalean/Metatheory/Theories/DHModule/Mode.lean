@@ -7,7 +7,7 @@ import Tamalean.Metatheory.Search.RegistryFacts
 /-!
 # Blocks under an invariant
 
-The closures (`ClosureNeg`, `ClosureAdd`) are proved once for two
+The closures (`ClosureNeg`, `ClosureAdd`, `ClosureMult`, `ClosureExp`) are proved once for two
 invariants on the run, as a `Mode`: normal deduction, for Gap 1 (`Mode.plain`), and what the
 first pass of deconstruction before construction keeps, for Gap 2 (`ModeKept.lean`).
 

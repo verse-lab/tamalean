@@ -22,8 +22,8 @@ the swapped case (`ClosureCoreSwap`) holds at `neg` and `zero` once it holds at 
   `a` is an atom of the sum, whose negation is normal.
 
 The blocks of the negations are filtered by `appendNew` (`Mode.filter`), so that the closure
-at `add` runs after a run that derives nothing twice.  `negCloses`, like the closure at `add`,
-holds under any `Mode`: normal deduction for Gap 1, and what the
+at `add` runs after a run that derives nothing twice.  `negCloses`, like the closures at `add`,
+`mult`, `exp` and `gmult`, holds under any `Mode`: normal deduction for Gap 1, and what the
 first pass keeps for Gap 2.
 -/
 
