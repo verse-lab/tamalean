@@ -1,13 +1,14 @@
 module
 
-public import Tamalean.Metatheory.Theories.Group.Closure
+public import Tamalean.Metatheory.Theories.Group.Order
 
 /-!
 # A group's slice
 
 What a group's evidence in local form gives a model over several theories (`slice`): its tests at
-its three symbols (`GroupShapes.lean`), its local closure (`Local.localClosure`), and its tests on
-patterns (`patterns`: no deconstruction at the product's second argument).  It composes with any
+its three symbols (`GroupShapes.lean`), its local closure (`Local.localClosure`), its tests on
+patterns (`patterns`: no deconstruction at the product's second argument), and its order closure
+(`Local.localOrderClosure`).  It composes with any
 other theory's slice (`Slice.union`).  What it reads of a registry is the carrier's group at the
 three symbols, which a model over a table with a group entry has
 (`PerSymbol.groupCarrier_withDestructors`), and checks the kernel decides (`Local.ofCheck`).
@@ -60,7 +61,7 @@ def patterns (op i u : Sig.FunSym) : NormalDeduction.PatternTests registry (dedu
   cancels_sound _ h := absurd h Bool.false_ne_true
   cancelsTo_sound _ h := absurd h Bool.false_ne_true
 
-/-- **A group's slice.**  No order closure yet. -/
+/-- **A group's slice.** -/
 def slice (C : Local registry op i u) (heads : List (TransparentHead registry)) :
     Slice registry heads where
   tests := deduction op i u
@@ -73,6 +74,6 @@ def slice (C : Local registry op i u) (heads : List (TransparentHead registry)) 
     C.carrier.normalApp_of_normal C.arity_op C.arity_inv C.arity_one g args hg ht
   closure := C.localClosure
   patterns := patterns op i u
-  order := none
+  order := some (C.localOrderClosure heads)
 
 end Tamalean.Metatheory.Theories.Group
