@@ -1,0 +1,18 @@
+/* `msum` and `tag`, a sum and a tag, next to the seven symbols of the homomorphic tally, as free
+   functions, which `with_theories` makes one table: the union of the two
+   (`Tamalean/Test/Redundancy/Slices.lean`).  A vote is published inside a sum and encrypted under
+   a tallier's key. */
+theory SumTally
+begin
+
+functions: msum/2, tag/1, henc/2, hdec/2, pk/1, hadd/2, hunit/0, padd/2, pzero/0
+
+rule Publish:
+  [ Fr(~v), Fr(~b), Fr(~sk) ]
+--[ Secret(~v) ]->
+  [ Out(msum(tag(~v), ~b)), Out(~b), Out(pk(~sk)), Out(henc(~v, pk(~sk))) ]
+
+lemma secret:
+  "All v #i. Secret(v) @ #i ==> not (Ex #j. K(v) @ #j)"
+
+end
