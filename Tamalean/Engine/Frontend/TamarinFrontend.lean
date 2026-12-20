@@ -2071,7 +2071,7 @@ def emitTheoryParts (registry : String) (ground : Bool) : CommandElabM (Option B
             s!"    (by decide +kernel) (by decide +kernel)) {heads}"
       | .group op i u =>
           "Tamalean.Metatheory.Theories.Group.slice " ++
-            s!"(Tamalean.Metatheory.Theories.Group.Local.ofCheck (registry := {registry})\n" ++
+            s!"(Tamalean.Metatheory.Theories.Group.PlainLocal.ofCheck (registry := {registry})\n" ++
             s!"    ({perSymbolClass}.groupCarrier theorySymbols {layer} _ (op := Fun.{ctorId op}) \
               (i := Fun.{ctorId i}) (u := Fun.{ctorId u}) (by decide +kernel))\n" ++
             s!"    (by decide +kernel) {split} (by decide) (by decide) (by decide)) {heads}"
