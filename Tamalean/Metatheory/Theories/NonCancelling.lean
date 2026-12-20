@@ -151,8 +151,10 @@ def localOrderClosure (T : GTheory Sig) (inT : Sig.FunSym → Bool)
     (heads : List (TransparentHead registry)) :
     LocalOrderClosure registry (deduction T inT) heads where
   block _ _ _ := []
+  singles := false
+  single_singles _ h := absurd h List.not_mem_nil
   spec := by
-    intro D hD _ _ _ _ _ g i _ _ _ _ _ hg hi hrule hadm
+    intro D hD _ _ _ _ _ _ _ g i _ _ _ _ _ hg hi hrule hadm
     have h := hadm g i (hD.inT g hg) hi hrule
     rw [hD.admits g hg] at h
     exact absurd h Bool.false_ne_true

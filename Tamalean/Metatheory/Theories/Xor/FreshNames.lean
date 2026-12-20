@@ -12,7 +12,7 @@ What xor supplies for the first pass of deconstruction before construction with 
 term without a fresh name from public names instead of concluding its `KD`:
 
 * **an application of `⊕` that is its own normal form is a normal application**
-  (`DeductionCarrier.normalApp_of_normal`): its summands are those of its two arguments, each
+  (`CancelCarrier.normalApp_of_normal`): its summands are those of its two arguments, each
   once, so the arguments share none, and neither is `zero`, which would make the application
   equal to the other argument, of which it is no subterm.  So the construction of a normal form,
   one application at a time, meets normal deduction;
@@ -41,14 +41,14 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## A normal form at `⊕` is a normal application -/
 
-namespace DeductionCarrier
+namespace CancelCarrier
 
 variable {T : GTheory Sig} {xr zr : Sig.FunSym}
 
 /-- **An application of xor's symbols that is its own normal form is a normal application**:
 at `⊕`, its arguments, which are normal forms, have its summands between them, each once, so
 they share none; and neither is `zero`, since the application would then be the other one. -/
-theorem normalApp_of_normal (h : DeductionCarrier T xr zr) (g : Sig.FunSym)
+theorem normalApp_of_normal (h : CancelCarrier T xr zr) (g : Sig.FunSym)
     (args : List Sig.GTerm) (ht : T.normTerm (.func g args) = .func g args) :
     normalApp xr zr g args = true := by
   match args, ht with
@@ -89,7 +89,7 @@ theorem normalApp_of_normal (h : DeductionCarrier T xr zr) (g : Sig.FunSym)
   | [_], _ => rfl
   | _ :: _ :: _ :: _, _ => rfl
 
-end DeductionCarrier
+end CancelCarrier
 
 /-! ## The construction laws of the carrier -/
 

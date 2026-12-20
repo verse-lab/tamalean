@@ -30,8 +30,8 @@ theories' restrictions too, which read only steps at the other theories' symbols
 * **the criteria of a slice**: with an order closure, the built-in criteria (`Slice.criteria`);
   without, those up to deconstruction at a commutative symbol (`Slice.deductionCriteria`).
 
-The order closures here are those of theories whose blocks never deconstruct at a symbol of
-`single` and that forbid nothing (`singles = false`, `forbidden` constantly false).
+The order closures here are those of theories that forbid nothing (`forbidden` constantly
+false); a theory with a symbol of `single` has blocks that may deconstruct at one (`singles`).
 -/
 
 @[expose] public section
@@ -345,16 +345,29 @@ def LocalClosure.union {D₁ D₂ : TheoryDeduction Sig} (c₁ : LocalClosure re
 
 /-! ## Deconstruction before construction's closure, locally -/
 
+/-- A block that may deconstruct at a symbol of `single` may do so with a weaker flag too. -/
+theorem DeductionOrder.GrowsBy.mono {D : TheoryDeduction Sig}
+    {heads : List (TransparentHead registry)} {s s' fresh : Bool} {cur blk : GDetailedTrace Sig}
+    {t t' : GState Sig} (h : DeductionOrder.GrowsBy registry D heads s fresh cur t blk t')
+    (hs : s = true → s' = true) : DeductionOrder.GrowsBy registry D heads s' fresh cur t blk t' :=
+  { h with noSingle := fun hs' => h.noSingle (by cases s <;> simp_all) }
+
 /-- **A theory's closure for deconstruction before construction, stated locally**, for a theory
-whose blocks never deconstruct at a symbol of `single` and that forbids nothing: for every
-theory's tests that agree with `D₀` at `D₀`'s symbols and land off `D₀`'s layer elsewhere, an
-admitted deconstruction at one of `D₀`'s symbols whose `KD` premise the run has only as `KU` is
-replaced by a block that makes what it concludes known as `KU`
-(`DeductionOrder.OrderClosure`'s specification). -/
+that forbids nothing: for every theory's tests that agree with `D₀` at `D₀`'s symbols and land off
+`D₀`'s layer elsewhere, whose symbols of `single` have an argument and whose symbols are not
+argument-wise, an admitted deconstruction at one of `D₀`'s symbols whose `KD` premise the run has
+only as `KU`, or, where the blocks may deconstruct at a symbol of `single` (`singles`), from an
+earlier deconstruction at that symbol, is replaced by a block that makes what it concludes known
+as `KU` (`DeductionOrder.OrderClosure`'s specification).  A theory with a symbol of `single` has
+`singles`. -/
 structure LocalOrderClosure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D₀ : TheoryDeduction Sig) (heads : List (TransparentHead registry)) where
   block : Bool → GDetailedTrace Sig → GStep Sig → GDetailedTrace Sig
+  singles : Bool
+  single_singles : ∀ g ∈ D₀.single, singles = true
   spec : ∀ {D : TheoryDeduction Sig}, D.AgreesOn D₀ → D.LandsOff registry.theory D₀ →
+    (∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g) →
+    (∀ g, D.inT g = true → registry.theory.argwise g = false) →
     ∀ {fresh : Bool} {acc : GDetailedTrace Sig} {t : GState Sig} {st : GStep Sig}
     {g : Sig.FunSym} {i : Nat}, (fresh = true → DeductionOrder.FreshFacts registry D) →
     GSteps registry initialState acc t → DeductionOrder.Kept registry D heads fresh acc →
@@ -362,27 +375,33 @@ structure LocalOrderClosure (registry : GRuleRegistry Sig) [RegistryCarrier regi
     st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig g i → AdmittedDeconstruction D st →
     (∀ k < Sig.funArity g, k ≠ i →
       GFact.KU (registry.theory.normTerm (st.valuation ⟨k⟩)) ∈ t.persistent) →
-    GFact.KU (registry.theory.normTerm (st.valuation ⟨i⟩)) ∈ t.persistent →
-    GFact.KD (registry.theory.normTerm (st.valuation ⟨i⟩)) ∉ t.persistent →
+    (GFact.KU (registry.theory.normTerm (st.valuation ⟨i⟩)) ∈ t.persistent ∧
+        GFact.KD (registry.theory.normTerm (st.valuation ⟨i⟩)) ∉ t.persistent) ∨
+      (singles = true ∧ g ∈ D₀.single ∧
+        Known t (registry.theory.normTerm (st.valuation ⟨i⟩))) →
     ¬ Known t (registry.theory.normTerm (.func g (constructionArgs st.valuation g))) →
-    ∃ t', DeductionOrder.GrowsBy registry D heads false fresh acc t (block fresh acc st) t' ∧
+    ∃ t', DeductionOrder.GrowsBy registry D heads singles fresh acc t (block fresh acc st) t' ∧
       GFact.KU (registry.theory.normTerm (.func g (constructionArgs st.valuation g))) ∈
         t'.persistent
 
 /-- A local order closure is the theory's order closure, where the other constructors keep their
-roots off its layer. -/
+roots off its layer, its symbols of `single` have an argument and its symbols are not
+argument-wise. -/
 def LocalOrderClosure.toOrderClosure {D₀ : TheoryDeduction Sig}
     {heads : List (TransparentHead registry)} (c : LocalOrderClosure registry D₀ heads)
     (hroots : ∀ g, Sig.isDestructor g = false → D₀.inT g = false →
-      ∀ args : List Sig.GTerm, onLayer D₀.inT (registry.theory.normTerm (.func g args)) = false) :
+      ∀ args : List Sig.GTerm, onLayer D₀.inT (registry.theory.normTerm (.func g args)) = false)
+    (hsingle : ∀ g ∈ D₀.single, D₀.inT g = true ∧ 0 < Sig.funArity g)
+    (hargwise : ∀ g, D₀.inT g = true → registry.theory.argwise g = false) :
     DeductionOrder.OrderClosure registry D₀ heads where
   block := c.block
-  singles := false
+  singles := c.singles
   spec hF hacc hk hdo hth hg hi hrule hadm hkeys hcase hnot := by
-    rcases hcase with ⟨hku, hkd⟩ | ⟨h, -⟩ | ⟨-, h, -⟩
-    · exact c.spec (TheoryDeduction.AgreesOn.refl D₀) (.self hroots) hF hacc hk hdo hth hg hi
-        hrule hadm hkeys hku hkd hnot
-    · cases h
+    rcases hcase with hku | hs | ⟨-, h, -⟩
+    · exact c.spec (TheoryDeduction.AgreesOn.refl D₀) (.self hroots) hsingle hargwise hF hacc hk
+        hdo hth hg hi hrule hadm hkeys (.inl hku) hnot
+    · exact c.spec (TheoryDeduction.AgreesOn.refl D₀) (.self hroots) hsingle hargwise hF hacc hk
+        hdo hth hg hi hrule hadm hkeys (.inr hs) hnot
     · cases h
 
 /-- **The union of two local order closures is the local order closure of the union of the two
@@ -396,12 +415,23 @@ def LocalOrderClosure.union {D₁ D₂ : TheoryDeduction Sig} {heads : List (Tra
   block fresh acc st :=
     if (theoryDeconstruction? D₁.inT st.lawfulRule.rule).isSome then c₁.block fresh acc st
     else c₂.block fresh acc st
+  singles := c₁.singles || c₂.singles
+  single_singles g hg := by
+    rcases List.mem_append.mp hg with h | h
+    · simp [c₁.single_singles g h]
+    · simp [c₂.single_singles g h]
   spec := by
-    intro D hD hl fresh acc t st g i hF hacc hk hdo hth hg hi hrule hadm hkeys hku hkd hnot
+    intro D hD hl hsing harg fresh acc t st g i hF hacc hk hdo hth hg hi hrule hadm hkeys hcase
+      hnot
     by_cases h1 : D₁.inT g = true
     · rw [ite_eq_left (theoryDeconstruction?_isSome h1 hi hrule)]
-      exact c₁.spec (hD.trans (.union_left hdisj hs₂)) (hl.union_left hD hdisj on₂) hF hacc hk
-        hdo hth h1 hi hrule hadm hkeys hku hkd hnot
+      have hA := TheoryDeduction.AgreesOn.union_left hdisj hs₂
+      have hcase₁ := hcase.imp_right fun ⟨_, hgs, hk'⟩ =>
+        have hgs₁ : g ∈ D₁.single := (hA.single g h1).mp hgs
+        (⟨c₁.single_singles g hgs₁, hgs₁, hk'⟩ : c₁.singles = true ∧ _ ∧ _)
+      obtain ⟨t', gr, hKU⟩ := c₁.spec (hD.trans hA) (hl.union_left hD hdisj on₂) hsing harg hF
+        hacc hk hdo hth h1 hi hrule hadm hkeys hcase₁ hnot
+      exact ⟨t', gr.mono fun h => by simp [h], hKU⟩
     · have hn : (theoryDeconstruction? D₁.inT st.lawfulRule.rule).isSome = false := by
         cases hd : theoryDeconstruction? D₁.inT st.lawfulRule.rule with
         | none => rfl
@@ -411,10 +441,15 @@ def LocalOrderClosure.union {D₁ D₂ : TheoryDeduction Sig} {heads : List (Tra
             obtain ⟨rfl, -⟩ := kdTheoryRule_inj hi (hrule.symm.trans hr')
             exact absurd hg' h1
       rw [ite_eq_right (by rw [hn]; exact Bool.false_ne_true)]
-      have h2 : D₂.inT g = true := by simpa [TheoryDeduction.union, TheoryDeduction.unionInT,
-          TheoryDeduction.dispatch, h1] using hg
-      exact c₂.spec (hD.trans (.union_right hdisj hs₁)) (hl.union_right hD hdisj on₁) hF hacc hk
-        hdo hth h2 hi hrule hadm hkeys hku hkd hnot
+      have h2 : D₂.inT g = true := by
+        simpa [TheoryDeduction.union, TheoryDeduction.unionInT, h1] using hg
+      have hA := TheoryDeduction.AgreesOn.union_right hdisj hs₁
+      have hcase₂ := hcase.imp_right fun ⟨_, hgs, hk'⟩ =>
+        have hgs₂ : g ∈ D₂.single := (hA.single g h2).mp hgs
+        (⟨c₂.single_singles g hgs₂, hgs₂, hk'⟩ : c₂.singles = true ∧ _ ∧ _)
+      obtain ⟨t', gr, hKU⟩ := c₂.spec (hD.trans hA) (hl.union_right hD hdisj on₁) hsing harg hF
+        hacc hk hdo hth h2 hi hrule hadm hkeys hcase₂ hnot
+      exact ⟨t', gr.mono fun h => by simp [h], hKU⟩
 
 /-! ## Pattern tests -/
 
@@ -586,7 +621,8 @@ def orderRequirements (S : Slice registry heads) (F : Facts registry S.tests.inT
   deduction := S.requirements F
   commutative := F.commutative
   commutativeTheory := hcT
-  closure := c.toOrderClosure fun g hgd hgT args => (F.roots g hgd hgT args).1
+  closure := c.toOrderClosure (fun g hgd hgT args => (F.roots g hgd hgT args).1) S.single
+    fun _ hg => (S.requirements F).normal.not_argwise hg
 
 /-- **Fresh names' requirements**, from the slice and fresh names' construction check. -/
 def fresh (S : Slice registry heads) (construction : FreshNames.Construction registry) :

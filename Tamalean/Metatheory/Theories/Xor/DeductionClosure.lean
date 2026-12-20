@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Metatheory.Theories.Xor.Deduction
+public import Tamalean.Metatheory.Proof.Checker.RedundancySlices
 
 /-!
 # Normal deduction under xor: the known terms are closed under `⊕`
@@ -37,9 +38,13 @@ Every leaf stays a leaf of the growing run, so the induction runs on it.  The ar
 Tamarin's normal message deduction for xor (CSF'18, Theorem 1), which proves the closure by
 another induction (its Lemma 3); this one reads the run instead.
 
-`DeductionRequirements registry xr zr` is what a registry must satisfy, and `closure` the
-result.  The blocks are data, which the kernel evaluates in the criterion's elimination; the
-recursions take their fuel from the run's length and the leaves' number.
+The closure is proved locally (`Local.localClosure`): from what it reads of a registry at xor's
+two symbols (`Local`), for any tests that agree with xor's there and whose other steps land off
+xor's layer, so that it is xor's slice next to other theories.  A construction at another symbol
+that concluded a known term then concluded an atom.  `DeductionRequirements registry xr zr` is
+what a registry over xor alone must satisfy, and `closure` the result.  The blocks are data,
+which the kernel evaluates in the criterion's elimination; the recursions take their fuel from
+the run's length and the leaves' number.
 -/
 
 @[expose] public section
@@ -74,6 +79,26 @@ steps of the default attacker's rules. -/
 structure Constructors (xr zr : Sig.FunSym) : Prop where
   xor : Sig.isDestructor xr = false
   zero : Sig.isDestructor zr = false
+
+/-- xor's tests, for its two symbols alone: what a slice of xor reads. -/
+abbrev localTests (xr zr : Sig.FunSym) : TheoryDeduction Sig := deduction xr zr (xorSymbols xr zr)
+
+open Tamalean.Engine.KnowledgeInvariant in
+/-- **What xor's closures read of a registry**: the carrier's normal forms at `xr` and `zr`
+(`CancelCarrier`), the registry's shape and fresh names' payload, `coerce` and `d_xor_0`, and the
+two symbols, constructors with their arities and not argument-wise.  Nothing about other symbols,
+so a registry with other theories next to xor has it. -/
+structure Local (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (xr zr : Sig.FunSym) : Prop where
+  carrier : CancelCarrier registry.theory xr zr
+  split : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys
+  payload : registry.freshPayloadCheck = true
+  coerce : AttackerRules.coerce Sig ∈ registry.rules
+  constructors : Constructors xr zr
+  arity_xor : Sig.funArity xr = 2
+  arity_zero : Sig.funArity zr = 0
+  kdXor : AttackerRules.kdTheory Sig xr 0 constructors.xor ∈ registry.rules
+  argwise : registry.theory.argwise xr = false
 
 /-! ## Sums of lists -/
 
@@ -115,9 +140,9 @@ theorem xcountL_eq_zero {L : List Sig.GTerm} (h : ∀ x ∈ L, u ∉ xflat xr zr
 
 end CountL
 
-namespace DeductionCarrier
+namespace CancelCarrier
 
-variable {T : GTheory Sig} {xr zr : Sig.FunSym} (h : DeductionCarrier T xr zr)
+variable {T : GTheory Sig} {xr zr : Sig.FunSym} (h : CancelCarrier T xr zr)
 include h
 
 theorem xsum_normal : ∀ L : List Sig.GTerm, T.normTerm (xsum T xr zr L) = xsum T xr zr L
@@ -147,7 +172,7 @@ theorem eq_of_count_mod {s t : Sig.GTerm} (hs : T.normTerm s = s) (ht : T.normTe
     have := hc u
     omega
 
-end DeductionCarrier
+end CancelCarrier
 
 /-! ## Leaves -/
 
@@ -342,30 +367,40 @@ theorem derives_of_construction {g : Sig.FunSym}
 
 end Derives
 
-namespace DeductionRequirements
+namespace Local
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {xr zr : Sig.FunSym}
-  (C : DeductionRequirements registry xr zr)
-
-/-- The theory's tests, for the registry's theory symbols. -/
-abbrev tests : TheoryDeduction Sig := deduction xr zr C.normal.inT
-
-theorem ok : SymbolsOk xr zr C.normal.inT := symbolsOk_of C.symbols
+  (C : Local registry xr zr)
 
 include C in
-theorem xor_constructor : Sig.isDestructor xr = false := C.normal.not_destructor C.ok.xor
-include C in
-theorem zero_constructor : Sig.isDestructor zr = false := C.normal.not_destructor C.ok.zero
-
-include C in
-/-- The two symbols are constructors. -/
-theorem constructors : Constructors xr zr := ⟨C.xor_constructor, C.zero_constructor⟩
+theorem ok : SymbolsOk xr zr (xorSymbols xr zr) := symbolsOk_xorSymbols C.arity_xor C.arity_zero
 
 include C in
 theorem kuApply_mem {g : Sig.FunSym} (hg : Sig.isDestructor g = false) :
     AttackerRules.kuApply Sig g hg ∈ registry.rules := by
-  obtain ⟨axioms, ps, thys, hs⟩ := C.normal.split
+  obtain ⟨axioms, ps, thys, hs⟩ := C.split
   exact kuApply_mem_of_split hs hg
+
+/-- **A construction at a symbol other than xor's concludes a term off xor's layer**, on a run
+that meets tests landing off it there. -/
+theorem offLayer_of_landsOff {D : TheoryDeduction Sig}
+    (hl : D.LandsOff registry.theory (localTests xr zr)) {dt : GDetailedTrace Sig}
+    {t : GState Sig} (hdt : GSteps registry initialState dt t) (hnd : normalDeduction D dt)
+    {st : GStep Sig} (hst : st ∈ dt) {g : Sig.FunSym} (hgd : Sig.isDestructor g = false)
+    (hgX : xorSymbols xr zr g = false) (hr : st.lawfulRule.rule = AttackerRules.kuApplyRule Sig g) :
+    onLayer (xorSymbols xr zr)
+      (registry.theory.normTerm (.func g (constructionArgs st.valuation g))) = false := by
+  have hth : st.theory = registry.theory := hdt.step_theory st hst
+  have h := hl g hgd hgX ((constructionArgs st.valuation g).map registry.theory.normTerm)
+    (by simp [constructionArgs])
+    (fun a ha => by
+      obtain ⟨b, -, rfl⟩ := List.mem_map.mp ha
+      exact registry.theory.normTerm_idempotent b)
+    (fun hDg => by
+      have := (hnd.1 st hst).1 g hDg hr
+      rwa [hth] at this)
+  rwa [registry.theory.normFunc_congr g _ (constructionArgs st.valuation g)
+    (by simp [registry.theory.normTerm_idempotent])] at h
 
 /-! ## Leaves -/
 
@@ -389,18 +424,21 @@ theorem Leaf.lift {pre suf : GDetailedTrace Sig} {s₁ t : GState Sig}
 include C in
 /-- **What the leaves of a known term are**: the term is the sum of its leaves, and each is a
 leaf of the run. -/
-theorem leavesAux_spec : ∀ (n : Nat) (dt : GDetailedTrace Sig) {t : GState Sig} (u : Sig.GTerm),
-    dt.length ≤ n → GSteps registry initialState dt t → DerivedOnce dt → Known t u →
+theorem leavesAux_spec {D : TheoryDeduction Sig}
+    (hl : D.LandsOff registry.theory (localTests xr zr)) :
+    ∀ (n : Nat) (dt : GDetailedTrace Sig) {t : GState Sig} (u : Sig.GTerm),
+    dt.length ≤ n → GSteps registry initialState dt t → DerivedOnce dt → normalDeduction D dt →
+    Known t u →
     (∀ x, (xflat xr zr u).count x % 2 =
       xcountL xr zr x (leavesAux registry.theory xr zr n dt u) % 2) ∧
     ∀ ℓ ∈ leavesAux registry.theory xr zr n dt u, Leaf registry xr zr dt t ℓ
-  | 0, dt, t, u, hlen, hdt, _, hk => by
+  | 0, dt, t, u, hlen, hdt, _, _, hk => by
       obtain rfl : dt = [] := List.length_eq_zero_iff.mp (Nat.le_zero.mp hlen)
       exfalso
       rcases hk with hk | hk <;>
         · obtain ⟨c, hc, -⟩ := concluded_of_mem hdt (GState.mem_def.mpr (.inr hk))
           cases hc
-  | n + 1, dt, t, u, hlen, hdt, honce, hk => by
+  | n + 1, dt, t, u, hlen, hdt, honce, hnd, hk => by
       have hT := C.carrier
       have hu : registry.theory.normTerm u = u := Known.normal hdt hk
       -- a term is its own leaf
@@ -431,8 +469,9 @@ theorem leavesAux_spec : ∀ (n : Nat) (dt : GDetailedTrace Sig) {t : GState Sig
         have honce' : DerivedOnce pre :=
           ⟨honce.1.sublist (List.sublist_append_left _ _),
             honce.2.sublist (List.sublist_append_left _ _)⟩
-        obtain ⟨c₀, l₀⟩ := leavesAux_spec n pre _ hlen' hpre honce' hk₀
-        obtain ⟨c₁, l₁⟩ := leavesAux_spec n pre _ hlen' hpre honce' hk₁
+        have hnd' : normalDeduction D pre := hnd.sublist (List.sublist_append_left _ _)
+        obtain ⟨c₀, l₀⟩ := leavesAux_spec hl n pre _ hlen' hpre honce' hnd' hk₀
+        obtain ⟨c₁, l₁⟩ := leavesAux_spec hl n pre _ hlen' hpre honce' hnd' hk₁
         refine ⟨fun x => ?_, fun ℓ hℓ => ?_⟩
         · rw [hueq, hT.count_xor (registry.theory.normTerm_idempotent _)
             (registry.theory.normTerm_idempotent _), xcountL_append]
@@ -521,13 +560,14 @@ theorem leavesAux_spec : ∀ (n : Nat) (dt : GDetailedTrace Sig) {t : GState Sig
                 · -- another step concluded `KU u` first: a term with one summand
                   rename_i hr
                   refine self ⟨hu, hk, .inr ?_⟩
-                  rcases ku_only_cases C.normal hdt hKU hKDn with
+                  rcases ku_only_cases_of C.split C.payload hdt hKU hKDn with
                     ⟨c, rfl⟩ | ⟨m, rfl⟩ | ⟨st, hst, g, hgd, hrg, hstT, hug, -⟩
                   · rw [xflat_atom (isAtom_const c)]; exact Nat.le_refl _
                   · rw [xflat_atom (isAtom_fresh m)]; exact Nat.le_refl _
-                  · cases hgT : C.normal.inT g with
+                  · cases hgT : xorSymbols xr zr g with
                     | false =>
-                        rw [C.ok.xflat_offLayer (by rw [hug]; exact (C.normal.roots g hgd hgT _).1)]
+                        rw [C.ok.xflat_offLayer (by
+                          rw [hug]; exact offLayer_of_landsOff hl hdt hnd hst hgd hgT hrg)]
                         exact Nat.le_refl _
                     | true =>
                         exfalso
@@ -555,24 +595,27 @@ theorem leavesAux_spec : ∀ (n : Nat) (dt : GDetailedTrace Sig) {t : GState Sig
                           exact C.carrier.zero_normal
 
 include C in
-theorem leaves_spec {dt : GDetailedTrace Sig} {t : GState Sig} {u : Sig.GTerm}
-    (hdt : GSteps registry initialState dt t) (honce : DerivedOnce dt) (hk : Known t u) :
+theorem leaves_spec {D : TheoryDeduction Sig} (hl : D.LandsOff registry.theory (localTests xr zr))
+    {dt : GDetailedTrace Sig} {t : GState Sig} {u : Sig.GTerm}
+    (hdt : GSteps registry initialState dt t) (honce : DerivedOnce dt) (hnd : normalDeduction D dt)
+    (hk : Known t u) :
     (∀ x, (xflat xr zr u).count x % 2 =
       xcountL xr zr x (leaves registry.theory xr zr dt u) % 2) ∧
     ∀ ℓ ∈ leaves registry.theory xr zr dt u, Leaf registry xr zr dt t ℓ :=
-  C.leavesAux_spec dt.length dt u (Nat.le_refl _) hdt honce hk
+  C.leavesAux_spec hl dt.length dt u (Nat.le_refl _) hdt honce hnd hk
 
 /-! ## The steps, and what each extends -/
 
 /-- **`ku_xor(a, b)`**, for a sum of two normal forms that is normal. -/
-theorem kuXor_extends {cur : GDetailedTrace Sig} {t : GState Sig}
-    (hcrit : normalDeduction C.tests cur) {a b : Sig.GTerm}
+theorem kuXor_extends {D : TheoryDeduction Sig} (hD : D.AgreesOn (localTests xr zr))
+    {cur : GDetailedTrace Sig} {t : GState Sig}
+    (hcrit : normalDeduction D cur) {a b : Sig.GTerm}
     (ha : registry.theory.normTerm a = a) (hb : registry.theory.normTerm b = b)
     (hKa : GFact.KU a ∈ t.persistent) (hKb : GFact.KU b ∈ t.persistent)
     (hn : xorNormal xr zr a b = true) :
-    ∃ t', Extends registry C.tests cur t [kuXor registry C.constructors a b] t' ∧
+    ∃ t', Extends registry D cur t [kuXor registry C.constructors a b] t' ∧
       GFact.KU (registry.theory.normTerm (.func xr [a, b])) ∈ t'.persistent :=
-  Extends.construction (D := C.tests) (C.kuApply_mem C.xor_constructor)
+  Extends.construction (D := D) (C.kuApply_mem C.constructors.xor)
     hcrit (args := [a, b]) (by simp [C.ok.arity_xor])
     (by
       intro x hx
@@ -581,42 +624,47 @@ theorem kuXor_extends {cur : GDetailedTrace Sig} {t : GState Sig}
       · rwa [ha]
       · rwa [hb])
     (fun _ => by
+      rw [hD.normalApp xr (by simp [localTests, deduction, xorSymbols])]
       change normalApp xr zr xr [registry.theory.normTerm a, registry.theory.normTerm b] = true
       rw [ha, hb]
       simpa [normalApp] using hn)
 
 /-- **`ku_zero`.** -/
-theorem kuZero_extends {cur : GDetailedTrace Sig} {t : GState Sig}
-    (hcrit : normalDeduction C.tests cur) :
-    ∃ t', Extends registry C.tests cur t [kuZero registry C.constructors] t' ∧
+theorem kuZero_extends {D : TheoryDeduction Sig} (hD : D.AgreesOn (localTests xr zr))
+    {cur : GDetailedTrace Sig} {t : GState Sig}
+    (hcrit : normalDeduction D cur) :
+    ∃ t', Extends registry D cur t [kuZero registry C.constructors] t' ∧
       GFact.KU (.func zr []) ∈ t'.persistent := by
-  obtain ⟨t', ext, hKU⟩ := Extends.construction (D := C.tests) (C.kuApply_mem C.zero_constructor)
-    hcrit (args := []) (by simp [C.ok.arity_zero]) (by simp) (fun _ => rfl)
+  obtain ⟨t', ext, hKU⟩ := Extends.construction (D := D) (C.kuApply_mem C.constructors.zero)
+    hcrit (args := []) (by simp [C.ok.arity_zero]) (by simp)
+    (fun _ => by rw [hD.normalApp zr (by simp [localTests, deduction, xorSymbols])]; rfl)
   rw [C.carrier.zero_normal] at hKU
   exact ⟨t', ext, hKU⟩
 
 /-- **`d_xor_0(t, k)`**, for a normal sum `t` the run has as `KD`, which no xor deconstruction
 of the run concluded, and a normal key `k` the run has as `KU` that `admitsKey`. -/
-theorem dXor_extends {cur : GDetailedTrace Sig} {s : GState Sig}
-    (hcrit : normalDeduction C.tests cur) {t k : Sig.GTerm}
+theorem dXor_extends {D : TheoryDeduction Sig} (hD : D.AgreesOn (localTests xr zr))
+    {cur : GDetailedTrace Sig} {s : GState Sig}
+    (hcrit : normalDeduction D cur) {t k : Sig.GTerm}
     (ht : registry.theory.normTerm t = t) (hk : registry.theory.normTerm k = k)
     (hKD : GFact.KD t ∈ s.persistent) (hKU : GFact.KU k ∈ s.persistent)
     (hadm : admitsKey xr zr t k = true)
     (hsingle : ∀ a ∈ cur, a.lawfulRule.rule = AttackerRules.kdTheoryRule Sig xr 0 →
       GFact.KD t ∉ a.conclusion) :
-    ∃ s', Extends registry C.tests cur s [dXor registry C.constructors t k] s' ∧
+    ∃ s', Extends registry D cur s [dXor registry C.constructors t k] s' ∧
       GFact.KD (registry.theory.normTerm (.func xr [t, k])) ∈ s'.persistent := by
   have har := C.ok.arity_xor
   have hi : 0 < Sig.funArity xr := by rw [har]; exact Nat.two_pos
-  refine Extends.deconstruction (D := C.tests)
-    (C.normal.kdTheory_mem C.ok.xor C.xor_constructor hi) hcrit (args := [t, k])
+  refine Extends.deconstruction (D := D) C.kdXor hcrit (args := [t, k])
     (by simp [har]) hi
     (by
       intro j hj
       match j, hj with
       | 0, _ => simpa [ht] using hKD
       | 1, _ => simpa [hk] using hKU)
-    (by simp [deduction, admits, argVal, har, List.range_succ, ht, hk, hadm])
+    (by
+      rw [hD.admits xr (by simp [localTests, deduction, xorSymbols])]
+      simp [deduction, admits, argVal, har, List.range_succ, ht, hk, hadm])
     (fun _ _ a ha hra => ?_)
   have : registry.theory.normTerm (argVal [t, k] ⟨0⟩) = t := by simp [argVal, ht]
   rw [this]
@@ -654,10 +702,11 @@ theorem not_dXor_of_kuStep {g : Sig.FunSym} {hg : Sig.isDestructor g = false}
 /-- **The sum of a list of leaves is made known**, after a run on which every term of the list
 is a leaf, by a block that extends the run, every xor deconstruction of which concludes a term
 that was not known. -/
-theorem sumBlock_spec : ∀ (n : Nat) (L : List Sig.GTerm) {cur : GDetailedTrace Sig}
+theorem sumBlock_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (localTests xr zr)) :
+    ∀ (n : Nat) (L : List Sig.GTerm) {cur : GDetailedTrace Sig}
     {t : GState Sig}, L.length ≤ n → GSteps registry initialState cur t →
-    normalDeduction C.tests cur → (∀ ℓ ∈ L, Leaf registry xr zr cur t ℓ) →
-    ∃ t', Extends registry C.tests cur t (sumBlock registry C.constructors n cur L) t' ∧
+    normalDeduction D cur → (∀ ℓ ∈ L, Leaf registry xr zr cur t ℓ) →
+    ∃ t', Extends registry D cur t (sumBlock registry C.constructors n cur L) t' ∧
       Known t' (xsum registry.theory xr zr L) ∧
       ∀ a ∈ sumBlock registry C.constructors n cur L,
         a.lawfulRule.rule = AttackerRules.kdTheoryRule Sig xr 0 →
@@ -669,7 +718,7 @@ theorem sumBlock_spec : ∀ (n : Nat) (L : List Sig.GTerm) {cur : GDetailedTrace
       · rename_i hkn
         exact ⟨t, Extends.refl hcrit t, (known_iff hcur).mpr hkn, fun _ h => absurd h
           List.not_mem_nil⟩
-      · obtain ⟨t', ext, hKU⟩ := C.kuZero_extends (t := t) hcrit
+      · obtain ⟨t', ext, hKU⟩ := C.kuZero_extends hD (t := t) hcrit
         exact ⟨t', ext, .inl hKU, fun a ha hr => by
           rw [List.mem_singleton.mp ha] at hr; exact absurd hr not_dXor_of_kuStep⟩
   | n + 1, L, cur, t, hlen, hcur, hcrit, hL => by
@@ -687,7 +736,7 @@ theorem sumBlock_spec : ∀ (n : Nat) (L : List Sig.GTerm) {cur : GDetailedTrace
         hkn ((known_iff hcur).mp h)
       split
       · rename_i hz
-        obtain ⟨t', ext, hKU⟩ := C.kuZero_extends (t := t) hcrit
+        obtain ⟨t', ext, hKU⟩ := C.kuZero_extends hD (t := t) hcrit
         exact ⟨t', ext, .inl (hz ▸ hKU), fun a ha hr => by
           rw [List.mem_singleton.mp ha] at hr; exact absurd hr not_dXor_of_kuStep⟩
       rename_i hz
@@ -728,7 +777,7 @@ theorem sumBlock_spec : ∀ (n : Nat) (L : List Sig.GTerm) {cur : GDetailedTrace
         simp at this
         omega
       have hL'sub : ∀ x ∈ L', x ∈ L := fun x hx => hperm.mem_iff.mpr (List.mem_cons_of_mem _ hx)
-      obtain ⟨t₂, e₁, hKv, hdx₁⟩ := sumBlock_spec n L' hlen' hcur hcrit
+      obtain ⟨t₂, e₁, hKv, hdx₁⟩ := sumBlock_spec hD n L' hlen' hcur hcrit
         fun x hx => hL x (hL'sub x hx)
       generalize hv : xsum registry.theory xr zr L' = v at *
       have hvn : registry.theory.normTerm v = v := hv ▸ hT.xsum_normal L'
@@ -777,11 +826,11 @@ theorem sumBlock_spec : ∀ (n : Nat) (L : List Sig.GTerm) {cur : GDetailedTrace
       split
       · -- no common summand: `ku_xor(v, ℓ)`
         rename_i hdisj
-        obtain ⟨t₃, e₂, hKUv⟩ := coerceTo_extends (D := C.tests) C.normal.coerce_mem hcur₁ hKv
+        obtain ⟨t₃, e₂, hKUv⟩ := coerceTo_extends (D := D) C.coerce hcur₁ hKv
           e₁.criterion (fun _ h => h)
-        obtain ⟨t₄, e₃, hKUℓ⟩ := coerceTo_extends (D := C.tests) C.normal.coerce_mem hcur₁
+        obtain ⟨t₄, e₃, hKUℓ⟩ := coerceTo_extends (D := D) C.coerce hcur₁
           (hℓk.mono e₁.le.2) e₂.criterion e₂.le.2
-        obtain ⟨t₅, e₄, hKU⟩ := C.kuXor_extends e₃.criterion hvn hℓn (e₃.le.2 hKUv) hKUℓ
+        obtain ⟨t₅, e₄, hKU⟩ := C.kuXor_extends hD e₃.criterion hvn hℓn (e₃.le.2 hKUv) hKUℓ
           (xorNormal_iff.mpr ⟨hvz, hℓz, disjointSums_iff.mp hdisj⟩)
         refine ⟨t₅, e₁.trans (e₂.trans (e₃.trans e₄)), .inl (hwvl ▸ hKU), ?_⟩
         intro a ha hr
@@ -808,9 +857,9 @@ theorem sumBlock_spec : ∀ (n : Nat) (L : List Sig.GTerm) {cur : GDetailedTrace
               exact hxσ (hxℓ.trans hσℓ.symm)
         obtain ⟨-, -, hl⟩ := hleaf₁
         obtain ⟨hKDℓ, hclℓ⟩ := hl.resolve_right hlen2
-        obtain ⟨t₃, e₂, hKUv⟩ := coerceTo_extends (D := C.tests) C.normal.coerce_mem hcur₁ hKv
+        obtain ⟨t₃, e₂, hKUv⟩ := coerceTo_extends (D := D) C.coerce hcur₁ hKv
           e₁.criterion (fun _ h => h)
-        obtain ⟨t₄, e₃, hKD⟩ := C.dXor_extends e₂.criterion hℓn hvn (e₂.le.2 hKDℓ) hKUv
+        obtain ⟨t₄, e₃, hKD⟩ := C.dXor_extends hD e₂.criterion hℓn hvn (e₂.le.2 hKDℓ) hKUv
           (admitsKey_iff.mpr ⟨⟨x, hxℓ, hxv⟩, σ, hσℓ, hσv⟩)
           (fun a ha hr hc => by
             rcases List.mem_append.mp ha with ha | ha
@@ -828,11 +877,13 @@ theorem sumBlock_spec : ∀ (n : Nat) (L : List Sig.GTerm) {cur : GDetailedTrace
 
 /-! ## The closure -/
 
-/-- **The closure of the known terms under the symbols of xor.** -/
-def closure : TheoryClosure registry C.tests where
+include C in
+/-- **The closure of the known terms under the symbols of xor, locally**: for any tests that
+agree with xor's at its symbols and land off its layer elsewhere. -/
+def localClosure : LocalClosure registry (localTests xr zr) where
   block := closureBlock registry C.constructors
   spec := by
-    intro acc t g args hacc hcrit honce hg hlen hargs hnew
+    intro D hD hl acc t g args hacc hcrit honce hg hlen hargs hnew
     have hT := C.carrier
     rcases C.ok.only g hg with hgx | hgz
     · subst g
@@ -842,8 +893,8 @@ def closure : TheoryClosure registry C.tests where
           simp only [closureBlock, ↓reduceIte]
           obtain ⟨ha, hKa⟩ := hargs a (by simp)
           obtain ⟨hb, hKb⟩ := hargs b (by simp)
-          obtain ⟨ca, la⟩ := C.leaves_spec hacc honce hKa
-          obtain ⟨cb, lb⟩ := C.leaves_spec hacc honce hKb
+          obtain ⟨ca, la⟩ := C.leaves_spec hl hacc honce hcrit hKa
+          obtain ⟨cb, lb⟩ := C.leaves_spec hl hacc honce hcrit hKb
           generalize hL : leaves registry.theory xr zr acc a ++
             leaves registry.theory xr zr acc b = L
           have hLleaf : ∀ ℓ ∈ L, Leaf registry xr zr acc t ℓ := by
@@ -852,7 +903,7 @@ def closure : TheoryClosure registry C.tests where
             rcases List.mem_append.mp hℓ with hℓ | hℓ
             · exact la ℓ hℓ
             · exact lb ℓ hℓ
-          obtain ⟨t', ext, hK, -⟩ := C.sumBlock_spec L.length L (Nat.le_refl _) hacc hcrit hLleaf
+          obtain ⟨t', ext, hK, -⟩ := C.sumBlock_spec hD L.length L (Nat.le_refl _) hacc hcrit hLleaf
           refine ⟨t', ext, ?_⟩
           have : xsum registry.theory xr zr L = registry.theory.normTerm (.func xr [a, b]) :=
             hT.eq_of_count_mod (hT.xsum_normal L) (registry.theory.normTerm_idempotent _)
@@ -867,8 +918,86 @@ def closure : TheoryClosure registry C.tests where
       rw [C.ok.arity_zero] at hlen
       obtain rfl := List.length_eq_zero_iff.mp hlen
       simp only [closureBlock, ↓reduceIte]
-      obtain ⟨t', ext, hK⟩ := C.kuZero_extends (t := t) hcrit
+      obtain ⟨t', ext, hK⟩ := C.kuZero_extends hD (t := t) hcrit
       exact ⟨t', ext, .inl (by rwa [C.carrier.zero_normal])⟩
+
+end Local
+
+namespace DeductionRequirements
+
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {xr zr : Sig.FunSym}
+  (C : DeductionRequirements registry xr zr)
+
+/-- The theory's tests, for the registry's theory symbols. -/
+abbrev tests : TheoryDeduction Sig := deduction xr zr C.normal.inT
+
+theorem ok : SymbolsOk xr zr C.normal.inT := symbolsOk_of C.symbols
+
+include C in
+theorem xor_constructor : Sig.isDestructor xr = false := C.normal.not_destructor C.ok.xor
+include C in
+theorem zero_constructor : Sig.isDestructor zr = false := C.normal.not_destructor C.ok.zero
+
+include C in
+/-- The two symbols are constructors. -/
+theorem constructors : Constructors xr zr := ⟨C.xor_constructor, C.zero_constructor⟩
+
+include C in
+/-- **What xor's closures read**, from a registry over xor. -/
+theorem toLocal : Local registry xr zr where
+  carrier := C.carrier.toCancelCarrier
+  split := C.normal.split
+  payload := C.normal.payload
+  coerce := C.normal.coerce_mem
+  constructors := C.constructors
+  arity_xor := C.ok.arity_xor
+  arity_zero := C.ok.arity_zero
+  kdXor := C.normal.kdTheory_mem C.ok.xor C.xor_constructor (by rw [C.ok.arity_xor]; decide)
+  argwise := C.normal.not_argwise C.ok.xor
+
+/-- `xorSymbols` is the registry's theory symbols. -/
+theorem inT_eq (g : Sig.FunSym) : C.normal.inT g = xorSymbols xr zr g := by
+  cases h : C.normal.inT g with
+  | true => rcases C.ok.only g h with rfl | rfl <;> simp [xorSymbols]
+  | false =>
+      have hx : g ≠ xr := by
+        rintro rfl
+        rw [C.ok.xor] at h
+        cases h
+      have hz : g ≠ zr := by
+        rintro rfl
+        rw [C.ok.zero] at h
+        cases h
+      simp [xorSymbols, hx, hz]
+
+/-- The registry's tests agree with xor's local ones. -/
+theorem agrees : C.tests.AgreesOn (localTests xr zr) where
+  inT g h := by
+    show C.normal.inT g = true
+    rw [C.inT_eq]
+    exact h
+  normalApp _ _ := rfl
+  admits _ _ := rfl
+  single _ _ := Iff.rfl
+
+/-- The registry's tests land off xor's layer elsewhere: the other constructors keep their roots
+off it. -/
+theorem landsOff : C.tests.LandsOff registry.theory (localTests xr zr) := by
+  intro g hgd hgX args _ _ _
+  have hgT : C.normal.inT g = false := by rw [C.inT_eq]; exact hgX
+  have h := (C.normal.roots g hgd hgT args).1
+  have hlay : ∀ t : Sig.GTerm, onLayer C.normal.inT t = onLayer (xorSymbols xr zr) t := by
+    intro t; cases t <;> simp [onLayer, C.inT_eq]
+  change onLayer (xorSymbols xr zr) _ = false
+  rw [← hlay]
+  exact h
+
+/-- **The closure of the known terms under the symbols of xor.** -/
+def closure : TheoryClosure registry C.tests where
+  block := closureBlock registry C.constructors
+  spec {_ _ g _} hacc hnd hdo hg hlen hargs hnot :=
+    (Local.localClosure C.toLocal).spec C.agrees C.landsOff hacc hnd hdo
+      (show xorSymbols xr zr g = true by rw [← C.inT_eq]; exact hg) hlen hargs hnot
 
 end DeductionRequirements
 

@@ -72,10 +72,18 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-! ## What the tests say -/
 
-namespace DeductionRequirements
+/-- **What xor's tests on patterns read**: xor's local facts, and the model's theory symbols
+`inJ`, among them xor's, off whose layer the other constructors keep their roots. -/
+structure PatternLocal (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (xr zr : Sig.FunSym) (inJ : Sig.FunSym → Bool) : Prop extends Local registry xr zr where
+  roots : registry.theory.OffLayerRoots inJ
+  xor_in : inJ xr = true
+  zero_in : inJ zr = true
+
+namespace PatternLocal
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {xr zr : Sig.FunSym}
-  (C : DeductionRequirements registry xr zr) {tv : Sig.TermValuation}
+  {inJ : Sig.FunSym → Bool} (C : PatternLocal registry xr zr inJ) {tv : Sig.TermValuation}
   {sorted : Sig.GTermPattern → Bool}
   (hsorted : ∀ q, sorted q = true → (registry.theory.normTerm (q.eval tv)).IsFresh ∨
     (registry.theory.normTerm (q.eval tv)).IsConst)
@@ -83,7 +91,7 @@ include C hsorted
 
 /-- What a shape says of the normal form of an instance. -/
 theorem atomShape_sound (p : Sig.GTermPattern) :
-    (atomShape C.normal.inT registry.theory sorted p).Holds C.normal.inT
+    (atomShape inJ registry.theory sorted p).Holds inJ
       (registry.theory.normTerm (p.eval tv)) := by
   cases p with
   | func f args =>
@@ -106,12 +114,12 @@ theorem atomShape_sound (p : Sig.GTermPattern) :
 /-- **The normal form of an instance of a pattern of a known shape is an atom**: off the theory's
 layer, its own only summand. -/
 theorem xflat_of_known {p : Sig.GTermPattern}
-    (h : (atomShape C.normal.inT registry.theory sorted p).known = true) :
+    (h : (atomShape inJ registry.theory sorted p).known = true) :
     xflat xr zr (registry.theory.normTerm (p.eval tv)) =
       [registry.theory.normTerm (p.eval tv)] := by
-  refine C.ok.xflat_offLayer ?_
+  refine xflat_of_offLayer C.xor_in C.zero_in ?_
   have hs := C.atomShape_sound hsorted p
-  generalize atomShape C.normal.inT registry.theory sorted p = s at h hs
+  generalize atomShape inJ registry.theory sorted p = s at h hs
   cases s with
   | head f =>
       obtain ⟨⟨bs, hb⟩, hf⟩ := hs
@@ -127,13 +135,13 @@ theorem xflat_of_known {p : Sig.GTermPattern}
 
 /-- **The instances of patterns of apart shapes differ.** -/
 theorem ne_of_apart {p q : Sig.GTermPattern}
-    (h : (atomShape C.normal.inT registry.theory sorted p).apart
-      (atomShape C.normal.inT registry.theory sorted q) = true) :
+    (h : (atomShape inJ registry.theory sorted p).apart
+      (atomShape inJ registry.theory sorted q) = true) :
     registry.theory.normTerm (p.eval tv) ≠ registry.theory.normTerm (q.eval tv) := by
   have hp := C.atomShape_sound hsorted p
   have hq := C.atomShape_sound hsorted q
-  generalize atomShape C.normal.inT registry.theory sorted p = s₁ at h hp
-  generalize atomShape C.normal.inT registry.theory sorted q = s₂ at h hq
+  generalize atomShape inJ registry.theory sorted p = s₁ at h hp
+  generalize atomShape inJ registry.theory sorted q = s₂ at h hq
   generalize registry.theory.normTerm (p.eval tv) = u at hp ⊢
   generalize registry.theory.normTerm (q.eval tv) = w at hq ⊢
   intro heq
@@ -180,11 +188,11 @@ theorem count_psummands : ∀ (p : Sig.GTermPattern) (u : Sig.GTerm),
 
 /-- The normal form of an instance of a pattern `atMostOne` accepts has at most one summand. -/
 theorem atMostOne_sound {p : Sig.GTermPattern}
-    (h : atMostOne zr C.normal.inT registry.theory sorted p = true) :
+    (h : atMostOne zr inJ registry.theory sorted p = true) :
     (xflat xr zr (registry.theory.normTerm (p.eval tv))).length ≤ 1 := by
   simp only [atMostOne, Bool.or_eq_true, decide_eq_true_eq] at h
   rcases h with h | rfl
-  · rw [C.ok.xflat_offLayer (offLayerPattern_sound C.normal hsorted h)]
+  · rw [xflat_of_offLayer C.xor_in C.zero_in (offLayerPattern_sound_of C.roots hsorted h)]
     exact Nat.le_refl _
   · rw [GTermPattern.eval_func]
     simp only [List.map_nil]
@@ -193,7 +201,7 @@ theorem atMostOne_sound {p : Sig.GTermPattern}
 
 /-- An instance of a pattern `unadmitted` accepts is not admitted. -/
 theorem unadmitted_sound {g : Sig.FunSym} {i : Nat} {p : Sig.GTermPattern}
-    (h : unadmitted xr zr C.normal.inT registry.theory g i sorted p = true)
+    (h : unadmitted xr zr inJ registry.theory g i sorted p = true)
     (keys : List Sig.GTerm) :
     admits xr zr g i (registry.theory.normTerm (p.eval tv)) keys = false := by
   simp only [unadmitted, Bool.and_eq_true] at h
@@ -207,7 +215,7 @@ theorem unadmitted_sound {g : Sig.FunSym} {i : Nat} {p : Sig.GTermPattern}
 /-- **An atom that is a summand of a sum, whose other summands are apart from it, is a summand of
 its normal form.** -/
 theorem summandOf_sound {a b : Sig.GTermPattern}
-    (h : summandOf xr zr C.normal.inT registry.theory sorted a b = true) :
+    (h : summandOf xr zr inJ registry.theory sorted a b = true) :
     registry.theory.normTerm (a.eval tv) ∈
         xflat xr zr (registry.theory.normTerm (a.eval tv)) ∧
       registry.theory.normTerm (a.eval tv) ∈
@@ -223,9 +231,9 @@ theorem summandOf_sound {a b : Sig.GTermPattern}
     refine xcountL_eq_zero fun x hx hux => ?_
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hx
     have hap := hall q hq
-    have hkq : (atomShape C.normal.inT registry.theory sorted q).known = true := by
+    have hkq : (atomShape inJ registry.theory sorted q).known = true := by
       revert hap
-      cases atomShape C.normal.inT registry.theory sorted q <;> simp [AtomShape.apart,
+      cases atomShape inJ registry.theory sorted q <;> simp [AtomShape.apart,
         AtomShape.known]
     rw [C.xflat_of_known hsorted hkq, List.mem_singleton] at hux
     exact C.ne_of_apart hsorted hap (hux.symm.trans hu.symm)
@@ -238,7 +246,7 @@ theorem summandOf_sound {a b : Sig.GTermPattern}
 
 /-- The instances of patterns `cancels` accepts are the arguments of no normal application. -/
 theorem cancels_sound {g : Sig.FunSym} {ps : List Sig.GTermPattern}
-    (h : cancels xr zr C.normal.inT registry.theory g sorted ps = true) :
+    (h : cancels xr zr inJ registry.theory g sorted ps = true) :
     normalApp xr zr g (ps.map fun p => registry.theory.normTerm (p.eval tv)) = false := by
   unfold cancels at h
   split at h
@@ -267,7 +275,7 @@ theorem cancels_sound {g : Sig.FunSym} {ps : List Sig.GTermPattern}
 
 /-- No instance of a pattern `cancelsTo` accepts is the normal form of a normal application. -/
 theorem cancelsTo_sound {g : Sig.FunSym} {p : Sig.GTermPattern}
-    (h : cancelsTo xr zr C.normal.inT registry.theory g sorted p = true) (args : List Sig.GTerm)
+    (h : cancelsTo xr zr inJ registry.theory g sorted p = true) (args : List Sig.GTerm)
     (hlen : args.length = Sig.funArity g) (hargs : ∀ a ∈ args, registry.theory.normTerm a = a)
     (hn : normalApp xr zr g args = true) :
     registry.theory.normTerm (.func g args) ≠ registry.theory.normTerm (p.eval tv) := by
@@ -287,17 +295,17 @@ theorem cancelsTo_sound {g : Sig.FunSym} {p : Sig.GTermPattern}
         omega
   · rw [C.ok.arity_zero] at hlen
     obtain rfl := List.length_eq_zero_iff.mp hlen
-    have hoff := offLayerPattern_sound C.normal hsorted h
+    have hoff := offLayerPattern_sound_of C.roots hsorted h
     rw [← heq, C.carrier.zero_normal] at hoff
-    simp [onLayer, C.ok.zero] at hoff
+    simp [onLayer, C.zero_in] at hoff
 
 omit hsorted in
 /-- **The tests of normal deduction under xor on the patterns of a context.** -/
-def patterns : NormalDeduction.PatternTests registry C.tests where
+def patterns : NormalDeduction.PatternTests registry (localTests xr zr) where
   never := neverAdmits xr
-  unadmitted := unadmitted xr zr C.normal.inT registry.theory
-  cancels := cancels xr zr C.normal.inT registry.theory
-  cancelsTo := cancelsTo xr zr C.normal.inT registry.theory
+  unadmitted := unadmitted xr zr inJ registry.theory
+  cancels := cancels xr zr inJ registry.theory
+  cancelsTo := cancelsTo xr zr inJ registry.theory
   never_sound {g i} h t keys := by
     simp only [neverAdmits, Bool.not_eq_true', Bool.and_eq_false_iff, decide_eq_false_iff_not,
       beq_eq_false_iff_ne] at h
@@ -305,6 +313,24 @@ def patterns : NormalDeduction.PatternTests registry C.tests where
   unadmitted_sound hs h keys := C.unadmitted_sound hs h keys
   cancels_sound hs h := C.cancels_sound hs h
   cancelsTo_sound hs h := C.cancelsTo_sound hs h
+
+end PatternLocal
+
+namespace DeductionRequirements
+
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {xr zr : Sig.FunSym}
+  (C : DeductionRequirements registry xr zr)
+
+include C in
+/-- What xor's tests on patterns read, for a registry over xor. -/
+theorem toPatternLocal : PatternLocal registry xr zr C.normal.inT :=
+  { C.toLocal with roots := C.normal.roots, xor_in := C.ok.xor, zero_in := C.ok.zero }
+
+/-- **The tests of normal deduction under xor on the patterns of a context.** -/
+def patterns : NormalDeduction.PatternTests registry C.tests :=
+  let P := (PatternLocal.patterns (C := C.toPatternLocal))
+  ⟨P.never, P.unadmitted, P.cancels, P.cancelsTo, P.never_sound, P.unadmitted_sound,
+    P.cancels_sound, P.cancelsTo_sound⟩
 
 end DeductionRequirements
 

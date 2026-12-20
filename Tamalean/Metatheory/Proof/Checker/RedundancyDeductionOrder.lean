@@ -922,7 +922,7 @@ structure OrderClosure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
       GFact.KU (registry.theory.normTerm (st.valuation ⟨k⟩)) ∈ t.persistent) →
     (GFact.KU (registry.theory.normTerm (st.valuation ⟨i⟩)) ∈ t.persistent ∧
         GFact.KD (registry.theory.normTerm (st.valuation ⟨i⟩)) ∉ t.persistent) ∨
-      (singles = true ∧ Known t (registry.theory.normTerm (st.valuation ⟨i⟩))) ∨
+      (singles = true ∧ g ∈ D.single ∧ Known t (registry.theory.normTerm (st.valuation ⟨i⟩))) ∨
       (fresh = true ∧ forbidden st = true ∧
         GFact.KD (registry.theory.normTerm (st.valuation ⟨i⟩)) ∈ t.persistent) →
     ¬ Known t (registry.theory.normTerm (.func g (constructionArgs st.valuation g))) →
@@ -1302,20 +1302,21 @@ theorem answer_spec {fresh : Bool} (hF : fresh = true → FreshFacts registry hr
         -- it only as `KU`: such a deconstruction of the run is one of the trace, before the step
         have hpremise : (GFact.KU (registry.theory.normTerm (st.valuation ⟨i⟩)) ∈ t.persistent ∧
             GFact.KD (registry.theory.normTerm (st.valuation ⟨i⟩)) ∉ t.persistent) ∨
-            (cl.singles = true ∧ Known t (registry.theory.normTerm (st.valuation ⟨i⟩))) ∨
+            (cl.singles = true ∧ g ∈ hr.deduction.single ∧
+              Known t (registry.theory.normTerm (st.valuation ⟨i⟩))) ∨
             (fresh = true ∧ cl.forbidden st = true ∧
               GFact.KD (registry.theory.normTerm (st.valuation ⟨i⟩)) ∈ t.persistent) := by
           by_cases hKD : GFact.KD (registry.theory.normTerm (st.valuation ⟨i⟩)) ∈ t.persistent
           · by_cases hfb : (fresh && cl.forbidden st) = true
             · rw [Bool.and_eq_true] at hfb
               exact .inr (.inr ⟨hfb.1, hfb.2, hKD⟩)
-            refine .inr (.inl ⟨?_, .inr hKD⟩)
             have hby : kdBySingle hr.deduction.single g i acc
                 (registry.theory.normTerm (st.valuation ⟨i⟩)) = true := by
               have := (kd_mem_iff hacc).mp hKD
               simp only [Bool.not_eq_true] at hfb
               simpa [this, hfb] using hkdc
             obtain ⟨rfl, hgs, a, ha', hra, hKDa⟩ := kdBySingle_iff.mp hby
+            refine .inr (.inl ⟨?_, hgs, .inr hKD⟩)
             rcases hfrom a ha' ⟨g, hgs, hra⟩ with hapre | hs
             · rw [← hth] at hKDa
               exact absurd hKDa (hpreSingle a hapre st (List.mem_singleton_self _) g hgs hra hrule)

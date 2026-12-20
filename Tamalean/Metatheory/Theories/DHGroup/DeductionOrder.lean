@@ -358,7 +358,7 @@ def orderClosure (heads : List (TransparentHead registry)) :
           GFact.KD (registry.theory.normTerm (st.valuation ⟨i⟩)) ∉ t.persistent) ∨
         (fresh = true ∧ forbiddenExp S C.tests.inT st = true ∧
           GFact.KD (registry.theory.normTerm (st.valuation ⟨i⟩)) ∈ t.persistent) := by
-      rcases hprem with h | ⟨h, -⟩ | h
+      rcases hprem with h | ⟨h, -, -⟩ | h
       · exact .inl h
       · cases h
       · exact .inr h

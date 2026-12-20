@@ -61,6 +61,10 @@ with a key that `admitsKey`. -/
 
 end Tests
 
+/-- The two symbols of xor. -/
+@[noinline] def xorSymbols (xr zr : Sig.FunSym) (g : Sig.FunSym) : Bool :=
+  decide (g = xr) || decide (g = zr)
+
 /-- **The tests of normal deduction under xor**, for the theory symbols `inT`. -/
 def deduction (xr zr : Sig.FunSym) (inT : Sig.FunSym → Bool) : TheoryDeduction Sig where
   inT := inT
