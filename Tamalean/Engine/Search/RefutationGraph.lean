@@ -329,13 +329,14 @@ string) is `«…»`-quoted, exactly as `Name.mkSimple` round-trips it. -/
 
 /-- Candidate occurrences of facts for `chase <head>`, in context order — mirrors `ctxFacts`
 + `pickMatch`, which select by the registry's own name, exactly: the premises of the context's
-nodes, in the state at their slots, as the search and the step tactics read them. -/
+nodes, in the state at their slots, with their positions, as the search and the step tactics read
+them; a copy of a node adds none. -/
 @[expose] def occurrenceCandidates (ctx : Ctx Sig) (head : String) :
-    List (GFactPattern Sig × TimeMetaId) :=
-  ctx.flatMap fun
-    | .node s n => n.premises.filterMap fun F =>
-        if headOfStr (toString F) == head then some (F, s) else none
-    | _ => []
+    List (GFactPattern Sig × TimeMetaId × Nat) :=
+  (ctx.flatMap fun
+    | .node s n => n.premises.zipIdx.filterMap fun (F, l) =>
+        if headOfStr (toString F) == head then some (F, s, l) else none
+    | _ => []).eraseDups
 
 /-- The slot of the first occurrence of the fact `F` in a state, in context order: the occurrence
 `chase F` takes without an index. -/
@@ -345,13 +346,14 @@ nodes, in the state at their slots, as the search and the step tactics read them
     | _ => []).head?
 
 /-- The observations whose action has the head `head`, with their slots, in the order the
-`origin` tactic numbers them. -/
+`origin` tactic numbers them, each once: solving an action adds its step's actions, the solved
+one among them, so the context can record an observation twice. -/
 @[expose] def observationCandidates (ctx : Ctx Sig) (head : String) :
     List (GActionPattern Sig × TimeMetaId) :=
-  ctx.expand.filterMap fun
+  (ctx.expand.filterMap fun
     | .formula (.atom true (.action A s)) =>
         if headOfStr (toString A) == head then some (A, s) else none
-    | _ => none
+    | _ => none).eraseDups
 
 /-- **What names the goal of the action `A` at `s` among the observations `cands` of its head**,
 as the named tactic reads it: nothing where it is the only one; else its time point, `#s`, and
@@ -368,10 +370,10 @@ where several are at `s`, its 1-based place among them. -/
 /-- **What names the premise `l` of the step at `t` among the occurrences `cands` of its head**:
 nothing where it is the only one; else the step's time point, `#t`, and where the step has several,
 the premise's position, Tamarin's `▶l`. -/
-@[expose] def premiseSuffix (cands : List (GFactPattern Sig × TimeMetaId)) (t : TimeMetaId)
+@[expose] def premiseSuffix (cands : List (GFactPattern Sig × TimeMetaId × Nat)) (t : TimeMetaId)
     (l : Nat) : String :=
   if cands.length ≤ 1 then "" else
-  if (cands.filter (·.2 == t)).length ≤ 1 then s!" #{t.val}" else s!" #{t.val} {l}"
+  if (cands.filter (·.2.1 == t)).length ≤ 1 then s!" #{t.val}" else s!" #{t.val} {l}"
 
 /-- What a step with the successor cases `cs` does to the goal. -/
 def branchSuffix {α : Type} (cs : List α) : String :=
