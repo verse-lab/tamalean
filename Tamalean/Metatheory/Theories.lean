@@ -22,6 +22,7 @@ public import Tamalean.Metatheory.Theories.PerSymbol.Union
 public import Tamalean.Metatheory.Theories.Xor.Table
 public import Tamalean.Metatheory.Theories.PerSymbol.MergedEntry
 public import Tamalean.Metatheory.Theories.ExtractingOver
+public import Tamalean.Metatheory.Theories.PerSymbol.ExtractingGroup
 public import Tamalean.Metatheory.Theories.Xor
 public import Tamalean.Metatheory.Proof.Checker.RedundancyUnion
 public import Tamalean.Metatheory.Proof.Sources.SourceCasesSound

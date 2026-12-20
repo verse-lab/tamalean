@@ -91,12 +91,14 @@ def groupOkB (P : PerSymbol TSig) (f : TSig.FunSym) : SymbolNorm TSig → Bool
       | _ => false
   | _ => false
 
-/-- Rules at the root whose right sides are constants of the table. -/
+/-- Rules at the root each of whose right sides is a constant of the table or, as in `projectsB`, a
+variable of an argument of its left side, which it extracts: decryption's two rules mix them. -/
 def rootConstOkB (P : PerSymbol TSig) : SymbolNorm TSig → Bool
   | .root (.rules rs) => rs.all fun e =>
-      match e.2 with
-      | .func c [] => !P.isOpaque c && decide (TSig.funArity c = 0)
-      | _ => false
+      match e.2, e.1 with
+      | .func c [], _ => !P.isOpaque c && decide (TSig.funArity c = 0)
+      | .metaVar y, .func _ ps => ps.any fun p => p.metas.contains y
+      | _, _ => false
   | _ => false
 
 theorem mergeKeeps_of_check {u : TSig.FunSym} :
@@ -124,8 +126,8 @@ theorem mergeKeeps_of_check {u : TSig.FunSym} :
 to an argument (`entryOkB`), a cancelling entry, whose merge combines nothing, a group and its
 inverse, whose normal forms are built from atoms of the arguments and, with a linear merge, from
 the merge's target at a key and a value of the group it is linear over, a rule that yields an
-argument's subterm (`projectsB`), and rules at the root whose right sides are constants of the
-table. -/
+argument's subterm (`projectsB`), and rules at the root each of which yields a constant of the
+table or an argument's subterm (`rootConstOkB`). -/
 def keepsB (P : PerSymbol TSig) : Bool :=
   P.entries.all fun e =>
     entryOkB P e.1 e.2 || cancelOkB e.1 e.2 || groupOkB P e.1 e.2 || projectsB e.1 e.2 ||
@@ -139,15 +141,26 @@ theorem keeps_of_check {E rules : Equations TSig} (h : Laws P E rules) (hc : kee
   swap
   · match k, e with
     | .root (.rules rs), e =>
-        intro Q hQ args t _ ht
-        obtain ⟨r, hr, b, -, rfl⟩ := rewriteBy_some ht
-        have hr' := List.all_eq_true.mp e r hr
-        split at hr'
-        · next c hc =>
+        intro Q hQ args t hargs ht
+        obtain ⟨⟨l, rr⟩, hr, b, hb, rfl⟩ := rewriteBy_some ht
+        have hr' := List.all_eq_true.mp e (l, rr) hr
+        simp only at hr' hb ⊢
+        match rr, l, hr', hb with
+        | .func c [], _, hr', _ =>
             simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq] at hr'
-            rw [hc]
             exact hQ.app c hr'.1 [] (by simp [hr'.2]) (by simp)
-        · cases hr'
+        | .metaVar y, .func f' ps, hr', hb =>
+            obtain ⟨p, hp, hpy⟩ := List.any_eq_true.mp hr'
+            have hev := (matchPat_sound _ _ [] b hb).2.2
+            simp only [GTermPattern.eval_func, GTerm.func.injEq] at hev
+            exact hQ.sub (eval_subterm_of_mem_metas _ (by simpa using hpy))
+              (hargs _ (hev.2 ▸ List.mem_map.mpr ⟨p, hp, rfl⟩))
+        | .metaVar _, .metaVar _, hr', _ => cases hr'
+        | .metaVar _, .fresh _, hr', _ => cases hr'
+        | .metaVar _, .const _, hr', _ => cases hr'
+        | .func _ (_ :: _), _, hr', _ => cases hr'
+        | .fresh _, _, hr', _ => cases hr'
+        | .const _, _, hr', _ => cases hr'
   rcases Bool.or_eq_true_iff.mp e with e | e
   swap
   · exact symbolKeeps_of_projectsB e

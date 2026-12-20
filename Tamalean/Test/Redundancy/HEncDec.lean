@@ -1,0 +1,212 @@
+module
+
+public import Tamalean
+public import Tamalean.Test.Theories.HEncGroup
+meta import Tamalean
+meta import Tamalean.Test.Theories.HEncGroup
+
+/-!
+# Criteria from a table with decryption over groups
+
+A model over additively homomorphic encryption over groups with decryption
+(`Test/Theories/HEncGroup.lean`), which the frontend declares without criteria.  Its slices:
+
+* the plaintexts' group (`padd`) and the public key (`hpk`), and the ciphertexts' merged group
+  (`hadd`, `hneg`, `hzero` and `henc`), united;
+* decryption over them (`Slice.over`): the rule `hdec` extracts a plaintext, and what it extracts
+  from a ciphertext the attacker built by adding two others is the plaintexts' sum of what it
+  extracts from those, made by the plaintexts' closure (`PerSymbol.overLaws_of_entries`).
+
+The model gets the built-in criteria from them, each slice with its order closure.  The kernel
+checks that decryption is admitted on a ciphertext and on a sum of two ciphertexts under one key,
+which normalizes to one, and on the ciphertexts' unit, and not on a fresh name; and that the
+merged group keeps its restriction next to decryption.
+-/
+
+@[expose] public section
+
+open Tamalean.Spec
+
+namespace Tamalean.Test.Redundancy.HEncDec
+
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.KnowledgeInvariant
+  Tamalean.Metatheory.Theories Tamalean.Metatheory.Theories.PerSymbol
+open Tamalean.Engine.Theories.Group (groupSymbols mergedSymbols deductionM)
+open Tamalean.Test.Theories.HEncGroup (normalized laws perSymbol decRules)
+
+theorem lookup_hpk {TSig : GTermSignature} (S : Tamalean.Test.Theories.HEncGroup.Symbols TSig) :
+    (perSymbol S).lookup S.hpk = some .kept :=
+  lookup_of_mem (by simp [perSymbol])
+
+#guard_msgs (drop info) in
+tamarin_theory_file "../Spthy/spthy/henc_dec.spthy" with_theories [normalized]
+
+namespace HEncDecTable
+
+/-- The pair, with its two projections. -/
+def pairingHead : TransparentHead registry :=
+  ⟨.pair, [AttackerRules.kdApply protocolSig ⟨fstAxiom, rfl⟩,
+    AttackerRules.kdApply protocolSig ⟨sndAxiom, rfl⟩],
+    AttackerRules.kuApply protocolSig .pair (by decide),
+    TransparentHead.okB_of_split registry_split (by decide +kernel)⟩
+
+/-- **The plaintexts' group's facts.** -/
+theorem plainFacts : Group.PlainLocal registry .padd .pneg .pzero :=
+  .ofCheck (groupCarrier_withDestructors (laws theorySymbols) destructors _ _ rfl rfl rfl)
+    (by decide +kernel) ⟨_, _, _, registry_split⟩ rfl rfl rfl
+
+/-- The carrier's merged group at the ciphertexts. -/
+theorem merged : Group.MergedCarrier registry.theory .hadd .hneg .hzero .henc 2 0 .padd .pneg
+    .pzero :=
+  mergedCarrier_withDestructors (laws theorySymbols) destructors _ _ rfl rfl rfl rfl rfl rfl
+    (by decide)
+
+/-- **The ciphertexts' merged group's facts.** -/
+theorem cipherFacts : Group.MergedLocal registry .hadd .hneg .hzero .henc 2 0 .padd .pneg .pzero :=
+  .ofCheck merged (by decide +kernel) ⟨_, _, _, registry_split⟩ rfl rfl rfl rfl
+    (fun h => by cases h) (fun h => by cases h) (fun h => by cases h)
+
+/-- The public key is kept. -/
+theorem hpk_offLayer : registry.theory.OffLayerArgument (symbolIs (Sig := protocolSig) .hpk) := by
+  intro g hg args hargs hoff
+  simp only [symbolIs, decide_eq_true_eq] at hg
+  subst hg
+  have h1 : registry.theory.normTerm (.func .hpk args) = (perSymbol theorySymbols).top .hpk args :=
+    normTerm_layer (laws theorySymbols) destructors _ _ (isOpaque_of_lookup (lookup_hpk _)) hargs
+  have h2 : (perSymbol theorySymbols).top .hpk args = .func .hpk args :=
+    top_kept (lookup_hpk theorySymbols) args
+  rw [h1, h2] at hoff
+  simp [onLayer, symbolIs] at hoff
+
+theorem hpkOk : NormalConstruction.okB registry (symbolIs (Sig := protocolSig) .hpk) = true := by
+  decide +kernel
+
+def plainSlice : Slice registry [pairingHead] := Group.slice plainFacts [pairingHead]
+def hpkSlice : Slice registry [pairingHead] :=
+  NonCancelling.slice (symbolIs (Sig := protocolSig) .hpk) hpkOk ⟨_, _, _, registry_split⟩
+    hpk_offLayer [pairingHead]
+def cipherSlice : Slice registry [pairingHead] := cipherFacts.slice [pairingHead]
+
+theorem disjoint₁ : ∀ g, plainSlice.tests.inT g = true → hpkSlice.tests.inT g = false := by
+  intro g; cases g <;> decide
+def lowSlice : Slice registry [pairingHead] := plainSlice.union hpkSlice disjoint₁
+theorem disjoint₂ : ∀ g, lowSlice.tests.inT g = true → cipherSlice.tests.inT g = false := by
+  intro g; cases g <;> decide
+
+/-- **The slices below decryption**, united. -/
+def base : Slice registry [pairingHead] := lowSlice.union cipherSlice disjoint₂
+
+/-- Their closure on any run. -/
+def baseRun : RunClosure registry base.tests [pairingHead] :=
+  ((plainFacts.runClosure [pairingHead]).union
+      (NonCancelling.runClosure (symbolIs (Sig := protocolSig) .hpk)
+        (NormalConstruction.okB_parts hpkOk).1 ⟨_, _, _, registry_split⟩
+        (fun _ h => NormalConstruction.okB_not_destructor hpkOk h) hpk_offLayer [pairingHead]) disjoint₁
+      (fun g h => (plainSlice.single g h).1) (fun g h => (hpkSlice.single g h).1)
+      plainSlice.onLayer hpkSlice.onLayer).union
+    (cipherFacts.runClosure [pairingHead]) disjoint₂ (fun g h => (lowSlice.single g h).1)
+    (fun g h => (cipherSlice.single g h).1) lowSlice.onLayer cipherSlice.onLayer
+
+/-- Their order closure. -/
+def baseOrder : LocalOrderClosure registry base.tests [pairingHead] :=
+  (((plainFacts.loc.localOrderClosure [pairingHead]).union
+      (NonCancelling.localOrderClosure registry.theory (symbolIs (Sig := protocolSig) .hpk)
+        [pairingHead]) disjoint₁
+      (fun g h => (plainSlice.single g h).1) (fun g h => (hpkSlice.single g h).1)
+      plainSlice.onLayer hpkSlice.onLayer).union
+    (cipherFacts.loc.localOrderClosure [pairingHead]) disjoint₂
+    (fun g h => (lowSlice.single g h).1) (fun g h => (cipherSlice.single g h).1)
+    lowSlice.onLayer cipherSlice.onLayer)
+
+/-- **Decryption's laws over the slices below**, from the table's entries. -/
+def decLaws : Extracting.OverLaws registry.theory base.tests .hdec :=
+  overLaws_of_entries (laws theorySymbols) destructors _ _ merged rfl (by decide) rfl rfl rfl
+    (by decide) (fun h => by cases h) (fun h => by cases h) (fun h => by cases h)
+    (fun h => by cases h) (fun h => by cases h) (fun h => by cases h) rfl rfl rfl rfl rfl rfl rfl
+    rfl rfl rfl rfl lowSlice.onLayer (by intro g; cases g <;> decide) rfl rfl rfl rfl rfl
+
+/-- **The slices of the model**: decryption over the slices below. -/
+def slices : Slice registry [pairingHead] :=
+  base.over baseRun baseOrder decLaws rfl (by decide +kernel) ⟨_, _, _, registry_split⟩
+    (GTheory.offLayerRoots_of_argwise _ _ (by decide +kernel))
+
+theorem facts : Slice.Facts registry slices.tests.inT where
+  split := ⟨_, _, _, registry_split⟩
+  ok := by decide +kernel
+  layer := by
+    have he : slices.tests.inT =
+        fun f => !(NormalizedEquationalTheory.rtheory theorySymbols).isOpaque f := by
+      funext f; cases f <;> rfl
+    rw [he]
+    exact RTheory.withDestructors_layerAtomsLaw _ destructors _ _
+      (NormalizedEquationalTheory.layerAtomsClosed theorySymbols)
+  roots := GTheory.offLayerRoots_of_argwise _ _ (by decide +kernel)
+  readers := by decide +kernel
+  commutative := ⟨by decide +kernel⟩
+
+theorem consT : ∀ g, (perSymbol theorySymbols).isOpaque g = false →
+    protocolSig.isDestructor g = false := by
+  intro g hg
+  have := List.all_eq_true.mp (show protocolSig.funSymbols.all
+      (fun f => (perSymbol theorySymbols).isOpaque f || !protocolSig.isDestructor f) = true
+    by decide +kernel) g (GTermSignature.funSymbols_complete _ g)
+  simpa [hg] using this
+
+/-- The carrier's construction laws: every entry keeps every closed property. -/
+theorem constructionLaws : registry.theory.ConstructionLaws :=
+  constructionLaws_withDestructors_of_keeps (laws theorySymbols) destructors _ _
+    (keeps_of_check (laws theorySymbols) (by decide +kernel)) consT (by decide)
+
+/-- The model's order closure. -/
+def order : LocalOrderClosure registry slices.tests [pairingHead] :=
+  Extracting.overOrderClosure base baseRun decLaws rfl (by decide +kernel)
+    ⟨_, _, _, registry_split⟩ baseOrder
+
+instance : HasRedundancyCriteria registry where
+  criteria := slices.criteria facts order (by decide +kernel)
+    (.ofCheck (by decide +kernel) constructionLaws)
+
+instance : Refutation.Checker.ReductionEvidence
+    (HasRedundancyCriteria.criteria (registry := registry)) :=
+  slices.evidence facts order (by decide +kernel) (.ofCheck (by decide +kernel) constructionLaws)
+    (.ofSplit registry_split)
+
+instance : Refutation.Checker.ReductionEvidenceSound
+    (HasRedundancyCriteria.criteria (registry := registry)) :=
+  slices.evidence_sound facts order (by decide +kernel)
+    (.ofCheck (by decide +kernel) constructionLaws) (.ofSplit registry_split)
+
+/-! ## The tests on steps -/
+
+/-- `henc(m, hpk(~k))`. -/
+def ct (m : protocolSig.GTerm) : protocolSig.GTerm := .func .henc [m, .func .hpk [.fresh 2]]
+
+/-- Decryption at the received term `c` with the key `~k`. -/
+def dhdec (c : protocolSig.GTerm) : GStep protocolSig :=
+  ⟨AttackerRules.kdTheory protocolSig .hdec 0 (by decide +kernel),
+    fun x => [registry.theory.normTerm c, .fresh 2].getD x.val (.const "undef"), registry.theory⟩
+
+def dCt : GStep protocolSig := dhdec (ct (.fresh 0))
+def dSum : GStep protocolSig := dhdec (.func .hadd [ct (.fresh 0), ct (.fresh 1)])
+def dUnit : GStep protocolSig := dhdec (.func .hzero [])
+def dFresh : GStep protocolSig := dhdec (.fresh 0)
+
+/-- **Decryption is admitted** on a ciphertext, on a sum of two ciphertexts under one key, and on
+the ciphertexts' unit. -/
+example : normalDeduction slices.tests [dCt] ∧ normalDeduction slices.tests [dSum] ∧
+    normalDeduction slices.tests [dUnit] := by
+  refine ⟨?_, ?_, ?_⟩ <;>
+  · refine normalDeduction_singleton.mpr ⟨fun g _ hr => ?_, fun g i hg hi hr => ?_⟩
+    · exact absurd hr kdTheoryRule_ne_kuApplyRule
+    · obtain ⟨rfl, rfl⟩ := kdTheoryRule_inj hi hr.symm
+      decide +kernel
+
+/-- **Not on a fresh name.** -/
+example : ¬ normalDeduction slices.tests [dFresh] := by
+  intro h
+  have := (h.1 dFresh (by simp)).2 .hdec 0 (by decide) (by decide +kernel) rfl
+  exact absurd this (by decide +kernel)
+
+end HEncDecTable
+
+end Tamalean.Test.Redundancy.HEncDec
