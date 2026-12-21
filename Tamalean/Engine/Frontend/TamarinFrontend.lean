@@ -2141,17 +2141,18 @@ def subPath (n i : Nat) : String :=
 /-- **The built-in criteria over a supplied theory whose normalizer is a table's**
 (`PerSymbolTheory`), from its theories' slices (`Slice.union`): each theory of the table
 (`symbolGroups`) gets the slice of the check it passes (`partKind`), the non-cancelling ones one
-slice together, with its layer-atom law from the part's (`TableCarrier.partLayer`).  Those that
-pass none get the exempt slice together, and the model the criteria up to the commutative
-criterion, with an info that names them and says why; so does a table that is one theory whose
-entries are no primitives of it, with the table's law (`PerSymbolTheory.tableLayer`), unless its
-rule at one symbol extracts over a group whose atoms merge (`overKind`): then it gets that rule over
-the slices below it (`overCmds`), with the table's law; with such a group and no rule over it
-(`mergedKind`), it gets those slices alone (`mergedCmds`).  In a union of `united` theories, one
-whose table has a theory that passes no check is one theory, which gets the same on its own, with
-its own law (`PerSymbolTheory.subLayer`).  `none` where the theory has no instance or a declaration
-fails, with nothing declared; `some false` where any other theory of several has entries that are
-no primitives of it, with an info that says why. -/
+slice together, with its layer-atom law from the part's (`TableCarrier.partLayer`).  A table that
+is one theory and passes none, or in a union of `united` theories one whose table has a theory
+that passes none, is one theory with the table's law (`PerSymbolTheory.tableLayer`) or its own
+(`PerSymbolTheory.subLayer`) where it has a group whose atoms merge and no rule over it
+(`mergedKind`), and gets those slices alone (`mergedCmds`), or a rule at one symbol that extracts
+over such a group (`overKind`), and gets that rule over the slices below it (`overCmds`).  Else
+the theories that pass none get the exempt slice together, and the model the criteria up to the
+commutative criterion, with an info that names them and says why; so does, as one theory with that
+law, such a table or united theory with a theory whose entries are no primitives of it.  `none`
+where the theory has no instance or a declaration fails, with nothing declared; `some false` where
+any other theory of several has entries that are no primitives of it, with an info that says
+why. -/
 def emitTheoryParts (registry : String) (ground : Bool) (united : Nat := 0) :
     CommandElabM (Option Bool) := do
   let ps := "Tamalean.Metatheory.Theories.PerSymbol"
@@ -2173,15 +2174,33 @@ def emitTheoryParts (registry : String) (ground : Bool) (united : Nat := 0) :
         catch _ => return none
       components := components.push syms
   let kinds ← groups.mapM (partKind table)
-  -- a united theory with a group that passes no check is one group, if no group straddles it
-  let oneGroup (c : List String) :=
-    (groups.zip kinds).any (fun (g, k) => k.isNone && g.all c.contains) &&
-      groups.all fun g => g.all c.contains || !g.any c.contains
-  let mut regrouped : List (List String × Option PartKind) := []
+  -- a theory that passes no specific check: its entries are no primitives of it, or it is exempt
+  let unchecked (k : Option PartKind) := k.isNone || k == some .exempt
+  -- one theory with a group whose atoms merge, without a rule over it or with one
+  let mergedOrOver (names : List String) : CommandElabM (Option PartKind) := do
+    if let some k ← mergedKind table names then return some k
+    overKind table names
+  -- a united theory that no group straddles and with a group that passes no specific check is one
+  -- theory where it gets a merged group's slices, or where a group's entries are no primitives
+  let mut asOne : Array (Option (Option PartKind)) := #[]
+  for c in components do
+    let inside := (groups.zip kinds).filter fun (g, _) => g.all c.contains
+    if groups.any (fun g => g.any c.contains && !g.all c.contains) ||
+        !inside.any (unchecked ·.2) then
+      asOne := asOne.push none
+    else if let some k ← mergedOrOver c then asOne := asOne.push (some (some k))
+    else asOne := asOne.push (if inside.any (·.2.isNone) then some none else none)
+  let mut regrouped : List (List String × Option PartKind × Option Nat) := []
   for (names, kind) in groups.zip kinds do
-    match components.find? fun c => oneGroup c && names.all c.contains with
-    | some c => unless regrouped.any (·.1 == c) do regrouped := regrouped ++ [(c, none)]
-    | none => regrouped := regrouped ++ [(names, kind)]
+    match (List.range components.size).find? fun i =>
+        names.all components[i]!.contains && asOne[i]!.isSome with
+    | some i => unless regrouped.any (·.2.2 == some i) do
+        regrouped := regrouped ++ [(components[i]!, asOne[i]!.join, some i)]
+    | none => regrouped := regrouped ++ [(names, kind, none)]
+  -- a table that is one theory
+  if let [(names, kind, none)] := regrouped then
+    if unchecked kind then
+      if let some k ← mergedOrOver names then regrouped := [(names, some k, none)]
   let groups := regrouped.map (·.1)
   let mut nonCancelling : List String := []
   let mut exempt : List String := []
@@ -2190,15 +2209,7 @@ def emitTheoryParts (registry : String) (ground : Bool) (united : Nat := 0) :
   let mut whys : Array (String × String) := #[]
   -- a table that is one theory whose entries are no primitives of it: exempt, by its own law
   let mut whole := false
-  for (names, kind) in regrouped do
-    let comp := if kind.isSome then none else
-      components.findIdx? fun c => c.all names.contains && names.all c.contains
-    -- one theory with a group whose atoms merge, with or without a rule over it
-    let alone := groups.length == 1 || comp.isSome
-    let over ← if kind.isNone && alone then overKind table names else pure none
-    let merged ← if kind.isNone && over.isNone && alone then mergedKind table names
-      else pure none
-    let kind := over <|> merged <|> kind
+  for (names, kind, comp) in regrouped do
     let quoted := ", ".intercalate (names.map fun f => s!"`{f}`")
     if kind.isNone && comp.isSome then
       others := others ++ [(names, .exempt, comp)]

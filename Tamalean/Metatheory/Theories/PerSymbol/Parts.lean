@@ -103,6 +103,65 @@ theorem simpleRule_of_check {f : TSig.FunSym} {e : GTermPattern TSig × GTermPat
       exact ⟨ps, rfl, keptPats_iff.mpr fun q hq =>
         keptPat_of_check q (patInTheoryList_iff.mp hps q hq)⟩
 
+/-- `RootRule`, decided. -/
+def rootRuleB (P : PerSymbol TSig) (f : TSig.FunSym)
+    (e : GTermPattern TSig × GTermPattern TSig) : Bool :=
+  (match e.1 with
+    | .func g ps => decide (g = f) && patInTheoryList P.isOpaque ps
+    | _ => false) && keptPatB P e.2 && e.2.metas.all fun x => decide (x ∈ e.1.metas)
+
+theorem rootRule_of_check {f : TSig.FunSym} {e : GTermPattern TSig × GTermPattern TSig}
+    (h : rootRuleB P f e = true) : RootRule P f e := by
+  obtain ⟨l, r⟩ := e
+  simp only [rootRuleB, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h
+  obtain ⟨⟨hl, hr⟩, hm⟩ := h
+  refine ⟨?_, keptPat_of_check r hr, hm⟩
+  match l, hl with
+  | .func g ps, hl =>
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hl
+      obtain ⟨rfl, hps⟩ := hl
+      exact ⟨ps, rfl, patInTheoryList_iff.mp hps⟩
+
+/-- `UnitInstance` at the entry `k` of a group, decided. -/
+def unitInstanceAtB (P : PerSymbol TSig) (f : TSig.FunSym)
+    (e c : GTermPattern TSig × GTermPattern TSig) : SymbolNorm TSig → Bool
+  | .group _ u (some (.linear g n i h none)) =>
+      match P.lookup h, e.1 with
+      | some (.group _ eu none), .func f' (.func g' qs :: rest) =>
+          match qs[i]? with
+          | some (.metaVar v) =>
+              decide (f' = f) && decide (g' = g) && decide (qs.length = n) &&
+                (qs.eraseIdx i).all (keptPatB P) && rest.all (keptPatB P) &&
+                rest.all (fun q => decide (v ∉ q.metas)) &&
+                decide (c = (.func f (.func u [] :: rest), replaceVar v (.func eu []) e.2))
+          | _ => false
+      | _, _ => false
+  | _ => false
+
+/-- `UnitInstance`, decided: the table's groups are searched for the merge it is at. -/
+def unitInstanceB (P : PerSymbol TSig) (f : TSig.FunSym)
+    (e c : GTermPattern TSig × GTermPattern TSig) : Bool :=
+  P.entries.any fun ent => unitInstanceAtB P f e c ent.2
+
+theorem unitInstance_of_check {f : TSig.FunSym} {e c : GTermPattern TSig × GTermPattern TSig}
+    (h : unitInstanceB P f e c = true) : UnitInstance P f e c := by
+  obtain ⟨⟨op, k⟩, hmem, hk⟩ := List.any_eq_true.mp h
+  match k, hk with
+  | .group iv u (some (.linear g n i hh none)), hk =>
+      simp only [unitInstanceAtB] at hk
+      split at hk
+      · next ih eu f' g' qs rest hl he =>
+          split at hk
+          · next v hq =>
+              simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hk
+              obtain ⟨⟨⟨⟨⟨⟨hf, hg⟩, hn⟩, hks⟩, hkr⟩, hv⟩, hc⟩ := hk
+              exact ⟨op, iv, u, g, n, i, hh, ih, eu, qs, rest, v, hmem, mem_of_lookup hl,
+                by rw [he, hf, hg], hn, hq,
+                keptPats_iff.mpr fun q hq => keptPat_of_check q (hks q hq),
+                keptPats_iff.mpr fun q hq => keptPat_of_check q (hkr q hq), hv, hc⟩
+          · cases hk
+      · cases hk
+
 /-- `ExpsEntry`, decided. -/
 def expsEntryB (P : PerSymbol TSig) : Exponents TSig → Bool
   | .group m i o =>
@@ -134,28 +193,50 @@ theorem expsEntry_of_check {X : Exponents TSig} (h : expsEntryB P X = true) : Ex
           exact mem_of_lookup hl
       · cases h
 
-/-- `Recognized`, decided: what a primitive needs of the table, as lookups.  It leaves out a
-group's merge, a rule's unit instance and a merge in an action's exponent, so the frontend tries
-the merged and over slices for a part with them. -/
+/-- Whether `i` is the inverse of the group at `f` with the unit `u`. -/
+def inverseAtB (P : PerSymbol TSig) (i f u : TSig.FunSym) : Bool :=
+  match P.lookup i with
+  | some (.inverse m u') => decide (m = f) && decide (u' = u)
+  | _ => false
+
+theorem inverse_of_check {i f u : TSig.FunSym} (h : inverseAtB P i f u = true) :
+    (i, .inverse f u) ∈ P.entries := by
+  unfold inverseAtB at h
+  split at h
+  · next m u' hl =>
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      exact mem_of_lookup hl
+  · cases h
+
+/-- `Recognized`, decided: what a primitive needs of the table, as lookups. -/
 def recognizedB (P : PerSymbol TSig) (f : TSig.FunSym) : SymbolNorm TSig → Bool
   | .kept => true
   | .ac u none => keptAt P u
   | .ac u (some (.linear g n i h one)) =>
-      keptAt P u && keptAt P g && decide (i < n) && one.isNone &&
-        match P.lookup h with
-        | some (.ac _ none) | some (.group _ _ none) => true
-        | _ => false
-  | .ac u (some .cancel) => keptAt P u
+      keptAt P u &&
+        ((keptAt P g && decide (i < n) && one.isNone &&
+          match P.lookup h with
+          | some (.ac _ none) | some (.group _ _ none) => true
+          | _ => false) ||
+        match P.lookup g, one with
+        | some (.root (.action (.ring h' _ _ _ o) u' (some f'))), some o' =>
+            decide (h' = h) && decide (u' = u) && decide (f' = f) && decide (n = 2) &&
+              decide (i = 1) && decide (o' = o)
+        | _, _ => false)
+  | .ac u (some .cancel) => keptAt P u || decide (u = f)
   | .ac _ (some (.rule _)) | .ac _ (some (.fn _)) => false
   | .acOnly => true
-  | .group i u none =>
-      (match P.lookup i with
-        | some (.inverse m u') => decide (m = f) && decide (u' = u)
-        | _ => false) && keptAt P u
+  | .group i u none => inverseAtB P i f u && keptAt P u
+  | .group iv u (some (.linear g n i h one)) =>
+      inverseAtB P iv f u && keptAt P u && decide (i < n) && one.isNone &&
+        match P.lookup h, P.lookup g with
+        | some (.group _ e none), some (.root (.rules [r])) => decide (r = unitRule g n i e u)
+        | _, _ => false
   | .group _ _ (some _) => false
   | .inverse m u =>
       match P.lookup m with
-      | some (.group i u' none) => decide (i = f) && decide (u' = u)
+      | some (.group i u' _) => decide (i = f) && decide (u' = u)
       | _ => false
   | .ring a n z o =>
       (match P.lookup a with
@@ -163,7 +244,8 @@ def recognizedB (P : PerSymbol TSig) (f : TSig.FunSym) : SymbolNorm TSig → Boo
         | _ => false) && keptAt P o && decide [a, n, z, f, o].Nodup &&
         decide ([a, n, z, f, o].map TSig.funArity = [2, 1, 0, 2, 0])
   | .root (.rules rs) =>
-      rs.all (simpleRuleB P f) && decide (rs.Pairwise fun a b => clash a.1 b.1 = true)
+      rs.all (fun e => simpleRuleB P f e || rootRuleB P f e && rs.any (unitInstanceB P f e)) &&
+        decide (rs.Pairwise fun a b => clash a.1 b.1 = true)
   | .root (.fn _) => false
   | .root (.action X n over) =>
       keptAt P n && expsEntryB P X &&
@@ -184,32 +266,48 @@ theorem recognized_of_check {f : TSig.FunSym} {k : SymbolNorm TSig}
   | .kept, _ => trivial
   | .ac u none, h => exact kept h
   | .ac u (some (.linear g n i hh one)), h =>
-      simp only [recognizedB, Bool.and_eq_true, decide_eq_true_eq, Option.isNone_iff_eq_none] at h
-      obtain ⟨⟨⟨⟨hu, hg⟩, hi⟩, rfl⟩, hm⟩ := h
-      refine ⟨kept hu, .inl ⟨kept hg, hi, rfl, ?_⟩⟩
-      split at hm
-      · next e hl => exact ⟨e, .inl (mem_of_lookup hl)⟩
-      · next i' e hl => exact ⟨e, .inr ⟨i', mem_of_lookup hl⟩⟩
-      · cases hm
-  | .ac u (some .cancel), h => exact .inl (kept h)
+      simp only [recognizedB, Bool.and_eq_true, Bool.or_eq_true] at h
+      obtain ⟨hu, h⟩ := h
+      refine ⟨kept hu, ?_⟩
+      rcases h with h | h
+      · simp only [decide_eq_true_eq, Option.isNone_iff_eq_none] at h
+        obtain ⟨⟨⟨hg, hi⟩, rfl⟩, hm⟩ := h
+        refine .inl ⟨kept hg, hi, rfl, ?_⟩
+        split at hm
+        · next e hl => exact ⟨e, .inl (mem_of_lookup hl)⟩
+        · next i' e hl => exact ⟨e, .inr ⟨i', mem_of_lookup hl⟩⟩
+        · cases hm
+      · split at h
+        · next hl =>
+            simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+            obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := h
+            subst h1 h2 h3 h4 h5 h6
+            exact .inr ⟨_, _, _, _, mem_of_lookup hl, rfl, rfl, rfl⟩
+        · cases h
+  | .ac u (some .cancel), h =>
+      simp only [recognizedB, Bool.or_eq_true, decide_eq_true_eq] at h
+      exact h.imp kept id
   | .acOnly, _ => trivial
   | .group i u none, h =>
       simp only [recognizedB, Bool.and_eq_true] at h
-      obtain ⟨hi, hu⟩ := h
-      refine ⟨?_, kept hu⟩
-      split at hi
-      · next m u' hl =>
-          simp only [Bool.and_eq_true, decide_eq_true_eq] at hi
-          obtain ⟨rfl, rfl⟩ := hi
-          exact mem_of_lookup hl
-      · cases hi
+      exact ⟨inverse_of_check h.1, kept h.2⟩
+  | .group iv u (some (.linear g n i hh one)), h =>
+      simp only [recognizedB, Bool.and_eq_true, decide_eq_true_eq, Option.isNone_iff_eq_none] at h
+      obtain ⟨⟨⟨⟨hiv, hu⟩, hi⟩, rfl⟩, hm⟩ := h
+      refine ⟨inverse_of_check hiv, kept hu, hi, rfl, ?_⟩
+      split at hm
+      · next ih e r hl hg =>
+          simp only [decide_eq_true_eq] at hm
+          subst hm
+          exact ⟨ih, e, mem_of_lookup hl, mem_of_lookup hg⟩
+      · cases hm
   | .inverse m u, h =>
       simp only [recognizedB] at h
       split at h
-      · next i u' hl =>
+      · next i u' mg hl =>
           simp only [Bool.and_eq_true, decide_eq_true_eq] at h
           obtain ⟨rfl, rfl⟩ := h
-          exact ⟨none, mem_of_lookup hl⟩
+          exact ⟨mg, mem_of_lookup hl⟩
       · cases h
   | .ring a n z o, h =>
       simp only [recognizedB, Bool.and_eq_true, decide_eq_true_eq] at h
@@ -222,12 +320,15 @@ theorem recognized_of_check {f : TSig.FunSym} {k : SymbolNorm TSig}
           exact mem_of_lookup hl
       · cases ha
   | .root (.rules rs), h =>
-      simp only [recognizedB, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h
+      simp only [recognizedB, Bool.and_eq_true, Bool.or_eq_true, List.all_eq_true,
+        List.any_eq_true, decide_eq_true_eq] at h
       refine ⟨fun e he => ?_, h.2⟩
-      have hs := simpleRule_of_check (h.1 e he)
-      obtain ⟨⟨ps, hps, hk⟩, hr, hm⟩ := id hs
-      exact ⟨⟨⟨ps, hps, fun q hq => patInTheory_of_kept q (keptPats_iff.mp hk q hq)⟩, hr, hm⟩,
-        .inl hs⟩
+      rcases h.1 e he with hs | ⟨hr, c, hc, hu⟩
+      · have hs := simpleRule_of_check hs
+        obtain ⟨⟨ps, hps, hk⟩, hr, hm⟩ := id hs
+        exact ⟨⟨⟨ps, hps, fun q hq => patInTheory_of_kept q (keptPats_iff.mp hk q hq)⟩, hr, hm⟩,
+          .inl hs⟩
+      · exact ⟨rootRule_of_check hr, .inr ⟨c, hc, unitInstance_of_check hu⟩⟩
   | .root (.action X n over), h =>
       simp only [recognizedB, Bool.and_eq_true] at h
       obtain ⟨⟨hn, hX⟩, ho⟩ := h
