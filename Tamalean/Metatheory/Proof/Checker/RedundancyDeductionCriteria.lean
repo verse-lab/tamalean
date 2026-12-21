@@ -31,6 +31,7 @@ redundancy criterion of a model, for a registry with its requirements
     context's definitions, are those of no normal application, or a step of one that logs a
     term no normal application of its symbol has as normal form (Tamarin's N1 for the
     instances of a construction rule);
+  - and the theory's own (`PatternTests.more`), such as xor's `kdUnadmittedKey`;
 * **the built-in criteria with it** (`Builtin.deductionCriteria`): normal construction, normal
   deduction, pairing, the merges, and deconstruction at the first argument of a commutative
   symbol, with the checker's evidence for them (`Builtin.deductionEvidence`: eager splitting and
@@ -305,7 +306,8 @@ end Patterns
 /-- **Normal deduction as a redundancy criterion**, for a registry that passes its requirements,
 on top of normal construction for the theory's symbols, which its elimination keeps: the
 elimination's result meets the criterion, which implies normal construction's.  Its forbidden
-patterns are `kdUnadmittedRule`, `kdUnadmittedPremise`, `kdTwice` and `kuCancels`. -/
+patterns are `kdUnadmittedRule`, `kdUnadmittedPremise`, `kdTwice`, `kuCancels` and the theory's
+own. -/
 def step (hr : Requirements registry) :
     RedundancyStep registry
       (RedundancyCriteria.none.extend (normalConstruction registry hr.normal)).NonRedundant where
@@ -317,7 +319,8 @@ def step (hr : Requirements registry) :
   labels _ hv _ := kuFreeLabels_eliminate hr hv.1
   patterns := [unadmittedRule hr.patterns _, unadmittedPremise hr.patterns _,
     twice _ hr.deduction fun p hp => (hr.notFollows_spec p hp).2.2,
-    cancelling hr.patterns _ (Sig.funSymbols.filter hr.deduction.inT)]
+    cancelling hr.patterns _ (Sig.funSymbols.filter hr.deduction.inT)] ++
+    hr.patterns.more.map (·.weaken fun _ h => h.2.1)
 
 end NormalDeduction
 

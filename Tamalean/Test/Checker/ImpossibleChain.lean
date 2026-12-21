@@ -201,7 +201,7 @@ end
 
 /-- **A model over xor has no table**, and its criteria no impossible-chain pattern. -/
 example : ChainXor.registryDeductionOrder.chains.isSome = false ∧
-    (HasRedundancyCriteria.criteria (registry := ChainXor.registry)).patterns.length = 8 := by
+    (HasRedundancyCriteria.criteria (registry := ChainXor.registry)).patterns.length = 9 := by
   decide +kernel
 
 /-! ## Axioms -/

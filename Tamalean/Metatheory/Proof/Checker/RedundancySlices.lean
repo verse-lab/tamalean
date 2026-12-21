@@ -474,10 +474,24 @@ def LocalOrderClosure.union {D₁ D₂ : TheoryDeduction Sig} {heads : List (Tra
 
 /-! ## Pattern tests -/
 
-/-- **The union of two theories' pattern tests**: each symbol's are its owner's. -/
+/-- A step normal at `D`'s symbols is normal at those of a theory `D` agrees with. -/
+theorem _root_.Tamalean.Engine.TheoryDeduction.AgreesOn.normalSteps {D D₀ : TheoryDeduction Sig}
+    (h : D.AgreesOn D₀) {dt : GDetailedTrace Sig}
+    (hn : StepLocal (fun st => NormalApplication D st ∧ AdmittedDeconstruction D st) dt) :
+    StepLocal (fun st => NormalApplication D₀ st ∧ AdmittedDeconstruction D₀ st) dt := by
+  intro st hst
+  refine ⟨fun g hg hr => ?_, fun g i hg hi hr => ?_⟩
+  · rw [← h.normalApp g hg]
+    exact (hn st hst).1 g (h.inT g hg) hr
+  · rw [← h.admits g hg]
+    exact (hn st hst).2 g i (h.inT g hg) hi hr
+
+/-- **The union of two theories' pattern tests**, with disjoint symbols: each symbol's are its
+owner's, and each theory's own patterns stay forbidden. -/
 def NormalDeduction.PatternTests.union {D₁ D₂ : TheoryDeduction Sig}
     (P₁ : NormalDeduction.PatternTests registry D₁) (P₂ : NormalDeduction.PatternTests registry D₂)
-        :
+    (hdisj : ∀ g, D₁.inT g = true → D₂.inT g = false)
+    (hs₁ : D₁.NotFollowsIn) (hs₂ : D₂.NotFollowsIn) :
     NormalDeduction.PatternTests registry (D₁.union D₂) where
   never := TheoryDeduction.dispatch D₁.inT P₁.never P₂.never
   unadmitted := TheoryDeduction.dispatch D₁.inT P₁.unadmitted P₂.unadmitted
@@ -519,6 +533,10 @@ def NormalDeduction.PatternTests.union {D₁ D₂ : TheoryDeduction Sig}
       simp only [TheoryDeduction.union, TheoryDeduction.dispatch, h1, Bool.false_eq_true,
           ↓reduceIte] at hn
       exact P₂.cancelsTo_sound hs h args hlen hargs hn
+  more := P₁.more.map (·.weaken fun _ =>
+      (TheoryDeduction.AgreesOn.union_left hdisj hs₂).normalSteps) ++
+    P₂.more.map (·.weaken fun _ =>
+      (TheoryDeduction.AgreesOn.union_right hdisj hs₁).normalSteps)
 
 /-! ## Slices -/
 
@@ -580,7 +598,8 @@ def union (S₁ S₂ : Slice registry heads)
   closure := S₁.closure.union S₂.closure hdisj (fun p h => ⟨(S₁.notFollows p h).1.1,
     (S₁.notFollows p h).2.1⟩) (fun p h => ⟨(S₂.notFollows p h).1.1, (S₂.notFollows p h).2.1⟩)
     S₁.onLayer S₂.onLayer
-  patterns := S₁.patterns.union S₂.patterns
+  patterns := S₁.patterns.union S₂.patterns hdisj (fun p h => ⟨(S₁.notFollows p h).1.1,
+    (S₁.notFollows p h).2.1⟩) (fun p h => ⟨(S₂.notFollows p h).1.1, (S₂.notFollows p h).2.1⟩)
   order := match S₁.order, S₂.order with
     | some c₁, some c₂ => some (c₁.union c₂ hdisj (fun p h => ⟨(S₁.notFollows p h).1.1,
         (S₁.notFollows p h).2.1⟩) (fun p h => ⟨(S₂.notFollows p h).1.1, (S₂.notFollows p h).2.1⟩)

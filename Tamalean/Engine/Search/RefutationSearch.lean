@@ -11,6 +11,7 @@ public import Tamalean.Engine.Syntax.Shape
 public import Tamalean.Engine.Proof.Constraints.FreshTwice
 public import Tamalean.Engine.Proof.Constraints.GroupConflict
 public import Tamalean.Engine.Proof.Constraints.Last
+public import Tamalean.Engine.Theory.XorShapes
 
 /-!
 # Refutation search (Phase A) — the untrusted plan synthesizer
@@ -3323,9 +3324,11 @@ they are pairwise distinct the closers refute it (`atomDistinctClash`).  Skipped
 constructor-structural carriers (free, or destructor equations only), where equations decompose
 instead.  So does a logged `KU` of a product or an inverse over fresh names with two atoms
 counted with opposite signs: the product split reads an atom only where those that may cancel
-it are known apart (`splitPatternAtoms`). -/
+it are known apart (`splitPatternAtoms`).  So do the fresh names among the summands of the sum
+and the key of a node of the deconstruction of xor, which `kdUnadmittedKey` reads. -/
 def splitEqMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (ctx : Ctx Sig) : List (Reduction Sig) :=
+  let raw := ctx
   let ctx := readCtx ctx
   if registry.theory.constructorStructural then [] else
   let defs := ctxDefs registry.theory ctx
@@ -3366,7 +3369,22 @@ def splitEqMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
           else ms.flatMap fun a => (ms.filter fun b => a.val < b.val && !decided a b &&
             decide (patCoeff G (.metaVar a) p * patCoeff G (.metaVar b) p < 0)).map fun b => (a, b)
     | _ => []
-  (pairs ++ sorted ++ products).eraseDups.map fun (a, b) => .splitEq a b
+  -- the fresh names among the summands of the sum and of the key of a `d_xor_0` node, in a group
+  -- of elements their own inverses: whether two are equal decides whether the key is admitted
+  -- (`Xor.unadmittedKey`), as Tamarin's unification of the key with the sum's summands does
+  let xorKeys := registry.theory.groups.flatMap fun G =>
+    if G.inv.isSome then [] else
+    raw.flatMap fun c => match c with
+      | .node _ nd =>
+          if decide (nd.rule.rule = AttackerRules.kdTheoryRule Sig G.op 0) then
+            pairsOf ((Theories.Xor.psummands G.op G.unit (resolveN defs n (nd.σ ⟨0⟩)) ++
+                Theories.Xor.psummands G.op G.unit (resolveN defs n (nd.σ ⟨1⟩))).filterMap
+              fun q => match q with
+                | .metaVar x => if fresh.contains x then some x else none
+                | _ => none).eraseDups
+          else []
+      | _ => []
+  (pairs ++ sorted ++ products ++ xorKeys).eraseDups.map fun (a, b) => .splitEq a b
 
 /-- The most nonces `splitAtoms` splits an equation on (its cases grow as the Bell numbers;
 beyond this the binary `splitEq` takes over). -/

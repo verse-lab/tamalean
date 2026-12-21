@@ -1088,6 +1088,10 @@ structure PatternTests (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     ∀ args : List Sig.GTerm, args.length = Sig.funArity g →
       (∀ a ∈ args, registry.theory.normTerm a = a) → D.normalApp g args = true →
       registry.theory.normTerm (.func g args) ≠ registry.theory.normTerm (p.eval tv)
+  /-- The theory's own forbidden patterns of the criterion.  They read only that every step is
+  normal at the theory's symbols, which a union of theories keeps. -/
+  more : List (ForbiddenPattern registry
+    (StepLocal fun st => NormalApplication D st ∧ AdmittedDeconstruction D st)) := []
 
 /-- The tests that accept nothing. -/
 def PatternTests.none (registry : GRuleRegistry Sig) [RegistryCarrier registry]
