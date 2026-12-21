@@ -1,16 +1,16 @@
 module
 
 public import Tamalean.Metatheory.Theories.NormalForm.Mode
-public import Tamalean.Metatheory.Theories.DHModule.Deduction
-public import Tamalean.Metatheory.Theories.DHModule.Group
+public import Tamalean.Metatheory.Theories.NormalForm.Group
 import Tamalean.Metatheory.Proof.Sources.Deduction
 
 /-!
 # The closure's core at `neg` and `zero`
 
-Under the module's normal deduction (N1), the core of the closure of normal deduction without
-the swapped case (`ClosureCoreSwap`) holds at `neg` and `zero` once it holds at the other symbols
-(`DeductionRequirements.closureCoreSwap_of_at`):
+Under Tamarin's normal-form tests, at an abelian group whose inverse and unit are not `single`
+(`GroupSyms`, `GroupNormal`), the core of the closure of normal deduction without the swapped case
+(`ClosureCoreSwap`) holds at `neg` and `zero` once it holds at the other symbols
+(`Requirements.closureCoreSwap_of_at`):
 
 * at `zero` there is no core: `zero` is its own normal form, so a normal application;
 * at `neg`, an argument `a` in the core is on the layer (the negation of an atom of the sum is
@@ -23,18 +23,16 @@ the swapped case (`ClosureCoreSwap`) holds at `neg` and `zero` once it holds at 
   `a` is an atom of the sum, whose negation is normal.
 
 The blocks of the negations are filtered by `appendNew` (`Mode.filter`), so that the closure
-at `add` runs after a run that derives nothing twice.  `negCloses`, like the closures at `add`,
-`mult`, `exp` and `gmult`, holds under any `Mode`: normal deduction for Gap 1, and what the
-first pass keeps for Gap 2.
+at `add` runs after a run that derives nothing twice.  `negCloses`, like the closure at `add`,
+holds under any `Mode`: normal deduction for Gap 1, and what the first pass keeps for Gap 2.
 -/
 
 @[expose] public section
 
 open Tamalean.Spec
 
-namespace Tamalean.Metatheory.Theories.DHModule
+namespace Tamalean.Metatheory.Theories.NormalForm
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Theories.NormalForm
-open Tamalean.Spec.Theories.DHModule
 open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
   Tamalean.Engine.StandardRegistry
 open Tamalean.Metatheory.DeconstructionFirst (kdConcludedIn kd_mem_iff kuConcludedIn ku_mem_iff)
@@ -115,29 +113,24 @@ end Runs
 
 /-! ## The core at `neg` and `zero` -/
 
-namespace DeductionRequirements
+namespace Requirements
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-  {S : Symbols Sig.toGTermSignature} (C : DeductionRequirements registry S)
-  (hmod : ModuleCarrier registry.theory S)
+  {S : GroupSyms Sig.toGTermSignature} {singles : List Sig.FunSym}
+  (C : Requirements registry singles)
+  (hmod : GroupNormal registry.theory S)
   (hsyms : C.normal.inT S.add = true ∧ C.normal.inT S.neg = true ∧ C.normal.inT S.zero = true)
+  (hns : S.neg ∉ singles ∧ S.zero ∉ singles)
 
 /-- The arities of `add`, `neg` and `zero`. -/
-theorem arities (S : Symbols Sig.toGTermSignature) :
+theorem arities (S : GroupSyms Sig.toGTermSignature) :
     Sig.funArity S.add = 2 ∧ Sig.funArity S.neg = 1 ∧ Sig.funArity S.zero = 0 := by
   have h := S.arities
   simp only [List.map_cons, List.map_nil, List.cons.injEq] at h
   exact ⟨h.1, h.2.1, h.2.2.1⟩
 
-/-- `neg` and `zero` are no symbols of `single`. -/
-theorem not_single (S : Symbols Sig.toGTermSignature) :
-    S.neg ∉ DHModule.single S ∧ S.zero ∉ DHModule.single S := by
-  simp only [DHModule.single, List.mem_cons, List.not_mem_nil, or_false, not_or]
-  refine ⟨⟨?_, ?_, ?_, ?_⟩, ⟨?_, ?_, ?_, ?_⟩⟩ <;> intro e <;>
-    (have h := S.distinct; rw [e] at h; simp at h)
-
 /-- Three of the eight symbols are distinct. -/
-theorem symbols_ne (S : Symbols Sig.toGTermSignature) :
+theorem symbols_ne (S : GroupSyms Sig.toGTermSignature) :
     S.add ≠ S.neg ∧ S.add ≠ S.zero ∧ S.neg ≠ S.zero := by
   refine ⟨?_, ?_, ?_⟩ <;> intro e <;> (have h := S.distinct; rw [e] at h; simp at h)
 
@@ -147,7 +140,7 @@ theorem normalApp_neg_atom {a : Sig.GTerm} (ha : registry.theory.normTerm a = a)
     (hat : IsGAtom S.add S.neg S.zero a) : C.tests.normalApp S.neg [a] = true :=
   normalApp_of_normal (hmod.normTerm_neg_atom ha hat)
 
-include hmod hsyms in
+include hmod hsyms hns in
 /-- **The negation of a known term closes**, given the closure at `add`: by induction on when
 the run first knew the term. -/
 theorem negCloses (M : Mode registry C.tests)
@@ -196,7 +189,7 @@ theorem negCloses (M : Mode registry C.tests)
       simpa [deduction] using Bool.eq_false_iff.mpr hN
     refine Mode.closes_of_usable hacc hnd hg hlen hargs
       ⟨by rw [hneg]; exact Nat.one_pos, (kd_mem_iff hacc).mp hKD, ?_,
-        fun hs => absurd hs (not_single S).1⟩
+        fun hs => absurd hs hns.1⟩
     simp [deduction, admits, argsAt, argVal, hneg, ha, hon, hN']
   have hKU : GFact.KU a ∈ t.persistent := hka.resolve_right hKD
   obtain ⟨pre, st, suf, s, heq, hpre, hnot, g, hgT, hr, hth, hu, hprem⟩ :=
@@ -299,7 +292,7 @@ theorem negCloses (M : Mode registry C.tests)
   rw [hua, hN1, hbs]
   exact DHGroup.isGAtom_func (fun h => hga h.1) (fun h => hgn h.1) (fun h => hgz h.1)
 
-include hmod hsyms in
+include hmod hsyms hns in
 /-- **The core at `neg` and `zero` from the core at the other symbols.** -/
 theorem closureCoreSwap_of_at
     (hcore : ClosureCoreSwapAt registry C.tests fun g => g ≠ S.neg ∧ g ≠ S.zero) :
@@ -326,7 +319,7 @@ theorem closureCoreSwap_of_at
       · obtain rfl : g = S.neg := not_not.mp h
         obtain ⟨a, rfl⟩ := List.length_eq_one_iff.mp (hlen.trans hneg)
         have ha := hargs a (by simp)
-        exact C.negCloses hmod hsyms (Mode.plain C.normal rfl) hadd acc.length
+        exact C.negCloses hmod hsyms hns (Mode.plain C.normal rfl) hadd acc.length
           (by rw [List.take_length]; exact (known_iff hacc).mp ha.2) hacc hnd honce ha.1 ha.2
       · obtain rfl : g = S.zero := not_not.mp h
         obtain rfl := List.length_eq_zero_iff.mp (hlen.trans hzer)
@@ -334,7 +327,7 @@ theorem closureCoreSwap_of_at
   exact ⟨blk, fun hacc hnd honce hg hlen hargs _ hN _ _ =>
     hb _ hacc ⟨hnd, honce, hg, hlen, hargs, hN⟩⟩
 
-include hmod hsyms in
+include hmod hsyms hns in
 /-- **The criteria are a sound optimization, modulo the cores of the two gaps**, Gap 1's at the
 symbols other than `neg` and `zero`. -/
 theorem holds_iff_cores_at (heads : List (TransparentHead registry))
@@ -343,13 +336,13 @@ theorem holds_iff_cores_at (heads : List (TransparentHead registry))
     {φ : TraceFormula Sig} (hb : φ.bridgeableB = true) :
     φ.Holds registry ↔ φ.HoldsNonRedundant registry
       (C.criteria (closureGap_of_core C.normal rfl
-          (closureCore_of_swap C.normal rfl (C.closureCoreSwap_of_at hmod hsyms h₁)))
+          (closureCore_of_swap C.normal rfl (C.closureCoreSwap_of_at hmod hsyms hns h₁)))
         (orderGap_of_core C.normal rfl
           (fun g hg => (by simpa using List.all_eq_true.mp C.single g hg :
             C.normal.inT g = true ∧ 0 < Sig.funArity g))
           (fun _ hg _ t keys => admits_one_comm hg t keys) h₂) h₃) :=
   C.holds_iff _ _ h₃ hb
 
-end DeductionRequirements
+end Requirements
 
-end Tamalean.Metatheory.Theories.DHModule
+end Tamalean.Metatheory.Theories.NormalForm

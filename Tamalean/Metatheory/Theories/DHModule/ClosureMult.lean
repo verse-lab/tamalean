@@ -169,17 +169,17 @@ private theorem normTerm_eq {R : RTheory Sig.toGTermSignature} (hT : T = GTheory
 private theorem den_add (a b : Sig.GTerm) :
     den S.toRing (T.normTerm (.func S.add [a, b])) =
       den S.toRing (T.normTerm a) + den S.toRing (T.normTerm b) := by
-  rw [h.toModule.normTerm_add]
+  rw [h.toModule.group.normTerm_add]
   exact ExpRing.den_gmul _ _
 
 /-- `neg` negates the polynomial. -/
 private theorem den_neg (a : Sig.GTerm) :
     den S.toRing (T.normTerm (.func S.neg [a])) = - den S.toRing (T.normTerm a) := by
-  rw [h.toModule.normTerm_neg]
+  rw [h.toModule.group.normTerm_neg]
   exact ExpRing.den_ginv _
 
 private theorem den_zero : den S.toRing (T.normTerm (.func S.zero [])) = 0 := by
-  rw [h.toModule.normTerm_zero]
+  rw [h.toModule.group.normTerm_zero]
   exact ExpRing.den_zero
 
 private theorem normTerm_one : T.normTerm (.func S.one []) = .func S.one [] := by
@@ -274,7 +274,7 @@ private noncomputable def sden (S : Symbols Sig.toGTermSignature) (e : Bool × S
 private theorem den_sval : ∀ (L : List (Bool × Sig.GTerm)), (∀ e ∈ L, T.normTerm e.2 = e.2) →
     den S.toRing (sval S L) = (L.map (sden S)).sum := by
   intro L hL
-  rw [← normTerm_sexpr h.toModule L hL]
+  rw [← normTerm_sexpr h.toModule.group L hL]
   induction L with
   | nil => exact h.den_zero
   | cons e L ih =>
@@ -648,9 +648,9 @@ theorem sumCloses_of_add {M : Mode registry C.tests} (hadd : AddCloses registry 
   | [], acc, t, hacc, hnd, _, _ => by
       obtain ⟨-, -, hzer⟩ := arities S
       obtain ⟨blk, t', he, hk⟩ := Mode.closes_of_normal (M := M) (args := [])
-        hacc hnd hsyms.2.2 (by simp [hzer]) (by simp) (normalApp_of_normal hmod.normTerm_zero)
+        hacc hnd hsyms.2.2 (by simp [hzer]) (by simp) (normalApp_of_normal hmod.group.normTerm_zero)
       refine ⟨blk, t', he, ?_⟩
-      rw [hmod.normTerm_zero] at hk
+      rw [hmod.group.normTerm_zero] at hk
       exact hk
   | (s, c) :: L, acc, t, hacc, hnd, honce, hL => by
       obtain ⟨har, -, -⟩ := arities S
@@ -672,7 +672,7 @@ theorem sumCloses_of_add {M : Mode registry C.tests} (hadd : AddCloses registry 
             exact ⟨c, hcn, rfl, [], t₁', M.refl he₁'.criterion t₁',
               hck.mono he₁'.le.2, by simpa using honce₁⟩
         | false =>
-            obtain ⟨blk, t₂, he, hk⟩ := C.negCloses hmod hsyms M hadd (acc ++ blk₁').length
+            obtain ⟨blk, t₂, he, hk⟩ := C.negCloses hmod.group hsyms (not_single S) M hadd (acc ++ blk₁').length
               (by rw [List.take_length]; exact (known_iff hacc₁).mp (hck.mono he₁'.le.2))
               hacc₁ he₁'.criterion honce₁ hcn (hck.mono he₁'.le.2)
             obtain ⟨blk', t₂', he', hle, honce'⟩ := M.filter hacc₁ honce₁ he
@@ -680,7 +680,7 @@ theorem sumCloses_of_add {M : Mode registry C.tests} (hadd : AddCloses registry 
             refine sval_congr fun x => ?_
             simp only [List.map_cons, List.sum_cons]
             congr 1
-            simp [scoef, coef_neg hmod hcn]
+            simp [scoef, coef_neg hmod.group hcn]
       have hacc₂ := he₂.steps hacc₁
       -- their sum
       obtain ⟨blk₃, t₃, he₃, hk₃⟩ := hadd (args := [c', sval S L]) hacc₂ he₂.criterion honce₂
@@ -690,9 +690,9 @@ theorem sumCloses_of_add {M : Mode registry C.tests} (hadd : AddCloses registry 
           simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
           rcases hx with h | h <;> rw [h]
           · exact ⟨hc'n, hk₂⟩
-          · exact ⟨sval_normal hmod hLn, (hk₁.mono hle₁.2).mono he₂.le.2⟩)
+          · exact ⟨sval_normal hmod.group hLn, (hk₁.mono hle₁.2).mono he₂.le.2⟩)
       refine ⟨blk₁' ++ (blk₂ ++ blk₃), t₃, he₁'.trans (he₂.trans he₃), ?_⟩
-      rw [hsv, ← normTerm_add_sval hmod hc'n hLn]
+      rw [hsv, ← normTerm_add_sval hmod.group hc'n hLn]
       exact hk₃
 
 end DeductionRequirements
@@ -835,7 +835,7 @@ theorem prodCloses {M : Mode registry C.tests} (hadd : AddCloses registry C M) :
           obtain ⟨q, hq, rfl⟩ := List.mem_map.mp he'
           exact ⟨pval_normal _ S _, hk _ (List.mem_map.mpr ⟨q, hq, rfl⟩)⟩)
       refine ⟨blk ++ blk₂, t₂, he.trans he₂, ?_⟩
-      rw [hmod.pval_eq_of_den hFn (sval_normal hmod.toModule hQn)]
+      rw [hmod.pval_eq_of_den hFn (sval_normal hmod.toModule.group hQn)]
       · exact hk₂
       rw [hmod.den_sval _ hQn, hprodF, ← hd, ← List.sum_map_mul_right, List.map_map]
       refine congrArg List.sum (List.map_congr_left fun q hq => ?_)
@@ -956,7 +956,7 @@ theorem closureCoreSwap_of_add (hadd : ClosureCoreSwapAt registry C.tests (· = 
   have hsyms : C.normal.inT S.add = true ∧ C.normal.inT S.neg = true ∧
       C.normal.inT S.zero = true :=
     ⟨hring _ (.inl rfl), hring _ (.inr (.inl rfl)), hring _ (.inr (.inr (.inl rfl)))⟩
-  refine C.closureCoreSwap_of_at hmod.toModule hsyms ?_
+  refine C.closureCoreSwap_of_at hmod.toModule.group hsyms (not_single S) ?_
   intro acc g args hg
   by_cases hga : g = S.add
   · exact hadd acc g args hga
@@ -997,7 +997,7 @@ theorem addCore
       args.length = Sig.funArity S.add ∧
       ∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a)
     (fun _ hacc ⟨hnd, honce, hlen, hargs⟩ =>
-      C.addCloses hmod.toModule hsyms (M := Mode.plain C.normal rfl) hacc hnd honce hlen hargs)
+      C.addCloses hmod.toModule.group hsyms (not_single S) (M := Mode.plain C.normal rfl) hacc hnd honce hlen hargs)
   exact ⟨blk, fun hacc hnd honce _ hlen hargs _ _ _ _ => hb _ hacc ⟨hnd, honce, hlen, hargs⟩⟩
 
 end DeductionRequirements
