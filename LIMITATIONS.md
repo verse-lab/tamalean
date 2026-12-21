@@ -148,8 +148,8 @@ by contrast, is modulo the theory (end of this section).
 inserts a node (`Engine/Proof/Checker/NodeBinding.lean`). A rule parameter that faces a pattern is
 bound to it; an equation between two applications of one symbol is decomposed only where the
 carrier normalizes argument-wise at that symbol (`GTheory.splitsAt`), or at a symbol of the theory
-that keeps its arguments at the declared arity (`GTheory.keepsArgs`: the tally's `henc` and `pk`,
-among others); every other pair stays an equation of the case, which the closers decide modulo the
+that keeps its arguments at the declared arity (`GTheory.keepsArgs`: a table's kept symbols,
+as the tally's `henc` and `pk`); every other pair stays an equation of the case, which the closers decide modulo the
 theory. The same holds of the equation with which a chain ends (`unifyParts`) and of `decomposeTermEq`; the
 closers' own split of the context's equations (`alignArgwise`) reads `GTheory.argwise` only. It
 differs from Tamarin's:

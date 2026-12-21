@@ -346,17 +346,20 @@ theorem mem_userEquations_iff (M : DYModel Sig) (h : wellKinded M = true)
     · exact (List.mem_filter.mp hg).1
 
 /-- **The carrier's certificate, in the engine's order, is one for the model's equations**, so
-the frontend may emit the model's equations in the order the user wrote them. -/
+the frontend may emit the model's equations in the order the user wrote them, and the builtins'
+equations (`base`, the base rewrite theory's) may come in any order. -/
 theorem isNormalizingFor_equations (M : DYModel Sig) (h : wellKinded M = true)
+    {base : Equations Sig.toGTermSignature}
+    (hbase : ∀ e, e ∈ base ↔ e ∈ M.builtins.flatMap (fun b => b.theory.equations b.S))
     {N : Sig.GTerm → Sig.GTerm}
-    (hN : IsNormalizingFor (M.builtins.flatMap (fun b => b.theory.equations b.S) ++
+    (hN : IsNormalizingFor (base ++
       ((destructorRules M).map (eqOf ·.rule) ++ groundEquations M)) N) :
     IsNormalizingFor M.equations N := by
-  have hmem : ∀ e, e ∈ M.equations ↔ e ∈ M.builtins.flatMap (fun b => b.theory.equations b.S) ++
+  have hmem : ∀ e, e ∈ M.equations ↔ e ∈ base ++
       ((destructorRules M).map (eqOf ·.rule) ++ groundEquations M) := by
     intro e
     show e ∈ M.builtins.flatMap (fun b => b.theory.equations b.S) ++ M.userEquations ↔ _
-    rw [List.mem_append, List.mem_append, mem_userEquations_iff M h e]
+    rw [List.mem_append, List.mem_append, mem_userEquations_iff M h e, hbase]
   exact isNormalizingFor_congr (fun e he => (hmem e).mpr he)
     (fun e he => (hmem e).mp he) hN
 
