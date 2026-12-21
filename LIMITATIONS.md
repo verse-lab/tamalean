@@ -1064,9 +1064,8 @@ stopped at for want of a move (never one out of fuel) whose trace the kernel acc
 (`Witness.check`, plus `Witness.nonRedundantB` under the built-in criteria). An open variable
 becomes an attacker-fresh name or a public name `A'`, `B'`, … (a prime, which no quoted Tamarin name
 contains). Where the trace is invalid, the report names the step that cannot fire, the fresh name
-generated twice or the redundant step. Under other criteria, `certify` runs the trace through their
-redundancy elimination (`Search.eliminateWitness`), and notes where that changes the trace or
-removes the violation (`Tamalean/Test/Search/ReportedTraces.lean`). Limits:
+generated twice or the redundant step. Under other criteria, `certify` reports the trace as built,
+which they need not keep (`Tamalean/Test/Search/ReportedTraces.lean`). Limits:
 
 - **xor.** No attack found on `Tamalean/Test/Attacker/XorGap.lean` (receive `<~s, ~t> ⊕ ~m` and
   `~m`, cancel, project; 11 steps): out of fuel on a `KU` of an xor sum that grows each round. None
