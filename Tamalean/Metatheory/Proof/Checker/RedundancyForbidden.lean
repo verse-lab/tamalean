@@ -122,6 +122,41 @@ end Split
 
 /-! ## The criterion among a model's criteria -/
 
+/-- The elimination of `forbiddenStep`, and its facts. -/
+@[expose] def forbiddenPass {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {heads : List (TransparentHead registry)} (R : Requirements registry heads)
+    (F : FreshRequirements registry R.deduction.deduction) :
+    RedundancyStep.Pass registry (Builtin.splitCriteria registry heads R F).NonRedundant
+      (ForbiddenDeconstruction.criterion R.closure.forbidden) where
+  eliminate dt := R.split.eliminate (R.eliminateAt true dt)
+  valid dt hv h :=
+    (splitPass R F).valid _ ((freshPass R F).valid dt hv h.1.1)
+      ⟨(freshPass R F).preserves dt hv h.1.1, (freshPass R F).establishes dt hv h.1.1⟩
+  establishes dt hv h := by
+    have h' := Builtin.nonRedundant_iff_deduction.mp h.1.1
+    have hv₁ := (freshPass R F).valid dt hv h.1.1
+    have hn₁ : (Builtin.freshOrderCriteria registry heads R F).NonRedundant
+        (R.eliminateAt true dt) :=
+      ⟨(freshPass R F).preserves dt hv h.1.1, (freshPass R F).establishes dt hv h.1.1⟩
+    have h₁ := Builtin.nonRedundant_iff_freshOrder.mp hn₁
+    exact R.split.eliminate_noForbidden R.deduction F.facts hv₁.1 h₁.2.1 h₁.2.2.1
+      h₁.2.2.2.2.2.1 h₁.2.2.2.2.2.2.1 h₁.2.2.2.2.2.2.2
+      (fun st hst => (R.closure.forbidden_single st hst).1)
+      (fun st hst => R.eliminate_noForbidden (fun _ => F.facts) hv.1 h'.2.1 h'.2.2.1
+        h'.2.2.2.2.2 rfl st hst)
+  preserves dt hv h :=
+    have hv₁ := (freshPass R F).valid dt hv h.1.1
+    have hn₁ : (Builtin.freshOrderCriteria registry heads R F).NonRedundant
+        (R.eliminateAt true dt) :=
+      ⟨(freshPass R F).preserves dt hv h.1.1, (freshPass R F).establishes dt hv h.1.1⟩
+    ⟨(splitPass R F).preserves _ hv₁ hn₁, (splitPass R F).establishes _ hv₁ hn₁⟩
+  labels dt hv h :=
+    have hv₁ := (freshPass R F).valid dt hv h.1.1
+    have hn₁ : (Builtin.freshOrderCriteria registry heads R F).NonRedundant
+        (R.eliminateAt true dt) :=
+      ⟨(freshPass R F).preserves dt hv h.1.1, (freshPass R F).establishes dt hv h.1.1⟩
+    ((splitPass R F).labels _ hv₁ hn₁).trans ((freshPass R F).labels dt hv h.1.1)
+
 /-- **No forbidden deconstruction, as a redundancy criterion** on top of the built-in criteria up
 to the product split (`Builtin.splitCriteria`): its elimination is that of deconstruction before
 construction with fresh names, whose first pass replaces a forbidden step by the theory's block,
@@ -132,34 +167,7 @@ forbidden patterns are the theory's (`OrderClosure.patterns`). -/
     (F : FreshRequirements registry R.deduction.deduction) :
     RedundancyStep registry (Builtin.splitCriteria registry heads R F).NonRedundant where
   criterion := ForbiddenDeconstruction.criterion R.closure.forbidden
-  eliminate dt := R.split.eliminate (R.eliminateAt true dt)
-  valid dt hv h :=
-    (splitStep R F).valid _ ((freshStep R F).valid dt hv h.1.1)
-      ⟨(freshStep R F).preserves dt hv h.1.1, (freshStep R F).establishes dt hv h.1.1⟩
-  establishes dt hv h := by
-    have h' := Builtin.nonRedundant_iff_deduction.mp h.1.1
-    have hv₁ := (freshStep R F).valid dt hv h.1.1
-    have hn₁ : (Builtin.freshOrderCriteria registry heads R F).NonRedundant
-        (R.eliminateAt true dt) :=
-      ⟨(freshStep R F).preserves dt hv h.1.1, (freshStep R F).establishes dt hv h.1.1⟩
-    have h₁ := Builtin.nonRedundant_iff_freshOrder.mp hn₁
-    exact R.split.eliminate_noForbidden R.deduction F.facts hv₁.1 h₁.2.1 h₁.2.2.1
-      h₁.2.2.2.2.2.1 h₁.2.2.2.2.2.2.1 h₁.2.2.2.2.2.2.2
-      (fun st hst => (R.closure.forbidden_single st hst).1)
-      (fun st hst => R.eliminate_noForbidden (fun _ => F.facts) hv.1 h'.2.1 h'.2.2.1
-        h'.2.2.2.2.2 rfl st hst)
-  preserves dt hv h :=
-    have hv₁ := (freshStep R F).valid dt hv h.1.1
-    have hn₁ : (Builtin.freshOrderCriteria registry heads R F).NonRedundant
-        (R.eliminateAt true dt) :=
-      ⟨(freshStep R F).preserves dt hv h.1.1, (freshStep R F).establishes dt hv h.1.1⟩
-    ⟨(splitStep R F).preserves _ hv₁ hn₁, (splitStep R F).establishes _ hv₁ hn₁⟩
-  labels dt hv h :=
-    have hv₁ := (freshStep R F).valid dt hv h.1.1
-    have hn₁ : (Builtin.freshOrderCriteria registry heads R F).NonRedundant
-        (R.eliminateAt true dt) :=
-      ⟨(freshStep R F).preserves dt hv h.1.1, (freshStep R F).establishes dt hv h.1.1⟩
-    ((splitStep R F).labels _ hv₁ hn₁).trans ((freshStep R F).labels dt hv h.1.1)
+  eliminate := (forbiddenPass R F).exists
   patterns := R.closure.patterns.map (·.weaken fun _ h =>
     ⟨(Builtin.nonRedundant_iff_split.mp h.1).2.2.2.2.2.2.2.1, h.2⟩)
 

@@ -23,15 +23,13 @@ the kernel:
 * **the requirements**, which the frontend emits (`registryDeductionFresh`), for the models below
   and for two of the repository's; the criteria they keep, the checker's evidence, which says that
   they include fresh names, and the forbidden patterns, which end with `kdFresh`;
-* **the elimination on traces**, by `decide +kernel`: its steps, that they replay, their labels
-  and the criterion, on
-  - a public name the protocol sends in clear, received (`irecv`): the reception becomes `pub`,
-    and the `coerce` that read it is left out;
-  - the public component of a pair the protocol sends, projected (`kd_snd`): the projection
-    becomes `pub`;
+* **traces the criterion rules out**, by `decide +kernel`:
+  - a public name the protocol sends in clear, received (`irecv`) and coerced;
+  - the public component of a pair the protocol sends, projected (`kd_snd`);
   - an exponentiation the protocol sends, raised by the attacker to the inverse of its exponent,
-    which the protocol sends too (`d_exp_0('g'^~x, inv(~x))` concludes `KD('g')`): the
-    deconstruction becomes `pub`, as `hasForbiddenKD` forbids the node;
+    which the protocol sends too (`d_exp_0('g'^~x, inv(~x))` concludes `KD('g')`), as
+    `hasForbiddenKD` forbids the node; the criteria keep a trace with its labels
+    (`RedundancyCriteria.eliminate`);
 * **the pattern**: a context that records a step concluding `KD` of a public name is closed by
   `kdFresh`, and by no other closer;
 * **a lemma on `KU`, in Tamarin's reading**: under a model over Diffie–Hellman that sends
@@ -143,16 +141,6 @@ private def clear : GDetailedTrace S := registry.traceOf
 example : (registry.replayFrom initialState clear).isSome = true ∧
     ¬ freshNamesCriterion clear := by decide +kernel
 
-/-- **The reception becomes `pub('c')`**, and the `coerce` of `'c'`, whose `KU` the run then has,
-is left out. -/
-example : names (criteria.eliminate clear) = ["Clear", "pub", "isend"] := by decide +kernel
-
-example : (registry.replayFrom initialState (criteria.eliminate clear)).isSome = true ∧
-    (criteria.eliminate clear).kuFreeLabels = clear.kuFreeLabels ∧
-    freshNamesCriterion (criteria.eliminate clear) ∧
-    DeconstructionFirst transparent registry.theory.argwise (criteria.eliminate clear) := by
-  decide +kernel
-
 /-! ### The public component of a pair -/
 
 /-- The protocol sends `<~n, 'c'>`; the attacker receives it, projects `'c'`, coerces it and
@@ -164,15 +152,6 @@ private def pair : GDetailedTrace S := registry.traceOf
 
 example : (registry.replayFrom initialState pair).isSome = true ∧
     ¬ freshNamesCriterion pair := by decide +kernel
-
-/-- **The projection becomes `pub('c')`**: the reception of the pair stays, since it has a fresh
-name. -/
-example : names (criteria.eliminate pair) = ["fr", "Pair", "irecv", "pub", "isend"] := by
-  decide +kernel
-
-example : (registry.replayFrom initialState (criteria.eliminate pair)).isSome = true ∧
-    (criteria.eliminate pair).kuFreeLabels = pair.kuFreeLabels ∧
-    freshNamesCriterion (criteria.eliminate pair) := by decide +kernel
 
 /-! ### An exponentiation raised to the inverse of its exponent -/
 
@@ -191,38 +170,21 @@ example : (registry.replayFrom initialState dexp).isSome = true ∧
     DeconstructionFirst transparent registry.theory.argwise dexp ∧
     ¬ freshNamesCriterion dexp := by decide +kernel
 
-/-- **The deconstruction becomes `pub('g')`**, and the `coerce` of `'g'` is left out.  Without
-fresh names the deconstruction stays (`registryDeductionOrder.eliminate`).  The product split
-puts `KU(~x)` before the `coerce` of `inv(~x)`: `d_inv_0` takes `~x` out of the received
-inverse, and a `coerce` makes it known (Tamarin's `insertAction` on an inverse). -/
-example : names (criteria.eliminate dexp) =
-    ["fr", "Gen", "irecv", "irecv", "d_inv_0", "coerce", "coerce", "pub", "isend"] := by
-  decide +kernel
-
 /-- The trace itself coerces `inv(~x)` before any `KU(~x)`: the split does not keep it. -/
 example : ¬ GroupSplit.criterion (splitGroups registry theorySymbols) dexp := by decide +kernel
 
+/-- Without fresh names the deconstruction stays (`registryDeductionOrder.eliminate`). -/
 example : names (registryDeductionOrder.eliminate dexp) =
     ["fr", "Gen", "irecv", "irecv", "coerce", "d_exp_0", "coerce", "isend"] := by decide +kernel
-
-example : (registry.replayFrom initialState (criteria.eliminate dexp)).isSome = true ∧
-    (criteria.eliminate dexp).kuFreeLabels = dexp.kuFreeLabels ∧
-    freshNamesCriterion (criteria.eliminate dexp) ∧
-    normalDeduction registryNormalDeduction.tests (criteria.eliminate dexp) ∧
-    DeconstructionFirst transparent registry.theory.argwise (criteria.eliminate dexp) ∧
-    GroupSplit.criterion (splitGroups registry theorySymbols) (criteria.eliminate dexp) := by
-  decide +kernel
 
 private theorem dexp_valid : registry.ValidTrace dexp :=
   ⟨GRuleRegistry.replay_traces (by decide +kernel),
     GDetailedTrace.freshUnique_of_occ (by decide +kernel)⟩
 
-/-- The same from the elimination's specification: a valid trace the criteria keep, with the
-labels of the original. -/
-theorem eliminate_dexp : registry.ValidTrace (criteria.eliminate dexp) ∧
-    criteria.NonRedundant (criteria.eliminate dexp) ∧
-    (criteria.eliminate dexp).kuFreeLabels = dexp.kuFreeLabels :=
-  criteria.eliminate_spec dexp dexp_valid
+/-- The criteria keep a valid trace with the labels of `dexp`. -/
+theorem eliminate_dexp : ∃ dt', registry.ValidTrace dt' ∧ criteria.NonRedundant dt' ∧
+    dt'.kuFreeLabels = dexp.kuFreeLabels :=
+  criteria.eliminate dexp dexp_valid
 
 /-! ### The pattern -/
 
@@ -285,10 +247,6 @@ example : (registry.replayFrom initialState received).isSome = true ∧
     DeconstructionFirst (transparentTerm registry [registryPairingHead]) registry.theory.argwise
       received ∧
     ¬ freshNamesCriterion received := by decide +kernel
-
-/-- Its elimination constructs `h('c')` from `'c'` instead. -/
-example : names ((HasRedundancyCriteria.criteria (registry := registry)).eliminate received) =
-    ["Publish", "pub", "ku_h"] := by decide +kernel
 
 end Publish
 

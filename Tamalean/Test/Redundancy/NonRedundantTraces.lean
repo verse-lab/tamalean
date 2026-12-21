@@ -353,8 +353,12 @@ example : (.kuImplicit (.metaVar ⟨0⟩) ⟨0⟩ : Reduction S).needsNonRedunda
 /-! ## Every generated model declares its criteria -/
 
 /-- MinimalPSK's are the built-in ones, pairing, fresh names, the merges and deconstruction before
-construction, whose elimination keeps the empty trace. -/
-example : (HasRedundancyCriteria.criteria (registry := registry)).eliminate [] = [] := rfl
+construction, which keep a trace with the labels of the empty one. -/
+example : ∃ dt', registry.ValidTrace dt' ∧
+    (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt' ∧
+    dt'.kuFreeLabels = GDetailedTrace.kuFreeLabels ([] : GDetailedTrace S) :=
+  (HasRedundancyCriteria.criteria (registry := registry)).eliminate (registry.traceOf [])
+    ⟨GRuleRegistry.replay_traces (by decide), GDetailedTrace.freshUnique_of_occ (by decide)⟩
 
 example : GDetailedTrace.kuFreeLabels ([] : GDetailedTrace S) = [] := rfl
 
@@ -428,11 +432,12 @@ def registeredStep :
     RedundancyStep registry (RedundancyCriteria.none : RedundancyCriteria registry).NonRedundant
     where
   criterion dt := ∀ st ∈ dt, st.lawfulRule ∈ registry.rules
-  eliminate dt := dt
-  valid _ hv _ := hv
-  establishes _ hv _ := let ⟨_, hs⟩ := hv.1; steps_registered hs
-  preserves _ _ h := h
-  labels _ _ _ := rfl
+  eliminate := RedundancyStep.Pass.exists
+    { eliminate dt := dt
+      valid _ hv _ := hv
+      establishes _ hv _ := let ⟨_, hs⟩ := hv.1; steps_registered hs
+      preserves _ _ h := h
+      labels _ _ _ := rfl }
 
 /-- The criteria with the first criterion. -/
 def registeredCriteria : RedundancyCriteria registry :=
@@ -441,11 +446,12 @@ def registeredCriteria : RedundancyCriteria registry :=
 /-- The second criterion, on top of the first: its elimination must keep it. -/
 def freshStep : RedundancyStep registry registeredCriteria.NonRedundant where
   criterion dt := dt.FreshUnique
-  eliminate dt := dt
-  valid _ hv _ := hv
-  establishes _ hv _ := hv.2
-  preserves _ _ h := h
-  labels _ _ _ := rfl
+  eliminate := RedundancyStep.Pass.exists
+    { eliminate dt := dt
+      valid _ hv _ := hv
+      establishes _ hv _ := hv.2
+      preserves _ _ h := h
+      labels _ _ _ := rfl }
 
 /-- The user's criteria. -/
 def userCriteria : RedundancyCriteria registry := registeredCriteria.extend freshStep
@@ -472,11 +478,13 @@ theorem register_fresh_unique_user_steps :
   have _hn : userCriteria.NonRedundant _ := hnonredundant
   certify_leaf
 
-/-- Back over every trace, through the bridge: the user's elimination changes no trace. -/
+/-- Back over every trace, through the bridge: the user's criteria keep every trace. -/
 example : (tamarinFormula All a b c d n #i #j.
       Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j : TraceFormula S).Holds
     registry :=
-  (userCriteria.holds_iff_of_eliminate_id fun _ => rfl).mpr register_fresh_unique_user_steps
+  (userCriteria.holds_iff_of_nonRedundant fun _ hv =>
+    ⟨⟨trivial, let ⟨_, hs⟩ := hv.1; steps_registered hs⟩, hv.2⟩).mpr
+    register_fresh_unique_user_steps
 
 /-- The same through the bridge for all criteria, which takes the side condition instead. -/
 example : (tamarinFormula All a b c d n #i #j.
@@ -569,11 +577,12 @@ def appendNilStep :
     RedundancyStep registry (RedundancyCriteria.none : RedundancyCriteria registry).NonRedundant
     where
   criterion _ := True
-  eliminate dt := dt ++ []
-  valid dt hv _ := by simpa using hv
-  establishes _ _ _ := trivial
-  preserves _ _ _ := trivial
-  labels dt _ _ := by simp
+  eliminate := RedundancyStep.Pass.exists
+    { eliminate dt := dt ++ []
+      valid dt hv _ := by simpa using hv
+      establishes _ _ _ := trivial
+      preserves _ _ _ := trivial
+      labels dt _ _ := by simp }
 
 /-- The criteria with it. -/
 def appendNilCriteria : RedundancyCriteria registry := RedundancyCriteria.none.extend appendNilStep
@@ -854,7 +863,7 @@ run_meta do
   expectMention ``no_fresh_fails_user ``Witness.not_holdsNonRedundant_of_check false
   -- the identity bridge is not what the tactics cross
   expectMention ``running_implies_fresh_bridged
-    ``Tamalean.Engine.ModuloTheory.holds_iff_holdsNonRedundant_of_eliminate_id false
+    ``Tamalean.Engine.ModuloTheory.holds_iff_holdsNonRedundant_of_nonRedundant false
 
 -- Lean's axioms only.
 run_meta do

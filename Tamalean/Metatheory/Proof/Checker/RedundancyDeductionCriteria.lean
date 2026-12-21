@@ -310,11 +310,12 @@ def step (hr : Requirements registry) :
     RedundancyStep registry
       (RedundancyCriteria.none.extend (normalConstruction registry hr.normal)).NonRedundant where
   criterion := normalDeduction hr.deduction
-  eliminate := eliminate hr
-  valid _ hv _ := eliminate_valid hr hv
-  establishes _ hv _ := eliminate_criterion hr hv.1
-  preserves _ hv _ := ⟨trivial, eliminate_normalConstruction hr hv.1⟩
-  labels _ hv _ := kuFreeLabels_eliminate hr hv.1
+  eliminate := RedundancyStep.Pass.exists
+    { eliminate := eliminate hr
+      valid _ hv _ := eliminate_valid hr hv
+      establishes _ hv _ := eliminate_criterion hr hv.1
+      preserves _ hv _ := ⟨trivial, eliminate_normalConstruction hr hv.1⟩
+      labels _ hv _ := kuFreeLabels_eliminate hr hv.1 }
   patterns := [unadmittedRule hr.patterns _, unadmittedPremise hr.patterns _,
     twice _ hr.deduction fun _ hg => (hr.single_spec hg).2,
     cancelling hr.patterns _ (Sig.funSymbols.filter hr.deduction.inT)]

@@ -387,11 +387,12 @@ def step (hr : Requirements registry) (Pre : GDetailedTrace Sig → Prop)
     (hpre : ∀ dt, registry.ValidTrace dt → Pre dt → Pre (eliminate registry dt)) :
     RedundancyStep registry Pre where
   criterion := criterion registry
-  eliminate := eliminate registry
-  valid _ hv _ := eliminate_valid hr hv
-  establishes _ _ _ := eliminate_criterion hr
-  preserves := hpre
-  labels _ hv _ := kuFreeLabels_eliminate hr hv.1
+  eliminate := RedundancyStep.Pass.exists
+    { eliminate := eliminate registry
+      valid _ hv _ := eliminate_valid hr hv
+      establishes _ _ _ := eliminate_criterion hr
+      preserves := hpre
+      labels _ hv _ := kuFreeLabels_eliminate hr hv.1 }
   patterns := [secondArgument Pre]
 
 end CommutativeDeconstruction

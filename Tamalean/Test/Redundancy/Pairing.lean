@@ -282,11 +282,9 @@ What is checked here:
   Diffie-Hellman or xor, where a construction can cancel to a pair, through normal construction
   (`NormalConstruction`); and `KU(<'1', x>) ⇒ KU(x)` over a multiset model's and a
   ground-equation model's non-redundant traces, by `certify`;
-* the elimination on a concrete trace, by `decide`: an attacker who decrypts an initiator's first
-  message after a reveal and coerces the pair `<'1', ~n>` has the `coerce` replaced by the
-  projections, the components' coercions and `ku_pair`; the result replays, has the same labels
-  once `KU` actions and silent steps are dropped, and coerces no pair (the model's fresh names
-  then construct the component `'1'` instead of projecting and coercing it);
+* a concrete trace, by `decide`: an attacker who decrypts an initiator's first message after a
+  reveal and coerces the pair `<'1', ~n>`, and that the criteria keep a trace with its labels
+  (`RedundancyCriteria.eliminate`);
 * the branch of eager splitting, by `decide`: the checker over non-redundant traces adds the
   components' `KU` before the pair's, the checker over every trace rejects the reduction, and so
   do criteria without the evidence;
@@ -427,38 +425,17 @@ example : (pairingEliminate registry [registryPairingHead] dt).map (·.lawfulRul
       "irecv", "kd_sdec", "kd_fst", "coerce", "kd_snd", "coerce", "ku_pair", "isend"] := by
   decide
 
-/-- …and the model's deconstruction before construction with fresh names, which comes last,
-constructs the public `'1'` instead of projecting and coercing it, and receives the message before
-it coerces the key: -/
-example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
-    ["fr", "registerPsk", "fr", "initA", "fr", "i1Send", "revealPsk", "irecv", "irecv",
-      "coerce", "kd_sdec", "pub", "kd_snd", "coerce", "ku_pair", "isend"] := by
-  decide
-
-/-- …which still replay… -/
-example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by decide
-
-/-- …with the same labels once `KU` actions and silent steps are dropped (the `K` of the sent
-pair among them)… -/
-example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide
-
 /-- …and coerce no pair, where the input coerces one. -/
 example : (dt.filter (transparentCoerce registry [registryPairingHead])).length = 1 := by
-  decide
-
-example :
-    ((criteria.eliminate dt).filter (transparentCoerce registry [registryPairingHead])).length =
-      0 := by
   decide
 
 private theorem dt_valid : registry.ValidTrace dt :=
   ⟨GRuleRegistry.replay_traces (by decide), GDetailedTrace.freshUnique_of_occ (by decide)⟩
 
-/-- The same from the elimination's specification: a valid, non-redundant trace. -/
-theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
-    criteria.NonRedundant (criteria.eliminate dt) :=
-  let ⟨hv, hn, _⟩ := criteria.eliminate_spec dt dt_valid
-  ⟨hv, hn⟩
+/-- The criteria keep a valid trace with the labels of `dt`. -/
+theorem eliminate_dt : ∃ dt', registry.ValidTrace dt' ∧ criteria.NonRedundant dt' ∧
+    dt'.kuFreeLabels = dt.kuFreeLabels :=
+  criteria.eliminate dt dt_valid
 
 /-! ## The branch of eager splitting -/
 

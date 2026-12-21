@@ -231,17 +231,10 @@ example : Refutation.Checker.ReductionEvidence.transparent (R := criteria) = [(.
     Refutation.Checker.ReductionEvidence.constructionNormalAC (R := criteria) = [.xor] := by
   decide
 
-/-- **The criteria's elimination on the three traces** has the steps of normal deduction's. -/
-example : names (criteria.eliminate twice) = names (requirements.eliminate twice) ∧
-    names (criteria.eliminate unadmitted) = names (requirements.eliminate unadmitted) ∧
-    names (criteria.eliminate extra) = names (requirements.eliminate extra) := by decide +kernel
-
-/-- The same from the elimination's specification: a valid trace the criteria keep, with the
-labels of the original. -/
-theorem eliminate_twice : registry.ValidTrace (criteria.eliminate twice) ∧
-    criteria.NonRedundant (criteria.eliminate twice) ∧
-    (criteria.eliminate twice).kuFreeLabels = twice.kuFreeLabels :=
-  criteria.eliminate_spec twice twice_valid
+/-- The criteria keep a valid trace with the labels of `twice`. -/
+theorem eliminate_twice : ∃ dt', registry.ValidTrace dt' ∧ criteria.NonRedundant dt' ∧
+    dt'.kuFreeLabels = twice.kuFreeLabels :=
+  criteria.eliminate twice twice_valid
 
 end Names
 

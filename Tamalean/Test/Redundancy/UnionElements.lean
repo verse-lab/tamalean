@@ -57,10 +57,10 @@ What is checked here:
   no known union of two of its elements, as in Tamarin;
 * `part_before_union`, whose parts are message variables, which may stand for unions: false
   over every trace and over the non-redundant ones, as its instance is;
-* the elimination on the trace that coerces the union first, and the criterion decided on
-  concrete traces;
-* one element out: the elimination on a trace that takes a union of two elements out of the
-  union received, and on one that takes an element out of that;
+* the trace that coerces the union first, for which the criteria keep a trace with its labels
+  (`RedundancyCriteria.eliminate`), and the criterion decided on concrete traces;
+* one element out, decided on a trace that takes a union of two elements out of the union
+  received, and on one that takes an element out of that;
 * what `certify` does with a trace on this model: it refuses a statement over the non-redundant
   traces that a trace would prove, since its check of a trace's criteria does not decide union
   elements;
@@ -591,33 +591,14 @@ def dt : GDetailedTrace S := Witness.traceOfD registry Traces.coerced
 example : dt.map (·.lawfulRule.rule.name) = ["fr", "fr", "R", "irecv", "coerce"] := by
   decide +kernel
 
-/-- **The elimination makes the elements known before the union is coerced**: it takes each of
-the union's three elements out of the union itself, one at a time, derives each, and then coerces
-the union.  Fresh names then replace the deconstruction and the `coerce` of `'c'`, which has no
-fresh name, by `pub`.  The result is the trace Tamarin finds for `no_two_element_union`… -/
-example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
-    ["fr", "fr", "R", "irecv", "d_mun", "coerce", "d_mun", "coerce", "pub", "coerce"] := by
-  decide +kernel
-
-/-- …the result replays… -/
-example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by
-  decide +kernel
-
-/-- …with the same labels once `KU` actions and silent steps are dropped… -/
-example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide +kernel
-
-/-- …and meets the criterion, which the input does not. -/
-example : ElementsFirst Fun.mun (criteria.eliminate dt) := by decide +kernel
-
 private theorem dt_valid : registry.ValidTrace dt :=
   have hc : Witness.check registry elementFormula.neg Traces.coerced = true := by decide +kernel
   ⟨Witness.traces_of_check hc, Witness.freshUnique_of_check hc⟩
 
-/-- The same from the elimination's specification: a valid, non-redundant trace. -/
-theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
-    criteria.NonRedundant (criteria.eliminate dt) :=
-  let ⟨hv, hn, _⟩ := criteria.eliminate_spec dt dt_valid
-  ⟨hv, hn⟩
+/-- The criteria keep a valid trace with the labels of `dt`. -/
+theorem eliminate_dt : ∃ dt', registry.ValidTrace dt' ∧ criteria.NonRedundant dt' ∧
+    dt'.kuFreeLabels = dt.kuFreeLabels :=
+  criteria.eliminate dt dt_valid
 
 /-! ## One element out
 
@@ -659,36 +640,6 @@ example : (registry.replayFrom initialState dtChained).isSome = true := by decid
 /-- …in which the union deconstruction concludes a union. -/
 example : ¬ OneElementOut Fun.mun dtTwo := by decide +kernel
 example : ¬ OneElementOut Fun.mun dtChained := by decide +kernel
-
-/-- **The elimination takes the elements out one at a time**: `~a` and `~b` out of the union
-received, and the coerced `~a ++ ~b` is built from them, the `KU` of each derived from its `KD`
-by `coerce`… -/
-example : (criteria.eliminate dtTwo).map (·.lawfulRule.rule.name) =
-    ["fr", "fr", "R", "irecv", "d_mun", "d_mun", "coerce", "coerce", "ku_mun"] := by
-  decide +kernel
-
-/-- …the result replays, with the same labels once `KU` actions and silent steps are dropped… -/
-example : (registry.replayFrom initialState (criteria.eliminate dtTwo)).isSome = true := by
-  decide +kernel
-
-example : (criteria.eliminate dtTwo).kuFreeLabels = dtTwo.kuFreeLabels := by decide +kernel
-
-/-- …and the criteria keep it. -/
-example : criteria.NonRedundant (criteria.eliminate dtTwo) :=
-  Builtin.nonRedundant_iff_unionFresh.mpr
-    ⟨pairing_of_all (by decide +kernel), by decide +kernel, by decide +kernel, by decide +kernel,
-      by decide +kernel, by decide +kernel⟩
-
-/-- **A deconstruction of a union the elimination drops goes**: `~a` is taken out of the union
-received.  The step that takes `~b` out of it stays: no step before it concludes `KD(~b)`. -/
-example : (criteria.eliminate dtChained).map (·.lawfulRule.rule.name) =
-    ["fr", "fr", "R", "irecv", "d_mun", "d_mun", "coerce"] := by
-  decide +kernel
-
-example : (registry.replayFrom initialState (criteria.eliminate dtChained)).isSome = true ∧
-    (criteria.eliminate dtChained).kuFreeLabels = dtChained.kuFreeLabels ∧
-    OneElementOut Fun.mun (criteria.eliminate dtChained) := by
-  decide +kernel
 
 /-! ## The chain step at a union: one element out
 

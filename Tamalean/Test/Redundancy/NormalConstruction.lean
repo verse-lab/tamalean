@@ -37,11 +37,8 @@ What is checked here, for both:
   ciphertext and the key, and cancels the key by a construction (`ku_exp` of `inv(~k)`,
   `ku_xor` of `~k`), concluding `KU(<'1', ~n>)`.  Normal construction replaces that
   construction by the theory's deconstruction rule at the coerced ciphertext (`d_exp_0`,
-  `d_xor_0`) and a `coerce` of the pair; normal deduction's elimination, which comes next among
-  both models' criteria, leaves out the `coerce`s of terms nothing reads as `KU`, that of the
-  pair among them, so pairing finds nothing to take apart; the
-  result replays, has the same labels once `KU` actions and silent steps are dropped, and has
-  no construction at a theory symbol that concludes a layer atom;
+  `d_xor_0`) and a `coerce` of the pair; the criteria keep a trace with the input's labels
+  (`RedundancyCriteria.eliminate`);
 * a construction whose cancelled atom the attacker built himself is dropped: its conclusion is
   known already;
 * `KU(<'1', x>) @ #i ⇒ ∃ #j. KU(x) @ #j`, which Tamarin 1.10.0 verifies on both models
@@ -196,42 +193,19 @@ example : collapsing registry inT dt = 1 := by decide +kernel
 
 /-- **Normal construction replaces the cancelling construction** by `d_exp_0` at the coerced
 `<'1', ~n>^~k` with the construction's own valuation (exponent `inv(~k)`), and a `coerce` of the
-pair… -/
+pair. -/
 example : (normalEliminate registry inT dt).map (·.lawfulRule.rule.name) =
     ["fr", "fr", "Leak", "irecv", "coerce", "irecv", "coerce", "ku_inv", "d_exp_0", "coerce"] := by
-  decide +kernel
-
-/-- …and normal deduction, which comes next, leaves out the `coerce`s of `<'1', ~n>^~k` and of the
-pair, terms the attacker has as `KD` and nothing reads as `KU`: its elimination answers a step
-that only makes a known term known again by nothing.  So pairing has no coerced pair to take
-apart. -/
-example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
-    ["fr", "fr", "Leak", "irecv", "irecv", "coerce", "ku_inv", "d_exp_0"] := by
-  decide +kernel
-
-/-- The result replays… -/
-example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by
-  decide +kernel
-
-/-- …with the same labels once `KU` actions and silent steps are dropped… -/
-example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide +kernel
-
-/-- …and no construction the criterion rules out, nor a coerced pair. -/
-example : collapsing registry inT (criteria.eliminate dt) = 0 := by decide +kernel
-
-example : ((criteria.eliminate dt).filter
-    (transparentCoerce registry [registryPairingHead])).length = 0 := by
   decide +kernel
 
 private theorem dt_valid : registry.ValidTrace dt :=
   ⟨GRuleRegistry.replay_traces (by decide +kernel),
     GDetailedTrace.freshUnique_of_occ (by decide +kernel)⟩
 
-/-- The same from the elimination's specification: a valid, non-redundant trace. -/
-theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
-    criteria.NonRedundant (criteria.eliminate dt) :=
-  let ⟨hv, hn, _⟩ := criteria.eliminate_spec dt dt_valid
-  ⟨hv, hn⟩
+/-- The criteria keep a valid trace with the labels of `dt`. -/
+theorem eliminate_dt : ∃ dt', registry.ValidTrace dt' ∧ criteria.NonRedundant dt' ∧
+    dt'.kuFreeLabels = dt.kuFreeLabels :=
+  criteria.eliminate dt dt_valid
 
 /-- A cancellation of an atom the attacker built himself: `ku_exp(<'1', 'a'>^~k, inv(~k))` after
 building `<'1', 'a'>^~k` from `<'1', 'a'>`.  The pair is known by construction, so the
@@ -465,28 +439,13 @@ example : (normalEliminate registry inT dt).map (·.lawfulRule.rule.name) =
     ["fr", "fr", "Leak", "irecv", "coerce", "irecv", "coerce", "d_xor_0", "coerce"] := by
   decide +kernel
 
-/-- Among the model's criteria normal deduction comes next, whose elimination keeps what is known
-as `KU` or as `KD`: the two `coerce` steps of what the attacker has as `KD` go, and nothing is
-left for pairing (`Tamalean/Test/Redundancy/NormalDeductionXor.lean`). -/
-example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
-    ["fr", "fr", "Leak", "irecv", "irecv", "coerce", "d_xor_0"] := by
-  decide +kernel
-
-example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by
-  decide +kernel
-
-example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide +kernel
-
-example : collapsing registry inT (criteria.eliminate dt) = 0 := by decide +kernel
-
 private theorem dt_valid : registry.ValidTrace dt :=
   ⟨GRuleRegistry.replay_traces (by decide +kernel),
     GDetailedTrace.freshUnique_of_occ (by decide +kernel)⟩
 
-theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
-    criteria.NonRedundant (criteria.eliminate dt) :=
-  let ⟨hv, hn, _⟩ := criteria.eliminate_spec dt dt_valid
-  ⟨hv, hn⟩
+theorem eliminate_dt : ∃ dt', registry.ValidTrace dt' ∧ criteria.NonRedundant dt' ∧
+    dt'.kuFreeLabels = dt.kuFreeLabels :=
+  criteria.eliminate dt dt_valid
 
 abbrev kuPair : TraceFormula S :=
   tamarinFormula All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j

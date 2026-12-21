@@ -228,9 +228,9 @@ No formula appears: the bridge to the traces the criterion keeps is proved once,
 criteria (`RedundancyCriteria.holds_iff`).
 
 What is checked here:
-* the elimination on a concrete trace with an abort, by `decide`: the abort is gone, the
-  other steps are unchanged and still replay, the labels are the same, and the result meets the
-  criterion while the input does not;
+* the criterion's elimination on a concrete trace with an abort, by `decide`: the abort is gone,
+  the other steps are unchanged and still replay, the labels are the same, and the result meets
+  the criterion while the input does not;
 * the model declaring the criterion on top of its built-in criteria (pairing, fresh names, the
   merges and deconstruction before construction), the composition obligation discharged because
   the built-in criteria survive dropping steps, and a bridgeable lemma refuted over the traces
@@ -297,22 +297,27 @@ theorem not_mem_label {st : GStep S} (h : FiresAbort st) (a : GAction S) :
   simp [FiresAbort] at h
   simp [GStep.label, h, abort, abortRule]
 
+/-- The elimination of "no aborts": it drops the steps that fire `abort`. -/
+def dropAborts (dt : GDetailedTrace S) : GDetailedTrace S :=
+  dt.filter fun st => st.lawfulRule != abort
+
 /-- **The criterion "no aborts"**, on top of earlier criteria `Pre` that survive dropping
 steps. -/
 def noAbort (Pre : GDetailedTrace S → Prop)
     (hPre : ∀ dt dt', List.Sublist dt' dt → Pre dt → Pre dt') :
     RedundancyStep registry Pre where
   criterion := StepLocal fun st => ¬ FiresAbort st
-  eliminate := List.filter fun st => st.lawfulRule != abort
-  labels dt _ _ := GDetailedTrace.kuFreeLabels_filter fun st _ hk a ha =>
-    absurd ha (not_mem_label (by simpa [FiresAbort] using hk) a)
-  valid dt hv _ := hv.of_kuFreeLabels
-    (hv.1.filter fun st _ hk f => not_mem_conclusion (by simpa [FiresAbort] using hk) f)
-    (GDetailedTrace.kuFreeLabels_filter fun st _ hk a ha =>
-      absurd ha (not_mem_label (by simpa [FiresAbort] using hk) a))
-  establishes dt _ _ st hst := by
-    simpa [FiresAbort] using StepLocal.filter _ dt st hst
-  preserves dt _ hpre := hPre _ _ List.filter_sublist hpre
+  eliminate := RedundancyStep.Pass.exists
+    { eliminate := dropAborts
+      labels dt _ _ := GDetailedTrace.kuFreeLabels_filter fun st _ hk a ha =>
+        absurd ha (not_mem_label (by simpa [FiresAbort] using hk) a)
+      valid dt hv _ := hv.of_kuFreeLabels
+        (hv.1.filter fun st _ hk f => not_mem_conclusion (by simpa [FiresAbort] using hk) f)
+        (GDetailedTrace.kuFreeLabels_filter fun st _ hk a ha =>
+          absurd ha (not_mem_label (by simpa [FiresAbort] using hk) a))
+      establishes dt _ _ st hst := by
+        simpa [FiresAbort] using StepLocal.filter _ dt st hst
+      preserves dt _ hpre := hPre _ _ List.filter_sublist hpre }
   patterns := [ForbiddenPattern.ofStep "abort" (fun r _ _ => r == abort)
     fun hn st hst _ _ _ _ hbad hm => hn.2 st hst (hm.1.trans (by simpa using hbad))]
 
@@ -374,26 +379,28 @@ example : (registry.replay withAbort).isSome = true := by decide
 example : ¬ StepLocal (fun st => ¬ FiresAbort st) dt := by
   unfold StepLocal FiresAbort; decide
 
-/-- **The elimination drops the abort**, and keeps the other steps in order… -/
-example : (criteria.eliminate dt).map (·.lawfulRule) =
+/-- **The criterion's elimination drops the abort** (`dropAborts`), and keeps the other steps in
+order… -/
+example : (dropAborts dt).map (·.lawfulRule) =
     (registry.traceOf withoutAbort).map (·.lawfulRule) := by decide
 
-example : (criteria.eliminate dt).length = 6 := by decide
+example : (dropAborts dt).length = 6 := by decide
 
 /-- …which still replay… -/
-example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by decide
+example : (registry.replayFrom initialState (dropAborts dt)).isSome = true := by decide
 
 /-- …with the same labels once `KU` actions and silent steps are dropped… -/
-example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide
+example : (dropAborts dt).kuFreeLabels = dt.kuFreeLabels := by decide
 
 /-- …and meet the criterion. -/
-example : StepLocal (fun st => ¬ FiresAbort st) (criteria.eliminate dt) := by
+example : StepLocal (fun st => ¬ FiresAbort st) (dropAborts dt) := by
   unfold StepLocal FiresAbort; decide
 
-/-- The same, from the elimination's specification. -/
-example : criteria.NonRedundant (criteria.eliminate dt) :=
-  (criteria.eliminate_spec dt ⟨GRuleRegistry.replay_traces (by decide),
-    GDetailedTrace.freshUnique_of_occ (by decide)⟩).2.1
+/-- The criteria keep a valid trace with the labels of `dt`. -/
+example : ∃ dt', registry.ValidTrace dt' ∧ criteria.NonRedundant dt' ∧
+    dt'.kuFreeLabels = dt.kuFreeLabels :=
+  criteria.eliminate dt ⟨GRuleRegistry.replay_traces (by decide),
+    GDetailedTrace.freshUnique_of_occ (by decide)⟩
 
 /-! ## The model declares the criterion -/
 
@@ -448,8 +455,7 @@ private theorem dt_starts :
 
 /-- **The witness, run through the elimination**, is a non-redundant witness. -/
 example : someStart.SatNonRedundant registry criteria :=
-  let ⟨hv, hn, hφ⟩ := criteria.eliminate_witness (by decide) dt_valid dt_starts
-  ⟨_, hv, hn, hφ⟩
+  criteria.eliminate_witness (by decide) dt_valid dt_starts
 
 /-- The same through the bridge for witnesses. -/
 example : someStart.SatNonRedundant registry criteria :=

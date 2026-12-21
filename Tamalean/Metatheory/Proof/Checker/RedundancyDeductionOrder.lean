@@ -1812,23 +1812,24 @@ def step {heads : List (TransparentHead registry)} (R : Requirements registry he
     RedundancyStep registry
       (Builtin.deductionCriteria registry heads R.deduction R.commutative).NonRedundant where
   criterion := DeconstructionFirst (transparentTerm registry heads) registry.theory.argwise
-  eliminate := R.eliminate
-  valid dt hv h :=
-    have h' := Builtin.nonRedundant_iff_deduction.mp h
-    hv.of_kuFreeLabels (R.eliminate_traces noFreshFacts hv.1 h'.2.1 h'.2.2.1 h'.2.2.2.2.2)
-      (R.kuFreeLabels_eliminate noFreshFacts hv.1 h'.2.1 h'.2.2.1 h'.2.2.2.2.2)
-  establishes dt hv h :=
-    have h' := Builtin.nonRedundant_iff_deduction.mp h
-    R.eliminate_criterion noFreshFacts hv.1 h'.2.1 h'.2.2.1 h'.2.2.2.2.2
-  preserves dt hv h := by
-    have h' := Builtin.nonRedundant_iff_deduction.mp h
-    obtain ⟨hnd, hpair, hcomm, hku, hkd⟩ :=
-      R.eliminate_kept noFreshFacts hv.1 h'.2.1 h'.2.2.1 h'.2.2.2.2.2
-    exact Builtin.nonRedundant_iff_deduction.mpr ⟨R.deduction.normalConstruction_of_normalDeduction
-      (R.eliminate_traces noFreshFacts hv.1 h'.2.1 h'.2.2.1 h'.2.2.2.2.2) hnd, hnd, hpair, hku, hkd, hcomm⟩
-  labels dt hv h :=
-    have h' := Builtin.nonRedundant_iff_deduction.mp h
-    R.kuFreeLabels_eliminate noFreshFacts hv.1 h'.2.1 h'.2.2.1 h'.2.2.2.2.2
+  eliminate := RedundancyStep.Pass.exists
+    { eliminate := R.eliminate
+      valid dt hv h :=
+        have h' := Builtin.nonRedundant_iff_deduction.mp h
+        hv.of_kuFreeLabels (R.eliminate_traces noFreshFacts hv.1 h'.2.1 h'.2.2.1 h'.2.2.2.2.2)
+          (R.kuFreeLabels_eliminate noFreshFacts hv.1 h'.2.1 h'.2.2.1 h'.2.2.2.2.2)
+      establishes dt hv h :=
+        have h' := Builtin.nonRedundant_iff_deduction.mp h
+        R.eliminate_criterion noFreshFacts hv.1 h'.2.1 h'.2.2.1 h'.2.2.2.2.2
+      preserves dt hv h := by
+        have h' := Builtin.nonRedundant_iff_deduction.mp h
+        obtain ⟨hnd, hpair, hcomm, hku, hkd⟩ :=
+          R.eliminate_kept noFreshFacts hv.1 h'.2.1 h'.2.2.1 h'.2.2.2.2.2
+        exact Builtin.nonRedundant_iff_deduction.mpr ⟨R.deduction.normalConstruction_of_normalDeduction
+          (R.eliminate_traces noFreshFacts hv.1 h'.2.1 h'.2.2.1 h'.2.2.2.2.2) hnd, hnd, hpair, hku, hkd, hcomm⟩
+      labels dt hv h :=
+        have h' := Builtin.nonRedundant_iff_deduction.mp h
+        R.kuFreeLabels_eliminate noFreshFacts hv.1 h'.2.1 h'.2.2.1 h'.2.2.2.2.2 }
 
 /-! ## With fresh names -/
 
@@ -1866,20 +1867,13 @@ theory has no table. -/
   | some c => [c.pattern.weaken fun _ h => (Builtin.nonRedundant_iff_deduction.mp h.1).2.1]
   | none => []
 
-/-- **Deconstruction before construction with fresh names, as one redundancy criterion** on top
-of the built-in criteria with normal deduction: no step concludes `KD t` after a step concluding
-`KU t`, a step concluding `KU t` after a step concluding `KD t` is a `coerce` unless `t` is
-transparent or an application of a symbol at which the carrier is not argument-wise, and no step
-concludes `KD` of a term without a fresh name (Tamarin's forbidden-`KD` condition).  One elimination establishes both (`Requirements.eliminateAt true`), and the
-criterion contributes the forbidden pattern `kdFresh`, and the impossible-chain closer where the
-requirements have a table of heads (`chainPatterns`): Tamarin's `hasImpossibleChain` reads its
-forbidden-`KD` condition too, for a chain from a term without fresh names. -/
-@[expose] def freshStep {heads : List (TransparentHead registry)} (R : Requirements registry heads)
+/-- The elimination of `freshStep`, and its facts. -/
+@[expose] def freshPass {heads : List (TransparentHead registry)} (R : Requirements registry heads)
     (F : FreshRequirements registry R.deduction.deduction) :
-    RedundancyStep registry
-      (Builtin.deductionCriteria registry heads R.deduction R.commutative).NonRedundant where
-  criterion dt :=
-    DeconstructionFirst (transparentTerm registry heads) registry.theory.argwise dt ∧ freshNamesCriterion dt
+    RedundancyStep.Pass registry
+      (Builtin.deductionCriteria registry heads R.deduction R.commutative).NonRedundant
+      fun dt => DeconstructionFirst (transparentTerm registry heads) registry.theory.argwise dt ∧
+        freshNamesCriterion dt where
   eliminate := R.eliminateAt true
   valid dt hv h :=
     have h' := Builtin.nonRedundant_iff_deduction.mp h
@@ -1899,6 +1893,22 @@ forbidden-`KD` condition too, for a chain from a term without fresh names. -/
   labels dt hv h :=
     have h' := Builtin.nonRedundant_iff_deduction.mp h
     R.kuFreeLabels_eliminate (fun _ => F.facts) hv.1 h'.2.1 h'.2.2.1 h'.2.2.2.2.2
+
+/-- **Deconstruction before construction with fresh names, as one redundancy criterion** on top
+of the built-in criteria with normal deduction: no step concludes `KD t` after a step concluding
+`KU t`, a step concluding `KU t` after a step concluding `KD t` is a `coerce` unless `t` is
+transparent or an application of a symbol at which the carrier is not argument-wise, and no step
+concludes `KD` of a term without a fresh name (Tamarin's forbidden-`KD` condition).  One elimination establishes both (`Requirements.eliminateAt true`), and the
+criterion contributes the forbidden pattern `kdFresh`, and the impossible-chain closer where the
+requirements have a table of heads (`chainPatterns`): Tamarin's `hasImpossibleChain` reads its
+forbidden-`KD` condition too, for a chain from a term without fresh names. -/
+@[expose] def freshStep {heads : List (TransparentHead registry)} (R : Requirements registry heads)
+    (F : FreshRequirements registry R.deduction.deduction) :
+    RedundancyStep registry
+      (Builtin.deductionCriteria registry heads R.deduction R.commutative).NonRedundant where
+  criterion dt :=
+    DeconstructionFirst (transparentTerm registry heads) registry.theory.argwise dt ∧ freshNamesCriterion dt
+  eliminate := (freshPass R F).exists
   patterns := [(kdFresh F.construction.laws).weaken fun _ h => ⟨h.1, h.2.2⟩] ++ chainPatterns R
 
 end DeductionOrder
