@@ -878,6 +878,28 @@ end AnswersKU
 
 /-! ## What a theory supplies -/
 
+/-- What `OrderClosure.spec` states of the block `block`. -/
+abbrev OrderClosure.Spec (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : TheoryDeduction Sig)
+    (heads : List (TransparentHead registry)) (singles : Bool) (forbidden : GStep Sig → Bool)
+    (block : Bool → GDetailedTrace Sig → GStep Sig → GDetailedTrace Sig) : Prop :=
+  ∀ {fresh : Bool} {acc : GDetailedTrace Sig} {t : GState Sig} {st : GStep Sig}
+    {g : Sig.FunSym} {i : Nat}, (fresh = true → FreshFacts registry D) →
+    GSteps registry initialState acc t → Kept registry D heads fresh acc → DerivedOnce acc →
+    st.theory = registry.theory → D.inT g = true → i < Sig.funArity g →
+    st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig g i → AdmittedDeconstruction D st →
+    (∀ k < Sig.funArity g, k ≠ i →
+      GFact.KU (registry.theory.normTerm (st.valuation ⟨k⟩)) ∈ t.persistent) →
+    (GFact.KU (registry.theory.normTerm (st.valuation ⟨i⟩)) ∈ t.persistent ∧
+        GFact.KD (registry.theory.normTerm (st.valuation ⟨i⟩)) ∉ t.persistent) ∨
+      (singles = true ∧ g ∈ D.single ∧ Known t (registry.theory.normTerm (st.valuation ⟨i⟩))) ∨
+      (fresh = true ∧ forbidden st = true ∧
+        GFact.KD (registry.theory.normTerm (st.valuation ⟨i⟩)) ∈ t.persistent) →
+    ¬ Known t (registry.theory.normTerm (.func g (constructionArgs st.valuation g))) →
+    ∃ t', GrowsBy registry D heads singles fresh acc t (block fresh acc st) t' ∧
+      GFact.KU (registry.theory.normTerm (.func g (constructionArgs st.valuation g))) ∈
+        t'.persistent
+
 /-- **What a theory supplies for deconstruction before construction**: for a deconstruction at
 a theory symbol whose `KD` premise the new run has only as `KU`, a block of steps after which the
 run has `KU` of what the step concludes `KD` of.  On the traces the earlier criteria keep the
@@ -901,10 +923,8 @@ patterns that read the condition off a refutation context (`patterns`).  None by
 structure OrderClosure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : TheoryDeduction Sig)
     (heads : List (TransparentHead registry)) where
-  /-- The block, from the flag, the run so far and the step. -/
-  block : Bool → GDetailedTrace Sig → GStep Sig → GDetailedTrace Sig
-  /-- The blocks may have steps that some step may not follow. -/
-  unfollowed : Bool
+  /-- The blocks may deconstruct at a symbol of `single`. -/
+  singles : Bool
   /-- The deconstructions the theory forbids. -/
   forbidden : GStep Sig → Bool := constFalse
   /-- A forbidden step is one that some step may not follow, and the blocks have none. -/
@@ -913,23 +933,25 @@ structure OrderClosure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   /-- The forbidden patterns that read the forbidden steps off a context. -/
   patterns : List (ForbiddenPattern registry fun dt =>
     freshNamesCriterion dt ∧ ∀ st ∈ dt, forbidden st = false) := []
-  spec : ∀ {fresh : Bool} {acc : GDetailedTrace Sig} {t : GState Sig} {st : GStep Sig}
-    {g : Sig.FunSym} {i : Nat}, (fresh = true → FreshFacts registry D) →
-    GSteps registry initialState acc t → Kept registry D heads fresh acc → DerivedOnce acc →
-    st.theory = registry.theory → D.inT g = true → i < Sig.funArity g →
-    st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig g i → AdmittedDeconstruction D st →
-    (∀ k < Sig.funArity g, k ≠ i →
-      GFact.KU (registry.theory.normTerm (st.valuation ⟨k⟩)) ∈ t.persistent) →
-    (GFact.KU (registry.theory.normTerm (st.valuation ⟨i⟩)) ∈ t.persistent ∧
-        GFact.KD (registry.theory.normTerm (st.valuation ⟨i⟩)) ∉ t.persistent) ∨
-      (unfollowed = true ∧ (∃ p ∈ D.notFollows, p.2 = g) ∧
-        Known t (registry.theory.normTerm (st.valuation ⟨i⟩))) ∨
-      (fresh = true ∧ forbidden st = true ∧
-        GFact.KD (registry.theory.normTerm (st.valuation ⟨i⟩)) ∈ t.persistent) →
-    ¬ Known t (registry.theory.normTerm (.func g (constructionArgs st.valuation g))) →
-    ∃ t', GrowsBy registry D heads unfollowed fresh acc t (block fresh acc st) t' ∧
-      GFact.KU (registry.theory.normTerm (.func g (constructionArgs st.valuation g))) ∈
-        t'.persistent
+  /-- A block exists, with `Spec`. -/
+  exists_block : ∃ block : Bool → GDetailedTrace Sig → GStep Sig → GDetailedTrace Sig,
+    OrderClosure.Spec registry D heads singles forbidden block
+
+/-- The block, from the flag, the run so far and the step, chosen (`exists_block`). -/
+noncomputable def OrderClosure.block {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : TheoryDeduction Sig}
+    {heads : List (TransparentHead registry)}
+    (c : OrderClosure registry D heads) :
+    Bool → GDetailedTrace Sig → GStep Sig → GDetailedTrace Sig :=
+  Classical.choose c.exists_block
+
+/-- What `OrderClosure.block` does. -/
+theorem OrderClosure.spec {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : TheoryDeduction Sig}
+    {heads : List (TransparentHead registry)}
+    (c : OrderClosure registry D heads) :
+    OrderClosure.Spec registry D heads c.unfollowed c.forbidden c.block :=
+  Classical.choose_spec c.exists_block
 
 /-! ## The first pass: the answer of a step -/
 
@@ -1478,6 +1500,21 @@ end Answer
 
 /-! ## What a theory supplies for the product split -/
 
+/-- What `SplitClosure.spec` states of the block `block`. -/
+abbrev SplitClosure.Spec (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : TheoryDeduction Sig)
+    (heads : List (TransparentHead registry)) (groups : List (SymbolGroup Sig.toGTermSignature))
+    (block : GDetailedTrace Sig → Sig.GTerm → GDetailedTrace Sig) : Prop :=
+  ∀ {acc : GDetailedTrace Sig} {t : GState Sig} {v : Sig.GTerm},
+    FreshFacts registry D → GSteps registry initialState acc t →
+    Kept registry D heads true acc → GroupSplit.criterion groups acc →
+    registry.theory.normTerm v = v → GFact.KD v ∈ t.persistent →
+    (∃ G ∈ groups, G.headedT v = true) →
+    ∃ t', Grows registry D heads true acc t (block acc v) t' ∧ GFact.KU v ∈ t'.persistent ∧
+      GroupSplit.criterion groups (acc ++ block acc v) ∧
+      ∀ x, GFact.KU x ∈ t'.persistent →
+        GFact.KU x ∈ t.persistent ∨ GFact.KD x ∈ t'.persistent ∨ x.freshFree = true
+
 /-- **What a theory supplies for the product split**, for its theory deduction `D` and the
 transparent heads `heads`: its groups, each with what the split needs of it (`GroupSplit.Group`),
 and the block that makes `KU v` known after a run that has `KD v`, for a normal form `v` headed by
@@ -1492,17 +1529,25 @@ structure SplitClosure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   groups : List (SymbolGroup Sig.toGTermSignature)
   /-- What the split needs of each group. -/
   group : ∀ G ∈ groups, GroupSplit.Group registry D G
-  /-- The block, from the run so far and the term. -/
-  block : GDetailedTrace Sig → Sig.GTerm → GDetailedTrace Sig
-  spec : ∀ {acc : GDetailedTrace Sig} {t : GState Sig} {v : Sig.GTerm},
-    FreshFacts registry D → GSteps registry initialState acc t →
-    Kept registry D heads true acc → GroupSplit.criterion groups acc →
-    registry.theory.normTerm v = v → GFact.KD v ∈ t.persistent →
-    (∃ G ∈ groups, G.headedT v = true) →
-    ∃ t', Grows registry D heads true acc t (block acc v) t' ∧ GFact.KU v ∈ t'.persistent ∧
-      GroupSplit.criterion groups (acc ++ block acc v) ∧
-      ∀ x, GFact.KU x ∈ t'.persistent →
-        GFact.KU x ∈ t.persistent ∨ GFact.KD x ∈ t'.persistent ∨ x.freshFree = true
+  /-- A block exists, with `Spec`. -/
+  exists_block : ∃ block : GDetailedTrace Sig → Sig.GTerm → GDetailedTrace Sig,
+    SplitClosure.Spec registry D heads groups block
+
+/-- The block, from the run so far and the term, chosen (`exists_block`). -/
+noncomputable def SplitClosure.block {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : TheoryDeduction Sig}
+    {heads : List (TransparentHead registry)}
+    (c : SplitClosure registry D heads) :
+    GDetailedTrace Sig → Sig.GTerm → GDetailedTrace Sig :=
+  Classical.choose c.exists_block
+
+/-- What `SplitClosure.block` does. -/
+theorem SplitClosure.spec {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : TheoryDeduction Sig}
+    {heads : List (TransparentHead registry)}
+    (c : SplitClosure registry D heads) :
+    SplitClosure.Spec registry D heads c.groups c.block :=
+  Classical.choose_spec c.exists_block
 
 /-- **No group**: the split reads nothing, and holds of every trace. -/
 @[expose] def SplitClosure.empty {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -1510,10 +1555,9 @@ structure SplitClosure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {heads : List (TransparentHead registry)} : SplitClosure registry D heads where
   groups := []
   group _ h := absurd h List.not_mem_nil
-  block _ _ := []
-  spec _ _ _ _ _ _ h := by
+  exists_block := ⟨fun _ _ => [], fun _ _ _ _ _ _ h => by
     obtain ⟨_, hG, _⟩ := h
-    cases hG
+    cases hG⟩
 
 /-- A group of the split has its operation among the theory's symbols. -/
 theorem SplitClosure.op_inT {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -1571,22 +1615,26 @@ the frontend adds where the kernel confirms them. -/
 
 /-- **The first pass**: no step concludes `KD t` after a step concluding `KU t`, and, with
 `fresh`, no step concludes `KD` of a term without a fresh name. -/
-@[expose] def simulateAt (fresh : Bool) (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
-  simulateWith registry fresh R.deduction.deduction.inT R.deduction.deduction.notFollows
+@[expose] noncomputable def simulateAt (fresh : Bool) (dt : GDetailedTrace Sig) :
+    GDetailedTrace Sig :=
+  simulateWith registry fresh R.deduction.deduction.inT R.deduction.deduction.single
     R.closure.forbidden R.closure.block dt
 
 /-- The first pass without fresh names. -/
-abbrev simulate (dt : GDetailedTrace Sig) : GDetailedTrace Sig := R.simulateAt false dt
+noncomputable abbrev simulate (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
+  R.simulateAt false dt
 
 /-- **The redundancy elimination of deconstruction before construction with normal
 deduction**, with fresh names when `fresh`: the first pass, then the second
 (`DeconstructionFirst.coerceKnown`), which turns a construction of a term deconstructed before
 into a `coerce`, unless the term is an application of a transparent head. -/
-@[expose] def eliminateAt (fresh : Bool) (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
+@[expose] noncomputable def eliminateAt (fresh : Bool) (dt : GDetailedTrace Sig) :
+    GDetailedTrace Sig :=
   DeconstructionFirst.coerceKnown (transparentTerm registry heads) (R.simulateAt fresh dt)
 
 /-- The elimination without fresh names. -/
-abbrev eliminate (dt : GDetailedTrace Sig) : GDetailedTrace Sig := R.eliminateAt false dt
+noncomputable abbrev eliminate (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
+  R.eliminateAt false dt
 
 theorem commutative_inT : ∀ f ∈ registry.theory.commutative, R.deduction.deduction.inT f = true :=
   fun f hf => List.all_eq_true.mp R.commutativeTheory f hf
@@ -1867,8 +1915,8 @@ theory has no table. -/
   | none => []
 
 /-- The elimination of `freshStep`, and its facts. -/
-@[expose] def freshPass {heads : List (TransparentHead registry)} (R : Requirements registry heads)
-    (F : FreshRequirements registry R.deduction.deduction) :
+@[expose] noncomputable def freshPass {heads : List (TransparentHead registry)}
+    (R : Requirements registry heads) (F : FreshRequirements registry R.deduction.deduction) :
     RedundancyStep.Pass registry
       (Builtin.deductionCriteria registry heads R.deduction R.commutative).NonRedundant
       fun dt => DeconstructionFirst (transparentTerm registry heads) registry.theory.argwise dt ∧

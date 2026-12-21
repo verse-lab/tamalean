@@ -339,11 +339,11 @@ variable (M : MergedLocal registry op i u C n j h hi e)
 /-- **The closure at `C`**: the unit where the value is `e`; otherwise `coerce` the arguments
 where needed, then `C`'s construction. -/
 def cClosure : OtherClosure registry (deductionM op i u C n j h hi e) op i u where
-  block acc _ args :=
-    if args.length = n ∧ args[j]? = some (.func e []) then [kuOne registry M.loc.constructors]
-    else args.flatMap (coerceTo registry acc) ++ [kuStep registry C M.constructorC args]
-  spec := by
+  exists_block := ⟨fun acc _ args =>
+      if args.length = n ∧ args[j]? = some (.func e []) then [kuOne registry M.loc.constructors]
+      else args.flatMap (coerceTo registry acc) ++ [kuStep registry C M.constructorC args], by
     intro D hD _ acc t g args hacc hnd hg hgX hlen hargs
+    dsimp only
     have hgC : g = C := by
       simp only [deductionM, mergedSymbols, hgX, Bool.false_or, decide_eq_true_eq] at hg
       exact hg
@@ -369,7 +369,7 @@ def cClosure : OtherClosure registry (deductionM op i u C n j h hi e) op i u whe
         (fun _ => by
           rw [hD.normalApp C hg, hmap]
           simp [deductionM, normalAppM, M.C_ne_op, M.C_ne_inv, hne])
-      exact ⟨t₂, h₁.trans h₂, .inl hres⟩
+      exact ⟨t₂, h₁.trans h₂, .inl hres⟩⟩
 
 /-- `KU` of each of a list of known terms, one after the other. -/
 def kuOfAll (heads : List (TransparentHead registry)) (fresh : Bool) :
@@ -401,12 +401,12 @@ theorem kuOfAll_grows (heads : List (TransparentHead registry)) {D : TheoryDeduc
 construction. -/
 def cKUClosure (heads : List (TransparentHead registry)) :
     OtherKUClosure registry (deductionM op i u C n j h hi e) op i u heads where
-  block fresh acc _ args :=
-    if args.length = n ∧ args[j]? = some (.func e []) then
-      (if kuConcludedIn acc (.func u []) then [] else [kuOne registry M.loc.constructors])
-    else kuOfAll heads fresh acc args ++ [kuStep registry C M.constructorC args]
-  spec := by
+  exists_block := ⟨fun fresh acc _ args =>
+      if args.length = n ∧ args[j]? = some (.func e []) then
+        (if kuConcludedIn acc (.func u []) then [] else [kuOne registry M.loc.constructors])
+      else kuOfAll heads fresh acc args ++ [kuStep registry C M.constructorC args], by
     intro D hD hl hsg hna fresh acc t g args hF hacc hk hg hgX hlen hargs
+    dsimp only
     have hgC : g = C := by
       simp only [deductionM, mergedSymbols, hgX, Bool.false_or, decide_eq_true_eq] at hg
       exact hg
@@ -439,7 +439,7 @@ def cKUClosure (heads : List (TransparentHead registry)) :
       have g₂ := Grows.of_extends g₁.kept e₂ fun st hst => by
         rw [List.mem_singleton.mp hst]
         exact DeductionOrder.construction_plain (g := C) rfl
-      exact ⟨t₂, (g₁.trans g₂).toBy false, hres⟩
+      exact ⟨t₂, (g₁.trans g₂).toBy false, hres⟩⟩
 
 /-- **The merged group's closure on any run.** -/
 def runClosure (heads : List (TransparentHead registry)) :

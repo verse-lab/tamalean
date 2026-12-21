@@ -881,48 +881,52 @@ theorem sumBlock_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (localTests xr 
 /-! ## The closure -/
 
 include C in
-/-- **The closure of the known terms under the symbols of xor, locally**: for any tests that
+/-- `closureBlock` closes the known terms under the symbols of xor, locally: for any tests that
 agree with xor's at its symbols and land off its layer elsewhere. -/
+theorem closureBlock_localSpec :
+    LocalClosure.Spec registry (localTests xr zr) (closureBlock registry C.constructors) := by
+  intro D hD hl acc t g args hacc hcrit honce hg hlen hargs hnew
+  have hT := C.carrier
+  rcases C.ok.only g hg with hgx | hgz
+  · subst g
+    rw [C.ok.arity_xor] at hlen
+    match args, hlen, hargs, hnew with
+    | [a, b], _, hargs, hnew =>
+        simp only [closureBlock, ↓reduceIte]
+        obtain ⟨ha, hKa⟩ := hargs a (by simp)
+        obtain ⟨hb, hKb⟩ := hargs b (by simp)
+        obtain ⟨ca, la⟩ := C.leaves_spec hl hacc honce hcrit hKa
+        obtain ⟨cb, lb⟩ := C.leaves_spec hl hacc honce hcrit hKb
+        generalize hL : leaves registry.theory xr zr acc a ++
+          leaves registry.theory xr zr acc b = L
+        have hLleaf : ∀ ℓ ∈ L, Leaf registry xr zr acc t ℓ := by
+          intro ℓ hℓ
+          rw [← hL] at hℓ
+          rcases List.mem_append.mp hℓ with hℓ | hℓ
+          · exact la ℓ hℓ
+          · exact lb ℓ hℓ
+        obtain ⟨t', ext, hK, -⟩ := C.sumBlock_spec hD L.length L (Nat.le_refl _) hacc hcrit hLleaf
+        refine ⟨t', ext, ?_⟩
+        have : xsum registry.theory xr zr L = registry.theory.normTerm (.func xr [a, b]) :=
+          hT.eq_of_count_mod (hT.xsum_normal L) (registry.theory.normTerm_idempotent _)
+            fun u => by
+              rw [hT.count_xsum (fun x hx => (hLleaf x hx).1) u, hT.count_xor ha hb u, ← hL,
+                xcountL_append]
+              have := ca u
+              have := cb u
+              omega
+        rwa [this] at hK
+  · subst g
+    rw [C.ok.arity_zero] at hlen
+    obtain rfl := List.length_eq_zero_iff.mp hlen
+    simp only [closureBlock, ↓reduceIte]
+    obtain ⟨t', ext, hK⟩ := C.kuZero_extends hD (t := t) hcrit
+    exact ⟨t', ext, .inl (by rwa [C.carrier.zero_normal])⟩
+
+include C in
+/-- **The closure of the known terms under the symbols of xor, locally.** -/
 def localClosure : LocalClosure registry (localTests xr zr) where
-  block := closureBlock registry C.constructors
-  spec := by
-    intro D hD hl acc t g args hacc hcrit honce hg hlen hargs hnew
-    have hT := C.carrier
-    rcases C.ok.only g hg with hgx | hgz
-    · subst g
-      rw [C.ok.arity_xor] at hlen
-      match args, hlen, hargs, hnew with
-      | [a, b], _, hargs, hnew =>
-          simp only [closureBlock, ↓reduceIte]
-          obtain ⟨ha, hKa⟩ := hargs a (by simp)
-          obtain ⟨hb, hKb⟩ := hargs b (by simp)
-          obtain ⟨ca, la⟩ := C.leaves_spec hl hacc honce hcrit hKa
-          obtain ⟨cb, lb⟩ := C.leaves_spec hl hacc honce hcrit hKb
-          generalize hL : leaves registry.theory xr zr acc a ++
-            leaves registry.theory xr zr acc b = L
-          have hLleaf : ∀ ℓ ∈ L, Leaf registry xr zr acc t ℓ := by
-            intro ℓ hℓ
-            rw [← hL] at hℓ
-            rcases List.mem_append.mp hℓ with hℓ | hℓ
-            · exact la ℓ hℓ
-            · exact lb ℓ hℓ
-          obtain ⟨t', ext, hK, -⟩ := C.sumBlock_spec hD L.length L (Nat.le_refl _) hacc hcrit hLleaf
-          refine ⟨t', ext, ?_⟩
-          have : xsum registry.theory xr zr L = registry.theory.normTerm (.func xr [a, b]) :=
-            hT.eq_of_count_mod (hT.xsum_normal L) (registry.theory.normTerm_idempotent _)
-              fun u => by
-                rw [hT.count_xsum (fun x hx => (hLleaf x hx).1) u, hT.count_xor ha hb u, ← hL,
-                  xcountL_append]
-                have := ca u
-                have := cb u
-                omega
-          rwa [this] at hK
-    · subst g
-      rw [C.ok.arity_zero] at hlen
-      obtain rfl := List.length_eq_zero_iff.mp hlen
-      simp only [closureBlock, ↓reduceIte]
-      obtain ⟨t', ext, hK⟩ := C.kuZero_extends hD (t := t) hcrit
-      exact ⟨t', ext, .inl (by rwa [C.carrier.zero_normal])⟩
+  exists_block := ⟨_, C.closureBlock_localSpec⟩
 
 end Local
 
@@ -995,12 +999,16 @@ theorem landsOff : C.tests.LandsOff registry.theory (localTests xr zr) := by
   rw [← hlay]
   exact h
 
+/-- `closureBlock` closes the known terms under the symbols of xor. -/
+theorem closureBlock_spec :
+    TheoryClosure.Spec registry C.tests (closureBlock registry C.constructors) :=
+  fun {_ _ g _} hacc hnd hdo hg hlen hargs hnot =>
+    Local.closureBlock_localSpec C.toLocal C.agrees C.landsOff hacc hnd hdo
+      (show xorSymbols xr zr g = true by rw [← C.inT_eq]; exact hg) hlen hargs hnot
+
 /-- **The closure of the known terms under the symbols of xor.** -/
 def closure : TheoryClosure registry C.tests where
-  block := closureBlock registry C.constructors
-  spec {_ _ g _} hacc hnd hdo hg hlen hargs hnot :=
-    (Local.localClosure C.toLocal).spec C.agrees C.landsOff hacc hnd hdo
-      (show xorSymbols xr zr g = true by rw [← C.inT_eq]; exact hg) hlen hargs hnot
+  exists_block := ⟨_, C.closureBlock_spec⟩
 
 end DeductionRequirements
 

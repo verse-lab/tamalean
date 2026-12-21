@@ -102,8 +102,7 @@ theorem CommutativeDeconstruction.criterion_of_nil {registry : GRuleRegistry Sig
 symbol. -/
 @[expose] def TheoryClosure.empty (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     TheoryClosure registry TheoryDeduction.empty where
-  block _ _ _ := []
-  spec _ _ _ hg := absurd hg (by simp)
+  exists_block := ⟨fun _ _ _ => [], fun _ _ _ hg => absurd hg (by simp)⟩
 
 /-- **The theory without symbols has an empty block in deconstruction before construction's first
 pass**: its specification reads a theory symbol. -/
@@ -111,9 +110,8 @@ pass**: its specification reads a theory symbol. -/
     [RegistryCarrier registry]
     (heads : List (TransparentHead registry)) :
     DeductionOrder.OrderClosure registry TheoryDeduction.empty heads where
-  block _ _ _ := []
   unfollowed := false
-  spec _ _ _ _ _ hg := absurd hg (by simp)
+  exists_block := ⟨fun _ _ _ => [], fun _ _ _ _ _ hg => absurd hg (by simp)⟩
 
 end Tamalean.Metatheory
 
