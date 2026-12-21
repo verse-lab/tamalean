@@ -150,8 +150,9 @@ Surface conventions:
   `PerSymbolTheory` instance; xor's is `Xor.normalized`): the model names each as a builtin of its
   own, and its normalizer's theory is their union (`PerSymbolTheory.Union`), whose table is the
   union of theirs, which the kernel checks once at the model; each theory of the union gets its
-  slice.  Not supported yet: Diffie–Hellman or the module beside `T` (their tables normalize `exp`
-  by a function, no primitive), and union symbols or attacker rules in `T` or beside it
+  slice, and a united theory with a theory that passes no check gets, on its own, the slices it gets
+  as a whole table.  Not supported yet: Diffie–Hellman or the module beside `T` (their normalizers
+  are no tables the frontend unites), and union symbols or attacker rules in `T` or beside it
   (`multiset`);
 * `functions: f/1, g/2` declares symbols (and fixes their order); `equations: d(c(x)) = x`
   declares destructor axioms — the framework represents exactly the subterm-convergent
@@ -2007,11 +2008,12 @@ def mergedChecks (table : String) (op i u C h hi e : String) (n j : Nat) (rest :
     s!"{ps}.partOkB {table} {sel} && {ps}.nonCancellingB ({ps}.restrict {table} {sel})"]
 
 /-- **A theory of the table `table` at the symbols `names` whose rule extracts over a group whose
-atoms merge**: `PerSymbol.overShape` proposes the symbols, and the kernel decides `mergedChecks`
-and the rule (`overAtB`). -/
+atoms merge**: `PerSymbol.overShape` of its entries proposes the symbols, and the kernel decides
+`mergedChecks` and the rule (`overAtB`). -/
 def overKind (table : String) (names : List String) : CommandElabM (Option PartKind) := do
   let ps := "Tamalean.Metatheory.Theories.PerSymbol"
-  let some ([d, op, i, u, C, h, hi, e], n, j) ← evalShape table "overShape" | return none
+  let some ([d, op, i, u, C, h, hi, e], n, j) ←
+    evalShape s!"({ps}.restrict {table} {symbolsSel names})" "overShape" | return none
   let syms := [d, op, i, u, C, h, hi, e]
   unless syms.all names.contains do return none
   let rest := names.filter (!syms.contains ·)
@@ -2027,10 +2029,12 @@ def overKind (table : String) (names : List String) : CommandElabM (Option PartK
   return some (.over syms n j rest)
 
 /-- **A theory of the table `table` at the symbols `names` with a group whose atoms merge and no
-rule over it**: `PerSymbol.mergedShape` proposes the symbols, and the kernel decides
+rule over it**: `PerSymbol.mergedShape` of its entries proposes the symbols, and the kernel decides
 `mergedChecks`. -/
 def mergedKind (table : String) (names : List String) : CommandElabM (Option PartKind) := do
-  let some ([op, i, u, C, h, hi, e], n, j) ← evalShape table "mergedShape" | return none
+  let some ([op, i, u, C, h, hi, e], n, j) ← evalShape
+    s!"(Tamalean.Metatheory.Theories.PerSymbol.restrict {table} {symbolsSel names})" "mergedShape"
+    | return none
   let syms := [op, i, u, C, h, hi, e]
   unless syms.all names.contains do return none
   let rest := names.filter (!syms.contains ·)
@@ -2124,6 +2128,16 @@ def overCmds (registry : String) (k : Nat) (T layer carrier split heads : String
         (Bp := {pre}Below.tests)\n" ++
       s!"    (by decide +kernel) rfl (by decide +kernel) {pre}Below.onLayer (by decide +kernel)"]
 
+/-- The proof that the table of the theory `i` of `n` united ones (`theorySymbols{i}`) is inside
+their union's (`PerSymbolTheory.Union.sub_left`, `sub_right`, along `unitedSymbols`' nesting). -/
+def subPath (n i : Nat) : String :=
+  let x (k : Nat) := (List.range k).foldl (init := "theorySymbols") fun acc _ => s!"({acc}).right"
+  let (first, outer) := if i + 1 < n then (s!"({unionClass}.sub_left {x i})", i)
+    else (s!"({unionClass}.sub_right {x (i - 1)})", i - 1)
+  (List.range outer).reverse.foldl (init := first) fun acc k =>
+    s!"(Tamalean.Metatheory.Theories.PerSymbol.Sub.trans {acc}\n        \
+      ({unionClass}.sub_right {x k}))"
+
 /-- **The built-in criteria over a supplied theory whose normalizer is a table's**
 (`PerSymbolTheory`), from its theories' slices (`Slice.union`): each theory of the table
 (`symbolGroups`) gets the slice of the check it passes (`partKind`), the non-cancelling ones one
@@ -2133,10 +2147,13 @@ criterion, with an info that names them and says why; so does a table that is on
 entries are no primitives of it, with the table's law (`PerSymbolTheory.tableLayer`), unless its
 rule at one symbol extracts over a group whose atoms merge (`overKind`): then it gets that rule over
 the slices below it (`overCmds`), with the table's law; with such a group and no rule over it
-(`mergedKind`), it gets those slices alone (`mergedCmds`).  `none`
-where the theory has no instance or a declaration fails, with nothing declared; `some false` where
-a theory of several has entries that are no primitives of it, with an info that says why. -/
-def emitTheoryParts (registry : String) (ground : Bool) : CommandElabM (Option Bool) := do
+(`mergedKind`), it gets those slices alone (`mergedCmds`).  In a union of `united` theories, one
+whose table has a theory that passes no check is one theory, which gets the same on its own, with
+its own law (`PerSymbolTheory.subLayer`).  `none` where the theory has no instance or a declaration
+fails, with nothing declared; `some false` where any other theory of several has entries that are
+no primitives of it, with an info that says why. -/
+def emitTheoryParts (registry : String) (ground : Bool) (united : Nat := 0) :
+    CommandElabM (Option Bool) := do
   let ps := "Tamalean.Metatheory.Theories.PerSymbol"
   let table := s!"({perSymbolClass}.table theorySymbols)"
   unless ← tryEmitCmd
@@ -2147,20 +2164,46 @@ def emitTheoryParts (registry : String) (ground : Bool) : CommandElabM (Option B
         ((e.1 :: {ps}.entryNames e.2).map protocolSig.funName)")
     catch _ => return none
   let groups := symbolGroups (entries.map (·.splitOn " "))
+  -- the symbols of each united theory's table
+  let mut components : Array (List String) := #[]
+  if united > 1 then
+    for i in List.range united do
+      let syms ← try liftTermElabM do Term.withoutErrToSorry do evalStrings (← elabGenerated
+          s!"({perSymbolClass}.table theorySymbols{i}).entries.map (protocolSig.funName ·.1)")
+        catch _ => return none
+      components := components.push syms
+  let kinds ← groups.mapM (partKind table)
+  -- a united theory with a group that passes no check is one group, if no group straddles it
+  let oneGroup (c : List String) :=
+    (groups.zip kinds).any (fun (g, k) => k.isNone && g.all c.contains) &&
+      groups.all fun g => g.all c.contains || !g.any c.contains
+  let mut regrouped : List (List String × Option PartKind) := []
+  for (names, kind) in groups.zip kinds do
+    match components.find? fun c => oneGroup c && names.all c.contains with
+    | some c => unless regrouped.any (·.1 == c) do regrouped := regrouped ++ [(c, none)]
+    | none => regrouped := regrouped ++ [(names, kind)]
+  let groups := regrouped.map (·.1)
   let mut nonCancelling : List String := []
   let mut exempt : List String := []
-  let mut others : List (List String × PartKind) := []
+  -- the other parts, each with the united theory it is, if any
+  let mut others : List (List String × PartKind × Option Nat) := []
   let mut whys : Array (String × String) := #[]
   -- a table that is one theory whose entries are no primitives of it: exempt, by its own law
   let mut whole := false
-  for names in groups do
-    let kind ← partKind table names
-    -- a table that is one theory with a group whose atoms merge, with or without a rule over it
-    let over ← if kind.isNone && groups.length == 1 then overKind table names else pure none
-    let merged ← if kind.isNone && over.isNone && groups.length == 1 then mergedKind table names
+  for (names, kind) in regrouped do
+    let comp := if kind.isSome then none else
+      components.findIdx? fun c => c.all names.contains && names.all c.contains
+    -- one theory with a group whose atoms merge, with or without a rule over it
+    let alone := groups.length == 1 || comp.isSome
+    let over ← if kind.isNone && alone then overKind table names else pure none
+    let merged ← if kind.isNone && over.isNone && alone then mergedKind table names
       else pure none
     let kind := over <|> merged <|> kind
     let quoted := ", ".intercalate (names.map fun f => s!"`{f}`")
+    if kind.isNone && comp.isSome then
+      others := others ++ [(names, .exempt, comp)]
+      whys := whys.push (quoted, ← partWhy table names)
+      continue
     if kind == some .exempt || (kind.isNone && groups.length == 1) then
       whole := kind.isNone
       exempt := exempt ++ names
@@ -2168,15 +2211,16 @@ def emitTheoryParts (registry : String) (ground : Bool) : CommandElabM (Option B
       continue
     match kind with
     | some .nonCancelling => nonCancelling := nonCancelling ++ names
-    | some kind => others := others ++ [(names, kind)]
+    | some kind => others := others ++ [(names, kind, comp)]
     | none =>
         logInfo m!"tamarin_theory: `{registry}` is over a theory the model supplies whose theory \
           at {quoted} has no slice: {← partWhy table names}.  The model is declared without \
           criteria, so `certify` refuses its all-traces lemmas, and `certify_all_traces` proves \
           them over every trace."
         return some false
-  let parts := (if nonCancelling.isEmpty then [] else [(nonCancelling, PartKind.nonCancelling)]) ++
-    others ++ (if exempt.isEmpty then [] else [(exempt, PartKind.exempt)])
+  let parts := (if nonCancelling.isEmpty then [] else
+      [(nonCancelling, PartKind.nonCancelling, none)]) ++
+    others ++ (if exempt.isEmpty then [] else [(exempt, PartKind.exempt, none)])
   let layer := layerRules ground
   let carrier := s!"({perSymbolClass}.tableCarrier theorySymbols {layer} _)"
   let T := s!"{registry}Table"
@@ -2195,11 +2239,15 @@ def emitTheoryParts (registry : String) (ground : Bool) : CommandElabM (Option B
     s!"theorem {commName} : Tamalean.Metatheory.CommutativeDeconstruction.Requirements \
       {registry} :=\n  ⟨by decide +kernel⟩"]
   let mut k := 0
-  for (names, kind) in parts do
+  for (names, kind, comp) in parts do
     let sel := s!"{registry}Part{k}"
     let part := s!"({ps}.layer ({ps}.restrict {T} {sel}))"
     let isOver := match kind with | .over .. | .merged .. => true | _ => false
-    let law := if whole || isOver then s!"{perSymbolClass}.tableLayer theorySymbols {layer} _"
+    let law := if let some i := comp then
+        s!"{perSymbolClass}.subLayer theorySymbols {layer} _\n" ++
+          s!"      (P₁ := {perSymbolClass}.table theorySymbols{i}) {subPath united i}\n" ++
+          s!"      (by decide +kernel) ({perSymbolClass}.laws theorySymbols{i})"
+      else if whole || isOver then s!"{perSymbolClass}.tableLayer theorySymbols {layer} _"
       else s!"{carrier}.partLayer {sel} (by decide +kernel)"
     if let .over [d, op, i, u, C, h, hi, e] n j rest := kind then
       cmds := cmds ++ overCmds registry k T layer carrier split heads d op i u C h hi e n j rest
@@ -2230,9 +2278,15 @@ def emitTheoryParts (registry : String) (ground : Bool) : CommandElabM (Option B
               (by decide +kernel))\n" ++
             s!"    (by decide) (by decide +kernel) {split} (inJ := {ps}.layer {T})\n" ++
             s!"    (fun _ h => {ps}.layer_restrict h) {roots} {heads}"
-      | .over .. =>
+      | .over syms .. =>
+          let overT := s!"({registry}Over{k}Base.tests.union (Tamalean.Metatheory.Theories.\
+            Extracting.atTests ({registry}).theory Fun.{ctorId (syms.headD "")})).inT"
+          -- in a union, the pattern tests read the roots outside the union's table
+          let inJ := if comp.isSome then s!"(inJ := fun g => {overT} g || {ps}.layer {T} g)\n" ++
+              "    (fun _ h => by simp [h])"
+            else s!"(inJ := {overT}) (fun _ h => h)"
           s!"{registry}Over{k}Base.over {registry}Over{k}Run ({registry}Over{k}Base.order.get rfl)\n" ++
-            s!"    {registry}Over{k}Laws (by decide) (by decide +kernel) {split} {roots}"
+            s!"    {registry}Over{k}Laws (by decide) (by decide +kernel) {split}\n    {inJ} {roots}"
       | .merged .. => s!"{registry}Merged{k}Base"
       | .exempt =>
           s!"Tamalean.Metatheory.Theories.Exempt.slice (registry := {registry})\n" ++
@@ -2272,7 +2326,7 @@ def emitTheoryParts (registry : String) (ground : Bool) : CommandElabM (Option B
     s!"instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidence {criteria} :=\n  {ev}",
     s!"instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound {criteria} :=\n" ++
       s!"  {sound}"]
-  cmds := cmds ++ if !exempt.isEmpty then
+  cmds := cmds ++ if parts.any (·.2.1 == .exempt) then
       instances s!"{name}.deductionCriteria {registry}Facts"
         s!"{name}.deductionEvidence {registry}Facts {merges}"
         s!"{name}.deductionEvidence_sound {registry}Facts {merges}"
@@ -2302,11 +2356,12 @@ theory it supplies gets the built-in criteria where the theory cancels at most t
 (`emitNonCancellingCriteria`), its rule at one symbol extracts an argument
 (`emitExtractingCriteria`), or each theory of its table passes a check (`emitTheoryParts`). -/
 def emitCriteriaOrWhy (registry : String) (theory : Option String)
-    (emit : CommandElabM Bool) (ground : Bool := false) : CommandElabM Bool := do
+    (emit : CommandElabM Bool) (ground : Bool := false) (united : Nat := 0) :
+    CommandElabM Bool := do
   if theory == some suppliedTheory then
     if ← emitNonCancellingCriteria registry ground then return true
     if ← emitExtractingCriteria registry ground then return true
-    if let some ok ← emitTheoryParts registry ground then return ok
+    if let some ok ← emitTheoryParts registry ground united then return ok
   if let some why := noCriteriaWhy registry theory then
     logInfo m!"{why}"
     return false
@@ -3454,7 +3509,8 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
   emitCarrierLaws "registry" tables.theory (layerRules true)
   -- what the progress cases at the ground equations' heads read of the carrier
   emitGroundHeads tables.theory
-  let criteria ← emitCriteriaOrWhy "registry" tables.theory (ground := true) <|
+  let criteria ← emitCriteriaOrWhy "registry" tables.theory (ground := true)
+    (united := tables.united.size) <|
     emitRedundancyCriteria "registry"
     "Tamalean.Engine.RTheory.withDestructors_keepsArgwiseRoots _ equationRules _ _ \
       (by decide +kernel)" (normalProofs tables.theory (ground := true))
@@ -3512,7 +3568,7 @@ def symbolsDef (name : String) (info : SuppliedInfo) : String :=
 
 /-- **The theories `parts` united** (`PerSymbolTheory.Union`), each before the ones after it: the
 type of their symbols, and its value from theirs (`theorySymbols{i}`, from `i = start` on), the
-tables' symbols distinct and their union checked by the kernel. -/
+tables' symbols distinct and each table closed, both checked by the kernel. -/
 def unitedSymbols (start : Nat) : List SuppliedInfo → String × String
   | [] => ("", "")
   | [p] => (s!"{p.symbols}", s!"theorySymbols{start}")
@@ -3547,10 +3603,8 @@ def emitSuppliedSymbols (nm : Name) (info : SuppliedInfo) (united : Array Suppli
     unless ← tryEmitCmd s!"def theorySymbols : {ty} protocolSig.toGTermSignature :=\n  {v}" do
       let names := ", ".intercalate (united.toList.map fun p => s!"`{p.theory}`")
       fail m!"tamarin_theory: the theories {names} do not unite as one table (`{unionClass}`): two \
-        of them share a symbol, or the union of their tables is no table of primitives for their \
-        equations (`PerSymbol.tableOkB`: each entry a primitive the kernel's check recognizes, and \
-        the theories' equations, in any order, AC at its AC symbols and the equations its entries \
-        stand for)"
+        of them share a symbol, or one's table normalizes by a symbol it has no entry for \
+        (`PerSymbol.closedB`)"
   let names (src : String) : CommandElabM (List String) := do
     try liftTermElabM do evalStrings (← elabGenerated src)
     catch e => fail e.toMessageData
@@ -3662,9 +3716,8 @@ def elabTheory (nm : Name) (items : Array Syntax)
               let why := if name == "multiset" then
                   "multiset union is a union symbol, which a theory the model supplies may not \
                   have yet"
-                else s!"the frontend unites theories as one table of primitives \
-                  (`{unionClass}`), and `{name}`'s table normalizes `exp` by a function, which is \
-                  none"
+                else s!"the frontend unites theories as one table (`{unionClass}`), and \
+                  `{name}`'s normalizer is no table it unites yet"
               throwErrorAt b "tamarin_theory: builtin `{name}` cannot be combined with the \
                 theory the model supplies, `{info.theory}`: {why}"
             throwErrorAt b "tamarin_theory: builtin `{name}` cannot be combined with \
@@ -3856,7 +3909,8 @@ def elabTheory (nm : Name) (items : Array Syntax)
   -- The laws of its carrier that the completeness proofs read.
   emitCarrierLaws "registry" tables.theory (layerRules false)
   -- Its redundancy criteria, for proof search.
-  let criteria ← emitCriteriaOrWhy "registry" tables.theory <| emitRedundancyCriteria "registry"
+  let criteria ← emitCriteriaOrWhy "registry" tables.theory (united := tables.united.size) <|
+    emitRedundancyCriteria "registry"
     (rootsProof tables.theory "rtheory") (normalProofs tables.theory)
     (unionProofs tables.theory "rtheory") (emitNormalDeduction "registry" tables.theory)
   -- Its graph sources: its source tables, where its theory is a destructor layer over free
