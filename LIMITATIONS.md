@@ -32,7 +32,8 @@ nothing.
 
 - Equational theories other than Diffie–Hellman, xor, multiset union and the module of group
   elements over the ring of exponents (`builtins: diffie-hellman-additive`, which is not Tamarin's),
-  at most one per model, with destructor equations and ground equations on top. Any other
+  at most one per model (xor may join the theories a model supplies, `with_theories`, where their
+  normalizers are tables), with destructor equations and ground equations on top. Any other
   equation is an error ([§7](#7-term-theory-and-rewrite-semantics)).
 - Models over the module of group elements: no redundancy criteria are proved for it, so their
   lemmas are proved over every trace only, by `certify_all_traces`; the carrier has no
@@ -1568,8 +1569,9 @@ a lemma states a property over `E`-classes (`model.Holds`, `ModuloTheory.Holds`)
 `ModuloTheory`, `RegistryCarrier` and `LawfulCarrier` instances. The theory is the certified
 theory of the model's equational builtin, if any (Diffie-Hellman, xor, multiset union or the
 module of group elements over the ring of exponents, `Tamalean.Metatheory.Theories`; at most one per
-model), with the model's own equations in one layer on top (`RTheory.withDestructors`,
-`DestructorRules.addGround`).
+model, but xor and the theories a model supplies unite as one table, `PerSymbolTheory.Union`, where
+their normalizers are tables), with the model's own equations in one layer on top
+(`RTheory.withDestructors`, `DestructorRules.addGround`).
 Each such equation is a *destructor axiom*, whose right-hand side is a variable that occurs in an
 argument of the left-hand side (`GRewriteRule.valid`), or a *ground equation*, whose right-hand side
 is a declared nullary function symbol that is no builtin constant, written `c` or `c()`
