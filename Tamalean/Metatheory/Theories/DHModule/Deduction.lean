@@ -10,10 +10,11 @@ A model over `diffie-hellman-additive` gets the built-in criteria with Tamarin's
 (`NormalForm.deduction`), where `add`, `mult`, `exp` and `gmult` are `single`: two
 deconstructions in a row at one of them are one, with the product (or sum) of their keys.  The
 requirements are the generic ones (`NormalForm.Requirements`), and so are the closures at `add`,
-`neg` and `zero`, an abelian group's (`NormalForm/GroupNeg.lean`, `GroupSum.lean`).  What is about
-the module is the closures at `mult`, `exp` and `gmult` (`ClosureMult.lean`, `ClosureExp.lean`)
-and the carrier's construction laws (`Construction.lean`), from which the criteria are sound with
-no gap left (`DeductionRequirements.holds_iff_module`, `OrderKept.lean`).
+`neg` and `zero`, an abelian group's (`NormalForm/GroupNeg.lean`, `GroupSum.lean`), and at `mult`,
+a commutative ring's (`NormalForm/RingProduct.lean`).  What is about the module is the closures
+at `exp` and `gmult` (`ClosureExp.lean`), the carrier facts, and the carrier's construction laws
+(`Construction.lean`), from which the criteria are sound with no gap left
+(`DeductionRequirements.holds_iff_module`, `OrderKept.lean`).
 -/
 
 @[expose] public section

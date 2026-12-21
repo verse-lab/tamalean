@@ -645,7 +645,7 @@ theorem closesAt_of_core {g : Sig.FunSym} (hg : C.normal.inT g = true)
 include hmod hring hgrp in
 /-- **The closure at `exp` of a known group element**, given the closures at `add` and `gmult`:
 by induction on when the run first knew the element. -/
-theorem expCloses {M : Mode registry C.tests} (hadd : AddCloses registry C M)
+theorem expCloses {M : Mode registry C.tests} (hadd : Requirements.AddCloses registry S.toRing C M)
     (hgm : ClosesAt registry C M S.gmult) :
     ∀ (n : Nat) {acc : GDetailedTrace Sig} {t : GState Sig} {b e : Sig.GTerm},
       knownIn (acc.take n) b = true → GSteps registry initialState acc t →
@@ -768,7 +768,7 @@ theorem expCloses {M : Mode registry C.tests} (hadd : AddCloses registry C M)
 
 include hmod hring hgrp in
 /-- **The core at `exp`**, given the closures at `add` and `gmult`. -/
-theorem closureCoreSwapAt_exp (hadd : AddCloses registry C (Mode.plain C.normal rfl))
+theorem closureCoreSwapAt_exp (hadd : Requirements.AddCloses registry S.toRing C (Mode.plain C.normal rfl))
     (hgm : ClosesAt registry C (Mode.plain C.normal rfl) S.gmult) :
     ClosureCoreSwapAt registry C.tests (· = S.exp) := by
   obtain ⟨hxar, -, -⟩ := arities_exp S
@@ -837,7 +837,7 @@ open Tamalean.Engine.Theories.Xor (encode) in
 include hmod hring hgrp in
 /-- **The closure at `gmult` of a product of powers**, given the closure at `add`: by induction on the weight of the powers with an exponent other than `one`, then on twice that of
 the others plus the list's length. -/
-theorem prodPowCloses {M : Mode registry C.tests} (hadd : AddCloses registry C M) :
+theorem prodPowCloses {M : Mode registry C.tests} (hadd : Requirements.AddCloses registry S.toRing C M) :
     ∀ (a m : Nat) {acc : GDetailedTrace Sig} {t : GState Sig} {L : List (Sig.GTerm × Sig.GTerm)},
       gweightX S acc L = a → 2 * gweightO S acc L + L.length = m →
       GSteps registry initialState acc t → M.Inv acc → DerivedOnce acc →
@@ -1338,7 +1338,7 @@ theorem prodPowCloses {M : Mode registry C.tests} (hadd : AddCloses registry C M
 include hmod hring hgrp in
 /-- **The closure at `gmult`**, given the closure at `add`: the product of the two arguments with
 exponent `one`. -/
-theorem gmultCloses {M : Mode registry C.tests} (hadd : AddCloses registry C M) :
+theorem gmultCloses {M : Mode registry C.tests} (hadd : Requirements.AddCloses registry S.toRing C M) :
     ClosesAt registry C M S.gmult := by
   intro acc t args hacc hnd honce hlen hargs
   obtain ⟨-, -, hgar⟩ := arities_exp S
@@ -1365,7 +1365,7 @@ theorem gmultCloses {M : Mode registry C.tests} (hadd : AddCloses registry C M) 
 
 include hmod hring hgrp in
 /-- **The core at `gmult`**, given the closure at `add`. -/
-theorem closureCoreSwapAt_gmult (hadd : AddCloses registry C (Mode.plain C.normal rfl)) :
+theorem closureCoreSwapAt_gmult (hadd : Requirements.AddCloses registry S.toRing C (Mode.plain C.normal rfl)) :
     ClosureCoreSwapAt registry C.tests (· = S.gmult) := by
   intro acc g args hg
   subst hg
@@ -1410,10 +1410,10 @@ theorem closureCoreSwap_of_add_gmult (hadd : ClosureCoreSwapAt registry C.tests 
       C.normal.inT S.zero = true :=
     ⟨hring _ (.inl rfl), hring _ (.inr (.inl rfl)), hring _ (.inr (.inr (.inl rfl)))⟩
   have hgmC : ClosesAt registry C (Mode.plain C.normal rfl) S.gmult := C.closesAt_of_core hgrp.2.2 hgm
-  have haddC : AddCloses registry C (Mode.plain C.normal rfl) := C.addCloses_of_core hsyms hadd
+  have haddC : Requirements.AddCloses registry S.toRing C (Mode.plain C.normal rfl) := C.addCloses_of_core (S := S.toRing) hsyms hadd
   obtain ⟨-, honear⟩ := arities_mult S
   obtain ⟨-, hnar, -⟩ := arities_exp S
-  refine C.closureCoreSwap_of_add hmod.toRing hring hadd ?_
+  refine C.closureCoreSwap_of_add hmod.toRing.ring hring (not_single S) hadd ?_
   intro acc g args hg
   by_cases hge : g = S.exp
   · exact C.closureCoreSwapAt_exp hmod hring hgrp haddC hgmC acc g args hge
@@ -1456,9 +1456,9 @@ theorem closureCoreSwap_of_outside
   have hsyms : C.normal.inT S.add = true ∧ C.normal.inT S.neg = true ∧
       C.normal.inT S.zero = true :=
     ⟨hring _ (.inl rfl), hring _ (.inr (.inl rfl)), hring _ (.inr (.inr (.inl rfl)))⟩
-  have hadd := C.addCore hmod.toRing hsyms
+  have hadd := C.addCore hmod.toRing.ring (not_single S) hsyms
   exact C.closureCoreSwap_of_add_gmult hmod hring hgrp hadd
-    (C.closureCoreSwapAt_gmult hmod hring hgrp (C.addCloses_of_core hsyms hadd)) h₁
+    (C.closureCoreSwapAt_gmult hmod hring hgrp (C.addCloses_of_core (S := S.toRing) hsyms hadd)) h₁
 
 include hmod hring hgrp in
 /-- **The criteria are a sound optimization, modulo Gap 1's core at the symbols outside the
