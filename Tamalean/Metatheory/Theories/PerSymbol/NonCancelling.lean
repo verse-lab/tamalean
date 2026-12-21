@@ -432,41 +432,45 @@ theorem symbolKeeps_of_entryOkB {f : TSig.FunSym} {k : SymbolNorm TSig}
       · simp [entryOkB] at e
   | group _ _ _ | inverse _ _ | ring _ _ _ _ => simp [entryOkB] at e
 
+omit h in
+/-- **An entry the kernel's check accepts cancels at most to an argument.** -/
+theorem symbolNonCancelling_of_entryOkB {f : TSig.FunSym} {k : SymbolNorm TSig}
+    (e : entryOkB P f k = true) : SymbolNonCancelling P f k := by
+  cases k with
+  | kept => trivial
+  | acOnly => trivial
+  | root r => simp [entryOkB] at e
+  | ac u m =>
+      rcases m with _ | (⟨g, n, i, hh, _ | o⟩ | _ | R | M)
+      · exact fun a b _ _ hm => absurd hm (not_mergeable_noKeys a b)
+      · simp only [entryOkB, Bool.and_eq_true, decide_eq_true_eq] at e
+        obtain ⟨⟨⟨⟨-, hg⟩, -⟩, -⟩, hm⟩ := e
+        replace hg := lookup_of_keptAt hg
+        split at hm
+        · next u' hhl =>
+            intro a b _ _ hab
+            change Mergeable (Merge.linear P.baseTop u g n i hh none) a b at hab
+            obtain ⟨k, va, vb, ha, hb⟩ := linear_mergeable.mp hab
+            refine ⟨_, (linear_combine ha hb).trans (linBuild_some.mpr ⟨rfl, ?_⟩), ?_⟩
+            · rw [baseTop_of_lookup hg]
+              intro he
+              injection he with _ hargs
+              exact argPut_ne_nil hargs
+            · rw [baseTop_of_lookup hg]
+              simp [SymbolNorm.withoutMerge, SymbolNorm.apply, headIn, layer_of_lookup hg]
+        · cases hm
+      · simp [entryOkB] at e
+      · simp [entryOkB] at e
+      · simp [entryOkB] at e
+      · simp [entryOkB] at e
+  | group _ _ _ | inverse _ _ | ring _ _ _ _ => simp [entryOkB] at e
+
 /-- **The primitives the kernel's check accepts cancel at most to an argument.** -/
 theorem nonCancelling_of_check (hc : nonCancellingB P = true) : NonCancelling P := by
   have hok : ∀ f k, P.lookup f = some k → entryOkB P f k = true := fun f k hk =>
     List.all_eq_true.mp hc (f, k) (mem_of_lookup hk)
-  refine ⟨fun f k hk => ?_, fun f k hk => ?_⟩
-  · have e := hok f k hk
-    cases k with
-    | kept => trivial
-    | acOnly => trivial
-    | root r => simp [entryOkB] at e
-    | ac u m =>
-        rcases m with _ | (⟨g, n, i, hh, _ | o⟩ | _ | R | M)
-        · exact fun a b _ _ hm => absurd hm (not_mergeable_noKeys a b)
-        · simp only [entryOkB, Bool.and_eq_true, decide_eq_true_eq] at e
-          obtain ⟨⟨⟨⟨-, hg⟩, -⟩, -⟩, hm⟩ := e
-          replace hg := lookup_of_keptAt hg
-          split at hm
-          · next u' hhl =>
-              intro a b _ _ hab
-              change Mergeable (Merge.linear P.baseTop u g n i hh none) a b at hab
-              obtain ⟨k, va, vb, ha, hb⟩ := linear_mergeable.mp hab
-              refine ⟨_, (linear_combine ha hb).trans (linBuild_some.mpr ⟨rfl, ?_⟩), ?_⟩
-              · rw [baseTop_of_lookup hg]
-                intro he
-                injection he with _ hargs
-                exact argPut_ne_nil hargs
-              · rw [baseTop_of_lookup hg]
-                simp [SymbolNorm.withoutMerge, SymbolNorm.apply, headIn, layer_of_lookup hg]
-          · cases hm
-        · simp [entryOkB] at e
-        · simp [entryOkB] at e
-        · simp [entryOkB] at e
-        · simp [entryOkB] at e
-    | group _ _ _ | inverse _ _ | ring _ _ _ _ => simp [entryOkB] at e
-  · exact symbolKeeps_of_entryOkB h (hok f k hk)
+  exact ⟨fun f k hk => symbolNonCancelling_of_entryOkB (hok f k hk),
+    fun f k hk => symbolKeeps_of_entryOkB h (hok f k hk)⟩
 
 end Check
 
@@ -539,12 +543,15 @@ variable {P : PerSymbol TSig} {E rules : Equations TSig} (h : Laws P E rules)
   (hn : NonCancelling P)
 include h hn
 
-/-- **The table's normalizing constructor leaves the layer only as an argument.** -/
-theorem top_offLayer {f : TSig.FunSym} (hf : layer P f = true) {args : List (GTerm TSig)}
+omit hn in
+/-- **The table's normalizing constructor leaves the layer only as an argument**, at a symbol
+whose entry cancels at most to an argument. -/
+theorem top_offLayer_at {f : TSig.FunSym} (hsym : ∀ k, P.lookup f = some k → SymbolNonCancelling P f k)
+    (hf : layer P f = true) {args : List (GTerm TSig)}
     (hargs : ∀ a ∈ args, Canon P.top a) (hoff : headIn (layer P) (P.top f args) = false) :
     P.top f args ∈ args := by
   obtain ⟨k, hk⟩ := lookup_of_layer hf
-  have hsym := hn.symbols f k hk
+  have hsym := hsym k hk
   cases k with
   | kept => rw [top_kept hk] at hoff; simp [headIn, hf] at hoff
   | root r =>
@@ -580,6 +587,12 @@ theorem top_offLayer {f : TSig.FunSym} (hf : layer P f = true) {args : List (GTe
         rw [he, hr, headIn_rebuild hf cs _ (by simp [headIn, hf])] at hoff
         cases hoff
       · rw [AC.acTop_len _ _ _ (by simp)] at hoff; simp [headIn, hf] at hoff
+
+/-- **The table's normalizing constructor leaves the layer only as an argument.** -/
+theorem top_offLayer {f : TSig.FunSym} (hf : layer P f = true) {args : List (GTerm TSig)}
+    (hargs : ∀ a ∈ args, Canon P.top a) (hoff : headIn (layer P) (P.top f args) = false) :
+    P.top f args ∈ args :=
+  top_offLayer_at h (hn.symbols f) hf hargs hoff
 
 /-- **The table's normalizing constructor keeps every closed property**, from an application with
 it. -/
@@ -624,26 +637,48 @@ theorem canon_of_normal {a : Sig.GTerm}
   rw [this] at hcan
   exact canon_c_to_r (rtheory P E rules h) D hd hcan
 
+/-- At a symbol of the theory, the model's carrier normalizes an application to normal arguments
+by the table's normalizing constructor. -/
+theorem normTerm_layer {f : Sig.FunSym} (hf : P.isOpaque f = false) {args : List Sig.GTerm}
+    (hargs : ∀ a ∈ args,
+      (GTheory.ofRTheory (RTheory.withDestructors (rtheory P E rules h) D hc hd)).normTerm a = a) :
+    (GTheory.ofRTheory (RTheory.withDestructors (rtheory P E rules h) D hc hd)).normTerm
+      (.func f args) = P.top f args := by
+  have hmap : args.map (norm (destrTop (rtheory P E rules h) D)) = args :=
+    (List.map_congr_left hargs).trans (List.map_id _)
+  change norm (destrTop (rtheory P E rules h) D) (.func f args) = _
+  rw [norm_func, hmap, destrTop_layer h D hd hf args]
+
+omit [Destructors Sig.toGTermSignature] in
+theorem onLayer_eq_headIn (t : Sig.GTerm) :
+    onLayer (RTheory.theorySymbol (rtheory P E rules h)) t = headIn (layer P) t := by
+  cases t <;> rfl
+
+/-- **The carrier of a model over the theory leaves the layer only as an argument** at a symbol
+whose entry cancels at most to an argument, with any layer of equations on it. -/
+theorem offLayer_withDestructors_at {f : Sig.FunSym}
+    (hsym : ∀ k, P.lookup f = some k → SymbolNonCancelling P f k)
+    (hf : RTheory.theorySymbol (rtheory P E rules h) f = true) (args : List Sig.GTerm)
+    (hargs : ∀ a ∈ args,
+      (GTheory.ofRTheory (RTheory.withDestructors (rtheory P E rules h) D hc hd)).normTerm a = a)
+    (hoff : onLayer (RTheory.theorySymbol (rtheory P E rules h))
+      ((GTheory.ofRTheory (RTheory.withDestructors (rtheory P E rules h) D hc hd)).normTerm
+        (.func f args)) = false) :
+    (GTheory.ofRTheory (RTheory.withDestructors (rtheory P E rules h) D hc hd)).normTerm
+      (.func f args) ∈ args := by
+  have hf' : P.isOpaque f = false := by
+    simpa [RTheory.theorySymbol, rtheory] using hf
+  rw [normTerm_layer h D hc hd hf' hargs] at hoff ⊢
+  exact top_offLayer_at h hsym (by simpa [layer] using hf')
+    (fun a ha => canon_of_normal h D hc hd (hargs a ha))
+    (by rw [← onLayer_eq_headIn h]; exact hoff)
+
 /-- **The carrier of a model over the theory leaves the layer only as an argument**, with any
 layer of equations on it. -/
 theorem offLayerArgument_withDestructors (hn : NonCancelling P) :
     (GTheory.ofRTheory (RTheory.withDestructors (rtheory P E rules h) D hc hd)).OffLayerArgument
-      (RTheory.theorySymbol (rtheory P E rules h)) := by
-  intro f hf args hargs hoff
-  have hf' : P.isOpaque f = false := by
-    simpa [RTheory.theorySymbol, rtheory] using hf
-  have hmap : args.map (norm (destrTop (rtheory P E rules h) D)) = args :=
-    (List.map_congr_left hargs).trans (List.map_id _)
-  have heq : (GTheory.ofRTheory (RTheory.withDestructors (rtheory P E rules h) D hc hd)).normTerm
-      (.func f args) = P.top f args := by
-    change norm (destrTop (rtheory P E rules h) D) (.func f args) = _
-    rw [norm_func, hmap, destrTop_layer h D hd hf' args]
-  have hlayer : ∀ t : Sig.GTerm, onLayer (RTheory.theorySymbol (rtheory P E rules h)) t =
-      headIn (layer P) t := by
-    intro t; cases t <;> rfl
-  rw [heq] at hoff ⊢
-  exact top_offLayer h hn (by simpa [layer] using hf')
-    (fun a ha => canon_of_normal h D hc hd (hargs a ha)) (by rw [← hlayer]; exact hoff)
+      (RTheory.theorySymbol (rtheory P E rules h)) :=
+  fun f hf args hargs hoff => offLayer_withDestructors_at h D hc hd (hn.symbols f) hf args hargs hoff
 
 /-- **The carrier of a model over the theory has the construction laws**, where every entry keeps
 every closed property,, with any layer of
