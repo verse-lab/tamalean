@@ -128,7 +128,7 @@ def decLaws : Extracting.OverLaws registry.theory base.tests .hdec :=
 /-- **The slices of the model**: decryption over the slices below. -/
 def slices : Slice registry [pairingHead] :=
   base.over baseRun baseOrder decLaws rfl (by decide +kernel) ⟨_, _, _, registry_split⟩
-    (GTheory.offLayerRoots_of_argwise _ _ (by decide +kernel))
+    (fun _ h => h) (GTheory.offLayerRoots_of_argwise _ _ (by decide +kernel))
 
 theorem facts : Slice.Facts registry slices.tests.inT where
   split := ⟨_, _, _, registry_split⟩

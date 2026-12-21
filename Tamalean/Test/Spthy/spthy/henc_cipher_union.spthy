@@ -1,0 +1,20 @@
+/* The ciphertexts' merged group over the plaintexts' group, without decryption
+   (`Tamalean/Test/Theories/HEncCipher.lean`), as free functions, next to xor: `with_theories`
+   supplies its theory, which the model unites with xor's as one table
+   (`Tamalean/Test/Redundancy/TheoryUnion.lean`).  A message is sent encrypted and blinded. */
+theory HEncCipherUnion
+begin
+
+builtins: xor
+
+functions: henc/2, hadd/2, hneg/1, hzero/0, padd/2, pneg/1, pzero/0
+
+rule Send:
+  [ Fr(~m), Fr(~k), Fr(~b) ]
+--[ Sent(~m) ]->
+  [ Out(henc(~m, ~k)), Out(~m ⊕ ~b) ]
+
+lemma sent_executable: exists-trace
+  "Ex m #i. Sent(m) @ #i"
+
+end

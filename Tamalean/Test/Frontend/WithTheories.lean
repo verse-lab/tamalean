@@ -128,7 +128,7 @@ rule A: [Fr(~x)] --> [Out(~x)]
 end
 
 /--
-error: tamarin_theory: builtin `diffie-hellman` cannot be combined with the theory the model supplies, `Tamalean.Examples.UserTheory.Comb.normalized`: the frontend unites theories as one table of primitives (`Tamalean.Metatheory.Theories.PerSymbolTheory.Union`), and `diffie-hellman`'s table normalizes `exp` by a function, which is none
+error: tamarin_theory: builtin `diffie-hellman` cannot be combined with the theory the model supplies, `Tamalean.Examples.UserTheory.Comb.normalized`: the frontend unites theories as one table (`Tamalean.Metatheory.Theories.PerSymbolTheory.Union`), and `diffie-hellman`'s normalizer is no table it unites yet
 -/
 #guard_msgs in
 tamarin_theory CombErrDH with_theories [Comb.normalized]

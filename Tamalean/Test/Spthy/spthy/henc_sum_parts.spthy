@@ -1,0 +1,18 @@
+/* Additively homomorphic encryption over groups (`Tamalean/Test/Theories/HEncGroup.lean`) next to
+   `msum` and `tag`, a sum and a tag, as free functions, which `with_theories` makes one table: the
+   union of the two theories' (`Tamalean/Test/Redundancy/TheoryUnion.lean`).  A message is sent
+   encrypted and inside a sum. */
+theory HEncSumParts
+begin
+
+functions: henc/2, hdec/2, hpk/1, hadd/2, hneg/1, hzero/0, padd/2, pneg/1, pzero/0, msum/2, tag/1
+
+rule Send:
+  [ Fr(~m), Fr(~k), Fr(~b) ]
+--[ Sent(~m) ]->
+  [ Out(hpk(~k)), Out(henc(~m, hpk(~k))), Out(msum(tag(~m), ~b)) ]
+
+lemma sent_executable: exists-trace
+  "Ex m #i. Sent(m) @ #i"
+
+end
