@@ -19,8 +19,9 @@ Lankford normal forms (`DHGroup.gmul`, `DHGroup.ginv`), for a normalizing constr
 * normal forms are AC-normal for `mult` (`group_acCanon`);
 * neither the product nor the inverse brings in a layer atom (`layerAtoms_gmul`,
   `layerAtoms_ginv`);
-* AC and the group's equations (`SymbolNorm.groupEquations`) have one normal form on both sides
-  (`agree_groupAC`, `agree_group`), and give the laws the group's steps use (`hasGroup_of_mem`).
+* AC and Lankford's equations (`lankford`, the group's axioms among them) have one normal form on
+  both sides (`agree_groupAC`, `agree_group`); AC and the axioms (`SymbolNorm.groupEquations`) give
+  the laws the group's steps use (`hasGroup_of_mem`).
 
 The steps themselves, which do not depend on `nm`, are `DHGroup.Signed`'s.
 -/
@@ -62,7 +63,8 @@ theorem nfPair {X : SBag TSig} (h : CanonBag nm mult inv one X) :
   fun v hv => h v (mem_nfPair hv)
 
 theorem gadd {X Y : SBag TSig} (hX : CanonBag nm mult inv one X)
-    (hY : CanonBag nm mult inv one Y) : CanonBag nm mult inv one (Engine.Theories.DHGroup.gadd X Y) := by
+    (hY : CanonBag nm mult inv one Y) :
+    CanonBag nm mult inv one (Engine.Theories.DHGroup.gadd X Y) := by
   intro v hv
   rcases inBag_gadd hv with h | h
   · exact hX v h
@@ -224,8 +226,9 @@ theorem canon_genc {P Q : List (GTerm TSig)} (hr : Reduced (P, Q))
                 · rw [h']; exact hN
                 · rw [List.mem_singleton.mp h']; exact hinv
               · rw [hm, gmul, gflat_encode_atoms hPat, hgi]
-                have hadd : Engine.Theories.DHGroup.gadd ((m ++ [a], []) : SBag TSig) ([], q :: qs) =
-                    (m ++ [a], q :: qs) := by simp [Engine.Theories.DHGroup.gadd]
+                have hadd : Engine.Theories.DHGroup.gadd ((m ++ [a], []) : SBag TSig)
+                    ([], q :: qs) = (m ++ [a], q :: qs) := by
+                  simp [Engine.Theories.DHGroup.gadd]
                 rw [hadd, hprod, genc_def, gList_cons, sortedInsert_of_forall_not_le hgt,
                   encode_append_one (by simp)]
       exact key P hr hc
@@ -252,8 +255,8 @@ theorem canon_gflat : ∀ t : GTerm TSig, Canon nm t →
         rw [← hm a b]; exact (canon_func.mp h).2
       have ha := iha (hargs a (by simp))
       have hb := ihb (hargs b (by simp))
-      have e : gflat mult inv one (.func mult [a, b]) =
-          Engine.Theories.DHGroup.nfPair (Engine.Theories.DHGroup.gadd (gflat mult inv one a) (gflat mult inv one b)) := by
+      have e : gflat mult inv one (.func mult [a, b]) = Engine.Theories.DHGroup.nfPair
+          (Engine.Theories.DHGroup.gadd (gflat mult inv one a) (gflat mult inv one b)) := by
         conv_lhs => rw [← hfix]
         exact gflat_gNF (atoms_gadd_gflat a b)
       rw [e]
@@ -462,28 +465,38 @@ section Equations
 
 variable {E : Equations TSig}
 
-/-- **The group laws the steps use** (`HasGroup`), from AC of `mult` and the group's equations
+/-- **The group laws the steps use** (`HasGroup`), from AC of `mult` and the group's axioms
 among `E`. -/
 theorem hasGroup_of_mem (hac : (AC.acSpec₁ mult).equations ⊆ E)
-    (hE : ∀ e ∈ SymbolNorm.groupEquations mult inv one, e ∈ E) : HasGroup E mult inv one where
-  acu := { ac := hac, unit := hE _ (by simp [SymbolNorm.groupEquations, ACU.unitEq, x]) }
-  inv_right a := by
-    have h := EquationalEq.equation (hE (.func mult [x, .func inv [x]], .func one [])
-      (by simp [SymbolNorm.groupEquations])) (fun _ => a)
-    simpa using h
-  inv_inv a := by
-    have h := EquationalEq.equation (hE (.func inv [.func inv [x]], x)
-      (by simp [SymbolNorm.groupEquations])) (fun _ => a)
-    simpa using h
-  inv_mult a b := by
-    have h := EquationalEq.equation
-      (hE (.func mult [.func inv [x], .func inv [y]], .func inv [.func mult [x, y]])
-        (by simp [SymbolNorm.groupEquations])) (fun id => if id.val = 0 then a else b)
-    simpa [x, y, GTermPattern.x_id, GTermPattern.y_id] using h
-  inv_one := by
-    have h := EquationalEq.equation (hE (.func inv [.func one []], .func one [])
-      (by simp [SymbolNorm.groupEquations])) (fun _ => .func one [])
-    simpa using h
+    (hE : ∀ e ∈ SymbolNorm.groupEquations mult inv one, e ∈ E) : HasGroup E mult inv one :=
+  .ofAxioms { ac := hac, unit := hE _ (by simp [SymbolNorm.groupEquations,
+      SymbolNorm.unitEquation, ACU.unitEq, x]) }
+    fun a => by
+      have h := EquationalEq.equation (hE (.func mult [x, .func inv [x]], .func one [])
+        (by simp [SymbolNorm.groupEquations])) (fun _ => a)
+      simpa using h
+
+variable (mult inv one) in
+/-- An abelian group's equations besides AC in Lankford's presentation (Tamarin's Diffie–Hellman
+rules 4 to 13), the axioms among them. -/
+def lankford : Equations TSig :=
+  [ (.func inv [.func inv [x]], x),
+    (.func inv [.func one []], .func one []),
+    (.func inv [.func mult [x, .func inv [y]]], .func mult [y, .func inv [x]]),
+    (.func mult [.func mult [x, y], .func inv [x]], y),
+    (.func mult [x, .func inv [x]], .func one []),
+    (.func mult [x, .func one []], x),
+    (.func mult [.func mult [x, y], .func inv [.func mult [x, z]]], .func mult [y, .func inv [z]]),
+    (.func mult [x, .func inv [.func mult [x, y]]], .func inv [y]),
+    (.func mult [.func mult [x, .func inv [y]], .func inv [z]],
+      .func mult [x, .func inv [.func mult [y, z]]]),
+    (.func mult [.func inv [x], .func inv [y]], .func inv [.func mult [x, y]]) ]
+
+theorem groupEquations_sub_lankford {e : GTermPattern TSig × GTermPattern TSig}
+    (he : e ∈ SymbolNorm.groupEquations mult inv one) : e ∈ lankford mult inv one := by
+  simp only [SymbolNorm.groupEquations, SymbolNorm.unitEquation, List.mem_cons,
+    List.not_mem_nil, or_false] at he
+  rcases he with rfl | rfl <;> simp [lankford]
 
 variable (hm : ∀ a b, nm mult [a, b] = gmul mult inv one a b)
   (hi : ∀ a, nm inv [a] = ginv mult inv one a) (ho : nm one [] = .func one [])
@@ -502,12 +515,12 @@ theorem agree_groupAC {e : GTermPattern TSig × GTermPattern TSig}
       norm_func, hm, coef_gmul] <;> omega
 
 include hm hi ho htop in
-/-- Each of the group's equations has one normal form on both sides. -/
+/-- Each of Lankford's equations has one normal form on both sides. -/
 theorem agree_group {e : GTermPattern TSig × GTermPattern TSig}
-    (he : e ∈ SymbolNorm.groupEquations mult inv one) (σ : TermValuation TSig) :
+    (he : e ∈ lankford mult inv one) (σ : TermValuation TSig) :
     norm nm (e.1.eval σ) = norm nm (e.2.eval σ) := by
   refine canon_ext_coef hm hi (canon_norm htop _) (canon_norm htop _) fun v => ?_
-  simp only [SymbolNorm.groupEquations, List.mem_cons, List.not_mem_nil, or_false] at he
+  simp only [lankford, List.mem_cons, List.not_mem_nil, or_false] at he
   rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
     simp only [GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons, List.map_nil,
       norm_func, hm, hi, ho, coef_gmul, coef_ginv, coef_one] <;> omega

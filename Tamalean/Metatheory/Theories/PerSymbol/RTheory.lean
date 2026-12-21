@@ -44,11 +44,8 @@ theorem ac_unit : P.top u [] = .func u [] := (h.symbols f _ hf).1.1
 theorem ac_top (a b : GTerm TSig) : P.top f [a, b] = (acMerge P u m).sum f u a b :=
   top_ac hf a b
 
-theorem ac_merge : MergeLaws (acMerge P u m) E f u (layer P) := (h.symbols f _ hf).2.2.1
-
-theorem ac_canon : ∀ g g' k, Canon P.top g → Canon P.top g' → Mergeable (acMerge P u m) g g' →
-    (acMerge P u m).combine g g' = some k → Canon P.top k :=
-  (h.symbols f _ hf).2.2.2
+theorem ac_merge : MergeLaws (acMerge P u m) E f u (layer P) (CanonAtom P.top f u) :=
+  (h.symbols f _ hf).2.2
 
 theorem ac_hasACU : ACU.HasACU E f u where
   ac e he := by
@@ -59,7 +56,7 @@ theorem ac_hasACU : ACU.HasACU E f u where
 theorem canon_ac_top {a b : GTerm TSig} (ha : Canon P.top a) (hb : Canon P.top b) :
     Canon P.top (P.top f [a, b]) := by
   rw [ac_top h hf]
-  exact canon_sum (ac_top h hf) (ac_unit h hf) (ac_merge h hf) (ac_canon h hf) ha hb
+  exact canon_sum (ac_top h hf) (ac_unit h hf) (ac_merge h hf) ha hb
 
 end AC
 
@@ -181,8 +178,7 @@ theorem topCanon_of_symbols (hs : ∀ f k, P.lookup f = some k → SymbolLaws P 
           · match args, hlen, hargs with
             | [a, b], _, hargs =>
                 rw [top_ac hl]
-                exact canon_sum (top_ac hl) hk.1.1 hk.2.2.1 hk.2.2.2 (hargs a (by simp))
-                  (hargs b (by simp))
+                exact canon_sum (top_ac hl) hk.1.1 hk.2.2 (hargs a (by simp)) (hargs b (by simp))
           · exact hfunc (top_ac_of_length hl hlen)
       | group i u =>
           by_cases hlen : args.length = 2
@@ -274,11 +270,14 @@ theorem equations_agree :
       have hM := ac_merge h hf
       simp only [AC.SpineDecl.equations, Spine.swapEq, List.cons_append, List.nil_append,
         List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at he
+      have hx : ∀ x, ∀ v ∈ Theories.Xor.xflat d.head u (norm P.top (tv x)),
+          CanonAtom P.top d.head u v :=
+        fun x => canonAtom_xflat hop hM (hc x)
       rcases he with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
         simp only [GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons, List.map_nil,
           norm_func, canon_norm_eq (hc _), hop]
-      · exact sum_swap hM _ _ _
-      · exact sum_comm hM _ _
+      · exact sum_swap hM (hx _) (hx _) (hx _)
+      · exact sum_comm hM (hx _) (hx _)
     · -- AC normalization's own agreement, on values canonical for both
       have hA := AC.acTop_equations_agree (AC.acSpec₁ d.head) lhs rhs
         (by simpa [AC.ACSpec.equations, AC.acSpec₁] using he) fun x => norm P.top (tv x)
@@ -330,7 +329,7 @@ theorem acNormal (t : GTerm TSig) :
   · have hop := ac_top h hf
     have hM := ac_merge h hf
     exact (ACU.canon_ac (op := d.head) (u := u) (fun _ _ hc => canon_args hc)
-      (fun t ht => (canon_xflat hop hM (ac_canon h hf) t ht).1) (encode_xflat hop hM) _
+      (fun t ht => (canon_xflat hop hM t ht).1) (encode_xflat hop hM) _
       (canon_norm' h t)).1
   · exact acCanon_of_canon hf _ (canon_norm' h t)
   · exact group_acCanon (top_group hf) (top_inverse (h.symbols _ _ hf).1) _ (canon_norm' h t)

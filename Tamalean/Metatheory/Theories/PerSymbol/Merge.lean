@@ -9,9 +9,10 @@ public import Tamalean.Metatheory.Theory.LayerAtomsSound
 /-!
 # The sum at an AC symbol with a merge
 
-`Merge.sum op u` for a merge `M` whose laws hold (`MergeLaws`): two atoms with one key merge into
-one atom with that key, or cancel; merging is commutative and associative; and a merge follows the
-equations and keeps the atoms of the two atoms.
+`Merge.sum op u` for a merge `M` whose laws hold (`MergeLaws`) on the atoms it is used on (`Q`,
+normal ones): two atoms with one key merge into one atom with that key, or cancel; merging is
+commutative and associative; and a merge follows the equations and keeps the atoms of the two
+atoms.
 
 * **The atoms of a sum** (`Merge.ins`, `NoMerge`): inserting an atom merges it into the first
   atom with its key, or appends it (`ins_cases`); a list without two atoms of one key keeps that
@@ -52,23 +53,25 @@ def oplus : Option (GTerm TSig) → Option (GTerm TSig) → Option (GTerm TSig)
   | some a, none => some a
   | some a, some b => M.combine a b
 
-/-- **What a merge must satisfy**, at the AC symbol `op` with unit `u`, for the equations `E` and
-the layer `inT` of the theory's symbols. -/
-structure MergeLaws (E : Equations TSig) (op u : TSig.FunSym) (inT : TSig.FunSym → Bool) : Prop
-    where
+/-- **What a merge must satisfy**, at the AC symbol `op` with unit `u`, for the equations `E`, the
+layer `inT` of the theory's symbols, and the atoms `Q` it is used on. -/
+structure MergeLaws (E : Equations TSig) (op u : TSig.FunSym) (inT : TSig.FunSym → Bool)
+    (Q : GTerm TSig → Prop) : Prop where
   /-- two atoms with one key equal their merge (the unit when they cancel) -/
   equal : ∀ g f, Mergeable M g f →
     EquationalEq E (.func op [g, f]) ((M.combine g f).getD (.func u []))
+  /-- a merge of two atoms of `Q` is one -/
+  closed : ∀ g f h, Q g → Q f → Mergeable M g f → M.combine g f = some h → Q h
   /-- a merge has the key of the atoms it merges -/
-  key_combine : ∀ g f h k, M.key g = some k → M.key f = some k → M.combine g f = some h →
-    M.key h = some k
+  key_combine : ∀ g f h k, Q g → Q f → M.key g = some k → M.key f = some k →
+    M.combine g f = some h → M.key h = some k
   /-- merging is commutative -/
-  comm : ∀ g f, Mergeable M g f → M.combine g f = M.combine f g
+  comm : ∀ g f, Q g → Q f → Mergeable M g f → M.combine g f = M.combine f g
   /-- merging is associative -/
-  assoc : ∀ a b c k, M.key a = some k → M.key b = some k → M.key c = some k →
+  assoc : ∀ a b c k, Q a → Q b → Q c → M.key a = some k → M.key b = some k → M.key c = some k →
     oplus M (M.combine a b) (some c) = oplus M (some a) (M.combine b c)
   /-- a merge is an atom of `op` -/
-  atom : ∀ g f h, Mergeable M g f → M.combine g f = some h → ACU.IsAtom op u h
+  atom : ∀ g f h, Q g → Q f → Mergeable M g f → M.combine g f = some h → ACU.IsAtom op u h
   /-- every layer atom of a merge is a layer atom of one of the two it merges -/
   layer : ∀ g f h, Mergeable M g f → M.combine g f = some h →
     ∀ v ∈ layerAtoms inT h, v ∈ layerAtoms inT g ∨ v ∈ layerAtoms inT f
@@ -133,20 +136,24 @@ theorem noMerge_perm {L L' : List (GTerm TSig)} (hp : L.Perm L') (h : NoMerge M 
   (hp.pairwise_iff fun hab hba => hab (mergeable_comm.mp hba)).mp h
 
 variable {E : Equations TSig} {op u : TSig.FunSym} {inT : TSig.FunSym → Bool}
+  {Q : GTerm TSig → Prop}
 
 /-- A merge merges with what the first atom merges with. -/
-theorem mergeable_combine (hM : MergeLaws M E op u inT) {g f h v : GTerm TSig} (hgf : Mergeable M g f)
-    (hc : M.combine g f = some h) : Mergeable M h v ↔ Mergeable M g v := by
+theorem mergeable_combine (hM : MergeLaws M E op u inT Q) {g f h v : GTerm TSig} (hgQ : Q g)
+    (hfQ : Q f) (hgf : Mergeable M g f) (hc : M.combine g f = some h) :
+    Mergeable M h v ↔ Mergeable M g v := by
   obtain ⟨k, hg, hf⟩ := hgf
-  have hh := hM.key_combine g f h k hg hf hc
+  have hh := hM.key_combine g f h k hgQ hfQ hg hf hc
   unfold Mergeable
   rw [hh, hg]
 
 /-- **Inserting keeps a list without two atoms of one key so.** -/
-theorem noMerge_ins (hM : MergeLaws M E op u inT) (f : GTerm TSig) {R : List (GTerm TSig)}
-    (hR : NoMerge M R) : NoMerge M (M.ins f R) := by
+theorem noMerge_ins (hM : MergeLaws M E op u inT Q) {f : GTerm TSig} (hf : Q f)
+    {R : List (GTerm TSig)} (hRQ : ∀ v ∈ R, Q v) (hR : NoMerge M R) : NoMerge M (M.ins f R) := by
   rcases ins_cases f R with ⟨l₁, g, l₂, rfl, -, hm, hi⟩ | ⟨hl, hi⟩
   · rw [hi]
+    have hmc : ∀ {h v}, M.combine g f = some h → (Mergeable M h v ↔ Mergeable M g v) :=
+      fun hc => mergeable_combine hM (hRQ g (by simp)) hf hm hc
     unfold NoMerge at hR ⊢
     rw [List.pairwise_append, List.pairwise_cons] at hR
     obtain ⟨h₁, ⟨hg, h₂⟩, h₃⟩ := hR
@@ -157,11 +164,11 @@ theorem noMerge_ins (hM : MergeLaws M E op u inT) (f : GTerm TSig) {R : List (GT
     | some h =>
         simp only [Option.toList_some, List.append_assoc, List.singleton_append]
         refine List.pairwise_append.mpr ⟨h₁, List.pairwise_cons.mpr ⟨fun b hb hs =>
-          hg b hb ((mergeable_combine hM hm hc).mp hs), h₂⟩, ?_⟩
+          hg b hb ((hmc hc).mp hs), h₂⟩, ?_⟩
         intro a ha b hb hs
         rcases List.mem_cons.mp hb with rfl | hb
         · exact h₃ a ha g (by simp)
-            (mergeable_comm.mpr ((mergeable_combine hM hm hc).mp (mergeable_comm.mp hs)))
+            (mergeable_comm.mpr ((hmc hc).mp (mergeable_comm.mp hs)))
         · exact h₃ a ha b (by simp [hb]) hs
   · rw [hi]
     unfold NoMerge at hR ⊢
@@ -169,10 +176,6 @@ theorem noMerge_ins (hM : MergeLaws M E op u inT) (f : GTerm TSig) {R : List (GT
     exact ⟨hR, List.pairwise_singleton _ _, fun a ha b hb => by
       rw [List.mem_singleton.mp hb]; exact hl a ha⟩
 
-theorem noMerge_foldr (hM : MergeLaws M E op u inT) {R : List (GTerm TSig)} (hR : NoMerge M R) :
-    ∀ L : List (GTerm TSig), NoMerge M (L.foldr M.ins R)
-  | [] => hR
-  | b :: L => by rw [List.foldr_cons]; exact noMerge_ins hM b (noMerge_foldr hM hR L)
 
 /-- Inserting atoms none two of which merge keeps them all. -/
 theorem foldr_ins_perm : ∀ {L : List (GTerm TSig)}, NoMerge M L → (L.foldr M.ins []).Perm L
@@ -219,6 +222,22 @@ theorem forall_foldr_ins {P : GTerm TSig → Prop}
       exact forall_ins hmerge (hL b (by simp))
         (forall_foldr_ins hmerge hR (fun w hw => hL w (by simp [hw])))
 
+/-- The atoms of `Q` stay atoms of `Q` when inserted. -/
+theorem forall_foldr_ins_Q (hM : MergeLaws M E op u inT Q) {R : List (GTerm TSig)}
+    (hR : ∀ v ∈ R, Q v) {L : List (GTerm TSig)} (hL : ∀ v ∈ L, Q v) :
+    ∀ v ∈ L.foldr M.ins R, Q v :=
+  forall_foldr_ins (fun g f _ hg hf hm hc => hM.closed g f _ hg hf hm hc) hR hL
+
+theorem noMerge_foldr (hM : MergeLaws M E op u inT Q) {R : List (GTerm TSig)}
+    (hRQ : ∀ v ∈ R, Q v) (hR : NoMerge M R) :
+    ∀ {L : List (GTerm TSig)}, (∀ v ∈ L, Q v) → NoMerge M (L.foldr M.ins R)
+  | [], _ => hR
+  | b :: L, hL => by
+      rw [List.foldr_cons]
+      exact noMerge_ins hM (hL b (by simp))
+        (forall_foldr_ins_Q hM hRQ fun w hw => hL w (by simp [hw]))
+        (noMerge_foldr hM hRQ hR fun w hw => hL w (by simp [hw]))
+
 end Ins
 
 /-! ## What a list of atoms adds up to -/
@@ -247,12 +266,12 @@ def DenEq (L L' : List (GTerm TSig)) : Prop :=
   (aliens M L).Perm (aliens M L') ∧ ∀ k, encAt M k L = encAt M k L'
 
 variable {E : Equations TSig} {op u : TSig.FunSym} {inT : TSig.FunSym → Bool}
-  (hM : MergeLaws M E op u inT)
+  {Q : GTerm TSig → Prop} (hM : MergeLaws M E op u inT Q)
 
-variable (M) in
-/-- A value with the key `k`, or none. -/
+variable (M Q) in
+/-- A value of `Q` with the key `k`, or none. -/
 def KeyVal (k : List (GTerm TSig)) (o : Option (GTerm TSig)) : Prop :=
-  ∀ v, o = some v → M.key v = some k
+  ∀ v, o = some v → M.key v = some k ∧ Q v
 
 @[simp] theorem oplus_none_left (o : Option (GTerm TSig)) : oplus M none o = o := rfl
 
@@ -260,48 +279,57 @@ def KeyVal (k : List (GTerm TSig)) (o : Option (GTerm TSig)) : Prop :=
   cases o <;> rfl
 
 include hM in
-theorem keyVal_oplus {k : List (GTerm TSig)} {o p : Option (GTerm TSig)} (ho : KeyVal M k o)
-    (hp : KeyVal M k p) : KeyVal M k (oplus M o p) := by
+theorem keyVal_oplus {k : List (GTerm TSig)} {o p : Option (GTerm TSig)} (ho : KeyVal M Q k o)
+    (hp : KeyVal M Q k p) : KeyVal M Q k (oplus M o p) := by
   match o, p with
   | none, _ => exact hp
   | some a, none => exact ho
   | some a, some b =>
       intro v hv
-      exact hM.key_combine a b v k (ho a rfl) (hp b rfl) hv
+      have ha := ho a rfl
+      have hb := hp b rfl
+      exact ⟨hM.key_combine a b v k ha.2 hb.2 ha.1 hb.1 hv,
+        hM.closed a b v ha.2 hb.2 ⟨k, ha.1, hb.1⟩ hv⟩
 
-theorem keyVal_valAt (k : List (GTerm TSig)) (v : GTerm TSig) : KeyVal M k (valAt M k v) := by
+theorem keyVal_valAt (k : List (GTerm TSig)) {v : GTerm TSig} (hv : Q v) :
+    KeyVal M Q k (valAt M k v) := by
   intro w hw
   unfold valAt at hw
   split at hw
-  · next h => cases hw; exact h
+  · next h => cases hw; exact ⟨h, hv⟩
   · cases hw
 
 include hM in
-theorem keyVal_encAt (k : List (GTerm TSig)) : ∀ L : List (GTerm TSig), KeyVal M k (encAt M k L)
-  | [] => fun _ h => by cases h
-  | v :: vs => keyVal_oplus hM (keyVal_valAt k v) (keyVal_encAt k vs)
+theorem keyVal_encAt (k : List (GTerm TSig)) :
+    ∀ {L : List (GTerm TSig)}, (∀ v ∈ L, Q v) → KeyVal M Q k (encAt M k L)
+  | [], _ => fun _ h => by cases h
+  | v :: vs, hL => keyVal_oplus hM (keyVal_valAt k (hL v (by simp)))
+      (keyVal_encAt k fun w hw => hL w (by simp [hw]))
 
 include hM in
-theorem oplus_comm {k : List (GTerm TSig)} {o p : Option (GTerm TSig)} (ho : KeyVal M k o)
-    (hp : KeyVal M k p) : oplus M o p = oplus M p o := by
+theorem oplus_comm {k : List (GTerm TSig)} {o p : Option (GTerm TSig)} (ho : KeyVal M Q k o)
+    (hp : KeyVal M Q k p) : oplus M o p = oplus M p o := by
   match o, p with
   | none, _ => simp
   | some a, none => rfl
-  | some a, some b => exact hM.comm a b ⟨k, ho a rfl, hp b rfl⟩
+  | some a, some b =>
+      exact hM.comm a b (ho a rfl).2 (hp b rfl).2 ⟨k, (ho a rfl).1, (hp b rfl).1⟩
 
 include hM in
-theorem oplus_assoc {k : List (GTerm TSig)} {o p q : Option (GTerm TSig)} (ho : KeyVal M k o)
-    (hp : KeyVal M k p) (hq : KeyVal M k q) :
+theorem oplus_assoc {k : List (GTerm TSig)} {o p q : Option (GTerm TSig)} (ho : KeyVal M Q k o)
+    (hp : KeyVal M Q k p) (hq : KeyVal M Q k q) :
     oplus M (oplus M o p) q = oplus M o (oplus M p q) := by
   match o, p, q with
   | none, _, _ => rfl
   | some a, none, _ => rfl
   | some a, some b, none => simp
-  | some a, some b, some c => exact hM.assoc a b c k (ho a rfl) (hp b rfl) (hq c rfl)
+  | some a, some b, some c =>
+      exact hM.assoc a b c k (ho a rfl).2 (hp b rfl).2 (hq c rfl).2 (ho a rfl).1 (hp b rfl).1
+        (hq c rfl).1
 
 include hM in
-theorem oplus_left_comm {k : List (GTerm TSig)} {o p q : Option (GTerm TSig)} (ho : KeyVal M k o)
-    (hp : KeyVal M k p) (hq : KeyVal M k q) :
+theorem oplus_left_comm {k : List (GTerm TSig)} {o p q : Option (GTerm TSig)} (ho : KeyVal M Q k o)
+    (hp : KeyVal M Q k p) (hq : KeyVal M Q k q) :
     oplus M o (oplus M p q) = oplus M p (oplus M o q) := by
   rw [← oplus_assoc hM ho hp hq, oplus_comm hM ho hp, oplus_assoc hM hp ho hq]
 
@@ -311,24 +339,27 @@ theorem oplus_left_comm {k : List (GTerm TSig)} {o p q : Option (GTerm TSig)} (h
     encAt M k (v :: vs) = oplus M (valAt M k v) (encAt M k vs) := rfl
 
 include hM in
-theorem encAt_append (k : List (GTerm TSig)) (L L' : List (GTerm TSig)) :
-    encAt M k (L ++ L') = oplus M (encAt M k L) (encAt M k L') := by
+theorem encAt_append (k : List (GTerm TSig)) {L L' : List (GTerm TSig)} (hL : ∀ v ∈ L, Q v)
+    (hL' : ∀ v ∈ L', Q v) : encAt M k (L ++ L') = oplus M (encAt M k L) (encAt M k L') := by
   induction L with
   | nil => rfl
   | cons v vs ih =>
-      rw [List.cons_append, encAt_cons, ih, encAt_cons,
-        oplus_assoc hM (keyVal_valAt k v) (keyVal_encAt hM k vs) (keyVal_encAt hM k L')]
+      have hvs : ∀ w ∈ vs, Q w := fun w hw => hL w (by simp [hw])
+      rw [List.cons_append, encAt_cons, ih hvs, encAt_cons,
+        oplus_assoc hM (keyVal_valAt k (hL v (by simp))) (keyVal_encAt hM k hvs)
+          (keyVal_encAt hM k hL')]
 
 include hM in
-theorem encAt_perm (k : List (GTerm TSig)) {L L' : List (GTerm TSig)} (hp : L.Perm L') :
-    encAt M k L = encAt M k L' := by
+theorem encAt_perm (k : List (GTerm TSig)) {L L' : List (GTerm TSig)} (hp : L.Perm L')
+    (hL : ∀ v ∈ L, Q v) : encAt M k L = encAt M k L' := by
   induction hp with
   | nil => rfl
-  | cons v _ ih => rw [encAt_cons, encAt_cons, ih]
+  | cons v _ ih => rw [encAt_cons, encAt_cons, ih fun w hw => hL w (by simp [hw])]
   | swap x y l =>
       simp only [encAt_cons]
-      exact oplus_left_comm hM (keyVal_valAt k y) (keyVal_valAt k x) (keyVal_encAt hM k l)
-  | trans _ _ ih₁ ih₂ => exact ih₁.trans ih₂
+      exact oplus_left_comm hM (keyVal_valAt k (hL y (by simp)))
+        (keyVal_valAt k (hL x (by simp))) (keyVal_encAt hM k fun w hw => hL w (by simp [hw]))
+  | trans h₁ _ ih₁ ih₂ => exact (ih₁ hL).trans (ih₂ fun w hw => hL w (h₁.mem_iff.mpr hw))
 
 theorem aliens_append (L L' : List (GTerm TSig)) :
     aliens M (L ++ L') = aliens M L ++ aliens M L' :=
@@ -350,28 +381,30 @@ theorem trans {L L' L'' : List (GTerm TSig)} (h₁ : DenEq M L L') (h₂ : DenEq
   ⟨h₁.1.trans h₂.1, fun k => (h₁.2 k).trans (h₂.2 k)⟩
 
 include hM in
-theorem of_perm {L L' : List (GTerm TSig)} (hp : L.Perm L') : DenEq M L L' :=
-  ⟨aliens_perm hp, fun k => encAt_perm hM k hp⟩
+theorem of_perm {L L' : List (GTerm TSig)} (hp : L.Perm L') (hL : ∀ v ∈ L, Q v) : DenEq M L L' :=
+  ⟨aliens_perm hp, fun k => encAt_perm hM k hp hL⟩
 
 include hM in
-theorem append {L L' N N' : List (GTerm TSig)} (h₁ : DenEq M L L') (h₂ : DenEq M N N') :
+theorem append {L L' N N' : List (GTerm TSig)} (hL : ∀ v ∈ L, Q v) (hL' : ∀ v ∈ L', Q v)
+    (hN : ∀ v ∈ N, Q v) (hN' : ∀ v ∈ N', Q v) (h₁ : DenEq M L L') (h₂ : DenEq M N N') :
     DenEq M (L ++ N) (L' ++ N') := by
   refine ⟨?_, fun k => ?_⟩
   · rw [aliens_append, aliens_append]; exact h₁.1.append h₂.1
-  · rw [encAt_append hM, encAt_append hM, h₁.2 k, h₂.2 k]
+  · rw [encAt_append hM k hL hN, encAt_append hM k hL' hN', h₁.2 k, h₂.2 k]
 
 end DenEq
 
 include hM in
 /-- A merge adds up to the two atoms it merges. -/
-theorem denEq_combine {g f : GTerm TSig} (hm : Mergeable M g f) :
+theorem denEq_combine {g f : GTerm TSig} (hgQ : Q g) (hfQ : Q f) (hm : Mergeable M g f) :
     DenEq M (M.combine g f).toList [g, f] := by
+  have hkc := fun {h k} => hM.key_combine g f h k hgQ hfQ
   obtain ⟨k, hg, hf⟩ := hm
   refine ⟨?_, fun k' => ?_⟩
   · have : aliens M (M.combine g f).toList = [] := by
       cases hc : M.combine g f with
       | none => rfl
-      | some h => simp [aliens, hM.key_combine g f h k hg hf hc]
+      | some h => simp [aliens, hkc hg hf hc]
     rw [this]
     simp [aliens, hg, hf]
   · simp only [encAt_cons, encAt_nil, oplus_none_right, valAt, hg, hf]
@@ -380,33 +413,47 @@ theorem denEq_combine {g f : GTerm TSig} (hm : Mergeable M g f) :
       simp only [ite_true]
       cases hc : M.combine g f with
       | none => simp [oplus, hc]
-      | some h => simp [valAt, hM.key_combine g f h k hg hf hc, oplus, hc]
+      | some h => simp [valAt, hkc hg hf hc, oplus, hc]
     · have hk' : ¬ (some k = some k') := fun h => hk (Option.some.inj h)
       simp only [hk', ite_false, oplus_none_left]
       cases hc : M.combine g f with
       | none => rfl
-      | some h => simp [valAt, hM.key_combine g f h k hg hf hc, hk']
+      | some h => simp [valAt, hkc hg hf hc, hk']
 
 include hM in
 /-- **Inserting an atom adds it.** -/
-theorem denEq_ins (f : GTerm TSig) (R : List (GTerm TSig)) : DenEq M (M.ins f R) (R ++ [f]) := by
+theorem denEq_ins {f : GTerm TSig} (hf : Q f) {R : List (GTerm TSig)} (hR : ∀ v ∈ R, Q v) :
+    DenEq M (M.ins f R) (R ++ [f]) := by
   rcases ins_cases f R with ⟨l₁, g, l₂, rfl, -, hm, hi⟩ | ⟨-, hi⟩
   · rw [hi]
-    refine (DenEq.append hM (DenEq.append hM (DenEq.refl l₁) (denEq_combine hM hm))
-      (DenEq.refl l₂)).trans (DenEq.of_perm hM ?_)
+    have hl₁ : ∀ v ∈ l₁, Q v := fun v hv => hR v (by simp [hv])
+    have hl₂ : ∀ v ∈ l₂, Q v := fun v hv => hR v (by simp [hv])
+    have hg : Q g := hR g (by simp)
+    have hc : ∀ v ∈ (M.combine g f).toList, Q v := fun v hv =>
+      hM.closed g f v hg hf hm (Option.mem_toList.mp hv)
+    have hgf : ∀ v ∈ [g, f], Q v := by simp [hg, hf]
+    have hl₁gf := List.forall_mem_append.mpr ⟨hl₁, hgf⟩
+    refine (DenEq.append hM (List.forall_mem_append.mpr ⟨hl₁, hc⟩) hl₁gf hl₂ hl₂
+      (DenEq.append hM hl₁ hl₁ hc hgf (DenEq.refl l₁) (denEq_combine hM hg hf hm))
+      (DenEq.refl l₂)).trans (DenEq.of_perm hM ?_ (List.forall_mem_append.mpr ⟨hl₁gf, hl₂⟩))
     simp only [List.append_assoc, List.cons_append, List.nil_append]
     exact List.Perm.append_left l₁ (List.Perm.cons g (List.perm_append_singleton f l₂).symm)
   · rw [hi]; exact DenEq.refl _
 
 include hM in
 /-- **Inserting a list adds it.** -/
-theorem denEq_foldr (R : List (GTerm TSig)) :
-    ∀ L : List (GTerm TSig), DenEq M (L.foldr M.ins R) (R ++ L)
-  | [] => by simpa using DenEq.refl R
-  | b :: L => by
+theorem denEq_foldr {R : List (GTerm TSig)} (hR : ∀ v ∈ R, Q v) :
+    ∀ {L : List (GTerm TSig)}, (∀ v ∈ L, Q v) → DenEq M (L.foldr M.ins R) (R ++ L)
+  | [], _ => by simpa using DenEq.refl R
+  | b :: L, hL => by
+      have hL' : ∀ v ∈ L, Q v := fun v hv => hL v (by simp [hv])
+      have hb : Q b := hL b (by simp)
       rw [List.foldr_cons]
-      refine (denEq_ins hM b _).trans ?_
-      refine (DenEq.append hM (denEq_foldr R L) (DenEq.refl [b])).trans (DenEq.of_perm hM ?_)
+      refine (denEq_ins hM hb (forall_foldr_ins_Q hM hR hL')).trans ?_
+      have hRL := List.forall_mem_append.mpr ⟨hR, hL'⟩
+      refine (DenEq.append hM (forall_foldr_ins_Q hM hR hL') hRL (by simp [hb]) (by simp [hb])
+        (denEq_foldr hR hL') (DenEq.refl [b])).trans
+        (DenEq.of_perm hM ?_ (List.forall_mem_append.mpr ⟨hRL, by simp [hb]⟩))
       rw [List.append_assoc]
       exact List.Perm.append_left R (List.perm_append_comm (l₁ := L) (l₂ := [b]))
 
