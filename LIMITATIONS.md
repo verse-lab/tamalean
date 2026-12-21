@@ -1678,9 +1678,9 @@ A model over the module gets what a model over Diffie–Hellman gets, where it a
 - the exposure analysis's sources of fresh names and of protocol symbols over every trace,
   certified from the module's layer-atom law (`DHModule.rtheory_layerAtomsClosed`);
 - the bridge from the textbook attacker (`TextbookRequirements`). Its swap of stuck terms reads the
-  module's swap law (`DHModule.Swap.destructorNormal`, `…_addGround`) and, since the module
-  cancels, the model's normal-construction evidence, which the frontend declares for the bridge
-  alone. The model's lemmas are stated against the textbook attacker, as every model's are.
+  swap law of a composable theory (`GTheory.destructorNormal_of_swapAtEach`,
+  `…_addGround_of_swapAtEach`) and, since the module cancels, the model's normal-construction
+  evidence, which the frontend declares for the bridge alone. The model's lemmas are stated against the textbook attacker, as every model's are.
 
 What it does not get:
 

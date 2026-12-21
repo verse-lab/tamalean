@@ -46,8 +46,9 @@ cannot load it.
   (`registry_headSources`), certified from the module's layer-atom law;
 * no redundancy criteria, which the frontend says in an info;
 * the bridge from the textbook attacker (`registryTextbook`), whose swap of stuck terms reads the
-  module's law (`DHModule.Swap.destructorNormal_addGround`) and the model's normal-construction
-  evidence (`registryNormalConstruction`), which the frontend declares for the bridge alone.
+  law of a composable theory (`GTheory.destructorNormal_addGround_of_swapAtEach`) and the model's
+  normal-construction evidence (`registryNormalConstruction`), which the frontend declares for the
+  bridge alone.
 
 **The statements** (`Dh.Lemmas`) are the file's lemmas as the reader states them: against the
 textbook attacker, over every trace, modulo every equation of the model (the model's statements
