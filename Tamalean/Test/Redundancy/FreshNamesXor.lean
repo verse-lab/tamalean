@@ -21,19 +21,18 @@ would conclude such a `KD t`.  What is checked here, by the kernel:
 * **the requirements**, which the frontend emits (`registryDeductionFresh`), for the models below;
   the criteria they keep, the checker's evidence, which says that they include fresh names, and
   the forbidden patterns, which end with `kdFresh`;
-* **the elimination on traces**, by `decide +kernel`: its steps, that they replay, their labels
-  and the criterion, on
-  - a public name the protocol sends in clear, received (`irecv`): the reception becomes `pub`,
-    and the `coerce` that read it is left out;
-  - the public component of a pair the protocol sends, projected (`kd_snd`): the projection
-    becomes `pub`;
+* **traces**, by `decide +kernel`:
+  - a public name the protocol sends in clear, received (`irecv`) and coerced, which the
+    criterion does not keep;
+  - the public component of a pair the protocol sends, projected (`kd_snd`), which it does not
+    keep;
   - a sum the protocol sends, whose fresh summand the attacker cancels with the name, which the
-    protocol sends too (`d_xor_0(~n ⊕ 'c', ~n)` concludes `KD('c')`): the deconstruction becomes
-    `pub`, as `hasForbiddenKD` forbids the node;
+    protocol sends too (`d_xor_0(~n ⊕ 'c', ~n)` concludes `KD('c')`), as `hasForbiddenKD`
+    forbids the node; the criteria keep a trace with its labels (`RedundancyCriteria.eliminate`);
   - a sum the attacker built and then receives, and deconstructs with a key it received: the
-    pass drops the `KD` of the sum, whose `KU` came first, and answers the deconstruction by xor's
-    block, which cancels the common summand of the key by `d_xor_0` on the key, which the run has
-    as `KD`, and builds the conclusion by `ku_xor`;
+    first pass drops the `KD` of the sum, whose `KU` came first, and answers the deconstruction by
+    xor's block, which cancels the common summand of the key by `d_xor_0` on the key, which the
+    run has as `KD`, and builds the conclusion by `ku_xor`;
 * **the pattern**: a context that records a step concluding `KD` of a public name is closed by
   `kdFresh`, and by no other closer;
 * **a lemma on `KU`, in Tamarin's reading**: under a model over xor that sends `h('c')`,
@@ -140,14 +139,6 @@ private def clear : GDetailedTrace S := registry.traceOf
 example : (registry.replayFrom initialState clear).isSome = true ∧
     ¬ freshNamesCriterion clear := by decide +kernel
 
-/-- **The reception becomes `pub('c')`**, and the `coerce` of `'c'`, whose `KU` the run then has,
-is left out. -/
-example : names (criteria.eliminate clear) = ["Clear", "pub", "isend"] := by decide +kernel
-
-example : (registry.replayFrom initialState (criteria.eliminate clear)).isSome = true ∧
-    (criteria.eliminate clear).kuFreeLabels = clear.kuFreeLabels ∧
-    freshNamesCriterion (criteria.eliminate clear) := by decide +kernel
-
 /-! ### The public component of a pair -/
 
 /-- The protocol sends `<~n, 'c'>`; the attacker receives it, projects `'c'`, coerces it and
@@ -159,15 +150,6 @@ private def pair : GDetailedTrace S := registry.traceOf
 
 example : (registry.replayFrom initialState pair).isSome = true ∧
     ¬ freshNamesCriterion pair := by decide +kernel
-
-/-- **The projection becomes `pub('c')`**: the reception of the pair stays, since it has a fresh
-name. -/
-example : names (criteria.eliminate pair) = ["fr", "Pair", "irecv", "pub", "isend"] := by
-  decide +kernel
-
-example : (registry.replayFrom initialState (criteria.eliminate pair)).isSome = true ∧
-    (criteria.eliminate pair).kuFreeLabels = pair.kuFreeLabels ∧
-    freshNamesCriterion (criteria.eliminate pair) := by decide +kernel
 
 /-! ### A pad cancelled -/
 
@@ -185,25 +167,14 @@ example : (registry.replayFrom initialState dxor).isSome = true ∧
     normalDeduction registryNormalDeduction.tests dxor ∧ ¬ freshNamesCriterion dxor := by
   decide +kernel
 
-/-- **The deconstruction becomes `pub('c')`**, and the `coerce` of `'c'` is left out. -/
-example : names (criteria.eliminate dxor) =
-    ["fr", "Pad", "irecv", "irecv", "coerce", "pub", "isend"] := by decide +kernel
-
-example : (registry.replayFrom initialState (criteria.eliminate dxor)).isSome = true ∧
-    (criteria.eliminate dxor).kuFreeLabels = dxor.kuFreeLabels ∧
-    freshNamesCriterion (criteria.eliminate dxor) ∧
-    normalDeduction registryNormalDeduction.tests (criteria.eliminate dxor) := by decide +kernel
-
 private theorem dxor_valid : registry.ValidTrace dxor :=
   ⟨GRuleRegistry.replay_traces (by decide +kernel),
     GDetailedTrace.freshUnique_of_occ (by decide +kernel)⟩
 
-/-- The same from the elimination's specification: a valid trace the criteria keep, with the
-labels of the original. -/
-theorem eliminate_dxor : registry.ValidTrace (criteria.eliminate dxor) ∧
-    criteria.NonRedundant (criteria.eliminate dxor) ∧
-    (criteria.eliminate dxor).kuFreeLabels = dxor.kuFreeLabels :=
-  criteria.eliminate_spec dxor dxor_valid
+/-- The criteria keep a valid trace with the labels of `dxor`. -/
+theorem eliminate_dxor : ∃ dt', registry.ValidTrace dt' ∧ criteria.NonRedundant dt' ∧
+    dt'.kuFreeLabels = dxor.kuFreeLabels :=
+  criteria.eliminate dxor dxor_valid
 
 /-! ### A built sum deconstructed: xor's block -/
 
@@ -236,13 +207,6 @@ example : names (registryDeductionOrder.simulateAt true built) =
 
 example : ((registryDeductionOrder.simulateAt true built).map fun st =>
     (st.valuation ⟨0⟩, st.valuation ⟨1⟩))[11]? = some (bc, b) := by decide +kernel
-
-/-- The model's elimination, which runs the eliminations of the criteria before fresh names
-first, gives a valid trace with the labels, which meets normal deduction and fresh names. -/
-example : (registry.replayFrom initialState (criteria.eliminate built)).isSome = true ∧
-    (criteria.eliminate built).kuFreeLabels = built.kuFreeLabels ∧
-    normalDeduction registryNormalDeduction.tests (criteria.eliminate built) ∧
-    freshNamesCriterion (criteria.eliminate built) := by decide +kernel
 
 /-! ### The pattern -/
 
@@ -302,10 +266,6 @@ private def received : GDetailedTrace S := registry.traceOf
 example : (registry.replayFrom initialState received).isSome = true ∧
     normalDeduction registryNormalDeduction.tests received ∧
     ¬ freshNamesCriterion received := by decide +kernel
-
-/-- Its elimination constructs `h('c')` from `'c'` instead. -/
-example : names ((HasRedundancyCriteria.criteria (registry := registry)).eliminate received) =
-    ["Publish", "pub", "ku_h"] := by decide +kernel
 
 end Publish
 

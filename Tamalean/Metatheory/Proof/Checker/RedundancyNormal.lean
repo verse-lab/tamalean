@@ -1152,11 +1152,12 @@ def normalConstruction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (hn : NormalConstruction.Requirements registry) :
     RedundancyStep registry (fun _ => True) where
   criterion := normalConstructionCriterion hn.inT
-  eliminate := normalEliminate registry hn.inT
-  valid _ hv _ := normalEliminate_valid hn hv
-  establishes _ hv _ := normalEliminate_criterion hn hv.1
-  preserves _ _ _ := trivial
-  labels dt _ _ := kuFreeLabels_normalEliminate hn dt
+  eliminate := RedundancyStep.Pass.exists
+    { eliminate := normalEliminate registry hn.inT
+      valid _ hv _ := normalEliminate_valid hn hv
+      establishes _ hv _ := normalEliminate_criterion hn hv.1
+      preserves _ _ _ := trivial
+      labels dt _ _ := kuFreeLabels_normalEliminate hn dt }
   patterns := [kuOffLayer hn _]
 
 /-! ## How it composes with pairing -/

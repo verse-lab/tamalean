@@ -292,7 +292,6 @@ def named : List (Name × Kind) := [
     (`Tamalean.Metatheory.RedundancyCriteria.NonRedundantUnder.of, .theorem),
     (`Tamalean.Metatheory.RedundancyCriteria.PrefixClosed, .inductive),
     (`Tamalean.Metatheory.RedundancyCriteria.checkerData, .definition),
-    (`Tamalean.Metatheory.RedundancyCriteria.eliminate, .definition),
     (`Tamalean.Metatheory.RedundancyCriteria.holds_iff, .theorem),
     (`Tamalean.Metatheory.RedundancyCriteria.none, .definition),
     (`Tamalean.Engine.Refutation.Checker.Constraint.holds, .definition),

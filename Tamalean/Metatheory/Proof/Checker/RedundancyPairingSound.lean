@@ -844,11 +844,12 @@ def pairingStep (Pre : GDetailedTrace Sig → Prop)
     (hpre : ∀ dt, registry.ValidTrace dt → Pre dt → Pre (pairingEliminate registry heads dt)) :
     RedundancyStep registry Pre where
   criterion := pairingCriterion registry heads
-  eliminate := pairingEliminate registry heads
-  valid _ hv _ := pairingEliminate_valid registry heads hv
-  establishes _ hv _ := pairingEliminate_criterion registry heads hv.1
-  preserves := hpre
-  labels _ hv _ := kuFreeLabels_pairingEliminate registry heads hv.1
+  eliminate := RedundancyStep.Pass.exists
+    { eliminate := pairingEliminate registry heads
+      valid _ hv _ := pairingEliminate_valid registry heads hv
+      establishes _ hv _ := pairingEliminate_criterion registry heads hv.1
+      preserves := hpre
+      labels _ hv _ := kuFreeLabels_pairingEliminate registry heads hv.1 }
   patterns := [(illegalCoerce registry heads).weaken fun _ h => ⟨trivial, h.2⟩]
 
 end Package

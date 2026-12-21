@@ -30,8 +30,8 @@ kernel:
   whose rule publishes a product of two names has none, keeps the criteria without normal
   deduction, and the frontend says which rule fails the multiplication restriction
   (`tamalean.criteriaInfo`);
-* **the criterion among a model's criteria** (`Names`): the traces they keep, and their
-  elimination on a trace;
+* **the criterion among a model's criteria** (`Names`): the traces they keep, and that they keep
+  one with a trace's labels (`RedundancyCriteria.eliminate`);
 * **the four forbidden patterns**, each on the contexts it closes and on those it must not:
   `kdUnadmittedRule`, `kdUnadmittedPremise`, `kdTwice` and `kuCancels`, the last by a
   construction's arguments and by what it concludes; the plan checker at a leaf hinted to one;
@@ -270,19 +270,10 @@ example : Refutation.Checker.ReductionEvidence.transparent (R := criteria) = [(.
     Refutation.Checker.ReductionEvidence.kuUnique (R := criteria) = true ∧
     Refutation.Checker.ReductionEvidence.kdUnique (R := criteria) = true := by decide
 
-/-- **The criteria's elimination on the three traces** has the steps of normal deduction's: the
-later eliminations find no coerced pair, nothing derived twice and no step at the second
-argument of `mult`. -/
-example : names (criteria.eliminate regress) = names (requirements.eliminate regress) ∧
-    names (criteria.eliminate chain) = names (requirements.eliminate chain) ∧
-    names (criteria.eliminate extra) = names (requirements.eliminate extra) := by decide +kernel
-
-/-- The same from the elimination's specification: a valid trace the criteria keep, with the
-labels of the original. -/
-theorem eliminate_chain : registry.ValidTrace (criteria.eliminate chain) ∧
-    criteria.NonRedundant (criteria.eliminate chain) ∧
-    (criteria.eliminate chain).kuFreeLabels = chain.kuFreeLabels :=
-  criteria.eliminate_spec chain chain_valid
+/-- The criteria keep a valid trace with the labels of `chain`. -/
+theorem eliminate_chain : ∃ dt', registry.ValidTrace dt' ∧ criteria.NonRedundant dt' ∧
+    dt'.kuFreeLabels = chain.kuFreeLabels :=
+  criteria.eliminate chain chain_valid
 
 end Names
 

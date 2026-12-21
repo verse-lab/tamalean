@@ -143,11 +143,12 @@ def pubFirst (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     RedundancyStep registry (RedundancyCriteria.none : RedundancyCriteria registry).NonRedundant
     where
   criterion dt := pubsFirst dt = dt
-  eliminate := pubsFirst
-  valid dt hv _ := hv.of_kuFreeLabels (pubFirst_traces hv.1) (pubFirst_labels dt)
-  establishes dt _ _ := by simp [pubsFirst, List.filter_append, List.filter_filter]
-  preserves _ _ _ := trivial
-  labels dt _ _ := pubFirst_labels dt
+  eliminate := RedundancyStep.Pass.exists
+    { eliminate := pubsFirst
+      valid dt hv _ := hv.of_kuFreeLabels (pubFirst_traces hv.1) (pubFirst_labels dt)
+      establishes dt _ _ := by simp [pubsFirst, List.filter_append, List.filter_filter]
+      preserves _ _ _ := trivial
+      labels dt _ _ := pubFirst_labels dt }
 
 /-- The criteria with it alone. -/
 def pubFirstCriteria (registry : GRuleRegistry Sig)

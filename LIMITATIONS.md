@@ -1990,7 +1990,9 @@ argument of the construction that built the union); and Tamarin's chain conditio
 **A model's own criteria.** A model may add criteria (`RedundancyCriteria.extend` with a
 `RedundancyStep`), proving only trace-level facts: the elimination keeps the trace valid,
 establishes the criterion, keeps the earlier ones and the labels that are not `KU` actions
-(generic lemmas in `TraceSurgery.lean`; example `Tamalean/Test/Redundancy/NoAbort.lean`). **The
+(generic lemmas in `TraceSurgery.lean`; example `Tamalean/Test/Redundancy/NoAbort.lean`). The
+elimination is a proof that such a trace exists (`RedundancyStep.Pass.exists` gives one from a
+function), and nothing runs it. **The
 soundness of a lemma over every trace never depends on the criteria**; they only affect search.
 
 **Patterns and evidence in the checker.** The checker over non-redundant traces (`checkPlanR`)
