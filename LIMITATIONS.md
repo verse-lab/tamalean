@@ -1331,7 +1331,8 @@ in `Reached.invariant`; `Tamalean/Test/Search/Completeness.lean` pins their numb
 terms. The scope (`ModelScope`) asks nothing of it; the statements take the carrier's certificate
 beside the scope. The certificate holds six laws, which the frontend proves for every model it
 builds (`{registry}_tableLaws`, `{registry}_searchFacts`, `{registry}_generic`,
-`{registry}_namesKept`, `{registry}_tableHeads`, `{registry}_tableHeadsTabled`), and five gaps
+`{registry}_namesKept`, `{registry}_tableHeads`, `{registry}_tableHeadsTabled`; the three about
+tables not for a model over a theory it supplies with tables of variants, §7.4), and five gaps
 (`CarrierGaps`, below). A gap is a conclusion the proofs draw from a fact that holds on a
 structural carrier and fails over Diffie–Hellman, stated for any carrier.
 
@@ -1724,6 +1725,11 @@ What the primitives cannot say needs a proof of its own (`MergeForm.rule`, `Merg
   a unit instance, or by a proof the theory passes (`per_symbol_laws … with h`).
 - **A group's merge** is linear only, at a group's sum, with the unit rule at its symbol.
 - **A ring's symbols** must be passed distinct and at their arities (`per_symbol_laws … using`).
+- **Tables of variants** (`PerSymbol.variants`): a symbol with rules at its root gets one where the
+  kernel decides that each rule's right side has only variables of its left side, its arguments
+  only kept or foreign symbols below their roots, and its two sides no common instance
+  (`PerSymbol.ruleOk`). The frontend proves no `{registry}_tableLaws`, `{registry}_tableHeads` or
+  `{registry}_tableHeadsTabled` for a model with such a table.
 - The theory's equations besides AC must be ones the table agrees on, syntactically: those its
   entries stand for, or a group's Lankford rules; a linear merge's variables are numbered in the
   order of its symbol's arguments (`linPats`).
