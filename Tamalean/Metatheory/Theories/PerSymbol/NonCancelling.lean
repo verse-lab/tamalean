@@ -180,6 +180,14 @@ def entryOkB (f : TSig.FunSym) : SymbolNorm TSig → Bool
 /-- Every entry is such a primitive: decided by the kernel per theory. -/
 def nonCancellingB : Bool := P.entries.all fun e => entryOkB P e.1 e.2
 
+/-- **A rule at the root that projects**: each right side is a variable of an argument of its
+left side, so what it yields is a subterm of an argument. -/
+def projectsB (_f : TSig.FunSym) : SymbolNorm TSig → Bool
+  | .root (.rules rs) => rs.all fun
+      | (.func _ ps, .metaVar x) => ps.any fun p => p.metas.contains x
+      | _ => false
+  | _ => false
+
 /-! ## The check composes -/
 
 variable {P} in
@@ -467,6 +475,23 @@ theorem symbolKeeps_of_entryOkB {f : TSig.FunSym} {k : SymbolNorm TSig}
   | group _ _ _ | inverse _ _ | ring _ _ _ _ => simp [entryOkB] at e
 
 omit h in
+/-- **A rule at the root that yields an argument's subterm keeps every closed property.** -/
+theorem symbolKeeps_of_projectsB {f : TSig.FunSym} {k : SymbolNorm TSig}
+    (e : projectsB f k = true) : SymbolKeeps P f k := by
+  match k, e with
+  | .root (.rules rs), e =>
+      intro Q hQ args t hargs hrw
+      obtain ⟨⟨l, r⟩, he, b, hb, rfl⟩ := rewriteBy_some (t := .func f args) hrw
+      have hev := (matchPat_sound _ _ [] b hb).2.2
+      have hp := List.all_eq_true.mp e _ he
+      match l, r, hp, hev with
+      | .func g ps, .metaVar x, hp, hev =>
+          obtain ⟨p, hp, hx⟩ := List.any_eq_true.mp hp
+          simp only [GTermPattern.eval_func, GTerm.func.injEq] at hev
+          exact hQ.sub (isSubterm_eval b.val p x (by simpa using hx))
+            (hargs _ (hev.2 ▸ List.mem_map_of_mem hp))
+
+omit h in
 /-- **An entry the kernel's check accepts cancels at most to an argument.** -/
 theorem symbolNonCancelling_of_entryOkB {f : TSig.FunSym} {k : SymbolNorm TSig}
     (e : entryOkB P f k = true) : SymbolNonCancelling P f k := by
@@ -716,6 +741,57 @@ theorem onLayer_eq_headIn (t : Sig.GTerm) :
     onLayer (RTheory.theorySymbol (rtheory P E rules h)) t = headIn (layer P) t := by
   cases t <;> rfl
 
+/-- **A carrier that normalizes a table's symbols by the table**: at a symbol of `P`, an
+application to normal arguments is normalized by `P.top`, and a normal form is canonical for
+`P.top`.  The carrier of a model over `P` is one (`TableCarrier.withDestructors`), and so is that
+of a model over a table `P` is a part of (`TableCarrier.part`). -/
+structure TableCarrier (T : GTheory Sig) (P : PerSymbol Sig.toGTermSignature) : Prop where
+  normTerm_layer : ∀ {f : Sig.FunSym}, P.isOpaque f = false → ∀ {args : List Sig.GTerm},
+    (∀ a ∈ args, T.normTerm a = a) → T.normTerm (.func f args) = P.top f args
+  canon : ∀ {a : Sig.GTerm}, T.normTerm a = a → Canon P.top a
+
+/-- The carrier of a model over the table, with any layer of equations on it. -/
+theorem TableCarrier.withDestructors :
+    TableCarrier (GTheory.ofRTheory (RTheory.withDestructors (rtheory P E rules h) D hc hd)) P :=
+  ⟨fun hf _ hargs => PerSymbol.normTerm_layer h D hc hd hf hargs,
+    fun ha => canon_of_normal h D hc hd ha⟩
+
+variable {T : GTheory Sig}
+
+omit [Destructors Sig.toGTermSignature] in
+theorem onLayer_layer (t : Sig.GTerm) : onLayer (layer P) t = headIn (layer P) t := by
+  cases t <;> rfl
+
+/-- **The carrier leaves the table's layer only as an argument** at a symbol whose entry cancels
+at most to an argument. -/
+theorem TableCarrier.offLayer_at (C : TableCarrier T P) (h : Laws P E rules) {f : Sig.FunSym}
+    (hsym : ∀ k, P.lookup f = some k → SymbolNonCancelling P f k) (hf : layer P f = true)
+    (args : List Sig.GTerm) (hargs : ∀ a ∈ args, T.normTerm a = a)
+    (hoff : onLayer (layer P) (T.normTerm (.func f args)) = false) :
+    T.normTerm (.func f args) ∈ args := by
+  have hf' : P.isOpaque f = false := by simpa [layer] using hf
+  rw [C.normTerm_layer hf' hargs] at hoff ⊢
+  exact top_offLayer_at h hsym hf (fun a ha => C.canon (hargs a ha))
+    (by rw [← onLayer_layer]; exact hoff)
+
+/-- **The carrier leaves the table's layer only as an argument.** -/
+theorem TableCarrier.offLayerArgument (C : TableCarrier T P) (h : Laws P E rules)
+    (hn : NonCancelling P) : T.OffLayerArgument (layer P) :=
+  fun f hf args hargs hoff => C.offLayer_at h (hn.symbols f) hf args hargs hoff
+
+/-- **The table's layer-atom law, for the carrier.** -/
+theorem TableCarrier.layerAtomsLaw (C : TableCarrier T P) (h : Laws P E rules) :
+    T.LayerAtomsLaw (layer P) := by
+  intro g hg vs w hw
+  have hn : ∀ a ∈ vs.map T.normTerm, T.normTerm a = a := fun a ha => by
+    obtain ⟨v, -, rfl⟩ := List.mem_map.mp ha
+    exact T.normTerm_idempotent v
+  rw [T.normFunc_congr g vs (vs.map T.normTerm) (by simp [Function.comp_def, T.normTerm_idempotent]),
+    C.normTerm_layer (by simpa [layer] using hg) hn] at hw
+  obtain ⟨a, ha, hwa⟩ := layerAtomsClosed h g hg _ w hw
+  obtain ⟨v, hv, rfl⟩ := List.mem_map.mp ha
+  exact ⟨v, hv, hwa⟩
+
 /-- **The carrier of a model over the theory leaves the layer only as an argument** at a symbol
 whose entry cancels at most to an argument, with any layer of equations on it. -/
 theorem offLayer_withDestructors_at {f : Sig.FunSym}
@@ -727,20 +803,15 @@ theorem offLayer_withDestructors_at {f : Sig.FunSym}
       ((GTheory.ofRTheory (RTheory.withDestructors (rtheory P E rules h) D hc hd)).normTerm
         (.func f args)) = false) :
     (GTheory.ofRTheory (RTheory.withDestructors (rtheory P E rules h) D hc hd)).normTerm
-      (.func f args) ∈ args := by
-  have hf' : P.isOpaque f = false := by
-    simpa [RTheory.theorySymbol, rtheory] using hf
-  rw [normTerm_layer h D hc hd hf' hargs] at hoff ⊢
-  exact top_offLayer_at h hsym (by simpa [layer] using hf')
-    (fun a ha => canon_of_normal h D hc hd (hargs a ha))
-    (by rw [← onLayer_eq_headIn h]; exact hoff)
+      (.func f args) ∈ args :=
+  (TableCarrier.withDestructors h D hc hd).offLayer_at h hsym hf args hargs hoff
 
 /-- **The carrier of a model over the theory leaves the layer only as an argument**, with any
 layer of equations on it. -/
 theorem offLayerArgument_withDestructors (hn : NonCancelling P) :
     (GTheory.ofRTheory (RTheory.withDestructors (rtheory P E rules h) D hc hd)).OffLayerArgument
       (RTheory.theorySymbol (rtheory P E rules h)) :=
-  fun f hf args hargs hoff => offLayer_withDestructors_at h D hc hd (hn.symbols f) hf args hargs hoff
+  (TableCarrier.withDestructors h D hc hd).offLayerArgument h hn
 
 /-- **The carrier of a model over the theory has the construction laws**, where every entry keeps
 every closed property,, with any layer of

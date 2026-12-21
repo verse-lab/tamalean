@@ -76,15 +76,20 @@ def groupOkB (P : PerSymbol TSig) (f : TSig.FunSym) : SymbolNorm TSig → Bool
   | _ => false
 
 /-- **The entries that keep every closed property**, decided per entry: those that cancel at most
-to an argument (`entryOkB`), a cancelling entry, whose merge combines nothing, and a group without
-a merge and its inverse, whose normal forms are built from atoms of the arguments. -/
+to an argument (`entryOkB`), a cancelling entry, whose merge combines nothing, a group without a
+merge and its inverse, whose normal forms are built from atoms of the arguments, and a rule that
+yields an argument's subterm (`projectsB`). -/
 def keepsB (P : PerSymbol TSig) : Bool :=
-  P.entries.all fun e => entryOkB P e.1 e.2 || cancelOkB e.1 e.2 || groupOkB P e.1 e.2
+  P.entries.all fun e =>
+    entryOkB P e.1 e.2 || cancelOkB e.1 e.2 || groupOkB P e.1 e.2 || projectsB e.1 e.2
 
 theorem keeps_of_check {E rules : Equations TSig} (h : Laws P E rules) (hc : keepsB P = true) :
     ∀ f k, P.lookup f = some k → SymbolKeeps P f k := by
   intro f k hk
   have e := List.all_eq_true.mp hc (f, k) (mem_of_lookup hk)
+  rcases Bool.or_eq_true_iff.mp e with e | e
+  swap
+  · exact symbolKeeps_of_projectsB e
   rcases Bool.or_eq_true_iff.mp e with e | e
   · rcases Bool.or_eq_true_iff.mp e with e | e
     · exact symbolKeeps_of_entryOkB h e
@@ -106,6 +111,24 @@ theorem keeps_of_check {E rules : Equations TSig} (h : Laws P E rules) (hc : kee
             simp only [Bool.and_eq_true, decide_eq_true_eq] at hl
             rw [hml, hl.1, hl.2]
         · cases hl
+
+/-- **An entry that cancels equal summands at `op`, with `u` kept.** -/
+def cancelAtB (P : PerSymbol TSig) (op u : TSig.FunSym) : Bool :=
+  (match P.lookup op with
+    | some (.ac u' (some .cancel)) => decide (u' = u)
+    | _ => false) && keptAt P u
+
+theorem cancelAt_of_check (h : cancelAtB P op u = true) :
+    (op, .ac u (some .cancel)) ∈ P.entries ∧ (u, .kept) ∈ P.entries := by
+  unfold cancelAtB at h
+  rw [Bool.and_eq_true] at h
+  refine ⟨?_, mem_of_lookup (lookup_of_keptAt h.2)⟩
+  have h1 := h.1
+  split at h1
+  · next u' hl =>
+      obtain rfl : u' = u := by simpa using h1
+      exact mem_of_lookup hl
+  · cases h1
 
 section Model
 

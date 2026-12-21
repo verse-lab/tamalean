@@ -283,13 +283,8 @@ section Model
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {P : PerSymbol Sig.toGTermSignature} {E rules : Equations Sig.toGTermSignature}
-  (h : Laws P E rules) (D : DestructorRules Sig.toGTermSignature)
-  (hc : (rtheory P E rules h).Composable) (hd : D.DisjointFrom (rtheory P E rules h))
+  (h : Laws P E rules) {T : GTheory Sig} (hT : TableCarrier T P)
   {d C : Sig.FunSym} {ps qs : List (GTermPattern Sig.toGTermSignature)} {x : TermMetaId}
-
-/-- The carrier of a model over the theory, with a layer of equations on it. -/
-abbrev carrier : GTheory Sig :=
-  GTheory.ofRTheory (RTheory.withDestructors (rtheory P E rules h) D hc hd)
 
 /-- **How what the rule at `d` extracts from `nf(g(gargs))` is made**: from the argument it is,
 if it is one; at `C`, the argument the rule extracts; at a symbol with a linear merge, at the
@@ -310,28 +305,27 @@ def tableRoute (nf : Sig.GTerm → Sig.GTerm) (P : PerSymbol Sig.toGTermSignatur
     | none => .part (.arg 0)
 
 omit [Destructors Sig.toGTermSignature] in
-theorem theorySymbol_iff {f : Sig.FunSym} :
-    RTheory.theorySymbol (rtheory P E rules h) f = true ↔ P.isOpaque f = false := by
-  simp [RTheory.theorySymbol, rtheory]
+theorem layer_iff {f : Sig.FunSym} : layer P f = true ↔ P.isOpaque f = false := by
+  simp [layer]
 
-include hd in
+include hT in
 /-- **Where the rule fires** on normal arguments, they are an instance of its left side, and it
 extracts the value of `x`. -/
 theorem fires_spec (X : Extractor P d C ps qs x) {c : Sig.GTerm} {keys : List Sig.GTerm}
-    (hcn : (carrier h D hc hd).normTerm c = c)
-    (hkn : ∀ k ∈ keys, (carrier h D hc hd).normTerm k = k)
-    (hf : extractingFires (carrier h D hc hd) d (c :: keys) = true) :
+    (hcn : T.normTerm c = c)
+    (hkn : ∀ k ∈ keys, T.normTerm k = k)
+    (hf : extractingFires T d (c :: keys) = true) :
     ∃ σ : TermValuation Sig.toGTermSignature, GTerm.func C (ps.map (·.eval σ)) = c ∧
-      qs.map (·.eval σ) = keys ∧ Extracting.extract (carrier h D hc hd) d c keys = σ x := by
-  have hn : ∀ a ∈ c :: keys, (carrier h D hc hd).normTerm a = a := by
+      qs.map (·.eval σ) = keys ∧ Extracting.extract T d c keys = σ x := by
+  have hn : ∀ a ∈ c :: keys, T.normTerm a = a := by
     intro a ha
     rcases List.mem_cons.mp ha with rfl | ha
     · exact hcn
     · exact hkn a ha
-  have he : (carrier h D hc hd).normTerm (.func d (c :: keys)) =
+  have he : T.normTerm (.func d (c :: keys)) =
       (rewriteBy (.func d (c :: keys)) [(.func d (.func C ps :: qs), .metaVar x)]).getD
         (.func d (c :: keys)) := by
-    rw [normTerm_layer h D hc hd (isOpaque_of_lookup X.lookup) hn, top_root X.lookup]
+    rw [hT.normTerm_layer (isOpaque_of_lookup X.lookup) hn, top_root X.lookup]
     rfl
   unfold extractingFires at hf
   rw [he] at hf
@@ -344,20 +338,20 @@ theorem fires_spec (X : Extractor P d C ps qs x) {c : Sig.GTerm} {keys : List Si
       have hev := (matchPat_sound _ _ [] b hb).2.2
       simp only [GTermPattern.eval_func, List.map_cons, GTerm.func.injEq, List.cons.injEq] at hev
       refine ⟨b.val, hev.2.1, hev.2.2, ?_⟩
-      change (carrier h D hc hd).normTerm (.func d (c :: keys)) = _
+      change T.normTerm (.func d (c :: keys)) = _
       rw [he, hrw]
       rfl
 
-include hd in
+include hT in
 /-- **The rule fires on an instance of its left side** at normal values, and extracts the value
 of `x`. -/
 theorem fires_of_eval (X : Extractor P d C ps qs x) (σ : TermValuation Sig.toGTermSignature)
     {c : Sig.GTerm} {keys : List Sig.GTerm} (hcσ : GTerm.func C (ps.map (·.eval σ)) = c)
-    (hkσ : qs.map (·.eval σ) = keys) (hcn : (carrier h D hc hd).normTerm c = c)
-    (hkn : ∀ k ∈ keys, (carrier h D hc hd).normTerm k = k) :
-    extractingFires (carrier h D hc hd) d (c :: keys) = true ∧
-      Extracting.extract (carrier h D hc hd) d c keys = σ x := by
-  have hn : ∀ a ∈ c :: keys, (carrier h D hc hd).normTerm a = a := by
+    (hkσ : qs.map (·.eval σ) = keys) (hcn : T.normTerm c = c)
+    (hkn : ∀ k ∈ keys, T.normTerm k = k) :
+    extractingFires T d (c :: keys) = true ∧
+      Extracting.extract T d c keys = σ x := by
+  have hn : ∀ a ∈ c :: keys, T.normTerm a = a := by
     intro a ha
     rcases List.mem_cons.mp ha with rfl | ha
     · exact hcn
@@ -372,8 +366,8 @@ theorem fires_of_eval (X : Extractor P d C ps qs x) (σ : TermValuation Sig.toGT
       exact .inl ⟨_, X.mem, by simp⟩)
     (List.pairwise_singleton _ _) (List.mem_singleton_self _)
   rw [hl] at hrw
-  have heq : (carrier h D hc hd).normTerm (.func d (c :: keys)) = σ x := by
-    rw [normTerm_layer h D hc hd (isOpaque_of_lookup X.lookup) hn, top_root X.lookup]
+  have heq : T.normTerm (.func d (c :: keys)) = σ x := by
+    rw [hT.normTerm_layer (isOpaque_of_lookup X.lookup) hn, top_root X.lookup]
     change (rewriteBy _ _).getD _ = _
     rw [hrw]
     rfl
@@ -391,36 +385,36 @@ theorem fires_of_eval (X : Extractor P d C ps qs x) (σ : TermValuation Sig.toGT
   simp only [GTerm.func.sizeOf_spec] at h3
   omega
 
-include hd in
+include h hT in
 /-- **What the rule extracts from a term a normal application at another symbol made is made as
 `tableRoute` says.** -/
 theorem route_ok (X : Extractor P d C ps qs x) (hr : extractRule P d = some (C, ps, qs, x))
-    {g : Sig.FunSym} (hg : RTheory.theorySymbol (rtheory P E rules h) g = true) (hgd : g ≠ d)
-    {gargs : List Sig.GTerm} (hargs : ∀ a ∈ gargs, (carrier h D hc hd).normTerm a = a)
-    {keys : List Sig.GTerm} (hkeys : ∀ k ∈ keys, (carrier h D hc hd).normTerm k = k)
-    (hfire : extractingFires (carrier h D hc hd) d
-      ((carrier h D hc hd).normTerm (.func g gargs) :: keys) = true) :
-    (tableRoute (carrier h D hc hd).normTerm P d g gargs keys).Ok (carrier h D hc hd)
-      (RTheory.theorySymbol (rtheory P E rules h)) d gargs keys
-      (Extracting.extract (carrier h D hc hd) d
-        ((carrier h D hc hd).normTerm (.func g gargs)) keys) := by
-  have hgo : P.isOpaque g = false := (theorySymbol_iff h).mp hg
-  have hnf : (carrier h D hc hd).normTerm (.func g gargs) = P.top g gargs :=
-    normTerm_layer h D hc hd hgo hargs
+    {g : Sig.FunSym} (hg : layer P g = true) (hgd : g ≠ d)
+    {gargs : List Sig.GTerm} (hargs : ∀ a ∈ gargs, T.normTerm a = a)
+    {keys : List Sig.GTerm} (hkeys : ∀ k ∈ keys, T.normTerm k = k)
+    (hfire : extractingFires T d
+      (T.normTerm (.func g gargs) :: keys) = true) :
+    (tableRoute T.normTerm P d g gargs keys).Ok T
+      (layer P) d gargs keys
+      (Extracting.extract T d
+        (T.normTerm (.func g gargs)) keys) := by
+  have hgo : P.isOpaque g = false := layer_iff.mp hg
+  have hnf : T.normTerm (.func g gargs) = P.top g gargs :=
+    hT.normTerm_layer hgo hargs
   unfold tableRoute
-  by_cases hin : (carrier h D hc hd).normTerm (.func g gargs) ∈ gargs
+  by_cases hin : T.normTerm (.func g gargs) ∈ gargs
   · -- the argument it is
     rw [ite_eq_left hin]
     have hlt := List.idxOf_lt_length_of_mem hin
-    have hget : gargs.getD (gargs.idxOf ((carrier h D hc hd).normTerm (.func g gargs))) (.const "")
-        = (carrier h D hc hd).normTerm (.func g gargs) := by
+    have hget : gargs.getD (gargs.idxOf (T.normTerm (.func g gargs))) (.const "")
+        = T.normTerm (.func g gargs) := by
       rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt, Option.getD_some,
         List.getElem_idxOf hlt]
     exact ⟨⟨hlt, by rw [hget]; exact hfire⟩, by simp only [Extracting.Part.value, hget]⟩
   rw [ite_eq_right hin, hr]
   dsimp only
   obtain ⟨σ, hcσ, hkσ, hxσ⟩ :=
-    fires_spec h D hc hd X ((carrier h D hc hd).normTerm_idempotent _) hkeys hfire
+    fires_spec hT X (T.normTerm_idempotent _) hkeys hfire
   rw [hnf] at hcσ
   obtain ⟨k, hk⟩ := lookup_of_layer (P := P) (by simpa [layer] using hgo)
   have hside := X.side g k hk hgd
@@ -471,14 +465,14 @@ theorem route_ok (X : Extractor P d C ps qs x) (hr : extractRule P d = some (C, 
       -- two summands: one of them, or the merge of two atoms
       rw [top_ac hk] at hcσ
       have hsym := symbolNonCancelling_of_entryOkB he
-      have hna : (carrier h D hc hd).normTerm a = a := hargs a (by simp)
-      have hnb : (carrier h D hc hd).normTerm b = b := hargs b (by simp)
+      have hna : T.normTerm a = a := hargs a (by simp)
+      have hnb : T.normTerm b = b := hargs b (by simp)
       have hh : headOpUnit g u ((acMerge P u m).sum g u a b) = false := by
         rw [← hcσ]
         simp [headIn, Ne.symm hgC, Ne.symm huC]
       rcases sum_cases (ac_top h hk) (ac_merge h hk)
           (fun g₁ g₂ h₁ h₂ hm => by obtain ⟨w, hw, -⟩ := hsym g₁ g₂ h₁ h₂ hm; simp [hw])
-          (canon_of_normal h D hc hd hna) (canon_of_normal h D hc hd hnb) hh with
+          (hT.canon hna) (hT.canon hnb) hh with
         hs | hs | ⟨hm, hcomb⟩
       · exact absurd (by rw [hnf, top_ac hk, hs]; simp) hin
       · exact absurd (by rw [hnf, top_ac hk, hs]; simp) hin
@@ -554,8 +548,8 @@ theorem route_ok (X : Extractor P d C ps qs x) (hr : extractRule P d = some (C, 
           simp [this]
       obtain ⟨σa, hpa, hqa, hya, hza⟩ := hinst va
       obtain ⟨σb, hpb, hqb, hyb, hzb⟩ := hinst vb
-      have hfa := fires_of_eval h D hc hd X σa (c := a) (by rw [hpa, ← hsplit hsa]) hqa hna hkeys
-      have hfb := fires_of_eval h D hc hd X σb (c := b) (by rw [hpb, ← hsplit hsb]) hqb hnb hkeys
+      have hfa := fires_of_eval hT X σa (c := a) (by rw [hpa, ← hsplit hsa]) hqa hna hkeys
+      have hfb := fires_of_eval hT X σb (c := b) (by rw [hpb, ← hsplit hsb]) hqb hnb hkeys
       dsimp only
       by_cases hij : i = ps.idxOf (GTerm.metaVar x)
       · -- at the position the rule extracts: the merge's sum of what it extracts from each
@@ -568,13 +562,13 @@ theorem route_ok (X : Extractor P d C ps qs x) (hr : extractRule P d = some (C, 
           injection h2 with h3
           exact h3.symm
         subst hxy
-        have hva : (carrier h D hc hd).normTerm va = va :=
-          (carrier h D hc hd).subtermNormal a va hna
+        have hva : T.normTerm va = va :=
+          T.subtermNormal a va hna
             (by rw [hsplit hsa]; exact .func (mem_argPut.mpr (.inl rfl)) (.refl _))
-        have hvb : (carrier h D hc hd).normTerm vb = vb :=
-          (carrier h D hc hd).subtermNormal b vb hnb
+        have hvb : T.normTerm vb = vb :=
+          T.subtermNormal b vb hnb
             (by rw [hsplit hsb]; exact .func (mem_argPut.mpr (.inl rfl)) (.refl _))
-        refine ⟨(theorySymbol_iff h).mpr (isOpaque_of_lookup hhl), fun e => ?_, by simp [hhs.1],
+        refine ⟨layer_iff.mpr (isOpaque_of_lookup hhl), fun e => ?_, by simp [hhs.1],
           ?_, ?_⟩
         · rw [e, X.lookup] at hhl
           cases hhl
@@ -587,7 +581,7 @@ theorem route_ok (X : Extractor P d C ps qs x) (hr : extractRule P d = some (C, 
           have e1 : [a, b].getD 1 (.const "") = b := rfl
           simp only [List.map_cons, List.map_nil, Extracting.Part.value]
           rw [e0, e1, hfa.2, hfb.2, hya, hyb, hxσ]
-          rw [normTerm_layer h D hc hd (isOpaque_of_lookup hhl) (by
+          rw [hT.normTerm_layer (isOpaque_of_lookup hhl) (by
             intro w hw
             simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
             rcases hw with rfl | rfl
@@ -611,71 +605,89 @@ theorem route_ok (X : Extractor P d C ps qs x) (hr : extractRule P d = some (C, 
         rw [e0, hfa.2, hza x hxy, hxσ]
   | group _ _ _ | inverse _ _ | ring _ _ _ _ | root _ => simp [sideOkB, entryOkB] at hside
 
-include hd in
-/-- **The theory's laws for the model's carrier**, from the kernel's check of its table. -/
-def extractingLaws (hx : extractingB P d = true) :
-    Extracting.Laws (carrier h D hc hd) (RTheory.theorySymbol (rtheory P E rules h)) d :=
+include h hT in
+/-- **The theory's laws for a carrier that normalizes the table's symbols by it**, from the
+kernel's check of the table. -/
+def TableCarrier.extractingLaws (hx : extractingB P d = true) :
+    Extracting.Laws T (layer P) d :=
   match hr : extractRule P d with
   | none => absurd hx (by unfold extractingB; rw [hr]; simp)
   | some (C, ps, qs, x) =>
     have X := extractor_of_check hr hx
-    { route := tableRoute (carrier h D hc hd).normTerm P d
+    { route := tableRoute T.normTerm P d
       stuck := fun g => !decide (g = C) && keptAt P g
-      inT_d := (theorySymbol_iff h).mpr (isOpaque_of_lookup X.lookup)
+      inT_d := layer_iff.mpr (isOpaque_of_lookup X.lookup)
       arity_d := by have := X.arity; omega
       offLayer := fun g hg hgd args hargs hoff =>
-        offLayer_withDestructors_at h D hc hd
+        hT.offLayer_at h
           (fun k hk => symbolNonCancelling_of_entryOkB (entryOkB_of_sideOkB (X.side g k hk hgd))) hg args
           hargs hoff
       fires_onLayer := fun c keys hcn hkn hf => by
-        obtain ⟨σ, hcσ, -, -⟩ := fires_spec h D hc hd X hcn hkn hf
+        obtain ⟨σ, hcσ, -, -⟩ := fires_spec hT X hcn hkn hf
         rw [← hcσ]
-        exact (theorySymbol_iff h).mpr (isOpaque_of_lookup X.kept)
+        exact layer_iff.mpr (isOpaque_of_lookup X.kept)
       fires_not_d := fun args keys _ hkn hf => by
-        have hn : (carrier h D hc hd).normTerm (.func d args) = .func d args := by
+        have hn : T.normTerm (.func d args) = .func d args := by
           simpa [extractingFires] using hf
-        cases hf' : extractingFires (carrier h D hc hd) d (.func d args :: keys) with
+        cases hf' : extractingFires T d (.func d args :: keys) with
         | false => rfl
         | true =>
-            obtain ⟨σ, hcσ, -, -⟩ := fires_spec h D hc hd X hn hkn hf'
+            obtain ⟨σ, hcσ, -, -⟩ := fires_spec hT X hn hkn hf'
             exact absurd (GTerm.func.inj hcσ).1 X.ne
       stuck_spec := fun g hs args keys hkn => by
         simp only [Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true,
           decide_eq_false_iff_not] at hs
         have hk := lookup_of_keptAt hs.2
-        have hn : (carrier h D hc hd).normTerm (.func g args) =
-            .func g (args.map (carrier h D hc hd).normTerm) := by
-          rw [(carrier h D hc hd).normFunc_congr g args (args.map (carrier h D hc hd).normTerm)
-            (by simp [Function.comp_def, (carrier h D hc hd).normTerm_idempotent]),
-            normTerm_layer h D hc hd (isOpaque_of_lookup hk) (fun a ha => by
+        have hn : T.normTerm (.func g args) =
+            .func g (args.map T.normTerm) := by
+          rw [T.normFunc_congr g args (args.map T.normTerm)
+            (by simp [Function.comp_def, T.normTerm_idempotent]),
+            hT.normTerm_layer (isOpaque_of_lookup hk) (fun a ha => by
               obtain ⟨a', -, rfl⟩ := List.mem_map.mp ha
-              exact (carrier h D hc hd).normTerm_idempotent a'), top_kept hk]
-        cases hf : extractingFires (carrier h D hc hd) d
-            ((carrier h D hc hd).normTerm (.func g args) :: keys) with
+              exact T.normTerm_idempotent a'), top_kept hk]
+        cases hf : extractingFires T d
+            (T.normTerm (.func g args) :: keys) with
         | false => rfl
         | true =>
             obtain ⟨σ, hcσ, -, -⟩ :=
-              fires_spec h D hc hd X ((carrier h D hc hd).normTerm_idempotent _) hkn hf
+              fires_spec hT X (T.normTerm_idempotent _) hkn hf
             rw [hn] at hcσ
             exact absurd (GTerm.func.inj hcσ).1 (Ne.symm hs.1)
       route_ok := fun g hg hgd gargs _ hargs _ keys hkeys _ hfire =>
-        route_ok h D hc hd X hr hg hgd hargs hkeys hfire }
+        route_ok h hT X hr hg hgd hargs hkeys hfire }
 
 omit [Destructors Sig.toGTermSignature] in
 /-- **The rule at `d` keeps every closed property**: what it extracts is a subterm of its first
 argument. -/
 theorem extractor_keeps (X : Extractor P d C ps qs x) :
-    SymbolKeeps P d (.root (.rules [(.func d (.func C ps :: qs), .metaVar x)])) := by
-  intro Q hQ args t hargs hrw
-  obtain ⟨e, he, b, hb, rfl⟩ := rewriteBy_some (t := .func d args) hrw
-  rw [List.mem_singleton] at he
-  subst he
-  have hev := (matchPat_sound _ _ [] b hb).2.2
-  simp only [GTermPattern.eval_func, List.map_cons, GTerm.func.injEq] at hev
-  have hc := hargs _ (hev.2 ▸ List.mem_cons_self ..)
-  exact hQ.sub (.func (List.mem_map.mpr ⟨_, X.mem, rfl⟩) (.refl _)) hc
+    SymbolKeeps P d (.root (.rules [(.func d (.func C ps :: qs), .metaVar x)])) :=
+  symbolKeeps_of_projectsB (by
+    simp only [projectsB, List.all_cons, List.all_nil, Bool.and_true, List.any_cons,
+      GTermPattern.metas_func, Bool.or_eq_true, List.any_eq_true, List.contains_iff_mem,
+      List.mem_flatMap]
+    exact .inl ⟨_, X.mem, by simp⟩)
 
-include hd in
+end Model
+
+/-! ## The carrier of a model over the table -/
+
+section Table
+
+variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+  {P : PerSymbol Sig.toGTermSignature} {E rules : Equations Sig.toGTermSignature}
+  (h : Laws P E rules) (D : DestructorRules Sig.toGTermSignature)
+  (hc : (rtheory P E rules h).Composable) (hd : D.DisjointFrom (rtheory P E rules h))
+  {d : Sig.FunSym}
+
+/-- The carrier of a model over the theory, with a layer of equations on it. -/
+abbrev carrier : GTheory Sig :=
+  GTheory.ofRTheory (RTheory.withDestructors (rtheory P E rules h) D hc hd)
+
+/-- **The theory's laws for the model's carrier**, from the kernel's check of its table. -/
+def extractingLaws (hx : extractingB P d = true) :
+    Extracting.Laws (carrier h D hc hd) (RTheory.theorySymbol (rtheory P E rules h)) d :=
+  (TableCarrier.withDestructors h D hc hd).extractingLaws h hx
+
 /-- **The carrier of a model over the theory has the construction laws**, with any layer of
 equations whose right-hand sides at constructors' heads are public constants or nullary
 constructors, when the theory's symbols are constructors. -/
@@ -695,7 +707,7 @@ theorem extractingConstructionLaws (hx : extractingB P d = true)
         exact extractor_keeps X
       · exact symbolKeeps_of_entryOkB h (entryOkB_of_sideOkB (X.side f k hk hfd))
 
-end Model
+end Table
 
 end Tamalean.Metatheory.Theories.PerSymbol
 

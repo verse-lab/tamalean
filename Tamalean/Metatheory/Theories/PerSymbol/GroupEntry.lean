@@ -12,7 +12,8 @@ abelian group at `op`, `i` and `u`, whatever else the table holds: its steps are
 and inverse on the normalized arguments, and read no other entry.  So the carrier of a model over
 the table, with any layer of the model's equations on it, has what the group's closures read
 (`groupCarrier_withDestructors`): its normal forms are the Lankford normal forms of reduced signed
-bags of atoms (`PerSymbol.Group`'s canonical forms).
+bags of atoms (`PerSymbol.Group`'s canonical forms).  The kernel decides the three entries
+(`groupAtB`).
 -/
 
 @[expose] public section
@@ -23,6 +24,45 @@ namespace Tamalean.Metatheory.Theories.PerSymbol
 open Tamalean.Engine Tamalean.Metatheory Tamalean.Metatheory.Normalization
   Tamalean.Engine.Normalization Tamalean.Engine.Theories.DHGroup
   Tamalean.Metatheory.Theories.DHGroup
+
+section Check
+
+variable {TSig : GTermSignature} {P : PerSymbol TSig} {op i u : TSig.FunSym}
+
+/-- **A group without a merge at `op`, with inverse `i` and unit `u` kept.** -/
+def groupAtB (P : PerSymbol TSig) (op i u : TSig.FunSym) : Bool :=
+  (match P.lookup op with
+    | some (.group i' u' none) => decide (i' = i) && decide (u' = u)
+    | _ => false) &&
+  (match P.lookup i with
+    | some (.inverse m u') => decide (m = op) && decide (u' = u)
+    | _ => false) &&
+  (match P.lookup u with
+    | some .kept => true
+    | _ => false)
+
+theorem groupAt_of_check (h : groupAtB P op i u = true) :
+    P.lookup op = some (.group i u none) ∧ P.lookup i = some (.inverse op u) ∧
+      P.lookup u = some .kept := by
+  unfold groupAtB at h
+  simp only [Bool.and_eq_true] at h
+  obtain ⟨⟨h1, h2⟩, h3⟩ := h
+  refine ⟨?_, ?_, ?_⟩
+  · split at h1
+    · next i' u' hl =>
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at h1
+        rw [hl, h1.1, h1.2]
+    · cases h1
+  · split at h2
+    · next m u' hl =>
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at h2
+        rw [hl, h2.1, h2.2]
+    · cases h2
+  · split at h3
+    · assumption
+    · cases h3
+
+end Check
 
 section Model
 

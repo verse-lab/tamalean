@@ -118,14 +118,26 @@ def deduction (T : GTheory Sig) (inT : Sig.FunSym → Bool) (d : Sig.FunSym) : T
   admits := extractingAdmits T d
   single := []
 
+/-- Off a layer, off any of its parts. -/
+theorem onLayer_of_le {inT inJ : Sig.FunSym → Bool} (hJ : ∀ g, inT g = true → inJ g = true)
+    {t : Sig.GTerm} (h : onLayer inJ t = false) : onLayer inT t = false := by
+  cases t with
+  | func g _ =>
+      cases hg : inT g
+      · simp [onLayer, hg]
+      · simp [onLayer, hJ g hg] at h
+  | _ => rfl
+
 /-- **The tests on the patterns of a context**: no deconstruction at a theory symbol has an
 admitted instance, but `d`'s at its first argument, and that one has none on a pattern the rule
-never fires on (`extractingUnadmitted`). -/
+never fires on (`extractingUnadmitted`): a pattern at a constructor outside the model's theory
+symbols `inJ`, among them the theory's, whose roots the carrier keeps off their layer. -/
 def patterns (registry : GRuleRegistry Sig) [RegistryCarrier registry] (inT : Sig.FunSym → Bool)
-    (d : Sig.FunSym) (L : Laws registry.theory inT d) (hroots : registry.theory.OffLayerRoots inT) :
+    (d : Sig.FunSym) (L : Laws registry.theory inT d) {inJ : Sig.FunSym → Bool}
+    (hJ : ∀ g, inT g = true → inJ g = true) (hroots : registry.theory.OffLayerRoots inJ) :
     NormalDeduction.PatternTests registry (deduction registry.theory inT d) where
   never := extractingNever d
-  unadmitted := extractingUnadmitted inT L.stuck d
+  unadmitted := extractingUnadmitted inJ L.stuck d
   cancels := constFalse₃
   cancelsTo := constFalse₃
   never_sound {g i} h _ _ := by
@@ -163,7 +175,9 @@ def patterns (registry : GRuleRegistry Sig) [RegistryCarrier registry] (inT : Si
       | func h ps =>
           simp only [Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at h
           rcases h with ⟨hd, hn⟩ | hs
-          · exact hoff (by rw [GTermPattern.eval_func]; exact (hroots h hd hn _).1)
+          · refine hoff (onLayer_of_le hJ ?_)
+            rw [GTermPattern.eval_func]
+            exact (hroots h hd hn _).1
           · rw [GTermPattern.eval_func]
             exact L.stuck_spec h hs _ _ hkn
       | _ => cases h
@@ -930,11 +944,12 @@ def localOrderClosure (L : Laws registry.theory inT d) (hd : Sig.isDestructor d 
 
 /-- **The theory's slice**, for a model over several theories: its symbols `inT` are
 constructors, decided with normal construction's check of them (`okB`), its laws hold, and the
-carrier keeps the other constructors' roots off its layer. -/
+carrier keeps the roots of the constructors outside the model's theory symbols `inJ`, among them
+the theory's, off their layer. -/
 def slice (L : Laws registry.theory inT d) (hd : Sig.isDestructor d = false)
     (hok : NormalConstruction.okB registry inT = true)
-    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
-    (hroots : registry.theory.OffLayerRoots inT)
+    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys) {inJ : Sig.FunSym → Bool}
+    (hJ : ∀ g, inT g = true → inJ g = true) (hroots : registry.theory.OffLayerRoots inJ)
     (heads : List (TransparentHead registry)) : Slice registry heads where
   tests := deduction registry.theory inT d
   onLayer g args hg _ _ h := by
@@ -955,7 +970,7 @@ def slice (L : Laws registry.theory inT d) (hd : Sig.isDestructor d = false)
       rw [h]
       exact hg
   closure := localClosure L hd hok hsplit
-  patterns := patterns registry inT d L hroots
+  patterns := patterns registry inT d L hJ hroots
   order := some (localOrderClosure L hd hok hsplit heads)
 
 end Order
@@ -986,7 +1001,7 @@ theorem hd : Sig.isDestructor C.d = false :=
 
 /-- **The theory's slice.** -/
 def slice : Slice registry heads :=
-  Extracting.slice C.laws C.hd C.normal.ok C.normal.split C.normal.roots heads
+  Extracting.slice C.laws C.hd C.normal.ok C.normal.split (fun _ h => h) C.normal.roots heads
 
 theorem facts : Slice.Facts registry (C.slice heads).tests.inT :=
   ⟨C.normal.split, C.normal.ok, C.normal.layer, C.normal.roots, C.readers, C.commutative⟩
