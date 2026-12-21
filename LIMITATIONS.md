@@ -109,6 +109,7 @@ and examples in [§6.1](#61-the-completeness-statements-and-their-gaps):
    - [7.1 Well-formedness of a step's valuation is not enforced](#71-well-formedness-of-a-steps-valuation-is-not-enforced)
    - [7.2 The exponent ring and the module against prime-order groups](#72-the-exponent-ring-and-the-module-against-prime-order-groups)
    - [7.3 The module as a builtin](#73-the-module-as-a-builtin)
+   - [7.4 Theories described per symbol](#74-theories-described-per-symbol)
 8. [Lemmas that mention `KU`, and redundancy criteria](#8-lemmas-that-mention-ku-and-redundancy-criteria)
 9. [Trace induction, and reasoning that is not automated](#9-trace-induction-and-reasoning-that-is-not-automated)
 10. [What is proved for MinimalPSK](#10-what-is-proved-for-minimalpsk)
@@ -1702,6 +1703,30 @@ What it does not get:
 
 `Tamalean/Test/Frontend/ModuleBuiltin.lean` pins all of this down on a small model, and
 `Tamalean/Examples/DHModule` is `dh.spthy`'s protocol over the module.
+
+### 7.4 Theories described per symbol
+
+A theory a model supplies (`with_theories`) can describe its normalizer as a table of the builder's
+primitives (`PerSymbol`, `Tamalean/Engine/Theory/PerSymbol.lean`), whose laws `per_symbol_laws`
+proves from the table (`Laws.ofShapes`, `Tamalean/Metatheory/Theories/PerSymbol/Shapes.lean`).
+What the primitives cannot say needs a proof of its own (`MergeForm.rule`, `MergeForm.fn`,
+`RootForm.fn`, or a `Laws` record written by hand):
+
+- **Exponentiation** (`RootForm.action`) is a binary symbol whose second argument is the exponent,
+  with an absorbing base; its product is a group's without a merge or a ring's; it distributes only
+  over an AC symbol with that base as its unit, without a merge or with the merge linear in its
+  exponent over the ring's sum. A symbol has the action or rules at its root, not both.
+- **Rules at a root** have arguments of the theory's symbols and a right side of kept symbols over
+  variables of the left side, and left sides that clash pairwise. One that is an equation of the
+  theory agrees when its arguments are kept, or when its first is a group's linear merge's symbol
+  with the merge's value a variable, and the rules have its unit instance; otherwise its laws are
+  the theory's to prove. A rule that is no equation of the theory holds as a group's unit rule, as
+  a unit instance, or by a proof the theory passes (`per_symbol_laws … with h`).
+- **A group's merge** is linear only, at a group's sum, with the unit rule at its symbol.
+- **A ring's symbols** must be passed distinct and at their arities (`per_symbol_laws … using`).
+- The theory's equations besides AC must be ones the table agrees on, syntactically: those its
+  entries stand for, or a group's Lankford rules; a linear merge's variables are numbered in the
+  order of its symbol's arguments (`linPats`).
 
 ## 8. Lemmas that mention `KU`, and redundancy criteria
 
