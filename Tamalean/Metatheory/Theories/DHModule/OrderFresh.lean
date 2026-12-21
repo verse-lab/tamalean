@@ -1,6 +1,8 @@
 module
 
-public import Tamalean.Metatheory.Theories.DHModule.ClosureAdd
+public import Tamalean.Metatheory.Theories.NormalForm.GroupSum
+public import Tamalean.Metatheory.Theories.DHModule.Group
+public import Tamalean.Metatheory.Theories.DHModule.Deduction
 public import Tamalean.Metatheory.Theories.NormalForm.OrderRest
 
 /-!
@@ -37,7 +39,7 @@ theorem holds_iff_rest (heads : List (TransparentHead registry))
     {φ : TraceFormula Sig} (hb : φ.bridgeableB = true) :
     φ.Holds registry ↔ φ.HoldsNonRedundant registry
       (C.criteria (closureGap_of_core C.normal rfl
-          (closureCore_of_swap C.normal rfl (C.closureCoreSwap_of_others hmod hsyms h₁)))
+          (closureCore_of_swap C.normal rfl (C.closureCoreSwap_of_others hmod.group hsyms (not_single S) h₁)))
         (orderGap_of_core C.normal rfl
           (fun g hg => (by simpa using List.all_eq_true.mp C.single g hg :
             C.normal.inT g = true ∧ 0 < Sig.funArity g))

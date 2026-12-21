@@ -1913,7 +1913,9 @@ induction (CSF'12 extended version, Lemma 1; CSF'18, Theorem 1).
   form up to the arrangement of an associative-commutative symbol's arguments; `add`, `mult`, `exp`
   and `gmult` do not follow themselves. These tests read nothing of the module; what the module
   proves is a closure at each of its symbols, once for normal deduction and for what the first
-  pass keeps (`NormalForm.Mode`), from which the criteria follow (`Requirements.closuresCriteria`). A weaker condition, such as one
+  pass keeps (`NormalForm.Mode`), from which the criteria follow (`Requirements.closuresCriteria`).
+  The closures at `add`, `neg` and `zero` are any abelian group's (`NormalForm/GroupSum.lean`);
+  those at `mult`, `exp` and `gmult` are the module's. A weaker condition, such as one
   that only asks a construction to keep its arguments' atoms, would prune more traces and could
   probably be proved too; that is future work.
 

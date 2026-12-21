@@ -50,7 +50,7 @@ theorem closesAt {M : Mode registry C.tests} {g : Sig.FunSym}
       C.normal.inT S.zero = true :=
     ⟨hring _ (.inl rfl), hring _ (.inr (.inl rfl)), hring _ (.inr (.inr (.inl rfl)))⟩
   have hadd : AddCloses registry C M := fun hacc hnd honce hlen hargs =>
-    C.addCloses hmod.toRing.toModule hsyms hacc hnd honce hlen hargs
+    C.addCloses hmod.toRing.toModule.group hsyms (not_single S) hacc hnd honce hlen hargs
   have hgm : ClosesAt registry C M S.gmult := C.gmultCloses hmod hring hgrp hadd
   obtain ⟨-, hneg, hzer⟩ := arities S
   obtain ⟨hxar, hnar, -⟩ := arities_exp S
@@ -60,7 +60,7 @@ theorem closesAt {M : Mode registry C.tests} {g : Sig.FunSym}
   · exact hadd hacc hnd honce hlen hargs
   · obtain ⟨a, rfl⟩ := List.length_eq_one_iff.mp (hlen.trans hneg)
     have ha := hargs a (by simp)
-    exact C.negCloses hmod.toRing.toModule hsyms M hadd acc.length
+    exact C.negCloses hmod.toRing.toModule.group hsyms (not_single S) M hadd acc.length
       (by rw [List.take_length]; exact (known_iff hacc).mp ha.2) hacc hnd honce ha.1 ha.2
   · exact absurd hzer (by omega)
   · exact C.multCloses hmod.toRing hring hadd hacc hnd honce hlen hargs
@@ -85,7 +85,7 @@ theorem closures (heads : List (TransparentHead registry))
     obtain ⟨hxar, hneu, hgar⟩ := arities_exp S
     obtain ⟨hmar, honear⟩ := arities_mult S
     rcases hsymsT g hg with (rfl | rfl | rfl | rfl | rfl) | rfl | rfl | rfl <;> try omega
-    · exact hmod.toRing.toModule.normTerm_zero
+    · exact hmod.toRing.toModule.group.normTerm_zero
     · exact hmod.normTerm_one
     · exact hmod.normTerm_neutral
 

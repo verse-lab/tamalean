@@ -88,32 +88,32 @@ example (h₁ : ClosureCoreSwapAt registry requirements.tests
       fun g => g ≠ theorySymbols.neg ∧ g ≠ theorySymbols.zero)
     (h₂ : OrderCore registry requirements.tests [head]) {φ : TraceFormula protocolSig}
     (hb : φ.bridgeableB = true) :=
-  requirements.holds_iff_cores_at moduleCarrier (by decide +kernel) [head] h₁ h₂
+  requirements.holds_iff_cores_at moduleCarrier.group (by decide +kernel) (not_single _) [head] h₁ h₂
     constructionLaws hb
 
 /--
-info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.closureCoreSwap_of_at' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Theories.NormalForm.Requirements.closureCoreSwap_of_at' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms DeductionRequirements.closureCoreSwap_of_at
+#print axioms Requirements.closureCoreSwap_of_at
 
 /-- The same, with the closure at `add`, `neg` and `zero` proved. -/
 example (h₁ : ClosureCoreSwapAt registry requirements.tests
       fun g => g ≠ theorySymbols.add ∧ g ≠ theorySymbols.neg ∧ g ≠ theorySymbols.zero)
     (h₂ : OrderCore registry requirements.tests [head]) {φ : TraceFormula protocolSig}
     (hb : φ.bridgeableB = true) :=
-  requirements.holds_iff_cores_add moduleCarrier (by decide +kernel) [head] h₁ h₂
+  requirements.holds_iff_cores_add moduleCarrier.group (by decide +kernel) (not_single _) [head] h₁ h₂
     constructionLaws hb
 
 /--
-info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.closureCoreSwap_of_others' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Theories.NormalForm.Requirements.closureCoreSwap_of_others' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms DeductionRequirements.closureCoreSwap_of_others
+#print axioms Requirements.closureCoreSwap_of_others
 
 /-- The same, with Gap 2's core narrowed to conclusions with a fresh name (`OrderCoreRest`). -/
 example (h₁ : ClosureCoreSwapAt registry requirements.tests
