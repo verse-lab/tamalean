@@ -1,0 +1,25 @@
+/*
+  A tally of two ballots encrypted under the election key: the counter logs the two votes.  By
+  hand, its integrity lemma takes one step per action: the origin of the tally, then of each cast
+  ballot (Tamalean/Test/Tactics/StepSimplify.lean).
+*/
+theory Tally
+begin
+
+builtins: asymmetric-encryption
+
+rule Setup:
+  [ Fr(~k) ] --> [ !Key(~k), Out(pk(~k)) ]
+
+rule Vote:
+  [ !Key(k), Fr(~v) ] --[ Cast(pk(k), ~v, aenc(~v, pk(k))) ]-> [ Out(aenc(~v, pk(k))) ]
+
+rule Count:
+  [ !Key(k), In(aenc(x1, pk(k))), In(aenc(x2, pk(k))) ]
+  --[ Tally(pk(k), aenc(x1, pk(k)), aenc(x2, pk(k)), <x1, x2>) ]-> [ ]
+
+lemma tally_integrity:
+  "All p b1 b2 t v1 v2 #i #j #l.
+     Tally(p, b1, b2, t) @ i & Cast(p, v1, b1) @ j & Cast(p, v2, b2) @ l ==> t = <v1, v2>"
+
+end

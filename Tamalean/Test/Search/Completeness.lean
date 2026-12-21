@@ -1905,15 +1905,17 @@ end MinimalPSK
 
 open Lean Meta Elab Tactic Tamalean.Engine.Refutation.Interactive
   Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker in
-/-- `seed_in_scope` reports, as an error, the checks the scope asks of the context of the
-current refutation goal (`Ctx.seedScopeB`, `SeedScope`): it has no constraint but formulas
-(`Ctx.formulasOnlyB`), applies no destructor (`Ctx.constructorOnlyB`),
+/-- `seed_in_scope` enters the goal's seed as `refute_enter` does, unsimplified, and reports, as an
+error, the checks the scope asks of it (`Ctx.seedScopeB`, `SeedScope`): it has no constraint but
+formulas (`Ctx.formulasOnlyB`), applies no destructor (`Ctx.constructorOnlyB`),
 its universals are guarded by actions other than the built-in `Fresh` (`Ctx.guardedUniversalsB`),
 its existentials are guarded as the witness evaluator decides them, with the registry's theory
 (`Ctx.guardedExistentialsB`), and so are its universals (`Ctx.decidedUniversalsB`); every binder
 of its formulas occurs in its body (`Ctx.bindersOccurB`); none of its public names has a prime
 (`Ctx.unprimedNamesB`); every application of it is at its symbol's arity (`Ctx.wellFormedB`). -/
 elab "seed_in_scope" : tactic => do
+  Tamalean.Engine.Tactics.ModelBridge.bridgeGoal "seed_in_scope"
+  refuteEnterCore none "seed_in_scope" (entry := .fallback) (simplify := false)
   let g ← getMainGoal
   g.withContext do
     let (_, registry, _, ctx) ← parseInteractiveGoal g
@@ -1933,7 +1935,6 @@ elab "seed_in_scope" : tactic => do
 /-- error: formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: true, wellFormed: true -/
 #guard_msgs in
 example : Tamalean.Examples.Minimal.Properties.nonceSecrecyProperty := by
-  refute_enter
   seed_in_scope
 
 /-! ## Lemmas outside the scope -/
@@ -1961,7 +1962,6 @@ which `certify` gets stuck. -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (tamarinFormula All x a b #i. A(fst(x)) @ #i & B(a) @ #i & x = ⟨a, b⟩ ==> not (a = a)) := by
-  refute_enter
   seed_in_scope
 
 /-! The same lemma without the pair, its first element written as itself, is in the scope. -/
@@ -1970,7 +1970,6 @@ example : ModuloTheory.HoldsNonRedundant FstLemma.registry
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (tamarinFormula All a #i. A(a) @ #i & B(a) @ #i ==> not (a = a)) := by
-  refute_enter
   seed_in_scope
 
 /-! **A lemma with a name that has a prime is outside the scope**: the construction gives the
@@ -1982,7 +1981,6 @@ name too, and a Lean string can have one. -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (tamarinFormula All a #i. A(a) @ #i & B(a) @ #i ==> not (a = "A'")) := by
-  refute_enter
   seed_in_scope
 
 /-- The model's rules have no name with a prime. -/
@@ -2001,7 +1999,6 @@ where the leaf observes it. -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (tamarinFormula All a #i. A(a) @ #i ==> Ex #j. KU(a) @ #j) := by
-  refute_enter
   seed_in_scope
 
 /-! Two rules, each with a fresh name and an action of its own (the model `TimeEq` of
@@ -2028,7 +2025,6 @@ since `tamarinFormula` rejects it as unguarded, as Tamarin does. -/
 example : ModuloTheory.HoldsNonRedundant TimeEq.registry
     (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.imp (.action (.ProtoAction .Act [.metaVar ⟨0⟩]) ⟨0⟩)
         (.neg (.exM .msg ⟨1⟩ (.neg (.action (.ProtoAction .Other [.metaVar ⟨1⟩]) ⟨0⟩))))))) := by
-  refute_enter
   seed_in_scope
 
 /-! An existential that only an equality guards is in the scope: `∃x` of the negation is guarded
@@ -2038,7 +2034,6 @@ by `x = y`, through `y`, which `Act` guards, and `certify` refutes the lemma wit
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant TimeEq.registry
     (tamarinFormula All x y #i. Act(y) @ #i & x = y ==> Other(x) @ #i) := by
-  refute_enter
   seed_in_scope
 
 /-! So is a time point that only an equality with one bound further out guards. -/
@@ -2047,7 +2042,6 @@ example : ModuloTheory.HoldsNonRedundant TimeEq.registry
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant TimeEq.registry
     (tamarinFormula All a #i #j. Act(a) @ #i & #j = #i ==> Other(a) @ #j) := by
-  refute_enter
   seed_in_scope
 
 /-! ## The Diffie–Hellman example's names
@@ -2065,7 +2059,6 @@ example : Tamalean.Examples.DH.Dh.registry.attackerActionsAloneB = true := by de
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant Tamalean.Examples.DH.Dh.registry
     Tamalean.Test.Frontend.DHModel.niAgreementInitFormula := by
-  refute_enter
   seed_in_scope
 
 /-! ## A lemma whose negation has `⊥` among its parts

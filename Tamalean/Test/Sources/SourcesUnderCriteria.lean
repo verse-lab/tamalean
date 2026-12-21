@@ -559,12 +559,12 @@ negated consequent. -/
 theorem sent_hc : ModuloTheory.HoldsNonRedundant registry sentHc := by
   certify using [hcByConstruction]
 
-/-- The same by the step tactics, with the same source: `chase KU` leaves the one case. -/
+/-- The same by the step tactics, with the same source: `chase KU` leaves the one case, which
+the step closes. -/
 theorem sent_hc_steps : ModuloTheory.HoldsNonRedundant registry sentHc := by
   refute_enter using [hcByConstruction]
   origin K using [hcByConstruction]
   chase KU using [hcByConstruction]
-  chase using [hcByConstruction]
 
 /-- A `using` clause takes graph sources of either certificate, also appended: here the source
 in front of the model's own graph sources, certified over every trace. -/

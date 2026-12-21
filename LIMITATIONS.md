@@ -924,7 +924,9 @@ the search appears in a proof.
   searching without criteria. It builds no attack: at a solved or stuck leaf it points to `certify`.
 - The step tactics (`refute_enter`, `rstep`, `chase`, `refute`, `certify_leaf`, …) build a
   refutation step by step, over non-redundant traces or, where `refute_enter` enters a lemma over
-  every trace (§8), over every trace; `check plan` checks a given plan.
+  every trace (§8), over every trace; `check plan` checks a given plan. A step is one of the
+  search's: its move, then its simplification of every case (`rstep_raw` applies a reduction
+  alone).
 
 **Fuel and bounds.** The search is one greedy pass (`Search.synthPlanE`): at every node it takes the
 first move the checker accepts, with no backtracking and no retry. Its step is Tamarin's
@@ -975,7 +977,7 @@ message variable, a move the checker accepts but the search does not propose, or
 checker accepts no move), with the reason for a known gap or a leaf outside the check's scope.
 
 ```text
-error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase Out 1` — case-split the sources of Out(?34)
+error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase Out #64` — case-split the sources of Out(?35)
   raise it (`certify 52`) or continue by hand
 ```
 

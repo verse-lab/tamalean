@@ -91,16 +91,15 @@ warning: declaration uses `sorry`
 -/
 #guard_msgs in
 set_option tamalean.check "none" in
-/-- A nonce is registered once, by step tactics: nobody checks the steps, nor the closer of the
-case the last one closes at once. -/
+/-- A nonce is registered once, by step tactics: nobody checks the steps, each its move and the
+search's simplification after it, which closes the goal at the second. -/
 example :
     model.Holds (tamarinFormula
       All a b c d n #i #j.
         Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j) := by
   refute_enter
-  origin Register 2
-  origin Register 2
-  collide 4
+  origin Register #1
+  origin Register #0
 
 -- The table of `KU(h(?0))`, its entry's plan checked by nobody; the table is not kept.
 /--
@@ -210,9 +209,9 @@ def guardOutcome {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   | _, _ => "no plan found"
 
 /--
-info: the read trace's answer, every frame `lean`: a plan of 84 nodes, the search's own settling's: true; pieces: false; not taken: the framed check of the piece at [] fails
+info: the read trace's answer, every frame `lean`: a plan of 86 nodes, the search's own settling's: true; pieces: false; not taken: the framed check of the piece at [] fails
 ---
-info: the read trace's answer: a plan of 48 nodes, the search's own settling's: false; pieces: true; not taken: -
+info: the read trace's answer: a plan of 46 nodes, the search's own settling's: false; pieces: true; not taken: -
 -/
 #guard_msgs in
 set_option linter.unusedTactic false in

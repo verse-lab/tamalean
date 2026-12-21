@@ -74,7 +74,7 @@ theorem loop_authorised_under :
 -- **The helper is needed, and only a `with` clause reuses it**: without one, `certify` runs out
 -- of fuel chasing `Loop` back through `Step`.
 /--
-error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase Loop 1`
+error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase Loop #27`
 -/
 #guard_msgs (substring := true) in
 example : Lemmas.done_authorised := by certify

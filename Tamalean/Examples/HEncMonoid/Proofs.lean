@@ -110,7 +110,7 @@ theorem vote_counted : Lemmas.vote_counted := by
   chase
   origin Cast
   chase
-  origin Tally
+  origin Tally #0 0
   chase
   realize
   exact tally_ne_pzero (hnv ⟨2⟩) (hnv ⟨4⟩) (hnv ⟨5⟩) ‹_› ‹_›

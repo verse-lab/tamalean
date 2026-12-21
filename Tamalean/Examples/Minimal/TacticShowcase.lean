@@ -10,7 +10,7 @@ meta import Tamalean.Examples.Minimal.Properties
 
 Two properties, each proved twice: **fully automatically** (state the property and let
 the synthesizer find the refutation) and **guided** (the named surface — every step
-still runs through the verified `checkReductionR_step`; the names only *select*
+still runs through the verified checker; the names only *select*
 facts and actions from what the goal displays, they never trust anything).  Both work
 over the model's non-redundant traces, to which the bridge takes each property.
 
@@ -23,11 +23,14 @@ The guided proofs demonstrate the intended workflow:
 
 * bare `chase` takes the search's own next step (useful for bookkeeping like formula
   decomposition, which has no protocol name);
-* `origin Secret`, `chase St_R_1`, `origin KU 1` speak the
+* each step is one of the search's: its move, then the search's simplification of every case
+  (substitutions, collisions — including the `chainUnique` lineage collision that discharges
+  injective agreement's uniqueness — and the cases it refutes), which `tamarin_panel` traces;
+* `origin Secret`, `chase St_R_1`, `origin KU #8` speak the
   protocol's vocabulary — a fact or action has exactly one name here, the registry's
   own (`Sig.factName`/`Sig.actionName`), which is what the goal, `visualize`, `steps?`
-  and the panel all print.  Ambiguous names are an *error listing the candidates*, so
-  the 1-based indices in this file were dictated by the tactic itself;
+  and the panel all print.  Ambiguous names are an *error listing the candidates*, each
+  named by its time point, which is how the `#8` in this file was dictated by the tactic;
 * `tamarin_panel` (below) turns on the **always-on graph panel**: every goal in this
   file displays the Tamarin-style dependency graph — one box per equality-merged rule
   instance with its premise cells, actions and rule name; arrows for direct
@@ -39,8 +42,6 @@ The guided proofs demonstrate the intended workflow:
 * `steps?` prints Tamarin's applicable-proof-methods list — every accepted move in
   the order the automation tries them (bare `chase` applies the first) — and offers
   each named step as a clickable "try this" suggestion;
-* `saturate` runs the closing suffix (collisions, step equations, rewriting — including
-  the `chainUnique` lineage collision that discharges injective agreement's uniqueness);
 * `certify_leaf` finishes a branch the way `certify` finishes a property: compiled,
   untrusted search emits a plan, then the kernel accepts it through the verified
   checker — the fast, axiom-clean hand-off once the interesting steps are done.
@@ -81,9 +82,7 @@ to *know* the ciphertext the responder accepted, by the model's source table; ha
 the kernel-certified finisher. -/
 theorem nonce_secrecy_guided : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
-  refute_enter
-  chase        -- decompose `K(s) ∧ no-escape`
-  chase        -- open the knowledge witness `∃j. K(s)@j`
+  refute_enter -- splits `K(s) ∧ no-escape` and opens the knowledge witness `∃j. K(s)@j`
   origin K     -- the `K` observation was sent: `isend` took `KU(s)`
   origin Secret -- who emitted `Secret`?  b2Send | a2Receive
   · -- responder (`b2Send`)
@@ -91,14 +90,11 @@ theorem nonce_secrecy_guided : nonceSecrecyProperty := by
                   -- came from `registerPsk`: one case of the table of premise goals
     -- `steps?` lists every applicable move as a clickable suggestion, exactly
     -- like Tamarin's interactive mode (`origin KU` alone is ambiguous here —
-    -- the listing dictates the `1`): the ciphertext the responder accepted, by
-    -- the source table's entry for it
-    origin KU 1
+    -- the listing dictates the `#8`): the ciphertext the responder accepted, by
+    -- the source table's entry for it; the step closes the case of a responder's output
+    origin KU #8
     · certify_leaf -- an initiator's output
-    · certify_leaf -- a responder's output
-    · -- the attacker built it: it knows the key
-      chase        -- split the pair's knowledge into its components'
-      certify_leaf
+    · certify_leaf -- the attacker built it, and the step split the pair: it knows the key
   · -- initiator (`a2Receive`)
     certify_leaf
 
@@ -116,9 +112,9 @@ theorem injective_agreement_A_auto :
 
 /-- **Guided**: the negated consequent splits into "no `Running` witness" and "a second
 `Commit` at a different time".  The witness branch is the agreement chase (certified
-finisher); the uniqueness branch opens the second `Commit` and `saturate` collides the
-two commits through the certified linear lineage `St_I_1 ← Fr n` — the `chainUnique`
-close, fueled and kernel-checked. -/
+finisher); in the uniqueness branch the step's simplification opens the second `Commit` and
+collides the two commits through the certified linear lineage `St_I_1 ← Fr n` — the
+`chainUnique` close, kernel-checked. -/
 theorem injective_agreement_A_guided :
     model.Holds (tamarinFormula
       All A B t #i.
@@ -127,14 +123,10 @@ theorem injective_agreement_A_guided :
                 & (All #ii. Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #ii ==> #i = #ii))
             | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i)) := by
   refute_enter
-  chase  -- decompose the negated consequent's conjunction
-  chase  -- split `¬witness ∨ ¬unique`
-  · -- no `Running` witness: chase the commit back to the responder's send
-    certify_leaf
-  · -- a second `Commit` at `#ii ≠ #i`
-    chase    -- open it at a fresh slot
-    saturate -- both commits consume the same `St_I_1 ← Fr n`:
-             -- `chainUnique` forces `#i = #ii` — contradiction
+  chase  -- split `¬witness ∨ ¬unique`; a second `Commit` at `#ii ≠ #i` consumes the same
+         -- `St_I_1 ← Fr n`, so `chainUnique` forces `#i = #ii`, which closes that case
+  -- no `Running` witness: chase the commit back to the responder's send
+  certify_leaf
 
 -- Trust: every named/manual step runs through the verified checker and adds nothing.
 -- `certify` and `certify_leaf` run only their untrusted search natively; their emitted plans

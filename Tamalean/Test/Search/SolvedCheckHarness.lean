@@ -251,7 +251,7 @@ elab_rules : tactic
       | _ => throwError "solved_table: the goal is no all-traces lemma"
     let sig₀ := (← whnfR (← inferType registry₀)).getAppArgs[0]!
     let ψ := mkApp2 (mkConst ``TraceFormula.neg) sig₀ (← instantiateMVars φ)
-    refuteEnterCore usingStx? "solved_table"
+    refuteEnterCore usingStx? "solved_table" (simplify := false)
     if (← getGoals).isEmpty then throwError "solved_table: the goal closes when it is entered"
     seedWithClause lemmasStx?
     let g ← getMainGoal
@@ -333,7 +333,7 @@ elab_rules : tactic
       | _ => throwError "solved_summary: the goal is no all-traces lemma"
     let sig₀ := (← whnfR (← inferType registry₀)).getAppArgs[0]!
     let ψ := mkApp2 (mkConst ``TraceFormula.neg) sig₀ (← instantiateMVars φ)
-    refuteEnterCore none "solved_summary"
+    refuteEnterCore none "solved_summary" (simplify := false)
     if (← getGoals).isEmpty then throwError "solved_summary: the goal closes when it is entered"
     let g ← getMainGoal
     g.withContext do
@@ -380,7 +380,7 @@ elab_rules : tactic
       | _ => throwError "solved_sweep: the goal is no all-traces lemma"
     let sig₀ := (← whnfR (← inferType registry₀)).getAppArgs[0]!
     let ψ := mkApp2 (mkConst ``TraceFormula.neg) sig₀ (← instantiateMVars φ)
-    refuteEnterCore usingStx? "solved_sweep"
+    refuteEnterCore usingStx? "solved_sweep" (simplify := false)
     if (← getGoals).isEmpty then throwError "solved_sweep: the goal closes when it is entered"
     seedWithClause lemmasStx?
     let g ← getMainGoal

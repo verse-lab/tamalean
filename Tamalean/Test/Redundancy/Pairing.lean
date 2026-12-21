@@ -639,14 +639,18 @@ elab (name := guardPlanExactly) "guard_plan_exactly " tags:str* : tactic => do
 -- A check by design, which leaves the goal as it is.
 allow_unused_tactic Tamalean.Test.Redundancy.Pairing.guardPlanExactly
 
+/--
+trace: [tamalean.step] refute_enter: split KU(pair($1, ?0)) at #0 into its components' KU, earlier — closes this case
+-/
+#guard_msgs in
+set_option trace.tamalean.step true in
 /-- The search's plan is the split, alone: the component's `KU` contradicts the negated
-consequent, so its one branch closes at once. -/
+consequent, so its one branch closes at once.  `refute_enter` takes it, as the search's first
+simplification. -/
 example :
     ModuloTheory.HoldsNonRedundant registry
       (tamarinFormula All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j) := by
   refute_enter
-  guard_plan_exactly "kuImplicit"
-  certify_leaf
 
 /-- **The same lemma with the pair behind a variable**, `KU(p) & p = <'1', x> ⇒ KU(x)`: the search
 substitutes the pair for `p` and splits `KU(p)` as the pair; its own settling leaves the split
@@ -656,21 +660,35 @@ theorem ku_pair_component_eq :
       (tamarinFormula All p x #i. KU(p) @ #i & p = ⟨"1", x⟩ ==> Ex #j. KU(x) @ #j) := by
   certify
 
-/- The plan as the search finds it, which `tamalean.settle "slice"` (the default) hands to the
-read trace unsettled: the substitution, then the split. -/
+/--
+trace: [tamalean.step] refute_enter: substitute pair($1, ?1) for ?0, which the context defines so, then:
+    split KU(pair($1, ?1)) at #0 into its components' KU, earlier — closes this case
+-/
+#guard_msgs in
+set_option trace.tamalean.step true in
 example :
     ModuloTheory.HoldsNonRedundant registry
       (tamarinFormula All p x #i. KU(p) @ #i & p = ⟨"1", x⟩ ==> Ex #j. KU(x) @ #j) := by
   refute_enter
+
+/- The plan as the search finds it from the seed as entered, unsimplified, which
+`tamalean.settle "slice"` (the default) hands to the read trace unsettled: the substitution, then
+the split. -/
+open Tamalean.Engine.Refutation.Interactive in
+example :
+    ModuloTheory.HoldsNonRedundant registry
+      (tamarinFormula All p x #i. KU(p) @ #i & p = ⟨"1", x⟩ ==> Ex #j. KU(x) @ #j) := by
+  run_tac refuteEnterCore none (simplify := false)
   guard_plan_exactly "substitute" "kuImplicit"
   certify_leaf
 
 /- The plan as the search settles it (`tamalean.settle "auto"`): the split alone. -/
 set_option tamalean.settle "auto" in
+open Tamalean.Engine.Refutation.Interactive in
 example :
     ModuloTheory.HoldsNonRedundant registry
       (tamarinFormula All p x #i. KU(p) @ #i & p = ⟨"1", x⟩ ==> Ex #j. KU(x) @ #j) := by
-  refute_enter
+  run_tac refuteEnterCore none (simplify := false)
   guard_plan_exactly "kuImplicit"
   certify_leaf
 
