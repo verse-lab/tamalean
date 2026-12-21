@@ -86,4 +86,12 @@ def RunClosure.union {D₁ D₂ : TheoryDeduction Sig} (c₁ : RunClosure regist
       exact c₂.kuSpec (hD.trans (.union_right hdisj hs₁)) (hl.union_right hD hdisj on₁) hsg hna hF
         hacc hk h2 hlen hargs
 
+/-- **The closure on any run of two slices' union**, from theirs. -/
+def Slice.unionRun (S₁ S₂ : Slice registry heads)
+    (hdisj : ∀ g, S₁.tests.inT g = true → S₂.tests.inT g = false)
+    (c₁ : RunClosure registry S₁.tests heads) (c₂ : RunClosure registry S₂.tests heads) :
+    RunClosure registry (S₁.union S₂ hdisj).tests heads :=
+  c₁.union c₂ hdisj (fun g h => (S₁.single g h).1) (fun g h => (S₂.single g h).1) S₁.onLayer
+    S₂.onLayer
+
 end Tamalean.Metatheory
