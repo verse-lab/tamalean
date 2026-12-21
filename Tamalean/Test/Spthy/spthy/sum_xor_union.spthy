@@ -1,0 +1,20 @@
+/* `msum` and `tag`, a sum and a tag, as free functions, next to xor: `with_theories` supplies the
+   sum's theory, which the model unites with xor's as one table
+   (`Tamalean/Test/Redundancy/TheoryUnion.lean`).  A secret is published inside a sum and
+   blinded. */
+theory SumXorUnion
+begin
+
+builtins: xor
+
+functions: msum/2, tag/1
+
+rule Send:
+  [ Fr(~s), Fr(~b), Fr(~k) ]
+--[ Sent(~s) ]->
+  [ Out(msum(tag(~s), ~b)), Out(~s ⊕ ~k) ]
+
+lemma sent_executable: exists-trace
+  "Ex s #i. Sent(s) @ #i"
+
+end

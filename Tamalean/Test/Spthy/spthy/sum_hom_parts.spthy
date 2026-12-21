@@ -1,8 +1,8 @@
 /* `msum` and `tag`, a sum and a tag, next to `henc`, `hadd` and `hzero`, an encryption whose
    ciphertexts under one key add to the encryption of their plaintexts' sum in the abelian group
    `padd`, `pneg`, `pzero`, as free functions, which `with_theories` makes one table
-   (`Tamalean/Test/Redundancy/TheoryParts.lean`).  A secret is published inside a sum and
-   encrypted. */
+   (`Tamalean/Test/Redundancy/TheoryParts.lean`), or two theories' (`TheoryUnion.lean`).  A secret
+   is published inside a sum and encrypted. */
 theory SumHomParts
 begin
 

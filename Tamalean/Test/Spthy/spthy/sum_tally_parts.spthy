@@ -1,7 +1,7 @@
 /* The homomorphic tally of `Tamalean/Examples/HEncMonoid/henc_tally.spthy`, next to `msum` and
    `tag`, a sum and a tag: each voter also publishes its vote inside a sum.  The symbols are free
    functions, which `with_theories` makes one table: the union of the two tables
-   (`Tamalean/Test/Redundancy/TheoryParts.lean`). */
+   (`Tamalean/Test/Redundancy/TheoryParts.lean`), or of the two theories' (`TheoryUnion.lean`). */
 theory SumTallyParts
 begin
 

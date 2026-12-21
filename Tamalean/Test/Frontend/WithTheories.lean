@@ -1,7 +1,9 @@
 module
 
 public import Tamalean.Examples.UserTheory.Model
+public import Tamalean.Test.Theories.PerSymbolNonCancelling
 meta import Tamalean.Examples.UserTheory.Model
+meta import Tamalean.Test.Theories.PerSymbolNonCancelling
 
 /-!
 # A theory the model supplies: `with_theories`
@@ -17,8 +19,9 @@ implementation and normalizer by instance.  This file checks, with the associati
 * the built-in criteria, which the comb's models get, since it cancels at most to an argument
   (`Comb.nonCancelling`), also over ground equations;
 * a model that does not declare `comb` itself, and the theory named twice;
-* the errors: a constant that is no theory, a theory without an engine implementation, the theory
-  with an equational builtin.
+* the errors: a constant that is no theory, a theory without an engine implementation, two
+  theories or the theory with xor where its normalizer is no table, the theory with
+  Diffie–Hellman or multiset.
 -/
 
 @[expose] public section
@@ -111,11 +114,38 @@ rule A: [Fr(~x)] --> [Out(~x)]
 end
 
 /--
-error: tamarin_theory: builtin `xor` cannot be combined with the theory `Tamalean.Examples.UserTheory.Comb.theory`: at most one equational theory per model (combining their certificates is future work)
+error: tamarin_theory: the theories the model supplies unite as one table (`Tamalean.Metatheory.Theories.PerSymbolTheory.Union`), so each normalizer must be a table, a `Tamalean.Metatheory.Theories.PerSymbolTheory` instance, which `Tamalean.Examples.UserTheory.Comb.theory`'s is not
+-/
+#guard_msgs in
+tamarin_theory CombErrTwo
+  with_theories [Comb.theory, Tamalean.Test.Theories.PerSymbolNonCancelling.MSum.theory]
+rule A: [Fr(~x)] --> [Out(~x)]
+end
+
+/--
+error: tamarin_theory: the theory the model supplies and `builtins: xor` unite as one table (`Tamalean.Metatheory.Theories.PerSymbolTheory.Union`), so each normalizer must be a table, a `Tamalean.Metatheory.Theories.PerSymbolTheory` instance, which `Tamalean.Examples.UserTheory.Comb.theory`'s is not
 -/
 #guard_msgs in
 tamarin_theory CombErrBuiltin with_theories [Comb.theory]
 builtins: xor
+rule A: [Fr(~x)] --> [Out(~x)]
+end
+
+/--
+error: tamarin_theory: builtin `diffie-hellman` cannot be combined with the theory `Tamalean.Examples.UserTheory.Comb.theory`: the frontend unites theories as one table of primitives (`Tamalean.Metatheory.Theories.PerSymbolTheory.Union`), and `diffie-hellman`'s table normalizes `exp` by a function, which is none
+-/
+#guard_msgs in
+tamarin_theory CombErrDH with_theories [Comb.theory]
+builtins: diffie-hellman
+rule A: [Fr(~x)] --> [Out(~x)]
+end
+
+/--
+error: tamarin_theory: builtin `multiset` cannot be combined with the theory `Tamalean.Examples.UserTheory.Comb.theory`: multiset union is a union symbol, which a theory the model supplies may not have yet
+-/
+#guard_msgs in
+tamarin_theory CombErrMultiset with_theories [Comb.theory]
+builtins: multiset
 rule A: [Fr(~x)] --> [Out(~x)]
 end
 
