@@ -1,0 +1,19 @@
+/* `msum` and `tag`, a sum and a tag, next to `henc`, `hadd` and `hzero`, an encryption whose
+   ciphertexts under one key add to the encryption of their plaintexts' sum in the abelian group
+   `padd`, `pneg`, `pzero`, as free functions, which `with_theories` makes one table
+   (`Tamalean/Test/Redundancy/TheoryParts.lean`).  A secret is published inside a sum and
+   encrypted. */
+theory SumHomParts
+begin
+
+functions: msum/2, tag/1, henc/2, hadd/2, hzero/0, padd/2, pneg/1, pzero/0
+
+rule Send:
+  [ Fr(~s), Fr(~b), Fr(~k) ]
+--[ Sent(~s) ]->
+  [ Out(msum(tag(~s), ~b)), Out(henc(~s, ~k)) ]
+
+lemma sent_executable: exists-trace
+  "Ex s #i. Sent(s) @ #i"
+
+end

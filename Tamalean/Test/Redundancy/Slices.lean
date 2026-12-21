@@ -15,7 +15,8 @@ without criteria.  Here each theory gives its slice: the sum's
 slice (`Exempt.slice`), which supplies only its layer-atom law and admits every deconstruction at
 its symbols.  Their union (`Slice.union`) gives the model normal construction, normal deduction,
 pairing, the merges and the commutative criterion (`Slice.deductionCriteria`), with the checker's
-evidence.  The sum keeps its restriction next to the exempt tally.
+evidence.  The sum keeps its restriction next to the exempt tally.  The tally stands in for a
+theory without criteria: its own slice, extracting at `hdec`, is tested in `TheoryParts.lean`.
 -/
 
 @[expose] public section
