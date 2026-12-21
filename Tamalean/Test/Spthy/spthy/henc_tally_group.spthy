@@ -1,0 +1,28 @@
+/* Additively homomorphic encryption over groups (`Tamalean/Test/Theories/HEncGroup.lean`), as free
+   functions, which `with_theories` makes one table (`Tamalean/Test/Redundancy/TheoryParts.lean`).
+   A key's holder publishes the public key, votes are encrypted under it, and the tallier decrypts
+   what it receives. */
+theory HEncTallyGroup
+begin
+
+functions: henc/2, hdec/2, hpk/1, hadd/2, hneg/1, hzero/0, padd/2, pneg/1, pzero/0
+
+rule Key:
+  [ Fr(~sk) ]
+-->
+  [ !Sk(~sk), Out(hpk(~sk)) ]
+
+rule Vote:
+  [ Fr(~v), !Sk(sk) ]
+--[ Voted(~v) ]->
+  [ Out(henc(~v, hpk(sk))) ]
+
+rule Tally:
+  [ In(c), !Sk(sk) ]
+--[ Tallied(hdec(c, sk)) ]->
+  [ ]
+
+lemma tallied: exists-trace
+  "Ex m #i. Tallied(m) @ #i"
+
+end
