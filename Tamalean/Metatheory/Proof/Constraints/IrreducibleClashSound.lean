@@ -147,20 +147,20 @@ theorem rootNormal_sound (registry : GRuleRegistry Sig) [RegistryCarrier registr
     · cases h
 
 /-- **The test as it read the arguments before**: a case of the table that does not keep the
-application, whose argument patterns match the arguments as they stand, with every argument under
+application, nor is marked as one that may, whose argument patterns match the arguments as they stand, with every argument under
 a normal-form pattern among the irreducible applications `rirrs`, makes `rewritingVariant` hold:
 such an argument is normal at its root (`rootNormal`). -/
 theorem rewritingVariant_of_marked {T : GTheory Sig} {atoms : List TermMetaId}
     {rirrs : List Sig.GTermPattern} {f : Sig.FunSym} {args : List Sig.GTermPattern}
     {V : SymbolVariants Sig.toGTermSignature} (hV : variantsOf T f args.length = some V)
     {c : Variant Sig.toGTermSignature} (hc : c ∈ V.cases) (hk : c.keepsApplication f = false)
-    (hm : (matchTermPatList c.args args []).isSome = true)
+    (hmk : c.mayKeep = false) (hm : (matchTermPatList c.args args []).isSome = true)
     (hall : ∀ pa ∈ c.args.zip args, pa.1 ∈ c.normal → pa.2 ∈ rirrs) :
     rewritingVariant T atoms rirrs f args = true := by
   unfold rewritingVariant
   rw [hV]
   refine Bool.or_eq_true_iff.mpr (.inl (List.any_eq_true.mpr ⟨c, hc, ?_⟩))
-  simp only [hk, hm, Bool.not_false, Bool.true_and, List.all_eq_true, Bool.or_eq_true,
+  simp only [hk, hmk, hm, Bool.not_false, Bool.true_and, List.all_eq_true, Bool.or_eq_true,
     Bool.not_eq_true']
   intro pa hpa
   by_cases hn : pa.1 ∈ c.normal
@@ -252,8 +252,8 @@ theorem irreducibleClash_sound (registry : GRuleRegistry Sig) [RegistryCarrier r
     have key : ∀ as : List Sig.GTermPattern,
         as.map (fun a => registry.theory.normTerm (a.eval tv)) =
           args.map (fun a => registry.theory.normTerm (a.eval tv)) →
-        (V.cases.any fun c => !c.keepsApplication f && (matchTermPatList c.args as []).isSome
-          && (c.args.zip as).all fun pa => !c.normal.contains pa.1 ||
+        (V.cases.any fun c => !c.keepsApplication f && !c.mayKeep
+          && (matchTermPatList c.args as []).isSome && (c.args.zip as).all fun pa => !c.normal.contains pa.1 ||
             rootNormal registry.theory (closeUnderDefs (ctxDefs registry.theory ctx)
               ((ctxDefs registry.theory ctx).length + 1) (atomMetas ctx))
               ((irreducibleApps ctx).map (resolveN (ctxDefs registry.theory ctx)
@@ -261,14 +261,14 @@ theorem irreducibleClash_sound (registry : GRuleRegistry Sig) [RegistryCarrier r
       intro as has hcase'
       obtain ⟨c, hc, hcase⟩ := List.any_eq_true.mp hcase'
       simp only [Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at hcase
-      obtain ⟨⟨hk, hmatch⟩, hall⟩ := hcase
+      obtain ⟨⟨⟨hk, hmk⟩, hmatch⟩, hall⟩ := hcase
       obtain ⟨θ, hθ⟩ := Option.isSome_iff_exists.mp hmatch
       have hargs : c.args.map (·.subst θ.toSubst) = as :=
         GTermPattern.matchTermPatList_subst hθ θ (Bindings.Sub.refl _)
       let σ : Sig.TermValuation := fun m => (θ.toSubst m).eval tv
       have hσ : ∀ q : Sig.GTermPattern, (q.subst θ.toSubst).eval tv = q.eval σ :=
         fun q => GTermPattern.eval_subst _ _ _
-      have hlaw := (registry.theory.variants_sound V hVmem).2 c hc (hsym ▸ hk) σ (by
+      have hlaw := (registry.theory.variants_sound V hVmem).2 c hc (hsym ▸ hk) hmk σ (by
         intro q hq hn
         have hmem : (q, q.subst θ.toSubst) ∈ c.args.zip as := by
           rw [← hargs]

@@ -7756,6 +7756,7 @@ reads it at a sorted metavariable a normal-form condition mentions. -/
 theorem sort_residual_of_unmet {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {ctx₀ : Ctx Sig} (hK : registry.theory.NamesKept) (he : D.eagerSubstitution = true)
+    (hk : ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases, c.mayKeep = false)
     (hsearch : SearchFacts registry) (hL : registry.theory.ConstructionLaws)
     {l : OpenLeaf Sig} (ho : OpenReachable registry D ctx₀ l)
     (hn : Ctx.Normal registry.theory l.ctx)
@@ -7858,7 +7859,7 @@ theorem sort_residual_of_unmet {registry : GRuleRegistry Sig} [RegistryCarrier r
       subst hhf
       by_cases hs : (splitVariantsOf registry.theory h as.length).isSome = true
       · exact (acceptedMoves_ne_nil_of_sortVariants hc0 hp (by rw [← hdefs]; exact hq) hs
-          hunm hm).elim
+          hunm hk hm).elim
       by_cases hg : registry.theory.groups.any (·.headed (condPattern c)) = true
       · exact (acceptedMoves_ne_nil_of_nameTerm hb hc0 hg hm).elim
       refine .otherHead c h as hq has hcon hwf.1 (argwise_of_headKept hu) (by simpa using hs) ?_
@@ -7905,7 +7906,7 @@ theorem sort_residual_of_unmet {registry : GRuleRegistry Sig} [RegistryCarrier r
       by_cases hs : (splitVariantsOf registry.theory h as.length).isSome = true
       · by_cases heq : ∃ d ∈ l.ctx, isEquationOf (.func h bs) (.metaVar x) d = true
         · exact (acceptedMoves_ne_nil_of_sortedDef hx hd' (by rw [← hdefs]; exact hqx) hs
-            hunm heq hm).elim
+            hunm heq hk hm).elim
         · exact (acceptedMoves_ne_nil_of_unequated hn hd' (.inl (by rw [hlen]; exact hs)) heq
             hm).elim
       by_cases hg : registry.theory.groups.any (·.headed (.func h bs)) = true
@@ -7965,8 +7966,8 @@ theorem sort_residual {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (fun hE => sidesRecorded_of_eager S.criteria.eagerSubstitution hK F.construction.laws
       ho.invariant.sidesRecorded ho.invariant.takersCover
       (ho.normal ht hsearch S.toAnyCriteriaScope) ho.invariant.shape hE hm) hff
-  exact sort_residual_of_unmet hK S.criteria.eagerSubstitution hsearch F.construction.laws ho
-    (ho.normal ht hsearch S.toAnyCriteriaScope) hc' hmet
+  exact sort_residual_of_unmet hK S.criteria.eagerSubstitution ht.argsNormal.noKeep hsearch
+    F.construction.laws ho (ho.normal ht hsearch S.toAnyCriteriaScope) hc' hmet
 
 /-- **The sides of the equations of a leaf in normal form are open normal forms**
 (`EqSidesNormal`): an equation in normal form has both sides in normal form as the check reads a
@@ -8034,6 +8035,7 @@ theorem ResolvedCase.of_headsKept {registry : GRuleRegistry Sig} [RegistryCarrie
   rw [hsym] at hM
   have hcase := ht.argsNormal V hVmem c hc
   simp only [caseArgsB, List.all_eq_true, Bool.and_eq_true] at hcase
+  obtain ⟨-, hcase⟩ := hcase
   -- the case's argument patterns are normal forms at its values
   have hexact : ∀ q ∈ c.args, registry.theory.normTerm (q.eval σ) = q.eval σ := by
     intro q hq
@@ -8123,6 +8125,7 @@ so does that of a side an irreducible pattern denotes only modulo the theory
 theorem sortedResidual_or_substituted {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {ctx₀ : Ctx Sig} (hK : registry.theory.NamesKept) (he : D.eagerSubstitution = true)
+    (hk : ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases, c.mayKeep = false)
     (hsearch : SearchFacts registry) (hL : registry.theory.ConstructionLaws)
     {l : OpenLeaf Sig} (ho : OpenReachable registry D ctx₀ l)
     (hn : Ctx.Normal registry.theory l.ctx)
@@ -8148,7 +8151,7 @@ theorem sortedResidual_or_substituted {registry : GRuleRegistry Sig} [RegistryCa
     obtain ⟨c, hc, hcx⟩ := exists_sortCond_of_atomMetas hxs
     have hmet := sortMet_eq_false_of_appliesSymbol (registry := registry) (ctx := l.ctx) hcx
       (by rw [hdefs]; exact happ) cert
-    rcases sort_residual_of_unmet hK he hsearch hL ho hn (Ctx.mem_expand_of_mem hc rfl) hmet with
+    rcases sort_residual_of_unmet hK he hk hsearch hL ho hn (Ctx.mem_expand_of_mem hc rfl) hmet with
       h | h
     · exact (h hm).elim
     · exact .inl (.sorted f ps x c hp hx hc hcx happ h)
@@ -8236,14 +8239,15 @@ theorem substitutedResidual_of_reducible {registry : GRuleRegistry Sig} [Registr
     exact fun a ha => evalNormal_sound _ hnv a (hen a ha)
   -- a sorted metavariable defined by an application: its sort condition is a residual case;
   -- otherwise no substitution is pending
-  rcases sortedResidual_or_substituted hK he hsearch hL ho hn hm cert hp with h | ⟨hns, hsubst⟩
+  rcases sortedResidual_or_substituted hK he ht.argsNormal.noKeep hsearch hL ho hn hm cert hp with
+    h | ⟨hns, hsubst⟩
   · exact h
   -- a metavariable of the condition whose definition the search evaluates: a move
   by_cases hev : ∃ m ∈ (GTermPattern.func f ps).metas, Evaluable registry l.ctx m
   · exfalso
     obtain ⟨m, hmp, h, as, g, bs, hd, heq, hres, hsplit, hun⟩ := hev
     refine acceptedMoves_ne_nil_of_unevaluated hp hmp hd (by rw [← hdefs]; exact hres)
-      hsplit (fun hmem => hun ?_) heq hm
+      hsplit (fun hmem => hun ?_) heq ht.argsNormal.noKeep hm
     obtain ⟨q, hq, hqe⟩ := List.mem_map.mp hmem
     obtain ⟨c, hc, hcq⟩ := List.mem_filterMap.mp hq
     cases c with
@@ -8310,6 +8314,7 @@ theorem substitutedResidual_of_reducible {registry : GRuleRegistry Sig} [Registr
     cases hV'
     have hcase := ht.argsNormal V hVmem c hc
     simp only [caseArgsB, List.all_eq_true, Bool.and_eq_true] at hcase
+    obtain ⟨hmk, hcase⟩ := hcase
     -- the case's argument patterns are normal forms at its values
     have hexact : ∀ q ∈ c.args, registry.theory.normTerm (q.eval σ) = q.eval σ := by
       intro q hq
@@ -8396,7 +8401,7 @@ theorem substitutedResidual_of_reducible {registry : GRuleRegistry Sig} [Registr
         ((irreducibleApps (readCtx l.ctx)).map (resolvedIn registry l.ctx)) f
           (ps.map (resolvedIn registry l.ctx)) = true :=
       rewritingVariant_of_marked (by rw [List.length_map, hV]) hc (by simpa using hkeep)
-        (by simp [hσ']) fun pa hpa hn => hmarked pa hpa hn
+        (by simpa using hmk) (by simp [hσ']) fun pa hpa hn => hmarked pa hpa hn
     have := leafCloses_of_rewritingVariant hp hrw
     rw [hopen] at this
     cases this
@@ -8437,6 +8442,7 @@ theorem substitutedResidual_of_reducible {registry : GRuleRegistry Sig} [Registr
   rw [hsym] at hM
   have hcase := ht.argsNormal V hVmem c hc
   simp only [caseArgsB, List.all_eq_true, Bool.and_eq_true] at hcase
+  obtain ⟨-, hcase⟩ := hcase
   -- the case's argument patterns are normal forms at its values
   have hexact : ∀ q ∈ c.args, registry.theory.normTerm (q.eval σ) = q.eval σ := by
     intro q hq
@@ -8565,7 +8571,8 @@ theorem CoveredModulo.substitutedResidual {registry : GRuleRegistry Sig} [Regist
   · exact substitutedResidual_of_reducible ht hsearch hK hT he hL ho hn hm hopen cert
       hc.irreducible hV hred
   -- a sorted metavariable defined by an application: a residual case of the sort conditions
-  rcases sortedResidual_or_substituted hK he hsearch hL ho hn hm cert hc.irreducible with
+  rcases sortedResidual_or_substituted hK he ht.argsNormal.noKeep hsearch hL ho hn hm cert
+      hc.irreducible with
     h | ⟨-, hsubst⟩
   · exact h
   -- otherwise the pattern after the definitions is an open normal form
@@ -8686,7 +8693,8 @@ theorem equation_residual {registry : GRuleRegistry Sig} [RegistryCarrier regist
     obtain ⟨p, q, hpq, hne', hnr⟩ := hres
     rcases resolved_or_sortedUnmet he hm hpq hne' with h | ⟨x, c, hx, hc, hcx, happ, hmet⟩
     · exact absurd h hnr
-    · rcases sort_residual_of_unmet hK he hsearch F.construction.laws ho hn hc (hmet cert) with
+    · rcases sort_residual_of_unmet hK he ht.argsNormal.noKeep hsearch F.construction.laws ho hn hc
+          (hmet cert) with
         h | h
       · exact absurd h hmv
       · exact .sorted p q x c hpq hne' hx hc hcx happ h
@@ -8737,7 +8745,7 @@ theorem equation_residual {registry : GRuleRegistry Sig} [RegistryCarrier regist
         exact (hnb (BaseEquation.occurs m _ hin heq hmr hRr hne' hc ⟨f, as, rfl, hBf⟩ hg₁
           hg₂)).elim
       · exact absurd (leafCloses_of_occursPairIn hin hmr hRr hc) (by rw [hopen]; simp))
-    EquationResidual.ground hcovered _ a b hab hne le_rfl
+    EquationResidual.ground hcovered ht.argsNormal.noKeep _ a b hab hne le_rfl
 
 /-- **Where the data's graph sources are the entries of a table of the scope and of a table of
 premise goals of the scope, a residual case of a normal-form condition is one eager substitution

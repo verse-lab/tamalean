@@ -208,7 +208,7 @@ example : acceptedMoves registry {} pairExpLeaf {} ≠ [] := by
   obtain ⟨m, hm⟩ := Option.isSome_iff_exists.mp hacc
   refine acceptedMoves_ne_nil_of_variantEquation (occursSplit_mem_variantEquationMoves (x := ⟨0⟩)
     (R := pairExp) (g := .exp) (as := [.metaVar ⟨0⟩, .metaVar ⟨3⟩]) ?_ ?_ ?_ ?_ ?_ rfl ?_ ?_
-    (fun _ h => by cases h) ?_) hm
+    (fun _ h => by cases h) ?_ (fun a => AttackerMoves.splitBounded_of_noKeep ?_ a _)) hm
   all_goals decide +kernel
 
 /-- The context `?0 = <?1, inv(?0)>`. -/

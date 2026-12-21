@@ -305,7 +305,7 @@ def rootNormal (T : GTheory Sig) (atoms : List TermMetaId) (rirrs : List Sig.GTe
 
 /-- **The arguments are those of a variant that rewrites the application**: the argument
 patterns of a variant of `f` that does not keep the application (`Variant.keepsApplication`)
-match `args`, as they stand or normalized by the carrier (`normPat`), and where such a pattern is
+and is not marked as one that may (`Variant.mayKeep`) match `args`, as they stand or normalized by the carrier (`normPat`), and where such a pattern is
 a normal-form pattern of the variant, the argument is normal at its root in every instance
 (`rootNormal`).  By the table's rewriting law (`SymbolVariants.Rewrites`), no instance of the
 application is a normal form.  Tamarin drops a case of a split whose substitution makes a node's
@@ -318,7 +318,7 @@ def rewritingVariant (T : GTheory Sig) (atoms : List TermMetaId) (rirrs : List S
   | none => false
   | some V =>
       let rewrites := fun (as : List Sig.GTermPattern) => V.cases.any fun c =>
-        !c.keepsApplication f && (matchTermPatList c.args as []).isSome
+        !c.keepsApplication f && !c.mayKeep && (matchTermPatList c.args as []).isSome
           && (c.args.zip as).all fun pa => !c.normal.contains pa.1 || rootNormal T atoms rirrs pa.2
       rewrites args || rewrites (args.map (Search.normPat T))
 

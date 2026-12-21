@@ -1758,13 +1758,14 @@ def argNormalB (T : GTheory Sig) (p : Sig.GTermPattern) : Bool :=
     decide (T.normTerm (p.eval fun _ => .const "") = p.eval fun _ => .const ""))
 
 /-- **The argument patterns of a case, as the closer of irreducible applications reads them**
-(`rewritingVariant`): no fresh name in any, and each one of the case's normal-form patterns at a
+(`rewritingVariant`): the case is not marked as one that may keep the application
+(`Variant.mayKeep`), no fresh name in any, and each one of the case's normal-form patterns at a
 symbol where the carrier is not argument-wise and that has a table the search splits on
 (`splitVariantsOf`), or one whose instances are normal forms at normal values (`argNormalB`).  Diffie–Hellman's cases of `exp`: `exp(?0, ?1)`, a normal-form pattern;
 `?0`, `one`, `DH-neutral`.  A ground equation's cases: its argument patterns, of constructors,
 and metavariables. -/
 def caseArgsB (T : GTheory Sig) (c : Variant Sig.toGTermSignature) : Bool :=
-  c.args.all fun p => p.freshFree &&
+  !c.mayKeep && c.args.all fun p => p.freshFree &&
     if c.normal.contains p then
       (match p with
         | .func g qs => !T.argwise g && (splitVariantsOf T g qs.length).isSome
@@ -1778,6 +1779,15 @@ ground right-hand side (`TablesArgsNormal.withDestructors`); the kernel decides 
 (`TablesArgsNormal.of_decide`). -/
 def TablesArgsNormal (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop :=
   ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases, caseArgsB registry.theory c = true
+
+/-- **No case of the carrier's tables may keep the application** (`Variant.mayKeep`) where their
+argument patterns are as the closer reads them. -/
+theorem TablesArgsNormal.noKeep {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (h : TablesArgsNormal registry) :
+    ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases, c.mayKeep = false := fun V hV c hc => by
+  have hc := h V hV c hc
+  unfold caseArgsB at hc
+  simpa using ((Bool.and_eq_true _ _).mp hc).1
 
 /-- **The check of the argument patterns of the carrier's tables** (`TablesArgsNormal`), as one
 test. -/

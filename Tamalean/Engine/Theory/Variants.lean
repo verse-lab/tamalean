@@ -86,6 +86,9 @@ structure Variant (TSig : GTermSignature) where
   normal : List (GTermPattern TSig) := []
   /-- the pattern of the result -/
   result : GTermPattern TSig
+  /-- the case may leave the application as it is: the rewriting law and the closer of
+  irreducible applications do not read it -/
+  mayKeep : Bool := false
 
 namespace Variant
 
@@ -160,12 +163,13 @@ def CoverIn (nrm : GTerm TSig → GTerm TSig) (inTheory : TSig.FunSym → Bool)
     ∃ c ∈ V.cases, ∃ σ, (∀ m ∈ c.metas, P (σ m)) ∧ c.Matches nrm V.sym args σ
 
 /-- **The rewriting law of a table**, for the normalizer `nrm`: a case that does not keep the
-application (`Variant.keepsApplication`) rewrites it.  At any values under which each of its
+application (`Variant.keepsApplication`) and is not marked as one that may (`Variant.mayKeep`)
+rewrites it.  At any values under which each of its
 argument patterns that a normal-form condition is on is normal at its root
 (`Variant.RootNormal`), the symbol applied to the normal forms of its argument patterns is no
 normal form. -/
 def Rewrites (nrm : GTerm TSig → GTerm TSig) (V : SymbolVariants TSig) : Prop :=
-  ∀ c ∈ V.cases, c.keepsApplication V.sym = false → ∀ σ : TermValuation TSig,
+  ∀ c ∈ V.cases, c.keepsApplication V.sym = false → c.mayKeep = false → ∀ σ : TermValuation TSig,
     (∀ p ∈ c.args, p ∈ c.normal → Variant.RootNormal nrm σ p) →
       nrm (.func V.sym (c.args.map fun p => nrm (p.eval σ))) ≠
         .func V.sym (c.args.map fun p => nrm (p.eval σ))

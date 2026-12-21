@@ -351,6 +351,29 @@ theorem dck_of_kuSplit? {registry : GRuleRegistry Sig} [RegistryCarrier registry
   simp only [Bool.or_eq_true, not_or, Bool.not_eq_true'] at hc
   simpa using hc.2
 
+/-- **The bound on a split is no bound at a table with no case that may keep the application**
+(`splitBounded`, `Variant.mayKeep`). -/
+theorem splitBounded_of_table {T : GTheory Sig} {f : Sig.FunSym} {as : List Sig.GTermPattern}
+    {V : SymbolVariants Sig.toGTermSignature} (hV : variantsOf T f as.length = some V)
+    (hk : ∀ c ∈ V.cases, c.mayKeep = false) (atoms : List TermMetaId) :
+    splitBounded T atoms (.func f as) = true := by
+  have hany : V.cases.any (·.mayKeep) = false := List.any_eq_false.mpr fun c hc => by
+    simp [hk c hc]
+  simp [splitBounded, hV, hany]
+
+/-- **Over a carrier whose tables have no case that may keep the application, every split is
+within the bound** (`splitBounded`). -/
+theorem splitBounded_of_noKeep {T : GTheory Sig}
+    (hk : ∀ V ∈ T.variants, ∀ c ∈ V.cases, c.mayKeep = false) (atoms : List TermMetaId)
+    (t : Sig.GTermPattern) : splitBounded T atoms t = true := by
+  match t with
+  | .func f as =>
+      cases hV : variantsOf T f as.length with
+      | none => simp [splitBounded, hV]
+      | some V =>
+          exact splitBounded_of_table hV (hk V (List.mem_of_find?_eq_some hV)) atoms
+  | .metaVar _ | .fresh _ | .const _ => rfl
+
 /-- **No `KU` is split before its chase over a carrier without a table of variants**
 (`kuSplit?`): the split reads the table. -/
 theorem kuSplit?_eq_none {registry : GRuleRegistry Sig} [RegistryCarrier registry]

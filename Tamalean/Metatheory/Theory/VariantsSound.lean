@@ -165,10 +165,10 @@ theorem Rewrites.layer {n₁ n₂ : GTerm TSig → GTerm TSig} {isOpaque : TSig.
       n₂ (p.eval σ) = n₁ (p.eval fun m => n₂ (σ m))) :
     V.Rewrites n₂ := by
   obtain ⟨-, hpats⟩ := patInTheory_of_inTheory hth
-  intro c hc hk σ hroot
+  intro c hc hk hmk σ hroot
   have hargs : ∀ p ∈ c.args, n₂ (p.eval σ) = n₁ (p.eval fun m => n₂ (σ m)) := fun p hp =>
     hpat p (hpats c hc p (Variant.mem_patterns_of_args hp)) σ
-  have hbase := h c hc hk (fun m => n₂ (σ m)) fun p hp hn => by
+  have hbase := h c hc hk hmk (fun m => n₂ (σ m)) fun p hp hn => by
     have hr := hroot p hp hn
     cases p with
     | func g ps =>

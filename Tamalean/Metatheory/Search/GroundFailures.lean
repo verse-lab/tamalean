@@ -205,12 +205,13 @@ theorem groundEquation_of_failure {registry : GRuleRegistry Sig} [RegistryCarrie
       R ≠ .metaVar m → occursPair registry.theory.argwise (.metaVar m) R = false →
       (∃ f as, R = .func f as ∧ B f = true) → Res)
     (hground : GroundResidual registry l.ctx l.memo → Res)
-    (hcovered : ∀ s f is, CoveredModulo registry l.ctx s f is → Res) : Res := by
+    (hcovered : ∀ s f is, CoveredModulo registry l.ctx s f is → Res)
+    (hk : ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases, c.mayKeep = false) : Res := by
   obtain ⟨hab, hne⟩ := equation_of_firstFailure hff
   exact groundEquation_of_noMove hG hm hopen hsh hnorm hb
     (fun _ _ hp hne' => resolved_of_eager he (sortsClosed_of_ground hG hsh hbaseSort) hopen hm hp
       hne')
-    hbase hbaseOccurs hground hcovered _ a b hab hne le_rfl
+    hbase hbaseOccurs hground hcovered hk _ a b hab hne le_rfl
 
 /-- **Over a base without heads of its own, an equation failure at a leaf without a move is a
 residual case** (`groundEquation_of_failure`, whose hooks at the base's heads are vacuous), or a
@@ -225,11 +226,12 @@ theorem groundEquation_of_failure_free {registry : GRuleRegistry Sig} [RegistryC
     (hnorm : EqSidesNormal registry l.ctx) (hopen : leafCloses registry l.ctx = false)
     (hm : acceptedMoves registry D l.ctx l.memo l.next = []) {cert : Certificate Sig}
     {a b : Sig.GTermPattern}
-    (hff : firstFailure registry D lemmas l.ctx cert l.next = some (.equations (.equation a b))) :
+    (hff : firstFailure registry D lemmas l.ctx cert l.next = some (.equations (.equation a b)))
+    (hk : ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases, c.mayKeep = false) :
     GroundResidual registry l.ctx l.memo ∨ ∃ s f is, CoveredModulo registry l.ctx s f is :=
   groundEquation_of_failure hG he hb hsh hnorm hopen hm hff
     (fun _ _ _ h => absurd h not_sortAtBase_nil)
     (fun _ _ _ _ _ _ _ _ _ _ ⟨_, _, _, h⟩ _ => nomatch h)
-    (fun _ _ _ _ _ _ _ _ ⟨_, _, _, h⟩ => nomatch h) .inl fun s f is h => .inr ⟨s, f, is, h⟩
+    (fun _ _ _ _ _ _ _ _ ⟨_, _, _, h⟩ => nomatch h) .inl (fun s f is h => .inr ⟨s, f, is, h⟩) hk
 
 end Tamalean.Metatheory.Refutation.Search

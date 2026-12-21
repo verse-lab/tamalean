@@ -552,7 +552,7 @@ theorem expVariants_rewrites : (expVariants S).Rewrites (norm (top S)) := by
       · intro h
         simp only [GTerm.func.injEq, List.cons.injEq, true_and] at h
         exact ne_func_left _ _ _ h.1
-  intro c hc hk σ hroot
+  intro c hc hk _ σ hroot
   simp only [expVariants, List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with rfl | rfl | rfl | rfl | rfl
   · -- the exponent is `one`: the base
