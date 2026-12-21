@@ -13,10 +13,8 @@ one-disjunct honest-fresh `KU` source cannot exist over this theory.  What holds
 what fresh origin (`FreshOrigin.lean`) needs, is `NormFreshSubterm`: a fresh atom occurring in
 the normal form of a DH application occurred in a normalized argument.
 
-There is no new per-theory argument.  The Lankford normal form is a comb over the arguments'
-atoms — that is `rtheory_alien_subterm` in `Composable.lean`, proved once for every atom or
-foreign-headed subterm — and the generic `RTheory.Composable.normFreshSubterm` reads the law
-off it.
+There is no new per-theory argument.  The theory is composable (`rtheory_composable`, from its
+table), and the generic `RTheory.Composable.normFreshSubterm` reads the law off it.
 -/
 
 public section

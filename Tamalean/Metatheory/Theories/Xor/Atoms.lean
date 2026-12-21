@@ -9,9 +9,8 @@ public import Mathlib.Data.Finset.Basic
 /-!
 # xor-layer atoms: normalization cancels them, never invents one
 
-The xor analogue of `Tamalean/Metatheory/Theories/DHGroup/Atoms.lean`, over the generic layer-atom
-machinery of `Tamalean.Engine.Theory.LayerAtoms` (`layerAtoms`, `LayerAtomsClosed`,
-`destrTop_layerAtomsClosed`, all generic in the layer).  Generic over the xor symbols `xr zr`
+Over the generic layer-atom machinery of `Tamalean.Engine.Theory.LayerAtoms` (`layerAtoms`,
+`LayerAtomsClosed`, `destrTop_layerAtomsClosed`, all generic in the layer).  Generic over the xor symbols `xr zr`
 and any destructor set `D` disjoint from xor: nothing here mentions a protocol.
 
 The **xor layer** is `{xr, zr}`, exactly the heads at which `rtheory` is not argument-wise.
