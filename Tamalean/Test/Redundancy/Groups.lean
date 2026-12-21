@@ -16,11 +16,12 @@ without criteria:
   checks the kernel decides, the group's slice (`Group.slice`);
 * **over a sum next to it** (`SumGroup`): the sum's slice and the group's unite (`Slice.union`).
 
-Each gets normal construction, normal deduction with each theory's tests, pairing, the merges and
-the commutative criterion (`Slice.deductionCriteria`), with the checker's evidence.  The kernel
-checks the group's tests on steps: a deconstruction at the product's second argument is ruled out,
-one that cancels part of a received product and keeps part of it is admitted, and so is the
-inverse of a received product.
+Each gets the built-in criteria from its slices (`Slice.criteria`), with each theory's order
+closure and the checker's evidence.  Both carriers have the construction laws, since every entry
+of the tables keeps every closed property (`PerSymbol.keepsB`).  The kernel checks the group's
+tests on steps: a deconstruction at the product's second argument is ruled out, one that cancels
+part of a received product and keeps part of it is admitted, and so is the inverse of a received
+product.
 -/
 
 @[expose] public section
@@ -72,16 +73,36 @@ theorem facts : Slice.Facts registry slice.tests.inT where
   readers := by decide +kernel
   commutative := ⟨by decide +kernel⟩
 
+theorem consT : ∀ g, (GrpT.perSymbol theorySymbols).isOpaque g = false →
+    protocolSig.isDestructor g = false := by
+  intro g hg
+  have := List.all_eq_true.mp (show protocolSig.funSymbols.all
+      (fun f => (GrpT.perSymbol theorySymbols).isOpaque f || !protocolSig.isDestructor f) = true
+    by decide +kernel) g (GTermSignature.funSymbols_complete _ g)
+  simpa [hg] using this
+
+/-- The carrier's construction laws: every entry keeps every closed property. -/
+theorem constructionLaws : registry.theory.ConstructionLaws :=
+  constructionLaws_withDestructors_of_keeps (GrpT.laws theorySymbols) destructors _ _
+    (keeps_of_check (GrpT.laws theorySymbols) (by decide +kernel)) consT (by decide)
+
+/-- The built-in criteria, from the group's slice. -/
+def criteria : RedundancyCriteria registry :=
+  slice.criteria facts (groupFacts.localOrderClosure [pairingHead]) (by decide +kernel)
+    (.ofCheck (by decide +kernel) constructionLaws)
+
 instance : HasRedundancyCriteria registry where
-  criteria := slice.deductionCriteria facts
+  criteria := criteria
 
 instance : Refutation.Checker.ReductionEvidence
     (HasRedundancyCriteria.criteria (registry := registry)) :=
-  slice.deductionEvidence facts (.ofSplit registry_split)
+  slice.evidence facts (groupFacts.localOrderClosure [pairingHead]) (by decide +kernel)
+    (.ofCheck (by decide +kernel) constructionLaws) (.ofSplit registry_split)
 
 instance : Refutation.Checker.ReductionEvidenceSound
     (HasRedundancyCriteria.criteria (registry := registry)) :=
-  slice.deductionEvidence_sound facts (.ofSplit registry_split)
+  slice.evidence_sound facts (groupFacts.localOrderClosure [pairingHead]) (by decide +kernel)
+    (.ofCheck (by decide +kernel) constructionLaws) (.ofSplit registry_split)
 
 /-- `d_gm_1`, `d_gm_0` at `~a · ~b` with the key `~b⁻¹`, and `d_gi_0` at `~a · ~b`. -/
 def dgm₁ : GStep protocolSig :=
@@ -147,8 +168,11 @@ def groupSlice : Slice registry [pairingHead] := Group.slice groupFacts [pairing
 theorem disjoint : ∀ g, sumSlice.tests.inT g = true → groupSlice.tests.inT g = false := by
   intro g; cases g <;> decide
 
-/-- **The two slices together.** -/
+/-- **The two slices together**, each with its order closure. -/
 def slices : Slice registry [pairingHead] := sumSlice.union groupSlice disjoint
+
+/-- Both theories have an order closure, so the union has one. -/
+example : slices.order.isSome := rfl
 
 theorem facts : Slice.Facts registry slices.tests.inT where
   split := ⟨_, _, _, registry_split⟩
@@ -158,16 +182,39 @@ theorem facts : Slice.Facts registry slices.tests.inT where
   readers := by decide +kernel
   commutative := ⟨by decide +kernel⟩
 
+theorem consT : ∀ g, (perSymbol theorySymbols).isOpaque g = false →
+    protocolSig.isDestructor g = false := by
+  intro g hg
+  have := List.all_eq_true.mp (show protocolSig.funSymbols.all
+      (fun f => (perSymbol theorySymbols).isOpaque f || !protocolSig.isDestructor f) = true
+    by decide +kernel) g (GTermSignature.funSymbols_complete _ g)
+  simpa [hg] using this
+
+/-- The carrier's construction laws: every entry keeps every closed property. -/
+theorem constructionLaws : registry.theory.ConstructionLaws :=
+  constructionLaws_withDestructors_of_keeps (laws theorySymbols) destructors _ _
+    (keeps_of_check (laws theorySymbols) (by decide +kernel)) consT (by decide)
+
+/-- The union's order closure. -/
+def order : LocalOrderClosure registry slices.tests [pairingHead] :=
+  (NonCancelling.localOrderClosure registry.theory (sumR theorySymbols).theorySymbol
+      [pairingHead]).union (groupFacts.localOrderClosure [pairingHead]) disjoint
+    (fun g h => (sumSlice.single g h).1) (fun g h => (groupSlice.single g h).1) sumSlice.onLayer
+    groupSlice.onLayer
+
 instance : HasRedundancyCriteria registry where
-  criteria := slices.deductionCriteria facts
+  criteria := slices.criteria facts order (by decide +kernel)
+    (.ofCheck (by decide +kernel) constructionLaws)
 
 instance : Refutation.Checker.ReductionEvidence
     (HasRedundancyCriteria.criteria (registry := registry)) :=
-  slices.deductionEvidence facts (.ofSplit registry_split)
+  slices.evidence facts order (by decide +kernel) (.ofCheck (by decide +kernel) constructionLaws)
+    (.ofSplit registry_split)
 
 instance : Refutation.Checker.ReductionEvidenceSound
     (HasRedundancyCriteria.criteria (registry := registry)) :=
-  slices.deductionEvidence_sound facts (.ofSplit registry_split)
+  slices.evidence_sound facts order (by decide +kernel)
+    (.ofCheck (by decide +kernel) constructionLaws) (.ofSplit registry_split)
 
 /-- `d_msum_0` and `d_gm_1` at a fresh name. -/
 def dmsum : GStep protocolSig :=

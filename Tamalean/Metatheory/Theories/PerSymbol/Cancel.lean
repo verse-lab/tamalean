@@ -63,22 +63,49 @@ def cancelOkB (f : TSig.FunSym) : SymbolNorm TSig → Bool
   | .ac u (some .cancel) => decide (TSig.funArity f = 2) && decide (TSig.funArity u = 0)
   | _ => false
 
+/-- A group without a merge, binary with a unary inverse and a constant unit in the table, and
+its inverse, unary and named by its group. -/
+def groupOkB (P : PerSymbol TSig) (f : TSig.FunSym) : SymbolNorm TSig → Bool
+  | .group i u none => decide (TSig.funArity f = 2) && decide (TSig.funArity i = 1) &&
+      decide (TSig.funArity u = 0) && !P.isOpaque i && !P.isOpaque u
+  | .inverse m u => decide (TSig.funArity f = 1) && decide (TSig.funArity m = 2) &&
+      decide (TSig.funArity u = 0) && !P.isOpaque u &&
+      match P.lookup m with
+      | some (.group f' u' none) => decide (f' = f) && decide (u' = u)
+      | _ => false
+  | _ => false
+
 /-- **The entries that keep every closed property**, decided per entry: those that cancel at most
-to an argument (`entryOkB`), and a cancelling entry, whose merge combines nothing. -/
+to an argument (`entryOkB`), a cancelling entry, whose merge combines nothing, and a group without
+a merge and its inverse, whose normal forms are built from atoms of the arguments. -/
 def keepsB (P : PerSymbol TSig) : Bool :=
-  P.entries.all fun e => entryOkB P e.1 e.2 || cancelOkB e.1 e.2
+  P.entries.all fun e => entryOkB P e.1 e.2 || cancelOkB e.1 e.2 || groupOkB P e.1 e.2
 
 theorem keeps_of_check {E rules : Equations TSig} (h : Laws P E rules) (hc : keepsB P = true) :
     ∀ f k, P.lookup f = some k → SymbolKeeps P f k := by
   intro f k hk
   have e := List.all_eq_true.mp hc (f, k) (mem_of_lookup hk)
   rcases Bool.or_eq_true_iff.mp e with e | e
-  · exact symbolKeeps_of_entryOkB h e
+  · rcases Bool.or_eq_true_iff.mp e with e | e
+    · exact symbolKeeps_of_entryOkB h e
+    · match k, e with
+      | .ac u (some .cancel), e =>
+          simp only [cancelOkB, Bool.and_eq_true, decide_eq_true_eq] at e
+          exact ⟨e.1, e.2, fun _ _ _ _ _ _ _ _ hc => by
+            simp [acMerge, MergeForm.toMerge, Merge.cancel] at hc⟩
   · match k, e with
-    | .ac u (some .cancel), e =>
-        simp only [cancelOkB, Bool.and_eq_true, decide_eq_true_eq] at e
-        exact ⟨e.1, e.2, fun _ _ _ _ _ _ _ _ hc => by
-          simp [acMerge, MergeForm.toMerge, Merge.cancel] at hc⟩
+    | .group i u none, e =>
+        simp only [groupOkB, Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at e
+        exact ⟨e.1.1.1.1, e.1.1.1.2, e.1.1.2, e.1.2, e.2⟩
+    | .inverse m u, e =>
+        simp only [groupOkB, Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at e
+        obtain ⟨⟨⟨⟨hf, hm⟩, hu⟩, huo⟩, hl⟩ := e
+        refine ⟨hf, hm, hu, ?_, huo⟩
+        split at hl
+        · next f' u' hml =>
+            simp only [Bool.and_eq_true, decide_eq_true_eq] at hl
+            rw [hml, hl.1, hl.2]
+        · cases hl
 
 section Model
 
