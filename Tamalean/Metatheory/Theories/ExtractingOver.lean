@@ -267,13 +267,16 @@ def overOrderClosure (o : LocalOrderClosure registry S.tests heads) :
 end Over
 
 /-- **The tests on the patterns of a context at `d`**: no deconstruction at `d` has an admitted
-instance but at its first argument, and that one has none on a pattern the rule never fires on. -/
+instance but at its first argument, and that one has none on a pattern the rule never fires on: at
+a constructor outside the symbols `inJ`, among them the slices', whose roots the carrier keeps off
+their layer (as `Extracting.patterns`). -/
 def atPatterns {registry : GRuleRegistry Sig} [RegistryCarrier registry] {B : TheoryDeduction Sig}
-    {d : Sig.FunSym} (L : OverLaws registry.theory B d)
-    (hroots : registry.theory.OffLayerRoots (B.union (atTests registry.theory d)).inT) :
+    {d : Sig.FunSym} (L : OverLaws registry.theory B d) {inJ : Sig.FunSym → Bool}
+    (hJ : ∀ g, (B.union (atTests registry.theory d)).inT g = true → inJ g = true)
+    (hroots : registry.theory.OffLayerRoots inJ) :
     NormalDeduction.PatternTests registry (atTests registry.theory d) where
   never := extractingNever d
-  unadmitted := extractingUnadmitted (B.union (atTests registry.theory d)).inT L.stuck d
+  unadmitted := extractingUnadmitted inJ L.stuck d
   cancels := constFalse₃
   cancelsTo := constFalse₃
   never_sound {g i} h _ _ := by
@@ -312,7 +315,9 @@ def atPatterns {registry : GRuleRegistry Sig} [RegistryCarrier registry] {B : Th
       | func h ps =>
           simp only [Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at h
           rcases h with ⟨hd, hn⟩ | hs
-          · exact hoff (by rw [GTermPattern.eval_func]; exact (hroots h hd hn _).1)
+          · refine hoff (onLayer_of_le hJ ?_)
+            rw [GTermPattern.eval_func]
+            exact (hroots h hd hn _).1
           · rw [GTermPattern.eval_func]
             exact L.stuck_spec h hs _ _ hkn
       | _ => cases h
@@ -326,14 +331,17 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- **The slice of a rule at `d` that extracts, over the slice `S` below it**, with the closure
 of `S` on any run (`R`) and its order closure (`o`): `d`'s tests united with `S`'s, the closures
-`S`'s at its symbols and `extBlock` at `d`. -/
+`S`'s at its symbols and `extBlock` at `d`; its pattern tests read the roots of the symbols `inJ`
+(`atPatterns`). -/
 def _root_.Tamalean.Metatheory.Slice.over (S : Slice registry heads)
     (R : RunClosure registry S.tests heads)
     (o : LocalOrderClosure registry S.tests heads) {d : Sig.FunSym}
     (L : OverLaws registry.theory S.tests d) (hd : Sig.isDestructor d = false)
     (hok : NormalConstruction.okB registry (S.tests.union (atTests registry.theory d)).inT = true)
     (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
-    (hroots : registry.theory.OffLayerRoots (S.tests.union (atTests registry.theory d)).inT) :
+    {inJ : Sig.FunSym → Bool}
+    (hJ : ∀ g, (S.tests.union (atTests registry.theory d)).inT g = true → inJ g = true)
+    (hroots : registry.theory.OffLayerRoots inJ) :
     Slice registry heads where
   tests := S.tests.union (atTests registry.theory d)
   onLayer := S.onLayer.union (atOnLayer registry.theory d)
@@ -355,7 +363,7 @@ def _root_.Tamalean.Metatheory.Slice.over (S : Slice registry heads)
       simp [TheoryDeduction.union, TheoryDeduction.dispatch, hS, atTests, extractingNormalApp,
         extractingFires, ht]
   closure := overClosure S R L hd hok hsplit
-  patterns := S.patterns.union (atPatterns L hroots)
+  patterns := S.patterns.union (atPatterns L hJ hroots)
   order := some (overOrderClosure S R L hd hok hsplit o)
 
 end Slice

@@ -1,0 +1,21 @@
+/* `wrap`, rewritten by a function, and `box`, kept (`Tamalean/Test/Theories/RootFn.lean`), next
+   to xor and to `msum` and `tag`, a sum and a tag, as free functions: `with_theories` supplies the
+   two theories, which the model unites with xor's as one table
+   (`Tamalean/Test/Redundancy/TheoryUnion.lean`).  A secret is sent wrapped, boxed, inside a sum
+   and blinded. */
+theory RootFnUnion
+begin
+
+builtins: xor
+
+functions: wrap/1, box/1, msum/2, tag/1
+
+rule Send:
+  [ Fr(~s), Fr(~b), Fr(~k) ]
+--[ Sent(~s) ]->
+  [ Out(wrap(~s)), Out(box(~s)), Out(msum(tag(~s), ~b)), Out(~s ⊕ ~k) ]
+
+lemma sent_executable: exists-trace
+  "Ex s #i. Sent(s) @ #i"
+
+end
