@@ -30,8 +30,9 @@ normal deduction (`deduction`, `TheoryDeduction`):
 * **`zero`**: its construction is normal; it has no deconstruction.
 
 The rest of the file is what the criterion's elimination reads of a carrier's normal forms
-(`DeductionCarrier`: xor's bag law, `XorCarrier`; normal forms are xor-canonical; the AC
-canonicalization is the AC engine at `⊕`): what a normal sum is (`xflat_xor_perm`,
+(`CancelCarrier`: xor's bag law, `XorCarrier`, and normal forms are xor-canonical, which hold next
+to other theories too; `DeductionCarrier` adds that the AC canonicalization is the AC engine at
+`⊕`): what a normal sum is (`xflat_xor_perm`,
 `normal_xor_isApp`), that it is its own normal form up to the arrangement of its summands
 (`normal_xor_acCanon`), and that a normal application lies on the theory's layer
 (`onLayer_of_normalApp`).
@@ -122,13 +123,18 @@ theorem xflat_of_offLayer {xr zr : Sig.FunSym} {inT : Sig.FunSym → Bool} (hx :
 
 /-! ## The normal forms of a carrier -/
 
-/-- **A carrier with xor at `xr`, `zr`, as normal deduction reads it**: xor's bag law
-(`XorCarrier`), every normal form is xor-canonical (a sorted comb of distinct atoms), and the
-carrier's AC canonicalization is the AC engine at `xr`, which the normal-form condition of a
-construction at `⊕` reads. -/
-structure DeductionCarrier (T : GTheory Sig) (xr zr : Sig.FunSym) : Prop where
+/-- **A carrier with xor at `xr`, `zr`, as its closures read it**: xor's bag law (`XorCarrier`),
+and every normal form is xor-canonical (a sorted comb of distinct atoms).  Both are about `xr` and
+`zr` alone, so a carrier with other theories next to xor has them too. -/
+structure CancelCarrier (T : GTheory Sig) (xr zr : Sig.FunSym) : Prop where
   xor : XorCarrier T xr zr
   canon : ∀ t, Canon xr zr (T.normTerm t)
+
+/-- **A carrier with xor at `xr`, `zr`, as normal deduction reads it**: a `CancelCarrier` whose AC
+canonicalization is the AC engine at `xr`, which the normal-form condition of a construction at
+`⊕` reads. -/
+structure DeductionCarrier (T : GTheory Sig) (xr zr : Sig.FunSym) : Prop
+    extends CancelCarrier T xr zr where
   acCanon : ∀ t, T.acCanon t = AC.acNorm (AC.acSpec₁ xr) t
 
 /-- **The carrier of an xor model** (xor with the model's equations layered on, its ground ones
@@ -142,9 +148,9 @@ theorem deductionCarrier_withDestructors (xr zr : Sig.FunSym)
   canon t := Bag.canon_Nm xr zr D hd t
   acCanon _ := rfl
 
-namespace DeductionCarrier
+namespace CancelCarrier
 
-variable {T : GTheory Sig} {xr zr : Sig.FunSym} (h : DeductionCarrier T xr zr)
+variable {T : GTheory Sig} {xr zr : Sig.FunSym} (h : CancelCarrier T xr zr)
 include h
 
 /-- A normal form has each summand at most once. -/
@@ -223,6 +229,23 @@ theorem bag_canon {t : Sig.GTerm} (hc : Canon xr zr t) (hz : t ≠ .func zr []) 
         (Spine.spineOf xr (Spine.rebuild xr c cs)).2 = c :: cs
       rw [Spine.spineOf_rebuild xr (hatoms c (by simp)).2.1]
 
+/-- What a normal sum's summands are, as membership. -/
+theorem mem_xflat_xor {a b : Sig.GTerm} (ha : T.normTerm a = a) (hb : T.normTerm b = b)
+    (u : Sig.GTerm) :
+    u ∈ xflat xr zr (T.normTerm (.func xr [a, b])) ↔
+      ¬ (u ∈ xflat xr zr a ↔ u ∈ xflat xr zr b) := by
+  rw [← List.count_pos_iff, h.count_xor ha hb, ← List.count_pos_iff, ← List.count_pos_iff]
+  have h₁ := h.count_le_one ha u
+  have h₂ := h.count_le_one hb u
+  omega
+
+end CancelCarrier
+
+namespace DeductionCarrier
+
+variable {T : GTheory Sig} {xr zr : Sig.FunSym} (h : DeductionCarrier T xr zr)
+include h
+
 /-- **A normal sum is its own normal form up to the arrangement of its summands**: where `a`
 and `b` are normal forms that meet `xorNormal`, the normal form of `a ⊕ b` is the canonical
 arrangement of `a ⊕ b`.  Both are combs of the sorted list of the summands of `a` and `b`: the
@@ -248,22 +271,12 @@ theorem normal_xor_acCanon {a b : Sig.GTerm} (ha : T.normTerm a = a) (hb : T.nor
   have hsorted := (canon_xflat _ hct).1
   have hbags : insertAll (AC.bag xr a ++ AC.bag xr b) [] =
       xflat xr zr (T.normTerm (.func xr [a, b])) := by
-    rw [bag_canon hca hza, bag_canon hcb hzb]
+    rw [CancelCarrier.bag_canon hca hza, CancelCarrier.bag_canon hcb hzb]
     exact sorted_eq_of_perm (insertAll_sorted _ sorted_nil) hsorted
       (((insertAll_perm _ []).trans (by simp)).trans hperm.symm)
   rw [hins] at hbags
   rw [← encode_xflat _ hct, ← hbags]
   rfl
-
-/-- What a normal sum's summands are, as membership. -/
-theorem mem_xflat_xor {a b : Sig.GTerm} (ha : T.normTerm a = a) (hb : T.normTerm b = b)
-    (u : Sig.GTerm) :
-    u ∈ xflat xr zr (T.normTerm (.func xr [a, b])) ↔
-      ¬ (u ∈ xflat xr zr a ↔ u ∈ xflat xr zr b) := by
-  rw [← List.count_pos_iff, h.count_xor ha hb, ← List.count_pos_iff, ← List.count_pos_iff]
-  have h₁ := h.count_le_one ha u
-  have h₂ := h.count_le_one hb u
-  omega
 
 end DeductionCarrier
 
@@ -310,10 +323,19 @@ theorem xflat_offLayer {t : Sig.GTerm} (h : onLayer inT t = false) : xflat xr zr
 
 end SymbolsOk
 
+/-- **xor's two symbols, with their arities, are exactly `xorSymbols`.** -/
+theorem symbolsOk_xorSymbols {xr zr : Sig.FunSym} (hx : Sig.funArity xr = 2)
+    (hz : Sig.funArity zr = 0) : SymbolsOk xr zr (xorSymbols xr zr) where
+  arity_xor := hx
+  arity_zero := hz
+  xor := by simp [xorSymbols]
+  zero := by simp [xorSymbols]
+  only g hg := by simpa [xorSymbols] using hg
+
 /-- **A normal application at a symbol of xor lies on the theory's layer**: it is a sum, or
 `zero`. -/
 theorem onLayer_of_normalApp {T : GTheory Sig} {xr zr : Sig.FunSym}
-    (hT : DeductionCarrier T xr zr) {inT : Sig.FunSym → Bool} (hok : SymbolsOk xr zr inT)
+    (hT : CancelCarrier T xr zr) {inT : Sig.FunSym → Bool} (hok : SymbolsOk xr zr inT)
     (g : Sig.FunSym) (args : List Sig.GTerm) (hg : inT g = true)
     (hlen : args.length = Sig.funArity g) (hargs : ∀ a ∈ args, T.normTerm a = a)
     (hn : normalApp xr zr g args = true) : onLayer inT (T.normTerm (.func g args)) = true := by

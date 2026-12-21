@@ -814,16 +814,17 @@ theorem GSteps.persistent_of_take {registry : GRuleRegistry Sig} [RegistryCarrie
 
 /-! ## How a term known only by construction was built -/
 
-section KuOnly
+section KuOnlyOf
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    (hn : NormalConstruction.Requirements registry)
-include hn
 
-/-- **A term known only by construction** (`KU` of it is in the state, `KD` of it is not) is a
-public name, a fresh name, or the conclusion of a construction step of the run, whose arguments
-are therefore known by construction.  A `coerce` would have read `KD` of it. -/
-theorem ku_only_cases {acc : GDetailedTrace Sig} {t : GState Sig}
+/-- **A term known only by construction** (`KU` of it is in the state, `KD` of it is not), in a
+registry of the default shape, is a public name, a fresh name, or the conclusion of a construction
+step of the run, whose arguments are therefore known by construction.  A `coerce` would have read
+`KD` of it. -/
+theorem ku_only_cases_of
+    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+    (hpay : registry.freshPayloadCheck = true) {acc : GDetailedTrace Sig} {t : GState Sig}
     (hacc : GSteps registry initialState acc t) {u : Sig.GTerm}
     (hku : GFact.KU u ∈ t.persistent) (hkd : GFact.KD u ∉ t.persistent) :
     (∃ c, u = .const c) ∨ (∃ n, u = .fresh n) ∨
@@ -832,7 +833,7 @@ theorem ku_only_cases {acc : GDetailedTrace Sig} {t : GState Sig}
         u = registry.theory.normTerm (.func g (constructionArgs st.valuation g)) ∧
         ∀ k < Sig.funArity g,
           GFact.KU (registry.theory.normTerm (st.valuation ⟨k⟩)) ∈ t.persistent := by
-  obtain ⟨axioms, ps, thys, hs⟩ := hn.split
+  obtain ⟨axioms, ps, thys, hs⟩ := hsplit
   induction acc using List.reverseRecOn generalizing t with
   | nil => rw [hacc.nil_inv] at hku; simp at hku
   | append_singleton dt ra ih =>
@@ -863,7 +864,7 @@ theorem ku_only_cases {acc : GDetailedTrace Sig} {t : GState Sig}
           refine .inr (.inl ?_)
           have hFr := AttackerRules.genFresh_consumes_fresh (dt := [ra]) (p := 0) (by simp) hgf hc
           have hFrs : GFact.Fr u ∈ s₁ := hra.premise_avail _ (Multiset.mem_of_mem_filter hFr)
-          have := reachable_Fr_isFresh registry hn.payload (dt := dt) (i := dt.length)
+          have := reachable_Fr_isFresh registry hpay (dt := dt) (i := dt.length)
             (by rwa [List.take_length]) hFrs
           rcases u with e | n | _ | ⟨_, _⟩
           · exact e.elim
@@ -877,6 +878,26 @@ theorem ku_only_cases {acc : GDetailedTrace Sig} {t : GState Sig}
           · have := construction_mem_premise hr hk
             rw [hth] at this
             exact hra.persistent_subset (hra.persistent_premise this rfl)
+
+end KuOnlyOf
+
+section KuOnly
+
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (hn : NormalConstruction.Requirements registry)
+include hn
+
+/-- **A term known only by construction**: `ku_only_cases_of`. -/
+theorem ku_only_cases {acc : GDetailedTrace Sig} {t : GState Sig}
+    (hacc : GSteps registry initialState acc t) {u : Sig.GTerm}
+    (hku : GFact.KU u ∈ t.persistent) (hkd : GFact.KD u ∉ t.persistent) :
+    (∃ c, u = .const c) ∨ (∃ n, u = .fresh n) ∨
+      ∃ st ∈ acc, ∃ g, Sig.isDestructor g = false ∧
+        st.lawfulRule.rule = AttackerRules.kuApplyRule Sig g ∧ st.theory = registry.theory ∧
+        u = registry.theory.normTerm (.func g (constructionArgs st.valuation g)) ∧
+        ∀ k < Sig.funArity g,
+          GFact.KU (registry.theory.normTerm (st.valuation ⟨k⟩)) ∈ t.persistent :=
+  ku_only_cases_of hn.split hn.payload hacc hku hkd
 
 /-- **A term on the theory's layer known only by construction** was concluded by a construction
 at a theory symbol, whose arguments are known by construction: the other constructors keep

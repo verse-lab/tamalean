@@ -459,8 +459,8 @@ end Chains
 -- Lean's axioms only.
 run_meta do
   for thm in [``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.closure,
-      ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.leaves_spec,
-      ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.sumBlock_spec,
+      ``Tamalean.Metatheory.Theories.Xor.Local.leaves_spec,
+      ``Tamalean.Metatheory.Theories.Xor.Local.sumBlock_spec,
       ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.requirements,
       ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.patterns,
       ``Tamalean.Metatheory.Theories.Xor.DeductionRequirements.eliminate_valid,
