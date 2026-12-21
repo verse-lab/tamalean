@@ -11,11 +11,11 @@ public import Tamalean.Metatheory.Theory.VariantsSound
 (`SymbolNorm.group`, Lankford normal forms); `exp` is the group's action on bases with the
 absorbing base `DH-neutral` (`RootForm.action`); `one` and `DH-neutral` are kept.
 
-The group's facts are the group kind's, exponentiation's the action's (`rootLaws_action`,
-`agree_action`).  The engine's own normalizer `top S` is the table's on every term (`top_eq`), and
-its gates and AC declaration are the table's, so the rewrite theory (`rtheory`) takes its laws
-from the table, and adds the tables the search reads: the variants of exponentiation, the group
-of exponents and the tower head.
+The laws are the table's (`per_symbol_laws`): rules 1 to 3 are the action's, 8 and 9 the group's
+axioms, and the group agrees on Lankford's rules 4 to 13.  The engine's own normalizer `top S` is
+the table's on every term (`top_eq`), and its gates and AC declaration are the table's, so the
+rewrite theory (`rtheory`) takes its laws from the table, and adds the tables the search reads:
+the variants of exponentiation, the group of exponents and the tower head.
 -/
 
 @[expose] public section
@@ -42,7 +42,8 @@ def perSymbol : PerSymbol TSig where
 /-! ## The table -/
 
 theorem lookup_exp :
-    (perSymbol S).lookup S.exp = some (.root (.action (.group S.mult S.inv S.one) S.neutral none)) :=
+    (perSymbol S).lookup S.exp =
+      some (.root (.action (.group S.mult S.inv S.one) S.neutral none)) :=
   lookup_of_mem (by simp [perSymbol])
 
 theorem lookup_mult : (perSymbol S).lookup S.mult = some (.group S.inv S.one none) :=
@@ -115,79 +116,9 @@ theorem top_eq : top S = (perSymbol S).top := by
 
 /-! ## The facts per symbol -/
 
-/-- The group's axioms are among the DH group's rules 4 to 13 (Lankford's). -/
-theorem groupEquations_sub :
-    ∀ e ∈ SymbolNorm.groupEquations S.mult S.inv S.one, e ∈ EquationalTheory.equations S :=
-  fun _ he => List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
-    (List.mem_cons_of_mem _ (groupEquations_sub_lankford he))))
-
-/-- Exponentiation's equations are the DH group's rules 1 to 3. -/
-theorem actionEquations_sub :
-    ∀ e ∈ actionEquations S.exp (.group S.mult S.inv S.one) S.neutral none,
-      e ∈ EquationalTheory.equations S := fun e he => by
-  simp only [actionEquations, Exponents.one, Exponents.mult, List.append_nil, List.mem_cons,
-    List.not_mem_nil, or_false] at he
-  rcases he with rfl | rfl | rfl <;>
-    exact List.mem_append_right _ (by simp [eqsWithoutAC])
-
-/-- The group's product has what exponentiation needs. -/
-theorem expsLaws : ExpsLaws (perSymbol S) (EquationalTheory.equations S)
-    (.group S.mult S.inv S.one) :=
-  expsLaws_group (lookup_mult S) (lookup_inv S) (lookup_one S) (hasGroup S)
-
-theorem symbolLaws (f : TSig.FunSym) (k : SymbolNorm TSig) (hl : (perSymbol S).lookup f = some k) :
-    SymbolLaws (perSymbol S) (EquationalTheory.equations S) f k := by
-  have hm := mem_of_lookup hl
-  simp only [perSymbol, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hm
-  rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-  · exact rootLaws_action (lookup_exp S) (expsLaws S) (lookup_neutral S) (by simp)
-      (actionEqs_of_mem (actionEquations_sub S)) (by simp)
-  · exact ⟨lookup_inv S, lookup_one S, groupEquations_sub S, noKeys_laws, negLaws_noKeys⟩
-  · exact ⟨none, lookup_mult S⟩
-  · trivial
-  · trivial
-
-/-- `top` maps canonical arguments to canonical results. -/
-theorem top_topCanon : TopCanon (top S) :=
-  fun f args h => canon_top S f args (Normalization.canonList_iff.mp h)
-
-/-- **The DH group's facts per symbol.** -/
-theorem laws : Laws (perSymbol S) (EquationalTheory.equations S) (eqsWithoutAC S) where
-  equations e := by rw [← acSpec_eq]; exact .rfl
-  rules_freshFree := rfl
-  inTheory e he := by
-    rw [← isOpaque_eq]
-    have hin : ∀ g, (g = S.exp ∨ g = S.mult ∨ g = S.inv ∨ g = S.one ∨ g = S.neutral) →
-        opaqueGate S g = false := by
-      rintro g (rfl | rfl | rfl | rfl | rfl) <;> simp [opaqueGate]
-    have hexp := hin S.exp (Or.inl rfl)
-    have hmul := hin S.mult (Or.inr (Or.inl rfl))
-    have hinv := hin S.inv (Or.inr (Or.inr (Or.inl rfl)))
-    have hone := hin S.one (Or.inr (Or.inr (Or.inr (Or.inl rfl))))
-    have hneu := hin S.neutral (Or.inr (Or.inr (Or.inr (Or.inr rfl))))
-    simp only [EquationalTheory.equations, List.mem_append] at he
-    rcases he with he | he
-    · simp only [Tamalean.Spec.Theories.AC.equations, List.mem_cons, List.not_mem_nil,
-        or_false] at he
-      rcases he with rfl | rfl <;> simp [patInTheory, patInTheoryList, hmul]
-    · simp only [eqsWithoutAC, List.mem_cons, List.not_mem_nil, or_false] at he
-      rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-        simp [patInTheory, patInTheoryList, hexp, hmul, hinv, hone, hneu]
-  symbols := symbolLaws S
-  rules_agree e he σ hσ := by
-    rcases List.mem_cons.mp he with rfl | he
-    · -- 1. to 3., exponentiation's
-      exact agree_action (lookup_exp S) (expsLaws S) (lookup_neutral S) (by simp)
-        (by simp [actionEquations, Exponents.one]) σ hσ
-    rcases List.mem_cons.mp he with rfl | he
-    · exact agree_action (lookup_exp S) (expsLaws S) (lookup_neutral S) (by simp)
-        (by simp [actionEquations]) σ hσ
-    rcases List.mem_cons.mp he with rfl | he
-    · exact agree_action (lookup_exp S) (expsLaws S) (lookup_neutral S) (by simp)
-        (by simp [actionEquations, Exponents.mult]) σ hσ
-    · -- 4. to 13., the group's
-      rw [← top_eq] at hσ ⊢
-      exact agree_group (top_mult S) (top_inv S) (top_nil S S.one) (top_topCanon S) he σ
+/-- **The DH group's facts per symbol**, from its table. -/
+theorem laws : Laws (perSymbol S) (EquationalTheory.equations S) (eqsWithoutAC S) := by
+  per_symbol_laws [perSymbol, eqsWithoutAC]
 
 /-! ## The certificate and the rewrite theory -/
 
