@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Metatheory
 public import Tamalean.Examples.DHModule.Model
+meta import Tamalean.Examples.DHModule.Model
 
 /-!
 # The built-in criteria over the module, on the module's case study
@@ -11,7 +12,8 @@ passes the checks of the criteria over the module (`DHModule.DeductionRequiremen
 kernel decides, and its carrier has the construction laws, so that, modulo the two gaps
 (`DHModule.ClosureGap`, `DHModule.OrderGap`), its lemmas over every trace may be proved over the
 traces the criteria keep.  Both gaps are proved for a theory whose symbols are the module's, so
-the case study's soundness has no hypothesis (`holds_iff_module`).
+the case study's soundness has no hypothesis (`holds_iff_module`), and `certify` proves a lemma
+with the criteria the frontend declares.
 -/
 
 public section
@@ -277,5 +279,13 @@ info: 'Tamalean.Test.Theories.DHModuleDeduction.constructionLaws' depends on axi
 -/
 #guard_msgs in
 #print axioms constructionLaws
+
+/-! The frontend declares the criteria for the model (`registryModuleRequirements`), and `certify`
+proves its agreement lemma over the traces they keep. -/
+
+example : HasRedundancyCriteria registry := inferInstance
+
+theorem ni_agreement_init : Lemmas.ni_agreement_init := by
+  certify
 
 end Tamalean.Test.Theories.DHModuleDeduction

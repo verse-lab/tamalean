@@ -27,6 +27,10 @@ open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
+/-- The module's eight symbols. -/
+def modSymbols (S : Symbols Sig.toGTermSignature) : List Sig.FunSym :=
+  [S.add, S.neg, S.zero, S.mult, S.one, S.exp, S.neutral, S.gmult]
+
 namespace DeductionRequirements
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -115,6 +119,39 @@ theorem holds_iff_module (heads : List (TransparentHead registry))
     φ.Holds registry ↔
       φ.HoldsNonRedundant registry (C.moduleCriteria hmod hring hgrp heads hsymsT h₃) :=
   C.holds_iff_closures heads _ h₃ hb
+
+/-- **The theory's symbols are the module's**, decided by the kernel at a model. -/
+def symbolsOkB : Bool :=
+  Sig.funSymbols.all fun g => C.normal.inT g == decide (g ∈ modSymbols S)
+
+theorem inT_iff (h : C.symbolsOkB = true) (g : Sig.FunSym) :
+    C.normal.inT g = true ↔ ModSym S g := by
+  have hg := List.all_eq_true.mp (show Sig.funSymbols.all _ = true from h) g
+    (GTermSignature.funSymbols_complete _ g)
+  rw [beq_iff_eq] at hg
+  rw [hg, decide_eq_true_iff]
+  simp [modSymbols, ModSym, RingSym, or_assoc]
+
+/-- **The criteria over the module** at a model whose theory's symbols are the module's, which the
+kernel decides (`symbolsOkB`). -/
+def criteriaOfCheck (heads : List (TransparentHead registry)) (h : C.symbolsOkB = true)
+    (h₃ : registry.theory.ConstructionLaws) : RedundancyCriteria registry :=
+  C.moduleCriteria hmod (fun f hf => (C.inT_iff h f).2 (.inl hf))
+    ⟨(C.inT_iff h _).2 (.inr (.inl rfl)), (C.inT_iff h _).2 (.inr (.inr (.inl rfl))),
+      (C.inT_iff h _).2 (.inr (.inr (.inr rfl)))⟩ heads (fun g hg => (C.inT_iff h g).1 hg) h₃
+
+/-- The checker's evidence for them. -/
+@[instance_reducible]
+def evidenceOfCheck (heads : List (TransparentHead registry)) (h : C.symbolsOkB = true)
+    (h₃ : registry.theory.ConstructionLaws) (hm : MergeFacts registry) :
+    Refutation.Checker.ReductionEvidence (C.criteriaOfCheck hmod heads h h₃) :=
+  C.moduleEvidence hmod _ _ heads _ h₃ hm
+
+theorem evidenceOfCheck_sound (heads : List (TransparentHead registry)) (h : C.symbolsOkB = true)
+    (h₃ : registry.theory.ConstructionLaws) (hm : MergeFacts registry) :
+    @Refutation.Checker.ReductionEvidenceSound Sig _ registry _
+      (C.criteriaOfCheck hmod heads h h₃) (C.evidenceOfCheck hmod heads h h₃ hm) :=
+  C.moduleEvidence_sound hmod _ _ heads _ h₃ hm
 
 end DeductionRequirements
 

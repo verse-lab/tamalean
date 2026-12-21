@@ -112,11 +112,11 @@ Surface conventions:
   it applies: the module's symbols, its carrier with the model's destructor and ground equations
   on top, the `ModuloTheory` instance, the theory-deconstruction rules for the eight symbols, and
   the exposure analysis's sources of fresh names and protocol symbols over every trace, certified
-  from the module's layer-atom law.  It gets no redundancy criteria (none is proved for the
-  module; the frontend says so in an info, `noCriteriaWhy`), so its lemmas are proved over every
-  trace by `certify_all_traces`; no source table (the chains of the theory's deconstructions do not
-  end over every trace); no tables of variants at the module's symbols (the carrier records none,
-  so the search compares normal forms once they are closed); and no facts for the leaf tactics.
+  from the module's layer-atom law.  It gets the built-in criteria from the module's closures, with
+  the checks the kernel decides here (`emitModuleCriteria`), so `certify` proves its lemmas over the
+  traces they keep; no source table (the chains of the theory's deconstructions do not end over
+  every trace); no tables of variants at the module's symbols (the carrier records none, so the
+  search compares normal forms once they are closed); and no facts for the leaf tactics.
   It gets the bridge from the textbook attacker, with the generic law of the swap of stuck terms
   of a composable theory (`GTheory.destructorNormal_of_swapAtEach`) and normal construction's
   requirements, which the frontend
@@ -1832,11 +1832,10 @@ carrier lacks for the search: tables of variants at its symbols
 (`DHModule.rtheory_variants_soundModulo` holds for the empty list). -/
 def noCriteriaWhy (registry : String) (theory : Option String) : Option String :=
   if theory == some "diffie-hellman-additive" then
-    some s!"tamarin_theory: `{registry}` is over `diffie-hellman-additive`, for which no \
-      redundancy criteria are proved: it is declared without criteria, so `certify` refuses its \
-      lemmas, and `certify_all_traces` proves them over every trace, with the sources of the \
-      exposure analysis.  Its carrier has no tables of variants at the module's symbols: the \
-      search splits no equation at them, and compares normal forms once both sides are closed."
+    some s!"tamarin_theory: `{registry}` is over `diffie-hellman-additive` and fails a check of \
+      the module's criteria (`emitModuleCriteria`): it is declared without criteria, so `certify` \
+      refuses its lemmas, and `certify_all_traces` proves them over every trace, with the sources \
+      of the exposure analysis."
   else if theory == some suppliedTheory then
     some s!"tamarin_theory: `{registry}` is over a theory the model supplies (`with_theories`), \
       for which no redundancy criteria are proved: it is declared without criteria, so `certify` \
@@ -2350,6 +2349,52 @@ def emitTheoryParts (registry : String) (ground : Bool) (united : Nat := 0) :
       commutative symbol (`Slice.deductionCriteria`){kept}."
   return some true
 
+/-- **The built-in criteria over the module** (`DHModule.DeductionRequirements`): normal
+construction from the module's layer-atom law, the requirements by the checks the kernel decides
+here, the carrier's module and construction laws, and the check that the theory's symbols are the
+module's (`DeductionRequirements.symbolsOkB`); the criteria are the generic ones from the module's
+closures (`DeductionRequirements.criteriaOfCheck`).  `false` where a declaration fails, with
+nothing declared. -/
+def emitModuleCriteria (registry : String) (ground : Bool) : CommandElabM Bool := do
+  let base := "Tamalean.Metatheory.Theories.DHModule.rtheory theorySymbols"
+  let law := "Tamalean.Metatheory.Theories.DHModule.rtheory_layerAtomsClosed theorySymbols"
+  let saved ← get
+  let normal := s!"{registry}NormalConstruction"
+  unless (← getEnv).contains ((← getCurrNamespace) ++ normal.toName) do
+    unless ← emitNormalConstruction registry (normalProofsOf base law ground) do
+      set saved
+      return false
+  let dm := "Tamalean.Metatheory.Theories.DHModule"
+  let layer := layerRules ground
+  let req := s!"{registry}ModuleRequirements"
+  let carrier := s!"{registry}ModuleCarrier"
+  let laws := s!"{registry}ConstructionLaws"
+  let merges := s!"{registry}_mergeFacts"
+  let args := s!"{carrier} [{registry}PairingHead] (by decide +kernel) {laws}"
+  let criteria := "(Tamalean.Metatheory.HasRedundancyCriteria.criteria (registry := " ++
+    s!"{registry}))"
+  let cmds := #[
+    pairingHeadCmd registry,
+    s!"theorem {merges} : Tamalean.Metatheory.MergeFacts {registry} := .ofSplit {registry}_split",
+    s!"def {req} : {dm}.DeductionRequirements {registry} theorySymbols :=\n" ++
+      s!"  ⟨{normal}, by decide +kernel, by decide +kernel, ⟨by decide +kernel⟩, by decide +kernel,\n" ++
+      "    by decide +kernel⟩",
+    s!"theorem {carrier} : {dm}.FullCarrier ({registry}).theory theorySymbols :=\n" ++
+      s!"  ⟨rtheory, rfl, ({dm}.rtheory_overAll theorySymbols).withDestructors _ _ _⟩",
+    s!"theorem {laws} : ({registry}).theory.ConstructionLaws :=\n" ++
+      s!"  {dm}.constructionLaws_withDestructors theorySymbols (by decide) {layer} _ (by decide)",
+    s!"instance : Tamalean.Metatheory.HasRedundancyCriteria {registry} where\n" ++
+      s!"  criteria := {req}.criteriaOfCheck {args}",
+    s!"instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidence {criteria} :=\n" ++
+      s!"  {req}.evidenceOfCheck {args} {merges}",
+    s!"instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound {criteria} :=\n" ++
+      s!"  {req}.evidenceOfCheck_sound {args} {merges}"]
+  for src in cmds do
+    unless ← tryEmitCmd ("set_option Elab.async false in\n" ++ src) do
+      set saved
+      return false
+  return true
+
 /-- **The model's redundancy criteria, or why it has none by design** (`noCriteriaWhy`, logged as
 an info): `emitRedundancyCriteria`'s result, `false` for a model without criteria.  A model over a
 theory it supplies gets the built-in criteria where the theory cancels at most to an argument
@@ -2358,6 +2403,8 @@ theory it supplies gets the built-in criteria where the theory cancels at most t
 def emitCriteriaOrWhy (registry : String) (theory : Option String)
     (emit : CommandElabM Bool) (ground : Bool := false) (united : Nat := 0) :
     CommandElabM Bool := do
+  if theory == some "diffie-hellman-additive" then
+    if ← emitModuleCriteria registry ground then return true
   if theory == some suppliedTheory then
     if ← emitNonCancellingCriteria registry ground then return true
     if ← emitExtractingCriteria registry ground then return true
@@ -3396,9 +3443,9 @@ too), and the requirements of the swap of stuck terms (`emitDestructorConstructi
 synchronously, so that a failure is caught here; the model then gets the reason as its
 `TextbookDiagnostic` instead.
 
-A model over the module has no redundancy criteria (`noCriteriaWhy`), so no normal-construction
-evidence comes with them; the origin of the attacker's knowledge reads it, so it is declared here,
-on its own, from the module's layer-atom law (`emitNormalConstruction`, `normalProofsOf`). -/
+The origin of the attacker's knowledge reads the model's normal-construction evidence; over the
+module or a theory the model supplies, where no criteria brought it, it is declared here, on its
+own, from the theory's layer-atom law (`emitNormalConstruction`, `normalProofsOf`). -/
 def emitTextbook (registry : String) (theory : Option String) (ground : Bool) :
     CommandElabM Unit := do
   if theory == some "diffie-hellman-additive" || theory == some suppliedTheory then

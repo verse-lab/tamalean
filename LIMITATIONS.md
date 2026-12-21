@@ -35,11 +35,9 @@ nothing.
   at most one per model (xor may join the theories a model supplies, `with_theories`, where their
   normalizers are tables), with destructor equations and ground equations on top. Any other
   equation is an error ([§7](#7-term-theory-and-rewrite-semantics)).
-- Models over the module of group elements: the frontend declares no redundancy criteria for it
-  (they are proved in the metatheory, but not wired in), so their lemmas are proved over every
-  trace only, by `certify_all_traces`; the carrier has no
-  tables of variants at the module's symbols, and there is no source table over every trace
-  ([§7.3](#73-the-module-as-a-builtin)).
+- Models over the module of group elements: the carrier has no tables of variants at the
+  module's symbols, and there is no source table, neither over every trace nor for the traces the
+  criteria keep ([§7.3](#73-the-module-as-a-builtin)).
 - In a `.spthy` file: diff mode and equivalence lemmas, `last`, predicates, macros, processes, the
   nat sort, `rule (modulo AC)`, `#include`, unguarded lemmas or restrictions, and lemmas that
   mention `KU` or `KD` that no clause of the command names. Each is an error
@@ -413,7 +411,7 @@ Limits of the tables:
   multiply the chains up to the bound, so a table exists only where normal deduction is among the
   criteria: under Diffie–Hellman and xor for the criteria, none over every trace, where these
   models get the exposure analysis (§1.4). Multiset union gets the exposure analysis too, and so
-  does the module of group elements, which has no criteria and so no table at all. A destructor layer with ground equations (`builtins: signing`)
+  does the module of group elements, which has criteria but no table at all. A destructor layer with ground equations (`builtins: signing`)
   gets its whole table (`GTheory.structuralOrGroundLayerB`).
 - **Goals.** Entries are for `KU` of a constructor application or a fresh name; none for a
   destructor, and none for `mult`, `inv`, `⊕` or multiset union (`Search.groupSymbols`): no use
@@ -1683,28 +1681,27 @@ A model over the module gets what a model over Diffie–Hellman gets, where it a
 - the laws of the carrier the completeness proofs read (`emitCarrierLaws`);
 - the exposure analysis's sources of fresh names and of protocol symbols over every trace,
   certified from the module's layer-atom law (`DHModule.rtheory_layerAtomsClosed`);
+- the built-in criteria, with Tamarin's normal-form tests and `add`, `mult`, `exp` and `gmult`
+  not following themselves (`DHModule.DeductionRequirements.criteriaOfCheck`): sound with no gap
+  left for a theory whose symbols are the module's, which the kernel checks at the model with the
+  model's rules (`holds_iff_module`), so `certify` proves the model's lemmas over the traces they
+  keep. On `Tamalean/Examples/DHModule` it proves the agreement lemmas and forward secrecy with its
+  helper; forward secrecy without the helper runs out of fuel, as over every trace;
 - the bridge from the textbook attacker (`TextbookRequirements`). Its swap of stuck terms reads the
   swap law of a composable theory (`GTheory.destructorNormal_of_swapAtEach`,
   `…_addGround_of_swapAtEach`) and, since the module cancels, the model's normal-construction
-  evidence, which the frontend declares for the bridge alone. The model's lemmas are stated against the textbook attacker, as every model's are.
+  evidence, which comes with the criteria. The model's lemmas are stated against the textbook attacker, as every model's are.
 
 What it does not get:
 
-- **Redundancy criteria.** The metatheory proves the built-in criteria with the module's normal
-  deduction sound, with no gap left, for a theory whose symbols are the module's and a model
-  whose rules pass the kernel's checks (`DHModule.DeductionRequirements.holds_iff_module`; the
-  signed Diffie–Hellman model in `Tamalean/Test/Theories/DHModuleDeduction.lean`). The frontend
-  does not declare them yet: it declares normal construction's requirements, proved for the
-  module's carrier (`DHModule.rtheory_layerAtomsClosed`), for the bridge only, and says in an
-  info that the model has no criteria.
-  `certify` refuses the model's lemmas, and `certify_all_traces` proves them over every trace.
-- **Source tables.** Over every trace the chains of the theory's deconstructions do not end, so the
-  model has no source table; its sources are the exposure analysis's.
+- **Source tables.** Over every trace the chains of the theory's deconstructions do not end, and
+  the frontend computes no table for the traces the criteria keep either; the model's sources are
+  the exposure analysis's.
 - **Tables of variants at its symbols.** The carrier records none
   (`DHModule.rtheory_variants_soundModulo` holds for the empty list). The search splits no
   equation at `add`, `mult`, `exp` or `gmult`, and compares normal forms once both sides are
   closed. An equation with a variable below one of them stays open where a table would have split
-  it. The info says this too.
+  it.
 - **Facts for the leaf tactics** (`Leaf.LeafTheory`), and the law of the ground equations' heads
   (`GroundHeads`), as for xor and multiset union.
 
@@ -1842,7 +1839,7 @@ so in an info. The criteria, eager splitting and default sources per model:
 | no equational builtin | the set; error if a rule takes a variable only from below a ground equation's head | ✓ | derived from the registry; over every trace, the exposure analysis after them |
 | Diffie-Hellman or xor | the set; error if a rule fails the multiplication restriction (Diffie-Hellman), or takes a variable only from below a theory symbol, a destructor or a ground equation's head | ✓ | a source table for the traces the criteria keep; the exposure analysis over every trace |
 | multiset union | one element out, union elements, pairing, the merges; fresh names unless a rule takes a variable only from below a ground equation's head | ✓, of pairs and unions | the exposure analysis's |
-| the module of group elements (`diffie-hellman-additive`) | none (an info says so); lemmas over every trace by `certify_all_traces` | — | the exposure analysis's, over every trace |
+| the module of group elements (`diffie-hellman-additive`) | the set, with Tamarin's normal-form tests (`NormalForm.deduction`) | — | the exposure analysis's, over every trace |
 
 The criteria in turn (a criterion's *forbidden pattern* closes a branch no non-redundant trace
 realizes):
@@ -1911,9 +1908,12 @@ induction (CSF'12 extended version, Lemma 1; CSF'18, Theorem 1).
   `[KD(x⊕y), KU(y⊕z)] --> [KD(x⊕z)]`). Requirements (`Xor.DeductionRequirements`): normal
   construction's, the carrier's laws (proved with destructor and ground equations), the symbols `⊕`
   and `zero`, and covered readers of `KD`. Nothing is asked of the protocol's rules.
-- *diffie-hellman-additive* (`Metatheory/Theories/DHModule/Deduction.lean`): normal constructions
-  are Tamarin's normal-form condition N1, the application is its own normal form up to the
-  arrangement of an associative-commutative symbol's arguments. A weaker condition, such as one
+- *diffie-hellman-additive* (`Metatheory/Theories/NormalForm/`, `Metatheory/Theories/DHModule/`):
+  normal constructions are Tamarin's normal-form condition N1, the application is its own normal
+  form up to the arrangement of an associative-commutative symbol's arguments; `add`, `mult`, `exp`
+  and `gmult` do not follow themselves. These tests read nothing of the module; what the module
+  proves is a closure at each of its symbols, once for normal deduction and for what the first
+  pass keeps (`NormalForm.Mode`), from which the criteria follow (`Requirements.closuresCriteria`). A weaker condition, such as one
   that only asks a construction to keep its arguments' atoms, would prune more traces and could
   probably be proved too; that is future work.
 
