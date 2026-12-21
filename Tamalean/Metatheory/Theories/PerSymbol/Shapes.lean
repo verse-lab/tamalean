@@ -216,7 +216,8 @@ variable (P) in
 linear merge's `g` is kept, of an arity past `i`, and its `h` is AC without a merge or a group; a
 ring's sum is a group and its unit kept, its symbols distinct at a ring's arities; rules at the
 root are simple.
-A merge or a root given by a general rule or a function is no primitive: it has laws of its own. -/
+A merge or a root given by a general rule or a function is no primitive: it has laws of its own,
+and so has an action (`rootLaws_action`). -/
 def Recognized (f : TSig.FunSym) : SymbolNorm TSig → Prop
   | .kept => True
   | .ac u none => (u, .kept) ∈ P.entries
@@ -233,6 +234,7 @@ def Recognized (f : TSig.FunSym) : SymbolNorm TSig → Prop
       [a, n, z, f, o].Nodup ∧ [a, n, z, f, o].map TSig.funArity = [2, 1, 0, 2, 0]
   | .root (.rules rs) => SimpleRules P f rs
   | .root (.fn _) => False
+  | .root (.action _ _ _) => False
 
 /-- A primitive normalizes its results by the table's symbols only: two normalizers and entries
 that agree on them give it the same normal forms. -/
@@ -256,6 +258,7 @@ theorem apply_base_congr {f : TSig.FunSym} {k : SymbolNorm TSig} (hr : Recognize
       rcases args with _ | ⟨_, _ | ⟨_, _ | _⟩⟩ <;>
         simp only [SymbolNorm.apply, MergeForm.toMerge, Merge.linear, linBuild, (hb _ _ hg).1,
           (hb _ _ hh).1]
+  | .root (.action _ _ _), _ => rfl
   | .root (.rules rs), _ => rfl
 
 theorem mem_equations {e : GTermPattern TSig × GTermPattern TSig} :
@@ -364,6 +367,7 @@ theorem Laws.ofShapes (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ P.equ
     | .inverse m u, hr => exact ⟨none, lookup_of_mem hr⟩
     | .ring a n z o, hr =>
         exact ⟨lookup_of_mem hr.1, lookup_of_mem hr.2.1, hr.2.2.1, hr.2.2.2, hEq _ _ hk⟩
+    | .root (.action _ _ _), hr => exact hr.elim
     | .root (.rules rs), hr =>
         exact rootLaws_of_simple hr fun e he => hEq _ _ hk e (by simpa [SymbolNorm.equations])
   refine ⟨fun e => hE e, ?_, fun e he => ?_, hsym, fun e he σ hσ => ?_⟩
@@ -396,6 +400,7 @@ theorem Laws.ofShapes (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ P.equ
               simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
               rcases hq with rfl | rfl <;> exact linPats_freshFree rfl
           | some .cancel, _ => simp [MergeForm.equation] at he; subst he; rfl
+    | .root (.action _ _ _), hr => exact hr.elim
     | .root (.rules rs), hr =>
         obtain ⟨⟨ps, hl, hps⟩, hrk, -⟩ := hr.1 e he
         simp only [Bool.and_eq_true]
@@ -455,6 +460,7 @@ theorem Laws.ofShapes (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ P.equ
                 simp [MergeForm.equation] at he; subst he
                 simp [patInTheory, patInTheoryList, hf, hu]
       | .root (.rules rs), hr => exact simpleRule_inTheory hf (hr.1 e he)
+      | .root (.action _ _ _), hr => exact hr.elim
   · -- both sides of each equation have one normal form
     obtain ⟨f, k, hk, he⟩ := mem_equations.mp he
     have hr := hs _ _ hk
@@ -496,6 +502,7 @@ theorem Laws.ofShapes (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ P.equ
               exact agree_cancel hop hu (cancel_laws (hEq _ _ hk _ (by
                 simp [SymbolNorm.equations, MergeForm.equation]))) σ hσ
     | .root (.rules rs), hr => exact agree_root (lookup_of_mem hk) hr he σ hσ
+    | .root (.action _ _ _), hr => exact hr.elim
 
 /-- **The laws of a table of primitives**, written out: `Laws.ofShapes`, its two facts by `simp`
 unfolding the given definitions (the table, the theory's equations). -/
@@ -507,7 +514,8 @@ macro_rules
         (fun _ => by
           simp only [$defs,*, EquationalTheory.equations, PerSymbol.equations, PerSymbol.acSpec,
             PerSymbol.acDecls, AC.ACSpec.equations, AC.SpineDecl.equations, Spine.swapEq,
-            Tamalean.Spec.Theories.AC.equations, SymbolNorm.equations, SymbolNorm.unitEquation,
+            Tamalean.Spec.Theories.AC.equations, SymbolNorm.equations, RootForm.equations,
+            SymbolNorm.unitEquation,
             MergeForm.equation, SymbolNorm.isAC, Bool.false_eq_true, reduceIte, List.filterMap_cons,
             List.filterMap_nil, List.flatMap_cons, List.flatMap_nil, Option.map_some,
             Option.map_none, Option.bind_some,
