@@ -1,0 +1,51 @@
+/* The homomorphic tally of `Tamalean/Examples/HEncMonoid/henc_tally.spthy`, over the builtin
+   `additive-homomorphic-encryption`, whose plaintexts and ciphertexts form abelian groups.  A
+   tallier publishes its public key; each voter encrypts a fresh vote under it and posts the
+   ballot; the tallier adds two posted ballots homomorphically and decrypts only the sum.
+   `Corrupt` leaks the tallier's secret key.
+
+   The builtin is Tamalean's and not Tamarin's: Tamarin does not load this file. */
+theory HEncGroupTally
+begin
+
+builtins: additive-homomorphic-encryption
+
+rule Setup_Tallier:
+  [ Fr(~skT) ]
+-->
+  [ !SkT(~skT), !PkT(hpk(~skT)), Out(hpk(~skT)) ]
+
+rule Cast_Vote:
+  [ !PkT(pkT), Fr(~v) ]
+--[ Cast(pkT, ~v, henc(~v, pkT)) ]->
+  [ Out(henc(~v, pkT)) ]
+
+rule Tally:
+  [ !SkT(skT), In(c1), In(c2) ]
+--[ Tally(hpk(skT), c1, c2, hdec(hadd(c1, c2), skT)) ]->
+  [ ]
+
+rule Corrupt:
+  [ !SkT(skT) ]
+--[ Corrupt(hpk(skT)) ]->
+  [ Out(skT) ]
+
+/* A tallier can sum two different votes cast under its key. */
+lemma tally_executable: exists-trace
+  "Ex pkT c1 c2 t v1 v2 #i #j #k.
+     Tally(pkT, c1, c2, t) @ #i & Cast(pkT, v1, c1) @ #j & Cast(pkT, v2, c2) @ #k
+       & not (v1 = v2)"
+
+/* If the two ballots a tallier summed were cast under its key, its result is the sum of the two
+   votes.  It says nothing of ballots the attacker posts. */
+lemma tally_integrity:
+  "All pkT c1 c2 t v1 v2 #i #j #k.
+     Tally(pkT, c1, c2, t) @ #i & Cast(pkT, v1, c1) @ #j & Cast(pkT, v2, c2) @ #k
+       ==> t = padd(v1, v2)"
+
+/* The attacker cancels a cast vote: it posts the ballot and its inverse, and the tally decrypts
+   the empty sum. */
+lemma vote_cancelled: exists-trace
+  "Ex pkT c1 c2 v #i #j. Tally(pkT, c1, c2, pzero) @ #i & Cast(pkT, v, c1) @ #j"
+
+end

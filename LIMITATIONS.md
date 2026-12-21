@@ -1745,6 +1745,9 @@ and `pzero`, written as applications, and the equations AC of `padd` and `hadd`,
 inverses, `hadd(henc(x, k), henc(y, k)) = henc(padd(x, y), k)` and `hdec(henc(x, hpk(y)), y) = x`.
 Its key symbol `hpk` is its own, not the `pk` of other builtins. A model over it gets and lacks
 exactly what a model over the module does (§7.3), with the theory's own layer-atom and swap laws.
+Without tables of variants at its symbols, `certify` finds no trace in which the attacker cancels a
+cast vote by posting the ballot `c` and `hneg(c)` (`Tamalean/Examples/HEncGroup`): the tally's
+equation `hdec(hadd(c, c2), s) = pzero` stays open, and the trace is written by hand.
 `Tamalean/Test/Frontend/HomomorphicBuiltin.lean` pins this down.
 
 ## 8. Lemmas that mention `KU`, and redundancy criteria
