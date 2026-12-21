@@ -122,7 +122,7 @@ end Split
 /-! ## The criterion among a model's criteria -/
 
 /-- The elimination of `forbiddenStep`, and its facts. -/
-@[expose] def forbiddenPass {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+@[expose] noncomputable def forbiddenPass {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {heads : List (TransparentHead registry)} (R : Requirements registry heads)
     (F : FreshRequirements registry R.deduction.deduction) :
     RedundancyStep.Pass registry (Builtin.splitCriteria registry heads R F).NonRedundant

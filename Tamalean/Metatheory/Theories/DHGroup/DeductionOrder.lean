@@ -345,15 +345,13 @@ forbidden patterns are added where the frontend assembles the requirements
 (`DeductionRequirements.order`). -/
 def orderClosure (heads : List (TransparentHead registry)) :
     DeductionOrder.OrderClosure registry C.tests heads where
-  block := orderBlock registry heads C.constructors
   unfollowed := false
   forbidden := forbiddenExp S C.tests.inT
   forbidden_unfollowed st h := by
     simp only [forbiddenExp, Bool.and_eq_true, decide_eq_true_eq] at h
     obtain ⟨-, -, hr⟩ := theoryDeconstruction?_eq_some h.1
-    exact ⟨⟨(S.exp, S.exp), by
-      simp [show C.tests.notFollows = TheoryDeduction.notItself [S.exp] from rfl], hr⟩, rfl⟩
-  spec := by
+    exact ⟨⟨S.exp, by simp [show C.tests.single = [S.exp] from rfl], hr⟩, rfl⟩
+  exists_block := ⟨orderBlock registry heads C.constructors, by
     intro fresh acc t st g i hF hacc hk _ hth hg hi hrule hadm hkeys hprem hnk
     have hprem' : (GFact.KU (registry.theory.normTerm (st.valuation ⟨i⟩)) ∈ t.persistent ∧
           GFact.KD (registry.theory.normTerm (st.valuation ⟨i⟩)) ∉ t.persistent) ∨
@@ -498,7 +496,7 @@ def orderClosure (heads : List (TransparentHead registry)) :
       · simp only [forbiddenExp, Bool.and_eq_true, decide_eq_true_eq] at hforb
         obtain ⟨-, -, hr⟩ := theoryDeconstruction?_eq_some hforb.1
         have hi0 : 0 < Sig.funArity S.inv := by rw [C.ok.arity_inv]; exact Nat.one_pos
-        exact S.exp_ne_inv (kdTheoryRule_inj hi0 (hrule.symm.trans hr)).1.symm
+        exact S.exp_ne_inv (kdTheoryRule_inj hi0 (hrule.symm.trans hr)).1.symm⟩
 
 end DeductionRequirements
 

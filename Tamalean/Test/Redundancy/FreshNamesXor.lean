@@ -197,15 +197,23 @@ example : (registry.replayFrom initialState built).isSome = true ∧
     normalDeduction registryNormalDeduction.tests built ∧ freshNamesCriterion built := by
   decide +kernel
 
+/-- The criterion's first pass with xor's block (`orderBlock`), from which its closure is built:
+the requirements' `simulateAt` reads the block the closure's statement chooses, which the kernel
+does not evaluate. -/
+def simulated (dt : GDetailedTrace S) : GDetailedTrace S :=
+  DeductionOrder.simulateWith registry true registryNormalDeduction.tests.inT
+    registryNormalDeduction.tests.single registryDeductionOrder.closure.forbidden
+    (orderBlock registry [registryPairingHead] registryNormalDeduction.constructors) dt
+
 /-- **The first pass drops the reception of the built sum**, whose `KU` came first, and answers
 the deconstruction by xor's block: `d_xor_0(~b ⊕ ~c, ~b)` on the received key, which concludes
 `KD(~c)`, its `coerce`, and `ku_xor(~c, ~a)`.  No construction gives `KU(~a ⊕ ~c)`: the run knows
 `~c` only inside `~b ⊕ ~c`.  The `coerce` of `~a ⊕ ~c` is left out. -/
-example : names (registryDeductionOrder.simulateAt true built) =
+example : names (simulated built) =
     ["fr", "fr", "fr", "Three", "irecv", "coerce", "irecv", "coerce", "ku_xor", "irecv",
       "coerce", "d_xor_0", "coerce", "ku_xor", "isend"] := by decide +kernel
 
-example : ((registryDeductionOrder.simulateAt true built).map fun st =>
+example : ((simulated built).map fun st =>
     (st.valuation ⟨0⟩, st.valuation ⟨1⟩))[11]? = some (bc, b) := by decide +kernel
 
 /-! ### The pattern -/

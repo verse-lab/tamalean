@@ -122,29 +122,30 @@ def requirements : NormalDeduction.Requirements registry where
 def eliminate (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
   eliminateDH registry C.constructors C.normal.inT dt
 
-theorem eliminate_eq (dt : GDetailedTrace Sig) :
-    C.eliminate dt = NormalDeduction.eliminate C.requirements dt := rfl
+theorem eliminate_eq (dt : GDetailedTrace Sig) : C.eliminate dt =
+    NormalDeduction.eliminateWith registry C.requirements.deduction.inT
+      (closureBlock registry C.constructors) dt := rfl
 
 variable {dt : GDetailedTrace Sig}
 
 /-- **The elimination keeps a trace valid.** -/
 theorem eliminate_valid (hv : registry.ValidTrace dt) : registry.ValidTrace (C.eliminate dt) :=
-  NormalDeduction.eliminate_valid C.requirements hv
+  NormalDeduction.eliminateWith_valid C.requirements C.closureBlock_spec hv
 
 /-- **The elimination's result meets the criterion**: normal constructions, deconstructions of
 exponentiations at the base and of inverses only, and no exponentiation after another. -/
 theorem eliminate_criterion (hv : registry.ValidTrace dt) :
     normalDeduction C.tests (C.eliminate dt) :=
-  NormalDeduction.eliminate_criterion C.requirements hv.1
+  NormalDeduction.eliminateWith_criterion C.requirements C.closureBlock_spec hv.1
 
 /-- **The elimination keeps the labels** that are no `KU` actions, in order. -/
 theorem kuFreeLabels_eliminate (hv : registry.ValidTrace dt) :
     (C.eliminate dt).kuFreeLabels = dt.kuFreeLabels :=
-  NormalDeduction.kuFreeLabels_eliminate C.requirements hv.1
+  NormalDeduction.kuFreeLabels_eliminateWith C.requirements C.closureBlock_spec hv.1
 
 /-- The elimination's result derives no `KU` and no `KD` fact twice. -/
 theorem eliminate_derivedOnce (hv : registry.ValidTrace dt) : DerivedOnce (C.eliminate dt) :=
-  NormalDeduction.eliminate_derivedOnce C.requirements hv.1
+  NormalDeduction.eliminateWith_derivedOnce C.requirements C.closureBlock_spec hv.1
 
 /-- **The criterion implies normal construction's**: a normal construction at a symbol of the
 DH group concludes an application of one. -/
