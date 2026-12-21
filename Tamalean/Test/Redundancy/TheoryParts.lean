@@ -4,27 +4,38 @@ public import Tamalean
 public import Tamalean.Test.Theories.SumTally
 public import Tamalean.Test.Theories.SumXor
 public import Tamalean.Test.Theories.SumGroup
+public import Tamalean.Test.Theories.SumHom
+public import Tamalean.Test.Theories.HEncGroup
 meta import Tamalean
 meta import Tamalean.Test.Theories.SumTally
 meta import Tamalean.Test.Theories.SumXor
 meta import Tamalean.Test.Theories.SumGroup
+meta import Tamalean.Test.Theories.SumHom
+meta import Tamalean.Test.Theories.HEncGroup
 
 /-!
 # Criteria per theory of a table
 
-Three models over a theory whose normalizer is a union of tables, read as a table
-(`PerSymbolTheory`).  The frontend groups the table's symbols into its theories and gives each the
-slice of the check the kernel decides for it:
+Models over a theory whose normalizer is a union of tables, read as a table (`PerSymbolTheory`).
+The frontend groups the table's symbols into its theories and gives each the slice of the check
+the kernel decides for it:
 
 * **the homomorphic tally next to a sum** (`sum_tally_parts.spthy`, `Test/Theories/SumTally.lean`):
   the sum's non-cancelling slice and the tally's extracting slice at `hdec`;
 * **xor next to a sum** (`sum_xor.spthy`, `Test/Theories/SumXor.lean`): the sum's non-cancelling
   slice and xor's, from the table's cancelling entry, also with `signing`'s ground equation;
 * **an abelian group next to a sum** (`sum_group.spthy`, `Test/Theories/SumGroup.lean`): the sum's
-  non-cancelling slice and the group's, from the table's group entry.
+  non-cancelling slice and the group's, from the table's group entry;
+* **an additive homomorphism next to a sum** (`sum_hom_parts.spthy`, `Test/Theories/SumHom.lean`):
+  the homomorphism's theory, whose plaintexts form a group, passes no check, so it gets the exempt
+  slice, with an info that says why; the sum keeps its slice;
+* **homomorphic encryption over groups** (`henc_group_whole.spthy`, `Test/Theories/HEncGroup.lean`):
+  one theory, some of whose entries are no primitives of it, such as the sum of ciphertexts, a
+  group with a merge, so it gets the exempt slice with the table's own layer-atom law.
 
-Each slice has an order closure, so their union gives the model the full set of built-in criteria.
-`certify` proves the tally's lemmas over the traces they keep.
+Where each slice has an order closure, their union gives the model the full set of built-in
+criteria; with the exempt slice, those up to the commutative criterion.  `certify` proves the
+tally's lemmas and the exempt models' exists-trace lemmas over the traces they keep.
 -/
 
 @[expose] public section
@@ -132,5 +143,77 @@ example : ¬ normalDeduction registrySlices.tests [dgm₁] := by
   exact absurd this (by decide +kernel)
 
 end SumGroup
+
+/-! ## An additive homomorphism next to a sum -/
+
+open Tamalean.Test.Theories.SumHom (normalized perSymbol laws Symbols) in
+instance : PerSymbolTheory Symbols :=
+  PerSymbolTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws
+
+/--
+info: tamarin_theory: `registry` is over a theory the model supplies whose theory at `henc`,
+`hadd`, `hzero`, `padd`, `pneg`, `pzero` passes none of the kernel's checks (non-cancelling,
+cancelling, group, extracting): its entries at `hadd`, `padd`, `pneg` cancel beyond an argument,
+it is not xor's cancelling entry nor a group without a merge, and none of its rules extracts an
+argument.  It gets the exempt slice, with its layer-atom law alone and no order closure, so the
+model's criteria stop at deconstruction at the first argument of a commutative symbol
+(`Slice.deductionCriteria`); the other theories keep their slices.
+-/
+#guard_msgs (whitespace := lax) in
+tamarin_theory_file "../Spthy/spthy/sum_hom_parts.spthy"
+  with_theories [Tamalean.Test.Theories.SumHom.normalized]
+
+namespace SumHomParts
+
+/-- The sum's theory, and the homomorphism's exempt one, which has no order closure. -/
+example : registryPart0 .msum ∧ registryPart0 .tag ∧ registryPart1 .henc ∧ registryPart1 .hadd ∧
+    registryPart1 .hzero ∧ registryPart1 .padd ∧ registryPart1 .pneg ∧ registryPart1 .pzero := by
+  decide
+example : registrySlices.order = none := rfl
+
+/-- `d_msum_0` at a fresh name. -/
+def dmsum : GStep protocolSig :=
+  ⟨AttackerRules.kdTheory protocolSig .msum 0 (by decide), fun _ => .fresh 0, registry.theory⟩
+
+/-- **The sum keeps its restriction next to the exempt theory**: no deconstruction at the sum. -/
+example : ¬ normalDeduction registrySlices.tests [dmsum] := by
+  intro h
+  have := (h.1 dmsum (by simp)).2 .msum 0 (by decide) (by decide) rfl
+  exact absurd this (by decide +kernel)
+
+set_option tamalean.searchCompiled false in
+theorem sent_executable : Lemmas.sent_executable := by
+  certify
+
+end SumHomParts
+
+/-! ## Homomorphic encryption over groups, one theory -/
+
+open Tamalean.Test.Theories.HEncGroup (normalized perSymbol eqsWithoutAC laws Symbols) in
+instance : PerSymbolTheory Symbols :=
+  PerSymbolTheory.ofPerSymbol perSymbol eqsWithoutAC laws
+
+/--
+info: tamarin_theory: `registry` is over a theory the model supplies whose theory at `henc`,
+`pzero`, `hzero`, `hdec`, `hpk`, `hadd`, `hneg`, `padd`, `pneg` passes none of the kernel's checks
+(non-cancelling, cancelling, group, extracting): its entries at `hdec`, `hadd`, `hneg` are no
+primitive of it the kernel's check recognizes.  It gets the exempt slice, with its layer-atom law
+alone and no order closure, so the model's criteria stop at deconstruction at the first argument
+of a commutative symbol (`Slice.deductionCriteria`).
+-/
+#guard_msgs (whitespace := lax) in
+tamarin_theory_file "../Spthy/spthy/henc_group_whole.spthy"
+  with_theories [Tamalean.Test.Theories.HEncGroup.normalized]
+
+namespace HEncGroupWhole
+
+/-- One theory, exempt with the table's own layer-atom law. -/
+example : registrySlices.order = none := rfl
+
+set_option tamalean.searchCompiled false in
+theorem sent_executable : Lemmas.sent_executable := by
+  certify
+
+end HEncGroupWhole
 
 end Tamalean.Test.Redundancy.TheoryParts

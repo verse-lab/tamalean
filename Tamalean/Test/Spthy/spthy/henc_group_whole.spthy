@@ -1,0 +1,17 @@
+/* Additively homomorphic encryption over groups (`Tamalean/Test/Theories/HEncGroup.lean`), as free
+   functions, which `with_theories` makes one table of one theory
+   (`Tamalean/Test/Redundancy/TheoryParts.lean`).  A message is sent encrypted. */
+theory HEncGroupWhole
+begin
+
+functions: henc/2, hdec/2, hpk/1, hadd/2, hneg/1, hzero/0, padd/2, pneg/1, pzero/0
+
+rule Send:
+  [ Fr(~m), Fr(~k) ]
+--[ Sent(~m) ]->
+  [ Out(hpk(~k)), Out(henc(~m, hpk(~k))) ]
+
+lemma sent_executable: exists-trace
+  "Ex m #i. Sent(m) @ #i"
+
+end

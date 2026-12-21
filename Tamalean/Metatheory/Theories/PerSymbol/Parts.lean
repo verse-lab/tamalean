@@ -428,6 +428,7 @@ frontend groups a table's symbols by them into the table's theories. -/
 def entryNames : SymbolNorm TSig → List TSig.FunSym
   | .ac u (some (.linear g _ _ h one)) => [u, g, h] ++ one.toList
   | .ac u _ => [u]
+  | .group i u (some (.linear g _ _ h one)) => [i, u, g, h] ++ one.toList
   | .group i u _ => [i, u]
   | .inverse m u => [m, u]
   | .ring a n z o => [a, n, z, o]
@@ -494,6 +495,10 @@ theorem of_table {Φ : GTheory Sig → Prop}
 theorem tableCarrier : TableCarrier (carrier S D hd) (table S) :=
   of_table (Φ := (TableCarrier · (table S))) S D hd fun hc hd =>
     TableCarrier.withDestructors (laws S) D hc hd
+
+/-- **The table's layer-atom law**, for the carrier. -/
+theorem tableLayer : (carrier S D hd).LayerAtomsLaw (layer (table S)) :=
+  (tableCarrier S D hd).layerAtomsLaw (laws S)
 
 /-- **xor's facts at a cancelling entry**, for the carrier. -/
 theorem cancelCarrier {op u : Sig.FunSym} (hc : cancelAtB (table S) op u = true) :

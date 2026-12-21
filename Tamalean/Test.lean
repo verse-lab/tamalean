@@ -197,6 +197,7 @@ public import Tamalean.Test.Theories.RTheoryFresh
 public import Tamalean.Test.Theories.SumTally
 public import Tamalean.Test.Theories.SumXor
 public import Tamalean.Test.Theories.SumGroup
+public import Tamalean.Test.Theories.SumHom
 public import Tamalean.Test.Theories.XorTheory
 public import Tamalean.Metatheory.Theories.Multiset.LeafAttr
 
