@@ -27,9 +27,9 @@ the closure of normal deduction is the construction from the arguments when the 
 normal, and otherwise its normal form is a known argument; the closure of deconstruction before
 construction is never asked for, since no deconstruction is admitted.  Both are local
 (`localClosure`, `localOrderClosure`): they hold for any tests that agree with the theory's at its
-symbols, so they compose with another theory's by `LocalClosure.union`.  The criteria
-(`Requirements.criteria`) are sound with no hypothesis (`Requirements.holds_iff`), given the
-carrier's construction laws.
+symbols, so the theory's slice (`slice`) composes with another theory's (`Slice.union`).  The
+criteria (`Requirements.criteria`) are sound with no hypothesis (`Requirements.holds_iff`), given
+the carrier's construction laws.
 -/
 
 @[expose] public section
@@ -49,7 +49,7 @@ def GTheory.OffLayerArgument (T : GTheory Sig) (inT : Sig.FunSym → Bool) : Pro
 end Tamalean.Engine
 
 namespace Tamalean.Metatheory.Theories.NonCancelling
-open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.KnowledgeInvariant
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -105,24 +105,27 @@ theorem coerceAll_extends {D : TheoryDeduction Sig}
 /-- **The closure of normal deduction, locally**: for a normal application, `coerce` the
 arguments where needed, then the construction; otherwise the normal form is one of the arguments,
 known already.  It holds for any tests that agree with the theory's at its symbols, so it composes
-with any other theory's (`LocalClosure.union`). -/
-def localClosure (hn : NormalConstruction.Requirements registry)
-    (hoff : registry.theory.OffLayerArgument hn.inT) :
-    LocalClosure registry (deduction registry.theory hn.inT) where
+with any other theory's (`LocalClosure.union`).  It reads `coerce` and the construction rules from
+the registry's shape, and that the theory's symbols are constructors. -/
+def localClosure (inT : Sig.FunSym → Bool) (hco : AttackerRules.coerce Sig ∈ registry.rules)
+    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+    (hnd : ∀ g, inT g = true → Sig.isDestructor g = false)
+    (hoff : registry.theory.OffLayerArgument inT) :
+    LocalClosure registry (deduction registry.theory inT) where
   block acc g args :=
     if hg : Sig.isDestructor g = false then
       args.flatMap (coerceTo registry acc) ++ [kuStep registry g hg args]
     else []
   spec := by
-    intro D hD acc t g args hacc hnd _ hg hlen hargs hnot
-    cases hon : onLayer hn.inT (registry.theory.normTerm (.func g args)) with
+    intro D hD _ acc t g args hacc hnd' _ hg hlen hargs hnot
+    cases hon : onLayer inT (registry.theory.normTerm (.func g args)) with
     | false =>
         exact absurd (hargs _ (hoff g hg args (fun a ha => (hargs a ha).1) hon)).2 hnot
     | true =>
-        have hgd := hn.not_destructor hg
+        have hgd := hnd g hg
         obtain ⟨t₁, h₁, hKU⟩ := coerceAll_extends (D := D)
-          hn.coerce_mem hacc args (fun v hv => (hargs v hv).2) hnd (fun _ h => h)
-        obtain ⟨_, _, _, hs⟩ := hn.split
+          hco hacc args (fun v hv => (hargs v hv).2) hnd' (fun _ h => h)
+        obtain ⟨_, _, _, hs⟩ := hsplit
         have hmap : args.map registry.theory.normTerm = args :=
           (List.map_congr_left fun a ha => (hargs a ha).1).trans (List.map_id _)
         obtain ⟨t₂, h₂, hres⟩ := Extends.construction (D := D)
@@ -139,7 +142,8 @@ def localClosure (hn : NormalConstruction.Requirements registry)
 def closure (hn : NormalConstruction.Requirements registry)
     (hoff : registry.theory.OffLayerArgument hn.inT) :
     TheoryClosure registry (deduction registry.theory hn.inT) :=
-  (localClosure hn hoff).toClosure
+  (localClosure hn.inT hn.coerce_mem hn.split (fun _ h => hn.not_destructor h) hoff).toClosure
+    fun g hgd hgT args => (hn.roots g hgd hgT args).1
 
 /-- **The closure of deconstruction before construction, locally**: never asked for, since no
 deconstruction at the theory's symbols is admitted. -/
@@ -148,7 +152,7 @@ def localOrderClosure (T : GTheory Sig) (inT : Sig.FunSym → Bool)
     LocalOrderClosure registry (deduction T inT) heads where
   block _ _ _ := []
   spec := by
-    intro D hD _ _ _ _ g i _ _ _ _ _ hg hi hrule hadm
+    intro D hD _ _ _ _ _ g i _ _ _ _ _ hg hi hrule hadm
     have h := hadm g i (hD.inT g hg) hi hrule
     rw [hD.admits g hg] at h
     exact absurd h Bool.false_ne_true
@@ -156,8 +160,32 @@ def localOrderClosure (T : GTheory Sig) (inT : Sig.FunSym → Bool)
 /-- **The closure of deconstruction before construction.** -/
 def orderClosure (T : GTheory Sig) (inT : Sig.FunSym → Bool)
     (heads : List (TransparentHead registry)) :
-    DeductionOrder.OrderClosure registry (deduction T inT) heads :=
-  (localOrderClosure T inT heads).toOrderClosure
+    DeductionOrder.OrderClosure registry (deduction T inT) heads where
+  block _ _ _ := []
+  singles := false
+  spec := by
+    intro _ _ _ _ g i _ _ _ _ _ hg hi hrule hadm
+    exact absurd (hadm g i hg hi hrule) Bool.false_ne_true
+
+/-- **The theory's slice**, for a model over several theories: its symbols `inT` are
+constructors, decided with normal construction's check of them (`okB`), and the carrier's law
+holds for them. -/
+def slice (inT : Sig.FunSym → Bool) (hok : NormalConstruction.okB registry inT = true)
+    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+    (hoff : registry.theory.OffLayerArgument inT) (heads : List (TransparentHead registry)) :
+    Slice registry heads where
+  tests := deduction registry.theory inT
+  onLayer _ _ _ _ _ h := h
+  single g hg := absurd hg List.not_mem_nil
+  commutative _ _ _ _ _ := rfl
+  canonical g _ hg h := by
+    change onLayer _ _ = true
+    rw [h]
+    exact hg
+  closure := localClosure inT (NormalConstruction.okB_parts hok).1 hsplit
+    (fun _ h => NormalConstruction.okB_not_destructor hok h) hoff
+  patterns := patterns registry inT
+  order := some (localOrderClosure registry.theory inT heads)
 
 end Closures
 

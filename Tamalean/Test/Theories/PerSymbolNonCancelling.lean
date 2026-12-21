@@ -63,30 +63,26 @@ instance : NonCancellingTheory Symbols :=
 end MSum
 
 
-/-! ## Two non-cancelling theories' closures compose -/
+/-! ## Two non-cancelling theories' slices compose -/
 
 namespace Union
 
-open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Theories.NonCancelling
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.KnowledgeInvariant
+  Tamalean.Metatheory.Theories.NonCancelling
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
-/-- The closures of two theories that cancel at most to an argument, with disjoint symbols, are
-the closures of their union. -/
-example (hn₁ hn₂ : NormalConstruction.Requirements registry)
-    (h₁ : registry.theory.OffLayerArgument hn₁.inT) (h₂ : registry.theory.OffLayerArgument hn₂.inT)
-    (heads : List (TransparentHead registry))
-    (hdisj : ∀ g, hn₁.inT g = true → hn₂.inT g = false) :
-    TheoryClosure registry
-        ((deduction registry.theory hn₁.inT).union (deduction registry.theory hn₂.inT)) ×
-      DeductionOrder.OrderClosure registry
-        ((deduction registry.theory hn₁.inT).union (deduction registry.theory hn₂.inT)) heads :=
-  ⟨(localClosure hn₁ h₁).union (localClosure hn₂ h₂) hdisj (by simp [deduction])
-      (by simp [deduction]),
-    (localOrderClosure registry.theory hn₁.inT heads).union
-      (localOrderClosure registry.theory hn₂.inT heads) hdisj (by simp [deduction])
-      (by simp [deduction])⟩
+/-- The slices of two theories that cancel at most to an argument, with disjoint symbols, unite
+into a slice with an order closure, so a model over the two gets the built-in criteria
+(`Slice.criteria`). -/
+example (in₁ in₂ : Sig.FunSym → Bool) (hok₁ : NormalConstruction.okB registry in₁ = true)
+    (hok₂ : NormalConstruction.okB registry in₂ = true)
+    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+    (h₁ : registry.theory.OffLayerArgument in₁) (h₂ : registry.theory.OffLayerArgument in₂)
+    (heads : List (TransparentHead registry)) (hdisj : ∀ g, in₁ g = true → in₂ g = false) :
+    ((slice in₁ hok₁ hsplit h₁ heads).union (slice in₂ hok₂ hsplit h₂ heads) hdisj).order.isSome :=
+  rfl
 
 end Union
 
