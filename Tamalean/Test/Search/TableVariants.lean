@@ -1,0 +1,125 @@
+module
+
+public import Tamalean.Metatheory
+public import Tamalean.Test.Theories.HEncGroup
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Metatheory
+meta import Tamalean.Test.Theories.HEncGroup
+meta import Tamalean.Engine.Tactics.RefutationInteractive
+
+/-!
+# Tables of variants from a theory's table
+
+A theory described per symbol (`PerSymbol`) gives each symbol it rewrites at the root by rules a
+table of variants (`PerSymbol.variants`): a case per rule and the case where none fires.  Its
+rewrite theory records them (`PerSymbol.rtheory`), so the search splits applications of those
+symbols as it splits Diffie–Hellman's exponentiation.  On a model over additively homomorphic
+encryption over groups (`Tamalean/Test/Theories/HEncGroup.lean`):
+
+1. **the tables**: `henc`'s, with the case of `henc(pzero, z) ⇒ hzero`, and `hdec`'s, with the
+   cases of its two rules; the groups `hadd` and `padd` get none;
+2. **`isFresh(henc(?0, ?1))` closes**: each case's result is `hzero` or an encryption, no name;
+3. **`hdec(?0, ?1)` equal to a fresh name** ends at one solution, the decryption of an encryption
+   of the name; the decryption of `hzero` is `pzero`, and an irreducible decryption no name.
+
+Without the tables the search has no move at these leaves.
+-/
+
+@[expose] public section
+
+open Tamalean.Spec
+
+namespace Tamalean.Test.Search.TableVariants
+
+open Tamalean.Test.Theories
+
+/--
+info: tamarin_theory: `registry` is over a theory the model supplies (`with_theories`), for which no redundancy criteria are proved: it is declared without criteria, so `certify` refuses its all-traces lemmas, and `certify_all_traces` proves them over every trace, with the sources of the exposure analysis.
+-/
+#guard_msgs in
+tamarin_theory HEGroup with_theories [HEncGroup.normalized]
+functions: henc/2, hdec/2, hpk/1, hadd/2, hneg/1, hzero/0, padd/2, pneg/1, pzero/0
+rule Setup: [Fr(~sk)] --[Key(~sk)]-> [!Sk(~sk), Out(hpk(~sk))]
+end
+
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker
+open HEGroup
+
+abbrev S := protocolSig
+abbrev Pat := S.GTermPattern
+
+private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
+private def fr (k : Nat) : Pat := .fresh k
+private def isFresh (t : Pat) : Constraint S := .termCondition (.isFresh t)
+abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
+
+/-- The constraints of a context are as the checker writes them. -/
+private def asWritten (ctx : Ctx S) : Bool :=
+  ctx.all fun c => c.toNormal registry.theory == c && c.normalShapedB registry.theory
+
+/-- The tags of the moves the search accepts. -/
+private def tags (ctx : Ctx S) : List String :=
+  (Search.acceptedMoves registry {} ctx {}).map (Search.reductionTag ·.1)
+
+/-- Every equation of a context holds as its definitions leave it. -/
+private def solved (ctx : Ctx S) : Bool :=
+  let rc := Search.readCtx ctx
+  let defs := ctxDefs registry.theory rc
+  (Search.eqTermList rc).all fun (a, b) => Search.equated registry defs (defs.length + 1) a b
+
+/-- The open leaves of the search from a context with fuel `10`: each with the moves of its path,
+and whether every equation holds there. -/
+private def ends (ctx : Ctx S) : List (List String × Bool) :=
+  match Search.synthPlanE registry {} 10 ctx with
+  | .ok _ => []
+  | .error ls => ls.map fun l => (l.path.map (Search.reductionTag ·.move), solved l.ctx)
+
+private def enc (a b : Pat) : Pat := .func .henc [a, b]
+private def dec (a b : Pat) : Pat := .func .hdec [a, b]
+
+/-! ## 1. The tables -/
+
+/-- `henc` and `hdec` have tables, of two and three cases. -/
+example : registry.theory.variants.map (fun V => (V.sym, V.arity, V.cases.length)) =
+    [(.henc, 2, 2), (.hdec, 2, 3)] := by decide +kernel
+
+/-- `hdec`'s first case is decryption: the ciphertext is an encryption, normal (`henc` has a
+rule), under the key's public key. -/
+example : (registry.theory.variants[1]?.bind (·.cases.head?)).map
+      (fun c => (c.args, c.eqs, c.normal, c.result)) =
+    some ([enc (mv 0) (.func .hpk [mv 1]), mv 1], [], [enc (mv 0) (.func .hpk [mv 1])], mv 0) := by
+  decide +kernel
+
+/-! ## 2. `isFresh(henc(?0, ?1))` -/
+
+private def encLeaf : Ctx S := [isFresh (enc (mv 0) (mv 1)), .last ⟨0⟩]
+
+example : asWritten encLeaf = true := by decide +kernel
+
+#guard tags encLeaf == ["sortVariants"]
+
+-- the split closes every case
+#guard ends encLeaf == []
+
+/-! ## 3. A decryption equal to a fresh name -/
+
+private def decLeaf : Ctx S := [eq (dec (mv 0) (mv 1)) (fr 5), .last ⟨0⟩]
+
+example : asWritten decLeaf = true := by decide +kernel
+
+/-- Three cases, one per variant of `hdec`… -/
+example : (checkReduction registry decLeaf (.variants (dec (mv 0) (mv 1)) (fr 5))).map
+    List.length = some 3 := by decide +kernel
+
+-- …of which only the decryption of an encryption of `~5` stays open, where every equation holds
+#guard ends decLeaf == [(["variants", "substitute", "substitute"], true)]
+
+/-- The same name as a definition sorted fresh: the split replaces the definition. -/
+private def decDef : Ctx S := [isFresh (mv 2), eq (dec (mv 0) (mv 1)) (mv 2), .last ⟨0⟩]
+
+example : asWritten decDef = true := by decide +kernel
+
+#guard ends decDef == [(["defVariants", "substitute"], true)]
+
+end Tamalean.Test.Search.TableVariants

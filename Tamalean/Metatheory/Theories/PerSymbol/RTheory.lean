@@ -6,6 +6,7 @@ public import Tamalean.Metatheory.Theories.PerSymbol.Ring
 public import Tamalean.Metatheory.Theories.NormalizedEquationalTheory
 public import Tamalean.Metatheory.Theory.JoinSound
 public import Tamalean.Metatheory.Proof.Invariants.ACLayerAtoms
+public import Tamalean.Metatheory.Theories.PerSymbol.Variants
 import Tamalean.Metatheory.ModuloE.EquationsSound
 
 /-!
@@ -17,7 +18,8 @@ From `PerSymbol.Laws` alone: `PerSymbol.top` is canonical on canonical arguments
 the rewrite theory, whose kept symbols keep their arguments (`RTheory.keepsArgs`: the search
 splits an equation of two of their applications) and whose AC-only symbols are unions
 (`RTheory.unions`: the search matches an equation at one), and
-`NormalizedEquationalTheory.ofPerSymbol` the theory the frontend reads.
+`NormalizedEquationalTheory.ofPerSymbol` the theory the frontend reads.  It records the tables of
+variants of the symbols with rules at the root (`PerSymbol.variants`), on which the search splits.
 -/
 
 @[expose] public section
@@ -601,6 +603,8 @@ def rtheory (P : PerSymbol TSig) (E rules : Equations TSig) (h : Laws P E rules)
       (fun _ _ heq => by cases heq; exact hg')
     obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hcm
     exact ⟨a, ha, hsub⟩
+  variants := P.variants
+  variants_sound _ hV := variants_sound h (topCanon h) hV
 
 theorem rtheory_equations : ∀ e, e ∈ (rtheory P E rules h).equations ↔ e ∈ E :=
   fun e => (h.equations e).symm

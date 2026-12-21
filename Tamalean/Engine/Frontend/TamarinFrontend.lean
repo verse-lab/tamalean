@@ -130,8 +130,10 @@ Surface conventions:
   attacker (with `T`'s swap law); at the associative and commutative symbol `T` names for the leaf
   tactics (`leafUnion?`), if any, the leaf tactics' facts for it.  It gets no redundancy criteria
   (an info says so), so `certify_all_traces` proves its lemmas over every trace; no source table;
-  and no tables of variants.  Not supported yet: a second theory or an equational builtin beside
-  `T`, and a `T` with `unionSymbols` or attacker rules;
+  and the tables of variants `T`'s rewrite theory records (for a theory described per symbol, at
+  the symbols its table rewrites at the root by rules, `PerSymbol.variants`), without the theorems
+  about them that completeness reads (`emitCarrierLaws`).  Not supported yet: a second theory or an
+  equational builtin beside `T`, and a `T` with `unionSymbols` or attacker rules;
 * `functions: f/1, g/2` declares symbols (and fixes their order); `equations: d(c(x)) = x`
   declares destructor axioms — the framework represents exactly the subterm-convergent
   ones, and a non-representable equation is a hard error rather than a silent drop.
