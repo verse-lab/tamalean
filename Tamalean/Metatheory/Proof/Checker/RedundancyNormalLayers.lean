@@ -480,11 +480,12 @@ the theories' symbols. -/
 def layeredConstruction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (L : NormalConstruction.Layers registry) : RedundancyStep registry (fun _ => True) where
   criterion := layeredCriterion L.own
-  eliminate := layeredEliminate registry L.own
-  valid _ hv _ := layeredEliminate_valid L hv
-  establishes _ hv _ := layeredEliminate_criterion L hv.1
-  preserves _ _ _ := trivial
-  labels dt _ _ := kuFreeLabels_layeredEliminate L dt
+  eliminate := RedundancyStep.Pass.exists
+    { eliminate := layeredEliminate registry L.own
+      valid _ hv _ := layeredEliminate_valid L hv
+      establishes _ hv _ := layeredEliminate_criterion L hv.1
+      preserves _ _ _ := trivial
+      labels dt _ _ := kuFreeLabels_layeredEliminate L dt }
   patterns := [(kuOffLayerOf L.roots _).weaken fun _ h => ⟨h.1, h.2.joint⟩]
 
 end Tamalean.Metatheory

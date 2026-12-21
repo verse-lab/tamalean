@@ -1230,27 +1230,28 @@ checker's, `Builtin.unionEvidence`.) -/
 @[expose] def unionElementsStep :
     RedundancyStep registry (UnionElements.belowOne registry heads u req).NonRedundant where
   criterion := ElementsFirst u
-  eliminate := unionEliminate registry heads u req.isConstructor req.binary
-  valid _ hv _ :=
-    mergeEliminate_valid _ (fun _ => GFact.isPersistent_of_isKD)
-      (mergeEliminate_valid _ (fun _ => GFact.isPersistent_of_isKU) (unionInsert_valid req hv))
-  establishes _ hv _ :=
-    have hv₁ := unionInsert_valid req hv
-    elementsFirst_mergeEliminate req _
-      (mergeEliminate_valid _ (fun _ => GFact.isPersistent_of_isKU) hv₁).1
-      (elementsFirst_mergeEliminate req _ hv₁.1 (elementsFirst_unionInsert req hv.1))
-  preserves _ hv hn :=
-    have hs := (mergeEliminate_sublist _ _).trans (mergeEliminate_sublist _ _)
-    oneElementOut_iff.mpr
-      ⟨StepLocal.sublist
-          (pairingCriterion_unionInsert req hv.1 (oneElementOut_iff.mp hn).1) hs,
-        (mergeEliminate_mergedBy GFact.isKU _).sublist (mergeEliminate_sublist _ _),
-        mergeEliminate_mergedBy GFact.isKD _,
-        StepLocal.sublist
-          (oneElementOut_unionInsert req hv.1 (oneElementOut_iff.mp hn).2.2.2) hs⟩
-  labels _ hv _ :=
-    (kuFreeLabels_mergeEliminate _ _).trans
-      ((kuFreeLabels_mergeEliminate _ _).trans (kuFreeLabels_unionInsert req hv.1))
+  eliminate := RedundancyStep.Pass.exists
+    { eliminate := unionEliminate registry heads u req.isConstructor req.binary
+      valid _ hv _ :=
+        mergeEliminate_valid _ (fun _ => GFact.isPersistent_of_isKD)
+          (mergeEliminate_valid _ (fun _ => GFact.isPersistent_of_isKU) (unionInsert_valid req hv))
+      establishes _ hv _ :=
+        have hv₁ := unionInsert_valid req hv
+        elementsFirst_mergeEliminate req _
+          (mergeEliminate_valid _ (fun _ => GFact.isPersistent_of_isKU) hv₁).1
+          (elementsFirst_mergeEliminate req _ hv₁.1 (elementsFirst_unionInsert req hv.1))
+      preserves _ hv hn :=
+        have hs := (mergeEliminate_sublist _ _).trans (mergeEliminate_sublist _ _)
+        oneElementOut_iff.mpr
+          ⟨StepLocal.sublist
+              (pairingCriterion_unionInsert req hv.1 (oneElementOut_iff.mp hn).1) hs,
+            (mergeEliminate_mergedBy GFact.isKU _).sublist (mergeEliminate_sublist _ _),
+            mergeEliminate_mergedBy GFact.isKD _,
+            StepLocal.sublist
+              (oneElementOut_unionInsert req hv.1 (oneElementOut_iff.mp hn).2.2.2) hs⟩
+      labels _ hv _ :=
+        (kuFreeLabels_mergeEliminate _ _).trans
+          ((kuFreeLabels_mergeEliminate _ _).trans (kuFreeLabels_unionInsert req hv.1)) }
 
 variable {registry heads u req} in
 /-- The traces union elements keep on top of pairing, the merges and one element out, as
@@ -1276,30 +1277,31 @@ keep all of them and fresh names. -/
         (unionElementsStep registry heads u req)).NonRedundant
     where
   criterion := freshNamesCriterion
-  eliminate dt := mergeEliminate GFact.isKD (mergeEliminate GFact.isKU (freshEliminate registry dt))
-  valid _ hv _ :=
-    mergeEliminate_valid _ (fun _ => GFact.isPersistent_of_isKD)
-      (mergeEliminate_valid _ (fun _ => GFact.isPersistent_of_isKU) (freshEliminate_valid hr hv))
-  establishes dt _ _ :=
-    StepLocal.sublist (freshEliminate_criterion dt)
-      ((mergeEliminate_sublist _ _).trans (mergeEliminate_sublist _ _))
-  preserves dt hv hn := by
-    have hv₁ := freshEliminate_valid hr hv
-    have hv₂ := mergeEliminate_valid GFact.isKU (fun _ => GFact.isPersistent_of_isKU) hv₁
-    have hs : List.Sublist
-        (mergeEliminate GFact.isKD (mergeEliminate GFact.isKU (freshEliminate registry dt)))
-        (freshEliminate registry dt) :=
-      (mergeEliminate_sublist _ _).trans (mergeEliminate_sublist _ _)
-    obtain ⟨hp, -, -, ho, he⟩ := unionElements_iff.mp hn
-    refine unionElements_iff.mpr ⟨?_, ?_, mergeEliminate_mergedBy GFact.isKD _, ?_, ?_⟩
-    · exact StepLocal.sublist (pairingCriterion_freshEliminate heads hp) hs
-    · exact (mergeEliminate_mergedBy GFact.isKU _).sublist (mergeEliminate_sublist _ _)
-    · exact StepLocal.sublist (oneElementOut_freshEliminate ho) hs
-    · exact elementsFirst_mergeEliminate req _ hv₂.1
-        (elementsFirst_mergeEliminate req _ hv₁.1 (elementsFirst_freshEliminate req hr hv.1 he))
-  labels _ hv _ :=
-    (kuFreeLabels_mergeEliminate _ _).trans
-      ((kuFreeLabels_mergeEliminate _ _).trans (kuFreeLabels_freshEliminate hr hv.1))
+  eliminate := RedundancyStep.Pass.exists
+    { eliminate dt := mergeEliminate GFact.isKD (mergeEliminate GFact.isKU (freshEliminate registry dt))
+      valid _ hv _ :=
+        mergeEliminate_valid _ (fun _ => GFact.isPersistent_of_isKD)
+          (mergeEliminate_valid _ (fun _ => GFact.isPersistent_of_isKU) (freshEliminate_valid hr hv))
+      establishes dt _ _ :=
+        StepLocal.sublist (freshEliminate_criterion dt)
+          ((mergeEliminate_sublist _ _).trans (mergeEliminate_sublist _ _))
+      preserves dt hv hn := by
+        have hv₁ := freshEliminate_valid hr hv
+        have hv₂ := mergeEliminate_valid GFact.isKU (fun _ => GFact.isPersistent_of_isKU) hv₁
+        have hs : List.Sublist
+            (mergeEliminate GFact.isKD (mergeEliminate GFact.isKU (freshEliminate registry dt)))
+            (freshEliminate registry dt) :=
+          (mergeEliminate_sublist _ _).trans (mergeEliminate_sublist _ _)
+        obtain ⟨hp, -, -, ho, he⟩ := unionElements_iff.mp hn
+        refine unionElements_iff.mpr ⟨?_, ?_, mergeEliminate_mergedBy GFact.isKD _, ?_, ?_⟩
+        · exact StepLocal.sublist (pairingCriterion_freshEliminate heads hp) hs
+        · exact (mergeEliminate_mergedBy GFact.isKU _).sublist (mergeEliminate_sublist _ _)
+        · exact StepLocal.sublist (oneElementOut_freshEliminate ho) hs
+        · exact elementsFirst_mergeEliminate req _ hv₂.1
+            (elementsFirst_mergeEliminate req _ hv₁.1 (elementsFirst_freshEliminate req hr hv.1 he))
+      labels _ hv _ :=
+        (kuFreeLabels_mergeEliminate _ _).trans
+          ((kuFreeLabels_mergeEliminate _ _).trans (kuFreeLabels_freshEliminate hr hv.1)) }
   patterns := [kdFresh hr.laws]
 
 /-- **The built-in redundancy criteria of a model over a union**: pairing for the transparent

@@ -272,10 +272,9 @@ What is checked here, in a model whose one rule sends `h('c')`:
   with the patterns `illegalCoerce` and `kdFresh`, and MinimalPSK's and those of a model with a
   ground equation; a Diffie-Hellman model fails the requirements (models with ground equations:
   `GroundCriteria`);
-* the elimination on a concrete trace, by `decide`: an attacker who receives `h('c')` and
-  coerces it has the reception removed and the `coerce` replaced by `pub 'c'` and `ku_h`; the
-  result replays, has the same labels once `KU` actions and silent steps are dropped, and
-  concludes no `KD` without a fresh name, where the input concludes one;
+* a concrete trace, by `decide`: an attacker who receives `h('c')` and coerces it concludes a
+  `KD` without a fresh name, and the criteria keep a trace with its labels
+  (`RedundancyCriteria.eliminate`);
 * the branches of solving `KU(h('c'))`, by `rfl`: the `coerce` branch places `KD(h('c'))` in a
   state, which `kdFresh` closes over non-redundant traces and nothing closes over every trace;
 * terms that are not ground: `kdFresh` closes `KD(h(?0))` in a state when `?0` is public-sorted,
@@ -388,39 +387,18 @@ def dt : GDetailedTrace S := registry.traceOf received
 /-- The run is a run of the model. -/
 example : (registry.replay received).isSome = true := by decide
 
-/-- **The elimination removes the reception and constructs the coerced `h('c')`** from the public
-name `'c'`… -/
-example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) = ["Publish", "pub", "ku_h"] := by
-  decide
-
-/-- …which still replays… -/
-example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by decide
-
-/-- …with the same labels once `KU` actions and silent steps are dropped… -/
-example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide
-
-/-- …and the same `KU(h('c'))`, now after a `KU('c')`. -/
-example : (criteria.eliminate dt).map (·.label) =
-    [0, ((([.KU c] : List (GAction S.toGActionSignature))) : ActionLabel S),
-      ((([.KU hc] : List (GAction S.toGActionSignature))) : ActionLabel S)] := by
-  decide
-
 /-- The input concludes `KD(h('c'))`, without a fresh name… -/
 example : (dt.filter fun st => touchesFreshFreeKD st).map (·.lawfulRule.rule.name) =
     ["irecv", "coerce"] := by
   decide
 
-/-- …the result neither reads nor concludes such a `KD`. -/
-example : ((criteria.eliminate dt).filter fun st => touchesFreshFreeKD st) = [] := by decide
-
 private theorem dt_valid : registry.ValidTrace dt :=
   ⟨GRuleRegistry.replay_traces (by decide), GDetailedTrace.freshUnique_of_occ (by decide)⟩
 
-/-- The same from the elimination's specification: a valid, non-redundant trace. -/
-theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
-    criteria.NonRedundant (criteria.eliminate dt) :=
-  let ⟨hv, hn, _⟩ := criteria.eliminate_spec dt dt_valid
-  ⟨hv, hn⟩
+/-- The criteria keep a valid trace with the labels of `dt`. -/
+theorem eliminate_dt : ∃ dt', registry.ValidTrace dt' ∧ criteria.NonRedundant dt' ∧
+    dt'.kuFreeLabels = dt.kuFreeLabels :=
+  criteria.eliminate dt dt_valid
 
 /-! ## The branches of solving `KU(h('c'))` -/
 
