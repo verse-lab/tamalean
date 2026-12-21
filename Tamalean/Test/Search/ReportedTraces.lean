@@ -6,25 +6,24 @@ meta import Tamalean.Metatheory
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
-# The trace `certify` reports: its redundancy elimination
+# The trace `certify` reports: as built
 
 When the search of `certify` fails, it builds a trace from an open leaf, a construction that keeps
-the built-in redundancy criteria by design, and the kernel checks it.  The statement's criteria
-may be others, and their redundancy elimination may change that trace.  `certify` then reports
-the trace the elimination gives, where the kernel's check accepts it too
-(`Search.eliminateWitness`); and where it does not, the trace as built, with what the elimination
-did.  This file pins that down on a model of two rules and criteria of its own:
+the built-in redundancy criteria by design, and the kernel checks it against the statement.  The
+statement's criteria may be others, which need not keep that trace: `certify` reports it as
+built all the same.  An attack among the traces the criteria keep is an attack over every trace,
+and for a bridgeable formula the bridge takes an attack over every trace back to the traces they
+keep.  This file pins that down on a model of two rules and criteria of its own:
 
 * **the criterion "public names first"** (`pubFirst`): the attacker's `pub` steps, which have no
   premises, come before every other step.  Its elimination moves them to the front, which keeps
   a run a run (`pubFirst_traces`) and the labels that are not `KU` actions, in order
   (`pubFirst_labels`);
 * **a bridgeable lemma over these criteria**: the trace built from the leaf learns the public name
-  after the run starts, and `certify` reports its redundancy elimination, which learns it first;
-  the kernel checks the eliminated trace, and the negation of the lemma is proved by it;
-* **a lemma that mentions `KU`, over every trace**, with the criteria the model's: the trace built
-  violates it because the attacker learns the name late, its redundancy elimination does not,
-  and `certify` proves the negation by the trace as built, with a note that says so.
+  after the run starts, which the criteria do not keep; `certify` reports it, the kernel checks
+  it, and the negation of the lemma is proved by it through the bridge;
+* **a lemma that mentions `KU`, over every trace**, with the criteria the model's: `certify`
+  proves the negation by the trace as built.
 -/
 
 @[expose] public section
@@ -188,7 +187,7 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Test.Search.ReportedTraces
 
 abbrev S := protocolSig
 
-/-! ## A bridgeable lemma: the eliminated trace is reported -/
+/-! ## A bridgeable lemma: the trace as built is reported -/
 
 /-- No name is accepted after a run starts: false.  Bridgeable. -/
 abbrev acceptedFirst : TraceFormula S :=
@@ -202,12 +201,10 @@ kernel checked that it is a trace of the model that violates the lemma's formula
 check of a trace does not decide these criteria (these criteria are not the built-in ones), and
 need not: the formula is bridgeable, so the trace's redundancy elimination is a trace they keep
 that violates it too (`Witness.not_holdsNonRedundant_of_check_of_bridgeable`)
-The redundancy elimination of the statement's criteria changes the trace built from a leaf of the
-search (5 steps) into the one below.
 attack trace (5 steps; ~n is a fresh name, $c a public name):
-  0. pub: [] --[KU($A')]-> [KU($A')]
-  1. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
-  2. Start: [Fr(~0)] --[Started(~0)]-> []
+  0. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
+  1. Start: [Fr(~0)] --[Started(~0)]-> []
+  2. pub: [] --[KU($A')]-> [KU($A')]
   3. isend: [KU($A')] --[K($A')]-> [In($A')]
   4. Accept: [In($A')] --[Accepted($A')]-> []
 -/
@@ -215,12 +212,12 @@ attack trace (5 steps; ~n is a fresh name, $c a public name):
 example : acceptedFirst.HoldsNonRedundant registry (pubFirstCriteria registry) := by
   certify
 
--- The negation is proved by the eliminated trace, through the bridge: the kernel checks it, and
--- the statistics show it.
+-- The negation is proved by the trace as built, through the bridge: the kernel checks it, and the
+-- statistics show it.
 /--
-  0. pub: [] --[KU($A')]-> [KU($A')]
-  1. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
-  2. Start: [Fr(~0)] --[Started(~0)]-> []
+  0. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
+  1. Start: [Fr(~0)] --[Started(~0)]-> []
+  2. pub: [] --[KU($A')]-> [KU($A')]
   3. isend: [KU($A')] --[K($A')]-> [In($A')]
   4. Accept: [In($A')] --[Accepted($A')]-> []
 -/
@@ -229,7 +226,7 @@ set_option tamalean.certifyStats true in
 theorem accepted_late : ¬ acceptedFirst.HoldsNonRedundant registry (pubFirstCriteria registry) := by
   certify
 
-/-! ## A lemma that mentions `KU`: the trace as built is reported, with a note -/
+/-! ## A lemma that mentions `KU`: the trace as built is reported -/
 
 section Declared
 
@@ -244,10 +241,8 @@ abbrev knownFirst : TraceFormula S :=
 
 example : knownFirst.bridgeableB = false := by decide
 
+-- The negation is proved by the trace as built, which the criteria do not keep.
 /--
-info: certify: the trace is redundant under the model's criteria, and eliminating its redundancy
-removes the violation; the goal is proved by the trace as built (6 steps; ~n is a fresh name, $c a
-public name):
   0. pub: [] --[KU($A')]-> [KU($A')]
   1. isend: [KU($A')] --[K($A')]-> [In($A')]
   2. Accept: [In($A')] --[Accepted($A')]-> []
@@ -255,7 +250,8 @@ public name):
   4. Start: [Fr(~0)] --[Started(~0)]-> []
   5. pub: [] --[KU($A')]-> [KU($A')]
 -/
-#guard_msgs in
+#guard_msgs (substring := true) in
+set_option tamalean.certifyStats true in
 theorem known_late : ¬ ModuloTheory.Holds registry knownFirst := by
   certify
 

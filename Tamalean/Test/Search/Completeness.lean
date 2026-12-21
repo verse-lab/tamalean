@@ -363,14 +363,6 @@ info: 'Tamalean.Metatheory.Witness.satNonRedundant_of_check_of_bridgeable' depen
 #print axioms Witness.satNonRedundant_of_check_of_bridgeable
 
 /--
-info: 'Tamalean.Metatheory.Witness.eliminate_of_check_of_bridgeable' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in
-#print axioms Witness.eliminate_of_check_of_bridgeable
-
-/--
 info: 'Tamalean.Engine.Refutation.Search.SearchReachable.move_of_unsolved' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
