@@ -141,21 +141,21 @@ example (hadd : ClosureCoreSwapAt registry requirements.tests (· = theorySymbol
         g ≠ theorySymbols.mult)
     (h₂ : OrderCoreRest registry requirements.tests [head]) {φ : TraceFormula protocolSig}
     (hb : φ.bridgeableB = true) :=
-  requirements.holds_iff_mult ringCarrier (fun _ h => by
-      rcases h with rfl | rfl | rfl | rfl | rfl <;> decide +kernel)
+  requirements.holds_iff_mult ringCarrier.ring (fun _ h => by
+      rcases h with rfl | rfl | rfl | rfl | rfl <;> decide +kernel) (not_single _)
     [head] hadd h₁ h₂ constructionLaws hb
 
 /-- The core at `add`. -/
 example : ClosureCoreSwapAt registry requirements.tests (· = theorySymbols.add) :=
-  requirements.addCore ringCarrier (by decide +kernel)
+  requirements.addCore ringCarrier.ring (not_single _) (by decide +kernel)
 
 /--
-info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.closureCoreSwap_of_add' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Theories.NormalForm.Requirements.closureCoreSwap_of_add' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms DeductionRequirements.closureCoreSwap_of_add
+#print axioms Requirements.closureCoreSwap_of_add
 
 /-- **The case study's carrier computes the module.** -/
 theorem fullCarrier : FullCarrier registry.theory theorySymbols :=
@@ -166,7 +166,7 @@ theorem fullCarrier : FullCarrier registry.theory theorySymbols :=
 theorem outside : ClosureCoreSwapAt registry requirements.tests
     fun g => ¬ ModSym theorySymbols g :=
   requirements.closureCoreSwapAt_outside fun g hg => by
-    cases g <;> first | rfl | exact absurd (by simp [ModSym, RingSym, theorySymbols]) hg
+    cases g <;> first | rfl | exact absurd (by simp [ModSym, Theories.DHModule.RingSym, theorySymbols]) hg
 
 /-- The same, with the closures at `mult` and `exp` proved from the cores at `add` and `gmult`. -/
 example (hadd : ClosureCoreSwapAt registry requirements.tests (· = theorySymbols.add))
@@ -206,7 +206,7 @@ theorem modSyms (g : protocolSig.FunSym) (hg : requirements.normal.inT g = true)
     ModSym theorySymbols g := by
   by_contra h
   have : requirements.normal.inT g = false := by
-    cases g <;> first | rfl | exact absurd (by simp [ModSym, RingSym, theorySymbols]) h
+    cases g <;> first | rfl | exact absurd (by simp [ModSym, Theories.DHModule.RingSym, theorySymbols]) h
   rw [this] at hg
   cases hg
 

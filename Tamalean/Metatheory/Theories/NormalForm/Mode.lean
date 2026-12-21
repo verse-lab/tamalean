@@ -7,9 +7,9 @@ import Tamalean.Metatheory.Search.RegistryFacts
 /-!
 # Blocks under an invariant
 
-A theory's closures, such as an abelian group's (`GroupNeg.lean`, `GroupSum.lean`) and the
-module's (`DHModule/ClosureMult.lean`, `ClosureExp.lean`), are proved once for two invariants on
-the run, as a `Mode`: normal deduction, for Gap 1
+A theory's closures, such as an abelian group's (`GroupNeg.lean`, `GroupSum.lean`), a
+commutative ring's (`RingProduct.lean`) and the module's (`DHModule/ClosureExp.lean`), are proved
+once for two invariants on the run, as a `Mode`: normal deduction, for Gap 1
 (`Mode.plain`), and what the first pass of deconstruction before construction keeps, for Gap 2
 (`ModeKept.lean`).
 

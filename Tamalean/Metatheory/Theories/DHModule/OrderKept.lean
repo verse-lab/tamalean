@@ -49,7 +49,7 @@ theorem closesAt {M : Mode registry C.tests} {g : Sig.FunSym}
   have hsyms : C.normal.inT S.add = true ∧ C.normal.inT S.neg = true ∧
       C.normal.inT S.zero = true :=
     ⟨hring _ (.inl rfl), hring _ (.inr (.inl rfl)), hring _ (.inr (.inr (.inl rfl)))⟩
-  have hadd : AddCloses registry C M := fun hacc hnd honce hlen hargs =>
+  have hadd : Requirements.AddCloses registry S.toRing C M := fun hacc hnd honce hlen hargs =>
     C.addCloses hmod.toRing.toModule.group hsyms (not_single S) hacc hnd honce hlen hargs
   have hgm : ClosesAt registry C M S.gmult := C.gmultCloses hmod hring hgrp hadd
   obtain ⟨-, hneg, hzer⟩ := arities S
