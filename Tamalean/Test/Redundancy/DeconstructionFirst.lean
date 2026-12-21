@@ -274,14 +274,13 @@ What is checked here:
 
 * the model's criteria and evidence, MinimalPSK's and a model's with a ground equation, and that
   a Diffie-Hellman model does not pass the requirements;
-* the elimination on a concrete trace in which the attacker builds a ciphertext under a leaked
-  key, has it echoed, receives it and decrypts it: the reception and the decryption are dropped,
-  since the attacker built what they deconstruct; the result replays, has the same labels, and
-  meets the criterion, where the input does not;
-* the elimination on a concrete trace of a model with an equation whose right-hand side sits two
-  levels below its carrier, `dec(enc(g(x), k), k) = x`: the attacker builds `enc(g(~s), 'k')`,
-  has it echoed and decrypts the copy he receives; the decryption is *rebased* onto Tamarin's
-  rule one level down, `kd_0_0_dec_enc`, from the `KD(g(~s))` he received before;
+* a concrete trace in which the attacker builds a ciphertext under a leaked key, has it echoed,
+  receives it and decrypts it, which the criterion does not keep, and that the criteria keep a
+  trace with its labels (`RedundancyCriteria.eliminate`);
+* a model with an equation whose right-hand side sits two levels below its carrier,
+  `dec(enc(g(x), k), k) = x`, whose walk down the equation reaches Tamarin's rule one level down,
+  `kd_0_0_dec_enc`, and a run in which the attacker builds `enc(g(~s), 'k')`, has it echoed and
+  decrypts the copy he receives;
 * the branches of `kdBeforeKu`, by `decide`, a context closed by it over non-redundant traces
   only, and the search's move, at a slot whose step is known too;
 * one message under two patterns: a logged `KU(?2)` is ordered after `KD(senc(?0, ?1))` once the
@@ -388,30 +387,13 @@ example : MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt := by decide
 example : ¬ DeconstructionFirst (transparentTerm registry [registryPairingHead])
     registry.theory.argwise dt := by decide
 
-/-- **The model's criteria, the built-in ones, drop the reception and the decryption** of the ciphertext
-the attacker built with their elimination… -/
-example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
-    ["fr", "Leak", "irecv", "fr", "gen_fresh", "coerce", "ku_senc", "isend", "Echo"] := by
-  decide
-
-/-- …which still replay… -/
-example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by decide
-
-/-- …with the same labels once `KU` actions and silent steps are dropped… -/
-example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide
-
-/-- …and meet the criterion. -/
-example : DeconstructionFirst (transparentTerm registry [registryPairingHead])
-    registry.theory.argwise (criteria.eliminate dt) := by decide
-
 private theorem dt_valid : registry.ValidTrace dt :=
   ⟨GRuleRegistry.replay_traces (by decide), GDetailedTrace.freshUnique_of_occ (by decide)⟩
 
-/-- The same from the elimination's specification: a valid, non-redundant trace. -/
-theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
-    criteria.NonRedundant (criteria.eliminate dt) :=
-  let ⟨hv, hn, _⟩ := criteria.eliminate_spec dt dt_valid
-  ⟨hv, hn⟩
+/-- The criteria keep a valid trace with the labels of `dt`. -/
+theorem eliminate_dt : ∃ dt', registry.ValidTrace dt' ∧ criteria.NonRedundant dt' ∧
+    dt'.kuFreeLabels = dt.kuFreeLabels :=
+  criteria.eliminate dt dt_valid
 
 /-! ## The ordering in the checker -/
 
@@ -688,22 +670,6 @@ def deep : List (GLawfulProtocolRule S × S.TermValuation) :=
 def dt : GDetailedTrace S := registry.traceOf deep
 
 example : (registry.replay deep).isSome = true := by decide
-
-/-- **The model's criteria, the built-in ones, rebase the decryption of the copy onto
-`kd_0_0_dec_enc`** with their elimination, from the `KD(g(~s))` the attacker received before he
-built the ciphertext; the reception of the copy is dropped.  The result replays, keeps the labels,
-and meets the criterion. -/
-example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
-    ["fr", "Setup", "irecv", "pub", "coerce", "ku_enc", "isend", "Echo", "kd_0_0_dec_enc",
-      "coerce", "isend"] := by
-  decide
-
-example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by decide
-
-example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide
-
-example : DeconstructionFirst (transparentTerm registry [registryPairingHead])
-    registry.theory.argwise (criteria.eliminate dt) := by decide
 
 end Deep
 

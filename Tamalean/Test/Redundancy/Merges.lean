@@ -273,10 +273,9 @@ What is checked here:
 
 * the model's criteria and evidence, and those of a Diffie-Hellman model and of a model with a
   ground equation, which have the merges too;
-* the elimination on a concrete trace, by `decide`: an attacker who coerces a revealed key twice
-  and decrypts one ciphertext twice has the second coercion and the second decryption dropped;
-  the result replays, has the same labels once `KU` actions and silent steps are dropped, and
-  meets both merges, where the input meets neither;
+* a concrete trace, by `decide`: an attacker who coerces a revealed key twice and decrypts one
+  ciphertext twice meets neither merge, and the criteria keep a trace with its labels
+  (`RedundancyCriteria.eliminate`);
 * the branches of the two merges, by `rfl`: the checker over non-redundant traces adds the
   equality of the slots, the checker over every trace rejects both, and so do criteria without
   the evidence;
@@ -396,32 +395,13 @@ example : (registry.replay repeated).isSome = true := by decide
 example : ¬ MergedBy GFact.isKU dt := by decide
 example : ¬ MergedBy GFact.isKD dt := by decide
 
-/-- **The elimination drops the second coercion and the second decryption**, and keeps every other
-step, receiving the message before it coerces the key… -/
-example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
-    ["fr", "registerPsk", "fr", "initA", "fr", "i1Send", "revealPsk", "irecv", "irecv",
-      "coerce", "kd_sdec", "isend"] := by
-  decide
-
-/-- …which still replay… -/
-example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by decide
-
-/-- …with the same labels once `KU` actions and silent steps are dropped (the `K` of the sent
-key among them)… -/
-example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide
-
-/-- …and meet both merges. -/
-example : MergedBy GFact.isKU (criteria.eliminate dt) := by decide
-example : MergedBy GFact.isKD (criteria.eliminate dt) := by decide
-
 private theorem dt_valid : registry.ValidTrace dt :=
   ⟨GRuleRegistry.replay_traces (by decide), GDetailedTrace.freshUnique_of_occ (by decide)⟩
 
-/-- The same from the elimination's specification: a valid, non-redundant trace. -/
-theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
-    criteria.NonRedundant (criteria.eliminate dt) :=
-  let ⟨hv, hn, _⟩ := criteria.eliminate_spec dt dt_valid
-  ⟨hv, hn⟩
+/-- The criteria keep a valid trace with the labels of `dt`. -/
+theorem eliminate_dt : ∃ dt', registry.ValidTrace dt' ∧ criteria.NonRedundant dt' ∧
+    dt'.kuFreeLabels = dt.kuFreeLabels :=
+  criteria.eliminate dt dt_valid
 
 /-! ## The branches of the merges -/
 
@@ -660,9 +640,8 @@ private def twice : List (GLawfulProtocolRule S × S.TermValuation) :=
 
 example : (registry.replay twice).isSome = true := by decide
 
-/-- It derives `KU('A')` twice, which the merges drop to once. -/
+/-- It derives `KU('A')` twice. -/
 example : (registry.traceOf twice).map (·.label) = [{GAction.KU A}, {GAction.KU A}] := by decide
-example : (criteria.eliminate (registry.traceOf twice)).length = 1 := by decide
 
 /-! ## Axioms -/
 

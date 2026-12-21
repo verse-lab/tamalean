@@ -991,23 +991,24 @@ runs last.  It has no forbidden pattern. -/
 @[expose] def oneElementOutStep :
     RedundancyStep registry (UnionElements.below registry heads).NonRedundant where
   criterion := OneElementOut u
-  eliminate := oneOutEliminate registry heads u req.isConstructor req.binary
-  valid _ hv _ :=
-    mergeEliminate_valid _ (fun _ => GFact.isPersistent_of_isKD)
-      (mergeEliminate_valid _ (fun _ => GFact.isPersistent_of_isKU) (oneOutInsert_valid req hv))
-  establishes _ hv _ :=
-    StepLocal.sublist (oneElementOut_oneOutInsert req hv.1)
-      ((mergeEliminate_sublist _ _).trans (mergeEliminate_sublist _ _))
-  preserves _ hv hn :=
-    UnionElements.below_iff.mpr
-      ⟨StepLocal.sublist
-          (pairingCriterion_oneOutInsert req hv.1 (UnionElements.below_iff.mp hn).1)
-          ((mergeEliminate_sublist _ _).trans (mergeEliminate_sublist _ _)),
-        (mergeEliminate_mergedBy GFact.isKU _).sublist (mergeEliminate_sublist _ _),
-        mergeEliminate_mergedBy GFact.isKD _⟩
-  labels _ hv _ :=
-    (kuFreeLabels_mergeEliminate _ _).trans
-      ((kuFreeLabels_mergeEliminate _ _).trans (kuFreeLabels_oneOutInsert req hv.1))
+  eliminate := RedundancyStep.Pass.exists
+    { eliminate := oneOutEliminate registry heads u req.isConstructor req.binary
+      valid _ hv _ :=
+        mergeEliminate_valid _ (fun _ => GFact.isPersistent_of_isKD)
+          (mergeEliminate_valid _ (fun _ => GFact.isPersistent_of_isKU) (oneOutInsert_valid req hv))
+      establishes _ hv _ :=
+        StepLocal.sublist (oneElementOut_oneOutInsert req hv.1)
+          ((mergeEliminate_sublist _ _).trans (mergeEliminate_sublist _ _))
+      preserves _ hv hn :=
+        UnionElements.below_iff.mpr
+          ⟨StepLocal.sublist
+              (pairingCriterion_oneOutInsert req hv.1 (UnionElements.below_iff.mp hn).1)
+              ((mergeEliminate_sublist _ _).trans (mergeEliminate_sublist _ _)),
+            (mergeEliminate_mergedBy GFact.isKU _).sublist (mergeEliminate_sublist _ _),
+            mergeEliminate_mergedBy GFact.isKD _⟩
+      labels _ hv _ :=
+        (kuFreeLabels_mergeEliminate _ _).trans
+          ((kuFreeLabels_mergeEliminate _ _).trans (kuFreeLabels_oneOutInsert req hv.1)) }
 
 variable {registry heads u req} in
 /-- The traces one element out keeps on top of pairing and the merges, as conjunctions. -/

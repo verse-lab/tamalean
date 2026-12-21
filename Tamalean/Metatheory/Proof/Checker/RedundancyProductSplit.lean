@@ -648,14 +648,12 @@ end Eliminate
 
 /-! ## The criterion among a model's criteria -/
 
-/-- **The product split, as a redundancy criterion** on top of the built-in criteria with
-deconstruction before construction and fresh names (`Builtin.freshOrderCriteria`): its
-elimination's result meets them, and the split of the theory's groups (`Requirements.split`). -/
-@[expose] def splitStep {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+/-- The elimination of `splitStep`, and its facts. -/
+@[expose] def splitPass {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {heads : List (TransparentHead registry)}
     (R : Requirements registry heads) (F : FreshRequirements registry R.deduction.deduction) :
-    RedundancyStep registry (Builtin.freshOrderCriteria registry heads R F).NonRedundant where
-  criterion := GroupSplit.criterion R.split.groups
+    RedundancyStep.Pass registry (Builtin.freshOrderCriteria registry heads R F).NonRedundant
+      (GroupSplit.criterion R.split.groups) where
   eliminate := R.split.eliminate
   valid dt hv h :=
     have h' := Builtin.nonRedundant_iff_freshOrder.mp h
@@ -685,6 +683,16 @@ elimination's result meets them, and the split of the theory's groups (`Requirem
     have h' := Builtin.nonRedundant_iff_freshOrder.mp h
     R.split.kuFreeLabels_eliminate R.deduction F.facts hv.1 h'.2.1 h'.2.2.1 h'.2.2.2.2.2.1
       h'.2.2.2.2.2.2.1 h'.2.2.2.2.2.2.2
+
+/-- **The product split, as a redundancy criterion** on top of the built-in criteria with
+deconstruction before construction and fresh names (`Builtin.freshOrderCriteria`): its
+elimination's result meets them, and the split of the theory's groups (`Requirements.split`). -/
+@[expose] def splitStep {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {heads : List (TransparentHead registry)}
+    (R : Requirements registry heads) (F : FreshRequirements registry R.deduction.deduction) :
+    RedundancyStep registry (Builtin.freshOrderCriteria registry heads R F).NonRedundant where
+  criterion := GroupSplit.criterion R.split.groups
+  eliminate := (splitPass R F).exists
 
 end DeductionOrder
 

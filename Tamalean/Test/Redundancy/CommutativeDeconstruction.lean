@@ -152,28 +152,14 @@ example : (CommutativeDeconstruction.eliminate registry dt).kuFreeLabels = dt.ku
 example : secondArgument [Fun.xor] (CommutativeDeconstruction.eliminate registry dt) = 0 := by
   decide +kernel
 
-/-- **Among the model's criteria normal deduction answers the step first**, before this
-criterion's elimination runs: `d_xor_1` has no admitted instance, and the closure builds
-`~k ⊕ ~n` by `ku_xor(~k, ~n)` after a `coerce` of each name; the `coerce` of `~n` moves there
-(nothing reads `KU(~n)` before), and that of the sum goes. -/
-example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
-    ["fr", "fr", "Leak", "irecv", "irecv", "coerce", "coerce", "ku_xor"] := by
-  decide +kernel
-
-example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true ∧
-    (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels ∧
-    secondArgument [Fun.xor] (criteria.eliminate dt) = 0 := by
-  decide +kernel
-
 private theorem dt_valid : registry.ValidTrace dt :=
   ⟨GRuleRegistry.replay_traces (by decide +kernel),
     GDetailedTrace.freshUnique_of_occ (by decide +kernel)⟩
 
-/-- The same from the elimination's specification: a valid, non-redundant trace. -/
-theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
-    criteria.NonRedundant (criteria.eliminate dt) :=
-  let ⟨hv, hn, _⟩ := criteria.eliminate_spec dt dt_valid
-  ⟨hv, hn⟩
+/-- The criteria keep a valid trace with the labels of `dt`. -/
+theorem eliminate_dt : ∃ dt', registry.ValidTrace dt' ∧ criteria.NonRedundant dt' ∧
+    dt'.kuFreeLabels = dt.kuFreeLabels :=
+  criteria.eliminate dt dt_valid
 
 private def xor1Ctx : Ctx S :=
   [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .xor 1 (by decide)) fun m => .metaVar m)]
@@ -304,20 +290,6 @@ def combine : List (GLawfulProtocolRule S × S.TermValuation) :=
 def dt : GDetailedTrace S := registry.traceOf combine
 
 example : (registry.replay combine).isSome = true := by decide +kernel
-
-/-- **Normal deduction's elimination answers `d_mult_1` by a construction**: no deconstruction at
-`mult` is admitted, so the product is built by `ku_mult` from the two names, each coerced.  This
-criterion's elimination, which runs last, finds no step to swap. -/
-example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
-    ["fr", "fr", "Leak", "irecv", "irecv", "coerce", "coerce", "ku_mult"] := by
-  decide +kernel
-
-example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by
-  decide +kernel
-
-example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide +kernel
-
-example : secondArgument [Fun.mult] (criteria.eliminate dt) = 0 := by decide +kernel
 
 private def mult1Ctx : Ctx S :=
   [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .mult 1 (by decide)) fun m => .metaVar m)]
