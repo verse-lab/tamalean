@@ -504,21 +504,28 @@ variable {f u g h e : TSig.FunSym} {n i : Nat} {one : Option TSig.FunSym}
 
 theorem linPats_eval (σ : TermValuation TSig) (v : GTermPattern TSig) :
     (linPats n i v).map (·.eval σ) =
-      argPut i (v.eval σ) ((List.range (n - 1)).map fun j => σ ⟨j + 2⟩) := by
+      argPut i (v.eval σ) ((List.range (n - 1)).map fun j => σ (linKey i j)) := by
   simp [linPats, argPut_map, List.map_map, Function.comp_def]
 
 /-- **The linear equation among `E`**, at every key. -/
 theorem linear_of_mem
-    (he : ((.func f [.func g (linPats n i x), .func g (linPats n i y)],
-      .func g (linPats n i (.func h [x, y]))) : GTermPattern TSig × GTermPattern TSig) ∈ E)
+    (he : ((.func f [.func g (linPats n i (.metaVar ⟨i⟩)),
+        .func g (linPats n i (.metaVar ⟨i + 1⟩))],
+      .func g (linPats n i (.func h [.metaVar ⟨i⟩, .metaVar ⟨i + 1⟩]))) :
+        GTermPattern TSig × GTermPattern TSig) ∈ E)
     (k : List (GTerm TSig)) (a b : GTerm TSig) (hk : k.length + 1 = n) :
     EquationalEq E (.func f [.func g (argPut i a k), .func g (argPut i b k)])
       (.func g (argPut i (.func h [a, b]) k)) := by
   let σ : TermValuation TSig := fun v =>
-    if v.val = 0 then a else if v.val = 1 then b else k.getD (v.val - 2) a
-  have hK : ((List.range (n - 1)).map fun j => σ ⟨j + 2⟩) = k := by
+    if v.val = i then a else if v.val = i + 1 then b
+    else k.getD (if v.val < i then v.val else v.val - 2) a
+  have hK : ((List.range (n - 1)).map fun j => σ (linKey i j)) = k := by
     refine List.ext_getElem (by simp; omega) fun j _ hj => ?_
-    simp [σ, List.getElem?_eq_getElem hj]
+    by_cases hji : j < i
+    · simp [σ, linKey, hji, List.getElem?_eq_getElem hj, Nat.ne_of_lt hji,
+        show j ≠ i + 1 by omega]
+    · simp [σ, linKey, hji, List.getElem?_eq_getElem hj, show j + 2 ≠ i by omega,
+        show j + 2 ≠ i + 1 by omega, show ¬ j + 2 < i by omega]
   have heq := EquationalEq.equation he σ
   simp only [GTermPattern.eval_func, List.map_cons, List.map_nil, linPats_eval, hK] at heq
   simpa [σ] using heq
@@ -535,26 +542,27 @@ theorem agree_linearOf (hL : LinearLaws P E (Canon P.top) f u g n i h e one)
       Mergeable (Merge.linear P.baseTop u g n i h one) b a →
       P.top f [a, b] = ((Merge.linear P.baseTop u g n i h one).combine b a).getD (.func u []))
     (σ : TermValuation TSig) (hσ : ∀ v, Canon P.top (σ v)) :
-    norm P.top (GTerm.func f [.func g ((linPats n i x).map (·.eval σ)),
-        .func g ((linPats n i y).map (·.eval σ))]) =
-      norm P.top (.func g ((linPats n i (.func h [x, y])).map (·.eval σ))) := by
+    norm P.top (GTerm.func f [.func g ((linPats n i (.metaVar ⟨i⟩)).map (·.eval σ)),
+        .func g ((linPats n i (.metaVar ⟨i + 1⟩)).map (·.eval σ))]) =
+      norm P.top
+        (.func g ((linPats n i (.func h [.metaVar ⟨i⟩, .metaVar ⟨i + 1⟩])).map (·.eval σ))) := by
   simp only [linPats_eval, GTermPattern.eval_metaVar, GTermPattern.eval_func, List.map_cons,
     List.map_nil, norm_func]
-  set K := (List.range (n - 1)).map fun j => σ ⟨j + 2⟩ with hKdef
+  set K := (List.range (n - 1)).map fun j => σ (linKey i j) with hKdef
   have hK : ∀ a ∈ K, Canon P.top a := by simp [K, hσ]
   have hKl : K.length + 1 = n := by simp [K]; omega
-  have hx := hσ x_id
-  have hy := hσ y_id
+  have hx := hσ ⟨i⟩
+  have hy := hσ ⟨i + 1⟩
   have hKn : K.map (norm P.top) = K :=
     (List.map_congr_left fun a ha => canon_norm_eq (hK a ha)).trans (List.map_id _)
   simp only [argPut_map, hKn, norm_func, canon_norm_eq hx, canon_norm_eq hy, List.map_cons,
     List.map_nil]
   rw [hh, hg, hg, hg]
-  set A := P.baseTop g (argPut i (σ x_id) K)
-  set B := P.baseTop g (argPut i (σ y_id) K)
+  set A := P.baseTop g (argPut i (σ ⟨i⟩) K)
+  set B := P.baseTop g (argPut i (σ ⟨i + 1⟩) K)
   have hcu : Canon P.top (.func u []) := canon_func.mpr ⟨by simp, hu⟩
-  obtain ⟨hA0, hA1⟩ := hB K (σ x_id) hK hKl hx
-  obtain ⟨hB0, hB1⟩ := hB K (σ y_id) hK hKl hy
+  obtain ⟨hA0, hA1⟩ := hB K (σ ⟨i⟩) hK hKl hx
+  obtain ⟨hB0, hB1⟩ := hB K (σ ⟨i + 1⟩) hK hKl hy
   by_cases hAu : A = .func u []
   · have hxe := hA0 hAu
     rw [hAu, hxe, hL.sum.unit _ hy]
@@ -576,9 +584,10 @@ theorem agree_linear (hop : P.lookup f = some (.ac u (some (.linear g n i h one)
     (hu : P.top u [] = .func u [])
     (hg : ∀ args, P.top g args = P.baseTop g args) (hh : ∀ a b, P.top h [a, b] = P.baseTop h [a, b])
     (σ : TermValuation TSig) (hσ : ∀ v, Canon P.top (σ v)) :
-    norm P.top (GTerm.func f [.func g ((linPats n i x).map (·.eval σ)),
-        .func g ((linPats n i y).map (·.eval σ))]) =
-      norm P.top (.func g ((linPats n i (.func h [x, y])).map (·.eval σ))) := by
+    norm P.top (GTerm.func f [.func g ((linPats n i (.metaVar ⟨i⟩)).map (·.eval σ)),
+        .func g ((linPats n i (.metaVar ⟨i + 1⟩)).map (·.eval σ))]) =
+      norm P.top
+        (.func g ((linPats n i (.func h [.metaVar ⟨i⟩, .metaVar ⟨i + 1⟩])).map (·.eval σ))) := by
   have hM := linear_laws hL
   have hop' : ∀ a b, P.top f [a, b] = (Merge.linear P.baseTop u g n i h one).sum f u a b :=
     top_ac hop
@@ -612,14 +621,17 @@ def unitRule (g : TSig.FunSym) (n i : Nat) (e u : TSig.FunSym) :
   (.func g (linPats n i (.func e [])), .func u [])
 
 /-- The values that make `linPats` the key `k`. -/
-def keyVal (k : List (GTerm TSig)) : TermValuation TSig := fun v => k.getD (v.val - 2) (.const "")
+def keyVal (i : Nat) (k : List (GTerm TSig)) : TermValuation TSig :=
+  fun v => k.getD (if v.val < i then v.val else v.val - 2) (.const "")
 
 theorem linPats_keyVal {k : List (GTerm TSig)} (hk : k.length + 1 = n) (v : GTermPattern TSig) :
-    (linPats n i v).map (·.eval (keyVal k)) = argPut i (v.eval (keyVal k)) k := by
+    (linPats n i v).map (·.eval (keyVal i k)) = argPut i (v.eval (keyVal i k)) k := by
   rw [linPats_eval]
   congr 1
   refine List.ext_getElem (by simp; omega) fun j _ hj => ?_
-  simp [keyVal, List.getElem?_eq_getElem hj]
+  by_cases hji : j < i
+  · simp [keyVal, linKey, hji, List.getElem?_eq_getElem hj]
+  · simp [keyVal, linKey, hji, List.getElem?_eq_getElem hj, show ¬ j + 2 < i by omega]
 
 /-- Normalization at a root, by the root's rules alone. -/
 theorem top_eq_baseTop_root {r : RootForm TSig} (hg : P.lookup g = some (.root r))
@@ -634,7 +646,7 @@ theorem baseTop_unitRule (hg : P.lookup g = some (.root (.rules [unitRule g n i 
   show (rewriteBy (.func g (argPut i s k)) [unitRule g n i e u]).getD _ = _
   split_ifs with hs
   · subst hs
-    have := rewriteBy_eval (l := (unitRule g n i e u).1) (r := (unitRule g n i e u).2) (keyVal k)
+    have := rewriteBy_eval (l := (unitRule g n i e u).1) (r := (unitRule g n i e u).2) (keyVal i k)
       (by simp [unitRule]) (List.pairwise_singleton _ _) (List.mem_singleton_self _)
     simp only [unitRule, GTermPattern.eval_func, linPats_keyVal hk, List.map_nil] at this ⊢
     rw [this]
@@ -841,9 +853,10 @@ theorem agree_linearGroup (hop : P.lookup f = some (.group iv u (some (.linear g
     (hgf : g ≠ f) (hgi : g ≠ iv)
     (hg : ∀ args, P.top g args = P.baseTop g args) (hh : ∀ a b, P.top h [a, b] = P.baseTop h [a, b])
     (σ : TermValuation TSig) (hσ : ∀ v, Canon P.top (σ v)) :
-    norm P.top (GTerm.func f [.func g ((linPats n i x).map (·.eval σ)),
-        .func g ((linPats n i y).map (·.eval σ))]) =
-      norm P.top (.func g ((linPats n i (.func h [x, y])).map (·.eval σ))) := by
+    norm P.top (GTerm.func f [.func g ((linPats n i (.metaVar ⟨i⟩)).map (·.eval σ)),
+        .func g ((linPats n i (.metaVar ⟨i + 1⟩)).map (·.eval σ))]) =
+      norm P.top
+        (.func g ((linPats n i (.func h [.metaVar ⟨i⟩, .metaVar ⟨i + 1⟩])).map (·.eval σ))) := by
   have hm := top_groupM hop
   have hin := top_inverseM hiv hop
   refine agree_linearOf hL hB hi (top_kept hu []) hg hh
