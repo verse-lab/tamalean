@@ -1,6 +1,7 @@
 module
 
-public import Tamalean.Metatheory.Theories.DHModule.Mode
+public import Tamalean.Metatheory.Theories.NormalForm.Mode
+public import Tamalean.Metatheory.Theories.DHModule.Deduction
 public import Tamalean.Metatheory.Theories.DHModule.Group
 import Tamalean.Metatheory.Proof.Sources.Deduction
 
@@ -32,7 +33,7 @@ first pass keeps for Gap 2.
 open Tamalean.Spec
 
 namespace Tamalean.Metatheory.Theories.DHModule
-open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Theories.NormalForm
 open Tamalean.Spec.Theories.DHModule
 open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
   Tamalean.Engine.StandardRegistry

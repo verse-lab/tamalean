@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Metatheory.Theories.DHModule.Mode
+public import Tamalean.Metatheory.Theories.NormalForm.Mode
 
 /-!
 # What the first pass keeps, as a mode
@@ -22,7 +22,7 @@ before construction keeps (`DeductionOrder.Kept`), and may deconstruct at a symb
 
 open Tamalean.Spec
 
-namespace Tamalean.Metatheory.Theories.DHModule
+namespace Tamalean.Metatheory.Theories.NormalForm
 open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
 open Tamalean.Metatheory.DeconstructionFirst (kdConcludedIn kd_mem_iff kuConcludedIn ku_mem_iff)
@@ -105,4 +105,18 @@ def Mode.kept (hn : NormalConstruction.Requirements registry) (hD : D.inT = hn.i
 
   canKD hacc _ hk hfree := ⟨fun h => hk (.inl h), hfree⟩
 
-end Tamalean.Metatheory.Theories.DHModule
+namespace Requirements
+
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {singles : List Sig.FunSym}
+  (C : Requirements registry singles)
+
+/-- **What the first pass keeps, as a mode**, for the requirements. -/
+def kept (heads : List (TransparentHead registry)) (fresh : Bool)
+    (hF : fresh = true → DeductionOrder.FreshFacts registry C.tests) : Mode registry C.tests :=
+  Mode.kept C.normal rfl
+    (fun g hg => (by simpa using List.all_eq_true.mp C.single g hg :
+      C.normal.inT g = true ∧ 0 < Sig.funArity g)) heads fresh hF
+
+end Requirements
+
+end Tamalean.Metatheory.Theories.NormalForm

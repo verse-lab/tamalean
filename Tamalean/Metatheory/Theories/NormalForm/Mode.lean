@@ -1,15 +1,16 @@
 module
 
-public import Tamalean.Metatheory.Theories.DHModule.Deduction
+public import Tamalean.Metatheory.Theories.NormalForm.Deduction
 import Tamalean.Metatheory.Proof.Sources.Deduction
 import Tamalean.Metatheory.Search.RegistryFacts
 
 /-!
 # Blocks under an invariant
 
-The closures (`ClosureNeg`, `ClosureAdd`, `ClosureMult`, `ClosureExp`) are proved once for two
-invariants on the run, as a `Mode`: normal deduction, for Gap 1 (`Mode.plain`), and what the
-first pass of deconstruction before construction keeps, for Gap 2 (`ModeKept.lean`).
+A theory's closures, such as the module's (`DHModule/ClosureNeg.lean` to `ClosureExp.lean`), are
+proved once for two invariants on the run, as a `Mode`: normal deduction, for Gap 1
+(`Mode.plain`), and what the first pass of deconstruction before construction keeps, for Gap 2
+(`ModeKept.lean`).
 
 A mode says which blocks extend a run (`Ext`) and gives the steps the closures take: `KU` of a
 known term, a normal construction, a deconstruction at the first position of a term it may
@@ -22,7 +23,7 @@ deconstruct to (`Free`).  `Mode.Closes` is the closure under the mode; under `Mo
 
 open Tamalean.Spec
 
-namespace Tamalean.Metatheory.Theories.DHModule
+namespace Tamalean.Metatheory.Theories.NormalForm
 open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
   Tamalean.Engine.StandardRegistry
@@ -429,4 +430,4 @@ def Mode.plain (hn : NormalConstruction.Requirements registry) (hD : D.inT = hn.
   free _ _ _ _ _ h := h.elim
   canKD _ _ _ _ := trivial
 
-end Tamalean.Metatheory.Theories.DHModule
+end Tamalean.Metatheory.Theories.NormalForm
