@@ -779,8 +779,7 @@ def splitClosure (heads : List (TransparentHead registry)) :
     DeductionOrder.SplitClosure registry C.tests heads where
   groups := splitGroups registry S
   group _ hG := C.splitGroup hG
-  block := splitBlock registry heads C.constructors
-  spec := by
+  exists_block := ⟨splitBlock registry heads C.constructors, by
     intro acc t v hF hacc hk hc hv hKD _
     unfold splitBlock
     by_cases hku : kuConcludedIn acc v = true
@@ -789,7 +788,7 @@ def splitClosure (heads : List (TransparentHead registry)) :
         fun _ h => .inl h⟩
     · rw [ite_eq_right hku]
       obtain ⟨t', s, hKU⟩ := C.kuFromKDSplit_spec hF (termSize v + 1) v acc t (by omega) hacc hk hc hv hKD
-      exact ⟨t', s.grows, hKU, s.split, s.kuFrom⟩
+      exact ⟨t', s.grows, hKU, s.split, s.kuFrom⟩⟩
 
 end DeductionRequirements
 

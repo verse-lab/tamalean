@@ -415,61 +415,67 @@ theorem sumBlockKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (localTests x
 /-! ## The closure -/
 
 include C in
+/-- `orderBlock` answers the `d_xor_0` whose `KD` premise the run has only as `KU`, or from
+another `d_xor_0`; it may deconstruct at `⊕`. -/
+theorem orderBlock_localSpec :
+    LocalOrderClosure.Spec registry (localTests xr zr) heads true
+      (orderBlock registry heads C.constructors) := by
+  intro D hD hl hsing harg fresh acc t st g i hF hacc hk honce hth hg hi hrule hadm hkeys hprem
+    hnk
+  have hT := C.carrier
+  have hidem := registry.theory.normTerm_idempotent
+  have ha := hadm g i (hD.inT g hg) hi hrule
+  rw [hth, hD.admits g hg] at ha
+  simp only [deduction, admits, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at ha
+  obtain ⟨⟨hgx, hi0⟩, -⟩ := ha
+  subst g i
+  have har := C.ok.arity_xor
+  -- the two premises are known
+  have hKx : Known t (registry.theory.normTerm (st.valuation ⟨0⟩)) := by
+    rcases hprem with ⟨h, -⟩ | ⟨-, -, h⟩
+    · exact .inl h
+    · exact h
+  have hKk : Known t (registry.theory.normTerm (st.valuation ⟨1⟩)) :=
+    .inl (hkeys 1 (by rw [har]; exact Nat.one_lt_two) (by omega))
+  -- what the step concludes
+  have hr : registry.theory.normTerm (.func xr (constructionArgs st.valuation xr)) =
+      registry.theory.normTerm (.func xr [registry.theory.normTerm (st.valuation ⟨0⟩),
+        registry.theory.normTerm (st.valuation ⟨1⟩)]) := by
+    refine (registry.theory.normFunc_congr xr _ _ ?_)
+    simp [constructionArgs, har, List.range_succ, hidem]
+  rw [hr] at hnk ⊢
+  obtain ⟨ca, la⟩ := C.leaves_spec hl hacc honce hk.deduction hKx
+  obtain ⟨cb, lb⟩ := C.leaves_spec hl hacc honce hk.deduction hKk
+  have hLleaf : ∀ ℓ ∈ orderLeaves registry (xr := xr) (zr := zr) acc st,
+      Leaf registry xr zr acc t ℓ := by
+    intro ℓ hℓ
+    rcases List.mem_append.mp hℓ with hℓ | hℓ
+    · exact la ℓ hℓ
+    · exact lb ℓ hℓ
+  have hsum : xsum registry.theory xr zr (orderLeaves registry (xr := xr) (zr := zr) acc st) =
+      registry.theory.normTerm (.func xr [registry.theory.normTerm (st.valuation ⟨0⟩),
+        registry.theory.normTerm (st.valuation ⟨1⟩)]) :=
+    hT.eq_of_count_mod (hT.xsum_normal _) (hidem _) fun u => by
+      rw [hT.count_xsum (fun x hx => (hLleaf x hx).1) u, hT.count_xor (hidem _) (hidem _) u,
+        orderLeaves, xcountL_append]
+      have := ca u
+      have := cb u
+      omega
+  obtain ⟨t₁, g₁, hK, -⟩ := C.sumBlockKU_spec heads hD hsing harg hF _ _ (Nat.le_refl _) hacc hk
+    hLleaf
+  obtain ⟨t₂, g₂, hKU⟩ := C.kuOf_grows heads hsing harg hF (g₁.steps hacc) g₁.kept hK
+  refine ⟨t₂, g₁.trans (g₂.toBy true), ?_⟩
+  rw [← hsum]
+  exact hKU
+
+include C in
 /-- **What xor supplies for deconstruction before construction**: the block for `d_xor_0`
 whose `KD` premise the run has only as `KU`, or from another `d_xor_0` (`orderBlock`), which
 may deconstruct at `⊕`. -/
 def localOrderClosure : LocalOrderClosure registry (localTests xr zr) heads where
-  block := orderBlock registry heads C.constructors
   unfollowed := true
   unfollowed_of _ _ := rfl
-  spec := by
-    intro D hD hl hsing harg fresh acc t st g i hF hacc hk honce hth hg hi hrule hadm hkeys hprem
-      hnk
-    have hT := C.carrier
-    have hidem := registry.theory.normTerm_idempotent
-    have ha := hadm g i (hD.inT g hg) hi hrule
-    rw [hth, hD.admits g hg] at ha
-    simp only [deduction, admits, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at ha
-    obtain ⟨⟨hgx, hi0⟩, -⟩ := ha
-    subst g i
-    have har := C.ok.arity_xor
-    -- the two premises are known
-    have hKx : Known t (registry.theory.normTerm (st.valuation ⟨0⟩)) := by
-      rcases hprem with ⟨h, -⟩ | ⟨-, -, h⟩
-      · exact .inl h
-      · exact h
-    have hKk : Known t (registry.theory.normTerm (st.valuation ⟨1⟩)) :=
-      .inl (hkeys 1 (by rw [har]; exact Nat.one_lt_two) (by omega))
-    -- what the step concludes
-    have hr : registry.theory.normTerm (.func xr (constructionArgs st.valuation xr)) =
-        registry.theory.normTerm (.func xr [registry.theory.normTerm (st.valuation ⟨0⟩),
-          registry.theory.normTerm (st.valuation ⟨1⟩)]) := by
-      refine (registry.theory.normFunc_congr xr _ _ ?_)
-      simp [constructionArgs, har, List.range_succ, hidem]
-    rw [hr] at hnk ⊢
-    obtain ⟨ca, la⟩ := C.leaves_spec hl hacc honce hk.deduction hKx
-    obtain ⟨cb, lb⟩ := C.leaves_spec hl hacc honce hk.deduction hKk
-    have hLleaf : ∀ ℓ ∈ orderLeaves registry (xr := xr) (zr := zr) acc st,
-        Leaf registry xr zr acc t ℓ := by
-      intro ℓ hℓ
-      rcases List.mem_append.mp hℓ with hℓ | hℓ
-      · exact la ℓ hℓ
-      · exact lb ℓ hℓ
-    have hsum : xsum registry.theory xr zr (orderLeaves registry (xr := xr) (zr := zr) acc st) =
-        registry.theory.normTerm (.func xr [registry.theory.normTerm (st.valuation ⟨0⟩),
-          registry.theory.normTerm (st.valuation ⟨1⟩)]) :=
-      hT.eq_of_count_mod (hT.xsum_normal _) (hidem _) fun u => by
-        rw [hT.count_xsum (fun x hx => (hLleaf x hx).1) u, hT.count_xor (hidem _) (hidem _) u,
-          orderLeaves, xcountL_append]
-        have := ca u
-        have := cb u
-        omega
-    obtain ⟨t₁, g₁, hK, -⟩ := C.sumBlockKU_spec heads hD hsing harg hF _ _ (Nat.le_refl _) hacc hk
-      hLleaf
-    obtain ⟨t₂, g₂, hKU⟩ := C.kuOf_grows heads hsing harg hF (g₁.steps hacc) g₁.kept hK
-    refine ⟨t₂, g₁.trans (g₂.toBy true), ?_⟩
-    rw [← hsum]
-    exact hKU
+  exists_block := ⟨_, C.orderBlock_localSpec heads⟩
 
 end Local
 
@@ -480,18 +486,17 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {xr zr : Sig.
 
 /-- **What xor supplies for deconstruction before construction**, for a registry over xor. -/
 def orderClosure : DeductionOrder.OrderClosure registry C.tests heads where
-  block := orderBlock registry heads C.constructors
   unfollowed := true
-  spec {_ _ _ _ g _} hF hacc hk honce hth hg hi hrule hadm hkeys hprem hnk := by
+  exists_block := ⟨orderBlock registry heads C.constructors,
+    fun {_ _ _ _ g _} hF hacc hk honce hth hg hi hrule hadm hkeys hprem hnk => by
     have hgX : xorSymbols xr zr g = true := by rw [← C.inT_eq]; exact hg
-    refine (Local.localOrderClosure C.toLocal heads).spec C.agrees C.landsOff
-      C.requirements.notFollows_spec (fun g h => C.normal.not_argwise h) hF hacc hk
+    refine Local.orderBlock_localSpec C.toLocal heads C.agrees C.landsOff
+      (fun g h => C.requirements.single_spec h) (fun g h => C.normal.not_argwise h) hF hacc hk
       honce hth hgX hi hrule hadm hkeys ?_ hnk
     rcases hprem with h | ⟨hs, hgs, h⟩ | ⟨-, h, -⟩
     · exact .inl h
-    · obtain ⟨p, hp, hpg⟩ := hgs
-      exact .inr ⟨hs, ⟨p, (C.agrees.notFollows p (.inr (hpg ▸ hgX))).mp hp, hpg⟩, h⟩
-    · cases h
+    · exact .inr ⟨hs, (C.agrees.single g hgX).mp hgs, h⟩
+    · cases h⟩
 
 /-- **The requirements of deconstruction before construction for a registry over xor**: those
 of normal deduction, those of the commutative criterion, the check that the carrier's

@@ -117,7 +117,7 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 /-- **The block of the closure**: the slices' below at their symbols; at `d` where the rule fires,
 `extBlock`, whose applications below are made by their closure on any run; otherwise `coerce` the
 arguments where needed, then the construction. -/
-def overBlock (acc : GDetailedTrace Sig) (g : Sig.FunSym) (args : List Sig.GTerm) :
+noncomputable def overBlock (acc : GDetailedTrace Sig) (g : Sig.FunSym) (args : List Sig.GTerm) :
     GDetailedTrace Sig :=
   if S.tests.inT g then S.closure.block acc g args
   else if extractingFires registry.theory d args then
@@ -133,7 +133,7 @@ def overBlock (acc : GDetailedTrace Sig) (g : Sig.FunSym) (args : List Sig.GTerm
 /-- **The block of the order closure**: the slices' below at their symbols' deconstructions; at
 `d`'s, `extBlock` with `kuOf`, whose applications below are made by their `KU` closure on any
 run. -/
-def overOrderBlock (o : LocalOrderClosure registry S.tests heads) (fresh : Bool)
+noncomputable def overOrderBlock (o : LocalOrderClosure registry S.tests heads) (fresh : Bool)
     (acc : GDetailedTrace Sig) (st : GStep Sig) : GDetailedTrace Sig :=
   if (theoryDeconstruction? S.tests.inT st.lawfulRule.rule).isSome then o.block fresh acc st
   else
@@ -150,8 +150,7 @@ variable
 include hok hsplit in
 /-- **The closure of normal deduction over the slices below.** -/
 def overClosure : LocalClosure registry (S.tests.union (atTests registry.theory d)) where
-  block := overBlock S R L hd
-  spec := by
+  exists_block := ⟨overBlock S R L hd, by
     intro D hD hl acc t g args hacc hnd hdo hg hlen hargs hnot
     have hs₁ : ∀ g ∈ S.tests.single, S.tests.inT g = true := fun g h => (S.single g h).1
     have hs₂ : ∀ g ∈ (atTests registry.theory d).single, (atTests registry.theory d).inT g = true :=
@@ -196,18 +195,17 @@ def overClosure : LocalClosure registry (S.tests.union (atTests registry.theory 
         (kuApply_mem_of_split hs hd) h₁.criterion hlen (t := t₁)
         (fun a ha => by rw [(hargs a ha).1]; exact hKU a ha)
         (fun _ => by rw [hmap, hA.normalApp]; simpa using hf)
-      exact ⟨t₂, h₁.trans h₂, .inl hres⟩
+      exact ⟨t₂, h₁.trans h₂, .inl hres⟩⟩
 
 include hok hsplit in
 /-- **The closure of deconstruction before construction over the slices below.** -/
 def overOrderClosure (o : LocalOrderClosure registry S.tests heads) :
     LocalOrderClosure registry (S.tests.union (atTests registry.theory d)) heads where
-  block := overOrderBlock S R L hd o
   singles := o.singles
   single_singles g hg := by
     simp only [TheoryDeduction.union, atTests, List.append_nil] at hg
     exact o.single_singles g hg
-  spec := by
+  exists_block := ⟨overOrderBlock S R L hd o, by
     intro D hD hl hsing harg fresh acc t st g idx hF hacc hk hdo hth hg hi hrule hadm hkeys hcase
       hnot
     have hs₁ : ∀ g ∈ S.tests.single, S.tests.inT g = true := fun g h => (S.single g h).1
@@ -262,7 +260,7 @@ def overOrderClosure (o : LocalOrderClosure registry S.tests heads) :
         obtain ⟨k, hk', rfl⟩ := List.mem_map.mp hv
         exact .inl (hkeys k (hmem hk').1 (hmem hk').2))
       (by simp [List.length_erase_of_mem (List.mem_range.mpr h0)]; omega) (.inl hku) hfire
-    exact ⟨t', gr.mono fun h => absurd h Bool.false_ne_true, hx⟩
+    exact ⟨t', gr.mono fun h => absurd h Bool.false_ne_true, hx⟩⟩
 
 end Over
 
@@ -422,14 +420,14 @@ def runClosure (inT : Sig.FunSym → Bool) (hco : AttackerRules.coerce Sig ∈ r
     (hnd : ∀ g, inT g = true → Sig.isDestructor g = false)
     (hoff : registry.theory.OffLayerArgument inT) (heads : List (TransparentHead registry)) :
     RunClosure registry (deduction registry.theory inT) heads where
-  block acc g args :=
-    if hg : Sig.isDestructor g = false then
-      if onLayer inT (registry.theory.normTerm (.func g args)) then
-        args.flatMap (coerceTo registry acc) ++ [kuStep registry g hg args]
-      else coerceTo registry acc (registry.theory.normTerm (.func g args))
-    else []
-  spec := by
+  exists_block := ⟨fun acc g args =>
+      if hg : Sig.isDestructor g = false then
+        if onLayer inT (registry.theory.normTerm (.func g args)) then
+          args.flatMap (coerceTo registry acc) ++ [kuStep registry g hg args]
+        else coerceTo registry acc (registry.theory.normTerm (.func g args))
+      else [], by
     intro D hD _ acc t g args hacc hnd' hg hlen hargs
+    dsimp only
     have hgd := hnd g hg
     rw [dite_eq_left hgd]
     by_cases hon : onLayer inT (registry.theory.normTerm (.func g args)) = true
@@ -446,16 +444,16 @@ def runClosure (inT : Sig.FunSym → Bool) (hco : AttackerRules.coerce Sig ∈ r
       exact ⟨t₂, h₁.trans h₂, hres⟩
     · rw [ite_eq_right hon]
       have hm := hoff g hg args (fun a ha => (hargs a ha).1) (by simpa using hon)
-      exact coerceTo_extends (D := D) hco hacc (hargs _ hm).2 hnd' (fun _ h => h)
-  kuBlock fresh acc g args :=
-    if hg : Sig.isDestructor g = false then
-      if onLayer inT (registry.theory.normTerm (.func g args)) then
-        Extracting.kuAll (Extracting.kuOf registry heads fresh) acc args ++
-          [kuStep registry g hg args]
-      else Extracting.kuOf registry heads fresh acc (registry.theory.normTerm (.func g args))
-    else []
-  kuSpec := by
+      exact coerceTo_extends (D := D) hco hacc (hargs _ hm).2 hnd' (fun _ h => h)⟩
+  exists_kuBlock := ⟨fun fresh acc g args =>
+      if hg : Sig.isDestructor g = false then
+        if onLayer inT (registry.theory.normTerm (.func g args)) then
+          Extracting.kuAll (Extracting.kuOf registry heads fresh) acc args ++
+            [kuStep registry g hg args]
+        else Extracting.kuOf registry heads fresh acc (registry.theory.normTerm (.func g args))
+      else [], by
     intro D hD _ hsg hna fresh acc t g args hF hacc hk hg hlen hargs
+    dsimp only
     have hgd := hnd g hg
     rw [dite_eq_left hgd]
     by_cases hon : onLayer inT (registry.theory.normTerm (.func g args)) = true
@@ -476,7 +474,7 @@ def runClosure (inT : Sig.FunSym → Bool) (hco : AttackerRules.coerce Sig ∈ r
     · rw [ite_eq_right hon]
       have hm := hoff g hg args (fun a ha => (hargs a ha).1) (by simpa using hon)
       obtain ⟨t', g', hKU⟩ := Extracting.kuOf_grows hco hsg hna hF hacc hk (hargs _ hm).2
-      exact ⟨t', g'.toBy false, hKU⟩
+      exact ⟨t', g'.toBy false, hKU⟩⟩
 
 /-- `runClosure`, from normal construction's check of the symbols, as `slice` takes it. -/
 def checkedRunClosure (inT : Sig.FunSym → Bool) (hok : NormalConstruction.okB registry inT = true)
