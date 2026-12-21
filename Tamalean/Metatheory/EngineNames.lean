@@ -36,6 +36,7 @@ public import Tamalean.Metatheory.Textbook.Layers
 public import Tamalean.Metatheory.NonRedundant.RestrictedReuse
 public import Tamalean.Metatheory.SplitAttacker.Model
 public import Tamalean.Metatheory.SplitAttacker.Bridge
+public import Tamalean.Metatheory.Theories.Xor.Table
 import all Tamalean.Engine.Frontend.CertifyTheory
 import all Tamalean.Engine.Frontend.DSL
 import all Tamalean.Engine.Frontend.TamarinFile

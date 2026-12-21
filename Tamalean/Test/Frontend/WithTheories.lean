@@ -16,8 +16,9 @@ associative and commutative `comb` of `Tamalean/Examples/UserTheory/Model.lean`:
   textbook attacker, also over ground equations;
 * the built-in criteria, which the comb's models get, since it cancels at most to an argument
   (`Comb.nonCancelling`), also over ground equations;
-* the errors: a constant that is no such instance, or not the one Lean finds, two theories, a
-  symbol the model does not declare, the theory with an equational builtin.
+* the errors: a constant that is no such instance, or not the one Lean finds, two theories or
+  the theory with xor where its normalizer is no table, a symbol the model does not declare, the
+  theory with Diffie–Hellman or multiset.
 -/
 
 @[expose] public section
@@ -100,7 +101,7 @@ rule A: [Fr(~x)] --> [Out(~x)]
 end
 
 /--
-error: tamarin_theory: a second theory the model supplies: at most one equational theory per model (combining their certificates is future work)
+error: tamarin_theory: the theories the model supplies unite as one table (`Tamalean.Metatheory.Theories.PerSymbolTheory.Union`), so each normalizer must be a table, a `Tamalean.Metatheory.Theories.PerSymbolTheory` instance, which `Tamalean.Examples.UserTheory.Comb.normalized`'s is not
 -/
 #guard_msgs in
 tamarin_theory CombErrTwo with_theories [Comb.normalized, Comb.normalized]
@@ -117,11 +118,31 @@ rule A: [Fr(~x)] --> [Out(~x)]
 end
 
 /--
-error: tamarin_theory: builtin `xor` cannot be combined with the theory the model supplies, `Tamalean.Examples.UserTheory.Comb.normalized`: at most one equational builtin per theory (combining their certificates is future work)
+error: tamarin_theory: the theory the model supplies and `builtins: xor` unite as one table (`Tamalean.Metatheory.Theories.PerSymbolTheory.Union`), so each normalizer must be a table, a `Tamalean.Metatheory.Theories.PerSymbolTheory` instance, which `Tamalean.Examples.UserTheory.Comb.normalized`'s is not
 -/
 #guard_msgs in
 tamarin_theory CombErrBuiltin with_theories [Comb.normalized]
 builtins: xor
+functions: comb/2
+rule A: [Fr(~x)] --> [Out(~x)]
+end
+
+/--
+error: tamarin_theory: builtin `diffie-hellman` cannot be combined with the theory the model supplies, `Tamalean.Examples.UserTheory.Comb.normalized`: the frontend unites theories as one table of primitives (`Tamalean.Metatheory.Theories.PerSymbolTheory.Union`), and `diffie-hellman`'s table normalizes `exp` by a function, which is none
+-/
+#guard_msgs in
+tamarin_theory CombErrDH with_theories [Comb.normalized]
+builtins: diffie-hellman
+functions: comb/2
+rule A: [Fr(~x)] --> [Out(~x)]
+end
+
+/--
+error: tamarin_theory: builtin `multiset` cannot be combined with the theory the model supplies, `Tamalean.Examples.UserTheory.Comb.normalized`: multiset union is a union symbol, which a theory the model supplies may not have yet
+-/
+#guard_msgs in
+tamarin_theory CombErrMultiset with_theories [Comb.normalized]
+builtins: multiset
 functions: comb/2
 rule A: [Fr(~x)] --> [Out(~x)]
 end
