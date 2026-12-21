@@ -21,6 +21,7 @@ open Tamalean.Spec
 namespace Tamalean.Test.Theories.DHModuleDeduction
 
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Theories.DHModule
+  Tamalean.Metatheory.Theories.NormalForm
 open Tamalean.Examples.DHModule.Dh
 
 /-- The registry's pairing head, as the frontend declares it for a model with criteria. -/
@@ -70,7 +71,7 @@ example (h₁ : ClosureCoreSwap registry requirements.tests)
   requirements.holds_iff_cores_swap h₁ h₂ constructionLaws hb
 
 /--
-info: 'Tamalean.Metatheory.Theories.DHModule.closureCore_of_swap' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Theories.NormalForm.closureCore_of_swap' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms closureCore_of_swap
@@ -121,7 +122,7 @@ example (h₁ : ClosureCoreSwapAt registry requirements.tests
     constructionLaws hb
 
 /--
-info: 'Tamalean.Metatheory.Theories.DHModule.orderCore_of_rest' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Theories.NormalForm.orderCore_of_rest' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms orderCore_of_rest
@@ -244,32 +245,32 @@ example : normalApp registry.theory theorySymbols.add [y, x] = true := by
 end Hidden
 
 /--
-info: 'Tamalean.Metatheory.Theories.DHModule.orderGap_of_core' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Theories.NormalForm.orderGap_of_core' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms orderGap_of_core
 
 /--
-info: 'Tamalean.Metatheory.Theories.DHModule.closureGap_of_core' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Theories.NormalForm.closureGap_of_core' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms closureGap_of_core
 
 /--
-info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.holds_iff' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Theories.NormalForm.Requirements.holds_iff' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms DeductionRequirements.holds_iff
+#print axioms Requirements.holds_iff
 
 /--
-info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.holds_of_holdsNonRedundant' depends on axioms: [propext,
+info: 'Tamalean.Metatheory.Theories.NormalForm.Requirements.holds_of_holdsNonRedundant' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms DeductionRequirements.holds_of_holdsNonRedundant
+#print axioms Requirements.holds_of_holdsNonRedundant
 
 /--
 info: 'Tamalean.Test.Theories.DHModuleDeduction.constructionLaws' depends on axioms: [propext, Classical.choice, Quot.sound]

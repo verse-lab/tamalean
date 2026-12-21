@@ -162,5 +162,6 @@ public import Tamalean.Engine.Theory.XorNormalize
 public import Tamalean.Engine.Theory.XorShapes
 public import Tamalean.Engine.Theory.GroupShapes
 public import Tamalean.Engine.Theory.MergedGroupShapes
+public import Tamalean.Engine.Theory.NormalFormShapes
 
 public section

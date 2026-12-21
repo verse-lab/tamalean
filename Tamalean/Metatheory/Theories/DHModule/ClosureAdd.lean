@@ -40,7 +40,7 @@ The closure holds under any mode (`Mode`), with no base: normal deduction for Ga
 open Tamalean.Spec
 
 namespace Tamalean.Metatheory.Theories.DHModule
-open Tamalean.Metatheory Tamalean.Engine
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Theories.NormalForm
 open Tamalean.Spec.Theories.DHModule
 open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
   Tamalean.Engine.StandardRegistry

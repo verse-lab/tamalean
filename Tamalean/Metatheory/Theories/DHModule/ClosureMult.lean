@@ -35,6 +35,7 @@ the symbols other than the ring's, and what is left of Gap 2.
 open Tamalean.Spec
 
 namespace Tamalean.Metatheory.Theories.DHModule
+open Tamalean.Metatheory.Theories.NormalForm
 open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHModule
 open Tamalean.Spec.Theories.DHModule
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
