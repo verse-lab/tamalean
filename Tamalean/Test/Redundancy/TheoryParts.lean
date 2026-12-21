@@ -7,6 +7,7 @@ public import Tamalean.Test.Theories.SumGroup
 public import Tamalean.Test.Theories.SumHom
 public import Tamalean.Test.Theories.HEncGroup
 public import Tamalean.Test.Theories.HEncCipher
+public import Tamalean.Test.Theories.RootFn
 meta import Tamalean
 meta import Tamalean.Test.Theories.SumTally
 meta import Tamalean.Test.Theories.SumXor
@@ -14,6 +15,7 @@ meta import Tamalean.Test.Theories.SumGroup
 meta import Tamalean.Test.Theories.SumHom
 meta import Tamalean.Test.Theories.HEncGroup
 meta import Tamalean.Test.Theories.HEncCipher
+meta import Tamalean.Test.Theories.RootFn
 
 /-!
 # Criteria per theory of a table
@@ -36,14 +38,16 @@ the kernel decides for it:
   atoms merge, the ciphertexts', so it gets decryption over the plaintexts' group, the public key
   and the ciphertexts' merged group (`Slice.over`);
 * **the ciphertexts' group alone** (`henc_cipher_whole.spthy`, `Test/Theories/HEncCipher.lean`):
-  one theory, some of whose entries are no primitives of it, such as the sum of ciphertexts, a
-  group with a merge, and no rule extracts over it, so it gets the exempt slice with the table's
-  own layer-atom law.
+  one theory with a group whose atoms merge, the ciphertexts', and no rule over it, so it gets the
+  plaintexts' group and the merged group;
+* **a table that passes no check** (`root_fn_whole.spthy`, `Test/Theories/RootFn.lean`): one
+  theory whose rule is given by a function, no primitive, so it gets the exempt slice with the
+  table's own layer-atom law.
 
 Where each slice has an order closure, their union gives the model the full set of built-in
 criteria; with the exempt slice, those up to the commutative criterion.  `certify` proves the
 tally's lemmas, the exists-trace lemmas over homomorphic encryption, one of which decrypts, and
-the exempt models' exists-trace lemmas over the traces they keep.
+the exempt model's exists-trace lemma over the traces it keeps.
 -/
 
 @[expose] public section
@@ -241,19 +245,41 @@ open Tamalean.Test.Theories.HEncCipher (normalized perSymbol eqsWithoutAC laws S
 instance : PerSymbolTheory Symbols :=
   PerSymbolTheory.ofPerSymbol perSymbol eqsWithoutAC laws
 
-/--
-info: tamarin_theory: `registry` is over a theory the model supplies whose theory at `henc`,
-`pzero`, `hzero`, `hadd`, `hneg`, `padd`, `pneg` passes none of the kernel's checks (non-cancelling,
-cancelling, group, extracting): its entries at `hadd`, `hneg` are no primitive of it the kernel's
-check recognizes.  It gets the exempt slice, with its layer-atom law alone and no order closure, so
-the model's criteria stop at deconstruction at the first argument of a commutative symbol
-(`Slice.deductionCriteria`).
--/
-#guard_msgs (whitespace := lax) in
+#guard_msgs in
 tamarin_theory_file "../Spthy/spthy/henc_cipher_whole.spthy"
   with_theories [Tamalean.Test.Theories.HEncCipher.normalized]
 
 namespace HEncCipherWhole
+
+/-- One theory: the plaintexts' group and the merged group, with an order closure. -/
+example : registrySlices.order.isSome = true := rfl
+example : registryMerged0Low.tests.inT .padd = true ∧ registrySlices.tests.inT .henc = true :=
+  ⟨rfl, rfl⟩
+
+set_option tamalean.searchCompiled false in
+theorem sent_executable : Lemmas.sent_executable := by
+  certify
+
+end HEncCipherWhole
+
+/-! ## A table that passes no check, one theory -/
+
+open Tamalean.Test.Theories.RootFn (perSymbol laws Symbols) in
+instance : PerSymbolTheory Symbols :=
+  PerSymbolTheory.ofPerSymbol perSymbol (fun _ => []) laws
+
+/--
+info: tamarin_theory: `registry` is over a theory the model supplies whose theory at `wrap` passes
+none of the kernel's checks (non-cancelling, cancelling, group, extracting): its entries at `wrap`
+are no primitive of it the kernel's check recognizes.  It gets the exempt slice, with its
+layer-atom law alone and no order closure, so the model's criteria stop at deconstruction at the
+first argument of a commutative symbol (`Slice.deductionCriteria`).
+-/
+#guard_msgs (whitespace := lax) in
+tamarin_theory_file "../Spthy/spthy/root_fn_whole.spthy"
+  with_theories [Tamalean.Test.Theories.RootFn.normalized]
+
+namespace RootFnWhole
 
 /-- One theory, exempt with the table's own layer-atom law. -/
 example : registrySlices.order = none := rfl
@@ -262,6 +288,6 @@ set_option tamalean.searchCompiled false in
 theorem sent_executable : Lemmas.sent_executable := by
   certify
 
-end HEncCipherWhole
+end RootFnWhole
 
 end Tamalean.Test.Redundancy.TheoryParts
