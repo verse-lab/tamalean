@@ -137,13 +137,15 @@ Surface conventions:
   admitted where the rule fires; where `T`'s normalizer is a table (a `PerSymbolTheory`
   instance), each theory of the table gets the slice of the check it passes (non-cancelling,
   cancelling, group, extracting), or else the exempt slice, and the model the slices' union
-  (`emitTheoryParts`): the built-in criteria, or with an exempt theory those up to the
-  commutative criterion (an info says so); otherwise none (an info says so), and
-  `certify_all_traces` proves its lemmas over every trace.  It gets no source table, and the tables
-  of variants `T`'s rewrite theory records (for a theory described per symbol, at the symbols its
-  table rewrites at the root by rules, `PerSymbol.variants`), without the theorems about them that
-  completeness reads (`emitCarrierLaws`).  Several theories, `with_theories [T₁, T₂, …]`, and a
-  theory next to `builtins: xor` unite as one table, where each normalizer is a table (a
+  (`emitTheoryParts`); a table that is one theory whose rule at one symbol extracts over a group
+  whose atoms merge, such as homomorphic encryption over groups, gets that rule over the group
+  below, the merged group and the other symbols (`Slice.over`): the built-in criteria, or with an
+  exempt theory those up to the commutative criterion (an info says so); otherwise none (an info
+  says so), and `certify_all_traces` proves its lemmas over every trace.  It gets no source table,
+  and the tables of variants `T`'s rewrite theory records (for a theory described per symbol, at the
+  symbols its table rewrites at the root by rules, `PerSymbol.variants`), without the theorems about
+  them that completeness reads (`emitCarrierLaws`).  Several theories, `with_theories [T₁, T₂, …]`,
+  and a theory next to `builtins: xor` unite as one table, where each normalizer is a table (a
   `PerSymbolTheory` instance; xor's is `Xor.normalized`): the model names each as a builtin of its
   own, and its normalizer's theory is their union (`PerSymbolTheory.Union`), whose table is the
   union of theirs, which the kernel checks once at the model; each theory of the union gets its
@@ -1931,13 +1933,16 @@ def symbolGroups (entries : List (List String)) : List (List String) :=
 
 /-- What the kernel's checks prove of a theory of a table: it cancels at most to an argument, it is
 xor's cancelling entry at `op` with unit `u`, an abelian group at `op`, `i` and `u`, its rule at
-`d` extracts, or its entries are primitives of it and nothing more, so it has the layer-atom law
-only (`exempt`). -/
+`d` extracts, its rule at `d` extracts over a group whose atoms merge (`over`, with the symbols
+`[d, op, i, u, C, h, hi, e]` of `PerSymbol.overShape`, `C`'s arity `n` and position `j`, and the
+other symbols, which cancel at most to an argument), or its entries are primitives of it and
+nothing more, so it has the layer-atom law only (`exempt`). -/
 inductive PartKind where
   | nonCancelling
   | cancelling (op u : String)
   | group (op i u : String)
   | extracting (d : String)
+  | over (syms : List String) (n j : Nat) (rest : List String)
   | exempt
   deriving BEq
 
@@ -1946,15 +1951,18 @@ def symbolsSel (names : List String) : String :=
   s!"(fun f : protocolSig.FunSym => ([{", ".intercalate (names.map (s!"Fun.{ctorId ·}"))}] : \
     List protocolSig.FunSym).contains f)"
 
+/-- Whether the kernel reduces the generated `Bool` `src` to `true`. -/
+def kernelCheck (src : String) : CommandElabM Bool := do
+  try liftTermElabM do Term.withoutErrToSorry do
+      return (← kernelBool? (← elabGenerated src)) == some true
+  catch _ => return false
+
 /-- **The check a theory of the table `table` at the symbols `names` passes**, in the order
 non-cancelling, cancelling, group, extracting: each decided by the kernel, as the emitted
 `decide +kernel` replays it; `exempt` where its entries are primitives of it but it passes none,
 `none` where they are not. -/
 def partKind (table : String) (names : List String) : CommandElabM (Option PartKind) := do
-  let check (src : String) : CommandElabM Bool := do
-    try liftTermElabM do Term.withoutErrToSorry do
-        return (← kernelBool? (← elabGenerated src)) == some true
-    catch _ => return false
+  let check := kernelCheck
   let ps := "Tamalean.Metatheory.Theories.PerSymbol"
   let sel := symbolsSel names
   unless ← check s!"{ps}.partOkB {table} {sel}" do return none
@@ -1971,6 +1979,35 @@ def partKind (table : String) (names : List String) : CommandElabM (Option PartK
   for d in names do
     if ← check s!"{ps}.extractingB {part} Fun.{ctorId d}" then return some (.extracting d)
   return some .exempt
+
+/-- **A theory of the table `table` at the symbols `names` whose rule extracts over a group whose
+atoms merge**: `PerSymbol.overShape` proposes the symbols, and the kernel decides the merged group
+(`mergedAtB`), the rule (`overAtB`), and that the other symbols are a part that cancels at most to
+an argument. -/
+def overKind (table : String) (names : List String) : CommandElabM (Option PartKind) := do
+  let ps := "Tamalean.Metatheory.Theories.PerSymbol"
+  let shape ← try liftTermElabM do Term.withoutErrToSorry do evalStrings (← elabGenerated
+      s!"(({ps}.overShape {table}).map fun (l, n, j) => \
+        l.map protocolSig.funName ++ [toString n, toString j]).getD []")
+    catch _ => return none
+  let [d, op, i, u, C, h, hi, e, n, j] := shape | return none
+  let (some n, some j) := (n.toNat?, j.toNat?) | return none
+  let syms := [d, op, i, u, C, h, hi, e]
+  unless syms.all names.contains do return none
+  let rest := names.filter (!syms.contains ·)
+  let f (s : String) := s!"Fun.{ctorId s}"
+  let sel := symbolsSel rest
+  let checks := [
+    s!"{ps}.mergedAtB {table} {f op} {f i} {f u} {f C} {n} {j} {f h} {f hi} {f e}",
+    s!"{ps}.partOkB {table} {sel} && {ps}.nonCancellingB ({ps}.restrict {table} {sel})",
+    s!"match {table}.lookup {f d} with\n" ++
+      "  | some (.root (.rules [(.func _ (.func _ ps :: qs), .metaVar x),\n" ++
+      "      (.func _ (_ :: qs'), _)])) =>\n" ++
+      s!"    {ps}.overAtB {table} {f d} {f C} {f u} {f e} ps qs qs' x {f op} {f i} {n} {j} {f h} \
+        {f hi}\n  | _ => false"]
+  for c in checks do
+    unless ← kernelCheck c do return none
+  return some (.over syms n j rest)
 
 /-- **Why a theory of the table `table` at the symbols `names` passes no check**: its entries that
 are no primitive of it, or else those that cancel beyond an argument. -/
@@ -1989,13 +2026,63 @@ def partWhy (table : String) (names : List String) : CommandElabM String := do
   return s!"its entries at {quoted cancelling} cancel beyond an argument, it is not xor's \
     cancelling entry nor a group without a merge, and none of its rules extracts an argument"
 
+/-- **The slices below a rule that extracts over a group whose atoms merge**, as `Slice.over`
+takes them, for the part `k`: the group below (`Group.PlainLocal`), the other symbols, which cancel
+at most to an argument (`NonCancelling.slice`), and the merged group (`Group.MergedLocal`), united
+with their closures on any run (`Slice.unionRun`) and the rule's laws over them
+(`PerSymbolTheory.overLaws`), each fact decided by the kernel. -/
+def overCmds (registry : String) (k : Nat) (T layer carrier split heads : String)
+    (d op i u C h hi e : String) (n j : Nat) (rest : List String) : Array String :=
+  let ps := "Tamalean.Metatheory.Theories.PerSymbol"
+  let thy := "Tamalean.Metatheory.Theories"
+  let f (s : String) := s!"Fun.{ctorId s}"
+  let pre := s!"{registry}Over{k}"
+  let keys := s!"({ps}.layer ({ps}.restrict {T} {pre}Keys))"
+  let slice := s!"Tamalean.Metatheory.Slice {registry} {heads}"
+  let disj := s!"({ps}.disjoint_of_check (by decide +kernel))"
+  let cipher := s!"({pre}CipherFacts.slice {heads})"
+  #[s!"abbrev {pre}Keys : protocolSig.FunSym → Bool :=\n  {symbolsSel rest}",
+    s!"theorem {pre}LowFacts : {thy}.Group.PlainLocal {registry} {f h} {f hi} {f e} :=\n" ++
+      s!"  {thy}.Group.PlainLocal.ofCheck\n" ++
+      s!"    ({perSymbolClass}.groupCarrier theorySymbols {layer} _ (op := {f h}) (i := {f hi}) \
+        (u := {f e})\n      (by decide +kernel))\n" ++
+      s!"    (by decide +kernel) {split} (by decide) (by decide) (by decide)",
+    s!"theorem {pre}KeysOff : ({registry}).theory.OffLayerArgument {keys} :=\n" ++
+      s!"  {carrier}.partOffLayer {pre}Keys (by decide +kernel) (by decide +kernel)",
+    s!"theorem {pre}CipherFacts :\n" ++
+      s!"    {thy}.Group.MergedLocal {registry} {f op} {f i} {f u} {f C} {n} {j} {f h} {f hi} \
+        {f e} :=\n" ++
+      s!"  .ofCheck ({perSymbolClass}.mergedCarrier theorySymbols {layer} _\n" ++
+      "    (by decide +kernel))\n" ++
+      s!"    (by decide +kernel) {split} (by decide) (by decide) (by decide) (by decide)\n" ++
+      "    (fun h => by cases h) (fun h => by cases h) (fun h => by cases h)",
+    s!"def {pre}Low : {slice} := {thy}.Group.slice {pre}LowFacts {heads}",
+    s!"def {pre}KeysSlice : {slice} :=\n" ++
+      s!"  {thy}.NonCancelling.slice {keys} (by decide +kernel) {split} {pre}KeysOff {heads}",
+    s!"def {pre}Below : {slice} := {pre}Low.union {pre}KeysSlice {disj}",
+    s!"def {pre}Base : {slice} := {pre}Below.union {cipher} {disj}",
+    s!"def {pre}Run : Tamalean.Metatheory.RunClosure {registry} {pre}Base.tests {heads} :=\n" ++
+      s!"  {pre}Below.unionRun {cipher} {disj}\n" ++
+      s!"    ({pre}Low.unionRun {pre}KeysSlice {disj} ({pre}LowFacts.runClosure {heads})\n" ++
+      s!"      ({thy}.NonCancelling.checkedRunClosure {keys} (by decide +kernel) {split} \
+        {pre}KeysOff\n        {heads}))\n" ++
+      s!"    ({pre}CipherFacts.runClosure {heads})",
+    s!"def {pre}Laws : {thy}.Extracting.OverLaws ({registry}).theory {pre}Base.tests {f d} :=\n" ++
+      s!"  {perSymbolClass}.overLaws theorySymbols {layer} _ (op := {f op}) (i := {f i}) \
+        (u := {f u})\n" ++
+      s!"    (C := {f C}) (n := {n}) (j := {j}) (h := {f h}) (hi := {f hi}) (e := {f e}) \
+        (Bp := {pre}Below.tests)\n" ++
+      s!"    (by decide +kernel) rfl (by decide +kernel) {pre}Below.onLayer (by decide +kernel)"]
+
 /-- **The built-in criteria over a supplied theory whose normalizer is a table's**
 (`PerSymbolTheory`), from its theories' slices (`Slice.union`): each theory of the table
 (`symbolGroups`) gets the slice of the check it passes (`partKind`), the non-cancelling ones one
 slice together, with its layer-atom law from the part's (`TableCarrier.partLayer`).  Those that
 pass none get the exempt slice together, and the model the criteria up to the commutative
 criterion, with an info that names them and says why; so does a table that is one theory whose
-entries are no primitives of it, with the table's law (`PerSymbolTheory.tableLayer`).  `none`
+entries are no primitives of it, with the table's law (`PerSymbolTheory.tableLayer`), unless its
+rule at one symbol extracts over a group whose atoms merge (`overKind`): then it gets that rule over
+the slices below it (`overCmds`), with the table's law.  `none`
 where the theory has no instance or a declaration fails, with nothing declared; `some false` where
 a theory of several has entries that are no primitives of it, with an info that says why. -/
 def emitTheoryParts (registry : String) (ground : Bool) : CommandElabM (Option Bool) := do
@@ -2017,6 +2104,9 @@ def emitTheoryParts (registry : String) (ground : Bool) : CommandElabM (Option B
   let mut whole := false
   for names in groups do
     let kind ← partKind table names
+    -- a table that is one theory whose rule extracts over a group whose atoms merge
+    let over ← if kind.isNone && groups.length == 1 then overKind table names else pure none
+    let kind := over <|> kind
     let quoted := ", ".intercalate (names.map fun f => s!"`{f}`")
     if kind == some .exempt || (kind.isNone && groups.length == 1) then
       whole := kind.isNone
@@ -2055,8 +2145,11 @@ def emitTheoryParts (registry : String) (ground : Bool) : CommandElabM (Option B
   for (names, kind) in parts do
     let sel := s!"{registry}Part{k}"
     let part := s!"({ps}.layer ({ps}.restrict {T} {sel}))"
-    let law := if whole then s!"{perSymbolClass}.tableLayer theorySymbols {layer} _"
+    let isOver := match kind with | .over .. => true | _ => false
+    let law := if whole || isOver then s!"{perSymbolClass}.tableLayer theorySymbols {layer} _"
       else s!"{carrier}.partLayer {sel} (by decide +kernel)"
+    if let .over [d, op, i, u, C, h, hi, e] n j rest := kind then
+      cmds := cmds ++ overCmds registry k T layer carrier split heads d op i u C h hi e n j rest
     let slice := match kind with
       | .nonCancelling =>
           s!"Tamalean.Metatheory.Theories.NonCancelling.slice {part} (by decide +kernel) {split}\n" ++
@@ -2081,6 +2174,9 @@ def emitTheoryParts (registry : String) (ground : Bool) : CommandElabM (Option B
               (by decide +kernel))\n" ++
             s!"    (by decide) (by decide +kernel) {split} (inJ := {ps}.layer {T})\n" ++
             s!"    (fun _ h => {ps}.layer_restrict h) {roots} {heads}"
+      | .over .. =>
+          s!"{registry}Over{k}Base.over {registry}Over{k}Run ({registry}Over{k}Base.order.get rfl)\n" ++
+            s!"    {registry}Over{k}Laws (by decide) (by decide +kernel) {split} {roots}"
       | .exempt =>
           s!"Tamalean.Metatheory.Theories.Exempt.slice (registry := {registry})\n" ++
             s!"    (inE := {if whole then s!"{ps}.layer {T}" else part}) (by decide +kernel) \

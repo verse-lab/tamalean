@@ -6,12 +6,14 @@ public import Tamalean.Test.Theories.SumXor
 public import Tamalean.Test.Theories.SumGroup
 public import Tamalean.Test.Theories.SumHom
 public import Tamalean.Test.Theories.HEncGroup
+public import Tamalean.Test.Theories.HEncCipher
 meta import Tamalean
 meta import Tamalean.Test.Theories.SumTally
 meta import Tamalean.Test.Theories.SumXor
 meta import Tamalean.Test.Theories.SumGroup
 meta import Tamalean.Test.Theories.SumHom
 meta import Tamalean.Test.Theories.HEncGroup
+meta import Tamalean.Test.Theories.HEncCipher
 
 /-!
 # Criteria per theory of a table
@@ -29,13 +31,19 @@ the kernel decides for it:
 * **an additive homomorphism next to a sum** (`sum_hom_parts.spthy`, `Test/Theories/SumHom.lean`):
   the homomorphism's theory, whose plaintexts form a group, passes no check, so it gets the exempt
   slice, with an info that says why; the sum keeps its slice;
-* **homomorphic encryption over groups** (`henc_group_whole.spthy`, `Test/Theories/HEncGroup.lean`):
+* **homomorphic encryption over groups** (`henc_group_whole.spthy`, `henc_tally_group.spthy`,
+  `Test/Theories/HEncGroup.lean`): one theory, whose rule at `hdec` extracts over a group whose
+  atoms merge, the ciphertexts', so it gets decryption over the plaintexts' group, the public key
+  and the ciphertexts' merged group (`Slice.over`);
+* **the ciphertexts' group alone** (`henc_cipher_whole.spthy`, `Test/Theories/HEncCipher.lean`):
   one theory, some of whose entries are no primitives of it, such as the sum of ciphertexts, a
-  group with a merge, so it gets the exempt slice with the table's own layer-atom law.
+  group with a merge, and no rule extracts over it, so it gets the exempt slice with the table's
+  own layer-atom law.
 
 Where each slice has an order closure, their union gives the model the full set of built-in
 criteria; with the exempt slice, those up to the commutative criterion.  `certify` proves the
-tally's lemmas and the exempt models' exists-trace lemmas over the traces they keep.
+tally's lemmas, the exists-trace lemmas over homomorphic encryption, one of which decrypts, and
+the exempt models' exists-trace lemmas over the traces they keep.
 -/
 
 @[expose] public section
@@ -193,19 +201,59 @@ open Tamalean.Test.Theories.HEncGroup (normalized perSymbol eqsWithoutAC laws Sy
 instance : PerSymbolTheory Symbols :=
   PerSymbolTheory.ofPerSymbol perSymbol eqsWithoutAC laws
 
-/--
-info: tamarin_theory: `registry` is over a theory the model supplies whose theory at `henc`,
-`pzero`, `hzero`, `hdec`, `hpk`, `hadd`, `hneg`, `padd`, `pneg` passes none of the kernel's checks
-(non-cancelling, cancelling, group, extracting): its entries at `hdec`, `hadd`, `hneg` are no
-primitive of it the kernel's check recognizes.  It gets the exempt slice, with its layer-atom law
-alone and no order closure, so the model's criteria stop at deconstruction at the first argument
-of a commutative symbol (`Slice.deductionCriteria`).
--/
-#guard_msgs (whitespace := lax) in
+#guard_msgs in
 tamarin_theory_file "../Spthy/spthy/henc_group_whole.spthy"
   with_theories [Tamalean.Test.Theories.HEncGroup.normalized]
 
 namespace HEncGroupWhole
+
+/-- One theory whose rule at `hdec` extracts over its groups, with an order closure. -/
+example : registrySlices.order.isSome = true := rfl
+
+/-- Decryption sits over the slices below it. -/
+example : registryOver0Base.tests.inT .hdec = false ∧ registrySlices.tests.inT .hdec = true :=
+  ⟨rfl, rfl⟩
+
+set_option tamalean.searchCompiled false in
+theorem sent_executable : Lemmas.sent_executable := by
+  certify
+
+end HEncGroupWhole
+
+#guard_msgs in
+tamarin_theory_file "../Spthy/spthy/henc_tally_group.spthy"
+  with_theories [Tamalean.Test.Theories.HEncGroup.normalized]
+
+namespace HEncTallyGroup
+
+example : registrySlices.order.isSome = true := rfl
+
+set_option tamalean.searchCompiled false in
+/-- A tally that decrypts what it receives. -/
+theorem tallied : Lemmas.tallied := by
+  certify
+
+end HEncTallyGroup
+
+/-! ## The ciphertexts' group alone, one theory -/
+
+open Tamalean.Test.Theories.HEncCipher (normalized perSymbol eqsWithoutAC laws Symbols) in
+instance : PerSymbolTheory Symbols :=
+  PerSymbolTheory.ofPerSymbol perSymbol eqsWithoutAC laws
+
+/--
+info: tamarin_theory: `registry` is over a theory the model supplies whose theory at `henc`,
+`pzero`, `hzero`, `hadd`, `hneg`, `padd`, `pneg` passes none of the kernel's checks (non-cancelling,
+cancelling, group, extracting): its entries at `hadd`, `hneg` are no primitive of it the kernel's
+check recognizes.  It gets the exempt slice, with its layer-atom law alone and no order closure, so
+the model's criteria stop at deconstruction at the first argument of a commutative symbol
+(`Slice.deductionCriteria`).
+-/
+#guard_msgs (whitespace := lax) in
+tamarin_theory_file "../Spthy/spthy/henc_cipher_whole.spthy"
+  with_theories [Tamalean.Test.Theories.HEncCipher.normalized]
+
+namespace HEncCipherWhole
 
 /-- One theory, exempt with the table's own layer-atom law. -/
 example : registrySlices.order = none := rfl
@@ -214,6 +262,6 @@ set_option tamalean.searchCompiled false in
 theorem sent_executable : Lemmas.sent_executable := by
   certify
 
-end HEncGroupWhole
+end HEncCipherWhole
 
 end Tamalean.Test.Redundancy.TheoryParts
