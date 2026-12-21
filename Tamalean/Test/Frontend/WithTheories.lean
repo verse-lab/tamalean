@@ -6,19 +6,20 @@ meta import Tamalean.Examples.UserTheory.Model
 /-!
 # A theory the model supplies: `with_theories`
 
-`with_theories [T]` puts `T`, a `NormalizedEquationalTheory` instance, among the builtins of the
-model, whose file declares `T`'s symbols as free functions.  This file checks, with the
+`with_theories [T]` puts `T`, a `NormalizedEquationalTheory` instance whose normalizer is a table,
+among the builtins of the model, whose file declares `T`'s symbols as free functions.  This file checks, with the
 associative and commutative `comb` of `Tamalean/Examples/UserTheory/Model.lean`:
 
 * `restating` on a `KU` lemma of such a model: its statement over the registry, proved by a trace
   that needs `comb`'s commutativity (`comb_ku.spthy`);
 * the inline command with the clause, whose carrier has the theory, with the bridge from the
   textbook attacker, also over ground equations;
-* the built-in criteria, which the comb's models get, since it cancels at most to an argument
-  (`Comb.nonCancelling`), also over ground equations;
-* the errors: a constant that is no such instance, or not the one Lean finds, two theories or
-  the theory with xor where its normalizer is no table, a symbol the model does not declare, the
-  theory with Diffie–Hellman or multiset.
+* the built-in criteria, which the comb's models get, since its table passes the non-cancelling
+  check (`Comb.table`), also over ground equations and next to xor, whose table the comb's unites
+  with;
+* the errors: a constant that is no such instance, or not the one Lean finds, a theory whose
+  normalizer is no table, two theories that share a symbol, a symbol the model does not declare,
+  the theory with Diffie–Hellman or multiset.
 -/
 
 @[expose] public section
@@ -37,8 +38,8 @@ tamarin_theory_file "../Spthy/spthy/comb_ku.spthy" with_theories [Comb.normalize
 
 example : ∃ φ, CombKU.Lemmas.seen = ModuloTheory.Sat CombKU.registry φ := ⟨_, rfl⟩
 
-/-- The comb cancels at most to an argument (`Comb.nonCancelling`), so the model gets the built-in
-criteria. -/
+/-- The comb's table passes the non-cancelling check (`Comb.table`), so the model gets the
+built-in criteria. -/
 example : HasRedundancyCriteria CombKU.registry := inferInstance
 
 /-- The attacker receives `comb(~b, ~a)`, which is `comb(~a, ~b)`. -/
@@ -77,6 +78,21 @@ example : TextbookRequirements CombSigned.registry := inferInstance
 
 example : HasRedundancyCriteria CombSigned.registry := inferInstance
 
+/-! ## Next to xor
+
+The comb's table and xor's unite as one table, so the model gets each one's slice. -/
+
+#guard_msgs in
+tamarin_theory CombXor with_theories [Comb.normalized]
+builtins: xor
+functions: comb/2
+rule A: [Fr(~x)] --> [Out(~x)]
+end
+
+example : CombXor.registrySlices.order.isSome := rfl
+
+example : HasRedundancyCriteria CombXor.registry := inferInstance
+
 /-! ## Rejections -/
 
 /--
@@ -84,6 +100,38 @@ error: tamarin_theory: `Tamalean.Examples.UserTheory.Comb.theory` is no `Tamalea
 -/
 #guard_msgs in
 tamarin_theory CombErrData with_theories [Comb.theory]
+functions: comb/2
+rule A: [Fr(~x)] --> [Out(~x)]
+end
+
+/-- The comb's symbols, for a theory whose normalizer is no table. -/
+structure NoTable.Symbols (TSig : GTermSignature) where
+  /-- the associative and commutative symbol -/
+  comb : TSig.FunSym
+  /-- the arity of `comb` -/
+  arities : [comb].map TSig.funArity = [2]
+
+/-- The comb's symbols, as `Comb`'s. -/
+def NoTable.Symbols.comb' {TSig : GTermSignature} (S : NoTable.Symbols TSig) :
+    Comb.Symbols TSig :=
+  ⟨S.comb, S.arities⟩
+
+/-- **A theory whose normalizer is no table**: the comb's normalizer, with no `PerSymbolTheory`
+instance. -/
+instance NoTable.normalized : Theories.NormalizedEquationalTheory NoTable.Symbols where
+  symbols S := [S.comb]
+  equations S := Theories.AC.equations S.comb
+  rtheory S := Comb.normalized.rtheory S.comb'
+  rtheory_equations S := Comb.normalized.rtheory_equations S.comb'
+  composable S := Comb.normalized.composable S.comb'
+  layerAtomsClosed S := Comb.normalized.layerAtomsClosed S.comb'
+  swapAtEach S := Comb.normalized.swapAtEach S.comb'
+
+/--
+error: tamarin_theory: a theory the model supplies is given by its table: `Tamalean.Test.Frontend.WithTheories.NoTable.normalized`'s normalizer must be a table, a `Tamalean.Metatheory.Theories.PerSymbolTheory` instance, which it is not
+-/
+#guard_msgs in
+tamarin_theory CombErrNoTable with_theories [NoTable.normalized]
 functions: comb/2
 rule A: [Fr(~x)] --> [Out(~x)]
 end
@@ -101,7 +149,7 @@ rule A: [Fr(~x)] --> [Out(~x)]
 end
 
 /--
-error: tamarin_theory: the theories the model supplies unite as one table (`Tamalean.Metatheory.Theories.PerSymbolTheory.Union`), so each normalizer must be a table, a `Tamalean.Metatheory.Theories.PerSymbolTheory` instance, which `Tamalean.Examples.UserTheory.Comb.normalized`'s is not
+error: tamarin_theory: the theories `Tamalean.Examples.UserTheory.Comb.normalized`, `Tamalean.Examples.UserTheory.Comb.normalized` do not unite as one table (`Tamalean.Metatheory.Theories.PerSymbolTheory.Union`): two of them share a symbol, or one's table normalizes by a symbol it has no entry for (`PerSymbol.closedB`)
 -/
 #guard_msgs in
 tamarin_theory CombErrTwo with_theories [Comb.normalized, Comb.normalized]
@@ -114,16 +162,6 @@ error: tamarin_theory: `Tamalean.Examples.UserTheory.Comb.normalized` has the sy
 -/
 #guard_msgs in
 tamarin_theory CombErrUndeclared with_theories [Comb.normalized]
-rule A: [Fr(~x)] --> [Out(~x)]
-end
-
-/--
-error: tamarin_theory: the theory the model supplies and `builtins: xor` unite as one table (`Tamalean.Metatheory.Theories.PerSymbolTheory.Union`), so each normalizer must be a table, a `Tamalean.Metatheory.Theories.PerSymbolTheory` instance, which `Tamalean.Examples.UserTheory.Comb.normalized`'s is not
--/
-#guard_msgs in
-tamarin_theory CombErrBuiltin with_theories [Comb.normalized]
-builtins: xor
-functions: comb/2
 rule A: [Fr(~x)] --> [Out(~x)]
 end
 

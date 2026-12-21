@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Metatheory.Theories.PerSymbol
 public import Tamalean.Metatheory.Theories.PerSymbol.MergedEntry
+public import Tamalean.Metatheory.Theories.PerSymbol.Parts
 
 /-!
 # The ciphertexts of additively homomorphic encryption over groups, as a table
@@ -220,5 +221,10 @@ open Tamalean.Metatheory.Theories in
 /-- The theory with its normalizer, and the laws the frontend reads. -/
 instance normalized : NormalizedEquationalTheory Symbols :=
   NormalizedEquationalTheory.ofPerSymbol perSymbol eqsWithoutAC laws
+
+open Tamalean.Metatheory.Theories in
+/-- The theory's table, which the frontend reads. -/
+instance : PerSymbolTheory Symbols :=
+  PerSymbolTheory.ofPerSymbol perSymbol eqsWithoutAC laws
 
 end Tamalean.Test.Theories.HEncCipher

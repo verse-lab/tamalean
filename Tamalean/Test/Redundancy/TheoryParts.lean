@@ -60,10 +60,6 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Theories
 
 /-! ## The tally next to a sum -/
 
-open Tamalean.Test.Theories.SumTally (normalized perSymbol laws Symbols) in
-instance : PerSymbolTheory Symbols :=
-  PerSymbolTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws
-
 #guard_msgs in
 tamarin_theory_file "../Spthy/spthy/sum_tally_parts.spthy"
   with_theories [Tamalean.Test.Theories.SumTally.normalized]
@@ -98,10 +94,6 @@ end SumTallyParts
 
 /-! ## xor next to a sum -/
 
-open Tamalean.Test.Theories.SumXor (normalized perSymbol laws Symbols) in
-instance : PerSymbolTheory Symbols :=
-  PerSymbolTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws
-
 #guard_msgs in
 tamarin_theory_file "../Spthy/spthy/sum_xor.spthy"
   with_theories [Tamalean.Test.Theories.SumXor.normalized]
@@ -126,10 +118,6 @@ example : registrySlices.order.isSome := rfl
 end SumXor
 
 /-! ## A group next to a sum -/
-
-open Tamalean.Test.Theories.SumGroup (normalized perSymbol laws Symbols) in
-instance : PerSymbolTheory Symbols :=
-  PerSymbolTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws
 
 #guard_msgs in
 tamarin_theory_file "../Spthy/spthy/sum_group.spthy"
@@ -157,10 +145,6 @@ example : ¬ normalDeduction registrySlices.tests [dgm₁] := by
 end SumGroup
 
 /-! ## An additive homomorphism next to a sum -/
-
-open Tamalean.Test.Theories.SumHom (normalized perSymbol laws Symbols) in
-instance : PerSymbolTheory Symbols :=
-  PerSymbolTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws
 
 /--
 info: tamarin_theory: `registry` is over a theory the model supplies whose theory at `henc`,
@@ -201,10 +185,6 @@ end SumHomParts
 
 /-! ## Homomorphic encryption over groups, one theory -/
 
-open Tamalean.Test.Theories.HEncGroup (normalized perSymbol eqsWithoutAC laws Symbols) in
-instance : PerSymbolTheory Symbols :=
-  PerSymbolTheory.ofPerSymbol perSymbol eqsWithoutAC laws
-
 #guard_msgs in
 tamarin_theory_file "../Spthy/spthy/henc_group_whole.spthy"
   with_theories [Tamalean.Test.Theories.HEncGroup.normalized]
@@ -241,10 +221,6 @@ end HEncTallyGroup
 
 /-! ## The ciphertexts' group alone, one theory -/
 
-open Tamalean.Test.Theories.HEncCipher (normalized perSymbol eqsWithoutAC laws Symbols) in
-instance : PerSymbolTheory Symbols :=
-  PerSymbolTheory.ofPerSymbol perSymbol eqsWithoutAC laws
-
 #guard_msgs in
 tamarin_theory_file "../Spthy/spthy/henc_cipher_whole.spthy"
   with_theories [Tamalean.Test.Theories.HEncCipher.normalized]
@@ -263,10 +239,6 @@ theorem sent_executable : Lemmas.sent_executable := by
 end HEncCipherWhole
 
 /-! ## A table that passes no check, one theory -/
-
-open Tamalean.Test.Theories.RootFn (perSymbol laws Symbols) in
-instance : PerSymbolTheory Symbols :=
-  PerSymbolTheory.ofPerSymbol perSymbol (fun _ => []) laws
 
 /--
 info: tamarin_theory: `registry` is over a theory the model supplies whose theory at `wrap` passes

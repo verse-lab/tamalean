@@ -47,32 +47,29 @@ def perSymbol {TSig : GTermSignature} (S : Symbols TSig) : PerSymbol TSig where
   entries := [(S.comb, .acOnly)]
   nodup := by simp
 
+open Tamalean.Metatheory.Theories.PerSymbol in
+/-- The table's laws. -/
+theorem laws {TSig : GTermSignature} [Engine.Destructors TSig] (S : Symbols TSig) :
+    Laws (perSymbol S) (theory.equations S) (perSymbol S).equations := by
+  per_symbol_laws [perSymbol, theory]
+
 open Tamalean.Metatheory Tamalean.Metatheory.Theories.PerSymbol in
 /-- The theory with its table's normalizer and the laws the frontend reads, from the table's
 (`NormalizedEquationalTheory.ofPerSymbol`); its data is `theory`, which the model's statements
 read.  `comb` is a union, so the leaf tactics read multiset union's facts at it. -/
 instance normalized : Theories.NormalizedEquationalTheory Symbols :=
-  { Theories.NormalizedEquationalTheory.ofPerSymbol perSymbol (perSymbol · |>.equations)
-      (fun S => by per_symbol_laws [perSymbol, theory]) with
+  { Theories.NormalizedEquationalTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws with
     toEquationalTheory := theory
     leafUnion? S := some S.comb
     leafUnion_unionAt S _ h := by
       cases h
       exact unionAt_acOnly _ (lookup_of_mem (P := perSymbol S) (by simp [perSymbol])) }
 
-open Tamalean.Metatheory.Theories.PerSymbol in
-/-- **The theory cancels at most to an argument**: its one entry is AC without a unit, which the
-kernel's check accepts, so a model over it gets the built-in criteria. -/
-instance nonCancelling : Tamalean.Metatheory.Theories.NonCancellingTheory Symbols :=
-  have laws {TSig : GTermSignature} [Engine.Destructors TSig] (S : Symbols TSig) :
-      Laws (perSymbol S) (theory.equations S) (perSymbol S).equations := by
-    per_symbol_laws [perSymbol, theory]
-  .ofTable (T := normalized) perSymbol (perSymbol · |>.equations) laws
-    (fun S => nonCancelling_of_check (laws S) (by
-      have h := S.arities
-      simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at h
-      simp [nonCancellingB, entryOkB, perSymbol, h]))
-    fun _ => rfl
+/-- **The theory's table**, which the frontend reads: its one entry is AC without a unit, which
+the kernel's check accepts, so a model over it gets the built-in criteria. -/
+instance table : Tamalean.Metatheory.Theories.PerSymbolTheory Symbols :=
+  @Tamalean.Metatheory.Theories.PerSymbolTheory.mk _ normalized perSymbol
+    (perSymbol · |>.equations) laws fun _ => rfl
 
 end Comb
 

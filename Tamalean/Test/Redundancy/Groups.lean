@@ -8,16 +8,16 @@ meta import Tamalean.Test.Theories.SumGroup
 /-!
 # Criteria from a table with a group
 
-Two models over theories they supply (`Test/Theories/SumGroup.lean`), which the frontend declares
-without criteria:
+Two models over theories they supply (`Test/Theories/SumGroup.lean`), which the frontend gives the
+slices of their tables (`emitTheoryParts`).  Here the slices are built by hand:
 
 * **over an abelian group written as a table** (`GrpT`): the table's group entry gives the carrier
   the group's facts at its three symbols (`PerSymbol.groupCarrier_withDestructors`), and with the
   checks the kernel decides, the group's slice (`Group.slice`);
 * **over a sum next to it** (`SumGroup`): the sum's slice and the group's unite (`Slice.union`).
 
-Each gets the built-in criteria from its slices (`Slice.criteria`), with each theory's order
-closure and the checker's evidence.  Both carriers have the construction laws, since every entry
+Each model's slices give the built-in criteria (`Slice.criteria`), with each theory's order
+closure.  Both carriers have the construction laws, since every entry
 of the tables keeps every closed property (`PerSymbol.keepsB`).  The kernel checks the group's
 tests on steps: a deconstruction at the product's second argument is ruled out, one that cancels
 part of a received product and keeps part of it is admitted, and so is the inverse of a received
@@ -90,19 +90,6 @@ theorem constructionLaws : registry.theory.ConstructionLaws :=
 def criteria : RedundancyCriteria registry :=
   slice.criteria facts (groupFacts.loc.localOrderClosure [pairingHead]) (by decide +kernel)
     (.ofCheck (by decide +kernel) constructionLaws)
-
-instance : HasRedundancyCriteria registry where
-  criteria := criteria
-
-instance : Refutation.Checker.ReductionEvidence
-    (HasRedundancyCriteria.criteria (registry := registry)) :=
-  slice.evidence facts (groupFacts.loc.localOrderClosure [pairingHead]) (by decide +kernel)
-    (.ofCheck (by decide +kernel) constructionLaws) (.ofSplit registry_split)
-
-instance : Refutation.Checker.ReductionEvidenceSound
-    (HasRedundancyCriteria.criteria (registry := registry)) :=
-  slice.evidence_sound facts (groupFacts.loc.localOrderClosure [pairingHead]) (by decide +kernel)
-    (.ofCheck (by decide +kernel) constructionLaws) (.ofSplit registry_split)
 
 /-- `d_gm_1`, `d_gm_0` at `~a · ~b` with the key `~b⁻¹`, and `d_gi_0` at `~a · ~b`. -/
 def dgm₁ : GStep protocolSig :=
@@ -202,19 +189,10 @@ def order : LocalOrderClosure registry slices.tests [pairingHead] :=
     (fun g h => (sumSlice.single g h).1) (fun g h => (groupSlice.single g h).1) sumSlice.onLayer
     groupSlice.onLayer
 
-instance : HasRedundancyCriteria registry where
-  criteria := slices.criteria facts order (by decide +kernel)
+/-- The criteria, from the slices. -/
+def criteria : RedundancyCriteria registry :=
+  slices.criteria facts order (by decide +kernel)
     (.ofCheck (by decide +kernel) constructionLaws)
-
-instance : Refutation.Checker.ReductionEvidence
-    (HasRedundancyCriteria.criteria (registry := registry)) :=
-  slices.evidence facts order (by decide +kernel) (.ofCheck (by decide +kernel) constructionLaws)
-    (.ofSplit registry_split)
-
-instance : Refutation.Checker.ReductionEvidenceSound
-    (HasRedundancyCriteria.criteria (registry := registry)) :=
-  slices.evidence_sound facts order (by decide +kernel)
-    (.ofCheck (by decide +kernel) constructionLaws) (.ofSplit registry_split)
 
 /-- `d_msum_0` and `d_gm_1` at a fresh name. -/
 def dmsum : GStep protocolSig :=

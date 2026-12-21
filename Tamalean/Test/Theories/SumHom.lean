@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Metatheory.Theories.PerSymbol
+public import Tamalean.Metatheory.Theories.PerSymbol.Parts
 
 /-!
 # A sum next to an additive homomorphism
@@ -63,5 +64,9 @@ theorem laws (S : Symbols TSig) :
 
 instance normalized : NormalizedEquationalTheory Symbols :=
   NormalizedEquationalTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws
+
+/-- The theory's table, which the frontend reads. -/
+instance : PerSymbolTheory Symbols :=
+  PerSymbolTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws
 
 end Tamalean.Test.Theories.SumHom

@@ -9,7 +9,8 @@ meta import Tamalean.Test.Theories.HEncCipher
 # Criteria from a table with a group whose atoms merge
 
 A model over the ciphertexts of additively homomorphic encryption over groups
-(`Test/Theories/HEncCipher.lean`), which the frontend declares without criteria.  Its table has two
+(`Test/Theories/HEncCipher.lean`), which the frontend gives the slices of its table
+(`emitTheoryParts`); here they are built by hand.  Its table has two
 groups: the plaintexts' (`padd`), a plain group, and the ciphertexts' (`hadd`), whose atoms
 `henc(m, k)` with one key merge at the sum of their plaintexts.
 
@@ -18,7 +19,7 @@ groups: the plaintexts' (`padd`), a plain group, and the ciphertexts' (`hadd`), 
 * The ciphertexts' entry, with `henc`'s unit rule, gives it the merged group's facts at `hadd`,
   `hneg`, `hzero` and `henc` (`PerSymbol.mergedCarrier_withDestructors`), and the merged group's
   slice (`MergedLocal.slice`).
-* The two unite (`Slice.union`), each with its order closure, so the model gets the built-in
+* The two unite (`Slice.union`), each with its order closure, so they give the built-in
   criteria; the carrier has the construction laws, since every entry of the table keeps every
   closed property (`PerSymbol.keepsB`).
 
@@ -113,19 +114,10 @@ def order : LocalOrderClosure registry slices.tests [pairingHead] :=
     (fun g h => (plainSlice.single g h).1) (fun g h => (cipherSlice.single g h).1)
     plainSlice.onLayer cipherSlice.onLayer
 
-instance : HasRedundancyCriteria registry where
-  criteria := slices.criteria facts order (by decide +kernel)
+/-- The criteria, from the slices. -/
+def criteria : RedundancyCriteria registry :=
+  slices.criteria facts order (by decide +kernel)
     (.ofCheck (by decide +kernel) constructionLaws)
-
-instance : Refutation.Checker.ReductionEvidence
-    (HasRedundancyCriteria.criteria (registry := registry)) :=
-  slices.evidence facts order (by decide +kernel) (.ofCheck (by decide +kernel) constructionLaws)
-    (.ofSplit registry_split)
-
-instance : Refutation.Checker.ReductionEvidenceSound
-    (HasRedundancyCriteria.criteria (registry := registry)) :=
-  slices.evidence_sound facts order (by decide +kernel)
-    (.ofCheck (by decide +kernel) constructionLaws) (.ofSplit registry_split)
 
 /-! ## The tests on steps -/
 

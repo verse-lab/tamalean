@@ -99,6 +99,10 @@ theorem laws : Laws (perSymbol S) (EquationalTheory.equations S) (perSymbol S).e
 instance normalized : NormalizedEquationalTheory Symbols :=
   NormalizedEquationalTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws
 
+/-- The theory's table, which the frontend reads. -/
+instance : PerSymbolTheory Symbols :=
+  PerSymbolTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws
+
 /-! ## Each table's laws in the union -/
 
 /-- The sum's rewrite theory. -/

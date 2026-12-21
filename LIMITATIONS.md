@@ -1710,7 +1710,7 @@ What it does not get:
 
 ### 7.4 Theories described per symbol
 
-A theory a model supplies (`with_theories`) can describe its normalizer as a table of the builder's
+A theory a model supplies (`with_theories`) describes its normalizer as a table of the builder's
 primitives (`PerSymbol`, `Tamalean/Engine/Theory/PerSymbol.lean`), whose laws `per_symbol_laws`
 proves from the table (`Laws.ofShapes`, `Tamalean/Metatheory/Theories/PerSymbol/Shapes.lean`).
 What the primitives cannot say needs a proof of its own (`MergeForm.rule`, `MergeForm.fn`,

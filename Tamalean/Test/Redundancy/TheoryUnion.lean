@@ -58,14 +58,6 @@ namespace Tamalean.Test.Redundancy.TheoryUnion
 
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Theories
 
-open Tamalean.Test.Theories.PerSymbolNonCancelling.MSum (normalized perSymbol laws Symbols) in
-instance : PerSymbolTheory Symbols :=
-  PerSymbolTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws
-
-open Tamalean.Examples.HEncMonoid in
-instance : PerSymbolTheory HEnc.Symbols :=
-  PerSymbolTheory.ofPerSymbol HEnc.perSymbol (HEnc.perSymbol · |>.equations) HEnc.laws
-
 /-! ## The tally and a sum, two theories -/
 
 #guard_msgs in
@@ -108,10 +100,6 @@ end SumXorUnion
 
 /-! ## A sum next to an additive homomorphism, two theories -/
 
-open Tamalean.Test.Theories.AddHom (perSymbol laws Symbols) in
-instance : PerSymbolTheory Symbols :=
-  PerSymbolTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws
-
 /--
 info: tamarin_theory: `registry` is over a theory the model supplies whose theory at `henc`,
 `hadd`, `hzero`, `padd`, `pneg`, `pzero` passes none of the kernel's checks (non-cancelling,
@@ -142,10 +130,6 @@ end SumHomParts
 
 /-! ## Homomorphic encryption over groups next to xor -/
 
-open Tamalean.Test.Theories.HEncGroup (perSymbol eqsWithoutAC laws Symbols) in
-instance : PerSymbolTheory Symbols :=
-  PerSymbolTheory.ofPerSymbol perSymbol eqsWithoutAC laws
-
 #guard_msgs in
 tamarin_theory_file "../Spthy/spthy/henc_xor_union.spthy"
   with_theories [Tamalean.Test.Theories.HEncGroup.normalized]
@@ -164,10 +148,6 @@ theorem sent_executable : Lemmas.sent_executable := by
 end HEncXorUnion
 
 /-! ## The ciphertexts' group next to xor -/
-
-open Tamalean.Test.Theories.HEncCipher (perSymbol eqsWithoutAC laws Symbols) in
-instance : PerSymbolTheory Symbols :=
-  PerSymbolTheory.ofPerSymbol perSymbol eqsWithoutAC laws
 
 #guard_msgs in
 tamarin_theory_file "../Spthy/spthy/henc_cipher_union.spthy"
@@ -207,10 +187,6 @@ theorem sent_executable : Lemmas.sent_executable := by
 end HEncSumParts
 
 /-! ## A theory with a table that passes no check, next to xor and a sum -/
-
-open Tamalean.Test.Theories.RootFn.Pair (perSymbol laws Symbols) in
-instance : PerSymbolTheory Symbols :=
-  PerSymbolTheory.ofPerSymbol perSymbol (fun _ => []) laws
 
 /--
 info: tamarin_theory: `registry` is over a theory the model supplies whose theory at `wrap`, `box`

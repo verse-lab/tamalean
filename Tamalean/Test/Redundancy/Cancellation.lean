@@ -8,14 +8,14 @@ meta import Tamalean.Test.Theories.SumXor
 /-!
 # Criteria from a table that cancels
 
-Two models over theories they supply (`Test/Theories/SumXor.lean`), which the frontend declares
-without criteria:
+Two models over theories they supply (`Test/Theories/SumXor.lean`), which the frontend gives the
+slices of their tables (`emitTheoryParts`).  Here the slices are built by hand:
 
 * **over xor written as a table** (`XorT`): the table's cancelling entry gives the carrier xor's
   facts at its two symbols (`PerSymbol.cancelCarrier_withDestructors`), and with the checks the
   kernel decides, xor's slice (`Xor.slice`), whose order closure gives the built-in criteria;
 * **over a sum next to it** (`SumXor`): the sum's slice and xor's unite (`Slice.union`), each with
-  its order closure, so the model gets the built-in criteria too.
+  its order closure, so they give the built-in criteria too.
 
 Both carriers have the construction laws, since every entry of the tables keeps every closed
 property (`PerSymbol.keepsB`).  `certify` proves each model's secrecy lemma over the traces the
@@ -89,19 +89,6 @@ theorem constructionLaws : registry.theory.ConstructionLaws :=
 def criteria : RedundancyCriteria registry :=
   slice.criteria facts (xorFacts.toLocal.localOrderClosure [pairingHead]) (by decide +kernel)
     (.ofCheck (by decide +kernel) constructionLaws)
-
-instance : HasRedundancyCriteria registry where
-  criteria := criteria
-
-instance : Refutation.Checker.ReductionEvidence
-    (HasRedundancyCriteria.criteria (registry := registry)) :=
-  slice.evidence facts (xorFacts.toLocal.localOrderClosure [pairingHead]) (by decide +kernel)
-    (.ofCheck (by decide +kernel) constructionLaws) (.ofSplit registry_split)
-
-instance : Refutation.Checker.ReductionEvidenceSound
-    (HasRedundancyCriteria.criteria (registry := registry)) :=
-  slice.evidence_sound facts (xorFacts.toLocal.localOrderClosure [pairingHead]) (by decide +kernel)
-    (.ofCheck (by decide +kernel) constructionLaws) (.ofSplit registry_split)
 
 /-- `d_xx_1` at a fresh name and a key, and `d_xx_0` at a received sum and a key that shares a
 summand with it and leaves one. -/
@@ -202,19 +189,10 @@ def order : LocalOrderClosure registry slices.tests [pairingHead] :=
     (fun g h => (sumSlice.single g h).1) (fun g h => (xorSlice.single g h).1) sumSlice.onLayer
     xorSlice.onLayer
 
-instance : HasRedundancyCriteria registry where
-  criteria := slices.criteria facts order (by decide +kernel)
+/-- The criteria, from the slices. -/
+def criteria : RedundancyCriteria registry :=
+  slices.criteria facts order (by decide +kernel)
     (.ofCheck (by decide +kernel) constructionLaws)
-
-instance : Refutation.Checker.ReductionEvidence
-    (HasRedundancyCriteria.criteria (registry := registry)) :=
-  slices.evidence facts order (by decide +kernel) (.ofCheck (by decide +kernel) constructionLaws)
-    (.ofSplit registry_split)
-
-instance : Refutation.Checker.ReductionEvidenceSound
-    (HasRedundancyCriteria.criteria (registry := registry)) :=
-  slices.evidence_sound facts order (by decide +kernel)
-    (.ofCheck (by decide +kernel) constructionLaws) (.ofSplit registry_split)
 
 /-- `d_msum_0` at a fresh name, and `d_xx_1` at a fresh name. -/
 def dmsum : GStep protocolSig :=

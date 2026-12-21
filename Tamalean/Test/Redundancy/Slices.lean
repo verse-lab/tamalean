@@ -9,14 +9,14 @@ meta import Tamalean.Test.Theories.SumTally
 # Criteria per theory: a non-cancelling theory next to an exempt one
 
 A model over `SumTally` (`Test/Theories/SumTally.lean`): a sum and a tag, which cancel at most to
-an argument, next to the homomorphic tally, which extracts a plaintext.  The frontend declares it
-without criteria.  Here each theory gives its slice: the sum's
-(`NonCancelling.slice`), which admits no deconstruction at its symbols, and the tally's exempt
-slice (`Exempt.slice`), which supplies only its layer-atom law and admits every deconstruction at
-its symbols.  Their union (`Slice.union`) gives the model normal construction, normal deduction,
-pairing, the merges and the commutative criterion (`Slice.deductionCriteria`), with the checker's
-evidence.  The sum keeps its restriction next to the exempt tally.  The tally stands in for a
-theory without criteria: its own slice, extracting at `hdec`, is tested in `TheoryParts.lean`.
+an argument, next to the homomorphic tally, which extracts a plaintext.  The frontend gives the
+tally its extracting slice (`TheoryParts.lean`).  Here, by hand, each theory gives its slice: the
+sum's (`NonCancelling.slice`), which admits no deconstruction at its symbols, and the tally's
+exempt slice (`Exempt.slice`), which supplies only its layer-atom law and admits every
+deconstruction at its symbols.  Their union (`Slice.union`) gives the model normal construction,
+normal deduction, pairing, the merges and the commutative criterion (`Slice.deductionCriteria`).
+The sum keeps its restriction next to the exempt tally.  The tally stands in for a theory without
+criteria: its own slice, extracting at `hdec`, is tested in `TheoryParts.lean`.
 -/
 
 @[expose] public section
@@ -69,19 +69,12 @@ theorem facts : Slice.Facts registry slices.tests.inT where
   readers := by decide +kernel
   commutative := commutative
 
-/-- The tally has no order closure, so the model gets the criteria up to the commutative one. -/
+/-- The tally has no order closure, so the slices give the criteria up to the commutative one. -/
 example : slices.order = none := rfl
 
-instance : HasRedundancyCriteria registry where
-  criteria := slices.deductionCriteria facts
-
-instance : Refutation.Checker.ReductionEvidence
-    (HasRedundancyCriteria.criteria (registry := registry)) :=
-  slices.deductionEvidence facts (.ofSplit registry_split)
-
-instance : Refutation.Checker.ReductionEvidenceSound
-    (HasRedundancyCriteria.criteria (registry := registry)) :=
-  slices.deductionEvidence_sound facts (.ofSplit registry_split)
+/-- The criteria, from the slices. -/
+def criteria : RedundancyCriteria registry :=
+  slices.deductionCriteria facts
 
 /-! ## Each theory's restriction -/
 

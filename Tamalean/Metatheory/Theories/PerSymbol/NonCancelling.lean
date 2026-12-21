@@ -920,13 +920,6 @@ theorem offLayer_withDestructors_at {f : Sig.FunSym}
       (.func f args) ∈ args :=
   (TableCarrier.withDestructors h D hc hd).offLayer_at h hsym hf args hargs hoff
 
-/-- **The carrier of a model over the theory leaves the layer only as an argument**, with any
-layer of equations on it. -/
-theorem offLayerArgument_withDestructors (hn : NonCancelling P) :
-    (GTheory.ofRTheory (RTheory.withDestructors (rtheory P E rules h) D hc hd)).OffLayerArgument
-      (RTheory.theorySymbol (rtheory P E rules h)) :=
-  (TableCarrier.withDestructors h D hc hd).offLayerArgument h hn
-
 /-- **The carrier of a model over the theory has the construction laws**, where every entry keeps
 every closed property,, with any layer of
 equations whose right-hand sides at constructors' heads are public constants or nullary
@@ -960,105 +953,6 @@ theorem constructionLaws_withDestructors_of_keeps
         obtain ⟨h1, h2, -⟩ := DestructorRules.rhsConstructorB_spec hrhs hr hf τ
         exact ⟨h1, h2⟩
 
-/-- **The carrier of a model over the theory has the construction laws**, with any layer of
-equations whose right-hand sides at constructors' heads are public constants or nullary
-constructors, when the theory's symbols are constructors. -/
-theorem constructionLaws_withDestructors (hn : NonCancelling P)
-    (hconsT : ∀ g, P.isOpaque g = false → Sig.isDestructor g = false)
-    (hrhs : D.rhsConstructorB = true) :
-    (GTheory.ofRTheory (RTheory.withDestructors (rtheory P E rules h) D hc hd)).ConstructionLaws :=
-  constructionLaws_withDestructors_of_keeps h D hc hd hn.keeps hconsT hrhs
-
 end Model
 
 end Tamalean.Metatheory.Theories.PerSymbol
-
-namespace Tamalean.Metatheory.Theories
-
-open Tamalean.Engine Tamalean.Metatheory
-
-/-- **A theory whose normal forms leave its layer only as one of the arguments**, with what the
-built-in criteria need of the carrier of a model over it, with any layer of the model's equations:
-that law (`offLayer`), and the construction laws (`constructionLaws`) when the theory's symbols
-are constructors and the layer's right-hand sides at constructors' heads are public constants or
-nullary constructors, which the kernel decides per model.  A theory described per symbol has it
-from its table (`ofPerSymbol`, `ofCheck`, `ofTable`). -/
-class NonCancellingTheory (Symbols : GTermSignature → Type)
-    [T : NormalizedEquationalTheory Symbols] : Prop where
-  offLayer {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
-    (S : Symbols Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
-    (hd : D.DisjointFrom (T.rtheory S)) :
-    (GTheory.ofRTheory (RTheory.withDestructors (T.rtheory S) D (T.composable S) hd)).OffLayerArgument
-      (RTheory.theorySymbol (T.rtheory S))
-  constructionLaws {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
-    (S : Symbols Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
-    (hd : D.DisjointFrom (T.rtheory S)) :
-    Sig.funSymbols.all (fun f => (T.rtheory S).isOpaque f || !Sig.isDestructor f) = true →
-    D.rhsConstructorB = true →
-    (GTheory.ofRTheory (RTheory.withDestructors (T.rtheory S) D (T.composable S) hd)).ConstructionLaws
-
-/-- **A theory whose rewrite theory is a table's, and the table cancels at most to an
-argument**, for any `NormalizedEquationalTheory` instance whose rewrite theory is the table's
-(`hr`), such as one that also names a union for the leaf tactics. -/
-theorem NonCancellingTheory.ofTable {Symbols : GTermSignature → Type}
-    [T : NormalizedEquationalTheory Symbols]
-    (P : ∀ {TSig : GTermSignature}, Symbols TSig → PerSymbol TSig)
-    (rules : ∀ {TSig : GTermSignature}, Symbols TSig → Equations TSig)
-    (h : ∀ {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig),
-      PerSymbol.Laws (P S) (T.equations S) (rules S))
-    (hn : ∀ {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig),
-      PerSymbol.NonCancelling (P S))
-    (hr : ∀ {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig),
-      T.rtheory S = PerSymbol.rtheory (P S) _ (rules S) (h S)) :
-    NonCancellingTheory Symbols where
-  offLayer {Sig} _ S D hd := by
-    have key : ∀ (R : RTheory Sig.toGTermSignature),
-        R = PerSymbol.rtheory (P S) _ (rules S) (h S) → ∀ (hc : R.Composable)
-        (hd : D.DisjointFrom R),
-        (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).OffLayerArgument
-          (RTheory.theorySymbol R) := by
-      intro R hR hc hd
-      subst hR
-      exact PerSymbol.offLayerArgument_withDestructors (h S) D hc hd (hn S)
-    exact key _ (hr S) _ hd
-  constructionLaws {Sig} _ S D hd hb hrhs := by
-    have key : ∀ (R : RTheory Sig.toGTermSignature),
-        R = PerSymbol.rtheory (P S) _ (rules S) (h S) → ∀ (hc : R.Composable)
-        (hd : D.DisjointFrom R),
-        Sig.funSymbols.all (fun f => R.isOpaque f || !Sig.isDestructor f) = true →
-        (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).ConstructionLaws := by
-      intro R hR hc hd hb
-      subst hR
-      refine PerSymbol.constructionLaws_withDestructors (h S) D hc hd (hn S) (fun g hg => ?_) hrhs
-      have := List.all_eq_true.mp hb g (GTermSignature.funSymbols_complete _ g)
-      change ((P S).isOpaque g || _) = true at this
-      simpa [hg] using this
-    exact key _ (hr S) _ hd hb
-
-/-- **A theory described per symbol whose table cancels at most to an argument.** -/
-theorem NonCancellingTheory.ofPerSymbol {Symbols : GTermSignature → Type}
-    [EquationalTheory Symbols]
-    (P : ∀ {TSig : GTermSignature}, Symbols TSig → PerSymbol TSig)
-    (rules : ∀ {TSig : GTermSignature}, Symbols TSig → Equations TSig)
-    (h : ∀ {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig),
-      PerSymbol.Laws (P S) (EquationalTheory.equations S) (rules S))
-    (hn : ∀ {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig),
-      PerSymbol.NonCancelling (P S)) :
-    @NonCancellingTheory Symbols (NormalizedEquationalTheory.ofPerSymbol P rules h) :=
-  @NonCancellingTheory.ofTable Symbols (NormalizedEquationalTheory.ofPerSymbol P rules h) P rules
-    h hn fun _ => rfl
-
-/-- **A theory described per symbol whose entries the kernel's check accepts**
-(`PerSymbol.nonCancellingB`): kept symbols, and associative and commutative ones without a merge,
-with a linear merge into a kept symbol, or without a unit. -/
-theorem NonCancellingTheory.ofCheck {Symbols : GTermSignature → Type}
-    [EquationalTheory Symbols]
-    (P : ∀ {TSig : GTermSignature}, Symbols TSig → PerSymbol TSig)
-    (rules : ∀ {TSig : GTermSignature}, Symbols TSig → Equations TSig)
-    (h : ∀ {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig),
-      PerSymbol.Laws (P S) (EquationalTheory.equations S) (rules S))
-    (hc : ∀ {TSig : GTermSignature} (S : Symbols TSig), PerSymbol.nonCancellingB (P S) = true) :
-    @NonCancellingTheory Symbols (NormalizedEquationalTheory.ofPerSymbol P rules h) :=
-  .ofPerSymbol P rules h fun S => PerSymbol.nonCancelling_of_check (h S) (hc S)
-
-end Tamalean.Metatheory.Theories

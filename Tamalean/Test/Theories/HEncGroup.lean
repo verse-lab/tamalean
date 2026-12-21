@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Metatheory.Theories.PerSymbol
+public import Tamalean.Metatheory.Theories.PerSymbol.Parts
 
 /-!
 # Additively homomorphic encryption over groups, as a table
@@ -109,6 +110,11 @@ open Tamalean.Metatheory.Theories in
 /-- The theory with its normalizer, and the laws the frontend reads. -/
 instance normalized : NormalizedEquationalTheory Symbols :=
   NormalizedEquationalTheory.ofPerSymbol perSymbol eqsWithoutAC laws
+
+open Tamalean.Metatheory.Theories in
+/-- The theory's table, which the frontend reads. -/
+instance : PerSymbolTheory Symbols :=
+  PerSymbolTheory.ofPerSymbol perSymbol eqsWithoutAC laws
 
 /-! ## Normal forms, checked by the kernel -/
 

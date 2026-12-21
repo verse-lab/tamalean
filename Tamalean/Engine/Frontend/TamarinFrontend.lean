@@ -123,21 +123,16 @@ Surface conventions:
   declares for the bridge alone (`emitTextbook`), so its lemmas are stated against the textbook
   attacker, as every model's are;
 * **a theory the model supplies**, `tamarin_theory NAME with_theories [T] … end`: `T` is a
-  `NormalizedEquationalTheory` instance, the model declares `T`'s symbols in `functions:`, and the
-  model's builtins hold `T`'s data.  The model gets `T`'s carrier with the model's destructor and
+  `NormalizedEquationalTheory` instance whose normalizer is a table (a `PerSymbolTheory`
+  instance), the model declares `T`'s symbols in `functions:`, and the model's builtins hold `T`'s
+  data.  The model gets `T`'s carrier with the model's destructor and
   ground equations on top, the theory-deconstruction rules for `T`'s symbols, the exposure
   analysis's sources over every trace (from `T`'s layer-atom law), and the bridge from the textbook
   attacker (with `T`'s swap law); at the associative and commutative symbol `T` names for the leaf
-  tactics (`leafUnion?`), if any, the leaf tactics' facts for it.  Where `T` cancels at most to an
-  argument (a `NonCancellingTheory` instance, which a table of kept and associative and
-  commutative entries with merges that never cancel has), it gets the built-in redundancy
-  criteria, with no deconstruction at `T`'s symbols admitted; where `T`'s rule at one symbol
-  extracts an argument and its other entries cancel at most to one (an `ExtractingTheory`
-  instance, such as the homomorphic tally's), it gets them with that symbol's deconstruction
-  admitted where the rule fires; where `T`'s normalizer is a table (a `PerSymbolTheory`
-  instance), each theory of the table gets the slice of the check it passes (non-cancelling,
-  cancelling, group, extracting), or else the exempt slice, and the model the slices' union
-  (`emitTheoryParts`); a table that is one theory whose rule at one symbol extracts over a group
+  tactics (`leafUnion?`), if any, the leaf tactics' facts for it.  Each theory of `T`'s table gets
+  the slice of the check it passes (non-cancelling, cancelling, group, extracting), or else the
+  exempt slice, and the model the slices' union (`emitTheoryParts`); a table that is one theory
+  whose rule at one symbol extracts over a group
   whose atoms merge, such as homomorphic encryption over groups, gets that rule over the group
   below, the merged group and the other symbols (`Slice.over`), and one with such a group and no
   rule over it gets those slices alone: the built-in criteria, or with an
@@ -717,14 +712,6 @@ def suppliedTheory : String := "with_theories"
 
 /-- The class of a theory a model supplies, as generated code names it. -/
 def suppliedClass : String := "Tamalean.Metatheory.Theories.NormalizedEquationalTheory"
-
-/-- The class of a supplied theory whose normal forms leave its layer only as an argument, which
-gives a model over it the built-in criteria (`emitNonCancellingCriteria`). -/
-def nonCancellingClass : String := "Tamalean.Metatheory.Theories.NonCancellingTheory"
-
-/-- The class of a supplied theory whose rule at one symbol extracts an argument, which gives a
-model over it the built-in criteria (`emitExtractingCriteria`). -/
-def extractingClass : String := "Tamalean.Metatheory.Theories.ExtractingTheory"
 
 /-- The class of a supplied theory whose normalizer is a table's, whose theories the frontend
 gives their slices one by one (`emitTheoryParts`). -/
@@ -1844,88 +1831,6 @@ def noCriteriaWhy (registry : String) (theory : Option String) : Option String :
       the sources of the exposure analysis."
   else none
 
-/-- **The built-in criteria over a theory the model supplies whose normal forms leave its layer
-only as an argument** (`NonCancellingTheory`, `Theories.NonCancelling.Requirements`): normal
-construction from the theory's layer-atom law, the theory's two laws for the model's layer of
-equations (`ground`: with its ground equations), and the checks the kernel decides here.  `false`
-where the theory has no instance or the model fails a check. -/
-def emitNonCancellingCriteria (registry : String) (ground : Bool) : CommandElabM Bool := do
-  let layer := layerRules ground
-  let offLayer := s!"{nonCancellingClass}.offLayer theorySymbols {layer} _"
-  unless ← tryEmitCmd (s!"example : ({registry}).theory.OffLayerArgument\n" ++
-      s!"    (Tamalean.Engine.RTheory.theorySymbol ({suppliedClass}.rtheory theorySymbols)) :=\n" ++
-      s!"  {offLayer}") do return false
-  let laws := s!"{nonCancellingClass}.constructionLaws theorySymbols {layer} _ (by decide +kernel) \
-    (by decide)"
-  unless ← tryEmitCmd s!"example : ({registry}).theory.ConstructionLaws :=\n  {laws}" do
-    return false
-  let base := s!"{suppliedClass}.rtheory theorySymbols"
-  let law := s!"{suppliedClass}.layerAtomsClosed theorySymbols"
-  unless ← emitNormalConstruction registry (normalProofsOf base law ground) do return false
-  let commName := s!"{registry}Commutative"
-  unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
-      s!"theorem {commName} : Tamalean.Metatheory.CommutativeDeconstruction.Requirements {registry} :=\n" ++
-      "  ⟨by decide +kernel⟩") do return false
-  let name := s!"{registry}NonCancelling"
-  unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
-      s!"def {name} : Tamalean.Metatheory.Theories.NonCancelling.Requirements {registry} :=\n" ++
-      s!"  ⟨{registry}NormalConstruction, {offLayer}, by decide +kernel, {commName},\n" ++
-      "    by decide +kernel, by decide +kernel⟩") do return false
-  emitCmd (pairingHeadCmd registry)
-  let merges := s!"{registry}_mergeFacts"
-  emitCmd s!"theorem {merges} : Tamalean.Metatheory.MergeFacts {registry} := .ofSplit {registry}_split"
-  let args := s!"[{registry}PairingHead] ({laws})"
-  emitCmd (s!"instance : Tamalean.Metatheory.HasRedundancyCriteria {registry} where\n" ++
-    s!"  criteria := {name}.criteria {args}")
-  emitCmd ("instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidence " ++
-    s!"(Tamalean.Metatheory.HasRedundancyCriteria.criteria (registry := {registry})) :=\n  " ++
-      s!"{name}.evidence [{registry}PairingHead] {merges} ({laws})")
-  emitCmd ("instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound " ++
-    s!"(Tamalean.Metatheory.HasRedundancyCriteria.criteria (registry := {registry})) :=\n  " ++
-      s!"{name}.evidence_sound [{registry}PairingHead] {merges} ({laws})")
-  return true
-
-/-- **The built-in criteria over a theory the model supplies whose rule at one symbol extracts an
-argument** (`ExtractingTheory`, `Theories.Extracting.Requirements`), as
-`emitNonCancellingCriteria` emits them, with the theory's laws in place of the off-layer law.
-`false` where the theory has no instance or the model fails a check. -/
-def emitExtractingCriteria (registry : String) (ground : Bool) : CommandElabM Bool := do
-  let layer := layerRules ground
-  let laws := s!"{extractingClass}.laws theorySymbols {layer} _"
-  unless ← tryEmitCmd (s!"example : Tamalean.Metatheory.Theories.Extracting.Laws \
-      ({registry}).theory\n" ++
-      s!"    (Tamalean.Engine.RTheory.theorySymbol ({suppliedClass}.rtheory theorySymbols))\n" ++
-      s!"    ({extractingClass}.extractor theorySymbols) :=\n  {laws}") do return false
-  let cLaws := s!"{extractingClass}.constructionLaws theorySymbols {layer} _ (by decide +kernel) \
-    (by decide)"
-  unless ← tryEmitCmd s!"example : ({registry}).theory.ConstructionLaws :=\n  {cLaws}" do
-    return false
-  let base := s!"{suppliedClass}.rtheory theorySymbols"
-  let law := s!"{suppliedClass}.layerAtomsClosed theorySymbols"
-  unless ← emitNormalConstruction registry (normalProofsOf base law ground) do return false
-  let commName := s!"{registry}Commutative"
-  unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
-      s!"theorem {commName} : Tamalean.Metatheory.CommutativeDeconstruction.Requirements {registry} :=\n" ++
-      "  ⟨by decide +kernel⟩") do return false
-  let name := s!"{registry}Extracting"
-  unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
-      s!"def {name} : Tamalean.Metatheory.Theories.Extracting.Requirements {registry} :=\n" ++
-      s!"  ⟨{registry}NormalConstruction, _, {laws}, by decide +kernel, {commName},\n" ++
-      "    by decide +kernel, by decide +kernel⟩") do return false
-  emitCmd (pairingHeadCmd registry)
-  let merges := s!"{registry}_mergeFacts"
-  emitCmd s!"theorem {merges} : Tamalean.Metatheory.MergeFacts {registry} := .ofSplit {registry}_split"
-  let args := s!"[{registry}PairingHead] ({cLaws})"
-  emitCmd (s!"instance : Tamalean.Metatheory.HasRedundancyCriteria {registry} where\n" ++
-    s!"  criteria := {name}.criteria {args}")
-  emitCmd ("instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidence " ++
-    s!"(Tamalean.Metatheory.HasRedundancyCriteria.criteria (registry := {registry})) :=\n  " ++
-      s!"{name}.evidence [{registry}PairingHead] {merges} ({cLaws})")
-  emitCmd ("instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound " ++
-    s!"(Tamalean.Metatheory.HasRedundancyCriteria.criteria (registry := {registry})) :=\n  " ++
-      s!"{name}.evidence_sound [{registry}PairingHead] {merges} ({cLaws})")
-  return true
-
 /-- **The theories of a table**: its symbols grouped by the entries that name them together
 (`PerSymbol.entryNames`), each entry given as its symbol and the symbols it names. -/
 def symbolGroups (entries : List (List String)) : List (List String) :=
@@ -2363,15 +2268,11 @@ def emitTheoryParts (registry : String) (ground : Bool) (united : Nat := 0) :
 
 /-- **The model's redundancy criteria, or why it has none by design** (`noCriteriaWhy`, logged as
 an info): `emitRedundancyCriteria`'s result, `false` for a model without criteria.  A model over a
-theory it supplies gets the built-in criteria where the theory cancels at most to an argument
-(`emitNonCancellingCriteria`), its rule at one symbol extracts an argument
-(`emitExtractingCriteria`), or each theory of its table passes a check (`emitTheoryParts`). -/
+theory it supplies gets the slices of its table's theories (`emitTheoryParts`). -/
 def emitCriteriaOrWhy (registry : String) (theory : Option String)
     (emit : CommandElabM Bool) (ground : Bool := false) (united : Nat := 0) :
     CommandElabM Bool := do
   if theory == some suppliedTheory then
-    if ← emitNonCancellingCriteria registry ground then return true
-    if ← emitExtractingCriteria registry ground then return true
     if let some ok ← emitTheoryParts registry ground united then return ok
   if let some why := noCriteriaWhy registry theory then
     logInfo m!"{why}"
@@ -3800,17 +3701,15 @@ def elabTheory (nm : Name) (items : Array Syntax)
   -- The theories the model supplies; their symbols are the model's.  Several unite as one table,
   -- and so does one with `builtins: xor` (`united`).
   let infos ← theories.mapM readSupplied
+  for (T, info) in theories.zip infos do
+    unless ← hasTable info do
+      throwErrorAt T "tamarin_theory: a theory the model supplies is given by its table: \
+        `{info.theory}`'s normalizer must be a table, a `{perSymbolClass}` instance, which it is \
+        not"
   let ((ruleDefs, axiomDefs, groundDefs, written), tables) ←
     try gen.run { warnAt, supplied := infos[0]?, united := if infos.size > 1 then infos else #[],
                   theory := infos[0]?.map fun _ => suppliedTheory }
     catch ex => throw (← relocate ex)
-  unless tables.united.isEmpty do
-    for (T, info) in theories.zip infos do
-      unless ← hasTable info do
-        let what := if infos.size > 1 then "the theories the model supplies unite"
-          else "the theory the model supplies and `builtins: xor` unite"
-        throwErrorAt T "tamarin_theory: {what} as one table (`{unionClass}`), so each normalizer \
-          must be a table, a `{perSymbolClass}` instance, which `{info.theory}`'s is not"
   for (T, info) in theories.zip infos do
     for f in info.symbolFields do
       let name := f.toString (escape := false)
