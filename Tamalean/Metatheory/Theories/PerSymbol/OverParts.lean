@@ -16,7 +16,8 @@ over it, such as homomorphic encryption over groups:
   the unit, with the arities and symbols `overLaws_of_entries` asks for; then `d`'s laws over the
   slices below hold in the carrier (`PerSymbolTheory.overLaws`).
 
-`overShape` proposes the symbols to the frontend, which the kernel's checks then decide.
+`overShape` proposes the symbols to the frontend, which the kernel's checks then decide;
+`mergedShape` those of a merged group with no rule over it.
 -/
 
 @[expose] public section
@@ -152,6 +153,16 @@ def overShape (P : PerSymbol TSig) : Option (List TSig.FunSym × Nat × Nat) :=
                     some ([d, op, i, u, C, h, hi, e], n, j)
                   else none
               | _ => none
+        | _ => none
+    | _ => none
+
+/-- **The symbols of a group whose atoms merge**, as the frontend proposes them to `mergedAtB`:
+`[op, i, u, C, h, hi, e]` with `n` and `j`. -/
+def mergedShape (P : PerSymbol TSig) : Option (List TSig.FunSym × Nat × Nat) :=
+  P.entries.findSome? fun
+    | (op, .group i u (some (.linear C n j h none))) =>
+        match P.lookup h with
+        | some (.group hi e none) => some ([op, i, u, C, h, hi, e], n, j)
         | _ => none
     | _ => none
 

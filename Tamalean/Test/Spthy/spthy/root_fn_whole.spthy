@@ -1,0 +1,17 @@
+/* `wrap`, a symbol whose table rewrites it at the root by a function that never fires
+   (`Tamalean/Test/Theories/RootFn.lean`), as a free function: a table that passes none of the
+   kernel's checks (`Tamalean/Test/Redundancy/TheoryParts.lean`).  A secret is sent wrapped. */
+theory RootFnWhole
+begin
+
+functions: wrap/1
+
+rule Send:
+  [ Fr(~s) ]
+--[ Sent(~s) ]->
+  [ Out(wrap(~s)) ]
+
+lemma sent_executable: exists-trace
+  "Ex s #i. Sent(s) @ #i"
+
+end
