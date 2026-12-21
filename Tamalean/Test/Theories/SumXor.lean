@@ -42,9 +42,11 @@ structure Symbols (TSig : GTermSignature) where
   distinct : [xx, zz].Nodup
   arities : [xx, zz].map TSig.funArity = [2, 0]
 
+/-- The Spec's xor equations at these symbols. -/
 instance theory : EquationalTheory Symbols where
   symbols S := [S.xx, S.zz]
-  equations S := xorEqs S.xx S.zz
+  equations S :=
+    EquationalTheory.equations (⟨S.xx, S.zz, S.arities⟩ : Spec.Theories.Xor.Symbols _)
 
 /-- **The normalizer, per symbol.** -/
 def perSymbol (S : Symbols TSig) : PerSymbol TSig where
@@ -53,7 +55,7 @@ def perSymbol (S : Symbols TSig) : PerSymbol TSig where
 
 theorem laws (S : Symbols TSig) :
     Laws (perSymbol S) (EquationalTheory.equations S) (xorRules S.xx S.zz) := by
-  per_symbol_laws [perSymbol, xorEqs, xorRules]
+  per_symbol_laws [perSymbol, Spec.Theories.Xor.eqsWithoutAC, xorEqs, xorRules]
 
 instance normalized : NormalizedEquationalTheory Symbols :=
   NormalizedEquationalTheory.ofPerSymbol perSymbol (fun S => xorRules S.xx S.zz) laws
@@ -113,7 +115,7 @@ def perSymbol : PerSymbol TSig :=
 
 theorem laws : Laws (perSymbol S) (EquationalTheory.equations S) (perSymbol S).equations := by
   per_symbol_laws [perSymbol, PerSymbolUnion.union, MSum.perSymbol, XorT.perSymbol, Symbols.sum,
-    Symbols.xor, xorEqs, xorRules]
+    Symbols.xor, Spec.Theories.Xor.eqsWithoutAC, xorEqs, xorRules]
 
 instance normalized : NormalizedEquationalTheory Symbols :=
   NormalizedEquationalTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws
