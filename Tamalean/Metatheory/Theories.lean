@@ -9,6 +9,7 @@ public import Tamalean.Metatheory.Theories.ExpRing
 public import Tamalean.Metatheory.Theories.Multiset
 public import Tamalean.Metatheory.Theories.NonCancelling
 public import Tamalean.Metatheory.Theories.Exempt
+public import Tamalean.Metatheory.Theories.Extracting
 public import Tamalean.Metatheory.Theories.NormalizedEquationalTheory
 public import Tamalean.Metatheory.Theories.PerSymbol
 public import Tamalean.Metatheory.Theories.PerSymbol.NonCancelling
