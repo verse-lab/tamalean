@@ -1,0 +1,38 @@
+/* The homomorphic tally of `Tamalean/Examples/HEncMonoid/henc_tally.spthy`, next to `msum` and
+   `tag`, a sum and a tag: each voter also publishes its vote inside a sum.  The symbols are free
+   functions, which `with_theories` makes one table: the union of the two tables
+   (`Tamalean/Test/Redundancy/TheoryParts.lean`). */
+theory SumTallyParts
+begin
+
+functions: msum/2, tag/1, henc/2, hdec/2, pk/1, hadd/2, hunit/0, padd/2, pzero/0
+
+rule Setup_Tallier:
+  [ Fr(~skT) ]
+-->
+  [ !SkT(~skT), !PkT(pk(~skT)), Out(pk(~skT)) ]
+
+rule Cast_Vote:
+  [ !PkT(pkT), Fr(~v), Fr(~b) ]
+--[ Cast(pkT, ~v, henc(~v, pkT)) ]->
+  [ Out(henc(~v, pkT)), Out(msum(tag(~v), ~b)) ]
+
+rule Tally:
+  [ !SkT(skT), In(c1), In(c2) ]
+--[ Tally(pk(skT), c1, c2, hdec(hadd(c1, c2), skT)) ]->
+  [ ]
+
+/* A tallier can sum two different votes cast under its key. */
+lemma tally_executable: exists-trace
+  "Ex pkT c1 c2 t v1 v2 #i #j #k.
+     Tally(pkT, c1, c2, t) @ #i & Cast(pkT, v1, c1) @ #j & Cast(pkT, v2, c2) @ #k
+       & not (v1 = v2)"
+
+/* If the two ballots a tallier summed were cast under its key, its result is the sum of the two
+   votes. */
+lemma tally_integrity:
+  "All pkT c1 c2 t v1 v2 #i #j #k.
+     Tally(pkT, c1, c2, t) @ #i & Cast(pkT, v1, c1) @ #j & Cast(pkT, v2, c2) @ #k
+       ==> t = padd(v1, v2)"
+
+end

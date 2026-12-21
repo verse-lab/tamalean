@@ -79,6 +79,7 @@ public import Tamalean.Test.Redundancy.Prefixes
 public import Tamalean.Test.Redundancy.Slices
 public import Tamalean.Test.Redundancy.Cancellation
 public import Tamalean.Test.Redundancy.Groups
+public import Tamalean.Test.Redundancy.TheoryParts
 public import Tamalean.Test.Redundancy.UnionElements
 public import Tamalean.Test.Redundancy.UnionKUSame
 public import Tamalean.Test.Reuse.Checker

@@ -134,12 +134,14 @@ Surface conventions:
   criteria, with no deconstruction at `T`'s symbols admitted; where `T`'s rule at one symbol
   extracts an argument and its other entries cancel at most to one (an `ExtractingTheory`
   instance, such as the homomorphic tally's), it gets them with that symbol's deconstruction
-  admitted where the rule fires; otherwise none (an info says so),
-  and `certify_all_traces` proves its lemmas over every trace.  It gets no source table, and the
-  tables of variants `T`'s rewrite theory records (for a theory described per symbol, at the symbols
-  its table rewrites at the root by rules, `PerSymbol.variants`), without the theorems about them
-  that completeness reads (`emitCarrierLaws`).  Not supported yet: a second theory or an equational
-  builtin beside `T`, and a `T` with `unionSymbols` or attacker rules;
+  admitted where the rule fires; where `T`'s normalizer is a table (a `PerSymbolTheory`
+  instance), each theory of the table gets the slice of the check it passes (non-cancelling,
+  cancelling, group, extracting), and the model the slices' union (`emitTheoryParts`); otherwise
+  none (an info says so), and `certify_all_traces` proves its lemmas over every trace.  It gets no
+  source table, and the tables of variants `T`'s rewrite theory records (for a theory described per
+  symbol, at the symbols its table rewrites at the root by rules, `PerSymbol.variants`), without the
+  theorems about them that completeness reads (`emitCarrierLaws`).  Not supported yet: a second
+  theory or an equational builtin beside `T`, and a `T` with `unionSymbols` or attacker rules;
 * `functions: f/1, g/2` declares symbols (and fixes their order); `equations: d(c(x)) = x`
   declares destructor axioms — the framework represents exactly the subterm-convergent
   ones, and a non-representable equation is a hard error rather than a silent drop.
@@ -708,6 +710,10 @@ def nonCancellingClass : String := "Tamalean.Metatheory.Theories.NonCancellingTh
 /-- The class of a supplied theory whose rule at one symbol extracts an argument, which gives a
 model over it the built-in criteria (`emitExtractingCriteria`). -/
 def extractingClass : String := "Tamalean.Metatheory.Theories.ExtractingTheory"
+
+/-- The class of a supplied theory whose normalizer is a table's, whose theories the frontend
+gives their slices one by one (`emitTheoryParts`). -/
+def perSymbolClass : String := "Tamalean.Metatheory.Theories.PerSymbolTheory"
 
 /-- **The eight symbols of `diffie-hellman-additive`**: Diffie–Hellman with addition in the
 exponent (no Tamarin builtin) and a product of group elements, the module of group elements over
@@ -1874,16 +1880,201 @@ def emitExtractingCriteria (registry : String) (ground : Bool) : CommandElabM Bo
       s!"{name}.evidence_sound [{registry}PairingHead] {merges} ({cLaws})")
   return true
 
+/-- **The theories of a table**: its symbols grouped by the entries that name them together
+(`PerSymbol.entryNames`), each entry given as its symbol and the symbols it names. -/
+def symbolGroups (entries : List (List String)) : List (List String) :=
+  entries.foldl (init := []) fun groups names =>
+    let (touched, rest) := groups.partition fun g => names.any g.contains
+    rest ++ [(touched.flatten ++ names).eraseDups]
+
+/-- What the kernel's checks prove of a theory of a table: it cancels at most to an argument, it is
+xor's cancelling entry at `op` with unit `u`, an abelian group at `op`, `i` and `u`, or its rule at
+`d` extracts. -/
+inductive PartKind where
+  | nonCancelling
+  | cancelling (op u : String)
+  | group (op i u : String)
+  | extracting (d : String)
+
+/-- The symbols `names` as a selector the generated code reads. -/
+def symbolsSel (names : List String) : String :=
+  s!"(fun f : protocolSig.FunSym => ([{", ".intercalate (names.map (s!"Fun.{ctorId ·}"))}] : \
+    List protocolSig.FunSym).contains f)"
+
+/-- **The check a theory of the table `table` at the symbols `names` passes**, in the order
+non-cancelling, cancelling, group, extracting: each decided by the kernel, as the emitted
+`decide +kernel` replays it.  `none` where it passes none. -/
+def partKind (table : String) (names : List String) : CommandElabM (Option PartKind) := do
+  let check (src : String) : CommandElabM Bool := do
+    try liftTermElabM do Term.withoutErrToSorry do
+        return (← kernelBool? (← elabGenerated src)) == some true
+    catch _ => return false
+  let ps := "Tamalean.Metatheory.Theories.PerSymbol"
+  let sel := symbolsSel names
+  unless ← check s!"{ps}.partOkB {table} {sel}" do return none
+  let part := s!"({ps}.restrict {table} {sel})"
+  if ← check s!"{ps}.nonCancellingB {part}" then return some .nonCancelling
+  if let [a, b] := names then
+    for (op, u) in [(a, b), (b, a)] do
+      if ← check s!"{ps}.cancelAtB {table} Fun.{ctorId op} Fun.{ctorId u}" then
+        return some (.cancelling op u)
+  if let [a, b, c] := names then
+    for (op, i, u) in [(a, b, c), (a, c, b), (b, a, c), (b, c, a), (c, a, b), (c, b, a)] do
+      if ← check s!"{ps}.groupAtB {table} Fun.{ctorId op} Fun.{ctorId i} Fun.{ctorId u}" then
+        return some (.group op i u)
+  for d in names do
+    if ← check s!"{ps}.extractingB {part} Fun.{ctorId d}" then return some (.extracting d)
+  return none
+
+/-- **Why a theory of the table `table` at the symbols `names` passes no check**: its entries that
+are no primitive of it, or else those that cancel beyond an argument. -/
+def partWhy (table : String) (names : List String) : CommandElabM String := do
+  let ps := "Tamalean.Metatheory.Theories.PerSymbol"
+  let part := s!"({ps}.restrict {table} {symbolsSel names})"
+  let failing (test : String) : CommandElabM (List String) := do
+    try liftTermElabM do Term.withoutErrToSorry do evalStrings (← elabGenerated
+        s!"({part}.entries.filter fun e => !{test} {part} e.1 e.2).map (protocolSig.funName ·.1)")
+    catch _ => pure []
+  let quoted (fs : List String) := ", ".intercalate (fs.map fun f => s!"`{f}`")
+  let unknown ← failing s!"{ps}.recognizedB"
+  unless unknown.isEmpty do
+    return s!"its entries at {quoted unknown} are no primitive of it the kernel's check recognizes"
+  let cancelling ← failing s!"{ps}.entryOkB"
+  return s!"its entries at {quoted cancelling} cancel beyond an argument, it is not xor's \
+    cancelling entry nor a group without a merge, and none of its rules extracts an argument"
+
+/-- **The built-in criteria over a supplied theory whose normalizer is a table's**
+(`PerSymbolTheory`), from its theories' slices (`Slice.union`): each theory of the table
+(`symbolGroups`) gets the slice of the check it passes (`partKind`), the non-cancelling ones one
+slice together, with its layer-atom law from the part's (`TableCarrier.partLayer`).  `none` where
+the theory has no instance or a declaration fails, with nothing declared; `some false` where a
+theory passes no check, with an info that says why. -/
+def emitTheoryParts (registry : String) (ground : Bool) : CommandElabM (Option Bool) := do
+  let ps := "Tamalean.Metatheory.Theories.PerSymbol"
+  let table := s!"({perSymbolClass}.table theorySymbols)"
+  unless ← tryEmitCmd
+      s!"example : Tamalean.Engine.PerSymbol protocolSig.toGTermSignature :=\n  {table}" do
+    return none
+  let entries ← try liftTermElabM do Term.withoutErrToSorry do evalStrings (← elabGenerated
+      s!"{table}.entries.map fun e => \" \".intercalate \
+        ((e.1 :: {ps}.entryNames e.2).map protocolSig.funName)")
+    catch _ => return none
+  let groups := symbolGroups (entries.map (·.splitOn " "))
+  let mut nonCancelling : List String := []
+  let mut others : List (List String × PartKind) := []
+  for names in groups do
+    match ← partKind table names with
+    | some .nonCancelling => nonCancelling := nonCancelling ++ names
+    | some kind => others := others ++ [(names, kind)]
+    | none =>
+        let why ← partWhy table names
+        let quoted := ", ".intercalate (names.map fun f => s!"`{f}`")
+        logInfo m!"tamarin_theory: `{registry}` is over a theory the model supplies whose theory \
+          at {quoted} passes none of the kernel's checks (non-cancelling, cancelling, group, \
+          extracting): {why}.  The model is declared without criteria, so `certify` refuses its \
+          all-traces lemmas, and `certify_all_traces` proves them over every trace."
+        return some false
+  let parts := (if nonCancelling.isEmpty then [] else [(nonCancelling, PartKind.nonCancelling)]) ++
+    others
+  let layer := layerRules ground
+  let carrier := s!"({perSymbolClass}.tableCarrier theorySymbols {layer} _)"
+  let T := s!"{registry}Table"
+  let heads := s!"[{registry}PairingHead]"
+  let split := s!"⟨_, _, _, {registry}_split⟩"
+  -- with ground equations, a ground rule's head is not argument-wise
+  let roots := if ground then
+      s!"(Tamalean.Engine.RTheory.withDestructors_offLayerRoots ({suppliedClass}.rtheory \
+        theorySymbols) equationRules _ _ _ (by decide +kernel))"
+    else "(Tamalean.Engine.GTheory.offLayerRoots_of_argwise _ _ (by decide +kernel))"
+  let mut cmds : Array String := #[
+    s!"abbrev {T} : Tamalean.Engine.PerSymbol protocolSig.toGTermSignature :=\n" ++
+      s!"  {perSymbolClass}.table theorySymbols",
+    pairingHeadCmd registry]
+  let mut k := 0
+  for (names, kind) in parts do
+    let sel := s!"{registry}Part{k}"
+    let part := s!"({ps}.layer ({ps}.restrict {T} {sel}))"
+    let slice := match kind with
+      | .nonCancelling =>
+          s!"Tamalean.Metatheory.Theories.NonCancelling.slice {part} (by decide +kernel) {split}\n" ++
+            s!"    ({carrier}.partOffLayer {sel} (by decide +kernel) (by decide +kernel)) {heads}"
+      | .cancelling op u =>
+          "Tamalean.Metatheory.Theories.Xor.slice " ++
+            "(Tamalean.Metatheory.Theories.Xor.PatternLocal.ofCheck\n" ++
+            s!"    (registry := {registry}) (inJ := {ps}.layer {T})\n" ++
+            s!"    ({perSymbolClass}.cancelCarrier theorySymbols {layer} _ (op := Fun.{ctorId op}) \
+              (u := Fun.{ctorId u}) (by decide +kernel))\n" ++
+            s!"    (by decide +kernel) {split} (by decide) (by decide) {roots}\n" ++
+            s!"    (by decide +kernel) (by decide +kernel)) {heads}"
+      | .group op i u =>
+          "Tamalean.Metatheory.Theories.Group.slice " ++
+            s!"(Tamalean.Metatheory.Theories.Group.Local.ofCheck (registry := {registry})\n" ++
+            s!"    ({perSymbolClass}.groupCarrier theorySymbols {layer} _ (op := Fun.{ctorId op}) \
+              (i := Fun.{ctorId i}) (u := Fun.{ctorId u}) (by decide +kernel))\n" ++
+            s!"    (by decide +kernel) {split} (by decide) (by decide) (by decide)) {heads}"
+      | .extracting d =>
+          s!"Tamalean.Metatheory.Theories.Extracting.slice (registry := {registry})\n" ++
+            s!"    ({carrier}.partExtracting {sel} (by decide +kernel) Fun.{ctorId d} \
+              (by decide +kernel))\n" ++
+            s!"    (by decide) (by decide +kernel) {split} (inJ := {ps}.layer {T})\n" ++
+            s!"    (fun _ h => {ps}.layer_restrict h) {roots} {heads}"
+    cmds := cmds ++ #[
+      s!"abbrev {sel} : protocolSig.FunSym → Bool :=\n  {symbolsSel names}",
+      s!"def {registry}Slice{k} : Tamalean.Metatheory.Slice {registry} {heads} :=\n  {slice}",
+      s!"theorem {registry}Layer{k} :\n" ++
+        s!"    ({registry}).theory.LayerAtomsLaw {registry}Slice{k}.tests.inT :=\n" ++
+        s!"  {ps}.layerAtomsLaw_of_check ({carrier}.partLayer {sel} (by decide +kernel))\n" ++
+        "    (by decide +kernel)"]
+    k := k + 1
+  let indices := List.range parts.length
+  let slices := indices.tail.foldl (init := s!"{registry}Slice0") fun acc k =>
+    s!"({acc}).union {registry}Slice{k} ({ps}.disjoint_of_check (by decide +kernel))"
+  let layers := indices.tail.foldl (init := s!"{registry}Layer0") fun acc k =>
+    s!"({acc}).union {registry}Layer{k}"
+  let name := s!"{registry}Slices"
+  let commName := s!"{registry}Commutative"
+  let laws := s!"{registry}ConstructionLaws"
+  let merges := s!"{registry}_mergeFacts"
+  let args := s!"{registry}Facts ({name}.order.get rfl) (by decide +kernel)\n" ++
+    s!"    (.ofCheck (by decide +kernel) {laws})"
+  let criteria := "(Tamalean.Metatheory.HasRedundancyCriteria.criteria (registry := " ++
+    s!"{registry}))"
+  cmds := cmds ++ #[
+    s!"def {name} : Tamalean.Metatheory.Slice {registry} {heads} :=\n  {slices}",
+    s!"theorem {commName} : Tamalean.Metatheory.CommutativeDeconstruction.Requirements \
+      {registry} :=\n  ⟨by decide +kernel⟩",
+    s!"theorem {registry}Facts : Tamalean.Metatheory.Slice.Facts {registry} \
+        {name}.tests.inT where\n" ++
+      s!"  split := {split}\n  ok := by decide +kernel\n  layer := {layers}\n" ++
+      s!"  roots := {roots}\n  readers := by decide +kernel\n  commutative := {commName}",
+    s!"theorem {laws} : ({registry}).theory.ConstructionLaws :=\n" ++
+      s!"  {perSymbolClass}.constructionLaws theorySymbols {layer} _ (by decide +kernel)\n" ++
+      "    (by decide +kernel) (by decide)",
+    s!"theorem {merges} : Tamalean.Metatheory.MergeFacts {registry} := .ofSplit {registry}_split",
+    s!"instance : Tamalean.Metatheory.HasRedundancyCriteria {registry} where\n" ++
+      s!"  criteria := {name}.criteria {args}",
+    s!"instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidence {criteria} :=\n" ++
+      s!"  {name}.evidence {args} {merges}",
+    s!"instance : Tamalean.Metatheory.Refutation.Checker.ReductionEvidenceSound {criteria} :=\n" ++
+      s!"  {name}.evidence_sound {args} {merges}"]
+  let saved ← get
+  for src in cmds do
+    unless ← tryEmitCmd ("set_option Elab.async false in\n" ++ src) do
+      set saved
+      return none
+  return some true
+
 /-- **The model's redundancy criteria, or why it has none by design** (`noCriteriaWhy`, logged as
 an info): `emitRedundancyCriteria`'s result, `false` for a model without criteria.  A model over a
 theory it supplies gets the built-in criteria where the theory cancels at most to an argument
-(`emitNonCancellingCriteria`) or its rule at one symbol extracts an argument
-(`emitExtractingCriteria`). -/
+(`emitNonCancellingCriteria`), its rule at one symbol extracts an argument
+(`emitExtractingCriteria`), or each theory of its table passes a check (`emitTheoryParts`). -/
 def emitCriteriaOrWhy (registry : String) (theory : Option String)
     (emit : CommandElabM Bool) (ground : Bool := false) : CommandElabM Bool := do
   if theory == some suppliedTheory then
     if ← emitNonCancellingCriteria registry ground then return true
     if ← emitExtractingCriteria registry ground then return true
+    if let some ok ← emitTheoryParts registry ground then return ok
   if let some why := noCriteriaWhy registry theory then
     logInfo m!"{why}"
     return false
