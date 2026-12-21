@@ -44,11 +44,12 @@ cannot load it.
 * the sources over every trace: the exposure analysis with a fresh name as its target
   (`registry_exposureGraphSource`), and with each protocol symbol, `sign`, `pk` and `format`
   (`registry_headSources`), certified from the module's layer-atom law;
-* no redundancy criteria, which the frontend says in an info;
+* the built-in criteria, from the module's closures and the checks the kernel decides at the
+  model (`registryModuleRequirements`, `DHModule.DeductionRequirements.criteriaOfCheck`), under
+  which `certify` proves the agreement lemmas and forward secrecy with its helper too;
 * the bridge from the textbook attacker (`registryTextbook`), whose swap of stuck terms reads the
   law of a composable theory (`GTheory.destructorNormal_addGround_of_swapAtEach`) and the model's
-  normal-construction evidence (`registryNormalConstruction`), which the frontend declares for the
-  bridge alone.
+  normal-construction evidence (`registryNormalConstruction`).
 
 **The statements** (`Dh.Lemmas`) are the file's lemmas as the reader states them: against the
 textbook attacker, over every trace, modulo every equation of the model (the model's statements
@@ -202,9 +203,8 @@ abbrev typesFormula : TraceFormula protocolSig :=
 
 /-- `types` stated over every trace, against the registry's attacker.  This is not Tamarin's
 reading of the lemma: Tamarin reads a lemma about `KU` over its normal dependency graphs, the
-model's non-redundant traces (`Examples/DH/Types.lean`), and no redundancy criteria are proved for
-the module.  Over every trace it is the stronger lemma, and it holds (`Types.lean`); the other
-lemmas are proved without it. -/
+model's non-redundant traces (`Examples/DH/Types.lean`).  Over every trace it is the stronger
+lemma, and it holds (`Types.lean`); the other lemmas are proved without it. -/
 abbrev types : Prop := ModuloTheory.Holds registry typesFormula
 
 /-- `lemma exec: exists-trace "Ex #i #j A B k. Commit('R', 'I', <A, B, k>)@i &
