@@ -1,0 +1,17 @@
+/* `xx` and `zz` as free functions, which `with_theories` makes xor written as a table, a
+   cancelling entry and its unit (`Tamalean/Test/Redundancy/Cancellation.lean`).  A message is
+   published padded with a fresh key. */
+theory XorTable
+begin
+
+functions: xx/2, zz/0
+
+rule Pad:
+  [ Fr(~k), Fr(~m) ]
+--[ Secret(~m) ]->
+  [ Out(xx(~m, ~k)) ]
+
+lemma secret:
+  "All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)"
+
+end

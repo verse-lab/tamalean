@@ -25,7 +25,8 @@ from the theory's table, entry by entry (`NonCancelling`):
   arguments.  So `hdec(henc(m, pk(s)), s) ⇒ m` is no such rule: decryption extracts.
 
 For the construction laws, the merges and rules keep every property closed under subterms and
-the theory's applications (`SymbolKeeps`).  The builder's primitives that are such are decided
+the theory's applications (`SymbolKeeps`); that alone gives them, for a table that cancels too
+(`constructionLaws_withDestructors_of_keeps`).  The builder's primitives that are such are decided
 per entry by the kernel (`nonCancellingB`, `nonCancelling_of_check`): kept symbols, and associative
 and commutative ones without a merge, with a linear merge `f(g(…x…), g(…y…)) ⇒ g(…h(x, y)…)`
 into a kept `g` whose `h` does not cancel, or without a unit.  A group, its inverse and a ring's
@@ -385,6 +386,52 @@ theorem mulN_closed {Q : GTerm TSig → Prop} (hQ : Closed P Q) {op u : TSig.Fun
     (hQ.app₂ (isOpaque_of_lookup hop) h2)
     (fun g g' _ _ _ hm => absurd hm (not_mergeable_noKeys g g')) ha hb
 
+/-- **An entry the kernel's check accepts keeps every closed property.** -/
+theorem symbolKeeps_of_entryOkB {f : TSig.FunSym} {k : SymbolNorm TSig}
+    (e : entryOkB P f k = true) : SymbolKeeps P f k := by
+  cases k with
+  | kept => trivial
+  | acOnly => show TSig.funArity f = 2; simpa [entryOkB] using e
+  | root r => simp [entryOkB] at e
+  | ac u m =>
+      rcases m with _ | (⟨g, n, i, hh, _ | o⟩ | _ | R | M)
+      · simp only [entryOkB, Bool.and_eq_true, decide_eq_true_eq] at e
+        exact ⟨e.1, e.2, fun _ _ g g' _ _ _ hm => absurd hm (not_mergeable_noKeys g g')⟩
+      · simp only [entryOkB, Bool.and_eq_true, decide_eq_true_eq] at e
+        obtain ⟨⟨⟨⟨⟨hf2, hu0⟩, hg⟩, hgn⟩, hin⟩, hm⟩ := e
+        replace hg := lookup_of_keptAt hg
+        split at hm
+        · next u' hhl =>
+            simp only [Bool.and_eq_true, decide_eq_true_eq] at hm
+            refine ⟨hf2, hu0, fun Q hQ a b r ha hb hab hc => ?_⟩
+            change Mergeable (Merge.linear P.baseTop u g n i hh none) a b at hab
+            obtain ⟨k, va, vb, hsa, hsb⟩ := linear_mergeable.mp hab
+            change (Merge.linear P.baseTop u g n i hh none).combine a b = some r at hc
+            rw [linear_combine hsa hsb] at hc
+            obtain ⟨rfl, -⟩ := linBuild_some.mp hc
+            rcases linSplit_cases hsa with ⟨rfl, hka⟩ | ⟨-, -, o, ho, -⟩
+            · rcases linSplit_cases hsb with ⟨rfl, -⟩ | ⟨-, -, o, ho, -⟩
+              · have hsubA : ∀ w ∈ argPut i va k, Q w := fun w hw =>
+                  hQ.sub (.func hw (.refl _)) ha
+                have hsubB : ∀ w ∈ argPut i vb k, Q w := fun w hw =>
+                  hQ.sub (.func hw (.refl _)) hb
+                rw [baseTop_of_lookup hg, baseTop_of_lookup hhl]
+                refine hQ.app g (isOpaque_of_lookup hg) _ ?_ fun w hw => ?_
+                · rw [hgn, ← hka]
+                  exact (argPut_of_argSplit (argSplit_argPut _ (by omega))).2.symm
+                · rcases mem_argPut.mp hw with rfl | hw
+                  · exact mulN_closed h hQ hhl hm.1 hm.2
+                      (hsubA _ (mem_argPut.mpr (.inl rfl))) (hsubB _ (mem_argPut.mpr (.inl rfl)))
+                  · exact hsubA _ (mem_argPut.mpr (.inr hw))
+              · cases ho
+            · cases ho
+        · cases hm
+      · simp [entryOkB] at e
+      · simp [entryOkB] at e
+      · simp [entryOkB] at e
+      · simp [entryOkB] at e
+  | group _ _ _ | inverse _ _ | ring _ _ _ _ => simp [entryOkB] at e
+
 /-- **The primitives the kernel's check accepts cancel at most to an argument.** -/
 theorem nonCancelling_of_check (hc : nonCancellingB P = true) : NonCancelling P := by
   have hok : ∀ f k, P.lookup f = some k → entryOkB P f k = true := fun f k hk =>
@@ -419,54 +466,70 @@ theorem nonCancelling_of_check (hc : nonCancellingB P = true) : NonCancelling P 
         · simp [entryOkB] at e
         · simp [entryOkB] at e
     | group _ _ _ | inverse _ _ | ring _ _ _ _ => simp [entryOkB] at e
-  · have e := hok f k hk
-    cases k with
-    | kept => trivial
-    | acOnly => show TSig.funArity f = 2; simpa [entryOkB] using e
-    | root r => simp [entryOkB] at e
-    | ac u m =>
-        rcases m with _ | (⟨g, n, i, hh, _ | o⟩ | _ | R | M)
-        · simp only [entryOkB, Bool.and_eq_true, decide_eq_true_eq] at e
-          exact ⟨e.1, e.2, fun _ _ g g' _ _ _ hm => absurd hm (not_mergeable_noKeys g g')⟩
-        · simp only [entryOkB, Bool.and_eq_true, decide_eq_true_eq] at e
-          obtain ⟨⟨⟨⟨⟨hf2, hu0⟩, hg⟩, hgn⟩, hin⟩, hm⟩ := e
-          replace hg := lookup_of_keptAt hg
-          split at hm
-          · next u' hhl =>
-              simp only [Bool.and_eq_true, decide_eq_true_eq] at hm
-              refine ⟨hf2, hu0, fun Q hQ a b r ha hb hab hc => ?_⟩
-              change Mergeable (Merge.linear P.baseTop u g n i hh none) a b at hab
-              obtain ⟨k, va, vb, hsa, hsb⟩ := linear_mergeable.mp hab
-              change (Merge.linear P.baseTop u g n i hh none).combine a b = some r at hc
-              rw [linear_combine hsa hsb] at hc
-              obtain ⟨rfl, -⟩ := linBuild_some.mp hc
-              rcases linSplit_cases hsa with ⟨rfl, hka⟩ | ⟨-, -, o, ho, -⟩
-              · rcases linSplit_cases hsb with ⟨rfl, -⟩ | ⟨-, -, o, ho, -⟩
-                · have hsubA : ∀ w ∈ argPut i va k, Q w := fun w hw =>
-                    hQ.sub (.func hw (.refl _)) ha
-                  have hsubB : ∀ w ∈ argPut i vb k, Q w := fun w hw =>
-                    hQ.sub (.func hw (.refl _)) hb
-                  rw [baseTop_of_lookup hg, baseTop_of_lookup hhl]
-                  refine hQ.app g (isOpaque_of_lookup hg) _ ?_ fun w hw => ?_
-                  · rw [hgn, ← hka]
-                    exact (argPut_of_argSplit (argSplit_argPut _ (by omega))).2.symm
-                  · rcases mem_argPut.mp hw with rfl | hw
-                    · exact mulN_closed h hQ hhl hm.1 hm.2
-                        (hsubA _ (mem_argPut.mpr (.inl rfl))) (hsubB _ (mem_argPut.mpr (.inl rfl)))
-                    · exact hsubA _ (mem_argPut.mpr (.inr hw))
-                · cases ho
-              · cases ho
-          · cases hm
-        · simp [entryOkB] at e
-        · simp [entryOkB] at e
-        · simp [entryOkB] at e
-        · simp [entryOkB] at e
-    | group _ _ _ | inverse _ _ | ring _ _ _ _ => simp [entryOkB] at e
+  · exact symbolKeeps_of_entryOkB h (hok f k hk)
 
 end Check
 
 theorem acSpec₁_declFor (f : TSig.FunSym) : (AC.acSpec₁ f).declFor f = some ⟨f⟩ := by
   rw [AC.declFor_acSpec₁]; simp
+
+section Keeps
+
+variable {P : PerSymbol TSig} {E rules : Equations TSig} (h : Laws P E rules)
+  (hkp : ∀ f k, P.lookup f = some k → SymbolKeeps P f k)
+include h hkp
+
+/-- **The table's normalizing constructor keeps every closed property**, from an application with
+it, where every entry keeps them. -/
+theorem top_closed_of_keeps {Q : GTerm TSig → Prop} (hQ : Closed P Q) (f : TSig.FunSym)
+    (args : List (GTerm TSig)) (hargs : ∀ a ∈ args, Q a) (hdef : Q (.func f args)) :
+    Q (P.top f args) := by
+  cases hk : P.lookup f with
+  | none => rw [top_of_isOpaque (isOpaque_iff.mpr hk)]; exact hdef
+  | some k =>
+      have hkeep := hkp f k hk
+      have hfo : P.isOpaque f = false := isOpaque_of_lookup hk
+      cases k with
+      | kept => rw [top_kept hk]; exact hdef
+      | group _ _ _ | inverse _ _ | ring _ _ _ _ => exact hkeep.elim
+      | root r =>
+          rw [top_root hk]
+          cases hr : r.rewrite f args with
+          | none => exact hdef
+          | some t => exact hkeep Q hQ args t hargs hr
+      | ac u m =>
+          obtain ⟨hf2, hu0, hmerge⟩ := hkeep
+          have happ := hQ.app₂ hfo hf2
+          have huo : P.isOpaque u = false := by simpa [layer] using (h.symbols f _ hk).1.2
+          rcases args with _ | ⟨a, _ | ⟨b, _ | ⟨c, rest⟩⟩⟩
+          · rw [top_ac_of_length hk (by simp)]; exact hdef
+          · rw [top_ac_of_length hk (by simp)]; exact hdef
+          · rw [top_ac hk]
+            exact sum_closed hQ.sub (hQ.app u huo [] (by simp [hu0]) (by simp)) happ
+              (hmerge Q hQ) (hargs a (by simp)) (hargs b (by simp))
+          · rw [top_ac_of_length hk (by simp)]; exact hdef
+      | acOnly =>
+          have happ := hQ.app₂ hfo hkeep
+          rw [top_acOnly hk]
+          rcases args with _ | ⟨a, _ | ⟨b, _ | ⟨c, rest⟩⟩⟩
+          · rw [AC.acTop_len _ _ _ (by simp)]; exact hdef
+          · rw [AC.acTop_len _ _ _ (by simp)]; exact hdef
+          · obtain ⟨c, x, cs, hm, he⟩ :=
+              AC.acTop_ac (f := f) (d := ⟨f⟩) (AC.acSpec₁ f) (acSpec₁_declFor f) a b
+            have hel : ∀ e ∈ c :: x :: cs, Q e := by
+              intro e he'
+              rw [← hm] at he'
+              rcases mem_insertAll.mp he' with he' | he'
+              · rcases List.mem_append.mp he' with he' | he'
+                · exact hQ.sub (AC.bag_subterm f a e he') (hargs a (by simp))
+                · exact hQ.sub (AC.bag_subterm f b e he') (hargs b (by simp))
+              · simp at he'
+            rw [he]
+            exact rebuild_closed happ (x :: cs) c (hel c (by simp))
+              fun w hw => hel w (by simp [hw])
+          · rw [AC.acTop_len _ _ _ (by simp)]; exact hdef
+
+end Keeps
 
 /-! ## The table's normalizing constructor -/
 
@@ -522,51 +585,8 @@ theorem top_offLayer {f : TSig.FunSym} (hf : layer P f = true) {args : List (GTe
 it. -/
 theorem top_closed {Q : GTerm TSig → Prop} (hQ : Closed P Q) (f : TSig.FunSym)
     (args : List (GTerm TSig)) (hargs : ∀ a ∈ args, Q a) (hdef : Q (.func f args)) :
-    Q (P.top f args) := by
-  cases hk : P.lookup f with
-  | none => rw [top_of_isOpaque (isOpaque_iff.mpr hk)]; exact hdef
-  | some k =>
-      have hkeep := hn.keeps f k hk
-      have hfo : P.isOpaque f = false := isOpaque_of_lookup hk
-      cases k with
-      | kept => rw [top_kept hk]; exact hdef
-      | group _ _ _ | inverse _ _ | ring _ _ _ _ => exact hkeep.elim
-      | root r =>
-          rw [top_root hk]
-          cases hr : r.rewrite f args with
-          | none => exact hdef
-          | some t => exact hkeep Q hQ args t hargs hr
-      | ac u m =>
-          obtain ⟨hf2, hu0, hmerge⟩ := hkeep
-          have happ := hQ.app₂ hfo hf2
-          have huo : P.isOpaque u = false := by simpa [layer] using (h.symbols f _ hk).1.2
-          rcases args with _ | ⟨a, _ | ⟨b, _ | ⟨c, rest⟩⟩⟩
-          · rw [top_ac_of_length hk (by simp)]; exact hdef
-          · rw [top_ac_of_length hk (by simp)]; exact hdef
-          · rw [top_ac hk]
-            exact sum_closed hQ.sub (hQ.app u huo [] (by simp [hu0]) (by simp)) happ
-              (hmerge Q hQ) (hargs a (by simp)) (hargs b (by simp))
-          · rw [top_ac_of_length hk (by simp)]; exact hdef
-      | acOnly =>
-          have happ := hQ.app₂ hfo hkeep
-          rw [top_acOnly hk]
-          rcases args with _ | ⟨a, _ | ⟨b, _ | ⟨c, rest⟩⟩⟩
-          · rw [AC.acTop_len _ _ _ (by simp)]; exact hdef
-          · rw [AC.acTop_len _ _ _ (by simp)]; exact hdef
-          · obtain ⟨c, x, cs, hm, he⟩ :=
-              AC.acTop_ac (f := f) (d := ⟨f⟩) (AC.acSpec₁ f) (acSpec₁_declFor f) a b
-            have hel : ∀ e ∈ c :: x :: cs, Q e := by
-              intro e he'
-              rw [← hm] at he'
-              rcases mem_insertAll.mp he' with he' | he'
-              · rcases List.mem_append.mp he' with he' | he'
-                · exact hQ.sub (AC.bag_subterm f a e he') (hargs a (by simp))
-                · exact hQ.sub (AC.bag_subterm f b e he') (hargs b (by simp))
-              · simp at he'
-            rw [he]
-            exact rebuild_closed happ (x :: cs) c (hel c (by simp))
-              fun w hw => hel w (by simp [hw])
-          · rw [AC.acTop_len _ _ _ (by simp)]; exact hdef
+    Q (P.top f args) :=
+  top_closed_of_keeps h hn.keeps hQ f args hargs hdef
 
 end Top
 
@@ -625,10 +645,12 @@ theorem offLayerArgument_withDestructors (hn : NonCancelling P) :
   exact top_offLayer h hn (by simpa [layer] using hf')
     (fun a ha => canon_of_normal h D hc hd (hargs a ha)) (by rw [← hlayer]; exact hoff)
 
-/-- **The carrier of a model over the theory has the construction laws**, with any layer of
+/-- **The carrier of a model over the theory has the construction laws**, where every entry keeps
+every closed property,, with any layer of
 equations whose right-hand sides at constructors' heads are public constants or nullary
 constructors, when the theory's symbols are constructors. -/
-theorem constructionLaws_withDestructors (hn : NonCancelling P)
+theorem constructionLaws_withDestructors_of_keeps
+    (hkp : ∀ f k, P.lookup f = some k → SymbolKeeps P f k)
     (hconsT : ∀ g, P.isOpaque g = false → Sig.isDestructor g = false)
     (hrhs : D.rhsConstructorB = true) :
     (GTheory.ofRTheory (RTheory.withDestructors (rtheory P E rules h) D hc hd)).ConstructionLaws := by
@@ -643,7 +665,7 @@ theorem constructionLaws_withDestructors (hn : NonCancelling P)
   cases hop : P.isOpaque f with
   | false =>
       rw [destrTop_layer h D hd hop args]
-      exact top_closed h hn ⟨fun hs ht => ht.of_subterm hs,
+      exact top_closed_of_keeps h hkp ⟨fun hs ht => ht.of_subterm hs,
         fun g hg bs hbs hb => GTerm.constructible_func (hconsT g hg) hbs hb⟩ f args
         (fun a ha => (hargs a ha).2) hdef
   | true =>
@@ -655,6 +677,15 @@ theorem constructionLaws_withDestructors (hn : NonCancelling P)
       · rw [he]
         obtain ⟨h1, h2, -⟩ := DestructorRules.rhsConstructorB_spec hrhs hr hf τ
         exact ⟨h1, h2⟩
+
+/-- **The carrier of a model over the theory has the construction laws**, with any layer of
+equations whose right-hand sides at constructors' heads are public constants or nullary
+constructors, when the theory's symbols are constructors. -/
+theorem constructionLaws_withDestructors (hn : NonCancelling P)
+    (hconsT : ∀ g, P.isOpaque g = false → Sig.isDestructor g = false)
+    (hrhs : D.rhsConstructorB = true) :
+    (GTheory.ofRTheory (RTheory.withDestructors (rtheory P E rules h) D hc hd)).ConstructionLaws :=
+  constructionLaws_withDestructors_of_keeps h D hc hd hn.keeps hconsT hrhs
 
 end Model
 
