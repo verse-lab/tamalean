@@ -164,23 +164,33 @@ example : (registry.replayFrom initialState hidden).isSome = true ∧
     MergedBy GFact.isKD hidden ∧
     ¬ DeconstructionFirst transparent registry.theory.argwise hidden := by decide +kernel
 
+/-- The criterion's elimination with the group's block (`orderBlock`), from which its closure is
+built: the requirements' `eliminate` reads the block the closure's statement chooses, which the
+kernel does not evaluate. -/
+def eliminated (dt : GDetailedTrace S) : GDetailedTrace S :=
+  DeconstructionFirst.coerceKnown transparent
+    (DeductionOrder.simulateWith registry false registryNormalDeduction.tests.inT
+      registryNormalDeduction.tests.single registryDeductionOrder.closure.forbidden
+      (Tamalean.Metatheory.Theories.DHGroup.orderBlock registry [registryPairingHead]
+        registryNormalDeduction.constructors) dt)
+
 /-- **The criterion's own elimination rebuilds the pair, and coerces none**: `d_inv_0` of the
 received inverse gives `KD(<~n, ~m>)`, both projections and a `coerce` of each name give the
 components, `ku_pair` rebuilds it; `ku_mult` builds the merged exponent (its inverse of the
 pair is known), and `ku_exp('g', ·)` concludes what `d_exp_0` did.  The reception of `'g'^~d`
 and the `coerce` of the result are left out. -/
-example : names (registryDeductionOrder.eliminate hidden) =
+example : names (eliminated hidden) =
     ["fr", "fr", "Hide", "irecv", "coerce", "fr", "gen_fresh", "pub", "ku_exp", "isend", "Echo",
       "d_inv_0", "kd_fst", "coerce", "kd_snd", "coerce", "ku_pair", "ku_mult", "ku_exp",
       "isend"] := by decide +kernel
 
-example : (registry.replayFrom initialState (registryDeductionOrder.eliminate hidden)).isSome =
+example : (registry.replayFrom initialState (eliminated hidden)).isSome =
       true ∧
-    (registryDeductionOrder.eliminate hidden).kuFreeLabels = hidden.kuFreeLabels ∧
+    (eliminated hidden).kuFreeLabels = hidden.kuFreeLabels ∧
     DeconstructionFirst transparent registry.theory.argwise
-      (registryDeductionOrder.eliminate hidden) ∧
-    normalDeduction registryNormalDeduction.tests (registryDeductionOrder.eliminate hidden) ∧
-    (registryDeductionOrder.eliminate hidden).all
+      (eliminated hidden) ∧
+    normalDeduction registryNormalDeduction.tests (eliminated hidden) ∧
+    (eliminated hidden).all
       (fun st => !transparentCoerce registry [registryPairingHead] st) = true := by
   decide +kernel
 

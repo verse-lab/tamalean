@@ -177,8 +177,7 @@ normal form.  The route reads, of the steps before, that a construction at anoth
 concludes a term off the layer: a normal application of the other theories, which land off it,
 or one of no theory. -/
 def localClosure : LocalClosure registry (tests registry.theory inE) where
-  block := block registry inE
-  spec := by
+  exists_block := ⟨block registry inE, by
     intro D hD hl acc t g args hacc hnd _ hg hlen hargs hnot
     have hco := (NormalConstruction.okB_parts hok).1
     have hgd := NormalConstruction.okB_not_destructor hok hg
@@ -297,7 +296,7 @@ def localClosure : LocalClosure registry (tests registry.theory inE) where
               · rw [kdTheoryStep_label] at ha
                 cases ha
               · exact coerce_label_isKU hco' a ha⟩
-        exact ⟨t', h₁.trans hext, .inl (hle'.2 hKUw)⟩
+        exact ⟨t', h₁.trans hext, .inl (hle'.2 hKUw)⟩⟩
 
 /-- **The exempt slice** of a theory with the symbols `inE`, which supplies only its layer-atom law
 (`hlayer`), with normal construction's check of its symbols (`hok`), the registry's shape and the

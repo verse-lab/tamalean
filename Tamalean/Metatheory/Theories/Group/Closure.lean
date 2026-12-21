@@ -215,11 +215,11 @@ end Blocks
 
 /-! ## The closure -/
 
-/-- **The closure at the tests' symbols other than the group's**, as `LocalClosure` asks. -/
-structure OtherClosure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (D₀ : TheoryDeduction Sig) (op i u : Sig.FunSym) where
-  block : GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig
-  spec : ∀ {D : TheoryDeduction Sig}, D.AgreesOn D₀ → D.LandsOff registry.theory D₀ →
+/-- What `OtherClosure.spec` states of the block `block`. -/
+abbrev OtherClosure.Spec (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D₀ : TheoryDeduction Sig) (op i u : Sig.FunSym)
+    (block : GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig) : Prop :=
+  ∀ {D : TheoryDeduction Sig}, D.AgreesOn D₀ → D.LandsOff registry.theory D₀ →
     ∀ {acc : GDetailedTrace Sig} {t : GState Sig} {g : Sig.FunSym} {args : List Sig.GTerm},
     GSteps registry initialState acc t → normalDeduction D acc →
     D₀.inT g = true → groupSymbols op i u g = false → args.length = Sig.funArity g →
@@ -227,15 +227,35 @@ structure OtherClosure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     ∃ t', Extends registry D acc t (block acc g args) t' ∧
       Known t' (registry.theory.normTerm (.func g args))
 
+/-- **The closure at the tests' symbols other than the group's**, as `LocalClosure` asks. -/
+structure OtherClosure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D₀ : TheoryDeduction Sig) (op i u : Sig.FunSym) : Type where
+  /-- A block exists, with `Spec`. -/
+  exists_block : ∃ block : GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig,
+    OtherClosure.Spec registry D₀ op i u block
+
+/-- The block, chosen (`exists_block`). -/
+noncomputable def OtherClosure.block {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D₀ : TheoryDeduction Sig} {op i u : Sig.FunSym}
+    (c : OtherClosure registry D₀ op i u) :
+    GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig :=
+  Classical.choose c.exists_block
+
+/-- What `OtherClosure.block` does. -/
+theorem OtherClosure.spec {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D₀ : TheoryDeduction Sig} {op i u : Sig.FunSym}
+    (c : OtherClosure registry D₀ op i u) :
+    OtherClosure.Spec registry D₀ op i u c.block :=
+  Classical.choose_spec c.exists_block
+
 /-- Tests without other symbols need no closure there. -/
 def OtherClosure.none {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D₀ : TheoryDeduction Sig} {op i u : Sig.FunSym}
     (h : ∀ g, D₀.inT g = true → groupSymbols op i u g = true) :
     OtherClosure registry D₀ op i u where
-  block _ _ _ := []
-  spec := by
+  exists_block := ⟨fun _ _ _ => [], by
     intro _ _ _ _ _ _ _ _ _ hg hgX
-    exact absurd (h _ hg) (by simp [hgX])
+    exact absurd (h _ hg) (by simp [hgX])⟩
 
 namespace Local
 
@@ -823,12 +843,11 @@ include C in
 that agree with the tests at their symbols and land off their layer elsewhere, with a closure
 `rest` at the tests' other symbols. -/
 def localClosure (rest : OtherClosure registry D₀ op i u) : LocalClosure registry D₀ where
-  block acc g args :=
-    if groupSymbols op i u g then closureBlock registry C.constructors V D₀ acc g args
-    else rest.block acc g args
-  spec := by
+  exists_block := ⟨fun acc g args =>
+      if groupSymbols op i u g then closureBlock registry C.constructors V D₀ acc g args
+      else rest.block acc g args, by
     intro D hD hl acc t g args hacc hcrit _ hgT hlen hargs _
-    exact C.closureAt_spec rest hD hl hacc hcrit hgT hlen hargs
+    exact C.closureAt_spec rest hD hl hacc hcrit hgT hlen hargs⟩
 
 end Local
 

@@ -807,8 +807,7 @@ def localClosure (L : Laws registry.theory inT d) (hd : Sig.isDestructor d = fal
     (hok : NormalConstruction.okB registry inT = true)
     (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys) :
     LocalClosure registry (deduction registry.theory inT d) where
-  block := block registry inT d hd L.route
-  spec := by
+  exists_block := ⟨block registry inT d hd L.route, by
     intro D hD hl acc t g args hacc hnd _ hg hlen hargs hnot
     have hco := (NormalConstruction.okB_parts hok).1
     have hgd := NormalConstruction.okB_not_destructor hok hg
@@ -852,7 +851,7 @@ def localClosure (L : Laws registry.theory inT d) (hd : Sig.isDestructor d = fal
             | false =>
                 exact absurd (hargs _ (L.offLayer g hg hgd' args (fun a ha => (hargs a ha).1)
                   hon)).2 hnot)
-      exact ⟨t₂, h₁.trans h₂, .inl hres⟩
+      exact ⟨t₂, h₁.trans h₂, .inl hres⟩⟩
 
 end Closure
 
@@ -991,10 +990,9 @@ def localOrderClosure (L : Laws registry.theory inT d) (hd : Sig.isDestructor d 
     (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
     (heads : List (TransparentHead registry)) :
     LocalOrderClosure registry (deduction registry.theory inT d) heads where
-  block := orderBlock registry inT d hd L.route heads
   singles := false
   single_singles _ h := absurd h List.not_mem_nil
-  spec := by
+  exists_block := ⟨orderBlock registry inT d hd L.route heads, by
     intro D hD hl hsg hna fresh acc t st g i hF hacc hk _ hth hg hi hrule hadm hkeys hcase _
     obtain ⟨hku, -⟩ | ⟨hs, -⟩ := hcase
     swap
@@ -1020,7 +1018,7 @@ def localOrderClosure (L : Laws registry.theory inT d) (hd : Sig.isDestructor d 
       hk (fun v hv => by
         obtain ⟨k, hk', rfl⟩ := List.mem_map.mp hv
         exact .inl (hkeys k (hmem hk').1 (hmem hk').2))
-      (by simp [List.length_erase_of_mem (List.mem_range.mpr h0)]; omega) (.inl hku) hfire
+      (by simp [List.length_erase_of_mem (List.mem_range.mpr h0)]; omega) (.inl hku) hfire⟩
 
 /-- **The theory's slice**, for a model over several theories: its symbols `inT` are
 constructors, decided with normal construction's check of them (`okB`), its laws hold, and the

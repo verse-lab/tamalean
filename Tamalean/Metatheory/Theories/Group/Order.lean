@@ -869,10 +869,9 @@ include C in
 and `d_inv_0` whose `KD` premise the run has only as `KU` (`orderBlock`).  It deconstructs at no
 symbol of `single`. -/
 def localOrderClosure : LocalOrderClosure registry D₀ heads where
-  block := orderBlock registry heads C.constructors V D₀
   singles := false
   single_singles _ hg := by rw [C.tests.single] at hg; cases hg
-  spec := by
+  exists_block := ⟨orderBlock registry heads C.constructors V D₀, by
     intro D hD hl hsing harg fresh acc t st g idx hF hacc hk honce hth hg hi hrule hadm hkeys hprem
       hnk
     have hidem := registry.theory.normTerm_idempotent
@@ -919,7 +918,7 @@ def localOrderClosure : LocalOrderClosure registry D₀ heads where
         (Nat.le_refl _) (List.prefix_refl _) hacc hacc hk (.inl hKU)
       exact ⟨t', g.toBy false, hK⟩
     · rw [C.arity_one] at hi
-      omega
+      omega⟩
 
 end Local
 

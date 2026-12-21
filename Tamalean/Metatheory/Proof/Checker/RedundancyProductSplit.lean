@@ -287,18 +287,18 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D : TheoryDe
 /-- **What answers a step of the original trace**, from the new run `acc` built so far: for a
 `coerce` of a product or an inverse, the theory's block for its term and then the step; the step
 itself for any other. -/
-@[expose] def SplitClosure.answer (acc : GDetailedTrace Sig) (st : GStep Sig) :
+@[expose] noncomputable def SplitClosure.answer (acc : GDetailedTrace Sig) (st : GStep Sig) :
     GDetailedTrace Sig :=
   if S.coercesProduct st then S.block acc (coerceTerm st) ++ [st] else [st]
 
 /-- **The first pass**: a fold over the trace that keeps the new run built so far; each step's
 answer is appended without the steps that would derive known knowledge again (`appendNew`). -/
-@[expose] def SplitClosure.simulate (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
+@[expose] noncomputable def SplitClosure.simulate (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
   dt.foldl (fun acc st => appendNew acc (S.answer acc st)) []
 
 /-- **The redundancy elimination of the product split**: the first pass, then the second pass of
 deconstruction before construction (`DeconstructionFirst.coerceKnown`). -/
-@[expose] def SplitClosure.eliminate (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
+@[expose] noncomputable def SplitClosure.eliminate (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
   DeconstructionFirst.coerceKnown (transparentTerm registry heads) (S.simulate dt)
 
 theorem SplitClosure.simulate_snoc (dt : GDetailedTrace Sig) (st : GStep Sig) :
@@ -650,7 +650,7 @@ end Eliminate
 /-! ## The criterion among a model's criteria -/
 
 /-- The elimination of `splitStep`, and its facts. -/
-@[expose] def splitPass {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+@[expose] noncomputable def splitPass {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {heads : List (TransparentHead registry)}
     (R : Requirements registry heads) (F : FreshRequirements registry R.deduction.deduction) :
     RedundancyStep.Pass registry (Builtin.freshOrderCriteria registry heads R F).NonRedundant

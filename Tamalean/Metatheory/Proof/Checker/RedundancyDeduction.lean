@@ -951,21 +951,41 @@ end KuOnly
 
 /-! ## What a theory proves, and what a registry must satisfy -/
 
-/-- **The closure of the known terms under a theory's symbols**: what a theory proves for its
-criterion's elimination.  From a run that meets the criterion and derives nothing twice, in
-which the normal arguments of an application of a theory symbol are known and the application's
-normal form is not, `block` extends the run to one in which it is. -/
-structure TheoryClosure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (D : TheoryDeduction Sig) where
-  /-- The block, from the run so far, the symbol and its normal arguments. -/
-  block : GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig
-  spec : ∀ {acc : GDetailedTrace Sig} {t : GState Sig} {g : Sig.FunSym} {args : List Sig.GTerm},
+/-- What `TheoryClosure.spec` states of the block `block`. -/
+abbrev TheoryClosure.Spec (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : TheoryDeduction Sig)
+    (block : GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig) : Prop :=
+  ∀ {acc : GDetailedTrace Sig} {t : GState Sig} {g : Sig.FunSym} {args : List Sig.GTerm},
     GSteps registry initialState acc t → normalDeduction D acc → DerivedOnce acc →
     D.inT g = true → args.length = Sig.funArity g →
     (∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a) →
     ¬ Known t (registry.theory.normTerm (.func g args)) →
     ∃ t', Extends registry D acc t (block acc g args) t' ∧
       Known t' (registry.theory.normTerm (.func g args))
+
+/-- **The closure of the known terms under a theory's symbols**: what a theory proves for its
+criterion's elimination.  From a run that meets the criterion and derives nothing twice, in
+which the normal arguments of an application of a theory symbol are known and the application's
+normal form is not, `block` extends the run to one in which it is. -/
+structure TheoryClosure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : TheoryDeduction Sig) : Type where
+  /-- A block exists, with `Spec`. -/
+  exists_block : ∃ block : GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig,
+    TheoryClosure.Spec registry D block
+
+/-- The block, from the run so far, the symbol and its normal arguments, chosen (`exists_block`). -/
+noncomputable def TheoryClosure.block {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : TheoryDeduction Sig}
+    (c : TheoryClosure registry D) :
+    GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig :=
+  Classical.choose c.exists_block
+
+/-- What `TheoryClosure.block` does. -/
+theorem TheoryClosure.spec {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : TheoryDeduction Sig}
+    (c : TheoryClosure registry D) :
+    TheoryClosure.Spec registry D c.block :=
+  Classical.choose_spec c.exists_block
 
 namespace NormalDeduction
 open Tamalean.Engine.NormalDeduction

@@ -112,12 +112,12 @@ def localClosure (inT : Sig.FunSym → Bool) (hco : AttackerRules.coerce Sig ∈
     (hnd : ∀ g, inT g = true → Sig.isDestructor g = false)
     (hoff : registry.theory.OffLayerArgument inT) :
     LocalClosure registry (deduction registry.theory inT) where
-  block acc g args :=
-    if hg : Sig.isDestructor g = false then
-      args.flatMap (coerceTo registry acc) ++ [kuStep registry g hg args]
-    else []
-  spec := by
+  exists_block := ⟨fun acc g args =>
+      if hg : Sig.isDestructor g = false then
+        args.flatMap (coerceTo registry acc) ++ [kuStep registry g hg args]
+      else [], by
     intro D hD _ acc t g args hacc hnd' _ hg hlen hargs hnot
+    dsimp only
     cases hon : onLayer inT (registry.theory.normTerm (.func g args)) with
     | false =>
         exact absurd (hargs _ (hoff g hg args (fun a ha => (hargs a ha).1) hon)).2 hnot
@@ -136,7 +136,7 @@ def localClosure (inT : Sig.FunSym → Bool) (hco : AttackerRules.coerce Sig ∈
             change onLayer _ _ = true
             rw [hmap]
             exact hon)
-        exact ⟨t₂, by rw [dite_eq_left hgd]; exact h₁.trans h₂, .inl hres⟩
+        exact ⟨t₂, by rw [dite_eq_left hgd]; exact h₁.trans h₂, .inl hres⟩⟩
 
 /-- **The closure of normal deduction.** -/
 def closure (hn : NormalConstruction.Requirements registry)
@@ -150,24 +150,22 @@ deconstruction at the theory's symbols is admitted. -/
 def localOrderClosure (T : GTheory Sig) (inT : Sig.FunSym → Bool)
     (heads : List (TransparentHead registry)) :
     LocalOrderClosure registry (deduction T inT) heads where
-  block _ _ _ := []
   singles := false
   single_singles _ h := absurd h List.not_mem_nil
-  spec := by
+  exists_block := ⟨fun _ _ _ => [], by
     intro D hD _ _ _ _ _ _ _ g i _ _ _ _ _ hg hi hrule hadm
     have h := hadm g i (hD.inT g hg) hi hrule
     rw [hD.admits g hg] at h
-    exact absurd h Bool.false_ne_true
+    exact absurd h Bool.false_ne_true⟩
 
 /-- **The closure of deconstruction before construction.** -/
 def orderClosure (T : GTheory Sig) (inT : Sig.FunSym → Bool)
     (heads : List (TransparentHead registry)) :
     DeductionOrder.OrderClosure registry (deduction T inT) heads where
-  block _ _ _ := []
   singles := false
-  spec := by
+  exists_block := ⟨fun _ _ _ => [], by
     intro _ _ _ _ g i _ _ _ _ _ hg hi hrule hadm
-    exact absurd (hadm g i hg hi hrule) Bool.false_ne_true
+    exact absurd (hadm g i hg hi hrule) Bool.false_ne_true⟩
 
 /-- **The theory's slice**, for a model over several theories: its symbols `inT` are
 constructors, decided with normal construction's check of them (`okB`), and the carrier's law

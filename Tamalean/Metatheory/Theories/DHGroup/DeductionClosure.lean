@@ -935,44 +935,47 @@ theorem expBlock_extends (hacc : GSteps registry initialState acc t)
 
 /-! ## The closure -/
 
+/-- `closureBlock` closes the known terms under the symbols of the DH group. -/
+theorem closureBlock_spec :
+    TheoryClosure.Spec registry C.tests (closureBlock registry C.constructors) := by
+  intro acc t g args hacc hcrit honce hg hlen hargs hnew
+  have hidem := registry.theory.normTerm_idempotent
+  rcases C.ok.only g hg with rfl | rfl | rfl | rfl | rfl
+  · rw [C.ok.arity_exp] at hlen
+    match args, hlen, hargs, hnew with
+    | [b, x], _, hargs, hnew =>
+        simp only [closureBlock, S.exp_ne_mult, ↓reduceIte]
+        exact C.expBlock_extends hacc hcrit honce (hargs b (by simp)).1 (hargs x (by simp)).1
+          (hargs b (by simp)).2 (hargs x (by simp)).2 hnew
+  · rw [C.ok.arity_mult] at hlen
+    match args, hlen, hargs with
+    | [a, b], _, hargs =>
+        simp only [closureBlock, ↓reduceIte]
+        obtain ⟨t', bld, hK⟩ := C.groupBlock_builds hacc hcrit (hidem (.func S.mult [a, b]))
+          (C.atoms_mult_known hacc (hargs a (by simp)).1 (hargs b (by simp)).1
+            (hargs a (by simp)).2 (hargs b (by simp)).2)
+        exact ⟨t', bld.ext, .inl hK⟩
+  · rw [C.ok.arity_inv] at hlen
+    match args, hlen, hargs with
+    | [a], _, hargs =>
+        simp only [closureBlock, ↓reduceIte]
+        obtain ⟨t', bld, hK⟩ := C.groupBlock_builds hacc hcrit (hidem (.func S.inv [a]))
+          (C.atoms_inv_known hacc (hargs a (by simp)).1 (hargs a (by simp)).2)
+        exact ⟨t', bld.ext, .inl hK⟩
+  · rw [C.ok.arity_one] at hlen
+    obtain rfl := List.length_eq_zero_iff.mp hlen
+    simp only [closureBlock, ↓reduceIte]
+    obtain ⟨t', bld, hK⟩ := C.kuConst_builds hcrit C.one_constructor C.ok.arity_one
+    exact ⟨t', bld.ext, .inl hK⟩
+  · rw [C.ok.arity_neutral] at hlen
+    obtain rfl := List.length_eq_zero_iff.mp hlen
+    simp only [closureBlock, S.one_ne_neutral.symm, ↓reduceIte]
+    obtain ⟨t', bld, hK⟩ := C.kuConst_builds hcrit C.neutral_constructor C.ok.arity_neutral
+    exact ⟨t', bld.ext, .inl hK⟩
+
 /-- **The closure of the known terms under the symbols of the DH group.** -/
 def closure : TheoryClosure registry C.tests where
-  block := closureBlock registry C.constructors
-  spec := by
-    intro acc t g args hacc hcrit honce hg hlen hargs hnew
-    have hidem := registry.theory.normTerm_idempotent
-    rcases C.ok.only g hg with rfl | rfl | rfl | rfl | rfl
-    · rw [C.ok.arity_exp] at hlen
-      match args, hlen, hargs, hnew with
-      | [b, x], _, hargs, hnew =>
-          simp only [closureBlock, S.exp_ne_mult, ↓reduceIte]
-          exact C.expBlock_extends hacc hcrit honce (hargs b (by simp)).1 (hargs x (by simp)).1
-            (hargs b (by simp)).2 (hargs x (by simp)).2 hnew
-    · rw [C.ok.arity_mult] at hlen
-      match args, hlen, hargs with
-      | [a, b], _, hargs =>
-          simp only [closureBlock, ↓reduceIte]
-          obtain ⟨t', bld, hK⟩ := C.groupBlock_builds hacc hcrit (hidem (.func S.mult [a, b]))
-            (C.atoms_mult_known hacc (hargs a (by simp)).1 (hargs b (by simp)).1
-              (hargs a (by simp)).2 (hargs b (by simp)).2)
-          exact ⟨t', bld.ext, .inl hK⟩
-    · rw [C.ok.arity_inv] at hlen
-      match args, hlen, hargs with
-      | [a], _, hargs =>
-          simp only [closureBlock, ↓reduceIte]
-          obtain ⟨t', bld, hK⟩ := C.groupBlock_builds hacc hcrit (hidem (.func S.inv [a]))
-            (C.atoms_inv_known hacc (hargs a (by simp)).1 (hargs a (by simp)).2)
-          exact ⟨t', bld.ext, .inl hK⟩
-    · rw [C.ok.arity_one] at hlen
-      obtain rfl := List.length_eq_zero_iff.mp hlen
-      simp only [closureBlock, ↓reduceIte]
-      obtain ⟨t', bld, hK⟩ := C.kuConst_builds hcrit C.one_constructor C.ok.arity_one
-      exact ⟨t', bld.ext, .inl hK⟩
-    · rw [C.ok.arity_neutral] at hlen
-      obtain rfl := List.length_eq_zero_iff.mp hlen
-      simp only [closureBlock, S.one_ne_neutral.symm, ↓reduceIte]
-      obtain ⟨t', bld, hK⟩ := C.kuConst_builds hcrit C.neutral_constructor C.ok.arity_neutral
-      exact ⟨t', bld.ext, .inl hK⟩
+  exists_block := ⟨_, C.closureBlock_spec⟩
 
 end DeductionRequirements
 

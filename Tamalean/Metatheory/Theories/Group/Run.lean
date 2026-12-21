@@ -30,12 +30,11 @@ open Tamalean.Metatheory.DeductionOrder (Kept Grows GrowsBy)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
-/-- **`KU` at the tests' symbols other than the group's**, as `RunClosure.kuSpec` asks. -/
-structure OtherKUClosure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+/-- What `OtherKUClosure.spec` states of the block `block`. -/
+abbrev OtherKUClosure.Spec (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D₀ : TheoryDeduction Sig) (op i u : Sig.FunSym) (heads : List (TransparentHead registry))
-    where
-  block : Bool → GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig
-  spec : ∀ {D : TheoryDeduction Sig}, D.AgreesOn D₀ → D.LandsOff registry.theory D₀ →
+    (block : Bool → GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig) : Prop :=
+  ∀ {D : TheoryDeduction Sig}, D.AgreesOn D₀ → D.LandsOff registry.theory D₀ →
     (∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g) →
     (∀ g, D.inT g = true → registry.theory.argwise g = false) →
     ∀ {fresh : Bool} {acc : GDetailedTrace Sig} {t : GState Sig} {g : Sig.FunSym}
@@ -46,15 +45,37 @@ structure OtherKUClosure (registry : GRuleRegistry Sig) [RegistryCarrier registr
     ∃ t', GrowsBy registry D heads false fresh acc t (block fresh acc g args) t' ∧
       GFact.KU (registry.theory.normTerm (.func g args)) ∈ t'.persistent
 
+/-- **`KU` at the tests' symbols other than the group's**, as `RunClosure.kuSpec` asks. -/
+structure OtherKUClosure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D₀ : TheoryDeduction Sig) (op i u : Sig.FunSym) (heads : List (TransparentHead registry)) :
+    Type where
+  /-- A block exists, with `Spec`. -/
+  exists_block :
+    ∃ block : Bool → GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig,
+    OtherKUClosure.Spec registry D₀ op i u heads block
+
+/-- The block, chosen (`exists_block`). -/
+noncomputable def OtherKUClosure.block {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D₀ : TheoryDeduction Sig} {op i u : Sig.FunSym} {heads : List (TransparentHead registry)}
+    (c : OtherKUClosure registry D₀ op i u heads) :
+    Bool → GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig :=
+  Classical.choose c.exists_block
+
+/-- What `OtherKUClosure.block` does. -/
+theorem OtherKUClosure.spec {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D₀ : TheoryDeduction Sig} {op i u : Sig.FunSym} {heads : List (TransparentHead registry)}
+    (c : OtherKUClosure registry D₀ op i u heads) :
+    OtherKUClosure.Spec registry D₀ op i u heads c.block :=
+  Classical.choose_spec c.exists_block
+
 /-- Tests without other symbols need no `KU` closure there. -/
 def OtherKUClosure.none {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D₀ : TheoryDeduction Sig} {op i u : Sig.FunSym} {heads : List (TransparentHead registry)}
     (h : ∀ g, D₀.inT g = true → groupSymbols op i u g = true) :
     OtherKUClosure registry D₀ op i u heads where
-  block _ _ _ _ := []
-  spec := by
+  exists_block := ⟨fun _ _ _ _ => [], by
     intro _ _ _ _ _ _ _ _ _ _ _ _ _ hg hgX
-    exact absurd (h _ hg) (by simp [hgX])
+    exact absurd (h _ hg) (by simp [hgX])⟩
 
 section Blocks
 
@@ -64,7 +85,7 @@ variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (rest : OtherClosure registry D₀ op i u) (restKU : OtherKUClosure registry D₀ op i u heads)
 
 /-- The closure's block, then `coerce` of the result. -/
-def runBlock (acc : GDetailedTrace Sig) (g : Sig.FunSym) (args : List Sig.GTerm) :
+noncomputable def runBlock (acc : GDetailedTrace Sig) (g : Sig.FunSym) (args : List Sig.GTerm) :
     GDetailedTrace Sig :=
   (if groupSymbols op i u g then closureBlock registry K V D₀ acc g args
     else rest.block acc g args) ++
@@ -74,7 +95,7 @@ def runBlock (acc : GDetailedTrace Sig) (g : Sig.FunSym) (args : List Sig.GTerm)
     (registry.theory.normTerm (.func g args))
 
 /-- `KU` of a product, an inverse or the unit; the given block at the tests' other symbols. -/
-def runKUBlock (fresh : Bool) (acc : GDetailedTrace Sig) (g : Sig.FunSym)
+noncomputable def runKUBlock (fresh : Bool) (acc : GDetailedTrace Sig) (g : Sig.FunSym)
     (args : List Sig.GTerm) : GDetailedTrace Sig :=
   if groupSymbols op i u g then
     match args with
@@ -95,15 +116,13 @@ include C in
 /-- **The group's closure on any run.** -/
 def runClosure (rest : OtherClosure registry D₀ op i u)
     (restKU : OtherKUClosure registry D₀ op i u heads) : RunClosure registry D₀ heads where
-  block := runBlock registry C.constructors V D₀ rest
-  spec := by
+  exists_block := ⟨runBlock registry C.constructors V D₀ rest, by
     intro D hD hl acc t g args hacc hnd hgT hlen hargs
     obtain ⟨t₁, e₁, hK⟩ := C.closureAt_spec rest hD hl hacc hnd hgT hlen hargs
     obtain ⟨t₂, e₂, hKU⟩ := coerceTo_extends (D := D) C.coerce (e₁.steps hacc) hK e₁.criterion
       (fun _ h => h)
-    exact ⟨t₂, e₁.trans e₂, hKU⟩
-  kuBlock := runKUBlock registry heads C.constructors V D₀ restKU
-  kuSpec := by
+    exact ⟨t₂, e₁.trans e₂, hKU⟩⟩
+  exists_kuBlock := ⟨runKUBlock registry heads C.constructors V D₀ restKU, by
     intro D hD hl hsg hna fresh acc t g args hF hacc hk hgT hlen hargs
     unfold runKUBlock
     by_cases hg : groupSymbols op i u g = true
@@ -136,7 +155,7 @@ def runClosure (rest : OtherClosure registry D₀ op i u)
         obtain ⟨t', ext, hKU⟩ := C.kuOne_extends hD (t := t) hk.deduction
         exact ⟨t', (Grows.of_extends hk ext fun st hst => by
           rw [List.mem_singleton.mp hst]
-          exact DeductionOrder.construction_plain (g := u) rfl).toBy false, hKU⟩
+          exact DeductionOrder.construction_plain (g := u) rfl).toBy false, hKU⟩⟩
 
 end Local
 
