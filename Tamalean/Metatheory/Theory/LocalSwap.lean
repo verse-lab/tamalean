@@ -8,8 +8,7 @@ public import Tamalean.Metatheory.Theory.UnionNormalForm
 
 The bridge from the textbook attacker asks, at each symbol of the model's theory, that
 normalizing commute, up to normalization, with every map that commutes with the theory's symbols
-(`GTheory.SwapLaw.theory`).  Each builtin proves it today for the carrier of its own rewrite
-theory (`Xor.Swap.swapLaw`, `DHGroup.Swap.swapLaw`, `DHModule.Swap.swapLaw`).
+(`GTheory.SwapLaw.theory`).
 
 **The local form** (`RTheory.LocalSwapAt`) states the law at a symbol of a theory `R` for every
 normalizer that agrees with `R` there: one whose results are canonical for `R`, that is `R`'s
@@ -22,10 +21,8 @@ and nothing is proved per pair of theories.
 
 A symbol has its law in local form or is a union (`RTheory.UnionAt`, multiset's symbol, whose law
 holds for every theory where it is a union); `RTheory.SwapAtEach` asks one of the two at every
-symbol of the theory.  Each theory proves it next to its own swap law.
-
-Nothing in the search or the frontend uses the local form yet: the frontend still reads each
-builtin's carrier-level law.
+symbol of the theory.  The frontend reads it for xor and for a supplied theory
+(`GTheory.destructorNormal_of_swapAtEach`).
 
 **The law needs no proof of a theory's own** (`RTheory.swapAtEach_of_inTheory`): it follows from
 the certificate when the equations mention the theory's symbols only.  Replace each maximal subterm

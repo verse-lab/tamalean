@@ -14,10 +14,11 @@ besides AC (`rules`), and these facts (`PerSymbol.Laws`), each with its meaning:
 
 * the equations are, in any order, AC for the AC symbols and the rules, which mention no fresh name
   and, like AC, only the theory's symbols (`equations`, `rules_freshFree`, `inTheory`);
-* per symbol (`SymbolLaws`): an AC symbol's unit is a kept symbol, with the unit law among the
-  equations, and its merge satisfies `MergeLaws` and merges normal atoms into a normal atom; a
-  rule at the root equals the application it rewrites, returns a normal form on normal arguments,
-  and brings in no layer atom that is not one of an argument's;
+* per symbol (`SymbolLaws`): an AC symbol's unit is a symbol of the theory whose constant
+  normalization leaves alone, with the unit law among the equations, and its merge satisfies
+  `MergeLaws` and merges normal atoms into a normal atom; an AC-only symbol needs nothing beyond
+  its AC equations; a rule at the root equals the application it rewrites, returns a normal form
+  on normal arguments, and brings in no layer atom that is not one of an argument's;
 * both sides of each rule have one normal form, on normal values (`rules_agree`).
 
 Everything else an `RTheory` and `NormalizedEquationalTheory` ask is derived (`PerSymbol.rtheory`,
@@ -59,12 +60,14 @@ structure RootLaws (f : TSig.FunSym) (r : List (GTerm TSig) → Option (GTerm TS
 def SymbolLaws (f : TSig.FunSym) : SymbolNorm TSig → Prop
   | .kept => True
   | .ac u m =>
-      -- the unit is a kept symbol of the theory, with the unit law among the equations
-      P.lookup u = some .kept ∧ ACU.unitEq f u ∈ E ∧
+      -- the unit is a symbol of the theory whose constant normalization leaves alone, with the
+      -- unit law among the equations
+      (P.top u [] = .func u [] ∧ layer P u = true) ∧ ACU.unitEq f u ∈ E ∧
       -- the merge has its laws, and merges normal atoms into a normal atom
       MergeLaws (acMerge P u m) E f u (layer P) ∧
       ∀ g g' h, Canon P.top g → Canon P.top g' → Mergeable (acMerge P u m) g g' →
         (acMerge P u m).combine g g' = some h → Canon P.top h
+  | .acOnly => True
   | .root r => RootLaws P E f (r.rewrite f)
 
 /-- **What a theory described per symbol proves**: `P` normalizes for the equations `E`, AC for
@@ -186,6 +189,11 @@ theorem top_ac_of_length {f u : TSig.FunSym} {m : Option (MergeForm TSig)}
   | [_], _ => cases m <;> rfl
   | _ :: _ :: _ :: _, _ => cases m <;> rfl
 
+/-- At an AC-only symbol, `top` is AC normalization's. -/
+theorem top_acOnly {f : TSig.FunSym} (h : P.lookup f = some .acOnly) (args : List (GTerm TSig)) :
+    P.top f args = AC.acTop (AC.acSpec₁ f) f args := by
+  rw [top_of_lookup h]; rfl
+
 /-- At a symbol with a rule at the root, `top` is the rule, or `GTerm.func` when it does not
 apply. -/
 theorem top_root {f : TSig.FunSym} {r : RootForm TSig}
@@ -212,9 +220,13 @@ theorem isAtom_of_lookup {f op u : TSig.FunSym} {m : Option (MergeForm TSig)}
 section AC
 
 variable {op u : TSig.FunSym} {m : Option (MergeForm TSig)} (hop : P.lookup op = some (.ac u m))
-  (hu : P.lookup u = some .kept)
+  (hu : P.top u [] = .func u []) (hun : layer P u = true)
 
-include hop hu in
+/-- A kept symbol is a unit's: normalization leaves its constant alone. -/
+theorem unit_of_kept (h : P.lookup u = some .kept) : P.top u [] = .func u [] ∧ layer P u = true :=
+  ⟨top_kept h [], layer_of_lookup h⟩
+
+include hop in
 /-- `u` is a unit of `op` on canonical terms. -/
 theorem ac_unit_right (hM : MergeLaws (acMerge P u m) E op u (layer P))
     (hcanon : ∀ g g' h, Canon P.top g → Canon P.top g' → Mergeable (acMerge P u m) g g' →
@@ -228,16 +240,16 @@ include hu in
 theorem canon_mulN (hop : P.lookup op = some (.ac u none)) {a b : GTerm TSig}
     (ha : Canon P.top a) (hb : Canon P.top b) : Canon P.top (mulN op u a b) := by
   rw [mulN_eq_sum]
-  exact canon_sum (top_ac hop) (top_kept hu []) (noKeys_laws (E := []) (inT := layer P))
+  exact canon_sum (top_ac hop) hu (noKeys_laws (E := []) (inT := layer P))
     (fun g g' _ _ _ hm => absurd hm (not_mergeable_noKeys g g')) ha hb
 
-include hu in
+include hun in
 /-- A layer atom of a sum without a merge is one of a summand. -/
 theorem layerAtoms_mulN (hop : P.lookup op = some (.ac u none)) {a b v : GTerm TSig}
     (h : v ∈ layerAtoms (layer P) (mulN op u a b)) :
     v ∈ layerAtoms (layer P) a ∨ v ∈ layerAtoms (layer P) b := by
   rw [mulN_eq_sum] at h
-  exact layerAtoms_sum (layer_of_lookup hop) (layer_of_lookup hu)
+  exact layerAtoms_sum (layer_of_lookup hop) hun
     (noKeys_laws (E := [])) h
 
 end AC

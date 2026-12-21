@@ -3,6 +3,8 @@ module
 public import Tamalean.Metatheory.Theories.PerSymbol.Laws
 public import Tamalean.Metatheory.Theories.NormalizedEquationalTheory
 public import Tamalean.Metatheory.Theory.JoinSound
+public import Tamalean.Metatheory.Proof.Invariants.ACLayerAtoms
+import Tamalean.Metatheory.ModuloE.EquationsSound
 
 /-!
 # A theory described per symbol, as a rewrite theory with its laws
@@ -11,8 +13,9 @@ From `PerSymbol.Laws` alone: `PerSymbol.top` is canonical on canonical arguments
 (`topCanon`), certified (`cert`), has the layer-atom law (`layerAtomsClosed`) and is composable
 (`composable`), so it has the swap law (`RTheory.Composable.swapAtEach`).  `PerSymbol.rtheory` is
 the rewrite theory, whose kept symbols keep their arguments (`RTheory.keepsArgs`: the search
-splits an equation of two of their applications), and `NormalizedEquationalTheory.ofPerSymbol`
-the theory the frontend reads.
+splits an equation of two of their applications) and whose AC-only symbols are unions
+(`RTheory.unions`: the search matches an equation at one), and
+`NormalizedEquationalTheory.ofPerSymbol` the theory the frontend reads.
 -/
 
 @[expose] public section
@@ -35,8 +38,7 @@ variable {f u : TSig.FunSym} {m : Option (MergeForm TSig)} (hf : P.lookup f = so
 
 include h hf
 
-theorem ac_unit : P.top u [] = .func u [] :=
-  top_kept (h.symbols f _ hf).1 []
+theorem ac_unit : P.top u [] = .func u [] := (h.symbols f _ hf).1.1
 
 theorem ac_top (a b : GTerm TSig) : P.top f [a, b] = (acMerge P u m).sum f u a b :=
   top_ac hf a b
@@ -60,15 +62,94 @@ theorem canon_ac_top {a b : GTerm TSig} (ha : Canon P.top a) (hb : Canon P.top b
 
 end AC
 
+/-! ## An AC-only symbol -/
+
+section ACOnly
+
+variable {f : TSig.FunSym} (hf : P.lookup f = some .acOnly)
+
+include h in
+/-- AC's equations of an AC symbol of the theory are among the theory's. -/
+theorem acSpec₁_sub {k : SymbolNorm TSig} (hf : P.lookup f = some k) (hk : k.isAC = true) :
+    (AC.acSpec₁ f).equations ⊆ E := by
+  intro e he
+  refine (h.equations e).mpr (List.mem_append_left _ (List.mem_flatMap.mpr ⟨⟨f⟩, ?_, ?_⟩))
+  · exact List.mem_filterMap.mpr ⟨(f, k), mem_of_lookup hf, by simp [hk]⟩
+  · simpa [AC.ACSpec.equations, AC.acSpec₁] using he
+
+include hf
+
+/-- A canonical term is canonical for AC of `f`. -/
+theorem acCanon_of_canon : ∀ t : GTerm TSig, Canon P.top t → AC.Canon (AC.acSpec₁ f) t := by
+  intro t
+  induction t using GTerm.inductionOn with
+  | fresh n => intro _; trivial
+  | const s => intro _; trivial
+  | func g args ih =>
+      intro ht
+      obtain ⟨hargs, hfix⟩ := canon_func.mp ht
+      refine (AC.canon_func _ _ _).mpr ⟨fun a ha => ih a ha (hargs a ha), ?_⟩
+      by_cases hg : g = f
+      · subst hg; rw [← top_acOnly hf]; exact hfix
+      · exact AC.acTop_none _ _ _ (by simp [AC.declFor_acSpec₁, Ne.symm hg])
+
+/-- A term canonical for AC of `f`, whose `f`-atoms are canonical, is canonical. -/
+theorem canon_of_acCanon : ∀ t : GTerm TSig, AC.Canon (AC.acSpec₁ f) t →
+    (∀ y ∈ AC.bag f t, Canon P.top y) → Canon P.top t := by
+  intro t
+  induction t using GTerm.inductionOn with
+  | fresh n => intro _ hy; exact hy _ (by simp [AC.bag, Spine.spineOf])
+  | const s => intro _ hy; exact hy _ (by simp [AC.bag, Spine.spineOf])
+  | func g args ih =>
+      intro ht hy
+      by_cases happ : g = f ∧ args.length = 2
+      · obtain ⟨rfl, hl⟩ := happ
+        match args, hl, ih, ht, hy with
+        | [b, e], _, ih, ht, hy =>
+            obtain ⟨hargs, hfix⟩ := (AC.canon_func _ _ _).mp ht
+            have hbag : AC.bag g (.func g [b, e]) = AC.bag g b ++ [e] := by
+              simp [AC.bag, Spine.spineOf]
+            rw [hbag] at hy
+            refine canon_func.mpr ⟨fun a ha => ?_, by rw [top_acOnly hf]; exact hfix⟩
+            simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+            rcases ha with rfl | rfl
+            · exact ih a (by simp) (hargs a (by simp)) fun y hy' =>
+                hy y (List.mem_append_left _ hy')
+            · exact hy a (by simp)
+      · refine hy _ ?_
+        rw [AC.bag_of_not_app]
+        · simp
+        · rintro ⟨a, b, he⟩
+          cases he
+          exact happ ⟨rfl, rfl⟩
+
+/-- AC normalization of canonical arguments at `f` is canonical. -/
+theorem canon_acOnly_top {a b : GTerm TSig} (ha : Canon P.top a) (hb : Canon P.top b) :
+    Canon P.top (AC.acTop (AC.acSpec₁ f) f [a, b]) := by
+  have hd : (AC.acSpec₁ f).declFor f = some ⟨f⟩ := by simp [AC.declFor_acSpec₁]
+  have ha' := acCanon_of_canon hf a ha
+  have hb' := acCanon_of_canon hf b hb
+  refine canon_of_acCanon hf _
+    (AC.canon_acTop _ f [a, b] fun c hc => by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+      rcases hc with rfl | rfl <;> assumption) fun y hy => ?_
+  rw [AC.bag_acTop_ac _ hd ha' hb'] at hy
+  rcases List.mem_append.mp ((Sorted.mem_insertAll (ys := [])).mp hy |>.resolve_right
+      (by simp)) with hy | hy
+  · exact canon_of_subterm (AC.bag_subterm f a y hy) ha
+  · exact canon_of_subterm (AC.bag_subterm f b y hy) hb
+
+end ACOnly
+
 /-- An AC symbol, from an AC declaration of the theory. -/
 theorem acDecl_entry {d : AC.SpineDecl TSig} (hd : d ∈ P.acDecls) :
-    ∃ u m, P.lookup d.head = some (.ac u m) := by
+    (∃ u m, P.lookup d.head = some (.ac u m)) ∨ P.lookup d.head = some .acOnly := by
   obtain ⟨⟨f, k⟩, hk, he⟩ := List.mem_filterMap.mp hd
-  obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.mp he
   cases k with
-  | ac u' m => exact ⟨u', m, lookup_of_mem hk⟩
-  | kept => cases hu
-  | root _ => cases hu
+  | ac u' m => cases he; exact .inl ⟨u', m, lookup_of_mem hk⟩
+  | acOnly => cases he; exact .inr (lookup_of_mem hk)
+  | kept => cases he
+  | root _ => cases he
 
 /-! ## Canonical -/
 
@@ -91,6 +172,13 @@ theorem topCanon : TopCanon P.top := by
             | [a, b], _, hargs =>
                 exact canon_ac_top h hl (hargs a (by simp)) (hargs b (by simp))
           · exact hfunc (top_ac_of_length hl hlen)
+      | acOnly =>
+          by_cases hlen : args.length = 2
+          · match args, hlen, hargs with
+            | [a, b], _, hargs =>
+                rw [top_acOnly hl]
+                exact canon_acOnly_top hl (hargs a (by simp)) (hargs b (by simp))
+          · exact hfunc (by rw [top_acOnly hl]; exact AC.acTop_len _ _ _ hlen)
       | root r =>
           cases hr : r.rewrite f args with
           | none => exact hfunc (by rw [top_root hl, hr]; rfl)
@@ -118,6 +206,9 @@ theorem stays_equal (f : TSig.FunSym) (args : List (GTerm TSig)) :
                 rw [ac_top h hl]
                 exact eq_sum (ac_hasACU h hl) (ac_merge h hl) a b
           · rw [top_ac_of_length hl hlen]; exact .refl _
+      | acOnly =>
+          rw [top_acOnly hl]
+          exact EquationalEq.mono (acSpec₁_sub h hl rfl) (AC.acTop_stays_equal _ f args)
       | root r =>
           rw [top_root hl]
           cases hr : r.rewrite f args with
@@ -135,18 +226,27 @@ theorem equations_agree :
   have hc : ∀ x, Canon P.top (norm P.top (tv x)) := fun x => canon_norm' h _
   rcases List.mem_append.mp ((h.equations _).mp hmem) with hac | hr
   · obtain ⟨d, hd, he⟩ := List.mem_flatMap.mp hac
-    obtain ⟨u, m, hf⟩ := acDecl_entry hd
-    have hop := ac_top h hf
-    have hu := ac_unit h hf
-    have hM := ac_merge h hf
-    have hcan := ac_canon h hf
-    simp only [AC.SpineDecl.equations, Spine.swapEq, List.cons_append, List.nil_append,
-      List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at he
-    rcases he with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
-      simp only [GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons, List.map_nil,
-        norm_func, canon_norm_eq (hc _), hop]
-    · exact sum_swap hop hu hM hcan (hc _) (hc _) (hc _)
-    · exact sum_comm hop hM hcan (hc _) (hc _)
+    rcases acDecl_entry hd with ⟨u, m, hf⟩ | hf
+    · have hop := ac_top h hf
+      have hM := ac_merge h hf
+      simp only [AC.SpineDecl.equations, Spine.swapEq, List.cons_append, List.nil_append,
+        List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at he
+      rcases he with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
+        simp only [GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons, List.map_nil,
+          norm_func, canon_norm_eq (hc _), hop]
+      · exact sum_swap hM _ _ _
+      · exact sum_comm hM _ _
+    · -- AC normalization's own agreement, on values canonical for both
+      have hA := AC.acTop_equations_agree (AC.acSpec₁ d.head) lhs rhs
+        (by simpa [AC.ACSpec.equations, AC.acSpec₁] using he) fun x => norm P.top (tv x)
+      have hcA : ∀ x, norm (AC.acTop (AC.acSpec₁ d.head)) (norm P.top (tv x)) = norm P.top (tv x) :=
+        fun x => AC.canon_norm_eq _ _ (acCanon_of_canon hf _ (hc x))
+      simp only [AC.SpineDecl.equations, Spine.swapEq, List.cons_append, List.nil_append,
+        List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at he
+      rcases he with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
+        simp only [AC.acNorm, GTermPattern.eval_func, GTermPattern.eval_metaVar, List.map_cons,
+          List.map_nil, norm_func, canon_norm_eq (hc _), hcA, top_acOnly hf] at hA ⊢ <;>
+        exact hA
   · exact h.rules_agree _ hr _ hc
 
 include h in
@@ -182,28 +282,30 @@ include h in
 theorem acNormal (t : GTerm TSig) :
     norm (AC.acTop P.acSpec) (norm P.top t) = norm P.top t := by
   refine AC.canon_norm_eq _ _ (acCanon_of_decls _ _ fun d hd => ?_)
-  obtain ⟨u, m, hf⟩ := acDecl_entry hd
-  have hop := ac_top h hf
-  have hM := ac_merge h hf
-  exact (ACU.canon_ac (op := d.head) (u := u) (fun _ _ hc => canon_args hc)
-    (fun t ht => (canon_xflat hop hM (ac_canon h hf) t ht).1) (encode_xflat hop hM) _
-    (canon_norm' h t)).1
+  rcases acDecl_entry hd with ⟨u, m, hf⟩ | hf
+  · have hop := ac_top h hf
+    have hM := ac_merge h hf
+    exact (ACU.canon_ac (op := d.head) (u := u) (fun _ _ hc => canon_args hc)
+      (fun t ht => (canon_xflat hop hM (ac_canon h hf) t ht).1) (encode_xflat hop hM) _
+      (canon_norm' h t)).1
+  · exact acCanon_of_canon hf _ (canon_norm' h t)
 
 /-! ## The clash gates -/
 
-theorem shapeSafe_top {f : TSig.FunSym} (hs : P.shapeSafe f = true) (args : List (GTerm TSig)) :
-    P.top f args = .func f args := by
+theorem topShape_of_shapeSafe {f : TSig.FunSym} (hs : P.shapeSafe f = true)
+    (args : List (GTerm TSig)) : Spine.topShape (P.top f args) = some (f, args.length) := by
   cases hl : P.lookup f with
-  | none => exact top_of_isOpaque (isOpaque_iff.mpr hl) args
+  | none => rw [top_of_isOpaque (isOpaque_iff.mpr hl) args]; rfl
   | some k =>
       have hm := mem_of_lookup hl
       cases k with
-      | kept => exact top_kept hl args
+      | kept => rw [top_kept hl args]; rfl
+      | acOnly => rw [top_acOnly hl]; exact AC.topShape_acTop _ _ _
       | ac u m | root r =>
           exfalso
           simp only [PerSymbol.shapeSafe, Bool.not_eq_eq_eq_not, Bool.not_true, List.any_eq_false,
             Bool.and_eq_true, beq_iff_eq, not_and] at hs
-          simpa [SymbolNorm.isKept] using hs _ hm rfl
+          simpa [SymbolNorm.keepsShape] using hs _ hm rfl
 
 theorem shapeSafe_of_isOpaque {f : TSig.FunSym} (h : P.isOpaque f = true) :
     P.shapeSafe f = true := by
@@ -216,8 +318,7 @@ theorem gatedShape : GTermPattern.GatedShape (norm P.top) P.isOpaque P.shapeSafe
   fresh _ := rfl
   const _ := rfl
   shape f hf args := by
-    rw [norm_func, shapeSafe_top hf]
-    simp [Spine.topShape]
+    rw [norm_func, topShape_of_shapeSafe hf, List.length_map]
   argwise f hf args := by rw [norm_func, top_of_isOpaque hf]
   opaque_shape _ hf := shapeSafe_of_isOpaque hf
 
@@ -239,7 +340,7 @@ theorem layerAtomsClosed : LayerAtomsClosed (layer P) P.top := by
       · match args, hlen with
         | [a, b], _ =>
             rw [ac_top h hl] at hv
-            rcases layerAtoms_sum hf (layer_of_lookup (h.symbols f _ hl).1) (ac_merge h hl) hv
+            rcases layerAtoms_sum hf (h.symbols f _ hl).1.2 (ac_merge h hl) hv
               with h' | h'
             · exact ⟨a, by simp, h'⟩
             · exact ⟨b, by simp, h'⟩
@@ -250,6 +351,9 @@ theorem layerAtomsClosed : LayerAtomsClosed (layer P) P.top := by
       | some t =>
           rw [top_root hl, hr] at hv
           exact hk.layer args t hr v hv
+  | acOnly =>
+      rw [top_acOnly hl] at hv
+      exact AC.layerAtoms_acTop _ hf args hv
 
 include h in
 theorem alien_subterm : ∀ f, P.isOpaque f = false → ∀ (args : List (GTerm TSig)) (v : GTerm TSig),
@@ -282,6 +386,32 @@ theorem top_of_keepsArgs {P : PerSymbol TSig} {f : TSig.FunSym} (h : P.keepsArgs
   cases k <;> simp at hk
   exact top_kept (lookup_of_mem hm) args
 
+/-- The AC engine's step at a symbol two specs declare is the same: it reads only that one is
+declared. -/
+theorem acTop_eq_of_declFor {A B : AC.ACSpec TSig} {f : TSig.FunSym}
+    (hA : (A.declFor f).isSome = true) (hB : (B.declFor f).isSome = true)
+    (args : List (GTerm TSig)) : AC.acTop A f args = AC.acTop B f args := by
+  obtain ⟨_, ha⟩ := Option.isSome_iff_exists.mp hA
+  obtain ⟨_, hb⟩ := Option.isSome_iff_exists.mp hB
+  simp only [AC.acTop, ha, hb]
+  rcases args with _ | ⟨_, _ | ⟨_, _ | _⟩⟩ <;> rfl
+
+/-- An AC-only symbol is a union: declared AC, of the theory, normalized by the AC engine. -/
+theorem union_of_mem {u : TSig.FunSym} (hu : u ∈ P.unions) :
+    (P.acSpec.declFor u).isSome = true ∧ P.isOpaque u = false ∧
+      ∀ args : List (GTerm TSig), P.top u args = AC.acTop P.acSpec u args := by
+  obtain ⟨⟨g, k⟩, hm, he⟩ := List.mem_filterMap.mp hu
+  cases k <;> simp at he
+  subst he
+  have hl := lookup_of_mem hm
+  have hd : (⟨g⟩ : AC.SpineDecl TSig) ∈ P.acDecls :=
+    List.mem_filterMap.mpr ⟨(g, .acOnly), hm, by simp [SymbolNorm.isAC]⟩
+  have hdecl : (P.acSpec.declFor g).isSome = true := by
+    rw [AC.declFor_of_mem P.acSpec (d := ⟨g⟩) hd]; rfl
+  refine ⟨hdecl, isOpaque_of_lookup hl, fun args => ?_⟩
+  rw [top_acOnly hl]
+  exact acTop_eq_of_declFor (by rw [AC.declFor_acSpec₁]; simp) hdecl args
+
 /-- **The theory as a rewrite theory modulo AC.** -/
 def rtheory (P : PerSymbol TSig) (E rules : Equations TSig) (h : Laws P E rules) :
     RTheory TSig where
@@ -298,9 +428,10 @@ def rtheory (P : PerSymbol TSig) (E rules : Equations TSig) (h : Laws P E rules)
   gated := gatedShape
   keepsArgs := P.keepsArgs
   keepsArgs_sound _ h := NormConstructor.keepsArgs fun args _ => top_of_keepsArgs h args
+  unions := P.unions
+  unions_sound _ hu := union_of_mem hu
   acInTheory d hd := by
-    obtain ⟨u, m, hf⟩ := acDecl_entry hd
-    exact isOpaque_of_lookup hf
+    obtain ⟨u, m, hf⟩ | hf := acDecl_entry hd <;> exact isOpaque_of_lookup hf
   alienHead := true
   alienHead_sound _ := by
     intro f args hf g bs he hg
@@ -320,6 +451,64 @@ theorem composable : (rtheory P E rules h).Composable where
   topCanon := topCanon h
   alien_subterm := alien_subterm h
   equations_inTheory e he := h.inTheory e ((rtheory_equations h e).mp he)
+
+/-! ## Run by the engine's own code -/
+
+section With
+
+variable (ac : AC.ACSpec TSig) (hac : ac = P.acSpec) (top : NormConstructor TSig)
+  (htop : top = P.top) (isOpaque : TSig.FunSym → Bool) (hop : isOpaque = P.isOpaque)
+  (shapeSafe : TSig.FunSym → Bool) (hss : shapeSafe = P.shapeSafe)
+
+/-- **The theory run by the engine's own code**: the rewrite theory whose AC declarations,
+normalizing constructor and gates are `ac`, `top`, `isOpaque` and `shapeSafe`, equal to the
+table's, with the table's laws. -/
+def rtheoryWith : RTheory TSig where
+  ac := ac
+  rules := rules
+  top := top
+  cert := by subst hac htop; exact (rtheory P E rules h).cert
+  rules_freshFree := h.rules_freshFree
+  fresh_occurs := by subst htop; exact fresh_occurs h
+  acNormal := by subst hac htop; exact acNormal h
+  subtermNormal := by subst htop; exact (rtheory P E rules h).subtermNormal
+  isOpaque := isOpaque
+  shapeSafe := shapeSafe
+  gated := by subst htop hop hss; exact gatedShape
+  acInTheory := by subst hac hop; exact (rtheory P E rules h).acInTheory
+  unions := P.unions
+  unions_sound := by subst hac htop hop; exact (rtheory P E rules h).unions_sound
+
+@[simp] theorem rtheoryWith_isOpaque :
+    (rtheoryWith h ac hac top htop isOpaque hop shapeSafe hss).isOpaque = isOpaque := rfl
+
+@[simp] theorem rtheoryWith_top :
+    (rtheoryWith h ac hac top htop isOpaque hop shapeSafe hss).top = top := rfl
+
+@[simp] theorem rtheoryWith_ac :
+    (rtheoryWith h ac hac top htop isOpaque hop shapeSafe hss).ac = ac := rfl
+
+@[simp] theorem rtheoryWith_shapeSafe :
+    (rtheoryWith h ac hac top htop isOpaque hop shapeSafe hss).shapeSafe = shapeSafe := rfl
+
+@[simp] theorem rtheoryWith_rules :
+    (rtheoryWith h ac hac top htop isOpaque hop shapeSafe hss).rules = rules := rfl
+
+include hac htop hop in
+theorem rtheoryWith_composable :
+    (rtheoryWith h ac hac top htop isOpaque hop shapeSafe hss).Composable := by
+  subst hac htop hop
+  exact ⟨topCanon h, alien_subterm h, (composable h).equations_inTheory⟩
+
+include htop hop in
+theorem rtheoryWith_layerAtomsClosed :
+    LayerAtomsClosed
+      (fun f => !(rtheoryWith h ac hac top htop isOpaque hop shapeSafe hss).isOpaque f)
+      (rtheoryWith h ac hac top htop isOpaque hop shapeSafe hss).top := by
+  subst htop hop
+  exact layerAtomsClosed h
+
+end With
 
 end Tamalean.Metatheory.Theories.PerSymbol
 
