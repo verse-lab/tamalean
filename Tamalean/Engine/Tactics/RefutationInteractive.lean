@@ -6,7 +6,6 @@ public import Tamalean.Engine.Tactics.WitnessTactic
 public import Tamalean.Engine.Search.Driver
 public import Tamalean.Engine.Search.TamarinRanking
 public import Tamalean.Engine.Search.SearchGoals
-public import Tamalean.Engine.Search.Elimination
 public import Tamalean.Engine.Search.SolvedForm
 public import Tamalean.Engine.Proof.Checker.LemmaReuse
 public import Tamalean.Engine.Search.InductionStep
@@ -25,7 +24,6 @@ public meta import Tamalean.Engine.Tactics.RegistryRecord
 public meta import Tamalean.Engine.Tactics.WitnessTactic
 public meta import Tamalean.Engine.Search.Driver
 public meta import Tamalean.Engine.Search.SearchGoals
-public meta import Tamalean.Engine.Search.Elimination
 public meta import Tamalean.Engine.Search.SolvedForm
 public meta import Tamalean.Engine.Proof.Checker.LemmaReuse
 public meta import Tamalean.Engine.Search.InductionStep
@@ -3000,67 +2998,6 @@ def realizationLiteral (tacticName : String) (sig registry : Expr) (r : Search.R
 private def witnessCheckE (sig registry carrier ψ w : Expr) : MetaM Expr :=
   return mkAppN (mkConst ``Witness.check) #[sig, ← destructorsE registry, registry, carrier, ψ, w]
 
-/-! ## The trace reported: its redundancy elimination
-
-A trace `certify` builds from a leaf, once the Boolean the kernel evaluates on a reported trace
-is true on it (`Search.Wanted.accepts`), is run through the redundancy elimination of the
-criteria the statement is over, or of the model's for a statement over every trace
-(`Search.eliminateWitness`, `Tamalean/Engine/Search/Elimination.lean`).  Where the elimination
-changes nothing, the trace is reported as it is.  Where it changes the trace and that Boolean is
-true on the result, the result is reported, and the kernel checks it in the trace's place.  Where
-the Boolean is false on the result, the trace is reported as it is, with a note: that the trace
-is redundant under the criteria and that eliminating its redundancy removes the violation (for a
-formula that mentions `KU`), or why the result is rejected.  Over the built-in criteria, which the
-kernel's check decides, and over any criteria that check decides where the trace passes it, the
-trace is kept by them already, and is reported as it is, without the elimination.  The elimination is the proof library's, passed by name, and runs
-interpreted. -/
-
-/-- The redundancy elimination of an encoded witness (`Search.eliminateWitness`), compiled. -/
-abbrev EliminateFn := Search.WitnessD → Search.EliminationD
-
-private unsafe def evalEliminateImpl (e : Expr) : MetaM EliminateFn :=
-  evalExpr EliminateFn (mkConst ``EliminateFn) e
-
-@[implemented_by evalEliminateImpl]
-private def evalEliminate (_e : Expr) : MetaM EliminateFn := return fun _ => .unchanged
-
-/-- **The redundancy elimination of a trace `certify` built** (`w`), under the criteria `R`,
-with what the kernel evaluates on a reported trace: the witness check against `ψ`, and
-`Witness.nonRedundantB` with the data `D` where `builtin` (`Search.Wanted.accepts`); `noun` names
-the trace.  Where `Witness.nonRedundantB` decides `R` (`builtinKeeps?`) and the trace passes it,
-the criteria keep it, and it is reported as it is: the elimination would only reorder its steps.
-Whatever goes wrong in building or running it leaves `w` as it is. -/
-private def eliminatedTrace (sig registry R D ψ : Expr) (builtin : Bool) (noun : String)
-    (w : Search.WitnessD) : MetaM Search.EliminationD := do
-  let decided ← try pure ((← Witness.Tactic.builtinKeeps? sig registry R) matches Except.ok _)
-    catch _ => pure false
-  try
-    -- the trace's type and the elimination are the proof library's, named by their literals
-    let dI ← destructorsE registry
-    let gstep := mkApp2 (mkConst `Tamalean.Metatheory.GStep) sig dI
-    let toTrace ← mkAppOptM `Tamalean.Metatheory.Witness.traceOfD
-      #[some sig, some dI, some registry, none]
-    let elim ← mkAppM `Tamalean.Metatheory.RedundancyCriteria.eliminate #[R]
-    let rule ← mkAppOptM `Tamalean.Metatheory.GStep.lawfulRule #[some sig, some dI]
-    let val ← mkAppOptM `Tamalean.Metatheory.GStep.valuation #[some sig, some dI]
-    let want := mkAppN (mkConst ``Search.Wanted.mk) #[sig, ψ, toExpr builtin, mkStrLit noun]
-    let f ← mkAppOptM ``Search.eliminateWitness
-      #[some sig, some dI, some gstep, some registry, none, some D, some want, some (toExpr decided),
-        some toTrace, some elim, some rule, some val]
-    return (← evalEliminate (← instantiateMVars f)) w
-  catch _ => return .unchanged
-
-/-- What a report says of a trace that is reported as built, its redundancy elimination under
-`criteria` rejected (`Search.EliminationD.rejected`): that the trace is redundant under them, and
-that eliminating its redundancy removes the violation (an attack) or the witness (the formula of
-an exists-trace lemma); or, where the formula is not what fails, why the result is no `noun`. -/
-private def rejectedNote (noun criteria : String) (formulaFails : Bool) (why : String) : String :=
-  if formulaFails then
-    let removed := if noun == "attack" then "removes the violation"
-      else "removes the witness: the formula does not hold on the result"
-    s!"the trace is redundant under {criteria}, and eliminating its redundancy {removed}"
-  else s!"its redundancy elimination under {criteria} is no {noun}: {why}"
-
 /-- The nodes of an encoded plan with explicit leaves, its eager splits (`Reduction.kuImplicit`) and
 its merges (`Reduction.kuUnique`, `Reduction.kdUnique`). -/
 private partial def leafPlanDStats : Checker.LeafPlanD → Nat × Nat × Nat
@@ -3225,8 +3162,8 @@ and which `failureOutcome` compares an error with to read its outcome. -/
 
 namespace Verdicts
 
-/-- An attack on a lemma over every trace.  The message goes on with who checked the trace, a
-note on its redundancy elimination, and the trace. -/
+/-- An attack on a lemma over every trace.  The message goes on with who checked the trace, and
+the trace. -/
 def lemmaFalse : String := "the lemma is false: the search found an attack, and"
 
 /-- An attack on a lemma over non-redundant traces, under the built-in criteria or through the
@@ -3285,26 +3222,9 @@ private def answerPlan (tacticName failureHint : String) (attack? : Option (Expr
     (sig registry D : Expr) (answer : Search.CertifyD) : TacticM Search.LeafPlanData := do
   match answer with
   | .plan d => pure d
-  | .trace w₀ text₀ =>
+  | .trace w text =>
       let some (ψ, over) := attack?
         | throwError "{tacticName}: the search returned a trace that was not asked for"
-      -- the trace reported: its redundancy elimination under the criteria the leaf was
-      -- entered over (the statement's, or the model's for a lemma over every trace), where
-      -- that changes it and the same Boolean is true on the result
-      let criteria := match over with
-        | .everyTrace => "the model's criteria"
-        | _ => "the statement's criteria"
-      let (w, text, note) ← match ← eliminatedTrace sig registry (← recoverNonRedundantHyp).1
-          D ψ over.builtinCriteria? "attack" w₀ with
-        | .eliminated w' text' =>
-            pure (w', text', s!"\nThe redundancy elimination of {criteria} changes the trace \
-              built from a leaf of the search ({w₀.length} steps) into the one below.")
-        | .rejected fails why =>
-            -- over the built-in criteria the kernel checks that they keep the trace
-            pure (w₀, text₀, if over.builtinCriteria? then "" else
-              s!"\n{(rejectedNote "attack" criteria fails why).capitalize}; the trace below \
-                is the one built from a leaf of the search.")
-        | .unchanged => pure (w₀, text₀, "")
       let wE ← witnessE (← mkSymCtx tacticName sig registry) w
       -- the kernel evaluates the check: only a trace it accepts is reported as an attack
       let carrier ← carrierE registry
@@ -3332,20 +3252,20 @@ private def answerPlan (tacticName failureHint : String) (attack? : Option (Expr
       match over with
       | .everyTrace =>
           throwError "{tacticName}: {Verdicts.lemmaFalse} {checked} that it is a trace of the \
-            model that violates the lemma{note}\n{trace}"
+            model that violates the lemma\n{trace}"
       | .builtinCriteria =>
           -- the strong form: the trace is one the criteria keep, which the check decides
           throwError "{tacticName}: {Verdicts.lemmaFalseOverNonRedundant} {checked} that it is a \
             trace of the model that violates the lemma's formula and passes the model's \
             redundancy criteria, the built-in ones, which `Witness.nonRedundantB` \
-            decides{note}\n{trace}"
+            decides\n{trace}"
       | .bridge why =>
           -- the general form: the bridge takes the trace to the traces the criteria keep
           throwError "{tacticName}: {Verdicts.lemmaFalseOverNonRedundant} {checked} that it is a \
             trace of the model that violates the lemma's formula.  The kernel's check of a trace \
             does not decide these criteria ({why}), and need not: the formula is bridgeable, so \
             the trace's redundancy elimination is a trace they keep that violates it too \
-            (`Witness.not_holdsNonRedundant_of_check_of_bridgeable`){note}\n{trace}"
+            (`Witness.not_holdsNonRedundant_of_check_of_bridgeable`)\n{trace}"
   | .failure msg => throwError "{tacticName}: {msg}\n{failureHint}"
 
 /-- Shared back half of `certify`, `certify_leaf` and `certify_all_traces`, **prepared**: the
@@ -3383,10 +3303,8 @@ lemma any more (`Search.allTracesData`), and the report is about that leaf.
 With `attack?`, the search stops at the first leaf it reaches for want of a move, not of fuel, on
 whose trace the Boolean below, compiled, is true (`Search.Wanted.accepts`), and returns that trace
 (`Search.certifyData`), as Tamarin stops at its first solved constraint system; it passes over a
-leaf whose trace is rejected.  That trace is run through the redundancy elimination of the criteria
-the leaf was entered over (`eliminatedTrace`): where the elimination changes it and the same
-Boolean is true on the result, the result is the trace reported, and the report says so.  The
-kernel then evaluates the same Boolean on the trace reported, rebuilt as a
+leaf whose trace is rejected.  That trace is reported as built: the kernel evaluates the same
+Boolean on it, rebuilt as a
 literal term (`Witness.check`, and `Witness.nonRedundantB` for a statement over the traces the
 built-in criteria keep, which it decides), and only a trace the kernel accepts is reported as an
 attack: over other criteria the bridge takes it to the traces they keep.  The goal cannot be
@@ -3596,12 +3514,6 @@ first solved constraint system; where it stops at none, its answer is the plan o
 its failure.  The goal is closed as `witness` closes it (`closeWithWitness`), so the
 kernel evaluates the check, and the search leaves nothing in the proof.
 
-The trace is first run through the redundancy elimination of those criteria (`eliminatedTrace`):
-where that changes it and the same check passes on the result, the result proves the goal.  Where
-the check fails on the result, the trace as built proves the goal, and a note says why: for a
-formula that mentions `KU`, the elimination can remove the violation of an attack, or the
-witness, which the note then says, with the trace.
-
 A goal over non-redundant traces needs more than a trace: the criteria must keep it, or the
 bridge must take it to them (`Witness.Tactic.keptBy`).  Over the built-in criteria without normal
 construction, which `Witness.nonRedundantB` decides, the search asks its leaves for a trace they
@@ -3659,8 +3571,6 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
     | _ => false
   let lemmaTy ←
     mkAppM `Tamalean.Spec.TraceFormula.HoldsNonRedundant #[goal.registry, R, lemmaφ]
-  let criteria := if goal.criteria?.isSome then "the statement's criteria"
-    else "the model's criteria"
   -- the warning where the all-traces lemma searched for or its seed fails a condition of the
   -- completeness statements, found before the search and logged once the state is restored
   let warned ← IO.mkRef ([] : List String)
@@ -3674,11 +3584,11 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
   let mode ← checkMode
   let searchRun ← IO.mkRef ({ answer? := none, searchMs := 0 } : SearchRun)
   let saved ← saveState
-  -- `none`: the search proved the lemma; otherwise the trace, its length and text, and the note a
-  -- trace reported as built, its redundancy elimination rejected, gets.  Without error recovery:
+  -- `none`: the search proved the lemma; otherwise the trace, its length and text.  Without
+  -- error recovery:
   -- the restore erases what is logged here, so an error logged with a `sorry` in place of a
   -- clause's term would leave the goal to that `sorry` with no message; a thrown one outlives it
-  let outcome : Option (Except String (Expr × Nat × String × Option String)) ← try withoutRecover do
+  let outcome : Option (Except String (Expr × Nat × String)) ← try withoutRecover do
       setGoals [(← mkFreshExprMVar lemmaTy).mvarId!]
       enterSeed "certify"
       if (← getGoals).isEmpty then pure none
@@ -3717,19 +3627,8 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
           searchRun.set run
           match run.answer? with
           | none | some (.plan _) => pure none
-          | some (.trace w₀ text₀) =>
-              -- the trace reported: its redundancy elimination under `R`, where that changes it
-              -- and the same Boolean is true on the result
-              let (w, text, note?) ← match ← eliminatedTrace sig registry R D goal.formula
-                  builtinCriteria noun w₀ with
-                | .eliminated w' text' => pure (w', text', none)
-                | .rejected fails why =>
-                    -- over the built-in criteria the kernel checks that they keep the trace
-                    pure (w₀, text₀,
-                      if builtinCriteria then none else some (rejectedNote noun criteria fails why))
-                | .unchanged => pure (w₀, text₀, none)
-              pure (some (.ok (← witnessE (← mkSymCtx "certify" sig registry) w, w.length, text,
-                note?)))
+          | some (.trace w text) =>
+              pure (some (.ok (← witnessE (← mkSymCtx "certify" sig registry) w, w.length, text)))
           | some (.failure msg) => pure (some (.error msg))
     finally saved.restore
   if let some w ← warning.get then logScopeWarning sc w
@@ -3788,7 +3687,7 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
       throwError "certify: no {noun} trace: the search for a proof of {searchedFor} failed and \
         gave no trace.  Its report:\n{msg}\n{fullNote}\
         (supply the trace by hand with `witness w`.)"
-  | some (.ok (w, steps, text, note?)) =>
+  | some (.ok (w, steps, text)) =>
       if mode.byKernel && tamalean.certifyStats.get (← getOptions) then
         let carrier ← carrierE goal.registry
         let chk ← witnessCheckE sig goal.registry carrier goal.formula w
@@ -3817,10 +3716,6 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
       replaceMainGoal []
       let run ← searchRun.get
       logPhases "certify" run { checkMs := (← IO.monoMsNow) - t₀ }
-      -- a trace reported as built, its redundancy elimination rejected: why, with the trace
-      if let some note := note? then
-        logInfo s!"certify: {note}; the goal is proved by the trace as built ({steps} steps; ~n \
-          is a fresh name, $c a public name):\n{text}"
 
 /-! ## Trace induction, and a lemma conjunct by conjunct
 
@@ -4426,8 +4321,7 @@ reflected closer of the test that closes it, on the constraints the search names
 context where only a test of a theory does (`closeWithLeafPlan`).
 
 When the search fails, a trace is built from its open leaves, and one the kernel accepts as an
-attack is reported (`certifyCurrentLeafCore`): the trace built, or its redundancy elimination
-under the statement's criteria where that changes it and is accepted too (`eliminatedTrace`).
+attack is reported (`certifyCurrentLeafCore`), as built.
 An exists-trace goal, and the negation of a lemma, are proved by such a trace
 (`certifyWitnessCore`).  What the kernel checks of the trace
 is what the statement is over (`AttackOver`): a lemma over every trace, entered through the
