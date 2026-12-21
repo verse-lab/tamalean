@@ -78,6 +78,7 @@ public import Tamalean.Test.Redundancy.Pairing
 public import Tamalean.Test.Redundancy.Prefixes
 public import Tamalean.Test.Redundancy.Slices
 public import Tamalean.Test.Redundancy.Cancellation
+public import Tamalean.Test.Redundancy.Groups
 public import Tamalean.Test.Redundancy.UnionElements
 public import Tamalean.Test.Redundancy.UnionKUSame
 public import Tamalean.Test.Reuse.Checker
@@ -194,6 +195,7 @@ public import Tamalean.Test.Theories.PerSymbolNonCancelling
 public import Tamalean.Test.Theories.RTheoryFresh
 public import Tamalean.Test.Theories.SumTally
 public import Tamalean.Test.Theories.SumXor
+public import Tamalean.Test.Theories.SumGroup
 public import Tamalean.Test.Theories.XorTheory
 public import Tamalean.Metatheory.Theories.Multiset.LeafAttr
 

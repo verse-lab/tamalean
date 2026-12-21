@@ -1,0 +1,188 @@
+module
+
+public import Tamalean
+public import Tamalean.Test.Theories.SumGroup
+meta import Tamalean
+meta import Tamalean.Test.Theories.SumGroup
+
+/-!
+# Criteria from a table with a group
+
+Two models over theories they supply (`Test/Theories/SumGroup.lean`), which the frontend declares
+without criteria:
+
+* **over an abelian group written as a table** (`GrpT`): the table's group entry gives the carrier
+  the group's facts at its three symbols (`PerSymbol.groupCarrier_withDestructors`), and with the
+  checks the kernel decides, the group's slice (`Group.slice`);
+* **over a sum next to it** (`SumGroup`): the sum's slice and the group's unite (`Slice.union`).
+
+Each gets normal construction, normal deduction with each theory's tests, pairing, the merges and
+the commutative criterion (`Slice.deductionCriteria`), with the checker's evidence.  The kernel
+checks the group's tests on steps: a deconstruction at the product's second argument is ruled out,
+one that cancels part of a received product and keeps part of it is admitted, and so is the
+inverse of a received product.
+-/
+
+@[expose] public section
+
+open Tamalean.Spec
+
+namespace Tamalean.Test.Redundancy.Groups
+
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.KnowledgeInvariant
+  Tamalean.Metatheory.Theories Tamalean.Metatheory.Theories.PerSymbol
+open Tamalean.Engine.Theories.Group (groupSymbols deduction)
+open Tamalean.Test.Theories.SumGroup (GrpT.normalized GrpT.laws GrpT.perSymbol normalized laws
+  perSymbol sumR sum_layer group_layer sum_offLayer)
+
+/-! ## A group written as a table -/
+
+#guard_msgs (drop info) in
+tamarin_theory_file "../Spthy/spthy/group_table.spthy" with_theories [GrpT.normalized]
+
+namespace GroupTable
+
+/-- The pair, with its two projections. -/
+def pairingHead : TransparentHead registry :=
+  ⟨.pair, [AttackerRules.kdApply protocolSig ⟨fstAxiom, rfl⟩,
+    AttackerRules.kdApply protocolSig ⟨sndAxiom, rfl⟩],
+    AttackerRules.kuApply protocolSig .pair (by decide),
+    TransparentHead.okB_of_split registry_split (by decide +kernel)⟩
+
+/-- **The group's facts**, from the table's group entry and the kernel's checks. -/
+theorem groupFacts : Group.Local registry .gm .gi .gu :=
+  .ofCheck (groupCarrier_withDestructors (GrpT.laws theorySymbols) destructors _ _
+      rfl rfl rfl)
+    (by decide +kernel) ⟨_, _, _, registry_split⟩ rfl rfl rfl
+
+/-- **The group's slice.** -/
+def slice : Slice registry [pairingHead] := Group.slice groupFacts [pairingHead]
+
+theorem facts : Slice.Facts registry slice.tests.inT where
+  split := ⟨_, _, _, registry_split⟩
+  ok := by decide +kernel
+  layer := by
+    have he : slice.tests.inT =
+        fun f => !(NormalizedEquationalTheory.rtheory theorySymbols).isOpaque f := by
+      funext f; cases f <;> rfl
+    rw [he]
+    exact RTheory.withDestructors_layerAtomsLaw _ destructors _ _
+      (NormalizedEquationalTheory.layerAtomsClosed theorySymbols)
+  roots := GTheory.offLayerRoots_of_argwise _ _ (by decide +kernel)
+  readers := by decide +kernel
+  commutative := ⟨by decide +kernel⟩
+
+instance : HasRedundancyCriteria registry where
+  criteria := slice.deductionCriteria facts
+
+instance : Refutation.Checker.ReductionEvidence
+    (HasRedundancyCriteria.criteria (registry := registry)) :=
+  slice.deductionEvidence facts (.ofSplit registry_split)
+
+instance : Refutation.Checker.ReductionEvidenceSound
+    (HasRedundancyCriteria.criteria (registry := registry)) :=
+  slice.deductionEvidence_sound facts (.ofSplit registry_split)
+
+/-- `d_gm_1`, `d_gm_0` at `~a · ~b` with the key `~b⁻¹`, and `d_gi_0` at `~a · ~b`. -/
+def dgm₁ : GStep protocolSig :=
+  ⟨AttackerRules.kdTheory protocolSig .gm 1 (by decide), fun _ => .fresh 0, registry.theory⟩
+def dgm₀ : GStep protocolSig :=
+  ⟨AttackerRules.kdTheory protocolSig .gm 0 (by decide),
+    fun x => [registry.theory.normTerm (.func .gm [.fresh 0, .fresh 1]),
+      registry.theory.normTerm (.func .gi [.fresh 1])].getD x.val (.const "undef"),
+    registry.theory⟩
+def dgi : GStep protocolSig :=
+  ⟨AttackerRules.kdTheory protocolSig .gi 0 (by decide),
+    fun _ => registry.theory.normTerm (.func .gm [.fresh 0, .fresh 1]), registry.theory⟩
+
+/-- **The group's restriction from the table**: no deconstruction at the product's second
+argument. -/
+example : ¬ normalDeduction slice.tests [dgm₁] := by
+  intro h
+  have := (h.1 dgm₁ (by simp)).2 .gm 1 (by decide) (by decide) rfl
+  exact absurd this (by decide +kernel)
+
+/-- **A key that cancels part of a received product and keeps part of it is admitted**:
+`(~a · ~b) · ~b⁻¹`; so is the inverse of a received product. -/
+example : normalDeduction slice.tests [dgm₀] ∧ normalDeduction slice.tests [dgi] := by
+  refine ⟨normalDeduction_singleton.mpr ⟨fun g _ hr => ?_, fun g i hg hi hr => ?_⟩,
+    normalDeduction_singleton.mpr ⟨fun g _ hr => ?_, fun g i hg hi hr => ?_⟩⟩
+  · exact absurd hr kdTheoryRule_ne_kuApplyRule
+  · obtain ⟨rfl, rfl⟩ := kdTheoryRule_inj hi hr.symm
+    decide +kernel
+  · exact absurd hr kdTheoryRule_ne_kuApplyRule
+  · obtain ⟨rfl, rfl⟩ := kdTheoryRule_inj hi hr.symm
+    decide +kernel
+
+end GroupTable
+
+/-! ## A sum next to it -/
+
+#guard_msgs (drop info) in
+tamarin_theory_file "../Spthy/spthy/sum_group.spthy" with_theories [normalized]
+
+namespace SumGroup
+
+/-- The pair, with its two projections. -/
+def pairingHead : TransparentHead registry :=
+  ⟨.pair, [AttackerRules.kdApply protocolSig ⟨fstAxiom, rfl⟩,
+    AttackerRules.kdApply protocolSig ⟨sndAxiom, rfl⟩],
+    AttackerRules.kuApply protocolSig .pair (by decide),
+    TransparentHead.okB_of_split registry_split (by decide +kernel)⟩
+
+/-- **The sum's slice.** -/
+def sumSlice : Slice registry [pairingHead] :=
+  NonCancelling.slice (sumR theorySymbols).theorySymbol (by decide +kernel)
+    ⟨_, _, _, registry_split⟩ (sum_offLayer theorySymbols destructors _) [pairingHead]
+
+/-- **The group's facts**, from the table's group entry and the kernel's checks. -/
+theorem groupFacts : Group.Local registry .gm .gi .gu :=
+  .ofCheck (groupCarrier_withDestructors (laws theorySymbols) destructors _ _
+      rfl rfl rfl)
+    (by decide +kernel) ⟨_, _, _, registry_split⟩ rfl rfl rfl
+
+/-- **The group's slice.** -/
+def groupSlice : Slice registry [pairingHead] := Group.slice groupFacts [pairingHead]
+
+theorem disjoint : ∀ g, sumSlice.tests.inT g = true → groupSlice.tests.inT g = false := by
+  intro g; cases g <;> decide
+
+/-- **The two slices together.** -/
+def slices : Slice registry [pairingHead] := sumSlice.union groupSlice disjoint
+
+theorem facts : Slice.Facts registry slices.tests.inT where
+  split := ⟨_, _, _, registry_split⟩
+  ok := by decide +kernel
+  layer := (sum_layer theorySymbols destructors _).union (group_layer theorySymbols destructors _)
+  roots := GTheory.offLayerRoots_of_argwise _ _ (by decide +kernel)
+  readers := by decide +kernel
+  commutative := ⟨by decide +kernel⟩
+
+instance : HasRedundancyCriteria registry where
+  criteria := slices.deductionCriteria facts
+
+instance : Refutation.Checker.ReductionEvidence
+    (HasRedundancyCriteria.criteria (registry := registry)) :=
+  slices.deductionEvidence facts (.ofSplit registry_split)
+
+instance : Refutation.Checker.ReductionEvidenceSound
+    (HasRedundancyCriteria.criteria (registry := registry)) :=
+  slices.deductionEvidence_sound facts (.ofSplit registry_split)
+
+/-- `d_msum_0` and `d_gm_1` at a fresh name. -/
+def dmsum : GStep protocolSig :=
+  ⟨AttackerRules.kdTheory protocolSig .msum 0 (by decide), fun _ => .fresh 0, registry.theory⟩
+def dgm₁ : GStep protocolSig :=
+  ⟨AttackerRules.kdTheory protocolSig .gm 1 (by decide), fun _ => .fresh 0, registry.theory⟩
+
+/-- **Each theory keeps its restriction next to the other.** -/
+example : ¬ normalDeduction slices.tests [dmsum] ∧ ¬ normalDeduction slices.tests [dgm₁] := by
+  refine ⟨fun h => ?_, fun h => ?_⟩
+  · have := (h.1 dmsum (by simp)).2 .msum 0 (by decide) (by decide) rfl
+    exact absurd this (by decide +kernel)
+  · have := (h.1 dgm₁ (by simp)).2 .gm 1 (by decide) (by decide) rfl
+    exact absurd this (by decide +kernel)
+
+end SumGroup
+
+end Tamalean.Test.Redundancy.Groups
