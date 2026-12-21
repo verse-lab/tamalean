@@ -478,4 +478,12 @@ def runClosure (inT : Sig.FunSym → Bool) (hco : AttackerRules.coerce Sig ∈ r
       obtain ⟨t', g', hKU⟩ := Extracting.kuOf_grows hco hsg hna hF hacc hk (hargs _ hm).2
       exact ⟨t', g'.toBy false, hKU⟩
 
+/-- `runClosure`, from normal construction's check of the symbols, as `slice` takes it. -/
+def checkedRunClosure (inT : Sig.FunSym → Bool) (hok : NormalConstruction.okB registry inT = true)
+    (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+    (hoff : registry.theory.OffLayerArgument inT) (heads : List (TransparentHead registry)) :
+    RunClosure registry (deduction registry.theory inT) heads :=
+  runClosure inT (NormalConstruction.okB_parts hok).1 hsplit
+    (fun _ h => NormalConstruction.okB_not_destructor hok h) hoff heads
+
 end Tamalean.Metatheory.Theories.NonCancelling
