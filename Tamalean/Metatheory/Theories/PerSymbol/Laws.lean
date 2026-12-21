@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Metatheory.Theories.PerSymbol.Sum
+public import Tamalean.Metatheory.Theories.PerSymbol.GroupMerge
 public import Tamalean.Engine.Theory.Variants
 public import Tamalean.Engine.Theory.FreshSubst
 
@@ -17,11 +17,11 @@ besides AC (`rules`), and these facts (`PerSymbol.Laws`), each with its meaning:
 * per symbol (`SymbolLaws`): an AC symbol's unit is a symbol of the theory whose constant
   normalization leaves alone, with the unit law among the equations, and its merge satisfies
   `MergeLaws` on normal atoms; an AC-only symbol needs nothing beyond its AC equations; a group's
-  product has its inverse and a kept unit in the table, and the group's equations among the
-  theory's; a ring's product has a group as its sum, a kept unit, five distinct symbols at a
-  ring's arities, and the ring's equations among the theory's; a rule at the root equals the
-  application it rewrites, returns a normal form on normal arguments, and brings in no layer atom
-  that is not one of an argument's;
+  product has its inverse and a kept unit in the table, the group's equations among the theory's,
+  and its merge and the merge's negation have their laws on normal group atoms; a ring's product
+  has a group as its sum, a kept unit, five distinct symbols at a ring's arities, and the ring's
+  equations among the theory's; a rule at the root equals the application it rewrites, returns a
+  normal form on normal arguments, and brings in no layer atom that is not one of an argument's;
 * both sides of each rule have one normal form, on normal values (`rules_agree`).
 
 Everything else an `RTheory` and `NormalizedEquationalTheory` ask is derived (`PerSymbol.rtheory`,
@@ -49,6 +49,14 @@ no atom has a key. -/
 abbrev acMerge (u : TSig.FunSym) (m : Option (MergeForm TSig)) : Merge TSig :=
   (m.map (·.toMerge P.baseTop u)).getD noKeys
 
+/-- How a group's merge negates an atom with a key; without a merge, never. -/
+abbrev groupNeg (u : TSig.FunSym) (m : Option (MergeForm TSig)) : GTerm TSig → Option (GTerm TSig) :=
+  (m.map (·.neg (SymbolNorm.invOf P.lookup) P.baseTop u)).getD fun _ => none
+
+/-- A normal atom of the group `mult`, `inv`, `one`. -/
+abbrev GroupAtom (nm : NormConstructor TSig) (mult inv one : TSig.FunSym) (v : GTerm TSig) : Prop :=
+  Canon nm v ∧ DHGroup.IsGAtom mult inv one v
+
 /-- **What a rule at the root `f` satisfies.** -/
 structure RootLaws (f : TSig.FunSym) (r : List (GTerm TSig) → Option (GTerm TSig)) : Prop where
   /-- the rule's result equals the application it rewrites -/
@@ -69,15 +77,18 @@ def SymbolLaws (f : TSig.FunSym) : SymbolNorm TSig → Prop
       -- the merge has its laws on normal atoms
       MergeLaws (acMerge P u m) E f u (layer P) (CanonAtom P.top f u)
   | .acOnly => True
-  | .group i u =>
-      -- its inverse and unit are the table's, and its equations among the theory's
+  | .group i u m =>
+      -- its inverse and unit are the table's, its equations among the theory's, and its merge
+      -- and the merge's negation have their laws on normal group atoms
       P.lookup i = some (.inverse f u) ∧ P.lookup u = some .kept ∧
-        ∀ e ∈ SymbolNorm.groupEquations f i u, e ∈ E
-  | .inverse m u => P.lookup m = some (.group f u)
+        (∀ e ∈ SymbolNorm.groupEquations f i u, e ∈ E) ∧
+        MergeLaws (acMerge P u m) E f u (layer P) (GroupAtom P.top f i u) ∧
+        NegLaws (acMerge P u m) (groupNeg P u m) E f i u (layer P) (GroupAtom P.top f i u)
+  | .inverse m u => ∃ mg, P.lookup m = some (.group f u mg)
   | .ring a n z o =>
       -- its sum is the table's abelian group and its unit kept, its five symbols are distinct and
       -- at a ring's arities, and its equations are among the theory's
-      P.lookup a = some (.group n z) ∧ P.lookup o = some .kept ∧ [a, n, z, f, o].Nodup ∧
+      P.lookup a = some (.group n z none) ∧ P.lookup o = some .kept ∧ [a, n, z, f, o].Nodup ∧
         [a, n, z, f, o].map TSig.funArity = [2, 1, 0, 2, 0] ∧
         ∀ e ∈ SymbolNorm.ringEquations f a o, e ∈ E
   | .root r => RootLaws P E f (r.rewrite f)
@@ -168,11 +179,18 @@ theorem lookup_of_layer {f : TSig.FunSym} (h : layer P f = true) :
 
 theorem baseTop_of_lookup {f : TSig.FunSym} {k : SymbolNorm TSig} (hl : P.lookup f = some k)
     (args : List (GTerm TSig)) :
-    P.baseTop f args = k.withoutMerge.apply (fun g bs => .func g bs) f args := by
-  unfold PerSymbol.baseTop; rw [hl]
+    P.baseTop f args = k.withoutMerge.apply (fun _ => none) (fun g bs => .func g bs) f args := by
+  unfold PerSymbol.baseTop
+  rw [hl]
+  cases k <;> rcases args with _ | ⟨a, _ | ⟨b, _ | _⟩⟩ <;> try rfl
+  -- at an inverse: the group `baseTop` looks up has no merge, as with none
+  simp only [SymbolNorm.withoutMerge, SymbolNorm.apply]
+  split <;> rename_i h <;> try rfl
+  obtain ⟨k', -, hk'⟩ := Option.map_eq_some_iff.mp h
+  cases k' <;> cases hk'
 
 theorem top_of_lookup {f : TSig.FunSym} {k : SymbolNorm TSig} (h : P.lookup f = some k)
-    (args : List (GTerm TSig)) : P.top f args = k.apply P.baseTop f args := by
+    (args : List (GTerm TSig)) : P.top f args = k.apply P.lookup P.baseTop f args := by
   unfold PerSymbol.top; rw [h]
 
 theorem top_of_isOpaque {f : TSig.FunSym} (h : P.isOpaque f = true) (args : List (GTerm TSig)) :
@@ -212,22 +230,44 @@ theorem top_acOnly {f : TSig.FunSym} (h : P.lookup f = some .acOnly) (args : Lis
   rw [top_of_lookup h]; rfl
 
 /-- At a group's product, `top` is the group product on two arguments. -/
-theorem top_group {f i u : TSig.FunSym} (h : P.lookup f = some (.group i u)) (a b : GTerm TSig) :
+theorem top_group {f i u : TSig.FunSym} (h : P.lookup f = some (.group i u none))
+    (a b : GTerm TSig) :
     P.top f [a, b] = Theories.DHGroup.gmul f i u a b := by
   rw [top_of_lookup h]; rfl
 
-theorem top_group_of_length {f i u : TSig.FunSym} (h : P.lookup f = some (.group i u))
-    {args : List (GTerm TSig)} (hl : args.length ≠ 2) : P.top f args = .func f args := by
+/-- …and with its merge. -/
+theorem top_groupM {f i u : TSig.FunSym} {m : Option (MergeForm TSig)}
+    (h : P.lookup f = some (.group i u m)) (a b : GTerm TSig) :
+    P.top f [a, b] = (acMerge P u m).gmul (groupNeg P u m) f i u a b := by
+  rw [top_of_lookup h]
+  cases m with
+  | none => exact (gmul_noKeys a b).symm
+  | some _ => rfl
+
+theorem top_group_of_length {f i u : TSig.FunSym} {m : Option (MergeForm TSig)}
+    (h : P.lookup f = some (.group i u m)) {args : List (GTerm TSig)} (hl : args.length ≠ 2) :
+    P.top f args = .func f args := by
   rw [top_of_lookup h]
   match args, hl with
-  | [], _ => rfl
-  | [_], _ => rfl
-  | _ :: _ :: _ :: _, _ => rfl
+  | [], _ => cases m <;> rfl
+  | [_], _ => cases m <;> rfl
+  | _ :: _ :: _ :: _, _ => cases m <;> rfl
 
 /-- At a group's inverse, `top` is the group inverse on one argument. -/
 theorem top_inverse {f m u : TSig.FunSym} (h : P.lookup f = some (.inverse m u))
-    (a : GTerm TSig) : P.top f [a] = Theories.DHGroup.ginv m f u a := by
-  rw [top_of_lookup h]; rfl
+    (hm : P.lookup m = some (.group f u none)) (a : GTerm TSig) :
+    P.top f [a] = Theories.DHGroup.ginv m f u a := by
+  rw [top_of_lookup h]; simp only [SymbolNorm.apply, hm]
+
+/-- …and with its group's merge. -/
+theorem top_inverseM {f m u : TSig.FunSym} {mg : Option (MergeForm TSig)}
+    (h : P.lookup f = some (.inverse m u)) (hm : P.lookup m = some (.group f u mg))
+    (a : GTerm TSig) :
+    P.top f [a] = (acMerge P u mg).ginv (groupNeg P u mg) m f u a := by
+  rw [top_of_lookup h]
+  cases mg with
+  | none => simp only [SymbolNorm.apply, hm]; exact (ginv_noKeys a).symm
+  | some _ => simp only [SymbolNorm.apply, hm]; rfl
 
 theorem top_inverse_of_length {f m u : TSig.FunSym} (h : P.lookup f = some (.inverse m u))
     {args : List (GTerm TSig)} (hl : args.length ≠ 1) : P.top f args = .func f args := by

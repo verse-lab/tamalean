@@ -21,7 +21,9 @@ facts that are memberships in the table (`Recognized`):
   arguments `p…` and the right side variables under kept symbols, the right side's variables among
   the left side's, and the left sides clashing pairwise (`SimpleRules`).  A rule's result is a part
   of the arguments it matches, rebuilt by kept symbols, and an instance of a left side is rewritten
-  by its own rule, since matching is syntactic and the left side's arguments are normal.
+  by its own rule, since matching is syntactic and the left side's arguments are normal.  Rules
+  that hold modulo the equations, their left sides over the theory's symbols, have the same laws
+  (`rootLaws_of_rules`), their agreement aside.
 
 Each equation a primitive stands for has one normal form on both sides (`agree_unit`,
 `agree_linear`, `agree_cancel`, `agree_root`).  `Laws.ofShapes`: a table made of these primitives
@@ -116,43 +118,50 @@ theorem simpleRule_inTheory {e : GTermPattern TSig × GTermPattern TSig} (hf : P
   simp only [patInTheory, hf, Bool.not_false, Bool.true_and]
   exact patInTheoryList_iff.mpr fun q hq => patInTheory_of_kept q (keptPats_iff.mp hps q hq)
 
-/-- **Simple rules have the laws of rules at the root**: a result equals the application by the
-rule's equation, is a part of the arguments rebuilt by kept symbols, and so normal on normal
-arguments, with their layer atoms. -/
-theorem rootLaws_of_simple (hs : SimpleRules P f rs) (hE : ∀ e ∈ rs, e ∈ E) :
+/-- **Rules at the root have the laws of a rule**, when each holds modulo the equations, its left
+side is `f` over patterns of the theory's symbols, and its right side is variables of the left
+side under kept symbols: a result is a part of the arguments rebuilt by kept symbols, and so
+normal on normal arguments, with their layer atoms. -/
+theorem rootLaws_of_rules
+    (hs : ∀ e ∈ rs, (∃ ps, e.1 = .func f ps ∧ ∀ q ∈ ps, patInTheory P.isOpaque q = true) ∧
+      KeptPat P e.2 ∧ ∀ x ∈ e.2.metas, x ∈ e.1.metas)
+    (hE : ∀ e ∈ rs, ∀ σ : TermValuation TSig, EquationalEq E (e.1.eval σ) (e.2.eval σ)) :
     RootLaws P E f ((RootForm.rules rs).rewrite f) := by
   have hrule : ∀ {args : List (GTerm TSig)} {t : GTerm TSig},
       (RootForm.rules rs).rewrite f args = some t → ∃ e ∈ rs,
         ∃ (b : Binding TSig) (ps : List (GTermPattern TSig)),
-        e.1 = .func f ps ∧ ps.map (GTerm.eval · b.val) = args ∧ t = e.2.eval b.val ∧
-          (∀ e' ∈ rs, e' = e → SimpleRule P f e') := by
+        e.1 = .func f ps ∧ ps.map (GTerm.eval · b.val) = args ∧ t = e.2.eval b.val := by
     intro args t ht
     obtain ⟨e, he, b, hb, rfl⟩ := rewriteBy_some ht
-    obtain ⟨⟨ps, hl, -⟩, -, -⟩ := hs.1 e he
+    obtain ⟨⟨ps, hl, -⟩, -, -⟩ := hs e he
     have hev := (matchPat_sound _ _ [] b hb).2.2
     rw [hl, GTermPattern.eval_func, GTerm.func.injEq] at hev
-    exact ⟨e, he, b, ps, hl, hev.2, rfl, fun e' he' h' => h' ▸ hs.1 e he⟩
-  refine ⟨fun args t ht => ?_, fun args t hargs ht => ?_, fun args t ht v hv => ?_⟩
-  · obtain ⟨e, he, b, ps, hl, hargs, rfl, -⟩ := hrule ht
-    have := EquationalEq.equation (hE e he) b.val
-    rwa [hl, GTermPattern.eval_func, hargs] at this
-  · obtain ⟨e, he, b, ps, hl, rfl, rfl, -⟩ := hrule ht
-    obtain ⟨-, hr, hv⟩ := hs.1 e he
+    exact ⟨e, he, b, ps, hl, hev.2, rfl⟩
+  refine ⟨fun args t ht => rewriteBy_equal hE ht, fun args t hargs ht => ?_,
+    fun args t ht v hv => ?_⟩
+  · obtain ⟨e, he, b, ps, hl, rfl, rfl⟩ := hrule ht
+    obtain ⟨-, hr, hv⟩ := hs e he
     refine canon_eval_kept _ _ hr fun x hx => ?_
     have hx' := hv x hx
     rw [hl, GTermPattern.metas_func, List.mem_flatMap] at hx'
     obtain ⟨q, hq, hxq⟩ := hx'
     exact canon_of_subterm (isSubterm_eval _ q x hxq) (hargs _ (List.mem_map_of_mem hq))
-  · obtain ⟨e, he, b, ps, hl, rfl, rfl, -⟩ := hrule ht
-    obtain ⟨⟨ps', hl', hps⟩, hr, hvars⟩ := hs.1 e he
+  · obtain ⟨e, he, b, ps, hl, rfl, rfl⟩ := hrule ht
+    obtain ⟨⟨ps', hl', hps⟩, hr, hvars⟩ := hs e he
     rw [hl] at hl'
     cases hl'
     obtain ⟨x, hx, hvx⟩ := layerAtoms_eval_kept _ _ hr v hv
     have hx' := hvars x hx
     rw [hl, GTermPattern.metas_func, List.mem_flatMap] at hx'
     obtain ⟨q, hq, hxq⟩ := hx'
-    exact ⟨_, List.mem_map_of_mem hq, layerAtoms_le_eval _ q
-      (patInTheory_of_kept q (keptPats_iff.mp hps q hq)) x hxq v hvx⟩
+    exact ⟨_, List.mem_map_of_mem hq, layerAtoms_le_eval _ q (hps q hq) x hxq v hvx⟩
+
+/-- **Simple rules have the laws of rules at the root**, by their equations among the theory's. -/
+theorem rootLaws_of_simple (hs : SimpleRules P f rs) (hE : ∀ e ∈ rs, e ∈ E) :
+    RootLaws P E f ((RootForm.rules rs).rewrite f) := by
+  refine rootLaws_of_rules (fun e he => ?_) fun e he σ => EquationalEq.equation (hE e he) σ
+  obtain ⟨⟨ps, hl, hps⟩, hr, hv⟩ := hs.1 e he
+  exact ⟨⟨ps, hl, fun q hq => patInTheory_of_kept q (keptPats_iff.mp hps q hq)⟩, hr, hv⟩
 
 /-- **Both sides of a simple rule have one normal form**, on normal values. -/
 theorem agree_root (hl : P.lookup f = some (.root (.rules rs))) (hs : SimpleRules P f rs)
@@ -213,35 +222,40 @@ def Recognized (f : TSig.FunSym) : SymbolNorm TSig → Prop
   | .ac u none => (u, .kept) ∈ P.entries
   | .ac u (some (.linear g n i h one)) =>
       (u, .kept) ∈ P.entries ∧ (g, .kept) ∈ P.entries ∧ i < n ∧ one = none ∧
-        ∃ e, (h, .ac e none) ∈ P.entries ∨ ∃ i', (h, .group i' e) ∈ P.entries
+        ∃ e, (h, .ac e none) ∈ P.entries ∨ ∃ i', (h, .group i' e none) ∈ P.entries
   | .ac u (some .cancel) => (u, .kept) ∈ P.entries
   | .ac _ (some (.rule _)) | .ac _ (some (.fn _)) => False
   | .acOnly => True
-  | .group i u => (i, .inverse f u) ∈ P.entries ∧ (u, .kept) ∈ P.entries
-  | .inverse m u => (m, .group f u) ∈ P.entries
-  | .ring a n z o => (a, .group n z) ∈ P.entries ∧ (o, .kept) ∈ P.entries ∧
+  | .group i u none => (i, .inverse f u) ∈ P.entries ∧ (u, .kept) ∈ P.entries
+  | .group _ _ (some _) => False
+  | .inverse m u => (m, .group f u none) ∈ P.entries
+  | .ring a n z o => (a, .group n z none) ∈ P.entries ∧ (o, .kept) ∈ P.entries ∧
       [a, n, z, f, o].Nodup ∧ [a, n, z, f, o].map TSig.funArity = [2, 1, 0, 2, 0]
   | .root (.rules rs) => SimpleRules P f rs
   | .root (.fn _) => False
 
-/-- A primitive normalizes its results by the table's symbols only: two normalizers that agree
-on them give it the same normal forms. -/
+/-- A primitive normalizes its results by the table's symbols only: two normalizers and entries
+that agree on them give it the same normal forms. -/
 theorem apply_base_congr {f : TSig.FunSym} {k : SymbolNorm TSig} (hr : Recognized P f k)
-    {base base' : NormConstructor TSig} (hb : ∀ g k', (g, k') ∈ P.entries → base g = base' g) :
-    k.apply base f = k.apply base' f := by
+    {look look' : TSig.FunSym → Option (SymbolNorm TSig)} {base base' : NormConstructor TSig}
+    (hb : ∀ g k', (g, k') ∈ P.entries → base g = base' g ∧ look g = some k' ∧ look' g = some k') :
+    k.apply look base f = k.apply look' base' f := by
   funext args
   match k, hr with
   | .kept, _ => rfl
   | .ac u none, _ => rcases args with _ | ⟨_, _ | ⟨_, _ | _⟩⟩ <;> rfl
   | .ac u (some .cancel), _ => rcases args with _ | ⟨_, _ | ⟨_, _ | _⟩⟩ <;> rfl
   | .acOnly, _ => rfl
-  | .group _ _, _ | .inverse _ _, _ | .ring _ _ _ _, _ =>
+  | .group _ _ none, _ | .ring _ _ _ _, _ =>
       rcases args with _ | ⟨_, _ | ⟨_, _ | _⟩⟩ <;> rfl
+  | .inverse m u, hm =>
+      rcases args with _ | ⟨_, _ | ⟨_, _ | _⟩⟩ <;>
+        simp only [SymbolNorm.apply, (hb _ _ hm).2.1, (hb _ _ hm).2.2]
   | .ac u (some (.linear g n i h one)), ⟨_, hg, _, _, e, hh⟩ =>
       obtain ⟨_, hh⟩ : ∃ k', (h, k') ∈ P.entries := hh.elim (fun h => ⟨_, h⟩) fun ⟨_, h⟩ => ⟨_, h⟩
       rcases args with _ | ⟨_, _ | ⟨_, _ | _⟩⟩ <;>
-        simp only [SymbolNorm.apply, MergeForm.toMerge, Merge.linear, linBuild, hb _ _ hg,
-          hb _ _ hh]
+        simp only [SymbolNorm.apply, MergeForm.toMerge, Merge.linear, linBuild, (hb _ _ hg).1,
+          (hb _ _ hh).1]
   | .root (.rules rs), _ => rfl
 
 theorem mem_equations {e : GTermPattern TSig × GTermPattern TSig} :
@@ -311,7 +325,7 @@ theorem Laws.ofShapes (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ P.equ
     | some (.linear _ _ _ _ _), hr => exact hr.1
     | some .cancel, hr => exact hr
   -- a linear merge's sum
-  have hsum : ∀ {h e}, ((h, .ac e none) ∈ P.entries ∨ ∃ i', (h, .group i' e) ∈ P.entries) →
+  have hsum : ∀ {h e}, ((h, .ac e none) ∈ P.entries ∨ ∃ i', (h, .group i' e none) ∈ P.entries) →
       SumLaws P E (Canon P.top) h e ∧ ∀ a b, P.top h [a, b] = P.baseTop h [a, b] := by
     rintro h e (hh | ⟨i', hh⟩)
     · have hl := lookup_of_mem hh
@@ -344,8 +358,10 @@ theorem Laws.ofShapes (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ P.equ
     | .kept, _ => trivial
     | .acOnly, _ => trivial
     | .ac u m, _ => exact ⟨unit_of_kept (lookup_of_mem (hunit hk)), (hA hk).unit, hac hk⟩
-    | .group i u, hr => exact ⟨lookup_of_mem hr.1, lookup_of_mem hr.2, hEq _ _ hk⟩
-    | .inverse m u, hr => exact lookup_of_mem hr
+    | .group i u none, hr =>
+        exact ⟨lookup_of_mem hr.1, lookup_of_mem hr.2,
+          fun e he => hEq _ _ hk e (List.mem_append_left _ he), noKeys_laws, negLaws_noKeys⟩
+    | .inverse m u, hr => exact ⟨none, lookup_of_mem hr⟩
     | .ring a n z o, hr =>
         exact ⟨lookup_of_mem hr.1, lookup_of_mem hr.2.1, hr.2.2.1, hr.2.2.2, hEq _ _ hk⟩
     | .root (.rules rs), hr =>
@@ -359,9 +375,9 @@ theorem Laws.ofShapes (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ P.equ
     | .kept, _ => cases he
     | .acOnly, _ => cases he
     | .inverse _ _, _ => cases he
-    | .group i u, _ =>
-        simp only [SymbolNorm.equations, SymbolNorm.groupEquations, List.mem_cons,
-          List.not_mem_nil, or_false] at he
+    | .group i u none, _ =>
+        simp only [SymbolNorm.equations, SymbolNorm.groupEquations, Option.bind_none,
+          Option.toList_none, List.append_nil, List.mem_cons, List.not_mem_nil, or_false] at he
         rcases he with rfl | rfl <;> rfl
     | .ring a n z o, _ =>
         simp only [SymbolNorm.equations, SymbolNorm.ringEquations, List.mem_cons,
@@ -390,7 +406,7 @@ theorem Laws.ofShapes (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ P.equ
     rcases List.mem_append.mp ((hE e).mp he) with hac' | ht
     · obtain ⟨d, hd, he⟩ := List.mem_flatMap.mp hac'
       have ho : P.isOpaque d.head = false := by
-        obtain ⟨u, m, hf⟩ | hf | ⟨i, u, hf⟩ | ⟨a, n, z, o, hf⟩ := acDecl_entry hd <;>
+        obtain ⟨u, m, hf⟩ | hf | ⟨i, u, m, hf⟩ | ⟨a, n, z, o, hf⟩ := acDecl_entry hd <;>
           exact isOpaque_of_lookup hf
       simp only [AC.SpineDecl.equations, Spine.swapEq, List.cons_append, List.nil_append,
         List.mem_cons, List.not_mem_nil, or_false] at he
@@ -402,11 +418,11 @@ theorem Laws.ofShapes (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ P.equ
       | .kept, _ => cases he
       | .acOnly, _ => cases he
       | .inverse _ _, _ => cases he
-      | .group i u, hr =>
+      | .group i u none, hr =>
           have hi := isOpaque_of_mem hr.1
           have hu := isOpaque_of_mem hr.2
-          simp only [SymbolNorm.equations, SymbolNorm.groupEquations, List.mem_cons,
-            List.not_mem_nil, or_false] at he
+          simp only [SymbolNorm.equations, SymbolNorm.groupEquations, Option.bind_none,
+            Option.toList_none, List.append_nil, List.mem_cons, List.not_mem_nil, or_false] at he
           rcases he with rfl | rfl <;>
             simp [SymbolNorm.unitEquation, patInTheory, patInTheoryList, hf, hi, hu]
       | .ring a n z o, hr =>
@@ -446,8 +462,11 @@ theorem Laws.ofShapes (hE : ∀ e, e ∈ E ↔ e ∈ P.acSpec.equations ++ P.equ
     | .kept, _ => cases he
     | .acOnly, _ => cases he
     | .inverse _ _, _ => cases he
-    | .group i u, hr =>
-        exact agree_group (top_group (lookup_of_mem hk)) (top_inverse (lookup_of_mem hr.1))
+    | .group i u none, hr =>
+        simp only [SymbolNorm.equations, Option.bind_none, Option.toList_none,
+          List.append_nil] at he
+        exact agree_group (top_group (lookup_of_mem hk))
+          (top_inverse (lookup_of_mem hr.1) (lookup_of_mem hk))
           (top_kept (lookup_of_mem hr.2) []) (topCanon_of_symbols hsym)
           (groupEquations_sub_lankford he) σ
     | .ring a n z o, _ =>

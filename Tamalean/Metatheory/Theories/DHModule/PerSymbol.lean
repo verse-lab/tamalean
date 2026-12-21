@@ -90,14 +90,15 @@ def expRule (args : List (GTerm TSig)) : Option (GTerm TSig) :=
 
 /-- **The module, described per symbol.** -/
 def perSymbol : PerSymbol TSig where
-  entries := [(S.add, .group S.neg S.zero), (S.neg, .inverse S.add S.zero), (S.zero, .kept),
-    (S.mult, .ring S.add S.neg S.zero S.one), (S.one, .kept), (S.exp, .root (.fn (expRule S))),
-    (S.neutral, .kept), (S.gmult, .ac S.neutral (some (.linear S.exp 2 1 S.add (some S.one))))]
+  entries := [(S.add, .group S.neg S.zero none), (S.neg, .inverse S.add S.zero),
+    (S.zero, .kept), (S.mult, .ring S.add S.neg S.zero S.one), (S.one, .kept),
+    (S.exp, .root (.fn (expRule S))), (S.neutral, .kept),
+    (S.gmult, .ac S.neutral (some (.linear S.exp 2 1 S.add (some S.one))))]
   nodup := S.distinct
 
 /-! ## The table -/
 
-theorem lookup_add : (perSymbol S).lookup S.add = some (.group S.neg S.zero) :=
+theorem lookup_add : (perSymbol S).lookup S.add = some (.group S.neg S.zero none) :=
   lookup_of_mem (by simp [perSymbol])
 
 theorem lookup_neg : (perSymbol S).lookup S.neg = some (.inverse S.add S.zero) :=
@@ -174,7 +175,7 @@ theorem top_eq_off (f : TSig.FunSym) (args : List (GTerm TSig))
   by_cases hN : f = S.neg
   · subst hN
     match args with
-    | [a] => rw [top_neg, top_inverse (lookup_neg S)]
+    | [a] => rw [top_neg, top_inverse (lookup_neg S) (lookup_add S)]
     | [] => rw [top_inverse_of_length (lookup_neg S) (by simp)]; rfl
     | [a, b] =>
         rw [top_inverse_of_length (lookup_neg S) (by simp),
@@ -426,11 +427,12 @@ theorem symbolLaws (f : TSig.FunSym) (k : SymbolNorm TSig) (hl : (perSymbol S).l
   simp only [perSymbol, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hm
   rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
     ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-  · refine ⟨lookup_neg S, lookup_zero S, fun e he => ringEqs_subset S ?_⟩
+  · refine ⟨lookup_neg S, lookup_zero S, fun e he => ringEqs_subset S ?_, noKeys_laws,
+      negLaws_noKeys⟩
     simp only [SymbolNorm.groupEquations, SymbolNorm.unitEquation, List.mem_cons,
       List.not_mem_nil, or_false] at he
     rcases he with rfl | rfl <;> simp [ExpRing.eqs, ExpRing.eqsWithoutAC]
-  · exact lookup_add S
+  · exact ⟨none, lookup_add S⟩
   · trivial
   · refine ⟨lookup_add S, lookup_one S, S.toRing.distinct, S.toRing.arities,
       fun e he => ringEqs_subset S ?_⟩
