@@ -33,8 +33,9 @@ kernel:
     (`Names.extra`);
 * **the five forbidden patterns**, each on the contexts it closes and on those it must not:
   `kdUnadmittedRule`, `kdUnadmittedPremise`, `kdTwice`, `kuCancels` and `kdUnadmittedKey`, the
-  last also without each of its conditions; the plan checker at a leaf hinted to one; and that
-  no non-redundant trace realizes a context one closes;
+  last also without each of its conditions and on pairs apart by their arguments, which the
+  search splits; the plan checker at a leaf hinted to one; and that no non-redundant trace
+  realizes a context one closes;
 * **the normal-form condition of a construction at `⊕`** (`Reduction.constructionNormal`), which
   the checker now accepts over a carrier with a recorded group, xor's;
 * **a search the patterns close** (`Chains`): the secrecy of a name the attacker sees only under
@@ -426,6 +427,47 @@ example : ∀ ctx ∈ [
     keyCtx (xorP (mv 1) (mv 3)) (mv 2) (fr [1, 2] ++ [ne 1 2, ne 3 2]),
     keyCtx (xorP (mv 1) (hP (mv 5))) (mv 1) (fr [1])],
     closing ctx = [] := by decide +kernel
+
+/-! #### Two applications of argument-wise symbols -/
+
+/-- `<a, b>`. -/
+private def pairP (a b : S.GTermPattern) : S.GTermPattern := .func .pair [a, b]
+/-- `fst(a)`. -/
+private def fstP (a : S.GTermPattern) : S.GTermPattern := .func .fst [a]
+
+/-- The carrier normalizes `pair` argument-wise, and `fst` not. -/
+example : registry.theory.argwise .pair = true ∧ registry.theory.argwise .fst = false := by
+  decide +kernel
+
+/-- The xor pair gap's key (`Test/Attacker/XorGap.lean`): `~m ⊕ <~s, ~t>` with
+`~m ⊕ <~s, ~t> ⊕ <?5, ?6>`. -/
+private def gapKey (fs : Ctx S) : Ctx S :=
+  keyCtx (xorP (mv 1) (pairP (mv 2) (mv 3)))
+    (xorP (xorP (mv 1) (pairP (mv 2) (mv 3))) (pairP (mv 5) (mv 6))) (fr [1, 2, 3] ++ fs)
+
+/-- **Two pairs differ where two arguments at one position do**, by a negated equation, whatever
+the arguments' shapes, or in turn as pairs: the gap's key cancels all of the sum where `?5 ≠ ~s`
+or `?6 ≠ ~t`; and `<<?5, ~t>, ~u>` cancels none of `~m ⊕ <<~s, ~t>, ~u>` where `?5 ≠ ~s`. -/
+example : ∀ ctx ∈ [gapKey [ne 5 2], gapKey [ne 6 3],
+    keyCtx (xorP (mv 1) (pairP (pairP (mv 2) (mv 3)) (mv 4))) (pairP (pairP (mv 5) (mv 3)) (mv 4))
+      (fr [1, 2, 3, 4] ++ [ne 5 2])],
+    closing ctx = ["kdUnadmittedKey"] := by decide +kernel
+
+/-- **Not without such arguments, and not under a symbol normalized otherwise**: the gap's key
+alone, which is `~m` where `?5 = ~s` and `?6 = ~t`; and `~a ⊕ <<?1, ~c>, ~d>` with `<fst(?3), ~d>`
+or the other way round, `?1 ≠ ?3`, where `?3 = <<~b, ~c>, ~e>` and `?1 = ~b` make the key the
+sum's second summand, which it cancels, keeping `~a`. -/
+example : ∀ ctx ∈ [gapKey [],
+    keyCtx (xorP (mv 0) (pairP (pairP (mv 1) (mv 2)) (mv 4))) (pairP (fstP (mv 3)) (mv 4))
+      (fr [0, 2, 4] ++ [ne 1 3]),
+    keyCtx (xorP (mv 0) (pairP (fstP (mv 3)) (mv 4))) (pairP (pairP (mv 1) (mv 2)) (mv 4))
+      (fr [0, 2, 4] ++ [ne 1 3])],
+    closing ctx = [] := by decide +kernel
+
+/- **The search splits the arguments** of the gap's two pairs, `?5 = ~s` and `?6 = ~t`, and
+nothing once one pair of them is known distinct. -/
+#guard (Tamalean.Engine.Refutation.Search.splitEqMoves registry (gapKey [])).length == 2
+#guard (Tamalean.Engine.Refutation.Search.splitEqMoves registry (gapKey [ne 5 2])).length == 0
 
 /-! ### In a plan, and on a trace -/
 

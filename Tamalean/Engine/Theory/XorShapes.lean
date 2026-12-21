@@ -170,14 +170,38 @@ def toggle (p : Sig.GTermPattern) (ps : List Sig.GTermPattern) : List Sig.GTermP
 def keySummands (p : Sig.GTermPattern) : List Sig.GTermPattern :=
   (psummands xr zr p).foldr toggle []
 
-/-- **The instances of two patterns share no summand**: they are atoms, apart by their shapes,
-or by a negated equation of the context (`neqs`). -/
-def summandsApart (sorted : Sig.GTermPattern → Bool)
+/-- **The instances of two patterns differ**, by their shapes or by a negated equation of the
+context (`neqs`). -/
+def apartAtRoot (sorted : Sig.GTermPattern → Bool)
     (neqs : List (Sig.GTermPattern × Sig.GTermPattern)) (a b : Sig.GTermPattern) : Bool :=
   (atomShape inT T sorted a).apart (atomShape inT T sorted b) ||
-    ((atomShape inT T sorted a).known && (atomShape inT T sorted b).known &&
-      neqs.any fun uv => (decide (uv.1 = a) && decide (uv.2 = b)) ||
-        (decide (uv.1 = b) && decide (uv.2 = a)))
+    neqs.any fun uv => (decide (uv.1 = a) && decide (uv.2 = b)) ||
+      (decide (uv.1 = b) && decide (uv.2 = a))
+
+mutual
+/-- **The instances of two patterns differ** (`apartAtRoot`), or they are applications of symbols
+the carrier normalizes argument-wise with two arguments at one position that differ. -/
+def termsApart (sorted : Sig.GTermPattern → Bool)
+    (neqs : List (Sig.GTermPattern × Sig.GTermPattern)) :
+    Sig.GTermPattern → Sig.GTermPattern → Bool
+  | .func f as, .func g bs => apartAtRoot inT T sorted neqs (.func f as) (.func g bs) ||
+      (T.splitsArgs f as.length && T.splitsArgs g bs.length && argsApart sorted neqs as bs)
+  | a, b => apartAtRoot inT T sorted neqs a b
+
+/-- Two lists of arguments with two at one position that differ (`termsApart`). -/
+def argsApart (sorted : Sig.GTermPattern → Bool)
+    (neqs : List (Sig.GTermPattern × Sig.GTermPattern)) :
+    List Sig.GTermPattern → List Sig.GTermPattern → Bool
+  | a :: as, b :: bs => termsApart sorted neqs a b || argsApart sorted neqs as bs
+  | _, _ => false
+end
+
+/-- **The instances of two patterns share no summand**: they are atoms, and differ
+(`termsApart`). -/
+def summandsApart (sorted : Sig.GTermPattern → Bool)
+    (neqs : List (Sig.GTermPattern × Sig.GTermPattern)) (a b : Sig.GTermPattern) : Bool :=
+  (atomShape inT T sorted a).known && (atomShape inT T sorted b).known &&
+    termsApart inT T sorted neqs a b
 
 /-- **No instance of a received sum `p` and a key `k` is admitted by `d_xor_0`**: with equal
 summands cancelled, each summand of `p` and each of `k` are equal or share no summand; and `p`

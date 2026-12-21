@@ -3325,7 +3325,8 @@ constructor-structural carriers (free, or destructor equations only), where equa
 instead.  So does a logged `KU` of a product or an inverse over fresh names with two atoms
 counted with opposite signs: the product split reads an atom only where those that may cancel
 it are known apart (`splitPatternAtoms`).  So do the fresh names among the summands of the sum
-and the key of a node of the deconstruction of xor, which `kdUnadmittedKey` reads. -/
+and the key of a node of the deconstruction of xor, which `kdUnadmittedKey` reads, and the
+metavariables at one position of the arguments of two such summands of one argument-wise head. -/
 def splitEqMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (ctx : Ctx Sig) : List (Reduction Sig) :=
   let raw := ctx
@@ -3371,17 +3372,28 @@ def splitEqMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     | _ => []
   -- the fresh names among the summands of the sum and of the key of a `d_xor_0` node, in a group
   -- of elements their own inverses: whether two are equal decides whether the key is admitted
-  -- (`Xor.unadmittedKey`), as Tamarin's unification of the key with the sum's summands does
+  -- (`Xor.unadmittedKey`), as Tamarin's unification of the key with the sum's summands does; and
+  -- the metavariables at one position of the arguments of two summands, one of each, applications
+  -- of one argument-wise symbol, where no two such are known distinct (`Xor.termsApart`)
   let xorKeys := registry.theory.groups.flatMap fun G =>
     if G.inv.isSome then [] else
     raw.flatMap fun c => match c with
       | .node _ nd =>
           if decide (nd.rule.rule = AttackerRules.kdTheoryRule Sig G.op 0) then
-            pairsOf ((Theories.Xor.psummands G.op G.unit (resolveN defs n (nd.σ ⟨0⟩)) ++
-                Theories.Xor.psummands G.op G.unit (resolveN defs n (nd.σ ⟨1⟩))).filterMap
-              fun q => match q with
+            let ps := Theories.Xor.psummands G.op G.unit (resolveN defs n (nd.σ ⟨0⟩))
+            let ks := Theories.Xor.psummands G.op G.unit (resolveN defs n (nd.σ ⟨1⟩))
+            let args := ps.flatMap fun x => ks.flatMap fun y => match x, y with
+              | .func _ _, .func _ _ =>
+                  let ms := ((argwisePairs registry.theory.argwise x y).getD []).filterMap
+                    fun uv => match uv with
+                      | (.metaVar a, .metaVar b) => some (a, b)
+                      | _ => none
+                  if ms.any fun ab => knownDistinct defs n neqs ab.1 ab.2 then []
+                  else ms.filter fun ab => !decided ab.1 ab.2
+              | _, _ => []
+            pairsOf ((ps ++ ks).filterMap fun q => match q with
                 | .metaVar x => if fresh.contains x then some x else none
-                | _ => none).eraseDups
+                | _ => none).eraseDups ++ args
           else []
       | _ => []
   (pairs ++ sorted ++ products ++ xorKeys).eraseDups.map fun (a, b) => .splitEq a b

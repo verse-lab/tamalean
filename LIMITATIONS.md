@@ -687,9 +687,10 @@ chain into it, as in Tamarin. Three backstops bound these moves:
   none of it is excluded (`kdUnadmittedKey`, §8) where every summand of the sum is equal to or apart
   from every summand of the key, and the search splits on two fresh names of either until they are;
   this proves the one-time pad's secrecy (`Tamalean/Test/Redundancy/NormalDeductionXor.lean`). Two
-  applications of one constructor, such as `pair(~a, ~b)` and `pair(~c, ~d)`, are not told apart,
-  and the keys of `Tamalean/Test/Attacker/XorGap.lean` are sums of pairs: the search still runs out
-  of fuel there.
+  applications of argument-wise symbols, such as `pair(?a, ?b)` and `pair(~c, ~d)`, are apart where
+  two arguments at one position are, and the search splits on two metavariables at one position;
+  so it finds Tamarin's attack in `Tamalean/Test/Attacker/XorGap.lean`, whose keys are sums of
+  pairs. Arguments that are no two metavariables, such as `?a` and `'c'`, get no split.
 - `rawLeafBound` (8): open leaves below a path's first such move. Past it, `certify` explores later
   cases by fuel-free steps only (`goUntil`) and reports a case that needs fuel as not explored
   (`refute` leaves it open). No case is dropped; a search that succeeds has no open leaf.
@@ -1919,7 +1920,8 @@ premise that is no exponentiation), `kdTwice` (a realized edge from one `d_exp_0
 another) and `kuCancels` (a construction with the arguments of no normal application, such as
 `ku_exp` with exponent `one`); under xor also `kdUnadmittedKey` (a `d_xor_0` node whose key cancels
 all of the received sum or none of it, read where each summand of the sum and each of the key are
-equal or atoms apart by their heads, their sorts or a negated equation). **Gaps under xor:** in
+equal or atoms apart by their heads, their sorts or a negated equation, or by two arguments at one
+position of applications of argument-wise symbols). **Gaps under xor:** in
 LAK06 (`Tamalean/Examples/Xor/AgreementTag.lean`) the search for READER runs out of fuel splitting
 pairs of the five names its received value sums (`splitEq`), where Tamarin splits the attacker's
 knowledge of a sum into its parts. The regress on the key of a `d_xor` chain is in §3.2.

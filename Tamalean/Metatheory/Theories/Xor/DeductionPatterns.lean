@@ -30,10 +30,11 @@ tests on the patterns of a context (`NormalDeduction.PatternTests`); these are x
 * **a key that cancels all of the received sum, or none of it** (`kdUnadmittedKey`, xor's own
   pattern): under `d_xor_0`, with equal summands cancelled, each summand of the sum and each of
   the key are equal or share no summand, being atoms apart by their shapes or by a negated
-  equation of the context; and the key shares no summand with the sum, or the sum has none the
-  key lacks.  Tamarin's normal instances of `d_xor` are the steps whose key cancels part of the
+  equation of the context, or applications of argument-wise symbols with two arguments at one
+  position apart (`termsApart`); and the key shares no summand with the sum, or the sum has none
+  the key lacks.  Tamarin's normal instances of `d_xor` are the steps whose key cancels part of the
   sum and keeps part of it.  This closes the one-time pad's case where the key is the received
-  sum with one more name.
+  sum with one more name, and the xor pair gap's where it is the sum with another pair.
 
 A pattern stands for the normal forms of its instances, and a sum with a metavariable among its
 summands may normalize to anything, so the tests read what is the same under every valuation: a
@@ -85,10 +86,6 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 section Cancel
 
 variable {xr zr : Sig.FunSym} (V : Sig.GTermPattern → Sig.GTerm) (u : Sig.GTerm)
-
-theorem AtomShape.known_of_apart {s t : AtomShape Sig} (h : s.apart t = true) :
-    s.known = true ∧ t.known = true := by
-  cases s <;> cases t <;> simp_all [AtomShape.apart, AtomShape.known]
 
 theorem xcountL_toggle (p : Sig.GTermPattern) (ps : List Sig.GTermPattern) :
     xcountL xr zr u ((toggle p ps).map V) % 2 =
@@ -374,30 +371,75 @@ theorem cancelsTo_sound {g : Sig.FunSym} {p : Sig.GTermPattern}
     rw [← heq, C.carrier.zero_normal] at hoff
     simp [onLayer, C.zero_in] at hoff
 
+section Apart
+
+variable {neqs : List (Sig.GTermPattern × Sig.GTermPattern)}
+  (hneqs : ∀ uv ∈ neqs,
+    registry.theory.normTerm (uv.1.eval tv) ≠ registry.theory.normTerm (uv.2.eval tv))
+include hneqs
+
+/-- **Patterns `apartAtRoot` accepts have different instances**, under negated equations that
+hold. -/
+theorem apartAtRoot_sound {a b : Sig.GTermPattern}
+    (h : apartAtRoot inJ registry.theory sorted neqs a b = true) :
+    registry.theory.normTerm (a.eval tv) ≠ registry.theory.normTerm (b.eval tv) := by
+  simp only [apartAtRoot, Bool.or_eq_true, Bool.and_eq_true, List.any_eq_true,
+    decide_eq_true_eq] at h
+  rcases h with h | ⟨uv, huv, ⟨h₁, h₂⟩ | ⟨h₁, h₂⟩⟩
+  · exact C.ne_of_apart hsorted h
+  · rw [← h₁, ← h₂]; exact hneqs uv huv
+  · exact fun he => hneqs uv huv (by rw [h₁, h₂]; exact he.symm)
+
+mutual
+/-- **Patterns `termsApart` accepts have different instances**, under negated equations that
+hold: two applications of symbols normalized argument-wise are equal only with their
+arguments. -/
+theorem termsApart_sound : ∀ {a b : Sig.GTermPattern},
+    termsApart inJ registry.theory sorted neqs a b = true →
+      registry.theory.normTerm (a.eval tv) ≠ registry.theory.normTerm (b.eval tv)
+  | .func f as, .func g bs, h => by
+      simp only [termsApart, Bool.or_eq_true, Bool.and_eq_true] at h
+      rcases h with h | ⟨⟨hf, hg⟩, hargs⟩
+      · exact C.apartAtRoot_sound hsorted hneqs h
+      · rw [GTermPattern.eval_func, GTermPattern.eval_func,
+          registry.theory.splitsArgs_sound (by simpa using hf),
+          registry.theory.splitsArgs_sound (by simpa using hg)]
+        intro he
+        injection he with _ he
+        exact argsApart_sound hargs (by simpa only [List.map_map, Function.comp_def] using he)
+  | .metaVar _, _, h | .fresh _, _, h | .const _, _, h | .func _ _, .metaVar _, h
+  | .func _ _, .fresh _, h | .func _ _, .const _, h =>
+      C.apartAtRoot_sound hsorted hneqs (by simpa only [termsApart] using h)
+
+/-- **Argument lists `argsApart` accepts have different instances' normal forms.** -/
+theorem argsApart_sound : ∀ {as bs : List Sig.GTermPattern},
+    argsApart inJ registry.theory sorted neqs as bs = true →
+      as.map (fun a => registry.theory.normTerm (a.eval tv)) ≠
+        bs.map fun b => registry.theory.normTerm (b.eval tv)
+  | a :: as, b :: bs, h => by
+      simp only [argsApart, Bool.or_eq_true] at h
+      simp only [List.map_cons]
+      rcases h with h | h
+      · exact fun he => termsApart_sound h (by injection he)
+      · exact fun he => argsApart_sound h (by injection he)
+  | [], _, h | _ :: _, [], h => by simp [argsApart] at h
+end
+
 /-- **Patterns `summandsApart` accepts have instances that share no summand**, under negated
 equations that hold. -/
-theorem summandsApart_sound {neqs : List (Sig.GTermPattern × Sig.GTermPattern)}
-    (hneqs : ∀ uv ∈ neqs,
-      registry.theory.normTerm (uv.1.eval tv) ≠ registry.theory.normTerm (uv.2.eval tv))
-    {a b : Sig.GTermPattern}
+theorem summandsApart_sound {a b : Sig.GTermPattern}
     (h : summandsApart inJ registry.theory sorted neqs a b = true) :
     ∀ u ∈ xflat xr zr (registry.theory.normTerm (a.eval tv)),
       u ∉ xflat xr zr (registry.theory.normTerm (b.eval tv)) := by
-  have hk : (atomShape inJ registry.theory sorted a).known = true ∧
-      (atomShape inJ registry.theory sorted b).known = true ∧
-      registry.theory.normTerm (a.eval tv) ≠ registry.theory.normTerm (b.eval tv) := by
-    simp only [summandsApart, Bool.or_eq_true, Bool.and_eq_true, List.any_eq_true,
-      decide_eq_true_eq] at h
-    rcases h with h | ⟨⟨ha, hb⟩, uv, huv, ⟨h₁, h₂⟩ | ⟨h₁, h₂⟩⟩
-    · exact ⟨(AtomShape.known_of_apart h).1, (AtomShape.known_of_apart h).2,
-        C.ne_of_apart hsorted h⟩
-    · exact ⟨ha, hb, by rw [← h₁, ← h₂]; exact hneqs uv huv⟩
-    · exact ⟨ha, hb, fun he => hneqs uv huv (by rw [h₁, h₂]; exact he.symm)⟩
-  obtain ⟨ha, hb, hne⟩ := hk
+  simp only [summandsApart, Bool.and_eq_true] at h
+  obtain ⟨⟨ha, hb⟩, hne⟩ := h
+  have hne := C.termsApart_sound hsorted hneqs hne
   rw [C.xflat_of_known hsorted ha, C.xflat_of_known hsorted hb]
   intro u hu hu'
   rw [List.mem_singleton] at hu hu'
   exact hne (hu.symm.trans hu')
+
+end Apart
 
 /-- **No instance of a received sum and a key that `unadmittedKey` accepts is admitted**, under
 negated equations that hold.  A summand of an instance is the summand of an odd number of the
