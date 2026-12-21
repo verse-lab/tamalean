@@ -188,7 +188,7 @@ rule A: [Fr(~x)] --> [Out(~x)]
 end
 
 /--
-error: tamarin_theory: unsupported builtin `bilinear-pairing` (supported: hashing, symmetric-encryption, asymmetric-encryption, signing, revealing-signing, diffie-hellman, xor, multiset, diffie-hellman-additive)
+error: tamarin_theory: unsupported builtin `bilinear-pairing` (supported: hashing, symmetric-encryption, asymmetric-encryption, signing, revealing-signing, diffie-hellman, xor, multiset, diffie-hellman-additive, additive-homomorphic-encryption)
 -/
 #guard_msgs in
 tamarin_theory FbErrUnknown

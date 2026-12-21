@@ -83,7 +83,8 @@ def roots : Array Name := #[
   `Tamalean.Spec.Theories.AsymmetricEncryption.theory,
   `Tamalean.Spec.Theories.Signing.theory,
   `Tamalean.Spec.Theories.RevealingSigning.theory,
-  `Tamalean.Spec.Theories.Pairing.theory]
+  `Tamalean.Spec.Theories.Pairing.theory,
+  `Tamalean.Spec.Theories.AdditiveHomomorphicEncryption.theory]
 
 /-- The names of the engine's split attacker that no module of the specification declares, nor
 a name below them. -/

@@ -101,14 +101,20 @@ Surface conventions:
     which cannot be combined with this builtin.  `·` is no Tamarin token, so the product of group
     elements cannot be read as anything Tamarin writes.  `-` is prefix only, and
     binds tighter than `*` and looser than `^`; Lean reads `--` as a comment, so a double negation
-    is written `-(-a)`.
+    is written `-(-a)`;
+  - `additive-homomorphic-encryption` — additively homomorphic public-key encryption (no Tamarin
+    builtin), `Tamalean.Metatheory.Theories.AdditiveHomomorphicEncryption` (symbols `henc/2`,
+    `hdec/2`, `hpk/1`, the ciphertext group `hadd/2`, `hneg/1`, `hzero/0` and the plaintext group
+    `padd/2`, `pneg/1`, `pzero/0`, written as applications only;
+    `hadd(henc(x, k), henc(y, k)) = henc(padd(x, y), k)`, `hdec(henc(x, hpk(y)), y) = x`).
   Infix precedence follows Tamarin 1.10, tightest first: `^` > `*` (and `·`) > `⊕` > `+`/`++`, all
   left-associative (`'g'^x^y` is `('g'^x)^y`).  An infix operator without its builtin, the
   function-call spelling of a builtin's infix symbol (`exp(a, b)`), more than one
   equational builtin (combining certificates is future work), and any other builtin name
-  are errors.  While a builtin is active its 0-ary symbols (`one`, `DH_neutral`, `zero`, `DH_zero`)
-  are constants, never rule variables;
-* **a model over `diffie-hellman-additive`** gets what a model over `diffie-hellman` gets, as far as
+  are errors.  While a builtin is active its 0-ary symbols (`one`, `DH_neutral`, `zero`, `DH_zero`,
+  `hzero`, `pzero`) are constants, never rule variables;
+* **a model over `diffie-hellman-additive`** (and likewise over `additive-homomorphic-encryption`,
+  with its theory's laws) gets what a model over `diffie-hellman` gets, as far as
   it applies: the module's symbols, its carrier with the model's destructor and ground equations
   on top, the `ModuloTheory` instance, the theory-deconstruction rules for the eight symbols, and
   the exposure analysis's sources of fresh names and protocol symbols over every trace, certified
@@ -194,7 +200,8 @@ When an equational builtin is present, its certified rewrite theory is the base 
 model's theory, and the destructor equations (implicit pairing's and the model's own) are
 layered on it (`RTheory.withDestructors`); the framework then normalizes rule projections and
 query boundaries without protocol-specific calls to the normalizer.  The symbols of a builtin
-with cancellation (`diffie-hellman`, `xor`, `diffie-hellman-additive`) are also emitted as
+with cancellation (`diffie-hellman`, `xor`, `diffie-hellman-additive`,
+`additive-homomorphic-encryption`) are also emitted as
 `builtinSymbols` and passed to `defaultAttackerRules`, which gives the attacker Tamarin's
 theory-deconstruction rules for them (`AttackerRules.kdTheoryRule`); under `multiset` the union
 symbol is emitted as `unionSymbols` instead, and gives the attacker Tamarin's union
@@ -206,7 +213,7 @@ symbols), and the model's `ModuloTheory` instance lists it as the union symbol o
 from which the textbook attacker takes the rule that takes a union apart.  The
 frontend only generates that text, so core does not import the theory library: a module using
 a builtin must itself import the theory module (`Tamalean.Metatheory.Theories.DHGroup`, `.DH`, `.Xor`,
-`.Multiset` or `.DHModule`).
+`.Multiset`, `.DHModule` or `.AdditiveHomomorphicEncryption`).
 
 The Tamarin clause words `rule`, `builtins`, `functions`, and `equations` are parsed as
 soft keywords.  They therefore receive keyword highlighting inside this DSL without being
@@ -505,13 +512,13 @@ structure Tables where
   actOrder  : Array String := #[]
   /-- the builtins named in `builtins:` lines, in order -/
   builtins : Array String := #[]
-  /-- the (at most one) EQUATIONAL builtin: `diffie-hellman`, `xor`, `multiset` or
-  `diffie-hellman-additive`, or a theory the model supplies
+  /-- the (at most one) EQUATIONAL builtin: `diffie-hellman`, `xor`, `multiset`,
+  `diffie-hellman-additive` or `additive-homomorphic-encryption`, or a theory the model supplies
   (`suppliedTheory`) -/
   theory : Option String := none
   /-- the theory the model supplies, where `theory` is `suppliedTheory` -/
   supplied : Option SuppliedInfo := none
-  /-- identifiers that are 0-ary builtin symbols (`one`, `DH_neutral`, `zero`, `DH_zero`) while
+  /-- identifiers that are 0-ary builtin symbols (`one`, `DH_neutral`, `zero`, `DH_zero`, …) while
   their builtin is active — applications, never rule variables -/
   builtinConsts : Std.HashSet String := {}
   /-- the equations the subterm-convergent builtins contribute, in order (`eqStx` nodes) -/
@@ -706,6 +713,14 @@ def moduleSymbols : List (String × Nat) :=
   [("add", 2), ("neg", 1), ("DH_zero", 0), ("mult", 2), ("one", 0), ("exp", 2), ("DH_neutral", 0),
     ("gmult", 2)]
 
+/-- **The nine symbols of `additive-homomorphic-encryption`**, additively homomorphic encryption
+(no Tamarin builtin), in the order of its `Symbols`
+(`Tamalean.Spec.Theories.AdditiveHomomorphicEncryption`), each with its arity: encryption,
+decryption, the public key, then the groups of ciphertexts and of plaintexts. -/
+def homomorphicSymbols : List (String × Nat) :=
+  [("henc", 2), ("hdec", 2), ("hpk", 1), ("hadd", 2), ("hneg", 1), ("hzero", 0), ("padd", 2),
+    ("pneg", 1), ("pzero", 0)]
+
 /-- An infix node's symbol, its surface operator, and the builtins that enable it.  `^` and `*`
 are exponentiation and the product of exponents under both Diffie–Hellman builtins.  `+` is
 multiset union only: the module's addition has no infix operator, and is written `add(a, b)`. -/
@@ -776,12 +791,14 @@ def rejectBuiltinInEquation (stx : Syntax) : GenM Unit := do
     if reservedBuiltinNames.contains f then
       throwErrorAt n[0] "tamarin_theory: `{f}` in an equation: it is a reserved function name for \
         builtins, which Tamarin rejects in an equation"
-    -- The module's symbols: the model's equations are layered on the module, which needs them
-    -- over symbols outside it (`RDisjoint`, `RTheory.withDestructors`).
-    if theory == some "diffie-hellman-additive" && (moduleSymbols.map (·.1)).contains f then
-      throwErrorAt n[0] "tamarin_theory: `{f}` in an equation: it is a symbol of `builtins: \
-        diffie-hellman-additive`, and the model's equations are layered on the module, over \
-        symbols outside it"
+    -- The symbols of Tamalean's own builtins: the model's equations are layered on the
+    -- builtin's theory, which needs them over symbols outside it (`RDisjoint`,
+    -- `RTheory.withDestructors`).
+    for (b, syms, base) in [("diffie-hellman-additive", moduleSymbols, "the module"),
+        ("additive-homomorphic-encryption", homomorphicSymbols, "its theory")] do
+      if theory == some b && (syms.map (·.1)).contains f then
+        throwErrorAt n[0] "tamarin_theory: `{f}` in an equation: it is a symbol of `builtins: \
+          {b}`, and the model's equations are layered on {base}, over symbols outside it"
     if let some info := (← get).supplied then
       if info.symbolFields.any (·.toString (escape := false) == f) then
         throwErrorAt n[0] "tamarin_theory: `{f}` in an equation: it is a symbol of the theory \
@@ -1209,6 +1226,7 @@ def equationalBuiltin : String → Option (List (String × Nat) × List String)
   | "xor" => some ([("xor", 2), ("zero", 0)], ["zero"])
   | "multiset" => some ([("mun", 2)], [])
   | "diffie-hellman-additive" => some (moduleSymbols, ["DH_zero", "one", "DH_neutral"])
+  | "additive-homomorphic-encryption" => some (homomorphicSymbols, ["hzero", "pzero"])
   | _ => none
 
 /-- The *union* symbols of an equational builtin: associative and commutative, with no further
@@ -1297,7 +1315,7 @@ def pairingEquations : List String := ["fst(<x, y>) = x", "snd(<x, y>) = y"]
 /-- The builtin names this frontend accepts, for error messages. -/
 def supportedBuiltins : String :=
   "hashing, symmetric-encryption, asymmetric-encryption, signing, revealing-signing, \
-    diffie-hellman, xor, multiset, diffie-hellman-additive"
+    diffie-hellman, xor, multiset, diffie-hellman-additive, additive-homomorphic-encryption"
 
 /-- Forget a syntax tree's source positions (for syntax parsed from generated text, whose
 positions would otherwise be read against the file being elaborated). -/
@@ -1334,6 +1352,10 @@ def builtinRTheory : Option String → String × String
       if b == "diffie-hellman-additive" then
         ("Tamalean.Metatheory.Theories.DHModule.rtheory theorySymbols",
          "Tamalean.Metatheory.Theories.DHModule.rtheory_composable theorySymbols")
+      else if b == "additive-homomorphic-encryption" then
+        ("Tamalean.Metatheory.Theories.AdditiveHomomorphicEncryption.rtheory theorySymbols",
+         "Tamalean.Metatheory.Theories.AdditiveHomomorphicEncryption.rtheory_composable \
+          theorySymbols")
       else if b == suppliedTheory then
         (s!"{suppliedClass}.rtheory theorySymbols", s!"{suppliedClass}.composable theorySymbols")
       else ("RTheory.ofAC (AC.ACSpec.empty _)", "AC.ofAC_composable _")
@@ -1751,21 +1773,26 @@ def emitRedundancyCriteria (registry : String) (roots : String)
       return true
 
 /-- **Why a model gets no redundancy criteria by design**, where its theory has none: the module
-(`builtins: diffie-hellman-additive`).  The built-in criteria are not proved for it (normal
+(`builtins: diffie-hellman-additive`) and additively homomorphic encryption
+(`builtins: additive-homomorphic-encryption`).  The built-in criteria are not proved for them (normal
 deduction is Diffie–Hellman's and xor's, and the criteria without theory symbols ask for a carrier
-that keeps argument-wise roots, which the module's does not; normal construction's requirements
-hold for its carrier, and the frontend declares them for the bridge from the textbook attacker
+that keeps argument-wise roots, which theirs do not; normal construction's requirements
+hold for their carriers, and the frontend declares them for the bridge from the textbook attacker
 alone, `emitTextbook`), so the frontend does not try them, and says so in an info rather than an
-error.  The model's lemmas are proved over every trace.  The info also says what the module's
-carrier lacks for the search: tables of variants at its symbols
+error.  The model's lemmas are proved over every trace.  The info also says what the
+carrier lacks for the search: tables of variants at the theory's symbols
 (`DHModule.rtheory_variants_soundModulo` holds for the empty list). -/
 def noCriteriaWhy (registry : String) (theory : Option String) : Option String :=
+  let why (b symbols : String) :=
+    s!"tamarin_theory: `{registry}` is over `{b}`, for which no redundancy \
+      criteria are proved: it is declared without criteria, so `certify` refuses its lemmas, and \
+      `certify_all_traces` proves them over every trace, with the sources of the exposure \
+      analysis.  Its carrier has no tables of variants at {symbols}: the search splits \
+      no equation at them, and compares normal forms once both sides are closed."
   if theory == some "diffie-hellman-additive" then
-    some s!"tamarin_theory: `{registry}` is over `diffie-hellman-additive`, for which no \
-      redundancy criteria are proved: it is declared without criteria, so `certify` refuses its \
-      lemmas, and `certify_all_traces` proves them over every trace, with the sources of the \
-      exposure analysis.  Its carrier has no tables of variants at the module's symbols: the \
-      search splits no equation at them, and compares normal forms once both sides are closed."
+    some (why "diffie-hellman-additive" "the module's symbols")
+  else if theory == some "additive-homomorphic-encryption" then
+    some (why "additive-homomorphic-encryption" "the theory's symbols")
   else if theory == some suppliedTheory then
     some s!"tamarin_theory: `{registry}` is over a theory the model supplies (`with_theories`), \
       for which no redundancy criteria are proved: it is declared without criteria, so `certify` \
@@ -2453,8 +2480,9 @@ def emitExposureTable (registry analysis : String) (call : Option String := none
 /-- **The theory a model's source of fresh names over every trace rests on**, with its layer-atom
 law (`LayerAtomsClosed`), the one law of the carrier the source's certificate reads
 (`Exposure.graphSource_extendsOn_theoryNorm`): Diffie–Hellman's and xor's (`normalTheory`), the
-module's (`DHModule.rtheory_layerAtomsClosed`), and the empty theory of a model without an
-equational builtin (`AC.ofAC_layerAtomsClosed`), each as `builtinRTheory` writes it.  A model over
+module's (`DHModule.rtheory_layerAtomsClosed`), additively homomorphic encryption's, and the empty
+theory of a model without an equational builtin (`AC.ofAC_layerAtomsClosed`), each as
+`builtinRTheory` writes it.  A model over
 `multiset` gets the analysis with its union instead (`exposureProofs`). -/
 def exposureTheory : Option String → Option (String × String)
   | none => some ("RTheory.ofAC (AC.ACSpec.empty _)",
@@ -2464,6 +2492,10 @@ def exposureTheory : Option String → Option (String × String)
       if theory == some "diffie-hellman-additive" then
         some ("Tamalean.Metatheory.Theories.DHModule.rtheory theorySymbols",
           "Tamalean.Metatheory.Theories.DHModule.rtheory_layerAtomsClosed theorySymbols")
+      else if theory == some "additive-homomorphic-encryption" then
+        some ("Tamalean.Metatheory.Theories.AdditiveHomomorphicEncryption.rtheory theorySymbols",
+          "Tamalean.Metatheory.Theories.AdditiveHomomorphicEncryption.rtheory_layerAtomsClosed \
+            theorySymbols")
       else if theory == some suppliedTheory then
         some (s!"{suppliedClass}.rtheory theorySymbols",
           s!"{suppliedClass}.layerAtomsClosed theorySymbols")
@@ -2696,7 +2728,8 @@ knowledge comes from (`DestructorConstructions.KUOrigin`), for a model over the 
   normal-construction evidence (`KUOrigin.of_normalConstruction`, `{registry}NormalConstruction`),
   which the frontend declares with the redundancy criteria, and for a model over the module, which
   has none, on its own (`emitTextbook`); the laws are the generic ones from the theory's swap law
-  (`GTheory.destructorNormal_of_swapAtEach`, `…_addGround_of_swapAtEach`).
+  (`GTheory.destructorNormal_of_swapAtEach`, `…_addGround_of_swapAtEach`), and additively
+  homomorphic encryption's own (`AdditiveHomomorphicEncryption.Swap.destructorNormal`, `…_addGround`).
 * An equational builtin the bridge has no law for: the reason, as an error. -/
 def destructorLawProofs (theory : Option String) (ground : Bool) (registry : String) :
     Except String (String × String) :=
@@ -2729,6 +2762,13 @@ def destructorLawProofs (theory : Option String) (ground : Bool) (registry : Str
       swapAt "_root_.Tamalean.Metatheory.Theories.DHGroup.rtheory_composable _" ground
   | some "diffie-hellman-additive", ground =>
       swapAt "_root_.Tamalean.Metatheory.Theories.DHModule.rtheory_composable _" ground
+  | some "additive-homomorphic-encryption", ground =>
+      let ns := "Tamalean.Metatheory.Theories.AdditiveHomomorphicEncryption"
+      cancel (if ground then
+          s!"{ns}.Swap.destructorNormal_addGround _ _\n" ++
+            s!"    {opacityProof} (by decide) _ _ _ (by decide)"
+        else s!"{ns}.Swap.destructorNormal _ _ _\n" ++
+            s!"    {opacityProof} (by decide)")
   | some other, ground =>
       if other == suppliedTheory then
         cancel (if ground then
@@ -2757,7 +2797,8 @@ def emitDestructorConstructions (registry : String) (theory : Option String) (gr
         | .error why => some why
         | .ok _ => some "no proofs")
   let cancels := theory == some "xor" || theory == some "diffie-hellman" ||
-    theory == some "diffie-hellman-additive" || theory == some suppliedTheory
+    theory == some "diffie-hellman-additive" || theory == some "additive-homomorphic-encryption" ||
+    theory == some suppliedTheory
   let evidence := s!"{registry}NormalConstruction"
   if cancels && !(← getEnv).contains ((← getCurrNamespace) ++ evidence.toName) then
     let what := if theory == some suppliedTheory then "a theory it supplies"
@@ -2811,12 +2852,14 @@ too), and the requirements of the swap of stuck terms (`emitDestructorConstructi
 synchronously, so that a failure is caught here; the model then gets the reason as its
 `TextbookDiagnostic` instead.
 
-A model over the module has no redundancy criteria (`noCriteriaWhy`), so no normal-construction
-evidence comes with them; the origin of the attacker's knowledge reads it, so it is declared here,
-on its own, from the module's layer-atom law (`emitNormalConstruction`, `normalProofsOf`). -/
+A model over the module or additively homomorphic encryption has no redundancy criteria
+(`noCriteriaWhy`), so no normal-construction evidence comes with them; the origin of the
+attacker's knowledge reads it, so it is declared here, on its own, from the theory's layer-atom law
+(`emitNormalConstruction`, `normalProofsOf`). -/
 def emitTextbook (registry : String) (theory : Option String) (ground : Bool) :
     CommandElabM Unit := do
-  if theory == some "diffie-hellman-additive" || theory == some suppliedTheory then
+  if theory == some "diffie-hellman-additive" ||
+      theory == some "additive-homomorphic-encryption" || theory == some suppliedTheory then
     if let some (base, law) := exposureTheory theory then
       discard <| emitNormalConstruction registry (normalProofsOf base law ground)
   if let some why ← emitDestructorConstructions registry theory ground then
@@ -2862,8 +2905,8 @@ def emitModel (theory : Option String) (equations : Array String) (ruleNames : S
     (restricted : Bool) (builtin : String := "⟨theorySymbols⟩") : CommandElabM Unit := do
   let builtins := match theory with
     | some b =>
-        if ["diffie-hellman", "xor", "multiset", "diffie-hellman-additive", suppliedTheory].contains
-            b then
+        if ["diffie-hellman", "xor", "multiset", "diffie-hellman-additive",
+            "additive-homomorphic-encryption", suppliedTheory].contains b then
           s!"[{builtin}]"
         else "[]"
     | none => "[]"
@@ -3207,6 +3250,11 @@ def elabTheory (nm : Name) (items : Array Syntax)
     emitCmd ("def theorySymbols : Tamalean.Spec.Theories.DHModule.Symbols \
       protocolSig.toGTermSignature :=\n  ⟨" ++
       ", ".intercalate (moduleSymbols.map fun (f, _) => s!".{ctorId f}") ++
+      ", by decide, by decide⟩")
+  if tables.theory == some "additive-homomorphic-encryption" then
+    emitCmd ("def theorySymbols : Tamalean.Spec.Theories.AdditiveHomomorphicEncryption.Symbols \
+      protocolSig.toGTermSignature :=\n  ⟨" ++
+      ", ".intercalate (homomorphicSymbols.map fun (f, _) => s!".{ctorId f}") ++
       ", by decide, by decide⟩")
   -- Xor's symbols, as the model names its builtin (`emitModel`).
   if tables.theory == some "xor" then
