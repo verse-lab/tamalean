@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Metatheory.Proof.Checker.RedundancyForbidden
 public import Tamalean.Metatheory.Proof.Checker.RedundancyBuiltin
+public import Tamalean.Metatheory.Proof.Checker.RedundancySlices
 
 /-!
 # The built-in redundancy criteria over a theory that cancels at most to an argument
@@ -24,7 +25,9 @@ from its arguments, or knew.  Normal deduction over such a theory (`deduction`) 
 The two closures the criteria take from a theory are proved outright (`closure`, `orderClosure`):
 the closure of normal deduction is the construction from the arguments when the application is
 normal, and otherwise its normal form is a known argument; the closure of deconstruction before
-construction is never asked for, since no deconstruction is admitted.  The criteria
+construction is never asked for, since no deconstruction is admitted.  Both are local
+(`localClosure`, `localOrderClosure`): they hold for any tests that agree with the theory's at its
+symbols, so they compose with another theory's by `LocalClosure.union`.  The criteria
 (`Requirements.criteria`) are sound with no hypothesis (`Requirements.holds_iff`), given the
 carrier's construction laws.
 -/
@@ -99,42 +102,62 @@ theorem coerceAll_extends {D : TheoryDeduction Sig}
       · exact h₂.le.2 hv
       · exact hvs w hw
 
-/-- **The closure of normal deduction**: for a normal application, `coerce` the arguments where
-needed, then the construction; otherwise the normal form is one of the arguments, known
-already. -/
-def closure (hn : NormalConstruction.Requirements registry)
+/-- **The closure of normal deduction, locally**: for a normal application, `coerce` the
+arguments where needed, then the construction; otherwise the normal form is one of the arguments,
+known already.  It holds for any tests that agree with the theory's at its symbols, so it composes
+with any other theory's (`LocalClosure.union`). -/
+def localClosure (hn : NormalConstruction.Requirements registry)
     (hoff : registry.theory.OffLayerArgument hn.inT) :
-    TheoryClosure registry (deduction registry.theory hn.inT) where
+    LocalClosure registry (deduction registry.theory hn.inT) where
   block acc g args :=
     if hg : Sig.isDestructor g = false then
       args.flatMap (coerceTo registry acc) ++ [kuStep registry g hg args]
     else []
   spec := by
-    intro acc t g args hacc hnd _ hg hlen hargs hnot
+    intro D hD acc t g args hacc hnd _ hg hlen hargs hnot
     cases hon : onLayer hn.inT (registry.theory.normTerm (.func g args)) with
     | false =>
         exact absurd (hargs _ (hoff g hg args (fun a ha => (hargs a ha).1) hon)).2 hnot
     | true =>
         have hgd := hn.not_destructor hg
-        obtain ⟨t₁, h₁, hKU⟩ := coerceAll_extends (D := deduction registry.theory hn.inT)
+        obtain ⟨t₁, h₁, hKU⟩ := coerceAll_extends (D := D)
           hn.coerce_mem hacc args (fun v hv => (hargs v hv).2) hnd (fun _ h => h)
         obtain ⟨_, _, _, hs⟩ := hn.split
         have hmap : args.map registry.theory.normTerm = args :=
           (List.map_congr_left fun a ha => (hargs a ha).1).trans (List.map_id _)
-        obtain ⟨t₂, h₂, hres⟩ := Extends.construction (D := deduction registry.theory hn.inT)
+        obtain ⟨t₂, h₂, hres⟩ := Extends.construction (D := D)
           (kuApply_mem_of_split hs hgd) h₁.criterion hlen (t := t₁)
           (fun a ha => by rw [(hargs a ha).1]; exact hKU a ha)
-          (fun _ => by change onLayer _ _ = true; rw [hmap]; exact hon)
+          (fun _ => by
+            rw [hD.normalApp g hg]
+            change onLayer _ _ = true
+            rw [hmap]
+            exact hon)
         exact ⟨t₂, by rw [dite_eq_left hgd]; exact h₁.trans h₂, .inl hres⟩
 
-/-- **The closure of deconstruction before construction**: never asked for, since no
-deconstruction is admitted. -/
+/-- **The closure of normal deduction.** -/
+def closure (hn : NormalConstruction.Requirements registry)
+    (hoff : registry.theory.OffLayerArgument hn.inT) :
+    TheoryClosure registry (deduction registry.theory hn.inT) :=
+  (localClosure hn hoff).toClosure
+
+/-- **The closure of deconstruction before construction, locally**: never asked for, since no
+deconstruction at the theory's symbols is admitted. -/
+def localOrderClosure (T : GTheory Sig) (inT : Sig.FunSym → Bool)
+    (heads : List (TransparentHead registry)) :
+    LocalOrderClosure registry (deduction T inT) heads where
+  block _ _ _ := []
+  spec := by
+    intro D hD _ _ _ _ g i _ _ _ _ _ hg hi hrule hadm
+    have h := hadm g i (hD.inT g hg) hi hrule
+    rw [hD.admits g hg] at h
+    exact absurd h Bool.false_ne_true
+
+/-- **The closure of deconstruction before construction.** -/
 def orderClosure (T : GTheory Sig) (inT : Sig.FunSym → Bool)
     (heads : List (TransparentHead registry)) :
-    DeductionOrder.OrderClosure registry (deduction T inT) heads where
-  block _ _ _ := []
-  singles := false
-  spec _ _ _ _ _ hg hi hrule hadm := absurd (hadm _ _ hg hi hrule) Bool.false_ne_true
+    DeductionOrder.OrderClosure registry (deduction T inT) heads :=
+  (localOrderClosure T inT heads).toOrderClosure
 
 end Closures
 
