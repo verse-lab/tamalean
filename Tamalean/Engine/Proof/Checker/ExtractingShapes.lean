@@ -36,15 +36,46 @@ normalized keys. -/
     (keys : List Sig.GTerm) : Bool :=
   decide (g = d) && i == 0 && extractingFires T d (t :: keys.map T.normTerm)
 
-/-- **No instance of the pattern is admitted as the `KD` premise of `d`'s deconstruction**: it is
-sorted as a fresh name or a public constant, or it is an application of a constructor off the
-theory or of a symbol whose applications the rule never fires on (`stuck`). -/
-@[noinline] def extractingUnadmitted (inT stuck : Sig.FunSym → Bool) (d g : Sig.FunSym) (i : Nat)
-    (sorted : Sig.GTermPattern → Bool) (p : Sig.GTermPattern) : Bool :=
-  decide (g = d) && i == 0 &&
-    (sorted p || match p with
-      | .func h _ => (!Sig.isDestructor h && !inT h) || stuck h
-      | _ => false)
+mutual
+
+/-- **The rule at `d` never fires on an instance of the pattern**: one sorted as a fresh name or a
+public constant, an application of a constructor off the theory or of a symbol whose applications
+the rule never fires on (`stuck`), or an application of `d` whose first argument is such a pattern
+or extracts to one (`extractingNeverFiresFirst`): there `d` either stays or extracts it. -/
+def extractingNeverFires (inT stuck : Sig.FunSym → Bool) (ext : Sig.FunSym → Option Nat)
+    (d : Sig.FunSym) (sorted : Sig.GTermPattern → Bool) : Sig.GTermPattern → Bool
+  | .func h ps => sorted (.func h ps) || (!Sig.isDestructor h && !inT h) || stuck h ||
+      (decide (h = d) && extractingNeverFiresFirst inT stuck ext d sorted ps)
+  | p => sorted p
+termination_by structural p => p
+
+/-- The first of `d`'s arguments is a pattern the rule never fires on, or an application from
+whose `k`-th argument, such a pattern, the rule extracts (`ext`). -/
+def extractingNeverFiresFirst (inT stuck : Sig.FunSym → Bool) (ext : Sig.FunSym → Option Nat)
+    (d : Sig.FunSym) (sorted : Sig.GTermPattern → Bool) : List Sig.GTermPattern → Bool
+  | .func C qs :: _ => extractingNeverFires inT stuck ext d sorted (.func C qs) ||
+      match ext C with
+      | some k => extractingNeverFiresAt inT stuck ext d sorted qs k
+      | none => false
+  | p :: _ => extractingNeverFires inT stuck ext d sorted p
+  | [] => false
+termination_by structural ps => ps
+
+/-- The `k`-th pattern is one the rule never fires on. -/
+def extractingNeverFiresAt (inT stuck : Sig.FunSym → Bool) (ext : Sig.FunSym → Option Nat)
+    (d : Sig.FunSym) (sorted : Sig.GTermPattern → Bool) : List Sig.GTermPattern → Nat → Bool
+  | p :: _, 0 => extractingNeverFires inT stuck ext d sorted p
+  | _ :: ps, k + 1 => extractingNeverFiresAt inT stuck ext d sorted ps k
+  | [], _ => false
+termination_by structural ps => ps
+
+end
+
+/-- **No instance of the pattern is admitted as the `KD` premise of `d`'s deconstruction**: the
+rule never fires on it (`extractingNeverFires`). -/
+@[noinline] def extractingUnadmitted (inT stuck : Sig.FunSym → Bool) (ext : Sig.FunSym → Option Nat)
+    (d g : Sig.FunSym) (i : Nat) (sorted : Sig.GTermPattern → Bool) (p : Sig.GTermPattern) : Bool :=
+  decide (g = d) && i == 0 && extractingNeverFires inT stuck ext d sorted p
 
 /-- **No deconstruction is admitted** at this symbol and position. -/
 @[noinline] def extractingNever (d g : Sig.FunSym) (i : Nat) : Bool :=

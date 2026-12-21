@@ -28,7 +28,9 @@ the rule fires (`Fires`), what the tests say at `d` (`AtD`) and the routes, so a
 slices that cancel uses them too (`ExtractingOver.lean`).
 
 The search reads which patterns `d`'s deconstruction never fires on (`patterns`): a fresh or public
-name, an application of a constructor off the theory, or of a symbol of the laws' `stuck`.  A model
+name, an application of a constructor off the theory, or of a symbol of the laws' `stuck`, and an
+application of `d` to such a pattern, or to an application from whose argument, such a pattern, the
+rule extracts (the laws' `ext`).  A model
 gets the criteria from `Requirements`.
 -/
 
@@ -85,12 +87,21 @@ def Route.Ok (x : Sig.GTerm) : Route Sig → Prop
 
 end Routes
 
+/-- **The rule extracts the `k`-th argument** of what an application at `g` makes, where
+`ext g = some k` and the rule fires on it. -/
+def ExtractsAt (T : GTheory Sig) (d : Sig.FunSym) (ext : Sig.FunSym → Option Nat) : Prop :=
+  ∀ g k, ext g = some k → ∀ gargs keys : List Sig.GTerm, (∀ a ∈ gargs, T.normTerm a = a) →
+    (∀ k ∈ keys, T.normTerm k = k) →
+    extractingFires T d (T.normTerm (.func g gargs) :: keys) = true →
+    gargs[k]? = some (extract T d (T.normTerm (.func g gargs)) keys)
+
 /-- **The laws of a theory with a rule at `d` that extracts**, with the theory symbols `inT`:
 the other symbols cancel at most to an argument (`offLayer`); the rule fires only on a term on
 the layer (`fires_onLayer`), not on an application of `d` where it does not fire
-(`fires_not_d`), nor on an application of a symbol of `stuck` (`stuck_spec`); and where it fires
+(`fires_not_d`), nor on an application of a symbol of `stuck` (`stuck_spec`); where it fires
 on what a normal application at another symbol made, `route` says how that is made from the
-application's arguments (`route_ok`). -/
+application's arguments (`route_ok`); and at a symbol of `ext` it extracts an argument
+(`extracts`), none by default. -/
 structure Laws (T : GTheory Sig) (inT : Sig.FunSym → Bool) (d : Sig.FunSym) where
   route : Sig.FunSym → List Sig.GTerm → List Sig.GTerm → Route Sig
   stuck : Sig.FunSym → Bool
@@ -111,6 +122,8 @@ structure Laws (T : GTheory Sig) (inT : Sig.FunSym → Bool) (d : Sig.FunSym) wh
     (∀ k ∈ keys, T.normTerm k = k) → keys.length + 1 = Sig.funArity d →
     extractingFires T d (T.normTerm (.func g gargs) :: keys) = true →
     (route g gargs keys).Ok T inT d gargs keys (extract T d (T.normTerm (.func g gargs)) keys)
+  ext : Sig.FunSym → Option Nat := fun _ => none
+  extracts : ExtractsAt T d ext := by intro _ _ h; cases h
 
 /-! ## The tests -/
 
@@ -165,16 +178,162 @@ theorem AtD.of_agrees {T : GTheory Sig} {inT : Sig.FunSym → Bool} {d : Sig.Fun
   admits i t keys := by rw [hD.admits d hdT]; rfl
   single h := by have := (hD.single d hdT).mp h; cases this
 
+/-- The `k`-th pattern is one the rule never fires on. -/
+theorem neverFiresAt_some {inT stuck : Sig.FunSym → Bool} {ext : Sig.FunSym → Option Nat}
+    {d : Sig.FunSym} {sorted : Sig.GTermPattern → Bool} :
+    ∀ {ps : List Sig.GTermPattern} {k : Nat},
+      extractingNeverFiresAt inT stuck ext d sorted ps k = true →
+      ∃ q, ps[k]? = some q ∧ extractingNeverFires inT stuck ext d sorted q = true
+  | p :: _, 0, h => ⟨p, rfl, by simpa [extractingNeverFiresAt] using h⟩
+  | _ :: _, _ + 1, h => by
+      simp only [extractingNeverFiresAt] at h
+      simpa using neverFiresAt_some h
+  | [], _, h => by simp [extractingNeverFiresAt] at h
+
+/-- `neverFires_sound`, on patterns of size below `n`. -/
+theorem neverFires_sound_lt {T : GTheory Sig} {inT inJ : Sig.FunSym → Bool} {d : Sig.FunSym}
+    (F : Fires T inT d) (hJ : ∀ g, inT g = true → inJ g = true) (hroots : T.OffLayerRoots inJ)
+    {stuck : Sig.FunSym → Bool}
+    (hstuck : ∀ g, stuck g = true → ∀ args keys, (∀ k ∈ keys, T.normTerm k = k) →
+      extractingFires T d (T.normTerm (.func g args) :: keys) = false)
+    {ext : Sig.FunSym → Option Nat} (hext : ExtractsAt T d ext)
+    {sorted : Sig.GTermPattern → Bool} {tv : Sig.TermValuation}
+    (hsorted : ∀ q, sorted q = true →
+      (T.normTerm (q.eval tv)).IsFresh ∨ (T.normTerm (q.eval tv)).IsConst)
+    (n : Nat) : ∀ p : Sig.GTermPattern, sizeOf p < n →
+      extractingNeverFires inJ stuck ext d sorted p = true →
+      ∀ keys : List Sig.GTerm, (∀ k ∈ keys, T.normTerm k = k) →
+      extractingFires T d (T.normTerm (p.eval tv) :: keys) = false := by
+  induction n with
+  | zero => intro p hsz; omega
+  | succ n ih =>
+    intro p hsz hp keys hkn
+    have hcn := T.normTerm_idempotent (p.eval tv)
+    -- off the layer, the rule does not fire
+    have hoff : onLayer inT (T.normTerm (p.eval tv)) = false →
+        extractingFires T d (T.normTerm (p.eval tv) :: keys) = false := fun ho => by
+      cases hf : extractingFires T d _
+      · rfl
+      · rw [F.onLayer _ _ hcn hkn hf] at ho
+        cases ho
+    have hsort : sorted p = true → extractingFires T d (T.normTerm (p.eval tv) :: keys) = false :=
+      fun hs => hoff (by
+        rcases hsorted p hs with hf | hf <;>
+          · revert hf
+            cases T.normTerm (p.eval tv) <;> simp [GTerm.IsFresh, GTerm.IsConst, onLayer])
+    cases p with
+    | func h ps =>
+        simp only [extractingNeverFires, Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_eq_eq_not,
+          Bool.not_true, decide_eq_true_eq] at hp
+        rcases hp with ((hs | ⟨hd, hn⟩) | hs) | ⟨hhd, hfirst⟩
+        · exact hsort hs
+        · refine hoff (onLayer_of_le hJ ?_)
+          rw [GTermPattern.eval_func]
+          exact (hroots h hd hn _).1
+        · rw [GTermPattern.eval_func]
+          exact hstuck h hs _ _ hkn
+        · rw [hhd]
+          obtain _ | ⟨p₁, rest⟩ := ps
+          · simp [extractingNeverFiresFirst] at hfirst
+          have hvs : T.normTerm ((GTerm.func d (p₁ :: rest)).eval tv) =
+              T.normTerm (.func d (T.normTerm (p₁.eval tv) ::
+                rest.map fun q => T.normTerm (q.eval tv))) := by
+            rw [GTermPattern.eval_func]
+            exact T.normFunc_congr d _ _ (by simp [Function.comp_def, T.normTerm_idempotent])
+          have hks : ∀ k ∈ rest.map (fun q => T.normTerm (q.eval tv)), T.normTerm k = k := by
+            intro k hk
+            obtain ⟨q, -, rfl⟩ := List.mem_map.mp hk
+            exact T.normTerm_idempotent _
+          -- `d` either stays as it is, or is what the rule extracts
+          have hstep : (extractingFires T d (T.normTerm (p₁.eval tv) ::
+                rest.map fun q => T.normTerm (q.eval tv)) = true →
+              extractingFires T d (extract T d (T.normTerm (p₁.eval tv))
+                (rest.map fun q => T.normTerm (q.eval tv)) :: keys) = false) →
+              extractingFires T d (T.normTerm ((GTerm.func d (p₁ :: rest)).eval tv) :: keys) =
+                false := fun hx => by
+            rw [hvs]
+            cases hf : extractingFires T d (T.normTerm (p₁.eval tv) ::
+                rest.map fun q => T.normTerm (q.eval tv)) with
+            | false =>
+                have hn : T.normTerm (.func d (T.normTerm (p₁.eval tv) ::
+                    rest.map fun q => T.normTerm (q.eval tv))) =
+                    .func d (T.normTerm (p₁.eval tv) ::
+                      rest.map fun q => T.normTerm (q.eval tv)) := by
+                  simpa [extractingFires] using hf
+                rw [hn]
+                exact F.not_d _ keys (fun a ha => by
+                  rcases List.mem_cons.mp ha with rfl | ha
+                  · exact T.normTerm_idempotent _
+                  · exact hks a ha) hkn hf
+            | true => exact hx hf
+          have hone : extractingNeverFires inJ stuck ext d sorted p₁ = true →
+              extractingFires T d (T.normTerm ((GTerm.func d (p₁ :: rest)).eval tv) :: keys) =
+                false := fun h₁ => hstep fun hf => by
+            have hlt : sizeOf p₁ < n := by
+              simp only [GTerm.func.sizeOf_spec, List.cons.sizeOf_spec] at hsz
+              omega
+            rw [ih p₁ hlt h₁ _ hks] at hf
+            cases hf
+          cases p₁ with
+          | func C qs =>
+              simp only [extractingNeverFiresFirst, Bool.or_eq_true] at hfirst
+              rcases hfirst with h₁ | hC
+              · exact hone h₁
+              · cases hk : ext C with
+                | none => rw [hk] at hC; cases hC
+                | some k =>
+                    rw [hk] at hC
+                    obtain ⟨q, hq, hnq⟩ := neverFiresAt_some hC
+                    refine hstep fun hf => ?_
+                    have hc : T.normTerm ((GTerm.func C qs).eval tv) =
+                        T.normTerm (.func C (qs.map fun q => T.normTerm (q.eval tv))) := by
+                      rw [GTermPattern.eval_func]
+                      exact T.normFunc_congr C _ _
+                        (by simp [Function.comp_def, T.normTerm_idempotent])
+                    rw [hc] at hf ⊢
+                    have hx := hext C k hk _ _ (fun a ha => by
+                      obtain ⟨q', -, rfl⟩ := List.mem_map.mp ha
+                      exact T.normTerm_idempotent _) hks hf
+                    rw [List.getElem?_map, hq] at hx
+                    rw [← Option.some.inj hx]
+                    have hlt : sizeOf q < n := by
+                      have := List.sizeOf_lt_of_mem (List.mem_of_getElem? hq)
+                      simp only [GTerm.func.sizeOf_spec, List.cons.sizeOf_spec] at hsz
+                      omega
+                    exact ih q hlt hnq keys hkn
+          | _ =>
+              simp only [extractingNeverFiresFirst] at hfirst
+              exact hone hfirst
+    | _ => exact hsort (by simpa [extractingNeverFires] using hp)
+
+/-- **The rule never fires where `extractingNeverFires` says so**: on a name, off the layer, at a
+symbol of `stuck`, and at an application of `d` that stays (`Fires.not_d`) or is what the rule
+extracts from its first argument. -/
+theorem neverFires_sound {T : GTheory Sig} {inT inJ : Sig.FunSym → Bool} {d : Sig.FunSym}
+    (F : Fires T inT d) (hJ : ∀ g, inT g = true → inJ g = true) (hroots : T.OffLayerRoots inJ)
+    {stuck : Sig.FunSym → Bool}
+    (hstuck : ∀ g, stuck g = true → ∀ args keys, (∀ k ∈ keys, T.normTerm k = k) →
+      extractingFires T d (T.normTerm (.func g args) :: keys) = false)
+    {ext : Sig.FunSym → Option Nat} (hext : ExtractsAt T d ext)
+    {sorted : Sig.GTermPattern → Bool} {tv : Sig.TermValuation}
+    (hsorted : ∀ q, sorted q = true →
+      (T.normTerm (q.eval tv)).IsFresh ∨ (T.normTerm (q.eval tv)).IsConst)
+    (p : Sig.GTermPattern) (hp : extractingNeverFires inJ stuck ext d sorted p = true)
+    (keys : List Sig.GTerm) (hkn : ∀ k ∈ keys, T.normTerm k = k) :
+    extractingFires T d (T.normTerm (p.eval tv) :: keys) = false :=
+  neverFires_sound_lt F hJ hroots hstuck hext hsorted _ p (Nat.lt_succ_self _) hp keys hkn
+
 /-- **The tests on the patterns of a context**: no deconstruction at a theory symbol has an
 admitted instance, but `d`'s at its first argument, and that one has none on a pattern the rule
-never fires on (`extractingUnadmitted`): a pattern at a constructor outside the model's theory
-symbols `inJ`, among them the theory's, whose roots the carrier keeps off their layer. -/
+never fires on (`extractingUnadmitted`, `neverFires_sound`): among them a pattern at a constructor
+outside the model's theory symbols `inJ`, among them the theory's, whose roots the carrier keeps off
+their layer. -/
 def patterns (registry : GRuleRegistry Sig) [RegistryCarrier registry] (inT : Sig.FunSym → Bool)
     (d : Sig.FunSym) (L : Laws registry.theory inT d) {inJ : Sig.FunSym → Bool}
     (hJ : ∀ g, inT g = true → inJ g = true) (hroots : registry.theory.OffLayerRoots inJ) :
     NormalDeduction.PatternTests registry (deduction registry.theory inT d) where
   never := extractingNever d
-  unadmitted := extractingUnadmitted inJ L.stuck d
+  unadmitted := extractingUnadmitted inJ L.stuck L.ext d
   cancels := constFalse₃
   cancelsTo := constFalse₃
   never_sound {g i} h _ _ := by
@@ -186,38 +345,12 @@ def patterns (registry : GRuleRegistry Sig) [RegistryCarrier registry] (inT : Si
     · exact .inl (.inl h)
     · exact .inl (.inr h)
   unadmitted_sound {g i sorted p tv} hsorted h keys := by
-    simp only [extractingUnadmitted, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq,
-      Bool.or_eq_true] at h
+    simp only [extractingUnadmitted, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at h
     obtain ⟨⟨rfl, rfl⟩, h⟩ := h
-    have hkn : ∀ k ∈ keys.map registry.theory.normTerm, registry.theory.normTerm k = k := by
-      intro k hk
+    simp only [deduction, extractingAdmits, decide_true, beq_self_eq_true, Bool.true_and]
+    exact neverFires_sound L.fires hJ hroots L.stuck_spec L.extracts hsorted p h _ fun k hk => by
       obtain ⟨k', -, rfl⟩ := List.mem_map.mp hk
       exact registry.theory.normTerm_idempotent k'
-    have hcn := registry.theory.normTerm_idempotent (p.eval tv)
-    -- off the layer, the rule does not fire
-    have hoff : onLayer inT (registry.theory.normTerm (p.eval tv)) = false →
-        extractingFires registry.theory g (registry.theory.normTerm (p.eval tv) ::
-          keys.map registry.theory.normTerm) = false := fun ho => by
-      cases hf : extractingFires registry.theory g _
-      · rfl
-      · rw [L.fires_onLayer _ _ hcn hkn hf] at ho
-        cases ho
-    simp only [deduction, extractingAdmits, decide_true, beq_self_eq_true, Bool.true_and]
-    rcases h with hs | h
-    · apply hoff
-      rcases hsorted p hs with hf | hf <;>
-        · revert hf
-          cases registry.theory.normTerm (p.eval tv) <;> simp [GTerm.IsFresh, GTerm.IsConst, onLayer]
-    · cases p with
-      | func h ps =>
-          simp only [Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at h
-          rcases h with ⟨hd, hn⟩ | hs
-          · refine hoff (onLayer_of_le hJ ?_)
-            rw [GTermPattern.eval_func]
-            exact (hroots h hd hn _).1
-          · rw [GTermPattern.eval_func]
-            exact L.stuck_spec h hs _ _ hkn
-      | _ => cases h
   cancels_sound _ h := absurd h Bool.false_ne_true
   cancelsTo_sound _ h := absurd h Bool.false_ne_true
 

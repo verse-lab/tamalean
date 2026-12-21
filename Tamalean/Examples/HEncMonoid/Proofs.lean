@@ -8,7 +8,7 @@ meta import Tamalean.Examples.HEncMonoid.Model
 # The lemmas of `henc_tally.spthy`, modulo the theory
 
 The model has the built-in redundancy criteria (`hdec`'s rule extracts the plaintext), and
-`certify` proves `tally_executable` and `tally_integrity`.  Under the criteria `hdec`'s
+`certify` proves `tally_executable`, `tally_integrity` and `vote_secrecy`.  Under the criteria `hdec`'s
 deconstruction is admitted only where its rule fires, so the search drops the chains that decrypt
 a public key or a name.
 
@@ -16,6 +16,11 @@ a public key or a name.
 normal form of `hdec(hadd(henc(~v1, pk(~k)), henc(~v2, pk(~k))), ~k)` is `padd(~v1, ~v2)`.  It
 says what the tally computes from two ballots cast under its key; a tally of a ballot the attacker
 posts is outside its premise.
+
+`vote_secrecy`: the attacker learns a vote only by decrypting its ballot with the tallier's
+key, which only `Corrupt` outputs.  Decrypting what a decryption made is no admitted
+deconstruction where that decryption stays as it is or extracts a name, so the search does not
+decrypt a ballot again and again.
 
 `vote_counted` is proved by step tactics.  The search binds the tally's first ballot to the cast
 one and reaches the equation `hdec(hadd(c2, henc(~v, pk(~s))), ~s) = pzero`, for which it has no
@@ -48,6 +53,14 @@ theorem tally_executable : Lemmas.tally_executable := by
         ==> t = padd(v1, v2)
 -/
 theorem tally_integrity : Lemmas.tally_integrity := by
+  certify
+
+/-- **`lemma vote_secrecy`**:
+
+    All pkT v c #i. Cast(pkT, v, c) @ #i
+      ==> (not (Ex #j. K(v) @ #j)) | (Ex #r. Corrupt(pkT) @ #r)
+-/
+theorem vote_secrecy : Lemmas.vote_secrecy := by
   certify
 
 /-- The model's normal form of an application of a symbol of the theory to normal arguments:
@@ -103,6 +116,10 @@ theorem vote_counted : Lemmas.vote_counted := by
 /-- info: 'Tamalean.Examples.HEncMonoid.tally_integrity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms tally_integrity
+
+/-- info: 'Tamalean.Examples.HEncMonoid.vote_secrecy' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms vote_secrecy
 
 /-- info: 'Tamalean.Examples.HEncMonoid.vote_counted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

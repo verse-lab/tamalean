@@ -50,4 +50,9 @@ lemma vote_counted:
   "All pkT c1 c2 t v #i #j. Tally(pkT, c1, c2, t) @ #i & Cast(pkT, v, c1) @ #j
      ==> not (t = pzero)"
 
+/* A vote stays secret unless the tallier it was cast for is corrupted. */
+lemma vote_secrecy:
+  "All pkT v c #i. Cast(pkT, v, c) @ #i
+     ==> (not (Ex #j. K(v) @ #j)) | (Ex #r. Corrupt(pkT) @ #r)"
+
 end

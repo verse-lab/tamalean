@@ -654,7 +654,22 @@ def TableCarrier.extractingLaws (hx : extractingB P d = true) :
             rw [hn] at hcσ
             exact absurd (GTerm.func.inj hcσ).1 (Ne.symm hs.1)
       route_ok := fun g hg hgd gargs _ hargs _ keys hkeys _ hfire =>
-        route_ok h hT X hr hg hgd hargs hkeys hfire }
+        route_ok h hT X hr hg hgd hargs hkeys hfire
+      ext := fun g => if g = C then some (ps.idxOf (.metaVar x)) else none
+      extracts := fun g k hk gargs keys hargs hkn hf => by
+        by_cases hgC : g = C
+        · subst hgC
+          simp only [↓reduceIte, Option.some.injEq] at hk
+          subst hk
+          have hn : T.normTerm (.func g gargs) = .func g gargs := by
+            rw [hT.normTerm_layer (isOpaque_of_lookup X.kept) hargs, top_kept X.kept]
+          rw [hn] at hf ⊢
+          obtain ⟨σ, hcσ, -, he⟩ := fires_spec hT X (hn ▸ T.normTerm_idempotent _) hkn hf
+          rw [he, ← (GTerm.func.inj hcσ).2, List.getElem?_map,
+            List.getElem?_eq_getElem (List.idxOf_lt_length_of_mem X.mem),
+            List.getElem_idxOf (List.idxOf_lt_length_of_mem X.mem)]
+          rfl
+        · simp [hgC] at hk }
 
 omit [Destructors Sig.toGTermSignature] in
 /-- **The rule at `d` keeps every closed property**: what it extracts is a subterm of its first

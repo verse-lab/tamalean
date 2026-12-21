@@ -40,8 +40,9 @@ def atTests (T : GTheory Sig) (d : Sig.FunSym) : TheoryDeduction Sig where
   single := []
 
 /-- **The laws of a rule at `d` that extracts, over the tests `B` below it**: the rule fires on
-terms of the layer below and `d`'s (`fires`), not on an application of a symbol of `stuck`; and
-where it fires on what a normal application below made, `route` says how that is made. -/
+terms of the layer below and `d`'s (`fires`), not on an application of a symbol of `stuck`; where
+it fires on what a normal application below made, `route` says how that is made; and at a symbol
+of `ext` it extracts an argument (`extracts`), none by default. -/
 structure OverLaws (T : GTheory Sig) (B : TheoryDeduction Sig) (d : Sig.FunSym) where
   route : Sig.FunSym → List Sig.GTerm → List Sig.GTerm → Route Sig
   stuck : Sig.FunSym → Bool
@@ -56,6 +57,8 @@ structure OverLaws (T : GTheory Sig) (B : TheoryDeduction Sig) (d : Sig.FunSym) 
     extractingFires T d (T.normTerm (.func g gargs) :: keys) = true →
     (route g gargs keys).Ok T (B.union (atTests T d)).inT d gargs keys
       (extract T d (T.normTerm (.func g gargs)) keys)
+  ext : Sig.FunSym → Option Nat := fun _ => none
+  extracts : ExtractsAt T d ext := by intro _ _ h; cases h
 
 namespace OverLaws
 
@@ -265,16 +268,16 @@ def overOrderClosure (o : LocalOrderClosure registry S.tests heads) :
 end Over
 
 /-- **The tests on the patterns of a context at `d`**: no deconstruction at `d` has an admitted
-instance but at its first argument, and that one has none on a pattern the rule never fires on: at
-a constructor outside the symbols `inJ`, among them the slices', whose roots the carrier keeps off
-their layer (as `Extracting.patterns`). -/
+instance but at its first argument, and that one has none on a pattern the rule never fires on
+(`neverFires_sound`), among them one at a constructor outside the symbols `inJ`, among them the
+slices', whose roots the carrier keeps off their layer (as `Extracting.patterns`). -/
 def atPatterns {registry : GRuleRegistry Sig} [RegistryCarrier registry] {B : TheoryDeduction Sig}
     {d : Sig.FunSym} (L : OverLaws registry.theory B d) {inJ : Sig.FunSym → Bool}
     (hJ : ∀ g, (B.union (atTests registry.theory d)).inT g = true → inJ g = true)
     (hroots : registry.theory.OffLayerRoots inJ) :
     NormalDeduction.PatternTests registry (atTests registry.theory d) where
   never := extractingNever d
-  unadmitted := extractingUnadmitted inJ L.stuck d
+  unadmitted := extractingUnadmitted inJ L.stuck L.ext d
   cancels := constFalse₃
   cancelsTo := constFalse₃
   never_sound {g i} h _ _ := by
@@ -286,39 +289,12 @@ def atPatterns {registry : GRuleRegistry Sig} [RegistryCarrier registry] {B : Th
     · exact .inl (.inl h)
     · exact .inl (.inr h)
   unadmitted_sound {g i sorted p tv} hsorted h keys := by
-    simp only [extractingUnadmitted, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq,
-      Bool.or_eq_true] at h
+    simp only [extractingUnadmitted, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at h
     obtain ⟨⟨rfl, rfl⟩, h⟩ := h
-    have hkn : ∀ k ∈ keys.map registry.theory.normTerm, registry.theory.normTerm k = k := by
-      intro k hk
+    simp only [atTests, extractingAdmits, decide_true, beq_self_eq_true, Bool.true_and]
+    exact neverFires_sound L.fires hJ hroots L.stuck_spec L.extracts hsorted p h _ fun k hk => by
       obtain ⟨k', -, rfl⟩ := List.mem_map.mp hk
       exact registry.theory.normTerm_idempotent k'
-    have hcn := registry.theory.normTerm_idempotent (p.eval tv)
-    have hoff : onLayer (B.union (atTests registry.theory g)).inT
-          (registry.theory.normTerm (p.eval tv)) = false →
-        extractingFires registry.theory g (registry.theory.normTerm (p.eval tv) ::
-          keys.map registry.theory.normTerm) = false := fun ho => by
-      cases hf : extractingFires registry.theory g _
-      · rfl
-      · rw [L.fires.onLayer _ _ hcn hkn hf] at ho
-        cases ho
-    simp only [atTests, extractingAdmits, decide_true, beq_self_eq_true, Bool.true_and]
-    rcases h with hs | h
-    · apply hoff
-      rcases hsorted p hs with hf | hf <;>
-        · revert hf
-          cases registry.theory.normTerm (p.eval tv) <;>
-            simp [GTerm.IsFresh, GTerm.IsConst, onLayer]
-    · cases p with
-      | func h ps =>
-          simp only [Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at h
-          rcases h with ⟨hd, hn⟩ | hs
-          · refine hoff (onLayer_of_le hJ ?_)
-            rw [GTermPattern.eval_func]
-            exact (hroots h hd hn _).1
-          · rw [GTermPattern.eval_func]
-            exact L.stuck_spec h hs _ _ hkn
-      | _ => cases h
   cancels_sound _ h := absurd h Bool.false_ne_true
   cancelsTo_sound _ h := absurd h Bool.false_ne_true
 
