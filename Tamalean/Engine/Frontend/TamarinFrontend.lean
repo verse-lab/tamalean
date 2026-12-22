@@ -728,30 +728,64 @@ def moduleSymbols : List (String × Nat) :=
   [("add", 2), ("neg", 1), ("DH_zero", 0), ("mult", 2), ("one", 0), ("exp", 2), ("DH_neutral", 0),
     ("gmult", 2)]
 
-/-- An infix node's symbol, its surface operator, and the builtins that enable it.  `^` and `*`
-are exponentiation and the product of exponents under both Diffie–Hellman builtins.  `+` is
-multiset union only: the module's addition has no infix operator, and is written `add(a, b)`. -/
-def infixInfo (k : SyntaxNodeKind) : String × String × List String :=
-  if k == ``expT then ("exp", "^", ["diffie-hellman", "diffie-hellman-additive"])
-  else if k == ``multT then ("mult", "*", ["diffie-hellman", "diffie-hellman-additive"])
-  else if k == ``xorT then ("xor", "⊕", ["xor"])
-  else if k == ``gmultT then ("gmult", "·", ["diffie-hellman-additive"])
-  else ("mun", "+", ["multiset"])
+/-- **An equational builtin**: its name in `builtins:`, its symbols with their arities in its
+`Symbols`' order, those written as bare identifiers, its union symbols, and its operators: each
+one's syntax node, the symbol it writes and its text, and the symbols written with their
+operator only (Tamarin rejects `exp(a, b)`, `mult(a, b)`). -/
+structure EquationalBuiltin where
+  name : String
+  symbols : List (String × Nat)
+  constants : List String
+  unions : List String := []
+  operators : List (SyntaxNodeKind × String × String) := []
+  infixOnly : List String := []
 
-/-- Under an equational builtin, its binary symbols that Tamarin writes infix are written infix
-only (Tamarin rejects `exp(a, b)`, `mult(a, b)`): the operator to suggest instead, if `f` is one.
-The module's own symbols have no Tamarin spelling to follow: `add` is written as an application
-only (`add(a, b)`, since `+` is multiset union), and `neg` and `gmult` may also be written as
-applications (`neg(a)`, `gmult(a, b)`), which is how a `.spthy` file writes them. -/
-def infixOnly (theory : Option String) (f : String) : Option String :=
-  match theory, f with
-  | some "diffie-hellman", "exp" => some "^"
-  | some "diffie-hellman", "mult" => some "*"
-  | some "xor", "xor" => some "⊕"
-  | some "multiset", "mun" => some "+"
-  | some b, "exp" => if b == "diffie-hellman-additive" then some "^" else none
-  | some b, "mult" => if b == "diffie-hellman-additive" then some "*" else none
-  | _, _ => none
+/-- **The equational builtins.**  `^` and `*` are exponentiation and the product of exponents under
+both Diffie–Hellman builtins.  `+` is multiset union only: the module's addition has no infix
+operator, and is written `add(a, b)`; its `neg` and `gmult` may also be written as applications
+(`neg(a)`, `gmult(a, b)`), which is how a `.spthy` file writes them. -/
+def equationalBuiltins : List EquationalBuiltin := [
+  { name := "diffie-hellman"
+    symbols := [("exp", 2), ("mult", 2), ("inv", 1), ("one", 0), ("DH_neutral", 0)]
+    constants := ["one", "DH_neutral"]
+    operators := [(``expT, "exp", "^"), (``multT, "mult", "*")]
+    infixOnly := ["exp", "mult"] },
+  { name := "xor", symbols := [("xor", 2), ("zero", 0)], constants := ["zero"]
+    operators := [(``xorT, "xor", "⊕")], infixOnly := ["xor"] },
+  { name := "multiset", symbols := [("mun", 2)], constants := [], unions := ["mun"]
+    operators := [(``munT, "mun", "+"), (``munT', "mun", "+")], infixOnly := ["mun"] },
+  { name := "diffie-hellman-additive", symbols := moduleSymbols
+    constants := ["DH_zero", "one", "DH_neutral"]
+    operators := [(``expT, "exp", "^"), (``multT, "mult", "*"), (``gmultT, "gmult", "·"),
+      (``negT, "neg", "-")]
+    infixOnly := ["exp", "mult"] }]
+
+/-- The equational builtin of this name. -/
+def equationalBuiltinOf? (name : String) : Option EquationalBuiltin :=
+  equationalBuiltins.find? (·.name == name)
+
+/-- **An operator means one symbol**: builtins that share an operator's node write the same symbol
+with it, since a model may combine builtins. -/
+def operatorsOk (bs : List EquationalBuiltin) : Bool :=
+  let ns := bs.flatMap (·.operators)
+  ns.all fun (k, f, op) => ns.all fun (k', f', op') => k != k' || (f == f' && op == op')
+
+#guard operatorsOk equationalBuiltins
+
+/-- An operator node's symbol, its text, and the builtins that enable it. -/
+def infixInfo (k : SyntaxNodeKind) : String × String × List String :=
+  let bs := equationalBuiltins.filter (·.operators.any (·.1 == k))
+  match bs.head?.bind (·.operators.find? (·.1 == k)) with
+  | some (_, f, op) => (f, op, bs.map (·.name))
+  | none => ("", "", [])
+
+/-- Under an equational builtin, a symbol that is written with its operator only: the operator to
+suggest instead, if `f` is one. -/
+def infixOnly (theory : Option String) (f : String) : Option String := do
+  let b ← equationalBuiltinOf? (← theory)
+  guard (b.infixOnly.contains f)
+  let (_, _, op) ← b.operators.find? (·.2.1 == f)
+  return op
 
 /-- Collect every node of a given kind in a syntax tree (used to find `let` binds). -/
 partial def collectKind (k : SyntaxNodeKind) (stx : Syntax) : Array Syntax :=
@@ -808,7 +842,7 @@ def rejectBuiltinInEquation (stx : Syntax) : GenM Unit := do
       if info.symbolFields.any (·.toString (escape := false) == f) then
         throwErrorAt n[0] "tamarin_theory: `{f}` in an equation: it is a symbol of the theory \
           `{info.theory}`, and the model's equations are layered on it, over symbols outside it"
-  for k in [``expT, ``multT, ``xorT, ``munT, ``munT', ``gmultT] do
+  for k in ((equationalBuiltins.flatMap (·.operators)).map (·.1)).eraseDups.erase ``negT do
     if let some n := (collectKind k stx)[0]? then
       let (sym, op, _) := infixInfo k
       throwErrorAt n[1] "tamarin_theory: `{op}` in an equation: `{sym}` is a builtin's symbol, \
@@ -879,25 +913,23 @@ partial def genTerm (letMap : LetMap) (vars : Std.HashMap String Nat)
         if i + 1 == elems.size then genTerm letMap vars elems[i]!
         else return s!".func .pair [{← genTerm letMap vars elems[i]!}, {← nest (i + 1)}]"
       nest 0
-  | ``expT | ``multT | ``xorT | ``munT | ``munT' | ``gmultT =>
+  | ``expT | ``multT | ``xorT | ``munT | ``munT' | ``gmultT | ``negT =>
       let (sym, op, need) := infixInfo stx.getKind
       unless need.contains ((← get).theory.getD "") do
         if sym == "mun" && (← get).theory == some "diffie-hellman-additive" then
           throwErrorAt stx[1] "tamarin_theory: infix `{op}` is multiset union and needs \
             `builtins: multiset`; under `builtins: diffie-hellman-additive` the addition of \
             exponents is written `add(a, b)`"
-        throwErrorAt stx[1] "tamarin_theory: infix `{op}` needs `builtins: {" or ".intercalate need}`"
+        let fix := if stx.getKind == ``negT then "prefix" else "infix"
+        throwErrorAt (if stx.getKind == ``negT then stx[0] else stx[1])
+          "tamarin_theory: {fix} `{op}` needs `builtins: {" or ".intercalate need}`"
+      if stx.getKind == ``negT then return s!".func .{sym} [{← genTerm letMap vars stx[1]}]"
       return s!".func .{sym} [{← genTerm letMap vars stx[0]}, {← genTerm letMap vars stx[2]}]"
-  | ``negT =>
-      unless (← get).theory == some "diffie-hellman-additive" do
-        throwErrorAt stx[0] "tamarin_theory: prefix `-` needs `builtins: diffie-hellman-additive`"
-      return s!".func .neg [{← genTerm letMap vars stx[1]}]"
   | ``numT =>
-      let theory := (← get).theory
-      unless stx[0].isNatLit? == some 1 &&
-          (theory == some "diffie-hellman" || theory == some "diffie-hellman-additive") do
-        throwErrorAt stx "tamarin_theory: the only numeral is `1`, the unit `one` of \
-          `builtins: diffie-hellman` and `builtins: diffie-hellman-additive`"
+      let ones := (equationalBuiltins.filter (·.constants.contains "one")).map (·.name)
+      unless stx[0].isNatLit? == some 1 && ones.contains ((← get).theory.getD "") do
+        throwErrorAt stx s!"tamarin_theory: the only numeral is `1`, the unit `one` of \
+          {" and ".intercalate (ones.map (s!"`builtins: {·}`"))}"
       return ".func .one []"
   | ``parenT => genTerm letMap vars stx[1]
   | ``letT =>   -- `let x = t in body`: bind `x → t` and generate the body
@@ -1224,22 +1256,15 @@ def builtinNameOf (b : Syntax) : String :=
 
 /-- The equational builtins: the symbols each declares (name, arity — in `Fun` order)
 and which of them are 0-ary constants written as bare identifiers. -/
-def equationalBuiltin : String → Option (List (String × Nat) × List String)
-  | "diffie-hellman" =>
-      some ([("exp", 2), ("mult", 2), ("inv", 1), ("one", 0), ("DH_neutral", 0)],
-            ["one", "DH_neutral"])
-  | "xor" => some ([("xor", 2), ("zero", 0)], ["zero"])
-  | "multiset" => some ([("mun", 2)], [])
-  | "diffie-hellman-additive" => some (moduleSymbols, ["DH_zero", "one", "DH_neutral"])
-  | _ => none
+def equationalBuiltin (name : String) : Option (List (String × Nat) × List String) :=
+  (equationalBuiltinOf? name).map fun b => (b.symbols, b.constants)
 
 /-- The *union* symbols of an equational builtin: associative and commutative, with no further
 equation.  The attacker takes such a symbol's applications apart by Tamarin's `d_union`
 (`AttackerRules.kdUnionRule`), which the builtins with cancellation (`diffie-hellman`, `xor`)
 do not have. -/
-def unionBuiltin : String → List String
-  | "multiset" => ["mun"]
-  | _ => []
+def unionBuiltin (name : String) : List String :=
+  ((equationalBuiltinOf? name).map (·.unions)).getD []
 
 /-- The model's union symbols, as the generated code names them: `unionSymbols` under a builtin
 that has one (`multiset`), the empty list otherwise. -/
@@ -3201,9 +3226,7 @@ def emitModel (theory : Option String) (equations : Array String) (ruleNames : S
     (restricted : Bool) (builtin : String := "⟨theorySymbols⟩") : CommandElabM Unit := do
   let builtins := match theory with
     | some b =>
-        if ["diffie-hellman", "xor", "multiset", "diffie-hellman-additive", suppliedTheory].contains
-            b then
-          s!"[{builtin}]"
+        if (equationalBuiltinOf? b).isSome || b == suppliedTheory then s!"[{builtin}]"
         else "[]"
     | none => "[]"
   emitCmd ("def model : Tamalean.Spec.DYModel protocolSig where\n" ++
