@@ -172,6 +172,13 @@ and `DH-neutral` are never rewritten). -/
   !decide (f = S.add) && !decide (f = S.neg) && !decide (f = S.mult) && !decide (f = S.exp) &&
     !decide (f = S.gmult)
 
+/-- The tower head: `exp` (`RTheory.towerHead`). -/
+@[noinline] def towerGate (S : Symbols TSig) (f : TSig.FunSym) : Bool := decide (f = S.exp)
+
+/-- The sinks of the tower head: `DH-neutral`, which `exp(a, DH_zero)` normalizes to
+(`RTheory.towerSinks`). -/
+@[noinline] def towerSinkGate (S : Symbols TSig) (_ : TSig.FunSym) : List TSig.FunSym := [S.neutral]
+
 /-- The additive group of exponents: `add`, `neg` and `zero`, whose atoms are the monomials
 (`RTheory.groups`). -/
 def addGroup (S : Symbols TSig) : SymbolGroup TSig := ⟨S.add, some S.neg, S.zero⟩

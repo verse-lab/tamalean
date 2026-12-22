@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Engine.Theory.DHModuleNormalize
+public import Tamalean.Engine.Theory.ClashGated
 public import Tamalean.Metatheory.Theories.DHRing.NormalForm
 public import Tamalean.Metatheory.Theories.ACU
 import Tamalean.Metatheory.Theories.ExpRing.RingLaws
@@ -260,6 +261,50 @@ theorem expTop_atom {b e : GTerm TSig} (hb : ACU.IsAtom S.gmult S.neutral b)
   simp only [expTop, ite_eq_right he, ACU.xflat_atom hb, List.map_cons, List.map_nil, insertAll,
     sortedInsert]
   rfl
+
+/-- The scalar action on `DH-neutral`, whatever the exponent, is `DH-neutral`. -/
+theorem expTop_neutral (e : GTerm TSig) : expTop S (.func S.neutral []) e = .func S.neutral [] := by
+  by_cases he : e = .func S.zero []
+  · subst he; simp [expTop]
+  · simp [expTop, he, ACU.xflat_unit, insertAll, Xor.encode, Xor.zeroT]
+
+/-- **`exp` is a tower head with the sink `DH-neutral`**: over an atom `a`, `a^e` is `a`, `a^e` or
+`DH-neutral`; `(a^w)^e` likewise; and `DH-neutral^e` is `DH-neutral`. -/
+theorem top_towerTopS : GTermPattern.TowerTopS (top S) S.exp [S.neutral] := by
+  intro a ha w e
+  have hna : ¬ Spine.IsApp S.exp a := by rintro ⟨b, c, rfl⟩; exact absurd ha (by simp)
+  have hatom : ACU.IsAtom S.gmult S.neutral a := by
+    refine ⟨fun h => ?_, fun h => ?_⟩
+    · obtain ⟨b, c, rfl⟩ := h; exact absurd ha (by simp)
+    · rw [h] at ha; exact absurd ha (by simp)
+  -- the sink is `DH-neutral`
+  have hsink : ∀ x : GTerm TSig, GTermPattern.InTowerS [S.neutral] S.exp a x ↔
+      GTermPattern.InTower S.exp a x ∨ x = .func S.neutral [] := by
+    intro x; simp [GTermPattern.InTowerS]
+  refine ⟨?_, ?_, fun s hs => ?_⟩
+  · rw [top_exp]
+    by_cases he0 : e = .func S.zero []
+    · subst he0; exact (hsink _).2 (.inr (by simp [expTop]))
+    · rw [expTop_atom hatom he0, DHRing.expTop_of_ne _ he0]
+      by_cases he1 : e = .func S.one []
+      · subst he1; rw [DHMonoid.expTop_one]; exact .inl (.inl rfl)
+      · rw [DHMonoid.expTop_other he1 hatom.2 hna]; exact .inl (.inr ⟨e, rfl⟩)
+  · rw [top_exp]
+    by_cases he0 : e = .func S.zero []
+    · subst he0; exact (hsink _).2 (.inr (by simp [expTop]))
+    · have hatom' : ACU.IsAtom S.gmult S.neutral (.func S.exp [a, w]) :=
+        ⟨fun h => by obtain ⟨b, c, h⟩ := h; exact S.gmult_ne_exp (GTerm.func.inj h).1.symm,
+          by simp [S.exp_ne_neutral]⟩
+      rw [expTop_atom hatom' he0, DHRing.expTop_of_ne _ he0]
+      by_cases he1 : e = .func S.one []
+      · subst he1; rw [DHMonoid.expTop_one]; exact .inl (.inr ⟨w, rfl⟩)
+      · rw [DHMonoid.expTop_exp he1]
+        split
+        · exact .inl (.inl rfl)
+        · exact .inl (.inr ⟨_, rfl⟩)
+  · simp only [List.mem_singleton] at hs; subst hs
+    rw [top_exp, expTop_neutral]
+    exact (hsink _).2 (.inr rfl)
 
 /-- **Exponentiation over the ring's layer on a factor** multiplies its exponent. -/
 theorem dhrExpTop_mkF {b p e : GTerm TSig} (hb : IsBase S b) (hp : IsPoly S.toRing (top S) p)

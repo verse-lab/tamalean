@@ -481,6 +481,11 @@ def rtheory (S : Symbols TSig) : RTheory TSig where
   isOpaque := opaqueGate S
   shapeSafe := shapeGate S
   gated := gatedShape S
+  towerHead := towerGate S
+  towerSinks := towerSinkGate S
+  towerHead_sound f h := by
+    obtain rfl : f = S.exp := by simpa [towerGate] using h
+    exact ⟨gate_exp, top_towerTopS (S := S)⟩
   acInTheory d hd := by
     simp only [acSpec, List.mem_cons, List.not_mem_nil, or_false] at hd
     rcases hd with rfl | rfl | rfl <;> simp [opaqueGate]

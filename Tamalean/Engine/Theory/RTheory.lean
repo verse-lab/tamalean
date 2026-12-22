@@ -26,8 +26,8 @@ What a theory has to supply beyond `NormalizerCert`:
   `freshSafe := false`;
 * `gated` — which heads keep their shape, and which are argument-wise, under `norm top`,
   so the checker's clash test is sound (`ClashGated.lean`); and optionally `towerHead`, the
-  symbols of the theory whose towers over an atom stay in the tower (`TowerTop`), which the clash
-  test reads too, and `keepsArgs`, the symbols of the theory at which normalization is
+  symbols of the theory whose towers over an atom stay in the tower or end in one of its sinks
+  (`TowerTopS`, `towerSinks`), which the clash test reads too, and `keepsArgs`, the symbols of the theory at which normalization is
   argument-wise at the declared arity (`KeepsArgs`), whose equations the checker splits;
 * `subtermNormal` — a subterm of a normal form is a normal form, which every theory proves
   from its constructor's `TopCanon` (`Normalization.isNormalized_of_subterm`), and which the
@@ -86,8 +86,12 @@ structure RTheory (TSig : GTermSignature) where
   (Diffie–Hellman's `exp`), which the clash test separates from other heads
   (`GTermPattern.towerApart`) -/
   towerHead : TSig.FunSym → Bool := constFalse
+  /-- the sinks of each tower head: symbols applied to no argument that a tower may also end in
+  (the module's `DH_neutral`, which `exp(a, DH_zero)` is); none by default -/
+  towerSinks : TSig.FunSym → List TSig.FunSym := constNil
   towerHead_sound :
-      ∀ f, towerHead f = true → isOpaque f = false ∧ GTermPattern.TowerTop top f := by
+      ∀ f, towerHead f = true →
+        isOpaque f = false ∧ GTermPattern.TowerTopS top f (towerSinks f) := by
     intro f h
     simp at h
   /-- symbols at which normalization is argument-wise at the declared arity (`KeepsArgs`), whose

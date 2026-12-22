@@ -194,6 +194,7 @@ public import Tamalean.Test.Theories.ExpRingZMod
 public import Tamalean.Test.Theories.DHModuleZMod
 public import Tamalean.Test.Theories.DHModuleSwap
 public import Tamalean.Test.Theories.DHModuleDeduction
+public import Tamalean.Test.Theories.DHModuleTowerClash
 public import Tamalean.Test.Theories.NormalizationSpec
 public import Tamalean.Test.Theories.PerSymbolUnion
 public import Tamalean.Test.Theories.HEncGroup
