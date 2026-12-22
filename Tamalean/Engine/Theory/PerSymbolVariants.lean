@@ -28,7 +28,8 @@ matches; and the two sides of a rule have no common instance (`apart`), so the r
 first rewrites.
 
 A sum with a unit gets a table that splits off one part at a time (`acTable?`), with its laws
-in `Tamalean/Metatheory/Theories/PerSymbol/SumVariants.lean`.
+in `Tamalean/Metatheory/Theories/PerSymbol/SumVariants.lean`.  A sum that never cancels gets a
+second table, for sort conditions (`sortTable?`).
 -/
 
 @[expose] public section
@@ -230,13 +231,51 @@ def acTable? (f u : TSig.FunSym) (m : Option (MergeForm TSig)) : Option (SymbolV
     let V : SymbolVariants TSig := { sym := f, arity := 2, cases := sumCases f u ++ ms }
     if V.inTheory P.isOpaque then some V else none
 
+/-! ## Sums that never cancel, for sort conditions
+
+A sum with no merge, or with a linear merge into a kept symbol `g`, never cancels: two or more
+parts add up to an application of the sum or of `g`, never to a name.  So a sum is a name only
+where one part is the unit and the other the name.  Its table for sort conditions says so, with no
+part moved out: the unit on either side, an irreducible sum, and an application of `g` where there
+is a merge. -/
+
+/-- An irreducible sum: `f(?0, ?1) = f(?2, ?3)`. -/
+def sumNormal (f : TSig.FunSym) : Variant TSig :=
+  { args := [pv 0, pv 1], eqs := [(.func f [pv 0, pv 1], .func f [pv 2, pv 3])],
+    normal := [.func f [pv 2, pv 3]], result := .func f [pv 2, pv 3], mayKeep := true }
+
+/-- The metavariables `?2, …, ?n+1`. -/
+def mergedMetas (n : Nat) : List (GTermPattern TSig) := (List.range n).map fun j => pv (j + 2)
+
+/-- An atom of the merge's `g`: `f(?0, ?1) = g(?2, …, ?n+1)`. -/
+def sumMerged (f g : TSig.FunSym) (n : Nat) : Variant TSig :=
+  { args := [pv 0, pv 1], eqs := [(.func f [pv 0, pv 1], .func g (mergedMetas n))],
+    result := .func g (mergedMetas n), mayKeep := true }
+
+/-- **The table of a sum that never cancels, for sort conditions** (`SymbolVariants.forSorts`):
+at a sum without a merge, or with a linear merge into a kept `g`, where the table mentions only the
+theory's symbols. -/
+def sortTable? (f u : TSig.FunSym) (m : Option (MergeForm TSig)) : Option (SymbolVariants TSig) :=
+  let merged : Option (List (Variant TSig)) := match m with
+    | none => some []
+    | some (.linear g n _ _ _) => if P.keepsArgs g then some [sumMerged f g n] else none
+    | some _ => none
+  merged.bind fun ms =>
+    let V : SymbolVariants TSig :=
+      { sym := f, arity := 2, cases := [unitRight u, unitLeft u, sumNormal f] ++ ms,
+        forSorts := true }
+    if V.inTheory P.isOpaque then some V else none
+
 /-- **The tables of variants of a table**: one per symbol with rules at the root that passes the
-checks (`rootTable?`), and one per sum with a unit whose merge has cases (`acTable?`). -/
+checks (`rootTable?`), and one per sum with a unit whose merge has cases (`acTable?`), followed by
+its table for sort conditions where it never cancels (`sortTable?`). -/
 def variants : List (SymbolVariants TSig) :=
-  P.entries.filterMap fun e => match e.2 with
-    | .root (.rules rs) => rootTable? P e.1 rs
-    | .ac u m => acTable? P e.1 u m
-    | _ => none
+  P.entries.flatMap fun e => match e.2 with
+    | .root (.rules rs) => (rootTable? P e.1 rs).toList
+    | .ac u m => match acTable? P e.1 u m with
+      | some V => V :: (sortTable? P e.1 u m).toList
+      | none => []
+    | _ => []
 
 end PerSymbol
 

@@ -1,0 +1,22 @@
+/* Votes cast under a tallier's key, over the homomorphic tally's theory (`Examples/HEncMonoid`):
+   `padd` never cancels, so a fresh vote is no sum of two parts unless one of them is `pzero`. */
+theory SumVotes
+begin
+
+functions: henc/2, hdec/2, pk/1, hadd/2, hunit/0, padd/2, pzero/0
+
+rule Setup:
+  [ Fr(~sk) ]
+-->
+  [ !Sk(~sk), Out(pk(~sk)) ]
+
+rule Cast:
+  [ !Sk(sk), Fr(~v) ]
+--[ Cast(pk(sk), ~v) ]->
+  [ Out(henc(~v, pk(sk))) ]
+
+/* A cast vote that is a sum has `pzero` for a part. */
+lemma vote_atomic:
+  "All k a b #i. Cast(k, padd(a, b)) @ #i ==> a = pzero | b = pzero"
+
+end

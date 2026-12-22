@@ -63,6 +63,11 @@ theorem argPut_ne_nil : ∀ {i : Nat} {v : α} {k : List α}, argPut i v k ≠ [
   | _ + 1, _, [] => by simp [argPut]
   | _ + 1, _, _ :: _ => by simp [argPut]
 
+theorem length_argPut : ∀ {i : Nat} {v : α} {k : List α}, (argPut i v k).length = k.length + 1
+  | 0, _, _ => rfl
+  | _ + 1, _, [] => rfl
+  | i + 1, v, _ :: as => by simp [argPut, length_argPut (i := i) (v := v) (k := as)]
+
 end Args
 
 /-! ## Keys and values -/

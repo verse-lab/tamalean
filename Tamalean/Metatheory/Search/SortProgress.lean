@@ -179,8 +179,8 @@ theorem sortVariants_mem_evaluationMoves {registry : GRuleRegistry Sig} [Registr
     ⟨List.mem_eraseDups.mpr (List.mem_filterMap.mpr ⟨_, hc, rfl⟩), ?_⟩, rfl⟩)
   rw [hp] at hres ⊢
   simp only [hres, hsplit, AttackerMoves.splitBounded_of_noKeep hk, Bool.true_and, Bool.and_true,
-    Bool.not_eq_true', List.elem_eq_mem, decide_eq_false_iff_not]
-  exact hun
+    Bool.not_eq_true', List.elem_eq_mem, decide_eq_false_iff_not, Bool.or_eq_true]
+  exact .inl hun
 
 /-- **The checker accepts the evaluation of a sort condition** (`checkSortVariantsReduction`) on a
 term that resolves to an application of a symbol with a table. -/
@@ -195,7 +195,7 @@ theorem checkSortVariantsReduction_isSome {registry : GRuleRegistry Sig} [Regist
   unfold checkSortVariantsReduction
   have hcon : ctx.contains (Constraint.termCondition c) = true := List.contains_iff_mem.mpr hc
   simp only [hcon, ↓reduceIte, hres]
-  obtain ⟨V, hV⟩ := Option.isSome_iff_exists.mp htab
+  obtain ⟨V, hV⟩ := Option.isSome_iff_exists.mp (sortTableOf_isSome htab)
   simp [hV]
 
 /-- A symbol with a table the search splits on has a table. -/

@@ -23,6 +23,11 @@ The rewriting law holds of the cases that neither keep the application nor may k
 (`Variant.mayKeep`): the unit is never a part of a normal sum, its last part is an atom
 (`canon_last`), and two of its atoms never merge.
 
+A sum that never cancels has a second table, for sort conditions (`PerSymbol.sortTable?`): without
+a merge, or with a linear merge into a kept symbol `g`, every merge yields an application of `g`, so
+past the unit on either side the sum is an irreducible sum or an application of `g`
+(`sortTable_coverIn`), never a name.
+
 With the tables of rules at the root (`Variants.lean`), every table of `PerSymbol.variants` has
 the laws (`variants_sound`).
 -/
@@ -37,7 +42,8 @@ open Tamalean.Engine.Normalization Tamalean.Metatheory.Normalization
 open Tamalean.Engine.Sorted Tamalean.Metatheory.Sorted
 open Tamalean.Engine.Theories.Xor (xflat encode zeroT)
 open Tamalean.Engine.PerSymbol (rootRewritable keyMetas linAtom baseAgrees mergeCases sumCases
-  acTable? pv unitRight unitLeft sumRight sumLeft inOrder swapped cancelCase linearCase rootTable?)
+  acTable? pv unitRight unitLeft sumRight sumLeft inOrder swapped cancelCase linearCase rootTable?
+  sortTable? sumNormal sumMerged mergedMetas)
 
 variable {TSig : GTermSignature}
 
@@ -113,7 +119,51 @@ theorem keyMetas_eval (x y d : GTerm TSig) (k : List (GTerm TSig)) :
   intro j h₁ h₂
   simp [keyMetas, caseVals, List.getElem?_eq_getElem h₂]
 
+/-- The metavariables of an atom of the merge's symbol at the values of its arguments. -/
+theorem mergedMetas_eval (x y d : GTerm TSig) (xs : List (GTerm TSig)) :
+    (mergedMetas (TSig := TSig) xs.length).map (GTerm.eval · (caseVals (x :: y :: xs) d)) = xs := by
+  apply List.ext_getElem (by simp [mergedMetas])
+  intro j h₁ h₂
+  simp [mergedMetas, caseVals, List.getElem?_eq_getElem h₂]
+
+/-- A comb over an application of its symbol is one. -/
+theorem rebuild_binApp {op : TSig.FunSym} : ∀ (zs : List (GTerm TSig)) (x y : GTerm TSig),
+    ∃ c d, Spine.rebuild op (.func op [x, y]) zs = .func op [c, d]
+  | [], x, y => ⟨x, y, rfl⟩
+  | z :: zs, x, y => rebuild_binApp zs (.func op [x, y]) z
+
 variable {P : PerSymbol TSig}
+
+/-- A kept symbol's entry. -/
+theorem lookup_of_keepsArgs {g : TSig.FunSym} (hg : P.keepsArgs g = true) :
+    P.lookup g = some .kept := by
+  obtain ⟨⟨g', k⟩, hm, he⟩ := List.any_eq_true.mp hg
+  simp only [Bool.and_eq_true, beq_iff_eq] at he
+  obtain ⟨rfl, hk⟩ := he
+  cases k <;> simp at hk
+  exact lookup_of_mem hm
+
+/-- **A linear merge into a kept symbol never cancels**: it yields an application of the symbol,
+at its number of arguments. -/
+theorem linear_kept_combine {u g h' : TSig.FunSym} {n i : Nat} {one : Option TSig.FunSym}
+    (hg : P.keepsArgs g = true) {x y : GTerm TSig}
+    (hm : Mergeable (acMerge P u (some (.linear g n i h' one))) x y) :
+    ∃ r, (acMerge P u (some (.linear g n i h' one))).combine x y = some r ∧
+      ∃ xs, r = .func g xs ∧ xs.length = n := by
+  obtain ⟨k, hkx, hky⟩ := hm
+  simp only [acMerge, Option.map_some, Option.getD_some, MergeForm.toMerge,
+    Merge.linear] at hkx hky ⊢
+  obtain ⟨⟨kx, vx⟩, hsx, rfl⟩ := Option.map_eq_some_iff.mp hkx
+  obtain ⟨⟨ky, vy⟩, hsy, -⟩ := Option.map_eq_some_iff.mp hky
+  have hlen : kx.length + 1 = n := by
+    rcases linSplit_cases hsx with ⟨-, h⟩ | ⟨rfl, rfl, -⟩
+    · exact h
+    · rfl
+  have hb : ∀ args, P.baseTop g args = .func g args := fun args => by
+    rw [baseTop_of_lookup (lookup_of_keepsArgs hg)]; rfl
+  simp only [hsx, hsy, linBuild, hb]
+  rw [ite_eq_right fun he => argPut_ne_nil (GTerm.func.inj he).2]
+  exact ⟨_, rfl, _, rfl, by rw [length_argPut, hlen]⟩
 
 /-- `top` and `baseTop` agree where `baseAgrees` says so. -/
 theorem top_eq_baseTop {g : TSig.FunSym} (hg : baseAgrees P g = true) (args : List (GTerm TSig)) :
@@ -404,6 +454,28 @@ theorem acTable_coverIn (inTh : TSig.FunSym → Bool) {V : SymbolVariants TSig}
       | some (.fn _), hms, _, _, _ => simp [mergeCases] at hms
 
 include h ht hl in
+/-- **The cases of the unit rewrite the application**: the unit is no part of a normal sum. -/
+theorem unit_rewrites (σ : TermValuation TSig) :
+    norm P.top (.func f ((unitRight u).args.map fun p => norm P.top (p.eval σ))) ≠
+        .func f ((unitRight u).args.map fun p => norm P.top (p.eval σ)) ∧
+      norm P.top (.func f ((unitLeft u).args.map fun p => norm P.top (p.eval σ))) ≠
+        .func f ((unitLeft u).args.map fun p => norm P.top (p.eval σ)) := by
+  have hop := top_ac hl (P := P)
+  have hM := ac_mergeLaws h hl
+  have cn : ∀ t, Canon P.top (norm P.top t) := canon_norm ht
+  constructor
+  · simp only [unitRight, List.map_cons, List.map_nil, GTermPattern.eval_func, List.map_nil,
+      norm_unit h hl]
+    rw [norm_sum hl (cn _) (canon_unit (ac_unit h hl)), sum_unit hop hM (cn _)]
+    exact ne_binApp_left
+  · simp only [unitLeft, List.map_cons, List.map_nil, GTermPattern.eval_func, List.map_nil,
+      norm_unit h hl]
+    rw [norm_sum hl (canon_unit (ac_unit h hl)) (cn _),
+      sum_comm hM (by simp [ACU.xflat_unit]) (canonAtom_xflat hop hM (cn _)),
+      sum_unit hop hM (cn _)]
+    exact ne_binApp_right
+
+include h ht hl in
 /-- **The rewriting law** of the table of a sum: the unit is no part of a normal sum, a sum is
 not its last part (`canon_last`), and two atoms that merge are not two of its parts
 (`canon_not_mergeable`). -/
@@ -421,18 +493,8 @@ theorem acTable_rewrites {V : SymbolVariants TSig} (hV : acTable? P f u m = some
   intro c hc hk hmk σ hroot
   simp only [List.mem_append, sumCases, List.mem_cons, List.mem_nil_iff, or_false] at hc
   rcases hc with (rfl | rfl | rfl | rfl | rfl | rfl) | hc
-  · -- the unit on the right
-    simp only [unitRight, List.map_cons, List.map_nil, GTermPattern.eval_func, List.map_nil,
-      norm_unit h hl]
-    rw [norm_sum hl (cn _) (canon_unit (ac_unit h hl)), sum_unit hop hM (cn _)]
-    exact ne_binApp_left
-  · -- the unit on the left
-    simp only [unitLeft, List.map_cons, List.map_nil, GTermPattern.eval_func, List.map_nil,
-      norm_unit h hl]
-    rw [norm_sum hl (canon_unit (ac_unit h hl)) (cn _),
-      sum_comm hM (by simp [ACU.xflat_unit]) (canonAtom_xflat hop hM (cn _)),
-      sum_unit hop hM (cn _)]
-    exact ne_binApp_right
+  · exact (unit_rewrites h ht hl σ).1
+  · exact (unit_rewrites h ht hl σ).2
   · -- a sum on the right
     have hr := hroot (.func f [pv 1, pv 2]) (by simp [sumRight]) (by simp [sumRight])
     simp only [Variant.RootNormal] at hr
@@ -501,17 +563,206 @@ theorem acTable_rewrites {V : SymbolVariants TSig} (hV : acTable? P f u m = some
     | some (.rule _), hms => simp [mergeCases] at hms
     | some (.fn _), hms => simp [mergeCases] at hms
 
+/-! ## The table of a sum that never cancels, for sort conditions -/
+
+/-- What a table of a sum for sort conditions is. -/
+theorem sortTable?_spec {V : SymbolVariants TSig} (hV : sortTable? P f u m = some V) :
+    ∃ ms, (m = none ∧ ms = [] ∨ ∃ g n i h' one, m = some (.linear g n i h' one) ∧
+        P.keepsArgs g = true ∧ ms = [sumMerged f g n]) ∧
+      V = { sym := f, arity := 2, cases := [unitRight u, unitLeft u, sumNormal f] ++ ms,
+            forSorts := true } ∧ V.inTheory P.isOpaque = true := by
+  unfold sortTable? at hV
+  rcases m with _ | (⟨g, n, i, h', one⟩ | _ | R | M)
+  · simp only [Option.bind_some] at hV
+    split at hV
+    · next hin => cases hV; exact ⟨[], .inl ⟨rfl, rfl⟩, rfl, hin⟩
+    · cases hV
+  · cases hg : P.keepsArgs g with
+    | false => simp [hg] at hV
+    | true =>
+        simp only [hg, ite_true, Option.bind_some] at hV
+        split at hV
+        · next hin => cases hV; exact ⟨_, .inr ⟨g, n, i, h', one, rfl, hg, rfl⟩, rfl, hin⟩
+        · cases hV
+  all_goals simp at hV
+
+include h ht hl in
+/-- **The covering law** of the table of a sum that never cancels, for sort conditions, in every
+closed set of normal forms of the theory: past the unit on either side, every merge yields an
+application of the merge's symbol and the parts have two atoms or more, so the sum is an
+irreducible sum or such an application. -/
+theorem sortTable_coverIn {V : SymbolVariants TSig} (hV : sortTable? P f u m = some V) :
+    V.CoverIn (norm P.top) (fun f => !P.isOpaque f) := by
+  obtain ⟨ms, hms, rfl, -⟩ := sortTable?_spec hV
+  intro Q hQ args hlen hargs
+  have hop := top_ac hl (P := P)
+  have hM := ac_mergeLaws h hl
+  have hcanon : ∀ t, Q t → Canon P.top t := fun t ht' =>
+    (isNormalized_iff_canon ht t).mp (hQ.normal t ht')
+  match args, hlen with
+  | [a, b], _ =>
+  have qa : Q a := hargs a (by simp)
+  have qb : Q b := hargs b (by simp)
+  have ca := hcanon a qa
+  have cb := hcanon b qb
+  have hsum : norm P.top (.func f [a, b]) = (acMerge P u m).sum f u a b := norm_sum hl ca cb
+  have pick : ∀ c ∈ [unitRight u, unitLeft u, sumNormal f] ++ ms, ∀ l : List (GTerm TSig),
+      (∀ v ∈ l, Q v) → c.Matches (norm P.top) f [a, b] (caseVals l a) →
+      ∃ c ∈ [unitRight u, unitLeft u, sumNormal f] ++ ms, ∃ σ, (∀ x ∈ c.metas, Q (σ x)) ∧
+        c.Matches (norm P.top) f [a, b] σ :=
+    fun c hc l hl' hmt => ⟨c, hc, caseVals l a, fun x _ => caseVals_mem hl' qa x, hmt⟩
+  show ∃ c ∈ [unitRight u, unitLeft u, sumNormal f] ++ ms, ∃ σ, (∀ x ∈ c.metas, Q (σ x)) ∧
+    c.Matches (norm P.top) f [a, b] σ
+  by_cases hbu : b = .func u []
+  · -- the unit on the right
+    subst hbu
+    refine pick (unitRight u) (by simp) [a] (by simpa using qa)
+      ⟨?_, by simp [unitRight], by simp [unitRight], ?_⟩
+    · simp [unitRight, caseVals, canon_norm_eq ca, norm_unit h hl]
+    · rw [hsum, sum_unit hop hM ca]
+      simp [unitRight, caseVals, canon_norm_eq ca]
+  by_cases hau : a = .func u []
+  · -- the unit on the left
+    subst hau
+    refine pick (unitLeft u) (by simp) [b] (by simpa using qb)
+      ⟨?_, by simp [unitLeft], by simp [unitLeft], ?_⟩
+    · simp [unitLeft, caseVals, canon_norm_eq cb, norm_unit h hl]
+    · rw [hsum, sum_comm hM (by simp [ACU.xflat_unit]) (canonAtom_xflat hop hM cb),
+        sum_unit hop hM cb]
+      simp [unitLeft, caseVals, canon_norm_eq cb]
+  -- the sum is in the set, and each part has an atom
+  have qs : Q (norm P.top (.func f [a, b])) :=
+    hQ.app f [a, b] (by simp [isOpaque_of_lookup hl]) (by simp [qa, qb])
+  have hns := hQ.normal _ qs
+  have hxa : xflat f u a ≠ [] := fun he => hau (by rw [← encode_xflat hop hM a ca, he]; rfl)
+  have hxb : xflat f u b ≠ [] := fun he => hbu (by rw [← encode_xflat hop hM b cb, he]; rfl)
+  have htwo : 2 ≤ (xflat f u a ++ xflat f u b).length := by
+    rw [List.length_append]
+    have := List.length_pos_of_ne_nil hxa
+    have := List.length_pos_of_ne_nil hxb
+    omega
+  -- an application of the merge's symbol, which is what every merge yields
+  let Mk : GTerm TSig → Prop := fun v =>
+    ∃ g n, sumMerged f g n ∈ ms ∧ ∃ xs, v = .func g xs ∧ xs.length = n
+  have hmk : ∀ x y, True → True → Mergeable (acMerge P u m) x y →
+      ∃ r, (acMerge P u m).combine x y = some r ∧ Mk r := by
+    intro x y _ _ hxy
+    rcases hms with ⟨rfl, -⟩ | ⟨g, n, i, h', one, rfl, hg, rfl⟩
+    · exact absurd hxy (not_mergeable_noKeys x y)
+    · obtain ⟨r, hr, xs, rfl, hxs⟩ := linear_kept_combine hg hxy
+      exact ⟨_, hr, g, n, by simp, xs, rfl, hxs⟩
+  have hcount := fun hoff => length_foldr_ins_of_marked (M := acMerge P u m)
+    (P := fun _ => True) (Mk := Mk) hmk (fun _ _ _ _ _ _ _ => trivial) (R := []) (by simp)
+    (L := xflat f u a ++ xflat f u b) (by simp) hoff
+  generalize hL : (xflat f u a ++ xflat f u b).foldr (acMerge P u m).ins [] = L at hcount
+  have hperm := perm_insertAll_nil L
+  have hs : norm P.top (.func f [a, b]) = encode f u (insertAll L []) := by
+    rw [hsum, ← hL]; rfl
+  generalize insertAll L [] = I at hperm hs
+  match I, hperm, hs with
+  | [], hperm, _ =>
+      -- no atom: the parts' atoms all merged away, which no merge does
+      exfalso
+      have hnil : L = [] := List.nil_perm.mp hperm
+      have := hcount (by simp [hnil])
+      simp only [hnil, List.length_nil, Nat.zero_add] at this
+      omega
+  | [x], hperm, hs =>
+      have hone : L = [x] := List.perm_singleton.mp hperm.symm
+      have hsx : norm P.top (.func f [a, b]) = x := hs
+      by_cases hx : Mk x
+      · -- an application of the merge's symbol
+        obtain ⟨g, n, hgm, xs, rfl, hxs⟩ := hx
+        have qx : Q (.func g xs) := hsx ▸ qs
+        have hnx : norm P.top (.func g xs) = .func g xs := by rw [← hsx]; exact hns
+        have hev : (GTermPattern.func g (mergedMetas n)).eval (caseVals (a :: b :: xs) a) =
+            .func g xs := by
+          rw [GTermPattern.eval_func, ← hxs, mergedMetas_eval]
+        refine pick (sumMerged f g n) (List.mem_append_right _ hgm) (a :: b :: xs)
+          (fun w hw => ?_) ⟨?_, ?_, by simp [sumMerged], ?_⟩
+        · simp only [List.mem_cons] at hw
+          rcases hw with rfl | rfl | hw
+          · exact qa
+          · exact qb
+          · exact hQ.sub _ w qx (subterm_arg hw)
+        · simp [sumMerged, caseVals, canon_norm_eq ca, canon_norm_eq cb]
+        · intro e he
+          simp only [sumMerged, List.mem_singleton] at he
+          subst he
+          rw [hev]
+          simpa [caseVals] using hsx.trans hnx.symm
+        · show norm P.top (.func f [a, b]) = norm P.top
+            ((GTermPattern.func g (mergedMetas n)).eval (caseVals (a :: b :: xs) a))
+          rw [hev, hsx, hnx]
+      · -- an atom of a part, which no part is alone
+        exfalso
+        have := hcount (by rw [hone]; simpa using hx)
+        simp only [hone, List.length_singleton, List.length_nil, Nat.zero_add] at this
+        omega
+  | x :: y :: ys, _, hs =>
+      -- an irreducible sum
+      obtain ⟨c, d, hcd⟩ := rebuild_binApp (op := f) ys x y
+      have hsum' : norm P.top (.func f [a, b]) = .func f [c, d] := hs.trans hcd
+      have qcd : Q (.func f [c, d]) := hsum' ▸ qs
+      have hn : norm P.top (.func f [c, d]) = .func f [c, d] := by rw [← hsum']; exact hns
+      refine pick (sumNormal f) (by simp) [a, b, c, d]
+        (by simp [qa, qb, hQ.sub _ c qcd (subterm_arg (by simp)),
+          hQ.sub _ d qcd (subterm_arg (by simp))]) ⟨?_, ?_, ?_, ?_⟩
+      · simp [sumNormal, caseVals, canon_norm_eq ca, canon_norm_eq cb]
+      · intro e he
+        simp only [sumNormal, List.mem_singleton] at he
+        subst he
+        simp [caseVals, hsum', hn]
+      · intro p hp
+        simp only [sumNormal, List.mem_singleton] at hp
+        subst hp
+        simpa [caseVals] using hn
+      · simp [sumNormal, caseVals, hsum', hn]
+
+include h ht hl in
+/-- **The rewriting law** of the table of a sum for sort conditions: its cases but those of the
+unit may keep the application. -/
+theorem sortTable_rewrites {V : SymbolVariants TSig} (hV : sortTable? P f u m = some V) :
+    V.Rewrites (norm P.top) := by
+  obtain ⟨ms, hms, rfl, -⟩ := sortTable?_spec hV
+  intro c hc _ hmk σ _
+  simp only [List.mem_append, List.mem_cons, List.mem_nil_iff, or_false] at hc
+  rcases hc with (rfl | rfl | rfl) | hc
+  · exact (unit_rewrites h ht hl σ).1
+  · exact (unit_rewrites h ht hl σ).2
+  · simp [sumNormal] at hmk
+  · rcases hms with ⟨-, rfl⟩ | ⟨g, n, -, -, -, -, -, rfl⟩
+    · cases hc
+    · simp only [List.mem_singleton] at hc
+      subst hc
+      simp [sumMerged] at hmk
+
 /-! ## Every table of a table -/
 
 /-- What a table of `PerSymbol.variants` is: the table of a symbol's rules at the root, or of a
-sum. -/
+sum, or a sum's for sort conditions. -/
 theorem mem_variants {V : SymbolVariants TSig} (hV : V ∈ PerSymbol.variants P) :
     (∃ f rs, P.lookup f = some (.root (.rules rs)) ∧ rootTable? P f rs = some V) ∨
-      ∃ f u m, P.lookup f = some (.ac u m) ∧ acTable? P f u m = some V := by
-  obtain ⟨⟨f, k⟩, hm, hk⟩ := List.mem_filterMap.mp hV
-  match k, hk with
-  | .root (.rules rs), hk => exact .inl ⟨f, rs, lookup_of_mem hm, hk⟩
-  | .ac u m, hk => exact .inr ⟨f, u, m, lookup_of_mem hm, hk⟩
+      (∃ f u m, P.lookup f = some (.ac u m) ∧ acTable? P f u m = some V) ∨
+      ∃ f u m, P.lookup f = some (.ac u m) ∧ sortTable? P f u m = some V := by
+  obtain ⟨⟨f, k⟩, hm, hk⟩ := List.mem_flatMap.mp hV
+  have hl := lookup_of_mem hm
+  cases k with
+  | root r =>
+      cases r with
+      | rules rs => exact .inl ⟨f, rs, hl, Option.mem_toList.mp hk⟩
+      | fn _ => simp at hk
+      | action _ _ _ => simp at hk
+  | ac u m =>
+      dsimp only at hk
+      cases ha : acTable? P f u m with
+      | none => simp [ha] at hk
+      | some W =>
+          rw [ha, List.mem_cons] at hk
+          rcases hk with rfl | hk
+          · exact .inr (.inl ⟨f, u, m, hl, ha⟩)
+          · exact .inr (.inr ⟨f, u, m, hl, Option.mem_toList.mp hk⟩)
+  | _ => simp at hk
 
 include h ht in
 /-- **The laws a rewrite theory records its tables with** (`RTheory.variants`), for the tables of
@@ -519,7 +770,7 @@ include h ht in
 theorem variants_sound {V : SymbolVariants TSig} (hV : V ∈ PerSymbol.variants P) :
     V.Cover (norm P.top) ∧ V.CoverIn (norm P.top) (fun f => !P.isOpaque f) ∧
       V.inTheory P.isOpaque = true ∧ V.Rewrites (norm P.top) := by
-  rcases mem_variants hV with ⟨f, rs, hl, hV⟩ | ⟨f, u, m, hl, hV⟩
+  rcases mem_variants hV with ⟨f, rs, hl, hV⟩ | ⟨f, u, m, hl, hV⟩ | ⟨f, u, m, hl, hV⟩
   · obtain ⟨-, -, -, hin⟩ := rootTable?_spec hV
     exact ⟨(rootTable_coverIn h ht hl (fun f => !P.isOpaque f) hV).cover
         (SymbolVariants.normalClosed_of_topCanon ht _), rootTable_coverIn h ht hl _ hV, hin,
@@ -528,5 +779,8 @@ theorem variants_sound {V : SymbolVariants TSig} (hV : V ∈ PerSymbol.variants 
     exact ⟨(acTable_coverIn h ht hl (fun f => !P.isOpaque f) hV).cover
         (SymbolVariants.normalClosed_of_topCanon ht _), acTable_coverIn h ht hl _ hV, hin,
       acTable_rewrites h ht hl hV⟩
+  · obtain ⟨-, -, -, hin⟩ := sortTable?_spec hV
+    exact ⟨(sortTable_coverIn h ht hl hV).cover (SymbolVariants.normalClosed_of_topCanon ht _),
+      sortTable_coverIn h ht hl hV, hin, sortTable_rewrites h ht hl hV⟩
 
 end Tamalean.Metatheory.Theories.PerSymbol

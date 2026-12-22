@@ -1820,13 +1820,12 @@ one** (`Constraint.normalShapedB`), where the table's normal-form patterns are a
 arguments have normal-form instances under normal values (`TablesNormalApplied`): the split
 instantiates the variant's metavariables with such patterns (`evalNormal_variantSubst`). -/
 theorem variantCondition_normalShapedB {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    (hN : TablesNormalApplied registry) {f : Sig.FunSym} {n : Nat}
-    {V : SymbolVariants Sig.toGTermSignature} (hV : variantsOf registry.theory f n = some V)
+    (hN : TablesNormalApplied registry)
+    {V : SymbolVariants Sig.toGTermSignature} (hVmem : V ∈ registry.theory.variants)
     {c : Variant Sig.toGTermSignature} (hc : c ∈ V.cases) {p : Sig.GTermPattern}
     (hp : p ∈ c.normal) (k : Nat) (cargs args : List Sig.GTermPattern) :
     (Constraint.irreducible (p.subst (variantSubst registry.theory k cargs args))).normalShapedB
       registry.theory = true := by
-  have hVmem := List.mem_of_find?_eq_some hV
   have hne : registry.theory.variants.isEmpty = false :=
     List.isEmpty_eq_false_iff.mpr (List.ne_nil_of_mem hVmem)
   simp only [Constraint.normalShapedB, hne, Bool.not_false, Bool.true_or, Bool.true_and]
@@ -2088,7 +2087,7 @@ theorem sortVariants_eq_none (hv : registry.theory.variants = [])
   split
   · dsimp only
     split
-    · rw [variantsOf_eq_none hv]
+    · rw [show sortTableOf registry.theory _ _ = none by simp [sortTableOf, variantsOf, hv]]
     · rfl
   · rfl
 

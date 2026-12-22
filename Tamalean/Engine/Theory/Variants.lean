@@ -135,6 +135,11 @@ structure SymbolVariants (TSig : GTermSignature) where
   definition, sort condition or `KU` of an application of the symbol.  The tables of ground
   rules' heads are such (`GroundRules.ruleVariants`).  The checker reads every table alike. -/
   equationsOnly : Bool := false
+  /-- The table is for sort conditions: `Reduction.sortVariants` takes it before the symbol's first
+  table (`Checker.sortTableOf`), while every other reader that picks one table of a symbol takes
+  the first (`Checker.variantsOf`), so a carrier lists it after that one.  A sum that never cancels
+  has one (`PerSymbol.sortTable?`). -/
+  forSorts : Bool := false
 
 /-- A set `P` of normal forms of `nrm` that is closed under subterms and under the normalized
 application of a symbol of the theory (`inTheory`). -/

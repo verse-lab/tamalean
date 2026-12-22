@@ -14,9 +14,11 @@ The soundness of `Reduction.defVariants` and of `Reduction.sortVariants`, in the
 extends the valuation (`defVariants_extends`, `sortVariants_extends`); that a realized context has
 a realized case follows (`checkDefVariantsReduction_sound`, `checkSortVariantsReduction_sound`).
 
-Each is the soundness of `Reduction.variants` on an equation (`variants_extends`): the reductions
-take the same variants and the same new metavariables, and a case of either has what the case of
-`variants` for that variant adds, and the context without the constraint it replaces.
+Each is the soundness of `Reduction.variants` on an equation (`variants_extends`, for any table
+of the symbol: `tableCases_extends`): the reductions take the same variants and the same new
+metavariables, and a case of either has what the case of `variants` for that variant adds, and the
+context without the constraint it replaces.  `sortVariants` reads the symbol's table for sort
+conditions where it has one (`sortTableOf`).
 
 * For `defVariants x t` the equation is the definition.  The case's equation of the variant's
   result with `?x` is the one `variants` adds, or, where the result is the application itself
@@ -91,7 +93,8 @@ theorem defVariants_extends (registry : GRuleRegistry Sig) [RegistryCarrier regi
       m.val < k := fun m hm =>
     hk ▸ Nat.lt_of_lt_of_le (metaCeil_gt hm) (Nat.le_max_right _ _)
   obtain ⟨c, hc, hpr, σ, hholds, hresult⟩ :=
-    variant_extends (π := π) (dt := dt) (iv := iv) registry hdefs hl htx hV hat hmk
+    variant_extends (π := π) (dt := dt) (iv := iv) registry hdefs hl htx (variantsOf_mem hV) hat
+      hmk
   refine ⟨_, List.mem_map.mpr ⟨c, List.mem_filter.mpr ⟨hc, by rw [hpr]; rfl⟩, rfl⟩,
     .append_agree (tv' := extendVal tv σ k)
       (hnext.of_subset fun _ h => (List.mem_filter.mp h).1) hrest
@@ -200,8 +203,9 @@ theorem sortOn_evalT (T : GTheory Sig) {tv : Sig.TermValuation}
   cases c <;> simp only [sortOn, GTermCondition.evalT, condPattern] at h ⊢ <;> rw [h]
 
 /-- **`sortVariants`, extending the valuation**: with the equation of the term of `c` with
-itself in front, which holds and defines nothing, `variants` has a case in the extending form
-(`variants_extends`), for a variant that is not pruned; the valuation that realizes it realizes
+itself in front, which holds and defines nothing, the cases of the symbol's table for sort
+conditions have one in the extending form (`tableCases_extends`, as for `variants`), for a variant
+that is not pruned; the valuation that realizes it realizes
 the case of `sortVariants` for that variant.  The variant's result has the normal form of the
 term: by the equation `variants` adds, or, where the result is the application itself, by the
 context's definitions.  So it has the sort the context gives the term. -/
@@ -247,26 +251,12 @@ theorem sortVariants_extends (registry : GRuleRegistry Sig) [RegistryCarrier reg
     rcases List.mem_cons.mp hd with rfl | hd
     · exact (eqTerm_holds_iff registry dt tv iv _ _).mpr rfl
     · exact henv d hd
-  have hpair : (ctxEqPairs registry.theory
-      (Constraint.eqTerm (condPattern c) (condPattern c) :: ctx)).any
-      (fun e => decide (e = (condPattern c, condPattern c))
-        || decide (e = (condPattern c, condPattern c))) = true :=
-    List.any_eq_true.mpr ⟨_, mem_ctxEqPairs_of_mem registry.theory List.mem_cons_self, by simp⟩
-  have hold : checkVariantsReduction registry next
-      (Constraint.eqTerm (condPattern c) (condPattern c) :: ctx) (condPattern c) (condPattern c) =
-      some ((V.cases.filter fun v => !variantPruned registry.theory
-          (closeUnderDefs (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
-            (atomMetas ctx)) args v).map
-        fun v => variantBranch registry.theory
-          (max next.term (metaCeil (args.flatMap (·.metas) ++ (condPattern c).metas)))
-          args (.func f args) (condPattern c) v next
-          (Constraint.eqTerm (condPattern c) (condPattern c) :: ctx)) := by
-    unfold checkVariantsReduction
-    rw [ite_eq_left (by rw [hpair, Bool.or_true])]
-    simp only [ctxDefs_cons_refl, hl, hV]
-    rfl
+  have hdefs := ctxDefs_sound registry henv
   obtain ⟨d', hd', -, -, -, tv', iv', htv, hiv, hholds⟩ :=
-    variants_extends registry hnext' hold henv'
+    tableCases_extends registry hnext' henv' hdefs hl rfl (sortTableOf_mem hV)
+      (closeUnderDefs_sound registry.theory tv hdefs ((ctxDefs registry.theory ctx).length + 1)
+        (IsAtomNorm registry.theory) (fun a b h ha => by simpa [IsAtomNorm, h] using ha)
+        (atomMetas_sound registry henv))
   obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hd'
   have hnew := Supply.case_holds_new hholds
   have hctx : ∀ y ∈ ctx, y.holds registry dt tv' iv' π := fun y hy =>

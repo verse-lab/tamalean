@@ -3811,7 +3811,10 @@ resolves, where
   (`ctxDefs`), and asks for the normal form of `?x`: it sorts `?x` (the expansion's sort
   conditions, `atomMetas`), or an irreducible pattern mentions it, or a metavariable of either
   kind is renamed to it (`renamedTo`): `defVariants x t`;
-* or the context records a sort condition `c` on `t`: `sortVariants c`.
+* or the context records a sort condition `c` on `t`: `sortVariants c`.  Where the symbol has a
+  table for sort conditions (`SymbolVariants.forSorts`, a sum that never cancels), the split is
+  made without the bound, and also on a metavariable the definitions resolve to such a sum: no
+  case of that table moves a part out, and every case drops the condition.
 
 A definition by an irreducible application is evaluated, and so is a sorted one.  An irreducible
 pattern that denotes the same term only modulo the theory, `exp('g', ?z)` with `?z = ?y·~c` next
@@ -3831,14 +3834,17 @@ def evaluationMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
           (splitVariantsOf T g as.length).isSome && !rirrs.contains (.func g as)
             && splitBounded T atoms (.func g as)
       | _, _ => false
+    let sortTabled : Sig.GTermPattern → Bool := fun t => match res t with
+      | .func g as => (sortTableOf T g as.length).any (·.forSorts) && !rirrs.contains (.func g as)
+      | _ => false
     let asked := renamedTo defs defs.length
       (atomMetas (readCtx ctx) ++ irrs.flatMap (·.metas)).eraseDups
     let definitions := defs.reverse.filterMap fun (x, t) =>
       if tabled t && asked.contains x && ctx.any (isEquationOf t (.metaVar x)) then
         some (Reduction.defVariants x t)
       else none
-    let sorts := ((sortConds ctx).eraseDups.filter fun c => tabled (condPattern c)).map
-      Reduction.sortVariants
+    let sorts := ((sortConds ctx).eraseDups.filter fun c =>
+      tabled (condPattern c) || sortTabled (condPattern c)).map Reduction.sortVariants
     definitions ++ sorts
 
 /-- **The term the search evaluates**, with its cases: among the moves of `evaluationMoves` the

@@ -8,6 +8,7 @@ import Tamalean.Metatheory.Normalized.NodeNormalSound
 import Tamalean.Metatheory.Normalized.ConstraintNormalSound
 import Tamalean.Metatheory.Proof.Checker.SubstituteSound
 import Tamalean.Metatheory.Proof.Checker.DefVariantsSound
+import Tamalean.Metatheory.Proof.Constraints.SortedClashSound
 import Tamalean.Metatheory.Proof.Checker.SolveForSound
 import Tamalean.Metatheory.Proof.Checker.GroupMovesSound
 
@@ -979,7 +980,7 @@ theorem splitsHeld_defVariants (hT : TableLaws registry) {x : TermMetaId} {t : S
       have hXeq : ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ X →
           registry.theory.normTerm (a.eval θ) = registry.theory.normTerm (b.eval θ) :=
         fun a b hab => (eqOf_addedPairs hadd hab).joinedBy θ hθ
-      have hvar := variant_result_of_eqs hT hV hvV (k := k) (θ := θ) (C := X)
+      have hvar := variant_result_of_eqs hT (variantsOf_mem hV) hvV (k := k) (θ := θ) (C := X)
         (fun d hd => by rw [← hX]; exact List.mem_append_left _ (List.mem_append_left _ hd))
         hXeq
       have hmemX : Constraint.formula (.atom true (.mEq

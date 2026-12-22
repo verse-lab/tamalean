@@ -1735,7 +1735,11 @@ What the primitives cannot say needs a proof of its own (`MergeForm.rule`, `Merg
   sum at a time, and the search makes it only where the part it takes off, the sum's last argument,
   is a name, a metavariable sorted as one or an application at an argument-wise symbol
   (`splitBounded`). So it does not unfold a sum of any length, and a leaf with a sum of parts the
-  context does not know, `xx(?0, ?1)` equal to a name, stays open. The closer of irreducible
+  context does not know, `xx(?0, ?1)` equal to a name, stays open. A sum that never cancels, with no
+  merge or a linear merge into a kept symbol, also gets a table for sort conditions
+  (`PerSymbol.sortTable?`), which the search splits without the bound: such a sum is a name only
+  where one part is the unit. An equation of such a sum with a name is still split by its first
+  table, with the bound. The closer of irreducible
   applications reads an irreducible sum as written, so a split of a sum equal to a name may leave
   the case of two atoms out of order open. The frontend proves no `{registry}_tableLaws`,
   `{registry}_tableHeads` or `{registry}_tableHeadsTabled` for a model with such a table.
