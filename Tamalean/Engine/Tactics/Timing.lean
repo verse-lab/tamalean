@@ -8,7 +8,9 @@ public meta import Lean.Elab.Command
 
 With `set_option tamalean.timing "text"`, each of `tamarin_theory_file`, `certify`,
 `certify_all_traces` and `source_table` logs one line when it is done: what it worked on, its
-outcome and the milliseconds it took.  With `"json"` the line is one JSON object, for a script.
+outcome, the milliseconds it took, and the declaration it made where it names it only when done
+(`declaration`: the table of `source_table with [...]`).  With `"json"` the line is one JSON
+object, for a script.
 
 ```
 certify: `Tamalean.Examples.DH.Proofs.ni_agreement_init`: proved in 812 ms
@@ -34,7 +36,8 @@ first line of its error).  `source_table`: `made` or `failed`.  `tamarin_theory_
 `set_option tamalean.timingFile "path"` (or `lake lean F.lean -- -Dtamalean.timingFile=path`) each
 line is also appended to that file as soon as it is known, in the form `tamalean.timing` gives
 (`"json"` where that option is not set), and so is a line when a command starts (`"event":
-"start"`), so that a script can follow the run, and stop a command that runs too long.
+"start"`), with the same `name` as its line when done, so that a script can pair the two, follow
+the run, and stop a command that runs too long.
 
 For measurements only: what is proved is the same with the option and without it.
 -/
@@ -77,11 +80,13 @@ def form? (opts : Options) : Except String (Option Form) :=
       person) and \"json\" (for a script)"
 
 /-- **One line**: the command, what it worked on (`name`: a declaration, a table, a file), the
-lemma whose statement a proof proves, where it is one of a `.spthy` file's (`NAME.Lemmas.l`), the
-outcome, the milliseconds, and the first line of the error where it failed. -/
+declaration it made where `name` is another, the lemma whose statement a proof proves, where it is
+one of a `.spthy` file's (`NAME.Lemmas.l`), the outcome, the milliseconds, and the first line of
+the error where it failed. -/
 structure Line where
   command : String
   name : String
+  declaration? : Option String := none
   lemma? : Option String := none
   outcome : String
   ms : Nat
@@ -93,7 +98,9 @@ structure Line where
 
 /-- The line for a person. -/
 def Line.text (l : Line) : String :=
-  s!"{l.command}: `{l.name}`: {l.outcome} in {l.ms} ms" ++
+  s!"{l.command}: `{l.name}`" ++
+    (match l.declaration? with | some d => s!" (declaration `{d}`)" | none => "") ++
+    s!": {l.outcome} in {l.ms} ms" ++
     match l.message? with
     | some m => s!": {m}"
     | none => ""
@@ -102,6 +109,7 @@ def Line.text (l : Line) : String :=
 def Line.json (l : Line) : String :=
   (Json.mkObj <|
     [("command", toJson l.command), ("name", toJson l.name)] ++
+    (match l.declaration? with | some d => [("declaration", toJson d)] | none => []) ++
     (match l.lemma? with | some x => [("lemma", toJson x)] | none => []) ++
     [("outcome", toJson l.outcome), ("ms", toJson l.ms)] ++
     (match l.searchMs? with | some n => [("search_ms", toJson n)] | none => []) ++
@@ -175,8 +183,8 @@ def withSync (k : CommandElabM α) : CommandElabM α := do
 
 /-- **A command, timed** (`tamalean.timing`): `k` run with `Elab.async` off, and one line when it
 is done: `ok` as its outcome, or `failed` where it logged an error or threw one (which is thrown
-on), with the first line of the first error.  `name` names what the command works on; `k` may
-name it better when it is done. -/
+on), with the first line of the first error.  `name` names what the command works on, in both
+lines; `k` may return the declaration it made, which the end line gives where its name differs. -/
 def timedCommand (command name : String) (ok failed : String)
     (k : CommandElabM (Option String)) : CommandElabM Unit := do
   let w ← match wanted (← getOptions) with
@@ -198,8 +206,8 @@ def timedCommand (command name : String) (ok failed : String)
     let name' ← withSync k
     let ms := (← IO.monoMsNow) - t₀
     let err? ← firstError
-    report w { command, name := name'.getD name, outcome := if err?.isSome then failed else ok,
-               ms, message? := err? } (logInfo ·)
+    report w { command, name, declaration? := name'.filter (· != name),
+               outcome := if err?.isSome then failed else ok, ms, message? := err? } (logInfo ·)
   catch e =>
     let ms := (← IO.monoMsNow) - t₀
     let err? ← firstError

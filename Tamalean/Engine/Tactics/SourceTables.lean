@@ -1248,12 +1248,14 @@ elab_rules : command
       discard <| emitCaseData r ((← getCurrNamespace) ++ N.getId) specE
 
 /-- A `source_table` command, timed where `tamalean.timing` asks for it (`Timing.timedCommand`):
-`made` or `failed`, and the table's name, which `name` gives until the command knows it. -/
+`made` or `failed`, under `name` in both lines; the end line gives the table made as `declaration`
+where its name differs. -/
 def timedSourceTable (command name : String) (k : CommandElabM Name) : CommandElabM Unit :=
   Tamalean.Engine.Timing.timedCommand command name "made" "failed" do
     return some (← k).toString
 
-/-- The name the line of `tamalean.timing` gives a table before the command names it. -/
+/-- The `name` of `tamalean.timing`'s lines for a table: `T` where it is written, else
+`the refined table`. -/
 def tableNameFor (T? : Option Name) : String :=
   match T? with
   | some T => T.toString

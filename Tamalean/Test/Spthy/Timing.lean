@@ -17,10 +17,11 @@ milliseconds; with `"json"` the line is one JSON object.  The model is
   each failure with the first line of its error; the outcome is read off the error's text, which
   is compared with the verdicts' texts (`failureOutcome`, tested on its own below);
 * `certify_all_traces`: `proved`;
-* `source_table`: `made`, or `failed` with its error;
+* `source_table`: `made`, or `failed` with its error; `source_table with [...]` gives the table it
+  made as `declaration`;
 * a line in JSON, and an unknown form, which is an error;
 * `tamalean.timingFile`: each line is appended to a file at once, with a line when the command
-  starts.
+  starts, under the same `name`.
 
 The milliseconds change from run to run, so the tests check each line up to them
 (`substring := true`), and the file's lines with the milliseconds hidden.
@@ -44,6 +45,14 @@ info: tamarin_theory_file: `spthy/err_predicate.spthy`: rejected in
 #guard_msgs (substring := true) in
 tamarin_theory_file "spthy/err_predicate.spthy"
 
+/-- The lines of the file `path`, with the milliseconds hidden, and the file removed. -/
+def linesOf (path : String) : IO (Array String) := do
+  let ls ← IO.FS.lines path
+  IO.FS.removeFile path
+  return ls.map fun l => match l.splitOn "\"ms\":" with
+    | [a, b] => a ++ "\"ms\":_" ++ String.ofList (b.toList.dropWhile Char.isDigit)
+    | _ => l
+
 namespace TheoryCommands
 
 /--
@@ -52,11 +61,26 @@ info: certify: `Tamalean.Test.Spthy.Timing.TheoryCommands.loop_started`: proved 
 #guard_msgs (substring := true) in
 theorem loop_started : Lemmas.loop_started := by certify by_induction
 
-/--
-info: source_table: `Tamalean.Test.Spthy.Timing.TheoryCommands.registry_refinedTable`: made in
--/
-#guard_msgs (substring := true) in
+run_cmd do
+  try IO.FS.removeFile ".lake/timing-test.jsonl" catch _ => pure ()
+
+set_option tamalean.timing "" in
+set_option tamalean.timingFile ".lake/timing-test.jsonl" in
+#guard_msgs in
 source_table with [loop_started]
+
+/--
+info: {"command":"source_table","event":"start","name":"the refined table"}
+{"command":"source_table","declaration":"Tamalean.Test.Spthy.Timing.TheoryCommands.registry_refinedTable","ms":_,"name":"the refined table","outcome":"made"}
+-/
+#guard_msgs in
+#eval show IO Unit from do
+  for l in ← linesOf ".lake/timing-test.jsonl" do IO.println l
+
+#guard Tamalean.Engine.Timing.Line.text
+    { command := "source_table", name := "the refined table", declaration? := some "T",
+      outcome := "made", ms := 1 } ==
+  "source_table: `the refined table` (declaration `T`): made in 1 ms"
 
 -- A second table under the same name fails.
 /--
@@ -128,14 +152,6 @@ end
 
 /-! **The file.**  Each line is appended at once, in JSON where `tamalean.timing` is not set, and
 so is a line when a command starts. -/
-
-/-- The lines of the file `path`, with the milliseconds hidden, and the file removed. -/
-def linesOf (path : String) : IO (Array String) := do
-  let ls ← IO.FS.lines path
-  IO.FS.removeFile path
-  return ls.map fun l => match l.splitOn "\"ms\":" with
-    | [a, b] => a ++ "\"ms\":_" ++ String.ofList (b.toList.dropWhile Char.isDigit)
-    | _ => l
 
 run_cmd do
   try IO.FS.removeFile ".lake/timing-test.jsonl" catch _ => pure ()
