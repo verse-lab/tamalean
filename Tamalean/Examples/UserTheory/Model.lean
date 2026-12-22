@@ -79,11 +79,7 @@ instance normalized : Theories.NormalizedEquationalTheory Symbols :=
 
 /-- **The theory's table**: its one entry is AC without a unit, which the kernel's check finds to
 cancel at most to an argument, so a model over it gets the built-in criteria. -/
-instance symbolNormalizerTheory : Tamalean.Metatheory.Theories.SymbolNormalizerTheory Symbols where
-  table := perSymbol
-  rules := (perSymbol · |>.equations)
-  laws S := laws S
-  rtheory_eq _ := rfl
+instance tablePartsCriteria : Tamalean.Metatheory.Theories.TablePartsCriteria Symbols := ⟨⟩
 
 end Comb
 

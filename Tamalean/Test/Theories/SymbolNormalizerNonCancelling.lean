@@ -9,7 +9,7 @@ public import Tamalean.Metatheory.Theories.SymbolNormalizer.Parts
 
 `MSum`: a sum `msum`, associative and commutative with no unit, and a kept tag `tag`.  Its table cancels at most to an argument, which the kernel decides entry by entry
 (`nonCancellingB_perSymbol`): a sum stays a sum.  So a model over it gets the built-in criteria from
-its table (`SymbolNormalizerTheory`, `Test/Frontend/NonCancellingCriteria.lean`).
+its table (`TablePartsCriteria`, `Test/Frontend/NonCancellingCriteria.lean`).
 -/
 
 @[expose] public section
@@ -76,8 +76,7 @@ theorem nonCancellingB_perSymbol : nonCancellingB (perSymbol S) = true := by
 instance normalized : NormalizedEquationalTheory Symbols :=
   NormalizedEquationalTheory.ofSymbolNormalizer laws
 
-instance : SymbolNormalizerTheory Symbols :=
-  SymbolNormalizerTheory.ofSymbolNormalizer laws
+instance : TablePartsCriteria Symbols := ⟨⟩
 
 end MSum
 

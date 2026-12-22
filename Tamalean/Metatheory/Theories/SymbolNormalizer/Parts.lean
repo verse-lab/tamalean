@@ -16,8 +16,8 @@ that normalizes the table's symbols by the table normalizes the part's by the pa
 normal forms off its layer only as an argument where it cancels at most to an argument, and the
 extracting laws where its rule at one symbol extracts.  Nothing is proved per pair of parts.
 
-A theory whose normalizer is a table's (`SymbolNormalizerTheory`) has these laws in the carrier of a
-model over it, with xor's facts at a cancelling entry and the group's at a group entry.  The
+Every theory (`NormalizedEquationalTheory`) has these laws in the carrier of a model over it, with
+xor's facts at a cancelling entry and the group's at a group entry.  The
 frontend reads its table at the model, groups the table's symbols by the entries that name each
 other (`entryNames`), and decides each group's checks.
 -/
@@ -443,59 +443,28 @@ namespace Tamalean.Metatheory.Theories
 
 open Tamalean.Engine Tamalean.Metatheory Tamalean.Metatheory.Theories.SymbolNormalizer
 
-/-- **A theory whose normalizer is a table's**: the frontend reads the table at a model and gives
-each of its theories the slice the kernel's checks accept. -/
-class SymbolNormalizerTheory (Symbols : GTermSignature → Type)
-    [T : NormalizedEquationalTheory Symbols] where
-  table {TSig : GTermSignature} : Symbols TSig → SymbolNormalizer TSig
-  rules {TSig : GTermSignature} : Symbols TSig → Equations TSig
-  laws {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig) :
-    LawfulSymbolNormalizer (table S) (T.equations S) (rules S)
-  rtheory_eq {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig) :
-    T.rtheory S = SymbolNormalizer.rtheory (table S) _ (rules S) (laws S)
+/-- **A theory whose criteria are its table's theories' slices**: the frontend groups its table's
+symbols into theories and gives each the slice the kernel's checks accept (`emitTheoryParts`).
+Every theory has a table; this class asks the frontend to build the model's criteria from it. -/
+class TablePartsCriteria (Symbols : GTermSignature → Type)
+    [NormalizedEquationalTheory Symbols] : Prop where
+  intro ::
 
-/-- The table of a theory built from it (`NormalizedEquationalTheory.ofSymbolNormalizer`). -/
-@[instance_reducible]
-def SymbolNormalizerTheory.ofSymbolNormalizer {Symbols : GTermSignature → Type}
-    [EquationalTheory Symbols]
-    {P : ∀ {TSig : GTermSignature}, Symbols TSig → SymbolNormalizer TSig}
-    {rules : ∀ {TSig : GTermSignature}, Symbols TSig → Equations TSig}
-    (h : ∀ {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig),
-      LawfulSymbolNormalizer (P S) (EquationalTheory.equations S) (rules S)) :
-    @SymbolNormalizerTheory Symbols (NormalizedEquationalTheory.ofSymbolNormalizer h) :=
-  @SymbolNormalizerTheory.mk Symbols (NormalizedEquationalTheory.ofSymbolNormalizer h) P rules h
-    fun _ => rfl
+/-- The instance, at a theory's symbols, which the frontend asks for. -/
+theorem TablePartsCriteria.at {Symbols : GTermSignature → Type} [NormalizedEquationalTheory Symbols]
+    [h : TablePartsCriteria Symbols] {TSig : GTermSignature} (_ : Symbols TSig) :
+    TablePartsCriteria Symbols := h
 
-namespace SymbolNormalizerTheory
+namespace NormalizedEquationalTheory
 
-variable {Symbols : GTermSignature → Type} [T : NormalizedEquationalTheory Symbols]
-  [SymbolNormalizerTheory Symbols] {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
+variable {Symbols : GTermSignature → Type} [NormalizedEquationalTheory Symbols]
+  {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   (S : Symbols Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
-  (hd : D.DisjointFrom (T.rtheory S))
-
-/-- The carrier of a model over the theory, with the model's layer of equations `D`. -/
-abbrev carrier : GTheory Sig :=
-  GTheory.ofRTheory (RTheory.withDestructors (T.rtheory S) D (T.composable S) hd)
-
-/-- A fact of the carrier of a model over the table is one of the carrier of a model over the
-theory. -/
-theorem of_table {Φ : GTheory Sig → Prop}
-    (h : ∀ (hc : (SymbolNormalizer.rtheory (table S) _ (rules S) (laws S)).Composable)
-      (hd : D.DisjointFrom (SymbolNormalizer.rtheory (table S) _ (rules S) (laws S))),
-      Φ (GTheory.ofRTheory (RTheory.withDestructors _ D hc hd))) :
-    Φ (carrier S D hd) := by
-  have key : ∀ (R : RTheory Sig.toGTermSignature),
-      R = SymbolNormalizer.rtheory (table S) _ (rules S) (laws S) → ∀ (hc : R.Composable)
-      (hd : D.DisjointFrom R), Φ (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)) := by
-    intro R hR hc hd
-    subst hR
-    exact h hc hd
-  exact key _ (rtheory_eq S) _ hd
+  (hd : D.DisjointFrom (rtheory S))
 
 /-- **The carrier normalizes the table's symbols by the table.** -/
 theorem tableCarrier : TableCarrier (carrier S D hd) (table S) :=
-  of_table (Φ := (TableCarrier · (table S))) S D hd fun hc hd =>
-    TableCarrier.withDestructors (laws S) D hc hd
+  TableCarrier.withDestructors (laws S) D _ hd
 
 /-- **The table's layer-atom law**, for the carrier. -/
 theorem tableLayer : (carrier S D hd).LayerAtomsLaw (layer (table S)) :=
@@ -504,28 +473,24 @@ theorem tableLayer : (carrier S D hd).LayerAtomsLaw (layer (table S)) :=
 /-- **xor's facts at a cancelling entry**, for the carrier. -/
 theorem cancelCarrier {op u : Sig.FunSym} (hc : cancelAtB (table S) op u = true) :
     Xor.CancelCarrier (carrier S D hd) op u :=
-  of_table (Φ := (Xor.CancelCarrier · op u)) S D hd fun _ _ =>
-    cancelCarrier_withDestructors (laws S) D _ _ (cancelAt_of_check hc).1
-      (cancelAt_of_check hc).2
+  cancelCarrier_withDestructors (laws S) D _ _ (cancelAt_of_check hc).1 (cancelAt_of_check hc).2
 
 /-- **The group's facts at a group entry**, for the carrier. -/
 theorem groupCarrier {op i u : Sig.FunSym} (hg : groupAtB (table S) op i u = true) :
     Group.GroupCarrier (carrier S D hd) op i u :=
-  of_table (Φ := (Group.GroupCarrier · op i u)) S D hd fun hc hd =>
-    groupCarrier_withDestructors (laws S) D hc hd (groupAt_of_check hg).1
-      (groupAt_of_check hg).2.1 (groupAt_of_check hg).2.2
+  groupCarrier_withDestructors (laws S) D _ hd (groupAt_of_check hg).1 (groupAt_of_check hg).2.1
+    (groupAt_of_check hg).2.2
 
 /-- **The carrier's construction laws**, where every entry keeps every closed property (`keepsB`)
 and the theory's symbols are constructors. -/
 theorem constructionLaws (hk : keepsB (table S) = true)
     (hconsT : Sig.funSymbols.all (fun f => (table S).isOpaque f || !Sig.isDestructor f) = true)
     (hrhs : D.rhsConstructorB = true) : (carrier S D hd).ConstructionLaws :=
-  of_table (Φ := GTheory.ConstructionLaws) S D hd fun hc hd =>
-    constructionLaws_withDestructors_of_keeps (laws S) D hc hd (keeps_of_check (laws S) hk)
-      (fun g hg => by
-        have := List.all_eq_true.mp hconsT g (GTermSignature.funSymbols_complete _ g)
-        simpa [hg] using this) hrhs
+  constructionLaws_withDestructors_of_keeps (laws S) D _ hd (keeps_of_check (laws S) hk)
+    (fun g hg => by
+      have := List.all_eq_true.mp hconsT g (GTermSignature.funSymbols_complete _ g)
+      simpa [hg] using this) hrhs
 
-end SymbolNormalizerTheory
+end NormalizedEquationalTheory
 
 end Tamalean.Metatheory.Theories

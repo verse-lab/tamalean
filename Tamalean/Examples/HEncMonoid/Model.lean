@@ -13,8 +13,8 @@ meta import Tamalean.Examples.HEncMonoid.Laws
 `henc_tally.spthy` declares the seven symbols as free functions.  `with_theories [HEnc.theory]`
 makes them the theory's: the reader puts the theory among the model's theories, and the frontend
 emits for it what it emits for a builtin (the registry, its carrier, the sources and the bridges),
-and, since its normalizer is a table (`SymbolNormalizerTheory`) whose theory at `hdec` extracts, the
-built-in redundancy criteria.
+and, since its table's theory at `hdec` extracts (`TablePartsCriteria`), the built-in redundancy
+criteria.
 The file's lemmas are statements of that model (`HEncTally.Lemmas`).
 -/
 
@@ -32,8 +32,7 @@ instance HEnc.normalized : Theories.NormalizedEquationalTheory HEnc.Symbols :=
 
 open Tamalean.Metatheory in
 /-- The theory's table, whose theories the frontend gives their criteria's slices. -/
-instance : Theories.SymbolNormalizerTheory HEnc.Symbols :=
-  Theories.SymbolNormalizerTheory.ofSymbolNormalizer HEnc.laws
+instance : Theories.TablePartsCriteria HEnc.Symbols := ⟨⟩
 
 tamarin_theory_file "henc_tally.spthy" with_theories [HEnc.theory]
 
