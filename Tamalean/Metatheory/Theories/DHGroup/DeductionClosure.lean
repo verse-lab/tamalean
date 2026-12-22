@@ -372,9 +372,10 @@ theorem dInv_builds {cur : GDetailedTrace Sig} {t : GState Sig}
       match k, hk with
       | 0, _ => simpa [ha] using hKD)
     (by simp [deduction, admits, argVal, ha, hinv])
-    (fun hmem => by
-      rw [show C.tests.single = [S.exp] from rfl, List.mem_singleton] at hmem
-      exact absurd hmem.symm S.exp_ne_inv)
+    (fun _ p hp hpg => by
+      obtain ⟨hp1, hp2⟩ := TheoryDeduction.mem_notItself.mp hp
+      rw [List.mem_singleton.mp hp1] at hp2
+      exact (S.exp_ne_inv (hp2.symm.trans hpg)).elim)
   refine ⟨t', ⟨ext, fun st hst => ?_⟩, hK⟩
   rw [List.mem_singleton.mp hst]
   exact fun h => S.exp_ne_inv (kdTheoryRule_inj hi h).1.symm
@@ -386,7 +387,7 @@ theorem dExp_extends {cur : GDetailedTrace Sig} {t : GState Sig}
     (hb : registry.theory.normTerm b = b) (hx : registry.theory.normTerm x = x)
     (hKD : GFact.KD b ∈ t.persistent) (hKU : GFact.KU x ∈ t.persistent)
     (hexp : isExp S b = true)
-    (hsingle : ∀ a ∈ cur, a.lawfulRule.rule = AttackerRules.kdTheoryRule Sig S.exp 0 →
+    (hnf : ∀ a ∈ cur, a.lawfulRule.rule = AttackerRules.kdTheoryRule Sig S.exp 0 →
       GFact.KD b ∉ a.conclusion) :
     ∃ t', Extends registry C.tests cur t [dExp registry C.constructors b x] t' ∧
       GFact.KD (registry.theory.normTerm (.func S.exp [b, x])) ∈ t'.persistent := by
@@ -400,10 +401,12 @@ theorem dExp_extends {cur : GDetailedTrace Sig} {t : GState Sig}
       | 0, _ => simpa [hb] using hKD
       | 1, _ => simpa [hx] using hKU)
     (by simp [deduction, admits, argVal, hb, hexp])
-    (fun _ _ a ha hra => ?_)
+    (fun _ p hp hpg a ha hra => ?_)
+  obtain ⟨-, hp1⟩ := TheoryDeduction.mem_notItself.mp hp
+  rw [← hp1, hpg] at hra
   have : registry.theory.normTerm (argVal [b, x] ⟨0⟩) = b := by simp [argVal, hb]
   rw [this]
-  exact hsingle a ha hra
+  exact hnf a ha hra
 
 /-! ## How a term of the theory known only by construction was built -/
 
@@ -894,8 +897,8 @@ theorem expBlock_extends (hacc : GSteps registry initialState acc t)
               obtain ⟨l, hl, hlj, hcl, -, -⟩ := fact_origin hpre (GState.mem_def.mpr (.inr hKDc))
               by_cases hjj : j' < j
               · -- before it: the run meets the criterion
-                have := List.pairwise_iff_getElem.mp hcrit.2 j' j hj' hj hjj S.exp
-                  (List.mem_singleton_self _) hra' hra
+                have := List.pairwise_iff_getElem.mp hcrit.2 j' j hj' hj hjj (S.exp, S.exp)
+                  (TheoryDeduction.mem_notItself.mpr ⟨List.mem_singleton_self _, rfl⟩) hra' hra
                 rw [hth, hceq] at this
                 exact this hc'
               · -- at it or after it: the run derives no `KD` fact twice

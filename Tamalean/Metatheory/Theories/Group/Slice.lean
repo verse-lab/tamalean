@@ -66,7 +66,7 @@ def slice (C : Local registry op i u) (heads : List (TransparentHead registry)) 
     Slice registry heads where
   tests := deduction op i u
   onLayer := C.carrier.onLayer_of_normalApp C.arity_op C.arity_inv C.arity_one
-  single g hg := absurd hg List.not_mem_nil
+  notFollows p hp := absurd hp List.not_mem_nil
   commutative g _ _ t keys := by
     simp only [deduction, admits]
     split_ifs <;> simp

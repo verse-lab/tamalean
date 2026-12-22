@@ -20,7 +20,7 @@ from its arguments, or knew.  Normal deduction over such a theory (`deduction`) 
 * **no deconstruction at a theory symbol is admitted** (`admits` is constantly false), which the
   forbidden patterns read off every rule (`patterns`, `never`): the search drops every
   `d_g_i` at a theory symbol, and with it the chains `KD(x)` → `KD(g(x, y))` → … they build;
-* **no symbol is `single`**.
+* **every symbol follows every other**.
 
 The two closures the criteria take from a theory are proved outright (`closure`, `orderClosure`):
 the closure of normal deduction is the construction from the arguments when the application is
@@ -62,7 +62,7 @@ def deduction (T : GTheory Sig) (inT : Sig.FunSym → Bool) : TheoryDeduction Si
   inT := inT
   normalApp := nonCancellingNormalApp T inT
   admits := constFalse₄
-  single := []
+  notFollows := []
 
 /-- **The tests on the patterns of a context**: no deconstruction rule at a theory symbol has an
 admitted instance. -/
@@ -151,8 +151,8 @@ def localOrderClosure (T : GTheory Sig) (inT : Sig.FunSym → Bool)
     (heads : List (TransparentHead registry)) :
     LocalOrderClosure registry (deduction T inT) heads where
   block _ _ _ := []
-  singles := false
-  single_singles _ h := absurd h List.not_mem_nil
+  unfollowed := false
+  unfollowed_of _ h := absurd h List.not_mem_nil
   spec := by
     intro D hD _ _ _ _ _ _ _ g i _ _ _ _ _ hg hi hrule hadm
     have h := hadm g i (hD.inT g hg) hi hrule
@@ -164,7 +164,7 @@ def orderClosure (T : GTheory Sig) (inT : Sig.FunSym → Bool)
     (heads : List (TransparentHead registry)) :
     DeductionOrder.OrderClosure registry (deduction T inT) heads where
   block _ _ _ := []
-  singles := false
+  unfollowed := false
   spec := by
     intro _ _ _ _ g i _ _ _ _ _ hg hi hrule hadm
     exact absurd (hadm g i hg hi hrule) Bool.false_ne_true
@@ -178,7 +178,7 @@ def slice (inT : Sig.FunSym → Bool) (hok : NormalConstruction.okB registry inT
     Slice registry heads where
   tests := deduction registry.theory inT
   onLayer _ _ _ _ _ h := h
-  single g hg := absurd hg List.not_mem_nil
+  notFollows p hp := absurd hp List.not_mem_nil
   commutative _ _ _ _ _ := rfl
   canonical g _ hg h := by
     change onLayer _ _ = true
@@ -222,7 +222,7 @@ def requirements : NormalDeduction.Requirements registry where
   layer := C.normal.layer
   roots := C.normal.roots
   readers := C.readers
-  single := rfl
+  notFollows := rfl
   onLayer _ _ _ _ _ h := h
   closure := closure C.normal C.offLayer
   commutative _ _ _ _ _ := rfl

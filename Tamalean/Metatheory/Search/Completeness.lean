@@ -4024,7 +4024,7 @@ open Tamalean.Metatheory.Refutation.SolvedForm Tamalean.Engine.Refutation.Solved
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- **The built-in criteria's theory has no symbols**: their deduction takes no symbol for the theory's and
-none whose deconstruction does not follow itself, as on a model without theory symbols
+every symbol follows every other, as on a model without theory symbols
 (`DeductionOrder.Requirements.ofEmpty`).  There `Witness.nonRedundantB` decides the built-in criteria
 (`Builtin.nonRedundant_of_nonRedundantB`), so the attacks are in the strong
 form; over Diffie-Hellman and xor, in the general form.  Every model of the earlier scope has
@@ -4033,7 +4033,7 @@ parameters now admit built-in criteria with theory symbols. -/
 @[expose] def NoTheorySymbols {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {heads : List (TransparentHead registry)} (R : DeductionOrder.Requirements registry heads) :
     Prop :=
-  R.deduction.deduction.inT = (fun _ => false) ∧ R.deduction.deduction.single = []
+  R.deduction.deduction.inT = (fun _ => false) ∧ R.deduction.deduction.notFollows = []
 
 end Tamalean.Metatheory.Refutation.Search
 

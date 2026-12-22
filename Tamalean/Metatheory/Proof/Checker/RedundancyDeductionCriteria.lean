@@ -24,9 +24,9 @@ redundancy criterion of a model, for a registry with its requirements
     instance;
   - `kdUnadmittedPremise`: a node of a deconstruction rule of the theory whose `KD` premise,
     after the context's definitions, has no admitted instance;
-  - `kdTwice`: an edge from the conclusion of a deconstruction at a symbol whose deconstruction
-    does not follow itself into the `KD` premise of another at that symbol (Tamarin's
-    `forbiddenEdge` for `d_exp`);
+  - `kdTwice`: an edge from the conclusion of a deconstruction at the first argument of `g` into
+    the `KD` premise of one at the first argument of `h`, where `h` does not follow `g` (Tamarin's
+    `forbiddenEdge` for `d_exp` after `d_exp`);
   - `kuCancels`: a node of a construction rule of the theory whose arguments, after the
     context's definitions, are those of no normal application, or a step of one that logs a
     term no normal application of its symbol has as normal form (Tamarin's N1 for the
@@ -123,7 +123,7 @@ theorem normalDeduction_pairingEliminate (hr : NormalDeduction.Requirements regi
       exact List.mem_singleton.mp hst'
     · exact .inr (hout st' hst').normal
   · exact (key pre st hp).imp_right fun hout x hx y =>
-      (hout x hx).single (fun g hg => hr.single_spec hg) y
+      (hout x hx).follows hr.notFollows_spec y
 
 /-- **The elimination of deconstruction at the second argument of a commutative symbol keeps
 normal deduction**: the theory admits no deconstruction there, so a step the elimination
@@ -132,7 +132,7 @@ theorem normalDeduction_commutativeEliminate (hr : NormalDeduction.Requirements 
     (hc : CommutativeDeconstruction.Requirements registry) {dt : GDetailedTrace Sig}
     (h : normalDeduction hr.deduction dt) :
     normalDeduction hr.deduction (CommutativeDeconstruction.eliminate registry dt) := by
-  refine normalDeduction_map (fun g hg => hr.single_spec hg) (fun st hst => ?_) h
+  refine normalDeduction_map hr.notFollows_spec (fun st hst => ?_) h
   rcases CommutativeDeconstruction.commuteStep_cases registry.theory.commutative st with
     ⟨f, hf, hd, hrule, heq⟩ | ⟨heq, -⟩
   · right
@@ -208,22 +208,22 @@ def unadmittedPremise : ForbiddenPattern registry fun dt => Pre dt ∧ normalDed
       · cases hb
 
 /-- **The forbidden pattern `kdTwice`**: a context with an edge from the conclusion of a
-deconstruction at a symbol of `single` into the `KD` premise of another at that symbol.  The
-edge's fact is the `KD` the earlier step concluded and the later one reads, which the criterion
-excludes.  Tamarin's `forbiddenEdge` for two `d_exp` rules (`solveChain`,
+deconstruction at the first argument of `g` into the `KD` premise of one at the first argument of
+`h`, where `h` does not follow `g`.  The edge's fact is the `KD` the earlier step concluded and
+the later one reads, which the criterion excludes.  Tamarin's `forbiddenEdge` for two `d_exp` rules (`solveChain`,
 `lib/theory/src/Theory/Constraint/Solver/Goals.hs`). -/
-def twice (D : TheoryDeduction Sig) (hsingle : ∀ g ∈ D.single, 0 < Sig.funArity g) :
+def twice (D : TheoryDeduction Sig) (hnf : ∀ p ∈ D.notFollows, 0 < Sig.funArity p.2) :
     ForbiddenPattern registry fun dt => Pre dt ∧ normalDeduction D dt :=
   ForbiddenPattern.ofEdge "kdTwice" (twiceShape D)
     @fun dt hn k₁ k₂ h₁ h₂ hlt k l f hb hcf hpf => by
       simp only [twiceShape, Bool.and_eq_true, beq_iff_eq, List.any_eq_true,
         decide_eq_true_eq] at hb
-      obtain ⟨⟨rfl, rfl⟩, g, hg, ha, hbr⟩ := hb
-      refine List.pairwise_iff_getElem.mp hn.2.2 k₁ k₂ h₁ h₂ hlt g hg ha hbr ?_
+      obtain ⟨⟨rfl, rfl⟩, p, hp, ha, hbr⟩ := hb
+      refine List.pairwise_iff_getElem.mp hn.2.2 k₁ k₂ h₁ h₂ hlt p hp ha hbr ?_
       have hf : f = GFact.KD ((dt[k₂]).theory.normTerm ((dt[k₂]).valuation ⟨0⟩)) := by
         have := hpf
         simp only [GStep.premise?, hbr, AttackerRules.kdTheoryRule, List.getElem?_map,
-          List.getElem?_range (hsingle g hg), Option.map_some, ↓reduceIte, Option.some.injEq,
+          List.getElem?_range (hnf p hp), Option.map_some, ↓reduceIte, Option.some.injEq,
           evalT_KD] at this
         exact this.symm
       rw [← hf]
@@ -316,7 +316,7 @@ def step (hr : Requirements registry) :
   preserves _ hv _ := ⟨trivial, eliminate_normalConstruction hr hv.1⟩
   labels _ hv _ := kuFreeLabels_eliminate hr hv.1
   patterns := [unadmittedRule hr.patterns _, unadmittedPremise hr.patterns _,
-    twice _ hr.deduction fun _ hg => (hr.single_spec hg).2,
+    twice _ hr.deduction fun p hp => (hr.notFollows_spec p hp).2.2,
     cancelling hr.patterns _ (Sig.funSymbols.filter hr.deduction.inT)]
 
 end NormalDeduction

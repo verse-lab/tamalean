@@ -43,8 +43,24 @@ structure TheoryDeduction (Sig : GProtocolSignature) where
   /-- The deconstruction rule of the symbol at this position may read `KD` of the term, with
   these keys: Tamarin has a non-trivial variant of this shape. -/
   admits : Sig.FunSym → Nat → Sig.GTerm → List Sig.GTerm → Bool
-  /-- The symbols whose deconstruction does not follow itself. -/
-  single : List Sig.FunSym
+  /-- The pairs `(g, h)` at which `h` does not follow `g`: a deconstruction at the first argument
+  of `h` may not read what one at the first argument of `g` concluded.  Every other pair
+  follows. -/
+  notFollows : List (Sig.FunSym × Sig.FunSym)
+
+omit [Destructors Sig.toGTermSignature] in
+/-- **Every symbol follows every other, and a symbol of `gs` does not follow itself.** -/
+def TheoryDeduction.notItself (gs : List Sig.FunSym) : List (Sig.FunSym × Sig.FunSym) :=
+  gs.map fun g => (g, g)
+
+omit [Destructors Sig.toGTermSignature] in
+@[simp] theorem TheoryDeduction.mem_notItself {gs : List Sig.FunSym} {p : Sig.FunSym × Sig.FunSym} :
+    p ∈ TheoryDeduction.notItself gs ↔ p.1 ∈ gs ∧ p.2 = p.1 := by
+  obtain ⟨g, h⟩ := p
+  simp only [TheoryDeduction.notItself, List.mem_map, Prod.mk.injEq]
+  constructor
+  · rintro ⟨a, ha, rfl, rfl⟩; exact ⟨ha, rfl⟩
+  · rintro ⟨ha, h2⟩; exact ⟨g, ha, rfl, h2.symm⟩
 
 omit [Destructors Sig.toGTermSignature] in
 /-- The symbols of two theories. -/
@@ -63,7 +79,7 @@ def TheoryDeduction.union (D₁ D₂ : TheoryDeduction Sig) : TheoryDeduction Si
   inT := TheoryDeduction.unionInT D₁.inT D₂.inT
   normalApp := TheoryDeduction.dispatch D₁.inT D₁.normalApp D₂.normalApp
   admits := TheoryDeduction.dispatch D₁.inT D₁.admits D₂.admits
-  single := D₁.single ++ D₂.single
+  notFollows := D₁.notFollows ++ D₂.notFollows
 
 section Shapes
 
@@ -131,13 +147,13 @@ rule's `KD` premise, after the definitions, is admitted. -/
   | some (g, i) => unadmitted g i sorted (res (n.σ ⟨i⟩))
   | none => false
 
-/-- The edge leaves the conclusion of a deconstruction at the first argument of a symbol of
-`single` and enters the `KD` premise of another at that symbol. -/
+/-- The edge leaves the conclusion of a deconstruction at the first argument of `g` and enters the
+`KD` premise of one at the first argument of `h`, where `h` does not follow `g`. -/
 @[noinline] def twiceShape (D : TheoryDeduction Sig) : ForbiddenPattern.EdgeShape Sig := fun a b =>
   a.2 == 0 && b.2 == 0 &&
-    D.single.any fun g =>
-      decide (a.1.rule = AttackerRules.kdTheoryRule Sig g 0) &&
-        decide (b.1.rule = AttackerRules.kdTheoryRule Sig g 0)
+    D.notFollows.any fun p =>
+      decide (a.1.rule = AttackerRules.kdTheoryRule Sig p.1 0) &&
+        decide (b.1.rule = AttackerRules.kdTheoryRule Sig p.2 0)
 
 /-- The node is of a construction rule of the theory, and the patterns at its arguments, after
 the definitions, are those of no normal application. -/

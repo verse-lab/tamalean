@@ -84,7 +84,7 @@ def requirements : NormalDeduction.Requirements registry where
   layer := C.normal.layer
   roots := C.normal.roots
   readers := C.readers
-  single := by simp [deduction, C.ok.exp, C.ok.arity_exp]
+  notFollows := by simp [deduction, TheoryDeduction.notItself, C.ok.exp, C.ok.arity_exp]
   onLayer := onLayer_of_normalApp C.dh C.ok
   closure := C.closure
   commutative _ _ _ _ _ := by simp [deduction, admits]

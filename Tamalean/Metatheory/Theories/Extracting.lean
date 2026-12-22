@@ -14,7 +14,7 @@ first argument: `hdec(henc(m, pk(s)), s) ⇒ m`.  Normal deduction over it (`ded
   one whose normal form is on the layer;
 * **`d`'s deconstruction at its first argument is admitted where the rule fires**; no other
   deconstruction at a theory symbol is;
-* **no symbol is `single`**.
+* **every symbol follows every other**.
 
 The theory's laws (`Laws`) say how what the rule extracts from a term built by a normal
 application is made from the application's arguments (`Route`): one of them, what the rule
@@ -116,7 +116,7 @@ def deduction (T : GTheory Sig) (inT : Sig.FunSym → Bool) (d : Sig.FunSym) : T
   inT := inT
   normalApp := extractingNormalApp T inT d
   admits := extractingAdmits T d
-  single := []
+  notFollows := []
 
 /-- Off a layer, off any of its parts. -/
 theorem onLayer_of_le {inT inJ : Sig.FunSym → Bool} (hJ : ∀ g, inT g = true → inJ g = true)
@@ -666,7 +666,7 @@ theorem keys_argVal (c : Sig.GTerm) (keys : List Sig.GTerm) (f : Sig.GTerm → S
   simp [argVal, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa using h₂)]
 
 /-- **`d`'s deconstruction at the first argument is admitted where the rule fires**, by tests
-that agree with the theory's at `d`, and it is no `single` deconstruction. -/
+that agree with the theory's at `d`, and it follows every step. -/
 theorem deconstruction_extends (hok : NormalConstruction.okB registry inT = true)
     (hdT : inT d = true) (hd : Sig.isDestructor d = false) {D : TheoryDeduction Sig}
     (hD : D.AgreesOn (deduction registry.theory inT d)) {cur : GDetailedTrace Sig}
@@ -691,8 +691,8 @@ theorem deconstruction_extends (hok : NormalConstruction.okB registry inT = true
         exact (hkeys _ (List.getElem_mem hk')).2
   · rw [← hlen, keys_argVal c keys registry.theory.normTerm, hkn, hD.admits d hdT]
     simpa [deduction, extractingAdmits, argVal, hc, hkn] using hfire
-  · intro hs
-    have := (hD.single d hdT).mp hs
+  · intro _ p hp hpg
+    have := (hD.notFollows p (.inr (by rw [hpg]; exact hdT))).mp hp
     cases this
 
 /-- **The ways of normal deduction's closure**: blocks that extend a run under tests that agree
@@ -806,13 +806,13 @@ def kuOf (heads : List (TransparentHead registry)) (fresh : Bool) (cur : GDetail
   if kuConcludedIn cur u then [] else kuFromKD registry heads fresh cur u
 
 /-- **The ways of deconstruction before construction's closure**: blocks that grow the run
-without a deconstruction at a symbol of `single`, `kuOf` for `KU` of a known term. -/
+without a step some step may not follow, `kuOf` for `KU` of a known term. -/
 theorem growsMoves (L : Laws registry.theory inT d) (hd : Sig.isDestructor d = false)
     (hok : NormalConstruction.okB registry inT = true)
     (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
     {heads : List (TransparentHead registry)} {D : TheoryDeduction Sig}
     (hD : D.AgreesOn (deduction registry.theory inT d))
-    (hs : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g)
+    (hs : NotFollowsOk D)
     (hna : ∀ g, D.inT g = true → registry.theory.argwise g = false) {fresh : Bool}
     (hF : fresh = true → DeductionOrder.FreshFacts registry D) :
     Moves registry inT d hd (kuOf registry heads fresh) fresh (GrowsBy registry D heads false fresh)
@@ -868,8 +868,8 @@ theorem growsMoves (L : Laws registry.theory inT d) (hd : Sig.isDestructor d = f
       | true => exact absurd (.inl ((ku_mem_iff hcur).mpr hku)) hnk
     · rw [hval v hv]
       exact hfr hf
-    · obtain ⟨rfl, -⟩ := kdTheoryRule_inj h0 (hrule.symm.trans hg')
-      have := (hD.single _ L.inT_d).mp hg
+    · obtain ⟨hd1, -⟩ := kdTheoryRule_inj h0 (hrule.symm.trans hg')
+      have := (hD.notFollows _ (.inl (by rw [← hd1]; exact L.inT_d))).mp hg
       cases this
   constructFresh hf {cur t c keys} hcur hk hc hkeys hlen hff := by
     have hF' := hF hf
@@ -914,8 +914,8 @@ def localOrderClosure (L : Laws registry.theory inT d) (hd : Sig.isDestructor d 
     (heads : List (TransparentHead registry)) :
     LocalOrderClosure registry (deduction registry.theory inT d) heads where
   block := orderBlock registry inT d hd L.route heads
-  singles := false
-  single_singles _ h := absurd h List.not_mem_nil
+  unfollowed := false
+  unfollowed_of _ h := absurd h List.not_mem_nil
   spec := by
     intro D hD hl hsg hna fresh acc t st g i hF hacc hk _ hth hg hi hrule hadm hkeys hcase _
     obtain ⟨hku, -⟩ | ⟨hs, -⟩ := hcase
@@ -960,7 +960,7 @@ def slice (L : Laws registry.theory inT d) (hd : Sig.isDestructor d = false)
       rw [hn]
       exact hg
     · simpa [deduction, extractingNormalApp, hgd] using h
-  single g hg := absurd hg List.not_mem_nil
+  notFollows p hp := absurd hp List.not_mem_nil
   commutative _ _ _ _ _ := by simp [deduction, extractingAdmits]
   canonical g args hg h := by
     by_cases hgd : g = d

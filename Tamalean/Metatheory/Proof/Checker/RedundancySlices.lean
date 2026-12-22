@@ -31,7 +31,8 @@ theories' restrictions too, which read only steps at the other theories' symbols
   without, those up to deconstruction at a commutative symbol (`Slice.deductionCriteria`).
 
 The order closures here are those of theories that forbid nothing (`forbidden` constantly
-false); a theory with a symbol of `single` has blocks that may deconstruct at one (`singles`).
+false); a theory in which some symbol does not follow another has blocks that may have steps some
+step may not follow (`unfollowed`).
 -/
 
 @[expose] public section
@@ -47,7 +48,12 @@ structure TheoryDeduction.AgreesOn (D D₀ : TheoryDeduction Sig) : Prop where
   inT : ∀ g, D₀.inT g = true → D.inT g = true
   normalApp : ∀ g, D₀.inT g = true → D.normalApp g = D₀.normalApp g
   admits : ∀ g, D₀.inT g = true → D.admits g = D₀.admits g
-  single : ∀ g, D₀.inT g = true → (g ∈ D.single ↔ g ∈ D₀.single)
+  notFollows : ∀ p : Sig.FunSym × Sig.FunSym, D₀.inT p.1 = true ∨ D₀.inT p.2 = true →
+    (p ∈ D.notFollows ↔ p ∈ D₀.notFollows)
+
+/-- The pairs of a theory's `notFollows` are of its symbols. -/
+def TheoryDeduction.NotFollowsIn (D : TheoryDeduction Sig) : Prop :=
+  ∀ p ∈ D.notFollows, D.inT p.1 = true ∧ D.inT p.2 = true
 
 namespace TheoryDeduction.AgreesOn
 
@@ -58,22 +64,23 @@ variable {D₁ D₂ : TheoryDeduction Sig}
 
 /-- The union agrees with the first theory, whose symbols the second does not have. -/
 theorem union_left (hdisj : ∀ g, D₁.inT g = true → D₂.inT g = false)
-    (hs₂ : ∀ g ∈ D₂.single, D₂.inT g = true) : (D₁.union D₂).AgreesOn D₁ where
+    (hs₂ : NotFollowsIn D₂) : (D₁.union D₂).AgreesOn D₁ where
   inT g h := by simp [TheoryDeduction.union, TheoryDeduction.unionInT, TheoryDeduction.unionInT, h]
   normalApp g h := by simp [TheoryDeduction.union, TheoryDeduction.dispatch,
       TheoryDeduction.dispatch, h]
   admits g h := by simp [TheoryDeduction.union, TheoryDeduction.dispatch, TheoryDeduction.dispatch,
       h]
-  single g h := by
+  notFollows p h := by
     simp only [TheoryDeduction.union, List.mem_append, or_iff_left_iff_imp]
     intro h2
-    have := hs₂ g h2
-    rw [hdisj g h] at this
-    cases this
+    have := hs₂ p h2
+    rcases h with h | h
+    · rw [hdisj _ h] at this; cases this.1
+    · rw [hdisj _ h] at this; cases this.2
 
 /-- The union agrees with the second theory, whose symbols the first does not have. -/
 theorem union_right (hdisj : ∀ g, D₁.inT g = true → D₂.inT g = false)
-    (hs₁ : ∀ g ∈ D₁.single, D₁.inT g = true) : (D₁.union D₂).AgreesOn D₂ where
+    (hs₁ : NotFollowsIn D₁) : (D₁.union D₂).AgreesOn D₂ where
   inT g h := by simp [TheoryDeduction.union, TheoryDeduction.unionInT, TheoryDeduction.unionInT, h]
   normalApp g h := by
     have h1 : D₁.inT g = false := by
@@ -87,12 +94,13 @@ theorem union_right (hdisj : ∀ g, D₁.inT g = true → D₂.inT g = false)
       | false => rfl
       | true => rw [hdisj g h1] at h; cases h
     simp [TheoryDeduction.union, TheoryDeduction.dispatch, TheoryDeduction.dispatch, h1]
-  single g h := by
+  notFollows p h := by
     simp only [TheoryDeduction.union, List.mem_append, or_iff_right_iff_imp]
     intro h1
-    have := hdisj g (hs₁ g h1)
-    rw [h] at this
-    cases this
+    have := hs₁ p h1
+    rcases h with h | h
+    · rw [hdisj _ this.1] at h; cases h
+    · rw [hdisj _ this.2] at h; cases h
 
 /-- Agreement composes. -/
 theorem trans {D D₁ D₀ : TheoryDeduction Sig} (h : D.AgreesOn D₁) (h₁ : D₁.AgreesOn D₀) :
@@ -100,7 +108,8 @@ theorem trans {D D₁ D₀ : TheoryDeduction Sig} (h : D.AgreesOn D₁) (h₁ : 
   inT g hg := h.inT g (h₁.inT g hg)
   normalApp g hg := (h.normalApp g (h₁.inT g hg)).trans (h₁.normalApp g hg)
   admits g hg := (h.admits g (h₁.inT g hg)).trans (h₁.admits g hg)
-  single g hg := (h.single g (h₁.inT g hg)).trans (h₁.single g hg)
+  notFollows p hp :=
+    (h.notFollows p (hp.imp (h₁.inT _) (h₁.inT _))).trans (h₁.notFollows p hp)
 
 end TheoryDeduction.AgreesOn
 
@@ -337,7 +346,7 @@ def LocalClosure.toClosure {D₀ : TheoryDeduction Sig} (c : LocalClosure regist
 theories.** -/
 def LocalClosure.union {D₁ D₂ : TheoryDeduction Sig} (c₁ : LocalClosure registry D₁)
     (c₂ : LocalClosure registry D₂) (hdisj : ∀ g, D₁.inT g = true → D₂.inT g = false)
-    (hs₁ : ∀ g ∈ D₁.single, D₁.inT g = true) (hs₂ : ∀ g ∈ D₂.single, D₂.inT g = true)
+    (hs₁ : D₁.NotFollowsIn) (hs₂ : D₂.NotFollowsIn)
     (on₁ : D₁.NormalOnLayer registry.theory) (on₂ : D₂.NormalOnLayer registry.theory) :
     LocalClosure registry (D₁.union D₂) where
   block acc g args := if D₁.inT g then c₁.block acc g args else c₂.block acc g args
@@ -355,28 +364,28 @@ def LocalClosure.union {D₁ D₂ : TheoryDeduction Sig} (c₁ : LocalClosure re
 
 /-! ## Deconstruction before construction's closure, locally -/
 
-/-- A block that may deconstruct at a symbol of `single` may do so with a weaker flag too. -/
+/-- A block that may have steps some step may not follow may have them with a weaker flag too. -/
 theorem DeductionOrder.GrowsBy.mono {D : TheoryDeduction Sig}
     {heads : List (TransparentHead registry)} {s s' fresh : Bool} {cur blk : GDetailedTrace Sig}
     {t t' : GState Sig} (h : DeductionOrder.GrowsBy registry D heads s fresh cur t blk t')
     (hs : s = true → s' = true) : DeductionOrder.GrowsBy registry D heads s' fresh cur t blk t' :=
-  { h with noSingle := fun hs' => h.noSingle (by cases s <;> simp_all) }
+  { h with noUnfollowed := fun hs' => h.noUnfollowed (by cases s <;> simp_all) }
 
 /-- **A theory's closure for deconstruction before construction, stated locally**, for a theory
 that forbids nothing: for every theory's tests that agree with `D₀` at `D₀`'s symbols and land off
-`D₀`'s layer elsewhere, whose symbols of `single` have an argument and whose symbols are not
-argument-wise, an admitted deconstruction at one of `D₀`'s symbols whose `KD` premise the run has
-only as `KU`, or, where the blocks may deconstruct at a symbol of `single` (`singles`), from an
-earlier deconstruction at that symbol, is replaced by a block that makes what it concludes known
-as `KU` (`DeductionOrder.OrderClosure`'s specification).  A theory with a symbol of `single` has
-`singles`. -/
+`D₀`'s layer elsewhere, whose pairs that do not follow are of symbols with an argument and whose
+symbols are not argument-wise, an admitted deconstruction at one of `D₀`'s symbols whose `KD`
+premise the run has only as `KU`, or, where the blocks may have steps some step may not follow
+(`unfollowed`), from an earlier step that it may not follow, is replaced by a block that makes
+what it concludes known as `KU` (`DeductionOrder.OrderClosure`'s specification).  A theory in
+which some symbol does not follow another has `unfollowed`. -/
 structure LocalOrderClosure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D₀ : TheoryDeduction Sig) (heads : List (TransparentHead registry)) where
   block : Bool → GDetailedTrace Sig → GStep Sig → GDetailedTrace Sig
-  singles : Bool
-  single_singles : ∀ g ∈ D₀.single, singles = true
+  unfollowed : Bool
+  unfollowed_of : ∀ p ∈ D₀.notFollows, unfollowed = true
   spec : ∀ {D : TheoryDeduction Sig}, D.AgreesOn D₀ → D.LandsOff registry.theory D₀ →
-    (∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g) →
+    NotFollowsOk D →
     (∀ g, D.inT g = true → registry.theory.argwise g = false) →
     ∀ {fresh : Bool} {acc : GDetailedTrace Sig} {t : GState Sig} {st : GStep Sig}
     {g : Sig.FunSym} {i : Nat}, (fresh = true → DeductionOrder.FreshFacts registry D) →
@@ -387,30 +396,30 @@ structure LocalOrderClosure (registry : GRuleRegistry Sig) [RegistryCarrier regi
       GFact.KU (registry.theory.normTerm (st.valuation ⟨k⟩)) ∈ t.persistent) →
     (GFact.KU (registry.theory.normTerm (st.valuation ⟨i⟩)) ∈ t.persistent ∧
         GFact.KD (registry.theory.normTerm (st.valuation ⟨i⟩)) ∉ t.persistent) ∨
-      (singles = true ∧ g ∈ D₀.single ∧
+      (unfollowed = true ∧ (∃ p ∈ D₀.notFollows, p.2 = g) ∧
         Known t (registry.theory.normTerm (st.valuation ⟨i⟩))) →
     ¬ Known t (registry.theory.normTerm (.func g (constructionArgs st.valuation g))) →
-    ∃ t', DeductionOrder.GrowsBy registry D heads singles fresh acc t (block fresh acc st) t' ∧
+    ∃ t', DeductionOrder.GrowsBy registry D heads unfollowed fresh acc t (block fresh acc st) t' ∧
       GFact.KU (registry.theory.normTerm (.func g (constructionArgs st.valuation g))) ∈
         t'.persistent
 
 /-- A local order closure is the theory's order closure, where the other constructors keep their
-roots off its layer, its symbols of `single` have an argument and its symbols are not
-argument-wise. -/
+roots off its layer, its pairs that do not follow are of symbols with an argument and its symbols
+are not argument-wise. -/
 def LocalOrderClosure.toOrderClosure {D₀ : TheoryDeduction Sig}
     {heads : List (TransparentHead registry)} (c : LocalOrderClosure registry D₀ heads)
     (hroots : ∀ g, Sig.isDestructor g = false → D₀.inT g = false →
       ∀ args : List Sig.GTerm, onLayer D₀.inT (registry.theory.normTerm (.func g args)) = false)
-    (hsingle : ∀ g ∈ D₀.single, D₀.inT g = true ∧ 0 < Sig.funArity g)
+    (hnf : NotFollowsOk D₀)
     (hargwise : ∀ g, D₀.inT g = true → registry.theory.argwise g = false) :
     DeductionOrder.OrderClosure registry D₀ heads where
   block := c.block
-  singles := c.singles
+  unfollowed := c.unfollowed
   spec hF hacc hk hdo hth hg hi hrule hadm hkeys hcase hnot := by
     rcases hcase with hku | hs | ⟨-, h, -⟩
-    · exact c.spec (TheoryDeduction.AgreesOn.refl D₀) (.self hroots) hsingle hargwise hF hacc hk
+    · exact c.spec (TheoryDeduction.AgreesOn.refl D₀) (.self hroots) hnf hargwise hF hacc hk
         hdo hth hg hi hrule hadm hkeys (.inl hku) hnot
-    · exact c.spec (TheoryDeduction.AgreesOn.refl D₀) (.self hroots) hsingle hargwise hF hacc hk
+    · exact c.spec (TheoryDeduction.AgreesOn.refl D₀) (.self hroots) hnf hargwise hF hacc hk
         hdo hth hg hi hrule hadm hkeys (.inr hs) hnot
     · cases h
 
@@ -419,26 +428,27 @@ theories**: a step is handed to the block of the theory whose deconstruction it 
 def LocalOrderClosure.union {D₁ D₂ : TheoryDeduction Sig} {heads : List (TransparentHead registry)}
     (c₁ : LocalOrderClosure registry D₁ heads) (c₂ : LocalOrderClosure registry D₂ heads)
     (hdisj : ∀ g, D₁.inT g = true → D₂.inT g = false)
-    (hs₁ : ∀ g ∈ D₁.single, D₁.inT g = true) (hs₂ : ∀ g ∈ D₂.single, D₂.inT g = true)
+    (hs₁ : D₁.NotFollowsIn) (hs₂ : D₂.NotFollowsIn)
     (on₁ : D₁.NormalOnLayer registry.theory) (on₂ : D₂.NormalOnLayer registry.theory) :
     LocalOrderClosure registry (D₁.union D₂) heads where
   block fresh acc st :=
     if (theoryDeconstruction? D₁.inT st.lawfulRule.rule).isSome then c₁.block fresh acc st
     else c₂.block fresh acc st
-  singles := c₁.singles || c₂.singles
-  single_singles g hg := by
-    rcases List.mem_append.mp hg with h | h
-    · simp [c₁.single_singles g h]
-    · simp [c₂.single_singles g h]
+  unfollowed := c₁.unfollowed || c₂.unfollowed
+  unfollowed_of p hp := by
+    rcases List.mem_append.mp hp with h | h
+    · simp [c₁.unfollowed_of p h]
+    · simp [c₂.unfollowed_of p h]
   spec := by
     intro D hD hl hsing harg fresh acc t st g i hF hacc hk hdo hth hg hi hrule hadm hkeys hcase
       hnot
     by_cases h1 : D₁.inT g = true
     · rw [ite_eq_left (theoryDeconstruction?_isSome h1 hi hrule)]
       have hA := TheoryDeduction.AgreesOn.union_left hdisj hs₂
-      have hcase₁ := hcase.imp_right fun ⟨_, hgs, hk'⟩ =>
-        have hgs₁ : g ∈ D₁.single := (hA.single g h1).mp hgs
-        (⟨c₁.single_singles g hgs₁, hgs₁, hk'⟩ : c₁.singles = true ∧ _ ∧ _)
+      have hcase₁ := hcase.imp_right fun ⟨_, ⟨p, hp, hpg⟩, hk'⟩ =>
+        have hp₁ : p ∈ D₁.notFollows := (hA.notFollows p (.inr (hpg ▸ h1))).mp hp
+        (⟨c₁.unfollowed_of p hp₁, ⟨p, hp₁, hpg⟩, hk'⟩ :
+          c₁.unfollowed = true ∧ (∃ p ∈ D₁.notFollows, p.2 = g) ∧ _)
       obtain ⟨t', gr, hKU⟩ := c₁.spec (hD.trans hA) (hl.union_left hD hdisj on₂) hsing harg hF
         hacc hk hdo hth h1 hi hrule hadm hkeys hcase₁ hnot
       exact ⟨t', gr.mono fun h => by simp [h], hKU⟩
@@ -454,9 +464,10 @@ def LocalOrderClosure.union {D₁ D₂ : TheoryDeduction Sig} {heads : List (Tra
       have h2 : D₂.inT g = true := by
         simpa [TheoryDeduction.union, TheoryDeduction.unionInT, h1] using hg
       have hA := TheoryDeduction.AgreesOn.union_right hdisj hs₁
-      have hcase₂ := hcase.imp_right fun ⟨_, hgs, hk'⟩ =>
-        have hgs₂ : g ∈ D₂.single := (hA.single g h2).mp hgs
-        (⟨c₂.single_singles g hgs₂, hgs₂, hk'⟩ : c₂.singles = true ∧ _ ∧ _)
+      have hcase₂ := hcase.imp_right fun ⟨_, ⟨p, hp, hpg⟩, hk'⟩ =>
+        have hp₂ : p ∈ D₂.notFollows := (hA.notFollows p (.inr (hpg ▸ h2))).mp hp
+        (⟨c₂.unfollowed_of p hp₂, ⟨p, hp₂, hpg⟩, hk'⟩ :
+          c₂.unfollowed = true ∧ (∃ p ∈ D₂.notFollows, p.2 = g) ∧ _)
       obtain ⟨t', gr, hKU⟩ := c₂.spec (hD.trans hA) (hl.union_right hD hdisj on₁) hsing harg hF
         hacc hk hdo hth h2 hi hrule hadm hkeys hcase₂ hnot
       exact ⟨t', gr.mono fun h => by simp [h], hKU⟩
@@ -512,7 +523,7 @@ def NormalDeduction.PatternTests.union {D₁ D₂ : TheoryDeduction Sig}
 /-! ## Slices -/
 
 /-- **A theory's slice**: its tests, whose normal applications land on its layer (`onLayer`),
-the symbols of `single` with an argument, no deconstruction admitted at the second argument of
+its pairs that do not follow of symbols with an argument, no deconstruction admitted at the second argument of
 a commutative symbol (`commutative`), an application that is its own normal form is normal
 (`canonical`), its local closure, its pattern tests, and its local order closure, `none` for a
 theory without one. -/
@@ -520,7 +531,7 @@ structure Slice (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (heads : List (TransparentHead registry)) : Type where
   tests : TheoryDeduction Sig
   onLayer : tests.NormalOnLayer registry.theory
-  single : ∀ g ∈ tests.single, tests.inT g = true ∧ 0 < Sig.funArity g
+  notFollows : NotFollowsOk tests
   commutative : ∀ g ∈ registry.theory.commutative, tests.inT g = true →
     ∀ t keys, tests.admits g 1 t keys = false
   canonical : ∀ (g : Sig.FunSym) (args : List Sig.GTerm), tests.inT g = true →
@@ -540,12 +551,14 @@ def union (S₁ S₂ : Slice registry heads)
     (hdisj : ∀ g, S₁.tests.inT g = true → S₂.tests.inT g = false) : Slice registry heads where
   tests := S₁.tests.union S₂.tests
   onLayer := S₁.onLayer.union S₂.onLayer
-  single g hg := by
-    rcases List.mem_append.mp hg with h | h
-    · obtain ⟨h₁, h₂⟩ := S₁.single g h
-      exact ⟨by simp [TheoryDeduction.union, TheoryDeduction.unionInT, h₁], h₂⟩
-    · obtain ⟨h₁, h₂⟩ := S₂.single g h
-      exact ⟨by simp [TheoryDeduction.union, TheoryDeduction.unionInT, h₁], h₂⟩
+  notFollows p hp := by
+    rcases List.mem_append.mp hp with h | h
+    · obtain ⟨⟨h₁, h₂⟩, h₃, h₄⟩ := S₁.notFollows p h
+      exact ⟨⟨by simp [TheoryDeduction.union, TheoryDeduction.unionInT, h₁], h₂⟩,
+        by simp [TheoryDeduction.union, TheoryDeduction.unionInT, h₃], h₄⟩
+    · obtain ⟨⟨h₁, h₂⟩, h₃, h₄⟩ := S₂.notFollows p h
+      exact ⟨⟨by simp [TheoryDeduction.union, TheoryDeduction.unionInT, h₁], h₂⟩,
+        by simp [TheoryDeduction.union, TheoryDeduction.unionInT, h₃], h₄⟩
   commutative g hg hT t keys := by
     by_cases h1 : S₁.tests.inT g = true
     · simp only [TheoryDeduction.union, TheoryDeduction.dispatch, h1, ↓reduceIte]
@@ -564,12 +577,14 @@ def union (S₁ S₂ : Slice registry heads)
       simp only [TheoryDeduction.union, TheoryDeduction.dispatch, h1, Bool.false_eq_true,
           ↓reduceIte]
       exact S₂.canonical g args h2 h
-  closure := S₁.closure.union S₂.closure hdisj (fun g h => (S₁.single g h).1)
-    (fun g h => (S₂.single g h).1) S₁.onLayer S₂.onLayer
+  closure := S₁.closure.union S₂.closure hdisj (fun p h => ⟨(S₁.notFollows p h).1.1,
+    (S₁.notFollows p h).2.1⟩) (fun p h => ⟨(S₂.notFollows p h).1.1, (S₂.notFollows p h).2.1⟩)
+    S₁.onLayer S₂.onLayer
   patterns := S₁.patterns.union S₂.patterns
   order := match S₁.order, S₂.order with
-    | some c₁, some c₂ => some (c₁.union c₂ hdisj (fun g h => (S₁.single g h).1)
-        (fun g h => (S₂.single g h).1) S₁.onLayer S₂.onLayer)
+    | some c₁, some c₂ => some (c₁.union c₂ hdisj (fun p h => ⟨(S₁.notFollows p h).1.1,
+        (S₁.notFollows p h).2.1⟩) (fun p h => ⟨(S₂.notFollows p h).1.1, (S₂.notFollows p h).2.1⟩)
+        S₁.onLayer S₂.onLayer)
     | _, _ => none
 
 /-- **What the criteria need of the registry beyond the slice**, for the slice's symbols `inT`:
@@ -596,9 +611,9 @@ def requirements (S : Slice registry heads) (F : Facts registry S.tests.inT) :
   layer := F.layer
   roots := F.roots
   readers := F.readers
-  single := List.all_eq_true.mpr fun g hg => by
-    obtain ⟨h₁, h₂⟩ := S.single g hg
-    simp [h₁, h₂]
+  notFollows := List.all_eq_true.mpr fun p hp => by
+    obtain ⟨⟨h₁, h₂⟩, h₃, h₄⟩ := S.notFollows p hp
+    simp [h₁, h₂, h₃, h₄]
   onLayer := S.onLayer
   closure := S.closure.toClosure fun g hgd hgT args => (F.roots g hgd hgT args).1
   commutative := S.commutative
@@ -631,7 +646,7 @@ def orderRequirements (S : Slice registry heads) (F : Facts registry S.tests.inT
   deduction := S.requirements F
   commutative := F.commutative
   commutativeTheory := hcT
-  closure := c.toOrderClosure (fun g hgd hgT args => (F.roots g hgd hgT args).1) S.single
+  closure := c.toOrderClosure (fun g hgd hgT args => (F.roots g hgd hgT args).1) S.notFollows
     fun _ hg => (S.requirements F).normal.not_argwise hg
 
 /-- **Fresh names' requirements**, from the slice and fresh names' construction check. -/

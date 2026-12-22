@@ -18,8 +18,8 @@ the product split:
   before construction with fresh names (`DeductionOrder.Requirements.eliminateAt true`), whose
   first pass hands a forbidden step to the theory's block, which makes what the step concludes
   known as `KU` instead (`DeductionOrder.Requirements.eliminate_noForbidden`), then the product
-  split (`DeductionOrder.SplitClosure.eliminate`), whose steps are the trace's or no
-  deconstructions at a symbol of `single`, and so not forbidden
+  split (`DeductionOrder.SplitClosure.eliminate`), whose steps are the trace's or none that some
+  step may not follow, and so not forbidden
   (`DeductionOrder.SplitClosure.eliminate_noForbidden`);
 * **the result meets every criterion before it**: those are what the two eliminations establish
   and keep;
@@ -68,19 +68,19 @@ end ForbiddenDeconstruction
 
 namespace DeductionOrder
 
-/-- **A theory without a symbol of `single` forbids nothing**: a forbidden step is a
-deconstruction at such a symbol. -/
-theorem OrderClosure.forbidden_of_single_nil {registry : GRuleRegistry Sig}
+/-- **A theory in which every symbol follows every other forbids nothing**: a forbidden step is
+one that some step may not follow. -/
+theorem OrderClosure.forbidden_of_notFollows_nil {registry : GRuleRegistry Sig}
     [RegistryCarrier registry]
     {D : TheoryDeduction Sig} {heads : List (TransparentHead registry)}
-    (cl : OrderClosure registry D heads) (hs : D.single = []) (st : GStep Sig) :
+    (cl : OrderClosure registry D heads) (hs : D.notFollows = []) (st : GStep Sig) :
     cl.forbidden st = false := by
   cases h : cl.forbidden st with
   | false => rfl
   | true =>
-      obtain ⟨⟨g, hg, -⟩, -⟩ := cl.forbidden_single st h
-      rw [hs] at hg
-      cases hg
+      obtain ⟨⟨p, hp, -⟩, -⟩ := cl.forbidden_unfollowed st h
+      rw [hs] at hp
+      cases hp
 
 /-! ## The product split keeps it -/
 
@@ -97,24 +97,23 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 include hF htr hnd hp hc hfirst hfr
 
 /-- **The product split's elimination keeps a trace free of forbidden steps**, for forbidden steps
-that are deconstructions at a symbol of `single`: its steps are the trace's, no deconstructions at
-such a symbol, or `coerce`s. -/
+that some step may not follow: its steps are the trace's, none such, or `coerce`s. -/
 theorem SplitClosure.eliminate_noForbidden {forbidden : GStep Sig → Bool}
-    (hsingle : ∀ st, forbidden st = true → IsSingle hr.deduction st)
+    (hunf : ∀ st, forbidden st = true → Unfollowed hr.deduction st)
     (h : ForbiddenDeconstruction.criterion forbidden dt) :
     ForbiddenDeconstruction.criterion forbidden (S.eliminate dt) := by
   intro b hb
   cases hfb : forbidden b with
   | false => rfl
   | true =>
-      have hs := hsingle b hfb
+      have hs := hunf b hfb
       rcases S.mem_eliminate hr hb with hsim | ⟨hco, -⟩
       · let ⟨_, hs'⟩ := htr
         have hfrom := (S.simulate_spec hr hF hs' hnd hp hc hfirst hfr).choose_spec.2.2.2.2.2.2.1
         rcases hfrom b hsim with hb' | hns
         · rw [h b hb'] at hfb; cases hfb
         · exact absurd hs hns
-      · obtain ⟨g, -, hrg⟩ := hs
+      · obtain ⟨p, -, hrg⟩ := hs
         rw [hco] at hrg
         exact absurd hrg coerce_ne_kdTheoryRule
 
@@ -145,7 +144,7 @@ forbidden patterns are the theory's (`OrderClosure.patterns`). -/
     have h₁ := Builtin.nonRedundant_iff_freshOrder.mp hn₁
     exact R.split.eliminate_noForbidden R.deduction F.facts hv₁.1 h₁.2.1 h₁.2.2.1
       h₁.2.2.2.2.2.1 h₁.2.2.2.2.2.2.1 h₁.2.2.2.2.2.2.2
-      (fun st hst => (R.closure.forbidden_single st hst).1)
+      (fun st hst => (R.closure.forbidden_unfollowed st hst).1)
       (fun st hst => R.eliminate_noForbidden (fun _ => F.facts) hv.1 h'.2.1 h'.2.2.1
         h'.2.2.2.2.2 rfl st hst)
   preserves dt hv h :=

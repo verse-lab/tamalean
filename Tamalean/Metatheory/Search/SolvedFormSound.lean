@@ -212,7 +212,7 @@ theorem Builtin.nonRedundant_of_nonRedundantB {registry : GRuleRegistry Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
     {D : CriteriaData Sig} {w : List (StepD Sig)}
-    (hTh : R.deduction.deduction.inT = fun _ => false) (hs : R.deduction.deduction.single = [])
+    (hTh : R.deduction.deduction.inT = fun _ => false) (hs : R.deduction.deduction.notFollows = [])
     (hT : D.transparent = heads.map fun h => (h.f, h.arity))
     (hku : D.kuUnique = true) (hkd : D.kdUnique = true) (hF : D.freshNames = true)
     (hO : D.kdBeforeKu = true) (h : nonRedundantB registry D w = true) :
@@ -231,7 +231,7 @@ theorem Builtin.nonRedundant_of_nonRedundantB {registry : GRuleRegistry Sig}
       pairwise_of_B (fun _ _ => deconstructionFirstPair_of_B) _ hord,
       fun st hst => kdHasFreshName_of_B (hfresh st hst),
       by rw [R.split.groups_nil hT']; exact GroupSplit.criterion_nil _,
-      ForbiddenDeconstruction.criterion_of_false (R.closure.forbidden_of_single_nil hs) _⟩
+      ForbiddenDeconstruction.criterion_of_false (R.closure.forbidden_of_notFollows_nil hs) _⟩
 
 /-- **`nonRedundantB` with the data read off the built-in criteria** and their evidence
 (`Builtin.evidence`), which is the data the search and `certify` run with, on a
@@ -241,7 +241,7 @@ theorem Builtin.nonRedundant_of_checkerData {registry : GRuleRegistry Sig}
     {heads : List (TransparentHead registry)} (hm : MergeFacts registry)
     {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction} {w : List (StepD Sig)}
-    (hTh : R.deduction.deduction.inT = fun _ => false) (hs : R.deduction.deduction.single = [])
+    (hTh : R.deduction.deduction.inT = fun _ => false) (hs : R.deduction.deduction.notFollows = [])
     (h : nonRedundantB registry
       (@RedundancyCriteria.checkerData Sig _ registry _
         (Builtin.criteria registry heads R F)
@@ -342,7 +342,7 @@ witness's, so nothing is searched for. -/
 theorem Builtin.realized_of_realizesB {heads : List (TransparentHead registry)}
     {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction} {D : CriteriaData Sig}
-    (hTh : R.deduction.deduction.inT = fun _ => false) (hs : R.deduction.deduction.single = [])
+    (hTh : R.deduction.deduction.inT = fun _ => false) (hs : R.deduction.deduction.notFollows = [])
     (hT : D.transparent = heads.map fun h => (h.f, h.arity))
     (hku : D.kuUnique = true) (hkd : D.kdUnique = true) (hF : D.freshNames = true)
     (hO : D.kdBeforeKu = true)

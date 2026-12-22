@@ -232,7 +232,7 @@ theorem atomBlockKU_grows {fresh : Bool} (hF : fresh = true → DeductionOrder.F
     ∃ t', Grows registry C.tests heads fresh cur t
         (atomBlockKU registry heads C.constructors fresh cur u) t' ∧
       GFact.KU u ∈ t'.persistent := by
-  have hs := fun g (hg : g ∈ C.tests.single) => C.requirements.single_spec hg
+  have hs := C.requirements.notFollows_spec
   have hna := fun g (hg : C.tests.inT g = true) => C.normal.not_argwise hg
   have hco := C.normal.coerce_mem
   unfold atomBlockKU
@@ -278,8 +278,8 @@ theorem atomBlockKU_grows {fresh : Bool} (hF : fresh = true → DeductionOrder.F
         rw [hval v hv]
         have := hk.kd_freshFree hcur hf hKD
         simpa [GTerm.freshFree_func] using this
-      · rw [show C.tests.single = [S.exp] from rfl, List.mem_singleton] at hg
-        subst hg
+      · obtain ⟨hp1, -⟩ := TheoryDeduction.mem_notItself.mp hg
+        rw [List.mem_singleton.mp hp1] at hg'
         exact S.exp_ne_inv (kdTheoryRule_inj hi (hrule.symm.trans hg')).1.symm
     obtain ⟨t₂, g₂, hKU⟩ := kuFromKD_spec hs hna hco hF u _ t₁ (g₁.steps hcur) g₁.kept
       (Known.normal (g₁.steps hcur) (.inr hKD₁)) hKD₁
@@ -346,12 +346,13 @@ forbidden patterns are added where the frontend assembles the requirements
 def orderClosure (heads : List (TransparentHead registry)) :
     DeductionOrder.OrderClosure registry C.tests heads where
   block := orderBlock registry heads C.constructors
-  singles := false
+  unfollowed := false
   forbidden := forbiddenExp S C.tests.inT
-  forbidden_single st h := by
+  forbidden_unfollowed st h := by
     simp only [forbiddenExp, Bool.and_eq_true, decide_eq_true_eq] at h
     obtain ⟨-, -, hr⟩ := theoryDeconstruction?_eq_some h.1
-    exact ⟨⟨S.exp, by simp [show C.tests.single = [S.exp] from rfl], hr⟩, rfl⟩
+    exact ⟨⟨(S.exp, S.exp), by
+      simp [show C.tests.notFollows = TheoryDeduction.notItself [S.exp] from rfl], hr⟩, rfl⟩
   spec := by
     intro fresh acc t st g i hF hacc hk _ hth hg hi hrule hadm hkeys hprem hnk
     have hprem' : (GFact.KU (registry.theory.normTerm (st.valuation ⟨i⟩)) ∈ t.persistent ∧
