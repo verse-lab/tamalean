@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Engine.Theory.ExpRingNormalize
 public import Tamalean.Engine.Theory.ACNormalize
+public import Tamalean.Engine.Theory.Groups
 
 /-!
 # A normalizer described per symbol
@@ -532,6 +533,31 @@ the head or the arity. -/
 /-- The unions: the AC-only symbols, which the engine's AC code normalizes. -/
 def unions : List TSig.FunSym :=
   P.entries.filterMap fun e => if e.2 matches .acOnly then some e.1 else none
+
+/-- **A group without a merge at `op`, with inverse `i` and unit `u` kept.** -/
+def groupAtB (op i u : TSig.FunSym) : Bool :=
+  (match P.lookup op with
+    | some (.group i' u' none) => decide (i' = i) && decide (u' = u)
+    | _ => false) &&
+  (match P.lookup i with
+    | some (.inverse m u') => decide (m = op) && decide (u' = u)
+    | _ => false) &&
+  (match P.lookup u with
+    | some .kept => true
+    | _ => false)
+
+/-- **The groups**: one per entry of a group without a merge whose inverse and unit are the
+group's (`groupAtB`). -/
+def groups : List (SymbolGroup TSig) :=
+  P.entries.filterMap fun e => match e.2 with
+    | .group i u none => if P.groupAtB e.1 i u then some ⟨e.1, some i, u⟩ else none
+    | _ => none
+
+/-- **The tower heads**: the symbols of a group's action that distributes over no symbol. -/
+@[noinline] def towerHead (f : TSig.FunSym) : Bool :=
+  match P.lookup f with
+  | some (.root (.action (.group _ _ _) _ none)) => true
+  | _ => false
 
 /-- The AC symbols. -/
 def acDecls : List (AC.SpineDecl TSig) :=

@@ -177,6 +177,9 @@ structure CoeffLaw (nrm : GTerm TSig → GTerm TSig) (G : SymbolGroup TSig) : Pr
 def inTheory (isOpaque : TSig.FunSym → Bool) (G : SymbolGroup TSig) : Bool :=
   !isOpaque G.op && G.inv.all (!isOpaque ·) && !isOpaque G.unit
 
+/-- The group has an inverse symbol. -/
+@[noinline] def hasInverse (G : SymbolGroup TSig) : Bool := G.inv.isSome
+
 end SymbolGroup
 
 end Tamalean.Engine
