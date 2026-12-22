@@ -1,0 +1,128 @@
+/*
+  A Helios-style election over exponential ElGamal, over Tamalean's builtin
+  `diffie-hellman-additive`, which Tamarin does not load.
+
+  Two trustees each hold a share of the election key, `pk = 'g'^s1 * 'g'^s2`.  A voter's ballot is
+  an exponential ElGamal ciphertext `<'g'^r, 'g'^v * pk^r>` of a fresh vote `~v` with a proof of
+  knowledge of `r` bound to the election and the voter.  The board holds one slot per voter; the
+  tally multiplies the two ballots, each trustee publishes its partial decryption of the product,
+  and the result is `'g'^(v1 + v2)`.
+
+  Modelled symbolically:
+  * the proof that a ballot is well formed is `zk(<eid, V, c1, c2>, r)`, a function with no
+    equation, that the board checks by matching: only who knows `r` with `c1 = 'g'^r` builds it.
+    It proves no range of the vote;
+  * a dishonest trustee registers a share it knows (a proof of knowledge of the share) and its
+    partial decryption is the correct one (a proof of correct decryption): the share is read from
+    its registration;
+  * the board is an authentic channel: a ballot is a linear fact of its slot;
+  * a vote is a fresh exponent, so that its secrecy is a trace property.
+*/
+
+theory Vote
+begin
+
+builtins: diffie-hellman-additive
+
+functions: zk/2
+
+/* A trustee draws its share, and publishes its part of the key.  A registration has a handle
+   `~id` that binds the share to its part of the key. */
+rule Trustee_Register:
+  [ Fr(~id), Fr(~s) ]
+  -->
+  [ !Trustee($T, ~id, 'g' ^ ~s), !Share($T, ~id, ~s), Out('g' ^ ~s) ]
+
+/* A dishonest trustee registers a share the attacker knows. */
+rule Trustee_Dishonest:
+  [ Fr(~id), In(s) ]
+  --[ CorruptTrustee($T) ]->
+  [ !Trustee($T, ~id, 'g' ^ s), !Share($T, ~id, s) ]
+
+rule Trustee_Reveal:
+  [ !Share($T, id, s) ]
+  --[ CorruptTrustee($T) ]->
+  [ Out(s) ]
+
+/* An election with two trustees and two voters, each with one slot on the board. */
+rule Setup:
+  let pk = gmult(pk1, pk2)
+  in
+  [ !Trustee($T1, id1, pk1), !Trustee($T2, id2, pk2), Fr(~eid) ]
+  --[ Neq($T1, $T2), Neq($V1, $V2), Election(~eid, $T1, $T2, $V1, $V2) ]->
+  [ !Elec(~eid, $T1, $T2, pk), !Keyed(~eid, $T1, id1), !Keyed(~eid, $T2, id2),
+    Slot(~eid, $V1), Slot(~eid, $V2), Open(~eid), Out(<~eid, pk>) ]
+
+rule Vote:
+  let c1 = 'g' ^ ~r
+      c2 = gmult('g' ^ ~v, pk ^ ~r)
+  in
+  [ !Elec(eid, T1, T2, pk), Slot(eid, $V), Fr(~v), Fr(~r) ]
+  --[ Vote(eid, $V, 'g' ^ ~v), Cast(eid, $V, c1, c2) ]->
+  [ Ballot(eid, $V, c1, c2), Out(<eid, $V, c1, c2, zk(<eid, $V, c1, c2>, ~r)>) ]
+
+/* A dishonest voter's ballot: any ciphertext whose proof checks. */
+rule Vote_Dishonest:
+  let c1 = 'g' ^ r
+  in
+  [ !Elec(eid, T1, T2, pk), Slot(eid, $V), In(<eid, $V, c1, c2, zk(<eid, $V, c1, c2>, r)>) ]
+  --[ CorruptVoter(eid, $V) ]->
+  [ Ballot(eid, $V, c1, c2) ]
+
+/* The tally multiplies the two ballots of the board. */
+rule Tally_Aggregate:
+  [ Open(eid), Ballot(eid, V1, c11, c12), Ballot(eid, V2, c21, c22) ]
+  --[ Counted(eid, V1, c11, c12), Counted(eid, V2, c21, c22) ]->
+  [ !Agg(eid, gmult(c11, c21), gmult(c12, c22)), Due(eid),
+    Out(<eid, gmult(c11, c21), gmult(c12, c22)>) ]
+
+/* A trustee's partial decryption of a product of ballots, with the share of the election's key. */
+rule Trustee_Decrypt:
+  [ !Share($T, id, s), !Keyed(eid, $T, id), !Agg(eid, C1, C2) ]
+  -->
+  [ !PDec(eid, $T, C1 ^ s), Out(<eid, $T, C1 ^ s>) ]
+
+rule Tally_Publish:
+  let res = gmult(C2, gmult(D1, D2) ^ neg(one))
+  in
+  [ Due(eid), !Elec(eid, T1, T2, pk), !Agg(eid, C1, C2), !PDec(eid, T1, D1), !PDec(eid, T2, D2) ]
+  --[ Tally(eid, res) ]->
+  [ Out(<eid, res>) ]
+
+restriction inequality:
+  "All x y #i. Neq(x, y) @ #i ==> not (x = y)"
+
+/* The whole election runs: two honest voters, and the tally is the product of their votes. */
+lemma executable:
+  exists-trace
+  "Ex eid V1 V2 x1 x2 t #i #j #k. Vote(eid, V1, x1) @ #i & Vote(eid, V2, x2) @ #j
+     & Tally(eid, t) @ #k & not (V1 = V2) & t = gmult(x1, x2)
+     & not (Ex T #c. CorruptTrustee(T) @ #c) & not (Ex e V #c. CorruptVoter(e, V) @ #c)"
+
+/* With two honest votes on the board, the published tally is their product, whoever the
+   trustees are. */
+lemma tally_correct:
+  "All eid V1 V2 x1 x2 t #i #j #k. Vote(eid, V1, x1) @ #i & Vote(eid, V2, x2) @ #j
+     & Tally(eid, t) @ #k & not (V1 = V2)
+     ==> t = gmult(x1, x2)"
+
+/* The ballot counted for an honest voter is the one it cast. */
+lemma recorded_as_cast:
+  "All eid V c1 c2 d1 d2 #i #j. Cast(eid, V, c1, c2) @ #i & Counted(eid, V, d1, d2) @ #j
+     ==> c1 = d1 & c2 = d2"
+
+/* No copy of an honest ballot is counted for another voter: its proof names its voter. */
+lemma ballot_not_copied:
+  "All eid V W c1 c2 #i #j. Cast(eid, V, c1, c2) @ #i & Counted(eid, W, c1, c2) @ #j
+     ==> V = W"
+
+/* An honest vote stays secret while one trustee of its election is honest and no voter of its
+   election is dishonest: a dishonest co-voter learns the vote from the tally, which is inherent
+   to publishing a tally of two votes. */
+lemma vote_secrecy:
+  "All eid T1 T2 V1 V2 V x #e #i. Election(eid, T1, T2, V1, V2) @ #e & Vote(eid, V, x) @ #i
+     & not (Ex W #c. CorruptVoter(eid, W) @ #c)
+     & ((not (Ex #c. CorruptTrustee(T1) @ #c)) | (not (Ex #c. CorruptTrustee(T2) @ #c)))
+     ==> not (Ex #k. K(x) @ #k)"
+
+end

@@ -100,10 +100,15 @@ name = "mqv_spthy"
 path = "Tamalean/Examples/DHModule/MQV/mqv.spthy"
 text = true
 
+[[input_file]]
+name = "vote_spthy"
+path = "Tamalean/Examples/DHModule/Vote/vote.spthy"
+text = true
+
 [[lean_lib]]
 name = "Tamalean.Examples.DHModule"
 leanOptions = { weak.tamalean.searchCompiled = true }
-needs = ["elgamal_spthy", "mqv_spthy"]
+needs = ["elgamal_spthy", "mqv_spthy", "vote_spthy"]
 
 # A theory of the example's own, an associative and commutative `comb`, added to the model that
 # the reader reads from `comb_key.spthy` (`Tamalean/Examples/UserTheory/Model.lean`).  Lake does

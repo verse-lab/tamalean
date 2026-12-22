@@ -9,5 +9,6 @@ public import Tamalean.Examples.DHModule.ElGamal.Lemmas
 public import Tamalean.Examples.DHModule.ElGamal.Secrecy
 public import Tamalean.Examples.DHModule.MQV.Lemmas
 public import Tamalean.Examples.DHModule.MQV.Secrecy
+public import Tamalean.Examples.DHModule.Vote.Lemmas
 
 public section
