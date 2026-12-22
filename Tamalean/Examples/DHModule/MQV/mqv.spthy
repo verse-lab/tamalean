@@ -1,0 +1,87 @@
+/*
+  A port of a third-party file: MQV.spthy, the MQV case study of the artifact of Giampietro,
+  Sasse and Basin, "Beyond the Finite Variant Property: Extending Symbolic Diffie-Hellman Group
+  Models" (CSF 2026), https://doi.org/10.5281/zenodo.18261510.
+  Licence: Creative Commons Attribution 4.0, the licence of the source.
+  SPDX-License-Identifier: CC-BY-4.0
+
+  Changed: the builtin `DH-multiplication` is replaced by Tamalean's `diffie-hellman-additive`,
+  which Tamarin does not load.  The symbols are renamed: `dhExp(a, b)` is `a ^ b`,
+  `dhMult(a, b)` is `gmult(a, b)`, `dhPlus(a, b)` is `add(a, b)` and `dhTimesE(a, b)` is `a * b`;
+  the builtin's hash `dhMu` of group elements into exponents is the function `mu`, with no
+  equation.  Terms have no sorts: `FrDH(Fx)` is `Fr(~x)`, the attacker's fact `Kdh(Ey)` is
+  `In(y)`, an exponent variable `Ex` is a message variable `x`, and the generator `P'g'` is the
+  public name `'g'`.
+*/
+
+theory MQV
+begin
+
+builtins: diffie-hellman-additive, symmetric-encryption
+
+functions: mu/1
+
+rule GenKey:
+  [ Fr(~x) ]
+  -->
+  [ !SKey($A, ~x), !PubKey($A, 'g' ^ ~x), Out('g' ^ ~x) ]
+
+/* An attacker can register a public key for any private key it knows. */
+rule GenKeyCompromised:
+  [ In(y) ]
+  --[ Compromised($A) ]->
+  [ !PubKey($A, 'g' ^ y) ]
+
+rule InitiatorRole:
+  [ !SKey($I, ~ski), !PubKey($R, 'g' ^ skr), Fr(~ei) ]
+  --[ Neq($I, $R) ]->
+  [ Out('g' ^ ~ei), Initiated($I, $R, ~ski, ~ei, 'g' ^ skr) ]
+
+rule ReceiverRole:
+  let kAB = gmult('g' ^ ei, ('g' ^ ski) ^ mu('g' ^ ei)) ^ add(~er, ~skr * mu('g' ^ ~er))
+  in
+  [ !SKey($R, ~skr), !PubKey($I, 'g' ^ ski), In('g' ^ ei), Fr(~er), Fr(~m) ]
+  --[ Neq($I, $R), Neq(ski, ~skr), Neq(ei, ~er), RunningR($R, $I, kAB) ]->
+  [ Out('g' ^ ~er), Out(senc(<~m, 'R'>, kAB)), ReceiverSend($R, $I, kAB, ~m) ]
+
+rule InitiatorRole2:
+  let kAB = gmult('g' ^ er, ('g' ^ skr) ^ mu('g' ^ er)) ^ add(~ei, ~ski * mu('g' ^ ~ei))
+  in
+  [ In('g' ^ er), Initiated($I, $R, ~ski, ~ei, 'g' ^ skr), Fr(~m), In(senc(<m2, 'R'>, kAB)) ]
+  --[ Neq(er, ~ei), Neq(~ski, skr), AgreeKeyI($I, $R, kAB), RunningI($I, $R, kAB) ]->
+  [ Out(senc(<~m, 'I'>, kAB)) ]
+
+rule ReceiverRole2:
+  [ In(senc(<m2, 'I'>, k)), ReceiverSend($R, $I, k, ~m) ]
+  --[ Neq(~m, m2), AgreeKeyR($R, $I, k) ]->
+  [ ]
+
+restriction inequality:
+  "All x y #i. Neq(x, y) @ #i ==> not (x = y)"
+
+lemma executable:
+  exists-trace
+  "Ex I R k #i #j. AgreeKeyI(I, R, k) @ #i & AgreeKeyR(R, I, k) @ #j
+     & not (Ex #c C. Compromised(C) @ #c)"
+
+lemma secrecyI:
+  "All I R k #i. AgreeKeyI(I, R, k) @ #i & (not (Ex #c. Compromised(I) @ #c))
+     & (not (Ex #c. Compromised(R) @ #c))
+     ==> not (Ex #j. K(k) @ #j)"
+
+lemma agreementI:
+  "All I R k #i. AgreeKeyI(I, R, k) @ #i & (not (Ex #c. Compromised(I) @ #c))
+     & (not (Ex #c. Compromised(R) @ #c))
+     ==> Ex #j. RunningR(R, I, k) @ #j"
+
+lemma secrecyR:
+  "All R I k #i. AgreeKeyR(R, I, k) @ #i & (not (Ex #c. Compromised(I) @ #c))
+     & (not (Ex #c. Compromised(R) @ #c))
+     ==> not (Ex #j. K(k) @ #j)"
+
+lemma agreementR:
+  "All R I k #i. AgreeKeyR(R, I, k) @ #i & (not (Ex #c. Compromised(I) @ #c))
+     & (not (Ex #c. Compromised(R) @ #c))
+     ==> Ex #j. RunningI(I, R, k) @ #j"
+
+end

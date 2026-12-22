@@ -7,5 +7,7 @@ public import Tamalean.Examples.DHModule.ForwardSecrecy
 public import Tamalean.Examples.DHModule.Types
 public import Tamalean.Examples.DHModule.ElGamal.Lemmas
 public import Tamalean.Examples.DHModule.ElGamal.Secrecy
+public import Tamalean.Examples.DHModule.MQV.Lemmas
+public import Tamalean.Examples.DHModule.MQV.Secrecy
 
 public section
