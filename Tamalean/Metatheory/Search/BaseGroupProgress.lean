@@ -96,7 +96,7 @@ divide.  `?0·?0 = ~1`, where `2` does not divide `1`, and `?0·?1 = <?0, ?1>`. 
   let d := fun v => patCoeff G v l - patCoeff G v r
   us.any fun u => countAtom T G sorted rirrs u &&
     let free := us.filter fun q => !(decide (q = u) || (countAtom T G sorted rirrs q
-      && atomsApart T neqs irrs sortedPats sorts q u) || insideAtom G T.argwise rirrs u q)
+      && atomsApart T neqs irrs sortedPats sorts q u) || insideAtom G T.argwise rirrs (nameAtom T G sorted rirrs) u q)
     d u % (Int.gcd G.modulus (gcdList (free.map d)) : Int) != 0
 
 /-- **The counting closers refute the equation `l = r` of the context `ctx`** (`groupConflict`,

@@ -27,7 +27,8 @@ The two counting closers (`Checker.groupConflict`, `Checker.atomConflict`,
 2. **the occurs check through the group** (`insideAtom`): a metavariable strictly inside the atom,
    below argument-wise heads, irreducible applications and the inverse, counts it `0` times:
    `?0·?1 = <?0, ?1>`, `~1·?0 = h(?0)`, `inv(?0) = h(?0)`, the irreducible `'g'^?0 = inv(?0)` and
-   `?3 = inv('g'^?3)` close, by the kernel and over every trace; under xor, `?0 ⊕ ?1 = <?0, ?1>`;
+   `?3 = inv('g'^?3)` close, by the kernel and over every trace; under xor, `?0 ⊕ ?1 = <?0, ?1>`,
+   and, below a sum whose other summands are names, `?0 ⊕ ~1 ⊕ <~2 ⊕ ?0, ~3>` sorted fresh;
 3. **what stays open**: a metavariable inside the atom below a product, whose factors may cancel
    (`exp(?0, ?1·?1·?2) = ?1·?2` irreducible, a neighbour with a solution, and
    `exp(?0, ?1·?2) = ?1·?2`), and a metavariable that is no atom of the equation's sides;
@@ -223,6 +224,25 @@ example {dt : GDetailedTrace S} (h : CtxRealized registry dt pairEq) : False :=
 
 -- left: `?0 ⊕ ?2 = <?0, ?1>`, where `?2` may be anything
 #guard !atomConflict registry [Constraint.eqTerm (xorP (mv 0) (mv 2)) (pairP (mv 0) (mv 1))]
+
+private def isFresh (t : Pat) : Constraint S := .termCondition (.isFresh t)
+
+/-- **Below a sum whose other summands are names**: `?0 ⊕ ~1 ⊕ <~2 ⊕ ?0, ~3>` sorted fresh.  The
+pair is no name, `~1` is apart from it, and `?0`, inside it below `~2 ⊕ ?0`, counts it `0` times,
+as `~2` counts no application. -/
+private def sortedSum : Ctx S :=
+  [isFresh (mv 1), isFresh (mv 2), isFresh (mv 3),
+    isFresh (xorP (xorP (mv 0) (mv 1)) (pairP (xorP (mv 2) (mv 0)) (mv 3)))]
+
+example : atomConflict registry sortedSum = true := by decide +kernel
+
+example {dt : GDetailedTrace S} (h : CtxRealized registry dt sortedSum) : False :=
+  atomConflict_sound registry _ (by decide +kernel) h
+
+-- left: `?4 ⊕ ?0` inside the pair, where `?4` may cancel what `?0` counts
+#guard !atomConflict registry
+  [isFresh (mv 1), isFresh (mv 3),
+    isFresh (xorP (xorP (mv 0) (mv 1)) (pairP (xorP (mv 4) (mv 0)) (mv 3)))]
 
 end Xor
 

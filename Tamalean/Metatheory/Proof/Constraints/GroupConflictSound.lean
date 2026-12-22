@@ -602,26 +602,51 @@ theorem coeff_self_func {G : SymbolGroup Sig.toGTermSignature} {f : Sig.FunSym}
   simp
 
 @[simp] theorem occursThroughList_eq (G : SymbolGroup Sig.toGTermSignature)
-    (argwise : Sig.FunSym → Bool) (irrs : List Sig.GTermPattern) (x : TermMetaId)
-    (ps : List Sig.GTermPattern) :
-    occursThroughList G argwise irrs x ps = ps.any (occursThrough G argwise irrs x) := by
+    (argwise : Sig.FunSym → Bool) (irrs : List Sig.GTermPattern)
+    (named : Sig.GTermPattern → Bool) (x : TermMetaId) (ps : List Sig.GTermPattern) :
+    occursThroughList G argwise irrs named x ps =
+      ps.any (occursThrough G argwise irrs named x) := by
   induction ps with
   | nil => rfl
   | cons p ps ih => simp [occursThroughList, ih]
 
-/-- **Up the path the counts see through, a term at least as large as `U` keeps a count**: where
-`?x` occurs in `p` on such a path (`occursThrough`) and `?x`'s normal form counts `U`, the normal
-form of `p`'s value counts some term at least as large as `U`.  At `?x`, `U` itself; through the
-inverse, the same term, its count negated (the coefficient law); through an application whose
-normal form is its head over its arguments' normal forms (`HeadOverArgs`), the application's
-normal form, which counts itself once and is larger than the argument's normal form, which is at
-least as large as the term it counts (`sizeOf_le_of_coeff_ne`). -/
+/-- **A pattern whose atoms are all names counts no application** (modulo the group's modulus),
+by the coefficient law. -/
+theorem coeff_app_of_named (T : GTheory Sig) {G : SymbolGroup Sig.toGTermSignature}
+    (hlaw : G.CoeffLaw T.normTerm) {tv : Sig.TermValuation} {named : Sig.GTermPattern → Bool}
+    (hnamed : ∀ q, named q = true →
+      (T.normTerm (q.eval tv)).IsFresh ∨ (T.normTerm (q.eval tv)).IsConst)
+    {W : Sig.GTerm} (hW : ∃ g bs, W = .func g bs) {c : Sig.GTermPattern}
+    (hc : ∀ q ∈ G.atomsP c, named q = true) :
+    G.coeff W (T.normTerm (c.eval tv)) % G.modulus = 0 := by
+  rw [patSum_coeff T hlaw tv W c, patSum_congr G c (w' := fun _ => 0) (fun q hq => ?_),
+    patSum_zero, Int.zero_emod]
+  have hn := hnamed q (hc q hq)
+  unfold SymbolGroup.coeff
+  rw [degree_name G _ hn]
+  obtain ⟨g, bs, rfl⟩ := hW
+  rcases hn with hn | hn <;>
+    generalize T.normTerm (q.eval tv) = t at hn <;> cases t <;>
+      simp_all [GTerm.IsFresh, GTerm.IsConst]
+
+/-- **Up the path the counts see through, an application at least as large as `U` keeps a
+count**: where `?x` occurs in `p` on such a path (`occursThrough`) and `?x`'s normal form counts
+the application `U`, the normal form of `p`'s value counts some application at least as large as
+`U`.  At `?x`, `U` itself; through the inverse, the same term, its count negated (the coefficient
+law); through the group's operation with an operand whose atoms are names (`named`), the same
+term, which those count `0` times (`coeff_app_of_named`); through an application whose normal
+form is its head over its arguments' normal forms (`HeadOverArgs`), the application's normal
+form, which counts itself once and is larger than the argument's normal form, which is at least
+as large as the term it counts (`sizeOf_le_of_coeff_ne`). -/
 theorem occursThrough_count (T : GTheory Sig) {G : SymbolGroup Sig.toGTermSignature}
     (hlaw : G.CoeffLaw T.normTerm) {tv : Sig.TermValuation} {irrs : List Sig.GTermPattern}
-    (hsee : HeadOverArgs T tv irrs) {x : TermMetaId} {U : Sig.GTerm}
+    (hsee : HeadOverArgs T tv irrs) {named : Sig.GTermPattern → Bool}
+    (hnamed : ∀ q, named q = true →
+      (T.normTerm (q.eval tv)).IsFresh ∨ (T.normTerm (q.eval tv)).IsConst)
+    {x : TermMetaId} {U : Sig.GTerm} (hU : ∃ g bs, U = .func g bs)
     (hx : G.coeff U (T.normTerm (tv x)) % G.modulus ≠ 0) :
-    ∀ p : Sig.GTermPattern, occursThrough G T.argwise irrs x p = true →
-      ∃ W : Sig.GTerm, sizeOf U ≤ sizeOf W ∧
+    ∀ p : Sig.GTermPattern, occursThrough G T.argwise irrs named x p = true →
+      ∃ W : Sig.GTerm, sizeOf U ≤ sizeOf W ∧ (∃ g bs, W = .func g bs) ∧
         G.coeff W (T.normTerm (p.eval tv)) % G.modulus ≠ 0 := by
   have hm : G.modulus = 0 ∨ G.modulus = 2 := by
     unfold SymbolGroup.modulus; split <;> simp
@@ -630,14 +655,38 @@ theorem occursThrough_count (T : GTheory Sig) {G : SymbolGroup Sig.toGTermSignat
   | metaVar y =>
       intro h
       have hy : y = x := by simpa [occursThrough] using h
-      exact ⟨U, Nat.le_refl _, by rw [hy, GTermPattern.eval_metaVar]; exact hx⟩
+      exact ⟨U, Nat.le_refl _, hU, by rw [hy, GTermPattern.eval_metaVar]; exact hx⟩
   | fresh _ | const _ => intro h; simp [occursThrough] at h
   | func f args ih =>
       intro h
       simp only [occursThrough, occursThroughList_eq, Bool.and_eq_true, Bool.or_eq_true,
         List.any_eq_true] at h
-      obtain ⟨hstep, q, hq, hocc⟩ := h
-      obtain ⟨W, hUW, hW⟩ := ih q hq hocc
+      rcases h with ⟨hstep, q, hq, hocc⟩ | ⟨hop, hthr⟩
+      rotate_left
+      · -- the group's operation, the other operand's atoms names
+        have hf : f = G.op := by simpa using hop
+        subst hf
+        match args, ih, hthr with
+        | [a, b], ih, hthr =>
+            simp only [occursThroughOp, Bool.or_eq_true, Bool.and_eq_true, List.all_eq_true]
+              at hthr
+            have hmul := hlaw.mul
+            rcases hthr with ⟨ha, hb⟩ | ⟨hb, ha⟩
+            · obtain ⟨W, hUW, hWapp, hW⟩ := ih a (by simp) ha
+              refine ⟨W, hUW, hWapp, ?_⟩
+              show G.coeff W (T.normTerm (G.mulT (a.eval tv) (b.eval tv))) % G.modulus ≠ 0
+              rw [hmul, Int.add_emod, coeff_app_of_named T hlaw hnamed hWapp hb, Int.add_zero,
+                Int.emod_emod]
+              exact hW
+            · obtain ⟨W, hUW, hWapp, hW⟩ := ih b (by simp) hb
+              refine ⟨W, hUW, hWapp, ?_⟩
+              show G.coeff W (T.normTerm (G.mulT (a.eval tv) (b.eval tv))) % G.modulus ≠ 0
+              rw [hmul, Int.add_emod, coeff_app_of_named T hlaw hnamed hWapp ha, Int.zero_add,
+                Int.emod_emod]
+              exact hW
+        | [], _, hthr | [_], _, hthr | _ :: _ :: _ :: _, _, hthr =>
+            simp [occursThroughOp] at hthr
+      obtain ⟨W, hUW, hWapp, hW⟩ := ih q hq hocc
       rcases hstep with ⟨hi, hlen⟩ | ⟨hng, hseen⟩
       rotate_left
       · -- an application that is its head over its arguments' normal forms
@@ -646,7 +695,7 @@ theorem occursThrough_count (T : GTheory Sig) {G : SymbolGroup Sig.toGTermSignat
         simp only [Bool.not_eq_true', Bool.or_eq_false_iff, beq_eq_false_iff_ne] at hng
         obtain ⟨⟨h₁, h₂⟩, h₃⟩ := hng
         have hf := hsee f args hseen
-        refine ⟨T.normTerm ((GTermPattern.func f args).eval tv), ?_, ?_⟩
+        refine ⟨T.normTerm ((GTermPattern.func f args).eval tv), ?_, ⟨f, _, hf⟩, ?_⟩
         · have h1 := sizeOf_le_of_coeff_ne G W _ (coeff_ne_zero_of_emod hW)
           have h2 : sizeOf (T.normTerm (q.eval tv)) <
               sizeOf (T.normTerm ((GTermPattern.func f args).eval tv)) := by
@@ -662,7 +711,7 @@ theorem occursThrough_count (T : GTheory Sig) {G : SymbolGroup Sig.toGTermSignat
           match args, hlen with
           | [a], _ => exact ⟨a, rfl⟩
         obtain rfl : q = a := by simpa using hq
-        refine ⟨W, hUW, ?_⟩
+        refine ⟨W, hUW, hWapp, ?_⟩
         have hinv := hlaw.inv W (q.eval tv)
         simp only [SymbolGroup.invT, hi'] at hinv
         rw [GTermPattern.eval_func, List.map_cons, List.map_nil, hinv]
@@ -677,8 +726,11 @@ atom's normal form, its head over its arguments' normal forms (`HeadOverArgs`); 
 at least as large as the atom's normal form. -/
 theorem insideAtom_coeff (T : GTheory Sig) {G : SymbolGroup Sig.toGTermSignature}
     (hlaw : G.CoeffLaw T.normTerm) {tv : Sig.TermValuation} {irrs : List Sig.GTermPattern}
-    (hsee : HeadOverArgs T tv irrs) {u q : Sig.GTermPattern}
-    (h : insideAtom G T.argwise irrs u q = true) :
+    (hsee : HeadOverArgs T tv irrs) {named : Sig.GTermPattern → Bool}
+    (hnamed : ∀ q, named q = true →
+      (T.normTerm (q.eval tv)).IsFresh ∨ (T.normTerm (q.eval tv)).IsConst)
+    {u q : Sig.GTermPattern}
+    (h : insideAtom G T.argwise irrs named u q = true) :
     G.coeff (T.normTerm (u.eval tv)) (T.normTerm (q.eval tv)) % G.modulus = 0 := by
   cases u with
   | metaVar _ | fresh _ | const _ => simp [insideAtom] at h
@@ -690,7 +742,8 @@ theorem insideAtom_coeff (T : GTheory Sig) {G : SymbolGroup Sig.toGTermSignature
           obtain ⟨hseen, a, ha, hocc⟩ := h
           refine Classical.byContradiction fun hne => ?_
           rw [GTermPattern.eval_metaVar] at hne
-          obtain ⟨W, hUW, hW⟩ := occursThrough_count T hlaw hsee hne a hocc
+          obtain ⟨W, hUW, -, hW⟩ := occursThrough_count T hlaw hsee hnamed
+            ⟨f, _, hsee f args hseen⟩ hne a hocc
           have h1 := sizeOf_le_of_coeff_ne G W _ (coeff_ne_zero_of_emod hW)
           have h2 : sizeOf (T.normTerm (a.eval tv)) <
               sizeOf (T.normTerm ((GTermPattern.func f args).eval tv)) := by
@@ -698,8 +751,26 @@ theorem insideAtom_coeff (T : GTheory Sig) {G : SymbolGroup Sig.toGTermSignature
             exact GTerm.sizeOf_lt_of_mem_args (List.mem_map.mpr ⟨a, ha, rfl⟩)
           omega
 
-/-- **The count of one atom refutes an equation** (the core of `atomConflict_sound`): the sides
-`L` and `R` have one normal form, `u` is an atom, and every atom of the sides but `u` and those
+/-- **The atoms `nameAtom` takes for names have names for normal forms**: they are no
+applications, and `countAtom` takes them for atoms (`countAtom_degreeAtom`). -/
+theorem nameAtom_name (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
+    {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+    {π : Nat → Nat → Option (Nat × Nat)} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    (G : SymbolGroup Sig.toGTermSignature) :
+    ∀ q, nameAtom registry.theory G (closeUnderDefs (ctxDefs registry.theory ctx)
+      ((ctxDefs registry.theory ctx).length + 1) (atomMetas ctx))
+      ((irreducibleApps ctx).map (resolveN (ctxDefs registry.theory ctx)
+        ((ctxDefs registry.theory ctx).length + 1))) q = true →
+      (registry.theory.normTerm (q.eval tv)).IsFresh ∨
+        (registry.theory.normTerm (q.eval tv)).IsConst
+  | .func _ _, h => by simp [nameAtom] at h
+  | .metaVar m, h => countAtom_degreeAtom registry henv G (.metaVar m) h
+  | .fresh n, h => countAtom_degreeAtom registry henv G (.fresh n) h
+  | .const c, h => countAtom_degreeAtom registry henv G (.const c) h
+
+/-- **The count of one atom refutes an equation** (the core of `atomConflict_sound`): the normal
+forms of `L` and `R` count `u`'s normal form alike, `u` is an atom, and every atom of the sides but `u` and those
 of `free` counts `u`'s normal form `U` a multiple of the group's modulus times (`0`, for an atom
 apart from `u` or a metavariable inside it).  The coefficient of `U` is `1` in `u`, `0` modulo the
 modulus in those, and some integer in the atoms of `free`; so the difference of the counts of `u`
@@ -708,8 +779,11 @@ atoms of `free`, each times an integer, and the greatest common divisor of those
 divides it. -/
 theorem atomConflict_core (T : GTheory Sig) {G : SymbolGroup Sig.toGTermSignature}
     (hlaw : G.CoeffLaw T.normTerm) (tv : Sig.TermValuation) {L R : Sig.GTermPattern}
-    (heq : T.normTerm (L.eval tv) = T.normTerm (R.eval tv)) {us : List Sig.GTermPattern}
-    (hus : ∀ x, x ∈ G.atomsP L ∨ x ∈ G.atomsP R → x ∈ us) {u : Sig.GTermPattern}
+    {u : Sig.GTermPattern}
+    (heq : G.coeff (T.normTerm (u.eval tv)) (T.normTerm (L.eval tv)) % G.modulus =
+      G.coeff (T.normTerm (u.eval tv)) (T.normTerm (R.eval tv)) % G.modulus)
+    {us : List Sig.GTermPattern}
+    (hus : ∀ x, x ∈ G.atomsP L ∨ x ∈ G.atomsP R → x ∈ us)
     (hu : DegreeAtom T G tv u) {free : List Sig.GTermPattern}
     (hknown : ∀ q ∈ us, q ≠ u → q ∉ free →
       G.coeff (T.normTerm (u.eval tv)) (T.normTerm (q.eval tv)) % G.modulus = 0)
@@ -799,10 +873,10 @@ theorem knownSort_sound {T : GTheory Sig} {tv : Sig.TermValuation}
   | metaVar m => exact hcond x h
   | func f args => exact hcond x h
 
-/-- **Two atoms the test tells apart have different normal forms**: by a negated equation (of
-`neqs`, which hold), the theory's clash test, the heads of their normal forms
+/-- **Two patterns the test tells apart at their roots have different normal forms**: by a
+negated equation (of `neqs`, which hold), the theory's clash test, the heads of their normal forms
 (`knownHead_sound`), or their sorts (`knownSort_sound`, where the conditions of `sorts` hold). -/
-theorem atomsApart_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+theorem rootApart_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {dt : GDetailedTrace Sig}
     {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     {π : Nat → Nat → Option (Nat × Nat)} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
@@ -811,7 +885,7 @@ theorem atomsApart_sound (registry : GRuleRegistry Sig) [RegistryCarrier registr
       registry.theory.normTerm (e.1.eval tv) ≠ registry.theory.normTerm (e.2.eval tv))
     {sorts : List (GTermCondition Sig.toGTermSignature)}
     (hsorts : ∀ c ∈ sorts, c.evalT registry.theory tv) {a b : Sig.GTermPattern}
-    (h : atomsApart registry.theory neqs
+    (h : rootApart registry.theory neqs
       (irreducibleHeads (resolveN (ctxDefs registry.theory ctx)
         ((ctxDefs registry.theory ctx).length + 1)) ctx)
       ((sortConds ctx).map fun c => resolveN (ctxDefs registry.theory ctx)
@@ -819,7 +893,7 @@ theorem atomsApart_sound (registry : GRuleRegistry Sig) [RegistryCarrier registr
     registry.theory.normTerm (a.eval tv) ≠ registry.theory.normTerm (b.eval tv) := by
   have hres := resolveN_sound registry.theory tv (ctxDefs_sound registry henv)
     ((ctxDefs registry.theory ctx).length + 1)
-  unfold atomsApart at h
+  unfold rootApart at h
   simp only [Bool.or_eq_true] at h
   rcases h with ((h | h) | h) | h
   · obtain ⟨e, he, hab⟩ := List.any_eq_true.mp h
@@ -863,6 +937,66 @@ theorem atomsApart_sound (registry : GRuleRegistry Sig) [RegistryCarrier registr
         simp_all [GTerm.IsFresh, GTerm.IsConst]
     · cases h
 
+mutual
+
+/-- **Two patterns the test tells apart have different normal forms**: at their roots
+(`rootApart_sound`), or as applications of one argument-wise symbol, whose normal forms are the
+symbol over their arguments' normal forms, with two arguments at one position apart. -/
+theorem atomsApart_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
+    {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+    {π : Nat → Nat → Option (Nat × Nat)} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    {neqs : List (Sig.GTermPattern × Sig.GTermPattern)}
+    (hneqs : ∀ e ∈ neqs,
+      registry.theory.normTerm (e.1.eval tv) ≠ registry.theory.normTerm (e.2.eval tv))
+    {sorts : List (GTermCondition Sig.toGTermSignature)}
+    (hsorts : ∀ c ∈ sorts, c.evalT registry.theory tv) : ∀ {a b : Sig.GTermPattern},
+    atomsApart registry.theory neqs
+      (irreducibleHeads (resolveN (ctxDefs registry.theory ctx)
+        ((ctxDefs registry.theory ctx).length + 1)) ctx)
+      ((sortConds ctx).map fun c => resolveN (ctxDefs registry.theory ctx)
+        ((ctxDefs registry.theory ctx).length + 1) (condPattern c)) sorts a b = true →
+    registry.theory.normTerm (a.eval tv) ≠ registry.theory.normTerm (b.eval tv)
+  | .func f as, .func g bs, h => by
+      simp only [atomsApart, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h
+      rcases h with h | ⟨⟨rfl, hf⟩, hargs⟩
+      · exact rootApart_sound registry henv hneqs hsorts h
+      · have hsee := headOverArgs_irreducibleApps registry henv
+        rw [hsee f as (by simp [hf]), hsee f bs (by simp [hf])]
+        intro he
+        injection he with _ he
+        exact argsApart_sound registry henv hneqs hsorts hargs he
+  | .metaVar _, _, h | .fresh _, _, h | .const _, _, h | .func _ _, .metaVar _, h
+  | .func _ _, .fresh _, h | .func _ _, .const _, h =>
+      rootApart_sound registry henv hneqs hsorts (by simpa only [atomsApart] using h)
+
+/-- **Argument lists the test tells apart have different normal forms** (`argsApart`). -/
+theorem argsApart_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
+    {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+    {π : Nat → Nat → Option (Nat × Nat)} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    {neqs : List (Sig.GTermPattern × Sig.GTermPattern)}
+    (hneqs : ∀ e ∈ neqs,
+      registry.theory.normTerm (e.1.eval tv) ≠ registry.theory.normTerm (e.2.eval tv))
+    {sorts : List (GTermCondition Sig.toGTermSignature)}
+    (hsorts : ∀ c ∈ sorts, c.evalT registry.theory tv) : ∀ {as bs : List Sig.GTermPattern},
+    argsApart registry.theory neqs
+      (irreducibleHeads (resolveN (ctxDefs registry.theory ctx)
+        ((ctxDefs registry.theory ctx).length + 1)) ctx)
+      ((sortConds ctx).map fun c => resolveN (ctxDefs registry.theory ctx)
+        ((ctxDefs registry.theory ctx).length + 1) (condPattern c)) sorts as bs = true →
+    as.map (fun a => registry.theory.normTerm (a.eval tv)) ≠
+      bs.map fun b => registry.theory.normTerm (b.eval tv)
+  | a :: as, b :: bs, h => by
+      simp only [argsApart, Bool.or_eq_true] at h
+      simp only [List.map_cons]
+      rcases h with h | h
+      · exact fun he => atomsApart_sound registry henv hneqs hsorts h (by injection he)
+      · exact fun he => argsApart_sound registry henv hneqs hsorts h (by injection he)
+  | [], _, h | _ :: _, [], h => by simp [argsApart] at h
+
+end
+
 /-- The context's sort conditions, read through its definitions, hold. -/
 theorem sortConds_resCond (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {dt : GDetailedTrace Sig}
@@ -882,6 +1016,42 @@ theorem sortConds_resCond (registry : GRuleRegistry Sig) [RegistryCarrier regist
       cases cond <;>
         simpa only [Constraint.holds, GTermCondition.evalT, resCond, hres] using hcond
   | _ => simp at hdc
+
+/-- **A pattern `apartFromName` accepts has a normal form that is no name of the sort**: an
+application by its head (`knownHead_sound`), or a name of the other sort (`knownSort_sound`). -/
+theorem apartFromName_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
+    {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+    {π : Nat → Nat → Option (Nat × Nat)} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    {sorts : List (GTermCondition Sig.toGTermSignature)}
+    (hsorts : ∀ c ∈ sorts, c.evalT registry.theory tv) {fresh : Bool} {u : Sig.GTermPattern}
+    (h : apartFromName registry.theory
+      (irreducibleHeads (resolveN (ctxDefs registry.theory ctx)
+        ((ctxDefs registry.theory ctx).length + 1)) ctx)
+      ((sortConds ctx).map fun c => resolveN (ctxDefs registry.theory ctx)
+        ((ctxDefs registry.theory ctx).length + 1) (condPattern c)) sorts fresh u = true)
+    {N : Sig.GTerm} (hN : if fresh then N.IsFresh else N.IsConst) :
+    registry.theory.normTerm (u.eval tv) ≠ N := by
+  have hres := resolveN_sound registry.theory tv (ctxDefs_sound registry henv)
+    ((ctxDefs registry.theory ctx).length + 1)
+  unfold apartFromName at h
+  simp only [Bool.or_eq_true] at h
+  rcases h with h | h
+  · split at h
+    · rename_i g hk
+      obtain ⟨bs, hbs⟩ := knownHead_sound registry henv hres hk
+      rw [hbs]
+      rintro rfl
+      cases fresh <;> simp [GTerm.IsFresh, GTerm.IsConst] at hN
+    · cases h
+  · split at h
+    · rename_i x hk
+      have sx := knownSort_sound hsorts hk
+      rintro rfl
+      generalize registry.theory.normTerm (u.eval tv) = t at sx hN
+      cases x <;> cases fresh <;> simp at h <;> cases t <;>
+        simp_all [GTerm.IsFresh, GTerm.IsConst]
+    · cases h
 
 /-- **A term whose normal form is a name, by the counts of its atoms** (the core of the second
 half of `atomConflict_sound`): the name's coefficient in itself is `1`, and, by the coefficient
@@ -954,7 +1124,7 @@ theorem atomConflict_sound (registry : GRuleRegistry Sig) [RegistryCarrier regis
   have hres := resolveN_sound registry.theory tv (ctxDefs_sound registry henv)
     ((ctxDefs registry.theory ctx).length + 1)
   simp only [List.any_eq_true, Bool.or_eq_true, Bool.and_eq_true] at h
-  obtain ⟨G, hG, h | ⟨p, hp, hdiv⟩⟩ := h
+  obtain ⟨G, hG, h | ⟨p, hp, hdiv⟩ | ⟨c, hc, u, hu, ⟨hatom, hname⟩, hdiv⟩⟩ := h
   rotate_left
   · -- a term a sort condition says is a name
     obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hp
@@ -962,6 +1132,50 @@ theorem atomConflict_sound (registry : GRuleRegistry Sig) [RegistryCarrier regis
     rw [IsAtomNorm, ← hres] at hat
     exact sortedCount_core registry.theory (registry.theory.groups_sound G hG).2.coeffLaw tv hat
       (by simpa only [bne_iff_ne, ne_eq] using hdiv)
+  · -- an atom of a term a sort condition says is a name, which is no name of that sort
+    have hsorts := sortConds_resCond registry henv hres
+    have hlawC := (registry.theory.groups_sound G hG).2.coeffLaw
+    have hN : if condFresh c then (registry.theory.normTerm ((condPattern c).eval tv)).IsFresh
+        else (registry.theory.normTerm ((condPattern c).eval tv)).IsConst := by
+      have := hsorts c hc
+      cases c <;> exact this
+    have hname' := apartFromName_sound registry henv hsorts hname hN
+    have hunit : ∀ w : Sig.GTermPattern → Int, patSum G w (.func G.unit []) = 0 := by
+      intro w; simp [patSum]
+    refine atomConflict_core registry.theory hlawC tv (L := condPattern c) (R := .func G.unit [])
+      (us := (G.atomsP (condPattern c)).eraseDups) ?_ (fun x hx => ?_)
+      (countAtom_degreeAtom registry henv G u hatom) (fun q hq hqu hqf => ?_)
+      (by simpa only [hunit, Int.sub_zero, bne_iff_ne, ne_eq] using hdiv)
+    · rw [patSum_coeff registry.theory hlawC tv _ (.func G.unit []), hunit]
+      have hname0 : G.coeff (registry.theory.normTerm (u.eval tv))
+          (registry.theory.normTerm ((condPattern c).eval tv)) = 0 := by
+        unfold SymbolGroup.coeff
+        rw [degree_name G _ (by split at hN <;> simp [hN])]
+        simp [Ne.symm hname']
+      rw [hname0]
+    · rcases hx with hx | hx
+      · exact List.mem_eraseDups.mpr hx
+      · simp [SymbolGroup.atomsP] at hx
+    · rw [List.mem_filter, not_and] at hqf
+      have hp := hqf hq
+      simp only [Bool.not_eq_true', Bool.not_eq_false, Bool.or_eq_true, decide_eq_true_eq, hqu,
+        false_or, Bool.and_eq_true] at hp
+      rcases hp with ⟨hqa, hap⟩ | hin
+      · have hneqs : ∀ e ∈ (negEqs ctx).map fun (a, b) =>
+            (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) a,
+              resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) b),
+            registry.theory.normTerm (e.1.eval tv) ≠ registry.theory.normTerm (e.2.eval tv) := by
+          intro e he
+          obtain ⟨⟨x, y⟩, hxy, rfl⟩ := List.mem_map.mp he
+          dsimp only
+          rw [hres, hres]
+          exact negEqs_sound registry henv _ hxy
+        have hne := atomsApart_sound registry henv hneqs hsorts hap
+        rw [degreeAtom_coeff (countAtom_degreeAtom registry henv G q hqa)]
+        simp [hne]
+      · exact insideAtom_coeff registry.theory hlawC (headOverArgs_irreducibleApps registry henv)
+          (nameAtom_name registry henv G)
+          hin
   obtain ⟨lr, hlr, u, hu, hatom, hdiv⟩ := h
   obtain ⟨⟨l, r⟩, h0, rfl⟩ := List.mem_map.mp hlr
   dsimp only at hu hatom hdiv
@@ -982,7 +1196,8 @@ theorem atomConflict_sound (registry : GRuleRegistry Sig) [RegistryCarrier regis
     rw [hres, hres]
     exact negEqs_sound registry henv _ hxy
   have hlawC := (registry.theory.groups_sound G hG).2.coeffLaw
-  refine atomConflict_core registry.theory hlawC tv heq
+  refine atomConflict_core registry.theory hlawC tv (u := u)
+    (congrArg (fun X => G.coeff (registry.theory.normTerm (u.eval tv)) X % G.modulus) heq)
     (fun x hx => List.mem_eraseDups.mpr (List.mem_append.mpr hx))
     (countAtom_degreeAtom registry henv G u hatom) (fun q hq hqu hqf => ?_)
     (by simpa only [bne_iff_ne, ne_eq] using hdiv)
@@ -994,6 +1209,7 @@ theorem atomConflict_sound (registry : GRuleRegistry Sig) [RegistryCarrier regis
   · have hne := atomsApart_sound registry henv hneqs (sortConds_resCond registry henv hres) hap
     rw [degreeAtom_coeff (countAtom_degreeAtom registry henv G q hqa)]
     simp [hne]
-  · exact insideAtom_coeff registry.theory hlawC (headOverArgs_irreducibleApps registry henv) hin
+  · exact insideAtom_coeff registry.theory hlawC (headOverArgs_irreducibleApps registry henv)
+          (nameAtom_name registry henv G) hin
 
 end Tamalean.Metatheory.Refutation.Checker

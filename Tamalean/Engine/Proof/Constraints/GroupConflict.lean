@@ -110,11 +110,11 @@ def knownSort (sorts : List (GTermCondition Sig.toGTermSignature)) :
   | p => if sorts.contains (.isFresh p) then some true
       else if sorts.contains (.isConst p) then some false else none
 
-/-- **Two patterns whose instances the context tells apart**: a negated equation of the two
-(`neqs`, the context's after its definitions), the theory's clash test, what is known of the
-heads of their normal forms (`knownHead`: an application and a name, or applications of two
+/-- **Two patterns whose instances the context tells apart at their roots**: a negated equation
+of the two (`neqs`, the context's after its definitions), the theory's clash test, what is known
+of the heads of their normal forms (`knownHead`: an application and a name, or applications of two
 symbols), or their sorts (`knownSort`: a fresh name and a public one). -/
-def atomsApart (T : GTheory Sig) (neqs : List (Sig.GTermPattern × Sig.GTermPattern))
+def rootApart (T : GTheory Sig) (neqs : List (Sig.GTermPattern × Sig.GTermPattern))
     (irrs : List (Sig.FunSym × Sig.GTermPattern)) (sorted : List Sig.GTermPattern)
     (sorts : List (GTermCondition Sig.toGTermSignature)) (a b : Sig.GTermPattern) : Bool :=
   neqs.any (fun e =>
@@ -127,29 +127,90 @@ def atomsApart (T : GTheory Sig) (neqs : List (Sig.GTermPattern × Sig.GTermPatt
       | some x, some y => x != y
       | _, _ => false
 
+mutual
+
+/-- **Two patterns whose instances the context tells apart**: at their roots (`rootApart`), or
+applications of one symbol at which the carrier normalizes argument-wise with two arguments at one
+position apart: `h(<~a, ~b>)` and `h(<?x, ~b>)` where `?x ≠ ~a`. -/
+def atomsApart (T : GTheory Sig) (neqs : List (Sig.GTermPattern × Sig.GTermPattern))
+    (irrs : List (Sig.FunSym × Sig.GTermPattern)) (sorted : List Sig.GTermPattern)
+    (sorts : List (GTermCondition Sig.toGTermSignature)) :
+    Sig.GTermPattern → Sig.GTermPattern → Bool
+  | .func f as, .func g bs => rootApart T neqs irrs sorted sorts (.func f as) (.func g bs) ||
+      (decide (f = g) && T.argwise f && argsApart T neqs irrs sorted sorts as bs)
+  | a, b => rootApart T neqs irrs sorted sorts a b
+
+/-- Two lists of arguments with two at one position apart (`atomsApart`). -/
+def argsApart (T : GTheory Sig) (neqs : List (Sig.GTermPattern × Sig.GTermPattern))
+    (irrs : List (Sig.FunSym × Sig.GTermPattern)) (sorted : List Sig.GTermPattern)
+    (sorts : List (GTermCondition Sig.toGTermSignature)) :
+    List Sig.GTermPattern → List Sig.GTermPattern → Bool
+  | a :: as, b :: bs => atomsApart T neqs irrs sorted sorts a b ||
+      argsApart T neqs irrs sorted sorts as bs
+  | _, _ => false
+
+end
+
+/-- Whether a sort condition says fresh (`true`) or public (`false`). -/
+def condFresh : GTermCondition Sig.toGTermSignature → Bool
+  | .isFresh _ => true
+  | .isConst _ => false
+
+/-- **A pattern whose normal forms are no name of the sort `fresh`** (fresh where `true`): by
+their heads, applications (`knownHead`), or by their sort, the other one (`knownSort`). -/
+def apartFromName (T : GTheory Sig) (irrs : List (Sig.FunSym × Sig.GTermPattern))
+    (sorted : List Sig.GTermPattern) (sorts : List (GTermCondition Sig.toGTermSignature))
+    (fresh : Bool) (u : Sig.GTermPattern) : Bool :=
+  (match knownHead T irrs sorted u with
+    | some (some _) => true
+    | _ => false)
+    || match knownSort sorts u with
+      | some x => x != fresh
+      | none => false
+
 /-! ## A metavariable inside an atom -/
+
+/-- **An atom whose normal forms are names**: a name, or a metavariable `countAtom` takes for an
+atom (`named`). -/
+def nameAtom (T : GTheory Sig) (G : SymbolGroup Sig.toGTermSignature) (sorted : List TermMetaId)
+    (rirrs : List Sig.GTermPattern) : Sig.GTermPattern → Bool
+  | .func _ _ => false
+  | p => countAtom T G sorted rirrs p
 
 mutual
 
 /-- **`?x` occurs in the pattern on a path the counts of `G` see through**: at its root, below
-the inverse of `G`, or below an application of a symbol outside `G` at which the carrier
-normalizes argument-wise (`argwise`) or that the context says is irreducible (`irrs`, after its
-definitions).  Not below the group's operation: the factors of a product may cancel. -/
+the inverse of `G`, below an application of a symbol outside `G` at which the carrier normalizes
+argument-wise (`argwise`) or that the context says is irreducible (`irrs`, after its
+definitions), or below the group's operation where every atom of the other operand is a name
+(`named`, `nameAtom`), which counts no application.  Not below the operation otherwise: the
+factors of a product may cancel. -/
 def occursThrough (G : SymbolGroup Sig.toGTermSignature) (argwise : Sig.FunSym → Bool)
-    (irrs : List Sig.GTermPattern) (x : TermMetaId) : Sig.GTermPattern → Bool
+    (irrs : List Sig.GTermPattern) (named : Sig.GTermPattern → Bool) (x : TermMetaId) :
+    Sig.GTermPattern → Bool
   | .metaVar y => y == x
   | .fresh _ | .const _ => false
   | .func f args =>
-      ((G.inv == some f && args.length == 1)
+      (((G.inv == some f && args.length == 1)
         || (!(f == G.op || G.inv == some f || f == G.unit)
           && (argwise f || irrs.contains (.func f args))))
-      && occursThroughList G argwise irrs x args
+      && occursThroughList G argwise irrs named x args)
+      || (f == G.op && occursThroughOp G argwise irrs named x args)
 
 /-- `occursThrough` in one of the patterns. -/
 def occursThroughList (G : SymbolGroup Sig.toGTermSignature) (argwise : Sig.FunSym → Bool)
-    (irrs : List Sig.GTermPattern) (x : TermMetaId) : List Sig.GTermPattern → Bool
+    (irrs : List Sig.GTermPattern) (named : Sig.GTermPattern → Bool) (x : TermMetaId) :
+    List Sig.GTermPattern → Bool
   | [] => false
-  | p :: ps => occursThrough G argwise irrs x p || occursThroughList G argwise irrs x ps
+  | p :: ps => occursThrough G argwise irrs named x p || occursThroughList G argwise irrs named x ps
+
+/-- `occursThrough` in one of two operands, every atom of the other a name (`named`). -/
+def occursThroughOp (G : SymbolGroup Sig.toGTermSignature) (argwise : Sig.FunSym → Bool)
+    (irrs : List Sig.GTermPattern) (named : Sig.GTermPattern → Bool) (x : TermMetaId) :
+    List Sig.GTermPattern → Bool
+  | [a, b] => (occursThrough G argwise irrs named x a && (G.atomsP b).all named)
+      || (occursThrough G argwise irrs named x b && (G.atomsP a).all named)
+  | _ => false
 
 end
 
@@ -159,10 +220,11 @@ says is irreducible (`irrs`, after its definitions), and `q` occurs in one of it
 (`occursThrough`).  The normal form of `u`'s value is then larger than every atom that `q`'s
 normal form counts, so `q` counts `u`'s normal form `0` times. -/
 def insideAtom (G : SymbolGroup Sig.toGTermSignature) (argwise : Sig.FunSym → Bool)
-    (irrs : List Sig.GTermPattern) (u q : Sig.GTermPattern) : Bool :=
+    (irrs : List Sig.GTermPattern) (named : Sig.GTermPattern → Bool) (u q : Sig.GTermPattern) :
+    Bool :=
   match u, q with
   | .func f args, .metaVar x =>
-      (argwise f || irrs.contains (.func f args)) && occursThroughList G argwise irrs x args
+      (argwise f || irrs.contains (.func f args)) && occursThroughList G argwise irrs named x args
   | _, _ => false
 
 /-- **An equation whose sides count an atom differently**, after the context's definitions, in a
@@ -183,12 +245,16 @@ degrees, which count atoms by head (`groupConflict`), do not separate them.  `?x
 `?x·?x = DH_neutral`.  `?0·?1 = <?0, ?1>` counts the pair once on the right, and `?0` and `?1`,
 which are inside it, count it `0` times: `0` does not divide `1`.  So do `inv(?0) = h(?0)`, and
 `exp('g', ?0) = inv(?0)` where the exponentiation is irreducible.  A metavariable inside the atom
-below a product is not one, since the factors may cancel: `exp(b, x·y·y) = x·y`, with the
-exponentiation irreducible, is left.
+below a product is one where the other factors are names (`nameAtom`), which count no
+application: `?0 ⊕ ~1 ⊕ h(~2 ⊕ ?0)` sorted fresh.  Where they may cancel, it is not:
+`exp(b, x·y·y) = x·y`, with the exponentiation irreducible, is left.
 
 So too a term a sort condition says is a name, after the definitions (where `~a := ?x·?x` is
 one): the name's coefficient in itself is `1`, a sum of the counts of the term's atoms, each times
-an integer, so their greatest common divisor and the modulus divide `1`. -/
+an integer, so their greatest common divisor and the modulus divide `1`.  And an atom `u` of
+such a term that is no name of the condition's sort (`apartFromName`) has coefficient `0` in the
+name, so the count of `u` is refuted as in an equation of the term with the name:
+`~a ⊕ ~b ⊕ $c` sorted public where `~a ≠ ~b`, whose atom `~a` nothing else may count. -/
 def atomConflict (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig) : Bool :=
   let T := registry.theory
   if T.groups.isEmpty then false else
@@ -208,10 +274,18 @@ def atomConflict (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx 
       let d := fun v => patCoeff G v l - patCoeff G v r
       us.any fun u => countAtom T G sorted rirrs u &&
         let free := us.filter fun q => !(decide (q = u) || (countAtom T G sorted rirrs q
-          && atomsApart T neqs irrs sortedPats sorts q u) || insideAtom G T.argwise rirrs u q)
+          && atomsApart T neqs irrs sortedPats sorts q u) || insideAtom G T.argwise rirrs (nameAtom T G sorted rirrs) u q)
         d u % (Int.gcd G.modulus (gcdList (free.map d)) : Int) != 0)
-    || sortedPats.any fun p =>
+    || (sortedPats.any (fun p =>
       (1 : Int) % (Int.gcd G.modulus
-        (gcdList ((G.atomsP p).eraseDups.map fun v => patCoeff G v p)) : Int) != 0
+        (gcdList ((G.atomsP p).eraseDups.map fun v => patCoeff G v p)) : Int) != 0)
+    || sorts.any fun c =>
+      let p := condPattern c
+      let us := (G.atomsP p).eraseDups
+      us.any fun u => countAtom T G sorted rirrs u &&
+        apartFromName T irrs sortedPats sorts (condFresh c) u &&
+        let free := us.filter fun q => !(decide (q = u) || (countAtom T G sorted rirrs q
+          && atomsApart T neqs irrs sortedPats sorts q u) || insideAtom G T.argwise rirrs (nameAtom T G sorted rirrs) u q)
+        patCoeff G u p % (Int.gcd G.modulus (gcdList (free.map (patCoeff G · p))) : Int) != 0)
 
 end Tamalean.Engine.Refutation.Checker
