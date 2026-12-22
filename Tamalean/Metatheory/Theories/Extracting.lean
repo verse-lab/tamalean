@@ -147,14 +147,14 @@ theorem Laws.fires {T : GTheory Sig} {inT : Sig.FunSym → Bool} {d : Sig.FunSym
   ⟨L.inT_d, L.arity_d, L.fires_onLayer, L.fires_not_d⟩
 
 /-- **What tests `D` say at `d`**: the layer's symbols are theirs, a normal application at `d` is
-one where the rule does not fire, `d`'s deconstruction is admitted where it fires, and `d` is not
-`single`. -/
+one where the rule does not fire, `d`'s deconstruction is admitted where it fires, and `d` is in no
+pair that does not follow. -/
 structure AtD (T : GTheory Sig) (inT : Sig.FunSym → Bool) (d : Sig.FunSym)
     (D : TheoryDeduction Sig) : Prop where
   inT : ∀ g, inT g = true → D.inT g = true
   normalApp : ∀ args, D.normalApp d args = !extractingFires T d args
   admits : ∀ i t keys, D.admits d i t keys = extractingAdmits T d d i t keys
-  single : d ∉ D.single
+  notFollows : ∀ p ∈ D.notFollows, p.1 ≠ d ∧ p.2 ≠ d
 
 /-- Tests that agree with the theory's say at `d` what its tests say. -/
 theorem AtD.of_agrees {T : GTheory Sig} {inT : Sig.FunSym → Bool} {d : Sig.FunSym}
@@ -163,7 +163,12 @@ theorem AtD.of_agrees {T : GTheory Sig} {inT : Sig.FunSym → Bool} {d : Sig.Fun
   inT g hg := hD.inT g hg
   normalApp args := by rw [hD.normalApp d hdT]; simp [deduction, extractingNormalApp]
   admits i t keys := by rw [hD.admits d hdT]; rfl
-  single h := by have := (hD.single d hdT).mp h; cases this
+  notFollows p hp := by
+    refine ⟨fun h => ?_, fun h => ?_⟩
+    · have := (hD.notFollows p (.inl (by rw [h]; exact hdT))).mp hp
+      cases this
+    · have := (hD.notFollows p (.inr (by rw [h]; exact hdT))).mp hp
+      cases this
 
 /-- **The tests on the patterns of a context**: no deconstruction at a theory symbol has an
 admitted instance, but `d`'s at its first argument, and that one has none on a pattern the rule
@@ -703,7 +708,7 @@ theorem keys_argVal (c : Sig.GTerm) (keys : List Sig.GTerm) (f : Sig.GTerm → S
   simp [argVal, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa using h₂)]
 
 /-- **`d`'s deconstruction at the first argument is admitted where the rule fires**, by tests
-that say at `d` what the theory's say, and it is no `single` deconstruction. -/
+that say at `d` what the theory's say, and it follows every step. -/
 theorem deconstruction_extends (hok : NormalConstruction.okB registry inT = true)
     (hdT : inT d = true) (hd : Sig.isDestructor d = false) {D : TheoryDeduction Sig}
     (hA : AtD registry.theory inT d D) {cur : GDetailedTrace Sig}
@@ -718,7 +723,7 @@ theorem deconstruction_extends (hok : NormalConstruction.okB registry inT = true
   have hkn : keys.map registry.theory.normTerm = keys :=
     (List.map_congr_left fun k hk => (hkeys k hk).1).trans (List.map_id _)
   refine Extends.deconstruction (NormalConstruction.okB_kdTheory_mem hok hdT hd h0) hi
-    (by simpa using hlen) h0 (fun k hk => ?_) ?_ fun hs => absurd hs hA.single
+    (by simpa using hlen) h0 (fun k hk => ?_) ?_ fun _ p hp hpg => absurd hpg (hA.notFollows p hp).2
   · cases k with
     | zero => simpa [hc] using hKD
     | succ k =>
@@ -872,7 +877,7 @@ def kuOf (heads : List (TransparentHead registry)) (fresh : Bool) (cur : GDetail
   if kuConcludedIn cur u then [] else kuFromKD registry heads fresh cur u
 
 /-- **The ways of deconstruction before construction's closure**: blocks that grow the run
-without a deconstruction at a symbol of `single`, `kuOf` for `KU` of a known term, under tests that
+without a step some step may not follow, `kuOf` for `KU` of a known term, under tests that
 say at `d` what the theory's say. -/
 theorem growsMoves (hdT : inT d = true) (h0 : 0 < Sig.funArity d) (hd : Sig.isDestructor d = false)
     (hok : NormalConstruction.okB registry inT = true)
@@ -922,8 +927,8 @@ theorem growsMoves (hdT : inT d = true) (h0 : 0 < Sig.funArity d) (hd : Sig.isDe
       | true => exact absurd (.inl ((ku_mem_iff hcur).mpr hku)) hnk
     · rw [hval v hv]
       exact hfr hf
-    · obtain ⟨rfl, -⟩ := kdTheoryRule_inj h0 (hrule.symm.trans hg')
-      exact hA.single hg
+    · obtain ⟨hd1, -⟩ := kdTheoryRule_inj h0 (hrule.symm.trans hg')
+      exact (hA.notFollows g hg).1 hd1.symm
   constructFresh hf {cur t c keys} hcur hk hc hkeys hlen hff := by
     have hF' := hF hf
     have hcon : ∀ {u}, Known t u → u.Constructible := fun hu => by

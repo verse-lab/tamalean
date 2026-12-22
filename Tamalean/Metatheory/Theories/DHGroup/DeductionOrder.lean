@@ -350,7 +350,8 @@ def orderClosure (heads : List (TransparentHead registry)) :
   forbidden_unfollowed st h := by
     simp only [forbiddenExp, Bool.and_eq_true, decide_eq_true_eq] at h
     obtain ⟨-, -, hr⟩ := theoryDeconstruction?_eq_some h.1
-    exact ⟨⟨S.exp, by simp [show C.tests.single = [S.exp] from rfl], hr⟩, rfl⟩
+    exact ⟨⟨(S.exp, S.exp), by
+      simp [show C.tests.notFollows = TheoryDeduction.notItself [S.exp] from rfl], hr⟩, rfl⟩
   exists_block := ⟨orderBlock registry heads C.constructors, by
     intro fresh acc t st g i hF hacc hk _ hth hg hi hrule hadm hkeys hprem hnk
     have hprem' : (GFact.KU (registry.theory.normTerm (st.valuation ⟨i⟩)) ∈ t.persistent ∧

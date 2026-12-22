@@ -116,13 +116,13 @@ cancels and keeps, and at the inverse of a term that is no atom. -/
 
 end Merged
 
-/-- **The tests of normal deduction at a group whose atoms merge**, and at `C`: no symbol is
-`single`. -/
+/-- **The tests of normal deduction at a group whose atoms merge**, and at `C`: every symbol
+follows every other. -/
 def deductionM {Sig : GProtocolSignature} (op i u C : Sig.FunSym) (n j : Nat)
     (h hi e : Sig.FunSym) : TheoryDeduction Sig where
   inT := mergedSymbols op i u C
   normalApp := normalAppM op i u C n j h hi e
   admits := admitsM op i u C n j h hi e
-  single := []
+  notFollows := []
 
 end Tamalean.Engine.Theories.Group

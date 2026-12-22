@@ -500,10 +500,11 @@ variable {D : TheoryDeduction Sig} (hD : D.AgreesOn D₀)
 include hD
 
 include C in
-theorem not_single {g : Sig.FunSym} (hg : groupSymbols op i u g = true) : g ∉ D.single :=
+theorem not_notFollows {p : Sig.FunSym × Sig.FunSym}
+    (hg : groupSymbols op i u p.1 = true ∨ groupSymbols op i u p.2 = true) : p ∉ D.notFollows :=
   fun hs => by
-    have := (hD.single g (C.tests.inT g hg)).mp hs
-    rw [C.tests.single] at this
+    have := (hD.notFollows p (hg.imp (C.tests.inT _) (C.tests.inT _))).mp hs
+    rw [C.tests.notFollows] at this
     cases this
 
 include C in
@@ -577,7 +578,7 @@ theorem dOp_extends {cur : GDetailedTrace Sig} {s : GState Sig} (hcrit : normalD
     (by
       rw [hD.admits op (C.tests.inT op (by simp [groupSymbols]))]
       simp [C.tests.admits_op, argVal, har, List.range_succ, ht, hk, hnc, hkp])
-    (fun hs => absurd hs (C.not_single hD (by simp [groupSymbols])))
+    (fun _ p hp hpg => absurd hp (C.not_notFollows hD (.inr (by rw [hpg]; simp [groupSymbols]))))
 
 include C in
 /-- **`d_inv_0(t)`**, for a normal `t` the run has as `KD` that is no atom. -/
@@ -600,7 +601,7 @@ theorem dInv_extends {cur : GDetailedTrace Sig} {s : GState Sig} (hcrit : normal
     (by
       rw [hD.admits i (C.tests.inT i (by simp [groupSymbols]))]
       simp [C.tests.admits_inv, argVal, har, ht, hna'])
-    (fun hs => absurd hs (C.not_single hD (by simp [groupSymbols])))
+    (fun _ p hp hpg => absurd hp (C.not_notFollows hD (.inr (by rw [hpg]; simp [groupSymbols]))))
 
 include C in
 /-- **The block that makes a signed leaf's value known**, after a run on which the term is a leaf:

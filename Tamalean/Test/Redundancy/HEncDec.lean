@@ -102,20 +102,20 @@ def baseRun : RunClosure registry base.tests [pairingHead] :=
       (NonCancelling.runClosure (symbolIs (Sig := protocolSig) .hpk)
         (NormalConstruction.okB_parts hpkOk).1 ⟨_, _, _, registry_split⟩
         (fun _ h => NormalConstruction.okB_not_destructor hpkOk h) hpk_offLayer [pairingHead]) disjoint₁
-      (fun g h => (plainSlice.single g h).1) (fun g h => (hpkSlice.single g h).1)
+      (fun p h => ⟨(plainSlice.notFollows p h).1.1, (plainSlice.notFollows p h).2.1⟩) (fun p h => ⟨(hpkSlice.notFollows p h).1.1, (hpkSlice.notFollows p h).2.1⟩)
       plainSlice.onLayer hpkSlice.onLayer).union
-    (cipherFacts.runClosure [pairingHead]) disjoint₂ (fun g h => (lowSlice.single g h).1)
-    (fun g h => (cipherSlice.single g h).1) lowSlice.onLayer cipherSlice.onLayer
+    (cipherFacts.runClosure [pairingHead]) disjoint₂ (fun p h => ⟨(lowSlice.notFollows p h).1.1, (lowSlice.notFollows p h).2.1⟩)
+    (fun p h => ⟨(cipherSlice.notFollows p h).1.1, (cipherSlice.notFollows p h).2.1⟩) lowSlice.onLayer cipherSlice.onLayer
 
 /-- Their order closure. -/
 def baseOrder : LocalOrderClosure registry base.tests [pairingHead] :=
   (((plainFacts.loc.localOrderClosure [pairingHead]).union
       (NonCancelling.localOrderClosure registry.theory (symbolIs (Sig := protocolSig) .hpk)
         [pairingHead]) disjoint₁
-      (fun g h => (plainSlice.single g h).1) (fun g h => (hpkSlice.single g h).1)
+      (fun p h => ⟨(plainSlice.notFollows p h).1.1, (plainSlice.notFollows p h).2.1⟩) (fun p h => ⟨(hpkSlice.notFollows p h).1.1, (hpkSlice.notFollows p h).2.1⟩)
       plainSlice.onLayer hpkSlice.onLayer).union
     (cipherFacts.loc.localOrderClosure [pairingHead]) disjoint₂
-    (fun g h => (lowSlice.single g h).1) (fun g h => (cipherSlice.single g h).1)
+    (fun p h => ⟨(lowSlice.notFollows p h).1.1, (lowSlice.notFollows p h).2.1⟩) (fun p h => ⟨(cipherSlice.notFollows p h).1.1, (cipherSlice.notFollows p h).2.1⟩)
     lowSlice.onLayer cipherSlice.onLayer)
 
 /-- **Decryption's laws over the slices below**, from the table's entries. -/

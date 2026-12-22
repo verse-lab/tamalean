@@ -555,7 +555,7 @@ theorem tests {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] {T :
     simp only [deductionM, admitsM, ↓reduceIte]
     rcases keys with _ | ⟨k, _ | ⟨_, _⟩⟩ <;> rfl
   admits_inv idx t keys := by simp [deductionM, admitsM, hio]
-  single := rfl
+  notFollows := rfl
   other g args hg hgX hlen hargs hn := by
     have hgC : g = C := by
       simp only [deductionM, mergedSymbols, hgX, Bool.false_or, decide_eq_true_eq] at hg

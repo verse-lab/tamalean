@@ -140,7 +140,7 @@ end Split
     have h₁ := Builtin.nonRedundant_iff_freshOrder.mp hn₁
     exact R.split.eliminate_noForbidden R.deduction F.facts hv₁.1 h₁.2.1 h₁.2.2.1
       h₁.2.2.2.2.2.1 h₁.2.2.2.2.2.2.1 h₁.2.2.2.2.2.2.2
-      (fun st hst => (R.closure.forbidden_single st hst).1)
+      (fun st hst => (R.closure.forbidden_unfollowed st hst).1)
       (fun st hst => R.eliminate_noForbidden (fun _ => F.facts) hv.1 h'.2.1 h'.2.2.1
         h'.2.2.2.2.2 rfl st hst)
   preserves dt hv h :=

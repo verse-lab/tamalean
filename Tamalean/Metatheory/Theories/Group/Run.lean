@@ -35,7 +35,7 @@ abbrev OtherKUClosure.Spec (registry : GRuleRegistry Sig) [RegistryCarrier regis
     (D₀ : TheoryDeduction Sig) (op i u : Sig.FunSym) (heads : List (TransparentHead registry))
     (block : Bool → GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig) : Prop :=
   ∀ {D : TheoryDeduction Sig}, D.AgreesOn D₀ → D.LandsOff registry.theory D₀ →
-    (∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g) →
+    (NotFollowsOk D) →
     (∀ g, D.inT g = true → registry.theory.argwise g = false) →
     ∀ {fresh : Bool} {acc : GDetailedTrace Sig} {t : GState Sig} {g : Sig.FunSym}
       {args : List Sig.GTerm}, (fresh = true → DeductionOrder.FreshFacts registry D) →

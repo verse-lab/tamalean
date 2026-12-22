@@ -110,7 +110,7 @@ theorem constructionLaws : registry.theory.ConstructionLaws :=
 def order : LocalOrderClosure registry slices.tests [pairingHead] :=
   (plainFacts.loc.localOrderClosure [pairingHead]).union
     (cipherFacts.loc.localOrderClosure [pairingHead]) disjoint
-    (fun g h => (plainSlice.single g h).1) (fun g h => (cipherSlice.single g h).1)
+    (fun p h => ⟨(plainSlice.notFollows p h).1.1, (plainSlice.notFollows p h).2.1⟩) (fun p h => ⟨(cipherSlice.notFollows p h).1.1, (cipherSlice.notFollows p h).2.1⟩)
     plainSlice.onLayer cipherSlice.onLayer
 
 instance : HasRedundancyCriteria registry where

@@ -43,7 +43,7 @@ abbrev RunClosure.KUSpec (registry : GRuleRegistry Sig) [RegistryCarrier registr
     (kuBlock : Bool → GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig) :
     Prop :=
   ∀ {D : TheoryDeduction Sig}, D.AgreesOn D₀ → D.LandsOff registry.theory D₀ →
-    (∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g) →
+    (NotFollowsOk D) →
     (∀ g, D.inT g = true → registry.theory.argwise g = false) →
     ∀ {fresh : Bool} {acc : GDetailedTrace Sig} {t : GState Sig} {g : Sig.FunSym}
       {args : List Sig.GTerm}, (fresh = true → DeductionOrder.FreshFacts registry D) →
@@ -101,7 +101,7 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 of the theory whose symbol it is at. -/
 def RunClosure.union {D₁ D₂ : TheoryDeduction Sig} (c₁ : RunClosure registry D₁ heads)
     (c₂ : RunClosure registry D₂ heads) (hdisj : ∀ g, D₁.inT g = true → D₂.inT g = false)
-    (hs₁ : ∀ g ∈ D₁.single, D₁.inT g = true) (hs₂ : ∀ g ∈ D₂.single, D₂.inT g = true)
+    (hs₁ : D₁.NotFollowsIn) (hs₂ : D₂.NotFollowsIn)
     (on₁ : D₁.NormalOnLayer registry.theory) (on₂ : D₂.NormalOnLayer registry.theory) :
     RunClosure registry (D₁.union D₂) heads where
   exists_block := ⟨fun acc g args =>
@@ -136,7 +136,7 @@ def Slice.unionRun (S₁ S₂ : Slice registry heads)
     (hdisj : ∀ g, S₁.tests.inT g = true → S₂.tests.inT g = false)
     (c₁ : RunClosure registry S₁.tests heads) (c₂ : RunClosure registry S₂.tests heads) :
     RunClosure registry (S₁.union S₂ hdisj).tests heads :=
-  c₁.union c₂ hdisj (fun g h => (S₁.single g h).1) (fun g h => (S₂.single g h).1) S₁.onLayer
+  c₁.union c₂ hdisj (fun p h => ⟨(S₁.notFollows p h).1.1, (S₁.notFollows p h).2.1⟩) (fun p h => ⟨(S₂.notFollows p h).1.1, (S₂.notFollows p h).2.1⟩) S₁.onLayer
     S₂.onLayer
 
 end Tamalean.Metatheory
