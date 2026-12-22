@@ -3318,9 +3318,10 @@ cannot settle, not yet known equal or distinct: a binary counterpart of Tamarin'
 the unifiers of an equation between terms over nonces (used when `splitAtoms` has too
 many nonces).  Only an equation whose sides are fully resolved to fresh names qualifies,
 so a split happens once both sides are known.  So does a sort condition on a term of a group
-the carrier records whose metavariables are all fresh names, `~a·~b·~c⁻¹` or
-`~a ⊕ <~b, ~c> ⊕ <~d, ~e>` sorted fresh: it is a name only where some of them are one, and where
-they are pairwise distinct the closers refute it (`atomDistinctClash`).  Skipped for
+the carrier records, on its fresh metavariables and on its public ones, `~a·~b·~c⁻¹`,
+`~a ⊕ <~b, ~c> ⊕ <~d, ~e>` sorted fresh, `~a ⊕ ~b ⊕ $c` sorted public or `~a ⊕ $b ⊕ $c` sorted
+fresh: where they are pairwise distinct the closers refute it (`atomDistinctClash`,
+`atomConflict`).  Skipped for
 constructor-structural carriers (free, or destructor equations only), where equations decompose
 instead.  So does a logged `KU` of a product or an inverse over fresh names with two atoms
 counted with opposite signs: the product split reads an atom only where those that may cancel
@@ -3335,6 +3336,7 @@ def splitEqMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   let defs := ctxDefs registry.theory ctx
   let n := defs.length + 1
   let fresh := freshMetasR defs n ctx
+  let pubs := pubMetasR defs n ctx
   let neqs := negEqs ctx
   let decided := fun (a b : TermMetaId) =>
     decide (resolveN defs n (.metaVar a) = resolveN defs n (.metaVar b))
@@ -3350,10 +3352,9 @@ def splitEqMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     else pairsOf ms
   let sorted := (sortConds ctx).flatMap fun c =>
     let p := resolveN defs n (condPattern c)
-    let ms := p.metas.eraseDups
-    if !registry.theory.groups.any (groupShaped · p) || !(ms.all (fresh.contains ·))
-        || p.freshCeil != 0 then []
-    else pairsOf ms
+    if !registry.theory.groups.any (groupShaped · p) || p.freshCeil != 0 then []
+    else pairsOf (p.metas.eraseDups.filter (fresh.contains ·))
+      ++ pairsOf (p.metas.eraseDups.filter (pubs.contains ·))
   -- a logged `KU` of a product or an inverse of fresh names, in a group with an inverse: two of
   -- its atoms counted with opposite signs, which may cancel, so that the product split can not
   -- read either (`splitPatternAtoms`); Tamarin's unification identifies them or keeps them apart

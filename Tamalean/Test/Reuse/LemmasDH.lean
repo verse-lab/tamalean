@@ -379,7 +379,7 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     consumes: KU(exp($g, mult(~?8, ~?20)))
     actions:  K(exp($g, mult(~?8, ~?20)))
 constraints: (#91, 0) ~~> (#75, 0); (#90, 0) ~~> (#75, 0); (#84, 0) ~~> (#75, 0); (#80, 0) ~~> (#77, 0); (#62, 0) ~~> (#3, 0); (#61, 0) ~~> (#3, 0); (#55, 0) ~~> (#3, 0); (#41, 0) ~~> (#28, 0); irreducible exp($g, mult(~?8, ~?20)); (#23, 0) ~~> (#7, 0); (∀#2. (¬Corrupt($?0) @ #2 ∨ #2 ≮ #0)); (∀#2. (¬Corrupt($?1) @ #2 ∨ #2 ≮ #0))
-32 other open leaves, in the search's order:
+33 other open leaves, in the search's order:
   - out of fuel: this path used up its fuel; the search's next move there: `chase Setup_Alice #92` — case-split the sources of Setup_Alice(?50, ?51, ?52, ?53, ?54)
   - out of fuel: this path used up its fuel; the search's next move there: `chase Setup_Alice #92` — case-split the sources of Setup_Alice(?50, ?51, ?52, ?53, ?54)
   - out of fuel: this path used up its fuel; the search's next move there: the chain (#93, 0) ~~> (#3, 0) ends there, or takes a deconstruction step
@@ -392,7 +392,7 @@ constraints: (#91, 0) ~~> (#75, 0); (#90, 0) ~~> (#75, 0); (#84, 0) ~~> (#75, 0)
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: case split on ~?8 = ~?20
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: split exp($g, ~?51) on the variants of its symbol, where it stands
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU #76` — the step that emitted KU(mult(exp($g, mult(~?8, ~?20)), inv(mult(?52, exp($g, ~?51)))))
-  … and 20 more
+  … and 21 more
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in

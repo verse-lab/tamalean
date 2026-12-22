@@ -34,7 +34,8 @@ over Diffie–Hellman with a hash, and of one over xor:
    which the search solves for `?2`; a hash against a product with another hash among its
    factors; an exponentiation not known irreducible, which the variants split; `~0` sorted
    fresh against `~1·~2·~3⁻¹`, of degree `1`, which is `~1` where `~2` is `~3`, and on which
-   the search splits; under xor, `~0 = ~1 ⊕ ~2 ⊕ ~3`.
+   the search splits; under xor, `~0 = ~1 ⊕ ~2 ⊕ ~3`, and `~1 ⊕ ~2 ⊕ $3` sorted public, on whose
+   fresh names the search splits.
 -/
 
 @[expose] public section
@@ -184,6 +185,19 @@ no hash, which has degree `1` at the hashes and they `0`. -/
 
 /- Three summands may be one name: `~0 = ~1 ⊕ ~2 ⊕ ~3` where `~0` is `~1` and `~2` is `~3`. -/
 #guard !groupConflict registry (eq (mv 0) (xorP (xorP (mv 1) (mv 2)) (mv 3)) :: fresh [0, 1, 2, 3])
+
+/- A sum sorted public with a public summand, `~1 ⊕ ~2 ⊕ $3`: the search splits on its two fresh
+names, and where they are apart the atom conflict closes it; so on the two public names of
+`~1 ⊕ $2 ⊕ $3` sorted fresh. -/
+private def isConst (t : Pat) : Constraint S := .termCondition (.isConst t)
+#guard splitEqMoves registry
+    (isConst (xorP (xorP (mv 1) (mv 2)) (mv 3)) :: isConst (mv 3) :: fresh [1, 2]) ==
+  [.splitEq ⟨1⟩ ⟨2⟩]
+#guard splitEqMoves registry
+    (isFresh (xorP (xorP (mv 1) (mv 2)) (mv 3)) :: isConst (mv 2) :: isConst (mv 3) :: fresh [1]) ==
+  [.splitEq ⟨2⟩ ⟨3⟩]
+#guard atomConflict registry (.formula (.atom false (.mEq (mv 1) (mv 2))) ::
+  isConst (xorP (xorP (mv 1) (mv 2)) (mv 3)) :: isConst (mv 3) :: fresh [1, 2])
 
 end Xor
 
