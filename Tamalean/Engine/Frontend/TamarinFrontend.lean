@@ -1951,7 +1951,7 @@ def partKind (table : String) (names : List String) : CommandElabM (Option PartK
         return some (.cancelling op u)
   if let [a, b, c] := names then
     for (op, i, u) in [(a, b, c), (a, c, b), (b, a, c), (b, c, a), (c, a, b), (c, b, a)] do
-      if ← check s!"{ps}.groupAtB {table} Fun.{ctorId op} Fun.{ctorId i} Fun.{ctorId u}" then
+      if ← check s!"Tamalean.Engine.SymbolNormalizer.groupAtB {table} Fun.{ctorId op} Fun.{ctorId i} Fun.{ctorId u}" then
         return some (.group op i u)
   for d in names do
     if ← check s!"{ps}.extractingB {part} Fun.{ctorId d}" then return some (.extracting d)

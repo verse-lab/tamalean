@@ -160,6 +160,7 @@ public import Tamalean.Engine.Theory.Spine
 public import Tamalean.Engine.Theory.TermOrder
 public import Tamalean.Engine.Theory.Theory
 public import Tamalean.Engine.Theory.XorNormalize
+public import Tamalean.Engine.Theory.XorTable
 public import Tamalean.Engine.Theory.XorShapes
 public import Tamalean.Engine.Theory.GroupShapes
 

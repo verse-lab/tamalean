@@ -640,7 +640,7 @@ theorem degree_ginv (q : GTerm TSig → Bool) (a : GTerm TSig) :
 /-- **The degree law of the group of exponents**, for a normalizer that normalizes a product and
 an inverse as the group's normal form of its normalized arguments (`gmul`, `ginv`) and fixes the
 unit: the degrees add up exactly (`degree_gmul`, `degree_ginv`).  Every carrier of the DH group
-is one (`DHCarrier.degreeLaw`), the DH group's own normalizer first (`expGroup_degreeLaw`). -/
+is one (`DHCarrier.degreeLaw`), a table's group first (`SymbolNormalizer.group_degreeLaw`). -/
 theorem degreeLaw_of_ops {nrm : GTerm TSig → GTerm TSig}
     (hmul : ∀ a b, nrm (.func mult [a, b]) = gmul mult inv one (nrm a) (nrm b))
     (hinv : ∀ a, nrm (.func inv [a]) = ginv mult inv one (nrm a))

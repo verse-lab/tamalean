@@ -476,7 +476,7 @@ theorem cancelCarrier {op u : Sig.FunSym} (hc : cancelAtB (table S) op u = true)
   cancelCarrier_withDestructors (laws S) D _ _ (cancelAt_of_check hc).1 (cancelAt_of_check hc).2
 
 /-- **The group's facts at a group entry**, for the carrier. -/
-theorem groupCarrier {op i u : Sig.FunSym} (hg : groupAtB (table S) op i u = true) :
+theorem groupCarrier {op i u : Sig.FunSym} (hg : (table S).groupAtB op i u = true) :
     Group.GroupCarrier (carrier S D hd) op i u :=
   groupCarrier_withDestructors (laws S) D _ hd (groupAt_of_check hg).1 (groupAt_of_check hg).2.1
     (groupAt_of_check hg).2.2

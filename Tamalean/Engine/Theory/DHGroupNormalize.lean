@@ -187,11 +187,4 @@ def dhgNorm (S : Symbols TSig) : GTerm TSig → GTerm TSig := norm (top S)
 @[noinline] def shapeGate (S : Symbols TSig) (f : TSig.FunSym) : Bool :=
   !decide (f = S.exp) && !decide (f = S.mult) && !decide (f = S.inv)
 
-/-- The tower head: `exp` (`RTheory.towerHead`). -/
-@[noinline] def towerGate (S : Symbols TSig) (f : TSig.FunSym) : Bool := decide (f = S.exp)
-
-/-- The torsion-free groups: the group of exponents, the theory's only one
-(`RTheory.torsionFree`). -/
-@[noinline] def torsionFreeGate (_ : SymbolGroup TSig) : Bool := true
-
 end Tamalean.Engine.Theories.DHGroup
