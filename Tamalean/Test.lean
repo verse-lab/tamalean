@@ -190,7 +190,6 @@ public import Tamalean.Test.Theories.ExpRingZMod
 public import Tamalean.Test.Theories.DHModuleZMod
 public import Tamalean.Test.Theories.DHModuleSwap
 public import Tamalean.Test.Theories.NormalizationSpec
-public import Tamalean.Test.Theories.SymbolNormalizerUnion
 public import Tamalean.Test.Theories.HEncGroup
 public import Tamalean.Test.Theories.SymbolNormalizerNonCancelling
 public import Tamalean.Test.Theories.RTheoryFresh
