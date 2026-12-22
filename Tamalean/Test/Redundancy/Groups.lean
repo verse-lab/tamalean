@@ -199,7 +199,7 @@ theorem constructionLaws : registry.theory.ConstructionLaws :=
 def order : LocalOrderClosure registry slices.tests [pairingHead] :=
   (NonCancelling.localOrderClosure registry.theory (sumR theorySymbols).theorySymbol
       [pairingHead]).union (groupFacts.localOrderClosure [pairingHead]) disjoint
-    (fun g h => (sumSlice.single g h).1) (fun g h => (groupSlice.single g h).1) sumSlice.onLayer
+    (fun p h => ⟨(sumSlice.notFollows p h).1.1, (sumSlice.notFollows p h).2.1⟩) (fun p h => ⟨(groupSlice.notFollows p h).1.1, (groupSlice.notFollows p h).2.1⟩) sumSlice.onLayer
     groupSlice.onLayer
 
 instance : HasRedundancyCriteria registry where

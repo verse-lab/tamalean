@@ -315,7 +315,7 @@ end Publish
 run_meta do
   for thm in [``Tamalean.Metatheory.DeductionOrder.answer_spec,
       ``Tamalean.Metatheory.DeductionOrder.GrowsBy.of_extends_single,
-      ``Tamalean.Metatheory.DeductionOrder.kdBySingle_iff,
+      ``Tamalean.Metatheory.DeductionOrder.kdByUnfollowed_iff,
       ``Tamalean.Metatheory.DeductionOrder.Requirements.simulate_spec,
       ``Tamalean.Metatheory.DeductionOrder.Requirements.eliminate_freshNames,
       ``Tamalean.Metatheory.DeductionOrder.freshStep,

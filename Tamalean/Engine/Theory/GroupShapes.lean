@@ -88,11 +88,11 @@ product. -/
 
 end Tests
 
-/-- **The tests of normal deduction at a group**: no symbol is `single`. -/
+/-- **The tests of normal deduction at a group**: every symbol follows every other. -/
 def deduction {Sig : GProtocolSignature} (op i u : Sig.FunSym) : TheoryDeduction Sig where
   inT := groupSymbols op i u
   normalApp := normalApp op i u
   admits := admits op i u
-  single := []
+  notFollows := []
 
 end Tamalean.Engine.Theories.Group

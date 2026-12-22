@@ -405,8 +405,7 @@ theorem kuFromKDSplit_spec :
     ∃ t', DeductionOrder.SplitGrows registry C.tests heads (splitGroups registry S) cur t
         (kuFromKDSplit registry heads C.constructors n cur u) t' ∧
       GFact.KU u ∈ t'.persistent := by
-  have hs : ∀ g ∈ C.tests.single, C.tests.inT g = true ∧ 0 < Sig.funArity g :=
-    fun g hg => C.requirements.single_spec hg
+  have hs : NotFollowsOk C.tests := C.requirements.notFollows_spec
   have hna : ∀ g, C.tests.inT g = true → registry.theory.argwise g = false :=
     fun g hg => C.normal.not_argwise hg
   have hco := C.normal.coerce_mem
@@ -715,8 +714,8 @@ theorem kuFromKDSplit_spec :
                       · rw [hval v hv]
                         have := hk.kd_freshFree hcur rfl hKDi
                         simpa [GTerm.freshFree_func] using this
-                      · rw [show C.tests.single = [S.exp] from rfl, List.mem_singleton] at hg
-                        subst hg
+                      · obtain ⟨hp1, -⟩ := TheoryDeduction.mem_notItself.mp hg
+                        rw [List.mem_singleton.mp hp1] at hg'
                         exact S.exp_ne_inv (kdTheoryRule_inj hi (hrule.symm.trans hg')).1.symm
                     have hnoKU : ∀ x, GFact.KU x ∉
                         (dInv registry C.constructors (.func S.inv [w])).conclusion := by

@@ -70,7 +70,7 @@ def deduction (xr zr : Sig.FunSym) (inT : Sig.FunSym → Bool) : TheoryDeduction
   inT := inT
   normalApp := normalApp xr zr
   admits := admits xr zr
-  single := [xr]
+  notFollows := TheoryDeduction.notItself [xr]
 
 /-! ## The shapes of patterns -/
 

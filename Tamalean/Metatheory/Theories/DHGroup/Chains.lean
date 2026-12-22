@@ -249,7 +249,7 @@ private theorem carried_step {o : Sig.GTerm} {i k d kd : Nat} {u : Sig.GTerm}
         rcases hu with hu | ⟨⟨hi, hri⟩, -⟩
         · exact hu
         · exfalso
-          refine List.pairwise_iff_getElem.mp hn.2 i d hi hd hlt S.exp
+          refine List.pairwise_iff_getElem.mp hn.2 i d hi hd hlt (S.exp, S.exp)
             (by simp [DeductionRequirements.tests, DHGroup.deduction]) hri hr ?_
           rw [hth, hkdu]
           exact hui

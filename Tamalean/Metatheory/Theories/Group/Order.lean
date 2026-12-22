@@ -23,7 +23,7 @@ of a term without one, which is built from public names instead (`constructKU`).
   concludes the inverse of the product, and takes its inverse.
 * **The block** (`orderBlock`): for `d_op_0(x, k)`, the product of the leaves of `x` and `k`; for
   `d_inv_0(x)`, the inverse of `x`.  It deconstructs only at the product and the inverse, which are
-  not `single`.
+  followed by every symbol.
 -/
 
 @[expose] public section
@@ -232,7 +232,7 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {op i u : Sig
 include C in
 /-- **`KU` of a known term** is made known by steps that keep what the run keeps. -/
 theorem kuOf_grows {D : TheoryDeduction Sig}
-    (hsing : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g)
+    (hsing : NotFollowsOk D)
     (harg : ∀ g, D.inT g = true → registry.theory.argwise g = false) {fresh : Bool}
     (hF : fresh = true → DeductionOrder.FreshFacts registry D) {cur : GDetailedTrace Sig}
     {t : GState Sig} (hcur : GSteps registry initialState cur t)
@@ -290,9 +290,9 @@ theorem kd_grows {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op i u)) 
       | false => rfl
       | true => exact absurd (.inl ((ku_mem_iff hcur).mpr h)) hy)
     (fun hf w hw => by rw [hconc w hw]; exact hfy hf)
-    (fun ⟨g', hg', hr'⟩ => by
+    (fun ⟨p, hp, hr'⟩ => by
       obtain ⟨rfl, -⟩ := kdTheoryRule_inj hi (hr.symm.trans hr')
-      exact not_single hD hg hg')
+      exact not_notFollows hD (.inl hg) hp)
 
 /-! ## Constructible terms -/
 
@@ -355,7 +355,7 @@ include C in
 keeps, reading how a prefix of the run built the term. -/
 theorem invAux_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op i u))
     (hl : D.LandsOff registry.theory (deduction op i u))
-    (hsing : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g)
+    (hsing : NotFollowsOk D)
     (harg : ∀ g, D.inT g = true → registry.theory.argwise g = false) {fresh : Bool}
     (hF : fresh = true → DeductionOrder.FreshFacts registry D) :
     ∀ (n : Nat) (dt cur : GDetailedTrace Sig) {s tc : GState Sig} (t : Sig.GTerm),
@@ -541,7 +541,7 @@ include C in
 /-- **A signed leaf's value is made known.** -/
 theorem valueKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op i u))
     (hl : D.LandsOff registry.theory (deduction op i u))
-    (hsing : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g)
+    (hsing : NotFollowsOk D)
     (harg : ∀ g, D.inT g = true → registry.theory.argwise g = false) {fresh : Bool}
     (hF : fresh = true → DeductionOrder.FreshFacts registry D) {cur : GDetailedTrace Sig}
     {tc : GState Sig} (hcur : GSteps registry initialState cur tc)
@@ -562,7 +562,7 @@ include C in
 where the key `v'` is admitted. -/
 theorem negFinish_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op i u))
     (hl : D.LandsOff registry.theory (deduction op i u))
-    (hsing : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g)
+    (hsing : NotFollowsOk D)
     (harg : ∀ g, D.inT g = true → registry.theory.argwise g = false) {fresh : Bool}
     (hF : fresh = true → DeductionOrder.FreshFacts registry D) {cur : GDetailedTrace Sig}
     {tc : GState Sig} (hcur : GSteps registry initialState cur tc)
@@ -629,7 +629,7 @@ include C in
 first pass keeps and on which every term of the list is a leaf, by a block that keeps it too. -/
 theorem sumBlockKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op i u))
     (hl : D.LandsOff registry.theory (deduction op i u))
-    (hsing : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g)
+    (hsing : NotFollowsOk D)
     (harg : ∀ g, D.inT g = true → registry.theory.argwise g = false) {fresh : Bool}
     (hF : fresh = true → DeductionOrder.FreshFacts registry D) :
     ∀ (n : Nat) (L : List (Bool × Sig.GTerm)) {cur : GDetailedTrace Sig} {tc : GState Sig},
@@ -844,12 +844,12 @@ theorem sumBlockKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op
 
 include C in
 /-- **What a group supplies for deconstruction before construction**: the block for `d_op_0`
-and `d_inv_0` whose `KD` premise the run has only as `KU` (`orderBlock`).  It deconstructs at no
-symbol of `single`. -/
+and `d_inv_0` whose `KD` premise the run has only as `KU` (`orderBlock`).  Every step follows
+every other. -/
 def localOrderClosure : LocalOrderClosure registry (deduction op i u) heads where
   block := orderBlock registry heads C.constructors
-  singles := false
-  single_singles _ hg := absurd hg List.not_mem_nil
+  unfollowed := false
+  unfollowed_of _ hp := absurd hp List.not_mem_nil
   spec := by
     intro D hD hl hsing harg fresh acc t st g idx hF hacc hk honce hth hg hi hrule hadm hkeys hprem
       hnk

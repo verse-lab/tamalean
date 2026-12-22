@@ -649,7 +649,7 @@ theorem dXor_extends {D : TheoryDeduction Sig} (hD : D.AgreesOn (localTests xr z
     (ht : registry.theory.normTerm t = t) (hk : registry.theory.normTerm k = k)
     (hKD : GFact.KD t ∈ s.persistent) (hKU : GFact.KU k ∈ s.persistent)
     (hadm : admitsKey xr zr t k = true)
-    (hsingle : ∀ a ∈ cur, a.lawfulRule.rule = AttackerRules.kdTheoryRule Sig xr 0 →
+    (hnf : ∀ a ∈ cur, a.lawfulRule.rule = AttackerRules.kdTheoryRule Sig xr 0 →
       GFact.KD t ∉ a.conclusion) :
     ∃ s', Extends registry D cur s [dXor registry C.constructors t k] s' ∧
       GFact.KD (registry.theory.normTerm (.func xr [t, k])) ∈ s'.persistent := by
@@ -665,10 +665,13 @@ theorem dXor_extends {D : TheoryDeduction Sig} (hD : D.AgreesOn (localTests xr z
     (by
       rw [hD.admits xr (by simp [localTests, deduction, xorSymbols])]
       simp [deduction, admits, argVal, har, List.range_succ, ht, hk, hadm])
-    (fun _ _ a ha hra => ?_)
+    (fun _ p hp hpg a ha hra => ?_)
+  obtain ⟨-, hp1⟩ := TheoryDeduction.mem_notItself.mp ((hD.notFollows p (.inr (by
+    rw [hpg]; simp [localTests, deduction, xorSymbols]))).mp hp)
+  rw [← hp1, hpg] at hra
   have : registry.theory.normTerm (argVal [t, k] ⟨0⟩) = t := by simp [argVal, ht]
   rw [this]
-  exact hsingle a ha hra
+  exact hnf a ha hra
 
 /-- What `d_xor_0(t, k)` concludes. -/
 theorem dXor_conclusion {t k u : Sig.GTerm}
@@ -978,7 +981,7 @@ theorem agrees : C.tests.AgreesOn (localTests xr zr) where
     exact h
   normalApp _ _ := rfl
   admits _ _ := rfl
-  single _ _ := Iff.rfl
+  notFollows _ _ := Iff.rfl
 
 /-- The registry's tests land off xor's layer elsewhere: the other constructors keep their roots
 off it. -/

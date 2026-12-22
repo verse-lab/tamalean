@@ -547,8 +547,9 @@ theorem leaves_spec {D : TheoryDeduction Sig} (hl : D.LandsOff registry.theory (
 variable {D : TheoryDeduction Sig} (hD : D.AgreesOn (deduction op i u))
 include hD
 
-theorem not_single {g : Sig.FunSym} (hg : groupSymbols op i u g = true) : g ∉ D.single :=
-  fun hs => absurd ((hD.single g hg).mp hs) (List.not_mem_nil)
+theorem not_notFollows {p : Sig.FunSym × Sig.FunSym}
+    (hg : groupSymbols op i u p.1 = true ∨ groupSymbols op i u p.2 = true) : p ∉ D.notFollows :=
+  fun hs => absurd ((hD.notFollows p hg).mp hs) (List.not_mem_nil)
 
 include C in
 /-- **`ku_op(a, b)`**, for a normal application. -/
@@ -621,7 +622,7 @@ theorem dOp_extends {cur : GDetailedTrace Sig} {s : GState Sig} (hcrit : normalD
     (by
       rw [hD.admits op (by simp [deduction, groupSymbols])]
       simp [deduction, admits, argVal, har, List.range_succ, ht, hk, hadm])
-    (fun hs => absurd hs (not_single hD (by simp [groupSymbols])))
+    (fun _ p hp hpg => absurd hp (not_notFollows hD (.inr (by rw [hpg]; simp [groupSymbols]))))
 
 include C in
 /-- **`d_inv_0(t)`**, for a normal `t` the run has as `KD` that is no atom. -/
@@ -644,7 +645,7 @@ theorem dInv_extends {cur : GDetailedTrace Sig} {s : GState Sig} (hcrit : normal
     (by
       rw [hD.admits i (by simp [deduction, groupSymbols])]
       simp [deduction, admits, argVal, har, ht, hna', C.inv_ne_op])
-    (fun hs => absurd hs (not_single hD (by simp [groupSymbols])))
+    (fun _ p hp hpg => absurd hp (not_notFollows hD (.inr (by rw [hpg]; simp [groupSymbols]))))
 
 include C in
 /-- **The block that makes a signed leaf's value known**, after a run on which the term is a leaf:

@@ -55,9 +55,13 @@ def slice {inJ : Sig.FunSym → Bool} (C : PatternLocal registry xr zr inJ)
     (heads : List (TransparentHead registry)) : Slice registry heads where
   tests := localTests xr zr
   onLayer := onLayer_of_normalApp C.carrier C.ok
-  single g hg := by
-    obtain rfl : g = xr := List.mem_singleton.mp hg
-    exact ⟨by simp [localTests, deduction, xorSymbols], by rw [C.arity_xor]; decide⟩
+  notFollows p hp := by
+    obtain ⟨hp1, hp2⟩ := TheoryDeduction.mem_notItself.mp hp
+    have hx : p.1 = xr := List.mem_singleton.mp hp1
+    have h : (localTests xr zr).inT xr = true ∧ 0 < Sig.funArity xr :=
+      ⟨by simp [localTests, deduction, xorSymbols], by rw [C.arity_xor]; decide⟩
+    rw [hp2, hx]
+    exact ⟨h, h⟩
   commutative _ _ _ _ _ := by simp [localTests, deduction, admits]
   canonical g args _ ht := C.carrier.normalApp_of_normal g args ht
   closure := C.toLocal.localClosure

@@ -54,19 +54,19 @@ open Tamalean.Metatheory
 open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
-/-- **The theory without symbols**: no symbol is the theory's, and no deconstruction is declared
-not to follow itself.  Its tests are never read. -/
+/-- **The theory without symbols**: no symbol is the theory's, and every symbol follows every
+other.  Its tests are never read. -/
 @[expose] def TheoryDeduction.empty : TheoryDeduction Sig where
   inT := constFalse
   normalApp := constTrue₂
   admits := constTrue₄
-  single := []
+  notFollows := []
 
 @[simp] theorem TheoryDeduction.empty_inT (g : Sig.FunSym) :
     (TheoryDeduction.empty : TheoryDeduction Sig).inT g = false := rfl
 
-@[simp] theorem TheoryDeduction.empty_single :
-    (TheoryDeduction.empty : TheoryDeduction Sig).single = [] := rfl
+@[simp] theorem TheoryDeduction.empty_notFollows :
+    (TheoryDeduction.empty : TheoryDeduction Sig).notFollows = [] := rfl
 
 end Tamalean.Engine
 
@@ -80,10 +80,10 @@ theorem normalConstructionCriterion_of_inT {inT : Sig.FunSym → Bool} (h : ∀ 
     (dt : GDetailedTrace Sig) : normalConstructionCriterion inT dt :=
   fun _ _ g hg => absurd hg (by rw [h g]; decide)
 
-/-- **Normal deduction holds of every trace** where no symbol is the theory's and none is declared
-not to follow itself. -/
+/-- **Normal deduction holds of every trace** where no symbol is the theory's and every symbol
+follows every other. -/
 theorem normalDeduction_of_inT {D : TheoryDeduction Sig} (h : ∀ g, D.inT g = false)
-    (hs : D.single = []) (dt : GDetailedTrace Sig) : normalDeduction D dt :=
+    (hs : D.notFollows = []) (dt : GDetailedTrace Sig) : normalDeduction D dt :=
   ⟨fun _ _ => ⟨fun g hg => absurd hg (by rw [h g]; decide),
       fun g _ hg => absurd hg (by rw [h g]; decide)⟩,
     List.pairwise_of_forall fun _ _ g hg => by rw [hs] at hg; cases hg⟩
@@ -112,7 +112,7 @@ pass**: its specification reads a theory symbol. -/
     (heads : List (TransparentHead registry)) :
     DeductionOrder.OrderClosure registry TheoryDeduction.empty heads where
   block _ _ _ := []
-  singles := false
+  unfollowed := false
   spec _ _ _ _ _ hg := absurd hg (by simp)
 
 end Tamalean.Metatheory
@@ -159,7 +159,7 @@ pattern tests are none. -/
   layer _ hg := absurd hg (by simp)
   roots := (registry.theory.offLayerRoots_empty_iff).mpr roots
   readers := readers
-  single := rfl
+  notFollows := rfl
   onLayer _ _ hg := absurd hg (by simp)
   closure := TheoryClosure.empty registry
   commutative _ _ hg := absurd hg (by simp)
@@ -330,7 +330,7 @@ symbol). -/
 theorem Builtin.nonRedundant_iff_empty {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
-    (hT : ∀ g, R.deduction.deduction.inT g = false) (hs : R.deduction.deduction.single = [])
+    (hT : ∀ g, R.deduction.deduction.inT g = false) (hs : R.deduction.deduction.notFollows = [])
     {dt : GDetailedTrace Sig} :
     (Builtin.criteria registry heads R F).NonRedundant dt ↔
       pairingCriterion registry heads dt ∧ MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
@@ -338,7 +338,7 @@ theorem Builtin.nonRedundant_iff_empty {registry : GRuleRegistry Sig} [RegistryC
           freshNamesCriterion dt := by
   have hcomm := R.commutative_nil hT
   have hgroups := R.split.groups_nil hT
-  have hforb := R.closure.forbidden_of_single_nil hs
+  have hforb := R.closure.forbidden_of_notFollows_nil hs
   rw [Builtin.nonRedundant_iff, hgroups]
   constructor
   · rintro ⟨-, -, hp, hku, hkd, -, hdf, hf, -, -⟩

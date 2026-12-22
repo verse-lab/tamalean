@@ -462,7 +462,7 @@ theorem sameStep_spec (hacc : GSteps registry initialState acc t)
     | K _ | ProtoFact _ _ => exact ext.le.2 (ha.2.1 _ (hst.persistent_premise hf hp) rfl rfl))
   refine ⟨t', ext.run.append (GSteps.single htr), ha', ?_, ?_⟩
   · rw [← List.append_assoc]
-    exact normalDeduction_snoc_outside (fun g hg => hr.single_spec hg) ext.criterion hout
+    exact normalDeduction_snoc_outside hr.notFollows_spec ext.criterion hout
   · rw [GDetailedTrace.kuFreeLabels_append, kuFreeLabels_eq_nil_of_silent ext.silent,
       List.nil_append]
 
@@ -755,7 +755,7 @@ theorem answer_spec (hacc : GSteps registry initialState acc t)
                       ha.of_known_conclusions hst (ext.le.trans hle₂) fun f hf =>
                         ⟨_, .inr (hconc f hf), .inr hKDρ⟩, ?_, ?_⟩
                     · rw [← List.append_assoc]
-                      exact normalDeduction_snoc_outside (fun g hg => hr.single_spec hg)
+                      exact normalDeduction_snoc_outside hr.notFollows_spec
                         ext.criterion hout'
                     · rw [GDetailedTrace.kuFreeLabels_append,
                         kuFreeLabels_eq_nil_of_silent ext.silent, List.nil_append,

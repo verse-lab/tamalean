@@ -12,7 +12,7 @@ steps at its symbols only as normal construction does.
 * **The tests** (`tests`): a construction is normal when its normal form is on the theory's layer
   (`normalApp`, what normal construction asks); every deconstruction is admitted but at the
   second argument of a commutative symbol, which the commutative criterion rules out anyway
-  (`admits`); no symbol is `single`.
+  (`admits`); every symbol follows every other.
 * **The closure** (`localClosure`): with the arguments known as `KU`, the construction where the
   normal form is on the layer; otherwise the normal form is a layer atom of an argument, and normal
   construction's route (`normalBlock`) reaches it by deconstructions at the theory's symbols, each
@@ -42,7 +42,7 @@ def tests (T : GTheory Sig) (inE : Sig.FunSym → Bool) : TheoryDeduction Sig wh
   inT := inE
   normalApp := nonCancellingNormalApp T inE
   admits := exemptAdmits T
-  single := []
+  notFollows := []
 
 /-! ## The closure -/
 
@@ -50,19 +50,19 @@ section Closure
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
-/-- **The criterion with a block after a run**, for a block whose steps are good, at no symbol
-of `single`. -/
+/-- **The criterion with a block after a run**, for a block whose steps are good and follow every
+step. -/
 theorem normalDeduction_append_of {D : TheoryDeduction Sig} {acc blk : GDetailedTrace Sig}
     (h : normalDeduction D acc)
     (hb : ∀ x ∈ blk, (NormalApplication D x ∧ AdmittedDeconstruction D x) ∧
-      ∀ g ∈ D.single, x.lawfulRule.rule ≠ AttackerRules.kdTheoryRule Sig g 0) :
+      ∀ p ∈ D.notFollows, x.lawfulRule.rule ≠ AttackerRules.kdTheoryRule Sig p.2 0) :
     normalDeduction D (acc ++ blk) := by
   induction blk using List.reverseRecOn with
   | nil => simpa using h
   | append_singleton l x ih =>
       rw [← List.append_assoc]
       exact normalDeduction_snoc (ih fun y hy => hb y (by simp [hy])) (hb x (by simp)).1
-        (fun _ _ => singleDeconstruction_of_not (hb x (by simp)).2)
+        (fun _ _ => followsDeconstruction_of_not (hb x (by simp)).2)
 
 /-- The steps of a route are deconstructions at symbols of the layer. -/
 theorem kdRouteRev_steps_of {inT : Sig.FunSym → Bool} (w : Sig.GTerm) :
@@ -120,7 +120,7 @@ theorem coerce_of_mem_coerceTo {acc : GDetailedTrace Sig} {args : List Sig.GTerm
     rfl
 
 /-- A deconstruction at a symbol of the layer, through `commuteStep`, is admitted by an exempt
-theory's tests, and at no symbol of `single`. -/
+theory's tests, and it follows every step. -/
 theorem commuteStep_good (hc : CommutativeDeconstruction.Requirements registry)
     {inE : Sig.FunSym → Bool} {D : TheoryDeduction Sig}
     (hD : D.AgreesOn (tests registry.theory inE)) {h : Sig.FunSym} {j : Nat}
@@ -132,10 +132,10 @@ theorem commuteStep_good (hc : CommutativeDeconstruction.Requirements registry)
       AdmittedDeconstruction D
         (CommutativeDeconstruction.commuteStep registry.theory.commutative
           (kdTheoryStep registry h j hh σ))) ∧
-      ∀ g ∈ D.single, (CommutativeDeconstruction.commuteStep registry.theory.commutative
-        (kdTheoryStep registry h j hh σ)).lawfulRule.rule ≠ AttackerRules.kdTheoryRule Sig g 0 := by
-  have hnotsingle : ∀ g ∈ D.single, inE g = true → False := fun g hg hgE => by
-    have := (hD.single g hgE).mp hg
+      ∀ p ∈ D.notFollows, (CommutativeDeconstruction.commuteStep registry.theory.commutative
+        (kdTheoryStep registry h j hh σ)).lawfulRule.rule ≠ AttackerRules.kdTheoryRule Sig p.2 0 := by
+  have hnot : ∀ p ∈ D.notFollows, inE p.2 = true → False := fun p hp hpE => by
+    have := (hD.notFollows p (.inr hpE)).mp hp
     cases this
   rcases CommutativeDeconstruction.commuteStep_cases registry.theory.commutative
       (kdTheoryStep registry h j hh σ) with ⟨f, hf, hd, hrule, heq⟩ | ⟨heq, hne⟩
@@ -145,18 +145,18 @@ theorem commuteStep_good (hc : CommutativeDeconstruction.Requirements registry)
     have hr : (AttackerRules.kdTheory Sig h 0 hd).rule = AttackerRules.kdTheoryRule Sig h 0 := rfl
     have ha := hc.arity hf
     refine ⟨⟨fun g _ hr' => absurd (hr.symm.trans hr') kdTheoryRule_ne_kuApplyRule,
-      fun g i hg hi hr' => ?_⟩, fun g hg hr' => ?_⟩
+      fun g i hg hi hr' => ?_⟩, fun p hp hr' => ?_⟩
     · obtain ⟨rfl, rfl⟩ := kdTheoryRule_inj hi (hr'.symm.trans hr)
       rw [hD.admits g hinE]
       simp [tests, exemptAdmits]
     · obtain ⟨rfl, -⟩ := kdTheoryRule_inj (by omega : 0 < Sig.funArity h) (hr.symm.trans hr')
-      exact hnotsingle h hg hinE
+      exact hnot p hp hinE
   · rw [heq]
     have hr : (kdTheoryStep registry h j hh σ).lawfulRule.rule = AttackerRules.kdTheoryRule Sig h j
         :=
       rfl
     refine ⟨⟨fun g _ hr' => absurd (hr.symm.trans hr') kdTheoryRule_ne_kuApplyRule,
-      fun g i hg hi hr' => ?_⟩, fun g hg hr' => ?_⟩
+      fun g i hg hi hr' => ?_⟩, fun p hp hr' => ?_⟩
     · obtain ⟨rfl, rfl⟩ := kdTheoryRule_inj hi (hr'.symm.trans hr)
       rw [hD.admits g hinE]
       simp only [tests, exemptAdmits, Bool.not_eq_eq_eq_not, Bool.not_true, Bool.and_eq_false_iff,
@@ -165,7 +165,7 @@ theorem commuteStep_good (hc : CommutativeDeconstruction.Requirements registry)
       · exact .inr fun h1 => hne g hm hh (h1 ▸ hr)
       · exact .inl hm
     · obtain ⟨rfl, -⟩ := kdTheoryRule_inj hj (hr.symm.trans hr')
-      exact hnotsingle h hg hinE
+      exact hnot p hp hinE
 
 variable {inE : Sig.FunSym → Bool} (hok : NormalConstruction.okB registry inE = true)
   (hsplit : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
@@ -271,7 +271,7 @@ def localClosure : LocalClosure registry (tests registry.theory inE) where
         have hgood : ∀ x ∈ (normalBlock registry inE pre st).map
             (CommutativeDeconstruction.commuteStep registry.theory.commutative),
             (NormalApplication D x ∧ AdmittedDeconstruction D x) ∧
-              ∀ g ∈ D.single, x.lawfulRule.rule ≠ AttackerRules.kdTheoryRule Sig g 0 := by
+              ∀ p ∈ D.notFollows, x.lawfulRule.rule ≠ AttackerRules.kdTheoryRule Sig p.2 0 := by
           intro x hx
           obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx
           rcases hsteps y hy with ⟨h, j, hh, σ, hinE, hj, rfl⟩ | hco'
@@ -305,7 +305,7 @@ commutative criterion's requirements: no order closure. -/
 def slice (heads : List (TransparentHead registry)) : Slice registry heads where
   tests := tests registry.theory inE
   onLayer _ _ _ _ _ h := h
-  single g hg := absurd hg List.not_mem_nil
+  notFollows p hp := absurd hp List.not_mem_nil
   commutative g hg _ _ _ := by simp [tests, exemptAdmits, hg]
   canonical g _ hg h := by
     change onLayer _ _ = true

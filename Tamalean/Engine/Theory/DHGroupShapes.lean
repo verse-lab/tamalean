@@ -91,7 +91,7 @@ def deduction (S : Symbols Sig.toGTermSignature) (inT : Sig.FunSym → Bool) :
   inT := inT
   normalApp := normalApp S
   admits := admits S
-  single := [S.exp]
+  notFollows := TheoryDeduction.notItself [S.exp]
 
 /-! ## The shapes of patterns -/
 
