@@ -153,6 +153,8 @@ public import Tamalean.Engine.Theory.FreshSubterm
 public import Tamalean.Engine.Theory.Join
 public import Tamalean.Engine.Theory.LayerAtoms
 public import Tamalean.Engine.Theory.NormalizationSpec
+public import Tamalean.Engine.Theory.PerSymbol
+public import Tamalean.Engine.Theory.PerSymbolVariants
 public import Tamalean.Engine.Theory.RTheory
 public import Tamalean.Engine.Theory.RTheoryFresh
 public import Tamalean.Engine.Theory.SortedInsert
