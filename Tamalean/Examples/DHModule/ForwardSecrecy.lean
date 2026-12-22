@@ -67,7 +67,7 @@ def names : List String := ["Alice_send", "Bob_recvAndSend"]
 /-- The module's domain at this model's carrier. -/
 abbrev domain : CoverDomain protocolSig Cls :=
   Tamalean.Metatheory.Theories.DHModule.Honest.domain theorySymbols (flatHeads theorySymbols equationRules)
-    registry.theory.argwise
+    registry.theory.argwise (fun _ => false)
 
 /-- The table of the protocol's state facts, computed. -/
 def table : PosTable protocolSig Cls := leastTable domain names registry.rules
