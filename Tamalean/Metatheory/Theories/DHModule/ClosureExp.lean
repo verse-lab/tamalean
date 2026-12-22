@@ -698,7 +698,10 @@ theorem expCloses {M : Mode registry C.tests} (hadd : Requirements.AddCloses reg
   · -- read last
     obtain ⟨st, hst, hKD, hng⟩ := hR
     exact C.readLastAt hexp hxar hacc hnd honce hb he hon hst hKD
-      (notFollows_at S (fun e => by have h := S.distinct; rw [e] at h; simp at h)) hng hkb hke
+      (fun p hp hpg => by
+        rw [notFollows_at S (fun e => by have h := S.distinct; rw [e] at h; simp at h)
+          (fun e => by have h := S.distinct; rw [e] at h; simp at h) p hp hpg]
+        exact hng 0) hkb hke
   obtain ⟨g, args, hg, hl, hbu, -, hargs'⟩ := eparts C hexp hgmT hacc (M.deduction hnd) hkb hhead
     fun st hst hKD => by
       by_contra hno
@@ -936,7 +939,10 @@ theorem prodPowCloses {M : Mode registry C.tests} (hadd : Requirements.AddCloses
       rcases hu with ⟨x, y, rfl⟩ | ⟨x, y, rfl⟩ <;> simp [onLayer, hexp, hgmT]
     obtain ⟨blk₂, t₂, he₂, hk₂⟩ := C.readLastAt hgmT hgar (he₁'.steps hacc) he₁'.criterion
       honce₁ hun (powVal_normal _ _ _) hon (List.mem_append_left _ hst) hKD
-      (notFollows_at S (fun e => by have h := S.distinct; rw [e] at h; simp at h)) hng
+      (fun p hp hpg => by
+        rw [notFollows_at S (fun e => by have h := S.distinct; rw [e] at h; simp at h)
+          (fun e => by have h := S.distinct; rw [e] at h; simp at h) p hp hpg]
+        exact hng 0)
       (hku.mono he₁'.le.2) (hk₁.mono hle₁.2)
     refine ⟨blk₁' ++ blk₂, t₂, he₁'.trans he₂, ?_⟩
     rwa [← hmod.powVal_eq_of (normal_cons hun hsn (hrestN _ he)) (hidem _) (by
@@ -1157,8 +1163,8 @@ theorem prodPowCloses {M : Mode registry C.tests} (hadd : Requirements.AddCloses
           simp only [argVal_lt (show 0 < [u, s].length by simp), List.getElem_cons_zero,
             hun] at hKDa
           obtain rfl := kd_unique C.normal hacc honce ha hst hKDa hKD
-          rw [notFollows_at S (fun e => by have h := S.distinct; rw [e] at h; simp at h) p hp
-            hpg] at hr
+          rw [notFollows_at S (fun e => by have h := S.distinct; rw [e] at h; simp at h)
+            (fun e => by have h := S.distinct; rw [e] at h; simp at h) p hp hpg] at hr
           exact hnx 0 hr)
         ((hwE hs1).2 hK)
       refine ⟨[st₀], t₀, he₀, derivedOnce_snoc honce fun a ha f hf hfa => hK (by
@@ -1181,7 +1187,10 @@ theorem prodPowCloses {M : Mode registry C.tests} (hadd : Requirements.AddCloses
         rcases hwg with ⟨x, y, hxy⟩ | ⟨x, y, hxy⟩ <;> rw [hxy] <;> simp [onLayer, hexp, hgmT]
       obtain ⟨blk₂, t₂, he₂, hk₂⟩ := C.readLastAt hgmT hgar (he₁'.steps hacc₀) he₁'.criterion
         honce₁ (hidem _) (powVal_normal _ _ _) honw (List.mem_append_left _ hstc) hKDc
-        (notFollows_at S (fun e => by have h := S.distinct; rw [e] at h; simp at h)) hngc
+        (fun p hp hpg => by
+          rw [notFollows_at S (fun e => by have h := S.distinct; rw [e] at h; simp at h)
+            (fun e => by have h := S.distinct; rw [e] at h; simp at h) p hp hpg]
+          exact hngc 0)
         (hk₀.mono he₁'.le.2) (hk₁.mono hle₁.2)
       refine ⟨blk₀ ++ (blk₁' ++ blk₂), t₂, he₀.trans (he₁'.trans he₂), ?_⟩
       rwa [← hmod.powVal_eq_of (normal_cons hun hsn (hrestN _ he)) (hidem _) (by

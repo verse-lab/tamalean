@@ -22,8 +22,9 @@ knew the factor)` over the factors that are no ring atoms (`pweight`).
   product (a construction or deconstruction at `mult`, or `one`) puts its arguments in its place.
   A sum (at `add`, `neg` or `zero`) splits the product into at most two products, which are
   closed one after the other and summed by the closure at `add` (`sumCloses_of_add`).
-* A factor the run has as `KD` from a step that is no deconstruction at `mult` is read last: the
-  product of the others is the key (`readLastAt`).
+* A factor the run has as `KD` from a step that is no deconstruction at `mult` or `add` is read
+  last: the product of the others is the key (`readLastAt`).  One from `d_add_0` is a sum, split
+  as any other, so that no `d_mult_0` follows a `d_add_0`.
 * A product of ring atoms is built as its comb (`atomCombCloses`).
 
 This holds for any commutative ring of the exponent ring's shape (`ExpRingSyms`), in a carrier
@@ -426,17 +427,25 @@ def ReadableAt (acc : GDetailedTrace Sig) (u : Sig.GTerm) : Prop :=
   ∃ st ∈ acc, GFact.KD u ∈ st.conclusion ∧
     ∀ i, st.lawfulRule.rule ≠ AttackerRules.kdTheoryRule Sig g i
 
+variable (S) in
+/-- **A term the run has as `KD` from a step that is no deconstruction at `mult` or `add`**: one
+that `d_mult_0` may read. -/
+def ReadableMult (acc : GDetailedTrace Sig) (u : Sig.GTerm) : Prop :=
+  ∃ st ∈ acc, GFact.KD u ∈ st.conclusion ∧
+    (∀ i, st.lawfulRule.rule ≠ AttackerRules.kdTheoryRule Sig S.mult i) ∧
+      ∀ i, st.lawfulRule.rule ≠ AttackerRules.kdTheoryRule Sig S.add i
+
 variable {nf : List (Sig.FunSym × Sig.FunSym)} (C : Requirements registry nf)
   (hring : ∀ f, RingSym S f → C.normal.inT f = true)
 
 include hring in
-/-- **The parts of a known term**: a ring atom, a term readable at `mult`, or the normal form of
+/-- **The parts of a known term**: a ring atom, a term `d_mult_0` may read, or the normal form of
 an application of a ring symbol to arguments the run knew earlier: those of the first step that
 knew it, a construction or a deconstruction at a ring symbol. -/
 theorem mparts {acc : GDetailedTrace Sig} {t : GState Sig}
     (hacc : GSteps registry initialState acc t) (hnd : normalDeduction C.tests acc)
     {u : Sig.GTerm} (hk : Known t u) :
-    IsRingAtom S u ∨ ReadableAt S.mult acc u ∨
+    IsRingAtom S u ∨ ReadableMult S acc u ∨
       ∃ g args, RingSym S g ∧ args.length = Sig.funArity g ∧
         u = registry.theory.normTerm (.func g args) ∧
         ∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a ∧ kidx acc a < kidx acc u := by
@@ -549,7 +558,7 @@ theorem mparts {acc : GDetailedTrace Sig} {t : GState Sig}
       · exact .inr h
       · exact .inl h
     · exact .inr (.inl ⟨acc[j], hst, hKD, fun i h =>
-        hra ⟨S.mult, i, .inr (.inr (.inr (.inl rfl))), h⟩⟩)
+        hra ⟨S.mult, i, .inr (.inr (.inr (.inl rfl))), h⟩, fun i h => hra ⟨S.add, i, .inl rfl, h⟩⟩)
 
 end Parts
 
@@ -571,21 +580,18 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   {S : ExpRingSyms Sig.toGTermSignature} {nf : List (Sig.FunSym × Sig.FunSym)}
   (C : Requirements registry nf)
 
-/-- **A term the run has as `KD` from a step that is no deconstruction at the first position of
-`g`, read last**, where every pair that does not follow and ends at `g` starts at `g`: its
-application of the binary symbol `g` with a known normal form closes, by the construction or by
-the deconstruction that reads it. -/
+/-- **A term the run has as `KD` from a step that `d_g_0` may follow, read last**: its application
+of the binary symbol `g` with a known normal form closes, by the construction or by the
+deconstruction that reads it. -/
 theorem readLastAt {g : Sig.FunSym} (hg : C.normal.inT g = true) (har : Sig.funArity g = 2)
     {acc : GDetailedTrace Sig} {t : GState Sig}
     (hacc : GSteps registry initialState acc t) {M : Mode registry C.tests} (hnd : M.Inv acc)
     (honce : DerivedOnce acc) {c r : Sig.GTerm} (hcn : registry.theory.normTerm c = c)
     (hrn : registry.theory.normTerm r = r) (hon : onLayer C.normal.inT c = true)
     {st : GStep Sig} (hst : st ∈ acc) (hKD : GFact.KD c ∈ st.conclusion)
-    (hself : ∀ p ∈ nf, p.2 = g → p.1 = g)
-    (hng : ∀ i, st.lawfulRule.rule ≠ AttackerRules.kdTheoryRule Sig g i)
+    (hng : ∀ p ∈ nf, p.2 = g → st.lawfulRule.rule ≠ AttackerRules.kdTheoryRule Sig p.1 0)
     (hck : Known t c) (hrk : Known t r) : M.Closes acc t g [c, r] := by
-  refine Mode.readLastAt C.normal hg har hacc hnd honce hcn hrn (fun hN => ?_) hst hKD
-    (fun p hp hpg => by rw [hself p hp hpg]; exact hng 0) hck hrk
+  refine Mode.readLastAt C.normal hg har hacc hnd honce hcn hrn (fun hN => ?_) hst hKD hng hck hrk
   have hN' : normalApp registry.theory g [c, r] = false := by simpa [deduction] using hN
   simp [deduction, admits, argsAt, hon, hN']
 
@@ -627,8 +633,9 @@ theorem combClosesAt {g u : Sig.FunSym} (hg : C.normal.inT g = true) (har : Sig.
 
 variable (hmod : GroupNormal registry.theory S)
   (hsyms : C.normal.inT S.add = true ∧ C.normal.inT S.neg = true ∧ C.normal.inT S.zero = true)
-  (hns : ∀ p ∈ nf, ((p.2 = S.add → p.1 = S.add) ∧ p.2 ≠ S.neg ∧ p.2 ≠ S.zero) ∧
-    (p.2 = S.mult → p.1 = S.mult))
+  (hns : ∀ p ∈ nf, ((p.2 = S.add → p.1 = S.add) ∧
+    (p.2 = S.neg → p.1 = S.add ∨ p.1 = S.neg) ∧ p.2 ≠ S.zero) ∧
+    (p.2 = S.mult → p.1 = S.mult ∨ p.1 = S.add))
 
 variable (registry S) in
 /-- **The closure at `add`**, on every run that meets the criterion and derives nothing twice. -/
@@ -719,8 +726,9 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   (C : Requirements registry nf)
   (hmod : RingCarrier registry.theory S)
   (hring : ∀ f, RingSym S f → C.normal.inT f = true)
-  (hns : ∀ p ∈ nf, ((p.2 = S.add → p.1 = S.add) ∧ p.2 ≠ S.neg ∧ p.2 ≠ S.zero) ∧
-    (p.2 = S.mult → p.1 = S.mult))
+  (hns : ∀ p ∈ nf, ((p.2 = S.add → p.1 = S.add) ∧
+    (p.2 = S.neg → p.1 = S.add ∨ p.1 = S.neg) ∧ p.2 ≠ S.zero) ∧
+    (p.2 = S.mult → p.1 = S.mult ∨ p.1 = S.add))
 
 include hmod hring hns in
 /-- **The product of a list of known normal forms closes**, given the closure at `add`: by
@@ -775,7 +783,7 @@ theorem prodCloses {M : Mode registry C.tests} (hadd : AddCloses registry S C M)
         rcases List.mem_cons.mp hF'' with rfl | h
         · exact (hk₁.mono hle₁.2).mono hle.2
         · exact hk F'' h
-  by_cases hA : ∃ c ∈ F, ¬ IsRingAtom S c ∧ ¬ ReadableAt S.mult acc c
+  by_cases hA : ∃ c ∈ F, ¬ IsRingAtom S c ∧ ¬ ReadableMult S acc c
   · -- a factor is replaced by its parts
     obtain ⟨c, hcF, hat, hrd⟩ := hA
     obtain ⟨hcn, hck⟩ := hF c hcF
@@ -889,7 +897,7 @@ theorem prodCloses {M : Mode registry C.tests} (hadd : AddCloses registry S C M)
   by_cases hB : ∃ c ∈ F, ¬ IsRingAtom S c
   · -- a factor readable at `mult` is read last
     obtain ⟨c, hcF, hat⟩ := hB
-    obtain ⟨st, hst, hKD, hng⟩ := hA c hcF hat
+    obtain ⟨st, hst, hKD, hng, hnga⟩ := hA c hcF hat
     obtain ⟨hcn, hck⟩ := hF c hcF
     have hperm : F.Perm (c :: F.erase c) := List.perm_cons_erase hcF
     have hrest : ∀ f ∈ F.erase c, registry.theory.normTerm f = f ∧ Known t f :=
@@ -901,7 +909,10 @@ theorem prodCloses {M : Mode registry C.tests} (hadd : AddCloses registry S C M)
     obtain ⟨blk₁', t₁', he₁', hle₁, honce₁⟩ := M.filter hacc honce he₁
     obtain ⟨blk₂, t₂, he₂, hk₂⟩ := C.readLastAt hmult hmar (he₁'.steps hacc) he₁'.criterion
       honce₁ hcn (pval_normal _ S _) (onLayer_of_not_ringAtom hring hat) (List.mem_append_left _ hst) hKD
-      (fun p hp hpg => (hns p hp).2 hpg) hng (hck.mono he₁'.le.2) (hk₁.mono hle₁.2)
+      (fun p hp hpg => by
+        rcases (hns p hp).2 hpg with h | h <;> rw [h]
+        · exact hng 0
+        · exact hnga 0) (hck.mono he₁'.le.2) (hk₁.mono hle₁.2)
     refine ⟨blk₁' ++ blk₂, t₂, he₁'.trans he₂, ?_⟩
     rw [hmod.pval_eq_of_den hFn (hidem _)]
     · exact hk₂

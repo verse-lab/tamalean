@@ -402,7 +402,8 @@ theorem onLayer_of_not_atom {inT : Sig.FunSym → Bool}
 variable {nf : List (Sig.FunSym × Sig.FunSym)} (C : Requirements registry nf)
   (hmod : GroupNormal registry.theory S)
   (hsyms : C.normal.inT S.add = true ∧ C.normal.inT S.neg = true ∧ C.normal.inT S.zero = true)
-  (hns : ∀ p ∈ nf, (p.2 = S.add → p.1 = S.add) ∧ p.2 ≠ S.neg ∧ p.2 ≠ S.zero)
+  (hns : ∀ p ∈ nf, (p.2 = S.add → p.1 = S.add) ∧
+    (p.2 = S.neg → p.1 = S.add ∨ p.1 = S.neg) ∧ p.2 ≠ S.zero)
 
 include hmod hsyms hns in
 /-- **The parts of a known term**: an atom of the sum, a readable term, or at most two signed
@@ -936,7 +937,8 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   (C : Requirements registry nf)
   (hmod : GroupNormal registry.theory S)
   (hsyms : C.normal.inT S.add = true ∧ C.normal.inT S.neg = true ∧ C.normal.inT S.zero = true)
-  (hns : ∀ p ∈ nf, (p.2 = S.add → p.1 = S.add) ∧ p.2 ≠ S.neg ∧ p.2 ≠ S.zero)
+  (hns : ∀ p ∈ nf, (p.2 = S.add → p.1 = S.add) ∧
+    (p.2 = S.neg → p.1 = S.add ∨ p.1 = S.neg) ∧ p.2 ≠ S.zero)
 
 include hsyms in
 /-- **A normal comb of known terms closes**: one normal construction at `add` per element. -/
@@ -1090,7 +1092,8 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   (C : Requirements registry nf)
   (hmod : GroupNormal registry.theory S)
   (hsyms : C.normal.inT S.add = true ∧ C.normal.inT S.neg = true ∧ C.normal.inT S.zero = true)
-  (hns : ∀ p ∈ nf, (p.2 = S.add → p.1 = S.add) ∧ p.2 ≠ S.neg ∧ p.2 ≠ S.zero)
+  (hns : ∀ p ∈ nf, (p.2 = S.add → p.1 = S.add) ∧
+    (p.2 = S.neg → p.1 = S.add ∨ p.1 = S.neg) ∧ p.2 ≠ S.zero)
 
 include hmod hsyms hns in
 /-- **An element that is no atom, with the rest of the list**: with sign `+` and `KD` from a
@@ -1245,7 +1248,7 @@ theorem sumCloses {M : Mode registry C.tests} :
         · obtain ⟨blk₀, t₀, he₀, hKU⟩ := M.free (args := [c]) hacc hnd hsyms.2.1
             (by simp [hneg]) (by simpa using hck) hfw
           exact ⟨blk₀, t₀, he₀, .inl hKU⟩
-        obtain ⟨st, hst, hKDc, -, -⟩ := hRd hd he
+        obtain ⟨st, hst, hKDc, hna, hnn⟩ := hRd hd he
         have hKDct : GFact.KD c ∈ t.persistent := kd_mem_of_step hacc hst hKDc
         have hon := onLayer_of_not_atom hsyms hd.2.1
         have hN' : normalApp registry.theory S.neg [c] = false := by
@@ -1254,7 +1257,13 @@ theorem sumCloses {M : Mode registry C.tests} :
           (by simp [hneg]) (by rw [hneg]; omega) (by simpa using hcn) (by simp)
           (by simpa [argVal] using hKDct)
           (by simp [deduction, admits, argsAt, argVal, hneg, hcn, hon, hN'])
-          (fun p hp hpg => absurd hpg (hns p hp).2.1) (M.canKD hacc hnd hkw hfw)
+          (fun p hp hpg a ha hr hKDa => by
+            simp only [argVal_lt (show 0 < [c].length by simp), List.getElem_cons_zero,
+              hcn] at hKDa
+            obtain rfl := kd_unique C.normal hacc honce ha hst hKDa hKDc
+            rcases (hns p hp).2.1 hpg with h | h <;> rw [h] at hr
+            · exact hna 0 hr
+            · exact hnn hr) (M.canKD hacc hnd hkw hfw)
         exact ⟨[st₀], t₁, he₀, .inr hKD₀⟩
       obtain ⟨blk₀', t₀', he₀', hle₀, honce₀⟩ := M.filter hacc honce he₀
       obtain ⟨blk₁, t₁, he₁, hk₁⟩ :=

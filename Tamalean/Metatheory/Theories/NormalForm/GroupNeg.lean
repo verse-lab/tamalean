@@ -120,7 +120,8 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   (C : Requirements registry nf)
   (hmod : GroupNormal registry.theory S)
   (hsyms : C.normal.inT S.add = true ∧ C.normal.inT S.neg = true ∧ C.normal.inT S.zero = true)
-  (hns : ∀ p ∈ nf, (p.2 = S.add → p.1 = S.add) ∧ p.2 ≠ S.neg ∧ p.2 ≠ S.zero)
+  (hns : ∀ p ∈ nf, (p.2 = S.add → p.1 = S.add) ∧
+    (p.2 = S.neg → p.1 = S.add ∨ p.1 = S.neg) ∧ p.2 ≠ S.zero)
 
 /-- The arities of `add`, `neg` and `zero`. -/
 theorem arities (S : GroupSyms Sig.toGTermSignature) :
@@ -142,7 +143,8 @@ theorem normalApp_neg_atom {a : Sig.GTerm} (ha : registry.theory.normTerm a = a)
 
 include hmod hsyms hns in
 /-- **The negation of a known term closes**, given the closure at `add`: by induction on when
-the run first knew the term. -/
+the run first knew the term.  Where the run has `KD` of it from `d_add_0` or `d_neg_0`, which
+`neg` may not follow, `-(y + k)` is `-y + -k` and `-(-y)` is `y`. -/
 theorem negCloses (M : Mode registry C.tests)
     (hadd : ∀ {acc : GDetailedTrace Sig} {t : GState Sig} {args : List Sig.GTerm},
       GSteps registry initialState acc t → M.Inv acc → DerivedOnce acc →
@@ -183,114 +185,217 @@ theorem negCloses (M : Mode registry C.tests)
           · rw [hsyms.2.1] at hl; cases hl
           · rw [hsyms.2.2] at hl; cases hl
     · rfl
-  -- `a` is not known as `KD`: else the deconstruction reads it
-  by_cases hKD : GFact.KD a ∈ t.persistent
-  · have hN' : normalApp registry.theory S.neg [a] = false := by
+  -- the run's first `n` steps, which know `a`
+  obtain ⟨sn, hsn, hsnt⟩ := steps_split (acc.take n)
+    (by rw [List.take_append_drop]; exact hacc)
+  have hsubn : sn.persistent ⊆ t.persistent := hsnt.persistent_subset
+  have hlenn : (acc.take n).length ≤ n := List.length_take_le n acc
+  -- a prefix of the first `n` steps is the run's prefix of its length
+  have hprefix : ∀ {pre rest : GDetailedTrace Sig}, acc.take n = pre ++ rest →
+      acc.take pre.length = pre ∧ pre.length < n ∨ rest = [] := by
+    intro pre rest h
+    rcases rest with _ | ⟨x, rest⟩
+    · exact .inr rfl
+    have hl := congrArg List.length h
+    simp only [List.length_append, List.length_cons] at hl
+    have hn := List.length_take_le n acc
+    refine .inl ⟨?_, by omega⟩
+    have : (acc.take n).take pre.length = pre := by rw [h]; simp
+    rwa [List.take_take, Nat.min_eq_left (by omega)] at this
+  by_cases hKDn : GFact.KD a ∈ sn.persistent
+  · -- the step that concluded `KD a`, one of the first `n`
+    obtain ⟨st, hstn, hKDst⟩ := DeconstructionFirst.kdConcludedIn_iff.mp ((kd_mem_iff hsn).mp hKDn)
+    have hst : st ∈ acc := List.mem_of_mem_take hstn
+    obtain ⟨pre, suf, hsplit⟩ := List.append_of_mem hstn
+    have hsplit' : acc.take n = (pre ++ [st]) ++ suf := by rw [hsplit]; simp
+    obtain ⟨hpre_take, hpn⟩ := ((hprefix (rest := st :: suf) hsplit).resolve_right
+      (List.cons_ne_nil _ _))
+    obtain ⟨s₂, hps, -⟩ := steps_split (pre ++ [st]) (hsplit' ▸ hsn)
+    obtain ⟨s₁, hpre, htr⟩ := hps.snoc_inv
+    have hth : st.theory = registry.theory := htr.theory_eq
+    obtain ⟨sp, hsp, hspt⟩ := steps_split pre
+      (by rw [← List.take_append_drop pre.length acc, hpre_take] at hacc; exact hacc)
+    obtain rfl := steps_functional hpre hsp
+    have hsub₁ : s₁.persistent ⊆ t.persistent := hspt.persistent_subset
+    -- a premise of the step, known before it
+    have hknownPre : ∀ {f : GFact Sig}, f ∈ st.premise → f.isPersistent = true →
+        f ∈ s₁.persistent := fun hf hp => htr.persistent_premise hf hp
+    by_cases hra : st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig S.add 0
+    · -- `a` is `y + k`, and `-a` is `-y + -k`
+      have hi0 : 0 < Sig.funArity S.add := by rw [har]; omega
+      have hi1 : 1 < Sig.funArity S.add := by rw [har]; omega
+      set y := registry.theory.normTerm (st.valuation ⟨0⟩) with hy
+      set k := registry.theory.normTerm (st.valuation ⟨1⟩) with hk'
+      have hKDy : GFact.KD y ∈ s₁.persistent := by
+        have := deconstruction_mem_premise hra hi0
+        rw [ite_eq_left rfl, hth] at this
+        exact hknownPre this rfl
+      have hKUk : GFact.KU k ∈ s₁.persistent := by
+        have := deconstruction_mem_premise hra hi1
+        rw [ite_eq_right (by omega), hth] at this
+        exact hknownPre this rfl
+      have hua : a = registry.theory.normTerm (.func S.add [y, k]) := by
+        have := (deconstruction_mem_conclusion hra).mp hKDst
+        rw [hth, GFact.KD.injEq] at this
+        rw [this]
+        refine registry.theory.normFunc_congr S.add _ _ ?_
+        simp [constructionArgs, har, List.range_succ, hy, hk', hidem]
+      have hyn : registry.theory.normTerm y = y := hidem _
+      have hkn' : registry.theory.normTerm k = k := hidem _
+      have hky : Known t y := .inr (hsub₁ hKDy)
+      have hkk : Known t k := .inl (hsub₁ hKUk)
+      have hkp₁ : knownIn (acc.take pre.length) y = true := by
+        rw [hpre_take]; exact (known_iff hpre).mp (.inr hKDy)
+      have hkp₂ : knownIn (acc.take pre.length) k = true := by
+        rw [hpre_take]; exact (known_iff hpre).mp (.inl hKUk)
+      have hlenacc : pre.length ≤ acc.length := by
+        have := congrArg List.length hpre_take
+        simp at this
+        omega
+      -- `-y`
+      obtain ⟨blk₁, t₁, he₁, hk₁⟩ := ih pre.length hpn hkp₁ hacc hnd honce hyn hky
+      obtain ⟨blk₁', t₁', he₁', hle₁, honce₁⟩ := M.filter hacc honce he₁
+      have hacc₁ := he₁'.steps hacc
+      -- `-k`
+      obtain ⟨blk₂, t₂, he₂, hk₂⟩ := ih pre.length hpn
+        (by rw [List.take_append_of_le_length hlenacc]; exact hkp₂) hacc₁
+        he₁'.criterion honce₁ hkn' (hkk.mono he₁'.le.2)
+      obtain ⟨blk₂', t₂', he₂', hle₂, honce₂⟩ := M.filter hacc₁ honce₁ he₂
+      -- `-y + -k`
+      obtain ⟨blk₃, t₃, he₃, hk₃⟩ := hadd (args := [registry.theory.normTerm (.func S.neg [y]),
+          registry.theory.normTerm (.func S.neg [k])]) (he₂'.steps hacc₁) he₂'.criterion honce₂
+        (by simp [har])
+        (by
+          intro x hx
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+          rcases hx with rfl | rfl
+          · exact ⟨hidem _, (hk₁.mono hle₁.2).mono he₂'.le.2⟩
+          · exact ⟨hidem _, hk₂.mono hle₂.2⟩)
+      refine ⟨blk₁' ++ (blk₂' ++ blk₃), t₃, he₁'.trans (he₂'.trans he₃), ?_⟩
+      rwa [hua, hmod.normTerm_neg_add hyn hkn']
+    by_cases hrn : st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig S.neg 0
+    · -- `a` is `-y`, and `-a` is `y`, which the run knows
+      exfalso
+      have hi0 : 0 < Sig.funArity S.neg := by rw [hneg]; omega
+      set y := registry.theory.normTerm (st.valuation ⟨0⟩) with hy
+      have hKDy : GFact.KD y ∈ s₁.persistent := by
+        have := deconstruction_mem_premise hrn hi0
+        rw [ite_eq_left rfl, hth] at this
+        exact hknownPre this rfl
+      have hua : a = registry.theory.normTerm (.func S.neg [y]) := by
+        have := (deconstruction_mem_conclusion hrn).mp hKDst
+        rw [hth, GFact.KD.injEq] at this
+        rw [this]
+        refine registry.theory.normFunc_congr S.neg _ _ ?_
+        simp [constructionArgs, hneg, hy, hidem]
+      refine hk ?_
+      rw [hua, hmod.normTerm_neg_neg (hidem _)]
+      exact .inr (hsub₁ hKDy)
+    -- any other step: the deconstruction at `neg` reads `KD a`
+    have hN' : normalApp registry.theory S.neg [a] = false := by
       simpa [deduction] using Bool.eq_false_iff.mpr hN
     refine Mode.closes_of_usable hacc hnd hg hlen hargs
-      ⟨by rw [hneg]; exact Nat.one_pos, (kd_mem_iff hacc).mp hKD, ?_,
-        fun _ p hp hpg => absurd hpg (hns p hp).2.1⟩
-    simp [deduction, admits, argsAt, argVal, hneg, ha, hon, hN']
-  have hKU : GFact.KU a ∈ t.persistent := hka.resolve_right hKD
-  obtain ⟨pre, st, suf, s, heq, hpre, hnot, g, hgT, hr, hth, hu, hprem⟩ :=
-    first_construction C.normal hacc hKU hKD hon
-  -- the state the prefix reaches is a part of `t`
-  have hst : st ∈ acc := by rw [heq]; simp
-  have hsub : s.persistent ⊆ t.persistent := by
-    rw [heq] at hacc
-    obtain ⟨m, hm, hmt⟩ := steps_split pre hacc
-    obtain rfl := steps_functional hpre hm
-    exact hmt.persistent_subset
-  -- the prefix is shorter than `n`
-  have hpn : pre.length < n := by
-    by_contra hle
-    rw [Nat.not_lt] at hle
-    have htk : acc.take n = pre.take n := by rw [heq, List.take_append_of_le_length hle]
-    rw [htk] at hkn
-    have hkp : knownIn pre a = true := by
-      have := knownIn_append (pre.drop n) hkn
-      rwa [List.take_append_drop] at this
-    rcases (known_iff hpre).mpr hkp with h | h
-    · exact hnot h
-    · exact hKD (hsub h)
-  have hpre_take : acc.take pre.length = pre := by rw [heq]; simp
-  -- `a` is the canonical arrangement of the construction (N1)
-  set args' := (constructionArgs st.valuation g).map registry.theory.normTerm with hargs'
-  have hua : a = registry.theory.normTerm (.func g args') := by
-    rw [hu]
-    exact registry.theory.normFunc_congr g _ _
-      (by simp [hargs', List.map_map, Function.comp_def, hidem])
-  have hN1 :
-      registry.theory.normTerm (.func g args') = registry.theory.acCanon (.func g args') := by
-    have h := ((M.deduction hnd).1 st hst).1 g hgT hr
-    rw [hth] at h
-    simpa [deduction, normalApp, hargs'] using h
-  have hlen' : args'.length = Sig.funArity g := by simp [hargs', constructionArgs]
-  have hknown' : ∀ k (hk : k < args'.length), Known t args'[k] := fun k hk => by
-    have := hprem k (hlen' ▸ hk)
-    exact .inl (hsub (by simpa [hargs', constructionArgs] using this))
-  have hknownPre : ∀ k (hk : k < args'.length), knownIn pre args'[k] = true := fun k hk => by
-    have := hprem k (hlen' ▸ hk)
-    exact (known_iff hpre).mp (.inl (by simpa [hargs', constructionArgs] using this))
-  have hnorm' : ∀ x ∈ args', registry.theory.normTerm x = x := fun x hx => by
-    obtain ⟨y, -, rfl⟩ := List.mem_map.mp hx
-    exact hidem y
-  obtain ⟨bs, hbs⟩ := registry.theory.acCanon_law.head g args'
-  by_cases hgn : g = S.neg
-  · -- `-(-b)` is `b`, which the run knows
-    subst hgn
-    obtain ⟨b, hb⟩ := List.length_eq_one_iff.mp (hlen'.trans hneg)
-    have hbn := hnorm' b (by rw [hb]; simp)
-    have hkb : Known t b := by simpa [hb] using hknown' 0 (by simp [hb])
-    exact absurd (show Known t (registry.theory.normTerm (.func S.neg [a])) by
-      rw [hua, hb, hmod.normTerm_neg_neg hbn]; exact hkb) hk
-  by_cases hgz : g = S.zero
-  · -- `-zero` is `zero`, a normal application
-    subst hgz
-    have hnil : args' = [] := List.length_eq_zero_iff.mp (hlen'.trans hzer)
-    obtain ⟨blk, t', he, hk'⟩ := Mode.closes_of_normal (args := []) hacc
-      hnd hgT (by simp [hzer]) (by simp) (normalApp_of_normal hmod.normTerm_zero)
-    refine ⟨blk, t', he, ?_⟩
-    rw [hmod.normTerm_zero] at hk'
-    rwa [hua, hnil, hmod.normTerm_zero, hmod.normTerm_neg_zero]
-  by_cases hga : g = S.add
-  · -- `-(b₁ + b₂)` is `-b₁ + -b₂`: the negations, then the closure at `add`
-    subst hga
-    obtain ⟨b₁, b₂, hb⟩ := List.length_eq_two.mp (hlen'.trans har)
-    have hb₁n := hnorm' b₁ (by rw [hb]; simp)
-    have hb₂n := hnorm' b₂ (by rw [hb]; simp)
-    have hkb₁ : Known t b₁ := by simpa [hb] using hknown' 0 (by simp [hb])
-    have hkb₂ : Known t b₂ := by simpa [hb] using hknown' 1 (by simp [hb])
-    have hkp₁ : knownIn pre b₁ = true := by simpa [hb] using hknownPre 0 (by simp [hb])
-    have hkp₂ : knownIn pre b₂ = true := by simpa [hb] using hknownPre 1 (by simp [hb])
-    have hlenacc : pre.length ≤ acc.length := by rw [heq]; simp
-    -- `-b₁`
-    obtain ⟨blk₁, t₁, he₁, hk₁⟩ := ih pre.length hpn (by rw [hpre_take]; exact hkp₁) hacc hnd
-      honce hb₁n hkb₁
-    obtain ⟨blk₁', t₁', he₁', hle₁, honce₁⟩ := M.filter hacc honce he₁
-    have hacc₁ := he₁'.steps hacc
-    -- `-b₂`
-    obtain ⟨blk₂, t₂, he₂, hk₂⟩ := ih pre.length hpn
-      (by rw [List.take_append_of_le_length hlenacc, hpre_take]; exact hkp₂) hacc₁
-      he₁'.criterion honce₁ hb₂n (hkb₂.mono he₁'.le.2)
-    obtain ⟨blk₂', t₂', he₂', hle₂, honce₂⟩ := M.filter hacc₁ honce₁ he₂
-    -- `-b₁ + -b₂`
-    obtain ⟨blk₃, t₃, he₃, hk₃⟩ := hadd (args := [registry.theory.normTerm (.func S.neg [b₁]),
-        registry.theory.normTerm (.func S.neg [b₂])]) (he₂'.steps hacc₁) he₂'.criterion honce₂
-      (by simp [har])
-      (by
-        intro x hx
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-        rcases hx with rfl | rfl
-        · exact ⟨hidem _, (hk₁.mono hle₁.2).mono he₂'.le.2⟩
-        · exact ⟨hidem _, hk₂.mono hle₂.2⟩)
-    refine ⟨blk₁' ++ (blk₂' ++ blk₃), t₃, he₁'.trans (he₂'.trans he₃), ?_⟩
-    rwa [hua, hb, hmod.normTerm_neg_add hb₁n hb₂n]
-  -- any other symbol: `a` is an atom of the sum, whose negation is normal
-  exfalso
-  refine hN (C.normalApp_neg_atom hmod ha ?_)
-  rw [hua, hN1, hbs]
-  exact DHGroup.isGAtom_func (fun h => hga h.1) (fun h => hgn h.1) (fun h => hgz h.1)
+      ⟨by rw [hneg]; exact Nat.one_pos, (kd_mem_iff hacc).mp (hsubn hKDn), ?_,
+        fun _ p hp hpg x hx hrx hKDx => ?_⟩
+    · simp [deduction, admits, argsAt, argVal, hneg, ha, hon, hN']
+    · simp only [argVal, List.getD_eq_getElem?_getD, List.getElem?_cons_zero, Option.getD_some,
+        ha] at hKDx
+      obtain rfl := kd_unique C.normal hacc honce hx hst hKDx hKDst
+      rcases (hns p hp).2.1 hpg with h | h <;> rw [h] at hrx
+      · exact hra hrx
+      · exact hrn hrx
+  · -- the first `n` steps know `a` only as `KU`: its first construction
+    have hKU : GFact.KU a ∈ sn.persistent := ((known_iff hsn).mpr hkn).resolve_right hKDn
+    obtain ⟨pre, st, suf, s, heq, hpre, -, g, hgT, hr, hth, hu, hprem⟩ :=
+      first_construction C.normal hsn hKU hKDn hon
+    have hst : st ∈ acc := List.mem_of_mem_take (by rw [heq]; simp)
+    obtain ⟨hpre_take, hpn⟩ := ((hprefix (rest := st :: suf) heq).resolve_right
+      (List.cons_ne_nil _ _))
+    -- the state the prefix reaches is a part of `t`
+    have hsub : s.persistent ⊆ t.persistent := by
+      obtain ⟨m, hm, hmt⟩ := steps_split pre (heq ▸ hsn)
+      obtain rfl := steps_functional hpre hm
+      exact fun _ h => hsubn (hmt.persistent_subset h)
+    -- `a` is the canonical arrangement of the construction (N1)
+    set args' := (constructionArgs st.valuation g).map registry.theory.normTerm with hargs'
+    have hua : a = registry.theory.normTerm (.func g args') := by
+      rw [hu]
+      exact registry.theory.normFunc_congr g _ _
+        (by simp [hargs', List.map_map, Function.comp_def, hidem])
+    have hN1 :
+        registry.theory.normTerm (.func g args') = registry.theory.acCanon (.func g args') := by
+      have h := ((M.deduction hnd).1 st hst).1 g hgT hr
+      rw [hth] at h
+      simpa [deduction, normalApp, hargs'] using h
+    have hlen' : args'.length = Sig.funArity g := by simp [hargs', constructionArgs]
+    have hknown' : ∀ k (hk : k < args'.length), Known t args'[k] := fun k hk => by
+      have := hprem k (hlen' ▸ hk)
+      exact .inl (hsub (by simpa [hargs', constructionArgs] using this))
+    have hknownPre : ∀ k (hk : k < args'.length), knownIn pre args'[k] = true := fun k hk => by
+      have := hprem k (hlen' ▸ hk)
+      exact (known_iff hpre).mp (.inl (by simpa [hargs', constructionArgs] using this))
+    have hnorm' : ∀ x ∈ args', registry.theory.normTerm x = x := fun x hx => by
+      obtain ⟨y, -, rfl⟩ := List.mem_map.mp hx
+      exact hidem y
+    obtain ⟨bs, hbs⟩ := registry.theory.acCanon_law.head g args'
+    by_cases hgn : g = S.neg
+    · -- `-(-b)` is `b`, which the run knows
+      subst hgn
+      obtain ⟨b, hb⟩ := List.length_eq_one_iff.mp (hlen'.trans hneg)
+      have hbn := hnorm' b (by rw [hb]; simp)
+      have hkb : Known t b := by simpa [hb] using hknown' 0 (by simp [hb])
+      exact absurd (show Known t (registry.theory.normTerm (.func S.neg [a])) by
+        rw [hua, hb, hmod.normTerm_neg_neg hbn]; exact hkb) hk
+    by_cases hgz : g = S.zero
+    · -- `-zero` is `zero`, a normal application
+      subst hgz
+      have hnil : args' = [] := List.length_eq_zero_iff.mp (hlen'.trans hzer)
+      obtain ⟨blk, t', he, hk'⟩ := Mode.closes_of_normal (args := []) hacc
+        hnd hgT (by simp [hzer]) (by simp) (normalApp_of_normal hmod.normTerm_zero)
+      refine ⟨blk, t', he, ?_⟩
+      rw [hmod.normTerm_zero] at hk'
+      rwa [hua, hnil, hmod.normTerm_zero, hmod.normTerm_neg_zero]
+    by_cases hga : g = S.add
+    · -- `-(b₁ + b₂)` is `-b₁ + -b₂`: the negations, then the closure at `add`
+      subst hga
+      obtain ⟨b₁, b₂, hb⟩ := List.length_eq_two.mp (hlen'.trans har)
+      have hb₁n := hnorm' b₁ (by rw [hb]; simp)
+      have hb₂n := hnorm' b₂ (by rw [hb]; simp)
+      have hkb₁ : Known t b₁ := by simpa [hb] using hknown' 0 (by simp [hb])
+      have hkb₂ : Known t b₂ := by simpa [hb] using hknown' 1 (by simp [hb])
+      have hkp₁ : knownIn pre b₁ = true := by simpa [hb] using hknownPre 0 (by simp [hb])
+      have hkp₂ : knownIn pre b₂ = true := by simpa [hb] using hknownPre 1 (by simp [hb])
+      have hlenacc : pre.length ≤ acc.length := by
+        have := congrArg List.length hpre_take
+        simp at this
+        omega
+      -- `-b₁`
+      obtain ⟨blk₁, t₁, he₁, hk₁⟩ := ih pre.length hpn (by rw [hpre_take]; exact hkp₁) hacc hnd
+        honce hb₁n hkb₁
+      obtain ⟨blk₁', t₁', he₁', hle₁, honce₁⟩ := M.filter hacc honce he₁
+      have hacc₁ := he₁'.steps hacc
+      -- `-b₂`
+      obtain ⟨blk₂, t₂, he₂, hk₂⟩ := ih pre.length hpn
+        (by rw [List.take_append_of_le_length hlenacc, hpre_take]; exact hkp₂) hacc₁
+        he₁'.criterion honce₁ hb₂n (hkb₂.mono he₁'.le.2)
+      obtain ⟨blk₂', t₂', he₂', hle₂, honce₂⟩ := M.filter hacc₁ honce₁ he₂
+      -- `-b₁ + -b₂`
+      obtain ⟨blk₃, t₃, he₃, hk₃⟩ := hadd (args := [registry.theory.normTerm (.func S.neg [b₁]),
+          registry.theory.normTerm (.func S.neg [b₂])]) (he₂'.steps hacc₁) he₂'.criterion honce₂
+        (by simp [har])
+        (by
+          intro x hx
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+          rcases hx with rfl | rfl
+          · exact ⟨hidem _, (hk₁.mono hle₁.2).mono he₂'.le.2⟩
+          · exact ⟨hidem _, hk₂.mono hle₂.2⟩)
+      refine ⟨blk₁' ++ (blk₂' ++ blk₃), t₃, he₁'.trans (he₂'.trans he₃), ?_⟩
+      rwa [hua, hb, hmod.normTerm_neg_add hb₁n hb₂n]
+    -- any other symbol: `a` is an atom of the sum, whose negation is normal
+    exfalso
+    refine hN (C.normalApp_neg_atom hmod ha ?_)
+    rw [hua, hN1, hbs]
+    exact DHGroup.isGAtom_func (fun h => hga h.1) (fun h => hgn h.1) (fun h => hgz h.1)
 
 include hmod hsyms hns in
 /-- **The core at `neg` and `zero` from the core at the other symbols.** -/
