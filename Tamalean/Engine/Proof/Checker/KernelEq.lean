@@ -12,7 +12,7 @@ Here each equality is a `Bool` function written with the recursor of its first a
 of its second (`abeqK`, `factBeqK`, `condBeqK`, `atomBeqK`, `nbeqK`, `nodeBeqK`, `cbeqK`), with the
 theorem that it is `decide (a = b)`, and the instance it gives (`…decEqK`) with the equation that
 it is the derived one (`…decEqK_eqc`), for `kernel_form … using`.  On the contexts of NSLPK3 and
-WireGuard the kernel compares constraints 4 to 9 times faster by them
+WireGuard the kernel compares constraints faster by them
 (`bench/tracks/prims/REPORT.md`).  Generated from `bench/tracks/prims/KernelEq.tmpl`.
 
 Two nodes are compared by their instances first, and by their rules only when the instances are

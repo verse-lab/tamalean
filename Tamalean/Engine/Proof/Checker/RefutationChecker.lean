@@ -1113,12 +1113,11 @@ free theory's search contexts that check almost always fails after four linear s
 The disjuncts after `orderClash` come last, and none of them is part of branch pruning.  A
 disjunct is evaluated only when every one before it is false, so a leaf that an older closer
 closes pays nothing for them: the certified proofs of MinimalPSK and of Diffie–Hellman take
-the same number of instructions with them as without, to within half a percent (counted for
+about the same number of instructions with them as without (counted for
 the whole check of the file, the search included, which runs them at every node).  In the
 pruning filter each would run on every branch of every reduction, in the kernel.  Measured
-there on the same proofs, in the same count: the slot-equality test alone, one scan of the
-context, 4% and 15% more; the cycle test 16% and 19%; the occurs check 1% and 13%; the three
-together 20% and 31%.
+there on the same proofs, in the same count, each costs more: the slot-equality test alone (one
+scan of the context), the cycle test and the occurs check.
 
 It is given the context itself: `checkCloser`'s disjuncts read the context's expansion followed by
 its nodes (`Ctx.sourceView`), whose rules they compare, and every other one the expansion. -/

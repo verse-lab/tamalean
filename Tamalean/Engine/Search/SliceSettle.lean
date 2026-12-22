@@ -759,8 +759,7 @@ def sliceSettledAt (level : Nat) (registry : GRuleRegistry Sig) [RegistryCarrier
 computed, the pieces handed to the framed check of the goal.  Only for the framed check: the plain
 checker need not accept the slice; the tactic uses it nowhere else.  The tactic evaluates
 it once per file and model (`settlerCache`): the code generator specializes it to the model's
-`RegistryEvidence` instance, which runs faster than this module's generic code on large plans, and
-takes about half a second. -/
+`RegistryEvidence` instance, which runs faster than this module's generic code on large plans. -/
 def sliceSettled (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry] (D : CriteriaData Sig) : Settling Sig :=
   sliceSettledAt 4 registry D

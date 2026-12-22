@@ -13,8 +13,7 @@ public meta import Tamalean.Engine.Tactics.RegistryRecord
 A model's registry is a computation: `SplitAttacker.registry model` computes the split attacker's
 rules from the model's equations and symbols.  The kernel evaluates it again in every declaration
 that reads a rule (its caches last one declaration): every piece of every plan, every entry of a
-source table.  On WireGuard that is some 50 thousand unfoldings, 0.3 s each time, more than a short
-plan costs.
+source table.  On WireGuard that is more each time than a short plan costs.
 
 `kernel_registry r`, for a registry `r` that is a constant, writes it once as a literal:
 

@@ -40,8 +40,9 @@ the tactics read.  Nothing is registered by hand.
 table by it, as Tamarin refines its precomputed sources;
 `Lemmas.lean` proves the other lemmas of the file over the refined table.  Compiled code checks
 the proofs of both files (`set_option tamalean.check "native"`), since the kernel's check of
-`forward_secrecy` alone takes about an hour, so the example is under `Tamalean/Examples/Native/`,
-the folder of every proof that rests on Lean's compiler; what this file emits the kernel checks.
+`forward_secrecy` takes longer than compiled code's, so the example is under
+`Tamalean/Examples/Native/`, the folder of every proof that rests on Lean's compiler; what this
+file emits the kernel checks.
 -/
 
 @[expose] public section

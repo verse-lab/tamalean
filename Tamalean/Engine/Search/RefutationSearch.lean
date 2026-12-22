@@ -181,7 +181,7 @@ fresh name with every constraint; here a node is paired with the context's nodes
 the nodes at a slot are looked up among them, and a fresh name is paired with the context's
 equations.  On WireGuard's forward secrecy the closer runs on every case of every move the search
 considers, on contexts of 450 constraints of which 77 are nodes and some hundred are equations:
-those three tests were three quarters of its time. -/
+those three tests were most of its time. -/
 def closerFast (fs : Bool) (ctx : Ctx Sig) (cs : Bool) : Bool :=
   let nodes := slotNodes ctx
   let at_ := fun (s : TimeMetaId) => nodes.filterMap fun x => if x.1 = s then some x.2 else none
@@ -3536,7 +3536,7 @@ solves only an equation the context has as it stands, here `?2·?3 = ?0`, for `?
 is then substituted (`skippedSolutionMove?`).  Every other such equation is left as it is: the definitions read through it already, and
 a decomposition adds the equations of the arguments next to it (`decomposeTermEq`), where
 Tamarin's unification replaces it.  Decomposing every one, level by level, made the contexts of
-WireGuard's searches grow, and their searches slower by 15 to 20%. -/
+WireGuard's searches grow, and their searches slower. -/
 def argwiseEquationMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (ctx : Ctx Sig) : List (Reduction Sig) :=
   (eqTermList ctx).filterMap fun (l, r) =>

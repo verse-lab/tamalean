@@ -10,10 +10,9 @@ meta import Tamalean.Engine.Tactics.KernelFormMore
 A model's tables are registered with the data of their cases written out
 (`source_case_data`, `SourceTables.lean`): `T_data`, and `T_data_eq : T_data = SourceEntry.caseDataOf
 T cases`, which the kernel checks once by evaluating the right-hand side; a table with seeds also
-has `T_cases_eq : T.map SourceEntry.cases = T_cases`.  On WireGuard the kernel took 7.5 s and
-6.3 million unfoldings for `registry_sourceTable_data_eq` alone, most of it `metaCeil` over every
-metavariable of every case (`CaseData.ofKept`) and the derived equality of constraints
-(`CaseData.of`'s `goal.contains`).
+has `T_cases_eq : T.map SourceEntry.cases = T_cases`.  On WireGuard most of the kernel's work for
+`registry_sourceTable_data_eq` was `metaCeil` over every metavariable of every case
+(`CaseData.ofKept`) and the derived equality of constraints (`CaseData.of`'s `goal.contains`).
 
 Here are the copies of `SourceEntry.caseDataOf` and `SourceEntry.cases`, and of what they reach
 that the checker's kernel form (`LeafPlanKernelFormUsing.lean`) has not copied, calling the

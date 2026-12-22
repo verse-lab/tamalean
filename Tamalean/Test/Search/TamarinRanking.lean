@@ -823,8 +823,7 @@ example : ModuloTheory.Holds Dh.registry DHModel.forwardSecrecyFormula := by
 honest run's trace, 23 steps, as it does in the search's own order.  This needs the chase of a
 premise Tamarin has solved to come after the open goals (the last section).  Ranked as an open
 goal, the `KD` premise of the attacker's `coerce` of a share `'g'^x`, whose chain had ended, was
-chased again before the equation of its edge was split, and the search gave no verdict in fifteen
-minutes. -/
+chased again before the equation of its edge was split, and the search gave no verdict. -/
 example : Dh.Lemmas.exec := by
   certify 52 ranked_by (.tamarinSmart Dh.registry)
 

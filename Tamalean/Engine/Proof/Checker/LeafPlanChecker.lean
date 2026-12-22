@@ -22,10 +22,9 @@ leaf is closed:
   and nothing else; a leaf it does not close so rejects the plan.  Every test the search closes a
   leaf by is such a closer.  The search names the constraints the closer needs
   (`Search.leafKeep`), one to eight on the examples' plans, of leaves of up to some two hundred:
-  on a Diffie–Hellman leaf of 155 to 188 constraints `openContra` takes 28 to 34 ms on the whole
-  leaf and 5 to 6 ms on the three it needs, and on a leaf of MinimalPSK's nonce secrecy of 168
-  constraints the syntactic closer takes 5.0 s on the whole leaf and 2.6 ms on the three it
-  needs.
+  on a Diffie–Hellman leaf of 155 to 188 constraints `openContra`, and on a leaf of MinimalPSK's
+  nonce secrecy of 168 constraints the syntactic closer, take far less time on the three they
+  need than on the whole leaf.
 
 The reductions are checked unpruned (`checkReductionFromG`): no closer runs on a case that is not
 a leaf.  `solveAction` and `solvePremise` take the cases of the data's graph sources first, where

@@ -218,7 +218,7 @@ declaration a tactic adds is not (`Leaf.mkAuxTheoremOwnBudget`): Lean counts the
 allocations on the thread's counter, which the kernel itself does not limit, so the counter is put
 back to where it was.  Otherwise a terminating evaluation made a later step of the tactic fail at
 `maxHeartbeats`: the step cases of WireGuard's `sources`, evaluated to literal contexts when
-`certify by_induction` enters them (`literalCtx`), took 204,000 heartbeats, past the default
+`certify by_induction` enters them (`literalCtx`), took more heartbeats than the default
 200,000. -/
 def kernelWhnf (e : Expr) : MetaM Expr := do
   let heartbeats ← IO.getNumHeartbeats

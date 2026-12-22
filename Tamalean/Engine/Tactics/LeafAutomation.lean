@@ -919,8 +919,8 @@ and that check can cost more than `grind` and the kernel together: it decides th
 equalities of `grind`'s certificates by `Meta.whnf`, which unfolds the carrier's normal form at
 the leaf's atoms.  On the leaf of `unblinded_registered` (`DHExponentProduct`) whose base is
 `DH-neutral`, the type of `grind`'s AC certificate (`Expr.denote ctx e = …`) against the equation
-over `Leaf.opN` it proves took the check some 500000 heartbeats, through the Diffie–Hellman
-group's normal form; the kernel checks the whole theorem in under a tenth of a second. -/
+over `Leaf.opN` it proves made the check costly, through the Diffie–Hellman
+group's normal form; the kernel checks the whole theorem far faster. -/
 def closeLeaf (cache : Cache) (g : MVarId) (group : Bool := false) : TacticM Outcome :=
   withTheReader Core.Context (fun c => { c with maxRecDepth := leafRecDepth }) do
   let g ← clearForLeaf g

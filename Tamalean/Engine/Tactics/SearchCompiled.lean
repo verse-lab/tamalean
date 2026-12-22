@@ -75,8 +75,8 @@ def isNativeModule (m : Name) : Bool :=
 provides, else the module's exported IR, else that of the current file. -/
 def interpDecl? (env : Environment) (n : Name) : Option Decl :=
   -- a module's entries are sorted by `Name.quickLt` (`declMapExt`'s export), so they are searched
-  -- as the interpreter searches them, by bisection: a scan of a large model's module took
-  -- milliseconds a lookup
+  -- as the interpreter searches them, by bisection: a scan of a large model's module was slow
+  -- for every lookup
   let find := fun (ds : Array Decl) =>
     ds.binSearch (Decl.extern n #[] default default) fun a b => Name.quickLt a.name b.name
   match env.getModuleIdxFor? n with

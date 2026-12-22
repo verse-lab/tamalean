@@ -17,7 +17,7 @@ before it (`Lemmas.l.reused`), each with the harness's fuel, 1000.
 
 * **`invariant_sources`** is proved by `certify by_induction` in the search's own order, with
   Tamarin's treatment of the induction hypothesis (`ranked_by .induction`). Under Tamarin's
-  smart ranking, the default, the search did not end in 30 minutes: in a step case it works on
+  smart ranking, the default, the search did not end: in a step case it works on
   the `KU` goals of the received message before the state premise `St_I`. The model's own
   guidance, Tamarin's `I`, has no port.
 * **`source_table with [invariant_sources]`** takes it, a lemma under the restrictions, and
@@ -32,10 +32,10 @@ before it (`Lemmas.l.reused`), each with the harness's fuel, 1000.
   plan as the search settles it has 189 nodes and 77 leaves with the refined table, and 247 nodes
   and 99 leaves with the unrefined one. The other two have the same plan either way.
 
-The later lemmas are left out. `matching_detects_prior_misuse` is proved with the table too, in
-about 9 minutes (5,410 nodes; without the table 6,473 nodes, in about 11 minutes): too long for a
+The later lemmas are left out. `matching_detects_prior_misuse` is proved with the table too
+(5,410 nodes; without the table 6,473 nodes): too long for a
 test. `detect_sound`, `correct_dolevyao` and `sent_commit_implies_generated` did not end within
-the 10 to 30 minutes they were given with the table, and the lemmas that reuse
+the time they were given with the table, and the lemmas that reuse
 `sent_commit_implies_generated` were not reached. These figures are from the premise depth 4.
 -/
 

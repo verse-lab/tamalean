@@ -9,8 +9,8 @@ public import Tamalean.Engine.Proof.Checker.Framed
 The kernel checks a plan by evaluating the checker on the model's registry, and a model's registry
 is a computation: the split attacker's rules are computed from the model's equations and symbols
 (`SplitAttacker.registry`, with `minimizeDestructionRules`), which the kernel evaluates again in
-every declaration that reads a rule, since its caches last one declaration.  On WireGuard that is
-some 50 thousand unfoldings, 0.3 s, in every piece of every plan and every entry of a source table.
+every declaration that reads a rule, since its caches last one declaration: in every piece of
+every plan and every entry of a source table.
 
 `kernel_registry r` (`Tactics/KernelRegistry.lean`) writes the registry `r` once as a literal
 `r.kernelLit` with the equation `r.kernelLit = r`, which the kernel checks once, by evaluation.  A

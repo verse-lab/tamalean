@@ -6,7 +6,7 @@ module
 The functions of the core library the checker calls most, each written with the recursor of its
 argument, with the original's arguments and universe parameters, and the theorem that it is the
 original, as an equation of the two constants (`K.map_eq : @K.map = @List.map`).  The kernel
-evaluates a loop by the recursor in a third of the steps of the same loop compiled from structural
+evaluates a loop by the recursor in fewer steps than the same loop compiled from structural
 recursion (`bench/tracks/prims/REPORT.md`).  `kernel_form … using …` (`KernelFormUsing.lean`)
 takes the theorems and makes the kernel form of the checker call the twins.
 
