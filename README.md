@@ -519,8 +519,8 @@ Tamalean is released under the Apache License 2.0 ([LICENSE](LICENSE)).
 
 The files below come from other projects or are derived from them; each keeps its own licence,
 which a notice at its top states with its origin, and the rest of the repository is under the
-Apache License 2.0. The texts of the MPL-2.0, of the GPL-3.0 and of the Apache-2.0 with LLVM
-exceptions are in [LICENSES/](LICENSES/).
+Apache License 2.0. The texts of the MPL-2.0, of the GPL-3.0, of the Apache-2.0 with LLVM
+exceptions and of the CC-BY-4.0 are in [LICENSES/](LICENSES/).
 
 | File | Origin | Licence |
 |---|---|---|
@@ -536,4 +536,6 @@ exceptions are in [LICENSES/](LICENSES/).
 | `Tamalean/Test/Spthy/spthy/arpki_reg_ver_a2.spthy` | the rule `Reg_Ver_A2` of `examples/ccs14/arpki-NoThreeUntrusted.spthy` of the Tamarin prover | GPL-3.0 |
 | `Tamalean/Test/Spthy/spthy/commitment_protocol.spthy` | `examples/csf17/commitment-protocol.spthy` of the Tamarin prover | GPL-3.0 |
 | `Tamalean/Test/Spthy/spthy/nslpk3_restricted.spthy` | `manual/code/NSLPK3.spthy` of the Tamarin prover, with its sources lemma part of the model, one rule and one restriction added | GPL-3.0 |
+| `Tamalean/Examples/DHModule/ElGamal/elgamal.spthy` | `case_studies/ElGamal.spthy` of the [artifact](https://doi.org/10.5281/zenodo.18261510) of Giampietro, Sasse and Basin, CSF 2026 | CC-BY-4.0 |
+| `Tamalean/Examples/DHModule/MQV/mqv.spthy` | `case_studies/MQV.spthy` of the same artifact | CC-BY-4.0 |
 | `scripts/guards/check-orphan-modules` | `Tools/check-orphan-modules` of [VeIR](https://github.com/opencompl/veir), extended | Apache-2.0 WITH LLVM-exception |
