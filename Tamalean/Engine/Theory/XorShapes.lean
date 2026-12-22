@@ -8,8 +8,9 @@ public import Tamalean.Engine.Proof.Checker.RedundancyShapes
 
 The tests of normal deduction at xor (`normalApp`, `admits`, `deduction`) and the shapes of
 patterns its forbidden patterns read (`AtomShape`, `atomShape`, `unadmitted`, `cancels`,
-`cancelsTo`).  The search runs them at every node; they are here, in the precompiled engine, so
-that it runs them compiled.  What they say, and the criteria built from them, are in
+`cancelsTo`, and xor's own `unadmittedKey`, with its check `unadmittedKeyCheck`).  The search
+runs them at every node; they are here, in the precompiled engine, so that it runs them
+compiled.  What they say, and the criteria built from them, are in
 `Metatheory/Theories/Xor/Deduction.lean` and `DeductionPatterns.lean`.
 -/
 
@@ -158,6 +159,52 @@ theory's layer, and the pattern's instances are not. -/
     Bool :=
   (decide (g = xr) && atMostOne zr inT T sorted p) ||
     (decide (g = zr) && offLayerPattern inT T sorted p)
+
+/-! ## A key that cancels all of the received sum, or none of it -/
+
+/-- The list with `p` once more, where a copy of `p` cancels it. -/
+def toggle (p : Sig.GTermPattern) (ps : List Sig.GTermPattern) : List Sig.GTermPattern :=
+  if ps.contains p then ps.erase p else p :: ps
+
+/-- **A pattern's summands at the root, with each two equal ones cancelled.** -/
+def keySummands (p : Sig.GTermPattern) : List Sig.GTermPattern :=
+  (psummands xr zr p).foldr toggle []
+
+/-- **The instances of two patterns share no summand**: they are atoms, apart by their shapes,
+or by a negated equation of the context (`neqs`). -/
+def summandsApart (sorted : Sig.GTermPattern → Bool)
+    (neqs : List (Sig.GTermPattern × Sig.GTermPattern)) (a b : Sig.GTermPattern) : Bool :=
+  (atomShape inT T sorted a).apart (atomShape inT T sorted b) ||
+    ((atomShape inT T sorted a).known && (atomShape inT T sorted b).known &&
+      neqs.any fun uv => (decide (uv.1 = a) && decide (uv.2 = b)) ||
+        (decide (uv.1 = b) && decide (uv.2 = a)))
+
+/-- **No instance of a received sum `p` and a key `k` is admitted by `d_xor_0`**: with equal
+summands cancelled, each summand of `p` and each of `k` are equal or share no summand; and `p`
+shares no summand with `k`, or has none that `k` lacks. -/
+def unadmittedKey (sorted : Sig.GTermPattern → Bool)
+    (neqs : List (Sig.GTermPattern × Sig.GTermPattern)) (p k : Sig.GTermPattern) : Bool :=
+  let ps := keySummands xr zr p
+  let ks := keySummands xr zr k
+  ps.all (fun x => ks.all fun y => decide (x = y) || summandsApart inT T sorted neqs x y) &&
+    (ps.all (fun x => !ks.contains x) || ps.all (ks.contains ·))
+
+open Tamalean.Engine.Refutation.Checker Tamalean.Engine.ForbiddenPattern in
+/-- **The check of `kdUnadmittedKey`**: a node of `d_xor_0` whose received sum and key, read
+after the context's definitions, `unadmittedKey` accepts, with the terms the context sorts and
+its negated equations, after the definitions too. -/
+@[noinline] def unadmittedKeyCheck (_ : LeafView Sig) (ctx : Ctx Sig) : Bool :=
+  let defs : Thunk (List (TermMetaId × Sig.GTermPattern)) :=
+    Thunk.mk fun _ => ctxDefs T ctx.expand
+  let res := fun p => resolveNorm T defs.get p
+  let sorted : Thunk (List Sig.GTermPattern) := Thunk.mk fun _ => (sortedTerms ctx).map res
+  let neqs : Thunk (List (Sig.GTermPattern × Sig.GTermPattern)) :=
+    Thunk.mk fun _ => (negEqs ctx).map fun uv => (res uv.1, res uv.2)
+  ctx.any fun c => match c with
+    | .node _ n => decide (n.rule.rule = AttackerRules.kdTheoryRule Sig xr 0) &&
+        unadmittedKey xr zr inT T (fun q => sorted.get.contains q) neqs.get (res (n.σ ⟨0⟩))
+          (res (n.σ ⟨1⟩))
+    | _ => false
 
 end Shapes
 

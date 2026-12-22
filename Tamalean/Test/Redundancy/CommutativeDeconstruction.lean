@@ -108,7 +108,7 @@ example (dt : GDetailedTrace S) :
 fresh names'. -/
 example : criteria.patterns.map (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "illegalCoerce", "kdSecondArgument", "kdFresh"] :=
+      "kdUnadmittedKey", "illegalCoerce", "kdSecondArgument", "kdFresh"] :=
   rfl
 
 def n : Term := .fresh 0
@@ -184,11 +184,11 @@ private def xor0Ctx : Ctx S :=
 /-- **The pattern closes a context that names a step of `d_xor_1`**, as normal deduction's
 `kdUnadmittedRule` does, and not one that names a step of `d_xor_0`. -/
 example : criteria.patterns.map (fun p => p.check (.of xor1Ctx) xor1Ctx) =
-    [false, true, false, false, false, false, true, false] := by
+    [false, true, false, false, false, false, false, true, false] := by
   decide +kernel
 
 example : criteria.patterns.map (fun p => p.check (.of xor0Ctx) xor0Ctx) =
-    [false, false, false, false, false, false, false, false] := by
+    [false, false, false, false, false, false, false, false, false] := by
   decide +kernel
 
 end XorCase

@@ -31,13 +31,15 @@ kernel:
     one of the received sum;
   - a construction that cancels, one to `zero`, and the deconstruction at the second argument
     (`Names.extra`);
-* **the four forbidden patterns**, each on the contexts it closes and on those it must not:
-  `kdUnadmittedRule`, `kdUnadmittedPremise`, `kdTwice` and `kuCancels`; the plan checker at a
-  leaf hinted to one; and that no non-redundant trace realizes a context one closes;
+* **the five forbidden patterns**, each on the contexts it closes and on those it must not:
+  `kdUnadmittedRule`, `kdUnadmittedPremise`, `kdTwice`, `kuCancels` and `kdUnadmittedKey`, the
+  last also without each of its conditions; the plan checker at a leaf hinted to one; and that
+  no non-redundant trace realizes a context one closes;
 * **the normal-form condition of a construction at `⊕`** (`Reduction.constructionNormal`), which
   the checker now accepts over a carrier with a recorded group, xor's;
 * **a search the patterns close** (`Chains`): the secrecy of a name the attacker sees only under
   a hash, whose chain through `d_xor_0` ran out of fuel before;
+* **the one-time pad** (`Pad`): the secrecy of its message, checked by the kernel;
 * the theorems on a trace, and the proofs' axioms.
 -/
 
@@ -260,11 +262,11 @@ def xorP (a b : S.GTermPattern) : S.GTermPattern := .func .xor [a, b]
 private def hP (a : S.GTermPattern) : S.GTermPattern := .func .h [a]
 private def zeroP : S.GTermPattern := .func .zero []
 
-/-- The model's patterns: normal construction's, normal deduction's four, pairing's, the
+/-- The model's patterns: normal construction's, normal deduction's five, pairing's, the
 second argument's and fresh names'. -/
 example : criteria.patterns.map (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "illegalCoerce", "kdSecondArgument", "kdFresh"] := rfl
+      "kdUnadmittedKey", "illegalCoerce", "kdSecondArgument", "kdFresh"] := rfl
 
 /-- The patterns that close a context, by name. -/
 private def closing (ctx : Ctx S) : List String :=
@@ -302,12 +304,14 @@ example : ∀ ctx ∈ [
     closing ctx = ["kdUnadmittedPremise"] := by decide +kernel
 
 /-- Where the term has no fresh name and no variable but public ones, fresh names' `kdFresh`
-closes the context too, on the step's `KD` premise. -/
+closes the context too, on the step's `KD` premise; `zero`, which no key cancels part of,
+`kdUnadmittedKey` too. -/
 example : ∀ ctx ∈ [
     .termCondition (.isConst (mv 0)) :: dAt .xor 0 [mv 0, mv 2] ⟨1⟩,
-    dAt .xor 0 [.const "c", mv 2] ⟨1⟩,
-    dAt .xor 0 [zeroP, mv 2] ⟨1⟩],
+    dAt .xor 0 [.const "c", mv 2] ⟨1⟩],
     closing ctx = ["kdUnadmittedPremise", "kdFresh"] := by decide +kernel
+example : closing (dAt .xor 0 [zeroP, mv 2] ⟨1⟩) =
+    ["kdUnadmittedPremise", "kdUnadmittedKey", "kdFresh"] := by decide +kernel
 
 /-- **Not what may be a sum**: `?0⊕?1`, a sum of two names, and a metavariable without a sort. -/
 example : ∀ ctx ∈ [
@@ -376,10 +380,57 @@ example : ∀ ctx ∈ [
     Constraint.eqTerm (xorP (mv 1) (mv 2)) (mv 0) :: kuLog .xor [mv 1, mv 2] ⟨1⟩],
     closing ctx = [] := by decide +kernel
 
+/-! ### `kdUnadmittedKey` -/
+
+/-- `d_xor_0` on the received sum `p` and the key `k`, with the context's facts `fs`. -/
+private def keyCtx (p k : S.GTermPattern) (fs : Ctx S) : Ctx S := fs ++ dAt .xor 0 [p, k] ⟨1⟩
+
+/-- The metavariables `ms` sorted fresh. -/
+private def fr (ms : List Nat) : Ctx S := ms.map fun m => .termCondition (.isFresh (mv m))
+
+/-- `?i` and `?j` differ. -/
+private def ne (i j : Nat) : Constraint S := .formula (.atom false (.mEq (mv i) (mv j)))
+
+/-- **A key that cancels all of the received sum, or none of it**, with equal summands cancelled
+and every summand of the sum equal to or apart from every summand of the key: the one-time pad's
+`~m ⊕ ~k` with the key `~x ⊕ ~m ⊕ ~k`; `~a ⊕ ~b` with `~a ⊕ ~b ⊕ h(?5)`, with a third name, and
+with a hash, apart by its head whether or not `~a` and `~b` are equal; and the key `zero`.  A key
+that is the sum, whatever it is, too; the step then concludes `zero`, which `kdFresh` closes. -/
+example : ∀ ctx ∈ [
+    keyCtx (xorP (mv 4) (mv 5)) (xorP (xorP (mv 0) (mv 4)) (mv 5))
+      (fr [0, 4, 5] ++ [ne 0 4, ne 0 5, ne 4 5]),
+    keyCtx (xorP (mv 1) (mv 2)) (xorP (xorP (mv 1) (mv 2)) (hP (mv 5))) (fr [1, 2] ++ [ne 1 2]),
+    keyCtx (xorP (mv 1) (mv 2)) (mv 3) (fr [1, 2, 3] ++ [ne 1 2, ne 1 3, ne 2 3]),
+    keyCtx (xorP (mv 1) (mv 2)) (hP (mv 5)) (fr [1, 2]),
+    keyCtx (xorP (mv 7) (mv 8)) zeroP []],
+    closing ctx = ["kdUnadmittedKey"] := by decide +kernel
+example : closing (keyCtx (mv 7) (mv 7) []) = ["kdUnadmittedKey", "kdFresh"] := by
+  decide +kernel
+
+/-- **Equal summands cancel**: `~a ⊕ ~b` with `~a ⊕ ~a ⊕ ~b`, which is `~b`, is admitted.  The
+context's reading of a node already cancels them where it takes the term's normal form; the test
+itself does not rely on that. -/
+example : unadmittedKey Fun.xor Fun.zero Names.requirements.normal.inT registry.theory
+    (fun q => [mv 1, mv 2].contains q) [(mv 1, mv 2)] (xorP (mv 1) (mv 2))
+    (xorP (xorP (mv 1) (mv 1)) (mv 2)) = false := by decide +kernel
+
+/-- **The other conditions, without each of which a key Tamarin admits would close the context**:
+* every summand of the sum is equal to or apart from every one of the key: `~a ⊕ ~b` with
+  `~c`, which may be `~b`;
+* a negated equation parts atoms only: `~a ⊕ ~b` with `?3 ≠ ~a, ~b`, which may be `~a ⊕ ~x`, and
+  `~a ⊕ ?3` with `~b ≠ ~a, ?3`, where `?3` may be `~b ⊕ ~x`;
+* and the key that cancels part of the sum and keeps part of it: `~a ⊕ h(?5)` with `~a`. -/
+example : ∀ ctx ∈ [
+    keyCtx (xorP (mv 1) (mv 2)) (mv 3) (fr [1, 2, 3] ++ [ne 1 2, ne 1 3]),
+    keyCtx (xorP (mv 1) (mv 2)) (mv 3) (fr [1, 2] ++ [ne 1 2, ne 1 3, ne 2 3]),
+    keyCtx (xorP (mv 1) (mv 3)) (mv 2) (fr [1, 2] ++ [ne 1 2, ne 3 2]),
+    keyCtx (xorP (mv 1) (hP (mv 5))) (mv 1) (fr [1])],
+    closing ctx = [] := by decide +kernel
+
 /-! ### In a plan, and on a trace -/
 
-/-- **The plan checker closes a leaf hinted to each of the four**, on the context with its
-nodes. -/
+/-- **The plan checker closes a leaf hinted to each of the first four**, on the context with
+its nodes. -/
 example : checkLeafPlan registry D (dAt .xor 1 [mv 0, mv 1] ⟨1⟩)
       (.leaf (.closer (.pattern 1) [0])) = some [] ∧
     checkLeafPlan registry D (dAt .xor 0 [hP (mv 0), mv 2] ⟨1⟩)
@@ -454,6 +505,28 @@ theorem name_secret : model.Holds (tamarinFormula
 
 end Chains
 
+/-! ## The one-time pad -/
+
+tamarin_theory OneTimePad
+builtins: xor
+rule Send: [Fr(~k), Fr(~m)] --[Secret(~m)]-> [Out(~m ⊕ ~k)]
+end
+
+namespace Pad
+
+open OneTimePad
+
+/-- **The one-time pad keeps its message secret.**  The attacker's `KD(~m)` comes through
+`d_xor_0` from the received `~m' ⊕ ~k'` with a key that the search solves for, `~x ⊕ ~m' ⊕ ~k'`
+among others: where the names are pairwise distinct, the key cancels all of the received sum
+(`kdUnadmittedKey`), and where two are equal, the fresh names' and the theory's closers close
+the case.  Without the pattern and the search's splits on those names it runs out of fuel. -/
+theorem secret : model.Holds (tamarinFormula
+    All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
+  certify
+
+end Pad
+
 /-! ## Axioms -/
 
 -- Lean's axioms only.
@@ -470,7 +543,7 @@ run_meta do
       ``Tamalean.Metatheory.Theories.Xor.deductionCarrier_withDestructors,
       ``XorNames.registryNormalDeduction, ``XorHash.registryNormalDeduction,
       ``Names.twice_valid, ``Names.eliminate_twice, ``Patterns.twice_unrealized,
-      ``Chains.name_secret] do
+      ``Chains.name_secret, ``Pad.secret] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"

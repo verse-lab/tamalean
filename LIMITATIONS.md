@@ -683,8 +683,13 @@ chain into it, as in Tamarin. Three backstops bound these moves:
   such steps, and Tamalean states them as the criterion *normal deduction* (§8). Past the bound
   two kinds of chains are deferred: from a message-variable base such as `?X^~y` (`d_inv_0` and
   `d_exp_0` alternate), and through `d_xor`, whose key the chain's end solves for (`solveFor`) as a
-  received sum, one summand larger each round. Tamalean lacks Tamarin's split of the key by the
-  summands it cancels, so the search runs out of fuel on `Tamalean/Test/Attacker/XorGap.lean`.
+  received sum, one summand larger each round. A key that cancels all of the received sum or
+  none of it is excluded (`kdUnadmittedKey`, §8) where every summand of the sum is equal to or apart
+  from every summand of the key, and the search splits on two fresh names of either until they are;
+  this proves the one-time pad's secrecy (`Tamalean/Test/Redundancy/NormalDeductionXor.lean`). Two
+  applications of one constructor, such as `pair(~a, ~b)` and `pair(~c, ~d)`, are not told apart,
+  and the keys of `Tamalean/Test/Attacker/XorGap.lean` are sums of pairs: the search still runs out
+  of fuel there.
 - `rawLeafBound` (8): open leaves below a path's first such move. Past it, `certify` explores later
   cases by fuel-free steps only (`goUntil`) and reports a case that needs fuel as not explored
   (`refute` leaves it open). No case is dropped; a search that succeeds has no open leaf.
@@ -1912,10 +1917,12 @@ Its patterns are `kdUnadmittedRule` (a step of `d_exp_1`, `d_mult_0`, `d_mult_1`
 `kdUnadmittedPremise` (a premise of an unadmitted shape under every valuation, such as a `d_exp_0`
 premise that is no exponentiation), `kdTwice` (a realized edge from one `d_exp_0` or `d_xor_0` into
 another) and `kuCancels` (a construction with the arguments of no normal application, such as
-`ku_exp` with exponent `one`). **Gaps under xor:** in LAK06
-(`Tamalean/Examples/Xor/AgreementTag.lean`) the search for READER runs out of fuel splitting pairs
-of the five names its received value sums (`splitEq`), where Tamarin splits the attacker's knowledge
-of a sum into its parts. The regress on the key of a `d_xor` chain is in §3.2.
+`ku_exp` with exponent `one`); under xor also `kdUnadmittedKey` (a `d_xor_0` node whose key cancels
+all of the received sum or none of it, read where each summand of the sum and each of the key are
+equal or atoms apart by their heads, their sorts or a negated equation). **Gaps under xor:** in
+LAK06 (`Tamalean/Examples/Xor/AgreementTag.lean`) the search for READER runs out of fuel splitting
+pairs of the five names its received value sums (`splitEq`), where Tamarin splits the attacker's
+knowledge of a sum into its parts. The regress on the key of a `d_xor` chain is in §3.2.
 
 **The product split** (`RedundancyProductSplit.lean`) is Tamarin's condition on the `KU` of
 products and inverses (`insertAction`; `illegalCoerce` forbids a `coerce` of a product): a step that
