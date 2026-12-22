@@ -88,9 +88,17 @@ leanOptions = { weak.tamalean.searchCompiled = true }
 
 # Signed Diffie–Hellman (`dh.spthy`'s protocol) over the module of group elements over the ring of
 # exponents, the builtin `diffie-hellman-additive`.
+# Its case studies read from `.spthy` files: Lake does not see a file a command reads, so the
+# library declares them.
+[[input_file]]
+name = "elgamal_spthy"
+path = "Tamalean/Examples/DHModule/ElGamal/elgamal.spthy"
+text = true
+
 [[lean_lib]]
 name = "Tamalean.Examples.DHModule"
 leanOptions = { weak.tamalean.searchCompiled = true }
+needs = ["elgamal_spthy"]
 
 # A theory of the example's own, an associative and commutative `comb`, added to the model that
 # the reader reads from `comb_key.spthy` (`Tamalean/Examples/UserTheory/Model.lean`).  Lake does

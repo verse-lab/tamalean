@@ -1,0 +1,61 @@
+/*
+  A port of a third-party file: ElGamal.spthy, the ElGamal case study of the artifact of
+  Giampietro, Sasse and Basin, "Beyond the Finite Variant Property: Extending Symbolic
+  Diffie-Hellman Group Models" (CSF 2026), https://doi.org/10.5281/zenodo.18261510.
+  Licence: Creative Commons Attribution 4.0, the licence of the source.
+  SPDX-License-Identifier: CC-BY-4.0
+
+  Changed: the builtin `DH-multiplication` is replaced by Tamalean's `diffie-hellman-additive`,
+  which Tamarin does not load.  The symbols are renamed: `dhExp(a, b)` is `a ^ b` and
+  `dhMult(a, b)` is `gmult(a, b)`; the group inverse `dhGinv(s)` of `s = c1 ^ ska` is written
+  `c1 ^ neg(ska)`, as in the paper.  Terms have no sorts: `FrDH(Fx)` is `Fr(~x)`, an exponent
+  variable `Ex` is a message variable `x`, and the generator `P'g'` is the public name `'g'`.
+*/
+
+theory ElGamal
+begin
+
+builtins: diffie-hellman-additive
+
+rule GenKey:
+  [ Fr(~x) ]
+  -->
+  [ !SKey($B, ~x), !PubKey($B, 'g' ^ ~x), Out('g' ^ ~x) ]
+
+rule RevealKey:
+  [ !SKey($Y, x) ]
+  --[ Compromised($Y) ]->
+  [ Out(x) ]
+
+rule BobEncrypts:
+  let pka = 'g' ^ sa
+      s = pka ^ ~y
+      c = 'g' ^ ~y
+  in
+  [ !PubKey($A, pka), Fr(~y), Fr(~m) ]
+  --[ Secret($B, $A, 'g' ^ ~m), BobSent($B, $A, 'g' ^ ~m) ]->
+  [ Out(<$B, c>), Out(gmult('g' ^ ~m, s)) ]
+
+rule AliceReceives:
+  let c1 = 'g' ^ e1
+      c2 = 'g' ^ e2
+      m = gmult(c2, c1 ^ neg(ska))
+  in
+  [ !SKey($A, ska), In(<$B, c1>), In(c2) ]
+  --[ ReceivedA($A, $B, m) ]->
+  [ ]
+
+lemma executable:
+  exists-trace
+  "Ex Gm A B #i #j. BobSent(B, A, Gm) @ #i & ReceivedA(A, B, Gm) @ #j
+     & (not (Ex #l X. Compromised(X) @ #l))"
+
+lemma secrecyB:
+  "All Gm A B #i. Secret(B, A, Gm) @ #i & (not (Ex #l. Compromised(A) @ #l))
+     ==> not (Ex #j. K(Gm) @ #j)"
+
+lemma secrecyA:
+  "All Gm A B #i. ReceivedA(A, B, Gm) @ #i & (not (Ex #l. Compromised(A) @ #l))
+     ==> not (Ex #k. K(Gm) @ #k)"
+
+end
