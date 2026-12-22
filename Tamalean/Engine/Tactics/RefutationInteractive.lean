@@ -216,8 +216,8 @@ register_option tamalean.certifySubstitution : Bool := {
 register_option tamalean.heuristic : String := {
   defValue := ""
   descr := "the built-in heuristic the search runs with instead of the registry's \
-    (`oldestFirst`, `fewestCases`, `reverse`, `tamarinSmart`, `searchOrder` for the search's \
-    own order; empty: the registry's); for measurements"
+    (`oldestFirst`, `fewestCases`, `reverse`, `tamarinSmart`, `tamarinS` for Tamarin's `S`, \
+    `searchOrder` for the search's own order; empty: the registry's); for measurements"
 }
 
 /-- **Plan statistics**, off by default: with `set_option tamalean.certifyStats true`, `certify`,
@@ -1490,7 +1490,9 @@ def defaultHeuristic? (registry : Expr) : MetaM (Option Expr) := do
   | "reverse" => return some (← mkAppOptM ``Heuristic.reverse #[sig])
   | "tamarinSmart" => return some (← mkAppOptM ``Heuristic.tamarinSmart
       #[sig, none, registry, none,
-        ← mkAppOptM ``Option.none #[← mkAppM ``TamarinRanking.GoalOracle #[sig]]])
+        ← mkAppOptM ``Option.none #[← mkAppM ``TamarinRanking.GoalOracle #[sig]],
+        mkConst ``Bool.true])
+  | "tamarinS" => return some (← mkAppOptM ``Heuristic.tamarinS #[sig, none, registry, none])
   | "searchOrder" => return none
   | "" => pure ()
   | other => throwError "tamalean.heuristic: no built-in heuristic {other}"

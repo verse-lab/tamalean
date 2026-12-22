@@ -577,12 +577,15 @@ open Tamalean.Engine.Refutation.TamarinRanking in
 goal is open to Tamarin, and by the usefulness, the last-ness, the class and the age of the goal
 it answers, across the search's tiers.  With an `oracle`, Tamarin's `O`: the open goals the oracle ranks come first, by its priority, after the
 moves that are no goal in Tamarin, which its simplifier and its unification take before it ranks
-any goal (class `0`); by default there is none, and the keys are the smart ones. -/
+any goal (class `0`); by default there is none, and the keys are the smart ones.  With
+`delayBreakers := false`, Tamarin's `S` (`--heuristic=S`): no premise counts as a loop breaker, as
+Tamarin marks every premise goal useful there (`unmarkPremiseG`, `ProofMethod.hs:181`). -/
 def Heuristic.tamarinSmart (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (oracle : Option (GoalOracle Sig) := none) : Heuristic Sig :=
-  let breakers := loopBreakers registry
+    (oracle : Option (GoalOracle Sig) := none) (delayBreakers : Bool := true) : Heuristic Sig :=
+  let breakers := if delayBreakers then loopBreakers registry else []
   let unique := uniqueActions registry
-  { name := "Tamarin's smart ranking"
+  { name := if delayBreakers then "Tamarin's smart ranking"
+      else "Tamarin's smart ranking, loop breakers not delayed"
     acrossTiers := true
     readsSources := true
     readsSourceCases := true
@@ -697,6 +700,11 @@ def Heuristic.tamarinSmart (registry : GRuleRegistry Sig) [RegistryCarrier regis
             let ranked : Nat :=
               if opened == 0 && noGoal == 0 then ((o info g).map (· + 1)).getD 0 else 0
             [-(opened : Int), (noGoal : Int), (ranked : Int)] ++ smart }
+
+/-- **Tamarin's `S`**: its smart ranking with no premise delayed as a loop breaker. -/
+def Heuristic.tamarinS (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
+    Heuristic Sig :=
+  .tamarinSmart registry (delayBreakers := false)
 
 /-- **Tamarin's smart ranking on the model's registry**, for a registry with no heuristic of its
 own: Tamarin's default (`defaultHeuristic`, `lib/theory/src/Theory/Constraint/System.hs:518-524`),
