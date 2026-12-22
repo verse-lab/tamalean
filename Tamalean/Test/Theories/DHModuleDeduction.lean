@@ -11,7 +11,9 @@ Signed Diffie–Hellman over `diffie-hellman-additive` (`Tamalean/Examples/DHMod
 passes the checks of the criteria over the module (`DHModule.DeductionRequirements`), which the
 kernel decides, and its carrier has the construction laws, so that, modulo the two gaps
 (`DHModule.ClosureGap`, `DHModule.OrderGap`), its lemmas over every trace may be proved over the
-traces the criteria keep.
+traces the criteria keep.  Both gaps are proved for a theory whose symbols are the module's, so
+the case study's soundness has no hypothesis (`holds_iff_module`), and `certify` proves a lemma
+with the criteria the frontend declares.
 -/
 
 public section
@@ -199,6 +201,30 @@ info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.closureCoreSw
 #guard_msgs in
 #print axioms DeductionRequirements.closureCoreSwap_of_outside
 
+/-- The theory's symbols are the module's. -/
+theorem modSyms (g : protocolSig.FunSym) (hg : requirements.normal.inT g = true) :
+    ModSym theorySymbols g := by
+  by_contra h
+  have : requirements.normal.inT g = false := by
+    cases g <;> first | rfl | exact absurd (by simp [ModSym, Theories.DHModule.RingSym, theorySymbols]) h
+  rw [this] at hg
+  cases hg
+
+/-- **Soundness, with no gap left**: over the case study, a bridgeable lemma holds over every
+trace iff it holds over the traces the criteria keep. -/
+example {φ : TraceFormula protocolSig} (hb : φ.bridgeableB = true) :=
+  requirements.holds_iff_module fullCarrier (fun _ h => by
+      rcases h with rfl | rfl | rfl | rfl | rfl <;> decide +kernel)
+    (by decide +kernel) [head] modSyms constructionLaws hb
+
+/--
+info: 'Tamalean.Metatheory.Theories.DHModule.DeductionRequirements.holds_iff_module' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms DeductionRequirements.holds_iff_module
+
 /-! Normal constructions are Tamarin's (N1): the application is its own normal form up to the
 arrangement of an AC symbol's arguments.  `(x + y) * (x - y)` normalizes to `x*x - y*y`, so it is
 no normal construction, and a sum known only by construction is one its last construction at
@@ -253,5 +279,13 @@ info: 'Tamalean.Test.Theories.DHModuleDeduction.constructionLaws' depends on axi
 -/
 #guard_msgs in
 #print axioms constructionLaws
+
+/-! The frontend declares the criteria for the model (`registryModuleRequirements`), and `certify`
+proves its agreement lemma over the traces they keep. -/
+
+example : HasRedundancyCriteria registry := inferInstance
+
+theorem ni_agreement_init : Lemmas.ni_agreement_init := by
+  certify
 
 end Tamalean.Test.Theories.DHModuleDeduction

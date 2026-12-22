@@ -23,9 +23,9 @@ encryption on top, written in the `tamarin_theory` language:
   a ciphertext under `'g'^add(x, y)` decrypts with `'g'^x · 'g'^y`, and under `('g'^x)^y` with
   `('g'^y)^x`, but not with `'g'^x · 'g'^y`.
 * **What the model gets**: the theory-deconstruction rules for the eight symbols, the sources of
-  the exposure analysis over every trace, no redundancy criteria (the frontend says so in an info)
-  and the bridge from the textbook attacker, with the module's law of the swap of stuck terms and
-  normal construction's requirements, declared for the bridge alone.  An exists-trace lemma, that
+  the exposure analysis over every trace, the built-in criteria from the module's closures
+  (`DHModule.DeductionRequirements.criteriaOfCheck`), and the bridge from the textbook attacker,
+  with the module's law of the swap of stuck terms.  An exists-trace lemma, that
   the attacker learns a message encrypted under `'g'^add(~x, ~y)` from the two shares, stated
   against the textbook attacker, is proved by `witness`: the attacker multiplies the shares and
   decrypts.
@@ -50,9 +50,6 @@ def nfOuts {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] (T : GT
     | .Out t => some (T.normTerm (t.eval fun m => .fresh m.val))
     | _ => none
 
-/--
-info: tamarin_theory: `registry` is over `diffie-hellman-additive`, for which no redundancy criteria are proved: it is declared without criteria, so `certify` refuses its lemmas, and `certify_all_traces` proves them over every trace, with the sources of the exposure analysis.  Its carrier has no tables of variants at the module's symbols: the search splits no equation at them, and compares normal forms once both sides are closed.
--/
 #guard_msgs in
 tamarin_theory FbMod
 builtins: diffie-hellman-additive, symmetric-encryption
@@ -67,6 +64,9 @@ rule Prec: [Fr(~x), Fr(~y)] --> [Out(-~x * ~y), Out('g'^~x · 'h'^~y * ~x)]
 end
 
 namespace FbMod
+
+/-- The model has the built-in criteria. -/
+example : HasRedundancyCriteria registry := inferInstance
 
 /-! ## The signature, the carrier and the attacker -/
 
@@ -203,12 +203,9 @@ end FbMod
 /-! ## The ground equations' path
 
 With `signing`, the model has a ground equation, and the frontend's path for it
-(`emitGroundModel`) is taken: the same info, and the module with all the model's equations on
+(`emitGroundModel`) is taken: the same criteria, and the module with all the model's equations on
 top. -/
 
-/--
-info: tamarin_theory: `registry` is over `diffie-hellman-additive`, for which no redundancy criteria are proved: it is declared without criteria, so `certify` refuses its lemmas, and `certify_all_traces` proves them over every trace, with the sources of the exposure analysis.  Its carrier has no tables of variants at the module's symbols: the search splits no equation at them, and compares normal forms once both sides are closed.
--/
 #guard_msgs in
 tamarin_theory FbModSign
 builtins: diffie-hellman-additive, signing
@@ -225,6 +222,8 @@ example : Refutation.Checker.DefaultGraphSources.sources (registry := FbModSign.
 /-- The bridge from the textbook attacker, with the module's law for a layer with ground
 equations. -/
 example : TextbookRequirements FbModSign.registry := inferInstance
+
+example : HasRedundancyCriteria FbModSign.registry := inferInstance
 
 /-! ## Rejections -/
 
@@ -320,9 +319,6 @@ end
 and `gmult(…)` as applications.  Tamarin does not load it, since the builtin is not
 Tamarin's. -/
 
-/--
-info: tamarin_theory: `registry` is over `diffie-hellman-additive`, for which no redundancy criteria are proved: it is declared without criteria, so `certify` refuses its lemmas, and `certify_all_traces` proves them over every trace, with the sources of the exposure analysis.  Its carrier has no tables of variants at the module's symbols: the search splits no equation at them, and compares normal forms once both sides are closed.
--/
 #guard_msgs in
 tamarin_theory_file "../Spthy/spthy/module_builtin.spthy"
 
