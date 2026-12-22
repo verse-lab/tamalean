@@ -141,6 +141,19 @@ name = "Tamalean.Examples.Native.WireGuard"
 leanOptions = { weak.tamalean.searchCompiled = true }
 needs = ["wireguard_spthy"]
 
+# WireGuard over additive Diffie–Hellman, a benchmark of the module: the same model with
+# `builtins: diffie-hellman-additive`.  A library of its own, outside the default targets, as
+# WireGuard's.  The library declares the file its model reads, so a change to it rebuilds it.
+[[input_file]]
+name = "wireguard_additive_spthy"
+path = "Tamalean/Examples/Native/WireGuardAdditive/wireguard_additive.spthy"
+text = true
+
+[[lean_lib]]
+name = "Tamalean.Examples.Native.WireGuardAdditive"
+leanOptions = { weak.tamalean.searchCompiled = true }
+needs = ["wireguard_additive_spthy"]
+
 # The tests: every module under `Tamalean/Test/`, which nothing outside it imports.  `lake test`
 # builds them (`testDriver`, as in Mathlib and Batteries); `lake build` does not.
 # Among them are the readers of the `.spthy` files that `tamarin_theory_file` reads.  Lake does
