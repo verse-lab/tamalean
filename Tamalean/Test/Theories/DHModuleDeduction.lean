@@ -1,0 +1,134 @@
+module
+
+public import Tamalean.Metatheory
+public import Tamalean.Examples.DHModule.Model
+meta import Tamalean.Examples.DHModule.Model
+
+/-!
+# The built-in criteria over the module, on the module's case study
+
+Signed Diffie–Hellman over `diffie-hellman-additive` (`Tamalean/Examples/DHModule/Model.lean`)
+passes the checks of the criteria over the module (`DHModule.DeductionRequirements`), which the
+kernel decides, and its carrier has the construction laws, so that, modulo the two gaps
+(`DHModule.ClosureGap`, `DHModule.OrderGap`), its lemmas over every trace may be proved over the
+traces the criteria keep.
+-/
+
+public section
+
+open Tamalean.Spec
+
+namespace Tamalean.Test.Theories.DHModuleDeduction
+
+open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Theories.DHModule
+  Tamalean.Metatheory.Theories.NormalForm
+open Tamalean.Examples.DHModule.Dh
+
+/-- The registry's pairing head, as the frontend declares it for a model with criteria. -/
+def head : TransparentHead registry :=
+  ⟨.pair, [AttackerRules.kdApply protocolSig ⟨fstAxiom, rfl⟩,
+      AttackerRules.kdApply protocolSig ⟨sndAxiom, rfl⟩],
+    AttackerRules.kuApply protocolSig .pair (by decide),
+    TransparentHead.okB_of_split registry_split (by decide +kernel)⟩
+
+/-- **The case study passes the checks** of the criteria over the module. -/
+def requirements : DeductionRequirements registry theorySymbols :=
+  ⟨registryNormalConstruction, by decide +kernel, by decide +kernel, ⟨by decide +kernel⟩,
+    by decide +kernel, by decide +kernel⟩
+
+/-- **The case study's carrier has the construction laws** (Gap 3, closed). -/
+theorem constructionLaws : registry.theory.ConstructionLaws :=
+  constructionLaws_withDestructors theorySymbols (by decide) equationRules _ (by decide)
+
+/-- Modulo the gaps, a bridgeable lemma of the case study holds on every trace exactly when it
+holds on the traces the criteria keep. -/
+example (h₁ : ClosureGap registry requirements.tests)
+    (h₂ : OrderGap registry requirements.tests [head]) {φ : TraceFormula protocolSig}
+    (hb : φ.bridgeableB = true) :
+    φ.Holds registry ↔
+      φ.HoldsNonRedundant registry (requirements.criteria h₁ h₂ constructionLaws) :=
+  requirements.holds_iff h₁ h₂ constructionLaws hb
+
+/-- The same, with Gap 1 narrowed to its core. -/
+example (h₁ : ClosureCore registry requirements.tests)
+    (h₂ : OrderGap registry requirements.tests [head]) {φ : TraceFormula protocolSig}
+    (hb : φ.bridgeableB = true) :
+    φ.Holds registry ↔ φ.HoldsNonRedundant registry
+      (requirements.criteria (closureGap_of_core requirements.normal rfl h₁) h₂
+        constructionLaws) :=
+  requirements.holds_iff_core h₁ h₂ constructionLaws hb
+
+/-- The same, with both gaps narrowed to their cores. -/
+example (h₁ : ClosureCore registry requirements.tests)
+    (h₂ : OrderCore registry requirements.tests [head]) {φ : TraceFormula protocolSig}
+    (hb : φ.bridgeableB = true) :=
+  requirements.holds_iff_cores h₁ h₂ constructionLaws hb
+
+/-- The same, with Gap 1's core without its swapped case. -/
+example (h₁ : ClosureCoreSwap registry requirements.tests)
+    (h₂ : OrderCore registry requirements.tests [head]) {φ : TraceFormula protocolSig}
+    (hb : φ.bridgeableB = true) :=
+  requirements.holds_iff_cores_swap h₁ h₂ constructionLaws hb
+
+/--
+info: 'Tamalean.Metatheory.Theories.NormalForm.closureCore_of_swap' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms closureCore_of_swap
+
+/-! Normal constructions are Tamarin's (N1): the application is its own normal form up to the
+arrangement of an AC symbol's arguments.  `(x + y) * (x - y)` normalizes to `x*x - y*y`, so it is
+no normal construction, and a sum known only by construction is one its last construction at
+`add` built. -/
+
+section Hidden
+
+private abbrev x : protocolSig.GTerm := .fresh 0
+private abbrev y : protocolSig.GTerm := .fresh 1
+
+example : normalApp registry.theory theorySymbols.mult
+    [registry.theory.normTerm (.func theorySymbols.add [x, y]),
+      registry.theory.normTerm (.func theorySymbols.add [x, .func theorySymbols.neg [y]])] =
+      false := by
+  decide +kernel
+
+example : normalApp registry.theory theorySymbols.add [y, x] = true := by
+  decide +kernel
+
+end Hidden
+
+/--
+info: 'Tamalean.Metatheory.Theories.NormalForm.orderGap_of_core' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms orderGap_of_core
+
+/--
+info: 'Tamalean.Metatheory.Theories.NormalForm.closureGap_of_core' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms closureGap_of_core
+
+/--
+info: 'Tamalean.Metatheory.Theories.NormalForm.Requirements.holds_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Requirements.holds_iff
+
+/--
+info: 'Tamalean.Metatheory.Theories.NormalForm.Requirements.holds_of_holdsNonRedundant' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Requirements.holds_of_holdsNonRedundant
+
+/--
+info: 'Tamalean.Test.Theories.DHModuleDeduction.constructionLaws' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms constructionLaws
+
+end Tamalean.Test.Theories.DHModuleDeduction
