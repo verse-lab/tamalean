@@ -269,10 +269,10 @@ theorem keepsArgs_left {f : TSig.FunSym} (h : R₁.keepsArgs f = true) (hf : R�
 
 omit hd hc₁ hc₂ in
 theorem tower_left {f : TSig.FunSym} (h : R₁.towerHead f = true) :
-    joinOpaque R₁ R₂ f = false ∧ GTermPattern.TowerTop (joinTop R₁ R₂) f := by
+    joinOpaque R₁ R₂ f = false ∧ GTermPattern.TowerTopS (joinTop R₁ R₂) f (R₁.towerSinks f) := by
   obtain ⟨hop, ht⟩ := R₁.towerHead_sound f h
   refine ⟨by simp [joinOpaque, hop], fun a ha w e => ?_⟩
-  rw [top_of_left R₁ R₂ hop, top_of_left R₁ R₂ hop]
+  simp only [top_of_left R₁ R₂ hop]
   exact ht a ha w e
 
 /-- On its normal forms, the union normalizes an application of a symbol of the left component
@@ -513,13 +513,16 @@ def RTheory.join (R₁ R₂ : RTheory TSig) (hd : R₁.Disjoint R₂) (hc₁ : R
     · simp [joinOpaque, R₁.acInTheory d h]
     · simp [joinOpaque, R₂.acInTheory d h]
   towerHead f := R₁.towerHead f || R₂.towerHead f
+  towerSinks f := if R₁.towerHead f then R₁.towerSinks f else R₂.towerSinks f
   towerHead_sound := by
     intro f h
-    simp only [Bool.or_eq_true] at h
-    rcases h with h | h
-    · exact tower_left h
-    · rw [top_comm R₁ R₂ hd, opaque_comm R₁ R₂]
-      exact tower_left h
+    by_cases h₁ : R₁.towerHead f = true
+    · simp only [h₁, ↓reduceIte]
+      exact tower_left h₁
+    · have h₂ : R₂.towerHead f = true := by simpa [h₁] using h
+      simp only [h₁, Bool.false_eq_true, ↓reduceIte]
+      rw [top_comm R₁ R₂ hd, opaque_comm R₁ R₂]
+      exact tower_left h₂
   keepsArgs := joinKeptArgs R₁ R₂
   keepsArgs_sound := by
     intro f h

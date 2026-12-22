@@ -37,6 +37,11 @@ namespace Tamalean.Engine
 /-- The test of four arguments everything passes. -/
 @[noinline] def constTrue₄ {α β γ δ : Sort _} (_ : α) (_ : β) (_ : γ) (_ : δ) : Bool := true
 
+/-- The empty list, whatever the argument. -/
+@[noinline] def constNil {α : Sort _} {β : Type _} (_ : α) : List β := []
+
+@[simp] theorem constNil_apply {α : Sort _} {β : Type _} (a : α) : (constNil a : List β) = [] :=
+  rfl
 @[simp] theorem constFalse_apply {α : Sort _} (a : α) : constFalse a = false := rfl
 @[simp] theorem constTrue_apply {α : Sort _} (a : α) : constTrue a = true := rfl
 @[simp] theorem constFalse₂_apply {α β : Sort _} (a : α) (b : β) :

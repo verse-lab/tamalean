@@ -495,9 +495,9 @@ theorem GroundHeads.of_addGround (R : RTheory Sig.toGTermSignature)
         obtain ⟨-, hnone, hopc⟩ := hrhsHead c hc
         have hcs := hshape c hopc hnone
         show GTermPattern.clashGated _ (destrOpaque R E) (destrShapeSafe R E) R.towerHead
-            (.func c []) q = true ∧
-          GTermPattern.clashGated _ (destrOpaque R E) (destrShapeSafe R E) R.towerHead q
-            (.func c []) = true
+            R.towerSinks (.func c []) q = true ∧
+          GTermPattern.clashGated _ (destrOpaque R E) (destrShapeSafe R E) R.towerHead
+            R.towerSinks q (.func c []) = true
         rcases hq with ⟨n, rfl⟩ | ⟨s, rfl⟩ | ⟨g, qs, rfl, hgd, hgr, hgB, hgc⟩
         · simp [GTermPattern.clashGated, hcs]
         · simp [GTermPattern.clashGated, hcs]

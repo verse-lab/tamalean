@@ -141,7 +141,7 @@ def rtheory : RTheory TSig :=
     towerHead := towerGate S
     towerHead_sound f h := by
       obtain rfl : f = S.exp := by simpa [towerGate] using h
-      exact ⟨by simp [opaqueGate], top_towerTop S⟩
+      exact ⟨by simp [opaqueGate], (top_towerTop S).withoutSinks⟩
     variants := [expVariants S]
     variants_sound _ h := by
       rw [List.mem_singleton] at h

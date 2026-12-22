@@ -877,7 +877,7 @@ omit hc in
 /-- **The layer keeps the tower heads**: a tower head is a symbol of the theory, so it has no
 destructor rule, and the combined constructor is `R`'s there. -/
 theorem destrTop_towerHead (f : TSig.FunSym) (h : R.towerHead f = true) :
-    destrOpaque R D f = false ∧ GTermPattern.TowerTop (destrTop R D) f := by
+    destrOpaque R D f = false ∧ GTermPattern.TowerTopS (destrTop R D) f (R.towerSinks f) := by
   obtain ⟨hop, ht⟩ := R.towerHead_sound f h
   refine ⟨by simp [destrOpaque, hop], fun a ha w e => ?_⟩
   simp only [destrTop, ruleFor_of_inTheory R D hd hop]
@@ -1040,6 +1040,7 @@ def _root_.Tamalean.Engine.RTheory.withDestructors : RTheory TSig where
   gated := destrTop_gated R D hc hd
   acInTheory d hd' := by simp [destrOpaque, R.acInTheory d hd']
   towerHead := R.towerHead
+  towerSinks := R.towerSinks
   towerHead_sound := destrTop_towerHead R D hd
   keepsArgs := R.keptArgs
   keepsArgs_sound f h := by

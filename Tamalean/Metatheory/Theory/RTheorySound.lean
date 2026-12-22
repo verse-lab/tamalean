@@ -54,7 +54,7 @@ theorem rNorm_freshSubstStable (R : RTheory TSig) : FreshSubstStable R.rNorm :=
 
 /-- **The tower law** of every tower head, for the theory's normalizer. -/
 theorem rNorm_towerLaw (R : RTheory TSig) (f : TSig.FunSym) (h : R.towerHead f = true) :
-    GTermPattern.TowerLaw R.rNorm f :=
+    GTermPattern.TowerLaw R.rNorm f (R.towerSinks f) :=
   GTermPattern.towerLaw_of_top (R.towerHead_sound f h).2
 
 omit [Destructors TSig] in
@@ -165,7 +165,7 @@ def ofRTheory (R : RTheory Sig.toGTermSignature) : GTheory Sig where
   normAction_eq := fun _ => rfl
   argwise := R.isOpaque
   argwise_sound := R.gated.argwise
-  clashTerm := GTermPattern.clashGated R.rNorm R.isOpaque R.shapeSafe R.towerHead
+  clashTerm := GTermPattern.clashGated R.rNorm R.isOpaque R.shapeSafe R.towerHead R.towerSinks
   clashTerm_sound := GTermPattern.clashGated_sound R.gated R.rNorm_towerLaw
   freshSubstStable := R.rNorm_freshSubstStable
   atomsFixed := R.rNorm_atomsFixed
