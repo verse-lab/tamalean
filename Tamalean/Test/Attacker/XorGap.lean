@@ -350,7 +350,7 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     consumes: KU(~?0)
     actions:  K(~?0)
 constraints: (#64, 0) ~~> (#63, 0); (#60, 0) ~~> (#52, 0); (#53, 0) ~~> (#52, 0); (#49, 0) ~~> (#41, 0); (#42, 0) ~~> (#41, 0); (#38, 0) ~~> (#30, 0); (#31, 0) ~~> (#30, 0); (#27, 0) ~~> (#19, 0); (#20, 0) ~~> (#19, 0); (#16, 0) ~~> (#8, 0); (#9, 0) ~~> (#8, 0); (∃#1. K(~?0) @ #1)
-94 other open leaves, in the search's order:
+88 other open leaves, in the search's order:
   - out of fuel: this path used up its fuel; the search's next move there: the chain (#64, 0) ~~> (#63, 0) ends there, or takes a deconstruction step
   - out of fuel: this path used up its fuel; the search's next move there: `chase Out #67` — case-split the sources of Out(?37)
   - out of fuel: this path used up its fuel; the search's next move there: `chase KD #64` — case-split the sources of KD(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), ~?26), ~?32), $?37), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25)), pair(~?30, ~?31)))
@@ -363,7 +363,7 @@ constraints: (#64, 0) ~~> (#63, 0); (#60, 0) ~~> (#52, 0); (#53, 0) ~~> (#52, 0)
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU #72` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), ~?26), ~?32), ?35), ?37), ?39), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25)), pair(~?30, ~?31)))
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU #67` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), ~?26), ~?32), ?35), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25)), pair(~?30, ~?31)), pair(?39, ?40)))
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU #64` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?8), ~?14), ~?20), ~?26), ~?32), pair(~?6, ~?7)), pair(~?12, ~?13)), pair(~?18, ~?19)), pair(~?24, ~?25)), pair(~?30, ~?31)), pair(?37, ?38)))
-  … and 82 more
+  … and 76 more
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in
