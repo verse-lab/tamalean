@@ -170,7 +170,7 @@ kernel does not evaluate. -/
 def eliminated (dt : GDetailedTrace S) : GDetailedTrace S :=
   DeconstructionFirst.coerceKnown transparent
     (DeductionOrder.simulateWith registry false registryNormalDeduction.tests.inT
-      registryNormalDeduction.tests.single registryDeductionOrder.closure.forbidden
+      registryNormalDeduction.tests.notFollows registryDeductionOrder.closure.forbidden
       (Tamalean.Metatheory.Theories.DHGroup.orderBlock registry [registryPairingHead]
         registryNormalDeduction.constructors) dt)
 

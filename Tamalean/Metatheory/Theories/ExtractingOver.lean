@@ -37,7 +37,7 @@ def atTests (T : GTheory Sig) (d : Sig.FunSym) : TheoryDeduction Sig where
   inT := symbolIs d
   normalApp := extractingNormalApp T (symbolIs d) d
   admits := extractingAdmits T d
-  single := []
+  notFollows := []
 
 /-- **The laws of a rule at `d` that extracts, over the tests `B` below it**: the rule fires on
 terms of the layer below and `d`'s (`fires`), not on an application of a symbol of `stuck`; and
@@ -80,7 +80,7 @@ theorem eq_d {h : Sig.FunSym} (hh : (B.union (atTests T d)).inT h = true) (hB : 
   simpa [TheoryDeduction.union, TheoryDeduction.unionInT, atTests, symbolIs, hB] using hh
 
 /-- **What tests that agree with the union say at `d`.** -/
-theorem atD (hs : ∀ g ∈ B.single, B.inT g = true) {D : TheoryDeduction Sig}
+theorem atD (hs : B.NotFollowsIn) {D : TheoryDeduction Sig}
     (hD : D.AgreesOn (B.union (atTests T d))) : AtD T (B.union (atTests T d)).inT d D where
   inT g hg := hD.inT g hg
   normalApp args := by
@@ -89,10 +89,18 @@ theorem atD (hs : ∀ g ∈ B.single, B.inT g = true) {D : TheoryDeduction Sig}
   admits i t keys := by
     rw [hD.admits d L.inT_d]
     simp [TheoryDeduction.union, TheoryDeduction.dispatch, L.notB, atTests]
-  single h := by
-    have := (hD.single d L.inT_d).mp h
-    simp only [TheoryDeduction.union, atTests, List.append_nil] at this
-    exact absurd (hs d this) (by rw [L.notB]; exact Bool.false_ne_true)
+  notFollows p hp := by
+    refine ⟨fun h => ?_, fun h => ?_⟩
+    · have h1 := (hD.notFollows p (.inl (by rw [h]; exact L.inT_d))).mp hp
+      simp only [TheoryDeduction.union, atTests, List.append_nil] at h1
+      have := (hs p h1).1
+      rw [h, L.notB] at this
+      cases this
+    · have h1 := (hD.notFollows p (.inr (by rw [h]; exact L.inT_d))).mp hp
+      simp only [TheoryDeduction.union, atTests, List.append_nil] at h1
+      have := (hs p h1).2
+      rw [h, L.notB] at this
+      cases this
 
 end OverLaws
 
@@ -152,9 +160,8 @@ include hok hsplit in
 def overClosure : LocalClosure registry (S.tests.union (atTests registry.theory d)) where
   exists_block := ⟨overBlock S R L hd, by
     intro D hD hl acc t g args hacc hnd hdo hg hlen hargs hnot
-    have hs₁ : ∀ g ∈ S.tests.single, S.tests.inT g = true := fun g h => (S.single g h).1
-    have hs₂ : ∀ g ∈ (atTests registry.theory d).single, (atTests registry.theory d).inT g = true :=
-      fun _ h => absurd h List.not_mem_nil
+    have hs₁ : S.tests.NotFollowsIn := fun p h => ⟨(S.notFollows p h).1.1, (S.notFollows p h).2.1⟩
+    have hs₂ : (atTests registry.theory d).NotFollowsIn := fun _ h => absurd h List.not_mem_nil
     have hDS := hD.trans (.union_left L.disjoint hs₂)
     have hlS := hl.union_left hD L.disjoint (atOnLayer registry.theory d)
     unfold overBlock
@@ -201,16 +208,15 @@ include hok hsplit in
 /-- **The closure of deconstruction before construction over the slices below.** -/
 def overOrderClosure (o : LocalOrderClosure registry S.tests heads) :
     LocalOrderClosure registry (S.tests.union (atTests registry.theory d)) heads where
-  singles := o.singles
-  single_singles g hg := by
-    simp only [TheoryDeduction.union, atTests, List.append_nil] at hg
-    exact o.single_singles g hg
+  unfollowed := o.unfollowed
+  unfollowed_of p hp := by
+    simp only [TheoryDeduction.union, atTests, List.append_nil] at hp
+    exact o.unfollowed_of p hp
   exists_block := ⟨overOrderBlock S R L hd o, by
     intro D hD hl hsing harg fresh acc t st g idx hF hacc hk hdo hth hg hi hrule hadm hkeys hcase
       hnot
-    have hs₁ : ∀ g ∈ S.tests.single, S.tests.inT g = true := fun g h => (S.single g h).1
-    have hs₂ : ∀ g ∈ (atTests registry.theory d).single, (atTests registry.theory d).inT g = true :=
-      fun _ h => absurd h List.not_mem_nil
+    have hs₁ : S.tests.NotFollowsIn := fun p h => ⟨(S.notFollows p h).1.1, (S.notFollows p h).2.1⟩
+    have hs₂ : (atTests registry.theory d).NotFollowsIn := fun _ h => absurd h List.not_mem_nil
     have hAS := TheoryDeduction.AgreesOn.union_left (D₂ := atTests registry.theory d)
       L.disjoint hs₂
     have hDS := hD.trans hAS
@@ -218,8 +224,9 @@ def overOrderClosure (o : LocalOrderClosure registry S.tests heads) :
     unfold overOrderBlock
     by_cases h1 : S.tests.inT g = true
     · rw [ite_eq_left (theoryDeconstruction?_isSome h1 hi hrule)]
-      have hcase₁ := hcase.imp_right fun ⟨hsg, hgs, hk'⟩ =>
-        (⟨hsg, (hAS.single g h1).mp hgs, hk'⟩ : o.singles = true ∧ _ ∧ _)
+      have hcase₁ := hcase.imp_right fun ⟨hsg, ⟨p, hp, hpg⟩, hk'⟩ =>
+        (⟨hsg, ⟨p, (hAS.notFollows p (.inr (hpg ▸ h1))).mp hp, hpg⟩, hk'⟩ :
+          o.unfollowed = true ∧ (∃ p ∈ S.tests.notFollows, p.2 = g) ∧ _)
       exact o.spec hDS hlS hsing harg hF hacc hk hdo hth h1 hi hrule hadm hkeys hcase₁ hnot
     have hn : (theoryDeconstruction? S.tests.inT st.lawfulRule.rule).isSome = false := by
       cases hd' : theoryDeconstruction? S.tests.inT st.lawfulRule.rule with
@@ -236,7 +243,8 @@ def overOrderClosure (o : LocalOrderClosure registry S.tests heads) :
     obtain ⟨hku, -⟩ | ⟨-, hs, -⟩ := hcase
     swap
     · simp only [TheoryDeduction.union, atTests, List.append_nil] at hs
-      exact absurd (hs₁ g hs) (by rw [L.notB]; exact Bool.false_ne_true)
+      obtain ⟨p, hp, hpg⟩ := hs
+      exact absurd (hs₁ p hp).2 (by rw [hpg, L.notB]; exact Bool.false_ne_true)
     have h := hadm g idx (hD.inT g hg) hi hrule
     rw [hA.admits, hth] at h
     simp only [extractingAdmits, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq,
@@ -343,10 +351,11 @@ def _root_.Tamalean.Metatheory.Slice.over (S : Slice registry heads)
     Slice registry heads where
   tests := S.tests.union (atTests registry.theory d)
   onLayer := S.onLayer.union (atOnLayer registry.theory d)
-  single g hg := by
-    simp only [TheoryDeduction.union, atTests, List.append_nil] at hg
-    obtain ⟨h₁, h₂⟩ := S.single g hg
-    exact ⟨by simp [TheoryDeduction.union, TheoryDeduction.unionInT, h₁], h₂⟩
+  notFollows p hp := by
+    simp only [TheoryDeduction.union, atTests, List.append_nil] at hp
+    obtain ⟨⟨h₁, h₂⟩, h₃, h₄⟩ := S.notFollows p hp
+    exact ⟨⟨by simp [TheoryDeduction.union, TheoryDeduction.unionInT, h₁], h₂⟩,
+      by simp [TheoryDeduction.union, TheoryDeduction.unionInT, h₃], h₄⟩
   commutative g hg hU t keys := by
     by_cases hS : S.tests.inT g = true
     · simp only [TheoryDeduction.union, TheoryDeduction.dispatch, hS, ↓reduceIte]
@@ -375,7 +384,7 @@ variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- **`KU` of a known term** grows the run. -/
 theorem kuOf_grows (hco : AttackerRules.coerce Sig ∈ registry.rules) {D : TheoryDeduction Sig}
-    (hsing : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g)
+    (hsing : NotFollowsOk D)
     (harg : ∀ g, D.inT g = true → registry.theory.argwise g = false) {fresh : Bool}
     (hF : fresh = true → DeductionOrder.FreshFacts registry D) {cur : GDetailedTrace Sig}
     {t : GState Sig} (hcur : GSteps registry initialState cur t)
@@ -393,7 +402,7 @@ theorem kuOf_grows (hco : AttackerRules.coerce Sig ∈ registry.rules) {D : Theo
 
 /-- **`KU` of known terms**, one after the other, grows the run. -/
 theorem kuAll_grows (hco : AttackerRules.coerce Sig ∈ registry.rules) {D : TheoryDeduction Sig}
-    (hsing : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g)
+    (hsing : NotFollowsOk D)
     (harg : ∀ g, D.inT g = true → registry.theory.argwise g = false) {fresh : Bool}
     (hF : fresh = true → DeductionOrder.FreshFacts registry D) :
     ∀ (vs : List Sig.GTerm) {cur : GDetailedTrace Sig} {t : GState Sig},

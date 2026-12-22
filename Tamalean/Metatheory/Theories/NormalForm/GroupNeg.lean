@@ -7,8 +7,8 @@ import Tamalean.Metatheory.Proof.Sources.Deduction
 /-!
 # The closure's core at `neg` and `zero`
 
-Under Tamarin's normal-form tests, at an abelian group whose inverse and unit are not `single`
-(`GroupSyms`, `GroupNormal`), the core of the closure of normal deduction without the swapped case
+Under Tamarin's normal-form tests, at an abelian group where no pair that does not follow ends at
+its inverse or unit (`GroupSyms`, `GroupNormal`), the core of the closure of normal deduction without the swapped case
 (`ClosureCoreSwap`) holds at `neg` and `zero` once it holds at the other symbols
 (`Requirements.closureCoreSwap_of_at`):
 
@@ -116,11 +116,11 @@ end Runs
 namespace Requirements
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-  {S : GroupSyms Sig.toGTermSignature} {singles : List Sig.FunSym}
-  (C : Requirements registry singles)
+  {S : GroupSyms Sig.toGTermSignature} {nf : List (Sig.FunSym × Sig.FunSym)}
+  (C : Requirements registry nf)
   (hmod : GroupNormal registry.theory S)
   (hsyms : C.normal.inT S.add = true ∧ C.normal.inT S.neg = true ∧ C.normal.inT S.zero = true)
-  (hns : S.neg ∉ singles ∧ S.zero ∉ singles)
+  (hns : ∀ p ∈ nf, (p.2 = S.add → p.1 = S.add) ∧ p.2 ≠ S.neg ∧ p.2 ≠ S.zero)
 
 /-- The arities of `add`, `neg` and `zero`. -/
 theorem arities (S : GroupSyms Sig.toGTermSignature) :
@@ -189,7 +189,7 @@ theorem negCloses (M : Mode registry C.tests)
       simpa [deduction] using Bool.eq_false_iff.mpr hN
     refine Mode.closes_of_usable hacc hnd hg hlen hargs
       ⟨by rw [hneg]; exact Nat.one_pos, (kd_mem_iff hacc).mp hKD, ?_,
-        fun hs => absurd hs hns.1⟩
+        fun _ p hp hpg => absurd hpg (hns p hp).2.1⟩
     simp [deduction, admits, argsAt, argVal, hneg, ha, hon, hN']
   have hKU : GFact.KU a ∈ t.persistent := hka.resolve_right hKD
   obtain ⟨pre, st, suf, s, heq, hpre, hnot, g, hgT, hr, hth, hu, hprem⟩ :=
@@ -338,8 +338,7 @@ theorem holds_iff_cores_at (heads : List (TransparentHead registry))
       (C.criteria (closureGap_of_core C.normal rfl
           (closureCore_of_swap C.normal rfl (C.closureCoreSwap_of_at hmod hsyms hns h₁)))
         (orderGap_of_core C.normal rfl
-          (fun g hg => (by simpa using List.all_eq_true.mp C.single g hg :
-            C.normal.inT g = true ∧ 0 < Sig.funArity g))
+          C.notFollowsOk
           (fun _ hg _ t keys => admits_one_comm hg t keys) h₂) h₃) :=
   C.holds_iff _ _ h₃ hb
 

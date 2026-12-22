@@ -39,10 +39,9 @@ theorem holds_iff_rest (heads : List (TransparentHead registry))
     {φ : TraceFormula Sig} (hb : φ.bridgeableB = true) :
     φ.Holds registry ↔ φ.HoldsNonRedundant registry
       (C.criteria (closureGap_of_core C.normal rfl
-          (closureCore_of_swap C.normal rfl (C.closureCoreSwap_of_others hmod.group hsyms (not_single S) h₁)))
+          (closureCore_of_swap C.normal rfl (C.closureCoreSwap_of_others hmod.group hsyms (notFollows_group S) h₁)))
         (orderGap_of_core C.normal rfl
-          (fun g hg => (by simpa using List.all_eq_true.mp C.single g hg :
-            C.normal.inT g = true ∧ 0 < Sig.funArity g))
+          C.notFollowsOk
           (fun _ hg _ t keys => admits_one_comm hg t keys)
           (orderCore_of_rest C.normal rfl h₂)) h₃) :=
   C.holds_iff _ _ h₃ hb

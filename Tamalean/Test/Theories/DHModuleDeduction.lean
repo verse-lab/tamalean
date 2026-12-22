@@ -88,7 +88,7 @@ example (h₁ : ClosureCoreSwapAt registry requirements.tests
       fun g => g ≠ theorySymbols.neg ∧ g ≠ theorySymbols.zero)
     (h₂ : OrderCore registry requirements.tests [head]) {φ : TraceFormula protocolSig}
     (hb : φ.bridgeableB = true) :=
-  requirements.holds_iff_cores_at moduleCarrier.group (by decide +kernel) (not_single _) [head] h₁ h₂
+  requirements.holds_iff_cores_at moduleCarrier.group (by decide +kernel) (notFollows_group _) [head] h₁ h₂
     constructionLaws hb
 
 /--
@@ -104,7 +104,7 @@ example (h₁ : ClosureCoreSwapAt registry requirements.tests
       fun g => g ≠ theorySymbols.add ∧ g ≠ theorySymbols.neg ∧ g ≠ theorySymbols.zero)
     (h₂ : OrderCore registry requirements.tests [head]) {φ : TraceFormula protocolSig}
     (hb : φ.bridgeableB = true) :=
-  requirements.holds_iff_cores_add moduleCarrier.group (by decide +kernel) (not_single _) [head] h₁ h₂
+  requirements.holds_iff_cores_add moduleCarrier.group (by decide +kernel) (notFollows_group _) [head] h₁ h₂
     constructionLaws hb
 
 /--
@@ -142,12 +142,12 @@ example (hadd : ClosureCoreSwapAt registry requirements.tests (· = theorySymbol
     (h₂ : OrderCoreRest registry requirements.tests [head]) {φ : TraceFormula protocolSig}
     (hb : φ.bridgeableB = true) :=
   requirements.holds_iff_mult ringCarrier.ring (fun _ h => by
-      rcases h with rfl | rfl | rfl | rfl | rfl <;> decide +kernel) (not_single _)
+      rcases h with rfl | rfl | rfl | rfl | rfl <;> decide +kernel) (notFollows_ring _)
     [head] hadd h₁ h₂ constructionLaws hb
 
 /-- The core at `add`. -/
 example : ClosureCoreSwapAt registry requirements.tests (· = theorySymbols.add) :=
-  requirements.addCore ringCarrier.ring (not_single _) (by decide +kernel)
+  requirements.addCore ringCarrier.ring (notFollows_ring _) (by decide +kernel)
 
 /--
 info: 'Tamalean.Metatheory.Theories.NormalForm.Requirements.closureCoreSwap_of_add' depends on axioms: [propext,

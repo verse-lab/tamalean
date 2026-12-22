@@ -29,7 +29,7 @@ open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
   Tamalean.Engine.StandardRegistry
 open Tamalean.Metatheory.DeconstructionFirst (kdConcludedIn kd_mem_iff kuConcludedIn ku_mem_iff)
-open Tamalean.Metatheory.DeductionOrder (IsSingle)
+open Tamalean.Metatheory.DeductionOrder (Unfollowed)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
@@ -184,9 +184,9 @@ structure Mode (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   filter_sublist : ∀ {acc blk : GDetailedTrace Sig} {t t' : GState Sig},
     GSteps registry initialState acc t → DerivedOnce acc → Ext acc t blk t' →
     ∃ blk' t'', Ext acc t blk' t'' ∧ t'.Le t'' ∧ DerivedOnce (acc ++ blk') ∧ blk'.Sublist blk
-  /-- `KU` of a known term, without a deconstruction at a symbol of `single`. -/
+  /-- `KU` of a known term, without a step some step may not follow. -/
   toKU : ∀ {acc t v}, GSteps registry initialState acc t → Inv acc → Known t v →
-    ∃ blk t', Ext acc t blk t' ∧ GFact.KU v ∈ t'.persistent ∧ ∀ st ∈ blk, ¬ IsSingle D st
+    ∃ blk t', Ext acc t blk t' ∧ GFact.KU v ∈ t'.persistent ∧ ∀ st ∈ blk, ¬ Unfollowed D st
   /-- A normal construction at a symbol of the theory. -/
   construct : ∀ {acc t g args}, GSteps registry initialState acc t → Inv acc →
     D.inT g = true → args.length = Sig.funArity g →
@@ -201,8 +201,9 @@ structure Mode (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     D.admits g 0 (registry.theory.normTerm (argVal args ⟨0⟩))
       (((List.range (Sig.funArity g)).erase 0).map fun k =>
         registry.theory.normTerm (argVal args ⟨k⟩)) = true →
-    (g ∈ D.single → ∀ a ∈ acc, a.lawfulRule.rule = AttackerRules.kdTheoryRule Sig g 0 →
-      GFact.KD (registry.theory.normTerm (argVal args ⟨0⟩)) ∉ a.conclusion) →
+    (∀ p ∈ D.notFollows, p.2 = g → ∀ a ∈ acc,
+      a.lawfulRule.rule = AttackerRules.kdTheoryRule Sig p.1 0 →
+        GFact.KD (registry.theory.normTerm (argVal args ⟨0⟩)) ∉ a.conclusion) →
     CanKD t (registry.theory.normTerm (.func g args)) →
     ∃ st t', Ext acc t [st] t' ∧ st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig g 0 ∧
       GFact.KD (registry.theory.normTerm (.func g args)) ∈ t'.persistent ∧
@@ -279,12 +280,12 @@ theorem closes_of_known {acc : GDetailedTrace Sig} {t : GState Sig} {g : Sig.Fun
     (h : Known t (registry.theory.normTerm (.func g args))) : M.Closes acc t g args :=
   ⟨[], t, M.refl hnd t, h⟩
 
-/-- **`KU` of known terms**, without a deconstruction at a symbol of `single`. -/
+/-- **`KU` of known terms**, without a step some step may not follow. -/
 theorem toKUAll {acc : GDetailedTrace Sig} {t : GState Sig}
     (hacc : GSteps registry initialState acc t) (hnd : M.Inv acc) :
     ∀ vs : List Sig.GTerm, (∀ v ∈ vs, Known t v) →
       ∃ blk t', M.Ext acc t blk t' ∧ (∀ v ∈ vs, GFact.KU v ∈ t'.persistent) ∧
-        ∀ st ∈ blk, ¬ IsSingle D st
+        ∀ st ∈ blk, ¬ Unfollowed D st
   | [], _ => ⟨[], t, M.refl hnd t, fun _ h => absurd h List.not_mem_nil,
       fun _ h => absurd h List.not_mem_nil⟩
   | v :: vs, hk => by
@@ -329,7 +330,7 @@ theorem closes_of_normal (hN : D.normalApp g args = true) : M.Closes acc t g arg
 each argument, then the deconstruction, or, for a `Free` application, its construction from
 public names. -/
 theorem closes_of_usable (hU : UsableKD registry D acc g args 0) : M.Closes acc t g args := by
-  obtain ⟨hi, hkd, hadm, hsingle⟩ := hU
+  obtain ⟨hi, hkd, hadm, hnf⟩ := hU
   have hiL : 0 < args.length := hlen ▸ hi
   obtain ⟨b₁, t₁, he₁, hKU, hs₁⟩ := toKUAll hacc hnd args fun v hv => (hargs v hv).2
   have hacc₁ := he₁.steps hacc
@@ -342,10 +343,10 @@ theorem closes_of_usable (hU : UsableKD registry D acc g args 0) : M.Closes acc 
   obtain ⟨st, t₂, he₂, -, hKD, -⟩ := M.dstep hacc₁ he₁.criterion hg hlen hi
     (fun a ha => (hargs a ha).1) (fun a ha => hKU a (List.mem_of_mem_tail ha))
     (he₁.le.2 ((kd_mem_iff hacc).mpr hkd)) hadm
-    (fun hs a ha hr => by
+    (fun p hp hpg a ha hr => by
       rcases List.mem_append.mp ha with ha | ha
-      · exact hsingle hs rfl a ha hr
-      · exact absurd ⟨g, hs, hr⟩ (hs₁ a ha))
+      · exact hnf rfl p hp hpg a ha hr
+      · exact absurd ⟨p, hp, hr⟩ (hs₁ a ha))
     (M.canKD hacc₁ he₁.criterion hk hF)
   exact ⟨_, t₂, he₁.trans he₂, .inr hKD⟩
 
@@ -361,7 +362,7 @@ theorem readLastAt (hn : NormalConstruction.Requirements registry) {g : Sig.FunS
     (hrn : registry.theory.normTerm r = r)
     (hadm : D.normalApp g [c, r] = false → D.admits g 0 c [r] = true)
     {st : GStep Sig} (hst : st ∈ acc) (hKD : GFact.KD c ∈ st.conclusion)
-    (hng : g ∈ D.single → st.lawfulRule.rule ≠ AttackerRules.kdTheoryRule Sig g 0)
+    (hng : ∀ p ∈ D.notFollows, p.2 = g → st.lawfulRule.rule ≠ AttackerRules.kdTheoryRule Sig p.1 0)
     (hck : Known t c) (hrk : Known t r) : M.Closes acc t g [c, r] := by
   have hargs : ∀ a ∈ [c, r], registry.theory.normTerm a = a ∧ Known t a := by
     intro a ha
@@ -377,10 +378,10 @@ theorem readLastAt (hn : NormalConstruction.Requirements registry) {g : Sig.FunS
   · simp only [kdConcludedIn, List.any_eq_true, decide_eq_true_eq]
     exact ⟨st, hst, by simpa [argVal] using hKD⟩
   · simpa [har, hr2, argVal, hcn, hrn] using hadm (Bool.eq_false_iff.mpr hN)
-  · intro hs _ a ha hr hKDa
+  · intro _ p hp hpg a ha hr hKDa
     simp only [argVal_lt (show 0 < [c, r].length by simp), List.getElem_cons_zero, hcn] at hKDa
     obtain rfl := kd_unique hn hacc honce ha hst hKDa hKD
-    exact hng hs hr
+    exact hng p hp hpg hr
 
 end Mode
 
@@ -422,11 +423,11 @@ def Mode.plain (hn : NormalConstruction.Requirements registry) (hD : D.inT = hn.
           (List.map_congr_left fun a ha => (hargs a ha).1).trans (List.map_id args)]
         exact hN)
     exact ⟨_, t', he, hres⟩
-  dstep {acc t g args} hacc hnd hg hlen hi hargs hkeys hkd hadm hsingle _ := by
+  dstep {acc t g args} hacc hnd hg hlen hi hargs hkeys hkd hadm hnf _ := by
     have hgd := hn.not_destructor (hD ▸ hg)
     obtain ⟨t', he, hres⟩ := Extends.deconstruction (D := D)
       (hn.kdTheory_mem (hD ▸ hg) hgd hi) hnd hlen hi (t := t)
-      (premises_of_keys hargs hkeys hkd) hadm (fun hs _ => hsingle hs)
+      (premises_of_keys hargs hkeys hkd) hadm (fun _ => hnf)
     exact ⟨_, t', he, rfl, hres, fun f => deconstructionStep_conclusion hlen⟩
   free _ _ _ _ _ h := h.elim
   canKD _ _ _ _ := trivial

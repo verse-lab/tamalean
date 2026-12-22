@@ -16,15 +16,16 @@ carrier's construction laws.  With them, a bridgeable formula holds on every tra
 holds on the traces the criteria keep (`Requirements.holds_iff`).
 
 **The tests** (`deduction`) read nothing of the theory but its carrier, its symbols and the
-symbols `single`:
+pairs `notFollows` at which a symbol does not follow another:
 
 * **a normal application** (`normalApp`) is its own normal form up to the arrangement of the
   arguments of an associative-commutative symbol (`GTheory.acCanon`): Tamarin's normal-form
   condition N1 on constructions;
 * **an admitted deconstruction** (`admits`) reads `KD` of a term on the layer, not at the second
   argument of a commutative symbol, and concludes an application that is not normal;
-* **no deconstruction at the first argument of a symbol of `single` reads what another at that
-  symbol concluded**: two in a row are one, with the product (or sum) of their keys.
+* **a deconstruction at the first argument of `h` reads what one at the first argument of `g`
+  concluded only where `h` follows `g`**: for instance, two in a row at an associative symbol are
+  one, with the product (or sum) of their keys.
 
 The forbidden patterns run one test (`patterns`): no deconstruction at a theory symbol reads
 `KD` of a term off the layer, such as a fresh name or `pk(~k)`.
@@ -54,13 +55,13 @@ variable (T : GTheory Sig) (inT : Sig.FunSym → Bool)
 
 export Tamalean.Engine.Theories.NormalForm (normalApp argsAt admits)
 
-/-- **Normal deduction over a theory**: Tamarin's normal-form tests, with the symbols `single`
-whose deconstruction at the first argument does not follow itself. -/
-def deduction (single : List Sig.FunSym) : TheoryDeduction Sig where
+/-- **Normal deduction over a theory**: Tamarin's normal-form tests, with the pairs `notFollows`
+at which a symbol does not follow another. -/
+def deduction (notFollows : List (Sig.FunSym × Sig.FunSym)) : TheoryDeduction Sig where
   inT := inT
   normalApp := normalApp T
   admits := admits T inT
-  single := single
+  notFollows := notFollows
 
 end Tests
 
@@ -102,8 +103,8 @@ end Laws
 of a term off the layer (`offLayerPattern`, normal construction's test: a term the context sorts,
 an application of a constructor outside the theory, such as `pk(~k)`). -/
 def patterns (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (hn : NormalConstruction.Requirements registry) (single : List Sig.FunSym) :
-    NormalDeduction.PatternTests registry (deduction registry.theory hn.inT single) where
+    (hn : NormalConstruction.Requirements registry) (nf : List (Sig.FunSym × Sig.FunSym)) :
+    NormalDeduction.PatternTests registry (deduction registry.theory hn.inT nf) where
   never := constFalse₂
   unadmitted := Tamalean.Engine.Theories.NormalForm.unadmitted registry.theory hn.inT
   cancels := constFalse₃
@@ -128,7 +129,7 @@ def ClosureGap : Prop := Nonempty (TheoryClosure registry D)
 /-- **Gap 2, the closure of deconstruction before construction**: for an admitted deconstruction
 at a theory symbol whose keys the run has as `KU` and whose `KD` premise it knows, but not its
 conclusion, a block of steps that keep the criteria makes the conclusion known as `KU`
-(`DeductionOrder.OrderClosure`, with blocks that may deconstruct at a symbol of `single` and no
+(`DeductionOrder.OrderClosure`, with blocks that may have steps some step may not follow, and no
 forbidden step). -/
 def OrderGap (heads : List (TransparentHead registry)) : Prop :=
   ∃ block : Bool → GDetailedTrace Sig → GStep Sig → GDetailedTrace Sig,
@@ -155,7 +156,7 @@ def theoryClosure (h : ClosureGap registry D) : TheoryClosure registry D :=
 /-- The closure of Gap 2. -/
 def orderClosure {heads : List (TransparentHead registry)}
     (h : OrderGap registry D heads) : DeductionOrder.OrderClosure registry D heads where
-  singles := true
+  unfollowed := true
   exists_block := ⟨Classical.choose h, by
     intro fresh acc t st g i hF hacc hk honce hth hg hi hrule hadm hkeys hprem hnk
     refine Classical.choose_spec h hF hacc hk honce hth hg hi hrule hadm hkeys ?_ hnk
@@ -181,16 +182,17 @@ open Tamalean.Metatheory.DeconstructionFirst (kdConcludedIn kd_mem_iff)
 variable (registry : GRuleRegistry Sig) [RegistryCarrier registry] (D : TheoryDeduction Sig)
 
 /-- **The argument at position `i` may be read as `KD`**: a step of `acc` concluded `KD` of it,
-the deconstruction at `i` is admitted, and, at a symbol of `single` and the first position, no
-deconstruction of `acc` at the symbol concluded it. -/
+the deconstruction at `i` is admitted, and, at the first position, no step of `acc` that it may
+not follow concluded it. -/
 def UsableKD (acc : GDetailedTrace Sig) (g : Sig.FunSym) (args : List Sig.GTerm) (i : Nat) :
     Prop :=
   i < Sig.funArity g ∧ kdConcludedIn acc (argVal args ⟨i⟩) = true ∧
     D.admits g i (registry.theory.normTerm (argVal args ⟨i⟩))
       (((List.range (Sig.funArity g)).erase i).map fun k =>
         registry.theory.normTerm (argVal args ⟨k⟩)) = true ∧
-    (g ∈ D.single → i = 0 → ∀ a ∈ acc, a.lawfulRule.rule = AttackerRules.kdTheoryRule Sig g 0 →
-      GFact.KD (registry.theory.normTerm (argVal args ⟨0⟩)) ∉ a.conclusion)
+    (i = 0 → ∀ p ∈ D.notFollows, p.2 = g → ∀ a ∈ acc,
+      a.lawfulRule.rule = AttackerRules.kdTheoryRule Sig p.1 0 →
+        GFact.KD (registry.theory.normTerm (argVal args ⟨0⟩)) ∉ a.conclusion)
 
 /-- **The core of Gap 1**: the closure for an application that is not normal and has no argument
 an admitted deconstruction may read as `KD`.  (The block depends on the run alone, which
@@ -326,7 +328,7 @@ theorem closes_of_known {acc : GDetailedTrace Sig} {t : GState Sig} {g : Sig.Fun
   ⟨[], t, Extends.refl hnd t, h⟩
 
 /-- A `coerce` is no deconstruction at a theory symbol: a block of `coerce`s after the run adds
-none whose `KD` a deconstruction at a symbol of `single` would read. -/
+none whose `KD` a later deconstruction may not read. -/
 private theorem not_kdTheory_of_coerceTo {cur : GDetailedTrace Sig} {vs : List Sig.GTerm}
     {x : GStep Sig} {g : Sig.FunSym} {i : Nat} (hx : x ∈ vs.flatMap (coerceTo registry cur))
     (hr : x.lawfulRule.rule = AttackerRules.kdTheoryRule Sig g i) : False := by
@@ -374,7 +376,7 @@ theorem usable_block {i : Nat} (hU : UsableKD registry D acc g args i) :
   have hnorm : ∀ v ∈ args, registry.theory.normTerm v = v := fun v hv => (hargs v hv).1
   obtain ⟨t₁, h₁, hKU⟩ := coerceAll_extends (D := D) hn.coerce_mem hacc args
     (fun v hv => (hargs v hv).2) hnd (fun _ h => h)
-  obtain ⟨hi, hkd, hadm, hsingle⟩ := hU
+  obtain ⟨hi, hkd, hadm, hnf⟩ := hU
   have hiL : i < args.length := hlen ▸ hi
   have hKD : GFact.KD (argVal args ⟨i⟩) ∈ t.persistent := (kd_mem_iff hacc).mpr hkd
   rw [argVal_lt hiL] at hKD
@@ -385,9 +387,9 @@ theorem usable_block {i : Nat} (hU : UsableKD registry D acc g args i) :
       split
       · subst k; exact h₁.le.2 hKD
       · exact hKU _ (List.getElem_mem hk))
-    hadm (fun hs h0 a ha hr => by
+    hadm (fun h0 p hp hpg a ha hr => by
       rcases List.mem_append.mp ha with ha | ha
-      · exact hsingle hs h0 a ha hr
+      · exact hnf h0 p hp hpg a ha hr
       · exact (not_kdTheory_of_coerceTo ha hr).elim)
   refine ⟨_, t₂, h₁.trans h₂, hres, fun st hst g' i' hr => ?_⟩
   rcases List.mem_append.mp hst with hst | hst
@@ -422,9 +424,9 @@ theorem closes_of_swap (hS : SwapUsable registry D acc g args) :
       · simpa [hb.1] using h₁.le.2 hKDb
       · simpa [ha.1] using hKU a (by simp))
     hadm
-    (fun hs h0 x hx hr => by
+    (fun h0 p hp hpg x hx hr => by
       rcases List.mem_append.mp hx with hx | hx
-      · exact hsing hs h0 x hx hr
+      · exact hsing h0 p hp hpg x hx hr
       · exact (not_kdTheory_of_coerceTo hx hr).elim)
   refine ⟨_, t₂, h₁.trans h₂, .inr ?_⟩
   rwa [registry.theory.commutative_sound g hcomm b a] at hres
@@ -504,8 +506,8 @@ end Core
 /-! ### Gap 2, reduced to its core
 
 Gap 2 is proved, for any tests, where the step may be taken as it is (`OrderUsable`): the run
-concluded `KD` of its premise, no deconstruction at its symbol concluded it (at a symbol of
-`single` and the first position), and, with fresh names, what it concludes has one.  The block is
+concluded `KD` of its premise, no step it may not follow concluded it (at the first position),
+and, with fresh names, what it concludes has one.  The block is
 the deconstruction, then the derivation of `KU` from `KD` (`DeductionOrder.kuFromKD`).  What is
 left is the core (`OrderCore`, `orderGap_of_core`). -/
 
@@ -520,8 +522,9 @@ variable (registry : GRuleRegistry Sig) [RegistryCarrier registry] (D : TheoryDe
 def OrderUsable (fresh : Bool) (acc : GDetailedTrace Sig) (st : GStep Sig) (g : Sig.FunSym)
     (i : Nat) : Prop :=
   kdConcludedIn acc (registry.theory.normTerm (st.valuation ⟨i⟩)) = true ∧
-    (g ∈ D.single → i = 0 → ∀ a ∈ acc, a.lawfulRule.rule = AttackerRules.kdTheoryRule Sig g 0 →
-      GFact.KD (registry.theory.normTerm (st.valuation ⟨0⟩)) ∉ a.conclusion) ∧
+    (i = 0 → ∀ p ∈ D.notFollows, p.2 = g → ∀ a ∈ acc,
+      a.lawfulRule.rule = AttackerRules.kdTheoryRule Sig p.1 0 →
+        GFact.KD (registry.theory.normTerm (st.valuation ⟨0⟩)) ∉ a.conclusion) ∧
     (fresh = true →
       (registry.theory.normTerm (.func g (constructionArgs st.valuation g))).freshFree = false)
 
@@ -566,7 +569,7 @@ noncomputable def orderCoreBlock (hcore : OrderCore registry D heads) (fresh : B
 
 /-- **Gap 2 from its core**: the proved case and the core give the closure. -/
 theorem orderGap_of_core (hn : NormalConstruction.Requirements registry) (hD : D.inT = hn.inT)
-    (hs : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g)
+    (hs : NotFollowsOk D)
     (hcomm : ∀ g ∈ registry.theory.commutative, D.inT g = true →
       ∀ t keys, D.admits g 1 t keys = false)
     (hcore : OrderCore registry D heads) : OrderGap registry D heads := by
@@ -621,10 +624,10 @@ theorem orderGap_of_core (hn : NormalConstruction.Requirements registry) (hD : D
             rw [hval k (List.mem_range.mp (List.mem_of_mem_erase hk)), hidem]
         rw [hks, hval i' hi', hidem]
         exact ha)
-      (fun hs' h0 a ha' hra => by
+      (fun h0 p hp hpg a ha' hra => by
         subst h0
         rw [hval 0 hi', hidem]
-        exact hsing hs' rfl a ha' hra)
+        exact hsing rfl p hp hpg a ha' hra)
     have hconc : ∀ u, GFact.KD u ∈ (deconstructionStep registry g' i' hgd'
         (stepArgs registry st g')).conclusion →
         u = registry.theory.normTerm (.func g' (constructionArgs st.valuation g')) := by
@@ -679,14 +682,16 @@ end OrderCore
 
 /-- **What the criteria need of a registry, but the gaps**: normal construction's requirements
 (`normal`, which the frontend emits for every model over a theory with criteria), and the checks the kernel decides: every rule that reads `KD` is one the elimination
-covers (`readers`), the symbols of `single` are theory symbols with an argument (`single`), the
+covers (`readers`), the pairs that do not follow are of theory symbols with an argument
+(`notFollows`), the
 commutative criterion's requirements (`commutative`), whose symbols are theory symbols
 (`commutativeTheory`), and fresh names' check of the rules (`construction`). -/
 structure Requirements (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (singles : List Sig.FunSym) : Type where
+    (nf : List (Sig.FunSym × Sig.FunSym)) : Type where
   normal : NormalConstruction.Requirements registry
   readers : registry.rules.all (NormalDeduction.readerOkB registry normal.inT) = true
-  single : singles.all (fun g => normal.inT g && decide (0 < Sig.funArity g)) = true
+  notFollows : nf.all (fun p => (normal.inT p.1 && decide (0 < Sig.funArity p.1)) &&
+    (normal.inT p.2 && decide (0 < Sig.funArity p.2))) = true
   commutative : CommutativeDeconstruction.Requirements registry
   commutativeTheory : registry.theory.commutative.all normal.inT = true
   construction : FreshNames.constructOkB registry = true
@@ -694,11 +699,17 @@ structure Requirements (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 namespace Requirements
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-  {singles : List Sig.FunSym} (C : Requirements registry singles)
+  {nf : List (Sig.FunSym × Sig.FunSym)} (C : Requirements registry nf)
   (heads : List (TransparentHead registry))
 
 /-- The tests over the registry's carrier. -/
-abbrev tests : TheoryDeduction Sig := deduction registry.theory C.normal.inT singles
+abbrev tests : TheoryDeduction Sig := deduction registry.theory C.normal.inT nf
+
+/-- The pairs that do not follow are of theory symbols with an argument. -/
+theorem notFollowsOk : NotFollowsOk C.tests := fun p hp => by
+  have h := List.all_eq_true.mp C.notFollows p hp
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+  exact h
 
 /-- **Normal deduction's requirements**, with the closure `tc`. -/
 def requirements (tc : TheoryClosure registry C.tests) : NormalDeduction.Requirements registry where
@@ -708,11 +719,11 @@ def requirements (tc : TheoryClosure registry C.tests) : NormalDeduction.Require
   layer := C.normal.layer
   roots := C.normal.roots
   readers := C.readers
-  single := C.single
+  notFollows := C.notFollows
   onLayer _ _ hg _ _ h := onLayer_of_normalApp hg h
   closure := tc
   commutative _ hg _ t keys := admits_one_comm hg t keys
-  patterns := patterns registry C.normal singles
+  patterns := patterns registry C.normal nf
 
 /-- **Deconstruction before construction's requirements**, with the closures `tc` and `oc`. -/
 def order (tc : TheoryClosure registry C.tests)
@@ -821,8 +832,7 @@ theorem holds_iff_cores_swap (h₁ : ClosureCoreSwap registry C.tests)
     φ.Holds registry ↔ φ.HoldsNonRedundant registry
       (C.criteria (closureGap_of_core C.normal rfl (closureCore_of_swap C.normal rfl h₁))
         (orderGap_of_core C.normal rfl
-          (fun g hg => (by simpa using List.all_eq_true.mp C.single g hg :
-            C.normal.inT g = true ∧ 0 < Sig.funArity g))
+          C.notFollowsOk
           (fun _ hg _ t keys => admits_one_comm hg t keys) h₂) h₃) :=
   C.holds_iff _ _ h₃ hb
 
@@ -832,8 +842,7 @@ theorem holds_iff_cores (h₁ : ClosureCore registry C.tests) (h₂ : OrderCore 
     φ.Holds registry ↔ φ.HoldsNonRedundant registry
       (C.criteria (closureGap_of_core C.normal rfl h₁)
         (orderGap_of_core C.normal rfl
-          (fun g hg => (by simpa using List.all_eq_true.mp C.single g hg :
-            C.normal.inT g = true ∧ 0 < Sig.funArity g))
+          C.notFollowsOk
           (fun _ hg _ t keys => admits_one_comm hg t keys) h₂) h₃) :=
   C.holds_iff _ _ h₃ hb
 

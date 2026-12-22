@@ -12,7 +12,8 @@ The tests of normal deduction that read nothing of a theory but its carrier and 
   commutative symbol's arguments (Tamarin's N1 on constructions);
 * an admitted deconstruction reads `KD` of a term on the layer, not at the second argument of a
   commutative symbol, and concludes an application that is not normal;
-* no deconstruction at a symbol of `single` reads what another at that symbol concluded.
+* a deconstruction at the first argument of `h` reads what one at the first argument of `g`
+  concluded only where `h` follows `g`.
 
 The search runs them; they are here, in the precompiled engine, so that it runs them compiled.
 What they say, and the criteria built from them, are in `Metatheory/Theories/NormalForm/`.

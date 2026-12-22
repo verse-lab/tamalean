@@ -43,7 +43,7 @@ def Mode.ClosesAt {D : TheoryDeduction Sig} (M : Mode registry D) (g : Sig.FunSy
 
 namespace Requirements
 
-variable {singles : List Sig.FunSym} (C : Requirements registry singles)
+variable {nf : List (Sig.FunSym × Sig.FunSym)} (C : Requirements registry nf)
   (heads : List (TransparentHead registry))
 
 /-- **No core at a symbol off the layer.** -/
@@ -159,8 +159,7 @@ theorem Closures.closureGap (h : C.Closures heads) : ClosureGap registry C.tests
 
 theorem Closures.orderGap (h : C.Closures heads) : OrderGap registry C.tests heads :=
   orderGap_of_core C.normal rfl
-    (fun g hg => (by simpa using List.all_eq_true.mp C.single g hg :
-      C.normal.inT g = true ∧ 0 < Sig.funArity g))
+    C.notFollowsOk
     (fun _ hg _ t keys => admits_one_comm hg t keys)
     (orderCore_of_rest C.normal rfl (C.orderCoreRest_of_closes heads h.kept))
 

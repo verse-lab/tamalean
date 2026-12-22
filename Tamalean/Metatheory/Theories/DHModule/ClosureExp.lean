@@ -697,7 +697,8 @@ theorem expCloses {M : Mode registry C.tests} (hadd : Requirements.AddCloses reg
   by_cases hR : ReadableAt S.exp acc b
   · -- read last
     obtain ⟨st, hst, hKD, hng⟩ := hR
-    exact C.readLastAt hexp hxar hacc hnd honce hb he hon hst hKD (fun _ => hng 0) hkb hke
+    exact C.readLastAt hexp hxar hacc hnd honce hb he hon hst hKD
+      (notFollows_at S (fun e => by have h := S.distinct; rw [e] at h; simp at h)) hng hkb hke
   obtain ⟨g, args, hg, hl, hbu, -, hargs'⟩ := eparts C hexp hgmT hacc (M.deduction hnd) hkb hhead
     fun st hst hKD => by
       by_contra hno
@@ -934,7 +935,8 @@ theorem prodPowCloses {M : Mode registry C.tests} (hadd : Requirements.AddCloses
     have hon : onLayer C.normal.inT u = true := by
       rcases hu with ⟨x, y, rfl⟩ | ⟨x, y, rfl⟩ <;> simp [onLayer, hexp, hgmT]
     obtain ⟨blk₂, t₂, he₂, hk₂⟩ := C.readLastAt hgmT hgar (he₁'.steps hacc) he₁'.criterion
-      honce₁ hun (powVal_normal _ _ _) hon (List.mem_append_left _ hst) hKD (fun _ => hng 0)
+      honce₁ hun (powVal_normal _ _ _) hon (List.mem_append_left _ hst) hKD
+      (notFollows_at S (fun e => by have h := S.distinct; rw [e] at h; simp at h)) hng
       (hku.mono he₁'.le.2) (hk₁.mono hle₁.2)
     refine ⟨blk₁' ++ blk₂, t₂, he₁'.trans he₂, ?_⟩
     rwa [← hmod.powVal_eq_of (normal_cons hun hsn (hrestN _ he)) (hidem _) (by
@@ -1151,10 +1153,12 @@ theorem prodPowCloses {M : Mode registry C.tests} (hadd : Requirements.AddCloses
         (by simpa using hks) (by simpa [argVal] using kd_mem_of_step hacc hst hKD)
         (by simp [deduction, admits, argsAt, argVal, hxar, hr2, hun, hsn, hon, hN'])
         (by
-          intro _ a ha hr hKDa
+          intro p hp hpg a ha hr hKDa
           simp only [argVal_lt (show 0 < [u, s].length by simp), List.getElem_cons_zero,
             hun] at hKDa
           obtain rfl := kd_unique C.normal hacc honce ha hst hKDa hKD
+          rw [notFollows_at S (fun e => by have h := S.distinct; rw [e] at h; simp at h) p hp
+            hpg] at hr
           exact hnx 0 hr)
         ((hwE hs1).2 hK)
       refine ⟨[st₀], t₀, he₀, derivedOnce_snoc honce fun a ha f hf hfa => hK (by
@@ -1176,7 +1180,8 @@ theorem prodPowCloses {M : Mode registry C.tests} (hadd : Requirements.AddCloses
       have honw : onLayer C.normal.inT (registry.theory.normTerm (.func S.exp [u, s])) = true := by
         rcases hwg with ⟨x, y, hxy⟩ | ⟨x, y, hxy⟩ <;> rw [hxy] <;> simp [onLayer, hexp, hgmT]
       obtain ⟨blk₂, t₂, he₂, hk₂⟩ := C.readLastAt hgmT hgar (he₁'.steps hacc₀) he₁'.criterion
-        honce₁ (hidem _) (powVal_normal _ _ _) honw (List.mem_append_left _ hstc) hKDc (fun _ => hngc 0)
+        honce₁ (hidem _) (powVal_normal _ _ _) honw (List.mem_append_left _ hstc) hKDc
+        (notFollows_at S (fun e => by have h := S.distinct; rw [e] at h; simp at h)) hngc
         (hk₀.mono he₁'.le.2) (hk₁.mono hle₁.2)
       refine ⟨blk₀ ++ (blk₁' ++ blk₂), t₂, he₀.trans (he₁'.trans he₂), ?_⟩
       rwa [← hmod.powVal_eq_of (normal_cons hun hsn (hrestN _ he)) (hidem _) (by
@@ -1413,7 +1418,7 @@ theorem closureCoreSwap_of_add_gmult (hadd : ClosureCoreSwapAt registry C.tests 
   have haddC : Requirements.AddCloses registry S.toRing C (Mode.plain C.normal rfl) := C.addCloses_of_core (S := S.toRing) hsyms hadd
   obtain ⟨-, honear⟩ := arities_mult S
   obtain ⟨-, hnar, -⟩ := arities_exp S
-  refine C.closureCoreSwap_of_add hmod.toRing.ring hring (not_single S) hadd ?_
+  refine C.closureCoreSwap_of_add hmod.toRing.ring hring (notFollows_ring S) hadd ?_
   intro acc g args hg
   by_cases hge : g = S.exp
   · exact C.closureCoreSwapAt_exp hmod hring hgrp haddC hgmC acc g args hge
@@ -1442,8 +1447,7 @@ theorem holds_iff_exp (heads : List (TransparentHead registry))
           (closureCore_of_swap C.normal rfl
             (C.closureCoreSwap_of_add_gmult hmod hring hgrp hadd hgm h₁)))
         (orderGap_of_core C.normal rfl
-          (fun g hg => (by simpa using List.all_eq_true.mp C.single g hg :
-            C.normal.inT g = true ∧ 0 < Sig.funArity g))
+          C.notFollowsOk
           (fun _ hg _ t keys => admits_one_comm hg t keys)
           (orderCore_of_rest C.normal rfl h₂)) h₃) :=
   C.holds_iff _ _ h₃ hb
@@ -1456,7 +1460,7 @@ theorem closureCoreSwap_of_outside
   have hsyms : C.normal.inT S.add = true ∧ C.normal.inT S.neg = true ∧
       C.normal.inT S.zero = true :=
     ⟨hring _ (.inl rfl), hring _ (.inr (.inl rfl)), hring _ (.inr (.inr (.inl rfl)))⟩
-  have hadd := C.addCore hmod.toRing.ring (not_single S) hsyms
+  have hadd := C.addCore hmod.toRing.ring (notFollows_ring S) hsyms
   exact C.closureCoreSwap_of_add_gmult hmod hring hgrp hadd
     (C.closureCoreSwapAt_gmult hmod hring hgrp (C.addCloses_of_core (S := S.toRing) hsyms hadd)) h₁
 
@@ -1471,8 +1475,7 @@ theorem holds_iff_outside (heads : List (TransparentHead registry))
       (C.criteria (closureGap_of_core C.normal rfl
           (closureCore_of_swap C.normal rfl (C.closureCoreSwap_of_outside hmod hring hgrp h₁)))
         (orderGap_of_core C.normal rfl
-          (fun g hg => (by simpa using List.all_eq_true.mp C.single g hg :
-            C.normal.inT g = true ∧ 0 < Sig.funArity g))
+          C.notFollowsOk
           (fun _ hg _ t keys => admits_one_comm hg t keys)
           (orderCore_of_rest C.normal rfl h₂)) h₃) :=
   C.holds_iff _ _ h₃ hb

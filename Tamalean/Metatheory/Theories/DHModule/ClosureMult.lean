@@ -103,6 +103,6 @@ theorem DeductionRequirements.multCloses {registry : GRuleRegistry Sig} [Registr
     (hlen : args.length = Sig.funArity S.mult)
     (hargs : ∀ a ∈ args, registry.theory.normTerm a = a ∧ Known t a) :
     M.Closes acc t S.mult args :=
-  NormalForm.Requirements.multCloses C hmod.ring hring (not_single S) hadd hacc hnd honce hlen hargs
+  NormalForm.Requirements.multCloses C hmod.ring hring (notFollows_ring S) hadd hacc hnd honce hlen hargs
 
 end Tamalean.Metatheory.Theories.DHModule

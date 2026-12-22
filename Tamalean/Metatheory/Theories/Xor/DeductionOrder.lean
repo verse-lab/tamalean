@@ -491,11 +491,12 @@ def orderClosure : DeductionOrder.OrderClosure registry C.tests heads where
     fun {_ _ _ _ g _} hF hacc hk honce hth hg hi hrule hadm hkeys hprem hnk => by
     have hgX : xorSymbols xr zr g = true := by rw [← C.inT_eq]; exact hg
     refine Local.orderBlock_localSpec C.toLocal heads C.agrees C.landsOff
-      (fun g h => C.requirements.single_spec h) (fun g h => C.normal.not_argwise h) hF hacc hk
+      C.requirements.notFollows_spec (fun g h => C.normal.not_argwise h) hF hacc hk
       honce hth hgX hi hrule hadm hkeys ?_ hnk
     rcases hprem with h | ⟨hs, hgs, h⟩ | ⟨-, h, -⟩
     · exact .inl h
-    · exact .inr ⟨hs, (C.agrees.single g hgX).mp hgs, h⟩
+    · obtain ⟨p, hp, hpg⟩ := hgs
+      exact .inr ⟨hs, ⟨p, (C.agrees.notFollows p (.inr (hpg ▸ hgX))).mp hp, hpg⟩, h⟩
     · cases h⟩
 
 /-- **The requirements of deconstruction before construction for a registry over xor**: those

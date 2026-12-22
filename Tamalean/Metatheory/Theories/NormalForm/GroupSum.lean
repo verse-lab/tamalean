@@ -399,10 +399,10 @@ theorem onLayer_of_not_atom {inT : Sig.FunSym → Bool}
   · exact absurd (isGAtom_of_offLayer hsyms hl) h
   · rfl
 
-variable {singles : List Sig.FunSym} (C : Requirements registry singles)
+variable {nf : List (Sig.FunSym × Sig.FunSym)} (C : Requirements registry nf)
   (hmod : GroupNormal registry.theory S)
   (hsyms : C.normal.inT S.add = true ∧ C.normal.inT S.neg = true ∧ C.normal.inT S.zero = true)
-  (hns : S.neg ∉ singles ∧ S.zero ∉ singles)
+  (hns : ∀ p ∈ nf, (p.2 = S.add → p.1 = S.add) ∧ p.2 ≠ S.neg ∧ p.2 ≠ S.zero)
 
 include hmod hsyms hns in
 /-- **The parts of a known term**: an atom of the sum, a readable term, or at most two signed
@@ -932,11 +932,11 @@ namespace Requirements
 open Tamalean.Engine.Theories.Xor (encode)
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-  {S : GroupSyms Sig.toGTermSignature} {singles : List Sig.FunSym}
-  (C : Requirements registry singles)
+  {S : GroupSyms Sig.toGTermSignature} {nf : List (Sig.FunSym × Sig.FunSym)}
+  (C : Requirements registry nf)
   (hmod : GroupNormal registry.theory S)
   (hsyms : C.normal.inT S.add = true ∧ C.normal.inT S.neg = true ∧ C.normal.inT S.zero = true)
-  (hns : S.neg ∉ singles ∧ S.zero ∉ singles)
+  (hns : ∀ p ∈ nf, (p.2 = S.add → p.1 = S.add) ∧ p.2 ≠ S.neg ∧ p.2 ≠ S.zero)
 
 include hsyms in
 /-- **A normal comb of known terms closes**: one normal construction at `add` per element. -/
@@ -1070,11 +1070,12 @@ theorem readLast {acc : GDetailedTrace Sig} {t : GState Sig}
     (honce : DerivedOnce acc) {c r : Sig.GTerm} (hcn : registry.theory.normTerm c = c)
     (hrn : registry.theory.normTerm r = r) (hon : onLayer C.normal.inT c = true)
     {st : GStep Sig} (hst : st ∈ acc) (hKD : GFact.KD c ∈ st.conclusion)
+    (hself : ∀ p ∈ nf, p.2 = S.add → p.1 = S.add)
     (hnadd : ∀ i, st.lawfulRule.rule ≠ AttackerRules.kdTheoryRule Sig S.add i)
     (hck : Known t c) (hrk : Known t r) : M.Closes acc t S.add [c, r] := by
   obtain ⟨har, -, -⟩ := arities S
   refine Mode.readLastAt C.normal hsyms.1 har hacc hnd honce hcn hrn (fun hN => ?_) hst hKD
-    (fun _ => hnadd 0) hck hrk
+    (fun p hp hpg => by rw [hself p hp hpg]; exact hnadd 0) hck hrk
   have hN' : normalApp registry.theory S.add [c, r] = false := by simpa [deduction] using hN
   simp [deduction, admits, argsAt, hon, hN']
 
@@ -1085,11 +1086,11 @@ namespace Requirements
 open Tamalean.Engine.Theories.Xor (encode)
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-  {S : GroupSyms Sig.toGTermSignature} {singles : List Sig.FunSym}
-  (C : Requirements registry singles)
+  {S : GroupSyms Sig.toGTermSignature} {nf : List (Sig.FunSym × Sig.FunSym)}
+  (C : Requirements registry nf)
   (hmod : GroupNormal registry.theory S)
   (hsyms : C.normal.inT S.add = true ∧ C.normal.inT S.neg = true ∧ C.normal.inT S.zero = true)
-  (hns : S.neg ∉ singles ∧ S.zero ∉ singles)
+  (hns : ∀ p ∈ nf, (p.2 = S.add → p.1 = S.add) ∧ p.2 ≠ S.neg ∧ p.2 ≠ S.zero)
 
 include hmod hsyms hns in
 /-- **An element that is no atom, with the rest of the list**: with sign `+` and `KD` from a
@@ -1124,7 +1125,8 @@ theorem pieceCloses {M : Mode registry C.tests} {acc : GDetailedTrace Sig} {t : 
     obtain ⟨blk₁', t₁', he₁', hle₁, honce₁⟩ := M.filter hacc honce he₁
     obtain ⟨blk₂, t₂, he₂, hk₂⟩ := C.readLast hsyms (he₁'.steps hacc) he₁'.criterion honce₁
       hcn (sval_normal hmod hrestn) (onLayer_of_not_atom hsyms hat)
-      (List.mem_append_left _ hst) hKD hnadd (hck.mono he₁'.le.2) (hk₁.mono hle₁.2)
+      (List.mem_append_left _ hst) hKD (fun p hp hpg => (hns p hp).1 hpg) hnadd
+      (hck.mono he₁'.le.2) (hk₁.mono hle₁.2)
     refine ⟨blk₁' ++ blk₂, t₂, he₁'.trans he₂, ?_⟩
     rw [hsv, ← normTerm_add_sval hmod hcn hrestn]
     exact hk₂
@@ -1252,7 +1254,7 @@ theorem sumCloses {M : Mode registry C.tests} :
           (by simp [hneg]) (by rw [hneg]; omega) (by simpa using hcn) (by simp)
           (by simpa [argVal] using hKDct)
           (by simp [deduction, admits, argsAt, argVal, hneg, hcn, hon, hN'])
-          (fun hs => absurd hs hns.1) (M.canKD hacc hnd hkw hfw)
+          (fun p hp hpg => absurd hpg (hns p hp).2.1) (M.canKD hacc hnd hkw hfw)
         exact ⟨[st₀], t₁, he₀, .inr hKD₀⟩
       obtain ⟨blk₀', t₀', he₀', hle₀, honce₀⟩ := M.filter hacc honce he₀
       obtain ⟨blk₁, t₁, he₁, hk₁⟩ :=
@@ -1476,8 +1478,7 @@ theorem holds_iff_cores_add (heads : List (TransparentHead registry))
       (C.criteria (closureGap_of_core C.normal rfl
           (closureCore_of_swap C.normal rfl (C.closureCoreSwap_of_others hmod hsyms hns h₁)))
         (orderGap_of_core C.normal rfl
-          (fun g hg => (by simpa using List.all_eq_true.mp C.single g hg :
-            C.normal.inT g = true ∧ 0 < Sig.funArity g))
+          C.notFollowsOk
           (fun _ hg _ t keys => admits_one_comm hg t keys) h₂) h₃) :=
   C.holds_iff _ _ h₃ hb
 

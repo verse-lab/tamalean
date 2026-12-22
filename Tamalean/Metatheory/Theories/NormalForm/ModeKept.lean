@@ -6,7 +6,7 @@ public import Tamalean.Metatheory.Theories.NormalForm.Mode
 # What the first pass keeps, as a mode
 
 The blocks of Gap 2 (`OrderCore`) grow a run that keeps what the first pass of deconstruction
-before construction keeps (`DeductionOrder.Kept`), and may deconstruct at a symbol of `single`
+before construction keeps (`DeductionOrder.Kept`), and may have steps some step may not follow
 (`DeductionOrder.GrowsBy … true`).  `Mode.kept` gives the closures' steps there:
 
 * `KU` of a known term by the derivation that projects only what the run does not know
@@ -26,16 +26,16 @@ namespace Tamalean.Metatheory.Theories.NormalForm
 open Tamalean.Metatheory Tamalean.Engine
 open Tamalean.Metatheory.KnowledgeInvariant Tamalean.Engine.KnowledgeInvariant
 open Tamalean.Metatheory.DeconstructionFirst (kdConcludedIn kd_mem_iff kuConcludedIn ku_mem_iff)
-open Tamalean.Metatheory.DeductionOrder (Kept Grows GrowsBy FreshFacts IsSingle kuFromKD_spec)
+open Tamalean.Metatheory.DeductionOrder (Kept Grows GrowsBy FreshFacts Unfollowed kuFromKD_spec)
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
   {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D : TheoryDeduction Sig}
 
 /-- **What the first pass keeps, as a mode**: runs that keep it (`Kept`), blocks that grow them
-and may deconstruct at a symbol of `single` (`GrowsBy … true`), and, with fresh names, terms
+and may have steps some step may not follow (`GrowsBy … true`), and, with fresh names, terms
 without one built from public names. -/
 def Mode.kept (hn : NormalConstruction.Requirements registry) (hD : D.inT = hn.inT)
-    (hs : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g)
+    (hs : NotFollowsOk D)
     (heads : List (TransparentHead registry)) (fresh : Bool)
     (hF : fresh = true → FreshFacts registry D) : Mode registry D where
   Inv := Kept registry D heads fresh
@@ -57,7 +57,7 @@ def Mode.kept (hn : NormalConstruction.Requirements registry) (hD : D.inT = hn.i
     · exact ⟨[], t, (Grows.refl hk t).toBy true, hku, fun _ h => absurd h List.not_mem_nil⟩
     · obtain ⟨t', gr, hKU⟩ := kuFromKD_spec hs (fun g hg => hn.not_argwise (hD ▸ hg))
         hn.coerce_mem hF v acc t hacc hk (Known.normal hacc hv) (hv.resolve_left hku)
-      exact ⟨_, t', gr.toBy true, hKU, gr.noSingle⟩
+      exact ⟨_, t', gr.toBy true, hKU, gr.noUnfollowed⟩
   construct {acc t g args} hacc hk hg hlen hargs hN := by
     have hgd := hn.not_destructor (hD ▸ hg)
     obtain ⟨_, _, _, hsp⟩ := hn.split
@@ -70,12 +70,12 @@ def Mode.kept (hn : NormalConstruction.Requirements registry) (hD : D.inT = hn.i
     refine ⟨_, t', (Grows.of_extends hk he fun st hst => ?_).toBy true, hres⟩
     rw [List.mem_singleton.mp hst]
     exact DeductionOrder.construction_plain (g := g) rfl
-  dstep {acc t g args} hacc hk hg hlen hi hargs hkeys hkd hadm hsingle hcan := by
+  dstep {acc t g args} hacc hk hg hlen hi hargs hkeys hkd hadm hnf hcan := by
     obtain ⟨hku, hfree⟩ := hcan
     have hgd := hn.not_destructor (hD ▸ hg)
     obtain ⟨t', he, hres⟩ := Extends.deconstruction (D := D)
       (hn.kdTheory_mem (hD ▸ hg) hgd hi) hk.deduction hlen hi (t := t)
-      (premises_of_keys hargs hkeys hkd) hadm (fun hs _ => hsingle hs)
+      (premises_of_keys hargs hkeys hkd) hadm (fun _ => hnf)
     have hc := fun f => deconstructionStep_conclusion (registry := registry) (hgd := hgd) hlen
       (f := f)
     refine ⟨_, t', GrowsBy.of_extends_single hk he (fun hco => ?_) (fun f _ hr => ?_)
@@ -107,15 +107,13 @@ def Mode.kept (hn : NormalConstruction.Requirements registry) (hD : D.inT = hn.i
 
 namespace Requirements
 
-variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {singles : List Sig.FunSym}
-  (C : Requirements registry singles)
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+  {nf : List (Sig.FunSym × Sig.FunSym)} (C : Requirements registry nf)
 
 /-- **What the first pass keeps, as a mode**, for the requirements. -/
 def kept (heads : List (TransparentHead registry)) (fresh : Bool)
     (hF : fresh = true → DeductionOrder.FreshFacts registry C.tests) : Mode registry C.tests :=
-  Mode.kept C.normal rfl
-    (fun g hg => (by simpa using List.all_eq_true.mp C.single g hg :
-      C.normal.inT g = true ∧ 0 < Sig.funArity g)) heads fresh hF
+  Mode.kept C.normal rfl C.notFollowsOk heads fresh hF
 
 end Requirements
 
