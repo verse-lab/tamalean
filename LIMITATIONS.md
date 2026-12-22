@@ -1120,7 +1120,7 @@ The modes measure each part of the work, with `tamalean.timePhases`. CI rejects 
 `Tamalean/Examples/Native/` and `"none"` outside the option's own test, and any declaration whose
 proof depends on `sorry`, or on the compiler outside that folder. The folder holds the option's
 examples on MinimalPSK and the WireGuard example, every proof of which compiled code checks: the
-kernel's check of `forward_secrecy`'s plan alone takes about an hour.
+kernel's check of `forward_secrecy`'s plan alone takes about 2 minutes instead of about 30 s.
 
 ### 6.1 The completeness statements and their gaps
 

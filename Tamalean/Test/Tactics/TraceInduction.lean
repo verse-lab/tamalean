@@ -578,7 +578,7 @@ search settles them (34 and 35 as the read trace slices them, the default), as
 Tamarin's treatment of the hypothesis within the search's own order
 (`ranked_by Heuristic.induction`) gives too.  In the search's own order
 (`ranked_by Heuristic.searchOrder`) it follows the earlier sessions' `KU` goals instead, and gives
-no verdict within 10 minutes. -/
+no verdict. -/
 theorem typesNR : Lemmas.types := by
   certify by_induction
 
@@ -606,7 +606,7 @@ example : ModuloTheory.HoldsNonRedundant registry types := by
 
 /-- `types`, over the traces the criteria keep, ready to be seeded over them
 (`with_nonredundant`).  Seeded into `nonce_secrecy` (Tamarin: 54 steps), the search instantiates
-it at each receiving step but gives no verdict within 30 minutes: Tamarin uses a sources lemma
+it at each receiving step but gives no verdict: Tamarin uses a sources lemma
 to refine the sources it computes before any proof, which here is the model's table refined by
 the theorem `typesNR` (`source_table with [typesNR]`, `Test/Sources/RefinedEntryNonRedundant.lean`).
 -/

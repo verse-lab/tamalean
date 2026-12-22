@@ -393,8 +393,8 @@ milliseconds of the search, of preparing the plan (dropping steps, encoding, reb
 terms) and of the check. The theorems that use `"native"` are in `Tamalean/Examples/Native/`, and
 only their declarations may depend on the axioms it adds: the option's examples on MinimalPSK, and
 the WireGuard example, every proof of which compiled code checks, since the kernel's check of
-`forward_secrecy`'s plan alone takes about an hour; `"none"` is used only in the option's
-own test (`Tamalean/Test/Tactics/CheckModes.lean`). CI rejects both elsewhere. From
+`forward_secrecy`'s plan alone takes about 2 minutes instead of about 30 s; `"none"` is used only
+in the option's own test (`Tamalean/Test/Tactics/CheckModes.lean`). CI rejects both elsewhere. From
 `Tamalean/Examples/Native/Minimal.lean`:
 
 ```lean
@@ -470,7 +470,7 @@ and which completeness gaps remain.
 | LAK06, an RFID protocol over xor, from Tamarin's examples (`examples/csf18-xor/LAK06.spthy`) | `Tamalean/Examples/Xor` | its four lemmas, settled as Tamarin settles them: `helpingSecrecy` by `certify`; `executable` by a trace and `noninjectiveagreementREADER` false by an attack, both traces written by hand and checked by `witness`; `noninjectiveagreementTAG` by a proof by hand |
 | A key built by an associative and commutative `comb`, a theory the example supplies: `comb_key.spthy` declares `comb` as a free function, and `with_theories` adds the theory to the model the reader reads | `Tamalean/Examples/UserTheory` | the exists-trace lemma by a trace `certify` builds; the secrecy of each party's key over every trace by `certify_all_traces` |
 | A homomorphic tally over additively homomorphic encryption, a theory the example supplies with its normalizer, described per symbol, and a few facts per symbol from which the engine derives that it decides exactly its equations: `henc_tally.spthy` declares the theory's symbols as free functions, and `with_theories` adds the theory to the model the reader reads | `Tamalean/Examples/HEncMonoid` | the exists-trace lemma and tally integrity (two ballots cast under the tallier's key decrypt, summed, to the sum of their votes) by `certify`, under the built-in criteria; that no ballot cancels a vote (a cast ballot tallied with any other never decrypts to `pzero`) over every trace by step tactics, the leaf closed in Lean's context |
-| WireGuard's handshake and transport phase (`wireguard.spthy`), the Tamarin model from the same artifact as `dh.spthy` | `Tamalean/Examples/Native/WireGuard` (built separately) | the sources lemma and the two loop lemmas by `certify by_induction`, `first_message_exec`, the authentication lemmas `auth_resp` and `auth_init`, and `forward_secrecy`, ranked by the model's ported oracle; compiled code checks every proof (`tamalean.check "native"`), since the kernel's check of `forward_secrecy` alone takes about an hour |
+| WireGuard's handshake and transport phase (`wireguard.spthy`), the Tamarin model from the same artifact as `dh.spthy` | `Tamalean/Examples/Native/WireGuard` (built separately) | the sources lemma and the two loop lemmas by `certify by_induction`, `first_message_exec`, the authentication lemmas `auth_resp` and `auth_init`, and `forward_secrecy`, ranked by the model's ported oracle; compiled code checks every proof (`tamalean.check "native"`), since the kernel's check of `forward_secrecy` alone takes about 2 minutes instead of about 30 s |
 
 The tests under `Tamalean/Test` hold many more small models, most of them `.spthy` files in
 `Tamalean/Test/Spthy/spthy`.

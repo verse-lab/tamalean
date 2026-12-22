@@ -40,12 +40,10 @@ sending a message, they would be other lemmas, and false: their consequent says 
 attacker knows the payload, not that he sends it
 (`Tamalean/Test/Textbook/Frontend.lean` has the attacks).
 
-Timings (plan search, then kernel check): the two small properties under 0.1 s each; the
-agreement lemmas and the full `runningImpliesFreshLemma` 0.2–0.35 s and 0.75–1.5 s; nonce
-secrecy 5.4 s and 11 s.  Every lemma of `minimal.spthy` that holds is here, and so are both
+Every lemma of `minimal.spthy` that holds is here, and so are both
 statements of `Properties.lean`.  The exists-trace lemma `executable` is among them: `certify`
 searches for a proof of its negation, builds the 17-step happy path from a leaf of the failed
-search, and the kernel checks that trace (under 0.1 s).  This file is the regression of the
+search, and the kernel checks that trace.  This file is the regression of the
 derived sources: a lemma that needed a hand-written source, plan or trace would fail here.
 -/
 

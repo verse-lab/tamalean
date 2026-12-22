@@ -2751,7 +2751,7 @@ kernel checks it entry by entry at the given positions (`Exposure.tableValidAt`,
 `decide +kernel`): the cover check passes with them followed, which needs them closed, and the
 entry's sites are the terminal ones.  It does not compute the positions again: they are a
 greatest fixpoint, which the compiled code computes by iteration, and the proofs need them closed
-only.  On WireGuard's model that is the difference between about 8 s of kernel time and about 1 s.
+only.  On WireGuard's model that saves most of the kernel's time.
 
 Returns the table's name; `none` where the analysis has no entry or the check does not
 elaborate. -/

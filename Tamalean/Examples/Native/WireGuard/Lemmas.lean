@@ -10,8 +10,7 @@ Each theorem below is a lemma of the file, as the reader states it (`WireGuard.L
 the textbook attacker and modulo every equation of the file.  `certify` proves it over the model's
 table refined by `sources` (`Sources.lean`), ranked by the model's oracle (`Oracle.lean`), as
 Tamarin runs the model: the oracle ranks none of these lemmas' goals, so the order is Tamarin's
-smart ranking.  In the search's own order `first_message_exec` gives no verdict within 30
-minutes.
+smart ranking.  In the search's own order `first_message_exec` gives no verdict.
 
 The security lemmas `auth_resp`, `auth_init` and `forward_secrecy` take the two loop lemmas
 seeded, as Tamarin reuses its `[reuse]` lemmas: `certify 36 with Lemmas.auth_resp.reused
@@ -25,8 +24,8 @@ the refined table's cases to keep the atoms of the sources lemma and none of its
 formulas would have the search instantiate and split them again.
 
 **Compiled code checks the proofs** (`set_option tamalean.check "native"`, for the whole file, as
-in `Sources.lean`).  The kernel's check of `forward_secrecy`'s plan alone takes about an hour and
-8 GB on a laptop, too long for CI.  So compiled code checks every plan here, and the trace of
+in `Sources.lean`).  The kernel's check of `forward_secrecy`'s plan takes longer than compiled
+code's.  So compiled code checks every plan here, and the trace of
 `first_message_exec`: the search is the one the kernel mode runs, its plan is settled by its read
 trace and checked in pieces with their frames (`tamalean.settle "slice"`), and the proof is the
 same soundness theorem, applied to the checker's result that compiled code computes.

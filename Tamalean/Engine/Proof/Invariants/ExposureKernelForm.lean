@@ -10,14 +10,13 @@ public meta import Tamalean.Engine.Tactics.KernelFormMore
 The frontend emits each exposure table with the theorem that the table is the analysis's
 (`<registry>_<kind>Table_valid`), from `Exposure.tableValidAt … = true`, and the data of the
 tables' cases with `N_data_eq : N_data = Exposure.theoryNameData …` (or `theoryHeadData`).  The
-kernel evaluated both on the analysis's own definitions: on WireGuard 1.9 s and 2.5 s for the two
-checks, 1.6 s for the data of the table of names.
+kernel evaluated both on the analysis's own definitions.
 
 Here are the copies of `Exposure.tableValidAt`, `Exposure.theoryNameData` and
 `Exposure.theoryHeadData`, and of what they reach that has no copy yet, calling the checker's
 copies and the twins (`kernel_form_more`).  The checks are proved by `kernel_form_decide`, the
 data by `source_case_data`'s evaluation of the copy (`SourceTables.lean`); every copy's equation is
-a theorem the kernel checks.  On WireGuard the checks take 1.2 s and 1.4 s, the data 0.7 s.
+a theorem the kernel checks.  On WireGuard the copies make the checks and the data faster.
 -/
 
 @[expose] public section

@@ -23,7 +23,7 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.Xor
 open Tamalean.Metatheory.Refutation.Checker Tamalean.Engine.Refutation.Checker LAK06 in
 /-- The model's sources the report below is about: its table's entry of a fresh name alone
 (`LAK06.registry_sourceTable.entry1`).  With the whole table, the entry of `KU(h(?0))` too, the
-failing search below takes about three minutes before its report: out of fuel, with 1,024 other
+failing search below takes long before its report: out of fuel, with 1,024 other
 open leaves. -/
 local instance (priority := high) : DefaultGraphSourcesUnderCriteria registry :=
   ⟨SourceEntry.graphSources [registry_sourceTable.entry1]⟩

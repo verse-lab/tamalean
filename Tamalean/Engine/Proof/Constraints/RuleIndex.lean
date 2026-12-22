@@ -8,7 +8,7 @@ public import Tamalean.Engine.Proof.Checker.NodeEq
 
 The checker decides the equality of two rules (`decide (r₁ = r₂)`) by evaluation: the kernel
 unfolds both rules and compares their names (string literals, byte by byte), parameters and
-patterns.  Cold, a rule with itself costs 4–27 ms and two rules 1–3 ms; in a piece of 200 nodes
+patterns.  Cold, a rule with itself costs more than two rules; in a piece of 200 nodes
 the kernel's cache makes all but the first comparisons nearly free.
 
 Two remedies that leave the rule's type alone:

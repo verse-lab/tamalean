@@ -16,8 +16,8 @@ of four tables of the registry: the function symbols of its signature, its fact 
 the table's entry, which the kernel evaluates (`Interactive.symAt`).  Every leaf that Lean's
 automation closes also gets the same facts about the registry (`Leaf.registryFacts`,
 `Leaf.theoryFacts`), which the kernel evaluates too.  Each lemma of a model asks for the same
-entries and the same facts, and the kernel evaluation of a table costs some tens of milliseconds
-on the Diffie–Hellman model: a third of what `certify` spends building the proof of a small lemma.
+entries and the same facts, and the kernel evaluation of a table costs, on the Diffie–Hellman
+model, a good part of what `certify` spends building the proof of a small lemma.
 
 **The record.**  `recordRegistry` evaluates the four tables and the facts once, and
 `record_registry r` stores them in the environment extension `registryRecordExt`, under the name
@@ -190,8 +190,8 @@ def leafCacheFor (registry : Expr) (R? : Option Expr) : MetaM Leaf.Cache := do
 Under the defaults (`tamalean.check "kernel"`, `tamalean.settle "slice"`) the search of a goal over
 a registry `r` is given the settling `fun D => Search.sliceSettled r D`, a closed term, which the
 tactic evaluates (`Interactive.evalSettlerImpl`).  Compiled for `evalExpr`, it is specialized by
-the code generator to the model's `RegistryEvidence` instance, which takes from a third of a second
-to a second: in every file that proves something about the model, at its first goal.
+the code generator to the model's `RegistryEvidence` instance, which takes time in every file that
+proves something about the model, at its first goal.
 `record_registry` declares that term as `r.sliceSettler` and compiles it, once, in the model's
 module, which a file that imports the model then evaluates with no compilation
 (`registeredSettler?`).  It is the same closed term: the tactic takes the declaration only where

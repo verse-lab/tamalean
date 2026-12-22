@@ -10,7 +10,7 @@ The kernel checks a plan by evaluating the checker, one unfolding of a definitio
 function compiled from structural recursion goes through `brecOn` and matcher auxiliaries at every
 node of a term, and an equality decided through `DecidableEq` through the instance's own matchers;
 the same function written with the type's recursor, with `Bool` tests (`Bool.rec`) and `Nat.beq`
-on the numbers of identifiers, takes a third to a tenth of the unfoldings
+on the numbers of identifiers, takes fewer unfoldings
 (`bench/tracks/prims/REPORT.md`).
 
 This file has such twins of three functions on terms, each with the equation that it is the

@@ -176,8 +176,8 @@ the time of each part).
 
 `"native"` is used under `Tamalean/Examples/Native/` only, the folder of every proof that rests
 on the compiler: its examples on MinimalPSK, and every proof of the WireGuard example
-(`Examples/Native/WireGuard/`), since the kernel's check of `forward_secrecy`'s plan alone takes
-about an hour.  Only that folder's declarations may depend on the axioms it adds
+(`Examples/Native/WireGuard/`), since the kernel's check of `forward_secrecy`'s plan takes
+longer than compiled code's.  Only that folder's declarations may depend on the axioms it adds
 (`scripts/guards/AxiomGate.lean`); `"none"` is used only in its test
 (`Test/Tactics/CheckModes.lean`).  CI rejects either option elsewhere.
 `check <plan>`, `check_open_partial`, `refute_enter`'s entry (its simplification after it is a
@@ -895,7 +895,7 @@ partial def nativeChecks (what : String) (pf : Expr) : MetaM Expr := do
 A transported `LeafPlanD` (or `RedD`, `FactD`, a context) is decoded **here**, in the elaborator,
 into a literal `LeafPlan Sig`.  Decoding inside the checked expression instead would hand the
 kernel a suspended computation rather than a value, and every structural inspection
-`checkLeafPlan` makes would re-reduce it (measured on the old checker: 10 s becomes minutes).
+`checkLeafPlan` makes would re-reduce it.
 
 Protocol symbols are the one part a meta-program cannot spell: the search names a symbol by its
 position in one of the registry's tables (`symbolTableE`), and the term is the table's entry.  The
@@ -1776,9 +1776,8 @@ private def closeObligation (cache : Leaf.Cache) (sig registry dt : Expr) (ob : 
 
 /-! ## The kernel's check of a large plan, in pieces
 
-The kernel keeps what it evaluates until the end of the declaration it checks, so its memory
-grows with the plan a declaration checks: on NSLPK3's `nonce_secrecy`, a plan of 353 nodes, the
-Lean process peaked at 5.6 GB.  A plan of more nodes than `tamalean.kernelPieceNodes` is checked
+The kernel keeps what it evaluates until the end of the declaration it checks, so its memory grows
+with the plan a declaration checks.  A plan of more nodes than `tamalean.kernelPieceNodes` is checked
 in pieces.  Whole cases of its reductions are cut out of it (`pieceCuts`), and each takes the
 place of a leaf in Lean's context in the plan above it (`cutPlan`), where the checker returns the
 context it reaches the case in.  Each piece is an auxiliary theorem of its own (`pieceTheorem`):
@@ -2762,7 +2761,7 @@ def collideCore (n : Nat) (usingStx? : Option Syntax) : TacticM Unit := do
 /-! ## `certify` — synthesize in the elaborator, verify in the kernel
 
 Running the search *in the kernel* would evaluate every candidate reduction it
-considers (≈13× the checker work of the plan it finally emits) as allocated
+considers (many times the checker work of the plan it finally emits) as allocated
 terms — minutes, then memory.  Handing it to `native_decide` instead would put the
 search inside the trusted evaluation, and the compiler's axiom into the proof.
 
@@ -2833,7 +2832,7 @@ private def runStages (search : Unit → Search.CertifyStaged) (throughPlan : Bo
 the declarations of the current file the term reaches as they were when it was compiled
 (`SearchCompiled.localDeps`): a settling such as `fun D => Search.sliceSettled registry D`,
 compiled for `evalExpr`, is specialized by the code generator to the model's instances
-(`RegistryEvidence`), which takes about half a second; it is compiled once per process and model,
+(`RegistryEvidence`); it is compiled once per process and model,
 and each goal's search is given the value.  An entry is used only while those declarations are
 unchanged (`SearchCompiled.localDepsCurrent`): in the language server a file's process outlives
 its edits, and a model edited in the file of its goals is compiled again.  Goals elaborated at
@@ -2893,8 +2892,8 @@ pool), which is returned at once (`runStages`; `throughPlan`: a plan it finds is
 encoded too).  The task runs on a thread of its own, whose heartbeats Lean does not count toward
 the limit of the tactic and of the kernel's checks of its answer, which keep their limits.  The
 fuel bounds the search.  `certify` and `certify_all_traces` run their searches so, for a plan and
-for a trace: over every trace, where no criterion closes a case, a failing search can run a
-minute, and a search of a large model, such as WireGuard's step cases, minutes. -/
+for a trace: over every trace, where no criterion closes a case, a failing search can run long,
+and a search of a large model, such as WireGuard's step cases, longer. -/
 @[implemented_by evalCertifyTaskImpl]
 private def evalCertifyTask (_f : Expr) (_fuel : Nat) (_throughPlan : Bool)
     (_prio : Task.Priority := .default) (_settler? : Option Expr := none) :

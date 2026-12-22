@@ -1491,7 +1491,7 @@ the two places that *create* the slack decide it as they build:
   (`synthPlanE`).  It does so when the plan is asked for (`stepResult`), so that a
   search that fails, whose plans nobody asks for, spends nothing on them: on WireGuard's
   forward secrecy at fuel 64, which runs out of fuel, the test of the steps of subtrees
-  that closed took three quarters of the search's time before.  A chain of one-case steps
+  that closed took most of the search's time before.  A chain of one-case steps
   is settled at once, by the step above it or at the root (`settleChain`).
 
 Measured on this corpus: nonce secrecy 217 nodes → 61, injective agreement
@@ -1851,8 +1851,8 @@ of `k` one-case steps that go walks the plan below them `k` times; a test that k
 within a few nodes, at the first step below that needs it.  The search takes one-case steps in
 chains: it substitutes the definitions a step adds one at a time, right after it, and merges,
 collides, splits and instantiates before it chases further.  On WireGuard's `auth_init` ten
-steps dropped one after another above one subtree of about 300 nodes cost half a second each,
-where only the runs of substitutions were settled with one walk.
+steps dropped one after another above one subtree of about 300 nodes each walked that subtree
+again, where only the runs of substitutions were settled with one walk.
 
 So the search hands up, from each step, the chain of one-case steps at the top of its plan, each
 with the case the search went on with, and the plan below them, minimised (`FoundPlan`); the step

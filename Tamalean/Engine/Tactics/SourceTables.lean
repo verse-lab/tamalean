@@ -177,10 +177,10 @@ open Lean Lean.Meta Lean.Elab Lean.Elab.Command Lean.Elab.Tactic
 of consecutive entries are one theorem, the conjunction of their equations, up to this many plan
 nodes (an entry larger than that alone), and each entry's `_checks` is a projection of it.  The
 kernel evaluates in each declaration what every entry's check reads of the model (its registry's
-rules, its normalizer, its criteria), so a declaration per entry pays it once per entry: 0.3 s on
+rules, its normalizer, its criteria), so a declaration per entry pays it once per entry: on
 WireGuard, more than a short entry's own plan costs.  The kernel also keeps what it evaluates
 until the end of the declaration, so a batch's memory grows with its plans: WireGuard's whole `KU`
-table in one declaration took 41 s instead of 51 s, but peaked at 10.1 GB.
+table in one declaration took less time than a declaration per entry, but far more memory.
 Hence a bound on a batch's plan nodes, not one declaration per table. -/
 def sourceTableBatchNodes : Nat := 600
 
@@ -674,8 +674,8 @@ private def theoremLemmas (theorems : Array Syntax) (registry? : Option Expr)
 `tamalean.kernelPrecompute` is on and `e` has constants with copies or core twins
 (`KernelForm.kernelFormOf`: the copies of `SourceEntry.caseDataOf` and `SourceEntry.cases`,
 `CaseDataKernelForm.lean`), the kernel evaluates the copy `e'`, and `e' = e` turns its verdict into
-one about `e`; otherwise `e` itself (`Eq.refl lit`).  On WireGuard the equation of the source
-table's case data took the kernel 7.5 s on `e` and 1.4 s on its copy. -/
+one about `e`; otherwise `e` itself (`Eq.refl lit`).  On WireGuard the kernel checks the equation
+of the source table's case data faster on the copy than on `e`. -/
 private def evalEqByKernelForm (e lit : Expr) : MetaM Expr := do
   let some (e', h) ← (if !tamalean.kernelPrecompute.get (← getOptions) then pure none
       else Tamalean.Engine.KernelForm.kernelFormOf e)
