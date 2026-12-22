@@ -723,20 +723,19 @@ at constructors' heads are public constants or nullary constructors, which the k
 model.  A theory described per symbol has it from the kernel's check of its table
 (`ofCheck`). -/
 class ExtractingTheory (Symbols : GTermSignature → Type)
-    [T : NormalizedEquationalTheory Symbols] where
+    [NormalizedEquationalTheory Symbols] where
   extractor {TSig : GTermSignature} : Symbols TSig → TSig.FunSym
   laws {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
     (S : Symbols Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
-    (hd : D.DisjointFrom (T.rtheory S)) :
-    Extracting.Laws
-      (GTheory.ofRTheory (RTheory.withDestructors (T.rtheory S) D (T.composable S) hd))
-      (RTheory.theorySymbol (T.rtheory S)) (extractor S)
+    (hd : D.DisjointFrom (NormalizedEquationalTheory.rtheory S)) :
+    Extracting.Laws (NormalizedEquationalTheory.carrier S D hd)
+      (RTheory.theorySymbol (NormalizedEquationalTheory.rtheory S)) (extractor S)
   constructionLaws {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
     (S : Symbols Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
-    (hd : D.DisjointFrom (T.rtheory S)) :
-    Sig.funSymbols.all (fun f => (T.rtheory S).isOpaque f || !Sig.isDestructor f) = true →
-    D.rhsConstructorB = true →
-    (GTheory.ofRTheory (RTheory.withDestructors (T.rtheory S) D (T.composable S) hd)).ConstructionLaws
+    (hd : D.DisjointFrom (NormalizedEquationalTheory.rtheory S)) :
+    Sig.funSymbols.all
+      (fun f => (NormalizedEquationalTheory.rtheory S).isOpaque f || !Sig.isDestructor f) = true →
+    D.rhsConstructorB = true → (NormalizedEquationalTheory.carrier S D hd).ConstructionLaws
 
 /-- **A theory described per symbol whose table the kernel's check accepts**
 (`SymbolNormalizer.extractingB`): one rule at `d` that extracts an argument of a kept symbol, next

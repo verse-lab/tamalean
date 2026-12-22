@@ -17,7 +17,7 @@ meta import Tamalean.Test.Theories.HEncGroup
 # Criteria per theory of a table
 
 Models over a theory whose normalizer is a union of tables, read as a table
-(`SymbolNormalizerTheory`).  The frontend groups the table's symbols into its theories and gives
+(`TablePartsCriteria`).  The frontend groups the table's symbols into its theories and gives
 each the slice of the check the kernel decides for it:
 
 * **the homomorphic tally next to a sum** (`sum_tally_parts.spthy`, `Test/Theories/SumTally.lean`):
@@ -48,9 +48,8 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Theories
 
 /-! ## The tally next to a sum -/
 
-open Tamalean.Test.Theories.SumTally (normalized perSymbol laws Symbols) in
-instance : SymbolNormalizerTheory Symbols :=
-  SymbolNormalizerTheory.ofSymbolNormalizer laws
+open Tamalean.Test.Theories.SumTally (Symbols) in
+instance : TablePartsCriteria Symbols := ⟨⟩
 
 #guard_msgs in
 tamarin_theory_file "../Spthy/spthy/sum_tally_parts.spthy"
@@ -86,9 +85,8 @@ end SumTallyParts
 
 /-! ## xor next to a sum -/
 
-open Tamalean.Test.Theories.SumXor (normalized perSymbol laws Symbols) in
-instance : SymbolNormalizerTheory Symbols :=
-  SymbolNormalizerTheory.ofSymbolNormalizer laws
+open Tamalean.Test.Theories.SumXor (Symbols) in
+instance : TablePartsCriteria Symbols := ⟨⟩
 
 #guard_msgs in
 tamarin_theory_file "../Spthy/spthy/sum_xor.spthy"
@@ -115,9 +113,8 @@ end SumXor
 
 /-! ## A group next to a sum -/
 
-open Tamalean.Test.Theories.SumGroup (normalized perSymbol laws Symbols) in
-instance : SymbolNormalizerTheory Symbols :=
-  SymbolNormalizerTheory.ofSymbolNormalizer laws
+open Tamalean.Test.Theories.SumGroup (Symbols) in
+instance : TablePartsCriteria Symbols := ⟨⟩
 
 #guard_msgs in
 tamarin_theory_file "../Spthy/spthy/sum_group.spthy"
@@ -146,9 +143,8 @@ end SumGroup
 
 /-! ## An additive homomorphism next to a sum -/
 
-open Tamalean.Test.Theories.SumHom (normalized perSymbol laws Symbols) in
-instance : SymbolNormalizerTheory Symbols :=
-  SymbolNormalizerTheory.ofSymbolNormalizer laws
+open Tamalean.Test.Theories.SumHom (Symbols) in
+instance : TablePartsCriteria Symbols := ⟨⟩
 
 /--
 info: tamarin_theory: `registry` is over a theory the model supplies whose theory at `henc`,
@@ -189,9 +185,8 @@ end SumHomParts
 
 /-! ## Homomorphic encryption over groups, one theory -/
 
-open Tamalean.Test.Theories.HEncGroup (normalized perSymbol eqsWithoutAC laws Symbols) in
-instance : SymbolNormalizerTheory Symbols :=
-  SymbolNormalizerTheory.ofSymbolNormalizer laws
+open Tamalean.Test.Theories.HEncGroup (Symbols) in
+instance : TablePartsCriteria Symbols := ⟨⟩
 
 /--
 info: tamarin_theory: `registry` is over a theory the model supplies whose theory at `henc`,

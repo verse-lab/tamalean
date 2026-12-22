@@ -69,15 +69,10 @@ open Tamalean.Metatheory.Theories Tamalean.Metatheory.Theories.SymbolNormalizer 
 /-- **The theory cancels at most to an argument**: its one entry is AC without a unit, which the
 kernel's check accepts, so a model over it gets the built-in criteria. -/
 instance nonCancelling : Tamalean.Metatheory.Theories.NonCancellingTheory Symbols :=
-  have laws {TSig : GTermSignature} [Engine.Destructors TSig] (S : Symbols TSig) :
-      LawfulSymbolNormalizer (perSymbol S) (theory.equations S) := by
-    symbol_normalizer_laws [perSymbol, theory]
-  .ofTable (T := normalized) laws
-    (fun S => nonCancelling_of_check (laws S) (by
-      have h := S.arities
-      simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at h
-      simp [nonCancellingB, entryOkB, perSymbol, h]))
-    fun _ => rfl
+  .ofTable fun S => show NonCancelling (perSymbol S) from nonCancelling_of_check (laws S) (by
+    have h := S.arities
+    simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at h
+    simp [nonCancellingB, entryOkB, perSymbol, h])
 
 end Comb
 

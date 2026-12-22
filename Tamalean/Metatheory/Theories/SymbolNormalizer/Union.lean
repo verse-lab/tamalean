@@ -12,8 +12,8 @@ theories', up to order (`join_equations`), and it has the laws the frontend read
 theory's laws, with no proof of its own (`join_laws`).  A table the kernel finds made
 of primitives, for equations that are, in any order, AC at its AC symbols and the equations its
 entries stand for (`tableOkB`), has its laws for them (`laws_of_check`).  So two theories whose
-normalizers are tables (`SymbolNormalizerTheory`) are one such theory
-(`SymbolNormalizerTheory.Union`): its equations are the two theories', its table is the union of
+normalizers are tables (every `NormalizedEquationalTheory`) are one such theory
+(`NormalizedEquationalTheory.Union`): its equations are the two theories', its table is the union of
 theirs, and its laws are the kernel's check of the union, with nothing proved per pair of theories.
 A model over several theories names each as a builtin of its own, and the union is its normalizer's
 theory: its equations are the builtins' (`mem_equations_cons`).  The frontend gives each theory of
@@ -151,11 +151,11 @@ theorem laws_of_check {P : SymbolNormalizer TSig} {E : Equations TSig} (h : tabl
 
 end Tamalean.Metatheory.Theories.SymbolNormalizer
 
-namespace Tamalean.Metatheory.Theories.SymbolNormalizerTheory
+namespace Tamalean.Metatheory.Theories.NormalizedEquationalTheory
 open Tamalean.Engine Tamalean.Metatheory.Theories.SymbolNormalizer
 
-variable (S₁ S₂ : GTermSignature → Type) [NormalizedEquationalTheory S₁] [SymbolNormalizerTheory S₁]
-  [NormalizedEquationalTheory S₂] [SymbolNormalizerTheory S₂]
+variable (S₁ S₂ : GTermSignature → Type) [NormalizedEquationalTheory S₁]
+  [NormalizedEquationalTheory S₂]
 
 /-- **Two theories whose normalizers are tables, side by side**: their symbols, the tables'
 symbols distinct, and the union of the tables checked for the two theories' equations.  The
@@ -194,9 +194,8 @@ instance normalized : NormalizedEquationalTheory (Union S₁ S₂) :=
   NormalizedEquationalTheory.ofSymbolNormalizer (Symbols := Union S₁ S₂) (P := unionTable)
     fun S => laws_of_check S.ok
 
-instance symbolNormalizerTheory : SymbolNormalizerTheory (Union S₁ S₂) :=
-  SymbolNormalizerTheory.ofSymbolNormalizer (Symbols := Union S₁ S₂) (P := unionTable)
-    fun S => laws_of_check S.ok
+/-- The frontend gives each theory of the union its slice. -/
+instance tablePartsCriteria : TablePartsCriteria (Union S₁ S₂) := ⟨⟩
 
 /-- The equations of the builtins `bs`. -/
 abbrev builtinEquations {TSig : GTermSignature} (bs : List (Model.Builtin TSig)) :
@@ -222,4 +221,4 @@ theorem mem_equations_cons {TSig : GTermSignature} (S : Union S₁ S₂ TSig)
 
 end Union
 
-end Tamalean.Metatheory.Theories.SymbolNormalizerTheory
+end Tamalean.Metatheory.Theories.NormalizedEquationalTheory

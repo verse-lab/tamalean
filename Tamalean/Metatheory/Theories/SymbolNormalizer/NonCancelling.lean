@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Shapes
+public import Tamalean.Metatheory.Theories.NormalizedEquationalTheory
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Linear
 public import Tamalean.Metatheory.Theories.NonCancelling
 public import Tamalean.Metatheory.Normalized.Constructible
@@ -874,57 +875,34 @@ are constructors and the layer's right-hand sides at constructors' heads are pub
 nullary constructors, which the kernel decides per model.  A theory described per symbol has it
 from its table (`ofSymbolNormalizer`, `ofCheck`, `ofTable`). -/
 class NonCancellingTheory (Symbols : GTermSignature → Type)
-    [T : NormalizedEquationalTheory Symbols] : Prop where
+    [NormalizedEquationalTheory Symbols] : Prop where
   offLayer {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
     (S : Symbols Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
-    (hd : D.DisjointFrom (T.rtheory S)) :
-    (GTheory.ofRTheory (RTheory.withDestructors (T.rtheory S) D (T.composable S) hd)).OffLayerArgument
-      (RTheory.theorySymbol (T.rtheory S))
+    (hd : D.DisjointFrom (NormalizedEquationalTheory.rtheory S)) :
+    (NormalizedEquationalTheory.carrier S D hd).OffLayerArgument
+      (RTheory.theorySymbol (NormalizedEquationalTheory.rtheory S))
   constructionLaws {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
     (S : Symbols Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
-    (hd : D.DisjointFrom (T.rtheory S)) :
-    Sig.funSymbols.all (fun f => (T.rtheory S).isOpaque f || !Sig.isDestructor f) = true →
-    D.rhsConstructorB = true →
-    (GTheory.ofRTheory (RTheory.withDestructors (T.rtheory S) D (T.composable S) hd)).ConstructionLaws
+    (hd : D.DisjointFrom (NormalizedEquationalTheory.rtheory S)) :
+    Sig.funSymbols.all
+      (fun f => (NormalizedEquationalTheory.rtheory S).isOpaque f || !Sig.isDestructor f) = true →
+    D.rhsConstructorB = true → (NormalizedEquationalTheory.carrier S D hd).ConstructionLaws
 
-/-- **A theory whose rewrite theory is a table's, and the table cancels at most to an
-argument**, for any `NormalizedEquationalTheory` instance whose rewrite theory is the table's
-(`hr`), such as one that also names a union for the leaf tactics. -/
+/-- **A theory whose table cancels at most to an argument.** -/
 theorem NonCancellingTheory.ofTable {Symbols : GTermSignature → Type}
-    [T : NormalizedEquationalTheory Symbols]
-    {P : ∀ {TSig : GTermSignature}, Symbols TSig → SymbolNormalizer TSig}
-    {rules : ∀ {TSig : GTermSignature}, Symbols TSig → Equations TSig}
-    (h : ∀ {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig),
-      LawfulSymbolNormalizer (P S) (T.equations S) (rules S))
+    [NormalizedEquationalTheory Symbols]
     (hn : ∀ {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig),
-      SymbolNormalizer.NonCancelling (P S))
-    (hr : ∀ {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig),
-      T.rtheory S = SymbolNormalizer.rtheory (P S) _ (rules S) (h S)) :
+      SymbolNormalizer.NonCancelling (NormalizedEquationalTheory.table S)) :
     NonCancellingTheory Symbols where
-  offLayer {Sig} _ S D hd := by
-    have key : ∀ (R : RTheory Sig.toGTermSignature),
-        R = SymbolNormalizer.rtheory (P S) _ (rules S) (h S) → ∀ (hc : R.Composable)
-        (hd : D.DisjointFrom R),
-        (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).OffLayerArgument
-          (RTheory.theorySymbol R) := by
-      intro R hR hc hd
-      subst hR
-      exact SymbolNormalizer.offLayerArgument_withDestructors (h S) D hc hd (hn S)
-    exact key _ (hr S) _ hd
-  constructionLaws {Sig} _ S D hd hb hrhs := by
-    have key : ∀ (R : RTheory Sig.toGTermSignature),
-        R = SymbolNormalizer.rtheory (P S) _ (rules S) (h S) → ∀ (hc : R.Composable)
-        (hd : D.DisjointFrom R),
-        Sig.funSymbols.all (fun f => R.isOpaque f || !Sig.isDestructor f) = true →
-        (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).ConstructionLaws := by
-      intro R hR hc hd hb
-      subst hR
-      refine SymbolNormalizer.constructionLaws_withDestructors (h S) D hc hd (hn S)
-        (fun g hg => ?_) hrhs
-      have := List.all_eq_true.mp hb g (GTermSignature.funSymbols_complete _ g)
-      change ((P S).isOpaque g || _) = true at this
-      simpa [hg] using this
-    exact key _ (hr S) _ hd hb
+  offLayer S D hd :=
+    SymbolNormalizer.offLayerArgument_withDestructors (NormalizedEquationalTheory.laws S) D _ hd
+      (hn S)
+  constructionLaws S D hd hb hrhs := by
+    refine SymbolNormalizer.constructionLaws_withDestructors (NormalizedEquationalTheory.laws S) D _
+      hd (hn S) (fun g hg => ?_) hrhs
+    have := List.all_eq_true.mp hb g (GTermSignature.funSymbols_complete _ g)
+    change ((NormalizedEquationalTheory.table S).isOpaque g || _) = true at this
+    simpa [hg] using this
 
 /-- **A theory described per symbol whose table cancels at most to an argument.** -/
 theorem NonCancellingTheory.ofSymbolNormalizer {Symbols : GTermSignature → Type}
@@ -936,8 +914,7 @@ theorem NonCancellingTheory.ofSymbolNormalizer {Symbols : GTermSignature → Typ
     (hn : ∀ {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig),
       SymbolNormalizer.NonCancelling (P S)) :
     @NonCancellingTheory Symbols (NormalizedEquationalTheory.ofSymbolNormalizer h) :=
-  @NonCancellingTheory.ofTable Symbols (NormalizedEquationalTheory.ofSymbolNormalizer h) P rules
-    h hn fun _ => rfl
+  @NonCancellingTheory.ofTable Symbols (NormalizedEquationalTheory.ofSymbolNormalizer h) hn
 
 /-- **A theory described per symbol whose entries the kernel's check accepts**
 (`SymbolNormalizer.nonCancellingB`): kept symbols, and associative and commutative ones without a
