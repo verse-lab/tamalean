@@ -18,8 +18,7 @@ without criteria:
   its order closure, so the model gets the built-in criteria too.
 
 Both carriers have the construction laws, since every entry of the tables keeps every closed
-property (`PerSymbol.keepsB`).  `certify` proves each model's secrecy lemma over the traces the
-criteria keep.
+property (`PerSymbol.keepsB`).
 -/
 
 @[expose] public section
