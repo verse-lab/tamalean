@@ -202,7 +202,7 @@ the requirements' `simulateAt` reads the block the closure's statement chooses, 
 does not evaluate. -/
 def simulated (dt : GDetailedTrace S) : GDetailedTrace S :=
   DeductionOrder.simulateWith registry true registryNormalDeduction.tests.inT
-    registryNormalDeduction.tests.single registryDeductionOrder.closure.forbidden
+    registryNormalDeduction.tests.notFollows registryDeductionOrder.closure.forbidden
     (orderBlock registry [registryPairingHead] registryNormalDeduction.constructors) dt
 
 /-- **The first pass drops the reception of the built sum**, whose `KU` came first, and answers

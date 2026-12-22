@@ -86,7 +86,7 @@ structure GroupView (T : GTheory Sig) (op i u : Sig.FunSym) where
 three symbols are the tests'; a product is normal where neither factor is the unit and nothing
 cancels, an atom's inverse is normal; the product's deconstruction is admitted at its first
 argument where the key cancels and keeps, the inverse's at a term that is no atom; none of the
-tests' symbols is `single`.  At the tests' other symbols, a normal application concludes an atom
+tests' symbols is in a pair that does not follow.  At the tests' other symbols, a normal application concludes an atom
 and no deconstruction is admitted. -/
 structure GroupTests {T : GTheory Sig} {op i u : Sig.FunSym} (V : GroupView T op i u)
     (D₀ : TheoryDeduction Sig) : Prop where
@@ -102,7 +102,7 @@ structure GroupTests {T : GTheory Sig} {op i u : Sig.FunSym} (V : GroupView T op
       | _ => false)
   admits_inv : ∀ (idx : Nat) (t : Sig.GTerm) (keys : List Sig.GTerm),
     D₀.admits i idx t keys = (idx == 0 && !isAtom op i u t)
-  single : D₀.single = []
+  notFollows : D₀.notFollows = []
   other : ∀ g (args : List Sig.GTerm), D₀.inT g = true → groupSymbols op i u g = false →
     args.length = Sig.funArity g → (∀ a ∈ args, T.normTerm a = a) →
     D₀.normalApp g args = true → IsGAtom op i u (T.normTerm (.func g args))
@@ -326,7 +326,7 @@ theorem plainTests (h : GroupCarrier T op i u) (hio : i ≠ op) :
     simp only [deduction, admits, ↓reduceIte, view]
     rcases keys with _ | ⟨k, _ | ⟨_, _⟩⟩ <;> simp [admitsKey_eq]
   admits_inv idx t keys := by simp [deduction, admits, hio]
-  single := rfl
+  notFollows := rfl
   other g _ hg hgX := absurd hg (by simp [deduction, hgX])
   otherAdmits g _ _ _ hg hgX := absurd hg (by simp [deduction, hgX])
 

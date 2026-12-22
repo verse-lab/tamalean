@@ -298,7 +298,7 @@ theorem kd_grows {D : TheoryDeduction Sig} (hD : D.AgreesOn D₀) {fresh : Bool}
     (fun hf w hw => by rw [hconc w hw]; exact hfy hf)
     (fun ⟨p, hp, hr'⟩ => by
       obtain ⟨rfl, -⟩ := kdTheoryRule_inj hi (hr.symm.trans hr')
-      exact C.not_single hD hg hg')
+      exact C.not_notFollows hD (.inl hg) hp)
 
 /-! ## Constructible terms -/
 
@@ -832,7 +832,7 @@ include C in
 keeps. -/
 theorem productKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn D₀)
     (hl : D.LandsOff registry.theory D₀)
-    (hsing : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g)
+    (hsing : NotFollowsOk D)
     (harg : ∀ g, D.inT g = true → registry.theory.argwise g = false) {fresh : Bool}
     (hF : fresh = true → DeductionOrder.FreshFacts registry D) {acc : GDetailedTrace Sig}
     {t : GState Sig} (hacc : GSteps registry initialState acc t)
@@ -866,11 +866,11 @@ theorem productKU_spec {D : TheoryDeduction Sig} (hD : D.AgreesOn D₀)
 
 include C in
 /-- **What a group supplies for deconstruction before construction**: the block for `d_op_0`
-and `d_inv_0` whose `KD` premise the run has only as `KU` (`orderBlock`).  It deconstructs at no
-symbol of `single`. -/
+and `d_inv_0` whose `KD` premise the run has only as `KU` (`orderBlock`).  Every symbol follows
+every other. -/
 def localOrderClosure : LocalOrderClosure registry D₀ heads where
   unfollowed := false
-  unfollowed_of _ hg := by rw [C.tests.single] at hg; cases hg
+  unfollowed_of _ hg := by rw [C.tests.notFollows] at hg; cases hg
   exists_block := ⟨orderBlock registry heads C.constructors V D₀, by
     intro D hD hl hsing harg fresh acc t st g idx hF hacc hk honce hth hg hi hrule hadm hkeys hprem
       hnk

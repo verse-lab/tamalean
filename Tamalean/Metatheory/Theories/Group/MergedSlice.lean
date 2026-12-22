@@ -380,7 +380,7 @@ def kuOfAll (heads : List (TransparentHead registry)) (fresh : Bool) :
 
 include M in
 theorem kuOfAll_grows (heads : List (TransparentHead registry)) {D : TheoryDeduction Sig}
-    (hsing : ∀ g ∈ D.single, D.inT g = true ∧ 0 < Sig.funArity g)
+    (hsing : NotFollowsOk D)
     (harg : ∀ g, D.inT g = true → registry.theory.argwise g = false) {fresh : Bool}
     (hF : fresh = true → DeductionOrder.FreshFacts registry D) :
     ∀ (vs : List Sig.GTerm) {cur : GDetailedTrace Sig} {t : GState Sig},
@@ -466,7 +466,7 @@ def slice (heads : List (TransparentHead registry)) : Slice registry heads where
   tests := deductionM op i u C n j h hi e
   onLayer := M.carrier.onLayer_of_normalAppM M.loc.arity_op M.loc.arity_inv M.loc.arity_one
     M.loc.inv_ne_op M.C_ne_op M.C_ne_inv M.arity_C
-  single g hg := absurd hg List.not_mem_nil
+  notFollows p hp := absurd hp List.not_mem_nil
   commutative g _ _ t keys := by
     simp only [deductionM, admitsM]
     split_ifs <;> simp

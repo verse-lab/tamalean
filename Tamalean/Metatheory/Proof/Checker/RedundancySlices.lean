@@ -394,10 +394,10 @@ theorem DeductionOrder.GrowsBy.mono {D : TheoryDeduction Sig}
 
 /-- What `LocalOrderClosure.spec` states of the block `block`. -/
 abbrev LocalOrderClosure.Spec (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    (D₀ : TheoryDeduction Sig) (heads : List (TransparentHead registry)) (singles : Bool)
+    (D₀ : TheoryDeduction Sig) (heads : List (TransparentHead registry)) (unfollowed : Bool)
     (block : Bool → GDetailedTrace Sig → GStep Sig → GDetailedTrace Sig) : Prop :=
   ∀ {D : TheoryDeduction Sig}, D.AgreesOn D₀ → D.LandsOff registry.theory D₀ →
-    (NotFollowsOk D) →
+    NotFollowsOk D →
     (∀ g, D.inT g = true → registry.theory.argwise g = false) →
     ∀ {fresh : Bool} {acc : GDetailedTrace Sig} {t : GState Sig} {st : GStep Sig}
     {g : Sig.FunSym} {i : Nat}, (fresh = true → DeductionOrder.FreshFacts registry D) →
@@ -417,19 +417,19 @@ abbrev LocalOrderClosure.Spec (registry : GRuleRegistry Sig) [RegistryCarrier re
 
 /-- **A theory's closure for deconstruction before construction, stated locally**, for a theory
 that forbids nothing: for every theory's tests that agree with `D₀` at `D₀`'s symbols and land off
-`D₀`'s layer elsewhere, whose symbols of `single` have an argument and whose symbols are not
-argument-wise, an admitted deconstruction at one of `D₀`'s symbols whose `KD` premise the run has
-only as `KU`, or, where the blocks may deconstruct at a symbol of `single` (`singles`), from an
-earlier deconstruction at that symbol, is replaced by a block that makes what it concludes known
-as `KU` (`DeductionOrder.OrderClosure`'s specification).  A theory with a symbol of `single` has
-`singles`. -/
+`D₀`'s layer elsewhere, whose pairs that do not follow are of symbols with an argument and whose
+symbols are not argument-wise, an admitted deconstruction at one of `D₀`'s symbols whose `KD`
+premise the run has only as `KU`, or, where the blocks may have steps some step may not follow
+(`unfollowed`), from an earlier step that it may not follow, is replaced by a block that makes
+what it concludes known as `KU` (`DeductionOrder.OrderClosure`'s specification).  A theory in
+which some symbol does not follow another has `unfollowed`. -/
 structure LocalOrderClosure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D₀ : TheoryDeduction Sig) (heads : List (TransparentHead registry)) where
-  singles : Bool
-  single_singles : ∀ g ∈ D₀.single, singles = true
+  unfollowed : Bool
+  unfollowed_of : ∀ p ∈ D₀.notFollows, unfollowed = true
   /-- A block exists, with `Spec`. -/
   exists_block : ∃ block : Bool → GDetailedTrace Sig → GStep Sig → GDetailedTrace Sig,
-    LocalOrderClosure.Spec registry D₀ heads singles block
+    LocalOrderClosure.Spec registry D₀ heads unfollowed block
 
 /-- The block, chosen (`exists_block`). -/
 noncomputable def LocalOrderClosure.block {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -442,7 +442,7 @@ noncomputable def LocalOrderClosure.block {registry : GRuleRegistry Sig} [Regist
 theorem LocalOrderClosure.spec {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D₀ : TheoryDeduction Sig} {heads : List (TransparentHead registry)}
     (c : LocalOrderClosure registry D₀ heads) :
-    LocalOrderClosure.Spec registry D₀ heads c.singles c.block :=
+    LocalOrderClosure.Spec registry D₀ heads c.unfollowed c.block :=
   Classical.choose_spec c.exists_block
 
 /-- A local order closure is the theory's order closure, where the other constructors keep their

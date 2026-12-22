@@ -881,7 +881,7 @@ end AnswersKU
 /-- What `OrderClosure.spec` states of the block `block`. -/
 abbrev OrderClosure.Spec (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : TheoryDeduction Sig)
-    (heads : List (TransparentHead registry)) (singles : Bool) (forbidden : GStep Sig → Bool)
+    (heads : List (TransparentHead registry)) (unfollowed : Bool) (forbidden : GStep Sig → Bool)
     (block : Bool → GDetailedTrace Sig → GStep Sig → GDetailedTrace Sig) : Prop :=
   ∀ {fresh : Bool} {acc : GDetailedTrace Sig} {t : GState Sig} {st : GStep Sig}
     {g : Sig.FunSym} {i : Nat}, (fresh = true → FreshFacts registry D) →
@@ -892,11 +892,12 @@ abbrev OrderClosure.Spec (registry : GRuleRegistry Sig) [RegistryCarrier registr
       GFact.KU (registry.theory.normTerm (st.valuation ⟨k⟩)) ∈ t.persistent) →
     (GFact.KU (registry.theory.normTerm (st.valuation ⟨i⟩)) ∈ t.persistent ∧
         GFact.KD (registry.theory.normTerm (st.valuation ⟨i⟩)) ∉ t.persistent) ∨
-      (singles = true ∧ g ∈ D.single ∧ Known t (registry.theory.normTerm (st.valuation ⟨i⟩))) ∨
+      (unfollowed = true ∧ (∃ p ∈ D.notFollows, p.2 = g) ∧
+        Known t (registry.theory.normTerm (st.valuation ⟨i⟩))) ∨
       (fresh = true ∧ forbidden st = true ∧
         GFact.KD (registry.theory.normTerm (st.valuation ⟨i⟩)) ∈ t.persistent) →
     ¬ Known t (registry.theory.normTerm (.func g (constructionArgs st.valuation g))) →
-    ∃ t', GrowsBy registry D heads singles fresh acc t (block fresh acc st) t' ∧
+    ∃ t', GrowsBy registry D heads unfollowed fresh acc t (block fresh acc st) t' ∧
       GFact.KU (registry.theory.normTerm (.func g (constructionArgs st.valuation g))) ∈
         t'.persistent
 
@@ -923,8 +924,8 @@ patterns that read the condition off a refutation context (`patterns`).  None by
 structure OrderClosure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : TheoryDeduction Sig)
     (heads : List (TransparentHead registry)) where
-  /-- The blocks may deconstruct at a symbol of `single`. -/
-  singles : Bool
+  /-- The blocks may have steps that some step may not follow. -/
+  unfollowed : Bool
   /-- The deconstructions the theory forbids. -/
   forbidden : GStep Sig → Bool := constFalse
   /-- A forbidden step is one that some step may not follow, and the blocks have none. -/
@@ -935,7 +936,7 @@ structure OrderClosure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     freshNamesCriterion dt ∧ ∀ st ∈ dt, forbidden st = false) := []
   /-- A block exists, with `Spec`. -/
   exists_block : ∃ block : Bool → GDetailedTrace Sig → GStep Sig → GDetailedTrace Sig,
-    OrderClosure.Spec registry D heads singles forbidden block
+    OrderClosure.Spec registry D heads unfollowed forbidden block
 
 /-- The block, from the flag, the run so far and the step, chosen (`exists_block`). -/
 noncomputable def OrderClosure.block {registry : GRuleRegistry Sig} [RegistryCarrier registry]
@@ -1617,7 +1618,7 @@ the frontend adds where the kernel confirms them. -/
 `fresh`, no step concludes `KD` of a term without a fresh name. -/
 @[expose] noncomputable def simulateAt (fresh : Bool) (dt : GDetailedTrace Sig) :
     GDetailedTrace Sig :=
-  simulateWith registry fresh R.deduction.deduction.inT R.deduction.deduction.single
+  simulateWith registry fresh R.deduction.deduction.inT R.deduction.deduction.notFollows
     R.closure.forbidden R.closure.block dt
 
 /-- The first pass without fresh names. -/
