@@ -31,10 +31,10 @@ kernel:
     one of the received sum;
   - a construction that cancels, one to `zero`, and the deconstruction at the second argument
     (`Names.extra`);
-* **the five forbidden patterns**, each on the contexts it closes and on those it must not:
-  `kdUnadmittedRule`, `kdUnadmittedPremise`, `kdTwice`, `kuCancels` and `kdUnadmittedKey`, the
+* **the six forbidden patterns**, each on the contexts it closes and on those it must not:
+  `kdUnadmittedRule`, `kdUnadmittedPremise`, `kdTwice`, `kuCancels`, `kdUnadmittedKey`, the
   last also without each of its conditions and on pairs apart by their arguments, which the
-  search splits; the plan checker at a leaf hinted to one; and that no non-redundant trace
+  search splits, and `kuSharedSummand`, with the fresh names the search splits for it; the plan checker at a leaf hinted to one; and that no non-redundant trace
   realizes a context one closes;
 * **the normal-form condition of a construction at `⊕`** (`Reduction.constructionNormal`), which
   the checker now accepts over a carrier with a recorded group, xor's;
@@ -263,11 +263,11 @@ def xorP (a b : S.GTermPattern) : S.GTermPattern := .func .xor [a, b]
 private def hP (a : S.GTermPattern) : S.GTermPattern := .func .h [a]
 private def zeroP : S.GTermPattern := .func .zero []
 
-/-- The model's patterns: normal construction's, normal deduction's five, pairing's, the
+/-- The model's patterns: normal construction's, normal deduction's six, pairing's, the
 second argument's and fresh names'. -/
 example : criteria.patterns.map (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "kdUnadmittedKey", "illegalCoerce", "kdSecondArgument", "kdFresh"] := rfl
+      "kdUnadmittedKey", "kuSharedSummand", "illegalCoerce", "kdSecondArgument", "kdFresh"] := rfl
 
 /-- The patterns that close a context, by name. -/
 private def closing (ctx : Ctx S) : List String :=
@@ -341,14 +341,15 @@ example : closing (after [Constraint.ltIdx ⟨1⟩ ⟨2⟩]) = [] := by decide +
 /-! ### `kuCancels` -/
 
 /-- **A construction whose arguments cancel**: `ku_xor` with `zero`, of a term with itself, and
-of a name with a sum that has it once among summands apart from it (a hash, by its head). -/
+of a name with a sum that has it once among summands apart from it (a hash, by its head).  All but
+the second `kuSharedSummand` closes too. -/
 example : ∀ ctx ∈ [
     kuAt .xor [zeroP, mv 1] ⟨1⟩,
     kuAt .xor [mv 1, zeroP] ⟨1⟩,
-    kuAt .xor [mv 1, mv 1] ⟨1⟩,
     .termCondition (.isFresh (mv 0)) :: kuAt .xor [mv 0, xorP (hP (mv 1)) (mv 0)] ⟨1⟩,
     .termCondition (.isFresh (mv 0)) :: kuAt .xor [xorP (mv 0) (hP (mv 1)), mv 0] ⟨1⟩],
-    closing ctx = ["kuCancels"] := by decide +kernel
+    closing ctx = ["kuCancels", "kuSharedSummand"] := by decide +kernel
+example : closing (kuAt .xor [mv 1, mv 1] ⟨1⟩) = ["kuCancels"] := by decide +kernel
 
 /-- **Not a construction that may be normal**: on metavariables without a sort; a name with a
 sum whose other summand may be a sum that has the name (`?1 = ~?0 ⊕ ~x`); a name with a sum of
@@ -468,6 +469,33 @@ example : ∀ ctx ∈ [gapKey [],
 nothing once one pair of them is known distinct. -/
 #guard (Tamalean.Engine.Refutation.Search.splitEqMoves registry (gapKey [])).length == 2
 #guard (Tamalean.Engine.Refutation.Search.splitEqMoves registry (gapKey [ne 5 2])).length == 0
+
+/-! ### `kuSharedSummand` -/
+
+/-- **A construction whose arguments share a summand**, with equal summands cancelled, apart from
+every other summand of each: `~8 ⊕ ~9` with `~1 ⊕ ~8 ⊕ ~9`, where `~8` is apart from `~1` and
+`~9`, as where the attacker would build `~1` from a new session's output and its sum with `~1`;
+and an argument with no summand left, `~1 ⊕ ~1`, which `kuCancels` closes too. -/
+example : closing (fr [1, 8, 9] ++ [ne 8 9, ne 8 1] ++ kuAt .xor [xorP (mv 8) (mv 9),
+      xorP (xorP (mv 1) (mv 8)) (mv 9)] ⟨1⟩) = ["kuSharedSummand"] := by decide +kernel
+example : closing (fr [1] ++ kuAt .xor [xorP (mv 1) (mv 1), mv 2] ⟨1⟩) =
+    ["kuCancels", "kuSharedSummand"] := by decide +kernel
+
+/-- **Not where the shared name may cancel**: `~8` with `~1 ⊕ ~2 ⊕ ~8`, where `~8 = ~1` makes
+them `~1` and `~2`, a normal sum; or a summand that may be anything. -/
+example : ∀ ctx ∈ [
+    fr [1, 2, 8] ++ [ne 1 2] ++ kuAt .xor [mv 8, xorP (xorP (mv 1) (mv 2)) (mv 8)] ⟨1⟩,
+    fr [8, 9] ++ [ne 8 9] ++ kuAt .xor [xorP (mv 8) (mv 9),
+      xorP (xorP (mv 1) (mv 8)) (mv 9)] ⟨1⟩],
+    closing ctx = [] := by decide +kernel
+
+/- **The search splits the shared fresh names** against the other fresh summands, here `~8` and
+`~9` against each other and against `~1`, and nothing once all are known distinct. -/
+#guard (Tamalean.Engine.Refutation.Search.splitEqMoves registry (fr [1, 8, 9] ++
+  kuAt .xor [xorP (mv 8) (mv 9), xorP (xorP (mv 1) (mv 8)) (mv 9)] ⟨1⟩)).length == 3
+#guard (Tamalean.Engine.Refutation.Search.splitEqMoves registry (fr [1, 8, 9] ++
+  [ne 8 9, ne 8 1, ne 9 1] ++
+  kuAt .xor [xorP (mv 8) (mv 9), xorP (xorP (mv 1) (mv 8)) (mv 9)] ⟨1⟩)).length == 0
 
 /-! ### In a plan, and on a trace -/
 

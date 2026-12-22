@@ -115,7 +115,7 @@ example : ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] ∧
 criterion's, and fresh names' last. -/
 example : criteria.patterns.map (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "kdUnadmittedKey", "illegalCoerce", "kdSecondArgument", "kdFresh"] := by decide +kernel
+      "kdUnadmittedKey", "kuSharedSummand", "illegalCoerce", "kdSecondArgument", "kdFresh"] := by decide +kernel
 
 def nf (t : Term) : Term := registry.theory.normTerm t
 def c : Term := .const "c"
@@ -255,7 +255,7 @@ def recvConst : Ctx S :=
 /-- **A step that concludes `KD` of a public name** is forbidden: `kdFresh`, the last pattern,
 reads the conclusion `KD('c')`, and no other closer closes the context. -/
 example : D.patterns.map (· (.of recvConst) recvConst) =
-    [false, false, false, false, false, false, false, false, true] := by decide +kernel
+    [false, false, false, false, false, false, false, false, false, true] := by decide +kernel
 example :
     checkCloserR registry
       { D with patterns := [] }
@@ -265,7 +265,7 @@ example :
 /-- No valid non-redundant trace realizes it. -/
 theorem recvConst_unrealized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt recvConst := fun h =>
-  NamedCloser.check_sound hv hn (c := .pattern 8) (by decide +kernel) h
+  NamedCloser.check_sound hv hn (c := .pattern 9) (by decide +kernel) h
 
 end Fresh
 

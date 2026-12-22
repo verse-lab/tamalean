@@ -230,6 +230,36 @@ its negated equations, after the definitions too. -/
           (res (n.σ ⟨1⟩))
     | _ => false
 
+/-- **No instance of the two arguments of `⊕` is normal**: with equal summands cancelled
+(`keySummands`), one has no summand left, or the two share a summand `u`, a known atom from which
+every other summand of each is apart (`summandsApart`).  So the normal forms of the two share
+`u`'s, or one is `zero`. -/
+def sharedSummand (sorted : Sig.GTermPattern → Bool)
+    (neqs : List (Sig.GTermPattern × Sig.GTermPattern)) (a b : Sig.GTermPattern) : Bool :=
+  let ps := keySummands xr zr a
+  let ks := keySummands xr zr b
+  ps.isEmpty || ks.isEmpty || ps.any fun u => ks.contains u &&
+    (atomShape inT T sorted u).known &&
+    ps.all (fun x => decide (x = u) || summandsApart inT T sorted neqs x u) &&
+    ks.all (fun y => decide (y = u) || summandsApart inT T sorted neqs y u)
+
+open Tamalean.Engine.Refutation.Checker Tamalean.Engine.ForbiddenPattern in
+/-- **The check of `kuSharedSummand`**: a node of `ku_xor` whose arguments, read after the
+context's definitions, `sharedSummand` accepts, with the terms the context sorts and its negated
+equations, after the definitions too. -/
+@[noinline] def sharedSummandCheck (_ : LeafView Sig) (ctx : Ctx Sig) : Bool :=
+  let defs : Thunk (List (TermMetaId × Sig.GTermPattern)) :=
+    Thunk.mk fun _ => ctxDefs T ctx.expand
+  let res := fun p => resolveNorm T defs.get p
+  let sorted : Thunk (List Sig.GTermPattern) := Thunk.mk fun _ => (sortedTerms ctx).map res
+  let neqs : Thunk (List (Sig.GTermPattern × Sig.GTermPattern)) :=
+    Thunk.mk fun _ => (negEqs ctx).map fun uv => (res uv.1, res uv.2)
+  ctx.any fun c => match c with
+    | .node _ n => decide (n.rule.rule = AttackerRules.kuApplyRule Sig xr) &&
+        sharedSummand xr zr inT T (fun q => sorted.get.contains q) neqs.get (res (n.σ ⟨0⟩))
+          (res (n.σ ⟨1⟩))
+    | _ => false
+
 end Shapes
 
 end Tamalean.Engine.Theories.Xor

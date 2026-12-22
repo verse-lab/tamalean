@@ -538,10 +538,10 @@ def freshByXor : Ctx S :=
 and no other closer does: over every trace `(~x ⊕ ~k) ⊕ ~k` is such a construction. -/
 example : criteria.patterns.map (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "kdUnadmittedKey", "illegalCoerce", "kdSecondArgument", "kdFresh"] :=
+      "kdUnadmittedKey", "kuSharedSummand", "illegalCoerce", "kdSecondArgument", "kdFresh"] :=
   rfl
 example : D.patterns.map (· (.of freshByXor) freshByXor) =
-    [true, false, false, false, true, false, false, false, false] := by
+    [true, false, false, false, true, false, false, false, false, false] := by
   decide +kernel
 example :
     checkCloserR registry

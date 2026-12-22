@@ -3327,7 +3327,9 @@ instead.  So does a logged `KU` of a product or an inverse over fresh names with
 counted with opposite signs: the product split reads an atom only where those that may cancel
 it are known apart (`splitPatternAtoms`).  So do the fresh names among the summands of the sum
 and the key of a node of the deconstruction of xor, which `kdUnadmittedKey` reads, and the
-metavariables at one position of the arguments of two such summands of one argument-wise head. -/
+metavariables at one position of the arguments of two such summands of one argument-wise head; and
+a fresh name among the summands of both arguments of a node of `ku_xor`, against each other fresh
+summand of the two, which `kuSharedSummand` reads. -/
 def splitEqMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (ctx : Ctx Sig) : List (Reduction Sig) :=
   let raw := ctx
@@ -3395,6 +3397,19 @@ def splitEqMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
             pairsOf ((ps ++ ks).filterMap fun q => match q with
                 | .metaVar x => if fresh.contains x then some x else none
                 | _ => none).eraseDups ++ args
+          else if decide (nd.rule.rule = AttackerRules.kuApplyRule Sig G.op) then
+            -- a fresh name among the summands of both arguments of a `ku_xor` node, against each
+            -- other fresh summand of the two: whether they are distinct decides whether the
+            -- arguments share it (`Xor.sharedSummand`)
+            let ps := Theories.Xor.keySummands G.op G.unit (resolveN defs n (nd.σ ⟨0⟩))
+            let ks := Theories.Xor.keySummands G.op G.unit (resolveN defs n (nd.σ ⟨1⟩))
+            let freshOf := fun (q : Sig.GTermPattern) => match q with
+              | .metaVar x => if fresh.contains x then some x else none
+              | _ => none
+            let others := ((ps ++ ks).filterMap freshOf).eraseDups
+            ((ps.filter ks.contains).filterMap freshOf).flatMap fun u =>
+              (others.filter fun x => x != u && !decided u x).map fun x =>
+                if u.val < x.val then (u, x) else (x, u)
           else []
       | _ => []
   (pairs ++ sorted ++ products ++ xorKeys).eraseDups.map fun (a, b) => .splitEq a b

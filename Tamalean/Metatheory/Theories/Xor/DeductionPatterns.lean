@@ -441,6 +441,62 @@ theorem summandsApart_sound {a b : Sig.GTermPattern}
 
 end Apart
 
+omit hsorted in
+/-- **A summand of an instance of a pattern is the summand of an odd number of the instances of
+its summands, with equal ones cancelled** (`keySummands`). -/
+theorem mem_xflat_iff (q : Sig.GTermPattern) (u : Sig.GTerm) :
+    u ∈ xflat xr zr (registry.theory.normTerm (q.eval tv)) ↔
+      xcountL xr zr u ((keySummands xr zr q).map fun q =>
+        registry.theory.normTerm (q.eval tv)) % 2 = 1 := by
+  have h₁ := C.count_psummands (tv := tv) q u
+  have h₂ := xcountL_keySummands (xr := xr) (zr := zr)
+    (fun q => registry.theory.normTerm (q.eval tv)) u q
+  have h₃ := C.carrier.count_le_one (registry.theory.normTerm_idempotent (q.eval tv)) u
+  rw [← List.count_pos_iff]
+  omega
+
+/-- **No instance of two arguments `sharedSummand` accepts is a normal sum**, under negated
+equations that hold: one is `zero`, or the two share the shared summand's instance, which is a
+summand of each, the only one among the summands of each, with equal ones cancelled. -/
+theorem sharedSummand_sound {neqs : List (Sig.GTermPattern × Sig.GTermPattern)}
+    (hneqs : ∀ uv ∈ neqs,
+      registry.theory.normTerm (uv.1.eval tv) ≠ registry.theory.normTerm (uv.2.eval tv))
+    {a b : Sig.GTermPattern}
+    (h : sharedSummand xr zr inJ registry.theory sorted neqs a b = true) :
+    xorNormal xr zr (registry.theory.normTerm (a.eval tv))
+      (registry.theory.normTerm (b.eval tv)) = false := by
+  rw [Bool.eq_false_iff]
+  intro hn
+  obtain ⟨hza, hzb, hd⟩ := xorNormal_iff.mp hn
+  -- a pattern with no summand left has `zero` for its normal form
+  have hnil : ∀ q : Sig.GTermPattern, keySummands xr zr q = [] →
+      registry.theory.normTerm (q.eval tv) ≠ .func zr [] → False := by
+    intro q hq hz
+    obtain ⟨x, hx⟩ := List.exists_mem_of_ne_nil _
+      (C.carrier.xflat_ne_nil (registry.theory.normTerm_idempotent _) hz)
+    have := (C.mem_xflat_iff q x).mp hx
+    rw [hq] at this
+    simp [xcountL] at this
+  simp only [sharedSummand, Bool.or_eq_true, Bool.and_eq_true, List.isEmpty_iff,
+    List.any_eq_true, List.all_eq_true, List.contains_iff_mem, decide_eq_true_eq] at h
+  rcases h with (h | h) | ⟨u, hu, ⟨⟨hku, hknown⟩, hps⟩, hks⟩
+  · exact hnil a h hza
+  · exact hnil b h hzb
+  · have hxu := C.xflat_of_known hsorted hknown
+    -- the shared summand's instance is a summand of each
+    have hone : ∀ q : Sig.GTermPattern, u ∈ keySummands xr zr q →
+        (∀ y ∈ keySummands xr zr q,
+          y = u ∨ summandsApart inJ registry.theory sorted neqs y u = true) →
+        registry.theory.normTerm (u.eval tv) ∈
+          xflat xr zr (registry.theory.normTerm (q.eval tv)) := by
+      intro q hq hall
+      refine (C.mem_xflat_iff q _).mpr ?_
+      rw [xcountL_of_single _ _ (keySummands_nodup q) hq (fun y hy hyu => ?_), hxu,
+        List.count_singleton_self]
+      have hap := C.summandsApart_sound hsorted hneqs ((hall y hy).resolve_left hyu)
+      exact fun hin => hap _ hin (by rw [hxu]; exact List.mem_singleton_self _)
+    exact hd _ (hone a hu hps) (hone b hku hks)
+
 /-- **No instance of a received sum and a key that `unadmittedKey` accepts is admitted**, under
 negated equations that hold.  A summand of an instance is the summand of an odd number of the
 pattern's summands' instances; across the two patterns, summands are equal or share none. -/
@@ -451,16 +507,7 @@ theorem unadmittedKey_sound {neqs : List (Sig.GTermPattern × Sig.GTermPattern)}
     (h : unadmittedKey xr zr inJ registry.theory sorted neqs p k = true) :
     admitsKey xr zr (registry.theory.normTerm (p.eval tv))
       (registry.theory.normTerm (k.eval tv)) = false := by
-  have hmem : ∀ (q : Sig.GTermPattern) u, u ∈ xflat xr zr (registry.theory.normTerm (q.eval tv))
-      ↔ xcountL xr zr u ((keySummands xr zr q).map fun q =>
-        registry.theory.normTerm (q.eval tv)) % 2 = 1 := by
-    intro q u
-    have h₁ := C.count_psummands (tv := tv) q u
-    have h₂ := xcountL_keySummands (xr := xr) (zr := zr)
-      (fun q => registry.theory.normTerm (q.eval tv)) u q
-    have h₃ := C.carrier.count_le_one (registry.theory.normTerm_idempotent (q.eval tv)) u
-    rw [← List.count_pos_iff]
-    omega
+  have hmem := C.mem_xflat_iff (tv := tv)
   simp only [unadmittedKey, Bool.and_eq_true, Bool.or_eq_true, List.all_eq_true,
     decide_eq_true_eq, Bool.not_eq_true'] at h
   obtain ⟨hdec, hcase⟩ := h
@@ -554,6 +601,75 @@ def unadmittedKeyPattern : ForbiddenPattern registry
     | _ => simp at hb
 
 omit hsorted in
+open Tamalean.Engine.ForbiddenPattern Tamalean.Engine.Refutation.Checker
+  Tamalean.Metatheory.Refutation.Checker Tamalean.Metatheory.ForbiddenPattern in
+/-- **The forbidden pattern `kuSharedSummand`**: a context with a node of `ku_xor` whose
+arguments, read after the context's definitions, `sharedSummand` accepts, given the terms the
+context sorts and its negated equations.  A step that realizes the node applies `⊕` to instances
+of the two, which is a normal application on the traces whose steps are normal at xor's symbols.
+Tamarin's normal instances of `c_xor`, whose premises split the summands of what it concludes. -/
+def sharedSummandPattern : ForbiddenPattern registry
+    (StepLocal fun st => NormalApplication (localTests xr zr) st ∧
+      AdmittedDeconstruction (localTests xr zr) st) where
+  name := "kuSharedSummand"
+  check := sharedSummandCheck xr zr inJ registry.theory
+  sound {dt} hv hn ctx hchk hreal := by
+    obtain ⟨tv, iv, π, -, hreal⟩ := hreal
+    have hres := normTerm_eval_resolveNorm registry.theory (resolveN_sound registry.theory tv
+      (ctxDefs_sound registry (Ctx.expand_holds hreal))
+      ((ctxDefs registry.theory ctx.expand).length + 1))
+    have hsorted : ∀ p, (((sortedTerms ctx).map fun p =>
+          resolveNorm registry.theory (ctxDefs registry.theory ctx.expand) p).contains p) = true →
+        (registry.theory.normTerm (p.eval tv)).IsFresh ∨
+          (registry.theory.normTerm (p.eval tv)).IsConst := by
+      intro p hp
+      obtain ⟨q, hq, rfl⟩ := List.mem_map.mp (List.contains_iff_mem.mp hp)
+      rw [hres q]
+      exact sortedTerms_sound hreal q hq
+    have hneqs : ∀ uv ∈ (negEqs ctx).map fun uv =>
+          (resolveNorm registry.theory (ctxDefs registry.theory ctx.expand) uv.1,
+            resolveNorm registry.theory (ctxDefs registry.theory ctx.expand) uv.2),
+        registry.theory.normTerm (uv.1.eval tv) ≠ registry.theory.normTerm (uv.2.eval tv) := by
+      intro uv huv
+      obtain ⟨w, hw, rfl⟩ := List.mem_map.mp huv
+      rw [hres, hres]
+      exact negEqs_sound registry hreal w hw
+    obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
+    cases c with
+    | node j n =>
+        rw [Bool.and_eq_true, decide_eq_true_eq] at hb
+        obtain ⟨hr, hb⟩ := hb
+        obtain ⟨h, hrule, hparams⟩ := hreal _ hc
+        suffices ∀ st ∈ dt, st.lawfulRule = n.rule → (∀ x ∈ n.rule.rule.params,
+            registry.theory.normTerm (st.valuation x) =
+              registry.theory.normTerm ((n.σ x).eval tv)) → False from
+          this _ (List.getElem_mem h) hrule hparams
+        intro st hst hrule hparams
+        have hth : st.theory = registry.theory := by
+          obtain ⟨_, hs⟩ := hv.1
+          exact hs.step_theory st hst
+        have hnorm := (hn _ hst).1 xr C.ok.xor (hrule ▸ hr)
+        have hx : ∀ i < 2, (⟨i⟩ : TermMetaId) ∈ n.rule.rule.params := by
+          intro i hi
+          rw [hr]
+          simp only [AttackerRules.kuApplyRule, List.mem_map, List.mem_range]
+          exact ⟨i, C.ok.arity_xor ▸ hi, rfl⟩
+        have hargs : (constructionArgs st.valuation xr).map st.theory.normTerm =
+            [st.theory.normTerm (st.valuation ⟨0⟩), st.theory.normTerm (st.valuation ⟨1⟩)] := by
+          rw [constructionArgs, C.ok.arity_xor]; rfl
+        rw [hargs] at hnorm
+        simp only [localTests, deduction, normalApp, ↓reduceIte] at hnorm
+        rw [hth, hparams _ (hx 0 (by decide)), hparams _ (hx 1 (by decide))] at hnorm
+        have hfalse : xorNormal xr zr (registry.theory.normTerm ((resolveNorm registry.theory
+            (ctxDefs registry.theory ctx.expand) (n.σ ⟨0⟩)).eval tv))
+            (registry.theory.normTerm ((resolveNorm registry.theory
+              (ctxDefs registry.theory ctx.expand) (n.σ ⟨1⟩)).eval tv)) = false :=
+          C.sharedSummand_sound hsorted hneqs hb
+        rw [hres, hres, hnorm] at hfalse
+        cases hfalse
+    | _ => simp at hb
+
+omit hsorted in
 /-- **The tests of normal deduction under xor on the patterns of a context.** -/
 def patterns : NormalDeduction.PatternTests registry (localTests xr zr) where
   never := neverAdmits xr
@@ -567,7 +683,7 @@ def patterns : NormalDeduction.PatternTests registry (localTests xr zr) where
   unadmitted_sound hs h keys := C.unadmitted_sound hs h keys
   cancels_sound hs h := C.cancels_sound hs h
   cancelsTo_sound hs h := C.cancelsTo_sound hs h
-  more := [C.unadmittedKeyPattern]
+  more := [C.unadmittedKeyPattern, C.sharedSummandPattern]
 
 end PatternLocal
 
