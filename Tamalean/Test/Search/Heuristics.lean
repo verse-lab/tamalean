@@ -16,8 +16,8 @@ h` overrides it for one call.  What is checked here:
   (`Search.SearchReachable.step`), so the statements hold whatever the heuristic;
 * the search's own order leaves the moves as they are, and the keys compare lexicographically,
   the larger first;
-* `certify` proves one lemma under each built-in order, by plans of different sizes, and with a
-  model's own heuristic, which an instance gives.
+* `certify` proves one lemma under each built-in order, Tamarin's `S` among them, by plans of
+  different sizes, and with a model's own heuristic, which an instance gives.
 -/
 
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Refutation Tamalean.Engine.Refutation
@@ -170,6 +170,17 @@ rule Pong: [ In(y), Ping(x) ] --> [ Pong(x) ]
 end
 
 #guard TamarinRanking.loopBreakers Loops.registry == [("Step", 0), ("Walk", 1), ("Ping", 0)]
+
+/-! Tamarin's `S` (`Heuristic.tamarinS`) delays no loop breaker: the same ranking, with no premise
+read as one. -/
+
+#guard (Heuristic.tamarinS Loops.registry).name ==
+  "Tamarin's smart ranking, loop breakers not delayed"
+
+open Wrap in
+example : ModuloTheory.Holds registry
+    (tamarinFormula All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
+  certify ranked_by (.tamarinS registry)
 
 -- a model without a loop has none
 #guard TamarinRanking.loopBreakers Wrap.registry == []
