@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Spec.Model.Builtin
+public import Tamalean.Engine.Theory.Builtins
 public import Tamalean.Metatheory.Theory.LayerAtomsSound
 public import Tamalean.Metatheory.Theory.LocalSwap
 public import Tamalean.Metatheory.Textbook.DestructorConstructions.Requirements
@@ -9,16 +9,19 @@ public import Tamalean.Metatheory.Textbook.DestructorConstructions.SwapAtEach
 /-!
 # An equational theory with a certified normalizer
 
-`NormalizedEquationalTheory` bundles a theory's data (`EquationalTheory`, the specification's) with
-what the engine needs to search over every trace of a model with it: a rewrite theory with a
-certified normalizer for the theory's equations, and the laws the frontend's emitters take.  A
+`NormalizedEquationalTheory` bundles a theory's data (`EquationalTheory`, whose `theory` is the
+specification's value) with what the engine needs to search over every trace of a model with it: a
+rewrite theory with a certified normalizer for the theory's equations, and the laws the frontend's
+emitters take.  A
 model's own checks are not here: the frontend has the kernel decide them for each model.
 
 `tamarin_theory_file "m.spthy" with_theories [T]` (and `tamarin_theory NAME with_theories [T] …
 end`) adds such a theory `T`, one the model supplies itself, to the model it reads, and emits for it
 what it emits for a builtin.  The file declares the theory's symbols in `functions:`, under the
 names of the fields of `T`'s `Symbols` that are function symbols.  The model's statements read the
-theory's data only, so `T` names its data as an instance of its own (`toEquationalTheory := …`).
+theory's value in the specification only: `theory` next to `T`'s `Symbols`, a
+`Tamalean.Spec.Theory` at those symbols in order, which `T`'s data is at them by `rfl`
+(`EquationalTheory.theory`).
 -/
 
 @[expose] public section
@@ -60,11 +63,13 @@ variable {Symbols : GTermSignature → Type} [NormalizedEquationalTheory Symbols
   {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The rewrite theory's equations, in its order, have the members of the equations of a model
-whose builtin is the theory (`SplitAttacker.isNormalizingFor_equations` reads it). -/
-theorem mem_builtin_equations {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig) (e) :
-    e ∈ (rtheory S).equations ↔
-      e ∈ [(⟨S⟩ : Model.Builtin TSig)].flatMap fun b => b.theory.equations b.S := by
-  simp [rtheory_equations]
+whose base theory is the theory's value `T` (`SplitAttacker.isNormalizingFor_equations` reads
+it). -/
+theorem mem_builtin_equations {S : Symbols Sig.toGTermSignature} {T : Theory Sig}
+    (h : EquationalTheory.theory S = T) (e) :
+    e ∈ (rtheory S).equations ↔ e ∈ [T].flatMap (·.equations) := by
+  subst h
+  simp [rtheory_equations, EquationalTheory.theory]
 
 /-- **The carrier of a model over the theory with ground equations** (the layer of its destructor
 equations `D` and its ground equations `G` on the theory) reads its destructor equations

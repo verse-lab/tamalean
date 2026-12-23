@@ -30,7 +30,7 @@ namespace Tamalean.Test.Theories.ExpRingZMod
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
   Tamalean.Engine.Normalization Tamalean.Metatheory.Theories.ExpRing
   Tamalean.Engine.Theories.ExpRing
-open Tamalean.Spec.Theories.DHModule.ExpRing
+open Tamalean.Engine.Theories.ExpRing
 open Tamalean.Test.Theories.ExpRing (T syms x y add mul zero square not_eqs_of_norm)
 open Tamalean.Engine.Theories.DHGroup (gflat)
 open Tamalean.Engine.Theories.Xor (xflat)

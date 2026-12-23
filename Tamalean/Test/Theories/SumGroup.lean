@@ -43,7 +43,7 @@ structure Symbols (TSig : GTermSignature) where
   arities : [gm, gi, gu].map TSig.funArity = [2, 1, 0]
 
 /-- AC for the product, the unit law and the inverse law. -/
-instance theory : EquationalTheory Symbols where
+instance equationalTheory : EquationalTheory Symbols where
   symbols S := [S.gm, S.gi, S.gu]
   equations S := Theories.AC.equations S.gm ++
     [(.func S.gm [x, .func S.gu []], x), (.func S.gm [x, .func S.gi [x]], .func S.gu [])]
@@ -102,7 +102,7 @@ def grp : GrpT.Symbols TSig where
 
 end Symbols
 
-instance theory : EquationalTheory Symbols where
+instance equationalTheory : EquationalTheory Symbols where
   symbols S := [S.msum, S.tag, S.gm, S.gi, S.gu]
   equations S := EquationalTheory.equations S.sum ++ EquationalTheory.equations S.grp
 

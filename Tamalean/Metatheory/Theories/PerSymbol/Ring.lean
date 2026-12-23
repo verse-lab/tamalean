@@ -45,7 +45,7 @@ variable {TSig : GTermSignature} {P : PerSymbol TSig} {E : Equations TSig}
 /-- The ring's five symbols, for the exponent ring's proofs. -/
 abbrev ringSyms {a n z f o : TSig.FunSym} (hd : [a, n, z, f, o].Nodup)
     (har : [a, n, z, f, o].map TSig.funArity = [2, 1, 0, 2, 0]) :
-    Spec.Theories.DHModule.ExpRing.Symbols TSig :=
+    Engine.Theories.ExpRing.Symbols TSig :=
   ⟨a, n, z, f, o, hd, har⟩
 
 section Ring

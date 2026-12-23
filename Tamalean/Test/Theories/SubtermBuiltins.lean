@@ -6,10 +6,8 @@ public import Tamalean.Spec.Model
 # Hashing, the encryptions, the signings and pairing as builtins
 
 A model with `builtins: asymmetric-encryption, signing` and pairing, built by hand: one `pk`,
-shared by both builtins, as in Tamarin.  Its two conditions on builtins hold by `decide`, and
-its equations are the four Tamarin gives.  A model with both signings and asymmetric encryption
-is accepted too.  A model where signing's `pk` is played by hashing's `h` fails
-`shared_unowned`.
+shared by both builtins, as in Tamarin; its equations are the four Tamarin gives.  A model with
+both signings and asymmetric encryption is accepted too.
 -/
 
 @[expose] public section
@@ -55,22 +53,10 @@ def sig : GProtocolSignature where
   deqFact := fun a _ => nomatch a
   deqAction := fun a _ => nomatch a
 
-def asymSymbols : Theories.AsymmetricEncryption.Symbols sig.toGTermSignature :=
-  ⟨.aenc, .adec, .pk, rfl⟩
-def signingSymbols : Theories.Signing.Symbols sig.toGTermSignature :=
-  ⟨.sign, .verify, .pk, .true, rfl⟩
-def revealingSymbols : Theories.RevealingSigning.Symbols sig.toGTermSignature :=
-  ⟨.revealSign, .revealVerify, .getMessage, .pk, .true, rfl⟩
-def hashingSymbols : Theories.Hashing.Symbols sig.toGTermSignature :=
-  ⟨.h, rfl⟩
-def pairingSymbols : Theories.Pairing.Symbols sig.toGTermSignature :=
-  ⟨.pair, .fst, .snd, rfl⟩
-
-/-- **`builtins: asymmetric-encryption, signing`, with pairing.**  `pk` plays a role in both
-builtins; the two conditions on builtins hold by `decide` (their defaults). -/
+/-- **`builtins: asymmetric-encryption, signing`, with pairing.**  `pk` is in both builtins. -/
 def model : DYModel sig where
-  builtins := [⟨asymSymbols⟩, ⟨signingSymbols⟩, ⟨pairingSymbols⟩]
-  userEquations := []
+  theories := [Theories.AsymmetricEncryption.theory .aenc .adec .pk,
+    Theories.Signing.theory .sign .verify .pk .true, Theories.Pairing.theory .pair .fst .snd]
   protocolRules := []
 
 /-- The model's equations are Tamarin's four: `adec(aenc(x, pk(y)), y) = x`,
@@ -82,27 +68,12 @@ example : model.equations =
       (.func Fun.snd [.func Fun.pair [x, y]], y) ] := rfl
 
 /-- **Both signings and asymmetric encryption, with hashing and pairing**: one `pk` and one
-`true`, shared by three builtins.  Accepted, as in Tamarin. -/
+`true`, in three builtins.  Accepted, as in Tamarin. -/
 def allModel : DYModel sig where
-  builtins := [⟨hashingSymbols⟩, ⟨asymSymbols⟩, ⟨signingSymbols⟩, ⟨revealingSymbols⟩,
-    ⟨pairingSymbols⟩]
-  userEquations := []
+  theories := [Theories.Hashing.theory .h, Theories.AsymmetricEncryption.theory .aenc .adec .pk,
+    Theories.Signing.theory .sign .verify .pk .true,
+    Theories.RevealingSigning.theory .revealSign .revealVerify .getMessage .pk .true,
+    Theories.Pairing.theory .pair .fst .snd]
   protocolRules := []
-
-/-- Signing's `pk` played by hashing's `h`. -/
-def signingWithH : Theories.Signing.Symbols sig.toGTermSignature :=
-  ⟨.sign, .verify, .h, .true, rfl⟩
-
-/-- The builtins of a model with hashing, and signing whose `pk` is `h`. -/
-def hBuiltins : List (Model.Builtin sig.toGTermSignature) :=
-  [⟨hashingSymbols⟩, ⟨signingWithH⟩]
-
-/-- The other condition holds for these builtins. -/
-example : (hBuiltins.flatMap fun b => b.theory.symbols b.S).Nodup := by decide
-
-/-- **`shared_unowned` rejects them**: `h` is hashing's own symbol, and signing shares it. -/
-example : ¬ ∀ f ∈ hBuiltins.flatMap (fun b => b.theory.sharedSymbols b.S),
-    f ∉ hBuiltins.flatMap (fun b => b.theory.symbols b.S) := by
-  decide
 
 end Tamalean.Test.Theories.SubtermBuiltins

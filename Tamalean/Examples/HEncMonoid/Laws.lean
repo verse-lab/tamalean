@@ -26,7 +26,7 @@ variable {TSig : GTermSignature} (S : Symbols TSig)
 /-- **The normalizer's laws**, from which `NormalizedEquationalTheory.ofPerSymbol` derives the
 rest. -/
 theorem laws : Laws (perSymbol S) (EquationalTheory.equations S) (perSymbol S).equations := by
-  per_symbol_laws [rules, perSymbol]
+  per_symbol_laws [HEnc.equations, perSymbol]
 
 /-- **Decryption extracts, and the other entries cancel at most to an argument**: the table
 passes `extractingB`, for any symbols.  `hdec(henc(x, pk(y)), y) ⇒ x` at the kept `henc`, and

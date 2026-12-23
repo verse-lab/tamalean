@@ -24,7 +24,7 @@ open Tamalean.Spec Tamalean.Engine Tamalean.Metatheory
 
 namespace Tamalean.Metatheory.Theories.DHGroup
 
-open Tamalean.Spec.Theories.DHGroup Tamalean.Engine.Theories.DHGroup
+open Tamalean.Engine.Theories.DHGroup Tamalean.Engine.Theories.DHGroup
 open Tamalean.Engine.Normalization Tamalean.Metatheory.Normalization
   Tamalean.Metatheory.Theories.PerSymbol
 open Tamalean.Engine.Theories.DHMonoid (expTop)

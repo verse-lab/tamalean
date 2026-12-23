@@ -19,7 +19,7 @@ namespace Tamalean.Test.Theories.DHRing
 
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
   Tamalean.Engine.Normalization Tamalean.Metatheory.Theories.DHRing Tamalean.Engine.Theories.DHRing
-open Tamalean.Spec.Theories.DHModule.DHRing
+open Tamalean.Engine.Theories.DHRing
 
 /-- The seven symbols, and a hash. -/
 inductive DHRFun where

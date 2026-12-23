@@ -19,7 +19,7 @@ namespace Tamalean.Test.Theories.ExpRing
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
   Tamalean.Engine.Normalization Tamalean.Metatheory.Theories.ExpRing
   Tamalean.Engine.Theories.ExpRing
-open Tamalean.Spec.Theories.DHModule.ExpRing
+open Tamalean.Engine.Theories.ExpRing
 
 /-- The five symbols of the exponent ring, and a hash. -/
 inductive RingFun where

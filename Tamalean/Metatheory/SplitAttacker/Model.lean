@@ -18,17 +18,18 @@ model's namespace: a model has no dot notation for them.
 Nothing here is part of what a lemma of a model states: the bridge
 (`Tamalean/Metatheory/SplitAttacker/Bridge.lean`) carries results about the registry to the model.
 
-**The equations.**  The model has one list of its own, as written (`userEquations`).
-`destructorRule?` reads `f(args) = x`, with `x` a variable, as a lawful rewrite rule, and decides
-its validity on the spot; `isGround` reads `f(args) = c`, with `c` a nullary symbol.  The destructor equations give the split
-attacker's destruction rules; the ground ones give none, as in Tamarin (`destructionRules`,
-`lib/theory/src/Theory/Tools/IntruderRules.hs`).  `wellKinded` says every equation is of one of
-the two kinds; a model decides it per model.
+**The theories.**  A theory whose equations all have the shape `f(args) = x`, with `x` a
+variable, or `f(args) = c`, with `c` a nullary symbol, is a *layer* (`isLayer`): its equations
+lie on top of the others.  `destructorRule?` reads `f(args) = x` as a lawful rewrite rule, and
+decides its validity on the spot; `isGround` reads `f(args) = c`.  The destructor equations give
+the split attacker's destruction rules; the ground ones give none, as in Tamarin
+(`destructionRules`, `lib/theory/src/Theory/Tools/IntruderRules.hs`).  `wellKinded` says every
+layer equation is of one of the two kinds; a model decides it per model.
 
-**The builtins.**  A builtin's symbols (`b.theory.symbols b.S`) get the theory deconstructions
-(`Builtin.theorySymbols b`), except its union symbols (`b.theory.unionSymbols b.S`, the multiset
-builtin's).  The split attacker takes a union apart with its own rule
-(`AttackerRules.kdUnionRule`), not with the builtin's attacker rule.
+Every other theory is a *base* theory.  Its symbols get the theory deconstructions
+(`deconstructed`), except its union symbols: those its attacker rules take apart, read off the
+rules' shape `[K(f(x, y))] --> [K(_)]` (`takeApartSymbol?`).  The split attacker takes a union
+apart with its own rule (`AttackerRules.kdUnionRule`), not with the theory's attacker rule.
 
 The search reads the generated registry, so this file belongs with the engine's compiled code
 (`Tamalean/Engine/SplitAttacker/`).  It sits here for now: the proof that the registry's rules
@@ -86,54 +87,73 @@ theorem eqOf_destructorRule?
     · cases h
   · cases h
 
-/-! ## Per builtin -/
+/-! ## Per theory -/
 
-namespace Builtin
+/-- The shape of a destructor equation, `f(args) = x` with `x` a variable. -/
+def isDestructorShape : GTermPattern Sig.toGTermSignature × GTermPattern Sig.toGTermSignature →
+    Bool
+  | (.func _ _, .metaVar _) => true
+  | _ => false
 
-variable {TSig : GTermSignature}
+/-- **A layer**: a theory whose equations all have the shape of a destructor equation or of a
+ground one. -/
+def isLayer (T : Theory Sig) : Bool :=
+  T.equations.all fun e => isDestructorShape e || isGround e
 
-/-- The symbols of a builtin that get the theory deconstructions (`d_exp`, `d_xor`), in the
-frontend's order (plans name rules by position): its theory's symbols but its union symbols. -/
-def theorySymbols (b : Model.Builtin TSig) : List TSig.FunSym :=
-  (b.theory.symbols b.S).removeAll (b.theory.unionSymbols b.S)
+/-- The symbol a rule takes apart, when the rule has the shape `[K(f(x, y))] --> [K(_)]`. -/
+def takeApartSymbol? (lr : GLawfulProtocolRule Sig) : Option Sig.FunSym :=
+  match lr.rule.premises, lr.rule.actions, lr.rule.conclusions with
+  | [.K (.func f [_, _])], [], [.K _] => some f
+  | _, _, _ => none
 
-/-- The union symbols of a builtin: its theory's (the multiset builtin's symbol). -/
-def unionSymbols (b : Model.Builtin TSig) : List TSig.FunSym :=
-  b.theory.unionSymbols b.S
+/-- The union symbols of a theory: those its attacker rules take apart. -/
+def unionSymbolsOf (T : Theory Sig) : List Sig.FunSym :=
+  T.attackerRules.filterMap takeApartSymbol?
 
-end Builtin
+/-- The symbols of a theory that get the theory deconstructions (`d_exp`, `d_xor`), in its order
+(plans name rules by position): none for a layer, else its symbols but its union symbols. -/
+def deconstructed (T : Theory Sig) : List Sig.FunSym :=
+  if isLayer T then [] else T.symbols.removeAll (unionSymbolsOf T)
 
 /-- The union symbol `u` as the symbols of the multiset theory, when it has the arity of a
 union. -/
 def multisetSymbols? {TSig : GTermSignature} (u : TSig.FunSym) :
-    Option (Theories.Multiset.Symbols TSig) :=
+    Option (Engine.Theories.Multiset.Symbols TSig) :=
   if h : [u].map TSig.funArity = [2] then some ⟨u, h⟩ else none
 
 /-! ## Per model -/
 
 variable (M : DYModel Sig)
 
-/-- The symbols that get the theory deconstructions: the builtins'. -/
-def theorySymbols : List Sig.FunSym := M.builtins.flatMap Builtin.theorySymbols
+/-- The symbols that get the theory deconstructions: the base theories'. -/
+def theorySymbols : List Sig.FunSym := M.theories.flatMap deconstructed
 
-/-- **The unions the attacker takes apart**: the builtins' union symbols, as the symbols of
+/-- **The unions the attacker takes apart**: the theories' union symbols, as the symbols of
 the multiset theory (`ModuloTheory.unions`). -/
-def unions : List (Theories.Multiset.Symbols Sig.toGTermSignature) :=
-  (M.builtins.flatMap Builtin.unionSymbols).filterMap multisetSymbols?
+def unions : List (Engine.Theories.Multiset.Symbols Sig.toGTermSignature) :=
+  (M.theories.flatMap unionSymbolsOf).filterMap multisetSymbols?
 
 /-- The union symbols: the unions'. -/
 def unionSymbols : List Sig.FunSym := (unions M).map (·.mun)
 
+/-- The equations of the base theories, in the model's order. -/
+def baseEquations : Equations Sig.toGTermSignature :=
+  (M.theories.filter (!isLayer ·)).flatMap (·.equations)
+
+/-- The equations of the layers, in the model's order. -/
+def layerEquations : Equations Sig.toGTermSignature :=
+  (M.theories.filter isLayer).flatMap (·.equations)
+
 /-- **The destructor equations**, as lawful rewrite rules, in the model's order. -/
 def destructorRules : List (GLawfulRewriteRule Sig.toGTermSignature) :=
-  M.userEquations.filterMap destructorRule?
+  (layerEquations M).filterMap destructorRule?
 
 /-- **The ground equations**, in the model's order. -/
-def groundEquations : Equations Sig.toGTermSignature := M.userEquations.filter isGround
+def groundEquations : Equations Sig.toGTermSignature := (layerEquations M).filter isGround
 
-/-- **Every equation is of a kind the split attacker represents**: a destructor equation or a
-ground one.  A model decides it per model. -/
-def wellKinded : Bool := M.userEquations.all fun e => (destructorRule? e).isSome || isGround e
+/-- **Every layer equation is of a kind the split attacker represents**: a destructor equation
+or a ground one.  A model decides it per model. -/
+def wellKinded : Bool := (layerEquations M).all fun e => (destructorRule? e).isSome || isGround e
 
 /-- **The split attacker's rules**: the default attacker for the destructor equations, the theory
 symbols and the union symbols. -/
@@ -154,19 +174,19 @@ def registry : GRuleRegistry Sig where
   constructorOnly := protocolConstructorOnly M
   constructorOnly_sound := GRuleRegistry.rules_constructorOnly_of_default_protocol
 
-/-- The registry's equations are the model's, and its unions the builtins'. -/
+/-- The registry's equations are the model's, and its unions the theories'. -/
 instance : ModuloTheory (registry M) where
   equations := M.equations
   unions := unions M
 
-/-- **All builtins' attacker rules together are one `takeApart` rule per multiset union**: then
+/-- **All theories' attacker rules together are one `takeApart` rule per multiset union**: then
 the textbook attacker of the model (`TextbookAttacker.rules`) is the engine's textbook attacker
-for the unions (`TextbookAttacker.rulesWith`).  Without the multiset builtin both sides are
-empty; with it both are `[takeApart mun]`.  Only a builtin that brings another attacker rule
+for the unions (`TextbookAttacker.rulesWith`).  Without the multiset theory both sides are
+empty; with it both are `[takeApart mun]`.  Only a theory that brings another attacker rule
 breaks it.  It holds by `rfl` at a concrete model. -/
 def TakesUnionsApart : Prop :=
-  M.builtins.flatMap (fun b => b.theory.attackerRules b.S) =
-    (unions M).map (Theories.Multiset.takeApart Sig)
+  M.theories.flatMap (·.attackerRules) =
+    (unions M).map (Engine.Theories.Multiset.takeApart Sig)
 
 end SplitAttacker
 

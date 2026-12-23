@@ -1,12 +1,12 @@
 module
 
-public import Tamalean.Spec.Model.Builtin
+public import Tamalean.Spec.Model.Theory
 
 /-!
 # Revealing signing
 
-The builtin `revealing-signing`: its symbols (`Theories.RevealingSigning.Symbols`) and its theory
-(`Theories.RevealingSigning.theory`).  A signature reveals its message (`getMessage`).
+The builtin `revealing-signing`: its equations (`Theories.RevealingSigning.equations`) and its
+theory (`Theories.RevealingSigning.theory`).  A signature reveals its message (`getMessage`).
 The public key `pk` and the constant `true` are shared, as in `signing`.
 -/
 
@@ -16,34 +16,23 @@ namespace Tamalean.Spec.Theories.RevealingSigning
 
 open GTermPattern (x y)
 
-/-- The five symbols of revealing signing and their arities (`by decide` at a concrete
-signature). -/
-structure Symbols (TSig : GTermSignature) where
-  /-- signing `revealSign(message, private key)`, binary -/
-  revealSign : TSig.FunSym
-  /-- verification `revealVerify(signature, message, public key)`, ternary -/
-  revealVerify : TSig.FunSym
-  /-- the message of a signature, unary -/
-  getMessage : TSig.FunSym
-  /-- the public key of a private key, unary; shared -/
-  pk : TSig.FunSym
-  /-- the result of a successful verification, 0-ary; shared -/
-  true : TSig.FunSym
-  /-- the arity per symbol -/
-  arities : [revealSign, revealVerify, getMessage, pk, true].map TSig.funArity = [2, 3, 1, 1, 0]
+/-- The equations of signing `revealSign`, verification `revealVerify`, the message of a
+signature `getMessage`, the public key `pk` and `true`:
+`revealVerify(revealSign(x, y), x, pk(y)) = true` and `getMessage(revealSign(x, y)) = x`. -/
+def equations {TSig : GTermSignature} (revealSign revealVerify getMessage pk true : TSig.FunSym) :
+    Equations TSig :=
+  [ -- revealVerify(revealSign(x, y), x, pk(y)) = true
+    (.func revealVerify [.func revealSign [x, y], x, .func pk [y]], .func true []),
+    -- getMessage(revealSign(x, y)) = x
+    (.func getMessage [.func revealSign [x, y]], x) ]
 
-/-- **The builtin `revealing-signing`**: its own symbols `revealSign`, `revealVerify` and
-`getMessage`, the shared `pk` and `true`, the equations
-`revealVerify(revealSign(x, y), x, pk(y)) = true` and `getMessage(revealSign(x, y)) = x`, and no
-attacker rule. -/
-instance theory : EquationalTheory Symbols where
-  symbols S := [S.revealSign, S.revealVerify, S.getMessage]
-  sharedSymbols S := [S.pk, S.true]
-  equations S :=
-    [ -- revealVerify(revealSign(x, y), x, pk(y)) = true
-      (.func S.revealVerify [.func S.revealSign [x, y], x, .func S.pk [y]], .func S.true []),
-      -- getMessage(revealSign(x, y)) = x
-      (.func S.getMessage [.func S.revealSign [x, y]], x) ]
-  attackerRules _ := []
+/-- **The builtin `revealing-signing`**: signing `revealSign(message, private key)` (binary),
+verification `revealVerify(signature, message, public key)` (ternary), the message of a
+signature `getMessage` (unary), the public key `pk` of a private key (unary) and the result
+`true` of a successful verification (0-ary), their equations, and no attacker rule. -/
+def theory {Sig : GProtocolSignature} (revealSign revealVerify getMessage pk true : Sig.FunSym) :
+    Theory Sig where
+  symbols := [revealSign, revealVerify, getMessage, pk, true]
+  equations := equations revealSign revealVerify getMessage pk true
 
 end Tamalean.Spec.Theories.RevealingSigning

@@ -1,11 +1,11 @@
 module
 
-public import Tamalean.Spec.Model.Builtin
+public import Tamalean.Spec.Model.Theory
 
 /-!
 # Asymmetric encryption
 
-The builtin `asymmetric-encryption`: its symbols (`Theories.AsymmetricEncryption.Symbols`) and
+The builtin `asymmetric-encryption`: its equation (`Theories.AsymmetricEncryption.equations`) and
 its theory (`Theories.AsymmetricEncryption.theory`).  The public key `pk` is shared: the
 signing builtins have it too, and a model with several of them has one `pk`, as in Tamarin.
 -/
@@ -16,26 +16,17 @@ namespace Tamalean.Spec.Theories.AsymmetricEncryption
 
 open GTermPattern (x y)
 
-/-- The three symbols of asymmetric encryption and their arities (`by decide` at a concrete
-signature). -/
-structure Symbols (TSig : GTermSignature) where
-  /-- encryption `aenc(message, public key)`, binary -/
-  aenc : TSig.FunSym
-  /-- decryption `adec(ciphertext, private key)`, binary -/
-  adec : TSig.FunSym
-  /-- the public key of a private key, unary; shared with the signing builtins -/
-  pk : TSig.FunSym
-  /-- the arity per symbol -/
-  arities : [aenc, adec, pk].map TSig.funArity = [2, 2, 1]
+/-- The equation of encryption `aenc`, decryption `adec` and the public key `pk`:
+`adec(aenc(x, pk(y)), y) = x`. -/
+def equations {TSig : GTermSignature} (aenc adec pk : TSig.FunSym) : Equations TSig :=
+  [ -- adec(aenc(x, pk(y)), y) = x
+    (.func adec [.func aenc [x, .func pk [y]], y], x) ]
 
-/-- **The builtin `asymmetric-encryption`**: its own symbols `aenc` and `adec`, the shared `pk`,
-the equation `adec(aenc(x, pk(y)), y) = x`, and no attacker rule. -/
-instance theory : EquationalTheory Symbols where
-  symbols S := [S.aenc, S.adec]
-  sharedSymbols S := [S.pk]
-  equations S :=
-    [ -- adec(aenc(x, pk(y)), y) = x
-      (.func S.adec [.func S.aenc [x, .func S.pk [y]], y], x) ]
-  attackerRules _ := []
+/-- **The builtin `asymmetric-encryption`**: encryption `aenc(message, public key)` and
+decryption `adec(ciphertext, private key)` (both binary), the public key `pk` of a private key
+(unary), their equation, and no attacker rule. -/
+def theory {Sig : GProtocolSignature} (aenc adec pk : Sig.FunSym) : Theory Sig where
+  symbols := [aenc, adec, pk]
+  equations := equations aenc adec pk
 
 end Tamalean.Spec.Theories.AsymmetricEncryption

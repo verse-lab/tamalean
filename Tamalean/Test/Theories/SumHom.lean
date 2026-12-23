@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Metatheory.Theories.PerSymbol
+public import Tamalean.Test.Theories.Values
 
 /-!
 # A sum next to an additive homomorphism
@@ -45,7 +46,7 @@ def perSymbol (S : Symbols TSig) : PerSymbol TSig where
 
 /-- **The theory**: AC for `msum`, `hadd` and `padd`, `hzero` the unit of `hadd`, the linear
 equation, and the group laws of `padd`. -/
-instance theory : EquationalTheory Symbols where
+instance equationalTheory : EquationalTheory Symbols where
   symbols S := [S.msum, S.tag, S.henc, S.hadd, S.hzero, S.padd, S.pneg, S.pzero]
   equations S := Theories.AC.equations S.msum ++ Theories.AC.equations S.hadd ++
     Theories.AC.equations S.padd ++

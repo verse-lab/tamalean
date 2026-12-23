@@ -33,7 +33,7 @@ prove generically: those of exponentiation, and the search's tables.
   the search reads (`expVariants`, `expGroup`, `top_towerTop`).
 -/
 
-namespace Tamalean.Spec.Theories.DHGroup
+namespace Tamalean.Engine.Theories.DHGroup
 
 open Tamalean.Metatheory.Theories Tamalean.Engine.Theories Tamalean.Metatheory.Theories.DHGroup
   Tamalean.Engine.Theories.DHGroup
@@ -72,12 +72,12 @@ theorem one_ne_neutral : S.one ≠ S.neutral := S.distinct'.2.2.2.2.2.2.2.2.2
 
 end Symbols
 
-end Tamalean.Spec.Theories.DHGroup
+end Tamalean.Engine.Theories.DHGroup
 
 namespace Tamalean.Metatheory.Theories.DHGroup
 open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
-open Tamalean.Spec.Theories.DHGroup
+open Tamalean.Engine.Theories.DHGroup
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
   Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 open Tamalean.Engine.Theories.Xor (xflat encode)

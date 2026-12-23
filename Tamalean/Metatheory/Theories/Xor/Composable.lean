@@ -19,7 +19,7 @@ open Tamalean.Spec
 namespace Tamalean.Metatheory.Theories.Xor
 open Tamalean.Engine.Theories Tamalean.Engine.Theories.Xor
 
-open Tamalean.Spec.Theories.Xor
+open Tamalean.Engine.Theories.Xor
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
   Tamalean.Engine.Normalization Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
   Tamalean.Metatheory.Spine Tamalean.Engine.Spine

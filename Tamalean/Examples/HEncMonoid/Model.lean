@@ -10,10 +10,10 @@ meta import Tamalean.Examples.HEncMonoid.Laws
 # The model over homomorphic encryption
 
 `henc_tally.spthy` declares the seven symbols as free functions.  `with_theories [HEnc.normalized]`
-makes them the theory's: the reader puts the theory among the model's builtins, and the frontend
-emits for it what it emits for a builtin (the registry, its carrier, the sources and the bridges),
-and, since `hdec`'s rule extracts (`ExtractingTheory`), the built-in redundancy criteria.
-The file's lemmas are statements of that model (`HEncTally.Lemmas`).
+makes them the theory's: the reader puts the theory's value (`HEnc.theory`) among the model's
+theories, and the frontend emits for it what it emits for a builtin (the registry, its carrier,
+the sources and the bridges), and, since `hdec`'s rule extracts (`ExtractingTheory`), the built-in
+redundancy criteria.  The file's lemmas are statements of that model (`HEncTally.Lemmas`).
 -/
 
 @[expose] public section

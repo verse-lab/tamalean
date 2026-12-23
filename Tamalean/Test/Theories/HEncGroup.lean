@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Metatheory.Theories.PerSymbol
+public import Tamalean.Test.Theories.Values
 
 /-!
 # Additively homomorphic encryption over groups, as a table
@@ -80,7 +81,7 @@ def eqsWithoutAC (S : Symbols TSig) : Equations TSig :=
     (.func S.hdec [.func S.henc [x, .func S.hpk [y]], y], x) ]
 
 /-- **The theory**: its nine symbols, AC for `padd` and `hadd`, and the six equations above. -/
-instance theory : EquationalTheory Symbols where
+instance equationalTheory : EquationalTheory Symbols where
   symbols S := [S.henc, S.hdec, S.hpk, S.hadd, S.hneg, S.hzero, S.padd, S.pneg, S.pzero]
   equations S := Theories.AC.equations S.padd ++ Theories.AC.equations S.hadd ++ eqsWithoutAC S
 

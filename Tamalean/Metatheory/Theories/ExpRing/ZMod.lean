@@ -64,7 +64,7 @@ Importing this module puts Mathlib's `MvPolynomial` notation in scope, among it 
 namespace Tamalean.Metatheory.Theories.ExpRing
 open Tamalean.Engine.Theories Tamalean.Engine.Theories.ExpRing
 
-open Tamalean.Spec.Theories.DHModule.ExpRing
+open Tamalean.Engine.Theories.ExpRing
 open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 open Tamalean.Engine.Theories.Xor (xflat)
 open Tamalean.Engine.Theories.DHGroup (SBag gflat)

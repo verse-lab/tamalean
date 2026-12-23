@@ -1,5 +1,6 @@
 module
 
+public import Tamalean
 public import Tamalean.Examples.HEncMonoid.Theory
 
 /-!
@@ -26,6 +27,11 @@ namespace Tamalean.Examples.HEncMonoid.HEnc
 open GTermPattern (x y)
 
 variable {TSig : GTermSignature}
+
+/-- The theory over its symbols, for the engine: `theory` at them (`rfl`). -/
+instance equationalTheory : EquationalTheory Symbols where
+  symbols S := [S.henc, S.hdec, S.pk, S.hadd, S.hunit, S.padd, S.pzero]
+  equations S := HEnc.equations S.henc S.hdec S.pk S.hadd S.hunit S.padd S.pzero
 
 /-- **The normalizer, per symbol.** -/
 def perSymbol (S : Symbols TSig) : PerSymbol TSig where

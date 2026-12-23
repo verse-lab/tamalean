@@ -17,7 +17,7 @@ and equations.  For each:
 
 * the model's split registry has the generated registry's rules, in the same order;
 * the model's equations and unions are the generated registry's;
-* the kind check passes, and the builtins' attacker rules take the unions apart;
+* the kind check passes, and the theories' attacker rules take the unions apart;
 * the model's all-traces statement of a closed formula is the statement the generated lemmas have
   today, `ModuloTheory.Holds registry.textbook φ`, through `SplitAttacker.holds_iff_of_nil`.
 
@@ -58,7 +58,8 @@ section MinimalPSK
 open Tamalean.Examples.Minimal.MinimalPSK
 
 def M1 : DYModel protocolSig where
-  userEquations := axioms.map (SplitAttacker.eqOf ·.rule)
+  theories :=
+    [{ symbols := axioms.map (·.rule.head), equations := axioms.map (SplitAttacker.eqOf ·.rule) }]
   protocolRules := registry.protocolRules
   protocol := by decide +kernel
 
@@ -86,9 +87,10 @@ section Dh
 open Tamalean.Examples.DH.Dh
 
 def M2 : DYModel protocolSig where
-  builtins := [⟨theorySymbols⟩]
-  userEquations :=
-    axioms.map (SplitAttacker.eqOf ·.rule) ++ groundRules.rules.map SplitAttacker.eqOf
+  theories := [Tamalean.Spec.Theories.DHGroup.theory .exp .mult .inv .one .DH_neutral,
+    { symbols := axioms.map (·.rule.head) ++ groundRules.rules.map (·.head)
+      equations :=
+        axioms.map (SplitAttacker.eqOf ·.rule) ++ groundRules.rules.map SplitAttacker.eqOf }]
   protocolRules := registry.protocolRules
   protocol := by decide +kernel
 
@@ -108,8 +110,8 @@ section LAK06
 open Tamalean.Examples.Xor.LAK06
 
 def M3 : DYModel protocolSig where
-  builtins := [⟨theorySymbols⟩]
-  userEquations := axioms.map (SplitAttacker.eqOf ·.rule)
+  theories := [Tamalean.Spec.Theories.Xor.theory .xor .zero,
+    { symbols := axioms.map (·.rule.head), equations := axioms.map (SplitAttacker.eqOf ·.rule) }]
   protocolRules := registry.protocolRules
   protocol := by decide +kernel
 
@@ -129,8 +131,8 @@ section MultisetSecrecy
 open Tamalean.Test.Sources.MultisetSecrecy
 
 def M4 : DYModel protocolSig where
-  builtins := [⟨theorySymbols⟩]
-  userEquations := axioms.map (SplitAttacker.eqOf ·.rule)
+  theories := [Tamalean.Spec.Theories.Multiset.theory .mun,
+    { symbols := axioms.map (·.rule.head), equations := axioms.map (SplitAttacker.eqOf ·.rule) }]
   protocolRules := registry.protocolRules
   protocol := by decide +kernel
 

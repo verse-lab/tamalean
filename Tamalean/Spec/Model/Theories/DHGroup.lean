@@ -1,12 +1,12 @@
 module
 
-public import Tamalean.Spec.Model.Builtin
+public import Tamalean.Spec.Model.Theory
 public import Tamalean.Spec.Model.Theories.AC
 
 /-!
 # The equations of the Diffie–Hellman group
 
-The symbols of the theory (`Theories.DHGroup.Symbols`) and its equations
+The equations of the theory (`Theories.DHGroup.equations`) and the theory
 (`Theories.DHGroup.theory`).
 -/
 
@@ -16,62 +16,47 @@ namespace Tamalean.Spec.Theories.DHGroup
 
 open GTermPattern (x y z)
 
-/-- The five symbols of the DH group, their distinctness and their arities (`by decide` at a
-concrete signature). -/
-structure Symbols (TSig : GTermSignature) where
-  /-- exponentiation, binary -/
-  exp : TSig.FunSym
-  /-- exponent multiplication, binary, associative-commutative -/
-  mult : TSig.FunSym
-  /-- the group inverse, unary -/
-  inv : TSig.FunSym
-  /-- the unit of `mult`, 0-ary -/
-  one : TSig.FunSym
-  /-- `DH-neutral`, the absorbing base, 0-ary -/
-  neutral : TSig.FunSym
-  /-- the five symbols are pairwise distinct -/
-  distinct : [exp, mult, inv, one, neutral].Nodup
-  /-- the arity per symbol -/
-  arities : [exp, mult, inv, one, neutral].map TSig.funArity = [2, 2, 1, 0, 0]
-
-/-- Tamarin's thirteen DH rules, read as equations.
-Only part of the theory: the theory (`theory`) adds AC. -/
-def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
+/-- The equations of Diffie–Hellman, for exponentiation `exp`, the product `mult` of exponents,
+its inverse `inv` and unit `one`, and the absorbing base `neutral` (`DH-neutral`):
+mult(mult(x, y), z) = mult(mult(x, z), y) and mult(x, y) = mult(y, x) (`AC.equations`), then
+Tamarin's thirteen DH rules, read as equations. -/
+def equations {TSig : GTermSignature} (exp mult inv one neutral : TSig.FunSym) : Equations TSig :=
+  AC.equations mult ++
   [ -- 1. exp(x, one) = x
-    (.func S.exp [x, .func S.one []], x),
+    (.func exp [x, .func one []], x),
     -- 2. exp(DH-neutral, x) = DH-neutral
-    (.func S.exp [.func S.neutral [], x], .func S.neutral []),
+    (.func exp [.func neutral [], x], .func neutral []),
     -- 3. exp(exp(x, y), z) = exp(x, mult(y, z))
-    (.func S.exp [.func S.exp [x, y], z], .func S.exp [x, .func S.mult [y, z]]),
+    (.func exp [.func exp [x, y], z], .func exp [x, .func mult [y, z]]),
     -- 4. inv(inv(x)) = x
-    (.func S.inv [.func S.inv [x]], x),
+    (.func inv [.func inv [x]], x),
     -- 5. inv(one) = one
-    (.func S.inv [.func S.one []], .func S.one []),
+    (.func inv [.func one []], .func one []),
     -- 6. inv(mult(x, inv(y))) = mult(y, inv(x))
-    (.func S.inv [.func S.mult [x, .func S.inv [y]]], .func S.mult [y, .func S.inv [x]]),
+    (.func inv [.func mult [x, .func inv [y]]], .func mult [y, .func inv [x]]),
     -- 7. mult(mult(x, y), inv(x)) = y
-    (.func S.mult [.func S.mult [x, y], .func S.inv [x]], y),
+    (.func mult [.func mult [x, y], .func inv [x]], y),
     -- 8. mult(x, inv(x)) = one
-    (.func S.mult [x, .func S.inv [x]], .func S.one []),
+    (.func mult [x, .func inv [x]], .func one []),
     -- 9. mult(x, one) = x
-    (.func S.mult [x, .func S.one []], x),
+    (.func mult [x, .func one []], x),
     -- 10. mult(mult(x, y), inv(mult(x, z))) = mult(y, inv(z))
-    (.func S.mult [.func S.mult [x, y], .func S.inv [.func S.mult [x, z]]],
-      .func S.mult [y, .func S.inv [z]]),
+    (.func mult [.func mult [x, y], .func inv [.func mult [x, z]]],
+      .func mult [y, .func inv [z]]),
     -- 11. mult(x, inv(mult(x, y))) = inv(y)
-    (.func S.mult [x, .func S.inv [.func S.mult [x, y]]], .func S.inv [y]),
+    (.func mult [x, .func inv [.func mult [x, y]]], .func inv [y]),
     -- 12. mult(mult(x, inv(y)), inv(z)) = mult(x, inv(mult(y, z)))
-    (.func S.mult [.func S.mult [x, .func S.inv [y]], .func S.inv [z]],
-      .func S.mult [x, .func S.inv [.func S.mult [y, z]]]),
+    (.func mult [.func mult [x, .func inv [y]], .func inv [z]],
+      .func mult [x, .func inv [.func mult [y, z]]]),
     -- 13. mult(inv(x), inv(y)) = inv(mult(x, y))
-    (.func S.mult [.func S.inv [x], .func S.inv [y]], .func S.inv [.func S.mult [x, y]]) ]
+    (.func mult [.func inv [x], .func inv [y]], .func inv [.func mult [x, y]]) ]
 
-/-- **The builtin `diffie-hellman`**: its five symbols, its equations, and no attacker rule. -/
-instance theory : EquationalTheory Symbols where
-  symbols S := [S.exp, S.mult, S.inv, S.one, S.neutral]
-  -- mult(mult(x, y), z) = mult(mult(x, z), y) and mult(x, y) = mult(y, x) (`AC.equations`),
-  -- then the thirteen rules above
-  equations S := AC.equations S.mult ++ eqsWithoutAC S
-  attackerRules _ := []
+/-- **The builtin `diffie-hellman`**: exponentiation `exp` (binary), the product `mult` of
+exponents (binary, associative and commutative), its inverse `inv` (unary) and unit `one`
+(0-ary), the absorbing base `neutral` (`DH-neutral`, 0-ary), their equations, and no attacker
+rule. -/
+def theory {Sig : GProtocolSignature} (exp mult inv one neutral : Sig.FunSym) : Theory Sig where
+  symbols := [exp, mult, inv, one, neutral]
+  equations := equations exp mult inv one neutral
 
 end Tamalean.Spec.Theories.DHGroup

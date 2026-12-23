@@ -15,7 +15,7 @@ about: the same proposition over the textbook registry of the model's split regi
 (`GRuleRegistry.textbook`), under the model's restrictions.  The two sides have the same traces
 because the split registry's protocol rules are the model's (`protocolRules_registry`), and the
 textbook registry adds the textbook attacker for the model's unions, which is the model's attacker
-(`DYModel.isDY`) when the builtins' attacker rules are the rules that take the unions apart
+(`DYModel.isDY`) when the theories' attacker rules are the rules that take the unions apart
 (`SplitAttacker.TakesUnionsApart`, `rfl` at a model of the library's builtins).
 
 A lemma of a model holds under every valuation of its free variables; the engine's statements
@@ -141,7 +141,7 @@ theorem protocolRules_registry (M : DYModel Sig) :
     List.filter_eq_self.mpr fun lr hlr => List.all_eq_true.mp M.protocol lr hlr
   rw [h1, h2, List.nil_append]
 
-/-- **The textbook registry of the split registry has the model's rules**, when the builtins'
+/-- **The textbook registry of the split registry has the model's rules**, when the theories'
 attacker rules take the unions apart. -/
 theorem textbook_rules (M : DYModel Sig) (hU : TakesUnionsApart M) :
     (registry M).textbook.rules = M.rules := by
@@ -149,9 +149,7 @@ theorem textbook_rules (M : DYModel Sig) (hU : TakesUnionsApart M) :
   show TextbookAttacker.rulesWith Sig (unions M) ++ M.protocolRules =
     M.attacker ++ M.protocolRules
   rw [M.isDY, TextbookAttacker.rulesWith, TextbookAttacker.baseRules, TextbookAttacker.rules]
-  have hU' : M.builtins.flatMap (fun b => b.theory.attackerRules b.S) =
-      (unions M).map (Theories.Multiset.takeApart Sig) := hU
-  rw [hU']
+  rw [show M.theories.flatMap (·.attackerRules) = _ from hU]
 
 /-- On the traces of a set of rules, a closed formula means the same under every valuation. -/
 theorem evalE_iff_dummy {E : Equations Sig.toGTermSignature} {t : QTrace Sig}
@@ -163,7 +161,7 @@ theorem evalE_iff_dummy {E : Equations Sig.toGTermSignature} {t : QTrace Sig}
 
 /-- **The bridge for all-traces lemmas**: a lemma of the model is the statement over the textbook
 registry of its split registry, under the model's restrictions, for a closed formula under closed
-restrictions, when the builtins' attacker rules take the unions apart. -/
+restrictions, when the theories' attacker rules take the unions apart. -/
 theorem holds_iff (M : DYModel Sig) (hU : TakesUnionsApart M)
     (hR : ∀ r ∈ M.restrictions, (r.toNNF true).closed = true) {φ : TraceFormula Sig}
     (hφ : (φ.toNNF true).closed = true) :

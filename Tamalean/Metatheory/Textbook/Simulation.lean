@@ -47,7 +47,7 @@ namespace TextbookAttacker
 /-! ## Runs related by a map of facts -/
 
 open Tamalean.Spec.TextbookAttacker
-open Tamalean.Spec.Theories.Multiset (takeApart)
+open Tamalean.Engine.Theories.Multiset (takeApart)
 
 /-- **The run `sB` against the run `sA`, under the map of facts `g`**: the same linear facts, and
 at least the mapped persistent facts. -/
@@ -560,9 +560,11 @@ theorem simulate_full_step (hok : Ok registry E) (hE : IsNormalizingFor E regist
       replace hr : lr.rule = AttackerRules.kdUnionRule Sig S.mun := hr
       exact one ⟨takeApart Sig S, v, registry.theory⟩ (registry.takeApart_mem_textbook hS)
         rfl
-        (by intro c hc; simp [takeApart] at hc)
-        (by simp [GStep.premise, takeApart, hr, AttackerRules.kdUnionRule, evalT_KD'])
-        (by simp [GStep.conclusion, takeApart, hr, AttackerRules.kdUnionRule, evalT_KD'])
+        (by intro c hc; simp [takeApart, Tamalean.Spec.Theories.Multiset.takeApart] at hc)
+        (by simp [GStep.premise, takeApart, Tamalean.Spec.Theories.Multiset.takeApart, hr,
+          AttackerRules.kdUnionRule, evalT_KD'])
+        (by simp [GStep.conclusion, takeApart, Tamalean.Spec.Theories.Multiset.takeApart, hr,
+          AttackerRules.kdUnionRule, evalT_KD'])
         ((kuFreeLabels_of_silent rfl).trans
           (kuFreeLabels_of_silent (by simp [hr, AttackerRules.kdUnionRule])).symm)
   · -- the construction rule of a destructor: the rule that applies the destructor

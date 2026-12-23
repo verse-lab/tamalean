@@ -41,7 +41,7 @@ The criterion is about normal forms, and this file is what it reads of the multi
 namespace Tamalean.Metatheory.Theories.Multiset
 open Tamalean.Engine.Theories Tamalean.Engine.Theories.Multiset
 
-open Tamalean.Spec.Theories.Multiset
+open Tamalean.Engine.Theories.Multiset
 
 /-- **`mun` is a union of the multiset theory's rewrite theory**: the one symbol it declares
 associative-commutative. -/

@@ -1,12 +1,12 @@
 module
 
-public import Tamalean.Spec.Model.Builtin
+public import Tamalean.Spec.Model.Theory
 
 /-!
 # Symmetric encryption
 
-The builtin `symmetric-encryption`: its symbols (`Theories.SymmetricEncryption.Symbols`) and its
-theory (`Theories.SymmetricEncryption.theory`).
+The builtin `symmetric-encryption`: its equation (`Theories.SymmetricEncryption.equations`) and
+its theory (`Theories.SymmetricEncryption.theory`).
 -/
 
 @[expose] public section
@@ -15,23 +15,15 @@ namespace Tamalean.Spec.Theories.SymmetricEncryption
 
 open GTermPattern (x y)
 
-/-- The two symbols of symmetric encryption and their arities (`by decide` at a concrete
-signature).  The two have one arity; the model's `symbols_nodup` tells them apart. -/
-structure Symbols (TSig : GTermSignature) where
-  /-- encryption `senc(message, key)`, binary -/
-  senc : TSig.FunSym
-  /-- decryption `sdec(ciphertext, key)`, binary -/
-  sdec : TSig.FunSym
-  /-- the arity per symbol -/
-  arities : [senc, sdec].map TSig.funArity = [2, 2]
+/-- The equation of encryption `senc` and decryption `sdec`: `sdec(senc(x, y), y) = x`. -/
+def equations {TSig : GTermSignature} (senc sdec : TSig.FunSym) : Equations TSig :=
+  [ -- sdec(senc(x, y), y) = x
+    (.func sdec [.func senc [x, y], y], x) ]
 
-/-- **The builtin `symmetric-encryption`**: its two symbols, the equation
-`sdec(senc(x, y), y) = x`, and no attacker rule. -/
-instance theory : EquationalTheory Symbols where
-  symbols S := [S.senc, S.sdec]
-  equations S :=
-    [ -- sdec(senc(x, y), y) = x
-      (.func S.sdec [.func S.senc [x, y], y], x) ]
-  attackerRules _ := []
+/-- **The builtin `symmetric-encryption`**: encryption `senc(message, key)` and decryption
+`sdec(ciphertext, key)` (both binary), their equation, and no attacker rule. -/
+def theory {Sig : GProtocolSignature} (senc sdec : Sig.FunSym) : Theory Sig where
+  symbols := [senc, sdec]
+  equations := equations senc sdec
 
 end Tamalean.Spec.Theories.SymmetricEncryption
