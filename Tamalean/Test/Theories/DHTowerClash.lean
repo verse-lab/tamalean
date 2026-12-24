@@ -9,7 +9,7 @@ meta import Tamalean.Metatheory.Theories
 # Diffie–Hellman: a tower of exponentiations over a name is apart from other heads
 
 `exp(b, e)` with `b` a name or a constant normalizes to `b` (where `e` is `one`) or to an
-exponentiation of `b`, and so does a tower `(b^e₁)^e₂` (`DHGroup.top_towerTop`): never a
+exponentiation of `b`, and so does a tower `(b^e₁)^e₂` (`SymbolNormalizer.towerHead_sound`): never a
 signature, a `format`, a pair or another name.  The rewrite theory records `exp` as a tower head
 (`RTheory.towerHead`), the layer of the model's destructor and ground equations keeps it, and the clash test of
 its carrier separates such a tower from those terms (`GTermPattern.towerApart`), with a proof.
@@ -108,9 +108,11 @@ info: 'Tamalean.Spec.GTermPattern.towerApart_sound' depends on axioms: [propext,
 #print axioms GTermPattern.towerApart_sound
 
 /--
-info: 'Tamalean.Metatheory.Theories.DHGroup.top_towerTop' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Metatheory.Theories.SymbolNormalizer.towerHead_sound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Metatheory.Theories.DHGroup.top_towerTop
+#print axioms Tamalean.Metatheory.Theories.SymbolNormalizer.towerHead_sound
 
 end Tamalean.Test.Theories.DHTowerClash

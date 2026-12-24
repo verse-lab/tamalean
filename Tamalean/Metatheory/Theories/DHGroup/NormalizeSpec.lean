@@ -29,8 +29,7 @@ does not prove generically: those of exponentiation, and the search's tables.
   (on all terms, `gmul_assoc`) with `one` as a two-sided unit on canonical terms.
 * **The exponent layer's steps** (`eq_exp_one`, `eq_exp_neutral`, `eq_exp_exp`), and the group
   laws (`hasGroup`).
-* **The variants of exponentiation**, **the group of exponents** and **the tower head**, which
-  the search reads (`expVariants`, `expGroup`, `top_towerTop`).
+* **The variants of exponentiation**, which the search reads (`expVariants`).
 -/
 
 namespace Tamalean.Spec.Theories.DHGroup
@@ -578,118 +577,6 @@ theorem expVariants_rewrites : (expVariants S).Rewrites (norm (top S)) := by
 
 end Variants
 
-/-! ### The group of exponents -/
-
-/-- **The group of exponents**: `mult`, with `inv` and `one`. -/
-def expGroup : SymbolGroup TSig := ⟨S.mult, some S.inv, S.one⟩
-
-/-- `norm (top S)` at a product is the group's normal form of the normalized factors. -/
-theorem norm_mult (a b : GTerm TSig) : norm (top S) (.func S.mult [a, b]) =
-    gmul S.mult S.inv S.one (norm (top S) a) (norm (top S) b) := by
-  rw [norm_func]
-  exact top_mult S _ _
-
-/-- …at an inverse, the group's inverse of the normalized argument… -/
-theorem norm_inv (a : GTerm TSig) : norm (top S) (.func S.inv [a]) =
-    ginv S.mult S.inv S.one (norm (top S) a) := by
-  rw [norm_func]
-  exact top_inv S _
-
-/-- …and it fixes `one`. -/
-theorem norm_one : norm (top S) (.func S.one []) = .func S.one [] := by
-  rw [norm_func]
-  rfl
-
-/-- **The law of the group of exponents**: the normal forms of `a·a⁻¹` and `one`, of `(a·b⁻¹)·b`
-and `a`, of `one·a` and `a`, of `a·b` and `b·a`, and of `(a·b)·c` and `a·(b·c)` agree, by their
-coefficients (`canon_ext_coef`). -/
-theorem expGroup_law : (expGroup S).Law (norm (top S)) := by
-  have hm := norm_mult S
-  have hi := norm_inv S
-  have ho := norm_one S
-  refine ⟨fun a => ?_, fun a b => ?_, fun a => ?_, fun a b => ?_, fun a b c => ?_⟩
-  · simp only [SymbolGroup.mulT, SymbolGroup.invT, SymbolGroup.unitT, expGroup, hm, hi, ho]
-    exact canon_ext_coef S (canon_gmul S (canon_norm S a) (canon_ginv S (canon_norm S a)))
-      (canon_one S) fun x => by simp only [coef_gmul, coef_ginv, coef_one]; omega
-  · simp only [SymbolGroup.mulT, SymbolGroup.invT, expGroup, hm, hi]
-    refine canon_ext_coef S (canon_gmul S (canon_gmul S (canon_norm S a)
-      (canon_ginv S (canon_norm S b))) (canon_norm S b)) (canon_norm S a) fun x => ?_
-    simp only [coef_gmul, coef_ginv]
-    omega
-  · simp only [SymbolGroup.mulT, SymbolGroup.unitT, expGroup, hm, ho]
-    exact gmul_one_left_of_canon S (canon_norm S a)
-  · simp only [SymbolGroup.mulT, expGroup, hm]
-    exact canon_ext_coef S (canon_gmul S (canon_norm S a) (canon_norm S b))
-      (canon_gmul S (canon_norm S b) (canon_norm S a)) fun x => by
-        simp only [coef_gmul]; omega
-  · simp only [SymbolGroup.mulT, expGroup, hm]
-    exact canon_ext_coef S (canon_gmul S (canon_gmul S (canon_norm S a) (canon_norm S b))
-      (canon_norm S c)) (canon_gmul S (canon_norm S a) (canon_gmul S (canon_norm S b)
-      (canon_norm S c))) fun x => by
-        simp only [coef_gmul]; omega
-
-/-- **The degree law of the group of exponents**: a product's degree is the sum of its factors',
-an inverse's the negation, `one`'s `0` (`degreeLaw_of_ops`). -/
-theorem expGroup_degreeLaw : (expGroup S).DegreeLaw (norm (top S)) :=
-  degreeLaw_of_ops (norm_mult S) (norm_inv S) (norm_one S)
-
-/-- **The group of exponents is torsion-free**: the coefficients of `aⁿ⁺¹` are `n + 1` times
-those of `a` (`coef_gmul`), so where they are all `0`, those of `a` are, and `a` is `one`
-(`canon_ext_coef`). -/
-theorem expGroup_torsionFree : (expGroup S).TorsionFree (norm (top S)) := by
-  have hm : ∀ a b : GTerm TSig, norm (top S) (.func S.mult [a, b]) =
-      gmul S.mult S.inv S.one (norm (top S) a) (norm (top S) b) := by
-    intro a b
-    rw [norm_func]
-    exact top_mult S _ _
-  have ho : norm (top S) (.func S.one []) = .func S.one [] := by
-    rw [norm_func]
-    rfl
-  -- the coefficients of a power, and that it is canonical
-  have hpow : ∀ (a : GTerm TSig) (n : Nat), Canon S (norm (top S) ((expGroup S).powT a n)) ∧
-      ∀ x, coef S.mult S.inv S.one x (norm (top S) ((expGroup S).powT a n)) =
-        n * coef S.mult S.inv S.one x (norm (top S) a) := by
-    intro a n
-    induction n with
-    | zero =>
-        simp only [SymbolGroup.powT, SymbolGroup.unitT, expGroup, ho]
-        exact ⟨canon_one S, fun x => by simp [coef_one]⟩
-    | succ n ih =>
-        simp only [SymbolGroup.powT, SymbolGroup.mulT, expGroup, hm] at ih ⊢
-        refine ⟨canon_gmul S (canon_norm S a) ih.1, fun x => ?_⟩
-        rw [coef_gmul, ih.2 x]
-        push_cast
-        rw [Int.add_mul, Int.one_mul, Int.add_comm]
-  intro n a h
-  simp only [SymbolGroup.unitT, expGroup, ho] at h ⊢
-  refine canon_ext_coef S (canon_norm S a) (canon_one S) fun x => ?_
-  have := (hpow a (n + 1)).2 x
-  simp only [expGroup] at this
-  rw [h, coef_one] at this
-  rw [coef_one]
-  have hn : ((n + 1 : Nat) : Int) ≠ 0 := by omega
-  exact (Int.mul_eq_zero.mp this.symm).resolve_left hn
-
-/-- **`exp` is a tower head**: over an atom `a`, `a^e` is `a` (where `e` is `one`) or `a^e`, and
-`(a^w)^e` is `a^w`, `a` or `a^(w*e)`, whatever `w` and `e`: never a signature, a pair or another
-name. -/
-theorem top_towerTop : GTermPattern.TowerTop (top S) S.exp := by
-  intro a ha w e
-  simp only [top_exp, DHMonoid.expTop, GTermPattern.InTower]
-  refine ⟨?_, ?_⟩
-  · split
-    · exact .inl rfl
-    · split
-      · rename_i h; subst h; cases ha
-      · cases a with
-        | func _ _ => cases ha
-        | _ => exact .inr ⟨e, rfl⟩
-  · by_cases he : e = .func S.one []
-    · simp only [he, ↓reduceIte]; exact .inr ⟨w, rfl⟩
-    · simp only [he, ↓reduceIte, GTerm.func.injEq, List.cons_ne_nil, and_false]
-      split
-      · exact .inl rfl
-      · exact .inr ⟨_, rfl⟩
 end RTheoryObligations
 
 end Tamalean.Metatheory.Theories.DHGroup

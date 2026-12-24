@@ -3,12 +3,13 @@ module
 public import Tamalean.Metatheory.Theories.SymbolNormalizer
 public import Tamalean.Metatheory.Theory.BagCountSound
 public import Tamalean.Engine.Theory.XorNormalize
+public import Tamalean.Engine.Theory.XorTable
 
 /-!
 # xor, described per symbol
 
-`perSymbol xr zr`: `xr` is associative and commutative with the unit `zr`, and two equal atoms
-cancel (`MergeForm.cancel`); `zr` is kept.
+`perSymbol xr zr` (`Engine/Theory/XorTable.lean`): `xr` is associative and commutative with the
+unit `zr`, and two equal atoms cancel (`MergeForm.cancel`); `zr` is kept.
 The facts per symbol (`laws`) are the table's (`symbol_normalizer_laws`).  The engine's own
 normalizing constructor `xorTop` is the table's at every application (`top_eq`), and its gates
 and AC declaration are the table's (`isOpaque_eq`, `shapeSafe_eq`, `acSpec_eq`).
@@ -25,11 +26,6 @@ open Tamalean.Engine.Theories.Xor Tamalean.Engine.Sorted Tamalean.Metatheory.Sor
   Tamalean.Metatheory.Theories.SymbolNormalizer
 
 variable {TSig : GTermSignature} (xr zr : TSig.FunSym)
-
-/-- **xor, described per symbol.**  `zr` has an entry of its own unless it is `xr`. -/
-def perSymbol : SymbolNormalizer TSig where
-  entries := (xr, .ac zr (some .cancel)) :: if xr = zr then [] else [(zr, .kept)]
-  nodup := by split <;> simp_all
 
 /-! ## The table -/
 
