@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Metatheory.Theories.Xor.PerSymbol
-public import Tamalean.Metatheory.Theories.PerSymbol.NonCancelling
+public import Tamalean.Metatheory.Theories.Xor.SymbolNormalizer
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.NonCancelling
 public import Tamalean.Metatheory.Theories.Xor.Bag
 public import Tamalean.Metatheory.Theories.Xor.Deduction
 public import Tamalean.Metatheory.Theories.Xor.Composable
@@ -22,11 +22,11 @@ table's normalizer in place of xor's.
 
 open Tamalean.Spec
 
-namespace Tamalean.Metatheory.Theories.PerSymbol
+namespace Tamalean.Metatheory.Theories.SymbolNormalizer
 open Tamalean.Engine Tamalean.Metatheory Tamalean.Metatheory.Normalization
   Tamalean.Engine.Normalization Tamalean.Engine.Theories.Xor Tamalean.Metatheory.Theories.Xor
 
-variable {TSig : GTermSignature} {P : PerSymbol TSig} {op u : TSig.FunSym}
+variable {TSig : GTermSignature} {P : SymbolNormalizer TSig} {op u : TSig.FunSym}
 
 /-- **A cancelling entry normalizes as xor**, whatever else the table holds. -/
 theorem top_cancel (hop : (op, .ac u (some .cancel)) ∈ P.entries) (args : List (GTerm TSig)) :
@@ -65,7 +65,7 @@ def cancelOkB (f : TSig.FunSym) : SymbolNorm TSig → Bool
 
 /-- A group without a merge, binary with a unary inverse and a constant unit in the table, and
 its inverse, unary and named by its group. -/
-def groupOkB (P : PerSymbol TSig) (f : TSig.FunSym) : SymbolNorm TSig → Bool
+def groupOkB (P : SymbolNormalizer TSig) (f : TSig.FunSym) : SymbolNorm TSig → Bool
   | .group i u none => decide (TSig.funArity f = 2) && decide (TSig.funArity i = 1) &&
       decide (TSig.funArity u = 0) && !P.isOpaque i && !P.isOpaque u
   | .inverse m u => decide (TSig.funArity f = 1) && decide (TSig.funArity m = 2) &&
@@ -79,11 +79,12 @@ def groupOkB (P : PerSymbol TSig) (f : TSig.FunSym) : SymbolNorm TSig → Bool
 to an argument (`entryOkB`), a cancelling entry, whose merge combines nothing, a group without a
 merge and its inverse, whose normal forms are built from atoms of the arguments, and a rule that
 yields an argument's subterm (`projectsB`). -/
-def keepsB (P : PerSymbol TSig) : Bool :=
+def keepsB (P : SymbolNormalizer TSig) : Bool :=
   P.entries.all fun e =>
     entryOkB P e.1 e.2 || cancelOkB e.1 e.2 || groupOkB P e.1 e.2 || projectsB e.1 e.2
 
-theorem keeps_of_check {E rules : Equations TSig} (h : Laws P E rules) (hc : keepsB P = true) :
+theorem keeps_of_check {E rules : Equations TSig} (h : LawfulSymbolNormalizer P E rules)
+    (hc : keepsB P = true) :
     ∀ f k, P.lookup f = some k → SymbolKeeps P f k := by
   intro f k hk
   have e := List.all_eq_true.mp hc (f, k) (mem_of_lookup hk)
@@ -113,7 +114,7 @@ theorem keeps_of_check {E rules : Equations TSig} (h : Laws P E rules) (hc : kee
         · cases hl
 
 /-- **An entry that cancels equal summands at `op`, with `u` kept.** -/
-def cancelAtB (P : PerSymbol TSig) (op u : TSig.FunSym) : Bool :=
+def cancelAtB (P : SymbolNormalizer TSig) (op u : TSig.FunSym) : Bool :=
   (match P.lookup op with
     | some (.ac u' (some .cancel)) => decide (u' = u)
     | _ => false) && keptAt P u
@@ -133,8 +134,8 @@ theorem cancelAt_of_check (h : cancelAtB P op u = true) :
 section Model
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
-  {P : PerSymbol Sig.toGTermSignature} {E rules : Equations Sig.toGTermSignature}
-  (h : Laws P E rules) (D : DestructorRules Sig.toGTermSignature)
+  {P : SymbolNormalizer Sig.toGTermSignature} {E rules : Equations Sig.toGTermSignature}
+  (h : LawfulSymbolNormalizer P E rules) (D : DestructorRules Sig.toGTermSignature)
   (hc : (rtheory P E rules h).Composable) (hd : D.DisjointFrom (rtheory P E rules h))
   {op u : Sig.FunSym} (hop : (op, .ac u (some .cancel)) ∈ P.entries)
   (hu : (u, .kept) ∈ P.entries)
@@ -186,8 +187,8 @@ theorem ac_mem_withDestructors : (AC.acSpec₁ op).equations ⊆
   simp only [AC.acSpec₁, AC.ACSpec.equations, List.flatMap_cons, List.flatMap_nil,
     List.append_nil] at he
   show e ∈ P.acSpec.equations
-  simp only [AC.ACSpec.equations, PerSymbol.acSpec, PerSymbol.acDecls, List.mem_flatMap,
-    List.mem_filterMap]
+  simp only [AC.ACSpec.equations, SymbolNormalizer.acSpec, SymbolNormalizer.acDecls,
+    List.mem_flatMap, List.mem_filterMap]
   exact ⟨⟨op⟩, ⟨(op, .ac u (some .cancel)), hop, by simp [SymbolNorm.isAC]⟩, he⟩
 
 include hu in
@@ -212,4 +213,4 @@ theorem cancelCarrier_withDestructors :
 
 end Model
 
-end Tamalean.Metatheory.Theories.PerSymbol
+end Tamalean.Metatheory.Theories.SymbolNormalizer

@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Metatheory.Theories.PerSymbol
-public import Tamalean.Metatheory.Theories.PerSymbol.Group
+public import Tamalean.Metatheory.Theories.SymbolNormalizer
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Group
 public import Tamalean.Metatheory.Theories.Group.Slice
 
 /-!
@@ -12,7 +12,7 @@ abelian group at `op`, `i` and `u`, whatever else the table holds: its steps are
 and inverse on the normalized arguments, and read no other entry.  So the carrier of a model over
 the table, with any layer of the model's equations on it, has what the group's closures read
 (`groupCarrier_withDestructors`): its normal forms are the Lankford normal forms of reduced signed
-bags of atoms (`PerSymbol.Group`'s canonical forms).  The kernel decides the three entries
+bags of atoms (`SymbolNormalizer.Group`'s canonical forms).  The kernel decides the three entries
 (`groupAtB`).
 -/
 
@@ -20,17 +20,17 @@ bags of atoms (`PerSymbol.Group`'s canonical forms).  The kernel decides the thr
 
 open Tamalean.Spec
 
-namespace Tamalean.Metatheory.Theories.PerSymbol
+namespace Tamalean.Metatheory.Theories.SymbolNormalizer
 open Tamalean.Engine Tamalean.Metatheory Tamalean.Metatheory.Normalization
   Tamalean.Engine.Normalization Tamalean.Engine.Theories.DHGroup
   Tamalean.Metatheory.Theories.DHGroup
 
 section Check
 
-variable {TSig : GTermSignature} {P : PerSymbol TSig} {op i u : TSig.FunSym}
+variable {TSig : GTermSignature} {P : SymbolNormalizer TSig} {op i u : TSig.FunSym}
 
 /-- **A group without a merge at `op`, with inverse `i` and unit `u` kept.** -/
-def groupAtB (P : PerSymbol TSig) (op i u : TSig.FunSym) : Bool :=
+def groupAtB (P : SymbolNormalizer TSig) (op i u : TSig.FunSym) : Bool :=
   (match P.lookup op with
     | some (.group i' u' none) => decide (i' = i) && decide (u' = u)
     | _ => false) &&
@@ -67,8 +67,8 @@ end Check
 section Model
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
-  {P : PerSymbol Sig.toGTermSignature} {E rules : Equations Sig.toGTermSignature}
-  (h : Laws P E rules) (D : DestructorRules Sig.toGTermSignature)
+  {P : SymbolNormalizer Sig.toGTermSignature} {E rules : Equations Sig.toGTermSignature}
+  (h : LawfulSymbolNormalizer P E rules) (D : DestructorRules Sig.toGTermSignature)
   (hc : (rtheory P E rules h).Composable) (hd : D.DisjointFrom (rtheory P E rules h))
   {op i u : Sig.FunSym} (hop : P.lookup op = some (.group i u none))
   (hi : P.lookup i = some (.inverse op u)) (hu : P.lookup u = some .kept)
@@ -100,4 +100,4 @@ theorem groupCarrier_withDestructors :
 
 end Model
 
-end Tamalean.Metatheory.Theories.PerSymbol
+end Tamalean.Metatheory.Theories.SymbolNormalizer

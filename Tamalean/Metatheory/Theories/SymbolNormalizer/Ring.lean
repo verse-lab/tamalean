@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Metatheory.Theories.PerSymbol.Group
-public import Tamalean.Metatheory.Theories.PerSymbol.Laws
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Group
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Laws
 public import Tamalean.Metatheory.Theories.ExpRing.NormalForm
 public import Tamalean.Metatheory.Theories.ExpRing.Steps
 import Tamalean.Metatheory.Theories.ExpRing.Polynomial
@@ -28,7 +28,7 @@ constructor computing the ring's operations (`ExpRing.RingOps`), as the table's 
 
 open Tamalean.Spec Tamalean.Engine Tamalean.Metatheory
 
-namespace Tamalean.Metatheory.Theories.PerSymbol
+namespace Tamalean.Metatheory.Theories.SymbolNormalizer
 
 open Tamalean.Engine.Normalization Tamalean.Metatheory.Normalization
 open Tamalean.Engine.Sorted Tamalean.Metatheory.Sorted
@@ -40,7 +40,7 @@ open Tamalean.Engine.Theories.ExpRing (rmul eqs)
 open Tamalean.Metatheory.Theories.ExpRing (IsPoly RingOps)
 open GTermPattern (x y z)
 
-variable {TSig : GTermSignature} {P : PerSymbol TSig} {E : Equations TSig}
+variable {TSig : GTermSignature} {P : SymbolNormalizer TSig} {E : Equations TSig}
 
 /-- The ring's five symbols, for the exponent ring's proofs. -/
 abbrev ringSyms {a n z f o : TSig.FunSym} (hd : [a, n, z, f, o].Nodup)
@@ -185,4 +185,4 @@ theorem layerAtoms_ring {inT : TSig.FunSym → Bool} {f a n z o : TSig.FunSym}
   · exact key (fun p hp => Or.inl hp) (fun q hq => Or.inr hq) h'
   · exact key (fun p hp => Or.inr hp) (fun q hq => Or.inl hq) h'
 
-end Tamalean.Metatheory.Theories.PerSymbol
+end Tamalean.Metatheory.Theories.SymbolNormalizer

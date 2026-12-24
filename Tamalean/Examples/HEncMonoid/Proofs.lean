@@ -71,15 +71,15 @@ theorem tally_ne_pzero {c v s : Term} (hc : registry.theory.normTerm c = c)
       s]) = registry.theory.normTerm (.func .pzero [])) : False := by
   have hpk : registry.theory.normTerm (.func .pk [s]) = .func .pk [s] :=
     (normTerm_func (by decide) (by simpa using hs)).trans
-      (Theories.PerSymbol.top_kept (by rfl) _)
+      (Theories.SymbolNormalizer.top_kept (by rfl) _)
   have hb : registry.theory.normTerm (.func .henc [v, .func .pk [s]]) =
       .func .henc [v, .func .pk [s]] :=
     (normTerm_func (by decide) (by simp [hv, hpk])).trans
-      (Theories.PerSymbol.top_kept (by rfl) _)
+      (Theories.SymbolNormalizer.top_kept (by rfl) _)
   rw [hpk, hb, normTerm_func (by decide) (by simp [hs, registry.theory.normTerm_idempotent]),
     normTerm_func (by decide) (by simp [hc, hb]), normTerm_func (by decide) (by simp)] at h
   exact HEnc.hdec_sum_ne_pzero theorySymbols hfr
-    (h.trans (Theories.PerSymbol.top_kept (by rfl) []))
+    (h.trans (Theories.SymbolNormalizer.top_kept (by rfl) []))
 
 /-- **`lemma vote_counted`**, over every trace:
 

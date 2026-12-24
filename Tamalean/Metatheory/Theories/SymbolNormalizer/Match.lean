@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Metatheory.Theories.PerSymbol.Laws
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Laws
 
 /-!
 # Matching, and patterns of kept symbols
@@ -18,7 +18,7 @@ public import Tamalean.Metatheory.Theories.PerSymbol.Laws
 
 open Tamalean.Spec Tamalean.Engine Tamalean.Metatheory
 
-namespace Tamalean.Metatheory.Theories.PerSymbol
+namespace Tamalean.Metatheory.Theories.SymbolNormalizer
 
 open Tamalean.Engine.Normalization Tamalean.Metatheory.Normalization
 
@@ -284,7 +284,7 @@ theorem rewriteBy_eval {l r : GTermPattern TSig} (σ : TermValuation TSig)
 
 /-! ## Patterns of kept symbols -/
 
-variable (P : PerSymbol TSig)
+variable (P : SymbolNormalizer TSig)
 
 mutual
 
@@ -398,4 +398,4 @@ theorem isSubterm_eval (σ : TermValuation TSig) (p : GTermPattern TSig) :
       rw [GTermPattern.eval_func]
       exact .func (List.mem_map_of_mem hq) (ih q hq x hxq)
 
-end Tamalean.Metatheory.Theories.PerSymbol
+end Tamalean.Metatheory.Theories.SymbolNormalizer

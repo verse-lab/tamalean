@@ -6,9 +6,9 @@ public import Tamalean.Engine.Theory.ACNormalize
 /-!
 # A normalizer described per symbol
 
-A theory's normalizer, given symbol by symbol (`PerSymbol`): a map from each symbol of the theory
-to how normalization treats it, read by `PerSymbol.lookup`, whose entries may come in any order.
-Each symbol of the theory is
+A theory's normalizer, given symbol by symbol (`SymbolNormalizer`): a map from each symbol of the
+theory to how normalization treats it, read by `SymbolNormalizer.lookup`, whose entries may come in
+any order.  Each symbol of the theory is
 
 * **kept** (`SymbolNorm.kept`): normalization leaves its applications as they are;
 * **associative and commutative with a unit** (`SymbolNorm.ac`): the atoms of both arguments,
@@ -36,12 +36,12 @@ Each symbol of the theory is
 
 Where patterns cannot say it, a merge or a rule at the root is a function (`MergeForm.fn`,
 `RootForm.fn`).  Matching is syntactic (`matchPat`).  An entry stands for equations besides AC
-(`SymbolNorm.equations`; the table's, `PerSymbol.equations`).  `PerSymbol.ofEquations` reads a
-table off a theory's equations, each oriented left to right, and lists those of no recognized
-shape: a symbol is AC with its unit and merge, has rules at the root, or is kept.
+(`SymbolNorm.equations`; the table's, `SymbolNormalizer.equations`).  `SymbolNormalizer.ofEquations`
+reads a table off a theory's equations, each oriented left to right, and lists those of no
+recognized shape: a symbol is AC with its unit and merge, has rules at the root, or is kept.
 
-`PerSymbol.top` is the normalizing constructor.  The proofs that it is certified and has the laws
-`NormalizedEquationalTheory` asks are in `Tamalean/Metatheory/Theories/PerSymbol/`.
+`SymbolNormalizer.top` is the normalizing constructor.  The proofs that it is certified and has the
+laws `NormalizedEquationalTheory` asks are in `Tamalean/Metatheory/Theories/SymbolNormalizer/`.
 -/
 
 @[expose] public section
@@ -231,9 +231,10 @@ def Merge.cancel : Merge TSig := ⟨fun t => some [t], fun _ _ => none⟩
 
 /-- **How two atoms of an AC symbol merge.** -/
 inductive MergeForm (TSig : GTermSignature) where
-  /-- `f(g(…x…), g(…y…)) ⇒ g(…h(x, y)…)`, `g` of arity `n` linear in its `i`-th argument, with
-  `g(t, one) = t` when `one` is given (`Merge.linear`) -/
-  | linear (g : TSig.FunSym) (n i : Nat) (h : TSig.FunSym) (one : Option TSig.FunSym)
+  /-- `f(g(…x…), g(…y…)) ⇒ g(…h(x, y)…)`: `g` (`into`) of `arity` arguments linear in the one at
+  `pos`, the values summed by `h` (`sum`), with `g(t, one) = t` when `one` is given
+  (`Merge.linear`) -/
+  | linear (into : TSig.FunSym) (arity pos : Nat) (sum : TSig.FunSym) (one : Option TSig.FunSym)
   /-- `f(x, x) ⇒ u` (`Merge.cancel`) -/
   | cancel
   /-- by a rule, with a proof of its own -/
@@ -489,15 +490,15 @@ end SymbolNorm
 
 /-- **A normalizer described per symbol**: a map from the theory's symbols to how normalization
 treats each, by its entries, in any order, of distinct symbols. -/
-structure PerSymbol (TSig : GTermSignature) where
+structure SymbolNormalizer (TSig : GTermSignature) where
   /-- each symbol of the theory, with how normalization treats it -/
   entries : List (TSig.FunSym × SymbolNorm TSig)
   /-- the symbols are distinct -/
   nodup : (entries.map (·.1)).Nodup
 
-namespace PerSymbol
+namespace SymbolNormalizer
 
-variable (P : PerSymbol TSig)
+variable (P : SymbolNormalizer TSig)
 
 /-- How normalization treats `f`, `none` for a symbol outside the theory. -/
 def lookup (f : TSig.FunSym) : Option (SymbolNorm TSig) :=
@@ -567,14 +568,14 @@ def acSpec : AC.ACSpec TSig where
   decls := P.acDecls
   decls_nodup := acDecls_pairwise P.entries P.nodup
 
-end PerSymbol
+end SymbolNormalizer
 
 /-! ## Reading a table off the equations -/
 
 /-- **A table read off a theory's equations**, with the equations it does not stand for. -/
 structure FromEquations (TSig : GTermSignature) where
   /-- the table -/
-  table : PerSymbol TSig
+  table : SymbolNormalizer TSig
   /-- the equations neither AC for the table's AC symbols nor one the table stands for -/
   unrecognized : Equations TSig
 
@@ -621,9 +622,9 @@ end FromEquations
 
 /-- **The table of the symbols `syms` read off the equations `E`**, each oriented left to right
 (`FromEquations.entry`), and the equations of no recognized shape. -/
-def PerSymbol.ofEquations (syms : List TSig.FunSym) (h : syms.Nodup) (E : Equations TSig) :
+def SymbolNormalizer.ofEquations (syms : List TSig.FunSym) (h : syms.Nodup) (E : Equations TSig) :
     FromEquations TSig :=
-  let P : PerSymbol TSig := ⟨syms.map fun f => (f, FromEquations.entry E f), by
+  let P : SymbolNormalizer TSig := ⟨syms.map fun f => (f, FromEquations.entry E f), by
     simpa [List.map_map, Function.comp_def] using h⟩
   ⟨P, E.filter fun e => !decide (e ∈ P.acSpec.equations ++ P.equations)⟩
 

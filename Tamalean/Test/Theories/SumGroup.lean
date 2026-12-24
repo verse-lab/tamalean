@@ -1,18 +1,18 @@
 module
 
-public import Tamalean.Test.Theories.PerSymbolNonCancelling
-public import Tamalean.Test.Theories.PerSymbolUnion
-public import Tamalean.Metatheory.Theories.PerSymbol.GroupEntry
+public import Tamalean.Test.Theories.SymbolNormalizerNonCancelling
+public import Tamalean.Test.Theories.SymbolNormalizerUnion
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.GroupEntry
 
 /-!
 # A table with a group, alone and next to a sum
 
 `GrpT`: an abelian group written as a table, a product `gm ↦ .group gi gu none`, its inverse
 `gi ↦ .inverse gm gu` and its unit.  `SumGrp`: the sum and tag of `MSum`
-(`PerSymbolNonCancelling.lean`) next to it, as one table, the union of the two
-(`PerSymbolUnion.union`).  Both supply their theory to a model with `with_theories`; the models are
-in `Test/Redundancy/Groups.lean`.  In the union, the sum's laws hold for its symbols (`sum_layer`,
-`sum_offLayer`) and the group's layer-atom law for the group's (`group_layer`).
+(`SymbolNormalizerNonCancelling.lean`) next to it, as one table, the union of the two
+(`SymbolNormalizerUnion.union`).  Both supply their theory to a model with `with_theories`; the
+models are in `Test/Redundancy/Groups.lean`.  In the union, the sum's laws hold for its symbols
+(`sum_layer`, `sum_offLayer`) and the group's layer-atom law for the group's (`group_layer`).
 -/
 
 @[expose] public section
@@ -22,8 +22,8 @@ open Tamalean.Spec Tamalean.Engine Tamalean.Metatheory
 namespace Tamalean.Test.Theories.SumGroup
 
 open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization Tamalean.Metatheory.Theories
-  Tamalean.Metatheory.Theories.PerSymbol
-open Tamalean.Test.Theories.PerSymbolNonCancelling (MSum.Symbols MSum.perSymbol MSum.laws
+  Tamalean.Metatheory.Theories.SymbolNormalizer
+open Tamalean.Test.Theories.SymbolNormalizerNonCancelling (MSum.Symbols MSum.perSymbol MSum.laws
   MSum.nonCancellingB_perSymbol)
 open Tamalean.Engine.Theories.Group (groupSymbols)
 open GTermPattern (x)
@@ -49,17 +49,17 @@ instance theory : EquationalTheory Symbols where
     [(.func S.gm [x, .func S.gu []], x), (.func S.gm [x, .func S.gi [x]], .func S.gu [])]
 
 /-- **The normalizer, per symbol.** -/
-def perSymbol (S : Symbols TSig) : PerSymbol TSig where
+def perSymbol (S : Symbols TSig) : SymbolNormalizer TSig where
   entries := [(S.gm, .group S.gi S.gu none), (S.gi, .inverse S.gm S.gu), (S.gu, .kept)]
   nodup := S.distinct
 
 theorem laws (S : Symbols TSig) :
-    Laws (perSymbol S) (EquationalTheory.equations S) (perSymbol S).equations := by
-  per_symbol_laws [perSymbol, GTermPattern.x, GTermPattern.y, GTermPattern.z,
+    LawfulSymbolNormalizer (perSymbol S) (EquationalTheory.equations S) := by
+  symbol_normalizer_laws [perSymbol, GTermPattern.x, GTermPattern.y, GTermPattern.z,
     GTermPattern.x_id, GTermPattern.y_id, GTermPattern.z_id, SymbolNorm.groupEquations]
 
 instance normalized : NormalizedEquationalTheory Symbols :=
-  NormalizedEquationalTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws
+  NormalizedEquationalTheory.ofSymbolNormalizer laws
 
 end GrpT
 
@@ -113,16 +113,16 @@ theorem nodup :
   S.distinct
 
 /-- **The normalizer**: the union of the two tables. -/
-def perSymbol : PerSymbol TSig :=
-  PerSymbolUnion.union (MSum.perSymbol S.sum) (GrpT.perSymbol S.grp) (nodup S)
+def perSymbol : SymbolNormalizer TSig :=
+  SymbolNormalizerUnion.union (MSum.perSymbol S.sum) (GrpT.perSymbol S.grp) (nodup S)
 
-theorem laws : Laws (perSymbol S) (EquationalTheory.equations S) (perSymbol S).equations := by
-  per_symbol_laws [perSymbol, PerSymbolUnion.union, MSum.perSymbol, GrpT.perSymbol, Symbols.sum,
-    Symbols.grp, GTermPattern.x, GTermPattern.y, GTermPattern.z,
+theorem laws : LawfulSymbolNormalizer (perSymbol S) (EquationalTheory.equations S) := by
+  symbol_normalizer_laws [perSymbol, SymbolNormalizerUnion.union, MSum.perSymbol, GrpT.perSymbol,
+    Symbols.sum, Symbols.grp, GTermPattern.x, GTermPattern.y, GTermPattern.z,
     GTermPattern.x_id, GTermPattern.y_id, GTermPattern.z_id, SymbolNorm.groupEquations]
 
 instance normalized : NormalizedEquationalTheory Symbols :=
-  NormalizedEquationalTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws
+  NormalizedEquationalTheory.ofSymbolNormalizer laws
 
 /-! ## Each table's laws in the union -/
 
@@ -139,16 +139,16 @@ theorem inSum_iff {f : TSig.FunSym} :
 theorem top_eq : (perSymbol S).top =
     joinTop (rtheory (MSum.perSymbol S.sum) _ _ (MSum.laws S.sum))
       (rtheory (GrpT.perSymbol S.grp) _ _ (GrpT.laws S.grp)) :=
-  PerSymbolUnion.top_union (MSum.laws S.sum) (GrpT.laws S.grp) (nodup S)
+  SymbolNormalizerUnion.top_union (MSum.laws S.sum) (GrpT.laws S.grp) (nodup S)
     (by simp [MSum.perSymbol, Recognized]) (by simp [GrpT.perSymbol, Recognized])
 
 theorem disjoint : (rtheory (MSum.perSymbol S.sum) _ _ (MSum.laws S.sum)).Disjoint
     (rtheory (GrpT.perSymbol S.grp) _ _ (GrpT.laws S.grp)) :=
-  PerSymbolUnion.disjoint (MSum.laws S.sum) (GrpT.laws S.grp) (nodup S)
+  SymbolNormalizerUnion.disjoint (MSum.laws S.sum) (GrpT.laws S.grp) (nodup S)
 
 theorem union_of_sum {f : TSig.FunSym} (hf : inSum S f = true) :
     (perSymbol S).isOpaque f = false := by
-  obtain ⟨k, hk⟩ := PerSymbolUnion.mem_of_not_isOpaque ((inSum_iff S).mp hf)
+  obtain ⟨k, hk⟩ := SymbolNormalizerUnion.mem_of_not_isOpaque ((inSum_iff S).mp hf)
   exact isOpaque_of_mem (P := perSymbol S) (List.mem_append_left _ hk)
 
 theorem top_sum {f : TSig.FunSym} (hf : inSum S f = true) (args : List (GTerm TSig)) :
@@ -166,13 +166,13 @@ omit [Destructors Sig.toGTermSignature] in
 theorem grp_iff {f : Sig.FunSym} :
     groupSymbols S.gm S.gi S.gu f = true ↔ (GrpT.perSymbol S.grp).isOpaque f = false := by
   by_cases h1 : f = S.gm
-  · subst h1; simp [groupSymbols, PerSymbol.isOpaque, GrpT.perSymbol, Symbols.grp]
+  · subst h1; simp [groupSymbols, SymbolNormalizer.isOpaque, GrpT.perSymbol, Symbols.grp]
   · by_cases h2 : f = S.gi
-    · subst h2; simp [groupSymbols, PerSymbol.isOpaque, GrpT.perSymbol, Symbols.grp]
+    · subst h2; simp [groupSymbols, SymbolNormalizer.isOpaque, GrpT.perSymbol, Symbols.grp]
     · by_cases h3 : f = S.gu
-      · subst h3; simp [groupSymbols, PerSymbol.isOpaque, GrpT.perSymbol, Symbols.grp]
-      · simp [groupSymbols, h1, h2, h3, Ne.symm h1, Ne.symm h2, Ne.symm h3, PerSymbol.isOpaque,
-          GrpT.perSymbol, Symbols.grp]
+      · subst h3; simp [groupSymbols, SymbolNormalizer.isOpaque, GrpT.perSymbol, Symbols.grp]
+      · simp [groupSymbols, h1, h2, h3, Ne.symm h1, Ne.symm h2, Ne.symm h3,
+          SymbolNormalizer.isOpaque, GrpT.perSymbol, Symbols.grp]
 
 omit [Destructors Sig.toGTermSignature] in
 theorem top_grp {f : Sig.FunSym} (hf : groupSymbols S.gm S.gi S.gu f = true)
@@ -211,7 +211,7 @@ theorem group_layer :
           | false => rw [(grp_iff S).mpr h'] at h; cases h
         simp [layer, this]
   refine RTheory.withDestructors_layerAtomsLaw_of _ D _ hd (fun f hf => ?_) fun f hf args u hu => ?_
-  · obtain ⟨k, hk⟩ := PerSymbolUnion.mem_of_not_isOpaque ((grp_iff S).mp hf)
+  · obtain ⟨k, hk⟩ := SymbolNormalizerUnion.mem_of_not_isOpaque ((grp_iff S).mp hf)
     exact isOpaque_of_mem (P := perSymbol S) (List.mem_append_right _ hk)
   · change u ∈ layerAtoms _ ((perSymbol S).top f args) at hu
     rw [top_grp S hf, hlay] at hu

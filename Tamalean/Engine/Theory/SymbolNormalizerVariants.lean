@@ -1,13 +1,14 @@
 module
 
-public import Tamalean.Engine.Theory.PerSymbol
+public import Tamalean.Engine.Theory.SymbolNormalizer
 public import Tamalean.Engine.Theory.Variants
 
 /-!
 # The variants of a table's rules at the root
 
-A table (`PerSymbol`) that rewrites a symbol `f` at the root by oriented equations
-(`RootForm.rules`) gives `f` a table of variants (`PerSymbol.variants`), at its declared arity:
+A table (`SymbolNormalizer`) that rewrites a symbol `f` at the root by oriented equations
+(`RootForm.rules`) gives `f` a table of variants (`SymbolNormalizer.variants`), at its declared
+arity:
 
 * one case per rule `f(p₁, …, pₙ) ⇒ r`: the argument patterns `pᵢ`, those at a symbol
   normalization may rewrite normal forms, and the result `r`;
@@ -19,13 +20,13 @@ application (`SymbolVariants.Cover`), and the checker splits on them (`Reduction
 `hdec(henc(~v', pk(~k')), ?x)` equal to a fresh name splits into `?x = ~k'` with the name `~v'`,
 and an irreducible decryption, which no name is.
 
-The laws are proved once for every table (`Tamalean/Metatheory/Theories/PerSymbol/Variants.lean`),
-from facts about the rules that the kernel decides (`ruleOk`): a symbol whose rules fail one gets
-no table.  The rules' variables on the right are among those on the left; below the root of an
-argument pattern there are only symbols normalization leaves alone (kept or foreign), so the
-normal forms of the arguments of a case are its patterns at normal values and a rule still
-matches; and the two sides of a rule have no common instance (`apart`), so the rule that matches
-first rewrites.
+The laws are proved once for every table
+(`Tamalean/Metatheory/Theories/SymbolNormalizer/Variants.lean`), from facts about the rules that the
+kernel decides (`ruleOk`): a symbol whose rules fail one gets no table.  The rules' variables on
+the right are among those on the left; below the root of an argument pattern there are only
+symbols normalization leaves alone (kept or foreign), so the normal forms of the arguments of a
+case are its patterns at normal values and a rule still matches; and the two sides of a rule have
+no common instance (`apart`), so the rule that matches first rewrites.
 -/
 
 @[expose] public section
@@ -36,7 +37,7 @@ namespace Tamalean.Engine
 
 variable {TSig : GTermSignature}
 
-namespace PerSymbol
+namespace SymbolNormalizer
 
 mutual
 
@@ -61,7 +62,7 @@ def apartList : List (GTermPattern TSig) → List (GTermPattern TSig) → Bool
 
 end
 
-variable (P : PerSymbol TSig)
+variable (P : SymbolNormalizer TSig)
 
 mutual
 
@@ -149,6 +150,6 @@ def variants : List (SymbolVariants TSig) :=
     | .root (.rules rs) => rootTable? P e.1 rs
     | _ => none
 
-end PerSymbol
+end SymbolNormalizer
 
 end Tamalean.Engine

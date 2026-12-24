@@ -1,20 +1,20 @@
 module
 
-public import Tamalean.Test.Theories.PerSymbolNonCancelling
-public import Tamalean.Test.Theories.PerSymbolUnion
+public import Tamalean.Test.Theories.SymbolNormalizerNonCancelling
+public import Tamalean.Test.Theories.SymbolNormalizerUnion
 public import Tamalean.Examples.HEncMonoid.Laws
 public import Tamalean.Metatheory.Theories.Exempt
 
 /-!
 # A sum next to a homomorphic tally
 
-`SumTally` has the sum and tag of `MSum` (`PerSymbolNonCancelling.lean`), which cancel at most to
-an argument, and the seven symbols of the homomorphic tally (`Examples/HEncMonoid`), whose `hdec`
-extracts a plaintext, as one table: the union of the two tables (`PerSymbolUnion.union`).  The
-model's carrier is that of the union, and each table's laws hold there for its own symbols: the
-sum's layer-atom law and its normal forms off its layer only as an argument (`sum_layer`,
-`sum_offLayer`), the tally's layer-atom law (`tally_layer`).  A model over it
-(`Test/Redundancy/Slices.lean`) takes the sum's slice and the tally's exempt one.
+`SumTally` has the sum and tag of `MSum` (`SymbolNormalizerNonCancelling.lean`), which cancel at
+most to an argument, and the seven symbols of the homomorphic tally (`Examples/HEncMonoid`), whose
+`hdec` extracts a plaintext, as one table: the union of the two tables
+(`SymbolNormalizerUnion.union`).  The model's carrier is that of the union, and each table's laws
+hold there for its own symbols: the sum's layer-atom law and its normal forms off its layer only as
+an argument (`sum_layer`, `sum_offLayer`), the tally's layer-atom law (`tally_layer`).  A model over
+it (`Test/Redundancy/Slices.lean`) takes the sum's slice and the tally's exempt one.
 -/
 
 @[expose] public section
@@ -24,8 +24,8 @@ open Tamalean.Spec Tamalean.Engine Tamalean.Metatheory
 namespace Tamalean.Test.Theories.SumTally
 
 open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization Tamalean.Metatheory.Theories
-  Tamalean.Metatheory.Theories.PerSymbol
-open Tamalean.Test.Theories.PerSymbolNonCancelling (MSum.Symbols MSum.perSymbol MSum.laws
+  Tamalean.Metatheory.Theories.SymbolNormalizer
+open Tamalean.Test.Theories.SymbolNormalizerNonCancelling (MSum.Symbols MSum.perSymbol MSum.laws
   MSum.nonCancellingB_perSymbol)
 open Tamalean.Examples.HEncMonoid (HEnc.Symbols HEnc.perSymbol HEnc.laws HEnc.rules)
 
@@ -89,15 +89,15 @@ theorem nodup :
   S.distinct
 
 /-- **The normalizer**: the union of the two tables. -/
-def perSymbol : PerSymbol TSig :=
-  PerSymbolUnion.union (MSum.perSymbol S.sum) (HEnc.perSymbol S.tally) (nodup S)
+def perSymbol : SymbolNormalizer TSig :=
+  SymbolNormalizerUnion.union (MSum.perSymbol S.sum) (HEnc.perSymbol S.tally) (nodup S)
 
-theorem laws : Laws (perSymbol S) (EquationalTheory.equations S) (perSymbol S).equations := by
-  per_symbol_laws [perSymbol, PerSymbolUnion.union, MSum.perSymbol, HEnc.perSymbol, HEnc.rules,
-    Symbols.sum, Symbols.tally]
+theorem laws : LawfulSymbolNormalizer (perSymbol S) (EquationalTheory.equations S) := by
+  symbol_normalizer_laws [perSymbol, SymbolNormalizerUnion.union, MSum.perSymbol, HEnc.perSymbol,
+    HEnc.rules, Symbols.sum, Symbols.tally]
 
 instance normalized : NormalizedEquationalTheory Symbols :=
-  NormalizedEquationalTheory.ofPerSymbol perSymbol (perSymbol · |>.equations) laws
+  NormalizedEquationalTheory.ofSymbolNormalizer laws
 
 /-! ## Each table's laws in the union -/
 
@@ -116,14 +116,14 @@ abbrev inTally : TSig.FunSym → Bool := (tallyR S).theorySymbol
 theorem top_eq : (perSymbol S).top =
     joinTop (rtheory (MSum.perSymbol S.sum) _ _ (MSum.laws S.sum))
       (rtheory (HEnc.perSymbol S.tally) _ _ (HEnc.laws S.tally)) :=
-  PerSymbolUnion.top_union (MSum.laws S.sum) (HEnc.laws S.tally) (nodup S)
+  SymbolNormalizerUnion.top_union (MSum.laws S.sum) (HEnc.laws S.tally) (nodup S)
     (by simp [MSum.perSymbol, Recognized])
     (by simp [HEnc.perSymbol, Recognized, RootRule, SimpleRule, KeptPat, KeptPats,
-      PerSymbol.isOpaque, patInTheory, patInTheoryList])
+      SymbolNormalizer.isOpaque, patInTheory, patInTheoryList])
 
 theorem disjoint : (rtheory (MSum.perSymbol S.sum) _ _ (MSum.laws S.sum)).Disjoint
     (rtheory (HEnc.perSymbol S.tally) _ _ (HEnc.laws S.tally)) :=
-  PerSymbolUnion.disjoint (MSum.laws S.sum) (HEnc.laws S.tally) (nodup S)
+  SymbolNormalizerUnion.disjoint (MSum.laws S.sum) (HEnc.laws S.tally) (nodup S)
 
 theorem inSum_iff {f : TSig.FunSym} :
     inSum S f = true ↔ (MSum.perSymbol S.sum).isOpaque f = false := by
@@ -135,12 +135,12 @@ theorem inTally_iff {f : TSig.FunSym} :
 
 theorem union_of_sum {f : TSig.FunSym} (hf : inSum S f = true) :
     (perSymbol S).isOpaque f = false := by
-  obtain ⟨k, hk⟩ := PerSymbolUnion.mem_of_not_isOpaque ((inSum_iff S).mp hf)
+  obtain ⟨k, hk⟩ := SymbolNormalizerUnion.mem_of_not_isOpaque ((inSum_iff S).mp hf)
   exact isOpaque_of_mem (P := perSymbol S) (List.mem_append_left _ hk)
 
 theorem union_of_tally {f : TSig.FunSym} (hf : inTally S f = true) :
     (perSymbol S).isOpaque f = false := by
-  obtain ⟨k, hk⟩ := PerSymbolUnion.mem_of_not_isOpaque ((inTally_iff S).mp hf)
+  obtain ⟨k, hk⟩ := SymbolNormalizerUnion.mem_of_not_isOpaque ((inTally_iff S).mp hf)
   exact isOpaque_of_mem (P := perSymbol S) (List.mem_append_right _ hk)
 
 theorem top_sum {f : TSig.FunSym} (hf : inSum S f = true) (args : List (GTerm TSig)) :

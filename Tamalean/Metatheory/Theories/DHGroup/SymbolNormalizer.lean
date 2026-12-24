@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Metatheory.Theories.DHGroup.NormalizeSpec
-public import Tamalean.Metatheory.Theories.PerSymbol
+public import Tamalean.Metatheory.Theories.SymbolNormalizer
 public import Tamalean.Metatheory.Theory.VariantsSound
 
 /-!
@@ -11,11 +11,11 @@ public import Tamalean.Metatheory.Theory.VariantsSound
 (`SymbolNorm.group`, Lankford normal forms); `exp` is the group's action on bases with the
 absorbing base `DH-neutral` (`RootForm.action`); `one` and `DH-neutral` are kept.
 
-The laws are the table's (`per_symbol_laws`): rules 1 to 3 are the action's, 8 and 9 the group's
-axioms, and the group agrees on Lankford's rules 4 to 13.  The engine's own normalizer `top S` is
-the table's on every term (`top_eq`), and its gates and AC declaration are the table's, so the
-rewrite theory (`rtheory`) takes its laws from the table, and adds the tables the search reads:
-the variants of exponentiation, the group of exponents and the tower head.
+The laws are the table's (`symbol_normalizer_laws`): rules 1 to 3 are the action's, 8 and 9 the
+group's axioms, and the group agrees on Lankford's rules 4 to 13.  The engine's own normalizer
+`top S` is the table's on every term (`top_eq`), and its gates and AC declaration are the table's,
+so the rewrite theory (`rtheory`) takes its laws from the table, and adds the tables the search
+reads: the variants of exponentiation, the group of exponents and the tower head.
 -/
 
 @[expose] public section
@@ -26,14 +26,14 @@ namespace Tamalean.Metatheory.Theories.DHGroup
 
 open Tamalean.Spec.Theories.DHGroup Tamalean.Engine.Theories.DHGroup
 open Tamalean.Engine.Normalization Tamalean.Metatheory.Normalization
-  Tamalean.Metatheory.Theories.PerSymbol
+  Tamalean.Metatheory.Theories.SymbolNormalizer
 open Tamalean.Engine.Theories.DHMonoid (expTop)
 open Tamalean.Metatheory.Theories.DHMonoid (expTop_one expTop_neutral expTop_exp expTop_other)
 
 variable {TSig : GTermSignature} (S : Symbols TSig)
 
 /-- **The DH group, described per symbol.** -/
-def perSymbol : PerSymbol TSig where
+def perSymbol : SymbolNormalizer TSig where
   entries := [(S.exp, .root (.action (.group S.mult S.inv S.one) S.neutral none)),
     (S.mult, .group S.inv S.one none),
     (S.inv, .inverse S.mult S.one), (S.one, .kept), (S.neutral, .kept)]
@@ -63,13 +63,13 @@ private theorem beq_eq (a b : TSig.FunSym) : (a == b) = decide (a = b) := by
 
 theorem isOpaque_eq : opaqueGate S = (perSymbol S).isOpaque := by
   funext f
-  simp only [PerSymbol.isOpaque, perSymbol, opaqueGate, List.any_cons, List.any_nil,
+  simp only [SymbolNormalizer.isOpaque, perSymbol, opaqueGate, List.any_cons, List.any_nil,
     Bool.or_false, beq_eq, Bool.not_or]
   simp only [eq_comm (a := f), Bool.and_assoc]
 
 theorem shapeSafe_eq : shapeGate S = (perSymbol S).shapeSafe := by
   funext f
-  simp only [PerSymbol.shapeSafe, perSymbol, shapeGate, List.any_cons, List.any_nil,
+  simp only [SymbolNormalizer.shapeSafe, perSymbol, shapeGate, List.any_cons, List.any_nil,
     Bool.or_false, beq_eq, SymbolNorm.keepsShape, Bool.not_true, Bool.not_false, Bool.and_true,
     Bool.and_false, Bool.not_or]
   simp only [eq_comm (a := f), Bool.and_assoc]
@@ -117,14 +117,15 @@ theorem top_eq : top S = (perSymbol S).top := by
 /-! ## The facts per symbol -/
 
 /-- **The DH group's facts per symbol**, from its table. -/
-theorem laws : Laws (perSymbol S) (EquationalTheory.equations S) (eqsWithoutAC S) := by
-  per_symbol_laws [perSymbol, eqsWithoutAC]
+theorem laws :
+    LawfulSymbolNormalizer (perSymbol S) (EquationalTheory.equations S) (eqsWithoutAC S) := by
+  symbol_normalizer_laws [perSymbol, eqsWithoutAC]
 
 /-! ## The certificate and the rewrite theory -/
 
 /-- **`top` is a certified normalizing constructor for the DH group**, from the table. -/
 theorem top_cert : NormalizerCert (EquationalTheory.equations S) (top S) := by
-  rw [top_eq]; exact PerSymbol.cert (laws S)
+  rw [top_eq]; exact SymbolNormalizer.cert (laws S)
 
 theorem dhgNorm_isNormalizingFor : IsNormalizingFor (EquationalTheory.equations S) (dhgNorm S) :=
   isNormalizingFor (top_cert S)
@@ -136,7 +137,7 @@ theorem dhgNorm_idempotent (t : GTerm TSig) : dhgNorm S (dhgNorm S t) = dhgNorm 
 `top S` and gates, with the variants of exponentiation (`expVariants`), the group of exponents
 (`expGroup`) and the tower head `exp` (`top_towerTop`), which the search reads. -/
 def rtheory : RTheory TSig :=
-  { PerSymbol.rtheoryWith (laws S) (AC.acSpec₁ S.mult) (acSpec_eq S) (top S) (top_eq S)
+  { SymbolNormalizer.rtheoryWith (laws S) (AC.acSpec₁ S.mult) (acSpec_eq S) (top S) (top_eq S)
       (opaqueGate S) (isOpaque_eq S) (shapeGate S) (shapeSafe_eq S) with
     towerHead := towerGate S
     towerHead_sound f h := by
@@ -169,7 +170,7 @@ theorem rtheory_equations : (rtheory S).equations = EquationalTheory.equations S
 
 /-- **The DH group is composable**, from its table. -/
 theorem rtheory_composable : (rtheory S).Composable :=
-  have h := PerSymbol.rtheoryWith_composable (laws S) _ (acSpec_eq S) _ (top_eq S) _
+  have h := SymbolNormalizer.rtheoryWith_composable (laws S) _ (acSpec_eq S) _ (top_eq S) _
     (isOpaque_eq S) _ (shapeSafe_eq S)
   ⟨h.topCanon, h.alien_subterm, h.equations_inTheory⟩
 
@@ -177,7 +178,7 @@ theorem rtheory_composable : (rtheory S).Composable :=
 result is one of an argument. -/
 theorem rtheory_layerAtomsClosed :
     LayerAtomsClosed (fun f => !(rtheory S).isOpaque f) (rtheory S).top :=
-  PerSymbol.rtheoryWith_layerAtomsClosed (laws S) _ (acSpec_eq S) _ (top_eq S) _ (isOpaque_eq S) _
-    (shapeSafe_eq S)
+  SymbolNormalizer.rtheoryWith_layerAtomsClosed (laws S) _ (acSpec_eq S) _ (top_eq S) _
+    (isOpaque_eq S) _ (shapeSafe_eq S)
 
 end Tamalean.Metatheory.Theories.DHGroup

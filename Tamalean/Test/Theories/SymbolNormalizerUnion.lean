@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Metatheory.Theories.PerSymbol
+public import Tamalean.Metatheory.Theories.SymbolNormalizer
 public import Tamalean.Metatheory.Theory.JoinLaws
 
 /-!
@@ -16,21 +16,23 @@ with no proof of its own (`join_laws`).
 
 open Tamalean.Spec Tamalean.Engine Tamalean.Metatheory
 
-namespace Tamalean.Test.Theories.PerSymbolUnion
+namespace Tamalean.Test.Theories.SymbolNormalizerUnion
 
-open Tamalean.Metatheory.Normalization Tamalean.Metatheory.Theories.PerSymbol
+open Tamalean.Metatheory.Normalization Tamalean.Metatheory.Theories
+open Tamalean.Metatheory.Theories.SymbolNormalizer
 
 variable {TSig : GTermSignature}
 
 /-- The union of two tables with no symbol in common. -/
-def union (P₁ P₂ : PerSymbol TSig) (h : ((P₁.entries ++ P₂.entries).map (·.1)).Nodup) :
-    PerSymbol TSig := ⟨P₁.entries ++ P₂.entries, h⟩
+def union (P₁ P₂ : SymbolNormalizer TSig) (h : ((P₁.entries ++ P₂.entries).map (·.1)).Nodup) :
+    SymbolNormalizer TSig := ⟨P₁.entries ++ P₂.entries, h⟩
 
-variable {P₁ P₂ : PerSymbol TSig} {E₁ E₂ rules₁ rules₂ : Equations TSig}
-  (h₁ : Laws P₁ E₁ rules₁) (h₂ : Laws P₂ E₂ rules₂)
+variable {P₁ P₂ : SymbolNormalizer TSig} {E₁ E₂ rules₁ rules₂ : Equations TSig}
+  (h₁ : LawfulSymbolNormalizer P₁ E₁ rules₁) (h₂ : LawfulSymbolNormalizer P₂ E₂ rules₂)
   (hn : ((P₁.entries ++ P₂.entries).map (·.1)).Nodup)
 
-theorem mem_of_not_isOpaque {P : PerSymbol TSig} {f : TSig.FunSym} (hf : P.isOpaque f = false) :
+theorem mem_of_not_isOpaque {P : SymbolNormalizer TSig} {f : TSig.FunSym}
+    (hf : P.isOpaque f = false) :
     ∃ k, (f, k) ∈ P.entries := by
   cases hl : P.lookup f with
   | none => simp [isOpaque_iff.mpr hl] at hf
@@ -116,4 +118,4 @@ theorem join_laws :
   ⟨Join.join_composable _ _ _, (Join.join_composable _ _ _).swapAtEach,
     Join.layerAtomsClosed (disjoint h₁ h₂ hn) (layerAtomsClosed h₁) (layerAtomsClosed h₂)⟩
 
-end Tamalean.Test.Theories.PerSymbolUnion
+end Tamalean.Test.Theories.SymbolNormalizerUnion

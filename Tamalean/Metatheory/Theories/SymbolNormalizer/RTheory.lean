@@ -1,38 +1,39 @@
 module
 
-public import Tamalean.Metatheory.Theories.PerSymbol.Laws
-public import Tamalean.Metatheory.Theories.PerSymbol.Group
-public import Tamalean.Metatheory.Theories.PerSymbol.Ring
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Laws
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Group
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Ring
 public import Tamalean.Metatheory.Theories.NormalizedEquationalTheory
 public import Tamalean.Metatheory.Theory.JoinSound
 public import Tamalean.Metatheory.Proof.Invariants.ACLayerAtoms
-public import Tamalean.Metatheory.Theories.PerSymbol.Variants
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Variants
 import Tamalean.Metatheory.ModuloE.EquationsSound
 
 /-!
 # A theory described per symbol, as a rewrite theory with its laws
 
-From `PerSymbol.Laws` alone: `PerSymbol.top` is canonical on canonical arguments
+From `LawfulSymbolNormalizer` alone: `SymbolNormalizer.top` is canonical on canonical arguments
 (`topCanon`), certified (`cert`), has the layer-atom law (`layerAtomsClosed`) and is composable
-(`composable`), so it has the swap law (`RTheory.Composable.swapAtEach`).  `PerSymbol.rtheory` is
-the rewrite theory, whose kept symbols keep their arguments (`RTheory.keepsArgs`: the search
-splits an equation of two of their applications) and whose AC-only symbols are unions
-(`RTheory.unions`: the search matches an equation at one), and
-`NormalizedEquationalTheory.ofPerSymbol` the theory the frontend reads.  It records the tables of
-variants of the symbols with rules at the root (`PerSymbol.variants`), on which the search splits.
+(`composable`), so it has the swap law (`RTheory.Composable.swapAtEach`).
+`SymbolNormalizer.rtheory` is the rewrite theory, whose kept symbols keep their arguments
+(`RTheory.keepsArgs`: the search splits an equation of two of their applications) and whose AC-only
+symbols are unions (`RTheory.unions`: the search matches an equation at one), and
+`NormalizedEquationalTheory.ofSymbolNormalizer` the theory the frontend reads.  It records the
+tables of variants of the symbols with rules at the root (`SymbolNormalizer.variants`), on which
+the search splits.
 -/
 
 @[expose] public section
 
 open Tamalean.Spec Tamalean.Engine Tamalean.Metatheory
 
-namespace Tamalean.Metatheory.Theories.PerSymbol
+namespace Tamalean.Metatheory.Theories.SymbolNormalizer
 
 open Tamalean.Engine.Normalization Tamalean.Metatheory.Normalization
 open Tamalean.Engine.Theories.DHMonoid (mulN)
 
-variable {TSig : GTermSignature} {P : PerSymbol TSig} {E : Equations TSig}
-  {rules : Equations TSig} (h : Laws P E rules)
+variable {TSig : GTermSignature} {P : SymbolNormalizer TSig} {E : Equations TSig}
+  {rules : Equations TSig} (h : LawfulSymbolNormalizer P E rules)
 
 /-! ## An AC symbol -/
 
@@ -432,14 +433,14 @@ theorem topShape_of_shapeSafe {f : TSig.FunSym} (hs : P.shapeSafe f = true)
       | acOnly => rw [top_acOnly hl]; exact AC.topShape_acTop _ _ _
       | ac _ _ | group _ _ _ | inverse _ _ | ring _ _ _ _ | root _ =>
           exfalso
-          simp only [PerSymbol.shapeSafe, Bool.not_eq_eq_eq_not, Bool.not_true, List.any_eq_false,
-            Bool.and_eq_true, beq_iff_eq, not_and] at hs
+          simp only [SymbolNormalizer.shapeSafe, Bool.not_eq_eq_eq_not, Bool.not_true,
+            List.any_eq_false, Bool.and_eq_true, beq_iff_eq, not_and] at hs
           simpa [SymbolNorm.keepsShape] using hs _ hm rfl
 
 theorem shapeSafe_of_isOpaque {f : TSig.FunSym} (h : P.isOpaque f = true) :
     P.shapeSafe f = true := by
-  simp only [PerSymbol.isOpaque, PerSymbol.shapeSafe, Bool.not_eq_eq_eq_not, Bool.not_true,
-    List.any_eq_false, beq_iff_eq, Bool.and_eq_true, not_and] at h ⊢
+  simp only [SymbolNormalizer.isOpaque, SymbolNormalizer.shapeSafe, Bool.not_eq_eq_eq_not,
+    Bool.not_true, List.any_eq_false, beq_iff_eq, Bool.and_eq_true, not_and] at h ⊢
   exact fun e he hf => absurd hf (h e he)
 
 /-- The clash gates are sound. -/
@@ -538,7 +539,7 @@ theorem fresh_occurs : NormFreshOccurs (norm P.top) := by
 /-! ## The rewrite theory -/
 
 /-- A kept symbol's application is its own normal form. -/
-theorem top_of_keepsArgs {P : PerSymbol TSig} {f : TSig.FunSym} (h : P.keepsArgs f = true)
+theorem top_of_keepsArgs {P : SymbolNormalizer TSig} {f : TSig.FunSym} (h : P.keepsArgs f = true)
     (args : List (GTerm TSig)) : P.top f args = .func f args := by
   obtain ⟨⟨g, k⟩, hm, he⟩ := List.any_eq_true.mp h
   simp only [Bool.and_eq_true, beq_iff_eq] at he
@@ -573,7 +574,8 @@ theorem union_of_mem {u : TSig.FunSym} (hu : u ∈ P.unions) :
   exact acTop_eq_of_declFor (by rw [AC.declFor_acSpec₁]; simp) hdecl args
 
 /-- **The theory as a rewrite theory modulo AC.** -/
-def rtheory (P : PerSymbol TSig) (E rules : Equations TSig) (h : Laws P E rules) :
+def rtheory (P : SymbolNormalizer TSig) (E rules : Equations TSig)
+    (h : LawfulSymbolNormalizer P E rules) :
     RTheory TSig where
   ac := P.acSpec
   rules := rules
@@ -688,25 +690,26 @@ theorem rtheoryWith_layerAtomsClosed :
 
 end With
 
-end Tamalean.Metatheory.Theories.PerSymbol
+end Tamalean.Metatheory.Theories.SymbolNormalizer
 
 namespace Tamalean.Metatheory.Theories.NormalizedEquationalTheory
 
-open PerSymbol
+open SymbolNormalizer
 
-/-- **A theory described per symbol, with the laws the frontend reads**: the normalizer `P S`
-for the equations, AC and `rules S`, from `PerSymbol.Laws`. -/
-@[instance_reducible] def ofPerSymbol {Symbols : GTermSignature → Type} [T : EquationalTheory Symbols]
-    (P : ∀ {TSig : GTermSignature}, Symbols TSig → PerSymbol TSig)
-    (rules : ∀ {TSig : GTermSignature}, Symbols TSig → Equations TSig)
+/-- **A theory described per symbol, with the laws the frontend reads**, from the laws alone:
+the normalizer `P S` and the rules `rules S` are read off their type. -/
+@[instance_reducible] def ofSymbolNormalizer {Symbols : GTermSignature → Type}
+    [T : EquationalTheory Symbols]
+    {P : ∀ {TSig : GTermSignature}, Symbols TSig → SymbolNormalizer TSig}
+    {rules : ∀ {TSig : GTermSignature}, Symbols TSig → Equations TSig}
     (h : ∀ {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig),
-      Laws (P S) (T.equations S) (rules S)) :
+      LawfulSymbolNormalizer (P S) (T.equations S) (rules S)) :
     NormalizedEquationalTheory Symbols where
   toEquationalTheory := T
-  rtheory S := PerSymbol.rtheory (P S) _ (rules S) (h S)
-  rtheory_equations S := PerSymbol.rtheory_equations (h S)
-  composable S := PerSymbol.composable (h S)
-  layerAtomsClosed S := PerSymbol.layerAtomsClosed (h S)
-  swapAtEach S := (PerSymbol.composable (h S)).swapAtEach
+  rtheory S := SymbolNormalizer.rtheory (P S) _ (rules S) (h S)
+  rtheory_equations S := SymbolNormalizer.rtheory_equations (h S)
+  composable S := SymbolNormalizer.composable (h S)
+  layerAtomsClosed S := SymbolNormalizer.layerAtomsClosed (h S)
+  swapAtEach S := (SymbolNormalizer.composable (h S)).swapAtEach
 
 end Tamalean.Metatheory.Theories.NormalizedEquationalTheory

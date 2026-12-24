@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Metatheory.Theories.PerSymbol.Merge
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Merge
 public import Tamalean.Metatheory.Theory.BagCountSound
 
 /-!
@@ -24,7 +24,7 @@ The sum without a merge (`noKeys`) is the DH monoid's `mulN` (`mulN_eq_sum`).
 
 open Tamalean.Spec Tamalean.Engine Tamalean.Metatheory
 
-namespace Tamalean.Metatheory.Theories.PerSymbol
+namespace Tamalean.Metatheory.Theories.SymbolNormalizer
 
 open Tamalean.Engine.Sorted Tamalean.Metatheory.Sorted Tamalean.Engine.Normalization
   Tamalean.Metatheory.Normalization
@@ -477,4 +477,4 @@ theorem mulN_eq_sum (a b : GTerm TSig) : mulN op u a b = (noKeys (TSig := TSig))
   unfold mulN Merge.sum
   rw [insertAll_canon (foldr_ins_noKeys [] _), List.nil_append]
 
-end Tamalean.Metatheory.Theories.PerSymbol
+end Tamalean.Metatheory.Theories.SymbolNormalizer
