@@ -34,8 +34,9 @@ nothing.
   elements over the ring of exponents (`builtins: diffie-hellman-additive`, which is not Tamarin's),
   at most one per model, with destructor equations and ground equations on top. Any other
   equation is an error ([§7](#7-term-theory-and-rewrite-semantics)).
-- Models over the module of group elements: no redundancy criteria are proved for it, so their
-  lemmas are proved over every trace only, by `certify_all_traces`; the carrier has no
+- Models over the module of group elements: the frontend declares no redundancy criteria for it
+  (they are proved in the metatheory, but not wired in), so their lemmas are proved over every
+  trace only, by `certify_all_traces`; the carrier has no
   tables of variants at the module's symbols, and there is no source table over every trace
   ([§7.3](#73-the-module-as-a-builtin)).
 - In a `.spthy` file: diff mode and equivalence lemmas, `last`, predicates, macros, processes, the
@@ -1693,11 +1694,13 @@ A model over the module gets what a model over Diffie–Hellman gets, where it a
 
 What it does not get:
 
-- **Redundancy criteria.** They are not proved for the module: normal deduction is proved for
-  Diffie–Hellman and xor only, and the criteria without theory symbols need a carrier that keeps
-  argument-wise roots. Normal construction's requirements are proved for the module's carrier
-  (`DHModule.rtheory_layerAtomsClosed`), and the frontend declares them for the bridge only, not
-  as a criterion. The frontend does not try the criteria, and says so in an info.
+- **Redundancy criteria.** The metatheory proves the built-in criteria with the module's normal
+  deduction sound, with no gap left, for a theory whose symbols are the module's and a model
+  whose rules pass the kernel's checks (`DHModule.DeductionRequirements.holds_iff_module`; the
+  signed Diffie–Hellman model in `Tamalean/Test/Theories/DHModuleDeduction.lean`). The frontend
+  does not declare them yet: it declares normal construction's requirements, proved for the
+  module's carrier (`DHModule.rtheory_layerAtomsClosed`), for the bridge only, and says in an
+  info that the model has no criteria.
   `certify` refuses the model's lemmas, and `certify_all_traces` proves them over every trace.
 - **Source tables.** Over every trace the chains of the theory's deconstructions do not end, so the
   model has no source table; its sources are the exposure analysis's.
