@@ -19,7 +19,7 @@ public import Tamalean.Metatheory.Theories.SymbolNormalizer.GroupEntry
 public import Tamalean.Metatheory.Theories.Group.Slice
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Parts
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Union
-public import Tamalean.Metatheory.Theories.Xor.Table
+public import Tamalean.Metatheory.Theories.Builtins
 public import Tamalean.Metatheory.Theories.Xor
 public import Tamalean.Metatheory.Proof.Checker.RedundancyUnion
 public import Tamalean.Metatheory.Proof.Sources.SourceCasesSound

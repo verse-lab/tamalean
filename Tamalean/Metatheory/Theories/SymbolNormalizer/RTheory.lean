@@ -3,7 +3,6 @@ module
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Laws
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Group
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Ring
-public import Tamalean.Metatheory.Theories.NormalizedEquationalTheory
 public import Tamalean.Metatheory.Theory.JoinSound
 public import Tamalean.Metatheory.Proof.Invariants.ACLayerAtoms
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.Variants
@@ -18,7 +17,8 @@ From `LawfulSymbolNormalizer` alone: `SymbolNormalizer.top` is canonical on cano
 `SymbolNormalizer.rtheory` is the rewrite theory, whose kept symbols keep their arguments
 (`RTheory.keepsArgs`: the search splits an equation of two of their applications) and whose AC-only
 symbols are unions (`RTheory.unions`: the search matches an equation at one), and
-`NormalizedEquationalTheory.ofSymbolNormalizer` the theory the frontend reads.  It records the
+`NormalizedEquationalTheory.ofSymbolNormalizer` the theory the frontend reads
+(`NormalizedEquationalTheory.lean`).  It records the
 tables of variants of the symbols with rules at the root (`SymbolNormalizer.variants`), on which
 the search splits.
 -/
@@ -691,25 +691,3 @@ theorem rtheoryWith_layerAtomsClosed :
 end With
 
 end Tamalean.Metatheory.Theories.SymbolNormalizer
-
-namespace Tamalean.Metatheory.Theories.NormalizedEquationalTheory
-
-open SymbolNormalizer
-
-/-- **A theory described per symbol, with the laws the frontend reads**, from the laws alone:
-the normalizer `P S` and the rules `rules S` are read off their type. -/
-@[instance_reducible] def ofSymbolNormalizer {Symbols : GTermSignature → Type}
-    [T : EquationalTheory Symbols]
-    {P : ∀ {TSig : GTermSignature}, Symbols TSig → SymbolNormalizer TSig}
-    {rules : ∀ {TSig : GTermSignature}, Symbols TSig → Equations TSig}
-    (h : ∀ {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig),
-      LawfulSymbolNormalizer (P S) (T.equations S) (rules S)) :
-    NormalizedEquationalTheory Symbols where
-  toEquationalTheory := T
-  rtheory S := SymbolNormalizer.rtheory (P S) _ (rules S) (h S)
-  rtheory_equations S := SymbolNormalizer.rtheory_equations (h S)
-  composable S := SymbolNormalizer.composable (h S)
-  layerAtomsClosed S := SymbolNormalizer.layerAtomsClosed (h S)
-  swapAtEach S := (SymbolNormalizer.composable (h S)).swapAtEach
-
-end Tamalean.Metatheory.Theories.NormalizedEquationalTheory

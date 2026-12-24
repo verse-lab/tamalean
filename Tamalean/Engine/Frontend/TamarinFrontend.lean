@@ -134,8 +134,8 @@ Surface conventions:
   criteria, with no deconstruction at `T`'s symbols admitted; where `T`'s rule at one symbol
   extracts an argument and its other entries cancel at most to one (an `ExtractingTheory`
   instance, such as the homomorphic tally's), it gets them with that symbol's deconstruction
-  admitted where the rule fires; where `T`'s normalizer is a table (a `SymbolNormalizerTheory`
-  instance), each theory of the table gets the slice of the check it passes (non-cancelling,
+  admitted where the rule fires; where `T` asks for its table's theories' slices (a
+  `TablePartsCriteria` instance), each theory of the table gets the slice of the check it passes (non-cancelling,
   cancelling, group, extracting), or else the exempt slice, and the model the slices' union
   (`emitTheoryParts`): the built-in criteria, or with an exempt theory those up to the
   commutative criterion (an info says so); otherwise none (an info says so), and
@@ -713,9 +713,9 @@ def nonCancellingClass : String := "Tamalean.Metatheory.Theories.NonCancellingTh
 model over it the built-in criteria (`emitExtractingCriteria`). -/
 def extractingClass : String := "Tamalean.Metatheory.Theories.ExtractingTheory"
 
-/-- The class of a supplied theory whose normalizer is a table's, whose theories the frontend
-gives their slices one by one (`emitTheoryParts`). -/
-def symbolNormalizerClass : String := "Tamalean.Metatheory.Theories.SymbolNormalizerTheory"
+/-- The class of a supplied theory whose table's theories the frontend gives their slices one by
+one (`emitTheoryParts`). -/
+def tablePartsClass : String := "Tamalean.Metatheory.Theories.TablePartsCriteria"
 
 /-- **The eight symbols of `diffie-hellman-additive`**: Diffie–Hellman with addition in the
 exponent (no Tamarin builtin) and a product of group elements, the module of group elements over
@@ -1950,19 +1950,18 @@ def partWhy (table : String) (names : List String) : CommandElabM String := do
     cancelling entry nor a group without a merge, and none of its rules extracts an argument"
 
 /-- **The built-in criteria over a supplied theory whose normalizer is a table's**
-(`SymbolNormalizerTheory`), from its theories' slices (`Slice.union`): each theory of the table
+(`TablePartsCriteria`), from its theories' slices (`Slice.union`): each theory of the table
 (`symbolGroups`) gets the slice of the check it passes (`partKind`), the non-cancelling ones one
 slice together, with its layer-atom law from the part's (`TableCarrier.partLayer`).  Those that
 pass none get the exempt slice together, and the model the criteria up to the commutative
 criterion, with an info that names them and says why; so does a table that is one theory whose
-entries are no primitives of it, with the table's law (`SymbolNormalizerTheory.tableLayer`).  `none`
+entries are no primitives of it, with the table's law (`NormalizedEquationalTheory.tableLayer`).  `none`
 where the theory has no instance or a declaration fails, with nothing declared; `some false` where
 a theory of several has entries that are no primitives of it, with an info that says why. -/
 def emitTheoryParts (registry : String) (ground : Bool) : CommandElabM (Option Bool) := do
   let ps := "Tamalean.Metatheory.Theories.SymbolNormalizer"
-  let table := s!"({symbolNormalizerClass}.table theorySymbols)"
-  unless ← tryEmitCmd
-      s!"example : Tamalean.Engine.SymbolNormalizer protocolSig.toGTermSignature :=\n  {table}" do
+  let table := s!"({suppliedClass}.table theorySymbols)"
+  unless ← tryEmitCmd s!"example := {tablePartsClass}.at theorySymbols" do
     return none
   let entries ← try liftTermElabM do Term.withoutErrToSorry do evalStrings (← elabGenerated
       s!"{table}.entries.map fun e => \" \".intercalate \
@@ -1995,7 +1994,7 @@ def emitTheoryParts (registry : String) (ground : Bool) : CommandElabM (Option B
   let parts := (if nonCancelling.isEmpty then [] else [(nonCancelling, PartKind.nonCancelling)]) ++
     others ++ (if exempt.isEmpty then [] else [(exempt, PartKind.exempt)])
   let layer := layerRules ground
-  let carrier := s!"({symbolNormalizerClass}.tableCarrier theorySymbols {layer} _)"
+  let carrier := s!"({suppliedClass}.tableCarrier theorySymbols {layer} _)"
   let T := s!"{registry}Table"
   let heads := s!"[{registry}PairingHead]"
   let split := s!"⟨_, _, _, {registry}_split⟩"
@@ -2007,7 +2006,7 @@ def emitTheoryParts (registry : String) (ground : Bool) : CommandElabM (Option B
   let commName := s!"{registry}Commutative"
   let mut cmds : Array String := #[
     s!"abbrev {T} : Tamalean.Engine.SymbolNormalizer protocolSig.toGTermSignature :=\n" ++
-      s!"  {symbolNormalizerClass}.table theorySymbols",
+      s!"  {suppliedClass}.table theorySymbols",
     pairingHeadCmd registry,
     s!"theorem {commName} : Tamalean.Metatheory.CommutativeDeconstruction.Requirements \
       {registry} :=\n  ⟨by decide +kernel⟩"]
@@ -2015,7 +2014,7 @@ def emitTheoryParts (registry : String) (ground : Bool) : CommandElabM (Option B
   for (names, kind) in parts do
     let sel := s!"{registry}Part{k}"
     let part := s!"({ps}.layer ({ps}.restrict {T} {sel}))"
-    let law := if whole then s!"{symbolNormalizerClass}.tableLayer theorySymbols {layer} _"
+    let law := if whole then s!"{suppliedClass}.tableLayer theorySymbols {layer} _"
       else s!"{carrier}.partLayer {sel} (by decide +kernel)"
     let slice := match kind with
       | .nonCancelling =>
@@ -2025,14 +2024,14 @@ def emitTheoryParts (registry : String) (ground : Bool) : CommandElabM (Option B
           "Tamalean.Metatheory.Theories.Xor.slice " ++
             "(Tamalean.Metatheory.Theories.Xor.PatternLocal.ofCheck\n" ++
             s!"    (registry := {registry}) (inJ := {ps}.layer {T})\n" ++
-            s!"    ({symbolNormalizerClass}.cancelCarrier theorySymbols {layer} _ \
+            s!"    ({suppliedClass}.cancelCarrier theorySymbols {layer} _ \
               (op := Fun.{ctorId op}) (u := Fun.{ctorId u}) (by decide +kernel))\n" ++
             s!"    (by decide +kernel) {split} (by decide) (by decide) {roots}\n" ++
             s!"    (by decide +kernel) (by decide +kernel)) {heads}"
       | .group op i u =>
           "Tamalean.Metatheory.Theories.Group.slice " ++
             s!"(Tamalean.Metatheory.Theories.Group.Local.ofCheck (registry := {registry})\n" ++
-            s!"    ({symbolNormalizerClass}.groupCarrier theorySymbols {layer} _ \
+            s!"    ({suppliedClass}.groupCarrier theorySymbols {layer} _ \
               (op := Fun.{ctorId op}) (i := Fun.{ctorId i}) (u := Fun.{ctorId u}) \
               (by decide +kernel))\n" ++
             s!"    (by decide +kernel) {split} (by decide) (by decide) (by decide)) {heads}"
@@ -2086,7 +2085,7 @@ def emitTheoryParts (registry : String) (ground : Bool) : CommandElabM (Option B
         s!"{name}.deductionEvidence_sound {registry}Facts {merges}"
     else #[
       s!"theorem {laws} : ({registry}).theory.ConstructionLaws :=\n" ++
-      s!"  {symbolNormalizerClass}.constructionLaws theorySymbols {layer} _ \
+      s!"  {suppliedClass}.constructionLaws theorySymbols {layer} _ \
         (by decide +kernel)\n" ++
       "    (by decide +kernel) (by decide)"] ++
       instances s!"{name}.criteria {args}" s!"{name}.evidence {args} {merges}"
