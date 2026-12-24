@@ -152,10 +152,10 @@ abbrev inJ : protocolSig.FunSym → Bool :=
 /-- **xor's facts**, from the table's cancelling entry and the kernel's checks. -/
 theorem xorFacts : Xor.PatternLocal registry .xx .zz inJ :=
   .ofCheck (cancelCarrier_withDestructors (laws theorySymbols) destructors _ _
-      (by simp [perSymbol, Tamalean.Test.Theories.SymbolNormalizerUnion.union,
+      (by simp [perSymbol, Tamalean.Metatheory.Theories.SymbolNormalizer.union,
         Tamalean.Test.Theories.SumXor.XorT.perSymbol, Tamalean.Test.Theories.SumXor.Symbols.xor,
         theorySymbols])
-      (by simp [perSymbol, Tamalean.Test.Theories.SymbolNormalizerUnion.union,
+      (by simp [perSymbol, Tamalean.Metatheory.Theories.SymbolNormalizer.union,
         Tamalean.Test.Theories.SumXor.XorT.perSymbol, Tamalean.Test.Theories.SumXor.Symbols.xor,
         theorySymbols]))
     (by decide +kernel) ⟨_, _, _, registry_split⟩ rfl rfl

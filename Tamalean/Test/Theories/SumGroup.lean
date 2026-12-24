@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Test.Theories.SymbolNormalizerNonCancelling
-public import Tamalean.Test.Theories.SymbolNormalizerUnion
+public import Tamalean.Metatheory.Theories.SymbolNormalizer.Union
 public import Tamalean.Metatheory.Theories.SymbolNormalizer.GroupEntry
 
 /-!
@@ -10,7 +10,7 @@ public import Tamalean.Metatheory.Theories.SymbolNormalizer.GroupEntry
 `GrpT`: an abelian group written as a table, a product `gm ↦ .group gi gu none`, its inverse
 `gi ↦ .inverse gm gu` and its unit.  `SumGrp`: the sum and tag of `MSum`
 (`SymbolNormalizerNonCancelling.lean`) next to it, as one table, the union of the two
-(`SymbolNormalizerUnion.union`).  Both supply their theory to a model with `with_theories`; the
+(`SymbolNormalizer.union`).  Both supply their theory to a model with `with_theories`; the
 models are in `Test/Redundancy/Groups.lean`.  In the union, the sum's laws hold for its symbols
 (`sum_layer`, `sum_offLayer`) and the group's layer-atom law for the group's (`group_layer`).
 -/
@@ -114,10 +114,10 @@ theorem nodup :
 
 /-- **The normalizer**: the union of the two tables. -/
 def perSymbol : SymbolNormalizer TSig :=
-  SymbolNormalizerUnion.union (MSum.perSymbol S.sum) (GrpT.perSymbol S.grp) (nodup S)
+  SymbolNormalizer.union (MSum.perSymbol S.sum) (GrpT.perSymbol S.grp) (nodup S)
 
 theorem laws : LawfulSymbolNormalizer (perSymbol S) (EquationalTheory.equations S) := by
-  symbol_normalizer_laws [perSymbol, SymbolNormalizerUnion.union, MSum.perSymbol, GrpT.perSymbol,
+  symbol_normalizer_laws [perSymbol, SymbolNormalizer.union, MSum.perSymbol, GrpT.perSymbol,
     Symbols.sum, Symbols.grp, GTermPattern.x, GTermPattern.y, GTermPattern.z,
     GTermPattern.x_id, GTermPattern.y_id, GTermPattern.z_id, SymbolNorm.groupEquations]
 
@@ -139,16 +139,16 @@ theorem inSum_iff {f : TSig.FunSym} :
 theorem top_eq : (perSymbol S).top =
     joinTop (rtheory (MSum.perSymbol S.sum) _ _ (MSum.laws S.sum))
       (rtheory (GrpT.perSymbol S.grp) _ _ (GrpT.laws S.grp)) :=
-  SymbolNormalizerUnion.top_union (MSum.laws S.sum) (GrpT.laws S.grp) (nodup S)
+  SymbolNormalizer.top_union (MSum.laws S.sum) (GrpT.laws S.grp) (nodup S)
     (by simp [MSum.perSymbol, Recognized]) (by simp [GrpT.perSymbol, Recognized])
 
 theorem disjoint : (rtheory (MSum.perSymbol S.sum) _ _ (MSum.laws S.sum)).Disjoint
     (rtheory (GrpT.perSymbol S.grp) _ _ (GrpT.laws S.grp)) :=
-  SymbolNormalizerUnion.disjoint (MSum.laws S.sum) (GrpT.laws S.grp) (nodup S)
+  SymbolNormalizer.rtheory_disjoint (MSum.laws S.sum) (GrpT.laws S.grp) (nodup S)
 
 theorem union_of_sum {f : TSig.FunSym} (hf : inSum S f = true) :
     (perSymbol S).isOpaque f = false := by
-  obtain ⟨k, hk⟩ := SymbolNormalizerUnion.mem_of_not_isOpaque ((inSum_iff S).mp hf)
+  obtain ⟨k, hk⟩ := SymbolNormalizer.mem_of_not_isOpaque ((inSum_iff S).mp hf)
   exact isOpaque_of_mem (P := perSymbol S) (List.mem_append_left _ hk)
 
 theorem top_sum {f : TSig.FunSym} (hf : inSum S f = true) (args : List (GTerm TSig)) :
@@ -211,7 +211,7 @@ theorem group_layer :
           | false => rw [(grp_iff S).mpr h'] at h; cases h
         simp [layer, this]
   refine RTheory.withDestructors_layerAtomsLaw_of _ D _ hd (fun f hf => ?_) fun f hf args u hu => ?_
-  · obtain ⟨k, hk⟩ := SymbolNormalizerUnion.mem_of_not_isOpaque ((grp_iff S).mp hf)
+  · obtain ⟨k, hk⟩ := SymbolNormalizer.mem_of_not_isOpaque ((grp_iff S).mp hf)
     exact isOpaque_of_mem (P := perSymbol S) (List.mem_append_right _ hk)
   · change u ∈ layerAtoms _ ((perSymbol S).top f args) at hu
     rw [top_grp S hf, hlay] at hu
