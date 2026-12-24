@@ -27,7 +27,7 @@ open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization Tamalean.Me
   Tamalean.Metatheory.Theories.PerSymbol
 open Tamalean.Test.Theories.PerSymbolNonCancelling (MSum.Symbols MSum.perSymbol MSum.laws
   MSum.nonCancellingB_perSymbol)
-open Tamalean.Examples.HEncMonoid (HEnc.Symbols HEnc.perSymbol HEnc.laws HEnc.rules)
+open Tamalean.Examples.HEncMonoid (HEnc.Symbols HEnc.perSymbol HEnc.laws HEnc.equations)
 
 variable {TSig : GTermSignature}
 
@@ -78,7 +78,7 @@ def tally : HEnc.Symbols TSig where
 end Symbols
 
 /-- **The theory**: the sum's equations and the tally's. -/
-instance theory : EquationalTheory Symbols where
+instance equationalTheory : EquationalTheory Symbols where
   symbols S := [S.msum, S.tag, S.henc, S.hdec, S.pk, S.hadd, S.hunit, S.padd, S.pzero]
   equations S := EquationalTheory.equations S.sum ++ EquationalTheory.equations S.tally
 
@@ -93,7 +93,7 @@ def perSymbol : PerSymbol TSig :=
   PerSymbolUnion.union (MSum.perSymbol S.sum) (HEnc.perSymbol S.tally) (nodup S)
 
 theorem laws : Laws (perSymbol S) (EquationalTheory.equations S) (perSymbol S).equations := by
-  per_symbol_laws [perSymbol, PerSymbolUnion.union, MSum.perSymbol, HEnc.perSymbol, HEnc.rules,
+  per_symbol_laws [perSymbol, PerSymbolUnion.union, MSum.perSymbol, HEnc.perSymbol, HEnc.equations,
     Symbols.sum, Symbols.tally]
 
 instance normalized : NormalizedEquationalTheory Symbols :=

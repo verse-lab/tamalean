@@ -31,7 +31,7 @@ namespace Tamalean.Test.Theories.DHModuleZMod
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
   Tamalean.Engine.Normalization Tamalean.Metatheory.Theories.DHModule
   Tamalean.Engine.Theories.DHModule
-open Tamalean.Spec.Theories.DHModule
+open Tamalean.Engine.Theories.DHModule
 open Tamalean.Test.Theories.DHModule (T syms x y r c g add mul exp gm schnorr
   not_eqs_of_norm)
 

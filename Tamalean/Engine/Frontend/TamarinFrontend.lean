@@ -32,7 +32,7 @@ public meta import Tamalean.Engine.Tactics.KernelRegistry
 A command that accepts near-verbatim Tamarin rule syntax and *generates* the Lean
 protocol definition this framework expects: the `Fun`/`Fact`/`Action` symbol enums,
 the `GProtocolSignature`, one `GProtocolRule`/`GLawfulProtocolRule` per rule, the model
-(`def model : DYModel protocolSig`: its builtins, its equations as written, its rules and its
+(`def model : DYModel protocolSig`: its theories, its equations as written, its rules and its
 restrictions), and the registry the checker and the search run on, the model's split attacker,
 `abbrev registry := SplitAttacker.registry model` (`defaultAttackerRules … ++ protocolRules`),
 with its equations (`ModuloTheory`, the model's),
@@ -124,26 +124,27 @@ Surface conventions:
   attacker, as every model's are;
 * **a theory the model supplies**, `tamarin_theory NAME with_theories [T] … end`: `T` is a
   `NormalizedEquationalTheory` instance, the model declares `T`'s symbols in `functions:`, and the
-  model's builtins hold `T`'s data.  The model gets `T`'s carrier with the model's destructor and
-  ground equations on top, the theory-deconstruction rules for `T`'s symbols, the exposure
-  analysis's sources over every trace (from `T`'s layer-atom law), and the bridge from the textbook
-  attacker (with `T`'s swap law); at the associative and commutative symbol `T` names for the leaf
-  tactics (`leafUnion?`), if any, the leaf tactics' facts for it.  Where `T` cancels at most to an
-  argument (a `NonCancellingTheory` instance, which a table of kept and associative and
-  commutative entries with merges that never cancel has), it gets the built-in redundancy
-  criteria, with no deconstruction at `T`'s symbols admitted; where `T`'s rule at one symbol
-  extracts an argument and its other entries cancel at most to one (an `ExtractingTheory`
+  model's theories hold `T`'s value in the specification (`theory` next to `T`'s `Symbols`, at the
+  symbols in order; `T`'s data is that value at them by `rfl`).  The model gets `T`'s carrier with
+  the model's destructor and ground equations on top, the theory-deconstruction rules for `T`'s
+  symbols, the exposure analysis's sources over every trace (from `T`'s layer-atom law), and the
+  bridge from the textbook attacker (with `T`'s swap law); at the associative and commutative symbol
+  `T` names for the leaf tactics (`leafUnion?`), if any, the leaf tactics' facts for it.  Where `T`
+  cancels at most to an argument (a `NonCancellingTheory` instance, which a table of kept and
+  associative and commutative entries with merges that never cancel has), it gets the built-in
+  redundancy criteria, with no deconstruction at `T`'s symbols admitted; where `T`'s rule at one
+  symbol extracts an argument and its other entries cancel at most to one (an `ExtractingTheory`
   instance, such as the homomorphic tally's), it gets them with that symbol's deconstruction
-  admitted where the rule fires; where `T`'s normalizer is a table (a `PerSymbolTheory`
-  instance), each theory of the table gets the slice of the check it passes (non-cancelling,
-  cancelling, group, extracting), or else the exempt slice, and the model the slices' union
-  (`emitTheoryParts`): the built-in criteria, or with an exempt theory those up to the
-  commutative criterion (an info says so); otherwise none (an info says so), and
-  `certify_all_traces` proves its lemmas over every trace.  It gets no source table, and the tables
-  of variants `T`'s rewrite theory records (for a theory described per symbol, at the symbols its
-  table rewrites at the root by rules, `PerSymbol.variants`), without the theorems about them that
-  completeness reads (`emitCarrierLaws`).  Not supported yet: a second theory or an equational
-  builtin beside `T`, and a `T` with `unionSymbols` or attacker rules;
+  admitted where the rule fires; where `T`'s normalizer is a table (a `PerSymbolTheory` instance),
+  each theory of the table gets the slice of the check it passes (non-cancelling, cancelling, group,
+  extracting), or else the exempt slice, and the model the slices' union (`emitTheoryParts`): the
+  built-in criteria, or with an exempt theory those up to the commutative criterion (an info says
+  so); otherwise none (an info says so), and `certify_all_traces` proves its lemmas over every
+  trace.  It gets no source table, and the tables of variants `T`'s rewrite theory records (for a
+  theory described per symbol, at the symbols its table rewrites at the root by rules,
+  `PerSymbol.variants`), without the theorems about them that completeness reads
+  (`emitCarrierLaws`).  Not supported yet: a second theory or an equational builtin beside `T`, and
+  a `T` with attacker rules;
 * `functions: f/1, g/2` declares symbols (and fixes their order); `equations: d(c(x)) = x`
   declares destructor axioms — the framework represents exactly the subterm-convergent
   ones, and a non-representable equation is a hard error rather than a silent drop.
@@ -211,7 +212,7 @@ symbol is emitted as `unionSymbols` instead, and gives the attacker Tamarin's un
 deconstruction `d_union` (`AttackerRules.kdUnionRule`) and no theory-deconstruction rule; a
 model without an equational builtin emits `defaultAttackerRules protocolSig axioms`.  The
 multiset theory's symbol is emitted as `theorySymbols` too
-(`Tamalean.Spec.Theories.Multiset.Symbols`, as `theorySymbols` names the Diffie–Hellman
+(`Tamalean.Engine.Theories.Multiset.Symbols`, as `theorySymbols` names the Diffie–Hellman
 symbols), and the model's `ModuloTheory` instance lists it as the union symbol of its equations,
 from which the textbook attacker takes the rule that takes a union apart.  The
 frontend only generates that text, so core does not import the theory library: a module using
@@ -492,12 +493,12 @@ inductive VSort where | msg | fresh | pub
   deriving DecidableEq, Inhabited
 
 /-- **A theory the model supplies** (`with_theories`), as the frontend reads it: its
-`NormalizedEquationalTheory` instance, the term of its data (`EquationalTheory`) that the model's
-builtin names, its `Symbols` structure, the structure's fields that are function symbols (the
-model's names of the theory's symbols) and its other fields. -/
+`NormalizedEquationalTheory` instance, its value in the specification (`theory`, next to its
+`Symbols` structure) that the model names, its `Symbols` structure, the structure's fields that
+are function symbols (the model's names of the theory's symbols) and its other fields. -/
 structure SuppliedInfo where
   theory : Name
-  data : String
+  value : Name
   symbols : Name
   symbolFields : Array Name
   proofFields : Array Name
@@ -1247,8 +1248,8 @@ def unionSymbolsName (tables : Tables) : String :=
   if ((tables.theory.map unionBuiltin).getD []).isEmpty then "[]" else "unionSymbols"
 
 /-- **The model's equations and its normalizer**, after the registry: the instance of
-`ModuloTheory registry`, the model's split registry's (the model's equations, its builtins' then
-its own as written, and its builtins' union symbols), the instance of `RegistryCarrier registry`
+`ModuloTheory registry`, the model's split registry's (the model's equations, its builtin's then
+its own as written, and its theories' union symbols), the instance of `RegistryCarrier registry`
 (the normalizer `carrier` the prover computes with), and the instance of `LawfulCarrier registry`
 (the proof that the normalizer decides exactly the equations, transported along
 `registry.theory = carrier` by `rfl`).  The certificate is over the normalizer's rewrite theory
@@ -1256,12 +1257,14 @@ its own as written, and its builtins' union symbols), the instance of `RegistryC
 equations, then its ground ones; given the kind check `model_wellKinded`, that list and the
 model's have the same members, and a normalizer for one is one for the other
 (`SplitAttacker.isNormalizingFor_equations`), whatever the order the model lists its equations
-in.  That the base theory's equations are the builtins' is `fun _ => .rfl` for Tamalean's, whose
-lists are the builtins' own, and `NormalizedEquationalTheory.mem_builtin_equations`, up to order,
-for a theory the model supplies.  The statements read the model's only. -/
+in.  That the base theory's equations are the model's base theories' (`SplitAttacker.baseEquations`)
+is `fun _ => .rfl` for Tamalean's builtins, whose lists are the builtins' own, and
+`NormalizedEquationalTheory.mem_builtin_equations`, up to order, for a theory the model supplies
+(from `theory_eq`).
+The statements read the model's only. -/
 def emitModelTheory (carrier : String) (theory : Option String) : CommandElabM Unit := do
   let baseMem := if theory == some suppliedTheory then
-      s!"{suppliedClass}.mem_builtin_equations theorySymbols"
+      s!"{suppliedClass}.mem_builtin_equations theory_eq"
     else "fun _ => .rfl"
   emitCmd ("instance : Tamalean.Engine.ModuloTheory registry :=\n" ++
     "  inferInstanceAs (Tamalean.Engine.ModuloTheory (Tamalean.Metatheory.SplitAttacker.registry model))")
@@ -1434,7 +1437,7 @@ def unionProofs (theory : Option String) (rtheory : String) (ground : Bool := fa
 its split registry (`registry.textbook`), under the model's restrictions (`HoldsUnder`,
 `SatUnder`) where the theory has any, for a closed formula.  They are
 `SplitAttacker.holds_iff` and `sat_iff` (or their forms without restrictions) at the model:
-its builtins' attacker rules take its unions apart (`model_takesUnionsApart`, by `rfl`) and its
+its theories' attacker rules take its unions apart (`model_takesUnionsApart`, by `rfl`) and its
 restrictions are closed (by the kernel).  The tactics rewrite a lemma of the model with them first
 (`ModelBridge.lean`). -/
 def emitModelBridges (restricted : Bool) : CommandElabM Unit := do
@@ -3184,30 +3187,56 @@ def emitTextbook (registry : String) (theory : Option String) (ground : Bool) :
       from the textbook attacker: the check of its rules (`TextbookAttacker.okB`) or its union \
       laws (`TextbookAttacker.UnionLaws`)"
 
-/-- **The model.**  `model` is what the theory states: its equational
-builtin, by its theory's symbols (`builtins := [⟨theorySymbols⟩]`), its equations (its signature builtins', its `equations:`, implicit pairing's, each once),
-its protocol rules and its restrictions, against the Dolev–Yao attacker (`DYModel`).  The
-equations are listed as the normalizer's rewrite theory lists them: the destructor equations, then
-the ground ones, each in the order the theory writes them.  The registry's equations are then the
-rewrite theory's list itself, which the carrier's laws and the hand-written proofs over a model's
-equations read.  `model_wellKinded` is the kernel's check that every equation is a destructor
-equation or a ground one.  The registry, emitted later, is the model's split attacker,
-`SplitAttacker.registry model`: the default attacker's rules for the model's destructor equations,
-theory symbols and union symbols, then the protocol rules, with its flag that every rule is
-constructor-only: the engine's check of the model's rules against the destructors it infers from
-the model's theory (`SplitAttacker.protocolConstructorOnly`), which rule validity does not ask. -/
-def emitModel (theory : Option String) (equations : Array String) (ruleNames : String)
-    (restricted : Bool) (builtin : String := "⟨theorySymbols⟩") : CommandElabM Unit := do
-  let builtins := match theory with
-    | some b =>
-        if ["diffie-hellman", "xor", "multiset", "diffie-hellman-additive", suppliedTheory].contains
-            b then
-          s!"[{builtin}]"
-        else "[]"
-    | none => "[]"
+/-- The symbols in the generated equations, each once, in the order they first occur. -/
+def equationSymbols (eqs : Array String) : List String := Id.run do
+  let mut out : Array String := #[]
+  for e in eqs do
+    for part in (e.splitOn ".func .").drop 1 do
+      let f := (part.splitOn " ").headD ""
+      unless out.contains f do out := out.push f
+  return out.toList
+
+/-- The value of a theory the model supplies, at the model's symbols. -/
+def suppliedValue (info : SuppliedInfo) : String :=
+  " ".intercalate (info.value.toString :: info.symbolFields.toList.map fun f =>
+    s!".{ctorId (f.toString (escape := false))}")
+
+/-- The theory of the model's equational builtin, at the model's symbols: the specification's value
+(`Tamalean/Spec/Model/Theories/`), or that of a theory the model supplies. -/
+def builtinTheory (tables : Tables) : Option String :=
+  match tables.theory, tables.supplied with
+  | some "diffie-hellman", _ =>
+      some "Tamalean.Spec.Theories.DHGroup.theory .exp .mult .inv .one .DH_neutral"
+  | some "xor", _ => some "Tamalean.Spec.Theories.Xor.theory .xor .zero"
+  | some "multiset", _ => some "Tamalean.Spec.Theories.Multiset.theory .mun"
+  | some "diffie-hellman-additive", _ =>
+      some ("Tamalean.Spec.Theories.DHModule.theory " ++
+        " ".intercalate (moduleSymbols.map fun (f, _) => s!".{ctorId f}"))
+  | _, some info => some (suppliedValue info)
+  | _, none => none
+
+/-- **The model.**  `model` is what the theory states: its theories, its protocol rules and its
+restrictions, against the Dolev–Yao attacker (`DYModel`).  Its theories are its equational builtin
+(`builtin`), then one theory with its other equations (its signature builtins', its `equations:`,
+implicit pairing's, each once) about the symbols in them.  These equations are listed as the
+normalizer's rewrite theory lists them: the destructor equations, then the ground ones, each in
+the order the theory writes them.  The registry's equations are then the rewrite theory's list
+itself, which the carrier's laws and the hand-written proofs over a model's equations read.
+`model_wellKinded` is the kernel's check that every equation of a layer (`SplitAttacker.isLayer`)
+is a destructor equation or a ground one.  The registry, emitted later, is the model's split
+attacker, `SplitAttacker.registry model`: the default attacker's rules for the model's destructor
+equations, theory symbols and union symbols, then the protocol rules, with its flag that every
+rule is constructor-only: the engine's check of the model's rules against the destructors it
+infers from the model's theory (`SplitAttacker.protocolConstructorOnly`), which rule validity does
+not ask. -/
+def emitModel (builtin : Option String) (equations : Array String) (ruleNames : String)
+    (restricted : Bool) : CommandElabM Unit := do
+  let own := "{ symbols := [" ++
+    ", ".intercalate ((equationSymbols equations).map fun f => s!".{f}") ++ "]\n" ++
+    "      equations := [" ++ ", ".intercalate equations.toList ++ "] }"
   emitCmd ("def model : Tamalean.Spec.DYModel protocolSig where\n" ++
-    (if builtins == "[]" then "" else s!"  builtins := {builtins}\n") ++
-    "  userEquations := [" ++ ", ".intercalate equations.toList ++ "]\n" ++
+    "  theories := [" ++ String.join (builtin.toList.map (· ++ ",")) ++ "\n    " ++ own ++
+      "]\n" ++
     s!"  protocolRules := [{ruleNames}]" ++
     (if restricted then "\n  restrictions := restrictions" else ""))
   emitCmd ("theorem model_wellKinded : Tamalean.Metatheory.SplitAttacker.wellKinded model = true := " ++
@@ -3303,9 +3332,10 @@ def theoryEquations (items : Array Syntax) : GenM (Array Syntax) := do
   return eqs
 
 /-- **The symbols of the theory the model supplies**, in its namespace `nm`: `theorySymbols`, the
-model's symbols as the fields of the theory's structure, its other fields by `decide`, and
-`builtinSymbols`, those that get the theory deconstructions (`SplitAttacker.Builtin.theorySymbols`).
-A supplied theory with union symbols or attacker rules is not supported yet. -/
+model's symbols as the fields of the theory's structure, its other fields by `decide`;
+`theory_eq`, that the theory at them is its value in the specification; and `builtinSymbols`,
+those that get the theory deconstructions (`SplitAttacker.deconstructed`).  A supplied theory with
+attacker rules is not supported yet. -/
 def emitSuppliedSymbols (nm : Name) (info : SuppliedInfo) : CommandElabM Unit := do
   let fail {α : Type} (msg : MessageData) : CommandElabM α := do
     emitCmd s!"end {nm}"
@@ -3321,23 +3351,26 @@ def emitSuppliedSymbols (nm : Name) (info : SuppliedInfo) : CommandElabM Unit :=
   let names (src : String) : CommandElabM (List String) := do
     try liftTermElabM do evalStrings (← elabGenerated src)
     catch e => fail e.toMessageData
-  let unions ← names "(Tamalean.Spec.EquationalTheory.unionSymbols theorySymbols).map \
-    protocolSig.funName"
-  let rules ← names "(Tamalean.Spec.EquationalTheory.attackerRules (Sig := protocolSig) \
+  let rules ← names "(Tamalean.Engine.EquationalTheory.attackerRules (Sig := protocolSig) \
     theorySymbols).map (·.rule.name)"
-  unless unions.isEmpty && rules.isEmpty do
-    fail m!"tamarin_theory: `{info.theory}` has union symbols or attacker rules, which a theory \
-      the model supplies may not have yet"
-  let syms ← names "(Tamalean.Metatheory.SplitAttacker.Builtin.theorySymbols \
-    (⟨theorySymbols⟩ : Tamalean.Spec.Model.Builtin protocolSig.toGTermSignature)).map \
-    protocolSig.funName"
+  unless rules.isEmpty do
+    fail m!"tamarin_theory: `{info.theory}` has attacker rules, which a theory the model supplies \
+      may not have yet"
+  unless ← tryEmitCmd ("theorem theory_eq : Tamalean.Engine.EquationalTheory.theory \
+      (Sig := protocolSig) theorySymbols =\n    (" ++ suppliedValue info ++
+      " : Tamalean.Spec.Theory protocolSig) := rfl") do
+    fail m!"tamarin_theory: `{info.theory}` at the model's symbols is not `{info.value}` there \
+      (`EquationalTheory.theory` of its symbols must be its value in the specification by `rfl`)"
+  let syms ← names ("(Tamalean.Metatheory.SplitAttacker.deconstructed (" ++
+    suppliedValue info ++ " : Tamalean.Spec.Theory protocolSig)).map protocolSig.funName")
   emitCmd ("def builtinSymbols : List Fun := [" ++
     ", ".intercalate (syms.map fun c => s!".{ctorId c}") ++ "]")
 
 /-- **A theory the model supplies** (`with_theories [T]`): `T` is a `NormalizedEquationalTheory`
 instance over a structure of symbols.  The theory's symbols are the structure's fields of function
-symbols, which the model declares in `functions:` by these names.  The model's builtin names `T`'s
-data where it is a constant (`toEquationalTheory := c`), so that its statements read only that. -/
+symbols, which the model declares in `functions:` by these names.  The model names the theory's
+value in the specification, `theory` next to the structure, at these symbols in order, so that its
+statements read only the specification's values. -/
 def readSupplied (T : Syntax) : CommandElabM SuppliedInfo := do
   let n ← liftCoreM <| realizeGlobalConstNoOverloadWithInfo T
   let env ← getEnv
@@ -3368,15 +3401,16 @@ def readSupplied (T : Syntax) : CommandElabM SuppliedInfo := do
   unless found do
     throwErrorAt T "tamarin_theory: `{n}` is not the instance of `{suppliedClass} {S}` that Lean \
       finds: declare it with `instance`, as the one for `{S}`"
-  -- its data: the constant `T` takes it from, or else its projection
-  let parent : Option Expr ← liftTermElabM do
-    match ci.value? with
-    | some v => return (← Meta.zetaReduce v).consumeMData.getAppArgs[1]?.map (·.consumeMData)
-    | none => return none
-  let data := match parent with
-    | some (Expr.const c _) => c.toString
-    | _ => s!"(@{suppliedClass}.toEquationalTheory _ {n})"
-  return { theory := n, data, symbols := S, symbolFields := syms, proofFields := proofs }
+  -- its value in the specification, which the model names
+  let value := S.getPrefix ++ `theory
+  let isValue := match env.find? value with
+    | some vi => vi.type.getForallBody.isAppOf ``Tamalean.Spec.Theory
+    | none => false
+  unless isValue do
+    throwErrorAt T "tamarin_theory: `{n}` has no value in the specification: declare \
+      `{value}`, a `Tamalean.Spec.Theory` at the symbols of `{S}` in their order, as the \
+      builtins' (`Tamalean.Spec.Theories.Xor.theory`)"
+  return { theory := n, value, symbols := S, symbolFields := syms, proofFields := proofs }
 
 /-- Read a theory's items (`tamitem` nodes) and emit the model in `namespace nm`: the symbol
 enums, the signature, one `GLawfulProtocolRule` per rule, the equations, the model (`emitModel`),
@@ -3528,7 +3562,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
   -- deconstruction `[KD (x ++ y)] --> [KD x]` (`AttackerRules.kdUnionRule`: Tamarin's
   -- `d_union`), and gets no theory-deconstruction rule, as in Tamarin.  A model without an
   -- equational builtin passes nothing, and gets neither.  The registry computes them from the
-  -- model's builtin (`SplitAttacker.theorySymbols`, `unionSymbols`); these lists name them
+  -- model's theories (`SplitAttacker.theorySymbols`, `unionSymbols`); these lists name them
   -- for the registry's facts (`emitRegistryFacts`).
   let builtinSyms : List String := (tables.theory.map theoryDeconstructed).getD []
   let unionSyms : List String := (tables.theory.map unionBuiltin).getD []
@@ -3539,22 +3573,22 @@ def elabTheory (nm : Name) (items : Array Syntax)
     emitCmd ("def unionSymbols : List Fun := [" ++
       String.intercalate ", " (unionSyms.map (fun c => s!".{ctorId c}")) ++ "]")
   if tables.theory == some "diffie-hellman" then
-    emitCmd "def theorySymbols : Tamalean.Spec.Theories.DHGroup.Symbols \
+    emitCmd "def theorySymbols : Tamalean.Engine.Theories.DHGroup.Symbols \
       protocolSig.toGTermSignature := \
       ⟨.exp, .mult, .inv, .one, .DH_neutral, by decide, by decide⟩"
   if tables.theory == some "diffie-hellman-additive" then
-    emitCmd ("def theorySymbols : Tamalean.Spec.Theories.DHModule.Symbols \
+    emitCmd ("def theorySymbols : Tamalean.Engine.Theories.DHModule.Symbols \
       protocolSig.toGTermSignature :=\n  ⟨" ++
       ", ".intercalate (moduleSymbols.map fun (f, _) => s!".{ctorId f}") ++
       ", by decide, by decide⟩")
   -- Xor's symbols, as the model names its builtin (`emitModel`).
   if tables.theory == some "xor" then
-    emitCmd "def theorySymbols : Tamalean.Spec.Theories.Xor.Symbols \
+    emitCmd "def theorySymbols : Tamalean.Engine.Theories.Xor.Symbols \
       protocolSig.toGTermSignature := ⟨.xor, .zero, by decide⟩"
   -- The multiset theory names its union the same way; the model's split attacker takes it apart
   -- (`SplitAttacker.unions`).
   if tables.theory == some "multiset" then
-    emitCmd "def theorySymbols : Tamalean.Spec.Theories.Multiset.Symbols \
+    emitCmd "def theorySymbols : Tamalean.Engine.Theories.Multiset.Symbols \
       protocolSig.toGTermSignature := ⟨.mun, rfl⟩"
   if let some info := tables.supplied then emitSuppliedSymbols nm info
   -- **The model's equational theory.**  A builtin below, the destructor equations (implicit
@@ -3563,9 +3597,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
   -- are destructor equations.
   -- The theory's restrictions, then the model.
   let restricted ← restrictions tables
-  emitModel tables.theory written ruleNames restricted <| match tables.supplied with
-    | some info => s!"@Tamalean.Spec.Model.Builtin.mk _ _ {info.data} theorySymbols"
-    | none => "⟨theorySymbols⟩"
+  emitModel (builtinTheory tables) written ruleNames restricted
   -- A model with ground equations takes its own path (`emitGroundModel`).
   unless groundDefs.isEmpty do
     emitGroundModel tables groundDefs ruleNames restricted

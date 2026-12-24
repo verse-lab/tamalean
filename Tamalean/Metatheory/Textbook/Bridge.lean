@@ -216,7 +216,7 @@ destructor constructions and none against the textbook attacker
 namespace TextbookAttacker
 
 open Tamalean.Spec.TextbookAttacker
-open Tamalean.Spec.Theories.Multiset (takeApart)
+open Tamalean.Engine.Theories.Multiset (takeApart)
 open Tamalean.Metatheory.DeconstructionFirst Tamalean.Engine.DeconstructionFirst
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [ModuloTheory registry]
@@ -236,7 +236,7 @@ theorem actions_not_KU {lr : GLawfulProtocolRule Sig} (hmem : lr ∈ registry.te
   rcases registry.mem_textbook.mp hmem with h | ⟨S, -, rfl⟩ | ⟨-, hr⟩
   · rcases (mem_baseRules Sig).mp h with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩ <;>
       simp [TextbookAttacker.fr, recv, send, pub, fresh, apply, applyRule]
-  · simp [takeApart]
+  · simp [takeApart, Tamalean.Spec.Theories.Multiset.takeApart]
   · intro A hA p hAp
     have h := GProtocolRule.actionsProtocolOnly_of_valid (hr ▸ lr.valid)
     simp only [GProtocolRule.actionsProtocolOnly, List.all_eq_true] at h

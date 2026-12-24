@@ -361,7 +361,7 @@ destructors from an instance, which a model gets from its layer of destructor eq
 instance : Destructors sig.toGTermSignature := .none _
 
 /-- The symbol of the multiset theory. -/
-def theorySymbols : Tamalean.Spec.Theories.Multiset.Symbols sig.toGTermSignature :=
+def theorySymbols : Tamalean.Engine.Theories.Multiset.Symbols sig.toGTermSignature :=
   ⟨.mun, rfl⟩
 
 /-- No rule; its equations are the multiset theory's, its normalizer the multiset normalizer. -/

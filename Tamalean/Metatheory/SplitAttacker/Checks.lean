@@ -21,11 +21,12 @@ registry:
 * **the constructor-only flag**: proved in `SplitAttacker.registry` itself;
 * **the union laws**, for a model without a union builtin (`unionLaws_of_unions_nil`).
 
-**The order of the equations.**  The normalizer's rewrite theory lists the destructor equations
-before the ground ones; a model lists them as the user wrote them.  Given the per-model kind check
-(`wellKinded`), the two lists have the same members (`mem_userEquations_iff`), and a normalizer
-for one is one for the other (`isNormalizingFor_equations`).  So the carrier's certificate, proved over the engine's order,
-serves the model's equations.
+**The order of the equations.**  The normalizer's rewrite theory lists the base theories'
+equations, then the destructor equations, then the ground ones; a model lists its theories'
+equations in its own order.  Given the per-model kind check (`wellKinded`), the two lists have the
+same members (`mem_equations_iff`, `mem_layerEquations_iff`), and a normalizer for one is one for
+the other (`isNormalizingFor_equations`).  So the carrier's certificate, proved over the engine's
+order, serves the model's equations.
 -/
 
 @[expose] public section
@@ -295,6 +296,19 @@ theorem isNormalizingFor_congr {E E' : Equations Sig.toGTermSignature}
     IsNormalizingFor E' N := fun s t =>
   ⟨fun h => (hN s t).mp (EquationalEq.mono h₂ h), fun h => EquationalEq.mono h₁ ((hN s t).mpr h)⟩
 
+/-- **A model's equations are its base theories' and its layers'.** -/
+theorem mem_equations_iff (M : DYModel Sig)
+    (e : GTermPattern Sig.toGTermSignature × GTermPattern Sig.toGTermSignature) :
+    e ∈ M.equations ↔ e ∈ baseEquations M ∨ e ∈ layerEquations M := by
+  show e ∈ M.theories.flatMap (·.equations) ↔ _
+  simp only [baseEquations, layerEquations, List.mem_flatMap, List.mem_filter]
+  constructor
+  · rintro ⟨T, hT, he⟩
+    cases hl : isLayer T
+    · exact .inl ⟨T, ⟨hT, by simp [hl]⟩, he⟩
+    · exact .inr ⟨T, ⟨hT, hl⟩, he⟩
+  · rintro (⟨T, ⟨hT, -⟩, he⟩ | ⟨T, ⟨hT, -⟩, he⟩) <;> exact ⟨T, hT, he⟩
+
 /-! ## The checks of a model's split registry -/
 
 /-- **The textbook check holds of every model's split registry**, with no hypothesis. -/
@@ -306,7 +320,7 @@ theorem okB_registry (M : DYModel Sig) [RegistryCarrier (registry M)] [LawfulCar
     (fun ax hax => by
       obtain ⟨e, he, hr⟩ := List.mem_filterMap.mp hax
       rw [eqOf_destructorRule? hr]
-      exact List.mem_append_right _ he)
+      exact (mem_equations_iff M e).mpr (.inr he))
     (fun u hu => by
       obtain ⟨T, hT, rfl⟩ := List.mem_map.mp hu
       exact ⟨T, hT, rfl⟩)
@@ -324,11 +338,12 @@ theorem protocolSplit (M : DYModel Sig) [RegistryCarrier (registry M)]
   ⟨rfl, fun R h => ⟨by simpa using List.all_eq_true.mp M.protocol R h,
     List.all_eq_true.mp hco R h⟩⟩
 
-/-- **The equations in the engine's order have the model's members**, given the per-model kind
-check: the normalizer's rewrite theory lists its destructor equations before its ground ones. -/
-theorem mem_userEquations_iff (M : DYModel Sig) (h : wellKinded M = true)
+/-- **The layer equations in the engine's order have the model's members**, given the per-model
+kind check: the normalizer's rewrite theory lists its destructor equations before its ground
+ones. -/
+theorem mem_layerEquations_iff (M : DYModel Sig) (h : wellKinded M = true)
     (e : GTermPattern Sig.toGTermSignature × GTermPattern Sig.toGTermSignature) :
-    e ∈ M.userEquations ↔ e ∈ (destructorRules M).map (eqOf ·.rule) ++ groundEquations M := by
+    e ∈ layerEquations M ↔ e ∈ (destructorRules M).map (eqOf ·.rule) ++ groundEquations M := by
   constructor
   · intro he
     have hk := List.all_eq_true.mp h e he
@@ -346,11 +361,10 @@ theorem mem_userEquations_iff (M : DYModel Sig) (h : wellKinded M = true)
     · exact (List.mem_filter.mp hg).1
 
 /-- **The carrier's certificate, in the engine's order, is one for the model's equations**, so
-the frontend may emit the model's equations in the order the user wrote them, and the builtins'
-equations (`base`, the base rewrite theory's) may come in any order. -/
+the frontend may emit the model's equations in any order, and the base theories' equations
+(`base`, the base rewrite theory's) may come in any order. -/
 theorem isNormalizingFor_equations (M : DYModel Sig) (h : wellKinded M = true)
-    {base : Equations Sig.toGTermSignature}
-    (hbase : ∀ e, e ∈ base ↔ e ∈ M.builtins.flatMap (fun b => b.theory.equations b.S))
+    {base : Equations Sig.toGTermSignature} (hbase : ∀ e, e ∈ base ↔ e ∈ baseEquations M)
     {N : Sig.GTerm → Sig.GTerm}
     (hN : IsNormalizingFor (base ++
       ((destructorRules M).map (eqOf ·.rule) ++ groundEquations M)) N) :
@@ -358,8 +372,7 @@ theorem isNormalizingFor_equations (M : DYModel Sig) (h : wellKinded M = true)
   have hmem : ∀ e, e ∈ M.equations ↔ e ∈ base ++
       ((destructorRules M).map (eqOf ·.rule) ++ groundEquations M) := by
     intro e
-    show e ∈ M.builtins.flatMap (fun b => b.theory.equations b.S) ++ M.userEquations ↔ _
-    rw [List.mem_append, List.mem_append, mem_userEquations_iff M h e, hbase]
+    rw [mem_equations_iff, List.mem_append, mem_layerEquations_iff M h e, hbase]
   exact isNormalizingFor_congr (fun e he => (hmem e).mpr he)
     (fun e he => (hmem e).mp he) hN
 

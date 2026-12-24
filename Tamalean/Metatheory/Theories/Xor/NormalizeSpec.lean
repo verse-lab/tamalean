@@ -31,7 +31,7 @@ is xor's instance of the shared AC-with-unit layer `Tamalean.Metatheory.Theories
 namespace Tamalean.Metatheory.Theories.Xor
 open Tamalean.Engine.Theories Tamalean.Engine.Theories.Xor
 
-open Tamalean.Spec.Theories.Xor
+open Tamalean.Engine.Theories.Xor
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
   Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 

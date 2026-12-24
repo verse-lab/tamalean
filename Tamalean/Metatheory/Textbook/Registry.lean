@@ -39,7 +39,7 @@ is `m`, and `(x ⊕ y) ⊕ y` is `x`.  Freshness is the default attacker's `fr`,
 **Taking a union apart.**  No application yields a part of a union, so the attacker has one more
 rule per union symbol: he learns `~s` from `~s ++ 'a'`.  The union symbols are those the model's
 equations name (`ModuloTheory.unions`): the symbol of the multiset theory
-(`Tamalean.Spec.Theories.Multiset.Symbols`) under `builtins: multiset`, none otherwise.  In
+(`Tamalean.Engine.Theories.Multiset.Symbols`) under `builtins: multiset`, none otherwise.  In
 Tamarin the flag `enableMSet` of a signature (`MaudeSig`, `lib/term/src/Term/Maude/Signature.hs`)
 adds the union symbol and its intruder rules, among them `d_union`, `[!KD(x ++ y)] --> [!KD(x)]`
 (`multisetIntruderRules`, `lib/theory/src/Theory/Tools/IntruderRules.hs`:386-399), the same rule
@@ -100,7 +100,7 @@ open Tamalean.Engine
 namespace TextbookAttacker
 
 open Tamalean.Spec.TextbookAttacker
-open Tamalean.Spec.Theories.Multiset (takeApart)
+open Tamalean.Engine.Theories.Multiset (takeApart)
 
 variable (Sig : GProtocolSignature) [Destructors Sig.toGTermSignature]
 
@@ -313,7 +313,7 @@ theorem apply_mem_textbook (f : Sig.FunSym) :
   List.mem_append_left _ (TextbookAttacker.apply_mem_rulesWith Sig f)
 
 theorem takeApart_mem_textbook
-    {S : Tamalean.Spec.Theories.Multiset.Symbols Sig.toGTermSignature}
+    {S : Tamalean.Engine.Theories.Multiset.Symbols Sig.toGTermSignature}
     (hS : S ∈ ModuloTheory.unions registry) :
     Theories.Multiset.takeApart Sig S ∈ registry.textbook.rules :=
   List.mem_append_left _ (TextbookAttacker.takeApart_mem_rulesWith Sig hS)

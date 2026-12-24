@@ -11,7 +11,8 @@ meta import Tamalean.Metatheory.Normalized.QuotientTransfer
 `Model.lean` reads every equation of `dh.spthy`:
 
 * Tamarin's `diffie-hellman` builtin: AC multiplication of exponents together with
-  Lankford's thirteen rules (`EquationalTheory.equations` of `Tamalean.Spec.Theories.DHGroup.Symbols`);
+  Lankford's thirteen rules (`EquationalTheory.equations` of
+  `Tamalean.Engine.Theories.DHGroup.Symbols`);
 * the six destructor equations `extract(sign(m, k)) = m` and `exᵢ(format(…)) = xᵢ`, and implicit
   pairing's two;
 * the ground equation `verify(sign(m, k), pk(k)) = true`.
@@ -49,7 +50,7 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Examples.DH.Dh
 /-! ## The equational theory the statements mention -/
 
 /-- The symbols of Tamarin's DH theory, as this model names them. -/
-@[expose] def dhSyms : Tamalean.Spec.Theories.DHGroup.Symbols protocolSig.toGTermSignature :=
+@[expose] def dhSyms : Tamalean.Engine.Theories.DHGroup.Symbols protocolSig.toGTermSignature :=
   ⟨Fun.exp, Fun.mult, Fun.inv, Fun.one, Fun.DH_neutral, by decide, by decide⟩
 
 /-- **The equational theory the statements below mention**: all of `dh.spthy`'s.  That is

@@ -57,7 +57,7 @@ namespace TextbookAttacker
 /-! ## Blocks of the attacker -/
 
 open Tamalean.Spec.TextbookAttacker
-open Tamalean.Spec.Theories.Multiset (takeApart)
+open Tamalean.Engine.Theories.Multiset (takeApart)
 
 section Blocks
 
@@ -617,7 +617,7 @@ theorem textbook_freshPayloadCheck (registry : GRuleRegistry Sig) [RegistryCarri
   rcases registry.mem_textbook.mp hlr with h | ⟨S, -, rfl⟩ | ⟨-, hr⟩
   · rcases (mem_baseRules Sig).mp h with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩ <;>
       simp_all [TextbookAttacker.fr, recv, send, pub, fresh, apply, applyRule]
-  · simp_all [takeApart]
+  · simp_all [takeApart, Tamalean.Spec.Theories.Multiset.takeApart]
   · have hc := GProtocolRule.conclusionsProtocolOnly_of_valid (hr ▸ lr.valid)
     simp only [GProtocolRule.conclusionsProtocolOnly, List.all_eq_true] at hc
     have := hc fp hfp
@@ -634,7 +634,7 @@ include hok hU
 
 /-- **Taking a union apart is simulated by the split attacker with destructor constructions**,
 keeping the invariant. -/
-theorem simulate_takeApart {S : Tamalean.Spec.Theories.Multiset.Symbols Sig.toGTermSignature}
+theorem simulate_takeApart {S : Tamalean.Engine.Theories.Multiset.Symbols Sig.toGTermSignature}
     (hS : S ∈ ModuloTheory.unions registry) {v : Sig.TermValuation} {sT sT' sF : GState Sig}
     (ht : GTransition registry.textbook sT ⟨takeApart Sig S, v, registry.theory⟩ sT')
     (hrel : Rel (toSplit Sig) sT sF) (hinv : Inv registry sT sF) :
@@ -650,7 +650,8 @@ theorem simulate_takeApart {S : Tamalean.Spec.Theories.Multiset.Symbols Sig.toGT
   obtain ⟨-, hua, -, hd⟩ := hU.union_parts hu
   have hxn : T.normTerm x = x := T.normTerm_idempotent _
   have hKw : knowFact Sig w ∈ sT.persistent :=
-    mem_pre_of_premise ht (by simp [GStep.premise, takeApart, evalT_know, w, hSu]) rfl
+    mem_pre_of_premise ht (by simp [GStep.premise, takeApart,
+      Tamalean.Spec.Theories.Multiset.takeApart, evalT_know, w, hSu]) rfl
   rcases (hinv w hKw).2 with hKD | ⟨-, hel⟩
   · -- the union deconstruction, and `coerce`
     obtain ⟨lr, hlr, hr⟩ := hd
@@ -809,10 +810,10 @@ theorem simulate_union_step {pre : GDetailedTrace Sig} {sT sT' sF : GState Sig}
     obtain ⟨blk, sF', hb, hKU, hO⟩ := simulate_takeApart hok hU hS ht hrel hinv
     have hconc : (⟨takeApart Sig S, v, T⟩ : GStep Sig).conclusion =
         {knowFact Sig (T.normTerm (v ⟨0⟩))} := by
-      simp [GStep.conclusion, takeApart, evalT_know]
+      simp [GStep.conclusion, takeApart, Tamalean.Spec.Theories.Multiset.takeApart, evalT_know]
     have hprem : (⟨takeApart Sig S, v, T⟩ : GStep Sig).premise =
         {knowFact Sig (T.normTerm (.func S.mun [v ⟨0⟩, v ⟨1⟩]))} := by
-      simp [GStep.premise, takeApart, evalT_know]
+      simp [GStep.premise, takeApart, Tamalean.Spec.Theories.Multiset.takeApart, evalT_know]
     have hsingle : ∀ t : Sig.GTerm, filterLinear ({knowFact Sig t} : Multiset (GFact Sig)) = 0 :=
       fun t => filterLinear_eq_zero fun f hf => by
         rw [Multiset.mem_singleton] at hf

@@ -27,7 +27,7 @@ namespace Tamalean.Test.Theories.DHModuleLayer
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
   Tamalean.Engine.Normalization Tamalean.Metatheory.Theories.DHModule
   Tamalean.Engine.Theories.DHModule
-open Tamalean.Spec.Theories.DHModule
+open Tamalean.Engine.Theories.DHModule
 
 inductive Fn where
   | add | neg | zero | mult | one | exp | neutral | gmult | senc | sdec

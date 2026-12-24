@@ -1,6 +1,7 @@
 module
 
-public import Tamalean
+public import Tamalean.Spec.Model.Theory
+public import Tamalean.Spec.Model.Theories.AC
 
 /-!
 # Additively homomorphic encryption, a theory of the example's own
@@ -17,8 +18,9 @@ It is outside the equations Tamarin supports, which must have finite variants (a
 homomorphic over an associative and commutative one has none), and the engine has no builtin for
 it: its normalizer and proofs are in this folder (`Normalize.lean`, `Laws.lean`).
 
-This file is the theory's data, which the model's statements read; `Model.lean` supplies it, with
-its normalizer and laws, to the model the reader reads from `henc_tally.spthy`.
+This file is the theory's value in the specification, which the model's statements read; it
+imports only the specification.  `Model.lean` supplies the theory, with its normalizer and laws,
+to the model the reader reads from `henc_tally.spthy`.
 -/
 
 @[expose] public section
@@ -53,22 +55,24 @@ structure Symbols (TSig : GTermSignature) where
   /-- the arity per symbol -/
   arities : [henc, hdec, pk, hadd, hunit, padd, pzero].map TSig.funArity = [2, 2, 1, 2, 0, 2, 0]
 
-/-- The four equations besides AC. -/
-def rules {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
+/-- The equations: AC for `padd` and `hadd` (`AC.equations`) and four more. -/
+def equations {TSig : GTermSignature} (henc hdec pk hadd hunit padd pzero : TSig.FunSym) :
+    Equations TSig :=
+  Theories.AC.equations padd ++ Theories.AC.equations hadd ++
   [ -- padd(x, pzero) = x
-    (.func S.padd [x, .func S.pzero []], x),
+    (.func padd [x, .func pzero []], x),
     -- hadd(x, hunit) = x
-    (.func S.hadd [x, .func S.hunit []], x),
+    (.func hadd [x, .func hunit []], x),
     -- hadd(henc(x, z), henc(y, z)) = henc(padd(x, y), z)
-    (.func S.hadd [.func S.henc [x, z], .func S.henc [y, z]], .func S.henc [.func S.padd [x, y], z]),
+    (.func hadd [.func henc [x, z], .func henc [y, z]], .func henc [.func padd [x, y], z]),
     -- hdec(henc(x, pk(y)), y) = x
-    (.func S.hdec [.func S.henc [x, .func S.pk [y]], y], x) ]
+    (.func hdec [.func henc [x, .func pk [y]], y], x) ]
 
-/-- **The theory**: its seven symbols, AC for `padd` and `hadd` (`AC.equations`), the four
-equations above, and no attacker rule. -/
-instance theory : EquationalTheory Symbols where
-  symbols S := [S.henc, S.hdec, S.pk, S.hadd, S.hunit, S.padd, S.pzero]
-  equations S := Theories.AC.equations S.padd ++ Theories.AC.equations S.hadd ++ rules S
+/-- **The theory**: its seven symbols, their equations, and no attacker rule. -/
+def theory {Sig : GProtocolSignature} (henc hdec pk hadd hunit padd pzero : Sig.FunSym) :
+    Theory Sig where
+  symbols := [henc, hdec, pk, hadd, hunit, padd, pzero]
+  equations := equations henc hdec pk hadd hunit padd pzero
 
 end HEnc
 

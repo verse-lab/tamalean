@@ -20,33 +20,30 @@ public import Tamalean.Spec.Model.Theories.AsymmetricEncryption
 public import Tamalean.Spec.Model.Theories.Signing
 public import Tamalean.Spec.Model.Theories.RevealingSigning
 public import Tamalean.Spec.Model.Theories.Pairing
-public import Tamalean.Spec.Model.Builtin
+public import Tamalean.Spec.Model.Theory
 
 /-!
 # A model
 
-A model is what a human writes down about a protocol: its builtins, its equations as
-written, its attacker, its protocol rules and its restrictions, over a signature.  This file has
-the data and the functions of it that a statement reads: the model's equations (its builtins'
-then the user's, `Model.equations`) and the rules of its traces (the attacker's then the
-protocol's, `Model.rules`).  What its traces
+A model is what a human writes down about a protocol: its theories, its attacker, its protocol
+rules and its restrictions, over a signature.  This file has the data and the functions of it that
+a statement reads: the model's equations (its theories', `Model.equations`) and the rules of its
+traces (the attacker's then the protocol's, `Model.rules`).  What its traces
 are and what a lemma states are in `Tamalean/Spec/Statements.lean`.
 
 **The library.**  This file is the root of the library `Tamalean.Spec.Model`, whose other files are
 in `Tamalean/Spec/Model/`: signatures, terms, facts and actions (each one type parametric in the
 type of variables to cover ground terms and patterns), their instantiation, rules and rule validity,
-trace formulas, equations, the builtins' theories and the textbook attacker's rules.  It imports nothing
-outside Lean, so the engine, which is compiled to native code, can import it and it is compiled with the
-engine (`lakefile.toml`).  The folder adds no namespace: its names are below `Tamalean.Spec`.  The
-files under `Tamalean/Spec/Model/Proofs/` hold proofs only and need not be read.
+trace formulas, equations, theories (the builtins' among them) and the textbook attacker's rules.
+It imports nothing outside Lean, so the engine, which is compiled to native code, can import it
+and it is compiled with the engine (`lakefile.toml`).  The folder adds no namespace: its names
+are below `Tamalean.Spec`.  The files under `Tamalean/Spec/Model/Proofs/` hold proofs only and
+need not be read.
 
-**Builtins** (Diffie–Hellman, its additive form, xor, multiset, hashing, the encryptions, the
-signings, pairing) are in `Tamalean/Spec/Model/Builtin.lean`, and their theories in
-`Tamalean/Spec/Model/Theories/`.
-
-**Equations.**  `Model.userEquations` is one list of pairs `(lhs, rhs)`, in the order the user
-wrote them, as Tamarin's `equations:`.  The engine reads two kinds: `f(args) = x` with `x` a variable of
-an argument, and `f(args) = c` with `c` a nullary symbol.
+**Theories** (`Tamalean/Spec/Model/Theory.lean`) give the function symbols their meaning: the
+builtins' (Diffie–Hellman, its additive form, xor, multiset, hashing, the encryptions, the
+signings, pairing), in `Tamalean/Spec/Model/Theories/`, and any other, such as the equations a
+Tamarin file writes.
 
 **The attacker** is a field: a model may have any attacker.  `DYModel` fixes it to the
 Dolev–Yao attacker, which we call the textbook attacker.  The frontend generates `DYModel`s,
@@ -61,20 +58,12 @@ adds a name to `Model` (`scripts/guards/SpecBoundary.lean` checks).
 
 namespace Tamalean.Spec
 
-/-- **A model**: its builtins, its equations as written, its attacker's rules, its protocol rules
-and its restrictions, over the signature `Sig`.  The protocol rules are of protocol role
-(`protocol`, decided when the model is defined), no symbol belongs to two builtins, and no symbol
-a builtin shares is another's own. -/
+/-- **A model**: its theories, its attacker's rules, its protocol rules and its restrictions, over
+the signature `Sig`.  The protocol rules are of protocol role (`protocol`, decided when the model
+is defined). -/
 structure Model (Sig : GProtocolSignature) where
-  /-- the builtins -/
-  builtins : List (Model.Builtin Sig.toGTermSignature) := []
-  /-- no symbol belongs to two builtins, or plays two roles in one -/
-  symbols_nodup : (builtins.flatMap fun b => b.theory.symbols b.S).Nodup := by decide
-  /-- a shared symbol is no builtin's own symbol -/
-  shared_unowned : ∀ f ∈ builtins.flatMap (fun b => b.theory.sharedSymbols b.S),
-    f ∉ builtins.flatMap (fun b => b.theory.symbols b.S) := by decide
-  /-- the user's equations, as written -/
-  userEquations : Equations Sig.toGTermSignature
+  /-- the theories -/
+  theories : List (Theory Sig) := []
   /-- the attacker's rules -/
   attacker : List (GLawfulProtocolRule Sig)
   /-- the protocol's rules -/
@@ -86,9 +75,9 @@ structure Model (Sig : GProtocolSignature) where
 
 namespace Model
 
-/-- **The model's equations**: its builtins', then the user's. -/
+/-- **The model's equations**: its theories'. -/
 def equations {Sig : GProtocolSignature} (M : Model Sig) : Equations Sig.toGTermSignature :=
-  M.builtins.flatMap (fun b => b.theory.equations b.S) ++ M.userEquations
+  M.theories.flatMap (·.equations)
 
 /-- **The rules of the model's traces**: the attacker's, then the protocol's. -/
 def rules {Sig : GProtocolSignature} (M : Model Sig) : List (GLawfulProtocolRule Sig) :=
@@ -97,11 +86,11 @@ def rules {Sig : GProtocolSignature} (M : Model Sig) : List (GLawfulProtocolRule
 end Model
 
 /-- **A model against the Dolev–Yao attacker**: the textbook attacker, which receives
-and sends, makes public and fresh names and applies every function symbol, with its builtins'
+and sends, makes public and fresh names and applies every function symbol, with its theories'
 attacker rules, all modulo the equations.  The attacker is filled in, and `isDY` records it. -/
 structure DYModel (Sig : GProtocolSignature) extends Model Sig where
-  attacker := TextbookAttacker.rules Sig builtins
+  attacker := TextbookAttacker.rules Sig theories
   /-- the attacker is the textbook attacker -/
-  isDY : attacker = TextbookAttacker.rules Sig builtins := by rfl
+  isDY : attacker = TextbookAttacker.rules Sig theories := by rfl
 
 end Tamalean.Spec

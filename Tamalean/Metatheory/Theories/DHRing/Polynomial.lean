@@ -34,7 +34,7 @@ does, so it is imported privately (`NormalizeSpec.lean`).
 namespace Tamalean.Metatheory.Theories.DHRing
 open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHRing
 
-open Tamalean.Spec.Theories.DHModule.DHRing
+open Tamalean.Engine.Theories.DHRing
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
   Tamalean.Engine.Normalization
 open Tamalean.Metatheory.Theories.ExpRing (IsPoly den)
@@ -85,7 +85,7 @@ theorem ring_agree :
   intro lhs rhs hmem tv
   refine ExpRing.den_injective (isPoly_norm S _) (isPoly_norm S _) ?_
   rw [ExpRing.eqs, acSpec₁_equations, acSpec₁_equations,
-    DHModule.ExpRing.eqsWithoutAC] at hmem
+    Tamalean.Engine.Theories.ExpRing.eqsWithoutAC] at hmem
   simp only [Spine.swapEq, List.cons_append, List.nil_append, List.mem_cons,
     Prod.mk.injEq, List.not_mem_nil, or_false] at hmem
   rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |

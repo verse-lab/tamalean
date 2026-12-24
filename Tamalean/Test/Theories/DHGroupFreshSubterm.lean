@@ -24,7 +24,7 @@ namespace Tamalean.Test.Theories.DHGroupFreshSubterm
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
   Tamalean.Engine.Normalization Tamalean.Metatheory.Theories.DHGroup
   Tamalean.Engine.Theories.DHGroup
-open Tamalean.Spec.Theories.DHGroup
+open Tamalean.Engine.Theories.DHGroup
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 /-- The witness against the strong law is consistent with the subterm law: `~n` came out of

@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Metatheory.Theories.PerSymbol
 public import Tamalean.Metatheory.Theories.PerSymbol.NonCancelling
+public import Tamalean.Test.Theories.Values
 
 /-!
 # A theory described per symbol that cancels at most to an argument
@@ -33,7 +34,7 @@ structure Symbols (TSig : GTermSignature) where
   distinct : [msum, tag].Nodup
   arities : [msum, tag].map TSig.funArity = [2, 1]
 
-instance theory : EquationalTheory Symbols where
+instance equationalTheory : EquationalTheory Symbols where
   symbols S := [S.msum, S.tag]
   equations S := Theories.AC.equations S.msum
 

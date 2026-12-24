@@ -28,7 +28,7 @@ open Tamalean.Spec
 
 namespace Tamalean.Engine.Theories.DHGroup
 
-open Tamalean.Spec.Theories.DHGroup
+open Tamalean.Engine.Theories.DHGroup
 open Tamalean.Engine Tamalean.Engine.Sorted Tamalean.Engine.Normalization
 open Tamalean.Engine.Refutation.Checker
 

@@ -631,7 +631,7 @@ theorem Laws.ofShapes {rules : Equations TSig} (extra : Equations TSig)
         rcases he with (he | he) | he
         · exact hAC ha rfl he
         · exact hAC hm rfl he
-        · simp only [Spec.Theories.DHModule.ExpRing.eqsWithoutAC, List.mem_cons, List.not_mem_nil,
+        · simp only [Engine.Theories.ExpRing.eqsWithoutAC, List.mem_cons, List.not_mem_nil,
             or_false] at he
           rcases he with rfl | rfl | rfl | rfl
           · exact hEq _ _ ha (by simp) _ (by simp [SymbolNorm.equations,

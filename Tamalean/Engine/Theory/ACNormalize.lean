@@ -4,7 +4,7 @@ public import Tamalean.Engine.Theory.Spine
 public import Tamalean.Engine.Theory.NormalizationSpec
 public import Tamalean.Engine.Theory.SortedInsert
 public import Tamalean.Spec.Model.Theories.AC
-public import Tamalean.Spec.Model.Theories.Multiset
+public import Tamalean.Engine.Theory.Builtins
 
 /-!
 # The AC engine's data layer: many symbols, one normalizer
@@ -139,20 +139,6 @@ def ACSpec.empty (TSig : GTermSignature) : ACSpec TSig where
   decls_nodup := List.Pairwise.nil
 
 end Tamalean.Engine.AC
-
-namespace Tamalean.Engine.Theories.Multiset
-
-open Tamalean.Spec.Theories.Multiset
-open Tamalean.Engine
-
-/-- Two records are equal when their symbols are. -/
-instance {TSig : GTermSignature} : DecidableEq (Symbols TSig) := fun a b =>
-  if h : a.mun = b.mun then
-    isTrue (by cases a; cases b; cases h; rfl)
-  else
-    isFalse fun e => h (e ▸ rfl)
-
-end Tamalean.Engine.Theories.Multiset
 
 namespace Tamalean.Engine.AC
 

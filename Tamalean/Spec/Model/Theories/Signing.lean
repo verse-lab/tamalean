@@ -1,11 +1,11 @@
 module
 
-public import Tamalean.Spec.Model.Builtin
+public import Tamalean.Spec.Model.Theory
 
 /-!
 # Signing
 
-The builtin `signing`: its symbols (`Theories.Signing.Symbols`) and its theory
+The builtin `signing`: its equation (`Theories.Signing.equations`) and its theory
 (`Theories.Signing.theory`).  The public key `pk` and the constant `true` are shared: a
 model with asymmetric encryption or revealing signing too has one `pk` and one `true`, as in
 Tamarin.
@@ -17,27 +17,18 @@ namespace Tamalean.Spec.Theories.Signing
 
 open GTermPattern (x y)
 
-/-- The four symbols of signing and their arities (`by decide` at a concrete signature). -/
-structure Symbols (TSig : GTermSignature) where
-  /-- signing `sign(message, private key)`, binary -/
-  sign : TSig.FunSym
-  /-- verification `verify(signature, message, public key)`, ternary -/
-  verify : TSig.FunSym
-  /-- the public key of a private key, unary; shared -/
-  pk : TSig.FunSym
-  /-- the result of a successful verification, 0-ary; shared -/
-  true : TSig.FunSym
-  /-- the arity per symbol -/
-  arities : [sign, verify, pk, true].map TSig.funArity = [2, 3, 1, 0]
+/-- The equation of signing `sign`, verification `verify`, the public key `pk` and `true`:
+`verify(sign(x, y), x, pk(y)) = true`. -/
+def equations {TSig : GTermSignature} (sign verify pk true : TSig.FunSym) : Equations TSig :=
+  [ -- verify(sign(x, y), x, pk(y)) = true
+    (.func verify [.func sign [x, y], x, .func pk [y]], .func true []) ]
 
-/-- **The builtin `signing`**: its own symbols `sign` and `verify`, the shared `pk` and `true`,
-the equation `verify(sign(x, y), x, pk(y)) = true`, and no attacker rule. -/
-instance theory : EquationalTheory Symbols where
-  symbols S := [S.sign, S.verify]
-  sharedSymbols S := [S.pk, S.true]
-  equations S :=
-    [ -- verify(sign(x, y), x, pk(y)) = true
-      (.func S.verify [.func S.sign [x, y], x, .func S.pk [y]], .func S.true []) ]
-  attackerRules _ := []
+/-- **The builtin `signing`**: signing `sign(message, private key)` (binary), verification
+`verify(signature, message, public key)` (ternary), the public key `pk` of a private key (unary)
+and the result `true` of a successful verification (0-ary), their equation, and no attacker
+rule. -/
+def theory {Sig : GProtocolSignature} (sign verify pk true : Sig.FunSym) : Theory Sig where
+  symbols := [sign, verify, pk, true]
+  equations := equations sign verify pk true
 
 end Tamalean.Spec.Theories.Signing

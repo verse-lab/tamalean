@@ -6,9 +6,10 @@ meta import Tamalean.Examples.UserTheory.Model
 /-!
 # A theory the model supplies: `with_theories`
 
-`with_theories [T]` puts `T`, a `NormalizedEquationalTheory` instance, among the builtins of the
-model, whose file declares `T`'s symbols as free functions.  This file checks, with the
-associative and commutative `comb` of `Tamalean/Examples/UserTheory/Model.lean`:
+`with_theories [T]`, `T` a `NormalizedEquationalTheory` instance, puts `T`'s value in the
+specification among the theories of the model, whose file declares `T`'s symbols as free
+functions.  This file checks, with the associative and commutative `comb` of
+`Tamalean/Examples/UserTheory/Model.lean`:
 
 * `restating` on a `KU` lemma of such a model: its statement over the registry, proved by a trace
   that needs `comb`'s commutativity (`comb_ku.spthy`);

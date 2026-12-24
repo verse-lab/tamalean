@@ -28,8 +28,8 @@ as `model.Holds φ` (`φ` holds on every trace of the model) or `model.Sat ψ` (
 trace).  These three are the roots.  A trace of the model is a trace of the textbook attacker's
 rules and the protocol's rules modulo the model's equations (`QTraces`), on which every fresh
 name is made once (`QTrace.FreshUniqueE`) and every restriction holds.  A formula is evaluated
-on a trace by `TraceFormula.evalE`, at a value of each of its variables.  A model's builtin
-carries its theory (`Model.Builtin`), so the three reach no theory; the theories of the
+on a trace by `TraceFormula.evalE`, at a value of each of its variables.  A model holds its
+theories (`Model.theories`), so the three reach no theory; the theories of the
 specification's builtins (`Theories.DHGroup.theory`, the other three equational ones,
 the five subterm-convergent ones and pairing's) are roots too.
 
@@ -51,12 +51,13 @@ model's module, say, to see what the lemma reaches.
 names instead: every statement a module declares in a namespace `….Lemmas` as a definition of
 `model.Holds φ` or `model.Sat ψ` (each lemma `NAME.Lemmas.l` the `.spthy` reader states against
 the textbook attacker).  Each lemma is a root on its own, and its closure may reach the
-specification, the module that declares it, where its model is, and the modules of the
-`EquationalTheory` instances it reaches (a theory the model supplies, `with_theories`), and nothing
-else of `Tamalean`.  The script prints each lemma that reaches further, with what it reaches and the
-constants it leaves through, and fails (exit code 1) if there is one or if a module has no such
-lemma (unless `--allow-empty`).  `scripts/guards/spec-closure-lemmas` runs it over the examples'
-`.spthy` theories.
+specification, the module that declares it, where its model is, and the modules that define a
+constant of type `Tamalean.Spec.Theory _` it reaches and import, directly or not, nothing of
+`Tamalean` but the specification (the value of a theory the model supplies, `with_theories`),
+and nothing else of `Tamalean`.  The script prints each lemma that reaches further, with what it
+reaches and the constants it leaves through, and fails (exit code 1) if there is one or if a
+module has no such lemma (unless `--allow-empty`).
+`scripts/guards/spec-closure-lemmas` runs it over the examples' `.spthy` theories.
 
 Auxiliary constants (`f.match_1`, `f._proof_1`, `f.eq_def`, a structure's `casesOn`, a
 field's `_autoParam`, …) are listed under the declaration they belong to.
@@ -164,6 +165,13 @@ def moduleOf (env : Environment) (n : Name) : Option Name := do
 
 def specFolder : Name := `Tamalean.Spec
 
+/-- Whether every module of `Tamalean` that `m` imports, directly or not, is the
+specification's or imports only such modules itself. -/
+partial def importsSpecOnly (env : Environment) (m : Name) : Bool := Id.run do
+  let some idx := env.getModuleIdx? m | return false
+  env.header.moduleData[idx.toNat]!.imports.all fun i =>
+    i.module.getRoot != `Tamalean || specFolder.isPrefixOf i.module || importsSpecOnly env i.module
+
 /-- The module of every Lean file under `Tamalean/Spec/`, and `Tamalean.Spec`. -/
 def specModules : IO (Array Name) := do
   let mut mods := #[specFolder]
@@ -232,12 +240,11 @@ def lemmasMain (mods : Array Name) (allowEmpty : Bool) : IO UInt32 := do
       total := total + 1
       let (reached, _) ← (closure #[l]).run' {} {} |>.toIO
         { fileName := "<SpecClosure>", fileMap := default, maxHeartbeats := 0 } { env }
-      -- the modules of the theories' data the lemma reads (not of a class's projection to it)
+      -- the modules of the theories' values the lemma reads, each importing only the specification
       let mut theories : NameSet := {}
       for n in reached do
         if let (some ci, some mn) := (env.find? n, moduleOf env n) then
-          if ci.type.getForallBody.isAppOf `Tamalean.Spec.EquationalTheory &&
-              !env.isProjectionFn n then
+          if ci.type.getForallBody.isAppOf `Tamalean.Spec.Theory && importsSpecOnly env mn then
             theories := theories.insert mn
       let inside := fun (mn : Name) => specFolder.isPrefixOf mn || mn == m || theories.contains mn
       let mut outside : NameSet := {}

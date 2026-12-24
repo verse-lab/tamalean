@@ -31,7 +31,7 @@ What the normal forms of `ExpRing.top` look like, and that `top` returns one
   every polynomial normal form is canonical (`canon_of_isPoly`).
 -/
 
-namespace Tamalean.Spec.Theories.DHModule.ExpRing
+namespace Tamalean.Engine.Theories.ExpRing
 
 open Tamalean.Metatheory.Theories Tamalean.Engine.Theories Tamalean.Engine.Theories.ExpRing
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
@@ -70,12 +70,12 @@ theorem mult_ne_one : S.mult ≠ S.one := S.distinct'.2.2.2.2.2.2.2.2.2
 
 end Symbols
 
-end Tamalean.Spec.Theories.DHModule.ExpRing
+end Tamalean.Engine.Theories.ExpRing
 
 namespace Tamalean.Metatheory.Theories.ExpRing
 open Tamalean.Engine.Theories Tamalean.Engine.Theories.ExpRing
 
-open Tamalean.Spec.Theories.DHModule.ExpRing
+open Tamalean.Engine.Theories.ExpRing
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
   Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 open Tamalean.Engine.Theories.Xor (xflat encode)

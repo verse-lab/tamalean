@@ -2,20 +2,22 @@ module
 
 public import Tamalean
 public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Examples.UserTheory.Theory
 meta import Tamalean
 meta import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Examples.UserTheory.Theory
 
 /-!
 # A theory of one's own, supplied to the model the reader reads
 
-The theory (`Comb.theory`): one binary symbol `comb`, associative and commutative, and nothing
-else; its normalizer is described per symbol (`Comb.perSymbol`).  Tamarin's development version
-declares such a symbol with `functions: comb/2 [AC]`; release 1.12.0 cannot, and the reader does
-not read `[AC]` yet.
+The theory (`Comb.theory`, in `Theory.lean`, which imports only the specification): one binary
+symbol `comb`, associative and commutative, and nothing else; its normalizer is described per
+symbol (`Comb.perSymbol`).  Tamarin's development version declares such a symbol with
+`functions: comb/2 [AC]`; release 1.12.0 cannot, and the reader does not read `[AC]` yet.
 
 `comb_key.spthy` declares `comb` as a free function.  `with_theories [Comb.normalized]` makes it the
-theory's symbol: the reader puts the theory among the model's builtins, and the frontend emits for
-it what it emits for a builtin.  The file's lemmas are then statements of that model
+theory's symbol: the reader puts the theory's value among the model's theories, and the frontend
+emits for it what it emits for a builtin.  The file's lemmas are then statements of that model
 (`CombKey.Lemmas`).
 -/
 
@@ -34,9 +36,8 @@ structure Symbols (TSig : GTermSignature) where
   /-- the arity of `comb` -/
   arities : [comb].map TSig.funArity = [2]
 
-/-- **The theory**: one symbol, associative and commutative (`AC.equations`), with no attacker
-rule. -/
-instance theory : EquationalTheory Symbols where
+/-- The theory over its symbols, for the engine: `theory` at them (`rfl`). -/
+instance equationalTheory : Tamalean.Engine.EquationalTheory Symbols where
   symbols S := [S.comb]
   equations S := Theories.AC.equations S.comb
 
@@ -49,12 +50,12 @@ def perSymbol {TSig : GTermSignature} (S : Symbols TSig) : PerSymbol TSig where
 
 open Tamalean.Metatheory Tamalean.Metatheory.Theories.PerSymbol in
 /-- The theory with its table's normalizer and the laws the frontend reads, from the table's
-(`NormalizedEquationalTheory.ofPerSymbol`); its data is `theory`, which the model's statements
-read.  `comb` is a union, so the leaf tactics read multiset union's facts at it. -/
+(`NormalizedEquationalTheory.ofPerSymbol`).  `comb` is a union, so the leaf tactics read multiset
+union's facts at it. -/
 instance normalized : Theories.NormalizedEquationalTheory Symbols :=
   { Theories.NormalizedEquationalTheory.ofPerSymbol perSymbol (perSymbol · |>.equations)
-      (fun S => by per_symbol_laws [perSymbol, theory]) with
-    toEquationalTheory := theory
+      (fun S => by per_symbol_laws [perSymbol, equationalTheory]) with
+    toEquationalTheory := equationalTheory
     leafUnion? S := some S.comb
     leafUnion_unionAt S _ h := by
       cases h
@@ -65,8 +66,8 @@ open Tamalean.Metatheory.Theories.PerSymbol in
 kernel's check accepts, so a model over it gets the built-in criteria. -/
 instance nonCancelling : Tamalean.Metatheory.Theories.NonCancellingTheory Symbols :=
   have laws {TSig : GTermSignature} [Engine.Destructors TSig] (S : Symbols TSig) :
-      Laws (perSymbol S) (theory.equations S) (perSymbol S).equations := by
-    per_symbol_laws [perSymbol, theory]
+      Laws (perSymbol S) (equationalTheory.equations S) (perSymbol S).equations := by
+    per_symbol_laws [perSymbol, equationalTheory]
   .ofTable (T := normalized) perSymbol (perSymbol · |>.equations) laws
     (fun S => nonCancelling_of_check (laws S) (by
       have h := S.arities
