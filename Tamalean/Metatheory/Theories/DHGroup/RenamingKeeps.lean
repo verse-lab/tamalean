@@ -40,6 +40,8 @@ public section
 open Tamalean.Spec
 
 namespace Tamalean.Metatheory.Theories.DHGroup
+open Tamalean.Engine.SymbolNormalizer (actionTable actionUnitExponent actionNeutralBase
+  actionCollapse actionTower actionIrreducible)
 open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
 open Tamalean.Spec.Theories.DHGroup
@@ -562,13 +564,14 @@ theorem withDestructors_tableHeadsKept {Sig : GProtocolSignature} [Destructors S
     (hrhs : ∀ r ∈ D.rules, r.rhsNamed = false) :
     (GTheory.ofRTheory (RTheory.withDestructors (rtheory S) D hc hd)).TableHeadsKept := by
   refine RTheory.withDestructors_tableHeadsKept _ D hc hd hE hrhs fun V hV c hc' p hp => ?_
-  have hV' : V = expVariants S := List.mem_singleton.mp hV
+  have hV' : V = expVariants S :=
+    List.mem_singleton.mp (rtheory_variants S ▸ (hV : V ∈ (rtheory S).variants))
   subst hV'
   have hlaw := withDestructors_renamingKeeps_exp S D hc hd hE hrhs
-  simp only [expVariants, List.mem_cons, List.not_mem_nil, or_false] at hc'
+  simp only [expVariants, actionTable, List.mem_cons, List.not_mem_nil, or_false] at hc'
   rcases hc' with rfl | rfl | rfl | rfl | rfl <;>
-    simp only [variantUnitExponent, variantNeutralBase, variantCollapse, variantTower,
-      variantIrreducible, List.mem_cons, List.not_mem_nil, or_false] at hp
+    simp only [actionUnitExponent, actionNeutralBase, actionCollapse, actionTower,
+      actionIrreducible, List.mem_cons, List.not_mem_nil, or_false] at hp
   all_goals first
     | (subst hp; exact ⟨_, _, rfl, hlaw⟩)
     | (rcases hp with rfl | rfl <;> exact ⟨_, _, rfl, hlaw⟩)
@@ -578,10 +581,10 @@ theorem withDestructors_tableHeadsKept {Sig : GProtocolSignature} [Destructors S
 theorem expVariants_selfHeaded {TSig : GTermSignature} (S : Symbols TSig) :
     (expVariants S).SelfHeaded := by
   intro c hc p hp
-  simp only [expVariants, List.mem_cons, List.not_mem_nil, or_false] at hc
+  simp only [expVariants, actionTable, List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with rfl | rfl | rfl | rfl | rfl <;>
-    simp only [variantUnitExponent, variantNeutralBase, variantCollapse, variantTower,
-      variantIrreducible, List.mem_cons, List.not_mem_nil, or_false] at hp
+    simp only [actionUnitExponent, actionNeutralBase, actionCollapse, actionTower,
+      actionIrreducible, List.mem_cons, List.not_mem_nil, or_false] at hp
   all_goals first
     | (subst hp; exact ⟨_, rfl, rfl⟩)
     | (rcases hp with rfl | rfl <;> exact ⟨_, rfl, rfl⟩)
@@ -595,7 +598,8 @@ theorem withDestructors_tableHeadsTabled {Sig : GProtocolSignature} [Destructors
     (hc : (rtheory S).Composable) (hd : D.DisjointFrom (rtheory S)) :
     (GTheory.ofRTheory (RTheory.withDestructors (rtheory S) D hc hd)).TableHeadsTabled :=
   RTheory.withDestructors_tableHeadsTabled _ D hc hd fun V hV => by
-    rw [List.mem_singleton.mp hV]
+    obtain rfl : V = expVariants S :=
+      List.mem_singleton.mp (rtheory_variants S ▸ (hV : V ∈ (rtheory S).variants))
     exact expVariants_selfHeaded S
 
 end Tamalean.Metatheory.Theories.DHGroup

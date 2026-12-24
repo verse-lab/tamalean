@@ -29,6 +29,8 @@ strong freshness law (`theory_not_freshSafe`, at `x := ~n`), so the carrier is n
 -/
 
 namespace Tamalean.Metatheory.Theories.DHGroup
+open Tamalean.Engine.SymbolNormalizer (actionTable actionUnitExponent actionNeutralBase
+  actionCollapse actionTower actionIrreducible)
 open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
 open Tamalean.Spec.Theories.DHGroup
@@ -93,24 +95,25 @@ theorem expVariants_soundModulo (syms : Symbols Sig.toGTermSignature) :
     (rhs := .func syms.exp [.metaVar ⟨0⟩, .func syms.mult [.metaVar ⟨1⟩, .metaVar ⟨2⟩]])
     (by simp [eqsWithoutAC])
   intro c hc σ heqs
-  simp only [expVariants, List.mem_cons, List.mem_nil_iff, or_false] at hc
+  simp only [expVariants, actionTable, List.mem_cons, List.mem_nil_iff, or_false] at hc
   rcases hc with rfl | rfl | rfl | rfl | rfl
   · -- `exp(?0, one)` is `?0`
-    simpa [expVariants, variantUnitExponent, mv] using EquationalEq.equation h1 σ
+    simpa [expVariants, actionTable, actionUnitExponent, mv] using EquationalEq.equation h1 σ
   · -- `exp(DH-neutral, ?1)` is `DH-neutral`
-    simpa [expVariants, variantNeutralBase, mv] using EquationalEq.equation h2 fun _ => σ ⟨1⟩
+    simpa [expVariants, actionTable, actionNeutralBase, mv] using
+      EquationalEq.equation h2 fun _ => σ ⟨1⟩
   · -- `exp(exp(?0, ?1), ?2)` is `exp(?0, ?1·?2)`, which is `exp(?0, one)`, which is `?0`
-    have he := heqs (.func syms.mult [mv 1, mv 2], .func syms.one []) (by simp [variantCollapse])
+    have he := heqs (.func syms.mult [mv 1, mv 2], .func syms.one []) (by simp [actionCollapse])
     have h3' := EquationalEq.equation h3 σ
     have h1' := EquationalEq.equation h1 σ
-    simp only [expVariants, variantCollapse, mv, List.map_cons, List.map_nil,
+    simp only [expVariants, actionTable, actionCollapse, mv, List.map_cons, List.map_nil,
       GTermPattern.eval_func, GTermPattern.eval_metaVar] at he h3' h1' ⊢
     refine .trans h3' (.trans (.congr (.cons (.refl _) (.cons he .nil))) ?_)
     simpa using h1'
   · -- `exp(exp(?0, ?1), ?2)` is `exp(?0, ?1·?2)`, which is `exp(?0, ?3)`
-    have he := heqs (mv 3, .func syms.mult [mv 1, mv 2]) (by simp [variantTower])
+    have he := heqs (mv 3, .func syms.mult [mv 1, mv 2]) (by simp [actionTower])
     have h3' := EquationalEq.equation h3 σ
-    simp only [expVariants, variantTower, mv, List.map_cons, List.map_nil,
+    simp only [expVariants, actionTable, actionTower, mv, List.map_cons, List.map_nil,
       GTermPattern.eval_func, GTermPattern.eval_metaVar] at he h3' ⊢
     exact .trans h3' (.congr (.cons (.refl _) (.cons (.symm he) .nil)))
   · -- an irreducible application is itself
@@ -130,7 +133,8 @@ and its tables stay sound (`RTheory.withDestructors_variants_soundModulo`). -/
 theorem rtheory_variants_soundModulo (syms : Symbols Sig.toGTermSignature) :
     ∀ V ∈ (rtheory syms).variants, V.SoundModulo (rtheory syms).equations := by
   intro V hV
-  have hV' : V = expVariants syms := List.mem_singleton.mp hV
+  have hV' : V = expVariants syms :=
+    List.mem_singleton.mp (rtheory_variants syms ▸ (hV : V ∈ (rtheory syms).variants))
   subst hV'
   exact expVariants_soundModulo syms
 
@@ -139,8 +143,9 @@ variants of exponentiation (`expVariants_sound`). -/
 theorem theory_variants_sound (syms : Symbols Sig.toGTermSignature) :
     ∀ V ∈ (theory Sig syms).variants, V.Sound (theory Sig syms).normTerm := by
   intro V hV
-  have hV' : V = expVariants syms := List.mem_singleton.mp hV
-  subst hV'
+  have h : V ∈ (rtheory syms).variants ++ (rtheory syms).topVariants := hV
+  rw [rtheory_variants, show (rtheory syms).topVariants = [] from rfl] at h
+  obtain rfl : V = expVariants syms := by simpa using h
   exact expVariants_sound syms
 
 /-- Tamarin's full DH theory, as a `ModuloTheory`: its equations. -/

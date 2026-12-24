@@ -22,6 +22,8 @@ public section
 open Tamalean.Spec
 
 namespace Tamalean.Metatheory.Theories.DHGroup
+open Tamalean.Engine.SymbolNormalizer (actionTable actionUnitExponent actionNeutralBase
+  actionCollapse actionTower actionIrreducible)
 open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
 open Tamalean.Spec.Theories.DHGroup
@@ -101,13 +103,16 @@ the search splits on; the metavariables; and `one` and `DH-neutral`, closed and 
 forms (`canon_one`, `canon_neutral`). -/
 theorem rtheory_caseArgs : (rtheory S).CaseArgs := by
   intro V hV c hc
-  obtain rfl : V = expVariants S := List.mem_singleton.mp hV
+  obtain rfl : V = expVariants S :=
+    List.mem_singleton.mp (rtheory_variants S ▸ (hV : V ∈ (rtheory S).variants))
   have hone := canon_norm_eq S _ (canon_one S)
   have hneu := canon_norm_eq S _ (canon_neutral S)
-  simp only [expVariants, List.mem_cons, List.not_mem_nil, or_false] at hc
+  simp only [expVariants, actionTable, List.mem_cons, List.not_mem_nil,
+    or_false] at hc
   rcases hc with rfl | rfl | rfl | rfl | rfl <;>
-    simp [RTheory.caseArgsB, RTheory.splitTableOf, RTheory.rNorm, rtheory, expVariants,
-      variantUnitExponent, variantNeutralBase, variantCollapse, variantTower, variantIrreducible,
-      mv, hone, hneu]
+    simp [RTheory.caseArgsB, RTheory.splitTableOf, rtheory_rNorm, dhgNorm, rtheory_variants,
+      expVariants, actionTable, actionUnitExponent,
+      actionNeutralBase, actionCollapse,
+      actionTower, actionIrreducible, hone, hneu]
 
 end Tamalean.Metatheory.Theories.DHGroup

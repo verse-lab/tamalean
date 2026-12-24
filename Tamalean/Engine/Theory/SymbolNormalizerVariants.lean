@@ -27,6 +27,10 @@ the right are among those on the left; below the root of an argument pattern the
 symbols normalization leaves alone (kept or foreign), so the normal forms of the arguments of a
 case are its patterns at normal values and a rule still matches; and the two sides of a rule have
 no common instance (`apart`), so the rule that matches first rewrites.
+
+A group's action over no symbol (`RootForm.action`) gives its symbol Tamarin's variants of
+exponentiation (`actionTable`, `actionVariants`), whose laws are proved once for every table too
+(`Tamalean/Metatheory/Theories/SymbolNormalizer/RTheory.lean`).
 -/
 
 @[expose] public section
@@ -148,6 +152,59 @@ checks (`rootTable?`). -/
 def variants : List (SymbolVariants TSig) :=
   P.entries.filterMap fun e => match e.2 with
     | .root (.rules rs) => rootTable? P e.1 rs
+    | _ => none
+
+section Action
+
+variable (f m o n : TSig.FunSym)
+
+/-- The exponent is the unit `o`: `f(?0, o)` is `?0`. -/
+def actionUnitExponent : Variant TSig :=
+  { args := [.metaVar ⟨0⟩, .func o []], result := .metaVar ⟨0⟩ }
+
+/-- The base is the absorbing `n`, and so is the result. -/
+def actionNeutralBase : Variant TSig :=
+  { args := [.func n [], .metaVar ⟨1⟩], result := .func n [] }
+
+/-- The base is the irreducible `f(?0, ?1)`, and `?1·?2` is `o`: the tower collapses to `?0`. -/
+def actionCollapse : Variant TSig :=
+  { args := [.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨2⟩]
+    eqs := [(.func m [.metaVar ⟨1⟩, .metaVar ⟨2⟩], .func o [])]
+    normal := [.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩]]
+    result := .metaVar ⟨0⟩ }
+
+/-- The base is the irreducible `f(?0, ?1)`, and with `?3 = ?1·?2` the result is the irreducible
+`f(?0, ?3)`. -/
+def actionTower : Variant TSig :=
+  { args := [.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨2⟩]
+    eqs := [(.metaVar ⟨3⟩, .func m [.metaVar ⟨1⟩, .metaVar ⟨2⟩])]
+    normal := [.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .func f [.metaVar ⟨0⟩, .metaVar ⟨3⟩]]
+    result := .func f [.metaVar ⟨0⟩, .metaVar ⟨3⟩] }
+
+/-- `f(?0, ?1)` is irreducible. -/
+def actionIrreducible : Variant TSig :=
+  { args := [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
+    normal := [.func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩]]
+    result := .func f [.metaVar ⟨0⟩, .metaVar ⟨1⟩] }
+
+/-- **The variants of a group's action** at `f`, of the product `m` with the unit `o`, with the
+absorbing base `n`, over no symbol: Tamarin's variants of exponentiation with its normal-form
+condition N1, in five cases. -/
+def actionTable : SymbolVariants TSig :=
+  { sym := f, arity := 2, cases := [actionUnitExponent o, actionNeutralBase n,
+      actionCollapse f m o, actionTower f m, actionIrreducible f] }
+
+end Action
+
+/-- **The tables of variants of a table's group actions**: one per action over no symbol of a
+group of the table (`groupAtB`) whose absorbing base is kept, where the table mentions only the
+theory's symbols. -/
+def actionVariants : List (SymbolVariants TSig) :=
+  P.entries.filterMap fun e => match e.2 with
+    | .root (.action (.group m i o) n none) =>
+        if P.groupAtB m i o && P.keepsArgs n && (actionTable e.1 m o n).inTheory P.isOpaque then
+          some (actionTable e.1 m o n)
+        else none
     | _ => none
 
 end SymbolNormalizer
