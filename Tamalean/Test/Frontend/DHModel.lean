@@ -80,7 +80,9 @@ example : (inferInstance : Tamalean.Metatheory.Refutation.Leaf.LeafTheory regist
 
 open Tamalean.Examples.DH.Modulo
 
-/-- The builtin half of `dhE` is Tamarin's own DH theory. -/
+/-- The builtin half of the carrier's rewrite theory is Tamarin's own DH theory, with its
+thirteen rules; `dhE` states the builtin by the specification's axioms, which prove the same
+(`Modulo.dhE_iff`). -/
 example : (Tamalean.Metatheory.Theories.DHGroup.rtheory theorySymbols).equations
     = EquationalTheory.equations dhSyms := rfl
 
@@ -88,7 +90,7 @@ example : (Tamalean.Metatheory.Theories.DHGroup.rtheory theorySymbols).equations
 `GTheory.ofRTheory rtheory`, above). -/
 example : ModuloTheory.equations registry = dhE := rfl
 
-/-- A sample of the builtin part: rule 1 of the thirteen, `exp(x, one) = x`.
+/-- A sample of the builtin part: the axiom `exp(x, one) = x`.
 Commutation of exponents alone does not give it. -/
 example : ((.func Fun.exp [.metaVar ⟨0⟩, .func Fun.one []], .metaVar ⟨0⟩) :
     protocolSig.GTermPattern × protocolSig.GTermPattern) ∈ dhE := by decide

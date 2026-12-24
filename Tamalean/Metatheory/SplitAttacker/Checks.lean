@@ -23,10 +23,12 @@ registry:
 
 **The order of the equations.**  The normalizer's rewrite theory lists the base theories'
 equations, then the destructor equations, then the ground ones; a model lists its theories'
-equations in its own order.  Given the per-model kind check (`wellKinded`), the two lists have the
-same members (`mem_equations_iff`, `mem_layerEquations_iff`), and a normalizer for one is one for
-the other (`isNormalizingFor_equations`).  So the carrier's certificate, proved over the engine's
-order, serves the model's equations.
+equations in its own order.  Given the per-model kind check (`wellKinded`), the layers have the
+same members in both (`mem_equations_iff`, `mem_layerEquations_iff`), and where the base rewrite
+theory's equations prove what the base theories' prove (the same list, or for Diffie–Hellman
+Tamarin's rules for the specification's axioms), a normalizer for one is one for the other
+(`isNormalizingFor_equations`).  So the carrier's certificate, proved over the engine's order,
+serves the model's equations.
 -/
 
 @[expose] public section
@@ -290,6 +292,12 @@ theorem okB_of_split (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 
 /-! ## Equations with the same members -/
 
+/-- Two lists with the same members prove the same equalities. -/
+theorem equationalEq_iff_of_mem {E E' : Equations Sig.toGTermSignature}
+    (h : ∀ e, e ∈ E ↔ e ∈ E') (s t : Sig.GTerm) :
+    EquationalEq E s t ↔ EquationalEq E' s t :=
+  ⟨EquationalEq.mono fun e he => (h e).mp he, EquationalEq.mono fun e he => (h e).mpr he⟩
+
 /-- A normalizer for one list of equations is one for every list with the same members. -/
 theorem isNormalizingFor_congr {E E' : Equations Sig.toGTermSignature}
     {N : Sig.GTerm → Sig.GTerm} (h₁ : E ⊆ E') (h₂ : E' ⊆ E) (hN : IsNormalizingFor E N) :
@@ -361,19 +369,28 @@ theorem mem_layerEquations_iff (M : DYModel Sig) (h : wellKinded M = true)
     · exact (List.mem_filter.mp hg).1
 
 /-- **The carrier's certificate, in the engine's order, is one for the model's equations**, so
-the frontend may emit the model's equations in any order, and the base theories' equations
-(`base`, the base rewrite theory's) may come in any order. -/
+the frontend may emit the model's equations in any order, and the base rewrite theory's equations
+(`base`) need only prove what the base theories' prove: Tamarin's thirteen rules stand for the
+specification's Diffie–Hellman axioms. -/
 theorem isNormalizingFor_equations (M : DYModel Sig) (h : wellKinded M = true)
-    {base : Equations Sig.toGTermSignature} (hbase : ∀ e, e ∈ base ↔ e ∈ baseEquations M)
+    {base : Equations Sig.toGTermSignature}
+    (hbase : ∀ s t, EquationalEq base s t ↔ EquationalEq (baseEquations M) s t)
     {N : Sig.GTerm → Sig.GTerm}
     (hN : IsNormalizingFor (base ++
       ((destructorRules M).map (eqOf ·.rule) ++ groundEquations M)) N) :
     IsNormalizingFor M.equations N := by
-  have hmem : ∀ e, e ∈ M.equations ↔ e ∈ base ++
-      ((destructorRules M).map (eqOf ·.rule) ++ groundEquations M) := by
-    intro e
-    rw [mem_equations_iff, List.mem_append, mem_layerEquations_iff M h e, hbase]
-  exact isNormalizingFor_congr (fun e he => (hmem e).mpr he)
-    (fun e he => (hmem e).mp he) hN
+  intro s t
+  rw [← hN s t]
+  constructor
+  · refine EquationalEq.of_instances fun lhs rhs he tv => ?_
+    rcases (mem_equations_iff M _).mp he with hb | hl
+    · exact EquationalEq.mono (List.subset_append_left _ _) ((hbase _ _).mpr (.equation hb tv))
+    · exact .equation (List.mem_append_right _ ((mem_layerEquations_iff M h _).mp hl)) tv
+  · refine EquationalEq.of_instances fun lhs rhs he tv => ?_
+    rcases List.mem_append.mp he with hb | hl
+    · exact EquationalEq.mono (fun e he => (mem_equations_iff M e).mpr (.inl he))
+        ((hbase _ _).mp (.equation hb tv))
+    · exact .equation ((mem_equations_iff M _).mpr (.inr ((mem_layerEquations_iff M h _).mpr hl)))
+        tv
 
 end Tamalean.Metatheory.SplitAttacker

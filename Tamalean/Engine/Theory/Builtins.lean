@@ -10,7 +10,9 @@ The engine and its proofs name a builtin's symbols by a structure with their ari
 builtin's in `Tamalean/Spec/Model/Theories/` (`Theories.Xor.theory_eq_spec`, by `rfl`).
 
 The rules the engine's normalizers are proved against are listed here, in the order the proofs
-read them (`Theories.Xor.eqsWithoutAC`, …); the instances' equations are the specification's.
+read them (`Theories.Xor.eqsWithoutAC`, …); the instances' equations are the specification's but
+Diffie–Hellman's: Tamarin's thirteen rules in place of the specification's axioms, with the same
+equalities.
 -/
 
 @[expose] public section
@@ -104,15 +106,11 @@ def eqsWithoutAC {TSig : GTermSignature} (S : Symbols TSig) : Equations TSig :=
     -- 13. mult(inv(x), inv(y)) = inv(mult(x, y))
     (.func S.mult [.func S.inv [x], .func S.inv [y]], .func S.inv [.func S.mult [x, y]]) ]
 
-/-- **Diffie–Hellman**, over its five symbols. -/
+/-- **Diffie–Hellman**, over its five symbols, by Tamarin's thirteen rules: the specification's
+axioms prove the same equalities (`Metatheory.Theories.DHGroup.equationalEq_iff_spec`). -/
 instance equationalTheory : EquationalTheory Symbols where
   symbols S := [S.exp, S.mult, S.inv, S.one, S.neutral]
   equations S := Spec.Theories.AC.equations S.mult ++ eqsWithoutAC S
-
-/-- At its symbols, the theory is the specification's Diffie–Hellman. -/
-theorem theory_eq_spec {Sig : GProtocolSignature} (S : Symbols Sig.toGTermSignature) :
-    EquationalTheory.theory S = Spec.Theories.DHGroup.theory S.exp S.mult S.inv S.one S.neutral :=
-  rfl
 
 end Tamalean.Engine.Theories.DHGroup
 

@@ -1254,18 +1254,22 @@ its own as written, and its theories' union symbols), the instance of `RegistryC
 (the proof that the normalizer decides exactly the equations, transported along
 `registry.theory = carrier` by `rfl`).  The certificate is over the normalizer's rewrite theory
 `rtheory`, whose list is the base theory's equations (`base`), then the model's destructor
-equations, then its ground ones; given the kind check `model_wellKinded`, that list and the
-model's have the same members, and a normalizer for one is one for the other
-(`SplitAttacker.isNormalizingFor_equations`), whatever the order the model lists its equations
-in.  That the base theory's equations are the model's base theories' (`SplitAttacker.baseEquations`)
-is `fun _ => .rfl` for Tamalean's builtins, whose lists are the builtins' own, and
-`NormalizedEquationalTheory.mem_builtin_equations`, up to order, for a theory the model supplies
-(from `theory_eq`).
+equations, then its ground ones; given the kind check `model_wellKinded`, a normalizer for that
+list is one for the model's (`SplitAttacker.isNormalizingFor_equations`), whatever the order the
+model lists its equations in, once the base theory's equations prove what the model's base
+theories' (`SplitAttacker.baseEquations`) prove: `fun _ _ => .rfl` for Tamalean's builtins, whose
+lists are the builtins' own; for Diffie–Hellman, Tamarin's rules for the specification's axioms
+(`DHGroup.equationalEq_iff_spec`); and `NormalizedEquationalTheory.mem_builtin_equations`, up to
+order, for a theory the model supplies (from `theory_eq`).
 The statements read the model's only. -/
 def emitModelTheory (carrier : String) (theory : Option String) : CommandElabM Unit := do
-  let baseMem := if theory == some suppliedTheory then
-      s!"{suppliedClass}.mem_builtin_equations theory_eq"
-    else "fun _ => .rfl"
+  let baseMem :=
+    if theory == some suppliedTheory then
+      "Tamalean.Metatheory.SplitAttacker.equationalEq_iff_of_mem " ++
+        s!"({suppliedClass}.mem_builtin_equations theory_eq)"
+    else if theory == some "diffie-hellman" then
+      "Tamalean.Metatheory.Theories.DHGroup.equationalEq_iff_spec theorySymbols"
+    else "fun _ _ => .rfl"
   emitCmd ("instance : Tamalean.Engine.ModuloTheory registry :=\n" ++
     "  inferInstanceAs (Tamalean.Engine.ModuloTheory (Tamalean.Metatheory.SplitAttacker.registry model))")
   emitCmd s!"instance : Tamalean.Engine.RegistryCarrier registry :=\n  ⟨{carrier}⟩"
@@ -2408,10 +2412,11 @@ completeness proofs read in place of the carrier (`CarrierFacts`), for the regis
 rewrite theory of `theory` with the layer of equations `layer`:
 
 * `{registry}_tableLaws` (`TableLaws`): the carrier's tables of variants say what an application
-  is, as they are consequences of the equations the registry is about
-  (`TableLaws.of_soundModulo`, `RTheory.withDestructors_variants_soundModulo`): Diffie–Hellman's
-  table of exponentiation (`DHGroup.rtheory_variants_soundModulo`), the tables of the ground
-  equations' heads, and no other; their patterns pass the shape tests, which the kernel decides;
+  is, as they are consequences of the equations of the carrier's rewrite theory `rtheory`, which
+  it decides (`TableLaws.of_soundModulo`, `RTheory.withDestructors_variants_soundModulo`):
+  Diffie–Hellman's table of exponentiation (`DHGroup.rtheory_variants_soundModulo`), the tables
+  of the ground equations' heads, and no other; their patterns pass the shape tests, which the
+  kernel decides;
   and their argument patterns are as the closer of irreducible applications reads them, by
   construction (`TablesArgsNormal.withDestructors`): the builtin's tables have them so
   (`DHGroup.rtheory_caseArgs`, `RTheory.caseArgs_of_nil`), and the kernel decides that the
@@ -2456,7 +2461,7 @@ def emitCarrierLaws (registry : String) (theory : Option String) (layer : String
 " ++
     s!"theorem {registry}_tableLaws : Tamalean.Metatheory.Refutation.Search.TableLaws {registry} :=
 " ++
-    s!"  .of_soundModulo _ (Tamalean.Engine.LawfulCarrier.normalizing (registry := {registry}))
+    s!"  .of_soundModulo _ (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm)
 " ++
     s!"    (Tamalean.Engine.RTheory.withDestructors_variants_soundModulo ({base}) {layer} _ _
 " ++
