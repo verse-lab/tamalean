@@ -191,7 +191,7 @@ reported with the file's line and column.
 A construct the core cannot represent is an error naming it, never skipped: the diff-mode
 restriction attributes `[left]`, `[right]`, `[both]`, `last(#i)`, predicates (`predicates:` and predicate atoms), the
 subterm relation (`<<`, `⊏`), macros, the nat sort (`%x`, `natural-numbers`), fresh constants
-(`~'n'`), private and destructor function attributes, a sort marker on a variable of an equation
+(`~'n'`), private, destructor and AC function attributes, a sort marker on a variable of an equation
 (`f(g($x, y)) = y`, which Tamarin applies only where `x` is a public name, while Tamalean's
 equations carry no sorts), user-defined intruder rules (a top-level `rule (modulo AC)`, which
 Tamarin reads as one), a rule's `variants`, a variable index in hexadecimal or octal, the
@@ -1523,7 +1523,12 @@ def pTheory (cs : Array Char) : P Theory := do
           unless n.kind == .num do failAt n s!"expected an arity, found {describe n}"
           discard advance
           if isSym (← peek) "[" then
-            failAt (← peek) "function attributes (`[private]`, `[destructor]`) are not supported"
+            let b ← advance
+            if (← peek).val == "AC" then
+              failAt b s!"the attribute `[AC]` of `{f.val}` is not supported yet: the reader does \
+                not detect a theory from a symbol a model declares associative and commutative; \
+                supply the theory with `with_theories [T]`, built from the primitives"
+            failAt b "function attributes (`[private]`, `[destructor]`) are not supported"
           return mkNode ``funcDeclStx #[identOf f, atomOf sl, Syntax.mkNumLit n.val (infoOf n)]
         items := items.push (mkNode ``itemFuncs #[atomOf t, atomOf c, commaSep decls])
     | "equations" =>

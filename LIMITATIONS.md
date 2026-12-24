@@ -1580,7 +1580,11 @@ argument of the left-hand side (`GRewriteRule.valid`), or a *ground equation*, w
 is a declared nullary function symbol that is no builtin constant, written `c` or `c()`
 (`groundRhs?` in `Tamalean/Engine/Frontend/TamarinFrontend.lean`). A model has one equation per
 head. The frontend reports any other equation as an error, such as `f(g(x, y)) = g(x, y)` or
-`f(x) = 'c'`. Any further theory needs its own normalizer and, for statements modulo `E`, a
+`f(x) = 'c'`. The error says which kind it is: a rule at a symbol (its patterns and its right-hand
+side over symbols without equations of their own, the rules of one symbol matching no common
+term), which Tamarin accepts and the frontend does not read yet; or an equation that needs general
+rewriting, whose theory a model supplies with `with_theories`. The `.spthy` reader rejects a
+symbol declared `[AC]`. Any further theory needs its own normalizer and, for statements modulo `E`, a
 faithfulness proof (for example from a `NormalizerCert`).
 
 The destructors are the heads of the destructor equations: the engine infers them from the

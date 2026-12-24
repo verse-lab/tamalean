@@ -192,7 +192,7 @@ end GrNested
 /-! ## Rejection -/
 
 /--
-error: tamarin_theory: equation `f(…) = …` is not representable — the framework represents destructor equations whose right-hand side is a variable occurring in an argument, and ground equations whose right-hand side is a declared nullary function (`true/0`). Rewrite it in one of those forms or remove it from the theory (it cannot be silently dropped).
+error: tamarin_theory: equation `f(…) = …`: the variable `g` of its right-hand side does not occur on its left-hand side
   g
 -/
 #guard_msgs in
@@ -203,7 +203,7 @@ rule R: [ Fr(~k) ] --> [ Out(f(~k)) ]
 end
 
 /--
-error: tamarin_theory: `verify` heads both a destructor equation and a ground equation; a ground equation's head must be a constructor
+error: tamarin_theory: the equations for `verify` are no rules at a symbol: two of their left-hand sides match one term, so normalizing needs general rewriting; supply the theory with `with_theories [T]`, its normalizer built from the primitives or written by hand, with the proofs of its laws
 -/
 #guard_msgs in
 tamarin_theory GrErrBoth

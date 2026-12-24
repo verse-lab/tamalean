@@ -34,6 +34,7 @@ public import Tamalean.Test.DSL.Equalities
 public import Tamalean.Test.Frontend.Builtins
 public import Tamalean.Test.Frontend.DHModel
 public import Tamalean.Test.Frontend.DSLArities
+public import Tamalean.Test.Frontend.EquationShapes
 public import Tamalean.Test.Frontend.EquationSorts
 public import Tamalean.Test.Frontend.GroundEquations
 public import Tamalean.Test.Frontend.Guardedness

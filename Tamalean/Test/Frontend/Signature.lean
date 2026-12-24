@@ -226,7 +226,7 @@ rule R: [ Fr(~k) ] --> [ Out(~k) ]
 end
 
 /--
-error: tamarin_theory: a second, different equation for the destructor `fst` — the destructor layer takes one equation per destructor
+error: tamarin_theory: the equations for `fst` are no rules at a symbol: two of their left-hand sides match one term, so normalizing needs general rewriting; supply the theory with `with_theories [T]`, its normalizer built from the primitives or written by hand, with the proofs of its laws
 -/
 #guard_msgs in
 tamarin_theory FsErrPairEq

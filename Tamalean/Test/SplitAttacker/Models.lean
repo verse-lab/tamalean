@@ -21,7 +21,8 @@ and equations.  For each:
 * the model's all-traces statement of a closed formula is the statement the generated lemmas have
   today, `ModuloTheory.Holds registry.textbook φ`, through `SplitAttacker.holds_iff_of_nil`.
 
-The equations are given as the generated code has them: destructor equations, then ground ones.
+The equations are given in the order the generated code has them: the model's own come in the
+order it writes them.
 
 Last, MinimalPSK's protocol against an attacker without `pub` is a `Model`, not a `DYModel`: a
 model with its own meaning, which the engine proves no lemma of.
@@ -89,8 +90,9 @@ open Tamalean.Examples.DH.Dh
 def M2 : DYModel protocolSig where
   theories := [Tamalean.Spec.Theories.DHGroup.theory .exp .mult .inv .one .DH_neutral,
     { symbols := axioms.map (·.rule.head) ++ groundRules.rules.map (·.head)
-      equations :=
-        axioms.map (SplitAttacker.eqOf ·.rule) ++ groundRules.rules.map SplitAttacker.eqOf }]
+      -- pairing's, then `extract`, `verify` and the `exᵢ`, as `dh.spthy` writes them
+      equations := (axioms.take 3).map (SplitAttacker.eqOf ·.rule) ++
+        groundRules.rules.map SplitAttacker.eqOf ++ (axioms.drop 3).map (SplitAttacker.eqOf ·.rule) }]
   protocolRules := registry.protocolRules
   protocol := by decide +kernel
 

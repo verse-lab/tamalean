@@ -1103,13 +1103,64 @@ def groundRhs? (argVars : Array String) (rhs : Syntax) : GenM (Option String) :=
     return if isNullary c then some c else none
   else return none
 
+/-- An equation's term as the frontend compares them: a variable, or a symbol applied to terms
+(a tuple is `pair`; a declared constant and a public name have no arguments). -/
+inductive ETerm where
+  | var
+  | app (f : String) (args : List ETerm)
+  deriving Inhabited
+
+/-- An equation's term as an `ETerm`, its declared constants `consts`. -/
+partial def eterm (consts : Std.HashSet String) (stx : Syntax) : ETerm :=
+  match stx.getKind with
+  | ``appT => .app (idName stx[0]) (stx[2].getSepArgs.toList.map (eterm consts))
+  | ``tupleT =>
+      match (stx[1].getSepArgs.toList.map (eterm consts)).reverse with
+      | last :: rest => rest.foldl (fun acc t => .app "pair" [t, acc]) last
+      | [] => .var
+  | ``varT => let c := idName stx[0]; if consts.contains c then .app c [] else .var
+  | ``constT => .app ("'" ++ (stx[0].isStrLit?.getD "")) []
+  | ``parenT => eterm consts stx[1]
+  | k => if k == quotedNameKind then .app stx[0].getAtomVal [] else .var
+
+/-- Whether two terms match no common term: at a position where both apply a symbol, the
+symbols or their arities differ (as `GTermPattern.clash` decides). -/
+partial def ETerm.clash : ETerm → ETerm → Bool
+  | .app f as, .app g bs =>
+      f != g || as.length != bs.length || (as.zip bs).any fun (a, b) => a.clash b
+  | _, _ => false
+
+/-- The symbols a term applies. -/
+partial def ETerm.symbols : ETerm → List String
+  | .var => []
+  | .app f as => f :: as.flatMap ETerm.symbols
+
+/-- How to supply a theory the frontend does not read from `equations:`. -/
+def suppliedTheoryHint : String :=
+  "supply the theory with `with_theories [T]`, its normalizer built from the primitives or \
+    written by hand, with the proofs of its laws"
+
+/-- **An equation that is no rule at a symbol**: a symbol with equations of its own (`heads`)
+occurs inside its left-hand side or in its right-hand side.  Normalizing it needs general
+rewriting, for which Tamarin trusts the author. -/
+def rejectNested (heads : Std.HashSet String) (lhs rhs : Syntax) : GenM Unit := do
+  let consts := (← get).constIdents
+  let inside := (lhs[2].getSepArgs.toList ++ [rhs]).flatMap fun t => (eterm consts t).symbols
+  if let some g := inside.find? heads.contains then
+    throwErrorAt lhs "tamarin_theory: equation `{idName lhs[0]}(…) = …` is no rule at a symbol: \
+      `{g}`, which has equations of its own, occurs in it, so normalizing it needs general \
+      rewriting; {suppliedTheoryHint}"
+
 /-- Generate the definition for one equation `f(args) = rhs`: a `GRewriteRule` destructor axiom
 when `rhs` is a variable occurring in an argument (`f` a destructor, and the axiom valid for the
 destructors the engine infers, which `elabTheory` checks), or a
 plain `GRewriteRule` ground equation when `rhs` is a declared nullary function (see the
 module doc).  Any other equation is a hard ERROR — it must be handled explicitly rather than
-silently dropped.  Last, the equation as the model lists it, the pair `(f(args), rhs)`. -/
-def genEq (lhs rhs : Syntax) : GenM (EqKind × String × String × String) := do
+silently dropped — which says whether it is a rule at a symbol, not read yet, or needs general
+rewriting (`rejectNested`, with the symbols `heads` that have equations).  Last, the equation as
+the model lists it, the pair `(f(args), rhs)`. -/
+def genEq (heads : Std.HashSet String) (lhs rhs : Syntax) :
+    GenM (EqKind × String × String × String) := do
   for side in [lhs, rhs] do
     if let some n := (collectKind ``indexedT side)[0]? then rejectIndexed n
     rejectSortedEquationVars side
@@ -1126,6 +1177,7 @@ def genEq (lhs rhs : Syntax) : GenM (EqKind × String × String × String) := do
       unless n == args.size do
         throwErrorAt lhs[0] "tamarin_theory: `{f}` is declared with arity {n} but applied to \
           {args.size} argument(s)"
+  rejectNested heads lhs rhs
   let bc := (← get).constIdents
   let argVars := (args.foldl (fun a s => foldVarsTerm bc {} s a) #[]).map (·.1)
   if let some c ← groundRhs? argVars rhs then
@@ -1138,12 +1190,14 @@ def genEq (lhs rhs : Syntax) : GenM (EqKind × String × String × String) := do
     let pair := "(.func ." ++ ctorId f ++ " [" ++ String.intercalate ", " argStrs.toList ++
       "], .func ." ++ ctorId c ++ " [])"
     return (.ground, axName, axDef, pair)
+  if let some x := (foldVarsTerm bc {} rhs #[]).find? (!argVars.contains ·.1) then
+    throwError "tamarin_theory: equation `{f}(…) = …`: the variable `{x.1}` of its right-hand side \
+      does not occur on its left-hand side{indentD rhs}"
   unless rhs.getKind == ``varT && argVars.contains (idName rhs[0]) do
-    throwError "tamarin_theory: equation `{f}(…) = …` is not representable — the framework \
-      represents destructor equations whose right-hand side is a variable occurring in an \
-      argument, and ground equations whose right-hand side is a declared nullary function \
-      (`true/0`). Rewrite it in one of those forms or remove it from the theory (it cannot be \
-      silently dropped).{indentD rhs}"
+    throwError "tamarin_theory: equation `{f}(…) = …` is not supported yet: the frontend reads an \
+      equation whose right-hand side is a variable occurring in an argument or a declared nullary \
+      function (`true/0`). This one is a rule at a symbol, which Tamarin accepts; remove it from \
+      the theory (it cannot be silently dropped) or {suppliedTheoryHint}.{indentD rhs}"
   let (_order, vars, _sorts) := orderVars bc {} args
   let argStrs ← args.mapM (genTerm {} vars ·)
   let rhsStr ← genTerm {} vars rhs
@@ -3220,13 +3274,33 @@ def builtinTheory (tables : Tables) : Option String :=
   | _, some info => some (suppliedValue info)
   | _, none => none
 
+/-- The specification's value of a subterm-convergent builtin, at the model's symbols. -/
+def signatureTheory (name : String) : Option String := do
+  let m ← match name with
+    | "hashing" => some "Hashing"
+    | "symmetric-encryption" => some "SymmetricEncryption"
+    | "asymmetric-encryption" => some "AsymmetricEncryption"
+    | "signing" => some "Signing"
+    | "revealing-signing" => some "RevealingSigning"
+    | _ => none
+  let (syms, _) ← signatureBuiltin name
+  return " ".intercalate (s!"Tamalean.Spec.Theories.{m}.theory" :: syms.map fun (f, _) =>
+    s!".{ctorId f}")
+
+/-- **The model's theories**: its equational builtin's or the theory it supplies, its
+subterm-convergent builtins' each once, in the order it names them, and implicit pairing's, each
+the specification's value at the model's symbols. -/
+def modelTheories (tables : Tables) : List String :=
+  let named := tables.builtins.foldl (fun acc b => if acc.contains b then acc else acc.push b) #[]
+  (builtinTheory tables).toList ++ named.toList.filterMap signatureTheory ++
+    ["Tamalean.Spec.Theories.Pairing.theory " ++
+      " ".intercalate (pairingSymbols.map fun (f, _) => s!".{ctorId f}")]
+
 /-- **The model.**  `model` is what the theory states: its theories, its protocol rules and its
-restrictions, against the Dolev–Yao attacker (`DYModel`).  Its theories are its equational builtin
-(`builtin`), then one theory with its other equations (its signature builtins', its `equations:`,
-implicit pairing's, each once) about the symbols in them.  These equations are listed as the
-normalizer's rewrite theory lists them: the destructor equations, then the ground ones, each in
-the order the theory writes them.  The registry's equations are then the rewrite theory's list
-itself, which the carrier's laws and the hand-written proofs over a model's equations read.
+restrictions, against the Dolev–Yao attacker (`DYModel`).  Its theories are `theories`
+(`modelTheories`), then one with its own equations, `own`, in the order it writes them, about the
+symbols in them (none when it has none).  The destructor and ground equations of the normalizer's
+rewrite theory come in the same order (`SplitAttacker.destructorRules`, `groundEquations`).
 `model_wellKinded` is the kernel's check that every equation of a layer (`SplitAttacker.isLayer`)
 is a destructor equation or a ground one.  The registry, emitted later, is the model's split
 attacker, `SplitAttacker.registry model`: the default attacker's rules for the model's destructor
@@ -3234,14 +3308,14 @@ equations, theory symbols and union symbols, then the protocol rules, with its f
 rule is constructor-only: the engine's check of the model's rules against the destructors it
 infers from the model's theory (`SplitAttacker.protocolConstructorOnly`), which rule validity does
 not ask. -/
-def emitModel (builtin : Option String) (equations : Array String) (ruleNames : String)
+def emitModel (theories : List String) (own : Array String) (ruleNames : String)
     (restricted : Bool) : CommandElabM Unit := do
-  let own := "{ symbols := [" ++
-    ", ".intercalate ((equationSymbols equations).map fun f => s!".{f}") ++ "]\n" ++
-    "      equations := [" ++ ", ".intercalate equations.toList ++ "] }"
-  emitCmd ("def model : Tamalean.Spec.DYModel protocolSig where\n" ++
-    "  theories := [" ++ String.join (builtin.toList.map (· ++ ",")) ++ "\n    " ++ own ++
+  let ownTheory := if own.isEmpty then [] else
+    ["{ symbols := [" ++ ", ".intercalate ((equationSymbols own).map fun f => s!".{f}") ++
       "]\n" ++
+      "      equations := [" ++ ", ".intercalate own.toList ++ "] }"]
+  emitCmd ("def model : Tamalean.Spec.DYModel protocolSig where\n" ++
+    "  theories := [\n    " ++ ",\n    ".intercalate (theories ++ ownTheory) ++ "]\n" ++
     s!"  protocolRules := [{ruleNames}]" ++
     (if restricted then "\n  restrictions := restrictions" else ""))
   emitCmd ("theorem model_wellKinded : Tamalean.Metatheory.SplitAttacker.wellKinded model = true := " ++
@@ -3479,31 +3553,32 @@ def elabTheory (nm : Name) (items : Array Syntax)
       if it.getKind == ``itemRule then ruleDefs := ruleDefs.push (← genRule it[0])
     let mut axiomDefs : Array (String × String) := #[]
     let mut groundDefs : Array (String × String) := #[]
-    -- the equations as the model lists them, each once: the destructor equations, then the
-    -- ground ones, each in the order the theory writes them (`emitModel`)
-    let mut destructorEqs : Array String := #[]
-    let mut groundEqs : Array String := #[]
-    -- per head: the kind and the text of its equation, to recognize restatements
-    let mut seen : Std.HashMap String (EqKind × String) := {}
-    for eq in ← theoryEquations items do
-      let (kind, axName, axDef, pair) ← genEq eq[0] eq[2]
+    -- the model's own equations, each once, in the order the theory writes them (`emitModel`)
+    let mut own : Array String := #[]
+    let eqs ← theoryEquations items
+    let firstOwn := (← get).builtinEqs.size + pairingEquations.length
+    let heads : Std.HashSet String := eqs.foldl (fun acc eq =>
+      if eq[0].getKind == ``appT then acc.insert (idName eq[0][0]) else acc) {}
+    -- per head: its equation's text, to recognize restatements, and its left-hand side
+    let mut seen : Std.HashMap String (String × Syntax) := {}
+    for h : i in [:eqs.size] do
+      let eq := eqs[i]
+      let (kind, axName, axDef, pair) ← genEq heads eq[0] eq[2]
       let f := idName eq[0][0]
-      if let some (k, d) := seen.get? f then
+      if let some (d, lhs) := seen.get? f then
         -- the same equation again (up to renaming its variables): Tamarin accepts it
         if d == axDef then continue
-        -- A ground equation's head must stay a constructor: it cannot also head a
-        -- destructor equation.  (Everything else the layer needs is re-checked by `decide`.)
-        if k != kind then
-          throwErrorAt eq "tamarin_theory: `{f}` heads both a destructor equation and a ground \
-            equation; a ground equation's head must be a constructor"
-        if kind == .ground then
-          throwErrorAt eq "tamarin_theory: a second ground equation for `{f}` — at most \
-            one ground equation per head symbol is supported"
-        throwErrorAt eq "tamarin_theory: a second, different equation for the destructor \
-          `{f}` — the destructor layer takes one equation per destructor"
-      seen := seen.insert f (kind, axDef)
-      if kind == .ground then groundEqs := groundEqs.push pair
-      else destructorEqs := destructorEqs.push pair
+        let consts := (← get).constIdents
+        unless (eterm consts lhs).clash (eterm consts eq[0]) do
+          throwErrorAt eq "tamarin_theory: the equations for `{f}` are no rules at a symbol: two \
+            of their left-hand sides match one term, so normalizing needs general rewriting; \
+            {suppliedTheoryHint}"
+        throwErrorAt eq "tamarin_theory: a second equation for `{f}` is not supported yet: the \
+          frontend reads one equation per symbol. The two are rules at one symbol (their \
+          left-hand sides match no common term), which Tamarin accepts; remove one from the \
+          theory (it cannot be silently dropped) or {suppliedTheoryHint}"
+      seen := seen.insert f (axDef, eq[0])
+      if i ≥ firstOwn then own := own.push pair
       if kind == .ground then
         groundDefs := groundDefs.push (axName, axDef)
         modify fun t => { t with groundHeads := t.groundHeads.insert f }
@@ -3520,14 +3595,14 @@ def elabTheory (nm : Name) (items : Array Syntax)
             throwErrorAt app[0] "tamarin_theory: rule `{it[0][1].getId}` applies the \
               destructor `{f}`; Tamalean's protocol rules are constructor-only (match the \
               message's structure in a premise instead)"
-    return (ruleDefs, axiomDefs, groundDefs, destructorEqs ++ groundEqs)
+    return (ruleDefs, axiomDefs, groundDefs, own)
   -- The theory the model supplies, at most one, as for equational builtins; its symbols are the
   -- model's.
   let infos ← theories.mapM readSupplied
   if let some T := theories[1]? then
     throwErrorAt T "tamarin_theory: a second theory the model supplies: at most one equational \
       theory per model (combining their certificates is future work)"
-  let ((ruleDefs, axiomDefs, groundDefs, written), tables) ←
+  let ((ruleDefs, axiomDefs, groundDefs, own), tables) ←
     try gen.run { warnAt, supplied := infos[0]?, theory := infos[0]?.map fun _ => suppliedTheory }
     catch ex => throw (← relocate ex)
   if let (some T, some info) := (theories[0]?, tables.supplied) then
@@ -3602,7 +3677,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
   -- are destructor equations.
   -- The theory's restrictions, then the model.
   let restricted ← restrictions tables
-  emitModel (builtinTheory tables) written ruleNames restricted
+  emitModel (modelTheories tables) own ruleNames restricted
   -- A model with ground equations takes its own path (`emitGroundModel`).
   unless groundDefs.isEmpty do
     emitGroundModel tables groundDefs ruleNames restricted

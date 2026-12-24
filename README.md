@@ -135,13 +135,14 @@ attacker, as every model's are, and proved over every trace by `certify_all_trac
 skip a part of a model silently. They reject a lemma or restriction that is not guarded as Tamarin
 requires, an action or function applied to the wrong number of arguments, a sort marker on a
 variable of an equation, a builtin's function name or operator in an equation, and an equation
-that is neither a destructor equation nor a ground equation. They warn of a rule variable that no
+that is neither a destructor equation nor a ground equation; the error says whether the equation
+is a rule at a symbol, which Tamarin accepts, or needs general rewriting. They warn of a rule variable that no
 premise binds, and of an `Fr` premise whose term is no variable, as Tamarin's wellformedness check
 does. Both read special fact names in any capitalization, a rule's `let` block and quoted names
 as Tamarin does. The `.spthy` reader also rejects what it cannot represent: diff mode and
 equivalence lemmas, `last`, predicates, macros, processes, the nat sort, a lemma that quantifies
 over fresh or public names or applies a destructor, a lemma that mentions `KU` or `KD` and that no
-clause of the command names (below), `rule (modulo AC)`, a builtin Tamalean lacks, and
+clause of the command names (below), `rule (modulo AC)`, a function attribute such as `[private]` or `[AC]`, a builtin Tamalean lacks, and
 `#include`. It skips proof scripts. The guidance a model gives Tamarin's proof search
 (`heuristic:`, `tactic:`, `heuristic=…`, the marks `[+]` and `[-]`) is skipped: the search does
 not follow it. `certify_theory` follows the attributes `sources` and `use_induction`
