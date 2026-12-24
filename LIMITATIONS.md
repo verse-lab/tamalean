@@ -1912,6 +1912,11 @@ induction (CSF'12 extended version, Lemma 1; CSF'18, Theorem 1).
   `[KD(x⊕y), KU(y⊕z)] --> [KD(x⊕z)]`). Requirements (`Xor.DeductionRequirements`): normal
   construction's, the carrier's laws (proved with destructor and ground equations), the symbols `⊕`
   and `zero`, and covered readers of `KD`. Nothing is asked of the protocol's rules.
+- *diffie-hellman-additive* (`Metatheory/Theories/DHModule/Deduction.lean`): normal constructions
+  are Tamarin's normal-form condition N1, the application is its own normal form up to the
+  arrangement of an associative-commutative symbol's arguments. A weaker condition, such as one
+  that only asks a construction to keep its arguments' atoms, would prune more traces and could
+  probably be proved too; that is future work.
 
 Its patterns are `kdUnadmittedRule` (a step of `d_exp_1`, `d_mult_0`, `d_mult_1`, `d_xor_1`),
 `kdUnadmittedPremise` (a premise of an unadmitted shape under every valuation, such as a `d_exp_0`
