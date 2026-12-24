@@ -9,7 +9,7 @@ public import Tamalean.Engine.Theory.XorNormalize
 
 `perSymbol xr zr`: `xr` is associative and commutative with the unit `zr`, and two equal atoms
 cancel (`MergeForm.cancel`); `zr` is kept.
-The facts per symbol (`laws`) are the table's (`per_symbol_laws`).  The engine's own
+The facts per symbol (`laws`) are its primitive's (`Primitive.laws`).  The engine's own
 normalizing constructor `xorTop` is the table's at every application (`top_eq`), and its gates
 and AC declaration are the table's (`isOpaque_eq`, `shapeSafe_eq`, `acSpec_eq`).
 -/
@@ -120,9 +120,18 @@ theorem sum_eq_parity (a b : GTerm TSig) :
     (noMerge_iff.mpr (parity_nodup _))
     (((DenEq.of_perm hM (perm_insertAll_nil _) (hT _)).trans hd).trans (denEq_parity _).symm)
 
-/-- **xor's facts per symbol**, from its table. -/
+/-- **xor's facts per symbol**: its primitive's, with `zr` free unless it is `xr`. -/
 theorem laws : Laws (perSymbol xr zr) (xorEqs xr zr) (xorRules xr zr) := by
-  per_symbol_laws [perSymbol]
+  by_cases h : xr = zr
+  · subst h
+    have : perSymbol xr xr = Primitive.table [.xor xr xr] (by simp [Primitive.xor,
+        Primitive.ofEntries]) := by
+      simp [perSymbol, Primitive.table, Primitive.xor, Primitive.ofEntries]
+    rw [this]; primitive_laws [.xor xr xr] _ [perSymbol]
+  · have : perSymbol xr zr = Primitive.table [.xor xr zr, .free zr] (by simp [Primitive.xor,
+        Primitive.free, Primitive.ofEntries, h]) := by
+      simp [perSymbol, Primitive.table, Primitive.xor, Primitive.free, Primitive.ofEntries, h]
+    rw [this]; primitive_laws [.xor xr zr, .free zr] _ [h, Ne.symm h]
 
 /-! ## The engine's normalizer is the table's -/
 

@@ -137,6 +137,8 @@ theorem top_eq : (perSymbol S).top =
       (rtheory (XorT.perSymbol S.xor) _ _ (XorT.laws S.xor)) :=
   PerSymbolUnion.top_union (MSum.laws S.sum) (XorT.laws S.xor) (nodup S)
     (by simp [MSum.perSymbol, Recognized]) (by simp [XorT.perSymbol, Recognized])
+    (by simp [MSum.perSymbol, SymbolNorm.handWritten])
+    (by simp [XorT.perSymbol, SymbolNorm.handWritten])
 
 theorem disjoint : (rtheory (MSum.perSymbol S.sum) _ _ (MSum.laws S.sum)).Disjoint
     (rtheory (XorT.perSymbol S.xor) _ _ (XorT.laws S.xor)) :=

@@ -120,6 +120,8 @@ theorem top_eq : (perSymbol S).top =
     (by simp [MSum.perSymbol, Recognized])
     (by simp [HEnc.perSymbol, Recognized, RootRule, SimpleRule, KeptPat, KeptPats,
       PerSymbol.isOpaque, patInTheory, patInTheoryList])
+    (by simp [MSum.perSymbol, SymbolNorm.handWritten])
+    (by simp [HEnc.perSymbol, SymbolNorm.handWritten])
 
 theorem disjoint : (rtheory (MSum.perSymbol S.sum) _ _ (MSum.laws S.sum)).Disjoint
     (rtheory (HEnc.perSymbol S.tally) _ _ (HEnc.laws S.tally)) :=

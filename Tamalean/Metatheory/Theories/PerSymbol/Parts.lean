@@ -67,42 +67,6 @@ theorem layer_restrict {g : TSig.FunSym} (h : layer (restrict P sel) g = true) :
 
 /-! ## Primitives, decided -/
 
-/-- `KeptPat`, decided: variables under kept symbols. -/
-abbrev keptPatB (P : PerSymbol TSig) : GTermPattern TSig → Bool :=
-  patInTheory fun g => !keptAt P g
-
-theorem keptPat_of_check : ∀ p : GTermPattern TSig, keptPatB P p = true → KeptPat P p := by
-  intro p
-  induction p using GTermPattern.inductionOn with
-  | metaVar _ => intro _; trivial
-  | fresh _ => intro h; simp [patInTheory] at h
-  | const _ => intro h; simp [patInTheory] at h
-  | func g ps ih =>
-      intro h
-      simp only [keptPatB, patInTheory, Bool.not_not, Bool.and_eq_true] at h
-      exact ⟨mem_of_lookup (lookup_of_keptAt h.1), keptPats_iff.mpr fun q hq =>
-        ih q hq (patInTheoryList_iff.mp h.2 q hq)⟩
-
-/-- `SimpleRule`, decided. -/
-def simpleRuleB (P : PerSymbol TSig) (f : TSig.FunSym)
-    (e : GTermPattern TSig × GTermPattern TSig) : Bool :=
-  (match e.1 with
-    | .func g ps => decide (g = f) && patInTheoryList (fun g => !keptAt P g) ps
-    | _ => false) && keptPatB P e.2 && e.2.metas.all fun x => decide (x ∈ e.1.metas)
-
-theorem simpleRule_of_check {f : TSig.FunSym} {e : GTermPattern TSig × GTermPattern TSig}
-    (h : simpleRuleB P f e = true) : SimpleRule P f e := by
-  obtain ⟨l, r⟩ := e
-  simp only [simpleRuleB, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h
-  obtain ⟨⟨hl, hr⟩, hm⟩ := h
-  refine ⟨?_, keptPat_of_check r hr, hm⟩
-  match l, hl with
-  | .func g ps, hl =>
-      simp only [Bool.and_eq_true, decide_eq_true_eq] at hl
-      obtain ⟨rfl, hps⟩ := hl
-      exact ⟨ps, rfl, keptPats_iff.mpr fun q hq =>
-        keptPat_of_check q (patInTheoryList_iff.mp hps q hq)⟩
-
 /-- `ExpsEntry`, decided. -/
 def expsEntryB (P : PerSymbol TSig) : Exponents TSig → Bool
   | .group m i o =>
@@ -163,7 +127,7 @@ def recognizedB (P : PerSymbol TSig) (f : TSig.FunSym) : SymbolNorm TSig → Boo
         | _ => false) && keptAt P o && decide [a, n, z, f, o].Nodup &&
         decide ([a, n, z, f, o].map TSig.funArity = [2, 1, 0, 2, 0])
   | .root (.rules rs) =>
-      rs.all (simpleRuleB P f) && decide (rs.Pairwise fun a b => clash a.1 b.1 = true)
+      rs.all (simpleRuleB (keptAt P) f) && decide (rs.Pairwise fun a b => clash a.1 b.1 = true)
   | .root (.fn _) => false
   | .root (.action X n over) =>
       keptAt P n && expsEntryB P X &&
@@ -175,6 +139,15 @@ def recognizedB (P : PerSymbol TSig) (f : TSig.FunSym) : SymbolNorm TSig → Boo
             | some (.ac n' (some (.linear f' 2 1 a (some o)))), .ring a' _ _ _ o' =>
                 decide (n' = n) && decide (f' = f) && decide (a' = a) && decide (o' = o)
             | _, _ => false
+
+/-- The check passes no hand-written entry. -/
+theorem handWritten_of_check {f : TSig.FunSym} :
+    ∀ {k : SymbolNorm TSig}, recognizedB P f k = true → k.handWritten = false
+  | .kept, _ | .ac _ none, _ | .ac _ (some (.linear _ _ _ _ _)), _ | .ac _ (some .cancel), _
+  | .acOnly, _ | .group _ _ none, _ | .inverse _ _, _ | .ring _ _ _ _, _ | .root (.rules _), _
+  | .root (.action _ _ _), _ => rfl
+  | .ac _ (some (.rule _)), h | .ac _ (some (.fn _)), h | .group _ _ (some _), h
+  | .root (.fn _), h => by simp [recognizedB] at h
 
 theorem recognized_of_check {f : TSig.FunSym} {k : SymbolNorm TSig}
     (h : recognizedB P f k = true) : Recognized P f k := by
@@ -223,11 +196,7 @@ theorem recognized_of_check {f : TSig.FunSym} {k : SymbolNorm TSig}
       · cases ha
   | .root (.rules rs), h =>
       simp only [recognizedB, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h
-      refine ⟨fun e he => ?_, h.2⟩
-      have hs := simpleRule_of_check (h.1 e he)
-      obtain ⟨⟨ps, hps, hk⟩, hr, hm⟩ := id hs
-      exact ⟨⟨⟨ps, hps, fun q hq => patInTheory_of_kept q (keptPats_iff.mp hk q hq)⟩, hr, hm⟩,
-        .inl hs⟩
+      exact recognized_simple (fun e he => simpleRule_of_check (fun _ => kept) (h.1 e he)) h.2
   | .root (.action X n over), h =>
       simp only [recognizedB, Bool.and_eq_true] at h
       obtain ⟨⟨hn, hX⟩, ho⟩ := h
@@ -270,13 +239,16 @@ theorem recognized_of_partOk :
     ∀ e ∈ (restrict P sel).entries, Recognized (restrict P sel) e.1 e.2 :=
   fun e he => recognized_of_check (List.all_eq_true.mp hp e he)
 
+theorem handWritten_of_partOk : ∀ e ∈ (restrict P sel).entries, e.2.handWritten = false :=
+  fun e he => handWritten_of_check (List.all_eq_true.mp hp e he)
+
 /-- **A part's laws**, for AC at its AC symbols and the equations its entries stand for. -/
 theorem partLaws :
     Laws (restrict P sel) ((restrict P sel).acSpec.equations ++ (restrict P sel).equations)
       (restrict P sel).equations :=
-  Laws.ofShapes [] (fun _ => Iff.rfl) (fun _ he => equations_sub_tableAgreeing he)
+  Laws.ofShapes [] (fun _ => Iff.rfl) (fun _ he => .inl (equations_sub_tableAgreeing he))
     (fun e he _ hr => .inl (List.mem_flatMap.mpr ⟨e, he, hr⟩)) holds_nil
-    (recognized_of_partOk hp)
+    (recognized_of_partOk hp) fun e he h => by simp [handWritten_of_partOk hp e he] at h
 
 /-- **A part normalizes its symbols as the table does.** -/
 theorem top_restrict {f : TSig.FunSym} (hf : sel f = true) : (restrict P sel).top f = P.top f := by
@@ -288,7 +260,8 @@ theorem top_restrict {f : TSig.FunSym} (hf : sel f = true) : (restrict P sel).to
   | some k =>
       have hq := (lookup_restrict hf).trans hl
       rw [top_of_lookup hq, top_of_lookup hl,
-        apply_base_congr (recognized_of_partOk hp) (mem_of_lookup hq) fun g k' hg => ?_]
+        apply_base_congr (recognized_of_partOk hp) (handWritten_of_partOk hp) (mem_of_lookup hq)
+          fun g k' hg => ?_]
       have hgq := lookup_of_mem hg
       have hgp := lookup_of_mem (mem_restrict.mp hg).1
       refine ⟨?_, hgq, hgp⟩

@@ -51,10 +51,10 @@ theorem top_eq : AC.acTop (AC.acSpec₁ mun) = (perSymbol mun).top := by
       Ne.symm hf]) args]
     exact AC.acTop_none _ _ _ (by simp [AC.declFor_acSpec₁, Ne.symm hf])
 
-/-- **Multiset union's facts per symbol**: AC alone. -/
+/-- **Multiset union's facts per symbol**: AC alone, a primitive's. -/
 theorem laws :
     Laws (perSymbol mun) (Tamalean.Spec.Theories.AC.equations mun) (perSymbol mun).equations := by
-  per_symbol_laws [perSymbol]
+  primitive_laws [.ac mun] (perSymbol mun).nodup [perSymbol]
 
 /-- **Multiset union's rewrite theory is its table's**, with the engine's AC code. -/
 theorem ofAC_eq [Destructors TSig] : RTheory.ofAC (AC.acSpec₁ mun) =

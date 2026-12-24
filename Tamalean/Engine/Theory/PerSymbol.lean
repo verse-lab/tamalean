@@ -485,6 +485,14 @@ def equations (f : TSig.FunSym) : SymbolNorm TSig → Equations TSig
   | .ring a _ _ o => ringEquations f a o
   | .root r => r.equations f
 
+/-- **A hand-written entry**: a rule at the root by a function, a merge by a rule or by a
+function, or a group's merge other than a linear one.  Its laws are its author's. -/
+def handWritten : SymbolNorm TSig → Bool
+  | .root (.fn _) | .ac _ (some (.rule _)) | .ac _ (some (.fn _)) => true
+  | .group _ _ (some (.linear _ _ _ _ _)) => false
+  | .group _ _ (some _) => true
+  | _ => false
+
 end SymbolNorm
 
 /-- **A normalizer described per symbol**: a map from the theory's symbols to how normalization

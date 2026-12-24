@@ -63,10 +63,12 @@ theorem baseTop_union_right {f : TSig.FunSym} {k : SymbolNorm TSig} (hk : (f, k)
   rw [baseTop_of_lookup (lookup_of_mem (P := union P₁ P₂ hn) (List.mem_append_right _ hk)),
     baseTop_of_lookup (lookup_of_mem hk)]
 
-/-- **The union's normalizer is the join's**, for tables of primitives, whose merges normalize by
-their own table's symbols. -/
+/-- **The union's normalizer is the join's**, for tables of primitives none hand-written, whose
+merges normalize by their own table's symbols. -/
 theorem top_union (hr₁ : ∀ e ∈ P₁.entries, Recognized P₁ e.1 e.2)
-    (hr₂ : ∀ e ∈ P₂.entries, Recognized P₂ e.1 e.2) :
+    (hr₂ : ∀ e ∈ P₂.entries, Recognized P₂ e.1 e.2)
+    (hw₁ : ∀ e ∈ P₁.entries, e.2.handWritten = false)
+    (hw₂ : ∀ e ∈ P₂.entries, e.2.handWritten = false) :
     (union P₁ P₂ hn).top = joinTop (rtheory P₁ E₁ rules₁ h₁) (rtheory P₂ E₂ rules₂ h₂) := by
   funext f args
   show _ = if P₁.isOpaque f = false then P₁.top f args
@@ -75,7 +77,7 @@ theorem top_union (hr₁ : ∀ e ∈ P₁.entries, Recognized P₁ e.1 e.2)
   | some k =>
       have hm : (f, k) ∈ (union P₁ P₂ hn).entries := List.mem_append_left _ (mem_of_lookup hl₁)
       rw [top_of_lookup (lookup_of_mem hm), ite_eq_left (isOpaque_of_mem (mem_of_lookup hl₁)),
-        top_of_lookup hl₁, apply_base_congr hr₁ (mem_of_lookup hl₁)
+        top_of_lookup hl₁, apply_base_congr hr₁ hw₁ (mem_of_lookup hl₁)
           fun g _ hg => ⟨baseTop_union_left hn hg,
             lookup_of_mem (P := union P₁ P₂ hn) (List.mem_append_left _ hg), lookup_of_mem hg⟩]
   | none =>
@@ -85,7 +87,7 @@ theorem top_union (hr₁ : ∀ e ∈ P₁.entries, Recognized P₁ e.1 e.2)
           have hm : (f, k) ∈ (union P₁ P₂ hn).entries :=
             List.mem_append_right _ (mem_of_lookup hl₂)
           rw [top_of_lookup (lookup_of_mem hm), ite_eq_left (isOpaque_of_mem (mem_of_lookup hl₂)),
-            top_of_lookup hl₂, apply_base_congr hr₂ (mem_of_lookup hl₂)
+            top_of_lookup hl₂, apply_base_congr hr₂ hw₂ (mem_of_lookup hl₂)
               fun g _ hg => ⟨baseTop_union_right hn hg,
                 lookup_of_mem (P := union P₁ P₂ hn) (List.mem_append_right _ hg),
                 lookup_of_mem hg⟩]

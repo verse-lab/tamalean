@@ -11,7 +11,7 @@ public import Tamalean.Metatheory.Theory.VariantsSound
 (`SymbolNorm.group`, Lankford normal forms); `exp` is the group's action on bases with the
 absorbing base `DH-neutral` (`RootForm.action`); `one` and `DH-neutral` are kept.
 
-The laws are the table's (`per_symbol_laws`): rules 1 to 3 are the action's, 8 and 9 the group's
+The laws are its primitives' (`Primitive.laws`): rules 1 to 3 are the action's, 8 and 9 the group's
 axioms, and the group agrees on Lankford's rules 4 to 13.  The table has its laws for the
 specification's equations too, which are its own (`laws_spec`), so the thirteen rules and the
 specification's axioms prove the same equalities (`equationalEq_iff_spec`).  The engine's own
@@ -118,9 +118,14 @@ theorem top_eq : top S = (perSymbol S).top := by
 
 /-! ## The facts per symbol -/
 
-/-- **The DH group's facts per symbol**, from its table. -/
+/-- **The table's primitives**: the action, the group, and the free unit and absorbing base. -/
+def primitives : List (Primitive TSig) :=
+  [.action S.exp (.group S.mult S.inv S.one) S.neutral, .group S.mult S.inv S.one, .free S.one,
+    .free S.neutral]
+
+/-- **The DH group's facts per symbol**, its primitives'. -/
 theorem laws : Laws (perSymbol S) (EquationalTheory.equations S) (eqsWithoutAC S) := by
-  per_symbol_laws [perSymbol, eqsWithoutAC]
+  primitive_laws (primitives S) (perSymbol S).nodup [primitives, perSymbol, eqsWithoutAC]
 
 /-! ## The certificate and the rewrite theory -/
 
@@ -141,7 +146,8 @@ the table's own equations. -/
 theorem laws_spec : Laws (perSymbol S)
     (Spec.Theories.DHGroup.equations S.exp S.mult S.inv S.one S.neutral)
     (perSymbol S).equations := by
-  per_symbol_laws [perSymbol, Spec.Theories.DHGroup.equations]
+  primitive_laws (primitives S) (perSymbol S).nodup [primitives, perSymbol,
+    Spec.Theories.DHGroup.equations]
 
 theorem dhgNorm_isNormalizingFor_spec :
     IsNormalizingFor (Spec.Theories.DHGroup.equations S.exp S.mult S.inv S.one S.neutral)

@@ -9,5 +9,6 @@ public import Tamalean.Metatheory.Theories.PerSymbol.Ring
 public import Tamalean.Metatheory.Theories.PerSymbol.Action
 public import Tamalean.Metatheory.Theories.PerSymbol.Match
 public import Tamalean.Metatheory.Theories.PerSymbol.Shapes
+public import Tamalean.Metatheory.Theories.PerSymbol.Primitive
 
 public section

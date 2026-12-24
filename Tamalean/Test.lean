@@ -191,6 +191,7 @@ public import Tamalean.Test.Theories.DHModuleZMod
 public import Tamalean.Test.Theories.DHModuleSwap
 public import Tamalean.Test.Theories.NormalizationSpec
 public import Tamalean.Test.Theories.PerSymbolUnion
+public import Tamalean.Test.Theories.HandPrimitives
 public import Tamalean.Test.Theories.HEncGroup
 public import Tamalean.Test.Theories.PerSymbolNonCancelling
 public import Tamalean.Test.Theories.RTheoryFresh

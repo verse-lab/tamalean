@@ -141,6 +141,8 @@ theorem top_eq : (perSymbol S).top =
       (rtheory (GrpT.perSymbol S.grp) _ _ (GrpT.laws S.grp)) :=
   PerSymbolUnion.top_union (MSum.laws S.sum) (GrpT.laws S.grp) (nodup S)
     (by simp [MSum.perSymbol, Recognized]) (by simp [GrpT.perSymbol, Recognized])
+    (by simp [MSum.perSymbol, SymbolNorm.handWritten])
+    (by simp [GrpT.perSymbol, SymbolNorm.handWritten])
 
 theorem disjoint : (rtheory (MSum.perSymbol S.sum) _ _ (MSum.laws S.sum)).Disjoint
     (rtheory (GrpT.perSymbol S.grp) _ _ (GrpT.laws S.grp)) :=

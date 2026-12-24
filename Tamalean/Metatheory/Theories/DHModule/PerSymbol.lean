@@ -23,8 +23,7 @@ inserts the factors of one argument into those of the other, and the table inser
 into none; both are sorted lists of factors over distinct bases with the same sums of exponents,
 so they are equal (`gmultTop_eq`, by the merge's laws on the engine's normal forms,
 `linearLaws`).  Hence both have the same normal forms (`canon_iff`) and normalize alike
-(`norm_eq`).  The table's laws (`laws`) are its primitives' (`per_symbol_laws`), with the ring's
-symbols distinct and their arities.
+(`norm_eq`).  The table's laws (`laws`) are its primitives' (`Primitive.laws`).
 -/
 
 @[expose] public section
@@ -406,10 +405,20 @@ theorem norm_eq (t : GTerm TSig) : norm (top S) t = norm (perSymbol S).top t :=
 
 /-! ## The facts per symbol -/
 
-/-- **The module's facts per symbol**, from its table. -/
+/-- **The table's primitives**: the exponents' sum, a group, and the ring's product; the action
+over the ring, distributing over `gmult`; `gmult`, its merge linear in the exponent; the free
+units and absorbing base. -/
+def primitives : List (Primitive TSig) :=
+  [.group S.add S.neg S.zero, .free S.zero,
+    .ring S.mult S.add S.neg S.zero S.one S.toRing.distinct S.toRing.arities, .free S.one,
+    .actionOver S.exp (exps S) S.neutral S.gmult
+      (.ac S.neutral (some (.linear S.exp 2 1 S.add (some S.one)))) (.inr ⟨_, _, _, _, _, rfl, rfl⟩),
+    .free S.neutral, .acLinearAction S.gmult S.neutral S.exp S.add S.neg S.zero S.mult S.one]
+
+/-- **The module's facts per symbol**, its primitives'. -/
 theorem laws : Laws (perSymbol S) (EquationalTheory.equations S) (eqsWithoutAC S) := by
-  per_symbol_laws [perSymbol, eqsWithoutAC, DHRing.eqsWithoutAC, DHRing.expRules, modRules,
-    ExpRing.eqsWithoutAC, Symbols.toDHRing, DHRing.Symbols.toRing]
-    using S.toRing.distinct, S.toRing.arities
+  primitive_laws (primitives S) (perSymbol S).nodup [primitives, perSymbol, eqsWithoutAC,
+    DHRing.eqsWithoutAC, DHRing.expRules, modRules, ExpRing.eqsWithoutAC, Symbols.toDHRing,
+    DHRing.Symbols.toRing]
 
 end Tamalean.Metatheory.Theories.DHModule

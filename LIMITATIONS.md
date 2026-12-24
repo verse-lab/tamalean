@@ -1717,6 +1717,10 @@ What it does not get:
 A theory a model supplies (`with_theories`) can describe its normalizer as a table of the builder's
 primitives (`PerSymbol`, `Tamalean/Engine/Theory/PerSymbol.lean`), whose laws `per_symbol_laws`
 proves from the table (`Laws.ofShapes`, `Tamalean/Metatheory/Theories/PerSymbol/Shapes.lean`).
+A table can also be written as a list of primitives, each proved once (`Primitive`,
+`Tamalean/Metatheory/Theories/PerSymbol/Primitive.lean`), with a hand-written entry's laws given by
+its author (`Primitive.hand`); a table of primitives with distinct symbols has its laws
+(`Primitive.laws`, the tactic `primitive_laws`). The builtins' tables are written so.
 What the primitives cannot say needs a proof of its own (`MergeForm.rule`, `MergeForm.fn`,
 `RootForm.fn`, or a `Laws` record written by hand):
 
@@ -1731,7 +1735,8 @@ What the primitives cannot say needs a proof of its own (`MergeForm.rule`, `Merg
   the theory's to prove. A rule that is no equation of the theory holds as a group's unit rule, as
   a unit instance, or by a proof the theory passes (`per_symbol_laws … with h`).
 - **A group's merge** is linear only, at a group's sum, with the unit rule at its symbol.
-- **A ring's symbols** must be passed distinct and at their arities (`per_symbol_laws … using`).
+- **A ring's symbols** must be passed distinct and at their arities (`per_symbol_laws … using`,
+  or to `Primitive.ring`).
 - **Tables of variants** (`PerSymbol.variants`): a symbol with rules at its root gets one where the
   kernel decides that each rule's right side has only variables of its left side, its arguments
   only kept or foreign symbols below their roots, and its two sides no common instance

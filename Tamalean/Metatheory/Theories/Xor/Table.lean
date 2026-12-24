@@ -1,14 +1,14 @@
 module
 
 public import Tamalean.Metatheory.Theories.Xor.PerSymbol
-public import Tamalean.Metatheory.Theories.PerSymbol.Union
+public import Tamalean.Metatheory.Theories.PerSymbol.Parts
 
 /-!
 # xor as a table
 
 The xor builtin's theory with its table (`perSymbol`) as its normalizer: the theory a model unites
-with the tables of the theories it supplies (`PerSymbolTheory.Union`).  A model over xor alone
-keeps the engine's normalizer (`rtheory`).
+with the tables of the theories it supplies.  A model over xor alone keeps the engine's normalizer
+(`rtheory`).
 -/
 
 @[expose] public section
