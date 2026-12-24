@@ -6,6 +6,8 @@
 # Licence: Apache License 2.0 with LLVM Exceptions, the licence of VeIR.
 # Changed for Tamalean (2026-10-30): it reads the `globs` of a library, leaves out `lean_exe`
 # targets, finds the repository two directories up, and reports each orphan as an error.
+# Changed for Tamalean (2026-12-22): it also checks that the engine's root reaches every module of
+# the engine.
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """Fail when a Lean file under a library's directory is not part of the build.
 
@@ -15,6 +17,10 @@ below it; `M.+`: every module below `M`; `M`: `M` itself). The build compiles th
 everything they import; a Lean file under a root's directory that none of them reaches is an
 orphan: no build reads it, so nothing checks it. Needs no build: it reads the `import` lines.
 (As Veir's `Tools/check-orphan-modules`, with globs.)
+
+The engine's root also reaches every module below it: a module of another library loads the
+engine's shared library, which holds only what the root imports, and interprets every other
+module of the engine, so the search would run it interpreted.
 """
 
 import pathlib
@@ -25,6 +31,7 @@ import tomllib
 REPO = pathlib.Path(__file__).resolve().parent.parent.parent
 IMPORT = re.compile(r"^(?:public\s+)?(?:meta\s+)?import(?:\s+all)?\s+([A-Za-z_][A-Za-z0-9_.']*)")
 HEADER = re.compile(r"^(?:module|prelude|set_option)\b")
+ENGINE = "Tamalean.Engine"
 
 
 def strip_comments(text):
@@ -91,6 +98,21 @@ def main():
                     modules[root] = module_path(root, source_dir)
                 modules.update(modules_below(root, source_dir))
                 roots.append(root)
+    reached = reach(roots, modules)
+    orphans = sorted(modules.keys() - reached)
+    for module in orphans:
+        print(f"error: {modules[module].relative_to(REPO)} is not part of the build: "
+              f"no library root imports {module}")
+    interpreted = sorted((modules_below(ENGINE, package_dir).keys() & reached)
+                         - reach([ENGINE], modules))
+    for module in interpreted:
+        print(f"error: {modules[module].relative_to(REPO)} is not in the engine's shared "
+              f"library: {ENGINE} does not import {module}, so the search would interpret it")
+    return 1 if orphans or interpreted else 0
+
+
+def reach(roots, modules):
+    """The modules `roots` import, directly or not, with `roots`."""
     reached, pending = set(), list(roots)
     while pending:
         module = pending.pop()
@@ -98,11 +120,7 @@ def main():
             continue
         reached.add(module)
         pending.extend(imports(modules[module]))
-    orphans = sorted(modules.keys() - reached)
-    for module in orphans:
-        print(f"error: {modules[module].relative_to(REPO)} is not part of the build: "
-              f"no library root imports {module}")
-    return 1 if orphans else 0
+    return reached
 
 
 if __name__ == "__main__":
