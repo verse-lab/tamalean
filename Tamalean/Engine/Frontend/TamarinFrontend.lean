@@ -142,8 +142,14 @@ Surface conventions:
   `certify_all_traces` proves its lemmas over every trace.  It gets no source table, and the tables
   of variants `T`'s rewrite theory records (for a theory described per symbol, at the symbols its
   table rewrites at the root by rules, `PerSymbol.variants`), without the theorems about them that
-  completeness reads (`emitCarrierLaws`).  Not supported yet: a second theory or an equational
-  builtin beside `T`, and a `T` with `unionSymbols` or attacker rules;
+  completeness reads (`emitCarrierLaws`).  Several theories, `with_theories [T₁, T₂, …]`, and a
+  theory next to `builtins: xor` unite as one table, where each normalizer is a table (a
+  `PerSymbolTheory` instance; xor's is `Xor.normalized`): the model names each as a builtin of its
+  own, and its normalizer's theory is their union (`PerSymbolTheory.Union`), whose table is the
+  union of theirs, which the kernel checks once at the model; each theory of the union gets its
+  slice.  Not supported yet: Diffie–Hellman or the module beside `T` (their tables normalize `exp`
+  by a function, no primitive), and union symbols or attacker rules in `T` or beside it
+  (`multiset`);
 * `functions: f/1, g/2` declares symbols (and fixes their order); `equations: d(c(x)) = x`
   declares destructor axioms — the framework represents exactly the subterm-convergent
   ones, and a non-representable equation is a hard error rather than a silent drop.
@@ -480,8 +486,8 @@ def tamarinQuotedNameT.formatter : PrettyPrinter.Formatter :=
 def tamarinQuotedNameT.parenthesizer : PrettyPrinter.Parenthesizer :=
   PrettyPrinter.Parenthesizer.visitToken
 
-/-- `with_theories [T]`: the theory the model supplies itself, a `NormalizedEquationalTheory`
-instance; one, as for equational builtins. -/
+/-- `with_theories [T, …]`: the theories the model supplies itself, `NormalizedEquationalTheory`
+instances; several unite as one table (`PerSymbolTheory.Union`). -/
 syntax withTheoriesClause := &" with_theories " "[" ident,* "]"
 
 syntax (name := theoryStx) "tamarin_theory " ident (withTheoriesClause)? tamitem* "end" : command
@@ -521,6 +527,9 @@ structure Tables where
   theory : Option String := none
   /-- the theory the model supplies, where `theory` is `suppliedTheory` -/
   supplied : Option SuppliedInfo := none
+  /-- the theories the model unites as one table (`PerSymbolTheory.Union`): xor's, under
+  `builtins: xor`, then those it supplies; none for one theory -/
+  united : Array SuppliedInfo := #[]
   /-- identifiers that are 0-ary builtin symbols (`one`, `DH_neutral`, `zero`, `DH_zero`) while
   their builtin is active — applications, never rule variables -/
   builtinConsts : Std.HashSet String := {}
@@ -717,6 +726,25 @@ def extractingClass : String := "Tamalean.Metatheory.Theories.ExtractingTheory"
 gives their slices one by one (`emitTheoryParts`). -/
 def perSymbolClass : String := "Tamalean.Metatheory.Theories.PerSymbolTheory"
 
+/-- The theory of two theories whose normalizers are tables, side by side, whose table is the
+union of theirs: the theory of the normalizer of a model that unites several theories. -/
+def unionClass : String := "Tamalean.Metatheory.Theories.PerSymbolTheory.Union"
+
+/-- **xor as a table** (`Xor.normalized`): the theory of `builtins: xor` that the frontend unites
+with the theories a model supplies. -/
+def xorTable : SuppliedInfo where
+  theory := `Tamalean.Metatheory.Theories.Xor.normalized
+  data := "Tamalean.Spec.Theories.Xor.theory"
+  symbols := `Tamalean.Spec.Theories.Xor.Symbols
+  symbolFields := #[`xor, `zero]
+  proofFields := #[`arities]
+
+/-- The builtin whose infix operators the model's terms may use: its equational builtin, or xor
+where the model unites it with the theories it supplies. -/
+def infixTheory : GenM (Option String) := do
+  let t ← get
+  return if t.united.any (·.theory == xorTable.theory) then some "xor" else t.theory
+
 /-- **The eight symbols of `diffie-hellman-additive`**: Diffie–Hellman with addition in the
 exponent (no Tamarin builtin) and a product of group elements, the module of group elements over
 the ring of exponents, without inverses of exponents.  The theory's Lean names (`DHModule`) name
@@ -804,7 +832,8 @@ def rejectBuiltinInEquation (stx : Syntax) : GenM Unit := do
       throwErrorAt n[0] "tamarin_theory: `{f}` in an equation: it is a symbol of `builtins: \
         diffie-hellman-additive`, and the model's equations are layered on the module, over \
         symbols outside it"
-    if let some info := (← get).supplied then
+    let t ← get
+    for info in if t.united.isEmpty then t.supplied.toArray else t.united do
       if info.symbolFields.any (·.toString (escape := false) == f) then
         throwErrorAt n[0] "tamarin_theory: `{f}` in an equation: it is a symbol of the theory \
           `{info.theory}`, and the model's equations are layered on it, over symbols outside it"
@@ -859,7 +888,7 @@ partial def genTerm (letMap : LetMap) (vars : Std.HashMap String Nat)
   | ``appT =>
       let f := idName stx[0]
       let args := stx[2].getSepArgs
-      if let some op := infixOnly (← get).theory f then
+      if let some op := infixOnly (← infixTheory) f then
         throwErrorAt stx[0] "tamarin_theory: `{f}(…)` is not Tamarin syntax under this builtin; \
           write it infix with `{op}`"
       match (← get).funArity.get? f with
@@ -881,7 +910,7 @@ partial def genTerm (letMap : LetMap) (vars : Std.HashMap String Nat)
       nest 0
   | ``expT | ``multT | ``xorT | ``munT | ``munT' | ``gmultT =>
       let (sym, op, need) := infixInfo stx.getKind
-      unless need.contains ((← get).theory.getD "") do
+      unless need.contains ((← infixTheory).getD "") do
         if sym == "mun" && (← get).theory == some "diffie-hellman-additive" then
           throwErrorAt stx[1] "tamarin_theory: infix `{op}` is multiset union and needs \
             `builtins: multiset`; under `builtins: diffie-hellman-additive` the addition of \
@@ -1246,6 +1275,12 @@ that has one (`multiset`), the empty list otherwise. -/
 def unionSymbolsName (tables : Tables) : String :=
   if ((tables.theory.map unionBuiltin).getD []).isEmpty then "[]" else "unionSymbols"
 
+/-- The proof that the union `s` of `n` theories (`unitedSymbols`) has the equations of the model's
+builtins, one per theory (`PerSymbolTheory.Union.mem_equations_cons`). -/
+def unitedEquations (s : String) : Nat → String
+  | n + 2 => s!"({unionClass}.mem_equations_cons {s} {unitedEquations s!"({s}).right" (n + 1)})"
+  | _ => s!"({unionClass}.mem_equations_one {s})"
+
 /-- **The model's equations and its normalizer**, after the registry: the instance of
 `ModuloTheory registry`, the model's split registry's (the model's equations, its builtins' then
 its own as written, and its builtins' union symbols), the instance of `RegistryCarrier registry`
@@ -1258,9 +1293,14 @@ model's have the same members, and a normalizer for one is one for the other
 (`SplitAttacker.isNormalizingFor_equations`), whatever the order the model lists its equations
 in.  That the base theory's equations are the builtins' is `fun _ => .rfl` for Tamalean's, whose
 lists are the builtins' own, and `NormalizedEquationalTheory.mem_builtin_equations`, up to order,
-for a theory the model supplies.  The statements read the model's only. -/
-def emitModelTheory (carrier : String) (theory : Option String) : CommandElabM Unit := do
-  let baseMem := if theory == some suppliedTheory then
+for a theory the model supplies, or `unitedEquations` for the `united` theories it unites.  The
+statements read the model's only. -/
+def emitModelTheory (carrier : String) (theory : Option String) (united : Nat := 0) :
+    CommandElabM Unit := do
+  let baseMem := if united ≥ 2 then
+      s!"fun e => ({suppliedClass}.rtheory_equations theorySymbols e).trans \
+        ({unitedEquations "theorySymbols" united} e)"
+    else if theory == some suppliedTheory then
       s!"{suppliedClass}.mem_builtin_equations theorySymbols"
     else "fun _ => .rfl"
   emitCmd ("instance : Tamalean.Engine.ModuloTheory registry :=\n" ++
@@ -3185,7 +3225,8 @@ def emitTextbook (registry : String) (theory : Option String) (ground : Bool) :
       laws (`TextbookAttacker.UnionLaws`)"
 
 /-- **The model.**  `model` is what the theory states: its equational
-builtin, by its theory's symbols (`builtins := [⟨theorySymbols⟩]`), its equations (its signature builtins', its `equations:`, implicit pairing's, each once),
+builtin, by its theory's symbols (`builtins := [⟨theorySymbols⟩]`), or the theories it unites, one
+builtin each (`builtin`), its equations (its signature builtins', its `equations:`, implicit pairing's, each once),
 its protocol rules and its restrictions, against the Dolev–Yao attacker (`DYModel`).  The
 equations are listed as the normalizer's rewrite theory lists them: the destructor equations, then
 the ground ones, each in the order the theory writes them.  The registry's equations are then the
@@ -3249,7 +3290,7 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
       ⟨by decide, by decide, by decide⟩")
   emitCmd ("abbrev registry : GRuleRegistry protocolSig := " ++
     "Tamalean.Metatheory.SplitAttacker.registry model")
-  emitModelTheory "GTheory.ofRTheory rtheory" tables.theory
+  emitModelTheory "GTheory.ofRTheory rtheory" tables.theory tables.united.size
   let thys := theorySymbolsName tables
   let unions := unionSymbolsName tables
   -- the facts about the registry's rules, proved once from its shape
@@ -3302,22 +3343,61 @@ def theoryEquations (items : Array Syntax) : GenM (Array Syntax) := do
     if it.getKind == ``itemEqs then eqs := eqs ++ it[2].getSepArgs
   return eqs
 
+/-- Whether the theory `info`'s normalizer is a table: a `PerSymbolTheory` instance that instance
+resolution finds. -/
+def hasTable (info : SuppliedInfo) : CommandElabM Bool :=
+  try liftTermElabM do Term.withoutErrToSorry do
+      return (← Meta.synthInstance? (← elabGenerated s!"{perSymbolClass} {info.symbols}")).isSome
+  catch _ => return false
+
+/-- `def name`, a theory's symbols at the model's: its fields of function symbols by the model's
+symbols of their names, its other fields by `decide`. -/
+def symbolsDef (name : String) (info : SuppliedInfo) : String :=
+  "\n".intercalate (s!"def {name} : {info.symbols} protocolSig.toGTermSignature where" ::
+    (info.symbolFields.toList.map (fun f => s!"  {f} := .{ctorId (f.toString (escape := false))}") ++
+      info.proofFields.toList.map (fun f => s!"  {f} := by decide")))
+
+/-- **The theories `parts` united** (`PerSymbolTheory.Union`), each before the ones after it: the
+type of their symbols, and its value from theirs (`theorySymbols{i}`, from `i = start` on), the
+tables' symbols distinct and their union checked by the kernel. -/
+def unitedSymbols (start : Nat) : List SuppliedInfo → String × String
+  | [] => ("", "")
+  | [p] => (s!"{p.symbols}", s!"theorySymbols{start}")
+  | p :: ps =>
+      let (ty, v) := unitedSymbols (start + 1) ps
+      (s!"({unionClass} {p.symbols} {ty})",
+        s!"\{ left := theorySymbols{start}, right := {v}, nodup := (by decide +kernel), \
+          ok := (by decide +kernel) }")
+
 /-- **The symbols of the theory the model supplies**, in its namespace `nm`: `theorySymbols`, the
 model's symbols as the fields of the theory's structure, its other fields by `decide`, and
 `builtinSymbols`, those that get the theory deconstructions (`SplitAttacker.Builtin.theorySymbols`).
-A supplied theory with union symbols or attacker rules is not supported yet. -/
-def emitSuppliedSymbols (nm : Name) (info : SuppliedInfo) : CommandElabM Unit := do
+For theories the model unites (`united`), `theorySymbols0`, `theorySymbols1`, … are each one's,
+which the model names as its builtins, and `theorySymbols` their union's (`unitedSymbols`), which
+only the engine reads.  A supplied theory with union symbols or attacker rules is not supported
+yet. -/
+def emitSuppliedSymbols (nm : Name) (info : SuppliedInfo) (united : Array SuppliedInfo := #[]) :
+    CommandElabM Unit := do
   let fail {α : Type} (msg : MessageData) : CommandElabM α := do
     emitCmd s!"end {nm}"
     throwError msg
-  let fields :=
-    info.symbolFields.toList.map (fun f => s!"  {f} := .{ctorId (f.toString (escape := false))}") ++
-      info.proofFields.toList.map (fun f => s!"  {f} := by decide")
-  unless ← tryEmitCmd ("\n".intercalate
-      (s!"def theorySymbols : {info.symbols} protocolSig.toGTermSignature where" :: fields)) do
-    fail m!"tamarin_theory: the model's symbols are not those of `{info.theory}`: \
+  let notThose (info : SuppliedInfo) : MessageData :=
+    m!"tamarin_theory: the model's symbols are not those of `{info.theory}`: \
       {info.proofFields.toList.map fun f => m!"`{f}`"} of `{info.symbols}` do not hold of them by \
       `decide` (the model declares them with other arities?)"
+  if united.isEmpty then
+    unless ← tryEmitCmd (symbolsDef "theorySymbols" info) do fail (notThose info)
+  else
+    for (p, i) in united.toList.zipIdx do
+      unless ← tryEmitCmd (symbolsDef s!"theorySymbols{i}" p) do fail (notThose p)
+    let (ty, v) := unitedSymbols 0 united.toList
+    unless ← tryEmitCmd s!"def theorySymbols : {ty} protocolSig.toGTermSignature :=\n  {v}" do
+      let names := ", ".intercalate (united.toList.map fun p => s!"`{p.theory}`")
+      fail m!"tamarin_theory: the theories {names} do not unite as one table (`{unionClass}`): two \
+        of them share a symbol, or the union of their tables is no table of primitives for their \
+        equations (`PerSymbol.tableOkB`: each entry a primitive the kernel's check recognizes, and \
+        the theories' equations, in any order, AC at its AC symbols and the equations its entries \
+        stand for)"
   let names (src : String) : CommandElabM (List String) := do
     try liftTermElabM do evalStrings (← elabGenerated src)
     catch e => fail e.toMessageData
@@ -3326,8 +3406,8 @@ def emitSuppliedSymbols (nm : Name) (info : SuppliedInfo) : CommandElabM Unit :=
   let rules ← names "(Tamalean.Spec.EquationalTheory.attackerRules (Sig := protocolSig) \
     theorySymbols).map (·.rule.name)"
   unless unions.isEmpty && rules.isEmpty do
-    fail m!"tamarin_theory: `{info.theory}` has union symbols or attacker rules, which a theory \
-      the model supplies may not have yet"
+    fail m!"tamarin_theory: `{if united.isEmpty then info.theory else unionClass.toName}` has \
+      union symbols or attacker rules, which a theory the model supplies may not have yet"
   let syms ← names "(Tamalean.Metatheory.SplitAttacker.Builtin.theorySymbols \
     (⟨theorySymbols⟩ : Tamalean.Spec.Model.Builtin protocolSig.toGTermSignature)).map \
     protocolSig.funName"
@@ -3413,11 +3493,29 @@ def elabTheory (nm : Name) (items : Array Syntax)
                 {supportedBuiltins})"
           if let some prev := (← get).theory then
             if prev == name then continue
-            let prev := match (← get).supplied with
-              | some info => s!"the theory the model supplies, `{info.theory}`"
-              | none => s!"`{prev}`"
+            if let some info := (← get).supplied then
+              -- xor's table joins those of the theories the model supplies (`elabTheory` checks
+              -- that they are tables)
+              if name == "xor" then
+                let t ← get
+                if t.united.any (·.theory == xorTable.theory) then continue
+                for (f, n) in syms do declareFun f n b
+                let t ← get
+                set { t with
+                  builtins := t.builtins.push name
+                  builtinConsts := consts.foldl (fun acc c => acc.insert c) t.builtinConsts
+                  united := #[xorTable] ++ if t.united.isEmpty then #[info] else t.united }
+                continue
+              let why := if name == "multiset" then
+                  "multiset union is a union symbol, which a theory the model supplies may not \
+                  have yet"
+                else s!"the frontend unites theories as one table of primitives \
+                  (`{unionClass}`), and `{name}`'s table normalizes `exp` by a function, which is \
+                  none"
+              throwErrorAt b "tamarin_theory: builtin `{name}` cannot be combined with the \
+                theory the model supplies, `{info.theory}`: {why}"
             throwErrorAt b "tamarin_theory: builtin `{name}` cannot be combined with \
-              {prev}: at most one equational builtin per theory (combining their \
+              `{prev}`: at most one equational builtin per theory (combining their \
               certificates is future work)"
           for (f, n) in syms do declareFun f n b
           let t ← get
@@ -3482,16 +3580,21 @@ def elabTheory (nm : Name) (items : Array Syntax)
               destructor `{f}`; Tamalean's protocol rules are constructor-only (match the \
               message's structure in a premise instead)"
     return (ruleDefs, axiomDefs, groundDefs, destructorEqs ++ groundEqs)
-  -- The theory the model supplies, at most one, as for equational builtins; its symbols are the
-  -- model's.
+  -- The theories the model supplies; their symbols are the model's.  Several unite as one table,
+  -- and so does one with `builtins: xor` (`united`).
   let infos ← theories.mapM readSupplied
-  if let some T := theories[1]? then
-    throwErrorAt T "tamarin_theory: a second theory the model supplies: at most one equational \
-      theory per model (combining their certificates is future work)"
   let ((ruleDefs, axiomDefs, groundDefs, written), tables) ←
-    try gen.run { warnAt, supplied := infos[0]?, theory := infos[0]?.map fun _ => suppliedTheory }
+    try gen.run { warnAt, supplied := infos[0]?, united := if infos.size > 1 then infos else #[],
+                  theory := infos[0]?.map fun _ => suppliedTheory }
     catch ex => throw (← relocate ex)
-  if let (some T, some info) := (theories[0]?, tables.supplied) then
+  unless tables.united.isEmpty do
+    for (T, info) in theories.zip infos do
+      unless ← hasTable info do
+        let what := if infos.size > 1 then "the theories the model supplies unite"
+          else "the theory the model supplies and `builtins: xor` unite"
+        throwErrorAt T "tamarin_theory: {what} as one table (`{unionClass}`), so each normalizer \
+          must be a table, a `{perSymbolClass}` instance, which `{info.theory}`'s is not"
+  for (T, info) in theories.zip infos do
     for f in info.symbolFields do
       let name := f.toString (escape := false)
       unless tables.funArity.contains name do
@@ -3556,7 +3659,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
   if tables.theory == some "multiset" then
     emitCmd "def theorySymbols : Tamalean.Spec.Theories.Multiset.Symbols \
       protocolSig.toGTermSignature := ⟨.mun, rfl⟩"
-  if let some info := tables.supplied then emitSuppliedSymbols nm info
+  if let some info := tables.supplied then emitSuppliedSymbols nm info tables.united
   -- **The model's equational theory.**  A builtin below, the destructor equations (implicit
   -- pairing's, the builtins' and the model's own) layered on top (`RTheory.withDestructors`):
   -- `E` is the union, and one certificate covers it.  Implicit pairing guarantees that there
@@ -3564,7 +3667,10 @@ def elabTheory (nm : Name) (items : Array Syntax)
   -- The theory's restrictions, then the model.
   let restricted ← restrictions tables
   emitModel tables.theory written ruleNames restricted <| match tables.supplied with
-    | some info => s!"@Tamalean.Spec.Model.Builtin.mk _ _ {info.data} theorySymbols"
+    | some info =>
+        if tables.united.isEmpty then s!"@Tamalean.Spec.Model.Builtin.mk _ _ {info.data} theorySymbols"
+        else ", ".intercalate (tables.united.toList.zipIdx.map fun (p, i) =>
+          s!"@Tamalean.Spec.Model.Builtin.mk _ _ {p.data} theorySymbols{i}")
     | none => "⟨theorySymbols⟩"
   -- A model with ground equations takes its own path (`emitGroundModel`).
   unless groundDefs.isEmpty do
@@ -3589,7 +3695,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
   -- `ModuloTheory.Holds registry.textbook φ`, whose instance is this one's (the textbook registry
   -- has the registry's equations), so without it there is no statement.
   -- Beside them, the normalizer the prover uses, and the proof that it decides the equations.
-  emitModelTheory carrier tables.theory
+  emitModelTheory carrier tables.theory tables.united.size
   -- The facts about its rules that the proofs read, proved once from its shape.
   emitRegistryFacts "registry" ruleNames (theorySymbolsName tables) (unionSymbolsName tables)
   -- The theory's facts for the leaf tactics.
