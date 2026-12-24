@@ -1,0 +1,25 @@
+theory HomomorphicBuiltin
+begin
+
+/* Additively homomorphic encryption, a builtin of Tamalean's and not of Tamarin's: Tamarin does
+   not load this file.  A key holder publishes its public key, voters post encrypted votes, and
+   the key holder decrypts the difference of two posted ballots. */
+
+builtins: additive-homomorphic-encryption
+
+rule Setup:
+  [ Fr(~k) ] --> [ !Key(~k), Out(hpk(~k)) ]
+
+rule Cast:
+  [ !Key(k), Fr(~v) ] --[ Cast(hpk(k), ~v, henc(~v, hpk(k))) ]-> [ Out(henc(~v, hpk(k))) ]
+
+rule Diff:
+  [ !Key(k), In(c1), In(c2) ] --[ Diff(hpk(k), c1, c2, hdec(hadd(c1, hneg(c2)), k)) ]-> [ ]
+
+/* The difference of two ballots cast under a key decrypts to the difference of the votes. */
+lemma diff_integrity:
+  "All p c1 c2 d v1 v2 #i #j #l.
+     Diff(p, c1, c2, d) @ #i & Cast(p, v1, c1) @ #j & Cast(p, v2, c2) @ #l
+       ==> d = padd(v1, pneg(v2))"
+
+end

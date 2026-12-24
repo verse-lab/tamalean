@@ -14,6 +14,7 @@ public import Tamalean.Spec.Model.Proofs.Theories.Multiset
 public import Tamalean.Spec.Model.Theories.Xor
 public import Tamalean.Spec.Model.Theories.DHGroup
 public import Tamalean.Spec.Model.Theories.DHModule
+public import Tamalean.Spec.Model.Theories.AdditiveHomomorphicEncryption
 public import Tamalean.Spec.Model.Theories.Hashing
 public import Tamalean.Spec.Model.Theories.SymmetricEncryption
 public import Tamalean.Spec.Model.Theories.AsymmetricEncryption

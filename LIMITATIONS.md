@@ -30,14 +30,16 @@ nothing.
 
 **What is out of scope.**
 
-- Equational theories other than Diffie–Hellman, xor, multiset union and the module of group
-  elements over the ring of exponents (`builtins: diffie-hellman-additive`, which is not Tamarin's),
+- Equational theories other than Diffie–Hellman, xor, multiset union, the module of group
+  elements over the ring of exponents (`builtins: diffie-hellman-additive`, which is not Tamarin's)
+  and additively homomorphic encryption (`builtins: additive-homomorphic-encryption`, neither),
   at most one per model, with destructor equations and ground equations on top. Any other
   equation is an error ([§7](#7-term-theory-and-rewrite-semantics)).
-- Models over the module of group elements: no redundancy criteria are proved for it, so their
+- Models over the module of group elements, or over additively homomorphic encryption: no
+  redundancy criteria are proved for them, so their
   lemmas are proved over every trace only, by `certify_all_traces`; the carrier has no
-  tables of variants at the module's symbols, and there is no source table over every trace
-  ([§7.3](#73-the-module-as-a-builtin)).
+  tables of variants at the theory's symbols, and there is no source table over every trace
+  ([§7.3](#73-the-module-as-a-builtin), [§7.5](#75-additively-homomorphic-encryption-as-a-builtin)).
 - In a `.spthy` file: diff mode and equivalence lemmas, `last`, predicates, macros, processes, the
   nat sort, `rule (modulo AC)`, `#include`, unguarded lemmas or restrictions, and lemmas that
   mention `KU` or `KD` that no clause of the command names. Each is an error
@@ -110,6 +112,7 @@ and examples in [§6.1](#61-the-completeness-statements-and-their-gaps):
    - [7.2 The exponent ring and the module against prime-order groups](#72-the-exponent-ring-and-the-module-against-prime-order-groups)
    - [7.3 The module as a builtin](#73-the-module-as-a-builtin)
    - [7.4 Theories described per symbol](#74-theories-described-per-symbol)
+   - [7.5 Additively homomorphic encryption as a builtin](#75-additively-homomorphic-encryption-as-a-builtin)
 8. [Lemmas that mention `KU`, and redundancy criteria](#8-lemmas-that-mention-ku-and-redundancy-criteria)
 9. [Trace induction, and reasoning that is not automated](#9-trace-induction-and-reasoning-that-is-not-automated)
 10. [What is proved for MinimalPSK](#10-what-is-proved-for-minimalpsk)
@@ -1741,6 +1744,16 @@ What the primitives cannot say needs a proof of its own (`MergeForm.rule`, `Merg
   entries stand for, or a group's Lankford rules; a linear merge's variables are numbered in the
   order of its symbol's arguments (`linPats`).
 
+### 7.5 Additively homomorphic encryption as a builtin
+
+`builtins: additive-homomorphic-encryption` (`Tamalean.Metatheory.Theories.AdditiveHomomorphicEncryption`,
+no Tamarin builtin) has the symbols `henc`, `hdec`, `hpk`, `hadd`, `hneg`, `hzero`, `padd`, `pneg`
+and `pzero`, written as applications, and the equations AC of `padd` and `hadd`, their units and
+inverses, `hadd(henc(x, k), henc(y, k)) = henc(padd(x, y), k)` and `hdec(henc(x, hpk(y)), y) = x`.
+Its key symbol `hpk` is its own, not the `pk` of other builtins. A model over it gets and lacks
+exactly what a model over the module does (§7.3), with the theory's own layer-atom and swap laws.
+`Tamalean/Test/Frontend/HomomorphicBuiltin.lean` pins this down.
+
 ## 8. Lemmas that mention `KU`, and redundancy criteria
 
 Tamarin's constraint solver rules out attacker derivations for which an equivalent derivation
@@ -1844,6 +1857,7 @@ so in an info. The criteria, eager splitting and default sources per model:
 | Diffie-Hellman or xor | the set; error if a rule fails the multiplication restriction (Diffie-Hellman), or takes a variable only from below a theory symbol, a destructor or a ground equation's head | ✓ | a source table for the traces the criteria keep; the exposure analysis over every trace |
 | multiset union | one element out, union elements, pairing, the merges; fresh names unless a rule takes a variable only from below a ground equation's head | ✓, of pairs and unions | the exposure analysis's |
 | the module of group elements (`diffie-hellman-additive`) | none (an info says so); lemmas over every trace by `certify_all_traces` | — | the exposure analysis's, over every trace |
+| additively homomorphic encryption (`additive-homomorphic-encryption`) | as for the module | — | as for the module |
 
 The criteria in turn (a criterion's *forbidden pattern* closes a branch no non-redundant trace
 realizes):
