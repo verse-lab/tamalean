@@ -573,7 +573,7 @@ theorem fstVariants_rewrites : fstVariants.Rewrites registry.theory.normTerm := 
       Normalization.norm (destrTop (Tamalean.Metatheory.Theories.DHGroup.rtheory theorySymbols) destructors) :=
     rfl
   have hr : destructors.ruleFor .fst = some fstAxiom := rfl
-  intro c hc hk σ _
+  intro c hc hk _ σ _
   simp only [fstVariants, List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with rfl | rfl
   · -- the argument is a pair: the first component

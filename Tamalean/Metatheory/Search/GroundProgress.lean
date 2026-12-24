@@ -172,7 +172,8 @@ theorem variants_mem_variantEquationMoves {registry : GRuleRegistry Sig} [Regist
     (hcov : irreducibleCover registry.theory (irreducibles ctx)
       (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)) l = none)
     (hmemo : (l, r) ∉ memo.variantSplit)
-    (hdc : (Reduction.variants l r).dataChecked = true) :
+    (hdc : (Reduction.variants l r).dataChecked = true)
+    (hbd : ∀ atoms, splitBounded registry.theory atoms (.func f as) = true) :
     Reduction.variants l r ∈ variantEquationMoves registry ctx memo := by
   have hvar : registry.theory.variants.isEmpty = false := by
     cases hv : registry.theory.variants with
@@ -192,11 +193,11 @@ theorem variants_mem_variantEquationMoves {registry : GRuleRegistry Sig} [Regist
   · refine ⟨(l, r), List.mem_filter.mpr ⟨List.mem_eraseDups.mpr hp, ?_⟩,
       List.mem_append_left _ ?_⟩
     · simpa [equated] using hne
-    · simp [hl, htab, hcov, hmemo, hdc]
+    · simp [hl, htab, hcov, hmemo, hdc, hbd]
   · refine ⟨(r, l), List.mem_filter.mpr ⟨List.mem_eraseDups.mpr hp, ?_⟩,
       List.mem_append_right _ ?_⟩
     · simpa [equated] using hne'
-    · simp [hl, htab, hcov, hmemo, hdc]
+    · simp [hl, htab, hcov, hmemo, hdc, hbd]
 
 /-- **A constraint with a metavariable from the supply on is not in the expansion** of a context
 the supply bounds. -/
@@ -735,11 +736,15 @@ theorem ruleSplit_absurd {registry : GRuleRegistry Sig} [RegistryCarrier registr
   obtain ⟨-, -, htab⟩ := hG.ruleHead r₁ hr₁
   have htab' : (variantsOf registry.theory r₁.head bs.length).isSome = true := by
     rw [hlen, htab]; rfl
+  have hbd : ∀ atoms, splitBounded registry.theory atoms (.func r₁.head bs) = true :=
+    AttackerMoves.splitBounded_of_table (by rw [hlen]; exact htab) fun c hc => by
+      simp only [GroundRules.ruleVariants, List.mem_cons, List.not_mem_nil, or_false] at hc
+      rcases hc with rfl | rfl <;> rfl
   obtain ⟨m, hacc⟩ := searchAccept_ruleSplit (registry := registry)
     (D := D) hG hb hr₁ hpair ha' hlen
     (irreducible_not_mem_of_cover ha' hcov)
   exact acceptedMoves_ne_nil_of_variantEquation
-    (variants_mem_variantEquationMoves hpair hne' ha' htab' hcov hmemo hdc) hacc hm
+    (variants_mem_variantEquationMoves hpair hne' ha' htab' hcov hmemo hdc hbd) hacc hm
 
 /-- A pattern among the context's irreducible patterns has its normal-form condition there. -/
 theorem irreducible_of_mem_irreducibles {ctx : Ctx Sig} {p : Sig.GTermPattern}
@@ -1408,7 +1413,8 @@ theorem occursSplit_mem_variantEquationMoves {registry : GRuleRegistry Sig}
       (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)) t =
         none)
     (hmemo : ∀ r, (t, r) ∉ memo.variantSplit)
-    (hdc : (Reduction.variants t t).dataChecked = true) :
+    (hdc : (Reduction.variants t t).dataChecked = true)
+    (hbd : ∀ atoms, splitBounded registry.theory atoms t = true) :
     Reduction.variants t t ∈ variantEquationMoves registry ctx memo := by
   subst htg
   obtain ⟨⟨f, rs, rfl⟩, -, -, -⟩ := of_mem_occursSplitTargets (P := ShapeTest.scope) ht
@@ -1425,7 +1431,7 @@ theorem occursSplit_mem_variantEquationMoves {registry : GRuleRegistry Sig}
   unfold variantEquationMoves
   simp only [hvar, Bool.false_eq_true, ↓reduceIte]
   refine List.mem_append_right _ (List.mem_filterMap.mpr ⟨.func g as,
-    List.mem_append_left _ (List.mem_flatMap.mpr ?_), by simp [htab, hcov, hany, hdc]⟩)
+    List.mem_append_left _ (List.mem_flatMap.mpr ?_), by simp [htab, hcov, hany, hdc, hbd]⟩)
   rcases hpair with hp | hp
   · refine ⟨(.metaVar x, .func f rs), List.mem_filter.mpr ⟨List.mem_eraseDups.mpr hp, ?_⟩, ?_⟩
     · simpa [equated] using hne
@@ -1465,7 +1471,8 @@ theorem groundOccurs {registry : GRuleRegistry Sig} [RegistryCarrier registry]
       ((ctxDefs registry.theory (readCtx ctx)).length + 1) (.metaVar m) R = false)
     (hmr : resolvedIn registry ctx (.metaVar m) = .metaVar m)
     (hRr : resolvedIn registry ctx R = R) (hne : R ≠ .metaVar m)
-    (hRB : ∀ f as, R = .func f as → B f = false) : Res := by
+    (hRB : ∀ f as, R = .func f as → B f = false)
+    (hk : ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases, c.mayKeep = false) : Res := by
   have ho : occursPairIn registry.theory.argwise
       ((irreducibleApps (readCtx ctx)).map (resolvedIn registry ctx)) (.metaVar m) R = false := by
     cases hc : occursPairIn registry.theory.argwise
@@ -1536,7 +1543,7 @@ theorem groundOccurs {registry : GRuleRegistry Sig} [RegistryCarrier registry]
           (fun h => mem_ctxEqPairs_of_mem _ (eqTerm_mem_of_mem_readCtx h)))
         (by rw [← hdefs]; exact heq) (by rw [hres]; exact hmr) (by rw [hres]; exact hRr)
         (by rw [← occursSplitTargets_congr hirrs]; exact ht) htg (by rw [hV]; rfl) hcov' hmemo
-        (dataChecked_variants htsc htsc)
+        (dataChecked_variants htsc htsc) (AttackerMoves.splitBounded_of_noKeep hk · _)
     have hacc : (∃ mv, searchAccept registry D next ctx (.variants t t) = some mv) → False :=
       fun ⟨_, hmv'⟩ => acceptedMoves_ne_nil_of_variantEquation hmv hmv' hm
     by_cases hrule : ∃ r₀ ∈ G.rules, r₀.head = g
@@ -1601,7 +1608,8 @@ theorem groundEquation_of_noMove {registry : GRuleRegistry Sig} [RegistryCarrier
       R ≠ .metaVar m → occursPair registry.theory.argwise (.metaVar m) R = false →
       (∃ f as, R = .func f as ∧ B f = true) → Res)
     (hground : GroundResidual registry ctx memo → Res)
-    (hcovered : ∀ s f is, CoveredModulo registry ctx s f is → Res) :
+    (hcovered : ∀ s f is, CoveredModulo registry ctx s f is → Res)
+    (hk : ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases, c.mayKeep = false) :
     ∀ n p q, Constraint.eqTerm p q ∈ readCtx ctx →
       equated registry (ctxDefs registry.theory (readCtx ctx))
         ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false →
@@ -1618,7 +1626,7 @@ theorem groundEquation_of_noMove {registry : GRuleRegistry Sig} [RegistryCarrier
     (fun m R hin heq hmr hRr hne ho => by
       by_cases hB : ∃ f as, R = .func f as ∧ B f = true
       · exact hbaseOccurs m R hin heq hmr hRr hne ho hB
-      · refine groundOccurs hG hground hm hlc hsh hb m R hin heq hmr hRr hne fun f as h => ?_
+      · refine groundOccurs hG hground hm hlc hsh hb m R hin heq hmr hRr hne (fun f as h => ?_) hk
         cases hf : B f
         · rfl
         · exact absurd ⟨f, as, h, hf⟩ hB)

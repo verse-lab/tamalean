@@ -6,7 +6,7 @@ public import Tamalean.Metatheory.Theories.PerSymbol.Ring
 public import Tamalean.Metatheory.Theories.NormalizedEquationalTheory
 public import Tamalean.Metatheory.Theory.JoinSound
 public import Tamalean.Metatheory.Proof.Invariants.ACLayerAtoms
-public import Tamalean.Metatheory.Theories.PerSymbol.Variants
+public import Tamalean.Metatheory.Theories.PerSymbol.SumVariants
 import Tamalean.Metatheory.ModuloE.EquationsSound
 
 /-!
@@ -19,7 +19,8 @@ the rewrite theory, whose kept symbols keep their arguments (`RTheory.keepsArgs`
 splits an equation of two of their applications) and whose AC-only symbols are unions
 (`RTheory.unions`: the search matches an equation at one), and
 `NormalizedEquationalTheory.ofPerSymbol` the theory the frontend reads.  It records the tables of
-variants of the symbols with rules at the root (`PerSymbol.variants`), on which the search splits.
+variants of the symbols with rules at the root and of the sums (`PerSymbol.variants`), on which
+the search splits.
 -/
 
 @[expose] public section
@@ -41,8 +42,6 @@ section AC
 variable {f u : TSig.FunSym} {m : Option (MergeForm TSig)} (hf : P.lookup f = some (.ac u m))
 
 include h hf
-
-theorem ac_unit : P.top u [] = .func u [] := (h.symbols f _ hf).1.1
 
 theorem ac_top (a b : GTerm TSig) : P.top f [a, b] = (acMerge P u m).sum f u a b :=
   top_ac hf a b

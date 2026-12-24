@@ -118,14 +118,23 @@ theorem TablesArgsNormal.withDestructors {registry : GRuleRegistry Sig} [Registr
   intro V hV c hcV
   rw [hv] at hV
   unfold caseArgsB
-  rw [List.all_eq_true]
-  intro p hp
+  rw [Bool.and_eq_true, List.all_eq_true]
+  refine ⟨?_, fun p hp => ?_⟩
+  · rcases List.mem_append.mp hV with hV | hV
+    · have hRc := hR V hV c hcV
+      unfold RTheory.caseArgsB at hRc
+      exact ((Bool.and_eq_true _ _).mp hRc).1
+    · obtain ⟨r, -, rfl⟩ := List.mem_map.mp hV
+      simp only [GroundRules.ruleVariants, List.mem_cons, List.not_mem_nil, or_false] at hcV
+      rcases hcV with rfl | rfl <;> rfl
   rcases List.mem_append.mp hV with hV | hV
   · -- a case of a table of the theory
     have hin : patInTheory R.isOpaque p = true :=
       (SymbolVariants.patInTheory_of_inTheory (R.variants_sound V hV).2.2.1).2 c hcV p
         (Variant.mem_patterns_of_args hp)
-    have hbp := List.all_eq_true.mp (hR V hV c hcV) p hp
+    have hRc := hR V hV c hcV
+    unfold RTheory.caseArgsB at hRc
+    have hbp := List.all_eq_true.mp ((Bool.and_eq_true _ _).mp hRc).2 p hp
     rw [freshFree_of_patInTheory p hin, Bool.true_and]
     by_cases hnp : c.normal.contains p = true
     · simp only [hnp, ↓reduceIte] at hbp ⊢

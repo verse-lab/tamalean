@@ -2830,6 +2830,27 @@ def kuLoggedBySource (registry : GRuleRegistry Sig) [RegistryCarrier registry]
           || sourceApplies registry D next ctx p t)
     | _ => false
 
+/-- **A part a sum's split may take off**: a name, a metavariable among `atoms` (sorted as a
+name), or an application at a symbol the carrier normalizes argument-wise. -/
+def boundedPart (T : GTheory Sig) (atoms : List TermMetaId) : Sig.GTermPattern → Bool
+  | .fresh _ | .const _ => true
+  | .metaVar m => atoms.contains m
+  | .func g _ => T.argwise g
+
+/-- **The search may split the application `t` on its table** (`t` after the definitions, `atoms`
+the metavariables sorted as names): at a table with a case that may keep the application
+(`Variant.mayKeep`, a sum's, which takes off one part at a time), only where the part it takes off,
+the last argument, is a `boundedPart`; at any other table, always.  A sum on either side moves a
+part out to a new metavariable, which bounds no further split until the context says what it is;
+so the split follows what the context knows and does not unfold a sum of any length.  The bound
+only leaves moves out: a split the search makes has all its cases. -/
+def splitBounded (T : GTheory Sig) (atoms : List TermMetaId) : Sig.GTermPattern → Bool
+  | .func f args =>
+      match variantsOf T f args.length with
+      | some V => !V.cases.any (·.mayKeep) || args.getLast?.all (boundedPart T atoms)
+      | none => true
+  | _ => true
+
 /-- **A graph source of the data is for applications of `f` in normal form**: a source whose
 goal is `KU(f(…))` with the condition that the application is irreducible, as the entry of a
 source table for such a symbol is (`tableGoals`).  Such a source applies at a use only where the
@@ -2841,14 +2862,15 @@ def sourceNeedsNormal (D : CriteriaData Sig) (f : Sig.FunSym) : Bool :=
 
 /-- **The split before a `KU t` is chased by the rules**: `variants t t`, where `t` is, after
 the context's definitions, an application of a symbol with a table of variants in the carrier
-(`variantsOf`) that no irreducible pattern of the context denotes (`sameValue`), and that the path
-has not split yet (`Memo.variantSplit`).  The split is made where the table splits more than
-equations (`splitVariantsOf`) and does not leave one case by the sorts of its arguments
-(`oneCase`), or where a graph source is for the symbol's applications in normal form
-(`sourceNeedsNormal`).  So with such a source it is made also at a table that leaves one case,
-and at a table the search splits otherwise on equations only (`SymbolVariants.equationsOnly`, the
-head of a ground equation): its case that keeps the application adds the condition
-`irreducible t`, which the source asks of the using context (`GraphSource.goalAt`).
+(`variantsOf`) that no irreducible pattern of the context denotes (`sameValue`), that the path
+has not split yet (`Memo.variantSplit`), and whose split is bounded (`splitBounded`).  The split
+is made where the table splits more than equations (`splitVariantsOf`) and does not leave one
+case by the sorts of its arguments (`oneCase`), or where a graph source is for the symbol's
+applications in normal form (`sourceNeedsNormal`).  So with such a source it is made also at a
+table that leaves one case, and at a table the search splits otherwise on equations only
+(`SymbolVariants.equationsOnly`, the head of a ground equation): its case that keeps the
+application adds the condition `irreducible t`, which the source asks of the using context
+(`GraphSource.goalAt`).
 
 The rules that conclude `KU` read the head of `t`: a construction rule concludes an application
 of its symbol, and a `coerce` the `KD` of `t`, from a chain that ends at a term of `t`'s head.
@@ -2880,6 +2902,7 @@ def kuSplit? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
               | _ => false)
           || (oneCase T (closeUnderDefs defs n (atomMetas rc)) f args
             && !sourceNeedsNormal D f)
+          || !splitBounded T (closeUnderDefs defs n (atomMetas rc)) (res t)
           -- a term that applies a destructor, or a symbol at another arity than its own, is not
           -- split (`Reduction.dataChecked`)
           || !(Reduction.variants t t).dataChecked
@@ -3078,6 +3101,7 @@ def kuSplitWith (registry : GRuleRegistry Sig) [RegistryCarrier registry]
               | _ => false)
           || (oneCase T (closeUnderDefs defs n (atomMetas rc)) f args
             && !sourceNeedsNormal D f)
+          || !splitBounded T (closeUnderDefs defs n (atomMetas rc)) (res t)
           || !(Reduction.variants t t).dataChecked
       then none
       else some (.variants t t)
@@ -3673,13 +3697,14 @@ def groupTargets (T : GTheory Sig) (ps : List Sig.GTermPattern) : List Sig.GTerm
 `irreducibleEq` when both sides denote irreducible applications of one symbol, and otherwise
 `variants` on each side that resolves to an
 application with a table of variants that no irreducible pattern covers yet, once per path and
-side (`Memo.variantSplit`).  None under a carrier without tables.
+side (`Memo.variantSplit`), where the split is bounded (`splitBounded`).  None under a carrier
+without tables.
 
 **An application inside a constraint at which a closer stops** is split where it stands
-(`variants t t`), where it has a table of variants, no irreducible pattern covers it and the path
-has not split it.  The closers read an application with a table as a term of its own only where
-the context marks it irreducible; otherwise its value may be any of its variants' results.  Two
-closers stop there:
+(`variants t t`), where it has a table of variants, its split is bounded, no irreducible pattern
+covers it and the path has not split it.  The closers read an application with a table as a term
+of its own only where the context marks it irreducible; otherwise its value may be any of its
+variants' results.  Two closers stop there:
 
 * **the occurs check** (`occursClash`), at an equation that fails where one side resolves to a
   metavariable `?x` and the other to a term `R` that has `?x` inside: it follows `?x` below
@@ -3718,8 +3743,9 @@ def variantEquationMoves (registry : GRuleRegistry Sig) [RegistryCarrier registr
     let n := defs.length + 1
     let res := resolveN defs n
     let irrs := irreducibles ctx
+    let atoms := closeUnderDefs defs n (atomMetas ctx)
     let hasTable : Sig.GTermPattern → Bool := fun t => match res t with
-      | .func g as => (variantsOf T g as.length).isSome
+      | .func g as => (variantsOf T g as.length).isSome && splitBounded T atoms (.func g as)
       | _ => false
     let pending := (ctxEqPairs T ctx).eraseDups.filter fun (l, r) =>
       !(res l == res r || openEq T (res l) (res r))
@@ -3748,7 +3774,8 @@ def variantEquationMoves (registry : GRuleRegistry Sig) [RegistryCarrier registr
         else [])).filterMap
         fun t => match t with
           | .func g as =>
-              if (variantsOf T g as.length).isSome && (irreducibleCover T irrs res t).isNone
+              if (variantsOf T g as.length).isSome && splitBounded T atoms t
+                  && (irreducibleCover T irrs res t).isNone
                   && !memo.variantSplit.any (·.1 == t) && (Reduction.variants t t).dataChecked
               then some (Reduction.variants t t) else none
           | _ => none
@@ -3795,13 +3822,17 @@ def renamedTo (defs : List (TermMetaId × Sig.GTermPattern)) :
 
 /-- **The terms to evaluate**: an application `t` that resolves to one of a symbol with a table
 of variants that splits more than equations (`splitVariantsOf`; not a ground equation's head),
-and to no irreducible pattern of the context as that resolves, where
+whose split is bounded (`splitBounded`), and to no irreducible pattern of the context as that
+resolves, where
 
 * the context records the equation of a metavariable `?x` with `t`, which is its definition
   (`ctxDefs`), and asks for the normal form of `?x`: it sorts `?x` (the expansion's sort
   conditions, `atomMetas`), or an irreducible pattern mentions it, or a metavariable of either
   kind is renamed to it (`renamedTo`): `defVariants x t`;
-* or the context records a sort condition `c` on `t`: `sortVariants c`.
+* or the context records a sort condition `c` on `t`: `sortVariants c`.  Where the symbol has a
+  table for sort conditions (`SymbolVariants.forSorts`, a sum that never cancels), the split is
+  made without the bound, and also on a metavariable the definitions resolve to such a sum: no
+  case of that table moves a part out, and every case drops the condition.
 
 A definition by an irreducible application is evaluated, and so is a sorted one.  An irreducible
 pattern that denotes the same term only modulo the theory, `exp('g', ?z)` with `?z = ?y·~c` next
@@ -3815,18 +3846,23 @@ def evaluationMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     let res := resolveN defs (defs.length + 1)
     let irrs := irreducibles ctx
     let rirrs := irrs.map res
+    let atoms := closeUnderDefs defs (defs.length + 1) (atomMetas ctx)
     let tabled : Sig.GTermPattern → Bool := fun t => match t, res t with
       | .func _ _, .func g as =>
           (splitVariantsOf T g as.length).isSome && !rirrs.contains (.func g as)
+            && splitBounded T atoms (.func g as)
       | _, _ => false
+    let sortTabled : Sig.GTermPattern → Bool := fun t => match res t with
+      | .func g as => (sortTableOf T g as.length).any (·.forSorts) && !rirrs.contains (.func g as)
+      | _ => false
     let asked := renamedTo defs defs.length
       (atomMetas (readCtx ctx) ++ irrs.flatMap (·.metas)).eraseDups
     let definitions := defs.reverse.filterMap fun (x, t) =>
       if tabled t && asked.contains x && ctx.any (isEquationOf t (.metaVar x)) then
         some (Reduction.defVariants x t)
       else none
-    let sorts := ((sortConds ctx).eraseDups.filter fun c => tabled (condPattern c)).map
-      Reduction.sortVariants
+    let sorts := ((sortConds ctx).eraseDups.filter fun c =>
+      tabled (condPattern c) || sortTabled (condPattern c)).map Reduction.sortVariants
     definitions ++ sorts
 
 /-- **The term the search evaluates**, with its cases: among the moves of `evaluationMoves` the

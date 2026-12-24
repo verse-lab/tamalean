@@ -60,6 +60,35 @@ theorem mayContain_func (T : GTheory Sig) (atoms : List TermMetaId) (g f : Sig.F
       (if T.argwise f then decide (f = g) || mayContainList T atoms g args else true) from rfl,
     mayContainList_eq]
 
+/-- The table `variantsOf` gives is one of the carrier's, for the symbol at the number. -/
+theorem variantsOf_mem {T : GTheory Sig} {f : Sig.FunSym} {n : Nat}
+    {V : SymbolVariants Sig.toGTermSignature} (hV : variantsOf T f n = some V) :
+    V ∈ T.variants ∧ V.sym = f ∧ V.arity = n := by
+  have hf := List.find?_some hV
+  simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hf
+  exact ⟨List.mem_of_find?_eq_some hV, hf⟩
+
+/-- So is the table `sortTableOf` gives. -/
+theorem sortTableOf_mem {T : GTheory Sig} {f : Sig.FunSym} {n : Nat}
+    {V : SymbolVariants Sig.toGTermSignature} (hV : sortTableOf T f n = some V) :
+    V ∈ T.variants ∧ V.sym = f ∧ V.arity = n := by
+  unfold sortTableOf at hV
+  split at hV
+  · next W hW =>
+      cases hV
+      have hf := List.find?_some hW
+      simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hf
+      exact ⟨List.mem_of_find?_eq_some hW, hf.1.2, hf.2⟩
+  · exact variantsOf_mem hV
+
+/-- A symbol with a table has one for sort conditions. -/
+theorem sortTableOf_isSome {T : GTheory Sig} {f : Sig.FunSym} {n : Nat}
+    (h : (variantsOf T f n).isSome = true) : (sortTableOf T f n).isSome = true := by
+  unfold sortTableOf
+  split
+  · rfl
+  · exact h
+
 /-- A head `variantArgHead` reads off a variant's argument pattern is the head of its normal
 form, under values that satisfy the variant's normal-form conditions. -/
 theorem variantArgHead_sound (T : GTheory Sig) {c : Variant Sig.toGTermSignature}

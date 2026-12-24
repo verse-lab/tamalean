@@ -1758,13 +1758,14 @@ def argNormalB (T : GTheory Sig) (p : Sig.GTermPattern) : Bool :=
     decide (T.normTerm (p.eval fun _ => .const "") = p.eval fun _ => .const ""))
 
 /-- **The argument patterns of a case, as the closer of irreducible applications reads them**
-(`rewritingVariant`): no fresh name in any, and each one of the case's normal-form patterns at a
+(`rewritingVariant`): the case is not marked as one that may keep the application
+(`Variant.mayKeep`), no fresh name in any, and each one of the case's normal-form patterns at a
 symbol where the carrier is not argument-wise and that has a table the search splits on
 (`splitVariantsOf`), or one whose instances are normal forms at normal values (`argNormalB`).  Diffie–Hellman's cases of `exp`: `exp(?0, ?1)`, a normal-form pattern;
 `?0`, `one`, `DH-neutral`.  A ground equation's cases: its argument patterns, of constructors,
 and metavariables. -/
 def caseArgsB (T : GTheory Sig) (c : Variant Sig.toGTermSignature) : Bool :=
-  c.args.all fun p => p.freshFree &&
+  !c.mayKeep && c.args.all fun p => p.freshFree &&
     if c.normal.contains p then
       (match p with
         | .func g qs => !T.argwise g && (splitVariantsOf T g qs.length).isSome
@@ -1778,6 +1779,15 @@ ground right-hand side (`TablesArgsNormal.withDestructors`); the kernel decides 
 (`TablesArgsNormal.of_decide`). -/
 def TablesArgsNormal (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop :=
   ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases, caseArgsB registry.theory c = true
+
+/-- **No case of the carrier's tables may keep the application** (`Variant.mayKeep`) where their
+argument patterns are as the closer reads them. -/
+theorem TablesArgsNormal.noKeep {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (h : TablesArgsNormal registry) :
+    ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases, c.mayKeep = false := fun V hV c hc => by
+  have hc := h V hV c hc
+  unfold caseArgsB at hc
+  simpa using ((Bool.and_eq_true _ _).mp hc).1
 
 /-- **The check of the argument patterns of the carrier's tables** (`TablesArgsNormal`), as one
 test. -/
@@ -1810,13 +1820,12 @@ one** (`Constraint.normalShapedB`), where the table's normal-form patterns are a
 arguments have normal-form instances under normal values (`TablesNormalApplied`): the split
 instantiates the variant's metavariables with such patterns (`evalNormal_variantSubst`). -/
 theorem variantCondition_normalShapedB {registry : GRuleRegistry Sig} [RegistryCarrier registry]
-    (hN : TablesNormalApplied registry) {f : Sig.FunSym} {n : Nat}
-    {V : SymbolVariants Sig.toGTermSignature} (hV : variantsOf registry.theory f n = some V)
+    (hN : TablesNormalApplied registry)
+    {V : SymbolVariants Sig.toGTermSignature} (hVmem : V ∈ registry.theory.variants)
     {c : Variant Sig.toGTermSignature} (hc : c ∈ V.cases) {p : Sig.GTermPattern}
     (hp : p ∈ c.normal) (k : Nat) (cargs args : List Sig.GTermPattern) :
     (Constraint.irreducible (p.subst (variantSubst registry.theory k cargs args))).normalShapedB
       registry.theory = true := by
-  have hVmem := List.mem_of_find?_eq_some hV
   have hne : registry.theory.variants.isEmpty = false :=
     List.isEmpty_eq_false_iff.mpr (List.ne_nil_of_mem hVmem)
   simp only [Constraint.normalShapedB, hne, Bool.not_false, Bool.true_or, Bool.true_and]
@@ -2078,7 +2087,7 @@ theorem sortVariants_eq_none (hv : registry.theory.variants = [])
   split
   · dsimp only
     split
-    · rw [variantsOf_eq_none hv]
+    · rw [show sortTableOf registry.theory _ _ = none by simp [sortTableOf, variantsOf, hv]]
     · rfl
   · rfl
 

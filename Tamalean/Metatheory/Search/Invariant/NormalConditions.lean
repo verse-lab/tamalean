@@ -183,7 +183,8 @@ theorem normalConditions_keeps (registry : GRuleRegistry Sig) [RegistryCarrier r
     simp only [Piece.denote, List.mem_singleton] at hd
     subst hd
     cases hf with
-    | variant hsplit hc hp => exact variantCondition_normalShapedB hN hsplit.2.2.2 hc hp _ _ _
+    | variant hsplit hc hp =>
+        exact variantCondition_normalShapedB hN (variantsOf_mem hsplit.2.2.2).1 hc hp _ _ _
   case imported g n u leaf =>
     intro next ctx _ hf hctx _ _ d hd
     obtain ⟨rfl, hg, cs, hcs, hleaf, happ, -⟩ := hf

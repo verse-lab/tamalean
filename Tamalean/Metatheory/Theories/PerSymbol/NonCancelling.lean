@@ -265,24 +265,10 @@ result is off the layer, nothing merged, and the result has an atom for each one
 theorem length_foldr_ins {P : GTerm TSig → Prop} (hnc : ∀ g g', P g → P g' → Mergeable M g g' →
       ∃ h, M.combine g g' = some h ∧ headIn inT h = true)
     (hP : ∀ g g' h, P g → P g' → Mergeable M g g' → M.combine g g' = some h → P h)
-    {R : List (GTerm TSig)} (hR : ∀ v ∈ R, P v) :
-    ∀ {L : List (GTerm TSig)}, (∀ v ∈ L, P v) →
-      (∀ v ∈ L.foldr M.ins R, headIn inT v = false) →
-        (L.foldr M.ins R).length = R.length + L.length
-  | [], _, _ => rfl
-  | b :: L, hL, hoff => by
-      rw [List.foldr_cons] at hoff ⊢
-      have hR' := forall_foldr_ins (P := P) hP hR (L := L) fun w hw => hL w (by simp [hw])
-      rcases ins_cases (M := M) b (L.foldr M.ins R) with ⟨l₁, g, l₂, hRe, -, hm, hi⟩ | ⟨-, hi⟩
-      · exfalso
-        obtain ⟨h, hc, hh⟩ := hnc g b (hR' g (by rw [hRe]; simp)) (hL b (by simp)) hm
-        have := hoff h (by rw [hi, hc]; simp)
-        rw [hh] at this
-        cases this
-      · rw [hi] at hoff ⊢
-        have ih := length_foldr_ins hnc hP hR (L := L) (fun w hw => hL w (by simp [hw]))
-          (fun v hv => hoff v (List.mem_append_left _ hv))
-        simp [ih, Nat.add_assoc]
+    {R : List (GTerm TSig)} (hR : ∀ v ∈ R, P v) {L : List (GTerm TSig)} (hL : ∀ v ∈ L, P v)
+    (hoff : ∀ v ∈ L.foldr M.ins R, headIn inT v = false) :
+    (L.foldr M.ins R).length = R.length + L.length :=
+  length_foldr_ins_of_marked hnc hP hR hL fun v hv h => by rw [hoff v hv] at h; cases h
 
 variable {nm : NormConstructor TSig}
 

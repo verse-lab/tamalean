@@ -481,7 +481,7 @@ theorem variant_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry
     (hl : resolveN defs n l = .func f args)
     (hlr : registry.theory.normTerm (l.eval tv) = registry.theory.normTerm (r.eval tv))
     {V : SymbolVariants Sig.toGTermSignature}
-    (hV : variantsOf registry.theory f args.length = some V)
+    (hV : V ∈ registry.theory.variants ∧ V.sym = f ∧ V.arity = args.length)
     {atoms : List TermMetaId} (hat : ∀ m ∈ atoms, IsAtomNorm registry.theory (tv m))
     {k : Nat} (hmk : ∀ m ∈ args.flatMap (·.metas) ++ r.metas, m.val < k) :
     ∃ c ∈ V.cases, variantPruned registry.theory atoms args c = false ∧
@@ -499,10 +499,7 @@ theorem variant_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry
               (extendVal tv σ k)) =
           registry.theory.normTerm (r.eval tv) := by
   have hres := resolveN_sound registry.theory tv hdefs n l
-  have hVmem := List.mem_of_find?_eq_some hV
-  have hVf := List.find?_some hV
-  simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hVf
-  obtain ⟨rfl, hlen⟩ := hVf
+  obtain ⟨hVmem, rfl, hlen⟩ := hV
   -- the arguments' normal forms, and the variant the law gives for them
   obtain ⟨c, hc, σ, hσ, hmatch, heqs, hn, hresult⟩ :=
     (registry.theory.variants_sound V hVmem).1
@@ -553,11 +550,59 @@ theorem variant_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry
       rw [List.map_map, List.map_map]
       exact List.map_congr_left fun a _ => registry.theory.normTerm_idempotent _)
 
+/-- **A table's cases for an equation, extending the valuation**: `l` and `r` have one normal form
+under the context's valuation, and `l` resolves to `f(args)`, for a table `V` of `f` at that
+number of arguments.  The valuation extended at the new metavariables, from the context's supply
+up, realizes the case of a variant that is not pruned (`variant_extends`).  `variants` reads the
+symbol's first table (`variants_extends`), `sortVariants` its table for sort conditions. -/
+theorem tableCases_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig} {next : Supply} {ctx : Ctx Sig} {l r : Sig.GTermPattern}
+    (hnext : next.Bounds ctx)
+    {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    {defs : List (TermMetaId × Sig.GTermPattern)}
+    (hdefs : ∀ d ∈ defs, registry.theory.normTerm (tv d.1) = registry.theory.normTerm (d.2.eval tv))
+    {n : Nat} {f : Sig.FunSym} {args : List Sig.GTermPattern}
+    (hl : resolveN defs n l = .func f args)
+    (hlr : registry.theory.normTerm (l.eval tv) = registry.theory.normTerm (r.eval tv))
+    {V : SymbolVariants Sig.toGTermSignature}
+    (hV : V ∈ registry.theory.variants ∧ V.sym = f ∧ V.arity = args.length)
+    {atoms : List TermMetaId} (hat : ∀ m ∈ atoms, IsAtomNorm registry.theory (tv m)) :
+    ∃ c ∈ (V.cases.filter fun c => !variantPruned registry.theory atoms args c).map
+        (fun c => variantBranch registry.theory
+          (max next.term (metaCeil (args.flatMap (·.metas) ++ r.metas))) args (.func f args) r c
+          next ctx),
+      CaseExtends registry dt π next tv iv c := by
+  generalize hk : max (next.term) (metaCeil (args.flatMap (·.metas) ++ r.metas)) = k
+  have hck : next.term ≤ k := hk ▸ Nat.le_max_left _ _
+  have hmk : ∀ m ∈ args.flatMap (·.metas) ++ r.metas, m.val < k := fun m hm =>
+    hk ▸ Nat.lt_of_lt_of_le (metaCeil_gt hm) (Nat.le_max_right _ _)
+  obtain ⟨c, hc, hpr, σ, hholds, hresult⟩ :=
+    variant_extends (π := π) (dt := dt) (iv := iv) registry hdefs hl hlr hV hat hmk
+  refine ⟨_, List.mem_map.mpr ⟨c, List.mem_filter.mpr ⟨hc, by rw [hpr]; rfl⟩, rfl⟩,
+    .append_agree (tv' := extendVal tv σ k) hnext henv
+      (fun m hm => extendVal_lt (Nat.lt_of_lt_of_le hm hck)) (fun _ _ => rfl) ?_⟩
+  intro cst hcst
+  simp only [List.mem_append] at hcst
+  rcases hcst with ((hcst | hcst) | hcst) | hcst
+  · exact hholds cst (List.mem_append_left _ (List.mem_append_left _ hcst))
+  · exact hholds cst (List.mem_append_left _ (List.mem_append_right _ hcst))
+  · exact hholds cst (List.mem_append_right _ hcst)
+  · -- the result's equation with `r`
+    split at hcst
+    · simp at hcst
+    · rw [List.mem_singleton] at hcst
+      subst hcst
+      have hrk : r.eval (extendVal tv σ k) = r.eval tv := GTermPattern.eval_congr r fun m hm =>
+        extendVal_lt (hmk m (List.mem_append_right _ hm))
+      rw [eqTerm_holds_iff, hrk]
+      exact hresult
+
 /-- **`variants`, extending the valuation**: the context's equation between `l` and `r` holds
 under the context's valuation (or `r` is `l`), and `l` resolves to `f(args)`.  The table's law
 gives a variant and values of its metavariables for the arguments' normal forms; the valuation
 extended by them at the new metavariables, from the context's supply up, realizes that variant's
-case, which is not pruned (`variant_extends`). -/
+case, which is not pruned (`tableCases_extends`). -/
 theorem variants_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {dt : GDetailedTrace Sig} {next : Supply} {ctx : Ctx Sig} {l r : Sig.GTermPattern}
     {cases : List (Supply × Ctx Sig)}
@@ -585,33 +630,10 @@ theorem variants_extends (registry : GRuleRegistry Sig) [RegistryCarrier registr
   rename_i V hV
   simp only [Option.some.injEq] at hred
   subst hred
-  have hat := closeUnderDefs_sound registry.theory tv hdefs
-    ((ctxDefs registry.theory ctx).length + 1) (IsAtomNorm registry.theory)
-    (fun a b h ha => by simpa [IsAtomNorm, h] using ha) (atomMetas_sound registry henv)
-  generalize hk : max (next.term) (metaCeil (args.flatMap (·.metas) ++ r.metas)) = k
-  have hck : next.term ≤ k := hk ▸ Nat.le_max_left _ _
-  have hmk : ∀ m ∈ args.flatMap (·.metas) ++ r.metas, m.val < k := fun m hm =>
-    hk ▸ Nat.lt_of_lt_of_le (metaCeil_gt hm) (Nat.le_max_right _ _)
-  obtain ⟨c, hc, hpr, σ, hholds, hresult⟩ :=
-    variant_extends (π := π) (dt := dt) (iv := iv) registry hdefs hl hlr hV hat hmk
-  refine ⟨_, List.mem_map.mpr ⟨c, List.mem_filter.mpr ⟨hc, by rw [hpr]; rfl⟩, rfl⟩,
-    .append_agree (tv' := extendVal tv σ k) hnext henv
-      (fun m hm => extendVal_lt (Nat.lt_of_lt_of_le hm hck)) (fun _ _ => rfl) ?_⟩
-  intro cst hcst
-  simp only [List.mem_append] at hcst
-  rcases hcst with ((hcst | hcst) | hcst) | hcst
-  · exact hholds cst (List.mem_append_left _ (List.mem_append_left _ hcst))
-  · exact hholds cst (List.mem_append_left _ (List.mem_append_right _ hcst))
-  · exact hholds cst (List.mem_append_right _ hcst)
-  · -- the result's equation with `r`
-    split at hcst
-    · simp at hcst
-    · rw [List.mem_singleton] at hcst
-      subst hcst
-      have hrk : r.eval (extendVal tv σ k) = r.eval tv := GTermPattern.eval_congr r fun m hm =>
-        extendVal_lt (hmk m (List.mem_append_right _ hm))
-      rw [eqTerm_holds_iff, hrk]
-      exact hresult
+  exact tableCases_extends registry hnext henv hdefs hl hlr (variantsOf_mem hV)
+    (closeUnderDefs_sound registry.theory tv hdefs ((ctxDefs registry.theory ctx).length + 1)
+      (IsAtomNorm registry.theory) (fun a b h ha => by simpa [IsAtomNorm, h] using ha)
+      (atomMetas_sound registry henv))
 
 /-- **`variants` soundness**: a realized context has a realized case (`variants_extends`). -/
 theorem checkVariantsReduction_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]

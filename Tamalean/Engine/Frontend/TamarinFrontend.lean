@@ -141,9 +141,10 @@ Surface conventions:
   commutative criterion (an info says so); otherwise none (an info says so), and
   `certify_all_traces` proves its lemmas over every trace.  It gets no source table, and the tables
   of variants `T`'s rewrite theory records (for a theory described per symbol, at the symbols its
-  table rewrites at the root by rules, `PerSymbol.variants`), without the theorems about them that
-  completeness reads (`emitCarrierLaws`).  Not supported yet: a second theory or an equational
-  builtin beside `T`, and a `T` with `unionSymbols` or attacker rules;
+  table rewrites at the root by rules and at its sums with a unit, `PerSymbol.variants`), without
+  the theorems about them that completeness reads (`emitCarrierLaws`).  Not supported yet: a
+  second theory or an equational builtin beside `T`, and a `T` with `unionSymbols` or attacker
+  rules;
 * `functions: f/1, g/2` declares symbols (and fixes their order); `equations: d(c(x)) = x`
   declares destructor axioms — the framework represents exactly the subterm-convergent
   ones, and a non-representable equation is a hard error rather than a silent drop.

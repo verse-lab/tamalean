@@ -4,7 +4,7 @@ public import Tamalean.Engine.Theory.PerSymbol
 public import Tamalean.Engine.Theory.Variants
 
 /-!
-# The variants of a table's rules at the root
+# The variants of a table's rules at the root, and of its sums
 
 A table (`PerSymbol`) that rewrites a symbol `f` at the root by oriented equations
 (`RootForm.rules`) gives `f` a table of variants (`PerSymbol.variants`), at its declared arity:
@@ -26,6 +26,10 @@ argument pattern there are only symbols normalization leaves alone (kept or fore
 normal forms of the arguments of a case are its patterns at normal values and a rule still
 matches; and the two sides of a rule have no common instance (`apart`), so the rule that matches
 first rewrites.
+
+A sum with a unit gets a table that splits off one part at a time (`acTable?`), with its laws
+in `Tamalean/Metatheory/Theories/PerSymbol/SumVariants.lean`.  A sum that never cancels gets a
+second table, for sort conditions (`sortTable?`).
 -/
 
 @[expose] public section
@@ -142,12 +146,136 @@ def rootTable? (f : TSig.FunSym) (rs : List (GTermPattern TSig × GTermPattern T
       && V.inTheory P.isOpaque then some V
   else none
 
+/-! ## Sums, one part at a time
+
+A normal sum at an associative and commutative symbol `f` with the unit `u` is its atoms, sorted
+and nested to the left: `f(f(a, b), c)`.  The table of `f(x, y)` splits off one part at a time:
+the unit on either side; a sum `y`, whose last part moves out, `f(f(x, y₁), y₂)`; a sum `x`,
+likewise; two atoms in order, a normal form; two atoms out of order, whose normal form is the
+other order; and two atoms that merge (`mergeCases`).  The cases of a sum `x` and of atoms out of
+order may leave the application as it is (`Variant.mayKeep`). -/
+
+/-- `?k`. -/
+abbrev pv (k : Nat) : GTermPattern TSig := .metaVar ⟨k⟩
+
+/-- The unit on the right: `f(?0, u) ↦ ?0`. -/
+def unitRight (u : TSig.FunSym) : Variant TSig := { args := [pv 0, .func u []], result := pv 0 }
+
+/-- The unit on the left: `f(u, ?0) ↦ ?0`. -/
+def unitLeft (u : TSig.FunSym) : Variant TSig := { args := [.func u [], pv 0], result := pv 0 }
+
+/-- A sum on the right, its last part moved out: `f(?0, f(?1, ?2)) ↦ f(f(?0, ?1), ?2)`. -/
+def sumRight (f : TSig.FunSym) : Variant TSig :=
+  { args := [pv 0, .func f [pv 1, pv 2]], normal := [.func f [pv 1, pv 2]],
+    result := .func f [.func f [pv 0, pv 1], pv 2] }
+
+/-- A sum on the left, its last part moved out: `f(f(?0, ?1), ?2) ↦ f(f(?0, ?2), ?1)`. -/
+def sumLeft (f : TSig.FunSym) : Variant TSig :=
+  { args := [.func f [pv 0, pv 1], pv 2], normal := [.func f [pv 0, pv 1]],
+    result := .func f [.func f [pv 0, pv 2], pv 1], mayKeep := true }
+
+/-- Two parts in order, a normal form: `f(?0, ?1)`. -/
+def inOrder (f : TSig.FunSym) : Variant TSig :=
+  { args := [pv 0, pv 1], normal := [.func f [pv 0, pv 1]], result := .func f [pv 0, pv 1] }
+
+/-- Two parts out of order: `f(?0, ?1) ↦ f(?1, ?0)`, a normal form. -/
+def swapped (f : TSig.FunSym) : Variant TSig :=
+  { args := [pv 0, pv 1], normal := [.func f [pv 1, pv 0]], result := .func f [pv 1, pv 0],
+    mayKeep := true }
+
+/-- **The cases of a sum** at `f` with the unit `u`, but those of two atoms that merge. -/
+def sumCases (f u : TSig.FunSym) : List (Variant TSig) :=
+  [unitRight u, unitLeft u, sumRight f, sumLeft f, inOrder f, swapped f]
+
+/-- Equal atoms cancel: `f(?0, ?0) ↦ u`. -/
+def cancelCase (u : TSig.FunSym) : Variant TSig := { args := [pv 0, pv 0], result := .func u [] }
+
+/-- The metavariables of the key of an atom of a linear merge, `?2, …, ?n`. -/
+def keyMetas (n : Nat) : List (GTermPattern TSig) :=
+  (List.range (n - 1)).map fun j => pv (j + 2)
+
+/-- An atom of a linear merge at `g`: `v` at the `i`-th of `n` arguments, the key's metavariables
+at the others. -/
+def linAtom (g : TSig.FunSym) (n i : Nat) (v : GTermPattern TSig) : GTermPattern TSig :=
+  .func g (argPut i v (keyMetas n))
+
+/-- Two atoms of a linear merge: `f(g(…?0…), g(…?1…)) ↦ g(…h(?1, ?0)…)`. -/
+def linearCase (g : TSig.FunSym) (n i : Nat) (h : TSig.FunSym) : Variant TSig :=
+  { args := [linAtom g n i (pv 0), linAtom g n i (pv 1)],
+    normal := [linAtom g n i (pv 0), linAtom g n i (pv 1)].filter (rootRewritable P),
+    result := linAtom g n i (.func h [pv 1, pv 0]) }
+
+/-- Normalization and the merges' normalizer without merges agree at `g` (`top`, `baseTop`): a
+symbol outside the theory, or one whose entry has no merge and is no inverse. -/
+def baseAgrees (g : TSig.FunSym) : Bool :=
+  match P.lookup g with
+  | none | some .kept | some (.ac _ none) | some .acOnly | some (.group _ _ none)
+  | some (.ring _ _ _ _) | some (.root _) => true
+  | _ => false
+
+/-- **The cases of two atoms that merge**, for the merges with such cases: none; equal atoms
+that cancel; and a linear merge without `one` at a symbol `g` that is neither the sum nor its
+unit, where normalization agrees with the merge's at `g` and `h` (`baseAgrees`). -/
+def mergeCases (f u : TSig.FunSym) : Option (MergeForm TSig) → Option (List (Variant TSig))
+  | none => some []
+  | some .cancel => some [cancelCase u]
+  | some (.linear g n i h none) =>
+      if !decide (g = f) && !decide (g = u) && decide (i < n) && P.baseAgrees g && P.baseAgrees h
+      then some [P.linearCase g n i h] else none
+  | some _ => none
+
+/-- **The table of a sum** at `f` with the unit `u` and the merge `m`, where the merge has cases
+and the table mentions only the theory's symbols. -/
+def acTable? (f u : TSig.FunSym) (m : Option (MergeForm TSig)) : Option (SymbolVariants TSig) :=
+  (P.mergeCases f u m).bind fun ms =>
+    let V : SymbolVariants TSig := { sym := f, arity := 2, cases := sumCases f u ++ ms }
+    if V.inTheory P.isOpaque then some V else none
+
+/-! ## Sums that never cancel, for sort conditions
+
+A sum with no merge, or with a linear merge into a kept symbol `g`, never cancels: two or more
+parts add up to an application of the sum or of `g`, never to a name.  So a sum is a name only
+where one part is the unit and the other the name.  Its table for sort conditions says so, with no
+part moved out: the unit on either side, an irreducible sum, and an application of `g` where there
+is a merge. -/
+
+/-- An irreducible sum: `f(?0, ?1) = f(?2, ?3)`. -/
+def sumNormal (f : TSig.FunSym) : Variant TSig :=
+  { args := [pv 0, pv 1], eqs := [(.func f [pv 0, pv 1], .func f [pv 2, pv 3])],
+    normal := [.func f [pv 2, pv 3]], result := .func f [pv 2, pv 3], mayKeep := true }
+
+/-- The metavariables `?2, …, ?n+1`. -/
+def mergedMetas (n : Nat) : List (GTermPattern TSig) := (List.range n).map fun j => pv (j + 2)
+
+/-- An atom of the merge's `g`: `f(?0, ?1) = g(?2, …, ?n+1)`. -/
+def sumMerged (f g : TSig.FunSym) (n : Nat) : Variant TSig :=
+  { args := [pv 0, pv 1], eqs := [(.func f [pv 0, pv 1], .func g (mergedMetas n))],
+    result := .func g (mergedMetas n), mayKeep := true }
+
+/-- **The table of a sum that never cancels, for sort conditions** (`SymbolVariants.forSorts`):
+at a sum without a merge, or with a linear merge into a kept `g`, where the table mentions only the
+theory's symbols. -/
+def sortTable? (f u : TSig.FunSym) (m : Option (MergeForm TSig)) : Option (SymbolVariants TSig) :=
+  let merged : Option (List (Variant TSig)) := match m with
+    | none => some []
+    | some (.linear g n _ _ _) => if P.keepsArgs g then some [sumMerged f g n] else none
+    | some _ => none
+  merged.bind fun ms =>
+    let V : SymbolVariants TSig :=
+      { sym := f, arity := 2, cases := [unitRight u, unitLeft u, sumNormal f] ++ ms,
+        forSorts := true }
+    if V.inTheory P.isOpaque then some V else none
+
 /-- **The tables of variants of a table**: one per symbol with rules at the root that passes the
-checks (`rootTable?`). -/
+checks (`rootTable?`), and one per sum with a unit whose merge has cases (`acTable?`), followed by
+its table for sort conditions where it never cancels (`sortTable?`). -/
 def variants : List (SymbolVariants TSig) :=
-  P.entries.filterMap fun e => match e.2 with
-    | .root (.rules rs) => rootTable? P e.1 rs
-    | _ => none
+  P.entries.flatMap fun e => match e.2 with
+    | .root (.rules rs) => (rootTable? P e.1 rs).toList
+    | .ac u m => match acTable? P e.1 u m with
+      | some V => V :: (sortTable? P e.1 u m).toList
+      | none => []
+    | _ => []
 
 end PerSymbol
 

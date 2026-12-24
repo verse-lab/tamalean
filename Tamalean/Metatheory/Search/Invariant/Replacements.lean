@@ -79,7 +79,7 @@ and the variant has the symbol's number of arguments (`TableLaws.shaped`). -/
 theorem variant_result {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (hT : TableLaws registry)
     {f : Sig.FunSym} {args : List Sig.GTermPattern} {V : SymbolVariants Sig.toGTermSignature}
-    (hV : variantsOf registry.theory f args.length = some V)
+    (hV : V ∈ registry.theory.variants ∧ V.sym = f ∧ V.arity = args.length)
     {c : Variant Sig.toGTermSignature} (hc : c ∈ V.cases) {k : Nat} {θ : Sig.TermValuation}
     (hargs : ∀ a b, (a, b) ∈ args.zip
         (c.args.map (·.subst (variantSubst registry.theory k c.args args))) →
@@ -90,10 +90,7 @@ theorem variant_result {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     registry.theory.normTerm ((GTermPattern.func f args).eval θ) =
       registry.theory.normTerm
         ((c.result.subst (variantSubst registry.theory k c.args args)).eval θ) := by
-  have hVmem := List.mem_of_find?_eq_some hV
-  have hVf := List.find?_some hV
-  simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hVf
-  obtain ⟨hsym, harity⟩ := hVf
+  obtain ⟨hVmem, hsym, harity⟩ := hV
   have hlen := (hT.shaped V hVmem c hc).1
   have hs := hT.sound V hVmem c hc (fun m => (variantSubst registry.theory k c.args args m).eval θ)
     fun e he => by
@@ -145,7 +142,7 @@ form, the application has the normal form of the variant's result** (`variant_re
 theorem variant_result_of_eqs {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (hT : TableLaws registry)
     {f : Sig.FunSym} {args : List Sig.GTermPattern} {V : SymbolVariants Sig.toGTermSignature}
-    (hV : variantsOf registry.theory f args.length = some V)
+    (hV : V ∈ registry.theory.variants ∧ V.sym = f ∧ V.arity = args.length)
     {c : Variant Sig.toGTermSignature} (hc : c ∈ V.cases) {k : Nat} {θ : Sig.TermValuation}
     {C : Ctx Sig}
     (hfront : ∀ d ∈ ((args.zip (c.args.map (·.subst (variantSubst registry.theory k c.args args)))).filter
@@ -508,7 +505,7 @@ theorem defVariants_replaced (registry : GRuleRegistry Sig) [RegistryCarrier reg
   intro c hc
   obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hc
   have hvV := (List.mem_filter.mp hv).1
-  have hVmem := List.mem_of_find?_eq_some hV
+  have hVmem := (variantsOf_mem hV).1
   generalize max next.term (metaCeil (args.flatMap (·.metas) ++
     (GTermPattern.metaVar x : Sig.GTermPattern).metas)) = k
   refine ⟨(defVariantAdded registry.theory k args x v).map (Constraint.toNormal registry.theory),
@@ -529,7 +526,7 @@ theorem defVariants_replaced (registry : GRuleRegistry Sig) [RegistryCarrier reg
       fun a b hab => hθ a b (List.mem_append_right _ hab))
       ((ctxDefs registry.theory (ctx.filter fun c => !isEquationOf t (.metaVar x) c)).length + 1) t
     rw [hl] at hres
-    have hvar := variant_result_of_eqs hT hV hvV (k := k) (θ := θ)
+    have hvar := variant_result_of_eqs hT (variantsOf_mem hV) hvV (k := k) (θ := θ)
       (C := defVariantAdded registry.theory k args x v ++
         ctx.filter (fun c => !isEquationOf t (.metaVar x) c))
       (fun d hd => List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hd)))
@@ -585,7 +582,7 @@ theorem defVariants_replaced (registry : GRuleRegistry Sig) [RegistryCarrier reg
       · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hd; rfl
       · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hd; rfl
       · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hd
-        exact variantCondition_normalShapedB hT.normalApplied hV hvV hp _ _ _
+        exact variantCondition_normalShapedB hT.normalApplied hVmem hvV hp _ _ _
       · rfl
     tabled := fun d hd => by
       simp only [defVariantAdded, List.mem_append, List.mem_singleton] at hd
@@ -625,7 +622,7 @@ theorem sortVariants_replaced (registry : GRuleRegistry Sig) [RegistryCarrier re
   intro c hc
   obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hc
   have hvV := (List.mem_filter.mp hv).1
-  have hVmem := List.mem_of_find?_eq_some hV
+  have hVmem := (sortTableOf_mem hV).1
   have hcond : Constraint.termCondition cond ∈ ctx := List.contains_iff_mem.mp hmem
   generalize max next.term (metaCeil (args.flatMap (·.metas) ++
     (condPattern cond).metas)) = k
@@ -682,7 +679,7 @@ theorem sortVariants_replaced (registry : GRuleRegistry Sig) [RegistryCarrier re
           hθ a b (List.mem_append_right _ (heqk a b hab)))
         ((ctxDefs registry.theory ctx).length + 1) (condPattern d)
       rw [hl] at hres
-      have hvar := variant_result_of_eqs hT hV hvV (k := k) (θ := θ)
+      have hvar := variant_result_of_eqs hT (sortTableOf_mem hV) hvV (k := k) (θ := θ)
         (C := sortVariantAdded registry.theory k args d v ++
           ctx.filter (fun c => !(c == Constraint.termCondition d)))
         (fun c hc => List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hc)))
@@ -694,7 +691,7 @@ theorem sortVariants_replaced (registry : GRuleRegistry Sig) [RegistryCarrier re
       · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hd; rfl
       · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hd; rfl
       · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hd
-        exact variantCondition_normalShapedB hT.normalApplied hV hvV hp _ _ _
+        exact variantCondition_normalShapedB hT.normalApplied hVmem hvV hp _ _ _
       · cases cond <;> rfl
     tabled := fun d hd => by
       simp only [sortVariantAdded, List.mem_append, List.mem_singleton] at hd
@@ -712,7 +709,7 @@ theorem sortVariants_replaced (registry : GRuleRegistry Sig) [RegistryCarrier re
           heqs a b (List.mem_append_right _ (heqk a b hab)))
         ((ctxDefs registry.theory ctx).length + 1) (condPattern cond)
       rw [hl] at hres
-      have hvar := variant_result_of_eqs hT hV hvV (k := k) (θ := tv)
+      have hvar := variant_result_of_eqs hT (sortTableOf_mem hV) hvV (k := k) (θ := tv)
         (C := sortVariantAdded registry.theory k args cond v ++
           ctx.filter (fun d => !(d == Constraint.termCondition cond)))
         (fun d hd => List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hd)))

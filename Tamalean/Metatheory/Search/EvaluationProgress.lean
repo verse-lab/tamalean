@@ -148,7 +148,8 @@ theorem defVariants_mem_evaluationMoves {registry : GRuleRegistry Sig} [Registry
     (hsplit : (splitVariantsOf registry.theory g bs.length).isSome = true)
     (hun : GTermPattern.func g bs ∉ (irreducibles ctx).map
       (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)))
-    (heq : ∃ c ∈ ctx, isEquationOf (.func h as) (.metaVar m) c = true) :
+    (heq : ∃ c ∈ ctx, isEquationOf (.func h as) (.metaVar m) c = true)
+    (hk : ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases, c.mayKeep = false) :
     Reduction.defVariants m (.func h as) ∈ evaluationMoves registry ctx := by
   have hvar : registry.theory.variants.isEmpty = false := by
     cases hv : registry.theory.variants with
@@ -169,7 +170,8 @@ theorem defVariants_mem_evaluationMoves {registry : GRuleRegistry Sig} [Registry
   obtain ⟨c, hc, hce⟩ := heq
   have hany : ctx.any (isEquationOf (.func h as) (.metaVar m)) = true :=
     List.any_eq_true.mpr ⟨c, hc, hce⟩
-  simp only [hres', hsplit, hany, Bool.true_and, Bool.and_true, ite_eq_left_iff,
+  simp only [hres', hsplit, hany, AttackerMoves.splitBounded_of_noKeep hk, Bool.true_and,
+    Bool.and_true, ite_eq_left_iff,
     List.elem_eq_mem, decide_eq_true_eq, Bool.and_eq_true,
     Bool.not_eq_eq_eq_not, Bool.not_true, decide_eq_false_iff_not]
   intro hn
@@ -217,11 +219,12 @@ theorem acceptedMoves_ne_nil_of_unevaluated {registry : GRuleRegistry Sig}
     (hsplit : (splitVariantsOf registry.theory g bs.length).isSome = true)
     (hun : GTermPattern.func g bs ∉ (irreducibles ctx).map
       (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)))
-    (heq : ∃ c ∈ ctx, isEquationOf (.func h as) (.metaVar m) c = true) :
+    (heq : ∃ c ∈ ctx, isEquationOf (.func h as) (.metaVar m) c = true)
+    (hk : ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases, c.mayKeep = false) :
     acceptedMoves registry D ctx memo next ≠ [] := by
   rw [acceptedMoves_eq_rankedMoves]
   intro hr
-  have hmem := defVariants_mem_evaluationMoves hi hm hd hres hsplit hun heq
+  have hmem := defVariants_mem_evaluationMoves hi hm hd hres hsplit hun heq hk
   have hnone := prunedCases_eq_none_of_evaluationMove? (evaluationMove?_eq_none_of_rankedMoves hr)
     _ hmem
   -- the definition resolves to an application of `h`, with as many arguments as `g`'s
