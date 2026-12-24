@@ -153,6 +153,10 @@ only finds where each ends (see "The guidance a model gives Tamarin's search" be
 nothing of it.  No ranking here reads it, `tamarinSmart` included, so an info message at the
 first one says that the search does not follow Tamarin's search guidance.
 
+The equation attribute `[convergent]` (`equations [convergent]:`), the author's claim that the
+equations are convergent, is read and changes nothing: its equations get the frontend's checks as
+any others.  Any other equation attribute is an error, as in Tamarin.
+
 Lemma formulas follow Tamarin's formula parser: `All`/`∀`, `Ex`/`∃` (a block of binders `x`
 and `#i` ending in `.`, extending as far right as possible), `not`/`¬` on an atom, a
 quantified formula or a parenthesized one, `&`/`∧` and `|`/`∨` (left-associative, `&`
@@ -1532,8 +1536,15 @@ def pTheory (cs : Array Char) : P Theory := do
           return mkNode ``funcDeclStx #[identOf f, atomOf sl, Syntax.mkNumLit n.val (infoOf n)]
         items := items.push (mkNode ``itemFuncs #[atomOf t, atomOf c, commaSep decls])
     | "equations" =>
+        -- `[convergent]`, Tamarin's only equation attribute, is the author's claim that the
+        -- equations are convergent: read, and the equations checked as any others
         if isSym (← peek) "[" then
-          failAt (← peek) "equation attributes (`[convergent]`) are not supported"
+          discard advance
+          let a ← peek
+          unless a.kind == .ident && a.val == "convergent" do
+            failAt a s!"unknown equation attribute {describe a}: Tamarin's only one is `[convergent]`"
+          discard advance
+          discard (expectSym "]")
         let c ← expectSym ":"
         let eqs ← sepBy1 do
           let l ← pTerm

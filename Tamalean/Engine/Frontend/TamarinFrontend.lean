@@ -1191,13 +1191,13 @@ def genEq (heads : Std.HashSet String) (lhs rhs : Syntax) :
       "], .func ." ++ ctorId c ++ " [])"
     return (.ground, axName, axDef, pair)
   if let some x := (foldVarsTerm bc {} rhs #[]).find? (!argVars.contains ·.1) then
-    throwError "tamarin_theory: equation `{f}(…) = …`: the variable `{x.1}` of its right-hand side \
-      does not occur on its left-hand side{indentD rhs}"
+    throwErrorAt rhs "tamarin_theory: equation `{f}(…) = …`: the variable `{x.1}` of its \
+      right-hand side does not occur on its left-hand side{indentD rhs}"
   unless rhs.getKind == ``varT && argVars.contains (idName rhs[0]) do
-    throwError "tamarin_theory: equation `{f}(…) = …` is not supported yet: the frontend reads an \
-      equation whose right-hand side is a variable occurring in an argument or a declared nullary \
-      function (`true/0`). This one is a rule at a symbol, which Tamarin accepts; remove it from \
-      the theory (it cannot be silently dropped) or {suppliedTheoryHint}.{indentD rhs}"
+    throwErrorAt rhs "tamarin_theory: equation `{f}(…) = …` is not supported yet: the frontend \
+      reads an equation whose right-hand side is a variable occurring in an argument or a declared \
+      nullary function (`true/0`). This one is a rule at a symbol, which Tamarin accepts; remove it \
+      from the theory (it cannot be silently dropped) or {suppliedTheoryHint}.{indentD rhs}"
   let (_order, vars, _sorts) := orderVars bc {} args
   let argStrs ← args.mapM (genTerm {} vars ·)
   let rhsStr ← genTerm {} vars rhs

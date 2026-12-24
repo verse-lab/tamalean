@@ -21,7 +21,13 @@ each from the benchmark's Tamarin models:
   term.  Such a theory is supplied with `with_theories`;
 * a symbol the model declares associative and commutative (`[AC]`), which the `.spthy` reader does
   not detect yet.
+
+The `.spthy` reader reads the equation attribute `[convergent]`, the author's claim, and the
+frontend checks the equations as any others: a block it reads is accepted, and a block with an
+equation of another shape gets that shape's error.
 -/
+
+@[expose] public section
 
 namespace Tamalean.Test.Frontend.EquationShapes
 
@@ -87,5 +93,23 @@ meta def readError (src : String) : String :=
 /-- info: "error at 2:18: the attribute `[AC]` of `add` is not supported yet: the reader does not detect a theory from a symbol a model declares associative and commutative; supply the theory with `with_theories [T]`, built from the primitives" -/
 #guard_msgs in
 #eval readError "theory T begin\nfunctions: add/2 [AC], unionUD/1\nequations: unionUD(add(x, y)) = x\nend"
+
+/-! ## `[convergent]` -/
+
+tamarin_theory_file "../Spthy/spthy/convergent.spthy"
+
+/-- Pairing's two equations, then the file's one. -/
+example : Convergent.model.theories.map (·.equations.length) = [2, 1] := rfl
+
+/--
+error: ../Spthy/spthy/err_convergent_shape.spthy:4:90: tamarin_theory: equation `unblind(…) = …` is not supported yet: the frontend reads an equation whose right-hand side is a variable occurring in an argument or a declared nullary function (`true/0`). This one is a rule at a symbol, which Tamarin accepts; remove it from the theory (it cannot be silently dropped) or supply the theory with `with_theories [T]`, its normalizer built from the primitives or written by hand, with the proofs of its laws.
+  sign(m, sk)
+-/
+#guard_msgs in
+tamarin_theory_file "../Spthy/spthy/err_convergent_shape.spthy"
+
+/-- info: "error at 2:12: unknown equation attribute `sound`: Tamarin's only one is `[convergent]`" -/
+#guard_msgs in
+#eval readError "theory T begin\nequations [sound]: f(x) = x\nend"
 
 end Tamalean.Test.Frontend.EquationShapes

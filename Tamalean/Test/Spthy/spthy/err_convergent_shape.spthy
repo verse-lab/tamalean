@@ -1,0 +1,6 @@
+theory ErrConvergentShape
+begin
+functions: unblind/2, blind/2, sign/2
+equations [convergent]: unblind(blind(m, r), r) = m, unblind(sign(blind(m, r), sk), r) = sign(m, sk)
+rule Send: [ Fr(~k), Fr(~m) ] --> [ Out(blind(~m, ~k)) ]
+end

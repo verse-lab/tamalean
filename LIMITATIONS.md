@@ -1584,7 +1584,8 @@ head. The frontend reports any other equation as an error, such as `f(g(x, y)) =
 side over symbols without equations of their own, the rules of one symbol matching no common
 term), which Tamarin accepts and the frontend does not read yet; or an equation that needs general
 rewriting, whose theory a model supplies with `with_theories`. The `.spthy` reader rejects a
-symbol declared `[AC]`. Any further theory needs its own normalizer and, for statements modulo `E`, a
+symbol declared `[AC]`. It reads the equation attribute `[convergent]`, the author's claim that
+the equations are convergent, and the frontend checks those equations as any others. Any further theory needs its own normalizer and, for statements modulo `E`, a
 faithfulness proof (for example from a `NormalizerCert`).
 
 The destructors are the heads of the destructor equations: the engine infers them from the
