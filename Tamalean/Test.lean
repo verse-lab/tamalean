@@ -122,6 +122,7 @@ public import Tamalean.Test.Semantics.FreshLabelDH
 public import Tamalean.Test.Semantics.GuardedEqualities
 public import Tamalean.Test.Semantics.GuardedInvariance
 public import Tamalean.Test.Semantics.Lineage
+public import Tamalean.Test.Semantics.NumberedSymbols
 public import Tamalean.Test.Semantics.Patterns
 public import Tamalean.Test.Semantics.Providers
 public import Tamalean.Test.Semantics.RenamingInvariance

@@ -296,6 +296,7 @@ public import Tamalean.Metatheory.SplitAttacker.Statements
 public import Tamalean.Metatheory.SplitAttacker.Bridge
 public import Tamalean.Metatheory.SplitAttacker.Checks
 public import Tamalean.Metatheory.SymbolRenaming.Names
+public import Tamalean.Metatheory.SymbolRenaming.Numbered
 
 /-! ## Mathlib's unused-tactic linter
 
