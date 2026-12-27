@@ -5,8 +5,9 @@ public import Tamalean.Spec.Model.Term
 /-!
 # Protocol signatures, facts and actions
 
-The vocabularies of a protocol (`GActionSignature`, `GFactSignature`, `GProtocolSignature`), its
-facts (`GFact`) with their persistence, and its actions (`GAction`).
+The vocabularies of a protocol (`GActionSignature`, `GFactSignature`, `GProtocolSignature`), a
+model's fact and action symbols (`FASig`), its facts (`GFact`) with their persistence, and its
+actions (`GAction`).
 -/
 
 @[expose] public section
@@ -47,6 +48,28 @@ instance : Coe GProtocolSignature GActionSignature :=
 
 instance (Sig : GProtocolSignature) : DecidableEq Sig.FactSym := Sig.deqFact
 instance (Sig : GActionSignature) : DecidableEq Sig.ActionSym := Sig.deqAction
+
+/-- A model's fact and action symbols, with their arities, names and the facts' persistence. -/
+structure FASig where
+  FactSym : Type
+  factArity : FactSym → Nat
+  persistent : FactSym → Bool
+  factName : FactSym → String
+  [deqFact : DecidableEq FactSym]
+  ActionSym : Type
+  actionArity : ActionSym → Nat
+  actionName : ActionSym → String
+  [deqAction : DecidableEq ActionSym]
+
+/-- No fact and no action symbol: a theory's attacker rules use the built-in facts only. -/
+def FASig.none : FASig where
+  FactSym := Empty
+  factArity e := nomatch e
+  persistent e := nomatch e
+  factName e := nomatch e
+  ActionSym := Empty
+  actionArity e := nomatch e
+  actionName e := nomatch e
 
 /-- The terms over a signature, `Sig.GTerm`: dot notation finds it for a term, an action and a
 protocol signature alike. -/

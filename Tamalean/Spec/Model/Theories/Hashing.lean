@@ -1,30 +1,23 @@
 module
 
-public import Tamalean.Spec.Model.Builtin
+public import Tamalean.Spec.Model.Theory
 
 /-!
 # Hashing
 
-The builtin `hashing`: its symbol (`Theories.Hashing.Symbols`) and its theory
-(`Theories.Hashing.theory`).  It has no equation: a hash is a free symbol.
+The builtin `hashing`: the symbol `h`, with no equation.
 -/
 
 @[expose] public section
 
 namespace Tamalean.Spec.Theories.Hashing
 
-/-- The symbol of hashing and its arity (`by decide` at a concrete signature). -/
-structure Symbols (TSig : GTermSignature) where
-  /-- the hash function, unary -/
-  h : TSig.FunSym
-  /-- the arity per symbol -/
-  arities : [h].map TSig.funArity = [1]
+/-- The hash function. -/
+def h : Decl := ⟨"h", 1⟩
 
-/-- **The builtin `hashing`**: its symbol, no equation, and no attacker rule. -/
-instance theory : EquationalTheory Symbols where
-  symbols S := [S.h]
-  -- none: a hash has no equation
-  equations _ := []
-  attackerRules _ := []
+/-- **The builtin `hashing`**: a free symbol. -/
+def theory : Theory where
+  decls := [h]
+  equations := []
 
 end Tamalean.Spec.Theories.Hashing

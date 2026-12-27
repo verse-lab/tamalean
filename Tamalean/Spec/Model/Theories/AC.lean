@@ -7,7 +7,7 @@ public import Tamalean.Spec.Model.Equations
 
 `AC.equations f`: the equations that make the binary symbol `f` associative and commutative.  A
 theory lists them for each of its associative and commutative symbols, for instance
-`AC.equations S.mult`.
+`AC.equations mult.sym`.
 -/
 
 @[expose] public section

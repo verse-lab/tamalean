@@ -188,23 +188,6 @@ def NNFFormula.constructorOnly : NNFFormula Sig → Bool
 
 end Tamalean.Engine
 
-namespace Tamalean.Spec
-
-open Tamalean.Engine
-variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
-
-/-- **Every application of the formula is at its symbol's arity**: every action at its action's
-arity, with arguments well formed (`GAction.wellFormed`), and both sides of every equation
-well formed (`GTerm.wellFormed`). -/
-def TraceFormula.wellFormed : TraceFormula Sig → Bool
-  | .tt | .ff | .tLt _ _ | .tEq _ _ => true
-  | .action A _ => A.wellFormed
-  | .mEq a b => a.wellFormed && b.wellFormed
-  | .neg φ | .allM _ _ φ | .exM _ _ φ | .allT _ φ | .exT _ φ => φ.wellFormed
-  | .and φ ψ | .or φ ψ | .imp φ ψ => φ.wellFormed && ψ.wellFormed
-
-end Tamalean.Spec
-
 namespace Tamalean.Engine
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
