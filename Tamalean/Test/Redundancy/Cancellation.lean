@@ -30,13 +30,13 @@ namespace Tamalean.Test.Redundancy.Cancellation
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.KnowledgeInvariant
   Tamalean.Metatheory.Theories Tamalean.Metatheory.Theories.PerSymbol
 open Tamalean.Engine.Theories.Xor (xorSymbols)
-open Tamalean.Test.Theories.SumXor (XorT.normalized XorT.laws XorT.perSymbol normalized laws
-  perSymbol sumR sum_layer xor_layer sum_offLayer)
+open Tamalean.Test.Theories.SumXor (XorT.theory XorT.laws XorT.perSymbol laws perSymbol sumR
+  sum_layer xor_layer sum_offLayer)
 
 /-! ## xor written as a table -/
 
 #guard_msgs (drop info) in
-tamarin_theory_file "../Spthy/spthy/xor_table.spthy" with_theories [XorT.normalized]
+tamarin_theory_file "../Spthy/spthy/xor_table.spthy" with_theories [XorT.theory]
 
 namespace XorTable
 
@@ -129,7 +129,8 @@ end XorTable
 /-! ## A sum next to it -/
 
 #guard_msgs (drop info) in
-tamarin_theory_file "../Spthy/spthy/sum_xor.spthy" with_theories [normalized]
+tamarin_theory_file "../Spthy/spthy/sum_xor.spthy"
+  with_theories [Tamalean.Test.Theories.SumXor.theory]
 
 namespace SumXor
 

@@ -27,10 +27,11 @@ namespace Tamalean.Test.Redundancy.Slices
 
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.KnowledgeInvariant
   Tamalean.Metatheory.Theories
-open Tamalean.Test.Theories.SumTally (normalized sumR tallyR sum_layer tally_layer sum_offLayer)
+open Tamalean.Test.Theories.SumTally (sumR tallyR sum_layer tally_layer sum_offLayer)
 
 #guard_msgs (drop info) in
-tamarin_theory_file "../Spthy/spthy/sum_tally.spthy" with_theories [normalized]
+tamarin_theory_file "../Spthy/spthy/sum_tally.spthy"
+  with_theories [Tamalean.Test.Theories.SumTally.theory]
 
 open SumTally
 

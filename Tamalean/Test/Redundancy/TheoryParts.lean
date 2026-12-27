@@ -54,7 +54,7 @@ instance : PerSymbolTheory Symbols :=
 
 #guard_msgs in
 tamarin_theory_file "../Spthy/spthy/sum_tally_parts.spthy"
-  with_theories [Tamalean.Test.Theories.SumTally.normalized]
+  with_theories [Tamalean.Test.Theories.SumTally.theory]
 
 namespace SumTallyParts
 
@@ -92,10 +92,10 @@ instance : PerSymbolTheory Symbols :=
 
 #guard_msgs in
 tamarin_theory_file "../Spthy/spthy/sum_xor.spthy"
-  with_theories [Tamalean.Test.Theories.SumXor.normalized]
+  with_theories [Tamalean.Test.Theories.SumXor.theory]
 
 #guard_msgs in
-tamarin_theory SumXorSigned with_theories [Tamalean.Test.Theories.SumXor.normalized]
+tamarin_theory SumXorSigned with_theories [Tamalean.Test.Theories.SumXor.theory]
 builtins: signing
 functions: msum/2, tag/1, xx/2, zz/0
 rule A: [Fr(~x), Fr(~y)] --> [Out(sign(msum(tag(~x), ~y), ~x)), Out(xx(~x, ~y))]
@@ -121,7 +121,7 @@ instance : PerSymbolTheory Symbols :=
 
 #guard_msgs in
 tamarin_theory_file "../Spthy/spthy/sum_group.spthy"
-  with_theories [Tamalean.Test.Theories.SumGroup.normalized]
+  with_theories [Tamalean.Test.Theories.SumGroup.theory]
 
 namespace SumGroup
 
@@ -161,7 +161,7 @@ model's criteria stop at deconstruction at the first argument of a commutative s
 -/
 #guard_msgs (whitespace := lax) in
 tamarin_theory_file "../Spthy/spthy/sum_hom_parts.spthy"
-  with_theories [Tamalean.Test.Theories.SumHom.normalized]
+  with_theories [Tamalean.Test.Theories.SumHom.theory]
 
 namespace SumHomParts
 
@@ -203,7 +203,7 @@ of a commutative symbol (`Slice.deductionCriteria`).
 -/
 #guard_msgs (whitespace := lax) in
 tamarin_theory_file "../Spthy/spthy/henc_group_whole.spthy"
-  with_theories [Tamalean.Test.Theories.HEncGroup.normalized]
+  with_theories [Tamalean.Test.Theories.HEncGroup.theory]
 
 namespace HEncGroupWhole
 

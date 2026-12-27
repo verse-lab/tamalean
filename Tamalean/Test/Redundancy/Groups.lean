@@ -33,13 +33,13 @@ namespace Tamalean.Test.Redundancy.Groups
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Engine.KnowledgeInvariant
   Tamalean.Metatheory.Theories Tamalean.Metatheory.Theories.PerSymbol
 open Tamalean.Engine.Theories.Group (groupSymbols deduction)
-open Tamalean.Test.Theories.SumGroup (GrpT.normalized GrpT.laws GrpT.perSymbol normalized laws
-  perSymbol sumR sum_layer group_layer sum_offLayer)
+open Tamalean.Test.Theories.SumGroup (GrpT.theory GrpT.laws GrpT.perSymbol laws perSymbol sumR
+  sum_layer group_layer sum_offLayer)
 
 /-! ## A group written as a table -/
 
 #guard_msgs (drop info) in
-tamarin_theory_file "../Spthy/spthy/group_table.spthy" with_theories [GrpT.normalized]
+tamarin_theory_file "../Spthy/spthy/group_table.spthy" with_theories [GrpT.theory]
 
 namespace GroupTable
 
@@ -140,7 +140,8 @@ end GroupTable
 /-! ## A sum next to it -/
 
 #guard_msgs (drop info) in
-tamarin_theory_file "../Spthy/spthy/sum_group.spthy" with_theories [normalized]
+tamarin_theory_file "../Spthy/spthy/sum_group.spthy"
+  with_theories [Tamalean.Test.Theories.SumGroup.theory]
 
 namespace SumGroup
 
