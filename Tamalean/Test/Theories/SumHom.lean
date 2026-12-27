@@ -43,10 +43,29 @@ def perSymbol (S : Symbols TSig) : PerSymbol TSig where
     (S.padd, .group S.pneg S.pzero none), (S.pneg, .inverse S.padd S.pzero), (S.pzero, .kept)]
   nodup := S.distinct
 
+def msum : Decl := ⟨"msum", 2⟩
+def tag : Decl := ⟨"tag", 1⟩
+def henc : Decl := ⟨"henc", 2⟩
+def hadd : Decl := ⟨"hadd", 2⟩
+def hzero : Decl := ⟨"hzero", 0⟩
+def padd : Decl := ⟨"padd", 2⟩
+def pneg : Decl := ⟨"pneg", 1⟩
+def pzero : Decl := ⟨"pzero", 0⟩
+
 /-- **The theory**: AC for `msum`, `hadd` and `padd`, `hzero` the unit of `hadd`, the linear
 equation, and the group laws of `padd`. -/
-instance theory : EquationalTheory Symbols where
-  symbols S := [S.msum, S.tag, S.henc, S.hadd, S.hzero, S.padd, S.pneg, S.pzero]
+def theory : Theory where
+  decls := [msum, tag, henc, hadd, hzero, padd, pneg, pzero]
+  equations := Theories.AC.equations msum.sym ++ Theories.AC.equations hadd.sym ++
+    Theories.AC.equations padd.sym ++
+    [(.func hadd.sym [x, .func hzero.sym []], x),
+      (.func hadd.sym [.func henc.sym [x, z], .func henc.sym [y, z]],
+        .func henc.sym [.func padd.sym [x, y], z]),
+      (.func padd.sym [x, .func pzero.sym []], x),
+      (.func padd.sym [x, .func pneg.sym [x]], .func pzero.sym [])]
+
+/-- The theory over its symbols, for the engine. -/
+instance equationalTheory : EquationalTheory Symbols where
   equations S := Theories.AC.equations S.msum ++ Theories.AC.equations S.hadd ++
     Theories.AC.equations S.padd ++
     [(.func S.hadd [x, .func S.hzero []], x),
@@ -54,6 +73,16 @@ instance theory : EquationalTheory Symbols where
         .func S.henc [.func S.padd [x, y], z]),
       (.func S.padd [x, .func S.pzero []], x),
       (.func S.padd [x, .func S.pneg [x]], .func S.pzero [])]
+
+/-- In a model with the theory, its eight declarations. -/
+instance impl : TheoryImpl theory Symbols where
+  symbolsIn FA hT :=
+    let ρ := (Theory.embed FA hT).fn
+    ⟨ρ msum.sym, ρ tag.sym, ρ henc.sym, ρ hadd.sym, ρ hzero.sym, ρ padd.sym, ρ pneg.sym,
+      ρ pzero.sym,
+      Theory.nodup_embed FA hT (l := [msum.sym, tag.sym, henc.sym, hadd.sym, hzero.sym, padd.sym,
+        pneg.sym, pzero.sym]) (by decide), rfl⟩
+  equations_symbolsIn _ _ := rfl
 
 theorem laws (S : Symbols TSig) :
     Laws (perSymbol S) (EquationalTheory.equations S) (perSymbol S).equations := by

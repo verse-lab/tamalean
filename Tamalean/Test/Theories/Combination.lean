@@ -58,7 +58,7 @@ def sig : GTermSignature where
 destructors from an instance, which a model gets from its layer of destructor equations. -/
 instance : Destructors sig := .none _
 
-def dh : Tamalean.Spec.Theories.DHGroup.Symbols sig :=
+def dh : Tamalean.Engine.Theories.DHGroup.Symbols sig :=
   ⟨CFun.exp, CFun.mult, CFun.inv, CFun.one, CFun.neutral, by decide, by decide⟩
 
 /-! ## The three components, as they are today -/
@@ -353,7 +353,7 @@ example (xr zr mun : Sig.FunSym)
 
 /-- The module of group elements with xor: the module's law, from its composability, composes like
 the others. -/
-example (S : Tamalean.Spec.Theories.DHModule.Symbols Sig.toGTermSignature)
+example (S : Tamalean.Engine.Theories.DHModule.Symbols Sig.toGTermSignature)
     (xr zr : Sig.FunSym)
     (hd : (Tamalean.Metatheory.Theories.DHModule.rtheory S).Disjoint
       (Tamalean.Metatheory.Theories.Xor.rtheory xr zr)) :

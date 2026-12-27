@@ -24,7 +24,7 @@ namespace Tamalean.Test.Theories.SumGroup
 open Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization Tamalean.Metatheory.Theories
   Tamalean.Metatheory.Theories.PerSymbol
 open Tamalean.Test.Theories.PerSymbolNonCancelling (MSum.Symbols MSum.perSymbol MSum.laws
-  MSum.nonCancellingB_perSymbol)
+  MSum.nonCancellingB_perSymbol MSum.msum MSum.tag)
 open Tamalean.Engine.Theories.Group (groupSymbols)
 open GTermPattern (x)
 
@@ -42,11 +42,28 @@ structure Symbols (TSig : GTermSignature) where
   distinct : [gm, gi, gu].Nodup
   arities : [gm, gi, gu].map TSig.funArity = [2, 1, 0]
 
-/-- AC for the product, the unit law and the inverse law. -/
-instance theory : EquationalTheory Symbols where
-  symbols S := [S.gm, S.gi, S.gu]
+def gm : Decl := ⟨"gm", 2⟩
+def gi : Decl := ⟨"gi", 1⟩
+def gu : Decl := ⟨"gu", 0⟩
+
+/-- **The theory**: AC for the product, the unit law and the inverse law. -/
+def theory : Theory where
+  decls := [gm, gi, gu]
+  equations := Theories.AC.equations gm.sym ++
+    [(.func gm.sym [x, .func gu.sym []], x), (.func gm.sym [x, .func gi.sym [x]], .func gu.sym [])]
+
+/-- The theory over its symbols, for the engine. -/
+instance equationalTheory : EquationalTheory Symbols where
   equations S := Theories.AC.equations S.gm ++
     [(.func S.gm [x, .func S.gu []], x), (.func S.gm [x, .func S.gi [x]], .func S.gu [])]
+
+/-- In a model with the theory, its three declarations. -/
+instance impl : TheoryImpl theory Symbols where
+  symbolsIn FA hT :=
+    let ρ := (Theory.embed FA hT).fn
+    ⟨ρ gm.sym, ρ gi.sym, ρ gu.sym,
+      Theory.nodup_embed FA hT (l := [gm.sym, gi.sym, gu.sym]) (by decide), rfl⟩
+  equations_symbolsIn _ _ := rfl
 
 /-- **The normalizer, per symbol.** -/
 def perSymbol (S : Symbols TSig) : PerSymbol TSig where
@@ -102,9 +119,26 @@ def grp : GrpT.Symbols TSig where
 
 end Symbols
 
-instance theory : EquationalTheory Symbols where
-  symbols S := [S.msum, S.tag, S.gm, S.gi, S.gu]
+/-- **The theory**: the sum's equations and the group's. -/
+def theory : Theory where
+  decls := [MSum.msum, MSum.tag, GrpT.gm, GrpT.gi, GrpT.gu]
+  equations := Theories.AC.equations MSum.msum.sym ++ (Theories.AC.equations GrpT.gm.sym ++
+    [(.func GrpT.gm.sym [x, .func GrpT.gu.sym []], x),
+      (.func GrpT.gm.sym [x, .func GrpT.gi.sym [x]], .func GrpT.gu.sym [])])
+
+/-- The theory over its symbols, for the engine. -/
+instance equationalTheory : EquationalTheory Symbols where
   equations S := EquationalTheory.equations S.sum ++ EquationalTheory.equations S.grp
+
+/-- In a model with the theory, its five declarations. -/
+instance impl : TheoryImpl theory Symbols where
+  symbolsIn FA hT :=
+    let ρ := (Theory.embed FA hT).fn
+    ⟨ρ MSum.msum.sym, ρ MSum.tag.sym, ρ GrpT.gm.sym, ρ GrpT.gi.sym, ρ GrpT.gu.sym,
+      Theory.nodup_embed FA hT
+        (l := [MSum.msum.sym, MSum.tag.sym, GrpT.gm.sym, GrpT.gi.sym, GrpT.gu.sym]) (by decide),
+      rfl⟩
+  equations_symbolsIn _ _ := rfl
 
 variable (S : Symbols TSig)
 
