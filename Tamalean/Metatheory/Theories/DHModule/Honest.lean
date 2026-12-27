@@ -43,7 +43,7 @@ open Tamalean.Spec
 namespace Tamalean.Metatheory.Theories.DHModule.Honest
 open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHModule
 
-open Tamalean.Spec.Theories.DHModule
+open Tamalean.Engine.Theories.DHModule
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
   Tamalean.Engine.Normalization Tamalean.Metatheory.InvariantCover Tamalean.Engine.InvariantCover
   MvPolynomial

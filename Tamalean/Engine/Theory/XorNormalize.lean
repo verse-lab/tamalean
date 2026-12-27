@@ -2,7 +2,7 @@ module
 
 public import Tamalean.Engine.Theory.ACNormalize
 public import Tamalean.Engine.Theory.BagCount
-public import Tamalean.Spec.Model.Theories.Xor
+public import Tamalean.Engine.Theory.Builtins
 
 @[expose] public section
 
@@ -39,7 +39,7 @@ Structural recursion only: `xflat` recurses on the literal argument positions,
 
 namespace Tamalean.Engine.Theories.Xor
 
-open Tamalean.Spec.Theories.Xor
+open Tamalean.Engine.Theories.Xor
 open Tamalean.Engine Tamalean.Engine.Sorted Tamalean.Engine.Normalization
 
 variable {TSig : GTermSignature}

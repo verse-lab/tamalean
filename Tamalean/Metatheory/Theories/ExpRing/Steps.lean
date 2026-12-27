@@ -28,7 +28,7 @@ its result modulo `eqs S`, the axioms of a commutative ring.
 namespace Tamalean.Metatheory.Theories.ExpRing
 open Tamalean.Engine.Theories Tamalean.Engine.Theories.ExpRing
 
-open Tamalean.Spec.Theories.DHModule.ExpRing
+open Tamalean.Engine.Theories.ExpRing
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
   Tamalean.Engine.Normalization
 open Tamalean.Engine.Theories.Xor (encode)

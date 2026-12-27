@@ -43,7 +43,7 @@ open Tamalean.Spec
 namespace Tamalean.Metatheory.Theories.DHGroup
 open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHGroup
 
-open Tamalean.Spec.Theories.DHGroup
+open Tamalean.Engine.Theories.DHGroup
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
   Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 open Tamalean.Metatheory.DeconstructionFirst (kuConcludedIn kdConcludedIn ku_mem_iff kd_mem_iff)

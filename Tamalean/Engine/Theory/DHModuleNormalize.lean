@@ -2,7 +2,7 @@ module
 
 public import Tamalean.Engine.Theory.DHRingNormalize
 public import Tamalean.Engine.Theory.Groups
-public import Tamalean.Spec.Model.Theories.DHModule
+public import Tamalean.Engine.Theory.Builtins
 
 @[expose] public section
 
@@ -59,7 +59,7 @@ evaluates `modNorm` under `decide`.  The proofs are in `Tamalean/Metatheory/Theo
 
 namespace Tamalean.Engine.Theories.DHModule
 
-open Tamalean.Spec.Theories.DHModule
+open Tamalean.Engine.Theories.DHModule
 open Tamalean.Engine Tamalean.Engine.Sorted Tamalean.Engine.Normalization
 open Tamalean.Engine.Theories.Xor (xflat encode)
 open Tamalean.Engine.Theories.DHGroup (gmul)
@@ -89,22 +89,9 @@ theorem eqs_eq (S : Symbols TSig) :
 
 end Tamalean.Engine.Theories.DHModule
 
-namespace Tamalean.Spec.Theories.DHModule
-
-open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHModule
-open Tamalean.Engine Tamalean.Engine.Sorted Tamalean.Engine.Normalization
-open Tamalean.Engine.Theories.Xor (xflat encode)
-open Tamalean.Engine.Theories.DHGroup (gmul)
-variable {TSig : GTermSignature}
-
-/-- The exponent ring's five symbols. -/
-abbrev Symbols.toRing (S : Symbols TSig) : ExpRing.Symbols TSig := S.toDHRing.toRing
-
-end Tamalean.Spec.Theories.DHModule
-
 namespace Tamalean.Engine.Theories.DHModule
 
-open Tamalean.Spec.Theories.DHModule
+open Tamalean.Engine.Theories.DHModule
 open Tamalean.Engine Tamalean.Engine.Sorted Tamalean.Engine.Normalization
 open Tamalean.Engine.Theories.Xor (xflat encode)
 open Tamalean.Engine.Theories.DHGroup (gmul)

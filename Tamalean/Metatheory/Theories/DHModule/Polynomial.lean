@@ -37,7 +37,7 @@ does, so it is imported privately (`NormalizeSpec.lean`).
 namespace Tamalean.Metatheory.Theories.DHModule
 open Tamalean.Engine.Theories Tamalean.Engine.Theories.DHModule
 
-open Tamalean.Spec.Theories.DHModule
+open Tamalean.Engine.Theories.DHModule
 open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Sorted Tamalean.Engine.Sorted
   Tamalean.Metatheory.Normalization Tamalean.Engine.Normalization
 open Tamalean.Engine.Theories.Xor (xflat encode)

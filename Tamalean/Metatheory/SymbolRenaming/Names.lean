@@ -8,8 +8,8 @@ public import Tamalean.Metatheory.SymbolRenaming.Attacker
 Every signature whose function symbols have distinct names has a twin whose function symbols are
 those names (`nameSig`): the names as a subtype, with the same facts and actions.  The two are
 related by renaming both ways (`toNames`, `ofNames`), and the maps undo each other
-(`ofNames_toNames`, `toNames_ofNames`), so a model over the names and the model over the
-signature's own symbols that renames to it have the same lemmas (`ModelIso`).
+(`ofNames_toNames`, `toNames_ofNames`), so rules over the names and the rules over the
+signature's own symbols that rename to them have the same lemmas (`Iso`).
 -/
 
 @[expose] public section

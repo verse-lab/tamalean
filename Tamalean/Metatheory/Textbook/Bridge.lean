@@ -216,7 +216,7 @@ destructor constructions and none against the textbook attacker
 namespace TextbookAttacker
 
 open Tamalean.Spec.TextbookAttacker
-open Tamalean.Spec.Theories.Multiset (takeApart)
+open Tamalean.Engine.Theories.Multiset (takeApart)
 open Tamalean.Metatheory.DeconstructionFirst Tamalean.Engine.DeconstructionFirst
 
 variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [ModuloTheory registry]

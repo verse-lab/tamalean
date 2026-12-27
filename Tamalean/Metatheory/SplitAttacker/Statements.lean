@@ -25,16 +25,16 @@ open Tamalean.Spec
 namespace Tamalean.Metatheory.SplitAttacker
 open Tamalean.Engine
 
-variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature] (M : DYModel Sig)
+variable {FA : FASig} (M : DYModel FA) [Destructors (Model.sig M.theories FA).toGTermSignature]
 
 /-- **The middle layer**: `φ` holds on every trace of the split attacker, redundant ones
 included. -/
-def Holds [RegistryCarrier (registry M)] (φ : TraceFormula Sig) : Prop :=
+def Holds [RegistryCarrier (registry M)] (φ : TraceFormula (Model.sig M.theories FA)) : Prop :=
   TraceFormula.Holds (registry M) φ
 
 /-- **The bottom layer**: `φ` holds on the traces the model's redundancy criteria keep. -/
 def HoldsNonRedundant [RegistryCarrier (registry M)] [LawfulCarrier (registry M)]
-    [HasRedundancyCriteria (registry M)] (φ : TraceFormula Sig) : Prop :=
+    [HasRedundancyCriteria (registry M)] (φ : TraceFormula (Model.sig M.theories FA)) : Prop :=
   ModuloTheory.HoldsNonRedundant (registry M) φ
 
 end Tamalean.Metatheory.SplitAttacker

@@ -25,7 +25,7 @@ which the textbook attacker takes the rule that takes a union apart
 namespace Tamalean.Metatheory.Theories.Multiset
 open Tamalean.Engine.Theories Tamalean.Engine.Theories.Multiset
 
-open Tamalean.Spec.Theories.Multiset
+open Tamalean.Engine.Theories.Multiset
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
