@@ -183,8 +183,4 @@ def dhgNorm (S : Symbols TSig) : GTerm TSig → GTerm TSig := norm (top S)
   !decide (f = S.exp) && !decide (f = S.mult) && !decide (f = S.inv) &&
     !decide (f = S.one) && !decide (f = S.neutral)
 
-/-- Shape-preserving heads: everything but `exp`, `mult` and `inv`. -/
-@[noinline] def shapeGate (S : Symbols TSig) (f : TSig.FunSym) : Bool :=
-  !decide (f = S.exp) && !decide (f = S.mult) && !decide (f = S.inv)
-
 end Tamalean.Engine.Theories.DHGroup

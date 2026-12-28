@@ -544,9 +544,9 @@ structure Tables where
   /-- the model's theories, as the generated code names them, in the order of its theory list -/
   theoryList : Array String := #[]
   /-- the (at most one) base theory: a builtin's name (`diffie-hellman`, `xor`, `multiset`,
-  `diffie-hellman-additive`), or `suppliedTheory` -/
+  `diffie-hellman-additive`), or the constant of a theory the model supplies -/
   theory : Option String := none
-  /-- the theory the model supplies, where `theory` is `suppliedTheory` -/
+  /-- the theory the model supplies, where it is the base theory -/
   supplied : Option SuppliedInfo := none
   /-- the base theory's constant, as the generated code names it -/
   baseConst : Option String := none
@@ -754,18 +754,9 @@ def orderVars (bc : Std.HashSet String) (letMap : LetMap)
 
 /-! ## Code generation (returns Lean source text) -/
 
-/-- **The theory a model supplies itself** (`with_theories`), as `Tables.theory` names it; no
-builtin has this name.  Generated code reads it through its `NormalizedEquationalTheory`
-instance. -/
-def suppliedTheory : String := "with_theories"
-
-/-- The class of a theory a model supplies, as generated code names it. -/
-def suppliedClass : String := "Tamalean.Metatheory.Theories.NormalizedEquationalTheory"
-
-/-- Whether the base theory's rewrite theory and laws are named through `suppliedClass` at the
-model's symbols: the module's (`diffie-hellman-additive`), and a theory the model supplies. -/
-def classTheory (theory : Option String) : Bool :=
-  theory == some "diffie-hellman-additive" || theory == some suppliedTheory
+/-- The class every base theory is read through, a builtin or one the model supplies, as
+generated code names it: its rewrite theory and laws at the model's symbols `theorySymbols`. -/
+def theoryClass : String := "Tamalean.Metatheory.Theories.NormalizedEquationalTheory"
 
 /-- The model's interpretation of its theories renamed to positions, as generated code names it
 (`emitNumbered`). -/
@@ -800,6 +791,17 @@ def builtinTheories : List (String × Name × Tamalean.Spec.Theory) :=
    ("multiset", ``Tamalean.Spec.Theories.Multiset.theory, Tamalean.Spec.Theories.Multiset.theory),
    ("diffie-hellman-additive", ``Tamalean.Spec.Theories.DHModule.theory,
       Tamalean.Spec.Theories.DHModule.theory)]
+
+/-- Whether the base theory is one the model supplies (`with_theories`): no builtin's name. -/
+def suppliedTheory? (theory : Option String) : Bool :=
+  match theory with
+  | some t => !builtinTheories.any (·.1 == t)
+  | none => false
+
+/-- Whether the base theory has none of the builtins' own criteria packages: the module
+(`diffie-hellman-additive`), and a theory the model supplies. -/
+def withoutPackage (theory : Option String) : Bool :=
+  theory == some "diffie-hellman-additive" || suppliedTheory? theory
 
 /-- **An equational builtin's notation**: its name in `builtins:`, its operators: each one's syntax
 node, the symbol it writes and its text, and the symbols written with their operator only (Tamarin
@@ -1363,20 +1365,15 @@ is over the normalizer's rewrite theory `rtheory`, whose list is the base theory
 the model's destructor equations, then its ground ones; given the kind check `model_wellKinded`,
 a normalizer for that list is one for the model's (`SplitAttacker.isNormalizingFor_equations`),
 whatever the order the model lists its equations in, once the base theory's equations prove what
-the model's base theory `base`'s prove: `SplitAttacker.equationalEq_baseEquations_of_impl` for a
-builtin and `NormalizedEquationalTheory.equationalEq_builtin_equations` for a theory the model
-supplies, both by its engine implementation (`TheoryImpl`); without a base theory both lists are
-empty.  The statements read the model's only. -/
-def emitModelTheory (carrier : String) (theory : Option String) (base : Option String) :
+the model's base theory `base`'s prove: `NormalizedEquationalTheory.equationalEq_builtin_equations`,
+by its engine implementation (`TheoryImpl`); without a base theory both lists are empty.  The
+statements read the model's only. -/
+def emitModelTheory (carrier : String) (base : Option String) :
     CommandElabM Unit := do
-  let baseMem := match theory, base with
-    | some t, some c =>
-        if t == suppliedTheory then
-          s!"images_interpretation ▸ \
-            {suppliedClass}.equationalEq_builtin_equations (T := {c}) {modelInterp} rfl"
-        else s!"fun _gen.s _gen.t => images_interpretation ▸ (Tamalean.Metatheory.SplitAttacker.\
-          equationalEq_baseEquations_of_impl (T := {c}) {modelInterp} rfl _gen.s _gen.t).symm"
-    | _, _ => "fun _ _ => .rfl"
+  let baseMem := match base with
+    | some c => s!"images_interpretation ▸ \
+        {theoryClass}.equationalEq_builtin_equations (T := {c}) {modelInterp} rfl"
+    | none => "fun _ _ => .rfl"
   emitCmd ("instance : Tamalean.Engine.ModuloTheory registry :=\n" ++
     s!"  inferInstanceAs (Tamalean.Engine.ModuloTheory ({splitRegistry}))")
   emitCmd s!"instance : Tamalean.Engine.RegistryCarrier registry :=\n  ⟨{carrier}⟩"
@@ -1390,30 +1387,23 @@ def emitModelTheory (carrier : String) (theory : Option String) (base : Option S
   -- the checks read the registry as it is defined
   discard <| tryEmitCmd "kernel_registry registry"
 
-/-- Each builtin's base **rewrite theory** and its `Composable` proof — what a model's own
-`equations:` are layered on top of by `RTheory.withDestructors`: xor's and multiset's are their
-tables' (Diffie–Hellman's has its table's laws, run by the engine's own normalizing constructor);
-the module's and a supplied theory's are their table's, through `suppliedClass` (`classTheory`).
-Without an equational theory it is the empty AC theory (`RTheory.ofAC`), whose normalizer is
-definitionally the AC normalizer (`GTheory.ofRTheory_ofAC_normTerm`). -/
-def builtinRTheory : Option String → String × String
-  | some "diffie-hellman" =>
-      ("Tamalean.Metatheory.Theories.DHGroup.rtheory theorySymbols",
-       "Tamalean.Metatheory.Theories.DHGroup.rtheory_composable theorySymbols")
-  | some "xor" =>
-      -- `_root_`: a model block whose namespace shadows `Tamalean.Metatheory.Theories.Xor` (a workaround
-      -- once needed when this name was emitted without its two explicit arguments) must not
-      -- capture it.
-      ("_root_.Tamalean.Metatheory.Theories.Xor.rtheory Fun.xor Fun.zero",
-       "_root_.Tamalean.Metatheory.Theories.Xor.rtheory_composable _ _")
-  | some "multiset" =>
-      ("Tamalean.Metatheory.Theories.Multiset.rtheory Fun.mun",
-       "Tamalean.Metatheory.Theories.Multiset.rtheory_composable _")
-  | some b =>
-      if classTheory (some b) then
-        (s!"{suppliedClass}.rtheory theorySymbols", s!"{suppliedClass}.composable theorySymbols")
-      else ("RTheory.ofAC (AC.ACSpec.empty _)", "AC.ofAC_composable _")
-  | none => ("RTheory.ofAC (AC.ACSpec.empty _)", "AC.ofAC_composable _")
+/-- The base theory's **rewrite theory** and its `Composable` proof, what a model's own
+`equations:` are layered on by `RTheory.withDestructors`: a base theory's, builtin or supplied,
+through its `theoryClass` instance at `theorySymbols`; without one, the empty AC theory
+(`RTheory.ofAC`), whose normalizer is definitionally the AC normalizer
+(`GTheory.ofRTheory_ofAC_normTerm`). -/
+def baseRTheory (theory : Option String) : String × String :=
+  if theory.isSome then
+    (s!"{theoryClass}.rtheory theorySymbols", s!"{theoryClass}.composable theorySymbols")
+  else ("RTheory.ofAC (AC.ACSpec.empty _)", "AC.ofAC_composable _")
+
+/-- The base theory's rewrite theory and its layer-atom law (`LayerAtomsClosed`), as
+`baseRTheory` names it: the class's, or the empty AC theory's (`AC.ofAC_layerAtomsClosed`). -/
+def baseLayerLaw (theory : Option String) : String × String :=
+  if theory.isSome then
+    (s!"{theoryClass}.rtheory theorySymbols", s!"{theoryClass}.layerAtomsClosed theorySymbols")
+  else ("RTheory.ofAC (AC.ACSpec.empty _)",
+    "Tamalean.Metatheory.AC.ofAC_layerAtomsClosed (AC.ACSpec.empty _)")
 
 /-- The proof that a registry's normalizer brings no argument-wise head to the root
 (`GTheory.KeepsArgwiseRoots`), for its carrier over the rewrite theory `rtheory`: by structure
@@ -1423,17 +1413,6 @@ rejects for Diffie-Hellman and xor. -/
 def rootsProof (theory : Option String) (rtheory : String) : String :=
   if theory.isNone then "Tamalean.Engine.GTheory.keepsArgwiseRoots_of_constructorStructural _ rfl"
   else s!"Tamalean.Engine.RTheory.keepsArgwiseRoots {rtheory} (by decide +kernel)"
-
-/-- The theory whose constructions can cancel to a pair, for normal construction: the rewrite
-theory of the builtin and its layer-atom law, for `diffie-hellman` and `xor`. -/
-def normalTheory : Option String → Option (String × String)
-  | some "diffie-hellman" =>
-      some ("Tamalean.Metatheory.Theories.DHGroup.rtheory theorySymbols",
-        "Tamalean.Metatheory.Theories.DHGroup.rtheory_layerAtomsClosed theorySymbols")
-  | some "xor" =>
-      some ("_root_.Tamalean.Metatheory.Theories.Xor.rtheory (TSig := protocolSig.toGTermSignature) Fun.xor Fun.zero",
-        "_root_.Tamalean.Metatheory.Theories.Xor.rtheory_layerAtomsClosed (Sig := protocolSig) Fun.xor Fun.zero")
-  | _ => none
 
 /-- The rules of the model's layer of equations: its destructor equations (`destructors`), and with
 `ground` its ground equations too (`equationRules`). -/
@@ -1458,7 +1437,10 @@ ground equations, whose carrier is the layer of all its equations (`equationRule
 rule's head is not argument-wise (`RTheory.withDestructors_offLayerRoots`). -/
 def normalProofs (theory : Option String) (ground : Bool := false) :
     Option (String × String × String) :=
-  (normalTheory theory).map fun (base, law) => normalProofsOf base law ground
+  if theory == some "diffie-hellman" || theory == some "xor" then
+    let (base, law) := baseLayerLaw theory
+    some (normalProofsOf base law ground)
+  else none
 
 /-- What the criterion of union elements is built from, for a model over `multiset`: its union
 symbol, and the proof that it is a union of the registry's carrier (`GTheory.UnionCarrier`),
@@ -1842,8 +1824,8 @@ def noCriteriaWhy (registry : String) (theory : Option String) : Option String :
       lemmas, and `certify_all_traces` proves them over every trace, with the sources of the \
       exposure analysis.  Its carrier has no tables of variants at the module's symbols: the \
       search splits no equation at them, and compares normal forms once both sides are closed."
-  else if theory == some suppliedTheory then
-    some s!"tamarin_theory: `{registry}` is over a theory the model supplies (`with_theories`), \
+  else if suppliedTheory? theory then
+    some s!"tamarin_theory: `{registry}` is over `{theory.getD ""}`, a theory the model supplies, \
       for which no redundancy criteria are proved: it is declared without criteria, so `certify` \
       refuses its all-traces lemmas, and `certify_all_traces` proves them over every trace, with \
       the sources of the exposure analysis."
@@ -1927,7 +1909,7 @@ where the theory has no instance or a declaration fails, with nothing declared; 
 a theory of several has entries that are no primitives of it, with an info that says why. -/
 def emitTheoryParts (registry : String) (ground : Bool) : CommandElabM (Option Bool) := do
   let ps := "Tamalean.Metatheory.Theories.SymbolNormalizer"
-  let table := s!"({suppliedClass}.table theorySymbols)"
+  let table := s!"({theoryClass}.table theorySymbols)"
   unless ← tryEmitCmd s!"example := {tablePartsClass}.at theorySymbols" do
     return none
   let entries ← try liftTermElabM do Term.withoutErrToSorry do evalStrings (← elabGenerated
@@ -1961,19 +1943,19 @@ def emitTheoryParts (registry : String) (ground : Bool) : CommandElabM (Option B
   let parts := (if nonCancelling.isEmpty then [] else [(nonCancelling, PartKind.nonCancelling)]) ++
     others ++ (if exempt.isEmpty then [] else [(exempt, PartKind.exempt)])
   let layer := layerRules ground
-  let carrier := s!"({suppliedClass}.tableCarrier theorySymbols {layer} _)"
+  let carrier := s!"({theoryClass}.tableCarrier theorySymbols {layer} _)"
   let T := s!"{registry}Table"
   let heads := s!"[{registry}PairingHead]"
   let split := s!"⟨_, _, _, {registry}_split⟩"
   -- with ground equations, a ground rule's head is not argument-wise
   let roots := if ground then
-      s!"(Tamalean.Engine.RTheory.withDestructors_offLayerRoots ({suppliedClass}.rtheory \
+      s!"(Tamalean.Engine.RTheory.withDestructors_offLayerRoots ({theoryClass}.rtheory \
         theorySymbols) equationRules _ _ _ (by decide +kernel))"
     else "(Tamalean.Engine.GTheory.offLayerRoots_of_argwise _ _ (by decide +kernel))"
   let commName := s!"{registry}Commutative"
   let mut cmds : Array String := #[
     s!"abbrev {T} : Tamalean.Engine.SymbolNormalizer protocolSig.toGTermSignature :=\n" ++
-      s!"  {suppliedClass}.table theorySymbols",
+      s!"  {theoryClass}.table theorySymbols",
     pairingHeadCmd registry,
     s!"theorem {commName} : Tamalean.Metatheory.CommutativeDeconstruction.Requirements \
       {registry} :=\n  ⟨by decide +kernel⟩"]
@@ -1981,7 +1963,7 @@ def emitTheoryParts (registry : String) (ground : Bool) : CommandElabM (Option B
   for (names, kind) in parts do
     let sel := s!"{registry}Part{k}"
     let part := s!"({ps}.layer ({ps}.restrict {T} {sel}))"
-    let law := if whole then s!"{suppliedClass}.tableLayer theorySymbols {layer} _"
+    let law := if whole then s!"{theoryClass}.tableLayer theorySymbols {layer} _"
       else s!"{carrier}.partLayer {sel} (by decide +kernel)"
     let slice := match kind with
       | .nonCancelling =>
@@ -1991,14 +1973,14 @@ def emitTheoryParts (registry : String) (ground : Bool) : CommandElabM (Option B
           "Tamalean.Metatheory.Theories.Xor.slice " ++
             "(Tamalean.Metatheory.Theories.Xor.PatternLocal.ofCheck\n" ++
             s!"    (registry := {registry}) (inJ := {ps}.layer {T})\n" ++
-            s!"    ({suppliedClass}.cancelCarrier theorySymbols {layer} _ \
+            s!"    ({theoryClass}.cancelCarrier theorySymbols {layer} _ \
               (op := Fun.{ctorId op}) (u := Fun.{ctorId u}) (by decide +kernel))\n" ++
             s!"    (by decide +kernel) {split} (by decide) (by decide) {roots}\n" ++
             s!"    (by decide +kernel) (by decide +kernel)) {heads}"
       | .group op i u =>
           "Tamalean.Metatheory.Theories.Group.slice " ++
             s!"(Tamalean.Metatheory.Theories.Group.Local.ofCheck (registry := {registry})\n" ++
-            s!"    ({suppliedClass}.groupCarrier theorySymbols {layer} _ \
+            s!"    ({theoryClass}.groupCarrier theorySymbols {layer} _ \
               (op := Fun.{ctorId op}) (i := Fun.{ctorId i}) (u := Fun.{ctorId u}) \
               (by decide +kernel))\n" ++
             s!"    (by decide +kernel) {split} (by decide) (by decide) (by decide)) {heads}"
@@ -2052,7 +2034,7 @@ def emitTheoryParts (registry : String) (ground : Bool) : CommandElabM (Option B
         s!"{name}.deductionEvidence_sound {registry}Facts {merges}"
     else #[
       s!"theorem {laws} : ({registry}).theory.ConstructionLaws :=\n" ++
-      s!"  {suppliedClass}.constructionLaws theorySymbols {layer} _ \
+      s!"  {theoryClass}.constructionLaws theorySymbols {layer} _ \
         (by decide +kernel)\n" ++
       "    (by decide +kernel) (by decide)"] ++
       instances s!"{name}.criteria {args}" s!"{name}.evidence {args} {merges}"
@@ -2076,7 +2058,7 @@ an info): `emitRedundancyCriteria`'s result, `false` for a model without criteri
 theory it supplies gets them from its table's theories' slices (`emitTheoryParts`). -/
 def emitCriteriaOrWhy (registry : String) (theory : Option String)
     (emit : CommandElabM Bool) (ground : Bool := false) : CommandElabM Bool := do
-  if theory == some suppliedTheory then
+  if suppliedTheory? theory then
     if let some ok ← emitTheoryParts registry ground then return ok
   if let some why := noCriteriaWhy registry theory then
     logInfo m!"{why}"
@@ -2321,20 +2303,19 @@ def emitNormalDeduction (registry : String) (theory : Option String) (ground : B
         elimination does not cover: {quoted readers}"
     else "normal deduction's requirements, which the frontend could not prove"
 
-/-- **The theory's facts for the leaf tactics** (`Leaf.LeafTheory`), for a model over a builtin
+/-- **The theory's facts for the leaf tactics** (`Leaf.LeafTheory`), for a model over a theory
 with a lemma set for Lean's context, so a leaf in Lean's context gets the theory's lemmas:
 
 * `diffie-hellman`: the carrier is a carrier of the DH group (`DHGroup.DHCarrier`), since its
   rewrite theory is over the DH group (`DHGroup.OverDH`, through the layer of the model's
   equations, with `ground` its ground ones among them); `DHGroup.leafTheory`;
-* `multiset`: the carrier has the union (`Multiset.MsetCarrier`), since the union is a union of
-  its rewrite theory (`RTheory.UnionAt`, through the same layer); `Multiset.leafTheory`;
 * `xor`: the carrier has xor (`Xor.XorCarrier`), through the same layer
   (`Xor.xorCarrier_withDestructors`); `Xor.leafTheory`;
-* a theory the model supplies, with a union (`NormalizedEquationalTheory.leafUnion?`): as
-  `multiset`, at it.
+* a theory whose table has a union (`NormalizedEquationalTheory.leafUnion?`), `multiset` among
+  them: the carrier has the union (`Multiset.MsetCarrier`), since it is a union of the rewrite
+  theory (`RTheory.UnionAt`, through the same layer); `Multiset.leafTheory`.
 
-Other builtins have none yet. -/
+Other theories have none. -/
 def emitLeafTheory (theory : Option String) (registry : String) (ground : Bool := false) :
     CommandElabM Unit := do
   match theory with
@@ -2344,23 +2325,16 @@ def emitLeafTheory (theory : Option String) (registry : String) (ground : Bool :
       emitCmd (s!"instance : Tamalean.Metatheory.Refutation.Leaf.LeafTheory {registry} :=\n" ++
         s!"  Tamalean.Metatheory.Theories.DHGroup.leafTheory {registry} Fun.exp Fun.mult Fun.inv Fun.one Fun.DH_neutral\n" ++
         s!"    (Tamalean.Metatheory.Theories.DHGroup.OverDH.dhCarrier {over})")
-  | some "multiset" =>
-      let unionAt := s!"(Tamalean.Engine.RTheory.withDestructors_unionAt _ {layerRules ground} _ _ \
-        (Tamalean.Metatheory.Theories.Multiset.unionAt _))"
-      emitCmd (s!"instance : Tamalean.Metatheory.Refutation.Leaf.LeafTheory {registry} :=\n" ++
-        s!"  Tamalean.Metatheory.Theories.Multiset.leafTheory {registry} Fun.mun\n" ++
-        s!"    (Tamalean.Metatheory.Theories.Multiset.msetCarrier {unionAt})")
   | some "xor" =>
       emitCmd (s!"instance : Tamalean.Metatheory.Refutation.Leaf.LeafTheory {registry} :=\n" ++
         s!"  Tamalean.Metatheory.Theories.Xor.leafTheory {registry} Fun.xor Fun.zero\n" ++
         s!"    (Tamalean.Metatheory.Theories.Xor.xorCarrier_withDestructors _ _ {layerRules ground} _ _)")
-  | some t =>
-      unless t == suppliedTheory do return
+  | some _ =>
       let some u := (← liftTermElabM do evalStrings (← elabGenerated
-          s!"(({suppliedClass}.leafUnion? theorySymbols).map protocolSig.funName).toList"))[0]?
+          s!"(({theoryClass}.leafUnion? theorySymbols).map protocolSig.funName).toList"))[0]?
         | return
       let unionAt := s!"(Tamalean.Engine.RTheory.withDestructors_unionAt _ {layerRules ground} _ _ \
-        ({suppliedClass}.leafUnion_unionAt theorySymbols Fun.{ctorId u} rfl))"
+        ({theoryClass}.leafUnion_unionAt theorySymbols Fun.{ctorId u} rfl))"
       emitCmd (s!"instance : Tamalean.Metatheory.Refutation.Leaf.LeafTheory {registry} :=\n" ++
         s!"  Tamalean.Metatheory.Theories.Multiset.leafTheory {registry} Fun.{ctorId u}\n" ++
         s!"    (Tamalean.Metatheory.Theories.Multiset.msetCarrier {unionAt})")
@@ -2407,7 +2381,7 @@ rewrite theory of `theory` with the layer of equations `layer`:
 Each is emitted where it elaborates; a model whose proof fails does not get the theorem. -/
 def emitCarrierLaws (registry : String) (theory : Option String) (layer : String) :
     CommandElabM Unit := do
-  let (base, _) := builtinRTheory theory
+  let (base, _) := baseRTheory theory
   let base := s!"({base} : RTheory protocolSig.toGTermSignature)"
   let baseTables := match theory with
     | some "diffie-hellman" => "Tamalean.Metatheory.Theories.DHGroup.rtheory_variants_soundModulo theorySymbols"
@@ -2499,7 +2473,7 @@ builtin's own: free constructors keep every application (`GroundHeads.of_addGrou
 heads of the base), the Diffie–Hellman group's is `DHGroup.rtheory_noHeavier`; xor and multiset
 union have none proved yet, and their models do not get the theorem. -/
 def emitGroundHeads (theory : Option String) : CommandElabM Unit := do
-  let (base, _) := builtinRTheory theory
+  let (base, _) := baseRTheory theory
   let base := s!"({base} : RTheory protocolSig.toGTermSignature)"
   let stmt (heads : String) := s!"set_option Elab.async false in
 " ++
@@ -2521,7 +2495,7 @@ def emitGroundHeads (theory : Option String) : CommandElabM Unit := do
 " ++
         "    _ _ _ (Tamalean.Metatheory.Theories.DHGroup.rtheory_noHeavier theorySymbols) (by decide +kernel)
 " ++
-        "    (by decide +kernel) (fun _ h => by simp [h]) (by decide +kernel)")
+        "    (by decide +kernel) (fun _ h => Bool.not_eq_eq_eq_not.mpr h) (by decide +kernel)")
   | _ => pure ()
 
 /-- **The model's source tables, as its graph sources**: under the model's redundancy criteria and
@@ -2754,23 +2728,6 @@ def emitExposureTable (registry analysis : String) (call : Option String := none
     return none
   return some table
 
-/-- **The theory a model's source of fresh names over every trace rests on**, with its layer-atom
-law (`LayerAtomsClosed`), the one law of the carrier the source's certificate reads
-(`Exposure.graphSource_extendsOn_theoryNorm`): Diffie–Hellman's and xor's (`normalTheory`), the
-module's and a supplied theory's (`NormalizedEquationalTheory.layerAtomsClosed`), and the empty
-theory of a model without an equational builtin (`AC.ofAC_layerAtomsClosed`), each as
-`builtinRTheory` writes it.  A model over
-`multiset` gets the analysis with its union instead (`exposureProofs`). -/
-def exposureTheory : Option String → Option (String × String)
-  | none => some ("RTheory.ofAC (AC.ACSpec.empty _)",
-      "Tamalean.Metatheory.AC.ofAC_layerAtomsClosed (AC.ACSpec.empty _)")
-  | some "multiset" => none
-  | theory =>
-      if classTheory theory then
-        some (s!"{suppliedClass}.rtheory theorySymbols",
-          s!"{suppliedClass}.layerAtomsClosed theorySymbols")
-      else normalTheory theory
-
 /-- What the exposure analysis of a model over an equational builtin with a union is built from:
 the builtin's rewrite theory, whose symbols' positions the open table opens, and, given the proof
 that the union symbol is a union of the registry's carrier (`unionProofs`), the proofs of the
@@ -2782,7 +2739,7 @@ def exposureProofs (theory : Option String) (layer : String) :
     Option (String × String × (String → String)) :=
   match theory with
   | some "multiset" =>
-      some ("Tamalean.Metatheory.Theories.Multiset.rtheory Fun.mun",
+      some (s!"{theoryClass}.rtheory theorySymbols",
         s!"Tamalean.Metatheory.Theories.Multiset.exposureLaw_withDestructors (Sig := protocolSig) Fun.mun\n    \
           {layer} _ _",
         fun carrier =>
@@ -2872,7 +2829,7 @@ def emitExposureSources (registry unions : String)
     s!"exact {graph}_extendsOn hv hn⟩")
 
 /-- **The sources of fresh names and of protocol symbols over every trace, for a model over a
-theory with a layer-atom law** (`exposureTheory`: Diffie–Hellman, xor, or no equational builtin):
+theory with a layer-atom law** (`baseLayerLaw`: every base theory but multiset union, or none):
 the exposure analysis as graph sources, which say through which outputs a value can reach the
 attacker.  Its open table is `theoryOpen` of the theory `base` and the model's layer of equations
 `layer` (`<registry>_exposureOpen`), the heads it reads as argument-wise are `groundArgwise`'s
@@ -3028,17 +2985,16 @@ def destructorLawProofs (theory : Option String) (ground : Bool) (registry : Str
   | some "multiset", true =>
       roots "destructorNormal_addGround_theory" "noCancel_addGround_theory"
         s!"{groundArgs}\n    {opacityProof}\n    (Tamalean.Metatheory.Theories.SymbolNormalizer.unionAt_of_acOnly _ (by decide))"
-  | some "xor", ground => swapAt "_root_.Tamalean.Metatheory.Theories.Xor.rtheory_composable _ _" ground
-  | some "diffie-hellman", ground =>
-      swapAt "_root_.Tamalean.Metatheory.Theories.DHGroup.rtheory_composable _" ground
+  | some "xor", ground | some "diffie-hellman", ground =>
+      swapAt s!"{theoryClass}.composable theorySymbols" ground
   | some other, ground =>
-      if classTheory (some other) then
+      if withoutPackage (some other) then
         cancel (if ground then
-            s!"{suppliedClass}.destructorNormal_addGround theorySymbols destructors groundRules \
+            s!"{theoryClass}.destructorNormal_addGround theorySymbols destructors groundRules \
               _ _ _\n    {opacityProof} (by decide) (by decide)"
           else s!"Tamalean.Engine.GTheory.destructorNormal_of_swapAtEach \
-            ({suppliedClass}.rtheory theorySymbols) destructors _ _\n    {opacityProof} \
-            (by decide) ({suppliedClass}.swapAtEach theorySymbols)")
+            ({theoryClass}.rtheory theorySymbols) destructors _ _\n    {opacityProof} \
+            (by decide) ({theoryClass}.swapAtEach theorySymbols)")
       else .error s!"the swap of stuck terms has no law for the equational builtin `{other}`"
 
 /-- **The requirements of the swap of stuck terms** (`DestructorConstructions.Requirements`), the
@@ -3058,10 +3014,10 @@ def emitDestructorConstructions (registry : String) (theory : Option String) (gr
     | return (match destructorLawProofs theory ground registry with
         | .error why => some why
         | .ok _ => some "no proofs")
-  let cancels := theory == some "xor" || theory == some "diffie-hellman" || classTheory theory
+  let cancels := theory == some "xor" || theory == some "diffie-hellman" || withoutPackage theory
   let evidence := s!"{registry}NormalConstruction"
   if cancels && !(← getEnv).contains ((← getCurrNamespace) ++ evidence.toName) then
-    let what := if theory == some suppliedTheory then "a theory it supplies"
+    let what := if suppliedTheory? theory then s!"the theory `{theory.getD ""}`"
       else s!"the equational builtin `{theory.getD ""}`"
     return some s!"the model has {what}, whose \
       constructions cancel, and the frontend has no normal-construction evidence for it \
@@ -3117,10 +3073,10 @@ evidence comes with them; the origin of the attacker's knowledge reads it, so it
 on its own, from the module's layer-atom law (`emitNormalConstruction`, `normalProofsOf`). -/
 def emitTextbook (registry : String) (theory : Option String) (ground : Bool) :
     CommandElabM Unit := do
-  if classTheory theory then
-    if let some (base, law) := exposureTheory theory then
-      unless (← getEnv).contains ((← getCurrNamespace) ++ s!"{registry}NormalConstruction".toName) do
-        discard <| emitNormalConstruction registry (normalProofsOf base law ground)
+  if withoutPackage theory then
+    let (base, law) := baseLayerLaw theory
+    unless (← getEnv).contains ((← getCurrNamespace) ++ s!"{registry}NormalConstruction".toName) do
+      discard <| emitNormalConstruction registry (normalProofsOf base law ground)
   if let some why ← emitDestructorConstructions registry theory ground then
     noTextbook registry s!"the bridge's swap of stuck terms has no requirements: {why}"
     return
@@ -3267,14 +3223,14 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
     "  rhs_ground := by decide\n" ++
     "  heads_nodup := by decide\n" ++
     "  args_freshFree := by decide")
-  let (base, composable) := builtinRTheory tables.theory
+  let (base, composable) := baseRTheory tables.theory
   emitCmd ("abbrev equationRules : DestructorRules protocolSig.toGTermSignature :=\n" ++
     "  destructors.addGround groundRules (by decide)")
   emitCmd ("def rtheory : RTheory protocolSig.toGTermSignature :=\n" ++
     s!"  RTheory.withDestructors ({base}) equationRules ({composable}) \
       ⟨by decide, by decide, by decide⟩")
   emitCmd s!"abbrev registry : GRuleRegistry protocolSig := {splitRegistry}"
-  emitModelTheory "GTheory.ofRTheory rtheory" tables.theory tables.baseConst
+  emitModelTheory "GTheory.ofRTheory rtheory" tables.baseConst
   let thys := theorySymbolsName tables
   -- the facts about the registry's rules, proved once from its shape
   emitRegistryFacts "registry" ruleNames thys
@@ -3298,9 +3254,12 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
   -- law, and over multiset union, the exposure analysis with its union; each over the layer of all
   -- the model's equations.
   let deduction := (normalProofs tables.theory).isSome
-  let exposure ← match exposureTheory tables.theory with
-    | some (base, law) => emitTheoryExposureSource "registry" base law (layerRules true)
-    | none => pure []
+  -- the theory the source of fresh names rests on, with its layer-atom law
+  -- (`Exposure.graphSource_extendsOn_theoryNorm`); multiset union's analysis is the one with its
+  -- union (`exposureProofs`)
+  let exposure ← if tables.theory == some "multiset" then pure [] else
+    let (base, law) := baseLayerLaw tables.theory
+    emitTheoryExposureSource "registry" base law (layerRules true)
   emitSourceTables "registry" (underCriteria := criteria) (deduction := deduction)
     (exposure := exposure)
   if let (some proofs, some (head, carrier)) :=
@@ -3352,12 +3311,12 @@ def readSupplied (T : Syntax) : CommandElabM (Name × TheoryInfo × Option Name)
     (`Tamalean/Engine/Theory/Builtins.lean`)"
   let found ← liftTermElabM do
     try
-      discard <| Term.withoutErrToSorry <| elabGenerated s!"(inferInstance : {suppliedClass} {S})"
+      discard <| Term.withoutErrToSorry <| elabGenerated s!"(inferInstance : {theoryClass} {S})"
       return true
     catch _ => return false
   unless found do
     throwErrorAt T "tamarin_theory: `{n}` has no normalizer: declare an instance of \
-      `{suppliedClass} {S}`"
+      `{theoryClass} {S}`"
   return (n, info, some S)
 
 /-- Emit `theorySymbols`: the base theory `c`'s symbols as its engine implementation takes them
@@ -3423,7 +3382,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
     addTheory "pairing" pairingTheory.1 (.ofLines (theorySummary pairingTheory.2)) .missing ""
     for T in theories, (c, info, S?) in supplied do
       if (← get).theoryList.contains c.toString then continue
-      addTheory s!"the theory the model supplies, `{c}`" c info T suppliedTheory S?
+      addTheory s!"the theory the model supplies, `{c}`" c info T c.toString S?
     for it in items do
       if it.getKind == ``itemBuiltin then
         for b in it[2].getSepArgs do
@@ -3565,7 +3524,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
     emitGroundModel tables groundDefs ruleNames restricted
     emitCmd s!"end {nm}"
     return tables
-  let (base, composable) := builtinRTheory tables.theory
+  let (base, composable) := baseRTheory tables.theory
   emitCmd ("def rtheory : RTheory protocolSig.toGTermSignature :=\n" ++
     s!"  RTheory.withDestructors ({base}) destructors ({composable}) \
       ⟨by decide, by decide, by decide⟩")
@@ -3582,7 +3541,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
   -- `ModuloTheory.Holds registry.textbook φ`, whose instance is this one's (the textbook registry
   -- has the registry's equations), so without it there is no statement.
   -- Beside them, the normalizer the prover uses, and the proof that it decides the equations.
-  emitModelTheory carrier tables.theory tables.baseConst
+  emitModelTheory carrier tables.baseConst
   -- The facts about its rules that the proofs read, proved once from its shape.
   emitRegistryFacts "registry" ruleNames (theorySymbolsName tables)
   -- The theory's facts for the leaf tactics.
@@ -3598,9 +3557,12 @@ def elabTheory (nm : Name) (items : Array Syntax)
   -- ends the chains; over every trace, the exposure analysis's after them, over a theory with a
   -- layer-atom law (Diffie–Hellman, xor, none); the exposure analysis's with its union, for a model
   -- over multiset union.
-  let exposure ← match exposureTheory tables.theory with
-    | some (base, law) => emitTheoryExposureSource "registry" base law (layerRules false)
-    | none => pure []
+  -- the theory the source of fresh names rests on, with its layer-atom law
+  -- (`Exposure.graphSource_extendsOn_theoryNorm`); multiset union's analysis is the one with its
+  -- union (`exposureProofs`)
+  let exposure ← if tables.theory == some "multiset" then pure [] else
+    let (base, law) := baseLayerLaw tables.theory
+    emitTheoryExposureSource "registry" base law (layerRules false)
   emitSourceTables "registry" (underCriteria := criteria)
     (deduction := (normalProofs tables.theory).isSome) (exposure := exposure)
   if let (some proofs, some (head, carrier)) :=

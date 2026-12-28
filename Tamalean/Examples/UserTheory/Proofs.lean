@@ -10,7 +10,7 @@ The model has no redundancy criteria (none of the built-in ones covers a commuta
 `same_key` is proved by a trace, and `key_secret_A` and `key_secret_B` over every trace.
 
 `key_secret_A` and `key_secret_B` are proved by the search alone.  The carrier records `comb` as a
-union (`GTheory.unions`, from the theory's `leafUnion?`), so the search matches the equation
+union (`GTheory.unions`, from its table's unions), so the search matches the equation
 `comb(x, y) = comb(~na, ~nb)` of the construction from `KU(x)` and `KU(y)`: two cases, one per way
 to distribute `~na` and `~nb` over `x` and `y`; and the sort closers refute a `comb(…)` sorted as a
 name.

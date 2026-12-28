@@ -31,14 +31,14 @@ open Tamalean.Metatheory Tamalean.Engine Tamalean.Metatheory.Normalization
 variable {TSig : GTermSignature} [Destructors TSig] (S : Symbols TSig)
 
 /-- **`top` never invents a fresh atom as a subterm.** -/
-theorem top_normFreshSubterm : NormFreshSubterm (norm (top S)) :=
-  (rtheory_composable S).normFreshSubterm
+theorem top_normFreshSubterm : NormFreshSubterm (norm (top S)) := by
+  rw [← rtheory_top]; exact (rtheory_composable S).normFreshSubterm
 
 theorem dhgNorm_normFreshSubterm : NormFreshSubterm (dhgNorm S) :=
   top_normFreshSubterm S
 
 theorem rtheory_normFreshSubterm : NormFreshSubterm (rtheory S).rNorm :=
-  top_normFreshSubterm S
+  (rtheory_composable S).normFreshSubterm
 
 /-- A fresh atom in a DH normal form was in the term: the closed form. -/
 theorem fresh_subterm_of_dhgNorm {n : Nat} (t : GTerm TSig)
@@ -57,6 +57,6 @@ variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
 theorem theory_normFreshSubterm (syms : Symbols Sig.toGTermSignature) :
     NormFreshSubterm (theory Sig syms).normTerm :=
-  top_normFreshSubterm syms
+  rtheory_normFreshSubterm syms
 
 end Tamalean.Metatheory.Theories.DHGroup

@@ -65,17 +65,13 @@ theorem laws {TSig : GTermSignature} (S : Symbols TSig) :
     LawfulSymbolNormalizer (perSymbol S) (equationalTheory.equations S) := by
   symbol_normalizer_laws [perSymbol, equationalTheory]
 
-open Tamalean.Metatheory Tamalean.Metatheory.Theories.SymbolNormalizer in
+open Tamalean.Metatheory in
 /-- The theory with its table's normalizer and the laws the frontend reads, from the table's
-(`NormalizedEquationalTheory.ofSymbolNormalizer`).  `comb` is a union, so the leaf tactics read
-multiset union's facts at it. -/
+(`NormalizedEquationalTheory.ofSymbolNormalizer`).  `comb` is the table's union, so the leaf
+tactics read multiset union's facts at it. -/
 instance normalized : Theories.NormalizedEquationalTheory Symbols :=
   { Theories.NormalizedEquationalTheory.ofSymbolNormalizer laws with
-    toEquationalTheory := equationalTheory
-    leafUnion? S := some S.comb
-    leafUnion_unionAt S _ h := by
-      cases h
-      exact unionAt_acOnly _ (lookup_of_mem (P := perSymbol S) (by simp [perSymbol])) }
+    toEquationalTheory := equationalTheory }
 
 /-- **The theory's table**: its one entry is AC without a unit, which the kernel's check finds to
 cancel at most to an argument, so a model over it gets the built-in criteria. -/

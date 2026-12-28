@@ -381,10 +381,10 @@ theorem destrTop_of_constructor (D : DestructorRules Sig.toGTermSignature) (f : 
     destrTop (rtheory S) D f args = top S f args ∨
       ∃ r ∈ D.rules, r.head = f ∧ ∃ τ, destrTop (rtheory S) D f args = r.rhs.eval τ := by
   cases hr : D.ruleFor f with
-  | none => exact .inl (destrTop_of_none (rtheory S) D hr args)
+  | none => exact .inl ((destrTop_of_none (rtheory S) D hr args).trans (by rw [rtheory_top]))
   | some r =>
       cases hm : dmatchList r.args args [] with
-      | none => exact .inl (destrTop_of_nomatch (rtheory S) D hr hm)
+      | none => exact .inl ((destrTop_of_nomatch (rtheory S) D hr hm).trans (by rw [rtheory_top]))
       | some σ =>
           obtain ⟨hrm, hh⟩ := D.ruleFor_some hr
           exact .inr ⟨r, hrm, hh, _, destrTop_of_match (rtheory S) D hr hm⟩

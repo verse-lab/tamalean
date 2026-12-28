@@ -1065,8 +1065,7 @@ theorem composable : (rtheory P E rules h).Composable where
   alien_subterm := alien_subterm h
   equations_inTheory e he := h.inTheory e ((rtheory_equations h e).mp he)
 
-/-- **An AC-only symbol is a union** of the theory, which the leaf tactics read
-(`NormalizedEquationalTheory.leafUnion?`). -/
+/-- **An AC-only symbol is a union** of the theory. -/
 theorem unionAt_acOnly [Destructors TSig] {f : TSig.FunSym} (hf : P.lookup f = some .acOnly) :
     (rtheory P E rules h).UnionAt f where
   decl := ⟨⟨f⟩, AC.declFor_of_mem P.acSpec
@@ -1079,6 +1078,14 @@ theorem unionAt_acOnly [Destructors TSig] {f : TSig.FunSym} (hf : P.lookup f = s
     rw [top_acOnly hf]
     exact Join.acTop_congr (by simp [AC.declFor_acSpec₁, hd]) args
   topCanon := topCanon h
+
+/-- **Each of the table's unions is a union** of its rewrite theory. -/
+theorem unionAt_of_mem_unions [Destructors TSig] {f : TSig.FunSym} (hf : f ∈ P.unions) :
+    (rtheory P E rules h).UnionAt f := by
+  obtain ⟨⟨g, k⟩, hm, he⟩ := List.mem_filterMap.mp hf
+  cases k <;> simp at he
+  subst he
+  exact unionAt_acOnly h (lookup_of_mem hm)
 
 /-- **Every symbol of a table whose entries are all AC alone is a union** of its rewrite theory. -/
 theorem unionAt_of_acOnly [Destructors TSig]
@@ -1101,71 +1108,5 @@ theorem top_not_fresh_of_acOnly (hP : (P.entries.all fun e => e.2 matches .acOnl
       cases k <;> simp at hk
       rw [top_acOnly hl]
       exact AC.acTop_not_fresh _ f args
-
-/-! ## Run by the engine's own code -/
-
-section With
-
-variable (ac : AC.ACSpec TSig) (hac : ac = P.acSpec) (top : NormConstructor TSig)
-  (htop : top = P.top) (isOpaque : TSig.FunSym → Bool) (hop : isOpaque = P.isOpaque)
-  (shapeSafe : TSig.FunSym → Bool) (hss : shapeSafe = P.shapeSafe)
-
-/-- **The theory run by the engine's own code**: the rewrite theory whose AC declarations,
-normalizing constructor and gates are `ac`, `top`, `isOpaque` and `shapeSafe`, equal to the
-table's, with the table's laws. -/
-def rtheoryWith : RTheory TSig where
-  ac := ac
-  rules := rules
-  top := top
-  cert := by subst hac htop; exact (rtheory P E rules h).cert
-  rules_freshFree := h.rules_freshFree
-  fresh_occurs := by subst htop; exact fresh_occurs h
-  acNormal := by subst hac htop; exact acNormal h
-  subtermNormal := by subst htop; exact (rtheory P E rules h).subtermNormal
-  isOpaque := isOpaque
-  shapeSafe := shapeSafe
-  gated := by subst htop hop hss; exact gatedShape
-  acInTheory := by subst hac hop; exact (rtheory P E rules h).acInTheory
-  unions := P.unions
-  unions_sound := by subst hac htop hop; exact (rtheory P E rules h).unions_sound
-  variants := P.variants ++ P.actionVariants
-  variants_sound := by subst htop hop; exact (rtheory P E rules h).variants_sound
-  groups := P.groups
-  groups_sound := by subst htop hop; exact groups_sound h
-  torsionFree := SymbolGroup.hasInverse
-  torsionFree_sound := by subst htop; exact torsionFree_sound h
-  towerHead := P.towerHead
-  towerHead_sound := by subst htop hop; exact towerHead_sound
-
-@[simp] theorem rtheoryWith_isOpaque :
-    (rtheoryWith h ac hac top htop isOpaque hop shapeSafe hss).isOpaque = isOpaque := rfl
-
-@[simp] theorem rtheoryWith_top :
-    (rtheoryWith h ac hac top htop isOpaque hop shapeSafe hss).top = top := rfl
-
-@[simp] theorem rtheoryWith_ac :
-    (rtheoryWith h ac hac top htop isOpaque hop shapeSafe hss).ac = ac := rfl
-
-@[simp] theorem rtheoryWith_shapeSafe :
-    (rtheoryWith h ac hac top htop isOpaque hop shapeSafe hss).shapeSafe = shapeSafe := rfl
-
-@[simp] theorem rtheoryWith_rules :
-    (rtheoryWith h ac hac top htop isOpaque hop shapeSafe hss).rules = rules := rfl
-
-include hac htop hop in
-theorem rtheoryWith_composable :
-    (rtheoryWith h ac hac top htop isOpaque hop shapeSafe hss).Composable := by
-  subst hac htop hop
-  exact ⟨topCanon h, alien_subterm h, (composable h).equations_inTheory⟩
-
-include htop hop in
-theorem rtheoryWith_layerAtomsClosed :
-    LayerAtomsClosed
-      (fun f => !(rtheoryWith h ac hac top htop isOpaque hop shapeSafe hss).isOpaque f)
-      (rtheoryWith h ac hac top htop isOpaque hop shapeSafe hss).top := by
-  subst htop hop
-  exact layerAtomsClosed h
-
-end With
 
 end Tamalean.Metatheory.Theories.SymbolNormalizer

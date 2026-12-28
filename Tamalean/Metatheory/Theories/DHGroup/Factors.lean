@@ -480,8 +480,8 @@ theorem top_afactorsClosed : AFactorsClosed S (top S) := by
       · exact absurd ⟨hm, by rw [hargs]; rfl⟩ hf
       · exact ⟨a, accArgs_subset ha, hu⟩
 
-theorem rtheory_afactorsClosed : AFactorsClosed S (rtheory S).top :=
-  top_afactorsClosed S
+theorem rtheory_afactorsClosed : AFactorsClosed S (rtheory S).top := by
+  rw [rtheory_top]; exact top_afactorsClosed S
 
 variable {S}
 
