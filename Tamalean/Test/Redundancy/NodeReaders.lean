@@ -132,15 +132,16 @@ example : D.patterns.map (· (.of (recvAt (mv 0) ⟨0⟩)) (recvAt (mv 0) ⟨0�
 /-! ## Soundness, through the expansion -/
 
 /-- The case of the merge is realized on every valid non-redundant trace that realizes the two
-steps (`checkReductionR_sound`, whose arm reads the expansion by `Ctx.expand_holds`). -/
+steps (`checkTree_sound` on the merge with its case left open, whose arm reads the expansion by
+`Ctx.expand_holds`). -/
 theorem merge_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) (h : CtxRealized registry dt twoRecv) :
     CtxRealized registry dt (Constraint.eqIdx ⟨0⟩ ⟨1⟩ :: twoRecv) := by
-  obtain ⟨ctx', hmem, hreal⟩ := checkReductionR_sound registry criteria
-    hv hn twoRecv (.kdUnique (mv 5) ⟨0⟩ ⟨1⟩)
-    [Constraint.eqIdx ⟨0⟩ ⟨1⟩ :: twoRecv] (by decide +kernel) h
-  rw [List.mem_singleton.mp hmem] at hreal
-  exact hreal
+  by_contra hcase
+  exact checkTree_sound registry criteria [] (extendsOn_nil registry fun _ => True) hv hn trivial
+    (.whole [.lean]) (.reduce (.kdUnique (mv 5) ⟨0⟩ ⟨1⟩) [.leaf .lean]) _ twoRecv
+    [Constraint.eqIdx ⟨0⟩ ⟨1⟩ :: twoRecv] ⟨Supply.ofCtx_bounds _, by decide +kernel⟩
+    (fun l hl => by rw [List.mem_singleton.mp hl]; exact hcase) h
 
 /-- No valid non-redundant trace realizes a `coerce` of a pair (`NamedCloser.check_sound` on the
 pattern, which reads the expansion by `Ctx.expand_holds`). -/

@@ -173,10 +173,4 @@ info: 'Tamalean.Metatheory.Refutation.Checker.checkTree_sound' depends on axioms
 #guard_msgs in
 #print axioms checkTree_sound
 
-/--
-info: 'Tamalean.Metatheory.Refutation.Checker.checkReductionR_step' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms checkReductionR_step
-
 end Tamalean.Test.Checker.LeafReductions

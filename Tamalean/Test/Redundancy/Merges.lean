@@ -701,9 +701,7 @@ run_meta do
       ``Tamalean.Metatheory.Builtin.nonRedundant_iff_empty,
       ``Tamalean.Engine.Refutation.Checker.Constraint.eqIdx_holds,
       ``Tamalean.Metatheory.Refutation.Checker.checkKuUniqueReduction_sound,
-      ``Tamalean.Metatheory.Refutation.Checker.checkKdUniqueReduction_sound,
-      ``Tamalean.Metatheory.Refutation.Checker.checkReductionR_sound,
-      ``Tamalean.Metatheory.Refutation.Checker.checkReductionR_step] do
+      ``Tamalean.Metatheory.Refutation.Checker.checkKdUniqueReduction_sound] do
     for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"

@@ -1470,7 +1470,6 @@ run_meta do
       ``Tamalean.Metatheory.Refutation.Checker.chainStepAtBranches_extends,
       ``Tamalean.Metatheory.Refutation.Checker.checkChainStepAtReduction_sound,
       ``Tamalean.Metatheory.Refutation.Checker.solvePremise_sound,
-      ``Tamalean.Metatheory.Refutation.Checker.checkReductionR_sound,
       ``Tamalean.Metatheory.Refutation.Checker.checkTree_sound,
       ``Tamalean.Metatheory.Builtin.evidence_sound] do
     for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do

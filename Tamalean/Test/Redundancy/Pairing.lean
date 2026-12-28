@@ -767,7 +767,6 @@ run_meta do
       ``Tamalean.Metatheory.transparentSplit,
       ``Tamalean.Metatheory.Builtin.nonRedundant_iff_empty,
       ``Tamalean.Metatheory.Refutation.Checker.checkKuImplicitReduction_sound,
-      ``Tamalean.Metatheory.Refutation.Checker.checkReductionR_sound,
       ``Tamalean.Metatheory.Refutation.Checker.checkTree_sound] do
     for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

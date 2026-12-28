@@ -719,8 +719,7 @@ partial def introPrefixAndAntecedent (g : MVarId) (acc : Array FVarId := #[]) :
 
 `certify` and the tactics that take a plan or a step by hand (`check`, `check_open_partial`,
 `refute_enter` and the step tactics) refute a goal on the traces the model's
-redundancy criteria `R` keep, with `checkLeafPlan` (`checkTree_sound`, and
-`checkReductionR_step` for a step) and the hypothesis `hnonredundant : R.NonRedundant dt` in scope
+redundancy criteria `R` keep, with `checkLeafPlan` (`checkTree_sound`) and the hypothesis `hnonredundant : R.NonRedundant dt` in scope
 (`enterPropertyGoal`):
 
 * a goal stated over non-redundant traces (`ModuloTheory.HoldsNonRedundant`,

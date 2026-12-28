@@ -52,8 +52,8 @@ returns is contradictory on a valid trace the criteria keep, so is the context. 
 sources, `solveAction`'s and `solvePremise`'s first cases (a model's source table among them,
 `SourceEntry.graphSources`), are certified over the traces some `NR` keeps
 (`GraphSource.ExtendsOn`), and the trace is one `NR` keeps.  Over every trace the criteria are
-`RedundancyCriteria.none`.  A step tactic applies one reduction and keeps every case
-(`checkReductionR_step`).  The obligations are where Lean's own automation works
+`RedundancyCriteria.none`.  A step tactic's step is checked as the plan of its reduction with a
+leaf in Lean's context for every case.  The obligations are where Lean's own automation works
 (`Leaf.closeLeaf`).
 
 **The supply.**  The checker carries the supply of new names down the plan (`checkTreeFrom`),
@@ -589,40 +589,5 @@ theorem checkTree_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry
     checkTreeFrom_extends registry R S hsources hv hn hnr hπ f plan next ctx leaves hchk.2
       hchk.1 henv
   hleaves leaf hleaf ⟨tv', iv', π, hπ, h⟩
-
-/-- **One reduction with graph sources, every case** (the step tactics, where the registry has
-graph sources): if the reduction applies to a context realized on a valid trace the criteria
-keep, with the criteria's data and the graph sources, and no case is realized, neither is the
-context. -/
-theorem checkReductionG_step (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    [RegistryEvidence registry]
-    (R : RedundancyCriteria registry) [ReductionEvidence R] [ReductionEvidenceSound R]
-    (S : List (GraphSource Sig)) (hsources : ∀ g ∈ S, g.ExtendsOn registry R.NonRedundant)
-    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
-    (hn : R.NonRedundant dt) (ctx : Ctx Sig) (r : Reduction Sig) (ctxs : List (Ctx Sig))
-    (hred : checkReductionG registry (R.checkerData.withGraphSources S) ctx r =
-      some ctxs)
-    (hcases : ∀ ctx' ∈ ctxs, CtxRealized registry dt ctx' → False) :
-    CtxRealized registry dt ctx → False := fun hreal =>
-  let ⟨_, hred, hctxs⟩ := Option.map_eq_some_iff.mp hred
-  let ⟨ctx', hmem, hreal'⟩ := realized_caseCtxs hctxs
-    ((checkReductionFromG_sound registry R S hsources hv hn
-      (Supply.ofCtx_bounds ctx) hred hreal).imp fun _ h => ⟨h.1, h.2.2⟩)
-  hcases ctx' hmem hreal'
-
-/-- **One reduction, every case** (the step tactics): if the reduction applies to a context realized
-on a valid trace the criteria keep, and no case is realized, neither is the context. -/
-theorem checkReductionR_step (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    [RegistryEvidence registry]
-    (R : RedundancyCriteria registry) [ReductionEvidence R] [ReductionEvidenceSound R]
-    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
-    (hn : R.NonRedundant dt)
-    (ctx : Ctx Sig) (r : Reduction Sig) (ctxs : List (Ctx Sig))
-    (hred : checkReductionR registry R.checkerData ctx r = some ctxs)
-    (hcases : ∀ ctx' ∈ ctxs, CtxRealized registry dt ctx' → False) :
-    CtxRealized registry dt ctx → False := fun hreal =>
-  let ⟨ctx', hmem, hreal'⟩ :=
-    checkReductionR_sound registry R hv hn ctx r ctxs hred hreal
-  hcases ctx' hmem hreal'
 
 end Tamalean.Metatheory.Refutation.Checker

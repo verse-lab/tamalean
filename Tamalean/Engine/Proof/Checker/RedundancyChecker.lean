@@ -23,7 +23,7 @@ repeated knowledge, the ordering of deconstruction before construction).  `check
 reduction step that may do so, which the plan checker `checkLeafPlan` takes
 (`LeafPlanChecker.lean`).  It takes the data it reads from the model's criteria `R`
 (`CriteriaData`, read off by `RedundancyCriteria.checkerData`), which the kernel evaluates when it
-checks a plan, and its soundness (`checkReductionR_sound`) takes the criteria themselves, with the
+checks a plan, and its soundness (`checkReductionFromR_caseExtends`) takes the criteria themselves, with the
 hypothesis `hn : R.NonRedundant dt`.
 
 It is `checkReduction` but at the reductions that need non-redundant traces
@@ -929,7 +929,7 @@ other reduction by `checkReductionFrom`, with the registry's evidence.
 **The hook for reductions that need non-redundant traces.**  Such a reduction gets an arm here,
 before the fallback.  Its evidence is the criteria's `ReductionEvidence`, which the data carries:
 the arm accepts the reduction only for what the evidence covers, and its soundness arm in
-`checkReductionR_sound` uses the evidence's proof with `hn`. -/
+`checkReductionFromR_caseExtends` uses the evidence's proof with `hn`. -/
 def checkReductionFromR (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry]
     (D : CriteriaData Sig) (next : Supply)
@@ -1002,8 +1002,7 @@ theorem checkReductionFromG_of_nil {registry : GRuleRegistry Sig} [RegistryCarri
 
 /-- **One reduction over the traces the criteria keep, on a context by itself**:
 `checkReductionFromR` from the context's ceilings (`Supply.ofCtx`), the cases without their
-supplies.  What a step tactic checks (`checkReductionR_step`); a plan carries the supply down
-from its root (`checkLeafPlanFrom`). -/
+supplies.  A plan carries the supply down from its root (`checkLeafPlanFrom`). -/
 def checkReductionR (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (r : Reduction Sig) : Option (List (Ctx Sig)) :=
@@ -1011,8 +1010,8 @@ def checkReductionR (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 
 /-- **One reduction over the traces the criteria keep, with graph sources first, on a context by
 itself**: `checkReductionFromG` from the context's ceilings, the cases without their supplies.
-What a step tactic checks, with the registry's graph sources, as `certify` reads them
-(`checkReductionG_step`). -/
+What a step tactic computes its cases with, with the registry's graph sources, as `certify`
+reads them. -/
 def checkReductionG (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (r : Reduction Sig) : Option (List (Ctx Sig)) :=

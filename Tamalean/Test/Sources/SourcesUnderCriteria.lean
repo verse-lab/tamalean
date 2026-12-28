@@ -728,7 +728,7 @@ run_meta do
     let consts ← proofConstants thm
     unless consts.contains ``CertifiedGraphSourcesOn.extendsOnOn do
       throwError "the proof of {thm} does not mention CertifiedGraphSourcesOn.extendsOnOn"
-    unless (← soundForms thm).contains (false, true) || consts.contains ``checkReductionG_step do
+    unless (← soundForms thm).contains (false, true) do
       throwError "the proof of {thm} does not go through the checker over non-redundant traces"
     if ← takesSound thm true then
       throwError "the proof of {thm} goes through the checker over every trace"
@@ -745,8 +745,7 @@ run_meta do
       ``refutedCtx_not_realized,
       ``Tamalean.Engine.Refutation.Checker.GraphSource.extendsOn_of_goalCoversOn,
       ``Tamalean.Engine.Refutation.Checker.GraphSource.extendsOn_append,
-      ``Tamalean.Metatheory.Refutation.Checker.checkTree_sound,
-      ``Tamalean.Metatheory.Refutation.Checker.checkReductionG_step] do
+      ``Tamalean.Metatheory.Refutation.Checker.checkTree_sound] do
     for ax in ← Lean.collectAxioms thm (onUnresolved := .interactive) do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"
