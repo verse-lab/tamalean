@@ -157,19 +157,8 @@ def casesGive (additive : Bool) (infos : List (CaseInfo Sig)) (S : Ctx Sig)
         (info.ctx.zip info.aligned.toList).all fun (x, a) =>
           a.isSome || c.2.any (constraintEqFast · x)
 
-/-- Shrink `cur` while `good` holds, removing runs of `size` indices, then of a quarter. -/
-partial def shrink (good : Array Nat → Bool) (cur : Array Nat) (size : Nat) (tests : Nat) :
-    Array Nat × Nat :=
-  if size == 0 then (cur, tests) else
-    let rec loop (cur : Array Nat) (i : Nat) (tests : Nat) : Array Nat × Nat :=
-      if i ≥ cur.size then (cur, tests) else
-        let cand := cur.extract 0 i ++ cur.extract (i + size) cur.size
-        if good cand then loop cand i (tests + 1) else loop cur (i + size) (tests + 1)
-    let (cur, tests) := loop cur 0 tests
-    shrink good cur (size / 4) tests
-
-/-- **Shrink `cur` while `test` gives a result**, as `shrink`, keeping the result of the last
-set that gave one (`res`, that of `cur`). -/
+/-- **Shrink `cur` while `test` gives a result**, removing runs of `size` indices, then of a
+quarter, keeping the result of the last set that gave one (`res`, that of `cur`). -/
 partial def shrinkR {α : Type} (test : Array Nat → Option α) (cur : Array Nat) (res : α)
     (size : Nat) (tests : Nat) : Array Nat × α × Nat :=
   if size == 0 then (cur, res, tests) else
@@ -398,89 +387,5 @@ def readsFor (registry : GRuleRegistry Sig) [RegistryCarrier registry]
         reader.map (fun g => Thunk.pure (some (#[], g, true, 1))) ++
         Thunk.pure (some (#[], #[], false, 0)) :: names
   chooseReads arr.size cases guesses test
-
-mutual
-/-- **The frame of a plan**, from where the walk is, with the statistics of its nodes; `none`
-where the plain checker rejects the plan.  `trimLeaves`: a leaf left to Lean's context is the
-real context's constraints (in the framed context's order), not the framed context. -/
-partial def frameOfFrom (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    [RegistryEvidence registry] (D : CriteriaData Sig) (trimLeaves : Bool)
-    (st : FrameSt Sig) (stats : Array FrameStat) :
-    LeafPlan Sig → Option (Frame × Array FrameStat)
-  | .leaf .lean =>
-      if trimLeaves then
-        -- the real context's constraints, in the framed context's order
-        let own := (st.pos.map fun l => st.fctx.size - 1 - l).qsort (· < ·)
-        let own := own.foldl (fun acc l => if acc.back? == some l then acc else acc.push l) #[]
-        some (.trim (gapsOf own.toList) .lean, stats)
-      else some (.lean, stats)
-  | .leaf (.closer _ keep) =>
-      let (gaps, perm) := st.reads (keep.filter (· < st.pos.size)).toArray
-      some (.close gaps perm, stats)
-  | .reduce r ps => do
-      let cases ← checkReductionFromG registry D st.next st.ctx r
-      let n := st.pos.size
-      let infos := cases.map (caseInfo st.ctx)
-      let additive := infos.all (·.additive)
-      let good := fun (idxs : Array Nat) =>
-        let S := st.at idxs
-        match checkReductionFromG registry D st.next S r with
-        | some cs => casesGive additive infos S cs
-        | none => false
-      let all := Array.range n
-      -- the choice: the kind's function where it gives the real cases, a minimization otherwise;
-      -- the whole real context gives them
-      let (idxs, tests) : Array Nat × Nat :=
-        match (readsOf registry D st.ctx r).filter good with
-        | some idxs => (idxs, 1)
-        | none => if good #[] then (#[], 1) else shrink good all 64 1
-      let S := st.at idxs
-      let cs ← checkReductionFromG registry D st.next S r
-      let sts := (infos.zip cs).map fun (info, c) =>
-        let front := if additive then info.new else c.2
-        let base := st.fctx.size + front.length - 1
-        let pos := (info.ctx.zip info.aligned.toList).zipIdx.map fun ((x, a), k) =>
-          match a with
-          | some p => st.pos[p]!
-          | none => if additive then base - k else base - (front.idxOf x)
-        ({ next := info.supply, ctx := info.ctx, fctx := st.fctx ++ front.toArray.reverse
-           pos := pos.toArray } : FrameSt Sig)
-      let stats := stats.push
-        { kind := reductionTag r, ctx := n, reads := idxs.size, whole := !additive, tests
-          exact := idxs.size == n }
-      let (fs, stats) ← frameOfList registry D trimLeaves sts ps stats
-      let (gaps, perm) := st.reads idxs
-      some (.reduce gaps perm (!additive) fs, stats)
-/-- Companion of `frameOfFrom`: the cases of a reduction with their sub-plans. -/
-partial def frameOfList (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    [RegistryEvidence registry] (D : CriteriaData Sig) (trimLeaves : Bool) :
-    List (FrameSt Sig) → List (LeafPlan Sig) → Array FrameStat →
-      Option (List Frame × Array FrameStat)
-  | [], [], stats => some ([], stats)
-  | st :: sts, p :: ps, stats => do
-      let (f, stats) ← frameOfFrom registry D trimLeaves st stats p
-      let (fs, stats) ← frameOfList registry D trimLeaves sts ps stats
-      some (f :: fs, stats)
-  | _, _, _ => none
-end
-
-/-- **The frame of `plan` checked from the supply `next` and the context `ctx`**, with its
-nodes' statistics. -/
-def frameOf (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    [RegistryEvidence registry] (D : CriteriaData Sig) (trimLeaves : Bool) (next : Supply)
-    (ctx : Ctx Sig) (plan : LeafPlan Sig) : Option (Frame × Array FrameStat) :=
-  frameOfFrom registry D trimLeaves (.start next ctx) #[] plan
-
-/-- **The frame of a plan with the leaves `checkFramedFrom` returns with it**, encoded: what a
-tactic states the kernel's check with.  `none` where there is no frame, compiled code's own run
-of `checkFramedFrom` rejects it, or a leaf does not encode. -/
-def frameData (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    [RegistryEvidence registry] (D : CriteriaData Sig) (trimLeaves : Bool) (next : Supply)
-    (ctx : Ctx Sig) (plan : LeafPlan Sig) :
-    Option (Frame × List (List Checker.ConstraintD) × Array FrameStat) := do
-  let (f, stats) ← frameOf registry D trimLeaves next ctx plan
-  let leaves ← checkFramedFrom registry D next ctx f plan
-  let ls ← leaves.mapM (Checker.encodeCtx registry)
-  some (f, ls, stats)
 
 end Tamalean.Engine.Refutation.Search

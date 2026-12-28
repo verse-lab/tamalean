@@ -23,7 +23,7 @@ So one walk of the found plan settles it and frames it: `slicePieces` gives the 
 the pieces `framePieces` would give for it.  The plain checker need not accept the sliced plan
 (a substitution left out leaves the context spelled with `?x` where the plan below is spelled with
 `t`, but nothing below reads those constraints); `checkFramedFrom`, which the kernel runs, does,
-and compiled code runs it on every piece before the tactic builds a term (`slicePiecesData`).
+and compiled code runs it on every piece before the tactic builds a term (`slicePiecesDataIn`).
 -/
 
 @[expose] public section
@@ -647,12 +647,6 @@ partial def frameDepth : Frame → Nat
 where
   walk (gaps : List Nat) : Nat := gaps.foldl (· + ·) 0 + gaps.length
 
-/-- What compiled code gives the tactic for a plan sliced by its read trace: the sliced plan,
-encoded, its pieces (`FramePieceD`), the frame's statistics, the slice's counts as a line, and
-the slice's nodes. -/
-abbrev SlicePiecesOut :=
-  Option (Checker.LeafPlanD × List FramePieceD × Array FrameStat × String × Nat)
-
 /-- **The plan sliced by its read trace and its pieces, unchecked** (`slicePieces`, its leaves
 without positions), from a plan as found or a hinted one, with the frame's statistics, the slice's
 counts as a line, and what the walk gathered: a framed answer proposed, which the guard checks
@@ -687,15 +681,6 @@ def slicePiecesDataIn (registry : GRuleRegistry Sig) [RegistryCarrier registry]
   match framedAnswer registry D ctx { data := default, plan := lp, pieces, stats, line } with
   | .ok (d, (out, stats, line, nodes)) => some (d.plan, out, stats, line, nodes, acc)
   | .error _ => none
-
-/-- **`framePiecesData` for the plan sliced by its read trace** (`slicePiecesDataIn` on a hinted
-plan): guarded and encoded.  `none` where there are no pieces, the guard fails, or a context does
-not encode. -/
-def slicePiecesData (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    [RegistryEvidence registry] (D : CriteriaData Sig) (bound : Nat) (drop : Nat)
-    (ctx : Ctx Sig) (plan : LeafPlan Sig) : SlicePiecesOut :=
-  (slicePiecesDataIn registry D bound drop ctx (.hinted plan)).map
-    fun (lpD, out, stats, line, nodes, _) => (lpD, out, stats, line, nodes)
 
 /-! ### The slice as the settling
 

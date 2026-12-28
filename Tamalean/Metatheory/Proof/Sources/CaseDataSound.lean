@@ -103,17 +103,6 @@ open Tamalean.Metatheory Tamalean.Metatheory.Refutation Tamalean.Metatheory.Refu
 
 variable {Sig : GProtocolSignature} [Destructors Sig.toGTermSignature]
 
-/-- **The graph source of names with its data given is certified** where the graph source of
-names is (`Exposure.graphSource`). -/
-theorem Exposure.graphSourceD_extendsOn {registry : GRuleRegistry Sig}
-    [RegistryCarrier registry] [RegistryEvidence registry] {NR : GDetailedTrace Sig → Prop}
-    {collapse : Sig.FunSym → Bool} {table : List (Exposure.ExposureEntry Sig)}
-    {datas : List (List (CaseData Sig))}
-    {hd : datas = Exposure.tableData registry collapse (fun _ => kuGoal (.metaVar ⟨0⟩)) table}
-    (h : (Exposure.graphSource registry collapse table).ExtendsOn registry NR) :
-    (Exposure.graphSourceD registry collapse table datas hd).ExtendsOn registry NR :=
-  GraphSource.ExtendsOn.congr h rfl rfl
-
 /-- **The graph sources of a table of symbols with their data given are certified** where the
 table's sources are (`Exposure.headGraphSource`). -/
 theorem Exposure.headSourcesD_extendsOn {registry : GRuleRegistry Sig}
