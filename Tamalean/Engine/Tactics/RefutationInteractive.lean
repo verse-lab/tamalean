@@ -4104,12 +4104,6 @@ def onEachPart (gs : List MVarId) (part : Nat → Nat → String) (k : TacticM U
     left := left ++ (← getGoals)
   setGoals left
 
-/-- Run `k` on each step case of `gs` (`onEachPart`), an error reported as that of its step
-case. -/
-def onEachStepCase (tactic : String) (gs : List MVarId) (k : TacticM Unit) : TacticM Unit :=
-  onEachPart gs (fun i n => if n == 1 then s!"{tactic} by_induction: the step case"
-    else s!"{tactic} by_induction: step case {i} of {n}") k
-
 /-- Run `k` with the messages it logs set aside: its result, or its exception, and the messages
 it logged, in order; the message log is left as it was.  An exception restores the state from
 before `k` (`TacticM`'s `try`), and with it drops the messages `k` logged, as `onEachPart` drops
@@ -4235,8 +4229,7 @@ def onEachPartSearched (gs : List MVarId) (part : Nat → Nat → String)
         left := left ++ (← getGoals)
   setGoals left
 
-/-- `onEachPartSearched` on the step cases `gs`, an error reported as that of its step case
-(`onEachStepCase`). -/
+/-- `onEachPartSearched` on the step cases `gs`, an error reported as that of its step case. -/
 def onEachStepCaseSearched (tactic : String) (gs : List MVarId)
     (prepare : TacticM (Option PreparedSearch)) : TacticM Unit :=
   onEachPartSearched gs (fun i n => if n == 1 then s!"{tactic} by_induction: the step case"
