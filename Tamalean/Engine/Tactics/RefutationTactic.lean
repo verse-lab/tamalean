@@ -24,7 +24,7 @@ context, and the `CtxRealized` realisation).
 
 `certify` and `certify_all_traces` enter a goal by the seed of its lemma instead (`enterSeed`):
 `Seed.seedOf φ`, which the kernel evaluates, with the theorem that a trace realizes it where it
-violates the lemma (`Seed.holdsNonRedundant_of_seedOf`, `Seed.holds_of_seedOf`).  A lemma that is
+violates the lemma (`Seed.holdsNonRedundant_of_seedOf`).  A lemma that is
 not closed, or whose seed the kernel does not evaluate, is reflected, and so is every goal with
 `tamalean.seedReport`: the reflection refuses a goal of a shape the tactics do not read, and the
 tactic keeps the reflected seed and its realization where the two seeds differ
@@ -742,9 +742,9 @@ in an info line; `refute_enter all_traces` enters it so even where the bridge ap
 tactics, `certify_leaf` and `refute` work there with the data of no criteria, and read only the graph sources certified over every trace (`isNoCriteria`),
 as `certify_all_traces` does.
 
-`certify_all_traces` refutes a goal on every valid trace, with `checkLeafPlan` and the data
-of no criteria (`checkTree_sound`), and takes a lemma over every trace only
-(`enterSeed` with `overEveryTrace`).
+`certify_all_traces` is `certify` over the traces no criteria keep: it enters a lemma over every
+trace as `refute_enter all_traces` does, with no info line (`AllTracesEntry.noCriteria`), and
+takes a lemma over every trace only.
 
 A lemma stated against the **textbook attacker** (`ModuloTheory.Holds registry.textbook φ`, or
 `TraceFormula.Holds` over it), as the model's bridge gives a lemma of a model, is first
@@ -1159,6 +1159,9 @@ inductive AllTracesEntry where
   | fallback
   /-- Over every trace, even where the bridge applies: `refute_enter all_traces`. -/
   | force
+  /-- Over every trace, with no info line: `certify_all_traces`, which is `certify` over the
+  traces no criteria keep. -/
+  | noCriteria
   deriving BEq, Inhabited
 
 /-- **Enter a lemma over every trace as one over the traces no criteria keep**, which are every
@@ -1188,9 +1191,10 @@ non-redundant traces, as `entry` says (`AllTracesEntry`): through the bridge, wh
 builds from the evidence of its gate, or over every trace (`enterOverNoCriteria`). -/
 private def acrossBridge (tactic : String) (entry : AllTracesEntry) (g : MVarId)
     (registry φ : Expr) (normalized : Bool) (iff : BridgeEvidence → MetaM Expr) : MetaM MVarId := do
-  if entry == .force then
-    logInfo m!"{tactic}: entered over every trace (`all_traces`): the step tactics work with the \
-      data of no redundancy criteria and the sources certified over every trace."
+  if entry == .force || entry == .noCriteria then
+    if entry == .force then
+      logInfo m!"{tactic}: entered over every trace (`all_traces`): the step tactics work with \
+        the data of no redundancy criteria and the sources certified over every trace."
     return ← enterOverNoCriteria g registry φ normalized
   match ← bridge? registry φ with
   | .ok b => replaceByMpr g (← iff b)
@@ -1329,52 +1333,35 @@ private def unfoldInterpreter (g : MVarId) : TacticM MVarId := do
     | _ => pure g
   catch _ => pure g
 
-/-- Enter the checker's statement `φ.Holds registry` (or, `nonRedundant`,
-`φ.HoldsNonRedundant registry R`): introduce the trace binders `dt`, `htr`, `hfu` (and
-`hnonredundant`), unfold the interpreter, and enter the formula's universal prefix and its
-antecedent. -/
-def enterCheckerStatement (g : MVarId) (nonRedundant : Bool) :
-    TacticM (Array FVarId × FVarId × MVarId) := do
-  let g ← if nonRedundant then introValidTrace g
-    else try g.deltaTarget (· == `Tamalean.Spec.TraceFormula.Holds) catch _ => pure g
-  -- exactly the trace binders: `dt`, `htr`, `hfu`
+/-- Enter the checker's statement `φ.HoldsNonRedundant registry R`: introduce the trace binders
+`dt`, `htr`, `hfu` and `hnonredundant`, unfold the interpreter, and enter the formula's universal
+prefix and its antecedent. -/
+def enterCheckerStatement (g : MVarId) : TacticM (Array FVarId × FVarId × MVarId) := do
+  let g ← introValidTrace g
+  -- exactly the trace binders: `dt`, `htr`, `hfu`, and `hnonredundant : R.NonRedundant dt`
   let (fvars1, g1) ← g.introN 3
-  -- and, over non-redundant traces, `hnonredundant : R.NonRedundant dt`
-  let (fvars1, g1) ← if nonRedundant then do
-      let (hn, g1) ← g1.intro `hnonredundant
-      pure (fvars1.push hn, g1)
-    else pure (fvars1, g1)
+  let (hn, g1) ← g1.intro `hnonredundant
+  let fvars1 := fvars1.push hn
   let g2 ← unfoldInterpreter g1
   let (fvars2, hAnd, g3) ← introPrefixAndAntecedent g2
   return (fvars1 ++ fvars2, hAnd, g3)
 
-/-- **The checker's statement of a property goal**, for `tactic`: over non-redundant traces,
-`φ.HoldsNonRedundant registry R`, a statement over them as it is, a lemma over every trace through
-the bridge, where it applies, and an error that says what to do where it does not (see "The traces
-a goal is entered over"); over every trace (`overEveryTrace`, for `certify_all_traces`),
-`φ.Holds registry`, `ModuloTheory.Holds registry φ` through `ModuloTheory.holds_iff`, which is
-where the registry's faithfulness to its equations is spent.  A lemma against the textbook
-attacker is taken to the registry's normalized traces first (`enterTextbook`), and a lemma under
-restrictions is first the lemma of one formula (`enterRestrictions`). -/
-def checkerGoal (tactic : String) (overEveryTrace : Bool) (g : MVarId)
-    (entry : AllTracesEntry := .refuse) : Lean.Elab.Tactic.TacticM MVarId := do
+/-- **The checker's statement of a property goal**, for `tactic`: `φ.HoldsNonRedundant registry
+R`, a statement over non-redundant traces as it is, a lemma over every trace through the bridge,
+where it applies, and an error that says what to do where it does not, or over the traces no
+criteria keep, as `entry` says (see "The traces a goal is entered over").  A lemma against the
+textbook attacker is taken to the registry's normalized traces first (`enterTextbook`), and a
+lemma under restrictions is first the lemma of one formula (`enterRestrictions`). -/
+def checkerGoal (tactic : String) (g : MVarId) (entry : AllTracesEntry := .refuse) :
+    Lean.Elab.Tactic.TacticM MVarId := do
   let g ← enterRestrictions g
   let g ← enterTextbook tactic g
-  unless overEveryTrace do
-    return ← nonRedundantTarget tactic entry g (← readStatement (← g.getType))
   -- a goal stated by name (the `abbrev` a `.spthy` lemma becomes) is first unfolded to the
   -- statement it names, so that the rewrite finds it
-  let g ← g.replaceTargetDefEq (← exposeStatement (← instantiateMVars (← g.getType)))
-  match ← readStatement (← g.getType) with
-  | .holds (some _) _ =>
-      let (gs, _) ← Lean.Elab.runTactic g
-        (← `(tactic| rw [$(mkCIdent `Tamalean.Engine.ModuloTheory.holds_iff):term]))
-      match gs with
-      | [g'] => pure g'
-      | _ => throwError "certify_all_traces: the modulo-E bridge did not leave a single goal"
-  | .holdsNormalized .. => pure g
-  | _ => throwError "certify_all_traces: the goal is not a lemma over every trace \
-      (`ModuloTheory.Holds registry φ`, `TraceFormula.Holds registry φ`)"
+  let g ← if entry == .noCriteria then
+      g.replaceTargetDefEq (← exposeStatement (← instantiateMVars (← g.getType)))
+    else pure g
+  nonRedundantTarget tactic entry g (← readStatement (← g.getType))
 
 /-- **Enter a property goal over non-redundant traces**, for `tactic`: its checker's statement
 (`checkerGoal`), whose trace binders `dt`, `htr`, `hfu` are introduced, and
@@ -1386,7 +1373,7 @@ Returns the introduced free variables (so the caller can find `DetailedTraces`, 
 and `NonRedundant` by type), the antecedent hypothesis, and the resulting goal. -/
 def enterPropertyGoal (tactic : String) (g : MVarId) (entry : AllTracesEntry := .refuse) :
     Lean.Elab.Tactic.TacticM (Array FVarId × FVarId × MVarId) := do
-  enterCheckerStatement (← checkerGoal tactic false g entry) (nonRedundant := true)
+  enterCheckerStatement (← checkerGoal tactic g entry)
 
 /-- The hypothesis `hn : R.NonRedundant dt` among `fvars`, with its criteria `R`: the hypotheses
 of a goal entered over non-redundant traces. -/
@@ -1650,34 +1637,33 @@ def seedOfStatement? (t : Expr) : MetaM (Option (Expr × Expr × Option Expr × 
   catch _ => return none
 
 /-- **The theorem that enters a checker's statement by the seed of its lemma**, where it applies:
-`Seed.holdsNonRedundant_of_seedOf` for `φ.HoldsNonRedundant registry R` (`R? = some R`),
-`Seed.holds_of_seedOf` for `φ.Holds registry` (`R? = none`), applied to the proof that `φ`'s
-negation normal form is closed, which the kernel checks by evaluation; `none` where the theorem is
-not in scope or `φ` is not closed. -/
+`Seed.holdsNonRedundant_of_seedOf` for `φ.HoldsNonRedundant registry R` (`R? = some R`), applied
+to the proof that `φ`'s negation normal form is closed, which the kernel checks by evaluation;
+`none` where the theorem is not in scope, the statement is over every trace (`R? = none`) or `φ`
+is not closed. -/
 def seedOfEntry? (sig registry : Expr) (R? : Option Expr) (φ : Expr) : MetaM (Option Expr) := do
-  let thm := if R?.isSome then `Tamalean.Metatheory.Refutation.Seed.holdsNonRedundant_of_seedOf
-    else `Tamalean.Metatheory.Refutation.Seed.holds_of_seedOf
+  let some R := R? | return none
+  let thm := `Tamalean.Metatheory.Refutation.Seed.holdsNonRedundant_of_seedOf
   unless (← getEnv).contains thm do return none
   let nnf ← mkAppOptM ``TraceFormula.toNNF #[some sig, some (mkConst ``Bool.true), some φ]
   let closed ← mkAppOptM ``NNFFormula.closed #[some sig, some nnf]
   unless (← kernelWhnf closed).isConstOf ``Bool.true do return none
   let hc ← mkExpectedTypeHint (← mkEqRefl (mkConst ``Bool.true)) (← mkEq closed (mkConst ``Bool.true))
-  let args := #[some sig, none, some registry, none] ++ (R?.map some).toArray ++ #[some φ, some hc]
-  return some (← mkAppOptM thm args)
+  return some (← mkAppOptM thm #[some sig, none, some registry, none, some R, some φ, some hc])
 
 /-- **Enter a checker's statement `gc` by the seed of its lemma**, with the theorem `entry` that
 `seedOfEntry?` gives: `gc` is closed by it, and the goal left is `CtxRealized registry dt seed →
-False`, with the trace's hypotheses `dt`, `htr`, `hfu` (and, `nonRedundant`, `hnonredundant`) in
-scope, where `seed` is a literal the kernel evaluates `seedOf φ` to. -/
-def enterBySeedOf (gc : MVarId) (nonRedundant : Bool) (entry registry seed : Expr) :
+False`, with the trace's hypotheses `dt`, `htr`, `hfu` and `hnonredundant` in scope, where
+`seed` is a literal the kernel evaluates `seedOf φ` to. -/
+def enterBySeedOf (gc : MVarId) (entry registry seed : Expr) :
     MetaM MVarId := do
   let .forallE _ hTy _ _ ← whnf (← inferType entry)
     | throwError "check: unexpected shape of the entry{indentExpr entry}"
   let h ← mkFreshExprSyntheticOpaqueMVar hTy (← gc.getTag)
   gc.assign (mkApp entry h)
-  -- exactly the trace binders: `dt`, `htr`, `hfu`, and, over non-redundant traces, `hnonredundant`
+  -- exactly the trace binders: `dt`, `htr`, `hfu`, and `hnonredundant`
   let (fvars, g) ← h.mvarId!.introN 3
-  let g ← if nonRedundant then pure (← g.intro `hnonredundant).2 else pure g
+  let g := (← g.intro `hnonredundant).2
   g.withContext do
     let leafTy ← mkArrow
       (← mkAppM `Tamalean.Metatheory.Refutation.Checker.CtxRealized #[registry, .fvar fvars[0]!, seed])
@@ -1737,13 +1723,14 @@ def enterBySeedOfRestricted? (gc : MVarId) (registry : Expr) (R? : Option Expr)
     return some (← g.replaceTargetDefEq leafTy)
 
 /-- **Enter a goal and its seed**: the goal left is `CtxRealized registry dt seed → False`, with the
-trace's hypotheses in scope; over non-redundant traces (`enterPropertyGoal`, with `hnonredundant`),
-or over every trace (`overEveryTrace`, for `certify_all_traces`).  Nothing
-is checked: the seed is the goal, which a plan closes (`checkTree_sound`).
+trace's hypotheses and `hnonredundant` in scope, over the traces the criteria `entry` gives keep
+(`checkerGoal`): `certify_all_traces` enters a lemma over every trace as one over the traces no
+criteria keep (`AllTracesEntry.noCriteria`).  Nothing is checked: the seed is the goal, which a
+plan closes (`checkTree_sound`).
 
 The seed is the seed of the lemma, `Seed.seedOf φ`, as the kernel evaluates it, and the entry is
 the theorem that a trace realizes it where it violates the lemma (`Seed.holdsNonRedundant_of_seedOf`,
-`Seed.holds_of_seedOf`).  A lemma that is not closed, or whose seed the kernel does not evaluate,
+A lemma that is not closed, or whose seed the kernel does not evaluate,
 and every goal under `tamalean.seedReport`, is entered and reflected first (`reflectSeed`), which
 refuses a goal of a shape the tactics do not read, and the two seeds are compared: they
 are one up to how their type parameters are written, and the goal keeps the reflected literal.
@@ -1754,11 +1741,12 @@ own proof of the entry, and `tamalean.seedReport` reports a difference.
 into its formula (`restrictionsOfLemma?`): where the registry has a table refined under
 restrictions, the goal is entered with the hypothesis that they hold on the trace
 (`enterBySeedOfRestricted?`). -/
-def enterSeed (tactic : String) (overEveryTrace : Bool := false)
+def enterSeed (tactic : String) (entry : AllTracesEntry := .refuse)
     (restricted? : Option (Expr × List Expr × Expr) := none) :
     Lean.Elab.Tactic.TacticM Unit := do
-  let gc ← checkerGoal tactic overEveryTrace (← getMainGoal)
-  let nonRedundant := !overEveryTrace
+  let gc ← checkerGoal tactic (← getMainGoal) entry
+  -- over the traces no criteria keep there is no table refined under restrictions to read
+  let restricted? := if entry == .noCriteria then none else restricted?
   let ofLemma? ← seedOfStatement? (← gc.getType)
   -- a closed lemma is entered by the seed of its lemma, which the kernel checks, without
   -- reflecting the goal first (except under `tamalean.seedReport`, which compares the two)
@@ -1768,10 +1756,10 @@ def enterSeed (tactic : String) (overEveryTrace : Bool := false)
         if let some g ← enterBySeedOfRestricted? gc registry R? restricted? seed then
           Lean.Elab.Tactic.setGoals [g]
           return
-        Lean.Elab.Tactic.setGoals [← enterBySeedOf gc nonRedundant entry registry seed]
+        Lean.Elab.Tactic.setGoals [← enterBySeedOf gc entry registry seed]
         return
   let saved ← saveState
-  let (fvars, hAnd, g2) ← enterCheckerStatement gc nonRedundant
+  let (fvars, hAnd, g2) ← enterCheckerStatement gc
   let (s, reflected) ← g2.withContext do
     let s ← reflectSeed tactic g2 fvars hAnd #[]
     pure (s, ← literalCtx s.sig s.seed)
@@ -1787,7 +1775,7 @@ def enterSeed (tactic : String) (overEveryTrace : Bool := false)
         if let some g ← enterBySeedOfRestricted? gc registry R? restricted? reflected then
           Lean.Elab.Tactic.setGoals [g]
           return
-        Lean.Elab.Tactic.setGoals [← enterBySeedOf gc nonRedundant entry registry reflected]
+        Lean.Elab.Tactic.setGoals [← enterBySeedOf gc entry registry reflected]
         return
     else if tamalean.seedReport.get (← getOptions) then
       logInfo m!"{tactic}: the seed of the lemma differs from the reflected seed, which the \
@@ -1802,10 +1790,6 @@ def enterSeed (tactic : String) (overEveryTrace : Bool := false)
     s.close fun real => pure (mkApp leaf real)
     pure leaf.mvarId!
   Lean.Elab.Tactic.setGoals [leaf]
-
-/-- `enterSeed` over every trace, for `certify_all_traces`. -/
-def enterSeedOverEveryTrace : Lean.Elab.Tactic.TacticM Unit :=
-  enterSeed "certify_all_traces" (overEveryTrace := true)
 
 end Tamalean.Engine.Refutation.Checker
 

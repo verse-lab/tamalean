@@ -206,10 +206,11 @@ import all Tamalean.Examples.Minimal.Properties
 # `certify_all_traces`: a lemma proved over every trace
 
 `certify` searches and checks over the traces the model's redundancy criteria keep, and takes a
-lemma over every trace there through the bridge.  `certify_all_traces` proves a lemma over every
-trace without the bridge and without the criteria: its search runs with no criteria, and the kernel
-checks its plan, with an explicit leaf for every case, with the data of no criteria
-(`checkTree_sound`); its leaves are closed in Lean's context.  It is there for a lemma the
+lemma over every trace there through the bridge.  `certify_all_traces` is `certify` over the traces
+no criteria keep, which are every trace (`RedundancyCriteria.holds_iff_none`): without the bridge
+and without the model's criteria, its search runs with no criteria, and the kernel checks its plan,
+with an explicit leaf for every case, with the data of no criteria (`checkTree_sound`); its leaves
+are closed in Lean's context.  It is there for a lemma the
 bridge does not apply to, such as one that mentions `KU`.  Such a lemma is stated explicitly against
 the registry's attacker (`ModuloTheory.Holds registry (tamarinFormula …)`): the bridge from the
 textbook attacker, against which `model.Holds` states a lemma, does not take `KU` either.  What
@@ -293,8 +294,11 @@ run_meta do
       throwError "the proof of {thm} does not take the plan checker over every trace"
     if ← takesSound thm false then
       throwError "the proof of {thm} takes the plan checker over non-redundant traces"
-    for c in [``RedundancyCriteria.NonRedundant, ``ModuloTheory.holds_iff_holdsNonRedundant,
-        ``RedundancyCriteria.holds_iff] do
+    -- over the traces no criteria keep, which are every trace, and not through the bridge to the
+    -- model's criteria
+    unless consts.contains ``RedundancyCriteria.holds_iff_none do
+      throwError "the proof of {thm} does not mention RedundancyCriteria.holds_iff_none"
+    for c in [``ModuloTheory.holds_iff_holdsNonRedundant, ``RedundancyCriteria.holds_iff] do
       if consts.contains c then throwError "the proof of {thm} mentions {c}"
   unless (← proofConstants ``running_implies_fresh).contains
       ``TextbookAttacker.holds_iff do

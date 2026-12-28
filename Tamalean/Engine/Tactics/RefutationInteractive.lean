@@ -110,8 +110,7 @@ context are closed there (`closeWithLeafPlan`).
   an all-traces lemma by Tamarin's induction: the goal is entered by the lemma's step cases
   (`Induction.stepCases`, one per conjunct, each with the hypotheses of all of them and the
   constraint `last`), through the theorem that refuting them proves the lemma
-  (`Induction.holdsNonRedundant_of_stepCases`, `Induction.holds_of_stepCases`;
-  `enterStepCases`).  `certify` and `certify_all_traces` mark the hypotheses in the search's data
+  (`Induction.holdsNonRedundant_of_stepCases`, `enterStepCases`).  `certify` and `certify_all_traces` mark the hypotheses in the search's data
   (`CriteriaData.hypotheses`), and rank the step case by the model's heuristic, as Tamarin ranks it
   by its own (`Heuristic.forInduction`), unless `ranked_by` says otherwise.
 * Without `by_induction`, the three tactics enter an all-traces lemma that is a conjunction at the
@@ -2187,14 +2186,13 @@ of rebuilding it as terms and of the checks (`tamalean.timePhases`).  `certify`,
 **Who checks it** (`tamalean.check`): the kernel, in pieces where the plan is large; compiled
 code, the plan whole (`"native"`); or nobody, the leaf closed by `sorry` (`"none"`).
 
-The leaf is one entered over non-redundant traces, with `hnonredundant` in scope; with
-`overEveryTrace` (`certify_all_traces`), one entered over every trace.  With `graph? = some G` it
+The leaf is one entered over non-redundant traces, with `hnonredundant` in scope (over every
+trace, the traces no criteria keep).  With `graph? = some G` it
 is checked with the graph sources of `G` (`CriteriaData.withGraphSources`), the registry's source
 table's entries among them, which the search had too, through `checkTree_sound` and
 their certificate (`graphSources?`). -/
 def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr)
     (htr hfu : FVarId) (data : Search.LeafPlanData)
-    (overEveryTrace : Bool := false)
     (graph? : Option GraphData := none) (handed? : Option Search.SliceHanded := none) :
     TacticM (Search.LeafPlanData × CloseTimes) := do
   let mode ← checkMode
@@ -2202,8 +2200,7 @@ def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr
     admitUnchecked g
     return (data, {})
   let t₀ ← IO.monoMsNow
-  let criteria? ← if overEveryTrace then pure none
-    else pure (some (← recoverNonRedundantHyp))
+  let criteria? := some (← recoverNonRedundantHyp)
   let A ← checkerArgs sig registry (criteria?.map (·.1))
   let (A, graphArgs?) ← match graph? with
     | some G => pure ({ A with D := ← withGraphData A.D G }, some (G.sources, G.NR, G.cert))
@@ -3134,15 +3131,13 @@ private def leafPlanCensus (tacticName : String) (d : Search.LeafPlanData) : Str
 /-- Close the current interactive leaf with the plan with explicit leaves `data`, through
 `closeWithLeafPlan`; the plan as checked, with the time of closing. -/
 private def closeCurrentLeafWithLeaves (tactic : String) (data : Search.LeafPlanData)
-    (overEveryTrace : Bool := false)
     (graph? : Option GraphData := none) (handed? : Option Search.SliceHanded := none) :
     TacticM (Search.LeafPlanData × CloseTimes) := do
   let g ← getMainGoal
   let d ← g.withContext do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
-    closeWithLeafPlan tactic g sig registry dt ctx htr hfu data
-      overEveryTrace graph? handed?
+    closeWithLeafPlan tactic g sig registry dt ctx htr hfu data graph? handed?
   replaceMainGoal []
   return d
 
@@ -3384,10 +3379,10 @@ checked with `checkLeafPlan`, which evaluates the reflected closer of each leaf 
 its leaves hinted to Lean's context are closed there (`closeWithLeafPlan`).  The statistics
 (`tamalean.certifyStats`) are of the plan as checked.
 
-With `overEveryTrace`, which `certify_all_traces` alone passes, the leaf is one entered over every
-trace: the search runs with the data of no criteria and the registry's graph sources over every
-trace (`DefaultGraphSources`), with no heartbeat limit (`evalCertifyUnlimited`), and the plan is
-checked with `checkLeafPlan` and the data of no criteria, through `checkTree_sound`.
+A leaf entered over the traces no criteria keep (`certify_all_traces`, `refute_enter all_traces`)
+is one over every trace: the search runs with the data of no criteria and the registry's graph
+sources over every trace (`DefaultGraphSources`), and the plan is checked with `checkLeafPlan` and
+the data of no criteria, through `checkTree_sound`.
 
 **Its sources.**  The search reads the handwritten sources of a `using` clause first, then the
 registry's graph sources, its source table's entries among them (`leafData`), then the rules.
@@ -3420,7 +3415,7 @@ data, the seeded lemmas) is done here, and the search is returned as a closed te
 as a function of its answer, so that the searches of several parts of a goal can run at once. -/
 private def certifyCurrentLeafPrepare (tacticName failureHint : String)
     (usingStx? : Option Syntax) (fuel : Nat) (lemmasStx? : Option Syntax)
-    (attack? : Option (Expr × AttackOver) := none) (overEveryTrace : Bool := false)
+    (attack? : Option (Expr × AttackOver) := none)
     (noAttackNote : List String := []) (rankedStx? : Option Syntax := none)
     (hypotheses : Nat := 0) (nrLemmasStx? : Option Syntax := none) (onLemma : Bool := false)
     (scope? : Option ScopeCheck := none) :
@@ -3431,8 +3426,9 @@ private def certifyCurrentLeafPrepare (tacticName failureHint : String)
   replaceMainGoal [g]
   g.withContext do
     let (sig, registry, _, ctx) ← parseInteractiveGoal g
-    let criteria? ← if overEveryTrace then pure none
-      else pure (some (← recoverNonRedundantHyp).1)
+    let R := (← recoverNonRedundantHyp).1
+    let noCriteria ← isNoCriteria R
+    let criteria? := some R
     -- the lemmas seeded into the leaf, which a report's solved check exempts
     let lemmasExpr ← elabSeededLemmas registry lemmasStx? nrLemmasStx?
     -- the registry's graph sources, with the handwritten ones of a `using` clause in front, which
@@ -3460,8 +3456,7 @@ private def certifyCurrentLeafPrepare (tacticName failureHint : String)
           if let some w := warning? then logScopeWarning sc w
           pure note?.toList
       | none => pure []
-    let probablyFalse := (if overEveryTrace then [Search.noTraceNote] else noAttackNote) ++
-      scopeNote
+    let probablyFalse := noAttackNote ++ scopeNote
     -- the plan comes with an explicit leaf for every case, hinted; the search runs with no
     -- heartbeat limit, since its fuel bounds it (`evalCertifyTask`); over every trace, on a
     -- lemma, where it builds no trace, it stops at the first leaf with no move
@@ -3531,11 +3526,10 @@ private def certifyCurrentLeafPrepare (tacticName failureHint : String)
           -- the statistics of the plan as checked
           -- the pieces the settling computed with the plan (`tamalean.settle "slice"`), for the
           -- framed check of this goal
-          let (d, times) ← closeCurrentLeafWithLeaves tacticName plan overEveryTrace graph?
-            run.framed?
+          let (d, times) ← closeCurrentLeafWithLeaves tacticName plan graph? run.framed?
           logPhases tacticName run times
           if tamalean.certifyStats.get (← getOptions) then
-            let over := if overEveryTrace then "every trace"
+            let over := if noCriteria then "every trace"
               else if (graph?.bind (·.hnr?)).isSome then
                 "non-redundant traces, with the sources under the restrictions of the trace"
               else "non-redundant traces"
@@ -3549,12 +3543,12 @@ private def certifyCurrentLeafPrepare (tacticName failureHint : String)
 /-- `certifyCurrentLeafPrepare`, and the search and the rest run at once. -/
 private def certifyCurrentLeafCore (tacticName failureHint : String)
     (usingStx? : Option Syntax) (fuel : Nat) (lemmasStx? : Option Syntax)
-    (attack? : Option (Expr × AttackOver) := none) (overEveryTrace : Bool := false)
+    (attack? : Option (Expr × AttackOver) := none)
     (noAttackNote : List String := []) (rankedStx? : Option Syntax := none)
     (hypotheses : Nat := 0) (nrLemmasStx? : Option Syntax := none) (onLemma : Bool := false) :
     TacticM Unit := do
   (← certifyCurrentLeafPrepare tacticName failureHint usingStx? fuel lemmasStx? attack?
-    overEveryTrace noAttackNote rankedStx? hypotheses nrLemmasStx? onLemma).run
+    noAttackNote rankedStx? hypotheses nrLemmasStx? onLemma).run
 
 /-- `certify_leaf [fuel] [using S] [with lemmas]` — seed the lemmas into the current
 interactive leaf (not those the leaf already holds), run compiled, untrusted plan search from it, then verify the emitted plan in the
@@ -3853,7 +3847,7 @@ The tactic reads the lemma and its restrictions from the statement as it is writ
 (`readStepCases`), and enters the checker's statement of the goal by its step cases
 (`Induction.stepCases`, one per conjunct): each is the seed of its conjunct, the restrictions,
 the hypothesis of every conjunct, and the constraint `last L`.  The theorem that refuting them
-proves the lemma (`Induction.holdsNonRedundant_of_stepCases`, `Induction.holds_of_stepCases`)
+proves the lemma (`Induction.holdsNonRedundant_of_stepCases`)
 closes the statement, with `Induction.casesReady` decided by the kernel, and the step cases are
 the goals (`enterStepCases`).
 
@@ -4023,7 +4017,8 @@ def readStepCases (tactic : String) (g : MVarId) : MetaM StepCasesInput := do
     throwError m!"{head}this goal is not an all-traces lemma the tactics read \
       (`ModuloTheory.Holds registry φ`, `ModuloTheory.HoldsNonRedundant registry φ`, under \
       restrictions or not, or the checker's statements)"
-  unless (← getEnv).contains `Tamalean.Metatheory.Refutation.Induction.holds_of_stepCases do
+  unless (← getEnv).contains
+      `Tamalean.Metatheory.Refutation.Induction.holdsNonRedundant_of_stepCases do
     throwError m!"{head}the induction's theorems are not in scope (`Tamalean.Metatheory` has them)"
   let φ := s.formula
   let Rs ← if underRestrictions.any (s.fn.isConstOf ·) then instantiateMVars s.args.back!
@@ -4038,24 +4033,22 @@ def readStepCases (tactic : String) (g : MVarId) : MetaM StepCasesInput := do
   return { sig, restrictions := Rs, formula := φ, conjuncts := n }
 
 /-- **Enter the goal by the step cases of its lemma** (`readStepCases`), for `tactic`: the
-checker's statement of the goal (`checkerGoal`), `(φ.restricted Rs).HoldsNonRedundant registry R`,
-or `(φ.restricted Rs).Holds registry` over every trace (`overEveryTrace`), is closed by
-`Induction.holdsNonRedundant_of_stepCases` or `Induction.holds_of_stepCases`, and the goals are
+checker's statement of the goal (`checkerGoal`), `(φ.restricted Rs).HoldsNonRedundant registry R`
+(over every trace, with no criteria, as `entry` says), is closed by
+`Induction.holdsNonRedundant_of_stepCases`, and the goals are
 the step cases, in order: `CtxRealized registry dt ctx → False`, for the literal `ctx` the kernel
 evaluates the step case to, with the trace's hypotheses in scope, and `hnonredundant` over
 non-redundant traces.  There a step case is a prefix of a trace the criteria keep, so they must
 keep it too: the criteria need an instance of `RedundancyCriteria.PrefixClosed`, for them or for
 what they unfold to (`findCertificate`), and criteria without one are refused. -/
-def enterStepCases (tactic : String) (inp : StepCasesInput) (overEveryTrace : Bool := false)
+def enterStepCases (tactic : String) (inp : StepCasesInput)
     (entry : AllTracesEntry := .refuse) : TacticM (List MVarId) := do
   let head := m!"{tactic} by_induction: "
-  let gc ← checkerGoal tactic overEveryTrace (← getMainGoal) entry
+  let gc ← checkerGoal tactic (← getMainGoal) entry
   let t ← instantiateMVars (← gc.getType)
-  let (registry, C, R?) ←
-    if !overEveryTrace && t.isAppOfArity `Tamalean.Spec.TraceFormula.HoldsNonRedundant 6 then
-      pure (t.getArg! 2, t.getArg! 3, some (t.getArg! 4))
-    else if overEveryTrace && t.isAppOfArity `Tamalean.Spec.TraceFormula.Holds 5 then
-      pure (t.getArg! 2, t.getArg! 3, none)
+  let (registry, C, R) ←
+    if t.isAppOfArity `Tamalean.Spec.TraceFormula.HoldsNonRedundant 6 then
+      pure (t.getArg! 2, t.getArg! 3, t.getArg! 4)
     else throwError m!"{head}the checker's statement is not one the induction reads{indentExpr t}"
   let { sig, restrictions := Rs, formula := φ, .. } := inp
   let ready := mkApp3 (mkConst ``Induction.casesReady) sig Rs φ
@@ -4063,22 +4056,17 @@ def enterStepCases (tactic : String) (inp : StepCasesInput) (overEveryTrace : Bo
     (← mkEq ready (mkConst ``Bool.true))
   -- where the registry has a table refined under restrictions, each step case has the hypothesis
   -- that the safe restrictions hold on its trace (`holdsNonRedundant_of_stepCasesUnder`)
-  let under := R?.isSome && (← hasRestrictedTable registry) && (← getEnv).contains
+  -- (none over the traces no criteria keep)
+  let under := !(← isNoCriteria R) && (← hasRestrictedTable registry) && (← getEnv).contains
     `Tamalean.Metatheory.Refutation.Induction.holdsNonRedundant_of_stepCasesUnder
-  let pre ← match R? with
-    | some R =>
-        let some inst ← findCertificate `Tamalean.Metatheory.RedundancyCriteria.PrefixClosed R
-          | throwError m!"{head}a step case is the shortest prefix of a trace that violates the \
-              lemma, and these criteria are not known to keep the prefixes of the traces they \
-              keep (no instance of `RedundancyCriteria.PrefixClosed` for them){indentExpr R}"
-        let thm ← mkConstWithFreshMVarLevels (if under then
-            `Tamalean.Metatheory.Refutation.Induction.holdsNonRedundant_of_stepCasesUnder
-          else `Tamalean.Metatheory.Refutation.Induction.holdsNonRedundant_of_stepCases)
-        pure (mkAppN thm #[sig, ← destructorsE registry, registry, C, R, inst, Rs, φ, hready])
-    | none =>
-        let thm ← mkConstWithFreshMVarLevels
-          `Tamalean.Metatheory.Refutation.Induction.holds_of_stepCases
-        pure (mkAppN thm #[sig, ← destructorsE registry, registry, C, Rs, φ, hready])
+  let some inst ← findCertificate `Tamalean.Metatheory.RedundancyCriteria.PrefixClosed R
+    | throwError m!"{head}a step case is the shortest prefix of a trace that violates the \
+        lemma, and these criteria are not known to keep the prefixes of the traces they \
+        keep (no instance of `RedundancyCriteria.PrefixClosed` for them){indentExpr R}"
+  let thm ← mkConstWithFreshMVarLevels (if under then
+      `Tamalean.Metatheory.Refutation.Induction.holdsNonRedundant_of_stepCasesUnder
+    else `Tamalean.Metatheory.Refutation.Induction.holdsNonRedundant_of_stepCases)
+  let pre := mkAppN thm #[sig, ← destructorsE registry, registry, C, R, inst, Rs, φ, hready]
   let .forallE _ hTy _ _ ← whnf (← inferType pre)
     | throwError m!"{head}unexpected shape of the induction's theorem{indentExpr pre}"
   -- the step cases' goals, `P ctx` for each step case `ctx`
@@ -4096,7 +4084,6 @@ def enterStepCases (tactic : String) (inp : StepCasesInput) (overEveryTrace : Bo
   -- `hnonredundant`
   goals.toList.mapM fun g => do
     let (binders, g) ← g.mvarId!.introN 3
-    if overEveryTrace then return g
     let (_, g) ← g.intro `hnonredundant
     if !under then return g
     -- `hrestrictions`, stated as the restrictions holding on the trace
@@ -4625,15 +4612,15 @@ def certifyAllTracesPart (usingStx? : Option Syntax) (fuel : Nat := 26)
     certifyCurrentLeafPrepare "certify_all_traces"
       "(to continue by hand over every trace, enter the lemma with `refute_enter all_traces`, \
 then `steps?`, `chase`, `certify_leaf` or `refute`.)"
-      usingStx? fuel lemmasStx? (overEveryTrace := true) (hypotheses := hypotheses)
+      usingStx? fuel lemmasStx? (noAttackNote := [Search.noTraceNote]) (hypotheses := hypotheses)
       (onLemma := true)
   if let some inp := cases? then
     onEachStepCaseSearched "certify_all_traces"
-        (← enterStepCases "certify_all_traces" inp (overEveryTrace := true)) do
+        (← enterStepCases "certify_all_traces" inp (entry := .noCriteria)) do
       seedWithClause lemmasStx?
       some <$> search inp.conjuncts
     return none
-  enterSeedOverEveryTrace
+  enterSeed "certify_all_traces" (entry := .noCriteria)
   seedWithClause lemmasStx?
   some <$> search 0
 

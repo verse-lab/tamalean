@@ -124,7 +124,7 @@ structure Result where
 meta def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : TacticM Unit := do
   -- a lemma of a model, through its bridge, as `certify` takes it
   Tamalean.Engine.Tactics.ModelBridge.bridgeGoal "#grind_leaves"
-  if overEveryTrace then enterSeedOverEveryTrace else enterSeed "certify"
+  enterSeed "certify" (entry := if overEveryTrace then .noCriteria else .refuse)
   if (← getGoals).isEmpty then
     out.set {}
     return
@@ -133,7 +133,7 @@ meta def runLemma (thm : Name) (overEveryTrace : Bool) (out : IO.Ref Result) : T
   let timing := tamalean.test.grindLeaves.timing.get (← getOptions)
   g.withContext do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
-    let R? ← if overEveryTrace then pure none else pure (some (← recoverNonRedundantHyp).1)
+    let R? := some (← recoverNonRedundantHyp).1
     -- as `certify` runs the search: with the registry's graph sources where it has them
     let graph? ← graphSources? "#grind_leaves" registry R?
     let noCriteria ← mkAppOptM `Tamalean.Metatheory.RedundancyCriteria.none #[none, none, some registry, none]

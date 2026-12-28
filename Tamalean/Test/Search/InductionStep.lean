@@ -110,10 +110,4 @@ info: 'Tamalean.Metatheory.Refutation.Induction.holdsNonRedundant_of_stepCases' 
 #guard_msgs in
 #print axioms holdsNonRedundant_of_stepCases
 
-/--
-info: 'Tamalean.Metatheory.Refutation.Induction.holds_of_stepCases' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms holds_of_stepCases
-
 end Tamalean.Test.Search.InductionStep
